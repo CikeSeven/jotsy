@@ -11,7 +11,7 @@ class TodayContent extends HomeWidgetContent {
     this.holiday = HomeWidgetAlmanacMode.locale,
     this.showWriting = true,
     this.showTodos = true,
-    this.showYearProgress = false,
+    this.showYearProgress = true,
     this.showMood = true,
     this.tapAction = TodayTapAction.calendar,
   });

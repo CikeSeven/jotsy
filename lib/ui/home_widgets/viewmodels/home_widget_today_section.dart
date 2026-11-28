@@ -26,6 +26,13 @@ String homeWidgetDayKey(DateTime day) =>
     '${day.month.toString().padLeft(2, '0')}-'
     '${day.day.toString().padLeft(2, '0')}';
 
+/// ISO 周次（1–53），与日历页 / 国际标准周编号一致。
+int homeWidgetIsoWeekNumber(DateTime day) {
+  final thursday = DateTime(day.year, day.month, day.day + (4 - day.weekday));
+  final firstJan = DateTime(thursday.year, 1, 1);
+  return ((thursday.difference(firstJan).inDays) ~/ 7) + 1;
+}
+
 /// 构建「今日」一节。[todoDueDates] 为未完成待办的截止日（null 为没有
 /// 截止日，不计入任何一天）；[todayWords] 为今天写下的字数；[dayMoods] 为
 /// 这天的心情（只取预算范围内的日子，今日小组件的心情脸据此高亮）。
@@ -35,6 +42,7 @@ Map<String, Object?> buildHomeWidgetTodaySection({
   required List<String?> todoDueDates,
   required int todayWords,
   Map<String, DayMood> dayMoods = const <String, DayMood>{},
+  int firstWeekday = DateTime.monday,
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final dueKeys = <String>[
@@ -51,7 +59,7 @@ Map<String, Object?> buildHomeWidgetTodaySection({
       if (due.compareTo(key) > 0) break;
       todos++;
     }
-    days[key] = _day(day, l10n, todos);
+    days[key] = _day(day, l10n, todos, firstWeekday: firstWeekday);
   }
   return <String, Object?>{
     'days': days,
@@ -62,6 +70,10 @@ Map<String, Object?> buildHomeWidgetTodaySection({
       if (todayWords > 0)
         homeWidgetDayKey(today): l10n.homeWidgetTodayWords(todayWords),
     },
+    'wordsShort': <String, Object?>{
+      if (todayWords > 0)
+        homeWidgetDayKey(today): l10n.homeWidgetWordsShort(todayWords),
+    },
     'moods': <String, Object?>{
       for (final key in days.keys)
         if (dayMoods[key] case final DayMood mood) key: mood.name,
@@ -69,20 +81,33 @@ Map<String, Object?> buildHomeWidgetTodaySection({
   };
 }
 
-Map<String, Object?> _day(DateTime day, AppLocalizations l10n, int todos) {
+Map<String, Object?> _day(
+  DateTime day,
+  AppLocalizations l10n,
+  int todos, {
+  required int firstWeekday,
+}) {
   final lunar = CalendarLunarDay.of(day);
   final holiday = CalendarHolidayDay.of(day);
   // 节日优先于节气：除夕、春节这样的日子比恰逢的节气更值得一眼看到。
   final almanac = lunar.festivals.isNotEmpty
       ? lunar.festivals.first
       : lunar.term;
+  final weekStartOffset = (day.weekday - firstWeekday + 7) % 7;
+  final weekStart = DateTime(day.year, day.month, day.day - weekStartOffset);
+  final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+  final weekRange = weekStart.month == weekEnd.month
+      ? '${l10n.formatMonthDay(weekStart)} – '
+            '${l10n.isZh ? '${weekEnd.day}日' : DateFormat.d(l10n.localeName).format(weekEnd)}'
+      : '${l10n.formatMonthDay(weekStart)} – ${l10n.formatMonthDay(weekEnd)}';
   return <String, Object?>{
     'weekday': TodoLabels.weekdayName(l10n, day.weekday, short: false),
     'weekdayShort': TodoLabels.weekdayName(l10n, day.weekday),
     'monthDay': l10n.formatMonthDay(day),
-    'month': l10n.isZh
-        ? '${day.month}月'
-        : DateFormat.MMMM(l10n.localeName).format(day),
+    'month': DateFormat.MMMM(l10n.localeName).format(day),
+    'weekNumber': homeWidgetIsoWeekNumber(day),
+    'weekLabel': l10n.homeWidgetWeekNumber(homeWidgetIsoWeekNumber(day)),
+    'weekRange': weekRange,
     'lunar': lunar.date,
     'almanac': ?almanac,
     if (holiday != null)

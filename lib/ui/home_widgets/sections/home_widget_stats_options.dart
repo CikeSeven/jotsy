@@ -13,10 +13,14 @@ class HomeWidgetStatsOptions extends StatelessWidget {
     super.key,
     required this.content,
     required this.onChanged,
+    required this.onPreviewChanged,
+    required this.onCommit,
   });
 
   final WritingStatsContent content;
   final ValueChanged<WritingStatsContent> onChanged;
+  final ValueChanged<WritingStatsContent> onPreviewChanged;
+  final VoidCallback onCommit;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +56,37 @@ class HomeWidgetStatsOptions extends StatelessWidget {
                   onSelectionChanged: (Set<WritingHeatBasis> value) =>
                       onChanged(content.copyWith(basis: value.first)),
                 ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SettingsCardGroup(
+          children: <Widget>[
+            SettingsSwitchTile(
+              title: l10n.homeWidgetStatsMonthlyGoal,
+              subtitle: l10n.homeWidgetStatsMonthlyGoalHint,
+              value: content.monthlyGoal > 0,
+              onChanged: (bool value) => onChanged(
+                content.copyWith(
+                  monthlyGoal: value
+                      ? WritingStatsContent.defaultMonthlyGoal
+                      : 0,
+                ),
+              ),
+            ),
+            if (content.monthlyGoal > 0)
+              SettingsSliderTile(
+                title: l10n.homeWidgetStatsMonthlyGoal,
+                nested: true,
+                value: content.monthlyGoal.toDouble().clamp(5, 60),
+                min: 5,
+                max: 60,
+                divisions: 11,
+                valueLabel: (double value) => '${value.round()}',
+                onChanged: (double value) => onPreviewChanged(
+                  content.copyWith(monthlyGoal: value.round()),
+                ),
+                onChangeEnd: (_) => onCommit(),
               ),
           ],
         ),

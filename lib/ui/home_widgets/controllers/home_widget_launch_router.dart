@@ -24,8 +24,11 @@ import '../../diaries/controllers/diary_create_entry_flow.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
 import '../../diaries/pages/diary_search_page.dart';
 import '../../home/models/home_tab.dart';
+import '../../notebooks/controllers/notebook_navigation.dart';
 import '../../notebooks/providers/notebook_providers.dart';
+import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../todos/controllers/todo_focus_controller.dart';
 import '../../todos/controllers/todo_navigation.dart';
 import '../../todos/widgets/todo_quick_add_sheet.dart';
 import '../pages/home_widget_studio_page.dart';
@@ -79,6 +82,30 @@ Future<void> openHomeWidgetLaunch(
       Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
       if (!await switchToTab(HomeTab.todos) || !context.mounted) return;
       await openTodoDetail(context, todoId);
+    case HomeWidgetTodosLaunch():
+      if (!features.todos) return;
+      Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+      await switchToTab(HomeTab.todos);
+    case HomeWidgetFocusLaunch(:final start):
+      if (!features.todoFocusEnabled) return;
+      if (start && ref.read(todoFocusProvider).run == null) {
+        await ref
+            .read(todoFocusProvider.notifier)
+            .start(todoId: null, title: '');
+      }
+      if (!context.mounted) return;
+      await openTodoFocusPage(context);
+    case HomeWidgetNotebookLaunch(:final notebookId):
+      if (!features.notebooks) return;
+      var tree = ref.read(notebookTreeProvider);
+      if (tree == null) {
+        final rows = await ref.read(appDatabaseProvider).watchNotebooks().first;
+        if (!context.mounted) return;
+        tree = NotebookTree(rows);
+      }
+      final notebook = tree[notebookId];
+      if (notebook == null || notebook.isPrivate) return;
+      await openNotebookFromAnywhere(context, ref, notebook);
     case HomeWidgetCalendarLaunch(:final day):
       if (!features.calendar) return;
       Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);

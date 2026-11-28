@@ -16,6 +16,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/providers/calendar_diary_providers.dart'
     show calendarOnThisDayYearSpan;
@@ -23,6 +24,8 @@ import '../../diaries/models/time_capsule.dart';
 import '../../explore/controllers/explore_content_extractor.dart';
 import '../../explore/controllers/explore_page_controller.dart';
 import '../../explore/models/explore_module_options.dart';
+import '../../todos/widgets/todo_labels.dart';
+import '../../widgets/mood_band_palette.dart';
 import 'home_widget_today_section.dart';
 
 /// 那年今日每天每种口径最多几篇（与探索页的默认条数一致）。
@@ -92,13 +95,16 @@ class HomeWidgetDiaryCollector {
     required this.l10n,
     required this.now,
     required this.localImage,
-  });
+    List<String> moodOptions = const <String>[],
+  }) : _moodWeights = SettingsService.buildMoodWeightMap(moodOptions);
 
   final AppLocalizations l10n;
   final DateTime now;
 
   /// 图片来源 → 本机文件（见 `HomeWidgetDataSource.localImage`）。
   final String? Function(String source) localImage;
+
+  final Map<String, int> _moodWeights;
 
   final Map<String, Map<String, Object?>> _entries =
       <String, Map<String, Object?>>{};
@@ -131,7 +137,14 @@ class HomeWidgetDiaryCollector {
         .characters
         .take(_excerptLength)
         .toString();
-    final mood = _extractor.parseContext(diary.metadata)?['moodEmoji'];
+    final rawMood = _extractor.parseContext(diary.metadata)?['moodEmoji'];
+    final mood = rawMood is String && rawMood.trim().isNotEmpty
+        ? rawMood.trim()
+        : null;
+    final weight = mood == null ? null : _moodWeights[mood];
+    final moodBand = weight == null
+        ? null
+        : MoodBandPalette.bandForWeight(weight);
     String? photo;
     for (final source in _extractor.resolveMediaSources(diary)) {
       photo = localImage(source);
@@ -141,12 +154,15 @@ class HomeWidgetDiaryCollector {
       'title': diary.title.trim(),
       if (excerpt.isNotEmpty) 'excerpt': excerpt,
       'created': homeWidgetDayKey(created),
-      // 行首日期块：日与月（“15” / “11月”），以及完整日期（往年的那年今日）。
+      // 行首日期块：日与月（“15” / “11月”），以及时刻、短星期与完整日期。
       'day': created.day,
       'month': DateFormat.MMM(l10n.localeName).format(created),
       'monthDay': l10n.formatMonthDay(created),
       'date': l10n.formatFullDate(created),
-      if (mood is String && mood.trim().isNotEmpty) 'mood': mood.trim(),
+      'time': DateFormat.Hm(l10n.localeName).format(created),
+      'weekdayShort': TodoLabels.weekdayName(l10n, created.weekday),
+      'mood': ?mood,
+      'moodBand': ?moodBand,
       'photo': ?photo,
     };
   }
@@ -154,7 +170,7 @@ class HomeWidgetDiaryCollector {
   Map<String, Object?> toJson() => Map<String, Object?>.of(_entries);
 }
 
-/// 快照的「那年今日」一节：`days` 为日期键 → 口径 → `[{id, label}]`。
+/// 快照的「那年今日」一节：`days` 为日期键 → 口径 → `[{id, label, shortLabel}]`。
 Map<String, Object?> buildHomeWidgetOnThisDaySection({
   required DateTime now,
   required AppLocalizations l10n,
@@ -197,6 +213,10 @@ Map<String, Object?> buildHomeWidgetOnThisDaySection({
             <String, Object?>{
               'id': diaries.add(visible[item.diaryId]!),
               'label': item.timeLabel,
+              'shortLabel': l10n.homeWidgetYearsAgoShort(
+                (day.year - visible[item.diaryId]!.createdAt.toLocal().year)
+                    .clamp(1, 99),
+              ),
             },
         ],
     };

@@ -4,14 +4,20 @@ import android.graphics.Bitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.jotsy.diary.widgets.kinds.AnniversaryWidget
+import com.jotsy.diary.widgets.kinds.FocusWidget
+import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
+import com.jotsy.diary.widgets.kinds.NotebookWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
 import com.jotsy.diary.widgets.kinds.RecentDiariesWidget
+import com.jotsy.diary.widgets.kinds.TimeProgressWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodosWidget
+import com.jotsy.diary.widgets.kinds.WeekWidget
 import com.jotsy.diary.widgets.kinds.WritingStatsWidget
+import com.jotsy.diary.widgets.kinds.YearPixelsWidget
 import java.io.File
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -43,13 +49,19 @@ class WidgetPreviewImageTest {
   private val previews: List<Triple<String, () -> JotsyGlanceWidget, DpSize>> =
     listOf(
       Triple(QuickCaptureWidget.KIND, { QuickCaptureWidget() }, SQUARE),
-      Triple(TodayWidget.KIND, { TodayWidget() }, SQUARE),
-      Triple(AnniversaryWidget.KIND, { AnniversaryWidget() }, SQUARE),
-      Triple(MoodCalendarWidget.KIND, { MoodCalendarWidget() }, DpSize(232.dp, 244.dp)),
-      Triple(TodosWidget.KIND, { TodosWidget() }, WIDE),
+      Triple(NotebookWidget.KIND, { NotebookWidget() }, SQUARE),
       Triple(OnThisDayWidget.KIND, { OnThisDayWidget() }, SQUARE),
       Triple(RecentDiariesWidget.KIND, { RecentDiariesWidget() }, WIDE),
+      Triple(GlanceWidget.KIND, { GlanceWidget() }, WIDE),
+      Triple(TodayWidget.KIND, { TodayWidget() }, SQUARE),
+      Triple(WeekWidget.KIND, { WeekWidget() }, WIDE),
+      Triple(TimeProgressWidget.KIND, { TimeProgressWidget() }, WIDE),
+      Triple(AnniversaryWidget.KIND, { AnniversaryWidget() }, SQUARE),
+      Triple(MoodCalendarWidget.KIND, { MoodCalendarWidget() }, MEDIUM),
+      Triple(TodosWidget.KIND, { TodosWidget() }, WIDE),
+      Triple(FocusWidget.KIND, { FocusWidget() }, SQUARE),
       Triple(WritingStatsWidget.KIND, { WritingStatsWidget() }, SQUARE),
+      Triple(YearPixelsWidget.KIND, { YearPixelsWidget() }, WIDE),
       Triple(PhotoMemoriesWidget.KIND, { PhotoMemoriesWidget() }, SQUARE),
     )
 
@@ -62,7 +74,7 @@ class WidgetPreviewImageTest {
       val snapshot = WidgetRenderSupport.sample(context, language)
       val out = File(res!!, folder).apply { mkdirs() }
       for ((kind, widget, size) in previews) {
-        val state = WidgetPreviewState(snapshot, snapshot.instanceFor(null, kind))
+        val state = WidgetPreviewState(snapshot, snapshot.instanceFor(null, kind), now = snapshot.builtAtDateTime())
         val root = WidgetRenderSupport.render(context, widget(), size, state)
         val bitmap = WidgetRenderSupport.draw(root)
         File(out, "widget_preview_$kind.webp").outputStream().use {
@@ -73,8 +85,9 @@ class WidgetPreviewImageTest {
   }
 
   private companion object {
-    val SQUARE = DpSize(152.dp, 160.dp)
-    val WIDE = DpSize(312.dp, 160.dp)
+    val SQUARE = DpSize(160.dp, 160.dp)
+    val MEDIUM = DpSize(244.dp, 244.dp)
+    val WIDE = DpSize(328.dp, 160.dp)
 
     /** 语言 → 资源目录；英语兼作没有翻译的语言的兜底。 */
     val FOLDERS =

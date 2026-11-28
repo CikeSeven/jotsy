@@ -23,6 +23,8 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
     this.diaries = const <DiaryWithTags>[],
     this.readable = const <String, String>{},
     this.notebookMembers = const <String, Set<String>>{},
+    this.focusSessions = const <HomeWidgetFocusSession>[],
+    this.notebookDetails = const <HomeWidgetNotebookSummary>[],
   });
 
   final int words;
@@ -43,6 +45,12 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
 
   /// 日记本 id → 本子里的日记 id。
   final Map<String, Set<String>> notebookMembers;
+
+  /// 当天的专注记录（专注小组件用）。
+  final List<HomeWidgetFocusSession> focusSessions;
+
+  /// 可写的普通日记本摘要（日记本小组件用）。
+  final List<HomeWidgetNotebookSummary> notebookDetails;
 
   /// 查过的发表时间区间（核对查询范围用）。
   final List<(DateTime, DateTime)> queriedRanges = <(DateTime, DateTime)>[];
@@ -158,6 +166,14 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
   @override
   String? localImage(String source) =>
       source.startsWith(kFakeHomeWidgetImagePrefix) ? source : null;
+
+  @override
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async =>
+      focusSessions;
+
+  @override
+  Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async =>
+      notebookDetails;
 }
 
 /// 测试用日记。[cover] 与 [images]（正文里的图片）为图片来源，[mood] 写进

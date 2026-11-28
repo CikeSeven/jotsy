@@ -3,7 +3,9 @@ package com.jotsy.diary.widgets
 import android.content.Context
 import android.os.Build
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
 import androidx.glance.appwidget.cornerRadius
@@ -11,17 +13,16 @@ import androidx.glance.background
 import androidx.glance.layout.ContentScale
 import androidx.glance.unit.ColorProvider
 import com.jotsy.diary.R
-import androidx.glance.ColorFilter
 
 /**
- * 桌面小组件的版式度量（DESIGN.md「桌面小组件」）：外圆角、内边距、间距与文字缩放，
- * 都由外观（[WidgetStyle]）算出，所有种类共用。
+ * 桌面小组件的版式度量（DESIGN.md「桌面小组件」）：外圆角、一行胶囊规则、内边距、
+ * 间距与文字缩放，都由外观（[WidgetStyle]）算出，所有种类共用。
  *
- * 同心圆角：内层块的圆角 = 外圆角 - 内边距，块与外框的弧线平行，不会出现大圆角里套
- * 小直角的“错位”。
+ * - 一行即胶囊：高度一格（< 110dp）的版式外圆角跟随系统时取高度一半（全圆角胶囊）；
+ * - 块状分区：便当格圆角默认 18dp、间距 8dp，自定义外圆角时同心缩放。
  */
-class WidgetMetrics(context: Context, style: WidgetStyle) {
-  /** 外圆角（dp）：跟随系统时取 Android 12+ 的系统小组件圆角，更早的系统 16。 */
+class WidgetMetrics(context: Context, private val style: WidgetStyle) {
+  /** 外圆角（dp）：跟随系统时取 Android 12+ 的系统小组件圆角，更早的系统 24。 */
   val radius: Dp =
     if (style.radius >= 0f) {
       style.radius.dp
@@ -29,8 +30,17 @@ class WidgetMetrics(context: Context, style: WidgetStyle) {
       val px = context.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
       (px / context.resources.displayMetrics.density).dp
     } else {
-      16.dp
+      24.dp
     }
+
+  /** 某尺寸下的外框圆角：一行（height < 110dp）跟随系统时取高度一半（胶囊）。 */
+  fun frameRadius(size: DpSize): Dp {
+    if (size.height < 110.dp) {
+      val half = size.height / 2
+      return if (style.radius < 0f) half else minOf(radius, half)
+    }
+    return radius
+  }
 
   /** 内边距：紧凑 / 标准 / 宽松。 */
   val padding: Dp =
@@ -48,8 +58,9 @@ class WidgetMetrics(context: Context, style: WidgetStyle) {
       else -> 8.dp
     }
 
-  /** 内层块（按钮、色块）的同心圆角，至少 8。 */
-  val innerRadius: Dp = maxOf(radius - padding, 8.dp)
+  /** 内层块（便当格、按钮、封面块）的圆角：默认 18dp，自定义圆角时同心收缩。 */
+  val innerRadius: Dp =
+    if (style.radius < 0f) 18.dp else maxOf(radius - padding, 8.dp).coerceAtMost(22.dp)
 
   private val textScale = style.textScale
 

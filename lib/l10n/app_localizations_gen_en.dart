@@ -18529,7 +18529,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetQuickActions => 'Actions';
 
   @override
-  String get homeWidgetQuickActionsHint => 'Up to 4. The first one stands out.';
+  String get homeWidgetQuickActionsHint => 'Up to 5. The first one stands out.';
 
   @override
   String get homeWidgetQuickActionWrite => 'Write';
@@ -19005,6 +19005,406 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetSampleAnniversary2 => 'Mom\'s birthday';
+
+  @override
+  String get homeWidgetKindGlance => 'At a glance';
+
+  @override
+  String get homeWidgetKindGlanceDescription =>
+      'Today\'s date, writing streak, to-dos, mood and memories in one bento card.';
+
+  @override
+  String get homeWidgetKindWeek => 'This week';
+
+  @override
+  String get homeWidgetKindWeekDescription =>
+      'Seven days at a glance: daily mood, written days and word bars.';
+
+  @override
+  String get homeWidgetKindYearPixels => 'Year in pixels';
+
+  @override
+  String get homeWidgetKindYearPixelsDescription =>
+      'Every day of the year as a colored mood pixel, or twelve mini calendars.';
+
+  @override
+  String get homeWidgetKindFocus => 'Focus';
+
+  @override
+  String get homeWidgetKindFocusDescription =>
+      'Today\'s focus minutes against your daily goal, with one-tap start.';
+
+  @override
+  String get homeWidgetKindNotebook => 'Notebook';
+
+  @override
+  String get homeWidgetKindNotebookDescription =>
+      'A notebook cover on your home screen, with goal progress and a quick write button.';
+
+  @override
+  String get homeWidgetKindTimeProgress => 'Time progress';
+
+  @override
+  String get homeWidgetKindTimeProgressDescription =>
+      'How much of today, this week, this month and this year has passed.';
+
+  @override
+  String get homeWidgetLockedDetail =>
+      'Tap to unlock. Anniversaries, to-dos and stats stay visible.';
+
+  @override
+  String get homeWidgetOpenToSetup => 'Open Jotsy to set up';
+
+  @override
+  String homeWidgetWeekNumber(int week) {
+    return 'Week $week';
+  }
+
+  @override
+  String homeWidgetWordsShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetGlanceStreakLabel => 'Streak';
+
+  @override
+  String get homeWidgetGlanceTodoLabel => 'To-dos';
+
+  @override
+  String get homeWidgetGlanceMoodLabel => 'Today\'s mood';
+
+  @override
+  String homeWidgetGlanceStreakUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days streak',
+      one: 'day streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetMonthMoodCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count moods logged',
+      one: '1 mood logged',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetTodosRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count left',
+      one: '1 left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetTodosCompletedGroup => 'Completed';
+
+  @override
+  String get homeWidgetTodosOpenAll => 'Open to-dos';
+
+  @override
+  String get homeWidgetStatsBestLabel => 'Best';
+
+  @override
+  String homeWidgetStatsStreakHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count-day streak',
+      one: '1-day streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetStatsRecordBeat(int best, int need) {
+    return 'Best $best days · $need more to beat it';
+  }
+
+  @override
+  String get homeWidgetStatsRecordNew => 'New personal best!';
+
+  @override
+  String get homeWidgetStatsMonthlyGoal => 'Monthly goal';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalOff => 'Off';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalHint =>
+      'Shown as a wavy progress bar on 4×4.';
+
+  @override
+  String homeWidgetStatsGoalProgress(int current, int goal) {
+    return '$current / $goal entries';
+  }
+
+  @override
+  String get homeWidgetStatsMonthShort => 'Month';
+
+  @override
+  String get homeWidgetStatsMonthWordsShort => 'Words';
+
+  @override
+  String get homeWidgetStatsYearShort => 'Year';
+
+  @override
+  String get homeWidgetStatsHalfYear => 'Past 6 months';
+
+  @override
+  String homeWidgetStatsMonthSummary(String entries, String words) {
+    return '$entries entries · $words words';
+  }
+
+  @override
+  String get homeWidgetPhotoShape => 'Shape';
+
+  @override
+  String get homeWidgetPhotoShapeFull => 'Full';
+
+  @override
+  String get homeWidgetPhotoShapeClover => 'Clover';
+
+  @override
+  String get homeWidgetPhotoShapeCookie12 => '12-petal';
+
+  @override
+  String get homeWidgetPhotoShapeCookie9 => '9-petal';
+
+  @override
+  String homeWidgetYearPixelsTitle(String year) {
+    return '$year in pixels';
+  }
+
+  @override
+  String get homeWidgetYearPixelsSad => 'Low';
+
+  @override
+  String get homeWidgetYearPixelsHappy => 'Great';
+
+  @override
+  String homeWidgetYearPixelsLogged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days logged',
+      one: '1 day logged',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetYearPixelsHappyShare(String percent) {
+    return 'Good days $percent';
+  }
+
+  @override
+  String get homeWidgetYearPixelsShowLegend => 'Color legend';
+
+  @override
+  String get homeWidgetYearPixelsShowSummary => 'Year summary';
+
+  @override
+  String get homeWidgetFocusTitle => 'Today\'s focus';
+
+  @override
+  String get homeWidgetFocusStart => 'Start focus';
+
+  @override
+  String get homeWidgetFocusStartShort => 'Start';
+
+  @override
+  String get homeWidgetFocusMinutesUnit => 'min';
+
+  @override
+  String homeWidgetFocusMinutesShort(int count) {
+    return '$count min';
+  }
+
+  @override
+  String homeWidgetFocusSummary(int minutes) {
+    return 'Focused $minutes min today';
+  }
+
+  @override
+  String homeWidgetFocusGoalRounds(int goal, int rounds) {
+    return 'Goal $goal · $rounds rounds';
+  }
+
+  @override
+  String homeWidgetFocusRounds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rounds',
+      one: '1 round',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetFocusEmpty => 'No focus sessions today';
+
+  @override
+  String get homeWidgetFocusDailyGoal => 'Daily goal';
+
+  @override
+  String get homeWidgetFocusShowSessions => 'Today\'s sessions';
+
+  @override
+  String get homeWidgetFocusUntitled => 'Focus session';
+
+  @override
+  String get homeWidgetNotebookEmpty => 'No writable notebooks yet';
+
+  @override
+  String get homeWidgetNotebookGoalDay => 'Today\'s goal';
+
+  @override
+  String get homeWidgetNotebookGoalWeek => 'Weekly goal';
+
+  @override
+  String get homeWidgetNotebookGoalMonth => 'Monthly goal';
+
+  @override
+  String homeWidgetNotebookGoalShortDay(int current, int target) {
+    return 'Today $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortWeek(int current, int target) {
+    return 'Week $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortMonth(int current, int target) {
+    return 'Month $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetNotebookUpdated(String date) {
+    return 'Updated $date';
+  }
+
+  @override
+  String homeWidgetNotebookLastDate(String date) {
+    return 'Last $date';
+  }
+
+  @override
+  String get homeWidgetNotebookShowGoal => 'Writing goal';
+
+  @override
+  String get homeWidgetNotebookShowDesc => 'Description';
+
+  @override
+  String get homeWidgetNotebookPick => 'Notebook';
+
+  @override
+  String get homeWidgetNotebookPickAuto => 'First notebook';
+
+  @override
+  String get homeWidgetTimePeriod => 'Small size shows';
+
+  @override
+  String get homeWidgetTimeDay => 'Today';
+
+  @override
+  String get homeWidgetTimeWeek => 'Week';
+
+  @override
+  String get homeWidgetTimeMonth => 'Month';
+
+  @override
+  String get homeWidgetTimeYear => 'Year';
+
+  @override
+  String get homeWidgetTimePassed => 'Passed';
+
+  @override
+  String homeWidgetTimePassedLabel(String period) {
+    return '$period passed';
+  }
+
+  @override
+  String homeWidgetTimeDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetTimeHoursLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours left',
+      one: '1 hour left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetGlanceShowStreak => 'Writing streak';
+
+  @override
+  String get homeWidgetGlanceShowAnniversary => 'Next anniversary';
+
+  @override
+  String get homeWidgetGlanceShowOnThisDay => 'On this day';
+
+  @override
+  String get homeWidgetWeekShowWords => 'Word bars';
+
+  @override
+  String homeWidgetYearsAgoShort(int years) {
+    return '${years}y ago';
+  }
+
+  @override
+  String get homeWidgetSampleNotebookName => 'Travel notes';
+
+  @override
+  String get homeWidgetSampleNotebookDesc =>
+      'Cities visited, food tasted, people met along the way.';
+
+  @override
+  String get homeWidgetSampleFocus1 => 'Weekly report';
+
+  @override
+  String get homeWidgetSampleFocus2 => 'Reading';
 
   @override
   String get mindMapRootPlaceholder => 'Central topic';

@@ -9,13 +9,19 @@ import '../../../l10n/app_localizations.dart';
 String homeWidgetKindName(AppLocalizations l10n, HomeWidgetKind kind) =>
     switch (kind) {
       HomeWidgetKind.quickCapture => l10n.homeWidgetKindQuickCapture,
+      HomeWidgetKind.notebook => l10n.homeWidgetKindNotebook,
+      HomeWidgetKind.onThisDay => l10n.homeWidgetKindOnThisDay,
+      HomeWidgetKind.recentDiaries => l10n.homeWidgetKindRecentDiaries,
+      HomeWidgetKind.glance => l10n.homeWidgetKindGlance,
       HomeWidgetKind.today => l10n.homeWidgetKindToday,
+      HomeWidgetKind.week => l10n.homeWidgetKindWeek,
+      HomeWidgetKind.timeProgress => l10n.homeWidgetKindTimeProgress,
       HomeWidgetKind.anniversary => l10n.homeWidgetKindAnniversary,
       HomeWidgetKind.moodCalendar => l10n.homeWidgetKindMoodCalendar,
       HomeWidgetKind.todos => l10n.homeWidgetKindTodos,
-      HomeWidgetKind.onThisDay => l10n.homeWidgetKindOnThisDay,
-      HomeWidgetKind.recentDiaries => l10n.homeWidgetKindRecentDiaries,
+      HomeWidgetKind.focus => l10n.homeWidgetKindFocus,
       HomeWidgetKind.writingStats => l10n.homeWidgetKindWritingStats,
+      HomeWidgetKind.yearPixels => l10n.homeWidgetKindYearPixels,
       HomeWidgetKind.photoMemories => l10n.homeWidgetKindPhotoMemories,
     };
 
@@ -24,25 +30,37 @@ String homeWidgetKindDescription(
   HomeWidgetKind kind,
 ) => switch (kind) {
   HomeWidgetKind.quickCapture => l10n.homeWidgetKindQuickCaptureDescription,
+  HomeWidgetKind.notebook => l10n.homeWidgetKindNotebookDescription,
+  HomeWidgetKind.onThisDay => l10n.homeWidgetKindOnThisDayDescription,
+  HomeWidgetKind.recentDiaries => l10n.homeWidgetKindRecentDiariesDescription,
+  HomeWidgetKind.glance => l10n.homeWidgetKindGlanceDescription,
   HomeWidgetKind.today => l10n.homeWidgetKindTodayDescription,
+  HomeWidgetKind.week => l10n.homeWidgetKindWeekDescription,
+  HomeWidgetKind.timeProgress => l10n.homeWidgetKindTimeProgressDescription,
   HomeWidgetKind.anniversary => l10n.homeWidgetKindAnniversaryDescription,
   HomeWidgetKind.moodCalendar => l10n.homeWidgetKindMoodCalendarDescription,
   HomeWidgetKind.todos => l10n.homeWidgetKindTodosDescription,
-  HomeWidgetKind.onThisDay => l10n.homeWidgetKindOnThisDayDescription,
-  HomeWidgetKind.recentDiaries => l10n.homeWidgetKindRecentDiariesDescription,
+  HomeWidgetKind.focus => l10n.homeWidgetKindFocusDescription,
   HomeWidgetKind.writingStats => l10n.homeWidgetKindWritingStatsDescription,
+  HomeWidgetKind.yearPixels => l10n.homeWidgetKindYearPixelsDescription,
   HomeWidgetKind.photoMemories => l10n.homeWidgetKindPhotoMemoriesDescription,
 };
 
 FaIconData homeWidgetKindIcon(HomeWidgetKind kind) => switch (kind) {
   HomeWidgetKind.quickCapture => FontAwesomeIcons.penNib,
+  HomeWidgetKind.notebook => FontAwesomeIcons.book,
+  HomeWidgetKind.onThisDay => FontAwesomeIcons.clockRotateLeft,
+  HomeWidgetKind.recentDiaries => FontAwesomeIcons.bookOpen,
+  HomeWidgetKind.glance => FontAwesomeIcons.tableCells,
   HomeWidgetKind.today => FontAwesomeIcons.solidCalendar,
+  HomeWidgetKind.week => FontAwesomeIcons.calendarWeek,
+  HomeWidgetKind.timeProgress => FontAwesomeIcons.hourglassHalf,
   HomeWidgetKind.anniversary => FontAwesomeIcons.heart,
   HomeWidgetKind.moodCalendar => FontAwesomeIcons.faceSmile,
   HomeWidgetKind.todos => FontAwesomeIcons.solidSquareCheck,
-  HomeWidgetKind.onThisDay => FontAwesomeIcons.clockRotateLeft,
-  HomeWidgetKind.recentDiaries => FontAwesomeIcons.bookOpen,
+  HomeWidgetKind.focus => FontAwesomeIcons.stopwatch,
   HomeWidgetKind.writingStats => FontAwesomeIcons.chartSimple,
+  HomeWidgetKind.yearPixels => FontAwesomeIcons.calendarDays,
   HomeWidgetKind.photoMemories => FontAwesomeIcons.solidImages,
 };
 

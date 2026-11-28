@@ -10,15 +10,31 @@ enum HomeWidgetGroup { capture, time, todos, stats }
 
 /// 一种小组件需要的功能开关；对应功能关闭时组件库隐藏它，已放在桌面上的
 /// 显示“功能已关闭”占位（见 `HomeWidgetFeatureGate`）。
-enum HomeWidgetRequirement { none, calendar, todos, anniversaries, explore }
+enum HomeWidgetRequirement {
+  none,
+  calendar,
+  todos,
+  todoFocus,
+  anniversaries,
+  explore,
+  notebooks,
+}
 
 enum HomeWidgetKind {
-  /// 快速记录：一到四个自选的快捷动作。
+  /// 快速记录：一到五个自选的快捷动作。
   quickCapture(
     id: 'quick_capture',
     receiverName: 'QuickCaptureWidgetReceiver',
     group: HomeWidgetGroup.capture,
     requirement: HomeWidgetRequirement.none,
+  ),
+
+  /// 日记本：选定一本非私密、可写的日记本，封面、目标进度与快捷写一篇。
+  notebook(
+    id: 'notebook',
+    receiverName: 'NotebookWidgetReceiver',
+    group: HomeWidgetGroup.capture,
+    requirement: HomeWidgetRequirement.notebooks,
   ),
 
   /// 那年今日：往年这一天（或前后几天、同月）写下的日记，照片优先，多篇时
@@ -38,11 +54,35 @@ enum HomeWidgetKind {
     requirement: HomeWidgetRequirement.none,
   ),
 
-  /// 今日：日期、农历、节气与法定节假日，今天写了多少、还有几项待办，点脸
-  /// 记下今天的心情。
+  /// 今日速览：把日期、连续记录、待办进度、今天心情（大尺寸再加纪念日与那年今日）
+  /// 拼成便当格。
+  glance(
+    id: 'glance',
+    receiverName: 'GlanceWidgetReceiver',
+    group: HomeWidgetGroup.time,
+    requirement: HomeWidgetRequirement.none,
+  ),
+
+  /// 今日：日期、农历、节气与法定节假日，今天写了多少、今年进度与心情按钮组。
   today(
     id: 'today',
     receiverName: 'TodayWidgetReceiver',
+    group: HomeWidgetGroup.time,
+    requirement: HomeWidgetRequirement.none,
+  ),
+
+  /// 本周：一周七天的每日字数柱、心情与是否写了日记，点某天打开日历。
+  week(
+    id: 'week',
+    receiverName: 'WeekWidgetReceiver',
+    group: HomeWidgetGroup.time,
+    requirement: HomeWidgetRequirement.calendar,
+  ),
+
+  /// 时光进度：今天、本周、本月、今年各自过去了多少（波浪进度线）。
+  timeProgress(
+    id: 'time_progress',
+    receiverName: 'TimeProgressWidgetReceiver',
     group: HomeWidgetGroup.time,
     requirement: HomeWidgetRequirement.none,
   ),
@@ -55,7 +95,7 @@ enum HomeWidgetKind {
     requirement: HomeWidgetRequirement.anniversaries,
   ),
 
-  /// 心情月历：这个月每天的心情与写过的日子。
+  /// 心情月历：这个月每天的心情与写过的日子，大尺寸底部带心情统计。
   moodCalendar(
     id: 'mood_calendar',
     receiverName: 'MoodCalendarWidgetReceiver',
@@ -71,7 +111,15 @@ enum HomeWidgetKind {
     requirement: HomeWidgetRequirement.todos,
   ),
 
-  /// 写作统计：连续记录天数、本月与今年写了多少，以及最近几周的热力图。
+  /// 专注：今日专注时长与每日目标波浪环，点播放键直接开始一轮专注。
+  focus(
+    id: 'focus',
+    receiverName: 'FocusWidgetReceiver',
+    group: HomeWidgetGroup.todos,
+    requirement: HomeWidgetRequirement.todoFocus,
+  ),
+
+  /// 写作统计：连续记录天数、最长记录、本月目标、本月与今年统计以及热力图。
   writingStats(
     id: 'writing_stats',
     receiverName: 'WritingStatsWidgetReceiver',
@@ -79,7 +127,15 @@ enum HomeWidgetKind {
     requirement: HomeWidgetRequirement.explore,
   ),
 
-  /// 照片回忆：日记里的照片满幅显示，每天换一张，也可以在桌面上换。
+  /// 心情年历：全年 365 天的心情像素阵或十二个月小月历。
+  yearPixels(
+    id: 'year_pixels',
+    receiverName: 'YearPixelsWidgetReceiver',
+    group: HomeWidgetGroup.stats,
+    requirement: HomeWidgetRequirement.calendar,
+  ),
+
+  /// 照片回忆：日记里的照片满幅或裁成标志形状显示，每天换一张，也可以在桌面上换。
   photoMemories(
     id: 'photo_memories',
     receiverName: 'PhotoMemoriesWidgetReceiver',
@@ -105,7 +161,7 @@ enum HomeWidgetKind {
   final HomeWidgetRequirement requirement;
 
   /// 原生接收器所在的包；与 `AndroidManifest.xml` 里登记的保持一致。
-  static const String androidPackage = 'com.jotsy.diary.widgets';
+  static const String androidPackage = 'com.jotsy.diary.widgets.kinds';
 
   /// 刷新与固定到桌面时交给 home_widget 的完整类名。
   String get qualifiedAndroidName => '$androidPackage.$receiverName';

@@ -1,19 +1,18 @@
 package com.jotsy.diary.widgets.kinds
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -23,40 +22,34 @@ import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
-import androidx.glance.text.TextDecoration
-import androidx.glance.text.TextStyle
 import com.jotsy.diary.widgets.JotsyGlanceWidget
 import com.jotsy.diary.widgets.WidgetActions
-import com.jotsy.diary.widgets.WidgetBitmaps
+import com.jotsy.diary.widgets.WidgetEmptyState
 import com.jotsy.diary.widgets.WidgetFrame
 import com.jotsy.diary.widgets.WidgetIcon
 import com.jotsy.diary.widgets.WidgetLaunch
 import com.jotsy.diary.widgets.WidgetScope
 import com.jotsy.diary.widgets.WidgetText
+import com.jotsy.diary.widgets.WidgetWavyRing
 import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
-import kotlin.math.max
 
 /**
- * 待办清单：今天（含逾期）/ 计划 / 全部 / 某个清单的待办，在桌面上直接勾选完成。
- *
- * 表头：“今天”视图带完成进度环与“已完成 / 总数”，其余视图为名称与条数；右侧“+”新建
- * （某个清单时预先选好这个清单）。下面是待办行：圆圈点一下即完成（先乐观划掉，再交给
- * Dart 写库，[WidgetActions.completeTodo]），标题点一下打开详情；今天完成的划掉排在最后，
- * 点圆圈恢复。截止日按本机日期说成昨天 / 今天 / 明天或日期，逾期为警示色。
- *
- * 尺寸：2×2 / 4×2 / 4×4 都是放得下几行就放几行（不滚动，理由见 Content 里的注释）。
+ * 待办清单（Expressive 重设计，见 `Todos.dc.html`）：
+ * - 4×2：左侧 108dp 主容器进度块（78dp 波浪环 + 完成分数 + 视图名），右侧剩余数 + 强调色 + 钮 + 3 条待办；
+ * - 2×2：顶部 34dp 小波浪环（含勾选图标）+ 标题 + 强调色 + 钮 + 3 条紧凑待办；
+ * - 4×4：顶部 46dp 波浪环 + 标题日期 + 更多圆钮，中部按“逾期 / 今天 / 已完成”分组，底部 40dp 主容器“新待办”胶囊。
  */
-class TodosWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+class TodosWidget :
+  JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+  override val featureIconKey: String = "todo"
+
   @Composable
   override fun Content(scope: WidgetScope) {
     val section = scope.snapshot.section("todos")
     val lists = section?.optJSONObject("lists")
     val listId = scope.content.optString("list")
     val requested = scope.content.optString("view", "today")
-    // 清单被删除时按“全部”显示。
     val view = if (requested == "list" && (listId.isEmpty() || lists?.has(listId) != true)) "all" else requested
     val (open, done) = TodoEntry.read(scope)
     val today = scope.today
@@ -68,7 +61,6 @@ class TodosWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WI
         else -> true
       }
     val shownOpen = open.filter(::matches)
-    // 今天完成的：“今天”视图里不论原来的截止日都算（今天做完的事），清单视图只算这个清单的。
     val doneToday = done.filter { view != "list" || it.list == listId }
     val shownDone = if (scope.content.optBoolean("completed", true)) doneToday else emptyList()
     val title =
@@ -78,28 +70,21 @@ class TodosWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WI
         "list" -> lists?.optString(listId).orEmpty()
         else -> scope.snapshot.string("todoViewAll")
       }
-    val add =
-      WidgetLaunch.action(scope.context, "todo-new", mapOf("list" to listId.takeIf { view == "list" }))
-    WidgetFrame(scope, null) {
-      Column(modifier = GlanceModifier.fillMaxSize()) {
-        Header(scope, title, view == "today", shownOpen.size, doneToday.size, add)
-        Spacer(GlanceModifier.height(scope.metrics.gap))
-        val rows = shownOpen + shownDone
-        if (rows.isEmpty()) {
-          Empty(scope, if (view == "today") "todoEmptyToday" else "todoEmpty")
-        } else {
-          if (shownOpen.isEmpty()) AllDone(scope)
-          // 不用可滚动的 LazyColumn：它在应用内预览（RemoteViews 直接展开）里画不出来，
-          // 预览与桌面会不一致。放得下几行就放几行：表头约 44dp，每行约 34dp，按格子的
-          // 实际高度算（桌面上是挑中的那一档）。
-          val room = scope.size.height.value - scope.metrics.padding.value * 2 - 44f - scope.metrics.gap.value
-          // 行另放进一个 Column：Glance 的一个 Column 最多 10 个子项，4×4 时表头、提示加上
-          // 七八行会超出，多出来的行被丢掉。
-          Column(modifier = GlanceModifier.fillMaxWidth()) {
-            rows.take(max(1, (room / 34f).toInt())).forEach { TodoRow(scope, it, view == "today") }
-          }
-        }
-      }
+    val add = WidgetLaunch.action(scope.context, "todo-new", mapOf("list" to listId.takeIf { view == "list" }))
+    val openTab = WidgetLaunch.action(scope.context, "todos")
+    val total = shownOpen.size + doneToday.size
+    val frac = if (total == 0) 0f else doneToday.size.toFloat() / total
+    val remainingText =
+      if (shownOpen.isEmpty()) scope.snapshot.string("todoAllDone")
+      else scope.snapshot.plural("todosRemaining", shownOpen.size.toLong())
+
+    when {
+      scope.size.height >= LARGE.height ->
+        LargeLayout(scope, title, view == "today", shownOpen, shownDone, doneToday.size, total, frac, remainingText, add, openTab)
+      scope.size.width >= WIDE.width ->
+        WideLayout(scope, title, view == "today", shownOpen, shownDone, doneToday.size, total, frac, remainingText, add, openTab)
+      else ->
+        SquareLayout(scope, title, view == "today", shownOpen, shownDone, doneToday.size, total, frac, add)
     }
   }
 
@@ -108,9 +93,6 @@ class TodosWidget : JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WI
     val SQUARE = DpSize(110.dp, 110.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
-
-    // 常见手机上的实际格子档（docs/rules/home_widgets.md「版式」）：桌面按挑中的那一档排版，
-    // 只有最小档时 4×2 只放得下最小档的内容。
     val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
     val LARGE_TALL = DpSize(250.dp, 320.dp)
@@ -122,73 +104,272 @@ class TodosWidgetReceiver : HomeWidgetGlanceWidgetReceiver<TodosWidget>() {
 }
 
 @Composable
-private fun Header(
+private fun WideLayout(
   scope: WidgetScope,
   title: String,
   todayView: Boolean,
-  open: Int,
-  done: Int,
-  add: androidx.glance.action.Action,
+  open: List<TodoEntry>,
+  done: List<TodoEntry>,
+  doneCount: Int,
+  total: Int,
+  frac: Float,
+  remainingText: String,
+  add: Action,
+  openTab: Action,
 ) {
   val colors = scope.colors
-  Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    if (todayView) {
-      val total = open + done
-      val ringSize = 26.dp
-      Box(modifier = GlanceModifier.size(ringSize), contentAlignment = Alignment.Center) {
-        Image(
-          provider = ImageProvider(WidgetBitmaps.ring(scope.context, ringSize.value, 3f, 1f)),
-          contentDescription = null,
-          modifier = GlanceModifier.size(ringSize),
-          colorFilter = ColorFilter.tint(colors.track),
-        )
-        if (total > 0 && done > 0) {
-          Image(
-            provider = ImageProvider(WidgetBitmaps.ring(scope.context, ringSize.value, 3f, done.toFloat() / total)),
-            contentDescription = null,
-            modifier = GlanceModifier.size(ringSize),
-            colorFilter = ColorFilter.tint(colors.accent),
+  val rows = open + done
+  WidgetFrame(scope, null, padding = 10.dp) {
+    Row(modifier = GlanceModifier.fillMaxSize()) {
+      Column(
+        modifier =
+          GlanceModifier.width(106.dp)
+            .fillMaxHeight()
+            .roundedBackground(colors.primaryTile, 18.dp)
+            .clickable(openTab)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        Spacer(GlanceModifier.defaultWeight())
+        WidgetWavyRing(
+          scope = scope,
+          fraction = frac,
+          size = 76.dp,
+          activeColor = colors.accent,
+          trackColor = colors.primaryTileTrack,
+          radiusUnits = 40f,
+          ampUnits = 2.8f,
+          waves = 10,
+          gap = 0.07f,
+          strokeUnits = 9f,
+        ) {
+          WidgetText(scope, "$doneCount/$total", 15f, colors.onPrimaryTile, FontWeight.Bold)
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        WidgetText(scope, title, 12.5f, colors.onPrimaryTile, FontWeight.Bold)
+      }
+      Spacer(GlanceModifier.width(10.dp))
+      Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          WidgetText(
+            scope,
+            remainingText,
+            12.5f,
+            colors.contentVariant,
+            FontWeight.Medium,
+            modifier = GlanceModifier.defaultWeight(),
           )
+          AddCircle(scope, 28.dp, add)
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        if (rows.isEmpty()) {
+          WidgetEmptyState(scope, "checked", scope.snapshot.string(if (todayView) "todoEmptyToday" else "todoEmpty"))
+        } else {
+          Column(modifier = GlanceModifier.fillMaxWidth()) {
+            rows.take(3).forEach { TodoRow(scope, it, todayView, rowHeight = 32.dp, compact = false) }
+          }
         }
       }
-      Spacer(GlanceModifier.width(8.dp))
-    }
-    Column(modifier = GlanceModifier.defaultWeight()) {
-      WidgetText(scope, title, 14f, colors.content, FontWeight.Bold)
-      WidgetText(
-        scope,
-        if (todayView) "$done / ${open + done}" else open.toString(),
-        11f,
-        colors.contentVariant,
-      )
-    }
-    Box(
-      modifier =
-        GlanceModifier.size(30.dp)
-          .roundedBackground(colors.accent, 15.dp)
-          .clickable(add)
-          .semantics { contentDescription = scope.snapshot.string("todoAdd") },
-      contentAlignment = Alignment.Center,
-    ) {
-      WidgetIcon(scope, "plus", 14.dp, colors.onAccent)
     }
   }
 }
 
 @Composable
-private fun TodoRow(scope: WidgetScope, entry: TodoEntry, todayView: Boolean) {
+private fun SquareLayout(
+  scope: WidgetScope,
+  title: String,
+  todayView: Boolean,
+  open: List<TodoEntry>,
+  done: List<TodoEntry>,
+  doneCount: Int,
+  total: Int,
+  frac: Float,
+  add: Action,
+) {
   val colors = scope.colors
-  val showDue = scope.content.optBoolean("due", true)
+  val rows = open + done
+  WidgetFrame(scope, null, padding = 12.dp) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WidgetWavyRing(
+          scope = scope,
+          fraction = frac,
+          size = 34.dp,
+          radiusUnits = 40f,
+          ampUnits = 3f,
+          waves = 10,
+          gap = 0.08f,
+          strokeUnits = 11f,
+        ) {
+          WidgetIcon(scope, "check", 12.dp, colors.accent)
+        }
+        Spacer(GlanceModifier.width(8.dp))
+        Column(modifier = GlanceModifier.defaultWeight()) {
+          WidgetText(scope, title, 13f, colors.content, FontWeight.Bold)
+          WidgetText(scope, "$doneCount / $total", 10.5f, colors.contentVariant)
+        }
+        AddCircle(scope, 28.dp, add)
+      }
+      Spacer(GlanceModifier.height(6.dp))
+      if (rows.isEmpty()) {
+        WidgetEmptyState(scope, "checked", scope.snapshot.string(if (todayView) "todoEmptyToday" else "todoEmpty"))
+      } else {
+        Column(modifier = GlanceModifier.fillMaxWidth()) {
+          rows.take(3).forEach { TodoRow(scope, it, todayView, rowHeight = 28.dp, compact = true) }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LargeLayout(
+  scope: WidgetScope,
+  title: String,
+  todayView: Boolean,
+  open: List<TodoEntry>,
+  done: List<TodoEntry>,
+  doneCount: Int,
+  total: Int,
+  frac: Float,
+  remainingText: String,
+  add: Action,
+  openTab: Action,
+) {
+  val colors = scope.colors
+  val day = TodayDay.of(scope)
+  val overdue = open.filter { it.due != null && it.due.isBefore(scope.today) }
+  val active = open.filter { it.due == null || !it.due.isBefore(scope.today) }
+  WidgetFrame(scope, null, padding = 14.dp) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WidgetWavyRing(
+          scope = scope,
+          fraction = frac,
+          size = 46.dp,
+          radiusUnits = 40f,
+          ampUnits = 2.8f,
+          waves = 10,
+          gap = 0.07f,
+          strokeUnits = 9f,
+        ) {
+          WidgetText(scope, "$doneCount/$total", 11.5f, colors.content, FontWeight.Bold)
+        }
+        Spacer(GlanceModifier.width(10.dp))
+        Column(modifier = GlanceModifier.defaultWeight()) {
+          WidgetText(scope, title, 18.5f, colors.content, FontWeight.Bold)
+          val sub = listOfNotNull("${day.monthDay} ${day.weekdayShort}", remainingText).joinToString(" · ")
+          WidgetText(scope, sub, 11.5f, colors.contentVariant)
+        }
+        Box(
+          modifier =
+            GlanceModifier.size(34.dp)
+              .roundedBackground(colors.neutralTile, 17.dp)
+              .clickable(openTab)
+              .semantics { contentDescription = scope.snapshot.string("todosOpenAll") },
+          contentAlignment = Alignment.Center,
+        ) {
+          WidgetIcon(scope, "more", 14.dp, colors.onNeutralTile)
+        }
+      }
+      Spacer(GlanceModifier.height(10.dp))
+      if (open.isEmpty() && done.isEmpty()) {
+        Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+          WidgetEmptyState(scope, "checked", scope.snapshot.string(if (todayView) "todoEmptyToday" else "todoEmpty"))
+        }
+      } else {
+        // 严格控制顶层子项数量 ≤ 8，确保不超过 Glance 单容器 10 项上限。
+        var budget = 5
+        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+          if (overdue.isNotEmpty() && budget > 0) {
+            val take = overdue.take(minOf(2, budget))
+            budget -= take.size
+            GroupLabel(scope, scope.snapshot.string("todoOverdue"), colors.danger)
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+              take.forEach { TodoRow(scope, it, todayView, rowHeight = 32.dp, compact = false) }
+            }
+          }
+          if (active.isNotEmpty() && budget > 0) {
+            val take = active.take(minOf(3, budget))
+            budget -= take.size
+            GroupLabel(scope, if (todayView) scope.snapshot.string("todoToday") else title, colors.accent)
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+              take.forEach { TodoRow(scope, it, todayView, rowHeight = 32.dp, compact = false) }
+            }
+          }
+          if (done.isNotEmpty() && budget > 0) {
+            val take = done.take(minOf(2, budget))
+            GroupLabel(scope, scope.snapshot.string("todosCompletedGroup"), colors.contentVariant)
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+              take.forEach { TodoRow(scope, it, todayView, rowHeight = 30.dp, compact = false) }
+            }
+          }
+        }
+      }
+      Spacer(GlanceModifier.height(8.dp))
+      Row(
+        modifier =
+          GlanceModifier.fillMaxWidth()
+            .height(38.dp)
+            .roundedBackground(colors.primaryTile, 19.dp)
+            .clickable(add),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        WidgetIcon(scope, "plus", 13.dp, colors.onPrimaryTile)
+        Spacer(GlanceModifier.width(6.dp))
+        WidgetText(scope, scope.snapshot.string("todoAdd"), 13f, colors.onPrimaryTile, FontWeight.Medium)
+      }
+    }
+  }
+}
+
+@Composable
+private fun GroupLabel(scope: WidgetScope, text: String, color: androidx.glance.unit.ColorProvider) {
+  WidgetText(
+    scope,
+    text,
+    11f,
+    color,
+    FontWeight.Bold,
+    modifier = GlanceModifier.padding(top = 2.dp, bottom = 2.dp),
+  )
+}
+
+@Composable
+private fun AddCircle(scope: WidgetScope, size: Dp, add: Action) {
+  Box(
+    modifier =
+      GlanceModifier.size(size)
+        .roundedBackground(scope.colors.accent, size / 2)
+        .clickable(add)
+        .semantics { contentDescription = scope.snapshot.string("todoAdd") },
+    contentAlignment = Alignment.Center,
+  ) {
+    WidgetIcon(scope, "plus", 13.dp, scope.colors.onAccent)
+  }
+}
+
+@Composable
+private fun TodoRow(
+  scope: WidgetScope,
+  entry: TodoEntry,
+  todayView: Boolean,
+  rowHeight: Dp,
+  compact: Boolean,
+) {
+  val colors = scope.colors
+  val showDue = scope.content.optBoolean("due", true) && !compact
+  val check =
+    if (entry.done) WidgetActions.reopenTodo(entry.id)
+    else WidgetActions.completeTodo(entry.id, entry.due?.toString())
   Row(
-    modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
+    modifier = GlanceModifier.fillMaxWidth().height(rowHeight),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    val check =
-      if (entry.done) WidgetActions.reopenTodo(entry.id)
-      else WidgetActions.completeTodo(entry.id, entry.due?.toString())
     Box(
       modifier =
-        GlanceModifier.size(26.dp)
+        GlanceModifier.size(24.dp)
           .clickable(check)
           .semantics {
             contentDescription =
@@ -196,28 +377,30 @@ private fun TodoRow(scope: WidgetScope, entry: TodoEntry, todayView: Boolean) {
           },
       contentAlignment = Alignment.Center,
     ) {
-      WidgetIcon(
-        scope,
-        if (entry.done) "checked" else "unchecked",
-        18.dp,
-        if (entry.done) colors.accent else colors.contentVariant,
-      )
+      if (entry.done) {
+        Box(
+          modifier = GlanceModifier.size(18.dp).roundedBackground(colors.accent, 9.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          WidgetIcon(scope, "check", 10.dp, colors.onAccent)
+        }
+      } else {
+        WidgetIcon(scope, "unchecked", 17.dp, colors.contentVariant)
+      }
     }
     Spacer(GlanceModifier.width(6.dp))
-    Text(
+    WidgetText(
+      scope = scope,
       text = entry.title,
-      maxLines = 1,
+      sizeSp = if (compact) 12f else 13f,
+      color = if (entry.done) colors.contentVariant else colors.content,
+      weight = if (entry.done) FontWeight.Normal else FontWeight.Medium,
+      strikeThrough = entry.done,
       modifier =
         GlanceModifier.defaultWeight()
           .clickable(WidgetLaunch.action(scope.context, "todo", mapOf("id" to entry.id))),
-      style =
-        TextStyle(
-          color = if (entry.done) colors.contentVariant else colors.content,
-          fontSize = scope.metrics.sp(13.5f).sp,
-          textDecoration = if (entry.done) TextDecoration.LineThrough else TextDecoration.None,
-        ),
     )
-    if (entry.repeat && !entry.done) {
+    if (entry.repeat && !entry.done && !compact) {
       Spacer(GlanceModifier.width(4.dp))
       WidgetIcon(scope, "repeat", 10.dp, colors.contentVariant)
     }
@@ -227,38 +410,11 @@ private fun TodoRow(scope: WidgetScope, entry: TodoEntry, todayView: Boolean) {
         WidgetText(
           scope,
           text,
-          11.5f,
+          11f,
           if (overdue) colors.danger else colors.contentVariant,
           if (overdue) FontWeight.Medium else FontWeight.Normal,
         )
       }
     }
-  }
-}
-
-/** 还有完成的、但没有待做的了：“今天的事都做完了”。 */
-@Composable
-private fun AllDone(scope: WidgetScope) {
-  WidgetText(scope, scope.snapshot.string("todoAllDone"), 12f, scope.colors.accent, FontWeight.Medium)
-  Spacer(GlanceModifier.height(2.dp))
-}
-
-@Composable
-private fun Empty(scope: WidgetScope, key: String) {
-  Column(
-    modifier = GlanceModifier.fillMaxSize(),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    WidgetIcon(scope, "checked", 22.dp, scope.colors.accent)
-    Spacer(GlanceModifier.height(6.dp))
-    WidgetText(
-      scope,
-      scope.snapshot.string(key),
-      12.5f,
-      scope.colors.contentVariant,
-      maxLines = 2,
-      align = TextAlign.Center,
-    )
   }
 }

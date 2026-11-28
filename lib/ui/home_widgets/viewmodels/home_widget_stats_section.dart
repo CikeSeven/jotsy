@@ -57,12 +57,36 @@ DateTime homeWidgetStatsStart(DateTime now, int firstWeekday) {
   return streak == 0 ? (0, null) : (streak, end);
 }
 
+/// 历史最长连续记录天数（基于全部非私密写过日记的日期集合）。
+int homeWidgetLongestStreak(Set<String> writtenDays) {
+  if (writtenDays.isEmpty) return 0;
+  final sorted = <DateTime>[
+    for (final key in writtenDays)
+      if (parseAnniversaryDate(key) case final DateTime day) day,
+  ]..sort();
+  if (sorted.isEmpty) return 0;
+  var best = 1;
+  var run = 1;
+  for (var i = 1; i < sorted.length; i++) {
+    final prev = sorted[i - 1];
+    final nextExpected = DateTime(prev.year, prev.month, prev.day + 1);
+    if (sorted[i] == nextExpected) {
+      run++;
+      if (run > best) best = run;
+    } else if (sorted[i] != prev) {
+      run = 1;
+    }
+  }
+  return best;
+}
+
 Map<String, Object?> buildHomeWidgetStatsSection({
   required DateTime now,
   required AppLocalizations l10n,
   required List<DiaryCalendarMarker> markers,
   required int firstWeekday,
   required (int, DateTime?) streak,
+  int? longestStreak,
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final heatStart = homeWidgetHeatStart(now, firstWeekday);
@@ -110,14 +134,29 @@ Map<String, Object?> buildHomeWidgetStatsSection({
   }
   final decimal = NumberFormat.decimalPattern(l10n.localeName);
   final (streakDays, streakEnd) = streak;
+  final best = (longestStreak ?? homeWidgetLongestStreak(days.keys.toSet()))
+      .clamp(streakDays, 100000);
+  final monthEntriesText = decimal.format(monthEntries);
+  final monthWordsText = _words(monthWords, l10n.localeName);
+  final halfYearStart = DateTime(now.year, now.month - 5);
+  String shortMonth(DateTime date) => l10n.isZh
+      ? '${date.month}月'
+      : DateFormat.MMM(l10n.localeName).format(date);
   return <String, Object?>{
     'streak': streakDays,
+    'longestStreak': best,
     if (streakEnd != null) 'streakEnd': homeWidgetDayKey(streakEnd),
     'month': '${now.year}-${now.month.toString().padLeft(2, '0')}',
-    'monthEntries': decimal.format(monthEntries),
-    'monthWords': _words(monthWords, l10n.localeName),
+    'monthEntries': monthEntriesText,
+    'monthEntriesCount': monthEntries,
+    'monthWords': monthWordsText,
+    'monthSummary': l10n.homeWidgetStatsMonthSummary(
+      monthEntriesText,
+      monthWordsText,
+    ),
     'year': now.year,
     'yearEntries': decimal.format(yearEntries),
+    'halfYearRange': '${shortMonth(halfYearStart)} — ${shortMonth(now)}',
     'heat': <String, Object?>{
       'start': homeWidgetDayKey(heatStart),
       'entries': entryLevels.toString(),

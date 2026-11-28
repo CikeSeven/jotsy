@@ -74,11 +74,13 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
     // 理由同 HomeWidgetPreviewDemandMixin。
     _previewContent = ref.read(homeWidgetPreviewContentProvider.notifier);
     _controller.addListener(_showPreviewContent);
+    _lifecycle = AppLifecycleListener(onInactive: _controller.flushNow);
     WidgetsBinding.instance.addPostFrameCallback((_) => _showPreviewContent());
   }
 
   late final HomeWidgetStyleLibraryController _library;
   late final HomeWidgetPreviewContent _previewContent;
+  late final AppLifecycleListener _lifecycle;
   HomeWidgetContent? _shownContent;
 
   void _showPreviewContent() {
@@ -89,6 +91,7 @@ class _HomeWidgetStudioPageState extends ConsumerState<HomeWidgetStudioPage>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _controller.removeListener(_showPreviewContent);
     final previewContent = _previewContent;
     WidgetsBinding.instance.addPostFrameCallback((_) {

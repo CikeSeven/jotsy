@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "locale": "en",
   "redacted": false,
   "displayFont": "HarmonyOSSansSC",
@@ -77,6 +77,7 @@
     "yearProgress": "%s of the year",
     "featureOff": "Turned off in Feature management",
     "openToUpdate": "Open Jotsy to update",
+    "openToSetup": "Open Jotsy to set up",
     "isToday": "It's today",
     "anniversaryTitle": "Anniversaries",
     "anniversaryEmpty": "No anniversaries yet",
@@ -101,8 +102,11 @@
     "todoAdd": "To-do",
     "todoCheck": "Mark as done",
     "todoUncheck": "Mark as not done",
+    "todosCompletedGroup": "Completed",
+    "todosOpenAll": "Open to-dos",
     "locked": "Locked",
     "lockedHint": "Tap to unlock",
+    "lockedDetail": "Tap to unlock. Anniversaries, to-dos and stats stay visible.",
     "onThisDayTitle": "On this day",
     "onThisDayEmpty": "Nothing from this day in past years yet",
     "entryPrevious": "Previous entry",
@@ -116,10 +120,48 @@
     "statsMonthEntries": "This month",
     "statsMonthWords": "Words this month",
     "statsYearEntries": "This year",
+    "statsMonthShort": "Month",
+    "statsMonthWordsShort": "Words",
+    "statsYearShort": "Year",
+    "statsHalfYear": "Past 6 months",
+    "statsBestLabel": "Best",
+    "statsRecordNew": "New personal best!",
+    "statsRecordBeat": "Best %1$s days · %2$s more to beat it",
+    "statsMonthlyGoal": "Monthly goal",
+    "statsGoalProgress": "%1$s / %2$s entries",
     "statsWroteToday": "Written today",
     "statsNotYetToday": "Nothing yet today",
+    "photoTitle": "Photo memories",
     "photoShuffle": "Another photo",
-    "photoEmpty": "No entries with photos yet"
+    "photoEmpty": "No entries with photos yet",
+    "glanceTitle": "At a glance",
+    "glanceStreakLabel": "Streak",
+    "glanceTodoLabel": "To-dos",
+    "glanceMoodLabel": "Today's mood",
+    "weekTitle": "This week",
+    "weekNumber": "Week %s",
+    "yearPixelsTitle": "%s in pixels",
+    "yearPixelsSad": "Low",
+    "yearPixelsHappy": "Great",
+    "focusTitle": "Today's focus",
+    "focusStart": "Start focus",
+    "focusStartShort": "Start",
+    "focusMinutesUnit": "min",
+    "focusMinutesShort": "%s min",
+    "focusSummary": "Focused %s min today",
+    "focusGoalRounds": "Goal %1$s · %2$s rounds",
+    "focusEmpty": "No focus sessions today",
+    "notebookTitle": "Notebook",
+    "notebookEmpty": "No writable notebooks yet",
+    "notebookUpdated": "Updated %s",
+    "notebookLastDate": "Last %s",
+    "timeProgressTitle": "Time progress",
+    "timeDay": "Today",
+    "timeWeek": "Week",
+    "timeMonth": "Month",
+    "timeYear": "Year",
+    "timePassed": "Passed",
+    "timePassedLabel": "%s passed"
   },
   "plurals": {
     "daysToGo": {
@@ -142,9 +184,37 @@
       "one": "day in a row",
       "other": "days in a row"
     },
+    "glanceStreakUnit": {
+      "one": "day streak",
+      "other": "days streak"
+    },
+    "streakHeading": {
+      "one": "%d-day streak",
+      "other": "%d-day streak"
+    },
     "recentWeeks": {
       "one": "Last week",
       "other": "Last %d weeks"
+    },
+    "todosRemaining": {
+      "one": "%d left",
+      "other": "%d left"
+    },
+    "weekWrittenDays": {
+      "one": "Wrote on %d day",
+      "other": "Wrote on %d days"
+    },
+    "focusRounds": {
+      "one": "%d round",
+      "other": "%d rounds"
+    },
+    "timeDaysLeft": {
+      "one": "%d day left",
+      "other": "%d days left"
+    },
+    "timeHoursLeft": {
+      "one": "%d hour left",
+      "other": "%d hours left"
     }
   },
   "icons": {
@@ -204,6 +274,10 @@
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61528
     },
+    "check": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61452
+    },
     "plus": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 43
@@ -251,6 +325,166 @@
     "photo": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 62210
+    },
+    "play": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61515
+    },
+    "stopwatch": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62194
+    },
+    "quoteLeft": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61709
+    },
+    "more": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61762
+    },
+    "book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "hourglass": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 62034
+    },
+    "grid": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61450
+    },
+    "nb_book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "nb_bookOpen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62744
+    },
+    "nb_plane": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61554
+    },
+    "nb_suitcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61682
+    },
+    "nb_mountainSun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 58671
+    },
+    "nb_umbrellaBeach": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62922
+    },
+    "nb_heart": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61444
+    },
+    "nb_baby": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63356
+    },
+    "nb_paw": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61872
+    },
+    "nb_house": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61461
+    },
+    "nb_briefcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61617
+    },
+    "nb_graduationCap": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61853
+    },
+    "nb_pen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62212
+    },
+    "nb_lightbulb": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61675
+    },
+    "nb_utensils": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62183
+    },
+    "nb_mugHot": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
+    "nb_music": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61441
+    },
+    "nb_film": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61448
+    },
+    "nb_camera": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61488
+    },
+    "nb_palette": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62783
+    },
+    "nb_dumbbell": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62539
+    },
+    "nb_personRunning": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63244
+    },
+    "nb_seedling": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62680
+    },
+    "nb_leaf": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61548
+    },
+    "nb_moon": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61830
+    },
+    "nb_sun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61829
+    },
+    "nb_star": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61445
+    },
+    "nb_gift": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61547
+    },
+    "nb_cakeCandles": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61949
+    },
+    "nb_stethoscope": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61681
+    },
+    "nb_wallet": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62805
+    },
+    "nb_gamepad": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61723
+    },
+    "nb_listCheck": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61614
     }
   },
   "instances": {},
@@ -271,11 +505,31 @@
       "content": {
         "actions": [
           "write",
+          "camera",
+          "voice",
           "todo",
           "calendar"
         ],
         "labels": true,
         "greeting": true
+      }
+    },
+    "notebook": {
+      "kind": "notebook",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goal": true,
+        "desc": true
       }
     },
     "on_this_day": {
@@ -316,6 +570,29 @@
         "excerpt": true
       }
     },
+    "glance": {
+      "kind": "glance",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "lunar": false,
+        "streak": true,
+        "todos": true,
+        "mood": true,
+        "anniversary": true,
+        "onThisDay": true,
+        "calendar": true
+      }
+    },
     "today": {
       "kind": "today",
       "disabled": false,
@@ -334,9 +611,44 @@
         "holiday": false,
         "writing": true,
         "todos": true,
-        "yearProgress": false,
+        "yearProgress": true,
         "mood": true,
         "tap": "calendar"
+      }
+    },
+    "week": {
+      "kind": "week",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "moods": true,
+        "words": true
+      }
+    },
+    "time_progress": {
+      "kind": "time_progress",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "period": "year"
       }
     },
     "anniversary": {
@@ -395,6 +707,24 @@
         "due": true
       }
     },
+    "focus": {
+      "kind": "focus",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goalMinutes": 120,
+        "sessions": true
+      }
+    },
     "writing_stats": {
       "kind": "writing_stats",
       "disabled": false,
@@ -410,7 +740,26 @@
       },
       "content": {
         "basis": "entries",
-        "heatmap": true
+        "heatmap": true,
+        "goal": 20
+      }
+    },
+    "year_pixels": {
+      "kind": "year_pixels",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "legend": true,
+        "summary": true
       }
     },
     "photo_memories": {
@@ -428,7 +777,8 @@
       },
       "content": {
         "source": "all",
-        "date": true
+        "date": true,
+        "shape": "full"
       }
     }
   },
@@ -439,6 +789,9 @@
         "weekdayShort": "Sun",
         "monthDay": "Nov 15",
         "month": "November",
+        "weekNumber": 46,
+        "weekLabel": "Week 46",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月初七",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -448,6 +801,9 @@
         "weekdayShort": "Mon",
         "monthDay": "Nov 16",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月初八",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -457,6 +813,9 @@
         "weekdayShort": "Tue",
         "monthDay": "Nov 17",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月初九",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -466,6 +825,9 @@
         "weekdayShort": "Wed",
         "monthDay": "Nov 18",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月初十",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -475,6 +837,9 @@
         "weekdayShort": "Thu",
         "monthDay": "Nov 19",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月十一",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -484,6 +849,9 @@
         "weekdayShort": "Fri",
         "monthDay": "Nov 20",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月十二",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -493,6 +861,9 @@
         "weekdayShort": "Sat",
         "monthDay": "Nov 21",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 15 – 21",
         "lunar": "十月十三",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -502,6 +873,9 @@
         "weekdayShort": "Sun",
         "monthDay": "Nov 22",
         "month": "November",
+        "weekNumber": 47,
+        "weekLabel": "Week 47",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月十四",
         "almanac": "小雪",
         "todos": 3,
@@ -512,6 +886,9 @@
         "weekdayShort": "Mon",
         "monthDay": "Nov 23",
         "month": "November",
+        "weekNumber": 48,
+        "weekLabel": "Week 48",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月十五",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -521,6 +898,9 @@
         "weekdayShort": "Tue",
         "monthDay": "Nov 24",
         "month": "November",
+        "weekNumber": 48,
+        "weekLabel": "Week 48",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月十六",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -530,6 +910,9 @@
         "weekdayShort": "Wed",
         "monthDay": "Nov 25",
         "month": "November",
+        "weekNumber": 48,
+        "weekLabel": "Week 48",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月十七",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -539,6 +922,9 @@
         "weekdayShort": "Thu",
         "monthDay": "Nov 26",
         "month": "November",
+        "weekNumber": 48,
+        "weekLabel": "Week 48",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月十八",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -548,6 +934,9 @@
         "weekdayShort": "Fri",
         "monthDay": "Nov 27",
         "month": "November",
+        "weekNumber": 48,
+        "weekLabel": "Week 48",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月十九",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -557,6 +946,9 @@
         "weekdayShort": "Sat",
         "monthDay": "Nov 28",
         "month": "November",
+        "weekNumber": 48,
+        "weekLabel": "Week 48",
+        "weekRange": "Nov 22 – 28",
         "lunar": "十月二十",
         "todos": 3,
         "todosLabel": "3 to-dos"
@@ -567,6 +959,9 @@
     },
     "wordsLabel": {
       "2026-11-15": "860 words today"
+    },
+    "wordsShort": {
+      "2026-11-15": "860 words"
     },
     "moods": {
       "2026-11-15": "good"
@@ -657,7 +1052,18 @@
         "title": "Finish a book"
       }
     ],
-    "done": []
+    "done": [
+      {
+        "id": "sample-todo-6",
+        "title": "Weekly report",
+        "due": "2026-11-15"
+      },
+      {
+        "id": "sample-todo-5",
+        "title": "Morning run",
+        "due": "2026-11-15"
+      }
+    ]
   },
   "calendar": {
     "firstWeekday": 7,
@@ -673,288 +1079,517 @@
     "months": {
       "2026-09": {
         "title": "September 2026",
-        "writtenLabel": "Wrote on 18 days",
+        "monthName": "September",
+        "year": 2026,
+        "writtenLabel": "Wrote on 25 days",
+        "moodCount": 21,
+        "moodCountLabel": "21 moods logged",
+        "moodCounts": [
+          1,
+          2,
+          3,
+          7,
+          8
+        ],
         "days": {
           "1": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 495
           },
           "2": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 322
+          },
+          "3": {
+            "b": 3
           },
           "4": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1376
+          },
+          "5": {
+            "b": 4
+          },
+          "6": {
+            "b": 4
           },
           "7": {
-            "b": -1,
-            "w": 1
+            "b": 1,
+            "w": 1,
+            "wc": 857
           },
           "8": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 684
+          },
+          "9": {
+            "b": 3
           },
           "10": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 338
           },
           "11": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 165
+          },
+          "12": {
+            "b": 3
           },
           "13": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1219
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1046
+          },
+          "15": {
+            "b": 3,
+            "w": 1,
+            "wc": 873
+          },
+          "16": {
+            "b": 0,
+            "w": 1,
+            "wc": 700
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 527
           },
-          "19": {
-            "b": -1,
-            "w": 1
-          },
-          "20": {
+          "18": {
             "b": -1,
             "w": 1,
+            "wc": 354
+          },
+          "19": {
+            "b": 1,
+            "w": 1,
+            "wc": 181
+          },
+          "20": {
+            "b": 4,
+            "w": 1,
+            "wc": 1408,
             "h": "Work",
             "hw": true
           },
-          "22": {
-            "b": -1,
-            "w": 1
-          },
-          "23": {
-            "b": -1,
-            "w": 1
-          },
-          "25": {
+          "21": {
             "b": -1,
             "w": 1,
+            "wc": 1235
+          },
+          "22": {
+            "b": 2,
+            "w": 1,
+            "wc": 1062
+          },
+          "23": {
+            "b": 2,
+            "w": 1,
+            "wc": 889
+          },
+          "24": {
+            "b": -1,
+            "w": 1,
+            "wc": 716
+          },
+          "25": {
+            "b": 3,
+            "w": 1,
+            "wc": 543,
             "h": "Off",
             "hw": false
           },
           "26": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 370,
             "h": "Off",
             "hw": false
           },
           "27": {
+            "b": 3,
+            "w": 1,
+            "wc": 197,
             "h": "Off",
             "hw": false
           },
           "28": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1424
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1251
+          },
+          "30": {
+            "b": 4,
+            "w": 1,
+            "wc": 1078
           }
         }
       },
       "2026-10": {
         "title": "October 2026",
-        "writtenLabel": "Wrote on 19 days",
+        "monthName": "October",
+        "year": 2026,
+        "writtenLabel": "Wrote on 21 days",
+        "moodCount": 21,
+        "moodCountLabel": "21 moods logged",
+        "moodCounts": [
+          3,
+          2,
+          3,
+          5,
+          8
+        ],
         "days": {
           "1": {
             "b": -1,
             "w": 1,
+            "wc": 905,
             "h": "Off",
             "hw": false
           },
           "2": {
-            "b": -1,
+            "b": 3,
             "w": 1,
+            "wc": 732,
             "h": "Off",
             "hw": false
           },
           "3": {
+            "b": 0,
+            "w": 1,
+            "wc": 559,
             "h": "Off",
             "hw": false
           },
           "4": {
             "b": -1,
             "w": 1,
+            "wc": 386,
             "h": "Off",
             "hw": false
           },
           "5": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 213,
             "h": "Off",
             "hw": false
           },
           "6": {
+            "b": 1,
+            "w": 1,
+            "wc": 1440,
             "h": "Off",
             "hw": false
           },
           "7": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 1267,
             "h": "Off",
             "hw": false
           },
+          "9": {
+            "b": 2
+          },
           "10": {
-            "b": -1,
+            "b": 2,
             "w": 1,
+            "wc": 748,
             "h": "Work",
             "hw": true
           },
           "11": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 575
+          },
+          "12": {
+            "b": 3
           },
           "13": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 229
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1456
+          },
+          "15": {
+            "b": 0
           },
           "16": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1110
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 937
+          },
+          "19": {
+            "b": 4
           },
           "20": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 418
           },
           "22": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 1472
           },
           "23": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1299
           },
           "25": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 953
           },
           "26": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 780
+          },
+          "27": {
+            "b": 0
           },
           "28": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 434
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 261
+          },
+          "30": {
+            "b": 1
           },
           "31": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1315
           }
         }
       },
       "2026-11": {
         "title": "November 2026",
+        "monthName": "November",
+        "year": 2026,
         "writtenLabel": "Wrote on 12 days",
+        "moodCount": 13,
+        "moodCountLabel": "13 moods logged",
+        "moodCounts": [
+          2,
+          1,
+          1,
+          5,
+          4
+        ],
         "days": {
           "1": {
-            "b": -1,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 1142
           },
           "2": {
             "b": 4
           },
           "3": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 796
           },
           "4": {
             "b": 1,
-            "w": 1
+            "w": 1,
+            "wc": 623
+          },
+          "5": {
+            "b": 4
           },
           "6": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 277
           },
           "7": {
-            "b": 3,
-            "w": 1
+            "b": -1,
+            "w": 1,
+            "wc": 1504
+          },
+          "8": {
+            "b": 2
           },
           "9": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1158
           },
           "10": {
-            "b": 2,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 985
           },
           "11": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 812
           },
           "12": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 639
           },
           "13": {
-            "b": 4,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 466
           },
           "14": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 293
           },
           "15": {
             "b": 3,
-            "w": 1
+            "w": 1,
+            "wc": 860
           }
         }
       }
     }
   },
+  "yearMoods": {
+    "year": 2026,
+    "days": "04105204330450150254034054055201502503340540550543044041052405505403440410520433045015025405204304450150250334054055054302503304540550540344041052043305403405410520430445015025033404304404150250330454055054034404304501550540340541052043044501505405520430440415025033045405504105250330450155054034054105201502540344541540000000000000000000000000000000000000000000000",
+    "firstWeekday": 7,
+    "monthLabels": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "loggedCount": 225,
+    "happyCount": 149,
+    "loggedLabel": "225 days logged",
+    "happyShareLabel": "Good days 66%"
+  },
   "stats": {
     "streak": 7,
+    "longestStreak": 25,
     "streakEnd": "2026-11-15",
     "month": "2026-11",
     "monthEntries": "12",
-    "monthWords": "8,815",
+    "monthEntriesCount": 12,
+    "monthWords": "9,555",
+    "monthSummary": "12 entries · 9,555 words",
     "year": 2026,
-    "yearEntries": "197",
+    "yearEntries": "206",
+    "halfYearRange": "Jun — Nov",
     "heat": {
       "start": "2025-11-16",
-      "entries": "01101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101111111",
-      "words": "03303300403303201303302203303002103303200303302203303302203303002303302200303302203303302303303004303302200303302103303201303302003303302100303202303302203303302003303302300303203303302203303302003303201300302203303302103303201003302203300302203303202303303203003302203300302403303201303302203003302103300201303302203303302203003202303300203303302203303302403333221"
+      "entries": "01101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101111111111111111111111111001101101100101101101101101101101111111",
+      "words": "03303300403303201303302203303002103303200303302203303302203303002303302200303302203303302303303004303302200303302103303201303302003303302100303202303302203303302003303302300303203303302203303302003303201300302203303302103303201003302203300302203303202303303203003302203300302403303201303302203003302103333221333332213333322233003202303300203303302203303302403333223"
     }
   },
+  "focus": {
+    "date": "2026-11-15",
+    "minutes": 85,
+    "rounds": 3,
+    "sessions": [
+      {
+        "title": "Weekly report",
+        "minutes": 25
+      },
+      {
+        "title": "Reading",
+        "minutes": 30
+      },
+      {
+        "title": "Focus session",
+        "minutes": 30
+      }
+    ]
+  },
+  "notebooks": [
+    {
+      "id": "sample-nb-travel",
+      "name": "Travel notes",
+      "desc": "Cities visited, food tasted, people met along the way.",
+      "icon": "nb_plane",
+      "count": 42,
+      "countLabel": "42 entries",
+      "lastDate": "2026-11-14",
+      "lastDateLabel": "Nov 14",
+      "goal": {
+        "period": "week",
+        "label": "Weekly goal",
+        "shortLabel": "Week 1 / 3",
+        "current": 1,
+        "target": 3
+      }
+    }
+  ],
   "onThisDay": {
     "days": {
       "2026-11-15": {
         "sameDay": [
           {
             "id": "sample-sea",
-            "label": "3 years ago today"
+            "label": "3 years ago today",
+            "shortLabel": "3y ago"
           },
           {
             "id": "sample-start",
-            "label": "5 years ago today"
+            "label": "5 years ago today",
+            "shortLabel": "5y ago"
           }
         ],
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "3 years ago today"
+            "label": "3 years ago today",
+            "shortLabel": "3y ago"
           },
           {
             "id": "sample-start",
-            "label": "5 years ago today"
+            "label": "5 years ago today",
+            "shortLabel": "5y ago"
           }
         ]
       },
@@ -963,11 +1598,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "Nov 15, 2023"
+            "label": "Nov 15, 2023",
+            "shortLabel": "3y ago"
           },
           {
             "id": "sample-start",
-            "label": "Nov 15, 2021"
+            "label": "Nov 15, 2021",
+            "shortLabel": "5y ago"
           }
         ]
       },
@@ -976,11 +1613,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "Nov 15, 2023"
+            "label": "Nov 15, 2023",
+            "shortLabel": "3y ago"
           },
           {
             "id": "sample-start",
-            "label": "Nov 15, 2021"
+            "label": "Nov 15, 2021",
+            "shortLabel": "5y ago"
           }
         ]
       },
@@ -989,11 +1628,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "Nov 15, 2023"
+            "label": "Nov 15, 2023",
+            "shortLabel": "3y ago"
           },
           {
             "id": "sample-start",
-            "label": "Nov 15, 2021"
+            "label": "Nov 15, 2021",
+            "shortLabel": "5y ago"
           }
         ]
       },
@@ -1064,7 +1705,10 @@
       "month": "Nov",
       "monthDay": "Nov 15",
       "date": "Nov 15, 2023",
+      "time": "18:30",
+      "weekdayShort": "Wed",
       "mood": "😊",
+      "moodBand": 3,
       "photo": "sample:sunset"
     },
     "sample-start": {
@@ -1074,7 +1718,9 @@
       "day": 15,
       "month": "Nov",
       "monthDay": "Nov 15",
-      "date": "Nov 15, 2021"
+      "date": "Nov 15, 2021",
+      "time": "09:00",
+      "weekdayShort": "Mon"
     },
     "sample-run": {
       "title": "Morning run",
@@ -1084,7 +1730,10 @@
       "month": "Nov",
       "monthDay": "Nov 15",
       "date": "Nov 15, 2026",
-      "mood": "💪",
+      "time": "07:20",
+      "weekdayShort": "Sun",
+      "mood": "😄",
+      "moodBand": 3,
       "photo": "sample:run"
     },
     "sample-bread": {
@@ -1095,7 +1744,10 @@
       "month": "Nov",
       "monthDay": "Nov 14",
       "date": "Nov 14, 2026",
-      "mood": "😋"
+      "time": "19:00",
+      "weekdayShort": "Sat",
+      "mood": "😊",
+      "moodBand": 3
     },
     "sample-books": {
       "title": "Bookshop in the rain",
@@ -1105,6 +1757,9 @@
       "month": "Nov",
       "monthDay": "Nov 11",
       "date": "Nov 11, 2026",
+      "time": "16:00",
+      "weekdayShort": "Wed",
+      "mood": "😌",
       "photo": "sample:books"
     }
   }

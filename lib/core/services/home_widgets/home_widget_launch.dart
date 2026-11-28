@@ -49,6 +49,15 @@ sealed class HomeWidgetLaunch {
         return id == null || id.isEmpty
             ? const HomeWidgetOpenAppLaunch()
             : HomeWidgetTodoLaunch(todoId: id);
+      case 'todos':
+        return const HomeWidgetTodosLaunch();
+      case 'focus':
+        return HomeWidgetFocusLaunch(start: query['start'] == '1');
+      case 'notebook':
+        final id = query['id'];
+        return id == null || id.isEmpty
+            ? const HomeWidgetOpenAppLaunch()
+            : HomeWidgetNotebookLaunch(notebookId: id);
       case 'calendar':
         return HomeWidgetCalendarLaunch(day: _parseDay(query['day']));
       case 'search':
@@ -125,6 +134,25 @@ class HomeWidgetTodoLaunch extends HomeWidgetLaunch {
   const HomeWidgetTodoLaunch({required this.todoId});
 
   final String todoId;
+}
+
+/// 切到待办 Tab（待办清单大尺寸“更多”按钮、今日速览待办格）。
+class HomeWidgetTodosLaunch extends HomeWidgetLaunch {
+  const HomeWidgetTodosLaunch();
+}
+
+/// 打开专注计时页；[start] 为 true 且当前未在计时时直接开始一轮自由专注。
+class HomeWidgetFocusLaunch extends HomeWidgetLaunch {
+  const HomeWidgetFocusLaunch({this.start = false});
+
+  final bool start;
+}
+
+/// 打开一本日记本（日记本小组件）。打开前按当前状态复核是否私密与功能开关。
+class HomeWidgetNotebookLaunch extends HomeWidgetLaunch {
+  const HomeWidgetNotebookLaunch({required this.notebookId});
+
+  final String notebookId;
 }
 
 /// 打开日历，选中 [day]（null 为今天）。

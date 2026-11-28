@@ -44,7 +44,27 @@ Map<String, Object?> homeWidgetPluralsOf(
   // 列表行尾的一句话：“还有 12 天”“已经 300 天”。
   'daysLeft': homeWidgetPluralForms(l10n, l10n.anniversaryDaysLeft),
   'daysSince': homeWidgetPluralForms(l10n, l10n.anniversaryDaysSince),
-  // 写作统计：连续天数大数字下的单位，热力图下的“最近 N 周”。
+  // 写作统计：连续天数大数字下的单位，标题“连续 N 天”，热力图“近 N 周”。
   'streakUnit': homeWidgetPluralForms(l10n, l10n.homeWidgetStreakUnit),
+  'glanceStreakUnit': homeWidgetPluralForms(
+    l10n,
+    l10n.homeWidgetGlanceStreakUnit,
+  ),
+  'streakHeading': homeWidgetPluralForms(
+    l10n,
+    l10n.homeWidgetStatsStreakHeading,
+  ),
   'recentWeeks': homeWidgetPluralForms(l10n, l10n.homeWidgetStatsRecentWeeks),
+  // 待办：“还剩 N 项”。
+  'todosRemaining': homeWidgetPluralForms(l10n, l10n.homeWidgetTodosRemaining),
+  // 本周：“写了 N 天”。
+  'weekWrittenDays': homeWidgetPluralForms(
+    l10n,
+    l10n.homeWidgetMonthWrittenDays,
+  ),
+  // 专注：“N 轮”。
+  'focusRounds': homeWidgetPluralForms(l10n, l10n.homeWidgetFocusRounds),
+  // 时光进度：“还剩 N 天”“还剩 N 小时”。
+  'timeDaysLeft': homeWidgetPluralForms(l10n, l10n.homeWidgetTimeDaysLeft),
+  'timeHoursLeft': homeWidgetPluralForms(l10n, l10n.homeWidgetTimeHoursLeft),
 };

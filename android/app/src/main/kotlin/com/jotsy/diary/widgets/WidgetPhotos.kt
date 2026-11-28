@@ -81,12 +81,75 @@ object WidgetPhotos {
     return output
   }
 
+  /** 将日记照片裁成 Expressive 标志形状（四叶草、九瓣/十二瓣饼干等），透明底。 */
+  fun loadShaped(context: Context, path: String, sizeDp: Float, shape: WidgetShape): Bitmap? =
+    loadClipped(context, path, sizeDp, sizeDp, "shape:${shape.name}") { w, h, _ ->
+      WidgetShapes.path(shape, w, h, insetPx = 1f)
+    }
+
+  /** 将日记照片裁成上拱下圆角（那年今日 2×2 拱形照片），透明底。 */
+  fun loadArch(
+    context: Context,
+    path: String,
+    widthDp: Float,
+    heightDp: Float,
+    bottomRadiusDp: Float = 14f,
+  ): Bitmap? =
+    loadClipped(context, path, widthDp, heightDp, "arch:$bottomRadiusDp") { w, h, scalePx ->
+      WidgetShapes.archPath(w, h, bottomRadiusDp * scalePx)
+    }
+
+  private fun loadClipped(
+    context: Context,
+    path: String,
+    widthDp: Float,
+    heightDp: Float,
+    tag: String,
+    buildPath: (w: Float, h: Float, dpToPx: Float) -> android.graphics.Path,
+  ): Bitmap? {
+    val density = context.resources.displayMetrics.density
+    var width = (widthDp * density).roundToInt().coerceAtLeast(1)
+    var height = (heightDp * density).roundToInt().coerceAtLeast(1)
+    val scale = minOf(1f, PHOTO_MAX_SIDE.toFloat() / max(width, height))
+    if (scale < 1f) {
+      width = (width * scale).roundToInt().coerceAtLeast(1)
+      height = (height * scale).roundToInt().coerceAtLeast(1)
+    }
+    val mod = if (path.startsWith(SAMPLE_PHOTO)) 0L else File(path).takeIf { it.isFile }?.lastModified() ?: return null
+    val key = "$path|$mod|$width|$height|$tag"
+    photos.get(key)?.let { return it }
+    val source =
+      if (path.startsWith(SAMPLE_PHOTO)) {
+        renderSampleScene(path.removePrefix(SAMPLE_PHOTO), width, height)
+      } else {
+        decode(File(path), width, height) ?: return null
+      }
+    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val fill = max(width.toFloat() / source.width, height.toFloat() / source.height)
+    val matrix =
+      Matrix().apply {
+        setScale(fill, fill)
+        postTranslate((width - source.width * fill) / 2f, (height - source.height * fill) / 2f)
+      }
+    val paint =
+      Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        shader =
+          BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(matrix)
+          }
+      }
+    Canvas(output).drawPath(buildPath(width.toFloat(), height.toFloat(), density * scale), paint)
+    source.recycle()
+    photos.put(key, output)
+    return output
+  }
+
   /** 示例照片的路径前缀（Dart `kHomeWidgetSamplePhotoScheme`）：预览里的示例日记用。 */
   private const val SAMPLE_PHOTO = "sample:"
 
   /**
    * 预览用的示例“照片”：几块平涂色拼成的小风景（海边黄昏、晨跑的山坡、书店的书架），
-   * 不是真的照片文件。圆角规则同 [photo]。
+   * 不是真的照片文件。圆角规则同 [load]。
    */
   private fun samplePhoto(
     context: Context,
@@ -102,6 +165,22 @@ object WidgetPhotos {
     val radius = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) radiusDp * density * scale else 0f
     val key = "sample|$name|$width|$height|$radius"
     photos.get(key)?.let { return it }
+    val scene = renderSampleScene(name, width, height)
+    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    Canvas(output).drawRoundRect(
+      RectF(0f, 0f, width.toFloat(), height.toFloat()),
+      radius,
+      radius,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = BitmapShader(scene, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+      },
+    )
+    scene.recycle()
+    photos.put(key, output)
+    return output
+  }
+
+  private fun renderSampleScene(name: String, width: Int, height: Int): Bitmap {
     val scene = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(scene)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -148,18 +227,7 @@ object WidgetPhotos {
         band(0xFFE6D2A8, 0.8f, 1f)
       }
     }
-    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    Canvas(output).drawRoundRect(
-      RectF(0f, 0f, w, h),
-      radius,
-      radius,
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = BitmapShader(scene, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-      },
-    )
-    scene.recycle()
-    photos.put(key, output)
-    return output
+    return scene
   }
 
   /** 先只读尺寸挑采样率（解出来不小于目标即可），再解码并按 EXIF 方向转正。 */

@@ -21181,7 +21181,7 @@
   "@homeWidgetQuickActions": {
     "description": "Quick capture: the list of actions."
   },
-  "homeWidgetQuickActionsHint": "До 4. Первое выделяется.",
+  "homeWidgetQuickActionsHint": "До 5. Первое выделяется.",
   "@homeWidgetQuickActionsHint": {
     "description": "Quick capture: hint under the actions."
   },
@@ -21754,6 +21754,529 @@
   "homeWidgetSampleAnniversary2": "День рождения мамы",
   "@homeWidgetSampleAnniversary2": {
     "description": "Sample content in widget previews (launcher widget picker): anniversary name."
+  },
+  "homeWidgetKindGlance": "Обзор дня",
+  "@homeWidgetKindGlance": {
+    "description": "Widget kind name: daily bento overview."
+  },
+  "homeWidgetKindGlanceDescription": "Дата, серия записей, задачи, настроение и воспоминания на одной плитке.",
+  "@homeWidgetKindGlanceDescription": {
+    "description": "Widget gallery: description of the at-a-glance widget."
+  },
+  "homeWidgetKindWeek": "Эта неделя",
+  "@homeWidgetKindWeek": {
+    "description": "Widget kind name: seven-day mood and word bars."
+  },
+  "homeWidgetKindWeekDescription": "Семь дней сразу: настроение, дни с записями и объём текста.",
+  "@homeWidgetKindWeekDescription": {
+    "description": "Widget gallery: description of the this-week widget."
+  },
+  "homeWidgetKindYearPixels": "Год в пикселях",
+  "@homeWidgetKindYearPixels": {
+    "description": "Widget kind name: full-year mood pixel grid."
+  },
+  "homeWidgetKindYearPixelsDescription": "Все 365 дней года в цветах настроения или двенадцать мини-календарей.",
+  "@homeWidgetKindYearPixelsDescription": {
+    "description": "Widget gallery: description of the year-in-pixels widget."
+  },
+  "homeWidgetKindFocus": "Фокус",
+  "@homeWidgetKindFocus": {
+    "description": "Widget kind name: focus timer progress."
+  },
+  "homeWidgetKindFocusDescription": "Минуты фокуса за сегодня на кольце цели и запуск сессии в одно касание.",
+  "@homeWidgetKindFocusDescription": {
+    "description": "Widget gallery: description of the focus widget."
+  },
+  "homeWidgetKindNotebook": "Блокнот",
+  "@homeWidgetKindNotebook": {
+    "description": "Widget kind name: pinned writable notebook."
+  },
+  "homeWidgetKindNotebookDescription": "Обложка блокнота на главном экране, прогресс цели и кнопка быстрой записи.",
+  "@homeWidgetKindNotebookDescription": {
+    "description": "Widget gallery: description of the notebook widget."
+  },
+  "homeWidgetKindTimeProgress": "Ход времени",
+  "@homeWidgetKindTimeProgress": {
+    "description": "Widget kind name: day, week, month and year progress."
+  },
+  "homeWidgetKindTimeProgressDescription": "Сколько прошло от дня, недели, месяца и года на волнистых шкалах.",
+  "@homeWidgetKindTimeProgressDescription": {
+    "description": "Widget gallery: description of the time progress widget."
+  },
+  "homeWidgetLockedDetail": "Нажмите, чтобы разблокировать. Годовщины, задачи и статистика остаются видимыми.",
+  "@homeWidgetLockedDetail": {
+    "description": "Wide widget placeholder detail when the app lock is on."
+  },
+  "homeWidgetOpenToSetup": "Откройте Jotsy для настройки",
+  "@homeWidgetOpenToSetup": {
+    "description": "Widget placeholder when no snapshot exists yet."
+  },
+  "homeWidgetWeekNumber": "Неделя {week}",
+  "@homeWidgetWeekNumber": {
+    "description": "Widget eyebrow: ISO week number of the year.",
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetWordsShort": "{count, plural, one{{count} слово} few{{count} слова} many{{count} слов} other{{count} слова}}",
+  "@homeWidgetWordsShort": {
+    "description": "Short word count pill on widgets.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetGlanceStreakLabel": "Серия",
+  "@homeWidgetGlanceStreakLabel": {
+    "description": "At-a-glance widget: streak tile label."
+  },
+  "homeWidgetGlanceTodoLabel": "Задачи",
+  "@homeWidgetGlanceTodoLabel": {
+    "description": "At-a-glance widget: to-do tile label."
+  },
+  "homeWidgetGlanceMoodLabel": "Настроение дня",
+  "@homeWidgetGlanceMoodLabel": {
+    "description": "At-a-glance widget: mood strip label."
+  },
+  "homeWidgetGlanceStreakUnit": "{count, plural, one{день подряд} few{дня подряд} many{дней подряд} other{дня подряд}}",
+  "@homeWidgetGlanceStreakUnit": {
+    "description": "Compact streak unit label on widgets.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetMonthMoodCount": "{count, plural, one{Настроение {count} день} few{Настроение {count} дня} many{Настроение {count} дней} other{Настроение {count} дня}}",
+  "@homeWidgetMonthMoodCount": {
+    "description": "Mood calendar 4x4 header: how many days have a mood logged this month.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTodosRemaining": "{count, plural, one{Осталась {count}} few{Осталось {count}} many{Осталось {count}} other{Осталось {count}}}",
+  "@homeWidgetTodosRemaining": {
+    "description": "To-do widget header: how many open items remain.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTodosCompletedGroup": "Выполнено",
+  "@homeWidgetTodosCompletedGroup": {
+    "description": "To-do widget 4x4 section header for completed items."
+  },
+  "homeWidgetTodosOpenAll": "Открыть задачи",
+  "@homeWidgetTodosOpenAll": {
+    "description": "To-do widget 4x4 button description to open the to-do tab."
+  },
+  "homeWidgetStatsBestLabel": "Рекорд",
+  "@homeWidgetStatsBestLabel": {
+    "description": "Writing stats widget: label above the longest streak."
+  },
+  "homeWidgetStatsStreakHeading": "{count, plural, one{Серия {count} день} few{Серия {count} дня} many{Серия {count} дней} other{Серия {count} дня}}",
+  "@homeWidgetStatsStreakHeading": {
+    "description": "Writing stats 4x4 heading for the current streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsRecordBeat": "Рекорд {best} дн. · ещё {need} до нового",
+  "@homeWidgetStatsRecordBeat": {
+    "description": "Writing stats 4x4 subtitle showing longest streak and days needed to beat it.",
+    "placeholders": {
+      "best": {
+        "type": "int"
+      },
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsRecordNew": "Новый личный рекорд!",
+  "@homeWidgetStatsRecordNew": {
+    "description": "Writing stats 4x4 subtitle when current streak matches or beats the record."
+  },
+  "homeWidgetStatsMonthlyGoal": "Цель на месяц",
+  "@homeWidgetStatsMonthlyGoal": {
+    "description": "Writing stats widget: monthly entry goal label and studio option."
+  },
+  "homeWidgetStatsMonthlyGoalOff": "Выкл.",
+  "@homeWidgetStatsMonthlyGoalOff": {
+    "description": "Writing stats studio option: hide the monthly goal bar."
+  },
+  "homeWidgetStatsMonthlyGoalHint": "Показывается волнистой шкалой в размере 4×4.",
+  "@homeWidgetStatsMonthlyGoalHint": {
+    "description": "Writing stats studio option: hint for monthly goal."
+  },
+  "homeWidgetStatsGoalProgress": "{current} / {goal}",
+  "@homeWidgetStatsGoalProgress": {
+    "description": "Writing stats 4x4: monthly goal fraction.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsMonthShort": "Месяц",
+  "@homeWidgetStatsMonthShort": {
+    "description": "Writing stats 4x2 short label for entries this month."
+  },
+  "homeWidgetStatsMonthWordsShort": "Слова",
+  "@homeWidgetStatsMonthWordsShort": {
+    "description": "Writing stats 4x2 short label for words this month."
+  },
+  "homeWidgetStatsYearShort": "Год",
+  "@homeWidgetStatsYearShort": {
+    "description": "Writing stats 4x2 short label for entries this year."
+  },
+  "homeWidgetStatsHalfYear": "За полгода",
+  "@homeWidgetStatsHalfYear": {
+    "description": "Writing stats 4x4 heatmap section title."
+  },
+  "homeWidgetStatsMonthSummary": "{entries} зап. · {words} слов",
+  "@homeWidgetStatsMonthSummary": {
+    "description": "Writing stats 2x2 footer summarizing entries and words this month.",
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPhotoShape": "Форма",
+  "@homeWidgetPhotoShape": {
+    "description": "Photo memories option: outline shape."
+  },
+  "homeWidgetPhotoShapeFull": "Во всю",
+  "@homeWidgetPhotoShapeFull": {
+    "description": "Photo memories shape: full-bleed rounded rectangle."
+  },
+  "homeWidgetPhotoShapeClover": "Клевер",
+  "@homeWidgetPhotoShapeClover": {
+    "description": "Photo memories shape: four-leaf clover."
+  },
+  "homeWidgetPhotoShapeCookie12": "Печенье 12",
+  "@homeWidgetPhotoShapeCookie12": {
+    "description": "Photo memories shape: 12-sided scalloped cookie."
+  },
+  "homeWidgetPhotoShapeCookie9": "Печенье 9",
+  "@homeWidgetPhotoShapeCookie9": {
+    "description": "Photo memories shape: 9-sided scalloped cookie."
+  },
+  "homeWidgetYearPixelsTitle": "Настроение {year}",
+  "@homeWidgetYearPixelsTitle": {
+    "description": "Year in pixels widget title.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetYearPixelsSad": "Грустно",
+  "@homeWidgetYearPixelsSad": {
+    "description": "Year in pixels legend: low mood end."
+  },
+  "homeWidgetYearPixelsHappy": "Отлично",
+  "@homeWidgetYearPixelsHappy": {
+    "description": "Year in pixels legend: great mood end."
+  },
+  "homeWidgetYearPixelsLogged": "{count, plural, one{Записан {count} день} few{Записано {count} дня} many{Записано {count} дней} other{Записано {count} дня}}",
+  "@homeWidgetYearPixelsLogged": {
+    "description": "Year in pixels 4x4 footer: how many days have a mood logged.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetYearPixelsHappyShare": "Хороших дней {percent}",
+  "@homeWidgetYearPixelsHappyShare": {
+    "description": "Year in pixels 4x4 footer: share of good and great days.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetYearPixelsShowLegend": "Показать легенду",
+  "@homeWidgetYearPixelsShowLegend": {
+    "description": "Year in pixels option: show the 5-color legend."
+  },
+  "homeWidgetYearPixelsShowSummary": "Итоги года",
+  "@homeWidgetYearPixelsShowSummary": {
+    "description": "Year in pixels option: show the summary line on 4x4."
+  },
+  "homeWidgetFocusTitle": "Фокус сегодня",
+  "@homeWidgetFocusTitle": {
+    "description": "Focus widget title."
+  },
+  "homeWidgetFocusStart": "Начать фокус",
+  "@homeWidgetFocusStart": {
+    "description": "Focus widget button: start a focus session."
+  },
+  "homeWidgetFocusStartShort": "Старт",
+  "@homeWidgetFocusStartShort": {
+    "description": "Focus widget 4x1 compact start button."
+  },
+  "homeWidgetFocusMinutesUnit": "мин",
+  "@homeWidgetFocusMinutesUnit": {
+    "description": "Focus widget: minutes unit label inside the ring."
+  },
+  "homeWidgetFocusMinutesShort": "{count} мин",
+  "@homeWidgetFocusMinutesShort": {
+    "description": "Focus widget session duration in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusSummary": "Сегодня {minutes} мин",
+  "@homeWidgetFocusSummary": {
+    "description": "Focus widget 4x1 headline.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusGoalRounds": "Цель {goal} · {rounds} раундов",
+  "@homeWidgetFocusGoalRounds": {
+    "description": "Focus widget 4x1 subtitle with daily goal and completed rounds.",
+    "placeholders": {
+      "goal": {
+        "type": "int"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRounds": "{count, plural, one{{count} раунд} few{{count} раунда} many{{count} раундов} other{{count} раунда}}",
+  "@homeWidgetFocusRounds": {
+    "description": "Focus widget 4x2 badge for completed rounds today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusEmpty": "Сегодня ещё нет сессий",
+  "@homeWidgetFocusEmpty": {
+    "description": "Focus widget 4x2 empty session list placeholder."
+  },
+  "homeWidgetFocusDailyGoal": "Цель на день",
+  "@homeWidgetFocusDailyGoal": {
+    "description": "Focus widget option: daily focus goal in minutes."
+  },
+  "homeWidgetFocusShowSessions": "Сессии за сегодня",
+  "@homeWidgetFocusShowSessions": {
+    "description": "Focus widget option: list today's completed focus sessions on 4x2."
+  },
+  "homeWidgetFocusUntitled": "Свободный фокус",
+  "@homeWidgetFocusUntitled": {
+    "description": "Focus widget: label for a focus session not linked to a to-do."
+  },
+  "homeWidgetNotebookEmpty": "Нет доступных блокнотов",
+  "@homeWidgetNotebookEmpty": {
+    "description": "Notebook widget empty state."
+  },
+  "homeWidgetNotebookGoalDay": "Цель на день",
+  "@homeWidgetNotebookGoalDay": {
+    "description": "Notebook widget: daily writing goal label."
+  },
+  "homeWidgetNotebookGoalWeek": "Цель на неделю",
+  "@homeWidgetNotebookGoalWeek": {
+    "description": "Notebook widget: weekly writing goal label."
+  },
+  "homeWidgetNotebookGoalMonth": "Цель на месяц",
+  "@homeWidgetNotebookGoalMonth": {
+    "description": "Notebook widget: monthly writing goal label."
+  },
+  "homeWidgetNotebookGoalShortDay": "Сегодня {current} / {target}",
+  "@homeWidgetNotebookGoalShortDay": {
+    "description": "Notebook widget 2x2: daily goal progress.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookGoalShortWeek": "Неделя {current} / {target}",
+  "@homeWidgetNotebookGoalShortWeek": {
+    "description": "Notebook widget 2x2: weekly goal progress.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookGoalShortMonth": "Месяц {current} / {target}",
+  "@homeWidgetNotebookGoalShortMonth": {
+    "description": "Notebook widget 2x2: monthly goal progress.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookCount": "{count, plural, one{{count} запись} few{{count} записи} many{{count} записей} other{{count} записи}}",
+  "@homeWidgetNotebookCount": {
+    "description": "Notebook widget: total entry count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookUpdated": "Обновлено: {date}",
+  "@homeWidgetNotebookUpdated": {
+    "description": "Notebook widget 4x2: when the notebook was last updated.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetNotebookLastDate": "Последняя {date}",
+  "@homeWidgetNotebookLastDate": {
+    "description": "Notebook widget 2x2: last entry date when no goal is set.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetNotebookShowGoal": "Цель письма",
+  "@homeWidgetNotebookShowGoal": {
+    "description": "Notebook widget option: show writing goal progress."
+  },
+  "homeWidgetNotebookShowDesc": "Описание",
+  "@homeWidgetNotebookShowDesc": {
+    "description": "Notebook widget option: show notebook description on 4x2."
+  },
+  "homeWidgetNotebookPick": "Блокнот",
+  "@homeWidgetNotebookPick": {
+    "description": "Notebook widget option: which notebook to display."
+  },
+  "homeWidgetNotebookPickAuto": "Первый блокнот",
+  "@homeWidgetNotebookPickAuto": {
+    "description": "Notebook widget option: follow the first writable notebook."
+  },
+  "homeWidgetTimePeriod": "В малом размере",
+  "@homeWidgetTimePeriod": {
+    "description": "Time progress widget option: which period to show on 2x2 and 4x1."
+  },
+  "homeWidgetTimeDay": "Сегодня",
+  "@homeWidgetTimeDay": {
+    "description": "Time progress widget: today row label."
+  },
+  "homeWidgetTimeWeek": "Неделя",
+  "@homeWidgetTimeWeek": {
+    "description": "Time progress widget: this week row label."
+  },
+  "homeWidgetTimeMonth": "Месяц",
+  "@homeWidgetTimeMonth": {
+    "description": "Time progress widget: this month row label."
+  },
+  "homeWidgetTimeYear": "Год",
+  "@homeWidgetTimeYear": {
+    "description": "Time progress widget: this year row label."
+  },
+  "homeWidgetTimePassed": "Прошло",
+  "@homeWidgetTimePassed": {
+    "description": "Time progress widget 2x2 subtitle."
+  },
+  "homeWidgetTimePassedLabel": "{period} прошло",
+  "@homeWidgetTimePassedLabel": {
+    "description": "Time progress widget 4x1 title.",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetTimeDaysLeft": "{count, plural, one{Остался {count} день} few{Осталось {count} дня} many{Осталось {count} дней} other{Осталось {count} дня}}",
+  "@homeWidgetTimeDaysLeft": {
+    "description": "Time progress widget: remaining days in the period.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTimeHoursLeft": "{count, plural, one{Остался {count} час} few{Осталось {count} часа} many{Осталось {count} часов} other{Осталось {count} часа}}",
+  "@homeWidgetTimeHoursLeft": {
+    "description": "Time progress widget: remaining hours in today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetGlanceShowStreak": "Серия записей",
+  "@homeWidgetGlanceShowStreak": {
+    "description": "At-a-glance widget option: show writing streak tile."
+  },
+  "homeWidgetGlanceShowAnniversary": "Ближайшая годовщина",
+  "@homeWidgetGlanceShowAnniversary": {
+    "description": "At-a-glance widget option: show next anniversary on 4x4."
+  },
+  "homeWidgetGlanceShowOnThisDay": "В этот день",
+  "@homeWidgetGlanceShowOnThisDay": {
+    "description": "At-a-glance widget option: show on-this-day memory on 4x4."
+  },
+  "homeWidgetWeekShowWords": "Столбцы слов",
+  "@homeWidgetWeekShowWords": {
+    "description": "This-week widget option: show vertical word count bars on 4x2."
+  },
+  "homeWidgetYearsAgoShort": "{years} г. назад",
+  "@homeWidgetYearsAgoShort": {
+    "description": "On-this-day 2x2 compact pill: N years ago.",
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleNotebookName": "Путевые заметки",
+  "@homeWidgetSampleNotebookName": {
+    "description": "Sample content in widget previews: notebook name."
+  },
+  "homeWidgetSampleNotebookDesc": "Города, еда и люди в дороге",
+  "@homeWidgetSampleNotebookDesc": {
+    "description": "Sample content in widget previews: notebook description."
+  },
+  "homeWidgetSampleFocus1": "Еженедельный отчёт",
+  "@homeWidgetSampleFocus1": {
+    "description": "Sample content in widget previews: focus session title."
+  },
+  "homeWidgetSampleFocus2": "Чтение",
+  "@homeWidgetSampleFocus2": {
+    "description": "Sample content in widget previews: focus session title."
   },
   "mindMapRootPlaceholder": "Центральная тема",
   "@mindMapRootPlaceholder": {

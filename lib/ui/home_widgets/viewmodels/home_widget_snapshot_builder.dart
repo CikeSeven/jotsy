@@ -21,21 +21,24 @@ import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
 import 'home_widget_anniversary_section.dart';
 import 'home_widget_data_source.dart';
+import 'home_widget_focus_section.dart';
+import 'home_widget_month_section.dart';
+import 'home_widget_native_config.dart';
+import 'home_widget_notebook_section.dart';
+import 'home_widget_palette.dart';
+import 'home_widget_plurals.dart';
 import 'home_widget_snapshot_diaries.dart';
 import 'home_widget_snapshot_input.dart';
 import 'home_widget_snapshot_stats.dart';
-import 'home_widget_month_section.dart';
-import 'home_widget_native_config.dart';
-import 'home_widget_palette.dart';
-import 'home_widget_plurals.dart';
 import 'home_widget_snapshot_strings.dart';
 import 'home_widget_today_section.dart';
 import 'home_widget_todos_section.dart';
+import 'home_widget_year_moods_section.dart';
 
 export 'home_widget_snapshot_input.dart';
 
 /// 快照格式版本；原生遇到更高的版本时仍按认得的字段尽量绘制。
-const int kHomeWidgetSnapshotVersion = 1;
+const int kHomeWidgetSnapshotVersion = 2;
 
 /// 应用自带的展示字体（大数字与日期用），原生经 `FontManifest.json` 取用。
 const String kHomeWidgetDisplayFont = 'HarmonyOSSansSC';
@@ -50,12 +53,18 @@ class HomeWidgetSnapshotBuilder {
     // 星期、月份按界面语言格式化（intl）。应用里 MaterialApp 的本地化已加载过
     // 这份数据，后台 isolate 里没有：自己加载一次（已加载时立即返回）。
     await initializeDateFormatting(l10n.localeName);
+    final kinds = input.kinds;
+    final firstWeekday = homeWidgetFirstWeekday(
+      input.weekStart,
+      l10n.localeName,
+    );
     final needsWritable =
-        input.kinds.contains(HomeWidgetKind.quickCapture) ||
-        input.kinds.contains(HomeWidgetKind.recentDiaries);
+        kinds.contains(HomeWidgetKind.quickCapture) ||
+        kinds.contains(HomeWidgetKind.recentDiaries) ||
+        kinds.contains(HomeWidgetKind.notebook);
     final needsRecent =
-        input.kinds.contains(HomeWidgetKind.recentDiaries) ||
-        input.kinds.contains(HomeWidgetKind.photoMemories);
+        kinds.contains(HomeWidgetKind.recentDiaries) ||
+        kinds.contains(HomeWidgetKind.photoMemories);
     final nativeContext = HomeWidgetNativeContext(
       features: input.features,
       languageCode: l10n.localeName,
@@ -79,13 +88,45 @@ class HomeWidgetSnapshotBuilder {
         nativeContext,
       );
     }
-    final kinds = input.kinds;
     final needsMoods =
         kinds.contains(HomeWidgetKind.today) ||
-        kinds.contains(HomeWidgetKind.moodCalendar);
+        kinds.contains(HomeWidgetKind.glance) ||
+        kinds.contains(HomeWidgetKind.week) ||
+        kinds.contains(HomeWidgetKind.moodCalendar) ||
+        kinds.contains(HomeWidgetKind.yearPixels);
     final dayMoods = needsMoods
         ? await data.dayMoods()
         : const <String, DayMood>{};
+    final needsToday =
+        kinds.contains(HomeWidgetKind.today) ||
+        kinds.contains(HomeWidgetKind.quickCapture) ||
+        kinds.contains(HomeWidgetKind.glance) ||
+        kinds.contains(HomeWidgetKind.week) ||
+        kinds.contains(HomeWidgetKind.timeProgress);
+    final needsCalendar =
+        (kinds.contains(HomeWidgetKind.moodCalendar) ||
+            kinds.contains(HomeWidgetKind.week)) &&
+        input.features.calendar;
+    final needsYearMoods =
+        kinds.contains(HomeWidgetKind.yearPixels) && input.features.calendar;
+    final needsAnniversaries =
+        (kinds.contains(HomeWidgetKind.anniversary) ||
+            kinds.contains(HomeWidgetKind.glance)) &&
+        input.features.anniversariesEnabled;
+    final needsTodos =
+        (kinds.contains(HomeWidgetKind.todos) ||
+            kinds.contains(HomeWidgetKind.glance)) &&
+        input.features.todos;
+    final needsStats =
+        (kinds.contains(HomeWidgetKind.writingStats) ||
+            kinds.contains(HomeWidgetKind.glance)) &&
+        input.features.explore;
+    final needsFocus =
+        kinds.contains(HomeWidgetKind.focus) && input.features.todoFocusEnabled;
+    final needsNotebooks =
+        kinds.contains(HomeWidgetKind.notebook) &&
+        input.features.notebooks &&
+        !input.appLocked;
     final diarySections = input.appLocked
         ? const <String, Object?>{}
         : await buildHomeWidgetDiarySections(data, input, nativeContext);
@@ -106,9 +147,8 @@ class HomeWidgetSnapshotBuilder {
             nativeContext,
           ),
       },
-      // 快速记录的眉标日期也取这一节（逐日预算的日期文字）。
-      if (kinds.contains(HomeWidgetKind.today) ||
-          kinds.contains(HomeWidgetKind.quickCapture))
+      // 快速记录、今日速览、本周、时光进度也取这一节（逐日预算的日期文字）。
+      if (needsToday)
         'today': buildHomeWidgetTodaySection(
           now: input.now,
           l10n: l10n,
@@ -117,15 +157,15 @@ class HomeWidgetSnapshotBuilder {
               : const <String?>[],
           todayWords: await data.wordsOn(input.now),
           dayMoods: dayMoods,
+          firstWeekday: firstWeekday,
         ),
-      if (kinds.contains(HomeWidgetKind.anniversary) &&
-          input.features.anniversariesEnabled)
+      if (needsAnniversaries)
         'anniversaries': buildHomeWidgetAnniversaries(
           now: input.now,
           l10n: l10n,
           rows: await data.anniversaries(),
         ),
-      if (kinds.contains(HomeWidgetKind.todos) && input.features.todos)
+      if (needsTodos)
         'todos': buildHomeWidgetTodosSection(
           now: input.now,
           l10n: l10n,
@@ -133,8 +173,7 @@ class HomeWidgetSnapshotBuilder {
           completed: await data.completedTodos(),
           lists: await data.todoLists(),
         ),
-      if (kinds.contains(HomeWidgetKind.moodCalendar) &&
-          input.features.calendar)
+      if (needsCalendar)
         'calendar': buildHomeWidgetMonthSection(
           now: input.now,
           l10n: l10n,
@@ -146,8 +185,33 @@ class HomeWidgetSnapshotBuilder {
           moodOptions: input.moodOptions,
           weekStart: input.weekStart,
         ),
-      if (kinds.contains(HomeWidgetKind.writingStats) && input.features.explore)
-        'stats': await buildHomeWidgetStats(data, input),
+      if (needsYearMoods)
+        'yearMoods': buildHomeWidgetYearMoodsSection(
+          now: input.now,
+          l10n: l10n,
+          markers: await data.markersBetween(
+            homeWidgetYearRange(input.now).$1,
+            homeWidgetYearRange(input.now).$2,
+          ),
+          dayMoods: dayMoods,
+          moodOptions: input.moodOptions,
+          weekStart: input.weekStart,
+        ),
+      if (needsStats) 'stats': await buildHomeWidgetStats(data, input),
+      if (needsFocus)
+        'focus': buildHomeWidgetFocusSection(
+          now: input.now,
+          l10n: l10n,
+          sessions: await data.focusSessionsOn(input.now),
+        ),
+      if (needsNotebooks)
+        'notebooks': buildHomeWidgetNotebooksSection(
+          now: input.now,
+          l10n: l10n,
+          notebooks: await data.writableNotebookDetails(),
+          firstWeekday: firstWeekday,
+          localImage: data.localImage,
+        ),
       ...diarySections,
     };
   }

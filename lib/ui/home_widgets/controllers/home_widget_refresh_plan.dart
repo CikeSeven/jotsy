@@ -16,13 +16,26 @@ import '../viewmodels/home_widget_today_section.dart'
 const Map<HomeWidgetKind, Set<String>> _sectionsOf =
     <HomeWidgetKind, Set<String>>{
       HomeWidgetKind.quickCapture: <String>{'today'},
+      HomeWidgetKind.notebook: <String>{'notebooks'},
+      HomeWidgetKind.onThisDay: <String>{'onThisDay', 'diaries'},
+      HomeWidgetKind.recentDiaries: <String>{'recent', 'diaries'},
+      HomeWidgetKind.glance: <String>{
+        'today',
+        'stats',
+        'todos',
+        'anniversaries',
+        'onThisDay',
+        'diaries',
+      },
       HomeWidgetKind.today: <String>{'today'},
+      HomeWidgetKind.week: <String>{'today', 'calendar'},
+      HomeWidgetKind.timeProgress: <String>{'today'},
       HomeWidgetKind.anniversary: <String>{'anniversaries'},
       HomeWidgetKind.moodCalendar: <String>{'calendar'},
       HomeWidgetKind.todos: <String>{'todos'},
-      HomeWidgetKind.onThisDay: <String>{'onThisDay', 'diaries'},
-      HomeWidgetKind.recentDiaries: <String>{'recent', 'diaries'},
+      HomeWidgetKind.focus: <String>{'focus'},
       HomeWidgetKind.writingStats: <String>{'stats'},
+      HomeWidgetKind.yearPixels: <String>{'yearMoods'},
       HomeWidgetKind.photoMemories: <String>{'photos', 'onThisDay', 'diaries'},
     };
 
@@ -74,6 +87,13 @@ List<DateTime> homeWidgetRedrawTimes(HomeWidgetKind kind, DateTime now) {
         final time = DateTime(now.year, now.month, now.day + day, hour, 0, 5);
         if (time.isAfter(now)) times.add(time);
       }
+    }
+    times.sort();
+  } else if (kind == HomeWidgetKind.timeProgress) {
+    // 时光进度包含“今天”的小时进度：未来 24 小时按整点重画。
+    for (var h = 1; h <= 24; h++) {
+      final time = DateTime(now.year, now.month, now.day, now.hour + h, 0, 5);
+      if (!times.contains(time)) times.add(time);
     }
     times.sort();
   }

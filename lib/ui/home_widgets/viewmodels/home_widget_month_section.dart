@@ -80,6 +80,8 @@ Map<String, Object?> _month(
 ) {
   final days = <String, Object?>{};
   var written = 0;
+  var moodCount = 0;
+  final moodCounts = List<int>.filled(5, 0);
   final count = DateUtils.getDaysInMonth(month.year, month.month);
   for (var d = 1; d <= count; d++) {
     final day = DateTime(month.year, month.month, d);
@@ -93,11 +95,17 @@ Map<String, Object?> _month(
       (null, final int weight) => MoodBandPalette.bandForWeight(weight),
       _ => hasEntries ? -1 : null,
     };
+    if (band != null && band >= 0 && band < 5) {
+      moodCount++;
+      moodCounts[band]++;
+    }
     final holiday = CalendarHolidayDay.of(day);
+    final words = summary?.wordCount ?? 0;
     if (band == null && !hasEntries && holiday == null) continue;
     days['$d'] = <String, Object?>{
       'b': ?band,
       if (hasEntries) 'w': 1,
+      if (words > 0) 'wc': words,
       if (holiday != null) ...<String, Object?>{
         'h': holiday.isWork
             ? l10n.calendarHolidayWorkMark
@@ -110,7 +118,12 @@ Map<String, Object?> _month(
     'title': l10n.isZh
         ? '${month.year}年${month.month}月'
         : DateFormat.yMMMM(l10n.localeName).format(month),
+    'monthName': DateFormat.MMMM(l10n.localeName).format(month),
+    'year': month.year,
     'writtenLabel': l10n.homeWidgetMonthWrittenDays(written),
+    'moodCount': moodCount,
+    'moodCountLabel': l10n.homeWidgetMonthMoodCount(moodCount),
+    'moodCounts': moodCounts,
     'days': days,
   };
 }

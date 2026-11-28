@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "locale": "ru",
   "redacted": false,
   "displayFont": "HarmonyOSSansSC",
@@ -77,6 +77,7 @@
     "yearProgress": "Прошло %s года",
     "featureOff": "Отключено в управлении функциями",
     "openToUpdate": "Откройте Jotsy, чтобы обновить",
+    "openToSetup": "Откройте Jotsy для настройки",
     "isToday": "Это сегодня",
     "anniversaryTitle": "Памятные даты",
     "anniversaryEmpty": "Памятных дат пока нет",
@@ -101,8 +102,11 @@
     "todoAdd": "Задача",
     "todoCheck": "Отметить выполненной",
     "todoUncheck": "Вернуть в работу",
+    "todosCompletedGroup": "Выполнено",
+    "todosOpenAll": "Открыть задачи",
     "locked": "Заблокировано",
     "lockedHint": "Нажмите, чтобы разблокировать",
+    "lockedDetail": "Нажмите, чтобы разблокировать. Годовщины, задачи и статистика остаются видимыми.",
     "onThisDayTitle": "В этот день",
     "onThisDayEmpty": "В этот день в прошлые годы записей пока нет",
     "entryPrevious": "Предыдущая запись",
@@ -116,10 +120,48 @@
     "statsMonthEntries": "В этом месяце",
     "statsMonthWords": "Слов за месяц",
     "statsYearEntries": "В этом году",
+    "statsMonthShort": "Месяц",
+    "statsMonthWordsShort": "Слова",
+    "statsYearShort": "Год",
+    "statsHalfYear": "За полгода",
+    "statsBestLabel": "Рекорд",
+    "statsRecordNew": "Новый личный рекорд!",
+    "statsRecordBeat": "Рекорд %1$s дн. · ещё %2$s до нового",
+    "statsMonthlyGoal": "Цель на месяц",
+    "statsGoalProgress": "%1$s / %2$s",
     "statsWroteToday": "Сегодня есть запись",
     "statsNotYetToday": "Сегодня ещё нет записи",
+    "photoTitle": "Фотовоспоминания",
     "photoShuffle": "Другое фото",
-    "photoEmpty": "Пока нет записей с фото"
+    "photoEmpty": "Пока нет записей с фото",
+    "glanceTitle": "Обзор дня",
+    "glanceStreakLabel": "Серия",
+    "glanceTodoLabel": "Задачи",
+    "glanceMoodLabel": "Настроение дня",
+    "weekTitle": "Эта неделя",
+    "weekNumber": "Неделя %s",
+    "yearPixelsTitle": "Настроение %s",
+    "yearPixelsSad": "Грустно",
+    "yearPixelsHappy": "Отлично",
+    "focusTitle": "Фокус сегодня",
+    "focusStart": "Начать фокус",
+    "focusStartShort": "Старт",
+    "focusMinutesUnit": "мин",
+    "focusMinutesShort": "%s мин",
+    "focusSummary": "Сегодня %s мин",
+    "focusGoalRounds": "Цель %1$s · %2$s раундов",
+    "focusEmpty": "Сегодня ещё нет сессий",
+    "notebookTitle": "Блокнот",
+    "notebookEmpty": "Нет доступных блокнотов",
+    "notebookUpdated": "Обновлено: %s",
+    "notebookLastDate": "Последняя %s",
+    "timeProgressTitle": "Ход времени",
+    "timeDay": "Сегодня",
+    "timeWeek": "Неделя",
+    "timeMonth": "Месяц",
+    "timeYear": "Год",
+    "timePassed": "Прошло",
+    "timePassedLabel": "%s прошло"
   },
   "plurals": {
     "daysToGo": {
@@ -152,11 +194,53 @@
       "many": "дней подряд",
       "other": "дней подряд"
     },
+    "glanceStreakUnit": {
+      "one": "день подряд",
+      "few": "дня подряд",
+      "many": "дней подряд",
+      "other": "дней подряд"
+    },
+    "streakHeading": {
+      "one": "Серия %d день",
+      "few": "Серия %d дня",
+      "many": "Серия %d дней",
+      "other": "Серия %d дней"
+    },
     "recentWeeks": {
       "one": "Последняя %d неделя",
       "few": "Последние %d недели",
       "many": "Последние %d недель",
       "other": "Последние %d недель"
+    },
+    "todosRemaining": {
+      "one": "Осталась %d",
+      "few": "Осталось %d",
+      "many": "Осталось %d",
+      "other": "Осталось %d"
+    },
+    "weekWrittenDays": {
+      "one": "Записи в %d день",
+      "few": "Записи в %d дня",
+      "many": "Записи в %d дней",
+      "other": "Записи в %d дней"
+    },
+    "focusRounds": {
+      "one": "%d раунд",
+      "few": "%d раунда",
+      "many": "%d раундов",
+      "other": "%d раундов"
+    },
+    "timeDaysLeft": {
+      "one": "Остался %d день",
+      "few": "Осталось %d дня",
+      "many": "Осталось %d дней",
+      "other": "Осталось %d дней"
+    },
+    "timeHoursLeft": {
+      "one": "Остался %d час",
+      "few": "Осталось %d часа",
+      "many": "Осталось %d часов",
+      "other": "Осталось %d часов"
     }
   },
   "icons": {
@@ -216,6 +300,10 @@
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61528
     },
+    "check": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61452
+    },
     "plus": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 43
@@ -263,6 +351,166 @@
     "photo": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 62210
+    },
+    "play": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61515
+    },
+    "stopwatch": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62194
+    },
+    "quoteLeft": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61709
+    },
+    "more": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61762
+    },
+    "book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "hourglass": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 62034
+    },
+    "grid": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61450
+    },
+    "nb_book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "nb_bookOpen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62744
+    },
+    "nb_plane": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61554
+    },
+    "nb_suitcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61682
+    },
+    "nb_mountainSun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 58671
+    },
+    "nb_umbrellaBeach": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62922
+    },
+    "nb_heart": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61444
+    },
+    "nb_baby": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63356
+    },
+    "nb_paw": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61872
+    },
+    "nb_house": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61461
+    },
+    "nb_briefcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61617
+    },
+    "nb_graduationCap": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61853
+    },
+    "nb_pen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62212
+    },
+    "nb_lightbulb": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61675
+    },
+    "nb_utensils": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62183
+    },
+    "nb_mugHot": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
+    "nb_music": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61441
+    },
+    "nb_film": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61448
+    },
+    "nb_camera": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61488
+    },
+    "nb_palette": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62783
+    },
+    "nb_dumbbell": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62539
+    },
+    "nb_personRunning": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63244
+    },
+    "nb_seedling": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62680
+    },
+    "nb_leaf": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61548
+    },
+    "nb_moon": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61830
+    },
+    "nb_sun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61829
+    },
+    "nb_star": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61445
+    },
+    "nb_gift": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61547
+    },
+    "nb_cakeCandles": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61949
+    },
+    "nb_stethoscope": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61681
+    },
+    "nb_wallet": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62805
+    },
+    "nb_gamepad": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61723
+    },
+    "nb_listCheck": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61614
     }
   },
   "instances": {},
@@ -283,11 +531,31 @@
       "content": {
         "actions": [
           "write",
+          "camera",
+          "voice",
           "todo",
           "calendar"
         ],
         "labels": true,
         "greeting": true
+      }
+    },
+    "notebook": {
+      "kind": "notebook",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goal": true,
+        "desc": true
       }
     },
     "on_this_day": {
@@ -328,6 +596,29 @@
         "excerpt": true
       }
     },
+    "glance": {
+      "kind": "glance",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "lunar": false,
+        "streak": true,
+        "todos": true,
+        "mood": true,
+        "anniversary": true,
+        "onThisDay": true,
+        "calendar": true
+      }
+    },
     "today": {
       "kind": "today",
       "disabled": false,
@@ -346,9 +637,44 @@
         "holiday": false,
         "writing": true,
         "todos": true,
-        "yearProgress": false,
+        "yearProgress": true,
         "mood": true,
         "tap": "calendar"
+      }
+    },
+    "week": {
+      "kind": "week",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "moods": true,
+        "words": true
+      }
+    },
+    "time_progress": {
+      "kind": "time_progress",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "period": "year"
       }
     },
     "anniversary": {
@@ -407,6 +733,24 @@
         "due": true
       }
     },
+    "focus": {
+      "kind": "focus",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goalMinutes": 120,
+        "sessions": true
+      }
+    },
     "writing_stats": {
       "kind": "writing_stats",
       "disabled": false,
@@ -422,7 +766,26 @@
       },
       "content": {
         "basis": "entries",
-        "heatmap": true
+        "heatmap": true,
+        "goal": 20
+      }
+    },
+    "year_pixels": {
+      "kind": "year_pixels",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "legend": true,
+        "summary": true
       }
     },
     "photo_memories": {
@@ -440,7 +803,8 @@
       },
       "content": {
         "source": "all",
-        "date": true
+        "date": true,
+        "shape": "full"
       }
     }
   },
@@ -451,6 +815,9 @@
         "weekdayShort": "вс",
         "monthDay": "15 нояб.",
         "month": "ноябрь",
+        "weekNumber": 46,
+        "weekLabel": "Неделя 46",
+        "weekRange": "9 нояб. – 15",
         "lunar": "十月初七",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -460,6 +827,9 @@
         "weekdayShort": "пн",
         "monthDay": "16 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月初八",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -469,6 +839,9 @@
         "weekdayShort": "вт",
         "monthDay": "17 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月初九",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -478,6 +851,9 @@
         "weekdayShort": "ср",
         "monthDay": "18 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月初十",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -487,6 +863,9 @@
         "weekdayShort": "чт",
         "monthDay": "19 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月十一",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -496,6 +875,9 @@
         "weekdayShort": "пт",
         "monthDay": "20 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月十二",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -505,6 +887,9 @@
         "weekdayShort": "сб",
         "monthDay": "21 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月十三",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -514,6 +899,9 @@
         "weekdayShort": "вс",
         "monthDay": "22 нояб.",
         "month": "ноябрь",
+        "weekNumber": 47,
+        "weekLabel": "Неделя 47",
+        "weekRange": "16 нояб. – 22",
         "lunar": "十月十四",
         "almanac": "小雪",
         "todos": 3,
@@ -524,6 +912,9 @@
         "weekdayShort": "пн",
         "monthDay": "23 нояб.",
         "month": "ноябрь",
+        "weekNumber": 48,
+        "weekLabel": "Неделя 48",
+        "weekRange": "23 нояб. – 29",
         "lunar": "十月十五",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -533,6 +924,9 @@
         "weekdayShort": "вт",
         "monthDay": "24 нояб.",
         "month": "ноябрь",
+        "weekNumber": 48,
+        "weekLabel": "Неделя 48",
+        "weekRange": "23 нояб. – 29",
         "lunar": "十月十六",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -542,6 +936,9 @@
         "weekdayShort": "ср",
         "monthDay": "25 нояб.",
         "month": "ноябрь",
+        "weekNumber": 48,
+        "weekLabel": "Неделя 48",
+        "weekRange": "23 нояб. – 29",
         "lunar": "十月十七",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -551,6 +948,9 @@
         "weekdayShort": "чт",
         "monthDay": "26 нояб.",
         "month": "ноябрь",
+        "weekNumber": 48,
+        "weekLabel": "Неделя 48",
+        "weekRange": "23 нояб. – 29",
         "lunar": "十月十八",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -560,6 +960,9 @@
         "weekdayShort": "пт",
         "monthDay": "27 нояб.",
         "month": "ноябрь",
+        "weekNumber": 48,
+        "weekLabel": "Неделя 48",
+        "weekRange": "23 нояб. – 29",
         "lunar": "十月十九",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -569,6 +972,9 @@
         "weekdayShort": "сб",
         "monthDay": "28 нояб.",
         "month": "ноябрь",
+        "weekNumber": 48,
+        "weekLabel": "Неделя 48",
+        "weekRange": "23 нояб. – 29",
         "lunar": "十月二十",
         "todos": 3,
         "todosLabel": "3 задачи"
@@ -579,6 +985,9 @@
     },
     "wordsLabel": {
       "2026-11-15": "Сегодня 860 слов"
+    },
+    "wordsShort": {
+      "2026-11-15": "860 слов"
     },
     "moods": {
       "2026-11-15": "good"
@@ -669,7 +1078,18 @@
         "title": "Дочитать книгу"
       }
     ],
-    "done": []
+    "done": [
+      {
+        "id": "sample-todo-6",
+        "title": "Еженедельный отчёт",
+        "due": "2026-11-15"
+      },
+      {
+        "id": "sample-todo-5",
+        "title": "Утренняя пробежка",
+        "due": "2026-11-15"
+      }
+    ]
   },
   "calendar": {
     "firstWeekday": 1,
@@ -685,288 +1105,517 @@
     "months": {
       "2026-09": {
         "title": "сентябрь 2026 г.",
-        "writtenLabel": "Записи в 18 дней",
+        "monthName": "сентябрь",
+        "year": 2026,
+        "writtenLabel": "Записи в 25 дней",
+        "moodCount": 21,
+        "moodCountLabel": "Настроение 21 день",
+        "moodCounts": [
+          1,
+          2,
+          3,
+          7,
+          8
+        ],
         "days": {
           "1": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 495
           },
           "2": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 322
+          },
+          "3": {
+            "b": 3
           },
           "4": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1376
+          },
+          "5": {
+            "b": 4
+          },
+          "6": {
+            "b": 4
           },
           "7": {
-            "b": -1,
-            "w": 1
+            "b": 1,
+            "w": 1,
+            "wc": 857
           },
           "8": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 684
+          },
+          "9": {
+            "b": 3
           },
           "10": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 338
           },
           "11": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 165
+          },
+          "12": {
+            "b": 3
           },
           "13": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1219
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1046
+          },
+          "15": {
+            "b": 3,
+            "w": 1,
+            "wc": 873
+          },
+          "16": {
+            "b": 0,
+            "w": 1,
+            "wc": 700
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 527
           },
-          "19": {
-            "b": -1,
-            "w": 1
-          },
-          "20": {
+          "18": {
             "b": -1,
             "w": 1,
+            "wc": 354
+          },
+          "19": {
+            "b": 1,
+            "w": 1,
+            "wc": 181
+          },
+          "20": {
+            "b": 4,
+            "w": 1,
+            "wc": 1408,
             "h": "Раб",
             "hw": true
           },
-          "22": {
-            "b": -1,
-            "w": 1
-          },
-          "23": {
-            "b": -1,
-            "w": 1
-          },
-          "25": {
+          "21": {
             "b": -1,
             "w": 1,
+            "wc": 1235
+          },
+          "22": {
+            "b": 2,
+            "w": 1,
+            "wc": 1062
+          },
+          "23": {
+            "b": 2,
+            "w": 1,
+            "wc": 889
+          },
+          "24": {
+            "b": -1,
+            "w": 1,
+            "wc": 716
+          },
+          "25": {
+            "b": 3,
+            "w": 1,
+            "wc": 543,
             "h": "Вых",
             "hw": false
           },
           "26": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 370,
             "h": "Вых",
             "hw": false
           },
           "27": {
+            "b": 3,
+            "w": 1,
+            "wc": 197,
             "h": "Вых",
             "hw": false
           },
           "28": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1424
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1251
+          },
+          "30": {
+            "b": 4,
+            "w": 1,
+            "wc": 1078
           }
         }
       },
       "2026-10": {
         "title": "октябрь 2026 г.",
-        "writtenLabel": "Записи в 19 дней",
+        "monthName": "октябрь",
+        "year": 2026,
+        "writtenLabel": "Записи в 21 день",
+        "moodCount": 21,
+        "moodCountLabel": "Настроение 21 день",
+        "moodCounts": [
+          3,
+          2,
+          3,
+          5,
+          8
+        ],
         "days": {
           "1": {
             "b": -1,
             "w": 1,
+            "wc": 905,
             "h": "Вых",
             "hw": false
           },
           "2": {
-            "b": -1,
+            "b": 3,
             "w": 1,
+            "wc": 732,
             "h": "Вых",
             "hw": false
           },
           "3": {
+            "b": 0,
+            "w": 1,
+            "wc": 559,
             "h": "Вых",
             "hw": false
           },
           "4": {
             "b": -1,
             "w": 1,
+            "wc": 386,
             "h": "Вых",
             "hw": false
           },
           "5": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 213,
             "h": "Вых",
             "hw": false
           },
           "6": {
+            "b": 1,
+            "w": 1,
+            "wc": 1440,
             "h": "Вых",
             "hw": false
           },
           "7": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 1267,
             "h": "Вых",
             "hw": false
           },
+          "9": {
+            "b": 2
+          },
           "10": {
-            "b": -1,
+            "b": 2,
             "w": 1,
+            "wc": 748,
             "h": "Раб",
             "hw": true
           },
           "11": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 575
+          },
+          "12": {
+            "b": 3
           },
           "13": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 229
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1456
+          },
+          "15": {
+            "b": 0
           },
           "16": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1110
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 937
+          },
+          "19": {
+            "b": 4
           },
           "20": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 418
           },
           "22": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 1472
           },
           "23": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1299
           },
           "25": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 953
           },
           "26": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 780
+          },
+          "27": {
+            "b": 0
           },
           "28": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 434
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 261
+          },
+          "30": {
+            "b": 1
           },
           "31": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1315
           }
         }
       },
       "2026-11": {
         "title": "ноябрь 2026 г.",
+        "monthName": "ноябрь",
+        "year": 2026,
         "writtenLabel": "Записи в 12 дней",
+        "moodCount": 13,
+        "moodCountLabel": "Настроение 13 дней",
+        "moodCounts": [
+          2,
+          1,
+          1,
+          5,
+          4
+        ],
         "days": {
           "1": {
-            "b": -1,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 1142
           },
           "2": {
             "b": 4
           },
           "3": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 796
           },
           "4": {
             "b": 1,
-            "w": 1
+            "w": 1,
+            "wc": 623
+          },
+          "5": {
+            "b": 4
           },
           "6": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 277
           },
           "7": {
-            "b": 3,
-            "w": 1
+            "b": -1,
+            "w": 1,
+            "wc": 1504
+          },
+          "8": {
+            "b": 2
           },
           "9": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1158
           },
           "10": {
-            "b": 2,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 985
           },
           "11": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 812
           },
           "12": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 639
           },
           "13": {
-            "b": 4,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 466
           },
           "14": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 293
           },
           "15": {
             "b": 3,
-            "w": 1
+            "w": 1,
+            "wc": 860
           }
         }
       }
     }
   },
+  "yearMoods": {
+    "year": 2026,
+    "days": "04105204330450150254034054055201502503340540550543044041052405505403440410520433045015025405204304450150250334054055054302503304540550540344041052043305403405410520430445015025033404304404150250330454055054034404304501550540340541052043044501505405520430440415025033045405504105250330450155054034054105201502540344541540000000000000000000000000000000000000000000000",
+    "firstWeekday": 1,
+    "monthLabels": [
+      "янв.",
+      "февр.",
+      "март",
+      "апр.",
+      "май",
+      "июнь",
+      "июль",
+      "авг.",
+      "сент.",
+      "окт.",
+      "нояб.",
+      "дек."
+    ],
+    "loggedCount": 225,
+    "happyCount": 149,
+    "loggedLabel": "Записано 225 дней",
+    "happyShareLabel": "Хороших дней 66%"
+  },
   "stats": {
     "streak": 7,
+    "longestStreak": 25,
     "streakEnd": "2026-11-15",
     "month": "2026-11",
     "monthEntries": "12",
-    "monthWords": "8 815",
+    "monthEntriesCount": 12,
+    "monthWords": "9 555",
+    "monthSummary": "12 зап. · 9 555 слов",
     "year": 2026,
-    "yearEntries": "197",
+    "yearEntries": "206",
+    "halfYearRange": "июнь — нояб.",
     "heat": {
       "start": "2025-11-10",
-      "entries": "01001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101111111",
-      "words": "03002203303300403303201303302203303002103303200303302203303302203303002303302200303302203303302303303004303302200303302103303201303302003303302100303202303302203303302003303302300303203303302203303302003303201300302203303302103303201003302203300302203303202303303203003302203300302403303201303302203003302103300201303302203303302203003202303300203303302203303302403333221"
+      "entries": "01001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101111111111111111111111111001101101100101101101101101101101111111",
+      "words": "03002203303300403303201303302203303002103303200303302203303302203303002303302200303302203303302303303004303302200303302103303201303302003303302100303202303302203303302003303302300303203303302203303302003303201300302203303302103303201003302203300302203303202303303203003302203300302403303201303302203003302103333221333332213333322233003202303300203303302203303302403333223"
     }
   },
+  "focus": {
+    "date": "2026-11-15",
+    "minutes": 85,
+    "rounds": 3,
+    "sessions": [
+      {
+        "title": "Еженедельный отчёт",
+        "minutes": 25
+      },
+      {
+        "title": "Чтение",
+        "minutes": 30
+      },
+      {
+        "title": "Свободный фокус",
+        "minutes": 30
+      }
+    ]
+  },
+  "notebooks": [
+    {
+      "id": "sample-nb-travel",
+      "name": "Путевые заметки",
+      "desc": "Города, еда и люди в дороге",
+      "icon": "nb_plane",
+      "count": 42,
+      "countLabel": "42 записи",
+      "lastDate": "2026-11-14",
+      "lastDateLabel": "14 нояб.",
+      "goal": {
+        "period": "week",
+        "label": "Цель на неделю",
+        "shortLabel": "Неделя 2 / 3",
+        "current": 2,
+        "target": 3
+      }
+    }
+  ],
   "onThisDay": {
     "days": {
       "2026-11-15": {
         "sameDay": [
           {
             "id": "sample-sea",
-            "label": "3 года назад в этот день"
+            "label": "3 года назад в этот день",
+            "shortLabel": "3 г. назад"
           },
           {
             "id": "sample-start",
-            "label": "5 лет назад в этот день"
+            "label": "5 лет назад в этот день",
+            "shortLabel": "5 г. назад"
           }
         ],
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "3 года назад в этот день"
+            "label": "3 года назад в этот день",
+            "shortLabel": "3 г. назад"
           },
           {
             "id": "sample-start",
-            "label": "5 лет назад в этот день"
+            "label": "5 лет назад в этот день",
+            "shortLabel": "5 г. назад"
           }
         ]
       },
@@ -975,11 +1624,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "15 нояб. 2023 г."
+            "label": "15 нояб. 2023 г.",
+            "shortLabel": "3 г. назад"
           },
           {
             "id": "sample-start",
-            "label": "15 нояб. 2021 г."
+            "label": "15 нояб. 2021 г.",
+            "shortLabel": "5 г. назад"
           }
         ]
       },
@@ -988,11 +1639,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "15 нояб. 2023 г."
+            "label": "15 нояб. 2023 г.",
+            "shortLabel": "3 г. назад"
           },
           {
             "id": "sample-start",
-            "label": "15 нояб. 2021 г."
+            "label": "15 нояб. 2021 г.",
+            "shortLabel": "5 г. назад"
           }
         ]
       },
@@ -1001,11 +1654,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "15 нояб. 2023 г."
+            "label": "15 нояб. 2023 г.",
+            "shortLabel": "3 г. назад"
           },
           {
             "id": "sample-start",
-            "label": "15 нояб. 2021 г."
+            "label": "15 нояб. 2021 г.",
+            "shortLabel": "5 г. назад"
           }
         ]
       },
@@ -1076,7 +1731,10 @@
       "month": "нояб.",
       "monthDay": "15 нояб.",
       "date": "15 нояб. 2023 г.",
+      "time": "18:30",
+      "weekdayShort": "ср",
       "mood": "😊",
+      "moodBand": 3,
       "photo": "sample:sunset"
     },
     "sample-start": {
@@ -1086,7 +1744,9 @@
       "day": 15,
       "month": "нояб.",
       "monthDay": "15 нояб.",
-      "date": "15 нояб. 2021 г."
+      "date": "15 нояб. 2021 г.",
+      "time": "09:00",
+      "weekdayShort": "пн"
     },
     "sample-run": {
       "title": "Утренняя пробежка",
@@ -1096,7 +1756,10 @@
       "month": "нояб.",
       "monthDay": "15 нояб.",
       "date": "15 нояб. 2026 г.",
-      "mood": "💪",
+      "time": "07:20",
+      "weekdayShort": "вс",
+      "mood": "😄",
+      "moodBand": 3,
       "photo": "sample:run"
     },
     "sample-bread": {
@@ -1107,7 +1770,10 @@
       "month": "нояб.",
       "monthDay": "14 нояб.",
       "date": "14 нояб. 2026 г.",
-      "mood": "😋"
+      "time": "19:00",
+      "weekdayShort": "сб",
+      "mood": "😊",
+      "moodBand": 3
     },
     "sample-books": {
       "title": "Книжный в дождь",
@@ -1117,6 +1783,9 @@
       "month": "нояб.",
       "monthDay": "11 нояб.",
       "date": "11 нояб. 2026 г.",
+      "time": "16:00",
+      "weekdayShort": "ср",
+      "mood": "😌",
       "photo": "sample:books"
     }
   }

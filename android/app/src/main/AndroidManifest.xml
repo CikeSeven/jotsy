@@ -197,6 +197,72 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info_photo_memories" />
         </receiver>
+        <receiver
+            android:name=".widgets.kinds.GlanceWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_glance_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_glance" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.WeekWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_week_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_week" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.YearPixelsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_year_pixels_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_year_pixels" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.FocusWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_focus_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_focus" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.NotebookWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_notebook_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_notebook" />
+        </receiver>
+        <receiver
+            android:name=".widgets.kinds.TimeProgressWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_time_progress_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_time_progress" />
+        </receiver>
         <!-- 桌面上的操作（点心情脸等）交给 Dart 的后台回调写库。只接受本应用发出的
              显式广播（不导出），其他应用不能借它改数据。 -->
         <receiver

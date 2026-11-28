@@ -20,13 +20,17 @@ Future<Map<String, Object?>> buildHomeWidgetDiarySections(
   HomeWidgetNativeContext nativeContext,
 ) async {
   final photos = input.kinds.contains(HomeWidgetKind.photoMemories);
-  final onThisDay = input.kinds.contains(HomeWidgetKind.onThisDay) || photos;
+  final onThisDay =
+      input.kinds.contains(HomeWidgetKind.onThisDay) ||
+      input.kinds.contains(HomeWidgetKind.glance) ||
+      photos;
   final recent = input.kinds.contains(HomeWidgetKind.recentDiaries);
   if (!onThisDay && !recent) return const <String, Object?>{};
   final diaries = HomeWidgetDiaryCollector(
     l10n: input.l10n,
     now: input.now,
     localImage: data.localImage,
+    moodOptions: input.moodOptions,
   );
   final result = <String, Object?>{};
   if (onThisDay) {

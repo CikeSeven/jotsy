@@ -20,4 +20,16 @@
     <string name="widget_writing_stats_description">连续记录的天数、本月与今年写了多少，以及最近几周的热力图。</string>
     <string name="widget_photo_memories_name">照片回忆</string>
     <string name="widget_photo_memories_description">日记里的照片，每天换一张。</string>
+    <string name="widget_glance_name">今日速览</string>
+    <string name="widget_glance_description">日期、连续记录、待办进度与今天心情拼成一张便当卡。</string>
+    <string name="widget_week_name">本周</string>
+    <string name="widget_week_description">一周七天一眼看完：每天的心情、哪天写了日记、写了多少字。</string>
+    <string name="widget_year_pixels_name">心情年历</string>
+    <string name="widget_year_pixels_description">一年 365 个心情小格，大尺寸展开成十二个小月历。</string>
+    <string name="widget_focus_name">专注</string>
+    <string name="widget_focus_description">今日专注分钟数与目标波浪环，一点就开始一轮专注。</string>
+    <string name="widget_notebook_name">日记本</string>
+    <string name="widget_notebook_description">把常写的日记本放在桌面上，看目标进度并直接写一篇。</string>
+    <string name="widget_time_progress_name">时光进度</string>
+    <string name="widget_time_progress_description">今天、本周、本月、今年分别过去了多少，四条波浪线并排。</string>
 </resources>

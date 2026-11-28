@@ -19256,7 +19256,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetQuickActions => 'Действия';
 
   @override
-  String get homeWidgetQuickActionsHint => 'До 4. Первое выделяется.';
+  String get homeWidgetQuickActionsHint => 'До 5. Первое выделяется.';
 
   @override
   String get homeWidgetQuickActionWrite => 'Запись';
@@ -19743,6 +19743,425 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetSampleAnniversary2 => 'День рождения мамы';
+
+  @override
+  String get homeWidgetKindGlance => 'Обзор дня';
+
+  @override
+  String get homeWidgetKindGlanceDescription =>
+      'Дата, серия записей, задачи, настроение и воспоминания на одной плитке.';
+
+  @override
+  String get homeWidgetKindWeek => 'Эта неделя';
+
+  @override
+  String get homeWidgetKindWeekDescription =>
+      'Семь дней сразу: настроение, дни с записями и объём текста.';
+
+  @override
+  String get homeWidgetKindYearPixels => 'Год в пикселях';
+
+  @override
+  String get homeWidgetKindYearPixelsDescription =>
+      'Все 365 дней года в цветах настроения или двенадцать мини-календарей.';
+
+  @override
+  String get homeWidgetKindFocus => 'Фокус';
+
+  @override
+  String get homeWidgetKindFocusDescription =>
+      'Минуты фокуса за сегодня на кольце цели и запуск сессии в одно касание.';
+
+  @override
+  String get homeWidgetKindNotebook => 'Блокнот';
+
+  @override
+  String get homeWidgetKindNotebookDescription =>
+      'Обложка блокнота на главном экране, прогресс цели и кнопка быстрой записи.';
+
+  @override
+  String get homeWidgetKindTimeProgress => 'Ход времени';
+
+  @override
+  String get homeWidgetKindTimeProgressDescription =>
+      'Сколько прошло от дня, недели, месяца и года на волнистых шкалах.';
+
+  @override
+  String get homeWidgetLockedDetail =>
+      'Нажмите, чтобы разблокировать. Годовщины, задачи и статистика остаются видимыми.';
+
+  @override
+  String get homeWidgetOpenToSetup => 'Откройте Jotsy для настройки';
+
+  @override
+  String homeWidgetWeekNumber(int week) {
+    return 'Неделя $week';
+  }
+
+  @override
+  String homeWidgetWordsShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count слова',
+      many: '$count слов',
+      few: '$count слова',
+      one: '$count слово',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetGlanceStreakLabel => 'Серия';
+
+  @override
+  String get homeWidgetGlanceTodoLabel => 'Задачи';
+
+  @override
+  String get homeWidgetGlanceMoodLabel => 'Настроение дня';
+
+  @override
+  String homeWidgetGlanceStreakUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'дня подряд',
+      many: 'дней подряд',
+      few: 'дня подряд',
+      one: 'день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetMonthMoodCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Настроение $count дня',
+      many: 'Настроение $count дней',
+      few: 'Настроение $count дня',
+      one: 'Настроение $count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetTodosRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осталось $count',
+      many: 'Осталось $count',
+      few: 'Осталось $count',
+      one: 'Осталась $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetTodosCompletedGroup => 'Выполнено';
+
+  @override
+  String get homeWidgetTodosOpenAll => 'Открыть задачи';
+
+  @override
+  String get homeWidgetStatsBestLabel => 'Рекорд';
+
+  @override
+  String homeWidgetStatsStreakHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Серия $count дня',
+      many: 'Серия $count дней',
+      few: 'Серия $count дня',
+      one: 'Серия $count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetStatsRecordBeat(int best, int need) {
+    return 'Рекорд $best дн. · ещё $need до нового';
+  }
+
+  @override
+  String get homeWidgetStatsRecordNew => 'Новый личный рекорд!';
+
+  @override
+  String get homeWidgetStatsMonthlyGoal => 'Цель на месяц';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalOff => 'Выкл.';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalHint =>
+      'Показывается волнистой шкалой в размере 4×4.';
+
+  @override
+  String homeWidgetStatsGoalProgress(int current, int goal) {
+    return '$current / $goal';
+  }
+
+  @override
+  String get homeWidgetStatsMonthShort => 'Месяц';
+
+  @override
+  String get homeWidgetStatsMonthWordsShort => 'Слова';
+
+  @override
+  String get homeWidgetStatsYearShort => 'Год';
+
+  @override
+  String get homeWidgetStatsHalfYear => 'За полгода';
+
+  @override
+  String homeWidgetStatsMonthSummary(String entries, String words) {
+    return '$entries зап. · $words слов';
+  }
+
+  @override
+  String get homeWidgetPhotoShape => 'Форма';
+
+  @override
+  String get homeWidgetPhotoShapeFull => 'Во всю';
+
+  @override
+  String get homeWidgetPhotoShapeClover => 'Клевер';
+
+  @override
+  String get homeWidgetPhotoShapeCookie12 => 'Печенье 12';
+
+  @override
+  String get homeWidgetPhotoShapeCookie9 => 'Печенье 9';
+
+  @override
+  String homeWidgetYearPixelsTitle(String year) {
+    return 'Настроение $year';
+  }
+
+  @override
+  String get homeWidgetYearPixelsSad => 'Грустно';
+
+  @override
+  String get homeWidgetYearPixelsHappy => 'Отлично';
+
+  @override
+  String homeWidgetYearPixelsLogged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Записано $count дня',
+      many: 'Записано $count дней',
+      few: 'Записано $count дня',
+      one: 'Записан $count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetYearPixelsHappyShare(String percent) {
+    return 'Хороших дней $percent';
+  }
+
+  @override
+  String get homeWidgetYearPixelsShowLegend => 'Показать легенду';
+
+  @override
+  String get homeWidgetYearPixelsShowSummary => 'Итоги года';
+
+  @override
+  String get homeWidgetFocusTitle => 'Фокус сегодня';
+
+  @override
+  String get homeWidgetFocusStart => 'Начать фокус';
+
+  @override
+  String get homeWidgetFocusStartShort => 'Старт';
+
+  @override
+  String get homeWidgetFocusMinutesUnit => 'мин';
+
+  @override
+  String homeWidgetFocusMinutesShort(int count) {
+    return '$count мин';
+  }
+
+  @override
+  String homeWidgetFocusSummary(int minutes) {
+    return 'Сегодня $minutes мин';
+  }
+
+  @override
+  String homeWidgetFocusGoalRounds(int goal, int rounds) {
+    return 'Цель $goal · $rounds раундов';
+  }
+
+  @override
+  String homeWidgetFocusRounds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count раунда',
+      many: '$count раундов',
+      few: '$count раунда',
+      one: '$count раунд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetFocusEmpty => 'Сегодня ещё нет сессий';
+
+  @override
+  String get homeWidgetFocusDailyGoal => 'Цель на день';
+
+  @override
+  String get homeWidgetFocusShowSessions => 'Сессии за сегодня';
+
+  @override
+  String get homeWidgetFocusUntitled => 'Свободный фокус';
+
+  @override
+  String get homeWidgetNotebookEmpty => 'Нет доступных блокнотов';
+
+  @override
+  String get homeWidgetNotebookGoalDay => 'Цель на день';
+
+  @override
+  String get homeWidgetNotebookGoalWeek => 'Цель на неделю';
+
+  @override
+  String get homeWidgetNotebookGoalMonth => 'Цель на месяц';
+
+  @override
+  String homeWidgetNotebookGoalShortDay(int current, int target) {
+    return 'Сегодня $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortWeek(int current, int target) {
+    return 'Неделя $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortMonth(int current, int target) {
+    return 'Месяц $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи',
+      many: '$count записей',
+      few: '$count записи',
+      one: '$count запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetNotebookUpdated(String date) {
+    return 'Обновлено: $date';
+  }
+
+  @override
+  String homeWidgetNotebookLastDate(String date) {
+    return 'Последняя $date';
+  }
+
+  @override
+  String get homeWidgetNotebookShowGoal => 'Цель письма';
+
+  @override
+  String get homeWidgetNotebookShowDesc => 'Описание';
+
+  @override
+  String get homeWidgetNotebookPick => 'Блокнот';
+
+  @override
+  String get homeWidgetNotebookPickAuto => 'Первый блокнот';
+
+  @override
+  String get homeWidgetTimePeriod => 'В малом размере';
+
+  @override
+  String get homeWidgetTimeDay => 'Сегодня';
+
+  @override
+  String get homeWidgetTimeWeek => 'Неделя';
+
+  @override
+  String get homeWidgetTimeMonth => 'Месяц';
+
+  @override
+  String get homeWidgetTimeYear => 'Год';
+
+  @override
+  String get homeWidgetTimePassed => 'Прошло';
+
+  @override
+  String homeWidgetTimePassedLabel(String period) {
+    return '$period прошло';
+  }
+
+  @override
+  String homeWidgetTimeDaysLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осталось $count дня',
+      many: 'Осталось $count дней',
+      few: 'Осталось $count дня',
+      one: 'Остался $count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeWidgetTimeHoursLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осталось $count часа',
+      many: 'Осталось $count часов',
+      few: 'Осталось $count часа',
+      one: 'Остался $count час',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWidgetGlanceShowStreak => 'Серия записей';
+
+  @override
+  String get homeWidgetGlanceShowAnniversary => 'Ближайшая годовщина';
+
+  @override
+  String get homeWidgetGlanceShowOnThisDay => 'В этот день';
+
+  @override
+  String get homeWidgetWeekShowWords => 'Столбцы слов';
+
+  @override
+  String homeWidgetYearsAgoShort(int years) {
+    return '$years г. назад';
+  }
+
+  @override
+  String get homeWidgetSampleNotebookName => 'Путевые заметки';
+
+  @override
+  String get homeWidgetSampleNotebookDesc => 'Города, еда и люди в дороге';
+
+  @override
+  String get homeWidgetSampleFocus1 => 'Еженедельный отчёт';
+
+  @override
+  String get homeWidgetSampleFocus2 => 'Чтение';
 
   @override
   String get mindMapRootPlaceholder => 'Центральная тема';

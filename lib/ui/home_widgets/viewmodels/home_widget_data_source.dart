@@ -10,6 +10,42 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../notebooks/models/notebook_scope_resolver.dart';
 import '../../notebooks/viewmodels/notebook_tree.dart';
+import '../../notebooks/viewmodels/notebook_view.dart';
+
+/// 当天的一段已完成专注记录（专注小组件 4×2 使用）。
+class HomeWidgetFocusSession {
+  const HomeWidgetFocusSession({
+    required this.title,
+    required this.focusedSeconds,
+    required this.endedAt,
+  });
+
+  /// 关联待办的标题；未关联或已删除时为空字符串（由快照构建兜底为“自由专注”）。
+  final String title;
+  final int focusedSeconds;
+  final DateTime endedAt;
+}
+
+/// 一本可写日记本的摘要（日记本小组件使用，只含普通、非私密、未合上的本子）。
+class HomeWidgetNotebookSummary {
+  const HomeWidgetNotebookSummary({
+    required this.notebook,
+    required this.entryCount,
+    required this.lastEntryAt,
+    required this.entryCreatedAts,
+  });
+
+  final NotebookView notebook;
+
+  /// 未删除、未归档的篇数（与书架口径一致）。
+  final int entryCount;
+
+  /// 最近一篇可见日记的发表时间；空本子为 null。
+  final DateTime? lastEntryAt;
+
+  /// 全部未删除成员的发表时间（含归档与未解封胶囊，供 `NotebookGoalProgress` 算目标进度）。
+  final List<DateTime> entryCreatedAts;
+}
 
 abstract class HomeWidgetDataSource {
   /// [day] 当天写下的字数（按 `TextStats` 口径，不含私密日记）。
@@ -78,6 +114,14 @@ abstract class HomeWidgetDataSource {
   /// 日记图片来源对应的本机文件：只认存在的本地文件（网络图片、内置示例图与
   /// base64 内嵌图不交给小组件），否则为 null。
   String? localImage(String source);
+
+  /// [day] 当天开始的专注记录（按结束时间倒序）。
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async =>
+      const <HomeWidgetFocusSession>[];
+
+  /// 可写（普通、非私密含继承、未合上）的日记本详情，按书架顺序。
+  Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async =>
+      const <HomeWidgetNotebookSummary>[];
 }
 
 class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
@@ -260,5 +304,74 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
         if (notebook.isManual && !notebook.isPrivate && !notebook.isClosed)
           notebook.id: notebook.name,
     };
+  }
+
+  @override
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async {
+    final start = DateTime(day.year, day.month, day.day);
+    final end = DateTime(start.year, start.month, start.day + 1);
+    final rows = await _db.watchTodoFocusSince(start).first;
+    final todayRows = <TodoFocusRow>[
+      for (final row in rows)
+        if (!row.startedAt.toLocal().isBefore(start) &&
+            row.startedAt.toLocal().isBefore(end))
+          row,
+    ]..sort((a, b) => b.endedAt.compareTo(a.endedAt));
+    if (todayRows.isEmpty) return const <HomeWidgetFocusSession>[];
+    final titles = <String, String>{};
+    for (final row in todayRows) {
+      final todoId = row.todoId;
+      if (todoId != null && !titles.containsKey(todoId)) {
+        final todo = await _db.getTodo(todoId);
+        titles[todoId] = todo?.title.trim() ?? '';
+      }
+    }
+    return <HomeWidgetFocusSession>[
+      for (final row in todayRows)
+        HomeWidgetFocusSession(
+          title: row.todoId == null ? '' : (titles[row.todoId!] ?? ''),
+          focusedSeconds: row.focusedSeconds,
+          endedAt: row.endedAt,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async {
+    final tree = NotebookTree(await _db.watchNotebooks().first);
+    final writable = <NotebookView>[
+      for (final notebook in tree.notebooks)
+        if (notebook.isManual && !notebook.isPrivate && !notebook.isClosed)
+          notebook,
+    ];
+    if (writable.isEmpty) return const <HomeWidgetNotebookSummary>[];
+    final counts = await _db.watchManualNotebookEntryCounts().first;
+    final now = DateTime.now();
+    final result = <HomeWidgetNotebookSummary>[];
+    for (final notebook in writable) {
+      final contents = await _db.getNotebookContents(notebook.id);
+      DateTime? lastEntryAt;
+      final createdAts = <DateTime>[];
+      for (final entry in contents) {
+        createdAts.add(entry.createdAt);
+        final locked =
+            entry.capsuleUnlockAt != null &&
+            now.isBefore(entry.capsuleUnlockAt!);
+        if (!entry.isArchived && !locked) {
+          if (lastEntryAt == null || entry.createdAt.isAfter(lastEntryAt)) {
+            lastEntryAt = entry.createdAt;
+          }
+        }
+      }
+      result.add(
+        HomeWidgetNotebookSummary(
+          notebook: notebook,
+          entryCount: counts[notebook.id] ?? 0,
+          lastEntryAt: lastEntryAt,
+          entryCreatedAts: createdAts,
+        ),
+      );
+    }
+    return result;
   }
 }

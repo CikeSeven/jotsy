@@ -32224,6 +32224,1122 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open to-do details'**
   String get todoFocusOpenTodoDetails;
+
+  /// Focus page: tooltip and sheet title for customizing focus appearance and rhythm.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize focus'**
+  String get todoFocusCustomize;
+
+  /// Focus customize sheet: button to reset all focus settings to defaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get todoFocusReset;
+
+  /// Focus customize sheet: confirmation state label on the reset button.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap again to reset'**
+  String get todoFocusResetConfirm;
+
+  /// Focus page: snack bar after resetting focus settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default appearance and rhythm'**
+  String get todoFocusResetDone;
+
+  /// Focus page: sheet title for picking a linked to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to-do'**
+  String get todoFocusLinkTodoTitle;
+
+  /// Focus page: snack bar shown when tapping minimal view while idle or ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Start focusing to enter minimal view'**
+  String get todoFocusZenNeedRunning;
+
+  /// Focus page: phase pill label during a short break with duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Short break · {minutes} min'**
+  String todoFocusPhaseShortBreakMin(int minutes);
+
+  /// Focus page: phase pill label during a long break with duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Long break · {minutes} min'**
+  String todoFocusPhaseLongBreakMin(int minutes);
+
+  /// Focus page: phase pill label when a focus round completes.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round} complete'**
+  String todoFocusRoundCompleted(int round);
+
+  /// Focus dial: eyebrow label in idle state.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus length'**
+  String get todoFocusDurationLabel;
+
+  /// Focus dial: eyebrow label during focus when percentage is hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Focusing'**
+  String get todoFocusInProgress;
+
+  /// Focus dial: eyebrow label showing elapsed percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% done'**
+  String todoFocusPercentDone(int percent);
+
+  /// Focus dial: eyebrow label during a short break.
+  ///
+  /// In en, this message translates to:
+  /// **'On break'**
+  String get todoFocusShortBreakRunning;
+
+  /// Focus dial: eyebrow label during a long break.
+  ///
+  /// In en, this message translates to:
+  /// **'Long break'**
+  String get todoFocusLongBreakRunning;
+
+  /// Focus dial: breathing guide inhale cue during breaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe in'**
+  String get todoFocusBreathInhale;
+
+  /// Focus dial: breathing guide exhale cue during breaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe out'**
+  String get todoFocusBreathExhale;
+
+  /// Focus dial: idle subtitle showing estimated finish time.
+  ///
+  /// In en, this message translates to:
+  /// **'Start now, ends at {time}'**
+  String todoFocusStartNowEndsAt(String time);
+
+  /// Focus dial: running subtitle showing estimated finish time.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends at {time}'**
+  String todoFocusEndsAtCompact(String time);
+
+  /// Focus dial: paused subtitle showing elapsed focus minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Focused {count} min'**
+  String todoFocusElapsedMinutes(int count);
+
+  /// Focus dial: count-up subtitle showing planned total minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min total'**
+  String todoFocusCountupTotal(int minutes);
+
+  /// Focus dial: count-up subtitle showing total minutes and end time.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min total · ends at {time}'**
+  String todoFocusCountupTotalEndsAt(int minutes, String time);
+
+  /// Focus dial: rotating break reminder tip 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Stand up and look into the distance'**
+  String get todoFocusBreakTipWalk;
+
+  /// Focus dial: rotating break reminder tip 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Drink some water and stretch your shoulders'**
+  String get todoFocusBreakTipWater;
+
+  /// Focus dial: rotating break reminder tip 3.
+  ///
+  /// In en, this message translates to:
+  /// **'Close your eyes and rest a moment'**
+  String get todoFocusBreakTipEyes;
+
+  /// Focus dial: compact minute unit shown next to digits when seconds are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'m'**
+  String get todoFocusMinuteUnit;
+
+  /// Focus today card: compact hour unit shown next to big numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'h'**
+  String get todoFocusHourUnit;
+
+  /// Focus today card: compact minutes unit shown next to big numbers when under an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get todoFocusMinutesUnit;
+
+  /// Focus duration formatted as whole hours without trailing zero minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours, plural, =1{1 hr} other{{hours} hr}}'**
+  String todoFocusHoursOnly(int hours);
+
+  /// Focus page idle state: hint below preset duration chips.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag along the dial in 5-min steps'**
+  String get todoFocusDragHint;
+
+  /// Focus page idle state: hint shown when duration is not one of the quick presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom {minutes} min · drag dial to adjust'**
+  String todoFocusDragHintCustom(int minutes);
+
+  /// Focus page: primary start button label in idle state.
+  ///
+  /// In en, this message translates to:
+  /// **'Start focus'**
+  String get todoFocusStartAction;
+
+  /// Focus page: accessible label for stop button when hold-to-stop is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop (hold)'**
+  String get todoFocusHoldToStopLabel;
+
+  /// Focus page: snack bar shown when tapping stop briefly while hold-to-stop is enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to end this session'**
+  String get todoFocusHoldToStopHint;
+
+  /// Focus page: compact label on the skip break side button.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get todoFocusSkipShort;
+
+  /// Focus page: floating tag animated above the +5 button.
+  ///
+  /// In en, this message translates to:
+  /// **'+5 min'**
+  String get todoFocusExtendFloat;
+
+  /// Focus page: snack bar when attempting to extend beyond maximum duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum focus length is {hours} hours'**
+  String todoFocusMaxDurationNotice(int hours);
+
+  /// Focus page: snack bar when ending a focus session under 60 seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Under 1 minute — not logged'**
+  String get todoFocusTooShortNotice;
+
+  /// Focus page: snack bar after skipping a break.
+  ///
+  /// In en, this message translates to:
+  /// **'Break skipped'**
+  String get todoFocusBreakSkipped;
+
+  /// Focus page: card title when no to-do is selected in idle state.
+  ///
+  /// In en, this message translates to:
+  /// **'No linked to-do'**
+  String get todoFocusNoTodoTitle;
+
+  /// Focus page: subtitle when no to-do is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer only, not logged to a to-do'**
+  String get todoFocusNoTodoSubtitle;
+
+  /// Focus page: running task card title when focusing without a to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'No linked to-do'**
+  String get todoFocusRunNoTodoTitle;
+
+  /// Focus page: running task card subtitle when focusing without a to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to pick one and log this session to it'**
+  String get todoFocusRunNoTodoSubtitle;
+
+  /// Focus page idle rhythm card title.
+  ///
+  /// In en, this message translates to:
+  /// **'{every} rounds per set · Round {round}'**
+  String todoFocusCycleCardTitle(int every, int round);
+
+  /// Focus page idle rhythm card subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus {focus} · Short {shortBreak} · Long {longBreak} min'**
+  String todoFocusCycleCardMeta(int focus, int shortBreak, int longBreak);
+
+  /// Focus page idle today timeline card heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Focused today'**
+  String get todoFocusTodayHeading;
+
+  /// Focus page: count of focus sessions logged today.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 session} other{{count} sessions}}'**
+  String todoFocusSessionsCount(int count);
+
+  /// Focus page: snack bar when the last step in the task card is checked off.
+  ///
+  /// In en, this message translates to:
+  /// **'All steps completed'**
+  String get todoFocusStepsAllDone;
+
+  /// Focus page: heading when a break finishes.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshed'**
+  String get todoFocusEndedBreakTitle;
+
+  /// Focus page: subtitle under completed focus heading.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} · Round {round} / {total}'**
+  String todoFocusEndedFocusSub(String duration, int round, int total);
+
+  /// Focus page: subtitle under completed break heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next: Round {round} / {total} · {minutes} min'**
+  String todoFocusEndedBreakSub(int round, int total, int minutes);
+
+  /// Focus ended summary row label for the linked to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do'**
+  String get todoFocusSummaryTodo;
+
+  /// Focus ended summary row label for today total.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todoFocusSummaryToday;
+
+  /// Focus ended summary row label for current round journey.
+  ///
+  /// In en, this message translates to:
+  /// **'This set'**
+  String get todoFocusSummaryCycle;
+
+  /// Focus page: button to start a long break of this many minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Long break {count} min'**
+  String todoFocusStartLongBreak(int count);
+
+  /// Focus ended panel: disabled label after completing the linked to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'To-do completed'**
+  String get todoFocusTodoCompleted;
+
+  /// Focus ended panel: cancel button for 5-second auto-advance countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-starting in {seconds}s · Cancel'**
+  String todoFocusAutoStartCancel(int seconds);
+
+  /// Focus customize sheet tab: appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Look'**
+  String get todoFocusTabLook;
+
+  /// Focus customize sheet tab: typography and digits.
+  ///
+  /// In en, this message translates to:
+  /// **'Digits'**
+  String get todoFocusTabDigits;
+
+  /// Focus customize sheet tab: motion.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion'**
+  String get todoFocusTabMotion;
+
+  /// Focus customize sheet tab: sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get todoFocusTabSound;
+
+  /// Focus customize sheet tab: pomodoro rhythm and flow.
+  ///
+  /// In en, this message translates to:
+  /// **'Rhythm'**
+  String get todoFocusTabRhythm;
+
+  /// Focus customize sheet section: theme presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets'**
+  String get todoFocusSecPresets;
+
+  /// Focus customize sheet section: dial style.
+  ///
+  /// In en, this message translates to:
+  /// **'Dial'**
+  String get todoFocusSecDial;
+
+  /// Focus customize sheet section: container shapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get todoFocusSecShape;
+
+  /// Focus customize sheet section: color seed.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get todoFocusSecColor;
+
+  /// Focus customize sheet section: ambient shapes and zen backdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Backdrop'**
+  String get todoFocusSecBackdrop;
+
+  /// Focus customize sheet section: digit weight, width, and scale.
+  ///
+  /// In en, this message translates to:
+  /// **'Typography'**
+  String get todoFocusSecTypography;
+
+  /// Focus customize sheet section: countdown vs count-up.
+  ///
+  /// In en, this message translates to:
+  /// **'Counting'**
+  String get todoFocusSecCountMode;
+
+  /// Focus customize sheet section: digit transition animation.
+  ///
+  /// In en, this message translates to:
+  /// **'Digit transition'**
+  String get todoFocusSecDigitAnim;
+
+  /// Focus customize sheet section: visibility toggles.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get todoFocusSecDisplay;
+
+  /// Focus customize sheet section: expressive vs standard motion.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion style'**
+  String get todoFocusSecMotionStyle;
+
+  /// Focus customize sheet section: motion detail toggles.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get todoFocusSecMotionDetails;
+
+  /// Focus customize sheet section: ambient sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambience'**
+  String get todoFocusSecAmbience;
+
+  /// Focus customize sheet section: chime and tick toggles.
+  ///
+  /// In en, this message translates to:
+  /// **'Cues'**
+  String get todoFocusSecSoundPrompts;
+
+  /// Focus customize sheet section: focus and break lengths.
+  ///
+  /// In en, this message translates to:
+  /// **'Durations'**
+  String get todoFocusSecDurations;
+
+  /// Focus customize sheet section: automation and behavior toggles.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get todoFocusSecFlow;
+
+  /// Focus theme preset name: Petal.
+  ///
+  /// In en, this message translates to:
+  /// **'Petal'**
+  String get todoFocusPresetPetal;
+
+  /// Focus theme preset subtitle for Petal.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave · Default'**
+  String get todoFocusPresetPetalSub;
+
+  /// Focus theme preset name: Tide.
+  ///
+  /// In en, this message translates to:
+  /// **'Tide'**
+  String get todoFocusPresetTide;
+
+  /// Focus theme preset name: Watch.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch'**
+  String get todoFocusPresetWatch;
+
+  /// Focus theme preset name: Tomato.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomato'**
+  String get todoFocusPresetTomato;
+
+  /// Focus theme preset name: Grove.
+  ///
+  /// In en, this message translates to:
+  /// **'Grove'**
+  String get todoFocusPresetGrove;
+
+  /// Focus theme preset name: Blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank'**
+  String get todoFocusPresetBlank;
+
+  /// Focus dial style name: Wave.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave'**
+  String get todoFocusDialWave;
+
+  /// Focus dial style name: Liquid.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid'**
+  String get todoFocusDialLiquid;
+
+  /// Focus dial style name: Ticks.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticks'**
+  String get todoFocusDialTicks;
+
+  /// Focus dial style name: Sector.
+  ///
+  /// In en, this message translates to:
+  /// **'Sector'**
+  String get todoFocusDialSector;
+
+  /// Focus dial style name: Minute beads.
+  ///
+  /// In en, this message translates to:
+  /// **'Beads'**
+  String get todoFocusDialBeads;
+
+  /// Focus dial style name: Minimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get todoFocusDialMinimal;
+
+  /// Focus shape target tab: focusing.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get todoFocusStateFocus;
+
+  /// Focus shape target tab: break.
+  ///
+  /// In en, this message translates to:
+  /// **'Break'**
+  String get todoFocusStateBreak;
+
+  /// Focus shape target tab: paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get todoFocusStatePause;
+
+  /// Focus shape target tab: completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get todoFocusStateDone;
+
+  /// Focus container shape name: Circle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle'**
+  String get todoFocusShapeCircle;
+
+  /// Focus container shape name: Squircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Squircle'**
+  String get todoFocusShapeSquircle;
+
+  /// Focus container shape name: 4-sided cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'4-sided cookie'**
+  String get todoFocusShapeCookie4;
+
+  /// Focus container shape name: 6-sided cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'6-sided cookie'**
+  String get todoFocusShapeCookie6;
+
+  /// Focus container shape name: 9-sided cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'9-sided cookie'**
+  String get todoFocusShapeCookie9;
+
+  /// Focus container shape name: 12-sided cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'12-sided cookie'**
+  String get todoFocusShapeCookie12;
+
+  /// Focus container shape name: 4-leaf clover.
+  ///
+  /// In en, this message translates to:
+  /// **'4-leaf clover'**
+  String get todoFocusShapeClover4;
+
+  /// Focus container shape name: 8-leaf clover.
+  ///
+  /// In en, this message translates to:
+  /// **'8-leaf clover'**
+  String get todoFocusShapeClover8;
+
+  /// Focus container shape name: Flower.
+  ///
+  /// In en, this message translates to:
+  /// **'Flower'**
+  String get todoFocusShapeFlower;
+
+  /// Focus container shape name: Puffy.
+  ///
+  /// In en, this message translates to:
+  /// **'Puffy'**
+  String get todoFocusShapePuffy;
+
+  /// Focus container shape name: Sunny.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunny'**
+  String get todoFocusShapeSunny;
+
+  /// Focus container shape name: Very sunny.
+  ///
+  /// In en, this message translates to:
+  /// **'Radiant'**
+  String get todoFocusShapeVerySunny;
+
+  /// Focus container shape name: Soft burst.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft burst'**
+  String get todoFocusShapeSoftBurst;
+
+  /// Focus container shape name: Burst.
+  ///
+  /// In en, this message translates to:
+  /// **'Burst'**
+  String get todoFocusShapeBurst;
+
+  /// Focus container shape name: Pentagon.
+  ///
+  /// In en, this message translates to:
+  /// **'Pentagon'**
+  String get todoFocusShapePentagon;
+
+  /// Focus container shape name: Hexagon.
+  ///
+  /// In en, this message translates to:
+  /// **'Hexagon'**
+  String get todoFocusShapeHexagon;
+
+  /// Focus container shape name: Diamond.
+  ///
+  /// In en, this message translates to:
+  /// **'Diamond'**
+  String get todoFocusShapeDiamond;
+
+  /// Focus container shape name: Triangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangle'**
+  String get todoFocusShapeTriangle;
+
+  /// Focus color seed name: follow app theme.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get todoFocusSeedApp;
+
+  /// Focus color seed name: Ocean.
+  ///
+  /// In en, this message translates to:
+  /// **'Ocean'**
+  String get todoFocusSeedOcean;
+
+  /// Focus color seed name: Teal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get todoFocusSeedTeal;
+
+  /// Focus color seed name: Forest.
+  ///
+  /// In en, this message translates to:
+  /// **'Forest'**
+  String get todoFocusSeedForest;
+
+  /// Focus color seed name: Olive.
+  ///
+  /// In en, this message translates to:
+  /// **'Olive'**
+  String get todoFocusSeedOlive;
+
+  /// Focus color seed name: Amber.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get todoFocusSeedAmber;
+
+  /// Focus color seed name: Tomato.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomato'**
+  String get todoFocusSeedTomato;
+
+  /// Focus color seed name: Rose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get todoFocusSeedRose;
+
+  /// Focus color seed name: Violet.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get todoFocusSeedViolet;
+
+  /// Focus color seed name: Graphite.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphite'**
+  String get todoFocusSeedGray;
+
+  /// Focus look toggle: switch to tertiary color role during breaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Use tertiary color on breaks'**
+  String get todoFocusBreakTertiary;
+
+  /// Focus look toggle: subtle drifting organic shapes behind the dial.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating background shapes'**
+  String get todoFocusAmbientShapes;
+
+  /// Focus look setting: backdrop color mode in minimal view.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal view backdrop'**
+  String get todoFocusZenBackdrop;
+
+  /// Focus zen backdrop option: follow app theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Match theme'**
+  String get todoFocusZenBackdropTheme;
+
+  /// Focus zen backdrop option: dark immersive backdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep dark'**
+  String get todoFocusZenBackdropDark;
+
+  /// Focus digits slider: variable font weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get todoFocusDigitWeight;
+
+  /// Focus digits slider: variable font width.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get todoFocusDigitWidth;
+
+  /// Focus digits slider: scale factor.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get todoFocusDigitScale;
+
+  /// Focus digit weight label: Thin.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin'**
+  String get todoFocusWeightThin;
+
+  /// Focus digit weight label: ExtraLight.
+  ///
+  /// In en, this message translates to:
+  /// **'ExtraLight'**
+  String get todoFocusWeightExtraLight;
+
+  /// Focus digit weight label: Light.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get todoFocusWeightLight;
+
+  /// Focus digit weight label: Regular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get todoFocusWeightRegular;
+
+  /// Focus digit weight label: Medium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get todoFocusWeightMedium;
+
+  /// Focus digit weight label: SemiBold.
+  ///
+  /// In en, this message translates to:
+  /// **'SemiBold'**
+  String get todoFocusWeightSemiBold;
+
+  /// Focus digit weight label: Bold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get todoFocusWeightBold;
+
+  /// Focus digit weight label: ExtraBold.
+  ///
+  /// In en, this message translates to:
+  /// **'ExtraBold'**
+  String get todoFocusWeightExtraBold;
+
+  /// Focus digit weight label: Black.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get todoFocusWeightBlack;
+
+  /// Focus digit width label: Condensed.
+  ///
+  /// In en, this message translates to:
+  /// **'Condensed'**
+  String get todoFocusWidthNarrow;
+
+  /// Focus digit width label: Normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get todoFocusWidthNormal;
+
+  /// Focus digit width label: Expanded.
+  ///
+  /// In en, this message translates to:
+  /// **'Expanded'**
+  String get todoFocusWidthWide;
+
+  /// Focus count mode: countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdown'**
+  String get todoFocusModeCountdown;
+
+  /// Focus count mode: count up.
+  ///
+  /// In en, this message translates to:
+  /// **'Count up'**
+  String get todoFocusModeCountup;
+
+  /// Focus digit transition: rolling per digit.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll'**
+  String get todoFocusAnimRoll;
+
+  /// Focus digit transition: fade and scale.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get todoFocusAnimFade;
+
+  /// Focus digit transition: instant swap.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get todoFocusAnimNone;
+
+  /// Focus digits toggle: show seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Show seconds'**
+  String get todoFocusShowSeconds;
+
+  /// Focus digits toggle subtitle for show seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Show minutes only when off'**
+  String get todoFocusShowSecondsSub;
+
+  /// Focus digits toggle: show completion percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'Show progress'**
+  String get todoFocusShowPercent;
+
+  /// Focus digits toggle: show estimated end time.
+  ///
+  /// In en, this message translates to:
+  /// **'Show end time'**
+  String get todoFocusShowEndTime;
+
+  /// Focus motion scheme option: expressive springs.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressive'**
+  String get todoFocusMotionExpressive;
+
+  /// Focus motion scheme option: standard springs.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get todoFocusMotionStandard;
+
+  /// Focus motion slider: wave amplitude multiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave amplitude'**
+  String get todoFocusWaveAmp;
+
+  /// Focus motion slider value label when wave amplitude is 0.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get todoFocusWaveFlat;
+
+  /// Focus motion slider: container rotation speed multiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape rotation'**
+  String get todoFocusShapeSpin;
+
+  /// Focus motion slider value label when shape rotation is 0.
+  ///
+  /// In en, this message translates to:
+  /// **'Still'**
+  String get todoFocusShapeStill;
+
+  /// Focus motion toggle: breathing cadence during breaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Break breathing guide'**
+  String get todoFocusBreathing;
+
+  /// Focus motion toggle subtitle for breathing guide.
+  ///
+  /// In en, this message translates to:
+  /// **'4s inhale, 6s exhale'**
+  String get todoFocusBreathingSub;
+
+  /// Focus motion toggle: celebration ring and confetti.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion confetti'**
+  String get todoFocusCelebrate;
+
+  /// Focus motion toggle: gentle digit opacity pulse while paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused digit pulse'**
+  String get todoFocusPausePulse;
+
+  /// Focus ambient sound option: none.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get todoFocusAmbienceNone;
+
+  /// Focus ambient sound option: rain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get todoFocusAmbienceRain;
+
+  /// Focus ambient sound option: ocean.
+  ///
+  /// In en, this message translates to:
+  /// **'Ocean'**
+  String get todoFocusAmbienceOcean;
+
+  /// Focus ambient sound option: brown noise.
+  ///
+  /// In en, this message translates to:
+  /// **'Brown noise'**
+  String get todoFocusAmbienceBrown;
+
+  /// Focus ambient sound option: campfire.
+  ///
+  /// In en, this message translates to:
+  /// **'Campfire'**
+  String get todoFocusAmbienceFire;
+
+  /// Focus sound slider: ambient audio volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambience volume'**
+  String get todoFocusAmbienceVolume;
+
+  /// Focus sound slider: completion chime volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Chime volume'**
+  String get todoFocusChimeVolume;
+
+  /// Focus sound slider: second tick and dial click volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick volume'**
+  String get todoFocusTickVolume;
+
+  /// Focus sound toggle: play chime when a round finishes.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion chime'**
+  String get todoFocusSoundChime;
+
+  /// Focus sound toggle: subtle click every second.
+  ///
+  /// In en, this message translates to:
+  /// **'Second tick'**
+  String get todoFocusSoundTick;
+
+  /// Focus sound toggle: continue ambient audio during breaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep ambience on during breaks'**
+  String get todoFocusSoundDuringBreak;
+
+  /// Focus sound button: test the completion chime.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview chime'**
+  String get todoFocusSoundTestChime;
+
+  /// Focus rhythm slider label: focus duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get todoFocusDurationFocus;
+
+  /// Focus rhythm slider label: short break duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Short break'**
+  String get todoFocusDurationShortBreak;
+
+  /// Focus rhythm slider label: long break duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Long break'**
+  String get todoFocusDurationLongBreak;
+
+  /// Focus rhythm slider label: rounds between long breaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Long break interval'**
+  String get todoFocusDurationLongBreakEvery;
+
+  /// Focus rhythm slider value label for long break interval.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {count} rounds'**
+  String todoFocusEveryNRounds(int count);
+
+  /// Focus rhythm preview summary line.
+  ///
+  /// In en, this message translates to:
+  /// **'{every} rounds, ~{total} total ({focus} focusing)'**
+  String todoFocusCycleTotalSummary(int every, String total, String focus);
+
+  /// Focus rhythm flow toggle: automatically begin break after focus.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start breaks'**
+  String get todoFocusAutoStartBreak;
+
+  /// Focus rhythm flow toggle subtitle for auto-start break.
+  ///
+  /// In en, this message translates to:
+  /// **'5-second countdown to cancel'**
+  String get todoFocusAutoStartBreakSub;
+
+  /// Focus rhythm flow toggle: automatically begin next focus after break.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-start next round'**
+  String get todoFocusAutoStartFocus;
+
+  /// Focus rhythm flow toggle subtitle for auto-start focus.
+  ///
+  /// In en, this message translates to:
+  /// **'5-second countdown to cancel'**
+  String get todoFocusAutoStartFocusSub;
+
+  /// Focus rhythm flow toggle: require long press on stop button.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to stop'**
+  String get todoFocusHoldToStop;
+
+  /// Focus rhythm flow toggle subtitle for hold to stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevents accidental taps'**
+  String get todoFocusHoldToStopSub;
+
+  /// Focus rhythm flow toggle: keep screen on while timer is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep screen awake'**
+  String get todoFocusKeepScreenOn;
+
+  /// Focus rhythm flow toggle subtitle for keep screen on.
+  ///
+  /// In en, this message translates to:
+  /// **'Restores system setting when paused or done'**
+  String get todoFocusKeepScreenOnSub;
 }
 
 class _AppLocalizationsDelegate

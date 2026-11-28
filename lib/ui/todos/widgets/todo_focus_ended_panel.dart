@@ -1,281 +1,559 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
-import '../../../app/theme/app_radii.dart';
-import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
-import '../../app_surface/widgets/app_glass_field.dart';
-import '../../widgets/expressive_entrance.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
-import 'todo_focus_dial_painter.dart';
+import '../viewmodels/todo_focus_format.dart';
+import '../viewmodels/todo_focus_motion.dart';
+import '../viewmodels/todo_focus_palette.dart';
 import 'todo_focus_journey.dart';
-import 'todo_focus_task_card.dart';
 
-/// 一段走完后的仪式感面板：12/10 瓣 M3E 饼干庆祝徽章 + 放射星点单次弹入 +
-/// 成就摘要卡 + 分层下一步按钮。
-///
-/// 专注走完时主按钮是去休息，其下是“完成这条待办”（还没完成时）与“再专注一轮”；
-/// 休息走完时主按钮是开始下一轮专注；最下面都是“结束”。
-class TodoFocusEndedPanel extends StatelessWidget {
+/// 一段计时走完后的仪式感收尾面板：标题、三行摘要卡（待办 / 今天 / 这一组）与
+/// 分层操作按钮（含自动开始 5 秒倒计时条与可取消按钮），每项按 55ms 错峰升起。
+class TodoFocusEndedPanel extends StatefulWidget {
   const TodoFocusEndedPanel({
     super.key,
     required this.ended,
     required this.settings,
-    required this.canComplete,
+    required this.colors,
+    required this.doneInCycle,
+    required this.todoTitle,
+    required this.hasLinkedTodo,
+    required this.todoCompleted,
     required this.todaySeconds,
+    required this.todaySessionCount,
+    required this.autoAdvanceProgress,
+    required this.autoAdvanceSecondsLeft,
     required this.onBreak,
     required this.onNext,
     required this.onComplete,
     required this.onFinish,
+    required this.onCancelAutoAdvance,
   });
 
   final TodoFocusEnded ended;
   final TodoFocusSettings settings;
-
-  /// 关联的待办还在、还没完成。
-  final bool canComplete;
+  final TodoFocusColors colors;
+  final int doneInCycle;
+  final String todoTitle;
+  final bool hasLinkedTodo;
+  final bool todoCompleted;
   final int todaySeconds;
+  final int todaySessionCount;
+
+  /// 开启自动开始时为 0..1 进度；未开启或已取消时为 null。
+  final double? autoAdvanceProgress;
+  final int? autoAdvanceSecondsLeft;
+
   final VoidCallback onBreak;
   final VoidCallback onNext;
   final VoidCallback onComplete;
   final VoidCallback onFinish;
+  final VoidCallback onCancelAutoAdvance;
+
+  @override
+  State<TodoFocusEndedPanel> createState() => _TodoFocusEndedPanelState();
+}
+
+class _TodoFocusEndedPanelState extends State<TodoFocusEndedPanel> {
+  bool _entered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _entered = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final focusDone = ended.phase == TodoFocusPhase.focus;
-    final breakMinutes = ended.nextBreak(settings) == TodoFocusPhase.longBreak
-        ? settings.longBreakMinutes
-        : settings.shortBreakMinutes;
-    final title = ended.title.trim();
-    final tonal = AppGlassField.tonalButtonStyle(context);
-    final primaryCtaStyle = FilledButton.styleFrom(
-      minimumSize: const Size(double.infinity, 56),
-      textStyle: theme.textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    final secondaryOwnStyle = FilledButton.styleFrom(
-      minimumSize: const Size(double.infinity, 52),
-      textStyle: theme.textTheme.labelLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    final secondaryTonalStyle =
-        tonal?.merge(secondaryOwnStyle) ?? secondaryOwnStyle;
+    final e = widget.ended;
+    final focusDone = e.phase == TodoFocusPhase.focus;
+    final every = widget.settings.longBreakEvery;
+    final longNext = widget.doneInCycle >= every;
+    final breakMin = longNext
+        ? widget.settings.longBreakMinutes
+        : widget.settings.shortBreakMinutes;
+    final nextRound = e.nextRound(widget.settings);
+    final colors = widget.colors;
+    final scheme = widget.settings.motion.scheme;
+
+    var staggerIndex = 0;
+    Widget stagger(Widget child) {
+      final idx = staggerIndex++;
+      return _StaggerReveal(
+        index: idx,
+        entered: _entered,
+        motionScheme: scheme,
+        child: child,
+      );
+    }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Center(child: _CelebrationBadge(focusDone: focusDone)),
-        const SizedBox(height: AppSpacing.xl),
-        ExpressiveEntrance(
-          child: Text(
-            focusDone ? l10n.todoFocusDoneTitle : l10n.todoFocusBreakDoneTitle,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+        stagger(
+          Column(
+            children: <Widget>[
+              Text(
+                focusDone
+                    ? l10n.todoFocusDoneTitle
+                    : l10n.todoFocusEndedBreakTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  height: 1.2,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                focusDone
+                    ? l10n.todoFocusEndedFocusSub(
+                        TodoFocusFormat.durationSmart(l10n, e.focusedSeconds),
+                        e.round.clamp(1, every),
+                        every,
+                      )
+                    : l10n.todoFocusEndedBreakSub(
+                        nextRound,
+                        every,
+                        widget.settings.focusMinutes,
+                      ),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14,
+                  color: colors.onSurfaceV,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: AppSpacing.l),
-        ExpressiveEntrance(
-          glass: AppCardSurface.isGlass(context),
-          child: AppCardSurface(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            padding: const EdgeInsets.all(AppSpacing.l),
+        const SizedBox(height: 14),
+        stagger(
+          AppCardSurface(
+            borderRadius: BorderRadius.circular(24),
+            color: colors.card,
+            border: BorderSide(
+              color: colors.outlineV.withValues(alpha: 0.45),
+              width: 0.8,
+            ),
+            shadow: false,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                if (title.isNotEmpty) ...<Widget>[
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                if (widget.todoTitle.trim().isNotEmpty) ...<Widget>[
+                  _SummaryRow(
+                    label: l10n.todoFocusSummaryTodo,
+                    colors: colors,
+                    child: Text(
+                      widget.todoTitle.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: widget.todoCompleted
+                            ? colors.onSurfaceV
+                            : colors.onSurface,
+                        decoration: widget.todoCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xs + 2),
+                  Divider(
+                    height: 1,
+                    thickness: 0.8,
+                    color: colors.outlineV.withValues(alpha: 0.55),
+                  ),
                 ],
-                Text(
-                  focusDone
-                      ? l10n.todoFocusDoneBody(ended.focusedSeconds ~/ 60)
-                      : l10n.todoFocusBreakEndBody,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                _SummaryRow(
+                  label: l10n.todoFocusSummaryToday,
+                  colors: colors,
+                  child: Text(
+                    '${TodoFocusFormat.durationSmart(l10n, widget.todaySeconds)} · '
+                    '${l10n.todoFocusSessionsCount(widget.todaySessionCount)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: AppSpacing.m),
-                TodoFocusRoundTrack(
-                  total: settings.longBreakEvery,
-                  currentRound: ended.round,
-                  isBreak: !focusDone,
-                  completedCurrent: focusDone,
+                Divider(
+                  height: 1,
+                  thickness: 0.8,
+                  color: colors.outlineV.withValues(alpha: 0.55),
                 ),
-                if (todaySeconds >= 60) ...<Widget>[
-                  const SizedBox(height: AppSpacing.m),
-                  TodoFocusTodayPill(todaySeconds: todaySeconds),
-                ],
+                _SummaryRow(
+                  label: l10n.todoFocusSummaryCycle,
+                  colors: colors,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TodoFocusJourney(
+                      every: every,
+                      doneInCycle: widget.doneInCycle,
+                      run: null,
+                      ended: e,
+                      currentProgress: 0,
+                      colors: colors,
+                      motionScheme: scheme,
+                      height: 12,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: 14),
         if (focusDone) ...<Widget>[
-          FilledButton.icon(
-            style: primaryCtaStyle,
-            onPressed: onBreak,
-            icon: const FaIcon(FontAwesomeIcons.mugHot, size: 16),
-            label: Text(l10n.todoFocusStartBreak(breakMinutes)),
+          stagger(
+            _EndedActionButton(
+              variant: _EndedBtnVariant.filled,
+              icon: longNext ? FontAwesomeIcons.moon : FontAwesomeIcons.mugHot,
+              label: longNext
+                  ? l10n.todoFocusStartLongBreak(breakMin)
+                  : l10n.todoFocusStartBreak(breakMin),
+              colors: colors,
+              motionScheme: scheme,
+              autoProgress: widget.autoAdvanceProgress,
+              onTap: widget.onBreak,
+            ),
           ),
-          if (canComplete) ...<Widget>[
-            const SizedBox(height: AppSpacing.s + 2),
-            FilledButton.tonalIcon(
-              style: secondaryTonalStyle,
-              onPressed: () {
-                unawaited(HapticFeedback.mediumImpact());
-                onComplete();
-              },
-              icon: const FaIcon(FontAwesomeIcons.check, size: 16),
-              label: Text(l10n.todoFocusCompleteTodo),
+          if (widget.hasLinkedTodo) ...<Widget>[
+            const SizedBox(height: 8),
+            stagger(
+              _EndedActionButton(
+                variant: _EndedBtnVariant.tonal,
+                icon: widget.todoCompleted
+                    ? FontAwesomeIcons.checkDouble
+                    : FontAwesomeIcons.check,
+                label: widget.todoCompleted
+                    ? l10n.todoFocusTodoCompleted
+                    : l10n.todoFocusCompleteTodo,
+                colors: colors,
+                motionScheme: scheme,
+                disabled: widget.todoCompleted,
+                onTap: () {
+                  unawaited(HapticFeedback.mediumImpact());
+                  widget.onComplete();
+                },
+              ),
             ),
           ],
-          const SizedBox(height: AppSpacing.s),
-          TextButton(onPressed: onNext, child: Text(l10n.todoFocusAgain)),
-        ] else
-          FilledButton.icon(
-            style: primaryCtaStyle,
-            onPressed: onNext,
-            icon: const FaIcon(FontAwesomeIcons.play, size: 16),
-            label: Text(l10n.todoFocusStart(settings.focusMinutes)),
+          const SizedBox(height: 8),
+          stagger(
+            _EndedActionButton(
+              variant: _EndedBtnVariant.text,
+              icon: FontAwesomeIcons.fireFlameCurved,
+              label: l10n.todoFocusAgain,
+              colors: colors,
+              motionScheme: scheme,
+              onTap: widget.onNext,
+            ),
           ),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
-          onPressed: onFinish,
-          child: Text(l10n.todoFocusStop),
+        ] else ...<Widget>[
+          stagger(
+            _EndedActionButton(
+              variant: _EndedBtnVariant.filled,
+              icon: FontAwesomeIcons.fireFlameCurved,
+              label: l10n.todoFocusStart(widget.settings.focusMinutes),
+              colors: colors,
+              motionScheme: scheme,
+              autoProgress: widget.autoAdvanceProgress,
+              onTap: widget.onNext,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        stagger(
+          _EndedActionButton(
+            variant: _EndedBtnVariant.quiet,
+            icon: FontAwesomeIcons.xmark,
+            label: l10n.todoFocusStop,
+            colors: colors,
+            motionScheme: scheme,
+            onTap: widget.onFinish,
+          ),
         ),
+        if (widget.autoAdvanceSecondsLeft != null) ...<Widget>[
+          const SizedBox(height: 4),
+          stagger(
+            Center(
+              child: TextButton(
+                onPressed: widget.onCancelAutoAdvance,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceV,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  textStyle: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: Text(
+                  l10n.todoFocusAutoStartCancel(widget.autoAdvanceSecondsLeft!),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-/// M3 Expressive 庆祝徽章：12/10 瓣有机饼干 + 一次性放射微点 + 弹性缩放图标。
-class _CelebrationBadge extends StatelessWidget {
-  const _CelebrationBadge({required this.focusDone});
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.colors,
+    required this.child,
+  });
 
-  final bool focusDone;
+  final String label;
+  final TodoFocusColors colors;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final outerColor = focusDone
-        ? scheme.primaryContainer
-        : scheme.tertiaryContainer;
-    final coreColor = focusDone ? scheme.primary : scheme.tertiary;
-    final iconColor = focusDone ? scheme.onPrimary : scheme.onTertiary;
-
-    return ExcludeSemantics(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: 1),
-        duration: ExpressiveMotion.duration(context, ExpressiveMotion.long),
-        curve: ExpressiveMotion.spatial,
-        builder: (BuildContext context, double progress, Widget? child) {
-          final clamped = progress.clamp(0.0, 1.0);
-          return SizedBox.square(
-            dimension: 136,
-            child: CustomPaint(
-              painter: _CelebrationBadgePainter(
-                progress: clamped,
-                scale: 0.72 + 0.28 * progress,
-                outerColor: outerColor,
-                coreColor: coreColor,
-                lobes: focusDone ? 12 : 10,
-              ),
-              child: Center(
-                child: Transform.scale(scale: progress, child: child),
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 64,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: colors.onSurfaceV,
               ),
             ),
-          );
-        },
-        child: FaIcon(
-          focusDone ? FontAwesomeIcons.check : FontAwesomeIcons.mugHot,
-          size: 32,
-          color: iconColor,
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+enum _EndedBtnVariant { filled, tonal, text, quiet }
+
+class _EndedActionButton extends StatefulWidget {
+  const _EndedActionButton({
+    required this.variant,
+    required this.icon,
+    required this.label,
+    required this.colors,
+    required this.motionScheme,
+    required this.onTap,
+    this.disabled = false,
+    this.autoProgress,
+  });
+
+  final _EndedBtnVariant variant;
+  final FaIconData icon;
+  final String label;
+  final TodoFocusColors colors;
+  final TodoFocusMotionScheme motionScheme;
+  final VoidCallback onTap;
+  final bool disabled;
+  final double? autoProgress;
+
+  @override
+  State<_EndedActionButton> createState() => _EndedActionButtonState();
+}
+
+class _EndedActionButtonState extends State<_EndedActionButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final reduce = ExpressiveMotion.reduceMotion(context);
+    final fast = FocusMotionSpec.sampled(
+      FocusMotionSpec.of(widget.motionScheme).fast,
+    );
+    final height =
+        widget.variant == _EndedBtnVariant.filled ||
+            widget.variant == _EndedBtnVariant.tonal
+        ? 56.0
+        : 48.0;
+    final bg = switch (widget.variant) {
+      _EndedBtnVariant.filled => widget.colors.ph,
+      _EndedBtnVariant.tonal => widget.colors.phC,
+      _EndedBtnVariant.text || _EndedBtnVariant.quiet => Colors.transparent,
+    };
+    final fg = switch (widget.variant) {
+      _EndedBtnVariant.filled => widget.colors.onPh,
+      _EndedBtnVariant.tonal => widget.colors.onPhC,
+      _EndedBtnVariant.text => widget.colors.ph,
+      _EndedBtnVariant.quiet => widget.colors.onSurfaceV,
+    };
+    final radius = _pressed && !widget.disabled ? 14.0 : 28.0;
+
+    return Opacity(
+      opacity: widget.disabled ? 0.62 : 1.0,
+      child: AnimatedScale(
+        scale: _pressed && !widget.disabled ? 0.98 : 1.0,
+        duration: reduce ? Duration.zero : fast.duration,
+        curve: fast.curve,
+        child: AnimatedContainer(
+          duration: reduce ? Duration.zero : fast.duration,
+          curve: fast.curve,
+          height: height,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: widget.disabled ? null : widget.onTap,
+              onHighlightChanged: (bool v) {
+                if (!widget.disabled && _pressed != v) {
+                  setState(() => _pressed = v);
+                }
+              },
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  if (widget.autoProgress != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: widget.autoProgress!.clamp(0.0, 1.0),
+                        heightFactor: 1,
+                        child: ColoredBox(
+                          color: widget.colors.onPh.withValues(alpha: 0.16),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        FaIcon(widget.icon, size: 15, color: fg),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _CelebrationBadgePainter extends CustomPainter {
-  const _CelebrationBadgePainter({
-    required this.progress,
-    required this.scale,
-    required this.outerColor,
-    required this.coreColor,
-    required this.lobes,
+class _StaggerReveal extends StatefulWidget {
+  const _StaggerReveal({
+    required this.index,
+    required this.entered,
+    required this.motionScheme,
+    required this.child,
   });
 
-  final double progress;
-  final double scale;
-  final Color outerColor;
-  final Color coreColor;
-  final int lobes;
+  final int index;
+  final bool entered;
+  final TodoFocusMotionScheme motionScheme;
+  final Widget child;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    const dotCount = 8;
-    final dotDist = size.shortestSide * (0.37 + 0.10 * progress);
-    final dotRadius = 3.2 * (1 - 0.25 * progress);
-    final dotPaint = Paint()
-      ..color = coreColor.withValues(alpha: 0.34 * progress);
-    for (var i = 0; i < dotCount; i++) {
-      final angle = -math.pi / 2 + (2 * math.pi * i / dotCount);
-      canvas.drawCircle(
-        Offset(
-          center.dx + dotDist * math.cos(angle),
-          center.dy + dotDist * math.sin(angle),
-        ),
-        i.isEven ? dotRadius : dotRadius * 0.72,
-        dotPaint,
-      );
-    }
+  State<_StaggerReveal> createState() => _StaggerRevealState();
+}
 
-    final badgeExtent = 104.0 * scale;
-    final badgeRect = Rect.fromCenter(
-      center: center,
-      width: badgeExtent,
-      height: badgeExtent,
-    );
-    final path = focusScallopPath(
-      badgeRect,
-      lobes: lobes,
-      amplitude: 0.068,
-      rotation: (1 - progress) * 0.35,
-    );
-    canvas.drawPath(path, Paint()..color = outerColor);
-    canvas.drawCircle(center, 33.0 * scale, Paint()..color = coreColor);
+class _StaggerRevealState extends State<_StaggerReveal> {
+  Timer? _timer;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.entered) _schedule();
   }
 
   @override
-  bool shouldRepaint(_CelebrationBadgePainter old) =>
-      old.progress != progress ||
-      old.scale != scale ||
-      old.outerColor != outerColor ||
-      old.coreColor != coreColor ||
-      old.lobes != lobes;
+  void didUpdateWidget(covariant _StaggerReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.entered && !oldWidget.entered) _schedule();
+  }
+
+  void _schedule() {
+    final delay =
+        ExpressiveMotion.focusStaggerBase +
+        ExpressiveMotion.focusStaggerStep * widget.index;
+    _timer?.cancel();
+    _timer = Timer(delay, () {
+      if (mounted) setState(() => _visible = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = ExpressiveMotion.reduceMotion(context);
+    if (reduce) return widget.child;
+    final spDef = FocusMotionSpec.sampled(
+      FocusMotionSpec.of(widget.motionScheme).def,
+    );
+    final spEf = FocusMotionSpec.sampled(
+      FocusMotionSpec.of(widget.motionScheme).ef,
+    );
+    return AnimatedOpacity(
+      opacity: _visible ? 1 : 0,
+      duration: spEf.duration,
+      curve: spEf.curve,
+      child: AnimatedSlide(
+        offset: _visible ? Offset.zero : const Offset(0, 0.16),
+        duration: spDef.duration,
+        curve: spDef.curve,
+        child: widget.child,
+      ),
+    );
+  }
 }

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.webkit.CookieManager
 import androidx.activity.OnBackPressedCallback
 import com.jotsy.diary.widgets.WidgetPreviewFactory
@@ -21,6 +22,7 @@ class MainActivity : FlutterFragmentActivity() {
   private val configChannelName = "com.jotsy.diary/config"
   private val backupFileSaverChannelName = "com.jotsy.diary/backup_file_saver"
   private val webCookiesChannelName = "com.jotsy.diary/web_cookies"
+  private val screenWakeChannelName = "com.jotsy.diary/screen_wake"
   private val backupFileSaverRequestCode = 7621
   private var pendingBackupSaveResult: MethodChannel.Result? = null
   private var pendingBackupSourcePath: String? = null
@@ -226,6 +228,23 @@ class MainActivity : FlutterFragmentActivity() {
             mimeType = call.argument<String>("mimeType"),
             result = result,
           )
+          else -> result.notImplemented()
+        }
+      }
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, screenWakeChannelName)
+      .setMethodCallHandler { call, result ->
+        when (call.method) {
+          "setKeepScreenOn" -> {
+            val enabled = call.argument<Boolean>("enabled") ?: false
+            runOnUiThread {
+              if (enabled) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+              } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+              }
+            }
+            result.success(null)
+          }
           else -> result.notImplemented()
         }
       }

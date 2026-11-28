@@ -18119,4 +18119,604 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoFocusOpenTodoDetails => '查看待办详情';
+
+  @override
+  String get todoFocusCustomize => '自定义专注';
+
+  @override
+  String get todoFocusReset => '恢复默认';
+
+  @override
+  String get todoFocusResetConfirm => '再点一次恢复';
+
+  @override
+  String get todoFocusResetDone => '已恢复默认外观与节奏';
+
+  @override
+  String get todoFocusLinkTodoTitle => '关联待办';
+
+  @override
+  String get todoFocusZenNeedRunning => '开始专注后才能进入纯净模式';
+
+  @override
+  String todoFocusPhaseShortBreakMin(int minutes) {
+    return '短休 · $minutes 分钟';
+  }
+
+  @override
+  String todoFocusPhaseLongBreakMin(int minutes) {
+    return '长休 · $minutes 分钟';
+  }
+
+  @override
+  String todoFocusRoundCompleted(int round) {
+    return '第 $round 轮完成';
+  }
+
+  @override
+  String get todoFocusDurationLabel => '专注时长';
+
+  @override
+  String get todoFocusInProgress => '专注中';
+
+  @override
+  String todoFocusPercentDone(int percent) {
+    return '已完成 $percent%';
+  }
+
+  @override
+  String get todoFocusShortBreakRunning => '休息中';
+
+  @override
+  String get todoFocusLongBreakRunning => '长休中';
+
+  @override
+  String get todoFocusBreathInhale => '吸气';
+
+  @override
+  String get todoFocusBreathExhale => '呼气';
+
+  @override
+  String todoFocusStartNowEndsAt(String time) {
+    return '现在开始，$time 结束';
+  }
+
+  @override
+  String todoFocusEndsAtCompact(String time) {
+    return '$time 结束';
+  }
+
+  @override
+  String todoFocusElapsedMinutes(int count) {
+    return '已专注 $count 分钟';
+  }
+
+  @override
+  String todoFocusCountupTotal(int minutes) {
+    return '共 $minutes 分钟';
+  }
+
+  @override
+  String todoFocusCountupTotalEndsAt(int minutes, String time) {
+    return '共 $minutes 分钟 · $time 结束';
+  }
+
+  @override
+  String get todoFocusBreakTipWalk => '起来走走，看看远处';
+
+  @override
+  String get todoFocusBreakTipWater => '喝口水，活动一下肩颈';
+
+  @override
+  String get todoFocusBreakTipEyes => '闭上眼睛歇一会儿';
+
+  @override
+  String get todoFocusMinuteUnit => '分';
+
+  @override
+  String get todoFocusHourUnit => '小时';
+
+  @override
+  String get todoFocusMinutesUnit => '分钟';
+
+  @override
+  String todoFocusHoursOnly(int hours) {
+    return '$hours 小时';
+  }
+
+  @override
+  String get todoFocusDragHint => '沿表盘拖动，5 分钟一档';
+
+  @override
+  String todoFocusDragHintCustom(int minutes) {
+    return '自定义 $minutes 分钟 · 沿表盘拖动调整';
+  }
+
+  @override
+  String get todoFocusStartAction => '开始专注';
+
+  @override
+  String get todoFocusHoldToStopLabel => '结束（长按）';
+
+  @override
+  String get todoFocusHoldToStopHint => '长按结束这一轮';
+
+  @override
+  String get todoFocusSkipShort => '跳过';
+
+  @override
+  String get todoFocusExtendFloat => '+5 分钟';
+
+  @override
+  String todoFocusMaxDurationNotice(int hours) {
+    return '单次专注最长 $hours 小时';
+  }
+
+  @override
+  String get todoFocusTooShortNotice => '不到 1 分钟，这一段不记录';
+
+  @override
+  String get todoFocusBreakSkipped => '已跳过休息';
+
+  @override
+  String get todoFocusNoTodoTitle => '不关联待办';
+
+  @override
+  String get todoFocusNoTodoSubtitle => '只计时，不记到某条待办上';
+
+  @override
+  String get todoFocusRunNoTodoTitle => '没有关联待办';
+
+  @override
+  String get todoFocusRunNoTodoSubtitle => '点这里选一条，这段专注会记到它上面';
+
+  @override
+  String todoFocusCycleCardTitle(int every, int round) {
+    return '$every 轮一组 · 现在第 $round 轮';
+  }
+
+  @override
+  String todoFocusCycleCardMeta(int focus, int shortBreak, int longBreak) {
+    return '专注 $focus · 短休 $shortBreak · 长休 $longBreak 分钟';
+  }
+
+  @override
+  String get todoFocusTodayHeading => '今天已专注';
+
+  @override
+  String todoFocusSessionsCount(int count) {
+    return '$count 段';
+  }
+
+  @override
+  String get todoFocusStepsAllDone => '步骤都勾完了';
+
+  @override
+  String get todoFocusEndedBreakTitle => '休息好了';
+
+  @override
+  String todoFocusEndedFocusSub(String duration, int round, int total) {
+    return '$duration · 第 $round / $total 轮';
+  }
+
+  @override
+  String todoFocusEndedBreakSub(int round, int total, int minutes) {
+    return '接下来第 $round / $total 轮 · $minutes 分钟';
+  }
+
+  @override
+  String get todoFocusSummaryTodo => '待办';
+
+  @override
+  String get todoFocusSummaryToday => '今天';
+
+  @override
+  String get todoFocusSummaryCycle => '这一组';
+
+  @override
+  String todoFocusStartLongBreak(int count) {
+    return '长休 $count 分钟';
+  }
+
+  @override
+  String get todoFocusTodoCompleted => '这条待办已完成';
+
+  @override
+  String todoFocusAutoStartCancel(int seconds) {
+    return '$seconds 秒后自动开始 · 取消';
+  }
+
+  @override
+  String get todoFocusTabLook => '外观';
+
+  @override
+  String get todoFocusTabDigits => '数字';
+
+  @override
+  String get todoFocusTabMotion => '动效';
+
+  @override
+  String get todoFocusTabSound => '声音';
+
+  @override
+  String get todoFocusTabRhythm => '节奏';
+
+  @override
+  String get todoFocusSecPresets => '主题预设';
+
+  @override
+  String get todoFocusSecDial => '表盘';
+
+  @override
+  String get todoFocusSecShape => '形状';
+
+  @override
+  String get todoFocusSecColor => '颜色';
+
+  @override
+  String get todoFocusSecBackdrop => '画面';
+
+  @override
+  String get todoFocusSecTypography => '字形';
+
+  @override
+  String get todoFocusSecCountMode => '计时方式';
+
+  @override
+  String get todoFocusSecDigitAnim => '数字切换';
+
+  @override
+  String get todoFocusSecDisplay => '显示';
+
+  @override
+  String get todoFocusSecMotionStyle => '动效风格';
+
+  @override
+  String get todoFocusSecMotionDetails => '细节';
+
+  @override
+  String get todoFocusSecAmbience => '环境声';
+
+  @override
+  String get todoFocusSecSoundPrompts => '提示';
+
+  @override
+  String get todoFocusSecDurations => '时长';
+
+  @override
+  String get todoFocusSecFlow => '流程';
+
+  @override
+  String get todoFocusPresetPetal => '花瓣';
+
+  @override
+  String get todoFocusPresetPetalSub => '波纹 · 默认';
+
+  @override
+  String get todoFocusPresetTide => '潮汐';
+
+  @override
+  String get todoFocusPresetWatch => '腕表';
+
+  @override
+  String get todoFocusPresetTomato => '番茄';
+
+  @override
+  String get todoFocusPresetGrove => '林间';
+
+  @override
+  String get todoFocusPresetBlank => '留白';
+
+  @override
+  String get todoFocusDialWave => '波纹';
+
+  @override
+  String get todoFocusDialLiquid => '液面';
+
+  @override
+  String get todoFocusDialTicks => '刻度';
+
+  @override
+  String get todoFocusDialSector => '扇面';
+
+  @override
+  String get todoFocusDialBeads => '分钟豆';
+
+  @override
+  String get todoFocusDialMinimal => '极简';
+
+  @override
+  String get todoFocusStateFocus => '专注';
+
+  @override
+  String get todoFocusStateBreak => '休息';
+
+  @override
+  String get todoFocusStatePause => '暂停';
+
+  @override
+  String get todoFocusStateDone => '完成';
+
+  @override
+  String get todoFocusShapeCircle => '圆形';
+
+  @override
+  String get todoFocusShapeSquircle => '方圆';
+
+  @override
+  String get todoFocusShapeCookie4 => '四角饼干';
+
+  @override
+  String get todoFocusShapeCookie6 => '六角饼干';
+
+  @override
+  String get todoFocusShapeCookie9 => '九角饼干';
+
+  @override
+  String get todoFocusShapeCookie12 => '十二角饼干';
+
+  @override
+  String get todoFocusShapeClover4 => '四叶草';
+
+  @override
+  String get todoFocusShapeClover8 => '八叶草';
+
+  @override
+  String get todoFocusShapeFlower => '花朵';
+
+  @override
+  String get todoFocusShapePuffy => '泡芙';
+
+  @override
+  String get todoFocusShapeSunny => '暖阳';
+
+  @override
+  String get todoFocusShapeVerySunny => '烈日';
+
+  @override
+  String get todoFocusShapeSoftBurst => '柔光';
+
+  @override
+  String get todoFocusShapeBurst => '爆裂';
+
+  @override
+  String get todoFocusShapePentagon => '五边形';
+
+  @override
+  String get todoFocusShapeHexagon => '六边形';
+
+  @override
+  String get todoFocusShapeDiamond => '菱形';
+
+  @override
+  String get todoFocusShapeTriangle => '三角';
+
+  @override
+  String get todoFocusSeedApp => '跟随应用';
+
+  @override
+  String get todoFocusSeedOcean => '海蓝';
+
+  @override
+  String get todoFocusSeedTeal => '青碧';
+
+  @override
+  String get todoFocusSeedForest => '松绿';
+
+  @override
+  String get todoFocusSeedOlive => '橄榄';
+
+  @override
+  String get todoFocusSeedAmber => '琥珀';
+
+  @override
+  String get todoFocusSeedTomato => '番茄';
+
+  @override
+  String get todoFocusSeedRose => '玫瑰';
+
+  @override
+  String get todoFocusSeedViolet => '堇紫';
+
+  @override
+  String get todoFocusSeedGray => '石墨';
+
+  @override
+  String get todoFocusBreakTertiary => '休息时换用第三色';
+
+  @override
+  String get todoFocusAmbientShapes => '背景浮游形状';
+
+  @override
+  String get todoFocusZenBackdrop => '纯净模式背景';
+
+  @override
+  String get todoFocusZenBackdropTheme => '跟随主题';
+
+  @override
+  String get todoFocusZenBackdropDark => '深色沉浸';
+
+  @override
+  String get todoFocusDigitWeight => '字重';
+
+  @override
+  String get todoFocusDigitWidth => '字宽';
+
+  @override
+  String get todoFocusDigitScale => '大小';
+
+  @override
+  String get todoFocusWeightThin => '极细';
+
+  @override
+  String get todoFocusWeightExtraLight => '纤细';
+
+  @override
+  String get todoFocusWeightLight => '细';
+
+  @override
+  String get todoFocusWeightRegular => '常规';
+
+  @override
+  String get todoFocusWeightMedium => '中等';
+
+  @override
+  String get todoFocusWeightSemiBold => '半粗';
+
+  @override
+  String get todoFocusWeightBold => '粗';
+
+  @override
+  String get todoFocusWeightExtraBold => '特粗';
+
+  @override
+  String get todoFocusWeightBlack => '黑';
+
+  @override
+  String get todoFocusWidthNarrow => '窄';
+
+  @override
+  String get todoFocusWidthNormal => '标准';
+
+  @override
+  String get todoFocusWidthWide => '宽';
+
+  @override
+  String get todoFocusModeCountdown => '倒计时';
+
+  @override
+  String get todoFocusModeCountup => '正计时';
+
+  @override
+  String get todoFocusAnimRoll => '逐位滚动';
+
+  @override
+  String get todoFocusAnimFade => '淡入淡出';
+
+  @override
+  String get todoFocusAnimNone => '直接切换';
+
+  @override
+  String get todoFocusShowSeconds => '显示秒数';
+
+  @override
+  String get todoFocusShowSecondsSub => '关掉后只显示分钟';
+
+  @override
+  String get todoFocusShowPercent => '显示进度';
+
+  @override
+  String get todoFocusShowEndTime => '显示结束时刻';
+
+  @override
+  String get todoFocusMotionExpressive => '表现力';
+
+  @override
+  String get todoFocusMotionStandard => '标准';
+
+  @override
+  String get todoFocusWaveAmp => '波纹幅度';
+
+  @override
+  String get todoFocusWaveFlat => '平直';
+
+  @override
+  String get todoFocusShapeSpin => '形状转速';
+
+  @override
+  String get todoFocusShapeStill => '静止';
+
+  @override
+  String get todoFocusBreathing => '休息时呼吸引导';
+
+  @override
+  String get todoFocusBreathingSub => '吸气 4 秒、呼气 6 秒';
+
+  @override
+  String get todoFocusCelebrate => '完成时撒彩屑';
+
+  @override
+  String get todoFocusPausePulse => '暂停时数字呼吸';
+
+  @override
+  String get todoFocusAmbienceNone => '不播放';
+
+  @override
+  String get todoFocusAmbienceRain => '雨声';
+
+  @override
+  String get todoFocusAmbienceOcean => '海浪';
+
+  @override
+  String get todoFocusAmbienceBrown => '棕噪';
+
+  @override
+  String get todoFocusAmbienceFire => '篝火';
+
+  @override
+  String get todoFocusAmbienceVolume => '环境声音量';
+
+  @override
+  String get todoFocusChimeVolume => '提示音音量';
+
+  @override
+  String get todoFocusTickVolume => '滴答音量';
+
+  @override
+  String get todoFocusSoundChime => '结束提示音';
+
+  @override
+  String get todoFocusSoundTick => '秒针滴答';
+
+  @override
+  String get todoFocusSoundDuringBreak => '休息时继续播放环境声';
+
+  @override
+  String get todoFocusSoundTestChime => '试听提示音';
+
+  @override
+  String get todoFocusDurationFocus => '专注';
+
+  @override
+  String get todoFocusDurationShortBreak => '短休';
+
+  @override
+  String get todoFocusDurationLongBreak => '长休';
+
+  @override
+  String get todoFocusDurationLongBreakEvery => '长休间隔';
+
+  @override
+  String todoFocusEveryNRounds(int count) {
+    return '每 $count 轮';
+  }
+
+  @override
+  String todoFocusCycleTotalSummary(int every, String total, String focus) {
+    return '一组 $every 轮，约 $total，其中专注 $focus';
+  }
+
+  @override
+  String get todoFocusAutoStartBreak => '专注结束后自动休息';
+
+  @override
+  String get todoFocusAutoStartBreakSub => '留 5 秒可以取消';
+
+  @override
+  String get todoFocusAutoStartFocus => '休息结束后自动开始下一轮';
+
+  @override
+  String get todoFocusAutoStartFocusSub => '留 5 秒可以取消';
+
+  @override
+  String get todoFocusHoldToStop => '长按才能结束';
+
+  @override
+  String get todoFocusHoldToStopSub => '避免误触提前结束';
+
+  @override
+  String get todoFocusKeepScreenOn => '计时时屏幕常亮';
+
+  @override
+  String get todoFocusKeepScreenOnSub => '暂停与结束后恢复系统设置';
 }

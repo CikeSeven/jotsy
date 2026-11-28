@@ -26,7 +26,31 @@ import flutter_local_notifications
     if let registrar = registrar(forPlugin: "JotsyNotifications") {
       registerNotifications(with: registrar)
     }
+    if let registrar = registrar(forPlugin: "JotsyScreenWake") {
+      registerScreenWake(with: registrar)
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// 专注计时期间保持屏幕常亮。
+  private func registerScreenWake(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/screen_wake",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "setKeepScreenOn":
+        let args = call.arguments as? [String: Any]
+        let enabled = args?["enabled"] as? Bool ?? false
+        DispatchQueue.main.async {
+          UIApplication.shared.isIdleTimerDisabled = enabled
+        }
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 
   /// 待办提醒：打开本应用的系统设置页。

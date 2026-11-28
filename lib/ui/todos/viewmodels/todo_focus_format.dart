@@ -20,4 +20,15 @@ abstract final class TodoFocusFormat {
     if (minutes < 60) return l10n.todoFocusMinutes(minutes);
     return l10n.todoFocusHoursMinutes(minutes ~/ 60, minutes % 60);
   }
+
+  /// 紧凑时长：整小时省略“0 分”（如 `1 小时`、`1 小时 5 分`、`25 分钟`）。
+  static String durationSmart(AppLocalizations l10n, int seconds) {
+    final minutes = ((seconds < 0 ? 0 : seconds) / 60).round();
+    if (minutes < 60) return l10n.todoFocusMinutes(minutes);
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    return m == 0
+        ? l10n.todoFocusHoursOnly(h)
+        : l10n.todoFocusHoursMinutes(h, m);
+  }
 }

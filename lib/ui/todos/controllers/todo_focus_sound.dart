@@ -1,0 +1,270 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'todo_focus_audio_synth.dart';
+
+/// 专注页声音播放接口（测试可覆盖此 provider 拦截验证音效调用）。
+abstract interface class TodoFocusSoundEngine {
+  Future<void> setAmbienceVolume(double volume);
+  Future<void> setChimeVolume(double volume);
+  Future<void> setTickVolume(double volume);
+  Future<void> setAmbience(String id);
+  Future<void> stopAmbience();
+  Future<void> playChime({required bool isBreak});
+  Future<void> playTick({required bool high});
+  Future<void> playClick({required bool major});
+  Future<void> dispose();
+}
+
+/// 专注页音频引擎：把纯 Dart 合成的 WAV 缓存到系统临时目录，经 `audioplayers`
+/// 的 `DeviceFileSource` 在 Android / iOS / Linux / Windows / macOS 统一播放。
+///
+/// 播放器延迟创建（直到真正需要发声），且所有平台/插件异常一律静默捕获，
+/// 保证在无音频硬件或测试环境中不影响专注计时与界面交互。
+class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
+  // 合成算法调整时递增版本号，确保覆盖安装后不会复用旧缓存 WAV。
+  static const String _cachePrefix = 'jotsy_focus_snd_v2_';
+
+  /// 环境音播放器上下文：保留媒体焦点以便来电时自动暂停，同时允许 iOS 与其他音频混音。
+  @visibleForTesting
+  static final AudioContext ambienceAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.music,
+      usageType: AndroidUsageType.media,
+      audioFocus: AndroidAudioFocus.gain,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const <AVAudioSessionOptions>{
+        AVAudioSessionOptions.mixWithOthers,
+      },
+    ),
+  );
+
+  /// 短音效（秒针滴答、拨盘轻嗒、结束提示音）播放器上下文：
+  /// Android 必须使用 `AndroidAudioFocus.none`，否则每次播放短音效都会申请
+  /// `AUDIOFOCUS_GAIN`，触发环境音播放器的 `AUDIOFOCUS_LOSS` 而把环境音停掉；
+  /// 同时使用 `AndroidUsageType.media` 与环境音共享媒体音量通道。
+  @visibleForTesting
+  static final AudioContext sfxAudioContext = AudioContext(
+    android: const AudioContextAndroid(
+      contentType: AndroidContentType.sonification,
+      usageType: AndroidUsageType.media,
+      audioFocus: AndroidAudioFocus.none,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playback,
+      options: const <AVAudioSessionOptions>{
+        AVAudioSessionOptions.mixWithOthers,
+      },
+    ),
+  );
+
+  AudioPlayer? _ambiencePlayer;
+  // 滴答/轻嗒（~30ms）与提示音（~2.3s）分通道播放，避免试听提示音时被下一秒滴答截断。
+  AudioPlayer? _tickPlayer;
+  AudioPlayer? _chimePlayer;
+  final Map<String, String> _fileCache = <String, String>{};
+  String _currentAmbience = 'none';
+  double _ambienceVolume = 0.6;
+  double _chimeVolume = 0.7;
+  double _tickVolume = 0.5;
+  bool _disposed = false;
+
+  Future<String?> _ensureFile(String key, Uint8List Function() build) async {
+    final cached = _fileCache[key];
+    if (cached != null && await File(cached).exists()) return cached;
+    try {
+      final dir = await getTemporaryDirectory();
+      final path = p.join(dir.path, '$_cachePrefix$key.wav');
+      final file = File(path);
+      if (!await file.exists()) {
+        final bytes = build();
+        await file.writeAsBytes(bytes, flush: true);
+      }
+      _fileCache[key] = path;
+      return path;
+    } on MissingPluginException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  AudioPlayer? _ensureAmbiencePlayer() {
+    if (_disposed) return null;
+    return _ambiencePlayer ??= AudioPlayer(playerId: 'jotsy_focus_ambience');
+  }
+
+  AudioPlayer? _ensureTickPlayer() {
+    if (_disposed) return null;
+    return _tickPlayer ??= AudioPlayer(playerId: 'jotsy_focus_tick');
+  }
+
+  AudioPlayer? _ensureChimePlayer() {
+    if (_disposed) return null;
+    return _chimePlayer ??= AudioPlayer(playerId: 'jotsy_focus_chime');
+  }
+
+  @override
+  Future<void> setAmbienceVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 1.0);
+    _ambienceVolume = clamped;
+    try {
+      await _ambiencePlayer?.setVolume(clamped);
+    } catch (_) {
+      // 忽略无音频后端错误。
+    }
+  }
+
+  @override
+  Future<void> setChimeVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 1.0);
+    _chimeVolume = clamped;
+    try {
+      await _chimePlayer?.setVolume(clamped);
+    } catch (_) {
+      // 忽略无音频后端错误。
+    }
+  }
+
+  @override
+  Future<void> setTickVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 1.0);
+    _tickVolume = clamped;
+    try {
+      await _tickPlayer?.setVolume(clamped);
+    } catch (_) {
+      // 忽略无音频后端错误。
+    }
+  }
+
+  @override
+  Future<void> setAmbience(String id) async {
+    if (id == _currentAmbience) return;
+    if (id == 'none') {
+      await stopAmbience();
+      return;
+    }
+    _currentAmbience = id;
+    final path = await _ensureFile(
+      'amb_$id',
+      () => TodoFocusAudioSynth.buildAmbienceWav(id),
+    );
+    if (path == null || _disposed || _currentAmbience != id) return;
+    final player = _ensureAmbiencePlayer();
+    if (player == null) return;
+    try {
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.play(
+        DeviceFileSource(path),
+        volume: _ambienceVolume,
+        ctx: ambienceAudioContext,
+      );
+    } catch (error) {
+      debugPrint('todo focus sound ambience failed: $error');
+    }
+  }
+
+  @override
+  Future<void> stopAmbience() async {
+    _currentAmbience = 'none';
+    final player = _ambiencePlayer;
+    if (player == null) return;
+    try {
+      await player.stop();
+    } catch (_) {
+      // 忽略。
+    }
+  }
+
+  @override
+  Future<void> playChime({required bool isBreak}) async {
+    final key = isBreak ? 'chime_break' : 'chime_focus';
+    final path = await _ensureFile(
+      key,
+      () => TodoFocusAudioSynth.buildChimeWav(isBreak: isBreak),
+    );
+    await _playSfx(_ensureChimePlayer(), path, _chimeVolume);
+  }
+
+  @override
+  Future<void> playTick({required bool high}) async {
+    final key = high ? 'tick_hi' : 'tick_lo';
+    final path = await _ensureFile(
+      key,
+      () => TodoFocusAudioSynth.buildClickWav(
+        freq: high ? 2300 : 1900,
+        gain: 0.08,
+        durationSeconds: 0.03,
+      ),
+    );
+    await _playSfx(_ensureTickPlayer(), path, _tickVolume);
+  }
+
+  @override
+  Future<void> playClick({required bool major}) async {
+    final key = major ? 'click_major' : 'click_minor';
+    final path = await _ensureFile(
+      key,
+      () => TodoFocusAudioSynth.buildClickWav(
+        freq: major ? 1700 : 2500,
+        gain: 0.09,
+        durationSeconds: 0.03,
+      ),
+    );
+    await _playSfx(_ensureTickPlayer(), path, _tickVolume);
+  }
+
+  Future<void> _playSfx(
+    AudioPlayer? player,
+    String? path,
+    double volume,
+  ) async {
+    if (player == null || path == null || _disposed || volume <= 0.001) {
+      return;
+    }
+    try {
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.play(
+        DeviceFileSource(path),
+        volume: volume,
+        ctx: sfxAudioContext,
+      );
+    } catch (_) {
+      // 忽略。
+    }
+  }
+
+  @override
+  Future<void> dispose() async {
+    _disposed = true;
+    _currentAmbience = 'none';
+    try {
+      await _ambiencePlayer?.dispose();
+    } catch (_) {}
+    try {
+      await _tickPlayer?.dispose();
+    } catch (_) {}
+    try {
+      await _chimePlayer?.dispose();
+    } catch (_) {}
+    _ambiencePlayer = null;
+    _tickPlayer = null;
+    _chimePlayer = null;
+  }
+}
+
+/// 专注页声音引擎 provider；测试可覆盖为无副作用的替身。
+final todoFocusSoundEngineProvider = Provider<TodoFocusSoundEngine>((Ref ref) {
+  final engine = LocalTodoFocusSoundEngine();
+  ref.onDispose(() => unawaited(engine.dispose()));
+  return engine;
+});

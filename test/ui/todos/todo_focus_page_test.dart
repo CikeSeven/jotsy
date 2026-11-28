@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/todos/controllers/todo_focus_controller.dart';
+import 'package:node_diary/ui/todos/controllers/todo_focus_sound.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
 import 'package:node_diary/ui/todos/pages/todo_focus_page.dart';
+import 'package:node_diary/ui/todos/providers/todo_providers.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/todos/sections/todo_detail_body.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_banner.dart';
@@ -16,16 +18,55 @@ import 'package:node_diary/ui/todos/widgets/todo_focus_task_card.dart';
 import '../../support/fake_todo_notifications.dart';
 import 'todos_page_harness.dart';
 
+class _FakeFocusSoundEngine implements TodoFocusSoundEngine {
+  String ambience = 'none';
+  double ambienceVolume = 0.6;
+  double chimeVolume = 0.7;
+  double tickVolume = 0.5;
+  int chimeCount = 0;
+  int tickCount = 0;
+  int clickCount = 0;
+
+  @override
+  Future<void> setAmbienceVolume(double v) async => ambienceVolume = v;
+
+  @override
+  Future<void> setChimeVolume(double v) async => chimeVolume = v;
+
+  @override
+  Future<void> setTickVolume(double v) async => tickVolume = v;
+
+  @override
+  Future<void> setAmbience(String id) async => ambience = id;
+
+  @override
+  Future<void> stopAmbience() async => ambience = 'none';
+
+  @override
+  Future<void> playChime({required bool isBreak}) async => chimeCount++;
+
+  @override
+  Future<void> playTick({required bool high}) async => tickCount++;
+
+  @override
+  Future<void> playClick({required bool major}) async => clickCount++;
+
+  @override
+  Future<void> dispose() async {}
+}
+
 /// 专注计时页：
 /// - 从详情“更多”开始专注，暂停 / 继续，加 5 分钟，走完后完成这条待办；
-/// - 专注途中就地勾选子步骤、切换纯净模式与调整专注节奏；
-/// - 空闲准备态切换时长预设、挑选待办并开始专注；
-/// - 宽窗口双栏工作台与桌面键盘快捷键（Space / `+` / Esc）；
-/// - 达到 240 分钟上限时禁用加时、减少动画与暗色主题渲染正常；
-/// - 专注计时关着时没有入口。
+/// - 专注途中就地勾选子步骤、切换纯净模式（含系统栏切换）与打开自定义面板；
+/// - 自定义面板切换预设、表盘、标签页、时长与两段恢复默认；
+/// - 准备态快捷时长、挑选待办、今日时间线与开始专注；
+/// - 宽窗口双栏工作台与桌面键盘快捷键（Space / `+` / `Z` / `C` / Esc）；
+/// - 达到 240 分钟上限提示、长按防误触结束、跳过休息直接进下一轮；
+/// - 减少动画、暗色主题正常；专注计时关着时无入口。
 void main() {
   final start = DateTime(2026, 11, 28, 9);
   late DateTime clock;
+  late _FakeFocusSoundEngine soundEngine;
 
   Future<void> settle(WidgetTester tester) async {
     await settleTodos(tester);
@@ -39,23 +80,31 @@ void main() {
     bool focusOn = true,
     double width = 430,
     double height = 960,
+    ThemeMode themeMode = ThemeMode.light,
     Future<void> Function(AppDatabase db)? seed,
   }) {
     clock = start;
+    soundEngine = _FakeFocusSoundEngine();
     return pumpTodosPage(
       tester,
       width: width,
       height: height,
+      brightness: themeMode == ThemeMode.dark
+          ? Brightness.dark
+          : Brightness.light,
       now: () => clock,
       todoSettings: const TodoSettings(defaultViewKey: 'all'),
       seed: seed ?? (db) => db.createTodo(const TodoInput(title: '写报告')),
-      prepare: (SettingsService settings) => settings.setAppFeaturesRaw(
-        focusOn ? '{"todos":true}' : '{"todos":true,"todoFocus":false}',
-      ),
+      prepare: (SettingsService settings) async {
+        await settings.setAppFeaturesRaw(
+          focusOn ? '{"todos":true}' : '{"todos":true,"todoFocus":false}',
+        );
+      },
       overrides: [
         todoNotificationGatewayProvider.overrideWithValue(
           FakeTodoNotificationGateway(),
         ),
+        todoFocusSoundEngineProvider.overrideWithValue(soundEngine),
       ],
     );
   }
@@ -91,7 +140,7 @@ void main() {
     await openFocusFromDetails(tester);
 
     expect(find.text(l10n.todoFocusPhaseFocus(1, 4)), findsOneWidget);
-    expect(find.text('25:00'), findsWidgets);
+    expect(find.bySemanticsLabel('25:00'), findsOneWidget);
     expect(find.byType(TodoFocusTaskCard), findsOneWidget);
 
     await tester.tap(find.byTooltip(l10n.todoFocusPause));
@@ -102,7 +151,7 @@ void main() {
     // 暂停中加 5 分钟，倒计时立即跳到 30:00。
     await tester.tap(find.byTooltip(l10n.todoFocusExtend));
     await settle(tester);
-    expect(find.text('30:00'), findsWidgets);
+    expect(find.bySemanticsLabel('30:00'), findsOneWidget);
 
     await tester.tap(find.byTooltip(l10n.todoFocusResume));
     await settle(tester);
@@ -113,6 +162,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(find.text(l10n.todoFocusDoneTitle), findsOneWidget);
+    expect(soundEngine.chimeCount, 1);
     final id = (await todoRowTitled(tester, db, '写报告')).todoId;
     final seconds = await tester.runAsync(
       () => db.watchTodoFocusSeconds(id).first,
@@ -123,7 +173,7 @@ void main() {
     await settle(tester);
     final row = await todoRowTitled(tester, db, '写报告');
     expect(row.completedAt, isNotNull);
-    expect(find.text(l10n.todoFocusCompleteTodo), findsNothing);
+    expect(find.text(l10n.todoFocusTodoCompleted), findsOneWidget);
 
     // 回到待办页：顶上的胶囊写“时间到了”，点开回到专注页。
     await tester.tap(find.byTooltip(l10n.commonBack).last);
@@ -140,7 +190,7 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('toggle steps inline, toggle zen mode, and adjust rhythm', (
+  testWidgets('toggle steps inline, toggle zen mode, customize and idle flow', (
     tester,
   ) async {
     final db = await pump(
@@ -156,16 +206,16 @@ void main() {
     final l10n = todoL10n(tester);
     await openFocusFromDetails(tester, title: '准备演讲');
 
-    // 任务卡默认露出下一条未完成步骤，直接勾选并落库。
+    // 任务卡平铺步骤，直接勾选并落库。
     expect(find.text('整理大纲'), findsOneWidget);
+    expect(find.text('制作幻灯片'), findsOneWidget);
     await tester.tap(find.text('整理大纲'));
     await settle(tester);
     final updated = await todoRowTitled(tester, db, '准备演讲');
     final steps = decodeTodoSteps(updated.steps);
     expect(steps.first.done, isTrue);
-    expect(find.text('制作幻灯片'), findsOneWidget);
 
-    // 切换纯净模式：顶栏滑出、手机端隐藏系统栏、任务卡收起，再点退出恢复。
+    // 切换纯净模式：手机端隐藏系统栏、退出恢复。
     final systemUiCalls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -181,40 +231,69 @@ void main() {
 
     await tester.tap(find.byTooltip(l10n.todoFocusZenEnter));
     await settle(tester);
-    expect(find.byType(TodoFocusTaskCard), findsNothing);
     expect(
       systemUiCalls.map((c) => c.arguments),
       contains('SystemUiMode.immersiveSticky'),
     );
     await tester.tap(find.byTooltip(l10n.todoFocusZenExit));
     await settle(tester);
-    expect(find.byType(TodoFocusTaskCard), findsOneWidget);
     expect(systemUiCalls.last.arguments, 'SystemUiMode.edgeToEdge');
 
-    // 顶栏节奏设置面板：把专注时长改为 45 分钟并立刻写入设置。
-    await tester.tap(find.byTooltip(l10n.todoFocusRhythm));
+    // 打开自定义专注面板：切预设、切标签页与两段恢复默认。
+    await tester.tap(find.byTooltip(l10n.todoFocusCustomize));
     await settle(tester);
-    expect(find.text(l10n.todoFocusRhythm), findsOneWidget);
-    await tester.tap(find.text(l10n.todoFocusMinutes(45)).first);
+    expect(find.text(l10n.todoFocusCustomize), findsOneWidget);
+    await tester.tap(find.text(l10n.todoFocusPresetTide));
     await settle(tester);
-    await tester.tapAt(const Offset(5, 5));
+    await tester.tap(find.text(l10n.todoFocusTabSound));
+    await settle(tester);
+    await tester.tap(find.text(l10n.todoFocusSoundTestChime));
+    await settle(tester);
+    expect(soundEngine.chimeCount, greaterThanOrEqualTo(1));
+
+    // 两段恢复默认。
+    await tester.tap(find.text(l10n.todoFocusReset));
+    await settle(tester);
+    expect(find.text(l10n.todoFocusResetConfirm), findsOneWidget);
+    await tester.tap(find.text(l10n.todoFocusResetConfirm));
+    await settle(tester);
+    expect(find.text(l10n.todoFocusReset), findsOneWidget);
+
+    // 关闭自定义面板。
+    await tester.tap(find.byTooltip(l10n.todoFocusCustomize));
     await settle(tester);
 
-    // 提前结束本段后再看空闲准备态，已继承 45 分钟。
+    // 短按结束按钮（默认开启长按保护）给出提示、不中断计时。
+    await tester.tap(find.byTooltip(l10n.todoFocusHoldToStopLabel));
+    await settle(tester);
+    expect(find.text(l10n.todoFocusHoldToStopHint), findsOneWidget);
+    expect(
+      ProviderScope.containerOf(
+        tester.element(find.byType(TodoFocusPage)),
+      ).read(todoFocusProvider).run,
+      isNotNull,
+    );
+
+    // 停止进入准备态，切换快捷时长到 45 并挑选待办后开始专注。
     final container = ProviderScope.containerOf(
       tester.element(find.byType(TodoFocusPage)),
     );
     await container.read(todoFocusProvider.notifier).stop();
     await settle(tester);
-    expect(find.byType(TodoFocusPreviewDial), findsOneWidget);
-    expect(find.text('45:00'), findsWidgets);
+    expect(find.text(l10n.todoFocusTodayHeading), findsOneWidget);
 
-    // 空闲态挑选待办并开始专注。
-    await tester.tap(find.text(l10n.todoFocusFreeSession));
+    await tester.tap(find.text('45'));
     await settle(tester);
+    expect(container.read(todoSettingsProvider).focus.focusMinutes, 45);
+    expect(find.bySemanticsLabel('45:00'), findsOneWidget);
+
+    await tester.tap(find.text(l10n.todoFocusNoTodoTitle));
+    await settle(tester);
+    expect(find.text(l10n.todoFocusLinkTodoTitle), findsOneWidget);
     await tester.tap(find.text('准备演讲').last);
     await settle(tester);
-    await tester.tap(find.text(l10n.todoFocusStart(45)));
+
+    await tester.tap(find.text(l10n.todoFocusStartAction));
     await settle(tester);
     expect(find.byType(TodoFocusDial), findsOneWidget);
     expect(find.text('准备演讲'), findsWidgets);
@@ -238,13 +317,11 @@ void main() {
       },
     );
     final l10n = todoL10n(tester);
-    // 宽屏待办页点开详情在右侧详情栏，点“更多”进入专注页。
     await openFocusFromDetails(tester, title: '重构引擎');
 
-    // 宽屏双栏：完整步骤直接平铺显示，并显示桌面键盘提示。
+    // 宽屏双栏：完整步骤直接平铺显示。
     expect(find.text('拆分模块'), findsOneWidget);
     expect(find.text('补齐单测'), findsOneWidget);
-    expect(find.text(l10n.todoFocusKeyboardHint), findsOneWidget);
 
     // Space 暂停，再按 Space 继续。
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -257,9 +334,16 @@ void main() {
     // `+`（equal 键）加 5 分钟。
     await tester.sendKeyEvent(LogicalKeyboardKey.equal);
     await settle(tester);
-    expect(find.text('30:00'), findsWidgets);
+    expect(find.bySemanticsLabel('30:00'), findsOneWidget);
 
-    // Esc 返回上一页，计时继续在后台跑。
+    // C 打开侧边自定义面板，Esc 先关面板，再按 Esc 返回上一页。
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await settle(tester);
+    expect(find.text(l10n.todoFocusCustomize), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(TodoFocusPage), findsOneWidget);
+
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
     expect(find.byType(TodoFocusPage), findsNothing);
@@ -268,14 +352,13 @@ void main() {
     await unmountTodos(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('extend button disables at 240 minute cap and respects break', (
+  testWidgets('extend caps at 240 minutes and skip break starts next round', (
     tester,
   ) async {
     await pump(tester);
     final l10n = todoL10n(tester);
     await openFocusFromDetails(tester);
 
-    // 通过 controller 连续加时到 240 分钟上限，按钮自动置灰不可点。
     final container = ProviderScope.containerOf(
       tester.element(find.byType(TodoFocusPage)),
     );
@@ -284,22 +367,24 @@ void main() {
       await notifier.extend();
     }
     await settle(tester);
-    final extendButton = tester.widget<FilledButton>(
-      find.ancestor(
-        of: find.text(l10n.todoFocusExtendShort),
-        matching: find.byType(FilledButton),
-      ),
-    );
-    expect(extendButton.onPressed, isNull);
 
-    // 走完后进入休息，右侧换成跳过休息。
+    // 再点加时弹出上限提示。
+    await tester.tap(find.byTooltip(l10n.todoFocusExtend));
+    await settle(tester);
+    expect(find.text(l10n.todoFocusMaxDurationNotice(4)), findsOneWidget);
+
+    // 走完后进入休息，右侧换成跳过休息，点击直接开始第 2 轮专注。
     clock = start.add(const Duration(minutes: 245));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     await tester.tap(find.text(l10n.todoFocusStartBreak(5)));
     await settle(tester);
-    expect(find.text(l10n.todoFocusPhaseShortBreak), findsOneWidget);
+    expect(find.text(l10n.todoFocusPhaseShortBreakMin(5)), findsOneWidget);
     expect(find.byTooltip(l10n.todoFocusSkipBreak), findsOneWidget);
+
+    await tester.tap(find.byTooltip(l10n.todoFocusSkipBreak));
+    await settle(tester);
+    expect(find.text(l10n.todoFocusPhaseFocus(2, 4)), findsOneWidget);
 
     await unmountTodos(tester);
   });
@@ -312,19 +397,21 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('renders cleanly with reduced motion enabled', (tester) async {
+  testWidgets('renders cleanly with reduced motion and dark theme', (
+    tester,
+  ) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    await pump(tester);
+    await pump(tester, themeMode: ThemeMode.dark);
     final l10n = todoL10n(tester);
     await openFocusFromDetails(tester);
     expect(find.byType(TodoFocusDial), findsOneWidget);
-    expect(find.text('25:00'), findsWidgets);
+    expect(find.bySemanticsLabel('25:00'), findsOneWidget);
     clock = start.add(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    expect(find.text('24:58'), findsWidgets);
+    expect(find.bySemanticsLabel('24:58'), findsOneWidget);
     await tester.tap(find.byTooltip(l10n.todoFocusPause));
     await settle(tester);
     expect(find.byTooltip(l10n.todoFocusResume), findsOneWidget);

@@ -161,4 +161,8 @@ abstract final class AppPlatform {
   /// 自定义数据存储位置（桌面端）：桌面应用支持将数据库、媒体与本机状态迁移
   /// 到用户指定的文件夹；手机版固定使用系统分配的沙盒文档目录。
   static bool get supportsCustomDataDirectory => isDesktop;
+
+  /// 专注计时时保持屏幕常亮：只在手机端生效（Android `FLAG_KEEP_SCREEN_ON`、
+  /// iOS `isIdleTimerDisabled`），桌面端不需要此开关。
+  static bool get supportsKeepScreenOn => isMobile;
 }

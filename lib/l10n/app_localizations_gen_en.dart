@@ -20789,4 +20789,619 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoFocusOpenTodoDetails => 'Open to-do details';
+
+  @override
+  String get todoFocusCustomize => 'Customize focus';
+
+  @override
+  String get todoFocusReset => 'Reset';
+
+  @override
+  String get todoFocusResetConfirm => 'Tap again to reset';
+
+  @override
+  String get todoFocusResetDone => 'Reset to default appearance and rhythm';
+
+  @override
+  String get todoFocusLinkTodoTitle => 'Link to-do';
+
+  @override
+  String get todoFocusZenNeedRunning => 'Start focusing to enter minimal view';
+
+  @override
+  String todoFocusPhaseShortBreakMin(int minutes) {
+    return 'Short break · $minutes min';
+  }
+
+  @override
+  String todoFocusPhaseLongBreakMin(int minutes) {
+    return 'Long break · $minutes min';
+  }
+
+  @override
+  String todoFocusRoundCompleted(int round) {
+    return 'Round $round complete';
+  }
+
+  @override
+  String get todoFocusDurationLabel => 'Focus length';
+
+  @override
+  String get todoFocusInProgress => 'Focusing';
+
+  @override
+  String todoFocusPercentDone(int percent) {
+    return '$percent% done';
+  }
+
+  @override
+  String get todoFocusShortBreakRunning => 'On break';
+
+  @override
+  String get todoFocusLongBreakRunning => 'Long break';
+
+  @override
+  String get todoFocusBreathInhale => 'Breathe in';
+
+  @override
+  String get todoFocusBreathExhale => 'Breathe out';
+
+  @override
+  String todoFocusStartNowEndsAt(String time) {
+    return 'Start now, ends at $time';
+  }
+
+  @override
+  String todoFocusEndsAtCompact(String time) {
+    return 'Ends at $time';
+  }
+
+  @override
+  String todoFocusElapsedMinutes(int count) {
+    return 'Focused $count min';
+  }
+
+  @override
+  String todoFocusCountupTotal(int minutes) {
+    return '$minutes min total';
+  }
+
+  @override
+  String todoFocusCountupTotalEndsAt(int minutes, String time) {
+    return '$minutes min total · ends at $time';
+  }
+
+  @override
+  String get todoFocusBreakTipWalk => 'Stand up and look into the distance';
+
+  @override
+  String get todoFocusBreakTipWater =>
+      'Drink some water and stretch your shoulders';
+
+  @override
+  String get todoFocusBreakTipEyes => 'Close your eyes and rest a moment';
+
+  @override
+  String get todoFocusMinuteUnit => 'm';
+
+  @override
+  String get todoFocusHourUnit => 'h';
+
+  @override
+  String get todoFocusMinutesUnit => 'min';
+
+  @override
+  String todoFocusHoursOnly(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours hr',
+      one: '1 hr',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoFocusDragHint => 'Drag along the dial in 5-min steps';
+
+  @override
+  String todoFocusDragHintCustom(int minutes) {
+    return 'Custom $minutes min · drag dial to adjust';
+  }
+
+  @override
+  String get todoFocusStartAction => 'Start focus';
+
+  @override
+  String get todoFocusHoldToStopLabel => 'Stop (hold)';
+
+  @override
+  String get todoFocusHoldToStopHint => 'Hold to end this session';
+
+  @override
+  String get todoFocusSkipShort => 'Skip';
+
+  @override
+  String get todoFocusExtendFloat => '+5 min';
+
+  @override
+  String todoFocusMaxDurationNotice(int hours) {
+    return 'Maximum focus length is $hours hours';
+  }
+
+  @override
+  String get todoFocusTooShortNotice => 'Under 1 minute — not logged';
+
+  @override
+  String get todoFocusBreakSkipped => 'Break skipped';
+
+  @override
+  String get todoFocusNoTodoTitle => 'No linked to-do';
+
+  @override
+  String get todoFocusNoTodoSubtitle => 'Timer only, not logged to a to-do';
+
+  @override
+  String get todoFocusRunNoTodoTitle => 'No linked to-do';
+
+  @override
+  String get todoFocusRunNoTodoSubtitle =>
+      'Tap to pick one and log this session to it';
+
+  @override
+  String todoFocusCycleCardTitle(int every, int round) {
+    return '$every rounds per set · Round $round';
+  }
+
+  @override
+  String todoFocusCycleCardMeta(int focus, int shortBreak, int longBreak) {
+    return 'Focus $focus · Short $shortBreak · Long $longBreak min';
+  }
+
+  @override
+  String get todoFocusTodayHeading => 'Focused today';
+
+  @override
+  String todoFocusSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sessions',
+      one: '1 session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoFocusStepsAllDone => 'All steps completed';
+
+  @override
+  String get todoFocusEndedBreakTitle => 'Refreshed';
+
+  @override
+  String todoFocusEndedFocusSub(String duration, int round, int total) {
+    return '$duration · Round $round / $total';
+  }
+
+  @override
+  String todoFocusEndedBreakSub(int round, int total, int minutes) {
+    return 'Up next: Round $round / $total · $minutes min';
+  }
+
+  @override
+  String get todoFocusSummaryTodo => 'To-do';
+
+  @override
+  String get todoFocusSummaryToday => 'Today';
+
+  @override
+  String get todoFocusSummaryCycle => 'This set';
+
+  @override
+  String todoFocusStartLongBreak(int count) {
+    return 'Long break $count min';
+  }
+
+  @override
+  String get todoFocusTodoCompleted => 'To-do completed';
+
+  @override
+  String todoFocusAutoStartCancel(int seconds) {
+    return 'Auto-starting in ${seconds}s · Cancel';
+  }
+
+  @override
+  String get todoFocusTabLook => 'Look';
+
+  @override
+  String get todoFocusTabDigits => 'Digits';
+
+  @override
+  String get todoFocusTabMotion => 'Motion';
+
+  @override
+  String get todoFocusTabSound => 'Sound';
+
+  @override
+  String get todoFocusTabRhythm => 'Rhythm';
+
+  @override
+  String get todoFocusSecPresets => 'Presets';
+
+  @override
+  String get todoFocusSecDial => 'Dial';
+
+  @override
+  String get todoFocusSecShape => 'Shape';
+
+  @override
+  String get todoFocusSecColor => 'Color';
+
+  @override
+  String get todoFocusSecBackdrop => 'Backdrop';
+
+  @override
+  String get todoFocusSecTypography => 'Typography';
+
+  @override
+  String get todoFocusSecCountMode => 'Counting';
+
+  @override
+  String get todoFocusSecDigitAnim => 'Digit transition';
+
+  @override
+  String get todoFocusSecDisplay => 'Display';
+
+  @override
+  String get todoFocusSecMotionStyle => 'Motion style';
+
+  @override
+  String get todoFocusSecMotionDetails => 'Details';
+
+  @override
+  String get todoFocusSecAmbience => 'Ambience';
+
+  @override
+  String get todoFocusSecSoundPrompts => 'Cues';
+
+  @override
+  String get todoFocusSecDurations => 'Durations';
+
+  @override
+  String get todoFocusSecFlow => 'Flow';
+
+  @override
+  String get todoFocusPresetPetal => 'Petal';
+
+  @override
+  String get todoFocusPresetPetalSub => 'Wave · Default';
+
+  @override
+  String get todoFocusPresetTide => 'Tide';
+
+  @override
+  String get todoFocusPresetWatch => 'Watch';
+
+  @override
+  String get todoFocusPresetTomato => 'Tomato';
+
+  @override
+  String get todoFocusPresetGrove => 'Grove';
+
+  @override
+  String get todoFocusPresetBlank => 'Blank';
+
+  @override
+  String get todoFocusDialWave => 'Wave';
+
+  @override
+  String get todoFocusDialLiquid => 'Liquid';
+
+  @override
+  String get todoFocusDialTicks => 'Ticks';
+
+  @override
+  String get todoFocusDialSector => 'Sector';
+
+  @override
+  String get todoFocusDialBeads => 'Beads';
+
+  @override
+  String get todoFocusDialMinimal => 'Minimal';
+
+  @override
+  String get todoFocusStateFocus => 'Focus';
+
+  @override
+  String get todoFocusStateBreak => 'Break';
+
+  @override
+  String get todoFocusStatePause => 'Paused';
+
+  @override
+  String get todoFocusStateDone => 'Done';
+
+  @override
+  String get todoFocusShapeCircle => 'Circle';
+
+  @override
+  String get todoFocusShapeSquircle => 'Squircle';
+
+  @override
+  String get todoFocusShapeCookie4 => '4-sided cookie';
+
+  @override
+  String get todoFocusShapeCookie6 => '6-sided cookie';
+
+  @override
+  String get todoFocusShapeCookie9 => '9-sided cookie';
+
+  @override
+  String get todoFocusShapeCookie12 => '12-sided cookie';
+
+  @override
+  String get todoFocusShapeClover4 => '4-leaf clover';
+
+  @override
+  String get todoFocusShapeClover8 => '8-leaf clover';
+
+  @override
+  String get todoFocusShapeFlower => 'Flower';
+
+  @override
+  String get todoFocusShapePuffy => 'Puffy';
+
+  @override
+  String get todoFocusShapeSunny => 'Sunny';
+
+  @override
+  String get todoFocusShapeVerySunny => 'Radiant';
+
+  @override
+  String get todoFocusShapeSoftBurst => 'Soft burst';
+
+  @override
+  String get todoFocusShapeBurst => 'Burst';
+
+  @override
+  String get todoFocusShapePentagon => 'Pentagon';
+
+  @override
+  String get todoFocusShapeHexagon => 'Hexagon';
+
+  @override
+  String get todoFocusShapeDiamond => 'Diamond';
+
+  @override
+  String get todoFocusShapeTriangle => 'Triangle';
+
+  @override
+  String get todoFocusSeedApp => 'App';
+
+  @override
+  String get todoFocusSeedOcean => 'Ocean';
+
+  @override
+  String get todoFocusSeedTeal => 'Teal';
+
+  @override
+  String get todoFocusSeedForest => 'Forest';
+
+  @override
+  String get todoFocusSeedOlive => 'Olive';
+
+  @override
+  String get todoFocusSeedAmber => 'Amber';
+
+  @override
+  String get todoFocusSeedTomato => 'Tomato';
+
+  @override
+  String get todoFocusSeedRose => 'Rose';
+
+  @override
+  String get todoFocusSeedViolet => 'Violet';
+
+  @override
+  String get todoFocusSeedGray => 'Graphite';
+
+  @override
+  String get todoFocusBreakTertiary => 'Use tertiary color on breaks';
+
+  @override
+  String get todoFocusAmbientShapes => 'Floating background shapes';
+
+  @override
+  String get todoFocusZenBackdrop => 'Minimal view backdrop';
+
+  @override
+  String get todoFocusZenBackdropTheme => 'Match theme';
+
+  @override
+  String get todoFocusZenBackdropDark => 'Deep dark';
+
+  @override
+  String get todoFocusDigitWeight => 'Weight';
+
+  @override
+  String get todoFocusDigitWidth => 'Width';
+
+  @override
+  String get todoFocusDigitScale => 'Size';
+
+  @override
+  String get todoFocusWeightThin => 'Thin';
+
+  @override
+  String get todoFocusWeightExtraLight => 'ExtraLight';
+
+  @override
+  String get todoFocusWeightLight => 'Light';
+
+  @override
+  String get todoFocusWeightRegular => 'Regular';
+
+  @override
+  String get todoFocusWeightMedium => 'Medium';
+
+  @override
+  String get todoFocusWeightSemiBold => 'SemiBold';
+
+  @override
+  String get todoFocusWeightBold => 'Bold';
+
+  @override
+  String get todoFocusWeightExtraBold => 'ExtraBold';
+
+  @override
+  String get todoFocusWeightBlack => 'Black';
+
+  @override
+  String get todoFocusWidthNarrow => 'Condensed';
+
+  @override
+  String get todoFocusWidthNormal => 'Normal';
+
+  @override
+  String get todoFocusWidthWide => 'Expanded';
+
+  @override
+  String get todoFocusModeCountdown => 'Countdown';
+
+  @override
+  String get todoFocusModeCountup => 'Count up';
+
+  @override
+  String get todoFocusAnimRoll => 'Roll';
+
+  @override
+  String get todoFocusAnimFade => 'Fade';
+
+  @override
+  String get todoFocusAnimNone => 'Instant';
+
+  @override
+  String get todoFocusShowSeconds => 'Show seconds';
+
+  @override
+  String get todoFocusShowSecondsSub => 'Show minutes only when off';
+
+  @override
+  String get todoFocusShowPercent => 'Show progress';
+
+  @override
+  String get todoFocusShowEndTime => 'Show end time';
+
+  @override
+  String get todoFocusMotionExpressive => 'Expressive';
+
+  @override
+  String get todoFocusMotionStandard => 'Standard';
+
+  @override
+  String get todoFocusWaveAmp => 'Wave amplitude';
+
+  @override
+  String get todoFocusWaveFlat => 'Flat';
+
+  @override
+  String get todoFocusShapeSpin => 'Shape rotation';
+
+  @override
+  String get todoFocusShapeStill => 'Still';
+
+  @override
+  String get todoFocusBreathing => 'Break breathing guide';
+
+  @override
+  String get todoFocusBreathingSub => '4s inhale, 6s exhale';
+
+  @override
+  String get todoFocusCelebrate => 'Completion confetti';
+
+  @override
+  String get todoFocusPausePulse => 'Paused digit pulse';
+
+  @override
+  String get todoFocusAmbienceNone => 'Off';
+
+  @override
+  String get todoFocusAmbienceRain => 'Rain';
+
+  @override
+  String get todoFocusAmbienceOcean => 'Ocean';
+
+  @override
+  String get todoFocusAmbienceBrown => 'Brown noise';
+
+  @override
+  String get todoFocusAmbienceFire => 'Campfire';
+
+  @override
+  String get todoFocusAmbienceVolume => 'Ambience volume';
+
+  @override
+  String get todoFocusChimeVolume => 'Chime volume';
+
+  @override
+  String get todoFocusTickVolume => 'Tick volume';
+
+  @override
+  String get todoFocusSoundChime => 'Completion chime';
+
+  @override
+  String get todoFocusSoundTick => 'Second tick';
+
+  @override
+  String get todoFocusSoundDuringBreak => 'Keep ambience on during breaks';
+
+  @override
+  String get todoFocusSoundTestChime => 'Preview chime';
+
+  @override
+  String get todoFocusDurationFocus => 'Focus';
+
+  @override
+  String get todoFocusDurationShortBreak => 'Short break';
+
+  @override
+  String get todoFocusDurationLongBreak => 'Long break';
+
+  @override
+  String get todoFocusDurationLongBreakEvery => 'Long break interval';
+
+  @override
+  String todoFocusEveryNRounds(int count) {
+    return 'Every $count rounds';
+  }
+
+  @override
+  String todoFocusCycleTotalSummary(int every, String total, String focus) {
+    return '$every rounds, ~$total total ($focus focusing)';
+  }
+
+  @override
+  String get todoFocusAutoStartBreak => 'Auto-start breaks';
+
+  @override
+  String get todoFocusAutoStartBreakSub => '5-second countdown to cancel';
+
+  @override
+  String get todoFocusAutoStartFocus => 'Auto-start next round';
+
+  @override
+  String get todoFocusAutoStartFocusSub => '5-second countdown to cancel';
+
+  @override
+  String get todoFocusHoldToStop => 'Hold to stop';
+
+  @override
+  String get todoFocusHoldToStopSub => 'Prevents accidental taps';
+
+  @override
+  String get todoFocusKeepScreenOn => 'Keep screen awake';
+
+  @override
+  String get todoFocusKeepScreenOnSub =>
+      'Restores system setting when paused or done';
 }

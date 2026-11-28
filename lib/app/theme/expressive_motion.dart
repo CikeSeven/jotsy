@@ -31,12 +31,37 @@ abstract final class ExpressiveMotion {
   /// - [flowLoop]：连线跑道上的圆点走完一程；
   /// - [scanLoop]：扫码页扫描线往返一次；
   /// - [focusWaveLoop]：专注计时器波形弧的相位流动周期；
-  /// - [focusOrbitLoop]：专注计时器有机底盘缓慢旋转一圈的周期。
+  /// - [focusOrbitLoop]：专注计时器有机底盘缓慢旋转一圈的周期；
+  /// - [focusBreathLoop]：专注休息态呼吸引导一周期（吸 4s、呼 6s）；
+  /// - [focusPausePulseLoop]：专注暂停态数字明暗呼吸周期；
+  /// - [focusAmbientLoop]：专注页背景浮游形状慢转周期。
   static const pulseLoop = Duration(milliseconds: 3600);
   static const flowLoop = Duration(milliseconds: 1800);
   static const scanLoop = Duration(milliseconds: 2400);
   static const focusWaveLoop = Duration(milliseconds: 4200);
   static const focusOrbitLoop = Duration(milliseconds: 48000);
+  static const focusBreathLoop = Duration(milliseconds: 10000);
+  static const focusPausePulseLoop = Duration(milliseconds: 2600);
+  static const focusAmbientLoop = Duration(milliseconds: 160000);
+
+  /// 专注页专属过渡与仪式时长 token（集中定义，避免 UI 层散写毫秒数）。
+  static const focusColor = Duration(milliseconds: 560);
+  static const focusHoldStop = Duration(milliseconds: 700);
+  static const focusHoldHintThreshold = Duration(milliseconds: 260);
+  static const focusFloatTag = Duration(milliseconds: 900);
+  static const focusStrokeDraw = Duration(milliseconds: 520);
+  static const focusStrokeDelay = Duration(milliseconds: 260);
+  static const focusBadgeDelay = Duration(milliseconds: 120);
+  static const focusStepStrike = Duration(milliseconds: 360);
+  static const focusStepCheck = Duration(milliseconds: 260);
+  static const focusStaggerStep = Duration(milliseconds: 55);
+  static const focusStaggerBase = Duration(milliseconds: 160);
+  static const focusDigitStagger = Duration(milliseconds: 32);
+  static const focusAutoAdvance = Duration(milliseconds: 5000);
+  static const focusZenCalmDelay = Duration(milliseconds: 3000);
+  static const focusShapePreview = Duration(milliseconds: 1500);
+  static const focusResetArm = Duration(milliseconds: 3000);
+  static const focusAmbiencePreview = Duration(milliseconds: 5000);
 
   /// 弹出菜单（移植自 NexioSchedule 的 ListPopup / LiquidGlassDropdownMenu），
   /// 与原实现逐值一致；面板的长大与二级菜单的展开是弹簧，见

@@ -31,32 +31,37 @@ class StorageSelectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
-      switchInCurve: ExpressiveMotion.effects,
-      switchOutCurve: ExpressiveMotion.exit,
-      transitionBuilder: (Widget child, Animation<double> animation) {
-        return FadeTransition(
-          opacity: animation,
-          child: SizeTransition(
-            sizeFactor: animation,
-            alignment: Alignment.topCenter,
-            child: child,
-          ),
-        );
-      },
-      child: visible
-          ? _Bar(
-              key: const ValueKey<String>('storage_bar'),
-              count: count,
-              bytes: bytes,
-              onCompress: onCompress,
-              onDelete: onDelete,
-            )
-          : const SizedBox(
-              key: ValueKey<String>('storage_bar_hidden'),
-              width: double.infinity,
+    // 离场开始（visible 变为 false）即关闭避让，避免压缩 / 删除后底部已无操作栏、
+    // 结果提示却按收起途中的高度浮在高处。
+    return SnackBarClearanceArea(
+      enabled: visible,
+      child: AnimatedSwitcher(
+        duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
+        switchInCurve: ExpressiveMotion.effects,
+        switchOutCurve: ExpressiveMotion.exit,
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SizeTransition(
+              sizeFactor: animation,
+              alignment: Alignment.topCenter,
+              child: child,
             ),
+          );
+        },
+        child: visible
+            ? _Bar(
+                key: const ValueKey<String>('storage_bar'),
+                count: count,
+                bytes: bytes,
+                onCompress: onCompress,
+                onDelete: onDelete,
+              )
+            : const SizedBox(
+                key: ValueKey<String>('storage_bar_hidden'),
+                width: double.infinity,
+              ),
+      ),
     );
   }
 }
@@ -81,67 +86,62 @@ class _Bar extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final onCompress = this.onCompress;
-    return SnackBarClearanceArea(
-      child: Material(
-        color: scheme.surfaceContainer,
-        child: SafeArea(
-          top: false,
-          child: WidthLayoutBuilder(
-            builder: (BuildContext context, double width) => Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: FormWidth.gutter(width),
-                vertical: AppSpacing.m,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    l10n.storageMgmtSelectionSummary(
-                      count,
-                      l10n.formatByteSize(bytes),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+    return Material(
+      color: scheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: WidthLayoutBuilder(
+          builder: (BuildContext context, double width) => Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: FormWidth.gutter(width),
+              vertical: AppSpacing.m,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  l10n.storageMgmtSelectionSummary(
+                    count,
+                    l10n.formatByteSize(bytes),
                   ),
-                  const SizedBox(height: AppSpacing.s),
-                  Row(
-                    children: <Widget>[
-                      if (onCompress != null) ...<Widget>[
-                        Expanded(
-                          child: FilledButton.tonalIcon(
-                            onPressed: onCompress,
-                            style: AppGlassField.tonalButtonStyle(context),
-                            icon: const FaIcon(
-                              FontAwesomeIcons.compress,
-                              size: 14,
-                            ),
-                            label: Text(l10n.storageMgmtCompress),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.m),
-                      ],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.s),
+                Row(
+                  children: <Widget>[
+                    if (onCompress != null) ...<Widget>[
                       Expanded(
                         child: FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: scheme.errorContainer,
-                            foregroundColor: scheme.onErrorContainer,
-                          ),
-                          onPressed: onDelete,
+                          onPressed: onCompress,
+                          style: AppGlassField.tonalButtonStyle(context),
                           icon: const FaIcon(
-                            FontAwesomeIcons.trashCan,
+                            FontAwesomeIcons.compress,
                             size: 14,
                           ),
-                          label: Text(l10n.commonDelete),
+                          label: Text(l10n.storageMgmtCompress),
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.m),
                     ],
-                  ),
-                ],
-              ),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.errorContainer,
+                          foregroundColor: scheme.onErrorContainer,
+                        ),
+                        onPressed: onDelete,
+                        icon: const FaIcon(FontAwesomeIcons.trashCan, size: 14),
+                        label: Text(l10n.commonDelete),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

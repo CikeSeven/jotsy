@@ -19,8 +19,8 @@ class HomeHintVisibilityController {
   final ValueNotifier<double> hintExtentNotifier = ValueNotifier<double>(0);
 
   /// 每次新提示即将展示时递增（早于 `ScaffoldMessenger.showSnackBar`）。
-  /// 供 `SnackBarClearanceHost` 在首帧前即时量取底部浮层并重设本条提示的
-  /// 避让底线，避免多选栏收起离场时提示条中途下跳。
+  /// 供 `SnackBarClearanceHost` 在首帧前即时量取底部浮层，确保提示条首帧即
+  /// 落在当前底部浮层上方，不闪跳。
   final ValueNotifier<int> hintShownCountNotifier = ValueNotifier<int>(0);
 
   /// 上报测得的提示高度；提示已全部关闭时忽略迟到的测量结果。

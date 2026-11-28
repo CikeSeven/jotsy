@@ -408,7 +408,7 @@ void main() {
   });
 
   testWidgets(
-    'holds clearance steady while visible when bar leaves and lifts when bar appears',
+    'tracks live clearance up and down while SnackBar stays visible',
     (tester) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
@@ -416,8 +416,8 @@ void main() {
 
       final hintController = HomeHintVisibilityController();
       addTearDown(hintController.dispose);
-      final showBar = ValueNotifier<bool>(true);
-      addTearDown(showBar.dispose);
+      final barHeight = ValueNotifier<double>(60);
+      addTearDown(barHeight.dispose);
       late BuildContext pageContext;
 
       await tester.pumpWidget(
@@ -432,11 +432,11 @@ void main() {
               body: Builder(
                 builder: (context) {
                   pageContext = context;
-                  return ValueListenableBuilder<bool>(
-                    valueListenable: showBar,
-                    builder: (context, visible, _) => Stack(
+                  return ValueListenableBuilder<double>(
+                    valueListenable: barHeight,
+                    builder: (context, height, _) => Stack(
                       children: <Widget>[
-                        if (visible)
+                        if (height > 0)
                           Positioned(
                             left: 0,
                             right: 0,
@@ -444,7 +444,7 @@ void main() {
                             child: SnackBarClearanceArea(
                               child: Container(
                                 key: const ValueKey<String>('temp-bar'),
-                                height: 60,
+                                height: height,
                               ),
                             ),
                           ),
@@ -459,42 +459,150 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 弹提示后底栏立刻消失：提示条停留在原高度，不中途下跳。
+      // 初始停在 60dp 工具栏上方 16dp。
       unawaited(
         HomeHintVisibilityScope.showTrackedSnackBar(
           context: pageContext,
           snackBar: const SnackBar(
-            content: Text('Deleted'),
+            content: Text('Live'),
+            duration: Duration(seconds: 6),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final collapsedBottom = 800 - 16 - 60 - 16.0;
+      expect(
+        tester.getRect(snackBarCard()).bottom,
+        closeTo(collapsedBottom, 1),
+      );
+
+      // 提示停留期间工具栏展开变高：立即抬到展开后的上方。
+      barHeight.value = 220;
+      await tester.pumpAndSettle();
+      final expandedBottom = 800 - 16 - 220 - 16.0;
+      expect(tester.getRect(snackBarCard()).bottom, closeTo(expandedBottom, 1));
+
+      // 工具栏收起回 60dp：提示随之回落到 60dp 上方。
+      barHeight.value = 60;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(snackBarCard()).bottom,
+        closeTo(collapsedBottom, 1),
+      );
+
+      // 工具栏彻底消失：提示回落到底部默认位置。
+      barHeight.value = 0;
+      await tester.pumpAndSettle();
+      expect(tester.getRect(snackBarCard()).bottom, closeTo(800 - 16, 1.0));
+
+      // 工具栏再次出现：立即重新抬高。
+      barHeight.value = 60;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(snackBarCard()).bottom,
+        closeTo(collapsedBottom, 1),
+      );
+      await pumpFor(tester, const Duration(seconds: 7));
+    },
+  );
+
+  testWidgets(
+    'ignores off-screen PageView obstacle clipped behind a side rail',
+    (tester) async {
+      tester.view.physicalSize = const Size(1100, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final pages = PageController();
+      addTearDown(pages.dispose);
+      late BuildContext pageContext;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          home: SnackBarClearanceHost(
+            child: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  pageContext = context;
+                  return Row(
+                    children: <Widget>[
+                      // 模拟宽窗口首页左侧 96dp 导航栏：第 0 页滚到左侧时，其右缘
+                      // 96dp 仍在宿主横坐标 [0, 96] 内，但已被 PageView 视口裁掉。
+                      const SizedBox(width: 96),
+                      Expanded(
+                        child: PageView(
+                          controller: pages,
+                          allowImplicitScrolling: true,
+                          children: <Widget>[
+                            _KeepAliveTestPage(
+                              child: Stack(
+                                children: <Widget>[
+                                  Positioned(
+                                    right: 16,
+                                    bottom: 16,
+                                    child: const SnackBarClearanceArea(
+                                      child: SizedBox(
+                                        key: ValueKey<String>(
+                                          'rail-clipped-fab',
+                                        ),
+                                        width: 48,
+                                        height: 48,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox.expand(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 留在第 0 页时正常避让。
+      unawaited(
+        HomeHintVisibilityScope.showTrackedSnackBar(
+          context: pageContext,
+          snackBar: const SnackBar(
+            content: Text('Tab 0'),
             duration: Duration(seconds: 2),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      final elevatedBottom = tester.getRect(snackBarCard()).bottom;
-      expect(elevatedBottom, closeTo(800 - 16 - 60 - 16, 1.0));
-
-      showBar.value = false;
-      await tester.pumpAndSettle();
-      expect(tester.getRect(snackBarCard()).bottom, closeTo(elevatedBottom, 1));
-
-      // 等本条提示彻底关闭（含防抖）后，下一条提示回落到底部默认位置。
+      final fabRect = tester.getRect(
+        find.byKey(const ValueKey<String>('rail-clipped-fab')),
+      );
+      expect(
+        tester.getRect(snackBarCard()).bottom,
+        closeTo(fabRect.top - SnackBarClearanceHost.defaultGap, 1.0),
+      );
       await pumpFor(tester, const Duration(seconds: 3));
+
+      // 切到第 1 页：第 0 页的按钮已被 PageView 视口裁出（即使落在左侧导航栏之后），
+      // 第 1 页提示必须落在默认底部位置，不被串页抬高。
+      pages.jumpToPage(1);
+      await tester.pumpAndSettle();
       unawaited(
         HomeHintVisibilityScope.showTrackedSnackBar(
           context: pageContext,
           snackBar: const SnackBar(
-            content: Text('Normal'),
+            content: Text('Tab 1'),
             duration: Duration(seconds: 2),
           ),
         ),
       );
       await tester.pumpAndSettle();
       expect(tester.getRect(snackBarCard()).bottom, closeTo(800 - 16, 1.0));
-
-      // 提示停留期间新出现底栏：立刻上抬到新底栏上方。
-      showBar.value = true;
-      await tester.pumpAndSettle();
-      expect(tester.getRect(snackBarCard()).bottom, closeTo(elevatedBottom, 1));
       await pumpFor(tester, const Duration(seconds: 3));
     },
   );

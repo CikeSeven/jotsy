@@ -24,9 +24,10 @@ import '../home/widgets/home_hint_visibility_scope.dart';
 ///   实际顶边换算到宿主坐标系，对照 `Scaffold` 自己的浮动提示基准底边算出
 ///   恰好不重复计入手势条与底栏槽位的避让高度，并与 `bottomNavigationBar`
 ///   同样保留 [SnackBarClearanceHost.defaultGap]（16dp）间隙。
-/// - 提示条展示期间若浮层刚收起离场（如待办点击删除后多选操作栏正往下沉），
-///   本条提示维持当前避让底线，不让“撤销”按钮在手指点按前突然下跳；若提示
-///   停留期间又弹出了新的底部栏（如立刻再长按另一条待办），则立即抬高避让。
+/// - 避让高度始终跟随当前可见且启用的底部浮层实时更新：浮层出现或展开变高
+///   时立即上抬，收起变矮或离场隐藏时随之回落；同时按祖先滚动视口（如带侧边
+///   导航栏的宽窗口 `PageView`、`TabBarView`）的裁切边界过滤屏外保活页，避免
+///   非当前页的浮层误抬当前页提示条。
 /// - 嵌套在已有宿主之内（如双栏日记页右栏里的预览页）时自动透传给最外层
 ///   宿主，与 `ScaffoldMessenger` 只在根 [Scaffold] 画提示条的口径一致。
 
@@ -70,7 +71,6 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
   HomeHintVisibilityController? _hintController;
   bool _delegated = false;
   bool _measureScheduled = false;
-  double _activeHintFloor = 0;
 
   @override
   void initState() {
@@ -93,7 +93,6 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
       if (controller != _hintController) {
         _unbindHintController();
         _hintController = controller;
-        controller?.isHintVisibleNotifier.addListener(_onHintVisibilityChanged);
         controller?.hintShownCountNotifier.addListener(_onHintShown);
       }
     }
@@ -120,9 +119,6 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
   }
 
   void _unbindHintController() {
-    _hintController?.isHintVisibleNotifier.removeListener(
-      _onHintVisibilityChanged,
-    );
     _hintController?.hintShownCountNotifier.removeListener(_onHintShown);
     _hintController = null;
   }
@@ -146,58 +142,35 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
   void _onObstacleChanged() => _scheduleMeasure();
 
   /// 新提示即将弹出（早于 `ScaffoldMessenger.showSnackBar`）：不在构建/布局
-  /// 阶段时同步重算一次，保证提示条首帧就落在浮层上方、不闪跳。
+  /// 阶段时同步重算一次，保证提示条首帧就落在当前浮层上方、不闪跳。
   void _onHintShown() {
     if (!mounted || _delegated) return;
     final phase = SchedulerBinding.instance.schedulerPhase;
     if (phase == SchedulerPhase.idle ||
         phase == SchedulerPhase.transientCallbacks ||
         phase == SchedulerPhase.postFrameCallbacks) {
-      _syncClearance(hintJustShown: true);
+      _syncClearance();
     } else {
-      _scheduleMeasure(hintJustShown: true);
-    }
-  }
-
-  void _onHintVisibilityChanged() {
-    if (!mounted || _delegated) return;
-    final visible = _hintController?.isHintVisibleNotifier.value ?? false;
-    if (!visible) {
-      _activeHintFloor = 0;
       _scheduleMeasure();
     }
   }
 
-  bool _pendingHintJustShown = false;
-
-  void _scheduleMeasure({bool hintJustShown = false}) {
-    if (hintJustShown) _pendingHintJustShown = true;
+  void _scheduleMeasure() {
     if (_measureScheduled || !mounted || _delegated) return;
     _measureScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _measureScheduled = false;
-      final justShown = _pendingHintJustShown;
-      _pendingHintJustShown = false;
       if (mounted && !_delegated) {
-        _syncClearance(hintJustShown: justShown);
+        _syncClearance();
       }
     });
   }
 
-  void _syncClearance({bool hintJustShown = false}) {
+  void _syncClearance() {
     final live = _computeLiveClearance();
-    final hintVisible = _hintController?.isHintVisibleNotifier.value ?? false;
-    if (!hintVisible) {
-      _activeHintFloor = 0;
-    } else if (hintJustShown) {
-      _activeHintFloor = live;
-    } else if (live > _activeHintFloor) {
-      _activeHintFloor = live;
-    }
-    final effective = hintVisible ? math.max(live, _activeHintFloor) : live;
-    if ((effective - _clearance.value).abs() >= 0.5 ||
-        (effective == 0 && _clearance.value != 0)) {
-      _clearance.value = effective;
+    if ((live - _clearance.value).abs() >= 0.5 ||
+        (live == 0 && _clearance.value != 0)) {
+      _clearance.value = live;
     }
   }
 
@@ -223,7 +196,6 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
     );
     final safeYOffsetBase = hostSize.height - viewPaddingBottom;
     final snackBarYOffsetBase = math.min(contentBottom, safeYOffsetBase);
-    final hostOrigin = hostBox.localToGlobal(Offset.zero);
 
     var requiredBottom = 0.0;
     for (final obstacle in _obstacles) {
@@ -233,13 +205,22 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
       final size = box.size;
       if (size.height <= 0 || size.width <= 0) continue;
 
-      final topLeft = box.localToGlobal(Offset.zero) - hostOrigin;
-      final right = topLeft.dx + size.width;
-      // 忽略 PageView 里滑到屏外的保活页，以及沉到底边之外的收起浮层。
-      if (right <= 0 || topLeft.dx >= hostSize.width) continue;
-      if (topLeft.dy >= hostSize.height) continue;
+      final inHost = MatrixUtils.transformRect(
+        box.getTransformTo(hostBox),
+        Offset.zero & size,
+      );
+      if (!inHost.top.isFinite || !inHost.left.isFinite) continue;
+      if (inHost.width < 0.5 || inHost.height < 0.5) continue;
+      // 忽略移出宿主边界或沉到底边之外的收起浮层。
+      if (inHost.right <= 0.5 || inHost.left >= hostSize.width - 0.5) continue;
+      if (inHost.bottom <= 0.5 || inHost.top >= hostSize.height - 0.5) {
+        continue;
+      }
+      // 宽窗口首页的 PageView 左侧有侧边栏（96dp），滑到左侧的保活页右侧仍可能
+      // 落在宿主的水平范围之内；按祖先滚动视口裁切边界过滤，避免串页抬高。
+      if (!_isVisibleInAncestorViewports(box, size, hostBox)) continue;
 
-      final needed = (snackBarYOffsetBase - topLeft.dy) + obstacle.gap;
+      final needed = (snackBarYOffsetBase - inHost.top) + obstacle.gap;
       if (needed > requiredBottom) requiredBottom = needed;
     }
 
@@ -252,6 +233,33 @@ class _SnackBarClearanceHostState extends State<SnackBarClearanceHost>
           SnackBarClearanceHost._minSnackBarHeadroom,
     );
     return math.min(requiredBottom, maxBottom).ceilToDouble();
+  }
+
+  /// 判断 [box] 在到 [hostBox] 之间的所有祖先滚动视口内是否仍有可见交集。
+  bool _isVisibleInAncestorViewports(
+    RenderBox box,
+    Size size,
+    RenderBox hostBox,
+  ) {
+    final localRect = Offset.zero & size;
+    RenderObject? current = box.parent;
+    while (current != null && !identical(current, hostBox)) {
+      if (current is RenderViewportBase) {
+        final inViewport = MatrixUtils.transformRect(
+          box.getTransformTo(current),
+          localRect,
+        );
+        final bounds = current.paintBounds;
+        if (inViewport.right <= bounds.left + 0.5 ||
+            inViewport.left >= bounds.right - 0.5 ||
+            inViewport.bottom <= bounds.top + 0.5 ||
+            inViewport.top >= bounds.bottom - 0.5) {
+          return false;
+        }
+      }
+      current = current.parent;
+    }
+    return true;
   }
 
   @override

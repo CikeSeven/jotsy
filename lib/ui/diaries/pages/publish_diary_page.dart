@@ -174,7 +174,7 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
       diaryId = await _publisher.submit(_database);
     } catch (error) {
       debugPrint('Publish failed: $error');
-      _hint(l10n.publishFailed, abovePanel: false);
+      _hint(l10n.publishFailed);
       if (mounted) Navigator.of(context).pop();
       return;
     }
@@ -292,27 +292,14 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
     _publisher.applyPickedPublishAt(picked, shown: shown);
   }
 
-  /// 轻提示不等待关闭，避免把后续状态复位拖到提示消失之后。
-  ///
-  /// 本页的提示（保存失败、过期的胶囊）浮在收起的面板上方：若照常贴底，
-  /// 会在提示期间盖住收起栏、点不到。[abovePanel] 为 false 时照常贴底
-  /// （发表失败、随即退回编辑页时，提示显示在编辑页上）。
-  void _hint(String message, {bool abovePanel = true}) {
+  /// 轻提示不等待关闭，避免把后续状态复位拖到提示消失之后；面板避让交由
+  /// 页面外层的 [SnackBarClearanceHost] 统一处理。
+  void _hint(String message) {
     if (!mounted) return;
     unawaited(
       HomeHintVisibilityScope.showTrackedSnackBar(
         context: context,
-        snackBar: SnackBar(
-          content: Text(message),
-          margin: abovePanel
-              ? const EdgeInsets.fromLTRB(
-                  16,
-                  0,
-                  16,
-                  PublishDiaryPanel.collapsedFootprint + 8,
-                )
-              : null,
-        ),
+        snackBar: SnackBar(content: Text(message)),
       ),
     );
   }

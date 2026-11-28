@@ -151,10 +151,11 @@ class _ActionBarDockState extends State<_ActionBarDock>
   Widget build(BuildContext context) {
     final last = _last;
     if (last == null) return const SizedBox.shrink();
-    // 挂在平移动画外面：提示条始终按操作栏静止时的顶边避让，升起与沉下途中
-    // 不逐帧改边距；点击删除后操作栏正往下沉时，刚弹出的撤销提示条也直接
-    // 停在操作栏之上。
+    // 挂在平移动画外面：升起与停稳时按操作栏静止顶边避让、不随弹簧过冲抖动；
+    // 退出多选（widget.bar == null，栏正在沉下离场且不可点）立即关闭避让，
+    // 避免点击删除等操作后底部已无操作栏、撤销提示却悬在高处。
     return SnackBarClearanceArea(
+      enabled: widget.bar != null,
       child: IgnorePointer(
         ignoring: widget.bar == null,
         child: AnimatedBuilder(

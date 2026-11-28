@@ -14,8 +14,10 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/pages/diary_video_fullscreen_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar_surface.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_toolbar_more_button.dart';
 import 'package:node_diary/ui/diary_templates/pages/diary_template_editor_page.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
+import 'package:node_diary/ui/home/widgets/home_bar/home_bottom_bar.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/mind_maps/pages/mind_map_editor_page.dart';
 import 'package:node_diary/ui/mind_maps/widgets/mind_map_dock.dart';
@@ -56,74 +58,98 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
-  testWidgets('EditDiaryPage places SnackBar above the floating toolbar', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(400, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'EditDiaryPage lifts SnackBar on toolbar expand and lowers it on collapse',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    SharedPreferences.setMockInitialValues(<String, Object>{
-      'app.settings.diary_toolbar_always_visible': true,
-    });
-    final database = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(database.close);
-    final settings = await SettingsService.create();
-    final hintController = HomeHintVisibilityController();
-    addTearDown(hintController.dispose);
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'app.settings.diary_toolbar_always_visible': true,
+      });
+      final database = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      final settings = await SettingsService.create();
+      final hintController = HomeHintVisibilityController();
+      addTearDown(hintController.dispose);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(database),
-          settingsServiceProvider.overrideWith((ref) async => settings),
-        ],
-        child: MaterialApp(
-          theme: expressiveTestTheme(Brightness.light),
-          locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) => KeyboardVisibility(
-            child: HomeHintVisibilityScope(
-              controller: hintController,
-              child: child!,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+          child: MaterialApp(
+            theme: expressiveTestTheme(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => KeyboardVisibility(
+              child: HomeHintVisibilityScope(
+                controller: hintController,
+                child: child!,
+              ),
             ),
+            home: const EditDiaryPage(entryMode: EditDiaryEntryMode.create),
           ),
-          home: const EditDiaryPage(entryMode: EditDiaryEntryMode.create),
         ),
-      ),
-    );
-    await settleDb(tester);
-    await tester.pumpAndSettle();
+      );
+      await settleDb(tester);
+      await tester.pumpAndSettle();
 
-    final toolbarFinder = find.byType(DiaryFloatingToolbarSurface);
-    expect(toolbarFinder, findsOneWidget);
-    final toolbarTop = tester.getRect(toolbarFinder).top;
+      final toolbarFinder = find.byType(DiaryFloatingToolbarSurface);
+      expect(toolbarFinder, findsOneWidget);
+      final collapsedToolbarTop = tester.getRect(toolbarFinder).top;
 
-    unawaited(
-      HomeHintVisibilityScope.showTrackedSnackBar(
-        context: tester.element(find.byType(EditDiaryPage)),
-        snackBar: const SnackBar(
-          content: Text('已复制'),
-          duration: Duration(seconds: 2),
+      unawaited(
+        HomeHintVisibilityScope.showTrackedSnackBar(
+          context: tester.element(find.byType(EditDiaryPage)),
+          snackBar: const SnackBar(
+            content: Text('已复制'),
+            duration: Duration(seconds: 6),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final snackRect = tester.getRect(snackBarCard());
-    expect(
-      snackRect.bottom,
-      lessThanOrEqualTo(toolbarTop - SnackBarClearanceHost.defaultGap + 1.0),
-    );
+      final initialSnackBottom = tester.getRect(snackBarCard()).bottom;
+      expect(
+        initialSnackBottom,
+        closeTo(collapsedToolbarTop - SnackBarClearanceHost.defaultGap, 1.5),
+      );
 
-    await pumpFor(tester, const Duration(seconds: 3));
-    await unmount(tester);
-  });
+      // 展开工具栏「更多」面板：提示条随之上抬到展开面板上方。
+      final moreButton = find.byType(DiaryToolbarMoreButton);
+      expect(moreButton, findsOneWidget);
+      await tester.tap(moreButton);
+      await tester.pumpAndSettle();
+      final expandedToolbarTop = tester.getRect(toolbarFinder).top;
+      expect(expandedToolbarTop, lessThan(collapsedToolbarTop - 40));
+      final expandedSnackBottom = tester.getRect(snackBarCard()).bottom;
+      expect(
+        expandedSnackBottom,
+        closeTo(expandedToolbarTop - SnackBarClearanceHost.defaultGap, 1.5),
+      );
+
+      // 收起工具栏「更多」面板：提示条回落回单行工具栏上方，不滞留在高位。
+      await tester.tap(moreButton);
+      await tester.pumpAndSettle();
+      final recollapsedToolbarTop = tester.getRect(toolbarFinder).top;
+      expect(recollapsedToolbarTop, closeTo(collapsedToolbarTop, 1.0));
+      expect(
+        tester.getRect(snackBarCard()).bottom,
+        closeTo(initialSnackBottom, 1.5),
+      );
+
+      await pumpFor(tester, const Duration(seconds: 7));
+      await unmount(tester);
+    },
+  );
 
   for (final width in <double>[400, 1100]) {
     testWidgets(
-      'TodosPage long-press delete SnackBar stays above TodoSelectionActionBar (width=$width)',
+      'TodosPage SnackBar rests at default bottom without bar and clears bar only while active (width=$width)',
       (tester) async {
         tester.view.physicalSize = Size(width, 860);
         tester.view.devicePixelRatio = 1;
@@ -166,15 +192,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(TodosPage), findsOneWidget);
 
+        // 无底部操作栏时提示条应落的基准底边：窄屏在底栏上方 16dp，宽屏离窗口底 24dp。
+        final expectedNormalBottom = width < 600
+            ? tester.getRect(find.byType(HomeBottomBar)).top -
+                  SnackBarClearanceHost.defaultGap
+            : 860.0 - 24.0;
+
         // 长按待办进入多选，记录底部操作栏的顶边。
         await tester.longPress(find.text('任务甲'));
         await pumpFor(tester, const Duration(milliseconds: 600));
         await tester.pumpAndSettle();
         final barFinder = find.byType(TodoSelectionActionBar);
         expect(barFinder, findsOneWidget);
-        final actionBarTop = tester.getRect(barFinder).top;
 
-        // 点操作栏里的删除：撤销提示条立即停在操作栏上方，不压住正在沉下的栏。
+        // 点操作栏里的删除：多选随之退出、底部不再有操作栏，撤销提示条直接落在默认底位，
+        // 不悬停在高位。
         await tester.tap(
           find.descendant(
             of: barFinder,
@@ -182,31 +214,34 @@ void main() {
           ),
         );
         await settleDb(tester);
-        await pumpFor(tester, const Duration(milliseconds: 350));
-        final snackAfterDelete = tester.getRect(snackBarCard());
+        await pumpFor(tester, const Duration(milliseconds: 600));
         expect(
-          snackAfterDelete.bottom,
-          lessThanOrEqualTo(
-            actionBarTop - SnackBarClearanceHost.defaultGap + 1.0,
-          ),
+          tester.getRect(snackBarCard()).bottom,
+          closeTo(expectedNormalBottom, 1.5),
         );
 
-        // 提示条仍在屏上时再长按另一条待办：操作栏完全露在提示条下方且可点。
+        // 提示条仍在屏上时再长按另一条待办：操作栏升起，提示条立即上抬且操作栏完全可点。
         await tester.longPress(find.text('任务乙'));
         await pumpFor(tester, const Duration(milliseconds: 500));
         expect(barFinder, findsOneWidget);
         final reappearedTop = tester.getRect(barFinder).top;
         expect(
           tester.getRect(snackBarCard()).bottom,
-          lessThanOrEqualTo(
-            reappearedTop - SnackBarClearanceHost.defaultGap + 1.0,
-          ),
+          closeTo(reappearedTop - SnackBarClearanceHost.defaultGap, 1.5),
         );
         expect(
           find
               .descendant(of: barFinder, matching: find.text(l10n.commonDelete))
               .hitTestable(),
           findsOneWidget,
+        );
+
+        // 退出多选后操作栏离场：仍在屏上的提示条回落回默认底位。
+        await tester.tap(find.byTooltip(l10n.todoSelectionExit));
+        await pumpFor(tester, const Duration(milliseconds: 500));
+        expect(
+          tester.getRect(snackBarCard()).bottom,
+          closeTo(expectedNormalBottom, 1.5),
         );
 
         await pumpFor(tester, const Duration(seconds: 6));

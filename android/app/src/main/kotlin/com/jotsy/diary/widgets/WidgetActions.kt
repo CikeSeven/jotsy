@@ -12,11 +12,14 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.jotsy.diary.TodoReminderManager
+import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodosWidget
+import com.jotsy.diary.widgets.kinds.WeekWidget
+import com.jotsy.diary.widgets.kinds.YearPixelsWidget
 import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
 
@@ -78,7 +81,10 @@ object WidgetActions {
       val next = if (current == mood) "" else mood
       WidgetOverlay.putMood(context, day, next)
       WidgetState.redrawAll(context, TodayWidget())
+      WidgetState.redrawAll(context, GlanceWidget())
+      WidgetState.redrawAll(context, WeekWidget())
       WidgetState.redrawAll(context, MoodCalendarWidget())
+      WidgetState.redrawAll(context, YearPixelsWidget())
       sendToDart(context, "mood", mapOf("day" to day, "mood" to next))
     }
   }
@@ -89,6 +95,7 @@ object WidgetActions {
       val due = parameters[DueKey] ?: ""
       WidgetOverlay.putTodo(context, todoId, done = true)
       WidgetState.redrawAll(context, TodosWidget())
+      WidgetState.redrawAll(context, GlanceWidget())
       TodoReminderManager.cancelOccurrence(context, todoId, due.ifEmpty { null })
       sendToDart(context, "todo-complete", mapOf("id" to todoId, "due" to due))
     }
@@ -99,6 +106,7 @@ object WidgetActions {
       val todoId = parameters[TodoKey] ?: return
       WidgetOverlay.putTodo(context, todoId, done = false)
       WidgetState.redrawAll(context, TodosWidget())
+      WidgetState.redrawAll(context, GlanceWidget())
       sendToDart(context, "todo-reopen", mapOf("id" to todoId))
     }
   }

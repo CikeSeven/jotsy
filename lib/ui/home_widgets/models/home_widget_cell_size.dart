@@ -25,8 +25,8 @@ enum HomeWidgetCellSize {
   /// 按钮与标签上的写法，如“2×2”（不翻译）。
   String get label => '$columns×$rows';
 
-  /// 预览尺寸（dp）：一格约 80×84，扣掉格间距。
-  Size get previewSize => Size(80.0 * columns - 8, 84.0 * rows - 8);
+  /// 预览尺寸（dp）：一格 76×76 加 8dp 间距，与设计稿网格一致。
+  Size get previewSize => Size(84.0 * columns - 8, 84.0 * rows - 8);
 
   /// 某种类可用的尺寸（与 `res/xml/widget_info_*.xml` 的缩放范围一致），
   /// 第一个是放到桌面时的默认尺寸。
@@ -40,11 +40,18 @@ enum HomeWidgetCellSize {
       s4x1,
       s4x2,
     ],
+    HomeWidgetKind.notebook => const <HomeWidgetCellSize>[s2x2, s4x2],
+    HomeWidgetKind.onThisDay => const <HomeWidgetCellSize>[s2x2, s4x2, s4x4],
+    HomeWidgetKind.recentDiaries => const <HomeWidgetCellSize>[s4x2, s4x4],
+    HomeWidgetKind.glance => const <HomeWidgetCellSize>[s4x2, s4x4],
     HomeWidgetKind.today => const <HomeWidgetCellSize>[s2x2, s2x1, s4x1, s4x2],
+    HomeWidgetKind.week => const <HomeWidgetCellSize>[s4x2, s4x1],
+    HomeWidgetKind.timeProgress => const <HomeWidgetCellSize>[s4x2, s2x2, s4x1],
     HomeWidgetKind.anniversary => const <HomeWidgetCellSize>[
       s2x2,
       s1x1,
       s2x1,
+      s4x1,
       s4x2,
       s4x4,
     ],
@@ -55,9 +62,9 @@ enum HomeWidgetCellSize {
       s4x4,
     ],
     HomeWidgetKind.todos => const <HomeWidgetCellSize>[s4x2, s2x2, s4x4],
-    HomeWidgetKind.onThisDay => const <HomeWidgetCellSize>[s2x2, s4x2, s4x4],
-    HomeWidgetKind.recentDiaries => const <HomeWidgetCellSize>[s4x2, s4x4],
+    HomeWidgetKind.focus => const <HomeWidgetCellSize>[s2x2, s4x1, s4x2],
     HomeWidgetKind.writingStats => const <HomeWidgetCellSize>[s2x2, s4x2, s4x4],
+    HomeWidgetKind.yearPixels => const <HomeWidgetCellSize>[s4x2, s4x4],
     HomeWidgetKind.photoMemories => const <HomeWidgetCellSize>[
       s2x2,
       s1x1,

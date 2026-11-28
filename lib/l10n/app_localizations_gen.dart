@@ -28613,7 +28613,7 @@ abstract class AppLocalizations {
   /// Quick capture: hint under the actions.
   ///
   /// In en, this message translates to:
-  /// **'Up to 4. The first one stands out.'**
+  /// **'Up to 5. The first one stands out.'**
   String get homeWidgetQuickActionsHint;
 
   /// Quick capture action: new entry.
@@ -29425,6 +29425,564 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mom\'s birthday'**
   String get homeWidgetSampleAnniversary2;
+
+  /// Widget kind name: daily bento overview.
+  ///
+  /// In en, this message translates to:
+  /// **'At a glance'**
+  String get homeWidgetKindGlance;
+
+  /// Widget gallery: description of the at-a-glance widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s date, writing streak, to-dos, mood and memories in one bento card.'**
+  String get homeWidgetKindGlanceDescription;
+
+  /// Widget kind name: seven-day mood and word bars.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get homeWidgetKindWeek;
+
+  /// Widget gallery: description of the this-week widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Seven days at a glance: daily mood, written days and word bars.'**
+  String get homeWidgetKindWeekDescription;
+
+  /// Widget kind name: full-year mood pixel grid.
+  ///
+  /// In en, this message translates to:
+  /// **'Year in pixels'**
+  String get homeWidgetKindYearPixels;
+
+  /// Widget gallery: description of the year-in-pixels widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day of the year as a colored mood pixel, or twelve mini calendars.'**
+  String get homeWidgetKindYearPixelsDescription;
+
+  /// Widget kind name: focus timer progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get homeWidgetKindFocus;
+
+  /// Widget gallery: description of the focus widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s focus minutes against your daily goal, with one-tap start.'**
+  String get homeWidgetKindFocusDescription;
+
+  /// Widget kind name: pinned writable notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get homeWidgetKindNotebook;
+
+  /// Widget gallery: description of the notebook widget.
+  ///
+  /// In en, this message translates to:
+  /// **'A notebook cover on your home screen, with goal progress and a quick write button.'**
+  String get homeWidgetKindNotebookDescription;
+
+  /// Widget kind name: day, week, month and year progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Time progress'**
+  String get homeWidgetKindTimeProgress;
+
+  /// Widget gallery: description of the time progress widget.
+  ///
+  /// In en, this message translates to:
+  /// **'How much of today, this week, this month and this year has passed.'**
+  String get homeWidgetKindTimeProgressDescription;
+
+  /// Wide widget placeholder detail when the app lock is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to unlock. Anniversaries, to-dos and stats stay visible.'**
+  String get homeWidgetLockedDetail;
+
+  /// Widget placeholder when no snapshot exists yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Jotsy to set up'**
+  String get homeWidgetOpenToSetup;
+
+  /// Widget eyebrow: ISO week number of the year.
+  ///
+  /// In en, this message translates to:
+  /// **'Week {week}'**
+  String homeWidgetWeekNumber(int week);
+
+  /// Short word count pill on widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 word} other{{count} words}}'**
+  String homeWidgetWordsShort(int count);
+
+  /// At-a-glance widget: streak tile label.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak'**
+  String get homeWidgetGlanceStreakLabel;
+
+  /// At-a-glance widget: to-do tile label.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos'**
+  String get homeWidgetGlanceTodoLabel;
+
+  /// At-a-glance widget: mood strip label.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s mood'**
+  String get homeWidgetGlanceMoodLabel;
+
+  /// Compact streak unit label on widgets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{day streak} other{days streak}}'**
+  String homeWidgetGlanceStreakUnit(int count);
+
+  /// Mood calendar 4x4 header: how many days have a mood logged this month.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 mood logged} other{{count} moods logged}}'**
+  String homeWidgetMonthMoodCount(int count);
+
+  /// To-do widget header: how many open items remain.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 left} other{{count} left}}'**
+  String homeWidgetTodosRemaining(int count);
+
+  /// To-do widget 4x4 section header for completed items.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get homeWidgetTodosCompletedGroup;
+
+  /// To-do widget 4x4 button description to open the to-do tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Open to-dos'**
+  String get homeWidgetTodosOpenAll;
+
+  /// Writing stats widget: label above the longest streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Best'**
+  String get homeWidgetStatsBestLabel;
+
+  /// Writing stats 4x4 heading for the current streak.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1-day streak} other{{count}-day streak}}'**
+  String homeWidgetStatsStreakHeading(int count);
+
+  /// Writing stats 4x4 subtitle showing longest streak and days needed to beat it.
+  ///
+  /// In en, this message translates to:
+  /// **'Best {best} days · {need} more to beat it'**
+  String homeWidgetStatsRecordBeat(int best, int need);
+
+  /// Writing stats 4x4 subtitle when current streak matches or beats the record.
+  ///
+  /// In en, this message translates to:
+  /// **'New personal best!'**
+  String get homeWidgetStatsRecordNew;
+
+  /// Writing stats widget: monthly entry goal label and studio option.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly goal'**
+  String get homeWidgetStatsMonthlyGoal;
+
+  /// Writing stats studio option: hide the monthly goal bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get homeWidgetStatsMonthlyGoalOff;
+
+  /// Writing stats studio option: hint for monthly goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown as a wavy progress bar on 4×4.'**
+  String get homeWidgetStatsMonthlyGoalHint;
+
+  /// Writing stats 4x4: monthly goal fraction.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {goal} entries'**
+  String homeWidgetStatsGoalProgress(int current, int goal);
+
+  /// Writing stats 4x2 short label for entries this month.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get homeWidgetStatsMonthShort;
+
+  /// Writing stats 4x2 short label for words this month.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get homeWidgetStatsMonthWordsShort;
+
+  /// Writing stats 4x2 short label for entries this year.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get homeWidgetStatsYearShort;
+
+  /// Writing stats 4x4 heatmap section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Past 6 months'**
+  String get homeWidgetStatsHalfYear;
+
+  /// Writing stats 2x2 footer summarizing entries and words this month.
+  ///
+  /// In en, this message translates to:
+  /// **'{entries} entries · {words} words'**
+  String homeWidgetStatsMonthSummary(String entries, String words);
+
+  /// Photo memories option: outline shape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get homeWidgetPhotoShape;
+
+  /// Photo memories shape: full-bleed rounded rectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get homeWidgetPhotoShapeFull;
+
+  /// Photo memories shape: four-leaf clover.
+  ///
+  /// In en, this message translates to:
+  /// **'Clover'**
+  String get homeWidgetPhotoShapeClover;
+
+  /// Photo memories shape: 12-sided scalloped cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'12-petal'**
+  String get homeWidgetPhotoShapeCookie12;
+
+  /// Photo memories shape: 9-sided scalloped cookie.
+  ///
+  /// In en, this message translates to:
+  /// **'9-petal'**
+  String get homeWidgetPhotoShapeCookie9;
+
+  /// Year in pixels widget title.
+  ///
+  /// In en, this message translates to:
+  /// **'{year} in pixels'**
+  String homeWidgetYearPixelsTitle(String year);
+
+  /// Year in pixels legend: low mood end.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get homeWidgetYearPixelsSad;
+
+  /// Year in pixels legend: great mood end.
+  ///
+  /// In en, this message translates to:
+  /// **'Great'**
+  String get homeWidgetYearPixelsHappy;
+
+  /// Year in pixels 4x4 footer: how many days have a mood logged.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day logged} other{{count} days logged}}'**
+  String homeWidgetYearPixelsLogged(int count);
+
+  /// Year in pixels 4x4 footer: share of good and great days.
+  ///
+  /// In en, this message translates to:
+  /// **'Good days {percent}'**
+  String homeWidgetYearPixelsHappyShare(String percent);
+
+  /// Year in pixels option: show the 5-color legend.
+  ///
+  /// In en, this message translates to:
+  /// **'Color legend'**
+  String get homeWidgetYearPixelsShowLegend;
+
+  /// Year in pixels option: show the summary line on 4x4.
+  ///
+  /// In en, this message translates to:
+  /// **'Year summary'**
+  String get homeWidgetYearPixelsShowSummary;
+
+  /// Focus widget title.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s focus'**
+  String get homeWidgetFocusTitle;
+
+  /// Focus widget button: start a focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'Start focus'**
+  String get homeWidgetFocusStart;
+
+  /// Focus widget 4x1 compact start button.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get homeWidgetFocusStartShort;
+
+  /// Focus widget: minutes unit label inside the ring.
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get homeWidgetFocusMinutesUnit;
+
+  /// Focus widget session duration in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String homeWidgetFocusMinutesShort(int count);
+
+  /// Focus widget 4x1 headline.
+  ///
+  /// In en, this message translates to:
+  /// **'Focused {minutes} min today'**
+  String homeWidgetFocusSummary(int minutes);
+
+  /// Focus widget 4x1 subtitle with daily goal and completed rounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal {goal} · {rounds} rounds'**
+  String homeWidgetFocusGoalRounds(int goal, int rounds);
+
+  /// Focus widget 4x2 badge for completed rounds today.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 round} other{{count} rounds}}'**
+  String homeWidgetFocusRounds(int count);
+
+  /// Focus widget 4x2 empty session list placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'No focus sessions today'**
+  String get homeWidgetFocusEmpty;
+
+  /// Focus widget option: daily focus goal in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily goal'**
+  String get homeWidgetFocusDailyGoal;
+
+  /// Focus widget option: list today's completed focus sessions on 4x2.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s sessions'**
+  String get homeWidgetFocusShowSessions;
+
+  /// Focus widget: label for a focus session not linked to a to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus session'**
+  String get homeWidgetFocusUntitled;
+
+  /// Notebook widget empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'No writable notebooks yet'**
+  String get homeWidgetNotebookEmpty;
+
+  /// Notebook widget: daily writing goal label.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s goal'**
+  String get homeWidgetNotebookGoalDay;
+
+  /// Notebook widget: weekly writing goal label.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly goal'**
+  String get homeWidgetNotebookGoalWeek;
+
+  /// Notebook widget: monthly writing goal label.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly goal'**
+  String get homeWidgetNotebookGoalMonth;
+
+  /// Notebook widget 2x2: daily goal progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {current} / {target}'**
+  String homeWidgetNotebookGoalShortDay(int current, int target);
+
+  /// Notebook widget 2x2: weekly goal progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Week {current} / {target}'**
+  String homeWidgetNotebookGoalShortWeek(int current, int target);
+
+  /// Notebook widget 2x2: monthly goal progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Month {current} / {target}'**
+  String homeWidgetNotebookGoalShortMonth(int current, int target);
+
+  /// Notebook widget: total entry count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String homeWidgetNotebookCount(int count);
+
+  /// Notebook widget 4x2: when the notebook was last updated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {date}'**
+  String homeWidgetNotebookUpdated(String date);
+
+  /// Notebook widget 2x2: last entry date when no goal is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {date}'**
+  String homeWidgetNotebookLastDate(String date);
+
+  /// Notebook widget option: show writing goal progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing goal'**
+  String get homeWidgetNotebookShowGoal;
+
+  /// Notebook widget option: show notebook description on 4x2.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get homeWidgetNotebookShowDesc;
+
+  /// Notebook widget option: which notebook to display.
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get homeWidgetNotebookPick;
+
+  /// Notebook widget option: follow the first writable notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'First notebook'**
+  String get homeWidgetNotebookPickAuto;
+
+  /// Time progress widget option: which period to show on 2x2 and 4x1.
+  ///
+  /// In en, this message translates to:
+  /// **'Small size shows'**
+  String get homeWidgetTimePeriod;
+
+  /// Time progress widget: today row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get homeWidgetTimeDay;
+
+  /// Time progress widget: this week row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get homeWidgetTimeWeek;
+
+  /// Time progress widget: this month row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get homeWidgetTimeMonth;
+
+  /// Time progress widget: this year row label.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get homeWidgetTimeYear;
+
+  /// Time progress widget 2x2 subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get homeWidgetTimePassed;
+
+  /// Time progress widget 4x1 title.
+  ///
+  /// In en, this message translates to:
+  /// **'{period} passed'**
+  String homeWidgetTimePassedLabel(String period);
+
+  /// Time progress widget: remaining days in the period.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day left} other{{count} days left}}'**
+  String homeWidgetTimeDaysLeft(int count);
+
+  /// Time progress widget: remaining hours in today.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour left} other{{count} hours left}}'**
+  String homeWidgetTimeHoursLeft(int count);
+
+  /// At-a-glance widget option: show writing streak tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing streak'**
+  String get homeWidgetGlanceShowStreak;
+
+  /// At-a-glance widget option: show next anniversary on 4x4.
+  ///
+  /// In en, this message translates to:
+  /// **'Next anniversary'**
+  String get homeWidgetGlanceShowAnniversary;
+
+  /// At-a-glance widget option: show on-this-day memory on 4x4.
+  ///
+  /// In en, this message translates to:
+  /// **'On this day'**
+  String get homeWidgetGlanceShowOnThisDay;
+
+  /// This-week widget option: show vertical word count bars on 4x2.
+  ///
+  /// In en, this message translates to:
+  /// **'Word bars'**
+  String get homeWidgetWeekShowWords;
+
+  /// On-this-day 2x2 compact pill: N years ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{years}y ago'**
+  String homeWidgetYearsAgoShort(int years);
+
+  /// Sample content in widget previews: notebook name.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel notes'**
+  String get homeWidgetSampleNotebookName;
+
+  /// Sample content in widget previews: notebook description.
+  ///
+  /// In en, this message translates to:
+  /// **'Cities visited, food tasted, people met along the way.'**
+  String get homeWidgetSampleNotebookDesc;
+
+  /// Sample content in widget previews: focus session title.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly report'**
+  String get homeWidgetSampleFocus1;
+
+  /// Sample content in widget previews: focus session title.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get homeWidgetSampleFocus2;
 
   /// Mind map: placeholder text of the central (root) topic before anything is typed.
   ///

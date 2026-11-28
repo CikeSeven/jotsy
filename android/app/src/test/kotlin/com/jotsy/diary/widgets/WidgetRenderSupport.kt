@@ -34,6 +34,7 @@ object WidgetRenderSupport {
       json.remove("onThisDay")
       json.remove("recent")
       json.remove("photos")
+      json.remove("notebooks")
     }
     val preferences = context.getSharedPreferences("widget-render-test", Context.MODE_PRIVATE)
     preferences.edit().putString(WidgetSnapshot.KEY, json.toString()).commit()

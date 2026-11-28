@@ -51,8 +51,10 @@ bool homeWidgetKindAvailable(HomeWidgetKind kind, AppFeatures features) =>
       HomeWidgetRequirement.none => true,
       HomeWidgetRequirement.calendar => features.calendar,
       HomeWidgetRequirement.todos => features.todos,
+      HomeWidgetRequirement.todoFocus => features.todoFocusEnabled,
       HomeWidgetRequirement.anniversaries => features.anniversariesEnabled,
       HomeWidgetRequirement.explore => features.explore,
+      HomeWidgetRequirement.notebooks => features.notebooks,
     };
 
 /// 快速记录在当前功能开关下可用的动作。
@@ -122,10 +124,44 @@ Map<String, Object?> homeWidgetNativeConfig(
       final WritingStatsContent content => <String, Object?>{
         'basis': content.basis.name,
         'heatmap': content.showHeatmap,
+        'goal': content.monthlyGoal,
       },
       final PhotoMemoriesContent content => <String, Object?>{
         'source': homeWidgetPhotoSourceKey(content, context),
         'date': content.showDate,
+        'shape': content.shape.name,
+      },
+      final GlanceContent content => <String, Object?>{
+        'lunar': _almanac(content.lunar, context),
+        'streak': content.showStreak && context.features.explore,
+        'todos': content.showTodos && context.features.todos,
+        'mood': content.showMood,
+        'anniversary':
+            content.showAnniversary && context.features.anniversariesEnabled,
+        'onThisDay': content.showOnThisDay,
+        'calendar': context.features.calendar,
+      },
+      final WeekContent content => <String, Object?>{
+        'moods': content.showMoods,
+        'words': content.showWords,
+      },
+      final YearPixelsContent content => <String, Object?>{
+        'legend': content.showLegend,
+        'summary': content.showSummary,
+      },
+      final FocusContent content => <String, Object?>{
+        'goalMinutes': content.dailyGoalMinutes,
+        'sessions': content.showSessions,
+      },
+      final NotebookWidgetContent content => <String, Object?>{
+        if (content.notebookId != null &&
+            context.writableNotebooks.containsKey(content.notebookId))
+          'notebook': content.notebookId,
+        'goal': content.showGoal,
+        'desc': content.showDescription,
+      },
+      final TimeProgressContent content => <String, Object?>{
+        'period': content.period.name,
       },
     },
   };

@@ -82,8 +82,9 @@ class HomeWidgetStudioController extends ChangeNotifier {
   void updateStyle(HomeWidgetStyle style, {bool commit = true}) =>
       _apply(_instance.copyWith(style: style), commit: commit);
 
-  void updateContent(HomeWidgetContent content) =>
-      _apply(_instance.copyWith(content: content), commit: true);
+  /// 改内容。[commit] 为 false 时只改预览（滑杆拖动中）。
+  void updateContent(HomeWidgetContent content, {bool commit = true}) =>
+      _apply(_instance.copyWith(content: content), commit: commit);
 
   /// 把草稿的当前值写回（滑杆松手时调用）。
   void commit() => _scheduleSave();

@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "locale": "ja",
   "redacted": false,
   "displayFont": "HarmonyOSSansSC",
@@ -77,6 +77,7 @@
     "yearProgress": "今年の %s が経過",
     "featureOff": "機能管理でオフになっています",
     "openToUpdate": "Jotsy を開いて更新",
+    "openToSetup": "Jotsy を開いて設定する",
     "isToday": "今日がその日",
     "anniversaryTitle": "記念日",
     "anniversaryEmpty": "記念日はまだありません",
@@ -101,8 +102,11 @@
     "todoAdd": "ToDo",
     "todoCheck": "完了にする",
     "todoUncheck": "未完了に戻す",
+    "todosCompletedGroup": "完了",
+    "todosOpenAll": "ToDo を開く",
     "locked": "ロック中",
     "lockedHint": "タップしてロック解除",
+    "lockedDetail": "タップしてロック解除。記念日・ToDo・統計はそのまま表示されます",
     "onThisDayTitle": "あの日の今日",
     "onThisDayEmpty": "過去の今日の日記はまだありません",
     "entryPrevious": "前の日記",
@@ -116,10 +120,48 @@
     "statsMonthEntries": "今月の日記",
     "statsMonthWords": "今月の文字数",
     "statsYearEntries": "今年の日記",
+    "statsMonthShort": "今月",
+    "statsMonthWordsShort": "文字数",
+    "statsYearShort": "今年",
+    "statsHalfYear": "過去半年",
+    "statsBestLabel": "最長",
+    "statsRecordNew": "最長記録を更新中",
+    "statsRecordBeat": "最長 %1$s 日・あと %2$s 日で更新",
+    "statsMonthlyGoal": "今月の目標",
+    "statsGoalProgress": "%1$s / %2$s 件",
     "statsWroteToday": "今日は書きました",
     "statsNotYetToday": "今日はまだです",
+    "photoTitle": "写真の思い出",
     "photoShuffle": "別の写真",
-    "photoEmpty": "写真付きの日記はまだありません"
+    "photoEmpty": "写真付きの日記はまだありません",
+    "glanceTitle": "今日のまとめ",
+    "glanceStreakLabel": "連続記録",
+    "glanceTodoLabel": "ToDo",
+    "glanceMoodLabel": "今日の気分",
+    "weekTitle": "今週",
+    "weekNumber": "第 %s 週",
+    "yearPixelsTitle": "%s 気分年暦",
+    "yearPixelsSad": "つらい",
+    "yearPixelsHappy": "最高",
+    "focusTitle": "今日の集中",
+    "focusStart": "集中を開始",
+    "focusStartShort": "開始",
+    "focusMinutesUnit": "分",
+    "focusMinutesShort": "%s 分",
+    "focusSummary": "今日 %s 分集中",
+    "focusGoalRounds": "目標 %1$s・%2$s 回完了",
+    "focusEmpty": "今日の集中記録はありません",
+    "notebookTitle": "ノート",
+    "notebookEmpty": "書き込めるノートがありません",
+    "notebookUpdated": "%s更新",
+    "notebookLastDate": "前回 %s",
+    "timeProgressTitle": "時間の進み",
+    "timeDay": "今日",
+    "timeWeek": "今週",
+    "timeMonth": "今月",
+    "timeYear": "今年",
+    "timePassed": "経過",
+    "timePassedLabel": "%s 経過"
   },
   "plurals": {
     "daysToGo": {
@@ -137,8 +179,29 @@
     "streakUnit": {
       "other": "日連続"
     },
+    "glanceStreakUnit": {
+      "other": "日連続"
+    },
+    "streakHeading": {
+      "other": "%d 日連続"
+    },
     "recentWeeks": {
       "other": "最近 %d 週間"
+    },
+    "todosRemaining": {
+      "other": "残り %d 件"
+    },
+    "weekWrittenDays": {
+      "other": "%d 日書いた"
+    },
+    "focusRounds": {
+      "other": "%d 回"
+    },
+    "timeDaysLeft": {
+      "other": "残り %d 日"
+    },
+    "timeHoursLeft": {
+      "other": "残り %d 時間"
     }
   },
   "icons": {
@@ -198,6 +261,10 @@
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61528
     },
+    "check": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61452
+    },
     "plus": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 43
@@ -245,6 +312,166 @@
     "photo": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 62210
+    },
+    "play": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61515
+    },
+    "stopwatch": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62194
+    },
+    "quoteLeft": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61709
+    },
+    "more": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61762
+    },
+    "book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "hourglass": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 62034
+    },
+    "grid": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61450
+    },
+    "nb_book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "nb_bookOpen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62744
+    },
+    "nb_plane": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61554
+    },
+    "nb_suitcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61682
+    },
+    "nb_mountainSun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 58671
+    },
+    "nb_umbrellaBeach": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62922
+    },
+    "nb_heart": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61444
+    },
+    "nb_baby": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63356
+    },
+    "nb_paw": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61872
+    },
+    "nb_house": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61461
+    },
+    "nb_briefcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61617
+    },
+    "nb_graduationCap": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61853
+    },
+    "nb_pen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62212
+    },
+    "nb_lightbulb": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61675
+    },
+    "nb_utensils": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62183
+    },
+    "nb_mugHot": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
+    "nb_music": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61441
+    },
+    "nb_film": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61448
+    },
+    "nb_camera": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61488
+    },
+    "nb_palette": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62783
+    },
+    "nb_dumbbell": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62539
+    },
+    "nb_personRunning": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63244
+    },
+    "nb_seedling": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62680
+    },
+    "nb_leaf": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61548
+    },
+    "nb_moon": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61830
+    },
+    "nb_sun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61829
+    },
+    "nb_star": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61445
+    },
+    "nb_gift": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61547
+    },
+    "nb_cakeCandles": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61949
+    },
+    "nb_stethoscope": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61681
+    },
+    "nb_wallet": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62805
+    },
+    "nb_gamepad": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61723
+    },
+    "nb_listCheck": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61614
     }
   },
   "instances": {},
@@ -265,11 +492,31 @@
       "content": {
         "actions": [
           "write",
+          "camera",
+          "voice",
           "todo",
           "calendar"
         ],
         "labels": true,
         "greeting": true
+      }
+    },
+    "notebook": {
+      "kind": "notebook",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goal": true,
+        "desc": true
       }
     },
     "on_this_day": {
@@ -310,6 +557,29 @@
         "excerpt": true
       }
     },
+    "glance": {
+      "kind": "glance",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "lunar": false,
+        "streak": true,
+        "todos": true,
+        "mood": true,
+        "anniversary": true,
+        "onThisDay": true,
+        "calendar": true
+      }
+    },
     "today": {
       "kind": "today",
       "disabled": false,
@@ -328,9 +598,44 @@
         "holiday": false,
         "writing": true,
         "todos": true,
-        "yearProgress": false,
+        "yearProgress": true,
         "mood": true,
         "tap": "calendar"
+      }
+    },
+    "week": {
+      "kind": "week",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "moods": true,
+        "words": true
+      }
+    },
+    "time_progress": {
+      "kind": "time_progress",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "period": "year"
       }
     },
     "anniversary": {
@@ -389,6 +694,24 @@
         "due": true
       }
     },
+    "focus": {
+      "kind": "focus",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goalMinutes": 120,
+        "sessions": true
+      }
+    },
     "writing_stats": {
       "kind": "writing_stats",
       "disabled": false,
@@ -404,7 +727,26 @@
       },
       "content": {
         "basis": "entries",
-        "heatmap": true
+        "heatmap": true,
+        "goal": 20
+      }
+    },
+    "year_pixels": {
+      "kind": "year_pixels",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "legend": true,
+        "summary": true
       }
     },
     "photo_memories": {
@@ -422,7 +764,8 @@
       },
       "content": {
         "source": "all",
-        "date": true
+        "date": true,
+        "shape": "full"
       }
     }
   },
@@ -433,6 +776,9 @@
         "weekdayShort": "日",
         "monthDay": "11月15日",
         "month": "11月",
+        "weekNumber": 46,
+        "weekLabel": "第 46 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月初七",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -442,6 +788,9 @@
         "weekdayShort": "月",
         "monthDay": "11月16日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月初八",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -451,6 +800,9 @@
         "weekdayShort": "火",
         "monthDay": "11月17日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月初九",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -460,6 +812,9 @@
         "weekdayShort": "水",
         "monthDay": "11月18日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月初十",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -469,6 +824,9 @@
         "weekdayShort": "木",
         "monthDay": "11月19日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月十一",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -478,6 +836,9 @@
         "weekdayShort": "金",
         "monthDay": "11月20日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月十二",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -487,6 +848,9 @@
         "weekdayShort": "土",
         "monthDay": "11月21日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月15日 – 21日",
         "lunar": "十月十三",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -496,6 +860,9 @@
         "weekdayShort": "日",
         "monthDay": "11月22日",
         "month": "11月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月十四",
         "almanac": "小雪",
         "todos": 3,
@@ -506,6 +873,9 @@
         "weekdayShort": "月",
         "monthDay": "11月23日",
         "month": "11月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月十五",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -515,6 +885,9 @@
         "weekdayShort": "火",
         "monthDay": "11月24日",
         "month": "11月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月十六",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -524,6 +897,9 @@
         "weekdayShort": "水",
         "monthDay": "11月25日",
         "month": "11月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月十七",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -533,6 +909,9 @@
         "weekdayShort": "木",
         "monthDay": "11月26日",
         "month": "11月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月十八",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -542,6 +921,9 @@
         "weekdayShort": "金",
         "monthDay": "11月27日",
         "month": "11月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月十九",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -551,6 +933,9 @@
         "weekdayShort": "土",
         "monthDay": "11月28日",
         "month": "11月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 週",
+        "weekRange": "11月22日 – 28日",
         "lunar": "十月二十",
         "todos": 3,
         "todosLabel": "ToDo 3 件"
@@ -561,6 +946,9 @@
     },
     "wordsLabel": {
       "2026-11-15": "今日は 860 字"
+    },
+    "wordsShort": {
+      "2026-11-15": "860 文字"
     },
     "moods": {
       "2026-11-15": "good"
@@ -651,7 +1039,18 @@
         "title": "本を一冊読み終える"
       }
     ],
-    "done": []
+    "done": [
+      {
+        "id": "sample-todo-6",
+        "title": "週報を書く",
+        "due": "2026-11-15"
+      },
+      {
+        "id": "sample-todo-5",
+        "title": "朝のランニング",
+        "due": "2026-11-15"
+      }
+    ]
   },
   "calendar": {
     "firstWeekday": 7,
@@ -667,288 +1066,517 @@
     "months": {
       "2026-09": {
         "title": "2026年9月",
-        "writtenLabel": "18 日書いた",
+        "monthName": "9月",
+        "year": 2026,
+        "writtenLabel": "25 日書いた",
+        "moodCount": 21,
+        "moodCountLabel": "気分 21 回記録",
+        "moodCounts": [
+          1,
+          2,
+          3,
+          7,
+          8
+        ],
         "days": {
           "1": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 495
           },
           "2": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 322
+          },
+          "3": {
+            "b": 3
           },
           "4": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1376
+          },
+          "5": {
+            "b": 4
+          },
+          "6": {
+            "b": 4
           },
           "7": {
-            "b": -1,
-            "w": 1
+            "b": 1,
+            "w": 1,
+            "wc": 857
           },
           "8": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 684
+          },
+          "9": {
+            "b": 3
           },
           "10": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 338
           },
           "11": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 165
+          },
+          "12": {
+            "b": 3
           },
           "13": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1219
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1046
+          },
+          "15": {
+            "b": 3,
+            "w": 1,
+            "wc": 873
+          },
+          "16": {
+            "b": 0,
+            "w": 1,
+            "wc": 700
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 527
           },
-          "19": {
-            "b": -1,
-            "w": 1
-          },
-          "20": {
+          "18": {
             "b": -1,
             "w": 1,
+            "wc": 354
+          },
+          "19": {
+            "b": 1,
+            "w": 1,
+            "wc": 181
+          },
+          "20": {
+            "b": 4,
+            "w": 1,
+            "wc": 1408,
             "h": "出",
             "hw": true
           },
-          "22": {
-            "b": -1,
-            "w": 1
-          },
-          "23": {
-            "b": -1,
-            "w": 1
-          },
-          "25": {
+          "21": {
             "b": -1,
             "w": 1,
+            "wc": 1235
+          },
+          "22": {
+            "b": 2,
+            "w": 1,
+            "wc": 1062
+          },
+          "23": {
+            "b": 2,
+            "w": 1,
+            "wc": 889
+          },
+          "24": {
+            "b": -1,
+            "w": 1,
+            "wc": 716
+          },
+          "25": {
+            "b": 3,
+            "w": 1,
+            "wc": 543,
             "h": "休",
             "hw": false
           },
           "26": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 370,
             "h": "休",
             "hw": false
           },
           "27": {
+            "b": 3,
+            "w": 1,
+            "wc": 197,
             "h": "休",
             "hw": false
           },
           "28": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1424
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1251
+          },
+          "30": {
+            "b": 4,
+            "w": 1,
+            "wc": 1078
           }
         }
       },
       "2026-10": {
         "title": "2026年10月",
-        "writtenLabel": "19 日書いた",
+        "monthName": "10月",
+        "year": 2026,
+        "writtenLabel": "21 日書いた",
+        "moodCount": 21,
+        "moodCountLabel": "気分 21 回記録",
+        "moodCounts": [
+          3,
+          2,
+          3,
+          5,
+          8
+        ],
         "days": {
           "1": {
             "b": -1,
             "w": 1,
+            "wc": 905,
             "h": "休",
             "hw": false
           },
           "2": {
-            "b": -1,
+            "b": 3,
             "w": 1,
+            "wc": 732,
             "h": "休",
             "hw": false
           },
           "3": {
+            "b": 0,
+            "w": 1,
+            "wc": 559,
             "h": "休",
             "hw": false
           },
           "4": {
             "b": -1,
             "w": 1,
+            "wc": 386,
             "h": "休",
             "hw": false
           },
           "5": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 213,
             "h": "休",
             "hw": false
           },
           "6": {
+            "b": 1,
+            "w": 1,
+            "wc": 1440,
             "h": "休",
             "hw": false
           },
           "7": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 1267,
             "h": "休",
             "hw": false
           },
+          "9": {
+            "b": 2
+          },
           "10": {
-            "b": -1,
+            "b": 2,
             "w": 1,
+            "wc": 748,
             "h": "出",
             "hw": true
           },
           "11": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 575
+          },
+          "12": {
+            "b": 3
           },
           "13": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 229
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1456
+          },
+          "15": {
+            "b": 0
           },
           "16": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1110
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 937
+          },
+          "19": {
+            "b": 4
           },
           "20": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 418
           },
           "22": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 1472
           },
           "23": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1299
           },
           "25": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 953
           },
           "26": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 780
+          },
+          "27": {
+            "b": 0
           },
           "28": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 434
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 261
+          },
+          "30": {
+            "b": 1
           },
           "31": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1315
           }
         }
       },
       "2026-11": {
         "title": "2026年11月",
+        "monthName": "11月",
+        "year": 2026,
         "writtenLabel": "12 日書いた",
+        "moodCount": 13,
+        "moodCountLabel": "気分 13 回記録",
+        "moodCounts": [
+          2,
+          1,
+          1,
+          5,
+          4
+        ],
         "days": {
           "1": {
-            "b": -1,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 1142
           },
           "2": {
             "b": 4
           },
           "3": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 796
           },
           "4": {
             "b": 1,
-            "w": 1
+            "w": 1,
+            "wc": 623
+          },
+          "5": {
+            "b": 4
           },
           "6": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 277
           },
           "7": {
-            "b": 3,
-            "w": 1
+            "b": -1,
+            "w": 1,
+            "wc": 1504
+          },
+          "8": {
+            "b": 2
           },
           "9": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1158
           },
           "10": {
-            "b": 2,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 985
           },
           "11": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 812
           },
           "12": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 639
           },
           "13": {
-            "b": 4,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 466
           },
           "14": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 293
           },
           "15": {
             "b": 3,
-            "w": 1
+            "w": 1,
+            "wc": 860
           }
         }
       }
     }
   },
+  "yearMoods": {
+    "year": 2026,
+    "days": "04105204330450150254034054055201502503340540550543044041052405505403440410520433045015025405204304450150250334054055054302503304540550540344041052043305403405410520430445015025033404304404150250330454055054034404304501550540340541052043044501505405520430440415025033045405504105250330450155054034054105201502540344541540000000000000000000000000000000000000000000000",
+    "firstWeekday": 7,
+    "monthLabels": [
+      "1月",
+      "2月",
+      "3月",
+      "4月",
+      "5月",
+      "6月",
+      "7月",
+      "8月",
+      "9月",
+      "10月",
+      "11月",
+      "12月"
+    ],
+    "loggedCount": 225,
+    "happyCount": 149,
+    "loggedLabel": "225 日記録",
+    "happyShareLabel": "良い日 66%"
+  },
   "stats": {
     "streak": 7,
+    "longestStreak": 25,
     "streakEnd": "2026-11-15",
     "month": "2026-11",
     "monthEntries": "12",
-    "monthWords": "8,815",
+    "monthEntriesCount": 12,
+    "monthWords": "9,555",
+    "monthSummary": "今月 12 件・9,555 文字",
     "year": 2026,
-    "yearEntries": "197",
+    "yearEntries": "206",
+    "halfYearRange": "6月 — 11月",
     "heat": {
       "start": "2025-11-16",
-      "entries": "01101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101111111",
-      "words": "03303300403303201303302203303002103303200303302203303302203303002303302200303302203303302303303004303302200303302103303201303302003303302100303202303302203303302003303302300303203303302203303302003303201300302203303302103303201003302203300302203303202303303203003302203300302403303201303302203003302103300201303302203303302203003202303300203303302203303302403333221"
+      "entries": "01101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101100101101101101101101101001101101111111111111111111111111001101101100101101101101101101101111111",
+      "words": "03303300403303201303302203303002103303200303302203303302203303002303302200303302203303302303303004303302200303302103303201303302003303302100303202303302203303302003303302300303203303302203303302003303201300302203303302103303201003302203300302203303202303303203003302203300302403303201303302203003302103333221333332213333322233003202303300203303302203303302403333223"
     }
   },
+  "focus": {
+    "date": "2026-11-15",
+    "minutes": 85,
+    "rounds": 3,
+    "sessions": [
+      {
+        "title": "週報を書く",
+        "minutes": 25
+      },
+      {
+        "title": "読書",
+        "minutes": 30
+      },
+      {
+        "title": "自由集中",
+        "minutes": 30
+      }
+    ]
+  },
+  "notebooks": [
+    {
+      "id": "sample-nb-travel",
+      "name": "旅のノート",
+      "desc": "歩いた街、食べたもの、出会った人たち",
+      "icon": "nb_plane",
+      "count": 42,
+      "countLabel": "42 件",
+      "lastDate": "2026-11-14",
+      "lastDateLabel": "11月14日",
+      "goal": {
+        "period": "week",
+        "label": "今週の目標",
+        "shortLabel": "今週 1 / 3",
+        "current": 1,
+        "target": 3
+      }
+    }
+  ],
   "onThisDay": {
     "days": {
       "2026-11-15": {
         "sameDay": [
           {
             "id": "sample-sea",
-            "label": "3年前の今日"
+            "label": "3年前の今日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "sample-start",
-            "label": "5年前の今日"
+            "label": "5年前の今日",
+            "shortLabel": "5 年前"
           }
         ],
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "3年前の今日"
+            "label": "3年前の今日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "sample-start",
-            "label": "5年前の今日"
+            "label": "5年前の今日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -957,11 +1585,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "2023年11月15日"
+            "label": "2023年11月15日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "sample-start",
-            "label": "2021年11月15日"
+            "label": "2021年11月15日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -970,11 +1600,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "2023年11月15日"
+            "label": "2023年11月15日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "sample-start",
-            "label": "2021年11月15日"
+            "label": "2021年11月15日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -983,11 +1615,13 @@
         "nearby": [
           {
             "id": "sample-sea",
-            "label": "2023年11月15日"
+            "label": "2023年11月15日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "sample-start",
-            "label": "2021年11月15日"
+            "label": "2021年11月15日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -1058,7 +1692,10 @@
       "month": "11月",
       "monthDay": "11月15日",
       "date": "2023年11月15日",
+      "time": "18:30",
+      "weekdayShort": "水",
       "mood": "😊",
+      "moodBand": 3,
       "photo": "sample:sunset"
     },
     "sample-start": {
@@ -1068,7 +1705,9 @@
       "day": 15,
       "month": "11月",
       "monthDay": "11月15日",
-      "date": "2021年11月15日"
+      "date": "2021年11月15日",
+      "time": "9:00",
+      "weekdayShort": "月"
     },
     "sample-run": {
       "title": "朝のランニング",
@@ -1078,7 +1717,10 @@
       "month": "11月",
       "monthDay": "11月15日",
       "date": "2026年11月15日",
-      "mood": "💪",
+      "time": "7:20",
+      "weekdayShort": "日",
+      "mood": "😄",
+      "moodBand": 3,
       "photo": "sample:run"
     },
     "sample-bread": {
@@ -1089,7 +1731,10 @@
       "month": "11月",
       "monthDay": "11月14日",
       "date": "2026年11月14日",
-      "mood": "😋"
+      "time": "19:00",
+      "weekdayShort": "土",
+      "mood": "😊",
+      "moodBand": 3
     },
     "sample-books": {
       "title": "雨の日の本屋",
@@ -1099,6 +1744,9 @@
       "month": "11月",
       "monthDay": "11月11日",
       "date": "2026年11月11日",
+      "time": "16:00",
+      "weekdayShort": "水",
+      "mood": "😌",
       "photo": "sample:books"
     }
   }

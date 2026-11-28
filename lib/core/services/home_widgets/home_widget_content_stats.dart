@@ -9,7 +9,11 @@ class WritingStatsContent extends HomeWidgetContent {
   const WritingStatsContent({
     this.basis = WritingHeatBasis.entries,
     this.showHeatmap = true,
+    this.monthlyGoal = defaultMonthlyGoal,
   });
+
+  static const int defaultMonthlyGoal = 20;
+  static const int maxMonthlyGoal = 100;
 
   static const WritingStatsContent defaults = WritingStatsContent();
 
@@ -18,32 +22,47 @@ class WritingStatsContent extends HomeWidgetContent {
   /// 4×2 与 4×4 显示最近几周的热力图（2×2 放不下，不显示）。
   final bool showHeatmap;
 
-  WritingStatsContent copyWith({WritingHeatBasis? basis, bool? showHeatmap}) =>
-      WritingStatsContent(
-        basis: basis ?? this.basis,
-        showHeatmap: showHeatmap ?? this.showHeatmap,
-      );
+  /// 4×4 尺寸显示的本月篇数目标（波浪进度条）；0 表示关闭。
+  final int monthlyGoal;
+
+  WritingStatsContent copyWith({
+    WritingHeatBasis? basis,
+    bool? showHeatmap,
+    int? monthlyGoal,
+  }) => WritingStatsContent(
+    basis: basis ?? this.basis,
+    showHeatmap: showHeatmap ?? this.showHeatmap,
+    monthlyGoal: (monthlyGoal ?? this.monthlyGoal).clamp(0, maxMonthlyGoal),
+  );
 
   @override
   Map<String, Object?> toJson() => <String, Object?>{
     'basis': basis.name,
     'heatmap': showHeatmap,
+    'goal': monthlyGoal,
   };
 
   static WritingStatsContent _fromJson(Map<Object?, Object?> json) =>
       WritingStatsContent(
         basis: _pick(WritingHeatBasis.values, json['basis'], defaults.basis),
         showHeatmap: _bool(json['heatmap'], defaults.showHeatmap),
+        monthlyGoal: _int(
+          json['goal'],
+          defaults.monthlyGoal,
+          0,
+          maxMonthlyGoal,
+        ),
       );
 
   @override
   bool operator ==(Object other) =>
       other is WritingStatsContent &&
       other.basis == basis &&
-      other.showHeatmap == showHeatmap;
+      other.showHeatmap == showHeatmap &&
+      other.monthlyGoal == monthlyGoal;
 
   @override
-  int get hashCode => Object.hash(basis, showHeatmap);
+  int get hashCode => Object.hash(basis, showHeatmap, monthlyGoal);
 }
 
 /// 照片回忆从哪些日记里取照片。
@@ -58,11 +77,15 @@ enum PhotoMemorySource {
   notebook,
 }
 
+/// 照片回忆的外轮廓形状：[full] 为满幅圆角矩形，其余把照片本身裁成标志形状、无底框。
+enum PhotoMemoryShape { full, clover4, cookie12, cookie9 }
+
 class PhotoMemoriesContent extends HomeWidgetContent {
   const PhotoMemoriesContent({
     this.source = PhotoMemorySource.all,
     this.notebookId,
     this.showDate = true,
+    this.shape = PhotoMemoryShape.full,
   });
 
   static const PhotoMemoriesContent defaults = PhotoMemoriesContent();
@@ -76,14 +99,19 @@ class PhotoMemoriesContent extends HomeWidgetContent {
   /// 照片左下角显示日期（那年今日为“N 年前的今天”）。
   final bool showDate;
 
+  /// 照片轮廓形状（满幅、四叶草、十二瓣饼干、九瓣饼干）。
+  final PhotoMemoryShape shape;
+
   PhotoMemoriesContent copyWith({
     PhotoMemorySource? source,
     String? Function()? notebookId,
     bool? showDate,
+    PhotoMemoryShape? shape,
   }) => PhotoMemoriesContent(
     source: source ?? this.source,
     notebookId: notebookId == null ? this.notebookId : notebookId(),
     showDate: showDate ?? this.showDate,
+    shape: shape ?? this.shape,
   );
 
   @override
@@ -91,6 +119,7 @@ class PhotoMemoriesContent extends HomeWidgetContent {
     'source': source.name,
     'notebook': ?notebookId,
     'date': showDate,
+    'shape': shape.name,
   };
 
   static PhotoMemoriesContent _fromJson(Map<Object?, Object?> json) {
@@ -99,6 +128,7 @@ class PhotoMemoriesContent extends HomeWidgetContent {
       source: _pick(PhotoMemorySource.values, json['source'], defaults.source),
       notebookId: notebook is String && notebook.isNotEmpty ? notebook : null,
       showDate: _bool(json['date'], defaults.showDate),
+      shape: _pick(PhotoMemoryShape.values, json['shape'], defaults.shape),
     );
   }
 
@@ -107,8 +137,9 @@ class PhotoMemoriesContent extends HomeWidgetContent {
       other is PhotoMemoriesContent &&
       other.source == source &&
       other.notebookId == notebookId &&
-      other.showDate == showDate;
+      other.showDate == showDate &&
+      other.shape == shape;
 
   @override
-  int get hashCode => Object.hash(source, notebookId, showDate);
+  int get hashCode => Object.hash(source, notebookId, showDate, shape);
 }

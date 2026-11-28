@@ -21181,7 +21181,7 @@
   "@homeWidgetQuickActions": {
     "description": "Quick capture: the list of actions."
   },
-  "homeWidgetQuickActionsHint": "最大 4 つ。最初のものが目立ちます。",
+  "homeWidgetQuickActionsHint": "最大 5 つ。最初のものが目立ちます。",
   "@homeWidgetQuickActionsHint": {
     "description": "Quick capture: hint under the actions."
   },
@@ -21754,6 +21754,529 @@
   "homeWidgetSampleAnniversary2": "母の誕生日",
   "@homeWidgetSampleAnniversary2": {
     "description": "Sample content in widget previews (launcher widget picker): anniversary name."
+  },
+  "homeWidgetKindGlance": "今日のまとめ",
+  "@homeWidgetKindGlance": {
+    "description": "Widget kind name: daily bento overview."
+  },
+  "homeWidgetKindGlanceDescription": "日付、連続記録、ToDo、今日の気分と思い出をひとまとめに表示。",
+  "@homeWidgetKindGlanceDescription": {
+    "description": "Widget gallery: description of the at-a-glance widget."
+  },
+  "homeWidgetKindWeek": "今週",
+  "@homeWidgetKindWeek": {
+    "description": "Widget kind name: seven-day mood and word bars."
+  },
+  "homeWidgetKindWeekDescription": "1 週間をひと目で。毎日の気分、書いた日、文字数バー。",
+  "@homeWidgetKindWeekDescription": {
+    "description": "Widget gallery: description of the this-week widget."
+  },
+  "homeWidgetKindYearPixels": "気分年暦",
+  "@homeWidgetKindYearPixels": {
+    "description": "Widget kind name: full-year mood pixel grid."
+  },
+  "homeWidgetKindYearPixelsDescription": "1 年 365 日を色のマスで表示。大きいサイズでは 12 か月のミニカレンダーに。",
+  "@homeWidgetKindYearPixelsDescription": {
+    "description": "Widget gallery: description of the year-in-pixels widget."
+  },
+  "homeWidgetKindFocus": "集中",
+  "@homeWidgetKindFocus": {
+    "description": "Widget kind name: focus timer progress."
+  },
+  "homeWidgetKindFocusDescription": "今日の集中時間と目標をリングで表示。タップですぐ開始。",
+  "@homeWidgetKindFocusDescription": {
+    "description": "Widget gallery: description of the focus widget."
+  },
+  "homeWidgetKindNotebook": "ノート",
+  "@homeWidgetKindNotebook": {
+    "description": "Widget kind name: pinned writable notebook."
+  },
+  "homeWidgetKindNotebookDescription": "よく書くノートをホーム画面に。目標の進捗とすぐ書くボタン付き。",
+  "@homeWidgetKindNotebookDescription": {
+    "description": "Widget gallery: description of the notebook widget."
+  },
+  "homeWidgetKindTimeProgress": "時間の進み",
+  "@homeWidgetKindTimeProgress": {
+    "description": "Widget kind name: day, week, month and year progress."
+  },
+  "homeWidgetKindTimeProgressDescription": "今日・今週・今月・今年がどれくらい過ぎたかを波線バーで表示。",
+  "@homeWidgetKindTimeProgressDescription": {
+    "description": "Widget gallery: description of the time progress widget."
+  },
+  "homeWidgetLockedDetail": "タップしてロック解除。記念日・ToDo・統計はそのまま表示されます",
+  "@homeWidgetLockedDetail": {
+    "description": "Wide widget placeholder detail when the app lock is on."
+  },
+  "homeWidgetOpenToSetup": "Jotsy を開いて設定する",
+  "@homeWidgetOpenToSetup": {
+    "description": "Widget placeholder when no snapshot exists yet."
+  },
+  "homeWidgetWeekNumber": "第 {week} 週",
+  "@homeWidgetWeekNumber": {
+    "description": "Widget eyebrow: ISO week number of the year.",
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetWordsShort": "{count} 文字",
+  "@homeWidgetWordsShort": {
+    "description": "Short word count pill on widgets.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetGlanceStreakLabel": "連続記録",
+  "@homeWidgetGlanceStreakLabel": {
+    "description": "At-a-glance widget: streak tile label."
+  },
+  "homeWidgetGlanceTodoLabel": "ToDo",
+  "@homeWidgetGlanceTodoLabel": {
+    "description": "At-a-glance widget: to-do tile label."
+  },
+  "homeWidgetGlanceMoodLabel": "今日の気分",
+  "@homeWidgetGlanceMoodLabel": {
+    "description": "At-a-glance widget: mood strip label."
+  },
+  "homeWidgetGlanceStreakUnit": "日連続",
+  "@homeWidgetGlanceStreakUnit": {
+    "description": "Compact streak unit label on widgets.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetMonthMoodCount": "気分 {count} 回記録",
+  "@homeWidgetMonthMoodCount": {
+    "description": "Mood calendar 4x4 header: how many days have a mood logged this month.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTodosRemaining": "残り {count} 件",
+  "@homeWidgetTodosRemaining": {
+    "description": "To-do widget header: how many open items remain.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTodosCompletedGroup": "完了",
+  "@homeWidgetTodosCompletedGroup": {
+    "description": "To-do widget 4x4 section header for completed items."
+  },
+  "homeWidgetTodosOpenAll": "ToDo を開く",
+  "@homeWidgetTodosOpenAll": {
+    "description": "To-do widget 4x4 button description to open the to-do tab."
+  },
+  "homeWidgetStatsBestLabel": "最長",
+  "@homeWidgetStatsBestLabel": {
+    "description": "Writing stats widget: label above the longest streak."
+  },
+  "homeWidgetStatsStreakHeading": "{count} 日連続",
+  "@homeWidgetStatsStreakHeading": {
+    "description": "Writing stats 4x4 heading for the current streak.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsRecordBeat": "最長 {best} 日・あと {need} 日で更新",
+  "@homeWidgetStatsRecordBeat": {
+    "description": "Writing stats 4x4 subtitle showing longest streak and days needed to beat it.",
+    "placeholders": {
+      "best": {
+        "type": "int"
+      },
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsRecordNew": "最長記録を更新中",
+  "@homeWidgetStatsRecordNew": {
+    "description": "Writing stats 4x4 subtitle when current streak matches or beats the record."
+  },
+  "homeWidgetStatsMonthlyGoal": "今月の目標",
+  "@homeWidgetStatsMonthlyGoal": {
+    "description": "Writing stats widget: monthly entry goal label and studio option."
+  },
+  "homeWidgetStatsMonthlyGoalOff": "オフ",
+  "@homeWidgetStatsMonthlyGoalOff": {
+    "description": "Writing stats studio option: hide the monthly goal bar."
+  },
+  "homeWidgetStatsMonthlyGoalHint": "4×4 サイズで今月の記事数目標を表示します。",
+  "@homeWidgetStatsMonthlyGoalHint": {
+    "description": "Writing stats studio option: hint for monthly goal."
+  },
+  "homeWidgetStatsGoalProgress": "{current} / {goal} 件",
+  "@homeWidgetStatsGoalProgress": {
+    "description": "Writing stats 4x4: monthly goal fraction.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsMonthShort": "今月",
+  "@homeWidgetStatsMonthShort": {
+    "description": "Writing stats 4x2 short label for entries this month."
+  },
+  "homeWidgetStatsMonthWordsShort": "文字数",
+  "@homeWidgetStatsMonthWordsShort": {
+    "description": "Writing stats 4x2 short label for words this month."
+  },
+  "homeWidgetStatsYearShort": "今年",
+  "@homeWidgetStatsYearShort": {
+    "description": "Writing stats 4x2 short label for entries this year."
+  },
+  "homeWidgetStatsHalfYear": "過去半年",
+  "@homeWidgetStatsHalfYear": {
+    "description": "Writing stats 4x4 heatmap section title."
+  },
+  "homeWidgetStatsMonthSummary": "今月 {entries} 件・{words} 文字",
+  "@homeWidgetStatsMonthSummary": {
+    "description": "Writing stats 2x2 footer summarizing entries and words this month.",
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPhotoShape": "形",
+  "@homeWidgetPhotoShape": {
+    "description": "Photo memories option: outline shape."
+  },
+  "homeWidgetPhotoShapeFull": "フル",
+  "@homeWidgetPhotoShapeFull": {
+    "description": "Photo memories shape: full-bleed rounded rectangle."
+  },
+  "homeWidgetPhotoShapeClover": "クローバー",
+  "@homeWidgetPhotoShapeClover": {
+    "description": "Photo memories shape: four-leaf clover."
+  },
+  "homeWidgetPhotoShapeCookie12": "12弁クッキー",
+  "@homeWidgetPhotoShapeCookie12": {
+    "description": "Photo memories shape: 12-sided scalloped cookie."
+  },
+  "homeWidgetPhotoShapeCookie9": "9弁クッキー",
+  "@homeWidgetPhotoShapeCookie9": {
+    "description": "Photo memories shape: 9-sided scalloped cookie."
+  },
+  "homeWidgetYearPixelsTitle": "{year} 気分年暦",
+  "@homeWidgetYearPixelsTitle": {
+    "description": "Year in pixels widget title.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetYearPixelsSad": "つらい",
+  "@homeWidgetYearPixelsSad": {
+    "description": "Year in pixels legend: low mood end."
+  },
+  "homeWidgetYearPixelsHappy": "最高",
+  "@homeWidgetYearPixelsHappy": {
+    "description": "Year in pixels legend: great mood end."
+  },
+  "homeWidgetYearPixelsLogged": "{count} 日記録",
+  "@homeWidgetYearPixelsLogged": {
+    "description": "Year in pixels 4x4 footer: how many days have a mood logged.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetYearPixelsHappyShare": "良い日 {percent}",
+  "@homeWidgetYearPixelsHappyShare": {
+    "description": "Year in pixels 4x4 footer: share of good and great days.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetYearPixelsShowLegend": "凡例を表示",
+  "@homeWidgetYearPixelsShowLegend": {
+    "description": "Year in pixels option: show the 5-color legend."
+  },
+  "homeWidgetYearPixelsShowSummary": "集計を表示",
+  "@homeWidgetYearPixelsShowSummary": {
+    "description": "Year in pixels option: show the summary line on 4x4."
+  },
+  "homeWidgetFocusTitle": "今日の集中",
+  "@homeWidgetFocusTitle": {
+    "description": "Focus widget title."
+  },
+  "homeWidgetFocusStart": "集中を開始",
+  "@homeWidgetFocusStart": {
+    "description": "Focus widget button: start a focus session."
+  },
+  "homeWidgetFocusStartShort": "開始",
+  "@homeWidgetFocusStartShort": {
+    "description": "Focus widget 4x1 compact start button."
+  },
+  "homeWidgetFocusMinutesUnit": "分",
+  "@homeWidgetFocusMinutesUnit": {
+    "description": "Focus widget: minutes unit label inside the ring."
+  },
+  "homeWidgetFocusMinutesShort": "{count} 分",
+  "@homeWidgetFocusMinutesShort": {
+    "description": "Focus widget session duration in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusSummary": "今日 {minutes} 分集中",
+  "@homeWidgetFocusSummary": {
+    "description": "Focus widget 4x1 headline.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusGoalRounds": "目標 {goal}・{rounds} 回完了",
+  "@homeWidgetFocusGoalRounds": {
+    "description": "Focus widget 4x1 subtitle with daily goal and completed rounds.",
+    "placeholders": {
+      "goal": {
+        "type": "int"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRounds": "{count} 回",
+  "@homeWidgetFocusRounds": {
+    "description": "Focus widget 4x2 badge for completed rounds today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusEmpty": "今日の集中記録はありません",
+  "@homeWidgetFocusEmpty": {
+    "description": "Focus widget 4x2 empty session list placeholder."
+  },
+  "homeWidgetFocusDailyGoal": "1 日の目標",
+  "@homeWidgetFocusDailyGoal": {
+    "description": "Focus widget option: daily focus goal in minutes."
+  },
+  "homeWidgetFocusShowSessions": "今日のセッションを表示",
+  "@homeWidgetFocusShowSessions": {
+    "description": "Focus widget option: list today's completed focus sessions on 4x2."
+  },
+  "homeWidgetFocusUntitled": "自由集中",
+  "@homeWidgetFocusUntitled": {
+    "description": "Focus widget: label for a focus session not linked to a to-do."
+  },
+  "homeWidgetNotebookEmpty": "書き込めるノートがありません",
+  "@homeWidgetNotebookEmpty": {
+    "description": "Notebook widget empty state."
+  },
+  "homeWidgetNotebookGoalDay": "今日の目標",
+  "@homeWidgetNotebookGoalDay": {
+    "description": "Notebook widget: daily writing goal label."
+  },
+  "homeWidgetNotebookGoalWeek": "今週の目標",
+  "@homeWidgetNotebookGoalWeek": {
+    "description": "Notebook widget: weekly writing goal label."
+  },
+  "homeWidgetNotebookGoalMonth": "今月の目標",
+  "@homeWidgetNotebookGoalMonth": {
+    "description": "Notebook widget: monthly writing goal label."
+  },
+  "homeWidgetNotebookGoalShortDay": "今日 {current} / {target}",
+  "@homeWidgetNotebookGoalShortDay": {
+    "description": "Notebook widget 2x2: daily goal progress.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookGoalShortWeek": "今週 {current} / {target}",
+  "@homeWidgetNotebookGoalShortWeek": {
+    "description": "Notebook widget 2x2: weekly goal progress.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookGoalShortMonth": "今月 {current} / {target}",
+  "@homeWidgetNotebookGoalShortMonth": {
+    "description": "Notebook widget 2x2: monthly goal progress.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookCount": "{count} 件",
+  "@homeWidgetNotebookCount": {
+    "description": "Notebook widget: total entry count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookUpdated": "{date}更新",
+  "@homeWidgetNotebookUpdated": {
+    "description": "Notebook widget 4x2: when the notebook was last updated.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetNotebookLastDate": "前回 {date}",
+  "@homeWidgetNotebookLastDate": {
+    "description": "Notebook widget 2x2: last entry date when no goal is set.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetNotebookShowGoal": "執筆目標を表示",
+  "@homeWidgetNotebookShowGoal": {
+    "description": "Notebook widget option: show writing goal progress."
+  },
+  "homeWidgetNotebookShowDesc": "説明を表示",
+  "@homeWidgetNotebookShowDesc": {
+    "description": "Notebook widget option: show notebook description on 4x2."
+  },
+  "homeWidgetNotebookPick": "ノート",
+  "@homeWidgetNotebookPick": {
+    "description": "Notebook widget option: which notebook to display."
+  },
+  "homeWidgetNotebookPickAuto": "最初のノート",
+  "@homeWidgetNotebookPickAuto": {
+    "description": "Notebook widget option: follow the first writable notebook."
+  },
+  "homeWidgetTimePeriod": "小さいサイズで表示",
+  "@homeWidgetTimePeriod": {
+    "description": "Time progress widget option: which period to show on 2x2 and 4x1."
+  },
+  "homeWidgetTimeDay": "今日",
+  "@homeWidgetTimeDay": {
+    "description": "Time progress widget: today row label."
+  },
+  "homeWidgetTimeWeek": "今週",
+  "@homeWidgetTimeWeek": {
+    "description": "Time progress widget: this week row label."
+  },
+  "homeWidgetTimeMonth": "今月",
+  "@homeWidgetTimeMonth": {
+    "description": "Time progress widget: this month row label."
+  },
+  "homeWidgetTimeYear": "今年",
+  "@homeWidgetTimeYear": {
+    "description": "Time progress widget: this year row label."
+  },
+  "homeWidgetTimePassed": "経過",
+  "@homeWidgetTimePassed": {
+    "description": "Time progress widget 2x2 subtitle."
+  },
+  "homeWidgetTimePassedLabel": "{period} 経過",
+  "@homeWidgetTimePassedLabel": {
+    "description": "Time progress widget 4x1 title.",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetTimeDaysLeft": "残り {count} 日",
+  "@homeWidgetTimeDaysLeft": {
+    "description": "Time progress widget: remaining days in the period.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTimeHoursLeft": "残り {count} 時間",
+  "@homeWidgetTimeHoursLeft": {
+    "description": "Time progress widget: remaining hours in today.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetGlanceShowStreak": "連続記録",
+  "@homeWidgetGlanceShowStreak": {
+    "description": "At-a-glance widget option: show writing streak tile."
+  },
+  "homeWidgetGlanceShowAnniversary": "次の記念日",
+  "@homeWidgetGlanceShowAnniversary": {
+    "description": "At-a-glance widget option: show next anniversary on 4x4."
+  },
+  "homeWidgetGlanceShowOnThisDay": "過去の今日",
+  "@homeWidgetGlanceShowOnThisDay": {
+    "description": "At-a-glance widget option: show on-this-day memory on 4x4."
+  },
+  "homeWidgetWeekShowWords": "文字数バー",
+  "@homeWidgetWeekShowWords": {
+    "description": "This-week widget option: show vertical word count bars on 4x2."
+  },
+  "homeWidgetYearsAgoShort": "{years} 年前",
+  "@homeWidgetYearsAgoShort": {
+    "description": "On-this-day 2x2 compact pill: N years ago.",
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleNotebookName": "旅のノート",
+  "@homeWidgetSampleNotebookName": {
+    "description": "Sample content in widget previews: notebook name."
+  },
+  "homeWidgetSampleNotebookDesc": "歩いた街、食べたもの、出会った人たち",
+  "@homeWidgetSampleNotebookDesc": {
+    "description": "Sample content in widget previews: notebook description."
+  },
+  "homeWidgetSampleFocus1": "週報を書く",
+  "@homeWidgetSampleFocus1": {
+    "description": "Sample content in widget previews: focus session title."
+  },
+  "homeWidgetSampleFocus2": "読書",
+  "@homeWidgetSampleFocus2": {
+    "description": "Sample content in widget previews: focus session title."
   },
   "mindMapRootPlaceholder": "中心トピック",
   "@mindMapRootPlaceholder": {

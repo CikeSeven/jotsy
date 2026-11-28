@@ -20,4 +20,16 @@
     <string name="widget_writing_stats_description">連続記録の日数、今月と今年の記録、最近数週間のヒートマップ。</string>
     <string name="widget_photo_memories_name">写真の思い出</string>
     <string name="widget_photo_memories_description">日記の写真を毎日1枚。</string>
+    <string name="widget_glance_name">今日のまとめ</string>
+    <string name="widget_glance_description">日付、連続記録、ToDo、今日の気分と思い出をひとまとめに表示。</string>
+    <string name="widget_week_name">今週</string>
+    <string name="widget_week_description">1 週間をひと目で。毎日の気分、書いた日、文字数バー。</string>
+    <string name="widget_year_pixels_name">気分年暦</string>
+    <string name="widget_year_pixels_description">1 年 365 日を色のマスで表示。大きいサイズでは 12 か月のミニカレンダーに。</string>
+    <string name="widget_focus_name">集中</string>
+    <string name="widget_focus_description">今日の集中時間と目標をリングで表示。タップですぐ開始。</string>
+    <string name="widget_notebook_name">ノート</string>
+    <string name="widget_notebook_description">よく書くノートをホーム画面に。目標の進捗とすぐ書くボタン付き。</string>
+    <string name="widget_time_progress_name">時間の進み</string>
+    <string name="widget_time_progress_description">今日・今週・今月・今年がどれくらい過ぎたかを波線バーで表示。</string>
 </resources>

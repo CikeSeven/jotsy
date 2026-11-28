@@ -157,6 +157,7 @@ class HomeWidgetSyncController {
             database.dayMoods,
             database.todoLists,
             database.todos,
+            database.todoFocusSessions,
           ]),
         )
         .listen((_) => schedule());

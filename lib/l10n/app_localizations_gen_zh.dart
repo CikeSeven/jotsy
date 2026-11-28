@@ -16100,7 +16100,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetQuickActions => '动作';
 
   @override
-  String get homeWidgetQuickActionsHint => '最多 4 个，第一个最醒目。';
+  String get homeWidgetQuickActionsHint => '最多 5 个，第一个最醒目。';
 
   @override
   String get homeWidgetQuickActionWrite => '写日记';
@@ -16521,6 +16521,342 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetSampleAnniversary2 => '妈妈生日';
+
+  @override
+  String get homeWidgetKindGlance => '今日速览';
+
+  @override
+  String get homeWidgetKindGlanceDescription =>
+      '把日期、连续记录、待办进度、今天心情（大尺寸再加纪念日与那年今日）拼成一张。';
+
+  @override
+  String get homeWidgetKindWeek => '本周';
+
+  @override
+  String get homeWidgetKindWeekDescription => '一周七天一眼看完：每天的心情、哪天写了日记、写了多少字。';
+
+  @override
+  String get homeWidgetKindYearPixels => '心情年历';
+
+  @override
+  String get homeWidgetKindYearPixelsDescription =>
+      '一年 365 个小格，每格是那天的心情；大尺寸展开成十二个小月历。';
+
+  @override
+  String get homeWidgetKindFocus => '专注';
+
+  @override
+  String get homeWidgetKindFocusDescription =>
+      '今天专注了多少分钟，用波浪环对比每日目标；一点就开始一轮专注。';
+
+  @override
+  String get homeWidgetKindNotebook => '日记本';
+
+  @override
+  String get homeWidgetKindNotebookDescription =>
+      '把常写的日记本放在桌面上，看写作目标进度，直接在这本里写一篇。';
+
+  @override
+  String get homeWidgetKindTimeProgress => '时光进度';
+
+  @override
+  String get homeWidgetKindTimeProgressDescription =>
+      '今天、本周、本月、今年分别过去了多少，用四条波浪线并排。';
+
+  @override
+  String get homeWidgetLockedDetail => '点按解锁后查看；纪念日、待办、统计不受影响';
+
+  @override
+  String get homeWidgetOpenToSetup => '打开 Jotsy 完成设置';
+
+  @override
+  String homeWidgetWeekNumber(int week) {
+    return '第 $week 周';
+  }
+
+  @override
+  String homeWidgetWordsShort(int count) {
+    return '$count 字';
+  }
+
+  @override
+  String get homeWidgetGlanceStreakLabel => '连续记录';
+
+  @override
+  String get homeWidgetGlanceTodoLabel => '待办';
+
+  @override
+  String get homeWidgetGlanceMoodLabel => '今天心情';
+
+  @override
+  String homeWidgetGlanceStreakUnit(int count) {
+    return '天连续';
+  }
+
+  @override
+  String homeWidgetMonthMoodCount(int count) {
+    return '记了 $count 次心情';
+  }
+
+  @override
+  String homeWidgetTodosRemaining(int count) {
+    return '还剩 $count 项';
+  }
+
+  @override
+  String get homeWidgetTodosCompletedGroup => '已完成';
+
+  @override
+  String get homeWidgetTodosOpenAll => '打开待办';
+
+  @override
+  String get homeWidgetStatsBestLabel => '最长';
+
+  @override
+  String homeWidgetStatsStreakHeading(int count) {
+    return '连续 $count 天';
+  }
+
+  @override
+  String homeWidgetStatsRecordBeat(int best, int need) {
+    return '最长 $best 天，再写 $need 天破纪录';
+  }
+
+  @override
+  String get homeWidgetStatsRecordNew => '已刷新最长记录';
+
+  @override
+  String get homeWidgetStatsMonthlyGoal => '本月目标';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalOff => '不显示';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalHint => '4×4 尺寸显示本月篇数目标的波浪进度。';
+
+  @override
+  String homeWidgetStatsGoalProgress(int current, int goal) {
+    return '$current / $goal 篇';
+  }
+
+  @override
+  String get homeWidgetStatsMonthShort => '本月篇';
+
+  @override
+  String get homeWidgetStatsMonthWordsShort => '本月字';
+
+  @override
+  String get homeWidgetStatsYearShort => '今年篇';
+
+  @override
+  String get homeWidgetStatsHalfYear => '近半年';
+
+  @override
+  String homeWidgetStatsMonthSummary(String entries, String words) {
+    return '本月 $entries 篇 · $words 字';
+  }
+
+  @override
+  String get homeWidgetPhotoShape => '形状';
+
+  @override
+  String get homeWidgetPhotoShapeFull => '满幅';
+
+  @override
+  String get homeWidgetPhotoShapeClover => '四叶草';
+
+  @override
+  String get homeWidgetPhotoShapeCookie12 => '十二瓣饼干';
+
+  @override
+  String get homeWidgetPhotoShapeCookie9 => '九瓣饼干';
+
+  @override
+  String homeWidgetYearPixelsTitle(String year) {
+    return '$year 心情年历';
+  }
+
+  @override
+  String get homeWidgetYearPixelsSad => '难过';
+
+  @override
+  String get homeWidgetYearPixelsHappy => '开心';
+
+  @override
+  String homeWidgetYearPixelsLogged(int count) {
+    return '记了 $count 天';
+  }
+
+  @override
+  String homeWidgetYearPixelsHappyShare(String percent) {
+    return '开心的日子占 $percent';
+  }
+
+  @override
+  String get homeWidgetYearPixelsShowLegend => '显示图例';
+
+  @override
+  String get homeWidgetYearPixelsShowSummary => '显示统计';
+
+  @override
+  String get homeWidgetFocusTitle => '今日专注';
+
+  @override
+  String get homeWidgetFocusStart => '开始专注';
+
+  @override
+  String get homeWidgetFocusStartShort => '开始';
+
+  @override
+  String get homeWidgetFocusMinutesUnit => '分钟';
+
+  @override
+  String homeWidgetFocusMinutesShort(int count) {
+    return '$count 分';
+  }
+
+  @override
+  String homeWidgetFocusSummary(int minutes) {
+    return '今日专注 $minutes 分钟';
+  }
+
+  @override
+  String homeWidgetFocusGoalRounds(int goal, int rounds) {
+    return '目标 $goal · 已完成 $rounds 轮';
+  }
+
+  @override
+  String homeWidgetFocusRounds(int count) {
+    return '$count 轮';
+  }
+
+  @override
+  String get homeWidgetFocusEmpty => '今天还没有专注记录';
+
+  @override
+  String get homeWidgetFocusDailyGoal => '每日目标';
+
+  @override
+  String get homeWidgetFocusShowSessions => '显示今天的专注记录';
+
+  @override
+  String get homeWidgetFocusUntitled => '自由专注';
+
+  @override
+  String get homeWidgetNotebookEmpty => '还没有可写的日记本';
+
+  @override
+  String get homeWidgetNotebookGoalDay => '今日目标';
+
+  @override
+  String get homeWidgetNotebookGoalWeek => '本周目标';
+
+  @override
+  String get homeWidgetNotebookGoalMonth => '本月目标';
+
+  @override
+  String homeWidgetNotebookGoalShortDay(int current, int target) {
+    return '今日 $current / $target 篇';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortWeek(int current, int target) {
+    return '本周 $current / $target 篇';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortMonth(int current, int target) {
+    return '本月 $current / $target 篇';
+  }
+
+  @override
+  String homeWidgetNotebookCount(int count) {
+    return '共 $count 篇';
+  }
+
+  @override
+  String homeWidgetNotebookUpdated(String date) {
+    return '$date更新';
+  }
+
+  @override
+  String homeWidgetNotebookLastDate(String date) {
+    return '上次 $date';
+  }
+
+  @override
+  String get homeWidgetNotebookShowGoal => '显示写作目标';
+
+  @override
+  String get homeWidgetNotebookShowDesc => '显示简介';
+
+  @override
+  String get homeWidgetNotebookPick => '选择日记本';
+
+  @override
+  String get homeWidgetNotebookPickAuto => '第一个日记本';
+
+  @override
+  String get homeWidgetTimePeriod => '小尺寸显示';
+
+  @override
+  String get homeWidgetTimeDay => '今天';
+
+  @override
+  String get homeWidgetTimeWeek => '本周';
+
+  @override
+  String get homeWidgetTimeMonth => '本月';
+
+  @override
+  String get homeWidgetTimeYear => '今年';
+
+  @override
+  String get homeWidgetTimePassed => '已过去';
+
+  @override
+  String homeWidgetTimePassedLabel(String period) {
+    return '$period 已过去';
+  }
+
+  @override
+  String homeWidgetTimeDaysLeft(int count) {
+    return '还剩 $count 天';
+  }
+
+  @override
+  String homeWidgetTimeHoursLeft(int count) {
+    return '还剩 $count 小时';
+  }
+
+  @override
+  String get homeWidgetGlanceShowStreak => '连续记录';
+
+  @override
+  String get homeWidgetGlanceShowAnniversary => '最近纪念日';
+
+  @override
+  String get homeWidgetGlanceShowOnThisDay => '那年今日';
+
+  @override
+  String get homeWidgetWeekShowWords => '每日字数柱';
+
+  @override
+  String homeWidgetYearsAgoShort(int years) {
+    return '$years 年前';
+  }
+
+  @override
+  String get homeWidgetSampleNotebookName => '旅行手记';
+
+  @override
+  String get homeWidgetSampleNotebookDesc => '走过的城市、吃过的东西、路上的人';
+
+  @override
+  String get homeWidgetSampleFocus1 => '写周报';
+
+  @override
+  String get homeWidgetSampleFocus2 => '读书';
 
   @override
   String get mindMapRootPlaceholder => '中心主题';

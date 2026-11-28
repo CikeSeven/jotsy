@@ -204,5 +204,11 @@ void main() {
       homeWidgetRedrawTimes(HomeWidgetKind.today, now),
       hasLength(kHomeWidgetDayHorizon),
     );
+    final progressTimes = homeWidgetRedrawTimes(
+      HomeWidgetKind.timeProgress,
+      now,
+    );
+    expect(progressTimes, contains(DateTime(2026, 11, 15, 10, 0, 5)));
+    expect(progressTimes, contains(DateTime(2026, 11, 16, 0, 0, 5)));
   });
 }

@@ -1,6 +1,10 @@
 package com.jotsy.diary.widgets
 
 import android.content.SharedPreferences
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.json.JSONObject
 
 /**
@@ -18,6 +22,17 @@ class WidgetSnapshot private constructor(private val root: JSONObject, val isEmp
   /** 写入时刻（毫秒）；比它新的乐观更新（[WidgetOverlay]）才覆盖快照里的值。 */
   val builtAt: Long = root.optLong("builtAt", 0L)
 
+  /** 快照生成时的本地时间；无 `builtAt`（示例与测试快照）时取 `today.days` 首日对齐预览日期。 */
+  fun builtAtDateTime(): LocalDateTime? {
+    if (builtAt > 0L) {
+      return Instant.ofEpochMilli(builtAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }
+    val days = root.optJSONObject("today")?.optJSONObject("days")
+    val firstDay = days?.keys()?.asSequence()?.firstOrNull()
+      ?: root.optJSONObject("focus")?.optString("date")?.ifEmpty { null }
+    return firstDay?.let { runCatching { LocalDate.parse(it).atTime(10, 0) }.getOrNull() }
+  }
+
   private val palettes: JSONObject? = root.optJSONObject("palettes")
   private val strings: JSONObject? = root.optJSONObject("strings")
   private val icons: JSONObject? = root.optJSONObject("icons")
@@ -27,6 +42,19 @@ class WidgetSnapshot private constructor(private val root: JSONObject, val isEmp
   /** 文案；快照里没有时用 [fallback]（通常是 Android 资源里的兜底文案）。 */
   fun string(key: String, fallback: String = ""): String =
     strings?.optString(key)?.ifEmpty { null } ?: fallback
+
+  /** 带占位符（`%s` 或 `%1$s` / `%2$s`）的文案。 */
+  fun format(key: String, vararg args: Any): String {
+    var result = string(key)
+    if (result.isEmpty()) return args.joinToString(" ")
+    if (args.size == 1 && result.contains("%s")) {
+      return result.replace("%s", args[0].toString())
+    }
+    args.forEachIndexed { index, arg ->
+      result = result.replace("%${index + 1}\$s", arg.toString())
+    }
+    return result
+  }
 
   /**
    * 带数量的文案：按界面语言的复数规则给 [count] 挑类别（`android.icu.text.PluralRules`），

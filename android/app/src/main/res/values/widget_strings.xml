@@ -22,4 +22,16 @@
     <string name="widget_writing_stats_description">Your writing streak, this month and this year, with a heatmap of recent weeks.</string>
     <string name="widget_photo_memories_name">Photo memories</string>
     <string name="widget_photo_memories_description">A photo from your entries, a new one every day.</string>
+    <string name="widget_glance_name">At a glance</string>
+    <string name="widget_glance_description">Today\'s date, streak, to-dos, mood and memories in one bento card.</string>
+    <string name="widget_week_name">This week</string>
+    <string name="widget_week_description">Seven days at a glance: daily mood, written days and word bars.</string>
+    <string name="widget_year_pixels_name">Year in pixels</string>
+    <string name="widget_year_pixels_description">Every day of the year as a colored mood pixel, or twelve mini calendars.</string>
+    <string name="widget_focus_name">Focus</string>
+    <string name="widget_focus_description">Today\'s focus minutes against your daily goal, with one-tap start.</string>
+    <string name="widget_notebook_name">Notebook</string>
+    <string name="widget_notebook_description">A notebook cover on your home screen, with goal progress and quick write.</string>
+    <string name="widget_time_progress_name">Time progress</string>
+    <string name="widget_time_progress_description">How much of today, this week, this month and this year has passed.</string>
 </resources>

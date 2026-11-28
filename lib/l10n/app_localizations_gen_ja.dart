@@ -16365,7 +16365,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetQuickActions => 'アクション';
 
   @override
-  String get homeWidgetQuickActionsHint => '最大 4 つ。最初のものが目立ちます。';
+  String get homeWidgetQuickActionsHint => '最大 5 つ。最初のものが目立ちます。';
 
   @override
   String get homeWidgetQuickActionWrite => '日記を書く';
@@ -16792,6 +16792,341 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeWidgetSampleAnniversary2 => '母の誕生日';
+
+  @override
+  String get homeWidgetKindGlance => '今日のまとめ';
+
+  @override
+  String get homeWidgetKindGlanceDescription =>
+      '日付、連続記録、ToDo、今日の気分と思い出をひとまとめに表示。';
+
+  @override
+  String get homeWidgetKindWeek => '今週';
+
+  @override
+  String get homeWidgetKindWeekDescription => '1 週間をひと目で。毎日の気分、書いた日、文字数バー。';
+
+  @override
+  String get homeWidgetKindYearPixels => '気分年暦';
+
+  @override
+  String get homeWidgetKindYearPixelsDescription =>
+      '1 年 365 日を色のマスで表示。大きいサイズでは 12 か月のミニカレンダーに。';
+
+  @override
+  String get homeWidgetKindFocus => '集中';
+
+  @override
+  String get homeWidgetKindFocusDescription => '今日の集中時間と目標をリングで表示。タップですぐ開始。';
+
+  @override
+  String get homeWidgetKindNotebook => 'ノート';
+
+  @override
+  String get homeWidgetKindNotebookDescription =>
+      'よく書くノートをホーム画面に。目標の進捗とすぐ書くボタン付き。';
+
+  @override
+  String get homeWidgetKindTimeProgress => '時間の進み';
+
+  @override
+  String get homeWidgetKindTimeProgressDescription =>
+      '今日・今週・今月・今年がどれくらい過ぎたかを波線バーで表示。';
+
+  @override
+  String get homeWidgetLockedDetail => 'タップしてロック解除。記念日・ToDo・統計はそのまま表示されます';
+
+  @override
+  String get homeWidgetOpenToSetup => 'Jotsy を開いて設定する';
+
+  @override
+  String homeWidgetWeekNumber(int week) {
+    return '第 $week 週';
+  }
+
+  @override
+  String homeWidgetWordsShort(int count) {
+    return '$count 文字';
+  }
+
+  @override
+  String get homeWidgetGlanceStreakLabel => '連続記録';
+
+  @override
+  String get homeWidgetGlanceTodoLabel => 'ToDo';
+
+  @override
+  String get homeWidgetGlanceMoodLabel => '今日の気分';
+
+  @override
+  String homeWidgetGlanceStreakUnit(int count) {
+    return '日連続';
+  }
+
+  @override
+  String homeWidgetMonthMoodCount(int count) {
+    return '気分 $count 回記録';
+  }
+
+  @override
+  String homeWidgetTodosRemaining(int count) {
+    return '残り $count 件';
+  }
+
+  @override
+  String get homeWidgetTodosCompletedGroup => '完了';
+
+  @override
+  String get homeWidgetTodosOpenAll => 'ToDo を開く';
+
+  @override
+  String get homeWidgetStatsBestLabel => '最長';
+
+  @override
+  String homeWidgetStatsStreakHeading(int count) {
+    return '$count 日連続';
+  }
+
+  @override
+  String homeWidgetStatsRecordBeat(int best, int need) {
+    return '最長 $best 日・あと $need 日で更新';
+  }
+
+  @override
+  String get homeWidgetStatsRecordNew => '最長記録を更新中';
+
+  @override
+  String get homeWidgetStatsMonthlyGoal => '今月の目標';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalOff => 'オフ';
+
+  @override
+  String get homeWidgetStatsMonthlyGoalHint => '4×4 サイズで今月の記事数目標を表示します。';
+
+  @override
+  String homeWidgetStatsGoalProgress(int current, int goal) {
+    return '$current / $goal 件';
+  }
+
+  @override
+  String get homeWidgetStatsMonthShort => '今月';
+
+  @override
+  String get homeWidgetStatsMonthWordsShort => '文字数';
+
+  @override
+  String get homeWidgetStatsYearShort => '今年';
+
+  @override
+  String get homeWidgetStatsHalfYear => '過去半年';
+
+  @override
+  String homeWidgetStatsMonthSummary(String entries, String words) {
+    return '今月 $entries 件・$words 文字';
+  }
+
+  @override
+  String get homeWidgetPhotoShape => '形';
+
+  @override
+  String get homeWidgetPhotoShapeFull => 'フル';
+
+  @override
+  String get homeWidgetPhotoShapeClover => 'クローバー';
+
+  @override
+  String get homeWidgetPhotoShapeCookie12 => '12弁クッキー';
+
+  @override
+  String get homeWidgetPhotoShapeCookie9 => '9弁クッキー';
+
+  @override
+  String homeWidgetYearPixelsTitle(String year) {
+    return '$year 気分年暦';
+  }
+
+  @override
+  String get homeWidgetYearPixelsSad => 'つらい';
+
+  @override
+  String get homeWidgetYearPixelsHappy => '最高';
+
+  @override
+  String homeWidgetYearPixelsLogged(int count) {
+    return '$count 日記録';
+  }
+
+  @override
+  String homeWidgetYearPixelsHappyShare(String percent) {
+    return '良い日 $percent';
+  }
+
+  @override
+  String get homeWidgetYearPixelsShowLegend => '凡例を表示';
+
+  @override
+  String get homeWidgetYearPixelsShowSummary => '集計を表示';
+
+  @override
+  String get homeWidgetFocusTitle => '今日の集中';
+
+  @override
+  String get homeWidgetFocusStart => '集中を開始';
+
+  @override
+  String get homeWidgetFocusStartShort => '開始';
+
+  @override
+  String get homeWidgetFocusMinutesUnit => '分';
+
+  @override
+  String homeWidgetFocusMinutesShort(int count) {
+    return '$count 分';
+  }
+
+  @override
+  String homeWidgetFocusSummary(int minutes) {
+    return '今日 $minutes 分集中';
+  }
+
+  @override
+  String homeWidgetFocusGoalRounds(int goal, int rounds) {
+    return '目標 $goal・$rounds 回完了';
+  }
+
+  @override
+  String homeWidgetFocusRounds(int count) {
+    return '$count 回';
+  }
+
+  @override
+  String get homeWidgetFocusEmpty => '今日の集中記録はありません';
+
+  @override
+  String get homeWidgetFocusDailyGoal => '1 日の目標';
+
+  @override
+  String get homeWidgetFocusShowSessions => '今日のセッションを表示';
+
+  @override
+  String get homeWidgetFocusUntitled => '自由集中';
+
+  @override
+  String get homeWidgetNotebookEmpty => '書き込めるノートがありません';
+
+  @override
+  String get homeWidgetNotebookGoalDay => '今日の目標';
+
+  @override
+  String get homeWidgetNotebookGoalWeek => '今週の目標';
+
+  @override
+  String get homeWidgetNotebookGoalMonth => '今月の目標';
+
+  @override
+  String homeWidgetNotebookGoalShortDay(int current, int target) {
+    return '今日 $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortWeek(int current, int target) {
+    return '今週 $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookGoalShortMonth(int current, int target) {
+    return '今月 $current / $target';
+  }
+
+  @override
+  String homeWidgetNotebookCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String homeWidgetNotebookUpdated(String date) {
+    return '$date更新';
+  }
+
+  @override
+  String homeWidgetNotebookLastDate(String date) {
+    return '前回 $date';
+  }
+
+  @override
+  String get homeWidgetNotebookShowGoal => '執筆目標を表示';
+
+  @override
+  String get homeWidgetNotebookShowDesc => '説明を表示';
+
+  @override
+  String get homeWidgetNotebookPick => 'ノート';
+
+  @override
+  String get homeWidgetNotebookPickAuto => '最初のノート';
+
+  @override
+  String get homeWidgetTimePeriod => '小さいサイズで表示';
+
+  @override
+  String get homeWidgetTimeDay => '今日';
+
+  @override
+  String get homeWidgetTimeWeek => '今週';
+
+  @override
+  String get homeWidgetTimeMonth => '今月';
+
+  @override
+  String get homeWidgetTimeYear => '今年';
+
+  @override
+  String get homeWidgetTimePassed => '経過';
+
+  @override
+  String homeWidgetTimePassedLabel(String period) {
+    return '$period 経過';
+  }
+
+  @override
+  String homeWidgetTimeDaysLeft(int count) {
+    return '残り $count 日';
+  }
+
+  @override
+  String homeWidgetTimeHoursLeft(int count) {
+    return '残り $count 時間';
+  }
+
+  @override
+  String get homeWidgetGlanceShowStreak => '連続記録';
+
+  @override
+  String get homeWidgetGlanceShowAnniversary => '次の記念日';
+
+  @override
+  String get homeWidgetGlanceShowOnThisDay => '過去の今日';
+
+  @override
+  String get homeWidgetWeekShowWords => '文字数バー';
+
+  @override
+  String homeWidgetYearsAgoShort(int years) {
+    return '$years 年前';
+  }
+
+  @override
+  String get homeWidgetSampleNotebookName => '旅のノート';
+
+  @override
+  String get homeWidgetSampleNotebookDesc => '歩いた街、食べたもの、出会った人たち';
+
+  @override
+  String get homeWidgetSampleFocus1 => '週報を書く';
+
+  @override
+  String get homeWidgetSampleFocus2 => '読書';
 
   @override
   String get mindMapRootPlaceholder => '中心トピック';

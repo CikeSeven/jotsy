@@ -27,8 +27,7 @@ class WidgetPalettePair(val light: Map<String, Int>, val dark: Map<String, Int>)
     }
 
     /**
-     * 快照还没到时的兜底：应用默认主题色（海盐蓝）的几个关键色槽，与启动画面同一套
-     * （values/colors.xml 的 launch_*）。
+     * 快照还没到时的兜底：应用默认主题色（海盐蓝）的完整 Material 3 色槽，与启动画面同一套。
      */
     val FALLBACK =
       WidgetPalettePair(
@@ -38,12 +37,27 @@ class WidgetPalettePair(val light: Map<String, Int>, val dark: Map<String, Int>)
             "onPrimary" to 0xFFFFFFFF.toInt(),
             "primaryContainer" to 0xFFC3E8FF.toInt(),
             "onPrimaryContainer" to 0xFF001E2C.toInt(),
-            "surfaceContainerLowest" to 0xFFFFFFFF.toInt(),
-            "surfaceContainerHigh" to 0xFFE5E9ED.toInt(),
-            "surfaceContainerHighest" to 0xFFDEE3E7.toInt(),
+            "secondary" to 0xFF4E616D.toInt(),
+            "onSecondary" to 0xFFFFFFFF.toInt(),
+            "secondaryContainer" to 0xFFD1E5F4.toInt(),
+            "onSecondaryContainer" to 0xFF0A1E28.toInt(),
+            "tertiary" to 0xFF605A7D.toInt(),
+            "onTertiary" to 0xFFFFFFFF.toInt(),
+            "tertiaryContainer" to 0xFFE6DEFF.toInt(),
+            "onTertiaryContainer" to 0xFF1C1736.toInt(),
+            "error" to 0xFFBA1A1A.toInt(),
+            "errorContainer" to 0xFFFFDAD6.toInt(),
+            "onErrorContainer" to 0xFF410002.toInt(),
+            "surface" to 0xFFF6FAFE.toInt(),
             "onSurface" to 0xFF171C1F.toInt(),
             "onSurfaceVariant" to 0xFF41484D.toInt(),
-            "error" to 0xFFB3261E.toInt(),
+            "surfaceContainerLowest" to 0xFFFFFFFF.toInt(),
+            "surfaceContainerLow" to 0xFFF0F4F8.toInt(),
+            "surfaceContainer" to 0xFFEAEFF3.toInt(),
+            "surfaceContainerHigh" to 0xFFE5E9ED.toInt(),
+            "surfaceContainerHighest" to 0xFFDEE3E7.toInt(),
+            "outline" to 0xFF71787E.toInt(),
+            "outlineVariant" to 0xFFC1C7CE.toInt(),
           ),
         dark =
           mapOf(
@@ -51,54 +65,86 @@ class WidgetPalettePair(val light: Map<String, Int>, val dark: Map<String, Int>)
             "onPrimary" to 0xFF003549.toInt(),
             "primaryContainer" to 0xFF004C68.toInt(),
             "onPrimaryContainer" to 0xFFC3E8FF.toInt(),
-            "surfaceContainerLow" to 0xFF171C1F.toInt(),
-            "surfaceContainerHigh" to 0xFF252B2E.toInt(),
-            "surfaceContainerHighest" to 0xFF303539.toInt(),
+            "secondary" to 0xFFB5C9D7.toInt(),
+            "onSecondary" to 0xFF20333D.toInt(),
+            "secondaryContainer" to 0xFF364955.toInt(),
+            "onSecondaryContainer" to 0xFFD1E5F4.toInt(),
+            "tertiary" to 0xFFC9C1EA.toInt(),
+            "onTertiary" to 0xFF312C4C.toInt(),
+            "tertiaryContainer" to 0xFF484264.toInt(),
+            "onTertiaryContainer" to 0xFFE6DEFF.toInt(),
+            "error" to 0xFFFFB4AB.toInt(),
+            "errorContainer" to 0xFF93000A.toInt(),
+            "onErrorContainer" to 0xFFFFDAD6.toInt(),
+            "surface" to 0xFF0F1417.toInt(),
             "onSurface" to 0xFFDEE3E7.toInt(),
             "onSurfaceVariant" to 0xFFC0C7CD.toInt(),
-            "error" to 0xFFF2B8B5.toInt(),
+            "surfaceContainerLowest" to 0xFF0A0F12.toInt(),
+            "surfaceContainerLow" to 0xFF171C1F.toInt(),
+            "surfaceContainer" to 0xFF1B2023.toInt(),
+            "surfaceContainerHigh" to 0xFF252B2E.toInt(),
+            "surfaceContainerHighest" to 0xFF303539.toInt(),
+            "outline" to 0xFF8B9198.toInt(),
+            "outlineVariant" to 0xFF41484D.toInt(),
           ),
       )
   }
 }
 
 /**
- * 一个小组件实际用到的颜色（按外观的配色、明暗、底色、不透明度与强调色算好）。
- *
- * 明暗：跟随系统时每个颜色都是昼夜一对（Glance 在 Android 12+ 交给系统按当前明暗取，
- * 系统切深色不必重画）；固定浅色 / 深色时只取一套。跟随壁纸时用系统动态色资源
- * （[WidgetDynamicColors]），换壁纸后启动器重新解析，也不必重画——只有带透明度的颜色
- * 要读出当前值再乘透明度，这几项要等下一次重画才跟上新壁纸。
- *
- * 底色分四种，内容色随之配对：实色（与应用卡片同层）、色调（强调色的容器色）、浓郁
- * （强调色铺底、内容反白）、透明（直接放在壁纸上，没有底色）。
+ * 一个小组件实际用到的 Expressive 色彩角色（按外观的配色、明暗、底色、不透明度与强调色
+ * 算好）：一个强调色 + 三个容器层（主容器 `primaryTile`、第三容器 `tertiaryTile`、次容器
+ * `secondaryTile`）+ 中性块 `neutralTile`，外加照片上的实色胶囊 `chipSurface`、五档心情色与
+ * 心情年历的五色发散色阶 `yearMoodColors`。
  */
 class WidgetColors(
   /** 整块底色；透明时为 null。 */
   val background: ColorProvider?,
   val content: ColorProvider,
   val contentVariant: ColorProvider,
-  /** 大数字、图标与主按钮的颜色。 */
+  /** 大数字、图标、波浪进度与主按钮的颜色。 */
   val accent: ColorProvider,
   val onAccent: ColorProvider,
-  /** 次要按钮、色块的底色与其上的内容色。 */
-  val tile: ColorProvider,
-  val onTile: ColorProvider,
-  /** 进度条的轨道、细分隔。 */
+  /** 主容器（日期饼干、待办进度块、那年今日胶囊）。 */
+  val primaryTile: ColorProvider,
+  val onPrimaryTile: ColorProvider,
+  /** 第三容器（连续记录爆炸形、纪念日心形、拍照记、日记本默认封面）。 */
+  val tertiaryTile: ColorProvider,
+  val onTertiaryTile: ColorProvider,
+  /** 次容器（录音记、纪念日次块、统计次块）。 */
+  val secondaryTile: ColorProvider,
+  val onSecondaryTile: ColorProvider,
+  /** 中性块（心情按钮组底、次要按钮、日历翻月圆钮）。 */
+  val neutralTile: ColorProvider,
+  val onNeutralTile: ColorProvider,
+  /** 照片上的实色胶囊底色与文字色（不压暗照片、不受透明度影响）。 */
+  val chipSurface: ColorProvider,
+  val onChipSurface: ColorProvider,
+  /** 进度轨道、空格。 */
   val track: ColorProvider,
+  /** 心情年历中还没到的未来日子（更淡的轨道色）。 */
+  val futureTrack: ColorProvider,
+  /** 主容器内部的进度轨道（如待办 4×2 左侧进度块里的圆环底轨）。 */
+  val primaryTileTrack: ColorProvider,
+  /** 第三容器上的低对比装饰色（书脊 14%、水印形状 10%）。 */
+  val tertiarySubtle14: ColorProvider,
+  val tertiarySubtle10: ColorProvider,
   /** 法定节假日“休 / 班”的小标签。 */
   val restTag: ColorProvider,
   val onRestTag: ColorProvider,
   val workTag: ColorProvider,
   val onWorkTag: ColorProvider,
-  /**
-   * 五档心情的整格底色与其上的前景色（由低到高），与应用日历的 `DayMoodColors` 同一套
-   * 色槽：error / tertiary 容器、最高层容器、secondary / primary 容器。
-   */
+  /** 五档心情的整格底色与其上的前景色（由低到高），与应用日历同一套色槽。 */
   val moodTiles: List<Pair<ColorProvider, ColorProvider>>,
+  /** 心情年历五档发散色阶（难过 → 开心），即使在 7dp 像素格里也分得清。 */
+  val yearMoodColors: List<ColorProvider>,
   /** 需要警示的文字（逾期的待办）。 */
   val danger: ColorProvider,
 ) {
+  /** 兼容旧名：等价于主容器。 */
+  val tile: ColorProvider get() = primaryTile
+  val onTile: ColorProvider get() = onPrimaryTile
+
   companion object {
     fun resolve(context: Context, snapshot: WidgetSnapshot, style: WidgetStyle): WidgetColors {
       val source = roleSource(context, snapshot, style)
@@ -107,6 +153,12 @@ class WidgetColors(
       val onAccentRole = "on" + accent.replaceFirstChar { it.uppercase() }
       val containerRole = accent + "Container"
       val onContainerRole = "on" + accent.replaceFirstChar { it.uppercase() } + "Container"
+      // 其余两个容器槽随强调色轮换，保证主 / 第三 / 次容器彼此总能拉开层次。
+      val thirdRole = if (accent == "tertiary") "primaryContainer" else "tertiaryContainer"
+      val onThirdRole = if (accent == "tertiary") "onPrimaryContainer" else "onTertiaryContainer"
+      val secondRole = if (accent == "secondary") "primaryContainer" else "secondaryContainer"
+      val onSecondRole = if (accent == "secondary") "onPrimaryContainer" else "onSecondaryContainer"
+
       val opacity = style.opacity
       val moods =
         listOf(
@@ -116,24 +168,40 @@ class WidgetColors(
           "secondaryContainer" to "onSecondaryContainer",
           "primaryContainer" to "onPrimaryContainer",
         ).map { (tile, on) -> source.color(tile) to source.color(on) }
-      // 浓郁底上 error 色与强调色铺底撞色、读不清，改用反白的前景色。
       val danger = if (style.background == "vivid") source.color(onAccentRole) else source.color("error")
+      val y1 = source.color("error")
+      val y2 = source.color("tertiaryContainer")
+      val y3 = source.color("onSurfaceVariant", alpha = 0.38f)
+
       return when (style.background) {
         "tonal" ->
           WidgetColors(
             background = source.color(containerRole, alpha = opacity),
             content = source.color(onContainerRole),
-            contentVariant = source.color(onContainerRole, alpha = 0.74f),
+            contentVariant = source.color(onContainerRole, alpha = 0.72f),
             accent = source.color(accentRole),
             onAccent = source.color(onAccentRole),
-            tile = source.color("surfaceContainerLowest", alpha = 0.72f),
-            onTile = source.color(onContainerRole),
-            track = source.color(onContainerRole, alpha = 0.16f),
+            primaryTile = source.mix(containerRole, "surfaceContainerLowest", 0.70f),
+            onPrimaryTile = source.color(onContainerRole),
+            tertiaryTile = source.color(thirdRole),
+            onTertiaryTile = source.color(onThirdRole),
+            secondaryTile = source.color(secondRole),
+            onSecondaryTile = source.color(onSecondRole),
+            neutralTile = source.mix(containerRole, "surfaceContainerLowest", 0.50f),
+            onNeutralTile = source.color(onContainerRole),
+            chipSurface = source.color(containerRole),
+            onChipSurface = source.color(onContainerRole),
+            track = source.mix(containerRole, onContainerRole, 0.16f),
+            futureTrack = source.mix(containerRole, onContainerRole, 0.08f),
+            primaryTileTrack = source.mix(containerRole, onContainerRole, 0.18f),
+            tertiarySubtle14 = source.mix(thirdRole, onThirdRole, 0.14f),
+            tertiarySubtle10 = source.mix(thirdRole, onThirdRole, 0.10f),
             restTag = source.color(accentRole),
             onRestTag = source.color(onAccentRole),
-            workTag = source.color("surfaceContainerLowest", alpha = 0.72f),
+            workTag = source.mix(containerRole, "surfaceContainerLowest", 0.72f),
             onWorkTag = source.color(onContainerRole),
             moodTiles = moods,
+            yearMoodColors = listOf(y1, y2, y3, source.color("surfaceContainerLowest"), source.color(accentRole)),
             danger = danger,
           )
         "vivid" ->
@@ -143,14 +211,27 @@ class WidgetColors(
             contentVariant = source.color(onAccentRole, alpha = 0.78f),
             accent = source.color(onAccentRole),
             onAccent = source.color(accentRole),
-            tile = source.color(onAccentRole, alpha = 0.18f),
-            onTile = source.color(onAccentRole),
-            track = source.color(onAccentRole, alpha = 0.26f),
+            primaryTile = source.mix(accentRole, onAccentRole, 0.20f),
+            onPrimaryTile = source.color(onAccentRole),
+            tertiaryTile = source.mix(accentRole, onAccentRole, 0.24f),
+            onTertiaryTile = source.color(onAccentRole),
+            secondaryTile = source.mix(accentRole, onAccentRole, 0.16f),
+            onSecondaryTile = source.color(onAccentRole),
+            neutralTile = source.mix(accentRole, onAccentRole, 0.14f),
+            onNeutralTile = source.color(onAccentRole),
+            chipSurface = source.color(accentRole),
+            onChipSurface = source.color(onAccentRole),
+            track = source.mix(accentRole, onAccentRole, 0.26f),
+            futureTrack = source.mix(accentRole, onAccentRole, 0.12f),
+            primaryTileTrack = source.mix(accentRole, onAccentRole, 0.28f),
+            tertiarySubtle14 = source.mix(accentRole, onAccentRole, 0.18f),
+            tertiarySubtle10 = source.mix(accentRole, onAccentRole, 0.12f),
             restTag = source.color(onAccentRole),
             onRestTag = source.color(accentRole),
-            workTag = source.color(onAccentRole, alpha = 0.22f),
+            workTag = source.mix(accentRole, onAccentRole, 0.22f),
             onWorkTag = source.color(onAccentRole),
             moodTiles = moods,
+            yearMoodColors = listOf(y1, y2, source.mix(accentRole, onAccentRole, 0.42f), source.color(containerRole), source.color(onAccentRole)),
             danger = danger,
           )
         "clear" ->
@@ -160,14 +241,27 @@ class WidgetColors(
             contentVariant = source.color("onSurfaceVariant"),
             accent = source.color(accentRole),
             onAccent = source.color(onAccentRole),
-            tile = source.color("surfaceContainerHigh", alpha = 0.7f),
-            onTile = source.color("onSurface"),
+            primaryTile = source.color(containerRole, alpha = 0.85f),
+            onPrimaryTile = source.color(onContainerRole),
+            tertiaryTile = source.color(thirdRole, alpha = 0.85f),
+            onTertiaryTile = source.color(onThirdRole),
+            secondaryTile = source.color(secondRole, alpha = 0.85f),
+            onSecondaryTile = source.color(onSecondRole),
+            neutralTile = source.color("surfaceContainerHigh", alpha = 0.72f),
+            onNeutralTile = source.color("onSurface"),
+            chipSurface = source.dayNight("surfaceContainerLowest", "surfaceContainerLow", 1f),
+            onChipSurface = source.color("onSurface"),
             track = source.color("onSurface", alpha = 0.18f),
+            futureTrack = source.color("onSurface", alpha = 0.08f),
+            primaryTileTrack = source.color(onContainerRole, alpha = 0.18f),
+            tertiarySubtle14 = source.color(onThirdRole, alpha = 0.14f),
+            tertiarySubtle10 = source.color(onThirdRole, alpha = 0.10f),
             restTag = source.color(containerRole),
             onRestTag = source.color(onContainerRole),
             workTag = source.color("surfaceContainerHighest", alpha = 0.8f),
             onWorkTag = source.color("onSurfaceVariant"),
             moodTiles = moods,
+            yearMoodColors = listOf(y1, y2, y3, source.color(containerRole), source.color(accentRole)),
             danger = danger,
           )
         else ->
@@ -178,16 +272,40 @@ class WidgetColors(
             contentVariant = source.color("onSurfaceVariant"),
             accent = source.color(accentRole),
             onAccent = source.color(onAccentRole),
-            tile = source.color(containerRole),
-            onTile = source.color(onContainerRole),
+            primaryTile = source.color(containerRole),
+            onPrimaryTile = source.color(onContainerRole),
+            tertiaryTile = source.color(thirdRole),
+            onTertiaryTile = source.color(onThirdRole),
+            secondaryTile = source.color(secondRole),
+            onSecondaryTile = source.color(onSecondRole),
+            neutralTile = source.color("surfaceContainerHigh"),
+            onNeutralTile = source.color("onSurface"),
+            chipSurface = source.dayNight("surfaceContainerLowest", "surfaceContainerLow", 1f),
+            onChipSurface = source.color("onSurface"),
             track = source.color("surfaceContainerHighest"),
+            futureTrack = source.mix("surfaceContainerLowest", "surfaceContainerHighest", 0.45f),
+            primaryTileTrack = source.mix(containerRole, onContainerRole, 0.18f),
+            tertiarySubtle14 = source.mix(thirdRole, onThirdRole, 0.14f),
+            tertiarySubtle10 = source.mix(thirdRole, onThirdRole, 0.10f),
             restTag = source.color(containerRole),
             onRestTag = source.color(onContainerRole),
             workTag = source.color("surfaceContainerHighest"),
             onWorkTag = source.color("onSurfaceVariant"),
             moodTiles = moods,
+            yearMoodColors = listOf(y1, y2, y3, source.color(containerRole), source.color(accentRole)),
             danger = danger,
           )
+      }
+    }
+
+    /** 由一对明暗 ARGB 构造按外观明暗解析的 [ColorProvider]（日记本自定义封面色用）。 */
+    fun dayNightColor(lightArgb: Int, darkArgb: Int, brightness: String, alpha: Float = 1f): ColorProvider {
+      val day = withAlpha(lightArgb, alpha)
+      val night = withAlpha(darkArgb, alpha)
+      return when (brightness) {
+        "light" -> ColorProvider(day)
+        "dark" -> ColorProvider(night)
+        else -> ColorProvider(day = day, night = night)
       }
     }
 
@@ -214,6 +332,9 @@ private interface RoleSource {
 
   /** 浅色与深色取不同色槽（实色底：浅色 lowest、深色 low）。 */
   fun dayNight(lightRole: String, darkRole: String, alpha: Float): ColorProvider
+
+  /** 按 [weight] 把 [overlayRole] 预混进 [baseRole] 得到实色（Android 11 着色滤镜不丢透明度）。 */
+  fun mix(baseRole: String, overlayRole: String, weight: Float): ColorProvider
 }
 
 /** 快照导出的配色（应用主题色或自选种子色）。 */
@@ -232,6 +353,16 @@ private class StaticRoleSource(
   override fun dayNight(lightRole: String, darkRole: String, alpha: Float): ColorProvider {
     val day = withAlpha(light(lightRole), alpha)
     val night = withAlpha(dark(darkRole), alpha)
+    return when (brightness) {
+      "light" -> ColorProvider(day)
+      "dark" -> ColorProvider(night)
+      else -> ColorProvider(day = day, night = night)
+    }
+  }
+
+  override fun mix(baseRole: String, overlayRole: String, weight: Float): ColorProvider {
+    val day = blendArgb(light(baseRole), light(overlayRole), weight)
+    val night = blendArgb(dark(baseRole), dark(overlayRole), weight)
     return when (brightness) {
       "light" -> ColorProvider(day)
       "dark" -> ColorProvider(night)
@@ -267,6 +398,31 @@ private class DynamicRoleSource(
       else -> ColorProvider(day = day, night = night)
     }
   }
+
+  override fun mix(baseRole: String, overlayRole: String, weight: Float): ColorProvider {
+    val base = WidgetDynamicColors.ROLES[baseRole] ?: WidgetDynamicColors.ROLES.getValue("surfaceContainerLow")
+    val over = WidgetDynamicColors.ROLES[overlayRole] ?: WidgetDynamicColors.ROLES.getValue("onSurface")
+    val day = blendArgb(context.getColor(base.second), context.getColor(over.second), weight)
+    val night = blendArgb(context.getColor(base.third), context.getColor(over.third), weight)
+    return when (brightness) {
+      "light" -> ColorProvider(day)
+      "dark" -> ColorProvider(night)
+      else -> ColorProvider(day = day, night = night)
+    }
+  }
+}
+
+private fun blendArgb(baseArgb: Int, overlayArgb: Int, weight: Float): Color {
+  val w = weight.coerceIn(0f, 1f)
+  val inv = 1f - w
+  val b = Color(baseArgb)
+  val o = Color(overlayArgb)
+  return Color(
+    red = b.red * inv + o.red * w,
+    green = b.green * inv + o.green * w,
+    blue = b.blue * inv + o.blue * w,
+    alpha = 1f,
+  )
 }
 
 private fun withAlpha(argb: Int, alpha: Float): Color {

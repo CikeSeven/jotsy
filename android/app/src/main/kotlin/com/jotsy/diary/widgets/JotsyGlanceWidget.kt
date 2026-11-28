@@ -62,7 +62,8 @@ abstract class JotsyGlanceWidget(
         }
       // 乐观更新只在桌面上生效；预览只看快照与草稿。
       val overlay = (state as? HomeWidgetGlanceState)?.let { WidgetOverlay.read(it.preferences) }
-      Render(WidgetScope(context, snapshot, instance, appWidgetId, LocalSize.current, overlay))
+      val now = (state as? WidgetPreviewState)?.now ?: LocalDateTime.now()
+      Render(WidgetScope(context, snapshot, instance, appWidgetId, LocalSize.current, overlay, now))
     }
   }
 
@@ -72,21 +73,26 @@ abstract class JotsyGlanceWidget(
    */
   override suspend fun providePreview(context: Context, widgetCategory: Int) {
     val sample = WidgetSnapshot.readSample(WidgetState.homeWidgetPreferences(context))
+    val previewNow = sample.builtAtDateTime() ?: LocalDateTime.now()
     provideContent {
-      Render(WidgetScope(context, sample, sample.instanceFor(null, kind), null, LocalSize.current))
+      Render(WidgetScope(context, sample, sample.instanceFor(null, kind), null, LocalSize.current, now = previewNow))
     }
   }
+
+  /** 功能关闭占位显示的图标键（子类按各自功能覆写）。 */
+  open val featureIconKey: String = "grid"
 
   @Composable
   private fun Render(scope: WidgetScope) {
     val context = scope.context
     when {
       scope.snapshot.isEmpty ->
-        WidgetMessage(scope, context.getString(com.jotsy.diary.R.string.widget_open_app))
+        WidgetSetupMessage(scope, context.getString(com.jotsy.diary.R.string.widget_open_app))
       scope.instance.disabled ->
-        WidgetMessage(
+        WidgetDisabledMessage(
           scope,
           scope.snapshot.string("featureOff", context.getString(com.jotsy.diary.R.string.widget_open_app)),
+          iconKey = featureIconKey,
         )
       else -> Content(scope)
     }
@@ -95,8 +101,12 @@ abstract class JotsyGlanceWidget(
   @Composable abstract fun Content(scope: WidgetScope)
 }
 
-/** 应用内预览传进组合的状态：快照（含草稿新选的配色）与草稿配置。 */
-class WidgetPreviewState(val snapshot: WidgetSnapshot, val instance: WidgetInstance)
+/** 应用内预览传进组合的状态：快照（含草稿新选的配色）与草稿配置；[now] 非空时固定预览时钟。 */
+class WidgetPreviewState(
+  val snapshot: WidgetSnapshot,
+  val instance: WidgetInstance,
+  val now: LocalDateTime? = null,
+)
 
 /** 一次绘制所需的一切。 */
 class WidgetScope(
@@ -107,11 +117,11 @@ class WidgetScope(
   val size: DpSize,
   /** 桌面上操作的乐观更新（[WidgetOverlay]）；预览时为 null。 */
   val overlay: JSONObject? = null,
+  val now: LocalDateTime = LocalDateTime.now(),
 ) {
   val style: WidgetStyle = instance.style
   val content: JSONObject = instance.content
   val colors: WidgetColors = WidgetColors.resolve(context, snapshot, style)
   val metrics: WidgetMetrics = WidgetMetrics(context, style)
-  val now: LocalDateTime = LocalDateTime.now()
   val today: LocalDate = now.toLocalDate()
 }

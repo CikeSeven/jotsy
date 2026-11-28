@@ -20614,7 +20614,7 @@
   "@homeWidgetQuickActions": {
     "description": "快速记录：动作列表。"
   },
-  "homeWidgetQuickActionsHint": "最多 4 个，第一个最醒目。",
+  "homeWidgetQuickActionsHint": "最多 5 个，第一个最醒目。",
   "@homeWidgetQuickActionsHint": {
     "description": "快速记录：动作列表的说明。"
   },
@@ -21187,6 +21187,529 @@
   "homeWidgetSampleAnniversary2": "妈妈生日",
   "@homeWidgetSampleAnniversary2": {
     "description": "桌面小组件预览里的示例内容（启动器的小组件列表）：纪念日名称。"
+  },
+  "homeWidgetKindGlance": "今日速览",
+  "@homeWidgetKindGlance": {
+    "description": "小组件种类名：今日速览便当格。"
+  },
+  "homeWidgetKindGlanceDescription": "把日期、连续记录、待办进度、今天心情（大尺寸再加纪念日与那年今日）拼成一张。",
+  "@homeWidgetKindGlanceDescription": {
+    "description": "组件库：今日速览的说明。"
+  },
+  "homeWidgetKindWeek": "本周",
+  "@homeWidgetKindWeek": {
+    "description": "小组件种类名：本周。"
+  },
+  "homeWidgetKindWeekDescription": "一周七天一眼看完：每天的心情、哪天写了日记、写了多少字。",
+  "@homeWidgetKindWeekDescription": {
+    "description": "组件库：本周小组件的说明。"
+  },
+  "homeWidgetKindYearPixels": "心情年历",
+  "@homeWidgetKindYearPixels": {
+    "description": "小组件种类名：心情年历。"
+  },
+  "homeWidgetKindYearPixelsDescription": "一年 365 个小格，每格是那天的心情；大尺寸展开成十二个小月历。",
+  "@homeWidgetKindYearPixelsDescription": {
+    "description": "组件库：心情年历的说明。"
+  },
+  "homeWidgetKindFocus": "专注",
+  "@homeWidgetKindFocus": {
+    "description": "小组件种类名：专注。"
+  },
+  "homeWidgetKindFocusDescription": "今天专注了多少分钟，用波浪环对比每日目标；一点就开始一轮专注。",
+  "@homeWidgetKindFocusDescription": {
+    "description": "组件库：专注小组件的说明。"
+  },
+  "homeWidgetKindNotebook": "日记本",
+  "@homeWidgetKindNotebook": {
+    "description": "小组件种类名：日记本。"
+  },
+  "homeWidgetKindNotebookDescription": "把常写的日记本放在桌面上，看写作目标进度，直接在这本里写一篇。",
+  "@homeWidgetKindNotebookDescription": {
+    "description": "组件库：日记本小组件的说明。"
+  },
+  "homeWidgetKindTimeProgress": "时光进度",
+  "@homeWidgetKindTimeProgress": {
+    "description": "小组件种类名：时光进度。"
+  },
+  "homeWidgetKindTimeProgressDescription": "今天、本周、本月、今年分别过去了多少，用四条波浪线并排。",
+  "@homeWidgetKindTimeProgressDescription": {
+    "description": "组件库：时光进度的说明。"
+  },
+  "homeWidgetLockedDetail": "点按解锁后查看；纪念日、待办、统计不受影响",
+  "@homeWidgetLockedDetail": {
+    "description": "宽版小组件开启应用锁时的补充说明。"
+  },
+  "homeWidgetOpenToSetup": "打开 Jotsy 完成设置",
+  "@homeWidgetOpenToSetup": {
+    "description": "还没有快照时的小组件占位提示。"
+  },
+  "homeWidgetWeekNumber": "第 {week} 周",
+  "@homeWidgetWeekNumber": {
+    "description": "小组件眉标：今年的第几周。",
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetWordsShort": "{count} 字",
+  "@homeWidgetWordsShort": {
+    "description": "小组件上的简短字数胶囊。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetGlanceStreakLabel": "连续记录",
+  "@homeWidgetGlanceStreakLabel": {
+    "description": "今日速览：连续记录块标题。"
+  },
+  "homeWidgetGlanceTodoLabel": "待办",
+  "@homeWidgetGlanceTodoLabel": {
+    "description": "今日速览：待办进度块标题。"
+  },
+  "homeWidgetGlanceMoodLabel": "今天心情",
+  "@homeWidgetGlanceMoodLabel": {
+    "description": "今日速览：心情按钮组标题。"
+  },
+  "homeWidgetGlanceStreakUnit": "天连续",
+  "@homeWidgetGlanceStreakUnit": {
+    "description": "小组件上紧凑的连续天数单位。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetMonthMoodCount": "记了 {count} 次心情",
+  "@homeWidgetMonthMoodCount": {
+    "description": "心情月历 4×4 顶栏：本月记了多少次心情。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTodosRemaining": "还剩 {count} 项",
+  "@homeWidgetTodosRemaining": {
+    "description": "待办小组件顶栏：还剩多少未完成待办。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTodosCompletedGroup": "已完成",
+  "@homeWidgetTodosCompletedGroup": {
+    "description": "待办小组件 4×4 的已完成分组标题。"
+  },
+  "homeWidgetTodosOpenAll": "打开待办",
+  "@homeWidgetTodosOpenAll": {
+    "description": "待办小组件 4×4 打开待办页的按钮说明。"
+  },
+  "homeWidgetStatsBestLabel": "最长",
+  "@homeWidgetStatsBestLabel": {
+    "description": "写作统计小组件：最长连续天数上方的标签。"
+  },
+  "homeWidgetStatsStreakHeading": "连续 {count} 天",
+  "@homeWidgetStatsStreakHeading": {
+    "description": "写作统计 4×4 顶部的连续天数标题。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsRecordBeat": "最长 {best} 天，再写 {need} 天破纪录",
+  "@homeWidgetStatsRecordBeat": {
+    "description": "写作统计 4×4 副标题：距离最长纪录还差几天。",
+    "placeholders": {
+      "best": {
+        "type": "int"
+      },
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsRecordNew": "已刷新最长记录",
+  "@homeWidgetStatsRecordNew": {
+    "description": "写作统计 4×4 副标题：当前连续天数已追平或超过最长记录。"
+  },
+  "homeWidgetStatsMonthlyGoal": "本月目标",
+  "@homeWidgetStatsMonthlyGoal": {
+    "description": "写作统计小组件与工作室选项：本月篇数目标。"
+  },
+  "homeWidgetStatsMonthlyGoalOff": "不显示",
+  "@homeWidgetStatsMonthlyGoalOff": {
+    "description": "写作统计工作室选项：关闭本月目标进度条。"
+  },
+  "homeWidgetStatsMonthlyGoalHint": "4×4 尺寸显示本月篇数目标的波浪进度。",
+  "@homeWidgetStatsMonthlyGoalHint": {
+    "description": "写作统计工作室选项：本月目标说明。"
+  },
+  "homeWidgetStatsGoalProgress": "{current} / {goal} 篇",
+  "@homeWidgetStatsGoalProgress": {
+    "description": "写作统计 4×4：本月目标进度分数。",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetStatsMonthShort": "本月篇",
+  "@homeWidgetStatsMonthShort": {
+    "description": "写作统计 4×2 底部：本月篇数简称。"
+  },
+  "homeWidgetStatsMonthWordsShort": "本月字",
+  "@homeWidgetStatsMonthWordsShort": {
+    "description": "写作统计 4×2 底部：本月字数简称。"
+  },
+  "homeWidgetStatsYearShort": "今年篇",
+  "@homeWidgetStatsYearShort": {
+    "description": "写作统计 4×2 底部：今年篇数简称。"
+  },
+  "homeWidgetStatsHalfYear": "近半年",
+  "@homeWidgetStatsHalfYear": {
+    "description": "写作统计 4×4 热力图标题。"
+  },
+  "homeWidgetStatsMonthSummary": "本月 {entries} 篇 · {words} 字",
+  "@homeWidgetStatsMonthSummary": {
+    "description": "写作统计 2×2 底部汇总本月篇数与字数。",
+    "placeholders": {
+      "entries": {
+        "type": "String"
+      },
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetPhotoShape": "形状",
+  "@homeWidgetPhotoShape": {
+    "description": "照片回忆选项：轮廓形状。"
+  },
+  "homeWidgetPhotoShapeFull": "满幅",
+  "@homeWidgetPhotoShapeFull": {
+    "description": "照片回忆形状：满幅圆角矩形。"
+  },
+  "homeWidgetPhotoShapeClover": "四叶草",
+  "@homeWidgetPhotoShapeClover": {
+    "description": "照片回忆形状：四叶草。"
+  },
+  "homeWidgetPhotoShapeCookie12": "十二瓣饼干",
+  "@homeWidgetPhotoShapeCookie12": {
+    "description": "照片回忆形状：十二瓣饼干。"
+  },
+  "homeWidgetPhotoShapeCookie9": "九瓣饼干",
+  "@homeWidgetPhotoShapeCookie9": {
+    "description": "照片回忆形状：九瓣饼干。"
+  },
+  "homeWidgetYearPixelsTitle": "{year} 心情年历",
+  "@homeWidgetYearPixelsTitle": {
+    "description": "心情年历小组件标题。",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetYearPixelsSad": "难过",
+  "@homeWidgetYearPixelsSad": {
+    "description": "心情年历图例：低落一端。"
+  },
+  "homeWidgetYearPixelsHappy": "开心",
+  "@homeWidgetYearPixelsHappy": {
+    "description": "心情年历图例：开心一端。"
+  },
+  "homeWidgetYearPixelsLogged": "记了 {count} 天",
+  "@homeWidgetYearPixelsLogged": {
+    "description": "心情年历 4×4 底部：今年记录了多少天心情。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetYearPixelsHappyShare": "开心的日子占 {percent}",
+  "@homeWidgetYearPixelsHappyShare": {
+    "description": "心情年历 4×4 底部：开心与不错的日子占比。",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetYearPixelsShowLegend": "显示图例",
+  "@homeWidgetYearPixelsShowLegend": {
+    "description": "心情年历选项：顶栏显示五色图例。"
+  },
+  "homeWidgetYearPixelsShowSummary": "显示统计",
+  "@homeWidgetYearPixelsShowSummary": {
+    "description": "心情年历选项：4×4 底部显示年度统计。"
+  },
+  "homeWidgetFocusTitle": "今日专注",
+  "@homeWidgetFocusTitle": {
+    "description": "专注小组件标题。"
+  },
+  "homeWidgetFocusStart": "开始专注",
+  "@homeWidgetFocusStart": {
+    "description": "专注小组件按钮：开始专注。"
+  },
+  "homeWidgetFocusStartShort": "开始",
+  "@homeWidgetFocusStartShort": {
+    "description": "专注小组件 4×1 简短开始按钮。"
+  },
+  "homeWidgetFocusMinutesUnit": "分钟",
+  "@homeWidgetFocusMinutesUnit": {
+    "description": "专注小组件圆环内的分钟单位。"
+  },
+  "homeWidgetFocusMinutesShort": "{count} 分",
+  "@homeWidgetFocusMinutesShort": {
+    "description": "专注小组件单轮时长。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusSummary": "今日专注 {minutes} 分钟",
+  "@homeWidgetFocusSummary": {
+    "description": "专注小组件 4×1 标题。",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusGoalRounds": "目标 {goal} · 已完成 {rounds} 轮",
+  "@homeWidgetFocusGoalRounds": {
+    "description": "专注小组件 4×1 副标题：每日目标与已完成轮数。",
+    "placeholders": {
+      "goal": {
+        "type": "int"
+      },
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusRounds": "{count} 轮",
+  "@homeWidgetFocusRounds": {
+    "description": "专注小组件 4×2 已完成轮数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetFocusEmpty": "今天还没有专注记录",
+  "@homeWidgetFocusEmpty": {
+    "description": "专注小组件 4×2 还没有记录时的提示。"
+  },
+  "homeWidgetFocusDailyGoal": "每日目标",
+  "@homeWidgetFocusDailyGoal": {
+    "description": "专注小组件选项：每日专注目标分钟数。"
+  },
+  "homeWidgetFocusShowSessions": "显示今天的专注记录",
+  "@homeWidgetFocusShowSessions": {
+    "description": "专注小组件选项：4×2 列出今天完成的专注轮次。"
+  },
+  "homeWidgetFocusUntitled": "自由专注",
+  "@homeWidgetFocusUntitled": {
+    "description": "专注小组件：未关联待办的专注记录名称。"
+  },
+  "homeWidgetNotebookEmpty": "还没有可写的日记本",
+  "@homeWidgetNotebookEmpty": {
+    "description": "日记本小组件空状态。"
+  },
+  "homeWidgetNotebookGoalDay": "今日目标",
+  "@homeWidgetNotebookGoalDay": {
+    "description": "日记本小组件：每日写作目标标题。"
+  },
+  "homeWidgetNotebookGoalWeek": "本周目标",
+  "@homeWidgetNotebookGoalWeek": {
+    "description": "日记本小组件：每周写作目标标题。"
+  },
+  "homeWidgetNotebookGoalMonth": "本月目标",
+  "@homeWidgetNotebookGoalMonth": {
+    "description": "日记本小组件：每月写作目标标题。"
+  },
+  "homeWidgetNotebookGoalShortDay": "今日 {current} / {target} 篇",
+  "@homeWidgetNotebookGoalShortDay": {
+    "description": "日记本小组件 2×2：每日目标进度。",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookGoalShortWeek": "本周 {current} / {target} 篇",
+  "@homeWidgetNotebookGoalShortWeek": {
+    "description": "日记本小组件 2×2：每周目标进度。",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookGoalShortMonth": "本月 {current} / {target} 篇",
+  "@homeWidgetNotebookGoalShortMonth": {
+    "description": "日记本小组件 2×2：每月目标进度。",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookCount": "共 {count} 篇",
+  "@homeWidgetNotebookCount": {
+    "description": "日记本小组件：总篇数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetNotebookUpdated": "{date}更新",
+  "@homeWidgetNotebookUpdated": {
+    "description": "日记本小组件 4×2：最近更新时间。",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetNotebookLastDate": "上次 {date}",
+  "@homeWidgetNotebookLastDate": {
+    "description": "日记本小组件 2×2：无目标时显示最近更新日期。",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetNotebookShowGoal": "显示写作目标",
+  "@homeWidgetNotebookShowGoal": {
+    "description": "日记本小组件选项：显示写作目标波浪进度。"
+  },
+  "homeWidgetNotebookShowDesc": "显示简介",
+  "@homeWidgetNotebookShowDesc": {
+    "description": "日记本小组件选项：4×2 显示日记本简介。"
+  },
+  "homeWidgetNotebookPick": "选择日记本",
+  "@homeWidgetNotebookPick": {
+    "description": "日记本小组件选项：要显示的日记本。"
+  },
+  "homeWidgetNotebookPickAuto": "第一个日记本",
+  "@homeWidgetNotebookPickAuto": {
+    "description": "日记本小组件选项：自动跟随书架上第一个可写日记本。"
+  },
+  "homeWidgetTimePeriod": "小尺寸显示",
+  "@homeWidgetTimePeriod": {
+    "description": "时光进度小组件选项：2×2 与 4×1 聚焦的时间维度。"
+  },
+  "homeWidgetTimeDay": "今天",
+  "@homeWidgetTimeDay": {
+    "description": "时光进度小组件：今天行标签。"
+  },
+  "homeWidgetTimeWeek": "本周",
+  "@homeWidgetTimeWeek": {
+    "description": "时光进度小组件：本周行标签。"
+  },
+  "homeWidgetTimeMonth": "本月",
+  "@homeWidgetTimeMonth": {
+    "description": "时光进度小组件：本月行标签。"
+  },
+  "homeWidgetTimeYear": "今年",
+  "@homeWidgetTimeYear": {
+    "description": "时光进度小组件：今年行标签。"
+  },
+  "homeWidgetTimePassed": "已过去",
+  "@homeWidgetTimePassed": {
+    "description": "时光进度小组件 2×2 副标题。"
+  },
+  "homeWidgetTimePassedLabel": "{period} 已过去",
+  "@homeWidgetTimePassedLabel": {
+    "description": "时光进度小组件 4×1 标题。",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWidgetTimeDaysLeft": "还剩 {count} 天",
+  "@homeWidgetTimeDaysLeft": {
+    "description": "时光进度小组件：本周期剩余天数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetTimeHoursLeft": "还剩 {count} 小时",
+  "@homeWidgetTimeHoursLeft": {
+    "description": "时光进度小组件：今天剩余小时数。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetGlanceShowStreak": "连续记录",
+  "@homeWidgetGlanceShowStreak": {
+    "description": "今日速览选项：显示连续记录格。"
+  },
+  "homeWidgetGlanceShowAnniversary": "最近纪念日",
+  "@homeWidgetGlanceShowAnniversary": {
+    "description": "今日速览选项：4×4 显示最近的纪念日。"
+  },
+  "homeWidgetGlanceShowOnThisDay": "那年今日",
+  "@homeWidgetGlanceShowOnThisDay": {
+    "description": "今日速览选项：4×4 显示那年今日。"
+  },
+  "homeWidgetWeekShowWords": "每日字数柱",
+  "@homeWidgetWeekShowWords": {
+    "description": "本周小组件选项：4×2 显示每日字数胶囊柱。"
+  },
+  "homeWidgetYearsAgoShort": "{years} 年前",
+  "@homeWidgetYearsAgoShort": {
+    "description": "那年今日 2×2 胶囊：几年前。",
+    "placeholders": {
+      "years": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWidgetSampleNotebookName": "旅行手记",
+  "@homeWidgetSampleNotebookName": {
+    "description": "桌面小组件预览示例：日记本名称。"
+  },
+  "homeWidgetSampleNotebookDesc": "走过的城市、吃过的东西、路上的人",
+  "@homeWidgetSampleNotebookDesc": {
+    "description": "桌面小组件预览示例：日记本简介。"
+  },
+  "homeWidgetSampleFocus1": "写周报",
+  "@homeWidgetSampleFocus1": {
+    "description": "桌面小组件预览示例：专注记录标题。"
+  },
+  "homeWidgetSampleFocus2": "读书",
+  "@homeWidgetSampleFocus2": {
+    "description": "桌面小组件预览示例：专注记录标题。"
   },
   "mindMapRootPlaceholder": "中心主题",
   "@mindMapRootPlaceholder": {

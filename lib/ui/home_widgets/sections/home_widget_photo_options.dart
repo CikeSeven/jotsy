@@ -119,6 +119,33 @@ class HomeWidgetPhotoOptions extends ConsumerWidget {
         const SizedBox(height: 16),
         SettingsCardGroup(
           children: <Widget>[
+            SettingsChoiceTile(
+              title: l10n.homeWidgetPhotoShape,
+              child: ExpressiveButtonGroup<PhotoMemoryShape>(
+                minSegmentWidth: 64,
+                segments: <ButtonSegment<PhotoMemoryShape>>[
+                  ButtonSegment(
+                    value: PhotoMemoryShape.full,
+                    label: Text(l10n.homeWidgetPhotoShapeFull),
+                  ),
+                  ButtonSegment(
+                    value: PhotoMemoryShape.clover4,
+                    label: Text(l10n.homeWidgetPhotoShapeClover),
+                  ),
+                  ButtonSegment(
+                    value: PhotoMemoryShape.cookie12,
+                    label: Text(l10n.homeWidgetPhotoShapeCookie12),
+                  ),
+                  ButtonSegment(
+                    value: PhotoMemoryShape.cookie9,
+                    label: Text(l10n.homeWidgetPhotoShapeCookie9),
+                  ),
+                ],
+                selected: <PhotoMemoryShape>{content.shape},
+                onSelectionChanged: (Set<PhotoMemoryShape> value) =>
+                    onChanged(content.copyWith(shape: value.first)),
+              ),
+            ),
             SettingsSwitchTile(
               title: l10n.homeWidgetPhotoShowDate,
               value: content.showDate,

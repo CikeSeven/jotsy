@@ -10,6 +10,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -19,44 +20,42 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
+import androidx.glance.unit.ColorProvider
 import com.jotsy.diary.widgets.DisplayText
 import com.jotsy.diary.widgets.JotsyGlanceWidget
 import com.jotsy.diary.widgets.WidgetBitmaps
 import com.jotsy.diary.widgets.WidgetFrame
 import com.jotsy.diary.widgets.WidgetIcon
 import com.jotsy.diary.widgets.WidgetLaunch
-import com.jotsy.diary.widgets.WidgetMessage
 import com.jotsy.diary.widgets.WidgetScope
+import com.jotsy.diary.widgets.WidgetShape
+import com.jotsy.diary.widgets.WidgetShapeBox
 import com.jotsy.diary.widgets.WidgetText
+import com.jotsy.diary.widgets.WidgetWavyBar
 import com.jotsy.diary.widgets.roundedBackground
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
-import kotlin.math.floor
 
 /**
- * 写作统计：连续记录天数（大号数字）、今天写了没有、本月篇数与字数、今年篇数，以及最近
- * 几周的热力图（内容选项 `heatmap`、着色依据 `basis`）。
- *
- * 2×2 为数字、单位与本月两项；4×2 左为数字，右为热力图（关了热力图时为三项数字）；4×4
- * 上为数字，中间三块数字，下面一整排热力图。热力图放得下几周就画几周（最多 53 周），格子
- * 不小于看得清的大小。整块点按打开探索页。统计不是日记内容，应用锁开着也照常显示。
+ * 写作统计（Expressive 重设计，见 `WritingStats.dc.html`）：
+ * 连续天数放进第三容器柔和爆炸形（`BURST`）勋章里；
+ * - 2×2：86dp 爆炸形 + 右上“最长”记录 + 底部本月篇数与字数；
+ * - 4×2：左侧 112dp 爆炸形 + 右侧近 17 周热力图 + 底部三项计数；
+ * - 4×4：顶部 96dp 爆炸形与破纪录倒计时 + 本月目标波浪条 + 近半年热力图 + 底部三色便当统计块。
  */
 class WritingStatsWidget :
   JotsyGlanceWidget(KIND, setOf(SQUARE, SQUARE_ROOMY, WIDE, WIDE_TALL, LARGE, LARGE_TALL)) {
+  override val featureIconKey: String = "stats"
+
   @Composable
   override fun Content(scope: WidgetScope) {
-    val stats = WritingStats.read(scope)
-    if (stats == null) {
-      WidgetMessage(scope, scope.snapshot.string("openToUpdate"))
-      return
-    }
-    val innerW = scope.size.width.value - scope.metrics.padding.value * 2
-    val innerH = scope.size.height.value - scope.metrics.padding.value * 2
-    WidgetFrame(scope, WidgetLaunch.action(scope.context, "explore")) {
-      when {
-        scope.size.width < WIDE_MIN -> SquareLayout(scope, stats, innerH)
-        scope.size.height < LARGE_MIN -> WideLayout(scope, stats, innerW, innerH)
-        else -> LargeLayout(scope, stats, innerW, innerH)
-      }
+    val stats = WritingStats.read(scope) ?: return
+    val open = WidgetLaunch.action(scope.context, "explore")
+    val showHeatmap = scope.content.optBoolean("heatmap", true)
+    val goal = scope.content.optInt("goal", 20)
+    when {
+      scope.size.height >= LARGE.height -> LargeLayout(scope, stats, showHeatmap, goal, open)
+      scope.size.width >= WIDE.width -> WideLayout(scope, stats, showHeatmap, open)
+      else -> SquareLayout(scope, stats, open)
     }
   }
 
@@ -65,14 +64,9 @@ class WritingStatsWidget :
     val SQUARE = DpSize(110.dp, 110.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
-
-    // 常见手机上的实际格子档，数字与热力图随之放大（理由同那年今日）。
     val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
     val LARGE_TALL = DpSize(250.dp, 320.dp)
-
-    private val WIDE_MIN = 230.dp
-    private val LARGE_MIN = 230.dp
   }
 }
 
@@ -80,170 +74,266 @@ class WritingStatsWidgetReceiver : HomeWidgetGlanceWidgetReceiver<WritingStatsWi
   override val glanceAppWidget = WritingStatsWidget()
 }
 
-/** 热力图格子的最大边长与间距（dp）。 */
-private const val HEAT_CELL = 9f
-private const val HEAT_GAP = 2f
-
 @Composable
-private fun SquareLayout(scope: WidgetScope, stats: WritingStats, innerH: Float) {
-  // 放得下表头、大数字、单位与本月两项才放本月两项（约 117dp，随文字大小放大），否则
-  // 只放一行“今天已写”。
-  val roomy = innerH >= 117f * scope.metrics.sp(1f) + 6f
-  Column(modifier = GlanceModifier.fillMaxSize()) {
-    Title(scope)
-    Spacer(GlanceModifier.height(6.dp))
-    Streak(scope, stats, if (roomy) 44f else 34f)
-    Spacer(GlanceModifier.defaultWeight())
-    if (roomy) {
-      Row(modifier = GlanceModifier.fillMaxWidth()) {
-        StatCell(scope, stats.monthEntries, "statsMonthEntries", GlanceModifier.defaultWeight())
-        StatCell(scope, stats.monthWords, "statsMonthWords", GlanceModifier.defaultWeight())
-      }
-    } else {
-      TodayStatus(scope, stats)
-    }
-  }
-}
-
-@Composable
-private fun WideLayout(scope: WidgetScope, stats: WritingStats, innerW: Float, innerH: Float) {
-  val heatmap = scope.content.optBoolean("heatmap", true)
-  Row(modifier = GlanceModifier.fillMaxSize()) {
-    Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-      Title(scope)
-      Spacer(GlanceModifier.height(4.dp))
-      Streak(scope, stats, if (innerH >= 100f) 42f else 32f)
-      Spacer(GlanceModifier.defaultWeight())
-      if (innerH >= 100f) TodayStatus(scope, stats)
-    }
-    Spacer(GlanceModifier.width(12.dp))
-    val rightW = innerW * 0.55f
-    if (heatmap) {
-      Column(modifier = GlanceModifier.width(rightW.dp).fillMaxHeight()) {
+private fun SquareLayout(
+  scope: WidgetScope,
+  stats: WritingStats,
+  open: androidx.glance.action.Action,
+) {
+  val colors = scope.colors
+  val badge = if (scope.size.width >= 150.dp) 84.dp else 68.dp
+  WidgetFrame(scope, open, padding = 12.dp) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        WidgetShapeBox(scope, WidgetShape.BURST, badge, colors.tertiaryTile) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            WidgetIcon(scope, "streak", 13.dp, colors.onTertiaryTile)
+            DisplayText(
+              scope,
+              stats.streak.toString(),
+              if (badge >= 80.dp) 30f else 24f,
+              colors.onTertiaryTile,
+              badge - 14.dp,
+            )
+          }
+        }
         Spacer(GlanceModifier.defaultWeight())
-        Heatmap(scope, stats, rightW, innerH - 18f)
+        Column(horizontalAlignment = Alignment.End, modifier = GlanceModifier.padding(top = 4.dp)) {
+          WidgetText(scope, scope.snapshot.string("statsBestLabel"), 10.5f, colors.contentVariant)
+          DisplayText(scope, stats.longestStreak.toString(), 18f, colors.content, 52.dp)
+        }
       }
-    } else {
-      Column(modifier = GlanceModifier.width(rightW.dp).fillMaxHeight()) {
-        StatCell(scope, stats.monthEntries, "statsMonthEntries", GlanceModifier.defaultWeight())
-        StatCell(scope, stats.monthWords, "statsMonthWords", GlanceModifier.defaultWeight())
-        StatCell(scope, stats.yearEntries, "statsYearEntries", GlanceModifier.defaultWeight())
+      Spacer(GlanceModifier.defaultWeight())
+      val unit = scope.snapshot.plural("streakUnit", stats.streak.toLong()).replace(stats.streak.toString(), "").trim()
+      WidgetText(scope, unit, 13f, colors.content, FontWeight.Bold)
+      Spacer(GlanceModifier.height(2.dp))
+      WidgetText(scope, stats.monthSummary, 10.5f, colors.contentVariant)
+    }
+  }
+}
+
+@Composable
+private fun WideLayout(
+  scope: WidgetScope,
+  stats: WritingStats,
+  showHeatmap: Boolean,
+  open: androidx.glance.action.Action,
+) {
+  val colors = scope.colors
+  val snap = scope.snapshot
+  val badge = if (scope.size.height >= 145.dp) 112.dp else 88.dp
+  WidgetFrame(scope, open, padding = 12.dp) {
+    Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+      WidgetShapeBox(scope, WidgetShape.BURST, badge, colors.tertiaryTile) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          WidgetIcon(scope, "streak", 13.dp, colors.onTertiaryTile)
+          DisplayText(
+            scope,
+            stats.streak.toString(),
+            if (badge >= 108.dp) 38f else 30f,
+            colors.onTertiaryTile,
+            badge - 16.dp,
+          )
+          val unit = snap.plural("glanceStreakUnit", stats.streak.toLong()).replace(stats.streak.toString(), "").trim()
+          WidgetText(scope, unit, 10.5f, colors.onTertiaryTile, FontWeight.Medium)
+        }
+      }
+      Spacer(GlanceModifier.width(12.dp))
+      Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+        val weeks = 16
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          WidgetText(
+            scope,
+            snap.string("statsTitle"),
+            12f,
+            colors.accent,
+            FontWeight.Medium,
+            modifier = GlanceModifier.defaultWeight(),
+          )
+          if (showHeatmap) {
+            WidgetText(scope, snap.plural("recentWeeks", weeks.toLong()), 10.5f, colors.contentVariant)
+          }
+        }
+        if (showHeatmap) {
+          Spacer(GlanceModifier.height(6.dp))
+          Heatmap(scope, stats, weeks = weeks, cellDp = 7.2f, gapDp = 2.4f)
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+          MiniStat(scope, stats.monthEntries, snap.string("statsMonthShort"), GlanceModifier.defaultWeight())
+          MiniStat(scope, stats.monthWords, snap.string("statsMonthWordsShort"), GlanceModifier.defaultWeight())
+          MiniStat(scope, stats.yearEntries, snap.string("statsYearShort"), GlanceModifier.defaultWeight())
+        }
       }
     }
   }
 }
 
 @Composable
-private fun LargeLayout(scope: WidgetScope, stats: WritingStats, innerW: Float, innerH: Float) {
+private fun LargeLayout(
+  scope: WidgetScope,
+  stats: WritingStats,
+  showHeatmap: Boolean,
+  goal: Int,
+  open: androidx.glance.action.Action,
+) {
   val colors = scope.colors
-  Column(modifier = GlanceModifier.fillMaxSize()) {
-    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Box(modifier = GlanceModifier.defaultWeight()) { Title(scope) }
-      TodayStatus(scope, stats)
+  val snap = scope.snapshot
+  val innerW = (scope.size.width.value - 28f).coerceAtLeast(180f)
+  WidgetFrame(scope, open, padding = 14.dp) {
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WidgetShapeBox(scope, WidgetShape.BURST, 94.dp, colors.tertiaryTile) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            WidgetIcon(scope, "streak", 13.dp, colors.onTertiaryTile)
+            DisplayText(scope, stats.streak.toString(), 34f, colors.onTertiaryTile, 78.dp)
+          }
+        }
+        Spacer(GlanceModifier.width(14.dp))
+        Column(modifier = GlanceModifier.defaultWeight()) {
+          WidgetText(
+            scope,
+            snap.plural("streakHeading", stats.streak.toLong()),
+            20f,
+            colors.content,
+            FontWeight.Bold,
+          )
+          Spacer(GlanceModifier.height(4.dp))
+          val recordText =
+            if (stats.streak >= stats.longestStreak && stats.streak > 0) {
+              snap.string("statsRecordNew")
+            } else {
+              val need = (stats.longestStreak - stats.streak + 1).coerceAtLeast(1)
+              snap.format("statsRecordBeat", stats.longestStreak, need)
+            }
+          WidgetText(scope, recordText, 11.5f, colors.contentVariant, maxLines = 2)
+        }
+      }
+      if (goal > 0) {
+        Spacer(GlanceModifier.height(10.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          WidgetText(
+            scope,
+            snap.string("statsMonthlyGoal"),
+            12f,
+            colors.content,
+            FontWeight.Bold,
+            modifier = GlanceModifier.defaultWeight(),
+          )
+          WidgetText(
+            scope,
+            snap.format("statsGoalProgress", stats.monthEntriesCount, goal),
+            12f,
+            colors.accent,
+            FontWeight.Medium,
+          )
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        WidgetWavyBar(
+          scope = scope,
+          fraction = (stats.monthEntriesCount.toFloat() / goal).coerceIn(0f, 1f),
+          widthDp = innerW,
+          heightDp = 12f,
+        )
+      }
+      if (showHeatmap) {
+        Spacer(GlanceModifier.height(10.dp))
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          WidgetText(
+            scope,
+            snap.string("statsHalfYear"),
+            11.5f,
+            colors.contentVariant,
+            FontWeight.Medium,
+            modifier = GlanceModifier.defaultWeight(),
+          )
+          if (stats.halfYearRange.isNotEmpty()) {
+            WidgetText(scope, stats.halfYearRange, 11f, colors.contentVariant)
+          }
+        }
+        Spacer(GlanceModifier.height(5.dp))
+        Heatmap(scope, stats, weeks = 24, cellDp = 8.8f, gapDp = 2.6f)
+      }
+      Spacer(GlanceModifier.defaultWeight())
+      Row(modifier = GlanceModifier.fillMaxWidth().height(64.dp)) {
+        BentoStatTile(
+          scope,
+          stats.monthEntries,
+          snap.string("statsMonthEntries"),
+          colors.primaryTile,
+          colors.onPrimaryTile,
+          GlanceModifier.defaultWeight().fillMaxHeight(),
+        )
+        Spacer(GlanceModifier.width(8.dp))
+        BentoStatTile(
+          scope,
+          stats.monthWords,
+          snap.string("statsMonthWords"),
+          colors.secondaryTile,
+          colors.onSecondaryTile,
+          GlanceModifier.defaultWeight().fillMaxHeight(),
+        )
+        Spacer(GlanceModifier.width(8.dp))
+        BentoStatTile(
+          scope,
+          stats.yearEntries,
+          snap.string("statsYearEntries"),
+          colors.neutralTile,
+          colors.onNeutralTile,
+          GlanceModifier.defaultWeight().fillMaxHeight(),
+        )
+      }
     }
-    Spacer(GlanceModifier.height(8.dp))
-    Streak(scope, stats, 54f)
-    Spacer(GlanceModifier.height(scope.metrics.gap + 4.dp))
-    Row(modifier = GlanceModifier.fillMaxWidth()) {
-      StatTile(scope, stats.monthEntries, "statsMonthEntries", GlanceModifier.defaultWeight())
-      Spacer(GlanceModifier.width(8.dp))
-      StatTile(scope, stats.monthWords, "statsMonthWords", GlanceModifier.defaultWeight())
-      Spacer(GlanceModifier.width(8.dp))
-      StatTile(scope, stats.yearEntries, "statsYearEntries", GlanceModifier.defaultWeight())
-    }
-    Spacer(GlanceModifier.defaultWeight())
-    if (scope.content.optBoolean("heatmap", true)) {
-      // 表头约 20、数字约 80、三块约 56，剩下的给热力图。
-      Heatmap(scope, stats, innerW, innerH - 20f - 80f - 56f - 24f)
-    } else {
-      WidgetText(scope, scope.snapshot.string("statsTitle"), 11f, colors.contentVariant)
-    }
   }
 }
 
 @Composable
-private fun Title(scope: WidgetScope) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    WidgetIcon(scope, "streak", 12.dp, scope.colors.accent)
-    Spacer(GlanceModifier.width(6.dp))
-    WidgetText(scope, scope.snapshot.string("statsTitle"), 12.5f, scope.colors.accent, FontWeight.Medium)
-  }
-}
-
-/** 连续天数的大号数字（强调色）与下方单位（“天连续记录”，按数量取复数写法）。 */
-@Composable
-private fun Streak(scope: WidgetScope, stats: WritingStats, size: Float) {
-  val colors = scope.colors
-  DisplayText(scope, stats.streak.toString(), size, colors.accent, scope.size.width - scope.metrics.padding * 2)
-  WidgetText(
-    scope,
-    scope.snapshot.plural("streakUnit", stats.streak.toLong()),
-    12f,
-    colors.content,
-    FontWeight.Medium,
-  )
-}
-
-/** 今天写了没有：强调色实心勾或次要文字色空心圆，加一句话。 */
-@Composable
-private fun TodayStatus(scope: WidgetScope, stats: WritingStats) {
-  val colors = scope.colors
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    WidgetIcon(
-      scope,
-      if (stats.wroteToday) "checked" else "unchecked",
-      11.dp,
-      if (stats.wroteToday) colors.accent else colors.contentVariant,
-    )
-    Spacer(GlanceModifier.width(5.dp))
-    WidgetText(
-      scope,
-      scope.snapshot.string(if (stats.wroteToday) "statsWroteToday" else "statsNotYetToday"),
-      11f,
-      colors.contentVariant,
-    )
-  }
-}
-
-/** 一项数字：数字 15 / Bold，下面一行说明。 */
-@Composable
-private fun StatCell(scope: WidgetScope, value: String, caption: String, modifier: GlanceModifier) {
-  Column(modifier = modifier) {
-    WidgetText(scope, value, 15f, scope.colors.content, FontWeight.Bold)
-    WidgetText(scope, scope.snapshot.string(caption), 10.5f, scope.colors.contentVariant)
-  }
-}
-
-/** 4×4 的数字块：色块底、同心内圆角。 */
-@Composable
-private fun StatTile(scope: WidgetScope, value: String, caption: String, modifier: GlanceModifier) {
-  val colors = scope.colors
-  Column(
-    modifier =
-      modifier.roundedBackground(colors.tile, scope.metrics.innerRadius).padding(horizontal = 10.dp, vertical = 8.dp),
-  ) {
-    WidgetText(scope, value, 17f, colors.onTile, FontWeight.Bold)
-    WidgetText(scope, scope.snapshot.string(caption), 10.5f, colors.onTile)
-  }
-}
-
-/**
- * 热力图：轨道层（每个已过去的日子一格，轨道色）上叠档位层（强调色，四档不透明度），
- * 下方“最近 N 周”。格子边长取 [HEAT_CELL] 与高度能容下的较小值，宽度放得下几周就画几周。
- */
-@Composable
-private fun Heatmap(scope: WidgetScope, stats: WritingStats, width: Float, maxHeight: Float) {
-  val colors = scope.colors
-  val cell = minOf(HEAT_CELL, (maxHeight - 6 * HEAT_GAP) / 7f)
-  if (cell < 4f) return
-  val weeks = floor((width + HEAT_GAP) / (cell + HEAT_GAP)).toInt().coerceIn(4, 53)
+private fun Heatmap(scope: WidgetScope, stats: WritingStats, weeks: Int, cellDp: Float, gapDp: Float) {
   val levels = stats.heatLevels(scope.today, weeks)
-  val track = WidgetBitmaps.heatmap(scope.context, levels, weeks, cell, HEAT_GAP, track = true)
-  val heat = WidgetBitmaps.heatmap(scope.context, levels, weeks, cell, HEAT_GAP, track = false)
-  Box {
-    Image(provider = ImageProvider(track), contentDescription = null, colorFilter = ColorFilter.tint(colors.track))
-    Image(provider = ImageProvider(heat), contentDescription = null, colorFilter = ColorFilter.tint(colors.accent))
+  val trackBmp = WidgetBitmaps.heatmap(scope.context, levels, weeks, cellDp, gapDp, track = true)
+  val levelBmp = WidgetBitmaps.heatmap(scope.context, levels, weeks, cellDp, gapDp, track = false)
+  val h = (7 * cellDp + 6 * gapDp).dp
+  Box(modifier = GlanceModifier.fillMaxWidth().height(h)) {
+    Image(
+      provider = ImageProvider(trackBmp),
+      contentDescription = null,
+      modifier = GlanceModifier.fillMaxSize(),
+      contentScale = ContentScale.Fit,
+      colorFilter = ColorFilter.tint(scope.colors.track),
+    )
+    Image(
+      provider = ImageProvider(levelBmp),
+      contentDescription = null,
+      modifier = GlanceModifier.fillMaxSize(),
+      contentScale = ContentScale.Fit,
+      colorFilter = ColorFilter.tint(scope.colors.accent),
+    )
   }
-  Spacer(GlanceModifier.height(4.dp))
-  WidgetText(scope, scope.snapshot.plural("recentWeeks", weeks.toLong()), 10.5f, colors.contentVariant)
+}
+
+@Composable
+private fun MiniStat(scope: WidgetScope, value: String, label: String, modifier: GlanceModifier) {
+  Column(modifier = modifier) {
+    WidgetText(scope, value, 14.5f, scope.colors.content, FontWeight.Bold)
+    WidgetText(scope, label, 10f, scope.colors.contentVariant)
+  }
+}
+
+@Composable
+private fun BentoStatTile(
+  scope: WidgetScope,
+  value: String,
+  label: String,
+  bg: ColorProvider,
+  fg: ColorProvider,
+  modifier: GlanceModifier,
+) {
+  Column(
+    modifier = modifier.roundedBackground(bg, 16.dp).padding(horizontal = 10.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    DisplayText(scope, value, 20f, fg, 82.dp)
+    Spacer(GlanceModifier.height(2.dp))
+    WidgetText(scope, label, 10.5f, fg, FontWeight.Medium)
+  }
 }

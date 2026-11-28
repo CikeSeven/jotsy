@@ -20,14 +20,17 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.jotsy.diary.MainActivity
@@ -35,26 +38,40 @@ import es.antonborri.home_widget.actionStartActivity
 import java.time.LocalDate
 import java.util.Locale
 
+private val FALLBACK_WRITE_ICON =
+  WidgetIconRef("packages/font_awesome_flutter/FontAwesomeSolid", 0xf5ad)
+private val FALLBACK_LOCK_ICON =
+  WidgetIconRef("packages/font_awesome_flutter/FontAwesomeSolid", 0xf023)
+
 /**
- * 小组件的外框：整块底色（透明底时没有）、外圆角、内边距，点按打开 [onClick]。
+ * 小组件的外框：整块底色（透明底时没有）、外圆角（一行自动胶囊）、内边距，点按打开 [onClick]。
  * 标了 [appWidgetBackground]，Android 12+ 的启动器据此做展开动画与圆角裁切。
  */
 @Composable
 fun WidgetFrame(
   scope: WidgetScope,
   onClick: Action?,
+  padding: Dp = scope.metrics.padding,
   content: @Composable () -> Unit,
 ) {
   var modifier = GlanceModifier.fillMaxSize().appWidgetBackground()
-  scope.colors.background?.let { modifier = modifier.roundedBackground(it, scope.metrics.radius) }
+  val radius = scope.metrics.frameRadius(scope.size)
+  scope.colors.background?.let { modifier = modifier.roundedBackground(it, radius) }
   if (onClick != null) modifier = modifier.clickable(onClick)
-  Box(modifier = modifier.padding(scope.metrics.padding)) { content() }
+  Box(modifier = modifier.padding(padding)) { content() }
 }
 
 /** 一个 FontAwesome 图标（按 [tint] 着色）；字形读不到时留出同样大小的空位。 */
 @Composable
 fun WidgetIcon(scope: WidgetScope, key: String, size: Dp, tint: ColorProvider) {
-  val bitmap = WidgetGlyphs.icon(scope.context, scope.snapshot.icon(key), size.value)
+  val ref =
+    scope.snapshot.icon(key)
+      ?: when (key) {
+        "write" -> FALLBACK_WRITE_ICON
+        "lock" -> FALLBACK_LOCK_ICON
+        else -> null
+      }
+  val bitmap = WidgetGlyphs.icon(scope.context, ref, size.value)
   if (bitmap == null) {
     Spacer(GlanceModifier.size(size))
     return
@@ -96,7 +113,7 @@ fun DisplayText(
   )
 }
 
-/** 系统字体的一行文字，字号按外观的文字缩放换算。 */
+/** 系统字体的一行或多行文字，字号按外观的文字缩放换算。 */
 @Composable
 fun WidgetText(
   scope: WidgetScope,
@@ -107,6 +124,7 @@ fun WidgetText(
   maxLines: Int = 1,
   modifier: GlanceModifier = GlanceModifier,
   align: TextAlign? = null,
+  strikeThrough: Boolean = false,
 ) {
   Text(
     text = text,
@@ -118,40 +136,55 @@ fun WidgetText(
         fontSize = scope.metrics.sp(sizeSp).sp,
         fontWeight = weight,
         textAlign = align,
+        textDecoration = if (strikeThrough) TextDecoration.LineThrough else TextDecoration.None,
       ),
   )
 }
 
-/** 占位：居中的图标与一句话（打开应用、功能已关闭），点按打开应用。 */
+/** 还没有快照（首次安装 / 未打开过应用）：九瓣饼干强调色徽章 + 钢笔图标 + 提示文案。 */
 @Composable
-fun WidgetMessage(scope: WidgetScope, message: String) {
+fun WidgetSetupMessage(scope: WidgetScope, message: String) {
   WidgetFrame(scope, WidgetLaunch.action(scope.context, "home")) {
-    Column(
-      modifier = GlanceModifier.fillMaxSize(),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      WidgetIcon(scope, "write", 20.dp, scope.colors.accent)
-      Spacer(GlanceModifier.height(8.dp))
-      WidgetText(
-        scope,
-        message,
-        12.5f,
-        scope.colors.contentVariant,
-        maxLines = 3,
-        align = TextAlign.Center,
-      )
+    val compact = scope.size.height < 110.dp
+    if (compact) {
+      Row(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        WidgetShapeBox(scope, WidgetShape.COOKIE9, 44.dp, scope.colors.accent) {
+          WidgetIcon(scope, "write", 16.dp, scope.colors.onAccent)
+        }
+        Spacer(GlanceModifier.width(10.dp))
+        WidgetText(scope, message, 12.5f, scope.colors.content, FontWeight.Medium, maxLines = 2)
+      }
+    } else {
+      Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        WidgetShapeBox(scope, WidgetShape.COOKIE9, 56.dp, scope.colors.accent) {
+          WidgetIcon(scope, "write", 18.dp, scope.colors.onAccent)
+        }
+        Spacer(GlanceModifier.height(10.dp))
+        WidgetText(
+          scope,
+          message,
+          12f,
+          scope.colors.content,
+          FontWeight.Medium,
+          maxLines = 2,
+          align = TextAlign.Center,
+        )
+      }
     }
   }
 }
 
-/**
- * 锁定占位（开了应用锁时，涉及日记内容的小组件）：色调圆底上的锁、“已锁定”与“点按
- * 解锁”。点按打开应用，应用锁的遮罩盖在上面，解锁后才看得到内容。
- */
+/** 所需功能在功能管理里已关闭：中性圆底 + 对应图标 + 提示文案。 */
 @Composable
-fun WidgetLocked(scope: WidgetScope) {
-  val colors = scope.colors
+fun WidgetDisabledMessage(scope: WidgetScope, message: String, iconKey: String = "grid") {
   WidgetFrame(scope, WidgetLaunch.action(scope.context, "home")) {
     Column(
       modifier = GlanceModifier.fillMaxSize(),
@@ -159,28 +192,160 @@ fun WidgetLocked(scope: WidgetScope) {
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(
-        modifier = GlanceModifier.size(36.dp).roundedBackground(colors.tile, 18.dp),
+        modifier = GlanceModifier.size(52.dp).roundedBackground(scope.colors.neutralTile, 26.dp),
         contentAlignment = Alignment.Center,
       ) {
-        WidgetIcon(scope, "lock", 15.dp, colors.onTile)
+        WidgetIcon(scope, iconKey, 18.dp, scope.colors.contentVariant)
       }
-      Spacer(GlanceModifier.height(8.dp))
-      WidgetText(scope, scope.snapshot.string("locked"), 13f, colors.content, FontWeight.Medium)
-      Spacer(GlanceModifier.height(2.dp))
-      WidgetText(scope, scope.snapshot.string("lockedHint"), 11.5f, colors.contentVariant)
+      Spacer(GlanceModifier.height(10.dp))
+      WidgetText(
+        scope,
+        message,
+        12f,
+        scope.colors.contentVariant,
+        maxLines = 2,
+        align = TextAlign.Center,
+      )
     }
   }
 }
 
-/** 强调色的小胶囊按钮（空状态里的“写一篇”）。 */
+/** 通用文案占位（兼容保留）。 */
 @Composable
-fun WidgetPillButton(scope: WidgetScope, label: String, onClick: Action) {
+fun WidgetMessage(scope: WidgetScope, message: String) = WidgetSetupMessage(scope, message)
+
+/**
+ * 锁定占位（开启应用锁时，涉及日记内容 / 日记本的小组件，见 `Styles.dc.html`）：
+ * - 1×1：居中九瓣饼干 + 锁图标；
+ * - 4×2 / 4×4（宽 ≥ 230dp）：左右横排，左 84dp 饼干锁、右种类眉标 +“已锁定”+ 详细说明；
+ * - 2×2：居中 56dp 饼干锁 +“已锁定”+“点按解锁”。
+ */
+@Composable
+fun WidgetLocked(scope: WidgetScope, titleKey: String? = null) {
+  val colors = scope.colors
+  val snap = scope.snapshot
+  val tiny = scope.size.width < 110.dp && scope.size.height < 110.dp
+  val wide = scope.size.width >= 230.dp && scope.size.height >= 110.dp
+  WidgetFrame(
+    scope,
+    WidgetLaunch.action(scope.context, "home"),
+    padding = if (tiny) 8.dp else if (wide) 20.dp else scope.metrics.padding,
+  ) {
+    when {
+      tiny ->
+        Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 56.dp, colors.primaryTile) {
+            WidgetIcon(scope, "lock", 18.dp, colors.onPrimaryTile)
+          }
+        }
+      wide ->
+        Row(
+          modifier = GlanceModifier.fillMaxSize(),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 84.dp, colors.primaryTile) {
+            WidgetIcon(scope, "lock", 26.dp, colors.onPrimaryTile)
+          }
+          Spacer(GlanceModifier.width(16.dp))
+          Column(modifier = GlanceModifier.defaultWeight()) {
+            val eyebrow = titleKey?.let { snap.string(it) }.orEmpty()
+            if (eyebrow.isNotEmpty()) {
+              WidgetText(scope, eyebrow, 12.5f, colors.accent, FontWeight.Medium)
+              Spacer(GlanceModifier.height(3.dp))
+            }
+            WidgetText(scope, snap.string("locked"), 17f, colors.content, FontWeight.Bold)
+            Spacer(GlanceModifier.height(4.dp))
+            WidgetText(
+              scope,
+              snap.string("lockedDetail", snap.string("lockedHint")),
+              12f,
+              colors.contentVariant,
+              maxLines = 2,
+            )
+          }
+        }
+      else ->
+        Column(
+          modifier = GlanceModifier.fillMaxSize(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          WidgetShapeBox(scope, WidgetShape.COOKIE9, 56.dp, colors.primaryTile) {
+            WidgetIcon(scope, "lock", 18.dp, colors.onPrimaryTile)
+          }
+          Spacer(GlanceModifier.height(10.dp))
+          WidgetText(scope, snap.string("locked"), 14f, colors.content, FontWeight.Bold)
+          Spacer(GlanceModifier.height(3.dp))
+          WidgetText(scope, snap.string("lockedHint"), 11.5f, colors.contentVariant)
+        }
+    }
+  }
+}
+
+/** 空状态占位（见 `Styles.dc.html`）：花朵第三容器徽章 + 提示文字 + 可选强调色胶囊按钮。 */
+@Composable
+fun WidgetEmptyState(
+  scope: WidgetScope,
+  iconKey: String,
+  message: String,
+  ctaLabel: String? = null,
+  onCtaClick: Action? = null,
+) {
+  val colors = scope.colors
+  val compact = scope.size.height < 110.dp
+  if (compact) {
+    Row(
+      modifier = GlanceModifier.fillMaxSize(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      WidgetShapeBox(scope, WidgetShape.FLOWER, 42.dp, colors.tertiaryTile) {
+        WidgetIcon(scope, iconKey, 15.dp, colors.onTertiaryTile)
+      }
+      Spacer(GlanceModifier.width(10.dp))
+      WidgetText(scope, message, 12f, colors.contentVariant, maxLines = 2)
+    }
+  } else {
+    Column(
+      modifier = GlanceModifier.fillMaxSize(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      WidgetShapeBox(scope, WidgetShape.FLOWER, 54.dp, colors.tertiaryTile) {
+        WidgetIcon(scope, iconKey, 18.dp, colors.onTertiaryTile)
+      }
+      Spacer(GlanceModifier.height(8.dp))
+      WidgetText(
+        scope,
+        message,
+        11.5f,
+        colors.contentVariant,
+        maxLines = 2,
+        align = TextAlign.Center,
+      )
+      if (ctaLabel != null && onCtaClick != null) {
+        Spacer(GlanceModifier.height(10.dp))
+        WidgetPillButton(scope, ctaLabel, onCtaClick)
+      }
+    }
+  }
+}
+
+/** 强调色的小胶囊按钮（空状态里的“写一篇”、日记本“写一篇”等）。 */
+@Composable
+fun WidgetPillButton(
+  scope: WidgetScope,
+  label: String,
+  onClick: Action,
+  height: Dp = 28.dp,
+  horizontalPadding: Dp = 14.dp,
+) {
   Box(
     modifier =
-      GlanceModifier.height(28.dp)
-        .roundedBackground(scope.colors.accent, 14.dp)
+      GlanceModifier.height(height)
+        .roundedBackground(scope.colors.accent, height / 2)
         .clickable(onClick)
-        .padding(horizontal = 14.dp),
+        .padding(horizontal = horizontalPadding),
     contentAlignment = Alignment.Center,
   ) {
     WidgetText(scope, label, 12f, scope.colors.onAccent, FontWeight.Medium)
@@ -188,9 +353,8 @@ fun WidgetPillButton(scope: WidgetScope, label: String, onClick: Action) {
 }
 
 /**
- * 日记照片（位图由 [WidgetPhotos.load] 按区域的比例裁好）铺满 [modifier] 给的区域：桌面
- * 上实际格子可能比分档大，`Crop` 让照片照样铺满。Android 12+ 由 `cornerRadius` 裁出
- * [radius] 的圆角；更早的系统圆角已画在位图里，按原比例拉满（不裁，免得裁掉圆角）。
+ * 日记照片（位图由 [WidgetPhotos.load] 按区域的比例裁好）铺满 [modifier] 给的区域。
+ * Android 12+ 由 `cornerRadius` 裁出 [radius] 的圆角；更早的系统圆角已画在位图里。
  */
 @Composable
 fun WidgetPhoto(bitmap: Bitmap, radius: Dp, modifier: GlanceModifier) {
@@ -200,6 +364,17 @@ fun WidgetPhoto(bitmap: Bitmap, radius: Dp, modifier: GlanceModifier) {
     contentDescription = null,
     modifier = if (modern) modifier.cornerRadius(radius) else modifier,
     contentScale = if (modern) ContentScale.Crop else ContentScale.FillBounds,
+  )
+}
+
+/** 已按标志形状或拱形裁切好的照片位图（不重复套圆角，直接按原轮廓铺满）。 */
+@Composable
+fun WidgetShapedPhoto(bitmap: Bitmap, modifier: GlanceModifier) {
+  Image(
+    provider = ImageProvider(bitmap),
+    contentDescription = null,
+    modifier = modifier,
+    contentScale = ContentScale.FillBounds,
   )
 }
 

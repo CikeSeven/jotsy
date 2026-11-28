@@ -3,8 +3,8 @@
 //
 // 小组件列表谁都能翻，开着应用锁也一样，所以预览一律不用用户自己的日记、待办与纪念日，
 // 只用这里按界面语言写好的示例：几篇日记（有照片的、只有文字的）、几项待办、两个纪念日、
-// 一年的写作记录。快照的构建、配色与文案与真实快照完全同一套（`HomeWidgetSnapshotBuilder`），
-// 只是数据换成了这里。
+// 一年的写作记录与心情、专注记录和一本日记本。快照的构建、配色与文案与真实快照完全同一套
+// （`HomeWidgetSnapshotBuilder`），只是数据换成了这里。
 //
 // 示例照片不是文件：路径写成 `sample:<名字>`，原生按名字画一幅平涂的小风景
 // （`WidgetBitmaps.photo`）。
@@ -17,8 +17,10 @@ import '../../../core/services/app_features.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/models/calendar_display_options.dart';
+import '../../notebooks/viewmodels/notebook_view.dart';
 import 'home_widget_data_source.dart';
 import 'home_widget_snapshot_builder.dart';
 import 'home_widget_today_section.dart';
@@ -37,11 +39,17 @@ Future<Map<String, Object?>> buildHomeWidgetSampleSnapshot({
     now: now,
     l10n: l10n,
     appSeed: appSeed,
-    features: const AppFeatures(todos: true, anniversaries: true),
+    features: const AppFeatures(
+      todos: true,
+      anniversaries: true,
+      notebooks: true,
+      todoFocus: true,
+    ),
     appLocked: false,
     settings: HomeWidgetSettings.empty,
     installed: const [],
     kinds: HomeWidgetKind.values.toSet(),
+    moodOptions: SettingsService.defaultMoodOptions,
     weekStart: weekStart,
   ),
 );
@@ -59,18 +67,18 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
   late final List<DiaryWithTags> _diaries = <DiaryWithTags>[
     _diary(
       'sample-run',
-      _day(0, 7, 40),
+      _day(0, 7, 20),
       title: l10n.homeWidgetSampleDiaryTitle4,
       text: l10n.homeWidgetSampleDiaryExcerpt4,
       image: 'run',
-      mood: '💪',
+      mood: '😄',
     ),
     _diary(
       'sample-bread',
       _day(-1, 19),
       title: l10n.homeWidgetSampleDiaryTitle2,
       text: l10n.homeWidgetSampleDiaryExcerpt2,
-      mood: '😋',
+      mood: '😊',
     ),
     _diary(
       'sample-books',
@@ -78,6 +86,7 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
       title: l10n.homeWidgetSampleDiaryTitle3,
       text: l10n.homeWidgetSampleDiaryExcerpt3,
       image: 'books',
+      mood: '😌',
     ),
     // 往年的今天：三年前带照片的一篇、五年前只有文字的一篇。
     _diary(
@@ -185,29 +194,33 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
       source.startsWith(kHomeWidgetSamplePhotoScheme) ? source : null;
 
   @override
-  Future<Map<String, String>> readableNotebooks() async =>
-      const <String, String>{};
+  Future<Map<String, String>> readableNotebooks() async => <String, String>{
+    'sample-nb-travel': l10n.homeWidgetSampleNotebookName,
+  };
 
   @override
-  Future<Map<String, String>> writableNotebooks() async =>
-      const <String, String>{};
+  Future<Map<String, String>> writableNotebooks() async => <String, String>{
+    'sample-nb-travel': l10n.homeWidgetSampleNotebookName,
+  };
 
   @override
   Future<Set<String>> tagNames() async => const <String>{};
 
-  /// 一年的写作记录：大约三天里写两天，字数有多有少；最近一周天天写（连续记录）。
+  /// 一年的写作记录：最近 7 天连写，较早时有一段 23 天最长连续记录，其余疏密有致。
   @override
   Future<List<DiaryCalendarMarker>> markersBetween(
     DateTime start,
     DateTime end,
   ) async => <DiaryCalendarMarker>[
     for (var offset = 0; offset < 400; offset++)
-      if (offset < 7 || (offset % 3 != 1 && offset % 11 != 5))
+      if (offset < 7 ||
+          (offset >= 40 && offset < 63) ||
+          (offset > 7 && offset % 3 != 1 && offset % 11 != 5))
         if (_day(-offset, 21) case final at when _inRange(at, start, end))
           DiaryCalendarMarker(
             diaryId: 'sample-marker-$offset',
             createdAt: at,
-            wordCount: 120 + (offset * 173) % 1400,
+            wordCount: offset == 0 ? 860 : 120 + (offset * 173) % 1400,
           ),
   ];
 
@@ -215,17 +228,35 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
   Future<int> wordsOn(DateTime day) async => 860;
 
   @override
-  Future<Map<String, DayMood>> dayMoods() async => <String, DayMood>{
-    for (final (offset, mood) in <(int, DayMood)>[
-      (0, DayMood.good),
-      (-2, DayMood.great),
-      (-5, DayMood.meh),
-      (-8, DayMood.good),
-      (-11, DayMood.bad),
-      (-13, DayMood.great),
-    ])
-      homeWidgetDayKey(_day(offset)): mood,
-  };
+  Future<Map<String, DayMood>> dayMoods() async {
+    final map = <String, DayMood>{};
+    // 最近两周与今年全年的示例心情（偏积极、五档均衡），供月历、本周与心情年历展示。
+    final pattern = <DayMood>[
+      DayMood.good,
+      DayMood.great,
+      DayMood.good,
+      DayMood.meh,
+      DayMood.great,
+      DayMood.good,
+      DayMood.bad,
+      DayMood.great,
+      DayMood.good,
+      DayMood.awful,
+      DayMood.meh,
+      DayMood.great,
+    ];
+    for (var offset = 0; offset < 365; offset++) {
+      final d = _day(-offset);
+      if (d.year != today.year && offset > 14) continue;
+      if (offset == 0) {
+        map[homeWidgetDayKey(d)] = DayMood.good;
+      } else if (offset < 7 || (offset * 7 + 3) % 10 < 7) {
+        map[homeWidgetDayKey(d)] =
+            pattern[(offset * 5 + d.month) % pattern.length];
+      }
+    }
+    return map;
+  }
 
   @override
   Future<List<Anniversary>> anniversaries() async => <Anniversary>[
@@ -263,7 +294,23 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
     _todo(4, l10n.homeWidgetSampleTodo4),
   ];
 
-  TodoRow _todo(int id, String title, {int? due, int? minute}) => TodoRow(
+  late final List<TodoRow> _done = <TodoRow>[
+    _todo(
+      5,
+      l10n.homeWidgetSampleDiaryTitle4,
+      due: 0,
+      completedAt: _day(0, 8, 15),
+    ),
+    _todo(6, l10n.homeWidgetSampleFocus1, due: 0, completedAt: _day(0, 11, 30)),
+  ];
+
+  TodoRow _todo(
+    int id,
+    String title, {
+    int? due,
+    int? minute,
+    DateTime? completedAt,
+  }) => TodoRow(
     id: id,
     todoId: 'sample-todo-$id',
     title: title,
@@ -273,6 +320,7 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
     dueMinute: minute,
     reminders: '[]',
     steps: '[]',
+    completedAt: completedAt,
     sortOrder: id.toDouble(),
     metadata: '{}',
     createdAt: DateTime(2020),
@@ -288,8 +336,57 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
   ];
 
   @override
-  Future<List<TodoRow>> completedTodos() async => const <TodoRow>[];
+  Future<List<TodoRow>> completedTodos() async => _done;
 
   @override
   Future<List<TodoListRow>> todoLists() async => const <TodoListRow>[];
+
+  @override
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async =>
+      <HomeWidgetFocusSession>[
+        HomeWidgetFocusSession(
+          title: l10n.homeWidgetSampleFocus1,
+          focusedSeconds: 25 * 60,
+          endedAt: _day(0, 14, 30),
+        ),
+        HomeWidgetFocusSession(
+          title: l10n.homeWidgetSampleFocus2,
+          focusedSeconds: 30 * 60,
+          endedAt: _day(0, 11, 0),
+        ),
+        HomeWidgetFocusSession(
+          title: '',
+          focusedSeconds: 30 * 60,
+          endedAt: _day(0, 9, 30),
+        ),
+      ];
+
+  @override
+  Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async {
+    final row = NotebookRow(
+      id: 1,
+      notebookId: 'sample-nb-travel',
+      name: l10n.homeWidgetSampleNotebookName,
+      kind: NotebookKind.manual.name,
+      visibility: NotebookVisibility.normal.name,
+      payload: NotebookPayload(
+        description: l10n.homeWidgetSampleNotebookDesc,
+        icon: 'plane',
+        goal: NotebookGoal(period: NotebookGoalPeriod.week, target: 3),
+      ).encode(),
+      sortOrder: 0,
+      isPinned: false,
+      isClosed: false,
+      createdAt: DateTime(2023),
+      updatedAt: _day(-1),
+    );
+    return <HomeWidgetNotebookSummary>[
+      HomeWidgetNotebookSummary(
+        notebook: NotebookView(row),
+        entryCount: 42,
+        lastEntryAt: _day(-1, 20),
+        entryCreatedAts: <DateTime>[_day(-1, 20), _day(0, 9)],
+      ),
+    ];
+  }
 }

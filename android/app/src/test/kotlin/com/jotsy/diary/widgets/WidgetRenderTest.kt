@@ -5,14 +5,20 @@ import android.view.ViewGroup
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.jotsy.diary.widgets.kinds.AnniversaryWidget
+import com.jotsy.diary.widgets.kinds.FocusWidget
+import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
+import com.jotsy.diary.widgets.kinds.NotebookWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
 import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
 import com.jotsy.diary.widgets.kinds.RecentDiariesWidget
+import com.jotsy.diary.widgets.kinds.TimeProgressWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodosWidget
+import com.jotsy.diary.widgets.kinds.WeekWidget
 import com.jotsy.diary.widgets.kinds.WritingStatsWidget
+import com.jotsy.diary.widgets.kinds.YearPixelsWidget
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -37,15 +43,15 @@ private class RenderCase(
   val redacted: Boolean = false,
 )
 
-/** 各档的代表尺寸（比分档界线略大，像真实的格子）。 */
-private val S1 = DpSize(72.dp, 76.dp)
-private val ROW2 = DpSize(152.dp, 76.dp)
-private val ROW4 = DpSize(312.dp, 76.dp)
-private val SQ2 = DpSize(152.dp, 160.dp)
-private val TALL2 = DpSize(152.dp, 244.dp)
-private val SQ3 = DpSize(232.dp, 244.dp)
-private val WIDE4 = DpSize(312.dp, 160.dp)
-private val LARGE4 = DpSize(312.dp, 328.dp)
+/** 各档的代表尺寸（与 Dart `HomeWidgetCellSize.previewSize` 对齐：84 * cols - 8）。 */
+private val S1 = DpSize(76.dp, 76.dp)
+private val ROW2 = DpSize(160.dp, 76.dp)
+private val ROW4 = DpSize(328.dp, 76.dp)
+private val SQ2 = DpSize(160.dp, 160.dp)
+private val TALL2 = DpSize(160.dp, 244.dp)
+private val SQ3 = DpSize(244.dp, 244.dp)
+private val WIDE4 = DpSize(328.dp, 160.dp)
+private val LARGE4 = DpSize(328.dp, 328.dp)
 
 private val cases: List<RenderCase> =
   listOf(
@@ -123,12 +129,47 @@ private val cases: List<RenderCase> =
       listOf(S1, SQ2, WIDE4, LARGE4),
     ),
     RenderCase(
+      "photo_memories_clover4",
+      PhotoMemoriesWidget.KIND,
+      { PhotoMemoriesWidget() },
+      listOf(SQ2),
+      JSONObject().put("shape", "clover4"),
+    ),
+    RenderCase(
+      "photo_memories_cookie12",
+      PhotoMemoriesWidget.KIND,
+      { PhotoMemoriesWidget() },
+      listOf(SQ2),
+      JSONObject().put("shape", "cookie12"),
+    ),
+    RenderCase(
+      "photo_memories_cookie9",
+      PhotoMemoriesWidget.KIND,
+      { PhotoMemoriesWidget() },
+      listOf(SQ2),
+      JSONObject().put("shape", "cookie9"),
+    ),
+    RenderCase(
       "photo_memories_locked",
       PhotoMemoriesWidget.KIND,
       { PhotoMemoriesWidget() },
       listOf(S1, SQ2),
       redacted = true,
     ),
+    RenderCase(GlanceWidget.KIND, GlanceWidget.KIND, { GlanceWidget() }, listOf(WIDE4, LARGE4)),
+    RenderCase("glance_locked", GlanceWidget.KIND, { GlanceWidget() }, listOf(LARGE4), redacted = true),
+    RenderCase(WeekWidget.KIND, WeekWidget.KIND, { WeekWidget() }, listOf(ROW4, WIDE4)),
+    RenderCase(YearPixelsWidget.KIND, YearPixelsWidget.KIND, { YearPixelsWidget() }, listOf(WIDE4, LARGE4)),
+    RenderCase(FocusWidget.KIND, FocusWidget.KIND, { FocusWidget() }, listOf(ROW4, SQ2, WIDE4)),
+    RenderCase(NotebookWidget.KIND, NotebookWidget.KIND, { NotebookWidget() }, listOf(SQ2, WIDE4)),
+    RenderCase(
+      "notebook_locked",
+      NotebookWidget.KIND,
+      { NotebookWidget() },
+      listOf(SQ2, WIDE4),
+      redacted = true,
+    ),
+    RenderCase(TimeProgressWidget.KIND, TimeProgressWidget.KIND, { TimeProgressWidget() }, listOf(ROW4, SQ2, WIDE4)),
   )
 
 /** 按用例逐个组合：每种小组件 × 每档尺寸 × 每种外观 × 明暗。 */
@@ -142,7 +183,8 @@ private fun forEachRender(dark: List<Boolean> = listOf(false, true), block: (Str
         for (isDark in dark) {
           val themed = WidgetRenderSupport.themed(context, isDark)
           val instance = WidgetRenderSupport.instance(snapshot, case.kind, style, case.content)
-          val root = WidgetRenderSupport.render(themed, case.widget(), size, WidgetPreviewState(snapshot, instance))
+          val state = WidgetPreviewState(snapshot, instance, now = snapshot.builtAtDateTime())
+          val root = WidgetRenderSupport.render(themed, case.widget(), size, state)
           val label =
             "${case.name}_${size.width.value.toInt()}x${size.height.value.toInt()}_${name}_${if (isDark) "dark" else "light"}"
           block(label, root)
@@ -171,8 +213,8 @@ class WidgetRenderTest {
     for (language in listOf("en", "zh", "ja", "ru")) {
       val snapshot = WidgetRenderSupport.sample(context, language)
       for (kind in WidgetKinds.receiverClasses.keys) {
-        val state = WidgetPreviewState(snapshot, snapshot.instanceFor(null, kind))
-        val root = WidgetRenderSupport.render(context, WidgetKinds.create(kind)!!, DpSize(152.dp, 160.dp), state)
+        val state = WidgetPreviewState(snapshot, snapshot.instanceFor(null, kind), now = snapshot.builtAtDateTime())
+        val root = WidgetRenderSupport.render(context, WidgetKinds.create(kind)!!, DpSize(160.dp, 160.dp), state)
         assertTrue("$language $kind is empty", countViews(root) > 2)
       }
     }
@@ -198,8 +240,9 @@ class WidgetRenderTest {
  * JOTSY_WIDGET_RENDER_DIR=/tmp/widgets ./gradlew :app:testDebugUnitTest --tests '*WidgetRenderPreview*'
  * ```
  */
+// 按 Android 11（SDK 30）出图，使 Robolectric 能画出真实外圆角与单行全胶囊。
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "xxhdpi")
+@Config(sdk = [30], qualifiers = "xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetRenderPreviewTest {
   @Test

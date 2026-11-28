@@ -1,9 +1,13 @@
 package com.jotsy.diary.widgets.kinds
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -19,15 +23,17 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.TextAlign
-import androidx.glance.unit.ColorProvider
 import com.jotsy.diary.widgets.JotsyGlanceWidget
 import com.jotsy.diary.widgets.WidgetActions
 import com.jotsy.diary.widgets.WidgetDates
 import com.jotsy.diary.widgets.WidgetFrame
 import com.jotsy.diary.widgets.WidgetIcon
 import com.jotsy.diary.widgets.WidgetLaunch
+import com.jotsy.diary.widgets.WidgetMoodFace
 import com.jotsy.diary.widgets.WidgetOverlay
 import com.jotsy.diary.widgets.WidgetScope
+import com.jotsy.diary.widgets.WidgetShape
+import com.jotsy.diary.widgets.WidgetShapeBox
 import com.jotsy.diary.widgets.WidgetState
 import com.jotsy.diary.widgets.WidgetText
 import com.jotsy.diary.widgets.roundedBackground
@@ -38,16 +44,15 @@ import java.util.Locale
 import org.json.JSONObject
 
 /**
- * 心情月历：这个月的日期网格，每格按这天的心情着色（这天的心情优先，其次是当天日记的
- * 平均心情，与日历年视图同一口径，五档配色与应用日历的 `DayMoodColors` 一致），写过日记
- * 的日子在数字下方打点，今天加粗并画一道强调色短线，法定节假日在右上角标“休 / 班”。
- *
- * 表头是月份与“写了 N 天”，右侧可往回翻两个月（只是临时看看，十分钟后回到这个月，见
- * [WidgetState.monthOffset]）。一周从哪天开始跟随日历设置。点某天打开日历的那一天。
- *
- * 跨月零点后快照里还没有新的一个月时，只画日期（不画心情与打点），等应用下次同步。
+ * 心情月历（Expressive 重设计，见 `MoodCalendar.dc.html`）：
+ * - 有心情的日子画成圆底色（五档与应用日历同源），今天画成强调色九瓣饼干，写过日记的打点；
+ * - 4×4 大尺寸：顶栏大号月份 + 年份 +“写了 N 天 · 记了 M 次心情”+ 两个中性圆形翻月按钮，
+ *   底部加一排五档心情统计条（每档配应用同源心情脸与次数）；
+ * - 3×3 / 2×2 / 4×2：简洁表头与完整月历网格。
  */
 class MoodCalendarWidget : JotsyGlanceWidget(KIND, setOf(SMALL, MEDIUM, WIDE, LARGE, LARGE_TALL)) {
+  override val featureIconKey: String = "calendar"
+
   @Composable
   override fun Content(scope: WidgetScope) {
     val section = scope.snapshot.section("calendar")
@@ -55,28 +60,31 @@ class MoodCalendarWidget : JotsyGlanceWidget(KIND, setOf(SMALL, MEDIUM, WIDE, LA
       scope.appWidgetId?.let { WidgetState.monthOffset(scope.context, it) }?.coerceIn(-MONTHS_BACK, 0) ?: 0
     val month = scope.today.withDayOfMonth(1).plusMonths(offset.toLong())
     val data = section?.optJSONObject("months")?.optJSONObject("%04d-%02d".format(Locale.ROOT, month.year, month.monthValue))
-    // 宽或高任一不足中等尺寸就用紧凑字号：4×2 的高度放 6 行日期很紧。
+    val large = scope.size.width >= LARGE.width && scope.size.height >= LARGE.height
     val compact = scope.size.width < MEDIUM.width || scope.size.height < MEDIUM.height
-    WidgetFrame(scope, null) {
+    val pad = if (large) 14.dp else if (compact) 10.dp else 12.dp
+    WidgetFrame(scope, null, padding = pad) {
       Column(modifier = GlanceModifier.fillMaxSize()) {
-        Header(scope, month, data, offset, compact)
-        Spacer(GlanceModifier.height(if (compact) 2.dp else 6.dp))
-        Grid(scope, month, data, section, compact)
+        Header(scope, month, data, offset, large, compact)
+        Spacer(GlanceModifier.height(if (compact) 3.dp else 6.dp))
+        Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+          Grid(scope, month, data, section, large, compact)
+        }
+        if (large) {
+          Spacer(GlanceModifier.height(8.dp))
+          MoodSummaryBar(scope, month, data)
+        }
       }
     }
   }
 
   companion object {
     const val KIND = "mood_calendar"
-    /** 能往回翻几个月，与 Dart `kHomeWidgetMonthsBack` 一致。 */
     const val MONTHS_BACK = 2
     val SMALL = DpSize(110.dp, 110.dp)
     val MEDIUM = DpSize(180.dp, 180.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
-
-    // 常见手机上的实际格子档（docs/rules/home_widgets.md「版式」）：桌面按挑中的那一档排版，
-    // 只有最小档时 4×2 只放得下最小档的内容。
     val LARGE_TALL = DpSize(250.dp, 320.dp)
   }
 }
@@ -91,41 +99,82 @@ private fun Header(
   month: LocalDate,
   data: JSONObject?,
   offset: Int,
+  large: Boolean,
   compact: Boolean,
 ) {
   val colors = scope.colors
-  val title = data?.optString("title")?.ifEmpty { null } ?: monthTitle(scope, month)
+  val monthName =
+    data?.optString("monthName")?.ifEmpty { null }
+      ?: month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag(scope.snapshot.locale))
+  val title = data?.optString("title")?.ifEmpty { null } ?: "$monthName ${month.year}"
+  val openToday =
+    WidgetLaunch.action(scope.context, "calendar", mapOf("day" to WidgetDates.key(scope.today)))
+  val canBack = offset > -MoodCalendarWidget.MONTHS_BACK
+  val canForward = offset < 0
+
   Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Row(
-      modifier =
-        GlanceModifier.defaultWeight()
-          .clickable(
-            WidgetLaunch.action(scope.context, "calendar", mapOf("day" to WidgetDates.key(scope.today))),
-          ),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      WidgetText(scope, title, if (compact) 12f else 14f, colors.content, FontWeight.Bold)
-      if (!compact) {
-        data?.optString("writtenLabel")?.ifEmpty { null }?.let {
-          Spacer(GlanceModifier.width(8.dp))
-          WidgetText(scope, it, 11f, colors.contentVariant)
+    if (large) {
+      Column(modifier = GlanceModifier.defaultWeight().clickable(openToday)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+          WidgetText(scope, monthName, 20f, colors.content, FontWeight.Bold)
+          Spacer(GlanceModifier.width(6.dp))
+          WidgetText(
+            scope,
+            month.year.toString(),
+            13f,
+            colors.contentVariant,
+            modifier = GlanceModifier.padding(bottom = 2.dp),
+          )
+        }
+        val written = data?.optString("writtenLabel")?.ifEmpty { null }
+        val moods = data?.optString("moodCountLabel")?.ifEmpty { null }
+        val sub = listOfNotNull(written, moods).joinToString(" · ")
+        if (sub.isNotEmpty()) {
+          Spacer(GlanceModifier.height(2.dp))
+          WidgetText(scope, sub, 11.5f, colors.contentVariant)
         }
       }
+      Arrow(scope, "previous", canBack, -1, 32.dp, circled = true)
+      Spacer(GlanceModifier.width(6.dp))
+      Arrow(scope, "next", canForward, 1, 32.dp, circled = true)
+    } else {
+      Row(
+        modifier = GlanceModifier.defaultWeight().clickable(openToday),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        WidgetText(scope, if (compact) title else monthName, if (compact) 12.5f else 16f, colors.content, FontWeight.Bold)
+        if (!compact) {
+          data?.optString("writtenLabel")?.ifEmpty { null }?.let {
+            Spacer(GlanceModifier.width(8.dp))
+            WidgetText(scope, it, 11f, colors.contentVariant)
+          }
+        }
+      }
+      Arrow(scope, "previous", canBack, -1, if (compact) 22.dp else 26.dp, circled = false)
+      Arrow(scope, "next", canForward, 1, if (compact) 22.dp else 26.dp, circled = false)
     }
-    val canBack = offset > -MoodCalendarWidget.MONTHS_BACK
-    val canForward = offset < 0
-    Arrow(scope, "previous", canBack, -1, compact)
-    Arrow(scope, "next", canForward, 1, compact)
   }
 }
 
 @Composable
-private fun Arrow(scope: WidgetScope, icon: String, enabled: Boolean, delta: Int, compact: Boolean) {
-  val size = if (compact) 22.dp else 28.dp
+private fun Arrow(
+  scope: WidgetScope,
+  icon: String,
+  enabled: Boolean,
+  delta: Int,
+  size: Dp,
+  circled: Boolean,
+) {
   var modifier = GlanceModifier.size(size)
+  if (circled) modifier = modifier.roundedBackground(scope.colors.neutralTile, size / 2)
   if (enabled) modifier = modifier.clickable(WidgetActions.shiftMonth(delta))
   Box(modifier = modifier, contentAlignment = Alignment.Center) {
-    WidgetIcon(scope, icon, if (compact) 11.dp else 13.dp, if (enabled) scope.colors.contentVariant else scope.colors.track)
+    WidgetIcon(
+      scope,
+      icon,
+      if (circled) 12.dp else 11.dp,
+      if (enabled) (if (circled) scope.colors.onNeutralTile else scope.colors.contentVariant) else scope.colors.track,
+    )
   }
 }
 
@@ -135,6 +184,7 @@ private fun Grid(
   month: LocalDate,
   data: JSONObject?,
   section: JSONObject?,
+  large: Boolean,
   compact: Boolean,
 ) {
   val colors = scope.colors
@@ -143,14 +193,27 @@ private fun Grid(
   val lead = (month.dayOfWeek.value - firstWeekday + 7) % 7
   val days = month.lengthOfMonth()
   val rows = (lead + days + 6) / 7
-  val numberSize = if (compact) 9.5f else 12f
+  val circleSize =
+    when {
+      large -> 29.dp
+      compact -> 19.dp
+      else -> 25.dp
+    }
+  val numberSize =
+    when {
+      large -> 12f
+      compact -> 9.5f
+      else -> 11f
+    }
+
   Column(modifier = GlanceModifier.fillMaxSize()) {
     Row(modifier = GlanceModifier.fillMaxWidth()) {
       for (i in 0 until 7) {
-        val weekday = (firstWeekday - 1 + i) % 7 // 0 = 周一
+        val weekday = (firstWeekday - 1 + i) % 7
         val name =
           names?.optString(weekday)?.ifEmpty { null }
-            ?: java.time.DayOfWeek.of(weekday + 1).getDisplayName(TextStyle.NARROW, Locale.forLanguageTag(scope.snapshot.locale))
+            ?: java.time.DayOfWeek.of(weekday + 1)
+              .getDisplayName(TextStyle.NARROW, Locale.forLanguageTag(scope.snapshot.locale))
         WidgetText(
           scope,
           name,
@@ -166,8 +229,13 @@ private fun Grid(
       Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
         for (column in 0 until 7) {
           val day = row * 7 + column - lead + 1
-          Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(1.dp)) {
-            if (day in 1..days) Cell(scope, month.withDayOfMonth(day), data, numberSize)
+          Box(
+            modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+          ) {
+            if (day in 1..days) {
+              Cell(scope, month.withDayOfMonth(day), data, circleSize, numberSize, compact)
+            }
           }
         }
       }
@@ -176,7 +244,14 @@ private fun Grid(
 }
 
 @Composable
-private fun Cell(scope: WidgetScope, date: LocalDate, data: JSONObject?, numberSize: Float) {
+private fun Cell(
+  scope: WidgetScope,
+  date: LocalDate,
+  data: JSONObject?,
+  circleSize: Dp,
+  numberSize: Float,
+  compact: Boolean,
+) {
   val colors = scope.colors
   val key = WidgetDates.key(date)
   val node = data?.optJSONObject("days")?.optJSONObject(date.dayOfMonth.toString())
@@ -188,31 +263,45 @@ private fun Cell(scope: WidgetScope, date: LocalDate, data: JSONObject?, numberS
   val tile = if (showMoods && band != null && band in 0..4) colors.moodTiles[band] else null
   val written = showWritten && (node?.optInt("w", 0) ?: 0) > 0
   val isToday = date == scope.today
-  val foreground: ColorProvider = tile?.second ?: if (isToday) colors.accent else colors.content
-  var modifier =
-    GlanceModifier.fillMaxSize()
-      .clickable(WidgetLaunch.action(scope.context, "calendar", mapOf("day" to key)))
-  if (tile != null) modifier = modifier.roundedBackground(tile.first, 6.dp)
-  Box(modifier = modifier, contentAlignment = Alignment.Center) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      WidgetText(
-        scope,
-        date.dayOfMonth.toString(),
-        numberSize,
-        foreground,
-        if (isToday) FontWeight.Bold else FontWeight.Medium,
-        align = TextAlign.Center,
-      )
-      // 今天：一道短线；写过：一个小点（在心情色上用心情色的前景色）。
-      when {
-        isToday ->
-          Box(modifier = GlanceModifier.width(10.dp).height(2.dp).roundedBackground(tile?.second ?: colors.accent, 1.dp)) {}
-        written ->
-          Box(modifier = GlanceModifier.size(3.dp).roundedBackground(tile?.second ?: colors.accent, 1.5.dp)) {}
-        else -> Spacer(GlanceModifier.height(2.dp))
+  val isFuture = date.isAfter(scope.today)
+  val click = GlanceModifier.clickable(WidgetLaunch.action(scope.context, "calendar", mapOf("day" to key)))
+
+  Box(modifier = click.fillMaxSize(), contentAlignment = Alignment.Center) {
+    when {
+      isToday -> {
+        WidgetShapeBox(scope, WidgetShape.COOKIE9, circleSize + 3.dp, colors.accent) {
+          WidgetText(scope, date.dayOfMonth.toString(), numberSize, colors.onAccent, FontWeight.Bold)
+        }
+      }
+      tile != null -> {
+        Box(
+          modifier = GlanceModifier.size(circleSize).roundedBackground(tile.first, circleSize / 2),
+          contentAlignment = Alignment.Center,
+        ) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            WidgetText(scope, date.dayOfMonth.toString(), numberSize, tile.second, FontWeight.Medium)
+            if (written && !compact) {
+              Box(modifier = GlanceModifier.size(3.dp).roundedBackground(tile.second, 1.5.dp)) {}
+            }
+          }
+        }
+      }
+      else -> {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          WidgetText(
+            scope,
+            date.dayOfMonth.toString(),
+            numberSize,
+            if (isFuture) colors.contentVariant else colors.content,
+            FontWeight.Normal,
+          )
+          if (written) {
+            Box(modifier = GlanceModifier.size(if (compact) 2.5.dp else 3.5.dp).roundedBackground(colors.accent, 2.dp)) {}
+          }
+        }
       }
     }
-    if (showHoliday) {
+    if (showHoliday && !compact) {
       node?.optString("h")?.ifEmpty { null }?.let { mark ->
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
           WidgetText(
@@ -228,12 +317,49 @@ private fun Cell(scope: WidgetScope, date: LocalDate, data: JSONObject?, numberS
   }
 }
 
-/** 快照里没有这个月时的标题（中文、日文为“2026年11月”，其余为“November 2026”）。 */
-private fun monthTitle(scope: WidgetScope, month: LocalDate): String {
-  val language = scope.snapshot.locale
-  return if (language.startsWith("zh") || language.startsWith("ja")) {
-    "${month.year}年${month.monthValue}月"
+/** 4×4 底部的五档心情统计条（中性块胶囊，每档显示圆底心情脸 + 本月次数）。 */
+@Composable
+private fun MoodSummaryBar(scope: WidgetScope, month: LocalDate, data: JSONObject?) {
+  val colors = scope.colors
+  val counts = IntArray(5)
+  val raw = data?.optJSONArray("moodCounts")
+  if (raw != null && raw.length() >= 5) {
+    for (i in 0 until 5) counts[i] = raw.optInt(i, 0)
   } else {
-    "${month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.forLanguageTag(language))} ${month.year}"
+    // 兜底：从 days 现场汇总，也兼容乐观更新。
+    val days = data?.optJSONObject("days")
+    for (d in 1..month.lengthOfMonth()) {
+      val date = month.withDayOfMonth(d)
+      val stored = days?.optJSONObject(d.toString())?.takeIf { it.has("b") }?.optInt("b")
+      val band = WidgetOverlay.moodBand(scope.overlay, scope.snapshot, WidgetDates.key(date), stored)
+      if (band != null && band in 0..4) counts[band]++
+    }
+  }
+  Row(
+    modifier =
+      GlanceModifier.fillMaxWidth()
+        .roundedBackground(colors.neutralTile, 16.dp)
+        .padding(horizontal = 12.dp, vertical = 7.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    WidgetMoodFace.MOODS.forEachIndexed { index, mood ->
+      if (index > 0) Spacer(GlanceModifier.defaultWeight())
+      val (tile, onTile) = colors.moodTiles[index]
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+          modifier = GlanceModifier.size(22.dp).roundedBackground(tile, 11.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            provider = ImageProvider(WidgetMoodFace.bitmap(scope.context, mood, 13f)),
+            contentDescription = scope.snapshot.string("mood_$mood"),
+            modifier = GlanceModifier.size(13.dp),
+            colorFilter = ColorFilter.tint(onTile),
+          )
+        }
+        Spacer(GlanceModifier.width(4.dp))
+        WidgetText(scope, counts[index].toString(), 12f, colors.onNeutralTile, FontWeight.Bold)
+      }
+    }
   }
 }

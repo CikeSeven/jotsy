@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "locale": "zh",
   "redacted": false,
   "displayFont": "HarmonyOSSansSC",
@@ -133,6 +133,7 @@
     "yearProgress": "今年已过 %s",
     "featureOff": "已在功能管理中关闭",
     "openToUpdate": "打开 Jotsy 以更新",
+    "openToSetup": "打开 Jotsy 完成设置",
     "isToday": "就是今天",
     "anniversaryTitle": "纪念日",
     "anniversaryEmpty": "还没有纪念日",
@@ -157,8 +158,11 @@
     "todoAdd": "新待办",
     "todoCheck": "标记为完成",
     "todoUncheck": "恢复为未完成",
+    "todosCompletedGroup": "已完成",
+    "todosOpenAll": "打开待办",
     "locked": "已锁定",
     "lockedHint": "点按解锁",
+    "lockedDetail": "点按解锁后查看；纪念日、待办、统计不受影响",
     "onThisDayTitle": "那年今日",
     "onThisDayEmpty": "往年的今天还没有日记",
     "entryPrevious": "上一篇",
@@ -172,10 +176,48 @@
     "statsMonthEntries": "本月篇数",
     "statsMonthWords": "本月字数",
     "statsYearEntries": "今年篇数",
+    "statsMonthShort": "本月篇",
+    "statsMonthWordsShort": "本月字",
+    "statsYearShort": "今年篇",
+    "statsHalfYear": "近半年",
+    "statsBestLabel": "最长",
+    "statsRecordNew": "已刷新最长记录",
+    "statsRecordBeat": "最长 %1$s 天，再写 %2$s 天破纪录",
+    "statsMonthlyGoal": "本月目标",
+    "statsGoalProgress": "%1$s / %2$s 篇",
     "statsWroteToday": "今天已写",
     "statsNotYetToday": "今天还没写",
+    "photoTitle": "照片回忆",
     "photoShuffle": "换一张",
-    "photoEmpty": "还没有带照片的日记"
+    "photoEmpty": "还没有带照片的日记",
+    "glanceTitle": "今日速览",
+    "glanceStreakLabel": "连续记录",
+    "glanceTodoLabel": "待办",
+    "glanceMoodLabel": "今天心情",
+    "weekTitle": "本周",
+    "weekNumber": "第 %s 周",
+    "yearPixelsTitle": "%s 心情年历",
+    "yearPixelsSad": "难过",
+    "yearPixelsHappy": "开心",
+    "focusTitle": "今日专注",
+    "focusStart": "开始专注",
+    "focusStartShort": "开始",
+    "focusMinutesUnit": "分钟",
+    "focusMinutesShort": "%s 分",
+    "focusSummary": "今日专注 %s 分钟",
+    "focusGoalRounds": "目标 %1$s · 已完成 %2$s 轮",
+    "focusEmpty": "今天还没有专注记录",
+    "notebookTitle": "日记本",
+    "notebookEmpty": "还没有可写的日记本",
+    "notebookUpdated": "%s更新",
+    "notebookLastDate": "上次 %s",
+    "timeProgressTitle": "时光进度",
+    "timeDay": "今天",
+    "timeWeek": "本周",
+    "timeMonth": "本月",
+    "timeYear": "今年",
+    "timePassed": "已过去",
+    "timePassedLabel": "%s 已过去"
   },
   "plurals": {
     "daysToGo": {
@@ -193,8 +235,29 @@
     "streakUnit": {
       "other": "天连续记录"
     },
+    "glanceStreakUnit": {
+      "other": "天连续"
+    },
+    "streakHeading": {
+      "other": "连续 %d 天"
+    },
     "recentWeeks": {
       "other": "最近 %d 周"
+    },
+    "todosRemaining": {
+      "other": "还剩 %d 项"
+    },
+    "weekWrittenDays": {
+      "other": "写了 %d 天"
+    },
+    "focusRounds": {
+      "other": "%d 轮"
+    },
+    "timeDaysLeft": {
+      "other": "还剩 %d 天"
+    },
+    "timeHoursLeft": {
+      "other": "还剩 %d 小时"
     }
   },
   "icons": {
@@ -254,6 +317,10 @@
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 61528
     },
+    "check": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61452
+    },
     "plus": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 43
@@ -301,6 +368,166 @@
     "photo": {
       "f": "packages/font_awesome_flutter/FontAwesomeSolid",
       "c": 62210
+    },
+    "play": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61515
+    },
+    "stopwatch": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62194
+    },
+    "quoteLeft": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61709
+    },
+    "more": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61762
+    },
+    "book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "hourglass": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 62034
+    },
+    "grid": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61450
+    },
+    "nb_book": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61485
+    },
+    "nb_bookOpen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62744
+    },
+    "nb_plane": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61554
+    },
+    "nb_suitcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61682
+    },
+    "nb_mountainSun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 58671
+    },
+    "nb_umbrellaBeach": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62922
+    },
+    "nb_heart": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61444
+    },
+    "nb_baby": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63356
+    },
+    "nb_paw": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61872
+    },
+    "nb_house": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61461
+    },
+    "nb_briefcase": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61617
+    },
+    "nb_graduationCap": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61853
+    },
+    "nb_pen": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62212
+    },
+    "nb_lightbulb": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61675
+    },
+    "nb_utensils": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62183
+    },
+    "nb_mugHot": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63414
+    },
+    "nb_music": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61441
+    },
+    "nb_film": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61448
+    },
+    "nb_camera": {
+      "f": "packages/font_awesome_flutter/FontAwesomeRegular",
+      "c": 61488
+    },
+    "nb_palette": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62783
+    },
+    "nb_dumbbell": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62539
+    },
+    "nb_personRunning": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 63244
+    },
+    "nb_seedling": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62680
+    },
+    "nb_leaf": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61548
+    },
+    "nb_moon": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61830
+    },
+    "nb_sun": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61829
+    },
+    "nb_star": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61445
+    },
+    "nb_gift": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61547
+    },
+    "nb_cakeCandles": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61949
+    },
+    "nb_stethoscope": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61681
+    },
+    "nb_wallet": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 62805
+    },
+    "nb_gamepad": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61723
+    },
+    "nb_listCheck": {
+      "f": "packages/font_awesome_flutter/FontAwesomeSolid",
+      "c": 61614
     }
   },
   "instances": {
@@ -322,7 +549,7 @@
         "holiday": true,
         "writing": true,
         "todos": true,
-        "yearProgress": false,
+        "yearProgress": true,
         "mood": true,
         "tap": "calendar"
       }
@@ -343,6 +570,8 @@
       "content": {
         "actions": [
           "write",
+          "camera",
+          "voice",
           "todo",
           "calendar"
         ],
@@ -459,7 +688,8 @@
       },
       "content": {
         "basis": "entries",
-        "heatmap": true
+        "heatmap": true,
+        "goal": 20
       }
     },
     "9": {
@@ -477,7 +707,120 @@
       },
       "content": {
         "source": "all",
-        "date": true
+        "date": true,
+        "shape": "full"
+      }
+    },
+    "10": {
+      "kind": "glance",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "lunar": true,
+        "streak": true,
+        "todos": true,
+        "mood": true,
+        "anniversary": true,
+        "onThisDay": true,
+        "calendar": true
+      }
+    },
+    "11": {
+      "kind": "week",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "moods": true,
+        "words": true
+      }
+    },
+    "12": {
+      "kind": "year_pixels",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "legend": true,
+        "summary": true
+      }
+    },
+    "13": {
+      "kind": "focus",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goalMinutes": 120,
+        "sessions": true
+      }
+    },
+    "14": {
+      "kind": "notebook",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goal": true,
+        "desc": true
+      }
+    },
+    "15": {
+      "kind": "time_progress",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "period": "year"
       }
     }
   },
@@ -498,11 +841,31 @@
       "content": {
         "actions": [
           "write",
+          "camera",
+          "voice",
           "todo",
           "calendar"
         ],
         "labels": true,
         "greeting": true
+      }
+    },
+    "notebook": {
+      "kind": "notebook",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goal": true,
+        "desc": true
       }
     },
     "on_this_day": {
@@ -543,6 +906,29 @@
         "excerpt": true
       }
     },
+    "glance": {
+      "kind": "glance",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "lunar": true,
+        "streak": true,
+        "todos": true,
+        "mood": true,
+        "anniversary": true,
+        "onThisDay": true,
+        "calendar": true
+      }
+    },
     "today": {
       "kind": "today",
       "disabled": false,
@@ -561,9 +947,44 @@
         "holiday": true,
         "writing": true,
         "todos": true,
-        "yearProgress": false,
+        "yearProgress": true,
         "mood": true,
         "tap": "calendar"
+      }
+    },
+    "week": {
+      "kind": "week",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "moods": true,
+        "words": true
+      }
+    },
+    "time_progress": {
+      "kind": "time_progress",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "period": "year"
       }
     },
     "anniversary": {
@@ -622,6 +1043,24 @@
         "due": true
       }
     },
+    "focus": {
+      "kind": "focus",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "goalMinutes": 120,
+        "sessions": true
+      }
+    },
     "writing_stats": {
       "kind": "writing_stats",
       "disabled": false,
@@ -637,7 +1076,26 @@
       },
       "content": {
         "basis": "entries",
-        "heatmap": true
+        "heatmap": true,
+        "goal": 20
+      }
+    },
+    "year_pixels": {
+      "kind": "year_pixels",
+      "disabled": false,
+      "style": {
+        "palette": "app",
+        "brightness": "system",
+        "background": "surface",
+        "opacity": 1.0,
+        "radius": -1,
+        "textScale": 1.0,
+        "density": "standard",
+        "accent": "primary"
+      },
+      "content": {
+        "legend": true,
+        "summary": true
       }
     },
     "photo_memories": {
@@ -655,7 +1113,8 @@
       },
       "content": {
         "source": "all",
-        "date": true
+        "date": true,
+        "shape": "full"
       }
     }
   },
@@ -665,7 +1124,10 @@
         "weekday": "星期日",
         "weekdayShort": "周日",
         "monthDay": "11月15日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 46,
+        "weekLabel": "第 46 周",
+        "weekRange": "11月9日 – 15日",
         "lunar": "十月初七",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -674,7 +1136,10 @@
         "weekday": "星期一",
         "weekdayShort": "周一",
         "monthDay": "11月16日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月初八",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -683,7 +1148,10 @@
         "weekday": "星期二",
         "weekdayShort": "周二",
         "monthDay": "11月17日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月初九",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -692,7 +1160,10 @@
         "weekday": "星期三",
         "weekdayShort": "周三",
         "monthDay": "11月18日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月初十",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -701,7 +1172,10 @@
         "weekday": "星期四",
         "weekdayShort": "周四",
         "monthDay": "11月19日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月十一",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -710,7 +1184,10 @@
         "weekday": "星期五",
         "weekdayShort": "周五",
         "monthDay": "11月20日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月十二",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -719,7 +1196,10 @@
         "weekday": "星期六",
         "weekdayShort": "周六",
         "monthDay": "11月21日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月十三",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -728,7 +1208,10 @@
         "weekday": "星期日",
         "weekdayShort": "周日",
         "monthDay": "11月22日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 47,
+        "weekLabel": "第 47 周",
+        "weekRange": "11月16日 – 22日",
         "lunar": "十月十四",
         "almanac": "小雪",
         "todos": 3,
@@ -738,7 +1221,10 @@
         "weekday": "星期一",
         "weekdayShort": "周一",
         "monthDay": "11月23日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 周",
+        "weekRange": "11月23日 – 29日",
         "lunar": "十月十五",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -747,7 +1233,10 @@
         "weekday": "星期二",
         "weekdayShort": "周二",
         "monthDay": "11月24日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 周",
+        "weekRange": "11月23日 – 29日",
         "lunar": "十月十六",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -756,7 +1245,10 @@
         "weekday": "星期三",
         "weekdayShort": "周三",
         "monthDay": "11月25日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 周",
+        "weekRange": "11月23日 – 29日",
         "lunar": "十月十七",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -765,7 +1257,10 @@
         "weekday": "星期四",
         "weekdayShort": "周四",
         "monthDay": "11月26日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 周",
+        "weekRange": "11月23日 – 29日",
         "lunar": "十月十八",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -774,7 +1269,10 @@
         "weekday": "星期五",
         "weekdayShort": "周五",
         "monthDay": "11月27日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 周",
+        "weekRange": "11月23日 – 29日",
         "lunar": "十月十九",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -783,7 +1281,10 @@
         "weekday": "星期六",
         "weekdayShort": "周六",
         "monthDay": "11月28日",
-        "month": "11月",
+        "month": "十一月",
+        "weekNumber": 48,
+        "weekLabel": "第 48 周",
+        "weekRange": "11月23日 – 29日",
         "lunar": "十月二十",
         "todos": 3,
         "todosLabel": "3 项待办"
@@ -794,6 +1295,9 @@
     },
     "wordsLabel": {
       "2026-11-15": "今天写了 1284 字"
+    },
+    "wordsShort": {
+      "2026-11-15": "1284 字"
     },
     "moods": {
       "2026-11-15": "good"
@@ -888,14 +1392,14 @@
     },
     "open": [
       {
-        "id": "todo-0",
+        "id": "todo-16",
         "title": "交房租",
         "due": "2026-11-14",
         "dueLabel": "11月14日",
         "priority": 2
       },
       {
-        "id": "todo-2",
+        "id": "todo-18",
         "title": "跑步 5 公里",
         "due": "2026-11-15",
         "dueLabel": "11月15日",
@@ -903,31 +1407,31 @@
         "repeat": true
       },
       {
-        "id": "todo-1",
+        "id": "todo-17",
         "title": "给妈妈打电话",
         "due": "2026-11-15",
         "dueLabel": "11月15日",
         "time": "19:30"
       },
       {
-        "id": "todo-3",
+        "id": "todo-19",
         "title": "买菜",
         "due": "2026-11-16",
         "dueLabel": "11月16日"
       },
       {
-        "id": "todo-5",
+        "id": "todo-21",
         "title": "整理照片"
       },
       {
-        "id": "todo-4",
+        "id": "todo-20",
         "title": "读完《额尔古纳河右岸》",
         "list": "list-reading"
       }
     ],
     "done": [
       {
-        "id": "todo-6",
+        "id": "todo-22",
         "title": "晨间日记",
         "due": "2026-11-15"
       }
@@ -947,218 +1451,338 @@
     "months": {
       "2026-09": {
         "title": "2026年9月",
+        "monthName": "九月",
+        "year": 2026,
         "writtenLabel": "写了 18 天",
+        "moodCount": 21,
+        "moodCountLabel": "记了 21 次心情",
+        "moodCounts": [
+          2,
+          2,
+          4,
+          9,
+          4
+        ],
         "days": {
+          "1": {
+            "b": 2
+          },
           "2": {
-            "b": -1,
-            "w": 1
+            "b": 1,
+            "w": 1,
+            "wc": 638
           },
           "3": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 501
+          },
+          "4": {
+            "b": 3
           },
           "5": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 227
           },
           "6": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 90
+          },
+          "7": {
+            "b": 4
           },
           "8": {
-            "b": -1,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 1716
           },
           "9": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 1579
+          },
+          "11": {
+            "b": 3
           },
           "12": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1168
           },
           "14": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 894
           },
           "15": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 757
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 483
+          },
+          "18": {
+            "b": 1
+          },
+          "19": {
+            "b": 3
           },
           "20": {
             "b": -1,
             "w": 1,
+            "wc": 72,
             "h": "班",
             "hw": true
           },
           "21": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 1835
+          },
+          "22": {
+            "b": 4
           },
           "23": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1561
           },
           "24": {
-            "b": -1,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 1424
           },
           "25": {
+            "b": 2,
             "h": "休",
             "hw": false
           },
           "26": {
             "b": -1,
             "w": 1,
+            "wc": 1150,
             "h": "休",
             "hw": false
           },
           "27": {
-            "b": -1,
+            "b": 3,
             "w": 1,
+            "wc": 1013,
             "h": "休",
             "hw": false
           },
+          "28": {
+            "b": 3
+          },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 739
           },
           "30": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 602
           }
         }
       },
       "2026-10": {
         "title": "2026年10月",
+        "monthName": "十月",
+        "year": 2026,
         "writtenLabel": "写了 16 天",
+        "moodCount": 22,
+        "moodCountLabel": "记了 22 次心情",
+        "moodCounts": [
+          3,
+          4,
+          2,
+          8,
+          5
+        ],
         "days": {
           "1": {
+            "b": 1,
             "h": "休",
             "hw": false
           },
           "2": {
+            "b": 3,
             "h": "休",
             "hw": false
           },
           "3": {
             "b": -1,
             "w": 1,
+            "wc": 191,
             "h": "休",
             "hw": false
           },
           "4": {
+            "b": 3,
             "h": "休",
             "hw": false
           },
           "5": {
-            "b": -1,
+            "b": 4,
             "w": 1,
+            "wc": 1817,
             "h": "休",
             "hw": false
           },
           "6": {
             "b": -1,
             "w": 1,
+            "wc": 1680,
             "h": "休",
             "hw": false
           },
           "7": {
+            "b": 0,
             "h": "休",
             "hw": false
           },
           "8": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 1406
+          },
+          "9": {
+            "b": 1
           },
           "10": {
             "h": "班",
             "hw": true
           },
           "11": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 995
           },
           "12": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 858
           },
           "14": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 584
           },
           "15": {
-            "b": -1,
-            "w": 1
+            "b": 0,
+            "w": 1,
+            "wc": 447
           },
           "17": {
-            "b": -1,
-            "w": 1
+            "b": 1,
+            "w": 1,
+            "wc": 173
           },
           "18": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 36
+          },
+          "19": {
+            "b": 3
           },
           "20": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 1662
           },
           "21": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 1525
+          },
+          "22": {
+            "b": 4
           },
           "24": {
-            "b": -1,
-            "w": 1
+            "b": 2,
+            "w": 1,
+            "wc": 1114
+          },
+          "25": {
+            "b": 1
           },
           "26": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 840
           },
           "27": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 703
+          },
+          "28": {
+            "b": 3
           },
           "29": {
-            "b": -1,
-            "w": 1
+            "b": 4,
+            "w": 1,
+            "wc": 429
+          },
+          "31": {
+            "b": 0
           }
         }
       },
       "2026-11": {
         "title": "2026年11月",
+        "monthName": "十一月",
+        "year": 2026,
         "writtenLabel": "写了 8 天",
+        "moodCount": 7,
+        "moodCountLabel": "记了 7 次心情",
+        "moodCounts": [
+          1,
+          1,
+          1,
+          3,
+          1
+        ],
         "days": {
           "1": {
-            "b": -1,
-            "w": 1
+            "b": 3,
+            "w": 1,
+            "wc": 300
           },
           "2": {
             "b": 4,
-            "w": 1
+            "w": 1,
+            "wc": 300
           },
           "3": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 300
           },
           "5": {
             "b": 1
           },
           "6": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 300
           },
           "9": {
             "b": 3,
-            "w": 1
+            "w": 1,
+            "wc": 300
           },
           "10": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 300
           },
           "12": {
             "b": 0
@@ -1168,51 +1792,122 @@
           },
           "14": {
             "b": -1,
-            "w": 1
+            "w": 1,
+            "wc": 300
           },
           "15": {
             "b": 3,
-            "w": 1
+            "w": 1,
+            "wc": 300
           }
         }
       }
     }
   },
+  "yearMoods": {
+    "year": 2026,
+    "days": "05032044051304405503240450130441024045013204405102440550320513044055032404501304440510240432044051024405503204450130440524045013044405102404550320440514055032044501304405510240450134051024045503204405130440550324013044055102404501320440510244032044051304405503240450130444024045013204405102440550320445014500200040013040000000000000000000000000000000000000000000000",
+    "firstWeekday": 1,
+    "monthLabels": [
+      "1月",
+      "2月",
+      "3月",
+      "4月",
+      "5月",
+      "6月",
+      "7月",
+      "8月",
+      "9月",
+      "10月",
+      "11月",
+      "12月"
+    ],
+    "loggedCount": 219,
+    "happyCount": 133,
+    "loggedLabel": "记了 219 天",
+    "happyShareLabel": "开心的日子占 61%"
+  },
   "stats": {
     "streak": 2,
+    "longestStreak": 3,
     "streakEnd": "2026-11-15",
     "month": "2026-11",
     "monthEntries": "8",
+    "monthEntriesCount": 8,
     "monthWords": "2,400",
+    "monthSummary": "本月 8 篇 · 2,400 字",
     "year": 2026,
     "yearEntries": "180",
+    "halfYearRange": "6月 — 11月",
     "heat": {
       "start": "2025-11-10",
       "entries": "10110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100110110110110010110100111001001100011",
       "words": "30330320110040330300220140430330020210400330330220110030330300220440330330020210400330330220140030330300220440330330020110400330330220140030330300210440330330020140400330330220440030330300210440330330020140400330330210440030330200110440330330020140400330320210440030330200140430330330020440300330320210440030330200140430330330010440300330220110440030330200222002002200022"
     }
   },
+  "focus": {
+    "date": "2026-11-15",
+    "minutes": 85,
+    "rounds": 3,
+    "sessions": [
+      {
+        "title": "写周报与整理笔记",
+        "minutes": 25
+      },
+      {
+        "title": "阅读《设计心理学》",
+        "minutes": 30
+      },
+      {
+        "title": "自由专注",
+        "minutes": 30
+      }
+    ]
+  },
+  "notebooks": [
+    {
+      "id": "nb-travel",
+      "name": "旅行手账",
+      "desc": "记录每一次出发、山海风物与路上的好心情。",
+      "icon": "nb_plane",
+      "count": 42,
+      "countLabel": "共 42 篇",
+      "lastDate": "2026-11-14",
+      "lastDateLabel": "11月14日",
+      "goal": {
+        "period": "week",
+        "label": "本周目标",
+        "shortLabel": "本周 2 / 3 篇",
+        "current": 2,
+        "target": 3
+      }
+    }
+  ],
   "onThisDay": {
     "days": {
       "2026-11-15": {
         "sameDay": [
           {
             "id": "otd-sea",
-            "label": "3年前的今天"
+            "label": "3年前的今天",
+            "shortLabel": "3 年前"
           },
           {
             "id": "otd-start",
-            "label": "5年前的今天"
+            "label": "5年前的今天",
+            "shortLabel": "5 年前"
           }
         ],
         "nearby": [
           {
             "id": "otd-sea",
-            "label": "3年前的今天"
+            "label": "3年前的今天",
+            "shortLabel": "3 年前"
           },
           {
             "id": "otd-start",
-            "label": "5年前的今天"
+            "label": "5年前的今天",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -1221,11 +1916,13 @@
         "nearby": [
           {
             "id": "otd-sea",
-            "label": "2023年11月15日"
+            "label": "2023年11月15日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "otd-start",
-            "label": "2021年11月15日"
+            "label": "2021年11月15日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -1234,11 +1931,13 @@
         "nearby": [
           {
             "id": "otd-sea",
-            "label": "2023年11月15日"
+            "label": "2023年11月15日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "otd-start",
-            "label": "2021年11月15日"
+            "label": "2021年11月15日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -1247,11 +1946,13 @@
         "nearby": [
           {
             "id": "otd-sea",
-            "label": "2023年11月15日"
+            "label": "2023年11月15日",
+            "shortLabel": "3 年前"
           },
           {
             "id": "otd-start",
-            "label": "2021年11月15日"
+            "label": "2021年11月15日",
+            "shortLabel": "5 年前"
           }
         ]
       },
@@ -1324,7 +2025,10 @@
       "month": "11月",
       "monthDay": "11月15日",
       "date": "2023年11月15日",
+      "time": "20:10",
+      "weekdayShort": "周三",
       "mood": "😊",
+      "moodBand": 3,
       "photo": "/fixture/sea.png"
     },
     "otd-start": {
@@ -1334,7 +2038,9 @@
       "day": 15,
       "month": "11月",
       "monthDay": "11月15日",
-      "date": "2021年11月15日"
+      "date": "2021年11月15日",
+      "time": "09:00",
+      "weekdayShort": "周一"
     },
     "recent-run": {
       "title": "晨跑",
@@ -1344,6 +2050,8 @@
       "month": "11月",
       "monthDay": "11月15日",
       "date": "2026年11月15日",
+      "time": "07:40",
+      "weekdayShort": "周日",
       "mood": "💪",
       "photo": "/fixture/run.png"
     },
@@ -1354,7 +2062,9 @@
       "day": 14,
       "month": "11月",
       "monthDay": "11月14日",
-      "date": "2026年11月14日"
+      "date": "2026年11月14日",
+      "time": "22:00",
+      "weekdayShort": "周六"
     },
     "recent-market": {
       "title": "周末的市集",
@@ -1364,6 +2074,8 @@
       "month": "11月",
       "monthDay": "11月12日",
       "date": "2026年11月12日",
+      "time": "18:00",
+      "weekdayShort": "周四",
       "photo": "/fixture/market.png"
     },
     "recent-rain": {
@@ -1373,7 +2085,9 @@
       "day": 8,
       "month": "11月",
       "monthDay": "11月8日",
-      "date": "2026年11月8日"
+      "date": "2026年11月8日",
+      "time": "21:00",
+      "weekdayShort": "周日"
     },
     "recent-walk": {
       "title": "散步",
@@ -1381,7 +2095,9 @@
       "day": 2,
       "month": "11月",
       "monthDay": "11月2日",
-      "date": "2026年11月2日"
+      "date": "2026年11月2日",
+      "time": "16:00",
+      "weekdayShort": "周一"
     }
   }
 }

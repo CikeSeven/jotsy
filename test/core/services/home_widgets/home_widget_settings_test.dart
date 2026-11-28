@@ -146,7 +146,7 @@ void main() {
 
   group('content parsing', () {
     test(
-      'quick capture drops unknown and repeated actions, keeps at most 4',
+      'quick capture drops unknown and repeated actions, keeps at most 5',
       () {
         final content =
             HomeWidgetContent.fromJson(
@@ -157,6 +157,8 @@ void main() {
                       'todo',
                       'teleport',
                       'write',
+                      'camera',
+                      'voice',
                       'search',
                       'calendar',
                     ],
@@ -167,8 +169,9 @@ void main() {
         expect(content.actions, <QuickCaptureAction>[
           QuickCaptureAction.todo,
           QuickCaptureAction.write,
+          QuickCaptureAction.camera,
+          QuickCaptureAction.voice,
           QuickCaptureAction.search,
-          QuickCaptureAction.calendar,
         ]);
         expect(content.notebookId, isNull);
       },
@@ -225,11 +228,16 @@ void main() {
       final stats =
           HomeWidgetContent.fromJson(
                 HomeWidgetKind.writingStats,
-                <String, Object?>{'basis': 'words', 'heatmap': 'no'},
+                <String, Object?>{
+                  'basis': 'words',
+                  'heatmap': 'no',
+                  'goal': 999,
+                },
               )
               as WritingStatsContent;
       expect(stats.basis, WritingHeatBasis.words);
       expect(stats.showHeatmap, WritingStatsContent.defaults.showHeatmap);
+      expect(stats.monthlyGoal, WritingStatsContent.maxMonthlyGoal);
       final photos =
           HomeWidgetContent.fromJson(
                 HomeWidgetKind.photoMemories,
@@ -237,18 +245,129 @@ void main() {
                   'source': 'notebook',
                   'notebook': 'nb',
                   'date': false,
+                  'shape': 'clover4',
                 },
               )
               as PhotoMemoriesContent;
       expect(photos.source, PhotoMemorySource.notebook);
       expect(photos.notebookId, 'nb');
       expect(photos.showDate, isFalse);
+      expect(photos.shape, PhotoMemoryShape.clover4);
       expect(
         HomeWidgetContent.fromJson(
           HomeWidgetKind.photoMemories,
           photos.toJson(),
         ),
         photos,
+      );
+      final badShape =
+          HomeWidgetContent.fromJson(
+                HomeWidgetKind.photoMemories,
+                <String, Object?>{'shape': 'octagon'},
+              )
+              as PhotoMemoriesContent;
+      expect(badShape.shape, PhotoMemoriesContent.defaults.shape);
+    });
+
+    test('new widget kinds round-trip and reset broken fields', () {
+      final glance =
+          HomeWidgetContent.fromJson(HomeWidgetKind.glance, <String, Object?>{
+                'lunar': 'always',
+                'streak': false,
+                'todos': 'bad',
+                'mood': false,
+                'anniversary': false,
+                'onThisDay': false,
+              })
+              as GlanceContent;
+      expect(glance.lunar, HomeWidgetAlmanacMode.always);
+      expect(glance.showStreak, isFalse);
+      expect(glance.showTodos, GlanceContent.defaults.showTodos);
+      expect(glance.showMood, isFalse);
+      expect(glance.showAnniversary, isFalse);
+      expect(glance.showOnThisDay, isFalse);
+      expect(
+        HomeWidgetContent.fromJson(HomeWidgetKind.glance, glance.toJson()),
+        glance,
+      );
+
+      final week =
+          HomeWidgetContent.fromJson(HomeWidgetKind.week, <String, Object?>{
+                'moods': false,
+                'words': 1,
+              })
+              as WeekContent;
+      expect(week.showMoods, isFalse);
+      expect(week.showWords, WeekContent.defaults.showWords);
+      expect(
+        HomeWidgetContent.fromJson(HomeWidgetKind.week, week.toJson()),
+        week,
+      );
+
+      final yearPixels =
+          HomeWidgetContent.fromJson(
+                HomeWidgetKind.yearPixels,
+                <String, Object?>{'legend': false, 'summary': false},
+              )
+              as YearPixelsContent;
+      expect(yearPixels.showLegend, isFalse);
+      expect(yearPixels.showSummary, isFalse);
+      expect(
+        HomeWidgetContent.fromJson(
+          HomeWidgetKind.yearPixels,
+          yearPixels.toJson(),
+        ),
+        yearPixels,
+      );
+
+      final focus =
+          HomeWidgetContent.fromJson(HomeWidgetKind.focus, <String, Object?>{
+                'goalMinutes': 5,
+                'sessions': false,
+              })
+              as FocusContent;
+      expect(focus.dailyGoalMinutes, FocusContent.minDailyGoalMinutes);
+      expect(focus.showSessions, isFalse);
+      expect(
+        HomeWidgetContent.fromJson(HomeWidgetKind.focus, focus.toJson()),
+        focus,
+      );
+
+      final notebook =
+          HomeWidgetContent.fromJson(HomeWidgetKind.notebook, <String, Object?>{
+                'notebook': 'nb-travel',
+                'goal': false,
+                'desc': false,
+              })
+              as NotebookWidgetContent;
+      expect(notebook.notebookId, 'nb-travel');
+      expect(notebook.showGoal, isFalse);
+      expect(notebook.showDescription, isFalse);
+      expect(
+        HomeWidgetContent.fromJson(HomeWidgetKind.notebook, notebook.toJson()),
+        notebook,
+      );
+
+      final timeProgress =
+          HomeWidgetContent.fromJson(
+                HomeWidgetKind.timeProgress,
+                <String, Object?>{'period': 'month'},
+              )
+              as TimeProgressContent;
+      expect(timeProgress.period, TimeProgressPeriod.month);
+      expect(
+        HomeWidgetContent.fromJson(
+          HomeWidgetKind.timeProgress,
+          timeProgress.toJson(),
+        ),
+        timeProgress,
+      );
+      expect(
+        HomeWidgetContent.fromJson(
+          HomeWidgetKind.timeProgress,
+          <String, Object?>{'period': 'decade'},
+        ),
+        TimeProgressContent.defaults,
       );
     });
 
@@ -334,6 +453,31 @@ void main() {
       expect(
         HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/explore')),
         isA<HomeWidgetExploreLaunch>(),
+      );
+    });
+
+    test('todos, focus and notebook parse their targets', () {
+      expect(
+        HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/todos')),
+        isA<HomeWidgetTodosLaunch>(),
+      );
+      final focusOpen =
+          HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/focus'))!
+              as HomeWidgetFocusLaunch;
+      expect(focusOpen.start, isFalse);
+      final focusStart =
+          HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/focus?start=1'))!
+              as HomeWidgetFocusLaunch;
+      expect(focusStart.start, isTrue);
+      final notebook =
+          HomeWidgetLaunch.parse(
+                Uri.parse('jotsy://widget/notebook?id=nb-travel'),
+              )!
+              as HomeWidgetNotebookLaunch;
+      expect(notebook.notebookId, 'nb-travel');
+      expect(
+        HomeWidgetLaunch.parse(Uri.parse('jotsy://widget/notebook')),
+        isA<HomeWidgetOpenAppLaunch>(),
       );
     });
 

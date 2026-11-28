@@ -11,9 +11,11 @@ import 'package:node_diary/core/services/home_widgets/home_widget_kind.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_settings.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_style.dart';
 import 'package:node_diary/l10n/app_localizations_gen.dart';
+import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_data_source.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_palette.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_snapshot_builder.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_today_section.dart';
+import 'package:node_diary/ui/notebooks/viewmodels/notebook_view.dart';
 
 import '../../support/anniversary_fixtures.dart';
 import '../../support/fake_home_widget_data.dart';
@@ -201,11 +203,43 @@ void main() {
     expect(light.keys, unorderedEquals(kHomeWidgetPaletteRoles));
   });
 
-  test('marks the snapshot redacted when the app lock is on', () async {
-    final snapshot = await HomeWidgetSnapshotBuilder(
-      FakeHomeWidgetData(),
-    ).build(_input(appLocked: true));
-    expect(snapshot['redacted'], isTrue);
+  test(
+    'marks the snapshot redacted and omits notebooks when app lock is on',
+    () async {
+      final snapshot = await HomeWidgetSnapshotBuilder(_fixtureData()).build(
+        _input(
+          appLocked: true,
+          installed: const <InstalledHomeWidget>[
+            InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.today),
+            InstalledHomeWidget(widgetId: 2, kind: HomeWidgetKind.notebook),
+            InstalledHomeWidget(widgetId: 3, kind: HomeWidgetKind.focus),
+            InstalledHomeWidget(widgetId: 4, kind: HomeWidgetKind.yearPixels),
+          ],
+          features: const AppFeatures(
+            todos: true,
+            todoFocus: true,
+            notebooks: true,
+          ),
+        ),
+      );
+      expect(snapshot['redacted'], isTrue);
+      expect(snapshot.containsKey('notebooks'), isFalse);
+      expect(snapshot.containsKey('focus'), isTrue);
+      expect(snapshot.containsKey('yearMoods'), isTrue);
+    },
+  );
+
+  test('focus section is skipped when todo focus is turned off', () async {
+    final snapshot = await HomeWidgetSnapshotBuilder(_fixtureData()).build(
+      _input(
+        installed: const <InstalledHomeWidget>[
+          InstalledHomeWidget(widgetId: 1, kind: HomeWidgetKind.focus),
+        ],
+        features: const AppFeatures(todos: true, todoFocus: false),
+      ),
+    );
+    expect(snapshot.containsKey('focus'), isFalse);
+    expect(_config(snapshot, 1)['disabled'], isTrue);
   });
 
   test('the native render fixture matches the builder output', () async {
@@ -233,8 +267,19 @@ void main() {
           InstalledHomeWidget(widgetId: 7, kind: HomeWidgetKind.recentDiaries),
           InstalledHomeWidget(widgetId: 8, kind: HomeWidgetKind.writingStats),
           InstalledHomeWidget(widgetId: 9, kind: HomeWidgetKind.photoMemories),
+          InstalledHomeWidget(widgetId: 10, kind: HomeWidgetKind.glance),
+          InstalledHomeWidget(widgetId: 11, kind: HomeWidgetKind.week),
+          InstalledHomeWidget(widgetId: 12, kind: HomeWidgetKind.yearPixels),
+          InstalledHomeWidget(widgetId: 13, kind: HomeWidgetKind.focus),
+          InstalledHomeWidget(widgetId: 14, kind: HomeWidgetKind.notebook),
+          InstalledHomeWidget(widgetId: 15, kind: HomeWidgetKind.timeProgress),
         ],
-        features: const AppFeatures(todos: true, anniversaries: true),
+        features: const AppFeatures(
+          todos: true,
+          todoFocus: true,
+          anniversaries: true,
+          notebooks: true,
+        ),
       ),
     );
     final encoded = '${const JsonEncoder.withIndent('  ').convert(snapshot)}\n';
@@ -276,6 +321,7 @@ FakeHomeWidgetData _fixtureData() => FakeHomeWidgetData(
     ),
   ],
   moods: <String, DayMood>{
+    ..._fixtureYearMoods(),
     '2026-11-02': DayMood.great,
     '2026-11-05': DayMood.bad,
     '2026-11-09': DayMood.good,
@@ -354,7 +400,79 @@ FakeHomeWidgetData _fixtureData() => FakeHomeWidgetData(
     ),
     fakeWidgetDiary('recent-walk', DateTime(2026, 11, 2, 16), title: '散步'),
   ],
+  focusSessions: <HomeWidgetFocusSession>[
+    HomeWidgetFocusSession(
+      title: '写周报与整理笔记',
+      focusedSeconds: 25 * 60,
+      endedAt: DateTime(2026, 11, 15, 14, 15),
+    ),
+    HomeWidgetFocusSession(
+      title: '阅读《设计心理学》',
+      focusedSeconds: 30 * 60,
+      endedAt: DateTime(2026, 11, 15, 11, 0),
+    ),
+    HomeWidgetFocusSession(
+      title: '',
+      focusedSeconds: 30 * 60,
+      endedAt: DateTime(2026, 11, 15, 9, 20),
+    ),
+  ],
+  notebookDetails: <HomeWidgetNotebookSummary>[
+    HomeWidgetNotebookSummary(
+      notebook: NotebookView(
+        NotebookRow(
+          id: 1,
+          notebookId: 'nb-travel',
+          name: '旅行手账',
+          kind: NotebookKind.manual.name,
+          visibility: NotebookVisibility.normal.name,
+          payload: NotebookPayload(
+            description: '记录每一次出发、山海风物与路上的好心情。',
+            icon: 'plane',
+            goal: NotebookGoal(period: NotebookGoalPeriod.week, target: 3),
+          ).encode(),
+          sortOrder: 0,
+          isPinned: false,
+          isClosed: false,
+          createdAt: DateTime(2024),
+          updatedAt: DateTime(2026, 11, 14),
+        ),
+      ),
+      entryCount: 42,
+      lastEntryAt: DateTime(2026, 11, 14, 20),
+      entryCreatedAts: <DateTime>[
+        DateTime(2026, 11, 12, 18),
+        DateTime(2026, 11, 14, 20),
+      ],
+    ),
+  ],
 );
+
+Map<String, DayMood> _fixtureYearMoods() {
+  const palette = <DayMood>[
+    DayMood.good,
+    DayMood.great,
+    DayMood.meh,
+    DayMood.good,
+    DayMood.great,
+    DayMood.bad,
+    DayMood.good,
+    DayMood.awful,
+  ];
+  final map = <String, DayMood>{};
+  for (var i = 1; i < 319; i++) {
+    final day = DateTime(2026, 1, 1 + i);
+    if (day.isAfter(DateTime(2026, 11, 1)) &&
+        day.isBefore(DateTime(2026, 11, 16))) {
+      continue;
+    }
+    if ((i * 7 + 3) % 10 < 7) {
+      map[homeWidgetDayKey(day)] =
+          palette[(i * 3 + day.month) % palette.length];
+    }
+  }
+  return map;
+}
 
 var _nextTodo = 0;
 

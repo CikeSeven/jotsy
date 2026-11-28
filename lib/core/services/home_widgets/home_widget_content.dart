@@ -12,6 +12,7 @@ part 'home_widget_content_diaries.dart';
 part 'home_widget_content_stats.dart';
 part 'home_widget_content_time.dart';
 part 'home_widget_content_todos.dart';
+part 'home_widget_content_new.dart';
 
 /// 农历、节气与法定节假日的显示口径：与日历页的同名选项一致，`locale`
 /// 只在中文界面显示（只与中国相关的能力不随界面语言改变内容，只决定默认
@@ -25,13 +26,19 @@ sealed class HomeWidgetContent {
 
   static HomeWidgetContent defaultsFor(HomeWidgetKind kind) => switch (kind) {
     HomeWidgetKind.quickCapture => QuickCaptureContent.defaults,
+    HomeWidgetKind.notebook => NotebookWidgetContent.defaults,
+    HomeWidgetKind.onThisDay => OnThisDayContent.defaults,
+    HomeWidgetKind.recentDiaries => RecentDiariesContent.defaults,
+    HomeWidgetKind.glance => GlanceContent.defaults,
     HomeWidgetKind.today => TodayContent.defaults,
+    HomeWidgetKind.week => WeekContent.defaults,
+    HomeWidgetKind.timeProgress => TimeProgressContent.defaults,
     HomeWidgetKind.anniversary => AnniversaryContent.defaults,
     HomeWidgetKind.moodCalendar => MoodCalendarContent.defaults,
     HomeWidgetKind.todos => TodoListContent.defaults,
-    HomeWidgetKind.onThisDay => OnThisDayContent.defaults,
-    HomeWidgetKind.recentDiaries => RecentDiariesContent.defaults,
+    HomeWidgetKind.focus => FocusContent.defaults,
     HomeWidgetKind.writingStats => WritingStatsContent.defaults,
+    HomeWidgetKind.yearPixels => YearPixelsContent.defaults,
     HomeWidgetKind.photoMemories => PhotoMemoriesContent.defaults,
   };
 
@@ -39,13 +46,19 @@ sealed class HomeWidgetContent {
     final map = json is Map ? json : const <Object?, Object?>{};
     return switch (kind) {
       HomeWidgetKind.quickCapture => QuickCaptureContent._fromJson(map),
+      HomeWidgetKind.notebook => NotebookWidgetContent._fromJson(map),
+      HomeWidgetKind.onThisDay => OnThisDayContent._fromJson(map),
+      HomeWidgetKind.recentDiaries => RecentDiariesContent._fromJson(map),
+      HomeWidgetKind.glance => GlanceContent._fromJson(map),
       HomeWidgetKind.today => TodayContent._fromJson(map),
+      HomeWidgetKind.week => WeekContent._fromJson(map),
+      HomeWidgetKind.timeProgress => TimeProgressContent._fromJson(map),
       HomeWidgetKind.anniversary => AnniversaryContent._fromJson(map),
       HomeWidgetKind.moodCalendar => MoodCalendarContent._fromJson(map),
       HomeWidgetKind.todos => TodoListContent._fromJson(map),
-      HomeWidgetKind.onThisDay => OnThisDayContent._fromJson(map),
-      HomeWidgetKind.recentDiaries => RecentDiariesContent._fromJson(map),
+      HomeWidgetKind.focus => FocusContent._fromJson(map),
       HomeWidgetKind.writingStats => WritingStatsContent._fromJson(map),
+      HomeWidgetKind.yearPixels => YearPixelsContent._fromJson(map),
       HomeWidgetKind.photoMemories => PhotoMemoriesContent._fromJson(map),
     };
   }
@@ -59,6 +72,9 @@ T _pick<T extends Enum>(List<T> values, Object? raw, T fallback) {
 }
 
 bool _bool(Object? raw, bool fallback) => raw is bool ? raw : fallback;
+
+int _int(Object? raw, int fallback, int min, int max) =>
+    raw is int ? raw.clamp(min, max) : fallback;
 
 /// 快速记录上的一个动作。枚举名即持久化值。
 enum QuickCaptureAction {
@@ -85,6 +101,8 @@ class QuickCaptureContent extends HomeWidgetContent {
   const QuickCaptureContent({
     this.actions = const <QuickCaptureAction>[
       QuickCaptureAction.write,
+      QuickCaptureAction.camera,
+      QuickCaptureAction.voice,
       QuickCaptureAction.todo,
       QuickCaptureAction.calendar,
     ],
@@ -95,8 +113,8 @@ class QuickCaptureContent extends HomeWidgetContent {
 
   static const QuickCaptureContent defaults = QuickCaptureContent();
 
-  /// 一个小组件最多放几个动作：再多 1×1 到 4×1 的格子里就挤不下了。
-  static const int maxActions = 4;
+  /// 一个小组件最多放几个动作：4×2 便当格为主按钮 + 右侧 2×2 共 5 个。
+  static const int maxActions = 5;
 
   /// 有序、不重复，1 到 [maxActions] 个；第一个是主动作（强调色、最大）。
   final List<QuickCaptureAction> actions;

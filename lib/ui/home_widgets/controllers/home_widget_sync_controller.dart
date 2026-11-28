@@ -74,9 +74,11 @@ final homeWidgetSyncControllerProvider = Provider<HomeWidgetSyncController?>((
   );
   ref.onDispose(controller.dispose);
   ref.listen<AppFeatures>(appFeaturesProvider, (_, _) => controller.schedule());
+  // 小组件工作室本身已做 350ms 防抖与滑杆松手提交；设置落盘后立刻同步到桌面，
+  // 避免用户刚改完就滑回桌面时还在等 800ms 计时器。
   ref.listen<HomeWidgetSettings>(
     homeWidgetSettingsProvider,
-    (_, _) => controller.schedule(),
+    (_, _) => controller.syncNow(),
   );
   ref.listen<HomeWidgetContent?>(
     homeWidgetPreviewContentProvider,
@@ -164,7 +166,10 @@ class HomeWidgetSyncController {
     for (final notifier in _inputs) {
       notifier.addListener(schedule);
     }
-    _lifecycle = AppLifecycleListener(onResume: syncNow);
+    _lifecycle = AppLifecycleListener(
+      onResume: syncNow,
+      onInactive: _flushIfScheduled,
+    );
     // 桌面上的操作（点心情脸等）：应用在运行时由后台引擎转回这里，用这条连接
     // 写库；回调本身每次启动都登记一遍（home_widget 只记下句柄，开销很小）。
     _actions = HomeWidgetActionPort(
@@ -195,6 +200,11 @@ class HomeWidgetSyncController {
     if (_disposed) return;
     _debounce?.cancel();
     _debounce = Timer(_syncDelay, syncNow);
+  }
+
+  /// 应用退到后台前如果还有待防抖的改动，立刻刷出去，不等计时器被系统挂起。
+  void _flushIfScheduled() {
+    if (_debounce?.isActive ?? false) syncNow();
   }
 
   /// 立即同步（排在正在进行的那次之后）。
@@ -278,7 +288,6 @@ class HomeWidgetSyncController {
           'builtAt': current.millisecondsSinceEpoch,
         }),
       );
-      _lastParts = parts;
       for (final kind in homeWidgetKindsToRefresh(
         previous,
         parts,
@@ -286,6 +295,8 @@ class HomeWidgetSyncController {
       )) {
         await gateway.refresh(kind);
       }
+      // 全部重画成功后再记下本次快照；中途抛异常时下次同步会重试重画。
+      _lastParts = parts;
     }
     await _scheduleRedraws(current, installedKinds);
   }

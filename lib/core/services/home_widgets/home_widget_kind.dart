@@ -161,7 +161,7 @@ enum HomeWidgetKind {
   final HomeWidgetRequirement requirement;
 
   /// 原生接收器所在的包；与 `AndroidManifest.xml` 里登记的保持一致。
-  static const String androidPackage = 'com.jotsy.diary.widgets';
+  static const String androidPackage = 'com.jotsy.diary.widgets.kinds';
 
   /// 刷新与固定到桌面时交给 home_widget 的完整类名。
   String get qualifiedAndroidName => '$androidPackage.$receiverName';

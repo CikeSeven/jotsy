@@ -89,6 +89,11 @@ class HomeWidgetStudioController extends ChangeNotifier {
   /// 把草稿的当前值写回（滑杆松手时调用）。
   void commit() => _scheduleSave();
 
+  /// 应用退到后台前如果有待防抖的改动，立刻落盘同步到桌面。
+  void flushNow() {
+    if (_save != null) unawaited(_flush());
+  }
+
   /// 回到该种类的默认配置；返回之前的配置，供撤销。
   HomeWidgetInstance reset() {
     final previous = _instance;

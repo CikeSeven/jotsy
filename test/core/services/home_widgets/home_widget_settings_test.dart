@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_content.dart';
@@ -538,5 +539,21 @@ void main() {
       expect(HomeWidgetKind.byId(kind.id), kind);
     }
     expect(HomeWidgetKind.byAndroidClassName('com.other.Widget'), isNull);
+  });
+
+  test('every kind qualifiedAndroidName matches AndroidManifest receivers', () {
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    final declared = <String>{
+      for (final match in RegExp(
+        r'android:name="(\.[A-Za-z0-9_.]+WidgetReceiver)"',
+      ).allMatches(manifest))
+        'com.jotsy.diary${match.group(1)!}',
+    };
+    expect(
+      HomeWidgetKind.values.map((kind) => kind.qualifiedAndroidName).toSet(),
+      equals(declared),
+    );
   });
 }

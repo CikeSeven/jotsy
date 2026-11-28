@@ -19,21 +19,33 @@ import '../providers/todo_reminder_providers.dart';
 /// 的一段（[ended]）；两者都没有即没在计时。
 @immutable
 class TodoFocusState {
-  const TodoFocusState({this.run, this.ended});
+  const TodoFocusState({this.run, this.ended, this.completedInCycle = 0});
 
   final TodoFocusRun? run;
   final TodoFocusEnded? ended;
 
+  /// 当前番茄周期里已经完成并记录的专注轮数（0..longBreakEvery）。
+  final int completedInCycle;
+
   bool get idle => run == null && ended == null;
+
+  /// 下一次开始专注时处于本组的第几轮（1-based）。
+  int nextRound(TodoFocusSettings settings) {
+    final every = settings.longBreakEvery;
+    if (ended != null) return ended!.nextRound(settings);
+    if (run != null) return run!.round.clamp(1, every);
+    final done = completedInCycle.clamp(0, every);
+    return done >= every ? 1 : done + 1;
+  }
 }
 
-/// 专注计时（整个应用只有一段）：开始、暂停 / 继续、加时、提前结束、休息。
+/// 专注计时（整个应用只有一段）：开始、暂停 / 继续、加时、跳过休息、提前结束、休息。
 ///
 /// - 计时按墙钟推算（[TodoFocusRun]）：退后台、被杀进程、重启后读回本机保存
 ///   的状态接着走；走完的那一刻按计划时刻记，不按用户回来的时刻；
 /// - 状态只存本机（SharedPreferences 键 [storageKey]，不随备份、不同步），
 ///   专注走完或提前结束（满 60 秒）时才写一行专注记录；
-/// - 通知只经 [TodoNotificationGateway]：开始、继续、加时时排倒计时与结束
+/// - 通知只经 [TodoNotificationGateway]：开始、继续、加时、换待办时排倒计时与结束
 ///   提醒，暂停与提前结束时撤下；走完时不撤（结束提醒正好弹出、倒计时自己
 ///   收起）；
 /// - 应用里每秒看一次是否走完（页面关着也看），回到前台最迟一秒内接上；
@@ -62,11 +74,20 @@ class TodoFocusController extends Notifier<TodoFocusState> {
 
   TodoFocusSettings get _settings => ref.read(todoSettingsProvider).focus;
 
-  /// 开始专注（第 [round] 轮；不给时接着上一段数）。已经在计时时先停下
-  /// 上一段（满 60 秒的照样记下）。
+  /// 开始专注（按周期进度延续轮次）。已经在计时时先停下上一段（满 60 秒的照样记下）。
   Future<void> start({required String? todoId, required String title}) async {
+    final every = _settings.longBreakEvery;
     final ended = state.ended;
-    final round = ended == null ? 1 : ended.nextRound(_settings);
+    final int round;
+    final int doneInCycle;
+    if (ended != null) {
+      round = ended.nextRound(_settings);
+      doneInCycle = round - 1;
+    } else {
+      final prevDone = state.completedInCycle.clamp(0, every);
+      doneInCycle = prevDone >= every ? 0 : prevDone;
+      round = doneInCycle + 1;
+    }
     if (state.run != null) await stop();
     await _begin(
       TodoFocusRun.start(
@@ -77,6 +98,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
         settings: _settings,
         now: _now,
       ),
+      completedInCycle: doneInCycle,
     );
   }
 
@@ -84,6 +106,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
   Future<void> startBreak() async {
     final ended = state.ended;
     if (ended == null || ended.phase != TodoFocusPhase.focus) return;
+    final done = ended.round.clamp(1, _settings.longBreakEvery);
     await _begin(
       TodoFocusRun.start(
         phase: ended.nextBreak(_settings),
@@ -93,6 +116,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
         settings: _settings,
         now: _now,
       ),
+      completedInCycle: done,
     );
   }
 
@@ -100,23 +124,63 @@ class TodoFocusController extends Notifier<TodoFocusState> {
   Future<void> startNext() async {
     final ended = state.ended;
     if (ended == null) return;
+    final nextRound = ended.nextRound(_settings);
     await _begin(
       TodoFocusRun.start(
         phase: TodoFocusPhase.focus,
         todoId: ended.todoId,
         title: ended.title,
-        round: ended.nextRound(_settings),
+        round: nextRound,
         settings: _settings,
         now: _now,
       ),
+      completedInCycle: nextRound - 1,
     );
+  }
+
+  /// 休息途中跳过休息，直接进入下一轮专注。
+  Future<void> skipBreak() async {
+    final run = state.run;
+    if (run == null || !run.phase.isBreak) return;
+    final nextRound = run.phase == TodoFocusPhase.longBreak
+        ? 1
+        : run.round % _settings.longBreakEvery + 1;
+    await _begin(
+      TodoFocusRun.start(
+        phase: TodoFocusPhase.focus,
+        todoId: run.todoId,
+        title: run.title,
+        round: nextRound,
+        settings: _settings,
+        now: _now,
+      ),
+      completedInCycle: nextRound - 1,
+    );
+  }
+
+  /// 运行中切换或补选关联待办，不中断计时。
+  Future<void> setRunTodo({
+    required String? todoId,
+    required String title,
+  }) async {
+    final run = state.run;
+    if (run == null) return;
+    final next = run.withTodo(todoId: todoId, title: title);
+    state = TodoFocusState(run: next, completedInCycle: state.completedInCycle);
+    await _save();
+    if (!next.paused) {
+      await _notify(next);
+    }
   }
 
   Future<void> pause() async {
     final run = state.run;
     if (run == null || run.paused) return;
     _ticker?.cancel();
-    state = TodoFocusState(run: run.pause(_now));
+    state = TodoFocusState(
+      run: run.pause(_now),
+      completedInCycle: state.completedInCycle,
+    );
     await _cancelNotice();
     await _save();
   }
@@ -124,20 +188,25 @@ class TodoFocusController extends Notifier<TodoFocusState> {
   Future<void> resume() async {
     final run = state.run;
     if (run == null || !run.paused) return;
-    await _begin(run.resume(_now));
+    await _begin(run.resume(_now), completedInCycle: state.completedInCycle);
   }
 
-  /// 加 5 分钟（暂停中也可以加）。
-  Future<void> extend() async {
+  /// 加 5 分钟（暂停中也可以加）。已到上限时返回 false。
+  Future<bool> extend() async {
     final run = state.run;
-    if (run == null) return;
+    if (run == null) return false;
     final next = run.extend();
+    if (next.plannedSeconds == run.plannedSeconds) return false;
     if (next.paused) {
-      state = TodoFocusState(run: next);
+      state = TodoFocusState(
+        run: next,
+        completedInCycle: state.completedInCycle,
+      );
       await _save();
-      return;
+      return true;
     }
-    await _begin(next);
+    await _begin(next, completedInCycle: state.completedInCycle);
+    return true;
   }
 
   /// 提前结束：专注满 60 秒的记下（按实际专注的秒数）；休息直接结束。
@@ -146,7 +215,10 @@ class TodoFocusController extends Notifier<TodoFocusState> {
     if (run == null) return;
     _ticker?.cancel();
     final now = _now;
-    state = const TodoFocusState();
+    final nextDone = run.phase == TodoFocusPhase.longBreak
+        ? 0
+        : state.completedInCycle.clamp(0, _settings.longBreakEvery);
+    state = TodoFocusState(completedInCycle: nextDone);
     await _cancelNotice();
     await _save();
     if (run.phase == TodoFocusPhase.focus) {
@@ -167,8 +239,15 @@ class TodoFocusController extends Notifier<TodoFocusState> {
 
   /// 收起“走完了”的提示，回到没在计时。
   Future<void> dismiss() async {
-    if (state.ended == null) return;
-    state = const TodoFocusState();
+    final ended = state.ended;
+    if (ended == null) return;
+    final every = _settings.longBreakEvery;
+    final nextDone =
+        ended.phase == TodoFocusPhase.longBreak ||
+            state.completedInCycle >= every
+        ? 0
+        : state.completedInCycle;
+    state = TodoFocusState(completedInCycle: nextDone);
     await _save();
   }
 
@@ -177,7 +256,11 @@ class TodoFocusController extends Notifier<TodoFocusState> {
     final run = state.run;
     if (run == null || !run.finished(_now)) return;
     _ticker?.cancel();
+    final every = _settings.longBreakEvery;
     final focused = run.phase == TodoFocusPhase.focus ? run.plannedSeconds : 0;
+    final nextDone = run.phase == TodoFocusPhase.focus
+        ? run.round.clamp(1, every)
+        : state.completedInCycle.clamp(0, every);
     state = TodoFocusState(
       ended: TodoFocusEnded(
         phase: run.phase,
@@ -186,6 +269,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
         round: run.round,
         focusedSeconds: focused,
       ),
+      completedInCycle: nextDone,
     );
     await _save();
     if (run.phase == TodoFocusPhase.focus) {
@@ -204,9 +288,9 @@ class TodoFocusController extends Notifier<TodoFocusState> {
     }
   }
 
-  Future<void> _begin(TodoFocusRun run) async {
+  Future<void> _begin(TodoFocusRun run, {required int completedInCycle}) async {
     if (!ref.read(appFeaturesProvider).todoFocusEnabled) return;
-    state = TodoFocusState(run: run);
+    state = TodoFocusState(run: run, completedInCycle: completedInCycle);
     _tick();
     await _save();
     await _notify(run);
@@ -281,6 +365,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
       jsonEncode(<String, Object?>{
         if (run != null) 'run': run.toJson(),
         if (ended != null) 'ended': ended.toJson(),
+        'doneInCycle': state.completedInCycle,
       }),
     );
   }
@@ -304,7 +389,16 @@ class TodoFocusController extends Notifier<TodoFocusState> {
       await prefs.remove(storageKey);
       return;
     }
-    state = TodoFocusState(run: run, ended: run == null ? ended : null);
+    final rawDone = node is Map ? node['doneInCycle'] : null;
+    final inferredDone = run != null
+        ? (run.phase.isBreak ? run.round : run.round - 1)
+        : (ended?.round ?? 0);
+    final doneInCycle = rawDone is int && rawDone >= 0 ? rawDone : inferredDone;
+    state = TodoFocusState(
+      run: run,
+      ended: run == null ? ended : null,
+      completedInCycle: doneInCycle,
+    );
     if (run != null) {
       await check();
       if (state.run != null) _tick();
@@ -324,6 +418,13 @@ class TodoFocusController extends Notifier<TodoFocusState> {
 final todoFocusProvider = NotifierProvider<TodoFocusController, TodoFocusState>(
   TodoFocusController.new,
 );
+
+/// 从 [since] 起开始的专注记录列表（专注页今日时间线与段数统计用）。
+final todoFocusRowsSinceProvider = StreamProvider.autoDispose
+    .family<List<TodoFocusRow>, DateTime>(
+      (Ref ref, DateTime since) =>
+          ref.watch(appDatabaseProvider).watchTodoFocusSince(since),
+    );
 
 /// 从 [since]（本周一零点）起一共专注了多少秒（回顾卡的“本周专注”）。
 final todoFocusSinceProvider = StreamProvider.autoDispose.family<int, DateTime>(

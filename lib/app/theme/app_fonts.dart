@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 /// 应用内置字体（HarmonyOS Sans SC）的字族名，见 `pubspec.yaml`。
 const String kAppBundledFontFamily = 'HarmonyOSSansSC';
 
+/// 专注计时数字用的可变字体子集（Roboto Flex，仅数字与符号），见 `pubspec.yaml`。
+const String kFocusDigitsFontFamily = 'RobotoFlexDigits';
+
 /// 主题携带的字体选择：界面字体与日记内容字体。
 ///
 /// 输入：用户在“正文字体与排版”里选的字体及“用于整个界面”开关（由

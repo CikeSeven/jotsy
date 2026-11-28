@@ -21582,4 +21582,622 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoFocusOpenTodoDetails => 'Открыть детали задачи';
+
+  @override
+  String get todoFocusCustomize => 'Настройка фокуса';
+
+  @override
+  String get todoFocusReset => 'Сбросить';
+
+  @override
+  String get todoFocusResetConfirm => 'Нажмите ещё раз для сброса';
+
+  @override
+  String get todoFocusResetDone => 'Настройки фокуса сброшены по умолчанию';
+
+  @override
+  String get todoFocusLinkTodoTitle => 'Связать задачу';
+
+  @override
+  String get todoFocusZenNeedRunning =>
+      'Запустите таймер для минимального вида';
+
+  @override
+  String todoFocusPhaseShortBreakMin(int minutes) {
+    return 'Перерыв · $minutes мин';
+  }
+
+  @override
+  String todoFocusPhaseLongBreakMin(int minutes) {
+    return 'Длинный перерыв · $minutes мин';
+  }
+
+  @override
+  String todoFocusRoundCompleted(int round) {
+    return 'Раунд $round завершён';
+  }
+
+  @override
+  String get todoFocusDurationLabel => 'Длительность';
+
+  @override
+  String get todoFocusInProgress => 'Фокус';
+
+  @override
+  String todoFocusPercentDone(int percent) {
+    return 'Готово $percent%';
+  }
+
+  @override
+  String get todoFocusShortBreakRunning => 'Перерыв';
+
+  @override
+  String get todoFocusLongBreakRunning => 'Длинный перерыв';
+
+  @override
+  String get todoFocusBreathInhale => 'Вдох';
+
+  @override
+  String get todoFocusBreathExhale => 'Выдох';
+
+  @override
+  String todoFocusStartNowEndsAt(String time) {
+    return 'Сейчас — до $time';
+  }
+
+  @override
+  String todoFocusEndsAtCompact(String time) {
+    return 'До $time';
+  }
+
+  @override
+  String todoFocusElapsedMinutes(int count) {
+    return 'В фокусе $count мин';
+  }
+
+  @override
+  String todoFocusCountupTotal(int minutes) {
+    return 'Всего $minutes мин';
+  }
+
+  @override
+  String todoFocusCountupTotalEndsAt(int minutes, String time) {
+    return 'Всего $minutes мин · до $time';
+  }
+
+  @override
+  String get todoFocusBreakTipWalk => 'Встаньте и посмотрите вдаль';
+
+  @override
+  String get todoFocusBreakTipWater => 'Выпейте воды и разомните плечи';
+
+  @override
+  String get todoFocusBreakTipEyes => 'Закройте глаза и немного отдохните';
+
+  @override
+  String get todoFocusMinuteUnit => 'мин';
+
+  @override
+  String get todoFocusHourUnit => 'ч';
+
+  @override
+  String get todoFocusMinutesUnit => 'мин';
+
+  @override
+  String todoFocusHoursOnly(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: '$hours часа',
+      many: '$hours часов',
+      few: '$hours часа',
+      one: '$hours час',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoFocusDragHint => 'Тяните по кругу с шагом 5 мин';
+
+  @override
+  String todoFocusDragHintCustom(int minutes) {
+    return 'Свои $minutes мин · тяните для настройки';
+  }
+
+  @override
+  String get todoFocusStartAction => 'Начать фокус';
+
+  @override
+  String get todoFocusHoldToStopLabel => 'Завершить (удерживать)';
+
+  @override
+  String get todoFocusHoldToStopHint => 'Удерживайте, чтобы завершить сеанс';
+
+  @override
+  String get todoFocusSkipShort => 'Пропуск';
+
+  @override
+  String get todoFocusExtendFloat => '+5 мин';
+
+  @override
+  String todoFocusMaxDurationNotice(int hours) {
+    return 'Максимальная длительность — $hours ч';
+  }
+
+  @override
+  String get todoFocusTooShortNotice => 'Меньше минуты — сеанс не сохранён';
+
+  @override
+  String get todoFocusBreakSkipped => 'Перерыв пропущен';
+
+  @override
+  String get todoFocusNoTodoTitle => 'Без задачи';
+
+  @override
+  String get todoFocusNoTodoSubtitle => 'Только таймер, без привязки к задаче';
+
+  @override
+  String get todoFocusRunNoTodoTitle => 'Задача не выбрана';
+
+  @override
+  String get todoFocusRunNoTodoSubtitle =>
+      'Нажмите, чтобы выбрать и записать сеанс';
+
+  @override
+  String todoFocusCycleCardTitle(int every, int round) {
+    return '$every в цикле · раунд $round';
+  }
+
+  @override
+  String todoFocusCycleCardMeta(int focus, int shortBreak, int longBreak) {
+    return 'Фокус $focus · кор. $shortBreak · длин. $longBreak мин';
+  }
+
+  @override
+  String get todoFocusTodayHeading => 'Сегодня в фокусе';
+
+  @override
+  String todoFocusSessionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сеанса',
+      many: '$count сеансов',
+      few: '$count сеанса',
+      one: '$count сеанс',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoFocusStepsAllDone => 'Все шаги выполнены';
+
+  @override
+  String get todoFocusEndedBreakTitle => 'Перерыв окончен';
+
+  @override
+  String todoFocusEndedFocusSub(String duration, int round, int total) {
+    return '$duration · раунд $round из $total';
+  }
+
+  @override
+  String todoFocusEndedBreakSub(int round, int total, int minutes) {
+    return 'Далее раунд $round из $total · $minutes мин';
+  }
+
+  @override
+  String get todoFocusSummaryTodo => 'Задача';
+
+  @override
+  String get todoFocusSummaryToday => 'Сегодня';
+
+  @override
+  String get todoFocusSummaryCycle => 'Цикл';
+
+  @override
+  String todoFocusStartLongBreak(int count) {
+    return 'Длинный перерыв $count мин';
+  }
+
+  @override
+  String get todoFocusTodoCompleted => 'Задача выполнена';
+
+  @override
+  String todoFocusAutoStartCancel(int seconds) {
+    return 'Автостарт через $seconds с · Отмена';
+  }
+
+  @override
+  String get todoFocusTabLook => 'Вид';
+
+  @override
+  String get todoFocusTabDigits => 'Цифры';
+
+  @override
+  String get todoFocusTabMotion => 'Анимация';
+
+  @override
+  String get todoFocusTabSound => 'Звук';
+
+  @override
+  String get todoFocusTabRhythm => 'Ритм';
+
+  @override
+  String get todoFocusSecPresets => 'Пресеты';
+
+  @override
+  String get todoFocusSecDial => 'Циферблат';
+
+  @override
+  String get todoFocusSecShape => 'Форма';
+
+  @override
+  String get todoFocusSecColor => 'Цвет';
+
+  @override
+  String get todoFocusSecBackdrop => 'Фон';
+
+  @override
+  String get todoFocusSecTypography => 'Шрифт';
+
+  @override
+  String get todoFocusSecCountMode => 'Отсчёт';
+
+  @override
+  String get todoFocusSecDigitAnim => 'Смена цифр';
+
+  @override
+  String get todoFocusSecDisplay => 'Показ';
+
+  @override
+  String get todoFocusSecMotionStyle => 'Стиль анимации';
+
+  @override
+  String get todoFocusSecMotionDetails => 'Детали';
+
+  @override
+  String get todoFocusSecAmbience => 'Фоновый звук';
+
+  @override
+  String get todoFocusSecSoundPrompts => 'Сигналы';
+
+  @override
+  String get todoFocusSecDurations => 'Длительность';
+
+  @override
+  String get todoFocusSecFlow => 'Процесс';
+
+  @override
+  String get todoFocusPresetPetal => 'Лепесток';
+
+  @override
+  String get todoFocusPresetPetalSub => 'Волна · По умолч.';
+
+  @override
+  String get todoFocusPresetTide => 'Прилив';
+
+  @override
+  String get todoFocusPresetWatch => 'Часы';
+
+  @override
+  String get todoFocusPresetTomato => 'Томат';
+
+  @override
+  String get todoFocusPresetGrove => 'Роща';
+
+  @override
+  String get todoFocusPresetBlank => 'Воздух';
+
+  @override
+  String get todoFocusDialWave => 'Волна';
+
+  @override
+  String get todoFocusDialLiquid => 'Жидкость';
+
+  @override
+  String get todoFocusDialTicks => 'Шкала';
+
+  @override
+  String get todoFocusDialSector => 'Сектор';
+
+  @override
+  String get todoFocusDialBeads => 'Бусины';
+
+  @override
+  String get todoFocusDialMinimal => 'Минимал';
+
+  @override
+  String get todoFocusStateFocus => 'Фокус';
+
+  @override
+  String get todoFocusStateBreak => 'Отдых';
+
+  @override
+  String get todoFocusStatePause => 'Пауза';
+
+  @override
+  String get todoFocusStateDone => 'Готово';
+
+  @override
+  String get todoFocusShapeCircle => 'Круг';
+
+  @override
+  String get todoFocusShapeSquircle => 'Сквиркл';
+
+  @override
+  String get todoFocusShapeCookie4 => 'Печенье 4';
+
+  @override
+  String get todoFocusShapeCookie6 => 'Печенье 6';
+
+  @override
+  String get todoFocusShapeCookie9 => 'Печенье 9';
+
+  @override
+  String get todoFocusShapeCookie12 => 'Печенье 12';
+
+  @override
+  String get todoFocusShapeClover4 => 'Клевер 4';
+
+  @override
+  String get todoFocusShapeClover8 => 'Клевер 8';
+
+  @override
+  String get todoFocusShapeFlower => 'Цветок';
+
+  @override
+  String get todoFocusShapePuffy => 'Облачко';
+
+  @override
+  String get todoFocusShapeSunny => 'Солнце';
+
+  @override
+  String get todoFocusShapeVerySunny => 'Яркое солнце';
+
+  @override
+  String get todoFocusShapeSoftBurst => 'Мягкий луч';
+
+  @override
+  String get todoFocusShapeBurst => 'Вспышка';
+
+  @override
+  String get todoFocusShapePentagon => 'Пятиугольник';
+
+  @override
+  String get todoFocusShapeHexagon => 'Шестиугольник';
+
+  @override
+  String get todoFocusShapeDiamond => 'Ромб';
+
+  @override
+  String get todoFocusShapeTriangle => 'Треугольник';
+
+  @override
+  String get todoFocusSeedApp => 'Как в теме';
+
+  @override
+  String get todoFocusSeedOcean => 'Океан';
+
+  @override
+  String get todoFocusSeedTeal => 'Бирюза';
+
+  @override
+  String get todoFocusSeedForest => 'Лес';
+
+  @override
+  String get todoFocusSeedOlive => 'Олива';
+
+  @override
+  String get todoFocusSeedAmber => 'Янтарь';
+
+  @override
+  String get todoFocusSeedTomato => 'Томат';
+
+  @override
+  String get todoFocusSeedRose => 'Роза';
+
+  @override
+  String get todoFocusSeedViolet => 'Фиалка';
+
+  @override
+  String get todoFocusSeedGray => 'Графит';
+
+  @override
+  String get todoFocusBreakTertiary => 'Третий цвет для перерыва';
+
+  @override
+  String get todoFocusAmbientShapes => 'Плавающие фигуры на фоне';
+
+  @override
+  String get todoFocusZenBackdrop => 'Фон минимального вида';
+
+  @override
+  String get todoFocusZenBackdropTheme => 'По теме';
+
+  @override
+  String get todoFocusZenBackdropDark => 'Тёмный';
+
+  @override
+  String get todoFocusDigitWeight => 'Насыщенность';
+
+  @override
+  String get todoFocusDigitWidth => 'Ширина';
+
+  @override
+  String get todoFocusDigitScale => 'Размер';
+
+  @override
+  String get todoFocusWeightThin => 'Тонкий';
+
+  @override
+  String get todoFocusWeightExtraLight => 'Сверхлёгкий';
+
+  @override
+  String get todoFocusWeightLight => 'Лёгкий';
+
+  @override
+  String get todoFocusWeightRegular => 'Обычный';
+
+  @override
+  String get todoFocusWeightMedium => 'Средний';
+
+  @override
+  String get todoFocusWeightSemiBold => 'Полужирный';
+
+  @override
+  String get todoFocusWeightBold => 'Жирный';
+
+  @override
+  String get todoFocusWeightExtraBold => 'Сверхжирный';
+
+  @override
+  String get todoFocusWeightBlack => 'Чёрный';
+
+  @override
+  String get todoFocusWidthNarrow => 'Узкий';
+
+  @override
+  String get todoFocusWidthNormal => 'Обычный';
+
+  @override
+  String get todoFocusWidthWide => 'Широкий';
+
+  @override
+  String get todoFocusModeCountdown => 'Обратный';
+
+  @override
+  String get todoFocusModeCountup => 'Прямой';
+
+  @override
+  String get todoFocusAnimRoll => 'Прокрутка';
+
+  @override
+  String get todoFocusAnimFade => 'Плавная';
+
+  @override
+  String get todoFocusAnimNone => 'Мгновенно';
+
+  @override
+  String get todoFocusShowSeconds => 'Показывать секунды';
+
+  @override
+  String get todoFocusShowSecondsSub => 'Без секунд показываются только минуты';
+
+  @override
+  String get todoFocusShowPercent => 'Показывать прогресс';
+
+  @override
+  String get todoFocusShowEndTime => 'Показывать время окончания';
+
+  @override
+  String get todoFocusMotionExpressive => 'Выразительный';
+
+  @override
+  String get todoFocusMotionStandard => 'Стандартный';
+
+  @override
+  String get todoFocusWaveAmp => 'Амплитуда волны';
+
+  @override
+  String get todoFocusWaveFlat => 'Ровная';
+
+  @override
+  String get todoFocusShapeSpin => 'Вращение формы';
+
+  @override
+  String get todoFocusShapeStill => 'Неподвижно';
+
+  @override
+  String get todoFocusBreathing => 'Дыхание в перерыве';
+
+  @override
+  String get todoFocusBreathingSub => 'Вдох 4 с, выдох 6 с';
+
+  @override
+  String get todoFocusCelebrate => 'Конфетти при завершении';
+
+  @override
+  String get todoFocusPausePulse => 'Пульсация цифр на паузе';
+
+  @override
+  String get todoFocusAmbienceNone => 'Выкл';
+
+  @override
+  String get todoFocusAmbienceRain => 'Дождь';
+
+  @override
+  String get todoFocusAmbienceOcean => 'Океан';
+
+  @override
+  String get todoFocusAmbienceBrown => 'Коричневый шум';
+
+  @override
+  String get todoFocusAmbienceFire => 'Костёр';
+
+  @override
+  String get todoFocusAmbienceVolume => 'Громкость фона';
+
+  @override
+  String get todoFocusChimeVolume => 'Громкость сигнала';
+
+  @override
+  String get todoFocusTickVolume => 'Громкость тиканья';
+
+  @override
+  String get todoFocusSoundChime => 'Звук завершения';
+
+  @override
+  String get todoFocusSoundTick => 'Тиканье секунд';
+
+  @override
+  String get todoFocusSoundDuringBreak => 'Оставлять фоновый звук в перерыве';
+
+  @override
+  String get todoFocusSoundTestChime => 'Прослушать сигнал';
+
+  @override
+  String get todoFocusDurationFocus => 'Фокус';
+
+  @override
+  String get todoFocusDurationShortBreak => 'Короткий перерыв';
+
+  @override
+  String get todoFocusDurationLongBreak => 'Длинный перерыв';
+
+  @override
+  String get todoFocusDurationLongBreakEvery => 'Интервал длинного';
+
+  @override
+  String todoFocusEveryNRounds(int count) {
+    return 'Каждые $count';
+  }
+
+  @override
+  String todoFocusCycleTotalSummary(int every, String total, String focus) {
+    return 'Цикл $every раунд., ~$total (фокус $focus)';
+  }
+
+  @override
+  String get todoFocusAutoStartBreak => 'Автостарт перерыва';
+
+  @override
+  String get todoFocusAutoStartBreakSub => '5 секунд на отмену';
+
+  @override
+  String get todoFocusAutoStartFocus => 'Автостарт следующего фокуса';
+
+  @override
+  String get todoFocusAutoStartFocusSub => '5 секунд на отмену';
+
+  @override
+  String get todoFocusHoldToStop => 'Удержание для остановки';
+
+  @override
+  String get todoFocusHoldToStopSub => 'Защита от случайного нажатия';
+
+  @override
+  String get todoFocusKeepScreenOn => 'Не выключать экран';
+
+  @override
+  String get todoFocusKeepScreenOnSub => 'Обычный режим при паузе и завершении';
 }

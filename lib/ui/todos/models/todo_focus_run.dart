@@ -85,7 +85,17 @@ class TodoFocusRun {
     return seconds.clamp(0, plannedSeconds);
   }
 
+  /// 已经走了多少秒（亚秒精度，供 60fps 表盘流畅推进）。
+  double elapsedPrecise(DateTime now) {
+    final until = pausedAt ?? now;
+    final ms =
+        until.difference(startedAt).inMilliseconds - pausedSeconds * 1000;
+    return (ms / 1000.0).clamp(0.0, plannedSeconds.toDouble());
+  }
+
   int remaining(DateTime now) => plannedSeconds - elapsed(now);
+
+  double remainingPrecise(DateTime now) => plannedSeconds - elapsedPrecise(now);
 
   /// 走完了（暂停中的不算）。
   bool finished(DateTime now) => !paused && remaining(now) <= 0;
@@ -110,6 +120,19 @@ class TodoFocusRun {
       TodoFocusRules.maxPlannedMinutes * 60,
     ),
   );
+
+  /// 运行中切换或补选关联待办（不打断计时）。
+  TodoFocusRun withTodo({required String? todoId, required String title}) =>
+      TodoFocusRun(
+        phase: phase,
+        todoId: todoId,
+        title: title,
+        round: round,
+        startedAt: startedAt,
+        plannedSeconds: plannedSeconds,
+        pausedAt: pausedAt,
+        pausedSeconds: pausedSeconds,
+      );
 
   TodoFocusRun _copy({
     int? plannedSeconds,

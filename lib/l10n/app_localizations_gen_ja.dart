@@ -18400,4 +18400,604 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get todoFocusOpenTodoDetails => 'To-Do の詳細を開く';
+
+  @override
+  String get todoFocusCustomize => '集中のカスタマイズ';
+
+  @override
+  String get todoFocusReset => 'リセット';
+
+  @override
+  String get todoFocusResetConfirm => 'もう一度タップしてリセット';
+
+  @override
+  String get todoFocusResetDone => '外観とリズムを既定に戻しました';
+
+  @override
+  String get todoFocusLinkTodoTitle => 'To-Do を紐づける';
+
+  @override
+  String get todoFocusZenNeedRunning => '集中を開始するとミニマル表示にできます';
+
+  @override
+  String todoFocusPhaseShortBreakMin(int minutes) {
+    return '小休憩 · $minutes 分';
+  }
+
+  @override
+  String todoFocusPhaseLongBreakMin(int minutes) {
+    return '長休憩 · $minutes 分';
+  }
+
+  @override
+  String todoFocusRoundCompleted(int round) {
+    return '第 $round ラウンド完了';
+  }
+
+  @override
+  String get todoFocusDurationLabel => '集中時間';
+
+  @override
+  String get todoFocusInProgress => '集中中';
+
+  @override
+  String todoFocusPercentDone(int percent) {
+    return '$percent% 完了';
+  }
+
+  @override
+  String get todoFocusShortBreakRunning => '休憩中';
+
+  @override
+  String get todoFocusLongBreakRunning => '長休憩中';
+
+  @override
+  String get todoFocusBreathInhale => '吸う';
+
+  @override
+  String get todoFocusBreathExhale => '吐く';
+
+  @override
+  String todoFocusStartNowEndsAt(String time) {
+    return '今始めると $time 終了';
+  }
+
+  @override
+  String todoFocusEndsAtCompact(String time) {
+    return '$time 終了';
+  }
+
+  @override
+  String todoFocusElapsedMinutes(int count) {
+    return '$count 分集中済み';
+  }
+
+  @override
+  String todoFocusCountupTotal(int minutes) {
+    return '計 $minutes 分';
+  }
+
+  @override
+  String todoFocusCountupTotalEndsAt(int minutes, String time) {
+    return '計 $minutes 分 · $time 終了';
+  }
+
+  @override
+  String get todoFocusBreakTipWalk => '立ち上がって遠くを見てみましょう';
+
+  @override
+  String get todoFocusBreakTipWater => '水を飲んで肩と首をほぐしましょう';
+
+  @override
+  String get todoFocusBreakTipEyes => '目を閉じて少し休みましょう';
+
+  @override
+  String get todoFocusMinuteUnit => '分';
+
+  @override
+  String get todoFocusHourUnit => '時間';
+
+  @override
+  String get todoFocusMinutesUnit => '分';
+
+  @override
+  String todoFocusHoursOnly(int hours) {
+    return '$hours 時間';
+  }
+
+  @override
+  String get todoFocusDragHint => 'ダイヤルに沿って 5 分刻みで調整';
+
+  @override
+  String todoFocusDragHintCustom(int minutes) {
+    return 'カスタム $minutes 分 · ダイヤルで調整';
+  }
+
+  @override
+  String get todoFocusStartAction => '集中を開始';
+
+  @override
+  String get todoFocusHoldToStopLabel => '終了（長押し）';
+
+  @override
+  String get todoFocusHoldToStopHint => '長押しでこのラウンドを終了します';
+
+  @override
+  String get todoFocusSkipShort => 'スキップ';
+
+  @override
+  String get todoFocusExtendFloat => '+5 分';
+
+  @override
+  String todoFocusMaxDurationNotice(int hours) {
+    return '1 回の集中は最大 $hours 時間までです';
+  }
+
+  @override
+  String get todoFocusTooShortNotice => '1 分未満のため記録されません';
+
+  @override
+  String get todoFocusBreakSkipped => '休憩をスキップしました';
+
+  @override
+  String get todoFocusNoTodoTitle => 'To-Do を紐づけない';
+
+  @override
+  String get todoFocusNoTodoSubtitle => 'タイマーのみ実行し、To-Do には記録しません';
+
+  @override
+  String get todoFocusRunNoTodoTitle => '紐づけた To-Do なし';
+
+  @override
+  String get todoFocusRunNoTodoSubtitle => 'タップして選ぶと、この集中を紐づけます';
+
+  @override
+  String todoFocusCycleCardTitle(int every, int round) {
+    return '$every 回 1 セット · 現在 $round 回目';
+  }
+
+  @override
+  String todoFocusCycleCardMeta(int focus, int shortBreak, int longBreak) {
+    return '集中 $focus · 小休 $shortBreak · 長休 $longBreak 分';
+  }
+
+  @override
+  String get todoFocusTodayHeading => '今日の集中';
+
+  @override
+  String todoFocusSessionsCount(int count) {
+    return '$count 回';
+  }
+
+  @override
+  String get todoFocusStepsAllDone => 'ステップをすべて完了しました';
+
+  @override
+  String get todoFocusEndedBreakTitle => 'リフレッシュ完了';
+
+  @override
+  String todoFocusEndedFocusSub(String duration, int round, int total) {
+    return '$duration · 第 $round / $total 回';
+  }
+
+  @override
+  String todoFocusEndedBreakSub(int round, int total, int minutes) {
+    return '次は第 $round / $total 回 · $minutes 分';
+  }
+
+  @override
+  String get todoFocusSummaryTodo => 'To-Do';
+
+  @override
+  String get todoFocusSummaryToday => '今日';
+
+  @override
+  String get todoFocusSummaryCycle => 'セット';
+
+  @override
+  String todoFocusStartLongBreak(int count) {
+    return '長休憩 $count 分';
+  }
+
+  @override
+  String get todoFocusTodoCompleted => 'この To-Do は完了済み';
+
+  @override
+  String todoFocusAutoStartCancel(int seconds) {
+    return '$seconds 秒後に自動開始 · キャンセル';
+  }
+
+  @override
+  String get todoFocusTabLook => '外観';
+
+  @override
+  String get todoFocusTabDigits => '数字';
+
+  @override
+  String get todoFocusTabMotion => '動き';
+
+  @override
+  String get todoFocusTabSound => 'サウンド';
+
+  @override
+  String get todoFocusTabRhythm => 'リズム';
+
+  @override
+  String get todoFocusSecPresets => 'プリセット';
+
+  @override
+  String get todoFocusSecDial => 'ダイヤル';
+
+  @override
+  String get todoFocusSecShape => 'シェイプ';
+
+  @override
+  String get todoFocusSecColor => 'カラー';
+
+  @override
+  String get todoFocusSecBackdrop => '背景';
+
+  @override
+  String get todoFocusSecTypography => '書体';
+
+  @override
+  String get todoFocusSecCountMode => 'カウント方式';
+
+  @override
+  String get todoFocusSecDigitAnim => '数字の切替';
+
+  @override
+  String get todoFocusSecDisplay => '表示';
+
+  @override
+  String get todoFocusSecMotionStyle => 'モーション';
+
+  @override
+  String get todoFocusSecMotionDetails => 'ディテール';
+
+  @override
+  String get todoFocusSecAmbience => '環境音';
+
+  @override
+  String get todoFocusSecSoundPrompts => 'サウンド通知';
+
+  @override
+  String get todoFocusSecDurations => '時間';
+
+  @override
+  String get todoFocusSecFlow => 'フロー';
+
+  @override
+  String get todoFocusPresetPetal => '花びら';
+
+  @override
+  String get todoFocusPresetPetalSub => 'ウェーブ · 既定';
+
+  @override
+  String get todoFocusPresetTide => '潮汐';
+
+  @override
+  String get todoFocusPresetWatch => '腕時計';
+
+  @override
+  String get todoFocusPresetTomato => 'トマト';
+
+  @override
+  String get todoFocusPresetGrove => '木立';
+
+  @override
+  String get todoFocusPresetBlank => '余白';
+
+  @override
+  String get todoFocusDialWave => 'ウェーブ';
+
+  @override
+  String get todoFocusDialLiquid => 'リキッド';
+
+  @override
+  String get todoFocusDialTicks => '目盛り';
+
+  @override
+  String get todoFocusDialSector => 'セクター';
+
+  @override
+  String get todoFocusDialBeads => 'ビーズ';
+
+  @override
+  String get todoFocusDialMinimal => 'ミニマル';
+
+  @override
+  String get todoFocusStateFocus => '集中';
+
+  @override
+  String get todoFocusStateBreak => '休憩';
+
+  @override
+  String get todoFocusStatePause => '一時停止';
+
+  @override
+  String get todoFocusStateDone => '完了';
+
+  @override
+  String get todoFocusShapeCircle => '円';
+
+  @override
+  String get todoFocusShapeSquircle => '角丸四角';
+
+  @override
+  String get todoFocusShapeCookie4 => '4角クッキー';
+
+  @override
+  String get todoFocusShapeCookie6 => '6角クッキー';
+
+  @override
+  String get todoFocusShapeCookie9 => '9角クッキー';
+
+  @override
+  String get todoFocusShapeCookie12 => '12角クッキー';
+
+  @override
+  String get todoFocusShapeClover4 => '四つ葉';
+
+  @override
+  String get todoFocusShapeClover8 => '八つ葉';
+
+  @override
+  String get todoFocusShapeFlower => '花';
+
+  @override
+  String get todoFocusShapePuffy => 'パフ';
+
+  @override
+  String get todoFocusShapeSunny => 'ひだまり';
+
+  @override
+  String get todoFocusShapeVerySunny => '太陽';
+
+  @override
+  String get todoFocusShapeSoftBurst => 'ソフトバースト';
+
+  @override
+  String get todoFocusShapeBurst => 'バースト';
+
+  @override
+  String get todoFocusShapePentagon => '五角形';
+
+  @override
+  String get todoFocusShapeHexagon => '六角形';
+
+  @override
+  String get todoFocusShapeDiamond => 'ひし形';
+
+  @override
+  String get todoFocusShapeTriangle => '三角形';
+
+  @override
+  String get todoFocusSeedApp => 'アプリ';
+
+  @override
+  String get todoFocusSeedOcean => 'オーシャン';
+
+  @override
+  String get todoFocusSeedTeal => 'ティール';
+
+  @override
+  String get todoFocusSeedForest => 'フォレスト';
+
+  @override
+  String get todoFocusSeedOlive => 'オリーブ';
+
+  @override
+  String get todoFocusSeedAmber => 'アンバー';
+
+  @override
+  String get todoFocusSeedTomato => 'トマト';
+
+  @override
+  String get todoFocusSeedRose => 'ローズ';
+
+  @override
+  String get todoFocusSeedViolet => 'バイオレット';
+
+  @override
+  String get todoFocusSeedGray => 'グラファイト';
+
+  @override
+  String get todoFocusBreakTertiary => '休憩中は第 3 カラーを使う';
+
+  @override
+  String get todoFocusAmbientShapes => '背景のフローティング図形';
+
+  @override
+  String get todoFocusZenBackdrop => 'ミニマル表示の背景';
+
+  @override
+  String get todoFocusZenBackdropTheme => 'テーマに従う';
+
+  @override
+  String get todoFocusZenBackdropDark => 'ダーク没入';
+
+  @override
+  String get todoFocusDigitWeight => '太さ';
+
+  @override
+  String get todoFocusDigitWidth => '幅';
+
+  @override
+  String get todoFocusDigitScale => 'サイズ';
+
+  @override
+  String get todoFocusWeightThin => '極細';
+
+  @override
+  String get todoFocusWeightExtraLight => '超細';
+
+  @override
+  String get todoFocusWeightLight => '細';
+
+  @override
+  String get todoFocusWeightRegular => '標準';
+
+  @override
+  String get todoFocusWeightMedium => '中';
+
+  @override
+  String get todoFocusWeightSemiBold => 'やや太';
+
+  @override
+  String get todoFocusWeightBold => '太';
+
+  @override
+  String get todoFocusWeightExtraBold => '特太';
+
+  @override
+  String get todoFocusWeightBlack => '極太';
+
+  @override
+  String get todoFocusWidthNarrow => '狭い';
+
+  @override
+  String get todoFocusWidthNormal => '標準';
+
+  @override
+  String get todoFocusWidthWide => '広い';
+
+  @override
+  String get todoFocusModeCountdown => 'カウントダウン';
+
+  @override
+  String get todoFocusModeCountup => 'カウントアップ';
+
+  @override
+  String get todoFocusAnimRoll => 'ロール';
+
+  @override
+  String get todoFocusAnimFade => 'フェード';
+
+  @override
+  String get todoFocusAnimNone => '切替のみ';
+
+  @override
+  String get todoFocusShowSeconds => '秒を表示';
+
+  @override
+  String get todoFocusShowSecondsSub => 'オフにすると分のみ表示';
+
+  @override
+  String get todoFocusShowPercent => '進捗を表示';
+
+  @override
+  String get todoFocusShowEndTime => '終了時刻を表示';
+
+  @override
+  String get todoFocusMotionExpressive => 'エクスプレッシブ';
+
+  @override
+  String get todoFocusMotionStandard => 'スタンダード';
+
+  @override
+  String get todoFocusWaveAmp => '波の振幅';
+
+  @override
+  String get todoFocusWaveFlat => 'フラット';
+
+  @override
+  String get todoFocusShapeSpin => 'シェイプ回転';
+
+  @override
+  String get todoFocusShapeStill => '停止';
+
+  @override
+  String get todoFocusBreathing => '休憩時の呼吸ガイド';
+
+  @override
+  String get todoFocusBreathingSub => '4 秒吸って、6 秒吐く';
+
+  @override
+  String get todoFocusCelebrate => '完了時の紙吹雪';
+
+  @override
+  String get todoFocusPausePulse => '一時停止中の明滅';
+
+  @override
+  String get todoFocusAmbienceNone => 'なし';
+
+  @override
+  String get todoFocusAmbienceRain => '雨音';
+
+  @override
+  String get todoFocusAmbienceOcean => '波音';
+
+  @override
+  String get todoFocusAmbienceBrown => 'ブラウンノイズ';
+
+  @override
+  String get todoFocusAmbienceFire => '焚き火';
+
+  @override
+  String get todoFocusAmbienceVolume => '環境音の音量';
+
+  @override
+  String get todoFocusChimeVolume => 'チャイムの音量';
+
+  @override
+  String get todoFocusTickVolume => '秒針の音量';
+
+  @override
+  String get todoFocusSoundChime => '完了チャイム';
+
+  @override
+  String get todoFocusSoundTick => '秒針のクリック音';
+
+  @override
+  String get todoFocusSoundDuringBreak => '休憩中も環境音を続ける';
+
+  @override
+  String get todoFocusSoundTestChime => 'チャイムを試聴';
+
+  @override
+  String get todoFocusDurationFocus => '集中';
+
+  @override
+  String get todoFocusDurationShortBreak => '小休憩';
+
+  @override
+  String get todoFocusDurationLongBreak => '長休憩';
+
+  @override
+  String get todoFocusDurationLongBreakEvery => '長休憩の間隔';
+
+  @override
+  String todoFocusEveryNRounds(int count) {
+    return '$count 回ごと';
+  }
+
+  @override
+  String todoFocusCycleTotalSummary(int every, String total, String focus) {
+    return '1 セット $every 回、計約 $total（集中 $focus）';
+  }
+
+  @override
+  String get todoFocusAutoStartBreak => '集中終了後に自動で休憩';
+
+  @override
+  String get todoFocusAutoStartBreakSub => '5 秒以内ならキャンセル可能';
+
+  @override
+  String get todoFocusAutoStartFocus => '休憩後に次の集中を自動開始';
+
+  @override
+  String get todoFocusAutoStartFocusSub => '5 秒以内ならキャンセル可能';
+
+  @override
+  String get todoFocusHoldToStop => '長押しで終了';
+
+  @override
+  String get todoFocusHoldToStopSub => '誤タップによる中断を防ぎます';
+
+  @override
+  String get todoFocusKeepScreenOn => '計測中は画面を常時点灯';
+
+  @override
+  String get todoFocusKeepScreenOnSub => '一時停止・終了時に元の設定へ戻ります';
 }

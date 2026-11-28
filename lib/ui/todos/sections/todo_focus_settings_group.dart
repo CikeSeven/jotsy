@@ -87,7 +87,10 @@ class TodoFocusSettingsGroup extends StatelessWidget {
         row(
           icon: FontAwesomeIcons.stopwatch,
           title: l10n.todoSettingsFocusLength,
-          choices: TodoFocusSettings.focusChoices,
+          choices: TodoFocusSettings.focusChoices.contains(focus.focusMinutes)
+              ? TodoFocusSettings.focusChoices
+              : (<int>[...TodoFocusSettings.focusChoices, focus.focusMinutes]
+                  ..sort()),
           current: focus.focusMinutes,
           label: l10n.todoFocusMinutes,
           apply: (int v) => focus.copyWith(focusMinutes: v),

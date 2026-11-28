@@ -137,6 +137,10 @@ flutter:
           weight: 500
         - asset: assets/fonts/harmonyos_sans_sc/HarmonyOS_Sans_SC_Bold.ttf
           weight: 700
+    # 专注计时数字用的可变字体子集（含 opsz / wdth / wght 三轴，仅数字与符号）。
+    - family: RobotoFlexDigits
+      fonts:
+        - asset: assets/fonts/roboto_flex/RobotoFlex-Digits.ttf
 
 flutter_launcher_icons:
   android: true

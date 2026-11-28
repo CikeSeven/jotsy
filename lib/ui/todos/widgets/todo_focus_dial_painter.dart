@@ -1,411 +1,394 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-/// 专注表盘的几何与绘制工具（纯渲染，无业务状态）。
-///
-/// 视觉层次（全语义色、零渐变）：
-/// 1. 最底层为双层交错 Material 3 Expressive 有机花瓣底盘（[focusScallopPath]）：
-///    外层极淡反旋回响轮廓 + 主花瓣容器，运行中安静慢转，暂停时两层收拢重合；
-/// 2. 进度层为 M3E 动态波形弧（[TodoFocusDialPainter]）：活跃段沿圆周做平滑
-///    正弦波动，两端经余弦包络收敛回基准圆，推进端带一枚清晰指示圆珠；与未走
-///    轨道之间保留标准 Track Gap，轨道末端画 Stop Indicator 终止圆点；
-/// 3. 内侧为 60 格精密腕表刻度环（每 5 格主刻度，剩余区间略亮、已过静默）；
-/// 4. 最核心为温润的同心表盘圆面 + 极细微描边，在任意背景图与明暗主题下都保证
-///    中心倒计时极佳的可读性与层次感。
+import '../models/todo_focus_settings.dart';
+import '../viewmodels/todo_focus_motion.dart';
+import '../viewmodels/todo_focus_palette.dart';
+import 'todo_focus_dial_styles.dart';
+import 'todo_focus_shapes.dart';
 
-/// 在 [bounds] 内生成 [lobes] 瓣有机饼干轮廓，严格内切不越界。
-///
-/// [amplitude] 为相对半径起伏幅度（0 为正圆）；[rotation] 为顺时针旋转弧度。
-Path focusScallopPath(
-  Rect bounds, {
-  required int lobes,
-  required double amplitude,
-  double rotation = 0,
-}) {
-  assert(lobes >= 3);
-  assert(amplitude >= 0 && amplitude < 0.35);
-  final center = bounds.center;
-  final outer = bounds.shortestSide / 2;
-  final base = outer / (1 + amplitude);
-  final samples = lobes * 24;
-  final path = Path();
-  for (var i = 0; i <= samples; i++) {
-    final theta = 2 * math.pi * i / samples;
-    final r = base * (1 + amplitude * math.cos(lobes * theta));
-    final angle = theta + rotation - math.pi / 2;
-    final point = Offset(
-      center.dx + r * math.cos(angle),
-      center.dy + r * math.sin(angle),
-    );
-    if (i == 0) {
-      path.moveTo(point.dx, point.dy);
-    } else {
-      path.lineTo(point.dx, point.dy);
-    }
-  }
-  return path..close();
+const double _tau = math.pi * 2;
+
+/// 表盘当前所处的宏观阶段。
+enum FocusDialMode { idle, run, ended }
+
+/// 表盘每帧需要的动态输入快照。
+class FocusDialInput {
+  const FocusDialInput({
+    required this.mode,
+    required this.paused,
+    required this.frac,
+    required this.remainSec,
+    required this.elapsedSec,
+    required this.planMin,
+    required this.breath,
+    required this.waveMul,
+    required this.spinMul,
+  });
+
+  final FocusDialMode mode;
+  final bool paused;
+  final double frac;
+  final double remainSec;
+  final double elapsedSec;
+  final double planMin;
+  final double breath;
+  final double waveMul;
+  final double spinMul;
 }
 
-/// 专注表盘每帧变化的动态参数（由 Ticker 写入，只触发重绘不触发 widget 重建）。
-class TodoFocusDialFrame extends ChangeNotifier {
-  TodoFocusDialFrame([
-    this._fraction = 1,
-    this._wavePhase = 0,
-    this._orbitAngle = 0,
-  ]);
+class _DialSpark {
+  _DialSpark({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.maxLife,
+    required this.r,
+  });
 
-  double _fraction;
-  double _wavePhase;
-  double _orbitAngle;
+  double x;
+  double y;
+  double vx;
+  double vy;
+  final double maxLife;
+  final double r;
+  double life = 0;
+}
 
-  double get fraction => _fraction;
-  double get wavePhase => _wavePhase;
-  double get orbitAngle => _orbitAngle;
+/// 专注表盘连续物理状态引擎（对应原型 `DialView`）：所有连续量由物理弹簧推进，
+/// 只触发 [CustomPainter] 与反色数字裁剪器重绘，不逐帧重建子树。
+class TodoFocusDialEngine extends ChangeNotifier {
+  TodoFocusDialEngine({
+    required TodoFocusDialStyle initialStyle,
+    required TodoFocusShape initialShape,
+    required double initialFrac,
+  }) : _style = initialStyle,
+       _morph = FocusShapeMorph(initialShape),
+       _mix = FocusSpring(1, FocusMotionSpec.expressive.ef),
+       _frac = FocusSpring(initialFrac, FocusMotionSpec.expressive.ef),
+       _amp = FocusSpring(0),
+       _badge = FocusSpring(0),
+       _scale = FocusSpring(1, FocusMotionSpec.expressive.fast),
+       _rotKick = FocusSpring(0),
+       _spin = FocusSpring(0, FocusMotionSpec.expressive.slow),
+       _ticks = List<FocusSpring>.generate(
+         60,
+         (_) => FocusSpring(0, FocusMotionSpec.expressive.fast),
+       );
 
-  /// 更新当前帧状态并在任一量变化时通知重绘。
-  void update({
-    required double fraction,
-    required double wavePhase,
-    required double orbitAngle,
-  }) {
-    if (_fraction == fraction &&
-        _wavePhase == wavePhase &&
-        _orbitAngle == orbitAngle) {
-      return;
+  TodoFocusDialStyle _style;
+  TodoFocusDialStyle? _prevStyle;
+  final FocusShapeMorph _morph;
+  final FocusSpring _mix;
+  final FocusSpring _frac;
+  final FocusSpring _amp;
+  final FocusSpring _badge;
+  final FocusSpring _scale;
+  final FocusSpring _rotKick;
+  final FocusSpring _spin;
+
+  double _orbit = 0;
+  double _phase = 0;
+  double _lt = 0;
+  double _t = 0;
+  double _lastSize = 300;
+  final List<FocusSpring> _ticks;
+  final Int8List _tickWant = Int8List(60)..fillRange(0, 60, -1);
+  final Float64List _tickAt = Float64List(60);
+  final List<FocusSpring> _beads = <FocusSpring>[];
+  final List<int> _beadWant = <int>[];
+  final List<_DialSpark> _parts = <_DialSpark>[];
+  final math.Random _rng = math.Random();
+
+  FocusDialInput? _lastInput;
+
+  TodoFocusDialStyle get style => _style;
+  TodoFocusDialStyle? get prevStyle => _prevStyle;
+  double get mix => _mix.x;
+  double get badge => _badge.x;
+  double get rotation => _orbit + _rotKick.x;
+  Float32List get currentRadii => _morph.cur;
+
+  /// 无副作用地计算当前帧液面 / 扇面的反色数字裁剪路径（供 [CustomClipper] 直接读取）。
+  Path? buildCoverPath(double s) {
+    final inp = _lastInput;
+    if (inp == null ||
+        !TodoFocusDialStyles.usesCoverDigits(_style) ||
+        _badge.x >= 0.5) {
+      return null;
     }
-    _fraction = fraction;
-    _wavePhase = wavePhase;
-    _orbitAngle = orbitAngle;
+    final baseR = TodoFocusDialStyles.containerRadius(_style, s, inp.planMin);
+    final r =
+        (baseR + (s * 0.47 - baseR) * _badge.x.clamp(0.0, 1.2)) *
+        _scale.x *
+        (1 + 0.045 * inp.breath);
+    return TodoFocusDialStyles.buildCoverPath(
+      style: _style,
+      s: s,
+      st: _drawState(inp),
+      radius: r,
+    );
+  }
+
+  void setStyle(TodoFocusDialStyle next, FocusMotionSpec motion) {
+    if (next == _style) return;
+    _prevStyle = _style;
+    _style = next;
+    _mix
+      ..spec(motion.ef)
+      ..snap(0)
+      ..to(1);
     notifyListeners();
   }
+
+  void setShape(TodoFocusShape next, FocusMotionSpec motion) {
+    if (_morph.set(next, motion.def)) {
+      _rotKick
+        ..spec(motion.def)
+        ..x -= _tau / 14;
+      notifyListeners();
+    }
+  }
+
+  void pulse(FocusMotionSpec motion, {double strength = 1.0}) {
+    _scale
+      ..spec(motion.fast)
+      ..kick(-2.4 * strength);
+    notifyListeners();
+  }
+
+  /// 推进一帧；返回是否有视觉变化需要继续保持动画。
+  void step(
+    double dt, {
+    required FocusDialInput input,
+    required FocusMotionSpec motion,
+    required bool reduceMotion,
+    required double dialSize,
+  }) {
+    _lastSize = dialSize > 0 ? dialSize : _lastSize;
+    _lastInput = input;
+    final running = input.mode == FocusDialMode.run && !input.paused;
+    _amp.spec(motion.def).to(running ? 1 : 0);
+    _badge.spec(motion.def).to(input.mode == FocusDialMode.ended ? 1 : 0);
+    final spinTarget = reduceMotion
+        ? 0.0
+        : (running ? 1.0 : (input.mode == FocusDialMode.idle ? 0.22 : 0.0)) *
+              input.spinMul;
+    _spin.spec(motion.slow).to(spinTarget);
+    _frac.spec(motion.ef).to(input.frac);
+
+    _amp.step(dt, reduceMotion: reduceMotion);
+    _badge.step(dt, reduceMotion: reduceMotion);
+    _spin.step(dt, reduceMotion: reduceMotion);
+    _frac.step(dt, reduceMotion: reduceMotion);
+    _scale.step(dt, reduceMotion: reduceMotion);
+    _rotKick.step(dt, reduceMotion: reduceMotion);
+    _mix.step(dt, reduceMotion: reduceMotion);
+
+    _orbit = (_orbit + _spin.x * dt * _tau / 48) % _tau;
+    if (!reduceMotion) {
+      _phase += dt * _tau / 4.2 * _amp.x;
+      _lt += dt * (0.12 + 0.88 * _amp.x);
+    }
+    _t += dt;
+
+    bool uses(TodoFocusDialStyle id) =>
+        _style == id || (_prevStyle == id && _mix.x < 1);
+    if (uses(TodoFocusDialStyle.ticks)) {
+      _stepTicks(dt, input, motion, reduceMotion);
+    }
+    if (uses(TodoFocusDialStyle.beads)) {
+      _stepBeads(dt, input, motion, reduceMotion);
+    }
+    _morph.step(dt, reduceMotion: reduceMotion);
+    _stepParts(dt);
+    notifyListeners();
+  }
+
+  void _stepTicks(
+    double dt,
+    FocusDialInput inp,
+    FocusMotionSpec motion,
+    bool reduceMotion,
+  ) {
+    final ft = inp.frac.clamp(0.0, 1.0);
+    var batch = 0;
+    for (var i = 0; i < 60; i++) {
+      final want = (i + 0.5) / 60 < ft ? 1 : 0;
+      if (want != _tickWant[i]) {
+        final first = _tickWant[i] == -1;
+        _tickWant[i] = want;
+        _tickAt[i] = _t + (first ? 0 : batch++ * 0.012);
+        if (first) _ticks[i].snap(want.toDouble());
+      }
+      final s = _ticks[i];
+      if (_t >= _tickAt[i] && s.t != want.toDouble()) {
+        s.spec(motion.fast).to(want.toDouble());
+        if (want == 0) s.kick(5);
+      }
+      s.step(dt, reduceMotion: reduceMotion);
+    }
+  }
+
+  void _stepBeads(
+    double dt,
+    FocusDialInput inp,
+    FocusMotionSpec motion,
+    bool reduceMotion,
+  ) {
+    final n = math.max(1, inp.planMin.round());
+    while (_beads.length < n) {
+      _beads.add(FocusSpring(0, motion.fast));
+      _beadWant.add(-1);
+    }
+    final m = inp.mode == FocusDialMode.idle
+        ? n.toDouble()
+        : inp.remainSec / 60.0;
+    final full = m.floor();
+    final lay = TodoFocusDialStyles.beadLayout(n, _lastSize);
+    for (var i = 0; i < n; i++) {
+      final want = i <= full && (i < full || inp.mode == FocusDialMode.run)
+          ? 1
+          : 0;
+      final s = _beads[i];
+      if (want != _beadWant[i]) {
+        final first = _beadWant[i] == -1;
+        _beadWant[i] = want;
+        if (first && inp.mode != FocusDialMode.run) s.snap(0);
+        s.spec(motion.fast).to(want.toDouble());
+        if (!first && want == 0) {
+          s.kick(7);
+          if (i < lay.length && !reduceMotion) {
+            _spawnSpark(lay[i].x, lay[i].y, 5);
+          }
+        }
+      }
+      s.step(dt, reduceMotion: reduceMotion);
+    }
+  }
+
+  void _spawnSpark(double x, double y, int count) {
+    for (var i = 0; i < count; i++) {
+      final a = _rng.nextDouble() * _tau;
+      final v = _lastSize * (0.25 + _rng.nextDouble() * 0.35);
+      _parts.add(
+        _DialSpark(
+          x: x,
+          y: y,
+          vx: math.cos(a) * v,
+          vy: math.sin(a) * v,
+          maxLife: 0.45 + _rng.nextDouble() * 0.3,
+          r: _lastSize * 0.007,
+        ),
+      );
+    }
+  }
+
+  void _stepParts(double dt) {
+    if (_parts.isEmpty) return;
+    _parts.removeWhere((_DialSpark p) {
+      p.life += dt;
+      if (p.life >= p.maxLife) return true;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.9;
+      p.vy *= 0.9;
+      return false;
+    });
+  }
+
+  FocusDialDrawState _drawState(FocusDialInput inp) => FocusDialDrawState(
+    frac: _frac.x,
+    amp: _amp.x,
+    phase: _phase,
+    lt: _lt,
+    waveMul: inp.waveMul,
+    isIdle: inp.mode == FocusDialMode.idle,
+    isRunning: inp.mode == FocusDialMode.run,
+    elapsedSec: inp.elapsedSec,
+    remainSec: inp.remainSec,
+    planMin: inp.planMin,
+    ticks: _ticks,
+    beads: _beads,
+  );
 }
 
-/// 绘制四层 M3 Expressive 表盘：双层花瓣底盘 → 波形进度弧 → 60 格刻度 → 内盘面。
+/// 主表盘画笔：支持 6 种样式交叉淡化、18 种形状弹簧形变、完成态实色徽章过渡与微粒子。
 class TodoFocusDialPainter extends CustomPainter {
-  TodoFocusDialPainter({
-    required this.frame,
-    required this.accentColor,
-    required this.trackColor,
-    required this.backdropColor,
-    required this.backdropEchoColor,
-    required this.backdropOutlineColor,
-    required this.coreSurfaceColor,
-    required this.coreBorderColor,
-    required this.tickActiveColor,
-    required this.tickInactiveColor,
-    required this.stopDotColor,
-    required this.waveIntensity,
-    required this.scallopAmplitude,
-    required this.lobes,
-    required this.isPreview,
-  }) : super(repaint: frame);
+  TodoFocusDialPainter({required this.engine, required this.colors})
+    : super(repaint: engine);
 
-  final TodoFocusDialFrame frame;
-  final Color accentColor;
-  final Color trackColor;
-  final Color backdropColor;
-  final Color backdropEchoColor;
-  final Color backdropOutlineColor;
-  final Color coreSurfaceColor;
-  final Color coreBorderColor;
-  final Color tickActiveColor;
-  final Color tickInactiveColor;
-  final Color stopDotColor;
-
-  /// 波形振幅强度（0 = 平直圆弧，1 = 完整流动波浪）。
-  final double waveIntensity;
-
-  /// 有机底盘波瓣起伏幅度（0 = 接近正圆，~0.05 = 柔美花瓣）。
-  final double scallopAmplitude;
-
-  /// 有机底盘花瓣数（专注 12 瓣，休息 10 瓣）。
-  final int lobes;
-
-  /// 空闲预览模式：画完整温和轨道环与静态底盘，不画终止点与推进珠。
-  final bool isPreview;
+  final TodoFocusDialEngine engine;
+  final TodoFocusColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
-    final center = bounds.center;
-    final outerRadius = bounds.shortestSide / 2;
+    final inp = engine._lastInput;
+    if (inp == null) return;
+    final s = size.shortestSide;
+    final b = engine._badge.x;
+    final sc = engine._scale.x * (1 + 0.045 * inp.breath);
+    final rot = engine.rotation;
+    final radii = engine.currentRadii;
+    final st = engine._drawState(inp);
 
-    // 1. 双层交错有机花瓣底盘：外圈极淡反旋花瓣 + 主花瓣容器与微边框。
-    final primaryBounds = bounds.deflate(outerRadius * 0.028);
-    if (waveIntensity > 0.01) {
-      final echoPhase = -frame.orbitAngle * 0.7 + math.pi / lobes;
-      final echoPath = focusScallopPath(
-        bounds,
-        lobes: lobes,
-        amplitude: scallopAmplitude * 1.05,
-        rotation: echoPhase,
+    Path paintOne(TodoFocusDialStyle id, double alpha) {
+      final baseR = TodoFocusDialStyles.containerRadius(id, s, inp.planMin);
+      final targetR = s * 0.47;
+      final r = (baseR + (targetR - baseR) * b.clamp(0.0, 1.2)) * sc;
+      final path = TodoFocusShapes.buildPath(
+        radii,
+        cx: s / 2,
+        cy: s / 2,
+        radius: r,
+        rotation: rot,
       );
+      final fill = TodoFocusDialStyles.containerFill(id, colors);
       canvas.drawPath(
-        echoPath,
-        Paint()
-          ..style = PaintingStyle.fill
-          ..color = backdropEchoColor.withValues(
-            alpha: backdropEchoColor.a * waveIntensity,
-          ),
+        path,
+        Paint()..color = fill.withValues(alpha: (fill.a * alpha).clamp(0, 1)),
       );
-    }
-    final scallop = focusScallopPath(
-      primaryBounds,
-      lobes: lobes,
-      amplitude: scallopAmplitude,
-      rotation: frame.orbitAngle,
-    );
-    canvas.drawPath(
-      scallop,
-      Paint()
-        ..style = PaintingStyle.fill
-        ..color = backdropColor,
-    );
-    canvas.drawPath(
-      scallop,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0
-        ..color = backdropOutlineColor,
-    );
-
-    final strokeWidth = (size.shortestSide / 25).clamp(8.5, 13.0);
-    final ringRadius = outerRadius * 0.805;
-    final fraction = frame.fraction.clamp(0.0, 1.0);
-
-    // 2. 内层同心表盘面（落在刻度内侧，提供极净文字舞台）。
-    final outerTickRadius = ringRadius - strokeWidth * 0.96;
-    final majorLen = (outerTickRadius * 0.070).clamp(5.0, 7.2);
-    final coreRadius = outerTickRadius - majorLen - 6.0;
-    canvas.drawCircle(
-      center,
-      coreRadius,
-      Paint()
-        ..style = PaintingStyle.fill
-        ..color = coreSurfaceColor,
-    );
-    canvas.drawCircle(
-      center,
-      coreRadius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8
-        ..color = coreBorderColor,
-    );
-
-    // 3. 60 格精密腕表刻度（落在进度环与内表盘面之间的环形沟槽内）。
-    _paintTicks(
-      canvas,
-      center: center,
-      outerTickRadius: outerTickRadius,
-      majorLen: majorLen,
-      fraction: isPreview ? 1.0 : fraction,
-    );
-
-    // 4. 轨道与 M3E 波形进度弧。
-    final ringRect = Rect.fromCircle(center: center, radius: ringRadius);
-    if (isPreview) {
-      canvas.drawArc(
-        ringRect,
-        0,
-        math.pi * 2,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth * 0.72
-          ..color = trackColor,
-      );
-      canvas.drawArc(
-        ringRect,
-        -math.pi / 2,
-        math.pi * 2,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth * 0.34
-          ..color = accentColor.withValues(alpha: 0.26),
-      );
-      canvas.drawCircle(
-        Offset(center.dx, center.dy - ringRadius),
-        (strokeWidth * 0.36).clamp(3.2, 4.6),
-        Paint()..color = accentColor,
-      );
-      return;
-    }
-
-    final activeSweep = math.pi * 2 * fraction;
-    const startAngle = -math.pi / 2;
-    // M3E 标准端点间隙：保证两个圆头端帽之间仍有 ~5.5dp 清晰净空。
-    final gapAngle = (strokeWidth + 5.5) / ringRadius;
-
-    final trackPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 0.74
-      ..strokeCap = StrokeCap.round
-      ..color = trackColor;
-
-    if (fraction <= 0.001) {
-      canvas.drawArc(ringRect, 0, math.pi * 2, false, trackPaint);
-    } else if (fraction < 0.999) {
-      final trackStart = startAngle + activeSweep + gapAngle;
-      final trackSweep = math.pi * 2 - activeSweep - gapAngle * 2;
-      if (trackSweep > 0.02) {
-        canvas.drawArc(ringRect, trackStart, trackSweep, false, trackPaint);
-        final stopAngle = startAngle - gapAngle;
-        final stopCenter = Offset(
-          center.dx + ringRadius * math.cos(stopAngle),
-          center.dy + ringRadius * math.sin(stopAngle),
-        );
-        canvas.drawCircle(
-          stopCenter,
-          (strokeWidth * 0.22).clamp(2.2, 3.2),
-          Paint()..color = stopDotColor,
+      final layerAlpha = alpha * (1 - b.clamp(0.0, 1.0));
+      if (layerAlpha > 0.003) {
+        TodoFocusDialStyles.drawLayer(
+          canvas: canvas,
+          style: id,
+          s: s,
+          st: st,
+          c: colors,
+          alpha: layerAlpha,
+          shapePath: path,
+          radius: r,
         );
       }
+      return path;
     }
 
-    if (fraction <= 0.001) return;
-    final activePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = accentColor;
+    if (engine._prevStyle != null && engine._mix.x < 1) {
+      paintOne(engine._prevStyle!, (1 - engine._mix.x).clamp(0.0, 1.0));
+    }
+    final activePath = paintOne(engine._style, engine._mix.x.clamp(0.0, 1.0));
 
-    if (waveIntensity <= 0.01 || activeSweep < 0.14) {
-      canvas.drawArc(ringRect, startAngle, activeSweep, false, activePaint);
-    } else {
-      final waveAmp =
-          (size.shortestSide * 0.013).clamp(2.2, 4.0) * waveIntensity;
-      final waveCount = math.max(12, ((2 * math.pi * ringRadius) / 36).round());
-      final fullCircle = fraction >= 0.999;
-      final path = _buildWavyArcPath(
-        center: center,
-        radius: ringRadius,
-        startAngle: startAngle,
-        sweepAngle: fullCircle ? math.pi * 2 : activeSweep,
-        waveCount: waveCount,
-        amplitude: waveAmp,
-        phase: frame.wavePhase,
-        closed: fullCircle,
+    if (b > 0.002) {
+      canvas.drawPath(
+        activePath,
+        Paint()..color = colors.act.withValues(alpha: b.clamp(0.0, 1.0)),
       );
-      canvas.drawPath(path, activePaint);
     }
 
-    // 4b. 推进端指示圆珠：运行中随波形强度优雅浮现，暂停时平滑缩回融入弧端。
-    if (waveIntensity > 0.05 && fraction > 0.01 && fraction < 0.995) {
-      final headAngle = startAngle + activeSweep;
-      final headCenter = Offset(
-        center.dx + ringRadius * math.cos(headAngle),
-        center.dy + ringRadius * math.sin(headAngle),
-      );
-      final beadRadius = strokeWidth * 0.50 + 1.4 * waveIntensity;
+    for (final p in engine._parts) {
+      final u = (p.life / p.maxLife).clamp(0.0, 1.0);
       canvas.drawCircle(
-        headCenter,
-        beadRadius + 1.6 * waveIntensity,
-        Paint()..color = coreSurfaceColor,
-      );
-      canvas.drawCircle(headCenter, beadRadius, Paint()..color = accentColor);
-    }
-  }
-
-  void _paintTicks(
-    Canvas canvas, {
-    required Offset center,
-    required double outerTickRadius,
-    required double majorLen,
-    required double fraction,
-  }) {
-    const count = 60;
-    final minorLen = majorLen * 0.52;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    for (var i = 0; i < count; i++) {
-      final ratio = i / count;
-      final isMajor = i % 5 == 0;
-      final isActive = ratio <= fraction;
-      final angle = -math.pi / 2 + ratio * math.pi * 2;
-      final cosA = math.cos(angle);
-      final sinA = math.sin(angle);
-      final len = isMajor ? majorLen : minorLen;
-      final innerR = outerTickRadius - len;
-      paint
-        ..strokeWidth = isMajor ? 1.6 : 1.0
-        ..color = isActive
-            ? (isMajor
-                  ? tickActiveColor
-                  : tickActiveColor.withValues(alpha: tickActiveColor.a * 0.6))
-            : tickInactiveColor;
-      canvas.drawLine(
-        Offset(center.dx + innerR * cosA, center.dy + innerR * sinA),
-        Offset(
-          center.dx + outerTickRadius * cosA,
-          center.dy + outerTickRadius * sinA,
-        ),
-        paint,
+        Offset(p.x, p.y),
+        p.r * (1 - u * 0.5),
+        Paint()..color = colors.act.withValues(alpha: 1 - u),
       );
     }
-  }
-
-  /// 生成沿圆弧做径向正弦调制的平滑路径；非闭合时两端用平滑包络收敛回基准圆。
-  Path _buildWavyArcPath({
-    required Offset center,
-    required double radius,
-    required double startAngle,
-    required double sweepAngle,
-    required int waveCount,
-    required double amplitude,
-    required double phase,
-    required bool closed,
-  }) {
-    final steps = math.max(24, (sweepAngle / (math.pi * 2) * 240).round());
-    final taperAngle = math.min(0.24, sweepAngle * 0.22);
-    final path = Path();
-    for (var i = 0; i <= steps; i++) {
-      final t = i / steps;
-      final delta = sweepAngle * t;
-      final angle = startAngle + delta;
-      var envelope = 1.0;
-      if (!closed && taperAngle > 0) {
-        final distFromEdge = math.min(delta, sweepAngle - delta);
-        if (distFromEdge < taperAngle) {
-          final u = (distFromEdge / taperAngle).clamp(0.0, 1.0);
-          final s = math.sin(u * math.pi / 2);
-          envelope = s * s;
-        }
-      }
-      final r =
-          radius + amplitude * envelope * math.sin(waveCount * angle - phase);
-      final x = center.dx + r * math.cos(angle);
-      final y = center.dy + r * math.sin(angle);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    if (closed) path.close();
-    return path;
   }
 
   @override
-  bool shouldRepaint(TodoFocusDialPainter oldDelegate) =>
-      oldDelegate.frame != frame ||
-      oldDelegate.accentColor != accentColor ||
-      oldDelegate.trackColor != trackColor ||
-      oldDelegate.backdropColor != backdropColor ||
-      oldDelegate.backdropEchoColor != backdropEchoColor ||
-      oldDelegate.backdropOutlineColor != backdropOutlineColor ||
-      oldDelegate.coreSurfaceColor != coreSurfaceColor ||
-      oldDelegate.coreBorderColor != coreBorderColor ||
-      oldDelegate.tickActiveColor != tickActiveColor ||
-      oldDelegate.tickInactiveColor != tickInactiveColor ||
-      oldDelegate.stopDotColor != stopDotColor ||
-      oldDelegate.waveIntensity != waveIntensity ||
-      oldDelegate.scallopAmplitude != scallopAmplitude ||
-      oldDelegate.lobes != lobes ||
-      oldDelegate.isPreview != isPreview;
+  bool shouldRepaint(TodoFocusDialPainter old) => old.colors != colors;
 }

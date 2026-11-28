@@ -2,576 +2,574 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:node_diary/l10n/app_localizations.dart';
 
-import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
-import '../../widgets/animated_rolling_text.dart';
-import '../models/todo_focus_run.dart';
-import '../viewmodels/todo_focus_format.dart';
-import 'todo_labels.dart';
+import '../models/todo_focus_settings.dart';
+import '../viewmodels/todo_focus_motion.dart';
+import '../viewmodels/todo_focus_palette.dart';
 import 'todo_focus_dial_painter.dart';
+import 'todo_focus_dial_styles.dart';
+import 'todo_focus_digits.dart';
 
-/// 专注页的核心 M3 Expressive 表盘：有机多瓣底盘 + 60 格刻度 + 动态波形进度弧 +
-/// 环心三层排版（状态/进度眉标、大号逐位滚动等宽倒计时、预计结束时刻）。
+/// 专注页核心表盘舞台组件：
 ///
-/// - 运行中由 [Ticker] 驱动进度弧、波形流动与底盘慢转，仅重绘 [CustomPainter]，
-///   不逐帧重建子树；倒计时文字只在秒数变化时更新；
-/// - 暂停时波幅平滑抚平为 0、旋转停止、色调补间至 `outline`，并淡入暂停胶囊与
-///   已专注时长；
-/// - 路由不可见（[TickerMode] 关）或开启减少动态效果时停掉高频 Ticker，后者改为
-///   每秒刷新一次平直进度弧。
+/// - 承接 [TodoFocusDialEngine] 的 6 种画法与 18 种有机形状；
+/// - 准备态支持沿圆周拖动调节时长（5–120 分钟，5 分钟一档，过 60 分钟自动进第二圈）；
+/// - 中心三层排版：眉标（含暂停胶囊与呼吸引导）、可变字体逐位滚动数字（液面/扇面下
+///   叠加实时反色裁剪层）、副标题；
+/// - 完成态原地缩至 0.58× 徽章，中央描出对勾或闪电路径。
 class TodoFocusDial extends StatefulWidget {
   const TodoFocusDial({
     super.key,
-    required this.run,
-    required this.now,
-    this.size = 288,
+    required this.engine,
+    required this.colors,
+    required this.settings,
+    required this.dialSize,
+    required this.mode,
+    required this.paused,
+    required this.isBreakEnded,
+    required this.eyebrowKind,
+    required this.eyebrowText,
+    required this.digitsText,
+    required this.digitsUnit,
+    required this.digitsDirection,
+    required this.subtitle,
+    this.onDragMinutes,
+    this.onDragEnd,
   });
 
-  final TodoFocusRun run;
-  final DateTime Function() now;
-  final double size;
+  final TodoFocusDialEngine engine;
+  final TodoFocusColors colors;
+  final TodoFocusSettings settings;
+  final double dialSize;
+  final FocusDialMode mode;
+  final bool paused;
+  final bool isBreakEnded;
+  final String eyebrowKind;
+  final String eyebrowText;
+  final String digitsText;
+  final String digitsUnit;
+  final int digitsDirection;
+  final String subtitle;
+  final ValueChanged<int>? onDragMinutes;
+  final VoidCallback? onDragEnd;
 
   @override
   State<TodoFocusDial> createState() => _TodoFocusDialState();
 }
 
 class _TodoFocusDialState extends State<TodoFocusDial>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_onTick);
-  final TodoFocusDialFrame _frame = TodoFocusDialFrame();
-  Timer? _seconds;
-  late int _remaining = widget.run.remaining(widget.now());
-  Duration _lastElapsed = Duration.zero;
-  double _wavePhase = 0;
-  double _orbitAngle = 0;
+    with TickerProviderStateMixin {
+  int? _dragLap;
+  double _dragLastAngleMin = 0;
+
+  late final AnimationController _badgeDraw = AnimationController(
+    vsync: this,
+    duration: ExpressiveMotion.focusStrokeDraw,
+  );
+  Timer? _badgeDelay;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _schedule();
+  void initState() {
+    super.initState();
+    if (widget.mode == FocusDialMode.ended) {
+      _badgeDraw.value = 1;
+    }
   }
 
   @override
   void didUpdateWidget(covariant TodoFocusDial oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.run != widget.run) _schedule();
-  }
-
-  /// 运行且可见且未开减少动画：高频 Ticker；减少动画：每秒刷新；暂停/不可见：全停。
-  void _schedule() {
-    _updateClockState();
-    final reduce = ExpressiveMotion.reduceMotion(context);
-    final tickerOn = TickerMode.valuesOf(context).enabled;
-    final running = !widget.run.paused && tickerOn;
-    if (running && !reduce) {
-      if (!_ticker.isActive) {
-        _lastElapsed = Duration.zero;
-        unawaited(_ticker.start());
+    if (widget.mode == FocusDialMode.ended &&
+        oldWidget.mode != FocusDialMode.ended) {
+      _badgeDelay?.cancel();
+      if (ExpressiveMotion.reduceMotion(context)) {
+        _badgeDraw.value = 1;
+      } else {
+        _badgeDraw.value = 0;
+        _badgeDelay = Timer(ExpressiveMotion.focusStrokeDelay, () {
+          if (mounted && widget.mode == FocusDialMode.ended) {
+            unawaited(_badgeDraw.forward());
+          }
+        });
       }
-    } else if (_ticker.isActive) {
-      _ticker.stop();
-    }
-    _seconds?.cancel();
-    _seconds = running && reduce
-        ? Timer.periodic(const Duration(seconds: 1), (_) => _updateClockState())
-        : null;
-  }
-
-  void _onTick(Duration elapsed) {
-    final dtMs = _lastElapsed == Duration.zero
-        ? 0
-        : (elapsed - _lastElapsed).inMilliseconds.clamp(0, 100);
-    _lastElapsed = elapsed;
-    if (dtMs > 0) {
-      _wavePhase =
-          (_wavePhase +
-              2 *
-                  math.pi *
-                  dtMs /
-                  ExpressiveMotion.focusWaveLoop.inMilliseconds) %
-          (2 * math.pi);
-      _orbitAngle =
-          (_orbitAngle +
-              2 *
-                  math.pi *
-                  dtMs /
-                  ExpressiveMotion.focusOrbitLoop.inMilliseconds) %
-          (2 * math.pi);
-    }
-    _updateClockState();
-  }
-
-  void _updateClockState() {
-    final run = widget.run;
-    final now = widget.now();
-    final planned = run.plannedSeconds;
-    final elapsedMs = planned <= 0
-        ? 0
-        : ((run.pausedAt ?? now).difference(run.startedAt).inMilliseconds -
-                  run.pausedSeconds * 1000)
-              .clamp(0, planned * 1000);
-    final fraction = planned <= 0 ? 0.0 : 1 - elapsedMs / (planned * 1000);
-    _frame.update(
-      fraction: fraction,
-      wavePhase: _wavePhase,
-      orbitAngle: _orbitAngle,
-    );
-    final remaining = run.remaining(now);
-    if (remaining != _remaining && mounted) {
-      setState(() => _remaining = remaining);
+    } else if (widget.mode != FocusDialMode.ended &&
+        oldWidget.mode == FocusDialMode.ended) {
+      _badgeDelay?.cancel();
+      _badgeDraw.value = 0;
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _seconds?.cancel();
-    _frame.dispose();
+    _badgeDelay?.cancel();
+    _badgeDraw.dispose();
     super.dispose();
   }
 
+  double _angleMinutes(Offset local) {
+    final half = widget.dialSize / 2;
+    final dx = local.dx - half;
+    final dy = local.dy - half;
+    var a = math.atan2(dx, -dy);
+    if (a < 0) a += math.pi * 2;
+    return a / (math.pi * 2) * 60.0;
+  }
+
+  void _handleDragStart(Offset local) {
+    if (widget.mode != FocusDialMode.idle || widget.onDragMinutes == null) {
+      return;
+    }
+    final raw = _angleMinutes(local);
+    var lap = widget.settings.focusMinutes > 60 ? 1 : 0;
+    if (widget.settings.focusMinutes >= 60 && raw < 20) lap = 1;
+    _dragLap = lap;
+    _dragLastAngleMin = raw;
+    _applyAngle(raw);
+  }
+
+  void _handleDragUpdate(Offset local) {
+    if (_dragLap == null) return;
+    final raw = _angleMinutes(local);
+    var lap = _dragLap!;
+    if (_dragLastAngleMin > 45 && raw < 15) lap++;
+    if (_dragLastAngleMin < 15 && raw > 45) lap--;
+    _dragLap = lap.clamp(0, 1);
+    _dragLastAngleMin = raw;
+    _applyAngle(raw);
+  }
+
+  void _applyAngle(double raw) {
+    final lap = _dragLap ?? 0;
+    var total = lap * 60 + raw;
+    if (lap == 0 && raw > 45 && widget.settings.focusMinutes <= 10) {
+      total = 5;
+    }
+    final snapped = ((total / 5).round() * 5).clamp(
+      TodoFocusSettings.minFocusMinutes,
+      TodoFocusSettings.maxFocusMinutes,
+    );
+    widget.onDragMinutes?.call(snapped == 0 ? 5 : snapped);
+  }
+
+  void _handleDragEnd() {
+    if (_dragLap == null) return;
+    _dragLap = null;
+    widget.onDragEnd?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
     final reduce = ExpressiveMotion.reduceMotion(context);
-    final run = widget.run;
-    final isBreak = run.phase.isBreak;
-    final paused = run.paused;
+    final motion = FocusMotionSpec.of(widget.settings.motion.scheme);
+    final spDef = FocusMotionSpec.sampled(motion.def);
+    final spEf = FocusMotionSpec.sampled(motion.ef);
+    final ended = widget.mode == FocusDialMode.ended;
+    final dialSize = widget.dialSize;
+    final wrapHeight = ended ? dialSize * 0.58 : dialSize;
+    final style = widget.settings.appearance.dial;
+    final digits = widget.settings.digits;
 
-    final accent = paused
-        ? scheme.outline
-        : isBreak
-        ? scheme.tertiary
-        : scheme.primary;
-    final backdrop = paused
-        ? scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.42 : 0.62)
-        : isBreak
-        ? scheme.tertiaryContainer.withValues(alpha: isDark ? 0.28 : 0.44)
-        : scheme.primaryContainer.withValues(alpha: isDark ? 0.26 : 0.40);
-    final track = scheme.surfaceContainerHighest.withValues(
-      alpha: isDark ? 0.72 : 0.88,
-    );
-    final coreSurface = isDark
-        ? scheme.surfaceContainerLow.withValues(alpha: 0.90)
-        : scheme.surfaceContainerLowest.withValues(alpha: 0.92);
-    final coreBorder = scheme.outlineVariant.withValues(
-      alpha: isDark ? 0.22 : 0.34,
-    );
-    final targetWave = paused || reduce ? 0.0 : 1.0;
-    final targetScallop = paused
-        ? 0.014
-        : isBreak
-        ? 0.056
-        : 0.044;
+    final baseDigitFactor = switch (style) {
+      TodoFocusDialStyle.minimal => 0.27,
+      TodoFocusDialStyle.sector || TodoFocusDialStyle.liquid => 0.23,
+      _ => 0.215,
+    };
+    final hasHours = widget.digitsText.length > 5;
+    final hourScale = hasHours ? 0.78 : 1.0;
+    final fontSize = dialSize * baseDigitFactor * digits.scale * hourScale;
 
-    final clockText = TodoFocusFormat.clock(_remaining);
-    final planned = run.plannedSeconds;
-    final elapsed = run.elapsed(widget.now());
-    final percent = planned <= 0
-        ? 0
-        : ((elapsed / planned) * 100).round().clamp(0, 100);
-    final endsAt = run.endsAt;
-    final endsText = l10n.todoFocusEndsAt(
-      TodoLabels.formatTodoTime(context, endsAt.hour * 60 + endsAt.minute),
-    );
-    final elapsedMinutes = elapsed ~/ 60;
-    final duration = ExpressiveMotion.duration(
-      context,
-      ExpressiveMotion.medium,
+    final useCover =
+        !ended &&
+        TodoFocusDialStyles.usesCoverDigits(style) &&
+        widget.engine.badge < 0.5;
+
+    final Widget dialCore = SizedBox.square(
+      dimension: dialSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: <Widget>[
+          // 画布层（不裁切四周 8% 给波峰与刻度留白）
+          Positioned.fill(
+            child: CustomPaint(
+              painter: TodoFocusDialPainter(
+                engine: widget.engine,
+                colors: widget.colors,
+              ),
+            ),
+          ),
+          // 中心三层排版（完成态淡出缩小）
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: ended ? 0 : 1,
+              duration: reduce ? Duration.zero : spEf.duration,
+              curve: spEf.curve,
+              child: AnimatedScale(
+                scale: ended ? 0.7 : 1.0,
+                duration: reduce ? Duration.zero : spDef.duration,
+                curve: spDef.curve,
+                child: _DialCenterContent(
+                  dialSize: dialSize,
+                  style: style,
+                  colors: widget.colors,
+                  settings: widget.settings,
+                  paused: widget.paused,
+                  eyebrowKind: widget.eyebrowKind,
+                  eyebrowText: widget.eyebrowText,
+                  digitsText: widget.digitsText,
+                  digitsUnit: widget.digitsUnit,
+                  digitsDirection: widget.digitsDirection,
+                  fontSize: fontSize,
+                  subtitle: widget.subtitle,
+                  coverEngine: useCover ? widget.engine : null,
+                  motionCurve: spDef.curve,
+                  motionDuration: reduce ? Duration.zero : spDef.duration,
+                ),
+              ),
+            ),
+          ),
+          // 完成态描边徽章（对勾 / 闪电）
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: ended ? 1 : 0,
+              duration: reduce ? Duration.zero : spEf.duration,
+              curve: spEf.curve,
+              child: AnimatedScale(
+                scale: ended ? 1.0 : 0.3,
+                duration: reduce ? Duration.zero : spDef.duration,
+                curve: spDef.curve,
+                child: AnimatedRotation(
+                  turns: ended ? 0.0 : -25 / 360,
+                  duration: reduce ? Duration.zero : spDef.duration,
+                  curve: spDef.curve,
+                  child: SizedBox.square(
+                    dimension: dialSize * 0.34,
+                    child: CustomPaint(
+                      painter: _BadgeStrokePainter(
+                        progress: _badgeDraw,
+                        color: widget.colors.onAct,
+                        isBreak: widget.isBreakEnded,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
 
-    return SizedBox.square(
-      dimension: widget.size,
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: accent),
-        duration: duration,
-        curve: ExpressiveMotion.effects,
-        builder: (BuildContext context, Color? animatedAccent, Widget? child) {
-          final currentAccent = animatedAccent ?? accent;
-          return TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: backdrop),
-            duration: duration,
-            curve: ExpressiveMotion.effects,
-            builder:
-                (BuildContext context, Color? animatedBackdrop, Widget? inner) {
-                  return TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: targetWave),
-                    duration: duration,
-                    curve: ExpressiveMotion.effects,
-                    builder:
-                        (BuildContext context, double waveValue, Widget? c) {
-                          return TweenAnimationBuilder<double>(
-                            tween: Tween<double>(end: targetScallop),
-                            duration: duration,
-                            curve: ExpressiveMotion.effects,
-                            builder:
-                                (
-                                  BuildContext context,
-                                  double scallopValue,
-                                  Widget? center,
-                                ) => CustomPaint(
-                                  painter: TodoFocusDialPainter(
-                                    frame: _frame,
-                                    accentColor: currentAccent,
-                                    trackColor: track,
-                                    backdropColor: animatedBackdrop ?? backdrop,
-                                    backdropEchoColor: currentAccent.withValues(
-                                      alpha: isDark ? 0.12 : 0.10,
-                                    ),
-                                    backdropOutlineColor: currentAccent
-                                        .withValues(
-                                          alpha: isDark ? 0.16 : 0.12,
-                                        ),
-                                    coreSurfaceColor: coreSurface,
-                                    coreBorderColor: coreBorder,
-                                    tickActiveColor: currentAccent.withValues(
-                                      alpha: isDark ? 0.48 : 0.40,
-                                    ),
-                                    tickInactiveColor: scheme.outlineVariant
-                                        .withValues(
-                                          alpha: isDark ? 0.24 : 0.34,
-                                        ),
-                                    stopDotColor: currentAccent.withValues(
-                                      alpha: 0.55,
-                                    ),
-                                    waveIntensity: waveValue,
-                                    scallopAmplitude: scallopValue,
-                                    lobes: isBreak ? 10 : 12,
-                                    isPreview: false,
-                                  ),
-                                  child: center,
-                                ),
-                            child: c,
-                          );
-                        },
-                    child: inner,
+    final Widget interactiveDial = widget.mode == FocusDialMode.idle
+        ? MouseRegion(
+            cursor: _dragLap != null
+                ? SystemMouseCursors.grabbing
+                : SystemMouseCursors.grab,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onPanDown: (DragDownDetails d) =>
+                  _handleDragStart(d.localPosition),
+              onPanUpdate: (DragUpdateDetails d) =>
+                  _handleDragUpdate(d.localPosition),
+              onPanEnd: (_) => _handleDragEnd(),
+              onPanCancel: _handleDragEnd,
+              child: dialCore,
+            ),
+          )
+        : dialCore;
+
+    return AnimatedContainer(
+      duration: reduce ? Duration.zero : spDef.duration,
+      curve: spDef.curve,
+      width: dialSize,
+      height: wrapHeight,
+      alignment: Alignment.topCenter,
+      child: AnimatedScale(
+        scale: ended ? 0.58 : 1.0,
+        alignment: Alignment.topCenter,
+        duration: reduce ? Duration.zero : spDef.duration,
+        curve: spDef.curve,
+        child: interactiveDial,
+      ),
+    );
+  }
+}
+
+class _DialCenterContent extends StatefulWidget {
+  const _DialCenterContent({
+    required this.dialSize,
+    required this.style,
+    required this.colors,
+    required this.settings,
+    required this.paused,
+    required this.eyebrowKind,
+    required this.eyebrowText,
+    required this.digitsText,
+    required this.digitsUnit,
+    required this.digitsDirection,
+    required this.fontSize,
+    required this.subtitle,
+    required this.coverEngine,
+    required this.motionCurve,
+    required this.motionDuration,
+  });
+
+  final double dialSize;
+  final TodoFocusDialStyle style;
+  final TodoFocusColors colors;
+  final TodoFocusSettings settings;
+  final bool paused;
+  final String eyebrowKind;
+  final String eyebrowText;
+  final String digitsText;
+  final String digitsUnit;
+  final int digitsDirection;
+  final double fontSize;
+  final String subtitle;
+  final TodoFocusDialEngine? coverEngine;
+  final Curve motionCurve;
+  final Duration motionDuration;
+
+  @override
+  State<_DialCenterContent> createState() => _DialCenterContentState();
+}
+
+class _DialCenterContentState extends State<_DialCenterContent> {
+  final GlobalKey _dialCenterKey = GlobalKey();
+  final GlobalKey _digitsKey = GlobalKey();
+
+  /// 计算数字层相对表盘原点 `(0, 0)` 的偏移，用于对齐液面 / 扇面裁剪路径。
+  Offset _digitsOffsetInDial() {
+    final centerBox =
+        _dialCenterKey.currentContext?.findRenderObject() as RenderBox?;
+    final digitsBox =
+        _digitsKey.currentContext?.findRenderObject() as RenderBox?;
+    if (centerBox == null ||
+        digitsBox == null ||
+        !centerBox.hasSize ||
+        !digitsBox.hasSize) {
+      return Offset.zero;
+    }
+    return digitsBox.localToGlobal(Offset.zero, ancestor: centerBox);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final eyebrowHeight = math.max(26.0, widget.dialSize * 0.10);
+    final subHeight = math.max(24.0, widget.dialSize * 0.10);
+    final coverEngine = widget.coverEngine;
+
+    final Widget eyebrowWidget = widget.eyebrowKind == 'paused'
+        ? Container(
+            key: const ValueKey<String>('paused'),
+            height: 26,
+            padding: const EdgeInsets.only(left: 9, right: 11),
+            decoration: BoxDecoration(
+              color: widget.colors.dig.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                FaIcon(
+                  FontAwesomeIcons.pause,
+                  size: 10,
+                  color: widget.colors.dig,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  widget.eyebrowText,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: widget.colors.dig,
+                    letterSpacing: 0.25,
+                  ),
+                ),
+              ],
+            ),
+          )
+        : Text(
+            widget.eyebrowText,
+            key: ValueKey<String>(widget.eyebrowKind),
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontSize: widget.style == TodoFocusDialStyle.minimal ? 14 : 13,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+              color: widget.colors.digSoft,
+            ),
+          );
+
+    return SizedBox.expand(
+      key: _dialCenterKey,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          SizedBox(
+            height: eyebrowHeight,
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: widget.motionDuration,
+                switchInCurve: widget.motionCurve,
+                switchOutCurve: Curves.easeOutCubic,
+                transitionBuilder: (Widget child, Animation<double> anim) {
+                  return FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.25),
+                        end: Offset.zero,
+                      ).animate(anim),
+                      child: child,
+                    ),
                   );
                 },
-            child: child,
-          );
-        },
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(widget.size * 0.17),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  SizedBox(
-                    height: 26,
-                    child: Center(
-                      child: AnimatedSwitcher(
-                        duration: ExpressiveMotion.duration(
-                          context,
-                          ExpressiveMotion.fast,
-                        ),
-                        switchInCurve: ExpressiveMotion.effects,
-                        switchOutCurve: ExpressiveMotion.exit,
-                        child: paused
-                            ? _PausedBadge(
-                                key: const ValueKey<String>('paused'),
-                                label: l10n.todoFocusPaused,
-                              )
-                            : _PercentEyebrow(
-                                key: const ValueKey<String>('running'),
-                                percent: percent,
-                                dotColor: accent,
-                              ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  _ClockDigits(
-                    text: clockText,
-                    dialSize: widget.size,
-                    color: paused
-                        ? scheme.onSurface.withValues(alpha: 0.72)
-                        : scheme.onSurface,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  SizedBox(
-                    height: 24,
-                    child: Center(
-                      child: AnimatedSwitcher(
-                        duration: ExpressiveMotion.duration(
-                          context,
-                          ExpressiveMotion.fast,
-                        ),
-                        switchInCurve: ExpressiveMotion.effects,
-                        switchOutCurve: ExpressiveMotion.exit,
-                        child: paused
-                            ? (elapsedMinutes >= 1
-                                  ? Text(
-                                      l10n.todoFocusDoneBody(elapsedMinutes),
-                                      key: const ValueKey<String>('elapsed'),
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                    )
-                                  : const SizedBox.shrink(
-                                      key: ValueKey<String>('empty'),
-                                    ))
-                            : Row(
-                                key: const ValueKey<String>('ends'),
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  FaIcon(
-                                    FontAwesomeIcons.bell,
-                                    size: 11,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    endsText,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                          fontWeight: FontWeight.w500,
-                                          fontFeatures: const <FontFeature>[
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
+                child: eyebrowWidget,
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 空闲准备态的静态有机表盘预览：与 [TodoFocusDial] 共用完全一致的几何与排版，
-/// 切换预设时长时数字平滑滚动、预计结束时刻实时更新，点击开始后无缝接力。
-class TodoFocusPreviewDial extends StatelessWidget {
-  const TodoFocusPreviewDial({
-    super.key,
-    required this.minutes,
-    required this.now,
-    this.size = 264,
-  });
-
-  final int minutes;
-  final DateTime now;
-  final double size;
-
-  static final TodoFocusDialFrame _staticFrame = TodoFocusDialFrame();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    final endsAt = now.add(Duration(minutes: minutes));
-    final endsText = l10n.todoFocusEndsAt(
-      TodoLabels.formatTodoTime(context, endsAt.hour * 60 + endsAt.minute),
-    );
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: TodoFocusDialPainter(
-          frame: _staticFrame,
-          accentColor: scheme.primary,
-          trackColor: scheme.surfaceContainerHighest.withValues(
-            alpha: isDark ? 0.72 : 0.90,
-          ),
-          backdropColor: scheme.primaryContainer.withValues(
-            alpha: isDark ? 0.22 : 0.34,
-          ),
-          backdropEchoColor: scheme.primary.withValues(alpha: 0.08),
-          backdropOutlineColor: scheme.primary.withValues(
-            alpha: isDark ? 0.16 : 0.12,
-          ),
-          coreSurfaceColor: isDark
-              ? scheme.surfaceContainerLow.withValues(alpha: 0.90)
-              : scheme.surfaceContainerLowest.withValues(alpha: 0.92),
-          coreBorderColor: scheme.outlineVariant.withValues(
-            alpha: isDark ? 0.22 : 0.34,
-          ),
-          tickActiveColor: scheme.primary.withValues(
-            alpha: isDark ? 0.40 : 0.32,
-          ),
-          tickInactiveColor: scheme.outlineVariant.withValues(alpha: 0.28),
-          stopDotColor: scheme.primary,
-          waveIntensity: 0,
-          scallopAmplitude: 0.042,
-          lobes: 12,
-          isPreview: true,
-        ),
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(size * 0.17),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: widget.dialSize * 0.08),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    l10n.todoFocusReadyHint,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  _ClockDigits(
-                    text: TodoFocusFormat.clock(minutes * 60),
-                    dialSize: size,
-                    color: scheme.onSurface,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      FaIcon(
-                        FontAwesomeIcons.bell,
-                        size: 11,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        endsText,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
+              child: KeyedSubtree(
+                key: _digitsKey,
+                child: TodoFocusDigits(
+                  text: widget.digitsText,
+                  unit: widget.digitsUnit,
+                  direction: widget.digitsDirection,
+                  fontSize: widget.fontSize,
+                  weight: widget.settings.digits.weight,
+                  width: widget.settings.digits.width,
+                  color: widget.colors.dig,
+                  animMode: widget.settings.digits.anim,
+                  motionScheme: widget.settings.motion.scheme,
+                  paused: widget.paused,
+                  pausePulse: widget.settings.motion.pausePulse,
+                  coverColor: coverEngine != null
+                      ? widget.colors.digCover
+                      : null,
+                  coverClipper: coverEngine != null
+                      ? _DialCoverClipper(
+                          engine: coverEngine,
+                          dialSize: widget.dialSize,
+                          offsetProvider: _digitsOffsetInDial,
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: subHeight,
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: widget.dialSize * 0.12,
+                ),
+                child: Text(
+                  widget.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: widget.colors.digSoft,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 环心超大等宽倒计时数字：随表盘尺寸与是否含小时自适应字号，逐位弹簧滚动。
-class _ClockDigits extends StatelessWidget {
-  const _ClockDigits({
-    required this.text,
-    required this.dialSize,
-    required this.color,
-  });
-
-  final String text;
-  final double dialSize;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasHours = text.length > 5;
-    final fontSize = (dialSize * (hasHours ? 0.175 : 0.22)).clamp(38.0, 64.0);
-    final base = Theme.of(context).textTheme.displayMedium;
-    return Semantics(
-      liveRegion: false,
-      label: text,
-      child: AnimatedRollingText(
-        text,
-        style: base?.copyWith(
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -1.6,
-          height: 1.06,
-          color: color,
-          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-        ),
-      ),
-    );
-  }
-}
-
-class _PercentEyebrow extends StatelessWidget {
-  const _PercentEyebrow({
-    super.key,
-    required this.percent,
-    required this.dotColor,
-  });
-
-  final int percent;
-  final Color dotColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          '$percent%',
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PausedBadge extends StatelessWidget {
-  const _PausedBadge({super.key, required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          FaIcon(
-            FontAwesomeIcons.pause,
-            size: 9,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _DialCoverClipper extends CustomClipper<Path> {
+  _DialCoverClipper({
+    required this.engine,
+    required this.dialSize,
+    required this.offsetProvider,
+  }) : super(reclip: engine);
+
+  final TodoFocusDialEngine engine;
+  final double dialSize;
+  final Offset Function() offsetProvider;
+
+  @override
+  Path getClip(Size size) {
+    final path = engine.buildCoverPath(dialSize);
+    if (path == null) return Path();
+    final off = offsetProvider();
+    return path.shift(Offset(-off.dx, -off.dy));
+  }
+
+  @override
+  bool shouldReclip(_DialCoverClipper old) =>
+      old.engine != engine || old.dialSize != dialSize;
+}
+
+/// 完成态表盘徽章的逐段描边路径（对勾 / 闪电）。
+class _BadgeStrokePainter extends CustomPainter {
+  _BadgeStrokePainter({
+    required this.progress,
+    required this.color,
+    required this.isBreak,
+  }) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final Color color;
+  final bool isBreak;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = Curves.easeInOutCubic.transform(progress.value.clamp(0.0, 1.0));
+    if (t <= 0.001) return;
+    final sx = size.width / 24;
+    final sy = size.height / 24;
+    final full = Path();
+    if (isBreak) {
+      // 闪电路径：M13.5 3.5 L6.5 13.2 h5 l-1 7.3 7-9.7 h-5 z
+      full
+        ..moveTo(13.5 * sx, 3.5 * sy)
+        ..lineTo(6.5 * sx, 13.2 * sy)
+        ..lineTo(11.5 * sx, 13.2 * sy)
+        ..lineTo(10.5 * sx, 20.5 * sy)
+        ..lineTo(17.5 * sx, 10.8 * sy)
+        ..lineTo(12.5 * sx, 10.8 * sy)
+        ..close();
+    } else {
+      // 对勾路径：M5.5 12.5 l4.2 4.2 L18.5 7.8
+      full
+        ..moveTo(5.5 * sx, 12.5 * sy)
+        ..lineTo(9.7 * sx, 16.7 * sy)
+        ..lineTo(18.5 * sx, 7.8 * sy);
+    }
+
+    final drawn = Path();
+    for (final metric in full.computeMetrics()) {
+      drawn.addPath(metric.extractPath(0, metric.length * t), Offset.zero);
+    }
+    canvas.drawPath(
+      drawn,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 2.6 * sx
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BadgeStrokePainter old) =>
+      old.color != color || old.isBreak != isBreak;
 }

@@ -139,6 +139,32 @@ void main() {
     c.dispose();
   });
 
+  test(
+    'skipBreak starts the next focus round and setRunTodo relinks live',
+    () async {
+      final c = await container();
+      final focus = c.read(todoFocusProvider.notifier);
+      await focus.start(todoId: null, title: '');
+      expect(c.read(todoFocusProvider).run!.todoId, isNull);
+
+      await focus.setRunTodo(todoId: 't2', title: '补齐单测');
+      expect(c.read(todoFocusProvider).run!.todoId, 't2');
+      expect(gateway.focus!.title, contains('补齐单测'));
+
+      clock = start.add(const Duration(minutes: 26));
+      await focus.check();
+      await focus.startBreak();
+      expect(c.read(todoFocusProvider).run!.phase, TodoFocusPhase.shortBreak);
+
+      await focus.skipBreak();
+      final next = c.read(todoFocusProvider).run!;
+      expect(next.phase, TodoFocusPhase.focus);
+      expect(next.round, 2);
+      expect(next.todoId, 't2');
+      c.dispose();
+    },
+  );
+
   test('turning the timer off stops it without recording', () async {
     final c = await container();
     await c.read(todoFocusProvider.notifier).start(todoId: null, title: '');

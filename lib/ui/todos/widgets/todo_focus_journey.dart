@@ -1,206 +1,371 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:node_diary/l10n/app_localizations.dart';
 
-import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
+import '../../../l10n/app_localizations.dart';
 import '../models/todo_focus_run.dart';
+import '../models/todo_focus_settings.dart';
+import '../viewmodels/todo_focus_motion.dart';
+import '../viewmodels/todo_focus_palette.dart';
 
-/// 专注页顶部的阶段胶囊：图标 + 阶段文案，切换专注 / 休息时柔和补间语义底色。
+/// 专注页顶部的阶段胶囊：底色 `phC`、文字 `onPhC`、宽度随文案弹簧过渡，切换阶段时
+/// 图标与文案错位弹入。
 class TodoFocusPhasePill extends StatelessWidget {
   const TodoFocusPhasePill({
     super.key,
-    required this.phase,
-    required this.round,
-    required this.totalRounds,
-    this.paused = false,
+    required this.run,
+    required this.ended,
+    required this.longBreakEvery,
+    required this.colors,
+    required this.motionScheme,
   });
 
-  final TodoFocusPhase phase;
-  final int round;
-  final int totalRounds;
-  final bool paused;
+  final TodoFocusRun? run;
+  final TodoFocusEnded? ended;
+  final int longBreakEvery;
+  final TodoFocusColors colors;
+  final TodoFocusMotionScheme motionScheme;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isBreak = phase.isBreak;
-    final label = switch (phase) {
-      TodoFocusPhase.focus => l10n.todoFocusPhaseFocus(
-        round.clamp(1, totalRounds),
-        totalRounds,
-      ),
-      TodoFocusPhase.shortBreak => l10n.todoFocusPhaseShortBreak,
-      TodoFocusPhase.longBreak => l10n.todoFocusPhaseLongBreak,
-    };
-    final icon = switch (phase) {
-      TodoFocusPhase.focus => FontAwesomeIcons.fireFlameCurved,
-      TodoFocusPhase.shortBreak => FontAwesomeIcons.mugHot,
-      TodoFocusPhase.longBreak => FontAwesomeIcons.couch,
-    };
-    final background = paused
-        ? scheme.surfaceContainerHighest
-        : isBreak
-        ? scheme.tertiaryContainer
-        : scheme.secondaryContainer;
-    final foreground = paused
-        ? scheme.onSurfaceVariant
-        : isBreak
-        ? scheme.onTertiaryContainer
-        : scheme.onSecondaryContainer;
+    final reduce = ExpressiveMotion.reduceMotion(context);
+    final spDef = FocusMotionSpec.sampled(FocusMotionSpec.of(motionScheme).def);
+    final spEf = FocusMotionSpec.sampled(FocusMotionSpec.of(motionScheme).ef);
 
-    return AnimatedContainer(
-      duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
-      curve: ExpressiveMotion.effects,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    late final FaIconData icon;
+    late final String label;
+    final r = run;
+    final e = ended;
+    if (r != null) {
+      switch (r.phase) {
+        case TodoFocusPhase.focus:
+          icon = FontAwesomeIcons.fireFlameCurved;
+          label = l10n.todoFocusPhaseFocus(
+            r.round.clamp(1, longBreakEvery),
+            longBreakEvery,
+          );
+        case TodoFocusPhase.shortBreak:
+          icon = FontAwesomeIcons.mugHot;
+          label = l10n.todoFocusPhaseShortBreakMin(
+            (r.plannedSeconds / 60).round(),
+          );
+        case TodoFocusPhase.longBreak:
+          icon = FontAwesomeIcons.moon;
+          label = l10n.todoFocusPhaseLongBreakMin(
+            (r.plannedSeconds / 60).round(),
+          );
+      }
+    } else if (e != null) {
+      if (e.phase == TodoFocusPhase.focus) {
+        icon = FontAwesomeIcons.check;
+        label = l10n.todoFocusRoundCompleted(e.round);
+      } else {
+        icon = FontAwesomeIcons.bolt;
+        label = l10n.todoFocusBreakDoneTitle;
+      }
+    } else {
+      icon = FontAwesomeIcons.fireFlameCurved;
+      label = l10n.todoFocusReadyHint;
+    }
+
+    return Container(
+      height: 36,
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
+        color: colors.phC,
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          FaIcon(icon, size: 13, color: foreground),
-          const SizedBox(width: AppSpacing.s),
-          Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.1,
+      clipBehavior: Clip.antiAlias,
+      child: AnimatedSize(
+        duration: reduce ? ExpressiveMotion.nearInstant : spDef.duration,
+        curve: spDef.curve,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12, right: 16),
+          child: AnimatedSwitcher(
+            duration: reduce ? Duration.zero : spDef.duration,
+            switchInCurve: spDef.curve,
+            switchOutCurve: spEf.curve,
+            transitionBuilder: (Widget child, Animation<double> anim) {
+              return FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.28),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              );
+            },
+            child: Row(
+              key: ValueKey<String>(label),
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox(
+                  width: 20,
+                  child: Center(
+                    child: FaIcon(icon, size: 14, color: colors.onPhC),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onPhC,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// M3 Expressive 番茄轮次旅程条：已完成为实心圆点，进行中的当前轮弹性伸展为
-/// 30dp 胶囊，未开始为静默小点；末尾缀以一枚柔和长休标记。
-class TodoFocusRoundTrack extends StatelessWidget {
-  const TodoFocusRoundTrack({
+/// M3 Expressive 番茄轮次旅程条：交替排布专注格（10dp）与休息格（短休 6dp，末长休 8dp 空心圈），
+/// 当前进行中的格弹簧伸展为进度胶囊（专注 44dp / 休息 28dp），内部随当前阶段进度实时填充。
+class TodoFocusJourney extends StatelessWidget {
+  const TodoFocusJourney({
     super.key,
-    required this.total,
-    required this.currentRound,
-    required this.isBreak,
-    this.completedCurrent = false,
-    this.paused = false,
+    required this.every,
+    required this.doneInCycle,
+    required this.run,
+    required this.ended,
+    required this.currentProgress,
+    required this.colors,
+    required this.motionScheme,
+    this.height = 14,
   });
 
-  /// 一轮循环共几轮专注后长休。
-  final int total;
+  final int every;
+  final int doneInCycle;
+  final TodoFocusRun? run;
+  final TodoFocusEnded? ended;
 
-  /// 当前处于第几轮（1-based）。
-  final int currentRound;
-
-  /// 当前是否正处于休息阶段。
-  final bool isBreak;
-
-  /// 当前轮是否刚刚全部完成（结束态用）。
-  final bool completedCurrent;
-  final bool paused;
+  /// 当前阶段已走过的比例（0..1）。
+  final double currentProgress;
+  final TodoFocusColors colors;
+  final TodoFocusMotionScheme motionScheme;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = themeColorScheme(context);
-    final duration = ExpressiveMotion.duration(
-      context,
-      ExpressiveMotion.medium,
-    );
-    final activeIndex = (currentRound - 1).clamp(0, total - 1);
-    final doneCount = isBreak || completedCurrent
-        ? currentRound.clamp(0, total)
-        : (currentRound - 1).clamp(0, total);
-    final activeColor = paused
-        ? scheme.outline
-        : isBreak
-        ? scheme.tertiary
-        : scheme.primary;
-    final activeTrack = isBreak
-        ? scheme.tertiaryContainer
-        : scheme.primaryContainer;
+    final reduce = ExpressiveMotion.reduceMotion(context);
+    final spDef = FocusMotionSpec.sampled(FocusMotionSpec.of(motionScheme).def);
+    final r = run;
+    final e = ended;
+    final currentRound = r != null
+        ? r.round
+        : e != null
+        ? e.round
+        : (doneInCycle >= every ? 1 : doneInCycle + 1);
+
+    final nodes = <Widget>[];
+    for (var i = 1; i <= every; i++) {
+      if (i > 1) nodes.add(const SizedBox(width: 6));
+      final fCur = r != null && !r.phase.isBreak && r.round == i;
+      final fDone = i <= doneInCycle;
+      nodes.add(
+        _JourneyDot(
+          kind: _DotKind.focus,
+          current: fCur,
+          done: fDone,
+          progress: fCur ? currentProgress : 0,
+          colors: colors,
+          duration: reduce ? Duration.zero : spDef.duration,
+          curve: spDef.curve,
+        ),
+      );
+
+      nodes.add(const SizedBox(width: 6));
+      final isLong = i == every;
+      final bCur = r != null && r.phase.isBreak && doneInCycle == i;
+      final bDone =
+          i < doneInCycle ||
+          (r != null && !r.phase.isBreak && i < r.round) ||
+          (e != null && e.phase.isBreak && doneInCycle == i) ||
+          (r == null && e == null && i < currentRound);
+      nodes.add(
+        _JourneyDot(
+          kind: isLong ? _DotKind.longBreak : _DotKind.shortBreak,
+          current: bCur,
+          done: bDone,
+          progress: bCur ? currentProgress : 0,
+          colors: colors,
+          duration: reduce ? Duration.zero : spDef.duration,
+          curve: spDef.curve,
+        ),
+      );
+    }
 
     return ExcludeSemantics(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (var i = 0; i < total; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: 6),
-            _RoundNode(
-              duration: duration,
-              isActive: !isBreak && !completedCurrent && i == activeIndex,
-              isDone: i < doneCount,
-              activeColor: activeColor,
-              activeTrack: activeTrack,
-              idleColor: scheme.outlineVariant.withValues(alpha: 0.65),
-            ),
-          ],
-          const SizedBox(width: 8),
-          AnimatedContainer(
-            duration: duration,
-            curve: ExpressiveMotion.effects,
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: isBreak
-                  ? scheme.tertiaryContainer
-                  : scheme.surfaceContainerHighest.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: FaIcon(
-              FontAwesomeIcons.mugHot,
-              size: 10,
-              color: isBreak
-                  ? scheme.onTertiaryContainer
-                  : scheme.onSurfaceVariant.withValues(alpha: 0.75),
-            ),
-          ),
-        ],
+      child: SizedBox(
+        height: height,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: nodes,
+        ),
       ),
     );
   }
-
-  static ColorScheme themeColorScheme(BuildContext context) =>
-      Theme.of(context).colorScheme;
 }
 
-class _RoundNode extends StatelessWidget {
-  const _RoundNode({
+enum _DotKind { focus, shortBreak, longBreak }
+
+class _JourneyDot extends StatelessWidget {
+  const _JourneyDot({
+    required this.kind,
+    required this.current,
+    required this.done,
+    required this.progress,
+    required this.colors,
     required this.duration,
-    required this.isActive,
-    required this.isDone,
-    required this.activeColor,
-    required this.activeTrack,
-    required this.idleColor,
+    required this.curve,
   });
 
+  final _DotKind kind;
+  final bool current;
+  final bool done;
+  final double progress;
+  final TodoFocusColors colors;
   final Duration duration;
-  final bool isActive;
-  final bool isDone;
-  final Color activeColor;
-  final Color activeTrack;
-  final Color idleColor;
+  final Curve curve;
 
   @override
   Widget build(BuildContext context) {
-    final width = isActive ? 28.0 : (isDone ? 10.0 : 8.0);
-    final height = isActive ? 10.0 : (isDone ? 10.0 : 8.0);
-    final color = isActive
-        ? activeColor
-        : isDone
-        ? activeColor.withValues(alpha: 0.85)
-        : idleColor;
+    final double w;
+    final double h;
+    if (current) {
+      w = kind == _DotKind.focus ? 44 : 28;
+      h = kind == _DotKind.focus ? 10 : 8;
+    } else {
+      switch (kind) {
+        case _DotKind.focus:
+          w = 10;
+          h = 10;
+        case _DotKind.shortBreak:
+          w = 6;
+          h = 6;
+        case _DotKind.longBreak:
+          w = 8;
+          h = 8;
+      }
+    }
+
+    final Color bg;
+    Border? border;
+    if (current) {
+      bg = colors.phC;
+      border = Border.all(color: colors.ph.withValues(alpha: 0.30), width: 1.5);
+    } else if (done) {
+      bg = colors.ph;
+    } else if (kind == _DotKind.longBreak) {
+      bg = Colors.transparent;
+      border = Border.all(color: colors.outlineV, width: 2);
+    } else {
+      bg = colors.outlineV;
+    }
+
+    final fillWidth = current ? 8 + (w - 8) * progress.clamp(0.0, 1.0) : 0.0;
+
     return AnimatedContainer(
       duration: duration,
-      curve: ExpressiveMotion.spatial,
-      width: width,
-      height: height,
+      curve: curve,
+      width: w,
+      height: h,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
-        border: isActive ? Border.all(color: activeTrack, width: 1.5) : null,
+        color: bg,
+        borderRadius: BorderRadius.circular(h / 2),
+        border: border,
+      ),
+      child: current
+          ? Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                width: fillWidth,
+                height: h,
+                decoration: BoxDecoration(
+                  color: colors.ph,
+                  borderRadius: BorderRadius.circular(h / 2),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+/// 节奏概览卡与自定义面板节奏页共用的迷你轮次旅程预览条。
+class TodoFocusMiniJourney extends StatelessWidget {
+  const TodoFocusMiniJourney({
+    super.key,
+    required this.every,
+    required this.colors,
+    this.completedBeforeRound,
+    this.centered = false,
+  });
+
+  final int every;
+  final TodoFocusColors colors;
+
+  /// 若提供（1-based 当前轮），之前已完成的轮次高亮、之后柔和变淡；为 null 时全亮预览。
+  final int? completedBeforeRound;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <Widget>[];
+    for (var i = 1; i <= every; i++) {
+      if (i > 1) items.add(const SizedBox(width: 4));
+      final dim = completedBeforeRound != null && i >= completedBeforeRound!;
+      items.add(
+        Container(
+          width: 14,
+          height: 6,
+          decoration: BoxDecoration(
+            color: colors.ph.withValues(alpha: dim ? 0.30 : 0.85),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      );
+      items.add(const SizedBox(width: 4));
+      if (i == every) {
+        items.add(
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: colors.scheme.outline, width: 1.5),
+            ),
+          ),
+        );
+      } else {
+        items.add(
+          Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              color: colors.outlineV,
+              shape: BoxShape.circle,
+            ),
+          ),
+        );
+      }
+    }
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisAlignment: centered
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
+        children: items,
       ),
     );
   }

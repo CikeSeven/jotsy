@@ -89,6 +89,7 @@ class EngineLanSyncUiController implements LanSyncUiController {
   LanSyncService? _service;
   StreamSubscription<LanSyncEngineEvent>? _engineEvents;
   bool _disposed = false;
+  Future<void>? _disposing;
   bool _foreground;
   int _attachments = 0;
 
@@ -294,14 +295,21 @@ class EngineLanSyncUiController implements LanSyncUiController {
   Future<void> forgetPeer(String peerId) =>
       _run('forgetPeer', (s) => s.forgetPeer(peerId));
 
-  /// 关闭引擎、释放通知器与事件流（provider 销毁时）。启动还没完成时由
-  /// [_boot] 在完成后关闭引擎。
-  Future<void> dispose() async {
-    if (_disposed) return;
+  /// 关闭引擎、释放通知器与事件流（provider 销毁时）。
+  ///
+  /// 幂等且可重复 await：启动途中被释放时等待 [_ready] 结束（[_boot] 看到
+  /// [_disposed] 后会立即关闭刚建好的引擎），确保返回后不再读写状态目录或库。
+  Future<void> dispose() => _disposing ??= _dispose();
+
+  Future<void> _dispose() async {
     _disposed = true;
     final service = _service;
     _service = null;
-    if (service != null) await _close(service);
+    if (service != null) {
+      await _close(service);
+    } else {
+      await _ready;
+    }
     _state.dispose();
     _qr.dispose();
     await _events.close();

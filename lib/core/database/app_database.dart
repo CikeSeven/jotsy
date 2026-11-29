@@ -160,6 +160,15 @@ class AppDatabase extends _$AppDatabase
   @visibleForTesting
   AppDatabase.forTesting(super.executor);
 
+  Future<void>? _closing;
+
+  /// 幂等关闭连接并复用同一次关闭 Future：
+  /// `appDatabaseProvider` 在旧 `ProviderScope` 卸载时会触发 `close()`，桌面端
+  /// 数据迁移收尾阶段也会显式 `await db.close()` 等待后台 isolate 释放 SQLite
+  /// 文件锁；共享同一个 Future 可避免重复关闭竞态或提前返回。
+  @override
+  Future<void> close() => _closing ??= super.close();
+
   /// 新的业务唯一 id（UUID v4），与日记、纪念日、草稿、模板、日记本、留言写库时生成的
   /// 同一种。
   /// 供数据库之外需要先定好 id 的场合使用（如旧备份里的单份草稿转为草稿行）。

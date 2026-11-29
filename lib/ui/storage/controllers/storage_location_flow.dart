@@ -266,9 +266,15 @@ class StorageLocationFlow {
     final host = _ref.read(appDataRelocationHostProvider);
     final migrator = _ref.read(storageLocationMigratorProvider);
     final settings = await _ref.read(settingsServiceProvider.future);
+    if (!context.mounted) return;
     final themeMode = settings.themeModeNotifier.value;
     final locale = settings.localeNotifier.value;
     final seedColor = settings.themeSeedColorNotifier.value;
+    // 在卸载旧 ProviderScope 前取出待收尾句柄；容器卸载后不能再经 `_ref` 读取。
+    final lanSync = _ref.read(lanSyncControllerProvider);
+    final cleanupService = _ref.read(diaryMediaCleanupServiceProvider);
+    final cloudBackup = _ref.read(cloudBackupServiceProvider).asData?.value;
+    final database = _ref.read(appDatabaseProvider);
 
     _host.setBusy(true, l10n.storageLocationPreparing);
     try {
@@ -291,37 +297,7 @@ class StorageLocationFlow {
         }
         return;
       }
-
-      // 停稳局域网同步、媒体回收、网盘备份与串行归档队列，再关 SQLite 句柄。
-      final lanSync = _ref.read(lanSyncControllerProvider);
-      if (lanSync is EngineLanSyncUiController) {
-        await lanSync.dispose();
-      }
-      _ref.read(diaryMediaCleanupServiceProvider).dispose();
-      await DiaryMediaCleanupService.whenSweepsIdle();
-      final cloudBackup = _ref.read(cloudBackupServiceProvider).asData?.value;
-      if (cloudBackup != null) {
-        await cloudBackup.waitForIdle();
-      }
-
-      final acquired = await ManagedMediaWriteGate.exclusive(
-        () => DataArchiveService.runSerialized(() async {
-          final db = _ref.read(appDatabaseProvider);
-          try {
-            await db.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
-          } catch (_) {
-            // WAL 未启用或库尚未打开时忽略。
-          }
-          await db.close();
-          return true;
-        }),
-        timeout: const Duration(seconds: 8),
-      ).catchError((Object _) => false);
-
-      if (!acquired) {
-        _ref
-          ..invalidate(lanSyncControllerProvider)
-          ..invalidate(diaryMediaCleanupServiceProvider);
+      if (ManagedMediaWriteGate.hasWriters) {
         if (context.mounted) {
           _host.showSnack(
             storageBusyMessage(l10n, StorageBusyReason.mediaWrites),
@@ -330,7 +306,20 @@ class StorageLocationFlow {
         return;
       }
 
-      Future<AppDataMigrationResult> runTask(
+      // 先尽力把 WAL 刷回主库（不关闭流查询，不会被 Riverpod 3 暂停的底层路由
+      // 订阅阻塞）。真正的 `database.close()` 与 `lanSync.dispose()` 必须在旧
+      // `ProviderScope` 卸载后再等待：
+      // 1. Riverpod 3 会因 TickerMode 自动暂停被遮挡路由的 Drift StreamProvider
+      //    订阅，未卸载前调用 `db.close()` 会让 `QueryStream.close()` 永久死锁；
+      // 2. 底层设置页仍挂载监听 `lanSync.state` 的 `ValueListenableBuilder`，
+      //    未卸载前销毁控制器会触发已释放 `ValueNotifier` 异常。
+      try {
+        await database.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+      } catch (_) {
+        // WAL 未启用或库尚未打开时忽略。
+      }
+
+      Future<AppDataMigrationResult> runMigration(
         void Function(AppDataMigrationProgress) onProgress,
       ) {
         if (switchExisting) {
@@ -351,6 +340,30 @@ class StorageLocationFlow {
         );
       }
 
+      // 卸载旧容器后在 `ManagedMediaWriteGate.exclusive` 外先停稳局域网同步、
+      // 媒体回收与网盘备份（避免进行中的同步会话反过来等待独占闸门造成死锁），
+      // 再持独占闸门与归档串行队列等待 `database.close()` 彻底释放 SQLite 文件锁
+      // 并完成迁移。
+      Future<AppDataMigrationResult> runTask(
+        void Function(AppDataMigrationProgress) onProgress,
+      ) async {
+        if (lanSync is EngineLanSyncUiController) {
+          await lanSync.dispose();
+        }
+        cleanupService.dispose();
+        await DiaryMediaCleanupService.whenSweepsIdle();
+        if (cloudBackup != null) {
+          await cloudBackup.waitForIdle();
+        }
+        return ManagedMediaWriteGate.exclusive(
+          () => DataArchiveService.runSerialized(() async {
+            await database.close();
+            return runMigration(onProgress);
+          }),
+          timeout: const Duration(seconds: 8),
+        );
+      }
+
       if (host != null) {
         await host.relocate(
           themeMode: themeMode,
@@ -367,11 +380,24 @@ class StorageLocationFlow {
                 ? l10n.storageLocationSwitchedNotice(result.targetRoot.path)
                 : l10n.storageLocationMigratedNotice(result.targetRoot.path);
           },
-          failureNotice: (l10n, error) =>
-              l10n.storageLocationMigrationFailed(error.toString()),
+          failureNotice: (l10n, error) {
+            if (error is ManagedMediaWritesPending) {
+              return storageBusyMessage(l10n, StorageBusyReason.mediaWrites);
+            }
+            return l10n.storageLocationMigrationFailed(error.toString());
+          },
         );
       } else {
-        await runTask((_) {});
+        try {
+          await runTask((_) {});
+        } on ManagedMediaWritesPending {
+          if (context.mounted) {
+            _host.showSnack(
+              storageBusyMessage(l10n, StorageBusyReason.mediaWrites),
+            );
+          }
+          return;
+        }
         if (context.mounted) {
           refreshStorageViews(_ref);
           _host.showSnack(

@@ -9,8 +9,8 @@ import 'floating_island.dart';
 ///
 /// 变形：会随状态出现 / 消失的按钮包一层 [FloatingIslandSlot]，它沿横向展开
 /// 或收起并淡入淡出，胶囊宽度随之一起变化；其余按钮原地不动、不重建。看起来
-/// 是同一颗岛原地长成新的样子，而不是换了一颗（编辑页：[分享 · 切换 · 更多] ⇄
-/// [切换 · 更多]）。
+/// 是同一颗岛原地长成新的样子，而不是换了一颗（例如设置项动态切换按钮
+/// 显隐时）。
 class FloatingActionIsland extends StatelessWidget {
   const FloatingActionIsland({super.key, required this.children});
 

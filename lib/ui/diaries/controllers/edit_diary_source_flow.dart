@@ -5,6 +5,7 @@ part of 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 /// 源码模式下的解析缓存：避免防抖期间多次读取 JSON / 纯文本重复解析整篇文档。
 typedef _DiarySourceSnapshot = ({
   String text,
+  bool defaultMediaThumbnail,
   Map<String, Object?> document,
   String json,
   String plainText,
@@ -17,7 +18,7 @@ typedef _DiarySourceSnapshot = ({
 /// 输入：当前正文块文档（`DiaryEditorController`）与用户在源码输入框里的文字；
 /// 输出：顶栏切换按钮、源码编辑器组件与同步后的持久化快照；
 /// 副作用：切换时管理焦点与面板冲突，编辑源码时排程草稿/自动保存或更新手动保存
-/// 未保存状态，切回富文本时写入正文事务。
+/// 未保存状态，切回富文本或同步媒体/灵感前以独立可撤销事务写入正文。
 extension _EditDiarySourceFlow on _EditDiaryPageState {
   /// 当前正文是否有可见内容（供草稿非空校验、模板套用与 AI 标题按钮共用）。
   bool get _hasBodyContent {
@@ -32,13 +33,19 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
   /// 计算（或命中缓存）当前源码对应的块文档、存储 JSON 与纯文本镜像。
   _DiarySourceSnapshot _resolveSourceSnapshot() {
     final text = _sourceController.text;
+    final defaultThumb = _contentController.defaultMediaThumbnail;
     final cached = _sourceSnapshotCache;
-    if (cached != null && cached.text == text) return cached;
+    if (cached != null &&
+        cached.text == text &&
+        cached.defaultMediaThumbnail == defaultThumb) {
+      return cached;
+    }
     final session = _sourceSession;
     if (session == null) {
       final doc = _contentController.document.toJson();
       final snapshot = (
         text: text,
+        defaultMediaThumbnail: defaultThumb,
         document: doc,
         json: _contentController.contentJson,
         plainText: _contentController.plainText,
@@ -47,10 +54,11 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       _sourceSnapshotCache = snapshot;
       return snapshot;
     }
-    final applied = session.apply(text);
+    final applied = session.apply(text, defaultMediaThumbnail: defaultThumb);
     final snapshot = applied.changed
         ? (
             text: text,
+            defaultMediaThumbnail: defaultThumb,
             document: applied.document,
             json: encodeDiaryBlocks(applied.document),
             plainText: diaryBlocksPlainText(applied.document),
@@ -58,6 +66,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
           )
         : (
             text: text,
+            defaultMediaThumbnail: defaultThumb,
             document: applied.document,
             json: _contentController.contentJson,
             plainText: _contentController.plainText,
@@ -77,6 +86,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
   void _toggleSourceMode() {
     if (_saving ||
         _recordingPanelOpen ||
+        _sourceImportLocked ||
         _mediaImportController.isBusy ||
         _mindMapSession != null) {
       return;
@@ -131,7 +141,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
   void _exitSourceMode({bool restoreFocus = true}) {
     if (!_sourceMode) return;
     final hadSourceFocus = _sourceFocusNode.hasFocus;
-    _commitSourceToEditor(recordUndo: true);
+    _commitSourceToEditor();
     setState(() {
       _sourceMode = false;
       _sourceSession = null;
@@ -144,16 +154,27 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     }
   }
 
-  /// 将当前源码修改同步写回 [_contentController]（无改动时跳过，保留原撤销栈）。
-  void _commitSourceToEditor({bool recordUndo = true}) {
+  /// 将当前源码修改以独立可撤销事务写回 [_contentController]（无改动时跳过，
+  /// 保留原撤销栈）。
+  ///
+  /// 始终记录撤销：若以 `recordUndo: false` 整篇替换，历史富文本撤销项仍指向
+  /// 替换前的旧块路径，后续继续撤销会写错段落。若写回后仍停留在源码模式
+  /// （如媒体导入或 AI 灵感插入前预提交），同步推进 [_sourceSession] 基线，
+  /// 避免稍后切回富文本时重复压入同一份撤销记录。
+  void _commitSourceToEditor() {
     if (!_sourceMode || _sourceSession == null) return;
     final snapshot = _resolveSourceSnapshot();
     if (!snapshot.changed) return;
     _contentController.replaceDocument(
       snapshot.document,
-      recordUndo: recordUndo,
+      recordUndo: true,
       updateSelection: true,
     );
+    _sourceSession = DiaryMarkdownSourceSession.fromDocument(
+      snapshot.document,
+      context.l10n,
+    );
+    _sourceSnapshotCache = null;
   }
 
   /// 当 [_contentController] 在外部发生更新（如重载、套用模板、插入媒体/灵感）
@@ -200,7 +221,10 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
   Widget _buildSourceModeToggleButton() {
     final l10n = context.l10n;
     final busy =
-        _saving || _recordingPanelOpen || _mediaImportController.isBusy;
+        _saving ||
+        _recordingPanelOpen ||
+        _sourceImportLocked ||
+        _mediaImportController.isBusy;
     final active = _sourceMode;
     return IconButton(
       tooltip: active
@@ -241,7 +265,8 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       placeholder: context.l10n.autoT0133,
       bottomCover: _editorBottomCover(),
       bodyColor: bodyColor,
-      readOnly: contentLocked,
+      readOnly:
+          contentLocked || _sourceImportLocked || _mediaImportController.isBusy,
     );
   }
 }

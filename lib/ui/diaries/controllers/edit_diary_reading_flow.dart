@@ -459,26 +459,13 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     );
   }
 
-  /// 右侧动作胶囊。平时是 [分享 · 切换 · 更多]；编辑标题、正文或处于 Markdown
-  /// 源码模式时分享收起，原地变形为 [切换 · 更多]（“切换”在富文本与 Markdown
-  /// 源码之间切换，“更多”始终在最右侧，与预览页一致）。手动保存时在“更多”之前
-  /// 保留“保存”图标，为 [分享 · 切换 · 保存 · 更多] ⇄ [切换 · 保存 · 更多]。
+  /// 右侧动作胶囊：固定为 [切换 · 更多]（“切换”在富文本与 Markdown 源码之间
+  /// 切换，“更多”始终在最右侧，不放分享图标——从预览页进入时返回即可分享，
+  /// “打开日记时直接编辑”时分享在“更多”菜单里）。手动保存时在“更多”之前保留
+  /// “保存”图标，为 [切换 · 保存 · 更多]。
   Widget _buildReadingIsland(_ReadingFrame frame) {
-    final l10n = context.l10n;
-    final editing =
-        _titleFocusNode.hasFocus ||
-        _contentFocusNode.hasFocus ||
-        _sourceFocusNode.hasFocus;
     return FloatingActionIsland(
       children: <Widget>[
-        FloatingIslandSlot(
-          visible: !editing && !_sourceMode,
-          child: IconButton(
-            tooltip: l10n.previewShare,
-            onPressed: () => unawaited(_shareFromReading()),
-            icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
-          ),
-        ),
         _buildSourceModeToggleButton(),
         if (_controller.manualEditSave) _buildReadingSaveButton(),
         DiaryMoreMenuIslandButton(items: _readingMoreItems(frame)),

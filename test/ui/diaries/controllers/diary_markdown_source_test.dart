@@ -305,6 +305,185 @@ void main() {
       final result = session.apply('1. First\n9. Second');
       expect(result.changed, isFalse);
     });
+
+    test('unclosed code fence stops before existing media placeholders', () {
+      final doc = sampleRichDocument();
+      final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+
+      // 在已有图片与音频之前刚敲下未闭合的代码围栏。
+      final edited = '```dart\nfinal draft = 1;\n${session.initialText}';
+      final result = session.apply(edited);
+      expect(result.changed, isTrue);
+
+      final children = diaryBlockChildren(diaryBlocksRoot(result.document)!);
+      expect(children.first[kDiaryBlockTypeKey], kDiaryBlockCode);
+      expect(diaryBlockText(children.first), contains('final draft = 1;'));
+      expect(diaryBlockText(children.first), isNot(contains('[Photo 1]')));
+
+      // 原图片块与原音频块均被保留，没有被未闭合围栏吞成纯文本。
+      final images = children
+          .where((node) => node[kDiaryBlockTypeKey] == kDiaryBlockImage)
+          .toList();
+      final audios = children
+          .where((node) => node[kDiaryBlockTypeKey] == kDiaryBlockAudio)
+          .toList();
+      expect(images, hasLength(1));
+      expect(
+        diaryBlockData(images.single)[kDiaryBlockUrlKey],
+        '/managed/media/photo_1.jpg',
+      );
+      expect(audios, hasLength(1));
+      expect(diaryBlockData(audios.single)['path'], '/managed/audio/clip.m4a');
+    });
+
+    test(
+      'assigns distinct placeholders to two image blocks sharing a path',
+      () {
+        final doc = <String, Object?>{
+          kDiaryBlocksDocumentKey: <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockPage,
+            kDiaryBlockChildrenKey: <Map<String, Object?>>[
+              <String, Object?>{
+                kDiaryBlockTypeKey: kDiaryBlockImage,
+                kDiaryBlockDataKey: <String, Object?>{
+                  kDiaryBlockUrlKey: '/managed/media/same.jpg',
+                  'width': 123,
+                },
+              },
+              <String, Object?>{
+                kDiaryBlockTypeKey: kDiaryBlockImage,
+                kDiaryBlockDataKey: <String, Object?>{
+                  kDiaryBlockUrlKey: '/managed/media/same.jpg',
+                  'width': 456,
+                },
+              },
+            ],
+          },
+        };
+        final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+        expect(session.initialText, '[Photo 1]\n[Photo 2]');
+
+        // 把第一条移到末尾：宽 456 的块在前、宽 123 的块在后。
+        final swapped = session.apply('[Photo 2]\n[Photo 1]');
+        expect(swapped.changed, isTrue);
+        final children = diaryBlockChildren(diaryBlocksRoot(swapped.document)!);
+        expect(children, hasLength(2));
+        expect(diaryBlockData(children[0])['width'], 456);
+        expect(diaryBlockData(children[1])['width'], 123);
+      },
+    );
+
+    test('retains extra body cells beyond header column count', () {
+      final empty = diaryBlocksFromPlainText('');
+      final session = DiaryMarkdownSourceSession.fromDocument(empty, l10nEn);
+
+      final result = session.apply('| Header |\n| --- |\n| Left | Right |');
+      expect(result.changed, isTrue);
+
+      // 异常表格经 normalizeDiaryTable 展开为段落，所有单元格文字完整保留。
+      final children = diaryBlockChildren(diaryBlocksRoot(result.document)!);
+      expect(
+        children.any((node) => node[kDiaryBlockTypeKey] == kDiaryBlockTable),
+        isFalse,
+      );
+      final plain = diaryBlocksPlainText(result.document);
+      expect(plain, contains('Header'));
+      expect(plain, contains('Left'));
+      expect(plain, contains('Right'));
+    });
+
+    test('preserves raw image syntax inside table cells', () {
+      final empty = diaryBlocksFromPlainText('');
+      final session = DiaryMarkdownSourceSession.fromDocument(empty, l10nEn);
+
+      final result = session.apply(
+        '| Name | Preview |\n'
+        '| --- | --- |\n'
+        '| A | ![alt](file.jpg) and `![code](x.png)` |',
+      );
+      expect(result.changed, isTrue);
+
+      final children = diaryBlockChildren(diaryBlocksRoot(result.document)!);
+      expect(children.single[kDiaryBlockTypeKey], kDiaryBlockTable);
+      final plain = diaryBlocksPlainText(result.document);
+      expect(plain, contains('![alt](file.jpg)'));
+      expect(plain, contains('![code](x.png)'));
+    });
+
+    test(
+      'keeps CRLF code blocks untouched when unedited or edited elsewhere',
+      () {
+        final doc = <String, Object?>{
+          kDiaryBlocksDocumentKey: <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockPage,
+            kDiaryBlockChildrenKey: <Map<String, Object?>>[
+              <String, Object?>{
+                kDiaryBlockTypeKey: kDiaryBlockParagraph,
+                kDiaryBlockDataKey: <String, Object?>{
+                  kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                    <String, Object?>{'insert': 'Intro'},
+                  ],
+                },
+              },
+              <String, Object?>{
+                kDiaryBlockTypeKey: kDiaryBlockCode,
+                kDiaryBlockDataKey: <String, Object?>{
+                  kDiaryBlockLanguageKey: 'dart',
+                  kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                    <String, Object?>{'insert': 'line1\r\nline2'},
+                  ],
+                },
+              },
+            ],
+          },
+        };
+        final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+        expect(session.initialText, isNot(contains('\r')));
+
+        // 直接往返必须零写回。
+        final untouched = session.apply(session.initialText);
+        expect(untouched.changed, isFalse);
+        expect(identical(untouched.document, doc), isTrue);
+
+        // 只改另一段文字时，未改动的代码块仍保留原 CRLF。
+        final otherEdited = session.apply(
+          session.initialText.replaceFirst('Intro', 'Updated intro'),
+        );
+        expect(otherEdited.changed, isTrue);
+        final children = diaryBlockChildren(
+          diaryBlocksRoot(otherEdited.document)!,
+        );
+        expect(diaryBlockText(children[1]), 'line1\r\nline2');
+      },
+    );
+
+    test('applies defaultMediaThumbnail only to newly added remote images', () {
+      final doc = <String, Object?>{
+        kDiaryBlocksDocumentKey: <String, Object?>{
+          kDiaryBlockTypeKey: kDiaryBlockPage,
+          kDiaryBlockChildrenKey: <Map<String, Object?>>[
+            <String, Object?>{
+              kDiaryBlockTypeKey: kDiaryBlockImage,
+              kDiaryBlockDataKey: <String, Object?>{
+                kDiaryBlockUrlKey: '/managed/media/existing.jpg',
+              },
+            },
+          ],
+        },
+      };
+      final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+      const edited = '[Photo 1]\n![remote](https://example.com/new.png)';
+
+      final thumbOn = session.apply(edited, defaultMediaThumbnail: true);
+      final onNodes = diaryBlockChildren(diaryBlocksRoot(thumbOn.document)!);
+      // 已有图片保留原状态（非小图）；新写远程图片按设置设为小图。
+      expect(diaryBlockData(onNodes[0])[kDiaryImageThumbnailKey], isNull);
+      expect(diaryBlockData(onNodes[1])[kDiaryImageThumbnailKey], isTrue);
+
+      final thumbOff = session.apply(edited, defaultMediaThumbnail: false);
+      final offNodes = diaryBlockChildren(diaryBlocksRoot(thumbOff.document)!);
+      expect(diaryBlockData(offNodes[1])[kDiaryImageThumbnailKey], isNull);
+    });
   });
 
   group('DiaryEditorController.replaceDocument', () {

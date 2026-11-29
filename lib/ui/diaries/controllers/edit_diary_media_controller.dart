@@ -39,27 +39,70 @@ extension EditDiaryMediaFlow on EditDiaryController {
     await _reportMediaOutcome(outcome);
   }
 
+  /// 在源码模式下包裹一次可能多批提交的媒体导入（桌面拖放 / 当天照片）：
+  /// - 开始前移出源码焦点并锁死源码输入框（覆盖批间空隙，避免等待复制期间的
+  ///   键盘输入在刷新时被冲掉），并把已有源码改动以独立可撤销事务同步到正文；
+  /// - 结束后按 `controller.revision` 是否变化刷新源码：只要有任意一批已提交
+  ///   （哪怕后续批次失败），立即把新媒体标记同步回源码，避免下次保存覆盖。
+  Future<T> _runWithSourceSync<T>(
+    Future<T> Function(editor.DiaryEditorController controller) action,
+  ) async {
+    final controller = _state._contentController;
+    final wasSourceMode = _state._sourceMode;
+    final hadSourceFocus = wasSourceMode && _state._sourceFocusNode.hasFocus;
+    if (wasSourceMode) {
+      _state._sourceFocusNode.unfocus();
+      _state.setState(() => _state._sourceImportLocked = true);
+      _state._commitSourceToEditor();
+    }
+    final revisionBefore = controller.revision;
+    try {
+      return await action(controller);
+    } finally {
+      if (_state.mounted &&
+          _state._sourceMode &&
+          identical(_state._contentController, controller) &&
+          controller.revision != revisionBefore) {
+        _state._refreshSourceFromEditor();
+      }
+      if (_state.mounted && _state._sourceImportLocked) {
+        _state.setState(() => _state._sourceImportLocked = false);
+      }
+      if (hadSourceFocus && _state.mounted && _state._sourceMode) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_state.mounted &&
+              _state._sourceMode &&
+              !_state._sourceImportLocked) {
+            _state._sourceFocusNode.requestFocus();
+          }
+        });
+      }
+    }
+  }
+
   /// 桌面上把文件拖进正文：插在光标处（没有选区时接在正文末尾），与工具栏
   /// 选文件同一条链路与同样的失败提示（见
   /// [DiaryMediaImportController.insertFiles]）。保存中、录音面板开着或已有
   /// 导入在进行时忽略。
   Future<void> insertDroppedFiles(List<String> paths) async {
-    if (paths.isEmpty || _state._saving || _state._recordingPanelOpen) return;
-    if (_state._sourceMode) _state._commitSourceToEditor(recordUndo: false);
-    final controller = _state._contentController;
-    final route = ModalRoute.of(_state.context);
-    final outcome = await _state._mediaImportController.insertFiles(
-      controller: controller,
-      paths: paths,
-      isCurrent: () =>
-          _state.mounted &&
-          identical(_state._contentController, controller) &&
-          !_state._saving &&
-          (route?.isCurrent ?? true),
-    );
-    if (outcome == DiaryMediaImportOutcome.inserted && _state._sourceMode) {
-      _state._refreshSourceFromEditor();
+    if (paths.isEmpty ||
+        _state._saving ||
+        _state._recordingPanelOpen ||
+        _state._sourceImportLocked) {
+      return;
     }
+    final route = ModalRoute.of(_state.context);
+    final outcome = await _runWithSourceSync(
+      (controller) => _state._mediaImportController.insertFiles(
+        controller: controller,
+        paths: paths,
+        isCurrent: () =>
+            _state.mounted &&
+            identical(_state._contentController, controller) &&
+            !_state._saving &&
+            (route?.isCurrent ?? true),
+      ),
+    );
     await _reportMediaOutcome(outcome);
   }
 
@@ -99,13 +142,15 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
   /// 条目跳过并提示；成功插入的在提示条里标为“已插入”。无论成败都释放
   /// 插件为读取原文件生成的缓存副本。
   Future<void> insertDayPhotos() async {
-    if (_state._saving || _state._recordingPanelOpen) return;
+    if (_state._saving ||
+        _state._recordingPanelOpen ||
+        _state._sourceImportLocked) {
+      return;
+    }
     final dayPhotos = _state._dayPhotos;
     final photos = dayPhotos.selectedPhotos;
     if (photos.isEmpty) return;
-    if (_state._sourceMode) _state._commitSourceToEditor(recordUndo: false);
     final library = dayPhotos.library;
-    final controller = _state._contentController;
     final route = ModalRoute.of(_state.context);
     final runs = <(DiaryMediaKind, List<DayPhoto>)>[];
     for (final photo in photos) {
@@ -117,54 +162,52 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
       }
     }
     final missing = <DayPhoto>{};
-    var anyInserted = false;
-    var outcome = DiaryMediaImportOutcome.cancelled;
-    try {
-      for (final (kind, run) in runs) {
-        final runMissing = <DayPhoto>{};
-        outcome = await _state._mediaImportController.pickAndInsert(
-          controller: controller,
-          kind: kind,
-          isCurrent: () =>
-              _state.mounted &&
-              identical(_state._contentController, controller) &&
-              !_state._saving &&
-              (route?.isCurrent ?? true),
-          picker: (_) async {
-            final files = <PlatformFile>[];
-            for (final photo in run) {
-              final file = await library.fileOf(photo);
-              if (file == null) {
-                runMissing.add(photo);
-              } else {
-                files.add(file);
+    final outcome = await _runWithSourceSync((controller) async {
+      var lastOutcome = DiaryMediaImportOutcome.cancelled;
+      try {
+        for (final (kind, run) in runs) {
+          final runMissing = <DayPhoto>{};
+          lastOutcome = await _state._mediaImportController.pickAndInsert(
+            controller: controller,
+            kind: kind,
+            isCurrent: () =>
+                _state.mounted &&
+                identical(_state._contentController, controller) &&
+                !_state._saving &&
+                (route?.isCurrent ?? true),
+            picker: (_) async {
+              final files = <PlatformFile>[];
+              for (final photo in run) {
+                final file = await library.fileOf(photo);
+                if (file == null) {
+                  runMissing.add(photo);
+                } else {
+                  files.add(file);
+                }
               }
+              return files;
+            },
+          );
+          missing.addAll(runMissing);
+          if (lastOutcome == DiaryMediaImportOutcome.inserted) {
+            if (_state.mounted) {
+              dayPhotos.markInserted(run.where((p) => !runMissing.contains(p)));
             }
-            return files;
-          },
-        );
-        missing.addAll(runMissing);
-        if (outcome == DiaryMediaImportOutcome.inserted) {
-          anyInserted = true;
-          if (_state.mounted) {
-            dayPhotos.markInserted(run.where((p) => !runMissing.contains(p)));
+            continue;
           }
-          continue;
+          // 这一段全部读不到：pickAndInsert 按“没有文件”报取消，跳过接着插。
+          if (lastOutcome == DiaryMediaImportOutcome.cancelled &&
+              runMissing.length == run.length) {
+            continue;
+          }
+          break;
         }
-        // 这一段全部读不到：pickAndInsert 按“没有文件”报取消，跳过接着插。
-        if (outcome == DiaryMediaImportOutcome.cancelled &&
-            runMissing.length == run.length) {
-          continue;
-        }
-        break;
+      } finally {
+        await library.releaseFiles();
       }
-    } finally {
-      await library.releaseFiles();
-    }
+      return lastOutcome;
+    });
     if (!_state.mounted) return;
-    if (anyInserted && _state._sourceMode) {
-      _state._refreshSourceFromEditor();
-    }
     final l10n = _state.context.l10n;
     final message = switch (outcome) {
       DiaryMediaImportOutcome.failed => l10n.diaryMediaImportFailed,

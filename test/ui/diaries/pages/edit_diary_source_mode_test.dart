@@ -170,6 +170,8 @@ void main() {
         expect(find.byType(DiaryEditor), findsOneWidget);
         expect(find.byType(DiaryMarkdownSourceEditor), findsNothing);
         expect(find.byType(DiaryFloatingToolbar), findsOneWidget);
+        // 编辑页顶栏不保留分享按钮。
+        expect(find.byTooltip(l10n.previewShare), findsNothing);
 
         // 切换到 Markdown 源码视图。
         final toSource = find.byTooltip(l10n.diaryEditorSourceMode);

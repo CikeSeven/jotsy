@@ -285,6 +285,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   );
   final ScrollController _sourceScrollController = ScrollController();
   bool _syncingSourceText = false;
+  bool _sourceImportLocked = false;
   _DiarySourceSnapshot? _sourceSnapshotCache;
   // 包住悬浮工具栏：颜色面板里的颜色代码输入框拿到焦点时，正文与标题都失焦，
   // 工具栏仍须留着（它的显示条件含“正在编辑”），否则输入框随之卸载。
@@ -1510,7 +1511,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                           enabled:
                               !_saving &&
                               !_isEditPanelExpanded &&
-                              !_bottomPanelOpen,
+                              !_bottomPanelOpen &&
+                              !_sourceImportLocked &&
+                              !_mediaImportController.isBusy,
                           onDropFiles: (paths) =>
                               unawaited(_controller.insertDroppedFiles(paths)),
                           child: SoftKeyboardSelectionKeys(
@@ -2078,7 +2081,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
 
   /// 把选中的问题按设置的样式插进正文（一步撤销）。
   void _insertAiPrompt(String question) {
-    if (_sourceMode) _commitSourceToEditor(recordUndo: false);
+    if (_sourceMode) _commitSourceToEditor();
     insertDiaryAiPrompt(
       _contentController,
       question,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/painting.dart';
@@ -14,14 +15,15 @@ import 'package:flutter/painting.dart';
 /// - 正在屏幕/预取窗口中挂载的分片引用计数 > 0，绝不驱逐；
 /// - 离开视口的分片先留在热缓存里，方便回滚 0ms 同步命中；
 /// - 当长图分片总估算字节数或片数超过上限（默认 48 MB / 20 片）时，从最久
-///   未使用的非活跃分片起调用 `imageCache.evict(provider, includeLive: false)`
-///   释放，既保回滚流畅又锁死内存天花板。
+///   未使用的非活跃分片起经 `provider.obtainKey()` 取得 Flutter 实际的缓存键
+///   （如 `ResizeImageKey`），再调用 `imageCache.evict(cacheKey, includeLive: false)`
+///   释放，既保回滚流畅又真正锁死内存天花板。
 class LongImageTileCache {
   LongImageTileCache({
     this.maxBytes = defaultMaxBytes,
     this.maxEntries = defaultMaxEntries,
     bool Function(Object key)? evict,
-  }) : _evict = evict ?? _defaultEvict;
+  }) : _customEvict = evict;
 
   /// 长图分片允许占用全局 ImageCache 的默认字节预算（48 MB，RGBA 估算）。
   static const int defaultMaxBytes = 48 * 1024 * 1024;
@@ -33,11 +35,12 @@ class LongImageTileCache {
 
   final int maxBytes;
   final int maxEntries;
-  final bool Function(Object key) _evict;
+  final bool Function(Object key)? _customEvict;
 
   final LinkedHashMap<Object, _TileCacheEntry> _entries =
       LinkedHashMap<Object, _TileCacheEntry>();
   int _trackedBytes = 0;
+  int _generation = 0;
 
   int get trackedCount => _entries.length;
   int get trackedBytes => _trackedBytes;
@@ -45,17 +48,26 @@ class LongImageTileCache {
       _entries.values.where((entry) => entry.activeRefs > 0).length;
 
   /// 标记分片进入活跃挂载态并刷新其 LRU 热度。
-  void markActive(Object provider, {required int estimatedBytes}) {
+  void markActive(
+    Object provider, {
+    required int estimatedBytes,
+    ImageConfiguration configuration = ImageConfiguration.empty,
+  }) {
     final safeBytes = estimatedBytes < 0 ? 0 : estimatedBytes;
     final existing = _entries.remove(provider);
     if (existing != null) {
       _trackedBytes -= existing.bytes;
       existing.bytes = safeBytes;
       existing.activeRefs += 1;
+      existing.configuration = configuration;
       _entries[provider] = existing;
       _trackedBytes += safeBytes;
     } else {
-      _entries[provider] = _TileCacheEntry(bytes: safeBytes, activeRefs: 1);
+      _entries[provider] = _TileCacheEntry(
+        bytes: safeBytes,
+        activeRefs: 1,
+        configuration: configuration,
+      );
       _trackedBytes += safeBytes;
     }
     _trim();
@@ -72,16 +84,25 @@ class LongImageTileCache {
   }
 
   /// 主动移除并驱逐指定分片（例如系统清理临时目录导致解码失败时）。
-  void evict(Object provider) {
+  void evict(
+    Object provider, {
+    ImageConfiguration configuration = ImageConfiguration.empty,
+    bool includeLive = true,
+  }) {
     final removed = _entries.remove(provider);
     if (removed != null) {
       _trackedBytes -= removed.bytes;
     }
-    _evict(provider);
+    _evictKey(
+      provider,
+      configuration: removed?.configuration ?? configuration,
+      includeLive: includeLive,
+    );
   }
 
   /// 测试用：重置账本（不触发驱逐回调）。
   void debugReset() {
+    _generation += 1;
     _entries.clear();
     _trackedBytes = 0;
   }
@@ -109,19 +130,65 @@ class LongImageTileCache {
       if (removed != null) {
         _trackedBytes -= removed.bytes;
       }
-      _evict(key);
+      _evictKey(
+        key,
+        configuration: removed?.configuration ?? ImageConfiguration.empty,
+        includeLive: false,
+      );
     }
   }
 
-  static bool _defaultEvict(Object key) =>
-      PaintingBinding.instance.imageCache.evict(key, includeLive: false);
+  void _evictKey(
+    Object key, {
+    required ImageConfiguration configuration,
+    required bool includeLive,
+  }) {
+    final custom = _customEvict;
+    if (custom != null) {
+      custom(key);
+      return;
+    }
+    if (key is! ImageProvider) {
+      PaintingBinding.instance.imageCache.evict(key, includeLive: includeLive);
+      return;
+    }
+    final generation = _generation;
+    final Future<Object> keyFuture;
+    try {
+      keyFuture = key.obtainKey(configuration);
+    } catch (_) {
+      return;
+    }
+    // ResizeImage 包装的 FileImage / MemoryImage / NetworkImage 均返回
+    // SynchronousFuture<ResizeImageKey>，.then 会在此同步完成淘汰。
+    unawaited(
+      keyFuture.then<void>((Object cacheKey) {
+        if (generation != _generation) {
+          return;
+        }
+        // 异步 obtainKey 期间分片若被重新激活，跳过陈旧的预算淘汰。
+        if (!includeLive && _entries.containsKey(key)) {
+          return;
+        }
+        PaintingBinding.instance.imageCache.evict(
+          cacheKey,
+          includeLive: includeLive,
+        );
+      }, onError: (Object _, StackTrace _) {}),
+    );
+  }
 }
 
 class _TileCacheEntry {
-  _TileCacheEntry({required this.bytes, required this.activeRefs});
+  _TileCacheEntry({
+    required this.bytes,
+    required this.activeRefs,
+    required this.configuration,
+  });
 
   int bytes;
   int activeRefs;
+  ImageConfiguration configuration;
 }
 
 /// 估算单张分片按 [decodeWidth] 解码后的 RGBA 像素字节数。

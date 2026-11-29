@@ -20,14 +20,15 @@ import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 /// 不依赖光标停在图片上）。副作用：改写正文（大小、小图、删除）、写系统剪贴板、
 /// 把原图存进相册。界面（菜单、滑条、提示）由调用方负责。
 abstract final class DiaryImageEmbedActions {
-  /// 确认缩放后一次写入宽高（只作显示上限）。保持原选区，避免面板关闭时
-  /// 重新请求键盘；拖动期间的预览只在图片块内改变约束。
+  /// 确认缩放后一次写入宽高（只作显示上限）。仅调宽度时 [height] 为 null，
+  /// 原样保留原有高度设置；保持原选区，避免面板关闭时重新请求键盘；拖动期间的
+  /// 预览只在图片块内改变约束。
   static void resize(
     DiaryEditorController controller, {
     required af.Node node,
     required String? style,
     required double width,
-    required double height,
+    double? height,
   }) {
     if (node.parent == null || controller.readOnly) return;
     controller.apply(

@@ -224,6 +224,15 @@ void main() {
         expect(find.byType(Slider), findsOneWidget);
         await tester.tap(find.text('确认'));
         await tester.pumpAndSettle();
+        // 原图未设置高度，完整长图仅调宽确认后不得写入 height 上限。
+        expect(
+          diaryImageSizeLimits(_nodeAt(controller, 0).attributes).height,
+          isNull,
+        );
+        expect(
+          diaryImageStyleOf(_nodeAt(controller, 0)),
+          isNot(contains('height')),
+        );
 
         // 3. 切回“折叠显示”：稀疏删键，恢复折叠盒子。
         await _tapEmbedded(tester, find.byType(DiaryLongImageFull));
@@ -459,6 +468,88 @@ void main() {
       expect(find.text('完整显示'), findsNothing);
       expect(find.text('折叠显示'), findsNothing);
       expect(find.text('显示为小图'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'resizing full long image preserves unset height and existing height limit without clamping',
+    (tester) async {
+      // 1. 纯 style 构造验证：height 为 null 时不新增也不改写已有 height。
+      expect(diaryImageStyleWithSize(null, width: 220), 'width: 220.0; ');
+      expect(
+        diaryImageStyleWithSize('width: 300.0; height: 1200.0; ', width: 220),
+        'width: 220.0; height: 1200.0; ',
+      );
+      expect(
+        diaryImageStyleWithSize(
+          'width: 300.0; height: 1200.0; ',
+          width: 220,
+          height: 500,
+        ),
+        'width: 220.0; height: 500.0; ',
+      );
+
+      final source = (await tester.runAsync(() => _pngDataUri(300, 1500)))!;
+      final controller = _controllerWithChildren([
+        {
+          'type': 'image',
+          'data': {'url': source, kDiaryImageLongFullKey: true},
+        },
+        {
+          'type': 'image',
+          'data': {
+            'url': source,
+            kDiaryImageLongFullKey: true,
+            // 原有高度上限 1200 大于测试屏高 800：仅调宽度时不得被压低到 800。
+            'style': 'width: 300.0; height: 1200.0; ',
+          },
+        },
+      ]);
+      addTearDown(controller.dispose);
+
+      // 使用非虚拟列表包装以便在同一页点按两张图。
+      await _pumpEditor(tester, controller, shrinkWrap: true);
+
+      // 2. 原本无高度限制的完整长图：拖动宽度确认后仍无 height 字段，切回折叠不受高度压小。
+      await _tapEmbedded(tester, find.byType(DiaryLongImageFull).first);
+      await tester.tap(find.text('调整大小'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+      await tester.drag(find.byType(Slider), const Offset(-60, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+
+      final firstAttrs = _nodeAt(controller, 0).attributes;
+      final firstLimits = diaryImageSizeLimits(firstAttrs);
+      expect(firstLimits.width, isNotNull);
+      expect(firstLimits.height, isNull);
+      expect(
+        diaryImageStyleOf(_nodeAt(controller, 0)),
+        isNot(contains('height')),
+      );
+
+      // 3. 原本已有 height: 1200.0 的完整长图：仅调宽确认后必须原样保留 1200.0。
+      await tester.scrollUntilVisible(
+        find.byType(DiaryLongImageFull).last,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await _tapEmbedded(tester, find.byType(DiaryLongImageFull).last);
+      await tester.tap(find.text('调整大小'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsOneWidget);
+      await tester.drag(find.byType(Slider), const Offset(-80, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确认'));
+      await tester.pumpAndSettle();
+
+      final secondAttrs = _nodeAt(controller, 1).attributes;
+      final secondLimits = diaryImageSizeLimits(secondAttrs);
+      expect(secondLimits.width, lessThan(300));
+      expect(secondLimits.height, 1200.0);
       expect(tester.takeException(), isNull);
     },
   );

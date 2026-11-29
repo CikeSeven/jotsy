@@ -69,10 +69,12 @@ AlignmentGeometry diaryImageEmbedAlignment(af.Node node) {
 ///
 /// 与上游缩放菜单同一写法（`width: 300.0; height: 600.0; `），已有数据与上游
 /// 解析都按它读；读取时只作上限，见 [diaryImageEmbedBounds]。
+/// 仅调整宽度时（如完整展示的长图）传 `height: null`，原样保留原有高度声明
+/// （包括原本未设置高度的情况），避免误写高度上限影响切回折叠或导出。
 String diaryImageStyleWithSize(
   String? style, {
   required double width,
-  required double height,
+  double? height,
 }) {
   final declarations = <String, String>{};
   for (final declaration in (style ?? '').split(';')) {
@@ -83,7 +85,9 @@ String diaryImageStyleWithSize(
         .trim();
   }
   declarations['width'] = width.toString();
-  declarations['height'] = height.toString();
+  if (height != null) {
+    declarations['height'] = height.toString();
+  }
   return declarations.entries
       .map((entry) => '${entry.key}: ${entry.value}; ')
       .join();

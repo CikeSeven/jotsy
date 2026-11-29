@@ -148,71 +148,78 @@ Future<void> _showResizer(
       ? math.min(bounds.maxHeight, screen.height)
       : screen.height;
   try {
-    final size = await showAppModalBottomSheet<Size>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  context.l10n.diaryImageMenuResize,
-                  style: Theme.of(context).textTheme.titleMedium,
+    final result =
+        await showAppModalBottomSheet<({double width, double? height})>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) => StatefulBuilder(
+            builder: (context, setState) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      context.l10n.diaryImageMenuResize,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(context.l10n.diaryEditorImageWidth),
+                    Slider(
+                      value: width.clamp(24, screen.width),
+                      min: 24,
+                      max: screen.width,
+                      label: '${width.round()}',
+                      onChanged: (value) {
+                        setState(() => width = value);
+                        onPreview?.call(
+                          BoxConstraints(
+                            maxWidth: width,
+                            maxHeight: widthOnly ? bounds.maxHeight : height,
+                          ),
+                        );
+                      },
+                    ),
+                    if (!widthOnly) ...[
+                      Text(context.l10n.diaryEditorImageHeight),
+                      Slider(
+                        value: height.clamp(24, screen.height),
+                        min: 24,
+                        max: screen.height,
+                        label: '${height.round()}',
+                        onChanged: (value) {
+                          setState(() => height = value);
+                          onPreview?.call(
+                            BoxConstraints(maxWidth: width, maxHeight: height),
+                          );
+                        },
+                      ),
+                    ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () =>
+                            Navigator.pop<({double width, double? height})>(
+                              context,
+                              (width: width, height: widthOnly ? null : height),
+                            ),
+                        child: Text(context.l10n.commonConfirm),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Text(context.l10n.diaryEditorImageWidth),
-                Slider(
-                  value: width.clamp(24, screen.width),
-                  min: 24,
-                  max: screen.width,
-                  label: '${width.round()}',
-                  onChanged: (value) {
-                    setState(() => width = value);
-                    onPreview?.call(
-                      BoxConstraints(maxWidth: width, maxHeight: height),
-                    );
-                  },
-                ),
-                if (!widthOnly) ...[
-                  Text(context.l10n.diaryEditorImageHeight),
-                  Slider(
-                    value: height.clamp(24, screen.height),
-                    min: 24,
-                    max: screen.height,
-                    label: '${height.round()}',
-                    onChanged: (value) {
-                      setState(() => height = value);
-                      onPreview?.call(
-                        BoxConstraints(maxWidth: width, maxHeight: height),
-                      );
-                    },
-                  ),
-                ],
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () =>
-                        Navigator.pop(context, Size(width, height)),
-                    child: Text(context.l10n.commonConfirm),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
-    if (size != null && !controller.isDisposed) {
+        );
+    if (result != null && !controller.isDisposed) {
       DiaryImageEmbedActions.resize(
         controller,
         node: node,
         style: style,
-        width: size.width,
-        height: size.height,
+        width: result.width,
+        height: result.height,
       );
     }
   } finally {

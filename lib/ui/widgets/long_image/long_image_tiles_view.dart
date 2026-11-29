@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
@@ -239,28 +240,52 @@ class _LongImageTilesViewState extends State<LongImageTilesView> {
         final children = <Widget>[];
         for (var i = range.start; i <= range.end; i += 1) {
           final tile = list[i];
-          final start = tile.top / total;
-          final end = (tile.top + tile.height) / total;
+          final tileEnd = tile.top + tile.height;
+          final nextTop = i + 1 < list.length ? list[i + 1].top : null;
+          final drawEnd = nextTop != null
+              ? math.min(tileEnd, nextTop)
+              : tileEnd;
+          if (drawEnd <= tile.top) {
+            continue;
+          }
+          final top = height * (tile.top / total);
+          final drawBottom = height * (drawEnd / total);
+          final drawHeight = drawBottom - top;
+          final fullHeight = height * (tile.height / total);
+          final hasOverlap = drawEnd < tileEnd;
           final provider = _providerFor(tile);
+          Widget tileChild = Image(
+            image: provider,
+            fit: BoxFit.fill,
+            filterQuality: quality,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            frameBuilder: expressiveImageFrameBuilder,
+            errorBuilder: (_, _, _) {
+              _handleTileError(provider);
+              return const SizedBox.shrink();
+            },
+          );
+          if (hasOverlap) {
+            // 切片底部保留了 2px 重叠像素供双线性插值消除细缝，绘制时裁剪到下一片
+            // 起点，确保每一行像素只由一个分片负责，半透明长图接缝处不会被叠加两次。
+            tileChild = ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minHeight: fullHeight,
+                maxHeight: fullHeight,
+                child: tileChild,
+              ),
+            );
+          }
           children.add(
             Positioned(
               key: ValueKey<String>(tile.path),
               left: 0,
               right: 0,
-              top: height * start,
-              height: height * (end - start),
-              child: Image(
-                image: provider,
-                fit: BoxFit.fill,
-                filterQuality: quality,
-                gaplessPlayback: true,
-                excludeFromSemantics: true,
-                frameBuilder: expressiveImageFrameBuilder,
-                errorBuilder: (_, _, _) {
-                  _handleTileError(provider);
-                  return const SizedBox.shrink();
-                },
-              ),
+              top: top,
+              height: drawHeight,
+              child: tileChild,
             ),
           );
         }

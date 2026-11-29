@@ -181,18 +181,59 @@ abstract final class LongImageIsolateSlicer {
     }
   }
 
-  /// 只有存在真实半透明/全透明像素时才退回 PNG；不透明 RGBA 截图走高速 JPEG。
+  /// 只有存在真实半透明/全透明像素时才退回 PNG；不透明 RGBA / 索引色截图走高速 JPEG。
   static bool _hasTransparency(img.Image image) {
     if (!image.hasAlpha) return false;
     final data = image.data;
-    if (data != null &&
-        image.format == img.Format.uint8 &&
-        image.numChannels == 4) {
-      final bytes = data.toUint8List();
-      for (var i = 3; i < bytes.length; i += 4) {
-        if (bytes[i] < 255) return true;
+    final palette = image.palette;
+    if (palette != null) {
+      // 索引色图片底层字节是调色板下标而非 RGBA 通道（即使 palette.numChannels == 4）；
+      // 8 位单通道索引图先建 256 项透明查表再扫索引字节，其他位深走像素 API。
+      if (data != null &&
+          image.format == img.Format.uint8 &&
+          data.numChannels == 1 &&
+          palette.numChannels == 4) {
+        final maxA = palette.maxChannelValue;
+        final transparent = Uint8List(256);
+        var anyTransparentInRange = false;
+        for (var c = 0; c < 256; c += 1) {
+          if (palette.getAlpha(c) < maxA) {
+            transparent[c] = 1;
+            if (c < palette.numColors) {
+              anyTransparentInRange = true;
+            }
+          }
+        }
+        if (!anyTransparentInRange && palette.numColors >= 256) {
+          return false;
+        }
+        final indices = data.toUint8List();
+        for (var i = 0; i < indices.length; i += 1) {
+          if (transparent[indices[i]] != 0) return true;
+        }
+        return false;
+      }
+      final maxA = image.maxChannelValue;
+      for (final pixel in image) {
+        if (pixel.a < maxA) return true;
       }
       return false;
+    }
+    if (data != null && image.format == img.Format.uint8) {
+      if (data.numChannels == 4) {
+        final bytes = data.toUint8List();
+        for (var i = 3; i < bytes.length; i += 4) {
+          if (bytes[i] < 255) return true;
+        }
+        return false;
+      }
+      if (data.numChannels == 2) {
+        final bytes = data.toUint8List();
+        for (var i = 1; i < bytes.length; i += 2) {
+          if (bytes[i] < 255) return true;
+        }
+        return false;
+      }
     }
     final maxA = image.maxChannelValue;
     for (final pixel in image) {

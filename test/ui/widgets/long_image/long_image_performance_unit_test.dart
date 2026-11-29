@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderImage, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:node_diary/core/services/long_image_isolate_slicer.dart';
@@ -188,6 +192,135 @@ void main() {
         cache.markInactive('t2');
         expect(evicted, <Object>['t0', 't1']);
         expect(cache.trackedBytes, lessThanOrEqualTo(1000));
+      },
+    );
+
+    testWidgets(
+      'evicts ResizeImage entries from Flutter ImageCache using obtained ResizeImageKey',
+      (tester) async {
+        final imageCache = PaintingBinding.instance.imageCache;
+        imageCache.clear();
+        imageCache.clearLiveImages();
+
+        Future<Uint8List> solidPng(int r, int g, int b) async {
+          final picture = img.Image(width: 64, height: 64, numChannels: 4);
+          img.fill(picture, color: img.ColorRgba8(r, g, b, 255));
+          return img.encodePng(picture);
+        }
+
+        Future<void> decodeIntoCache(ImageProvider provider) async {
+          final completer = Completer<void>();
+          final stream = provider.resolve(ImageConfiguration.empty);
+          late final ImageStreamListener listener;
+          listener = ImageStreamListener(
+            (ImageInfo info, bool _) {
+              stream.removeListener(listener);
+              info.dispose();
+              if (!completer.isCompleted) completer.complete();
+            },
+            onError: (Object error, StackTrace? stack) {
+              stream.removeListener(listener);
+              if (!completer.isCompleted) {
+                completer.completeError(error, stack);
+              }
+            },
+          );
+          stream.addListener(listener);
+          await completer.future;
+        }
+
+        final p0 = boundedImageProvider(
+          MemoryImage(await solidPng(20, 40, 60)),
+          width: 64,
+        );
+        final p1 = boundedImageProvider(
+          MemoryImage(await solidPng(80, 100, 120)),
+          width: 64,
+        );
+        await tester.runAsync(() async {
+          await decodeIntoCache(p0);
+          await decodeIntoCache(p1);
+        });
+
+        final key0 = await p0.obtainKey(ImageConfiguration.empty);
+        final key1 = await p1.obtainKey(ImageConfiguration.empty);
+        // ResizeImage 的实际缓存键不是 provider 本体。
+        expect(key0, isNot(equals(p0)));
+        expect(imageCache.containsKey(key0), isTrue);
+        expect(imageCache.containsKey(key1), isTrue);
+        final bytesBefore = imageCache.currentSizeBytes;
+
+        final tileCache = LongImageTileCache(
+          maxBytes: 16 * 1024,
+          maxEntries: 1,
+        );
+        tileCache.markActive(p0, estimatedBytes: 16 * 1024);
+        tileCache.markInactive(p0);
+        // 仍有预算（1 片 <= 1 片），尚未淘汰。
+        expect(imageCache.containsKey(key0), isTrue);
+
+        // 加入 p1 超出预算：必须通过 ResizeImageKey 从真实 ImageCache 淘汰 p0。
+        tileCache.markActive(p1, estimatedBytes: 16 * 1024);
+        expect(tileCache.trackedCount, 1);
+        expect(imageCache.containsKey(key0), isFalse);
+        expect(imageCache.containsKey(key1), isTrue);
+        expect(imageCache.currentSizeBytes, lessThan(bytesBefore));
+
+        // 主动 evict 也会通过实际缓存键清掉剩余分片。
+        tileCache.evict(p1);
+        expect(imageCache.containsKey(key1), isFalse);
+      },
+    );
+
+    testWidgets(
+      'skips stale async obtainKey eviction when tile becomes active again',
+      (tester) async {
+        final imageCache = PaintingBinding.instance.imageCache;
+        imageCache.clear();
+        imageCache.clearLiveImages();
+
+        final keyCompleter = Completer<_AsyncKey>();
+        final asyncProvider = _DeferredKeyImageProvider(keyCompleter.future);
+        final bytes = img.encodePng(
+          img.fill(
+            img.Image(width: 16, height: 16, numChannels: 4),
+            color: img.ColorRgba8(10, 20, 30, 255),
+          ),
+        );
+        final realKey = _AsyncKey('slot-0');
+        final realProvider = MemoryImage(bytes);
+        await tester.runAsync(() async {
+          final done = Completer<void>();
+          final stream = realProvider.resolve(ImageConfiguration.empty);
+          late final ImageStreamListener listener;
+          listener = ImageStreamListener((info, _) {
+            stream.removeListener(listener);
+            // 手动以 realKey 放入真实缓存以观察是否被误淘汰。
+            imageCache.putIfAbsent(
+              realKey,
+              () => OneFrameImageStreamCompleter(
+                Future<ImageInfo>.value(info.clone()),
+              ),
+            );
+            info.dispose();
+            done.complete();
+          });
+          stream.addListener(listener);
+          await done.future;
+        });
+        expect(imageCache.containsKey(realKey), isTrue);
+
+        final tileCache = LongImageTileCache(maxBytes: 100, maxEntries: 1);
+        tileCache.markActive(asyncProvider, estimatedBytes: 100);
+        tileCache.markInactive(asyncProvider);
+        // 触发淘汰 asyncProvider（此时 obtainKey 尚未完成）。
+        tileCache.markActive('other', estimatedBytes: 100);
+        // 在异步 obtainKey 完成前又重新激活 asyncProvider。
+        tileCache.markActive(asyncProvider, estimatedBytes: 100);
+        keyCompleter.complete(realKey);
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+
+        expect(imageCache.containsKey(realKey), isTrue);
       },
     );
   });
@@ -501,5 +634,196 @@ void main() {
         expect(tiles.tiles.first.path, endsWith('.png'));
       },
     );
+
+    test(
+      'detects transparency via palette for 8-bit indexed PNGs and preserves alpha 0',
+      () async {
+        // 256 色 RGBA 调色板：索引 0 为全透明 (a=0)，其余 1..255 为完全不透明 (a=255)。
+        final palette = img.PaletteUint8(256, 4);
+        palette.setRgba(0, 0, 0, 0, 0);
+        for (var i = 1; i < 256; i += 1) {
+          palette.setRgba(i, 40, 120, 200, 255);
+        }
+        // 全图填满索引 255，只在像素 0（字节偏移 0，避开每 4 字节一次的 i=3,7,... 抽检）
+        // 放入透明索引 0，确保逐字节按 RGBA 抽检必漏、按调色板检测必命中。
+        final indexed = img.Image(
+          width: 40,
+          height: 2200,
+          palette: palette,
+          format: img.Format.uint8,
+        );
+        indexed.data!.toUint8List().fillRange(0, 40 * 2200, 255);
+        indexed.data!.toUint8List()[0] = 0;
+
+        final transparentFile = File(
+          p.join(tempDir.path, 'indexed_transparent.png'),
+        )..writeAsBytesSync(img.encodePng(indexed));
+        final outDir = p.join(tempDir.path, 'indexed_alpha_out');
+
+        final manifest = await LongImageIsolateSlicer.slice(
+          sourcePath: transparentFile.path,
+          outDir: outDir,
+          tileHeight: 1024,
+        );
+        expect(manifest, isNotNull);
+        final tiles = LongImageTiles.fromManifest(manifest!, outDir)!;
+        expect(tiles.tiles, hasLength(3));
+        expect(tiles.tiles.first.path, endsWith('.png'));
+
+        final decodedTile0 = img.decodePng(
+          File(tiles.tiles.first.path).readAsBytesSync(),
+        )!;
+        expect(decodedTile0.getPixel(0, 0).a, 0);
+        expect(decodedTile0.getPixel(1, 0).a, 255);
+
+        // 同样带透明调色板项但整图实际未引用透明索引的 8 位索引图仍可走高速 JPEG。
+        indexed.data!.toUint8List()[0] = 255;
+        final opaqueIndexedFile = File(
+          p.join(tempDir.path, 'indexed_opaque.png'),
+        )..writeAsBytesSync(img.encodePng(indexed));
+        final opaqueOutDir = p.join(tempDir.path, 'indexed_opaque_out');
+        final opaqueManifest = await LongImageIsolateSlicer.slice(
+          sourcePath: opaqueIndexedFile.path,
+          outDir: opaqueOutDir,
+          tileHeight: 1024,
+        );
+        expect(opaqueManifest, isNotNull);
+        final opaqueTiles = LongImageTiles.fromManifest(
+          opaqueManifest!,
+          opaqueOutDir,
+        )!;
+        expect(opaqueTiles.tiles.first.path, endsWith('.jpg'));
+      },
+    );
+
+    testWidgets(
+      'does not double-composite overlapping rows across translucent tile seams',
+      (tester) async {
+        tester.view.physicalSize = const Size(200, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final translucent = img.Image(width: 40, height: 2200, numChannels: 4);
+        img.fill(translucent, color: img.ColorRgba8(40, 120, 200, 128));
+        final sourceFile = File(p.join(tempDir.path, 'translucent_seam.png'));
+        final outDir = p.join(tempDir.path, 'translucent_seam_out');
+        final manifest = await tester.runAsync(() async {
+          await sourceFile.writeAsBytes(img.encodePng(translucent));
+          return LongImageIsolateSlicer.slice(
+            sourcePath: sourceFile.path,
+            outDir: outDir,
+            tileHeight: 1024,
+          );
+        });
+        expect(manifest, isNotNull);
+        final tiles = LongImageTiles.fromManifest(manifest!, outDir)!;
+        expect(tiles.tiles[0].height, 1026);
+        expect(tiles.tiles[1].top, 1024);
+
+        // 分别验证 1:1 整数接缝（高 2200）与非整数缩放接缝（高 733）下每行 alpha 均匀。
+        for (final targetSize in const <Size>[Size(40, 2200), Size(20, 733)]) {
+          final boundaryKey = GlobalKey();
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(
+                devicePixelRatio: 1,
+                disableAnimations: true,
+              ),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: RepaintBoundary(
+                    key: boundaryKey,
+                    child: SizedBox(
+                      width: targetSize.width,
+                      height: targetSize.height,
+                      child: LongImageTilesView(
+                        tiles: tiles,
+                        decodeWidth: targetSize.width.round(),
+                        visibleStart: 0,
+                        visibleEnd: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          for (var attempt = 0; attempt < 40; attempt += 1) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 15)),
+            );
+            await tester.pump();
+            final rawImages = find.byType(RawImage).evaluate();
+            if (rawImages.length == 3 &&
+                rawImages.every(
+                  (e) => (e.renderObject! as RenderImage).image != null,
+                )) {
+              break;
+            }
+          }
+          await tester.pumpAndSettle();
+
+          final rgba = (await tester.runAsync(() async {
+            final boundary =
+                boundaryKey.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final rendered = await boundary.toImage(pixelRatio: 1);
+            try {
+              final data = await rendered.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              );
+              return data!.buffer.asUint8List();
+            } finally {
+              rendered.dispose();
+            }
+          }))!;
+
+          final w = targetSize.width.round();
+          final h = targetSize.height.round();
+          expect(rgba.length, w * h * 4);
+          final sampleX = w ~/ 2;
+          // 两条接缝位置换算到当前渲染高度，检查上下各 6 行。
+          for (final seamSourceY in const <int>[1024, 2048]) {
+            final seamY = (seamSourceY / 2200 * h).round();
+            for (var y = seamY - 6; y <= seamY + 6; y += 1) {
+              if (y < 0 || y >= h) continue;
+              final alpha = rgba[(y * w + sampleX) * 4 + 3];
+              expect(
+                alpha,
+                128,
+                reason:
+                    'Size $targetSize seam $seamSourceY row y=$y got alpha=$alpha (expected 128 without double compositing or gap)',
+              );
+            }
+          }
+        }
+      },
+    );
   });
+}
+
+class _AsyncKey {
+  const _AsyncKey(this.id);
+  final String id;
+
+  @override
+  bool operator ==(Object other) => other is _AsyncKey && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+class _DeferredKeyImageProvider extends ImageProvider<_AsyncKey> {
+  const _DeferredKeyImageProvider(this.futureKey);
+  final Future<_AsyncKey> futureKey;
+
+  @override
+  Future<_AsyncKey> obtainKey(ImageConfiguration configuration) => futureKey;
+
+  @override
+  ImageStreamCompleter loadImage(_AsyncKey key, ImageDecoderCallback decode) =>
+      throw UnimplementedError();
 }

@@ -89,6 +89,10 @@ class BackupPayload {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('备份数据格式错误');
     }
+    return BackupPayload.fromJson(decoded);
+  }
+
+  factory BackupPayload.fromJson(Map<String, dynamic> decoded) {
     final version = decoded['formatVersion'];
     // 无版本标记时仍严格校验 v1 表结构；明确标记的未知版本不能按空库导入。
     if (version != null && version != backupFormatVersion) {

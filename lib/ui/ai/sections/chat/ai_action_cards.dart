@@ -1,24 +1,23 @@
-// 回答里露在外面的卡片（DESIGN §5.29“卡片”）：前往、改动、确认。
+// 回答里露在外面的动作卡片（重设计版，见设计稿 03 / 04 / 07 / 09#6 / 09#7）：
+// 前往卡片（[AiDestinationCard]）、改动回执卡（[AiChangeGroupCard]）与确认卡
+// （[AiConfirmCard]）。
 //
-// 三种卡片同一外壳 [_CardShell]：20 圆角，`AppGlassField` 底与描边（经典为
-// `surfaceContainerLow` + 0.8dp `outlineVariant`），左侧 40–44dp 领域色徽标
-// 带出色彩，文字只用主题语义色。
-//
-// - 前往：整卡可点。标题是具体名称——日记标题（无标题用日期）、日记本名、
-//   待办标题、“搜索「…」”、页面名；名称渲染时实时读（改名后跟着变，旧
-//   记录也能显示），读不到时用执行时记下的名称；目标已删除 / 功能已关闭时
-//   副标题写明、箭头禁用、徽标转灰。副标题为类别与要点（“日记 · 11月3日
-//   周一”“日记本 · 23 篇”“待办 · 11月9日截止”“设置 › 外观”）。
-// - 改动：一组相邻的改动一张卡；多于一项时卡头写“做了 N 项改动”与“全部
-//   撤销”。每行：领域色徽标 + 具体标题 + 结果说明 + 对象胶囊 + 行尾“撤销”
-//   （已撤销的行降为灰色、徽标换 `rotateLeft`），点行展开可读详情。
-// - 确认：删除类为低不透明度的 errorContainer 底 + error 描边，其余为
-//   primaryContainer 底；要点逐行，右下灰色“取消”与填充按钮“删除 / 执行”。
+// - 回执卡：20 圆角，多于一项时顶栏“✓ 做了 N 项改动” + “全部撤销” + 细分隔线；
+//   单行带 36dp 领域徽标、14.5px 加粗标题、副标题与对象胶囊。撤销时就地动效
+//   （设计稿 09 #7）：标题从左向右划删除线、整行淡至 55%、徽标逆时针旋转 -180°
+//   换成撤销箭头、按钮淡切为“已撤销”并轻震。
+// - 确认卡：删除类低透明 errorContainer 底 + error 边框，普通写操作 primaryContainer
+//   底 + primary 边框；影响明细放进 14 圆角内层小卡，底部 44dp 胶囊动作按钮。
+// - 前往卡：整卡可点，实时跟随日记 / 日记本 / 待办改名与删除状态。
+
+import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -42,6 +41,8 @@ import 'ai_answer_actions.dart';
 import 'ai_subject_chips.dart';
 import 'ai_tool_details_view.dart';
 
+part 'ai_change_group_card.dart';
+
 /// 三种卡片共用的外壳。
 class _CardShell extends StatelessWidget {
   const _CardShell({required this.child, this.color, this.side, this.onTap});
@@ -53,17 +54,24 @@ class _CardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final glass = AppGlassField.of(context);
+    final isLight = theme.brightness == Brightness.light;
     return Material(
-      color: color ?? glass?.fill ?? colors.surfaceContainerLow,
+      color:
+          color ??
+          glass?.fill ??
+          (isLight
+              ? colors.surfaceContainerLowest
+              : colors.surfaceContainerLow),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side:
             side ??
             glass?.border ??
             BorderSide(
-              color: colors.outlineVariant.withValues(alpha: 0.6),
+              color: colors.outlineVariant.withValues(alpha: 0.55),
               width: 0.8,
             ),
       ),
@@ -107,13 +115,13 @@ class AiDestinationCard extends ConsumerWidget {
     return _CardShell(
       onTap: available ? () => actions.onOpenPage(navigation) : null,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
         child: Row(
           children: <Widget>[
             AiTintBadge(
               icon: destination.icon,
               tint: destination.tint,
-              size: 44,
+              size: 40,
               muted: !available,
             ),
             const SizedBox(width: 12),
@@ -126,6 +134,7 @@ class AiDestinationCard extends ConsumerWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: available ? null : colors.onSurfaceVariant,
                     ),
@@ -138,6 +147,7 @@ class AiDestinationCard extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5,
                           color: colors.onSurfaceVariant,
                         ),
                       ),
@@ -152,7 +162,7 @@ class AiDestinationCard extends ConsumerWidget {
               onPressed: available
                   ? () => actions.onOpenPage(navigation)
                   : null,
-              icon: const FaIcon(FontAwesomeIcons.arrowRight, size: 14),
+              icon: const FaIcon(FontAwesomeIcons.arrowRight, size: 13),
             ),
           ],
         ),
@@ -283,243 +293,6 @@ class _Target {
   final bool missing;
 }
 
-// ---------------------------------------------------------------- 改动
-
-class AiChangeGroupCard extends StatelessWidget {
-  const AiChangeGroupCard({
-    super.key,
-    required this.calls,
-    required this.live,
-    required this.actions,
-    this.storagePrefix,
-  });
-
-  final List<AiAgentCallRecord> calls;
-  final bool live;
-  final AiAnswerActions actions;
-
-  /// 行展开状态在对话存储桶里的前缀（这条回答的 id）；进行中为 null。
-  final String? storagePrefix;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final undo = actions.onUndo;
-    final undoable = {
-      for (final call in calls)
-        if (call.canUndo) call.id,
-    };
-    return _CardShell(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (calls.length > 1)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 8, 2),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        l10n.aiChangeGroupTitle(calls.length),
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    if (undo != null && undoable.length > 1)
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => undo(undoable),
-                        icon: const FaIcon(
-                          FontAwesomeIcons.rotateLeft,
-                          size: 12,
-                        ),
-                        label: Text(l10n.aiChangeUndoAll),
-                      ),
-                  ],
-                ),
-              ),
-            for (final (index, call) in calls.indexed) ...<Widget>[
-              if (index > 0)
-                Divider(
-                  height: 1,
-                  indent: 66,
-                  endIndent: 16,
-                  color: colors.outlineVariant.withValues(alpha: 0.5),
-                ),
-              _ChangeRow(
-                key: ValueKey<String>(call.id),
-                call: call,
-                live: live,
-                actions: actions,
-                storageId: storagePrefix == null
-                    ? null
-                    : '$storagePrefix:change:${call.id}',
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChangeRow extends StatefulWidget {
-  const _ChangeRow({
-    super.key,
-    required this.call,
-    required this.live,
-    required this.actions,
-    this.storageId,
-  });
-
-  final AiAgentCallRecord call;
-  final bool live;
-  final AiAnswerActions actions;
-  final String? storageId;
-
-  @override
-  State<_ChangeRow> createState() => _ChangeRowState();
-}
-
-class _ChangeRowState extends State<_ChangeRow> {
-  late bool _details = aiReadExpanded(context, widget.storageId);
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final call = widget.call;
-    final tool = aiToolByName(call.tool);
-    final running = widget.live && !call.status.finished;
-    final declined =
-        call.status == AiToolCallStatus.rejected ||
-        call.status == AiToolCallStatus.cancelled ||
-        (!running && call.status == AiToolCallStatus.executing);
-    final muted = call.undone || declined;
-    final note = call.undone
-        ? l10n.aiAgentStepUndone
-        : switch (call.status) {
-            AiToolCallStatus.rejected ||
-            AiToolCallStatus.cancelled => l10n.aiAgentStepCancelled,
-            AiToolCallStatus.executing when !running =>
-              l10n.aiAgentStepInterrupted,
-            _ => call.summary,
-          };
-    final chips = [
-      for (final subject in call.subjects)
-        if (!subject.input) subject,
-    ];
-    final undo = widget.actions.onUndo;
-    final expandable = AiToolDetailsView.hasDetails(l10n, call);
-    return InkWell(
-      onTap: expandable
-          ? () {
-              setState(() => _details = !_details);
-              aiWriteExpanded(context, widget.storageId, _details);
-            }
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            AiTintBadge(
-              icon: call.undone
-                  ? FontAwesomeIcons.rotateLeft
-                  : aiGroupIcon(tool?.group),
-              tint: aiGroupTint(tool?.group),
-              size: 40,
-              muted: muted,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Text(
-                    tool?.labelWith(l10n, call.args, call.subjects) ??
-                        call.tool,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: muted ? colors.onSurfaceVariant : null,
-                    ),
-                  ),
-                  if (note != null && note.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        note,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  if (!_details && chips.isNotEmpty && !muted) ...<Widget>[
-                    const SizedBox(height: 8),
-                    AiSubjectChips(
-                      subjects: chips,
-                      more: call.moreSubjects,
-                      max: 3,
-                      onOpen: widget.actions.onOpenSubject,
-                    ),
-                  ],
-                  AnimatedSize(
-                    duration: ExpressiveMotion.durationNonZero(
-                      context,
-                      ExpressiveMotion.medium,
-                    ),
-                    curve: ExpressiveMotion.effects,
-                    alignment: Alignment.topLeft,
-                    child: !_details
-                        ? const SizedBox(width: double.infinity)
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: AiToolDetailsView(
-                              call: call,
-                              onOpenSubject: widget.actions.onOpenSubject,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (running)
-              const Padding(
-                padding: EdgeInsets.all(10),
-                child: ExpressiveLoadingIndicator(size: 18),
-              )
-            else if (call.canUndo && undo != null)
-              FilledButton.tonal(
-                style:
-                    AppGlassField.tonalButtonStyle(context)?.merge(
-                      FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                    ) ??
-                    FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                onPressed: () => undo({call.id}),
-                child: Text(l10n.aiAgentUndo),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- 确认
 
 class AiConfirmCard extends StatelessWidget {
@@ -538,12 +311,17 @@ class AiConfirmCard extends StatelessWidget {
     final decide = actions.onDecide;
     final lines = call.preview?.lines ?? const <String>[];
     final accent = destructive ? colors.error : colors.primary;
+    final isLight = theme.brightness == Brightness.light;
+    final innerFill =
+        (isLight ? colors.surfaceContainerLowest : colors.surfaceContainerHigh)
+            .withValues(alpha: 0.78);
+
     return _CardShell(
       color: (destructive ? colors.errorContainer : colors.primaryContainer)
-          .withValues(alpha: 0.45),
-      side: BorderSide(color: accent.withValues(alpha: 0.6), width: 1),
+          .withValues(alpha: 0.42),
+      side: BorderSide(color: accent.withValues(alpha: 0.34), width: 1),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 10, 8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -556,7 +334,7 @@ class AiConfirmCard extends StatelessWidget {
                       : FontAwesomeIcons.circleQuestion,
                   tint: AiTint.primary,
                   danger: destructive,
-                  size: 40,
+                  size: 36,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -567,7 +345,8 @@ class AiConfirmCard extends StatelessWidget {
                         destructive
                             ? l10n.aiAgentConfirmDelete
                             : l10n.aiAgentConfirmChange,
-                        style: theme.textTheme.titleSmall?.copyWith(
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -576,66 +355,106 @@ class AiConfirmCard extends StatelessWidget {
                         tool?.labelWith(l10n, call.args, call.subjects) ??
                             call.tool,
                         style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
                           color: colors.onSurfaceVariant,
                         ),
                       ),
-                      for (final line in lines)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 7),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: accent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const SizedBox.square(dimension: 4),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  line,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            if (lines.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 12),
+              for (final (i, line) in lines.indexed) ...<Widget>[
+                if (i > 0) const SizedBox(height: 6),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: innerFill,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.35),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 7),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const SizedBox.square(dimension: 5),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            line,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
                 TextButton(
                   style: TextButton.styleFrom(
                     foregroundColor: colors.onSurfaceVariant,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    shape: const StadiumBorder(),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   onPressed: decide == null
                       ? null
-                      : () => decide(call.id, false),
+                      : () {
+                          unawaited(HapticFeedback.lightImpact());
+                          decide(call.id, false);
+                        },
                   child: Text(l10n.commonCancel),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: accent,
                     foregroundColor: destructive
                         ? colors.onError
                         : colors.onPrimary,
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    shape: const StadiumBorder(),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   onPressed: decide == null
                       ? null
-                      : () => decide(call.id, true),
+                      : () {
+                          unawaited(HapticFeedback.mediumImpact());
+                          decide(call.id, true);
+                        },
                   child: Text(
                     destructive ? l10n.aiAgentDelete : l10n.aiAgentProceed,
                   ),

@@ -1802,14 +1802,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.27.0"
-  widget_screenshot_plus:
-    dependency: "direct main"
-    description:
-      name: widget_screenshot_plus
-      sha256: "23f74aeb2452647e55bf13dcfae934b23f49886144044c4b14bfd929cdbb0c0d"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.9"
   win32:
     dependency: transitive
     description:

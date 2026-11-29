@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../widgets/long_image/long_image_capture_scope.dart';
+
 /// 向上游虚拟列表或内联正文透传布局变化信号，供 [DiaryMediaViewportGate] 在
 /// 上方块高度变化导致自身位移时重新判定可见性。
 class DiaryMediaViewportScope extends InheritedWidget {
@@ -72,6 +74,7 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
   ScrollPosition? _position;
   ValueListenable<bool>? _scrolling;
   Listenable? _layoutChanges;
+  LongImageCaptureController? _capture;
   bool _inRange = false;
   bool _tickerEnabled = true;
   bool _scheduled = false;
@@ -88,18 +91,33 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
     final tickerChanged = tickerEnabled != _tickerEnabled;
     _tickerEnabled = tickerEnabled;
 
-    final scrollable = _findVerticalScrollable(context);
-    if (!identical(scrollable, _scrollable)) {
-      _detachScroll();
-      _scrollable = scrollable;
-      _position = scrollable?.position;
-      _position?.addListener(_onScroll);
-      _scrolling = _position?.isScrollingNotifier;
-      _scrolling?.addListener(_onScrollingStateChanged);
-      _lastCheckedPixels = double.nan;
-      // 外面没有可滚动视口时直接激活；在滚动容器里先保守停用，等帧后测量
-      // 位置再只激活视口附近的块，避免首帧整篇同时解码。
-      _inRange = scrollable == null;
+    final capture = LongImageCaptureScope.maybeOf(context);
+    if (!identical(capture, _capture)) {
+      _capture?.bandListenable.removeListener(_onCaptureBandChanged);
+      _capture = capture;
+      _capture?.bandListenable.addListener(_onCaptureBandChanged);
+      if (capture != null) {
+        _detachScroll();
+        _scrollable = null;
+        // 离屏长图预布局阶段先保持未激活，等分带渲染逐带激活，避免整篇多图同时解码。
+        _inRange = false;
+      }
+    }
+
+    if (capture == null) {
+      final scrollable = _findVerticalScrollable(context);
+      if (!identical(scrollable, _scrollable)) {
+        _detachScroll();
+        _scrollable = scrollable;
+        _position = scrollable?.position;
+        _position?.addListener(_onScroll);
+        _scrolling = _position?.isScrollingNotifier;
+        _scrolling?.addListener(_onScrollingStateChanged);
+        _lastCheckedPixels = double.nan;
+        // 外面没有可滚动视口时直接激活；在滚动容器里先保守停用，等帧后测量
+        // 位置再只激活视口附近的块，避免首帧整篇同时解码。
+        _inRange = scrollable == null;
+      }
     }
 
     final layoutChanges = DiaryMediaViewportScope.maybeOf(context);
@@ -109,7 +127,10 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
       _layoutChanges?.addListener(_scheduleCheck);
     }
 
-    if (tickerChanged || _scrollable != null || _notifiedActive != _active) {
+    if (capture != null ||
+        tickerChanged ||
+        _scrollable != null ||
+        _notifiedActive != _active) {
       _scheduleCheck();
     }
   }
@@ -158,7 +179,36 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
     });
   }
 
+  void _onCaptureBandChanged() {
+    if (!mounted) return;
+    // 捕获循环在帧间切带：同步重算即可在下一帧立刻挂载当前带媒体。
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      _check();
+    } else {
+      _scheduleCheck();
+    }
+  }
+
   void _check() {
+    final capture = _capture;
+    if (capture != null) {
+      final band = capture.band;
+      if (band == null) {
+        _updateRange(false);
+        return;
+      }
+      final box = context.findRenderObject();
+      final root = capture.rootRenderBox;
+      if (box is! RenderBox || root == null || !box.attached || !box.hasSize) {
+        _notifyActiveIfNeeded();
+        return;
+      }
+      final top = box.localToGlobal(Offset.zero, ancestor: root).dy;
+      final bottom = top + box.size.height;
+      _updateRange(band.intersects(top, bottom));
+      return;
+    }
     final scrollable = _scrollable;
     if (scrollable == null) {
       _updateRange(true);
@@ -205,6 +255,7 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
 
   @override
   void dispose() {
+    _capture?.bandListenable.removeListener(_onCaptureBandChanged);
     _detachScroll();
     _layoutChanges?.removeListener(_scheduleCheck);
     super.dispose();

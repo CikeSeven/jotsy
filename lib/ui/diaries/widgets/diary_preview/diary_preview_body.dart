@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../utils/precise_time_formatter.dart';
 import '../../../../utils/relative_time_formatter.dart';
@@ -30,6 +31,7 @@ class DiaryPreviewBody extends StatelessWidget {
     this.longImageMode = DiaryPreviewLongImageMode.fold,
     this.textColor,
     this.onDoubleTapText,
+    this.videoPosters,
   });
 
   final DiaryEditorController controller;
@@ -55,6 +57,9 @@ class DiaryPreviewBody extends StatelessWidget {
   /// null 时不识别双击。
   final ValueChanged<af.Position>? onDoubleTapText;
 
+  /// 可选视频封面缓存；省略时使用 `VideoPosterCache.shared`。
+  final VideoPosterCache? videoPosters;
+
   @override
   Widget build(BuildContext context) {
     final hasVisibleContent = controller.hasContent;
@@ -68,6 +73,7 @@ class DiaryPreviewBody extends StatelessWidget {
         textSelection: textSelection,
         onImageOpen: onOpenImage,
         foldLongImages: longImageMode == DiaryPreviewLongImageMode.fold,
+        videoPosters: videoPosters,
       );
       final onDoubleTap = onDoubleTapText;
       if (onDoubleTap != null) {

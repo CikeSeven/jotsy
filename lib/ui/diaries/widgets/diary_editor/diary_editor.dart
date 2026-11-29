@@ -10,6 +10,7 @@ import '../../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/app_service.dart';
 import '../../../../core/services/diary_media_storage_service.dart';
+import '../../../../core/services/video_poster_cache.dart';
 import '../../../settings/providers/app_features_provider.dart';
 import '../../../settings/widgets/external_link.dart';
 import '../../../widgets/image_viewer_hero.dart';
@@ -160,6 +161,7 @@ class DiaryEditor extends ConsumerStatefulWidget {
     this.autoScrollEdgeOffset = 80,
     this.scrollHandle,
     this.initialScrollIndex = 0,
+    this.videoPosters,
   });
   final DiaryEditorController controller;
   final DiaryTextAppearance appearance;
@@ -195,6 +197,9 @@ class DiaryEditor extends ConsumerStatefulWidget {
 
   /// 虚拟滚动列表首次挂载时对齐到视口顶部的项下标（用于恢复滚动位置）。
   final int initialScrollIndex;
+
+  /// 可选视频封面缓存；省略时使用 `VideoPosterCache.shared`。
+  final VideoPosterCache? videoPosters;
 
   @override
   ConsumerState<DiaryEditor> createState() => _DiaryEditorState();
@@ -535,6 +540,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       widget.onImageOpen != null,
       widget.header != null,
       widget.blockComponentOverrides,
+      widget.videoPosters,
       notebooksEnabled,
       mindMapsEnabled,
     );
@@ -576,6 +582,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       onImageMenu: widget.onImageMenu,
       foldLongImages: widget.foldLongImages,
       onOpenLink: _openLink,
+      videoPosters: widget.videoPosters,
       overrides: widget.blockComponentOverrides,
     );
     // 上游只在编辑器首次挂载时装入块组件，之后传入新的 builders 不生效：

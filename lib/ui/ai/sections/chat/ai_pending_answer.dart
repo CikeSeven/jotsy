@@ -1,6 +1,10 @@
-// 正在进行的这一轮（列表末尾）：智能体的步骤与流式文字，或检索问答的状态
-// 与流式回答，同落库的回答一样分段（`buildAiAnswerSegments`，live）。调用方
-// 用 `ListenableBuilder` 监听 `run` 与 `agentTurn`，流式更新只重建这一项。
+// 正在进行的这一轮（位于反向视口底部独立 sliver，与历史消息完全隔离）：
+//
+// - 头部：[AiAnswerHeader] 根据实时状态显示“正在思考 / 正在阅读日记 / 正在回答 /
+//   等你确认”，正文尚未出现且未在等待确认时围绕 28dp 头像展示双层错峰呼吸环
+//   （设计稿 09 #3）；
+// - 分段：[AiAnswerSegmentsView] 开启实时过程卡自动展开与末尾流式圆角条光标。
+// - 整块包在 `RepaintBoundary` 内，流式文字每帧重绘绝不污染上方历史消息层。
 
 import 'package:flutter/material.dart';
 
@@ -46,6 +50,10 @@ class AiPendingAnswer extends StatelessWidget {
     final List<AiAnswerSegment> segments;
     final AiAnswerActions actions;
     final String? status;
+    final bool hasBodyText;
+    final bool waitingConfirm;
+    final bool hasToolActivity;
+
     if (controller.phase == AiChatPhase.working && turn != null) {
       segments = buildAiAnswerSegments(
         steps: turn.steps,
@@ -61,6 +69,11 @@ class AiPendingAnswer extends StatelessWidget {
         onDecide: (callId, approved) => turn.decide(callId, approved: approved),
       );
       status = null;
+      hasBodyText = turn.text.trim().isNotEmpty;
+      waitingConfirm = segments.any((s) => s is AiConfirmSegment);
+      hasToolActivity =
+          turn.preparingTool != null ||
+          turn.steps.any((step) => step.calls.isNotEmpty);
     } else {
       final run = controller.run;
       segments = buildAiAnswerSegments(
@@ -77,24 +90,50 @@ class AiPendingAnswer extends StatelessWidget {
         AiChatPhase.searching => l10n.aiChatSearching,
         _ => null,
       };
+      hasBodyText = run.text.trim().isNotEmpty;
+      waitingConfirm = false;
+      hasToolActivity =
+          controller.phase == AiChatPhase.planning ||
+          controller.phase == AiChatPhase.searching;
     }
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          AiAnswerHeader(persona: persona),
-          const SizedBox(height: 10),
-          AiAnswerSegmentsView(
-            keyPrefix: 'pending',
-            segments: segments,
-            actions: actions,
-            live: true,
-            clock: turn?.thinking ?? controller.run.thinking,
-            status: status,
-            handoff: handoff,
-          ),
-        ],
+
+    final String headerStatus;
+    if (waitingConfirm) {
+      headerStatus = l10n.aiChatStatusWaitingConfirm;
+    } else if (hasBodyText) {
+      headerStatus = l10n.aiChatStatusResponding;
+    } else if (hasToolActivity) {
+      headerStatus = l10n.aiChatStatusReading;
+    } else {
+      headerStatus = l10n.aiChatStatusThinking;
+    }
+
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            AiAnswerHeader(
+              persona: persona,
+              statusText: headerStatus,
+              statusIsAlert: waitingConfirm,
+              breathing: !hasBodyText && !waitingConfirm,
+            ),
+            const SizedBox(height: 10),
+            AiAnswerSegmentsView(
+              keyPrefix: 'pending',
+              segments: segments,
+              actions: actions,
+              live: true,
+              clock: turn?.thinking ?? controller.run.thinking,
+              status: status,
+              handoff: handoff,
+              showStreamingCaret: true,
+              autoExpandLiveFold: true,
+            ),
+          ],
+        ),
       ),
     );
   }

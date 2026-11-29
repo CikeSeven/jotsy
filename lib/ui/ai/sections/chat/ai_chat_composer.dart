@@ -1,24 +1,16 @@
-// 对话页底部的输入栏（DESIGN §5.29“输入栏”）：一张 28 圆角的卡片，自上而下
-// 是附图缩略图（有图时）、说明行、这段对话改过的设置（范围、人设；只在
-// 改过时出现）、多行输入框（1–6 行、普通文字键盘），最下一排是“＋”、
-// “模型 · 思考”与右侧固定的 40dp 圆形发送 / 停止按钮。附图与“＋”菜单的
-// 部件见 `ai_chat_composer_images.dart`。
+// 对话页底部的悬浮输入栏（重设计版，见设计稿 01 / 02 / 04 / 07 / 09#2 / 10）：
 //
-// 为什么把范围与人设收进“＋”：以前三枚胶囊与附图、发送挤在同一排，手机上
-// 要横向滑动才看得全，最常换的模型反而被挤到屏幕外。现在这一排不滚动——
-// 不常动的范围、人设与附图一起收进“＋”菜单（每行行尾写着当前值），模型留
-// 在外面、放不下时省略；改过的范围 / 人设以 `secondaryContainer` 胶囊显示
-// 在输入框上方（点按再改，点 × 复原），一眼看出这段对话的特别设置。
-//
-// - 底色与描边取 `AppGlassField`（玻璃时半透明 + 玻璃描边，经典时
-//   `surfaceContainerHigh`）；聚焦时描边经 `ExpressiveStateBlend` 补间到
-//   `primary` 的 0.5 不透明度。
-// - 发送按钮在既没有文字也没有图片、或图片还在复制时禁用（颜色补间），
-//   生成中换成描边“停止”（交叉淡入）；“＋”、胶囊、模型与发送 / 停止都算作
-//   输入框的一部分（`TextFieldTapRegion`），点了不收键盘。桌面 Enter 发送、
-//   Shift + Enter 换行。
-//
-// 只随宽度重建（调用方放在 `WidthLayoutBuilder` 里，键盘升降不逐帧重建）。
+// - 28 圆角浮卡：亮色为 `surfaceContainerLowest` + 柔影与浅描边，暗色为
+//   `surfaceContainer` + 细描边，玻璃模式取 `AppGlassField`；聚焦时描边补间到主色。
+// - 自上而下：附图缩略图、说明行、已定制的范围/人设胶囊（`primaryContainer` 底 + ×）、
+//   多行输入框（按状态切换占位提示：问点什么 / 接着问 / 可以先写下一个问题 / 确认后继续）、
+//   底排操作条（左侧 40dp 旋转“＋”按钮 + 中间模型胶囊或进行中实时计时状态 +
+//   右侧 44dp 发送 ⇄ 停止形变按钮）。
+// - 发送 ⇄ 停止形变（设计稿 09 #2）：发送为正圆（圆角 22），停止形变为圆角方
+//   （圆角 14，`ExpressiveMotion.medium` + `spatial`），按压轻微缩放并轻震反馈。
+// - 只随宽度重建（由外层 `WidthLayoutBuilder` 隔离，键盘升降不逐帧重建整页）。
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,7 +23,10 @@ import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../diaries/controllers/diary_comment_images_controller.dart';
 import '../../../widgets/expressive_state_blend.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
+import '../settings/ai_preset_sheet.dart';
 import 'ai_chat_composer_images.dart';
+
+part 'ai_chat_composer_controls.dart';
 
 class AiChatComposer extends StatefulWidget {
   const AiChatComposer({
@@ -43,9 +38,12 @@ class AiChatComposer extends StatefulWidget {
     required this.enabled,
     required this.onSend,
     required this.onStop,
+    this.hintText,
     this.contextChips = const <Widget>[],
     this.options = const <AiComposerOption>[],
+    this.scopeSubmenu,
     this.model,
+    this.statusIndicator,
     this.images,
     this.onPickImages,
     this.onTakePhoto,
@@ -62,15 +60,23 @@ class AiChatComposer extends StatefulWidget {
   final VoidCallback onSend;
   final VoidCallback onStop;
 
-  /// 这段对话改过的设置（范围、人设），显示在输入框上方；没改过时为空，
-  /// 这一行不占位置。
+  /// 上下文提示语；为 null 时使用默认“问点什么…”。
+  final String? hintText;
+
+  /// 这段对话改过的设置（范围、人设），显示在输入框上方；没改过时为空。
   final List<Widget> contextChips;
 
-  /// “＋”菜单里附图之外的几行（范围、人设）。
+  /// “＋”菜单里附图之外的平铺几行（保留兼容）。
   final List<AiComposerOption> options;
 
-  /// “模型 · 思考”按钮（[AiComposerModelButton]）；null 时不放。
+  /// “＋”菜单里的“对话范围”级联二级菜单配置。
+  final AiComposerScopeSubmenu? scopeSubmenu;
+
+  /// 空闲时的“模型 · 思考”胶囊按钮；null 时不放。
   final Widget? model;
+
+  /// 生成中 / 等待确认时替代模型胶囊展示的实时状态（独立子树，不牵连消息列表）。
+  final Widget? statusIndicator;
 
   /// 这条消息的附图；null 时没有附图按钮。
   final DiaryCommentImagesController? images;
@@ -118,9 +124,13 @@ class _AiChatComposerState extends State<AiChatComposer> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final glass = AppGlassField.of(context);
-    final fill = glass?.fill ?? colors.surfaceContainerHigh;
+    final isLight = theme.brightness == Brightness.light;
+    final fill =
+        glass?.fill ??
+        (isLight ? colors.surfaceContainerLowest : colors.surfaceContainer);
     final idle =
-        glass?.border?.color ?? colors.outlineVariant.withValues(alpha: 0.5);
+        glass?.border?.color ??
+        colors.outlineVariant.withValues(alpha: isLight ? 0.55 : 0.45);
     Widget field = TextField(
       controller: widget.controller,
       focusNode: widget.focusNode,
@@ -129,9 +139,13 @@ class _AiChatComposerState extends State<AiChatComposer> {
       maxLines: 6,
       keyboardType: TextInputType.multiline,
       textInputAction: TextInputAction.newline,
-      style: theme.textTheme.bodyLarge,
+      style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15.5, height: 1.45),
       decoration: InputDecoration(
-        hintText: l10n.aiChatInputHint,
+        hintText: widget.hintText ?? l10n.aiChatInputHint,
+        hintStyle: theme.textTheme.bodyLarge?.copyWith(
+          fontSize: 15.5,
+          color: colors.onSurfaceVariant.withValues(alpha: 0.72),
+        ),
         filled: false,
         isDense: true,
         border: InputBorder.none,
@@ -151,10 +165,15 @@ class _AiChatComposerState extends State<AiChatComposer> {
         child: field,
       );
     }
+
+    final middleWidget = widget.busy && widget.statusIndicator != null
+        ? widget.statusIndicator
+        : widget.model;
+
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(widget.side, 4, widget.side, 10),
+        padding: EdgeInsets.fromLTRB(widget.side, 6, widget.side, 12),
         child: ExpressiveStateBlend(
           active: widget.focusNode.hasFocus,
           builder: (context, t, _) => DecoratedBox(
@@ -164,11 +183,20 @@ class _AiChatComposerState extends State<AiChatComposer> {
               border: Border.all(
                 color: Color.lerp(
                   idle,
-                  colors.primary.withValues(alpha: 0.5),
+                  colors.primary.withValues(alpha: 0.55),
                   t,
                 )!,
                 width: 1,
               ),
+              boxShadow: glass != null || !isLight
+                  ? null
+                  : <BoxShadow>[
+                      BoxShadow(
+                        color: colors.shadow.withValues(alpha: 0.06),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -177,7 +205,6 @@ class _AiChatComposerState extends State<AiChatComposer> {
                 if (widget.images case final images?)
                   AiComposerImageStrip(images: images),
                 ?widget.note,
-                // 改过的设置出现 / 消失时补间高度，输入框不跳一下。
                 AnimatedSize(
                   duration: ExpressiveMotion.duration(
                     context,
@@ -188,7 +215,7 @@ class _AiChatComposerState extends State<AiChatComposer> {
                   child: widget.contextChips.isEmpty
                       ? const SizedBox(width: double.infinity)
                       : Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: TextFieldTapRegion(
@@ -214,28 +241,26 @@ class _AiChatComposerState extends State<AiChatComposer> {
                         TextFieldTapRegion(
                           child: AiComposerAttachButton(
                             images: images,
-                            // 生成中也能先给下一条消息选图（与打字一样）；
-                            // 发送按钮那时是“停止”，不会提前发出。
                             enabled: widget.enabled,
                             onPick: onPick,
                             onTakePhoto: widget.onTakePhoto,
                             options: widget.options,
+                            scopeSubmenu: widget.scopeSubmenu,
                           ),
                         ),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: 4),
                       ],
-                      // 模型按钮靠左、按内容取宽，放不下时省略而不是滚动。
                       Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: widget.model == null
+                          child: middleWidget == null
                               ? null
-                              : TextFieldTapRegion(child: widget.model!),
+                              : TextFieldTapRegion(child: middleWidget),
                         ),
                       ),
                       const SizedBox(width: 8),
                       TextFieldTapRegion(
-                        child: _SendButton(
+                        child: _SendMorphButton(
                           controller: widget.controller,
                           images: widget.images,
                           busy: widget.busy,
@@ -256,8 +281,10 @@ class _AiChatComposerState extends State<AiChatComposer> {
   }
 }
 
-class _SendButton extends StatelessWidget {
-  const _SendButton({
+/// 44dp 发送 ⇄ 停止形变按钮（设计稿 09 #2）：
+/// 正圆（圆角 22）平滑形变为圆角方（圆角 14），按压轻缩并轻震。
+class _SendMorphButton extends StatefulWidget {
+  const _SendMorphButton({
     required this.controller,
     required this.images,
     required this.busy,
@@ -274,191 +301,130 @@ class _SendButton extends StatelessWidget {
   final VoidCallback onStop;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AnimatedSwitcher(
-      duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
-      transitionBuilder: (child, animation) => ScaleTransition(
-        scale: Tween<double>(begin: 0.8, end: 1).animate(animation),
-        child: FadeTransition(opacity: animation, child: child),
-      ),
-      child: busy
-          ? IconButton.outlined(
-              key: const ValueKey<String>('stop'),
-              tooltip: l10n.aiPanelStop,
-              onPressed: onStop,
-              icon: const FaIcon(FontAwesomeIcons.stop, size: 14),
-            )
-          : ListenableBuilder(
-              key: const ValueKey<String>('send'),
-              listenable: Listenable.merge(<Listenable?>[controller, images]),
-              builder: (context, _) {
-                final images = this.images;
-                final hasImages = images != null && images.images.isNotEmpty;
-                final copying = images != null && images.isBusy;
-                final ready =
-                    enabled &&
-                    !copying &&
-                    (controller.text.trim().isNotEmpty || hasImages);
-                return IconButton.filled(
-                  tooltip: l10n.aiPanelSend,
-                  onPressed: ready ? onSend : null,
-                  icon: const FaIcon(FontAwesomeIcons.arrowUp, size: 16),
-                );
-              },
-            ),
-    );
-  }
+  State<_SendMorphButton> createState() => _SendMorphButtonState();
 }
 
-/// 输入框上方的一枚胶囊：这段对话改过的一项设置（`secondaryContainer`
-/// 底）。点按再改；[onClear] 给出时行尾有一枚 ×，点了复原为默认。
-class AiComposerChip extends StatelessWidget {
-  const AiComposerChip({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.emoji,
-    this.tooltip,
-    this.onClear,
-  });
+class _SendMorphButtonState extends State<_SendMorphButton> {
+  bool _pressed = false;
 
-  final String label;
-  final VoidCallback? onPressed;
-  final FaIconData? icon;
-  final String? emoji;
-  final String? tooltip;
-  final VoidCallback? onClear;
+  void _fire(VoidCallback action) {
+    unawaited(HapticFeedback.lightImpact());
+    action();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final foreground = onPressed == null
-        ? colors.onSecondaryContainer.withValues(alpha: 0.5)
-        : colors.onSecondaryContainer;
-    final body = InkWell(
-      onTap: onPressed,
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(
-          start: 10,
-          end: onClear == null ? 10 : 4,
-          top: 7,
-          bottom: 7,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (emoji != null)
-              Text(
-                emoji!,
-                style: theme.textTheme.labelMedium?.copyWith(fontSize: 13),
-              )
-            else if (icon != null)
-              FaIcon(icon, size: 12, color: foreground),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelMedium?.copyWith(color: foreground),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final colors = Theme.of(context).colorScheme;
+    final duration = ExpressiveMotion.duration(
+      context,
+      ExpressiveMotion.medium,
     );
-    return Material(
-      color: colors.secondaryContainer,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          tooltip == null ? body : Tooltip(message: tooltip!, child: body),
-          if (onClear != null)
-            Tooltip(
-              message: l10n.commonReset,
-              child: InkWell(
-                onTap: onClear,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 6,
-                    end: 10,
-                    top: 8,
-                    bottom: 8,
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable?>[
+        widget.controller,
+        widget.images,
+      ]),
+      builder: (context, _) {
+        final images = widget.images;
+        final hasImages = images != null && images.images.isNotEmpty;
+        final copying = images != null && images.isBusy;
+        final ready =
+            widget.enabled &&
+            !copying &&
+            (widget.controller.text.trim().isNotEmpty || hasImages);
+        final interactive = widget.busy || ready;
+
+        final bg = widget.busy
+            ? colors.surfaceContainerHighest
+            : ready
+            ? colors.primary
+            : colors.surfaceContainerHighest.withValues(alpha: 0.72);
+        final fg = widget.busy
+            ? colors.onSurface
+            : ready
+            ? colors.onPrimary
+            : colors.onSurfaceVariant.withValues(alpha: 0.45);
+        final radius = BorderRadius.circular(widget.busy ? 14 : 22);
+
+        return AnimatedScale(
+          scale: _pressed && interactive ? 0.92 : 1.0,
+          duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
+          curve: ExpressiveMotion.spatial,
+          child: Listener(
+            onPointerDown: interactive
+                ? (_) => setState(() => _pressed = true)
+                : null,
+            onPointerUp: (_) {
+              if (_pressed) setState(() => _pressed = false);
+            },
+            onPointerCancel: (_) {
+              if (_pressed) setState(() => _pressed = false);
+            },
+            child: AnimatedContainer(
+              duration: duration,
+              curve: ExpressiveMotion.spatial,
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: radius,
+                border: widget.busy
+                    ? Border.all(
+                        color: colors.outline.withValues(alpha: 0.55),
+                        width: 1.2,
+                      )
+                    : null,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: IconButton(
+                tooltip: widget.busy ? l10n.aiPanelStop : l10n.aiPanelSend,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
+                ),
+                style: IconButton.styleFrom(
+                  shape: RoundedRectangleBorder(borderRadius: radius),
+                  foregroundColor: fg,
+                  disabledForegroundColor: fg,
+                ),
+                onPressed: widget.busy
+                    ? () => _fire(widget.onStop)
+                    : ready
+                    ? () => _fire(widget.onSend)
+                    : null,
+                icon: AnimatedSwitcher(
+                  duration: ExpressiveMotion.duration(
+                    context,
+                    ExpressiveMotion.fast,
                   ),
-                  child: FaIcon(
-                    FontAwesomeIcons.xmark,
-                    size: 11,
-                    color: foreground,
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.72,
+                      end: 1.0,
+                    ).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
                   ),
+                  child: widget.busy
+                      ? FaIcon(
+                          FontAwesomeIcons.stop,
+                          key: const ValueKey<String>('stop'),
+                          size: 14,
+                          color: fg,
+                        )
+                      : FaIcon(
+                          FontAwesomeIcons.arrowUp,
+                          key: const ValueKey<String>('send'),
+                          size: 16,
+                          color: fg,
+                        ),
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 底排的“模型 · 思考”按钮：没有描边的胶囊，文字放不下时省略，行尾一枚
-/// 向下的小箭头表示会打开面板。[custom]（这段对话换过模型或思考强度）时
-/// 为 `secondaryContainer` 底。
-class AiComposerModelButton extends StatelessWidget {
-  const AiComposerModelButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.custom = false,
-    this.tooltip,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool custom;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final base = custom ? colors.onSecondaryContainer : colors.onSurfaceVariant;
-    final foreground = onPressed == null ? base.withValues(alpha: 0.5) : base;
-    final button = Material(
-      color: custom ? colors.secondaryContainer : Colors.transparent,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              FaIcon(FontAwesomeIcons.microchip, size: 12, color: foreground),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: foreground,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              FaIcon(FontAwesomeIcons.angleDown, size: 10, color: foreground),
-            ],
           ),
-        ),
-      ),
+        );
+      },
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }

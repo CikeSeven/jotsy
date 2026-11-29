@@ -268,22 +268,16 @@ Widget diaryMoreMenuEntry(
 
 /// 预览页的分享入口：顶栏分享按钮（预览页与阅读式编辑页）与编辑页“更多 →
 /// 分享”共用，打开同一个分享面板（指定应用、系统分享、复制文字与长图，见
-/// `DiaryPreviewExportController.openShareSheet`）。[background] 为长图底色。
+/// `DiaryPreviewExportController.openShareSheet`）。
 Future<void> openDiaryPreviewShare(
   BuildContext context,
   WidgetRef ref, {
   required DiaryPreviewExportController export,
   required DiaryWithTags detail,
-  required Color background,
 }) async {
   final service = await ref.read(settingsServiceProvider.future);
   if (!context.mounted) {
     return;
   }
-  await export.openShareSheet(
-    context,
-    detail: detail,
-    settings: service,
-    background: background,
-  );
+  await export.openShareSheet(context, detail: detail, settings: service);
 }

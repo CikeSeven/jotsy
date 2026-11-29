@@ -8,6 +8,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/cloud_backup_drive.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_state.dart';
 import 'package:node_diary/core/services/cloud_backup_models.dart';
 import 'package:node_diary/core/services/cloud_backup_options.dart';
 import 'package:node_diary/core/services/cloud_backup_presets.dart';
@@ -20,12 +21,37 @@ import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_target_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _CloudBackupPageTestService extends CloudBackupService {
+  _CloudBackupPageTestService({
+    required super.database,
+    required super.settingsService,
+    required super.targets,
+    required super.dataRoot,
+  }) : super(drives: const <CloudBackupKind, CloudDriveProvider>{});
+
+  _CloudBackupPageTestState? _state;
+
+  @override
+  Future<_CloudBackupPageTestState> localState() async =>
+      _state ??= _CloudBackupPageTestState();
+}
+
+class _CloudBackupPageTestState extends CloudBackupLocalState {
+  _CloudBackupPageTestState()
+    : super(root: Directory.systemTemp, dataRoot: Directory.systemTemp);
+
+  CloudBackupTargetState backupState = const CloudBackupTargetState();
+
+  @override
+  Future<CloudBackupTargetState> read(String targetId) async => backupState;
+}
+
 /// 网盘备份页面的交互回归：表单对齐、草稿在保存前不落盘、寻址锁定、
 /// 位置列表与添加面板。
 void main() {
   late CloudBackupSettingsService targets;
   late AppDatabase database;
-  late CloudBackupService service;
+  late _CloudBackupPageTestService service;
 
   // 服务必须在测试体（FakeAsync 区域）内创建：串行写入链上的 Future 若诞生
   // 在 setUp 的真实区域，其微任务不会随 tester.pump 推进，保存会一直挂起。
@@ -34,12 +60,10 @@ void main() {
     targets = await CloudBackupSettingsService.create();
     database = AppDatabase.forTesting(NativeDatabase.memory());
     final dataRoot = Directory.systemTemp.createTempSync('cloud_backup_ui_');
-    service = CloudBackupService(
+    service = _CloudBackupPageTestService(
       database: database,
       settingsService: await SettingsService.create(),
       targets: targets,
-      // 测试包没有配置任何网盘的应用密钥。
-      drives: const <CloudBackupKind, CloudDriveProvider>{},
       dataRoot: () async => dataRoot,
     );
     addTearDown(() async {
@@ -53,6 +77,7 @@ void main() {
     WidgetTester tester,
     Widget home, {
     List<CloudBackupTarget> saved = const <CloudBackupTarget>[],
+    Brightness brightness = Brightness.light,
   }) async {
     await createServices();
     for (final target in saved) {
@@ -67,6 +92,7 @@ void main() {
           cloudBackupServiceProvider.overrideWith((ref) async => service),
         ],
         child: MaterialApp(
+          theme: ThemeData(brightness: brightness),
           locale: const Locale('zh'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -254,37 +280,55 @@ void main() {
     expect(find.text(l10n.cloudIncrementalForgetChain), findsNothing);
   });
 
-  testWidgets('automatic backup can be turned on once a chain exists', (
-    tester,
-  ) async {
-    final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
-    final target = savedWebDav(
-      const CloudBackupOptions().withChain('0a1b2c3d', ''),
-    );
-    await pumpPage(
-      tester,
-      CloudBackupTargetPage(target: target),
-      saved: [target],
-    );
-    expect(find.text(l10n.cloudIncrementalForgetChain), findsOneWidget);
-    expect(find.text(l10n.cloudAutoBackupIntervalTitle), findsNothing);
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'automatic backup requires a successful backup in ${brightness.name} mode',
+      (tester) async {
+        final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+        final target = savedWebDav(
+          const CloudBackupOptions().withChain('0a1b2c3d', ''),
+        );
+        await pumpPage(
+          tester,
+          CloudBackupTargetPage(target: target),
+          saved: [target],
+          brightness: brightness,
+        );
+        expect(find.text(l10n.cloudIncrementalForgetChain), findsOneWidget);
+        expect(find.text(l10n.cloudAutoBackupIntervalTitle), findsNothing);
+        SwitchListTile autoSwitch() => tester.widget<SwitchListTile>(
+          switchTile(l10n.cloudAutoBackupTitle),
+        );
+        expect(autoSwitch().onChanged, isNull);
+        expect(autoSwitch().value, isFalse);
+        expect(find.text(l10n.cloudAutoBackupNeedsChain), findsOneWidget);
 
-    await tester.ensureVisible(switchTile(l10n.cloudAutoBackupTitle));
-    await tester.pumpAndSettle();
-    await tester.tap(switchTile(l10n.cloudAutoBackupTitle));
-    await tester.pumpAndSettle();
+        final local = await service.localState();
+        local.backupState = const CloudBackupTargetState(
+          lastIndexName: 'saved.idx',
+        );
+        local.revision.value++;
+        await tester.pumpAndSettle();
+        expect(autoSwitch().onChanged, isNotNull);
 
-    expect(targets.targetById(target.id)!.options.autoBackup, isTrue);
-    expect(find.text(l10n.cloudAutoBackupIntervalTitle), findsOneWidget);
-    await tester.ensureVisible(find.text(l10n.cloudAutoBackupWeekly));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l10n.cloudAutoBackupWeekly));
-    await tester.pumpAndSettle();
-    expect(
-      targets.targetById(target.id)!.options.autoInterval,
-      CloudAutoBackupInterval.weekly,
+        await tester.ensureVisible(switchTile(l10n.cloudAutoBackupTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(switchTile(l10n.cloudAutoBackupTitle));
+        await tester.pumpAndSettle();
+
+        expect(targets.targetById(target.id)!.options.autoBackup, isTrue);
+        expect(find.text(l10n.cloudAutoBackupIntervalTitle), findsOneWidget);
+        await tester.ensureVisible(find.text(l10n.cloudAutoBackupWeekly));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.cloudAutoBackupWeekly));
+        await tester.pumpAndSettle();
+        expect(
+          targets.targetById(target.id)!.options.autoInterval,
+          CloudAutoBackupInterval.weekly,
+        );
+        // 选项与连接配置分开存：保存表单不会冲掉记住的链。
+        expect(targets.targetById(target.id)!.options.chain, '0a1b2c3d');
+      },
     );
-    // 选项与连接配置分开存：保存表单不会冲掉记住的链。
-    expect(targets.targetById(target.id)!.options.chain, '0a1b2c3d');
-  });
+  }
 }

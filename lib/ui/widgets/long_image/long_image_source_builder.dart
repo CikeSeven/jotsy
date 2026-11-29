@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
 /// [LongImageSourceBuilder] 交给 builder 的当前解析状态。
@@ -79,6 +80,15 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
 
   void _resolve() {
     final source = widget.source;
+    final capture = LongImageCaptureScope.readOf(context);
+    if (capture != null && capture.isImageDimensionPinned(source)) {
+      _applySize(
+        source,
+        capture.pinnedImageDimension(source),
+        synchronous: true,
+      );
+      return;
+    }
     if (ImageDimensions.isResolved(source)) {
       _applySize(source, ImageDimensions.peek(source), synchronous: true);
       return;
@@ -86,9 +96,10 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
     if (!widget.enabled) {
       return;
     }
-    ImageDimensions.resolve(source).then((size) {
+    final future = ImageDimensions.resolve(source).then((size) {
       _applySize(source, size, synchronous: false);
     });
+    capture?.track(future);
   }
 
   void _applySize(String source, Size? size, {required bool synchronous}) {
@@ -117,15 +128,23 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
       );
       return;
     }
+    // 单片就能完整装下且远低于安全纹理上限的小型长图，不必切片复制到磁盘，
+    // 首帧同步直接解码原图。
+    if (size.height <= LongImageTileService.tileHeight &&
+        size.width <= kSafeImageDecodeExtent) {
+      _set(_withTiles(size, fallback()), synchronous: synchronous);
+      return;
+    }
     if (!widget.enabled) {
       return;
     }
-    service.tilesFor(source).then((tiles) {
+    final future = service.tilesFor(source).then((tiles) {
       if (!mounted || source != widget.source) {
         return;
       }
       _set(_withTiles(size, tiles ?? fallback()), synchronous: false);
     });
+    LongImageCaptureScope.readOf(context)?.track(future);
   }
 
   static LongImageSnapshot _withTiles(Size size, LongImageTiles tiles) =>

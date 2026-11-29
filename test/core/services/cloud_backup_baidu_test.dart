@@ -68,12 +68,13 @@ void main() {
   }
 
   /// uinfo：vip_type 决定分片大小（0 → 4 MiB）。
-  void serveUserInfo({int vipType = 0}) => server.json(
+  void serveUserInfo({int vipType = 0, int uk = 208281036}) => server.json(
     'GET',
     '/rest/2.0/xpan/nas',
     (_) => {
       'errno': 0,
       'vip_type': vipType,
+      'uk': uk,
       'baidu_name': 'baidu_user',
       'netdisk_name': 'netdisk_user',
     },
@@ -607,6 +608,15 @@ void main() {
 
       expect(server.received('POST', _filePath), hasLength(1));
     });
+  });
+
+  test('fetchAccount reads the stable uk and netdisk name', () async {
+    serveUserInfo(uk: 987654321);
+
+    final account = await provider.fetchAccount(http, session(http));
+
+    expect(account?.id, '987654321');
+    expect(account?.displayName, 'netdisk_user');
   });
 
   group('token handling', () {

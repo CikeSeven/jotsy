@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
@@ -15,6 +17,7 @@ import 'cloud_backup_incremental_state.dart';
 import 'cloud_backup_models.dart';
 import 'cloud_backup_target.dart';
 import 'data_archive_service.dart';
+import 'lan_sync/sync/sync_media_index.dart';
 import 'settings_service.dart';
 
 /// 网盘增量备份的恢复编排。
@@ -54,6 +57,7 @@ class CloudIncrementalRestore {
     required IncrementalSnapshotRef snapshot,
     required String? password,
     CloudBackupProgress? onProgress,
+    int? destinationVersion,
   }) async {
     final snap = snapshot.snapshot;
     if (snap == null) {
@@ -68,12 +72,14 @@ class CloudIncrementalRestore {
         password: password,
         onProgress: onProgress,
       );
+      final payload = await _verifiedPayload(payloadJson, index.payloadSha256);
       return IncrementalSnapshotOpened._(
         snapshot: snapshot,
         index: index,
         payloadJson: payloadJson,
-        payload: BackupPayload.decode(payloadJson),
+        payload: payload,
         password: password,
+        destinationVersion: destinationVersion,
         scratch: scratch,
       );
     } catch (_) {
@@ -90,19 +96,18 @@ class CloudIncrementalRestore {
     required BackupImportMode mode,
     CloudBackupProgress? onDownloadProgress,
   }) async {
-    final (_, localFiles) = await scanIncrementalMedia(
+    final (localMedia, localFiles) = await scanIncrementalMedia(
       dataRoot: dataRoot,
       mediaIndex: state.mediaIndex,
     );
-    final plan = await _plan(opened.index, localFiles);
+    final plan = _plan(opened.index, localMedia, localFiles);
     final io = _io(target, remote, opened._scratch);
 
-    final downloads = <String, File>{};
+    final entries = <CloudBackupEntry>[];
     if (plan.packs.isNotEmpty) {
       final remoteFiles = {
         for (final file in await io.listFiles()) file.fileName: file,
       };
-      final entries = <CloudBackupEntry>[];
       for (final name in plan.packs.keys) {
         final entry = remoteFiles[name];
         if (entry == null) {
@@ -110,19 +115,10 @@ class CloudIncrementalRestore {
         }
         entries.add(entry);
       }
-      final total = entries.every((entry) => entry.size != null)
-          ? entries.fold<int>(0, (sum, entry) => sum + entry.size!)
-          : null;
-      var done = 0;
-      for (final entry in entries) {
-        downloads[entry.fileName] = await io.download(
-          entry,
-          onProgress: (transferred, _) =>
-              onDownloadProgress?.call(done + transferred, total),
-        );
-        done += entry.size ?? 0;
-      }
     }
+    final total = entries.every((entry) => entry.size != null)
+        ? entries.fold<int>(0, (sum, entry) => sum + entry.size!)
+        : null;
 
     return DataArchiveService.importFromPreparedStaging(
       database: database,
@@ -133,29 +129,39 @@ class CloudIncrementalRestore {
           p.join(staging.path, backupPayloadFileName),
         ).writeAsString(opened.payloadJson, flush: true);
         for (final (key, source) in plan.copies) {
-          final stat = await File(source.path).stat();
-          if (stat.type != FileSystemEntityType.file ||
-              stat.modified.millisecondsSinceEpoch != source.modifiedAt) {
-            throw IncrementalMediaChangedException(source.path);
-          }
           final destination = File(stagingPathOf(staging, key));
           await destination.parent.create(recursive: true);
           await File(source.path).copy(destination.path);
+          if (await syncSha256OfFile(destination) !=
+              opened.index.media[key]!.sha256) {
+            throw IncrementalMediaChangedException(source.path);
+          }
         }
+        if (entries.isEmpty) return;
         final scratch = Directory(p.join(staging.path, '.pack_scratch'));
         await scratch.create();
         try {
-          for (final MapEntry(key: name, value: targets)
-              in plan.packs.entries) {
-            final missing = await placeIncrementalPackContents(
-              pack: downloads[name]!,
-              targets: targets,
-              staging: staging,
-              scratch: scratch,
-              password: opened.password,
+          var done = 0;
+          for (final entry in entries) {
+            final pack = await io.download(
+              entry,
+              onProgress: (transferred, _) =>
+                  onDownloadProgress?.call(done + transferred, total),
             );
-            if (missing.isNotEmpty) {
-              throw FormatException('增量备份的媒体包已损坏：$name');
+            try {
+              final missing = await placeIncrementalPackContents(
+                pack: pack,
+                targets: plan.packs[entry.fileName]!,
+                staging: staging,
+                scratch: scratch,
+                password: opened.password,
+              );
+              if (missing.isNotEmpty) {
+                throw FormatException('增量备份的媒体包已损坏：${entry.fileName}');
+              }
+              done += await pack.length();
+            } finally {
+              await pack.delete();
             }
           }
         } finally {
@@ -167,11 +173,11 @@ class CloudIncrementalRestore {
 
   /// 每个媒体键的来源：本机同一路径同一内容 → 复制它；本机别处有同一内容
   /// → 复制那一份；都没有 → 从索引记录的媒体包里取。
-  Future<IncrementalRestorePlan> _plan(
+  IncrementalRestorePlan _plan(
     IncrementalIndex index,
+    Map<String, IncrementalMediaRef> local,
     Map<String, IncrementalLocalFile> localFiles,
-  ) async {
-    final local = await state.mediaIndex.describeAll(localFiles.keys);
+  ) {
     final byHash = <String, IncrementalLocalFile>{};
     for (final MapEntry(key: key, value: info) in local.entries) {
       byHash.putIfAbsent(info.sha256, () => localFiles[key]!);
@@ -215,6 +221,16 @@ class CloudIncrementalRestore {
   );
 }
 
+Future<BackupPayload> _verifiedPayload(String raw, String expectedHash) =>
+    Isolate.run(() {
+      final json = jsonDecode(raw);
+      if (json is! Map<String, dynamic> ||
+          incrementalPayloadSha256(json) != expectedHash) {
+        throw const FormatException('增量备份快照的载荷与索引不匹配');
+      }
+      return BackupPayload.fromJson(json);
+    }, debugName: 'backup.verifySnapshot');
+
 /// 恢复时每个媒体的来源。
 class IncrementalRestorePlan {
   const IncrementalRestorePlan(this.copies, this.packs);
@@ -234,6 +250,7 @@ class IncrementalSnapshotOpened {
     required this.payloadJson,
     required this.payload,
     required this.password,
+    required this.destinationVersion,
     required this._scratch,
   });
 
@@ -242,6 +259,7 @@ class IncrementalSnapshotOpened {
   final String payloadJson;
   final BackupPayload payload;
   final String? password;
+  final int? destinationVersion;
   final Directory _scratch;
 
   Future<void> dispose() async {

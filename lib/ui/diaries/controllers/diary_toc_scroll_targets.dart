@@ -166,7 +166,6 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
       _scheduleRemeasure();
       return;
     }
-    final viewportTopGlobal = viewportBox.localToGlobal(Offset.zero).dy;
     final currentPixels = pos.pixels;
     final tops = <double>[];
     final indices = <int>[];
@@ -181,9 +180,10 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
         }
         continue;
       }
+      // 相对视口自身坐标系测量：免疫外层容器转场（ContainerTransformPageRoute）
+      // 等祖先绘制缩放，防止入场期间把所有标题坐标按卡片比例永久缩水缓存。
       final docTop =
-          render.localToGlobal(Offset.zero).dy -
-          viewportTopGlobal +
+          render.localToGlobal(Offset.zero, ancestor: viewportBox).dy +
           currentPixels;
       tops.add(docTop);
       indices.add(i);
@@ -271,8 +271,7 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
 
     final landingY = topCoverInViewport + (isDesktop ? 16.0 : 12.0);
     final docTop =
-        nodeRender.localToGlobal(Offset.zero).dy -
-        viewportBox.localToGlobal(Offset.zero).dy +
+        nodeRender.localToGlobal(Offset.zero, ancestor: viewportBox).dy +
         pos.pixels;
     final targetPixels = (docTop - landingY).clamp(
       pos.minScrollExtent,
@@ -523,7 +522,6 @@ class DiaryEditorTocScrollTarget extends DiaryTocScrollTarget {
 
     // 只检查当前视口项范围内的标题（通常 0~5 个）。
     final viewportBox = scrollHandle.viewportBox;
-    final viewportTopGlobal = viewportBox?.localToGlobal(Offset.zero).dy;
     Map<int, DiaryEditorVisibleItem>? byIndex;
 
     for (var i = lo; i < n; i += 1) {
@@ -543,11 +541,12 @@ class DiaryEditorTocScrollTarget extends DiaryTocScrollTarget {
           topInViewport = vis.leadingEdge * viewportHeight;
         }
       }
-      if (topInViewport == null && viewportTopGlobal != null) {
+      if (topInViewport == null && viewportBox != null) {
         final render = node.key.currentContext?.findRenderObject();
         if (render is RenderBox && render.attached && render.hasSize) {
-          topInViewport =
-              render.localToGlobal(Offset.zero).dy - viewportTopGlobal;
+          topInViewport = render
+              .localToGlobal(Offset.zero, ancestor: viewportBox)
+              .dy;
         }
       }
       if (topInViewport != null && topInViewport <= thresholdY) {
@@ -719,8 +718,7 @@ class DiaryEditorTocScrollTarget extends DiaryTocScrollTarget {
     if (render is! RenderBox || !render.attached || !render.hasSize) {
       return null;
     }
-    return render.localToGlobal(Offset.zero).dy -
-        viewportBox.localToGlobal(Offset.zero).dy;
+    return render.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
   }
 
   @override

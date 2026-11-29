@@ -75,7 +75,14 @@ class CloudBackupLocalState {
       return null;
     }
     try {
-      return IncrementalIndex.decode(json['index'] as String);
+      final name = IncrementalFileName.parse(fileName);
+      if (name == null || name.kind != IncrementalFileKind.indexFile) {
+        return null;
+      }
+      return IncrementalIndex.decode(
+        json['index'] as String,
+        expectedChain: name.chain,
+      );
     } on FormatException {
       return null;
     }
@@ -207,9 +214,15 @@ class CloudBackupTargetState {
     this.pendingPacks = const <String, List<String>>{},
   });
 
-  /// 本机最近一次成功提交（或确认没有变化）时的索引文件名与整体指纹。
+  /// 最近一次成功提交或确认可恢复的索引。即使随后删除，它仍记录位置已
+  /// 初始化，允许下一轮自动备份联网补回恢复点。
   final String? lastIndexName;
+
+  /// 只在上次确认的索引仍可使用时允许自动备份离线跳过。
   final String? lastFingerprint;
+
+  bool canAutoBackup(CloudBackupOptions options) =>
+      options.hasChain && lastIndexName != null;
 
   /// 最近一次成功（含“没有变化”）的时间，自动备份据此计算间隔。
   final DateTime? lastSuccessAt;
@@ -284,6 +297,16 @@ class CloudBackupTargetState {
     pendingPacks: <String, List<String>>{...pendingPacks, packName: hashes},
   );
 
+  CloudBackupTargetState indexDeleted(String name) {
+    if (name != lastIndexName || lastFingerprint == null) return this;
+    return CloudBackupTargetState(
+      lastIndexName: lastIndexName,
+      lastFailureAt: lastFailureAt,
+      lastAuto: lastAuto,
+      pendingPacks: pendingPacks,
+    );
+  }
+
   CloudBackupTargetState withAuto(
     CloudAutoBackupStatus status, {
     bool failed = false,
@@ -319,8 +342,7 @@ bool isCloudAutoBackupDue({
   required CloudBackupTargetState state,
   required DateTime now,
 }) {
-  if (!options.autoBackup || !options.hasChain) return false;
-  if (state.lastIndexName == null) return false;
+  if (!options.autoBackup || !state.canAutoBackup(options)) return false;
   final failedAt = state.lastFailureAt;
   if (failedAt != null &&
       now.difference(failedAt) < cloudAutoBackupRetryDelay) {

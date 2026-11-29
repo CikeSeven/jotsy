@@ -46,7 +46,12 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
     velocity: 1.0,
   );
 
-  final ScrollController _scrollController = ScrollController();
+  // 不参与 PageStorage：避免与预览页外层的 PageStorageKey（翻页器 / 双栏
+  // tab_diaries）串槽，把正文的滚动偏移恢复到目录列表里。
+  late final ScrollController _scrollController = ScrollController(
+    initialScrollOffset: _initialScrollOffset(),
+    keepScrollOffset: false,
+  );
   late final AnimationController _markerY = AnimationController.unbounded(
     vsync: this,
   );
@@ -68,6 +73,23 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
     super.initState();
     _syncActiveMarker(animate: false, autoScroll: false);
     widget.activeIndex.addListener(_onActiveChanged);
+  }
+
+  double _initialScrollOffset() {
+    final active = widget.activeIndex.value;
+    final count = widget.headings.length;
+    if (active <= 0 || count == 0) return 0.0;
+    final rowH = widget.layout.sidebarRowHeight;
+    final viewport = math.min(
+      count * rowH,
+      math.max(
+        0.0,
+        widget.layout.sidebarMaxHeight - widget.layout.sidebarHeaderHeight,
+      ),
+    );
+    final maxScroll = math.max(0.0, count * rowH - viewport);
+    if (maxScroll <= 0) return 0.0;
+    return ((active + 0.5) * rowH - viewport / 2).clamp(0.0, maxScroll);
   }
 
   @override

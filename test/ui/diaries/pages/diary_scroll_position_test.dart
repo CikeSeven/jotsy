@@ -124,7 +124,7 @@ void main() {
 
   ScrollController previewScrollController(WidgetTester tester) => tester
       .widget<DiaryPreviewContent>(find.byType(DiaryPreviewContent))
-      .scrollController;
+      .scrollController!;
 
   DiaryEditorScrollHandle editScrollHandle(WidgetTester tester) =>
       tester.widget<DiaryEditor>(find.byType(DiaryEditor)).scrollHandle!;

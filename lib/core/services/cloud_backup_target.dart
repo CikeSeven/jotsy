@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'cloud_backup_models.dart';
 import 'cloud_backup_options.dart';
+import 'cloud_backup_oauth.dart';
+import 'cloud_backup_s3.dart';
+import 'webdav_models.dart';
 
 /// 一个已配置的备份位置（某个网盘账号或某个 WebDAV / S3 连接）。
 ///
@@ -20,6 +23,7 @@ class CloudBackupTarget {
     this.presetId,
     this.createdAt,
     this.options = const CloudBackupOptions(),
+    this.destinationVersion = 0,
   });
 
   /// 新建一个备份位置，id 随机生成，避免删除后重建复用旧 id。
@@ -74,9 +78,49 @@ class CloudBackupTarget {
   final DateTime? createdAt;
   final CloudBackupOptions options;
 
+  /// 当前进程内该位置所属的目的地版本（不落盘）：仅在目的地变更或位置移除
+  /// 时递增，令牌刷新与选项更新保持不变。
+  final int destinationVersion;
+
+  /// 只比较决定远端目录的配置。凭据轮换应继续使用原来的增量状态。
+  ///
+  /// 授权类网盘比较服务商提供的稳定账号 ID（不是展示名）；任一方缺失账号 ID
+  /// 时无法确认是否仍指向同一账号，按目的地已改变处理。
+  bool sameDestinationAs(CloudBackupTarget other) {
+    if (kind != other.kind) return false;
+    final destination = _destination;
+    return destination != null && destination == other._destination;
+  }
+
+  Object? get _destination {
+    switch (kind) {
+      case CloudBackupKind.webDav:
+        final dav = WebDavConfig.fromJson(config);
+        Object directory;
+        try {
+          directory = dav.remoteDirectoryUri;
+        } on WebDavConfigException {
+          directory = (dav.serverUrl.trim(), dav.normalizedRemoteDirectory);
+        }
+        return (directory, dav.normalizedUsername);
+      case CloudBackupKind.s3:
+        final s3 = S3BackupConfig.fromJson(config);
+        Object endpoint;
+        try {
+          endpoint = s3.endpointUri;
+        } on CloudBackupException {
+          endpoint = s3.endpoint.trim();
+        }
+        return (endpoint, s3.bucket.trim(), s3.normalizedPrefix, s3.pathStyle);
+      default:
+        return CloudDriveCredentials.accountIdOf(config);
+    }
+  }
+
   CloudBackupTarget copyWith({
     Map<String, Object?>? config,
     CloudBackupOptions? options,
+    int? destinationVersion,
   }) {
     return CloudBackupTarget(
       id: id,
@@ -85,6 +129,7 @@ class CloudBackupTarget {
       presetId: presetId,
       createdAt: createdAt,
       options: options ?? this.options,
+      destinationVersion: destinationVersion ?? this.destinationVersion,
     );
   }
 

@@ -5452,6 +5452,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryImageMenuFullSize => '恢复正常显示';
 
   @override
+  String get diaryImageMenuLongFull => '完整显示';
+
+  @override
+  String get diaryImageMenuLongFold => '折叠显示';
+
+  @override
   String get diaryImageMenuCopy => '复制';
 
   @override
@@ -18759,4 +18765,139 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get diaryPreviewStyleRememberScrollPositionSubtitle =>
       '再次打开或在阅读与编辑之间切换时，回到上次停留的位置';
+
+  @override
+  String get aiChatWelcomeStart => '从这里开始';
+
+  @override
+  String get aiChatQuickSleep => '帮我梳理最近一周的作息和睡眠';
+
+  @override
+  String get aiChatQuickTodos => '把最近日记里提到但还没做的事列成待办';
+
+  @override
+  String get aiChatStatusThinking => '正在思考';
+
+  @override
+  String get aiChatStatusReading => '正在阅读日记';
+
+  @override
+  String get aiChatStatusResponding => '正在回答';
+
+  @override
+  String get aiChatStatusWaitingConfirm => '等你确认';
+
+  @override
+  String aiChatReplyingElapsed(String elapsed) {
+    return '正在回答 · $elapsed';
+  }
+
+  @override
+  String get aiChatInputHintFollowUp => '接着问…';
+
+  @override
+  String get aiChatInputHintStreaming => '可以先写下一个问题';
+
+  @override
+  String get aiChatInputHintConfirm => '确认或取消后可以继续对话';
+
+  @override
+  String get aiChatCitationsAll => '全部';
+
+  @override
+  String get aiChatCitationCopyQuote => '复制引文';
+
+  @override
+  String get aiChatCitationLoading => '正在读取日记…';
+
+  @override
+  String get aiChatFollowUpMoreDetail => '展开说说';
+
+  @override
+  String get aiChatFollowUpMakeTodos => '整理成待办';
+
+  @override
+  String get aiChatFollowUpCompareEarlier => '对比更早的记录';
+
+  @override
+  String get aiChatFollowUpSummarize => '总结要点';
+
+  @override
+  String get aiChatModelSheetSubtitle => '只对这段对话生效，新对话会沿用最近的选择。';
+
+  @override
+  String get aiModelDefaultBadge => '默认';
+
+  @override
+  String get aiModelTools => '工具';
+
+  @override
+  String get aiModelNoToolsBadge => '不支持工具';
+
+  @override
+  String get aiChatManageProviders => '管理服务商';
+
+  @override
+  String get aiChatSheetDone => '完成';
+
+  @override
+  String get aiChatAssistantSettings => 'AI 助手设置';
+
+  @override
+  String get aiErrorTitleNetwork => '连不上 AI 服务';
+
+  @override
+  String get aiErrorTitleTimeout => '请求响应超时';
+
+  @override
+  String get aiErrorTitleRateLimited => '请求过于频繁';
+
+  @override
+  String get aiErrorTitleAuth => '身份验证未通过';
+
+  @override
+  String get aiErrorTitleQuota => '额度或余额不足';
+
+  @override
+  String get aiErrorTitleModel => '模型或接口不可用';
+
+  @override
+  String get aiErrorTitleContext => '内容超出长度限制';
+
+  @override
+  String get aiErrorTitleFiltered => '请求被内容策略拦截';
+
+  @override
+  String get aiErrorTitleServer => '服务商暂时不可用';
+
+  @override
+  String get aiErrorTitleGeneric => '请求没有成功';
+
+  @override
+  String get aiChatRetryWithModelPrefix => '换个模型也可以：';
+
+  @override
+  String aiChatRetryWithModelAction(String model) {
+    return '改用 $model 重试';
+  }
+
+  @override
+  String get aiChatMenuScope => '对话范围';
+
+  @override
+  String get aiChatScopePinDiary => '固定一篇日记…';
+
+  @override
+  String aiChatScopeChipLabel(String label) {
+    return '范围：$label';
+  }
+
+  @override
+  String get aiChatScopeClear => '恢复自动范围';
+
+  @override
+  String get aiChatSwitchPersona => '切换人设';
+
+  @override
+  String get aiChatLoadOlder => '正在加载更早的消息…';
 }

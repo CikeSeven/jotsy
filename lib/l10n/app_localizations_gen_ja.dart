@@ -5562,6 +5562,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryImageMenuFullSize => '通常の大きさで表示';
 
   @override
+  String get diaryImageMenuLongFull => '全体を表示';
+
+  @override
+  String get diaryImageMenuLongFold => '折りたたむ';
+
+  @override
   String get diaryImageMenuCopy => 'コピー';
 
   @override
@@ -19041,4 +19047,139 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get diaryPreviewStyleRememberScrollPositionSubtitle =>
       '再び開いたときや閲覧と編集を切り替えたときに、前回の位置へ戻ります';
+
+  @override
+  String get aiChatWelcomeStart => 'ここから始める';
+
+  @override
+  String get aiChatQuickSleep => 'この1週間の睡眠と生活リズムを整理して';
+
+  @override
+  String get aiChatQuickTodos => '最近の日記にある未完了の予定を ToDo にして';
+
+  @override
+  String get aiChatStatusThinking => '考え中';
+
+  @override
+  String get aiChatStatusReading => '日記を読み込み中';
+
+  @override
+  String get aiChatStatusResponding => '回答中';
+
+  @override
+  String get aiChatStatusWaitingConfirm => '確認待ち';
+
+  @override
+  String aiChatReplyingElapsed(String elapsed) {
+    return '回答中 · $elapsed';
+  }
+
+  @override
+  String get aiChatInputHintFollowUp => '続けて質問…';
+
+  @override
+  String get aiChatInputHintStreaming => '次の質問を下書きできます';
+
+  @override
+  String get aiChatInputHintConfirm => '確認またはキャンセルしてから続けられます';
+
+  @override
+  String get aiChatCitationsAll => 'すべて';
+
+  @override
+  String get aiChatCitationCopyQuote => '引用をコピー';
+
+  @override
+  String get aiChatCitationLoading => '日記を読み込み中…';
+
+  @override
+  String get aiChatFollowUpMoreDetail => 'もう少し詳しく';
+
+  @override
+  String get aiChatFollowUpMakeTodos => 'ToDo にまとめる';
+
+  @override
+  String get aiChatFollowUpCompareEarlier => '以前の記録と比べる';
+
+  @override
+  String get aiChatFollowUpSummarize => '要点をまとめる';
+
+  @override
+  String get aiChatModelSheetSubtitle => 'この会話だけに適用されます。新しい会話では最新の選択が引き継がれます。';
+
+  @override
+  String get aiModelDefaultBadge => 'デフォルト';
+
+  @override
+  String get aiModelTools => 'ツール';
+
+  @override
+  String get aiModelNoToolsBadge => 'ツール非対応';
+
+  @override
+  String get aiChatManageProviders => 'プロバイダー管理';
+
+  @override
+  String get aiChatSheetDone => '完了';
+
+  @override
+  String get aiChatAssistantSettings => 'AI アシスタント設定';
+
+  @override
+  String get aiErrorTitleNetwork => 'AI サービスに接続できません';
+
+  @override
+  String get aiErrorTitleTimeout => '応答がタイムアウトしました';
+
+  @override
+  String get aiErrorTitleRateLimited => 'リクエストが多すぎます';
+
+  @override
+  String get aiErrorTitleAuth => '認証に失敗しました';
+
+  @override
+  String get aiErrorTitleQuota => '残高・クォータ不足';
+
+  @override
+  String get aiErrorTitleModel => 'モデルまたはアドレスが無効';
+
+  @override
+  String get aiErrorTitleContext => '内容が長すぎます';
+
+  @override
+  String get aiErrorTitleFiltered => 'コンテンツポリシーにより拒否';
+
+  @override
+  String get aiErrorTitleServer => 'サービスが一時的に利用不可';
+
+  @override
+  String get aiErrorTitleGeneric => 'リクエストに失敗しました';
+
+  @override
+  String get aiChatRetryWithModelPrefix => '別のモデルで試す：';
+
+  @override
+  String aiChatRetryWithModelAction(String model) {
+    return '$model で再試行';
+  }
+
+  @override
+  String get aiChatMenuScope => '会話の対象範囲';
+
+  @override
+  String get aiChatScopePinDiary => '日記を1件固定…';
+
+  @override
+  String aiChatScopeChipLabel(String label) {
+    return '範囲：$label';
+  }
+
+  @override
+  String get aiChatScopeClear => '範囲を自動に戻す';
+
+  @override
+  String get aiChatSwitchPersona => 'ペルソナを切り替え';
+
+  @override
+  String get aiChatLoadOlder => '以前のメッセージを読み込み中…';
 }

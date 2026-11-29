@@ -89,6 +89,7 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
   final ScrollChromeHider _hider = ScrollChromeHider(revealAtEnd: true);
   bool _revealed = true;
   bool _titlePast = false;
+  int _hideLockCount = 0;
   ScrollMetrics? _pendingTitleMetrics;
 
   @override
@@ -126,7 +127,7 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
     if (notification.metrics.axis != Axis.vertical) {
       return false;
     }
-    if (widget.hideOnScroll) {
+    if (widget.hideOnScroll && _hideLockCount == 0) {
       final hidden = _hider.handle(notification);
       if (hidden != null) {
         _setRevealed(!hidden);
@@ -141,8 +142,21 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
       // 外部原因浮出后，下一次滚动收起要重新累计满阈值。
       _hider.reset();
       _setRevealed(true);
-    } else if (widget.hideOnScroll) {
+    } else if (widget.hideOnScroll && _hideLockCount == 0) {
       _setRevealed(false);
+    }
+    return true;
+  }
+
+  bool _handleHideLock(FloatingTopBarHideLockNotification notification) {
+    if (notification.locked) {
+      _hideLockCount += 1;
+    } else if (_hideLockCount > 0) {
+      _hideLockCount -= 1;
+      if (_hideLockCount == 0) {
+        // 解锁后重新累计滚动收起阈值，避免一解锁立刻跳隐。
+        _hider.reset();
+      }
     }
     return true;
   }
@@ -236,20 +250,23 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
         statusBarColor != null && FloatingTopBarStatusStrip.fadesOf(context);
     return Stack(
       children: <Widget>[
-        NotificationListener<FloatingTopBarRevealNotification>(
-          onNotification: _handleRevealRequest,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _handleScroll,
-            child: FloatingTopBarCover(
-              coveredBottom: _coveredBottom,
-              child: widget.insetChild
-                  ? Padding(
-                      padding: EdgeInsets.only(
-                        top: _statusBar + FloatingTopBar.extent,
-                      ),
-                      child: widget.child,
-                    )
-                  : widget.child,
+        NotificationListener<FloatingTopBarHideLockNotification>(
+          onNotification: _handleHideLock,
+          child: NotificationListener<FloatingTopBarRevealNotification>(
+            onNotification: _handleRevealRequest,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _handleScroll,
+              child: FloatingTopBarCover(
+                coveredBottom: _coveredBottom,
+                child: widget.insetChild
+                    ? Padding(
+                        padding: EdgeInsets.only(
+                          top: _statusBar + FloatingTopBar.extent,
+                        ),
+                        child: widget.child,
+                      )
+                    : widget.child,
+              ),
             ),
           ),
         ),
@@ -301,6 +318,15 @@ class FloatingTopBarRevealNotification extends Notification {
   const FloatingTopBarRevealNotification({required this.revealed});
 
   final bool revealed;
+}
+
+/// 暂停或恢复浮岛“随滚动自动收起”（计数配对：上锁期间保持当前显隐状态，
+/// 不因内容或浮层内滚动触发收起）。目录卡片打开时发送 `locked: true`，
+/// 关闭或卸载时成对发送 `locked: false`。
+class FloatingTopBarHideLockNotification extends Notification {
+  const FloatingTopBarHideLockNotification({required this.locked});
+
+  final bool locked;
 }
 
 /// 浮岛顶栏盖住内容顶部的范围，给下面的内容查询：正文的光标避让、选区菜单

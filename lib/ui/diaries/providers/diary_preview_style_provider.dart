@@ -55,6 +55,19 @@ final diaryPreviewBehaviorProvider = Provider<DiaryPreviewBehavior>((Ref ref) {
   );
 });
 
+/// 宽窗口标题目录是否常驻右侧边栏（本机偏好，默认开）。
+final diaryTocSidebarPinnedProvider = Provider<bool>((Ref ref) {
+  final settings = ref.watch(settingsServiceProvider).asData?.value;
+  if (settings == null) {
+    return true;
+  }
+  final notifier = settings.diaryTocSidebarPinnedNotifier;
+  void listener() => ref.invalidateSelf();
+  notifier.addListener(listener);
+  ref.onDispose(() => notifier.removeListener(listener));
+  return notifier.value;
+});
+
 /// 应用主题的种子色：预览页按纸张换成另一种明暗时，用它重建同一配色。跟随
 /// 设置变化（换主题色、恢复备份）。
 final appThemeSeedColorProvider = Provider<Color>((Ref ref) {

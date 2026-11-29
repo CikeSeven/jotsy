@@ -34,12 +34,20 @@ import 'diary_thumbnail_row.dart';
 /// 一排画在它第一张那一项里，其余的项为空。分排变了也整页重建
 /// （[DiaryThumbnailRowsBuilder]）。
 class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
-  DiaryScrollPageBuilder({required this.state, required this.scroll});
+  DiaryScrollPageBuilder({
+    required this.state,
+    required this.scroll,
+    this.onScrollable,
+  });
 
   final af.EditorState state;
 
   /// 交给上游编辑器的同一个滚动控制器（上游页面块从 Provider 读它）。
   final af.EditorScrollController scroll;
+
+  /// 主滚动视图挂载时回调给外层 [DiaryEditor]，供标题目录等按真实
+  /// [ScrollPosition] 做单列表滚动，避免触发上游双列表 `scrollTo` 冲突。
+  final ValueChanged<ScrollableState>? onScrollable;
 
   @override
   af.BlockComponentWidget build(af.BlockComponentContext context) =>
@@ -48,6 +56,7 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
         node: context.node,
         state: state,
         scroll: scroll,
+        onScrollable: onScrollable,
         header: context.header,
         footer: context.footer,
         wrapper: context.wrapper,
@@ -60,6 +69,7 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
     required super.node,
     required this.state,
     required this.scroll,
+    this.onScrollable,
     this.header,
     this.footer,
     this.wrapper,
@@ -67,6 +77,7 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
 
   final af.EditorState state;
   final af.EditorScrollController scroll;
+  final ValueChanged<ScrollableState>? onScrollable;
   final Widget? header;
   final Widget? footer;
   final af.BlockComponentWrapper? wrapper;
@@ -150,7 +161,9 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
         itemCount: itemCount,
         itemBuilder: (BuildContext context, int index) {
           // 与上游相同，每次取项都把当前的滚动视图交给自动滚动。
-          state.updateAutoScroller(Scrollable.of(context));
+          final scrollable = Scrollable.of(context);
+          state.updateAutoScroller(scrollable);
+          onScrollable?.call(scrollable);
           return built[index] ??= buildItem(context, index);
         },
         itemScrollController: scroll.itemScrollController,

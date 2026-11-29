@@ -5,15 +5,21 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:node_diary/ui/widgets/delayed_loading_indicator.dart';
 import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
+import '../controllers/diary_toc_controller.dart';
+import '../controllers/diary_toc_scroll_targets.dart';
 import '../models/diary_link_candidate.dart';
 import '../models/diary_create_initial_action.dart';
 import '../widgets/diary_editor/diary_editor.dart';
+import '../widgets/diary_toc/diary_toc_glow.dart';
+import '../widgets/diary_toc/diary_toc_overlay.dart';
+import '../widgets/diary_toc/diary_toc_shortcuts.dart';
 import '../widgets/diary_pangu_text.dart';
 import '../models/diary_find_query.dart';
 import '../widgets/diary_find_bar/diary_find_bar.dart';
@@ -386,8 +392,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
 
   /// 阅读式页头的末尾：浮岛的标题胶囊在它滚过之后浮出。
   final GlobalKey _readingTitleAnchor = GlobalKey();
-  // 按列表下标滚动编辑器：点信息栏的“N 条留言”时先把页尾滚出来。
+  // 按列表下标滚动编辑器：点信息栏的“N 条留言”与标题目录共用。
   final DiaryEditorScrollHandle _readingScroll = DiaryEditorScrollHandle();
+  late final DiaryTocController _readingToc;
   // 分享与导出（没有长图：编辑页没有可整页截取的阅读视图）。
   late final DiaryPreviewExportController _readingExport;
   // 本页是不是路由栈最上层（上次看到的值）；被盖住与回到最上层时分别补存、
@@ -501,6 +508,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       selection: editor.Selection.single(path: [0], startOffset: 0),
       linkSource: _linkSource,
     );
+    _readingToc = DiaryTocController(
+      editorController: _contentController,
+      scrollTarget: DiaryEditorTocScrollTarget(
+        scrollHandle: _readingScroll,
+        readEditorController: () => _contentController,
+      ),
+      editing: true,
+    );
     _toolbarOrder = List<DiaryToolbarItem>.from(kDefaultDiaryToolbarOrder);
     _manualSave = ref.read(diaryEditPrefsProvider).manualSave;
     ref.listenManual<bool>(
@@ -602,6 +617,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _editPanelExpandProgress.dispose();
     _toolbarPanelExtent.dispose();
     _toolbarMaxPanelExtent.dispose();
+    _readingToc.dispose();
+    _readingScroll.dispose();
     _contentController.dispose();
     _recordingController.dispose();
     _unbindToolbarSettingsService();
@@ -1435,6 +1452,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                         templatesEnabled: templatesEnabled,
                         showDayPhotosMenu: showDayPhotosMenu,
                         aiSuggest: aiSuggest,
+                        keyboardVisible: keyboardVisible,
                         DiaryEditorDropTarget(
                           enabled:
                               !_saving &&
@@ -1623,6 +1641,34 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                                 unawaited(_controller.saveEditManually()),
                           // Ctrl / ⌘ + F 查找、Ctrl + H 替换（导图日记没有）。
                           if (_mindMapSession == null) ..._findShortcuts,
+                          // 阅读式编辑页的标题目录快捷键（#406 §5）：Alt+↑/↓ 跳节，
+                          // Ctrl/⌘+Shift+O 切换/聚焦目录。
+                          if (reading != null &&
+                              _mindMapSession ==
+                                  null) ...<ShortcutActivator, VoidCallback>{
+                            DiaryTocShortcuts.toggleActivator():
+                                _readingToc.toggleOverlay,
+                            DiaryTocShortcuts.prevHeadingActivator: () =>
+                                unawaited(
+                                  _readingToc.jumpStep(
+                                    -1,
+                                    isDesktop: true,
+                                    reduced: ExpressiveMotion.reduceMotion(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                            DiaryTocShortcuts.nextHeadingActivator: () =>
+                                unawaited(
+                                  _readingToc.jumpStep(
+                                    1,
+                                    isDesktop: true,
+                                    reduced: ExpressiveMotion.reduceMotion(
+                                      context,
+                                    ),
+                                  ),
+                                ),
+                          },
                         },
                         child: DesktopPageKeys(
                           onEscape: () => unawaited(_controller.attemptExit()),
@@ -1848,9 +1894,15 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     required bool templatesEnabled,
     required bool showDayPhotosMenu,
     required bool aiSuggest,
+    required bool keyboardVisible,
   }) {
     if (reading != null) {
-      return _wrapReadingIslands(context, frame: reading, child: editor);
+      return _wrapReadingIslands(
+        context,
+        frame: reading,
+        keyboardVisible: keyboardVisible,
+        child: editor,
+      );
     }
     final l10n = context.l10n;
     final busy =

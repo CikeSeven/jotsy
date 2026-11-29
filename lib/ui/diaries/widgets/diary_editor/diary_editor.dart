@@ -54,13 +54,55 @@ import 'diary_inline_page.dart';
 import 'diary_scroll_page.dart';
 import '../diary_link_dialog.dart';
 
-/// 让页面滚动编辑器的虚拟列表（[DiaryEditor.scrollHandle]）：编辑器挂着时由
-/// 它接上，没挂（或是嵌在页面滚动里的只读正文）时什么也不做。
+/// 虚拟列表里某一项此刻在视口中的相对上下缘（0 = 视口顶，1 = 视口底）。
+typedef DiaryEditorVisibleItem = ({
+  int index,
+  double leadingEdge,
+  double trailingEdge,
+});
+
+/// 让页面滚动与观测编辑器的虚拟列表（[DiaryEditor.scrollHandle]）：编辑器挂着时
+/// 由它接上，没挂（或是嵌在页面滚动里的只读正文）时什么也不做。
 ///
 /// 为什么需要：编辑页的页头、正文与页尾都在 AppFlowy 的虚拟列表里，滚出视口
 /// 的项不会构建，`Scrollable.ensureVisible` 找不到它们；只能按列表下标滚。
 class DiaryEditorScrollHandle {
   _DiaryEditorState? _editor;
+  final ChangeNotifier _positionsRelay = ChangeNotifier();
+
+  /// 虚拟列表可见项变化时通知（随编辑器重绑自动转发，调用方无需重新订阅）。
+  Listenable get positionsListenable => _positionsRelay;
+
+  /// 虚拟列表是否已挂载且可滚动。
+  bool get isAttached => _editor?._isScrollAttached ?? false;
+
+  /// 虚拟列表总项数（含页头 / 页尾）。
+  int get itemCount => _editor?._scrollItemCount ?? 0;
+
+  /// 主滚动视图此刻的 [ScrollPosition]；未挂载或处于 shrinkWrap 时为 null。
+  ScrollPosition? get scrollPosition => _editor?._primaryScrollPosition;
+
+  /// 主滚动视图视口的 [RenderBox]，用于把已挂载节点的全局坐标换算到视口坐标。
+  RenderBox? get viewportBox => _editor?._primaryViewportBox;
+
+  /// 当前可见（或已排布在视口附近）的列表项快照。
+  List<DiaryEditorVisibleItem> get visibleItems =>
+      _editor?._visibleItemsSnapshot() ?? const <DiaryEditorVisibleItem>[];
+
+  /// 节点 [node] 所属顶层块在虚拟列表里的下标；路径无效时返回 -1。
+  int itemIndexOfNode(af.Node node) {
+    final editor = _editor;
+    if (editor == null) return -1;
+    final path = node.path;
+    if (path.isEmpty) return -1;
+    return editor._itemIndexOf(path.first);
+  }
+
+  /// 单列表瞬移到第 [index] 项（[alignment] 须在 0..1，0 为顶、1 为底）：
+  /// 不创建第二套 `PositionedList`，避免与 AppFlowy 的 `node.key` 发生
+  /// `Duplicate GlobalKey` 冲突。
+  void jumpToItem(int index, {double alignment = 0}) =>
+      _editor?._jumpToItem(index, alignment: alignment);
 
   /// 把页尾（footer）的顶边滚到视口顶部，动画时长与曲线取 [ExpressiveMotion]
   /// （减少动画时直接跳过去）。阅读式编辑页点信息栏里的“N 条留言”时先经它
@@ -71,6 +113,14 @@ class DiaryEditorScrollHandle {
   /// 回到最顶端（页头），动画同 [revealFooter]。阅读式编辑页点浮岛的标题
   /// 胶囊时用。
   Future<void> revealTop() => _editor?._scrollToItem(0) ?? Future<void>.value();
+
+  void _notifyPositionsChanged() => _positionsRelay.notifyListeners();
+
+  /// 释放内部转发器（由持有者页面在 dispose 时调用）。
+  void dispose() {
+    _editor = null;
+    _positionsRelay.dispose();
+  }
 }
 
 /// 所有正文位置共用 AppFlowy 渲染与主题。编辑页使用原生虚拟滚动，标题等
@@ -153,6 +203,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     builder: (_, child, _) => child ?? const SizedBox.shrink(),
   );
   late af.EditorScrollController _scroll;
+  ScrollableState? _primaryScrollable;
   late DiaryBlockLanguageTracker _tracker;
   late DiarySlashMenuController _slashMenu;
   late DiaryMentionMenuController _mentionMenu;
@@ -203,6 +254,12 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       shrinkWrap: widget.shrinkWrap,
       scrollController: widget.scrollController,
     );
+    if (!widget.shrinkWrap) {
+      _scroll.itemPositionsListener.itemPositions.addListener(
+        _onItemPositionsChanged,
+      );
+    }
+    _primaryScrollable = null;
     _tracker = DiaryBlockLanguageTracker.of(widget.controller)
       ..addListener(_rebuild);
     final state = widget.controller.state;
@@ -354,6 +411,11 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
         old.shrinkWrap != widget.shrinkWrap ||
         old.scrollController != widget.scrollController ||
         old.focusNode != widget.focusNode) {
+      if (!old.shrinkWrap) {
+        _scroll.itemPositionsListener.itemPositions.removeListener(
+          _onItemPositionsChanged,
+        );
+      }
       _scroll.dispose();
       _slashMenu.dispose();
       _mentionMenu.dispose();
@@ -369,6 +431,11 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   void dispose() {
     _detachScrollHandle(widget.scrollHandle);
     widget.focusNode?.removeListener(_onFocus);
+    if (!widget.shrinkWrap) {
+      _scroll.itemPositionsListener.itemPositions.removeListener(
+        _onItemPositionsChanged,
+      );
+    }
     _scroll.dispose();
     _slashMenu.dispose();
     _mentionMenu.dispose();
@@ -478,7 +545,11 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
             },
           )
         // 键盘升降逐帧改变视口高度时不重建可见的段落块（见该类）。
-        : DiaryScrollPageBuilder(state: controller.state, scroll: _scroll);
+        : DiaryScrollPageBuilder(
+            state: controller.state,
+            scroll: _scroll,
+            onScrollable: (scrollable) => _primaryScrollable = scrollable,
+          );
     final builders = buildDiaryEditorBlocks(
       context,
       controller: controller,
@@ -790,6 +861,58 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     if (handle != null && handle._editor == this) {
       handle._editor = null;
     }
+  }
+
+  void _onItemPositionsChanged() {
+    widget.scrollHandle?._notifyPositionsChanged();
+  }
+
+  bool get _isScrollAttached =>
+      !widget.shrinkWrap && _scroll.itemScrollController.isAttached;
+
+  int get _scrollItemCount =>
+      widget.controller.document.root.children.length +
+      (widget.header == null ? 0 : 1) +
+      1; // footer slot always rendered by DiaryEditor
+
+  ScrollPosition? get _primaryScrollPosition {
+    final scrollable = _primaryScrollable;
+    if (scrollable == null || !scrollable.mounted) return null;
+    return scrollable.position;
+  }
+
+  RenderBox? get _primaryViewportBox {
+    final scrollable = _primaryScrollable;
+    if (scrollable == null || !scrollable.mounted) return null;
+    final render = scrollable.context.findRenderObject();
+    return render is RenderBox && render.attached && render.hasSize
+        ? render
+        : null;
+  }
+
+  List<DiaryEditorVisibleItem> _visibleItemsSnapshot() {
+    if (widget.shrinkWrap) return const <DiaryEditorVisibleItem>[];
+    final positions = _scroll.itemPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return const <DiaryEditorVisibleItem>[];
+    return <DiaryEditorVisibleItem>[
+      for (final pos in positions)
+        (
+          index: pos.index,
+          leadingEdge: pos.itemLeadingEdge,
+          trailingEdge: pos.itemTrailingEdge,
+        ),
+    ];
+  }
+
+  void _jumpToItem(int index, {double alignment = 0}) {
+    final items = _scroll.itemScrollController;
+    if (widget.shrinkWrap || !items.isAttached) return;
+    final maxIndex = _scrollItemCount - 1;
+    if (maxIndex < 0) return;
+    items.jumpTo(
+      index: index.clamp(0, maxIndex),
+      alignment: alignment.clamp(0.0, 1.0),
+    );
   }
 
   /// 页尾在虚拟列表里是最后一项：下标 = 页头（有时）+ 顶层块数。

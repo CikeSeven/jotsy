@@ -18719,4 +18719,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoFocusKeepScreenOnSub => '暂停与结束后恢复系统设置';
+
+  @override
+  String get diaryTocTitle => '目录';
+
+  @override
+  String diaryTocReadProgress(int percent) {
+    return '读到 $percent%';
+  }
+
+  @override
+  String diaryTocRailSemantics(int count) {
+    return '目录，$count 个标题';
+  }
+
+  @override
+  String diaryTocRailSemanticsCurrent(int count, String current) {
+    return '目录，$count 个标题，当前：$current';
+  }
+
+  @override
+  String get diaryTocClose => '关闭目录';
+
+  @override
+  String get diaryTocCollapseToRail => '收起为细条';
+
+  @override
+  String get diaryTocPinToSidebar => '固定在侧边';
+
+  @override
+  String get diaryPreviewStyleHeadingToc => '标题目录';
+
+  @override
+  String get diaryPreviewStyleHeadingTocSubtitle => '有多个标题时在侧边显示目录，方便快速跳转';
 }

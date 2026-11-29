@@ -385,6 +385,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
   Widget _wrapReadingIslands(
     BuildContext context, {
     required _ReadingFrame frame,
+    required bool keyboardVisible,
     required Widget child,
   }) {
     final resolved = frame.resolved;
@@ -393,6 +394,16 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       diary: frame.snapshot.detail.diary,
       mode: resolved.style.page.topBarTitle,
     );
+    final headingTocSetting = ref.watch(
+      diaryPreviewBehaviorProvider.select((b) => b.headingToc),
+    );
+    final tocEnabled =
+        headingTocSetting &&
+        !keyboardVisible &&
+        !_metaPanelOpen &&
+        _mindMapSession == null &&
+        !_contentController.blockSelection.isActive;
+
     return FloatingTopBarHost(
       contentMaxWidth: resolved.maxContentWidth,
       statusBarColor: diaryPreviewPageColors(context, resolved).bar,
@@ -407,7 +418,49 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
           : null,
       titleTooltip: context.l10n.diaryPreviewBackToTop,
       onTitleTap: () => unawaited(_readingScroll.revealTop()),
-      child: child,
+      child: DiaryTocGlowHost(
+        controller: _readingToc.glow,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            NotificationListener<ScrollMetricsNotification>(
+              onNotification: (_) {
+                _readingToc.invalidateLayout();
+                return false;
+              },
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: (UserScrollNotification notification) {
+                  if (notification.direction != ScrollDirection.idle) {
+                    _readingToc.notifyUserScroll();
+                  }
+                  return false;
+                },
+                child: child,
+              ),
+            ),
+            Positioned.fill(
+              child: ListenableBuilder(
+                listenable: Listenable.merge(<Listenable>[
+                  _toolbarPanelExtent,
+                  _contentController.find.barHeight,
+                ]),
+                builder: (BuildContext context, _) {
+                  final bottomCover = _editorBottomCover();
+                  return DiaryTocOverlay(
+                    controller: _readingToc,
+                    enabled: tocEnabled,
+                    contentMaxWidth: resolved.maxContentWidth,
+                    contentHorizontalPadding: resolved.horizontalPadding,
+                    editing: true,
+                    bottomAvoid: math.max(72.0, bottomCover + 24.0),
+                    bottomCardMargin: math.max(16.0, bottomCover + 12.0),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

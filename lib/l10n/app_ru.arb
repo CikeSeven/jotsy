@@ -7590,9 +7590,13 @@
   "@diaryReadingEditInfo": {
     "description": "Reading-style editor: the tappable info bar and the More item that open the details panel (mood, weather, place, tags, time, cover)."
   },
-  "diaryReadingDone": "Готово",
-  "@diaryReadingDone": {
-    "description": "Reading-style editor: top bar button that hides the keyboard and ends editing."
+  "diaryEditorSourceMode": "Исходный код Markdown",
+  "@diaryEditorSourceMode": {
+    "description": "Diary editor top bar toggle button: switch from rich text editing to Markdown source view."
+  },
+  "diaryEditorRichTextMode": "Форматированный вид",
+  "@diaryEditorRichTextMode": {
+    "description": "Diary editor top bar toggle button: switch from Markdown source view back to rich text editing."
   },
   "diaryReadingReloaded": "Запись изменили в другом месте — показана последняя версия.",
   "@diaryReadingReloaded": {

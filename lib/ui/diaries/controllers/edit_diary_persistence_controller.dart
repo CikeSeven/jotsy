@@ -181,7 +181,11 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
     }
     final leave = await _settleBeforeLeaving();
     if (leave && _state.mounted) {
-      _state._readingScrollMemory?.onBeforeExit();
+      if (_state._sourceMode) {
+        _state._recordSourceScrollPositionForExit();
+      } else {
+        _state._readingScrollMemory?.onBeforeExit();
+      }
       Navigator.of(_state.context).pop();
     }
   }

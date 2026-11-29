@@ -272,6 +272,62 @@ class DiaryEditorController extends ChangeNotifier {
     state.undoManager.redoStack.clear();
   }
 
+  /// 以整份块文档替换当前正文（用于 Markdown 源码模式切回富文本）；默认进入
+  /// 撤销栈，使整次源码编辑可一步撤销/重做。
+  ///
+  /// 先在原根子块之后插入新块，再删除原根子块：插入期间原块路径不变，撤销时
+  /// 逆操作顺序也严丝合缝。
+  void replaceDocument(
+    Map<String, Object?> nextDocument, {
+    bool recordUndo = true,
+    bool updateSelection = true,
+    af.Selection? afterSelection,
+  }) {
+    if (readOnly) return;
+    final replacement = af.Document.fromJson(nextDocument);
+    final nextNodes = <af.Node>[
+      for (final node in replacement.root.children) node.deepCopy(),
+    ];
+    if (nextNodes.isEmpty) {
+      nextNodes.add(af.paragraphNode());
+    }
+    final oldNodes = document.root.children.toList(growable: false);
+    final transaction = state.transaction
+      ..insertNodes(<int>[oldNodes.length], nextNodes)
+      ..deleteNodes(oldNodes);
+    if (updateSelection) {
+      if (afterSelection != null) {
+        transaction.afterSelection = afterSelection;
+      } else {
+        final firstText = _firstTextNodePath(nextNodes);
+        transaction.afterSelection = firstText == null
+            ? null
+            : af.Selection.collapsed(af.Position(path: firstText, offset: 0));
+      }
+    }
+    apply(
+      transaction,
+      recordUndo: recordUndo,
+      updateSelection: updateSelection,
+    );
+  }
+
+  static af.Path? _firstTextNodePath(
+    List<af.Node> nodes, [
+    List<int> prefix = const <int>[],
+  ]) {
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      final path = <int>[...prefix, i];
+      if (node.delta != null) return path;
+      if (node.children.isNotEmpty) {
+        final found = _firstTextNodePath(node.children.toList(), path);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
   List<af.Node> get selectedNodes {
     final selection = this.selection;
     return selection == null

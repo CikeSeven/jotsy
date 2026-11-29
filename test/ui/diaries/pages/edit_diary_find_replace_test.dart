@@ -187,7 +187,7 @@ void main() {
     );
     await openPage(tester, EditDiaryPage(diaryId: id!));
     final l10n = l10nOf(tester);
-    expect(find.byTooltip(l10n.previewShare), findsOneWidget);
+    expect(find.byTooltip(l10n.diaryEditorSourceMode), findsOneWidget);
 
     await openFromMenu(tester, l10n.autoT0125);
     // 查找栏在键盘之上的悬浮卡片里，顶栏照旧；查找框拿到焦点。
@@ -195,7 +195,7 @@ void main() {
       find.descendant(of: floatingCard(), matching: find.byType(DiaryFindBar)),
       findsOneWidget,
     );
-    expect(find.byTooltip(l10n.previewShare), findsOneWidget);
+    expect(find.byTooltip(l10n.diaryEditorSourceMode), findsOneWidget);
     expect(
       tester.widget<TextField>(field('diary-find-field')).focusNode!.hasFocus,
       isTrue,
@@ -239,7 +239,7 @@ void main() {
     await settle(tester, 8);
     expect(find.byType(DiaryFindBar), findsNothing);
     expect(find.byType(EditDiaryPage), findsOneWidget);
-    expect(find.byTooltip(l10n.previewShare), findsOneWidget);
+    expect(find.byTooltip(l10n.diaryEditorSourceMode), findsOneWidget);
     expect(body(tester).find.isOpen, isFalse);
     final selection = body(tester).selection!;
     expect(selection.start.path, current.path);

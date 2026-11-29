@@ -5349,7 +5349,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryReadingEditInfo => '编辑信息';
 
   @override
-  String get diaryReadingDone => '完成';
+  String get diaryEditorSourceMode => 'Markdown 源码';
+
+  @override
+  String get diaryEditorRichTextMode => '富文本视图';
 
   @override
   String get diaryReadingReloaded => '这篇在别处改过，已换成最新内容';

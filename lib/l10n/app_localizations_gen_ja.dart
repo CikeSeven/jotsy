@@ -5459,7 +5459,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryReadingEditInfo => '情報を編集';
 
   @override
-  String get diaryReadingDone => '完了';
+  String get diaryEditorSourceMode => 'Markdown ソース';
+
+  @override
+  String get diaryEditorRichTextMode => 'リッチテキスト表示';
 
   @override
   String get diaryReadingReloaded => 'この日記は別の画面で変更されたため、最新の内容を表示しています。';

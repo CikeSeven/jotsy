@@ -63,7 +63,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   /// 列表下标把页尾滚出来（[DiaryEditorScrollHandle.revealFooter]），下一帧
   /// 再按留言区对齐。
   Future<void> _revealReadingComments({bool end = false}) async {
-    if (_readingCommentsKey.currentContext == null) {
+    if (!_sourceMode && _readingCommentsKey.currentContext == null) {
       await _readingScroll.revealFooter();
       if (!mounted) return;
       await WidgetsBinding.instance.endOfFrame;
@@ -172,7 +172,12 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   }
 
   /// 分享（不含长图：编辑页没有可整页截取的阅读视图）。
+  ///
+  /// 聚焦正文或源码输入时点顶栏分享按钮，先收起焦点与软键盘再补存并弹出分享
+  /// 面板，避免键盘顶起底部面板。
   Future<void> _shareFromReading() async {
+    if (_saving || _sourceImportLocked || _mediaImportController.isBusy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final detail = await _flushAndReload();
     if (detail == null || !mounted) return;
     await openDiaryPreviewShare(
@@ -187,11 +192,11 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   /// 设为纪念日、另存为模板 | 这天的照片、AI › | 编辑器设置 | 删除。收进
   /// 日记本不单列（信息面板里就有）；页面样式不放（在预览页的“更多”里）。
   ///
-  /// 分享在顶栏上；导出、写留言与 AI 回应平时在预览页（编辑页从预览页进入，
-  /// 返回即是），菜单里不重复。只有用户不经过预览页时（“打开日记时直接
-  /// 编辑”开着，见 [_ReadingMenuOptions.skipsPreview]），分享、导出与写留言
-  /// 排在“编辑信息”之后，AI 回应进 AI 二级菜单。导图日记不用这份菜单，见
-  /// [_mindMapDiaryMoreItems]。
+  /// 导出、写留言与 AI 回应平时在预览页（编辑页从预览页进入，返回即是），
+  /// 分享已常驻编辑页顶栏，因此“更多”菜单里默认不重复。只有用户不经过预览页时
+  /// （“打开日记时直接编辑”开着，见 [_ReadingMenuOptions.skipsPreview]），
+  /// 分享、导出与写留言排在“编辑信息”之后，AI 回应进 AI 二级菜单。导图日记
+  /// 不用这份菜单，见 [_mindMapDiaryMoreItems]。
   ///
   /// 在 build 里构建（开关来自这一帧的 [_ReadingFrame.menu]，不在这里订阅）。
   /// 分享、导出、AI 回应与删除先补存，手动保存时不写（见各动作）。

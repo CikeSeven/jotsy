@@ -14,11 +14,17 @@ import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.
 import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
 import '../controllers/diary_editor_scroll_memory.dart';
+import '../controllers/diary_markdown_source.dart';
+import '../controllers/diary_scroll_position_capture.dart';
+import '../controllers/diary_source_scroll_sync.dart';
 import '../controllers/diary_toc_controller.dart';
 import '../controllers/diary_toc_scroll_targets.dart';
 import '../models/diary_link_candidate.dart';
 import '../models/diary_create_initial_action.dart';
+import '../models/diary_thumbnail_rows.dart';
 import '../widgets/diary_editor/diary_editor.dart';
+import '../widgets/diary_markdown_source/diary_markdown_source_controller.dart';
+import '../widgets/diary_markdown_source/diary_markdown_source_editor.dart';
 import '../widgets/diary_toc/diary_toc_glow.dart';
 import '../widgets/diary_toc/diary_toc_overlay.dart';
 import '../widgets/diary_toc/diary_toc_shortcuts.dart';
@@ -180,6 +186,7 @@ part '../controllers/edit_diary_reading_flow.dart';
 part '../controllers/edit_diary_reading_actions.dart';
 part '../controllers/edit_diary_mind_map_flow.dart';
 part '../controllers/edit_diary_find_flow.dart';
+part '../controllers/edit_diary_source_flow.dart';
 
 /// 日记编辑页。
 ///
@@ -274,6 +281,20 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       DiaryPanguTextEditingController();
   final FocusNode _titleFocusNode = FocusNode();
   final FocusNode _contentFocusNode = FocusNode();
+  // Markdown 源码模式（见 edit_diary_source_flow.dart）：切换查看与编辑源码。
+  bool _sourceMode = false;
+  DiaryMarkdownSourceSession? _sourceSession;
+  final DiaryMarkdownSourceController _sourceController =
+      DiaryMarkdownSourceController();
+  final FocusNode _sourceFocusNode = FocusNode(
+    debugLabel: 'diary-markdown-source',
+  );
+  final ScrollController _sourceScrollController = ScrollController();
+  final GlobalKey _sourceFieldKey = GlobalKey();
+  int _sourceScrollSyncGeneration = 0;
+  bool _syncingSourceText = false;
+  bool _sourceImportLocked = false;
+  _DiarySourceSnapshot? _sourceSnapshotCache;
   // 包住悬浮工具栏：颜色面板里的颜色代码输入框拿到焦点时，正文与标题都失焦，
   // 工具栏仍须留着（它的显示条件含“正在编辑”），否则输入框随之卸载。
   // 自身不可获得焦点，只用来判断焦点是否在工具栏内。
@@ -403,6 +424,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   DiaryEditorScrollMemory? _readingScrollMemory;
   bool _rememberScrollPosition = true;
   int _initialScrollIndex = 0;
+  double _initialScrollAlignment = 0;
   // 分享与导出（没有长图：编辑页没有可整页截取的阅读视图）。
   late final DiaryPreviewExportController _readingExport;
   // 本页是不是路由栈最上层（上次看到的值）；被盖住与回到最上层时分别补存、
@@ -554,12 +576,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       onHint: _controller._showHint,
     );
     _mediaImportController.addListener(_onMediaImportChanged);
-    // 阅读式顶栏在编辑标题或正文时显示“完成”：焦点进出时重建（接实体键盘、
+    // 阅读式顶栏在编辑标题或正文时收起分享：焦点进出时重建（接实体键盘、
     // 桌面上没有键盘高度变化来带动重建）。
     _titleFocusNode.addListener(_onEditingFocusChanged);
     _contentFocusNode.addListener(_onEditingFocusChanged);
+    _sourceFocusNode.addListener(_onEditingFocusChanged);
     _titleController.addListener(_controller.onCreateDraftInputChanged);
     _contentController.addListener(_controller.onCreateDraftInputChanged);
+    _sourceController.addListener(_onSourceTextChanged);
     // 段落选择模式进出时重建：工具栏换成段落操作栏、键盘收起也显示，返回
     // 键先退出模式（只在进出时，不随每次点选）。
     _contentController.blockSelection.active.addListener(_onBlockModeChanged);
@@ -622,6 +646,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _controller.dispose();
     _titleController.removeListener(_controller.onCreateDraftInputChanged);
     _contentController.removeListener(_controller.onCreateDraftInputChanged);
+    _sourceController.removeListener(_onSourceTextChanged);
     _contentController.blockSelection.active.removeListener(
       _onBlockModeChanged,
     );
@@ -638,8 +663,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _meta.dispose();
     _titleFocusNode.removeListener(_onEditingFocusChanged);
     _contentFocusNode.removeListener(_onEditingFocusChanged);
+    _sourceFocusNode.removeListener(_onEditingFocusChanged);
     _titleFocusNode.dispose();
     _contentFocusNode.dispose();
+    _sourceFocusNode.dispose();
+    _sourceScrollSyncGeneration += 1;
+    _sourceController.dispose();
+    _sourceScrollController.dispose();
     _toolbarFocusNode.dispose();
     _editPanelExpandProgress.dispose();
     _toolbarPanelExtent.dispose();
@@ -694,10 +724,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   }
 
   /// 当前正文纯文本（用于搜索、字数统计和空内容判断）。
-  String get _currentContentText => _contentController.plainText;
+  String get _currentContentText => _sourceMode
+      ? _resolveSourceSnapshot().plainText
+      : _contentController.plainText;
 
-  /// 当前正文 Delta JSON（用于富文本持久化）。
-  String get _currentContentDocJson => _contentController.contentJson;
+  /// 当前正文块文档 JSON（用于富文本持久化）。
+  String get _currentContentDocJson => _sourceMode
+      ? _resolveSourceSnapshot().json
+      : _contentController.contentJson;
 
   /// 模板变量按哪天展开、推荐按哪天判断：补写时是那一天，否则是今天。
   DateTime get _templateDiaryDate => _createDateOverride ?? _templateClock();
@@ -714,6 +748,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   bool get _isEditingNoteText =>
       _titleFocusNode.hasFocus ||
       _contentFocusNode.hasFocus ||
+      _sourceFocusNode.hasFocus ||
       _toolbarFocusNode.hasFocus;
 
   void _onMediaImportChanged() {
@@ -995,6 +1030,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
           busy: _aiBusy,
           title: _titleController,
           content: _contentController,
+          sourceContent: _sourceController,
+          hasBodyContent: () => _hasBodyContent,
           onPressed: () =>
               unawaited(_controller.suggestWithAi(titleOnly: true)),
         ),
@@ -1145,34 +1182,46 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
             _toolbarPanelExtent,
             _contentController.find.barHeight,
           ]),
-          builder: (context, _) => MindMapAiScope(
-            allowed: _controller._aiAllowed,
-            child: DiaryEditor(
-              controller: _contentController,
-              appearance: appearance,
-              focusNode: _contentFocusNode,
-              onMediaCommand: (kind) =>
-                  unawaited(_controller.importMedia(kind)),
-              onCameraCommand: AppPlatform.supportsCameraCapture
-                  ? (kind) => unawaited(_controller.captureMedia(kind))
-                  : null,
-              onRecordingCommand: _recordingAvailable
-                  ? _toggleRecordingPanel
-                  : null,
-              onAiCommand: _aiWritingAvailable
-                  ? (command) => unawaited(_controller.handleAiSlash(command))
-                  : null,
-              aiPrompts: aiPrompts,
-              placeholder: context.l10n.autoT0133,
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              header: header,
-              scrollHandle: _readingScroll,
-              initialScrollIndex: _initialScrollIndex,
-              autoScrollEdgeOffset: _editorBottomCover(),
-              foldLongImages: foldLongImages,
-              footer: footer,
-            ),
-          ),
+          builder: (context, _) => _sourceMode
+              ? _buildSourceEditor(
+                  context,
+                  gutter: gutter,
+                  contentLocked: contentLocked,
+                  appearance: appearance,
+                  header: header,
+                  footer: footer,
+                  bodyColor: readingResolved?.bodyColor,
+                )
+              : MindMapAiScope(
+                  allowed: _controller._aiAllowed,
+                  child: DiaryEditor(
+                    controller: _contentController,
+                    appearance: appearance,
+                    focusNode: _contentFocusNode,
+                    onMediaCommand: (kind) =>
+                        unawaited(_controller.importMedia(kind)),
+                    onCameraCommand: AppPlatform.supportsCameraCapture
+                        ? (kind) => unawaited(_controller.captureMedia(kind))
+                        : null,
+                    onRecordingCommand: _recordingAvailable
+                        ? _toggleRecordingPanel
+                        : null,
+                    onAiCommand: _aiWritingAvailable
+                        ? (command) =>
+                              unawaited(_controller.handleAiSlash(command))
+                        : null,
+                    aiPrompts: aiPrompts,
+                    placeholder: context.l10n.autoT0133,
+                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    header: header,
+                    scrollHandle: _readingScroll,
+                    initialScrollIndex: _initialScrollIndex,
+                    initialScrollAlignment: _initialScrollAlignment,
+                    autoScrollEdgeOffset: _editorBottomCover(),
+                    foldLongImages: foldLongImages,
+                    footer: footer,
+                  ),
+                ),
         ),
       ),
     );
@@ -1198,6 +1247,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
           ),
           // 正文为空时可以把这篇变成思维导图（开始写正文后自己收起）。
           if (_isCreateEntry &&
+              !_sourceMode &&
               ref.watch(appFeaturesProvider.select((f) => f.mindMaps)))
             DiaryMindMapEntryChip(
               content: _contentController,
@@ -1313,12 +1363,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _panelMetadataDirty = false;
     _controller.initializeEditAutoSave();
     _initialized = true;
+    _sourceScrollSyncGeneration += 1;
     _initialScrollIndex =
         _readingScrollMemory?.initialScrollIndexFor(
           _contentController,
           reload: reload,
         ) ??
         0;
+    _initialScrollAlignment = 0;
     _readingScrollMemory?.onDocumentReady(reload: reload);
     unawaited(_loadEditNotebooks(detail.diary.diaryId));
     // “这天的照片”跟随日记的发表日期；configure 会通知监听者，不能在
@@ -1375,6 +1427,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final blockMode = _contentController.blockSelection.isActive;
     final rawShowFloatingToolbar =
         _hasFloatingToolbar &&
+        !_sourceMode &&
         !_metaPanelOpen &&
         (blockMode ||
             _toolbarAlwaysShown ||
@@ -1450,6 +1503,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final readingTocEnabled =
         reading != null &&
         headingTocSetting &&
+        !_sourceMode &&
         !keyboardVisible &&
         !_metaPanelOpen &&
         _mindMapSession == null &&
@@ -1519,7 +1573,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                           enabled:
                               !_saving &&
                               !_isEditPanelExpanded &&
-                              !_bottomPanelOpen,
+                              !_bottomPanelOpen &&
+                              !_sourceImportLocked &&
+                              !_mediaImportController.isBusy,
                           onDropFiles: (paths) =>
                               unawaited(_controller.insertDroppedFiles(paths)),
                           child: SoftKeyboardSelectionKeys(
@@ -1703,6 +1759,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                                 unawaited(_controller.saveEditManually()),
                           // Ctrl / ⌘ + F 查找、Ctrl + H 替换（导图日记没有）。
                           if (_mindMapSession == null) ..._findShortcuts,
+                          // Ctrl / ⌘ + / 切换 Markdown 源码与富文本视图（#427）。
+                          if (_mindMapSession == null)
+                            primaryShortcut(LogicalKeyboardKey.slash):
+                                _toggleSourceMode,
                           // 阅读式编辑页的标题目录快捷键（#406 §5）：Alt+↑/↓ 跳节，
                           // Ctrl/⌘+Shift+O 切换/聚焦目录；与覆盖层共用 readingTocEnabled 门控。
                           if (readingTocEnabled) ...<
@@ -1948,8 +2008,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       );
 
   /// 把正文放到浮岛顶栏下面：阅读式版式见 [_wrapReadingIslands]；新建页
-  /// （表单式）为返回岛 + [发布 · 更多]（“更多”在最右侧），常驻、不随滚动
-  /// 隐藏，没有标题胶囊（页头就是标题输入框）。
+  /// （表单式）为返回岛 + [切换 · 发布 · 更多]（“更多”在最右侧），常驻、不随
+  /// 滚动隐藏，没有标题胶囊（页头就是标题输入框）。
   Widget _wrapEditorIslands(
     BuildContext context,
     _ReadingFrame? reading,
@@ -1976,6 +2036,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       leading: FloatingBackIsland(onPressed: _controller.attemptExit),
       trailing: FloatingActionIsland(
         children: <Widget>[
+          _buildSourceModeToggleButton(),
           if (widget.entryMode == EditDiaryEntryMode.create)
             IconButton(
               tooltip: l10n.autoT0136,
@@ -2082,12 +2143,18 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
 
   /// 把选中的问题按设置的样式插进正文（一步撤销）。
   void _insertAiPrompt(String question) {
+    if (_sourceMode) _commitSourceToEditor();
     insertDiaryAiPrompt(
       _contentController,
       question,
       ref.read(aiPreferencesProvider).promptStyle,
     );
-    _contentFocusNode.requestFocus();
+    if (_sourceMode) {
+      _refreshSourceFromEditor();
+      _sourceFocusNode.requestFocus();
+    } else {
+      _contentFocusNode.requestFocus();
+    }
   }
 
   /// 写作灵感面板（`/` 菜单与 ⋮ 菜单）：挑一个问题插在光标处。
@@ -2159,21 +2226,30 @@ class _AiTitleButton extends StatelessWidget {
     required this.title,
     required this.content,
     required this.onPressed,
+    this.sourceContent,
+    this.hasBodyContent,
   });
 
   final bool visible;
   final bool busy;
   final TextEditingController title;
   final editor.DiaryEditorController content;
+  final Listenable? sourceContent;
+  final bool Function()? hasBodyContent;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     if (!visible) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[title, content]),
+      listenable: Listenable.merge(<Listenable>[
+        title,
+        content,
+        ?sourceContent,
+      ]),
       builder: (BuildContext context, Widget? child) {
-        if (title.text.trim().isNotEmpty || !content.hasContent) {
+        final hasBody = hasBodyContent?.call() ?? content.hasContent;
+        if (title.text.trim().isNotEmpty || !hasBody) {
           return const SizedBox.shrink();
         }
         return IconButton(

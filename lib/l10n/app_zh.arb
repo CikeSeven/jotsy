@@ -7537,9 +7537,13 @@
   "@diaryReadingEditInfo": {
     "description": "阅读式编辑页：可点按的信息栏与“更多”里打开信息面板（心情、天气、地点、标签、时间、封面）的一项。"
   },
-  "diaryReadingDone": "完成",
-  "@diaryReadingDone": {
-    "description": "阅读式编辑页：顶栏上收起键盘、结束编辑的按钮。"
+  "diaryEditorSourceMode": "Markdown 源码",
+  "@diaryEditorSourceMode": {
+    "description": "日记编辑页顶栏切换按钮：从富文本视图切换到 Markdown 源码视图。"
+  },
+  "diaryEditorRichTextMode": "富文本视图",
+  "@diaryEditorRichTextMode": {
+    "description": "日记编辑页顶栏切换按钮：从 Markdown 源码视图切回富文本视图。"
   },
   "diaryReadingReloaded": "这篇在别处改过，已换成最新内容",
   "@diaryReadingReloaded": {

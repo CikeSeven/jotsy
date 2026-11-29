@@ -186,10 +186,20 @@ void main() {
       expect(find.text('Travel'), findsOneWidget);
       expect(find.byType(PublishDiaryPanel), findsNothing);
       expect(find.byKey(PublishPanelSummaryBar.summaryKey), findsNothing);
-      // 打开时不聚焦、不弹键盘，也就没有“完成”。
+      // 打开时不聚焦、不弹键盘，顶栏显示切换源码图标且无旧“完成”对勾。
       expect(title.focusNode!.hasFocus, isFalse);
       expect(editorOf(tester).focusNode!.hasFocus, isFalse);
-      expect(find.byTooltip(l10nOf(tester).diaryReadingDone), findsNothing);
+      expect(
+        find.byTooltip(l10nOf(tester).diaryEditorSourceMode),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is FaIcon && widget.icon == FontAwesomeIcons.check.data,
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
       await unmount(tester);
     });
@@ -470,50 +480,67 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'editing the body shows Done icon left of More and ends editing '
+      'top bar keeps Share and Markdown toggle left of More while editing '
       '(${brightness.name})',
       (tester) async {
         await prepare();
         await openEditor(tester, brightness: brightness);
         final l10n = l10nOf(tester);
+        final share = find.byTooltip(l10n.previewShare);
+        final toggle = find.byTooltip(l10n.diaryEditorSourceMode);
         final more = find.byTooltip(l10n.autoT0125);
         final moreRightBefore = tester.getRect(more).right;
-        // 平时为 [分享 · 更多]，“更多”在最右侧。
+        // 编辑页顶栏常驻 [分享 · 切换 · 更多]，“更多”在最右侧。
+        expect(share, findsOneWidget);
+        expect(toggle, findsOneWidget);
         expect(
-          tester.getRect(find.byTooltip(l10n.previewShare)).center.dx,
+          tester.getRect(share).center.dx,
+          lessThan(tester.getRect(toggle).center.dx),
+        );
+        expect(
+          tester.getRect(toggle).center.dx,
           lessThan(tester.getRect(more).center.dx),
         );
 
         editorOf(tester).focusNode!.requestFocus();
         await tester.pumpAndSettle();
-        // 右岛原地变形为 [完成 · 更多]：分享收起，“完成”是无填充 check 图标且
-        // 在“更多”左侧，“更多”保持在最右侧不动。
-        final done = find.byTooltip(l10n.diaryReadingDone);
-        expect(done, findsOneWidget);
+        // 编辑聚焦时右岛仍保持 [分享 · 切换 · 更多]：分享不隐藏、切换图标
+        // （code）在“更多”左侧、无旧“完成”对勾，“更多”位置不变。
+        expect(share, findsOneWidget);
+        expect(toggle, findsOneWidget);
         expect(find.byType(FilledButton), findsNothing);
         expect(
           find.descendant(
-            of: done,
+            of: toggle,
             matching: find.byWidgetPredicate(
               (widget) =>
-                  widget is FaIcon &&
-                  widget.icon == FontAwesomeIcons.check.data,
+                  widget is FaIcon && widget.icon == FontAwesomeIcons.code.data,
             ),
           ),
           findsOneWidget,
         );
-        expect(find.byTooltip(l10n.previewShare), findsNothing);
         expect(
-          tester.getRect(done).center.dx,
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is FaIcon && widget.icon == FontAwesomeIcons.check.data,
+          ),
+          findsNothing,
+        );
+        expect(
+          tester.getRect(share).center.dx,
+          lessThan(tester.getRect(toggle).center.dx),
+        );
+        expect(
+          tester.getRect(toggle).center.dx,
           lessThan(tester.getRect(more).center.dx),
         );
         expect(tester.getRect(more).right, closeTo(moreRightBefore, 0.5));
 
-        await tester.tap(done);
+        FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
         expect(editorOf(tester).focusNode!.hasFocus, isFalse);
-        expect(done, findsNothing);
-        expect(find.byTooltip(l10n.previewShare), findsOneWidget);
+        expect(share, findsOneWidget);
+        expect(toggle, findsOneWidget);
         expect(tester.getRect(more).right, closeTo(moreRightBefore, 0.5));
         await unmount(tester);
       },
@@ -559,7 +586,7 @@ void main() {
     await openEditor(tester);
     final l10n = l10nOf(tester);
 
-    // 顶栏的分享按钮（不随预览页样式开关）打开分享面板。
+    // 顶栏的分享按钮打开分享面板。
     await tester.tap(find.byTooltip(l10n.previewShare));
     await tester.pumpAndSettle();
     expect(find.byType(DiaryShareTextPreview), findsOneWidget);

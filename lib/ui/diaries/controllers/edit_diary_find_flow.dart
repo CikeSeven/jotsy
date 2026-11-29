@@ -33,6 +33,7 @@ extension _EditDiaryFindFlow on _EditDiaryPageState {
     bool focus = true,
   }) {
     if (_saving || _mindMapSession != null) return;
+    if (_sourceMode) _exitSourceMode(restoreFocus: false);
     _contentController.blockSelection.exit(DiaryBlockSelectionExit.release);
     // 信息面板与查找卡片都贴着底边：先收起面板。
     if (_metaPanelOpen) unawaited(_editPanelController.collapse());

@@ -6096,7 +6096,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryReadingEditInfo => 'Изменить сведения';
 
   @override
-  String get diaryReadingDone => 'Готово';
+  String get diaryEditorSourceMode => 'Исходный код Markdown';
+
+  @override
+  String get diaryEditorRichTextMode => 'Форматированный вид';
 
   @override
   String get diaryReadingReloaded =>

@@ -161,7 +161,7 @@ void main() {
       await typeTitle(tester, 'Saved by hand');
       expect((await storedDiary(tester)).diary.title, 'Original title');
       expect(saveEnabled(tester), isTrue);
-      // 编辑中（标题有焦点）顶栏显示源码切换与“保存”，没有旧“完成”对勾。
+      // 编辑中（标题有焦点）顶栏仍保留分享、源码切换与“保存”，没有旧“完成”对勾。
       final titleEditable = tester.widget<EditableText>(
         find.descendant(
           of: find.widgetWithText(TextField, 'Saved by hand'),
@@ -169,7 +169,18 @@ void main() {
         ),
       );
       expect(titleEditable.focusNode.hasFocus, isTrue);
-      expect(find.byTooltip(l10n.diaryEditorSourceMode), findsOneWidget);
+      final share = find.byTooltip(l10n.previewShare);
+      final toggle = find.byTooltip(l10n.diaryEditorSourceMode);
+      expect(share, findsOneWidget);
+      expect(toggle, findsOneWidget);
+      expect(
+        tester.getRect(share).center.dx,
+        lessThan(tester.getRect(toggle).center.dx),
+      );
+      expect(
+        tester.getRect(toggle).center.dx,
+        lessThan(tester.getRect(saveButton(tester)).center.dx),
+      );
       expect(
         find.byWidgetPredicate(
           (widget) =>

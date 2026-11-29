@@ -463,13 +463,20 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     );
   }
 
-  /// 右侧动作胶囊：固定为 [切换 · 更多]（“切换”在富文本与 Markdown 源码之间
-  /// 切换，“更多”始终在最右侧，不放分享图标——从预览页进入时返回即可分享，
-  /// “打开日记时直接编辑”时分享在“更多”菜单里）。手动保存时在“更多”之前保留
-  /// “保存”图标，为 [切换 · 保存 · 更多]。
+  /// 右侧动作胶囊：常驻保留分享按钮，为 [分享 · 切换 · 更多]（“切换”在富文本与
+  /// Markdown 源码之间切换，“更多”始终在最右侧，与预览页 [分享 · 编辑 · 更多]
+  /// 保持一致，进入编辑聚焦或源码模式时也不隐藏分享）。手动保存时在“更多”之前
+  /// 保留“保存”图标，为 [分享 · 切换 · 保存 · 更多]。
   Widget _buildReadingIsland(_ReadingFrame frame) {
+    final busy =
+        _saving || _sourceImportLocked || _mediaImportController.isBusy;
     return FloatingActionIsland(
       children: <Widget>[
+        IconButton(
+          tooltip: context.l10n.previewShare,
+          onPressed: busy ? null : () => unawaited(_shareFromReading()),
+          icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
+        ),
         _buildSourceModeToggleButton(),
         if (_controller.manualEditSave) _buildReadingSaveButton(),
         DiaryMoreMenuIslandButton(items: _readingMoreItems(frame)),

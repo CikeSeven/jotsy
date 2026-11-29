@@ -20,6 +20,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_markdown_source/diary_markdown_source_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_mobile_toolbar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_share_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/expressive_test_theme.dart';
@@ -170,23 +171,32 @@ void main() {
         expect(find.byType(DiaryEditor), findsOneWidget);
         expect(find.byType(DiaryMarkdownSourceEditor), findsNothing);
         expect(find.byType(DiaryFloatingToolbar), findsOneWidget);
-        // 编辑页顶栏不保留分享按钮。
-        expect(find.byTooltip(l10n.previewShare), findsNothing);
+        // 编辑页顶栏保留分享按钮且位于切换按钮左侧。
+        final share = find.byTooltip(l10n.previewShare);
+        final toSource = find.byTooltip(l10n.diaryEditorSourceMode);
+        expect(share, findsOneWidget);
+        expect(toSource, findsOneWidget);
+        expect(
+          tester.getRect(share).center.dx,
+          lessThan(tester.getRect(toSource).center.dx),
+        );
 
         // 切换到 Markdown 源码视图。
-        final toSource = find.byTooltip(l10n.diaryEditorSourceMode);
-        expect(toSource, findsOneWidget);
         await tester.tap(toSource);
         await settle(tester);
 
         expect(find.byType(DiaryMarkdownSourceEditor), findsOneWidget);
         expect(find.byType(DiaryEditor), findsNothing);
         expect(find.byType(DiaryFloatingToolbar), findsNothing);
-        expect(find.byTooltip(l10n.previewShare), findsNothing);
+        expect(share, findsOneWidget);
 
-        // 图标切为主色 eye，tooltip 变为“切回富文本”。
+        // 图标切为主色 eye，tooltip 变为“切回富文本”，分享按钮仍在最左侧。
         final toRich = find.byTooltip(l10n.diaryEditorRichTextMode);
         expect(toRich, findsOneWidget);
+        expect(
+          tester.getRect(share).center.dx,
+          lessThan(tester.getRect(toRich).center.dx),
+        );
         final eyeIcon = tester.widget<FaIcon>(
           find.descendant(
             of: toRich,
@@ -376,6 +386,37 @@ void main() {
     expect(diaryBlockData(nodes[1])[kDiaryBlockCheckedKey], isTrue);
     await unmount(tester);
   });
+
+  testWidgets(
+    'top-bar Share in Markdown source mode flushes edits and opens share sheet',
+    (tester) async {
+      await prepare();
+      await openEditor(tester);
+      final l10n = l10nOf(tester);
+
+      await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+      await settle(tester);
+      await tester.enterText(
+        sourceField(),
+        '# Shared From Source\nFresh body\n[Photo 1]',
+      );
+      await settle(tester);
+
+      await tester.tap(find.byTooltip(l10n.previewShare));
+      await settle(tester);
+
+      expect(find.byType(DiaryShareTextPreview), findsOneWidget);
+      final preview = tester.widget<DiaryShareTextPreview>(
+        find.byType(DiaryShareTextPreview),
+      );
+      expect(preview.text, contains('Shared From Source'));
+      expect(preview.text, contains('Fresh body'));
+
+      Navigator.of(tester.element(find.byType(DiaryShareTextPreview))).pop();
+      await settle(tester);
+      await unmount(tester);
+    },
+  );
 
   testWidgets(
     'desktop: Ctrl+/ toggles between rich text and Markdown source mode',

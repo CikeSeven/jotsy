@@ -407,6 +407,31 @@ void main() {
       expect(deletes, hasLength(2));
       expect(deletes.first.headers['authorization'], 'Bearer a1');
     });
+
+    test(
+      'fetchAccount reads the stable permissionId and display name',
+      () async {
+        server.json(
+          'GET',
+          '/drive/v3/about',
+          (_) => {
+            'user': {
+              'permissionId': 'perm-12345',
+              'emailAddress': 'me@gmail.com',
+              'displayName': 'Me',
+            },
+          },
+        );
+
+        final account = await provider.fetchAccount(http, session);
+
+        expect(account?.id, 'perm-12345');
+        expect(account?.displayName, 'me@gmail.com');
+        expect(server.received('GET', '/drive/v3/about').single.query, {
+          'fields': 'user(permissionId,displayName,emailAddress)',
+        });
+      },
+    );
   });
 
   group('令牌刷新', () {

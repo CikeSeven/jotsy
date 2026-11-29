@@ -120,13 +120,17 @@ class BaiduPanProvider extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
     final remote = _remote(http, session);
     final json = await remote.userInfo();
-    return jsonString(json['netdisk_name']) ?? jsonString(json['baidu_name']);
+    final id = jsonInt(json['uk'])?.toString() ?? jsonString(json['uk']);
+    final displayName =
+        jsonString(json['netdisk_name']) ?? jsonString(json['baidu_name']);
+    if (id == null && displayName == null) return null;
+    return CloudDriveAccount(id: id, displayName: displayName);
   }
 
   @override

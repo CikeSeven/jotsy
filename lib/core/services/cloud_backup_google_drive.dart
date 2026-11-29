@@ -100,7 +100,7 @@ class GoogleDriveProvider extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
@@ -108,14 +108,20 @@ class GoogleDriveProvider extends CloudDriveProvider {
       session,
       (auth) => http.send(
         'GET',
-        _apiBase.resolve('about?fields=user(displayName,emailAddress)'),
+        _apiBase.resolve(
+          'about?fields=user(permissionId,displayName,emailAddress)',
+        ),
         headers: auth,
       ),
     );
     if (!response.isSuccess) return null;
     final user = response.jsonObject['user'];
     if (user is! Map) return null;
-    return jsonString(user['emailAddress']) ?? jsonString(user['displayName']);
+    final id = jsonString(user['permissionId']);
+    final displayName =
+        jsonString(user['emailAddress']) ?? jsonString(user['displayName']);
+    if (id == null && displayName == null) return null;
+    return CloudDriveAccount(id: id, displayName: displayName);
   }
 
   @override

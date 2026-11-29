@@ -3,9 +3,11 @@ import 'dart:ui' as ui show Image;
 import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/image_dimensions.dart';
 import '../../app_surface/widgets/app_page_backdrop.dart';
 import '../../widgets/expressive_image_frame.dart';
 import '../../widgets/image_viewer_hero.dart';
+import '../../widgets/long_image/long_image_capture_scope.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import 'diary_image_source.dart';
 
@@ -296,14 +298,54 @@ class _CoverImageState extends State<_CoverImage> {
     _handleImage,
     onError: (Object error, StackTrace? stackTrace) {},
   );
-  late double? _aspectRatio = _placeholderAspectRatio(widget.placeholder);
+  double? _aspectRatio;
+
+  @override
+  void initState() {
+    super.initState();
+    _aspectRatio = _initialAspectRatio(
+      context,
+      widget.cover,
+      widget.placeholder,
+    );
+  }
+
+  static double? _initialAspectRatio(
+    BuildContext context,
+    String cover,
+    ui.Image? image,
+  ) => _placeholderAspectRatio(image) ?? _peekAspectRatio(context, cover);
 
   static double? _placeholderAspectRatio(ui.Image? image) =>
       image == null || image.height == 0 ? null : image.width / image.height;
 
+  static double? _peekAspectRatio(BuildContext context, String cover) {
+    final capture = LongImageCaptureScope.readOf(context);
+    final size = capture != null && capture.isImageDimensionPinned(cover)
+        ? capture.pinnedImageDimension(cover)
+        : ImageDimensions.peek(cover);
+    if (size == null || size.width <= 0 || size.height <= 0) {
+      return null;
+    }
+    return size.width / size.height;
+  }
+
   /// 构建期间解析图片流：缓存命中时监听器会在 addListener 内同步回调，此时
   /// 直接写入比例供本次构建使用，不能 setState。
   bool _resolvingInBuild = false;
+
+  @override
+  void didUpdateWidget(_CoverImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cover != widget.cover ||
+        oldWidget.placeholder != widget.placeholder) {
+      _aspectRatio = _initialAspectRatio(
+        context,
+        widget.cover,
+        widget.placeholder,
+      );
+    }
+  }
 
   void _listenTo(ImageProvider provider) {
     if (provider == _listenedProvider) {
@@ -347,27 +389,42 @@ class _CoverImageState extends State<_CoverImage> {
       builder: (BuildContext context, BoxConstraints constraints) {
         final dpr = MediaQuery.devicePixelRatioOf(context);
         final source = diaryImageProvider(widget.cover);
-        final ratio = _aspectRatio;
-        final long =
+        bool isLongFor(double? ratio) =>
             widget.fillFrame &&
             ratio != null &&
             ratio > 0 &&
             isLongImageSize(Size(ratio, 1));
-        final provider = !constraints.hasBoundedWidth
-            ? boundedImageProvider(source)
-            : long
-            ? boundedImageProvider(
-                source,
-                width: (constraints.maxWidth * dpr).round(),
-              )
-            : ResizeImage(
-                source,
-                width: (constraints.maxWidth * dpr).round(),
-                height: (widget.decodeHeight * dpr).round(),
-                policy: ResizeImagePolicy.fit,
-              );
-        final alignment = long ? Alignment.topCenter : Alignment.center;
+        ImageProvider resolveProvider(bool long) {
+          if (!constraints.hasBoundedWidth) {
+            return boundedImageProvider(source);
+          }
+          if (long) {
+            return boundedImageProvider(
+              source,
+              width: (constraints.maxWidth * dpr).round(),
+            );
+          }
+          return boundedImageProvider(
+            source,
+            width: (constraints.maxWidth * dpr).round(),
+            height: (widget.decodeHeight * dpr).round(),
+          );
+        }
+
+        _aspectRatio ??= _peekAspectRatio(context, widget.cover);
+        var long = isLongFor(_aspectRatio);
+        var provider = resolveProvider(long);
         _listenTo(provider);
+        // 命中 ImageCache 时 _listenTo 会同步回填 _aspectRatio；若比例落地后判定
+        // 转为长图，立即改用按宽解码的高清 provider 与顶部对齐，避免本帧退化为
+        // 低分辨率居中裁切。
+        final resolvedLong = isLongFor(_aspectRatio);
+        if (resolvedLong != long) {
+          long = resolvedLong;
+          provider = resolveProvider(long);
+          _listenTo(provider);
+        }
+        final alignment = long ? Alignment.topCenter : Alignment.center;
         // 加载淡入与滚动收起的渐隐各走一路：前者在 frameBuilder 里只持续一次
         // 解码完成的 180ms，之后不透明度恒为 1、不产生离屏层；后者仍直接作用在
         // Image.opacity 上，滚动期间不额外 saveLayer。

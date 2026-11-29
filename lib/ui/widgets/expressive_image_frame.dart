@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../app/theme/expressive_motion.dart';
+import 'long_image/long_image_capture_scope.dart';
 
 /// `Image.frameBuilder` 的统一实现：首次解码出画面时淡入，缓存命中时直接显示。
 ///
@@ -10,16 +11,17 @@ import '../../app/theme/expressive_motion.dart';
 ///
 /// - [wasSynchronouslyLoaded] 为 true（ImageCache 命中）时不套任何动画层，
 ///   滚回已经显示过的卡片不会再闪一次；
+/// - 处于离屏长图捕获（[LongImageCaptureScope.isCapturingOf]）时跳过淡入，
+///   确保解码完成后当帧即以完全不透明绘制，避免截到半透明过渡帧；
 /// - 时长经 [ExpressiveMotion.duration] 解析，系统开启“减少动态效果”时直接显示；
-/// - 淡入结束后不透明度恒为 1，[AnimatedOpacity] 不再产生离屏合成层；
-/// - 不用于分享长图的静态封面：截图时机不等图片解码，淡入中途截到的会是半透明画面。
+/// - 淡入结束后不透明度恒为 1，[AnimatedOpacity] 不再产生离屏合成层。
 Widget expressiveImageFrameBuilder(
   BuildContext context,
   Widget child,
   int? frame,
   bool wasSynchronouslyLoaded,
 ) {
-  if (wasSynchronouslyLoaded) {
+  if (wasSynchronouslyLoaded || LongImageCaptureScope.isCapturingOf(context)) {
     return child;
   }
   return AnimatedOpacity(

@@ -11,6 +11,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_file_open_controller.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_attachment_tile.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 
 /// 正文图片显示不出来时的占位，避免正文里出现空白或框架默认错误块。
 ///
@@ -43,7 +44,7 @@ class _DiaryImageFallbackState extends State<DiaryImageFallback> {
   @override
   void initState() {
     super.initState();
-    _detect();
+    _startDetect();
   }
 
   @override
@@ -51,8 +52,13 @@ class _DiaryImageFallbackState extends State<DiaryImageFallback> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
       _heifPath = null;
-      _detect();
+      _startDetect();
     }
+  }
+
+  void _startDetect() {
+    final future = _detect();
+    LongImageCaptureScope.readOf(context)?.track(future);
   }
 
   @override

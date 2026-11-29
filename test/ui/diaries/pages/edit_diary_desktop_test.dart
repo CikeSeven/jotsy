@@ -248,6 +248,13 @@ void main() {
       expect(sheet.width, closeTo(760, 0.5));
       expect(sheet.center.dx, closeTo(640, 0.5));
 
+      // 面板默认展开：第一次 Esc 先收起面板，第二次再补存退场。
+      expect(panel.expandedHeader, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(panel.collapsedHeader, findsOneWidget);
+      expect(find.byType(PublishDiaryPage), findsOneWidget);
+
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       for (var i = 0; i < 20 && find.text('open').evaluate().isEmpty; i++) {
         await tester.runAsync(

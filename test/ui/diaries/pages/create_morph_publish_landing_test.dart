@@ -115,6 +115,9 @@ void main() {
     expect(find.byType(PublishDiaryPage), findsOneWidget);
     await drain(3);
 
+    // 底部信息面板默认已展开：先收起面板，再按返回触发退场落点动画。
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     MorphLandingSession? session;
     for (var i = 0; i < 20 && session == null; i++) {

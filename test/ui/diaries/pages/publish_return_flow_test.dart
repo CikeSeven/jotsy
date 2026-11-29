@@ -61,8 +61,15 @@ void main() {
     expect(find.byType(EditDiaryPage, skipOffstage: false), findsOneWidget);
     expect(results, isEmpty);
 
-    // 面板改动像编辑页一样直接保存，返回时补存。
+    // 新建日记点击发表后，默认直接弹出底部信息悬浮板。
+    expect(panel.expandedHeader, findsOneWidget);
+
+    // 面板改动像编辑页一样直接保存；第一次系统返回收起面板，第二次补存退场。
     panel.setMood('🙂');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(panel.collapsedHeader, findsOneWidget);
+    expect(results, isEmpty);
     await tester.binding.handlePopRoute();
     for (var i = 0; i < 20 && results.isEmpty; i++) {
       await tester.runAsync(
@@ -408,6 +415,9 @@ Future<void> _publishFromEditor(
   await tester.pumpAndSettle();
   // 在发布页上停留超过列表放出新卡片的兜底时限：新卡片仍要等发布页退场。
   await tester.pump(const Duration(seconds: 3));
+  // 底部信息面板默认已展开：先收起面板，再按返回退场。
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
   await tester.binding.handlePopRoute();
   for (var i = 0; i < 20 && !published(); i++) {
     await tester.runAsync(

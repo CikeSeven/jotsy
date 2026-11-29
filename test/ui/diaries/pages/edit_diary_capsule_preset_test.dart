@@ -101,7 +101,10 @@ Future<void> _publishPresetCapsule(
   expect(published.capsuleUnlockAt, unlockDay);
   expect(results, isEmpty);
 
-  // 返回时播放封存卡片再退场；补存是真实异步，离开假时钟推进。
+  // 底部信息面板默认已展开：先收起面板，再按返回播放封存卡片并退场；补存是
+  // 真实异步，离开假时钟推进。
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
   await tester.binding.handlePopRoute();
   var pressedBack = false;
   for (var i = 0; i < 60 && results.isEmpty; i++) {

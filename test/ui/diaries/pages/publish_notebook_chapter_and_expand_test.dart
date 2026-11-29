@@ -102,7 +102,13 @@ void main() {
     return results.single! as String;
   }
 
-  testWidgets('publish panel stays collapsed by default', (tester) async {
+  testWidgets('publish panel stays collapsed when auto-expand is disabled', (
+    tester,
+  ) async {
+    await saveDiaryCreatePrefs(
+      settings,
+      const DiaryCreatePrefs(expandPublishPanel: false),
+    );
     await openPublisher(tester);
     final driver = PublishPanelDriver(tester);
     expect(driver.collapsedHeader, findsOneWidget);
@@ -114,12 +120,8 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'auto-expands publish panel when enabled and saves selected chapter (${brightness.name})',
+      'auto-expands publish panel by default and saves selected chapter (${brightness.name})',
       (tester) async {
-        await saveDiaryCreatePrefs(
-          settings,
-          const DiaryCreatePrefs(expandPublishPanel: true),
-        );
         final travel = await tester.runAsync(
           () => database.createNotebook(
             name: '旅行',
@@ -134,7 +136,7 @@ void main() {
         );
         await openPublisher(tester, brightness: brightness);
 
-        // 发布后自动弹出底部详细信息面板。
+        // 默认配置下发布后自动弹出底部详细信息面板。
         final driver = PublishPanelDriver(tester);
         expect(driver.expandedHeader, findsOneWidget);
         expect(tester.getTopLeft(driver.expandedHeader).dy, lessThan(500));

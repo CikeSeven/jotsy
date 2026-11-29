@@ -94,14 +94,17 @@ void main() {
     return diaries!.single;
   }
 
-  /// 返回：补存是真实异步，等到发布页退场、新日记 id 回传。
+  /// 返回：若底部面板处于展开态先收起再退场；补存是真实异步，等到发布页退场、
+  /// 新日记 id 回传。
   Future<String> goBack(WidgetTester tester) async {
-    await tester.binding.handlePopRoute();
-    for (var i = 0; i < 20 && results.isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
+    for (var i = 0; i < 3 && results.isEmpty; i++) {
+      await tester.binding.handlePopRoute();
+      for (var j = 0; j < 20 && results.isEmpty; j++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
     }
     await tester.pumpAndSettle();
     expect(results, hasLength(1));

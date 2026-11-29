@@ -36,7 +36,7 @@ enum DiaryCreateLeaveAction {
 class DiaryCreatePrefs {
   const DiaryCreatePrefs({
     this.leaveAction = DiaryCreateLeaveAction.keepDraft,
-    this.expandPublishPanel = false,
+    this.expandPublishPanel = true,
   });
 
   static const DiaryCreatePrefs defaults = DiaryCreatePrefs();
@@ -47,7 +47,7 @@ class DiaryCreatePrefs {
   /// 按返回时怎样处理这篇新日记。
   final DiaryCreateLeaveAction leaveAction;
 
-  /// 进入发布页时是否自动展开下方的详细信息面板（默认关）。
+  /// 进入发布页时是否自动展开下方的详细信息面板（默认开）。
   final bool expandPublishPanel;
 
   /// 按返回时直接发表。
@@ -75,7 +75,7 @@ class DiaryCreatePrefs {
     final expand = node[_keyExpandPublishPanel];
     return DiaryCreatePrefs(
       leaveAction: DiaryCreateLeaveAction.fromStorage(node[_keyLeave]),
-      expandPublishPanel: expand is bool ? expand : false,
+      expandPublishPanel: expand is bool ? expand : defaults.expandPublishPanel,
     );
   }
 
@@ -85,7 +85,8 @@ class DiaryCreatePrefs {
     final json = <String, Object>{
       if (leaveAction != DiaryCreateLeaveAction.keepDraft)
         _keyLeave: leaveAction.storageName,
-      if (expandPublishPanel) _keyExpandPublishPanel: true,
+      if (expandPublishPanel != defaults.expandPublishPanel)
+        _keyExpandPublishPanel: expandPublishPanel,
     };
     return json.isEmpty ? null : jsonEncode(json);
   }

@@ -9828,11 +9828,17 @@ abstract class AppLocalizations {
   /// **'Edit details'**
   String get diaryReadingEditInfo;
 
-  /// Reading-style editor: top bar button that hides the keyboard and ends editing.
+  /// Diary editor top bar toggle button: switch from rich text editing to Markdown source view.
   ///
   /// In en, this message translates to:
-  /// **'Done'**
-  String get diaryReadingDone;
+  /// **'Markdown source'**
+  String get diaryEditorSourceMode;
+
+  /// Diary editor top bar toggle button: switch from Markdown source view back to rich text editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Rich text view'**
+  String get diaryEditorRichTextMode;
 
   /// Reading-style editor: hint shown when returning to the editor after the same diary was changed on another page; the editor now shows the stored version.
   ///

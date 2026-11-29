@@ -256,6 +256,8 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
           busy: _aiBusy,
           title: _titleController,
           content: _contentController,
+          sourceContent: _sourceController,
+          hasBodyContent: () => _hasBodyContent,
           onPressed: () =>
               unawaited(_controller.suggestWithAi(titleOnly: true)),
         ),
@@ -408,7 +410,9 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
           ? _readingTitleAnchor
           : null,
       titleTooltip: context.l10n.diaryPreviewBackToTop,
-      onTitleTap: () => unawaited(_readingScroll.revealTop()),
+      onTitleTap: () => unawaited(
+        _sourceMode ? _revealSourceTop() : _readingScroll.revealTop(),
+      ),
       child: DiaryTocGlowHost(
         controller: _readingToc.glow,
         child: Stack(
@@ -455,35 +459,28 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     );
   }
 
-  /// 右侧动作胶囊。平时是 [分享 · 更多]；编辑标题或正文时原地变形为
-  /// [完成 · 更多]（“完成”收起键盘，打字时用不到分享，“更多”始终在最右侧，
-  /// 与预览页一致）。手动保存时在“更多”之前一直是“保存”图标而不放“完成”：
-  /// 对勾读起来像“确认 / 保存”，并排会让人以为点“完成”也会保存（键盘用系统
-  /// 返回收起）。
+  /// 右侧动作胶囊。平时是 [分享 · 切换 · 更多]；编辑标题、正文或处于 Markdown
+  /// 源码模式时分享收起，原地变形为 [切换 · 更多]（“切换”在富文本与 Markdown
+  /// 源码之间切换，“更多”始终在最右侧，与预览页一致）。手动保存时在“更多”之前
+  /// 保留“保存”图标，为 [分享 · 切换 · 保存 · 更多] ⇄ [切换 · 保存 · 更多]。
   Widget _buildReadingIsland(_ReadingFrame frame) {
     final l10n = context.l10n;
-    final editing = _titleFocusNode.hasFocus || _contentFocusNode.hasFocus;
+    final editing =
+        _titleFocusNode.hasFocus ||
+        _contentFocusNode.hasFocus ||
+        _sourceFocusNode.hasFocus;
     return FloatingActionIsland(
       children: <Widget>[
         FloatingIslandSlot(
-          visible: !editing,
+          visible: !editing && !_sourceMode,
           child: IconButton(
             tooltip: l10n.previewShare,
             onPressed: () => unawaited(_shareFromReading()),
             icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
           ),
         ),
-        if (_controller.manualEditSave)
-          _buildReadingSaveButton()
-        else
-          FloatingIslandSlot(
-            visible: editing,
-            child: IconButton(
-              tooltip: l10n.diaryReadingDone,
-              onPressed: () => FocusManager.instance.primaryFocus?.unfocus(),
-              icon: const FaIcon(FontAwesomeIcons.check, size: 16),
-            ),
-          ),
+        _buildSourceModeToggleButton(),
+        if (_controller.manualEditSave) _buildReadingSaveButton(),
         DiaryMoreMenuIslandButton(items: _readingMoreItems(frame)),
       ],
     );

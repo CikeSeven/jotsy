@@ -127,7 +127,11 @@ extension EditDiaryTemplateFlow on EditDiaryController {
       replacePristine: replacePristine,
     );
     if (applied == null || !_state.mounted) return;
-    _state._contentFocusNode.requestFocus();
+    if (_state._sourceMode) {
+      _state._sourceFocusNode.requestFocus();
+    } else {
+      _state._contentFocusNode.requestFocus();
+    }
     if (!announce) return;
     final l10n = _state.context.l10n;
     final name = applied.template.name.isEmpty
@@ -170,8 +174,7 @@ class _EditDiaryTemplatePort implements DiaryTemplateEditorPort {
   String get contentDocJson => _state._currentContentDocJson;
 
   @override
-  bool get hasContent =>
-      title.trim().isNotEmpty || _state._contentController.hasContent;
+  bool get hasContent => title.trim().isNotEmpty || _state._hasBodyContent;
 
   @override
   DiaryMetaDraftController get meta => _state._meta;

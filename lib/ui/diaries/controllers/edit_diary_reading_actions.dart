@@ -63,7 +63,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   /// 列表下标把页尾滚出来（[DiaryEditorScrollHandle.revealFooter]），下一帧
   /// 再按留言区对齐。
   Future<void> _revealReadingComments({bool end = false}) async {
-    if (_readingCommentsKey.currentContext == null) {
+    if (!_sourceMode && _readingCommentsKey.currentContext == null) {
       await _readingScroll.revealFooter();
       if (!mounted) return;
       await WidgetsBinding.instance.endOfFrame;

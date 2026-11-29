@@ -7590,9 +7590,13 @@
   "@diaryReadingEditInfo": {
     "description": "Reading-style editor: the tappable info bar and the More item that open the details panel (mood, weather, place, tags, time, cover)."
   },
-  "diaryReadingDone": "完了",
-  "@diaryReadingDone": {
-    "description": "Reading-style editor: top bar button that hides the keyboard and ends editing."
+  "diaryEditorSourceMode": "Markdown ソース",
+  "@diaryEditorSourceMode": {
+    "description": "Diary editor top bar toggle button: switch from rich text editing to Markdown source view."
+  },
+  "diaryEditorRichTextMode": "リッチテキスト表示",
+  "@diaryEditorRichTextMode": {
+    "description": "Diary editor top bar toggle button: switch from Markdown source view back to rich text editing."
   },
   "diaryReadingReloaded": "この日記は別の画面で変更されたため、最新の内容を表示しています。",
   "@diaryReadingReloaded": {

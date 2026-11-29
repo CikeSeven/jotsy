@@ -61,6 +61,9 @@ class EditDiaryController {
     _state._contentController = nextController;
     _state._contentController.addListener(onCreateDraftInputChanged);
     _state._readingToc.updateEditorController(nextController);
+    if (_state._sourceMode) {
+      _state._refreshSourceFromEditor();
+    }
   }
 
   /// 新建草稿的快照：只套用了模板（`snapshotFor`）或带进来的初始内容
@@ -255,7 +258,7 @@ class EditDiaryController {
   /// 保存前校验：至少需要标题或正文其一非空。
   bool validateDraft() {
     final title = _state._titleController.text.trim();
-    if (title.isEmpty && !_state._contentController.hasContent) {
+    if (title.isEmpty && !_state._hasBodyContent) {
       unawaited(
         HomeHintVisibilityScope.showTrackedSnackBar(
           context: _state.context,

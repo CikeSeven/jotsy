@@ -45,6 +45,7 @@ extension EditDiaryMediaFlow on EditDiaryController {
   /// 导入在进行时忽略。
   Future<void> insertDroppedFiles(List<String> paths) async {
     if (paths.isEmpty || _state._saving || _state._recordingPanelOpen) return;
+    if (_state._sourceMode) _state._commitSourceToEditor(recordUndo: false);
     final controller = _state._contentController;
     final route = ModalRoute.of(_state.context);
     final outcome = await _state._mediaImportController.insertFiles(
@@ -56,6 +57,9 @@ extension EditDiaryMediaFlow on EditDiaryController {
           !_state._saving &&
           (route?.isCurrent ?? true),
     );
+    if (outcome == DiaryMediaImportOutcome.inserted && _state._sourceMode) {
+      _state._refreshSourceFromEditor();
+    }
     await _reportMediaOutcome(outcome);
   }
 
@@ -99,6 +103,7 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
     final dayPhotos = _state._dayPhotos;
     final photos = dayPhotos.selectedPhotos;
     if (photos.isEmpty) return;
+    if (_state._sourceMode) _state._commitSourceToEditor(recordUndo: false);
     final library = dayPhotos.library;
     final controller = _state._contentController;
     final route = ModalRoute.of(_state.context);
@@ -112,6 +117,7 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
       }
     }
     final missing = <DayPhoto>{};
+    var anyInserted = false;
     var outcome = DiaryMediaImportOutcome.cancelled;
     try {
       for (final (kind, run) in runs) {
@@ -139,6 +145,7 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
         );
         missing.addAll(runMissing);
         if (outcome == DiaryMediaImportOutcome.inserted) {
+          anyInserted = true;
           if (_state.mounted) {
             dayPhotos.markInserted(run.where((p) => !runMissing.contains(p)));
           }
@@ -155,6 +162,9 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
       await library.releaseFiles();
     }
     if (!_state.mounted) return;
+    if (anyInserted && _state._sourceMode) {
+      _state._refreshSourceFromEditor();
+    }
     final l10n = _state.context.l10n;
     final message = switch (outcome) {
       DiaryMediaImportOutcome.failed => l10n.diaryMediaImportFailed,

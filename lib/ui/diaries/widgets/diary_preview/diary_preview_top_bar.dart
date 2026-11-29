@@ -133,8 +133,8 @@ DiaryPreviewTitleChip? diaryPreviewTitleChip(
   };
 }
 
-/// 右侧动作胶囊：分享、编辑与“更多”。阅读式编辑页的胶囊另有一份（编辑
-/// 中变形为 [完成 · 更多]）。
+/// 右侧动作胶囊：分享、编辑与“更多”。阅读式编辑页的胶囊另有一份（编辑或
+/// 源码模式中分享收起，变形为 [切换 · 更多]）。
 class DiaryPreviewActionsIsland extends StatelessWidget {
   const DiaryPreviewActionsIsland({super.key, required this.actions});
 

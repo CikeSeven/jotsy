@@ -5931,7 +5931,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryReadingEditInfo => 'Edit details';
 
   @override
-  String get diaryReadingDone => 'Done';
+  String get diaryEditorSourceMode => 'Markdown source';
+
+  @override
+  String get diaryEditorRichTextMode => 'Rich text view';
 
   @override
   String get diaryReadingReloaded =>

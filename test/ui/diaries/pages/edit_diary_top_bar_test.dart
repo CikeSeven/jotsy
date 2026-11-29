@@ -96,13 +96,22 @@ void main() {
         await openCreatePage(tester, brightness: brightness);
         final l10n = tester.element(find.byType(EditDiaryPage)).l10n;
 
+        final toggle = find.ancestor(
+          of: find.byTooltip(l10n.diaryEditorSourceMode),
+          matching: find.byType(IconButton),
+        );
         final publish = find.ancestor(
           of: find.byTooltip(l10n.autoT0136),
           matching: find.byType(IconButton),
         );
         final more = find.byTooltip(l10n.diaryEditorMoreActions);
+        expect(toggle, findsOneWidget);
         expect(publish, findsOneWidget);
         expect(more, findsOneWidget);
+        expect(
+          tester.getRect(toggle).center.dx,
+          lessThan(tester.getRect(publish).center.dx),
+        );
         expect(
           find.descendant(
             of: find.byType(FloatingActionIsland),

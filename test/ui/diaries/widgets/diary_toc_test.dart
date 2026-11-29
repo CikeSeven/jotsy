@@ -1133,5 +1133,250 @@ void main() {
         await unmount(tester);
       },
     );
+
+    testWidgets(
+      'DiaryPreviewPager TOC card ignores page PageStorage offset and does not scroll to bottom on expand',
+      (tester) async {
+        final id1 = await seedDoc(
+          jsonEncode(_longDiaryContent(sections: 25, paragraphsPerSection: 4)),
+          title: '超长游记一',
+        );
+        final id2 = await seedDoc(
+          jsonEncode(_longDiaryContent(sections: 6)),
+          title: '超长游记二',
+        );
+        await pumpRoute(
+          tester,
+          DiaryPreviewPage(
+            diaryId: id1,
+            sequence: DiaryPreviewSequence(ids: <String>[id1, id2]),
+          ),
+          size: const Size(390, 844),
+        );
+
+        // 下滑正文约 650px（仍位于前几节，但已大于目录卡片自身的 maxScrollExtent）：
+        // 若目录 ListView 误读翻页器的 PageStorageKey，会在展开时跳到最底部。
+        final bodyScrollable = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        );
+        await tester.drag(bodyScrollable.first, const Offset(0, -650));
+        await tester.pumpAndSettle();
+        final bodyPixelsBefore = tester
+            .state<ScrollableState>(bodyScrollable.first)
+            .position
+            .pixels;
+        expect(bodyPixelsBefore, greaterThan(450));
+
+        await tester.tap(find.byType(DiaryTocRail));
+        await tester.pumpAndSettle();
+        expect(find.byType(DiaryTocCard), findsOneWidget);
+
+        final cardScrollable = find.descendant(
+          of: find.byType(DiaryTocCard),
+          matching: find.byType(Scrollable),
+        );
+        final cardPos = tester.state<ScrollableState>(cardScrollable).position;
+        expect(cardPos.maxScrollExtent, greaterThan(100));
+        expect(cardPos.pixels, lessThan(cardPos.maxScrollExtent - 50));
+        expect(
+          find.descendant(
+            of: find.byType(DiaryTocCard),
+            matching: find.text('第 1 节标题'),
+          ),
+          findsOneWidget,
+        );
+
+        // 在目录卡片里手动滚到底部再关闭，不得覆盖外层正文的 PageStorage 位置。
+        await tester.drag(cardScrollable, const Offset(0, -800));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(40, 200));
+        await tester.pumpAndSettle();
+        expect(find.byType(DiaryTocCard), findsNothing);
+        expect(
+          PageStorage.maybeOf(
+            tester.element(bodyScrollable.first),
+          )?.readState(tester.element(bodyScrollable.first)),
+          closeTo(bodyPixelsBefore, 1.0),
+        );
+        await unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'DiaryPreviewPager pinning sidebar after scrolling does not restore page offset to sidebar bottom',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        try {
+          final id1 = await seedDoc(
+            jsonEncode(
+              _longDiaryContent(sections: 25, paragraphsPerSection: 4),
+            ),
+            title: '宽窗长游记一',
+          );
+          final id2 = await seedDoc(
+            jsonEncode(_longDiaryContent(sections: 6)),
+            title: '宽窗长游记二',
+          );
+          await pumpRoute(
+            tester,
+            DiaryPreviewPage(
+              diaryId: id1,
+              sequence: DiaryPreviewSequence(ids: <String>[id1, id2]),
+            ),
+            size: const Size(1280, 680),
+          );
+          expect(find.byType(DiaryTocSidebar), findsOneWidget);
+
+          // 先收起为细条，再下滑正文约 650px（超过侧栏 maxScrollExtent），最后重新固定侧栏。
+          await tester.tap(find.byTooltip('收起为细条'));
+          await tester.pumpAndSettle();
+          expect(find.byType(DiaryTocRail), findsOneWidget);
+
+          final bodyScrollable = find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          );
+          await tester.drag(bodyScrollable.first, const Offset(0, -650));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byType(DiaryTocRail));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('固定在侧边'));
+          await tester.pumpAndSettle();
+          expect(find.byType(DiaryTocSidebar), findsOneWidget);
+
+          final sidebarScrollable = find.descendant(
+            of: find.byType(DiaryTocSidebar),
+            matching: find.byType(Scrollable),
+          );
+          final sidebarPos = tester
+              .state<ScrollableState>(sidebarScrollable)
+              .position;
+          expect(sidebarPos.maxScrollExtent, greaterThan(100));
+          expect(sidebarPos.pixels, lessThan(sidebarPos.maxScrollExtent - 50));
+          await unmount(tester);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
+
+    testWidgets(
+      'dual-pane DiaryDetailPane under tab_diaries PageStorageKey isolates scroll and TOC offset across selections',
+      (tester) async {
+        final id1 = await seedDoc(
+          jsonEncode(_longDiaryContent(sections: 25, paragraphsPerSection: 4)),
+          title: '双栏日记一',
+        );
+        final id2 = await seedDoc(
+          jsonEncode(_longDiaryContent(sections: 25, paragraphsPerSection: 4)),
+          title: '双栏日记二',
+        );
+        final detail1 = await database.getDiaryWithTagsByDiaryId(id1);
+        final detail2 = await database.getDiaryWithTagsByDiaryId(id2);
+        var current = detail1;
+        late StateSetter setPaneState;
+
+        await pumpRoute(
+          tester,
+          StatefulBuilder(
+            builder: (context, setState) {
+              setPaneState = setState;
+              return Scaffold(
+                key: const PageStorageKey<String>('tab_diaries'),
+                body: DiaryDetailPane(
+                  diary: current,
+                  host: DiaryPreviewHost(onDeleted: (_) {}, onVanished: () {}),
+                ),
+              );
+            },
+          ),
+          size: const Size(1280, 800),
+        );
+
+        final bodyScrollable = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        );
+        await tester.drag(bodyScrollable.first, const Offset(0, -900));
+        await tester.pumpAndSettle();
+
+        // 切到第二篇：正文应从 0 开始，展开目录也不得继承第一篇或跳到底部。
+        setPaneState(() => current = detail2);
+        await tester.pumpAndSettle();
+        final secondBodyPos = tester
+            .state<ScrollableState>(bodyScrollable.first)
+            .position;
+        expect(secondBodyPos.pixels, closeTo(0.0, 1.0));
+
+        await tester.tap(find.byType(DiaryTocRail));
+        await tester.pumpAndSettle();
+        final cardScrollable = find.descendant(
+          of: find.byType(DiaryTocCard),
+          matching: find.byType(Scrollable),
+        );
+        final cardPos = tester.state<ScrollableState>(cardScrollable).position;
+        expect(cardPos.pixels, closeTo(0.0, 1.0));
+        expect(
+          find.descendant(
+            of: find.byType(DiaryTocCard),
+            matching: find.text('第 1 节标题'),
+          ),
+          findsOneWidget,
+        );
+        await unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'DiaryPreviewTocScrollTarget measures heading offsets relative to viewport despite ancestor paint scale',
+      (tester) async {
+        final id = await seedDoc(
+          jsonEncode(_longDiaryContent(sections: 25, paragraphsPerSection: 4)),
+          title: '转场缩放测试',
+        );
+        var scale = 0.25;
+        late StateSetter setScaleState;
+
+        await pumpRoute(
+          tester,
+          StatefulBuilder(
+            builder: (context, setState) {
+              setScaleState = setState;
+              return Transform.scale(
+                scale: scale,
+                alignment: Alignment.topLeft,
+                child: DiaryPreviewPage(diaryId: id),
+              );
+            },
+          ),
+          size: const Size(390, 844),
+        );
+
+        // 模拟容器转场结束（缩放从 0.25 落到 1.0，滚动视口自身尺寸未变）。
+        setScaleState(() => scale = 1.0);
+        await tester.pumpAndSettle();
+
+        final bodyScrollable = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        );
+        await tester.drag(bodyScrollable.first, const Offset(0, -600));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(DiaryTocRail));
+        await tester.pumpAndSettle();
+        final cardScrollable = find.descendant(
+          of: find.byType(DiaryTocCard),
+          matching: find.byType(Scrollable),
+        );
+        final cardPos = tester.state<ScrollableState>(cardScrollable).position;
+        // 仅滚动 ~600px，不得因缩放缓存被压扁而误判到最后几节并滚到底部。
+        expect(cardPos.maxScrollExtent, greaterThan(100));
+        expect(cardPos.pixels, lessThan(cardPos.maxScrollExtent - 50));
+        await unmount(tester);
+      },
+    );
   });
 }

@@ -81,17 +81,13 @@ class _InlinePage extends af.BlockComponentStatelessWidget {
     position: Scrollable.maybeOf(context)?.position,
     // 连同末行把手预留的空白一起转交滚动；把手位于服务层的兄弟节点，
     // 它与外层滚动的手势竞争由 DiaryEditorSelectionGestures 提前接管。
-    child: SingleChildScrollView(
-      primary: false,
-      physics: const NeverScrollableScrollPhysics(),
-      child: _InlineViewportScope(
-        onHeight: onHeight,
-        // 分排变了（某张图片设为 / 取消小图）也要重建，见该组件。
-        child: DiaryThumbnailRowsBuilder(
-          state: state,
-          root: node,
-          builder: _buildColumn,
-        ),
+    child: _InlineViewportScope(
+      onHeight: onHeight,
+      // 分排变了（某张图片设为 / 取消小图）也要重建，见该组件。
+      child: DiaryThumbnailRowsBuilder(
+        state: state,
+        root: node,
+        builder: _buildColumn,
       ),
     ),
   );
@@ -100,6 +96,8 @@ class _InlinePage extends af.BlockComponentStatelessWidget {
 /// 上游的 Android 泛方向 pan 识别器会赢过外层阅读页的纵向滚动，然后忽略
 /// 纵向位移。正文内部的纵向识别器先接管，再交给外层 ScrollPosition，保留
 /// 原有物理惯性；长按选字和选区把手不走这条链，媒体的横向拖动也不受影响。
+/// 同时为内层不能滚的 [SingleChildScrollView] 持有 `keepScrollOffset: false`
+/// 的控制器，避免在预览翻页器中读回外层 `PageStorageKey` 的页面滚动偏移。
 class _InlineScrollProxy extends StatefulWidget {
   const _InlineScrollProxy({required this.position, required this.child});
   final ScrollPosition? position;
@@ -109,25 +107,37 @@ class _InlineScrollProxy extends StatefulWidget {
 }
 
 class _InlineScrollProxyState extends State<_InlineScrollProxy> {
+  final ScrollController _controller = ScrollController(
+    keepScrollOffset: false,
+  );
   Drag? _drag;
   @override
   void dispose() {
     _drag?.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.position == null
-      ? widget.child
-      : GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onVerticalDragStart: (details) =>
-              _drag = widget.position!.drag(details, () => _drag = null),
-          onVerticalDragUpdate: (details) => _drag?.update(details),
-          onVerticalDragEnd: (details) => _drag?.end(details),
-          onVerticalDragCancel: () => _drag?.cancel(),
-          child: widget.child,
-        );
+  Widget build(BuildContext context) {
+    final content = SingleChildScrollView(
+      controller: _controller,
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
+      child: widget.child,
+    );
+    return widget.position == null
+        ? content
+        : GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onVerticalDragStart: (details) =>
+                _drag = widget.position!.drag(details, () => _drag = null),
+            onVerticalDragUpdate: (details) => _drag?.update(details),
+            onVerticalDragEnd: (details) => _drag?.end(details),
+            onVerticalDragCancel: () => _drag?.cancel(),
+            child: content,
+          );
+  }
 }
 
 class _InlineLayoutNotifier extends ChangeNotifier {

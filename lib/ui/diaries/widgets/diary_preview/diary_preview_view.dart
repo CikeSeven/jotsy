@@ -133,7 +133,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
 
   /// 翻页器收浮岛内容的看板（不在翻页器里时为 null），销毁时从上面撤下。
   DiaryPreviewChromeBoard? _chromeBoard;
-  final ScrollController _scrollController = ScrollController();
+  late final ScrollController _scrollController;
   DiaryLongImageSnapshot? _latestLongImageSnapshot;
   late final DiaryPreviewExportController _export =
       DiaryPreviewExportController(
@@ -159,6 +159,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   @override
   void initState() {
     super.initState();
+    // 嵌在宽窗口右栏（host != null）时位于首页 tab_diaries 的 PageStorageKey
+    // 之下；换选日记应从头开始，不读写外层 PageStorage。
+    _scrollController = ScrollController(keepScrollOffset: widget.host == null);
     // 待办可能在本组件销毁时才补写（翻走后被回收、勾完立即返回），那时已
     // 不能再用 ref：写库与刷新详情都经提前取得的 container。
     final container = ProviderScope.containerOf(context, listen: false);

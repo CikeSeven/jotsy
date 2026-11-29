@@ -77,6 +77,18 @@ class RenderTiledCaptureBoundary extends RenderRepaintBoundary {
   }
 }
 
+/// 导出长图在宿主页面退出或主动取消时抛出的中止异常。
+///
+/// 触发后离屏捕获引擎会立即在 `finally` 中移除 OverlayEntry、调用
+/// `StreamingPngEncoder.abort()` 并释放所有临时资源，调用方可将其视为正常取消
+/// 静默忽略，而不当作失败弹窗提示。
+class LongImageCaptureCancelledException implements Exception {
+  const LongImageCaptureCancelledException();
+
+  @override
+  String toString() => 'LongImageCaptureCancelledException';
+}
+
 /// 导出长图经过高度与总像素预算换算后的最终输出尺寸与像素比。
 @immutable
 class LongImageOutputLayout {
@@ -107,6 +119,13 @@ LongImageOutputLayout resolveLongImageOutputLayout(
       !logicalSize.width.isFinite ||
       !logicalSize.height.isFinite) {
     throw StateError('Capture boundary has an invalid size: $logicalSize');
+  }
+  if (!requestedPixelRatio.isFinite || requestedPixelRatio <= 0) {
+    throw ArgumentError.value(
+      requestedPixelRatio,
+      'requestedPixelRatio',
+      'Pixel ratio must be finite and positive',
+    );
   }
   final width = logicalSize.width;
   final height = logicalSize.height;
@@ -163,8 +182,16 @@ Future<Uint8List> rasterizeBoundaryInBands(
   int maxOutputPixels = kLongImageMaxOutputPixels,
   double bandMarginLogical = 48,
   Future<void> Function(LongImageCaptureBand band)? onBeforeBand,
+  bool Function()? isCancelled,
 }) async {
   assert(bandPixelHeight > 0);
+  void checkCancelled() {
+    if (isCancelled?.call() ?? false) {
+      throw const LongImageCaptureCancelledException();
+    }
+  }
+
+  checkCancelled();
   final layout =
       resolvedLayout ??
       resolveLongImageOutputLayout(
@@ -185,6 +212,7 @@ Future<Uint8List> rasterizeBoundaryInBands(
   try {
     final rowStride = layout.outputWidth * 4;
     for (var yPx = 0; yPx < layout.outputHeight; yPx += bandPixelHeight) {
+      checkCancelled();
       final slicePxH = math.min(bandPixelHeight, layout.outputHeight - yPx);
       final bleedTop = math.min(kLongImageBandBleedPixels, yPx);
       final bleedBottom = math.min(
@@ -202,6 +230,7 @@ Future<Uint8List> rasterizeBoundaryInBands(
           ),
         );
       }
+      checkCancelled();
       final bandImage = await boundary.rasterizeBand(
         widthPx: layout.outputWidth,
         heightPx: renderHeightPx,
@@ -210,10 +239,12 @@ Future<Uint8List> rasterizeBoundaryInBands(
       );
       final ByteData? rgba;
       try {
+        checkCancelled();
         rgba = await bandImage.toByteData(format: ui.ImageByteFormat.rawRgba);
       } finally {
         bandImage.dispose();
       }
+      checkCancelled();
       if (rgba == null) {
         throw StateError('Band rasterization returned no pixel bytes');
       }
@@ -232,6 +263,7 @@ Future<Uint8List> rasterizeBoundaryInBands(
         rowStrideBytes: rowStride,
       );
     }
+    checkCancelled();
     final bytes = encoder.finish();
     finished = true;
     return bytes;

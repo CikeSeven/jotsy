@@ -67,7 +67,12 @@ Future<Uint8List> renderDiaryPreviewLongImage(
   int maxOutputPixels = kLongImageMaxOutputPixels,
   Duration mediaTimeout = const Duration(seconds: 10),
   VideoPosterCache? videoPosters,
+  bool Function()? isCancelled,
 }) async {
+  bool cancelled() => !context.mounted || (isCancelled?.call() ?? false);
+  if (cancelled()) {
+    throw const LongImageCaptureCancelledException();
+  }
   final effectiveRatio =
       pixelRatio ??
       normalizeLongImagePixelRatio(MediaQuery.devicePixelRatioOf(context));
@@ -83,16 +88,19 @@ Future<Uint8List> renderDiaryPreviewLongImage(
     coverSource: coverSource,
     videoPosters: videoPosters,
   );
+  if (cancelled()) {
+    throw const LongImageCaptureCancelledException();
+  }
   final linkSubscriptions = await prewarmDiaryLongImageLinks(
     container: container,
     document: clonedDocument,
     timeout: mediaTimeout,
   );
-  if (!context.mounted) {
+  if (!context.mounted || (isCancelled?.call() ?? false)) {
     for (final subscription in linkSubscriptions) {
       subscription.close();
     }
-    throw StateError('Preview context unmounted before long image capture');
+    throw const LongImageCaptureCancelledException();
   }
 
   final editorController = DiaryEditorController(
@@ -111,6 +119,7 @@ Future<Uint8List> renderDiaryPreviewLongImage(
       maxOutputHeight: maxOutputHeight,
       maxOutputPixels: maxOutputPixels,
       mediaTimeout: mediaTimeout,
+      isCancelled: isCancelled,
       builder: (BuildContext captureContext) => UncontrolledProviderScope(
         container: container,
         child: Theme(

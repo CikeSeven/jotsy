@@ -154,86 +154,96 @@ Future<List<ProviderSubscription<Object?>>> prewarmDiaryLongImageLinks({
   final subscriptions = <ProviderSubscription<Object?>>[];
   final tasks = <Future<void>>[];
 
-  if (diaryIds.isNotEmpty) {
-    var needsPrivateIds = false;
-    for (final diaryId in diaryIds) {
-      final provider = diaryLinkDiaryProvider(diaryId);
-      subscriptions.add(container.listen(provider, (_, __) {}));
-      tasks.add(
-        _awaitSafely<DiaryWithTags?>(
-          () => container.read(provider.future),
-          timeout: timeout,
-        ).then((DiaryWithTags? linked) {
-          if (linked?.diary == null) {
-            needsPrivateIds = true;
-          }
-        }),
-      );
-    }
-    await Future.wait<void>(tasks);
-    tasks.clear();
+  try {
+    if (diaryIds.isNotEmpty) {
+      var needsPrivateIds = false;
+      for (final diaryId in diaryIds) {
+        final provider = diaryLinkDiaryProvider(diaryId);
+        subscriptions.add(container.listen(provider, (_, __) {}));
+        tasks.add(
+          _awaitSafely<DiaryWithTags?>(
+            () => container.read(provider.future),
+            timeout: timeout,
+          ).then((DiaryWithTags? linked) {
+            if (linked?.diary == null) {
+              needsPrivateIds = true;
+            }
+          }),
+        );
+      }
+      await Future.wait<void>(tasks);
+      tasks.clear();
 
-    if (needsPrivateIds) {
-      subscriptions.add(container.listen(privateDiaryIdsProvider, (_, __) {}));
-      tasks.add(
-        _awaitSafely<Set<String>>(
-          () => container.read(privateDiaryIdsProvider.future),
-          timeout: timeout,
-        ),
-      );
+      if (needsPrivateIds) {
+        subscriptions.add(
+          container.listen(privateDiaryIdsProvider, (_, __) {}),
+        );
+        tasks.add(
+          _awaitSafely<Set<String>>(
+            () => container.read(privateDiaryIdsProvider.future),
+            timeout: timeout,
+          ),
+        );
+      }
     }
-  }
 
-  if (notebookIds.isNotEmpty) {
-    var notebooksEnabled = true;
-    try {
-      notebooksEnabled = container.read(appFeaturesProvider).notebooks;
-    } catch (_) {}
-    subscriptions.add(container.listen(notebooksProvider, (_, __) {}));
-    tasks.add(
-      _awaitSafely<Object?>(
-        () => container.read(notebooksProvider.future),
-        timeout: timeout,
-      ),
-    );
-    if (notebooksEnabled) {
-      subscriptions.add(
-        container.listen(notebookEntryCountsProvider, (_, __) {}),
-      );
+    if (notebookIds.isNotEmpty) {
+      var notebooksEnabled = true;
+      try {
+        notebooksEnabled = container.read(appFeaturesProvider).notebooks;
+      } catch (_) {}
+      subscriptions.add(container.listen(notebooksProvider, (_, __) {}));
       tasks.add(
         _awaitSafely<Object?>(
-          () => container.read(notebookEntryCountsProvider.future),
+          () => container.read(notebooksProvider.future),
           timeout: timeout,
         ),
       );
-    }
-    await Future.wait<void>(tasks);
-    tasks.clear();
+      if (notebooksEnabled) {
+        subscriptions.add(
+          container.listen(notebookEntryCountsProvider, (_, __) {}),
+        );
+        tasks.add(
+          _awaitSafely<Object?>(
+            () => container.read(notebookEntryCountsProvider.future),
+            timeout: timeout,
+          ),
+        );
+      }
+      await Future.wait<void>(tasks);
+      tasks.clear();
 
-    if (notebooksEnabled) {
-      final tree = _readSafely(() => container.read(notebookTreeProvider));
-      if (tree != null) {
-        for (final notebookId in notebookIds) {
-          final notebook = tree[notebookId];
-          if (notebook != null && (notebook.isSmart || notebook.hasChildren)) {
-            final countProvider = computedNotebookCountProvider(notebook.id);
-            subscriptions.add(container.listen(countProvider, (_, __) {}));
-            tasks.add(
-              _awaitSafely<Object?>(
-                () => container.read(countProvider.future),
-                timeout: timeout,
-              ),
-            );
+      if (notebooksEnabled) {
+        final tree = _readSafely(() => container.read(notebookTreeProvider));
+        if (tree != null) {
+          for (final notebookId in notebookIds) {
+            final notebook = tree[notebookId];
+            if (notebook != null &&
+                (notebook.isSmart || notebook.hasChildren)) {
+              final countProvider = computedNotebookCountProvider(notebook.id);
+              subscriptions.add(container.listen(countProvider, (_, __) {}));
+              tasks.add(
+                _awaitSafely<Object?>(
+                  () => container.read(countProvider.future),
+                  timeout: timeout,
+                ),
+              );
+            }
           }
         }
       }
     }
-  }
 
-  if (tasks.isNotEmpty) {
-    await Future.wait<void>(tasks);
+    if (tasks.isNotEmpty) {
+      await Future.wait<void>(tasks);
+    }
+    return subscriptions;
+  } catch (_) {
+    for (final subscription in subscriptions) {
+      subscription.close();
+    }
+    rethrow;
   }
-  return subscriptions;
 }
 
 void _walkVisibleNodes(af.Node node, void Function(af.Node node) visitor) {

@@ -11,6 +11,7 @@ import 'package:node_diary/app/theme/theme.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_link_target.dart';
+import 'package:node_diary/core/database/file_embed_codec.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -20,6 +21,9 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_settings.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_long_image_delivery.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_long_image_preparer.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_preview_export_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_preview_long_image_renderer.dart';
 import 'package:node_diary/ui/diaries/models/diary_mood_palette.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_behavior.dart';
@@ -33,10 +37,12 @@ import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_header
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_host.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_view.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_video_player.dart';
 import 'package:node_diary/ui/notebooks/providers/notebook_providers.dart';
 import 'package:node_diary/ui/notebooks/viewmodels/notebook_view.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
+import 'package:node_diary/ui/widgets/long_image/offscreen_long_image_capture.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -992,5 +998,196 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'DiaryPreviewExportController does not deliver long image after host '
+      'context unmounts mid-render',
+      (WidgetTester tester) async {
+        final renderCompleter = Completer<Uint8List>();
+        final gallery = FakeImageGallery();
+        final hints = <String>[];
+        final detail = buildTestDiaryDetail(
+          id: 'unmount-during-export',
+          title: '中途退出测试',
+          docJson: buildDocWithChildren(<Map<String, Object?>>[
+            buildParagraphBlock('正文'),
+          ]),
+        );
+        final viewData = DiaryPreviewViewData.resolve(detail.diary);
+        final doc = diaryEditorDocument(detail.diary.content);
+        final host = await pumpLongImageTestHost(
+          tester,
+          brightness: Brightness.light,
+        );
+        final resolved = DiaryPreviewResolvedStyle.resolve(
+          style: DiaryPreviewStyle.defaults,
+          appTheme: Theme.of(host.context),
+          appSeed: testLongImageAppSeed,
+          screenSize: const Size(380, 760),
+          reduceMotion: false,
+          moodPalette: DiaryMoodPalette.defaults,
+        );
+        final snapshot = DiaryLongImageSnapshot(
+          detail: detail,
+          viewData: viewData,
+          document: doc,
+          resolved: resolved,
+          behavior: DiaryPreviewBehavior.defaults,
+          notebooks: const <NotebookView>[],
+          background: resolved.background,
+          logicalWidth: 380,
+        );
+
+        final export = DiaryPreviewExportController(
+          readLongImageSnapshot: () => snapshot,
+          onHint: hints.add,
+          longImageDelivery: DiaryLongImageDelivery(images: gallery),
+          longImageRenderer:
+              (
+                BuildContext context, {
+                required DiaryLongImageSnapshot snapshot,
+              }) => renderCompleter.future,
+        );
+        addTearDown(export.dispose);
+
+        final future = export.openShareSheet(
+          host.context,
+          detail: detail,
+          settings: host.settings,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('保存长图到相册'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // 渲染尚未返回时卸载宿主页面，再让渲染器返回有效 PNG 字节。
+        await tester.pumpWidget(const SizedBox.shrink());
+        renderCompleter.complete(
+          Uint8List.fromList(<int>[137, 80, 78, 71, 13, 10, 26, 10]),
+        );
+        await driveLongImageFuture(tester, future);
+
+        // 绝不在页面已退出后写入相册或给出提示。
+        expect(gallery.saved, isEmpty);
+        expect(hints, isEmpty);
+        expect(export.busy, isFalse);
+      },
+    );
+
+    testWidgets(
+      'DiaryVideoPlayer in offscreen capture locks aspect ratio and skips '
+      'mid-band infoOf resize even when info cache misses',
+      (WidgetTester tester) async {
+        final dir = Directory.systemTemp.createTempSync('diary_video_lock_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final fakeVideo = File(p.join(dir.path, 'portrait.mp4'))
+          ..writeAsBytesSync(<int>[0, 1, 2, 3]);
+        final posterFile = writeSolidTestPng(
+          dir,
+          'poster_green.png',
+          240,
+          135,
+          35,
+          195,
+          65,
+        );
+        // 模拟预热未命中（peekInfo 为 null），若分带激活时误调用 infoOf，则会把
+        // 16:9 改成 1:2 竖屏从而撑高后续条带。
+        final fakePosters = _FakeVideoPosterCache(
+          posterPath: posterFile.path,
+          videoInfo: const StorageVideoInfo(
+            width: 180,
+            height: 360,
+            durationMs: 5000,
+            bitrate: 1000,
+          ),
+        );
+        final host = await pumpLongImageTestHost(
+          tester,
+          brightness: Brightness.light,
+          logicalSize: const Size(480, 760),
+        );
+
+        final bytes = await driveLongImageFuture(
+          tester,
+          captureOffscreenLongImage(
+            context: host.context,
+            logicalWidth: 480,
+            pixelRatio: 1,
+            background: const Color(0xFFFFFFFF),
+            bandPixelHeight: 200,
+            builder: (_) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const SizedBox(height: 220),
+                DiaryVideoPlayer(
+                  video: DiaryFileAttachment(
+                    path: fakeVideo.path,
+                    name: 'portrait.mp4',
+                    sizeBytes: 4,
+                  ),
+                  posters: fakePosters,
+                ),
+                const SizedBox(
+                  height: 120,
+                  child: ColoredBox(color: Color(0xFF1565C0)),
+                ),
+              ],
+            ),
+          ),
+        );
+        final decoded = img.decodePng(bytes)!;
+        // 分带激活时只取 posterOf，绝不再调 infoOf 改变已锁定的卡片高度。
+        expect(fakePosters.infoCalls, isEmpty);
+        expect(fakePosters.posterCalls, <String>[fakeVideo.path]);
+        expect(
+          countMatchingRgbPixels(decoded, r: 35, g: 195, b: 65),
+          greaterThan(10000),
+        );
+        // 视频下方的蓝色色块完整保留、不被改高截断。
+        expect(
+          countMatchingRgbPixels(decoded, r: 0x15, g: 0x65, b: 0xC0),
+          greaterThan(30000),
+        );
+      },
+    );
+
+    test('prewarmDiaryLongImageLinks closes already-opened subscriptions if '
+        'container throws mid-prewarm', () async {
+      final diaryCompleter = Completer<DiaryWithTags?>();
+      var diaryDisposed = false;
+      final container = ProviderContainer(
+        overrides: [
+          diaryLinkDiaryProvider('d-throw').overrideWith((ref) {
+            ref.onDispose(() => diaryDisposed = true);
+            return Stream<DiaryWithTags?>.fromFuture(diaryCompleter.future);
+          }),
+        ],
+      );
+
+      final doc = diaryEditorDocument(
+        buildTestDiaryDetail(
+          id: 'throw-mid',
+          title: '异常回收',
+          docJson: buildDocWithChildren(<Map<String, Object?>>[
+            buildLinkCardBlock(const DiaryLinkTarget.diary('d-throw'), 'A'),
+            buildLinkCardBlock(const DiaryLinkTarget.notebook('nb-x'), 'B'),
+          ]),
+        ).diary.content,
+      );
+
+      // 先发起预热，在第一个 await 期间释放 container，使后续 container.listen 抛错。
+      final prewarmFuture = prewarmDiaryLongImageLinks(
+        container: container,
+        document: doc,
+      );
+      await Future<void>.delayed(Duration.zero);
+      diaryCompleter.complete(null);
+      container.dispose();
+
+      await expectLater(prewarmFuture, throwsA(isA<StateError>()));
+      expect(diaryDisposed, isTrue);
+    });
   });
 }

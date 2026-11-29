@@ -181,6 +181,29 @@ void main() {
       );
     });
 
+    test('rejects non-positive width or height with ArgumentError', () {
+      expect(
+        () => StreamingPngEncoder(
+          width: 0,
+          height: 4,
+          backgroundRed: 0,
+          backgroundGreen: 0,
+          backgroundBlue: 0,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => StreamingPngEncoder(
+          width: 4,
+          height: -2,
+          backgroundRed: 0,
+          backgroundGreen: 0,
+          backgroundBlue: 0,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('abort closes zlib sink idempotently and rejects further writes', () {
       final encoder = StreamingPngEncoder(
         width: 8,

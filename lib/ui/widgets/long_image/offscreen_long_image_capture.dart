@@ -8,6 +8,8 @@ import 'long_image_capture_scope.dart';
 import 'long_image_media_settler.dart';
 import 'tiled_boundary_capture.dart';
 
+export 'tiled_boundary_capture.dart' show LongImageCaptureCancelledException;
+
 /// 在根 [Overlay] 里挂出一棵屏幕不可见的完整无滚动子树，等待布局稳定后按带
 /// 激活媒体并分带光栅化导出 PNG 长图。
 ///
@@ -30,9 +32,14 @@ Future<Uint8List> captureOffscreenLongImage({
   int maxOutputHeight = kLongImageMaxOutputHeight,
   int maxOutputPixels = kLongImageMaxOutputPixels,
   Duration mediaTimeout = const Duration(seconds: 10),
+  bool Function()? isCancelled,
 }) async {
   if (!logicalWidth.isFinite || logicalWidth <= 0) {
     throw ArgumentError.value(logicalWidth, 'logicalWidth');
+  }
+  bool cancelled() => !context.mounted || (isCancelled?.call() ?? false);
+  if (cancelled()) {
+    throw const LongImageCaptureCancelledException();
   }
   final overlay = Overlay.of(context, rootOverlay: true);
   final sourceMediaQuery = MediaQuery.of(context);
@@ -115,6 +122,7 @@ Future<Uint8List> captureOffscreenLongImage({
       controller,
       settler: settler,
       timeout: mediaTimeout,
+      isCancelled: cancelled,
     );
     var layout = resolveLongImageOutputLayout(
       boundary.size,
@@ -128,6 +136,7 @@ Future<Uint8List> captureOffscreenLongImage({
         controller,
         settler: settler,
         timeout: mediaTimeout,
+        isCancelled: cancelled,
       );
       // 按降采样重排后的最终尺寸再次求解，若需进一步收紧则同步回 dprNotifier，
       // 再将最终 layout 直接传给光栅化器，确保 MediaQuery.devicePixelRatio 与
@@ -144,6 +153,7 @@ Future<Uint8List> captureOffscreenLongImage({
           controller,
           settler: settler,
           timeout: mediaTimeout,
+          isCancelled: cancelled,
         );
       }
       layout = resolveLongImageOutputLayout(
@@ -161,13 +171,18 @@ Future<Uint8List> captureOffscreenLongImage({
       bandPixelHeight: bandPixelHeight,
       maxOutputHeight: maxOutputHeight,
       maxOutputPixels: maxOutputPixels,
+      isCancelled: cancelled,
       onBeforeBand: (LongImageCaptureBand band) async {
+        if (cancelled()) {
+          throw const LongImageCaptureCancelledException();
+        }
         controller.setBand(band);
         await _settleBand(
           controller,
           boundary: boundary,
           settler: settler,
           timeout: mediaTimeout,
+          isCancelled: cancelled,
         );
       },
     );
@@ -219,24 +234,49 @@ Future<RenderTiledCaptureBoundary> _waitForStableLayout(
   LongImageCaptureController controller, {
   required LongImageMediaSettler settler,
   required Duration timeout,
+  required bool Function() isCancelled,
 }) async {
   Size? previousSize;
   var stableFrames = 0;
-  for (var round = 0; round < 20; round++) {
+  var structuralRounds = 0;
+  final mediaDeadline = DateTime.now().add(timeout);
+  for (var round = 0; round < 600; round++) {
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     await _nextFrame();
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     final renderObject = controller.boundaryKey.currentContext
         ?.findRenderObject();
     if (renderObject is! RenderTiledCaptureBoundary ||
         !renderObject.attached ||
         !renderObject.hasSize) {
+      structuralRounds++;
+      if (structuralRounds >= 20) {
+        break;
+      }
       continue;
     }
-    final waitedTasks = await controller.waitForPendingTasks(timeout: timeout);
+    final remaining = mediaDeadline.difference(DateTime.now());
+    final effectiveTimeout = remaining > Duration.zero
+        ? remaining
+        : Duration.zero;
+    final waitedTasks = await controller.waitForPendingTasks(
+      timeout: effectiveTimeout,
+    );
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     final ctx = controller.boundaryKey.currentContext;
     if (ctx == null || !ctx.mounted) {
       throw StateError('Offscreen capture boundary unmounted during layout');
     }
-    final waitedMedia = await settler.settle(ctx, timeout: timeout);
+    final waitedMedia = await settler.settle(ctx, timeout: effectiveTimeout);
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     final hasDirty = ctx.mounted && _hasDirtyElement(ctx);
     final size = renderObject.size;
     final sameSize =
@@ -257,7 +297,16 @@ Future<RenderTiledCaptureBoundary> _waitForStableLayout(
       }
     } else {
       stableFrames = 0;
+      if (!waitedTasks && !waitedMedia) {
+        structuralRounds++;
+        if (structuralRounds >= 20) {
+          break;
+        }
+      }
     }
+  }
+  if (isCancelled()) {
+    throw const LongImageCaptureCancelledException();
   }
   final renderObject = controller.boundaryKey.currentContext
       ?.findRenderObject();
@@ -272,23 +321,48 @@ Future<RenderTiledCaptureBoundary> _waitForStableLayout(
 
 /// 单带收敛：等待当前带内所有新激活的异步任务、帧后回调重建、SVG 与图片全部
 /// 解码并绘制进 `OffsetLayer`。
+///
+/// 媒体等待（异步图片、含内嵌位图的 SVG 解码、视频封面任务）按 [timeout]
+/// 真实时间预算收敛，不消耗 12 轮结构稳定上限，避免在 120Hz 高刷屏上 90ms
+/// 即耗尽轮次而截出占位图。
 Future<void> _settleBand(
   LongImageCaptureController controller, {
   required RenderTiledCaptureBoundary boundary,
   required LongImageMediaSettler settler,
   required Duration timeout,
+  required bool Function() isCancelled,
 }) async {
-  for (var round = 0; round < 12; round++) {
+  final mediaDeadline = DateTime.now().add(timeout);
+  var structuralRounds = 0;
+  for (var round = 0; round < 600; round++) {
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     await _nextFrame();
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     if (!boundary.attached) {
       return;
     }
-    final waitedTasks = await controller.waitForPendingTasks(timeout: timeout);
+    final remaining = mediaDeadline.difference(DateTime.now());
+    final effectiveTimeout = remaining > Duration.zero
+        ? remaining
+        : Duration.zero;
+    final waitedTasks = await controller.waitForPendingTasks(
+      timeout: effectiveTimeout,
+    );
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     final ctx = controller.boundaryKey.currentContext;
     if (ctx == null || !ctx.mounted || !boundary.attached) {
       return;
     }
-    final waitedMedia = await settler.settle(ctx, timeout: timeout);
+    final waitedMedia = await settler.settle(ctx, timeout: effectiveTimeout);
+    if (isCancelled()) {
+      throw const LongImageCaptureCancelledException();
+    }
     final hasDirty = ctx.mounted && _hasDirtyElement(ctx);
     if (!waitedTasks &&
         !waitedMedia &&
@@ -296,6 +370,12 @@ Future<void> _settleBand(
         !boundary.debugNeedsLayout &&
         !boundary.debugNeedsPaint) {
       return;
+    }
+    if (!waitedTasks && !waitedMedia) {
+      structuralRounds++;
+      if (structuralRounds >= 12) {
+        return;
+      }
     }
   }
 }

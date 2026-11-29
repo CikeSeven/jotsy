@@ -386,11 +386,10 @@ class _CoverImageState extends State<_CoverImage> {
               width: (constraints.maxWidth * dpr).round(),
             );
           }
-          return ResizeImage(
+          return boundedImageProvider(
             source,
             width: (constraints.maxWidth * dpr).round(),
             height: (widget.decodeHeight * dpr).round(),
-            policy: ResizeImagePolicy.fit,
           );
         }
 

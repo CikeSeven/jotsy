@@ -8,6 +8,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../widgets/long_image/offscreen_long_image_capture.dart';
 import '../models/diary_share_content.dart';
 import '../models/diary_share_options.dart';
 import '../models/diary_share_target.dart';
@@ -118,6 +119,11 @@ class DiaryPreviewExportController extends ChangeNotifier {
             context,
             snapshot: snapshot,
           );
+          // 导出耗时期间用户若退出或切换了预览页，直接中止，绝不在别的页面
+          // 意外弹出系统分享面板、桌面另存为对话框或悄悄写入相册。
+          if (!context.mounted) {
+            return;
+          }
           if (imageBytes.isEmpty) {
             throw Exception(l10n.autoT0111);
           }
@@ -129,6 +135,8 @@ class DiaryPreviewExportController extends ChangeNotifier {
           if (message != null && context.mounted) {
             onHint(message);
           }
+        } on LongImageCaptureCancelledException {
+          return;
         } catch (error) {
           if (!context.mounted) {
             return;
@@ -141,6 +149,8 @@ class DiaryPreviewExportController extends ChangeNotifier {
         } finally {
           if (context.mounted) {
             _update(() => _sharingImage = false);
+          } else {
+            _sharingImage = false;
           }
         }
       },
@@ -292,6 +302,8 @@ class DiaryPreviewExportController extends ChangeNotifier {
     } finally {
       if (context.mounted) {
         _update(() => _exporting = false);
+      } else {
+        _exporting = false;
       }
     }
   }
@@ -321,15 +333,20 @@ class DiaryPreviewExportController extends ChangeNotifier {
     try {
       await action();
     } finally {
-      final elapsed = DateTime.now().difference(startedAt);
-      if (elapsed < _minLoadingVisible) {
-        await Future<void>.delayed(_minLoadingVisible - elapsed);
+      if (context.mounted) {
+        final elapsed = DateTime.now().difference(startedAt);
+        if (elapsed < _minLoadingVisible) {
+          await Future<void>.delayed(_minLoadingVisible - elapsed);
+        }
       }
       if (context.mounted) {
         _update(() {
           _showLoading = false;
           _loadingLabel = '';
         });
+      } else {
+        _showLoading = false;
+        _loadingLabel = '';
       }
     }
   }

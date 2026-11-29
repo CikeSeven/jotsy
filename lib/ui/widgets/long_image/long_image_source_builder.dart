@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
 /// [LongImageSourceBuilder] 交给 builder 的当前解析状态。
@@ -86,9 +87,10 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
     if (!widget.enabled) {
       return;
     }
-    ImageDimensions.resolve(source).then((size) {
+    final future = ImageDimensions.resolve(source).then((size) {
       _applySize(source, size, synchronous: false);
     });
+    LongImageCaptureScope.readOf(context)?.track(future);
   }
 
   void _applySize(String source, Size? size, {required bool synchronous}) {
@@ -120,12 +122,13 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
     if (!widget.enabled) {
       return;
     }
-    service.tilesFor(source).then((tiles) {
+    final future = service.tilesFor(source).then((tiles) {
       if (!mounted || source != widget.source) {
         return;
       }
       _set(_withTiles(size, tiles ?? fallback()), synchronous: false);
     });
+    LongImageCaptureScope.readOf(context)?.track(future);
   }
 
   static LongImageSnapshot _withTiles(Size size, LongImageTiles tiles) =>

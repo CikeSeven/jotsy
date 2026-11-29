@@ -10,6 +10,7 @@ import 'package:image/image.dart' as img;
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
 import 'package:node_diary/ui/widgets/long_image/offscreen_long_image_capture.dart';
 import 'package:node_diary/ui/widgets/long_image/tiled_boundary_capture.dart';
 
@@ -875,6 +876,185 @@ void main() {
       expect(call, 2);
     },
   );
+
+  test(
+    'resolveLongImageOutputLayout rejects non-finite or non-positive DPR',
+    () {
+      for (final bad in <double>[
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        0,
+        -1.5,
+      ]) {
+        expect(
+          () => resolveLongImageOutputLayout(
+            const Size(300, 600),
+            requestedPixelRatio: bad,
+          ),
+          throwsArgumentError,
+        );
+      }
+    },
+  );
+
+  testWidgets(
+    'captureOffscreenLongImage aborts promptly with LongImageCaptureCancelledException '
+    'when host unmounts mid-capture and cleans up root overlay entry',
+    (WidgetTester tester) async {
+      late BuildContext hostContext;
+      final showHost = ValueNotifier<bool>(true);
+      addTearDown(showHost.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: showHost,
+              builder: (_, bool visible, _) {
+                if (!visible) {
+                  return const SizedBox.shrink();
+                }
+                return Builder(
+                  builder: (BuildContext context) {
+                    hostContext = context;
+                    return const SizedBox.shrink();
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      final redBytes = _solidPng(120, 120, 220, 30, 30);
+      Object? caught;
+      final future =
+          captureOffscreenLongImage(
+            context: hostContext,
+            logicalWidth: 200,
+            pixelRatio: 1,
+            background: const Color(0xFFFFFFFF),
+            bandPixelHeight: 100,
+            builder: (_) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (var i = 0; i < 6; i++)
+                  SizedBox(
+                    height: 100,
+                    child: DiaryMediaViewportGate(
+                      builder: (_, bool active) => active
+                          ? Image(
+                              image: _DelayedMemoryImage('cancel-$i', redBytes),
+                              width: 200,
+                              height: 100,
+                              fit: BoxFit.fill,
+                            )
+                          : const ColoredBox(color: Color(0xFF9E9E9E)),
+                    ),
+                  ),
+              ],
+            ),
+          ).catchError((Object e) {
+            caught = e;
+            return Uint8List(0);
+          });
+
+      // 先推进 2 帧让离屏子树挂载并开始预布局，然后卸载宿主页面。
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      showHost.value = false;
+      await tester.pump();
+      await _drive(tester, future);
+
+      expect(caught, isA<LongImageCaptureCancelledException>());
+      // OverlayEntry 已从根 Overlay 移除，不再残留离屏 TiledCaptureBoundary。
+      expect(find.byType(TiledCaptureBoundary), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'slow uncached SvgPicture exceeding 12 frames still settles within mediaTimeout',
+    (WidgetTester tester) async {
+      const blueSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+          '<rect width="40" height="40" fill="#1E60D5"/></svg>';
+      // 模拟无缓存慢速 SVG loader：VectorGraphic 自己的第一次 loadBytes 延迟
+      // 240ms（16ms/帧下约 15 帧，超过 12 帧结构上限），而 settler 的第二次探测
+      // 立即返回，验证 _settleBand 按 mediaTimeout 继续推进帧而非在 12 帧放弃。
+      final counter = _MutableCounter();
+      final loader = _UncachedSlowFirstCallSvgLoader(
+        blueSvg,
+        counter,
+        const Duration(milliseconds: 240),
+      );
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 160,
+          pixelRatio: 1,
+          background: const Color(0xFFFFFFFF),
+          bandPixelHeight: 200,
+          mediaTimeout: const Duration(seconds: 3),
+          builder: (_) => SizedBox(
+            height: 160,
+            child: Center(child: SvgPicture(loader, width: 80, height: 80)),
+          ),
+        ),
+      );
+      final decoded = img.decodePng(bytes)!;
+      final px = decoded.getPixel(80, 80);
+      expect(
+        px.b.toInt(),
+        greaterThan(180),
+        reason: 'slow SVG must settle beyond 12 frames within mediaTimeout',
+      );
+      expect(px.r.toInt(), lessThan(60));
+    },
+  );
+
+  testWidgets(
+    'LongImageSourceBuilder tracks async dimension resolution on LongImageCaptureController',
+    (WidgetTester tester) async {
+      final controller = LongImageCaptureController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: LongImageCaptureScope(
+              controller: controller,
+              child: LongImageSourceBuilder(
+                source: '/nonexistent/long_image_source_track_test.png',
+                builder: (_, LongImageSnapshot snapshot) =>
+                    Text(snapshot.sizeResolved ? 'resolved' : 'pending'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final waited = await tester.runAsync(
+        () =>
+            controller.waitForPendingTasks(timeout: const Duration(seconds: 5)),
+      );
+      expect(waited, isTrue);
+      await tester.pump();
+      expect(find.text('resolved'), findsOneWidget);
+    },
+  );
 }
 
 class _HungTrackedWidget extends StatefulWidget {
@@ -909,6 +1089,29 @@ class _DelayedSvgStringLoader extends SvgStringLoader {
   @override
   Future<ByteData> loadBytes(BuildContext? context) async {
     await Future<void>.delayed(const Duration(milliseconds: 15));
+    return super.loadBytes(context);
+  }
+}
+
+class _MutableCounter {
+  int value = 0;
+}
+
+/// 模拟无共享缓存的慢速 BytesLoader：第一次调用（VectorGraphic 自己发起）耗时
+/// 超过 12 帧，第二次调用（settler 探测）立即返回，验证 _settleBand 按
+/// mediaTimeout 而不是 12 轮结构上限等待慢速矢量渲染就绪。
+class _UncachedSlowFirstCallSvgLoader extends SvgStringLoader {
+  const _UncachedSlowFirstCallSvgLoader(super.svg, this._counter, this.delay);
+
+  final _MutableCounter _counter;
+  final Duration delay;
+
+  @override
+  Future<ByteData> loadBytes(BuildContext? context) async {
+    final call = ++_counter.value;
+    if (call == 1) {
+      await Future<void>.delayed(delay);
+    }
     return super.loadBytes(context);
   }
 }

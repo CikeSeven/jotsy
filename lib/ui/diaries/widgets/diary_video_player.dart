@@ -194,6 +194,13 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
         });
     capture?.track(posterFuture);
     unawaited(posterFuture);
+    // 离屏长图捕获期不再于分带激活阶段二次探测 infoOf 修改宽高比：预热成功
+    // 的视频已在 initState 通过 peekInfo 锁定高度；未命中缓存或预热失败的视频
+    // 保持预布局已锁定的默认比例，既避免分带中途改高导致错位，也避免重复触发
+    // 原生 MediaMetadataRetriever。
+    if (capture != null) {
+      return;
+    }
     final infoFuture = posters.infoOf(source).then((info) {
       if (!mounted ||
           _disposing ||
@@ -209,7 +216,6 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
         setState(() {});
       }
     });
-    capture?.track(infoFuture);
     unawaited(infoFuture);
   }
 

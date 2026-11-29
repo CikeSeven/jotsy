@@ -28,12 +28,20 @@ class StreamingPngEncoder {
     required int backgroundGreen,
     required int backgroundBlue,
     int compressionLevel = 4,
-  }) : assert(width > 0, 'PNG width must be positive'),
-       assert(height > 0, 'PNG height must be positive'),
-       _bgR = backgroundRed.clamp(0, 255),
+  }) : _bgR = backgroundRed.clamp(0, 255),
        _bgG = backgroundGreen.clamp(0, 255),
        _bgB = backgroundBlue.clamp(0, 255),
        _scanlineBytes = 1 + width * 3 {
+    if (width <= 0) {
+      throw ArgumentError.value(width, 'width', 'PNG width must be positive');
+    }
+    if (height <= 0) {
+      throw ArgumentError.value(
+        height,
+        'height',
+        'PNG height must be positive',
+      );
+    }
     _output.add(_pngSignature);
     _writeIhdr();
     _idatSink = _IdatChunkSink(_output);

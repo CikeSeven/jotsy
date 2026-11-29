@@ -264,13 +264,19 @@ mixin DiaryPreviewFindHost<T extends StatefulWidget> on State<T> {
     );
   }
 
-  /// 查找开着时返回键 / Esc 先关掉查找。
-  Widget wrapFindPopScope(Widget child) {
-    final open = _find?.isOpen ?? false;
+  /// 查找开着（或 [extraBlocked] 如目录卡片打开）时返回键 / Esc 先依次收起。
+  Widget wrapFindPopScope(
+    Widget child, {
+    bool extraBlocked = false,
+    bool Function()? onBeforeCloseFind,
+  }) {
+    final open = (_find?.isOpen ?? false) || extraBlocked;
     return PopScope(
       canPop: !open,
       onPopInvokedWithResult: (bool didPop, Object? _) {
-        if (!didPop) closeFind();
+        if (didPop) return;
+        if (onBeforeCloseFind?.call() ?? false) return;
+        closeFind();
       },
       child: child,
     );

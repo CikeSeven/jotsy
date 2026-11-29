@@ -26,7 +26,7 @@ import 'tag_order_codec.dart';
 final appDatabaseProvider = Provider<AppDatabase>((Ref ref) {
   final database = AppDatabase();
   ref.onDispose(() {
-    database.close();
+    unawaited(database.closeFromProviderDispose());
   });
   return database;
 });

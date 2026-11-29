@@ -110,6 +110,13 @@ class DiaryPreviewStyleBodyTab extends StatelessWidget {
               onChanged: (bool v) =>
                   controller.setBehavior(behavior.copyWith(textSelection: v)),
             ),
+            SettingsSwitchTile(
+              title: l10n.diaryPreviewStyleHeadingToc,
+              subtitle: l10n.diaryPreviewStyleHeadingTocSubtitle,
+              value: behavior.headingToc,
+              onChanged: (bool v) =>
+                  controller.setBehavior(behavior.copyWith(headingToc: v)),
+            ),
             // 桌面双击正文仍是选词，这个开关只在手机上有意义。
             if (!AppPlatform.isDesktop)
               SettingsSwitchTile(

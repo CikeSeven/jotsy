@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,8 @@ import '../../../../app/theme/app_fonts.dart';
 import '../../../../app/theme/seeded_theme_cache.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../diaries/controllers/diary_toc_controller.dart';
+import '../../../diaries/controllers/diary_toc_scroll_targets.dart';
 import '../../../diaries/providers/diary_comments_provider.dart';
 import '../../../diaries/providers/diary_mood_palette_provider.dart';
 import '../../../diaries/providers/diary_preview_style_provider.dart';
@@ -18,6 +21,8 @@ import '../../../diaries/widgets/diary_preview/diary_preview_content.dart';
 import '../../../diaries/widgets/diary_preview/diary_preview_neighbors.dart';
 import '../../../diaries/widgets/diary_preview/diary_preview_surface.dart';
 import '../../../diaries/widgets/diary_preview/diary_preview_top_bar.dart';
+import '../../../diaries/widgets/diary_toc/diary_toc_glow.dart';
+import '../../../diaries/widgets/diary_toc/diary_toc_overlay.dart';
 import '../../controllers/diary_preview_style_editor_controller.dart';
 import '../../widgets/style_editor/style_editor_common.dart';
 import '../../widgets/style_editor/style_preview_background.dart';
@@ -140,6 +145,11 @@ class _SamplePageState extends ConsumerState<_SamplePage> {
     readOnly: true,
   );
   final ScrollController _scroll = ScrollController();
+  late final DiaryTocController _toc = DiaryTocController(
+    editorController: _body,
+    scrollTarget: DiaryPreviewTocScrollTarget(scrollController: _scroll),
+    editing: false,
+  );
   final GlobalKey _titleAnchor = GlobalKey();
   late final DiaryPreviewViewData _viewData = DiaryPreviewViewData.resolve(
     widget.detail.diary,
@@ -161,6 +171,7 @@ class _SamplePageState extends ConsumerState<_SamplePage> {
 
   @override
   void dispose() {
+    _toc.dispose();
     _body.dispose();
     _scroll.dispose();
     super.dispose();
@@ -222,19 +233,44 @@ class _SamplePageState extends ConsumerState<_SamplePage> {
         paging: widget.paging,
         titleAnchor: _titleAnchor,
       ),
-      content: DiaryPreviewContent(
-        detail: detail,
-        viewData: viewData,
-        controller: _body,
-        scrollController: _scroll,
-        resolved: resolved,
-        behavior: controller.behavior,
-        extraBottomPadding: widget.bottomPadding,
-        paging: widget.paging,
-        comments: _sampleComments(detail.diary),
-        onOpenImage: (_, _, hero) => hero?.dispose(),
-        actions: actions,
-        titleAnchor: _titleAnchor,
+      tocCardOpen: _toc.cardOpen,
+      tocOverlay: DiaryTocOverlay(
+        controller: _toc,
+        enabled: controller.behavior.headingToc,
+        contentMaxWidth: resolved.maxContentWidth,
+        contentHorizontalPadding: resolved.horizontalPadding,
+        embedded: true,
+      ),
+      content: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          _toc.invalidateLayout();
+          return false;
+        },
+        child: NotificationListener<UserScrollNotification>(
+          onNotification: (UserScrollNotification notification) {
+            if (notification.direction != ScrollDirection.idle) {
+              _toc.notifyUserScroll();
+            }
+            return false;
+          },
+          child: DiaryTocGlowHost(
+            controller: _toc.glow,
+            child: DiaryPreviewContent(
+              detail: detail,
+              viewData: viewData,
+              controller: _body,
+              scrollController: _scroll,
+              resolved: resolved,
+              behavior: controller.behavior,
+              extraBottomPadding: widget.bottomPadding,
+              paging: widget.paging,
+              comments: _sampleComments(detail.diary),
+              onOpenImage: (_, _, hero) => hero?.dispose(),
+              actions: actions,
+              titleAnchor: _titleAnchor,
+            ),
+          ),
+        ),
       ),
     );
   }

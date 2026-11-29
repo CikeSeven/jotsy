@@ -31,7 +31,7 @@ import org.json.JSONObject
  * 管理中关闭”。两者点按都只打开应用。
  */
 abstract class JotsyGlanceWidget(
-  private val kind: String,
+  internal val kind: String,
   sizes: Set<DpSize>,
 ) : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Responsive(sizes)

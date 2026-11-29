@@ -22200,4 +22200,54 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoFocusKeepScreenOnSub => 'Обычный режим при паузе и завершении';
+
+  @override
+  String get diaryTocTitle => 'Оглавление';
+
+  @override
+  String diaryTocReadProgress(int percent) {
+    return 'Прочитано $percent%';
+  }
+
+  @override
+  String diaryTocRailSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Оглавление, $count заголовка',
+      many: 'Оглавление, $count заголовков',
+      few: 'Оглавление, $count заголовка',
+      one: 'Оглавление, $count заголовок',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String diaryTocRailSemanticsCurrent(int count, String current) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Оглавление, $count заголовка, текущий: $current',
+      many: 'Оглавление, $count заголовков, текущий: $current',
+      few: 'Оглавление, $count заголовка, текущий: $current',
+      one: 'Оглавление, $count заголовок, текущий: $current',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get diaryTocClose => 'Закрыть оглавление';
+
+  @override
+  String get diaryTocCollapseToRail => 'Свернуть в полосу';
+
+  @override
+  String get diaryTocPinToSidebar => 'Закрепить сбоку';
+
+  @override
+  String get diaryPreviewStyleHeadingToc => 'Оглавление по заголовкам';
+
+  @override
+  String get diaryPreviewStyleHeadingTocSubtitle =>
+      'Показывать оглавление сбоку при наличии нескольких заголовков';
 }

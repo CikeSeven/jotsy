@@ -36,6 +36,7 @@
 - 必须：后台回调先转交主 isolate，不在时才自己写库，两个连接不同时写（同待办通知按钮）。
 - 必须：勾选待办只完成显示的那一次，截止日已被推进时不写；接收器不导出。
 - 必须：心情脸与应用的 `DayMoodFace` 同步，改一端须改另一端。
+- 必须：在 `android/app/proguard-rules.pro` 保留全部 `ActionCallback` 子类的无参构造与 `GlanceAppWidget` 子类名，以免 R8 full mode 裁掉构造导致发布包里桌面交互静默失效，或改写类名导致覆盖升级后重画找不到实例；乐观重画按 `AppWidgetManager` 登记的接收器查实例，不依赖 Glance 缓存的 provider 类名。
 
 ## 点按与打开
 - 必须：链接目标名两端一致，认不出的只打开应用；打开走 AGENTS.md §6 的统一入口，应用锁遮罩在上。

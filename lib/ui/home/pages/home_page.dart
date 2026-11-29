@@ -319,8 +319,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         await runAutoUpdateCheck(context, ref);
       }
     })..start();
-    _cloudAutoBackup = CloudBackupAutoScheduler(() => runCloudAutoBackups(ref))
-      ..start();
+    _cloudAutoBackup = CloudBackupAutoScheduler(
+      () => runCloudAutoBackups(
+        ref,
+        shouldContinue: () => !_cloudAutoBackup.isDisposed,
+      ),
+    )..start();
     if (AppPlatform.supportsLanSync) {
       _lanSyncNotices = LanSyncAutoSyncNotices(
         ref.read(lanSyncControllerProvider).events,

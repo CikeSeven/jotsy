@@ -78,6 +78,43 @@ abstract final class ExpressiveMotion {
   /// Compose `tween` 的默认曲线 FastOutSlowIn。
   static const menuHighlightCurve = Curves.fastOutSlowIn;
 
+  /// 日记标题目录（#406）动效时长与弹簧 token：
+  /// - 细条进场：[tocTickEntrance]（420ms spatial）、逐根错峰 [tocTickStagger]；
+  /// - 细条显隐：[tocRailFadeOut]（打开卡片时 120ms）、[tocRailFadeIn]（收回时 260ms）；
+  /// - 卡片开合：展开弹簧 [tocCardOpenSpring]（~440ms，同弹出菜单）、透明度
+  ///   [tocCardAlphaIn] / [tocCardAlphaOut]（延后 [tocCardAlphaOutDelay]），
+  ///   收回复用 [menuMorphExit] / [menuMorphExitCurve]；
+  /// - 行文字错峰：[tocRowStaggerBase] + i × [tocRowStaggerStep]，位移 [tocRowSlideIn]
+  ///   与淡入 [tocRowFadeIn]，收回时 [tocRowFadeOut] / [tocRowSlideOut]；
+  /// - 落点微光：[tocGlowIn] 亮起 → [tocGlowHold] 停留 → [tocGlowOut] 淡出；
+  /// - 交互节奏：宽窗口悬停延迟 [tocHoverOpenDelay] / [tocHoverCloseDelay]、
+  ///   编辑页标题刷新防抖 [tocEditDebounce]、轻点与滑选的判定上限 [tocQuickTapMax]。
+  static const tocTickEntrance = Duration(milliseconds: 420);
+  static const tocTickStagger = Duration(milliseconds: 24);
+  static const tocRailFadeOut = Duration(milliseconds: 120);
+  static const tocRailFadeIn = Duration(milliseconds: 260);
+  static const tocCardAlphaIn = Duration(milliseconds: 140);
+  static const tocCardAlphaOut = Duration(milliseconds: 200);
+  static const tocCardAlphaOutDelay = Duration(milliseconds: 60);
+  static const tocRowStaggerBase = Duration(milliseconds: 70);
+  static const tocRowStaggerStep = Duration(milliseconds: 16);
+  static const tocRowFadeIn = Duration(milliseconds: 220);
+  static const tocRowSlideIn = Duration(milliseconds: 320);
+  static const tocRowFadeOut = Duration(milliseconds: 140);
+  static const tocRowSlideOut = Duration(milliseconds: 180);
+  static const tocSidebarFadeOut = Duration(milliseconds: 200);
+  static const tocGlowIn = Duration(milliseconds: 160);
+  static const tocGlowHold = Duration(milliseconds: 420);
+  static const tocGlowOut = Duration(milliseconds: 900);
+  static const tocHoverOpenDelay = Duration(milliseconds: 80);
+  static const tocHoverCloseDelay = Duration(milliseconds: 180);
+  static const tocEditDebounce = Duration(milliseconds: 300);
+  static const tocQuickTapMax = Duration(milliseconds: 320);
+  static final SpringDescription tocCardOpenSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 220, ratio: 0.77);
+  static final SpringDescription tocHighlightSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 0.85);
+
   /// 容器展开（列表卡片 ↔ 整页，见 `ContainerTransformPageRoute`）：
   /// - [containerOpen]：展开（M3 long1，450ms）；
   /// - [containerClose]：收回卡片（M3 medium4，400ms），返回比进入略快；

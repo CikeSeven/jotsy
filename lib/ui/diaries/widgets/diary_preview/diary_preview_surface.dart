@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app_surface/models/app_surface_enums.dart';
@@ -127,6 +128,8 @@ class DiaryPreviewSurface extends StatelessWidget {
     required this.content,
     this.chrome,
     this.bottomBar,
+    this.tocOverlay,
+    this.tocCardOpen,
     this.overlay,
   });
 
@@ -141,6 +144,13 @@ class DiaryPreviewSurface extends StatelessWidget {
   /// 贴着页面底边的浮层（正文查找栏）；有它时“回到顶部”让位。
   final Widget? bottomBar;
 
+  /// 标题目录覆盖层（#406）：放在 [DiaryPreviewTopBarHost] 内部，使单篇与
+  /// 翻页器两种宿主下都能直接经 `FloatingTopBarCover` 查询遮挡并锁定浮岛。
+  final Widget? tocOverlay;
+
+  /// 目录浮动卡片是否打开：打开期间“回到顶部”按钮平滑隐藏让位。
+  final ValueListenable<bool>? tocCardOpen;
+
   /// 铺满整页的最上层（不拦截时应自行 IgnorePointer）。
   final Widget? overlay;
 
@@ -150,6 +160,19 @@ class DiaryPreviewSurface extends StatelessWidget {
     final overlay = this.overlay;
     final bottomBar = this.bottomBar;
     final chrome = this.chrome;
+    final tocOverlay = this.tocOverlay;
+    final bodyWithToc = tocOverlay == null
+        ? content
+        : Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              content,
+              Positioned.fill(
+                key: const ValueKey<String>('tocOverlay'),
+                child: tocOverlay,
+              ),
+            ],
+          );
     final scaffold = SnackBarClearanceHost(
       child: Scaffold(
         backgroundColor: diaryPreviewScaffoldColor(context, resolved),
@@ -158,7 +181,7 @@ class DiaryPreviewSurface extends StatelessWidget {
           child: Stack(
             children: <Widget>[
               if (chrome == null)
-                content
+                bodyWithToc
               else
                 DiaryPreviewTopBarHost(
                   entry: DiaryPreviewChromeEntry(
@@ -167,7 +190,7 @@ class DiaryPreviewSurface extends StatelessWidget {
                     barColor: diaryPreviewPageColors(context, resolved).bar,
                     scrollController: scrollController,
                   ),
-                  child: content,
+                  child: bodyWithToc,
                 ),
               // 叠层带 key：开关某一层时其余层的状态不会错位复用。
               if (page.progress == DiaryPreviewProgress.line)
@@ -183,7 +206,10 @@ class DiaryPreviewSurface extends StatelessWidget {
                   key: const ValueKey<String>('backToTop'),
                   end: 16,
                   bottom: 16,
-                  child: DiaryPreviewBackToTop(controller: scrollController),
+                  child: DiaryPreviewBackToTop(
+                    controller: scrollController,
+                    suppressed: tocCardOpen,
+                  ),
                 ),
               if (bottomBar != null)
                 Positioned(

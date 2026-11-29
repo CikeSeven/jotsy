@@ -8,6 +8,7 @@ import '../../../widgets/empty_hint.dart';
 import '../diary_preview/diary_preview_host.dart';
 import '../diary_preview/diary_preview_neighbors.dart';
 import '../diary_preview/diary_preview_view.dart';
+import '../diary_toc/diary_toc_shortcuts.dart';
 
 /// 宽窗口日记页（双栏）的右栏：阅读左栏选中的一篇，没有选中时提示去选。
 ///
@@ -61,13 +62,16 @@ class DiaryDetailPane extends StatelessWidget {
                       data: MediaQuery.of(
                         context,
                       ).copyWith(size: constraints.biggest),
-                      child: DiaryPreviewView(
-                        // 换选即换一篇：控制器、滚动位置与导出状态都从头开始。
-                        key: ValueKey<String>(diary.diary.diaryId),
-                        diaryId: diary.diary.diaryId,
-                        initialDetail: diary,
-                        paging: paging,
-                        host: host,
+                      child: DiaryPreviewTocShortcuts(
+                        currentDiaryId: () => diary.diary.diaryId,
+                        child: DiaryPreviewView(
+                          // 换选即换一篇：控制器、滚动位置与导出状态都从头开始。
+                          key: ValueKey<String>(diary.diary.diaryId),
+                          diaryId: diary.diary.diaryId,
+                          initialDetail: diary,
+                          paging: paging,
+                          host: host,
+                        ),
                       ),
                     );
                   },

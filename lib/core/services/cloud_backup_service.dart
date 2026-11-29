@@ -143,13 +143,23 @@ class CloudBackupService {
   Future<T> _locked<T>(String targetId, Future<T> Function() action) {
     final previous = _locks[targetId] ?? Future<void>.value();
     final result = previous.then((_) => action());
-    _locks[targetId] = result.then<void>((_) {}, onError: (Object _) {});
+    late final Future<void> tail;
+    tail = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_locks[targetId], tail)) {
+        _locks.remove(targetId);
+      }
+    });
+    _locks[targetId] = tail;
     return result;
   }
 
   /// 等待正在进行的网盘增量/自动备份队列全部空闲（迁移数据位置前调用）。
+  ///
+  /// 等待期间若有新的目标或后续任务入队，继续循环直到所有目标队列稳定排空。
   Future<void> waitForIdle() async {
-    await Future.wait<void>(_locks.values.toList(growable: false));
+    while (_locks.isNotEmpty) {
+      await Future.wait<void>(_locks.values.toList(growable: false));
+    }
   }
 
   /// 导出当前数据为 ZIP 并上传；无论成败都删除本地临时 ZIP。

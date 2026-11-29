@@ -18,7 +18,10 @@ import 'cloud_backup_target.dart';
 ///   结果，不能互相覆盖。
 class CloudBackupSettingsService {
   CloudBackupSettingsService._(this._prefs, List<CloudBackupTarget> targets)
-    : targetsNotifier = ValueNotifier<List<CloudBackupTarget>>(targets);
+    : _targets = List<CloudBackupTarget>.unmodifiable(targets),
+      targetsNotifier = ValueNotifier<List<CloudBackupTarget>>(
+        List<CloudBackupTarget>.unmodifiable(targets),
+      );
 
   static const _keyTargets = 'app.cloud_backup.targets';
   static const _legacyServerUrl = 'app.webdav.server_url';
@@ -28,6 +31,8 @@ class CloudBackupSettingsService {
 
   final SharedPreferences _prefs;
   final ValueNotifier<List<CloudBackupTarget>> targetsNotifier;
+  List<CloudBackupTarget> _targets;
+  bool _disposed = false;
   Future<void> _pending = Future<void>.value();
 
   static Future<CloudBackupSettingsService> create() async {
@@ -40,7 +45,7 @@ class CloudBackupSettingsService {
     return service;
   }
 
-  List<CloudBackupTarget> get targets => targetsNotifier.value;
+  List<CloudBackupTarget> get targets => _targets;
 
   CloudBackupTarget? targetById(String id) {
     for (final target in targets) {
@@ -114,6 +119,8 @@ class CloudBackupSettingsService {
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     targetsNotifier.dispose();
   }
 
@@ -124,6 +131,8 @@ class CloudBackupSettingsService {
   }
 
   /// 先落盘再通知：写入失败（返回 false 或抛错）时界面保持旧列表。
+  /// 旧容器卸载期间若后台自动备份仍在刷新令牌或选项，只落盘并更新内部快照，
+  /// 不触碰已释放的 [targetsNotifier]。
   Future<void> _write(List<CloudBackupTarget> next) async {
     final ok = await _prefs.setString(
       _keyTargets,
@@ -132,7 +141,10 @@ class CloudBackupSettingsService {
     if (!ok) {
       throw StateError('failed to persist cloud backup targets');
     }
-    targetsNotifier.value = List<CloudBackupTarget>.unmodifiable(next);
+    _targets = List<CloudBackupTarget>.unmodifiable(next);
+    if (!_disposed) {
+      targetsNotifier.value = _targets;
+    }
   }
 
   Future<void> _migrateLegacyWebDav() async {

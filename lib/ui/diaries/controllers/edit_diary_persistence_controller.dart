@@ -141,7 +141,11 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
 
   Future<void> attemptExit() async {
     if (_state._saving) return;
-    // 返回键 / Esc 先退出段落选择模式（光标回到原段落，键盘不弹）。
+    // 返回键 / Esc 先关闭打开着的标题目录浮动卡片（#406 §5）。
+    if (_state._readingToc.closeOverlayIfOpen()) {
+      return;
+    }
+    // 再退出段落选择模式（光标回到原段落，键盘不弹）。
     final blocks = _state._contentController.blockSelection;
     if (blocks.isActive) {
       blocks.exit(DiaryBlockSelectionExit.dismiss);

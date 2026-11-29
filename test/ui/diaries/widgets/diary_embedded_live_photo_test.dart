@@ -1,0 +1,388 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/day_photo_library.dart';
+import 'package:node_diary/core/services/image_dimensions.dart';
+import 'package:node_diary/core/services/live_photo_packer.dart';
+import 'package:node_diary/core/services/live_photo_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_day_photos_controller.dart';
+import 'package:node_diary/ui/diaries/pages/diary_day_photo_preview_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_embedded_image.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.dart';
+import 'package:path/path.dart' as p;
+import 'package:video_player/video_player.dart';
+
+import '../../../support/expressive_test_theme.dart';
+import '../../../support/fake_day_photo_library.dart';
+import '../../../support/fake_video_player.dart';
+
+/// 1×1 合法 JPEG（Flutter 引擎可真实解码出帧，触发展示层 frameBuilder）。
+final Uint8List _validTinyJpeg = Uint8List.fromList(const <int>[
+  0xFF,
+  0xD8,
+  0xFF,
+  0xE0,
+  0x00,
+  0x10,
+  0x4A,
+  0x46,
+  0x49,
+  0x46,
+  0x00,
+  0x01,
+  0x01,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0xFF,
+  0xDB,
+  0x00,
+  0x43,
+  0x00,
+  0x03,
+  0x02,
+  0x02,
+  0x03,
+  0x02,
+  0x02,
+  0x03,
+  0x03,
+  0x03,
+  0x03,
+  0x04,
+  0x03,
+  0x03,
+  0x04,
+  0x05,
+  0x08,
+  0x05,
+  0x05,
+  0x04,
+  0x04,
+  0x05,
+  0x0A,
+  0x07,
+  0x07,
+  0x06,
+  0x08,
+  0x0C,
+  0x0A,
+  0x0C,
+  0x0C,
+  0x0B,
+  0x0A,
+  0x0B,
+  0x0B,
+  0x0D,
+  0x0E,
+  0x12,
+  0x10,
+  0x0D,
+  0x0E,
+  0x11,
+  0x0E,
+  0x0B,
+  0x0B,
+  0x10,
+  0x16,
+  0x10,
+  0x11,
+  0x13,
+  0x14,
+  0x15,
+  0x15,
+  0x15,
+  0x0C,
+  0x0F,
+  0x17,
+  0x18,
+  0x16,
+  0x14,
+  0x18,
+  0x12,
+  0x14,
+  0x15,
+  0x14,
+  0xFF,
+  0xC0,
+  0x00,
+  0x0B,
+  0x08,
+  0x00,
+  0x01,
+  0x00,
+  0x01,
+  0x01,
+  0x01,
+  0x11,
+  0x00,
+  0xFF,
+  0xC4,
+  0x00,
+  0x14,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x09,
+  0xFF,
+  0xC4,
+  0x00,
+  0x14,
+  0x10,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0xFF,
+  0xDA,
+  0x00,
+  0x08,
+  0x01,
+  0x01,
+  0x00,
+  0x00,
+  0x3F,
+  0x00,
+  0xD2,
+  0xCF,
+  0x20,
+  0xFF,
+  0xD9,
+]);
+
+Uint8List _testMp4() => Uint8List.fromList(<int>[
+  0x00,
+  0x00,
+  0x00,
+  0x18,
+  ...'ftyp'.codeUnits,
+  ...'isom'.codeUnits,
+  0x00,
+  0x00,
+  0x02,
+  0x00,
+  ...'mp41'.codeUnits,
+  ...'isom'.codeUnits,
+  0x00,
+  0x00,
+  0x00,
+  0x20,
+  ...'mdat'.codeUnits,
+  ...List<int>.filled(24, 9),
+]);
+
+void main() {
+  late Directory tempDir;
+  late File liveFile;
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('jotsy_embedded_live_');
+    ImageDimensions.debugReset();
+    LivePhotoService.debugReset();
+    LivePhotoService.debugTemporaryDirectory = () async => tempDir;
+    LivePhotoPlaybackController.debugPlayerFactory = null;
+
+    liveFile = File(p.join(tempDir.path, 'body_live.jpg'));
+    await liveFile.writeAsBytes(
+      packMotionPhotoJpegBytes(
+        stillJpegBytes: _validTinyJpeg,
+        videoBytes: _testMp4(),
+      )!,
+    );
+  });
+
+  tearDown(() async {
+    LivePhotoPlaybackController.debugPlayerFactory = null;
+    LivePhotoService.debugReset();
+    ImageDimensions.debugReset();
+    if (await tempDir.exists()) {
+      await tempDir.delete(recursive: true);
+    }
+  });
+
+  testWidgets(
+    'read-only DiaryEmbeddedImage shows live badge and plays in place while held',
+    (tester) async {
+      final player = FakeVideoPlayer();
+      await tester.runAsync(() async {
+        await ImageDimensions.resolve(liveFile.path);
+        await LivePhotoService.resolve(liveFile.path);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 240,
+                height: 240,
+                child: DiaryEmbeddedImage(
+                  source: liveFile.path,
+                  allowInlineLivePlayback: true,
+                  livePhotoPlayerFactory: (_) => player,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LivePhotoBadge), findsOneWidget);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(DiaryEmbeddedImage)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
+      await tester.pump();
+
+      expect(player.playCount, 1);
+      expect(find.byType(VideoPlayer), findsOneWidget);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(player.pauseCount, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'editable DiaryEmbeddedImage shows live badge without hijacking long press',
+    (tester) async {
+      final player = FakeVideoPlayer();
+      await tester.runAsync(() async {
+        await ImageDimensions.resolve(liveFile.path);
+        await LivePhotoService.resolve(liveFile.path);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 240,
+                height: 240,
+                child: DiaryEmbeddedImage(
+                  source: liveFile.path,
+                  allowInlineLivePlayback: false,
+                  livePhotoPlayerFactory: (_) => player,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LivePhotoBadge), findsOneWidget);
+      await tester.longPress(find.byType(DiaryEmbeddedImage));
+      await tester.pumpAndSettle();
+      expect(player.playCount, 0);
+    },
+  );
+
+  testWidgets(
+    'DiaryDayPhotoPreviewPage supports long pressing a live photo to play',
+    (tester) async {
+      final player = FakeVideoPlayer();
+      LivePhotoPlaybackController.debugPlayerFactory = (_) => player;
+
+      final day = DateTime(2026, 5, 1);
+      final photo = DayPhoto(
+        id: 'live-1',
+        takenAt: DateTime(2026, 5, 1, 10, 30),
+        width: 100,
+        height: 100,
+        isLivePhoto: true,
+      );
+      final library = FakeDayPhotoLibrary(
+        photosByDay: <DateTime, List<DayPhoto>>{
+          day: <DayPhoto>[photo],
+        },
+      )..livePhotoVideoSources[photo.id] = p.join(tempDir.path, 'clip.mp4');
+      final controller = DiaryDayPhotosController(library: library)
+        ..configure(day: day, autoShow: true);
+      addTearDown(controller.dispose);
+      await tester.pump();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DiaryDayPhotoPreviewPage(
+            controller: controller,
+            photos: <DayPhoto>[photo],
+            initialIndex: 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LivePhotoBadge), findsOneWidget);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+
+      expect(player.playCount, 1);
+      expect(find.byType(VideoPlayer), findsOneWidget);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(player.pauseCount, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

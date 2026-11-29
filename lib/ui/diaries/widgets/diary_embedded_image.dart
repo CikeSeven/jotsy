@@ -1,17 +1,26 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:node_diary/app/theme/app_radii.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
+import 'package:node_diary/core/services/live_photo_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_long_image_fold.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_source_builder.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_video_overlay.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
 import 'package:node_diary/ui/widgets/width_layout_builder.dart';
@@ -38,6 +47,8 @@ class DiaryEmbeddedImage extends StatefulWidget {
     this.heroTag,
     this.foldLongImages = true,
     this.thumbnail = false,
+    this.allowInlineLivePlayback = false,
+    this.livePhotoPlayerFactory,
   });
 
   final String source;
@@ -53,6 +64,13 @@ class DiaryEmbeddedImage extends StatefulWidget {
   /// 折叠 / 完整显示，两者都不生效。
   final bool thumbnail;
 
+  /// 只读正文大图允许原位长按播放实况；编辑页与小图保持 false，避免与
+  /// 编辑菜单或小图拖动排序冲突。
+  final bool allowInlineLivePlayback;
+
+  /// 测试用实况视频播放器工厂。
+  final LivePhotoVideoPlayerFactory? livePhotoPlayerFactory;
+
   @override
   State<DiaryEmbeddedImage> createState() => _DiaryEmbeddedImageState();
 }
@@ -64,13 +82,58 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
   static const double _defaultPlaceholderAspect = 4 / 3;
 
   late ImageProvider _provider = resolveDiaryImageProvider(widget.source);
+  LivePhotoPlaybackController? _liveController;
 
   @override
   void didUpdateWidget(DiaryEmbeddedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
       _provider = resolveDiaryImageProvider(widget.source);
+      _disposeLiveController();
+    } else if (oldWidget.allowInlineLivePlayback &&
+        !widget.allowInlineLivePlayback) {
+      _disposeLiveController();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposeLiveController();
+    super.dispose();
+  }
+
+  LivePhotoPlaybackController _ensureLiveController() =>
+      _liveController ??= LivePhotoPlaybackController(
+        resolveVideoPath: () => LivePhotoService.extractVideo(widget.source),
+        playerFactory: widget.livePhotoPlayerFactory,
+      );
+
+  void _disposeLiveController() {
+    final controller = _liveController;
+    if (controller == null) return;
+    _liveController = null;
+    controller.dispose();
+  }
+
+  Future<void> _startInlineLivePlay() async {
+    if (!widget.allowInlineLivePlayback) return;
+    final controller = _ensureLiveController();
+    unawaited(HapticFeedback.lightImpact());
+    final ok = await controller.play(holdMode: true);
+    if (!ok && mounted) {
+      HomeHintVisibilityScope.showTrackedSnackBar(
+        context: context,
+        snackBar: SnackBar(
+          content: Text(context.l10n.livePhotoPlaybackFailed),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  void _endInlineLivePlay() {
+    _liveController?.endHold();
   }
 
   /// 分片路径到 provider；整张退路的“分片”就是来源本身，复用缓存的 provider。
@@ -163,62 +226,75 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
             : screenWidth;
         final decodeWidth = _decodeWidth(context, columnWidth);
         return DiaryMediaViewportGate(
-          builder: (BuildContext context, bool active) =>
-              LongImageSourceBuilder(
-                source: widget.source,
-                enabled: active,
-                builder: (BuildContext context, LongImageSnapshot snapshot) {
-                  final size = snapshot.size;
-                  if (!active) {
-                    return _buildPlaceholder(
-                      context,
-                      _reservedSize(
-                        size: size,
-                        isLong: snapshot.isLong,
-                        columnWidth: columnWidth,
-                      ),
-                    );
-                  }
-                  if (!snapshot.sizeResolved) {
-                    return _buildPlaceholder(
-                      context,
-                      _defaultPlaceholderSize(columnWidth),
-                    );
-                  }
-                  if (size != null &&
-                      snapshot.isLong &&
-                      !widget.foldLongImages) {
-                    return DiaryLongImageFull(
+          builder: (BuildContext context, bool active) {
+            if (!active && _liveController != null) {
+              // 离屏时立即停止并归还原生播放器，遵守视口内存与解码器上限。
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  unawaited(_liveController?.stop(releasePlayer: true));
+                }
+              });
+            }
+            return LongImageSourceBuilder(
+              source: widget.source,
+              enabled: active,
+              builder: (BuildContext context, LongImageSnapshot snapshot) {
+                final size = snapshot.size;
+                if (!active) {
+                  return _buildPlaceholder(
+                    context,
+                    _reservedSize(
                       size: size,
-                      tiles: snapshot.tiles,
-                      decodeWidth: decodeWidth,
-                      providerOf: _providerOf,
-                      bounds: widget.bounds,
-                    );
-                  }
-                  if (size != null && snapshot.isLong) {
-                    return DiaryLongImageFold(
-                      size: size,
-                      tiles: snapshot.tiles,
-                      decodeWidth: decodeWidth,
-                      providerOf: _providerOf,
-                      bounds: widget.bounds,
-                      heroTag: widget.heroTag,
-                    );
-                  }
-                  final displaySize = size == null
-                      ? null
-                      : _fittedImageSize(
-                          size,
-                          maxWidth: math.min(
-                            columnWidth,
-                            widget.bounds.maxWidth,
-                          ),
-                          maxHeight: widget.bounds.maxHeight,
-                        );
-                  return _buildPlain(context, decodeWidth, displaySize);
-                },
-              ),
+                      isLong: snapshot.isLong,
+                      columnWidth: columnWidth,
+                    ),
+                  );
+                }
+                if (!snapshot.sizeResolved) {
+                  return _buildPlaceholder(
+                    context,
+                    _defaultPlaceholderSize(columnWidth),
+                  );
+                }
+                if (size != null && snapshot.isLong && !widget.foldLongImages) {
+                  return DiaryLongImageFull(
+                    size: size,
+                    tiles: snapshot.tiles,
+                    decodeWidth: decodeWidth,
+                    providerOf: _providerOf,
+                    bounds: widget.bounds,
+                  );
+                }
+                if (size != null && snapshot.isLong) {
+                  return DiaryLongImageFold(
+                    size: size,
+                    tiles: snapshot.tiles,
+                    decodeWidth: decodeWidth,
+                    providerOf: _providerOf,
+                    bounds: widget.bounds,
+                    heroTag: widget.heroTag,
+                  );
+                }
+                final displaySize = size == null
+                    ? null
+                    : _fittedImageSize(
+                        size,
+                        maxWidth: math.min(columnWidth, widget.bounds.maxWidth),
+                        maxHeight: widget.bounds.maxHeight,
+                      );
+                return LivePhotoSourceBuilder(
+                  source: widget.source,
+                  enabled: active,
+                  builder: (BuildContext context, metadata) => _buildPlain(
+                    context,
+                    decodeWidth,
+                    displaySize,
+                    isLivePhoto: metadata != null,
+                  ),
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -242,25 +318,51 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     );
   }
 
-  Widget _buildPlain(BuildContext context, int decodeWidth, Size? displaySize) {
+  Widget _buildPlain(
+    BuildContext context,
+    int decodeWidth,
+    Size? displaySize, {
+    required bool isLivePhoto,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(AppRadii.input);
-    return ConstrainedBox(
-      constraints: widget.bounds,
-      child: ImageViewerHeroSource(
-        tag: widget.heroTag,
-        borderRadius: BorderRadius.circular(AppRadii.input),
-        child: _buildImage(colors, radius, decodeWidth, displaySize),
+    final live = isLivePhoto && widget.allowInlineLivePlayback
+        ? _ensureLiveController()
+        : null;
+    Widget content = ImageViewerHeroSource(
+      tag: widget.heroTag,
+      borderRadius: BorderRadius.circular(AppRadii.input),
+      child: _buildImage(
+        colors,
+        radius,
+        decodeWidth,
+        displaySize,
+        isLivePhoto: isLivePhoto,
+        liveController: live,
       ),
     );
+    if (live != null) {
+      content = Semantics(
+        onLongPressHint: context.l10n.livePhotoLongPressHint,
+        child: GestureDetector(
+          onLongPressStart: (_) => unawaited(_startInlineLivePlay()),
+          onLongPressEnd: (_) => _endInlineLivePlay(),
+          onLongPressCancel: _endInlineLivePlay,
+          child: content,
+        ),
+      );
+    }
+    return ConstrainedBox(constraints: widget.bounds, child: content);
   }
 
   Widget _buildImage(
     ColorScheme colors,
     BorderRadius radius,
     int decodeWidth,
-    Size? displaySize,
-  ) {
+    Size? displaySize, {
+    required bool isLivePhoto,
+    required LivePhotoPlaybackController? liveController,
+  }) {
     return Image(
       image: boundedImageProvider(_provider, width: decodeWidth),
       // 已测出原图尺寸时直接给 Image 指定贴合原比例的宽高：像素解码完成前
@@ -271,6 +373,36 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
       // 换解码尺寸（转屏、分屏改变屏宽）时保留旧画面，直到新尺寸解码完成。
       gaplessPlayback: true,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        Widget visual = child;
+        if (liveController != null) {
+          visual = LivePhotoVideoOverlay(
+            controller: liveController,
+            fit: BoxFit.cover,
+            subtleZoom: false,
+            child: visual,
+          );
+        }
+        if (isLivePhoto) {
+          visual = Stack(
+            fit: StackFit.passthrough,
+            children: <Widget>[
+              visual,
+              PositionedDirectional(
+                start: 8,
+                top: 8,
+                child: IgnorePointer(
+                  child: liveController == null
+                      ? const LivePhotoBadge()
+                      : ListenableBuilder(
+                          listenable: liveController,
+                          builder: (BuildContext context, Widget? _) =>
+                              LivePhotoBadge(playing: liveController.isActive),
+                        ),
+                ),
+              ),
+            ],
+          );
+        }
         final framed = ClipRRect(
           borderRadius: radius,
           child: DecoratedBox(
@@ -281,7 +413,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                 ExpressiveSurfaces.cardBorderSide(colors),
               ),
             ),
-            child: child,
+            child: visual,
           ),
         );
         // 已在缓存中的图片直接显示；首次解码时淡入，避免尺寸确定瞬间硬切。

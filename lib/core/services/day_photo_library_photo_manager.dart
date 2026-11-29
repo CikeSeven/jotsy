@@ -1,12 +1,17 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 
 import 'app_platform.dart';
 import 'day_photo_library.dart';
+import 'live_photo_packer.dart';
+import 'live_photo_service.dart';
 
 /// [DayPhotoLibrary] 的 photo_manager 实现（Android / iOS）。
 ///
@@ -133,6 +138,7 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
             width: asset.orientatedWidth,
             height: asset.orientatedHeight,
             isVideo: asset.type == AssetType.video,
+            isLivePhoto: asset.type == AssetType.image && asset.isLivePhoto,
             duration: asset.type == AssetType.video
                 ? asset.videoDuration
                 : Duration.zero,
@@ -169,6 +175,22 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
   }
 
   @override
+  Future<String?> livePhotoVideoSourceOf(DayPhoto photo) async {
+    if (photo.isVideo) return null;
+    final entity = _entities[photo.id] ?? await AssetEntity.fromId(photo.id);
+    if (entity == null) return null;
+    if (entity.isLivePhoto) {
+      final video =
+          await entity.fileWithSubtype ?? await entity.originFileWithSubtype;
+      if (video != null && await video.exists()) return video.path;
+      return null;
+    }
+    final file = await entity.file;
+    if (file == null || !await file.exists()) return null;
+    return LivePhotoService.extractVideo(file.path);
+  }
+
+  @override
   Future<PlatformFile?> fileOf(DayPhoto photo) async {
     final entity = _entities[photo.id] ?? await AssetEntity.fromId(photo.id);
     if (entity == null) return null;
@@ -177,11 +199,58 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
     // JPEG，桌面版才显示得了）。视频同样给出可读的文件。
     final file = await entity.file;
     if (file == null || !await file.exists()) return null;
+    // iOS Live Photo：把静态 JPEG 与配对实况视频封装成标准单文件 Motion Photo，
+    // 存入托管目录后跨平台同步、备份与回放全链路统一。
+    if (!photo.isVideo && entity.isLivePhoto) {
+      final packed = await _packIosLivePhoto(entity, file);
+      if (packed != null) return packed;
+    }
     return PlatformFile(
       name: p.basename(file.path),
       path: file.path,
       size: await file.length(),
     );
+  }
+
+  Future<PlatformFile?> _packIosLivePhoto(
+    AssetEntity entity,
+    File stillFile,
+  ) async {
+    try {
+      final videoFile =
+          await entity.fileWithSubtype ?? await entity.originFileWithSubtype;
+      if (videoFile == null || !await videoFile.exists()) return null;
+      final tempDir = await getTemporaryDirectory();
+      final batch = await Directory(
+        p.join(tempDir.path, LivePhotoService.importCacheDirectoryName),
+      ).create(recursive: true);
+      final targetDir = await batch.createTemp('ios_');
+      final stem = p.basenameWithoutExtension(stillFile.path);
+      final targetName = '${stem.isEmpty ? 'live_photo' : stem}.jpg';
+      final targetPath = p.join(targetDir.path, targetName);
+      final mime = p.extension(videoFile.path).toLowerCase() == '.mov'
+          ? 'video/quicktime'
+          : 'video/mp4';
+      final ok = await packMotionPhotoJpegFiles(
+        stillJpegPath: stillFile.path,
+        videoPath: videoFile.path,
+        targetPath: targetPath,
+        videoMimeType: mime,
+      );
+      if (!ok) {
+        await targetDir.delete(recursive: true);
+        return null;
+      }
+      final packedFile = File(targetPath);
+      return PlatformFile(
+        name: targetName,
+        path: targetPath,
+        size: await packedFile.length(),
+      );
+    } catch (error) {
+      debugPrint('iOS Live Photo pack failed: $error');
+      return null;
+    }
   }
 
   @override

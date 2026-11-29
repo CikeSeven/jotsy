@@ -1,0 +1,342 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../../core/services/app_platform.dart';
+import '../../../core/services/file_open_service.dart';
+import '../../diaries/controllers/diary_video_player_controller.dart';
+
+/// 实况照片播放状态。
+enum LivePhotoPlaybackPhase { idle, preparing, playing }
+
+/// 创建实况视频播放器的工厂（测试可替换，不依赖原生平台通道）。
+typedef LivePhotoVideoPlayerFactory =
+    VideoPlayerController Function(String path);
+
+/// 管理单张实况照片的“按住播放 / 点按播一次 / 松手淡回 / 切后台释放”状态机。
+///
+/// 职责边界：
+/// - 输入：按需返回本地实况视频路径的 [resolveVideoPath] 回调（来自
+///   `LivePhotoService.extractVideo` 或相册 `DayPhotoLibrary`）；
+/// - 输出：[phase] / [isPlaying] / [muted] / [videoController]，状态变化经
+///   [ChangeNotifier] 通知视图；
+/// - 副作用：在支持内嵌播放的平台（[AppPlatform.supportsInlineVideo]）按需
+///   持有单个 [VideoPlayerController]，播放前暂停应用内其他活跃视频并释放正文
+///   视频租约；在不支持内嵌播放的桌面端（Linux / Windows）改为交给系统播放器
+///   （[FileOpenService]）打开提取出的 MP4 文件。
+///
+/// 生命周期：
+/// - 切到后台、翻页、滚出视口或宿主销毁时立即停止并释放原生播放器；
+/// - 全局同一时刻只允许一张实况照片处于活跃播放态（[_active]）。
+class LivePhotoPlaybackController extends ChangeNotifier
+    with WidgetsBindingObserver {
+  LivePhotoPlaybackController({
+    required Future<String?> Function() resolveVideoPath,
+    LivePhotoVideoPlayerFactory? playerFactory,
+    FileOpenService fileOpenService = const FileOpenService(),
+    bool initialMuted = false,
+  }) : this._(
+         resolveVideoPath: resolveVideoPath,
+         playerFactory: playerFactory,
+         fileOpenService: fileOpenService,
+         initialMuted: initialMuted,
+       );
+
+  LivePhotoPlaybackController._({
+    required this.resolveVideoPath,
+    this.playerFactory,
+    required this.fileOpenService,
+    required bool initialMuted,
+  }) : _muted = initialMuted {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// 测试用全局播放器工厂，非 null 时全应用实况播放器优先经它构造。
+  @visibleForTesting
+  static LivePhotoVideoPlayerFactory? debugPlayerFactory;
+
+  static LivePhotoPlaybackController? _active;
+
+  final Future<String?> Function() resolveVideoPath;
+  final LivePhotoVideoPlayerFactory? playerFactory;
+  final FileOpenService fileOpenService;
+
+  VideoPlayerController? _controller;
+  String? _loadedVideoPath;
+  LivePhotoPlaybackPhase _phase = LivePhotoPlaybackPhase.idle;
+  bool _muted;
+  bool _holding = false;
+  bool _holdMode = true;
+  bool _sawPlaybackStart = false;
+  int _sessionId = 0;
+  bool _disposed = false;
+
+  LivePhotoPlaybackPhase get phase => _phase;
+  bool get isPreparing => _phase == LivePhotoPlaybackPhase.preparing;
+  bool get isPlaying => _phase == LivePhotoPlaybackPhase.playing;
+  bool get isActive => _phase != LivePhotoPlaybackPhase.idle;
+  bool get muted => _muted;
+
+  /// 已初始化的底层播放器；未就绪或已释放时为 null。
+  VideoPlayerController? get videoController {
+    final vc = _controller;
+    if (vc == null || !vc.value.isInitialized) return null;
+    return vc;
+  }
+
+  /// 当前平台（或注入的播放器）是否支持应用内静音/有声控制。
+  bool get supportsInlinePlayback => _canPlayInline;
+
+  bool get _canPlayInline =>
+      AppPlatform.supportsInlineVideo ||
+      playerFactory != null ||
+      debugPlayerFactory != null;
+
+  /// 暂停当前应用内任何正在播放的实况照片。
+  static Future<void> stopActive({bool releasePlayer = false}) async {
+    final active = _active;
+    if (active != null) {
+      await active.stop(releasePlayer: releasePlayer);
+    }
+  }
+
+  /// 开始播放实况内容。
+  ///
+  /// - [holdMode] 为 true（长按）：松手（[endHoldPlay]）时立刻停止并回到静态图；
+  /// - [holdMode] 为 false（点按角标）：播完一次后自动回到静态图。
+  ///
+  /// 返回 false 表示提取、初始化或外部打开失败（供调用方按需给出温和提示）；
+  /// 用户在准备中途松手或取消时返回 true（正常取消不算失败）。
+  Future<bool> play({bool holdMode = true}) async {
+    if (_disposed) return true;
+    final session = ++_sessionId;
+    _holdMode = holdMode;
+    _holding = holdMode;
+    _sawPlaybackStart = false;
+
+    if (_active != null && !identical(_active, this)) {
+      unawaited(_active!.stop(releasePlayer: false));
+    }
+    _active = this;
+    unawaited(DiaryVideoPlayerController.pauseActive());
+    unawaited(DiaryVideoPlayerController.releaseInlineLease());
+
+    // 不支持内嵌视频播放的桌面端（Linux / Windows）：提取后交给系统播放器。
+    if (!_canPlayInline) {
+      _setPhase(LivePhotoPlaybackPhase.preparing);
+      try {
+        final path = await resolveVideoPath();
+        if (_disposed || session != _sessionId) return true;
+        _setPhase(LivePhotoPlaybackPhase.idle);
+        if (path == null || path.isEmpty) return false;
+        final failure = await fileOpenService.open(path);
+        return failure == null;
+      } catch (error) {
+        debugPrint('Live photo external playback failed: $error');
+        if (!_disposed && session == _sessionId) {
+          _setPhase(LivePhotoPlaybackPhase.idle);
+        }
+        return false;
+      } finally {
+        if (identical(_active, this)) _active = null;
+      }
+    }
+
+    // 已持有就绪的播放器时立刻复播，零初始化延迟。
+    final existing = _controller;
+    if (existing != null &&
+        existing.value.isInitialized &&
+        !existing.value.hasError) {
+      return _startExisting(existing, session);
+    }
+
+    _setPhase(LivePhotoPlaybackPhase.preparing);
+    try {
+      final path = await resolveVideoPath();
+      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
+        _resetIfCurrent(session);
+        return true;
+      }
+      if (path == null || path.isEmpty) {
+        _resetIfCurrent(session);
+        return false;
+      }
+      final vc = _createController(path);
+      await vc.initialize();
+      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
+        unawaited(vc.dispose());
+        _resetIfCurrent(session);
+        return true;
+      }
+      await vc.setLooping(false);
+      await vc.setVolume(_muted ? 0.0 : 1.0);
+      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
+        unawaited(vc.dispose());
+        _resetIfCurrent(session);
+        return true;
+      }
+      _detachController(disposeController: true);
+      _controller = vc;
+      _loadedVideoPath = path;
+      vc.addListener(_onPlayerValueChanged);
+      _setPhase(LivePhotoPlaybackPhase.playing);
+      await vc.play();
+      return true;
+    } catch (error) {
+      debugPrint('Live photo playback failed: $error');
+      _resetIfCurrent(session);
+      return false;
+    }
+  }
+
+  Future<bool> _startExisting(VideoPlayerController vc, int session) async {
+    try {
+      await vc.setVolume(_muted ? 0.0 : 1.0);
+      await vc.seekTo(Duration.zero);
+      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
+        _resetIfCurrent(session);
+        return true;
+      }
+      _setPhase(LivePhotoPlaybackPhase.playing);
+      await vc.play();
+      return true;
+    } catch (error) {
+      debugPrint('Live photo replay failed: $error');
+      _detachController(disposeController: true);
+      _resetIfCurrent(session);
+      return false;
+    }
+  }
+
+  /// 长按松手或手势取消时调用：在长按模式下立即停止并淡回静态图。
+  void endHold() {
+    _holding = false;
+    if (_holdMode && _phase != LivePhotoPlaybackPhase.idle) {
+      unawaited(stop(releasePlayer: false));
+    }
+  }
+
+  /// 停止当前实况播放；[releasePlayer] 为 true 时同时销毁底层原生播放器。
+  Future<void> stop({bool releasePlayer = false}) async {
+    _sessionId++;
+    _holding = false;
+    _sawPlaybackStart = false;
+    if (identical(_active, this)) _active = null;
+    if (releasePlayer) {
+      _detachController(disposeController: true);
+    } else {
+      final vc = _controller;
+      if (vc != null && vc.value.isInitialized && vc.value.isPlaying) {
+        try {
+          await vc.pause();
+        } catch (_) {
+          // 忽略暂停异常。
+        }
+      }
+    }
+    if (!_disposed) {
+      _setPhase(LivePhotoPlaybackPhase.idle);
+    }
+  }
+
+  /// 切换静音状态（立即同步到正在播放的播放器）。
+  Future<void> toggleMute() => setMuted(!_muted);
+
+  Future<void> setMuted(bool value) async {
+    if (_muted == value || _disposed) return;
+    _muted = value;
+    final vc = _controller;
+    if (vc != null && vc.value.isInitialized) {
+      try {
+        await vc.setVolume(_muted ? 0.0 : 1.0);
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  /// 已提取好的视频路径缓存（仅供诊断与复用判断）。
+  String? get loadedVideoPath => _loadedVideoPath;
+
+  VideoPlayerController _createController(String path) {
+    final factory = playerFactory ?? debugPlayerFactory;
+    if (factory != null) return factory(path);
+    final uri = Uri.tryParse(path);
+    if (uri != null && uri.scheme == 'content') {
+      return VideoPlayerController.contentUri(uri);
+    }
+    return VideoPlayerController.file(
+      uri?.scheme == 'file' ? File.fromUri(uri!) : File(path),
+    );
+  }
+
+  void _onPlayerValueChanged() {
+    final vc = _controller;
+    if (_disposed || vc == null || _phase != LivePhotoPlaybackPhase.playing) {
+      return;
+    }
+    final value = vc.value;
+    if (value.hasError) {
+      unawaited(stop(releasePlayer: true));
+      return;
+    }
+    if (value.isPlaying) {
+      _sawPlaybackStart = true;
+    }
+    final durationMs = value.duration.inMilliseconds;
+    final positionMs = value.position.inMilliseconds;
+    final reachedEnd =
+        durationMs > 0 && positionMs >= durationMs - 50 && !value.isPlaying;
+    final completed = value.isCompleted || (_sawPlaybackStart && reachedEnd);
+    if (completed) {
+      // 自然播完一次后平滑回到静态照片，不循环。
+      unawaited(stop(releasePlayer: false));
+    }
+  }
+
+  void _resetIfCurrent(int session) {
+    if (_disposed || session != _sessionId) return;
+    if (identical(_active, this)) _active = null;
+    _setPhase(LivePhotoPlaybackPhase.idle);
+  }
+
+  void _setPhase(LivePhotoPlaybackPhase next) {
+    if (_phase == next || _disposed) return;
+    _phase = next;
+    notifyListeners();
+  }
+
+  void _detachController({required bool disposeController}) {
+    final vc = _controller;
+    if (vc == null) return;
+    vc.removeListener(_onPlayerValueChanged);
+    _controller = null;
+    _loadedVideoPath = null;
+    if (disposeController) {
+      unawaited(
+        vc.dispose().catchError((Object error) {
+          debugPrint('Live photo player disposal failed: $error');
+        }),
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      unawaited(stop(releasePlayer: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _sessionId++;
+    if (identical(_active, this)) _active = null;
+    WidgetsBinding.instance.removeObserver(this);
+    _detachController(disposeController: true);
+    super.dispose();
+  }
+}

@@ -21450,4 +21450,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       'Show a side outline when a diary has multiple headings';
+
+  @override
+  String get livePhotoBadge => 'LIVE';
+
+  @override
+  String get livePhotoLongPressHint => 'Hold to play Live Photo';
+
+  @override
+  String get livePhotoPlaying => 'Playing Live Photo';
+
+  @override
+  String get livePhotoMute => 'Mute Live Photo';
+
+  @override
+  String get livePhotoUnmute => 'Unmute Live Photo';
+
+  @override
+  String get livePhotoPlaybackFailed => 'Unable to play Live Photo';
 }

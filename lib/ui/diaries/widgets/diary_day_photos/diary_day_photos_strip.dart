@@ -333,6 +333,7 @@ class _PhotosCard extends StatelessWidget {
                       inserted: controller.isInserted(photo),
                       heroTag: photo.isVideo ? null : dayPhotoHeroTag(photo),
                       videoDuration: photo.isVideo ? photo.duration : null,
+                      isLivePhoto: photo.isLivePhoto,
                       isCover: controller.isCover(photo),
                       onSetCover: () => onSetCover(photo),
                       onClearCover: onClearCover,

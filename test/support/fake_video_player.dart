@@ -46,6 +46,25 @@ class FakeVideoPlayer extends VideoPlayerController {
   }
 
   @override
+  Future<void> setLooping(bool looping) async {
+    value = value.copyWith(isLooping: looping);
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    value = value.copyWith(volume: volume);
+  }
+
+  /// 测试辅助：模拟播放到达末尾并自然停止。
+  void simulateComplete() {
+    value = value.copyWith(
+      position: value.duration,
+      isPlaying: false,
+      isCompleted: true,
+    );
+  }
+
+  @override
   Future<void> dispose() async {
     wasDisposed = true;
     await super.dispose();

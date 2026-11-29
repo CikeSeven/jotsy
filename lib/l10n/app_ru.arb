@@ -24184,5 +24184,17 @@
   "diaryPreviewStyleHeadingToc": "Оглавление по заголовкам",
   "@diaryPreviewStyleHeadingToc": {"description": "Preview style reading behavior toggle title for the diary heading table of contents."},
   "diaryPreviewStyleHeadingTocSubtitle": "Показывать оглавление сбоку при наличии нескольких заголовков",
-  "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."}
+  "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."},
+  "livePhotoBadge": "LIVE",
+  "@livePhotoBadge": {"description": "Short pill label marking a Live Photo / Motion Photo."},
+  "livePhotoLongPressHint": "Удерживайте для просмотра живого фото",
+  "@livePhotoLongPressHint": {"description": "Accessibility hint and tooltip for pressing and holding a Live Photo to play its motion video."},
+  "livePhotoPlaying": "Воспроизведение живого фото",
+  "@livePhotoPlaying": {"description": "Accessibility status announced while a Live Photo is playing."},
+  "livePhotoMute": "Выключить звук живого фото",
+  "@livePhotoMute": {"description": "Tooltip for muting Live Photo audio in the image viewer."},
+  "livePhotoUnmute": "Включить звук живого фото",
+  "@livePhotoUnmute": {"description": "Tooltip for unmuting Live Photo audio in the image viewer."},
+  "livePhotoPlaybackFailed": "Не удалось воспроизвести живое фото",
+  "@livePhotoPlaybackFailed": {"description": "Transient message shown when a Live Photo motion clip cannot be played."}
 }

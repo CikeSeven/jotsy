@@ -23,7 +23,7 @@
 - 备份与恢复：编排 `data_archive_service.dart`（导出、预检、合并或覆盖恢复）、`backup_*.dart`。
 - 网盘备份：`cloud_backup_service.dart`、各网盘 `cloud_backup_<网盘>.dart`、增量备份 `cloud_backup_incremental*.dart`。
 - 导入：`journal_import_service.dart` 与各来源 `journal_import_<来源>.dart`。
-- 媒体：托管入库 `diary_media_storage_service.dart` / `diary_cover_storage_service.dart` / `app_background_storage_service.dart`、`heif_image_converter.dart`、回收 `diary_media_sweeper.dart`、写入闸门 `managed_media_write_gate.dart`，及长图、视频、相册、拍摄、录音、字体。
+- 媒体：托管入库 `diary_media_storage_service.dart` / `diary_cover_storage_service.dart` / `app_background_storage_service.dart`、`heif_image_converter.dart`、实况照片 `live_photo_parser.dart` / `live_photo_packer.dart` / `live_photo_service.dart`、回收 `diary_media_sweeper.dart`、写入闸门 `managed_media_write_gate.dart`，及长图、视频、相册、拍摄、录音、字体。
 - 其他：定位、天气、分享、应用内更新 `app_update_*.dart`、更新说明 `release_notes_catalog.dart`、系统验证 `device_auth_service.dart`。
 
 子目录：
@@ -69,6 +69,7 @@
   - `glass/`：磨砂玻璃 `GlassSurface`、背景取样与模糊缓存、`GlassReveal`。
   - `fast_scroller/`：长列表快速滚动条 `FastScroller`。
   - `long_image/`：长图判定、分片与有界解码 `long_image_policy.dart`（`boundedImageProvider`）。
+  - `live_photo/`：实况照片探测构建器 `live_photo_source_builder.dart`、角标与静音按钮 `live_photo_badge.dart`、播放控制器 `live_photo_playback_controller.dart` 与视频叠层 `live_photo_video_overlay.dart`。
   - `container_transform/`：卡片展开成整页的容器转场与新建日记的整页收放（`ContainerTransformPageRoute` / `MorphPageRoute`）。
   - `markdown/`：Markdown 代码块与表格（更新说明、AI 回答）；`rich_text/`：带行内样式的输入控制器 `InlineRichTextController`。
 

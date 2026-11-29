@@ -19034,4 +19034,22 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       '見出しが複数あるときに端へ目次を表示して素早く移動します';
+
+  @override
+  String get livePhotoBadge => 'ライブ';
+
+  @override
+  String get livePhotoLongPressHint => '長押しでライブ写真を再生';
+
+  @override
+  String get livePhotoPlaying => 'ライブ写真を再生中';
+
+  @override
+  String get livePhotoMute => 'ライブ写真をミュート';
+
+  @override
+  String get livePhotoUnmute => 'ライブ写真のミュートを解除';
+
+  @override
+  String get livePhotoPlaybackFailed => 'ライブ写真を再生できません';
 }

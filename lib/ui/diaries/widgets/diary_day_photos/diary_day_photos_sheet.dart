@@ -283,6 +283,7 @@ class _SheetGrid extends StatelessWidget {
                 inserted: inserted,
                 heroTag: photo.isVideo ? null : dayPhotoHeroTag(photo),
                 videoDuration: photo.isVideo ? photo.duration : null,
+                isLivePhoto: photo.isLivePhoto,
                 isCover: controller.isCover(photo),
                 onSetCover: () => onSetCover(photo),
                 onClearCover: onClearCover,

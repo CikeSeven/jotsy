@@ -46,6 +46,10 @@ abstract class DayPhotoLibrary {
   /// 交给播放器读取相册原文件，不复制；不是视频或已读不到时返回 null。
   Future<String?> videoSourceOf(DayPhoto photo);
 
+  /// 实况照片的动态视频播放地址（本地缓存路径或相册伴随视频文件）；不是实况
+  /// 照片或无法读取时返回 null。
+  Future<String?> livePhotoVideoSourceOf(DayPhoto photo);
+
   /// 取出原文件供导入日记私有目录；已被删除或无法读取时返回 null。
   ///
   /// 返回的路径可能是相册原文件，调用方只能读取，不得删除或移动。
@@ -109,6 +113,7 @@ class DayPhoto {
     this.width = 0,
     this.height = 0,
     this.isVideo = false,
+    this.isLivePhoto = false,
     this.duration = Duration.zero,
   });
 
@@ -122,6 +127,10 @@ class DayPhoto {
 
   /// 是视频：插入为视频块、不能设为封面、预览页里播放。
   final bool isVideo;
+
+  /// 是实况照片（iOS 相册可直接从 subtype 得知；Android 动态照片在预览时
+  /// 按需从原图探测）。
+  final bool isLivePhoto;
 
   /// 视频时长；图片为 0。
   final Duration duration;

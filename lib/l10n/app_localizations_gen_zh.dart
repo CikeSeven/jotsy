@@ -18752,4 +18752,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleHeadingTocSubtitle => '有多个标题时在侧边显示目录，方便快速跳转';
+
+  @override
+  String get livePhotoBadge => '实况';
+
+  @override
+  String get livePhotoLongPressHint => '长按播放实况';
+
+  @override
+  String get livePhotoPlaying => '正在播放实况';
+
+  @override
+  String get livePhotoMute => '静音实况声音';
+
+  @override
+  String get livePhotoUnmute => '开启实况声音';
+
+  @override
+  String get livePhotoPlaybackFailed => '无法播放实况内容';
 }

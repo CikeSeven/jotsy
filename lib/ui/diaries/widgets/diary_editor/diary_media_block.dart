@@ -14,6 +14,7 @@ import '../../../../core/services/file_open_service.dart';
 import 'package:video_player/video_player.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/image_viewer_hero.dart';
+import '../../../widgets/live_photo/live_photo_playback_controller.dart';
 import '../diary_attachment_tile.dart';
 import '../diary_audio_player.dart';
 import '../diary_embedded_image.dart' show DiaryEmbeddedImage;
@@ -173,11 +174,15 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
         final tag = widget.onImageOpen == null
             ? null
             : ImageViewerHeroTag('diary_block', node.id);
+        final thumbnail = diaryImageIsThumbnail(node);
         child = Builder(
           builder: (imageContext) => GestureDetector(
             onTap: () {
               final open = widget.onImageOpen;
               if (open != null) {
+                unawaited(
+                  LivePhotoPlaybackController.stopActive(releasePlayer: true),
+                );
                 open(
                   source,
                   tag == null ? null : _captureImageHero(imageContext, tag),
@@ -204,7 +209,9 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
               source: source,
               heroTag: tag,
               foldLongImages: widget.foldLongImages,
-              thumbnail: diaryImageIsThumbnail(node),
+              thumbnail: thumbnail,
+              allowInlineLivePlayback: widget.controller.readOnly && !thumbnail,
+              livePhotoPlayerFactory: widget.videoPlayerFactory,
               bounds: _imageBoundsPreview ?? diaryImageEmbedBounds(node),
             ),
           ),

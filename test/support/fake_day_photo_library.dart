@@ -47,6 +47,9 @@ class FakeDayPhotoLibrary implements DayPhotoLibrary {
   /// 视频 id → 播放地址；没有登记的视频 [videoSourceOf] 返回 null。
   final Map<String, String> videoSources = <String, String>{};
 
+  /// 实况照片 id → 实况视频地址；没有登记的 [livePhotoVideoSourceOf] 返回 null。
+  final Map<String, String> livePhotoVideoSources = <String, String>{};
+
   Object? queryError;
   final List<DateTime> queriedDays = <DateTime>[];
 
@@ -109,6 +112,10 @@ class FakeDayPhotoLibrary implements DayPhotoLibrary {
   @override
   Future<String?> videoSourceOf(DayPhoto photo) async =>
       photo.isVideo ? videoSources[photo.id] : null;
+
+  @override
+  Future<String?> livePhotoVideoSourceOf(DayPhoto photo) async =>
+      photo.isVideo ? null : livePhotoVideoSources[photo.id];
 
   @override
   Future<PlatformFile?> fileOf(DayPhoto photo) async {

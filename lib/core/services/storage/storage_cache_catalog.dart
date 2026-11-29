@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../app_update_downloader.dart';
 import '../diary_media_storage_service.dart';
+import '../live_photo_service.dart';
 import '../long_image_tile_service.dart';
 import '../video_poster_cache.dart';
 
@@ -23,6 +24,7 @@ abstract final class StorageCacheCatalog {
   static const List<String> directories = [
     ...DiaryMediaStorageService.pickerCacheDirectoryNames,
     LongImageTileService.directoryName,
+    LivePhotoService.cacheDirectoryName,
     'diary_export',
     'diary_share',
     AppUpdateDownloader.directoryName,

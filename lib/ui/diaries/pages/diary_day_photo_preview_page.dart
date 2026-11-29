@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
@@ -12,6 +13,8 @@ import '../../widgets/app_top_bar.dart';
 import '../../widgets/expressive_state_blend.dart';
 import '../../widgets/image_viewer_hero.dart';
 import '../../widgets/image_viewer_page_counter.dart';
+import '../../widgets/live_photo/live_photo_badge.dart';
+import '../../widgets/live_photo/live_photo_playback_controller.dart';
 import '../../widgets/swipe_dismiss_viewer.dart';
 import '../controllers/diary_day_photos_controller.dart';
 import '../controllers/diary_video_player_controller.dart';
@@ -112,6 +115,10 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
   late final PageController _pageController;
   late int _activeIndex;
   bool _zoomed = false;
+  bool _livePlaying = false;
+  final Map<int, LivePhotoPlaybackController> _liveControllers =
+      <int, LivePhotoPlaybackController>{};
+  LivePhotoPlaybackController? _observedLiveController;
 
   @override
   void initState() {
@@ -122,19 +129,78 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
 
   @override
   void dispose() {
+    _observedLiveController?.removeListener(_handleLiveControllerChanged);
+    _observedLiveController = null;
+    _liveControllers.clear();
     _pageController.dispose();
     // 页面销毁发生在本帧绘制之后，返回飞行的画面此时已从 Overlay 移除。
     widget.initialHero?.dispose();
     super.dispose();
   }
 
+  LivePhotoPlaybackController? get _activeLiveController =>
+      _liveControllers[_activeIndex];
+
+  void _syncObservedLiveController() {
+    final next = _activeLiveController;
+    if (identical(next, _observedLiveController)) return;
+    _observedLiveController?.removeListener(_handleLiveControllerChanged);
+    _observedLiveController = next;
+    next?.addListener(_handleLiveControllerChanged);
+    final playing = next?.isActive ?? false;
+    if (playing != _livePlaying && mounted) {
+      setState(() => _livePlaying = playing);
+    } else {
+      _livePlaying = playing;
+    }
+  }
+
+  void _handleLiveControllerChanged() {
+    if (!mounted) return;
+    final playing = _observedLiveController?.isActive ?? false;
+    if (playing != _livePlaying) setState(() => _livePlaying = playing);
+  }
+
+  void _handlePageLiveController(
+    int index,
+    LivePhotoPlaybackController? controller,
+  ) {
+    if (!mounted) return;
+    final changed = controller == null
+        ? _liveControllers.remove(index) != null
+        : !identical(_liveControllers[index], controller);
+    if (controller != null) {
+      _liveControllers[index] = controller;
+    }
+    if (index == _activeIndex) {
+      _syncObservedLiveController();
+      if (changed) setState(() {});
+    }
+  }
+
+  void _handlePageLiveControllerDisposed(
+    int index,
+    LivePhotoPlaybackController controller,
+  ) {
+    if (identical(_liveControllers[index], controller)) {
+      _liveControllers.remove(index);
+    }
+    if (identical(_observedLiveController, controller)) {
+      _observedLiveController?.removeListener(_handleLiveControllerChanged);
+      _observedLiveController = null;
+    }
+  }
+
   void _handlePageChanged(int index) {
     // 翻走的视频页可能还挂着（拖动途中两页都在），先停下正在播放的那段。
     unawaited(DiaryVideoPlayerController.pauseActive());
+    unawaited(LivePhotoPlaybackController.stopActive(releasePlayer: true));
     setState(() {
       _activeIndex = index;
       _zoomed = false;
+      _livePlaying = false;
     });
+    _syncObservedLiveController();
   }
 
   void _handleZoomChanged(bool zoomed) {
@@ -142,17 +208,31 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
     setState(() => _zoomed = zoomed);
   }
 
+  Future<void> _tapLiveBadge() async {
+    final controller = _activeLiveController;
+    if (controller == null) return;
+    if (controller.isActive) {
+      await controller.stop(releasePlayer: false);
+      return;
+    }
+    unawaited(HapticFeedback.lightImpact());
+    await controller.play(holdMode: false);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final locked = _zoomed || _livePlaying;
+    final activeLive = _activeLiveController;
+    final canMuteInline = activeLive?.supportsInlinePlayback ?? false;
     final pages = PageView.builder(
       controller: _pageController,
-      physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+      physics: locked ? const NeverScrollableScrollPhysics() : null,
       itemCount: widget.photos.length,
       onPageChanged: _handlePageChanged,
       itemBuilder: _buildPage,
     );
     return SwipeDismissViewer(
-      enabled: !_zoomed,
+      enabled: !locked,
       onDismiss: () => Navigator.of(context).pop(),
       child: pages,
       builder: (BuildContext context, double chromeOpacity, Widget content) {
@@ -168,7 +248,38 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
               preferredSize: appBar.preferredSize,
               child: Opacity(opacity: chromeOpacity, child: appBar),
             ),
-            body: content,
+            body: Stack(
+              children: <Widget>[
+                Positioned.fill(child: content),
+                if (activeLive != null)
+                  PositionedDirectional(
+                    start: 16,
+                    top: 12,
+                    child: Opacity(
+                      opacity: chromeOpacity,
+                      child: ListenableBuilder(
+                        listenable: activeLive,
+                        builder: (BuildContext context, Widget? _) => Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            LivePhotoBadge(
+                              playing: activeLive.isActive,
+                              onTap: () => unawaited(_tapLiveBadge()),
+                            ),
+                            if (canMuteInline) ...<Widget>[
+                              const SizedBox(width: 6),
+                              LivePhotoMuteButton(
+                                muted: activeLive.muted,
+                                onTap: () => unawaited(activeLive.toggleMute()),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             bottomNavigationBar: Opacity(
               opacity: chromeOpacity,
               child: _PreviewBottomBar(
@@ -236,6 +347,13 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
         maxExtent: kDiaryDayPhotoPreviewExtent,
       ),
       hero: index == widget.initialIndex ? widget.initialHero : null,
+      active: index == _activeIndex,
+      isLivePhotoHint: photo.isLivePhoto,
+      loadLiveVideoSource: () =>
+          controller.library.livePhotoVideoSourceOf(photo),
+      onLiveControllerChanged: (live) => _handlePageLiveController(index, live),
+      onLiveControllerDisposed: (live) =>
+          _handlePageLiveControllerDisposed(index, live),
       onZoomChanged: _handleZoomChanged,
     );
   }

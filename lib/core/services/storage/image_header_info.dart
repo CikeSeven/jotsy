@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../heif_image_converter.dart';
+import '../live_photo_parser.dart';
 
 /// 只读文件头得到图片的格式、像素尺寸与透明 / 动图标记（存储管理用）。
 ///
@@ -21,6 +22,7 @@ class ImageHeaderInfo {
     this.height,
     this.hasAlpha = false,
     this.animated = false,
+    this.isLivePhoto = false,
   });
 
   static const ImageHeaderInfo unknown = ImageHeaderInfo(
@@ -38,6 +40,9 @@ class ImageHeaderInfo {
   /// 动图（GIF 一律按动图、APNG、动态 WebP）：压缩会只剩一帧。
   final bool animated;
 
+  /// 实况照片（单文件 Motion Photo）：普通静态重编码会截断内嵌视频，不压缩。
+  final bool isLivePhoto;
+
   int? get longestSide {
     final w = width;
     final h = height;
@@ -50,11 +55,27 @@ class ImageHeaderInfo {
 ImageHeaderInfo readImageHeaderInfoSync(String path, {int headBytes = 65536}) {
   try {
     final file = File(path).openSync();
+    final ImageHeaderInfo base;
     try {
-      return parseImageHeader(file.readSync(headBytes));
+      base = parseImageHeader(file.readSync(headBytes));
     } finally {
       file.closeSync();
     }
+    if (base.format == StorageImageFormat.jpeg ||
+        base.format == StorageImageFormat.heif) {
+      final isLive = parseLivePhotoFileSync(path) != null;
+      if (isLive) {
+        return ImageHeaderInfo(
+          format: base.format,
+          width: base.width,
+          height: base.height,
+          hasAlpha: base.hasAlpha,
+          animated: base.animated,
+          isLivePhoto: true,
+        );
+      }
+    }
+    return base;
   } on FileSystemException {
     return ImageHeaderInfo.unknown;
   }

@@ -9,6 +9,7 @@ extension EditDiaryRecordingFlow on EditDiaryController {
   Future<void> startRecording() async {
     await DiaryAudioPlayerController.pauseActive();
     await DiaryVideoPlayerController.pauseActive();
+    await LivePhotoPlaybackController.stopActive(releasePlayer: false);
     if (!_state.mounted || !_state._recordingPanelOpen) return;
     // 通知文案按应用内语言给出：熄屏 / 切到后台继续录音时常驻状态栏（#251）。
     final l10n = _state.context.l10n;

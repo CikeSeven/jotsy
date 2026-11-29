@@ -5,6 +5,8 @@ import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_source_builder.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
@@ -61,44 +63,67 @@ class DiaryImageThumbnail extends StatelessWidget {
             ),
           );
         }
-        return ImageViewerHeroSource(
-          tag: heroTag,
-          borderRadius: radius,
-          child: CoverCroppedImage(
-            image: boundedImageProvider(
-              provider,
-              width: pixels,
-              height: pixels,
-              cover: true,
-            ),
-            width: extent,
-            height: extent,
-            // 原图在小格子里缩得很多，low 档的采样会出锯齿。
-            filterQuality: FilterQuality.medium,
-            // 裁切与描边只包画面：失败时的说明占位按原样铺开，不被挤进小方格。
-            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-              return expressiveImageFrameBuilder(
-                context,
-                ClipRRect(
-                  borderRadius: radius,
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
+        return LivePhotoSourceBuilder(
+          source: source,
+          enabled: active,
+          builder: (BuildContext context, metadata) {
+            final isLive = metadata != null;
+            return ImageViewerHeroSource(
+              tag: heroTag,
+              borderRadius: radius,
+              child: CoverCroppedImage(
+                image: boundedImageProvider(
+                  provider,
+                  width: pixels,
+                  height: pixels,
+                  cover: true,
+                ),
+                width: extent,
+                height: extent,
+                // 原图在小格子里缩得很多，low 档的采样会出锯齿。
+                filterQuality: FilterQuality.medium,
+                // 裁切与描边只包画面：失败时的说明占位按原样铺开，不被挤进小方格。
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  Widget visual = child;
+                  if (isLive) {
+                    visual = Stack(
+                      fit: StackFit.passthrough,
+                      children: <Widget>[
+                        visual,
+                        const PositionedDirectional(
+                          start: 6,
+                          bottom: 6,
+                          child: IgnorePointer(
+                            child: LivePhotoBadge(compact: true),
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return expressiveImageFrameBuilder(
+                    context,
+                    ClipRRect(
                       borderRadius: radius,
-                      border: Border.fromBorderSide(
-                        ExpressiveSurfaces.cardBorderSide(colors),
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: radius,
+                          border: Border.fromBorderSide(
+                            ExpressiveSurfaces.cardBorderSide(colors),
+                          ),
+                        ),
+                        child: visual,
                       ),
                     ),
-                    child: child,
-                  ),
-                ),
-                frame,
-                wasSynchronouslyLoaded,
-              );
-            },
-            errorBuilder: (context, error, stackTrace) =>
-                DiaryImageFallback(source: source),
-          ),
+                    frame,
+                    wasSynchronouslyLoaded,
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) =>
+                    DiaryImageFallback(source: source),
+              ),
+            );
+          },
         );
       },
     );

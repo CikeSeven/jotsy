@@ -1,31 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:node_diary/core/services/live_photo_service.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/widgets/double_tap_zoom_viewer.dart';
 import 'package:node_diary/ui/widgets/image_viewer_full_image.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_video_overlay.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_tiles_view.dart';
 
-/// 看图页的一页：按图片比例选择普通显示或长图模式。
+/// 看图页的一页：按图片比例选择普通显示或长图模式，并在实况照片上支持长按播放。
 ///
-/// - 普通图：整张 contain 居中，双击/捏合缩放（[DoubleTapZoomViewer]）；
+/// - 普通图：整张 contain 居中，双击 / 捏合缩放（[DoubleTapZoomViewer]）；
+///   实况照片长按开始播放动态视频、松手或播完平滑淡回静态图，非实况图片长按
+///   交给宿主（[onNonLiveLongPress]）弹出分享 / 保存面板；
 /// - 长图（高 ≥ 宽 × 3，且按屏宽铺满后比视口高）：宽度铺满、从顶部开始，
 ///   拖动上下滚动，双击在原始大小与 2.5 倍之间切换；只解码可见范围上下各
-///   一屏内的分片（[LongImageTilesView]）。长图整张 contain 只剩一条细线，
-///   放大到上限也读不清文字，所以不走普通模式。
+///   一屏内的分片（[LongImageTilesView]）。
 ///
 /// 初始页带共享元素 [hero] 时：普通图沿用原图比例盒子（[ImageViewerHeroTarget]）；
-/// 长图的 Hero 包住整个视口，飞行中显示的就是“按屏宽从顶部开始”的画面，与正文
-/// 折叠盒子露出的顶部一致。放大或已离开顶部时关闭 Hero，返回只淡出。
+/// 长图的 Hero 包住整个视口。放大或已离开顶部时关闭 Hero，返回只淡出。
 ///
-/// 尺寸经 [LongImageSourceBuilder] 读取；正文显示过的图已缓存，首帧即可判定。
-/// 未缓存时若来源画面本身是长图比例（探索页缩略图解码的是整张图）先按长图
-/// 显示，否则先按普通图显示，读出尺寸后再校正。
-///
-/// 输出：[onZoomChanged] 报告放大态（宿主据此锁定翻页与下拉关闭）；
-/// [onTallChanged] 报告是否处于长图模式（竖向拖动用于滚动，宿主应关闭下拉
-/// 关闭）。
+/// 输出：[onZoomChanged] 报告放大态；[onTallChanged] 报告长图模式；
+/// [onLiveControllerChanged] 向宿主提供本页实况控制器（非实况时为 null），供
+/// 宿主在顶层绘制随下拉淡出的实况胶囊与声音开关。
 class ImageViewerImagePage extends StatefulWidget {
   const ImageViewerImagePage({
     super.key,
@@ -33,12 +36,41 @@ class ImageViewerImagePage extends StatefulWidget {
     this.hero,
     required this.onZoomChanged,
     required this.onTallChanged,
+    this.active = true,
+    this.busy = false,
+    this.onNonLiveLongPress,
+    this.onLiveControllerChanged,
+    this.onLiveControllerDisposed,
+    this.onLivePlaybackFailed,
+    this.livePhotoPlayerFactory,
   });
 
   final String source;
   final ImageViewerHero? hero;
   final ValueChanged<bool> onZoomChanged;
   final ValueChanged<bool> onTallChanged;
+
+  /// 是否为当前停着的页：翻离时立即停止并释放实况原生播放器。
+  final bool active;
+
+  /// 宿主正在保存 / 分享时忽略长按与播放触发。
+  final bool busy;
+
+  /// 本页不是实况照片时的长按回调（弹出看图页操作面板）。
+  final VoidCallback? onNonLiveLongPress;
+
+  /// 实况控制器就绪或清除时回调给宿主（供顶层实况胶囊与锁翻页使用）。
+  final ValueChanged<LivePhotoPlaybackController?>? onLiveControllerChanged;
+
+  /// 本页卸载销毁其实况控制器时同步通知宿主摘除引用（宿主不得在此回调里
+  /// `setState`）。
+  final ValueChanged<LivePhotoPlaybackController>? onLiveControllerDisposed;
+
+  /// 实况播放失败时的回调（由宿主展示统一提示条）。
+  final VoidCallback? onLivePlaybackFailed;
+
+  /// 测试用实况视频播放器工厂。
+  final LivePhotoVideoPlayerFactory? livePhotoPlayerFactory;
 
   @override
   State<ImageViewerImagePage> createState() => _ImageViewerImagePageState();
@@ -48,6 +80,87 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
   bool _zoomed = false;
   bool _scrolled = false;
   bool? _reportedTall;
+  bool _isLivePhoto = false;
+  LivePhotoPlaybackController? _liveController;
+
+  @override
+  void initState() {
+    super.initState();
+    _probeLivePhoto(synchronous: true);
+  }
+
+  @override
+  void didUpdateWidget(ImageViewerImagePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.source != widget.source) {
+      _disposeLiveController(notifyHost: true);
+      _isLivePhoto = false;
+      _probeLivePhoto(synchronous: true);
+    } else if (oldWidget.active && !widget.active) {
+      unawaited(_liveController?.stop(releasePlayer: true));
+    } else if (!oldWidget.busy && widget.busy) {
+      unawaited(_liveController?.stop(releasePlayer: false));
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeLiveController(notifyHost: false);
+    super.dispose();
+  }
+
+  void _probeLivePhoto({required bool synchronous}) {
+    final source = widget.source;
+    if (LivePhotoService.isResolved(source)) {
+      final isLive = LivePhotoService.peek(source) != null;
+      _applyLiveStatus(source, isLive, synchronous: synchronous);
+      return;
+    }
+    LivePhotoService.resolve(source).then((metadata) {
+      if (!mounted || source != widget.source) return;
+      _applyLiveStatus(source, metadata != null, synchronous: false);
+    });
+  }
+
+  void _applyLiveStatus(
+    String source,
+    bool isLive, {
+    required bool synchronous,
+  }) {
+    if (isLive == _isLivePhoto) return;
+    _isLivePhoto = isLive;
+    if (isLive) {
+      _liveController = LivePhotoPlaybackController(
+        resolveVideoPath: () => LivePhotoService.extractVideo(source),
+        playerFactory: widget.livePhotoPlayerFactory,
+      );
+    } else {
+      _disposeLiveController(notifyHost: false);
+    }
+    final controller = _liveController;
+    if (synchronous) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && source == widget.source) {
+          widget.onLiveControllerChanged?.call(controller);
+        }
+      });
+    } else {
+      setState(() {});
+      widget.onLiveControllerChanged?.call(controller);
+    }
+  }
+
+  void _disposeLiveController({required bool notifyHost}) {
+    final controller = _liveController;
+    if (controller == null) return;
+    _liveController = null;
+    if (notifyHost) {
+      widget.onLiveControllerChanged?.call(null);
+    } else {
+      widget.onLiveControllerDisposed?.call(controller);
+    }
+    controller.dispose();
+  }
 
   void _handleZoomChanged(bool zoomed) {
     if (mounted && zoomed != _zoomed) {
@@ -62,11 +175,8 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
     }
   }
 
-  /// 长图模式在布局时才能判定（要比较视口比例），在帧后通知宿主。
   void _reportTall(bool tall) {
-    if (_reportedTall == tall) {
-      return;
-    }
+    if (_reportedTall == tall) return;
     _reportedTall = tall;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _reportedTall == tall) {
@@ -75,7 +185,6 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
     });
   }
 
-  /// 长图的高宽比；不是长图（或尚不知道）时为 null。
   double? _tallFactor(LongImageSnapshot snapshot) {
     final size = snapshot.size;
     if (snapshot.sizeResolved) {
@@ -94,9 +203,24 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
     return null;
   }
 
+  Future<void> _startHoldPlay() async {
+    final controller = _liveController;
+    if (widget.busy || !widget.active || controller == null) return;
+    unawaited(HapticFeedback.lightImpact());
+    final ok = await controller.play(holdMode: true);
+    if (!ok && mounted) {
+      widget.onLivePlaybackFailed?.call();
+    }
+  }
+
+  void _endHoldPlay() {
+    _liveController?.endHold();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return LongImageSourceBuilder(
+    final l10n = context.l10n;
+    final body = LongImageSourceBuilder(
       source: widget.source,
       builder: (BuildContext context, LongImageSnapshot snapshot) {
         final factor = _tallFactor(snapshot);
@@ -113,20 +237,61 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
         );
       },
     );
+
+    if (_isLivePhoto) {
+      return Semantics(
+        onLongPressHint: l10n.livePhotoLongPressHint,
+        child: GestureDetector(
+          onLongPressStart: (_) => unawaited(_startHoldPlay()),
+          onLongPressEnd: (_) => _endHoldPlay(),
+          onLongPressCancel: _endHoldPlay,
+          child: body,
+        ),
+      );
+    }
+
+    return Semantics(
+      onLongPressHint: l10n.imageViewerMoreActions,
+      child: GestureDetector(
+        onLongPress: widget.busy ? null : widget.onNonLiveLongPress,
+        child: body,
+      ),
+    );
   }
 
   Widget _buildNormal() {
     final hero = widget.hero;
+    final live = _liveController;
     if (hero == null) {
+      Widget content = Center(
+        child: ImageViewerFullImage(
+          source: widget.source,
+          fit: BoxFit.contain,
+          placeholderBehind: false,
+        ),
+      );
+      if (live != null) {
+        content = LivePhotoVideoOverlay(
+          controller: live,
+          fit: BoxFit.contain,
+          child: content,
+        );
+      }
       return DoubleTapZoomViewer(
         onZoomChanged: _handleZoomChanged,
-        child: Center(
-          child: ImageViewerFullImage(
-            source: widget.source,
-            fit: BoxFit.contain,
-            placeholderBehind: false,
-          ),
-        ),
+        child: content,
+      );
+    }
+    Widget fullImage = ImageViewerFullImage(
+      source: widget.source,
+      fit: BoxFit.cover,
+      placeholderBehind: true,
+    );
+    if (live != null) {
+      fullImage = LivePhotoVideoOverlay(
+        controller: live,
+        fit: BoxFit.cover,
+        child: fullImage,
       );
     }
     // 放大后返回不做飞行（放大的画面飞回缩略图会先猛地缩一大截），只淡出。
@@ -134,14 +299,7 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
       onZoomChanged: _handleZoomChanged,
       child: HeroMode(
         enabled: !_zoomed,
-        child: ImageViewerHeroTarget(
-          hero: hero,
-          fullImage: ImageViewerFullImage(
-            source: widget.source,
-            fit: BoxFit.cover,
-            placeholderBehind: true,
-          ),
-        ),
+        child: ImageViewerHeroTarget(hero: hero, fullImage: fullImage),
       ),
     );
   }
@@ -153,7 +311,6 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
     Size viewport,
   ) {
     final hero = widget.hero;
-    // 放大到上限时仍有足够像素：按两倍视口宽解码，原图更窄时不放大。
     final decodeWidth =
         (viewport.width * MediaQuery.devicePixelRatioOf(context) * 2).ceil();
     final placeholder = hero != null && _placeholderFits(hero, tiles)
@@ -165,14 +322,11 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
       onScrolledChanged: _handleScrolledChanged,
       builder: (BuildContext context, Size contentSize, Rect visible) {
         final height = contentSize.height;
-        // 可见范围上下各多备一屏，滚动时下一段已在解码。
         final start = (visible.top - visible.height) / height;
         final end = (visible.bottom + visible.height) / height;
         return Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            // 来源画面垫在原图顶部对应的区域：正文折叠盒子抓到的是第一段
-            // 分片，探索页缩略图抓到的是整张图，两者都从原图顶部开始。
             if (placeholder != null)
               Positioned(
                 top: 0,
@@ -204,12 +358,8 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
     return viewer;
   }
 
-  /// 来源画面是否就是原图（或第一段分片）的顶部：比例与整图或第一段相符。
-  /// 第一段尚未解码时来源处可能先画出了第二段，那样的画面不能垫在顶部。
   static bool _placeholderFits(ImageViewerHero hero, LongImageTiles? tiles) {
-    if (tiles == null) {
-      return true;
-    }
+    if (tiles == null) return true;
     bool close(double a, double b) => (a - b).abs() <= b * 0.02;
     final aspect = hero.aspectRatio;
     final first = tiles.tiles.first;

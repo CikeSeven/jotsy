@@ -9,6 +9,7 @@ import '../../../widgets/expressive_image_frame.dart';
 import '../../../widgets/expressive_menu/expressive_menu.dart';
 import '../../../widgets/expressive_state_blend.dart';
 import '../../../widgets/image_viewer_hero.dart';
+import '../../../widgets/live_photo/live_photo_badge.dart';
 import '../../controllers/diary_day_photos_controller.dart';
 import 'diary_day_photo_badges.dart';
 
@@ -44,6 +45,7 @@ class DiaryDayPhotoTile extends StatelessWidget {
     required this.onPreview,
     this.heroTag,
     this.videoDuration,
+    this.isLivePhoto = false,
     this.isCover = false,
     this.onSetCover,
     this.onClearCover,
@@ -62,6 +64,7 @@ class DiaryDayPhotoTile extends StatelessWidget {
 
   /// 视频时长；图片为 null。
   final Duration? videoDuration;
+  final bool isLivePhoto;
   final bool isCover;
   final VoidCallback? onSetCover;
   final VoidCallback? onClearCover;
@@ -235,6 +238,13 @@ class DiaryDayPhotoTile extends StatelessWidget {
               label: dayPhotoDurationLabel(duration),
               icon: FontAwesomeIcons.play,
             ),
+          ),
+        if (!_isVideo && isLivePhoto)
+          Positioned(
+            left: timeLabel == null ? 6 : null,
+            right: timeLabel == null ? null : 6,
+            bottom: 6,
+            child: const LivePhotoBadge(compact: true),
           ),
         Positioned(
           top: 6,

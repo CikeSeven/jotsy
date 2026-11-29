@@ -22250,4 +22250,22 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       'Показывать оглавление сбоку при наличии нескольких заголовков';
+
+  @override
+  String get livePhotoBadge => 'LIVE';
+
+  @override
+  String get livePhotoLongPressHint => 'Удерживайте для просмотра живого фото';
+
+  @override
+  String get livePhotoPlaying => 'Воспроизведение живого фото';
+
+  @override
+  String get livePhotoMute => 'Выключить звук живого фото';
+
+  @override
+  String get livePhotoUnmute => 'Включить звук живого фото';
+
+  @override
+  String get livePhotoPlaybackFailed => 'Не удалось воспроизвести живое фото';
 }

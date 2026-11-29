@@ -6,6 +6,8 @@ import '../../../core/services/app_platform.dart';
 import '../../diaries/widgets/diary_image_source.dart';
 import '../../widgets/expressive_image_frame.dart';
 import '../../widgets/image_viewer_hero.dart';
+import '../../widgets/live_photo/live_photo_badge.dart';
+import '../../widgets/live_photo/live_photo_source_builder.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import '../models/explore_view_data.dart';
 
@@ -382,6 +384,26 @@ class _GalleryCellState extends State<GalleryCell> {
         tag: tag,
         borderRadius: borderRadius,
         child: picture,
+      );
+    }
+    if (widget.extent >= 64) {
+      picture = Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          picture,
+          PositionedDirectional(
+            start: 6,
+            bottom: 6,
+            child: IgnorePointer(
+              child: LivePhotoSourceBuilder(
+                source: widget.source,
+                builder: (BuildContext context, metadata) => metadata == null
+                    ? const SizedBox.shrink()
+                    : const LivePhotoBadge(compact: true),
+              ),
+            ),
+          ),
+        ],
       );
     }
     final semanticTap = widget.onSemanticTap;

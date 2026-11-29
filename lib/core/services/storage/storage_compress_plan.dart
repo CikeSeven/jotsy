@@ -60,15 +60,15 @@ const double kStorageCompressKeepRatio = 0.9;
 
 /// 图片按 [preset] 压缩后的预计字节数；不能或不值得压时为 null。
 ///
-/// 不压：GIF 与其他动图（只会剩一帧）、带透明的图（JPEG 没有透明）、认不
-/// 出格式或尺寸的图、太小的图。
+/// 不压：GIF 与其他动图（只会剩一帧）、实况照片（会丢掉内嵌视频）、带透明的
+/// 图（JPEG 没有透明）、认不出格式或尺寸的图、太小的图。
 int? estimateImageCompression(
   StorageMediaEntry entry,
   StorageImagePreset preset,
 ) {
   final image = entry.image;
   if (image == null || entry.bytes < kStorageCompressMinBytes) return null;
-  if (image.animated || image.hasAlpha) return null;
+  if (image.animated || image.hasAlpha || image.isLivePhoto) return null;
   final supported = switch (image.format) {
     StorageImageFormat.jpeg ||
     StorageImageFormat.png ||

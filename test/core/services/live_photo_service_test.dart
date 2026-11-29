@@ -67,6 +67,42 @@ List<int> _isoBox(String type, List<int> payload) {
   ];
 }
 
+/// 构造不带 `ftyp` 头的经典 QuickTime `.mov` 样本。
+Uint8List _fakeHeaderlessMov({
+  bool withWide = false,
+  bool moovFirst = false,
+  bool extended64Mdat = false,
+  int mdatPayloadBytes = 48,
+}) {
+  final mvhd = _isoBox('mvhd', List<int>.filled(16, 0x01));
+  final moov = _isoBox('moov', mvhd);
+  final payload = <int>[
+    for (var i = 0; i < mdatPayloadBytes; i++) (i * 17 + 3) & 0xFF,
+  ];
+  final List<int> mdat;
+  if (extended64Mdat) {
+    final extSize = 16 + payload.length;
+    mdat = <int>[
+      0x00, 0x00, 0x00, 0x01, // size == 1 表示 64 位扩展长度
+      ...'mdat'.codeUnits,
+      0x00, 0x00, 0x00, 0x00,
+      (extSize >> 24) & 0xFF,
+      (extSize >> 16) & 0xFF,
+      (extSize >> 8) & 0xFF,
+      extSize & 0xFF,
+      ...payload,
+    ];
+  } else {
+    mdat = _isoBox('mdat', payload);
+  }
+  final wide = withWide ? _isoBox('wide', const <int>[]) : const <int>[];
+  return Uint8List.fromList(
+    moovFirst
+        ? <int>[...moov, ...wide, ...mdat]
+        : <int>[...wide, ...mdat, ...moov],
+  );
+}
+
 List<int> _u16le(int v) => <int>[v & 0xFF, (v >> 8) & 0xFF];
 List<int> _u32le(int v) => <int>[
   v & 0xFF,
@@ -251,6 +287,95 @@ void main() {
         expect(parseLivePhotoBytes(fake), isNull);
       },
     );
+
+    test(
+      'accepts valid QuickTime MOV without ftyp header when packing and parsing',
+      () {
+        final still = _minimalJpeg();
+        final samples = <Uint8List>[
+          _fakeHeaderlessMov(moovFirst: true),
+          _fakeHeaderlessMov(withWide: true),
+          _fakeHeaderlessMov(extended64Mdat: true),
+        ];
+
+        for (final mov in samples) {
+          expect(validateLivePhotoVideoBytes(mov), 'video/quicktime');
+          final packed = packMotionPhotoJpegBytes(
+            stillJpegBytes: still,
+            videoBytes: mov,
+          );
+          expect(packed, isNotNull);
+
+          final meta = parseLivePhotoBytes(packed!);
+          expect(meta, isNotNull);
+          expect(meta!.mimeType, 'video/quicktime');
+          expect(meta.fileExtension, '.mov');
+          expect(meta.videoLength, mov.length);
+          expect(
+            packed.sublist(
+              meta.videoOffset,
+              meta.videoOffset + meta.videoLength,
+            ),
+            orderedEquals(mov),
+          );
+        }
+      },
+    );
+
+    test('rejects malformed headerless QuickTime atom sequences', () {
+      // 缺少 moov 仅含 mdat。
+      expect(
+        validateLivePhotoVideoBytes(
+          Uint8List.fromList(_isoBox('mdat', List<int>.filled(32, 0x11))),
+        ),
+        isNull,
+      );
+      // 空壳 moov（载荷不足 8 字节）。
+      expect(
+        validateLivePhotoVideoBytes(
+          Uint8List.fromList(<int>[
+            ..._isoBox('moov', const <int>[]),
+            ..._isoBox('mdat', List<int>.filled(24, 0x22)),
+          ]),
+        ),
+        isNull,
+      );
+      // 合法 moov 后追加无效尾部字节。
+      expect(
+        validateLivePhotoVideoBytes(
+          Uint8List.fromList(<int>[
+            ..._fakeHeaderlessMov(moovFirst: true),
+            0x01,
+            0x02,
+            0x03,
+            0x04,
+          ]),
+        ),
+        isNull,
+      );
+      // 64 位长度溢出的伪造 mdat 盒。
+      expect(
+        validateLivePhotoVideoBytes(
+          Uint8List.fromList(<int>[
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+            ...'mdat'.codeUnits,
+            0x7F,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            ..._isoBox('moov', List<int>.filled(16, 0x01)),
+          ]),
+        ),
+        isNull,
+      );
+    });
   });
 
   group(
@@ -361,6 +486,76 @@ void main() {
           final extracted = await LivePhotoService.extractVideo(converted);
           expect(extracted, isNotNull);
           expect(await File(extracted!).readAsBytes(), orderedEquals(video));
+        },
+      );
+
+      test(
+        'packMotionPhotoJpegFiles accepts headerless QuickTime MOV paired file',
+        () async {
+          final stillFile = File(p.join(tempRoot.path, 'still.jpg'));
+          final movFile = File(p.join(tempRoot.path, 'paired.mov'));
+          final targetPath = p.join(tempRoot.path, 'packed.jpg');
+          final movBytes = _fakeHeaderlessMov(withWide: true);
+          await stillFile.writeAsBytes(_minimalJpeg());
+          await movFile.writeAsBytes(movBytes);
+
+          final ok = await packMotionPhotoJpegFiles(
+            stillJpegPath: stillFile.path,
+            videoPath: movFile.path,
+            targetPath: targetPath,
+          );
+          expect(ok, isTrue);
+
+          final meta = parseLivePhotoFileSync(targetPath);
+          expect(meta, isNotNull);
+          expect(meta!.mimeType, 'video/quicktime');
+          expect(meta.fileExtension, '.mov');
+          final extracted = await LivePhotoService.extractVideo(targetPath);
+          expect(extracted, isNotNull);
+          expect(p.extension(extracted!), '.mov');
+          expect(await File(extracted).readAsBytes(), orderedEquals(movBytes));
+        },
+      );
+
+      test(
+        'HeifImageConverter keeps original HEIF and deletes partial output when live repack fails',
+        () async {
+          final heifFtyp = _isoBox('ftyp', <int>[
+            ...'heic'.codeUnits,
+            0,
+            0,
+            0,
+            0,
+            ...'mif1'.codeUnits,
+          ]);
+          final video = _fakeMp4(payloadBytes: 150);
+          final heifLive = Uint8List.fromList(<int>[
+            ...heifFtyp,
+            ..._isoBox('mpvd', video),
+          ]);
+          final source = File(p.join(tempRoot.path, 'IMG_FAIL_REPACK.HEIC'));
+          await source.writeAsBytes(heifLive);
+
+          // 模拟转码写出非法 JPEG（或重封装阶段 I/O 失败），导致重封装返回 false。
+          HeifImageConverter.debugTranscoder = (src, target) async {
+            await File(
+              target,
+            ).writeAsBytes(const <int>[0x00, 0x01, 0x02, 0x03]);
+            return true;
+          };
+
+          final target = HeifImageConverter.jpegSiblingPath(source.path);
+          expect(await HeifImageConverter.toJpeg(source.path, target), isFalse);
+          expect(await File(target).exists(), isFalse);
+          expect(await source.exists(), isTrue);
+          expect(await source.readAsBytes(), orderedEquals(heifLive));
+
+          final imported = await HeifImageConverter.convertImported(
+            source.path,
+          );
+          expect(imported, source.path);
+          expect(await source.exists(), isTrue);
+          expect(await File(target).exists(), isFalse);
         },
       );
 

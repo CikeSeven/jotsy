@@ -1,9 +1,10 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
+import 'package:node_diary/core/services/day_photo_library_photo_manager.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/core/services/live_photo_packer.dart';
 import 'package:node_diary/core/services/live_photo_service.dart';
@@ -383,6 +384,95 @@ void main() {
       await tester.pumpAndSettle();
       expect(player.pauseCount, 1);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'DiaryDayPhotoPreviewPage on iOS skips live photo probe for normal photos and avoids eager download for live photos',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final player = FakeVideoPlayer();
+        LivePhotoPlaybackController.debugPlayerFactory = (_) => player;
+
+        final day = DateTime(2026, 5, 1);
+        final normalPhoto = DayPhoto(
+          id: 'ios-normal-1',
+          takenAt: DateTime(2026, 5, 1, 10, 0),
+          width: 100,
+          height: 100,
+          isLivePhoto: false,
+        );
+        final livePhoto = DayPhoto(
+          id: 'ios-live-1',
+          takenAt: DateTime(2026, 5, 1, 10, 30),
+          width: 100,
+          height: 100,
+          isLivePhoto: true,
+        );
+
+        // 真实 PhotoManagerDayPhotoLibrary 在 iOS 普通照片上直接短路，不触碰相册原图通道。
+        expect(
+          await PhotoManagerDayPhotoLibrary().livePhotoVideoSourceOf(
+            normalPhoto,
+          ),
+          isNull,
+        );
+
+        final library =
+            FakeDayPhotoLibrary(
+                photosByDay: <DateTime, List<DayPhoto>>{
+                  day: <DayPhoto>[normalPhoto, livePhoto],
+                },
+              )
+              ..livePhotoVideoSources[livePhoto.id] = p.join(
+                tempDir.path,
+                'ios.mov',
+              );
+        final controller = DiaryDayPhotosController(library: library)
+          ..configure(day: day, autoShow: true);
+        addTearDown(controller.dispose);
+        await tester.pump();
+
+        // 打开普通照片页：既不显示实况角标，也不调用 livePhotoVideoSourceOf。
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: expressiveTestTheme(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: DiaryDayPhotoPreviewPage(
+              controller: controller,
+              photos: <DayPhoto>[normalPhoto, livePhoto],
+              initialIndex: 0,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LivePhotoBadge), findsNothing);
+        expect(library.probedLivePhotoIds, isEmpty);
+
+        // 翻到 iOS Live Photo：由 subtype 直接挂上角标，且打开预览时不提前拉取视频。
+        await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(find.byType(LivePhotoBadge), findsOneWidget);
+        expect(library.probedLivePhotoIds, isEmpty);
+
+        // 长按时才按需取回配对实况视频并播放。
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(PageView)),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump();
+        expect(library.probedLivePhotoIds, <String>[livePhoto.id]);
+        expect(player.playCount, 1);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(player.pauseCount, 1);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     },
   );
 }

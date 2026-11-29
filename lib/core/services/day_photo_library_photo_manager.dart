@@ -177,6 +177,10 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
   @override
   Future<String?> livePhotoVideoSourceOf(DayPhoto photo) async {
     if (photo.isVideo) return null;
+    // iOS / macOS 相册以 PhotoKit Live Photo subtype 区分实况，普通照片直接
+    // 返回 null：调用 `entity.file` 会请求原尺寸重编码甚至从 iCloud 下载，且
+    // 重编码结果本身不保留尾附视频。读取原文件的单文件探测仅用于 Android。
+    if (!AppPlatform.isAndroid && !photo.isLivePhoto) return null;
     final entity = _entities[photo.id] ?? await AssetEntity.fromId(photo.id);
     if (entity == null) return null;
     if (entity.isLivePhoto) {
@@ -185,6 +189,7 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
       if (video != null && await video.exists()) return video.path;
       return null;
     }
+    if (!AppPlatform.isAndroid) return null;
     final file = await entity.file;
     if (file == null || !await file.exists()) return null;
     return LivePhotoService.extractVideo(file.path);
@@ -230,7 +235,7 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
       final targetPath = p.join(targetDir.path, targetName);
       final mime = p.extension(videoFile.path).toLowerCase() == '.mov'
           ? 'video/quicktime'
-          : 'video/mp4';
+          : null;
       final ok = await packMotionPhotoJpegFiles(
         stillJpegPath: stillFile.path,
         videoPath: videoFile.path,

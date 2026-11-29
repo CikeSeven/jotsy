@@ -264,6 +264,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.livePhotoPlaybackFailed), findsOneWidget);
+    expect(player.wasDisposed, isTrue);
     expect(tester.takeException(), isNull);
   });
 

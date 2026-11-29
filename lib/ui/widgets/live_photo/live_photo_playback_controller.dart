@@ -104,7 +104,9 @@ class LivePhotoPlaybackController extends ChangeNotifier
 
   /// 开始播放实况内容。
   ///
-  /// - [holdMode] 为 true（长按）：松手（[endHoldPlay]）时立刻停止并回到静态图；
+  /// - [holdMode] 为 true（长按）：内嵌播放下松手（[endHold]）立刻停止并回到
+  ///   静态图；不支持内嵌播放的桌面端长按识别即触发一次外部播放器打开，松手
+  ///   不中止该次打开；
   /// - [holdMode] 为 false（点按角标）：播完一次后自动回到静态图。
   ///
   /// 返回 false 表示提取、初始化或外部打开失败（供调用方按需给出温和提示）；
@@ -112,19 +114,21 @@ class LivePhotoPlaybackController extends ChangeNotifier
   Future<bool> play({bool holdMode = true}) async {
     if (_disposed) return true;
     final session = ++_sessionId;
-    _holdMode = holdMode;
-    _holding = holdMode;
+    final inline = _canPlayInline;
+    // 桌面端不支持内嵌播放，长按识别触发的是一次性外部打开，不应被松手取消。
+    _holdMode = inline && holdMode;
+    _holding = _holdMode;
     _sawPlaybackStart = false;
 
-    if (_active != null && !identical(_active, this)) {
-      unawaited(_active!.stop(releasePlayer: false));
-    }
+    final previous = _active;
     _active = this;
-    unawaited(DiaryVideoPlayerController.pauseActive());
-    unawaited(DiaryVideoPlayerController.releaseInlineLease());
 
     // 不支持内嵌视频播放的桌面端（Linux / Windows）：提取后交给系统播放器。
-    if (!_canPlayInline) {
+    if (!inline) {
+      if (previous != null && !identical(previous, this)) {
+        unawaited(previous.stop(releasePlayer: false));
+      }
+      unawaited(DiaryVideoPlayerController.pauseActive());
       _setPhase(LivePhotoPlaybackPhase.preparing);
       try {
         final path = await resolveVideoPath();
@@ -140,8 +144,21 @@ class LivePhotoPlaybackController extends ChangeNotifier
         }
         return false;
       } finally {
-        if (identical(_active, this)) _active = null;
+        if (identical(_active, this) && session == _sessionId) _active = null;
       }
+    }
+
+    _setPhase(LivePhotoPlaybackPhase.preparing);
+    // 等待前一个实况播放器及正文视频租约彻底释放原生解码器后再新建或启动
+    // 实况播放器，避免 Android MediaCodec 硬件槽位冲突。
+    if (previous != null && !identical(previous, this)) {
+      await previous.stop(releasePlayer: true);
+    }
+    await DiaryVideoPlayerController.pauseActive();
+    await DiaryVideoPlayerController.releaseInlineLease();
+    if (_isCancelled(session)) {
+      _resetIfCurrent(session);
+      return true;
     }
 
     // 已持有就绪的播放器时立刻复播，零初始化延迟。
@@ -152,10 +169,11 @@ class LivePhotoPlaybackController extends ChangeNotifier
       return _startExisting(existing, session);
     }
 
-    _setPhase(LivePhotoPlaybackPhase.preparing);
+    VideoPlayerController? created;
+    VideoPlayerController? attached;
     try {
       final path = await resolveVideoPath();
-      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
+      if (_isCancelled(session)) {
         _resetIfCurrent(session);
         return true;
       }
@@ -163,57 +181,105 @@ class LivePhotoPlaybackController extends ChangeNotifier
         _resetIfCurrent(session);
         return false;
       }
-      final vc = _createController(path);
-      await vc.initialize();
-      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
-        unawaited(vc.dispose());
+      // 提取期间若已有失效旧实例或新的正文视频租约，新建播放器前先等它们释放。
+      if (_controller != null) {
+        await _detachController(disposeController: true);
+      }
+      await DiaryVideoPlayerController.releaseInlineLease();
+      if (_isCancelled(session)) {
         _resetIfCurrent(session);
         return true;
       }
-      await vc.setLooping(false);
-      await vc.setVolume(_muted ? 0.0 : 1.0);
-      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
-        unawaited(vc.dispose());
+      created = _createController(path);
+      await created.initialize();
+      if (_isCancelled(session)) {
+        await _disposeSafely(created);
+        created = null;
         _resetIfCurrent(session);
         return true;
       }
-      _detachController(disposeController: true);
-      _controller = vc;
+      await created.setLooping(false);
+      await created.setVolume(_muted ? 0.0 : 1.0);
+      if (_isCancelled(session)) {
+        await _disposeSafely(created);
+        created = null;
+        _resetIfCurrent(session);
+        return true;
+      }
+      final ready = created;
+      created = null;
+      attached = ready;
+      _controller = ready;
       _loadedVideoPath = path;
-      vc.addListener(_onPlayerValueChanged);
+      ready.addListener(_onPlayerValueChanged);
       _setPhase(LivePhotoPlaybackPhase.playing);
-      await vc.play();
+      await ready.play();
+      if (_isCancelled(session)) {
+        if (identical(_controller, ready) && ready.value.isPlaying) {
+          try {
+            await ready.pause();
+          } catch (_) {}
+        }
+        _resetIfCurrent(session);
+        return true;
+      }
       return true;
     } catch (error) {
       debugPrint('Live photo playback failed: $error');
+      if (created != null) {
+        await _disposeSafely(created);
+      } else if (attached != null && identical(_controller, attached)) {
+        await _detachController(disposeController: true);
+      }
       _resetIfCurrent(session);
       return false;
     }
+  }
+
+  bool _isCancelled(int session) =>
+      _disposed || session != _sessionId || (_holdMode && !_holding);
+
+  static Future<void> _disposeSafely(VideoPlayerController vc) {
+    return vc.dispose().catchError((Object error) {
+      debugPrint('Live photo player disposal failed: $error');
+    });
   }
 
   Future<bool> _startExisting(VideoPlayerController vc, int session) async {
     try {
       await vc.setVolume(_muted ? 0.0 : 1.0);
       await vc.seekTo(Duration.zero);
-      if (_disposed || session != _sessionId || (_holdMode && !_holding)) {
+      if (_isCancelled(session)) {
         _resetIfCurrent(session);
         return true;
       }
       _setPhase(LivePhotoPlaybackPhase.playing);
       await vc.play();
+      if (_isCancelled(session)) {
+        if (identical(_controller, vc) && vc.value.isPlaying) {
+          try {
+            await vc.pause();
+          } catch (_) {}
+        }
+        _resetIfCurrent(session);
+        return true;
+      }
       return true;
     } catch (error) {
       debugPrint('Live photo replay failed: $error');
-      _detachController(disposeController: true);
+      if (identical(_controller, vc)) {
+        await _detachController(disposeController: true);
+      }
       _resetIfCurrent(session);
       return false;
     }
   }
 
-  /// 长按松手或手势取消时调用：在长按模式下立即停止并淡回静态图。
+  /// 长按松手或手势取消时调用：内嵌长按模式下立即停止并淡回静态图；
+  /// 桌面端外部播放器打开一旦触发不受松手影响。
   void endHold() {
     _holding = false;
-    if (_holdMode && _phase != LivePhotoPlaybackPhase.idle) {
+    if (_canPlayInline && _holdMode && _phase != LivePhotoPlaybackPhase.idle) {
       unawaited(stop(releasePlayer: false));
     }
   }
@@ -225,7 +291,7 @@ class LivePhotoPlaybackController extends ChangeNotifier
     _sawPlaybackStart = false;
     if (identical(_active, this)) _active = null;
     if (releasePlayer) {
-      _detachController(disposeController: true);
+      await _detachController(disposeController: true);
     } else {
       final vc = _controller;
       if (vc != null && vc.value.isInitialized && vc.value.isPlaying) {
@@ -307,19 +373,14 @@ class LivePhotoPlaybackController extends ChangeNotifier
     notifyListeners();
   }
 
-  void _detachController({required bool disposeController}) {
+  Future<void> _detachController({required bool disposeController}) {
     final vc = _controller;
-    if (vc == null) return;
+    if (vc == null) return Future<void>.value();
     vc.removeListener(_onPlayerValueChanged);
     _controller = null;
     _loadedVideoPath = null;
-    if (disposeController) {
-      unawaited(
-        vc.dispose().catchError((Object error) {
-          debugPrint('Live photo player disposal failed: $error');
-        }),
-      );
-    }
+    if (!disposeController) return Future<void>.value();
+    return _disposeSafely(vc);
   }
 
   @override
@@ -336,7 +397,7 @@ class LivePhotoPlaybackController extends ChangeNotifier
     _sessionId++;
     if (identical(_active, this)) _active = null;
     WidgetsBinding.instance.removeObserver(this);
-    _detachController(disposeController: true);
+    unawaited(_detachController(disposeController: true));
     super.dispose();
   }
 }

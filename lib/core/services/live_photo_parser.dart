@@ -126,7 +126,32 @@ LivePhotoMetadata? parseLivePhotoBytes(Uint8List bytes) {
   return _parseReader(_MemorySliceReader(bytes));
 }
 
-/// 校验一段视频文件头字节是否为合法的 MP4 / QuickTime 容器，并返回其 MIME。
+/// 经典无 `ftyp` QuickTime（`.mov`）容器允许出现在首位的顶层 atom 类型。
+const Set<String> _quickTimeLeadingAtoms = <String>{
+  'moov',
+  'mdat',
+  'wide',
+  'free',
+  'skip',
+  'pnot',
+  'PICT',
+  'uuid',
+};
+
+const Set<String> _quickTimeTopLevelAtoms = <String>{
+  ..._quickTimeLeadingAtoms,
+  'ftyp',
+  'meta',
+  'udta',
+  'junk',
+  'pdin',
+  'moof',
+  'mfra',
+  'styp',
+  'sidx',
+};
+
+/// 校验一段视频文件头字节是否为合法的带 `ftyp` 的 MP4 / QuickTime 容器，并返回其 MIME。
 String? validateLivePhotoVideoHeaderBytes(
   Uint8List head,
   int totalVideoLength,
@@ -152,6 +177,40 @@ String? validateLivePhotoVideoHeaderBytes(
   }
   if (!isVideo) return null;
   return major == 'qt  ' ? 'video/quicktime' : 'video/mp4';
+}
+
+/// 校验整段内存字节是否为合法实况视频（支持带 `ftyp` 的 MP4 / MOV 及不以
+/// `ftyp` 开头的经典 QuickTime MOV 顶层 atom 链）。
+String? validateLivePhotoVideoBytes(Uint8List bytes) {
+  if (bytes.length < 16) return null;
+  return _validateVideoAt(_MemorySliceReader(bytes), 0, bytes.length);
+}
+
+/// 校验本地文件 [path] 的 `[offset, offset + length)` 区间是否为合法实况视频
+/// （[offset] 为 0、[length] 为 null 时校验整份文件）。
+String? validateLivePhotoVideoFileSync(
+  String path, {
+  int offset = 0,
+  int? length,
+}) {
+  RandomAccessFile? file;
+  try {
+    final target = File(path);
+    if (!target.existsSync()) return null;
+    file = target.openSync();
+    final fileLength = file.lengthSync();
+    final span = length ?? (fileLength - offset);
+    if (offset < 0 || span < 16 || offset + span > fileLength) return null;
+    return _validateVideoAt(_FileSliceReader(file, fileLength), offset, span);
+  } on FileSystemException {
+    return null;
+  } finally {
+    try {
+      file?.closeSync();
+    } on FileSystemException {
+      // 忽略关闭失败。
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -298,7 +357,7 @@ LivePhotoMetadata? _parseXmpMetadata(
       _findXmpValue(doc, 'MicroVideoOffset') ?? '',
     );
     if (offsetFromEnd != null &&
-        offsetFromEnd >= 32 &&
+        offsetFromEnd >= 16 &&
         offsetFromEnd < reader.length) {
       final pts = int.tryParse(
         _findXmpValue(doc, 'MicroVideoPresentationTimestampUs') ?? '',
@@ -375,7 +434,7 @@ LivePhotoMetadata? _resolveDirectoryVideo(
   final videoIndex = items.indexWhere((item) => item.isVideo);
   if (videoIndex < 0) return null;
   final videoItem = items[videoIndex];
-  if (videoItem.length < 32 || videoItem.length >= reader.length) return null;
+  if (videoItem.length < 16 || videoItem.length >= reader.length) return null;
 
   final candidates = <int>[];
   void addCandidate(int offset) {
@@ -477,7 +536,7 @@ LivePhotoMetadata? _parseHuaweiLiveTrailer(_SliceReader reader) {
   final match = RegExp(r'LIVE_(\d+)').firstMatch(text);
   if (match == null) return null;
   final value = int.tryParse(match.group(1) ?? '');
-  if (value == null || value < 32 || value >= reader.length) return null;
+  if (value == null || value < 16 || value >= reader.length) return null;
 
   final trailerStart = reader.length - tailSize + match.start;
   final candidates = <(int, int)>[
@@ -486,7 +545,7 @@ LivePhotoMetadata? _parseHuaweiLiveTrailer(_SliceReader reader) {
     (reader.length - value, value),
   ];
   for (final (offset, length) in candidates) {
-    if (offset <= 0 || length < 32 || offset + length > reader.length) continue;
+    if (offset <= 0 || length < 16 || offset + length > reader.length) continue;
     final mime = _validateVideoAt(reader, offset, length);
     if (mime != null) {
       return LivePhotoMetadata(
@@ -516,7 +575,7 @@ LivePhotoMetadata? _parseHeifMotionPhoto(_SliceReader reader) {
     } else if (boxSize == 0) {
       boxSize = reader.length - offset;
     }
-    if (boxSize < headerLength || offset + boxSize > reader.length) break;
+    if (boxSize < headerLength || boxSize > reader.length - offset) break;
 
     if (boxType == 'mpvd') {
       final payloadOffset = offset + headerLength;
@@ -546,13 +605,57 @@ LivePhotoMetadata? _parseHeifMotionPhoto(_SliceReader reader) {
 }
 
 String? _validateVideoAt(_SliceReader reader, int offset, int length) {
-  if (offset <= 0 || length < 32 || offset + length > reader.length) {
+  if (offset < 0 || length < 16 || offset + length > reader.length) {
     return null;
   }
-  return validateLivePhotoVideoHeaderBytes(
-    reader.readAt(offset, math.min(64, length)),
-    length,
-  );
+  final head = reader.readAt(offset, math.min(64, length));
+  final ftypMime = validateLivePhotoVideoHeaderBytes(head, length);
+  if (ftypMime != null) return ftypMime;
+  return _validateHeaderlessQuickTime(reader, offset, length);
+}
+
+/// 校验不带 `ftyp` 头的经典 QuickTime `.mov` 容器：
+/// 仅跳过顶层 atom 头，要求所有顶层 atom 严丝合缝铺满 `[offset, offset + length)`、
+/// 类型均属于合法 QuickTime 顶层 atom，且至少包含影片头 `moov`（防随机字节误判）。
+String? _validateHeaderlessQuickTime(
+  _SliceReader reader,
+  int offset,
+  int length,
+) {
+  final first = reader.readAt(offset, 8);
+  if (first.length < 8) return null;
+  final firstType = String.fromCharCodes(first, 4, 8);
+  if (!_quickTimeLeadingAtoms.contains(firstType)) return null;
+
+  final end = offset + length;
+  var cursor = offset;
+  var atomsVisited = 0;
+  var sawMoov = false;
+  while (cursor < end && atomsVisited < 512) {
+    atomsVisited++;
+    if (cursor + 8 > end) return null;
+    final header = reader.readAt(cursor, math.min(16, end - cursor));
+    if (header.length < 8) return null;
+    var boxSize = _u32be(header, 0);
+    final boxType = String.fromCharCodes(header, 4, 8);
+    if (!_quickTimeTopLevelAtoms.contains(boxType)) return null;
+    var headerLength = 8;
+    if (boxSize == 1) {
+      if (header.length < 16) return null;
+      boxSize = _u64be(header, 8);
+      headerLength = 16;
+    } else if (boxSize == 0) {
+      boxSize = end - cursor;
+    }
+    if (boxSize < headerLength || boxSize > end - cursor) return null;
+    // `moov` 必须携带至少一个子 atom（≥ 8 字节载荷），排除空壳伪造。
+    if (boxType == 'moov') {
+      if (boxSize - headerLength < 8) return null;
+      sawMoov = true;
+    }
+    cursor += boxSize;
+  }
+  return sawMoov && cursor == end ? 'video/quicktime' : null;
 }
 
 String? _findXmpValue(XmlDocument doc, String localName) {

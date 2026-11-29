@@ -20,7 +20,7 @@ Future<bool> packMotionPhotoJpegFiles({
   required String stillJpegPath,
   required String videoPath,
   required String targetPath,
-  String videoMimeType = 'video/mp4',
+  String? videoMimeType,
   int? presentationTimestampUs,
 }) async {
   final stillFile = File(stillJpegPath);
@@ -28,7 +28,7 @@ Future<bool> packMotionPhotoJpegFiles({
   if (!await stillFile.exists() || !await videoFile.exists()) return false;
   final videoLength = await videoFile.length();
   final stillLength = await stillFile.length();
-  if (videoLength < 32 || stillLength < 4) return false;
+  if (videoLength < 16 || stillLength < 4) return false;
 
   final stillHead = await _readFileSlice(
     stillFile,
@@ -38,17 +38,10 @@ Future<bool> packMotionPhotoJpegFiles({
   if (stillHead.length < 2 || stillHead[0] != 0xFF || stillHead[1] != 0xD8) {
     return false;
   }
-  final videoHead = await _readFileSlice(
-    videoFile,
-    0,
-    math.min(videoLength, 64),
-  );
-  final detectedMime = validateLivePhotoVideoHeaderBytes(
-    videoHead,
-    videoLength,
-  );
+  final detectedMime = validateLivePhotoVideoFileSync(videoPath);
   if (detectedMime == null) return false;
-  final effectiveMime = videoMimeType.startsWith('video/')
+  final effectiveMime =
+      videoMimeType != null && videoMimeType.startsWith('video/')
       ? videoMimeType
       : detectedMime;
 
@@ -80,7 +73,7 @@ Future<bool> packMotionPhotoJpegFromSlice({
   final containerLength = await container.length();
   if (stillLength < 4 ||
       metadata.videoOffset <= 0 ||
-      metadata.videoLength < 32 ||
+      metadata.videoLength < 16 ||
       metadata.videoOffset + metadata.videoLength > containerLength) {
     return false;
   }
@@ -93,14 +86,10 @@ Future<bool> packMotionPhotoJpegFromSlice({
   if (stillHead.length < 2 || stillHead[0] != 0xFF || stillHead[1] != 0xD8) {
     return false;
   }
-  final videoHead = await _readFileSlice(
-    container,
-    metadata.videoOffset,
-    math.min(metadata.videoLength, 64),
-  );
-  final detectedMime = validateLivePhotoVideoHeaderBytes(
-    videoHead,
-    metadata.videoLength,
+  final detectedMime = validateLivePhotoVideoFileSync(
+    videoContainerPath,
+    offset: metadata.videoOffset,
+    length: metadata.videoLength,
   );
   if (detectedMime == null) return false;
   final effectiveMime = metadata.mimeType.startsWith('video/')
@@ -132,7 +121,7 @@ Future<bool> packMotionPhotoJpegFromSlice({
 Uint8List? packMotionPhotoJpegBytes({
   required Uint8List stillJpegBytes,
   required Uint8List videoBytes,
-  String videoMimeType = 'video/mp4',
+  String? videoMimeType,
   int? presentationTimestampUs,
 }) {
   if (stillJpegBytes.length < 4 ||
@@ -140,12 +129,10 @@ Uint8List? packMotionPhotoJpegBytes({
       stillJpegBytes[1] != 0xD8) {
     return null;
   }
-  final detectedMime = validateLivePhotoVideoHeaderBytes(
-    videoBytes,
-    videoBytes.length,
-  );
+  final detectedMime = validateLivePhotoVideoBytes(videoBytes);
   if (detectedMime == null) return null;
-  final effectiveMime = videoMimeType.startsWith('video/')
+  final effectiveMime =
+      videoMimeType != null && videoMimeType.startsWith('video/')
       ? videoMimeType
       : detectedMime;
   final xmpSegment = _buildMotionPhotoXmpApp1Segment(
@@ -171,7 +158,7 @@ Future<bool> extractLivePhotoVideoToFile({
   if (!await source.exists()) return false;
   final fileLength = await source.length();
   if (metadata.videoOffset <= 0 ||
-      metadata.videoLength < 32 ||
+      metadata.videoLength < 16 ||
       metadata.videoOffset + metadata.videoLength > fileLength) {
     return false;
   }

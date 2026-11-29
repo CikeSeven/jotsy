@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
@@ -340,6 +341,7 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
         onZoomChanged: _handleZoomChanged,
       );
     }
+    final canProbeLive = AppPlatform.isAndroid || photo.isLivePhoto;
     return DiaryDayPhotoPreviewImage(
       key: ValueKey<String>(photo.id),
       image: controller.previewOf(
@@ -349,8 +351,9 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
       hero: index == widget.initialIndex ? widget.initialHero : null,
       active: index == _activeIndex,
       isLivePhotoHint: photo.isLivePhoto,
-      loadLiveVideoSource: () =>
-          controller.library.livePhotoVideoSourceOf(photo),
+      loadLiveVideoSource: canProbeLive
+          ? () => controller.library.livePhotoVideoSourceOf(photo)
+          : null,
       onLiveControllerChanged: (live) => _handlePageLiveController(index, live),
       onLiveControllerDisposed: (live) =>
           _handlePageLiveControllerDisposed(index, live),

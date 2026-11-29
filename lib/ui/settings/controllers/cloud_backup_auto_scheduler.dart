@@ -29,17 +29,48 @@ class CloudBackupAutoScheduler with WidgetsBindingObserver {
   Timer? _timer;
   Timer? _periodic;
   bool _started = false;
-  bool _running = false;
+  bool _disposed = false;
+  Future<void>? _activeRound;
+
+  /// 进程内仍活跃的自动备份调度器实例与正在执行的整轮自动备份。
+  static final Set<CloudBackupAutoScheduler> _instances =
+      <CloudBackupAutoScheduler>{};
+  static final Set<Future<void>> _activeRounds = <Future<void>>{};
+
+  /// 当前调度器是否已停止（不再调度新一轮）。
+  bool get isDisposed => _disposed;
+
+  /// 停止进程内所有调度器的新一轮调度（不中断已开始的单次目标备份）。
+  static void stopAll() {
+    for (final scheduler in _instances.toList(growable: false)) {
+      scheduler.dispose();
+    }
+  }
+
+  /// 停止新一轮自动备份调度，并等待进程内所有已启动的整轮自动备份结束。
+  ///
+  /// 桌面端迁移数据位置前调用：既覆盖 `cloudBackupServiceProvider` 尚未初始化
+  /// 完成的窗口，也覆盖多目标顺序执行循环，确保目录切换后不再写入旧目录状态。
+  static Future<void> stopAllAndWaitForIdle() async {
+    stopAll();
+    while (_activeRounds.isNotEmpty) {
+      await Future.wait<void>(_activeRounds.toList(growable: false));
+    }
+  }
 
   void start() {
-    if (_started) return;
+    if (_started || _disposed) return;
     _started = true;
+    _instances.add(this);
     WidgetsBinding.instance.addObserver(this);
     _schedule(launchDelay);
     _startPeriodic();
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _instances.remove(this);
     _timer?.cancel();
     _periodic?.cancel();
     _timer = null;
@@ -49,6 +80,7 @@ class CloudBackupAutoScheduler with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_disposed) return;
     switch (state) {
       case AppLifecycleState.paused || AppLifecycleState.hidden:
         _periodic?.cancel();
@@ -65,12 +97,18 @@ class CloudBackupAutoScheduler with WidgetsBindingObserver {
     }
   }
 
+  /// 立即触发一轮自动备份（供测试确定性驱动）。
+  @visibleForTesting
+  void triggerNow() => _trigger();
+
   void _startPeriodic() {
+    if (_disposed) return;
     _periodic?.cancel();
     _periodic = Timer.periodic(foregroundInterval, (_) => _trigger());
   }
 
   void _schedule(Duration delay) {
+    if (_disposed) return;
     _timer?.cancel();
     _timer = Timer(delay, () {
       _timer = null;
@@ -79,18 +117,35 @@ class CloudBackupAutoScheduler with WidgetsBindingObserver {
   }
 
   void _trigger() {
-    if (_running) return;
-    _running = true;
-    unawaited(_run().whenComplete(() => _running = false));
+    if (_disposed || _activeRound != null) return;
+    final Future<void> round = _run().then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _activeRound = round;
+    _activeRounds.add(round);
+    unawaited(
+      round.whenComplete(() {
+        if (identical(_activeRound, round)) _activeRound = null;
+        _activeRounds.remove(round);
+      }),
+    );
   }
 }
 
 /// 一轮自动备份：逐个位置调用 `runAutoBackup`（不该备份的直接跳过，不联网）。
 /// 任何错误都只吞掉——自动备份不能影响应用的其他部分。
-Future<void> runCloudAutoBackups(WidgetRef ref) async {
+///
+/// [shouldContinue] 返回 false（例如迁移数据位置前已停掉调度器）时不再启动
+/// 尚未开始的后续目标；已经开始的目标由本轮等待完成。
+Future<void> runCloudAutoBackups(
+  WidgetRef ref, {
+  bool Function()? shouldContinue,
+}) async {
   try {
     final service = await ref.read(cloudBackupServiceProvider.future);
     for (final target in service.targets.targets) {
+      if (shouldContinue != null && !shouldContinue()) break;
       if (!target.options.autoBackup) continue;
       await service.runAutoBackup(target.id);
     }

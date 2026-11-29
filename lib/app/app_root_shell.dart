@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../core/services/app_data_directory.dart';
@@ -58,12 +59,32 @@ class AppRootShell extends StatefulWidget {
     super.key,
     this.launchBrandMark = false,
     this.launchSeedColor,
+    @visibleForTesting this.bootstrapper,
+    @visibleForTesting this.providerOverridesBuilder,
+    @visibleForTesting this.appBuilder,
   });
 
   final bool launchBrandMark;
 
   /// 系统闪屏所用档位的代表种子色，只交给首个容器（见 [NodeDiaryApp.launchSeedColor]）。
   final Color? launchSeedColor;
+
+  /// 测试注入启动引导器（指向临时目录，不触碰宿主应用支持目录）。
+  @visibleForTesting
+  final AppDataLocationBootstrapper? bootstrapper;
+
+  /// 测试按容器代次注入额外 provider 覆盖（每次迁移重建递增 [epoch]）。
+  @visibleForTesting
+  final List<Override> Function(int epoch)? providerOverridesBuilder;
+
+  /// 测试替换根内容组件（默认渲染 [NodeDiaryApp]）。
+  @visibleForTesting
+  final Widget Function(
+    BuildContext context,
+    int epoch,
+    String Function(AppLocalizations l10n)? initialStartupNoticeBuilder,
+  )?
+  appBuilder;
 
   @override
   State<AppRootShell> createState() => _AppRootShellState();
@@ -72,8 +93,8 @@ class AppRootShell extends StatefulWidget {
 class _AppRootShellState extends State<AppRootShell>
     with WidgetsBindingObserver
     implements AppDataRelocationHost {
-  final AppDataLocationBootstrapper _bootstrapper =
-      AppDataLocationBootstrapper();
+  late final AppDataLocationBootstrapper _bootstrapper =
+      widget.bootstrapper ?? AppDataLocationBootstrapper();
 
   int _epoch = 0;
   bool _ready = !AppPlatform.supportsCustomDataDirectory;
@@ -250,14 +271,25 @@ class _AppRootShellState extends State<AppRootShell>
     }
 
     final noticeBuilder = _pendingNoticeBuilder;
+    final extraOverrides =
+        widget.providerOverridesBuilder?.call(_epoch) ?? const <Override>[];
+    final appBuilder = widget.appBuilder;
     return ProviderScope(
       key: ValueKey<int>(_epoch),
-      overrides: [appDataRelocationHostProvider.overrideWithValue(this)],
-      child: NodeDiaryApp(
-        launchBrandMark: _epoch == 0 && widget.launchBrandMark,
-        launchSeedColor: _epoch == 0 ? widget.launchSeedColor : null,
-        initialStartupNoticeBuilder: noticeBuilder,
-      ),
+      overrides: <Override>[
+        appDataRelocationHostProvider.overrideWithValue(this),
+        ...extraOverrides,
+      ],
+      child: appBuilder != null
+          ? Builder(
+              builder: (BuildContext context) =>
+                  appBuilder(context, _epoch, noticeBuilder),
+            )
+          : NodeDiaryApp(
+              launchBrandMark: _epoch == 0 && widget.launchBrandMark,
+              launchSeedColor: _epoch == 0 ? widget.launchSeedColor : null,
+              initialStartupNoticeBuilder: noticeBuilder,
+            ),
     );
   }
 }

@@ -322,4 +322,31 @@ void main() {
     expect(c.qrTicket.value, isNull);
     expect(a.service.qrTicket.value, isNull);
   });
+
+  test('启动途中 dispose 等待启动收尾并幂等复用同一次关闭 Future', () async {
+    final engine = Completer<LanSyncService>();
+    final c = wrap(() => engine.future);
+
+    var firstDone = false;
+    var secondDone = false;
+    final d1 = c.dispose().then((_) => firstDone = true);
+    final d2 = c.dispose().then((_) => secondDone = true);
+    expect(identical(c.dispose(), c.dispose()), isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(firstDone, isFalse);
+    expect(secondDone, isFalse);
+
+    final a = await device('alpha');
+    engine.complete(a.service);
+    await Future.wait<void>(<Future<void>>[d1, d2]);
+
+    expect(firstDone, isTrue);
+    expect(secondDone, isTrue);
+    expect(await c.ready, isFalse);
+    expect(
+      DataArchiveService.replacedAllListeners,
+      isNot(contains(a.service.noteDataReplacedByRestore)),
+    );
+  });
 }

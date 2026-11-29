@@ -43,3 +43,4 @@
 - 必须：解析优先级严格为“用户显式配置（`data_location.json`）> 默认目录已存在 `node_diary.sqlite` 兼容保护 > 可执行文件旁 `jotsy_data_location.json` 预设/便携配置 > 系统默认目录”；不得覆盖已存在的默认目录老库。
 - 必须：目标目录不可选在应用安装目录及其 `data/` 运行时子目录内（与 Windows 安装包 `[InstallDelete]` 互斥），也不得与当前目录相同或互为嵌套父子目录。
 - 必须：跨卷/跨目录迁移采用“预检可写 → 整库拷贝与逐文件流式校验 → 无 `updatedAt`/`editedAt` 副作用地重绑 SQLite 与草稿绝对媒体路径 → 原子写入 `.jotsy_data_root.json` 与 `data_location.json` → 校验失败回滚目标”的四段事务；待迁移或未完成迁移通过 `AppDataLocationBootstrapper` 在启动时兜底完成并清缓存重载作用域。
+- 禁止：在旧 `ProviderScope` 卸载前关闭活动 `AppDatabase` 或销毁共享控制器（Riverpod 3 会按 `TickerMode` 暂停被遮挡路由的 Drift 流订阅，提前 `db.close()` 会与 `QueryStream.close()` 永久死锁）；迁移前须先停止自动备份新轮调度并经 `AppDatabase.deferProviderDisposeClose()` 接管关库时机，待旧容器卸载且局域网同步、媒体回收、已启动的整轮网盘备份与归档队列全部排空后再执行 WAL checkpoint 与 `AppDatabase.close()`。

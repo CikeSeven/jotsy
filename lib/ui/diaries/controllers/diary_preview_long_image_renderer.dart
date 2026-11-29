@@ -11,7 +11,6 @@ import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../widgets/long_image/offscreen_long_image_capture.dart';
 import '../../widgets/long_image/tiled_boundary_capture.dart';
 import '../models/diary_preview_style/diary_preview_behavior.dart';
-import '../models/diary_preview_style/diary_preview_style.dart';
 import '../viewmodels/diary_preview_resolved_style.dart';
 import '../viewmodels/diary_preview_view_data.dart';
 import '../widgets/diary_preview/diary_preview_content.dart';
@@ -82,11 +81,17 @@ Future<Uint8List> renderDiaryPreviewLongImage(
   await prewarmDiaryLongImageMedia(
     document: clonedDocument,
     coverSource: coverSource,
-    foldLongImages:
-        snapshot.behavior.longImageMode == DiaryPreviewLongImageMode.fold,
     videoPosters: videoPosters,
   );
+  final linkSubscriptions = await prewarmDiaryLongImageLinks(
+    container: container,
+    document: clonedDocument,
+    timeout: mediaTimeout,
+  );
   if (!context.mounted) {
+    for (final subscription in linkSubscriptions) {
+      subscription.close();
+    }
     throw StateError('Preview context unmounted before long image capture');
   }
 
@@ -140,6 +145,9 @@ Future<Uint8List> renderDiaryPreviewLongImage(
       ),
     );
   } finally {
+    for (final subscription in linkSubscriptions) {
+      subscription.close();
+    }
     editorController.dispose();
   }
 }

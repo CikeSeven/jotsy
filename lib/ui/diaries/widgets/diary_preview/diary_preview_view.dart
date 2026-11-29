@@ -529,6 +529,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final longImageBackground = diaryPreviewLongImageBackground(
       context,
       resolved,
+      embedded: widget.host != null,
     );
     final controller = _controller;
     if (controller != null) {
@@ -553,13 +554,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final actions = DiaryPreviewActions(
       onEdit: _openEditor,
       onEditAt: (Position caret) => unawaited(_openEditor(caret: caret)),
-      onShare: () => openDiaryPreviewShare(
-        context,
-        ref,
-        export: _export,
-        detail: detail,
-        background: longImageBackground,
-      ),
+      onShare: () =>
+          openDiaryPreviewShare(context, ref, export: _export, detail: detail),
       moreItems: diaryPreviewMoreItems(
         context,
         ref,

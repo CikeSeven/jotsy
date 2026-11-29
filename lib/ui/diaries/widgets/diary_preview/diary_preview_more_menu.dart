@@ -274,7 +274,6 @@ Future<void> openDiaryPreviewShare(
   WidgetRef ref, {
   required DiaryPreviewExportController export,
   required DiaryWithTags detail,
-  Color? background,
 }) async {
   final service = await ref.read(settingsServiceProvider.future);
   if (!context.mounted) {

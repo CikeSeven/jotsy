@@ -155,15 +155,38 @@ Future<Uint8List> captureOffscreenLongImage({
   }
 }
 
-/// 安排并等待下一帧绘制完成（在 idle 态主动调 `scheduleFrame`，避免无人标脏时
-/// `endOfFrame` 干等）。
+/// 安排并等待下一帧绘制完成。直接调 `ensureVisualUpdate`，在任意调度相位
+/// （含非 idle 相位且尚未标脏时）都能保证下一帧如期触发，避免 `endOfFrame` 干等。
 Future<void> _nextFrame() async {
-  final binding = SchedulerBinding.instance;
-  if (binding.schedulerPhase == SchedulerPhase.idle &&
-      !binding.hasScheduledFrame) {
-    binding.scheduleFrame();
-  }
+  SchedulerBinding.instance.ensureVisualUpdate();
   await WidgetsBinding.instance.endOfFrame;
+}
+
+/// 捕获根子树中是否存在尚未重建的脏 [Element]（例如帧后回调里调用 `setState`
+/// 的 `LongImageScrollRange`、矢量图解码完成后的 `VectorGraphic` 等）。
+///
+/// 宿主 `ActionLoadingOverlay` 的加载动画会让 `SchedulerBinding.hasScheduledFrame`
+/// 持续为 true，不能据此判停；而 `RenderObject.debugNeedsLayout/Paint` 在
+/// release 模式下恒为 false，因此必须直接检查捕获子树自身的 `Element.dirty`。
+bool _hasDirtyElement(BuildContext rootContext) {
+  final root = rootContext as Element;
+  if (root.dirty) {
+    return true;
+  }
+  var found = false;
+  void visit(Element element) {
+    if (found) {
+      return;
+    }
+    if (element.dirty) {
+      found = true;
+      return;
+    }
+    element.visitChildren(visit);
+  }
+
+  root.visitChildren(visit);
+  return found;
 }
 
 /// 预布局收敛：等待离屏树完成首次完整布局（含 `DiaryInlinePageBuilder` 帧后
@@ -190,6 +213,7 @@ Future<RenderTiledCaptureBoundary> _waitForStableLayout(
       throw StateError('Offscreen capture boundary unmounted during layout');
     }
     final waitedMedia = await settler.settle(ctx, timeout: timeout);
+    final hasDirty = ctx.mounted && _hasDirtyElement(ctx);
     final size = renderObject.size;
     final sameSize =
         previousSize != null &&
@@ -198,6 +222,7 @@ Future<RenderTiledCaptureBoundary> _waitForStableLayout(
     previousSize = size;
     if (!waitedTasks &&
         !waitedMedia &&
+        !hasDirty &&
         !renderObject.debugNeedsLayout &&
         !renderObject.debugNeedsPaint &&
         sameSize &&
@@ -221,15 +246,15 @@ Future<RenderTiledCaptureBoundary> _waitForStableLayout(
   return renderObject;
 }
 
-/// 单带收敛：等待当前带内所有新激活的异步任务、SVG 与图片全部解码并绘制进
-/// `OffsetLayer`。
+/// 单带收敛：等待当前带内所有新激活的异步任务、帧后回调重建、SVG 与图片全部
+/// 解码并绘制进 `OffsetLayer`。
 Future<void> _settleBand(
   LongImageCaptureController controller, {
   required RenderTiledCaptureBoundary boundary,
   required LongImageMediaSettler settler,
   required Duration timeout,
 }) async {
-  for (var round = 0; round < 10; round++) {
+  for (var round = 0; round < 12; round++) {
     await _nextFrame();
     if (!boundary.attached) {
       return;
@@ -240,8 +265,10 @@ Future<void> _settleBand(
       return;
     }
     final waitedMedia = await settler.settle(ctx, timeout: timeout);
+    final hasDirty = ctx.mounted && _hasDirtyElement(ctx);
     if (!waitedTasks &&
         !waitedMedia &&
+        !hasDirty &&
         !boundary.debugNeedsLayout &&
         !boundary.debugNeedsPaint) {
       return;

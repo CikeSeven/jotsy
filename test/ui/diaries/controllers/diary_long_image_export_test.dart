@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:node_diary/app/theme/theme.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
+import 'package:node_diary/core/database/diary_blocks/diary_link_target.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/desktop_save_service.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
@@ -27,10 +29,19 @@ import 'package:node_diary/ui/diaries/controllers/diary_toggle_state.dart';
 import 'package:node_diary/ui/diaries/models/diary_mood_palette.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_behavior.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
+import 'package:node_diary/ui/diaries/providers/diary_detail_provider.dart';
+import 'package:node_diary/ui/diaries/providers/diary_link_providers.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_view_data.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_header.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_host.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_surface.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_view.dart';
+import 'package:node_diary/ui/notebooks/providers/notebook_providers.dart';
 import 'package:node_diary/ui/notebooks/viewmodels/notebook_view.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,6 +89,33 @@ File _writeTallTwoTonePng(Directory dir, String name, int w, int h) {
   file.writeAsBytesSync(img.encodePng(image));
   return file;
 }
+
+/// 生成三段式竖向长图（高 ≥ 宽×3）：上段深红、中段翠绿、下段宝蓝，便于精确验证
+/// 顶部对齐裁切与多带逐段覆盖。
+File _writeTallThreeZonePng(Directory dir, String name, int w, int h) {
+  final image = img.Image(width: w, height: h);
+  final oneThird = h ~/ 3;
+  final twoThirds = (h * 2) ~/ 3;
+  for (var y = 0; y < h; y++) {
+    final (r, g, b) = y < oneThird
+        ? (225, 30, 40)
+        : y < twoThirds
+        ? (30, 200, 65)
+        : (35, 90, 230);
+    for (var x = 0; x < w; x++) {
+      image.setPixelRgb(x, y, r, g, b);
+    }
+  }
+  final file = File(p.join(dir.path, name));
+  file.writeAsBytesSync(img.encodePng(image));
+  return file;
+}
+
+Map<String, Object?> _linkCardBlock(DiaryLinkTarget target, String title) =>
+    <String, Object?>{
+      'type': kDiaryBlockLinkCard,
+      'data': diaryLinkCardData(target, title),
+    };
 
 DiaryWithTags _diaryDetail({
   required String id,
@@ -157,6 +195,7 @@ Future<({BuildContext context, SettingsService settings})> _pumpHost(
   WidgetTester tester, {
   required Brightness brightness,
   AppBackground? previewBackground,
+  List<dynamic> extraOverrides = const <dynamic>[],
   Size logicalSize = const Size(380, 760),
 }) async {
   tester.view.physicalSize = logicalSize;
@@ -185,6 +224,7 @@ Future<({BuildContext context, SettingsService settings})> _pumpHost(
     ProviderScope(
       overrides: [
         settingsServiceProvider.overrideWith((ref) async => settings),
+        ...extraOverrides.cast(),
       ],
       child: MaterialApp(
         theme: theme,
@@ -639,7 +679,7 @@ void main() {
 
     testWidgets(
       'long multi-paragraph novel text, code block with line numbers, and '
-      'quote render seamlessly at fractional DPR 2.2 across many band cuts',
+      'quote render seamlessly at quantized DPR 2.25 across many band cuts',
       (WidgetTester tester) async {
         final children = <Map<String, Object?>>[
           for (var i = 0; i < 36; i++)
@@ -781,7 +821,6 @@ void main() {
         final doc = diaryEditorDocument(detail.diary.content);
 
         final host = await _pumpHost(tester, brightness: Brightness.light);
-        // 隐藏头图，避免默认 useFirstImage 把折叠块里的首图用作通栏封面。
         final noCoverStyle = DiaryPreviewStyle.defaults.copyWith(
           cover: DiaryPreviewStyle.defaults.cover.copyWith(
             mode: DiaryPreviewCoverMode.hidden,
@@ -898,6 +937,699 @@ void main() {
         await _drive(tester, nullSnapFuture);
         expect(export.busy, isFalse);
         expect(export.showLoading, isFalse);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  });
+
+  group('long image regression fixes (#417 review)', () {
+    testWidgets(
+      'full-mode tall image starting immediately at band 0 paints top band '
+      'without gray blank placeholder',
+      (WidgetTester tester) async {
+        final dir = Directory.systemTemp.createTempSync('diary_band0_tall_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final tall = _writeTallThreeZonePng(dir, 'tall_top.png', 360, 1440);
+
+        final detail = _diaryDetail(
+          id: 'band0-tall',
+          title: '',
+          docJson: _docWithChildren(<Map<String, Object?>>[
+            _imageBlock(tall.path),
+          ]),
+        );
+        final viewData = DiaryPreviewViewData.resolve(detail.diary);
+        final controller = DiaryEditorController(
+          document: diaryEditorDocument(detail.diary.content),
+          selection: af.Selection.single(path: const <int>[0], startOffset: 0),
+          readOnly: true,
+        );
+        addTearDown(controller.dispose);
+
+        final host = await _pumpHost(tester, brightness: Brightness.light);
+        final style = DiaryPreviewStyle.defaults.copyWith(
+          cover: DiaryPreviewStyle.defaults.cover.copyWith(
+            mode: DiaryPreviewCoverMode.hidden,
+          ),
+          title: DiaryPreviewStyle.defaults.title.copyWith(visible: false),
+          meta: DiaryPreviewStyle.defaults.meta.copyWith(
+            position: DiaryPreviewMetaPosition.end,
+          ),
+        );
+        final resolved = DiaryPreviewResolvedStyle.resolve(
+          style: style,
+          appTheme: Theme.of(host.context),
+          appSeed: _appSeed,
+          screenSize: const Size(380, 760),
+          reduceMotion: false,
+          moodPalette: DiaryMoodPalette.defaults,
+        );
+
+        final pngBytes = await _drive(
+          tester,
+          renderDiaryPreviewLongImage(
+            host.context,
+            snapshot: DiaryLongImageSnapshot(
+              detail: detail,
+              viewData: viewData,
+              document: controller.document,
+              resolved: resolved,
+              behavior: DiaryPreviewBehavior.defaults.copyWith(
+                longImageMode: DiaryPreviewLongImageMode.full,
+              ),
+              notebooks: const <NotebookView>[],
+              background: resolved.background,
+              logicalWidth: 380,
+            ),
+            pixelRatio: 1,
+            // 第 0 带仅 240px 高，长图紧贴顶部进入第 0 带（没有任何前带护边冲刷）。
+            bandPixelHeight: 240,
+          ),
+        );
+        final decoded = img.decodePng(pngBytes)!;
+        expect(decoded.height, greaterThan(1350));
+
+        // 严密检查第 0 带自身（y ∈ [30, 230)）必须画满上段深红像素，而非灰色占位。
+        expect(
+          _countMatchingPixels(
+            decoded,
+            r: 225,
+            g: 30,
+            b: 40,
+            yStart: 30,
+            yEnd: 230,
+          ),
+          greaterThan(50000),
+          reason:
+              'band 0 of band-0 full-mode tall image must not be blank gray',
+        );
+        // 中段翠绿与下段宝蓝也必须完整绘制。
+        final midStart = decoded.height ~/ 3;
+        final midEnd = (decoded.height * 2) ~/ 3;
+        expect(
+          _countMatchingPixels(
+            decoded,
+            r: 30,
+            g: 200,
+            b: 65,
+            yStart: midStart,
+            yEnd: midEnd,
+          ),
+          greaterThan(40000),
+        );
+        expect(
+          _countMatchingPixels(
+            decoded,
+            r: 35,
+            g: 90,
+            b: 230,
+            yStart: midEnd,
+            yEnd: decoded.height,
+          ),
+          greaterThan(40000),
+        );
+      },
+    );
+
+    testWidgets(
+      'tall image as fillFrame cover stays top-aligned and high-res even when '
+      'low-res ResizeImage is already warm in ImageCache',
+      (WidgetTester tester) async {
+        final dir = Directory.systemTemp.createTempSync('diary_tall_cover_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        // 上段深红、中段翠绿、下段宝蓝：若误退化为居中裁切则会画出绿色，顶部对齐则画深红。
+        final tallCover = _writeTallThreeZonePng(
+          dir,
+          'tall_cover.png',
+          240,
+          1440,
+        );
+
+        final detail = _diaryDetail(
+          id: 'tall-cover-diary',
+          title: '长图头图测试',
+          cover: tallCover.path,
+          docJson: _docWithChildren(<Map<String, Object?>>[_paragraph('正文')]),
+        );
+        final viewData = DiaryPreviewViewData.resolve(detail.diary);
+        final controller = DiaryEditorController(
+          document: diaryEditorDocument(detail.diary.content),
+          selection: af.Selection.single(path: const <int>[0], startOffset: 0),
+          readOnly: true,
+        );
+        addTearDown(controller.dispose);
+
+        final host = await _pumpHost(tester, brightness: Brightness.light);
+        final style = DiaryPreviewStyle.defaults.copyWith(
+          cover: DiaryPreviewStyle.defaults.cover.copyWith(
+            mode: DiaryPreviewCoverMode.banner,
+            fit: DiaryPreviewCoverFit.cover,
+          ),
+        );
+        final resolved = DiaryPreviewResolvedStyle.resolve(
+          style: style,
+          appTheme: Theme.of(host.context),
+          appSeed: _appSeed,
+          screenSize: const Size(380, 760),
+          reduceMotion: false,
+          moodPalette: DiaryMoodPalette.defaults,
+        );
+
+        // 预先将低分辨率 ResizeImage(fit) 装进 ImageCache，复现从预览页进分享时的缓存命中场景。
+        final lowResCached = ResizeImage(
+          FileImage(tallCover),
+          width: 380,
+          height: resolved.coverHeight.round(),
+          policy: ResizeImagePolicy.fit,
+        );
+        await tester.runAsync(() => precacheImage(lowResCached, host.context));
+        addTearDown(() => PaintingBinding.instance.imageCache.clear());
+
+        final pngBytes = await _drive(
+          tester,
+          renderDiaryPreviewLongImage(
+            host.context,
+            snapshot: DiaryLongImageSnapshot(
+              detail: detail,
+              viewData: viewData,
+              document: controller.document,
+              resolved: resolved,
+              behavior: DiaryPreviewBehavior.defaults,
+              notebooks: const <NotebookView>[],
+              background: resolved.background,
+              logicalWidth: 380,
+            ),
+            pixelRatio: 1,
+            bandPixelHeight: 400,
+          ),
+        );
+        final decoded = img.decodePng(pngBytes)!;
+        final coverEnd = resolved.coverHeight.round();
+        // 封面区域必须是顶部深红（Alignment.topCenter），绝不能是中段绿色（居中裁切）。
+        expect(
+          _countMatchingPixels(
+            decoded,
+            r: 225,
+            g: 30,
+            b: 40,
+            yStart: 0,
+            yEnd: coverEnd,
+          ),
+          greaterThan(50000),
+          reason: 'long cover must align to top red zone',
+        );
+        expect(
+          _countMatchingPixels(
+            decoded,
+            r: 30,
+            g: 200,
+            b: 65,
+            yStart: 0,
+            yEnd: coverEnd,
+          ),
+          0,
+          reason: 'long cover must not center-crop into middle green zone',
+        );
+
+        // 同时验证无 ImageDimensions 缓存、同步命中低清缓存时的升级分支（_resolvingInBuild）。
+        ImageDimensions.debugReset();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: resolved.theme,
+            home: Scaffold(
+              body: SizedBox(
+                width: 380,
+                height: resolved.coverHeight,
+                child: DiaryPreviewStaticCover(
+                  source: tallCover.path,
+                  resolved: resolved,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final imageWidget = tester.widget<Image>(find.byType(Image));
+        expect(imageWidget.alignment, Alignment.topCenter);
+        expect(
+          imageWidget.image,
+          equals(boundedImageProvider(FileImage(tallCover), width: 380)),
+        );
+      },
+    );
+
+    testWidgets(
+      'tinted deferred image scrim blends tint once over imageBaseColor without double scrim',
+      (WidgetTester tester) async {
+        const under = Color(0xFF205080);
+        const neutralScrim = Color(0x80FFFFFF);
+        const tint = Color(0xFF8B2E2E);
+        final estimatedWithNeutral = Color.alphaBlend(neutralScrim, under);
+        final expectedSingleBlend = Color.alphaBlend(
+          tint.withValues(alpha: neutralScrim.a),
+          under,
+        );
+        final wrongDoubleBlend = Color.alphaBlend(
+          tint.withValues(alpha: neutralScrim.a),
+          estimatedWithNeutral,
+        );
+        expect(expectedSingleBlend, isNot(equals(wrongDoubleBlend)));
+
+        final theme = buildSeededAppTheme(_appSeed, Brightness.light);
+        final style = DiaryPreviewStyle.defaults.copyWith(
+          page: DiaryPreviewStyle.defaults.page.copyWith(
+            paper: DiaryPreviewPaper.theme,
+            colorSeed: DiaryPreviewColorSeed.custom,
+            seedColor: () => 0xFF8B2E2E,
+            tintScrim: true,
+          ),
+        );
+        final resolved = DiaryPreviewResolvedStyle.resolve(
+          style: style,
+          appTheme: theme,
+          appSeed: _appSeed,
+          screenSize: const Size(380, 760),
+          reduceMotion: false,
+          moodPalette: DiaryMoodPalette.defaults,
+        );
+        expect(resolved.scrimTint, isNotNull);
+        final expectedForResolvedTint = Color.alphaBlend(
+          resolved.scrimTint!.withValues(alpha: neutralScrim.a),
+          under,
+        );
+        final wrongDoubleForResolvedTint = Color.alphaBlend(
+          resolved.scrimTint!.withValues(alpha: neutralScrim.a),
+          estimatedWithNeutral,
+        );
+
+        // 1. AppBackgroundSlot 提供了未叠遮罩的 imageBaseColor：精确单次合成。
+        late BuildContext explicitCtx;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: AppPageBackdropScope(
+              backdrop: AppPageBackdrop(
+                area: AppBackgroundArea.preview,
+                hasBackground: true,
+                hasImage: true,
+                pageColor: neutralScrim,
+                solidBarColor: theme.colorScheme.surface,
+                estimatedColor: estimatedWithNeutral,
+                imageBaseColor: under,
+                deferredScrim: neutralScrim,
+              ),
+              child: Builder(
+                builder: (BuildContext context) {
+                  explicitCtx = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        );
+        final resolvedColor = diaryPreviewLongImageBackground(
+          explicitCtx,
+          resolved,
+        );
+        expect(resolvedColor, expectedForResolvedTint);
+        expect(resolvedColor, isNot(equals(wrongDoubleForResolvedTint)));
+
+        // 2. 未显式传 imageBaseColor 时反解原基色，同样不重复叠两遍遮罩。
+        late BuildContext fallbackCtx;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: AppPageBackdropScope(
+              backdrop: AppPageBackdrop(
+                area: AppBackgroundArea.preview,
+                hasBackground: true,
+                hasImage: true,
+                pageColor: neutralScrim,
+                solidBarColor: theme.colorScheme.surface,
+                estimatedColor: estimatedWithNeutral,
+                deferredScrim: neutralScrim,
+              ),
+              child: Builder(
+                builder: (BuildContext context) {
+                  fallbackCtx = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        );
+        final fallbackColor = diaryPreviewLongImageBackground(
+          fallbackCtx,
+          resolved,
+        );
+        expect(
+          (fallbackColor.r - expectedForResolvedTint.r).abs(),
+          lessThan(0.01),
+        );
+        expect(
+          (fallbackColor.g - expectedForResolvedTint.g).abs(),
+          lessThan(0.01),
+        );
+        expect(
+          (fallbackColor.b - expectedForResolvedTint.b).abs(),
+          lessThan(0.01),
+        );
+      },
+    );
+
+    testWidgets(
+      'embedded dual-pane DiaryPreviewView inherits diaries area background color',
+      (WidgetTester tester) async {
+        const diariesSolid = Color(0xFFE6F4EA);
+        final theme = buildSeededAppTheme(_appSeed, Brightness.light);
+        final detail = _diaryDetail(
+          id: 'dual-pane-diary',
+          title: '双栏背景测试',
+          docJson: _docWithChildren(<Map<String, Object?>>[
+            _paragraph('宽窗口双栏右侧预览应继承日记页自定义背景色。'),
+          ]),
+        );
+
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final settings = await SettingsService.create();
+        late BuildContext outsideHostScopeCtx;
+        final resolved = DiaryPreviewResolvedStyle.resolve(
+          style: DiaryPreviewStyle.defaults,
+          appTheme: theme,
+          appSeed: _appSeed,
+          screenSize: const Size(640, 760),
+          reduceMotion: false,
+          moodPalette: DiaryMoodPalette.defaults,
+        );
+
+        // 先验证在 DiaryPreviewHostScope 外显式传 embedded: true 的行为。
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: AppPageBackdropScope(
+              backdrop: AppPageBackdrop(
+                area: AppBackgroundArea.diaries,
+                hasBackground: true,
+                hasImage: false,
+                pageColor: Colors.transparent,
+                solidBarColor: diariesSolid,
+                estimatedColor: diariesSolid,
+              ),
+              child: Builder(
+                builder: (BuildContext context) {
+                  outsideHostScopeCtx = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        );
+        expect(
+          diaryPreviewLongImageBackground(outsideHostScopeCtx, resolved),
+          resolved.background,
+        );
+        expect(
+          diaryPreviewLongImageBackground(
+            outsideHostScopeCtx,
+            resolved,
+            embedded: true,
+          ),
+          diariesSolid,
+        );
+
+        // 再挂载真实嵌入式 DiaryPreviewView(host: ...) 于日记页纯色背景之下，
+        // 核对长图底色确实拿到 diariesSolid 而非主题默认 surface。
+        final host = DiaryPreviewHost(onDeleted: (_) {}, onVanished: () {});
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              settingsServiceProvider.overrideWith((ref) async => settings),
+              diaryDetailProvider(
+                detail.diary.diaryId,
+              ).overrideWith((ref) async => detail),
+              diaryNotebooksProvider(
+                detail.diary.diaryId,
+              ).overrideWith((ref) async => const <NotebookView>[]),
+            ],
+            child: MaterialApp(
+              theme: theme,
+              locale: const Locale('zh'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: AppPageBackground.preview(
+                area: AppBackgroundArea.diaries,
+                background: const AppBackground(
+                  kind: AppBackgroundKind.color,
+                  colorLight: 0xFFE6F4EA,
+                ),
+                child: DiaryPreviewView(
+                  diaryId: detail.diary.diaryId,
+                  initialDetail: detail,
+                  host: host,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 通过真实 PreviewView 中的 DiaryPreviewSurface 与背景确认嵌入态已让位，
+        // 并用同一 context 验证长图渲染底色即 diariesSolid。
+        final viewContext = tester.element(find.byType(DiaryPreviewView));
+        expect(
+          diaryPreviewLongImageBackground(
+            viewContext,
+            resolved,
+            embedded: true,
+          ),
+          diariesSolid,
+        );
+      },
+    );
+
+    testWidgets(
+      'prewarms async DiaryLinkCard providers (diary & notebook) before layout '
+      'and disposes autoDispose subscriptions cleanly',
+      (WidgetTester tester) async {
+        final linkedDiary = _diaryDetail(
+          id: 'linked-target-1',
+          title: '被链接的远方日记',
+          docJson: _docWithChildren(<Map<String, Object?>>[
+            _paragraph('这是一段两行长度的摘要文字，用来撑高日记链接卡片的真实布局高度，确保离屏导出不会先截到单行占位态。'),
+          ]),
+        );
+        final notebookCreated = DateTime(2026, 11, 1);
+        final notebook = NotebookView(
+          NotebookRow(
+            id: 42,
+            notebookId: 'nb-1',
+            name: '旅行手账',
+            kind: NotebookKind.manual.name,
+            visibility: NotebookVisibility.normal.name,
+            payload: NotebookPayload.defaults.encode(),
+            isPinned: false,
+            isClosed: false,
+            sortOrder: 0,
+            createdAt: notebookCreated,
+            updatedAt: notebookCreated,
+          ),
+        );
+
+        final diaryLinkCompleter = Completer<DiaryWithTags?>();
+        final notebooksCompleter = Completer<List<NotebookView>>();
+        final countsCompleter = Completer<Map<String, int>>();
+        var diaryLinkDisposed = false;
+
+        final host = await _pumpHost(
+          tester,
+          brightness: Brightness.light,
+          extraOverrides: <dynamic>[
+            diaryLinkDiaryProvider('linked-target-1').overrideWith((ref) {
+              ref.onDispose(() => diaryLinkDisposed = true);
+              return Stream<DiaryWithTags?>.fromFuture(
+                diaryLinkCompleter.future,
+              );
+            }),
+            notebooksProvider.overrideWith(
+              (ref) => Stream<List<NotebookView>>.fromFuture(
+                notebooksCompleter.future,
+              ),
+            ),
+            notebookEntryCountsProvider.overrideWith(
+              (ref) =>
+                  Stream<Map<String, int>>.fromFuture(countsCompleter.future),
+            ),
+          ],
+        );
+
+        final docJson = _docWithChildren(<Map<String, Object?>>[
+          _paragraph('正文顶部段落。'),
+          _linkCardBlock(
+            const DiaryLinkTarget.diary('linked-target-1'),
+            '旧快照标题',
+          ),
+          _linkCardBlock(const DiaryLinkTarget.notebook('nb-1'), '旧日记本快照'),
+          _paragraph('正文底部落款。'),
+        ]);
+        final detail = _diaryDetail(
+          id: 'has-links',
+          title: '含链接卡片的日记',
+          docJson: docJson,
+        );
+        final viewData = DiaryPreviewViewData.resolve(detail.diary);
+        final controller = DiaryEditorController(
+          document: diaryEditorDocument(detail.diary.content),
+          selection: af.Selection.single(path: const <int>[0], startOffset: 0),
+          readOnly: true,
+        );
+        addTearDown(controller.dispose);
+
+        final resolved = DiaryPreviewResolvedStyle.resolve(
+          style: DiaryPreviewStyle.defaults.copyWith(
+            cover: DiaryPreviewStyle.defaults.cover.copyWith(
+              mode: DiaryPreviewCoverMode.hidden,
+            ),
+          ),
+          appTheme: Theme.of(host.context),
+          appSeed: _appSeed,
+          screenSize: const Size(380, 760),
+          reduceMotion: false,
+          moodPalette: DiaryMoodPalette.defaults,
+        );
+
+        // 先启动导出：在 provider 尚未返回时导出应等待预热完成。
+        final exportFuture = renderDiaryPreviewLongImage(
+          host.context,
+          snapshot: DiaryLongImageSnapshot(
+            detail: detail,
+            viewData: viewData,
+            document: controller.document,
+            resolved: resolved,
+            behavior: DiaryPreviewBehavior.defaults,
+            notebooks: const <NotebookView>[],
+            background: resolved.background,
+            logicalWidth: 380,
+          ),
+          pixelRatio: 1,
+          bandPixelHeight: 160,
+        );
+        var completedEarly = false;
+        exportFuture.whenComplete(() => completedEarly = true).ignore();
+        await tester.pump(const Duration(milliseconds: 32));
+        expect(
+          completedEarly,
+          isFalse,
+          reason: 'export must wait for DiaryLinkCard providers to prewarm',
+        );
+
+        // 释放异步查询结果，驱动导出完成。
+        diaryLinkCompleter.complete(linkedDiary);
+        notebooksCompleter.complete(<NotebookView>[notebook]);
+        countsCompleter.complete(<String, int>{'nb-1': 7});
+        final asyncBytes = await _drive(tester, exportFuture);
+
+        // 捕获结束后 autoDispose 订阅必须被正确释放。
+        await tester.pump();
+        expect(diaryLinkDisposed, isTrue);
+
+        // 与已就绪状态下再导出一次逐像素对比：高度与像素完全一致（证明首次导出
+        // 没有截入占位态，也没有在中途撑高错位）。
+        final warmHost = await _pumpHost(
+          tester,
+          brightness: Brightness.light,
+          extraOverrides: <dynamic>[
+            diaryLinkDiaryProvider(
+              'linked-target-1',
+            ).overrideWith((ref) => Stream<DiaryWithTags?>.value(linkedDiary)),
+            notebooksProvider.overrideWith(
+              (ref) =>
+                  Stream<List<NotebookView>>.value(<NotebookView>[notebook]),
+            ),
+            notebookEntryCountsProvider.overrideWith(
+              (ref) => Stream<Map<String, int>>.value(<String, int>{'nb-1': 7}),
+            ),
+          ],
+        );
+        final warmBytes = await _drive(
+          tester,
+          renderDiaryPreviewLongImage(
+            warmHost.context,
+            snapshot: DiaryLongImageSnapshot(
+              detail: detail,
+              viewData: viewData,
+              document: controller.document,
+              resolved: resolved,
+              behavior: DiaryPreviewBehavior.defaults,
+              notebooks: const <NotebookView>[],
+              background: resolved.background,
+              logicalWidth: 380,
+            ),
+            pixelRatio: 1,
+            bandPixelHeight: 160,
+          ),
+        );
+        final asyncImg = img.decodePng(asyncBytes)!;
+        final warmImg = img.decodePng(warmBytes)!;
+        expect(asyncImg.width, warmImg.width);
+        expect(asyncImg.height, warmImg.height);
+        var diffs = 0;
+        for (var y = 0; y < warmImg.height; y++) {
+          for (var x = 0; x < warmImg.width; x++) {
+            final a = asyncImg.getPixel(x, y);
+            final b = warmImg.getPixel(x, y);
+            if (a.r != b.r || a.g != b.g || a.b != b.b) {
+              diffs++;
+            }
+          }
+        }
+        expect(diffs, 0);
+      },
+    );
+
+    testWidgets(
+      'DiaryImageFallback tracks async desktop HEIF detection on LongImageCaptureController',
+      (WidgetTester tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        final capture = LongImageCaptureController();
+        addTearDown(capture.dispose);
+        final dir = Directory.systemTemp.createTempSync('diary_heif_track_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        // 写入 ISO BMFF ftyp=heic 头，触发桌面端 HEIF 说明 + 按钮展开。
+        final heicFile = File(p.join(dir.path, 'photo.heic'))
+          ..writeAsBytesSync(<int>[
+            0x00, 0x00, 0x00, 0x18, // box size
+            0x66, 0x74, 0x79, 0x70, // 'ftyp'
+            0x68, 0x65, 0x69, 0x63, // 'heic'
+            0x00, 0x00, 0x00, 0x00,
+            0x6d, 0x69, 0x66, 0x31,
+            0x68, 0x65, 0x69, 0x63,
+          ]);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: LongImageCaptureScope(
+                controller: capture,
+                child: DiaryImageFallback(source: heicFile.path),
+              ),
+            ),
+          ),
+        );
+        // 桌面端挂载后 _detect() 应已登记到 capture.waitForPendingTasks。
+        final waited = await _drive(
+          tester,
+          capture.waitForPendingTasks(timeout: const Duration(seconds: 5)),
+        );
+        expect(waited, isTrue);
+        await tester.pumpAndSettle();
+        // HEIF 提示文案与打开按钮已呈现。
+        expect(find.byType(TextButton), findsOneWidget);
         debugDefaultTargetPlatformOverride = null;
       },
     );

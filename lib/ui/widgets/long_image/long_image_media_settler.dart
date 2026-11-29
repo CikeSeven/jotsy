@@ -115,13 +115,16 @@ class LongImageMediaSettler {
       final widget = element.widget;
       if (widget is SvgPicture) {
         final loader = widget.bytesLoader;
-        final key = loader.cacheKey(element);
+        final clipViewbox = !widget.allowDrawingOutsideViewBox;
+        final key = (loader.cacheKey(element), clipViewbox);
         if (_loadedSvgKeys.add(key)) {
           pending.add(
-            svg.cache
-                .putIfAbsent(key, () => loader.loadBytes(element))
-                .then<void>((_) {}, onError: (Object _, StackTrace _) {})
-                .timeout(timeout, onTimeout: () {}),
+            _decodeSvgPicture(
+              loader,
+              element,
+              clipViewbox: clipViewbox,
+              timeout: timeout,
+            ),
           );
         }
       }
@@ -133,6 +136,29 @@ class LongImageMediaSettler {
       return false;
     }
     await Future.wait<void>(pending);
+    // 给同帧并行的 VectorGraphic._loadPicture 回调留一个微任务轮次调用 setState，
+    // 再配合外层脏节点检查推进到真正完成矢量绘制的那一帧。
+    await Future<void>.microtask(() {});
     return true;
+  }
+
+  /// 完整等待 `flutter_svg` 字节加载与 `vector_graphics` 二阶段 `decodeVectorGraphics`
+  /// 解码完成，并及时释放临时探测生成的 `Picture`。
+  Future<void> _decodeSvgPicture(
+    BytesLoader loader,
+    BuildContext context, {
+    required bool clipViewbox,
+    required Duration timeout,
+  }) async {
+    PictureInfo? info;
+    try {
+      info = await vg
+          .loadPicture(loader, context, clipViewbox: clipViewbox)
+          .timeout(timeout);
+    } catch (_) {
+      return;
+    } finally {
+      info?.picture.dispose();
+    }
   }
 }

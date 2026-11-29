@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
@@ -548,4 +550,117 @@ void main() {
       expect(maxConcurrentActive, 1);
     },
   );
+
+  testWidgets(
+    'band settle waits for post-frame setState rebuilds (e.g. LongImageScrollRange) '
+    'and two-stage SvgPicture decoding on band 0',
+    (WidgetTester tester) async {
+      final redBytes = _solidPng(120, 120, 230, 35, 45);
+      const greenSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+          '<rect width="40" height="40" fill="#1E9E45"/></svg>';
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 200,
+          pixelRatio: 1,
+          background: const Color(0xFFFFFFFF),
+          bandPixelHeight: 200,
+          builder: (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // 模拟 LongImageScrollRange：被带 0 首次激活时，先画空占位，并在
+              // addPostFrameCallback 中 setState 才挂载真正的 Image。
+              SizedBox(
+                height: 160,
+                child: DiaryMediaViewportGate(
+                  builder: (_, bool active) => active
+                      ? _PostFrameMountedImage(
+                          provider: _DelayedMemoryImage('band0-red', redBytes),
+                        )
+                      : const ColoredBox(color: Color(0xFF9E9E9E)),
+                ),
+              ),
+              // 底部放置未预加载的 SvgPicture，验证 loadBytes + decodeVectorGraphics
+              // 两阶段解码完成再落帧。
+              SizedBox(
+                height: 120,
+                child: Center(
+                  child: SvgPicture.string(greenSvg, width: 80, height: 80),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (200, 280));
+      // 第 0 带必须是后挂载并解码完成的红色图像，而非灰色占位。
+      final topPx = decoded.getPixel(100, 80);
+      expect(topPx.r.toInt(), greaterThan(200));
+      expect(topPx.g.toInt(), lessThan(60));
+      expect(topPx.b.toInt(), lessThan(60));
+
+      // 底部 SVG 必须已完成矢量解码并绘制为绿色。
+      final svgPx = decoded.getPixel(100, 220);
+      expect(svgPx.g.toInt(), greaterThan(130));
+      expect(svgPx.r.toInt(), lessThan(60));
+    },
+  );
+}
+
+/// 复现 LongImageScrollRange 时序：首次挂载时只画空占位，在 addPostFrameCallback
+/// 中 setState 后才挂载 Image（检验 _settleBand 的脏节点检测）。
+class _PostFrameMountedImage extends StatefulWidget {
+  const _PostFrameMountedImage({required this.provider});
+
+  final ImageProvider provider;
+
+  @override
+  State<_PostFrameMountedImage> createState() => _PostFrameMountedImageState();
+}
+
+class _PostFrameMountedImageState extends State<_PostFrameMountedImage> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_ready) {
+        setState(() => _ready = true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) {
+      return const ColoredBox(color: Color(0xFF9E9E9E));
+    }
+    return Image(
+      image: widget.provider,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.fill,
+      frameBuilder: expressiveImageFrameBuilder,
+    );
+  }
 }

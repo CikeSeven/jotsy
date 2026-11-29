@@ -892,7 +892,7 @@ void main() {
           'calendar_lunar': 'hide',
           'open_diary_in_editor': true,
           'publish_on_leave': true,
-          'expand_publish_panel': true,
+          'expand_publish_panel': false,
           'manual_save': true,
           'default_media_thumbnail': true,
         });
@@ -923,7 +923,7 @@ void main() {
           DiaryCreatePrefs.decode(
             settings.diaryCreatePrefsRawNotifier.value,
           ).expandPublishPanel,
-          isTrue,
+          isFalse,
         );
         expect(
           DiaryEditPrefs.decode(

@@ -12,8 +12,8 @@ import '../../diaries/providers/diary_edit_prefs_provider.dart';
 
 /// 编辑器设置里的“发布时自动展开详细信息”开关。
 ///
-/// 关闭（默认）：进入发布页时底部详细信息面板保持收起，需手动上滑或点按展开。
-/// 打开：进入发布页完成发表后自动展开底部详细信息面板。
+/// 打开（默认）：进入发布页完成发表后自动展开底部详细信息面板。
+/// 关闭：进入发布页时底部详细信息面板保持收起，需手动上滑或点按展开。
 class SettingsExpandPublishPanelSwitch extends ConsumerWidget {
   const SettingsExpandPublishPanelSwitch({
     super.key,

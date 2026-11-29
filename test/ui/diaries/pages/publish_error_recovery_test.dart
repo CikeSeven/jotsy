@@ -134,7 +134,13 @@ void main() {
     final panel = PublishPanelDriver(tester);
 
     panel.setMood('🙂');
-    await tester.binding.handlePopRoute();
+    // 面板默认展开，点顶栏返回直接触发离开时的补存。
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PublishDiaryPage),
+        matching: find.byTooltip(panel.l10n.commonBack),
+      ),
+    );
     await waitForSnackBar(tester);
     expect(panel.busy, isFalse);
     // 原始异常（SQL 错误）只写调试日志，界面给可读的本地化提示。

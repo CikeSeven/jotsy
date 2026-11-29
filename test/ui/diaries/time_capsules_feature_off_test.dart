@@ -192,12 +192,12 @@ void main() {
       final h = await openPublishPage(tester);
 
       expect((await onlyDiary(h)).capsuleUnlockAt, DateTime(2030, 1, 1));
-      expect(summaryLock(), findsOneWidget);
-      await PublishPanelDriver(tester).expand();
+      // 面板默认已展开，直接显示定时锁行。
       expect(find.byType(PublishCapsuleTile), findsOneWidget);
-      // 返回先收起面板。
+      // 返回先收起面板，收起栏摘要中显示锁图标。
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(summaryLock(), findsOneWidget);
 
       await goBack(tester);
       expect(find.byType(TimeCapsuleSealOverlay), findsOneWidget);
@@ -212,9 +212,7 @@ void main() {
         'and publishing does not seal', (tester) async {
       final h = await openPublishPage(tester, featuresRaw: capsulesOff);
 
-      expect(summaryLock(), findsNothing);
-      final panel = PublishPanelDriver(tester);
-      await panel.expand();
+      // 面板默认已展开，验证没有定时锁行与锁图标。
       expect(find.byType(PublishCapsuleTile), findsNothing);
       // 发表时间行不显示“跟随定时锁”，照常可选。
       expect(find.byIcon(FontAwesomeIcons.lock.data), findsNothing);
@@ -224,9 +222,10 @@ void main() {
       expect(diary.capsuleUnlockAt, isNull);
       expect(diary.capsuleLockedAt, isNull);
 
-      // 返回（先收起面板）不播封存卡片。
+      // 返回（先收起面板，验证收起栏也没有锁图标）不播封存卡片。
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(summaryLock(), findsNothing);
       await goBack(tester);
       expect(find.byType(TimeCapsuleSealOverlay), findsNothing);
       await tester.pumpAndSettle();

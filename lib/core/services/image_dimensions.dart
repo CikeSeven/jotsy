@@ -38,6 +38,15 @@ abstract final class ImageDimensions {
   /// 已缓存的尺寸；未读取或读取失败都返回 null，用 [isResolved] 区分。
   static Size? peek(String source) => _cache[source];
 
+  /// 写入已知的原图像素尺寸（例如封面/小图解码器在读取编码头时已经拿到尺寸，
+  /// 直接记入缓存，避免后续再次读盘探测）。
+  static void remember(String source, Size size) {
+    if (size.width <= 0 || size.height <= 0 || _cache.containsKey(source)) {
+      return;
+    }
+    _remember(source, size);
+  }
+
   /// 读取尺寸；已缓存时直接返回。
   static Future<Size?> resolve(String source) {
     if (_cache.containsKey(source)) {

@@ -39,8 +39,9 @@ const String kDiaryBlockCode = 'code';
 const String kDiaryBlockDivider = 'divider';
 
 /// 图片：`data.url` 为来源（私有目录路径、http(s) 或 data URI），可带
-/// 显示上限 `width` / `height` / `style`（见 diaryImageEmbedBounds）、`align`
-/// 与小图标记 [kDiaryImageThumbnailKey]。
+/// 显示上限 `width` / `height` / `style`（见 diaryImageEmbedBounds）、`align`、
+/// 小图标记 [kDiaryImageThumbnailKey] 与长图完整展示标记
+/// [kDiaryImageLongFullKey]。
 const String kDiaryBlockImage = 'image';
 
 /// 视频：`data.url` 为来源，可带显示宽度上限 [kDiaryVideoWidthKey]、`align`
@@ -167,6 +168,24 @@ const String kDiaryBlockUrlKey = 'url';
 /// 播放。缩放写入的宽高原样保留，取消后恢复原来的大小；只影响应用内的正文
 /// 显示，导出与分享仍是原文件。
 const String kDiaryImageThumbnailKey = 'thumbnail';
+
+/// 单张长图在正文里是否完整展示（图片菜单写入，三态，取值只经
+/// [diaryLongImageShouldFold]）：
+/// - `true`：在日记正文里直接按原比例完整展开（覆盖全局默认折叠）；
+/// - `false`：折叠为 2:3 盒子（覆盖预览页全局“完整显示”）；
+/// - 缺省（或非 bool）：跟随页面 / 全局设置。
+/// 与 [kDiaryImageThumbnailKey] 同在时小图优先；非长图忽略该键。只影响应用内
+/// 正文显示，导出与分享仍是原文件。
+const String kDiaryImageLongFullKey = 'longImageFull';
+
+/// 按单张图片的 [mark]（[kDiaryImageLongFullKey] 的值）与页面默认
+/// [foldLongImages] 决定该长图在正文里是否折叠。
+bool diaryLongImageShouldFold(Object? mark, {required bool foldLongImages}) =>
+    switch (mark) {
+      true => false,
+      false => true,
+      _ => foldLongImages,
+    };
 
 /// 正文视频卡片的显示宽度上限（逻辑像素，数字；视频菜单“调整大小”写入，
 /// 正文列更窄时以列宽为准）。没有这个键时铺满正文列；高度随视频比例。

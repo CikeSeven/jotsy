@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueChanged;
 import 'package:flutter/painting.dart';
 
 import 'bounded_cover_image.dart';
@@ -37,6 +38,7 @@ ImageProvider boundedImageProvider(
   int? width,
   int? height,
   bool cover = false,
+  ValueChanged<Size>? onIntrinsicSize,
 }) {
   if (cover && width != null && height != null) {
     return BoundedCoverImage(
@@ -44,6 +46,7 @@ ImageProvider boundedImageProvider(
       width: _clampExtent(width),
       height: _clampExtent(height),
       maxExtent: kSafeImageDecodeExtent,
+      onIntrinsicSize: onIntrinsicSize,
     );
   }
   return ResizeImage(

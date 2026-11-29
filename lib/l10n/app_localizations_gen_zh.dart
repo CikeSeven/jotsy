@@ -5452,6 +5452,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryImageMenuFullSize => '恢复正常显示';
 
   @override
+  String get diaryImageMenuLongFull => '完整显示';
+
+  @override
+  String get diaryImageMenuLongFold => '折叠显示';
+
+  @override
   String get diaryImageMenuCopy => '复制';
 
   @override

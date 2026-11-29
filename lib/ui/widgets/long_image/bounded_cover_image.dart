@@ -18,12 +18,16 @@ class BoundedCoverImage extends ImageProvider<BoundedCoverImageKey> {
     required this.width,
     required this.height,
     required this.maxExtent,
+    this.onIntrinsicSize,
   });
 
   final ImageProvider imageProvider;
   final int width;
   final int height;
   final int maxExtent;
+
+  /// 解码器解析出原图编码头尺寸时回调（不参与缓存键相等性判断）。
+  final ValueChanged<Size>? onIntrinsicSize;
   static const int maxPixels = 4 * 1024 * 1024;
 
   @override
@@ -45,6 +49,11 @@ class BoundedCoverImage extends ImageProvider<BoundedCoverImageKey> {
       return decode(
         buffer,
         getTargetSize: (intrinsicWidth, intrinsicHeight) {
+          if (intrinsicWidth > 0 && intrinsicHeight > 0) {
+            onIntrinsicSize?.call(
+              Size(intrinsicWidth.toDouble(), intrinsicHeight.toDouble()),
+            );
+          }
           final scale = <double>[
             1,
             math.max(width / intrinsicWidth, height / intrinsicHeight),

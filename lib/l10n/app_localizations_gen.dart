@@ -10002,6 +10002,18 @@ abstract class AppLocalizations {
   /// **'Show at normal size'**
   String get diaryImageMenuFullSize;
 
+  /// Image menu (long images): show the entire long image directly in the diary body without folding it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show full image'**
+  String get diaryImageMenuLongFull;
+
+  /// Image menu (long images): fold the long image into a portrait preview box showing its top.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold long image'**
+  String get diaryImageMenuLongFold;
+
   /// Image menu: copy the image (paste it back into the body or another app).
   ///
   /// In en, this message translates to:

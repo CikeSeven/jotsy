@@ -5562,6 +5562,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryImageMenuFullSize => '通常の大きさで表示';
 
   @override
+  String get diaryImageMenuLongFull => '全体を表示';
+
+  @override
+  String get diaryImageMenuLongFold => '折りたたむ';
+
+  @override
   String get diaryImageMenuCopy => 'コピー';
 
   @override

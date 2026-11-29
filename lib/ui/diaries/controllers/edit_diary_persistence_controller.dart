@@ -180,7 +180,10 @@ extension EditDiaryPersistenceFlow on EditDiaryController {
       return;
     }
     final leave = await _settleBeforeLeaving();
-    if (leave && _state.mounted) Navigator.of(_state.context).pop();
+    if (leave && _state.mounted) {
+      _state._readingScrollMemory?.onBeforeExit();
+      Navigator.of(_state.context).pop();
+    }
   }
 
   void dispose() {

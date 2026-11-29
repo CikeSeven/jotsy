@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:node_diary/ui/widgets/delayed_loading_indicator.dart';
 import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
+import '../controllers/diary_editor_scroll_memory.dart';
 import '../controllers/diary_markdown_source.dart';
 import '../controllers/diary_toc_controller.dart';
 import '../controllers/diary_toc_scroll_targets.dart';
@@ -138,6 +139,7 @@ import 'package:node_diary/ui/diaries/controllers/diary_preview_extras.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
 import 'package:node_diary/ui/diaries/providers/diary_mood_palette_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_preview_style_provider.dart';
+import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_reading_snapshot.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comments_section.dart';
@@ -411,6 +413,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   // 按列表下标滚动编辑器：点信息栏的“N 条留言”与标题目录共用。
   final DiaryEditorScrollHandle _readingScroll = DiaryEditorScrollHandle();
   late final DiaryTocController _readingToc;
+  // 阅读式编辑页的滚动位置记忆（仅编辑已有日记时创建，新建模式为 null）。
+  DiaryScrollMemoryStore? _readingScrollStore;
+  DiaryEditorScrollMemory? _readingScrollMemory;
+  bool _rememberScrollPosition = true;
+  int _initialScrollIndex = 0;
   // 分享与导出（没有长图：编辑页没有可整页截取的阅读视图）。
   late final DiaryPreviewExportController _readingExport;
   // 本页是不是路由栈最上层（上次看到的值）；被盖住与回到最上层时分别补存、
@@ -532,6 +539,25 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       ),
       editing: true,
     );
+    if (_isEditEntry) {
+      // 提前缓存存储实例与开关状态：dispose 时不再经 container.read 访问 Provider，
+      // 防止整棵 ProviderScope 卸载时容器已先释放导致 StateError。
+      final container = ProviderScope.containerOf(context, listen: false);
+      _readingScrollStore = container.read(diaryScrollMemoryProvider);
+      _rememberScrollPosition = container
+          .read(diaryPreviewBehaviorProvider)
+          .rememberScrollPosition;
+      _readingScrollMemory = DiaryEditorScrollMemory(
+        diaryId: widget.diaryId!,
+        scrollHandle: _readingScroll,
+        readEditorController: () => _contentController,
+        readStore: () => _readingScrollStore!,
+        readEnabled: () => _rememberScrollPosition,
+        readSuppressed: () => !_initialized || _mindMapSession != null,
+        isMounted: () => mounted,
+        hasInitialFind: widget.initialFind != null,
+      );
+    }
     _toolbarOrder = List<DiaryToolbarItem>.from(kDefaultDiaryToolbarOrder);
     _manualSave = ref.read(diaryEditPrefsProvider).manualSave;
     ref.listenManual<bool>(
@@ -640,6 +666,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _editPanelExpandProgress.dispose();
     _toolbarPanelExtent.dispose();
     _toolbarMaxPanelExtent.dispose();
+    // 先于正文与滚动句柄释放：销毁前捕获并刷盘最后的编辑滚动位置。
+    _readingScrollMemory?.dispose();
     _readingToc.dispose();
     _readingScroll.dispose();
     _contentController.dispose();
@@ -658,6 +686,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         state == AppLifecycleState.paused) {
       // 切到后台可能就被系统回收进程：已有日记与新建草稿都不等防抖，立即补存。
       // 手动保存时不写：未保存的修改只在用户点保存时写入。
+      if (_isEditEntry) {
+        _readingScrollMemory?.captureNow(flush: true);
+      }
       if (_isEditEntry && !_controller.manualEditSave) {
         unawaited(_controller.flushEditAutoSave());
       }
@@ -792,6 +823,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   }
 
   void _onEditingFocusChanged() {
+    if (_titleFocusNode.hasFocus || _contentFocusNode.hasFocus) {
+      _readingScrollMemory?.onUserInteraction();
+    }
     if (_isEditEntry) _rebuildReading();
   }
 
@@ -1101,6 +1135,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
             ),
           );
     final aiPrompts = ref.watch(aiModuleAvailableProvider(AiModule.prompts));
+    final foldLongImages = ref.watch(
+      diaryPreviewBehaviorProvider.select(
+        (b) => b.longImageMode == DiaryPreviewLongImageMode.fold,
+      ),
+    );
     final footer = Column(
       children: [
         ?readingTrailing,
@@ -1168,7 +1207,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                     padding: EdgeInsets.symmetric(horizontal: gutter),
                     header: header,
                     scrollHandle: _readingScroll,
+                    initialScrollIndex: _initialScrollIndex,
                     autoScrollEdgeOffset: _editorBottomCover(),
+                    foldLongImages: foldLongImages,
                     footer: footer,
                   ),
                 ),
@@ -1313,6 +1354,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _panelMetadataDirty = false;
     _controller.initializeEditAutoSave();
     _initialized = true;
+    _initialScrollIndex =
+        _readingScrollMemory?.initialScrollIndexFor(
+          _contentController,
+          reload: reload,
+        ) ??
+        0;
+    _readingScrollMemory?.onDocumentReady(reload: reload);
     unawaited(_loadEditNotebooks(detail.diary.diaryId));
     // “这天的照片”跟随日记的发表日期；configure 会通知监听者，不能在
     // build 中直接调用，放到这一帧之后。
@@ -1437,6 +1485,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final appearance = ref.watch(diaryTextAppearanceProvider);
     final headingTocSetting = ref.watch(
       diaryPreviewBehaviorProvider.select((b) => b.headingToc),
+    );
+    _rememberScrollPosition = ref.watch(
+      diaryPreviewBehaviorProvider.select((b) => b.rememberScrollPosition),
     );
     final readingTocEnabled =
         reading != null &&

@@ -439,6 +439,9 @@ class DataArchiveService {
         }
         Error.throwWithStackTrace(error, stack);
       }
+      // 覆盖恢复成功后直接清理本机阅读滚动位置缓存：冷启动尚未打开任何日记时
+      // diaryScrollMemoryProvider 还未创建，不能只依赖进程内监听器。
+      await settingsService.setDiaryScrollPositionsRaw(null);
       for (final listener in List.of(replacedAllListeners)) {
         try {
           await listener();

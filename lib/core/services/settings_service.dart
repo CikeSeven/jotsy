@@ -289,6 +289,11 @@ class SettingsService {
   /// 本机偏好：记的是这台设备上的浏览位置，不随备份导出、不参与同步。
   static const _keyHomeLastScope = 'app.settings.home_last_scope';
 
+  /// 日记预览与阅读式编辑页的滚动位置记忆（单个 JSON 字符串，LRU 有界，格式
+  /// 与容错见 `DiaryScrollPositions`）。本机偏好：记的是这台设备上的阅读位置，
+  /// 不随备份导出、不参与同步，所以不在备份快照（`captureBackupSnapshot`）里。
+  static const _keyDiaryScrollPositions = 'app.settings.diary_scroll_positions';
+
   /// 一次性功能提示的进度（单个 JSON 字符串，格式与容错见 `FeatureTips`）。
   /// 本机偏好：记的是用这台设备的人见过、用过没有，不随备份导出、不参与
   /// 同步，所以不在备份快照（`captureBackupSnapshot`）的键列表里。
@@ -550,6 +555,12 @@ class SettingsService {
 
   /// 上次所在的首页范围原文（格式与容错见 `HomeNotebookScopeMemory`）。
   String? get homeLastScopeRaw => _prefs.getString(_keyHomeLastScope);
+
+  /// 日记滚动位置记忆原文；类型不符的旧值按未设置处理。
+  String? get diaryScrollPositionsRaw {
+    final value = _prefs.get(_keyDiaryScrollPositions);
+    return value is String ? value : null;
+  }
 
   /// 一次性功能提示的进度原文；类型不符的旧值按未设置处理。
   String? get featureTipsRaw {
@@ -918,6 +929,16 @@ class SettingsService {
       value == null
           ? _prefs.remove(_keyHomeLastScope)
           : _prefs.setString(_keyHomeLastScope, value),
+    );
+  }
+
+  /// 写入日记滚动位置记忆；null 或空串时删除键。
+  Future<void> setDiaryScrollPositionsRaw(String? value) async {
+    final normalized = value?.trim();
+    await _writePreference(
+      normalized == null || normalized.isEmpty
+          ? _prefs.remove(_keyDiaryScrollPositions)
+          : _prefs.setString(_keyDiaryScrollPositions, normalized),
     );
   }
 

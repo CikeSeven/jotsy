@@ -10008,6 +10008,18 @@ abstract class AppLocalizations {
   /// **'Show at normal size'**
   String get diaryImageMenuFullSize;
 
+  /// Image menu (long images): show the entire long image directly in the diary body without folding it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show full image'**
+  String get diaryImageMenuLongFull;
+
+  /// Image menu (long images): fold the long image into a portrait preview box showing its top.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold long image'**
+  String get diaryImageMenuLongFold;
+
   /// Image menu: copy the image (paste it back into the body or another app).
   ///
   /// In en, this message translates to:
@@ -33400,6 +33412,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show a side outline when a diary has multiple headings'**
   String get diaryPreviewStyleHeadingTocSubtitle;
+
+  /// Reading and editing behavior toggle title for remembering the last scroll position in a diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember scroll position'**
+  String get diaryPreviewStyleRememberScrollPosition;
+
+  /// Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to where you left off when reopening or switching between view and edit'**
+  String get diaryPreviewStyleRememberScrollPositionSubtitle;
 
   /// AI chat welcome: section title above the suggested prompt rows.
   ///

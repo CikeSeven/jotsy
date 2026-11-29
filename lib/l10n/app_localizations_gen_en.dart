@@ -6058,6 +6058,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryImageMenuFullSize => 'Show at normal size';
 
   @override
+  String get diaryImageMenuLongFull => 'Show full image';
+
+  @override
+  String get diaryImageMenuLongFold => 'Fold long image';
+
+  @override
   String get diaryImageMenuCopy => 'Copy';
 
   @override
@@ -21453,6 +21459,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       'Show a side outline when a diary has multiple headings';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPosition =>
+      'Remember scroll position';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      'Return to where you left off when reopening or switching between view and edit';
 
   @override
   String get aiChatWelcomeStart => 'Start here';

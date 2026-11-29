@@ -6205,6 +6205,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryImageMenuFullSize => 'Показывать в обычном размере';
 
   @override
+  String get diaryImageMenuLongFull => 'Показать целиком';
+
+  @override
+  String get diaryImageMenuLongFold => 'Свернуть';
+
+  @override
   String get diaryImageMenuCopy => 'Копировать';
 
   @override
@@ -22253,6 +22259,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       'Показывать оглавление сбоку при наличии нескольких заголовков';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPosition =>
+      'Запоминать позицию прокрутки';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      'Возвращаться к последнему месту при повторном открытии и переключении между чтением и правкой';
 
   @override
   String get aiChatWelcomeStart => 'С чего начать';

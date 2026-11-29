@@ -85,6 +85,9 @@ class DiaryEditorScrollHandle {
   /// 虚拟列表总项数（含页头 / 页尾）。
   int get itemCount => _editor?._scrollItemCount ?? 0;
 
+  /// 虚拟列表是否包含页头（影响正文顶层块对应的项下标偏移）。
+  bool get hasHeader => _editor?.widget.header != null;
+
   /// 主滚动视图此刻的 [ScrollPosition]；未挂载或处于 shrinkWrap 时为 null。
   ScrollPosition? get scrollPosition => _editor?._primaryScrollPosition;
 
@@ -157,6 +160,7 @@ class DiaryEditor extends ConsumerStatefulWidget {
     this.textSelection = true,
     this.autoScrollEdgeOffset = 80,
     this.scrollHandle,
+    this.initialScrollIndex = 0,
     this.videoPosters,
   });
   final DiaryEditorController controller;
@@ -190,6 +194,9 @@ class DiaryEditor extends ConsumerStatefulWidget {
 
   /// 页面按列表下标滚动编辑器（见 [DiaryEditorScrollHandle]）；不需要时为 null。
   final DiaryEditorScrollHandle? scrollHandle;
+
+  /// 虚拟滚动列表首次挂载时对齐到视口顶部的项下标（用于恢复滚动位置）。
+  final int initialScrollIndex;
 
   /// 可选视频封面缓存；省略时使用 `VideoPosterCache.shared`。
   final VideoPosterCache? videoPosters;
@@ -560,6 +567,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
             state: controller.state,
             scroll: _scroll,
             onScrollable: (scrollable) => _primaryScrollable = scrollable,
+            initialScrollIndex: widget.initialScrollIndex,
           );
     final builders = buildDiaryEditorBlocks(
       context,

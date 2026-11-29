@@ -244,9 +244,11 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
     }
 
     final active = widget.controller.activeIndex.value;
+    // 常驻 / 悬停打开超高卡片时以当前阅读行定位；尚未滚过首个标题（active < 0）
+    // 说明正处于文首，应从第 0 节开场，避免点在细条中下部时误滚到目录中底部。
     final scrollTarget = kind == _CardOpenKind.scrub
         ? anchorHeadingIndex
-        : (active >= 0 ? active : anchorHeadingIndex);
+        : (active >= 0 ? active : 0);
     final placement = layout.placementForHeading(
       anchorHeadingIndex,
       scrollToHeadingIndex: scrollTarget,

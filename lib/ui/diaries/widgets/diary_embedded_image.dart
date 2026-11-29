@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:node_diary/app/theme/app_radii.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
+import 'package:node_diary/core/services/long_image_tile_service.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
@@ -66,6 +67,9 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
 
   late ImageProvider _provider = resolveDiaryImageProvider(widget.source);
 
+  /// 系统清理缓存导致分片缺失时至多重切一次，避免损坏文件死循环。
+  int _tileRetryCount = 0;
+
   /// 离屏长图捕获预布局阶段若该图尚未读出尺寸（例如预热提前超时），记录
   /// 当时用于锁定整篇高度的默认占位盒尺寸；进入分带激活阶段后即使重新测出
   /// 原图尺寸，也把画面严密限制在该盒内，防止中途撑高正文导致后续条带错位。
@@ -76,23 +80,30 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
       _provider = resolveDiaryImageProvider(widget.source);
+      _tileRetryCount = 0;
       _captureLockedPlaceholderSize = null;
     }
+  }
+
+  void _handleTileLoadError() {
+    if (!mounted || _tileRetryCount >= 1) {
+      return;
+    }
+    LongImageTileService.instance.invalidate(widget.source);
+    setState(() => _tileRetryCount += 1);
   }
 
   /// 分片路径到 provider；整张退路的“分片”就是来源本身，复用缓存的 provider。
   ImageProvider _providerOf(String path) =>
       path == widget.source ? _provider : FileImage(File(path));
 
-  /// 解码宽度（物理像素）：按正文列宽与屏宽的较小值解码，宽屏/桌面不再按整屏
-  /// 过度解码。
+  /// 解码宽度（物理像素）：优先使用正文可用列宽，仅在无界约束时兜底屏宽，
+  /// 避免在 [WidthLayoutBuilder] 内无谓订阅高度变化。
   ///
   /// 不跟缩放菜单的宽度上限走：拖动滑条时上限逐帧变化，解码尺寸跟着变就是
   /// 每帧一个新的缓存键，新尺寸解码完成前图片一直是空白，只偶尔闪出一帧。
   int _decodeWidth(BuildContext context, double columnWidth) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final targetWidth = math.min(columnWidth, screenWidth);
-    return (targetWidth * MediaQuery.devicePixelRatioOf(context)).ceil();
+    return (columnWidth * MediaQuery.devicePixelRatioOf(context)).ceil();
   }
 
   Size _defaultPlaceholderSize(double columnWidth) {
@@ -164,16 +175,16 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     }
     return WidthLayoutBuilder(
       builder: (context, availableWidth) {
-        final screenWidth = MediaQuery.sizeOf(context).width;
         final columnWidth = availableWidth.isFinite && availableWidth > 0
             ? availableWidth
-            : screenWidth;
+            : MediaQuery.sizeOf(context).width;
         final decodeWidth = _decodeWidth(context, columnWidth);
         final capture = LongImageCaptureScope.maybeOf(context);
         final capturing = capture != null;
         return DiaryMediaViewportGate(
           builder: (BuildContext context, bool active) =>
               LongImageSourceBuilder(
+                key: ValueKey<(String, int)>((widget.source, _tileRetryCount)),
                 source: widget.source,
                 enabled: active,
                 builder: (BuildContext context, LongImageSnapshot snapshot) {
@@ -244,6 +255,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                       decodeWidth: decodeWidth,
                       providerOf: _providerOf,
                       bounds: widget.bounds,
+                      onTileLoadError: _handleTileLoadError,
                     );
                   }
                   if (size != null && snapshot.isLong) {
@@ -254,6 +266,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                       providerOf: _providerOf,
                       bounds: widget.bounds,
                       heroTag: widget.heroTag,
+                      onTileLoadError: _handleTileLoadError,
                     );
                   }
                   final displaySize = size == null

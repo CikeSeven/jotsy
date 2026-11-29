@@ -81,8 +81,14 @@ void main() {
       expect(images, findsNWidgets(2));
       final second = find.byKey(const ValueKey<String>('/missing/tile_1.png'));
       expect(tester.getTopLeft(second).dy, closeTo(102.4, 1e-6));
-      // 每段含 2 像素重叠，盒子高度按原图比例换算。
-      expect(tester.getSize(second).height, closeTo(102.5, 1e-6));
+      // 绘制槽按非重叠区间截断到下一片起点，避免半透明图在接缝处被画两次；
+      // 内部 Image 仍保留含 2 像素重叠的完整高度供双线性采样。
+      expect(tester.getSize(second).height, closeTo(102.4, 1e-6));
+      final secondImage = find.descendant(
+        of: second,
+        matching: find.byType(Image),
+      );
+      expect(tester.getSize(secondImage).height, closeTo(102.5, 1e-6));
     });
   });
 

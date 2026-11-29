@@ -40,9 +40,10 @@ final aiMessagesProvider = StreamProvider.family<List<AiMessageRow>, String>((
 /// 一次对话末尾窗口查询参数。
 typedef AiMessagesWindowQuery = ({String conversationId, int limit});
 
-/// 一次对话末尾若干条消息（按时间新 → 旧），超长对话页按需扩大窗口。
-final aiMessagesWindowProvider =
-    StreamProvider.family<AiMessageWindow, AiMessagesWindowQuery>((
+/// 一次对话末尾若干条消息（按时间新 → 旧），超长对话页按需扩大窗口；
+/// 扩窗或切换对话后自动销毁旧窗口的 Drift 流订阅，避免内存与 SQLite 监听泄漏。
+final aiMessagesWindowProvider = StreamProvider.autoDispose
+    .family<AiMessageWindow, AiMessagesWindowQuery>((
       Ref ref,
       AiMessagesWindowQuery query,
     ) {

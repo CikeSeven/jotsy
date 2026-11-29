@@ -1,20 +1,19 @@
 // AI 对话页（重设计版 + 超长列表极致性能优化）：
 //
 // 只负责装配与状态隔离，将频繁变化的区块拆分为独立子树，避免局部更新牵连全页重建：
-// - [_AiChatTopBarSlot]：单独监听 `aiConversationProvider(id)`，标题/置顶更新不重建消息流；
+// - [AiChatTopBarSlot]：单独监听 `aiConversationProvider(id)`，标题/置顶更新不重建消息流；
 // - [AiChatMessageList]：基于 `AiChatScrollView`（反向顶对齐视口）+ SQLite 尾部分页
 //   （60 起步、按需 +80）+ LRU 消息解析缓存，数千条超长对话 O(1) 秒开、零跳动、零重解；
-// - [_AiChatComposerSlot]：单独监听附图控制器与确认等待态，打字、选图、计时器跳秒
+// - [AiChatComposerSlot]：单独监听附图控制器与确认等待态，打字、选图、计时器跳秒
 //   绝不重建上方历史消息。
-// - 级联“＋”菜单提供“对话范围”（含自定义日期与固定一篇日记）、相册与拍照；
-//   顶部标题菜单提供重命名、置顶、切换人设、导出与删除；欢迎态顶栏可直接切换人设。
+// - 级联“＋”菜单提供“对话范围”（含自定义日期与固定一篇日记）、人设、相册与拍照；
+//   顶部标题菜单提供重命名、置顶、导出与删除；欢迎态顶栏可直接切换人设。
 
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/app_breakpoints.dart';
 import '../../../core/database/app_database.dart';
@@ -33,25 +32,19 @@ import '../../widgets/width_layout_builder.dart';
 import '../controllers/ai_chat_controller.dart';
 import '../controllers/ai_chat_flows.dart';
 import '../controllers/ai_chat_links.dart';
-import '../models/ai_agent_steps.dart';
 import '../models/ai_built_ins.dart';
 import '../models/ai_chat_scope.dart';
-import '../models/ai_conversation_options.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_recap_range.dart';
 import '../providers/ai_chat_return_provider.dart';
 import '../providers/ai_chat_view_memory_provider.dart';
 import '../providers/ai_providers.dart';
-import '../providers/ai_records_providers.dart';
 import '../sections/chat/ai_answer_actions.dart';
-import '../sections/chat/ai_chat_composer.dart';
-import '../sections/chat/ai_chat_composer_images.dart';
 import '../sections/chat/ai_chat_history_drawer.dart';
 import '../sections/chat/ai_chat_history_panel.dart';
 import '../sections/chat/ai_chat_message_list.dart';
 import '../sections/chat/ai_chat_model_sheet.dart';
-import '../sections/chat/ai_chat_top_bar.dart';
-import '../viewmodels/ai_labels.dart';
+import '../sections/chat/ai_chat_slots.dart';
 import '../viewmodels/ai_parsed_message.dart';
 import '../viewmodels/ai_task_prompts.dart';
 import '../widgets/ai_chat_scroll_controller.dart';
@@ -494,7 +487,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                     ? null
                     : AiChatHistoryDrawer(pageWidth: width, child: panel),
                 drawerEnableOpenDragGesture: false,
-                appBar: _AiChatTopBarSlot(
+                appBar: AiChatTopBarSlot(
                   conversationId: id,
                   persona: persona,
                   scopeLabel: scopeLabel,
@@ -529,7 +522,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                     padding: EdgeInsetsDirectional.only(
                       start: docked ? _dockWidth + 1 : 0,
                     ),
-                    child: _AiChatComposerSlot(
+                    child: AiChatComposerSlot(
                       controller: _controller,
                       input: _input,
                       inputFocus: _inputFocus,
@@ -565,266 +558,6 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 独立顶栏槽位：单独订阅 `aiConversationProvider(id)`，标题/置顶变更不重建消息流。
-class _AiChatTopBarSlot extends ConsumerWidget implements PreferredSizeWidget {
-  const _AiChatTopBarSlot({
-    required this.conversationId,
-    required this.persona,
-    required this.scopeLabel,
-    required this.docked,
-    required this.blank,
-    required this.onHistory,
-    required this.onNewChat,
-    required this.onDelete,
-    required this.onExport,
-    required this.onSettings,
-    this.onSwitchPersona,
-  });
-
-  final String? conversationId;
-  final AiPersonaInfo persona;
-  final String scopeLabel;
-  final bool docked;
-  final bool blank;
-  final VoidCallback onHistory;
-  final VoidCallback onNewChat;
-  final ValueChanged<AiConversationRow?> onDelete;
-  final ValueChanged<String> onExport;
-  final VoidCallback onSettings;
-  final VoidCallback? onSwitchPersona;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(64);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final id = conversationId;
-    final conversation = id == null
-        ? null
-        : ref.watch(aiConversationProvider(id)).value;
-    final title = conversation?.title.trim().isNotEmpty ?? false
-        ? conversation!.title
-        : l10n.aiChatUntitled;
-    return AiChatTopBar(
-      title: title,
-      persona: persona,
-      scopeLabel: scopeLabel,
-      conversation: conversation,
-      docked: docked,
-      blank: blank,
-      onHistory: onHistory,
-      onNewChat: onNewChat,
-      onDelete: () => onDelete(conversation),
-      onExport: () {
-        if (conversation != null) onExport(conversation.conversationId);
-      },
-      onSettings: onSettings,
-      onSwitchPersona: onSwitchPersona,
-    );
-  }
-}
-
-/// 独立输入栏槽位：单独监听附图、选图结果与确认等待态，打字/选图/计时器跳秒
-/// 绝不触发上方历史消息列表重建。
-class _AiChatComposerSlot extends ConsumerWidget {
-  const _AiChatComposerSlot({
-    required this.controller,
-    required this.input,
-    required this.inputFocus,
-    required this.images,
-    required this.pickResult,
-    required this.side,
-    required this.busy,
-    required this.blank,
-    required this.ready,
-    required this.busyStartedAt,
-    required this.defaultPersonaId,
-    required this.onSend,
-    required this.onStop,
-    required this.onPickImages,
-    required this.onTakePhoto,
-    required this.onSelectScope,
-    required this.onPickScopeSheet,
-    required this.onPickDateRange,
-    required this.onPickDiary,
-    required this.onPickPersona,
-    required this.onResetPersona,
-    required this.onPickModel,
-  });
-
-  final AiChatController controller;
-  final TextEditingController input;
-  final FocusNode inputFocus;
-  final DiaryCommentImagesController images;
-  final ValueNotifier<DiaryCommentImagePickResult?> pickResult;
-  final double side;
-  final bool busy;
-  final bool blank;
-  final bool ready;
-  final DateTime busyStartedAt;
-  final String? defaultPersonaId;
-  final VoidCallback onSend;
-  final VoidCallback onStop;
-  final VoidCallback onPickImages;
-  final VoidCallback? onTakePhoto;
-  final ValueChanged<AiChatScope> onSelectScope;
-  final VoidCallback onPickScopeSheet;
-  final VoidCallback onPickDateRange;
-  final VoidCallback onPickDiary;
-  final VoidCallback onPickPersona;
-  final VoidCallback onResetPersona;
-  final VoidCallback onPickModel;
-
-  Widget? _buildNote(BuildContext context, {required bool canSeeImages}) {
-    final l10n = context.l10n;
-    final result = pickResult.value;
-    if (result != null) {
-      final (String text, bool error) = switch (result) {
-        DiaryCommentImagePickResult.truncated => (
-          l10n.aiChatImagesTruncated(kAiMessageMaxImages),
-          false,
-        ),
-        DiaryCommentImagePickResult.permissionDenied => (
-          l10n.diaryCommentImagePermissionDenied,
-          true,
-        ),
-        DiaryCommentImagePickResult.cameraPermissionDenied => (
-          l10n.diaryMediaCameraPermissionDenied,
-          true,
-        ),
-        DiaryCommentImagePickResult.cameraUnavailable => (
-          l10n.diaryMediaCameraUnavailable,
-          true,
-        ),
-        _ => (l10n.diaryCommentImageAddFailed, true),
-      };
-      return AiComposerNote(text: text, error: error);
-    }
-    if (!canSeeImages && images.images.isNotEmpty) {
-      return AiComposerNote(text: l10n.aiChatImagesNoVision);
-    }
-    return null;
-  }
-
-  bool _isWaitingConfirm() {
-    final turn = controller.agentTurn;
-    if (turn == null) return false;
-    for (final step in turn.steps) {
-      for (final call in step.calls) {
-        if (call.status == AiToolCallStatus.awaitingConfirmation) return true;
-      }
-    }
-    return false;
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final prefs = ref.watch(aiPreferencesProvider);
-    final config = ref.watch(aiLocalConfigProvider);
-    final persona = aiPersonaById(
-      l10n,
-      prefs,
-      controller.personaId,
-      use: AiPersonaUse.chat,
-    );
-    final options = controller.options;
-    final model =
-        config.resolveRef(options.model) ?? config.resolveTask(AiTaskKind.chat);
-    final thinking = aiThinkingLevelLabel(l10n, options.thinking);
-    final scopeLabel = aiChatScopeLabel(l10n, controller.scope);
-    final scopeCustom = controller.scope.kind != AiChatScopeKind.auto;
-    final personaCustom = controller.personaId != defaultPersonaId;
-    final service = ref.watch(aiServiceProvider).value;
-    final canSeeImages =
-        prefs.isModuleEnabled(AiModule.vision) &&
-        model != null &&
-        (service?.acceptsImages(model) ?? model.model.supportsVision);
-
-    return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable?>[
-        images,
-        pickResult,
-        controller.agentTurn,
-      ]),
-      builder: (context, _) {
-        final waitingConfirm = busy && _isWaitingConfirm();
-        final String hintText;
-        if (waitingConfirm) {
-          hintText = l10n.aiChatInputHintConfirm;
-        } else if (busy) {
-          hintText = l10n.aiChatInputHintStreaming;
-        } else if (blank) {
-          hintText = l10n.aiChatInputHint;
-        } else {
-          hintText = l10n.aiChatInputHintFollowUp;
-        }
-
-        return AiChatComposer(
-          controller: input,
-          focusNode: inputFocus,
-          side: side,
-          busy: busy,
-          enabled: ready && !waitingConfirm,
-          hintText: hintText,
-          onSend: onSend,
-          onStop: onStop,
-          images: images,
-          onPickImages: onPickImages,
-          onTakePhoto: onTakePhoto,
-          note: _buildNote(context, canSeeImages: canSeeImages),
-          contextChips: <Widget>[
-            if (scopeCustom)
-              AiComposerChip(
-                icon: FontAwesomeIcons.filter,
-                label: l10n.aiChatScopeChipLabel(scopeLabel),
-                tooltip: l10n.aiChatScope,
-                clearTooltip: l10n.aiChatScopeClear,
-                onPressed: busy ? null : onPickScopeSheet,
-                onClear: busy
-                    ? null
-                    : () => onSelectScope(const AiChatScope.auto()),
-              ),
-            if (personaCustom)
-              AiComposerChip(
-                emoji: persona.emoji,
-                label: persona.name,
-                tooltip: l10n.aiChatPersona,
-                onPressed: busy ? null : onPickPersona,
-                onClear: busy ? null : onResetPersona,
-              ),
-          ],
-          scopeSubmenu: AiComposerScopeSubmenu(
-            scope: controller.scope,
-            enabled: !busy,
-            onSelectScope: onSelectScope,
-            onPickDateRange: onPickDateRange,
-            onPickDiary: onPickDiary,
-          ),
-          statusIndicator: busy
-              ? AiComposerLiveStatus(
-                  waitingConfirmation: waitingConfirm,
-                  startedAt: busyStartedAt,
-                )
-              : null,
-          model: AiComposerModelButton(
-            providerName: model?.provider.name,
-            label: model == null
-                ? l10n.aiChatModel
-                : options.thinking == null
-                ? model.model.label
-                : '${model.model.label} · $thinking',
-            custom: options != AiConversationOptions.defaults,
-            tooltip: l10n.aiChatModelSheetTitle,
-            onPressed: busy ? null : onPickModel,
-          ),
-        );
-      },
     );
   }
 }

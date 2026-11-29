@@ -130,9 +130,10 @@ class _AiRevealedMarkdownState extends State<AiRevealedMarkdown>
   Duration _lastTick = Duration.zero;
 
   /// 增量引用规范化状态：避免流式时每帧对整段长文本重新跑正则。
+  static const int _maxOpenBracketLookahead = 64;
   String _normSource = '';
   int _normCommittedRawEnd = 0;
-  String _normCommitted = '';
+  final StringBuffer _normCommitted = StringBuffer();
   int _lastNormalizedCut = -1;
   String _lastNormalizedOutput = '';
 
@@ -207,7 +208,7 @@ class _AiRevealedMarkdownState extends State<AiRevealedMarkdown>
   void _resetNormalization() {
     _normSource = '';
     _normCommittedRawEnd = 0;
-    _normCommitted = '';
+    _normCommitted.clear();
     _lastNormalizedCut = -1;
     _lastNormalizedOutput = '';
   }
@@ -230,27 +231,32 @@ class _AiRevealedMarkdownState extends State<AiRevealedMarkdown>
     }
 
     // 只扫描已提交位置之后的新增片段（严格 O(Δ)）：若末尾有尚未闭合的 `[`，
-    // 把它留到下一次再提交，避免拆断跨帧出现的 `[D1, D2]`。
+    // 且尚未换行且长度在引用上限内，把它留到下一次再提交，避免拆断跨帧出现的
+    // `[D1, D2]`；普通未闭合 `[` 超过上限或遇到换行立即提交，防止退化回 O(N)。
     final slice = cut >= full.length ? full : full.substring(0, cut);
     final pending = slice.substring(_normCommittedRawEnd);
     final openInPending = pending.lastIndexOf('[');
     final closeInPending = openInPending >= 0
         ? pending.indexOf(']', openInPending)
         : -1;
-    final commitLen = openInPending >= 0 && closeInPending < 0
-        ? openInPending
-        : pending.length;
+    final holdOpen =
+        openInPending >= 0 &&
+        closeInPending < 0 &&
+        pending.length - openInPending <= _maxOpenBracketLookahead &&
+        !pending.substring(openInPending).contains('\n');
+    final commitLen = holdOpen ? openInPending : pending.length;
     if (commitLen > 0) {
-      _normCommitted += aiNormalizeCitations(pending.substring(0, commitLen));
+      _normCommitted.write(
+        aiNormalizeCitations(pending.substring(0, commitLen)),
+      );
       _normCommittedRawEnd += commitLen;
     }
+    final committed = _normCommitted.toString();
     final tail = commitLen < pending.length
         ? aiNormalizeCitations(pending.substring(commitLen))
         : '';
     _lastNormalizedCut = cut;
-    _lastNormalizedOutput = tail.isEmpty
-        ? _normCommitted
-        : _normCommitted + tail;
+    _lastNormalizedOutput = tail.isEmpty ? committed : '$committed$tail';
     return _lastNormalizedOutput;
   }
 
@@ -353,17 +359,26 @@ class _AiStreamingCaretState extends State<_AiStreamingCaret>
       _controller.duration = widget.slow
           ? ExpressiveMotion.aiCaretSlowLoop
           : ExpressiveMotion.aiCaretLoop;
-      _syncAnimation();
+      _syncAnimation(restart: true);
     }
   }
 
-  void _syncAnimation() {
+  void _syncAnimation({bool restart = false}) {
     if (ExpressiveMotion.reduceMotion(context)) {
       _controller.stop();
       _controller.value = 1;
       return;
     }
-    if (!_controller.isAnimating) {
+    if (restart) {
+      // AnimationController.repeat() 在启动时会把当时的 duration 固化进
+      // _RepeatingSimulation；切换慢呼吸必须重新调用 repeat()，并保留当前
+      // value 继续往返，避免亮度突跳。
+      final current = _controller.value;
+      _controller
+        ..stop()
+        ..value = current
+        ..repeat(reverse: true);
+    } else if (!_controller.isAnimating) {
       _controller.repeat(reverse: true);
     }
   }

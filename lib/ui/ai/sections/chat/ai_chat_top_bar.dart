@@ -228,11 +228,6 @@ class _ActiveTitleMenu extends StatelessWidget {
           child: Text(row!.pinned ? l10n.aiChatUnpin : l10n.aiChatPin),
         ),
         ExpressiveMenuItem(
-          leadingIcon: const FaIcon(FontAwesomeIcons.faceSmile),
-          onPressed: onSwitchPersona,
-          child: Text(l10n.aiChatSwitchPersona),
-        ),
-        ExpressiveMenuItem(
           leadingIcon: const FaIcon(FontAwesomeIcons.fileExport),
           onPressed: onExport,
           child: Text(l10n.aiChatExport),

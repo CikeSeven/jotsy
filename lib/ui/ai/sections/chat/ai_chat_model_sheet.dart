@@ -101,12 +101,13 @@ class _ModelSheetState extends State<_ModelSheet> {
   }
 
   void _openProviders(BuildContext context) {
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    navigator.pop();
     if (widget.onManageProviders case final callback?) {
       callback();
       return;
     }
-    Navigator.of(context).push<void>(
+    navigator.push<void>(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => const AiProvidersPage(),
       ),

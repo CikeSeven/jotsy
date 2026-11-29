@@ -177,12 +177,12 @@ class RenderTopAlignedReverseViewport extends RenderViewport {
         final delta = currentExtent - _lastFreezeExtent;
         if (delta.abs() >= 0.5) {
           final next = offset.pixels + delta;
-          if (next >= 0) {
-            offset.correctBy(delta);
-            _lastFreezeExtent = currentExtent;
+          // 减量超出当前偏移时夹逼到 0，避免残留细小偏移。
+          final applied = next >= 0 ? delta : -offset.pixels;
+          _lastFreezeExtent = currentExtent;
+          if (applied.abs() >= 0.5) {
+            offset.correctBy(applied);
             super.performLayout();
-          } else {
-            _lastFreezeExtent = currentExtent;
           }
         }
       } else {

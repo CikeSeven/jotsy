@@ -19,6 +19,7 @@ import '../../../diaries/providers/diary_mood_palette_provider.dart';
 import '../../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../../widgets/desktop_horizontal_scroll.dart';
 import '../../models/ai_tool_subject.dart';
+import '../../providers/ai_records_providers.dart';
 import '../../viewmodels/ai_task_prompts.dart';
 
 class AiCitationCardsStrip extends StatelessWidget {
@@ -215,21 +216,24 @@ class AiCitationCardsStrip extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          DesktopHorizontalScroll(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: <Widget>[
-                  for (final (index, citation)
-                      in citations.indexed) ...<Widget>[
-                    if (index > 0) const SizedBox(width: 8),
-                    _CitedDiaryCard(
-                      citation: citation,
-                      active: activeCitationRef == citation.ref,
-                      onTap: () => onSelectCitation(citation),
-                    ),
-                  ],
-                ],
+          SizedBox(
+            height: (84 * MediaQuery.textScalerOf(context).scale(1.0)).clamp(
+              84.0,
+              140.0,
+            ),
+            child: DesktopHorizontalScroll(
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: citations.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final citation = citations[index];
+                  return _CitedDiaryCard(
+                    citation: citation,
+                    active: activeCitationRef == citation.ref,
+                    onTap: () => onSelectCitation(citation),
+                  );
+                },
               ),
             ),
           ),
@@ -261,6 +265,13 @@ class _CitedDiaryCard extends ConsumerWidget {
         .watch(diaryLinkDiaryProvider(citation.diaryId))
         .value
         ?.diary;
+    final isPrivate =
+        liveDiary == null &&
+        (ref
+                .watch(aiPrivateDiaryIdsProvider)
+                .value
+                ?.contains(citation.diaryId) ??
+            false);
     final moodPalette = ref.watch(diaryMoodPaletteProvider);
     final moodEmoji = liveDiary == null
         ? null
@@ -274,11 +285,12 @@ class _CitedDiaryCard extends ConsumerWidget {
         : citation.ref;
     final date = liveDiary?.createdAt ?? citation.date;
     final dateText = DateFormat.MMMd(l10n.localeName).format(date);
-    final title =
-        (liveDiary?.title.trim().isNotEmpty == true
-                ? liveDiary!.title.trim()
-                : citation.title.trim())
-            .ifEmpty(dateText.ifEmpty(l10n.aiChatScopeEntry));
+    final title = isPrivate
+        ? l10n.diaryLinkCardPrivate
+        : (liveDiary?.title.trim().isNotEmpty == true
+                  ? liveDiary!.title.trim()
+                  : citation.title.trim())
+              .ifEmpty(dateText.ifEmpty(l10n.aiChatScopeEntry));
 
     final fill = active
         ? colors.primaryContainer.withValues(alpha: 0.42)
@@ -347,7 +359,13 @@ class _CitedDiaryCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (moodColor != null)
+                    if (isPrivate)
+                      FaIcon(
+                        FontAwesomeIcons.lock,
+                        size: 10,
+                        color: colors.onSurfaceVariant,
+                      )
+                    else if (moodColor != null)
                       Container(
                         width: 7,
                         height: 7,

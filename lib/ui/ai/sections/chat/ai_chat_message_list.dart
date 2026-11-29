@@ -23,8 +23,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/ai/ai_provider_config.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -113,10 +116,16 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
   List<AiMessageRow> _stableMessages = const <AiMessageRow>[];
   Map<String, int> _indexById = const <String, int>{};
 
-  /// 打开这段对话时已经在的消息 id（不播发送上浮动画）。
-  Set<String>? _presentAtOpen;
+  /// 已见过的消息 id 与打开时窗口里最新的创建时间，用来区分“本轮刚发出的新问题”
+  /// 与“向上分页加载出的更早历史”。只有新发出的用户消息进入 [_freshSendIds]，
+  /// 播完一次入场动效后静默移除，防止分页与滚出再入反复重播发送动画。
+  bool _hasInitialWindow = false;
+  DateTime? _newestSeenAt;
+  final Set<String> _knownMessageIds = <String>{};
+  final Set<String> _freshSendIds = <String>{};
+  final Map<String, Timer> _freshSendTimers = <String, Timer>{};
 
-  /// 当前流式轮次序号，用于向反向视口传递稳定的锚点冻结 token。
+  /// 当前流式轮次序号，用于向反向视口传递稳定的锚点冻结 token（整轮不变）。
   int _liveTurnSeq = 0;
   bool _wasBusy = false;
 
@@ -125,6 +134,60 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
     super.initState();
     _syncConversationState(widget.controller.conversationId, initial: true);
     _wasBusy = widget.controller.busy;
+  }
+
+  @override
+  void dispose() {
+    _clearFreshSendTimers();
+    super.dispose();
+  }
+
+  void _clearFreshSendTimers() {
+    for (final timer in _freshSendTimers.values) {
+      timer.cancel();
+    }
+    _freshSendTimers.clear();
+  }
+
+  void _markFreshSend(String messageId) {
+    _freshSendIds.add(messageId);
+    _freshSendTimers[messageId]?.cancel();
+    // 不触发 setState，避免打断正在进行的入场动画；待动画播完后静默移除，
+    // 之后该气泡滚出视口再重入时 animateIn 即为 false，不会二次播放。
+    _freshSendTimers[messageId] = Timer(
+      ExpressiveMotion.aiSendRise + ExpressiveMotion.beat,
+      () {
+        _freshSendIds.remove(messageId);
+        _freshSendTimers.remove(messageId);
+      },
+    );
+  }
+
+  void _trackIncomingRows(List<AiMessageRow> rows) {
+    if (!_hasInitialWindow) {
+      _hasInitialWindow = true;
+      for (final row in rows) {
+        _knownMessageIds.add(row.messageId);
+        if (_newestSeenAt == null || row.createdAt.isAfter(_newestSeenAt!)) {
+          _newestSeenAt = row.createdAt;
+        }
+      }
+      return;
+    }
+    // rows 按时间新 → 旧排列；比打开水位更新的新增用户消息才是刚发出的问题，
+    // 向上分页补进来的旧消息时间戳更早，直接记入 _knownMessageIds 不播入场动画。
+    final watermark = _newestSeenAt;
+    for (final row in rows) {
+      final isNew = _knownMessageIds.add(row.messageId);
+      if (!isNew) continue;
+      final atHead = watermark == null || !row.createdAt.isBefore(watermark);
+      if (atHead && row.role == AiMessageRole.user) {
+        _markFreshSend(row.messageId);
+      }
+      if (_newestSeenAt == null || row.createdAt.isAfter(_newestSeenAt!)) {
+        _newestSeenAt = row.createdAt;
+      }
+    }
   }
 
   @override
@@ -151,7 +214,11 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
       _lastWindow = null;
       _stableMessages = const <AiMessageRow>[];
       _indexById = const <String, int>{};
-      _presentAtOpen = <String>{};
+      _hasInitialWindow = true;
+      _newestSeenAt = null;
+      _knownMessageIds.clear();
+      _freshSendIds.clear();
+      _clearFreshSendTimers();
       _cache.clear();
       return;
     }
@@ -159,9 +226,13 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
       _lastWindow = null;
       _stableMessages = const <AiMessageRow>[];
       _indexById = const <String, int>{};
-      _presentAtOpen = switchedFromExisting || widget.controller.busy
-          ? (switchedFromExisting ? null : <String>{})
-          : null;
+      // 从空白页发起提问（busy == true 且非切换已有对话）时，首条落库的用户消息
+      // 需要播放发送上浮动画；打开已有对话时首批窗口视为历史消息不播动画。
+      _hasInitialWindow = !switchedFromExisting && widget.controller.busy;
+      _newestSeenAt = null;
+      _knownMessageIds.clear();
+      _freshSendIds.clear();
+      _clearFreshSendTimers();
       _cache.clear();
       final bucket = ref.read(aiChatViewMemoryProvider).bucketFor(id);
       final savedLimit = widget.scroll.restoreSaved
@@ -255,20 +326,35 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
       );
     }
 
-    final asyncWindow = id == null
+    final windowQuery = id == null
         ? null
-        : ref.watch(
-            aiMessagesWindowProvider((conversationId: id, limit: _windowLimit)),
-          );
+        : (conversationId: id, limit: _windowLimit);
+    final asyncWindow = windowQuery == null
+        ? null
+        : ref.watch(aiMessagesWindowProvider(windowQuery));
     final liveWindow = asyncWindow?.value;
+    final windowError = asyncWindow?.hasError ?? false;
     if (liveWindow != null) {
       _lastWindow = liveWindow;
+      _loadingOlder = false;
+    } else if (windowError) {
+      // 查询出错时必须复位，避免分页状态永久锁死在加载中。
       _loadingOlder = false;
     }
     final window = liveWindow ?? _lastWindow;
 
     // 打开已有对话且首屏窗口还没读出来时先留白，防止闪出空状态或破坏滚动恢复。
     if (id != null && window == null && !busy) {
+      if (windowError && windowQuery != null) {
+        return Center(
+          child: TextButton.icon(
+            onPressed: () =>
+                ref.invalidate(aiMessagesWindowProvider(windowQuery)),
+            icon: const FaIcon(FontAwesomeIcons.rotateRight, size: 13),
+            label: Text(l10n.commonRetry),
+          ),
+        );
+      }
       return const SizedBox.shrink();
     }
 
@@ -286,9 +372,8 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
     final messages = _stabilizeFiltered(filtered);
 
     if (window != null) {
-      _presentAtOpen ??= <String>{for (final row in rows) row.messageId};
+      _trackIncomingRows(rows);
     }
-    final presentAtOpen = _presentAtOpen;
 
     // messages 为时间新 → 旧排列，因此索引越小越新。
     final lastUser = messages.indexWhere((m) => m.role == AiMessageRole.user);
@@ -301,9 +386,9 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
         config.resolveTask(AiTaskKind.chat);
     final alternateModel = _alternateModel(config, currentModel);
 
-    final freezeToken = busy
-        ? (controller.agentTurn?.messageId ?? 'live-$_liveTurnSeq')
-        : null;
+    // 整个 busy 轮次保持同一个稳定 token，避免智能体 turn.begin() 落库拿到
+    // messageId 那一帧 token 跳变导致跳过高度补偿。
+    final freezeToken = busy ? 'live-$_liveTurnSeq' : null;
 
     final pendingSliver = SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: widget.side),
@@ -386,8 +471,7 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
               handoff: isLatestAssistant ? widget.reveal : null,
               animateIn:
                   message.role == AiMessageRole.user &&
-                  presentAtOpen != null &&
-                  !presentAtOpen.contains(message.messageId),
+                  _freshSendIds.contains(message.messageId),
             );
           },
           childCount: messages.length,
@@ -427,27 +511,39 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
                 pendingSliver,
                 // Sliver 2：历史消息（按新 → 旧索引，O(1) key 定位，LRU 解析缓存）。
                 historySliver,
-                // Sliver 3：还有更早历史时在顶部显示加载提示。
+                // Sliver 3：还有更早历史时在顶部显示加载提示（查询报错时允许点按重试）。
                 if (hasMore)
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          const ExpressiveLoadingIndicator(size: 16),
-                          const SizedBox(width: 8),
-                          Text(
-                            l10n.aiChatLoadOlder,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
+                      child: windowError && windowQuery != null
+                          ? Center(
+                              child: TextButton(
+                                onPressed: () {
+                                  setState(() => _loadingOlder = true);
+                                  ref.invalidate(
+                                    aiMessagesWindowProvider(windowQuery),
+                                  );
+                                },
+                                child: Text(l10n.commonRetry),
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: <Widget>[
+                                const ExpressiveLoadingIndicator(size: 16),
+                                const SizedBox(width: 8),
+                                Text(
+                                  l10n.aiChatLoadOlder,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
                                 ),
-                          ),
-                        ],
-                      ),
+                              ],
+                            ),
                     ),
                   ),
                 // Sliver 4：顶部留白。

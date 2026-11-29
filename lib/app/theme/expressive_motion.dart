@@ -48,15 +48,13 @@ abstract final class ExpressiveMotion {
   /// - [aiSendRise]：发送后用户气泡由输入框上浮落位；
   /// - [aiDotLoop] / [aiDotStagger]：过程卡三颗呼吸圆点周期与错峰；
   /// - [aiCaretLoop] / [aiCaretSlowLoop] / [aiStallPause]：流式光标闪烁周期，
-  ///   停顿超过 [aiStallPause] 后切为慢呼吸；
-  /// - [aiCardContentDelay]：确认 / 回执卡展开后内部内容错峰淡入延迟。
+  ///   停顿超过 [aiStallPause] 后切为慢呼吸。
   static const aiSendRise = Duration(milliseconds: 220);
   static const aiDotLoop = Duration(milliseconds: 1200);
   static const aiDotStagger = Duration(milliseconds: 150);
   static const aiCaretLoop = Duration(milliseconds: 1000);
   static const aiCaretSlowLoop = Duration(milliseconds: 1800);
   static const aiStallPause = Duration(milliseconds: 1500);
-  static const aiCardContentDelay = Duration(milliseconds: 60);
 
   /// 专注页专属过渡与仪式时长 token（集中定义，避免 UI 层散写毫秒数）。
   static const focusColor = Duration(milliseconds: 560);

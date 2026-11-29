@@ -112,55 +112,62 @@ class _AiChatErrorCardState extends State<AiChatErrorCard> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
                   children: <Widget>[
-                    if (widget.onRetry != null) ...<Widget>[
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: retryBg,
-                          foregroundColor: colors.onSurface,
-                          elevation: 0,
-                          visualDensity: VisualDensity.compact,
-                          shape: const StadiumBorder(),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          textStyle: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: widget.onRetry,
-                        icon: const FaIcon(
-                          FontAwesomeIcons.rotateRight,
-                          size: 12,
-                        ),
-                        label: Text(l10n.commonRetry),
+                    if (widget.onRetry != null || needsSettings)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          if (widget.onRetry != null)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: retryBg,
+                                foregroundColor: colors.onSurface,
+                                elevation: 0,
+                                visualDensity: VisualDensity.compact,
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                textStyle: theme.textTheme.labelMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              onPressed: widget.onRetry,
+                              icon: const FaIcon(
+                                FontAwesomeIcons.rotateRight,
+                                size: 12,
+                              ),
+                              label: Text(l10n.commonRetry),
+                            ),
+                          if (needsSettings)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.onErrorContainer,
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                textStyle: theme.textTheme.labelMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (BuildContext context) =>
+                                      const AiSettingsPage(),
+                                ),
+                              ),
+                              child: Text(l10n.aiErrorOpenSettings),
+                            ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                    ],
-                    if (needsSettings)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.onErrorContainer,
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          textStyle: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (BuildContext context) =>
-                                const AiSettingsPage(),
-                          ),
-                        ),
-                        child: Text(l10n.aiErrorOpenSettings),
-                      ),
-                    const Spacer(),
                     if (detail != null)
                       TextButton.icon(
                         style: TextButton.styleFrom(

@@ -20,6 +20,7 @@ class DiaryLinkSearchView extends ConsumerStatefulWidget {
     required this.kind,
     required this.onPick,
     this.excludeDiaryId,
+    this.customSearch,
   });
 
   final DiaryLinkKind kind;
@@ -27,6 +28,10 @@ class DiaryLinkSearchView extends ConsumerStatefulWidget {
 
   /// 正在编辑的这篇，不列出。
   final String? excludeDiaryId;
+
+  /// 可选自定义候选检索（如 AI 固定单篇日记需复用 `getAiContextDiaries` 过滤
+  /// 未解封胶囊与 AI 隐私排除项）。
+  final DiaryLinkSearch? customSearch;
 
   @override
   ConsumerState<DiaryLinkSearchView> createState() =>
@@ -44,6 +49,9 @@ class _DiaryLinkSearchViewState extends ConsumerState<DiaryLinkSearchView> {
     String query,
     Set<DiaryLinkKind> kinds,
   ) async {
+    if (widget.customSearch case final search?) {
+      return search(query, kinds);
+    }
     final db = ref.read(appDatabaseProvider);
     final l10n = context.l10n;
     final tree = await readDiaryLinkNotebookTree(ref, kinds);

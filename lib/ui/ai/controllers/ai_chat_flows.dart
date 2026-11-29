@@ -20,6 +20,7 @@ import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../models/ai_chat_scope.dart';
+import '../models/ai_preferences.dart';
 import '../widgets/ai_dialogs.dart';
 
 /// 范围胶囊上的文字。
@@ -64,7 +65,10 @@ Future<AiChatScope?> pickAiChatDateRange(
   return range == null ? null : AiChatScope.range(range.start, range.end);
 }
 
-/// 挑选一篇非私密日记固定为当前对话范围，取消返回 null。
+/// 挑选一篇允许发给 AI 的日记固定为当前对话范围，取消返回 null。
+///
+/// 候选统一经 `getAiContextDiaries` 查询，排除回收站、未解封时间胶囊、私密日记
+/// 以及 AI 隐私设置里排除的日记本与标签，避免选中后在发送时被静默丢弃或越界。
 Future<AiChatScope?> pickAiChatDiary(BuildContext context) async {
   final picked = await showAppModalBottomSheet<DiaryLinkCandidate>(
     context: context,
@@ -77,26 +81,57 @@ Future<AiChatScope?> pickAiChatDiary(BuildContext context) async {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  sheetContext.l10n.aiChatScopePinDiary,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+          child: Consumer(
+            builder: (context, ref, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    sheetContext.l10n.aiChatScopePinDiary,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              DiaryLinkSearchView(
-                kind: DiaryLinkKind.diary,
-                onPick: (candidate) =>
-                    Navigator.of(sheetContext).pop(candidate),
-              ),
-            ],
+                DiaryLinkSearchView(
+                  kind: DiaryLinkKind.diary,
+                  customSearch: (query, _) async {
+                    final db = ref.read(appDatabaseProvider);
+                    final localeName = sheetContext.l10n.localeName;
+                    final settings = await ref.read(
+                      settingsServiceProvider.future,
+                    );
+                    final privacy = AiPreferences.decode(
+                      settings.aiPrefsRawNotifier.value,
+                    ).privacy;
+                    final trimmed = query.trim();
+                    final entries = await db.getAiContextDiaries(
+                      keywords: trimmed.isEmpty
+                          ? const <String>[]
+                          : <String>[trimmed],
+                      excludedNotebookIds: privacy.excludedNotebookIds,
+                      excludedTagNames: privacy.excludedTagNames,
+                      newestFirst: true,
+                      limit: trimmed.isEmpty ? 5 : 8,
+                    );
+                    final dateFormat = DateFormat.yMMMd(localeName);
+                    return <DiaryLinkCandidate>[
+                      for (final entry in entries)
+                        DiaryLinkCandidate.diary(
+                          target: DiaryLinkTarget.diary(entry.diaryId),
+                          label: _aiDiaryCandidateLabel(entry, dateFormat),
+                          createdAt: entry.createdAt,
+                        ),
+                    ];
+                  },
+                  onPick: (candidate) =>
+                      Navigator.of(sheetContext).pop(candidate),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -104,6 +139,17 @@ Future<AiChatScope?> pickAiChatDiary(BuildContext context) async {
   );
   if (picked == null) return null;
   return AiChatScope.diary(diaryId: picked.target.id, diaryTitle: picked.label);
+}
+
+String _aiDiaryCandidateLabel(AiContextDiary entry, DateFormat dateFormat) {
+  final title = entry.title.trim();
+  if (title.isNotEmpty) return title;
+  final body = entry.contentText.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (body.isNotEmpty) {
+    final chars = body.characters;
+    return chars.length > 30 ? '${chars.take(30)}…' : body;
+  }
+  return dateFormat.format(entry.createdAt);
 }
 
 /// 选对话范围（底部面板形式，兼容从顶部或范围胶囊直接调起）。

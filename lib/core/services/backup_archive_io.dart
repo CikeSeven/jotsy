@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'backup_zip_reader.dart';
@@ -31,6 +32,34 @@ class BackupArchiveIO {
           output.closeSync();
         }
       }, debugName: 'backup.json');
+
+  /// 用同一份紧凑 JSON 字节计算哈希并写入 gzip。
+  static Future<String> writeJsonGzipAndHash(
+    String path,
+    Map<String, Object?> payload,
+  ) => Isolate.run<String>(() {
+    Digest? digest;
+    final hash = sha256.startChunkedConversion(
+      ChunkedConversionSink<Digest>.withCallback((values) {
+        digest = values.single;
+      }),
+    );
+    final file = File(path).openSync(mode: FileMode.write);
+    try {
+      final compressed = gzip.encoder.startChunkedConversion(
+        _JsonFileSink(file),
+      );
+      final encoder = const JsonEncoder()
+          .fuse(utf8.encoder)
+          .startChunkedConversion(_JsonHashingSink(compressed, hash));
+      encoder.add(payload);
+      encoder.close();
+      file.flushSync();
+      return digest!.toString();
+    } finally {
+      file.closeSync();
+    }
+  }, debugName: 'backup.snapshot');
 
   static Future<void> encodeDirectory(
     Directory root, {
@@ -220,4 +249,23 @@ class _JsonFileSink implements Sink<List<int>> {
 
   @override
   void close() {}
+}
+
+class _JsonHashingSink implements Sink<List<int>> {
+  _JsonHashingSink(this.output, this.hash);
+
+  final Sink<List<int>> output;
+  final Sink<List<int>> hash;
+
+  @override
+  void add(List<int> bytes) {
+    hash.add(bytes);
+    output.add(bytes);
+  }
+
+  @override
+  void close() {
+    output.close();
+    hash.close();
+  }
 }

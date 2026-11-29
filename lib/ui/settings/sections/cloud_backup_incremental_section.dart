@@ -57,7 +57,8 @@ class CloudBackupIncrementalSection extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final options = target.options;
-    final autoOn = options.autoBackup && options.hasChain;
+    final canAutoBackup = state.canAutoBackup(options);
+    final autoOn = options.autoBackup && canAutoBackup;
     final status = cloudAutoBackupStatusText(l10n, state.lastAuto);
     final failed =
         state.lastAuto?.outcome == CloudAutoBackupOutcome.failed ||
@@ -113,11 +114,11 @@ class CloudBackupIncrementalSection extends StatelessWidget {
               children: <Widget>[
                 SettingsSwitchTile(
                   title: l10n.cloudAutoBackupTitle,
-                  subtitle: options.hasChain
+                  subtitle: canAutoBackup
                       ? l10n.cloudAutoBackupSubtitle
                       : l10n.cloudAutoBackupNeedsChain,
                   value: autoOn,
-                  onChanged: options.hasChain
+                  onChanged: canAutoBackup
                       ? (value) => update(
                           (current) => current.copyWith(autoBackup: value),
                         )

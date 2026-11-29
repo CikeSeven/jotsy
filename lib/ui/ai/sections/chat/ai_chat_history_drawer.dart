@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../../../app_surface/widgets/app_glass_scope.dart';
 import '../../../app_surface/widgets/app_glass_surface.dart';
 
-/// 手机与中宽窗口的历史抽屉：宽为页面的 85%、最多 340，结束边 24 圆角。
+/// 手机与中宽窗口的历史抽屉（设计稿 06）：宽为页面的 85%、最多 324，结束边 28 圆角。
 ///
 /// 材质与底部面板同一口径：玻璃（“面板”为玻璃）时为总是模糊的
 /// `AppGlassSurface`；经典时亮色 `surfaceContainerLowest`、暗色
-/// `surfaceContainerHigh`（DESIGN §2.1“二级表面”）。
+/// `surfaceContainerHigh`。
 class AiChatHistoryDrawer extends StatelessWidget {
   const AiChatHistoryDrawer({
     super.key,
@@ -23,10 +23,10 @@ class AiChatHistoryDrawer extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final glass = AppGlass.of(context).isGlass(AppGlassComponent.sheets);
-    const radius = BorderRadiusDirectional.horizontal(end: Radius.circular(24));
+    const radius = BorderRadiusDirectional.horizontal(end: Radius.circular(28));
     final width = pageWidth * 0.85;
     return Drawer(
-      width: width < 340 ? width : 340,
+      width: width < 324 ? width : 324,
       backgroundColor: glass
           ? Colors.transparent
           : (theme.brightness == Brightness.light

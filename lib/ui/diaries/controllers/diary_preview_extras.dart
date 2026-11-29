@@ -19,13 +19,12 @@ import 'diary_comment_flows.dart';
 /// 阅读版式正文之后的几块（留言区、提到这篇的日记、AI 回应）的数据与动作。
 ///
 /// 预览页（`DiaryPreviewView`）与阅读式编辑页共用：两处判断显隐的口径一致
-/// （功能开关、回收站、私密日记、截长图期间），留言的写 / 改 / 复制 / 删除
+/// （功能开关、回收站、私密日记），留言的写 / 改 / 复制 / 删除
 /// 都经 `diary_comment_flows.dart`。全部在调用方的 build 里调用（内部
 /// `ref.watch`），不持有状态。
 abstract final class DiaryPreviewExtras {
   /// 留言区的数据与动作；留言功能关闭、日记在回收站或首次读取还没返回时为
-  /// null（不显示留言区）。[suppressed]（截取分享长图期间）同样为 null：
-  /// 分享不带留言，但仍然订阅，截完立刻原样回来、不必重新读取。
+  /// null（不显示留言区）。
   ///
   /// [onWrite] 为留言区末尾“写留言…”的动作；[fromEditor] 为阅读式编辑页
   /// （留言里的日记本链接不打开，见 [openDiaryCommentLink]）。
@@ -35,14 +34,13 @@ abstract final class DiaryPreviewExtras {
     required Diary diary,
     required GlobalKey sectionKey,
     required VoidCallback onWrite,
-    bool suppressed = false,
     bool fromEditor = false,
   }) {
     if (!ref.watch(diaryCommentsEnabledProvider) || diary.isDeleted) {
       return null;
     }
     final rows = ref.watch(diaryCommentsProvider(diary.diaryId)).value;
-    if (rows == null || suppressed) return null;
+    if (rows == null) return null;
     return DiaryPreviewComments(
       diaryCreatedAt: diary.createdAt,
       comments: rows,
@@ -77,13 +75,9 @@ abstract final class DiaryPreviewExtras {
     return private != null && !private.contains(diary.diaryId);
   }
 
-  /// AI 回应区要显示的日记 id；不显示时为 null（见 [aiReplyAvailable]，
-  /// [suppressed] 为截取分享长图期间）。
-  static String? aiRepliesFor(
-    WidgetRef ref,
-    Diary diary, {
-    bool suppressed = false,
-  }) => aiReplyAvailable(ref, diary) && !suppressed ? diary.diaryId : null;
+  /// AI 回应区要显示的日记 id；不显示时为 null（见 [aiReplyAvailable]）。
+  static String? aiRepliesFor(WidgetRef ref, Diary diary) =>
+      aiReplyAvailable(ref, diary) ? diary.diaryId : null;
 
   /// 回应卡片上的“继续聊聊”：对话模块关闭时为 null。
   static ValueChanged<AiResultRow>? aiContinueChat(
@@ -99,17 +93,12 @@ abstract final class DiaryPreviewExtras {
         )
       : null;
 
-  /// “提到这篇的日记”；日记在回收站、[suppressed]（截取分享长图期间）或
-  /// 没有日记提到它时为 null（不显示）。
-  static DiaryPreviewBacklinks? backlinks(
-    WidgetRef ref,
-    Diary diary, {
-    bool suppressed = false,
-  }) {
+  /// “提到这篇的日记”；日记在回收站或没有日记提到它时为 null（不显示）。
+  static DiaryPreviewBacklinks? backlinks(WidgetRef ref, Diary diary) {
     if (diary.isDeleted) return null;
     final target = DiaryLinkTarget.diary(diary.diaryId);
     final items = ref.watch(diaryPreviewBacklinksProvider(target)).value;
-    if (items == null || items.isEmpty || suppressed) {
+    if (items == null || items.isEmpty) {
       return null;
     }
     return DiaryPreviewBacklinks(target: target, items: items);

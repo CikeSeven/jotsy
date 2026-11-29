@@ -279,13 +279,16 @@ class AppBackgroundSlot extends ChangeNotifier {
     final color = background.color;
     final scrim = background.scrimColor;
     final Color estimated;
+    final Color? imageBaseColor;
     if (background.isImage && scrim != null) {
       final average = visual.image?.averageColor;
       final under = average == null
           ? scheme.surface
           : Color.alphaBlend(average, scheme.surface);
+      imageBaseColor = under;
       estimated = Color.alphaBlend(scrim, under);
     } else {
+      imageBaseColor = null;
       estimated = color ?? scheme.surface;
     }
     final deferred = deferScrim && background.isImage ? scrim : null;
@@ -318,6 +321,7 @@ class AppBackgroundSlot extends ChangeNotifier {
       deferredScrim: deferred,
       solidBarColor: color ?? scheme.surface,
       estimatedColor: estimated,
+      imageBaseColor: imageBaseColor,
       contentBackdropKey: contentBackdropKey,
       contentGlass: contentGlass,
     );

@@ -20,8 +20,11 @@ abstract class CloudDriveProvider {
   /// [CloudBackupFailure.sessionExpired]。
   Future<CloudOAuthToken> refresh(CloudBackupHttp http, CloudOAuthToken token);
 
-  /// 授权后读取账号名（邮箱或昵称）用于展示；读取失败返回 null，不影响授权。
-  Future<String?> fetchAccount(CloudBackupHttp http, CloudOAuthSession session);
+  /// 授权后读取账号稳定标识与展示名（邮箱或昵称）；读取失败返回 null，不影响授权。
+  Future<CloudDriveAccount?> fetchAccount(
+    CloudBackupHttp http,
+    CloudOAuthSession session,
+  );
 
   CloudBackupRemote createRemote(
     CloudBackupHttp http,

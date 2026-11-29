@@ -170,7 +170,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   }
 
   /// 分享（不含长图：编辑页没有可整页截取的阅读视图）。
-  Future<void> _shareFromReading(DiaryPreviewResolvedStyle resolved) async {
+  Future<void> _shareFromReading() async {
     final detail = await _flushAndReload();
     if (detail == null || !mounted) return;
     await openDiaryPreviewShare(
@@ -178,7 +178,6 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
       ref,
       export: _readingExport,
       detail: detail,
-      background: resolved.background,
     );
   }
 
@@ -213,9 +212,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
           },
         ),
       ],
-      onShare: menu.skipsPreview
-          ? () => _shareFromReading(frame.resolved)
-          : null,
+      onShare: menu.skipsPreview ? _shareFromReading : null,
       onExport: menu.skipsPreview
           ? () async {
               final detail = await _flushAndReload();
@@ -271,7 +268,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   List<Widget> _mindMapDiaryMoreItems(_ReadingFrame frame) {
     return diaryMoreMenuItems(
       context.l10n,
-      onShare: () => _shareFromReading(frame.resolved),
+      onShare: _shareFromReading,
       settings: <Widget>[_editorSettingsMenuEntry()],
       onDelete: _deleteFromReading,
     );

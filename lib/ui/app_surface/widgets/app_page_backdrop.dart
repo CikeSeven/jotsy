@@ -40,6 +40,7 @@ class AppPageBackdrop {
     required this.pageColor,
     required this.solidBarColor,
     required this.estimatedColor,
+    this.imageBaseColor,
     this.contentBackdropKey,
     this.contentGlass,
     this.deferredScrim,
@@ -86,6 +87,10 @@ class AppPageBackdrop {
   final Color pageColor;
   final Color solidBarColor;
   final Color estimatedColor;
+
+  /// 图片背景未叠遮罩时的估计基色（图片均色垫在 surface 上）；非图片背景时为 null。
+  /// 供预览页“背景遮罩随基调染色”的长图导出按基调遮罩单次合成，避免重复叠两遍遮罩。
+  final Color? imageBaseColor;
 
   /// 背景交给页面画的图片遮罩；背景自己画遮罩（默认）时为 null。
   final Color? deferredScrim;
@@ -206,6 +211,7 @@ class AppPageBackdrop {
         other.pageColor == pageColor &&
         other.solidBarColor == solidBarColor &&
         other.estimatedColor == estimatedColor &&
+        other.imageBaseColor == imageBaseColor &&
         other.deferredScrim == deferredScrim &&
         other.contentBackdropKey == contentBackdropKey &&
         other.contentGlass == contentGlass;
@@ -220,6 +226,7 @@ class AppPageBackdrop {
     pageColor,
     solidBarColor,
     estimatedColor,
+    imageBaseColor,
     deferredScrim,
     contentBackdropKey,
     contentGlass,

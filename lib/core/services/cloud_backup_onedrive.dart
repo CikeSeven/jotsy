@@ -74,7 +74,7 @@ class OneDriveProvider extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
@@ -82,15 +82,19 @@ class OneDriveProvider extends CloudDriveProvider {
       session,
       (auth) => http.send(
         'GET',
-        _graphBase.resolve('me?\$select=displayName,mail,userPrincipalName'),
+        _graphBase.resolve('me?\$select=id,displayName,mail,userPrincipalName'),
         headers: auth,
       ),
     );
     if (!response.isSuccess) return null;
     final json = response.jsonObject;
-    return jsonString(json['mail']) ??
+    final id = jsonString(json['id']);
+    final displayName =
+        jsonString(json['mail']) ??
         jsonString(json['userPrincipalName']) ??
         jsonString(json['displayName']);
+    if (id == null && displayName == null) return null;
+    return CloudDriveAccount(id: id, displayName: displayName);
   }
 
   @override

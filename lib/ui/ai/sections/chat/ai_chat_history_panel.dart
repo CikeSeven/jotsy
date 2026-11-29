@@ -1,13 +1,13 @@
-// 对话记录（DESIGN §5.29“历史抽屉”）：手机与中宽窗口是对话页的左侧抽屉，
-// 宽窗口（≥ 1024）是常驻的左侧栏，内容相同。
+// 对话记录抽屉 / 宽窗口常驻侧栏（重设计版，见设计稿 06）：
 //
-// 自上而下：标题“对话记录”、胶囊搜索框（按标题与消息内容）、填充色调的
-// “新对话”、“AI 回顾”入口（回顾开启时）；然后是分组列表——置顶 / 今天 /
-// 昨天 / 最近 7 天 / 最近 30 天 / 按月份——每行标题与时间，当前对话
-// `secondaryContainer` 16 圆角高亮并在行尾放 ⋮；任意一行长按或右键弹同一
-// 菜单（重命名、置顶 / 取消置顶、导出对话、删除）。最底下一行“AI 设置”。
-//
-// 点一行由对话页在原地换到那段对话（不另开页面）。
+// - 顶行：“对话记录”标题 + 右侧色调胶囊“＋ 新对话”；
+// - 胶囊搜索框（按标题与消息正文匹配）；
+// - 可选的“AI 回顾”入口行（回顾模块开启时）；
+// - 懒加载 `ListView.builder` 渲染扁平化分组（置顶 / 今天 / 昨天 / 最近 7 天 /
+//   最近 30 天 / 按月），每行展示标题、时间与单行最新消息预览（由单次 SQLite
+//   窗口查询提供，无 N+1 查询，数百段对话零卡顿）；当前对话高亮并带 ⋮ 菜单，
+//   任意行支持长按 / 右键弹出操作菜单；
+// - 底部固定分隔线 + “AI 助手设置”。
 
 import 'dart:async';
 
@@ -26,6 +26,7 @@ import '../../../widgets/expressive_menu/expressive_menu_item.dart';
 import '../../../widgets/search_pill_field.dart';
 import '../../controllers/ai_chat_flows.dart';
 import '../../providers/ai_records_providers.dart';
+import '../../viewmodels/ai_citations.dart';
 
 /// 列表里对话的时间：今天写时分，今年写月日，更早写年月日。
 String aiConversationTime(AppLocalizations l10n, DateTime time) {
@@ -82,6 +83,22 @@ List<AiHistoryGroup> aiHistoryGroups(
     }
   }
   return groups;
+}
+
+sealed class _HistoryItem {
+  const _HistoryItem();
+}
+
+class _HistoryHeaderItem extends _HistoryItem {
+  const _HistoryHeaderItem(this.group);
+
+  final AiHistoryGroup group;
+}
+
+class _HistoryRowItem extends _HistoryItem {
+  const _HistoryRowItem(this.row);
+
+  final AiConversationRow row;
 }
 
 class AiChatHistoryPanel extends ConsumerStatefulWidget {
@@ -143,33 +160,77 @@ class _AiChatHistoryPanelState extends ConsumerState<AiChatHistoryPanel> {
     if (deleted) widget.onDeleted(row.conversationId);
   }
 
+  List<_HistoryItem> _flatten(List<AiHistoryGroup> groups) {
+    final items = <_HistoryItem>[];
+    for (final group in groups) {
+      items.add(_HistoryHeaderItem(group));
+      for (final row in group.rows) {
+        items.add(_HistoryRowItem(row));
+      }
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final rows = ref.watch(aiConversationsProvider(_query)).value;
-    final groups = rows == null
-        ? const <AiHistoryGroup>[]
-        : aiHistoryGroups(rows, DateTime.now());
+    final snippets =
+        ref.watch(aiConversationSnippetsProvider).value ??
+        const <String, String>{};
+    final items = rows == null
+        ? const <_HistoryItem>[]
+        : _flatten(aiHistoryGroups(rows, DateTime.now()));
     final isLight = theme.brightness == Brightness.light;
+
     return SafeArea(
       right: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
-            child: Text(
-              l10n.aiChatHistory,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 14, 12),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.aiChatHistory,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  style:
+                      (AppGlassField.tonalButtonStyle(context) ??
+                              FilledButton.styleFrom())
+                          .copyWith(
+                            visualDensity: VisualDensity.compact,
+                            padding: const WidgetStatePropertyAll<EdgeInsets>(
+                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            ),
+                            shape: const WidgetStatePropertyAll<OutlinedBorder>(
+                              StadiumBorder(),
+                            ),
+                            textStyle: WidgetStatePropertyAll<TextStyle?>(
+                              theme.textTheme.labelLarge?.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                  onPressed: widget.onNewChat,
+                  icon: const FaIcon(FontAwesomeIcons.plus, size: 12),
+                  label: Text(l10n.aiChatNewChat),
+                ),
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: SearchPillField(
               controller: _search,
               focusNode: _searchFocus,
@@ -182,21 +243,14 @@ class _AiChatHistoryPanelState extends ConsumerState<AiChatHistoryPanel> {
               idleOutline: ExpressiveSurfaces.cardBorderColor(colors),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: FilledButton.tonalIcon(
-              style: AppGlassField.tonalButtonStyle(context),
-              onPressed: widget.onNewChat,
-              icon: const FaIcon(FontAwesomeIcons.penToSquare, size: 14),
-              label: Text(l10n.aiChatNewChat),
-            ),
-          ),
-          if (widget.onRecaps case final onRecaps?)
+          if (widget.onRecaps case final onRecaps?) ...<Widget>[
+            const SizedBox(height: 6),
             _PanelLink(
               icon: FontAwesomeIcons.wandMagicSparkles,
               label: l10n.aiRecapTitle,
               onTap: onRecaps,
             ),
+          ],
           const SizedBox(height: 4),
           Expanded(
             child: rows == null
@@ -214,24 +268,34 @@ class _AiChatHistoryPanelState extends ConsumerState<AiChatHistoryPanel> {
                       ),
                     ),
                   )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-                    children: <Widget>[
-                      for (final group in groups) ...<Widget>[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                          child: Text(
-                            _groupLabel(l10n, group),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
+                    addAutomaticKeepAlives: false,
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final entry = items[index];
+                      switch (entry) {
+                        case _HistoryHeaderItem(:final group):
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                            child: Text(
+                              _groupLabel(l10n, group),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontSize: 12,
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                        ),
-                        for (final row in group.rows)
-                          _HistoryRow(
+                          );
+                        case _HistoryRowItem(:final row):
+                          final rawSnippet = snippets[row.conversationId];
+                          final cleanSnippet = rawSnippet == null
+                              ? null
+                              : aiStripCitations(rawSnippet).trim();
+                          return _HistoryRow(
                             key: ValueKey<String>(row.conversationId),
                             row: row,
+                            snippet: cleanSnippet,
                             selected: row.conversationId == widget.currentId,
                             onTap: () => widget.onSelect(row.conversationId),
                             onRename: () => unawaited(
@@ -247,21 +311,21 @@ class _AiChatHistoryPanelState extends ConsumerState<AiChatHistoryPanel> {
                             ),
                             onExport: () => widget.onExport(row.conversationId),
                             onDelete: () => unawaited(_delete(row)),
-                          ),
-                      ],
-                    ],
+                          );
+                      }
+                    },
                   ),
           ),
           Divider(
             height: 1,
-            color: colors.outlineVariant.withValues(alpha: 0.5),
+            color: colors.outlineVariant.withValues(alpha: 0.45),
           ),
           _PanelLink(
             icon: FontAwesomeIcons.gear,
-            label: l10n.aiChatOpenSettings,
+            label: l10n.aiChatAssistantSettings,
             onTap: widget.onSettings,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
         ],
       ),
     );
@@ -284,21 +348,33 @@ class _PanelLink extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: InkWell(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Row(
-            children: <Widget>[
-              SizedBox(
-                width: 20,
-                child: FaIcon(icon, size: 15, color: colors.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
-            ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 20,
+                  child: FaIcon(icon, size: 15, color: colors.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -310,6 +386,7 @@ class _HistoryRow extends StatelessWidget {
   const _HistoryRow({
     super.key,
     required this.row,
+    required this.snippet,
     required this.selected,
     required this.onTap,
     required this.onRename,
@@ -319,6 +396,7 @@ class _HistoryRow extends StatelessWidget {
   });
 
   final AiConversationRow row;
+  final String? snippet;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onRename;
@@ -331,6 +409,13 @@ class _HistoryRow extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final titleColor = selected
+        ? colors.onSecondaryContainer
+        : colors.onSurface;
+    final metaColor = selected
+        ? colors.onSecondaryContainer.withValues(alpha: 0.78)
+        : colors.onSurfaceVariant;
+
     return ExpressiveMenuAnchor(
       menuChildren: <Widget>[
         ExpressiveMenuItem(
@@ -358,58 +443,91 @@ class _HistoryRow extends StatelessWidget {
       builder: (context, menu, _) => GestureDetector(
         onLongPressStart: (details) => menu.openAt(details.globalPosition),
         onSecondaryTapDown: (details) => menu.openAt(details.globalPosition),
-        child: Material(
-          color: selected ? colors.secondaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(12, 10, selected ? 0 : 12, 10),
-              child: Row(
-                children: <Widget>[
-                  if (row.pinned) ...<Widget>[
-                    FaIcon(
-                      FontAwesomeIcons.thumbtack,
-                      size: 11,
-                      color: colors.primary,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Material(
+            color: selected ? colors.secondaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(12, 10, selected ? 2 : 12, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              if (row.pinned) ...<Widget>[
+                                FaIcon(
+                                  FontAwesomeIcons.thumbtack,
+                                  size: 11,
+                                  color: colors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  row.title.trim().isEmpty
+                                      ? l10n.aiChatUntitled
+                                      : row.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontSize: 14.5,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: titleColor,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                aiConversationTime(l10n, row.updatedAt),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 11.5,
+                                  color: metaColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (snippet != null &&
+                              snippet!.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 3),
+                            Text(
+                              snippet!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12.5,
+                                color: metaColor,
+                                height: 1.25,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 8),
+                    if (selected)
+                      IconButton(
+                        tooltip: l10n.aiChatMore,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: menu.open,
+                        icon: FaIcon(
+                          FontAwesomeIcons.ellipsisVertical,
+                          size: 14,
+                          color: colors.onSecondaryContainer,
+                        ),
+                      ),
                   ],
-                  Expanded(
-                    child: Text(
-                      row.title.trim().isEmpty
-                          ? l10n.aiChatUntitled
-                          : row.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: selected ? FontWeight.w600 : null,
-                        color: selected ? colors.onSecondaryContainer : null,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    aiConversationTime(l10n, row.updatedAt),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: selected
-                          ? colors.onSecondaryContainer
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (selected)
-                    IconButton(
-                      tooltip: l10n.aiChatMore,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: menu.open,
-                      icon: FaIcon(
-                        FontAwesomeIcons.ellipsisVertical,
-                        size: 14,
-                        color: colors.onSecondaryContainer,
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
           ),

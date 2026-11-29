@@ -33394,6 +33394,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show a side outline when a diary has multiple headings'**
   String get diaryPreviewStyleHeadingTocSubtitle;
+
+  /// AI chat welcome: section title above the suggested prompt rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Start here'**
+  String get aiChatWelcomeStart;
+
+  /// AI chat welcome: quick starter prompt about sleep and routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Review my sleep and routine over the past week'**
+  String get aiChatQuickSleep;
+
+  /// AI chat welcome: quick starter prompt to extract to-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn unfinished plans from recent entries into to-dos'**
+  String get aiChatQuickTodos;
+
+  /// AI chat message header status while the model is reasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get aiChatStatusThinking;
+
+  /// AI chat message header status while reading or searching entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading entries'**
+  String get aiChatStatusReading;
+
+  /// AI chat message header status while streaming the answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answering'**
+  String get aiChatStatusResponding;
+
+  /// AI chat message header and composer status while waiting for user confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you'**
+  String get aiChatStatusWaitingConfirm;
+
+  /// AI chat composer status showing elapsed answer time.
+  ///
+  /// In en, this message translates to:
+  /// **'Answering · {elapsed}'**
+  String aiChatReplyingElapsed(String elapsed);
+
+  /// AI chat composer hint in an active conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a follow-up…'**
+  String get aiChatInputHintFollowUp;
+
+  /// AI chat composer hint while an answer is streaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft your next question…'**
+  String get aiChatInputHintStreaming;
+
+  /// AI chat composer hint while a confirmation card is waiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm or cancel above to continue'**
+  String get aiChatInputHintConfirm;
+
+  /// AI chat citations strip: button to view all cited entries in a sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get aiChatCitationsAll;
+
+  /// AI chat inline citation preview card: copy quoted excerpt.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy quote'**
+  String get aiChatCitationCopyQuote;
+
+  /// AI chat inline citation preview card: loading state.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading entry…'**
+  String get aiChatCitationLoading;
+
+  /// AI chat follow-up suggestion chip: ask for more detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell me more about this'**
+  String get aiChatFollowUpMoreDetail;
+
+  /// AI chat follow-up suggestion chip: extract actionable to-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this into to-dos'**
+  String get aiChatFollowUpMakeTodos;
+
+  /// AI chat follow-up suggestion chip: compare with past diary entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare with earlier entries'**
+  String get aiChatFollowUpCompareEarlier;
+
+  /// AI chat follow-up suggestion chip: summarize key points.
+  ///
+  /// In en, this message translates to:
+  /// **'Summarize the key points'**
+  String get aiChatFollowUpSummarize;
+
+  /// AI chat model and thinking sheet: subtitle below the title.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to this chat only. New chats remember your latest choice.'**
+  String get aiChatModelSheetSubtitle;
+
+  /// AI model picker: badge marking the default chat model.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get aiModelDefaultBadge;
+
+  /// AI model capability badge: supports tool calling.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get aiModelTools;
+
+  /// AI model capability hint: tool calling is disabled for this model.
+  ///
+  /// In en, this message translates to:
+  /// **'No tools'**
+  String get aiModelNoToolsBadge;
+
+  /// AI chat model sheet footer: open AI providers management page.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage providers'**
+  String get aiChatManageProviders;
+
+  /// AI chat model sheet footer: close the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get aiChatSheetDone;
+
+  /// AI chat history drawer footer: open AI assistant settings.
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistant settings'**
+  String get aiChatAssistantSettings;
+
+  /// AI error card short title: network failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach AI service'**
+  String get aiErrorTitleNetwork;
+
+  /// AI error card short title: timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timed out'**
+  String get aiErrorTitleTimeout;
+
+  /// AI error card short title: rate limited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests'**
+  String get aiErrorTitleRateLimited;
+
+  /// AI error card short title: unauthorized or forbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization failed'**
+  String get aiErrorTitleAuth;
+
+  /// AI error card short title: quota exhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient quota'**
+  String get aiErrorTitleQuota;
+
+  /// AI error card short title: model or endpoint not found.
+  ///
+  /// In en, this message translates to:
+  /// **'Model unavailable'**
+  String get aiErrorTitleModel;
+
+  /// AI error card short title: context limit exceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Content too long'**
+  String get aiErrorTitleContext;
+
+  /// AI error card short title: content filtered.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked by content policy'**
+  String get aiErrorTitleFiltered;
+
+  /// AI error card short title: server error.
+  ///
+  /// In en, this message translates to:
+  /// **'Service temporarily unavailable'**
+  String get aiErrorTitleServer;
+
+  /// AI error card short title: fallback error title.
+  ///
+  /// In en, this message translates to:
+  /// **'Request failed'**
+  String get aiErrorTitleGeneric;
+
+  /// AI error card quick recovery line prefix before the switch-model action.
+  ///
+  /// In en, this message translates to:
+  /// **'Or try another model: '**
+  String get aiChatRetryWithModelPrefix;
+
+  /// AI error card quick recovery action: switch to another configured model and retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry with {model}'**
+  String aiChatRetryWithModelAction(String model);
+
+  /// AI chat composer plus menu: submenu entry for choosing diary scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat scope'**
+  String get aiChatMenuScope;
+
+  /// AI chat scope submenu: pick a single diary entry to focus the chat on.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin a diary entry…'**
+  String get aiChatScopePinDiary;
+
+  /// AI chat composer active scope chip text.
+  ///
+  /// In en, this message translates to:
+  /// **'Scope: {label}'**
+  String aiChatScopeChipLabel(String label);
+
+  /// AI chat composer scope chip: tooltip for clearing the custom scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset scope to auto'**
+  String get aiChatScopeClear;
+
+  /// AI chat top bar menu: action to switch persona.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch persona'**
+  String get aiChatSwitchPersona;
+
+  /// AI chat message list: indicator shown while loading older message pages.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading earlier messages…'**
+  String get aiChatLoadOlder;
 }
 
 class _AppLocalizationsDelegate

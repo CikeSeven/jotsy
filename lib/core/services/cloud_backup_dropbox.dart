@@ -86,7 +86,7 @@ class DropboxProvider extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
@@ -100,9 +100,13 @@ class DropboxProvider extends CloudDriveProvider {
     );
     if (!response.isSuccess) return null;
     final json = response.jsonObject;
+    final id = jsonString(json['account_id']);
     final name = json['name'];
-    return jsonString(json['email']) ??
+    final displayName =
+        jsonString(json['email']) ??
         (name is Map ? jsonString(name['display_name']) : null);
+    if (id == null && displayName == null) return null;
+    return CloudDriveAccount(id: id, displayName: displayName);
   }
 
   @override

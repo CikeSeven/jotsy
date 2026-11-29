@@ -78,17 +78,64 @@ class AliyunDriveProvider extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
-    final response = await sendAuthorized(
-      session,
-      (auth) =>
-          http.send('GET', _apiBase.resolve('oauth/users/info'), headers: auth),
-    );
-    if (!response.isSuccess) return null;
-    return jsonString(response.jsonObject['name']);
+    String? oauthUserId;
+    String? displayName;
+    try {
+      final response = await sendAuthorized(
+        session,
+        (auth) => http.send(
+          'GET',
+          _apiBase.resolve('oauth/users/info'),
+          headers: auth,
+        ),
+      );
+      if (response.isSuccess) {
+        final json = response.jsonObject;
+        oauthUserId = jsonString(json['id']) ?? jsonString(json['user_id']);
+        displayName = jsonString(json['name']) ?? jsonString(json['nick_name']);
+      }
+    } on CloudBackupException {
+      // 降级从 getDriveInfo 读取账号标识。
+    }
+    String? userId;
+    String? driveId;
+    String? folderId;
+    var driveConfirmed = false;
+    try {
+      final response = await sendAuthorized(
+        session,
+        (auth) => http.sendJson(
+          'POST',
+          _apiBase.resolve('adrive/v1.0/user/getDriveInfo'),
+          const {},
+          headers: auth,
+        ),
+      );
+      if (response.isSuccess) {
+        final json = response.jsonObject;
+        userId = jsonString(json['user_id']) ?? oauthUserId;
+        driveId = jsonString(json['default_drive_id']);
+        displayName ??=
+            jsonString(json['name']) ?? jsonString(json['nick_name']);
+        folderId = jsonString(json['folder_id']);
+        driveConfirmed = driveId != null;
+      }
+    } on CloudBackupException {
+      // getDriveInfo 失败时无法确认实际授权目录，身份保持未确认。
+    }
+    // 只有 getDriveInfo 成功确认了 drive 与授权目录（整盘或指定文件夹）才产出
+    // 稳定目的地 ID，避免整盘改为文件夹授权时短暂失败误判为目的地未变。
+    final id = !driveConfirmed || userId == null
+        ? null
+        : folderId == null
+        ? '$userId:$driveId'
+        : '$userId:$driveId:$folderId';
+    if (id == null && displayName == null) return null;
+    return CloudDriveAccount(id: id, displayName: displayName);
   }
 
   @override

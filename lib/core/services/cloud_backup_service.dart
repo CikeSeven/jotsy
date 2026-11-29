@@ -120,6 +120,16 @@ class CloudBackupService {
   Future<void> testConnection(CloudBackupTarget target) =>
       _withRemote(target, (remote) => remote.prepare());
 
+  /// 与增量操作使用同一把位置锁，保证新目的地不会继承旧状态。
+  Future<void> saveTarget(CloudBackupTarget target) =>
+      _locked(target.id, () async {
+        final previous = _targets.targetById(target.id);
+        if (previous != null && !previous.sameDestinationAs(target)) {
+          await (await localState()).removeTarget(target.id);
+        }
+        await _targets.saveTarget(target);
+      });
+
   /// 列出完整备份 ZIP 与增量备份（一次列表请求）。
   Future<CloudBackupListing> listBackups(CloudBackupTarget target) =>
       _withRemote(target, (remote) async {
@@ -134,10 +144,10 @@ class CloudBackupService {
       });
 
   /// 删除备份位置时一并删掉它在本机的增量状态（远程文件不动）。
-  Future<void> removeTarget(String targetId) async {
+  Future<void> removeTarget(String targetId) => _locked(targetId, () async {
     await _targets.removeTarget(targetId);
     await (await localState()).removeTarget(targetId);
-  }
+  });
 
   /// 同一备份位置的增量操作排队执行；前一个失败不影响后一个。
   Future<T> _locked<T>(String targetId, Future<T> Function() action) {
@@ -269,7 +279,7 @@ class CloudBackupService {
         token: token,
         refresh: (current) => provider.refresh(http, current),
       );
-      String? account;
+      CloudDriveAccount? account;
       try {
         account = await provider.fetchAccount(http, session);
       } on CloudBackupException {
@@ -277,17 +287,28 @@ class CloudBackupService {
       }
       final remote = provider.createRemote(http, session);
       await remote.prepare();
+      final previousConfig = existing?.config ?? const <String, Object?>{};
+      final previousId = CloudDriveCredentials.accountIdOf(previousConfig);
+      final sameVerifiedAccount =
+          previousId != null &&
+          account?.id != null &&
+          previousId == account!.id;
       final config = CloudDriveCredentials(
         token: session.token,
+        // 仅在稳定账号 ID 确认是同一账号时才沿用旧展示名；无法确认身份时
+        // 不回填旧信息，也不继承旧链与自动备份状态。
         account:
-            account ??
-            CloudDriveCredentials.accountOf(existing?.config ?? const {}),
+            account?.displayName ??
+            (sameVerifiedAccount
+                ? CloudDriveCredentials.accountOf(previousConfig)
+                : null),
+        accountId: account?.id,
       ).toConfig();
       final target =
           existing?.copyWith(config: config) ??
           CloudBackupTarget.create(kind: kind, config: config);
-      await _targets.saveTarget(target);
-      return target;
+      await saveTarget(target);
+      return _targets.targetById(target.id)!;
     } finally {
       http.close();
     }

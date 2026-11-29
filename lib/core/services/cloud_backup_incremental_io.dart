@@ -97,6 +97,10 @@ class IncrementalRemoteIO {
     CloudBackupEntry entry, {
     required String? password,
   }) async {
+    final name = IncrementalFileName.parse(entry.fileName);
+    if (name == null || name.kind != IncrementalFileKind.indexFile) {
+      throw const FormatException('增量备份索引的文件名不合法');
+    }
     final cached = await state.cachedIndex(
       targetId,
       entry.fileName,
@@ -121,15 +125,19 @@ class IncrementalRemoteIO {
     CloudBackupEntry entry, {
     required String? password,
   }) async {
+    final name = IncrementalFileName.parse(entry.fileName);
+    if (name == null || name.kind != IncrementalFileKind.indexFile) {
+      throw const FormatException('增量备份索引的文件名不合法');
+    }
     final file = await download(entry);
     try {
       final text = await _extractText(
         file,
         incrementalIndexEntryName,
         password: password,
-        chain: IncrementalFileName.parse(entry.fileName)?.chain ?? '',
+        chain: name.chain,
       );
-      return IncrementalIndex.decode(text);
+      return IncrementalIndex.decode(text, expectedChain: name.chain);
     } finally {
       await _deleteQuietly(file);
     }

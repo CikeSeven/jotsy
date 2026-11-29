@@ -88,19 +88,20 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     IncrementalSnapshotRef snapshot, {
     required String? password,
     CloudBackupProgress? onProgress,
-  }) async {
+  }) => _locked(target.id, () async {
+    final current = _currentRestoreTarget(target);
     final restore = await _incrementalRestore();
     return _withRemote(
-      target,
+      current,
       (remote) => restore.open(
-        target: target,
+        target: current,
         remote: remote,
         snapshot: snapshot,
         password: password,
         onProgress: onProgress,
       ),
     );
-  }
+  });
 
   /// 已打开的增量备份与本机数据的关系，供选择导入方式。
   Future<BackupArchivePreview> previewIncrementalSnapshot(
@@ -119,19 +120,19 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     required BackupImportMode mode,
     CloudBackupProgress? onDownloadProgress,
   }) => _locked(target.id, () async {
+    final current = _currentRestoreTarget(target);
     final restore = await _incrementalRestore();
     final result = await _withRemote(
-      target,
+      current,
       (remote) => restore.restore(
-        target: target,
+        target: current,
         remote: remote,
         opened: opened,
         mode: mode,
         onDownloadProgress: onDownloadProgress,
       ),
     );
-    final current = _targets.targetById(target.id);
-    if (current != null && !current.options.hasChain) {
+    if (!current.options.hasChain) {
       await _targets.updateOptions(
         target.id,
         (options) =>
@@ -140,6 +141,14 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     }
     return result;
   });
+
+  CloudBackupTarget _currentRestoreTarget(CloudBackupTarget target) {
+    final current = _targets.targetById(target.id) ?? target;
+    if (!current.sameDestinationAs(target)) {
+      throw const CloudBackupException(CloudBackupFailure.notFound);
+    }
+    return current;
+  }
 
   /// 删除一份增量备份，并清理不再被引用的媒体包。
   Future<void> deleteIncrementalSnapshot(

@@ -19,7 +19,7 @@ void main() {
       CloudBackupEntry(fileName: name, remoteId: name);
 
   String stem(int days, String chain) =>
-      incrementalSnapshotStem(daysAgo(days), chain);
+      incrementalSnapshotStem(daysAgo(days), chain, '0000000000000000');
 
   List<CloudBackupEntry> snapshot(int days, String chain) => [
     file('${stem(days, chain)}.snap'),
@@ -27,7 +27,7 @@ void main() {
   ];
 
   String pack(int days, String chain, String random) =>
-      incrementalPackName(daysAgo(days), chain, random);
+      incrementalPackName(daysAgo(days), chain, random.padLeft(16, '0'));
 
   IncrementalIndex index(String chain, Map<String, String> packs) =>
       IncrementalIndex(
@@ -159,6 +159,27 @@ void main() {
     );
 
     expect(deleted(plan), {'${stem(3, chainA)}.snap'});
+  });
+
+  test('keeps legacy files whose server timestamp is missing', () {
+    const oldPack = 'jotsy_pack_aaaaaaaa_20261002000000_01234567.pack';
+    const oldOrphan = 'jotsy_inc_20261003_000000_aaaaaaaa.snap';
+    const oldIndex = 'jotsy_inc_20261004_000000_aaaaaaaa.idx';
+    final listing = IncrementalRemoteListing.of([
+      ...snapshot(1, chainB),
+      file(oldPack),
+      file(oldOrphan),
+      file(oldIndex),
+    ]);
+    expect(
+      planIncrementalPrune(
+        listing: listing,
+        keep: 1,
+        retainedIndexes: const {},
+        now: now,
+      ).deletions,
+      isEmpty,
+    );
   });
 
   test('does not delete packs when expired snapshots exceed the cap', () {

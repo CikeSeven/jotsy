@@ -18,6 +18,7 @@ class MemoryCloudRemote implements CloudBackupRemote {
 
   /// 每次上传前调用，抛错即这次上传失败（文件不落地）。
   void Function(String fileName)? beforeUpload;
+  Future<void> Function(CloudBackupEntry entry, File target)? beforeDownload;
 
   Iterable<String> namesEndingWith(String suffix) =>
       files.keys.where((name) => name.endsWith(suffix));
@@ -67,6 +68,7 @@ class MemoryCloudRemote implements CloudBackupRemote {
     required File target,
     CloudBackupProgress? onProgress,
   }) async {
+    await beforeDownload?.call(entry, target);
     final bytes = files[entry.remoteId];
     if (bytes == null) {
       throw CloudBackupException(CloudBackupFailure.notFound, entry.fileName);

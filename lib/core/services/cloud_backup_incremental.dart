@@ -1,18 +1,15 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:path/path.dart' as p;
-
 import '../database/app_database.dart';
-import 'backup_archive_io.dart';
 import 'cloud_backup_incremental_cleanup.dart';
-import 'cloud_backup_incremental_format.dart';
 import 'cloud_backup_incremental_models.dart';
 import 'cloud_backup_incremental_io.dart';
 import 'cloud_backup_incremental_packs.dart';
 import 'cloud_backup_incremental_prune.dart';
 import 'cloud_backup_incremental_scan.dart';
 import 'cloud_backup_incremental_state.dart';
+import 'cloud_backup_incremental_upload.dart';
 import 'cloud_backup_models.dart';
 import 'cloud_backup_options.dart';
 import 'cloud_backup_target.dart';
@@ -25,9 +22,9 @@ export 'cloud_backup_incremental_models.dart';
 /// 一次备份：
 /// 1. 扫描本机（[IncrementalLocalScan]）：载荷与全部媒体的哈希；
 /// 2. 自动备份且指纹与上次成功时相同 → 记为“没有变化”，不联网；
-/// 3. 列出网盘文件一次；本机还没有增量链时经 [CloudIncrementalChainResolver]
+/// 3. 列出网盘文件；本机还没有增量链时经 [CloudIncrementalChainResolver]
 ///    让用户接上已有的链或开始新链（自动备份从不走到这一步）；
-/// 4. 读这条链最新的索引（本机缓存优先），指纹相同 → “没有变化”；
+/// 4. 读这条链最新的索引（本机缓存优先），指纹相同且文件齐全 → “没有变化”；
 /// 5. 网盘已有的内容 = 最新索引里、所在包仍在的哈希 + 续传日志里、包仍在的
 ///    哈希；其余内容打包上传，每传完一个包写一次续传日志；
 /// 6. 上传快照，再上传索引（提交）；记住链与密码、更新本机状态；
@@ -49,7 +46,7 @@ class CloudIncrementalBackup {
     Random? random,
   }) : _random = random ?? Random.secure();
 
-  /// 自动备份一次最多上传的新媒体；超过时留给用户手动备份（没有判断网络
+  /// 自动备份一次最多上传的字节；超过时留给用户手动备份（没有判断网络
   /// 类型的依赖，用大小兜住移动数据）。
   static const int defaultAutoUploadLimit = 50 * 1024 * 1024;
   final int autoUploadLimit;
@@ -89,8 +86,7 @@ class CloudIncrementalBackup {
       var local = await state.read(target.id);
       final options = target.options;
       if (auto &&
-          options.hasChain &&
-          local.lastIndexName != null &&
+          local.canAutoBackup(options) &&
           local.lastFingerprint == scan.fingerprint) {
         // 记为一次成功：自动备份按间隔计算，没变化也算“已是最新”，不必在
         // 每次切到后台时重新扫描。
@@ -142,16 +138,36 @@ class CloudIncrementalBackup {
       final latestIndex = latest == null
           ? null
           : await io.readIndex(latest.index, password: zipPassword);
-      if (latest != null && latestIndex!.fingerprint == scan.fingerprint) {
+      Future<void> prune() async {
+        onPhase?.call(CloudIncrementalPhase.pruning);
+        await pruneIncrementalQuietly(
+          state: state,
+          clock: clock,
+          sleep: sleep,
+          io: io,
+          keep: options.keepSnapshots,
+          chain: chain,
+          password: zipPassword,
+        );
+      }
+
+      final snapshot = latest?.snapshot;
+      if (latestIndex != null &&
+          snapshot != null &&
+          (snapshot.size == null ||
+              snapshot.size == latestIndex.snapshotSize) &&
+          latestIndex.fingerprint == scan.fingerprint &&
+          latestIndex.packNames.every(listing.packs.containsKey)) {
         await _remember(target, chain, password);
         await state.write(
           target.id,
           local.succeeded(
-            indexName: latest.index.fileName,
+            indexName: latest!.index.fileName,
             fingerprint: scan.fingerprint,
             at: clock(),
           ),
         );
+        if (!auto) await prune();
         return const CloudIncrementalBackupResult.unchanged();
       }
 
@@ -163,124 +179,67 @@ class CloudIncrementalBackup {
           if (listing.packs.containsKey(pack)) known[hash] = pack;
         }
       }
+      final pendingTimes = <String, DateTime>{};
+      final now = clock();
       for (final MapEntry(key: pack, value: hashes)
           in local.pendingPacks.entries) {
-        if (IncrementalFileName.parse(pack)?.chain != chain ||
-            !listing.packs.containsKey(pack)) {
+        final remotePack = listing.packs[pack];
+        final writtenAt = remotePack?.writtenAt;
+        if (remotePack?.name.chain != chain ||
+            writtenAt == null ||
+            now.difference(writtenAt) >= incrementalPruneGrace) {
           continue;
         }
         for (final hash in hashes) {
-          known.putIfAbsent(hash, () => pack);
+          if (!known.containsKey(hash)) {
+            known[hash] = pack;
+            pendingTimes[pack] = writtenAt;
+          }
         }
       }
 
-      final items = _missingItems(scan, known);
-      final missingBytes = items.fold<int>(0, (sum, item) => sum + item.size);
-      if (auto && missingBytes > autoUploadLimit) {
-        return CloudIncrementalBackupResult.needsManual(missingBytes);
-      }
-
-      onPhase?.call(CloudIncrementalPhase.uploading);
-      final snapshotSize = await scan.payloadFile.length();
-      final progress = _UploadProgress(missingBytes + snapshotSize, onProgress);
-      final uploaded = <CloudBackupEntry>[];
-      for (final group in groupIncrementalPackItems(items)) {
-        final packFile = File(p.join(scratch.path, 'pack.tmp'));
-        await writeIncrementalPack(
-          group,
-          outputPath: packFile.path,
-          password: zipPassword,
-        );
-        final size = await packFile.length();
-        final entry = await withCloudRetry((attempt) {
-          progress.restart();
-          return remote.upload(
-            file: packFile,
-            fileName: incrementalPackName(clock(), chain, _randomHex()),
-            onProgress: progress.update,
+      final result =
+          await IncrementalUpload(
+            io: io,
+            scan: scan,
+            chain: chain,
+            password: zipPassword,
+            clock: clock,
+            randomId: () => _randomHex(8),
+          ).run(
+            known: known,
+            pendingTimes: pendingTimes,
+            items: _missingItems(scan, known),
+            limit: auto ? autoUploadLimit : null,
+            recordPack: (name, hashes) async {
+              local = local.withPendingPack(name, hashes);
+              await state.write(target.id, local);
+            },
+            onPhase: onPhase,
+            onProgress: onProgress,
           );
-        }, sleep: sleep);
-        progress.finish(size);
-        await packFile.delete();
-        uploaded.add(entry);
-        final hashes = [for (final item in group) item.sha256];
-        for (final hash in hashes) {
-          known[hash] = entry.fileName;
-        }
-        local = local.withPendingPack(entry.fileName, hashes);
-        await state.write(target.id, local);
+      final indexName = result.indexName;
+      if (indexName == null) {
+        return CloudIncrementalBackupResult.needsManual(result.bytes);
       }
-
-      final stem = incrementalSnapshotStem(clock(), chain);
-      final snapFile = File(p.join(scratch.path, '$stem$snapshotExtension'));
-      await BackupArchiveIO.encodeEntries(
-        [(incrementalSnapshotEntryName, scan.payloadFile.path)],
-        outputZipPath: snapFile.path,
-        password: zipPassword,
-      );
-      final snapEntry = await withCloudRetry((_) {
-        progress.restart();
-        return remote.upload(
-          file: snapFile,
-          fileName: '$stem$snapshotExtension',
-          onProgress: progress.update,
-        );
-      }, sleep: sleep);
-      progress.finish(await snapFile.length());
-      uploaded.add(snapEntry);
-
-      final index = IncrementalIndex(
-        chain: chain,
-        createdAt: clock(),
-        encrypted: zipPassword != null,
-        payloadSha256: scan.payloadSha256,
-        snapshotSize: await snapFile.length(),
-        media: scan.media,
-        packs: {
-          for (final ref in scan.media.values) ref.sha256: known[ref.sha256]!,
-        },
-      );
-      final indexJson = File(p.join(scratch.path, incrementalIndexEntryName));
-      await indexJson.writeAsString(index.encode(), flush: true);
-      final indexFile = File(p.join(scratch.path, '$stem$indexExtension'));
-      await BackupArchiveIO.encodeEntries(
-        [(incrementalIndexEntryName, indexJson.path)],
-        outputZipPath: indexFile.path,
-        password: zipPassword,
-      );
-      final indexEntry = await withCloudRetry(
-        (_) => remote.upload(file: indexFile, fileName: '$stem$indexExtension'),
-        sleep: sleep,
-      );
-      uploaded.add(indexEntry);
       await state.cacheIndex(
         target.id,
-        indexEntry.fileName,
-        index,
+        indexName,
+        result.index!,
         password: zipPassword,
       );
       await _remember(target, chain, password);
       await state.write(
         target.id,
         local.succeeded(
-          indexName: indexEntry.fileName,
+          indexName: indexName,
           fingerprint: scan.fingerprint,
           at: clock(),
         ),
       );
 
-      onPhase?.call(CloudIncrementalPhase.pruning);
-      await pruneIncrementalQuietly(
-        state: state,
-        clock: clock,
-        sleep: sleep,
-        io: io,
-        files: [...files, ...uploaded],
-        keep: target.options.keepSnapshots,
-        chain: chain,
-        password: zipPassword,
-      );
-      return CloudIncrementalBackupResult.uploaded(progress.uploadedBytes);
+      await prune();
+      return CloudIncrementalBackupResult.uploaded(result.bytes);
     } finally {
       await scan.dispose();
     }
@@ -303,18 +262,21 @@ class CloudIncrementalBackup {
         sleep: sleep,
       );
       await withCloudRetry((_) => remote.delete(snapshot.index), sleep: sleep);
+      await invalidateIncrementalIndex(
+        state,
+        target.id,
+        snapshot.index.fileName,
+      );
       final snap = snapshot.snapshot;
       if (snap != null) {
         await withCloudRetry((_) => remote.delete(snap), sleep: sleep);
       }
       final options = target.options;
-      final files = await io.listFiles();
       await pruneIncrementalQuietly(
         state: state,
         clock: clock,
         sleep: sleep,
         io: io,
-        files: files,
         keep: options.keepSnapshots,
         chain: options.hasChain ? options.chain : null,
         password: options.zipPassword,
@@ -340,7 +302,7 @@ class CloudIncrementalBackup {
               latest.index,
               password.isEmpty ? null : password,
             ),
-      newChainId: _randomHex,
+      newChainId: () => _randomHex(4),
     );
   }
 
@@ -377,31 +339,8 @@ class CloudIncrementalBackup {
     );
   }
 
-  String _randomHex() => List<String>.generate(
-    4,
+  String _randomHex(int bytes) => List<String>.generate(
+    bytes,
     (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
-}
-
-/// 上传进度：多个文件合成一条，按总字节换算。
-class _UploadProgress {
-  _UploadProgress(this.total, this.onProgress);
-
-  final int total;
-  final CloudBackupProgress? onProgress;
-  int uploadedBytes = 0;
-  int _current = 0;
-
-  void restart() => _current = 0;
-
-  void update(int transferred, int? _) {
-    _current = transferred;
-    onProgress?.call(uploadedBytes + _current, total);
-  }
-
-  void finish(int size) {
-    uploadedBytes += size;
-    _current = 0;
-    onProgress?.call(uploadedBytes, total);
-  }
 }

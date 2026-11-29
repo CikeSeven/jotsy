@@ -3,6 +3,9 @@ import 'dart:math';
 
 import 'cloud_backup_models.dart';
 import 'cloud_backup_options.dart';
+import 'cloud_backup_oauth.dart';
+import 'cloud_backup_s3.dart';
+import 'webdav_models.dart';
 
 /// 一个已配置的备份位置（某个网盘账号或某个 WebDAV / S3 连接）。
 ///
@@ -73,6 +76,35 @@ class CloudBackupTarget {
   final String? presetId;
   final DateTime? createdAt;
   final CloudBackupOptions options;
+
+  /// 只比较决定远端目录的配置。凭据轮换应继续使用原来的增量状态。
+  bool sameDestinationAs(CloudBackupTarget other) =>
+      kind == other.kind && _destination == other._destination;
+
+  Object? get _destination {
+    switch (kind) {
+      case CloudBackupKind.webDav:
+        final dav = WebDavConfig.fromJson(config);
+        Object directory;
+        try {
+          directory = dav.remoteDirectoryUri;
+        } on WebDavConfigException {
+          directory = (dav.serverUrl.trim(), dav.normalizedRemoteDirectory);
+        }
+        return (directory, dav.normalizedUsername);
+      case CloudBackupKind.s3:
+        final s3 = S3BackupConfig.fromJson(config);
+        Object endpoint;
+        try {
+          endpoint = s3.endpointUri;
+        } on CloudBackupException {
+          endpoint = s3.endpoint.trim();
+        }
+        return (endpoint, s3.bucket.trim(), s3.normalizedPrefix, s3.pathStyle);
+      default:
+        return CloudDriveCredentials.accountOf(config);
+    }
+  }
 
   CloudBackupTarget copyWith({
     Map<String, Object?>? config,

@@ -56,16 +56,18 @@ class CloudBackupSettingsService {
 
   /// 新增或按 id 替换一个备份位置，保持原有顺序。
   ///
-  /// 替换时沿用已保存的 [CloudBackupTarget.options]：页面手里的位置可能是
-  /// 打开页面时的旧副本，期间自动备份可能已记下新的增量链；选项只经
-  /// [updateOptions] 改写。
+  /// 以已保存的选项为准，页面副本可能早于最近一次自动备份。
+  /// 更换目的地时忘记原来的链，并关闭自动备份。
   Future<void> saveTarget(CloudBackupTarget target) {
     return _serialized(() async {
       final next = <CloudBackupTarget>[];
       var replaced = false;
       for (final existing in targets) {
         if (existing.id == target.id) {
-          next.add(target.copyWith(options: existing.options));
+          final options = existing.sameDestinationAs(target)
+              ? existing.options
+              : existing.options.withoutChain().copyWith(autoBackup: false);
+          next.add(target.copyWith(options: options));
           replaced = true;
         } else {
           next.add(existing);

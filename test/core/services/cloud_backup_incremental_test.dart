@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/backup_archive_io.dart';
 import 'package:node_diary/core/services/backup_import_models.dart';
+import 'package:node_diary/core/services/cloud_backup_http.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_io.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_packs.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_format.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_prune.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_state.dart';
 import 'package:node_diary/core/services/cloud_backup_models.dart';
+import 'package:node_diary/core/services/cloud_backup_oauth.dart';
 import 'package:node_diary/core/services/cloud_backup_service.dart';
 import 'package:node_diary/core/services/cloud_backup_settings_service.dart';
 import 'package:node_diary/core/services/cloud_backup_target.dart';
@@ -15,6 +19,30 @@ import 'package:path/path.dart' as p;
 
 import '../../support/backup_test_fixture.dart';
 import '../../support/memory_cloud_remote.dart';
+
+class _RotatingDrive extends MemoryCloudDrive {
+  _RotatingDrive(super.remote);
+
+  late CloudOAuthSession session;
+
+  @override
+  CloudBackupRemote createRemote(
+    CloudBackupHttp http,
+    CloudOAuthSession session,
+  ) {
+    this.session = session;
+    return super.createRemote(http, session);
+  }
+
+  @override
+  Future<CloudOAuthToken> refresh(
+    CloudBackupHttp http,
+    CloudOAuthToken current,
+  ) async {
+    expect(current.refreshToken, 'r1');
+    return const CloudOAuthToken(accessToken: 'media', refreshToken: 'r2');
+  }
+}
 
 /// 增量备份端到端（内存网盘）：去重上传、没有变化不上传、同机恢复不下载
 /// 媒体、新装恢复、加密、续传、限流重试、清理与自动备份。
@@ -27,11 +55,14 @@ void main() {
   late DateTime now;
   late List<Duration> sleeps;
 
-  CloudBackupService newService({int? autoUploadLimit}) => CloudBackupService(
+  CloudBackupService newService({
+    int? autoUploadLimit,
+    MemoryCloudDrive? drive,
+  }) => CloudBackupService(
     database: fixture.database,
     settingsService: fixture.settings,
     targets: targets,
-    drives: {CloudBackupKind.googleDrive: MemoryCloudDrive(remote)},
+    drives: {CloudBackupKind.googleDrive: drive ?? MemoryCloudDrive(remote)},
     temporaryDirectory: () async => fixture.temporary,
     sleep: (duration) async => sleeps.add(duration),
     clock: () => now,
@@ -101,6 +132,79 @@ void main() {
     expect(remote.uploads, hasLength(uploads));
   });
 
+  for (final extension in ['.snap', '.pack']) {
+    test('an unchanged manual backup repairs a missing $extension', () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      remote.files.remove(remote.namesEndingWith(extension).single);
+      now = now.add(const Duration(milliseconds: 1));
+
+      final result = await service.backupIncremental(target);
+
+      expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+      expect(remote.namesEndingWith(extension), hasLength(1));
+      final latest = await latestSnapshot(service);
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        latest,
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      expect(opened.index.packNames.every(remote.files.containsKey), isTrue);
+    });
+  }
+
+  test(
+    'a failed same-instant commit preserves the previous snapshot',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final previous = await latestSnapshot(service);
+      final bytes = remote.files[previous.snapshot!.fileName];
+      await addImage('changed.jpg', [1, 2, 3]);
+      remote.beforeUpload = (name) {
+        if (name.endsWith('.idx')) {
+          throw const CloudBackupException(CloudBackupFailure.storageFull);
+        }
+      };
+      await expectLater(service.backupIncremental(target), throwsException);
+
+      expect(remote.files[previous.snapshot!.fileName], same(bytes));
+      expect(remote.namesEndingWith('.snap'), hasLength(2));
+      expect(remote.namesEndingWith('.idx'), hasLength(1));
+      remote.beforeUpload = null;
+      await service.backupIncremental(target);
+      expect(
+        (await service.listBackups(target)).incremental.snapshots,
+        hasLength(2),
+      );
+    },
+  );
+
+  test(
+    'a valid snapshot paired with another index fails before preview',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final previous = await latestSnapshot(service);
+      await fixture.database.createDiary(
+        title: 'another payload',
+        contentDocJson: '[]',
+        contentText: '',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(milliseconds: 1));
+      await service.backupIncremental(target);
+      final latest = await latestSnapshot(service);
+      remote.files[latest.snapshot!.fileName] =
+          remote.files[previous.snapshot!.fileName]!;
+      await expectLater(
+        service.openIncrementalSnapshot(target, latest, password: null),
+        throwsFormatException,
+      );
+    },
+  );
+
   test('new media uploads only a pack with the new content', () async {
     final service = newService();
     await service.backupIncremental(target, resolveChain: newChain());
@@ -155,6 +259,54 @@ void main() {
     }
   });
 
+  test('restore reuses a media path outside the sync index rules', () async {
+    final file = await addImage('diary_images/nested.jpg', [11, 22, 33]);
+    final service = newService();
+    await service.backupIncremental(target, resolveChain: newChain());
+    final opened = await service.openIncrementalSnapshot(
+      target,
+      await latestSnapshot(service),
+      password: null,
+    );
+    addTearDown(opened.dispose);
+    remote.files.remove(remote.namesEndingWith('.pack').single);
+    await service.restoreIncremental(
+      target,
+      opened,
+      mode: BackupImportMode.replaceAll,
+    );
+    expect(await file.readAsBytes(), [11, 22, 33]);
+    expect(remote.downloads.where((name) => name.endsWith('.pack')), isEmpty);
+  });
+
+  test(
+    'restore rejects changed local bytes with the cached size and time',
+    () async {
+      final file = await addImage('replaced.jpg', [21, 22, 23]);
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        await latestSnapshot(service),
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      final modified = await file.lastModified();
+      await file.writeAsBytes([31, 32, 33], flush: true);
+      await file.setLastModified(modified);
+
+      await expectLater(
+        service.restoreIncremental(
+          target,
+          opened,
+          mode: BackupImportMode.replaceAll,
+        ),
+        throwsA(isA<IncrementalMediaChangedException>()),
+      );
+      expect(await file.readAsBytes(), [31, 32, 33]);
+    },
+  );
+
   test('a fresh install restores media from the packs', () async {
     await newService().backupIncremental(target, resolveChain: newChain());
     await targets.updateOptions(target.id, (options) => options.withoutChain());
@@ -199,6 +351,84 @@ void main() {
       isEmpty,
     );
   });
+
+  test(
+    'restore releases each downloaded pack before requesting the next',
+    () async {
+      final original = newService();
+      await original.backupIncremental(target, resolveChain: newChain());
+      await addImage('second_pack.jpg', [10, 20, 30]);
+      now = now.add(const Duration(minutes: 1));
+      await original.backupIncremental(target);
+      fixture.documents = await Directory(
+        p.join(fixture.root.path, 'fresh_install'),
+      ).create();
+      final service = newService();
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        await latestSnapshot(service),
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      final downloads = <File>[];
+      remote.beforeDownload = (entry, destination) async {
+        if (!entry.fileName.endsWith('.pack')) return;
+        expect(downloads.every((file) => !file.existsSync()), isTrue);
+        downloads.add(destination);
+      };
+
+      await service.restoreIncremental(
+        target,
+        opened,
+        mode: BackupImportMode.replaceAll,
+      );
+
+      expect(downloads, hasLength(2));
+      expect(downloads.every((file) => !file.existsSync()), isTrue);
+    },
+  );
+
+  test(
+    'restore opens the media session with the token saved during preview',
+    () async {
+      const token = CloudOAuthToken(accessToken: 'preview', refreshToken: 'r1');
+      target = target.copyWith(
+        config: const CloudDriveCredentials(token: token).toConfig(),
+      );
+      await targets.saveTarget(target);
+      await newService().backupIncremental(target, resolveChain: newChain());
+      fixture.documents = await Directory(
+        p.join(fixture.root.path, 'fresh_install'),
+      ).create();
+      final drive = _RotatingDrive(remote);
+      final service = newService(drive: drive);
+      remote.beforeDownload = (entry, _) async {
+        if (entry.fileName.endsWith('.snap')) {
+          await drive.session.refreshAfterRejection('preview');
+        }
+        if (entry.fileName.endsWith('.pack')) {
+          expect(drive.session.token.refreshToken, 'r2');
+        }
+      };
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        await latestSnapshot(service),
+        password: null,
+      );
+      addTearDown(opened.dispose);
+
+      await service.restoreIncremental(
+        target,
+        opened,
+        mode: BackupImportMode.replaceAll,
+      );
+
+      expect(
+        remote.downloads.where((name) => name.endsWith('.pack')),
+        isNotEmpty,
+      );
+    },
+  );
 
   test(
     'merge restore brings back a deleted diary and keeps local ones',
@@ -314,6 +544,99 @@ void main() {
     expect(remote.namesEndingWith('.pack'), hasLength(1));
   });
 
+  test('resuming after the grace period uploads a new pack', () async {
+    final service = newService();
+    remote.beforeUpload = (name) {
+      if (name.endsWith('.idx')) {
+        throw const CloudBackupException(CloudBackupFailure.storageFull);
+      }
+    };
+    await expectLater(
+      service.backupIncremental(target, resolveChain: newChain()),
+      throwsException,
+    );
+    final oldPack = remote.namesEndingWith('.pack').single;
+    remote.beforeUpload = null;
+    now = now.add(incrementalPruneGrace);
+
+    await service.backupIncremental(target);
+
+    expect(remote.deletes, contains(oldPack));
+    expect(remote.namesEndingWith('.pack').single, isNot(oldPack));
+  });
+
+  test('cleanup sees an index another device commits during upload', () async {
+    final service = newService();
+    await service.backupIncremental(target, resolveChain: newChain());
+    final other = await latestSnapshot(service);
+    final pack = remote.namesEndingWith('.pack').single;
+    final indexBytes = remote.files.remove(other.index.fileName)!;
+    now = now.add(const Duration(days: 2));
+    remote.beforeUpload = (name) {
+      if (name.endsWith('.snap')) {
+        remote.files[other.index.fileName] = indexBytes;
+      }
+    };
+
+    await service.backupIncremental(target);
+
+    expect(remote.files, contains(pack));
+    expect(remote.files, contains(other.index.fileName));
+  });
+
+  test(
+    'an unchanged manual backup prunes using a fresh reference list',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final snap = await latestSnapshot(service);
+      final existing = remote.files[snap.index.fileName]!;
+      final pack = remote.namesEndingWith('.pack').single;
+      for (var i = 1; i <= 10; i++) {
+        final stem = incrementalSnapshotStem(
+          now.subtract(Duration(days: i)),
+          snap.chain,
+          i.toRadixString(16).padLeft(16, '0'),
+        );
+        remote.files['$stem.idx'] = existing;
+        remote.files['$stem.snap'] = remote.files[snap.snapshot!.fileName]!;
+      }
+      await targets.updateOptions(
+        target.id,
+        (options) => options.copyWith(keepSnapshots: 10),
+      );
+      final listsBefore = remote.listCalls;
+      final result = await service.backupIncremental(target);
+      expect(result.outcome, CloudIncrementalBackupOutcome.unchanged);
+      expect(remote.listCalls, greaterThanOrEqualTo(listsBefore + 2));
+      expect(remote.namesEndingWith('.idx'), hasLength(10));
+      expect(remote.files, contains(pack));
+    },
+  );
+
+  test(
+    'deleting the last successful index makes automatic backup check remotely',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      await targets.updateOptions(
+        target.id,
+        (options) => options.copyWith(autoBackup: true),
+      );
+      await service.deleteIncrementalSnapshot(
+        target,
+        await latestSnapshot(service),
+      );
+      expect(
+        (await service.readTargetState(target.id)).lastFingerprint,
+        isNull,
+      );
+      final status = await service.runAutoBackup(target.id);
+      expect(status?.outcome, CloudAutoBackupOutcome.uploaded);
+      expect(remote.namesEndingWith('.idx'), hasLength(1));
+    },
+  );
+
   test(
     'deleting a backup removes packs only it used, after the grace period',
     () async {
@@ -365,13 +688,33 @@ void main() {
     await addImage('large.jpg', List<int>.filled(64, 7));
     final tooLarge = await service.runAutoBackup(target.id);
     expect(tooLarge!.outcome, CloudAutoBackupOutcome.needsManual);
-    expect(tooLarge.bytes, 64);
+    expect(tooLarge.bytes, greaterThan(64));
     expect(remote.namesEndingWith('.idx'), hasLength(1));
 
     now = now.add(const Duration(hours: 2));
     expect(await service.runAutoBackup(target.id), isNull);
     final state = await service.readTargetState(target.id);
     expect(state.lastAuto!.outcome, CloudAutoBackupOutcome.needsManual);
+  });
+
+  test('an automatic backup budgets metadata even without new media', () async {
+    final service = newService(autoUploadLimit: 16);
+    await service.backupIncremental(target, resolveChain: newChain());
+    await targets.updateOptions(
+      target.id,
+      (options) => options.copyWith(autoBackup: true),
+    );
+    await fixture.database.createDiary(
+      title: 'only metadata',
+      contentDocJson: '[]',
+      contentText: '',
+      metadataJson: '{}',
+    );
+    now = now.add(const Duration(days: 1));
+    final uploads = remote.uploads.length;
+    final result = await service.runAutoBackup(target.id);
+    expect(result?.outcome, CloudAutoBackupOutcome.needsManual);
+    expect(remote.uploads, hasLength(uploads));
   });
 
   test(

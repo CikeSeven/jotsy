@@ -3,6 +3,8 @@ import 'package:meta/meta.dart';
 import 'cloud_backup_incremental_format.dart';
 import 'cloud_backup_models.dart';
 
+const incrementalPruneGrace = Duration(hours: 24);
+
 /// 增量备份的远端清单与清理规划（纯函数，不联网、不读写文件、不取时钟）。
 ///
 /// 清理规则（docs/cloud_backup.md「增量备份」）：
@@ -28,11 +30,13 @@ class IncrementalSnapshotRef {
     required this.time,
     required this.index,
     this.snapshot,
+    this.hasKnownTime = true,
   });
 
   final String stem;
   final String chain;
   final DateTime time;
+  final bool hasKnownTime;
   final CloudBackupEntry index;
 
   /// `.snap` 文件；被手动删掉时为 null（这份备份无法恢复，只等清理）。
@@ -45,7 +49,12 @@ class IncrementalRemotePack {
 
   final IncrementalFileName name;
   final CloudBackupEntry entry;
+
+  DateTime? get writtenAt => _writtenAt(name, entry);
 }
+
+DateTime? _writtenAt(IncrementalFileName name, CloudBackupEntry entry) =>
+    name.hasUtcTime ? name.time : entry.updatedAt ?? entry.createdAt;
 
 /// 从 [CloudBackupRemote.listFiles] 的结果整理出的增量备份文件。
 @immutable
@@ -86,7 +95,8 @@ class IncrementalRemoteListing {
         IncrementalSnapshotRef(
           stem: stem,
           chain: name.chain,
-          time: name.time,
+          time: _writtenAt(name, entry) ?? name.time,
+          hasKnownTime: _writtenAt(name, entry) != null,
           index: entry,
           snapshot: snaps[stem]?.$2,
         ),
@@ -119,9 +129,15 @@ class IncrementalRemoteListing {
 List<IncrementalSnapshotRef> retainedIncrementalSnapshots(
   IncrementalRemoteListing listing,
   int keep,
-) => keep <= 0 || listing.snapshots.length <= keep
-    ? listing.snapshots
-    : listing.snapshots.sublist(0, keep);
+) {
+  if (keep <= 0) return listing.snapshots;
+  var retained = 0;
+  return [
+    for (final snapshot in listing.snapshots)
+      // 老文件名的本地时间无法还原，缺少服务器时间时不能按排序删除。
+      if (!snapshot.hasKnownTime || retained++ < keep) snapshot,
+  ];
+}
 
 /// 本次要删除的文件，按删除顺序排列。
 @immutable
@@ -140,10 +156,10 @@ IncrementalPrunePlan planIncrementalPrune({
   required int keep,
   required Map<String, IncrementalIndex> retainedIndexes,
   required DateTime now,
-  Duration grace = const Duration(hours: 24),
+  Duration grace = incrementalPruneGrace,
   int maxDeletions = 100,
 }) {
-  bool expired(DateTime time) => now.difference(time) >= grace;
+  bool expired(DateTime? time) => time != null && now.difference(time) >= grace;
 
   final retained = retainedIncrementalSnapshots(listing, keep);
   final retainedStems = {for (final snapshot in retained) snapshot.stem};
@@ -155,7 +171,7 @@ IncrementalPrunePlan planIncrementalPrune({
         ?snapshot.snapshot,
       ],
     for (final (name, entry) in listing.orphanSnapshots)
-      if (expired(name.time)) entry,
+      if (expired(_writtenAt(name, entry))) entry,
   ];
   if (snapshotDeletions.length >= maxDeletions) {
     return IncrementalPrunePlan(snapshotDeletions.sublist(0, maxDeletions));
@@ -182,7 +198,7 @@ IncrementalPrunePlan planIncrementalPrune({
   final packs = listing.packs.values.toList()
     ..sort((a, b) => a.name.time.compareTo(b.name.time));
   for (final pack in packs) {
-    if (!expired(pack.name.time)) continue;
+    if (!expired(pack.writtenAt)) continue;
     final live = liveOf(pack.name.chain);
     if (live == null || live.contains(pack.entry.fileName)) continue;
     packDeletions.add(pack.entry);

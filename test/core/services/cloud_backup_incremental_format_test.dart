@@ -10,12 +10,19 @@ import 'package:node_diary/core/services/cloud_backup_target.dart';
 void main() {
   final hashA = 'a' * 64;
   final hashB = 'b' * 64;
-  final time = DateTime(2026, 11, 3, 9, 5, 7);
+  final time = DateTime.utc(2026, 11, 3, 9, 5, 7);
 
   group('file names', () {
     test('snapshot and index share a stem that parses back', () {
-      final stem = incrementalSnapshotStem(time, '0a1b2c3d');
-      expect(stem, 'jotsy_inc_20261103_090507_0a1b2c3d');
+      final stem = incrementalSnapshotStem(
+        time.toLocal(),
+        '0a1b2c3d',
+        '0011223344556677',
+      );
+      expect(
+        stem,
+        'jotsy_inc_20261103_090507000000Z_0a1b2c3d_0011223344556677',
+      );
       final snap = IncrementalFileName.parse('$stem.snap')!;
       final index = IncrementalFileName.parse('$stem.idx')!;
       expect(snap.kind, IncrementalFileKind.snapshot);
@@ -23,14 +30,35 @@ void main() {
       expect(index.stem, snap.stem);
       expect(index.chain, '0a1b2c3d');
       expect(index.time, time);
+      expect(index.hasUtcTime, isTrue);
     });
 
     test('pack names carry chain and time', () {
-      final name = incrementalPackName(time, '0a1b2c3d', 'deadbeef');
+      final name = incrementalPackName(
+        time.toLocal(),
+        '0a1b2c3d',
+        '00112233deadbeef',
+      );
       final parsed = IncrementalFileName.parse(name)!;
       expect(parsed.kind, IncrementalFileKind.pack);
       expect(parsed.chain, '0a1b2c3d');
       expect(parsed.time, time);
+      expect(parsed.hasUtcTime, isTrue);
+    });
+
+    test('legacy files are readable without assuming a writer timezone', () {
+      expect(
+        IncrementalFileName.parse(
+          'jotsy_inc_20261103_090507_0a1b2c3d.idx',
+        )?.hasUtcTime,
+        isFalse,
+      );
+      expect(
+        IncrementalFileName.parse(
+          'jotsy_pack_0a1b2c3d_20261103090507_deadbeef.pack',
+        )?.hasUtcTime,
+        isFalse,
+      );
     });
 
     test('other files and renamed copies are not incremental files', () {
@@ -85,11 +113,22 @@ void main() {
       for (final raw in [
         tamper('"$hashB",30', '"../x",30'),
         tamper('_00000002.pack', '_00000002.zip'),
+        tamper('jotsy_pack_0a1b2c3d_', 'jotsy_pack_ffffffff_'),
         tamper('"$hashB":"jotsy_pack', '"${'c' * 64}":"jotsy_pack'),
         '{"v":2}',
       ]) {
         expect(() => IncrementalIndex.decode(raw), throwsFormatException);
       }
+    });
+
+    test('rejects an index body from another chain', () {
+      expect(
+        () => IncrementalIndex.decode(
+          sample().encode(),
+          expectedChain: 'ffffffff',
+        ),
+        throwsFormatException,
+      );
     });
 
     test('payload hash ignores generatedAt only', () {

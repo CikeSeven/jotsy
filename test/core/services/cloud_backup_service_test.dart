@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/cloud_backup_drive.dart';
 import 'package:node_diary/core/services/cloud_backup_http.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_state.dart';
 import 'package:node_diary/core/services/cloud_backup_models.dart';
 import 'package:node_diary/core/services/cloud_backup_oauth.dart';
 import 'package:node_diary/core/services/cloud_backup_service.dart';
@@ -122,6 +123,71 @@ void main() {
     expect(saved.account, 'me@example.com');
     expect(drive.remote.closed, isTrue);
   });
+
+  for (final (kind, config, credential, destination) in [
+    (
+      CloudBackupKind.webDav,
+      {'serverUrl': 'https://dav.example.com/', 'remoteDirectory': '/jotsy/'},
+      'password',
+      'remoteDirectory',
+    ),
+    (
+      CloudBackupKind.s3,
+      {'endpoint': 'https://s3.example.com', 'bucket': 'original'},
+      'secretAccessKey',
+      'bucket',
+    ),
+  ]) {
+    test(
+      '${kind.id} keeps state for new credentials and clears it for a new destination',
+      () async {
+        final target = CloudBackupTarget.create(
+          kind: kind,
+          config: {...config, credential: 'old'},
+        );
+        await service.saveTarget(target);
+        await targets.updateOptions(
+          target.id,
+          (options) =>
+              options.withChain('01234567', '').copyWith(autoBackup: true),
+        );
+        final local = await service.localState();
+        await local.write(
+          target.id,
+          const CloudBackupTargetState(
+            lastIndexName: 'old.idx',
+            lastFingerprint: 'old fingerprint',
+            pendingPacks: {
+              'old.pack': ['hash'],
+            },
+          ),
+        );
+
+        await service.saveTarget(
+          target.copyWith(config: {...target.config, credential: 'new'}),
+        );
+        expect(targets.targetById(target.id)!.options.autoBackup, isTrue);
+        expect((await local.read(target.id)).lastIndexName, 'old.idx');
+
+        await service.saveTarget(
+          target.copyWith(
+            config: {
+              ...target.config,
+              destination: 'another',
+              credential: 'new',
+            },
+          ),
+        );
+        final options = targets.targetById(target.id)!.options;
+        expect(options.autoBackup, isFalse);
+        expect(options.hasChain, isFalse);
+        final reset = await local.read(target.id);
+        expect(reset.lastIndexName, isNull);
+        expect(reset.lastFingerprint, isNull);
+        expect(reset.pendingPacks, isEmpty);
+      },
+    );
+  }
 
   test(
     'upload sends a timestamped full backup and deletes the temp ZIP',

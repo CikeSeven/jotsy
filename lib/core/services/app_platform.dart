@@ -46,10 +46,6 @@ abstract final class AppPlatform {
   /// 系统播放器打开的封面卡片。
   static bool get supportsInlineVideo => isAndroid || isIOS || isMacOS;
 
-  /// 长图拼接的原生合并（widget_screenshot_plus 只有 Android / iOS 实现）；
-  /// 其他平台在 Dart 里用 `PictureRecorder` 拼接。
-  static bool get supportsNativeLongImageMerge => isMobile;
-
   /// 云端笔记的网页登录（webview_flutter 与读取 Cookie 的原生通道只在手机上）。
   static bool get supportsCloudNotesLogin => isMobile;
 

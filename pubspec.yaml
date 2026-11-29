@@ -39,7 +39,6 @@ dependencies:
   geolocator: ^14.0.2
   loading_indicator_m3e: ^0.1.1
   share_plus: ^10.1.4
-  widget_screenshot_plus: ^0.0.9
   table_calendar: ^3.3.0
   flutter_svg: ^2.3.2
   url_launcher: ^6.3.3

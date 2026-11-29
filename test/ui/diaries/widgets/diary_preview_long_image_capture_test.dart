@@ -57,6 +57,7 @@ DiaryPreviewPaging _paging() {
 Future<void> _pump(
   WidgetTester tester, {
   required bool capturing,
+  bool scrollable = true,
   DiaryPreviewTopBarMode topBar = DiaryPreviewTopBarMode.pinned,
 }) async {
   tester.view.physicalSize = const Size(400, 800);
@@ -118,10 +119,11 @@ Future<void> _pump(
             detail: detail,
             viewData: DiaryPreviewViewData.resolve(detail.diary),
             controller: body,
-            scrollController: scroll,
+            scrollController: scrollable ? scroll : null,
             resolved: resolved,
             behavior: DiaryPreviewBehavior.defaults,
             capturingLongImage: capturing,
+            scrollable: scrollable,
             paging: _paging(),
             onOpenImage: (_, _, hero) => hero?.dispose(),
             actions: actions,
@@ -170,4 +172,21 @@ void main() {
       expect(find.text('陆军方队', findRichText: true), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'non-scrollable long image layout matches title/body placement without '
+    'building a CustomScrollView or neighbor cards',
+    (tester) async {
+      await _pump(tester, capturing: true, scrollable: false);
+
+      expect(find.byType(CustomScrollView), findsNothing);
+      expect(
+        find.byType(DiaryPreviewNeighborCards, skipOffstage: false),
+        findsNothing,
+      );
+      expect(find.byType(DiaryPreviewTitleBox), findsOneWidget);
+      expect(tester.getTopLeft(find.text('仪仗方队')).dy, lessThan(40));
+      expect(find.text('陆军方队', findRichText: true), findsOneWidget);
+    },
+  );
 }

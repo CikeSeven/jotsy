@@ -1,0 +1,551 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
+import 'package:node_diary/ui/widgets/long_image/offscreen_long_image_capture.dart';
+import 'package:node_diary/ui/widgets/long_image/tiled_boundary_capture.dart';
+
+/// 推进异步光栅化与 Flutter 帧循环，直到 [capture] 完成。
+Future<Uint8List> _drive(WidgetTester tester, Future<Uint8List> capture) async {
+  var done = false;
+  capture.whenComplete(() => done = true).ignore();
+  for (var i = 0; i < 600 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  expect(done, isTrue, reason: 'capture did not finish');
+  return capture;
+}
+
+/// 生成指定纯色的 PNG 字节，供异步 [ImageProvider] 解码测试。
+Uint8List _solidPng(int width, int height, int r, int g, int b) {
+  final image = img.Image(width: width, height: height);
+  img.fill(image, color: img.ColorRgb8(r, g, b));
+  return Uint8List.fromList(img.encodePng(image));
+}
+
+/// 模拟需要异步耗时解码的本地图片，验证分带捕获会精确等待首帧落定。
+class _DelayedMemoryImage extends ImageProvider<_DelayedMemoryImage> {
+  const _DelayedMemoryImage(this.id, this.bytes);
+
+  final String id;
+  final Uint8List bytes;
+
+  @override
+  Future<_DelayedMemoryImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<_DelayedMemoryImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _DelayedMemoryImage key,
+    ImageDecoderCallback decode,
+  ) {
+    return OneFrameImageStreamCompleter(_decodeAsync(decode));
+  }
+
+  Future<ImageInfo> _decodeAsync(ImageDecoderCallback decode) async {
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    // Flutter 的 ImageDecoderCallback 接管并负责释放 ImmutableBuffer。
+    final codec = await decode(buffer);
+    try {
+      final frame = await codec.getNextFrame();
+      return ImageInfo(image: frame.image);
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DelayedMemoryImage && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+/// 总是解码失败的 [ImageProvider]，验证坏图不会拖死或破坏捕获流程。
+class _FailingImage extends ImageProvider<_FailingImage> {
+  const _FailingImage(this.id);
+
+  final String id;
+
+  @override
+  Future<_FailingImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<_FailingImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _FailingImage key,
+    ImageDecoderCallback decode,
+  ) {
+    return OneFrameImageStreamCompleter(
+      Future<ImageInfo>.delayed(
+        const Duration(milliseconds: 10),
+        () => throw StateError('broken image $id'),
+      ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) => other is _FailingImage && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+/// 绘制密集横线与圆角块，验证文字、水平线与圆角均无拼接错位。
+class _SeamStressPainter extends CustomPainter {
+  const _SeamStressPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rule = Paint()
+      ..color = const Color(0xFFD84315)
+      ..strokeWidth = 1.0;
+    for (double y = 7; y < size.height; y += 13) {
+      canvas.drawLine(Offset(12, y), Offset(size.width - 12, y), rule);
+    }
+
+    final fill = Paint()..color = const Color(0xFF00695C);
+    for (double y = 20; y < size.height - 40; y += 95) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(24, y, size.width - 48, 36),
+          const Radius.circular(10),
+        ),
+        fill,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SeamStressPainter oldDelegate) => false;
+}
+
+void main() {
+  test('normalizeLongImagePixelRatio quantizes to binary-exact 0.25 steps', () {
+    expect(normalizeLongImagePixelRatio(0.5), 1.0);
+    expect(normalizeLongImagePixelRatio(1.0), 1.0);
+    expect(normalizeLongImagePixelRatio(1.25), 1.25);
+    expect(normalizeLongImagePixelRatio(1.5), 1.5);
+    expect(normalizeLongImagePixelRatio(2.0), 2.0);
+    expect(normalizeLongImagePixelRatio(2.625), 2.25);
+    expect(normalizeLongImagePixelRatio(3.0), 2.25);
+  });
+
+  testWidgets(
+    'rasterizeBoundaryInBands matches single-pass toImage pixel-for-pixel at '
+    'fractional DPR 2.2 with odd band cuts across text and diagonals',
+    (WidgetTester tester) async {
+      const bg = Color(0xFFFBF7EE);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Center(
+                child: SizedBox(
+                  width: 311,
+                  child: TiledCaptureBoundary(
+                    key: key,
+                    child: ColoredBox(
+                      color: bg,
+                      child: Stack(
+                        children: <Widget>[
+                          const Positioned.fill(
+                            child: CustomPaint(painter: _SeamStressPainter()),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                for (var i = 0; i < 28; i++) ...<Widget>[
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Text(
+                                      'Line $i — The quick brown fox jumps over '
+                                      'the lazy dog 0123456789',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        height: 1.45,
+                                        color: Color(0xFF1C1B1F),
+                                      ),
+                                    ),
+                                  ),
+                                  if (i % 7 == 3)
+                                    Container(
+                                      height: 44,
+                                      margin: const EdgeInsets.only(bottom: 10),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFFFFF),
+                                        borderRadius: BorderRadius.circular(14),
+                                        boxShadow: const <BoxShadow>[
+                                          BoxShadow(
+                                            color: Color(0x33000000),
+                                            blurRadius: 10,
+                                            offset: Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderTiledCaptureBoundary;
+      const ratio = 2.2;
+      // 137 是奇数像素带高，故意切穿多行文字、斜线与圆角块正中。
+      final pngBytes = await _drive(
+        tester,
+        rasterizeBoundaryInBands(
+          boundary,
+          pixelRatio: ratio,
+          background: bg,
+          bandPixelHeight: 137,
+        ),
+      );
+      final stitched = img.decodePng(pngBytes)!;
+
+      // 同一棵渲染树做一次性整张光栅化作为像素真值基准。
+      final refImage = (await tester.runAsync(
+        () => boundary.toImage(pixelRatio: ratio),
+      ))!;
+      final refRgba = (await tester.runAsync(
+        () => refImage.toByteData(format: ui.ImageByteFormat.rawRgba),
+      ))!;
+      addTearDown(refImage.dispose);
+
+      expect(stitched.width, refImage.width);
+      expect(stitched.height, refImage.height);
+      final refBytes = refRgba.buffer.asUint8List(
+        refRgba.offsetInBytes,
+        refRgba.lengthInBytes,
+      );
+      final bgR = (bg.r * 255).round();
+      final bgG = (bg.g * 255).round();
+      final bgB = (bg.b * 255).round();
+
+      var maxChannelDiff = 0;
+      var seamMismatches = 0;
+      const bandHeight = 137;
+      for (var y = 0; y < stitched.height; y++) {
+        final onSeam =
+            y > 0 && (y % bandHeight == 0 || (y + 1) % bandHeight == 0);
+        for (var x = 0; x < stitched.width; x++) {
+          final p = (y * refImage.width + x) * 4;
+          final a = refBytes[p + 3];
+          final expR = a == 255
+              ? refBytes[p]
+              : (refBytes[p] + ((bgR * (255 - a) + 127) ~/ 255)).clamp(0, 255);
+          final expG = a == 255
+              ? refBytes[p + 1]
+              : (refBytes[p + 1] + ((bgG * (255 - a) + 127) ~/ 255)).clamp(
+                  0,
+                  255,
+                );
+          final expB = a == 255
+              ? refBytes[p + 2]
+              : (refBytes[p + 2] + ((bgB * (255 - a) + 127) ~/ 255)).clamp(
+                  0,
+                  255,
+                );
+          final px = stitched.getPixel(x, y);
+          final dr = (px.r.toInt() - expR).abs();
+          final dg = (px.g.toInt() - expG).abs();
+          final db = (px.b.toInt() - expB).abs();
+          final diff = dr > dg ? (dr > db ? dr : db) : (dg > db ? dg : db);
+          if (diff > maxChannelDiff) {
+            maxChannelDiff = diff;
+          }
+          if (onSeam && diff > 0) {
+            seamMismatches++;
+          }
+        }
+      }
+      // 每一条跨带接缝行均与单次整图渲染 0 误差，全图（含高斯模糊阴影）最多
+      // 1/255 的浮点舍入。
+      expect(seamMismatches, 0, reason: 'zero pixel diff on every band seam');
+      expect(maxChannelDiff, lessThanOrEqualTo(1));
+    },
+  );
+
+  testWidgets(
+    'captureOffscreenLongImage captures tall multi-band content without '
+    'scrolling or altering host page',
+    (WidgetTester tester) async {
+      final hostScroll = ScrollController();
+      addTearDown(hostScroll.dispose);
+      late BuildContext hostContext;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return SizedBox(
+                  height: 300,
+                  child: ListView.builder(
+                    controller: hostScroll,
+                    itemCount: 20,
+                    itemExtent: 100,
+                    itemBuilder: (_, int i) => Text('Host item $i'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      hostScroll.jumpTo(240);
+      await tester.pumpAndSettle();
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 200,
+          pixelRatio: 2,
+          background: const Color(0xFFFFFFFF),
+          bandPixelHeight: 350,
+          builder: (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (var i = 0; i < 10; i++)
+                SizedBox(
+                  height: 100,
+                  child: ColoredBox(
+                    color: i.isEven
+                        ? const Color(0xFF2E7D32)
+                        : const Color(0xFF1565C0),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (400, 2000));
+      for (var item = 0; item < 10; item++) {
+        final px = decoded.getPixel(200, item * 200 + 100);
+        expect(
+          item.isEven
+              ? px.g.toInt() > px.b.toInt()
+              : px.b.toInt() > px.g.toInt(),
+          isTrue,
+          reason: 'band color mismatch at item $item',
+        );
+      }
+      // 宿主页面滚动位置与状态毫发未损。
+      expect(hostScroll.offset, 240);
+    },
+  );
+
+  testWidgets(
+    'lowers pixelRatio smoothly under maxOutputHeight without truncating bottom',
+    (WidgetTester tester) async {
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 200,
+          pixelRatio: 3,
+          background: const Color(0xFFFFFFFF),
+          maxOutputHeight: 1500,
+          bandPixelHeight: 400,
+          builder: (_) => const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SizedBox(
+                height: 800,
+                child: ColoredBox(color: Color(0xFF1E88E5)),
+              ),
+              SizedBox(
+                height: 200,
+                child: ColoredBox(color: Color(0xFFE53935)),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final decoded = img.decodePng(bytes)!;
+      // 逻辑尺寸 200 × 1000，上限 1500px → pixelRatio 降为 1.5 → 300 × 1500。
+      expect((decoded.width, decoded.height), (300, 1500));
+      // 底部红色块完整保留，绝不截断。
+      final bottomPx = decoded.getPixel(150, 1450);
+      expect(bottomPx.r.toInt(), greaterThan(200));
+      expect(bottomPx.b.toInt(), lessThan(80));
+    },
+  );
+
+  testWidgets(
+    'band-gated media decodes per band, releases earlier bands, and survives '
+    'broken images without blank placeholders',
+    (WidgetTester tester) async {
+      final redBytes = _solidPng(120, 120, 220, 30, 30);
+      final blueBytes = _solidPng(120, 120, 25, 90, 230);
+      final topEvents = <bool>[];
+      final bottomEvents = <bool>[];
+      final activeGates = <String>{};
+      var maxConcurrentActive = 0;
+
+      void record(String id, List<bool> log, bool active) {
+        log.add(active);
+        if (active) {
+          activeGates.add(id);
+        } else {
+          activeGates.remove(id);
+        }
+        if (activeGates.length > maxConcurrentActive) {
+          maxConcurrentActive = activeGates.length;
+        }
+      }
+
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 200,
+          pixelRatio: 1,
+          background: const Color(0xFFFFFFFF),
+          bandPixelHeight: 300,
+          builder: (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // 顶部带内：延迟解码的红色图片。
+              SizedBox(
+                height: 120,
+                child: DiaryMediaViewportGate(
+                  onActiveChanged: (bool active) =>
+                      record('top', topEvents, active),
+                  builder: (_, bool active) => active
+                      ? Image(
+                          image: _DelayedMemoryImage('red', redBytes),
+                          width: 200,
+                          height: 120,
+                          fit: BoxFit.fill,
+                          frameBuilder: expressiveImageFrameBuilder,
+                        )
+                      : const ColoredBox(color: Color(0xFF9E9E9E)),
+                ),
+              ),
+              // 中间带：一张解码必然失败的坏图，给出绿色错误兜底。
+              SizedBox(
+                height: 500,
+                child: Center(
+                  child: SizedBox(
+                    width: 120,
+                    height: 80,
+                    child: Image(
+                      image: const _FailingImage('missing'),
+                      width: 120,
+                      height: 80,
+                      errorBuilder: (_, _, _) =>
+                          const ColoredBox(color: Color(0xFF2E7D32)),
+                    ),
+                  ),
+                ),
+              ),
+              // 底部带内：延迟解码的蓝色图片，与顶部带相距 620dp（不会同时激活）。
+              SizedBox(
+                height: 120,
+                child: DiaryMediaViewportGate(
+                  onActiveChanged: (bool active) =>
+                      record('bottom', bottomEvents, active),
+                  builder: (_, bool active) => active
+                      ? Image(
+                          image: _DelayedMemoryImage('blue', blueBytes),
+                          width: 200,
+                          height: 120,
+                          fit: BoxFit.fill,
+                          frameBuilder: expressiveImageFrameBuilder,
+                        )
+                      : const ColoredBox(color: Color(0xFF9E9E9E)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (200, 740));
+
+      // 顶部红图已等待解码完成并画成红色（非占位灰）。
+      final topPx = decoded.getPixel(100, 60);
+      expect(topPx.r.toInt(), greaterThan(200));
+      expect(topPx.g.toInt(), lessThan(60));
+      expect(topPx.b.toInt(), lessThan(60));
+
+      // 中间坏图正常渲染出绿色 errorBuilder 兜底，不卡死也不空白。
+      final errPx = decoded.getPixel(100, 120 + 250);
+      expect(errPx.g.toInt(), greaterThan(100));
+      expect(errPx.r.toInt(), lessThan(70));
+
+      // 底部蓝图已等待解码完成并画成蓝色（非占位灰）。
+      final botPx = decoded.getPixel(100, 620 + 60);
+      expect(botPx.b.toInt(), greaterThan(200));
+      expect(botPx.r.toInt(), lessThan(60));
+
+      // 分带门控真正生效：相距较远的顶部与底部图片不同时处于激活态。
+      expect(topEvents, containsAllInOrder(<bool>[true, false]));
+      expect(bottomEvents, contains(true));
+      expect(maxConcurrentActive, 1);
+    },
+  );
+}

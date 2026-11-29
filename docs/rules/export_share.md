@@ -7,7 +7,7 @@
 - 必须：内容开关只存于单个 JSON 设置键 `app.settings.diary_share_options`（随备份导出）；地点默认不带。
 - 必须：分享到指定应用只经 `DiaryShareChannel`；图片先暂存到缓存再交出，禁止交出日记原图路径。
 - 必须：新增目标应用在 `DiaryShareTarget` 登记，并同步 `AndroidManifest.xml` 的 `<queries>`。
-- 必须：长图只经 `DiaryPreviewExportController` 截取预览页，截取范围内禁止常驻或浮动导航（拼接后会重复）；去处只经 `DiaryLongImageDelivery`。
+- 必须：长图全平台统一经 `DiaryPreviewExportController` + `renderDiaryPreviewLongImage` 在离屏无滚动 `DiaryPreviewContent` 上预热媒体元信息后按整数物理像素带（带上下护边）光栅化并经 `StreamingPngEncoder` 流式编码为 PNG；禁止回退逐屏滚动截图或重新引入 `widget_screenshot_plus`；截取内容不含浮岛顶栏、上一篇 / 下一篇、留言、反向链接、相关待办与 AI 回应；去处只经 `DiaryLongImageDelivery`。
 - 必须：存相册失败的提示只经 `imageExportErrorMessage`。
 
 ## 导出流程

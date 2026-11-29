@@ -67,6 +67,33 @@ Color diaryPreviewScaffoldColor(
   return tint == null ? scrim : tint.withValues(alpha: scrim.a);
 }
 
+/// 导出长图使用的不透明底色：与当前预览页视觉底色保持一致。
+///
+/// - 选了纸色或无页面背景时与 [DiaryPreviewResolvedStyle.background] 相同；
+/// - 纸张跟随主题且预览区域设了纯色背景时沿用该纯色；
+/// - 纸张跟随主题且预览区域设了图片背景时取背景遮罩合成后的估计色（开了
+///   “背景遮罩随基调染色”时再叠上基调染色遮罩），保证超长图既与预览色调
+///   一致，又不会拉伸变形或出现平铺拼接线。
+Color diaryPreviewLongImageBackground(
+  BuildContext context,
+  DiaryPreviewResolvedStyle resolved,
+) {
+  final backdrop = _yieldingBackdrop(context, resolved);
+  if (backdrop == null) {
+    return resolved.background.withValues(alpha: 1);
+  }
+  if (!backdrop.hasImage) {
+    return backdrop.solidBarColor.withValues(alpha: 1);
+  }
+  final scrim = backdrop.deferredScrim;
+  final tint = resolved.scrimTint;
+  final base = backdrop.estimatedColor.withValues(alpha: 1);
+  if (scrim != null && tint != null && scrim.a > 0) {
+    return Color.alphaBlend(tint.withValues(alpha: scrim.a), base);
+  }
+  return base;
+}
+
 /// 预览页让位给的页面背景；不让位（选了纸色、上方没画背景、处在别的区域
 /// 背景之下）时为 null。
 AppPageBackdrop? _yieldingBackdrop(

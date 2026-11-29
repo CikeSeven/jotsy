@@ -22,7 +22,6 @@ void main() {
       expect(AppPlatform.supportsSystemFileShare, isTrue);
       expect(AppPlatform.savesImagesToGallery, isTrue);
       expect(AppPlatform.supportsInlineVideo, isTrue);
-      expect(AppPlatform.supportsNativeLongImageMerge, isTrue);
       expect(AppPlatform.supportsCloudNotesLogin, isTrue);
       expect(AppPlatform.supportsInAppInstall, isTrue);
       expect(AppPlatform.supportsAutoLocation, isTrue);
@@ -41,7 +40,6 @@ void main() {
       expect(AppPlatform.supportsSystemFileShare, isFalse);
       expect(AppPlatform.savesImagesToGallery, isFalse);
       expect(AppPlatform.supportsInlineVideo, isFalse);
-      expect(AppPlatform.supportsNativeLongImageMerge, isFalse);
       expect(AppPlatform.supportsCloudNotesLogin, isFalse);
       expect(AppPlatform.supportsInAppInstall, isFalse);
       expect(AppPlatform.supportsAutoLocation, isFalse);
@@ -62,7 +60,6 @@ void main() {
       expect(AppPlatform.supportsShareTargets, isFalse);
       expect(AppPlatform.savesImagesToGallery, isFalse);
       expect(AppPlatform.supportsInlineVideo, isFalse);
-      expect(AppPlatform.supportsNativeLongImageMerge, isFalse);
     });
 
     test('iOS is mobile but has no direct-to-app share or in-app install', () {

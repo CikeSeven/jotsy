@@ -50,7 +50,7 @@ class DiaryPreviewContent extends ConsumerWidget {
     required this.detail,
     required this.viewData,
     required this.controller,
-    required this.scrollController,
+    this.scrollController,
     required this.resolved,
     required this.behavior,
     required this.actions,
@@ -58,6 +58,8 @@ class DiaryPreviewContent extends ConsumerWidget {
     this.coverHeroTag,
     this.coverPlaceholder,
     this.capturingLongImage = false,
+    this.scrollable = true,
+    this.staticBackground,
     this.extraBottomPadding = 0,
     this.paging,
     this.notebooks = const <NotebookView>[],
@@ -68,7 +70,7 @@ class DiaryPreviewContent extends ConsumerWidget {
     this.aiRepliesFor,
     this.onAiContinueChat,
     this.titleAnchor,
-  });
+  }) : assert(!scrollable || scrollController != null);
 
   /// 截取长图时代替顶部留白的上边距：加上标题自带的 14，与页尾的 28 留白
   /// 相当。
@@ -79,7 +81,7 @@ class DiaryPreviewContent extends ConsumerWidget {
 
   /// 正文控制器；尚未绑定时为 null（正文区不占位）。
   final DiaryEditorController? controller;
-  final ScrollController scrollController;
+  final ScrollController? scrollController;
   final DiaryPreviewResolvedStyle resolved;
   final DiaryPreviewBehavior behavior;
   final DiaryPreviewActions actions;
@@ -91,10 +93,18 @@ class DiaryPreviewContent extends ConsumerWidget {
   /// 列表封面抓取的画面：头图共享元素的落点与占位。
   final ui.Image? coverPlaceholder;
 
-  /// 正在截取分享长图：头图换成静态头图（见 [DiaryPreviewCover]），不渲染
-  /// 上一篇 / 下一篇卡片，顶端不再给状态栏与浮岛留白（正文从图片顶端排起，
-  /// 上方留 [_longImageTopGap]，头图通栏时贴顶）。浮岛本就在截图边界之外。
+  /// 正在截取分享长图：头图换成静态头图（见 [DiaryPreviewStaticCover]），不渲染
+  /// 上一篇 / 下一篇卡片与关联待办，顶端不再给状态栏与浮岛留白（正文从图片
+  /// 顶端排起，上方留 [_longImageTopGap]，头图通栏时贴顶）。浮岛本就在截图
+  /// 边界之外。
   final bool capturingLongImage;
+
+  /// 是否放在 [CustomScrollView] 里滚动；离屏导出长图传 false，按自然高度
+  /// 排成单列 [Column]，与滚动预览共用完全同一份样式与块组件。
+  final bool scrollable;
+
+  /// 长图静态头图框的底色；为 null 时取 [resolved.background]。
+  final Color? staticBackground;
 
   /// 页尾额外留白（设置页预览底部被面板圆角压住的高度）。
   final double extraBottomPadding;
@@ -155,11 +165,7 @@ class DiaryPreviewContent extends ConsumerWidget {
       now: DateTime.now(),
     );
     final images = viewData.images;
-    final coverSource = style.cover.mode == DiaryPreviewCoverMode.hidden
-        ? null
-        : style.cover.useFirstImage
-        ? viewData.coverSource
-        : _explicitCover(diary);
+    final coverSource = resolveCoverSource(diary, viewData, style.cover);
     final title = _titleText(l10n, diary, style.title);
     final meta = style.meta;
     final comments = this.comments;
@@ -223,24 +229,123 @@ class DiaryPreviewContent extends ConsumerWidget {
         ? style.title.bodyGap
         : DiaryPreviewTitleStyle.defaultBodyGap;
 
+    final bodyColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (showInsight) ...<Widget>[
+          DiaryPreviewCapsuleInsight(
+            capsuleState: capsuleState,
+            moodEmoji: viewData.moodEmoji,
+          ),
+          if (capsuleState.isCapsule) const SizedBox(height: 14),
+        ],
+        if (controller == null)
+          const SizedBox.shrink()
+        else ...<Widget>[
+          DiaryPreviewBody(
+            controller: controller,
+            appearance: appearance,
+            onOpenImage: (source, hero) => onOpenImage(images, source, hero),
+            showEmptyHint: style.body.showEmptyHint,
+            todoToggle: !capturingLongImage && behavior.todoToggle,
+            textSelection: !capturingLongImage && behavior.textSelection,
+            longImageMode: behavior.longImageMode,
+            textColor: resolved.bodyColor,
+            // 桌面双击仍是选词（复制原文的习惯），进入编辑用顶栏按钮
+            // 或 Enter。长图模式关闭双击识别。
+            onDoubleTapText:
+                !capturingLongImage &&
+                    behavior.doubleTapToEdit &&
+                    !AppPlatform.isDesktop
+                ? actions.onEditAt
+                : null,
+          ),
+          if (metaAtEnd) ...<Widget>[const SizedBox(height: 20), metaWidget],
+          ...diaryPreviewTrailing(
+            context,
+            diaryId: detail.diary.diaryId,
+            resolved: resolved,
+            editedLabel: editedLabel,
+            backlinks: backlinks,
+            comments: comments,
+            aiRepliesFor: aiRepliesFor,
+            onAiContinueChat: onAiContinueChat,
+            includeLinkedTodos: !capturingLongImage,
+          ),
+          if (neighbors != null) ...<Widget>[
+            const SizedBox(height: 24),
+            DiaryPreviewNeighborCards(
+              paging: neighbors,
+              textColor: resolved.bodyColor,
+            ),
+          ],
+        ],
+      ],
+    );
+
+    final topGap = capturingLongImage
+        ? (bannerOnTop ? 0.0 : _longImageTopGap)
+        : MediaQuery.viewPaddingOf(context).top +
+              diaryPreviewIslandClearance(bannerOnTop: bannerOnTop);
+
+    if (!scrollable) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (topGap > 0) SizedBox(height: topGap),
+          if (coverSource != null)
+            DiaryPreviewStaticCover(
+              source: coverSource,
+              resolved: resolved,
+              background: staticBackground,
+            ),
+          if (metaAbove)
+            DiaryPreviewColumn(resolved: resolved, top: 14, child: metaWidget),
+          if (title != null)
+            DiaryPreviewColumn(
+              resolved: resolved,
+              top: metaAbove ? 10 : 14,
+              child: DiaryPreviewTitleBox(
+                title: title,
+                appearance: appearance,
+                resolved: resolved,
+              ),
+            ),
+          if (metaBelow)
+            DiaryPreviewColumn(
+              resolved: resolved,
+              top: title == null ? 14 : 10,
+              child: metaWidget,
+            ),
+          if (hasTitleRegion && style.title.divider)
+            DiaryPreviewColumn(
+              resolved: resolved,
+              top: bodyTop,
+              child: DiaryPreviewTitleDivider.line(resolved),
+            ),
+          DiaryPreviewColumn(
+            resolved: resolved,
+            top: bodyTop,
+            bottom: 28 + extraBottomPadding,
+            child: bodyColumn,
+          ),
+        ],
+      );
+    }
+
     return CustomScrollView(
       controller: scrollController,
       physics: paging == null ? null : const AlwaysScrollableScrollPhysics(),
       slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: capturingLongImage
-                ? (bannerOnTop ? 0 : _longImageTopGap)
-                : MediaQuery.viewPaddingOf(context).top +
-                      diaryPreviewIslandClearance(bannerOnTop: bannerOnTop),
-          ),
-        ),
+        SliverToBoxAdapter(child: SizedBox(height: topGap)),
         if (coverSource != null)
           DiaryPreviewCover(
             heroTag: coverHeroTag,
             source: coverSource,
             resolved: resolved,
             staticCover: capturingLongImage,
+            staticBackground: staticBackground,
             placeholder: coverPlaceholder,
             onTap: (hero) => onOpenImage(images, coverSource, hero),
           ),
@@ -266,63 +371,24 @@ class DiaryPreviewContent extends ConsumerWidget {
           resolved: resolved,
           top: bodyTop,
           bottom: 28 + extraBottomPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (showInsight) ...<Widget>[
-                DiaryPreviewCapsuleInsight(
-                  capsuleState: capsuleState,
-                  moodEmoji: viewData.moodEmoji,
-                ),
-                if (capsuleState.isCapsule) const SizedBox(height: 14),
-              ],
-              if (controller == null)
-                const SizedBox.shrink()
-              else ...<Widget>[
-                DiaryPreviewBody(
-                  controller: controller,
-                  appearance: appearance,
-                  onOpenImage: (source, hero) =>
-                      onOpenImage(images, source, hero),
-                  showEmptyHint: style.body.showEmptyHint,
-                  todoToggle: behavior.todoToggle,
-                  textSelection: behavior.textSelection,
-                  longImageMode: behavior.longImageMode,
-                  textColor: resolved.bodyColor,
-                  // 桌面双击仍是选词（复制原文的习惯），进入编辑用顶栏按钮
-                  // 或 Enter。
-                  onDoubleTapText:
-                      behavior.doubleTapToEdit && !AppPlatform.isDesktop
-                      ? actions.onEditAt
-                      : null,
-                ),
-                if (metaAtEnd) ...<Widget>[
-                  const SizedBox(height: 20),
-                  metaWidget,
-                ],
-                ...diaryPreviewTrailing(
-                  context,
-                  diaryId: detail.diary.diaryId,
-                  resolved: resolved,
-                  editedLabel: editedLabel,
-                  backlinks: backlinks,
-                  comments: comments,
-                  aiRepliesFor: aiRepliesFor,
-                  onAiContinueChat: onAiContinueChat,
-                ),
-                if (neighbors != null) ...<Widget>[
-                  const SizedBox(height: 24),
-                  DiaryPreviewNeighborCards(
-                    paging: neighbors,
-                    textColor: resolved.bodyColor,
-                  ),
-                ],
-              ],
-            ],
-          ),
+          child: bodyColumn,
         ),
       ],
     );
+  }
+
+  /// 按预览页头图样式算出实际要显示的头图来源；预览渲染与长图预热共用。
+  static String? resolveCoverSource(
+    Diary diary,
+    DiaryPreviewViewData viewData,
+    DiaryPreviewCoverStyle coverStyle,
+  ) {
+    if (coverStyle.mode == DiaryPreviewCoverMode.hidden) {
+      return null;
+    }
+    return coverStyle.useFirstImage
+        ? viewData.coverSource
+        : _explicitCover(diary);
   }
 
   static String? _explicitCover(Diary diary) {

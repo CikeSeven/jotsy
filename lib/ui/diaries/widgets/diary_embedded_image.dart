@@ -12,6 +12,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_long_image_fold.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
 import 'package:node_diary/ui/widgets/width_layout_builder.dart';
@@ -162,6 +163,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
             ? availableWidth
             : screenWidth;
         final decodeWidth = _decodeWidth(context, columnWidth);
+        final capturing = LongImageCaptureScope.isCapturingOf(context);
         return DiaryMediaViewportGate(
           builder: (BuildContext context, bool active) =>
               LongImageSourceBuilder(
@@ -169,7 +171,12 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                 enabled: active,
                 builder: (BuildContext context, LongImageSnapshot snapshot) {
                   final size = snapshot.size;
-                  if (!active) {
+                  // 离屏长图捕获中：若尺寸已探测但无法获知（损坏/缺失文件或
+                  // 网络图），在预布局阶段即挂载真实组件以锁定高度（如占位错误
+                  // 卡），避免分带激活时高度跳变导致后续内容错位。
+                  final forcePlainForCapture =
+                      capturing && snapshot.sizeResolved && size == null;
+                  if (!active && !forcePlainForCapture) {
                     return _buildPlaceholder(
                       context,
                       _reservedSize(

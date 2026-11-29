@@ -18,6 +18,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_video_embed_menu.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_video_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_video_thumbnail.dart'
     show kDiaryVideoPosterMaxSide;
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:video_player/video_player.dart';
 
 /// 内嵌播放器持有播放/导出控制器，全屏页借用同一控制器和原生纹理。
@@ -179,34 +180,37 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
     _posterRequested = true;
     final source = widget.video.path;
     final posters = _posters;
-    unawaited(
-      posters.posterOf(source, maxSide: kDiaryVideoPosterMaxSide).then((path) {
-        if (!mounted ||
-            _disposing ||
-            source != widget.video.path ||
-            path == null) {
-          return;
-        }
-        setState(() => _posterPath = path);
-      }),
-    );
-    unawaited(
-      posters.infoOf(source).then((info) {
-        if (!mounted ||
-            _disposing ||
-            source != widget.video.path ||
-            info == null) {
-          return;
-        }
-        final beforeRatio = _rememberedAspectRatio;
-        final beforeDuration = _rememberedDuration;
-        _applyVideoInfo(info.width, info.height, info.durationMs);
-        if (_rememberedAspectRatio != beforeRatio ||
-            _rememberedDuration != beforeDuration) {
-          setState(() {});
-        }
-      }),
-    );
+    final capture = LongImageCaptureScope.readOf(context);
+    final posterFuture = posters
+        .posterOf(source, maxSide: kDiaryVideoPosterMaxSide)
+        .then((path) {
+          if (!mounted ||
+              _disposing ||
+              source != widget.video.path ||
+              path == null) {
+            return;
+          }
+          setState(() => _posterPath = path);
+        });
+    capture?.track(posterFuture);
+    unawaited(posterFuture);
+    final infoFuture = posters.infoOf(source).then((info) {
+      if (!mounted ||
+          _disposing ||
+          source != widget.video.path ||
+          info == null) {
+        return;
+      }
+      final beforeRatio = _rememberedAspectRatio;
+      final beforeDuration = _rememberedDuration;
+      _applyVideoInfo(info.width, info.height, info.durationMs);
+      if (_rememberedAspectRatio != beforeRatio ||
+          _rememberedDuration != beforeDuration) {
+        setState(() {});
+      }
+    });
+    capture?.track(infoFuture);
+    unawaited(infoFuture);
   }
 
   Future<void> _activateAndPlay() async {
@@ -435,14 +439,10 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
                   subtitle: context.l10n.videoPlaybackFailed,
                 )
               else
-                // 16:9 占位到真实比例（如竖屏视频）的高度变化平滑过渡。
-                AnimatedSize(
-                  duration: ExpressiveMotion.durationNonZero(
-                    context,
-                    ExpressiveMotion.medium,
-                  ),
-                  curve: ExpressiveMotion.effects,
-                  alignment: Alignment.topCenter,
+                // 离屏长图捕获时直接按最终比例占位，跳过高度过渡动画；阅读时
+                // 16:9 占位到真实比例（如竖屏视频）平滑过渡。
+                _wrapAspect(
+                  context,
                   child: AspectRatio(
                     aspectRatio: ratio.clamp(0.6, 3).toDouble(),
                     child: controller == null
@@ -475,6 +475,21 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _wrapAspect(BuildContext context, {required Widget child}) {
+    if (LongImageCaptureScope.isCapturingOf(context)) {
+      return child;
+    }
+    return AnimatedSize(
+      duration: ExpressiveMotion.durationNonZero(
+        context,
+        ExpressiveMotion.medium,
+      ),
+      curve: ExpressiveMotion.effects,
+      alignment: Alignment.topCenter,
+      child: child,
     );
   }
 }

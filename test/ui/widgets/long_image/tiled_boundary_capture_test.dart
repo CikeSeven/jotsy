@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/offscreen_long_image_capture.dart';
 import 'package:node_diary/ui/widgets/long_image/tiled_boundary_capture.dart';
 
@@ -624,6 +625,292 @@ void main() {
       expect(svgPx.r.toInt(), lessThan(60));
     },
   );
+
+  testWidgets(
+    'waitForPendingTasks drops timed-out futures so hung tasks never stall '
+    'subsequent rounds or bands',
+    (WidgetTester tester) async {
+      final controller = LongImageCaptureController();
+      addTearDown(controller.dispose);
+      final hung = Completer<void>();
+      controller.track(hung.future);
+
+      // 首次超时返回 false 并立刻把挂起任务移出 _pending。
+      final firstWaited = await tester.runAsync(
+        () => controller.waitForPendingTasks(
+          timeout: const Duration(milliseconds: 30),
+        ),
+      );
+      expect(firstWaited, isFalse);
+
+      // 再次调用应瞬时返回，绝不再等 5 秒超时。
+      final sw = Stopwatch()..start();
+      final secondWaited = await tester.runAsync(
+        () =>
+            controller.waitForPendingTasks(timeout: const Duration(seconds: 5)),
+      );
+      sw.stop();
+      expect(secondWaited, isFalse);
+      expect(sw.elapsedMilliseconds, lessThan(200));
+
+      // 端到端离屏捕获中即使有挂起任务，也只等待一次超时即迅速收敛完成。
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final captureSw = Stopwatch()..start();
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 160,
+          pixelRatio: 1,
+          background: const Color(0xFFFFFFFF),
+          bandPixelHeight: 100,
+          mediaTimeout: const Duration(milliseconds: 40),
+          builder: (_) => const _HungTrackedWidget(),
+        ),
+      );
+      captureSw.stop();
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (160, 300));
+      expect(captureSw.elapsedMilliseconds, lessThan(1500));
+    },
+  );
+
+  testWidgets(
+    'same-key SvgPicture remounted in a later band after eviction still settles '
+    'its own VectorGraphic before rasterization',
+    (WidgetTester tester) async {
+      const greenSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+          '<rect width="40" height="40" fill="#1E9E45"/></svg>';
+      final sharedLoader = _DelayedSvgStringLoader(greenSvg);
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 160,
+          pixelRatio: 1,
+          background: const Color(0xFFFFFFFF),
+          bandPixelHeight: 200,
+          builder: (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // 带 0 挂载同款 SVG；进入中间带后门控卸载，触发 _livePictureCache 回收。
+              SizedBox(
+                height: 120,
+                child: DiaryMediaViewportGate(
+                  builder: (_, bool active) => active
+                      ? Center(
+                          child: SvgPicture(
+                            sharedLoader,
+                            width: 80,
+                            height: 80,
+                          ),
+                        )
+                      : const ColoredBox(color: Color(0xFF9E9E9E)),
+                ),
+              ),
+              const SizedBox(height: 500),
+              // 尾部带重新挂载同 cacheKey 的第二个 SvgPicture 实例。
+              SizedBox(
+                height: 120,
+                child: DiaryMediaViewportGate(
+                  builder: (_, bool active) => active
+                      ? Center(
+                          child: SvgPicture(
+                            sharedLoader,
+                            width: 80,
+                            height: 80,
+                          ),
+                        )
+                      : const ColoredBox(color: Color(0xFF9E9E9E)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (160, 740));
+      final topPx = decoded.getPixel(80, 60);
+      expect(topPx.g.toInt(), greaterThan(130));
+      expect(topPx.r.toInt(), lessThan(60));
+      final bottomPx = decoded.getPixel(80, 680);
+      expect(
+        bottomPx.g.toInt(),
+        greaterThan(130),
+        reason: 'remounted same-key SVG in later band must decode and paint',
+      );
+      expect(bottomPx.r.toInt(), lessThan(60));
+    },
+  );
+
+  testWidgets(
+    'extreme downscale below 0.5 keeps MediaQuery DPR consistent with output '
+    'layout and does not clamp back up to 0.5',
+    (WidgetTester tester) async {
+      final observedDprs = <double>[];
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) {
+                hostContext = context;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      final bytes = await _drive(
+        tester,
+        captureOffscreenLongImage(
+          context: hostContext,
+          logicalWidth: 200,
+          pixelRatio: 2,
+          background: const Color(0xFFFFFFFF),
+          // 逻辑高 800、上限 300px → 降采样比例 = 0.375 (< 0.5)。
+          maxOutputHeight: 300,
+          bandPixelHeight: 120,
+          builder: (BuildContext context) {
+            observedDprs.add(MediaQuery.devicePixelRatioOf(context));
+            return const Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SizedBox(
+                  height: 600,
+                  child: ColoredBox(color: Color(0xFF1565C0)),
+                ),
+                SizedBox(
+                  height: 200,
+                  child: ColoredBox(color: Color(0xFFE53935)),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (75, 300));
+      expect(observedDprs.last, closeTo(0.375, 1e-4));
+      final bottomPx = decoded.getPixel(37, 280);
+      expect(bottomPx.r.toInt(), greaterThan(200));
+      expect(bottomPx.b.toInt(), lessThan(80));
+    },
+  );
+
+  testWidgets(
+    'rasterizeBoundaryInBands aborts encoder cleanly if onBeforeBand throws',
+    (WidgetTester tester) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: TiledCaptureBoundary(
+                key: key,
+                child: const SizedBox(
+                  width: 100,
+                  height: 300,
+                  child: ColoredBox(color: Color(0xFF1E88E5)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderTiledCaptureBoundary;
+      var call = 0;
+      await tester.runAsync(
+        () => expectLater(
+          () => rasterizeBoundaryInBands(
+            boundary,
+            pixelRatio: 1,
+            background: const Color(0xFFFFFFFF),
+            bandPixelHeight: 100,
+            onBeforeBand: (_) async {
+              call++;
+              if (call == 2) {
+                throw StateError('mid-band failure');
+              }
+            },
+          ),
+          throwsStateError,
+        ),
+      );
+      expect(call, 2);
+    },
+  );
+}
+
+class _HungTrackedWidget extends StatefulWidget {
+  const _HungTrackedWidget();
+
+  @override
+  State<_HungTrackedWidget> createState() => _HungTrackedWidgetState();
+}
+
+class _HungTrackedWidgetState extends State<_HungTrackedWidget> {
+  final Completer<void> _never = Completer<void>();
+
+  @override
+  void initState() {
+    super.initState();
+    LongImageCaptureScope.readOf(context)?.track(_never.future);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 300,
+      child: ColoredBox(color: Color(0xFF43A047)),
+    );
+  }
+}
+
+/// 异步延迟编译 SVG 的自定义 loader：模拟冷启动首次通过平台通道加载 SVG 资产。
+class _DelayedSvgStringLoader extends SvgStringLoader {
+  const _DelayedSvgStringLoader(super.svg);
+
+  @override
+  Future<ByteData> loadBytes(BuildContext? context) async {
+    await Future<void>.delayed(const Duration(milliseconds: 15));
+    return super.loadBytes(context);
+  }
 }
 
 /// 复现 LongImageScrollRange 时序：首次挂载时只画空占位，在 addPostFrameCallback

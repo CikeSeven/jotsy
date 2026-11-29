@@ -203,6 +203,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     detachFind();
     _tocController?.dispose();
     _controller?.dispose();
+    _latestLongImageSnapshot = null;
     _export
       ..removeListener(_handleExportChanged)
       ..dispose();
@@ -450,12 +451,19 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     }
 
     return detailAsync.when(
-      loading: () => _messageScaffold(const DelayedLoadingIndicator()),
-      error: (Object error, StackTrace stackTrace) => _messageScaffold(
-        Center(child: Text(context.l10n.autoT0121(error.toString()))),
-      ),
+      loading: () {
+        _latestLongImageSnapshot = null;
+        return _messageScaffold(const DelayedLoadingIndicator());
+      },
+      error: (Object error, StackTrace stackTrace) {
+        _latestLongImageSnapshot = null;
+        return _messageScaffold(
+          Center(child: Text(context.l10n.autoT0121(error.toString()))),
+        );
+      },
       data: (DiaryWithTags? detail) {
         if (detail == null) {
+          _latestLongImageSnapshot = null;
           if (_hadLoadedData) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) {
@@ -489,6 +497,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       now: DateTime.now(),
     );
     if (capsuleState.isLocked) {
+      _latestLongImageSnapshot = null;
       // 封存页自己画返回岛，翻页器不再替这一篇画浮岛。
       DiaryPreviewChromeScope.maybeOf(context)?.retract(widget.diaryId);
       return LockedDiaryPage(

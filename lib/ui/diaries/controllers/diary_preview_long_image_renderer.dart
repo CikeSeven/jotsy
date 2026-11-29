@@ -132,6 +132,7 @@ Future<Uint8List> renderDiaryPreviewLongImage(
                 capturingLongImage: true,
                 scrollable: false,
                 staticBackground: opaqueBackground,
+                videoPosters: videoPosters,
                 notebooks: snapshot.notebooks,
                 onOpenImage: (_, _, hero) => hero?.dispose(),
                 actions: const DiaryPreviewActions(

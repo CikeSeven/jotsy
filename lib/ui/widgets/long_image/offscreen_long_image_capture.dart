@@ -111,12 +111,12 @@ Future<Uint8List> captureOffscreenLongImage({
 
   overlay.insert(entry);
   try {
-    final boundary = await _waitForStableLayout(
+    var boundary = await _waitForStableLayout(
       controller,
       settler: settler,
       timeout: mediaTimeout,
     );
-    final layout = resolveLongImageOutputLayout(
+    var layout = resolveLongImageOutputLayout(
       boundary.size,
       requestedPixelRatio: pixelRatio,
       maxOutputHeight: maxOutputHeight,
@@ -124,15 +124,39 @@ Future<Uint8List> captureOffscreenLongImage({
     );
     if ((layout.pixelRatio - dprNotifier.value).abs() > 1e-3) {
       dprNotifier.value = layout.pixelRatio;
-      await _waitForStableLayout(
+      boundary = await _waitForStableLayout(
         controller,
         settler: settler,
         timeout: mediaTimeout,
+      );
+      // 按降采样重排后的最终尺寸再次求解，若需进一步收紧则同步回 dprNotifier，
+      // 再将最终 layout 直接传给光栅化器，确保 MediaQuery.devicePixelRatio 与
+      // 光栅化矩阵比例严格一致（包括极端超长图 < 0.5 场景）。
+      final updated = resolveLongImageOutputLayout(
+        boundary.size,
+        requestedPixelRatio: dprNotifier.value,
+        maxOutputHeight: maxOutputHeight,
+        maxOutputPixels: maxOutputPixels,
+      );
+      if ((updated.pixelRatio - dprNotifier.value).abs() > 1e-3) {
+        dprNotifier.value = updated.pixelRatio;
+        boundary = await _waitForStableLayout(
+          controller,
+          settler: settler,
+          timeout: mediaTimeout,
+        );
+      }
+      layout = resolveLongImageOutputLayout(
+        boundary.size,
+        requestedPixelRatio: dprNotifier.value,
+        maxOutputHeight: maxOutputHeight,
+        maxOutputPixels: maxOutputPixels,
       );
     }
     return await rasterizeBoundaryInBands(
       boundary,
       pixelRatio: layout.pixelRatio,
+      resolvedLayout: layout,
       background: opaqueBackground,
       bandPixelHeight: bandPixelHeight,
       maxOutputHeight: maxOutputHeight,

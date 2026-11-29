@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
+import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
@@ -45,9 +47,17 @@ class DiaryImageThumbnail extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(kDiaryImageThumbnailRadius);
     final pixels = (extent * MediaQuery.devicePixelRatioOf(context)).ceil();
+    final capturing = LongImageCaptureScope.isCapturingOf(context);
+    // 离屏长图捕获中：若小图预热探测已确认无法读取文件头（缺失 / 损坏 / 桌面
+    // HEIF / 网络图），在预布局阶段即挂载真实组件锁定高度（与 DiaryEmbeddedImage
+    // 的 forcePlainForCapture 对齐），避免分带激活时切入错误卡撑高后续条带。
+    final forcePlainForCapture =
+        capturing &&
+        ImageDimensions.isResolved(source) &&
+        ImageDimensions.peek(source) == null;
     return DiaryMediaViewportGate(
       builder: (context, active) {
-        if (!active) {
+        if (!active && !forcePlainForCapture) {
           return SizedBox.square(
             dimension: extent,
             child: DecoratedBox(
@@ -96,8 +106,24 @@ class DiaryImageThumbnail extends StatelessWidget {
                 wasSynchronouslyLoaded,
               );
             },
-            errorBuilder: (context, error, stackTrace) =>
-                DiaryImageFallback(source: source),
+            errorBuilder: (context, error, stackTrace) {
+              final fallback = DiaryImageFallback(source: source);
+              // 预布局已按方格高度锁定时（例如文件头可读但像素截断导致分带解码
+              // 失败），将错误占位严密锁在 extent × extent 内，绝不改变文档高度。
+              if (capturing && !forcePlainForCapture) {
+                return SizedBox.square(
+                  dimension: extent,
+                  child: ClipRRect(
+                    borderRadius: radius,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: extent * 1.6, child: fallback),
+                    ),
+                  ),
+                );
+              }
+              return fallback;
+            },
           ),
         );
       },

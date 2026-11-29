@@ -17,9 +17,7 @@ import '../../notebooks/providers/notebook_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import '../models/diary_image_embed_data.dart';
-import '../models/time_capsule.dart';
 import '../providers/diary_link_providers.dart';
-import '../viewmodels/diary_card_view_data.dart';
 import 'diary_editor_controller.dart';
 import 'diary_toggle_state.dart';
 
@@ -28,8 +26,8 @@ import 'diary_toggle_state.dart';
 /// - 克隆文档并同步折叠块只读视图状态：保留用户在预览页勾选但尚未防抖落库的
 ///   待办变更，以及用户在只读页手动展开 / 收起的折叠块状态；同时新建独立的
 ///   [af.Document]，绝不触碰预览页正在使用的编辑器控制器与 `renderer`；
-/// - 预解析可见图片的文件头尺寸（[ImageDimensions]）、长图分片目录
-///   （[LongImageTileService]）与视频元信息（[VideoPosterCache.infoOf]），
+/// - 预解析可见图片（含小图）的文件头尺寸（[ImageDimensions]）、非小图长图
+///   分片目录（[LongImageTileService]）与视频元信息（[VideoPosterCache.infoOf]），
 ///   只做轻量磁盘头读取、不解码整张图片像素，从而在离屏树首帧即精确锁定整篇
 ///   布局高度，杜绝分带渲染过程中的任何高度跳变或错位；
 /// - 预热可见 `link_card` 块依赖的 Riverpod 异步查询并保活 `autoDispose`
@@ -61,21 +59,28 @@ void _syncToggleViewStates(af.Node source, af.Node target) {
 
 /// 预热这篇日记在长图中可见的媒体元信息（图片尺寸、长图分片与视频比例）。
 ///
-/// 被已收起折叠块隐藏的节点不会渲染，因此跳过。单条失败会被吞掉，不阻断导出。
+/// 小图仅做文件头尺寸探测（用于提前识别缺失 / 损坏 / 桌面 HEIF，使预布局锁定
+/// 真实错误卡高度），不触发长图切片。被已收起折叠块隐藏的节点不会渲染，跳过。
+/// 单条失败会被吞掉，不阻断导出。
 Future<void> prewarmDiaryLongImageMedia({
   required af.Document document,
   String? coverSource,
   VideoPosterCache? videoPosters,
 }) async {
-  final imageSources = <String>{};
+  final bodyImageSources = <String>{};
+  final thumbnailImageSources = <String>{};
   final videoPaths = <String>{};
 
   _walkVisibleNodes(document.root, (af.Node node) {
     switch (node.type) {
       case kDiaryBlockImage:
         final url = node.attributes['url'];
-        if (url is String && url.isNotEmpty && !diaryImageIsThumbnail(node)) {
-          imageSources.add(url);
+        if (url is String && url.isNotEmpty) {
+          if (diaryImageIsThumbnail(node)) {
+            thumbnailImageSources.add(url);
+          } else {
+            bodyImageSources.add(url);
+          }
         }
       case kDiaryBlockVideo:
         final video = DiaryFileAttachment.tryDecode(node.attributes);
@@ -89,8 +94,13 @@ Future<void> prewarmDiaryLongImageMedia({
   if (coverSource != null && coverSource.isNotEmpty) {
     tasks.add(_resolveImageDimensionsSafely(coverSource));
   }
-  for (final source in imageSources) {
+  for (final source in bodyImageSources) {
     tasks.add(_prewarmBodyImage(source));
+  }
+  for (final source in thumbnailImageSources) {
+    if (!bodyImageSources.contains(source)) {
+      tasks.add(_resolveImageDimensionsSafely(source));
+    }
   }
   final posters = videoPosters ?? VideoPosterCache.shared;
   if (AppPlatform.supportsInlineVideo && posters.isSupported) {
@@ -146,7 +156,6 @@ Future<List<ProviderSubscription<Object?>>> prewarmDiaryLongImageLinks({
 
   if (diaryIds.isNotEmpty) {
     var needsPrivateIds = false;
-    final linkCoverSources = <String>{};
     for (final diaryId in diaryIds) {
       final provider = diaryLinkDiaryProvider(diaryId);
       subscriptions.add(container.listen(provider, (_, __) {}));
@@ -155,21 +164,8 @@ Future<List<ProviderSubscription<Object?>>> prewarmDiaryLongImageLinks({
           () => container.read(provider.future),
           timeout: timeout,
         ).then((DiaryWithTags? linked) {
-          final diary = linked?.diary;
-          if (diary == null) {
+          if (linked?.diary == null) {
             needsPrivateIds = true;
-            return;
-          }
-          final sealed = TimeCapsuleState.fromFields(
-            lockedAt: diary.capsuleLockedAt,
-            unlockAt: diary.capsuleUnlockAt,
-            now: DateTime.now(),
-          ).isLocked;
-          if (!sealed) {
-            final cover = DiaryCardViewData.of(diary).previewCover;
-            if (cover != null && cover.isNotEmpty) {
-              linkCoverSources.add(cover);
-            }
           }
         }),
       );
@@ -185,9 +181,6 @@ Future<List<ProviderSubscription<Object?>>> prewarmDiaryLongImageLinks({
           timeout: timeout,
         ),
       );
-    }
-    for (final cover in linkCoverSources) {
-      tasks.add(_resolveImageDimensionsSafely(cover));
     }
   }
 

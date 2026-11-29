@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/app_platform.dart';
+import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../notebooks/viewmodels/notebook_view.dart';
 import '../../../widgets/image_viewer_hero.dart';
@@ -60,6 +61,7 @@ class DiaryPreviewContent extends ConsumerWidget {
     this.capturingLongImage = false,
     this.scrollable = true,
     this.staticBackground,
+    this.videoPosters,
     this.extraBottomPadding = 0,
     this.paging,
     this.notebooks = const <NotebookView>[],
@@ -105,6 +107,9 @@ class DiaryPreviewContent extends ConsumerWidget {
 
   /// 长图静态头图框的底色；为 null 时取 [resolved.background]。
   final Color? staticBackground;
+
+  /// 可选视频封面缓存（离屏长图渲染透传以与预热使用同一实例；省略时用默认共享缓存）。
+  final VideoPosterCache? videoPosters;
 
   /// 页尾额外留白（设置页预览底部被面板圆角压住的高度）。
   final double extraBottomPadding;
@@ -251,6 +256,7 @@ class DiaryPreviewContent extends ConsumerWidget {
             textSelection: !capturingLongImage && behavior.textSelection,
             longImageMode: behavior.longImageMode,
             textColor: resolved.bodyColor,
+            videoPosters: videoPosters,
             // 桌面双击仍是选词（复制原文的习惯），进入编辑用顶栏按钮
             // 或 Enter。长图模式关闭双击识别。
             onDoubleTapText:

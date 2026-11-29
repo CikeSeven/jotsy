@@ -223,7 +223,12 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                           ),
                           maxHeight: widget.bounds.maxHeight,
                         );
-                  return _buildPlain(context, decodeWidth, displaySize);
+                  return _buildPlain(
+                    context,
+                    decodeWidth,
+                    displaySize,
+                    capturing: capturing,
+                  );
                 },
               ),
         );
@@ -249,7 +254,12 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     );
   }
 
-  Widget _buildPlain(BuildContext context, int decodeWidth, Size? displaySize) {
+  Widget _buildPlain(
+    BuildContext context,
+    int decodeWidth,
+    Size? displaySize, {
+    required bool capturing,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(AppRadii.input);
     return ConstrainedBox(
@@ -257,7 +267,13 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
       child: ImageViewerHeroSource(
         tag: widget.heroTag,
         borderRadius: BorderRadius.circular(AppRadii.input),
-        child: _buildImage(colors, radius, decodeWidth, displaySize),
+        child: _buildImage(
+          colors,
+          radius,
+          decodeWidth,
+          displaySize,
+          capturing: capturing,
+        ),
       ),
     );
   }
@@ -266,8 +282,9 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     ColorScheme colors,
     BorderRadius radius,
     int decodeWidth,
-    Size? displaySize,
-  ) {
+    Size? displaySize, {
+    required bool capturing,
+  }) {
     return Image(
       image: boundedImageProvider(_provider, width: decodeWidth),
       // 已测出原图尺寸时直接给 Image 指定贴合原比例的宽高：像素解码完成前
@@ -299,8 +316,25 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
           wasSynchronouslyLoaded,
         );
       },
-      errorBuilder: (context, error, stackTrace) =>
-          DiaryImageFallback(source: widget.source),
+      errorBuilder: (context, error, stackTrace) {
+        final fallback = DiaryImageFallback(source: widget.source);
+        // 离屏长图捕获中：若预布局已按 displaySize 锁定高度，但分带像素解码
+        // 失败（例如文件头可读、像素数据截断），将错误占位固定在 displaySize
+        // 盒子内居中展示，绝不中途缩短文档高度导致后续条带错位。
+        if (capturing && displaySize != null) {
+          return SizedBox(
+            width: displaySize.width,
+            height: displaySize.height,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(width: displaySize.width, child: fallback),
+              ),
+            ),
+          );
+        }
+        return fallback;
+      },
     );
   }
 

@@ -195,6 +195,20 @@ class StreamingPngEncoder {
     return _output.takeBytes();
   }
 
+  /// 异常中断编码时显式关闭底层原生 zlib 压缩流并释放临时缓冲，避免等待 GC。
+  /// 已正常 [finish] 或重复调用时安全空操作。
+  void abort() {
+    if (_finished) {
+      return;
+    }
+    _finished = true;
+    _batchBuffer = null;
+    try {
+      _zlibSink.close();
+    } catch (_) {}
+    _output.clear();
+  }
+
   void _writeIhdr() {
     final data = Uint8List(13);
     final view = ByteData.sublistView(data);
@@ -272,7 +286,8 @@ class _IdatChunkSink extends ByteConversionSinkBase {
   static const int _targetChunkBytes = 64 * 1024;
 
   final BytesBuilder _out;
-  final BytesBuilder _pending = BytesBuilder(copy: false);
+  // copy: true 确保存入缓冲区的分片独立拥有字节副本，不与上游可复用 slice 缓冲产生别名风险。
+  final BytesBuilder _pending = BytesBuilder(copy: true);
 
   @override
   void add(List<int> chunk) {
@@ -288,11 +303,11 @@ class _IdatChunkSink extends ByteConversionSinkBase {
   @override
   void addSlice(List<int> chunk, int start, int end, bool isLast) {
     if (end > start) {
-      if (chunk is Uint8List) {
-        _pending.add(Uint8List.sublistView(chunk, start, end));
-      } else {
-        _pending.add(chunk.sublist(start, end));
-      }
+      _pending.add(
+        chunk is Uint8List
+            ? Uint8List.sublistView(chunk, start, end)
+            : chunk.sublist(start, end),
+      );
       if (_pending.length >= _targetChunkBytes) {
         _flush();
       }

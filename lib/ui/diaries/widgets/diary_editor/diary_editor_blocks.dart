@@ -2,6 +2,7 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../../../core/database/diary_blocks/diary_link_target.dart';
+import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../controllers/diary_block_language_tracker.dart';
@@ -40,6 +41,7 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
   void Function(BuildContext, af.Node)? onImageMenu,
   required bool foldLongImages,
   ValueChanged<DiaryLinkTarget>? onOpenLink,
+  VideoPosterCache? videoPosters,
   Map<String, af.BlockComponentBuilder> overrides = const {},
 }) {
   final body = diaryEditorBodyStyle(context, appearance);
@@ -60,6 +62,7 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
     onImageOpen: onImageOpen,
     onImageMenu: onImageMenu,
     foldLongImages: foldLongImages,
+    videoPosters: videoPosters,
   );
   final builders = <String, af.BlockComponentBuilder>{
     'page': page,

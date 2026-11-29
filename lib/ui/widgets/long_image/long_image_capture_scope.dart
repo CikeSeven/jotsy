@@ -88,7 +88,11 @@ class LongImageCaptureController {
     _pending.add(wrapped);
   }
 
-  /// 等待所有已登记的异步任务完成（含等待期间新登记的）；返回是否实际发生过等待。
+  /// 等待所有已登记的异步任务完成（含等待期间新登记的）；返回是否实际有任务在
+  /// 超时前完成（需要再推进一帧绘制）。
+  ///
+  /// 发生超时时立即把本轮已超时的任务从 `_pending` 中移除，防止外层收敛循环
+  /// 在后续轮次或后续条带反复对同一个永不完成的 Future 干等完整的 [timeout]。
   Future<bool> waitForPendingTasks({
     Duration timeout = const Duration(seconds: 10),
   }) async {
@@ -96,21 +100,23 @@ class LongImageCaptureController {
       return false;
     }
     final deadline = DateTime.now().add(timeout);
-    var waited = false;
+    var completedAny = false;
     while (_pending.isNotEmpty) {
       final remaining = deadline.difference(DateTime.now());
       if (remaining <= Duration.zero) {
+        _pending.clear();
         break;
       }
-      waited = true;
       final snapshot = _pending.toList(growable: false);
       try {
         await Future.wait<void>(snapshot).timeout(remaining);
+        completedAny = true;
       } on TimeoutException {
+        _pending.removeAll(snapshot);
         break;
       }
     }
-    return waited;
+    return completedAny;
   }
 
   void dispose() {

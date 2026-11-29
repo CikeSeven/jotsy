@@ -107,8 +107,6 @@ class DiaryPreviewExportController extends ChangeNotifier {
         final l10n = context.l10n;
         _update(() => _sharingImage = true);
         try {
-          // 等待分享面板的关闭过渡结束后再取快照与渲染，避免遮罩层叠加。
-          await WidgetsBinding.instance.endOfFrame;
           if (!context.mounted) {
             return;
           }

@@ -180,5 +180,24 @@ void main() {
         throwsStateError,
       );
     });
+
+    test('abort closes zlib sink idempotently and rejects further writes', () {
+      final encoder = StreamingPngEncoder(
+        width: 8,
+        height: 8,
+        backgroundRed: 255,
+        backgroundGreen: 255,
+        backgroundBlue: 255,
+      );
+      encoder.addRgbaBand(Uint8List(8 * 2 * 4), rowCount: 2);
+      encoder.abort();
+      // 重复调用安全空操作。
+      encoder.abort();
+      expect(() => encoder.finish(), throwsStateError);
+      expect(
+        () => encoder.addRgbaBand(Uint8List(8 * 4), rowCount: 1),
+        throwsStateError,
+      );
+    });
   });
 }

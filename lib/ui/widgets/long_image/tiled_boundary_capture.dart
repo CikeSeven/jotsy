@@ -110,7 +110,7 @@ LongImageOutputLayout resolveLongImageOutputLayout(
   }
   final width = logicalSize.width;
   final height = logicalSize.height;
-  var ratio = requestedPixelRatio.clamp(0.5, 4.0);
+  var ratio = requestedPixelRatio.clamp(0.0625, 4.0);
   var scaledDown = false;
   if (width * ratio > maxOutputWidth) {
     ratio = math.min(ratio, maxOutputWidth / width);
@@ -157,6 +157,7 @@ Future<Uint8List> rasterizeBoundaryInBands(
   RenderTiledCaptureBoundary boundary, {
   required double pixelRatio,
   required Color background,
+  LongImageOutputLayout? resolvedLayout,
   int bandPixelHeight = kLongImageBandPixelHeight,
   int maxOutputHeight = kLongImageMaxOutputHeight,
   int maxOutputPixels = kLongImageMaxOutputPixels,
@@ -164,12 +165,14 @@ Future<Uint8List> rasterizeBoundaryInBands(
   Future<void> Function(LongImageCaptureBand band)? onBeforeBand,
 }) async {
   assert(bandPixelHeight > 0);
-  final layout = resolveLongImageOutputLayout(
-    boundary.size,
-    requestedPixelRatio: pixelRatio,
-    maxOutputHeight: maxOutputHeight,
-    maxOutputPixels: maxOutputPixels,
-  );
+  final layout =
+      resolvedLayout ??
+      resolveLongImageOutputLayout(
+        boundary.size,
+        requestedPixelRatio: pixelRatio,
+        maxOutputHeight: maxOutputHeight,
+        maxOutputPixels: maxOutputPixels,
+      );
   final encoder = StreamingPngEncoder(
     width: layout.outputWidth,
     height: layout.outputHeight,
@@ -178,56 +181,65 @@ Future<Uint8List> rasterizeBoundaryInBands(
     backgroundBlue: _channelByte(background.b),
   );
 
-  final rowStride = layout.outputWidth * 4;
-  for (var yPx = 0; yPx < layout.outputHeight; yPx += bandPixelHeight) {
-    final slicePxH = math.min(bandPixelHeight, layout.outputHeight - yPx);
-    final bleedTop = math.min(kLongImageBandBleedPixels, yPx);
-    final bleedBottom = math.min(
-      kLongImageBandBleedPixels,
-      layout.outputHeight - (yPx + slicePxH),
-    );
-    final renderYOffsetPx = yPx - bleedTop;
-    final renderHeightPx = slicePxH + bleedTop + bleedBottom;
-    if (onBeforeBand != null) {
-      await onBeforeBand(
-        LongImageCaptureBand(
-          top: renderYOffsetPx / layout.pixelRatio,
-          bottom: (renderYOffsetPx + renderHeightPx) / layout.pixelRatio,
-          margin: bandMarginLogical,
+  var finished = false;
+  try {
+    final rowStride = layout.outputWidth * 4;
+    for (var yPx = 0; yPx < layout.outputHeight; yPx += bandPixelHeight) {
+      final slicePxH = math.min(bandPixelHeight, layout.outputHeight - yPx);
+      final bleedTop = math.min(kLongImageBandBleedPixels, yPx);
+      final bleedBottom = math.min(
+        kLongImageBandBleedPixels,
+        layout.outputHeight - (yPx + slicePxH),
+      );
+      final renderYOffsetPx = yPx - bleedTop;
+      final renderHeightPx = slicePxH + bleedTop + bleedBottom;
+      if (onBeforeBand != null) {
+        await onBeforeBand(
+          LongImageCaptureBand(
+            top: renderYOffsetPx / layout.pixelRatio,
+            bottom: (renderYOffsetPx + renderHeightPx) / layout.pixelRatio,
+            margin: bandMarginLogical,
+          ),
+        );
+      }
+      final bandImage = await boundary.rasterizeBand(
+        widthPx: layout.outputWidth,
+        heightPx: renderHeightPx,
+        yOffsetPx: renderYOffsetPx,
+        pixelRatio: layout.pixelRatio,
+      );
+      final ByteData? rgba;
+      try {
+        rgba = await bandImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+      } finally {
+        bandImage.dispose();
+      }
+      if (rgba == null) {
+        throw StateError('Band rasterization returned no pixel bytes');
+      }
+      final fullBytes = rgba.buffer.asUint8List(
+        rgba.offsetInBytes,
+        rgba.lengthInBytes,
+      );
+      final sliceStart = bleedTop * rowStride;
+      encoder.addRgbaBand(
+        Uint8List.sublistView(
+          fullBytes,
+          sliceStart,
+          sliceStart + slicePxH * rowStride,
         ),
+        rowCount: slicePxH,
+        rowStrideBytes: rowStride,
       );
     }
-    final bandImage = await boundary.rasterizeBand(
-      widthPx: layout.outputWidth,
-      heightPx: renderHeightPx,
-      yOffsetPx: renderYOffsetPx,
-      pixelRatio: layout.pixelRatio,
-    );
-    final ByteData? rgba;
-    try {
-      rgba = await bandImage.toByteData(format: ui.ImageByteFormat.rawRgba);
-    } finally {
-      bandImage.dispose();
+    final bytes = encoder.finish();
+    finished = true;
+    return bytes;
+  } finally {
+    if (!finished) {
+      encoder.abort();
     }
-    if (rgba == null) {
-      throw StateError('Band rasterization returned no pixel bytes');
-    }
-    final fullBytes = rgba.buffer.asUint8List(
-      rgba.offsetInBytes,
-      rgba.lengthInBytes,
-    );
-    final sliceStart = bleedTop * rowStride;
-    encoder.addRgbaBand(
-      Uint8List.sublistView(
-        fullBytes,
-        sliceStart,
-        sliceStart + slicePxH * rowStride,
-      ),
-      rowCount: slicePxH,
-      rowStrideBytes: rowStride,
-    );
   }
-  return encoder.finish();
 }
 
 int _channelByte(double channel) => (channel * 255.0).round().clamp(0, 255);

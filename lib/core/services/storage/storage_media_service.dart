@@ -259,6 +259,10 @@ class StorageMediaService {
       );
       report(0);
       final isVideo = entry.kind == DiaryBlockMediaKind.video;
+      if (!isVideo && (entry.image?.isLivePhoto ?? false)) {
+        unchanged++;
+        continue;
+      }
       final target = freshSiblingPath(entry.path, isVideo ? 'mp4' : 'jpg');
       final ok = isVideo
           ? await compressor.compressVideo(

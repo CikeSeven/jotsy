@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
@@ -8,6 +9,8 @@ import '../../../../app/theme/app_spacing.dart';
 import '../../../widgets/double_tap_zoom_viewer.dart';
 import '../../../widgets/expressive_image_frame.dart';
 import '../../../widgets/image_viewer_hero.dart';
+import '../../../widgets/live_photo/live_photo_playback_controller.dart';
+import '../../../widgets/live_photo/live_photo_video_overlay.dart';
 import '../../controllers/diary_video_player_controller.dart';
 import '../diary_video_controls.dart';
 import '../diary_video_surface.dart';
@@ -26,11 +29,34 @@ class DiaryDayPhotoPreviewImage extends StatefulWidget {
     required this.image,
     required this.onZoomChanged,
     this.hero,
+    this.active = true,
+    this.isLivePhotoHint = false,
+    this.probeLivePhoto,
+    this.loadLiveVideoSource,
+    this.onLiveControllerChanged,
+    this.onLiveControllerDisposed,
+    this.livePhotoPlayerFactory,
   });
 
   final ImageProvider image;
   final ValueChanged<bool> onZoomChanged;
   final ImageViewerHero? hero;
+
+  /// 是否为当前页：翻离时立即停止并释放实况播放器；未激活页不主动探测实况。
+  final bool active;
+
+  /// 相册已知其为实况照片（如 iOS subtype）；Android 通过 [probeLivePhoto]
+  /// 异步只读探测元信息，不提前提取视频。
+  final bool isLivePhotoHint;
+
+  /// 只读探测当前照片是否为实况照片（不触发视频提取写盘）。
+  final Future<bool> Function()? probeLivePhoto;
+
+  /// 按需获取实况照片的视频路径（仅在用户请求播放时调用）；非实况或读不到时返回 null。
+  final Future<String?> Function()? loadLiveVideoSource;
+  final ValueChanged<LivePhotoPlaybackController?>? onLiveControllerChanged;
+  final ValueChanged<LivePhotoPlaybackController>? onLiveControllerDisposed;
+  final LivePhotoVideoPlayerFactory? livePhotoPlayerFactory;
 
   @override
   State<DiaryDayPhotoPreviewImage> createState() =>
@@ -39,10 +65,105 @@ class DiaryDayPhotoPreviewImage extends StatefulWidget {
 
 class _DiaryDayPhotoPreviewImageState extends State<DiaryDayPhotoPreviewImage> {
   bool _zoomed = false;
+  LivePhotoPlaybackController? _liveController;
+  String? _resolvedLiveVideo;
+  bool _probedLive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initLivePhoto();
+  }
+
+  @override
+  void didUpdateWidget(DiaryDayPhotoPreviewImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active && !widget.active) {
+      unawaited(_liveController?.stop(releasePlayer: true));
+    } else if (!oldWidget.active && widget.active) {
+      _probeLiveIfNeeded();
+    }
+  }
+
+  @override
+  void dispose() {
+    final controller = _liveController;
+    _liveController = null;
+    if (controller != null) {
+      widget.onLiveControllerDisposed?.call(controller);
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _initLivePhoto() {
+    if (widget.loadLiveVideoSource == null) return;
+    if (widget.isLivePhotoHint) {
+      _attachLiveController(synchronous: true);
+      return;
+    }
+    if (widget.active) {
+      _probeLiveIfNeeded();
+    }
+  }
+
+  void _probeLiveIfNeeded() {
+    if (_probedLive || _liveController != null) return;
+    final probe = widget.probeLivePhoto;
+    if (probe == null || widget.loadLiveVideoSource == null) return;
+    _probedLive = true;
+    unawaited(
+      probe()
+          .then((bool isLive) {
+            if (!mounted || !isLive) return;
+            _attachLiveController(synchronous: false);
+          })
+          .catchError((Object error) {
+            debugPrint('Day photo live probe failed: $error');
+          }),
+    );
+  }
+
+  void _attachLiveController({required bool synchronous}) {
+    if (_liveController != null) return;
+    final loader = widget.loadLiveVideoSource;
+    if (loader == null) return;
+    final controller = LivePhotoPlaybackController(
+      resolveVideoPath: () async {
+        if (_resolvedLiveVideo != null) return _resolvedLiveVideo;
+        final path = await loader();
+        _resolvedLiveVideo = path;
+        return path;
+      },
+      playerFactory: widget.livePhotoPlayerFactory,
+    );
+    _liveController = controller;
+    if (synchronous) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_liveController, controller)) {
+          widget.onLiveControllerChanged?.call(controller);
+        }
+      });
+    } else {
+      setState(() {});
+      widget.onLiveControllerChanged?.call(controller);
+    }
+  }
 
   void _handleZoomChanged(bool zoomed) {
     if (mounted && zoomed != _zoomed) setState(() => _zoomed = zoomed);
     widget.onZoomChanged(zoomed);
+  }
+
+  Future<void> _startHoldPlay() async {
+    final controller = _liveController;
+    if (!widget.active || controller == null) return;
+    unawaited(HapticFeedback.lightImpact());
+    await controller.play(holdMode: true);
+  }
+
+  void _endHoldPlay() {
+    _liveController?.endHold();
   }
 
   Widget _image(BoxFit fit) => Image(
@@ -61,18 +182,47 @@ class _DiaryDayPhotoPreviewImageState extends State<DiaryDayPhotoPreviewImage> {
   @override
   Widget build(BuildContext context) {
     final hero = widget.hero;
-    return DoubleTapZoomViewer(
+    final live = _liveController;
+    Widget content;
+    if (hero == null) {
+      content = Center(child: _image(BoxFit.contain));
+      if (live != null) {
+        content = LivePhotoVideoOverlay(
+          controller: live,
+          fit: BoxFit.contain,
+          child: content,
+        );
+      }
+    } else {
+      Widget fullImage = _image(BoxFit.cover);
+      if (live != null) {
+        fullImage = LivePhotoVideoOverlay(
+          controller: live,
+          fit: BoxFit.cover,
+          child: fullImage,
+        );
+      }
+      content = HeroMode(
+        enabled: !_zoomed,
+        child: ImageViewerHeroTarget(hero: hero, fullImage: fullImage),
+      );
+    }
+    Widget viewer = DoubleTapZoomViewer(
       onZoomChanged: _handleZoomChanged,
-      child: hero == null
-          ? Center(child: _image(BoxFit.contain))
-          : HeroMode(
-              enabled: !_zoomed,
-              child: ImageViewerHeroTarget(
-                hero: hero,
-                fullImage: _image(BoxFit.cover),
-              ),
-            ),
+      child: content,
     );
+    if (live != null) {
+      viewer = Semantics(
+        onLongPressHint: context.l10n.livePhotoLongPressHint,
+        child: GestureDetector(
+          onLongPressStart: (_) => unawaited(_startHoldPlay()),
+          onLongPressEnd: (_) => _endHoldPlay(),
+          onLongPressCancel: _endHoldPlay,
+          child: viewer,
+        ),
+      );
+    }
+    return viewer;
   }
 }
 

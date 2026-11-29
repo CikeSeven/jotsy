@@ -23715,5 +23715,17 @@
   "aiChatSwitchPersona": "Switch persona",
   "@aiChatSwitchPersona": {"description": "AI chat top bar menu: action to switch persona."},
   "aiChatLoadOlder": "Loading earlier messages…",
-  "@aiChatLoadOlder": {"description": "AI chat message list: indicator shown while loading older message pages."}
+  "@aiChatLoadOlder": {"description": "AI chat message list: indicator shown while loading older message pages."},
+  "livePhotoBadge": "LIVE",
+  "@livePhotoBadge": {"description": "Short pill label marking a Live Photo / Motion Photo."},
+  "livePhotoLongPressHint": "Hold to play Live Photo",
+  "@livePhotoLongPressHint": {"description": "Accessibility hint and tooltip for pressing and holding a Live Photo to play its motion video."},
+  "livePhotoPlaying": "Playing Live Photo",
+  "@livePhotoPlaying": {"description": "Accessibility status announced while a Live Photo is playing."},
+  "livePhotoMute": "Mute Live Photo",
+  "@livePhotoMute": {"description": "Tooltip for muting Live Photo audio in the image viewer."},
+  "livePhotoUnmute": "Unmute Live Photo",
+  "@livePhotoUnmute": {"description": "Tooltip for unmuting Live Photo audio in the image viewer."},
+  "livePhotoPlaybackFailed": "Unable to play Live Photo",
+  "@livePhotoPlaybackFailed": {"description": "Transient message shown when a Live Photo motion clip cannot be played."}
 }

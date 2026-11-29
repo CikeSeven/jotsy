@@ -19182,4 +19182,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiChatLoadOlder => '以前のメッセージを読み込み中…';
+
+  @override
+  String get livePhotoBadge => 'ライブ';
+
+  @override
+  String get livePhotoLongPressHint => '長押しでライブ写真を再生';
+
+  @override
+  String get livePhotoPlaying => 'ライブ写真を再生中';
+
+  @override
+  String get livePhotoMute => 'ライブ写真をミュート';
+
+  @override
+  String get livePhotoUnmute => 'ライブ写真のミュートを解除';
+
+  @override
+  String get livePhotoPlaybackFailed => 'ライブ写真を再生できません';
 }

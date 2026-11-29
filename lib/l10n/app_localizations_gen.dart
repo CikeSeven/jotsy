@@ -33676,6 +33676,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading earlier messages…'**
   String get aiChatLoadOlder;
+
+  /// Short pill label marking a Live Photo / Motion Photo.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get livePhotoBadge;
+
+  /// Accessibility hint and tooltip for pressing and holding a Live Photo to play its motion video.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to play Live Photo'**
+  String get livePhotoLongPressHint;
+
+  /// Accessibility status announced while a Live Photo is playing.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing Live Photo'**
+  String get livePhotoPlaying;
+
+  /// Tooltip for muting Live Photo audio in the image viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute Live Photo'**
+  String get livePhotoMute;
+
+  /// Tooltip for unmuting Live Photo audio in the image viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute Live Photo'**
+  String get livePhotoUnmute;
+
+  /// Transient message shown when a Live Photo motion clip cannot be played.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to play Live Photo'**
+  String get livePhotoPlaybackFailed;
 }
 
 class _AppLocalizationsDelegate

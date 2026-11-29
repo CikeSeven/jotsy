@@ -26,15 +26,13 @@ import '../../../support/fake_media_compressor.dart';
 import '../../../support/fake_video_player.dart';
 
 class _TrackingVideoPlayer extends FakeVideoPlayer {
-  _TrackingVideoPlayer(this.source, {this.disposeGate, this.onDisposed});
+  _TrackingVideoPlayer(this.source, {super.disposeGate, this.onDisposed});
 
   final String source;
-  final Completer<void>? disposeGate;
   final VoidCallback? onDisposed;
 
   @override
   Future<void> dispose() async {
-    await disposeGate?.future;
     await super.dispose();
     onDisposed?.call();
   }

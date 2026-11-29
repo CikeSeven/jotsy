@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'app_platform.dart';
+import 'live_photo_packer.dart';
+import 'live_photo_parser.dart';
 import 'managed_file_paths.dart';
 
 /// 把源文件转成 JPEG 写到目标路径；成功返回 true。测试经
@@ -118,23 +121,79 @@ abstract final class HeifImageConverter {
   }
 
   /// 把 [source] 转成 JPEG 写到 [target]（已存在则覆盖）；成功返回 true。
-  /// 不能转码或失败时返回 false，不抛出、不留半成品。
+  /// 若 [source] 为实况 HEIF（含 `mpvd` 或尾附 MP4），转码后把实况视频重新
+  /// 封装进目标 JPEG；重封装失败则清理半成品并返回 false，保留原 HEIF 且
+  /// 不改写引用，避免退化成丢失动态内容的静态图。
   static Future<bool> toJpeg(String source, String target) async {
+    final live = await Isolate.run(() => parseLivePhotoFileSync(source));
     final debug = _debugTranscoder;
-    if (debug != null) return debug(source, target);
-    if (!canConvert) return false;
-    try {
-      await _channel.invokeMethod<Object?>('toJpeg', <String, Object?>{
-        'source': source,
-        'target': target,
-      });
-      return true;
-    } on PlatformException catch (error) {
-      if (error.code == 'unsupported') _unsupported = true;
-      debugPrint('HEIF to JPEG failed: ${error.code} ${error.message}');
+    final bool ok;
+    if (debug != null) {
+      ok = await debug(source, target);
+    } else if (!canConvert) {
       return false;
-    } on MissingPluginException {
-      _unsupported = true;
+    } else {
+      try {
+        await _channel.invokeMethod<Object?>('toJpeg', <String, Object?>{
+          'source': source,
+          'target': target,
+        });
+        ok = true;
+      } on PlatformException catch (error) {
+        if (error.code == 'unsupported') _unsupported = true;
+        debugPrint('HEIF to JPEG failed: ${error.code} ${error.message}');
+        return false;
+      } on MissingPluginException {
+        _unsupported = true;
+        return false;
+      }
+    }
+    if (!ok) return false;
+    if (live != null) {
+      final preserved = await _preserveLivePhoto(
+        source: source,
+        target: target,
+        live: live,
+      );
+      if (!preserved) {
+        try {
+          final partial = File(target);
+          if (await partial.exists()) await partial.delete();
+        } on FileSystemException {
+          // 半成品清理失败不影响保留原 HEIF。
+        }
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// 将源 HEIF 里的实况视频封装进刚转好的静态 JPEG；成功替换 [target]
+  /// 返回 true，任何失败均清理暂存并返回 false，由调用方保留原 HEIF。
+  static Future<bool> _preserveLivePhoto({
+    required String source,
+    required String target,
+    required LivePhotoMetadata live,
+  }) async {
+    final packed = '$target.live_${DateTime.now().microsecondsSinceEpoch}.jpg';
+    try {
+      final ok = await packMotionPhotoJpegFromSlice(
+        stillJpegPath: target,
+        videoContainerPath: source,
+        metadata: live,
+        targetPath: packed,
+      );
+      if (!ok) return false;
+      final targetFile = File(target);
+      if (await targetFile.exists()) await targetFile.delete();
+      await File(packed).rename(target);
+      return true;
+    } catch (error) {
+      debugPrint('HEIF live photo preserve failed: $error');
+      try {
+        final staging = File(packed);
+        if (await staging.exists()) await staging.delete();
+      } catch (_) {}
       return false;
     }
   }

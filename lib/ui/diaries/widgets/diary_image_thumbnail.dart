@@ -6,6 +6,8 @@ import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_source_builder.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
@@ -75,7 +77,7 @@ class DiaryImageThumbnail extends StatelessWidget {
             ),
           );
         }
-        return ImageViewerHeroSource(
+        Widget buildThumbnail({required bool isLive}) => ImageViewerHeroSource(
           tag: heroTag,
           borderRadius: radius,
           child: CoverCroppedImage(
@@ -92,6 +94,22 @@ class DiaryImageThumbnail extends StatelessWidget {
             filterQuality: FilterQuality.medium,
             // 裁切与描边只包画面：失败时的说明占位按原样铺开，不被挤进小方格。
             frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              Widget visual = child;
+              if (isLive) {
+                visual = Stack(
+                  fit: StackFit.passthrough,
+                  children: <Widget>[
+                    visual,
+                    const PositionedDirectional(
+                      start: 6,
+                      bottom: 6,
+                      child: IgnorePointer(
+                        child: LivePhotoBadge(compact: true),
+                      ),
+                    ),
+                  ],
+                );
+              }
               return expressiveImageFrameBuilder(
                 context,
                 ClipRRect(
@@ -104,7 +122,7 @@ class DiaryImageThumbnail extends StatelessWidget {
                         ExpressiveSurfaces.cardBorderSide(colors),
                       ),
                     ),
-                    child: child,
+                    child: visual,
                   ),
                 ),
                 frame,
@@ -130,6 +148,13 @@ class DiaryImageThumbnail extends StatelessWidget {
               return fallback;
             },
           ),
+        );
+        if (capturing) return buildThumbnail(isLive: false);
+        return LivePhotoSourceBuilder(
+          source: source,
+          enabled: active,
+          builder: (BuildContext context, metadata) =>
+              buildThumbnail(isLive: metadata != null),
         );
       },
     );

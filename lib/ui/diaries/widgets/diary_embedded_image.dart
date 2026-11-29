@@ -1,18 +1,27 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:node_diary/app/theme/app_radii.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
+import 'package:node_diary/core/services/live_photo_service.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_long_image_fold.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_source_builder.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_video_overlay.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
@@ -40,6 +49,8 @@ class DiaryEmbeddedImage extends StatefulWidget {
     this.heroTag,
     this.foldLongImages = true,
     this.thumbnail = false,
+    this.allowInlineLivePlayback = false,
+    this.livePhotoPlayerFactory,
   });
 
   final String source;
@@ -55,6 +66,13 @@ class DiaryEmbeddedImage extends StatefulWidget {
   /// 折叠 / 完整显示，两者都不生效。
   final bool thumbnail;
 
+  /// 只读正文大图允许原位长按播放实况；编辑页与小图保持 false，避免与
+  /// 编辑菜单或小图拖动排序冲突。
+  final bool allowInlineLivePlayback;
+
+  /// 测试用实况视频播放器工厂。
+  final LivePhotoVideoPlayerFactory? livePhotoPlayerFactory;
+
   @override
   State<DiaryEmbeddedImage> createState() => _DiaryEmbeddedImageState();
 }
@@ -66,6 +84,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
   static const double _defaultPlaceholderAspect = 4 / 3;
 
   late ImageProvider _provider = resolveDiaryImageProvider(widget.source);
+  LivePhotoPlaybackController? _liveController;
 
   /// 系统清理缓存导致分片缺失时至多重切一次，避免损坏文件死循环。
   int _tileRetryCount = 0;
@@ -82,7 +101,51 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
       _provider = resolveDiaryImageProvider(widget.source);
       _tileRetryCount = 0;
       _captureLockedPlaceholderSize = null;
+      _disposeLiveController();
+    } else if (oldWidget.allowInlineLivePlayback &&
+        !widget.allowInlineLivePlayback) {
+      _disposeLiveController();
     }
+  }
+
+  @override
+  void dispose() {
+    _disposeLiveController();
+    super.dispose();
+  }
+
+  LivePhotoPlaybackController _ensureLiveController() =>
+      _liveController ??= LivePhotoPlaybackController(
+        resolveVideoPath: () => LivePhotoService.extractVideo(widget.source),
+        playerFactory: widget.livePhotoPlayerFactory,
+      );
+
+  void _disposeLiveController() {
+    final controller = _liveController;
+    if (controller == null) return;
+    _liveController = null;
+    controller.dispose();
+  }
+
+  Future<void> _startInlineLivePlay() async {
+    if (!widget.allowInlineLivePlayback) return;
+    final controller = _ensureLiveController();
+    unawaited(HapticFeedback.lightImpact());
+    final ok = await controller.play(holdMode: true);
+    if (!ok && mounted) {
+      HomeHintVisibilityScope.showTrackedSnackBar(
+        context: context,
+        snackBar: SnackBar(
+          content: Text(context.l10n.livePhotoPlaybackFailed),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  void _endInlineLivePlay() {
+    _liveController?.endHold();
   }
 
   void _handleTileLoadError() {
@@ -182,111 +245,132 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
         final capture = LongImageCaptureScope.maybeOf(context);
         final capturing = capture != null;
         return DiaryMediaViewportGate(
-          builder: (BuildContext context, bool active) =>
-              LongImageSourceBuilder(
-                key: ValueKey<(String, int)>((widget.source, _tileRetryCount)),
-                source: widget.source,
-                enabled: active,
-                builder: (BuildContext context, LongImageSnapshot snapshot) {
-                  final size = snapshot.size;
-                  // 预布局阶段（band == null）记录是否按未解析占位盒锁定了高度；
-                  // 若在预布局内已完成解析（所有被钉住的预热图片均首帧命中），则
-                  // 清除锁定标记并按真实尺寸渲染。
-                  if (capture != null && capture.band == null) {
-                    _captureLockedPlaceholderSize = snapshot.sizeResolved
-                        ? null
-                        : _defaultPlaceholderSize(columnWidth);
-                  }
-                  // 离屏长图捕获中：若尺寸已探测但无法获知（损坏/缺失文件或
-                  // 网络图），在预布局阶段即挂载真实组件以锁定高度（如占位错误
-                  // 卡），避免分带激活时高度跳变导致后续内容错位。
-                  final forcePlainForCapture =
-                      capturing && snapshot.sizeResolved && size == null;
-                  final lockedPlaceholder =
-                      capture != null && capture.band != null
-                      ? _captureLockedPlaceholderSize
-                      : null;
-                  if (!active && !forcePlainForCapture) {
-                    return _buildPlaceholder(
-                      context,
-                      lockedPlaceholder ??
-                          _reservedSize(
-                            size: size,
-                            isLong: snapshot.isLong,
-                            columnWidth: columnWidth,
-                          ),
-                    );
-                  }
-                  if (!snapshot.sizeResolved) {
-                    return _buildPlaceholder(
-                      context,
-                      lockedPlaceholder ?? _defaultPlaceholderSize(columnWidth),
-                    );
-                  }
-                  // 极端回退：若该图在预布局时因预热超时未拿到尺寸而锁定了占位盒，
-                  // 分带激活与失活时均把尺寸严格锁在已锁定盒内，绝不中途推高正文。
-                  if (lockedPlaceholder != null) {
-                    final fitted = size == null
-                        ? lockedPlaceholder
-                        : _fittedImageSize(
-                            size,
-                            maxWidth: lockedPlaceholder.width,
-                            maxHeight: lockedPlaceholder.height,
-                          );
-                    return SizedBox(
-                      width: lockedPlaceholder.width,
-                      height: lockedPlaceholder.height,
-                      child: Center(
-                        child: _buildPlain(
-                          context,
-                          decodeWidth,
-                          fitted,
-                          capturing: capturing,
-                        ),
-                      ),
-                    );
-                  }
-                  if (size != null &&
-                      snapshot.isLong &&
-                      !widget.foldLongImages) {
-                    return DiaryLongImageFull(
-                      size: size,
-                      tiles: snapshot.tiles,
-                      decodeWidth: decodeWidth,
-                      providerOf: _providerOf,
-                      bounds: widget.bounds,
-                      onTileLoadError: _handleTileLoadError,
-                    );
-                  }
-                  if (size != null && snapshot.isLong) {
-                    return DiaryLongImageFold(
-                      size: size,
-                      tiles: snapshot.tiles,
-                      decodeWidth: decodeWidth,
-                      providerOf: _providerOf,
-                      bounds: widget.bounds,
-                      heroTag: widget.heroTag,
-                      onTileLoadError: _handleTileLoadError,
-                    );
-                  }
-                  final displaySize = size == null
+          builder: (BuildContext context, bool active) {
+            if (!active && _liveController != null) {
+              // 离屏时立即停止并归还原生播放器，遵守视口内存与解码器上限。
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  unawaited(_liveController?.stop(releasePlayer: true));
+                }
+              });
+            }
+            return LongImageSourceBuilder(
+              key: ValueKey<(String, int)>((widget.source, _tileRetryCount)),
+              source: widget.source,
+              enabled: active,
+              builder: (BuildContext context, LongImageSnapshot snapshot) {
+                final size = snapshot.size;
+                // 预布局阶段（band == null）记录是否按未解析占位盒锁定了高度；
+                // 若在预布局内已完成解析（所有被钉住的预热图片均首帧命中），则
+                // 清除锁定标记并按真实尺寸渲染。
+                if (capture != null && capture.band == null) {
+                  _captureLockedPlaceholderSize = snapshot.sizeResolved
                       ? null
+                      : _defaultPlaceholderSize(columnWidth);
+                }
+                // 离屏长图捕获中：若尺寸已探测但无法获知（损坏/缺失文件或
+                // 网络图），在预布局阶段即挂载真实组件以锁定高度（如占位错误
+                // 卡），避免分带激活时高度跳变导致后续内容错位。
+                final forcePlainForCapture =
+                    capturing && snapshot.sizeResolved && size == null;
+                final lockedPlaceholder =
+                    capture != null && capture.band != null
+                    ? _captureLockedPlaceholderSize
+                    : null;
+                if (!active && !forcePlainForCapture) {
+                  return _buildPlaceholder(
+                    context,
+                    lockedPlaceholder ??
+                        _reservedSize(
+                          size: size,
+                          isLong: snapshot.isLong,
+                          columnWidth: columnWidth,
+                        ),
+                  );
+                }
+                if (!snapshot.sizeResolved) {
+                  return _buildPlaceholder(
+                    context,
+                    lockedPlaceholder ?? _defaultPlaceholderSize(columnWidth),
+                  );
+                }
+                // 极端回退：若该图在预布局时因预热超时未拿到尺寸而锁定了占位盒，
+                // 分带激活与失活时均把尺寸严格锁在已锁定盒内，绝不中途推高正文。
+                if (lockedPlaceholder != null) {
+                  final fitted = size == null
+                      ? lockedPlaceholder
                       : _fittedImageSize(
                           size,
-                          maxWidth: math.min(
-                            columnWidth,
-                            widget.bounds.maxWidth,
-                          ),
-                          maxHeight: widget.bounds.maxHeight,
+                          maxWidth: lockedPlaceholder.width,
+                          maxHeight: lockedPlaceholder.height,
                         );
+                  return SizedBox(
+                    width: lockedPlaceholder.width,
+                    height: lockedPlaceholder.height,
+                    child: Center(
+                      child: _buildPlain(
+                        context,
+                        decodeWidth,
+                        fitted,
+                        isLivePhoto: false,
+                        capturing: capturing,
+                      ),
+                    ),
+                  );
+                }
+                if (size != null && snapshot.isLong && !widget.foldLongImages) {
+                  return DiaryLongImageFull(
+                    size: size,
+                    tiles: snapshot.tiles,
+                    decodeWidth: decodeWidth,
+                    providerOf: _providerOf,
+                    bounds: widget.bounds,
+                    onTileLoadError: _handleTileLoadError,
+                  );
+                }
+                if (size != null && snapshot.isLong) {
+                  return DiaryLongImageFold(
+                    size: size,
+                    tiles: snapshot.tiles,
+                    decodeWidth: decodeWidth,
+                    providerOf: _providerOf,
+                    bounds: widget.bounds,
+                    heroTag: widget.heroTag,
+                    onTileLoadError: _handleTileLoadError,
+                  );
+                }
+                final displaySize = size == null
+                    ? null
+                    : _fittedImageSize(
+                        size,
+                        maxWidth: math.min(columnWidth, widget.bounds.maxWidth),
+                        maxHeight: widget.bounds.maxHeight,
+                      );
+                // 离屏导出静态长图时不探测实况也不叠放交互角标，避免额外后台
+                // 探测任务且保持静态导图画面干净。
+                if (capturing) {
                   return _buildPlain(
                     context,
                     decodeWidth,
                     displaySize,
-                    capturing: capturing,
+                    isLivePhoto: false,
+                    capturing: true,
                   );
-                },
-              ),
+                }
+                return LivePhotoSourceBuilder(
+                  source: widget.source,
+                  enabled: active,
+                  builder: (BuildContext context, metadata) => _buildPlain(
+                    context,
+                    decodeWidth,
+                    displaySize,
+                    isLivePhoto: metadata != null,
+                    capturing: false,
+                  ),
+                );
+              },
+            );
+          },
         );
       },
     );
@@ -314,24 +398,39 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     BuildContext context,
     int decodeWidth,
     Size? displaySize, {
+    required bool isLivePhoto,
     required bool capturing,
   }) {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(AppRadii.input);
-    return ConstrainedBox(
-      constraints: widget.bounds,
-      child: ImageViewerHeroSource(
-        tag: widget.heroTag,
-        borderRadius: BorderRadius.circular(AppRadii.input),
-        child: _buildImage(
-          colors,
-          radius,
-          decodeWidth,
-          displaySize,
-          capturing: capturing,
-        ),
+    final live = !capturing && isLivePhoto && widget.allowInlineLivePlayback
+        ? _ensureLiveController()
+        : null;
+    Widget content = ImageViewerHeroSource(
+      tag: widget.heroTag,
+      borderRadius: BorderRadius.circular(AppRadii.input),
+      child: _buildImage(
+        colors,
+        radius,
+        decodeWidth,
+        displaySize,
+        isLivePhoto: !capturing && isLivePhoto,
+        liveController: live,
+        capturing: capturing,
       ),
     );
+    if (live != null) {
+      content = Semantics(
+        onLongPressHint: context.l10n.livePhotoLongPressHint,
+        child: GestureDetector(
+          onLongPressStart: (_) => unawaited(_startInlineLivePlay()),
+          onLongPressEnd: (_) => _endInlineLivePlay(),
+          onLongPressCancel: _endInlineLivePlay,
+          child: content,
+        ),
+      );
+    }
+    return ConstrainedBox(constraints: widget.bounds, child: content);
   }
 
   Widget _buildImage(
@@ -339,6 +438,8 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     BorderRadius radius,
     int decodeWidth,
     Size? displaySize, {
+    required bool isLivePhoto,
+    required LivePhotoPlaybackController? liveController,
     required bool capturing,
   }) {
     return Image(
@@ -351,6 +452,36 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
       // 换解码尺寸（转屏、分屏改变屏宽）时保留旧画面，直到新尺寸解码完成。
       gaplessPlayback: true,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        Widget visual = child;
+        if (liveController != null) {
+          visual = LivePhotoVideoOverlay(
+            controller: liveController,
+            fit: BoxFit.cover,
+            subtleZoom: false,
+            child: visual,
+          );
+        }
+        if (isLivePhoto) {
+          visual = Stack(
+            fit: StackFit.passthrough,
+            children: <Widget>[
+              visual,
+              PositionedDirectional(
+                start: 8,
+                top: 8,
+                child: IgnorePointer(
+                  child: liveController == null
+                      ? const LivePhotoBadge()
+                      : ListenableBuilder(
+                          listenable: liveController,
+                          builder: (BuildContext context, Widget? _) =>
+                              LivePhotoBadge(playing: liveController.isActive),
+                        ),
+                ),
+              ),
+            ],
+          );
+        }
         final framed = ClipRRect(
           borderRadius: radius,
           child: DecoratedBox(
@@ -361,7 +492,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                 ExpressiveSurfaces.cardBorderSide(colors),
               ),
             ),
-            child: child,
+            child: visual,
           ),
         );
         // 已在缓存中的图片直接显示；首次解码时淡入，避免尺寸确定瞬间硬切。

@@ -8,6 +8,7 @@ import '../../../../core/services/app_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/container_transform/container_transform_route.dart';
 import '../../../widgets/image_viewer_hero.dart';
+import '../../../widgets/live_photo/live_photo_playback_controller.dart';
 import '../../../widgets/route_entrance_waiter.dart';
 import '../../controllers/diary_audio_player_controller.dart';
 import '../../controllers/diary_video_player_controller.dart';
@@ -167,6 +168,7 @@ class _DiaryPreviewPagerState extends ConsumerState<DiaryPreviewPager> {
     );
     unawaited(DiaryAudioPlayerController.pauseActive());
     unawaited(DiaryVideoPlayerController.pauseActive());
+    unawaited(LivePhotoPlaybackController.stopActive(releasePlayer: true));
     if (index >= _ids.length - _loadAheadPages) {
       unawaited(_loadRest());
     }

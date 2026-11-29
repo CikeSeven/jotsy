@@ -8,6 +8,7 @@ import '../database/file_embed_codec.dart';
 import 'app_data_directory.dart';
 import 'diary_audio_storage_service.dart';
 import 'heif_image_converter.dart';
+import 'live_photo_service.dart';
 import 'storage/managed_media_dedup.dart';
 
 /// [audio] 为从文件导入、在正文里做成录音块的音频（#251），与应用内录音
@@ -44,6 +45,7 @@ class DiaryMediaStorageService {
     'file_picker',
     'diary_video_gallery',
     'diary_camera',
+    LivePhotoService.importCacheDirectoryName,
   ];
 
   static String directoryNameFor(DiaryMediaKind kind) => switch (kind) {

@@ -5,6 +5,8 @@ import '../../../../core/services/image_dimensions.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../../widgets/image_viewer_page.dart';
+import '../../../widgets/live_photo/live_photo_badge.dart';
+import '../../../widgets/live_photo/live_photo_source_builder.dart';
 import '../../../widgets/long_image/long_image_cover_alignment.dart';
 import '../../../widgets/long_image/long_image_policy.dart';
 import '../../viewmodels/diary_comment_image_layout.dart';
@@ -206,6 +208,20 @@ class _ImageTile extends StatelessWidget {
               borderRadius: tile.radius,
               child: image,
             ),
+            if (overflow == 0 && onTap != null)
+              PositionedDirectional(
+                start: 6,
+                bottom: 6,
+                child: IgnorePointer(
+                  child: LivePhotoSourceBuilder(
+                    source: source,
+                    builder: (BuildContext context, metadata) =>
+                        metadata == null
+                        ? const SizedBox.shrink()
+                        : const LivePhotoBadge(compact: true),
+                  ),
+                ),
+              ),
             if (overflow > 0) _OverflowBadge(count: overflow, tile: tile),
             if (onTap != null)
               Material(

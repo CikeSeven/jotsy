@@ -14,7 +14,7 @@
 - 必须：AI 消息的图片位置留墓碑、不前移编号；改写的行刷新修改时间，以便同步带到对端。
 - 必须：有编辑阻塞者或撤销提示未关闭时拒绝写入。
 - 必须：压缩只在 `AppPlatform.supportsMediaCompression`（Android）；禁止原地改写托管文件，输出写到新路径，不到原文件 90% 即丢弃。
-- 必须：不压动图、带透明的图、小于 300 KB 的文件与已够小的视频；预计节省一律写“约”。
+- 必须：不压动图、实况照片、带透明的图、小于 300 KB 的文件与已够小的视频；预计节省一律写“约”。
 - 禁止：删除 `proguard-rules.pro` 保留 Media3 `LogSessionId` 字段的规则（Android 7–11 压视频会闪退）；Media3 须与 `video_player_android` 同版本，升级后在发布包复查。
 - 必须：查看媒体只经 `openStorageMedia`（图片经 `openImageViewer`）；打码项不提供查看。
 

@@ -455,8 +455,8 @@ void main() {
       await h.unmount();
     });
 
-    testWidgets('footer metadata wraps below actions on narrow screens '
-        'without truncating model, thinking or token stats', (tester) async {
+    testWidgets('footer omits model and thinking metadata while keeping '
+        'untruncated token stats when showTokens is enabled', (tester) async {
       final h = await setUpHarness(tester);
       // 模拟真实手机窄屏（360dp 逻辑宽），同时开启 token 统计。
       tester.view.physicalSize = const Size(360, 800);
@@ -467,7 +467,7 @@ void main() {
       );
 
       final cid = (await tester.runAsync(() async {
-        final id = await h.database.createAiConversation(title: '元信息换行');
+        final id = await h.database.createAiConversation(title: '仅显示用量');
         await h.database.addAiMessage(
           conversationId: id,
           role: AiMessageRole.user,
@@ -494,7 +494,12 @@ void main() {
           conversationId: id,
           role: AiMessageRole.assistant,
           content: '好的。',
-          metaJson: jsonEncode({'model': 'Fake', 'thinking': 'medium'}),
+          metaJson: jsonEncode({
+            'model': 'Fake',
+            'thinking': 'medium',
+            'inputTokens': 320,
+            'outputTokens': 80,
+          }),
         );
         return id;
       }))!;
@@ -502,61 +507,56 @@ void main() {
       await h.pump(AiChatPage(conversationId: cid), overrides: overrides());
       await settleMany(h);
 
-      final expectedLongMeta = [
-        'deepseek-v4.1-flash-preview',
-        h.l10n.aiChatMetaThinking(h.l10n.aiThinkingMedium),
-        h.l10n.aiChatTokensCached(
-          aiCompactCount(12300),
-          aiCompactCount(9100),
-          aiCompactCount(1420),
-        ),
-      ].join(' · ');
-      final longMetaFinder = find.text(expectedLongMeta);
-      expect(longMetaFinder, findsOneWidget);
-
-      final longMetaText = tester.widget<Text>(longMetaFinder);
-      expect(longMetaText.maxLines, isNull);
-      expect(longMetaText.overflow, isNull);
-
-      // 窄屏下长元信息折到操作按钮下一行，避免与按钮抢占宽度。
-      final longMessageView = find.ancestor(
-        of: longMetaFinder,
-        matching: find.byType(AiChatMessageView),
+      // 消息末尾不显示模型名与思考强度。
+      expect(find.textContaining('deepseek-v4.1-flash-preview'), findsNothing);
+      expect(
+        find.textContaining(h.l10n.aiChatMetaThinking(h.l10n.aiThinkingMedium)),
+        findsNothing,
       );
-      final firstCopyRect = tester.getRect(
-        find.descendant(
-          of: longMessageView,
-          matching: find.byTooltip(h.l10n.aiPanelCopy),
-        ),
-      );
-      final longMetaRect = tester.getRect(longMetaFinder);
-      expect(longMetaRect.top, greaterThanOrEqualTo(firstCopyRect.bottom - 1));
 
-      // 切到宽屏后，较短元信息与操作按钮并排在同一行，左右两端对齐。
+      // 开启“显示用量”时完整保留输入/缓存/输出 token，不截断。
+      final expectedCachedTokens = h.l10n.aiChatTokensCached(
+        aiCompactCount(12300),
+        aiCompactCount(9100),
+        aiCompactCount(1420),
+      );
+      final cachedTokenFinder = find.text(expectedCachedTokens);
+      expect(cachedTokenFinder, findsOneWidget);
+      final tokenText = tester.widget<Text>(cachedTokenFinder);
+      expect(tokenText.maxLines, isNull);
+      expect(tokenText.overflow, isNull);
+
+      // 切到宽屏后，较短用量与操作按钮并排在同一行，左右两端对齐。
       tester.view.physicalSize = const Size(900, 800);
       await settleMany(h);
-      final expectedShortMeta = [
-        'Fake',
-        h.l10n.aiChatMetaThinking(h.l10n.aiThinkingMedium),
-      ].join(' · ');
-      final shortMetaFinder = find.text(expectedShortMeta);
-      expect(shortMetaFinder, findsOneWidget);
+      final shortTokenFinder = find.text(
+        h.l10n.aiChatTokens(aiCompactCount(320), aiCompactCount(80)),
+      );
+      expect(shortTokenFinder, findsOneWidget);
       final shortMessageView = find.ancestor(
-        of: shortMetaFinder,
+        of: shortTokenFinder,
         matching: find.byType(AiChatMessageView),
       );
-      final secondCopyRect = tester.getRect(
+      final shortCopyRect = tester.getRect(
         find.descendant(
           of: shortMessageView,
           matching: find.byTooltip(h.l10n.aiPanelCopy),
         ),
       );
-      final shortMetaRect = tester.getRect(shortMetaFinder);
+      final shortTokenRect = tester.getRect(shortTokenFinder);
       expect(
-        (shortMetaRect.center.dy - secondCopyRect.center.dy).abs(),
+        (shortTokenRect.center.dy - shortCopyRect.center.dy).abs(),
         lessThan(4),
       );
-      expect(shortMetaRect.left, greaterThan(secondCopyRect.right));
+      expect(shortTokenRect.left, greaterThan(shortCopyRect.right));
+
+      // 关闭“显示用量”后，token 统计也不再显示。
+      await h.settings.setAiPrefsRaw(
+        '{"agent":{"enabled":false},"tokens":false}',
+      );
+      await settleMany(h);
+      expect(cachedTokenFinder, findsNothing);
+      expect(shortTokenFinder, findsNothing);
       await h.unmount();
     });
   });

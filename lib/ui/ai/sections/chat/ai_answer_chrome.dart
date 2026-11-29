@@ -222,22 +222,18 @@ class _AnswerFooter extends StatelessWidget {
     final stepsExhausted = meta.agentEnd == 'stepsExhausted';
     final incomplete = meta.agentEnd == 'incomplete';
 
-    final footer = <String>[
-      ?meta.model,
-      if (meta.thinking case final level?)
-        l10n.aiChatMetaThinking(aiThinkingLevelLabel(l10n, level)),
-      if (showTokens && meta.input != null && meta.output != null)
-        (meta.cached ?? 0) > 0
-            ? l10n.aiChatTokensCached(
-                aiCompactCount(meta.input!),
-                aiCompactCount(meta.cached!),
-                aiCompactCount(meta.output!),
-              )
-            : l10n.aiChatTokens(
-                aiCompactCount(meta.input!),
-                aiCompactCount(meta.output!),
-              ),
-    ];
+    final tokenText = showTokens && meta.input != null && meta.output != null
+        ? ((meta.cached ?? 0) > 0
+              ? l10n.aiChatTokensCached(
+                  aiCompactCount(meta.input!),
+                  aiCompactCount(meta.cached!),
+                  aiCompactCount(meta.output!),
+                )
+              : l10n.aiChatTokens(
+                  aiCompactCount(meta.input!),
+                  aiCompactCount(meta.output!),
+                ))
+        : null;
     final canRegenerate = onRegenerate != null && error == null;
 
     return Column(
@@ -320,7 +316,7 @@ class _AnswerFooter extends StatelessWidget {
                     ),
                   ),
               ],
-              metaText: footer.isEmpty ? null : footer.join(' · '),
+              metaText: tokenText,
             ),
           ),
         ] else if (onDelete != null)
@@ -340,10 +336,10 @@ class _AnswerFooter extends StatelessWidget {
   }
 }
 
-/// 回答底部的操作按钮与元信息（模型 · 思考强度 · token）。
+/// 回答底部的操作按钮与可选 token 用量说明（开启“显示用量”时展示）。
 ///
-/// 宽屏或元信息较短时，按钮靠左、元信息靠右排在同一行；窄屏或开启 token
-/// 显示后一行放不下时，元信息自动折到按钮下方占满整行并自然换行，不截断。
+/// 一行放得下时，按钮靠左、用量靠右排在同一行；窄屏或含缓存统计放不下时，
+/// 用量自动折到按钮下方占满整行并自然换行，不截断。
 class _AnswerActionFooterRow extends StatelessWidget {
   const _AnswerActionFooterRow({
     required this.actionIcons,

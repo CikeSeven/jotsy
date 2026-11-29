@@ -16,7 +16,6 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 
 import '../../../core/database/app_database.dart';
-import '../../../core/services/ai/ai_models.dart';
 import '../../settings/models/release_notes_document.dart';
 import '../controllers/ai_chat_controller.dart';
 import '../models/ai_agent_steps.dart';
@@ -31,10 +30,8 @@ class AiAnswerMeta {
     this.input,
     this.output,
     this.cached,
-    this.model,
     this.contextEntries,
     this.agentEnd,
-    this.thinking,
     this.thinkingMs,
   });
 
@@ -44,17 +41,14 @@ class AiAnswerMeta {
       final json = jsonDecode(raw);
       if (json is Map) {
         int? number(String key) => json[key] is int ? json[key] as int : null;
-        final model = json['model'];
         return AiAnswerMeta(
           input: number('inputTokens'),
           output: number('outputTokens'),
           cached: number('cachedTokens'),
-          model: model is String ? model : null,
           contextEntries: number('contextEntries'),
           agentEnd: json['agentEnd'] is String
               ? json['agentEnd'] as String
               : null,
-          thinking: AiThinkingLevel.parse(json['thinking']),
           thinkingMs: number('thinkingMs'),
         );
       }
@@ -69,7 +63,6 @@ class AiAnswerMeta {
 
   /// 输入里命中提示缓存的部分（服务商不报或没命中时为 null）。
   final int? cached;
-  final String? model;
 
   /// 这一轮放进上下文的篇数；“继续聊聊”带进来的回应等没有检索过的为 null。
   final int? contextEntries;
@@ -77,8 +70,7 @@ class AiAnswerMeta {
   /// 智能体没有正常作答的原因（步数用完 / 响应被截断）。
   final String? agentEnd;
 
-  /// 这一轮用的思考强度（自动时不记）与最后一段的思考时长。
-  final AiThinkingLevel? thinking;
+  /// 最后一段的思考时长（毫秒）。
   final int? thinkingMs;
 }
 

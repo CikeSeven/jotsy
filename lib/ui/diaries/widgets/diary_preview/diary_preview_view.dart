@@ -6,7 +6,6 @@ import 'package:flutter/rendering.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:widget_screenshot_plus/widget_screenshot_plus.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
@@ -27,6 +26,7 @@ import '../../controllers/diary_comment_flows.dart';
 import '../../controllers/diary_preview_extras.dart';
 import '../../controllers/diary_preview_edit_flow.dart';
 import '../../controllers/diary_preview_export_controller.dart';
+import '../../controllers/diary_preview_long_image_renderer.dart';
 import '../../controllers/diary_tag_search_flow.dart';
 import '../../controllers/diary_toc_controller.dart';
 import '../../controllers/diary_toc_scroll_targets.dart';
@@ -125,7 +125,7 @@ class DiaryPreviewView extends ConsumerStatefulWidget {
 
 class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     with DiaryPreviewFindHost<DiaryPreviewView> {
-  final GlobalKey _shareCaptureKey = GlobalKey();
+  final GlobalKey _contentBoxKey = GlobalKey();
   final GlobalKey _commentsKey = GlobalKey();
 
   /// 页头末尾的锚点：浮岛的标题胶囊在它滚过之后浮出。
@@ -134,10 +134,10 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   /// 翻页器收浮岛内容的看板（不在翻页器里时为 null），销毁时从上面撤下。
   DiaryPreviewChromeBoard? _chromeBoard;
   final ScrollController _scrollController = ScrollController();
+  DiaryLongImageSnapshot? _latestLongImageSnapshot;
   late final DiaryPreviewExportController _export =
       DiaryPreviewExportController(
-        captureKey: _shareCaptureKey,
-        scrollController: _scrollController,
+        readLongImageSnapshot: _readLongImageSnapshot,
         onHint: _showHint,
       )..addListener(_handleExportChanged);
   late final DiaryTodoAutoSaveController _todoAutoSave;
@@ -203,6 +203,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     detachFind();
     _tocController?.dispose();
     _controller?.dispose();
+    _latestLongImageSnapshot = null;
     _export
       ..removeListener(_handleExportChanged)
       ..dispose();
@@ -217,8 +218,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     if (requests.seq == _lastTocRequestSeq) return;
     _lastTocRequestSeq = requests.seq;
     if (requests.targetDiaryId != widget.diaryId) return;
-    // 与 DiaryTocOverlay 保持同一门控：关闭标题目录、截图或非正文态时快捷键不生效。
-    if (!_tocEnabled || _export.capturingLongImage) return;
+    // 与 DiaryTocOverlay 保持同一门控：关闭标题目录、导出加载遮罩覆盖或非正文态时快捷键不生效。
+    if (!_tocEnabled || _export.busy) return;
     final reduced = ExpressiveMotion.reduceMotion(context);
     switch (requests.kind) {
       case DiaryTocShortcutKind.toggle:
@@ -254,17 +255,40 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     if (!mounted) {
       return;
     }
-    // 截取分享长图时关掉查找与目录卡片：高亮与浮层不进图片。
-    if (_export.capturingLongImage) {
-      closeFind();
-      _tocController?.closeOverlayIfOpen();
-    }
     setState(() {});
     final busy = _export.busy;
     if (busy != _reportedBusy) {
       _reportedBusy = busy;
       widget.onBusyChanged?.call(busy);
     }
+  }
+
+  /// 按当前预览内容区的实时宽度组装导出长图快照。
+  DiaryLongImageSnapshot? _readLongImageSnapshot() {
+    final base = _latestLongImageSnapshot;
+    if (base == null || !mounted) {
+      return null;
+    }
+    final renderBox = _contentBoxKey.currentContext?.findRenderObject();
+    final measuredWidth = renderBox is RenderBox && renderBox.hasSize
+        ? renderBox.size.width
+        : MediaQuery.sizeOf(context).width;
+    final logicalWidth = measuredWidth.isFinite && measuredWidth > 0
+        ? measuredWidth
+        : base.logicalWidth;
+    if ((logicalWidth - base.logicalWidth).abs() < 0.01) {
+      return base;
+    }
+    return DiaryLongImageSnapshot(
+      detail: base.detail,
+      viewData: base.viewData,
+      document: base.document,
+      resolved: base.resolved.atWidth(logicalWidth),
+      behavior: base.behavior,
+      notebooks: base.notebooks,
+      background: base.background,
+      logicalWidth: logicalWidth,
+    );
   }
 
   /// 根据正文 JSON 绑定只读控制器；仅在内容变化时重建，避免 build 阶段重复
@@ -427,12 +451,19 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     }
 
     return detailAsync.when(
-      loading: () => _messageScaffold(const DelayedLoadingIndicator()),
-      error: (Object error, StackTrace stackTrace) => _messageScaffold(
-        Center(child: Text(context.l10n.autoT0121(error.toString()))),
-      ),
+      loading: () {
+        _latestLongImageSnapshot = null;
+        return _messageScaffold(const DelayedLoadingIndicator());
+      },
+      error: (Object error, StackTrace stackTrace) {
+        _latestLongImageSnapshot = null;
+        return _messageScaffold(
+          Center(child: Text(context.l10n.autoT0121(error.toString()))),
+        );
+      },
       data: (DiaryWithTags? detail) {
         if (detail == null) {
+          _latestLongImageSnapshot = null;
           if (_hadLoadedData) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) {
@@ -466,6 +497,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       now: DateTime.now(),
     );
     if (capsuleState.isLocked) {
+      _latestLongImageSnapshot = null;
       // 封存页自己画返回岛，翻页器不再替这一篇画浮岛。
       DiaryPreviewChromeScope.maybeOf(context)?.retract(widget.diaryId);
       return LockedDiaryPage(
@@ -503,25 +535,36 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         ? ref.watch(diaryNotebooksProvider(widget.diaryId)).value ??
               const <NotebookView>[]
         : const <NotebookView>[];
-    final capturing = _export.capturingLongImage;
+    final longImageBackground = diaryPreviewLongImageBackground(
+      context,
+      resolved,
+      embedded: widget.host != null,
+    );
+    final controller = _controller;
+    if (controller != null) {
+      _latestLongImageSnapshot = DiaryLongImageSnapshot(
+        detail: detail,
+        viewData: viewData,
+        document: controller.document,
+        resolved: resolved,
+        behavior: behavior,
+        notebooks: notebooks,
+        background: longImageBackground,
+        logicalWidth: MediaQuery.sizeOf(context).width,
+      );
+    }
     final comments = DiaryPreviewExtras.comments(
       context,
       ref,
       diary: detail.diary,
       sectionKey: _commentsKey,
       onWrite: () => unawaited(_writeComment(detail.diary)),
-      suppressed: capturing,
     );
     final actions = DiaryPreviewActions(
       onEdit: _openEditor,
       onEditAt: (Position caret) => unawaited(_openEditor(caret: caret)),
-      onShare: () => openDiaryPreviewShare(
-        context,
-        ref,
-        export: _export,
-        detail: detail,
-        background: resolved.background,
-      ),
+      onShare: () =>
+          openDiaryPreviewShare(context, ref, export: _export, detail: detail),
       moreItems: diaryPreviewMoreItems(
         context,
         ref,
@@ -553,7 +596,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       ),
     );
     final toc = _tocController!;
-    final tocEnabled = behavior.headingToc && !capturing;
+    final tocEnabled = behavior.headingToc;
     _tocEnabled = tocEnabled;
     final tocBottomAvoid = findBottomPadding > 0
         ? math.max(72.0, findBottomPadding + 24.0)
@@ -592,8 +635,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
           },
           child: DiaryTocGlowHost(
             controller: toc.glow,
-            child: WidgetShotPlus(
-              key: _shareCaptureKey,
+            child: KeyedSubtree(
+              key: _contentBoxKey,
               child: DiaryPreviewContent(
                 detail: detail,
                 viewData: viewData,
@@ -606,21 +649,15 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
                     ? null
                     : widget.coverHeroTag ?? diaryCoverHeroTag(widget.diaryId),
                 coverPlaceholder: widget.coverHero?.placeholder,
-                capturingLongImage: _export.capturingLongImage,
                 // 开着查找时最后几行也能滚到查找栏上方。
                 extraBottomPadding: findBottomPadding,
                 paging: widget.paging,
                 notebooks: notebooks,
                 comments: comments,
-                backlinks: DiaryPreviewExtras.backlinks(
-                  ref,
-                  detail.diary,
-                  suppressed: capturing,
-                ),
+                backlinks: DiaryPreviewExtras.backlinks(ref, detail.diary),
                 aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
                   ref,
                   detail.diary,
-                  suppressed: capturing,
                 ),
                 onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
                   context,

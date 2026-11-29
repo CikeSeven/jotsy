@@ -88,19 +88,22 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     IncrementalSnapshotRef snapshot, {
     required String? password,
     CloudBackupProgress? onProgress,
-  }) async {
+  }) => _locked(target.id, () async {
+    final current = _currentRestoreTarget(target);
+    final destinationVersion = _targets.destinationVersionOf(target.id);
     final restore = await _incrementalRestore();
     return _withRemote(
-      target,
+      current,
       (remote) => restore.open(
-        target: target,
+        target: current,
         remote: remote,
         snapshot: snapshot,
         password: password,
         onProgress: onProgress,
+        destinationVersion: destinationVersion,
       ),
     );
-  }
+  });
 
   /// 已打开的增量备份与本机数据的关系，供选择导入方式。
   Future<BackupArchivePreview> previewIncrementalSnapshot(
@@ -119,19 +122,22 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     required BackupImportMode mode,
     CloudBackupProgress? onDownloadProgress,
   }) => _locked(target.id, () async {
+    final current = _currentRestoreTarget(
+      target,
+      openedDestinationVersion: opened.destinationVersion,
+    );
     final restore = await _incrementalRestore();
     final result = await _withRemote(
-      target,
+      current,
       (remote) => restore.restore(
-        target: target,
+        target: current,
         remote: remote,
         opened: opened,
         mode: mode,
         onDownloadProgress: onDownloadProgress,
       ),
     );
-    final current = _targets.targetById(target.id);
-    if (current != null && !current.options.hasChain) {
+    if (!current.options.hasChain) {
       await _targets.updateOptions(
         target.id,
         (options) =>
@@ -140,6 +146,38 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     }
     return result;
   });
+
+  CloudBackupTarget _currentRestoreTarget(
+    CloudBackupTarget target, {
+    int? openedDestinationVersion,
+  }) {
+    final currentVersion = _targets.destinationVersionOf(target.id);
+    if (openedDestinationVersion != null &&
+        currentVersion != openedDestinationVersion) {
+      throw const CloudBackupException(CloudBackupFailure.notFound);
+    }
+    final saved = _targets.targetById(target.id);
+    if (saved == null) {
+      if (currentVersion != target.destinationVersion) {
+        throw const CloudBackupException(CloudBackupFailure.notFound);
+      }
+      return target;
+    }
+    if (saved.sameDestinationAs(target)) return saved;
+    // 旧版配置或 fetchAccount 失败导致缺失稳定账号 ID 时，按调用方持有的
+    // 目的地版本判断是否仍在同一份授权下，不把可轮换的令牌刷新当成换位置。
+    final expectedVersion =
+        openedDestinationVersion ?? target.destinationVersion;
+    final unverifiedOAuth =
+        saved.kind == target.kind &&
+        saved.kind.usesAuthorization &&
+        CloudDriveCredentials.accountIdOf(saved.config) == null &&
+        CloudDriveCredentials.accountIdOf(target.config) == null;
+    if (unverifiedOAuth && currentVersion == expectedVersion) {
+      return saved;
+    }
+    throw const CloudBackupException(CloudBackupFailure.notFound);
+  }
 
   /// 删除一份增量备份，并清理不再被引用的媒体包。
   Future<void> deleteIncrementalSnapshot(

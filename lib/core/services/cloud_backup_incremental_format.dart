@@ -10,11 +10,12 @@ import 'cloud_backup_options.dart';
 ///
 /// 全部文件平铺在备份位置原有的目录里（7 种网盘都不必支持子目录），且都
 /// 不以 `.zip` 结尾，旧版应用列表时看不到它们：
-/// - 媒体包 `jotsy_pack_<链>_<yyyyMMddHHmmss>_<随机8>.pack`：ZIP（STORE），
+/// - 媒体包 `jotsy_pack_<链>_<yyyyMMddHHmmss>Z_<随机16>.pack`：ZIP（STORE），
 ///   条目名是内容的 sha256；
-/// - 快照 `jotsy_inc_<yyyyMMdd_HHmmss>_<链>.snap`：ZIP，只有
+/// - 快照与索引的主干是 `jotsy_inc_<yyyyMMdd_HHmmssffffff>Z_<链>_<随机16>`。
+///   快照（.snap）只有
 ///   [incrementalSnapshotEntryName]（载荷 JSON 的 gzip）；
-/// - 索引 `jotsy_inc_<yyyyMMdd_HHmmss>_<链>.idx`：ZIP，只有
+/// - 索引（.idx）只有
 ///   [incrementalIndexEntryName]（[IncrementalIndex]）。
 ///
 /// 写入顺序是包 → 快照 → 索引：索引是“这份备份已完整”的提交标记，没有
@@ -40,38 +41,50 @@ enum IncrementalFileKind { snapshot, indexFile, pack }
 /// 解析出的增量备份文件名。
 @immutable
 class IncrementalFileName {
-  const IncrementalFileName._(this.kind, this.chain, this.time, this.stem);
+  const IncrementalFileName._(
+    this.kind,
+    this.chain,
+    this.time,
+    this.stem, {
+    required this.hasUtcTime,
+  });
 
   final IncrementalFileKind kind;
   final String chain;
 
-  /// 文件名里的本地时间（精确到秒）。
+  /// 旧文件名没有时区，以 UTC 解析仅用于显示与排序的后备值。
   final DateTime time;
+
+  /// 是否为新版 UTC 命名空间（旧客户端不解析该命名空间，不会回收其中的包）。
+  final bool hasUtcTime;
 
   /// 快照与索引共用的主干（`jotsy_inc_<时间>_<链>`）；包为去掉扩展名的
   /// 文件名。同一份备份的 `.snap` 与 `.idx` 主干相同。
   final String stem;
 
   static final RegExp _snapshotPattern = RegExp(
-    r'^(jotsy_inc_(\d{8})_(\d{6})_([0-9a-f]{8}))\.(snap|idx)$',
+    r'^(jotsy_inc_(\d{8})_(\d{6})(?:(\d{6})Z)?_([0-9a-f]{8})(_[0-9a-f]{16})?)\.(snap|idx)$',
   );
   static final RegExp _packPattern = RegExp(
-    r'^(jotsy_pack_([0-9a-f]{8})_(\d{8})(\d{6})_[0-9a-f]{8})\.pack$',
+    r'^(jotsy_pack_([0-9a-f]{8})_(\d{8})(\d{6})(Z_[0-9a-f]{16}|_[0-9a-f]{8}))\.pack$',
   );
 
   /// 不是增量备份文件（含被网盘自动改名的副本）时为 null。
   static IncrementalFileName? parse(String fileName) {
     final snapshot = _snapshotPattern.firstMatch(fileName);
     if (snapshot != null) {
-      final time = _parseTime(snapshot.group(2)!, snapshot.group(3)!);
+      final fraction = snapshot.group(4);
+      if ((fraction == null) != (snapshot.group(6) == null)) return null;
+      final time = _parseTime(snapshot.group(2)!, snapshot.group(3)!, fraction);
       if (time == null) return null;
       return IncrementalFileName._(
-        snapshot.group(5) == 'snap'
+        snapshot.group(7) == 'snap'
             ? IncrementalFileKind.snapshot
             : IncrementalFileKind.indexFile,
-        snapshot.group(4)!,
+        snapshot.group(5)!,
         time,
         snapshot.group(1)!,
+        hasUtcTime: fraction != null,
       );
     }
     final pack = _packPattern.firstMatch(fileName);
@@ -83,17 +96,21 @@ class IncrementalFileName {
         pack.group(2)!,
         time,
         pack.group(1)!,
+        hasUtcTime: pack.group(5)!.startsWith('Z'),
       );
     }
     return null;
   }
 
-  static DateTime? _parseTime(String date, String time) {
+  static DateTime? _parseTime(String date, String time, [String? fraction]) {
     final parsed = DateTime.tryParse(
       '${date.substring(0, 4)}-${date.substring(4, 6)}-${date.substring(6, 8)}T'
-      '${time.substring(0, 2)}:${time.substring(2, 4)}:${time.substring(4, 6)}',
+      '${time.substring(0, 2)}:${time.substring(2, 4)}:${time.substring(4, 6)}'
+      '.${fraction ?? '000000'}Z',
     );
-    return parsed;
+    return parsed != null && _date(parsed) == date && _clock(parsed) == time
+        ? parsed
+        : null;
   }
 }
 
@@ -107,16 +124,19 @@ String _clock(DateTime local) =>
     '${_two(local.hour)}${_two(local.minute)}${_two(local.second)}';
 
 /// 一份增量备份的主干名：`.snap` 与 `.idx` 各自加上扩展名。
-String incrementalSnapshotStem(DateTime now, String chain) {
-  final local = now.toLocal();
-  return '$_snapshotPrefix${_date(local)}_${_clock(local)}_$chain';
+String incrementalSnapshotStem(DateTime now, String chain, String random) {
+  final utc = now.toUtc();
+  final fraction = (utc.millisecond * 1000 + utc.microsecond)
+      .toString()
+      .padLeft(6, '0');
+  return '$_snapshotPrefix${_date(utc)}_${_clock(utc)}${fraction}Z_${chain}_$random';
 }
 
-/// 媒体包文件名；[random] 为 8 位小写十六进制。上传重试时换一个随机后缀，
+/// 媒体包文件名；[random] 为 16 位小写十六进制。上传重试时换一个随机后缀，
 /// 上一次可能已经落到网盘上的半成品留给清理删除，不与新文件同名。
 String incrementalPackName(DateTime now, String chain, String random) {
-  final local = now.toLocal();
-  return '$_packPrefix${chain}_${_date(local)}${_clock(local)}_'
+  final utc = now.toUtc();
+  return '$_packPrefix${chain}_${_date(utc)}${_clock(utc)}Z_'
       '$random$packExtension';
 }
 
@@ -197,7 +217,7 @@ class IncrementalIndex {
 
   /// 解析索引；版本不对、缺字段或任一媒体条目不完整都抛 [FormatException]：
   /// 索引是恢复的依据，残缺的索引宁可整份不用，也不能恢复出缺了媒体的数据。
-  static IncrementalIndex decode(String raw) {
+  static IncrementalIndex decode(String raw, {String? expectedChain}) {
     final json = jsonDecode(raw);
     if (json is! Map || json['v'] != incrementalIndexVersion) {
       throw const FormatException('不支持的增量备份索引');
@@ -208,11 +228,17 @@ class IncrementalIndex {
     final snapshotSize = json['snapshotSize'];
     final mediaJson = json['media'];
     final packsJson = json['packs'];
+    final time = createdAt is String ? DateTime.tryParse(createdAt) : null;
     if (chain is! String ||
         !isValidCloudChainId(chain) ||
-        createdAt is! String ||
+        (expectedChain != null && chain != expectedChain) ||
+        time == null ||
+        !time.isUtc ||
         payloadSha is! String ||
+        !isSha256Hex(payloadSha) ||
         snapshotSize is! int ||
+        snapshotSize < 0 ||
+        json['encrypted'] is! bool ||
         mediaJson is! Map ||
         packsJson is! Map) {
       throw const FormatException('增量备份索引缺少字段');
@@ -225,7 +251,8 @@ class IncrementalIndex {
           value.length != 2 ||
           value[0] is! String ||
           !isSha256Hex(value[0] as String) ||
-          value[1] is! int) {
+          value[1] is! int ||
+          (value[1] as int) < 0) {
         throw const FormatException('增量备份索引的媒体条目损坏');
       }
       media[entry.key as String] = IncrementalMediaRef(
@@ -239,10 +266,12 @@ class IncrementalIndex {
       final value = entry.value;
       // 哈希会用作解包时的文件名、包名会用作下载地址的一部分：都按格式
       // 严格校验，挡住被篡改的索引。
+      final pack = value is String ? IncrementalFileName.parse(value) : null;
       if (key is! String ||
           !isSha256Hex(key) ||
-          value is! String ||
-          IncrementalFileName.parse(value)?.kind != IncrementalFileKind.pack) {
+          pack == null ||
+          pack.kind != IncrementalFileKind.pack ||
+          pack.chain != chain) {
         throw const FormatException('增量备份索引的媒体包条目损坏');
       }
       packs[entry.key as String] = entry.value as String;
@@ -254,7 +283,7 @@ class IncrementalIndex {
     }
     return IncrementalIndex(
       chain: chain,
-      createdAt: DateTime.tryParse(createdAt)?.toLocal() ?? DateTime(1970),
+      createdAt: time,
       encrypted: json['encrypted'] == true,
       payloadSha256: payloadSha,
       snapshotSize: snapshotSize,

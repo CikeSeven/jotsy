@@ -43,12 +43,18 @@ void main() {
           expiresAt: DateTime.utc(2026),
         ),
         account: 'me@example.com',
+        accountId: 'uid-123',
       );
       final parsed = CloudDriveCredentials.fromConfig(credentials.toConfig());
       expect(parsed.token.accessToken, 'a');
       expect(parsed.token.refreshToken, 'r');
       expect(parsed.token.expiresAt, DateTime.utc(2026));
       expect(parsed.account, 'me@example.com');
+      expect(parsed.accountId, 'uid-123');
+      expect(
+        parsed.withToken(const CloudOAuthToken(accessToken: 'b')).accountId,
+        'uid-123',
+      );
       expect(
         () => CloudDriveCredentials.fromConfig(const {'account': 'x'}),
         throwsA(

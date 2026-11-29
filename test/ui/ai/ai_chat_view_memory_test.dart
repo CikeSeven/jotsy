@@ -7,6 +7,7 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/ui/ai/pages/ai_chat_page.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
+import 'package:node_diary/ui/ai/widgets/ai_chat_viewport.dart';
 
 import '../../support/diary_drafts_harness.dart';
 import '../../support/fake_ai.dart';
@@ -58,10 +59,12 @@ void main() {
 
   ScrollPosition position(WidgetTester tester) => tester
       .state<ScrollableState>(
-        find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ),
+        find
+            .descendant(
+              of: find.byType(AiChatScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       )
       .position;
 
@@ -85,14 +88,17 @@ void main() {
       ),
     );
     await settle(h);
-    final bottom = position(tester).maxScrollExtent;
-    expect(position(tester).pixels, closeTo(bottom, 1));
+    // 反向视口的底部（最新消息）在 minScrollExtent（0）。
+    expect(
+      position(tester).pixels,
+      closeTo(position(tester).minScrollExtent, 1),
+    );
 
-    // 往上翻一大段，停下后记下位置。
-    await tester.drag(find.byType(ListView), const Offset(0, 900));
+    // 往上翻一大段，停下后记下位置（反向视口中向上翻看更早消息 pixels 增大）。
+    await tester.drag(find.byType(AiChatScrollView), const Offset(0, 900));
     await settle(h);
     final scrolled = position(tester).pixels;
-    expect(scrolled, lessThan(bottom - 400));
+    expect(scrolled, greaterThan(400));
 
     navigator.pop();
     await settle(h);
@@ -120,7 +126,7 @@ void main() {
     await settle(h);
     expect(
       position(tester).pixels,
-      closeTo(position(tester).maxScrollExtent, 1),
+      closeTo(position(tester).minScrollExtent, 1),
     );
     await h.unmount();
   });

@@ -358,6 +358,27 @@ void main() {
       expect(deletes, hasLength(2));
       expect(deletes.first.headers['authorization'], 'Bearer a1');
     });
+
+    test('fetchAccount reads the stable user id and display name', () async {
+      server.json(
+        'GET',
+        '/v1.0/me',
+        (_) => {
+          'id': 'ms-user-42',
+          'mail': 'me@outlook.com',
+          'userPrincipalName': 'me@outlook.com',
+          'displayName': 'Me',
+        },
+      );
+
+      final account = await provider.fetchAccount(http, session);
+
+      expect(account?.id, 'ms-user-42');
+      expect(account?.displayName, 'me@outlook.com');
+      expect(server.received('GET', '/v1.0/me').single.query, {
+        r'$select': 'id,displayName,mail,userPrincipalName',
+      });
+    });
   });
 
   group('令牌刷新', () {

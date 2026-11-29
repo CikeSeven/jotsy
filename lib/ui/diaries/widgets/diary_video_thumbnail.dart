@@ -8,6 +8,7 @@ import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/video_play_badge.dart';
@@ -100,6 +101,9 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
             maxSide: kDiaryVideoPosterMaxSide,
           )
         : null;
+    if (_poster != null) {
+      LongImageCaptureScope.readOf(context)?.track(_poster);
+    }
   }
 
   @override

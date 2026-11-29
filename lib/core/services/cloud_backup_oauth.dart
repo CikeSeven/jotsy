@@ -82,12 +82,27 @@ class CloudOAuthToken {
   };
 }
 
-/// 授权类备份位置的 `config`：令牌与授权时取得的账号名（只用于展示）。
+/// 授权类网盘的账号信息：[id] 是服务商提供的稳定账号标识（用于判断重新授权后
+/// 是否仍指向同一位置），[displayName] 仅用于界面展示。
+class CloudDriveAccount {
+  const CloudDriveAccount({this.id, this.displayName});
+
+  final String? id;
+  final String? displayName;
+}
+
+/// 授权类备份位置的 `config`：令牌、用于展示的账号名 [account]，以及服务商
+/// 提供的稳定账号标识 [accountId]（用于判断目的地是否改变）。
 class CloudDriveCredentials {
-  const CloudDriveCredentials({required this.token, this.account});
+  const CloudDriveCredentials({
+    required this.token,
+    this.account,
+    this.accountId,
+  });
 
   final CloudOAuthToken token;
   final String? account;
+  final String? accountId;
 
   /// 令牌缺失（配置被改坏）时抛出 [CloudBackupFailure.sessionExpired]，
   /// 界面据此引导重新授权。
@@ -99,18 +114,27 @@ class CloudDriveCredentials {
     return CloudDriveCredentials(
       token: token,
       account: jsonString(config['account']),
+      accountId: jsonString(config['accountId']),
     );
   }
 
   static String? accountOf(Map<String, Object?> config) =>
       jsonString(config['account']);
 
+  static String? accountIdOf(Map<String, Object?> config) =>
+      jsonString(config['accountId']);
+
   CloudDriveCredentials withToken(CloudOAuthToken token) =>
-      CloudDriveCredentials(token: token, account: account);
+      CloudDriveCredentials(
+        token: token,
+        account: account,
+        accountId: accountId,
+      );
 
   Map<String, Object?> toConfig() => <String, Object?>{
     'token': token.toJson(),
     if (account != null) 'account': account,
+    if (accountId != null) 'accountId': accountId,
   };
 }
 

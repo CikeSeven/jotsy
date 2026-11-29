@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
+import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
@@ -7,6 +8,7 @@ import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
 import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
 import 'package:node_diary/ui/widgets/live_photo/live_photo_source_builder.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
@@ -47,9 +49,21 @@ class DiaryImageThumbnail extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(kDiaryImageThumbnailRadius);
     final pixels = (extent * MediaQuery.devicePixelRatioOf(context)).ceil();
+    final capture = LongImageCaptureScope.maybeOf(context);
+    final capturing = capture != null;
+    // 离屏长图捕获中：若小图预热探测已确认无法读取文件头（缺失 / 损坏 / 桌面
+    // HEIF / 网络图），在预布局阶段即挂载真实组件锁定高度（与 DiaryEmbeddedImage
+    // 的 forcePlainForCapture 对齐），避免分带激活时切入错误卡撑高后续条带。
+    // 优先读取本次捕获会话钉住的尺寸表，避免超 512 图日记命中全局 LRU 淘汰。
+    final forcePlainForCapture =
+        capturing &&
+        (capture.isImageDimensionPinned(source)
+            ? capture.pinnedImageDimension(source) == null
+            : ImageDimensions.isResolved(source) &&
+                  ImageDimensions.peek(source) == null);
     return DiaryMediaViewportGate(
       builder: (context, active) {
-        if (!active) {
+        if (!active && !forcePlainForCapture) {
           return SizedBox.square(
             dimension: extent,
             child: DecoratedBox(
@@ -63,67 +77,83 @@ class DiaryImageThumbnail extends StatelessWidget {
             ),
           );
         }
+        Widget buildThumbnail({required bool isLive}) => ImageViewerHeroSource(
+          tag: heroTag,
+          borderRadius: radius,
+          child: CoverCroppedImage(
+            image: boundedImageProvider(
+              provider,
+              width: pixels,
+              height: pixels,
+              cover: true,
+            ),
+            width: extent,
+            height: extent,
+            // 原图在小格子里缩得很多，low 档的采样会出锯齿。
+            filterQuality: FilterQuality.medium,
+            // 裁切与描边只包画面：失败时的说明占位按原样铺开，不被挤进小方格。
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              Widget visual = child;
+              if (isLive) {
+                visual = Stack(
+                  fit: StackFit.passthrough,
+                  children: <Widget>[
+                    visual,
+                    const PositionedDirectional(
+                      start: 6,
+                      bottom: 6,
+                      child: IgnorePointer(
+                        child: LivePhotoBadge(compact: true),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return expressiveImageFrameBuilder(
+                context,
+                ClipRRect(
+                  borderRadius: radius,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      border: Border.fromBorderSide(
+                        ExpressiveSurfaces.cardBorderSide(colors),
+                      ),
+                    ),
+                    child: visual,
+                  ),
+                ),
+                frame,
+                wasSynchronouslyLoaded,
+              );
+            },
+            errorBuilder: (context, error, stackTrace) {
+              final fallback = DiaryImageFallback(source: source);
+              // 预布局已按方格高度锁定时（例如文件头可读但像素截断导致分带解码
+              // 失败），将错误占位严密锁在 extent × extent 内，绝不改变文档高度。
+              if (capturing && !forcePlainForCapture) {
+                return SizedBox.square(
+                  dimension: extent,
+                  child: ClipRRect(
+                    borderRadius: radius,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: extent * 1.6, child: fallback),
+                    ),
+                  ),
+                );
+              }
+              return fallback;
+            },
+          ),
+        );
+        if (capturing) return buildThumbnail(isLive: false);
         return LivePhotoSourceBuilder(
           source: source,
           enabled: active,
-          builder: (BuildContext context, metadata) {
-            final isLive = metadata != null;
-            return ImageViewerHeroSource(
-              tag: heroTag,
-              borderRadius: radius,
-              child: CoverCroppedImage(
-                image: boundedImageProvider(
-                  provider,
-                  width: pixels,
-                  height: pixels,
-                  cover: true,
-                ),
-                width: extent,
-                height: extent,
-                // 原图在小格子里缩得很多，low 档的采样会出锯齿。
-                filterQuality: FilterQuality.medium,
-                // 裁切与描边只包画面：失败时的说明占位按原样铺开，不被挤进小方格。
-                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                  Widget visual = child;
-                  if (isLive) {
-                    visual = Stack(
-                      fit: StackFit.passthrough,
-                      children: <Widget>[
-                        visual,
-                        const PositionedDirectional(
-                          start: 6,
-                          bottom: 6,
-                          child: IgnorePointer(
-                            child: LivePhotoBadge(compact: true),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                  return expressiveImageFrameBuilder(
-                    context,
-                    ClipRRect(
-                      borderRadius: radius,
-                      child: DecoratedBox(
-                        position: DecorationPosition.foreground,
-                        decoration: BoxDecoration(
-                          borderRadius: radius,
-                          border: Border.fromBorderSide(
-                            ExpressiveSurfaces.cardBorderSide(colors),
-                          ),
-                        ),
-                        child: visual,
-                      ),
-                    ),
-                    frame,
-                    wasSynchronouslyLoaded,
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) =>
-                    DiaryImageFallback(source: source),
-              ),
-            );
-          },
+          builder: (BuildContext context, metadata) =>
+              buildThumbnail(isLive: metadata != null),
         );
       },
     );

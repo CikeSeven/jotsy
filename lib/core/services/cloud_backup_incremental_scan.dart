@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path/path.dart' as p;
 
 import '../database/app_database.dart';
+import 'backup_archive_io.dart';
 import 'backup_payload.dart';
 import 'cloud_backup_incremental_format.dart';
 import 'cloud_backup_incremental_packs.dart';
@@ -63,16 +63,12 @@ class IncrementalLocalScan {
       final payloadFile = File(
         p.join(working.path, incrementalSnapshotEntryName),
       );
-      final sink = payloadFile.openWrite();
-      try {
-        await sink.addStream(
-          Stream<List<int>>.value(
-            utf8.encode(jsonEncode(payload)),
-          ).transform(gzip.encoder),
-        );
-      } finally {
-        await sink.close();
-      }
+      // 增量快照的时间记录在索引里。去掉这项后，压缩与指纹可共享同一次编码。
+      payload.remove('generatedAt');
+      final payloadSha256 = await BackupArchiveIO.writeJsonGzipAndHash(
+        payloadFile.path,
+        payload,
+      );
       final (media, files) = await scanIncrementalMedia(
         dataRoot: dataRoot,
         mediaIndex: mediaIndex,
@@ -80,7 +76,7 @@ class IncrementalLocalScan {
       return IncrementalLocalScan._(
         working: working,
         payloadFile: payloadFile,
-        payloadSha256: incrementalPayloadSha256(payload),
+        payloadSha256: payloadSha256,
         media: media,
         files: files,
       );

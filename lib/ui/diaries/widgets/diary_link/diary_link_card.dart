@@ -16,6 +16,7 @@ import '../../models/time_capsule.dart';
 import '../../providers/diary_link_providers.dart';
 import '../../viewmodels/diary_card_view_data.dart';
 import '../../viewmodels/diary_link_label.dart';
+import 'diary_link_card_snapshot.dart';
 
 /// 日记链接卡片的外观（正文里的 `link_card` 块，见 `DiaryLinkCardBlock`）。
 ///
@@ -55,9 +56,10 @@ class DiaryLinkCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final target = this.target;
+    final frozen = DiaryLinkCardSnapshotScope.maybeOf(context);
     final content = switch (target?.kind) {
-      DiaryLinkKind.diary => _diary(context, ref, target!.id),
-      DiaryLinkKind.notebook => _notebook(context, ref, target!.id),
+      DiaryLinkKind.diary => _diary(context, ref, target!.id, frozen),
+      DiaryLinkKind.notebook => _notebook(context, ref, target!.id, frozen),
       null => _missing(context, DiaryLinkKind.diary),
     };
     final colors = Theme.of(context).colorScheme;
@@ -146,14 +148,25 @@ class DiaryLinkCard extends ConsumerWidget {
     );
   }
 
-  _CardContent _diary(BuildContext context, WidgetRef ref, String diaryId) {
+  _CardContent _diary(
+    BuildContext context,
+    WidgetRef ref,
+    String diaryId,
+    DiaryLinkCardSnapshot? frozen,
+  ) {
     final l10n = context.l10n;
-    final linked = ref.watch(diaryLinkDiaryProvider(diaryId));
+    // 离屏长图导出期间直接读取首带写出前冻结的快照，不再订阅实时流，
+    // 防止导出途中数据到达或变更导致卡片变高、引发后续分带错位。
+    final linked = frozen != null
+        ? frozen.diaryFor(diaryId)
+        : ref.watch(diaryLinkDiaryProvider(diaryId));
     final diary = linked.value?.diary;
     if (diary == null) {
       if (!linked.hasValue) return _loading(context, DiaryLinkKind.diary);
-      final private =
-          ref.watch(privateDiaryIdsProvider).value?.contains(diaryId) ?? false;
+      final private = frozen != null
+          ? frozen.privateDiaryIds.contains(diaryId)
+          : (ref.watch(privateDiaryIdsProvider).value?.contains(diaryId) ??
+                false);
       if (!private) return _missing(context, DiaryLinkKind.diary);
       return _CardContent(
         leading: _iconTile(context, FontAwesomeIcons.lock),
@@ -162,7 +175,7 @@ class DiaryLinkCard extends ConsumerWidget {
         muted: true,
       );
     }
-    final now = DateTime.now();
+    final now = frozen?.now ?? DateTime.now();
     final locale = l10n.localeName;
     final sealed = TimeCapsuleState.fromFields(
       lockedAt: diary.capsuleLockedAt,
@@ -196,12 +209,17 @@ class DiaryLinkCard extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String notebookId,
+    DiaryLinkCardSnapshot? frozen,
   ) {
     final l10n = context.l10n;
-    final enabled = ref.watch(
-      appFeaturesProvider.select((features) => features.notebooks),
-    );
-    final tree = ref.watch(notebookTreeProvider);
+    final enabled = frozen != null
+        ? frozen.notebooksEnabled
+        : ref.watch(
+            appFeaturesProvider.select((features) => features.notebooks),
+          );
+    final tree = frozen != null
+        ? frozen.notebookTree
+        : ref.watch(notebookTreeProvider);
     final notebook = tree?[notebookId];
     if (!enabled) {
       return _CardContent(
@@ -215,9 +233,14 @@ class DiaryLinkCard extends ConsumerWidget {
           ? _loading(context, DiaryLinkKind.notebook)
           : _missing(context, DiaryLinkKind.notebook);
     }
-    final counts =
-        ref.watch(notebookEntryCountsProvider).value ?? const <String, int>{};
-    final count = watchNotebookDisplayCount(ref, notebook, counts);
+    final int? count;
+    if (frozen != null) {
+      count = frozen.notebookDisplayCount(notebook);
+    } else {
+      final counts =
+          ref.watch(notebookEntryCountsProvider).value ?? const <String, int>{};
+      count = watchNotebookDisplayCount(ref, notebook, counts);
+    }
     return _CardContent(
       leading: _notebookCover(notebook),
       title: notebook.name,

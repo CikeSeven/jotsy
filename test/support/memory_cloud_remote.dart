@@ -11,13 +11,21 @@ import 'package:node_diary/core/services/cloud_backup_target.dart';
 /// 每次都拿到同一个实例（close 不清空内容）。
 class MemoryCloudRemote implements CloudBackupRemote {
   final Map<String, List<int>> files = <String, List<int>>{};
+  final Map<String, DateTime> updatedTimes = <String, DateTime>{};
   final List<String> uploads = <String>[];
   final List<String> downloads = <String>[];
   final List<String> deletes = <String>[];
   int listCalls = 0;
 
+  /// 每次列出远端文件前调用，可模拟另一台设备并发提交。
+  void Function(int call)? beforeListFiles;
+
+  /// 返回 false 的文件名在本次 listFiles 中暂时隐藏（模拟网盘列表最终一致）。
+  bool Function(int call, String fileName)? isVisibleInList;
+
   /// 每次上传前调用，抛错即这次上传失败（文件不落地）。
   void Function(String fileName)? beforeUpload;
+  Future<void> Function(CloudBackupEntry entry, File target)? beforeDownload;
 
   Iterable<String> namesEndingWith(String suffix) =>
       files.keys.where((name) => name.endsWith(suffix));
@@ -32,14 +40,17 @@ class MemoryCloudRemote implements CloudBackupRemote {
   @override
   Future<List<CloudBackupEntry>> listFiles() async {
     listCalls++;
+    beforeListFiles?.call(listCalls);
     return [
       for (final entry in files.entries)
-        CloudBackupEntry(
-          fileName: entry.key,
-          remoteId: entry.key,
-          size: entry.value.length,
-          createdAt: cloudBackupCreatedAtFromFileName(entry.key),
-        ),
+        if (isVisibleInList?.call(listCalls, entry.key) ?? true)
+          CloudBackupEntry(
+            fileName: entry.key,
+            remoteId: entry.key,
+            size: entry.value.length,
+            createdAt: cloudBackupCreatedAtFromFileName(entry.key),
+            updatedAt: updatedTimes[entry.key],
+          ),
     ];
   }
 
@@ -67,6 +78,7 @@ class MemoryCloudRemote implements CloudBackupRemote {
     required File target,
     CloudBackupProgress? onProgress,
   }) async {
+    await beforeDownload?.call(entry, target);
     final bytes = files[entry.remoteId];
     if (bytes == null) {
       throw CloudBackupException(CloudBackupFailure.notFound, entry.fileName);
@@ -117,7 +129,7 @@ class MemoryCloudDrive implements CloudDriveProvider {
   ) async => token;
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async => null;

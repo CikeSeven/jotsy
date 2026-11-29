@@ -22252,6 +22252,144 @@ class AppLocalizationsRu extends AppLocalizations {
       'Показывать оглавление сбоку при наличии нескольких заголовков';
 
   @override
+  String get aiChatWelcomeStart => 'С чего начать';
+
+  @override
+  String get aiChatQuickSleep => 'Разбери мой режим и сон за последнюю неделю';
+
+  @override
+  String get aiChatQuickTodos =>
+      'Преврати незавершённые планы из недавних записей в задачи';
+
+  @override
+  String get aiChatStatusThinking => 'Думает';
+
+  @override
+  String get aiChatStatusReading => 'Читает записи';
+
+  @override
+  String get aiChatStatusResponding => 'Отвечает';
+
+  @override
+  String get aiChatStatusWaitingConfirm => 'Ждёт подтверждения';
+
+  @override
+  String aiChatReplyingElapsed(String elapsed) {
+    return 'Отвечает · $elapsed';
+  }
+
+  @override
+  String get aiChatInputHintFollowUp => 'Спросите дальше…';
+
+  @override
+  String get aiChatInputHintStreaming => 'Можно написать следующий вопрос';
+
+  @override
+  String get aiChatInputHintConfirm =>
+      'Подтвердите или отмените выше, чтобы продолжить';
+
+  @override
+  String get aiChatCitationsAll => 'Все';
+
+  @override
+  String get aiChatCitationCopyQuote => 'Скопировать цитату';
+
+  @override
+  String get aiChatCitationLoading => 'Загрузка записи…';
+
+  @override
+  String get aiChatFollowUpMoreDetail => 'Расскажи подробнее';
+
+  @override
+  String get aiChatFollowUpMakeTodos => 'Превратить в задачи';
+
+  @override
+  String get aiChatFollowUpCompareEarlier => 'Сравнить с прошлыми записями';
+
+  @override
+  String get aiChatFollowUpSummarize => 'Подвести итоги';
+
+  @override
+  String get aiChatModelSheetSubtitle =>
+      'Применяется только к этому чату. Новые чаты запомнят последний выбор.';
+
+  @override
+  String get aiModelDefaultBadge => 'По умолч.';
+
+  @override
+  String get aiModelTools => 'Инструменты';
+
+  @override
+  String get aiModelNoToolsBadge => 'Без инструментов';
+
+  @override
+  String get aiChatManageProviders => 'Провайдеры';
+
+  @override
+  String get aiChatSheetDone => 'Готово';
+
+  @override
+  String get aiChatAssistantSettings => 'Настройки AI-помощника';
+
+  @override
+  String get aiErrorTitleNetwork => 'Нет связи с AI-сервисом';
+
+  @override
+  String get aiErrorTitleTimeout => 'Превышено время ожидания';
+
+  @override
+  String get aiErrorTitleRateLimited => 'Слишком много запросов';
+
+  @override
+  String get aiErrorTitleAuth => 'Ошибка авторизации';
+
+  @override
+  String get aiErrorTitleQuota => 'Недостаточно квоты';
+
+  @override
+  String get aiErrorTitleModel => 'Модель недоступна';
+
+  @override
+  String get aiErrorTitleContext => 'Слишком длинный контекст';
+
+  @override
+  String get aiErrorTitleFiltered => 'Отклонено политикой контента';
+
+  @override
+  String get aiErrorTitleServer => 'Сервис временно недоступен';
+
+  @override
+  String get aiErrorTitleGeneric => 'Запрос не выполнен';
+
+  @override
+  String get aiChatRetryWithModelPrefix => 'Или попробуйте другую модель: ';
+
+  @override
+  String aiChatRetryWithModelAction(String model) {
+    return 'Повторить с $model';
+  }
+
+  @override
+  String get aiChatMenuScope => 'Область поиска';
+
+  @override
+  String get aiChatScopePinDiary => 'Закрепить запись…';
+
+  @override
+  String aiChatScopeChipLabel(String label) {
+    return 'Область: $label';
+  }
+
+  @override
+  String get aiChatScopeClear => 'Сбросить область';
+
+  @override
+  String get aiChatSwitchPersona => 'Сменить образ';
+
+  @override
+  String get aiChatLoadOlder => 'Загрузка ранних сообщений…';
+
+  @override
   String get livePhotoBadge => 'LIVE';
 
   @override

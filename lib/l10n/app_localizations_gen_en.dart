@@ -21452,6 +21452,144 @@ class AppLocalizationsEn extends AppLocalizations {
       'Show a side outline when a diary has multiple headings';
 
   @override
+  String get aiChatWelcomeStart => 'Start here';
+
+  @override
+  String get aiChatQuickSleep =>
+      'Review my sleep and routine over the past week';
+
+  @override
+  String get aiChatQuickTodos =>
+      'Turn unfinished plans from recent entries into to-dos';
+
+  @override
+  String get aiChatStatusThinking => 'Thinking';
+
+  @override
+  String get aiChatStatusReading => 'Reading entries';
+
+  @override
+  String get aiChatStatusResponding => 'Answering';
+
+  @override
+  String get aiChatStatusWaitingConfirm => 'Waiting for you';
+
+  @override
+  String aiChatReplyingElapsed(String elapsed) {
+    return 'Answering · $elapsed';
+  }
+
+  @override
+  String get aiChatInputHintFollowUp => 'Ask a follow-up…';
+
+  @override
+  String get aiChatInputHintStreaming => 'Draft your next question…';
+
+  @override
+  String get aiChatInputHintConfirm => 'Confirm or cancel above to continue';
+
+  @override
+  String get aiChatCitationsAll => 'All';
+
+  @override
+  String get aiChatCitationCopyQuote => 'Copy quote';
+
+  @override
+  String get aiChatCitationLoading => 'Loading entry…';
+
+  @override
+  String get aiChatFollowUpMoreDetail => 'Tell me more about this';
+
+  @override
+  String get aiChatFollowUpMakeTodos => 'Turn this into to-dos';
+
+  @override
+  String get aiChatFollowUpCompareEarlier => 'Compare with earlier entries';
+
+  @override
+  String get aiChatFollowUpSummarize => 'Summarize the key points';
+
+  @override
+  String get aiChatModelSheetSubtitle =>
+      'Applies to this chat only. New chats remember your latest choice.';
+
+  @override
+  String get aiModelDefaultBadge => 'Default';
+
+  @override
+  String get aiModelTools => 'Tools';
+
+  @override
+  String get aiModelNoToolsBadge => 'No tools';
+
+  @override
+  String get aiChatManageProviders => 'Manage providers';
+
+  @override
+  String get aiChatSheetDone => 'Done';
+
+  @override
+  String get aiChatAssistantSettings => 'AI assistant settings';
+
+  @override
+  String get aiErrorTitleNetwork => 'Can\'t reach AI service';
+
+  @override
+  String get aiErrorTitleTimeout => 'Request timed out';
+
+  @override
+  String get aiErrorTitleRateLimited => 'Too many requests';
+
+  @override
+  String get aiErrorTitleAuth => 'Authorization failed';
+
+  @override
+  String get aiErrorTitleQuota => 'Insufficient quota';
+
+  @override
+  String get aiErrorTitleModel => 'Model unavailable';
+
+  @override
+  String get aiErrorTitleContext => 'Content too long';
+
+  @override
+  String get aiErrorTitleFiltered => 'Blocked by content policy';
+
+  @override
+  String get aiErrorTitleServer => 'Service temporarily unavailable';
+
+  @override
+  String get aiErrorTitleGeneric => 'Request failed';
+
+  @override
+  String get aiChatRetryWithModelPrefix => 'Or try another model: ';
+
+  @override
+  String aiChatRetryWithModelAction(String model) {
+    return 'Retry with $model';
+  }
+
+  @override
+  String get aiChatMenuScope => 'Chat scope';
+
+  @override
+  String get aiChatScopePinDiary => 'Pin a diary entry…';
+
+  @override
+  String aiChatScopeChipLabel(String label) {
+    return 'Scope: $label';
+  }
+
+  @override
+  String get aiChatScopeClear => 'Reset scope to auto';
+
+  @override
+  String get aiChatSwitchPersona => 'Switch persona';
+
+  @override
+  String get aiChatLoadOlder => 'Loading earlier messages…';
+
+  @override
   String get livePhotoBadge => 'LIVE';
 
   @override

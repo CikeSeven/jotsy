@@ -31,6 +31,7 @@ class CloudBackupSettingsService {
 
   final SharedPreferences _prefs;
   final ValueNotifier<List<CloudBackupTarget>> targetsNotifier;
+  final Map<String, int> _destinationVersions = <String, int>{};
   List<CloudBackupTarget> _targets;
   bool _disposed = false;
   Future<void> _pending = Future<void>.value();
@@ -54,25 +55,43 @@ class CloudBackupSettingsService {
     return null;
   }
 
+  /// 该位置在当前进程内更换目的地或被移除的次数；仅经 [updateConfig] 刷新
+  /// 令牌时不变，供恢复流程核对旧版无账号 ID 的 OAuth 位置是否被重新授权。
+  int destinationVersionOf(String id) => _destinationVersions[id] ?? 0;
+
   /// 新增或按 id 替换一个备份位置，保持原有顺序。
   ///
-  /// 替换时沿用已保存的 [CloudBackupTarget.options]：页面手里的位置可能是
-  /// 打开页面时的旧副本，期间自动备份可能已记下新的增量链；选项只经
-  /// [updateOptions] 改写。
+  /// 以已保存的选项为准，页面副本可能早于最近一次自动备份。
+  /// 更换目的地时忘记原来的链，并关闭自动备份。
   Future<void> saveTarget(CloudBackupTarget target) {
     return _serialized(() async {
       final next = <CloudBackupTarget>[];
       var replaced = false;
+      var nextVersion = destinationVersionOf(target.id);
+      var destinationChanged = false;
       for (final existing in targets) {
         if (existing.id == target.id) {
-          next.add(target.copyWith(options: existing.options));
+          final sameDestination = existing.sameDestinationAs(target);
+          final options = sameDestination
+              ? existing.options
+              : existing.options.withoutChain().copyWith(autoBackup: false);
+          destinationChanged = !sameDestination;
+          if (destinationChanged) nextVersion++;
+          next.add(
+            target.copyWith(options: options, destinationVersion: nextVersion),
+          );
           replaced = true;
         } else {
           next.add(existing);
         }
       }
-      if (!replaced) next.add(target);
+      if (!replaced) {
+        next.add(target.copyWith(destinationVersion: nextVersion));
+      }
       await _write(next);
+      if (destinationChanged) {
+        _destinationVersions[target.id] = nextVersion;
+      }
     });
   }
 
@@ -115,6 +134,7 @@ class CloudBackupSettingsService {
         for (final target in targets)
           if (target.id != id) target,
       ]);
+      _destinationVersions[id] = destinationVersionOf(id) + 1;
     });
   }
 

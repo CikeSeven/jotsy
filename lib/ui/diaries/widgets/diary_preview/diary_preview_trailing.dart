@@ -24,6 +24,7 @@ List<Widget> diaryPreviewTrailing(
   DiaryPreviewComments? comments,
   String? aiRepliesFor,
   ValueChanged<AiResultRow>? onAiContinueChat,
+  bool includeLinkedTodos = true,
 }) {
   return <Widget>[
     if (editedLabel != null) ...<Widget>[
@@ -34,12 +35,14 @@ List<Widget> diaryPreviewTrailing(
       const SizedBox(height: 28),
       DiaryBacklinksSection(data: backlinks, textColor: resolved.bodyColor),
     ],
-    // 自己判断待办功能与有没有关联的待办，不显示时连间距一起不占位。
-    DiaryLinkedTodosSection(
-      key: ValueKey<String>('diary_linked_todos_$diaryId'),
-      diaryId: diaryId,
-      textColor: resolved.bodyColor,
-    ),
+    // 自己判断待办功能与有没有关联的待办，不显示时连间距一起不占位；分享
+    // 长图只含日记本身，不附带关联待办区块。
+    if (includeLinkedTodos)
+      DiaryLinkedTodosSection(
+        key: ValueKey<String>('diary_linked_todos_$diaryId'),
+        diaryId: diaryId,
+        textColor: resolved.bodyColor,
+      ),
     if (comments != null) ...<Widget>[
       const SizedBox(height: 28),
       DiaryCommentsSection(

@@ -76,7 +76,10 @@ class CloudAutoBackupTileStatus extends StatelessWidget {
       builder: (context, state) {
         final status = state.lastAuto;
         final target = service.targets.targetById(targetId);
-        if (status == null || target == null || !target.options.autoBackup) {
+        if (status == null ||
+            target == null ||
+            !target.options.autoBackup ||
+            !state.canAutoBackup(target.options)) {
           return const SizedBox.shrink();
         }
         final l10n = context.l10n;

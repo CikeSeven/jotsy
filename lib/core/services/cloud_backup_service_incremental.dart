@@ -90,6 +90,7 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     CloudBackupProgress? onProgress,
   }) => _locked(target.id, () async {
     final current = _currentRestoreTarget(target);
+    final destinationVersion = _targets.destinationVersionOf(target.id);
     final restore = await _incrementalRestore();
     return _withRemote(
       current,
@@ -99,6 +100,7 @@ extension CloudBackupIncrementalOps on CloudBackupService {
         snapshot: snapshot,
         password: password,
         onProgress: onProgress,
+        destinationVersion: destinationVersion,
       ),
     );
   });
@@ -120,7 +122,10 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     required BackupImportMode mode,
     CloudBackupProgress? onDownloadProgress,
   }) => _locked(target.id, () async {
-    final current = _currentRestoreTarget(target);
+    final current = _currentRestoreTarget(
+      target,
+      openedDestinationVersion: opened.destinationVersion,
+    );
     final restore = await _incrementalRestore();
     final result = await _withRemote(
       current,
@@ -142,12 +147,48 @@ extension CloudBackupIncrementalOps on CloudBackupService {
     return result;
   });
 
-  CloudBackupTarget _currentRestoreTarget(CloudBackupTarget target) {
-    final current = _targets.targetById(target.id) ?? target;
-    if (!current.sameDestinationAs(target)) {
+  CloudBackupTarget _currentRestoreTarget(
+    CloudBackupTarget target, {
+    int? openedDestinationVersion,
+  }) {
+    final currentVersion = _targets.destinationVersionOf(target.id);
+    if (openedDestinationVersion != null &&
+        currentVersion != openedDestinationVersion) {
       throw const CloudBackupException(CloudBackupFailure.notFound);
     }
-    return current;
+    final saved = _targets.targetById(target.id);
+    if (saved == null) return target;
+    if (saved.sameDestinationAs(target)) return saved;
+    // 旧版配置或 fetchAccount 失败导致缺失稳定账号 ID 时，仅当期间没有发生
+    // 目的地更换（同一份授权或仅经令牌刷新更新）才允许继续恢复。
+    final unverifiedOAuth =
+        saved.kind == target.kind &&
+        saved.kind.usesAuthorization &&
+        CloudDriveCredentials.accountIdOf(saved.config) == null &&
+        CloudDriveCredentials.accountIdOf(target.config) == null;
+    if (unverifiedOAuth) {
+      if (openedDestinationVersion != null) {
+        return saved;
+      }
+      if (currentVersion == 0 ||
+          _sameUnverifiedOAuthConfig(saved.config, target.config)) {
+        return saved;
+      }
+    }
+    throw const CloudBackupException(CloudBackupFailure.notFound);
+  }
+
+  static bool _sameUnverifiedOAuthConfig(
+    Map<String, Object?> a,
+    Map<String, Object?> b,
+  ) {
+    final tokenA = CloudOAuthToken.tryParse(a['token']);
+    final tokenB = CloudOAuthToken.tryParse(b['token']);
+    return CloudDriveCredentials.accountOf(a) ==
+            CloudDriveCredentials.accountOf(b) &&
+        tokenA?.accessToken == tokenB?.accessToken &&
+        tokenA?.refreshToken == tokenB?.refreshToken &&
+        tokenA?.platformManaged == tokenB?.platformManaged;
   }
 
   /// 删除一份增量备份，并清理不再被引用的媒体包。

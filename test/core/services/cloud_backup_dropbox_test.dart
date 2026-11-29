@@ -436,6 +436,23 @@ void main() {
       );
       expect(apiArg(request)['path'], path);
     });
+
+    test('fetchAccount reads account_id and display email', () async {
+      server.json(
+        'POST',
+        '/api/2/users/get_current_account',
+        (_) => {
+          'account_id': 'dbid:AAH4f99T0taONIb',
+          'email': 'me@dropbox.com',
+          'name': {'display_name': 'Me'},
+        },
+      );
+
+      final account = await provider.fetchAccount(http, session());
+
+      expect(account?.id, 'dbid:AAH4f99T0taONIb');
+      expect(account?.displayName, 'me@dropbox.com');
+    });
   });
 
   group('token refresh', () {

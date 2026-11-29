@@ -78,8 +78,14 @@ class CloudBackupTarget {
   final CloudBackupOptions options;
 
   /// 只比较决定远端目录的配置。凭据轮换应继续使用原来的增量状态。
-  bool sameDestinationAs(CloudBackupTarget other) =>
-      kind == other.kind && _destination == other._destination;
+  ///
+  /// 授权类网盘比较服务商提供的稳定账号 ID（不是展示名）；任一方缺失账号 ID
+  /// 时无法确认是否仍指向同一账号，按目的地已改变处理。
+  bool sameDestinationAs(CloudBackupTarget other) {
+    if (kind != other.kind) return false;
+    final destination = _destination;
+    return destination != null && destination == other._destination;
+  }
 
   Object? get _destination {
     switch (kind) {
@@ -102,7 +108,7 @@ class CloudBackupTarget {
         }
         return (endpoint, s3.bucket.trim(), s3.normalizedPrefix, s3.pathStyle);
       default:
-        return CloudDriveCredentials.accountOf(config);
+        return CloudDriveCredentials.accountIdOf(config);
     }
   }
 

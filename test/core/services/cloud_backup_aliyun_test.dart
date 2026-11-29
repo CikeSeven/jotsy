@@ -487,6 +487,38 @@ void main() {
         expect(api('user/getDriveInfo'), hasLength(1));
       },
     );
+
+    test(
+      'fetchAccount reads stable user id, folder scope and falls back to getDriveInfo',
+      () async {
+        server.json(
+          'GET',
+          '/oauth/users/info',
+          (_) => {'id': 'u1', 'name': '旧昵称'},
+        );
+
+        final rootAccount = await provider().fetchAccount(http, session());
+        expect(rootAccount?.id, 'u1');
+        expect(rootAccount?.displayName, '旧昵称');
+
+        // 文件夹级授权时把授权文件夹编入稳定标识，换目录也能识别。
+        aliyun.grantedFolderId = 'folder-a';
+        final folderAccount = await provider().fetchAccount(http, session());
+        expect(folderAccount?.id, 'u1:folder-a');
+        expect(folderAccount?.displayName, '旧昵称');
+
+        // oauth/users/info 失败时仍能从 getDriveInfo 取到稳定的 user_id。
+        server.json(
+          'GET',
+          '/oauth/users/info',
+          (_) => {'code': 'InternalError'},
+          status: 500,
+        );
+        final fallback = await provider().fetchAccount(http, session());
+        expect(fallback?.id, 'u1:folder-a');
+        expect(fallback?.displayName, isNull);
+      },
+    );
   });
 
   group('token refresh', () {

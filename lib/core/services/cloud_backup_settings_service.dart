@@ -31,6 +31,7 @@ class CloudBackupSettingsService {
 
   final SharedPreferences _prefs;
   final ValueNotifier<List<CloudBackupTarget>> targetsNotifier;
+  final Map<String, int> _destinationVersions = <String, int>{};
   List<CloudBackupTarget> _targets;
   bool _disposed = false;
   Future<void> _pending = Future<void>.value();
@@ -54,6 +55,10 @@ class CloudBackupSettingsService {
     return null;
   }
 
+  /// 该位置在当前进程内更换目的地或被移除的次数；仅经 [updateConfig] 刷新
+  /// 令牌时不变，供恢复流程核对旧版无账号 ID 的 OAuth 位置是否被重新授权。
+  int destinationVersionOf(String id) => _destinationVersions[id] ?? 0;
+
   /// 新增或按 id 替换一个备份位置，保持原有顺序。
   ///
   /// 以已保存的选项为准，页面副本可能早于最近一次自动备份。
@@ -62,19 +67,25 @@ class CloudBackupSettingsService {
     return _serialized(() async {
       final next = <CloudBackupTarget>[];
       var replaced = false;
+      var destinationChanged = false;
       for (final existing in targets) {
         if (existing.id == target.id) {
-          final options = existing.sameDestinationAs(target)
+          final sameDestination = existing.sameDestinationAs(target);
+          final options = sameDestination
               ? existing.options
               : existing.options.withoutChain().copyWith(autoBackup: false);
           next.add(target.copyWith(options: options));
           replaced = true;
+          destinationChanged = !sameDestination;
         } else {
           next.add(existing);
         }
       }
       if (!replaced) next.add(target);
       await _write(next);
+      if (destinationChanged) {
+        _destinationVersions[target.id] = destinationVersionOf(target.id) + 1;
+      }
     });
   }
 
@@ -117,6 +128,7 @@ class CloudBackupSettingsService {
         for (final target in targets)
           if (target.id != id) target,
       ]);
+      _destinationVersions[id] = destinationVersionOf(id) + 1;
     });
   }
 

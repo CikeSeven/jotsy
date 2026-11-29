@@ -30,6 +30,18 @@ class IncrementalUpload {
   final DateTime Function() clock;
   final String Function() randomId;
 
+  /// ISO-8601 UTC 最长表示（含微秒，27 字符），用于上传前估算索引大小上限。
+  static final DateTime _maxIsoTimestamp = DateTime.utc(
+    2026,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+  );
+
   Future<IncrementalUploadResult> run({
     required Map<String, String> known,
     required Map<String, DateTime> pendingTimes,
@@ -39,32 +51,35 @@ class IncrementalUpload {
     CloudIncrementalPhaseCallback? onPhase,
     CloudBackupProgress? onProgress,
   }) async {
-    final createdAt = clock();
-    final stem = incrementalSnapshotStem(createdAt, chain, randomId());
-    final snapFile = _file('$stem$snapshotExtension');
+    final snapFile = _file('snapshot.tmp');
     await BackupArchiveIO.encodeEntries(
       [(incrementalSnapshotEntryName, scan.payloadFile.path)],
       outputZipPath: snapFile.path,
       password: password,
     );
     final snapshotSize = await snapFile.length();
-    final indexFile = _file('$stem$indexExtension');
+    final indexFile = _file('index.tmp');
     final packs = [
       for (final (number, group) in groupIncrementalPackItems(items).indexed)
-        (
-          name: incrementalPackName(createdAt, chain, randomId()),
-          file: _file('pack_$number.tmp'),
-          items: group,
-        ),
+        (file: _file('pack_$number.tmp'), items: group),
     ];
     final locations = {...known};
-    for (final pack in packs) {
-      for (final item in pack.items) {
-        locations[item.sha256] = pack.name;
-      }
-    }
+    final uncommittedTimes = <String, DateTime>{...pendingTimes};
+    final budgetLocations = {
+      ...known,
+      for (final (number, pack) in packs.indexed)
+        for (final item in pack.items)
+          item.sha256: incrementalPackName(
+            _maxIsoTimestamp,
+            chain,
+            number.toRadixString(16).padLeft(16, '0'),
+          ),
+    };
 
-    Future<IncrementalIndex> writeIndex() async {
+    Future<IncrementalIndex> writeIndex(
+      DateTime createdAt,
+      Map<String, String> packLocations,
+    ) async {
       final index = IncrementalIndex(
         chain: chain,
         createdAt: createdAt,
@@ -74,7 +89,7 @@ class IncrementalUpload {
         media: scan.media,
         packs: {
           for (final ref in scan.media.values)
-            ref.sha256: locations[ref.sha256]!,
+            ref.sha256: packLocations[ref.sha256]!,
         },
       );
       final json = _file(incrementalIndexEntryName);
@@ -87,7 +102,8 @@ class IncrementalUpload {
       return index;
     }
 
-    var index = await writeIndex();
+    // 索引用 STORE 且新版包名定长，按最长 UTC 时间戳提前量出索引大小上限。
+    await writeIndex(_maxIsoTimestamp, budgetLocations);
     final indexSize = await indexFile.length();
     var total = snapshotSize + indexSize;
     final mediaBytes = items.fold<int>(0, (sum, item) => sum + item.size);
@@ -111,12 +127,14 @@ class IncrementalUpload {
 
     onPhase?.call(CloudIncrementalPhase.uploading);
     var uploaded = 0;
-    Future<String> upload(
+    Future<(CloudBackupEntry, DateTime)> upload(
       File file,
-      String Function(int) nameForAttempt,
+      String Function(int attempt, DateTime now) nameForAttempt,
     ) async {
+      late DateTime startedAt;
       final entry = await withCloudRetry((attempt) async {
-        final name = nameForAttempt(attempt);
+        startedAt = clock();
+        final name = nameForAttempt(attempt, startedAt);
         final entry = await io.remote.upload(
           file: file,
           fileName: name,
@@ -129,10 +147,19 @@ class IncrementalUpload {
       }, sleep: io.sleep);
       uploaded += await file.length();
       onProgress?.call(uploaded, total);
-      return entry.fileName;
+      return (entry, startedAt);
     }
 
-    var indexChanged = false;
+    void ensureFresh(DateTime now, Iterable<String> names) {
+      for (final name in names) {
+        final writtenAt = uncommittedTimes[name];
+        if (writtenAt != null &&
+            now.difference(writtenAt) >= incrementalPruneGrace) {
+          throw CloudBackupException(CloudBackupFailure.notFound, name);
+        }
+      }
+    }
+
     for (final pack in packs) {
       if (limit == null) {
         await writeIncrementalPack(
@@ -141,39 +168,41 @@ class IncrementalUpload {
           password: password,
         );
       }
-      final name = await upload(
+      final (entry, startedAt) = await upload(
         pack.file,
-        (attempt) => attempt == 0
-            ? pack.name
-            : incrementalPackName(clock(), chain, randomId()),
+        (_, now) => incrementalPackName(now, chain, randomId()),
       );
       await pack.file.delete();
+      final name = entry.fileName;
       final hashes = [for (final item in pack.items) item.sha256];
       await recordPack(name, hashes);
-      if (name != pack.name) {
-        indexChanged = true;
-        for (final hash in hashes) {
-          locations[hash] = name;
-        }
+      uncommittedTimes[name] = startedAt;
+      for (final hash in hashes) {
+        locations[hash] = name;
       }
     }
-    if (indexChanged) {
-      // 重试文件名的长度固定，索引用 STORE 保存，重写后上传预算不变。
-      index = await writeIndex();
-    }
-    await upload(snapFile, (_) => '$stem$snapshotExtension');
-    final indexName = await upload(indexFile, (_) {
-      final now = clock();
-      for (final name in index.packNames) {
-        final writtenAt = pendingTimes[name];
-        if (writtenAt != null &&
-            now.difference(writtenAt) >= incrementalPruneGrace) {
-          throw CloudBackupException(CloudBackupFailure.notFound, name);
-        }
-      }
+
+    final referencedPacks = {
+      for (final ref in scan.media.values) locations[ref.sha256]!,
+    };
+    late String stem;
+    final (snapEntry, snapStartedAt) = await upload(snapFile, (_, now) {
+      ensureFresh(now, referencedPacks);
+      stem = incrementalSnapshotStem(now, chain, randomId());
+      return '$stem$snapshotExtension';
+    });
+    uncommittedTimes[snapEntry.fileName] = snapStartedAt;
+
+    final index = await writeIndex(snapStartedAt, locations);
+    final (indexEntry, _) = await upload(indexFile, (_, now) {
+      ensureFresh(now, [...index.packNames, snapEntry.fileName]);
       return '$stem$indexExtension';
     });
-    return IncrementalUploadResult.committed(uploaded, indexName, index);
+    return IncrementalUploadResult.committed(
+      uploaded,
+      indexEntry.fileName,
+      index,
+    );
   }
 
   File _file(String name) => File(p.join(io.scratch.path, name));

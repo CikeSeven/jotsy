@@ -11,10 +11,14 @@ import 'package:node_diary/core/services/cloud_backup_target.dart';
 /// 每次都拿到同一个实例（close 不清空内容）。
 class MemoryCloudRemote implements CloudBackupRemote {
   final Map<String, List<int>> files = <String, List<int>>{};
+  final Map<String, DateTime> updatedTimes = <String, DateTime>{};
   final List<String> uploads = <String>[];
   final List<String> downloads = <String>[];
   final List<String> deletes = <String>[];
   int listCalls = 0;
+
+  /// 每次列出远端文件前调用，可模拟另一台设备并发提交。
+  void Function(int call)? beforeListFiles;
 
   /// 每次上传前调用，抛错即这次上传失败（文件不落地）。
   void Function(String fileName)? beforeUpload;
@@ -33,6 +37,7 @@ class MemoryCloudRemote implements CloudBackupRemote {
   @override
   Future<List<CloudBackupEntry>> listFiles() async {
     listCalls++;
+    beforeListFiles?.call(listCalls);
     return [
       for (final entry in files.entries)
         CloudBackupEntry(
@@ -40,6 +45,7 @@ class MemoryCloudRemote implements CloudBackupRemote {
           remoteId: entry.key,
           size: entry.value.length,
           createdAt: cloudBackupCreatedAtFromFileName(entry.key),
+          updatedAt: updatedTimes[entry.key],
         ),
     ];
   }
@@ -119,7 +125,7 @@ class MemoryCloudDrive implements CloudDriveProvider {
   ) async => token;
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async => null;

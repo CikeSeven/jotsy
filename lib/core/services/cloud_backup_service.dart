@@ -279,7 +279,7 @@ class CloudBackupService {
         token: token,
         refresh: (current) => provider.refresh(http, current),
       );
-      String? account;
+      CloudDriveAccount? account;
       try {
         account = await provider.fetchAccount(http, session);
       } on CloudBackupException {
@@ -287,11 +287,22 @@ class CloudBackupService {
       }
       final remote = provider.createRemote(http, session);
       await remote.prepare();
+      final previousConfig = existing?.config ?? const <String, Object?>{};
+      final previousId = CloudDriveCredentials.accountIdOf(previousConfig);
+      final sameVerifiedAccount =
+          previousId != null &&
+          account?.id != null &&
+          previousId == account!.id;
       final config = CloudDriveCredentials(
         token: session.token,
+        // 仅在稳定账号 ID 确认是同一账号时才沿用旧展示名；无法确认身份时
+        // 不回填旧信息，也不继承旧链与自动备份状态。
         account:
-            account ??
-            CloudDriveCredentials.accountOf(existing?.config ?? const {}),
+            account?.displayName ??
+            (sameVerifiedAccount
+                ? CloudDriveCredentials.accountOf(previousConfig)
+                : null),
+        accountId: account?.id,
       ).toConfig();
       final target =
           existing?.copyWith(config: config) ??

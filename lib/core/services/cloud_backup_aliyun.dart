@@ -78,17 +78,58 @@ class AliyunDriveProvider extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
-    final response = await sendAuthorized(
-      session,
-      (auth) =>
-          http.send('GET', _apiBase.resolve('oauth/users/info'), headers: auth),
-    );
-    if (!response.isSuccess) return null;
-    return jsonString(response.jsonObject['name']);
+    String? userId;
+    String? displayName;
+    try {
+      final response = await sendAuthorized(
+        session,
+        (auth) => http.send(
+          'GET',
+          _apiBase.resolve('oauth/users/info'),
+          headers: auth,
+        ),
+      );
+      if (response.isSuccess) {
+        final json = response.jsonObject;
+        userId = jsonString(json['id']) ?? jsonString(json['user_id']);
+        displayName = jsonString(json['name']) ?? jsonString(json['nick_name']);
+      }
+    } on CloudBackupException {
+      // 降级从 getDriveInfo 读取账号标识。
+    }
+    String? folderId;
+    try {
+      final response = await sendAuthorized(
+        session,
+        (auth) => http.sendJson(
+          'POST',
+          _apiBase.resolve('adrive/v1.0/user/getDriveInfo'),
+          const {},
+          headers: auth,
+        ),
+      );
+      if (response.isSuccess) {
+        final json = response.jsonObject;
+        userId = jsonString(json['user_id']) ?? userId;
+        displayName ??=
+            jsonString(json['name']) ?? jsonString(json['nick_name']);
+        folderId = jsonString(json['folder_id']);
+      }
+    } on CloudBackupException {
+      // getDriveInfo 失败会在随后的 prepare() 暴露。
+    }
+    // 文件夹级授权下，同一账号重授权到不同文件夹也属于不同备份目的地。
+    final id = userId == null
+        ? null
+        : folderId == null
+        ? userId
+        : '$userId:$folderId';
+    if (id == null && displayName == null) return null;
+    return CloudDriveAccount(id: id, displayName: displayName);
   }
 
   @override

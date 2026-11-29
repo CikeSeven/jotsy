@@ -54,6 +54,8 @@ class IncrementalFileName {
 
   /// 旧文件名没有时区，以 UTC 解析仅用于显示与排序的后备值。
   final DateTime time;
+
+  /// 是否为新版 UTC 命名空间（旧客户端不解析该命名空间，不会回收其中的包）。
   final bool hasUtcTime;
 
   /// 快照与索引共用的主干（`jotsy_inc_<时间>_<链>`）；包为去掉扩展名的

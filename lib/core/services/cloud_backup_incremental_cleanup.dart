@@ -17,6 +17,7 @@ Future<void> pruneIncrementalQuietly({
   required int keep,
   required String? chain,
   required String? password,
+  String? protectStem,
 }) async {
   try {
     // 以刷新引用清单前的时间为准。扫描索引期间才到期的待提交包留到下轮，
@@ -24,7 +25,11 @@ Future<void> pruneIncrementalQuietly({
     final now = clock();
     final listing = IncrementalRemoteListing.of(await io.listFiles());
     final readable = <String, IncrementalIndex>{};
-    for (final snapshot in retainedIncrementalSnapshots(listing, keep)) {
+    for (final snapshot in retainedIncrementalSnapshots(
+      listing,
+      keep,
+      protectStem: protectStem,
+    )) {
       if (snapshot.chain != chain) continue;
       try {
         readable[snapshot.stem] = await io.readIndex(
@@ -40,6 +45,7 @@ Future<void> pruneIncrementalQuietly({
       keep: keep,
       retainedIndexes: readable,
       now: now,
+      protectStem: protectStem,
     );
     final deleted = <String>{};
     for (final entry in plan.deletions) {

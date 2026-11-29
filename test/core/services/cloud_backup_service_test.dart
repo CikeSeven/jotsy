@@ -39,22 +39,26 @@ void main() {
     await fixture.dispose();
   });
 
-  test('authorization saves a verified target with the account name', () async {
-    final session = service.beginAuthorization(CloudBackupKind.googleDrive);
-    session.close();
-    expect(session.method, isA<CloudCodePasteAuthorization>());
+  test(
+    'authorization saves a verified target with the account id and name',
+    () async {
+      final session = service.beginAuthorization(CloudBackupKind.googleDrive);
+      session.close();
+      expect(session.method, isA<CloudCodePasteAuthorization>());
 
-    final target = await service.completeAuthorization(
-      kind: CloudBackupKind.googleDrive,
-      token: const CloudOAuthToken(accessToken: 'a1', refreshToken: 'r1'),
-    );
+      final target = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'a1', refreshToken: 'r1'),
+      );
 
-    expect(drive.remote.prepared, isTrue);
-    expect(targets.targets.single.id, target.id);
-    final credentials = CloudDriveCredentials.fromConfig(target.config);
-    expect(credentials.account, 'me@example.com');
-    expect(credentials.token.refreshToken, 'r1');
-  });
+      expect(drive.remote.prepared, isTrue);
+      expect(targets.targets.single.id, target.id);
+      final credentials = CloudDriveCredentials.fromConfig(target.config);
+      expect(credentials.accountId, 'uid-1');
+      expect(credentials.account, 'me@example.com');
+      expect(credentials.token.refreshToken, 'r1');
+    },
+  );
 
   test(
     'authorization saves nothing when the backup folder is unusable',
@@ -73,30 +77,175 @@ void main() {
     },
   );
 
-  test('re-authorization keeps the id and the known account', () async {
+  Future<CloudBackupTarget> seedAuthorizedTarget({
+    String? accountId = 'uid-1',
+    String? account = 'me@example.com',
+  }) async {
     final existing = CloudBackupTarget.create(
       kind: CloudBackupKind.googleDrive,
-      config: const CloudDriveCredentials(
-        token: CloudOAuthToken(accessToken: 'old'),
-        account: 'kept@example.com',
+      config: CloudDriveCredentials(
+        token: const CloudOAuthToken(accessToken: 'old'),
+        account: account,
+        accountId: accountId,
       ).toConfig(),
     );
-    await targets.saveTarget(existing);
-    drive.account = null;
-
-    final target = await service.completeAuthorization(
-      kind: CloudBackupKind.googleDrive,
-      token: const CloudOAuthToken(accessToken: 'fresh'),
-      existing: existing,
+    await service.saveTarget(existing);
+    await targets.updateOptions(
+      existing.id,
+      (options) => options.withChain('01234567', '').copyWith(autoBackup: true),
     );
-
-    expect(target.id, existing.id);
-    final credentials = CloudDriveCredentials.fromConfig(
-      targets.targetById(existing.id)!.config,
+    final local = await service.localState();
+    await local.write(
+      existing.id,
+      const CloudBackupTargetState(
+        lastIndexName: 'old.idx',
+        lastFingerprint: 'old fingerprint',
+        pendingPacks: {
+          'old.pack': ['hash'],
+        },
+      ),
     );
-    expect(credentials.token.accessToken, 'fresh');
-    expect(credentials.account, 'kept@example.com');
-  });
+    return targets.targetById(existing.id)!;
+  }
+
+  test(
+    're-authorizing the same account id after renaming keeps chain and auto backup',
+    () async {
+      final existing = await seedAuthorizedTarget(
+        accountId: 'uid-1',
+        account: 'old-nickname',
+      );
+      drive.account = const CloudDriveAccount(
+        id: 'uid-1',
+        displayName: 'new-nickname',
+      );
+
+      final updated = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'fresh'),
+        existing: existing,
+      );
+
+      expect(updated.id, existing.id);
+      final credentials = CloudDriveCredentials.fromConfig(updated.config);
+      expect(credentials.token.accessToken, 'fresh');
+      expect(credentials.accountId, 'uid-1');
+      expect(credentials.account, 'new-nickname');
+      expect(updated.options.hasChain, isTrue);
+      expect(updated.options.autoBackup, isTrue);
+      expect(
+        (await service.readTargetState(existing.id)).lastIndexName,
+        'old.idx',
+      );
+
+      // 稳定 ID 确认是同一账号、仅展示名缺失时沿用旧展示名且不重置状态。
+      drive.account = const CloudDriveAccount(id: 'uid-1');
+      final withoutName = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'fresh-2'),
+        existing: updated,
+      );
+      expect(
+        CloudDriveCredentials.fromConfig(withoutName.config).account,
+        'new-nickname',
+      );
+      expect(withoutName.options.autoBackup, isTrue);
+    },
+  );
+
+  test(
+    're-authorizing a different account with the same display name clears state',
+    () async {
+      final existing = await seedAuthorizedTarget(
+        accountId: 'uid-1',
+        account: 'same-name',
+      );
+      drive.account = const CloudDriveAccount(
+        id: 'uid-2',
+        displayName: 'same-name',
+      );
+
+      final updated = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'fresh'),
+        existing: existing,
+      );
+
+      expect(updated.id, existing.id);
+      final credentials = CloudDriveCredentials.fromConfig(updated.config);
+      expect(credentials.accountId, 'uid-2');
+      expect(credentials.account, 'same-name');
+      expect(updated.options.hasChain, isFalse);
+      expect(updated.options.autoBackup, isFalse);
+      final reset = await service.readTargetState(existing.id);
+      expect(reset.lastIndexName, isNull);
+      expect(reset.lastFingerprint, isNull);
+      expect(reset.pendingPacks, isEmpty);
+    },
+  );
+
+  test(
+    're-authorization clears auto backup and does not backfill name when identity is unknown',
+    () async {
+      final existing = await seedAuthorizedTarget(
+        accountId: 'uid-1',
+        account: 'kept@example.com',
+      );
+      drive.account = null;
+
+      final updated = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'fresh'),
+        existing: existing,
+      );
+
+      expect(updated.id, existing.id);
+      final credentials = CloudDriveCredentials.fromConfig(
+        targets.targetById(existing.id)!.config,
+      );
+      expect(credentials.token.accessToken, 'fresh');
+      expect(credentials.accountId, isNull);
+      expect(credentials.account, isNull);
+      expect(updated.options.hasChain, isFalse);
+      expect(updated.options.autoBackup, isFalse);
+      expect(
+        (await service.readTargetState(existing.id)).lastIndexName,
+        isNull,
+      );
+    },
+  );
+
+  test(
+    're-authorizing a legacy target without stored account id clears auto backup',
+    () async {
+      final existing = await seedAuthorizedTarget(
+        accountId: null,
+        account: 'me@example.com',
+      );
+      drive.account = const CloudDriveAccount(
+        id: 'uid-1',
+        displayName: 'me@example.com',
+      );
+
+      final updated = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'fresh'),
+        existing: existing,
+      );
+
+      expect(updated.id, existing.id);
+      expect(
+        CloudDriveCredentials.fromConfig(updated.config).accountId,
+        'uid-1',
+      );
+      expect(updated.options.hasChain, isFalse);
+      expect(updated.options.autoBackup, isFalse);
+      expect(
+        (await service.readTargetState(existing.id)).lastIndexName,
+        isNull,
+      );
+    },
+  );
 
   test('a refreshed token is persisted to the target', () async {
     final target = CloudBackupTarget.create(
@@ -266,7 +415,10 @@ void main() {
 
 class _FakeDrive extends CloudDriveProvider {
   bool available = true;
-  String? account = 'me@example.com';
+  CloudDriveAccount? account = const CloudDriveAccount(
+    id: 'uid-1',
+    displayName: 'me@example.com',
+  );
   int refreshes = 0;
   final _FakeRemote remote = _FakeRemote();
 
@@ -297,15 +449,15 @@ class _FakeDrive extends CloudDriveProvider {
   }
 
   @override
-  Future<String?> fetchAccount(
+  Future<CloudDriveAccount?> fetchAccount(
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
-    final name = account;
-    if (name == null) {
+    final info = account;
+    if (info == null) {
       throw const CloudBackupException(CloudBackupFailure.network);
     }
-    return name;
+    return info;
   }
 
   @override

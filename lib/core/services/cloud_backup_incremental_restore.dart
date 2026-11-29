@@ -57,6 +57,7 @@ class CloudIncrementalRestore {
     required IncrementalSnapshotRef snapshot,
     required String? password,
     CloudBackupProgress? onProgress,
+    int? destinationVersion,
   }) async {
     final snap = snapshot.snapshot;
     if (snap == null) {
@@ -78,6 +79,7 @@ class CloudIncrementalRestore {
         payloadJson: payloadJson,
         payload: payload,
         password: password,
+        destinationVersion: destinationVersion,
         scratch: scratch,
       );
     } catch (_) {
@@ -248,6 +250,7 @@ class IncrementalSnapshotOpened {
     required this.payloadJson,
     required this.payload,
     required this.password,
+    required this.destinationVersion,
     required this._scratch,
   });
 
@@ -256,6 +259,7 @@ class IncrementalSnapshotOpened {
   final String payloadJson;
   final BackupPayload payload;
   final String? password;
+  final int? destinationVersion;
   final Directory _scratch;
 
   Future<void> dispose() async {

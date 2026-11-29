@@ -791,4 +791,454 @@ void main() {
       expect(remote.uploads, hasLength(before));
     },
   );
+
+  test(
+    'manual backup creates a new snapshot instead of pruning its only restore point',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final snapA = await latestSnapshot(service);
+      final packA = remote.namesEndingWith('.pack').single;
+      const chainB = 'bbbbbbbb';
+      for (var i = 1; i <= 10; i++) {
+        final stemB = incrementalSnapshotStem(
+          now.add(Duration(minutes: i)),
+          chainB,
+          i.toRadixString(16).padLeft(16, '0'),
+        );
+        remote.files['$stemB.idx'] = const [1];
+        remote.files['$stemB.snap'] = const [1];
+      }
+      await targets.updateOptions(
+        target.id,
+        (options) => options.copyWith(keepSnapshots: 10),
+      );
+      now = now.add(const Duration(minutes: 20));
+      final uploadsBefore = remote.uploads.length;
+
+      final result = await service.backupIncremental(target);
+
+      expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+      // 复用了链 A 已有的新版包，没有重传媒体，只补了新快照与索引。
+      expect(
+        remote.uploads
+            .sublist(uploadsBefore)
+            .where((name) => name.endsWith('.pack')),
+        isEmpty,
+      );
+      final listing = (await service.listBackups(target)).incremental;
+      expect(listing.snapshots, hasLength(10));
+      final newestA = listing.latestOf(snapA.chain);
+      expect(newestA, isNotNull);
+      expect(newestA!.stem, isNot(snapA.stem));
+      expect(remote.files, contains(packA));
+
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        newestA,
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      expect(opened.index.packNames, {packA});
+    },
+  );
+
+  test(
+    'unchanged manual backup protects its confirmed snapshot from a concurrent push-out',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final snapA = await latestSnapshot(service);
+      final packA = remote.namesEndingWith('.pack').single;
+      const chainB = 'bbbbbbbb';
+      for (var i = 1; i <= 9; i++) {
+        final stemB = incrementalSnapshotStem(
+          now.add(Duration(minutes: i)),
+          chainB,
+          i.toRadixString(16).padLeft(16, '0'),
+        );
+        remote.files['$stemB.idx'] = const [1];
+        remote.files['$stemB.snap'] = const [1];
+      }
+      await targets.updateOptions(
+        target.id,
+        (options) => options.copyWith(keepSnapshots: 10),
+      );
+      final listBefore = remote.listCalls;
+      remote.beforeListFiles = (call) {
+        if (call == listBefore + 2) {
+          // 清理刷新清单时另一条链并发写入第 10 份更新的快照。
+          final stemB10 = incrementalSnapshotStem(
+            now.add(const Duration(minutes: 10)),
+            chainB,
+            '000000000000000a',
+          );
+          remote.files['$stemB10.idx'] = const [1];
+          remote.files['$stemB10.snap'] = const [1];
+        }
+      };
+
+      final result = await service.backupIncremental(target);
+
+      expect(result.outcome, CloudIncrementalBackupOutcome.unchanged);
+      expect(remote.files, contains(snapA.index.fileName));
+      expect(remote.files, contains(snapA.snapshot!.fileName));
+      expect(remote.files, contains(packA));
+    },
+  );
+
+  test(
+    'migrating from legacy packs moves media into the new namespace so old clients cannot delete it',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final initial = await latestSnapshot(service);
+      final newPackName = remote.namesEndingWith('.pack').single;
+      final openedInitial = await service.openIncrementalSnapshot(
+        target,
+        initial,
+        password: null,
+      );
+      final initialIndex = openedInitial.index;
+      await openedInitial.dispose();
+
+      // 把远端改写成旧版客户端留下的旧格式快照、索引与媒体包。
+      final legacyPack =
+          'jotsy_pack_${initial.chain}_20261101100000_01234567.pack';
+      final legacyStem = 'jotsy_inc_20261101_100000_${initial.chain}';
+      final legacyIndex = IncrementalIndex(
+        chain: initialIndex.chain,
+        createdAt: initialIndex.createdAt,
+        encrypted: false,
+        payloadSha256: initialIndex.payloadSha256,
+        snapshotSize: initialIndex.snapshotSize,
+        media: initialIndex.media,
+        packs: {for (final hash in initialIndex.packs.keys) hash: legacyPack},
+      );
+      final legacyIndexJson = File(
+        p.join(fixture.temporary.path, incrementalIndexEntryName),
+      )..writeAsStringSync(legacyIndex.encode(), flush: true);
+      final legacyIndexZip = File(
+        p.join(fixture.temporary.path, '$legacyStem.idx'),
+      );
+      await BackupArchiveIO.encodeEntries([
+        (incrementalIndexEntryName, legacyIndexJson.path),
+      ], outputZipPath: legacyIndexZip.path);
+
+      final packBytes = remote.files[newPackName]!;
+      final snapBytes = remote.files[initial.snapshot!.fileName]!;
+      remote.files
+        ..clear()
+        ..[legacyPack] = packBytes
+        ..['$legacyStem.snap'] = snapBytes
+        ..['$legacyStem.idx'] = await legacyIndexZip.readAsBytes();
+      final legacyTime = now.subtract(const Duration(days: 2));
+      remote.updatedTimes
+        ..[legacyPack] = legacyTime
+        ..['$legacyStem.snap'] = legacyTime
+        ..['$legacyStem.idx'] = legacyTime;
+
+      // 仅改正文、不新增媒体：新版提交不得继续依赖旧格式媒体包。
+      await fixture.database.createDiary(
+        title: 'after upgrade',
+        contentDocJson: '[]',
+        contentText: '',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(hours: 1));
+      final result = await service.backupIncremental(target);
+      expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+
+      final latest = await latestSnapshot(service);
+      expect(latest.usesCurrentFormat, isTrue);
+      final openedLatest = await service.openIncrementalSnapshot(
+        target,
+        latest,
+        password: null,
+      );
+      addTearDown(openedLatest.dispose);
+      expect(openedLatest.index.packNames, isNot(contains(legacyPack)));
+      for (final packName in openedLatest.index.packNames) {
+        expect(IncrementalFileName.parse(packName)?.hasUtcTime, isTrue);
+      }
+
+      // 模拟旧客户端删除最后一份旧快照并回收旧格式媒体包。
+      remote.files
+        ..remove('$legacyStem.idx')
+        ..remove('$legacyStem.snap')
+        ..remove(legacyPack);
+
+      // 全部设备升级后，新版快照依然可以完整恢复。
+      final expectedMedia = {
+        for (final entry in fixture.originalMedia.entries)
+          p.relative(entry.key, from: fixture.documents.path): entry.value,
+      };
+      fixture.documents = await Directory(
+        p.join(fixture.root.path, 'after_old_client_prune'),
+      ).create();
+      final freshService = newService();
+      await freshService.restoreIncremental(
+        target,
+        openedLatest,
+        mode: BackupImportMode.replaceAll,
+      );
+      for (final MapEntry(key: relative, value: bytes)
+          in expectedMedia.entries) {
+        expect(
+          await File(p.join(fixture.documents.path, relative)).readAsBytes(),
+          bytes,
+          reason: relative,
+        );
+      }
+    },
+  );
+
+  test(
+    'interleaved old-client commits still reuse the latest new-namespace packs',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final newSnap = await latestSnapshot(service);
+      final newPack = remote.namesEndingWith('.pack').single;
+      final openedNew = await service.openIncrementalSnapshot(
+        target,
+        newSnap,
+        password: null,
+      );
+      final newIndex = openedNew.index;
+      await openedNew.dispose();
+
+      // 模拟旧客户端在之后写入一份更新的旧格式快照（引用旧格式包）。
+      final legacyPack =
+          'jotsy_pack_${newSnap.chain}_20261103110000_abcdef01.pack';
+      final legacyStem = 'jotsy_inc_20261103_110000_${newSnap.chain}';
+      final legacyIndex = IncrementalIndex(
+        chain: newIndex.chain,
+        createdAt: newIndex.createdAt,
+        encrypted: false,
+        payloadSha256: newIndex.payloadSha256,
+        snapshotSize: newIndex.snapshotSize,
+        media: newIndex.media,
+        packs: {for (final hash in newIndex.packs.keys) hash: legacyPack},
+      );
+      final legacyIndexJson = File(
+        p.join(
+          fixture.temporary.path,
+          'interleaved_$incrementalIndexEntryName',
+        ),
+      )..writeAsStringSync(legacyIndex.encode(), flush: true);
+      final legacyIndexZip = File(
+        p.join(fixture.temporary.path, 'interleaved_$legacyStem.idx'),
+      );
+      await BackupArchiveIO.encodeEntries([
+        (incrementalIndexEntryName, legacyIndexJson.path),
+      ], outputZipPath: legacyIndexZip.path);
+      final legacyTime = now.add(const Duration(minutes: 30));
+      remote.files[legacyPack] = remote.files[newPack]!;
+      remote.files['$legacyStem.snap'] =
+          remote.files[newSnap.snapshot!.fileName]!;
+      remote.files['$legacyStem.idx'] = await legacyIndexZip.readAsBytes();
+      remote.updatedTimes[legacyPack] = legacyTime;
+      remote.updatedTimes['$legacyStem.snap'] = legacyTime;
+      remote.updatedTimes['$legacyStem.idx'] = legacyTime;
+
+      await fixture.database.createDiary(
+        title: 'next new commit',
+        contentDocJson: '[]',
+        contentText: '',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(hours: 1));
+      final uploadsBefore = remote.uploads.length;
+
+      final result = await service.backupIncremental(target);
+
+      expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+      expect(
+        remote.uploads
+            .sublist(uploadsBefore)
+            .where((name) => name.endsWith('.pack')),
+        isEmpty,
+      );
+      final latest = await latestSnapshot(service);
+      final openedLatest = await service.openIncrementalSnapshot(
+        target,
+        latest,
+        password: null,
+      );
+      addTearDown(openedLatest.dispose);
+      expect(openedLatest.index.packNames, {newPack});
+    },
+  );
+
+  test('resuming after upgrade does not reuse a legacy pending pack', () async {
+    final service = newService();
+    await service.backupIncremental(target, resolveChain: newChain());
+    final initial = await latestSnapshot(service);
+    final opened = await service.openIncrementalSnapshot(
+      target,
+      initial,
+      password: null,
+    );
+    final hashes = opened.index.packs.keys.toList();
+    await opened.dispose();
+
+    // 模拟旧客户端上传了一半的旧格式续传包，尚未提交任何索引。
+    final legacyPack =
+        'jotsy_pack_${initial.chain}_20261103100000_01234567.pack';
+    final packBytes = remote.files[remote.namesEndingWith('.pack').single]!;
+    remote.files
+      ..clear()
+      ..[legacyPack] = packBytes;
+    remote.updatedTimes[legacyPack] = now;
+    final local = await service.localState();
+    await local.write(
+      target.id,
+      CloudBackupTargetState(pendingPacks: {legacyPack: hashes}),
+    );
+
+    final result = await service.backupIncremental(target);
+
+    expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+    final latest = await latestSnapshot(service);
+    final openedLatest = await service.openIncrementalSnapshot(
+      target,
+      latest,
+      password: null,
+    );
+    addTearDown(openedLatest.dispose);
+    expect(openedLatest.index.packNames, isNot(contains(legacyPack)));
+    for (final packName in openedLatest.index.packNames) {
+      expect(IncrementalFileName.parse(packName)?.hasUtcTime, isTrue);
+    }
+  });
+
+  test(
+    'upload timestamps are stamped when each file actually uploads',
+    () async {
+      final service = newService();
+      final sleepUntil = now.add(const Duration(hours: 25));
+
+      final result = await service.backupIncremental(
+        target,
+        resolveChain: newChain(),
+        onPhase: (phase) {
+          // 模拟打包后、开始上传前设备休眠 25 小时。
+          if (phase == CloudIncrementalPhase.uploading) {
+            now = sleepUntil;
+          }
+        },
+      );
+
+      expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+      final pack = IncrementalFileName.parse(
+        remote.namesEndingWith('.pack').single,
+      )!;
+      final snap = IncrementalFileName.parse(
+        remote.namesEndingWith('.snap').single,
+      )!;
+      final idx = IncrementalFileName.parse(
+        remote.namesEndingWith('.idx').single,
+      )!;
+      expect(pack.time, sleepUntil.toUtc());
+      expect(snap.time, sleepUntil.toUtc());
+      expect(idx.time, sleepUntil.toUtc());
+    },
+  );
+
+  test(
+    'aborts commit when a pack uploaded in the same run passes the grace period',
+    () async {
+      final service = newService();
+      remote.beforeUpload = (name) {
+        if (name.endsWith('.pack')) {
+          // 上传完这个包后推进 24 小时，模拟大备份跨天。
+          now = now.add(incrementalPruneGrace);
+        }
+      };
+
+      await expectLater(
+        service.backupIncremental(target, resolveChain: newChain()),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (error) => error.failure,
+            'failure',
+            CloudBackupFailure.notFound,
+          ),
+        ),
+      );
+      expect(remote.namesEndingWith('.pack'), hasLength(1));
+      expect(remote.namesEndingWith('.snap'), isEmpty);
+      expect(remote.namesEndingWith('.idx'), isEmpty);
+    },
+  );
+
+  test(
+    'aborts commit when the uploaded snapshot passes the grace period before index upload',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      await fixture.database.createDiary(
+        title: 'slow snap to idx',
+        contentDocJson: '[]',
+        contentText: '',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(minutes: 1));
+      remote.beforeUpload = (name) {
+        if (name.endsWith('.snap')) {
+          now = now.add(incrementalPruneGrace);
+        }
+      };
+
+      await expectLater(
+        service.backupIncremental(target),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (error) => error.failure,
+            'failure',
+            CloudBackupFailure.notFound,
+          ),
+        ),
+      );
+      expect(remote.namesEndingWith('.idx'), hasLength(1));
+      expect(remote.namesEndingWith('.snap'), hasLength(2));
+    },
+  );
+
+  test(
+    'restore rejects an unverified OAuth target that was re-authorized during preview',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        await latestSnapshot(service),
+        password: null,
+      );
+      addTearDown(opened.dispose);
+
+      // 模拟预检期间重新授权，且 fetchAccount 失败导致仍无稳定账号 ID。
+      await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'different-account'),
+        existing: target,
+      );
+
+      await expectLater(
+        service.restoreIncremental(
+          target,
+          opened,
+          mode: BackupImportMode.replaceAll,
+        ),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (error) => error.failure,
+            'failure',
+            CloudBackupFailure.notFound,
+          ),
+        ),
+      );
+    },
+  );
 }

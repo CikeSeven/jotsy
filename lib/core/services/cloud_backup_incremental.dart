@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../database/app_database.dart';
 import 'cloud_backup_incremental_cleanup.dart';
+import 'cloud_backup_incremental_format.dart';
 import 'cloud_backup_incremental_models.dart';
 import 'cloud_backup_incremental_io.dart';
 import 'cloud_backup_incremental_packs.dart';
@@ -138,7 +139,7 @@ class CloudIncrementalBackup {
       final latestIndex = latest == null
           ? null
           : await io.readIndex(latest.index, password: zipPassword);
-      Future<void> prune() async {
+      Future<void> prune({String? protectStem}) async {
         onPhase?.call(CloudIncrementalPhase.pruning);
         await pruneIncrementalQuietly(
           state: state,
@@ -148,35 +149,77 @@ class CloudIncrementalBackup {
           keep: options.keepSnapshots,
           chain: chain,
           password: zipPassword,
+          protectStem: protectStem,
         );
       }
 
+      final retainedStems = {
+        for (final item in retainedIncrementalSnapshots(
+          listing,
+          options.keepSnapshots,
+        ))
+          item.stem,
+      };
       final snapshot = latest?.snapshot;
       if (latestIndex != null &&
           snapshot != null &&
+          retainedStems.contains(latest!.stem) &&
           (snapshot.size == null ||
               snapshot.size == latestIndex.snapshotSize) &&
           latestIndex.fingerprint == scan.fingerprint &&
-          latestIndex.packNames.every(listing.packs.containsKey)) {
+          latestIndex.packNames.every((name) {
+            final pack = listing.packs[name];
+            return pack != null &&
+                (!latest.usesCurrentFormat || pack.name.hasUtcTime);
+          })) {
         await _remember(target, chain, password);
         await state.write(
           target.id,
           local.succeeded(
-            indexName: latest!.index.fileName,
+            indexName: latest.index.fileName,
             fingerprint: scan.fingerprint,
             at: clock(),
           ),
         );
-        if (!auto) await prune();
+        if (!auto) await prune(protectStem: latest.stem);
         return const CloudIncrementalBackupResult.unchanged();
       }
 
       // 网盘上已经有的内容：哈希 → 所在的包。
+      // 只复用新版命名空间的包：旧客户端看不到新版索引，若新提交依赖旧格式包，
+      // 旧客户端删掉最后一份引用它的旧快照后会把旧包当垃圾清理。
       final known = <String, String>{};
+      void rememberKnownPacks(IncrementalIndex index) {
+        for (final MapEntry(key: hash, value: pack) in index.packs.entries) {
+          final remotePack = listing.packs[pack];
+          if (remotePack != null &&
+              remotePack.name.hasUtcTime &&
+              !known.containsKey(hash)) {
+            known[hash] = pack;
+          }
+        }
+      }
+
       if (latestIndex != null) {
-        for (final MapEntry(key: hash, value: pack)
-            in latestIndex.packs.entries) {
-          if (listing.packs.containsKey(pack)) known[hash] = pack;
+        rememberKnownPacks(latestIndex);
+      }
+      if (latest != null && !latest.usesCurrentFormat) {
+        // 逐台升级期间若旧客户端刚提交了更新的旧快照，继续复用同链最近一份
+        // 保留的新版快照里的新格式包，避免交替备份时重复上传媒体。
+        for (final candidate in listing.snapshots) {
+          if (candidate.chain != chain ||
+              !candidate.usesCurrentFormat ||
+              !retainedStems.contains(candidate.stem)) {
+            continue;
+          }
+          try {
+            rememberKnownPacks(
+              await io.readIndex(candidate.index, password: zipPassword),
+            );
+          } on Object {
+            // 读不出时忽略，缺少的内容直接按本机文件重新打包上传。
+          }
+          break;
         }
       }
       final pendingTimes = <String, DateTime>{};
@@ -185,7 +228,9 @@ class CloudIncrementalBackup {
           in local.pendingPacks.entries) {
         final remotePack = listing.packs[pack];
         final writtenAt = remotePack?.writtenAt;
-        if (remotePack?.name.chain != chain ||
+        if (remotePack == null ||
+            !remotePack.name.hasUtcTime ||
+            remotePack.name.chain != chain ||
             writtenAt == null ||
             now.difference(writtenAt) >= incrementalPruneGrace) {
           continue;
@@ -238,7 +283,8 @@ class CloudIncrementalBackup {
         ),
       );
 
-      await prune();
+      final committedStem = IncrementalFileName.parse(indexName)?.stem;
+      await prune(protectStem: committedStem);
       return CloudIncrementalBackupResult.uploaded(result.bytes);
     } finally {
       await scan.dispose();

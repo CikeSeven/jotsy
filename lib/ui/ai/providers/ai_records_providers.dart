@@ -37,6 +37,26 @@ final aiMessagesProvider = StreamProvider.family<List<AiMessageRow>, String>((
   return ref.watch(appDatabaseProvider).watchAiMessages(conversationId);
 });
 
+/// 一次对话末尾窗口查询参数。
+typedef AiMessagesWindowQuery = ({String conversationId, int limit});
+
+/// 一次对话末尾若干条消息（按时间新 → 旧），超长对话页按需扩大窗口。
+final aiMessagesWindowProvider =
+    StreamProvider.family<AiMessageWindow, AiMessagesWindowQuery>((
+      Ref ref,
+      AiMessagesWindowQuery query,
+    ) {
+      return ref
+          .watch(appDatabaseProvider)
+          .watchAiMessagesTail(query.conversationId, limit: query.limit);
+    });
+
+/// 每段对话最近一条非空消息的单行摘要（历史抽屉用，自动销毁）。
+final aiConversationSnippetsProvider =
+    StreamProvider.autoDispose<Map<String, String>>((Ref ref) {
+      return ref.watch(appDatabaseProvider).watchAiConversationSnippets();
+    });
+
 /// 某篇日记的读后回应。
 final aiRepliesProvider = StreamProvider.family<List<AiResultRow>, String>((
   Ref ref,

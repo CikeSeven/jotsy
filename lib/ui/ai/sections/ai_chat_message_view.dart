@@ -1,41 +1,46 @@
-// 对话里的一条消息（DESIGN §5.29“消息”）。
+// 对话里的一条历史消息（重设计版，见设计稿 02 / 03 / 07 / 08 / 09#1 / 09#3）：
 //
-// - 问题：靠右的气泡（`primaryContainer`，20 圆角、右下角 6，最宽 520），
-//   可长按选字（`AppSelectionArea`）；最后一问左侧 12dp 铅笔“编辑并重发”。
-// - 回答：头部（24dp 人设头像 + 名称），分段（`AiAnswerSegmentsView`：思考
-//   过程折叠块、前往 / 改动 / 确认卡片、正文），然后是没有正常作答的说明、
-//   错误与重试、“参考了 N 篇日记”（点按展开为可点的日记胶囊），最后是
-//   一行：左边 14dp 图标按钮（复制、重新生成（只在最后一个回答）、“更多”
-//   菜单：另存为日记、删除），右边一行灰字（已停止 · 模型 · 思考强度 ·
-//   token，放不下时从末尾省略）。
-
-import 'dart:convert';
+// - 优先消费来自 [AiParsedMessageCache] 的预解析结果 [parsed]，避免滚动重入视口时
+//   重复执行 JSON 解码、引用解析、Markdown 解析与磁盘文件存在检查；
+// - 用户气泡：靠右 `primaryContainer`（圆角 22/22/22/8，最宽 min(78%, 520)），
+//   刚发出时以 [ExpressiveMotion.aiSendRise]（220ms `spatial`）上浮落位；
+// - AI 回答：
+//   - 头部：28dp `primaryContainer` 人设头像（实时等待时双层错峰呼吸环）+ 人设名 +
+//     时间 `HH:mm`（已停止时显示“已停止”胶囊）；
+//   - 分段：[AiAnswerSegmentsView]（过程折叠块 / 回执卡 / 前往卡 / 正文）；
+//   - 内联引用预览卡：点击正文 `[1]`/`[2]` 或底部引用卡原位展开 [AiCitationPreviewCard]；
+//   - 步数用完卡（[AiStepsExhaustedCard]）与错误卡（[AiChatErrorCard] + 换模型一键重试）；
+//   - 横向引用日记条（[AiCitationCardsStrip]，“参考了 N 篇日记” + 全部）；
+//   - 动作行：复制、重新生成、另存为日记图标按钮、更多菜单（另存为日记 / 删除）+
+//     右侧模型 / 思考 / token 灰字；
+//   - 末尾上下文追问胶囊（本地规则生成，不触发隐藏 AI 请求）。
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
-import '../../../core/services/ai/ai_models.dart';
+import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../app_surface/widgets/app_glass_field.dart';
 import '../../diaries/widgets/diary_comments/diary_comment_images.dart';
-import '../controllers/ai_chat_controller.dart';
-import '../controllers/ai_chat_links.dart';
-import '../models/ai_agent_steps.dart';
+import '../../widgets/desktop_horizontal_scroll.dart';
+import '../../widgets/expressive_entrance.dart';
+import '../../widgets/expressive_menu/expressive_menu.dart';
+import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../models/ai_built_ins.dart';
 import '../models/ai_tool_subject.dart';
 import '../viewmodels/ai_answer_segments.dart';
 import '../viewmodels/ai_labels.dart';
+import '../viewmodels/ai_parsed_message.dart';
 import '../viewmodels/ai_task_prompts.dart';
-import '../../widgets/expressive_entrance.dart';
-import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../widgets/ai_stream_reveal.dart';
-import '../../widgets/text_selection_menu/app_text_context_menu.dart';
-import '../widgets/ai_error_view.dart';
-import '../widgets/ai_view_state.dart';
 import 'chat/ai_answer_actions.dart';
 import 'chat/ai_answer_segments_view.dart';
-import 'chat/ai_subject_chips.dart';
+import 'chat/ai_chat_error_card.dart';
+import 'chat/ai_citation_cards_strip.dart';
+import 'chat/ai_citation_preview_card.dart';
 
 class AiChatMessageView extends StatelessWidget {
   const AiChatMessageView({
@@ -47,18 +52,26 @@ class AiChatMessageView extends StatelessWidget {
     required this.actions,
     required this.onCopy,
     required this.onSaveAsDiary,
+    this.parsed,
     this.onEdit,
     this.onRegenerate,
     this.onDelete,
+    this.onContinue,
+    this.alternateModel,
+    this.onRetryWithModel,
+    this.onFollowUp,
+    this.isLastAssistant = false,
     this.handoff,
     this.animateIn = false,
   });
 
-  /// 刚落库的最后一条回答：接着进行中那一项把正文放完（见
-  /// [AiRevealHandoff]）；其余回答为 null，直接显示全文。
+  /// 来自 [AiParsedMessageCache] 的预解析数据；直接实例化时可省略（回退即时解析）。
+  final AiParsedMessage? parsed;
+
+  /// 刚落库的最后一条回答：接着进行中那一项把正文放完（见 [AiRevealHandoff]）。
   final AiRevealHandoff? handoff;
 
-  /// 刚发出的问题：气泡淡入上移。
+  /// 刚发出的问题：气泡上浮入场（设计稿 09 #1）。
   final bool animateIn;
 
   final AiMessageRow message;
@@ -71,60 +84,249 @@ class AiChatMessageView extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onRegenerate;
   final VoidCallback? onDelete;
+  final VoidCallback? onContinue;
+  final AiResolvedModel? alternateModel;
+  final ValueChanged<AiResolvedModel>? onRetryWithModel;
+  final ValueChanged<String>? onFollowUp;
+  final bool isLastAssistant;
 
   @override
   Widget build(BuildContext context) {
+    final resolved =
+        parsed ??
+        AiParsedMessageCache(
+          maxEntries: 1,
+        ).resolve(message, showReasoning: showReasoning);
+
     if (message.role == AiMessageRole.user) {
-      final images = decodeAiMessageImages(message.images);
       final bubble = AiQuestionBubble(
         text: message.content,
         imageGroupId: message.messageId,
-        images: liveAiMessageImages(images),
-        removedImages: images.length - liveAiMessageImages(images).length,
+        images: resolved.liveImages,
+        removedImages: resolved.removedImages,
         onEdit: onEdit,
       );
-      return animateIn ? ExpressiveEntrance(child: bubble) : bubble;
+      if (!animateIn) return bubble;
+      return ExpressiveEntrance(
+        duration: ExpressiveMotion.aiSendRise,
+        offset: const Offset(0, 0.25),
+        child: bubble,
+      );
     }
-    final meta = _AnswerMeta.decode(message.meta);
-    final segments = buildAiAnswerSegments(
-      steps: AiAgentStepRecord.decodeList(message.steps),
-      reasoning: message.reasoning,
-      text: message.content,
-      showReasoning: showReasoning,
-      thinkingMs: meta.thinkingMs ?? 0,
+
+    return _AiAssistantMessageView(
+      parsed: resolved,
+      persona: persona,
+      showTokens: showTokens,
+      actions: actions,
+      onCopy: onCopy,
+      onSaveAsDiary: onSaveAsDiary,
+      onRegenerate: onRegenerate,
+      onDelete: onDelete,
+      onContinue: onContinue,
+      alternateModel: alternateModel,
+      onRetryWithModel: onRetryWithModel,
+      onFollowUp: onFollowUp,
+      isLastAssistant: isLastAssistant,
+      handoff: handoff,
     );
+  }
+}
+
+class _AiAssistantMessageView extends StatefulWidget {
+  const _AiAssistantMessageView({
+    required this.parsed,
+    required this.persona,
+    required this.showTokens,
+    required this.actions,
+    required this.onCopy,
+    required this.onSaveAsDiary,
+    required this.isLastAssistant,
+    this.onRegenerate,
+    this.onDelete,
+    this.onContinue,
+    this.alternateModel,
+    this.onRetryWithModel,
+    this.onFollowUp,
+    this.handoff,
+  });
+
+  final AiParsedMessage parsed;
+  final AiPersonaInfo persona;
+  final bool showTokens;
+  final AiAnswerActions actions;
+  final ValueChanged<String> onCopy;
+  final ValueChanged<String> onSaveAsDiary;
+  final VoidCallback? onRegenerate;
+  final VoidCallback? onDelete;
+  final VoidCallback? onContinue;
+  final AiResolvedModel? alternateModel;
+  final ValueChanged<AiResolvedModel>? onRetryWithModel;
+  final ValueChanged<String>? onFollowUp;
+  final bool isLastAssistant;
+  final AiRevealHandoff? handoff;
+
+  @override
+  State<_AiAssistantMessageView> createState() =>
+      _AiAssistantMessageViewState();
+}
+
+class _AiAssistantMessageViewState extends State<_AiAssistantMessageView> {
+  String? _activeCitationRef;
+
+  @override
+  void didUpdateWidget(_AiAssistantMessageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.parsed.row.messageId != widget.parsed.row.messageId) {
+      _activeCitationRef = null;
+    }
+  }
+
+  void _handleCitationTap(String ref) {
+    if (widget.parsed.citationByRef.containsKey(ref)) {
+      setState(() {
+        _activeCitationRef = _activeCitationRef == ref ? null : ref;
+      });
+    } else {
+      widget.actions.onCitation(ref);
+    }
+  }
+
+  void _openCitation(AiCitation citation) {
+    widget.actions.onOpenSubject(
+      AiToolSubject(
+        kind: AiSubjectKind.diary,
+        id: citation.diaryId,
+        title: citation.title,
+        date: citation.date,
+      ),
+    );
+  }
+
+  List<String> _followUps(AppLocalizations l10n) {
+    final parsed = widget.parsed;
+    if (!widget.isLastAssistant ||
+        widget.onFollowUp == null ||
+        parsed.error != null ||
+        parsed.row.status != AiMessageStatus.done ||
+        !parsed.hasText) {
+      return const <String>[];
+    }
+    final hasChanges = parsed.segments.any((s) => s is AiChangeSegment);
+    final hasCitations = parsed.citations.isNotEmpty;
+    return <String>[
+      l10n.aiChatFollowUpMoreDetail,
+      if (hasCitations) l10n.aiChatFollowUpCompareEarlier,
+      if (!hasChanges) l10n.aiChatFollowUpMakeTodos,
+      l10n.aiChatFollowUpSummarize,
+    ].take(3).toList(growable: false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final parsed = widget.parsed;
+    final message = parsed.row;
+    final meta = parsed.meta;
+    final stopped = message.status == AiMessageStatus.stopped;
+    final timeText = DateFormat.Hm(l10n.localeName).format(message.createdAt);
+    final activeCitation = _activeCitationRef == null
+        ? null
+        : parsed.citationByRef[_activeCitationRef!];
+
+    final effectiveActions = AiAnswerActions(
+      onCitation: _handleCitationTap,
+      onOpenPage: widget.actions.onOpenPage,
+      onOpenSubject: widget.actions.onOpenSubject,
+      onUndo: widget.actions.onUndo,
+      onDecide: widget.actions.onDecide,
+    );
+
+    final followUps = _followUps(l10n);
+
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: const EdgeInsets.only(top: 10, bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          AiAnswerHeader(persona: persona),
+          AiAnswerHeader(
+            persona: widget.persona,
+            timestamp: stopped ? null : timeText,
+            stoppedPill: stopped ? l10n.aiChatStoppedLabel : null,
+          ),
           const SizedBox(height: 10),
-          if (segments.isNotEmpty)
+          if (parsed.segments.isNotEmpty)
             AiAnswerSegmentsView(
               keyPrefix: message.messageId,
-              segments: segments,
-              actions: actions,
-              handoff: handoff,
+              segments: parsed.segments,
+              preParsedBlocks: parsed.markdownBlocksBySegment,
+              actions: effectiveActions,
+              activeCitationRef: _activeCitationRef,
+              handoff: widget.handoff,
             ),
-          _AnswerFooter(
-            message: message,
-            meta: meta,
-            showTokens: showTokens,
-            actions: actions,
-            onCopy: onCopy,
-            onSaveAsDiary: onSaveAsDiary,
-            onRegenerate: onRegenerate,
-            onDelete: onDelete,
+          AnimatedSize(
+            duration: ExpressiveMotion.durationNonZero(
+              context,
+              ExpressiveMotion.medium,
+            ),
+            curve: ExpressiveMotion.spatial,
+            alignment: Alignment.topCenter,
+            child: activeCitation == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: AiCitationPreviewCard(
+                      key: ValueKey<String>(
+                        '${message.messageId}:${activeCitation.ref}',
+                      ),
+                      citation: activeCitation,
+                      onOpenDiary: () => _openCitation(activeCitation),
+                      onClose: () => setState(() => _activeCitationRef = null),
+                    ),
+                  ),
           ),
+          _AnswerFooter(
+            parsed: parsed,
+            meta: meta,
+            showTokens: widget.showTokens,
+            actions: effectiveActions,
+            activeCitationRef: _activeCitationRef,
+            onSelectCitation: (citation) => _handleCitationTap(citation.ref),
+            onCopy: widget.onCopy,
+            onSaveAsDiary: widget.onSaveAsDiary,
+            onRegenerate: widget.onRegenerate,
+            onDelete: widget.onDelete,
+            onContinue: widget.onContinue,
+            alternateModel: widget.alternateModel,
+            onRetryWithModel: widget.onRetryWithModel,
+          ),
+          if (followUps.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: DesktopHorizontalScroll(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: <Widget>[
+                      for (final (i, label) in followUps.indexed) ...<Widget>[
+                        if (i > 0) const SizedBox(width: 8),
+                        _FollowUpPill(
+                          label: label,
+                          onTap: () => widget.onFollowUp!(label),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// 问题气泡：附图（与留言同一种拼贴，点开看图）在上，文字气泡在下，都靠
-/// 右；附图被存储管理删掉时下方注明几张已删除。只有图片时没有文字气泡。
+/// 问题气泡（设计稿 02 / 03 / 07）：靠右 `primaryContainer`，圆角 22/22/22/8。
 class AiQuestionBubble extends StatelessWidget {
   const AiQuestionBubble({
     super.key,
@@ -135,19 +337,12 @@ class AiQuestionBubble extends StatelessWidget {
     this.onEdit,
   });
 
-  /// 附图拼贴的共享元素标签按它区分（消息的业务 id）。
   final String imageGroupId;
-
   final String text;
-
-  /// 还在的附图（托管图片路径）。
   final List<String> images;
-
-  /// 已被删掉的附图张数。
   final int removedImages;
   final VoidCallback? onEdit;
 
-  /// 附图拼贴的最大宽度。
   static const double imagesMaxWidth = 280;
 
   @override
@@ -156,167 +351,318 @@ class AiQuestionBubble extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     const radius = BorderRadius.only(
-      topLeft: Radius.circular(20),
-      topRight: Radius.circular(20),
-      bottomLeft: Radius.circular(20),
-      bottomRight: Radius.circular(6),
+      topLeft: Radius.circular(22),
+      topRight: Radius.circular(22),
+      bottomLeft: Radius.circular(22),
+      bottomRight: Radius.circular(8),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          if (onEdit != null)
-            IconButton(
-              tooltip: l10n.aiChatEditResend,
-              visualDensity: VisualDensity.compact,
-              onPressed: onEdit,
-              icon: FaIcon(
-                FontAwesomeIcons.pen,
-                size: 12,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                if (images.isNotEmpty)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: imagesMaxWidth),
-                    child: DiaryCommentImages(
-                      commentId: 'ai-$imageGroupId',
-                      images: images,
-                    ),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxBubble = (constraints.maxWidth * 0.78).clamp(200.0, 520.0);
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              if (onEdit != null)
+                IconButton(
+                  tooltip: l10n.aiChatEditResend,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onEdit,
+                  icon: FaIcon(
+                    FontAwesomeIcons.pen,
+                    size: 12,
+                    color: colors.onSurfaceVariant,
                   ),
-                if (images.isNotEmpty && text.trim().isNotEmpty)
-                  const SizedBox(height: 6),
-                if (text.trim().isNotEmpty)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: radius,
+                ),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    if (images.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: imagesMaxWidth,
+                        ),
+                        child: DiaryCommentImages(
+                          commentId: 'ai-$imageGroupId',
+                          images: images,
+                        ),
                       ),
-                      // 长按选字，菜单与回答正文同一套（复制、全选、分享）。
-                      child: AppSelectionArea(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
+                    if (images.isNotEmpty && text.trim().isNotEmpty)
+                      const SizedBox(height: 6),
+                    if (text.trim().isNotEmpty)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxBubble),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: radius,
                           ),
-                          child: Text(
-                            text,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: colors.onPrimaryContainer,
-                              height: 1.5,
+                          child: AppSelectionArea(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 11,
+                              ),
+                              child: Text(
+                                text,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontSize: 15.5,
+                                  color: colors.onPrimaryContainer,
+                                  height: 1.55,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                if (removedImages > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, right: 4),
-                    child: Text(
-                      l10n.aiChatImagesRemoved(removedImages),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                    if (removedImages > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, right: 4),
+                        child: Text(
+                          l10n.aiChatImagesRemoved(removedImages),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 回答的头部：28dp `primaryContainer` 人设头像（可选双层错峰呼吸环）+ 名称 +
+/// 状态 / 时间 / 已停止胶囊。
+class AiAnswerHeader extends StatelessWidget {
+  const AiAnswerHeader({
+    super.key,
+    required this.persona,
+    this.statusText,
+    this.statusIsAlert = false,
+    this.timestamp,
+    this.stoppedPill,
+    this.breathing = false,
+  });
+
+  final AiPersonaInfo persona;
+  final String? statusText;
+  final bool statusIsAlert;
+  final String? timestamp;
+  final String? stoppedPill;
+  final bool breathing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final avatar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.primaryContainer,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox.square(
+        dimension: 28,
+        child: Center(
+          child: Text(
+            persona.emoji,
+            style: const TextStyle(fontSize: 14, height: 1),
+          ),
+        ),
+      ),
+    );
+
+    return Row(
+      children: <Widget>[
+        breathing ? _BreathingAvatar(child: avatar) : avatar,
+        const SizedBox(width: 9),
+        Flexible(
+          child: Text(
+            persona.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+        if (statusText != null) ...<Widget>[
+          const SizedBox(width: 8),
+          Text(
+            statusText!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: statusIsAlert ? colors.error : colors.primary,
+            ),
+          ),
+        ] else if (stoppedPill != null) ...<Widget>[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              stoppedPill!,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ] else if (timestamp != null) ...<Widget>[
+          const SizedBox(width: 8),
+          Text(
+            timestamp!,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 12,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.78),
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 头像外围双层错峰呼吸环（设计稿 09 #3，`scanLoop` 2400ms，减少动画时静止）。
+class _BreathingAvatar extends StatefulWidget {
+  const _BreathingAvatar({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_BreathingAvatar> createState() => _BreathingAvatarState();
+}
+
+class _BreathingAvatarState extends State<_BreathingAvatar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: ExpressiveMotion.scanLoop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ExpressiveMotion.reduceMotion(context)) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _ring(Color color, double phase) {
+    final t = Curves.easeOut.transform(phase);
+    return Transform.scale(
+      scale: 1.0 + 0.52 * t,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: color.withValues(alpha: (1 - t) * 0.42),
+            width: 1.4,
+          ),
+        ),
+        child: const SizedBox.square(dimension: 28),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return SizedBox.square(
+      dimension: 28,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) => Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                _ring(primary, _controller.value),
+                _ring(primary, (_controller.value + 0.5) % 1.0),
               ],
             ),
           ),
+          widget.child,
         ],
       ),
     );
   }
 }
 
-/// 回答的头部：人设头像与名称。
-class AiAnswerHeader extends StatelessWidget {
-  const AiAnswerHeader({super.key, required this.persona});
-
-  final AiPersonaInfo persona;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Row(
-      children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.secondaryContainer,
-            shape: BoxShape.circle,
-          ),
-          child: SizedBox.square(
-            dimension: 26,
-            child: Center(
-              child: Text(persona.emoji, style: const TextStyle(fontSize: 14)),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            persona.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _AnswerFooter extends StatelessWidget {
   const _AnswerFooter({
-    required this.message,
+    required this.parsed,
     required this.meta,
     required this.showTokens,
     required this.actions,
+    required this.onSelectCitation,
     required this.onCopy,
     required this.onSaveAsDiary,
+    this.activeCitationRef,
     this.onRegenerate,
     this.onDelete,
+    this.onContinue,
+    this.alternateModel,
+    this.onRetryWithModel,
   });
 
-  final AiMessageRow message;
-  final _AnswerMeta meta;
+  final AiParsedMessage parsed;
+  final AiAnswerMeta meta;
   final bool showTokens;
   final AiAnswerActions actions;
+  final String? activeCitationRef;
+  final ValueChanged<AiCitation> onSelectCitation;
   final ValueChanged<String> onCopy;
   final ValueChanged<String> onSaveAsDiary;
   final VoidCallback? onRegenerate;
   final VoidCallback? onDelete;
+  final VoidCallback? onContinue;
+  final AiResolvedModel? alternateModel;
+  final ValueChanged<AiResolvedModel>? onRetryWithModel;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final citations = AiCitation.decodeList(message.citations);
-    final error = aiMessageError(message);
-    final hasText = message.content.trim().isNotEmpty;
-    final endNote = switch (meta.agentEnd) {
-      'stepsExhausted' => l10n.aiAgentStepsExhausted,
-      'incomplete' => l10n.aiAgentIncomplete,
-      _ => null,
-    };
-    // 右侧的一行灰字。放不下时从末尾省略，所以越重要的越靠前：已停止、
-    // 模型、思考强度、token。
+    final message = parsed.row;
+    final citations = parsed.citations;
+    final error = parsed.error;
+    final hasText = parsed.hasText;
+    final stepsExhausted = meta.agentEnd == 'stepsExhausted';
+    final incomplete = meta.agentEnd == 'incomplete';
+
     final footer = <String>[
-      if (message.status == AiMessageStatus.stopped) l10n.aiChatStoppedLabel,
       ?meta.model,
       if (meta.thinking case final level?)
         l10n.aiChatMetaThinking(aiThinkingLevelLabel(l10n, level)),
@@ -333,35 +679,48 @@ class _AnswerFooter extends StatelessWidget {
               ),
     ];
     final canRegenerate = onRegenerate != null && error == null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (endNote != null)
+        if (stepsExhausted)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 12),
+            child: AiStepsExhaustedCard(
+              message: l10n.aiAgentStepsExhausted,
+              onContinue: onContinue,
+            ),
+          )
+        else if (incomplete)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
             child: Text(
-              endNote,
+              l10n.aiAgentIncomplete,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
             ),
           ),
         if (error != null) ...<Widget>[
-          const SizedBox(height: 8),
-          AiErrorView(error: error, onRetry: onRegenerate),
+          const SizedBox(height: 12),
+          AiChatErrorCard(
+            error: error,
+            onRetry: onRegenerate,
+            alternateModel: alternateModel,
+            onRetryWithModel: onRetryWithModel,
+          ),
         ],
         if (message.status != AiMessageStatus.error || hasText) ...<Widget>[
-          if (meta.contextEntries != null)
-            _CitationList(
+          if (meta.contextEntries != null || citations.isNotEmpty)
+            AiCitationCardsStrip(
               citations: citations,
-              contextEntries: meta.contextEntries!,
-              onOpen: actions.onOpenSubject,
-              storageId: '${message.messageId}:citations',
+              contextEntries: meta.contextEntries ?? citations.length,
+              activeCitationRef: activeCitationRef,
+              onSelectCitation: onSelectCitation,
+              onOpenSubject: actions.onOpenSubject,
             ),
-          // 操作与说明合成一行：左边是常用的复制、重新生成与“更多”（另存
-          // 为日记、删除），右边是灰字说明，窄屏上说明让位、从末尾省略。
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: 4),
             child: Row(
               children: <Widget>[
                 if (hasText)
@@ -375,6 +734,12 @@ class _AnswerFooter extends StatelessWidget {
                     icon: FontAwesomeIcons.rotateRight,
                     tooltip: l10n.aiReplyRegenerate,
                     onPressed: onRegenerate!,
+                  ),
+                if (hasText)
+                  _ActionIcon(
+                    icon: FontAwesomeIcons.filePen,
+                    tooltip: l10n.aiRecapSaveAsDiary,
+                    onPressed: () => onSaveAsDiary(message.content),
                   ),
                 if (hasText || onDelete != null)
                   ExpressiveMenuAnchor(
@@ -410,7 +775,8 @@ class _AnswerFooter extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.end,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant.withValues(alpha: 0.8),
                         ),
                       ),
                     ),
@@ -421,10 +787,13 @@ class _AnswerFooter extends StatelessWidget {
         ] else if (onDelete != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: _ActionIcon(
-              icon: FontAwesomeIcons.trashCan,
-              tooltip: l10n.aiChatDeleteMessage,
-              onPressed: onDelete!,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: _ActionIcon(
+                icon: FontAwesomeIcons.trashCan,
+                tooltip: l10n.aiChatDeleteMessage,
+                onPressed: onDelete!,
+              ),
             ),
           ),
       ],
@@ -432,112 +801,41 @@ class _AnswerFooter extends StatelessWidget {
   }
 }
 
-/// “参考了 N 篇日记”：点按展开被引用的日记胶囊（点一篇打开）；放进上下文
-/// 但没被引用的不列出；一篇都没找到时说“没有找到相关的日记”。
-class _CitationList extends StatefulWidget {
-  const _CitationList({
-    required this.citations,
-    required this.contextEntries,
-    required this.onOpen,
-    required this.storageId,
-  });
+class _FollowUpPill extends StatelessWidget {
+  const _FollowUpPill({required this.label, required this.onTap});
 
-  final List<AiCitation> citations;
-  final int contextEntries;
-  final ValueChanged<AiToolSubject> onOpen;
-  final String storageId;
-
-  @override
-  State<_CitationList> createState() => _CitationListState();
-}
-
-class _CitationListState extends State<_CitationList> {
-  late bool _expanded = aiReadExpanded(context, widget.storageId);
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final style = theme.textTheme.labelMedium?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
-    if (widget.contextEntries == 0) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Text(l10n.aiChatNoCitations, style: style),
-      );
-    }
-    final cited = widget.citations;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: cited.isEmpty
-                ? null
-                : () {
-                    setState(() => _expanded = !_expanded);
-                    aiWriteExpanded(context, widget.storageId, _expanded);
-                  },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  FaIcon(
-                    FontAwesomeIcons.bookOpen,
-                    size: 12,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.aiChatCitations(widget.contextEntries),
-                    style: style,
-                  ),
-                  if (cited.isNotEmpty) ...<Widget>[
-                    const SizedBox(width: 4),
-                    AnimatedRotation(
-                      turns: _expanded ? 0.5 : 0,
-                      duration: ExpressiveMotion.duration(
-                        context,
-                        ExpressiveMotion.fast,
-                      ),
-                      child: FaIcon(
-                        FontAwesomeIcons.angleDown,
-                        size: 10,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+    final glass = AppGlassField.of(context);
+    return Material(
+      color: glass?.fill ?? colors.surfaceContainerLow,
+      shape: StadiumBorder(
+        side:
+            glass?.border ??
+            BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.55),
+              width: 0.8,
+            ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: colors.onSurface,
             ),
           ),
-          AnimatedSize(
-            duration: ExpressiveMotion.durationNonZero(
-              context,
-              ExpressiveMotion.medium,
-            ),
-            curve: ExpressiveMotion.effects,
-            alignment: Alignment.topLeft,
-            child: !_expanded
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 2),
-                    child: AiSubjectChips(
-                      max: 12,
-                      subjects: [
-                        for (final citation in cited)
-                          aiCitationSubject(citation),
-                      ],
-                      onOpen: widget.onOpen,
-                    ),
-                  ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -559,6 +857,7 @@ class _ActionIcon extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 38, height: 38),
       onPressed: onPressed,
       icon: FaIcon(
         icon,
@@ -567,60 +866,4 @@ class _ActionIcon extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 回答 meta 里显示用的几项。
-class _AnswerMeta {
-  const _AnswerMeta({
-    this.input,
-    this.output,
-    this.cached,
-    this.model,
-    this.contextEntries,
-    this.agentEnd,
-    this.thinking,
-    this.thinkingMs,
-  });
-
-  factory _AnswerMeta.decode(String raw) {
-    try {
-      final json = jsonDecode(raw);
-      if (json is Map) {
-        int? number(String key) => json[key] is int ? json[key] as int : null;
-        final model = json['model'];
-        return _AnswerMeta(
-          input: number('inputTokens'),
-          output: number('outputTokens'),
-          cached: number('cachedTokens'),
-          model: model is String ? model : null,
-          contextEntries: number('contextEntries'),
-          agentEnd: json['agentEnd'] is String
-              ? json['agentEnd'] as String
-              : null,
-          thinking: AiThinkingLevel.parse(json['thinking']),
-          thinkingMs: number('thinkingMs'),
-        );
-      }
-    } on FormatException {
-      // 没有就不显示。
-    }
-    return const _AnswerMeta();
-  }
-
-  final int? input;
-  final int? output;
-
-  /// 输入里命中提示缓存的部分（服务商不报或没命中时为 null）。
-  final int? cached;
-  final String? model;
-
-  /// 这一轮放进上下文的篇数；“继续聊聊”带进来的回应等没有检索过的为 null。
-  final int? contextEntries;
-
-  /// 智能体没有正常作答的原因（步数用完 / 响应被截断）。
-  final String? agentEnd;
-
-  /// 这一轮用的思考强度（自动时不记）与最后一段的思考时长。
-  final AiThinkingLevel? thinking;
-  final int? thinkingMs;
 }

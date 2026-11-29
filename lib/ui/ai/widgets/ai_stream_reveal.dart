@@ -2,29 +2,24 @@
 // 蹦出来；这里把已经收到的文字按稳定的速度逐字放出，观感连贯。
 //
 // 输入：已经收到的全文（不断变长）与它是否还在生成。
-// 输出：只画出“放到这里”的那一段 Markdown（流式增量解析、新段淡入）。
+// 输出：只画出“放到这里”的那一段 Markdown（流式增量解析、新段淡入、末尾
+//       可选流式圆角条光标）。
 // 副作用：无。这只是显示层的节奏——停止、复制、落库用的始终是控制器里的
 //         完整文字，与这里放到哪里无关。
 //
-// 节奏（[AiRevealPace]）：积压（收到而还没放出的字数）按“大约 0.35 秒内放
-// 完”定速度，不低于每秒 40 字。模型稳定输出时，显示落后约三分之一秒、匀速
-// 跟随；一下子来了一大段就自动加速，不会越落越远；流结束后剩下的也在同一个
-// 时间量级内放完。
-//
-// 生命周期与边界：
-// - 逐帧由 `Ticker` 推进（跟随屏幕刷新率，页面被盖住时随 `TickerMode` 暂停），
-//   没有积压就停表，文字变长时再开；只有放出的字数变了才重建。
-// - 系统开着“减少动画”时不做节奏，收到多少显示多少。
-// - 进行中的那一项与落库后的那条回答是列表里两个不同的组件：生成结束的
-//   那一帧前者换成后者。[AiRevealHandoff] 记着放到了哪里，后者接着放完，
-//   结尾不会突然跳出一截。隔了一阵才重新建立（滚出屏幕又回来）时不接着
-//   放，直接显示全部——不把看过的内容重播一遍。
-// - 切开的位置不落在代理对中间（表情符号等），免得闪一个乱码。
+// 性能优化：
+// - 逐帧由 `Ticker` 推进，没有积压就停表，只有放出的字数变了才重建。
+// - 引用规范化按前缀增量缓存，避免 120Hz 每一帧都对全文跑正则（O(Δ) 而非 O(N)）。
+// - 非流式且已放完的历史回答可直接复用调用方传入的 [preParsedBlocks]，零解析开销。
+// - 系统开着“减少动画”时不做节奏，收到多少显示多少，光标也不闪烁。
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../settings/models/release_notes_document.dart';
 import '../viewmodels/ai_citations.dart';
 import 'ai_markdown_view.dart';
 
@@ -99,7 +94,10 @@ class AiRevealedMarkdown extends StatefulWidget {
     required this.live,
     this.handoff,
     this.onCitation,
+    this.activeCitationRef,
     this.bodyStyle,
+    this.preParsedBlocks,
+    this.showCaret = false,
   });
 
   /// 已经收到的全文。
@@ -110,7 +108,14 @@ class AiRevealedMarkdown extends StatefulWidget {
 
   final AiRevealHandoff? handoff;
   final ValueChanged<String>? onCitation;
+  final String? activeCitationRef;
   final TextStyle? bodyStyle;
+
+  /// 历史消息预解析好的块列表；仅在非流式且已全部放出时直接复用。
+  final List<ReleaseNoteBlock>? preParsedBlocks;
+
+  /// 流式生成中是否在末尾附带呼吸/闪烁的圆角条光标。
+  final bool showCaret;
 
   @override
   State<AiRevealedMarkdown> createState() => _AiRevealedMarkdownState();
@@ -124,10 +129,23 @@ class _AiRevealedMarkdownState extends State<AiRevealedMarkdown>
   double _shown = 0;
   Duration _lastTick = Duration.zero;
 
+  /// 增量引用规范化状态：避免流式时每帧对整段长文本重新跑正则。
+  String _normSource = '';
+  int _normCommittedRawEnd = 0;
+  String _normCommitted = '';
+  int _lastNormalizedCut = -1;
+  String _lastNormalizedOutput = '';
+
+  /// 流式卡顿感知：超过 [ExpressiveMotion.aiStallPause] 未收到新字时，
+  /// 光标从 1s 闪烁切换为更平缓的慢呼吸。
+  Timer? _stallTimer;
+  bool _stalled = false;
+
   @override
   void initState() {
     super.initState();
     _shown = _initialShown().toDouble();
+    _armStallTimer();
   }
 
   /// 建立时从哪里开始：接着刚才那一项放；隔了一阵或对不上时，进行中的从头
@@ -151,16 +169,89 @@ class _AiRevealedMarkdownState extends State<AiRevealedMarkdown>
   void didUpdateWidget(AiRevealedMarkdown oldWidget) {
     super.didUpdateWidget(oldWidget);
     // 换了一段文字（不是原来的延长）：从头来过。
-    if (!widget.text.startsWith(oldWidget.text)) {
+    if (widget.text != oldWidget.text &&
+        !widget.text.startsWith(oldWidget.text)) {
       _shown = widget.live ? 0 : widget.text.length.toDouble();
+      _resetNormalization();
+    }
+    if (widget.text.length != oldWidget.text.length ||
+        widget.live != oldWidget.live ||
+        widget.showCaret != oldWidget.showCaret) {
+      _armStallTimer();
     }
     _sync();
   }
 
   @override
   void dispose() {
+    _stallTimer?.cancel();
     _ticker.dispose();
     super.dispose();
+  }
+
+  void _armStallTimer() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (!widget.live || !widget.showCaret) {
+      _stalled = false;
+      return;
+    }
+    if (_stalled) _stalled = false;
+    _stallTimer = Timer(ExpressiveMotion.aiStallPause, () {
+      if (mounted && widget.live && widget.showCaret && !_stalled) {
+        setState(() => _stalled = true);
+      }
+    });
+  }
+
+  void _resetNormalization() {
+    _normSource = '';
+    _normCommittedRawEnd = 0;
+    _normCommitted = '';
+    _lastNormalizedCut = -1;
+    _lastNormalizedOutput = '';
+  }
+
+  /// 增量计算前 [cut] 个字符规范化引用后的文本。
+  String _normalizedSlice(int cut) {
+    if (cut <= 0) return '';
+    final full = widget.text;
+    if (_lastNormalizedCut == cut && identical(_normSource, full)) {
+      return _lastNormalizedOutput;
+    }
+    if (!identical(_normSource, full)) {
+      if (!full.startsWith(_normSource) || cut < _normCommittedRawEnd) {
+        _resetNormalization();
+      }
+      _normSource = full;
+    } else if (cut < _normCommittedRawEnd) {
+      _resetNormalization();
+      _normSource = full;
+    }
+
+    // 只扫描已提交位置之后的新增片段（严格 O(Δ)）：若末尾有尚未闭合的 `[`，
+    // 把它留到下一次再提交，避免拆断跨帧出现的 `[D1, D2]`。
+    final slice = cut >= full.length ? full : full.substring(0, cut);
+    final pending = slice.substring(_normCommittedRawEnd);
+    final openInPending = pending.lastIndexOf('[');
+    final closeInPending = openInPending >= 0
+        ? pending.indexOf(']', openInPending)
+        : -1;
+    final commitLen = openInPending >= 0 && closeInPending < 0
+        ? openInPending
+        : pending.length;
+    if (commitLen > 0) {
+      _normCommitted += aiNormalizeCitations(pending.substring(0, commitLen));
+      _normCommittedRawEnd += commitLen;
+    }
+    final tail = commitLen < pending.length
+        ? aiNormalizeCitations(pending.substring(commitLen))
+        : '';
+    _lastNormalizedCut = cut;
+    _lastNormalizedOutput = tail.isEmpty
+        ? _normCommitted
+        : _normCommitted + tail;
+    return _lastNormalizedOutput;
   }
 
   /// 有积压就开表，没有就停；减少动画时直接放完。
@@ -206,14 +297,100 @@ class _AiRevealedMarkdownState extends State<AiRevealedMarkdown>
   Widget build(BuildContext context) {
     final cut = _cut;
     final done = cut >= widget.text.length;
+    final streaming = widget.live || !done;
+    final usePreParsed = !streaming && widget.preParsedBlocks != null;
+    final showCaret = widget.showCaret && streaming;
     return AiMarkdownView(
-      markdown: aiNormalizeCitations(
-        done ? widget.text : widget.text.substring(0, cut),
-      ),
+      markdown: usePreParsed ? '' : _normalizedSlice(cut),
+      preParsedBlocks: usePreParsed ? widget.preParsedBlocks : null,
       onCitation: widget.onCitation,
+      activeCitationRef: widget.activeCitationRef,
       bodyStyle: widget.bodyStyle,
-      // 生成结束并放完之后换成整段解析（引用式链接等以整段为准）。
-      streaming: widget.live || !done,
+      streaming: streaming,
+      trailingSpan: showCaret
+          ? WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: _AiStreamingCaret(slow: _stalled),
+            )
+          : null,
+    );
+  }
+}
+
+/// 流式正文末尾的圆角条光标（8×17，圆角 3，主色 70%）。
+///
+/// 正常出字时按 [ExpressiveMotion.aiCaretLoop]（1s）闪烁；流停顿超过
+/// [ExpressiveMotion.aiStallPause] 后切为 [ExpressiveMotion.aiCaretSlowLoop]
+/// 慢呼吸，减少动画时静止显示。
+class _AiStreamingCaret extends StatefulWidget {
+  const _AiStreamingCaret({required this.slow});
+
+  final bool slow;
+
+  @override
+  State<_AiStreamingCaret> createState() => _AiStreamingCaretState();
+}
+
+class _AiStreamingCaretState extends State<_AiStreamingCaret>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.slow
+        ? ExpressiveMotion.aiCaretSlowLoop
+        : ExpressiveMotion.aiCaretLoop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(_AiStreamingCaret oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.slow != widget.slow) {
+      _controller.duration = widget.slow
+          ? ExpressiveMotion.aiCaretSlowLoop
+          : ExpressiveMotion.aiCaretLoop;
+      _syncAnimation();
+    }
+  }
+
+  void _syncAnimation() {
+    if (ExpressiveMotion.reduceMotion(context)) {
+      _controller.stop();
+      _controller.value = 1;
+      return;
+    }
+    if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary.withValues(alpha: 0.72);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 3),
+      child: FadeTransition(
+        opacity: Tween<double>(begin: 0.2, end: 1.0).animate(
+          CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: const SizedBox(width: 8, height: 17),
+        ),
+      ),
     );
   }
 }

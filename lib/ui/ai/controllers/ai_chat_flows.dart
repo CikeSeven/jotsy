@@ -1,4 +1,4 @@
-// 对话的零散流程：改名、删除（带撤销）、删除一条消息、选范围、编辑问题。
+// 对话的零散流程：改名、删除（带撤销）、删除一条消息、选范围、固定一篇日记、编辑问题。
 // 面板与对话框只负责挑选，写库在这里。
 
 import 'dart:async';
@@ -9,9 +9,12 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/date_picker_range.dart';
+import '../../diaries/models/diary_link_candidate.dart';
+import '../../diaries/widgets/diary_link/diary_link_search_view.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
@@ -40,8 +43,70 @@ String aiChatScopeLabel(AppLocalizations l10n, AiChatScope scope) {
   }
 }
 
-/// 选对话范围（只负责挑选）。固定一篇的范围只由“继续聊聊”给出，这里不能
-/// 选，但当前是它时列在最前面、可以换掉。
+/// 挑选自定义日期范围，取消返回 null。
+Future<AiChatScope?> pickAiChatDateRange(
+  BuildContext context, {
+  required AiChatScope current,
+}) async {
+  final now = DateTime.now();
+  final range = await showDateRangePicker(
+    context: context,
+    helpText: context.l10n.aiChatRangeTitle,
+    firstDate: DatePickerRange.firstDate,
+    lastDate: DateTime(now.year + 1, 12, 31),
+    initialDateRange: current.kind == AiChatScopeKind.range
+        ? DateTimeRange(start: current.start!, end: current.end!)
+        : DateTimeRange(
+            start: DateTime(now.year, now.month),
+            end: DateTime(now.year, now.month, now.day),
+          ),
+  );
+  return range == null ? null : AiChatScope.range(range.start, range.end);
+}
+
+/// 挑选一篇非私密日记固定为当前对话范围，取消返回 null。
+Future<AiChatScope?> pickAiChatDiary(BuildContext context) async {
+  final picked = await showAppModalBottomSheet<DiaryLinkCandidate>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (BuildContext sheetContext) {
+      final theme = Theme.of(sheetContext);
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  sheetContext.l10n.aiChatScopePinDiary,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              DiaryLinkSearchView(
+                kind: DiaryLinkKind.diary,
+                onPick: (candidate) =>
+                    Navigator.of(sheetContext).pop(candidate),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+  if (picked == null) return null;
+  return AiChatScope.diary(diaryId: picked.target.id, diaryTitle: picked.label);
+}
+
+/// 选对话范围（底部面板形式，兼容从顶部或范围胶囊直接调起）。
 Future<AiChatScope?> showAiChatScopeSheet(
   BuildContext context, {
   required AiChatScope current,
@@ -113,27 +178,21 @@ Future<AiChatScope?> showAiChatScopeSheet(
               #range,
               selected: current.kind == AiChatScopeKind.range,
             ),
+            tile(
+              l10n.aiChatScopePinDiary,
+              #diary,
+              selected: current.kind == AiChatScopeKind.diary,
+            ),
           ],
         ),
       );
     },
   );
   if (picked is AiChatScope) return picked;
-  if (picked != #range || !context.mounted) return null;
-  final now = DateTime.now();
-  final range = await showDateRangePicker(
-    context: context,
-    helpText: context.l10n.aiChatRangeTitle,
-    firstDate: DatePickerRange.firstDate,
-    lastDate: DateTime(now.year + 1, 12, 31),
-    initialDateRange: current.kind == AiChatScopeKind.range
-        ? DateTimeRange(start: current.start!, end: current.end!)
-        : DateTimeRange(
-            start: DateTime(now.year, now.month),
-            end: DateTime(now.year, now.month, now.day),
-          ),
-  );
-  return range == null ? null : AiChatScope.range(range.start, range.end);
+  if (!context.mounted) return null;
+  if (picked == #range) return pickAiChatDateRange(context, current: current);
+  if (picked == #diary) return pickAiChatDiary(context);
+  return null;
 }
 
 /// 改名（空标题即“新对话”）。

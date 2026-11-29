@@ -129,6 +129,27 @@ String aiErrorMessage(AppLocalizations l10n, Object error) => aiFailureMessage(
   error is AiException ? error.kind : AiFailureKind.network,
 );
 
+/// 简短的加粗错误标题（用于对话页错误卡片首行）。
+String aiFailureTitle(AppLocalizations l10n, Object error) {
+  final kind = error is AiException ? error.kind : AiFailureKind.network;
+  return switch (kind) {
+    AiFailureKind.network => l10n.aiErrorTitleNetwork,
+    AiFailureKind.timeout => l10n.aiErrorTitleTimeout,
+    AiFailureKind.rateLimited => l10n.aiErrorTitleRateLimited,
+    AiFailureKind.unauthorized ||
+    AiFailureKind.forbidden => l10n.aiErrorTitleAuth,
+    AiFailureKind.quota => l10n.aiErrorTitleQuota,
+    AiFailureKind.notConfigured ||
+    AiFailureKind.modelNotFound => l10n.aiErrorTitleModel,
+    AiFailureKind.contextTooLong => l10n.aiErrorTitleContext,
+    AiFailureKind.contentFiltered => l10n.aiErrorTitleFiltered,
+    AiFailureKind.server => l10n.aiErrorTitleServer,
+    AiFailureKind.badRequest ||
+    AiFailureKind.badResponse ||
+    AiFailureKind.cancelled => l10n.aiErrorTitleGeneric,
+  };
+}
+
 /// 错误的原文细节，给“查看详情”。
 String? aiErrorDetail(Object error) {
   if (error is! AiException) return '$error';

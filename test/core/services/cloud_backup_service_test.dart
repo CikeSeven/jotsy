@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/cloud_backup_aliyun.dart';
 import 'package:node_diary/core/services/cloud_backup_drive.dart';
 import 'package:node_diary/core/services/cloud_backup_http.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_state.dart';
@@ -12,6 +13,7 @@ import 'package:node_diary/core/services/cloud_backup_target.dart';
 import 'package:path/path.dart' as p;
 
 import '../../support/backup_test_fixture.dart';
+import '../../support/fake_drive_server.dart';
 
 /// 编排层：授权后保存位置、令牌刷新落盘、临时文件清理、未配置密钥的网盘。
 void main() {
@@ -244,6 +246,84 @@ void main() {
         (await service.readTargetState(existing.id)).lastIndexName,
         isNull,
       );
+    },
+  );
+
+  test(
+    'Aliyun re-authorization clears old state when getDriveInfo fails during fetchAccount',
+    () async {
+      final server = await FakeDriveServer.start();
+      addTearDown(server.close);
+      server.json(
+        'GET',
+        '/oauth/users/info',
+        (_) => {'id': 'u1', 'name': 'Alice'},
+      );
+      var driveInfoCalls = 0;
+      server.on('POST', '/adrive/v1.0/user/getDriveInfo', (request, response) {
+        driveInfoCalls++;
+        response.headers.contentType = ContentType.json;
+        if (driveInfoCalls == 1) {
+          response.statusCode = 500;
+          response.write('{"code":"InternalError"}');
+          return;
+        }
+        response.statusCode = 200;
+        response.write(
+          '{"user_id":"u1","default_drive_id":"d1","folder_id":"folder-b"}',
+        );
+      });
+      final aliyunService = CloudBackupService(
+        database: fixture.database,
+        settingsService: fixture.settings,
+        targets: targets,
+        drives: {
+          CloudBackupKind.aliyunDrive: AliyunDriveProvider(
+            clientId: 'cid',
+            apiBase: server.url(''),
+          ),
+        },
+        httpFactory: server.http,
+        temporaryDirectory: () async => fixture.temporary,
+      );
+      final existing = CloudBackupTarget.create(
+        kind: CloudBackupKind.aliyunDrive,
+        config: const CloudDriveCredentials(
+          token: CloudOAuthToken(accessToken: 'old'),
+          account: 'Alice',
+          accountId: 'u1:d1',
+        ).toConfig(),
+      );
+      await aliyunService.saveTarget(existing);
+      await targets.updateOptions(
+        existing.id,
+        (options) =>
+            options.withChain('01234567', '').copyWith(autoBackup: true),
+      );
+      final local = await aliyunService.localState();
+      await local.write(
+        existing.id,
+        const CloudBackupTargetState(
+          lastIndexName: 'old.idx',
+          lastFingerprint: 'old fingerprint',
+        ),
+      );
+
+      final updated = await aliyunService.completeAuthorization(
+        kind: CloudBackupKind.aliyunDrive,
+        token: const CloudOAuthToken(accessToken: 'fresh'),
+        existing: targets.targetById(existing.id)!,
+      );
+
+      expect(driveInfoCalls, 2);
+      final credentials = CloudDriveCredentials.fromConfig(updated.config);
+      expect(credentials.accountId, isNull);
+      expect(credentials.account, 'Alice');
+      expect(updated.options.hasChain, isFalse);
+      expect(updated.options.autoBackup, isFalse);
+      final reset = await aliyunService.readTargetState(existing.id);
+      expect(reset.lastIndexName, isNull);
+      expect(reset.lastFingerprint, isNull);
     },
   );
 

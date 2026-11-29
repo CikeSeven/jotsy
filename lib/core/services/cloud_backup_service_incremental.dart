@@ -157,38 +157,26 @@ extension CloudBackupIncrementalOps on CloudBackupService {
       throw const CloudBackupException(CloudBackupFailure.notFound);
     }
     final saved = _targets.targetById(target.id);
-    if (saved == null) return target;
+    if (saved == null) {
+      if (currentVersion != target.destinationVersion) {
+        throw const CloudBackupException(CloudBackupFailure.notFound);
+      }
+      return target;
+    }
     if (saved.sameDestinationAs(target)) return saved;
-    // 旧版配置或 fetchAccount 失败导致缺失稳定账号 ID 时，仅当期间没有发生
-    // 目的地更换（同一份授权或仅经令牌刷新更新）才允许继续恢复。
+    // 旧版配置或 fetchAccount 失败导致缺失稳定账号 ID 时，按调用方持有的
+    // 目的地版本判断是否仍在同一份授权下，不把可轮换的令牌刷新当成换位置。
+    final expectedVersion =
+        openedDestinationVersion ?? target.destinationVersion;
     final unverifiedOAuth =
         saved.kind == target.kind &&
         saved.kind.usesAuthorization &&
         CloudDriveCredentials.accountIdOf(saved.config) == null &&
         CloudDriveCredentials.accountIdOf(target.config) == null;
-    if (unverifiedOAuth) {
-      if (openedDestinationVersion != null) {
-        return saved;
-      }
-      if (currentVersion == 0 ||
-          _sameUnverifiedOAuthConfig(saved.config, target.config)) {
-        return saved;
-      }
+    if (unverifiedOAuth && currentVersion == expectedVersion) {
+      return saved;
     }
     throw const CloudBackupException(CloudBackupFailure.notFound);
-  }
-
-  static bool _sameUnverifiedOAuthConfig(
-    Map<String, Object?> a,
-    Map<String, Object?> b,
-  ) {
-    final tokenA = CloudOAuthToken.tryParse(a['token']);
-    final tokenB = CloudOAuthToken.tryParse(b['token']);
-    return CloudDriveCredentials.accountOf(a) ==
-            CloudDriveCredentials.accountOf(b) &&
-        tokenA?.accessToken == tokenB?.accessToken &&
-        tokenA?.refreshToken == tokenB?.refreshToken &&
-        tokenA?.platformManaged == tokenB?.platformManaged;
   }
 
   /// 删除一份增量备份，并清理不再被引用的媒体包。

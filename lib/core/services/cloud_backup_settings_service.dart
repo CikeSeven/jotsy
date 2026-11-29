@@ -67,6 +67,7 @@ class CloudBackupSettingsService {
     return _serialized(() async {
       final next = <CloudBackupTarget>[];
       var replaced = false;
+      var nextVersion = destinationVersionOf(target.id);
       var destinationChanged = false;
       for (final existing in targets) {
         if (existing.id == target.id) {
@@ -74,17 +75,22 @@ class CloudBackupSettingsService {
           final options = sameDestination
               ? existing.options
               : existing.options.withoutChain().copyWith(autoBackup: false);
-          next.add(target.copyWith(options: options));
-          replaced = true;
           destinationChanged = !sameDestination;
+          if (destinationChanged) nextVersion++;
+          next.add(
+            target.copyWith(options: options, destinationVersion: nextVersion),
+          );
+          replaced = true;
         } else {
           next.add(existing);
         }
       }
-      if (!replaced) next.add(target);
+      if (!replaced) {
+        next.add(target.copyWith(destinationVersion: nextVersion));
+      }
       await _write(next);
       if (destinationChanged) {
-        _destinationVersions[target.id] = destinationVersionOf(target.id) + 1;
+        _destinationVersions[target.id] = nextVersion;
       }
     });
   }

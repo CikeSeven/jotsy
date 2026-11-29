@@ -20,6 +20,9 @@ class MemoryCloudRemote implements CloudBackupRemote {
   /// 每次列出远端文件前调用，可模拟另一台设备并发提交。
   void Function(int call)? beforeListFiles;
 
+  /// 返回 false 的文件名在本次 listFiles 中暂时隐藏（模拟网盘列表最终一致）。
+  bool Function(int call, String fileName)? isVisibleInList;
+
   /// 每次上传前调用，抛错即这次上传失败（文件不落地）。
   void Function(String fileName)? beforeUpload;
   Future<void> Function(CloudBackupEntry entry, File target)? beforeDownload;
@@ -40,13 +43,14 @@ class MemoryCloudRemote implements CloudBackupRemote {
     beforeListFiles?.call(listCalls);
     return [
       for (final entry in files.entries)
-        CloudBackupEntry(
-          fileName: entry.key,
-          remoteId: entry.key,
-          size: entry.value.length,
-          createdAt: cloudBackupCreatedAtFromFileName(entry.key),
-          updatedAt: updatedTimes[entry.key],
-        ),
+        if (isVisibleInList?.call(listCalls, entry.key) ?? true)
+          CloudBackupEntry(
+            fileName: entry.key,
+            remoteId: entry.key,
+            size: entry.value.length,
+            createdAt: cloudBackupCreatedAtFromFileName(entry.key),
+            updatedAt: updatedTimes[entry.key],
+          ),
     ];
   }
 

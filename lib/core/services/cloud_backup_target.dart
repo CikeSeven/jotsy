@@ -23,6 +23,7 @@ class CloudBackupTarget {
     this.presetId,
     this.createdAt,
     this.options = const CloudBackupOptions(),
+    this.destinationVersion = 0,
   });
 
   /// 新建一个备份位置，id 随机生成，避免删除后重建复用旧 id。
@@ -77,6 +78,10 @@ class CloudBackupTarget {
   final DateTime? createdAt;
   final CloudBackupOptions options;
 
+  /// 当前进程内该位置所属的目的地版本（不落盘）：仅在目的地变更或位置移除
+  /// 时递增，令牌刷新与选项更新保持不变。
+  final int destinationVersion;
+
   /// 只比较决定远端目录的配置。凭据轮换应继续使用原来的增量状态。
   ///
   /// 授权类网盘比较服务商提供的稳定账号 ID（不是展示名）；任一方缺失账号 ID
@@ -115,6 +120,7 @@ class CloudBackupTarget {
   CloudBackupTarget copyWith({
     Map<String, Object?>? config,
     CloudBackupOptions? options,
+    int? destinationVersion,
   }) {
     return CloudBackupTarget(
       id: id,
@@ -123,6 +129,7 @@ class CloudBackupTarget {
       presetId: presetId,
       createdAt: createdAt,
       options: options ?? this.options,
+      destinationVersion: destinationVersion ?? this.destinationVersion,
     );
   }
 

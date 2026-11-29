@@ -82,7 +82,7 @@ class AliyunDriveProvider extends CloudDriveProvider {
     CloudBackupHttp http,
     CloudOAuthSession session,
   ) async {
-    String? userId;
+    String? oauthUserId;
     String? displayName;
     try {
       final response = await sendAuthorized(
@@ -95,13 +95,16 @@ class AliyunDriveProvider extends CloudDriveProvider {
       );
       if (response.isSuccess) {
         final json = response.jsonObject;
-        userId = jsonString(json['id']) ?? jsonString(json['user_id']);
+        oauthUserId = jsonString(json['id']) ?? jsonString(json['user_id']);
         displayName = jsonString(json['name']) ?? jsonString(json['nick_name']);
       }
     } on CloudBackupException {
       // 降级从 getDriveInfo 读取账号标识。
     }
+    String? userId;
+    String? driveId;
     String? folderId;
+    var driveConfirmed = false;
     try {
       final response = await sendAuthorized(
         session,
@@ -114,20 +117,23 @@ class AliyunDriveProvider extends CloudDriveProvider {
       );
       if (response.isSuccess) {
         final json = response.jsonObject;
-        userId = jsonString(json['user_id']) ?? userId;
+        userId = jsonString(json['user_id']) ?? oauthUserId;
+        driveId = jsonString(json['default_drive_id']);
         displayName ??=
             jsonString(json['name']) ?? jsonString(json['nick_name']);
         folderId = jsonString(json['folder_id']);
+        driveConfirmed = driveId != null;
       }
     } on CloudBackupException {
-      // getDriveInfo 失败会在随后的 prepare() 暴露。
+      // getDriveInfo 失败时无法确认实际授权目录，身份保持未确认。
     }
-    // 文件夹级授权下，同一账号重授权到不同文件夹也属于不同备份目的地。
-    final id = userId == null
+    // 只有 getDriveInfo 成功确认了 drive 与授权目录（整盘或指定文件夹）才产出
+    // 稳定目的地 ID，避免整盘改为文件夹授权时短暂失败误判为目的地未变。
+    final id = !driveConfirmed || userId == null
         ? null
         : folderId == null
-        ? userId
-        : '$userId:$folderId';
+        ? '$userId:$driveId'
+        : '$userId:$driveId:$folderId';
     if (id == null && displayName == null) return null;
     return CloudDriveAccount(id: id, displayName: displayName);
   }

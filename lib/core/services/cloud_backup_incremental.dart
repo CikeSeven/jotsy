@@ -200,7 +200,9 @@ class CloudIncrementalBackup {
         }
       }
 
-      if (latestIndex != null) {
+      // 只复用仍处于保留窗口内的快照所引用的包：已跌出保留窗口的快照及其
+      // 超过宽限期的包随时可能被另一台设备的清理回收。
+      if (latestIndex != null && retainedStems.contains(latest!.stem)) {
         rememberKnownPacks(latestIndex);
       }
       if (latest != null && !latest.usesCurrentFormat) {

@@ -396,6 +396,7 @@ void main() {
         config: const CloudDriveCredentials(token: token).toConfig(),
       );
       await targets.saveTarget(target);
+      target = targets.targetById(target.id)!;
       await newService().backupIncremental(target, resolveChain: newChain());
       fixture.documents = await Directory(
         p.join(fixture.root.path, 'fresh_install'),
@@ -793,7 +794,7 @@ void main() {
   );
 
   test(
-    'manual backup creates a new snapshot instead of pruning its only restore point',
+    'manual backup creates a self-contained snapshot instead of reusing packs from an evicted restore point',
     () async {
       final service = newService();
       await service.backupIncremental(target, resolveChain: newChain());
@@ -813,33 +814,145 @@ void main() {
         target.id,
         (options) => options.copyWith(keepSnapshots: 10),
       );
-      now = now.add(const Duration(minutes: 20));
+      // 超过 24 小时宽限期：另一台设备随时可回收已跌出保留窗口的 snapA 与 packA。
+      now = now.add(const Duration(days: 2));
+      remote.beforeUpload = (name) {
+        if (name.endsWith('.snap')) {
+          remote.files
+            ..remove(snapA.index.fileName)
+            ..remove(snapA.snapshot!.fileName)
+            ..remove(packA);
+        }
+      };
       final uploadsBefore = remote.uploads.length;
 
       final result = await service.backupIncremental(target);
 
       expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
-      // 复用了链 A 已有的新版包，没有重传媒体，只补了新快照与索引。
-      expect(
-        remote.uploads
-            .sublist(uploadsBefore)
-            .where((name) => name.endsWith('.pack')),
-        isEmpty,
-      );
+      final newPacks = remote.uploads
+          .sublist(uploadsBefore)
+          .where((name) => name.endsWith('.pack'))
+          .toList();
+      expect(newPacks, hasLength(1));
+      expect(newPacks.single, isNot(packA));
+
       final listing = (await service.listBackups(target)).incremental;
       expect(listing.snapshots, hasLength(10));
       final newestA = listing.latestOf(snapA.chain);
       expect(newestA, isNotNull);
       expect(newestA!.stem, isNot(snapA.stem));
-      expect(remote.files, contains(packA));
 
-      final opened = await service.openIncrementalSnapshot(
+      // 即使 snapA 与 packA 已被另一台设备并发回收，新快照仍可在新设备上完整恢复。
+      final expectedMedia = {
+        for (final entry in fixture.originalMedia.entries)
+          p.relative(entry.key, from: fixture.documents.path): entry.value,
+      };
+      fixture.documents = await Directory(
+        p.join(fixture.root.path, 'fresh_after_eviction_race'),
+      ).create();
+      final freshService = newService();
+      final opened = await freshService.openIncrementalSnapshot(
         target,
         newestA,
         password: null,
       );
       addTearDown(opened.dispose);
-      expect(opened.index.packNames, {packA});
+      expect(opened.index.packNames, {newPacks.single});
+      await freshService.restoreIncremental(
+        target,
+        opened,
+        mode: BackupImportMode.replaceAll,
+      );
+      for (final MapEntry(key: relative, value: bytes)
+          in expectedMedia.entries) {
+        expect(
+          await File(p.join(fixture.documents.path, relative)).readAsBytes(),
+          bytes,
+          reason: relative,
+        );
+      }
+    },
+  );
+
+  test(
+    'skips pruning when the newly committed index is not yet visible in listFiles',
+    () async {
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain());
+      final first = await latestSnapshot(service);
+      final firstPack = remote.namesEndingWith('.pack').single;
+      // 9 份另一条链的较新快照：加上 first 刚好 10 份，first 仍在保留窗口内。
+      const chainB = 'bbbbbbbb';
+      for (var i = 1; i <= 9; i++) {
+        final stemB = incrementalSnapshotStem(
+          now.add(Duration(minutes: i)),
+          chainB,
+          i.toRadixString(16).padLeft(16, '0'),
+        );
+        remote.files['$stemB.idx'] = const [1];
+        remote.files['$stemB.snap'] = const [1];
+      }
+      await targets.updateOptions(
+        target.id,
+        (options) => options.copyWith(keepSnapshots: 10),
+      );
+      await fixture.database.createDiary(
+        title: 'reuses firstPack',
+        contentDocJson: '[]',
+        contentText: '',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(days: 2));
+
+      String? committedIdx;
+      remote.beforeUpload = (name) {
+        if (name.endsWith('.idx')) committedIdx = name;
+      };
+      final listsBefore = remote.listCalls;
+      remote.beforeListFiles = (call) {
+        if (call == listsBefore + 2) {
+          // 清理刷新清单时：链 B 并发多了一份快照把 first 挤出窗口，且网盘
+          // 列表（最终一致）尚未返回刚刚上传的 committedIdx。
+          final stemB10 = incrementalSnapshotStem(
+            now.subtract(const Duration(minutes: 1)),
+            chainB,
+            '000000000000000a',
+          );
+          remote.files['$stemB10.idx'] = const [1];
+          remote.files['$stemB10.snap'] = const [1];
+        }
+      };
+      remote.isVisibleInList = (call, fileName) =>
+          !(call == listsBefore + 2 && fileName == committedIdx);
+
+      final result = await service.backupIncremental(target);
+
+      expect(result.outcome, CloudIncrementalBackupOutcome.uploaded);
+      expect(committedIdx, isNotNull);
+      // 因为清单还没看到新索引，清理必须跳过：旧索引和被复用的 firstPack 均保留。
+      expect(remote.deletes, isEmpty);
+      expect(remote.files, contains(first.index.fileName));
+      expect(remote.files, contains(firstPack));
+
+      // 本地缓存的新索引也未被误清，新索引可见后可正常打开并恢复。
+      final local = await service.localState();
+      expect(
+        await local.cachedIndex(target.id, committedIdx!, password: null),
+        isNotNull,
+      );
+      remote.isVisibleInList = null;
+      remote.beforeListFiles = null;
+      final latest = (await service.listBackups(
+        target,
+      )).incremental.latestOf(first.chain)!;
+      expect(latest.index.fileName, committedIdx);
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        latest,
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      expect(opened.index.packNames, {firstPack});
     },
   );
 
@@ -1239,6 +1352,71 @@ void main() {
           ),
         ),
       );
+    },
+  );
+
+  test(
+    'token refresh on a re-authorized unverified OAuth target does not fail restore preview',
+    () async {
+      final drive = _RotatingDrive(remote);
+      final service = newService(drive: drive);
+      final staleBeforeReauth = targets.targetById(target.id)!;
+
+      // 重新授权后 fetchAccount 返回 null：destinationVersion 升至 1。
+      final reauthorized = await service.completeAuthorization(
+        kind: CloudBackupKind.googleDrive,
+        token: const CloudOAuthToken(accessToken: 'a1', refreshToken: 'r1'),
+        existing: staleBeforeReauth,
+      );
+      expect(reauthorized.destinationVersion, 1);
+
+      await service.backupIncremental(reauthorized, resolveChain: newChain());
+      final snapshot = await latestSnapshot(service);
+
+      // 模拟自动备份在持有位置锁期间刷新并落盘了新令牌，而恢复调用方手里仍是
+      // 刷新前读取的同版本 target。
+      await targets.updateConfig(
+        reauthorized.id,
+        (config) => <String, Object?>{
+          ...config,
+          'token': const CloudOAuthToken(
+            accessToken: 'a2',
+            refreshToken: 'r2',
+          ).toJson(),
+        },
+      );
+
+      // 重新授权前的旧版本 target 仍必须被拒绝。
+      await expectLater(
+        service.openIncrementalSnapshot(
+          staleBeforeReauth,
+          snapshot,
+          password: null,
+        ),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (error) => error.failure,
+            'failure',
+            CloudBackupFailure.notFound,
+          ),
+        ),
+      );
+
+      // 同一目的地版本下仅刷新令牌：预检与恢复必须成功并使用最新令牌。
+      final opened = await service.openIncrementalSnapshot(
+        reauthorized,
+        snapshot,
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      expect(drive.session.token.refreshToken, 'r2');
+
+      await service.restoreIncremental(
+        reauthorized,
+        opened,
+        mode: BackupImportMode.replaceAll,
+      );
+      expect(drive.session.token.refreshToken, 'r2');
     },
   );
 }

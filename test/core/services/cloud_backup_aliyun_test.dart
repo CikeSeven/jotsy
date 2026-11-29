@@ -489,7 +489,7 @@ void main() {
     );
 
     test(
-      'fetchAccount reads stable user id, folder scope and falls back to getDriveInfo',
+      'fetchAccount requires getDriveInfo to confirm directory identity and falls back when users/info fails',
       () async {
         server.json(
           'GET',
@@ -498,16 +498,16 @@ void main() {
         );
 
         final rootAccount = await provider().fetchAccount(http, session());
-        expect(rootAccount?.id, 'u1');
+        expect(rootAccount?.id, 'u1:d1');
         expect(rootAccount?.displayName, '旧昵称');
 
         // 文件夹级授权时把授权文件夹编入稳定标识，换目录也能识别。
         aliyun.grantedFolderId = 'folder-a';
         final folderAccount = await provider().fetchAccount(http, session());
-        expect(folderAccount?.id, 'u1:folder-a');
+        expect(folderAccount?.id, 'u1:d1:folder-a');
         expect(folderAccount?.displayName, '旧昵称');
 
-        // oauth/users/info 失败时仍能从 getDriveInfo 取到稳定的 user_id。
+        // oauth/users/info 失败时仍能从 getDriveInfo 取到稳定的 user_id 与目录。
         server.json(
           'GET',
           '/oauth/users/info',
@@ -515,8 +515,25 @@ void main() {
           status: 500,
         );
         final fallback = await provider().fetchAccount(http, session());
-        expect(fallback?.id, 'u1:folder-a');
+        expect(fallback?.id, 'u1:d1:folder-a');
         expect(fallback?.displayName, isNull);
+
+        // oauth/users/info 成功但 getDriveInfo 失败时无法确认授权目录：
+        // 账号 ID 必须为空，避免整盘改为文件夹授权时误判目的地未变。
+        server.json(
+          'GET',
+          '/oauth/users/info',
+          (_) => {'id': 'u1', 'name': '旧昵称'},
+        );
+        server.json(
+          'POST',
+          '/adrive/v1.0/user/getDriveInfo',
+          (_) => {'code': 'InternalError'},
+          status: 500,
+        );
+        final unconfirmed = await provider().fetchAccount(http, session());
+        expect(unconfirmed?.id, isNull);
+        expect(unconfirmed?.displayName, '旧昵称');
       },
     );
   });

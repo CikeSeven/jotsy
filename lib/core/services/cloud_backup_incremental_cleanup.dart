@@ -24,6 +24,12 @@ Future<void> pruneIncrementalQuietly({
     // 给另一台设备在宽限期内完成续传的机会。
     final now = clock();
     final listing = IncrementalRemoteListing.of(await io.listFiles());
+    // 刚确认或刚提交的索引尚未出现在远端清单里（网盘列表最终一致）时跳过本轮
+    // 清理：否则清理规划看不到它的媒体包引用，可能删掉它复用的旧包。
+    if (protectStem != null &&
+        !listing.snapshots.any((snapshot) => snapshot.stem == protectStem)) {
+      return;
+    }
     final readable = <String, IncrementalIndex>{};
     for (final snapshot in retainedIncrementalSnapshots(
       listing,

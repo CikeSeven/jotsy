@@ -89,6 +89,7 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
   final ScrollChromeHider _hider = ScrollChromeHider(revealAtEnd: true);
   bool _revealed = true;
   bool _titlePast = false;
+  int _hideLockCount = 0;
   ScrollMetrics? _pendingTitleMetrics;
 
   @override
@@ -126,7 +127,7 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
     if (notification.metrics.axis != Axis.vertical) {
       return false;
     }
-    if (widget.hideOnScroll) {
+    if (widget.hideOnScroll && _hideLockCount == 0) {
       final hidden = _hider.handle(notification);
       if (hidden != null) {
         _setRevealed(!hidden);
@@ -141,8 +142,37 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
       // 外部原因浮出后，下一次滚动收起要重新累计满阈值。
       _hider.reset();
       _setRevealed(true);
-    } else if (widget.hideOnScroll) {
+    } else if (widget.hideOnScroll && _hideLockCount == 0) {
       _setRevealed(false);
+    }
+    return true;
+  }
+
+  VoidCallback _acquireHideLock() {
+    _hideLockCount += 1;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      _releaseHideLock();
+    };
+  }
+
+  void _releaseHideLock() {
+    if (_hideLockCount > 0) {
+      _hideLockCount -= 1;
+      if (_hideLockCount == 0) {
+        // 解锁后重新累计滚动收起阈值，避免一解锁立刻跳隐。
+        _hider.reset();
+      }
+    }
+  }
+
+  bool _handleHideLock(FloatingTopBarHideLockNotification notification) {
+    if (notification.locked) {
+      _hideLockCount += 1;
+    } else {
+      _releaseHideLock();
     }
     return true;
   }
@@ -236,20 +266,24 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
         statusBarColor != null && FloatingTopBarStatusStrip.fadesOf(context);
     return Stack(
       children: <Widget>[
-        NotificationListener<FloatingTopBarRevealNotification>(
-          onNotification: _handleRevealRequest,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _handleScroll,
-            child: FloatingTopBarCover(
-              coveredBottom: _coveredBottom,
-              child: widget.insetChild
-                  ? Padding(
-                      padding: EdgeInsets.only(
-                        top: _statusBar + FloatingTopBar.extent,
-                      ),
-                      child: widget.child,
-                    )
-                  : widget.child,
+        NotificationListener<FloatingTopBarHideLockNotification>(
+          onNotification: _handleHideLock,
+          child: NotificationListener<FloatingTopBarRevealNotification>(
+            onNotification: _handleRevealRequest,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _handleScroll,
+              child: FloatingTopBarCover(
+                coveredBottom: _coveredBottom,
+                acquireHideLock: _acquireHideLock,
+                child: widget.insetChild
+                    ? Padding(
+                        padding: EdgeInsets.only(
+                          top: _statusBar + FloatingTopBar.extent,
+                        ),
+                        child: widget.child,
+                      )
+                    : widget.child,
+              ),
             ),
           ),
         ),
@@ -303,6 +337,15 @@ class FloatingTopBarRevealNotification extends Notification {
   final bool revealed;
 }
 
+/// 暂停或恢复浮岛“随滚动自动收起”（计数配对：上锁期间保持当前显隐状态，
+/// 不因内容或浮层内滚动触发收起）。目录卡片打开时发送 `locked: true`，
+/// 关闭或卸载时成对发送 `locked: false`。
+class FloatingTopBarHideLockNotification extends Notification {
+  const FloatingTopBarHideLockNotification({required this.locked});
+
+  final bool locked;
+}
+
 /// 浮岛顶栏盖住内容顶部的范围，给下面的内容查询：正文的光标避让、选区菜单
 /// 与查找跳转据此把“看得见的范围”的上沿压到岛的下面（日记编辑器经
 /// `diaryEditorVisibleRange` 与 `DiaryEditorViewport` 读取）。
@@ -313,11 +356,15 @@ class FloatingTopBarCover extends InheritedWidget {
   const FloatingTopBarCover({
     super.key,
     required this.coveredBottom,
+    this.acquireHideLock,
     required super.child,
   });
 
   /// 被状态栏与浮岛盖住的部分的下缘（全局纵坐标）。
   final double Function() coveredBottom;
+
+  /// 向所属 [FloatingTopBarHost] 申请一次幂等的隐藏锁释放句柄。
+  final VoidCallback Function()? acquireHideLock;
 
   /// [context] 上方浮岛盖住部分的下缘（全局纵坐标）；不在浮岛顶栏之下时为
   /// null。不建立依赖。
@@ -325,6 +372,15 @@ class FloatingTopBarCover extends InheritedWidget {
     final element = context
         .getElementForInheritedWidgetOfExactType<FloatingTopBarCover>();
     return (element?.widget as FloatingTopBarCover?)?.coveredBottom();
+  }
+
+  /// 向最近的 [FloatingTopBarHost] 申请一次“暂停随滚动自动收起”的隐藏锁，返回
+  /// 幂等的解锁回调（在 `dispose()` 中调用也不需要查找已失活上下文的祖先）；
+  /// 不在浮岛顶栏之下时返回 null。不建立依赖。
+  static VoidCallback? acquireHideLockOf(BuildContext context) {
+    final element = context
+        .getElementForInheritedWidgetOfExactType<FloatingTopBarCover>();
+    return (element?.widget as FloatingTopBarCover?)?.acquireHideLock?.call();
   }
 
   @override

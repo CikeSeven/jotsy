@@ -12,6 +12,7 @@ import '../providers/diary_preview_style_provider.dart';
 import '../widgets/diary_preview/diary_preview_find.dart';
 import '../widgets/diary_preview/diary_preview_pager.dart';
 import '../widgets/diary_preview/diary_preview_view.dart';
+import '../widgets/diary_toc/diary_toc_shortcuts.dart';
 
 export '../models/diary_preview_result.dart';
 export '../models/diary_preview_sequence.dart';
@@ -76,13 +77,16 @@ class DiaryPreviewPage extends ConsumerWidget {
     if (sequence == null || !sequence.canPage) {
       return DiaryPreviewFindShortcuts(
         currentDiaryId: () => diaryId,
-        child: DesktopPageKeys(
-          onEscape: () => Navigator.of(context).maybePop(),
-          child: DiaryPreviewView(
-            diaryId: diaryId,
-            initialDetail: initialDetail,
-            coverHero: coverHero,
-            initialFind: initialFind,
+        child: DiaryPreviewTocShortcuts(
+          currentDiaryId: () => diaryId,
+          child: DesktopPageKeys(
+            onEscape: () => Navigator.of(context).maybePop(),
+            child: DiaryPreviewView(
+              diaryId: diaryId,
+              initialDetail: initialDetail,
+              coverHero: coverHero,
+              initialFind: initialFind,
+            ),
           ),
         ),
       );

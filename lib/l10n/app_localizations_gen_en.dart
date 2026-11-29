@@ -21404,4 +21404,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoFocusKeepScreenOnSub =>
       'Restores system setting when paused or done';
+
+  @override
+  String get diaryTocTitle => 'Contents';
+
+  @override
+  String diaryTocReadProgress(int percent) {
+    return 'Read $percent%';
+  }
+
+  @override
+  String diaryTocRailSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Contents, $count headings',
+      one: 'Contents, 1 heading',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String diaryTocRailSemanticsCurrent(int count, String current) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Contents, $count headings, current: $current',
+      one: 'Contents, 1 heading, current: $current',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get diaryTocClose => 'Close contents';
+
+  @override
+  String get diaryTocCollapseToRail => 'Collapse to edge ticks';
+
+  @override
+  String get diaryTocPinToSidebar => 'Pin to side';
+
+  @override
+  String get diaryPreviewStyleHeadingToc => 'Heading contents';
+
+  @override
+  String get diaryPreviewStyleHeadingTocSubtitle =>
+      'Show a side outline when a diary has multiple headings';
 }

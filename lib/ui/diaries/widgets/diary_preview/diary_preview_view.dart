@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:widget_screenshot_plus/widget_screenshot_plus.dart';
 
+import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/app_service.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../home/widgets/home_hint_visibility_scope.dart';
@@ -24,6 +28,8 @@ import '../../controllers/diary_preview_extras.dart';
 import '../../controllers/diary_preview_edit_flow.dart';
 import '../../controllers/diary_preview_export_controller.dart';
 import '../../controllers/diary_tag_search_flow.dart';
+import '../../controllers/diary_toc_controller.dart';
+import '../../controllers/diary_toc_scroll_targets.dart';
 import '../../controllers/diary_todo_autosave_controller.dart';
 import '../../models/diary_find_query.dart';
 import '../../models/diary_preview_result.dart';
@@ -43,6 +49,9 @@ import 'diary_preview_more_menu.dart';
 import 'diary_preview_neighbors.dart';
 import 'diary_preview_surface.dart';
 import 'diary_preview_top_bar.dart';
+import '../diary_toc/diary_toc_glow.dart';
+import '../diary_toc/diary_toc_overlay.dart';
+import '../diary_toc/diary_toc_shortcuts.dart';
 import '../../../app_surface/widgets/app_page_backdrop.dart';
 
 /// 一篇日记的预览（阅读优先）：数据、只读正文与动作。
@@ -134,6 +143,12 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   late final DiaryTodoAutoSaveController _todoAutoSave;
 
   DiaryEditorController? _controller;
+  DiaryTocController? _tocController;
+  DiaryPreviewTocRequests? _tocRequests;
+  int _lastTocRequestSeq = 0;
+  int _tocEntranceSeq = 0;
+  bool _tocEnabled = false;
+  String? _lastActiveDiaryId;
   String? _boundContentRaw;
   StreamSubscription<af.EditorTransactionValue>? _docChanges;
   DiaryWithTags? _currentDetail;
@@ -159,7 +174,24 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final requests = DiaryPreviewTocRequests.maybeOf(context);
+    if (!identical(_tocRequests, requests)) {
+      _tocRequests?.removeListener(_onTocRequest);
+      _tocRequests?.activeDiaryId.removeListener(_onActiveDiaryChanged);
+      _tocRequests = requests;
+      _lastTocRequestSeq = requests?.seq ?? 0;
+      _lastActiveDiaryId = requests?.activeDiaryId.value;
+      requests?.addListener(_onTocRequest);
+      requests?.activeDiaryId.addListener(_onActiveDiaryChanged);
+    }
+  }
+
+  @override
   void dispose() {
+    _tocRequests?.removeListener(_onTocRequest);
+    _tocRequests?.activeDiaryId.removeListener(_onActiveDiaryChanged);
     _chromeBoard?.retract(widget.diaryId);
     // 返回飞行在本帧绘制前已结束，此时释放占位画面是安全的。
     if (widget.ownsCoverHero) {
@@ -169,6 +201,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     _todoAutoSave.dispose();
     _docChanges?.cancel();
     detachFind();
+    _tocController?.dispose();
     _controller?.dispose();
     _export
       ..removeListener(_handleExportChanged)
@@ -177,12 +210,55 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     super.dispose();
   }
 
+  void _onTocRequest() {
+    final requests = _tocRequests;
+    final toc = _tocController;
+    if (!mounted || requests == null || toc == null) return;
+    if (requests.seq == _lastTocRequestSeq) return;
+    _lastTocRequestSeq = requests.seq;
+    if (requests.targetDiaryId != widget.diaryId) return;
+    // 与 DiaryTocOverlay 保持同一门控：关闭标题目录、截图或非正文态时快捷键不生效。
+    if (!_tocEnabled || _export.capturingLongImage) return;
+    final reduced = ExpressiveMotion.reduceMotion(context);
+    switch (requests.kind) {
+      case DiaryTocShortcutKind.toggle:
+        toc.toggleOverlay();
+      case DiaryTocShortcutKind.prevHeading:
+        unawaited(
+          toc.jumpStep(-1, isDesktop: AppPlatform.isDesktop, reduced: reduced),
+        );
+      case DiaryTocShortcutKind.nextHeading:
+        unawaited(
+          toc.jumpStep(1, isDesktop: AppPlatform.isDesktop, reduced: reduced),
+        );
+      case null:
+        break;
+    }
+  }
+
+  void _onActiveDiaryChanged() {
+    final activeId = _tocRequests?.activeDiaryId.value;
+    if (activeId == _lastActiveDiaryId) return;
+    final wasActive = _lastActiveDiaryId == widget.diaryId;
+    _lastActiveDiaryId = activeId;
+    if (!mounted) return;
+    if (activeId == widget.diaryId && !wasActive) {
+      // 翻页器滑到本篇：让细条重放一次进场长出动效（#406 §4）。
+      setState(() => _tocEntranceSeq += 1);
+    } else if (wasActive && activeId != widget.diaryId) {
+      _tocController?.closeOverlayIfOpen();
+    }
+  }
+
   void _handleExportChanged() {
     if (!mounted) {
       return;
     }
-    // 截取分享长图时关掉查找：高亮不进图片。
-    if (_export.capturingLongImage) closeFind();
+    // 截取分享长图时关掉查找与目录卡片：高亮与浮层不进图片。
+    if (_export.capturingLongImage) {
+      closeFind();
+      _tocController?.closeOverlayIfOpen();
+    }
     setState(() {});
     final busy = _export.busy;
     if (busy != _reportedBusy) {
@@ -206,12 +282,23 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       readOnly: true,
     );
     _controller = controller;
-    // 查找交接到新会话（开着的查找不消失）；首次绑定时按入口带的搜索词
-    // 打开。旧控制器在交接之后才释放。
+    // 查找与标题目录交接到新会话（开着的查找不消失）；首次绑定时按入口带的
+    // 搜索词打开。旧控制器在交接之后才释放。
     attachFind(
       controller,
       initial: previous == null ? widget.initialFind : null,
     );
+    if (_tocController == null) {
+      _tocController = DiaryTocController(
+        editorController: controller,
+        scrollTarget: DiaryPreviewTocScrollTarget(
+          scrollController: _scrollController,
+        ),
+        editing: false,
+      );
+    } else {
+      _tocController!.updateEditorController(controller);
+    }
     previous?.dispose();
     _docChanges = controller.state.transactionStream.listen((
       af.EditorTransactionValue change,
@@ -325,6 +412,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   }
 
   Widget _buildPage(BuildContext context) {
+    _tocEnabled = false;
     final detailAsync = ref.watch(diaryDetailProvider(widget.diaryId));
 
     // 入口（列表、搜索、日历）已持有同一篇日记的完整数据（分页查询包含正文与
@@ -464,61 +552,110 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         scrollController: _scrollController,
       ),
     );
-    return wrapFindPopScope(
-      DiaryPreviewSurface(
-        resolved: resolved,
-        scrollController: _scrollController,
-        chrome: board == null ? chrome : null,
-        // 正文查找的悬浮卡片（见 DiaryPreviewFindHost）。
-        bottomBar: buildFindBar(context),
-        content: WidgetShotPlus(
-          key: _shareCaptureKey,
-          child: DiaryPreviewContent(
-            detail: detail,
-            viewData: viewData,
-            controller: _controller,
-            scrollController: _scrollController,
-            resolved: resolved,
-            behavior: behavior,
-            // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
-            coverHeroTag: widget.host != null
-                ? null
-                : widget.coverHeroTag ?? diaryCoverHeroTag(widget.diaryId),
-            coverPlaceholder: widget.coverHero?.placeholder,
-            capturingLongImage: _export.capturingLongImage,
-            // 开着查找时最后几行也能滚到查找栏上方。
-            extraBottomPadding: findBottomPadding,
-            paging: widget.paging,
-            notebooks: notebooks,
-            comments: comments,
-            backlinks: DiaryPreviewExtras.backlinks(
-              ref,
-              detail.diary,
-              suppressed: capturing,
+    final toc = _tocController!;
+    final tocEnabled = behavior.headingToc && !capturing;
+    _tocEnabled = tocEnabled;
+    final tocBottomAvoid = findBottomPadding > 0
+        ? math.max(72.0, findBottomPadding + 24.0)
+        : 72.0;
+    final tocBottomMargin = findBottomPadding > 0
+        ? math.max(16.0, findBottomPadding + 12.0)
+        : 16.0;
+    final surface = DiaryPreviewSurface(
+      resolved: resolved,
+      scrollController: _scrollController,
+      chrome: board == null ? chrome : null,
+      // 正文查找的悬浮卡片（见 DiaryPreviewFindHost）。
+      bottomBar: buildFindBar(context),
+      tocCardOpen: toc.cardOpen,
+      tocOverlay: DiaryTocOverlay(
+        controller: toc,
+        enabled: tocEnabled,
+        contentMaxWidth: resolved.maxContentWidth,
+        contentHorizontalPadding: resolved.horizontalPadding,
+        embedded: widget.host != null,
+        bottomAvoid: tocBottomAvoid,
+        bottomCardMargin: tocBottomMargin,
+        entranceKey: _tocEntranceSeq,
+      ),
+      content: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          toc.invalidateLayout();
+          return false;
+        },
+        child: NotificationListener<UserScrollNotification>(
+          onNotification: (UserScrollNotification notification) {
+            if (notification.direction != ScrollDirection.idle) {
+              toc.notifyUserScroll();
+            }
+            return false;
+          },
+          child: DiaryTocGlowHost(
+            controller: toc.glow,
+            child: WidgetShotPlus(
+              key: _shareCaptureKey,
+              child: DiaryPreviewContent(
+                detail: detail,
+                viewData: viewData,
+                controller: _controller,
+                scrollController: _scrollController,
+                resolved: resolved,
+                behavior: behavior,
+                // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
+                coverHeroTag: widget.host != null
+                    ? null
+                    : widget.coverHeroTag ?? diaryCoverHeroTag(widget.diaryId),
+                coverPlaceholder: widget.coverHero?.placeholder,
+                capturingLongImage: _export.capturingLongImage,
+                // 开着查找时最后几行也能滚到查找栏上方。
+                extraBottomPadding: findBottomPadding,
+                paging: widget.paging,
+                notebooks: notebooks,
+                comments: comments,
+                backlinks: DiaryPreviewExtras.backlinks(
+                  ref,
+                  detail.diary,
+                  suppressed: capturing,
+                ),
+                aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
+                  ref,
+                  detail.diary,
+                  suppressed: capturing,
+                ),
+                onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
+                  context,
+                  ref,
+                ),
+                onOpenNotebook: notebooksEnabled
+                    ? (NotebookView notebook) => unawaited(
+                        openNotebookFromAnywhere(context, ref, notebook),
+                      )
+                    : null,
+                onOpenTag: (int tagId) =>
+                    unawaited(openDiaryTagSearch(context, tagId)),
+                onOpenImage: _openImageViewer,
+                actions: actions,
+                titleAnchor: _titleAnchor,
+              ),
             ),
-            aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
-              ref,
-              detail.diary,
-              suppressed: capturing,
-            ),
-            onAiContinueChat: DiaryPreviewExtras.aiContinueChat(context, ref),
-            onOpenNotebook: notebooksEnabled
-                ? (NotebookView notebook) => unawaited(
-                    openNotebookFromAnywhere(context, ref, notebook),
-                  )
-                : null,
-            onOpenTag: (int tagId) =>
-                unawaited(openDiaryTagSearch(context, tagId)),
-            onOpenImage: _openImageViewer,
-            actions: actions,
-            titleAnchor: _titleAnchor,
           ),
         ),
-        overlay: ActionLoadingOverlay(
-          visible: _export.showLoading,
-          label: _export.loadingLabel,
-        ),
       ),
+      overlay: ActionLoadingOverlay(
+        visible: _export.showLoading,
+        label: _export.loadingLabel,
+      ),
+    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: toc.cardOpen,
+      child: surface,
+      builder: (BuildContext context, bool tocOpen, Widget? child) {
+        return wrapFindPopScope(
+          child!,
+          extraBlocked: tocOpen,
+          onBeforeCloseFind: toc.closeOverlayIfOpen,
+        );
+      },
     );
   }
 }

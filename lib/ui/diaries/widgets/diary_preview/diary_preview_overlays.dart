@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -58,12 +59,19 @@ class DiaryPreviewProgressLine extends StatelessWidget {
 /// “回到顶部”按钮：滚过 1.5 屏后出现（`fast` 缩放 + 淡入），点按以
 /// `standard` + `spatial` 滚回顶部，减少动画时直接跳回。
 class DiaryPreviewBackToTop extends StatefulWidget {
-  const DiaryPreviewBackToTop({super.key, required this.controller});
+  const DiaryPreviewBackToTop({
+    super.key,
+    required this.controller,
+    this.suppressed,
+  });
 
   /// 滚过几屏后出现。
   static const double revealScreens = 1.5;
 
   final ScrollController controller;
+
+  /// 为 true 时临时隐藏让位（例如标题目录浮动卡片打开期间，#406 §5）。
+  final ValueListenable<bool>? suppressed;
 
   @override
   State<DiaryPreviewBackToTop> createState() => _DiaryPreviewBackToTopState();
@@ -76,6 +84,7 @@ class _DiaryPreviewBackToTopState extends State<DiaryPreviewBackToTop> {
   void initState() {
     super.initState();
     widget.controller.addListener(_sync);
+    widget.suppressed?.addListener(_sync);
   }
 
   @override
@@ -84,6 +93,13 @@ class _DiaryPreviewBackToTopState extends State<DiaryPreviewBackToTop> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_sync);
       widget.controller.addListener(_sync);
+    }
+    if (oldWidget.suppressed != widget.suppressed) {
+      oldWidget.suppressed?.removeListener(_sync);
+      widget.suppressed?.addListener(_sync);
+    }
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.suppressed != widget.suppressed) {
       _sync();
     }
   }
@@ -91,12 +107,17 @@ class _DiaryPreviewBackToTopState extends State<DiaryPreviewBackToTop> {
   @override
   void dispose() {
     widget.controller.removeListener(_sync);
+    widget.suppressed?.removeListener(_sync);
     _visible.dispose();
     super.dispose();
   }
 
-  /// 只在跨过阈值时通知，滚动途中不逐帧重建按钮。
+  /// 只在跨过阈值或让位状态变化时通知，滚动途中不逐帧重建按钮。
   void _sync() {
+    if (widget.suppressed?.value ?? false) {
+      _visible.value = false;
+      return;
+    }
     final controller = widget.controller;
     if (controller.positions.length != 1) {
       return;

@@ -47,6 +47,7 @@ class SettingsService {
     required bool tagFilterMemoryEnabled,
     required bool dayPhotoSuggestionsEnabled,
     required bool diaryToolbarAlwaysVisible,
+    required bool diaryTocSidebarPinned,
     required String? diaryToolbarSizeRaw,
     required int diaryCardTagLimit,
     required String? diaryToolbarOrderRaw,
@@ -86,6 +87,9 @@ class SettingsService {
        ),
        diaryToolbarAlwaysVisibleNotifier = ValueNotifier<bool>(
          diaryToolbarAlwaysVisible,
+       ),
+       diaryTocSidebarPinnedNotifier = ValueNotifier<bool>(
+         diaryTocSidebarPinned,
        ),
        diaryToolbarSizeRawNotifier = ValueNotifier<String?>(
          diaryToolbarSizeRaw,
@@ -149,6 +153,10 @@ class SettingsService {
   /// 编辑器悬浮工具栏是否常驻页面底部、不随软键盘出现与消失（默认关）。
   /// 是否接实体键盘因设备而异，属于本机偏好，不随备份导出。
   final ValueNotifier<bool> diaryToolbarAlwaysVisibleNotifier;
+
+  /// 宽窗口下标题目录是否常驻右侧边栏（默认开；收起为边缘细条时为 false）。
+  /// 属于当前设备的窗口阅读偏好，不随备份导出、不参与同步。
+  final ValueNotifier<bool> diaryTocSidebarPinnedNotifier;
 
   /// 编辑器工具栏大小的存储值（`DiaryToolbarSize.storageKey`，解码在 UI 层）。
   /// 本机偏好，不随备份导出；未设置为 null（标准大小）。
@@ -271,6 +279,8 @@ class SettingsService {
       'app.settings.day_photo_suggestions_enabled';
   static const _keyDiaryToolbarAlwaysVisible =
       'app.settings.diary_toolbar_always_visible';
+  static const _keyDiaryTocSidebarPinned =
+      'app.settings.diary_toc_sidebar_pinned';
   static const _keyDiaryToolbarSize = 'app.settings.diary_toolbar_size';
   static const _keyRememberedTagFilterIds =
       'app.settings.remembered_tag_filter_ids';
@@ -361,6 +371,7 @@ class SettingsService {
         prefs.getBool(_keyTagFilterMemoryEnabled) ?? false;
     final storedDayPhotoSuggestions = prefs.get(_keyDayPhotoSuggestionsEnabled);
     final storedToolbarAlwaysVisible = prefs.get(_keyDiaryToolbarAlwaysVisible);
+    final storedDiaryTocSidebarPinned = prefs.get(_keyDiaryTocSidebarPinned);
     final storedToolbarSize = prefs.get(_keyDiaryToolbarSize);
     final storedDiaryCardTagLimit = prefs.get(_keyDiaryCardTagLimit);
     final diaryCardTagLimit = _normalizeDiaryCardTagLimit(
@@ -404,6 +415,9 @@ class SettingsService {
       diaryToolbarAlwaysVisible: storedToolbarAlwaysVisible is bool
           ? storedToolbarAlwaysVisible
           : false,
+      diaryTocSidebarPinned: storedDiaryTocSidebarPinned is bool
+          ? storedDiaryTocSidebarPinned
+          : true,
       diaryToolbarSizeRaw: storedToolbarSize is String
           ? storedToolbarSize
           : null,
@@ -529,6 +543,7 @@ class SettingsService {
       dayPhotoSuggestionsEnabledNotifier.value;
   bool get isDiaryToolbarAlwaysVisible =>
       diaryToolbarAlwaysVisibleNotifier.value;
+  bool get isDiaryTocSidebarPinned => diaryTocSidebarPinnedNotifier.value;
   String? get diaryToolbarSizeRaw => diaryToolbarSizeRawNotifier.value;
   String? get rememberedTagFilterIdsRaw =>
       _prefs.getString(_keyRememberedTagFilterIds);
@@ -870,6 +885,11 @@ class SettingsService {
     await _writePreference(
       _prefs.setBool(_keyDiaryToolbarAlwaysVisible, enabled),
     );
+  }
+
+  Future<void> setDiaryTocSidebarPinned(bool pinned) async {
+    diaryTocSidebarPinnedNotifier.value = pinned;
+    await _writePreference(_prefs.setBool(_keyDiaryTocSidebarPinned, pinned));
   }
 
   Future<void> setDiaryToolbarSizeRaw(String value) async {

@@ -22,6 +22,7 @@ import 'diary_preview_find.dart';
 import 'diary_preview_neighbors.dart';
 import 'diary_preview_top_bar.dart';
 import 'diary_preview_view.dart';
+import '../diary_toc/diary_toc_shortcuts.dart';
 
 /// 预览页的左右翻页：按进入时所在列表的顺序（[DiaryPreviewSequence]）在
 /// 一个路由里翻看多篇日记，每页是一个完整的 [DiaryPreviewView]。
@@ -284,25 +285,30 @@ class _DiaryPreviewPagerState extends ConsumerState<DiaryPreviewPager> {
       itemBuilder: (BuildContext context, DiaryPagerPosition position) =>
           _pageAt(l10n, position),
     );
-    // Ctrl / ⌘ + F 在翻页器（含 DesktopPageKeys）外面接住，交给当前这一篇。
+    // Ctrl / ⌘ + F 与标题目录快捷键在翻页器（含 DesktopPageKeys）外面接住，
+    // 交给当前这一篇；activeDiaryId 变化时对应页的细条重放进场，不重建子页。
     return DiaryPreviewFindShortcuts(
       currentDiaryId: () => _ids[_current],
-      child: DiaryPreviewChromeScope(
-        board: _chrome,
-        // 只有浮岛这一层随登记变化重建，翻页器原样交回、不重建。换篇时
-        // 浮岛立即回来，颜色按新的一篇过渡。
-        child: ListenableBuilder(
-          listenable: _chrome,
-          child: pager,
-          builder: (BuildContext context, Widget? pager) {
-            final id = _ids[_current];
-            return DiaryPreviewTopBarHost(
-              entry: _chrome[id],
-              resetKey: id,
-              themed: true,
-              child: pager!,
-            );
-          },
+      child: DiaryPreviewTocShortcuts(
+        currentDiaryId: () => _ids[_current],
+        activeDiaryId: _ids[_current],
+        child: DiaryPreviewChromeScope(
+          board: _chrome,
+          // 只有浮岛这一层随登记变化重建，翻页器原样交回、不重建。换篇时
+          // 浮岛立即回来，颜色按新的一篇过渡。
+          child: ListenableBuilder(
+            listenable: _chrome,
+            child: pager,
+            builder: (BuildContext context, Widget? pager) {
+              final id = _ids[_current];
+              return DiaryPreviewTopBarHost(
+                entry: _chrome[id],
+                resetKey: id,
+                themed: true,
+                child: pager!,
+              );
+            },
+          ),
         ),
       ),
     );

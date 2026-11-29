@@ -33340,6 +33340,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restores system setting when paused or done'**
   String get todoFocusKeepScreenOnSub;
+
+  /// Header title of the diary heading table of contents.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get diaryTocTitle;
+
+  /// Reading progress badge inside the diary heading table of contents floating card.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {percent}%'**
+  String diaryTocReadProgress(int percent);
+
+  /// Screen-reader label for the diary heading table of contents rail when no active heading is matched yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Contents, 1 heading} other{Contents, {count} headings}}'**
+  String diaryTocRailSemantics(int count);
+
+  /// Screen-reader label for the diary heading table of contents rail including the current active heading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Contents, 1 heading, current: {current}} other{Contents, {count} headings, current: {current}}}'**
+  String diaryTocRailSemanticsCurrent(int count, String current);
+
+  /// Tooltip and semantics label for closing the diary heading table of contents card.
+  ///
+  /// In en, this message translates to:
+  /// **'Close contents'**
+  String get diaryTocClose;
+
+  /// Tooltip and semantics label for collapsing the wide-window pinned diary contents sidebar to the edge tick rail.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse to edge ticks'**
+  String get diaryTocCollapseToRail;
+
+  /// Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to side'**
+  String get diaryTocPinToSidebar;
+
+  /// Preview style reading behavior toggle title for the diary heading table of contents.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading contents'**
+  String get diaryPreviewStyleHeadingToc;
+
+  /// Preview style reading behavior toggle subtitle for the diary heading table of contents.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a side outline when a diary has multiple headings'**
+  String get diaryPreviewStyleHeadingTocSubtitle;
 }
 
 class _AppLocalizationsDelegate

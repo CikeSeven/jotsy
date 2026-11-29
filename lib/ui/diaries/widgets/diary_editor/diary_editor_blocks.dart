@@ -16,6 +16,7 @@ import 'diary_media_block.dart';
 import 'diary_block_marker_metrics.dart';
 import 'diary_block_markers.dart';
 import 'diary_callout_block.dart';
+import 'diary_heading_block.dart';
 import 'diary_link_card_block.dart';
 import 'diary_mind_map_block.dart';
 import 'diary_paragraph_block.dart';
@@ -70,8 +71,9 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
       markedFirstLineIndent:
           appearance.typography.paragraphFirstLineIndentExtent,
     ),
-    'heading': af.HeadingBlockComponentBuilder(
+    'heading': DiaryHeadingBlockBuilder(
       configuration: text,
+      editorState: controller.state,
       textStyleBuilder: (level) => diaryHeadingTextStyle(appearance, level),
     ),
     'bulleted_list': af.BulletedListBlockComponentBuilder(

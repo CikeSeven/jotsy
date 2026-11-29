@@ -19000,4 +19000,38 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get todoFocusKeepScreenOnSub => '一時停止・終了時に元の設定へ戻ります';
+
+  @override
+  String get diaryTocTitle => '目次';
+
+  @override
+  String diaryTocReadProgress(int percent) {
+    return '$percent% 既読';
+  }
+
+  @override
+  String diaryTocRailSemantics(int count) {
+    return '目次、見出し $count 件';
+  }
+
+  @override
+  String diaryTocRailSemanticsCurrent(int count, String current) {
+    return '目次、見出し $count 件、現在地：$current';
+  }
+
+  @override
+  String get diaryTocClose => '目次を閉じる';
+
+  @override
+  String get diaryTocCollapseToRail => '細いバーに折りたたむ';
+
+  @override
+  String get diaryTocPinToSidebar => 'サイドに固定';
+
+  @override
+  String get diaryPreviewStyleHeadingToc => '見出し目次';
+
+  @override
+  String get diaryPreviewStyleHeadingTocSubtitle =>
+      '見出しが複数あるときに端へ目次を表示して素早く移動します';
 }

@@ -17,6 +17,7 @@ class DiaryPreviewBehavior {
     this.longImageMode = DiaryPreviewLongImageMode.fold,
     this.openInEditor = false,
     this.doubleTapToEdit = true,
+    this.headingToc = true,
   });
 
   static const DiaryPreviewBehavior defaults = DiaryPreviewBehavior();
@@ -58,6 +59,7 @@ class DiaryPreviewBehavior {
         json['doubleTapToEdit'],
         defaults.doubleTapToEdit,
       ),
+      headingToc: StyleJson.boolean(json['headingToc'], defaults.headingToc),
     );
   }
 
@@ -87,6 +89,10 @@ class DiaryPreviewBehavior {
   /// 双击正文进入编辑页，光标放在双击处（只在手机上；桌面双击仍是选词，
   /// 进入编辑用顶栏按钮或 Enter）。
   final bool doubleTapToEdit;
+
+  /// 正文有多个标题时在侧边显示标题目录（预览页与阅读式编辑页共用；默认开）。
+  /// 属于阅读习惯，不随预设与样式码改变，随 `diaryPreviewStyleRaw` 备份。
+  final bool headingToc;
 
   bool get isDefault => this == defaults;
 
@@ -120,6 +126,7 @@ class DiaryPreviewBehavior {
       doubleTapToEdit,
       defaults.doubleTapToEdit,
     );
+    StyleJson.put(json, 'headingToc', headingToc, defaults.headingToc);
     return json;
   }
 
@@ -132,6 +139,7 @@ class DiaryPreviewBehavior {
     DiaryPreviewLongImageMode? longImageMode,
     bool? openInEditor,
     bool? doubleTapToEdit,
+    bool? headingToc,
   }) {
     return DiaryPreviewBehavior(
       swipeBetweenDiaries: swipeBetweenDiaries ?? this.swipeBetweenDiaries,
@@ -142,6 +150,7 @@ class DiaryPreviewBehavior {
       longImageMode: longImageMode ?? this.longImageMode,
       openInEditor: openInEditor ?? this.openInEditor,
       doubleTapToEdit: doubleTapToEdit ?? this.doubleTapToEdit,
+      headingToc: headingToc ?? this.headingToc,
     );
   }
 
@@ -155,7 +164,8 @@ class DiaryPreviewBehavior {
         other.textSelection == textSelection &&
         other.longImageMode == longImageMode &&
         other.openInEditor == openInEditor &&
-        other.doubleTapToEdit == doubleTapToEdit;
+        other.doubleTapToEdit == doubleTapToEdit &&
+        other.headingToc == headingToc;
   }
 
   @override
@@ -168,5 +178,6 @@ class DiaryPreviewBehavior {
     longImageMode,
     openInEditor,
     doubleTapToEdit,
+    headingToc,
   );
 }

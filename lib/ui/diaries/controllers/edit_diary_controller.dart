@@ -60,6 +60,7 @@ class EditDiaryController {
     _state._contentController.dispose();
     _state._contentController = nextController;
     _state._contentController.addListener(onCreateDraftInputChanged);
+    _state._readingToc.updateEditorController(nextController);
   }
 
   /// 新建草稿的快照：只套用了模板（`snapshotFor`）或带进来的初始内容

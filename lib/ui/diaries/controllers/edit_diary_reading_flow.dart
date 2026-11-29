@@ -427,6 +427,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
                 onNotification: (ScrollNotification notification) {
                   if (notification is UserScrollNotification &&
                       notification.direction != ScrollDirection.idle) {
+                    _sourceScrollSyncGeneration += 1;
                     _readingToc.notifyUserScroll();
                   }
                   if (!_sourceMode) {

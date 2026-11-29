@@ -281,6 +281,7 @@ class DiaryEditorController extends ChangeNotifier {
     Map<String, Object?> nextDocument, {
     bool recordUndo = true,
     bool updateSelection = true,
+    af.Selection? afterSelection,
   }) {
     if (readOnly) return;
     final replacement = af.Document.fromJson(nextDocument);
@@ -295,10 +296,14 @@ class DiaryEditorController extends ChangeNotifier {
       ..insertNodes(<int>[oldNodes.length], nextNodes)
       ..deleteNodes(oldNodes);
     if (updateSelection) {
-      final firstText = _firstTextNodePath(nextNodes);
-      transaction.afterSelection = firstText == null
-          ? null
-          : af.Selection.collapsed(af.Position(path: firstText, offset: 0));
+      if (afterSelection != null) {
+        transaction.afterSelection = afterSelection;
+      } else {
+        final firstText = _firstTextNodePath(nextNodes);
+        transaction.afterSelection = firstText == null
+            ? null
+            : af.Selection.collapsed(af.Position(path: firstText, offset: 0));
+      }
     }
     apply(
       transaction,

@@ -161,6 +161,7 @@ class DiaryEditor extends ConsumerStatefulWidget {
     this.autoScrollEdgeOffset = 80,
     this.scrollHandle,
     this.initialScrollIndex = 0,
+    this.initialScrollAlignment = 0,
     this.videoPosters,
   });
   final DiaryEditorController controller;
@@ -195,8 +196,11 @@ class DiaryEditor extends ConsumerStatefulWidget {
   /// 页面按列表下标滚动编辑器（见 [DiaryEditorScrollHandle]）；不需要时为 null。
   final DiaryEditorScrollHandle? scrollHandle;
 
-  /// 虚拟滚动列表首次挂载时对齐到视口顶部的项下标（用于恢复滚动位置）。
+  /// 虚拟滚动列表首次挂载时对齐到视口的项下标（用于恢复滚动位置）。
   final int initialScrollIndex;
+
+  /// 首次挂载时 [initialScrollIndex] 相对视口的纵坐标比例（0 为顶、1 为底）。
+  final double initialScrollAlignment;
 
   /// 可选视频封面缓存；省略时使用 `VideoPosterCache.shared`。
   final VideoPosterCache? videoPosters;
@@ -568,6 +572,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
             scroll: _scroll,
             onScrollable: (scrollable) => _primaryScrollable = scrollable,
             initialScrollIndex: widget.initialScrollIndex,
+            initialScrollAlignment: widget.initialScrollAlignment,
           );
     final builders = buildDiaryEditorBlocks(
       context,

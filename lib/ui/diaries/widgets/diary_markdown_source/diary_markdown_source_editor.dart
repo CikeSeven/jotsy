@@ -27,6 +27,7 @@ class DiaryMarkdownSourceEditor extends StatelessWidget {
     required this.footer,
     required this.placeholder,
     required this.bottomCover,
+    this.fieldKey,
     this.bodyColor,
     this.readOnly = false,
   });
@@ -40,6 +41,9 @@ class DiaryMarkdownSourceEditor extends StatelessWidget {
   final Widget footer;
   final String placeholder;
   final double bottomCover;
+
+  /// 挂在源码输入容器上的键：供滚动同步读取已布局的 `RenderEditable`。
+  final GlobalKey? fieldKey;
   final Color? bodyColor;
   final bool readOnly;
 
@@ -74,37 +78,40 @@ class DiaryMarkdownSourceEditor extends StatelessWidget {
           header,
           Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
-            child: TextField(
-              key: const ValueKey<String>('diary-markdown-source-field'),
-              controller: controller,
-              focusNode: focusNode,
-              enabled: !readOnly,
-              readOnly: readOnly,
-              maxLines: null,
-              minLines: 12,
-              keyboardType: TextInputType.multiline,
-              textInputAction: TextInputAction.newline,
-              scrollPhysics: const NeverScrollableScrollPhysics(),
-              scrollPadding: EdgeInsets.fromLTRB(
-                0,
-                topCover + 16,
-                0,
-                math.max(24.0, bottomCover + 24.0),
+            child: KeyedSubtree(
+              key: fieldKey,
+              child: TextField(
+                key: const ValueKey<String>('diary-markdown-source-field'),
+                controller: controller,
+                focusNode: focusNode,
+                enabled: !readOnly,
+                readOnly: readOnly,
+                maxLines: null,
+                minLines: 12,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                scrollPhysics: const NeverScrollableScrollPhysics(),
+                scrollPadding: EdgeInsets.fromLTRB(
+                  0,
+                  topCover + 16,
+                  0,
+                  math.max(24.0, bottomCover + 24.0),
+                ),
+                style: textStyle,
+                cursorColor: scheme.primary,
+                decoration: InputDecoration(
+                  filled: false,
+                  isCollapsed: true,
+                  contentPadding: const EdgeInsets.only(top: 4, bottom: 16),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  hintText: placeholder,
+                  hintStyle: textStyle.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                contextMenuBuilder: appTextContextMenuBuilder,
               ),
-              style: textStyle,
-              cursorColor: scheme.primary,
-              decoration: InputDecoration(
-                filled: false,
-                isCollapsed: true,
-                contentPadding: const EdgeInsets.only(top: 4, bottom: 16),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                hintText: placeholder,
-                hintStyle: textStyle.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              contextMenuBuilder: appTextContextMenuBuilder,
             ),
           ),
           footer,

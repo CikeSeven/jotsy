@@ -17,8 +17,9 @@ typedef _DiarySourceSnapshot = ({
 ///
 /// 输入：当前正文块文档（`DiaryEditorController`）与用户在源码输入框里的文字；
 /// 输出：顶栏切换按钮、源码编辑器组件与同步后的持久化快照；
-/// 副作用：切换时管理焦点与面板冲突，编辑源码时排程草稿/自动保存或更新手动保存
-/// 未保存状态，切回富文本或同步媒体/灵感前以独立可撤销事务写入正文。
+/// 副作用：切换时保持双向滚动与光标锚点对齐并处理焦点/面板冲突，编辑源码时排程
+/// 草稿/自动保存或更新手动保存未保存状态，切回富文本或同步媒体/灵感前以独立可撤销
+/// 事务写入正文。
 extension _EditDiarySourceFlow on _EditDiaryPageState {
   /// 当前正文是否有可见内容（供草稿非空校验、模板套用与 AI 标题按钮共用）。
   bool get _hasBodyContent {
@@ -98,9 +99,26 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     }
   }
 
-  /// 进入 Markdown 源码模式：收起富文本专属浮层，基于当前块文档生成对称源码。
+  /// 进入 Markdown 源码模式：收起富文本专属浮层，基于当前块文档生成对称源码，
+  /// 并把滚动位置与可见光标对齐到切走前的屏幕位置。
   void _enterSourceMode() {
     if (_sourceMode || _mindMapSession != null) return;
+    final syncGen = ++_sourceScrollSyncGeneration;
+    _readingScrollMemory?.onUserInteraction();
+
+    final hadBodyFocus = _contentFocusNode.hasFocus;
+    final session = DiaryMarkdownSourceSession.fromDocument(
+      _contentController.document.toJson(),
+      context.l10n,
+    );
+    // 必须在关闭面板与卸载富文本编辑器之前采样视口与光标坐标。
+    final anchor = captureRichToSourceAnchor(
+      scrollHandle: _readingScroll,
+      controller: _contentController,
+      session: session,
+      hadBodyFocus: hadBodyFocus,
+    );
+
     _readingToc.closeOverlayIfOpen();
     _contentController.blockSelection.exit(DiaryBlockSelectionExit.release);
     if (_findOpen) {
@@ -111,16 +129,12 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     if (_aiPanelOpen) _controller.closeAiPanel();
     if (_metaPanelOpen) unawaited(_editPanelController.collapse());
 
-    final hadBodyFocus = _contentFocusNode.hasFocus;
-    final session = DiaryMarkdownSourceSession.fromDocument(
-      _contentController.document.toJson(),
-      context.l10n,
-    );
     _syncingSourceText = true;
     try {
       _sourceController.resetSource(
         session.initialText,
         embedMarks: session.marks,
+        selectionOffset: anchor.sourceCaretOffset,
       );
     } finally {
       _syncingSourceText = false;
@@ -130,28 +144,136 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       _sourceSession = session;
       _sourceMode = true;
     });
-    if (hadBodyFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _sourceMode) _sourceFocusNode.requestFocus();
-      });
-    }
+    scheduleSourceScrollRestore(
+      anchor: anchor,
+      session: session,
+      scrollController: _sourceScrollController,
+      fieldKey: _sourceFieldKey,
+      isActive: () =>
+          mounted && _sourceMode && syncGen == _sourceScrollSyncGeneration,
+      requestFocus: () {
+        if (!_sourceFocusNode.hasFocus) _sourceFocusNode.requestFocus();
+      },
+    );
   }
 
-  /// 退出 Markdown 源码模式：若有实质改动则以单次可撤销事务写回块文档。
+  /// 退出 Markdown 源码模式：捕获当前源码滚动位置与光标，若有实质改动则以单次
+  /// 可撤销事务写回块文档，并让新挂载的富文本编辑器停在同一位置。
   void _exitSourceMode({bool restoreFocus = true}) {
     if (!_sourceMode) return;
+    final syncGen = ++_sourceScrollSyncGeneration;
     final hadSourceFocus = _sourceFocusNode.hasFocus;
-    _commitSourceToEditor();
+    final editedMarkdown = _sourceController.text;
+    final sourceSelection = _sourceController.selection;
+    final snapshot = _resolveSourceSnapshot();
+    final canonicalSession = snapshot.changed || _sourceSession == null
+        ? DiaryMarkdownSourceSession.fromDocument(
+            snapshot.document,
+            context.l10n,
+          )
+        : _sourceSession!;
+    final targetDoc = snapshot.changed
+        ? editor.Document.fromJson(snapshot.document)
+        : _contentController.document;
+    // 必须在卸载源码编辑器之前从活着的 RenderEditable 采样。
+    final anchor = captureSourceToRichAnchor(
+      scrollController: _sourceScrollController,
+      editable: findSourceRenderEditable(_sourceFieldKey.currentContext),
+      editedMarkdown: editedMarkdown,
+      sourceSelection: sourceSelection,
+      hadSourceFocus: hadSourceFocus,
+      canonicalSession: canonicalSession,
+      targetDocument: targetDoc,
+    );
+
+    if (snapshot.changed) {
+      _contentController.replaceDocument(
+        snapshot.document,
+        recordUndo: true,
+        updateSelection: true,
+        afterSelection: anchor.targetSelection,
+      );
+    } else if (anchor.targetSelection != null) {
+      _contentController.state.selection = anchor.targetSelection;
+    }
+
+    final doc = _contentController.document;
+    final int nextInitialIndex;
+    final double nextInitialAlignment;
+    if (anchor.caretDyInViewport != null &&
+        anchor.caretBlockIndex != null &&
+        anchor.viewportHeight != null &&
+        anchor.viewportHeight! > 0 &&
+        doc.root.children.isNotEmpty) {
+      final clamped = anchor.caretBlockIndex!.clamp(
+        0,
+        doc.root.children.length - 1,
+      );
+      final leader = diaryThumbnailRowLeader(doc.root, clamped);
+      nextInitialIndex = 1 + leader;
+      nextInitialAlignment =
+          (anchor.caretDyInViewport! / anchor.viewportHeight!).clamp(0.0, 0.85);
+    } else {
+      nextInitialIndex = resolveEditorInitialScrollIndex(
+        doc,
+        anchor.topAnchor,
+        hasHeader: true,
+      );
+      nextInitialAlignment = 0.0;
+    }
+
     setState(() {
+      _initialScrollIndex = nextInitialIndex;
+      _initialScrollAlignment = nextInitialAlignment;
       _sourceMode = false;
       _sourceSession = null;
       _sourceSnapshotCache = null;
     });
-    if (restoreFocus && hadSourceFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_sourceMode) _contentFocusNode.requestFocus();
-      });
+    scheduleRichScrollRestore(
+      anchor: anchor,
+      scrollHandle: _readingScroll,
+      controller: _contentController,
+      initialScrollIndex: nextInitialIndex,
+      initialScrollAlignment: nextInitialAlignment,
+      restoreFocus: restoreFocus && anchor.restoreFocus,
+      isActive: () =>
+          mounted && !_sourceMode && syncGen == _sourceScrollSyncGeneration,
+      requestFocus: () {
+        if (!_contentFocusNode.hasFocus) _contentFocusNode.requestFocus();
+      },
+    );
+  }
+
+  /// 在源码模式下直接退出编辑页时，把当前源码视口锚点写入滚动记忆，确保底层
+  /// 预览页回到与源码一致的位置。
+  void _recordSourceScrollPositionForExit() {
+    if (!_sourceMode ||
+        !_isEditEntry ||
+        !_rememberScrollPosition ||
+        _readingScrollStore == null ||
+        widget.diaryId == null) {
+      return;
     }
+    final snapshot = _resolveSourceSnapshot();
+    final canonicalSession = snapshot.changed || _sourceSession == null
+        ? DiaryMarkdownSourceSession.fromDocument(
+            snapshot.document,
+            context.l10n,
+          )
+        : _sourceSession!;
+    final captured = captureSourceScrollPosition(
+      scrollController: _sourceScrollController,
+      editable: findSourceRenderEditable(_sourceFieldKey.currentContext),
+      editedMarkdown: _sourceController.text,
+      canonicalSession: canonicalSession,
+    );
+    if (!captured.measurable) return;
+    _readingScrollStore!.record(
+      widget.diaryId!,
+      captured.position,
+      writer: _sourceFieldKey,
+      flush: true,
+    );
   }
 
   /// 将当前源码修改以独立可撤销事务写回 [_contentController]（无改动时跳过，
@@ -178,18 +300,36 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
   }
 
   /// 当 [_contentController] 在外部发生更新（如重载、套用模板、插入媒体/灵感）
-  /// 且当前停留在源码模式时，按最新块文档刷新源码会话与文本框。
+  /// 且当前停留在源码模式时，按最新块文档刷新源码会话与文本框，尽量保留当前光标位置。
   void _refreshSourceFromEditor() {
     if (!_sourceMode || !mounted) return;
+    final previousText = _sourceController.text;
+    final previousSelection = _sourceController.selection;
     final session = DiaryMarkdownSourceSession.fromDocument(
       _contentController.document.toJson(),
       context.l10n,
     );
+    final richSel = _contentController.selection;
+    final nextOffset =
+        (richSel == null
+            ? null
+            : session.sourceOffsetForPosition(
+                richSel.end.path,
+                richSel.end.offset,
+              )) ??
+        (previousSelection.isValid
+            ? mapEditedSourceOffsetToCanonical(
+                editedMarkdown: previousText,
+                editedOffset: previousSelection.extentOffset,
+                canonicalMarkdown: session.initialText,
+              )
+            : 0);
     _syncingSourceText = true;
     try {
       _sourceController.resetSource(
         session.initialText,
         embedMarks: session.marks,
+        selectionOffset: nextOffset,
       );
     } finally {
       _syncingSourceText = false;
@@ -258,6 +398,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       controller: _sourceController,
       focusNode: _sourceFocusNode,
       scrollController: _sourceScrollController,
+      fieldKey: _sourceFieldKey,
       appearance: appearance,
       gutter: gutter,
       header: header,

@@ -38,7 +38,7 @@
 ## lib/ui
 - `diaries/`：日记主模块。
   - `pages/`：日记 Tab `diaries_page.dart`、预览、编辑 `edit_diary_page.dart`、发布、搜索、草稿箱、归档、导出、上锁日记等页面壳。
-  - `controllers/`：跨模块统一入口：`diary_open_flow.dart`（`openDiaryPage`）、`diary_create_entry_flow.dart`（`runDiaryCreateEntryFlow`）、`diary_export_flow.dart`（`runDiaryExportFlow`）、`diary_share_controller.dart`（`DiaryShareController`）、`diary_tag_search_flow.dart`（`openDiaryTagSearch`）、`diary_link_open_flow.dart`（`openDiaryLinkTarget`）、编辑会话 `diary_editor_controller.dart`（`DiaryEditorController`）；滚动位置记忆捕获与状态机 `diary_scroll_position_capture.dart` / `diary_preview_scroll_memory.dart` / `diary_editor_scroll_memory.dart`；其余为各类块的编辑、搜索、多选批量、留言、查找替换等流程。
+  - `controllers/`：跨模块统一入口：`diary_open_flow.dart`（`openDiaryPage`）、`diary_create_entry_flow.dart`（`runDiaryCreateEntryFlow`）、`diary_export_flow.dart`（`runDiaryExportFlow`）、`diary_share_controller.dart`（`DiaryShareController`）、`diary_tag_search_flow.dart`（`openDiaryTagSearch`）、`diary_link_open_flow.dart`（`openDiaryLinkTarget`）、编辑会话 `diary_editor_controller.dart`（`DiaryEditorController`）；Markdown 源码往返与双向滚动同步 `diary_markdown_source.dart` / `diary_markdown_source_parse.dart` / `diary_source_scroll_sync.dart`；滚动位置记忆捕获与状态机 `diary_scroll_position_capture.dart` / `diary_preview_scroll_memory.dart` / `diary_editor_scroll_memory.dart`；其余为各类块的编辑、搜索、多选批量、留言、查找替换等流程。
   - `models/`、`viewmodels/`、`providers/`：筛选、偏好与派生状态；卡片样式 `models/diary_card_style/`、预览页样式 `models/diary_preview_style/`、样式库 `models/style_library/`、代码块 `models/diary_code_block/`、阅读滚动位置模型与存储 `models/diary_scroll_position.dart` / `providers/diary_scroll_position_provider.dart`。
   - `export/`：导出写出器（PDF / EPUB / Word / Markdown / 网页 / 纯文本 / CSV）与成书结构。
   - `sections/`：页面区块，含分享面板 `diary_share_sheet.dart`（`showDiaryShareSheet`）。

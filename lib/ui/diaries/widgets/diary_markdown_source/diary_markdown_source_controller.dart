@@ -24,12 +24,18 @@ class DiaryMarkdownSourceController extends TextEditingController {
     _embedMarks = Set<String>.unmodifiable(marks);
   }
 
-  /// 用新的源码文本与媒体标记重置会话（不保留旧选区越界）。
-  void resetSource(String sourceText, {required Set<String> embedMarks}) {
+  /// 用新的源码文本与媒体标记重置会话，并将选区放到 [selectionOffset]（自动裁切
+  /// 到有效区间，避免旧选区越界或强制跳回文首）。
+  void resetSource(
+    String sourceText, {
+    required Set<String> embedMarks,
+    int selectionOffset = 0,
+  }) {
     _embedMarks = Set<String>.unmodifiable(embedMarks);
+    final clamped = selectionOffset.clamp(0, sourceText.length);
     value = TextEditingValue(
       text: sourceText,
-      selection: const TextSelection.collapsed(offset: 0),
+      selection: TextSelection.collapsed(offset: clamped),
     );
   }
 

@@ -14,10 +14,13 @@ import '../controllers/diary_block_selection.dart';
 import '../controllers/diary_editor_controller.dart' as editor;
 import '../controllers/diary_editor_scroll_memory.dart';
 import '../controllers/diary_markdown_source.dart';
+import '../controllers/diary_scroll_position_capture.dart';
+import '../controllers/diary_source_scroll_sync.dart';
 import '../controllers/diary_toc_controller.dart';
 import '../controllers/diary_toc_scroll_targets.dart';
 import '../models/diary_link_candidate.dart';
 import '../models/diary_create_initial_action.dart';
+import '../models/diary_thumbnail_rows.dart';
 import '../widgets/diary_editor/diary_editor.dart';
 import '../widgets/diary_markdown_source/diary_markdown_source_controller.dart';
 import '../widgets/diary_markdown_source/diary_markdown_source_editor.dart';
@@ -286,6 +289,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     debugLabel: 'diary-markdown-source',
   );
   final ScrollController _sourceScrollController = ScrollController();
+  final GlobalKey _sourceFieldKey = GlobalKey();
+  int _sourceScrollSyncGeneration = 0;
   bool _syncingSourceText = false;
   bool _sourceImportLocked = false;
   _DiarySourceSnapshot? _sourceSnapshotCache;
@@ -418,6 +423,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   DiaryEditorScrollMemory? _readingScrollMemory;
   bool _rememberScrollPosition = true;
   int _initialScrollIndex = 0;
+  double _initialScrollAlignment = 0;
   // 分享与导出（没有长图：编辑页没有可整页截取的阅读视图）。
   late final DiaryPreviewExportController _readingExport;
   // 本页是不是路由栈最上层（上次看到的值）；被盖住与回到最上层时分别补存、
@@ -660,6 +666,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _titleFocusNode.dispose();
     _contentFocusNode.dispose();
     _sourceFocusNode.dispose();
+    _sourceScrollSyncGeneration += 1;
     _sourceController.dispose();
     _sourceScrollController.dispose();
     _toolbarFocusNode.dispose();
@@ -1208,6 +1215,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                     header: header,
                     scrollHandle: _readingScroll,
                     initialScrollIndex: _initialScrollIndex,
+                    initialScrollAlignment: _initialScrollAlignment,
                     autoScrollEdgeOffset: _editorBottomCover(),
                     foldLongImages: foldLongImages,
                     footer: footer,
@@ -1354,12 +1362,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _panelMetadataDirty = false;
     _controller.initializeEditAutoSave();
     _initialized = true;
+    _sourceScrollSyncGeneration += 1;
     _initialScrollIndex =
         _readingScrollMemory?.initialScrollIndexFor(
           _contentController,
           reload: reload,
         ) ??
         0;
+    _initialScrollAlignment = 0;
     _readingScrollMemory?.onDocumentReady(reload: reload);
     unawaited(_loadEditNotebooks(detail.diary.diaryId));
     // “这天的照片”跟随日记的发表日期；configure 会通知监听者，不能在

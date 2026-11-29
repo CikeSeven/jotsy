@@ -9,6 +9,7 @@ import 'package:node_diary/core/database/diary_blocks/diary_blocks_walk.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_markdown_source.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_source_scroll_sync.dart';
 
 void main() {
   final l10nEn = lookupAppLocalizations(const Locale('en'));
@@ -512,6 +513,129 @@ void main() {
 
       controller.redo();
       expect(controller.plainText, 'Replaced\nBold line');
+    });
+  });
+
+  group('DiaryMarkdownSourceSession offset & scroll mapping', () {
+    test('maps block paths and source offsets symmetrically across nested '
+        'blocks, headings and code blocks', () {
+      final doc = <String, Object?>{
+        kDiaryBlocksDocumentKey: <String, Object?>{
+          kDiaryBlockTypeKey: kDiaryBlockPage,
+          kDiaryBlockChildrenKey: <Map<String, Object?>>[
+            <String, Object?>{
+              kDiaryBlockTypeKey: kDiaryBlockHeading,
+              kDiaryBlockDataKey: <String, Object?>{
+                kDiaryBlockLevelKey: 2,
+                kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                  <String, Object?>{'insert': 'Chapter One'},
+                ],
+              },
+            },
+            <String, Object?>{
+              kDiaryBlockTypeKey: kDiaryBlockBulletedList,
+              kDiaryBlockDataKey: <String, Object?>{
+                kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                  <String, Object?>{'insert': 'Parent item'},
+                ],
+              },
+              kDiaryBlockChildrenKey: <Map<String, Object?>>[
+                <String, Object?>{
+                  kDiaryBlockTypeKey: kDiaryBlockParagraph,
+                  kDiaryBlockDataKey: <String, Object?>{
+                    kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                      <String, Object?>{'insert': 'Child note'},
+                    ],
+                  },
+                },
+              ],
+            },
+            <String, Object?>{
+              kDiaryBlockTypeKey: kDiaryBlockCode,
+              kDiaryBlockDataKey: <String, Object?>{
+                kDiaryBlockLanguageKey: 'dart',
+                kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                  <String, Object?>{'insert': 'print(1);'},
+                ],
+              },
+            },
+          ],
+        },
+      };
+
+      final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+      // 标题 "## Chapter One" 跳过 "## " 3 个字符。
+      final headingOffset = session.sourceOffsetForPosition(const [0], 4);
+      expect(headingOffset, 7);
+      expect(session.initialText.substring(headingOffset!), startsWith('ter'));
+
+      // 嵌套子块 [1, 0] 对应 "  Child note"，归属于顶层块 1。
+      final childOffset = session.sourceOffsetForPosition(const [1, 0], 6);
+      expect(childOffset, isNotNull);
+      expect(session.initialText.substring(childOffset!), startsWith('note'));
+      final locatedChild = session.locateSourceOffset(childOffset)!;
+      expect(locatedChild.blockIndex, 1);
+      expect(locatedChild.path, const [1, 0]);
+      expect(locatedChild.inlineOffset, 6);
+
+      // 顶层块 1 的字符区间包住父块与缩进子块。
+      final block1 = session.topBlockRange(1)!;
+      expect(
+        session.initialText.substring(block1.startOffset, block1.endOffset),
+        '- Parent item\n  Child note',
+      );
+
+      // 代码块跳到围栏首行后的代码正文。
+      final codeOffset = session.sourceOffsetForPosition(const [2], 0);
+      expect(codeOffset, isNotNull);
+      expect(session.initialText.substring(codeOffset!), startsWith('print'));
+    });
+
+    test('maps edited source offsets and ranges across line edits, insertions '
+        'and CRLF normalization', () {
+      const edited = 'Line 0\r\n* Old item\r\nAdded middle\r\nLine 2';
+      const canonical = 'Line 0\n- Old item\nAdded middle\nLine 2';
+
+      // 指向 "Added middle" 的 'm'（位于第 2 行列 6）。
+      final rawOffset = edited.indexOf('middle');
+      final mapped = mapEditedSourceOffsetToCanonical(
+        editedMarkdown: edited,
+        editedOffset: rawOffset,
+        canonicalMarkdown: canonical,
+      );
+      expect(canonical.substring(mapped), startsWith('middle'));
+
+      // 规范化后 "- Old item" 的区间应准确反查回编辑文本里的 "* Old item"。
+      final canonStart = canonical.indexOf('- Old item');
+      final canonEnd = canonStart + '- Old item'.length;
+      final backRange = mapCanonicalRangeToEdited(
+        editedMarkdown: edited,
+        canonicalMarkdown: canonical,
+        startOffset: canonStart,
+        endOffset: canonEnd,
+      );
+      expect(
+        edited.substring(backRange.startOffset, backRange.endOffset),
+        '* Old item',
+      );
+
+      // 越界与空文本边界不抛错。
+      expect(
+        mapEditedSourceOffsetToCanonical(
+          editedMarkdown: '',
+          editedOffset: -5,
+          canonicalMarkdown: '',
+        ),
+        0,
+      );
+      expect(
+        mapEditedSourceOffsetToCanonical(
+          editedMarkdown: 'abc',
+          editedOffset: 999,
+          canonicalMarkdown: 'a',
+        ),
+        1,
+      );
     });
   });
 }

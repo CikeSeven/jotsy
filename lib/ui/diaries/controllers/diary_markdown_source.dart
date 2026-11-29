@@ -16,6 +16,7 @@
 // 4. 新输入的独占一行远程图片 `![alt](https://…)` 遵循编辑器“默认小图”设置。
 
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
@@ -36,6 +37,19 @@ import '../../ai/tools/ai_template_markdown.dart';
 import '../../ai/tools/ai_template_markdown_parse.dart';
 import 'diary_markdown_source_parse.dart';
 
+/// 源码中一段连续字符区间（UTF-16 偏移，左闭右闭/起止点）。
+typedef DiarySourceCharRange = ({int startOffset, int endOffset});
+
+/// 源码字符偏移映射到的块文档位置：用于富文本与源码模式切换时保持滚动与光标对齐。
+typedef DiarySourceOffsetLocation = ({
+  int blockIndex,
+  List<int> path,
+  int inlineOffset,
+  int blockStartOffset,
+  int blockEndOffset,
+  double blockFraction,
+});
+
 /// 源码回写结果：新的块文档与相对进入源码前是否发生了实质改动。
 class DiaryMarkdownSourceResult {
   const DiaryMarkdownSourceResult({
@@ -51,12 +65,16 @@ class _SourceRow {
   const _SourceRow({
     required this.node,
     required this.depth,
+    required this.topBlockIndex,
+    required this.path,
     required this.text,
     this.mark,
   });
 
   final Map<String, Object?> node;
   final int depth;
+  final int topBlockIndex;
+  final List<int> path;
 
   /// 已统一规范化为 LF 的写出文字（含缩进）。
   final String text;
@@ -70,6 +88,8 @@ class _SourceRow {
 class DiaryMarkdownSourceSession {
   DiaryMarkdownSourceSession._(
     this._rows,
+    this._rowRanges,
+    this._topBlockRanges,
     this._existingCodeBlocks, {
     required this.initialDocument,
     required this.initialText,
@@ -89,9 +109,34 @@ class DiaryMarkdownSourceSession {
       for (final row in rows)
         if (row.node[kDiaryBlockTypeKey] == kDiaryBlockCode) row.text,
     };
+    final rowRanges = <DiarySourceCharRange>[];
+    final topBlockRanges = <int, DiarySourceCharRange>{};
+    var cursor = 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (i > 0) cursor += 1; // '\n'
+      final start = cursor;
+      final end = start + rows[i].text.length;
+      rowRanges.add((startOffset: start, endOffset: end));
+      final topIndex = rows[i].topBlockIndex;
+      final prev = topBlockRanges[topIndex];
+      topBlockRanges[topIndex] = (
+        startOffset: prev?.startOffset ?? start,
+        endOffset: end,
+      );
+      cursor = end;
+    }
+    final topCount = topBlockRanges.isEmpty
+        ? 0
+        : topBlockRanges.keys.reduce(math.max) + 1;
+    final orderedTopRanges = <DiarySourceCharRange>[
+      for (var i = 0; i < topCount; i++)
+        topBlockRanges[i] ?? (startOffset: 0, endOffset: 0),
+    ];
     final initialText = rows.map((row) => row.text).join('\n');
     return DiaryMarkdownSourceSession._(
       rows,
+      List<DiarySourceCharRange>.unmodifiable(rowRanges),
+      List<DiarySourceCharRange>.unmodifiable(orderedTopRanges),
       Set<String>.unmodifiable(existingCodeBlocks),
       initialDocument: document,
       initialText: initialText,
@@ -102,6 +147,8 @@ class DiaryMarkdownSourceSession {
   /// 进入源码模式时的原始块文档快照。
   final Map<String, Object?> initialDocument;
   final List<_SourceRow> _rows;
+  final List<DiarySourceCharRange> _rowRanges;
+  final List<DiarySourceCharRange> _topBlockRanges;
   final Set<String> _existingCodeBlocks;
 
   /// 原文档里出现过的媒体/嵌入占位标记（供语法高亮、围栏保护与回写识别）。
@@ -109,6 +156,80 @@ class DiaryMarkdownSourceSession {
 
   /// 进入源码模式时的初始源码文字（已规范化为 LF）。
   final String initialText;
+
+  /// 第 [blockIndex] 个顶层块（含其缩进子块）在 [initialText] 中的字符区间。
+  DiarySourceCharRange? topBlockRange(int blockIndex) {
+    if (_topBlockRanges.isEmpty) return null;
+    final clamped = blockIndex.clamp(0, _topBlockRanges.length - 1);
+    return _topBlockRanges[clamped];
+  }
+
+  /// 将富文本中的节点 [path] 与块内纯文本偏移 [inlineOffset] 映射到 [initialText]
+  /// 中的近似字符偏移，供切换进入源码模式时同步光标与视口锚点。
+  int? sourceOffsetForPosition(List<int> path, int inlineOffset) {
+    if (_rows.isEmpty || path.isEmpty) return null;
+    var rowIndex = -1;
+    for (var i = 0; i < _rows.length; i++) {
+      if (_samePath(_rows[i].path, path)) {
+        rowIndex = i;
+        break;
+      }
+    }
+    if (rowIndex < 0) {
+      // 表格单元格等不在独立行上的深层路径，回退到所属顶层块首行。
+      final topIndex = path.first;
+      for (var i = 0; i < _rows.length; i++) {
+        if (_rows[i].topBlockIndex == topIndex) {
+          rowIndex = i;
+          break;
+        }
+      }
+    }
+    if (rowIndex < 0) return null;
+    final row = _rows[rowIndex];
+    final range = _rowRanges[rowIndex];
+    final lead = _markdownRowContentLead(row.node, row.text, row.depth);
+    final safeInline = inlineOffset < 0 ? 0 : inlineOffset;
+    return (range.startOffset + lead + safeInline).clamp(
+      range.startOffset,
+      range.endOffset,
+    );
+  }
+
+  /// 将 [initialText] 中的 UTF-16 字符偏移 [charOffset] 映射回对应的块文档位置。
+  DiarySourceOffsetLocation? locateSourceOffset(int charOffset) {
+    if (_rows.isEmpty) return null;
+    final clamped = charOffset.clamp(0, initialText.length);
+    var lo = 0;
+    var hi = _rowRanges.length - 1;
+    var matched = 0;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (_rowRanges[mid].startOffset <= clamped) {
+        matched = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    final row = _rows[matched];
+    final rowRange = _rowRanges[matched];
+    final blockRange = _topBlockRanges[row.topBlockIndex];
+    final lead = _markdownRowContentLead(row.node, row.text, row.depth);
+    final inlineOffset = math.max(0, clamped - rowRange.startOffset - lead);
+    final blockLen = blockRange.endOffset - blockRange.startOffset;
+    final fraction = blockLen <= 0
+        ? 0.0
+        : ((clamped - blockRange.startOffset) / blockLen).clamp(0.0, 1.0);
+    return (
+      blockIndex: row.topBlockIndex,
+      path: row.path,
+      inlineOffset: inlineOffset,
+      blockStartOffset: blockRange.startOffset,
+      blockEndOffset: blockRange.endOffset,
+      blockFraction: fraction,
+    );
+  }
 
   /// 将用户编辑后的 [markdown] 解析并合并回块文档。
   ///
@@ -246,9 +367,17 @@ List<_SourceRow> _encodeSourceRows(
   }
 
   final rows = <_SourceRow>[];
-  void visit(List<Map<String, Object?>> nodes, int depth) {
+  void visit(
+    List<Map<String, Object?>> nodes,
+    int depth, {
+    required List<int> parentPath,
+    int? topBlockIndex,
+  }) {
     var number = 0;
-    for (final node in nodes) {
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      final currentTop = topBlockIndex ?? i;
+      final path = List<int>.unmodifiable(<int>[...parentPath, i]);
       final type = node[kDiaryBlockTypeKey];
       number = type == kDiaryBlockNumberedList ? number + 1 : 0;
       final mark = markOf(node);
@@ -263,17 +392,26 @@ List<_SourceRow> _encodeSourceRows(
         _SourceRow(
           node: node,
           depth: depth,
+          topBlockIndex: currentTop,
+          path: path,
           text: _normalizeLineEndings(rawText),
           mark: mark,
         ),
       );
       if (type == kDiaryBlockTable) continue;
-      visit(diaryBlockChildren(node), depth + 1);
+      visit(
+        diaryBlockChildren(node),
+        depth + 1,
+        parentPath: path,
+        topBlockIndex: currentTop,
+      );
     }
   }
 
   final root = diaryBlocksRoot(document);
-  if (root != null) visit(diaryBlockChildren(root), 0);
+  if (root != null) {
+    visit(diaryBlockChildren(root), 0, parentPath: const <int>[]);
+  }
   if (rows.isEmpty) {
     rows.add(
       const _SourceRow(
@@ -284,11 +422,46 @@ List<_SourceRow> _encodeSourceRows(
           },
         },
         depth: 0,
+        topBlockIndex: 0,
+        path: <int>[0],
         text: '',
       ),
     );
   }
   return rows;
+}
+
+bool _samePath(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// 估算一行规范 Markdown 源码里正文内容相对行首的起始偏移（跳过缩进与块级前缀）。
+int _markdownRowContentLead(Map<String, Object?> node, String text, int depth) {
+  final indent = math.min(depth * 2, text.length);
+  final body = text.substring(indent);
+  final type = node[kDiaryBlockTypeKey];
+  if (type == kDiaryBlockCode) {
+    final nl = text.indexOf('\n');
+    return nl < 0 ? text.length : nl + 1;
+  }
+  if (type == kDiaryBlockCallout || type == kDiaryBlockToggleList) {
+    final gt = body.indexOf('>');
+    return gt < 0 ? indent : indent + gt + 1;
+  }
+  final RegExp? prefix = switch (type) {
+    kDiaryBlockHeading => RegExp(r'^#{1,6}\s+'),
+    kDiaryBlockBulletedList => RegExp(r'^-\s+'),
+    kDiaryBlockNumberedList => RegExp(r'^\d+\.\s+'),
+    kDiaryBlockTodoList => RegExp(r'^-\s+\[[ xX]\]\s+'),
+    kDiaryBlockQuote => RegExp(r'^>\s+'),
+    _ => null,
+  };
+  final match = prefix?.firstMatch(body);
+  return match == null ? indent : indent + match.end;
 }
 
 String _mindMapSummary(Map<String, Object?> data) {

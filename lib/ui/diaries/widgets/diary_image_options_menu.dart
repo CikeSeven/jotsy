@@ -8,20 +8,24 @@ import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../controllers/diary_editor_controller.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/services/app_platform.dart';
+import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_image_embed_actions.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/widgets/image_viewer_page.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
-/// 点按正文图片弹出的菜单：查看、显示为小图 / 恢复正常显示、调整大小、复制、
-/// 保存到相册、删除。
+/// 点按正文图片弹出的菜单：查看、显示为小图 / 恢复正常显示（长图提供“完整显示”
+/// 与“折叠显示”和“显示为小图”之间的三态切换）、调整大小、复制、保存到相册、
+/// 删除。
 ///
 /// 取代上游 `ImageOptionsMenu`：上游的“缩放”打开它自带的 PhotoView 页面，
 /// 长图在那里只是一条细线，也绕开了看图页的统一入口；这里的“查看”经
-/// [openImageViewer] 打开（长图按屏宽竖向滚动）。小图切换一次写入（
-/// [DiaryImageEmbedActions.setThumbnail]），小图时不提供调整大小。调整大小
-/// 沿用上游的宽高滑条，复制沿用上游的编辑器内粘贴约定，保存与看图页同一条
+/// [openImageViewer] 打开（长图按屏宽竖向滚动）。小图与长图完整展示切换均为
+/// 一次事务一步撤销（[DiaryImageEmbedActions.setThumbnail] /
+/// [DiaryImageEmbedActions.setLongImageFull]），小图时不提供调整大小，完整
+/// 展示的长图只调宽度。复制沿用上游的编辑器内粘贴约定，保存与看图页同一条
 /// 链路，提示经 [HomeHintVisibilityScope.showTrackedSnackBar]。
 ///
 /// [readOnly]（发布页预览等只读正文）时只有查看、复制、保存。图片位置在
@@ -32,23 +36,27 @@ Future<void> showDiaryImageOptions(
   required af.Node node,
   required String source,
   required bool readOnly,
+  bool foldLongImages = true,
   ValueChanged<BoxConstraints?>? onResizePreview,
 }) async {
   final l10n = context.l10n;
   final style = diaryImageStyleOf(node);
   final thumbnail = diaryImageIsThumbnail(node);
-  final action = await showAppDialog<_ImageAction>(
+  final folded = diaryImageFoldsLongImage(node, foldLongImages: foldLongImages);
+  final picked = await showAppDialog<_ImageMenuResult>(
     context: context,
     builder: (BuildContext dialogContext) => _DiaryImageOptionsDialog(
+      source: source,
       readOnly: readOnly,
       thumbnail: thumbnail,
+      folded: folded,
       describe: !readOnly && controller.aiImageDescriber != null,
     ),
   );
-  if (action == null || !context.mounted || controller.isDisposed) {
+  if (picked == null || !context.mounted || controller.isDisposed) {
     return;
   }
-  switch (action) {
+  switch (picked.action) {
     case _ImageAction.view:
       unawaited(
         openImageViewer(
@@ -56,6 +64,20 @@ Future<void> showDiaryImageOptions(
           items: <ImageViewerItem>[ImageViewerItem(source: source)],
           initialIndex: 0,
         ),
+      );
+    case _ImageAction.longFull:
+      DiaryImageEmbedActions.setLongImageFull(
+        controller,
+        node: node,
+        enabled: true,
+        defaultFoldLongImages: foldLongImages,
+      );
+    case _ImageAction.longFold:
+      DiaryImageEmbedActions.setLongImageFull(
+        controller,
+        node: node,
+        enabled: false,
+        defaultFoldLongImages: foldLongImages,
       );
     case _ImageAction.thumbnail:
       DiaryImageEmbedActions.setThumbnail(
@@ -69,6 +91,7 @@ Future<void> showDiaryImageOptions(
         controller,
         node: node,
         style: style,
+        widthOnly: picked.isLong && !folded,
         onPreview: onResizePreview,
       );
     case _ImageAction.copy:
@@ -113,6 +136,7 @@ Future<void> _showResizer(
   DiaryEditorController controller, {
   required af.Node node,
   required String? style,
+  required bool widthOnly,
   required ValueChanged<BoxConstraints?>? onPreview,
 }) async {
   final bounds = diaryImageEmbedBounds(node);
@@ -153,19 +177,21 @@ Future<void> _showResizer(
                     );
                   },
                 ),
-                Text(context.l10n.diaryEditorImageHeight),
-                Slider(
-                  value: height.clamp(24, screen.height),
-                  min: 24,
-                  max: screen.height,
-                  label: '${height.round()}',
-                  onChanged: (value) {
-                    setState(() => height = value);
-                    onPreview?.call(
-                      BoxConstraints(maxWidth: width, maxHeight: height),
-                    );
-                  },
-                ),
+                if (!widthOnly) ...[
+                  Text(context.l10n.diaryEditorImageHeight),
+                  Slider(
+                    value: height.clamp(24, screen.height),
+                    min: 24,
+                    max: screen.height,
+                    label: '${height.round()}',
+                    onChanged: (value) {
+                      setState(() => height = value);
+                      onPreview?.call(
+                        BoxConstraints(maxWidth: width, maxHeight: height),
+                      );
+                    },
+                  ),
+                ],
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
@@ -194,28 +220,77 @@ Future<void> _showResizer(
   }
 }
 
-enum _ImageAction { view, thumbnail, resize, copy, save, describe, delete }
+enum _ImageAction {
+  view,
+  longFull,
+  longFold,
+  thumbnail,
+  resize,
+  copy,
+  save,
+  describe,
+  delete,
+}
 
-class _DiaryImageOptionsDialog extends StatelessWidget {
+typedef _ImageMenuResult = ({_ImageAction action, bool isLong});
+
+class _DiaryImageOptionsDialog extends StatefulWidget {
   const _DiaryImageOptionsDialog({
+    required this.source,
     required this.readOnly,
     required this.thumbnail,
+    required this.folded,
     required this.describe,
   });
 
+  final String source;
   final bool readOnly;
 
   /// 图片当前是否为小图：决定切换项的文字，小图时不显示“调整大小”（小图
   /// 尺寸固定，宽高上限不生效，调了也看不出来）。
   final bool thumbnail;
 
+  /// 长图当前（非小图时）是否处于折叠态。
+  final bool folded;
+
   /// 显示“AI 描述图片”（图片理解可用的编辑页）。
   final bool describe;
+
+  @override
+  State<_DiaryImageOptionsDialog> createState() =>
+      _DiaryImageOptionsDialogState();
+}
+
+class _DiaryImageOptionsDialogState extends State<_DiaryImageOptionsDialog> {
+  late bool _isLong;
+
+  @override
+  void initState() {
+    super.initState();
+    final cached = ImageDimensions.peek(widget.source);
+    _isLong = cached != null && isLongImageSize(cached);
+    // 同步先弹出菜单，若小图尚未读出过编码头则异步补查一次并在命中长图时更新。
+    if (!widget.readOnly && !ImageDimensions.isResolved(widget.source)) {
+      unawaited(
+        ImageDimensions.resolve(widget.source).then((size) {
+          final long = size != null && isLongImageSize(size);
+          if (mounted && long != _isLong) {
+            setState(() => _isLong = long);
+          }
+        }),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colorScheme = Theme.of(context).colorScheme;
+    final readOnly = widget.readOnly;
+    final thumbnail = widget.thumbnail;
+    final folded = widget.folded;
+    final isLong = _isLong;
+    final describe = widget.describe;
     Widget item(
       _ImageAction action,
       FaIconData icon,
@@ -231,7 +306,9 @@ class _DiaryImageOptionsDialog extends StatelessWidget {
           label,
           style: color == null ? null : TextStyle(color: color),
         ),
-        onTap: () => Navigator.of(context).pop(action),
+        onTap: () => Navigator.of(
+          context,
+        ).pop<_ImageMenuResult>((action: action, isLong: isLong)),
       );
     }
 
@@ -243,7 +320,26 @@ class _DiaryImageOptionsDialog extends StatelessWidget {
           FontAwesomeIcons.expand,
           l10n.diaryImageMenuView,
         ),
-        if (!readOnly)
+        if (!readOnly && isLong) ...<Widget>[
+          if (thumbnail || folded)
+            item(
+              _ImageAction.longFull,
+              FontAwesomeIcons.arrowsUpDown,
+              l10n.diaryImageMenuLongFull,
+            ),
+          if (thumbnail || !folded)
+            item(
+              _ImageAction.longFold,
+              FontAwesomeIcons.downLeftAndUpRightToCenter,
+              l10n.diaryImageMenuLongFold,
+            ),
+          if (!thumbnail)
+            item(
+              _ImageAction.thumbnail,
+              FontAwesomeIcons.compress,
+              l10n.diaryImageMenuThumbnail,
+            ),
+        ] else if (!readOnly)
           item(
             _ImageAction.thumbnail,
             thumbnail ? FontAwesomeIcons.image : FontAwesomeIcons.compress,

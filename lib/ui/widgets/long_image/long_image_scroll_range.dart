@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 
 /// 算出自身落在最近的真实竖向滚动视口里（上下各多算 [marginViewports] 个视口高）
 /// 的那一段，按占自身高度的比例（0 为顶、1 为底）交给 [builder]。
@@ -8,10 +10,10 @@ import 'package:flutter/widgets.dart';
 /// 构建附近的分片（`LongImageTilesView`），滚走的分片卸载后可被 ImageCache
 /// 回收。上下多留的视口让滚动或长图截屏时下一段已在解码。
 ///
-/// - 范围在帧后计算（布局完成才知道位置），滚动时每帧最多算一次，变化超过
-///   千分之一才重建；
+/// - 范围在帧后计算（布局完成才知道位置），滚动时按步长节流且停滚必校，变化
+///   超过千分之一才重建；
 /// - 越过内联正文不可滚动的 `SingleChildScrollView(NeverScrollableScrollPhysics)`，
-///   直接跟踪外层真实滚动视口；
+///   直接跟踪外层真实滚动视口，并监听 [DiaryMediaViewportScope] 布局变化；
 /// - 整张完全落在视口与预留范围之外、或所在页 `TickerMode` 关闭时，返回空区间
 ///   （`start > end`），保证一张离屏长图不保留任何分片纹理；
 /// - 首帧位置未知，只给顶部（0～0）；外面没有竖向滚动容器时给出整段 0～1。
@@ -32,13 +34,18 @@ class LongImageScrollRange extends StatefulWidget {
 class _LongImageScrollRangeState extends State<LongImageScrollRange> {
   static const double _emptyStart = 2;
   static const double _emptyEnd = -1;
+  static const double _scrollStepThreshold = 24;
 
   ScrollableState? _scrollable;
   ScrollPosition? _position;
+  ValueListenable<bool>? _scrolling;
+  Listenable? _layoutChanges;
   bool _tickerEnabled = true;
   bool _scheduled = false;
   double _start = 0;
   double _end = 1;
+  double _lastCheckedPixels = double.nan;
+  Size? _lastLayoutSize;
 
   @override
   void didChangeDependencies() {
@@ -46,14 +53,23 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
     final scrollable = _findVerticalScrollable(context);
     if (!identical(scrollable, _scrollable)) {
-      _position?.removeListener(_scheduleUpdate);
+      _detachScroll();
       _scrollable = scrollable;
       _position = scrollable?.position;
-      _position?.addListener(_scheduleUpdate);
+      _position?.addListener(_onScroll);
+      _scrolling = _position?.isScrollingNotifier;
+      _scrolling?.addListener(_onScrollingChanged);
+      _lastCheckedPixels = double.nan;
       // 在滚动容器里：位置算出来之前只放顶部那一段，免得首帧把整张的分片
       // 都发去解码；没有滚动容器时全部构建。
       _start = 0;
       _end = scrollable == null ? 1 : 0;
+    }
+    final layoutChanges = DiaryMediaViewportScope.maybeOf(context);
+    if (!identical(layoutChanges, _layoutChanges)) {
+      _layoutChanges?.removeListener(_scheduleUpdate);
+      _layoutChanges = layoutChanges;
+      _layoutChanges?.addListener(_scheduleUpdate);
     }
     if (!_tickerEnabled && _scrollable != null) {
       _start = _emptyStart;
@@ -63,9 +79,42 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
   }
 
   @override
+  void didUpdateWidget(LongImageScrollRange oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.marginViewports != widget.marginViewports) {
+      _scheduleUpdate();
+    }
+  }
+
+  @override
   void dispose() {
-    _position?.removeListener(_scheduleUpdate);
+    _detachScroll();
+    _layoutChanges?.removeListener(_scheduleUpdate);
     super.dispose();
+  }
+
+  void _detachScroll() {
+    _position?.removeListener(_onScroll);
+    _scrolling?.removeListener(_onScrollingChanged);
+    _position = null;
+    _scrolling = null;
+  }
+
+  void _onScroll() {
+    final pixels = _position?.pixels;
+    if (pixels == null) return;
+    final isScrolling = _scrolling?.value ?? false;
+    if (!isScrolling ||
+        _lastCheckedPixels.isNaN ||
+        (pixels - _lastCheckedPixels).abs() >= _scrollStepThreshold) {
+      _scheduleUpdate();
+    }
+  }
+
+  void _onScrollingChanged() {
+    if (_scrolling?.value == false) {
+      _scheduleUpdate();
+    }
   }
 
   /// 滚动通知可能发生在布局中途，统一推到帧后计算再 setState。
@@ -97,6 +146,7 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
         box.size.height <= 0) {
       return;
     }
+    _lastCheckedPixels = _position?.pixels ?? 0;
     final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
     final viewportHeight = viewport.size.height;
     final margin = viewportHeight * widget.marginViewports;
@@ -124,9 +174,20 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
 
   @override
   Widget build(BuildContext context) {
-    // 自身尺寸可能变化（转屏、正文重排），每次构建后都校正一次。
-    _scheduleUpdate();
-    return widget.builder(context, _start, _end);
+    final child = widget.builder(context, _start, _end);
+    if (_scrollable == null) {
+      return child;
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final size = constraints.biggest;
+        if (size != _lastLayoutSize) {
+          _lastLayoutSize = size;
+          _scheduleUpdate();
+        }
+        return child;
+      },
+    );
   }
 
   static ScrollableState? _findVerticalScrollable(BuildContext context) {

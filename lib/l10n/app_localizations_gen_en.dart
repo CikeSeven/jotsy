@@ -6055,6 +6055,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryImageMenuFullSize => 'Show at normal size';
 
   @override
+  String get diaryImageMenuLongFull => 'Show full image';
+
+  @override
+  String get diaryImageMenuLongFold => 'Fold long image';
+
+  @override
   String get diaryImageMenuCopy => 'Copy';
 
   @override

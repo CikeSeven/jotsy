@@ -1071,6 +1071,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
             ),
           );
     final aiPrompts = ref.watch(aiModuleAvailableProvider(AiModule.prompts));
+    final foldLongImages = ref.watch(
+      diaryPreviewBehaviorProvider.select(
+        (b) => b.longImageMode == DiaryPreviewLongImageMode.fold,
+      ),
+    );
     final footer = Column(
       children: [
         ?readingTrailing,
@@ -1128,6 +1133,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
               header: header,
               scrollHandle: _readingScroll,
               autoScrollEdgeOffset: _editorBottomCover(),
+              foldLongImages: foldLongImages,
               footer: footer,
             ),
           ),

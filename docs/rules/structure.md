@@ -68,7 +68,7 @@
   - `text_selection_menu/`：文字选区菜单（`appTextContextMenuBuilder`、`AppTextSelectionMenu.adaptive`）。
   - `glass/`：磨砂玻璃 `GlassSurface`、背景取样与模糊缓存、`GlassReveal`。
   - `fast_scroller/`：长列表快速滚动条 `FastScroller`。
-  - `long_image/`：长图判定、分片与有界解码 `long_image_policy.dart`（`boundedImageProvider`）。
+  - `long_image/`：长图判定、分片与有界解码 `long_image_policy.dart`（`boundedImageProvider`），以及分片窗口 `long_image_tile_window.dart`、纹理预算 `long_image_tile_cache.dart` 与零重建视口 `long_image_tiled_viewport.dart`。
   - `container_transform/`：卡片展开成整页的容器转场与新建日记的整页收放（`ContainerTransformPageRoute` / `MorphPageRoute`）。
   - `markdown/`：Markdown 代码块与表格（更新说明、AI 回答）；`rich_text/`：带行内样式的输入控制器 `InlineRichTextController`。
 

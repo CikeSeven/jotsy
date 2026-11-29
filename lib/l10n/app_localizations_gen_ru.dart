@@ -6202,6 +6202,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryImageMenuFullSize => 'Показывать в обычном размере';
 
   @override
+  String get diaryImageMenuLongFull => 'Показать целиком';
+
+  @override
+  String get diaryImageMenuLongFold => 'Свернуть';
+
+  @override
   String get diaryImageMenuCopy => 'Копировать';
 
   @override

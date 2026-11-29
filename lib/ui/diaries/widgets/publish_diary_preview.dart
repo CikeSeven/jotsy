@@ -4,7 +4,9 @@ import 'diary_editor/diary_editor.dart';
 import 'diary_pangu_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
+import 'package:node_diary/ui/diaries/providers/diary_preview_style_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_typography_provider.dart';
 
 /// 发布页的标题与正文预览（只读），与编辑页、预览页同一套正文排版，所见即
@@ -45,6 +47,11 @@ class _PublishDiaryPreviewState extends ConsumerState<PublishDiaryPreview> {
   @override
   Widget build(BuildContext context) {
     final appearance = ref.watch(diaryTextAppearanceProvider);
+    final foldLongImages = ref.watch(
+      diaryPreviewBehaviorProvider.select(
+        (b) => b.longImageMode == DiaryPreviewLongImageMode.fold,
+      ),
+    );
     final theme = Theme.of(context);
     final title = widget.draft.title.trim();
     return Padding(
@@ -69,6 +76,7 @@ class _PublishDiaryPreviewState extends ConsumerState<PublishDiaryPreview> {
               controller: _controller,
               appearance: appearance,
               shrinkWrap: true,
+              foldLongImages: foldLongImages,
             ),
         ],
       ),

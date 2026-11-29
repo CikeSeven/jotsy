@@ -117,6 +117,13 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
       );
       return;
     }
+    // 单片就能完整装下且远低于安全纹理上限的小型长图，不必切片复制到磁盘，
+    // 首帧同步直接解码原图。
+    if (size.height <= LongImageTileService.tileHeight &&
+        size.width <= kSafeImageDecodeExtent) {
+      _set(_withTiles(size, fallback()), synchronous: synchronous);
+      return;
+    }
     if (!widget.enabled) {
       return;
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:node_diary/app/theme/expressive_surfaces.dart';
+import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
@@ -70,6 +71,7 @@ class DiaryImageThumbnail extends StatelessWidget {
               width: pixels,
               height: pixels,
               cover: true,
+              onIntrinsicSize: (size) => ImageDimensions.remember(source, size),
             ),
             width: extent,
             height: extent,

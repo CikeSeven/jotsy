@@ -32,6 +32,7 @@ Future<Uint8List> captureOffscreenLongImage({
   int maxOutputHeight = kLongImageMaxOutputHeight,
   int maxOutputPixels = kLongImageMaxOutputPixels,
   Duration mediaTimeout = const Duration(seconds: 10),
+  Map<String, Size?> pinnedImageDimensions = const <String, Size?>{},
   bool Function()? isCancelled,
 }) async {
   if (!logicalWidth.isFinite || logicalWidth <= 0) {
@@ -49,7 +50,9 @@ Future<Uint8List> captureOffscreenLongImage({
     to: overlay.context,
   );
   final opaqueBackground = background.withValues(alpha: 1);
-  final controller = LongImageCaptureController();
+  final controller = LongImageCaptureController(
+    pinnedImageDimensions: pinnedImageDimensions,
+  );
   final dprNotifier = ValueNotifier<double>(pixelRatio);
   final settler = LongImageMediaSettler();
 

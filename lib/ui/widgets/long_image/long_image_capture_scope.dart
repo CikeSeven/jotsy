@@ -46,17 +46,34 @@ class LongImageCaptureBand {
 /// - 通过 [track] 登记非 `Image` 类的异步准备任务（如视频封面帧提取与元信息
 ///   探测），让捕获管线精确等待当前带所有异步资源落定后再光栅化，无需盲猜延时。
 class LongImageCaptureController {
-  LongImageCaptureController()
-    : boundaryKey = GlobalKey(debugLabel: 'long_image_capture_boundary');
+  LongImageCaptureController({
+    Map<String, Size?> pinnedImageDimensions = const <String, Size?>{},
+  }) : _pinnedImageDimensions = Map<String, Size?>.unmodifiable(
+         pinnedImageDimensions,
+       ),
+       boundaryKey = GlobalKey(debugLabel: 'long_image_capture_boundary');
 
   /// 包住整棵离屏内容的 [RepaintBoundary] 键，同时作为各门控计算相对纵坐标的
   /// 祖先坐标系。
   final GlobalKey boundaryKey;
 
+  /// 本次离屏捕获会话钉住的图片原始像素尺寸表（含无法读取的 null），独立于
+  /// 全局 512 容量 LRU `ImageDimensions`，避免超过 512 张不同图片的日记前序
+  /// 条目被淘汰后在预布局阶段退回默认占位高度。
+  final Map<String, Size?> _pinnedImageDimensions;
+
   final ValueNotifier<LongImageCaptureBand?> _band =
       ValueNotifier<LongImageCaptureBand?>(null);
   final Set<Future<void>> _pending = <Future<void>>{};
   bool _disposed = false;
+
+  /// 本次捕获会话是否已钉住 [source] 的尺寸结果（含 null）。
+  bool isImageDimensionPinned(String source) =>
+      _pinnedImageDimensions.containsKey(source);
+
+  /// 本次捕获会话钉住的 [source] 尺寸；先用 [isImageDimensionPinned] 区分
+  /// “未钉住”与“已探测为 null”。
+  Size? pinnedImageDimension(String source) => _pinnedImageDimensions[source];
 
   /// 当前激活的逻辑纵坐标带；预布局阶段为 null。
   ValueListenable<LongImageCaptureBand?> get bandListenable => _band;

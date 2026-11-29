@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/storage/storage_usage_models.dart';
 import '../../../core/services/video_poster_cache.dart';
 import '../../app_surface/widgets/app_page_backdrop.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
@@ -13,6 +14,7 @@ import '../../widgets/long_image/tiled_boundary_capture.dart';
 import '../models/diary_preview_style/diary_preview_behavior.dart';
 import '../viewmodels/diary_preview_resolved_style.dart';
 import '../viewmodels/diary_preview_view_data.dart';
+import '../widgets/diary_link/diary_link_card_snapshot.dart';
 import '../widgets/diary_preview/diary_preview_content.dart';
 import '../widgets/diary_preview/diary_preview_top_bar.dart';
 import 'diary_editor_controller.dart';
@@ -83,26 +85,32 @@ Future<Uint8List> renderDiaryPreviewLongImage(
     snapshot.viewData,
     snapshot.resolved.style.cover,
   );
-  await prewarmDiaryLongImageMedia(
+  final mediaSnapshot = await prewarmDiaryLongImageMedia(
     document: clonedDocument,
     coverSource: coverSource,
     videoPosters: videoPosters,
+    timeout: mediaTimeout,
+    isCancelled: cancelled,
   );
   if (cancelled()) {
     throw const LongImageCaptureCancelledException();
   }
-  final linkSubscriptions = await prewarmDiaryLongImageLinks(
+  final linkSnapshot = await prewarmDiaryLongImageLinks(
     container: container,
     document: clonedDocument,
     timeout: mediaTimeout,
+    isCancelled: cancelled,
   );
   if (!context.mounted || (isCancelled?.call() ?? false)) {
-    for (final subscription in linkSubscriptions) {
-      subscription.close();
-    }
     throw const LongImageCaptureCancelledException();
   }
 
+  final effectiveVideoPosters = mediaSnapshot.videoInfos.isEmpty
+      ? videoPosters
+      : _PinnedVideoPosterCache(
+          delegate: videoPosters ?? VideoPosterCache.shared,
+          pinnedInfos: mediaSnapshot.videoInfos,
+        );
   final editorController = DiaryEditorController(
     document: clonedDocument,
     selection: af.Selection.single(path: const <int>[0], startOffset: 0),
@@ -119,34 +127,38 @@ Future<Uint8List> renderDiaryPreviewLongImage(
       maxOutputHeight: maxOutputHeight,
       maxOutputPixels: maxOutputPixels,
       mediaTimeout: mediaTimeout,
+      pinnedImageDimensions: mediaSnapshot.imageDimensions,
       isCancelled: isCancelled,
       builder: (BuildContext captureContext) => UncontrolledProviderScope(
         container: container,
-        child: Theme(
-          data: snapshot.resolved.theme,
-          // 长图底面已是实体纯色，隔断外部可能存在的图片背景上下文，避免
-          // 文字叠加背景图光晕或头图框拿到透明底色。
-          child: AppPageBackdropScope(
-            backdrop: AppPageBackdrop.plain(
-              snapshot.resolved.theme.colorScheme,
-            ),
-            child: Material(
-              color: opaqueBackground,
-              child: DiaryPreviewContent(
-                detail: snapshot.detail,
-                viewData: snapshot.viewData,
-                controller: editorController,
-                resolved: snapshot.resolved,
-                behavior: snapshot.behavior,
-                capturingLongImage: true,
-                scrollable: false,
-                staticBackground: opaqueBackground,
-                videoPosters: videoPosters,
-                notebooks: snapshot.notebooks,
-                onOpenImage: (_, _, hero) => hero?.dispose(),
-                actions: const DiaryPreviewActions(
-                  onEdit: _noop,
-                  onShare: _noop,
+        child: DiaryLinkCardSnapshotScope(
+          snapshot: linkSnapshot,
+          child: Theme(
+            data: snapshot.resolved.theme,
+            // 长图底面已是实体纯色，隔断外部可能存在的图片背景上下文，避免
+            // 文字叠加背景图光晕或头图框拿到透明底色。
+            child: AppPageBackdropScope(
+              backdrop: AppPageBackdrop.plain(
+                snapshot.resolved.theme.colorScheme,
+              ),
+              child: Material(
+                color: opaqueBackground,
+                child: DiaryPreviewContent(
+                  detail: snapshot.detail,
+                  viewData: snapshot.viewData,
+                  controller: editorController,
+                  resolved: snapshot.resolved,
+                  behavior: snapshot.behavior,
+                  capturingLongImage: true,
+                  scrollable: false,
+                  staticBackground: opaqueBackground,
+                  videoPosters: effectiveVideoPosters,
+                  notebooks: snapshot.notebooks,
+                  onOpenImage: (_, _, hero) => hero?.dispose(),
+                  actions: const DiaryPreviewActions(
+                    onEdit: _noop,
+                    onShare: _noop,
+                  ),
                 ),
               ),
             ),
@@ -155,11 +167,50 @@ Future<Uint8List> renderDiaryPreviewLongImage(
       ),
     );
   } finally {
-    for (final subscription in linkSubscriptions) {
-      subscription.close();
-    }
     editorController.dispose();
   }
+}
+
+/// 离屏长图捕获会话使用的视频封面缓存包装器：优先命中本次预热钉住的全部
+/// [StorageVideoInfo]（不受底层 256 LRU 淘汰影响），其余请求委托给原缓存。
+class _PinnedVideoPosterCache extends VideoPosterCache {
+  _PinnedVideoPosterCache({
+    required VideoPosterCache delegate,
+    required this.pinnedInfos,
+  }) : _delegate = delegate,
+       super(compressor: delegate.compressor);
+
+  final VideoPosterCache _delegate;
+  final Map<String, StorageVideoInfo> pinnedInfos;
+
+  @override
+  bool get isSupported => _delegate.isSupported;
+
+  @override
+  StorageVideoInfo? peekInfo(String path) =>
+      pinnedInfos[path] ?? _delegate.peekInfo(path);
+
+  @override
+  Future<StorageVideoInfo?> infoOf(String path) {
+    final pinned = pinnedInfos[path];
+    if (pinned != null) {
+      return Future<StorageVideoInfo?>.value(pinned);
+    }
+    return _delegate.infoOf(path);
+  }
+
+  @override
+  Future<String?> posterOf(
+    String path, {
+    int maxSide = VideoPosterCache.listMaxSide,
+    int? bytes,
+    DateTime? modifiedAt,
+  }) => _delegate.posterOf(
+    path,
+    maxSide: maxSide,
+    bytes: bytes,
+    modifiedAt: modifiedAt,
+  );
 }
 
 void _noop() {}

@@ -47,14 +47,18 @@ class DiaryImageThumbnail extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(kDiaryImageThumbnailRadius);
     final pixels = (extent * MediaQuery.devicePixelRatioOf(context)).ceil();
-    final capturing = LongImageCaptureScope.isCapturingOf(context);
+    final capture = LongImageCaptureScope.maybeOf(context);
+    final capturing = capture != null;
     // 离屏长图捕获中：若小图预热探测已确认无法读取文件头（缺失 / 损坏 / 桌面
     // HEIF / 网络图），在预布局阶段即挂载真实组件锁定高度（与 DiaryEmbeddedImage
     // 的 forcePlainForCapture 对齐），避免分带激活时切入错误卡撑高后续条带。
+    // 优先读取本次捕获会话钉住的尺寸表，避免超 512 图日记命中全局 LRU 淘汰。
     final forcePlainForCapture =
         capturing &&
-        ImageDimensions.isResolved(source) &&
-        ImageDimensions.peek(source) == null;
+        (capture.isImageDimensionPinned(source)
+            ? capture.pinnedImageDimension(source) == null
+            : ImageDimensions.isResolved(source) &&
+                  ImageDimensions.peek(source) == null);
     return DiaryMediaViewportGate(
       builder: (context, active) {
         if (!active && !forcePlainForCapture) {

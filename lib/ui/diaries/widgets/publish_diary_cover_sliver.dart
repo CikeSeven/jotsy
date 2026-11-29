@@ -7,6 +7,7 @@ import '../../../core/services/image_dimensions.dart';
 import '../../app_surface/widgets/app_page_backdrop.dart';
 import '../../widgets/expressive_image_frame.dart';
 import '../../widgets/image_viewer_hero.dart';
+import '../../widgets/long_image/long_image_capture_scope.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import 'diary_image_source.dart';
 
@@ -297,19 +298,32 @@ class _CoverImageState extends State<_CoverImage> {
     _handleImage,
     onError: (Object error, StackTrace? stackTrace) {},
   );
-  late double? _aspectRatio = _initialAspectRatio(
-    widget.cover,
-    widget.placeholder,
-  );
+  double? _aspectRatio;
 
-  static double? _initialAspectRatio(String cover, ui.Image? image) =>
-      _placeholderAspectRatio(image) ?? _peekAspectRatio(cover);
+  @override
+  void initState() {
+    super.initState();
+    _aspectRatio = _initialAspectRatio(
+      context,
+      widget.cover,
+      widget.placeholder,
+    );
+  }
+
+  static double? _initialAspectRatio(
+    BuildContext context,
+    String cover,
+    ui.Image? image,
+  ) => _placeholderAspectRatio(image) ?? _peekAspectRatio(context, cover);
 
   static double? _placeholderAspectRatio(ui.Image? image) =>
       image == null || image.height == 0 ? null : image.width / image.height;
 
-  static double? _peekAspectRatio(String cover) {
-    final size = ImageDimensions.peek(cover);
+  static double? _peekAspectRatio(BuildContext context, String cover) {
+    final capture = LongImageCaptureScope.readOf(context);
+    final size = capture != null && capture.isImageDimensionPinned(cover)
+        ? capture.pinnedImageDimension(cover)
+        : ImageDimensions.peek(cover);
     if (size == null || size.width <= 0 || size.height <= 0) {
       return null;
     }
@@ -325,7 +339,11 @@ class _CoverImageState extends State<_CoverImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cover != widget.cover ||
         oldWidget.placeholder != widget.placeholder) {
-      _aspectRatio = _initialAspectRatio(widget.cover, widget.placeholder);
+      _aspectRatio = _initialAspectRatio(
+        context,
+        widget.cover,
+        widget.placeholder,
+      );
     }
   }
 
@@ -393,7 +411,7 @@ class _CoverImageState extends State<_CoverImage> {
           );
         }
 
-        _aspectRatio ??= _peekAspectRatio(widget.cover);
+        _aspectRatio ??= _peekAspectRatio(context, widget.cover);
         var long = isLongFor(_aspectRatio);
         var provider = resolveProvider(long);
         _listenTo(provider);

@@ -80,6 +80,15 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
 
   void _resolve() {
     final source = widget.source;
+    final capture = LongImageCaptureScope.readOf(context);
+    if (capture != null && capture.isImageDimensionPinned(source)) {
+      _applySize(
+        source,
+        capture.pinnedImageDimension(source),
+        synchronous: true,
+      );
+      return;
+    }
     if (ImageDimensions.isResolved(source)) {
       _applySize(source, ImageDimensions.peek(source), synchronous: true);
       return;
@@ -90,7 +99,7 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
     final future = ImageDimensions.resolve(source).then((size) {
       _applySize(source, size, synchronous: false);
     });
-    LongImageCaptureScope.readOf(context)?.track(future);
+    capture?.track(future);
   }
 
   void _applySize(String source, Size? size, {required bool synchronous}) {

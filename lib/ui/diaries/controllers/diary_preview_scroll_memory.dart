@@ -1,6 +1,6 @@
 // 预览页（[DiaryPreviewView]）的滚动位置记忆状态机。
 //
-// 输入：预览页的滚动控制器、正文控制器、生命周期事件（首次绑定、正文重载、
+// 输入：预览页的滚动控制器、正文控制器、生命周期事件（首次绑定、详情刷新状态、
 // 路由覆盖/返回、滚动与度量通知）以及共享的 [DiaryScrollMemoryStore]。
 // 输出：静默恢复滚动位置（跳转期间同步持有浮岛顶栏隐藏锁，防止误收起顶栏）并
 // 节流 / 落盘记录最新位置。
@@ -8,9 +8,9 @@
 //
 // 核心时序约定：
 // 1. 恢复尚未落定时绝不向存储回写，避免内联正文首帧高度为 1px 时把旧位置覆写成顶部；
-// 2. 用户开始手势拖动立即中止待完成的恢复，永不与用户抢滚动；
-// 3. 从编辑页返回时经修订号（revision + writer）识别编辑页的变化（含滚回顶端），
-//    并在短暂重载窗口内若正文更新再补对齐一次。
+// 2. 用户开始手势拖动立即中止待完成的恢复与返回刷新等待，永不与用户抢滚动；
+// 3. 从编辑页返回时挂起至本次详情刷新完成（`detailAsync.isLoading == false`，
+//    不设固定超时），待新版正文绑定后再按块锚点对齐，避免高耗时查询导致按旧正文错位。
 
 import 'dart:async';
 
@@ -24,7 +24,6 @@ import 'diary_editor_controller.dart';
 import 'diary_scroll_position_capture.dart';
 
 const Duration _scrollCaptureThrottle = Duration(milliseconds: 200);
-const Duration _returnReloadWindow = Duration(milliseconds: 600);
 const int _maxPreviewRestoreAttempts = 12;
 
 /// 预览页（[DiaryPreviewView]）的滚动记忆状态机。
@@ -54,14 +53,23 @@ class DiaryPreviewScrollMemory {
   final Object _writer = Object();
   int _lastSeenRevision = 0;
   DiaryScrollPosition? _pendingRestore;
-  bool _awaitingReturnReload = false;
+  // 刚从上层路由（编辑页、面板等）回到最上层，尚未在本次构建里核对详情刷新状态。
+  bool _returningFromOverlay = false;
+  // 本次返回已确认存在详情刷新（从编辑页返回或已观测到 detailAsync.isLoading）：
+  // 一直等到刷新结束再按新版正文对齐，期间屏蔽旧文档采样回写，用户拖动则立即取消。
+  bool _waitingForRefreshEnd = false;
+  // 另一端（通常是编辑页）在返回期间更新过存储修订号（含滚回顶端）。
+  bool _pendingReturnAlign = false;
+  // 本次返回期间正文内容实际发生了变更。
+  bool _sawContentChangeSinceReturn = false;
+  // 正文重载后至少复核一帧布局，确保内联正文已上报新高度再结束恢复。
+  bool _requireLayoutConfirm = false;
   int _restoreAttempts = 0;
   bool _restoreScheduled = false;
   bool _hasSettledInitial = false;
   bool _routeWasCurrent = true;
   bool _disposed = false;
   Timer? _throttleTimer;
-  Timer? _reloadWindowTimer;
   bool _postFrameCaptureScheduled = false;
 
   /// 正文控制器首次绑定或因外部编辑重建时调用。
@@ -80,15 +88,8 @@ class DiaryPreviewScrollMemory {
       }
       return;
     }
-    if (contentChanged && _awaitingReturnReload) {
-      _awaitingReturnReload = false;
-      _reloadWindowTimer?.cancel();
-      _reloadWindowTimer = null;
-      if (readEnabled()) {
-        final entry = readStore().entryOf(diaryId);
-        _lastSeenRevision = entry.revision;
-        _startRestore(entry.position ?? DiaryScrollPosition.header(offset: 0));
-      }
+    if (contentChanged && (_waitingForRefreshEnd || _returningFromOverlay)) {
+      _sawContentChangeSinceReturn = true;
     }
   }
 
@@ -100,7 +101,9 @@ class DiaryPreviewScrollMemory {
       captureNow(flush: true);
       return;
     }
-    syncFromStoreOnReturn();
+    if (!readEnabled() || readSuppressed()) return;
+    _returningFromOverlay = true;
+    _checkStoreChangedByOther();
   }
 
   /// 即将从预览页推入编辑页：先同步落盘当前位置，确保编辑页首帧即拿到最新锚点。
@@ -109,30 +112,49 @@ class DiaryPreviewScrollMemory {
     captureNow(flush: true);
   }
 
-  /// 从编辑页返回：与 [onRouteCurrentChanged] 幂等，若编辑页改过位置则同步对齐。
+  /// 从编辑页返回：`openDiaryEditorFromPreview` 返回前已触发
+  /// `invalidate(diaryDetailProvider)`，标记等待本次刷新完成后再对齐。
   void onReturnedFromEditor() {
-    if (_disposed) return;
-    syncFromStoreOnReturn();
+    if (_disposed || !readEnabled() || readSuppressed()) return;
+    _returningFromOverlay = true;
+    _waitingForRefreshEnd = true;
+    _checkStoreChangedByOther();
   }
 
-  /// 检查路由返回期间另一端（通常是编辑页）是否更新过这篇的滚动位置。
-  void syncFromStoreOnReturn() {
-    if (_disposed || !readEnabled() || readSuppressed()) return;
-    // 编辑页改过正文时，diaryDetailProvider 的库重载可能在返回后的下一帧才到达
-    // （即便编辑页没有移动视口所在块，正文增删也会改变布局高度）；因此在短暂窗口内
-    // 始终留意正文重载，以便在新文档排版后按最新锚点补对齐一次。
-    _awaitingReturnReload = true;
-    _reloadWindowTimer?.cancel();
-    _reloadWindowTimer = Timer(_returnReloadWindow, () {
-      _awaitingReturnReload = false;
-    });
-    final entry = readStore().entryOf(diaryId);
-    if (entry.revision == _lastSeenRevision ||
-        identical(entry.lastWriter, _writer)) {
+  /// 预览页构建时同步本次 `diaryDetailProvider` 的刷新状态（在 `_bindController` 之后调用）。
+  void onDetailBuild({required bool isLoading, required bool hasDetail}) {
+    if (_disposed) return;
+    if (!_waitingForRefreshEnd && !_returningFromOverlay) return;
+    if (!readEnabled() || readSuppressed()) {
+      _clearReturnState();
       return;
     }
+    if (isLoading) {
+      // 详情刷新仍在执行（无论耗时多久）：继续挂起，等新版正文到达后再对齐。
+      _waitingForRefreshEnd = true;
+      return;
+    }
+
+    _checkStoreChangedByOther();
+    final waitedForRefresh = _waitingForRefreshEnd;
+    final contentChanged = _sawContentChangeSinceReturn;
+    final positionChanged = _pendingReturnAlign;
+    _clearReturnState();
+
+    if (!hasDetail ||
+        (!positionChanged && !contentChanged && !waitedForRefresh)) {
+      return;
+    }
+    final entry = readStore().entryOf(diaryId);
     _lastSeenRevision = entry.revision;
-    _startRestore(entry.position ?? DiaryScrollPosition.header(offset: 0));
+    if (!positionChanged && !contentChanged && entry.position == null) {
+      // 编辑前后均在最顶端且正文未改，无需额外跳转。
+      return;
+    }
+    _startRestore(
+      entry.position ?? DiaryScrollPosition.header(offset: 0),
+      requireLayoutConfirm: contentChanged || waitedForRefresh,
+    );
   }
 
   /// 预览页滚动容器度量变化（例如内联正文首帧展开、图片解码或留言加载完成）。
@@ -150,6 +172,8 @@ class DiaryPreviewScrollMemory {
       _hasSettledInitial = true;
     }
     if (_pendingRestore != null ||
+        _waitingForRefreshEnd ||
+        _returningFromOverlay ||
         !_hasSettledInitial ||
         readSuppressed() ||
         !readEnabled()) {
@@ -163,6 +187,21 @@ class DiaryPreviewScrollMemory {
     } else if (notification is ScrollUpdateNotification) {
       _scheduleThrottledCapture();
     }
+  }
+
+  void _checkStoreChangedByOther() {
+    final entry = readStore().entryOf(diaryId);
+    if (entry.revision != _lastSeenRevision &&
+        !identical(entry.lastWriter, _writer)) {
+      _pendingReturnAlign = true;
+    }
+  }
+
+  void _clearReturnState() {
+    _returningFromOverlay = false;
+    _waitingForRefreshEnd = false;
+    _pendingReturnAlign = false;
+    _sawContentChangeSinceReturn = false;
   }
 
   void _schedulePostFrameCapture() {
@@ -181,6 +220,8 @@ class DiaryPreviewScrollMemory {
         !readEnabled() ||
         readSuppressed() ||
         _pendingRestore != null ||
+        _waitingForRefreshEnd ||
+        _returningFromOverlay ||
         !_hasSettledInitial) {
       return;
     }
@@ -204,17 +245,20 @@ class DiaryPreviewScrollMemory {
     });
   }
 
-  void _startRestore(DiaryScrollPosition target) {
+  void _startRestore(
+    DiaryScrollPosition target, {
+    bool requireLayoutConfirm = false,
+  }) {
     _pendingRestore = target;
+    _requireLayoutConfirm = requireLayoutConfirm;
     _restoreAttempts = 0;
     _scheduleRestoreAttempt();
   }
 
   void _cancelRestore() {
     _pendingRestore = null;
-    _awaitingReturnReload = false;
-    _reloadWindowTimer?.cancel();
-    _reloadWindowTimer = null;
+    _requireLayoutConfirm = false;
+    _clearReturnState();
   }
 
   void _scheduleRestoreAttempt() {
@@ -262,8 +306,9 @@ class DiaryPreviewScrollMemory {
       }
     }
 
-    if (resolved.waitingForInlineLayout || jumped) {
-      // 刚完成一次跳转或内联正文仍在展开时，下一帧复核最终高度是否收敛。
+    if (resolved.waitingForInlineLayout || jumped || _requireLayoutConfirm) {
+      // 刚完成一次跳转或新版正文刚刚绑定：下一帧复核最终高度是否收敛。
+      _requireLayoutConfirm = false;
       _retryOrSettle();
       return;
     }
@@ -276,6 +321,7 @@ class DiaryPreviewScrollMemory {
     _restoreAttempts += 1;
     if (_restoreAttempts >= _maxPreviewRestoreAttempts) {
       _pendingRestore = null;
+      _requireLayoutConfirm = false;
       _hasSettledInitial = true;
       return;
     }
@@ -301,7 +347,7 @@ class DiaryPreviewScrollMemory {
     captureNow(flush: true);
     _disposed = true;
     _throttleTimer?.cancel();
-    _reloadWindowTimer?.cancel();
     _pendingRestore = null;
+    _clearReturnState();
   }
 }

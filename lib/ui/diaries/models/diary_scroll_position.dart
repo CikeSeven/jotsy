@@ -92,6 +92,10 @@ class DiaryScrollPosition {
     );
   }
 
+  /// 滚动偏移允许的最大绝对值（逻辑像素）：避免极端脏数据（如 `1e308`）在量化
+  /// 乘以 2 时溢出为无穷大并导致 `round()` 抛异常。
+  static const double maxSupportedOffset = 1e9;
+
   final DiaryScrollAnchorKind kind;
   final int blockIndex;
   final double offset;
@@ -135,7 +139,7 @@ class DiaryScrollPosition {
     if (raw is! Map) return null;
     final kind = DiaryScrollAnchorKind.fromWire(raw['k']);
     if (kind == null) return null;
-    final offset = _finiteDouble(raw['o']);
+    final offset = _validOffset(raw['o']);
     if (offset == null) return null;
     switch (kind) {
       case DiaryScrollAnchorKind.header:
@@ -144,7 +148,11 @@ class DiaryScrollPosition {
       case DiaryScrollAnchorKind.block:
         final indexRaw = raw['i'];
         if (indexRaw is! int || indexRaw < 0) return null;
-        final fraction = _finiteDouble(raw['p']);
+        final rawFraction = _finiteDouble(raw['p']);
+        final fraction =
+            rawFraction != null && rawFraction >= 0.0 && rawFraction <= 1.0
+            ? rawFraction
+            : null;
         return DiaryScrollPosition.block(
           blockIndex: indexRaw,
           offset: offset,
@@ -258,12 +266,24 @@ class DiaryScrollPositions {
 
 double _quantizeOffset(double value) {
   if (!value.isFinite) return 0.0;
-  return (value * 2.0).round() / 2.0;
+  final clamped = value.clamp(
+    -DiaryScrollPosition.maxSupportedOffset,
+    DiaryScrollPosition.maxSupportedOffset,
+  );
+  return (clamped * 2.0).round() / 2.0;
 }
 
 double? _quantizeFraction(double? value) {
   if (value == null || !value.isFinite) return null;
   return (value.clamp(0.0, 1.0) * 1000.0).round() / 1000.0;
+}
+
+double? _validOffset(Object? raw) {
+  final value = _finiteDouble(raw);
+  if (value == null || value.abs() > DiaryScrollPosition.maxSupportedOffset) {
+    return null;
+  }
+  return value;
 }
 
 double? _finiteDouble(Object? raw) {

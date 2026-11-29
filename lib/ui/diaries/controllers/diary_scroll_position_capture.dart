@@ -185,7 +185,7 @@ DiaryPreviewScrollResolve resolvePreviewScrollPixels(
       : _topInViewport(lastBox, viewportBox) + lastBox.size.height + pos.pixels;
   final inlineStillExpanding =
       lastDocBottom != null &&
-      lastDocBottom > pos.maxScrollExtent + pos.viewportDimension + 20.0;
+      lastDocBottom > pos.maxScrollExtent + pos.viewportDimension + 2.0;
 
   double rawTarget;
   switch (target.kind) {

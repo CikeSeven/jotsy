@@ -4,7 +4,8 @@
 // `SettingsService` 的本地偏好键 `app.settings.diary_scroll_positions`。
 // 输出：按日记 id 同步查询最新锚点与修订号（供返回预览页时判断另一端是否滚过）。
 // 副作用：内存映射实时更新，落盘防抖 400ms，切后台、离开页面或关闭开关时立即
-// 刷盘或清空；覆盖恢复全量数据时经 `DataArchiveService.replacedAllListeners` 清空。
+// 刷盘或清空；覆盖恢复全量数据时由 DataArchiveService 直接清理磁盘缓存，并经
+// `DataArchiveService.replacedAllListeners` 同步清空已存活的内存实例。
 
 import 'dart:async';
 

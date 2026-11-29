@@ -8,6 +8,8 @@ import 'package:node_diary/ui/diaries/models/diary_scroll_position.dart';
 import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../support/backup_test_fixture.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -68,13 +70,18 @@ void main() {
       final decoded = DiaryScrollPositions.decode(
         '{"v":1,"items":{'
         '"good":{"k":"b","i":5,"o":20.5,"p":0.4},'
+        '"goodBadFraction":{"k":"b","i":2,"o":18,"p":1e308},'
+        '"overflowBlock":{"k":"b","i":3,"o":1e308},'
+        '"overflowNegBlock":{"k":"b","i":4,"o":-1e308},'
+        '"overflowHeader":{"k":"h","o":1e308},'
+        '"overflowFooter":{"k":"f","o":1e20},'
         '"badKind":{"k":"x","o":10},'
         '"badBlock":{"k":"b","i":-1,"o":10},'
         '"topHeader":{"k":"h","o":0.5},'
         '"badOffset":{"k":"f","o":"nan"}'
         '}}',
       );
-      expect(decoded.length, 1);
+      expect(decoded.length, 2);
       expect(
         decoded['good'],
         DiaryScrollPosition.block(
@@ -82,6 +89,28 @@ void main() {
           offset: 20.5,
           blockFraction: 0.4,
         ),
+      );
+      expect(
+        decoded['goodBadFraction'],
+        DiaryScrollPosition.block(blockIndex: 2, offset: 18),
+      );
+      expect(decoded['overflowBlock'], isNull);
+      expect(decoded['overflowNegBlock'], isNull);
+      expect(decoded['overflowHeader'], isNull);
+      expect(decoded['overflowFooter'], isNull);
+
+      // 工厂构造面对极端值也会钳制而不抛溢出异常。
+      expect(
+        DiaryScrollPosition.block(blockIndex: 1, offset: 1e308).offset,
+        DiaryScrollPosition.maxSupportedOffset,
+      );
+      expect(
+        DiaryScrollPosition.header(offset: 1e308).offset,
+        DiaryScrollPosition.maxSupportedOffset,
+      );
+      expect(
+        DiaryScrollPosition.footer(offset: 1e308).offset,
+        DiaryScrollPosition.maxSupportedOffset,
       );
     });
 
@@ -232,6 +261,42 @@ void main() {
         await store.clearAll();
         expect(store.positionOf('d-1'), isNull);
         expect(settings.diaryScrollPositionsRaw, isNull);
+      },
+    );
+
+    test(
+      'replace-all restore clears persisted scroll positions even on cold start before store initialization',
+      () async {
+        final fixture = await BackupTestFixture.create();
+        addTearDown(fixture.dispose);
+        await fixture.seedCurrentData();
+
+        final cachedRaw = DiaryScrollPositions.empty
+            .put(
+              'd-existing',
+              DiaryScrollPosition.block(blockIndex: 18, offset: 40),
+            )
+            .encode();
+        await fixture.settings.setDiaryScrollPositionsRaw(cachedRaw);
+        expect(fixture.settings.diaryScrollPositionsRaw, isNotNull);
+
+        final incoming = await fixture.capturePayload();
+        final zip = await fixture.writeZip(incoming);
+
+        // 覆盖恢复失败回滚时，不应误删原设备的滚动位置缓存。
+        await fixture.database.customStatement('''
+CREATE TRIGGER reject_scroll_restore BEFORE INSERT ON diaries
+BEGIN SELECT RAISE(ABORT, 'forced restore failure'); END;
+''');
+        await expectLater(fixture.import(zip), throwsA(anything));
+        expect(fixture.settings.diaryScrollPositionsRaw, cachedRaw);
+
+        // 恢复成功后（全程未实例化 DiaryScrollMemoryStore），本机滚动缓存须被无条件清除。
+        await fixture.database.customStatement(
+          'DROP TRIGGER reject_scroll_restore',
+        );
+        await fixture.import(zip);
+        expect(fixture.settings.diaryScrollPositionsRaw, isNull);
       },
     );
   });

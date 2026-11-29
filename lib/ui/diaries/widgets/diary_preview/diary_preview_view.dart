@@ -463,16 +463,26 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     if (initialDetail != null &&
         !detailAsync.hasValue &&
         !detailAsync.hasError) {
-      return _buildDetailPage(initialDetail);
+      return _buildDetailPage(initialDetail, isLoading: detailAsync.isLoading);
     }
 
     return detailAsync.when(
-      loading: () => _messageScaffold(const DelayedLoadingIndicator()),
-      error: (Object error, StackTrace stackTrace) => _messageScaffold(
-        Center(child: Text(context.l10n.autoT0121(error.toString()))),
-      ),
+      loading: () {
+        _scrollMemory.onDetailBuild(isLoading: true, hasDetail: false);
+        return _messageScaffold(const DelayedLoadingIndicator());
+      },
+      error: (Object error, StackTrace stackTrace) {
+        _scrollMemory.onDetailBuild(isLoading: false, hasDetail: false);
+        return _messageScaffold(
+          Center(child: Text(context.l10n.autoT0121(error.toString()))),
+        );
+      },
       data: (DiaryWithTags? detail) {
         if (detail == null) {
+          _scrollMemory.onDetailBuild(
+            isLoading: detailAsync.isLoading,
+            hasDetail: false,
+          );
           if (_hadLoadedData) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) {
@@ -492,13 +502,13 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
           }
           return _messageScaffold(Center(child: Text(context.l10n.autoT0124)));
         }
-        return _buildDetailPage(detail);
+        return _buildDetailPage(detail, isLoading: detailAsync.isLoading);
       },
     );
   }
 
   /// 已拿到日记数据时的完整页面（首查返回前的入口数据与查询结果共用）。
-  Widget _buildDetailPage(DiaryWithTags detail) {
+  Widget _buildDetailPage(DiaryWithTags detail, {required bool isLoading}) {
     _hadLoadedData = true;
     final capsuleState = TimeCapsuleState.fromFields(
       lockedAt: detail.diary.capsuleLockedAt,
@@ -506,6 +516,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       now: DateTime.now(),
     );
     if (capsuleState.isLocked) {
+      _scrollMemory.onDetailBuild(isLoading: isLoading, hasDetail: false);
       // 封存页自己画返回岛，翻页器不再替这一篇画浮岛。
       DiaryPreviewChromeScope.maybeOf(context)?.retract(widget.diaryId);
       return LockedDiaryPage(
@@ -515,16 +526,16 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       );
     }
     _currentDetail = detail;
+    final style = ref.watch(diaryPreviewStyleProvider);
+    final behavior = ref.watch(diaryPreviewBehaviorProvider);
+    _rememberScrollPosition = behavior.rememberScrollPosition;
     _bindController(detail.diary.content);
+    _scrollMemory.onDetailBuild(isLoading: isLoading, hasDetail: true);
     final viewData = DiaryPreviewViewData.resolve(
       detail.diary,
       previous: _viewData,
     );
     _viewData = viewData;
-
-    final style = ref.watch(diaryPreviewStyleProvider);
-    final behavior = ref.watch(diaryPreviewBehaviorProvider);
-    _rememberScrollPosition = behavior.rememberScrollPosition;
     final resolved = DiaryPreviewResolvedStyle.resolve(
       style: style,
       appTheme: Theme.of(context),

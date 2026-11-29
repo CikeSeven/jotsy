@@ -128,6 +128,7 @@ class SettingsRememberScrollPositionSwitch extends ConsumerWidget {
           ),
         );
         if (!value) {
+          unawaited(settingsService.setDiaryScrollPositionsRaw(null));
           unawaited(ref.read(diaryScrollMemoryProvider).clearAll());
         }
       },

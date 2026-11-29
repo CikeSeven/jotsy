@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:appflowy_editor/appflowy_editor.dart';
@@ -15,6 +16,7 @@ import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_s
 import 'package:node_diary/ui/diaries/models/diary_scroll_position.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
+import 'package:node_diary/ui/diaries/providers/diary_detail_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_preview_style_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
@@ -583,6 +585,154 @@ void main() {
       );
       expect(previewEditor.controller.plainText, contains('【已修改正文】'));
       expect(previewScrollController(tester).offset, greaterThan(2200));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    },
+  );
+
+  testWidgets(
+    'waits for delayed detail refresh (>600ms) after editing height above anchor before finalizing preview alignment',
+    (WidgetTester tester) async {
+      final diaryId = await seedLongDiary(count: 60);
+      Completer<void>? refreshGate;
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((_) async => settings),
+          diaryDetailProvider.overrideWith((Ref ref, String id) async {
+            final gate = refreshGate;
+            if (gate != null && id == diaryId) {
+              await gate.future;
+            }
+            return database.getDiaryWithTagsByDiaryId(id);
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await pumpHost(
+        tester,
+        container: container,
+        pageBuilder: () => DiaryPreviewPage(diaryId: diaryId),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final l10n = tester.element(find.byType(DiaryPreviewPage)).l10n;
+      await tester.tap(find.byTooltip(l10n.commonEdit));
+      await tester.pumpAndSettle();
+
+      // 在锚点（第 25 段）之前的首段插入大量文本，显著增加其上方高度（约 600px+）。
+      final editorWidget = tester.widget<DiaryEditor>(find.byType(DiaryEditor));
+      final firstNode = editorWidget.controller.document.root.children.first;
+      final extraLines = List<String>.filled(
+        35,
+        '新增在锚点上方用来显著撑高正文前段高度的长句内容。',
+      ).join('\n');
+      final tx = editorWidget.controller.state.transaction
+        ..insertText(firstNode, 0, '$extraLines\n');
+      await editorWidget.controller.state.apply(tx);
+      await tester.pumpAndSettle();
+
+      // 编辑页停在第 25 段顶缘，并在返回前卡住详情刷新超过 600ms。
+      editScrollHandle(tester).jumpToItem(26, alignment: 0.0);
+      await tester.pumpAndSettle();
+      refreshGate = Completer<void>();
+
+      await tester.tap(find.byTooltip(l10n.commonBack));
+      // 等路由退场完成并推进 900ms（明显超过旧的 600ms 窗口），此时详情仍在刷新。
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(refreshGate.isCompleted, isFalse);
+
+      // 放行延迟到达的新版正文，预览页须按新版正文将第 25 段准确对齐到视口顶缘。
+      refreshGate.complete();
+      await tester.pumpAndSettle();
+
+      final previewEditor = tester.widget<DiaryEditor>(
+        find.byType(DiaryEditor),
+      );
+      expect(previewEditor.controller.plainText, contains('新增在锚点上方'));
+      final targetNode = previewEditor.controller.document.root.children[25];
+      final targetBox =
+          targetNode.key.currentContext!.findRenderObject()! as RenderBox;
+      final viewportBox =
+          previewScrollController(
+                tester,
+              ).position.context.storageContext.findRenderObject()!
+              as RenderBox;
+      final topInViewport = targetBox
+          .localToGlobal(Offset.zero, ancestor: viewportBox)
+          .dy;
+      expect(topInViewport.abs(), lessThan(12.0));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    },
+  );
+
+  testWidgets(
+    'cancels pending delayed refresh alignment when user manually drags preview while refresh is loading',
+    (WidgetTester tester) async {
+      final diaryId = await seedLongDiary(count: 60);
+      Completer<void>? refreshGate;
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((_) async => settings),
+          diaryDetailProvider.overrideWith((Ref ref, String id) async {
+            final gate = refreshGate;
+            if (gate != null && id == diaryId) {
+              await gate.future;
+            }
+            return database.getDiaryWithTagsByDiaryId(id);
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await pumpHost(
+        tester,
+        container: container,
+        pageBuilder: () => DiaryPreviewPage(diaryId: diaryId),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final l10n = tester.element(find.byType(DiaryPreviewPage)).l10n;
+      await tester.tap(find.byTooltip(l10n.commonEdit));
+      await tester.pumpAndSettle();
+
+      // 编辑页滚到很深的第 45 段后返回，卡住预览页的详情刷新。
+      editScrollHandle(tester).jumpToItem(46, alignment: 0.0);
+      await tester.pumpAndSettle();
+      refreshGate = Completer<void>();
+
+      await tester.tap(find.byTooltip(l10n.commonBack));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+
+      // 刷新完成前用户主动拖动预览页：应立即中止待完成的返回恢复。
+      await tester.drag(
+        find.byType(DiaryPreviewContent),
+        const Offset(0, -180),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      final offsetAfterUserDrag = previewScrollController(tester).offset;
+      expect(offsetAfterUserDrag, greaterThan(50));
+      expect(offsetAfterUserDrag, lessThan(600));
+
+      // 新版详情随后到达，不得再把用户拉去编辑页的第 45 段。
+      refreshGate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        (previewScrollController(tester).offset - offsetAfterUserDrag).abs(),
+        lessThan(20.0),
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(Duration.zero);

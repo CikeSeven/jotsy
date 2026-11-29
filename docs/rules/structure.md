@@ -38,8 +38,8 @@
 ## lib/ui
 - `diaries/`：日记主模块。
   - `pages/`：日记 Tab `diaries_page.dart`、预览、编辑 `edit_diary_page.dart`、发布、搜索、草稿箱、归档、导出、上锁日记等页面壳。
-  - `controllers/`：跨模块统一入口：`diary_open_flow.dart`（`openDiaryPage`）、`diary_create_entry_flow.dart`（`runDiaryCreateEntryFlow`）、`diary_export_flow.dart`（`runDiaryExportFlow`）、`diary_share_controller.dart`（`DiaryShareController`）、`diary_tag_search_flow.dart`（`openDiaryTagSearch`）、`diary_link_open_flow.dart`（`openDiaryLinkTarget`）、编辑会话 `diary_editor_controller.dart`（`DiaryEditorController`）；其余为各类块的编辑、搜索、多选批量、留言、查找替换等流程。
-  - `models/`、`viewmodels/`、`providers/`：筛选、偏好与派生状态；卡片样式 `models/diary_card_style/`、预览页样式 `models/diary_preview_style/`、样式库 `models/style_library/`、代码块 `models/diary_code_block/`。
+  - `controllers/`：跨模块统一入口：`diary_open_flow.dart`（`openDiaryPage`）、`diary_create_entry_flow.dart`（`runDiaryCreateEntryFlow`）、`diary_export_flow.dart`（`runDiaryExportFlow`）、`diary_share_controller.dart`（`DiaryShareController`）、`diary_tag_search_flow.dart`（`openDiaryTagSearch`）、`diary_link_open_flow.dart`（`openDiaryLinkTarget`）、编辑会话 `diary_editor_controller.dart`（`DiaryEditorController`）；滚动位置记忆捕获与状态机 `diary_scroll_position_capture.dart` / `diary_preview_scroll_memory.dart` / `diary_editor_scroll_memory.dart`；其余为各类块的编辑、搜索、多选批量、留言、查找替换等流程。
+  - `models/`、`viewmodels/`、`providers/`：筛选、偏好与派生状态；卡片样式 `models/diary_card_style/`、预览页样式 `models/diary_preview_style/`、样式库 `models/style_library/`、代码块 `models/diary_code_block/`、阅读滚动位置模型与存储 `models/diary_scroll_position.dart` / `providers/diary_scroll_position_provider.dart`。
   - `export/`：导出写出器（PDF / EPUB / Word / Markdown / 网页 / 纯文本 / CSV）与成书结构。
   - `sections/`：页面区块，含分享面板 `diary_share_sheet.dart`（`showDiaryShareSheet`）。
   - `widgets/diary_editor/`：共用编辑器 `diary_editor.dart`（`DiaryEditor`，编辑与只读正文）、块渲染（含带落点微光的标题块 `diary_heading_block.dart`）、段落把手与选择模式、小图长按排序（`diary_thumbnail_reorder_layer.dart`）、光标菜单。
@@ -68,7 +68,7 @@
   - `text_selection_menu/`：文字选区菜单（`appTextContextMenuBuilder`、`AppTextSelectionMenu.adaptive`）。
   - `glass/`：磨砂玻璃 `GlassSurface`、背景取样与模糊缓存、`GlassReveal`。
   - `fast_scroller/`：长列表快速滚动条 `FastScroller`。
-  - `long_image/`：长图判定、分片与有界解码 `long_image_policy.dart`（`boundedImageProvider`），以及离屏分带长图导出引擎 `offscreen_long_image_capture.dart`、`tiled_boundary_capture.dart`、`streaming_png_encoder.dart`、`long_image_capture_scope.dart`、`long_image_media_settler.dart`。
+  - `long_image/`：长图判定、分片与有界解码 `long_image_policy.dart`（`boundedImageProvider`），分片窗口 `long_image_tile_window.dart`、纹理预算 `long_image_tile_cache.dart` 与零重建视口 `long_image_tiled_viewport.dart`，以及离屏分带长图导出引擎 `offscreen_long_image_capture.dart`、`tiled_boundary_capture.dart`、`streaming_png_encoder.dart`、`long_image_capture_scope.dart`、`long_image_media_settler.dart`。
   - `live_photo/`：实况照片探测构建器 `live_photo_source_builder.dart`、角标与静音按钮 `live_photo_badge.dart`、播放控制器 `live_photo_playback_controller.dart` 与视频叠层 `live_photo_video_overlay.dart`。
   - `container_transform/`：卡片展开成整页的容器转场与新建日记的整页收放（`ContainerTransformPageRoute` / `MorphPageRoute`）。
   - `markdown/`：Markdown 代码块与表格（更新说明、AI 回答）；`rich_text/`：带行内样式的输入控制器 `InlineRichTextController`。

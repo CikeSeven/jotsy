@@ -5562,6 +5562,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryImageMenuFullSize => '通常の大きさで表示';
 
   @override
+  String get diaryImageMenuLongFull => '全体を表示';
+
+  @override
+  String get diaryImageMenuLongFold => '折りたたむ';
+
+  @override
   String get diaryImageMenuCopy => 'コピー';
 
   @override
@@ -19034,6 +19040,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       '見出しが複数あるときに端へ目次を表示して素早く移動します';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPosition => 'スクロール位置を記憶';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      '再び開いたときや閲覧と編集を切り替えたときに、前回の位置へ戻ります';
 
   @override
   String get aiChatWelcomeStart => 'ここから始める';

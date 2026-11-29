@@ -7702,6 +7702,14 @@
   "@diaryImageMenuFullSize": {
     "description": "Image menu: turn off thumbnail display and show the image at its normal size again."
   },
+  "diaryImageMenuLongFull": "Show full image",
+  "@diaryImageMenuLongFull": {
+    "description": "Image menu (long images): show the entire long image directly in the diary body without folding it."
+  },
+  "diaryImageMenuLongFold": "Fold long image",
+  "@diaryImageMenuLongFold": {
+    "description": "Image menu (long images): fold the long image into a portrait preview box showing its top."
+  },
   "diaryImageMenuCopy": "Copy",
   "@diaryImageMenuCopy": {
     "description": "Image menu: copy the image (paste it back into the body or another app)."
@@ -23618,6 +23626,10 @@
   "@diaryPreviewStyleHeadingToc": {"description": "Preview style reading behavior toggle title for the diary heading table of contents."},
   "diaryPreviewStyleHeadingTocSubtitle": "Show a side outline when a diary has multiple headings",
   "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."},
+  "diaryPreviewStyleRememberScrollPosition": "Remember scroll position",
+  "@diaryPreviewStyleRememberScrollPosition": {"description": "Reading and editing behavior toggle title for remembering the last scroll position in a diary."},
+  "diaryPreviewStyleRememberScrollPositionSubtitle": "Return to where you left off when reopening or switching between view and edit",
+  "@diaryPreviewStyleRememberScrollPositionSubtitle": {"description": "Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary."},
   "aiChatWelcomeStart": "Start here",
   "@aiChatWelcomeStart": {"description": "AI chat welcome: section title above the suggested prompt rows."},
   "aiChatQuickSleep": "Review my sleep and routine over the past week",

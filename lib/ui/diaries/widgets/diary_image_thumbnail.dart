@@ -86,6 +86,7 @@ class DiaryImageThumbnail extends StatelessWidget {
               width: pixels,
               height: pixels,
               cover: true,
+              onIntrinsicSize: (size) => ImageDimensions.remember(source, size),
             ),
             width: extent,
             height: extent,

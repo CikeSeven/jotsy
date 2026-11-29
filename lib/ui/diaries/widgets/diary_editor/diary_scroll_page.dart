@@ -38,6 +38,7 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
     required this.state,
     required this.scroll,
     this.onScrollable,
+    this.initialScrollIndex = 0,
   });
 
   final af.EditorState state;
@@ -49,6 +50,9 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
   /// [ScrollPosition] 做单列表滚动，避免触发上游双列表 `scrollTo` 冲突。
   final ValueChanged<ScrollableState>? onScrollable;
 
+  /// 首次挂载虚拟列表时对齐到视口顶部的项下标（用于恢复上次滚动位置）。
+  final int initialScrollIndex;
+
   @override
   af.BlockComponentWidget build(af.BlockComponentContext context) =>
       _DiaryScrollPage(
@@ -57,6 +61,7 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
         state: state,
         scroll: scroll,
         onScrollable: onScrollable,
+        initialScrollIndex: initialScrollIndex,
         header: context.header,
         footer: context.footer,
         wrapper: context.wrapper,
@@ -70,6 +75,7 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
     required this.state,
     required this.scroll,
     this.onScrollable,
+    this.initialScrollIndex = 0,
     this.header,
     this.footer,
     this.wrapper,
@@ -78,6 +84,7 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
   final af.EditorState state;
   final af.EditorScrollController scroll;
   final ValueChanged<ScrollableState>? onScrollable;
+  final int initialScrollIndex;
   final Widget? header;
   final Widget? footer;
   final af.BlockComponentWrapper? wrapper;
@@ -154,11 +161,15 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
       );
     }
 
+    final clampedInitialIndex = itemCount <= 0
+        ? 0
+        : initialScrollIndex.clamp(0, itemCount - 1);
     return DiaryMediaViewportScope(
       layoutChanges: scroll.itemPositionsListener.itemPositions,
       child: ScrollablePositionedList.builder(
         shrinkWrap: scroll.shrinkWrap,
         itemCount: itemCount,
+        initialScrollIndex: clampedInitialIndex,
         itemBuilder: (BuildContext context, int index) {
           // 与上游相同，每次取项都把当前的滚动视图交给自动滚动。
           final scrollable = Scrollable.of(context);

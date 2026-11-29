@@ -18,6 +18,7 @@
 - 必须：预览页与编辑页的“更多”条目只经 `diaryMoreMenuItems` 分组，禁止改回底部面板或另拼一份。
 - 必须：标题目录（#406）只在正文存在 ≥ 2 个非空标题时显示（细条另要求正文 > 1.5 屏，宽窗口常驻栏只看标题数）；细条只认点按与纵向拖动，横向滑动让给翻页与系统手势返回；阅读式编辑页键盘升起时隐藏，点击目录只滚动、禁止移动光标或弹出键盘；虚拟列表跳转禁止走双列表 `ItemScrollController.scrollTo`。
 - 必须：标题目录开关（`DiaryPreviewBehavior.headingToc`，默认开）随 `diaryPreviewStyleRaw` 备份且不随预设 / 样式码改变；宽窗口“常驻 / 收起为细条”（`app.settings.diary_toc_sidebar_pinned`，默认开）为本机偏好，不随备份、不同步。
+- 必须：记住滚动位置开关（`DiaryPreviewBehavior.rememberScrollPosition`，默认开，#426）随 `diaryPreviewStyleRaw` 备份且不随预设 / 样式码改变；各篇的滚动锚点以本机 LRU 键 `app.settings.diary_scroll_positions` 保存（不随备份、不同步，关开关或覆盖恢复时清空），在预览页与阅读式编辑页之间按顶层块 + 块内偏移双向同步；从搜索结果打开（`initialFind != null`）时跳过恢复，用户开始拖动或聚焦编辑时立即中止恢复。
 
 ## 阅读式编辑页与保存
 - 必须：编辑已有日记一律是阅读式版式，只经预览页样式与共用部件绘制；新建日记保持表单式。

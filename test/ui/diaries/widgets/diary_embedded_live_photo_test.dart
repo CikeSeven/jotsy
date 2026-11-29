@@ -207,6 +207,19 @@ Uint8List _testMp4() => Uint8List.fromList(<int>[
   ...List<int>.filled(24, 9),
 ]);
 
+Future<void> _waitFor(
+  WidgetTester tester,
+  bool Function() condition, {
+  int maxAttempts = 80,
+}) async {
+  for (var i = 0; i < maxAttempts && !condition(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   late Directory tempDir;
   late File liveFile;
@@ -265,9 +278,10 @@ void main() {
           ),
         ),
       );
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await _waitFor(
+        tester,
+        () => find.byType(LivePhotoBadge).evaluate().isNotEmpty,
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(LivePhotoBadge), findsOneWidget);
@@ -276,10 +290,7 @@ void main() {
         tester.getCenter(find.byType(DiaryEmbeddedImage)),
       );
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-      });
-      await tester.pump();
+      await _waitFor(tester, () => player.playCount == 1);
 
       expect(player.playCount, 1);
       expect(find.byType(VideoPlayer), findsOneWidget);
@@ -320,9 +331,10 @@ void main() {
           ),
         ),
       );
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await _waitFor(
+        tester,
+        () => find.byType(LivePhotoBadge).evaluate().isNotEmpty,
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(LivePhotoBadge), findsOneWidget);

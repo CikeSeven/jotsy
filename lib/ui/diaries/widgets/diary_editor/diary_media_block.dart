@@ -171,6 +171,10 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
       case 'image':
         final source = data['url'];
         if (source is! String || source.isEmpty) return const SizedBox.shrink();
+        final effectiveFold = diaryImageFoldsLongImage(
+          node,
+          foldLongImages: widget.foldLongImages,
+        );
         final tag = widget.onImageOpen == null
             ? null
             : ImageViewerHeroTag('diary_block', node.id);
@@ -199,6 +203,7 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
                       node: node,
                       source: source,
                       readOnly: widget.controller.readOnly,
+                      foldLongImages: widget.foldLongImages,
                       onResizePreview: _previewImageBounds,
                     ),
                   );
@@ -208,7 +213,7 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
             child: DiaryEmbeddedImage(
               source: source,
               heroTag: tag,
-              foldLongImages: widget.foldLongImages,
+              foldLongImages: effectiveFold,
               thumbnail: thumbnail,
               allowInlineLivePlayback: widget.controller.readOnly && !thumbnail,
               livePhotoPlayerFactory: widget.videoPlayerFactory,

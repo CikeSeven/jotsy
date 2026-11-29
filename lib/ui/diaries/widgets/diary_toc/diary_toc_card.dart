@@ -73,6 +73,11 @@ class DiaryTocCardState extends State<DiaryTocCard>
 
   late final ScrollController _scrollController = ScrollController(
     initialScrollOffset: widget.placement.initialScrollOffset,
+    // 不参与 PageStorage：预览翻页器（diary_preview_page_$id）与双栏日记 Tab
+    // （tab_diaries）外层带有 PageStorageKey；若保留默认 keepScrollOffset: true，
+    // 目录列表挂载时会先恢复正文的大像素滚动偏移并忽略 initialScrollOffset，
+    // 越过 maxScrollExtent 后立刻回弹滚到最底部。
+    keepScrollOffset: false,
   );
   late final AnimationController _scale = AnimationController.unbounded(
     vsync: this,

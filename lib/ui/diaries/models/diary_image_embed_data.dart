@@ -6,7 +6,10 @@ import 'package:flutter/rendering.dart'
     show AlignmentDirectional, BoxConstraints;
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart'
-    show kDiaryImageThumbnailKey;
+    show
+        diaryLongImageShouldFold,
+        kDiaryImageLongFullKey,
+        kDiaryImageThumbnailKey;
 
 /// 把图片 embed 上记录的宽高解析为显示上限，而不是强制尺寸。
 ///
@@ -66,10 +69,12 @@ AlignmentGeometry diaryImageEmbedAlignment(af.Node node) {
 ///
 /// 与上游缩放菜单同一写法（`width: 300.0; height: 600.0; `），已有数据与上游
 /// 解析都按它读；读取时只作上限，见 [diaryImageEmbedBounds]。
+/// 仅调整宽度时（如完整展示的长图）传 `height: null`，原样保留原有高度声明
+/// （包括原本未设置高度的情况），避免误写高度上限影响切回折叠或导出。
 String diaryImageStyleWithSize(
   String? style, {
   required double width,
-  required double height,
+  double? height,
 }) {
   final declarations = <String, String>{};
   for (final declaration in (style ?? '').split(';')) {
@@ -80,7 +85,9 @@ String diaryImageStyleWithSize(
         .trim();
   }
   declarations['width'] = width.toString();
-  declarations['height'] = height.toString();
+  if (height != null) {
+    declarations['height'] = height.toString();
+  }
   return declarations.entries
       .map((entry) => '${entry.key}: ${entry.value}; ')
       .join();
@@ -101,6 +108,20 @@ const double kDiaryImageThumbnailRadius = 12;
 /// 图片是否以小图显示（[kDiaryImageThumbnailKey] 只认 `true`，其他值按未设置）。
 bool diaryImageIsThumbnail(af.Node node) =>
     node.attributes[kDiaryImageThumbnailKey] == true;
+
+/// 单张长图显式记录的完整展示标记（`true` 完整展示、`false` 折叠、`null` 跟随
+/// 页面默认；非 bool 值按未设置）。
+bool? diaryImageLongFullOf(af.Node node) {
+  final raw = node.attributes[kDiaryImageLongFullKey];
+  return raw is bool ? raw : null;
+}
+
+/// 综合单张长图标记与页面默认 [foldLongImages]，决定该图片块为长图时是否折叠。
+bool diaryImageFoldsLongImage(af.Node node, {required bool foldLongImages}) =>
+    diaryLongImageShouldFold(
+      node.attributes[kDiaryImageLongFullKey],
+      foldLongImages: foldLongImages,
+    );
 
 double? _parseLength(Object? raw) {
   if (raw == null) return null;

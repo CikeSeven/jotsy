@@ -5,7 +5,7 @@
 ## 解码与长图
 - 必须：封面与各处缩略图（含正文小图）经 `boundedImageProvider(cover: true)` 按显示尺寸铺满解码，cover 裁切只经 `CoverCroppedImage`（长图顶部对齐）。
 - 必须：长图（高 ≥ 宽 × 3）只经 `isLongImageSize` 判定，解码前的尺寸只经 `ImageDimensions` 读文件头。
-- 必须：长图分片只经 `LongImageTileService`（Android），缓存不随备份导出、原图只读。
+- 必须：长图分片只经 `LongImageTileService`（Android 走原生通道，桌面与 iOS 走后台 Isolate 串行切片），缓存不随备份导出、原图只读；分片渲染经 `LongImageTilesView` + `LongImageTileCache` 有界缓存，正文完整展示经 `LongImageTiledViewport` 按分片窗口懒加载。
 
 ## 看图
 - 必须：看图页的图片操作只经操作面板 `showImageViewerActionsSheet`，分享复用 `DiaryShareController`；禁止在顶栏加保存 / 分享按钮或另写分享链路。
@@ -20,7 +20,7 @@
 
 ## 正文媒体与小图
 - 必须：正文图片点按菜单只经 `showDiaryImageOptions`，禁止回退到上游 `ImageOptionsMenu`。
-- 必须：小图只存于图片 / 视频块的 `data.thumbnail`（只认 `true`，取消删键，缩放宽高保留）；只读正文不提供切换。
+- 必须：小图只存于图片 / 视频块的 `data.thumbnail`（只认 `true`，取消删键，缩放宽高保留）；单张长图完整展示只存于图片块的 `data.longImageFull`（三态：`true` 完整展示、`false` 折叠、无键跟随页面默认，只经 `diaryLongImageShouldFold` 解析，与小图互斥时小图优先，切换完整展示或折叠同时清掉小图标记）；只读正文不提供切换。
 - 必须：正文顶层连续小图（图片与视频可混排）三张一排只是显示分组，每张仍是独立块；分排只经 `diaryThumbnailRows`。
 - 必须：编辑页长按小图只在它所在的那一串连续小图里拖动排序，经 `DiaryThumbnailReorderLayer`；写入只经 `moveDiaryThumbnail`（一步撤销、不把页面拉向光标）；只读正文与独自一张的小图不能拖。
 - 必须：紧跟小图插入的图片与视频也设为小图（附件除外）；编辑器设置开启“插入图片和视频时默认小图”时，新插入的图片、视频与粘贴的外部图片默认设为小图（复制正文已有图片保留原状态）；导出、分享与复制出去的仍是原图。

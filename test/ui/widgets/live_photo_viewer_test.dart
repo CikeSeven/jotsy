@@ -74,6 +74,19 @@ Uint8List _testMp4() => Uint8List.fromList(<int>[
   ...List<int>.filled(24, 5),
 ]);
 
+Future<void> _waitFor(
+  WidgetTester tester,
+  bool Function() condition, {
+  int maxAttempts = 80,
+}) async {
+  for (var i = 0; i < maxAttempts && !condition(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump();
+  }
+}
+
 void main() {
   late Directory tempDir;
   late File liveFile;
@@ -152,10 +165,11 @@ void main() {
           tester.getCenter(find.byType(PageView)),
         );
         await tester.pump(const Duration(milliseconds: 600));
-        await tester.runAsync(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 30));
-        });
-        await tester.pump();
+        await _waitFor(
+          tester,
+          () =>
+              createdPlayers.isNotEmpty && createdPlayers.single.playCount == 1,
+        );
 
         expect(find.byType(ImageViewerActionsSheet), findsNothing);
         expect(createdPlayers, hasLength(1));
@@ -181,11 +195,15 @@ void main() {
   ) async {
     final gate = Completer<void>();
     final player = FakeVideoPlayer()..initializationGate = gate;
+    var playerCreated = false;
     await tester.pumpWidget(
       buildViewer(
         brightness: Brightness.light,
         items: <ImageViewerItem>[ImageViewerItem(source: liveFile.path)],
-        playerFactory: (_) => player,
+        playerFactory: (_) {
+          playerCreated = true;
+          return player;
+        },
       ),
     );
     await tester.runAsync(() => LivePhotoService.resolve(liveFile.path));
@@ -195,10 +213,7 @@ void main() {
       tester.getCenter(find.byType(PageView)),
     );
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-    });
-    await tester.pump();
+    await _waitFor(tester, () => playerCreated);
     // 尚未初始化完成便松手。
     await gesture.up();
     await tester.pump();
@@ -228,10 +243,7 @@ void main() {
     await tester.tap(find.byType(LivePhotoMuteButton));
     await tester.pump();
     await tester.tap(find.byType(LivePhotoBadge));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-    });
-    await tester.pump();
+    await _waitFor(tester, () => player.playCount == 1);
 
     expect(player.playCount, 1);
     expect(player.value.volume, 0.0);
@@ -266,9 +278,7 @@ void main() {
     final l10n = tester.element(find.byType(ImageViewerPage)).l10n;
 
     await tester.tap(find.byType(LivePhotoBadge));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-    });
+    await _waitFor(tester, () => player.wasDisposed);
     await tester.pumpAndSettle();
 
     expect(find.text(l10n.livePhotoPlaybackFailed), findsOneWidget);
@@ -364,8 +374,13 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      await _waitFor(
+        tester,
+        () =>
+            tester
+                .widget<DoubleTapZoomViewer>(find.byType(DoubleTapZoomViewer))
+                .contentHeightFactor !=
+            null,
       );
       await tester.pumpAndSettle();
 
@@ -383,10 +398,7 @@ void main() {
         tester.getCenter(find.byType(PageView)),
       );
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-      });
-      await tester.pump();
+      await _waitFor(tester, () => player.playCount == 1);
 
       expect(player.playCount, 1);
       expect(find.byType(VideoPlayer), findsOneWidget);

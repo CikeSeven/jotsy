@@ -6,7 +6,7 @@ import 'package:node_diary/app/theme/expressive_surfaces.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
-import 'package:node_diary/ui/widgets/long_image/long_image_scroll_range.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_tiled_viewport.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_tiles_view.dart';
 
 /// 正文里的长图：折叠为宽 : 高 = 2 : 3 的盒子，只露出顶部，右下角标“长图”。
@@ -29,6 +29,7 @@ class DiaryLongImageFold extends StatelessWidget {
     required this.providerOf,
     this.bounds = const BoxConstraints(),
     this.heroTag,
+    this.onTileLoadError,
   });
 
   /// 折叠盒子的高宽比。
@@ -43,6 +44,7 @@ class DiaryLongImageFold extends StatelessWidget {
   final ImageProvider Function(String path) providerOf;
   final BoxConstraints bounds;
   final Object? heroTag;
+  final VoidCallback? onTileLoadError;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +80,7 @@ class DiaryLongImageFold extends StatelessWidget {
                         decodeWidth: decodeWidth,
                         visibleEnd: visibleEnd,
                         providerOf: providerOf,
+                        onTileLoadError: onTileLoadError,
                       ),
                     ),
                   ),
@@ -95,8 +98,9 @@ class DiaryLongImageFold extends StatelessWidget {
   }
 }
 
-/// 正文里完整展开的长图（预览页“长图显示：完整显示”）：按原图比例铺满列宽，
-/// 随滚动只构建视口附近的分片（[LongImageScrollRange]），不带“长图”角标。
+/// 正文里完整展开的长图（单张设为完整显示或预览页全局“完整显示”）：按原图比例
+/// 铺满列宽，随滚动经 [LongImageTiledViewport] 只构建视口附近的分片，不带“长图”
+/// 角标。
 ///
 /// - 宽度规则与折叠盒子相同（列宽、缩放上限、原图宽三者取小）；缩放菜单写入
 ///   的高度上限在这里不生效：上游滑条总会顺带写入一个屏幕高的高度，按它限高
@@ -111,6 +115,7 @@ class DiaryLongImageFull extends StatelessWidget {
     required this.decodeWidth,
     required this.providerOf,
     this.bounds = const BoxConstraints(),
+    this.onTileLoadError,
   });
 
   /// 原图像素尺寸。
@@ -121,6 +126,7 @@ class DiaryLongImageFull extends StatelessWidget {
   final int decodeWidth;
   final ImageProvider Function(String path) providerOf;
   final BoxConstraints bounds;
+  final VoidCallback? onTileLoadError;
 
   @override
   Widget build(BuildContext context) {
@@ -134,15 +140,11 @@ class DiaryLongImageFull extends StatelessWidget {
         child: DiaryLongImageFrame(
           child: tiles == null
               ? const SizedBox.expand()
-              : LongImageScrollRange(
-                  builder: (BuildContext context, double start, double end) =>
-                      LongImageTilesView(
-                        tiles: tiles,
-                        decodeWidth: decodeWidth,
-                        visibleStart: start,
-                        visibleEnd: end,
-                        providerOf: providerOf,
-                      ),
+              : LongImageTiledViewport(
+                  tiles: tiles,
+                  decodeWidth: decodeWidth,
+                  providerOf: providerOf,
+                  onTileLoadError: onTileLoadError,
                 ),
         ),
       ),

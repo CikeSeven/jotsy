@@ -7,7 +7,7 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'diary_editor_controller.dart';
 import 'diary_editor_clipboard.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart'
-    show kDiaryImageThumbnailKey;
+    show kDiaryImageLongFullKey, kDiaryImageThumbnailKey;
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/widgets/image_viewer_export_controller.dart';
@@ -20,14 +20,15 @@ import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 /// 不依赖光标停在图片上）。副作用：改写正文（大小、小图、删除）、写系统剪贴板、
 /// 把原图存进相册。界面（菜单、滑条、提示）由调用方负责。
 abstract final class DiaryImageEmbedActions {
-  /// 确认缩放后一次写入宽高（只作显示上限）。保持原选区，避免面板关闭时
-  /// 重新请求键盘；拖动期间的预览只在图片块内改变约束。
+  /// 确认缩放后一次写入宽高（只作显示上限）。仅调宽度时 [height] 为 null，
+  /// 原样保留原有高度设置；保持原选区，避免面板关闭时重新请求键盘；拖动期间的
+  /// 预览只在图片块内改变约束。
   static void resize(
     DiaryEditorController controller, {
     required af.Node node,
     required String? style,
     required double width,
-    required double height,
+    double? height,
   }) {
     if (node.parent == null || controller.readOnly) return;
     controller.apply(
@@ -52,6 +53,30 @@ abstract final class DiaryImageEmbedActions {
     controller.apply(
       controller.state.transaction
         ..updateNode(node, {kDiaryImageThumbnailKey: enabled ? true : null})
+        ..afterSelection = controller.selection,
+      updateSelection: false,
+    );
+  }
+
+  /// 切换单张长图在正文里的完整展示 / 折叠显示：
+  /// - 与小图互斥，调用时会同时清掉 [kDiaryImageThumbnailKey]，一次事务一步撤销；
+  /// - 稀疏写入：目标状态与页面默认 [defaultFoldLongImages] 一致时删键，否则写
+  ///   `true`（完整展示）或 `false`（强制折叠）；
+  /// - 缩放菜单写入的宽高保留，保持原选区，不因菜单关闭重新请求键盘。
+  static void setLongImageFull(
+    DiaryEditorController controller, {
+    required af.Node node,
+    required bool enabled,
+    bool defaultFoldLongImages = true,
+  }) {
+    if (node.parent == null || controller.readOnly) return;
+    final matchesDefault = !enabled == defaultFoldLongImages;
+    controller.apply(
+      controller.state.transaction
+        ..updateNode(node, {
+          kDiaryImageThumbnailKey: null,
+          kDiaryImageLongFullKey: matchesDefault ? null : enabled,
+        })
         ..afterSelection = controller.selection,
       updateSelection: false,
     );

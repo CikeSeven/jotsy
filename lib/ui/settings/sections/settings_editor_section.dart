@@ -65,6 +65,9 @@ class SettingsEditorSection extends ConsumerWidget {
               title: l10n.settingsEditorBehaviorGroup,
               children: <Widget>[
                 SettingsOpenInEditorSwitch(settingsService: settingsService),
+                SettingsRememberScrollPositionSwitch(
+                  settingsService: settingsService,
+                ),
                 SettingsPublishOnLeaveSwitch(settingsService: settingsService),
                 SettingsExpandPublishPanelSwitch(
                   settingsService: settingsService,

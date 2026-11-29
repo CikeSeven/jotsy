@@ -161,11 +161,30 @@ class AppDatabase extends _$AppDatabase
   AppDatabase.forTesting(super.executor);
 
   Future<void>? _closing;
+  bool _providerDisposeCloseDeferred = false;
 
-  /// 幂等关闭连接并复用同一次关闭 Future：
-  /// `appDatabaseProvider` 在旧 `ProviderScope` 卸载时会触发 `close()`，桌面端
-  /// 数据迁移收尾阶段也会显式 `await db.close()` 等待后台 isolate 释放 SQLite
-  /// 文件锁；共享同一个 Future 可避免重复关闭竞态或提前返回。
+  /// 将 `appDatabaseProvider.onDispose` 的自动关库权移交给数据迁移流程。
+  ///
+  /// 桌面端切换数据位置时，须先卸载旧 `ProviderScope` 取消全部 Riverpod 暂停流，
+  /// 再等局域网同步、媒体回收、网盘自动备份与归档队列排空后才真正关库；若卸载时
+  /// 立即关库，尚在队列中的备份或同步会读到已关闭连接。调用方须在 `finally` 中
+  /// 兜底执行 [close]（若未接管成功则调用 [restoreProviderDisposeClose]）。
+  void deferProviderDisposeClose() {
+    _providerDisposeCloseDeferred = true;
+  }
+
+  /// 撤销 [deferProviderDisposeClose]（用于宿主未真正接管卸载的兜底路径）。
+  void restoreProviderDisposeClose() {
+    _providerDisposeCloseDeferred = false;
+  }
+
+  /// 供 `appDatabaseProvider.onDispose` 调用：未被迁移流程接管时立即关库。
+  Future<void> closeFromProviderDispose() {
+    if (_providerDisposeCloseDeferred) return Future<void>.value();
+    return close();
+  }
+
+  /// 幂等关闭连接并复用同一次关闭 Future。
   @override
   Future<void> close() => _closing ??= super.close();
 

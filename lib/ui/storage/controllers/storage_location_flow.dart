@@ -11,6 +11,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../core/services/app_data_location.dart';
 import '../../../core/services/app_data_location_migrator.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/cloud_backup_service.dart';
 import '../../../core/services/data_archive_service.dart';
 import '../../../core/services/diary_media_cleanup_service.dart';
 import '../../../core/services/editing_session_registry.dart';
@@ -19,6 +20,7 @@ import '../../../core/services/storage/storage_media_service.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../../lan_sync/controllers/engine_lan_sync_ui_controller.dart';
 import '../../lan_sync/providers/lan_sync_providers.dart';
+import '../../settings/controllers/cloud_backup_auto_scheduler.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../providers/storage_providers.dart';
 import 'storage_busy_messages.dart';
@@ -270,11 +272,6 @@ class StorageLocationFlow {
     final themeMode = settings.themeModeNotifier.value;
     final locale = settings.localeNotifier.value;
     final seedColor = settings.themeSeedColorNotifier.value;
-    // 在卸载旧 ProviderScope 前取出待收尾句柄；容器卸载后不能再经 `_ref` 读取。
-    final lanSync = _ref.read(lanSyncControllerProvider);
-    final cleanupService = _ref.read(diaryMediaCleanupServiceProvider);
-    final cloudBackup = _ref.read(cloudBackupServiceProvider).asData?.value;
-    final database = _ref.read(appDatabaseProvider);
 
     _host.setBusy(true, l10n.storageLocationPreparing);
     try {
@@ -305,19 +302,26 @@ class StorageLocationFlow {
         }
         return;
       }
+      if (!context.mounted) return;
 
-      // 先尽力把 WAL 刷回主库（不关闭流查询，不会被 Riverpod 3 暂停的底层路由
-      // 订阅阻塞）。真正的 `database.close()` 与 `lanSync.dispose()` 必须在旧
-      // `ProviderScope` 卸载后再等待：
-      // 1. Riverpod 3 会因 TickerMode 自动暂停被遮挡路由的 Drift StreamProvider
-      //    订阅，未卸载前调用 `db.close()` 会让 `QueryStream.close()` 永久死锁；
-      // 2. 底层设置页仍挂载监听 `lanSync.state` 的 `ValueListenableBuilder`，
-      //    未卸载前销毁控制器会触发已释放 `ValueNotifier` 异常。
-      try {
-        await database.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
-      } catch (_) {
-        // WAL 未启用或库尚未打开时忽略。
+      // 预检全部通过、即将卸载旧容器：先停止调度新一轮自动备份，再快照所有
+      // 后台服务句柄（含尚在初始化中的 `cloudBackupServiceProvider`，避免在
+      // 撤销窗口或异步初始化期间漏等已启动的自动备份）。
+      if (host != null) {
+        CloudBackupAutoScheduler.stopAll();
       }
+      final lanSync = _ref.read(lanSyncControllerProvider);
+      final cleanupService = _ref.read(diaryMediaCleanupServiceProvider);
+      final database = _ref.read(appDatabaseProvider);
+      final Future<CloudBackupService?> cloudBackupFuture =
+          _ref.exists(cloudBackupServiceProvider)
+          ? _ref
+                .read(cloudBackupServiceProvider.future)
+                .then<CloudBackupService?>(
+                  (CloudBackupService service) => service,
+                  onError: (Object _) => null,
+                )
+          : Future<CloudBackupService?>.value(null);
 
       Future<AppDataMigrationResult> runMigration(
         void Function(AppDataMigrationProgress) onProgress,
@@ -340,56 +344,87 @@ class StorageLocationFlow {
         );
       }
 
-      // 卸载旧容器后在 `ManagedMediaWriteGate.exclusive` 外先停稳局域网同步、
-      // 媒体回收与网盘备份（避免进行中的同步会话反过来等待独占闸门造成死锁），
-      // 再持独占闸门与归档串行队列等待 `database.close()` 彻底释放 SQLite 文件锁
-      // 并完成迁移。
+      // 卸载旧容器后先保持 `database` 打开，等全部后台同步、媒体回收、整轮
+      // 自动备份与归档队列排空，再执行 WAL checkpoint 与 `database.close()`：
+      // 1. Riverpod 3 会因 TickerMode 自动暂停被遮挡路由的 Drift StreamProvider
+      //    订阅，只能在旧 `ProviderScope` 卸载后关库，避免 `QueryStream.close()` 死锁；
+      // 2. 通过 `deferProviderDisposeClose()` 接管关库时机，防止 `onDispose`
+      //    在旧容器卸载瞬间抢先关库、打断仍在队列中的网盘备份或同步任务；
+      // 3. 局域网同步、媒体回收与自动备份须在 `ManagedMediaWriteGate.exclusive`
+      //    之外排空，避免进行中的同步会话反过来等待独占闸门造成二次死锁。
       Future<AppDataMigrationResult> runTask(
-        void Function(AppDataMigrationProgress) onProgress,
-      ) async {
-        if (lanSync is EngineLanSyncUiController) {
-          await lanSync.dispose();
-        }
-        cleanupService.dispose();
-        await DiaryMediaCleanupService.whenSweepsIdle();
-        if (cloudBackup != null) {
-          await cloudBackup.waitForIdle();
-        }
-        return ManagedMediaWriteGate.exclusive(
-          () => DataArchiveService.runSerialized(() async {
+        void Function(AppDataMigrationProgress) onProgress, {
+        required bool closeOwnedByTask,
+      }) async {
+        try {
+          if (lanSync is EngineLanSyncUiController) {
+            await lanSync.dispose();
+          }
+          cleanupService.dispose();
+          await DiaryMediaCleanupService.whenSweepsIdle();
+          await CloudBackupAutoScheduler.stopAllAndWaitForIdle();
+          final cloudBackup = await cloudBackupFuture;
+          if (cloudBackup != null) {
+            await cloudBackup.waitForIdle();
+          }
+          return await ManagedMediaWriteGate.exclusive(
+            () => DataArchiveService.runSerialized(() async {
+              try {
+                await database.customStatement(
+                  'PRAGMA wal_checkpoint(TRUNCATE)',
+                );
+              } catch (_) {
+                // WAL 未启用或库尚未打开时忽略。
+              }
+              await database.close();
+              return runMigration(onProgress);
+            }),
+            timeout: const Duration(seconds: 8),
+          );
+        } finally {
+          if (closeOwnedByTask) {
             await database.close();
-            return runMigration(onProgress);
-          }),
-          timeout: const Duration(seconds: 8),
-        );
+          }
+        }
       }
 
       if (host != null) {
-        await host.relocate(
-          themeMode: themeMode,
-          locale: locale,
-          seedColor: seedColor,
-          task: runTask,
-          successNotice: (l10n, result) {
-            if (result.cleanupIncomplete) {
-              return l10n.storageLocationMigratedCleanupPartial(
-                result.targetRoot.path,
-              );
-            }
-            return switchExisting
-                ? l10n.storageLocationSwitchedNotice(result.targetRoot.path)
-                : l10n.storageLocationMigratedNotice(result.targetRoot.path);
-          },
-          failureNotice: (l10n, error) {
-            if (error is ManagedMediaWritesPending) {
-              return storageBusyMessage(l10n, StorageBusyReason.mediaWrites);
-            }
-            return l10n.storageLocationMigrationFailed(error.toString());
-          },
-        );
+        var taskInvoked = false;
+        database.deferProviderDisposeClose();
+        try {
+          await host.relocate(
+            themeMode: themeMode,
+            locale: locale,
+            seedColor: seedColor,
+            task: (onProgress) {
+              taskInvoked = true;
+              return runTask(onProgress, closeOwnedByTask: true);
+            },
+            successNotice: (l10n, result) {
+              if (result.cleanupIncomplete) {
+                return l10n.storageLocationMigratedCleanupPartial(
+                  result.targetRoot.path,
+                );
+              }
+              return switchExisting
+                  ? l10n.storageLocationSwitchedNotice(result.targetRoot.path)
+                  : l10n.storageLocationMigratedNotice(result.targetRoot.path);
+            },
+            failureNotice: (l10n, error) {
+              if (error is ManagedMediaWritesPending) {
+                return storageBusyMessage(l10n, StorageBusyReason.mediaWrites);
+              }
+              return l10n.storageLocationMigrationFailed(error.toString());
+            },
+          );
+        } finally {
+          if (!taskInvoked) {
+            database.restoreProviderDisposeClose();
+          }
+        }
       } else {
         try {
-          await runTask((_) {});
+          await runTask((_) {}, closeOwnedByTask: false);
         } on ManagedMediaWritesPending {
           if (context.mounted) {
             _host.showSnack(

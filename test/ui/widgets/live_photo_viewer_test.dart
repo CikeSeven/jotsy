@@ -4,13 +4,18 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/core/services/live_photo_packer.dart';
 import 'package:node_diary/core/services/live_photo_service.dart';
+import 'package:node_diary/core/services/long_image_tile_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/widgets/double_tap_zoom_viewer.dart';
 import 'package:node_diary/ui/widgets/image_viewer_actions_sheet.dart';
 import 'package:node_diary/ui/widgets/image_viewer_page.dart';
 import 'package:node_diary/ui/widgets/live_photo/live_photo_badge.dart';
 import 'package:node_diary/ui/widgets/live_photo/live_photo_playback_controller.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_video_overlay.dart';
 import 'package:path/path.dart' as p;
 import 'package:video_player/video_player.dart';
 
@@ -76,6 +81,7 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('jotsy_live_viewer_test_');
+    ImageDimensions.debugReset();
     LivePhotoService.debugReset();
     LivePhotoService.debugTemporaryDirectory = () async => tempDir;
     LivePhotoPlaybackController.debugPlayerFactory = null;
@@ -93,6 +99,8 @@ void main() {
 
   tearDown(() async {
     LivePhotoPlaybackController.debugPlayerFactory = null;
+    await LivePhotoPlaybackController.stopActive(releasePlayer: true);
+    ImageDimensions.debugReset();
     LivePhotoService.debugReset();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
@@ -321,6 +329,72 @@ void main() {
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+    },
+  );
+
+  testWidgets(
+    'tall long-image live photo renders video overlay when played in ImageViewerPage',
+    (tester) async {
+      final originalTiles = LongImageTileService.instance;
+      LongImageTileService.instance = LongImageTileService(supported: false);
+      addTearDown(() => LongImageTileService.instance = originalTiles);
+
+      final tallStill = Uint8List.fromList(
+        img.encodeJpg(img.Image(width: 24, height: 120)),
+      );
+      final tallLiveFile = File(p.join(tempDir.path, 'tall_live.jpg'))
+        ..writeAsBytesSync(
+          packMotionPhotoJpegBytes(
+            stillJpegBytes: tallStill,
+            videoBytes: _testMp4(),
+          )!,
+        );
+
+      final player = FakeVideoPlayer();
+      await tester.runAsync(() async {
+        await ImageDimensions.resolve(tallLiveFile.path);
+        await LivePhotoService.resolve(tallLiveFile.path);
+      });
+
+      await tester.pumpWidget(
+        buildViewer(
+          brightness: Brightness.light,
+          items: <ImageViewerItem>[ImageViewerItem(source: tallLiveFile.path)],
+          playerFactory: (_) => player,
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pumpAndSettle();
+
+      // 确认已进入长图路径（_buildTall）。
+      expect(
+        tester
+            .widget<DoubleTapZoomViewer>(find.byType(DoubleTapZoomViewer))
+            .contentHeightFactor,
+        closeTo(5, 1e-9),
+      );
+      expect(find.byType(LivePhotoBadge), findsOneWidget);
+      expect(find.byType(LivePhotoVideoOverlay), findsOneWidget);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      });
+      await tester.pump();
+
+      expect(player.playCount, 1);
+      expect(find.byType(VideoPlayer), findsOneWidget);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(player.pauseCount, 1);
+      expect(tester.takeException(), isNull);
     },
   );
 }

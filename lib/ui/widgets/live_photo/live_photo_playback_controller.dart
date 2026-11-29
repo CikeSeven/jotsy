@@ -57,11 +57,21 @@ class LivePhotoPlaybackController extends ChangeNotifier
   @visibleForTesting
   static LivePhotoVideoPlayerFactory? debugPlayerFactory;
 
+  /// 当前正在准备或播放中的实况控制器。
   static LivePhotoPlaybackController? _active;
+
+  /// 当前持有底层原生播放器实例（含松手后暂停保留待复播的实例）的实况控制器；
+  /// 与 [_active] 分开维护，确保切换另一张实况照片前先释放旧解码器。
+  static LivePhotoPlaybackController? _playerOwner;
+
+  /// 正在进行中的异步原生播放器销毁 Future，避免连续快速切图时抢跑创建新解码器。
+  static Future<void>? _pendingDisposal;
 
   final Future<String?> Function() resolveVideoPath;
   final LivePhotoVideoPlayerFactory? playerFactory;
   final FileOpenService fileOpenService;
+
+  late final Future<void> Function() _leaseReleaser = _releaseForLease;
 
   VideoPlayerController? _controller;
   String? _loadedVideoPath;
@@ -94,11 +104,18 @@ class LivePhotoPlaybackController extends ChangeNotifier
       playerFactory != null ||
       debugPlayerFactory != null;
 
-  /// 暂停当前应用内任何正在播放的实况照片。
+  /// 暂停当前应用内任何正在播放的实况照片；[releasePlayer] 为 true 时同时释放
+  /// 已暂停但仍保留底层原生播放器的实况实例。
   static Future<void> stopActive({bool releasePlayer = false}) async {
     final active = _active;
     if (active != null) {
       await active.stop(releasePlayer: releasePlayer);
+    }
+    if (releasePlayer) {
+      final owner = _playerOwner;
+      if (owner != null && !identical(owner, active)) {
+        await owner.stop(releasePlayer: true);
+      }
     }
   }
 
@@ -149,14 +166,22 @@ class LivePhotoPlaybackController extends ChangeNotifier
     }
 
     _setPhase(LivePhotoPlaybackPhase.preparing);
-    // 等待前一个实况播放器及正文视频租约彻底释放原生解码器后再新建或启动
-    // 实况播放器，避免 Android MediaCodec 硬件槽位冲突。
+    // 等待前一个活跃或暂停保活的实况播放器，以及正文视频租约彻底释放原生
+    // 解码器后再新建或启动实况播放器，避免 Android MediaCodec 硬件槽位冲突。
+    final previousOwner = _playerOwner;
     if (previous != null && !identical(previous, this)) {
       await previous.stop(releasePlayer: true);
     }
+    if (previousOwner != null &&
+        !identical(previousOwner, this) &&
+        !identical(previousOwner, previous)) {
+      await previousOwner.stop(releasePlayer: true);
+    }
     await DiaryVideoPlayerController.pauseActive();
-    await DiaryVideoPlayerController.releaseInlineLease();
+    await DiaryVideoPlayerController.acquireInlineLease(_leaseReleaser);
+    await _pendingDisposal;
     if (_isCancelled(session)) {
+      _releaseLeaseIfNoPlayer();
       _resetIfCurrent(session);
       return true;
     }
@@ -174,19 +199,27 @@ class LivePhotoPlaybackController extends ChangeNotifier
     try {
       final path = await resolveVideoPath();
       if (_isCancelled(session)) {
+        _releaseLeaseIfNoPlayer();
         _resetIfCurrent(session);
         return true;
       }
       if (path == null || path.isEmpty) {
+        _releaseLeaseIfNoPlayer();
         _resetIfCurrent(session);
         return false;
       }
-      // 提取期间若已有失效旧实例或新的正文视频租约，新建播放器前先等它们释放。
+      // 提取期间若已有失效旧实例或其他媒体抢占租约，新建播放器前先等它们释放。
       if (_controller != null) {
         await _detachController(disposeController: true);
       }
-      await DiaryVideoPlayerController.releaseInlineLease();
+      final currentOwner = _playerOwner;
+      if (currentOwner != null && !identical(currentOwner, this)) {
+        await currentOwner.stop(releasePlayer: true);
+      }
+      await DiaryVideoPlayerController.acquireInlineLease(_leaseReleaser);
+      await _pendingDisposal;
       if (_isCancelled(session)) {
+        _releaseLeaseIfNoPlayer();
         _resetIfCurrent(session);
         return true;
       }
@@ -195,6 +228,7 @@ class LivePhotoPlaybackController extends ChangeNotifier
       if (_isCancelled(session)) {
         await _disposeSafely(created);
         created = null;
+        _releaseLeaseIfNoPlayer();
         _resetIfCurrent(session);
         return true;
       }
@@ -203,6 +237,7 @@ class LivePhotoPlaybackController extends ChangeNotifier
       if (_isCancelled(session)) {
         await _disposeSafely(created);
         created = null;
+        _releaseLeaseIfNoPlayer();
         _resetIfCurrent(session);
         return true;
       }
@@ -210,6 +245,7 @@ class LivePhotoPlaybackController extends ChangeNotifier
       created = null;
       attached = ready;
       _controller = ready;
+      _playerOwner = this;
       _loadedVideoPath = path;
       ready.addListener(_onPlayerValueChanged);
       _setPhase(LivePhotoPlaybackPhase.playing);
@@ -231,18 +267,46 @@ class LivePhotoPlaybackController extends ChangeNotifier
       } else if (attached != null && identical(_controller, attached)) {
         await _detachController(disposeController: true);
       }
+      _releaseLeaseIfNoPlayer();
       _resetIfCurrent(session);
       return false;
+    }
+  }
+
+  Future<void> _releaseForLease() => stop(releasePlayer: true);
+
+  void _releaseLeaseIfNoPlayer() {
+    if (_controller == null) {
+      if (identical(_playerOwner, this)) _playerOwner = null;
+      DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
     }
   }
 
   bool _isCancelled(int session) =>
       _disposed || session != _sessionId || (_holdMode && !_holding);
 
-  static Future<void> _disposeSafely(VideoPlayerController vc) {
-    return vc.dispose().catchError((Object error) {
+  static Future<void> _disposeSafely(
+    VideoPlayerController vc, {
+    bool trackPending = true,
+  }) {
+    final future = vc.dispose().catchError((Object error) {
       debugPrint('Live photo player disposal failed: $error');
     });
+    if (trackPending) {
+      final previous = _pendingDisposal;
+      final combined = previous == null
+          ? future
+          : Future.wait<void>(<Future<void>>[previous, future]).then((_) {});
+      _pendingDisposal = combined;
+      unawaited(
+        combined.whenComplete(() {
+          if (identical(_pendingDisposal, combined)) {
+            _pendingDisposal = null;
+          }
+        }),
+      );
+    }
+    return future;
   }
 
   Future<bool> _startExisting(VideoPlayerController vc, int session) async {
@@ -373,14 +437,25 @@ class LivePhotoPlaybackController extends ChangeNotifier
     notifyListeners();
   }
 
-  Future<void> _detachController({required bool disposeController}) {
+  Future<void> _detachController({
+    required bool disposeController,
+    bool trackPending = true,
+  }) {
     final vc = _controller;
-    if (vc == null) return Future<void>.value();
+    if (vc == null) {
+      if (disposeController) {
+        if (identical(_playerOwner, this)) _playerOwner = null;
+        DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
+      }
+      return Future<void>.value();
+    }
     vc.removeListener(_onPlayerValueChanged);
     _controller = null;
     _loadedVideoPath = null;
+    if (identical(_playerOwner, this)) _playerOwner = null;
     if (!disposeController) return Future<void>.value();
-    return _disposeSafely(vc);
+    DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
+    return _disposeSafely(vc, trackPending: trackPending);
   }
 
   @override
@@ -396,8 +471,10 @@ class LivePhotoPlaybackController extends ChangeNotifier
     _disposed = true;
     _sessionId++;
     if (identical(_active, this)) _active = null;
+    if (identical(_playerOwner, this)) _playerOwner = null;
+    DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_detachController(disposeController: true));
+    unawaited(_detachController(disposeController: true, trackPending: false));
     super.dispose();
   }
 }

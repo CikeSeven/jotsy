@@ -46,8 +46,12 @@ abstract class DayPhotoLibrary {
   /// 交给播放器读取相册原文件，不复制；不是视频或已读不到时返回 null。
   Future<String?> videoSourceOf(DayPhoto photo);
 
-  /// 实况照片的动态视频播放地址（本地缓存路径或相册伴随视频文件）；不是实况
-  /// 照片或无法读取时返回 null。
+  /// 探测 [photo] 是否为实况照片（只探测元信息，不提取视频写盘）；
+  /// 不是实况或无法判断时返回 false。
+  Future<bool> isLivePhotoOf(DayPhoto photo);
+
+  /// 按需获取实况照片的动态视频播放地址（仅在用户请求播放时调用，可能触发
+  /// 内嵌视频提取或拉取相册伴随视频）；不是实况或无法读取时返回 null。
   Future<String?> livePhotoVideoSourceOf(DayPhoto photo);
 
   /// 取出原文件供导入日记私有目录；已被删除或无法读取时返回 null。

@@ -14,7 +14,7 @@
 
 ## 实况照片
 - 必须：实况照片以单文件标准 Motion Photo 格式存放在托管图片目录（不改数据库 schema、不改同步与备份协议）；解析只经 `live_photo_parser.dart`、封装与提取只经 `live_photo_packer.dart`、探测缓存与临时视频提取只经 `LivePhotoService`（缓存目录 `live_photo_cache/` 登记到 `StorageCacheCatalog`）。
-- 必须：HEIF 实况照片经 `HeifImageConverter.toJpeg` 转成 JPEG 时保留内嵌视频并重封装为标准 Motion Photo JPEG；iOS “这天的照片”导入实况照片时将静态图与配对视频封装为标准 Motion Photo JPEG 后入库；禁止在存储管理里对实况照片执行普通静态压缩（见 `storage.md`）。
+- 必须：HEIF 实况照片经 `HeifImageConverter.toJpeg` 转成 JPEG 时保留内嵌视频并重封装为标准 Motion Photo JPEG，重封装失败按转码失败处理并保留原 HEIF；iOS “这天的照片”导入实况照片时将静态图与配对视频封装为标准 Motion Photo JPEG 后入库，配对视频缺失或封装失败时按导入失败提示并保留勾选供重试（禁止静默退化为静态图）；未知静态帧时间戳按 Motion Photo 规范写入 `-1`；禁止在存储管理里对实况照片执行普通静态压缩（见 `storage.md`）。
 - 必须：实况照片播放状态与原生播放器生命周期只经 `LivePhotoPlaybackController`；看图页、阅读页只读正文大图与“这天的照片”预览页支持长按播放、松手淡回静态图；看图页实况照片的操作面板改由顶栏 `⋮` 触发，普通图片仍保持长按与 `⋮` 双入口；编辑页小图长按保留给 `DiaryThumbnailReorderLayer`，禁止抢占。
 - 必须：不支持内嵌视频播放的桌面端（`!AppPlatform.supportsInlineVideo`）在触发实况播放时提取视频并交给 `FileOpenService` 外部播放器打开，不得静默失败。
 

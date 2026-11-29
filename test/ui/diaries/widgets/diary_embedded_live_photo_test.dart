@@ -413,6 +413,10 @@ void main() {
 
         // 真实 PhotoManagerDayPhotoLibrary 在 iOS 普通照片上直接短路，不触碰相册原图通道。
         expect(
+          await PhotoManagerDayPhotoLibrary().isLivePhotoOf(normalPhoto),
+          isFalse,
+        );
+        expect(
           await PhotoManagerDayPhotoLibrary().livePhotoVideoSourceOf(
             normalPhoto,
           ),
@@ -434,7 +438,7 @@ void main() {
         addTearDown(controller.dispose);
         await tester.pump();
 
-        // 打开普通照片页：既不显示实况角标，也不调用 livePhotoVideoSourceOf。
+        // 打开普通照片页：既不显示实况角标，也不调用探测或提取。
         await tester.pumpWidget(
           MaterialApp(
             theme: expressiveTestTheme(Brightness.light),
@@ -451,12 +455,14 @@ void main() {
 
         expect(find.byType(LivePhotoBadge), findsNothing);
         expect(library.probedLivePhotoIds, isEmpty);
+        expect(library.requestedLiveVideoIds, isEmpty);
 
         // 翻到 iOS Live Photo：由 subtype 直接挂上角标，且打开预览时不提前拉取视频。
         await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
         await tester.pumpAndSettle();
         expect(find.byType(LivePhotoBadge), findsOneWidget);
         expect(library.probedLivePhotoIds, isEmpty);
+        expect(library.requestedLiveVideoIds, isEmpty);
 
         // 长按时才按需取回配对实况视频并播放。
         final gesture = await tester.startGesture(
@@ -464,7 +470,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 600));
         await tester.pump();
-        expect(library.probedLivePhotoIds, <String>[livePhoto.id]);
+        expect(library.requestedLiveVideoIds, <String>[livePhoto.id]);
         expect(player.playCount, 1);
 
         await gesture.up();
@@ -473,6 +479,76 @@ void main() {
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+    },
+  );
+
+  testWidgets(
+    'DiaryDayPhotoPreviewPage on Android separates live photo probing from video extraction until playback',
+    (tester) async {
+      final player = FakeVideoPlayer();
+      LivePhotoPlaybackController.debugPlayerFactory = (_) => player;
+
+      final day = DateTime(2026, 5, 1);
+      final motionPhoto = DayPhoto(
+        id: 'android-motion-1',
+        takenAt: DateTime(2026, 5, 1, 10, 0),
+        width: 100,
+        height: 100,
+        isLivePhoto: false,
+      );
+      final staticPhoto = DayPhoto(
+        id: 'android-static-2',
+        takenAt: DateTime(2026, 5, 1, 10, 30),
+        width: 100,
+        height: 100,
+        isLivePhoto: false,
+      );
+      final library =
+          FakeDayPhotoLibrary(
+              photosByDay: <DateTime, List<DayPhoto>>{
+                day: <DayPhoto>[motionPhoto, staticPhoto],
+              },
+            )
+            ..livePhotoVideoSources[motionPhoto.id] = p.join(
+              tempDir.path,
+              'motion.mp4',
+            );
+      final controller = DiaryDayPhotosController(library: library)
+        ..configure(day: day, autoShow: true);
+      addTearDown(controller.dispose);
+      await tester.pump();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DiaryDayPhotoPreviewPage(
+            controller: controller,
+            photos: <DayPhoto>[motionPhoto, staticPhoto],
+            initialIndex: 0,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 预览挂载时仅对当前页做只读探测、展示实况角标，绝不提前提取视频。
+      expect(find.byType(LivePhotoBadge), findsOneWidget);
+      expect(library.probedLivePhotoIds, <String>[motionPhoto.id]);
+      expect(library.requestedLiveVideoIds, isEmpty);
+
+      // 只有用户长按播放时才触发 livePhotoVideoSourceOf 提取视频。
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump();
+      expect(library.requestedLiveVideoIds, <String>[motionPhoto.id]);
+      expect(player.playCount, 1);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(player.pauseCount, 1);
     },
   );
 }

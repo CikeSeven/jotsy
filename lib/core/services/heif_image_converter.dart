@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -124,7 +125,7 @@ abstract final class HeifImageConverter {
   /// 封装进目标 JPEG；重封装失败则清理半成品并返回 false，保留原 HEIF 且
   /// 不改写引用，避免退化成丢失动态内容的静态图。
   static Future<bool> toJpeg(String source, String target) async {
-    final live = parseLivePhotoFileSync(source);
+    final live = await Isolate.run(() => parseLivePhotoFileSync(source));
     final debug = _debugTranscoder;
     final bool ok;
     if (debug != null) {

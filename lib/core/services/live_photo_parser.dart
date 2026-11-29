@@ -337,9 +337,10 @@ LivePhotoMetadata? _parseXmpMetadata(
   }
 
   if (_findXmpValue(doc, 'MotionPhoto') == '1') {
-    final pts = int.tryParse(
+    final rawPts = int.tryParse(
       _findXmpValue(doc, 'MotionPhotoPresentationTimestampUs') ?? '',
     );
+    final pts = rawPts != null && rawPts >= 0 ? rawPts : null;
     final items = _parseContainerDirectory(doc);
     if (items.isNotEmpty) {
       final resolved = _resolveDirectoryVideo(
@@ -359,9 +360,10 @@ LivePhotoMetadata? _parseXmpMetadata(
     if (offsetFromEnd != null &&
         offsetFromEnd >= 16 &&
         offsetFromEnd < reader.length) {
-      final pts = int.tryParse(
+      final rawPts = int.tryParse(
         _findXmpValue(doc, 'MicroVideoPresentationTimestampUs') ?? '',
       );
+      final pts = rawPts != null && rawPts >= 0 ? rawPts : null;
       final candidateOffset = reader.length - offsetFromEnd;
       final mime = _validateVideoAt(reader, candidateOffset, offsetFromEnd);
       if (mime != null) {

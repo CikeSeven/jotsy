@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -38,7 +39,9 @@ Future<bool> packMotionPhotoJpegFiles({
   if (stillHead.length < 2 || stillHead[0] != 0xFF || stillHead[1] != 0xD8) {
     return false;
   }
-  final detectedMime = validateLivePhotoVideoFileSync(videoPath);
+  final detectedMime = await Isolate.run(
+    () => validateLivePhotoVideoFileSync(videoPath),
+  );
   if (detectedMime == null) return false;
   final effectiveMime =
       videoMimeType != null && videoMimeType.startsWith('video/')
@@ -86,10 +89,12 @@ Future<bool> packMotionPhotoJpegFromSlice({
   if (stillHead.length < 2 || stillHead[0] != 0xFF || stillHead[1] != 0xD8) {
     return false;
   }
-  final detectedMime = validateLivePhotoVideoFileSync(
-    videoContainerPath,
-    offset: metadata.videoOffset,
-    length: metadata.videoLength,
+  final detectedMime = await Isolate.run(
+    () => validateLivePhotoVideoFileSync(
+      videoContainerPath,
+      offset: metadata.videoOffset,
+      length: metadata.videoLength,
+    ),
   );
   if (detectedMime == null) return false;
   final effectiveMime = metadata.mimeType.startsWith('video/')
@@ -235,7 +240,10 @@ Uint8List _buildMotionPhotoXmpApp1Segment({
   required String videoMimeType,
   int? presentationTimestampUs,
 }) {
-  final pts = presentationTimestampUs ?? 0;
+  // 按 Android Motion Photo 规范：未知静态帧时间戳必须写为 -1（0 表示视频首帧）。
+  final pts = presentationTimestampUs != null && presentationTimestampUs >= 0
+      ? presentationTimestampUs
+      : -1;
   final xmp =
       '<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Jotsy">'
       '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'

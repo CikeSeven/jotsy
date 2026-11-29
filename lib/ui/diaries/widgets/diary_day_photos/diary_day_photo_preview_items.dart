@@ -31,6 +31,7 @@ class DiaryDayPhotoPreviewImage extends StatefulWidget {
     this.hero,
     this.active = true,
     this.isLivePhotoHint = false,
+    this.probeLivePhoto,
     this.loadLiveVideoSource,
     this.onLiveControllerChanged,
     this.onLiveControllerDisposed,
@@ -41,14 +42,17 @@ class DiaryDayPhotoPreviewImage extends StatefulWidget {
   final ValueChanged<bool> onZoomChanged;
   final ImageViewerHero? hero;
 
-  /// 是否为当前页：翻离时立即停止并释放实况播放器。
+  /// 是否为当前页：翻离时立即停止并释放实况播放器；未激活页不主动探测实况。
   final bool active;
 
-  /// 相册已知其为实况照片（如 iOS subtype）；Android 通过 [loadLiveVideoSource]
-  /// 异步探测。
+  /// 相册已知其为实况照片（如 iOS subtype）；Android 通过 [probeLivePhoto]
+  /// 异步只读探测元信息，不提前提取视频。
   final bool isLivePhotoHint;
 
-  /// 按需获取实况照片的视频路径；非实况或读不到时返回 null。
+  /// 只读探测当前照片是否为实况照片（不触发视频提取写盘）。
+  final Future<bool> Function()? probeLivePhoto;
+
+  /// 按需获取实况照片的视频路径（仅在用户请求播放时调用）；非实况或读不到时返回 null。
   final Future<String?> Function()? loadLiveVideoSource;
   final ValueChanged<LivePhotoPlaybackController?>? onLiveControllerChanged;
   final ValueChanged<LivePhotoPlaybackController>? onLiveControllerDisposed;
@@ -63,7 +67,7 @@ class _DiaryDayPhotoPreviewImageState extends State<DiaryDayPhotoPreviewImage> {
   bool _zoomed = false;
   LivePhotoPlaybackController? _liveController;
   String? _resolvedLiveVideo;
-  bool _resolvingLive = false;
+  bool _probedLive = false;
 
   @override
   void initState() {
@@ -76,6 +80,8 @@ class _DiaryDayPhotoPreviewImageState extends State<DiaryDayPhotoPreviewImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.active && !widget.active) {
       unawaited(_liveController?.stop(releasePlayer: true));
+    } else if (!oldWidget.active && widget.active) {
+      _probeLiveIfNeeded();
     }
   }
 
@@ -91,19 +97,25 @@ class _DiaryDayPhotoPreviewImageState extends State<DiaryDayPhotoPreviewImage> {
   }
 
   void _initLivePhoto() {
-    final loader = widget.loadLiveVideoSource;
-    if (loader == null) return;
+    if (widget.loadLiveVideoSource == null) return;
     if (widget.isLivePhotoHint) {
       _attachLiveController(synchronous: true);
       return;
     }
-    if (_resolvingLive) return;
-    _resolvingLive = true;
+    if (widget.active) {
+      _probeLiveIfNeeded();
+    }
+  }
+
+  void _probeLiveIfNeeded() {
+    if (_probedLive || _liveController != null) return;
+    final probe = widget.probeLivePhoto;
+    if (probe == null || widget.loadLiveVideoSource == null) return;
+    _probedLive = true;
     unawaited(
-      loader()
-          .then((String? path) {
-            if (!mounted || path == null || path.isEmpty) return;
-            _resolvedLiveVideo = path;
+      probe()
+          .then((bool isLive) {
+            if (!mounted || !isLive) return;
             _attachLiveController(synchronous: false);
           })
           .catchError((Object error) {

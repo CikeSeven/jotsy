@@ -60,6 +60,17 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
   // 最近一次查询得到的实体：缩略图、预览与导入按 id 取回，免得逐张再查一次库。
   final Map<String, AssetEntity> _entities = <String, AssetEntity>{};
 
+  // Android 单文件实况探测的内存缓存与已解析路径，避免翻页重复探测和播放时重复取文件。
+  final Map<String, bool> _livePhotoProbeCache = <String, bool>{};
+  final Map<String, String> _resolvedAndroidPaths = <String, String>{};
+
+  static const Set<String> _livePhotoProbeMimeTypes = <String>{
+    'image/jpeg',
+    'image/jpg',
+    'image/heic',
+    'image/heif',
+  };
+
   @override
   bool get isSupported => AppPlatform.isMobile;
 
@@ -175,6 +186,43 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
   }
 
   @override
+  Future<bool> isLivePhotoOf(DayPhoto photo) async {
+    if (photo.isVideo) return false;
+    if (photo.isLivePhoto) return true;
+    // iOS / macOS 相册以 PhotoKit Live Photo subtype 区分实况，普通照片直接
+    // 返回 false，不触发 `entity.file` 原尺寸导出或 iCloud 下载。
+    if (!AppPlatform.isAndroid) return false;
+    final cached = _livePhotoProbeCache[photo.id];
+    if (cached != null) return cached;
+    final entity = _entities[photo.id] ?? await AssetEntity.fromId(photo.id);
+    if (entity == null) return false;
+    if (entity.isLivePhoto) {
+      _livePhotoProbeCache[photo.id] = true;
+      return true;
+    }
+    // 实况照片仅以 JPEG / HEIF 单文件封装，PNG / WebP / GIF 等截图直接跳过，
+    // 无需触碰 `entity.file`。
+    final mime = entity.mimeType?.toLowerCase();
+    if (mime != null &&
+        mime.isNotEmpty &&
+        !_livePhotoProbeMimeTypes.contains(mime)) {
+      _livePhotoProbeCache[photo.id] = false;
+      return false;
+    }
+    final file = await entity.file;
+    if (file == null || !await file.exists()) {
+      _livePhotoProbeCache[photo.id] = false;
+      return false;
+    }
+    _resolvedAndroidPaths[photo.id] = file.path;
+    // 只在后台 isolate 探测容器元信息，不提取视频写盘；提取推迟到真正播放时。
+    final metadata = await LivePhotoService.resolve(file.path);
+    final isLive = metadata != null;
+    _livePhotoProbeCache[photo.id] = isLive;
+    return isLive;
+  }
+
+  @override
   Future<String?> livePhotoVideoSourceOf(DayPhoto photo) async {
     if (photo.isVideo) return null;
     // iOS / macOS 相册以 PhotoKit Live Photo subtype 区分实况，普通照片直接
@@ -190,9 +238,17 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
       return null;
     }
     if (!AppPlatform.isAndroid) return null;
-    final file = await entity.file;
-    if (file == null || !await file.exists()) return null;
-    return LivePhotoService.extractVideo(file.path);
+    final cachedPath = _resolvedAndroidPaths[photo.id];
+    String? sourcePath;
+    if (cachedPath != null && await File(cachedPath).exists()) {
+      sourcePath = cachedPath;
+    } else {
+      final file = await entity.file;
+      if (file == null || !await file.exists()) return null;
+      sourcePath = file.path;
+      _resolvedAndroidPaths[photo.id] = sourcePath;
+    }
+    return LivePhotoService.extractVideo(sourcePath);
   }
 
   @override
@@ -204,32 +260,54 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
     // JPEG，桌面版才显示得了）。视频同样给出可读的文件。
     final file = await entity.file;
     if (file == null || !await file.exists()) return null;
-    // iOS Live Photo：把静态 JPEG 与配对实况视频封装成标准单文件 Motion Photo，
-    // 存入托管目录后跨平台同步、备份与回放全链路统一。
-    if (!photo.isVideo && entity.isLivePhoto) {
-      final packed = await _packIosLivePhoto(entity, file);
-      if (packed != null) return packed;
-    }
-    return PlatformFile(
-      name: p.basename(file.path),
-      path: file.path,
-      size: await file.length(),
+    return buildImportPlatformFile(
+      stillFile: file,
+      isLivePhoto: !photo.isVideo && entity.isLivePhoto,
+      loadLiveVideoFile: () async =>
+          await entity.fileWithSubtype ?? await entity.originFileWithSubtype,
     );
   }
 
-  Future<PlatformFile?> _packIosLivePhoto(
-    AssetEntity entity,
-    File stillFile,
-  ) async {
+  /// 构造供日记导入使用的 [PlatformFile]；当 [isLivePhoto] 为 true（iOS Live
+  /// Photo）时必须把静态图与配对视频封装成标准单文件 Motion Photo，配对视频
+  /// 缺失或封装失败时返回 null，交由现有导入失败提示处理并保留勾选供重试，
+  /// 禁止静默降级为静态 JPEG 导入。
+  @visibleForTesting
+  static Future<PlatformFile?> buildImportPlatformFile({
+    required File stillFile,
+    required bool isLivePhoto,
+    required Future<File?> Function() loadLiveVideoFile,
+    Future<Directory> Function()? temporaryDirectory,
+  }) async {
+    if (!await stillFile.exists()) return null;
+    if (isLivePhoto) {
+      return _packIosLivePhotoFiles(
+        stillFile: stillFile,
+        loadVideoFile: loadLiveVideoFile,
+        temporaryDirectory: temporaryDirectory,
+      );
+    }
+    return PlatformFile(
+      name: p.basename(stillFile.path),
+      path: stillFile.path,
+      size: await stillFile.length(),
+    );
+  }
+
+  static Future<PlatformFile?> _packIosLivePhotoFiles({
+    required File stillFile,
+    required Future<File?> Function() loadVideoFile,
+    Future<Directory> Function()? temporaryDirectory,
+  }) async {
+    Directory? targetDir;
     try {
-      final videoFile =
-          await entity.fileWithSubtype ?? await entity.originFileWithSubtype;
+      final videoFile = await loadVideoFile();
       if (videoFile == null || !await videoFile.exists()) return null;
-      final tempDir = await getTemporaryDirectory();
+      final tempDir = await (temporaryDirectory ?? getTemporaryDirectory)();
       final batch = await Directory(
         p.join(tempDir.path, LivePhotoService.importCacheDirectoryName),
       ).create(recursive: true);
-      final targetDir = await batch.createTemp('ios_');
+      targetDir = await batch.createTemp('ios_');
       final stem = p.basenameWithoutExtension(stillFile.path);
       final targetName = '${stem.isEmpty ? 'live_photo' : stem}.jpg';
       final targetPath = p.join(targetDir.path, targetName);
@@ -254,12 +332,19 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
       );
     } catch (error) {
       debugPrint('iOS Live Photo pack failed: $error');
+      try {
+        if (targetDir != null && await targetDir.exists()) {
+          await targetDir.delete(recursive: true);
+        }
+      } catch (_) {}
       return null;
     }
   }
 
   @override
   Future<void> releaseFiles() async {
+    _livePhotoProbeCache.clear();
+    _resolvedAndroidPaths.clear();
     try {
       await PhotoManager.clearFileCache();
     } catch (error) {

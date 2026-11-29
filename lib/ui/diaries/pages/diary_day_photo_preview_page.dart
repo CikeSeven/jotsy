@@ -341,7 +341,8 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
         onZoomChanged: _handleZoomChanged,
       );
     }
-    final canProbeLive = AppPlatform.isAndroid || photo.isLivePhoto;
+    final canUseLive = AppPlatform.isAndroid || photo.isLivePhoto;
+    final canProbeLive = AppPlatform.isAndroid && !photo.isLivePhoto;
     return DiaryDayPhotoPreviewImage(
       key: ValueKey<String>(photo.id),
       image: controller.previewOf(
@@ -351,7 +352,10 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
       hero: index == widget.initialIndex ? widget.initialHero : null,
       active: index == _activeIndex,
       isLivePhotoHint: photo.isLivePhoto,
-      loadLiveVideoSource: canProbeLive
+      probeLivePhoto: canProbeLive
+          ? () => controller.library.isLivePhotoOf(photo)
+          : null,
+      loadLiveVideoSource: canUseLive
           ? () => controller.library.livePhotoVideoSourceOf(photo)
           : null,
       onLiveControllerChanged: (live) => _handlePageLiveController(index, live),

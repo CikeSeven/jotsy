@@ -114,6 +114,97 @@ void main() {
         expect(controller.phase, LivePhotoPlaybackPhase.idle);
       },
     );
+
+    test(
+      'playing a second live photo waits for the first paused live photo player to dispose before creating a new player',
+      () async {
+        final disposeStarted = Completer<void>();
+        final disposeGate = Completer<void>();
+        final events = <String>[];
+
+        var createdA = 0;
+        final playerA = FakeVideoPlayer()
+          ..disposeGate = disposeGate
+          ..onDisposeStarted = () {
+            events.add('a_dispose_started');
+            if (!disposeStarted.isCompleted) disposeStarted.complete();
+          };
+        final controllerA = LivePhotoPlaybackController(
+          resolveVideoPath: () async => '/tmp/live_a.mp4',
+          playerFactory: (_) {
+            createdA++;
+            return playerA;
+          },
+        );
+        addTearDown(controllerA.dispose);
+
+        final createdB = <FakeVideoPlayer>[];
+        final controllerB = LivePhotoPlaybackController(
+          resolveVideoPath: () async => '/tmp/live_b.mp4',
+          playerFactory: (_) {
+            events.add('b_create_player');
+            final player = FakeVideoPlayer();
+            createdB.add(player);
+            return player;
+          },
+        );
+        addTearDown(controllerB.dispose);
+
+        // 先长按 A 播放再松手：A 暂停并保留底层播放器以支持同图快速复播。
+        expect(await controllerA.play(holdMode: true), isTrue);
+        controllerA.endHold();
+        await Future<void>.delayed(Duration.zero);
+        expect(playerA.wasDisposed, isFalse);
+
+        // 同图再次长按仍复用原播放器，不重复创建。
+        expect(await controllerA.play(holdMode: true), isTrue);
+        expect(createdA, 1);
+        controllerA.endHold();
+        await Future<void>.delayed(Duration.zero);
+
+        // 切换到视口内另一张实况 B：必须先等 A 的原生播放器 dispose 完成再建 B。
+        final playB = controllerB.play(holdMode: true);
+        await disposeStarted.future;
+        await Future<void>.delayed(Duration.zero);
+
+        expect(createdB, isEmpty);
+        expect(events, <String>['a_dispose_started']);
+
+        events.add('a_dispose_finished');
+        disposeGate.complete();
+        expect(await playB, isTrue);
+
+        expect(playerA.wasDisposed, isTrue);
+        expect(createdB, hasLength(1));
+        expect(createdB.single.playCount, 1);
+        expect(events, <String>[
+          'a_dispose_started',
+          'a_dispose_finished',
+          'b_create_player',
+        ]);
+      },
+    );
+
+    test(
+      'acquiring inline diary video lease disposes a paused live photo player',
+      () async {
+        final player = FakeVideoPlayer();
+        final controller = LivePhotoPlaybackController(
+          resolveVideoPath: () async => '/tmp/live_paused.mp4',
+          playerFactory: (_) => player,
+        );
+        addTearDown(controller.dispose);
+
+        expect(await controller.play(holdMode: true), isTrue);
+        controller.endHold();
+        await Future<void>.delayed(Duration.zero);
+        expect(player.wasDisposed, isFalse);
+
+        await DiaryVideoPlayerController.acquireInlineLease(() async {});
+        expect(player.wasDisposed, isTrue);
+        expect(controller.videoController, isNull);
+      },
+    );
   });
 
   group('failed player disposal', () {

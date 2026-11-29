@@ -355,6 +355,17 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
         child: ImageHero(tag: hero.tag, child: viewer),
       );
     }
+    final live = _liveController;
+    if (live != null) {
+      // 长图模式把实况视频叠在当前视口区域，确保滚动到任意位置长按或点按
+      // 实况角标都能直接看到播放画面，不会落到长画布视口之外。
+      viewer = LivePhotoVideoOverlay(
+        controller: live,
+        fit: BoxFit.contain,
+        subtleZoom: false,
+        child: viewer,
+      );
+    }
     return viewer;
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/day_photo_library_photo_manager.dart';
 import 'package:node_diary/core/services/heif_image_converter.dart';
 import 'package:node_diary/core/services/live_photo_packer.dart';
 import 'package:node_diary/core/services/live_photo_parser.dart';
@@ -134,6 +135,41 @@ void main() {
         orderedEquals(video),
       );
     });
+
+    test(
+      'writes -1 for unknown presentationTimestampUs and preserves 0 and positive timestamps',
+      () {
+        final still = _minimalJpeg();
+        final video = _fakeMp4(payloadBytes: 64);
+
+        final unknownPacked = packMotionPhotoJpegBytes(
+          stillJpegBytes: still,
+          videoBytes: video,
+        )!;
+        final unknownXmp = latin1.decode(unknownPacked, allowInvalid: true);
+        expect(
+          unknownXmp,
+          contains('Camera:MotionPhotoPresentationTimestampUs="-1"'),
+        );
+        final unknownMeta = parseLivePhotoBytes(unknownPacked);
+        expect(unknownMeta, isNotNull);
+        expect(unknownMeta!.presentationTimestampUs, isNull);
+
+        final zeroPacked = packMotionPhotoJpegBytes(
+          stillJpegBytes: still,
+          videoBytes: video,
+          presentationTimestampUs: 0,
+        )!;
+        final zeroXmp = latin1.decode(zeroPacked, allowInvalid: true);
+        expect(
+          zeroXmp,
+          contains('Camera:MotionPhotoPresentationTimestampUs="0"'),
+        );
+        final zeroMeta = parseLivePhotoBytes(zeroPacked);
+        expect(zeroMeta, isNotNull);
+        expect(zeroMeta!.presentationTimestampUs, 0);
+      },
+    );
 
     test('parses Motion Photo v2 with rdf:li attributes and extra GainMap item', () {
       final video = _fakeMp4(payloadBytes: 80);
@@ -413,7 +449,12 @@ void main() {
           await photoFile.writeAsBytes(packed);
 
           expect(LivePhotoService.isResolved(photoFile.path), isFalse);
-          final meta = await LivePhotoService.resolve(photoFile.path);
+          final pending1 = LivePhotoService.resolve(photoFile.path);
+          final pending2 = LivePhotoService.resolve(photoFile.path);
+          expect(identical(pending1, pending2), isTrue);
+          // 探测在后台 isolate 执行，调用当帧不会同步阻塞并写回缓存。
+          expect(LivePhotoService.isResolved(photoFile.path), isFalse);
+          final meta = await pending1;
           expect(meta, isNotNull);
           expect(meta!.mimeType, 'video/quicktime');
           expect(meta.fileExtension, '.mov');
@@ -556,6 +597,70 @@ void main() {
           expect(imported, source.path);
           expect(await source.exists(), isTrue);
           expect(await File(target).exists(), isFalse);
+        },
+      );
+
+      test(
+        'PhotoManagerDayPhotoLibrary.buildImportPlatformFile does not fall back to static JPEG when iOS live photo packing fails',
+        () async {
+          final stillFile = File(p.join(tempRoot.path, 'IMG_IOS.JPG'));
+          await stillFile.writeAsBytes(_minimalJpeg());
+
+          // 1) 配对视频暂时不可用（例如 iCloud 未下载）：返回 null，走失败提示。
+          final missingVideo =
+              await PhotoManagerDayPhotoLibrary.buildImportPlatformFile(
+                stillFile: stillFile,
+                isLivePhoto: true,
+                loadLiveVideoFile: () async => null,
+                temporaryDirectory: () async => tempRoot,
+              );
+          expect(missingVideo, isNull);
+
+          // 2) 配对视频损坏导致封装失败：返回 null 且不留下半成品目录。
+          final badVideo = File(p.join(tempRoot.path, 'bad.mov'));
+          await badVideo.writeAsBytes(const <int>[1, 2, 3, 4, 5, 6, 7, 8]);
+          final packFailed =
+              await PhotoManagerDayPhotoLibrary.buildImportPlatformFile(
+                stillFile: stillFile,
+                isLivePhoto: true,
+                loadLiveVideoFile: () async => badVideo,
+                temporaryDirectory: () async => tempRoot,
+              );
+          expect(packFailed, isNull);
+          final importDir = Directory(
+            p.join(tempRoot.path, LivePhotoService.importCacheDirectoryName),
+          );
+          if (await importDir.exists()) {
+            expect(importDir.listSync(), isEmpty);
+          }
+
+          // 3) 配对视频合法（含无 ftyp QuickTime MOV）：正常返回单文件 Motion Photo。
+          final goodMov = File(p.join(tempRoot.path, 'paired.mov'));
+          final movBytes = _fakeHeaderlessMov(withWide: true);
+          await goodMov.writeAsBytes(movBytes);
+          final packed =
+              await PhotoManagerDayPhotoLibrary.buildImportPlatformFile(
+                stillFile: stillFile,
+                isLivePhoto: true,
+                loadLiveVideoFile: () async => goodMov,
+                temporaryDirectory: () async => tempRoot,
+              );
+          expect(packed, isNotNull);
+          final parsed = parseLivePhotoFileSync(packed!.path!);
+          expect(parsed, isNotNull);
+          expect(parsed!.mimeType, 'video/quicktime');
+          expect(parsed.presentationTimestampUs, isNull);
+
+          // 4) 普通静态图原样返回静态文件。
+          final staticResult =
+              await PhotoManagerDayPhotoLibrary.buildImportPlatformFile(
+                stillFile: stillFile,
+                isLivePhoto: false,
+                loadLiveVideoFile: () async => null,
+                temporaryDirectory: () async => tempRoot,
+              );
+          expect(staticResult, isNotNull);
+          expect(staticResult!.path, stillFile.path);
         },
       );
 

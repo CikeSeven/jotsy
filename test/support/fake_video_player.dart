@@ -9,6 +9,8 @@ class FakeVideoPlayer extends VideoPlayerController {
     : super.networkUrl(Uri.parse('https://example.invalid/video.mp4'));
 
   Completer<void>? initializationGate;
+  Completer<void>? disposeGate;
+  VoidCallback? onDisposeStarted;
   bool failInitialization = false;
   bool failPlayback = false;
   int playCount = 0;
@@ -66,6 +68,8 @@ class FakeVideoPlayer extends VideoPlayerController {
 
   @override
   Future<void> dispose() async {
+    onDisposeStarted?.call();
+    await disposeGate?.future;
     wasDisposed = true;
     await super.dispose();
   }

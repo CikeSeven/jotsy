@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
@@ -77,7 +78,11 @@ abstract final class LivePhotoService {
     }
     final epoch = _epoch;
     return _pendingResolve[source] ??= Zone.root
-        .run(() => _withPermit(() async => parseLivePhotoFileSync(path)))
+        .run(
+          () => _withPermit(
+            () => Isolate.run(() => parseLivePhotoFileSync(path)),
+          ),
+        )
         .then((metadata) {
           if (_epoch == epoch) {
             _pendingResolve.remove(source);

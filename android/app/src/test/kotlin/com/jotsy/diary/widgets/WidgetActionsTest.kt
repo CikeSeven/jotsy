@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.unit.DpSize
@@ -32,6 +33,7 @@ import com.jotsy.diary.widgets.kinds.WeekWidgetReceiver
 import com.jotsy.diary.widgets.kinds.YearPixelsWidget
 import com.jotsy.diary.widgets.kinds.YearPixelsWidgetReceiver
 import es.antonborri.home_widget.HomeWidgetBackgroundReceiver
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
@@ -82,6 +84,7 @@ class WidgetActionsTest {
     WidgetState.homeWidgetPreferences(context).edit().clear().commit()
     context.getSharedPreferences("JotsyWidgetState", Context.MODE_PRIVATE).edit().clear().commit()
     context.getSharedPreferences("jotsy_todo_reminders", Context.MODE_PRIVATE).edit().clear().commit()
+    File(context.filesDir, "datastore").deleteRecursively()
   }
 
   private fun seedSnapshot(builtAt: Long = 1_000L): WidgetSnapshot {
@@ -350,7 +353,7 @@ class WidgetActionsTest {
   }
 
   @Test
-  fun resolveGlanceIdsFindsWidgetsViaAppWidgetManagerWithoutGlanceCache() = runBlocking {
+  fun resolveGlanceIdsFindsWidgetsViaAppWidgetManagerWithoutGlanceCache() {
     bindWidget(TodosWidgetReceiver::class.java, 51)
     bindWidget(TodosWidgetReceiver::class.java, 52)
 
@@ -358,6 +361,140 @@ class WidgetActionsTest {
     val manager = GlanceAppWidgetManager(context)
     val appWidgetIds = resolved.map { manager.getAppWidgetId(it) }.toSet()
     assertEquals(setOf(51, 52), appWidgetIds)
+  }
+
+  @Test
+  fun completeTodoDoesNotReadGlanceDataStoreWhenOtherWidgetNotPinned() = runBlocking {
+    val snapshot = seedSnapshot(builtAt = 1_000L)
+    val todosId = bindWidget(TodosWidgetReceiver::class.java, 53)
+    // 故意写坏 GlanceAppWidgetManager 的 DataStore 文件：未固定今日速览时不得回退读取缓存。
+    val dataStoreDir = File(context.filesDir, "datastore").apply { mkdirs() }
+    File(dataStoreDir, "GlanceAppWidgetManager-${Application.getProcessName()}.preferences_pb")
+      .writeBytes(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte()))
+
+    TodoReminderStore.save(
+      context,
+      TodoReminderRecord(
+        id = 702,
+        todoId = "todo-only-pinned",
+        occurrence = "2026-11-15",
+        title = "Pinned todo",
+        body = "Due today",
+        payload = "todo:{\"t\":\"todo-only-pinned\",\"o\":\"2026-11-15\"}",
+        fireAtMillis = 2_000_000_000_000L,
+        localYear = 2026,
+        localMonth = 11,
+        localDay = 15,
+        localHour = 9,
+        localMinute = 0,
+        snoozeMinutes = 10,
+        hideOnLockScreen = false,
+        channelName = "Reminders",
+        channelDescription = "",
+        completeLabel = "Complete",
+        snoozeLabel = "Snooze",
+      ),
+    )
+
+    assertTrue(WidgetState.resolveGlanceIds(context, GlanceWidget()).isEmpty())
+
+    val action = WidgetActions.completeTodo("todo-only-pinned", "2026-11-15") as RunCallbackAction
+    action.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, todosId, action.parameters)
+
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    assertEquals(true, WidgetOverlay.todoDone(WidgetOverlay.read(prefs), snapshot, "todo-only-pinned"))
+    assertEquals(listOf(TodosWidget.KIND to todosId), redrawn)
+    assertTrue(TodoReminderStore.loadAll(context).isEmpty())
+
+    val broadcast =
+      shadowOf(context).broadcastIntents.last {
+        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+      }
+    assertEquals("/todo-complete", broadcast.data?.path)
+    assertEquals("todo-only-pinned", broadcast.data?.getQueryParameter("id"))
+    assertEquals("2026-11-15", broadcast.data?.getQueryParameter("due"))
+  }
+
+  @Test
+  fun completeAndReopenTodoSkipRemovedGuaranteedIdAndStillPersist() = runBlocking {
+    val snapshot = seedSnapshot(builtAt = 1_000L)
+    val removedId =
+      GlanceAppWidgetManager(context)
+        .getGlanceIdBy(Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 77))!!
+
+    TodoReminderStore.save(
+      context,
+      TodoReminderRecord(
+        id = 703,
+        todoId = "todo-removed-widget",
+        occurrence = "2026-11-15",
+        title = "Removed widget todo",
+        body = "Due today",
+        payload = "todo:{\"t\":\"todo-removed-widget\",\"o\":\"2026-11-15\"}",
+        fireAtMillis = 2_000_000_000_000L,
+        localYear = 2026,
+        localMonth = 11,
+        localDay = 15,
+        localHour = 9,
+        localMinute = 0,
+        snoozeMinutes = 10,
+        hideOnLockScreen = false,
+        channelName = "Reminders",
+        channelDescription = "",
+        completeLabel = "Complete",
+        snoozeLabel = "Snooze",
+      ),
+    )
+
+    val completeAction =
+      WidgetActions.completeTodo("todo-removed-widget", "2026-11-15") as RunCallbackAction
+    completeAction.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, removedId, completeAction.parameters)
+
+    val prefs = WidgetState.homeWidgetPreferences(context)
+    assertTrue(redrawn.isEmpty())
+    assertEquals(
+      true,
+      WidgetOverlay.todoDone(WidgetOverlay.read(prefs), snapshot, "todo-removed-widget"),
+    )
+    assertTrue(TodoReminderStore.loadAll(context).isEmpty())
+    val completeBroadcast =
+      shadowOf(context).broadcastIntents.last {
+        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+      }
+    assertEquals("/todo-complete", completeBroadcast.data?.path)
+    assertEquals("todo-removed-widget", completeBroadcast.data?.getQueryParameter("id"))
+
+    // 另一枚待办小组件仍在桌面上时，仅重画剩余实例、跳过已移除的兜底 ID，且继续发写库广播。
+    val remainingId = bindWidget(TodosWidgetReceiver::class.java, 78)
+    shadowOf(context).clearBroadcastIntents()
+    val reopenAction = WidgetActions.reopenTodo("todo-removed-widget") as RunCallbackAction
+    reopenAction.callbackClass.getDeclaredConstructor().newInstance()
+      .onAction(context, removedId, reopenAction.parameters)
+
+    assertEquals(listOf(TodosWidget.KIND to remainingId), redrawn)
+    assertEquals(
+      false,
+      WidgetOverlay.todoDone(WidgetOverlay.read(prefs), snapshot, "todo-removed-widget"),
+    )
+    val reopenBroadcast =
+      shadowOf(context).broadcastIntents.last {
+        it.component?.className == HomeWidgetBackgroundReceiver::class.java.name
+      }
+    assertEquals("/todo-reopen", reopenBroadcast.data?.path)
+    assertEquals("todo-removed-widget", reopenBroadcast.data?.getQueryParameter("id"))
+  }
+
+  @Test
+  fun redrawAllSkipsInvalidOrDifferentReceiverGuaranteedId() = runBlocking {
+    val wrongReceiverId = bindWidget(GlanceWidgetReceiver::class.java, 88)
+    val nonAppWidgetId = object : GlanceId {}
+
+    WidgetState.redrawAll(context, TodosWidget(), guaranteedId = wrongReceiverId)
+    WidgetState.redrawAll(context, TodosWidget(), guaranteedId = nonAppWidgetId)
+
+    assertTrue(redrawn.isEmpty())
   }
 
   @Test

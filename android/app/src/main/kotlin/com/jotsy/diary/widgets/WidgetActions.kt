@@ -191,9 +191,9 @@ object WidgetState {
   /**
    * 让某种小组件的全部实例按最新的状态重画。
    *
-   * 优先向系统 `AppWidgetManager` 按已登记的接收器查实例 id，不依赖 Glance DataStore 里
-   * 缓存的 provider 类名映射：即使旧版本包经 R8 混淆后留下过期的 provider 类名，覆盖升级
-   * 后的第一次桌面点按仍能找到全部实例并立即乐观重画。
+   * 仅向系统 `AppWidgetManager` 按已登记的接收器查实例 id，不依赖 Glance DataStore 里
+   * 缓存的 provider 类名映射：即使旧版本包经 R8 混淆后留下过期的 provider 类名、或缓存
+   * 异常，都不会中断点按后的提醒取消与后台写库。
    */
   suspend fun redrawAll(
     context: Context,
@@ -201,7 +201,15 @@ object WidgetState {
     guaranteedId: GlanceId? = null,
   ) {
     val glanceIds = LinkedHashSet(resolveGlanceIds(context, widget))
-    if (guaranteedId != null) glanceIds.add(guaranteedId)
+    val receiver = WidgetKinds.receiverClasses[widget.kind]?.java
+    if (
+      guaranteedId != null &&
+        guaranteedId !in glanceIds &&
+        receiver != null &&
+        isBoundToReceiver(context, guaranteedId, receiver)
+    ) {
+      glanceIds.add(guaranteedId)
+    }
     for (id in glanceIds) {
       try {
         redraw(context, widget, id)
@@ -211,28 +219,39 @@ object WidgetState {
     }
   }
 
-  internal suspend fun resolveGlanceIds(
+  internal fun resolveGlanceIds(
     context: Context,
     widget: JotsyGlanceWidget,
   ): List<GlanceId> {
+    val receiver = WidgetKinds.receiverClasses[widget.kind]?.java ?: return emptyList()
+    val appWidgetIds =
+      AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, receiver))
+    if (appWidgetIds.isEmpty()) return emptyList()
     val glanceManager = GlanceAppWidgetManager(context)
-    val receiver = WidgetKinds.receiverClasses[widget.kind]?.java
-    if (receiver != null) {
-      val appWidgetIds =
-        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, receiver))
-      if (appWidgetIds.isNotEmpty()) {
-        val resolved = ArrayList<GlanceId>(appWidgetIds.size)
-        for (appWidgetId in appWidgetIds) {
-          try {
-            resolved.add(glanceManager.getGlanceIdBy(appWidgetId))
-          } catch (_: IllegalArgumentException) {
-            // 实例刚被移除，跳过即可。
-          }
-        }
-        if (resolved.isNotEmpty()) return resolved
+    val resolved = ArrayList<GlanceId>(appWidgetIds.size)
+    for (appWidgetId in appWidgetIds) {
+      try {
+        resolved.add(glanceManager.getGlanceIdBy(appWidgetId))
+      } catch (_: IllegalArgumentException) {
+        // 实例刚被移除，跳过即可。
       }
     }
-    return glanceManager.getGlanceIds(widget.javaClass)
+    return resolved
+  }
+
+  private fun isBoundToReceiver(
+    context: Context,
+    glanceId: GlanceId,
+    receiver: Class<*>,
+  ): Boolean {
+    val appWidgetId =
+      try {
+        GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+      } catch (_: IllegalArgumentException) {
+        return false
+      }
+    val info = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId) ?: return false
+    return info.provider == ComponentName(context, receiver)
   }
 
   /** 测试注入的重画钩子；正式运行时为 null，走 Glance 默认状态刷新与重组。 */

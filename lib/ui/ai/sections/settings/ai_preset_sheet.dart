@@ -100,6 +100,8 @@ class AiProviderMonogram extends StatelessWidget {
         style: theme.textTheme.titleSmall?.copyWith(
           color: colors.onSecondaryContainer,
           fontWeight: FontWeight.w700,
+          fontSize: size < 28 ? size * 0.56 : null,
+          height: 1,
         ),
       ),
     );

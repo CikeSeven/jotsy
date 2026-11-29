@@ -9,28 +9,27 @@ import 'package:flutter/widgets.dart';
 /// 对话消息列表的滚动控制器：贴着底部时跟随新内容，用户一往上翻就放手；
 /// 视口变矮（键盘升起、输入框变高）时让底边那一行留在原处。
 ///
-/// 为什么不在每次流式更新后 `jumpTo` 到底部（改版前的做法）：`jumpTo` 先
-/// `goIdle`，会把用户正在进行的按住 / 拖动直接取消。生成中每秒几十次更新，
-/// 离底部一段距离以内的拖动不断被打断，往上翻要用力一下甩出这个范围才行；
-/// 键盘升起时视口变矮却没有内容更新，列表停在原处，底部的消息被挡住。
+/// 支持两种方向：
+/// - `reverse: true`（AI 对话页默认，配合 `AiChatScrollView`）：`minScrollExtent`
+///   （`0.0`）即最新消息所在底部，打开数千条消息也是 O(1)、流式更新零二次排版、
+///   加载更早消息零跳动、键盘升降自然锚定底边。
+/// - `reverse: false`（正向滚动列表）：`maxScrollExtent` 为底部，保留兼容。
 ///
-/// 现在的规则：
-/// - 是否跟随（[following]）只由用户的滚动决定：手指或滚轮一往上（看更早
-///   的消息）就不再跟随，不等松手；每次滚动结束时停在离底部
-///   [resumeDistance] 以内就重新跟随，否则不跟随（拖滚动条等也按这条）。
-/// - 跟随时，内容变高（流式文字、步骤卡、新消息）与视口变矮都在布局阶段
-///   直接把位置改到新的底部：同一帧到位、不闪，也不经 `jumpTo`。
-/// - 不跟随时，视口高度变化按差值平移：键盘升起，视口底边看着的那一行跟着
-///   上移，而不是被挡到键盘后面；收起时同理落回。
+/// 规则：
+/// - 是否跟随（[following]）只由用户的滚动决定：手指或滚轮一往更早的消息方向
+///   滑动就不再跟随，不等松手；每次滚动结束时停在离底部 [resumeDistance] 以内
+///   就重新跟随，否则不跟随（拖滚动条等也按这条）。
 /// - 按住、拖动与惯性滚动期间一律不改位置，列表不会从手指下跑开，也不和
 ///   惯性模拟抢位置。
-/// - 每次滚动停下时把位置与是否跟随记进最近的 `PageStorage`（对话页给每段
-///   对话一个常驻本次运行的存储桶）；[restoreSaved] 时（从首页“回到对话”）
-///   新建的列表按记下的位置与跟随状态恢复，否则从底部开始。
+/// - 每次滚动停下时把位置与是否跟随记进最近的 `PageStorage`；[restoreSaved]
+///   时（从首页“回到对话”）新建的列表按记下的位置与跟随状态恢复，否则从底部开始。
 /// - 是否跟随可监听（[followingListenable]）：不跟随时对话页浮出“回到底部”
 ///   按钮，点了经 [scrollToBottom] 平滑滚回并重新跟随。
 class AiChatScrollController extends ScrollController {
-  AiChatScrollController({super.debugLabel});
+  AiChatScrollController({this.reverse = false, super.debugLabel});
+
+  /// 是否配合反向视口（`AxisDirection.up`，底部在 `minScrollExtent`）。
+  final bool reverse;
 
   /// 滚动结束时离底部不超过这个距离就重新跟随。
   static const double resumeDistance = 48;
@@ -76,6 +75,9 @@ class AiChatScrollController extends ScrollController {
     super.dispose();
   }
 
+  double _bottomOf(ScrollPosition position) =>
+      reverse ? position.minScrollExtent : position.maxScrollExtent;
+
   /// 平滑滚回底部并重新跟随（“回到底部”按钮）。[duration] 为零（减少
   /// 动画）时直接跳过去。
   void scrollToBottom({required Duration duration, required Curve curve}) {
@@ -88,11 +90,7 @@ class AiChatScrollController extends ScrollController {
     _returning = true;
     _setFollowing(true);
     unawaited(
-      position.animateTo(
-        position.maxScrollExtent,
-        duration: duration,
-        curve: curve,
-      ),
+      position.animateTo(_bottomOf(position), duration: duration, curve: curve),
     );
   }
 
@@ -111,7 +109,7 @@ class AiChatScrollController extends ScrollController {
     if (!hasClients) return;
     final position = this.position;
     if (position.hasContentDimensions) {
-      position.jumpTo(position.maxScrollExtent);
+      position.jumpTo(_bottomOf(position));
     }
   }
 
@@ -146,8 +144,8 @@ class _AiChatScrollPosition extends ScrollPositionWithSingleContext {
 
   final AiChatScrollController owner;
 
-  /// 上次排版以来视口变矮了多少（变高为负），在 [applyContentDimensions]
-  /// 里消化。视口每次排版只报一次高度，内容尺寸可能要报好几轮。
+  /// 上次排版以来视口变矮了多少（变高为负），正向列表在 [applyContentDimensions]
+  /// 里消化；反向列表底边本来就是原点 `0`，不需要补偿。
   double _viewportShrink = 0;
 
   /// 用户按着、拖着，或正在惯性滚动。
@@ -158,7 +156,7 @@ class _AiChatScrollPosition extends ScrollPositionWithSingleContext {
 
   @override
   bool applyViewportDimension(double viewportDimension) {
-    if (hasViewportDimension) {
+    if (!owner.reverse && hasViewportDimension) {
       _viewportShrink += this.viewportDimension - viewportDimension;
     }
     return super.applyViewportDimension(viewportDimension);
@@ -179,7 +177,10 @@ class _AiChatScrollPosition extends ScrollPositionWithSingleContext {
     if (before == null || _moving) return settled;
     final end = math.max(minScrollExtent, maxScrollExtent);
     final double target;
-    if (owner._following) {
+    if (owner.reverse) {
+      if (!owner._following) return settled;
+      target = minScrollExtent;
+    } else if (owner._following) {
       target = end;
     } else if (shrink != 0) {
       target = (before + shrink).clamp(minScrollExtent, end);
@@ -221,8 +222,12 @@ class _AiChatScrollPosition extends ScrollPositionWithSingleContext {
 
   @override
   void updateUserScrollDirection(ScrollDirection value) {
-    // forward = 内容往下走、看更早的消息。手指一动就放手，不等松开。
-    if (value == ScrollDirection.forward) {
+    // 正向列表：forward 指向更早的消息（pixels 减小）；
+    // 反向列表：reverse 指向更早的消息（pixels 增大）。手指一动就放手。
+    final olderDirection = owner.reverse
+        ? ScrollDirection.reverse
+        : ScrollDirection.forward;
+    if (value == olderDirection) {
       owner._returning = false;
       owner._setFollowing(false);
     }
@@ -246,15 +251,19 @@ class _AiChatScrollPosition extends ScrollPositionWithSingleContext {
       // 切换的中途，不能直接改位置）。
       owner._returning = false;
       owner._setFollowing(true);
-      if (hasContentDimensions && hasPixels && pixels < maxScrollExtent) {
+      final awayFromBottom = owner.reverse
+          ? pixels > minScrollExtent
+          : pixels < maxScrollExtent;
+      if (hasContentDimensions && hasPixels && awayFromBottom) {
         scheduleMicrotask(() {
           if (!owner._disposed && owner._following) owner.jumpToBottom();
         });
       }
     } else if (hasContentDimensions && hasPixels) {
-      owner._setFollowing(
-        maxScrollExtent - pixels <= AiChatScrollController.resumeDistance,
-      );
+      final distance = owner.reverse
+          ? pixels - minScrollExtent
+          : maxScrollExtent - pixels;
+      owner._setFollowing(distance <= AiChatScrollController.resumeDistance);
     }
     super.didEndScroll();
   }

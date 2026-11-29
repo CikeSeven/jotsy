@@ -1,17 +1,15 @@
-// 把 `buildAiAnswerSegments` 的分段画出来：折叠块、前往卡片、改动卡片、
-// 确认卡片与正文，段间距 10。落库的回答与正在进行的一轮共用。
+// 把 `buildAiAnswerSegments` 的分段画出来：过程折叠块、前往卡片、改动回执卡、
+// 确认卡片与正文，段间距 12。落库的回答与正在进行的一轮共用。
 //
-// - 只有最后一段是折叠块、且这一轮在进行时，它才是“进行中”（胶囊写当前
-//   动作、转加载指示）；后面已经有卡片或正文时，思考已经结束，显示摘要。
-// - 正文经 [AiRevealedMarkdown]：进行中的最后一段按稳定的速度逐字放出，
-//   落库后的最后一条回答接着把剩下的放完（[handoff]）；其余直接显示。
-// - 进行中的一轮里新出现的段（折叠块、卡片、正文）淡入上移；组件建立时
-//   已经有的段不动——滚出屏幕再回来不会整条重播。卡片用的是不模糊的控件
-//   材质（`AppGlassField`），可以放进透明度层。
+// - 非流式历史消息接收 [preParsedBlocks]，跳过 Markdown 解析器直接复用缓存块；
+// - 流式阶段开启 [showStreamingCaret] 与 [autoExpandLiveFold]：过程卡实时展开、
+//   正文开流后自动收起为摘要胶囊，正文末尾附带闪烁/慢呼吸圆角条光标；
+// - 新出现的动作卡片以平滑展开入场（设计稿 09 #6），历史消息直接静态呈现。
 
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../settings/models/release_notes_document.dart';
 import '../../../widgets/expressive_entrance.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../../controllers/ai_thinking_clock.dart';
@@ -31,6 +29,10 @@ class AiAnswerSegmentsView extends StatefulWidget {
     this.clock,
     this.status,
     this.handoff,
+    this.preParsedBlocks,
+    this.activeCitationRef,
+    this.showStreamingCaret = false,
+    this.autoExpandLiveFold = false,
   });
 
   /// 折叠块与卡片的 key 前缀（这条回答的 id）：列表复用时展开状态不串。
@@ -44,6 +46,18 @@ class AiAnswerSegmentsView extends StatefulWidget {
   /// 最后一段正文“放到了哪里”的交接（见 [AiRevealHandoff]）；只给进行中的
   /// 一轮与最后一条回答。
   final AiRevealHandoff? handoff;
+
+  /// 历史消息每段预解析好的 Markdown 块列表（与 [segments] 等长）。
+  final List<List<ReleaseNoteBlock>?>? preParsedBlocks;
+
+  /// 当前正在内联预览的引用编号（如 `D1`）。
+  final String? activeCitationRef;
+
+  /// 流式最后一段正文是否显示末尾圆角条光标。
+  final bool showStreamingCaret;
+
+  /// 进行中时过程块是否自动展开并在正文流出后自动收起。
+  final bool autoExpandLiveFold;
 
   @override
   State<AiAnswerSegmentsView> createState() => _AiAnswerSegmentsViewState();
@@ -60,6 +74,8 @@ class _AiAnswerSegmentsViewState extends State<AiAnswerSegmentsView> {
     final live = widget.live;
     final actions = widget.actions;
     final keyPrefix = widget.keyPrefix;
+    final blocksList = widget.preParsedBlocks;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -67,16 +83,16 @@ class _AiAnswerSegmentsViewState extends State<AiAnswerSegmentsView> {
           _entrance(
             index,
             Padding(
-              padding: EdgeInsets.only(top: index == 0 ? 0 : 10),
+              padding: EdgeInsets.only(top: index == 0 ? 0 : 12),
               child: switch (segment) {
                 AiProcessSegment() => AiProcessFold(
                   key: ValueKey<String>('$keyPrefix-fold-$index'),
                   segment: segment,
                   actions: actions,
                   live: live && index == segments.length - 1,
+                  autoExpandLive: widget.autoExpandLiveFold,
                   clock: widget.clock,
                   status: widget.status,
-                  // 进行中的一轮不记展开状态（落库后换成这条回答的 id）。
                   storageId: live ? null : '$keyPrefix:fold:$index',
                 ),
                 AiNavigationSegment(:final call) => AiDestinationCard(
@@ -96,7 +112,6 @@ class _AiAnswerSegmentsViewState extends State<AiAnswerSegmentsView> {
                   call: call,
                   actions: actions,
                 ),
-                // 回答正文可长按选字，菜单与输入框同一套。
                 AiTextSegment(:final text) => AppSelectionArea(
                   child: AiRevealedMarkdown(
                     text: text,
@@ -104,8 +119,20 @@ class _AiAnswerSegmentsViewState extends State<AiAnswerSegmentsView> {
                     handoff: index == segments.length - 1
                         ? widget.handoff
                         : null,
+                    preParsedBlocks:
+                        blocksList != null && index < blocksList.length
+                        ? blocksList[index]
+                        : null,
                     onCitation: actions.onCitation,
-                    bodyStyle: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+                    activeCitationRef: widget.activeCitationRef,
+                    showCaret:
+                        widget.showStreamingCaret &&
+                        live &&
+                        index == segments.length - 1,
+                    bodyStyle: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15.5,
+                      height: 1.72,
+                    ),
                   ),
                 ),
               },
@@ -115,8 +142,7 @@ class _AiAnswerSegmentsViewState extends State<AiAnswerSegmentsView> {
     );
   }
 
-  /// 进行中新出现的段套一层入场动画；同一位置始终是同一种外壳（按位置
-  /// 判断），段的内容换了动画状态也不丢。
+  /// 进行中新出现的段套一层入场动画（设计稿 09 #6）；历史消息不播。
   Widget _entrance(int index, Widget child) {
     if (!widget.live || index < _initialCount) return child;
     return ExpressiveEntrance(duration: ExpressiveMotion.medium, child: child);

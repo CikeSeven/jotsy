@@ -101,6 +101,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
     if (was == null || was == current || !_isEditEntry || !_initialized) {
       return;
     }
+    _readingScrollMemory?.onRouteCurrentChanged(current);
     if (!current) {
       // 被盖住：上面的页面可能马上读这一篇，先把防抖窗口里的输入写下去
       // （手动保存时不写，包括返回时弹出的询问框盖住本页的这一下）。
@@ -150,6 +151,7 @@ extension _EditDiaryReadingActions on _EditDiaryPageState {
   /// 自动保存以新内容为“已存”，不会把它再写一遍。正文换了一份控制器，手机
   /// 上先收起正在编辑的焦点，免得键盘对着新正文的文首弹出来。
   void _reloadFromElsewhere(DiaryWithTags stored) {
+    _readingScrollMemory?.captureBeforeReload();
     if (AppPlatform.isMobile && _isEditingNoteText) {
       FocusManager.instance.primaryFocus?.unfocus();
     }

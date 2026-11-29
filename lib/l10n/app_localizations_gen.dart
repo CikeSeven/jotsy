@@ -33394,6 +33394,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show a side outline when a diary has multiple headings'**
   String get diaryPreviewStyleHeadingTocSubtitle;
+
+  /// Reading and editing behavior toggle title for remembering the last scroll position in a diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember scroll position'**
+  String get diaryPreviewStyleRememberScrollPosition;
+
+  /// Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to where you left off when reopening or switching between view and edit'**
+  String get diaryPreviewStyleRememberScrollPositionSubtitle;
 }
 
 class _AppLocalizationsDelegate

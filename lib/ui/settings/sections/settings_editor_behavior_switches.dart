@@ -7,8 +7,11 @@ import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../diaries/models/diary_create_prefs.dart';
 import '../../diaries/models/diary_edit_prefs.dart';
+import '../../diaries/models/diary_preview_style/diary_preview_settings.dart';
 import '../../diaries/providers/diary_create_prefs_provider.dart';
 import '../../diaries/providers/diary_edit_prefs_provider.dart';
+import '../../diaries/providers/diary_preview_style_provider.dart';
+import '../../diaries/providers/diary_scroll_position_provider.dart';
 
 /// 编辑器设置里的“发布时自动展开详细信息”开关。
 ///
@@ -82,6 +85,51 @@ class SettingsDefaultMediaThumbnailSwitch extends ConsumerWidget {
             current.copyWith(defaultMediaThumbnail: value),
           ),
         );
+      },
+    );
+  }
+}
+
+/// 编辑器设置里的“记住滚动位置”开关（与预览页样式 → 正文 → 阅读行为同源）。
+///
+/// 打开（默认）：再次打开日记以及在预览页与编辑页之间切换时恢复上次停留位置。
+/// 关闭：停止记录并清空本机已保存的滚动位置，每次从顶端打开。
+class SettingsRememberScrollPositionSwitch extends ConsumerWidget {
+  const SettingsRememberScrollPositionSwitch({
+    super.key,
+    required this.settingsService,
+  });
+
+  final SettingsService settingsService;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final enabled = ref.watch(
+      diaryPreviewBehaviorProvider.select(
+        (behavior) => behavior.rememberScrollPosition,
+      ),
+    );
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      value: enabled,
+      title: Text(l10n.diaryPreviewStyleRememberScrollPosition),
+      subtitle: Text(l10n.diaryPreviewStyleRememberScrollPositionSubtitle),
+      onChanged: (bool value) {
+        final current = DiaryPreviewSettings.decode(
+          settingsService.diaryPreviewStyleRawNotifier.value,
+        );
+        unawaited(
+          saveDiaryPreviewSettings(
+            settingsService,
+            current.withBehavior(
+              current.behavior.copyWith(rememberScrollPosition: value),
+            ),
+          ),
+        );
+        if (!value) {
+          unawaited(ref.read(diaryScrollMemoryProvider).clearAll());
+        }
       },
     );
   }

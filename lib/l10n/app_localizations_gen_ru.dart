@@ -22250,4 +22250,12 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
       'Показывать оглавление сбоку при наличии нескольких заголовков';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPosition =>
+      'Запоминать позицию прокрутки';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      'Возвращаться к последнему месту при повторном открытии и переключении между чтением и правкой';
 }

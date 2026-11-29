@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -116,6 +118,23 @@ class DiaryPreviewStyleBodyTab extends StatelessWidget {
               value: behavior.headingToc,
               onChanged: (bool v) =>
                   controller.setBehavior(behavior.copyWith(headingToc: v)),
+            ),
+            SettingsSwitchTile(
+              title: l10n.diaryPreviewStyleRememberScrollPosition,
+              subtitle: l10n.diaryPreviewStyleRememberScrollPositionSubtitle,
+              value: behavior.rememberScrollPosition,
+              onChanged: (bool v) {
+                unawaited(
+                  controller.setBehavior(
+                    behavior.copyWith(rememberScrollPosition: v),
+                  ),
+                );
+                if (!v) {
+                  unawaited(
+                    controller.settingsService.setDiaryScrollPositionsRaw(null),
+                  );
+                }
+              },
             ),
             // 桌面双击正文仍是选词，这个开关只在手机上有意义。
             if (!AppPlatform.isDesktop)

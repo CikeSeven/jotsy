@@ -419,11 +419,13 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
                 _readingToc.invalidateLayout();
                 return false;
               },
-              child: NotificationListener<UserScrollNotification>(
-                onNotification: (UserScrollNotification notification) {
-                  if (notification.direction != ScrollDirection.idle) {
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (ScrollNotification notification) {
+                  if (notification is UserScrollNotification &&
+                      notification.direction != ScrollDirection.idle) {
                     _readingToc.notifyUserScroll();
                   }
+                  _readingScrollMemory?.onScrollNotification(notification);
                   return false;
                 },
                 child: child,

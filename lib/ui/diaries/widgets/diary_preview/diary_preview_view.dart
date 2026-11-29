@@ -27,6 +27,7 @@ import '../../controllers/diary_comment_flows.dart';
 import '../../controllers/diary_preview_extras.dart';
 import '../../controllers/diary_preview_edit_flow.dart';
 import '../../controllers/diary_preview_export_controller.dart';
+import '../../controllers/diary_preview_scroll_memory.dart';
 import '../../controllers/diary_tag_search_flow.dart';
 import '../../controllers/diary_toc_controller.dart';
 import '../../controllers/diary_toc_scroll_targets.dart';
@@ -38,6 +39,7 @@ import '../../pages/locked_diary_page.dart';
 import '../../providers/diary_detail_provider.dart';
 import '../../providers/diary_mood_palette_provider.dart';
 import '../../providers/diary_preview_style_provider.dart';
+import '../../providers/diary_scroll_position_provider.dart';
 import '../../viewmodels/diary_preview_resolved_style.dart';
 import '../../viewmodels/diary_preview_view_data.dart';
 import 'diary_preview_chrome_board.dart';
@@ -131,6 +133,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   /// 页头末尾的锚点：浮岛的标题胶囊在它滚过之后浮出。
   final GlobalKey _titleAnchor = GlobalKey();
 
+  /// 放在 [DiaryPreviewSurface.content] 内部，用于向所属浮岛顶栏申请隐藏锁。
+  final GlobalKey _scrollSurfaceKey = GlobalKey();
+
   /// 翻页器收浮岛内容的看板（不在翻页器里时为 null），销毁时从上面撤下。
   DiaryPreviewChromeBoard? _chromeBoard;
   final ScrollController _scrollController = ScrollController();
@@ -141,6 +146,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         onHint: _showHint,
       )..addListener(_handleExportChanged);
   late final DiaryTodoAutoSaveController _todoAutoSave;
+  late final DiaryScrollMemoryStore _scrollMemoryStore;
+  late final DiaryPreviewScrollMemory _scrollMemory;
+  bool _rememberScrollPosition = true;
 
   DiaryEditorController? _controller;
   DiaryTocController? _tocController;
@@ -171,11 +179,31 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       onSaveError: (error) =>
           _showHint(context.l10n.autoT0087(error.toString())),
     );
+    // 提前缓存存储实例与开关状态：dispose 时不再经 container.read 访问 Provider，
+    // 防止整棵 ProviderScope 卸载时容器已先释放导致 StateError。
+    _scrollMemoryStore = container.read(diaryScrollMemoryProvider);
+    _rememberScrollPosition = container
+        .read(diaryPreviewBehaviorProvider)
+        .rememberScrollPosition;
+    _scrollMemory = DiaryPreviewScrollMemory(
+      diaryId: diaryId,
+      scrollController: _scrollController,
+      readEditorController: () => _controller,
+      readStore: () => _scrollMemoryStore,
+      readEnabled: () => _rememberScrollPosition,
+      readSuppressed: () => _export.capturingLongImage,
+      readTopBarContext: () => _scrollSurfaceKey.currentContext,
+      isMounted: () => mounted,
+      hasInitialFind: widget.initialFind != null,
+    );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _scrollMemory.onRouteCurrentChanged(
+      ModalRoute.isCurrentOf(context) ?? true,
+    );
     final requests = DiaryPreviewTocRequests.maybeOf(context);
     if (!identical(_tocRequests, requests)) {
       _tocRequests?.removeListener(_onTocRequest);
@@ -197,7 +225,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     if (widget.ownsCoverHero) {
       widget.coverHero?.dispose();
     }
-    // 先于正文控制器释放：补写待办要读当下的文档。
+    // 先于正文与滚动控制器释放：销毁前捕获并刷盘最后的阅读位置，补写待办也要读文档。
+    _scrollMemory.dispose();
     _todoAutoSave.dispose();
     _docChanges?.cancel();
     detachFind();
@@ -247,6 +276,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       setState(() => _tocEntranceSeq += 1);
     } else if (wasActive && activeId != widget.diaryId) {
       _tocController?.closeOverlayIfOpen();
+      _scrollMemory.captureNow(flush: true);
     }
   }
 
@@ -299,6 +329,10 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     } else {
       _tocController!.updateEditorController(controller);
     }
+    _scrollMemory.onControllerBound(
+      isInitial: previous == null,
+      contentChanged: true,
+    );
     previous?.dispose();
     _docChanges = controller.state.transactionStream.listen((
       af.EditorTransactionValue change,
@@ -340,6 +374,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   /// 打开编辑页；[caret] 为双击正文处的文字位置（编辑页把光标放在那里并
   /// 弹出键盘），顶栏按钮进入时为 null。
   Future<void> _openEditor({Position? caret}) async {
+    _scrollMemory.onBeforeOpenEditor();
     // 编辑页里删除了这一篇：按“已删除”收尾，入口给出撤销。
     final deleted = await openDiaryEditorFromPreview(
       context,
@@ -349,9 +384,14 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       // 编辑页与预览页同一版式：直接用手上的数据渲染首帧，不先出加载页。
       initialDetail: _currentDetail,
     );
-    if (mounted && deleted) {
-      _finishDeleted();
+    if (!mounted) {
+      return;
     }
+    if (deleted) {
+      _finishDeleted();
+      return;
+    }
+    _scrollMemory.onReturnedFromEditor();
   }
 
   /// 这一篇已删除：独立路由以 [DiaryPreviewResult.deleted] 退出，由入口给出
@@ -484,6 +524,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
 
     final style = ref.watch(diaryPreviewStyleProvider);
     final behavior = ref.watch(diaryPreviewBehaviorProvider);
+    _rememberScrollPosition = behavior.rememberScrollPosition;
     final resolved = DiaryPreviewResolvedStyle.resolve(
       style: style,
       appTheme: Theme.of(context),
@@ -578,64 +619,71 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         bottomCardMargin: tocBottomMargin,
         entranceKey: _tocEntranceSeq,
       ),
-      content: NotificationListener<ScrollMetricsNotification>(
-        onNotification: (_) {
-          toc.invalidateLayout();
-          return false;
-        },
-        child: NotificationListener<UserScrollNotification>(
-          onNotification: (UserScrollNotification notification) {
-            if (notification.direction != ScrollDirection.idle) {
-              toc.notifyUserScroll();
-            }
+      content: KeyedSubtree(
+        key: _scrollSurfaceKey,
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            toc.invalidateLayout();
+            _scrollMemory.onScrollMetricsChanged();
             return false;
           },
-          child: DiaryTocGlowHost(
-            controller: toc.glow,
-            child: WidgetShotPlus(
-              key: _shareCaptureKey,
-              child: DiaryPreviewContent(
-                detail: detail,
-                viewData: viewData,
-                controller: _controller,
-                scrollController: _scrollController,
-                resolved: resolved,
-                behavior: behavior,
-                // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
-                coverHeroTag: widget.host != null
-                    ? null
-                    : widget.coverHeroTag ?? diaryCoverHeroTag(widget.diaryId),
-                coverPlaceholder: widget.coverHero?.placeholder,
-                capturingLongImage: _export.capturingLongImage,
-                // 开着查找时最后几行也能滚到查找栏上方。
-                extraBottomPadding: findBottomPadding,
-                paging: widget.paging,
-                notebooks: notebooks,
-                comments: comments,
-                backlinks: DiaryPreviewExtras.backlinks(
-                  ref,
-                  detail.diary,
-                  suppressed: capturing,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (ScrollNotification notification) {
+              if (notification is UserScrollNotification &&
+                  notification.direction != ScrollDirection.idle) {
+                toc.notifyUserScroll();
+              }
+              _scrollMemory.onScrollNotification(notification);
+              return false;
+            },
+            child: DiaryTocGlowHost(
+              controller: toc.glow,
+              child: WidgetShotPlus(
+                key: _shareCaptureKey,
+                child: DiaryPreviewContent(
+                  detail: detail,
+                  viewData: viewData,
+                  controller: _controller,
+                  scrollController: _scrollController,
+                  resolved: resolved,
+                  behavior: behavior,
+                  // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
+                  coverHeroTag: widget.host != null
+                      ? null
+                      : widget.coverHeroTag ??
+                            diaryCoverHeroTag(widget.diaryId),
+                  coverPlaceholder: widget.coverHero?.placeholder,
+                  capturingLongImage: _export.capturingLongImage,
+                  // 开着查找时最后几行也能滚到查找栏上方。
+                  extraBottomPadding: findBottomPadding,
+                  paging: widget.paging,
+                  notebooks: notebooks,
+                  comments: comments,
+                  backlinks: DiaryPreviewExtras.backlinks(
+                    ref,
+                    detail.diary,
+                    suppressed: capturing,
+                  ),
+                  aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
+                    ref,
+                    detail.diary,
+                    suppressed: capturing,
+                  ),
+                  onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
+                    context,
+                    ref,
+                  ),
+                  onOpenNotebook: notebooksEnabled
+                      ? (NotebookView notebook) => unawaited(
+                          openNotebookFromAnywhere(context, ref, notebook),
+                        )
+                      : null,
+                  onOpenTag: (int tagId) =>
+                      unawaited(openDiaryTagSearch(context, tagId)),
+                  onOpenImage: _openImageViewer,
+                  actions: actions,
+                  titleAnchor: _titleAnchor,
                 ),
-                aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
-                  ref,
-                  detail.diary,
-                  suppressed: capturing,
-                ),
-                onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
-                  context,
-                  ref,
-                ),
-                onOpenNotebook: notebooksEnabled
-                    ? (NotebookView notebook) => unawaited(
-                        openNotebookFromAnywhere(context, ref, notebook),
-                      )
-                    : null,
-                onOpenTag: (int tagId) =>
-                    unawaited(openDiaryTagSearch(context, tagId)),
-                onOpenImage: _openImageViewer,
-                actions: actions,
-                titleAnchor: _titleAnchor,
               ),
             ),
           ),

@@ -18752,4 +18752,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleHeadingTocSubtitle => '有多个标题时在侧边显示目录，方便快速跳转';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPosition => '记住滚动位置';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      '再次打开或在阅读与编辑之间切换时，回到上次停留的位置';
 }

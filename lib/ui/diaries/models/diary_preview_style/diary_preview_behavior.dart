@@ -18,6 +18,7 @@ class DiaryPreviewBehavior {
     this.openInEditor = false,
     this.doubleTapToEdit = true,
     this.headingToc = true,
+    this.rememberScrollPosition = true,
   });
 
   static const DiaryPreviewBehavior defaults = DiaryPreviewBehavior();
@@ -60,6 +61,10 @@ class DiaryPreviewBehavior {
         defaults.doubleTapToEdit,
       ),
       headingToc: StyleJson.boolean(json['headingToc'], defaults.headingToc),
+      rememberScrollPosition: StyleJson.boolean(
+        json['rememberScrollPosition'],
+        defaults.rememberScrollPosition,
+      ),
     );
   }
 
@@ -94,6 +99,11 @@ class DiaryPreviewBehavior {
   /// 属于阅读习惯，不随预设与样式码改变，随 `diaryPreviewStyleRaw` 备份。
   final bool headingToc;
 
+  /// 记住日记的滚动位置：再次打开以及在阅读与编辑页面之间切换时回到上次停留
+  /// 的位置（默认开）。开关属于阅读习惯，不随预设与样式码改变，随
+  /// `diaryPreviewStyleRaw` 备份；各篇具体的滚动位置另存于本机偏好。
+  final bool rememberScrollPosition;
+
   bool get isDefault => this == defaults;
 
   Map<String, Object> toJson() {
@@ -127,6 +137,12 @@ class DiaryPreviewBehavior {
       defaults.doubleTapToEdit,
     );
     StyleJson.put(json, 'headingToc', headingToc, defaults.headingToc);
+    StyleJson.put(
+      json,
+      'rememberScrollPosition',
+      rememberScrollPosition,
+      defaults.rememberScrollPosition,
+    );
     return json;
   }
 
@@ -140,6 +156,7 @@ class DiaryPreviewBehavior {
     bool? openInEditor,
     bool? doubleTapToEdit,
     bool? headingToc,
+    bool? rememberScrollPosition,
   }) {
     return DiaryPreviewBehavior(
       swipeBetweenDiaries: swipeBetweenDiaries ?? this.swipeBetweenDiaries,
@@ -151,6 +168,8 @@ class DiaryPreviewBehavior {
       openInEditor: openInEditor ?? this.openInEditor,
       doubleTapToEdit: doubleTapToEdit ?? this.doubleTapToEdit,
       headingToc: headingToc ?? this.headingToc,
+      rememberScrollPosition:
+          rememberScrollPosition ?? this.rememberScrollPosition,
     );
   }
 
@@ -165,7 +184,8 @@ class DiaryPreviewBehavior {
         other.longImageMode == longImageMode &&
         other.openInEditor == openInEditor &&
         other.doubleTapToEdit == doubleTapToEdit &&
-        other.headingToc == headingToc;
+        other.headingToc == headingToc &&
+        other.rememberScrollPosition == rememberScrollPosition;
   }
 
   @override
@@ -179,5 +199,6 @@ class DiaryPreviewBehavior {
     openInEditor,
     doubleTapToEdit,
     headingToc,
+    rememberScrollPosition,
   );
 }

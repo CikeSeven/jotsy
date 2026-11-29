@@ -198,6 +198,8 @@ void main() {
       find.descendant(of: find.byType(Drawer), matching: find.text('海边的一天')),
     );
     await settleMany(h, 3);
+    // 抽屉滑出的动画走完（抽屉里也有最近消息摘要，避免还在场时同时匹配）。
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(h.l10n.aiChatWelcomeTitle), findsNothing);
     expect(find.textContaining('你在海边走了很久'), findsOneWidget);
     await h.unmount();

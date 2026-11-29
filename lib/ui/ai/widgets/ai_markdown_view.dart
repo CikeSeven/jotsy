@@ -3,26 +3,34 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/models/release_notes_document.dart';
 import '../../settings/widgets/external_link.dart';
 import '../../settings/widgets/release_notes_view.dart';
 
 /// AI 回答的 Markdown 渲染：复用更新说明的 Markdown 子集渲染
 /// （[ReleaseNotesView]），网址链接在浏览器打开，`[Dn]` 引用经
-/// [onCitation] 跳到日记。[streaming]（流式生成中、内容不断变长）时只重新
-/// 解析末尾还在变的那一段，新出现的段落淡入（见 [ReleaseNotesView]）。
+/// [onCitation] 跳到日记或展开内联预览。[streaming]（流式生成中、内容不断
+/// 变长）时只重新解析末尾还在变的那一段，新出现的段落淡入；非流式时可传入
+/// [preParsedBlocks] 直接跳过解析。
 class AiMarkdownView extends StatelessWidget {
   const AiMarkdownView({
     super.key,
     required this.markdown,
     this.onCitation,
+    this.activeCitationRef,
     this.bodyStyle,
     this.streaming = false,
+    this.preParsedBlocks,
+    this.trailingSpan,
   });
 
   final String markdown;
   final ValueChanged<String>? onCitation;
+  final String? activeCitationRef;
   final TextStyle? bodyStyle;
   final bool streaming;
+  final List<ReleaseNoteBlock>? preParsedBlocks;
+  final InlineSpan? trailingSpan;
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +38,11 @@ class AiMarkdownView extends StatelessWidget {
       markdown: markdown,
       bodyStyle: bodyStyle,
       onCitation: onCitation,
+      activeCitationRef: activeCitationRef,
       onOpenLink: (link) => openExternalLink(context, link),
       streaming: streaming,
+      preParsedBlocks: preParsedBlocks,
+      trailingSpan: trailingSpan,
     );
   }
 }

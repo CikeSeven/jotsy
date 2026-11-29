@@ -469,7 +469,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
           visible: !editing,
           child: IconButton(
             tooltip: l10n.previewShare,
-            onPressed: () => unawaited(_shareFromReading(frame.resolved)),
+            onPressed: () => unawaited(_shareFromReading()),
             icon: const FaIcon(FontAwesomeIcons.shareFromSquare, size: 16),
           ),
         ),

@@ -1,20 +1,26 @@
-// 空白新对话的欢迎页（DESIGN §5.29“欢迎页”）：进入 AI 助手后先看到它。
+// 空白新对话的欢迎页（重设计版，见设计稿 01）：
 //
-// 自上而下：56dp 人设头像（emoji，`secondaryContainer` 圆底）+ `headlineSmall`
-// w700 问候 + 一行灰字说明（智能体开着时提到能直接动手整理）；两列彩色
-// 建议卡（16 圆角，左上 32dp 领域色徽标按序轮换三种容器色，点按即发送）；
-// 回顾胶囊（回顾模块开启时：本周 / 本月 / 今年，“更多…”进回顾页）；最近
-// 3 段对话与“全部对话”（打开历史抽屉）。各块以 `ExpressiveEntrance` 依次
-// 淡入上移（时长递增，减少动画时直接显示）。
+// 自上而下左对齐编排：
+// - 日期与时段眉标（主色 13px w600）+ 28px w800 大标题 + 一行柔和副标题；
+// - “从这里开始”分区头 + 右侧“换一批”按钮，下方是一张 24 圆角组合卡片，
+//   内含 4 条建议行（36dp 领域色圆角徽标 + 15px 文本 + 右上斜箭头），点按即发；
+// - “回顾”横向胶囊条（`DesktopHorizontalScroll`：本周 / 上周 / 本月 / 今年 +
+//   更多范围…，回顾模块开启时显示）；
+// - “最近的对话”与“全部对话”（宽窗口历史栏常驻时不显示“全部对话”）。
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../app/theme/expressive_surfaces.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
+import '../../../widgets/desktop_horizontal_scroll.dart';
 import '../../../widgets/expressive_entrance.dart';
 import '../../models/ai_built_ins.dart';
 import '../../models/ai_recap_range.dart';
@@ -24,7 +30,7 @@ import '../../viewmodels/ai_labels.dart';
 import '../../widgets/ai_tint_badge.dart';
 import 'ai_chat_history_panel.dart';
 
-class AiChatWelcome extends ConsumerWidget {
+class AiChatWelcome extends ConsumerStatefulWidget {
   const AiChatWelcome({
     super.key,
     required this.persona,
@@ -51,65 +57,93 @@ class AiChatWelcome extends ConsumerWidget {
   final ValueChanged<AiRecapPreset?> onRecap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AiChatWelcome> createState() => _AiChatWelcomeState();
+}
+
+class _AiChatWelcomeState extends ConsumerState<AiChatWelcome> {
+  static const int _pageSize = 4;
+  int _promptPage = 0;
+
+  String _timeGreeting(AppLocalizations l10n, int hour) {
+    if (hour >= 5 && hour < 12) return l10n.homeWidgetGreetingMorning;
+    if (hour >= 12 && hour < 18) return l10n.homeWidgetGreetingAfternoon;
+    if (hour >= 18 && hour < 23) return l10n.homeWidgetGreetingEvening;
+    return l10n.homeWidgetGreetingNight;
+  }
+
+  List<(String, FaIconData, AiTint)> _allPrompts(
+    AppLocalizations l10n,
+  ) => <(String, FaIconData, AiTint)>[
+    (l10n.aiHubQuickMonth, FontAwesomeIcons.calendarDays, AiTint.primary),
+    (l10n.aiHubQuickWorry, FontAwesomeIcons.cloudRain, AiTint.secondary),
+    (l10n.aiChatQuickSleep, FontAwesomeIcons.moon, AiTint.tertiary),
+    (l10n.aiHubQuickHappy, FontAwesomeIcons.solidFaceSmile, AiTint.primary),
+    (l10n.aiHubQuickLastYear, FontAwesomeIcons.clockRotateLeft, AiTint.primary),
+    (l10n.aiChatQuickTodos, FontAwesomeIcons.listCheck, AiTint.secondary),
+    (l10n.aiHubQuickGrowth, FontAwesomeIcons.seedling, AiTint.tertiary),
+    (l10n.aiHubQuickHelp, FontAwesomeIcons.circleQuestion, AiTint.primary),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final now = DateTime.now();
+    final dateLabel = DateFormat.MMMEd(l10n.localeName).format(now);
+    final eyebrow = '$dateLabel · ${_timeGreeting(l10n, now.hour)}';
     final recent =
         ref.watch(aiConversationsProvider('')).value?.take(3).toList() ??
         const <AiConversationRow>[];
-    final prompts = <(String, FaIconData, AiTint)>[
-      (l10n.aiHubQuickMonth, FontAwesomeIcons.calendarDays, AiTint.primary),
-      (l10n.aiHubQuickWorry, FontAwesomeIcons.cloudRain, AiTint.secondary),
-      (
-        l10n.aiHubQuickLastYear,
-        FontAwesomeIcons.clockRotateLeft,
-        AiTint.tertiary,
-      ),
-      (l10n.aiHubQuickHappy, FontAwesomeIcons.solidFaceSmile, AiTint.primary),
-      (l10n.aiHubQuickGrowth, FontAwesomeIcons.seedling, AiTint.secondary),
-      (l10n.aiHubQuickHelp, FontAwesomeIcons.circleQuestion, AiTint.tertiary),
-    ];
-    final sectionStyle = theme.textTheme.titleSmall?.copyWith(
+    final pool = _allPrompts(l10n);
+    final totalPages = (pool.length / _pageSize).ceil();
+    final pageIndex = _promptPage % totalPages;
+    final start = pageIndex * _pageSize;
+    final visiblePrompts = pool.sublist(
+      start,
+      math.min(start + _pageSize, pool.length),
+    );
+    final sectionStyle = theme.textTheme.labelLarge?.copyWith(
+      fontSize: 13,
       fontWeight: FontWeight.w600,
       color: colors.onSurfaceVariant,
     );
+
     return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 16),
+      padding: const EdgeInsets.only(top: 16, bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           ExpressiveEntrance(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.secondaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: SizedBox.square(
-                    dimension: 56,
-                    child: Center(
-                      child: Text(
-                        persona.emoji,
-                        style: const TextStyle(fontSize: 28),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
                 Text(
-                  l10n.aiChatWelcomeTitle,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  eyebrow,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  agent ? l10n.aiChatWelcomeAgent : l10n.aiChatWelcomeRetrieval,
-                  textAlign: TextAlign.center,
+                  l10n.aiChatWelcomeTitle,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    height: 1.18,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.agent
+                      ? l10n.aiChatWelcomeAgent
+                      : l10n.aiChatWelcomeRetrieval,
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 14,
+                    height: 1.5,
                     color: colors.onSurfaceVariant,
                   ),
                 ),
@@ -119,32 +153,43 @@ class AiChatWelcome extends ConsumerWidget {
           const SizedBox(height: 24),
           ExpressiveEntrance(
             duration: ExpressiveMotion.standard,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 560 ? 3 : 2;
-                const gap = 10.0;
-                final width =
-                    (constraints.maxWidth - gap * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
                   children: <Widget>[
-                    for (final (text, icon, tint) in prompts)
-                      SizedBox(
-                        width: width,
-                        child: _PromptCard(
-                          text: text,
-                          icon: icon,
-                          tint: tint,
-                          onTap: () => onAsk(text),
+                    Expanded(
+                      child: Text(l10n.aiChatWelcomeStart, style: sectionStyle),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.primary,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        textStyle: theme.textTheme.labelLarge?.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
+                      onPressed: () => setState(() => _promptPage++),
+                      icon: const FaIcon(FontAwesomeIcons.shuffle, size: 11),
+                      label: Text(l10n.aiPromptsRefresh),
+                    ),
                   ],
-                );
-              },
+                ),
+                const SizedBox(height: 6),
+                _PromptGroupCard(
+                  pageIndex: pageIndex,
+                  prompts: visiblePrompts,
+                  onAsk: widget.onAsk,
+                ),
+              ],
             ),
           ),
-          if (recapOn) ...<Widget>[
+          if (widget.recapOn) ...<Widget>[
             const SizedBox(height: 24),
             ExpressiveEntrance(
               duration: ExpressiveMotion.long,
@@ -153,29 +198,43 @@ class AiChatWelcome extends ConsumerWidget {
                 children: <Widget>[
                   Text(l10n.aiChatWelcomeRecaps, style: sectionStyle),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: <Widget>[
-                      for (final preset in const <AiRecapPreset>[
-                        AiRecapPreset.thisWeek,
-                        AiRecapPreset.thisMonth,
-                        AiRecapPreset.thisYear,
-                      ])
-                        ActionChip(
-                          avatar: FaIcon(
-                            FontAwesomeIcons.wandMagicSparkles,
-                            size: 12,
-                            color: colors.primary,
+                  DesktopHorizontalScroll(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: <Widget>[
+                          for (final preset in const <AiRecapPreset>[
+                            AiRecapPreset.thisWeek,
+                            AiRecapPreset.lastWeek,
+                            AiRecapPreset.thisMonth,
+                            AiRecapPreset.thisYear,
+                          ]) ...<Widget>[
+                            _RecapPill(
+                              label: aiRecapPresetLabel(l10n, preset),
+                              highlight: preset == AiRecapPreset.thisWeek,
+                              onTap: () => widget.onRecap(preset),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.primary,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              textStyle: theme.textTheme.labelLarge?.copyWith(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            onPressed: () => widget.onRecap(null),
+                            child: Text(l10n.aiHubRecapMore),
                           ),
-                          label: Text(aiRecapPresetLabel(l10n, preset)),
-                          onPressed: () => onRecap(preset),
-                        ),
-                      ActionChip(
-                        label: Text(l10n.aiHubRecapMore),
-                        onPressed: () => onRecap(null),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -196,18 +255,28 @@ class AiChatWelcome extends ConsumerWidget {
                           style: sectionStyle,
                         ),
                       ),
-                      if (onShowAll case final showAll?)
+                      if (widget.onShowAll case final showAll?)
                         TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.primary,
+                            visualDensity: VisualDensity.compact,
+                            textStyle: theme.textTheme.labelLarge?.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           onPressed: showAll,
                           child: Text(l10n.aiChatWelcomeAllChats),
                         ),
                     ],
                   ),
+                  const SizedBox(height: 4),
                   for (final row in recent)
                     _RecentRow(
                       key: ValueKey<String>(row.conversationId),
                       row: row,
-                      onTap: () => onOpenConversation(row.conversationId),
+                      onTap: () =>
+                          widget.onOpenConversation(row.conversationId),
                     ),
                 ],
               ),
@@ -219,8 +288,68 @@ class AiChatWelcome extends ConsumerWidget {
   }
 }
 
-class _PromptCard extends StatelessWidget {
-  const _PromptCard({
+class _PromptGroupCard extends StatelessWidget {
+  const _PromptGroupCard({
+    required this.pageIndex,
+    required this.prompts,
+    required this.onAsk,
+  });
+
+  final int pageIndex;
+  final List<(String, FaIconData, AiTint)> prompts;
+  final ValueChanged<String> onAsk;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final glass = AppGlassField.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final fill =
+        glass?.fill ??
+        (isLight
+            ? ExpressiveSurfaces.cardColor(colors)
+            : colors.surfaceContainerLow);
+    final border =
+        glass?.border ??
+        BorderSide(
+          color: ExpressiveSurfaces.cardBorderColor(colors),
+          width: 0.8,
+        );
+    return Material(
+      color: fill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: border,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: AnimatedSwitcher(
+          duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
+          switchInCurve: ExpressiveMotion.effects,
+          switchOutCurve: ExpressiveMotion.exit,
+          child: Column(
+            key: ValueKey<int>(pageIndex),
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final (text, icon, tint) in prompts)
+                _PromptRow(
+                  text: text,
+                  icon: icon,
+                  tint: tint,
+                  onTap: () => onAsk(text),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PromptRow extends StatelessWidget {
+  const _PromptRow({
     required this.text,
     required this.icon,
     required this.tint,
@@ -236,35 +365,105 @@ class _PromptCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final glass = AppGlassField.of(context);
     return Material(
-      color: glass?.fill ?? colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side:
-            glass?.border ??
-            BorderSide(
-              color: colors.outlineVariant.withValues(alpha: 0.6),
-              width: 0.8,
-            ),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 104),
+          constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
               children: <Widget>[
-                AiTintBadge(icon: icon, tint: tint, size: 32),
-                const SizedBox(height: 10),
+                AiTintBadge(icon: icon, tint: tint, size: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Transform.rotate(
+                  angle: -math.pi / 4,
+                  child: FaIcon(
+                    FontAwesomeIcons.arrowRight,
+                    size: 12,
+                    color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecapPill extends StatelessWidget {
+  const _RecapPill({
+    required this.label,
+    required this.highlight,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool highlight;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final glass = AppGlassField.of(context);
+    final fill =
+        glass?.fill ??
+        (theme.brightness == Brightness.light
+            ? ExpressiveSurfaces.cardColor(colors)
+            : colors.surfaceContainerLow);
+    final border =
+        glass?.border ??
+        BorderSide(
+          color: ExpressiveSurfaces.cardBorderColor(colors),
+          width: 0.8,
+        );
+    return Material(
+      color: fill,
+      shape: StadiumBorder(side: border),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 36,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (highlight) ...<Widget>[
+                  FaIcon(
+                    FontAwesomeIcons.wandMagicSparkles,
+                    size: 12,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 Text(
-                  text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: colors.onSurface,
+                  ),
                 ),
               ],
             ),
@@ -286,37 +485,48 @@ class _RecentRow extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-        child: Row(
-          children: <Widget>[
-            FaIcon(
-              row.pinned
-                  ? FontAwesomeIcons.thumbtack
-                  : FontAwesomeIcons.comments,
-              size: 14,
-              color: colors.primary,
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                FaIcon(
+                  row.pinned
+                      ? FontAwesomeIcons.thumbtack
+                      : FontAwesomeIcons.comments,
+                  size: 14,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    row.title.trim().isEmpty ? l10n.aiChatUntitled : row.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  aiConversationTime(l10n, row.updatedAt),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 12.5,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                row.title.trim().isEmpty ? l10n.aiChatUntitled : row.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyLarge,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              aiConversationTime(l10n, row.updatedAt),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

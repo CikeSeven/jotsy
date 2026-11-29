@@ -37,7 +37,7 @@ class CloudBackupController with CloudBackupBusyRunner {
     final l10n = host.context.l10n;
     return runBusy(l10n.cloudBackupBusySave, () async {
       final service = await this.service();
-      await service.targets.saveTarget(target);
+      await service.saveTarget(target);
       if (notify) host.showSnack(l10n.cloudBackupConfigSaved);
     });
   }

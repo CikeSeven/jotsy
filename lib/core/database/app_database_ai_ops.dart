@@ -8,6 +8,17 @@ class AiConversationSnapshot {
   final List<AiMessageRow> messages;
 }
 
+/// 一段对话末尾若干条消息的窗口（超长对话按需向上分页）。
+class AiMessageWindow {
+  const AiMessageWindow({required this.messages, required this.hasMore});
+
+  /// 按时间新 → 旧排列（索引 0 为最新消息，直接喂给反向消息视口）。
+  final List<AiMessageRow> messages;
+
+  /// 数据库里是否还有更早的消息尚未加载。
+  final bool hasMore;
+}
+
 /// AI 记录（对话、消息、回应、回顾）的读写。
 ///
 /// 输入：对话页、预览页回应区、回顾页与设置页的读写；输出：drift watch
@@ -164,6 +175,62 @@ mixin _AppDatabaseAiOps on _$AppDatabase {
             (t) => OrderingTerm.asc(t.id),
           ]))
         .watch();
+  }
+
+  /// 某次对话最近 [limit] 条消息，按时间新 → 旧返回，附带是否还有更早记录。
+  ///
+  /// 走 `(conversation_id, created_at)` 联合索引从尾部倒扫，即使单段对话
+  /// 有数千条消息，首次打开也只需读取最近一屏窗口（`limit + 1` 行）。
+  Stream<AiMessageWindow> watchAiMessagesTail(
+    String conversationId, {
+    required int limit,
+  }) {
+    final safeLimit = limit < 1 ? 1 : limit;
+    return (select(aiMessages)
+          ..where((t) => t.conversationId.equals(conversationId))
+          ..orderBy(<OrderClauseGenerator<$AiMessagesTable>>[
+            (t) => OrderingTerm.desc(t.createdAt),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(safeLimit + 1))
+        .watch()
+        .map((rows) {
+          final hasMore = rows.length > safeLimit;
+          return AiMessageWindow(
+            messages: hasMore ? rows.sublist(0, safeLimit) : rows,
+            hasMore: hasMore,
+          );
+        });
+  }
+
+  /// 每段对话最近一条非空消息的简短摘要（单次查询，供历史抽屉展示两行预览，
+  /// 避免 N+1 查询或整表读取长正文）。
+  Stream<Map<String, String>> watchAiConversationSnippets() {
+    return customSelect(
+      '''
+SELECT conversation_id, SUBSTR(TRIM(content), 1, 140) AS snippet
+FROM (
+  SELECT conversation_id, content,
+    ROW_NUMBER() OVER (
+      PARTITION BY conversation_id
+      ORDER BY created_at DESC, id DESC
+    ) AS rn
+  FROM ai_messages
+  WHERE LENGTH(TRIM(content)) > 0
+)
+WHERE rn = 1
+''',
+      readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{aiMessages},
+    ).watch().map((rows) {
+      final result = <String, String>{};
+      for (final row in rows) {
+        final id = row.read<String>('conversation_id');
+        final raw = row.read<String>('snippet');
+        final compact = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+        if (compact.isNotEmpty) result[id] = compact;
+      }
+      return result;
+    });
   }
 
   Future<List<AiMessageRow>> getAiMessages(String conversationId) {

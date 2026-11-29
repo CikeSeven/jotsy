@@ -13,6 +13,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_long_image_fold.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/image_viewer_hero.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
 import 'package:node_diary/ui/widgets/width_layout_builder.dart';
@@ -69,12 +70,18 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
   /// 系统清理缓存导致分片缺失时至多重切一次，避免损坏文件死循环。
   int _tileRetryCount = 0;
 
+  /// 离屏长图捕获预布局阶段若该图尚未读出尺寸（例如预热提前超时），记录
+  /// 当时用于锁定整篇高度的默认占位盒尺寸；进入分带激活阶段后即使重新测出
+  /// 原图尺寸，也把画面严密限制在该盒内，防止中途撑高正文导致后续条带错位。
+  Size? _captureLockedPlaceholderSize;
+
   @override
   void didUpdateWidget(DiaryEmbeddedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
       _provider = resolveDiaryImageProvider(widget.source);
       _tileRetryCount = 0;
+      _captureLockedPlaceholderSize = null;
     }
   }
 
@@ -172,6 +179,8 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
             ? availableWidth
             : MediaQuery.sizeOf(context).width;
         final decodeWidth = _decodeWidth(context, columnWidth);
+        final capture = LongImageCaptureScope.maybeOf(context);
+        final capturing = capture != null;
         return DiaryMediaViewportGate(
           builder: (BuildContext context, bool active) =>
               LongImageSourceBuilder(
@@ -180,20 +189,61 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                 enabled: active,
                 builder: (BuildContext context, LongImageSnapshot snapshot) {
                   final size = snapshot.size;
-                  if (!active) {
+                  // 预布局阶段（band == null）记录是否按未解析占位盒锁定了高度；
+                  // 若在预布局内已完成解析（所有被钉住的预热图片均首帧命中），则
+                  // 清除锁定标记并按真实尺寸渲染。
+                  if (capture != null && capture.band == null) {
+                    _captureLockedPlaceholderSize = snapshot.sizeResolved
+                        ? null
+                        : _defaultPlaceholderSize(columnWidth);
+                  }
+                  // 离屏长图捕获中：若尺寸已探测但无法获知（损坏/缺失文件或
+                  // 网络图），在预布局阶段即挂载真实组件以锁定高度（如占位错误
+                  // 卡），避免分带激活时高度跳变导致后续内容错位。
+                  final forcePlainForCapture =
+                      capturing && snapshot.sizeResolved && size == null;
+                  final lockedPlaceholder =
+                      capture != null && capture.band != null
+                      ? _captureLockedPlaceholderSize
+                      : null;
+                  if (!active && !forcePlainForCapture) {
                     return _buildPlaceholder(
                       context,
-                      _reservedSize(
-                        size: size,
-                        isLong: snapshot.isLong,
-                        columnWidth: columnWidth,
-                      ),
+                      lockedPlaceholder ??
+                          _reservedSize(
+                            size: size,
+                            isLong: snapshot.isLong,
+                            columnWidth: columnWidth,
+                          ),
                     );
                   }
                   if (!snapshot.sizeResolved) {
                     return _buildPlaceholder(
                       context,
-                      _defaultPlaceholderSize(columnWidth),
+                      lockedPlaceholder ?? _defaultPlaceholderSize(columnWidth),
+                    );
+                  }
+                  // 极端回退：若该图在预布局时因预热超时未拿到尺寸而锁定了占位盒，
+                  // 分带激活与失活时均把尺寸严格锁在已锁定盒内，绝不中途推高正文。
+                  if (lockedPlaceholder != null) {
+                    final fitted = size == null
+                        ? lockedPlaceholder
+                        : _fittedImageSize(
+                            size,
+                            maxWidth: lockedPlaceholder.width,
+                            maxHeight: lockedPlaceholder.height,
+                          );
+                    return SizedBox(
+                      width: lockedPlaceholder.width,
+                      height: lockedPlaceholder.height,
+                      child: Center(
+                        child: _buildPlain(
+                          context,
+                          decodeWidth,
+                          fitted,
+                          capturing: capturing,
+                        ),
+                      ),
                     );
                   }
                   if (size != null &&
@@ -229,7 +279,12 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                           ),
                           maxHeight: widget.bounds.maxHeight,
                         );
-                  return _buildPlain(context, decodeWidth, displaySize);
+                  return _buildPlain(
+                    context,
+                    decodeWidth,
+                    displaySize,
+                    capturing: capturing,
+                  );
                 },
               ),
         );
@@ -255,7 +310,12 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     );
   }
 
-  Widget _buildPlain(BuildContext context, int decodeWidth, Size? displaySize) {
+  Widget _buildPlain(
+    BuildContext context,
+    int decodeWidth,
+    Size? displaySize, {
+    required bool capturing,
+  }) {
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(AppRadii.input);
     return ConstrainedBox(
@@ -263,7 +323,13 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
       child: ImageViewerHeroSource(
         tag: widget.heroTag,
         borderRadius: BorderRadius.circular(AppRadii.input),
-        child: _buildImage(colors, radius, decodeWidth, displaySize),
+        child: _buildImage(
+          colors,
+          radius,
+          decodeWidth,
+          displaySize,
+          capturing: capturing,
+        ),
       ),
     );
   }
@@ -272,8 +338,9 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     ColorScheme colors,
     BorderRadius radius,
     int decodeWidth,
-    Size? displaySize,
-  ) {
+    Size? displaySize, {
+    required bool capturing,
+  }) {
     return Image(
       image: boundedImageProvider(_provider, width: decodeWidth),
       // 已测出原图尺寸时直接给 Image 指定贴合原比例的宽高：像素解码完成前
@@ -305,8 +372,25 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
           wasSynchronouslyLoaded,
         );
       },
-      errorBuilder: (context, error, stackTrace) =>
-          DiaryImageFallback(source: widget.source),
+      errorBuilder: (context, error, stackTrace) {
+        final fallback = DiaryImageFallback(source: widget.source);
+        // 离屏长图捕获中：若预布局已按 displaySize 锁定高度，但分带像素解码
+        // 失败（例如文件头可读、像素数据截断），将错误占位固定在 displaySize
+        // 盒子内居中展示，绝不中途缩短文档高度导致后续条带错位。
+        if (capturing && displaySize != null) {
+          return SizedBox(
+            width: displaySize.width,
+            height: displaySize.height,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(width: displaySize.width, child: fallback),
+              ),
+            ),
+          );
+        }
+        return fallback;
+      },
     );
   }
 

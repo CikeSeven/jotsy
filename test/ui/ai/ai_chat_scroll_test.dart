@@ -8,6 +8,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
 import 'package:node_diary/ui/ai/sections/chat/ai_scroll_to_bottom_button.dart';
 import 'package:node_diary/ui/ai/widgets/ai_chat_scroll_controller.dart';
+import 'package:node_diary/ui/ai/widgets/ai_chat_viewport.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 
 import '../../support/diary_drafts_harness.dart';
@@ -277,7 +278,7 @@ void main() {
           // 第一个是列表自己的（回答里的代码块等也有横向滚动）。
           find
               .descendant(
-                of: find.byType(ListView),
+                of: find.byType(AiChatScrollView),
                 matching: find.byType(Scrollable),
               )
               .first,
@@ -293,13 +294,14 @@ void main() {
 
       final position = listPosition(tester);
       expect(position.maxScrollExtent, greaterThan(0));
-      expect(position.pixels, position.maxScrollExtent);
+      // 反向顶对齐视口的底部（最新消息）在 minScrollExtent（0）。
+      expect(position.pixels, position.minScrollExtent);
 
       tester.view.viewInsets = const FakeViewPadding(bottom: 400);
       addTearDown(tester.view.resetViewInsets);
       await settleMany(h);
 
-      expect(position.pixels, position.maxScrollExtent);
+      expect(position.pixels, position.minScrollExtent);
       expect(tester.getRect(find.byType(TextField)).bottom, lessThan(1000));
       await h.unmount();
     });

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:node_diary/core/services/long_image_isolate_slicer.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_tile_cache.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_tile_window.dart';
@@ -486,6 +487,76 @@ void main() {
 
         // TickerMode 关闭：立刻卸载全部活跃分片。
         ticker.value = false;
+        await tester.pump();
+        expect(find.byType(Image), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'LongImageTiledViewport follows LongImageCaptureScope bands without pre-decoding all tiles',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 3200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final tiles = _syntheticTiles(count: 10, width: 400, tileHeight: 300);
+        final capture = LongImageCaptureController();
+        addTearDown(capture.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: RepaintBoundary(
+                key: capture.boundaryKey,
+                child: LongImageCaptureScope(
+                  controller: capture,
+                  child: SizedBox(
+                    width: 400,
+                    height: 3000,
+                    child: LongImageTiledViewport(
+                      tiles: tiles,
+                      decodeWidth: 400,
+                      providerOf: (path) => FileImage(File(path)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 预布局阶段（band == null）绝不挂载任何分片。
+        expect(find.byType(Image), findsNothing);
+
+        // 切到顶部条带 0..500：仅挂载顶部相交分片（不含末尾 tile_9）。
+        capture.setBand(const LongImageCaptureBand(top: 0, bottom: 500));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey<String>('/virtual/tile_0.webp')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('/virtual/tile_9.webp')),
+          findsNothing,
+        );
+
+        // 切到底部条带 2600..3000：卸载 tile_0、仅挂载底部相交分片。
+        capture.setBand(const LongImageCaptureBand(top: 2600, bottom: 3000));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey<String>('/virtual/tile_0.webp')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('/virtual/tile_9.webp')),
+          findsOneWidget,
+        );
+
+        // 回到预布局/无带态：全部分片卸载。
+        capture.setBand(null);
         await tester.pump();
         expect(find.byType(Image), findsNothing);
       },

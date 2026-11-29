@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:node_diary/core/services/long_image_tile_service.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_tile_window.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_tiles_view.dart';
 
@@ -47,6 +48,7 @@ class _LongImageTiledViewportState extends State<LongImageTiledViewport> {
   ScrollPosition? _position;
   ValueListenable<bool>? _scrolling;
   Listenable? _layoutChanges;
+  LongImageCaptureController? _capture;
   bool _tickerEnabled = true;
   bool _scheduled = false;
 
@@ -66,29 +68,49 @@ class _LongImageTiledViewportState extends State<LongImageTiledViewport> {
     final tickerChanged = tickerEnabled != _tickerEnabled;
     _tickerEnabled = tickerEnabled;
 
-    final scrollable = _findVerticalScrollable(context);
-    if (!identical(scrollable, _scrollable)) {
-      _detachScroll();
-      _scrollable = scrollable;
-      _position = scrollable?.position;
-      _position?.addListener(_onScroll);
-      _scrolling = _position?.isScrollingNotifier;
-      _scrolling?.addListener(_onScrollingChanged);
-      _resetMotion();
-      _range = scrollable == null ? _allTilesRange() : LongImageTileRange.empty;
+    final capture = LongImageCaptureScope.maybeOf(context);
+    if (!identical(capture, _capture)) {
+      _capture?.bandListenable.removeListener(_onCaptureBandChanged);
+      _capture = capture;
+      _capture?.bandListenable.addListener(_onCaptureBandChanged);
+      if (capture != null) {
+        _detachScroll();
+        _scrollable = null;
+        _layoutChanges?.removeListener(_scheduleUpdate);
+        _layoutChanges = null;
+        _resetMotion();
+        _range = LongImageTileRange.empty;
+      }
     }
 
-    final layoutChanges = DiaryMediaViewportScope.maybeOf(context);
-    if (!identical(layoutChanges, _layoutChanges)) {
-      _layoutChanges?.removeListener(_scheduleUpdate);
-      _layoutChanges = layoutChanges;
-      _layoutChanges?.addListener(_scheduleUpdate);
+    if (capture == null) {
+      final scrollable = _findVerticalScrollable(context);
+      if (!identical(scrollable, _scrollable)) {
+        _detachScroll();
+        _scrollable = scrollable;
+        _position = scrollable?.position;
+        _position?.addListener(_onScroll);
+        _scrolling = _position?.isScrollingNotifier;
+        _scrolling?.addListener(_onScrollingChanged);
+        _resetMotion();
+        _range = scrollable == null
+            ? _allTilesRange()
+            : LongImageTileRange.empty;
+      }
+
+      final layoutChanges = DiaryMediaViewportScope.maybeOf(context);
+      if (!identical(layoutChanges, _layoutChanges)) {
+        _layoutChanges?.removeListener(_scheduleUpdate);
+        _layoutChanges = layoutChanges;
+        _layoutChanges?.addListener(_scheduleUpdate);
+      }
+
+      if (!_tickerEnabled && _scrollable != null) {
+        _range = LongImageTileRange.empty;
+      }
     }
 
-    if (!_tickerEnabled && _scrollable != null) {
-      _range = LongImageTileRange.empty;
-    }
-    if (tickerChanged || _scrollable != null) {
+    if (capture != null || tickerChanged || _scrollable != null) {
       _scheduleUpdate();
     }
   }
@@ -97,7 +119,7 @@ class _LongImageTiledViewportState extends State<LongImageTiledViewport> {
   void didUpdateWidget(LongImageTiledViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.tiles, widget.tiles)) {
-      _range = _scrollable == null
+      _range = _capture == null && _scrollable == null
           ? _allTilesRange()
           : LongImageTileRange.empty;
       _scheduleUpdate();
@@ -106,6 +128,7 @@ class _LongImageTiledViewportState extends State<LongImageTiledViewport> {
 
   @override
   void dispose() {
+    _capture?.bandListenable.removeListener(_onCaptureBandChanged);
     _detachScroll();
     _layoutChanges?.removeListener(_scheduleUpdate);
     super.dispose();
@@ -173,6 +196,18 @@ class _LongImageTiledViewportState extends State<LongImageTiledViewport> {
     }
   }
 
+  void _onCaptureBandChanged() {
+    if (!mounted) {
+      return;
+    }
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      _update();
+    } else {
+      _scheduleUpdate();
+    }
+  }
+
   void _scheduleUpdate() {
     if (_scheduled || !mounted) {
       return;
@@ -187,6 +222,39 @@ class _LongImageTiledViewportState extends State<LongImageTiledViewport> {
   }
 
   void _update() {
+    final capture = _capture;
+    if (capture != null) {
+      final band = capture.band;
+      if (band == null) {
+        _applyRange(LongImageTileRange.empty);
+        return;
+      }
+      final box = context.findRenderObject();
+      final root = capture.rootRenderBox;
+      if (box is! RenderBox ||
+          root == null ||
+          !box.attached ||
+          !box.hasSize ||
+          box.size.height <= 0) {
+        return;
+      }
+      final top = box.localToGlobal(Offset.zero, ancestor: root).dy;
+      final height = box.size.height;
+      final rawStart = (band.activeTop - top) / height;
+      final rawEnd = (band.activeBottom - top) / height;
+      if (rawEnd < 0 || rawStart > 1) {
+        _applyRange(LongImageTileRange.empty);
+        return;
+      }
+      _applyRange(
+        longImageTilesInNormalizedRange(
+          widget.tiles,
+          rawStart.clamp(0.0, 1.0),
+          rawEnd.clamp(0.0, 1.0),
+        ),
+      );
+      return;
+    }
     if (_scrollable == null) {
       _applyRange(_allTilesRange());
       return;

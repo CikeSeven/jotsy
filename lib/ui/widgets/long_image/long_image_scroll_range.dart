@@ -3,6 +3,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
 
+import 'long_image_capture_scope.dart';
+
 /// 算出自身落在最近的真实竖向滚动视口里（上下各多算 [marginViewports] 个视口高）
 /// 的那一段，按占自身高度的比例（0 为顶、1 为底）交给 [builder]。
 ///
@@ -40,6 +42,7 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
   ScrollPosition? _position;
   ValueListenable<bool>? _scrolling;
   Listenable? _layoutChanges;
+  LongImageCaptureController? _capture;
   bool _tickerEnabled = true;
   bool _scheduled = false;
   double _start = 0;
@@ -51,29 +54,45 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _tickerEnabled = TickerMode.valuesOf(context).enabled;
-    final scrollable = _findVerticalScrollable(context);
-    if (!identical(scrollable, _scrollable)) {
-      _detachScroll();
-      _scrollable = scrollable;
-      _position = scrollable?.position;
-      _position?.addListener(_onScroll);
-      _scrolling = _position?.isScrollingNotifier;
-      _scrolling?.addListener(_onScrollingChanged);
-      _lastCheckedPixels = double.nan;
-      // 在滚动容器里：位置算出来之前只放顶部那一段，免得首帧把整张的分片
-      // 都发去解码；没有滚动容器时全部构建。
-      _start = 0;
-      _end = scrollable == null ? 1 : 0;
+    final capture = LongImageCaptureScope.maybeOf(context);
+    if (!identical(capture, _capture)) {
+      _capture?.bandListenable.removeListener(_onCaptureBandChanged);
+      _capture = capture;
+      _capture?.bandListenable.addListener(_onCaptureBandChanged);
+      if (capture != null) {
+        _detachScroll();
+        _scrollable = null;
+        _layoutChanges?.removeListener(_scheduleUpdate);
+        _layoutChanges = null;
+        _start = _emptyStart;
+        _end = _emptyEnd;
+      }
     }
-    final layoutChanges = DiaryMediaViewportScope.maybeOf(context);
-    if (!identical(layoutChanges, _layoutChanges)) {
-      _layoutChanges?.removeListener(_scheduleUpdate);
-      _layoutChanges = layoutChanges;
-      _layoutChanges?.addListener(_scheduleUpdate);
-    }
-    if (!_tickerEnabled && _scrollable != null) {
-      _start = _emptyStart;
-      _end = _emptyEnd;
+    if (capture == null) {
+      final scrollable = _findVerticalScrollable(context);
+      if (!identical(scrollable, _scrollable)) {
+        _detachScroll();
+        _scrollable = scrollable;
+        _position = scrollable?.position;
+        _position?.addListener(_onScroll);
+        _scrolling = _position?.isScrollingNotifier;
+        _scrolling?.addListener(_onScrollingChanged);
+        _lastCheckedPixels = double.nan;
+        // 在滚动容器里：位置算出来之前只放顶部那一段，免得首帧把整张的分片
+        // 都发去解码；没有滚动容器时全部构建。
+        _start = 0;
+        _end = scrollable == null ? 1 : 0;
+      }
+      final layoutChanges = DiaryMediaViewportScope.maybeOf(context);
+      if (!identical(layoutChanges, _layoutChanges)) {
+        _layoutChanges?.removeListener(_scheduleUpdate);
+        _layoutChanges = layoutChanges;
+        _layoutChanges?.addListener(_scheduleUpdate);
+      }
+      if (!_tickerEnabled && _scrollable != null) {
+        _start = _emptyStart;
+        _end = _emptyEnd;
+      }
     }
     _scheduleUpdate();
   }
@@ -88,6 +107,7 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
 
   @override
   void dispose() {
+    _capture?.bandListenable.removeListener(_onCaptureBandChanged);
     _detachScroll();
     _layoutChanges?.removeListener(_scheduleUpdate);
     super.dispose();
@@ -117,6 +137,18 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
     }
   }
 
+  void _onCaptureBandChanged() {
+    if (!mounted) {
+      return;
+    }
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      _update();
+    } else {
+      _scheduleUpdate();
+    }
+  }
+
   /// 滚动通知可能发生在布局中途，统一推到帧后计算再 setState。
   void _scheduleUpdate() {
     if (_scheduled) {
@@ -132,6 +164,33 @@ class _LongImageScrollRangeState extends State<LongImageScrollRange> {
   }
 
   void _update() {
+    final capture = _capture;
+    if (capture != null) {
+      final band = capture.band;
+      if (band == null) {
+        _applyRange(_emptyStart, _emptyEnd);
+        return;
+      }
+      final box = context.findRenderObject();
+      final root = capture.rootRenderBox;
+      if (box is! RenderBox ||
+          root == null ||
+          !box.attached ||
+          !box.hasSize ||
+          box.size.height <= 0) {
+        return;
+      }
+      final top = box.localToGlobal(Offset.zero, ancestor: root).dy;
+      final height = box.size.height;
+      final rawStart = (band.activeTop - top) / height;
+      final rawEnd = (band.activeBottom - top) / height;
+      if (rawEnd < 0 || rawStart > 1) {
+        _applyRange(_emptyStart, _emptyEnd);
+        return;
+      }
+      _applyRange(rawStart.clamp(0.0, 1.0), rawEnd.clamp(0.0, 1.0));
+      return;
+    }
     if (!_tickerEnabled && _scrollable != null) {
       _applyRange(_emptyStart, _emptyEnd);
       return;

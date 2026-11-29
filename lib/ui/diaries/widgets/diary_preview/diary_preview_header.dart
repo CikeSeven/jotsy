@@ -5,19 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../widgets/image_viewer_hero.dart';
-import '../../../widgets/long_image/long_image_cover_alignment.dart';
-import '../../../widgets/long_image/long_image_policy.dart';
 import '../../models/diary_preview_style/diary_preview_style.dart';
 import '../../viewmodels/diary_preview_resolved_style.dart';
 import '../../viewmodels/diary_text_appearance.dart';
-import '../diary_image_source.dart';
+import '../diary_media_viewport_gate.dart';
 import '../diary_pangu_text.dart';
 import '../publish_diary_cover_sliver.dart';
 import 'diary_preview_surface.dart';
 
 /// 预览页头图（sliver）：通栏或内嵌的 [PublishDiaryCoverSliver]，是列表封面
-/// 共享元素的落点。分享长图期间换成固定高度的静态头图，避免折叠动画在长图
-/// 拼接处留下拖影。
+/// 共享元素的落点。分享长图期间换成固定高度的 [DiaryPreviewStaticCover]，复用
+/// 与在线预览完全一致的 [PublishDiaryCoverFrame]，保证比例、边距、圆角与裁切
+/// 逐像素一致。
 class DiaryPreviewCover extends StatelessWidget {
   const DiaryPreviewCover({
     super.key,
@@ -27,6 +26,7 @@ class DiaryPreviewCover extends StatelessWidget {
     required this.staticCover,
     required this.onTap,
     this.placeholder,
+    this.staticBackground,
   });
 
   /// 共享元素标签（列表封面飞入的落点、点按进看图页的起点）。
@@ -39,34 +39,24 @@ class DiaryPreviewCover extends StatelessWidget {
   final ui.Image? placeholder;
   final ValueChanged<ImageViewerHero?> onTap;
 
+  /// 静态头图框底色（长图导出时传入长图底色；null 时取 [resolved.background]）。
+  final Color? staticBackground;
+
   @override
   Widget build(BuildContext context) {
+    if (staticCover) {
+      return SliverToBoxAdapter(
+        child: DiaryPreviewStaticCover(
+          source: source,
+          resolved: resolved,
+          background: staticBackground,
+        ),
+      );
+    }
     if (resolved.coverInColumn) {
       return _buildInColumn(context);
     }
     final geometry = diaryPreviewCoverGeometry(resolved, 0);
-    if (staticCover) {
-      Widget image = SizedBox(
-        width: double.infinity,
-        height: resolved.coverHeight,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: resolved.background),
-          child: _StaticCoverImage(
-            source: source,
-            height: resolved.coverHeight,
-            fill: geometry.fill,
-          ),
-        ),
-      );
-      // 内嵌模式（通栏时留边为零；内嵌的上边距总有 4，圆角可能为 0）。
-      if (geometry.padding != EdgeInsets.zero) {
-        image = Padding(
-          padding: geometry.padding,
-          child: ClipRRect(borderRadius: geometry.radius, child: image),
-        );
-      }
-      return SliverToBoxAdapter(child: image);
-    }
     return PublishDiaryCoverSliver(
       cover: source,
       maxExtentHeight: geometry.extent,
@@ -93,29 +83,6 @@ class DiaryPreviewCover extends StatelessWidget {
           resolved,
           constraints.crossAxisExtent,
         );
-        final height = resolved.coverHeight;
-        if (staticCover) {
-          return SliverToBoxAdapter(
-            child: Padding(
-              padding: geometry.padding,
-              child: ClipRRect(
-                borderRadius: geometry.radius,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: height,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(color: resolved.background),
-                    child: _StaticCoverImage(
-                      source: source,
-                      height: height,
-                      fill: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
         return PublishDiaryCoverSliver(
           cover: source,
           maxExtentHeight: geometry.extent,
@@ -129,6 +96,58 @@ class DiaryPreviewCover extends StatelessWidget {
           collapseEffect: resolved.style.cover.fadeOnScroll,
         );
       },
+    );
+  }
+}
+
+/// 分享长图用的静态头图（普通 Box 版本）：直接复用 [PublishDiaryCoverFrame]，
+/// 与在线预览展开态在几何、圆角、铺满 / 完整模式及长图顶部对齐解码上逐像素一致。
+/// 外层固定为 `geometry.extent` 高度，并经 [DiaryMediaViewportGate] 门控，长图
+/// 渲染后半段时自动释放封面纹理。
+class DiaryPreviewStaticCover extends StatelessWidget {
+  const DiaryPreviewStaticCover({
+    super.key,
+    required this.source,
+    required this.resolved,
+    this.background,
+  });
+
+  final String source;
+  final DiaryPreviewResolvedStyle resolved;
+  final Color? background;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = background ?? resolved.background;
+    Widget buildForWidth(double width) {
+      final geometry = diaryPreviewCoverGeometry(resolved, width);
+      return SizedBox(
+        width: double.infinity,
+        height: geometry.extent,
+        child: DiaryMediaViewportGate(
+          builder: (BuildContext context, bool active) {
+            if (!active) {
+              return ColoredBox(color: bg);
+            }
+            return PublishDiaryCoverFrame(
+              cover: source,
+              decodeHeight: geometry.extent,
+              padding: geometry.padding,
+              borderRadius: geometry.radius,
+              background: bg,
+              fillFrame: geometry.fill,
+            );
+          },
+        ),
+      );
+    }
+
+    if (!resolved.coverInColumn) {
+      return buildForWidth(0);
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          buildForWidth(constraints.maxWidth),
     );
   }
 }
@@ -172,43 +191,6 @@ diaryPreviewCoverGeometry(DiaryPreviewResolvedStyle resolved, double width) {
   );
 }
 
-/// 分享长图用的静态头图：不淡入（截图不等解码，淡入中途会截到半透明）。
-class _StaticCoverImage extends StatelessWidget {
-  const _StaticCoverImage({
-    required this.source,
-    required this.height,
-    required this.fill,
-  });
-
-  final String source;
-  final double height;
-  final bool fill;
-
-  @override
-  Widget build(BuildContext context) {
-    // 按头图框高度与设备像素比换算解码上限，避免把原图整张解码进内存
-    // （多图日记内存峰值会明显升高）。
-    // 长图与在线头图一样顶部对齐，长图截到的画面与屏幕上一致。
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final provider = boundedImageProvider(
-      diaryImageProvider(source),
-      height: (height * dpr).round(),
-    );
-    return LongImageCoverAlignment(
-      image: provider,
-      builder: (BuildContext context, AlignmentGeometry alignment) => Image(
-        image: provider,
-        fit: fill ? BoxFit.cover : BoxFit.contain,
-        alignment: alignment,
-        width: fill ? double.infinity : null,
-        height: fill ? double.infinity : null,
-        filterQuality: FilterQuality.low,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
 /// 预览页标题（sliver）：以 headlineSmall 为基准按样式缩放字号、设字重、
 /// 对齐与颜色；字体跟随正文字体设置（[DiaryTextAppearance.titleStyle]）。
 class DiaryPreviewTitle extends StatelessWidget {
@@ -230,12 +212,35 @@ class DiaryPreviewTitle extends StatelessWidget {
     return DiaryPreviewSection(
       resolved: resolved,
       top: topPadding,
-      child: DiaryPanguText(
-        title,
-        panguSpacing: appearance.typography.panguSpacing,
-        textAlign: diaryPreviewTitleAlign(resolved.style.title),
-        style: diaryPreviewTitleTextStyle(context, resolved, appearance),
+      child: DiaryPreviewTitleBox(
+        title: title,
+        appearance: appearance,
+        resolved: resolved,
       ),
+    );
+  }
+}
+
+/// 预览页标题本体（不含列宽与边距），滚动预览与离屏长图共用。
+class DiaryPreviewTitleBox extends StatelessWidget {
+  const DiaryPreviewTitleBox({
+    super.key,
+    required this.title,
+    required this.appearance,
+    required this.resolved,
+  });
+
+  final String title;
+  final DiaryTextAppearance appearance;
+  final DiaryPreviewResolvedStyle resolved;
+
+  @override
+  Widget build(BuildContext context) {
+    return DiaryPanguText(
+      title,
+      panguSpacing: appearance.typography.panguSpacing,
+      textAlign: diaryPreviewTitleAlign(resolved.style.title),
+      style: diaryPreviewTitleTextStyle(context, resolved, appearance),
     );
   }
 }

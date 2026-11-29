@@ -25,7 +25,10 @@ class ReleaseNotesView extends StatefulWidget {
     this.onOpenLink,
     this.bodyStyle,
     this.onCitation,
+    this.activeCitationRef,
     this.streaming = false,
+    this.preParsedBlocks,
+    this.trailingSpan,
   });
 
   final String markdown;
@@ -39,10 +42,20 @@ class ReleaseNotesView extends StatefulWidget {
   /// （`D3`）。AI 对话与回顾用它跳到被引用的日记；更新说明不传。
   final ValueChanged<String>? onCitation;
 
+  /// 当前正在内联预览的引用编号（如 `D1`）：对应的小胶囊以主色实底高亮。
+  final String? activeCitationRef;
+
   /// 内容正在流式变长（AI 回答生成中）：增量解析；之后新出现的块淡入上移
   /// （组件建立时已经有的块不动，滚出屏幕再回来不会整段重播）；还在变长的
   /// 代码块先不高亮，定稿后再上色。
   final bool streaming;
+
+  /// 调用方已缓存好的解析结果（如 `AiParsedMessageCache`）：非流式时直接
+  /// 复用，滚动重入视口时零解析开销。
+  final List<ReleaseNoteBlock>? preParsedBlocks;
+
+  /// 附在最后一块正文末尾的内联元素（如流式回答末尾的圆角条光标）。
+  final InlineSpan? trailingSpan;
 
   @override
   State<ReleaseNotesView> createState() => _ReleaseNotesViewState();
@@ -80,14 +93,22 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
       _parser = null;
       _built.clear();
       _parse();
+    } else if (!widget.streaming &&
+        !identical(oldWidget.preParsedBlocks, widget.preParsedBlocks)) {
+      _parse();
     } else if (oldWidget.markdown != widget.markdown) {
       _parse();
     }
-    // 记住的组件里带着当时的字样，以及引用画不画成胶囊、链接能不能点。
+    // 记住的组件里带着当时的字样、高亮引用，以及引用画不画成胶囊、链接能不能点。
     if (oldWidget.bodyStyle != widget.bodyStyle ||
+        oldWidget.activeCitationRef != widget.activeCitationRef ||
         (oldWidget.onCitation == null) != (widget.onCitation == null) ||
         (oldWidget.onOpenLink == null) != (widget.onOpenLink == null)) {
       _built.clear();
+    }
+    if ((oldWidget.trailingSpan == null) != (widget.trailingSpan == null) &&
+        _blocks.isNotEmpty) {
+      _built.remove(_blocks.length - 1);
     }
   }
 
@@ -109,7 +130,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
   void _parse() {
     if (!widget.streaming) {
       _built.clear();
-      _blocks = parseReleaseNotes(widget.markdown);
+      _blocks = widget.preParsedBlocks ?? parseReleaseNotes(widget.markdown);
       _stableCount = _blocks.length;
       return;
     }
@@ -129,28 +150,63 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
           color: theme.colorScheme.onSurface,
           height: 1.55,
         );
+    final lastIndex = _blocks.length - 1;
+    final trailing = widget.trailingSpan;
+    final lastCanInlineTrailing =
+        trailing != null &&
+        lastIndex >= 0 &&
+        switch (_blocks[lastIndex].kind) {
+          ReleaseNoteBlockKind.paragraph ||
+          ReleaseNoteBlockKind.heading ||
+          ReleaseNoteBlockKind.listItem ||
+          ReleaseNoteBlockKind.quote => true,
+          _ => false,
+        };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         for (var i = 0; i < _blocks.length; i++)
-          if (i < _stableCount)
+          if (i < _stableCount && !(lastCanInlineTrailing && i == lastIndex))
             _built.putIfAbsent(i, () => _item(context, i, body))
           else
-            _item(context, i, body),
+            _item(
+              context,
+              i,
+              body,
+              trailing: lastCanInlineTrailing && i == lastIndex
+                  ? trailing
+                  : null,
+            ),
+        if (trailing != null && !lastCanInlineTrailing)
+          Padding(
+            padding: EdgeInsets.only(top: _blocks.isEmpty ? 0 : 6),
+            child: Text.rich(TextSpan(style: body, children: [trailing])),
+          ),
       ],
     );
   }
 
   /// 第 [index] 块连同它前面的间距；流式时新出现的块外面套一层入场动画
   /// （同一位置始终是同一种外壳，块从“末尾”转为“定稿”时动画状态不丢）。
-  Widget _item(BuildContext context, int index, TextStyle? body) {
+  Widget _item(
+    BuildContext context,
+    int index,
+    TextStyle? body, {
+    InlineSpan? trailing,
+  }) {
     final block = _blocks[index];
     final item = Padding(
       padding: EdgeInsets.only(
         top: _gapBefore(block, index == 0 ? null : _blocks[index - 1]),
       ),
-      child: _buildBlock(context, block, body, settled: index < _stableCount),
+      child: _buildBlock(
+        context,
+        block,
+        body,
+        settled: index < _stableCount,
+        trailing: trailing,
+      ),
     );
     if (!widget.streaming || index < _initialCount) return item;
     return ExpressiveEntrance(duration: ExpressiveMotion.fast, child: item);
@@ -176,6 +232,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
     ReleaseNoteBlock block,
     TextStyle? body, {
     required bool settled,
+    InlineSpan? trailing,
   }) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
@@ -190,10 +247,10 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
                 );
         return Semantics(
           header: true,
-          child: Text.rich(_spans(block.spans, style)),
+          child: Text.rich(_spans(block.spans, style, trailing: trailing)),
         );
       case ReleaseNoteBlockKind.paragraph:
-        return Text.rich(_spans(block.spans, body));
+        return Text.rich(_spans(block.spans, body, trailing: trailing));
       case ReleaseNoteBlockKind.listItem:
         final marker = block.marker;
         return Padding(
@@ -235,7 +292,9 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
                         ),
                       ),
               ),
-              Expanded(child: Text.rich(_spans(block.spans, body))),
+              Expanded(
+                child: Text.rich(_spans(block.spans, body, trailing: trailing)),
+              ),
             ],
           ),
         );
@@ -251,6 +310,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
             _spans(
               block.spans,
               body?.copyWith(color: colorScheme.onSurfaceVariant),
+              trailing: trailing,
             ),
           ),
         );
@@ -285,7 +345,11 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
     }
   }
 
-  TextSpan _spans(List<ReleaseNoteSpan> spans, TextStyle? base) {
+  TextSpan _spans(
+    List<ReleaseNoteSpan> spans,
+    TextStyle? base, {
+    InlineSpan? trailing,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
     return TextSpan(
       style: base,
@@ -319,6 +383,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
                     : null,
               ),
             ),
+        ?trailing,
       ],
     );
   }
@@ -336,27 +401,44 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
         spans.add(TextSpan(text: text.substring(index, match.start)));
       }
       final ref = match.group(1)!;
+      final active = widget.activeCitationRef == ref;
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Material(
-              color: colors.primaryContainer,
-              shape: const StadiumBorder(),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: () => widget.onCitation?.call(ref),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1,
-                  ),
-                  child: Text(
-                    ref.substring(1),
-                    style: textTheme.labelSmall?.copyWith(
-                      color: colors.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
+            child: DecoratedBox(
+              decoration: active
+                  ? ShapeDecoration(
+                      shape: const StadiumBorder(),
+                      shadows: <BoxShadow>[
+                        BoxShadow(
+                          color: colors.primary.withValues(alpha: 0.28),
+                          blurRadius: 0,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    )
+                  : const BoxDecoration(),
+              child: Material(
+                color: active ? colors.primary : colors.primaryContainer,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => widget.onCitation?.call(ref),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    child: Text(
+                      ref.substring(1),
+                      style: textTheme.labelSmall?.copyWith(
+                        color: active
+                            ? colors.onPrimary
+                            : colors.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),

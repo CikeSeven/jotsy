@@ -10,8 +10,10 @@ import 'package:node_diary/core/services/ai/ai_provider_config.dart';
 import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/ui/ai/pages/ai_chat_page.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
+import 'package:node_diary/ui/ai/sections/ai_chat_message_view.dart';
 import 'package:node_diary/ui/ai/sections/chat/ai_chat_error_card.dart';
 import 'package:node_diary/ui/ai/sections/chat/ai_citation_preview_card.dart';
+import 'package:node_diary/ui/ai/viewmodels/ai_labels.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_parsed_message.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_task_prompts.dart';
 import 'package:node_diary/ui/ai/widgets/ai_chat_scroll_controller.dart';
@@ -450,6 +452,111 @@ void main() {
       await settleMany(h);
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(AiCitationPreviewCard), findsNothing);
+      await h.unmount();
+    });
+
+    testWidgets('footer metadata wraps below actions on narrow screens '
+        'without truncating model, thinking or token stats', (tester) async {
+      final h = await setUpHarness(tester);
+      // 模拟真实手机窄屏（360dp 逻辑宽），同时开启 token 统计。
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await h.settings.setAiPrefsRaw(
+        '{"agent":{"enabled":false},"tokens":true}',
+      );
+
+      final cid = (await tester.runAsync(() async {
+        final id = await h.database.createAiConversation(title: '元信息换行');
+        await h.database.addAiMessage(
+          conversationId: id,
+          role: AiMessageRole.user,
+          content: '备份机制是什么？',
+        );
+        await h.database.addAiMessage(
+          conversationId: id,
+          role: AiMessageRole.assistant,
+          content: '按增量方式同步变更文件。',
+          metaJson: jsonEncode({
+            'model': 'deepseek-v4.1-flash-preview',
+            'thinking': 'medium',
+            'inputTokens': 12300,
+            'cachedTokens': 9100,
+            'outputTokens': 1420,
+          }),
+        );
+        await h.database.addAiMessage(
+          conversationId: id,
+          role: AiMessageRole.user,
+          content: '收到',
+        );
+        await h.database.addAiMessage(
+          conversationId: id,
+          role: AiMessageRole.assistant,
+          content: '好的。',
+          metaJson: jsonEncode({'model': 'Fake', 'thinking': 'medium'}),
+        );
+        return id;
+      }))!;
+
+      await h.pump(AiChatPage(conversationId: cid), overrides: overrides());
+      await settleMany(h);
+
+      final expectedLongMeta = [
+        'deepseek-v4.1-flash-preview',
+        h.l10n.aiChatMetaThinking(h.l10n.aiThinkingMedium),
+        h.l10n.aiChatTokensCached(
+          aiCompactCount(12300),
+          aiCompactCount(9100),
+          aiCompactCount(1420),
+        ),
+      ].join(' · ');
+      final longMetaFinder = find.text(expectedLongMeta);
+      expect(longMetaFinder, findsOneWidget);
+
+      final longMetaText = tester.widget<Text>(longMetaFinder);
+      expect(longMetaText.maxLines, isNull);
+      expect(longMetaText.overflow, isNull);
+
+      // 窄屏下长元信息折到操作按钮下一行，避免与按钮抢占宽度。
+      final longMessageView = find.ancestor(
+        of: longMetaFinder,
+        matching: find.byType(AiChatMessageView),
+      );
+      final firstCopyRect = tester.getRect(
+        find.descendant(
+          of: longMessageView,
+          matching: find.byTooltip(h.l10n.aiPanelCopy),
+        ),
+      );
+      final longMetaRect = tester.getRect(longMetaFinder);
+      expect(longMetaRect.top, greaterThanOrEqualTo(firstCopyRect.bottom - 1));
+
+      // 切到宽屏后，较短元信息与操作按钮并排在同一行，左右两端对齐。
+      tester.view.physicalSize = const Size(900, 800);
+      await settleMany(h);
+      final expectedShortMeta = [
+        'Fake',
+        h.l10n.aiChatMetaThinking(h.l10n.aiThinkingMedium),
+      ].join(' · ');
+      final shortMetaFinder = find.text(expectedShortMeta);
+      expect(shortMetaFinder, findsOneWidget);
+      final shortMessageView = find.ancestor(
+        of: shortMetaFinder,
+        matching: find.byType(AiChatMessageView),
+      );
+      final secondCopyRect = tester.getRect(
+        find.descendant(
+          of: shortMessageView,
+          matching: find.byTooltip(h.l10n.aiPanelCopy),
+        ),
+      );
+      final shortMetaRect = tester.getRect(shortMetaFinder);
+      expect(
+        (shortMetaRect.center.dy - secondCopyRect.center.dy).abs(),
+        lessThan(4),
+      );
+      expect(shortMetaRect.left, greaterThan(secondCopyRect.right));
       await h.unmount();
     });
   });

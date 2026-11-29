@@ -721,8 +721,8 @@ class _AnswerFooter extends StatelessWidget {
             ),
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              children: <Widget>[
+            child: _AnswerActionFooterRow(
+              actionIcons: <Widget>[
                 if (hasText)
                   _ActionIcon(
                     icon: FontAwesomeIcons.copy,
@@ -765,23 +765,8 @@ class _AnswerFooter extends StatelessWidget {
                       onPressed: menu.toggle,
                     ),
                   ),
-                if (footer.isNotEmpty)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 8),
-                      child: Text(
-                        footer.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 12,
-                          color: colors.onSurfaceVariant.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
+              metaText: footer.isEmpty ? null : footer.join(' · '),
             ),
           ),
         ] else if (onDelete != null)
@@ -794,6 +779,45 @@ class _AnswerFooter extends StatelessWidget {
                 tooltip: l10n.aiChatDeleteMessage,
                 onPressed: onDelete!,
               ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 回答底部的操作按钮与元信息（模型 · 思考强度 · token）。
+///
+/// 宽屏或元信息较短时，按钮靠左、元信息靠右排在同一行；窄屏或开启 token
+/// 显示后一行放不下时，元信息自动折到按钮下方占满整行并自然换行，不截断。
+class _AnswerActionFooterRow extends StatelessWidget {
+  const _AnswerActionFooterRow({
+    required this.actionIcons,
+    required this.metaText,
+  });
+
+  final List<Widget> actionIcons;
+  final String? metaText;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 0,
+      children: <Widget>[
+        if (actionIcons.isNotEmpty)
+          Row(mainAxisSize: MainAxisSize.min, children: actionIcons),
+        if (metaText != null)
+          Text(
+            metaText!,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 12,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.8),
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
       ],

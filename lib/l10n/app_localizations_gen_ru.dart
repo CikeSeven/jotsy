@@ -22258,6 +22258,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Показывать оглавление сбоку при наличии нескольких заголовков';
 
   @override
+  String get diaryPreviewStyleRememberScrollPosition =>
+      'Запоминать позицию прокрутки';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      'Возвращаться к последнему месту при повторном открытии и переключении между чтением и правкой';
+
+  @override
   String get aiChatWelcomeStart => 'С чего начать';
 
   @override

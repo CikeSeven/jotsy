@@ -21458,6 +21458,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Show a side outline when a diary has multiple headings';
 
   @override
+  String get diaryPreviewStyleRememberScrollPosition =>
+      'Remember scroll position';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      'Return to where you left off when reopening or switching between view and edit';
+
+  @override
   String get aiChatWelcomeStart => 'Start here';
 
   @override

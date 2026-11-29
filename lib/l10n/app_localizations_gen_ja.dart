@@ -19042,6 +19042,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '見出しが複数あるときに端へ目次を表示して素早く移動します';
 
   @override
+  String get diaryPreviewStyleRememberScrollPosition => 'スクロール位置を記憶';
+
+  @override
+  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
+      '再び開いたときや閲覧と編集を切り替えたときに、前回の位置へ戻ります';
+
+  @override
   String get aiChatWelcomeStart => 'ここから始める';
 
   @override

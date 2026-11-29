@@ -5,7 +5,7 @@ import 'package:video_player/video_player.dart';
 
 /// 模拟原生播放器事件，验证生命周期及控件交互，不启动设备解码器。
 class FakeVideoPlayer extends VideoPlayerController {
-  FakeVideoPlayer()
+  FakeVideoPlayer({this.disposeGate, this.onDisposeStarted})
     : super.networkUrl(Uri.parse('https://example.invalid/video.mp4'));
 
   Completer<void>? initializationGate;

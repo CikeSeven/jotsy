@@ -20,3 +20,20 @@
 -keep class com.jotsy.diary.TodoReminderWatchdogWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
+
+# Jetpack Glance 的 ActionCallback 由 RunCallbackAction 通过反射调用无参构造实例化。
+#
+# 为什么：androidx.glance:glance-appwidget:1.2.0 自带的 consumer proguard.txt 只写了
+# `-keep public class * extends androidx.glance.appwidget.action.ActionCallback`，没有
+# 成员块。在 R8 full mode（AGP 8+ 默认）下，无成员块的 -keep 只保类名不保未直接调用的
+# `<init>()`，发布包里 WidgetActions 下的全部 ActionCallback 构造都会被裁掉，桌面上
+# 所有原地交互（待办勾选 / 恢复、今日与速览点心情脸、心情月历翻月、那年今日翻篇、
+# 照片换一张）点按时都会抛 NoSuchMethodException 静默失效（docs/rules/home_widgets.md）。
+-keep class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}
+
+# GlanceAppWidgetManager 在 DataStore 里持久化 receiver -> GlanceAppWidget 类名映射，
+# 按 `javaClass.canonicalName` 查找实例；保留各小组件类名避免 R8 在版本间改写混淆名
+# 后导致覆盖升级找不到已有实例。
+-keepnames class * extends androidx.glance.appwidget.GlanceAppWidget

@@ -1,5 +1,7 @@
 package com.jotsy.diary.widgets
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.glance.GlanceId
@@ -94,7 +96,7 @@ object WidgetActions {
       val todoId = parameters[TodoKey] ?: return
       val due = parameters[DueKey] ?: ""
       WidgetOverlay.putTodo(context, todoId, done = true)
-      WidgetState.redrawAll(context, TodosWidget())
+      WidgetState.redrawAll(context, TodosWidget(), guaranteedId = glanceId)
       WidgetState.redrawAll(context, GlanceWidget())
       TodoReminderManager.cancelOccurrence(context, todoId, due.ifEmpty { null })
       sendToDart(context, "todo-complete", mapOf("id" to todoId, "due" to due))
@@ -105,7 +107,7 @@ object WidgetActions {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
       val todoId = parameters[TodoKey] ?: return
       WidgetOverlay.putTodo(context, todoId, done = false)
-      WidgetState.redrawAll(context, TodosWidget())
+      WidgetState.redrawAll(context, TodosWidget(), guaranteedId = glanceId)
       WidgetState.redrawAll(context, GlanceWidget())
       sendToDart(context, "todo-reopen", mapOf("id" to todoId))
     }
@@ -186,15 +188,81 @@ object WidgetState {
     own(context).edit().putInt("photo.$appWidgetId", offset).apply()
   }
 
-  /** 让某种小组件的全部实例按最新的状态重画。 */
-  suspend fun redrawAll(context: Context, widget: GlanceAppWidget) {
-    for (id in GlanceAppWidgetManager(context).getGlanceIds(widget.javaClass)) {
-      redraw(context, widget, id)
+  /**
+   * 让某种小组件的全部实例按最新的状态重画。
+   *
+   * 仅向系统 `AppWidgetManager` 按已登记的接收器查实例 id，不依赖 Glance DataStore 里
+   * 缓存的 provider 类名映射：即使旧版本包经 R8 混淆后留下过期的 provider 类名、或缓存
+   * 异常，都不会中断点按后的提醒取消与后台写库。
+   */
+  suspend fun redrawAll(
+    context: Context,
+    widget: JotsyGlanceWidget,
+    guaranteedId: GlanceId? = null,
+  ) {
+    val glanceIds = LinkedHashSet(resolveGlanceIds(context, widget))
+    val receiver = WidgetKinds.receiverClasses[widget.kind]?.java
+    if (
+      guaranteedId != null &&
+        guaranteedId !in glanceIds &&
+        receiver != null &&
+        isBoundToReceiver(context, guaranteedId, receiver)
+    ) {
+      glanceIds.add(guaranteedId)
+    }
+    for (id in glanceIds) {
+      try {
+        redraw(context, widget, id)
+      } catch (_: IllegalArgumentException) {
+        // 小组件在重画期间被移除时跳过，不阻塞其余实例与后台写库。
+      }
     }
   }
 
+  internal fun resolveGlanceIds(
+    context: Context,
+    widget: JotsyGlanceWidget,
+  ): List<GlanceId> {
+    val receiver = WidgetKinds.receiverClasses[widget.kind]?.java ?: return emptyList()
+    val appWidgetIds =
+      AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, receiver))
+    if (appWidgetIds.isEmpty()) return emptyList()
+    val glanceManager = GlanceAppWidgetManager(context)
+    val resolved = ArrayList<GlanceId>(appWidgetIds.size)
+    for (appWidgetId in appWidgetIds) {
+      try {
+        resolved.add(glanceManager.getGlanceIdBy(appWidgetId))
+      } catch (_: IllegalArgumentException) {
+        // 实例刚被移除，跳过即可。
+      }
+    }
+    return resolved
+  }
+
+  private fun isBoundToReceiver(
+    context: Context,
+    glanceId: GlanceId,
+    receiver: Class<*>,
+  ): Boolean {
+    val appWidgetId =
+      try {
+        GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+      } catch (_: IllegalArgumentException) {
+        return false
+      }
+    val info = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId) ?: return false
+    return info.provider == ComponentName(context, receiver)
+  }
+
+  /** 测试注入的重画钩子；正式运行时为 null，走 Glance 默认状态刷新与重组。 */
+  internal var redrawOverride: (suspend (Context, GlanceAppWidget, GlanceId) -> Unit)? = null
+
   /** 重画一个实例：先让 Glance 重新读一遍状态（SharedPreferences），再重组。 */
   suspend fun redraw(context: Context, widget: GlanceAppWidget, id: GlanceId) {
+    redrawOverride?.let {
+      it(context, widget, id)
+      return
+    }
     updateAppWidgetState(context, HomeWidgetGlanceStateDefinition(), id) { it }
     widget.update(context, id)
   }

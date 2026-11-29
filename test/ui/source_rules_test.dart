@@ -101,6 +101,7 @@ void main() {
         'lib/ui/settings/widgets/style_editor',
         'lib/ui/diaries/models/diary_preview_style',
         'lib/ui/diaries/widgets/diary_preview',
+        'lib/ui/diaries/widgets/diary_toc',
         'lib/ui/settings/sections/diary_preview_style',
       ])
         ...filesUnder(directory),

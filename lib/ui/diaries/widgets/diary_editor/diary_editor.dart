@@ -66,9 +66,14 @@ typedef DiaryEditorVisibleItem = ({
 ///
 /// 为什么需要：编辑页的页头、正文与页尾都在 AppFlowy 的虚拟列表里，滚出视口
 /// 的项不会构建，`Scrollable.ensureVisible` 找不到它们；只能按列表下标滚。
+/// 仅对本文件开放触发口的 [ChangeNotifier]，避免在外部类调用受保护的 `notifyListeners`。
+class _PositionsRelay extends ChangeNotifier {
+  void notify() => notifyListeners();
+}
+
 class DiaryEditorScrollHandle {
   _DiaryEditorState? _editor;
-  final ChangeNotifier _positionsRelay = ChangeNotifier();
+  final _PositionsRelay _positionsRelay = _PositionsRelay();
 
   /// 虚拟列表可见项变化时通知（随编辑器重绑自动转发，调用方无需重新订阅）。
   Listenable get positionsListenable => _positionsRelay;
@@ -114,7 +119,7 @@ class DiaryEditorScrollHandle {
   /// 胶囊时用。
   Future<void> revealTop() => _editor?._scrollToItem(0) ?? Future<void>.value();
 
-  void _notifyPositionsChanged() => _positionsRelay.notifyListeners();
+  void _notifyPositionsChanged() => _positionsRelay.notify();
 
   /// 释放内部转发器（由持有者页面在 dispose 时调用）。
   void dispose() {

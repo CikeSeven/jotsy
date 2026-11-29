@@ -147,6 +147,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   DiaryPreviewTocRequests? _tocRequests;
   int _lastTocRequestSeq = 0;
   int _tocEntranceSeq = 0;
+  bool _tocEnabled = false;
   String? _lastActiveDiaryId;
   String? _boundContentRaw;
   StreamSubscription<af.EditorTransactionValue>? _docChanges;
@@ -216,6 +217,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     if (requests.seq == _lastTocRequestSeq) return;
     _lastTocRequestSeq = requests.seq;
     if (requests.targetDiaryId != widget.diaryId) return;
+    // 与 DiaryTocOverlay 保持同一门控：关闭标题目录、截图或非正文态时快捷键不生效。
+    if (!_tocEnabled || _export.capturingLongImage) return;
     final reduced = ExpressiveMotion.reduceMotion(context);
     switch (requests.kind) {
       case DiaryTocShortcutKind.toggle:
@@ -409,6 +412,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   }
 
   Widget _buildPage(BuildContext context) {
+    _tocEnabled = false;
     final detailAsync = ref.watch(diaryDetailProvider(widget.diaryId));
 
     // 入口（列表、搜索、日历）已持有同一篇日记的完整数据（分页查询包含正文与
@@ -549,6 +553,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       ),
     );
     final toc = _tocController!;
+    final tocEnabled = behavior.headingToc && !capturing;
+    _tocEnabled = tocEnabled;
     final tocBottomAvoid = findBottomPadding > 0
         ? math.max(72.0, findBottomPadding + 24.0)
         : 72.0;
@@ -564,7 +570,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       tocCardOpen: toc.cardOpen,
       tocOverlay: DiaryTocOverlay(
         controller: toc,
-        enabled: behavior.headingToc && !capturing,
+        enabled: tocEnabled,
         contentMaxWidth: resolved.maxContentWidth,
         contentHorizontalPadding: resolved.horizontalPadding,
         embedded: widget.host != null,

@@ -385,7 +385,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
   Widget _wrapReadingIslands(
     BuildContext context, {
     required _ReadingFrame frame,
-    required bool keyboardVisible,
+    required bool tocEnabled,
     required Widget child,
   }) {
     final resolved = frame.resolved;
@@ -394,15 +394,6 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       diary: frame.snapshot.detail.diary,
       mode: resolved.style.page.topBarTitle,
     );
-    final headingTocSetting = ref.watch(
-      diaryPreviewBehaviorProvider.select((b) => b.headingToc),
-    );
-    final tocEnabled =
-        headingTocSetting &&
-        !keyboardVisible &&
-        !_metaPanelOpen &&
-        _mindMapSession == null &&
-        !_contentController.blockSelection.isActive;
 
     return FloatingTopBarHost(
       contentMaxWidth: resolved.maxContentWidth,

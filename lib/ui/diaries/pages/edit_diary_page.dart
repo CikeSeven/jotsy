@@ -1392,6 +1392,16 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     // 在本 State 的 build 里订阅：下面 Builder 的 build 不在本元素的依赖
     // 记录窗口内，在那里 watch 会在每次重建时退订再重订。
     final appearance = ref.watch(diaryTextAppearanceProvider);
+    final headingTocSetting = ref.watch(
+      diaryPreviewBehaviorProvider.select((b) => b.headingToc),
+    );
+    final readingTocEnabled =
+        reading != null &&
+        headingTocSetting &&
+        !keyboardVisible &&
+        !_metaPanelOpen &&
+        _mindMapSession == null &&
+        !_contentController.blockSelection.isActive;
     return AppPageBackground(
       // 阅读式版式与预览页同一背景区域：页面与预览页看起来一样。
       area: _isEditEntry ? AppBackgroundArea.preview : AppBackgroundArea.editor,
@@ -1452,7 +1462,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                         templatesEnabled: templatesEnabled,
                         showDayPhotosMenu: showDayPhotosMenu,
                         aiSuggest: aiSuggest,
-                        keyboardVisible: keyboardVisible,
+                        readingTocEnabled: readingTocEnabled,
                         DiaryEditorDropTarget(
                           enabled:
                               !_saving &&
@@ -1642,10 +1652,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                           // Ctrl / ⌘ + F 查找、Ctrl + H 替换（导图日记没有）。
                           if (_mindMapSession == null) ..._findShortcuts,
                           // 阅读式编辑页的标题目录快捷键（#406 §5）：Alt+↑/↓ 跳节，
-                          // Ctrl/⌘+Shift+O 切换/聚焦目录。
-                          if (reading != null &&
-                              _mindMapSession ==
-                                  null) ...<ShortcutActivator, VoidCallback>{
+                          // Ctrl/⌘+Shift+O 切换/聚焦目录；与覆盖层共用 readingTocEnabled 门控。
+                          if (readingTocEnabled) ...<
+                            ShortcutActivator,
+                            VoidCallback
+                          >{
                             DiaryTocShortcuts.toggleActivator():
                                 _readingToc.toggleOverlay,
                             DiaryTocShortcuts.prevHeadingActivator: () =>
@@ -1894,13 +1905,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     required bool templatesEnabled,
     required bool showDayPhotosMenu,
     required bool aiSuggest,
-    required bool keyboardVisible,
+    required bool readingTocEnabled,
   }) {
     if (reading != null) {
       return _wrapReadingIslands(
         context,
         frame: reading,
-        keyboardVisible: keyboardVisible,
+        tocEnabled: readingTocEnabled,
         child: editor,
       );
     }

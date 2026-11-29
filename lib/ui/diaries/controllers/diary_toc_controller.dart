@@ -56,6 +56,8 @@ class DiaryTocController {
   int _jumpSeq = 0;
   int? _lockedActiveDuringJump;
   bool _postFrameSyncScheduled = false;
+  bool _postFrameCardOpenScheduled = false;
+  bool? _queuedCardOpen;
   bool _disposed = false;
 
   void _bindEditor(DiaryEditorController controller) {
@@ -86,9 +88,12 @@ class DiaryTocController {
     _onCloseOverlay = onClose;
   }
 
-  void detachOverlayActions() {
+  void detachOverlayActions({bool resetCardOpen = false}) {
     _onToggleOverlay = null;
     _onCloseOverlay = null;
+    if (resetCardOpen) {
+      setCardOpen(false, deferNotify: true);
+    }
   }
 
   /// 键盘快捷键 `Ctrl/⌘ + Shift + O` 触发：打开 / 聚焦或关闭目录。
@@ -96,15 +101,48 @@ class DiaryTocController {
 
   /// 系统返回键或 `Esc` 触发：关闭已打开的目录卡片；返回是否消费了该动作。
   bool closeOverlayIfOpen() {
-    if (!cardOpen.value) return false;
-    _onCloseOverlay?.call();
+    if (_queuedCardOpen == false) {
+      return false;
+    }
+    if (!cardOpen.value && _queuedCardOpen != true) {
+      return false;
+    }
+    final onClose = _onCloseOverlay;
+    if (onClose == null) {
+      // 覆盖层已解绑或卸载，说明已无可见卡片：清零状态且不拦截返回键。
+      setCardOpen(false);
+      return false;
+    }
+    onClose();
     return true;
   }
 
   /// 由覆盖层同步卡片当前是否处于可见态（展开或收回过渡期为 true，彻底关闭为 false）。
-  void setCardOpen(bool open) {
-    if (_disposed || cardOpen.value == open) return;
-    cardOpen.value = open;
+  ///
+  /// 在 `didUpdateWidget` / `dispose` 等处于 build/finalize 阶段的生命周期回调里须传
+  /// `deferNotify: true`，延后至帧尾通知外部监听者（如祖先 `ValueListenableBuilder`），
+  /// 避免触发 `setState() or markNeedsBuild() called during build`。
+  void setCardOpen(bool open, {bool deferNotify = false}) {
+    if (_disposed) return;
+    if (!deferNotify) {
+      _queuedCardOpen = null;
+      if (cardOpen.value != open) {
+        cardOpen.value = open;
+      }
+      return;
+    }
+    if (cardOpen.value == open && _queuedCardOpen == null) return;
+    _queuedCardOpen = open;
+    if (_postFrameCardOpenScheduled) return;
+    _postFrameCardOpenScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _postFrameCardOpenScheduled = false;
+      final queued = _queuedCardOpen;
+      _queuedCardOpen = null;
+      if (!_disposed && queued != null && cardOpen.value != queued) {
+        cardOpen.value = queued;
+      }
+    });
   }
 
   /// 立即从当前文档重新提取标题，并排程一帧后刷新几何与阅读位置。

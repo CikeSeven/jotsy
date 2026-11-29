@@ -25,8 +25,8 @@ enum _CardOpenKind { sticky, scrub, hover }
 /// 职责边界：
 /// - 经 `LayoutBuilder` 测量可用空间（禁止读取 `MediaQuery.sizeOf`）；
 /// - 经 `FloatingTopBarCover.coveredBottomOf` 查询浮岛遮挡高度，不建立重建依赖；
-/// - 卡片打开期间发送 [FloatingTopBarHideLockNotification] 防止浮岛随滚动收起，
-///   关闭或卸载时成对解锁；
+/// - 卡片打开期间经 [FloatingTopBarCover.acquireHideLockOf] 持有幂等隐藏锁句柄
+///   防止浮岛随滚动收起，关闭或卸载时成对释放（在 `dispose` 中无需查找祖先）；
 /// - 管理桌面悬停延迟（80ms 开 / 180ms 关）、路由入场等待与翻页重放进场。
 class DiaryTocOverlay extends ConsumerStatefulWidget {
   const DiaryTocOverlay({
@@ -95,7 +95,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
   bool _hoveringCard = false;
   Timer? _hoverOpenTimer;
   Timer? _hoverCloseTimer;
-  bool _topBarLocked = false;
+  VoidCallback? _releaseTopBarLock;
   DiaryTocLayout? _latestLayout;
   double? _measuredTopCover;
   Size? _lastViewportSize;
@@ -124,17 +124,18 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.detachOverlayActions();
       oldWidget.controller.topCoverInViewportProvider = null;
-      _forceResetCard();
+      _forceResetCard(controller: oldWidget.controller, deferCardOpen: true);
       _attachController();
     }
     if (!widget.enabled && oldWidget.enabled) {
-      _forceResetCard();
+      _forceResetCard(deferCardOpen: true);
     }
   }
 
   @override
   void dispose() {
-    widget.controller.detachOverlayActions();
+    final hadCard = _cardMounted || _cardClosing;
+    widget.controller.detachOverlayActions(resetCardOpen: hadCard);
     widget.controller.topCoverInViewportProvider = null;
     _setTopBarLocked(false);
     _cancelHoverTimers();
@@ -183,10 +184,13 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
   }
 
   void _setTopBarLocked(bool locked) {
-    if (_topBarLocked == locked) return;
-    _topBarLocked = locked;
-    if (mounted) {
-      FloatingTopBarHideLockNotification(locked: locked).dispatch(context);
+    if (locked) {
+      if (_releaseTopBarLock != null || !mounted) return;
+      _releaseTopBarLock = FloatingTopBarCover.acquireHideLockOf(context);
+    } else {
+      final release = _releaseTopBarLock;
+      _releaseTopBarLock = null;
+      release?.call();
     }
   }
 
@@ -319,7 +323,10 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
     }
   }
 
-  void _forceResetCard() {
+  void _forceResetCard({
+    DiaryTocController? controller,
+    bool deferCardOpen = false,
+  }) {
     _cancelHoverTimers();
     if (_cardMounted || _cardClosing) {
       _cardMounted = false;
@@ -327,7 +334,10 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
       _cardPlacement = null;
       _cardInitialHighlight = null;
       _railOpacity.value = 1;
-      widget.controller.setCardOpen(false);
+      (controller ?? widget.controller).setCardOpen(
+        false,
+        deferNotify: deferCardOpen,
+      );
       _setTopBarLocked(false);
     }
   }
@@ -398,7 +408,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
   }
 
   void _setSidebarPinned(bool pinned) {
-    _forceResetCard();
+    setState(() => _forceResetCard());
     final settings = ref.read(settingsServiceProvider).asData?.value;
     if (settings != null) {
       unawaited(settings.setDiaryTocSidebarPinned(pinned));
@@ -411,7 +421,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
       if (_cardMounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !widget.enabled) {
-            setState(_forceResetCard);
+            setState(() => _forceResetCard());
           }
         });
       }
@@ -465,7 +475,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
               if (_cardMounted) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted && _latestLayout?.mode == DiaryTocMode.hidden) {
-                    setState(_forceResetCard);
+                    setState(() => _forceResetCard());
                   }
                 });
               }
@@ -476,7 +486,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
               if (_cardMounted) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted && _latestLayout?.mode == DiaryTocMode.sidebar) {
-                    setState(_forceResetCard);
+                    setState(() => _forceResetCard());
                   }
                 });
               }

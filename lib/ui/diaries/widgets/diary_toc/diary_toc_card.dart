@@ -102,7 +102,10 @@ class DiaryTocCardState extends State<DiaryTocCard>
   );
   final ValueNotifier<bool> _hasActiveMarker = ValueNotifier<bool>(false);
   final FocusNode _focusNode = FocusNode(debugLabel: 'diary_toc_card');
-  final GlobalKey _listKey = GlobalKey();
+
+  /// 挂在缩放 `Transform` 外侧的稳定定位框，确保卡片展开动画期间 Scrub 命中
+  /// 按最终逻辑坐标计算、不受瞬时缩放矩阵放大失真。
+  final GlobalKey _cardFrameKey = GlobalKey();
 
   late double _originLocalY = widget.placement.originLocalY;
   late int _initialFirstVisibleRow;
@@ -158,12 +161,29 @@ class DiaryTocCardState extends State<DiaryTocCard>
   @override
   void didUpdateWidget(DiaryTocCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final rowHeightChanged =
+        oldWidget.layout.cardRowHeight != widget.layout.cardRowHeight;
+    final countChanged = oldWidget.headings.length != widget.headings.length;
     if (oldWidget.activeIndex != widget.activeIndex) {
       oldWidget.activeIndex.removeListener(_onActiveChanged);
       widget.activeIndex.addListener(_onActiveChanged);
       _syncActiveMarker(animate: false);
-    } else if (oldWidget.layout.cardRowHeight != widget.layout.cardRowHeight) {
+    } else if (rowHeightChanged || countChanged) {
       _syncActiveMarker(animate: false);
+    }
+    if (countChanged || rowHeightChanged) {
+      final hi = _highlightedIndex;
+      if (hi != null) {
+        if (widget.headings.isEmpty) {
+          _setHighlight(null, animate: false, haptic: false);
+        } else {
+          _setHighlight(
+            hi.clamp(0, widget.headings.length - 1),
+            animate: false,
+            haptic: false,
+          );
+        }
+      }
     }
   }
 
@@ -266,16 +286,29 @@ class DiaryTocCardState extends State<DiaryTocCard>
     }
   }
 
+  /// 基于缩放 `Transform` 外侧的稳定定位框把全局纵坐标换算成列表区逻辑纵坐标与视口高。
+  ({double localY, double viewHeight})? _scrubListMetrics(double globalY) {
+    final cardBox = _cardFrameKey.currentContext?.findRenderObject();
+    if (cardBox is! RenderBox || !cardBox.attached || !cardBox.hasSize) {
+      return null;
+    }
+    final headerH = widget.layout.cardHeaderHeight;
+    final viewH = cardBox.size.height - headerH;
+    if (viewH <= 0) return null;
+    final cardLocalY = cardBox.globalToLocal(Offset(0, globalY)).dy;
+    return (localY: cardLocalY - headerH, viewHeight: viewH);
+  }
+
   /// 细条滑选时由覆盖层逐帧送入全局纵坐标：更新高亮胶囊、触发轻触感、
   /// 并在卡片可滚动且手指靠近列表上下 36dp 边缘时平滑自动滚动。
   void updateScrubGlobalY(double globalY) {
     if (_closing || !mounted || widget.headings.isEmpty) return;
     _lastScrubGlobalY = globalY;
-    final listBox = _listKey.currentContext?.findRenderObject();
-    if (listBox is! RenderBox || !listBox.attached || !listBox.hasSize) return;
+    final metrics = _scrubListMetrics(globalY);
+    if (metrics == null) return;
 
-    final localY = listBox.globalToLocal(Offset(0, globalY)).dy;
-    final viewH = listBox.size.height;
+    final localY = metrics.localY;
+    final viewH = metrics.viewHeight;
     final scroll = _scrollController.hasClients
         ? _scrollController.offset
         : 0.0;
@@ -335,11 +368,10 @@ class DiaryTocCardState extends State<DiaryTocCard>
     if ((next - pos.pixels).abs() > 0.1) {
       _scrollController.jumpTo(next);
       final y = _lastScrubGlobalY;
-      if (y != null) {
-        final listBox = _listKey.currentContext?.findRenderObject();
-        if (listBox is RenderBox && listBox.attached && listBox.hasSize) {
-          final localY = listBox.globalToLocal(Offset(0, y)).dy;
-          final idx = ((localY + next) / widget.layout.cardRowHeight)
+      if (y != null && widget.headings.isNotEmpty) {
+        final metrics = _scrubListMetrics(y);
+        if (metrics != null) {
+          final idx = ((metrics.localY + next) / widget.layout.cardRowHeight)
               .floor()
               .clamp(0, widget.headings.length - 1);
           _setHighlight(idx, animate: true, haptic: true);
@@ -529,7 +561,6 @@ class DiaryTocCardState extends State<DiaryTocCard>
       // 吞掉目录内部的滚动通知，防止传给外层 FloatingTopBarHost 或翻页器。
       onNotification: (_) => true,
       child: ClipRect(
-        key: _listKey,
         child: CustomPaint(
           painter: DiaryTocTrackPainter(
             scrollOffset: () =>
@@ -629,32 +660,35 @@ class DiaryTocCardState extends State<DiaryTocCard>
       top: widget.placement.top,
       width: layout.cardWidth,
       height: layout.cardHeight,
-      child: AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[_scale, _glassAlpha]),
-        child: cardInner,
-        builder: (BuildContext context, Widget? child) {
-          final s = _scale.value;
-          final sx = (0.06 + (1.0 - 0.06) * s).clamp(0.01, 1.25);
-          final sy = (0.20 + (1.0 - 0.20) * s).clamp(0.01, 1.25);
-          final ox = layout.cardWidth;
-          final oy = _originLocalY;
-          final matrix = Matrix4.diagonal3Values(sx, sy, 1)
-            ..setTranslationRaw(ox * (1 - sx), oy * (1 - sy), 0);
-          return Transform(
-            transform: matrix,
-            child: GlassSurface(
-              borderRadius: borderRadius,
-              fill: fill,
-              blurSigma: ExpressiveMenuSurface.blurSigma,
-              saturation: 1.35,
-              blur: !solid,
-              border: border,
-              shadowColor: shadow,
-              progress: _glassAlpha.value.clamp(0.0, 1.0),
-              child: child!,
-            ),
-          );
-        },
+      child: SizedBox.expand(
+        key: _cardFrameKey,
+        child: AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[_scale, _glassAlpha]),
+          child: cardInner,
+          builder: (BuildContext context, Widget? child) {
+            final s = _scale.value;
+            final sx = (0.06 + (1.0 - 0.06) * s).clamp(0.01, 1.25);
+            final sy = (0.20 + (1.0 - 0.20) * s).clamp(0.01, 1.25);
+            final ox = layout.cardWidth;
+            final oy = _originLocalY;
+            final matrix = Matrix4.diagonal3Values(sx, sy, 1)
+              ..setTranslationRaw(ox * (1 - sx), oy * (1 - sy), 0);
+            return Transform(
+              transform: matrix,
+              child: GlassSurface(
+                borderRadius: borderRadius,
+                fill: fill,
+                blurSigma: ExpressiveMenuSurface.blurSigma,
+                saturation: 1.35,
+                blur: !solid,
+                border: border,
+                shadowColor: shadow,
+                progress: _glassAlpha.value.clamp(0.0, 1.0),
+                child: child!,
+              ),
+            );
+          },
+        ),
       ),
     );
   }

@@ -120,13 +120,14 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
     }
 
     // 窗口跨 752dp 宽屏阈值时 DiaryInlinePage 可能重建，外层 SizedBox 首帧暂为
-    // 1px（maxScrollExtent 瞬时为 0），而内部标题实际坐标已远超视口底缘。
-    // 此时跳过这一帧，等下一帧 _MeasureHeightRender 报告真实高度后再更新，避免
-    // 目录细条闪烁或已打开的卡片被误关。
+    // 1px（maxScrollExtent 瞬时为 0），而内部标题要么尚未完成挂载（_cacheDirty 为
+    // true）要么实际坐标已远超视口底缘。仅在这类过渡帧跳过更新，避免细条闪烁或已打开
+    // 的卡片被误关；若所有标题均因位于已收起的折叠块内而不可见（_cacheDirty 为
+    // false），则正常回落更新指标。
     final maxDocTop = _visibleDocTops.isEmpty ? 0.0 : _visibleDocTops.last;
     if (viewport > 0 &&
         maxExtent <= 1.0 &&
-        (_visibleDocTops.isEmpty && _headings.isNotEmpty ||
+        ((_cacheDirty && _visibleDocTops.isEmpty && _headings.isNotEmpty) ||
             maxDocTop > viewport + 50.0)) {
       return null;
     }

@@ -180,6 +180,46 @@ void main() {
     expect(region.value.statusBarIconBrightness, Brightness.dark);
   });
 
+  testWidgets('轻微下滑不收起浮岛，滑过隐藏阈值才收起，往回轻滚超过浮出阈值即浮出', (WidgetTester tester) async {
+    await tester.pumpWidget(_page());
+    final restTop = tester.getRect(_back).top;
+    double scrollPixels() =>
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+
+    // 往下滚 50（< 72）：确实滚动了但未过阈值，顶栏保持显示。
+    await tester.drag(find.byType(ListView), const Offset(0, -50));
+    await tester.pumpAndSettle();
+    expect(scrollPixels(), greaterThan(0));
+    expect(scrollPixels(), lessThan(FloatingTopBarHost.hideScrollThreshold));
+    expect(tester.getRect(_back).top, restTop);
+
+    // 再继续往下滚 80，累计超过 72：顶栏收起。
+    await tester.drag(find.byType(ListView), const Offset(0, -80));
+    await tester.pumpAndSettle();
+    expect(scrollPixels(), greaterThan(FloatingTopBarHost.hideScrollThreshold));
+    expect(tester.getRect(_back).bottom, lessThanOrEqualTo(0));
+
+    // 往回轻滚 16（< 24）：确实往回滚了但未过浮出阈值，顶栏保持收起。
+    final hiddenPixels = scrollPixels();
+    await tester.drag(find.byType(ListView), const Offset(0, 16));
+    await tester.pumpAndSettle();
+    expect(scrollPixels(), lessThan(hiddenPixels));
+    expect(
+      hiddenPixels - scrollPixels(),
+      lessThan(FloatingTopBarHost.revealScrollThreshold),
+    );
+    expect(tester.getRect(_back).bottom, lessThanOrEqualTo(0));
+
+    // 再往回滚 16，累计 32 > 24：顶栏浮出。
+    await tester.drag(find.byType(ListView), const Offset(0, 16));
+    await tester.pumpAndSettle();
+    expect(
+      hiddenPixels - scrollPixels(),
+      greaterThan(FloatingTopBarHost.revealScrollThreshold),
+    );
+    expect(tester.getRect(_back).top, restTop);
+  });
+
   testWidgets('往下滚收起浮岛，往回滚浮出', (WidgetTester tester) async {
     await tester.pumpWidget(_page());
     final restTop = tester.getRect(_back).top;

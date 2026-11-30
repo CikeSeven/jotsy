@@ -61,6 +61,30 @@ void main() {
       isFalse,
     );
   });
+
+  test('可分别设置隐藏与浮出阈值：小幅下滑不隐藏，滑过阈值才隐藏，往回滚较短距离即可浮出', () {
+    final hider = ScrollChromeHider(
+      revealAtEnd: true,
+      hideThreshold: 72,
+      revealThreshold: 24,
+    );
+    expect(hider.handle(_update(40, 40)), isNull);
+    expect(hider.handle(_update(72, 32)), isNull);
+    expect(hider.handle(_update(80, 8)), isTrue);
+
+    // 往回滚未超过浮出阈值不浮出，超过即浮出。
+    expect(hider.handle(_update(60, -20)), isNull);
+    expect(hider.handle(_update(50, -10)), isFalse);
+  });
+
+  test('独立阈值下中途反向会清空下滑累计，需重新累计满隐藏阈值', () {
+    final hider = ScrollChromeHider(hideThreshold: 72, revealThreshold: 24);
+    expect(hider.handle(_update(150, 50)), isNull);
+    // 稍微往回拉一点（未触发浮出，但清空向下累计）。
+    expect(hider.handle(_update(140, -10)), isNull);
+    expect(hider.handle(_update(190, 50)), isNull);
+    expect(hider.handle(_update(220, 30)), isTrue);
+  });
 }
 
 class _DummyElement extends StatelessElement {

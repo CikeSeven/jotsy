@@ -71,8 +71,17 @@ class MindMapCanvas extends StatefulWidget {
   /// 调用（查看备注、打开链接）。
   final void Function(String id, MindMapNodePart part)? onNodePart;
 
-  /// 用户亲手移动了画面：拖动 / 捏合开始（拖的是空白而不是节点）、触控板
-  /// 平移缩放、桌面滚轮。镜头自己动（跟随选中、适应屏幕）时不调用。
+  /// 画布平移超过这个屏幕距离（dp）才触发 [onViewportGesture] 收起顶栏，与
+  /// `FloatingTopBarHost.hideScrollThreshold` 保持同一手感。
+  static const double viewportGesturePanThreshold = 72;
+
+  /// 画布捏合 / 滚轮缩放比例变化超过这个幅度（放大至 `1 + 阈值` 或缩小至
+  /// `1 / (1 + 阈值)`）才触发 [onViewportGesture] 收起顶栏。
+  static const double viewportGestureScaleThreshold = 0.1;
+
+  /// 用户亲手明显移动或缩放了画面：拖动 / 触控板 / 滚轮平移超过
+  /// [viewportGesturePanThreshold]，或捏合 / 滚轮缩放超过
+  /// [viewportGestureScaleThreshold] 时调用（拖节点、镜头自己动时不调用）。
   final VoidCallback? onViewportGesture;
 
   /// 点了空白处（在取消选中、结束编辑或双击适应屏幕之前调用）。
@@ -111,7 +120,14 @@ class MindMapCanvasState extends State<MindMapCanvas>
   Offset _lastTapPosition = Offset.zero;
 
   // 手势：平移缩放或拖动节点。
+  static const Duration _wheelAccumulateWindow = Duration(milliseconds: 400);
   double _lastGestureScale = 1;
+  Offset _gesturePanDelta = Offset.zero;
+  double _gestureZoomFactor = 1;
+  bool _viewportGestureReported = false;
+  Offset _wheelPanDelta = Offset.zero;
+  double _wheelZoomFactor = 1;
+  Duration? _lastWheelTimestamp;
   _NodeDrag? _drag;
   Offset? _longPressStart;
   bool _longPressMoved = false;
@@ -382,6 +398,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
         }
         controller.select(id);
       case MindMapEmptyHit():
+        _resetWheelGestureAccumulator();
         widget.onEmptyTap?.call();
         if (controller.editingId != null) {
           controller.stopEditing();
@@ -421,8 +438,34 @@ class MindMapCanvasState extends State<MindMapCanvas>
     }
   }
 
+  static bool _exceedsScaleThreshold(double factor) {
+    if (factor <= 0) return false;
+    final ratio = factor >= 1 ? factor : 1 / factor;
+    return ratio >= 1 + MindMapCanvas.viewportGestureScaleThreshold;
+  }
+
+  void _resetWheelGestureAccumulator() {
+    _wheelPanDelta = Offset.zero;
+    _wheelZoomFactor = 1;
+    _lastWheelTimestamp = null;
+  }
+
+  void _maybeReportViewportGesture() {
+    if (_viewportGestureReported) return;
+    final panned =
+        _gesturePanDelta.distance >= MindMapCanvas.viewportGesturePanThreshold;
+    if (panned || _exceedsScaleThreshold(_gestureZoomFactor)) {
+      _viewportGestureReported = true;
+      widget.onViewportGesture?.call();
+    }
+  }
+
   void _onScaleStart(ScaleStartDetails details) {
     _lastGestureScale = 1;
+    _gesturePanDelta = Offset.zero;
+    _gestureZoomFactor = 1;
+    _viewportGestureReported = false;
+    _resetWheelGestureAccumulator();
     // 桌面上鼠标按在节点上拖：直接拖动节点（不必长按）。
     if (widget.interactive &&
         details.pointerCount == 1 &&
@@ -434,8 +477,6 @@ class MindMapCanvasState extends State<MindMapCanvas>
         _beginDrag(id, details.localFocalPoint, haptic: false);
       }
     }
-    // 识别器越过拖动阈值才开始，轻点不会走到这里。
-    if (_drag == null) widget.onViewportGesture?.call();
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
@@ -445,14 +486,24 @@ class MindMapCanvasState extends State<MindMapCanvas>
     }
     final viewport = widget.viewport;
     viewport.panBy(details.focalPointDelta);
+    _gesturePanDelta += details.focalPointDelta;
     if (details.pointerCount > 1 || details.scale != 1) {
       final factor = details.scale / _lastGestureScale;
       _lastGestureScale = details.scale;
-      if (factor != 1) viewport.zoomAt(details.localFocalPoint, factor);
+      if (factor != 1) {
+        viewport.zoomAt(details.localFocalPoint, factor);
+        if (factor > 0) _gestureZoomFactor *= factor;
+      }
     }
+    _maybeReportViewportGesture();
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
+    final panDelta = _gesturePanDelta;
+    final reported = _viewportGestureReported;
+    _gesturePanDelta = Offset.zero;
+    _gestureZoomFactor = 1;
+    _viewportGestureReported = false;
     if (_drag != null) {
       _endDrag();
       return;
@@ -463,9 +514,15 @@ class MindMapCanvasState extends State<MindMapCanvas>
     final velocity = details.velocity.pixelsPerSecond;
     final viewport = widget.viewport;
     if (velocity.distance > 400 && !ExpressiveMotion.reduceMotion(context)) {
+      final inertialDelta = velocity * 0.22;
+      if (!reported &&
+          (panDelta + inertialDelta).distance >=
+              MindMapCanvas.viewportGesturePanThreshold) {
+        widget.onViewportGesture?.call();
+      }
       viewport.animateTo(
         viewport.scale,
-        viewport.translation + velocity * 0.22,
+        viewport.translation + inertialDelta,
         duration: ExpressiveMotion.duration(context, ExpressiveMotion.long),
         curve: Curves.decelerate,
       );
@@ -592,17 +649,35 @@ class MindMapCanvasState extends State<MindMapCanvas>
       PointerSignalEvent event,
     ) {
       final scroll = event as PointerScrollEvent;
-      widget.onViewportGesture?.call();
+      final timestamp = scroll.timeStamp;
+      final last = _lastWheelTimestamp;
+      if (last != null &&
+          (timestamp < last || timestamp - last > _wheelAccumulateWindow)) {
+        _resetWheelGestureAccumulator();
+      }
+      _lastWheelTimestamp = timestamp;
+
       final keys = HardwareKeyboard.instance;
       if (keys.isControlPressed || keys.isMetaPressed) {
         final factor = math.exp(-scroll.scrollDelta.dy / 300);
         widget.viewport.zoomAt(scroll.localPosition, factor);
+        _wheelZoomFactor *= factor;
+        if (_exceedsScaleThreshold(_wheelZoomFactor)) {
+          _resetWheelGestureAccumulator();
+          widget.onViewportGesture?.call();
+        }
         return;
       }
       final delta = keys.isShiftPressed
           ? Offset(scroll.scrollDelta.dy, scroll.scrollDelta.dx)
           : scroll.scrollDelta;
       widget.viewport.panBy(-delta);
+      _wheelPanDelta += delta;
+      if (_wheelPanDelta.distance >=
+          MindMapCanvas.viewportGesturePanThreshold) {
+        _resetWheelGestureAccumulator();
+        widget.onViewportGesture?.call();
+      }
     });
   }
 

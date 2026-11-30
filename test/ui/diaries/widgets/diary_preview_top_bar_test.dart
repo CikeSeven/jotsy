@@ -207,6 +207,25 @@ void main() {
     expect(theme.colorScheme.onSurface.computeLuminance(), greaterThan(0.5));
   });
 
+  testWidgets('默认（随滚动隐藏）：轻微下滑不收起，滑过一小段距离后收起，回滚较短距离浮出', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_page());
+    final rest = tester.getRect(find.byType(FloatingBackIsland)).top;
+
+    await _scroll(tester, 50);
+    expect(tester.getRect(find.byType(FloatingBackIsland)).top, rest);
+
+    await _scroll(tester, 90);
+    expect(
+      tester.getRect(find.byType(FloatingBackIsland)).bottom,
+      lessThanOrEqualTo(0),
+    );
+
+    await _scroll(tester, -60);
+    expect(tester.getRect(find.byType(FloatingBackIsland)).top, rest);
+  });
+
   testWidgets('默认（随滚动隐藏）：下滑收起浮岛，回到顶端浮出', (WidgetTester tester) async {
     await tester.pumpWidget(_page());
     final rest = tester.getRect(find.byType(FloatingBackIsland)).top;

@@ -10,20 +10,32 @@ import 'package:flutter/widgets.dart';
 /// - 只看纵向的 [ScrollUpdateNotification]：左右翻页的 PageView、页内的
 ///   横向标签条都会冒泡上来，不能让它们触发显隐；
 /// - 同一方向连续累计，方向一变就从这一笔重新累计：手指来回小幅抖动不会
-///   让外壳反复闪动，要朝一个方向滚过 [threshold] 才算数；
-/// - 往下滚（内容上移，delta > 0）超过阈值时隐藏，但仍贴在顶端时不隐藏
-///   （内容很短或刚开始拖动，藏起来反而找不到操作）；
-/// - 往回滚超过阈值、或回到顶端时显示；[revealAtEnd] 时滚到底端也显示
-///   （读完一篇时顺手就能点到返回与“更多”）；
+///   让外壳反复闪动，往下需滚过 [hideThreshold]、往回需滚过 [revealThreshold]
+///   才算数；
+/// - 往下滚（内容上移，delta > 0）超过 [hideThreshold] 时隐藏，但仍贴在顶端
+///   时不隐藏（内容很短或刚开始拖动，藏起来反而找不到操作）；
+/// - 往回滚超过 [revealThreshold]、或回到顶端时显示；[revealAtEnd] 时滚到
+///   底端也显示（读完一篇时顺手就能点到返回与“更多”）；
 /// - 每次给出结论后清零，下一次显隐要重新累计满阈值。
 class ScrollChromeHider {
-  ScrollChromeHider({this.revealAtEnd = false});
+  ScrollChromeHider({
+    this.revealAtEnd = false,
+    this.hideThreshold = threshold,
+    this.revealThreshold = threshold,
+  }) : assert(hideThreshold > 0),
+       assert(revealThreshold > 0);
 
-  /// 同一方向累计超过这个距离（dp）才改变显隐。
+  /// 同一方向默认累计超过这个距离（dp）才改变显隐（首页底栏沿用）。
   static const double threshold = 8;
 
   /// 滚到底端时是否显示。
   final bool revealAtEnd;
+
+  /// 往下滚（内容上移）累计超过这个距离（dp）才隐藏。
+  final double hideThreshold;
+
+  /// 往回滚（内容下移）累计超过这个距离（dp）才重新显示。
+  final double revealThreshold;
 
   double _accumulated = 0;
 
@@ -53,11 +65,11 @@ class ScrollChromeHider {
       _accumulated = 0;
     }
     _accumulated += delta;
-    if (_accumulated > threshold) {
+    if (_accumulated > hideThreshold) {
       _accumulated = 0;
       return true;
     }
-    if (_accumulated < -threshold) {
+    if (_accumulated < -revealThreshold) {
       _accumulated = 0;
       return false;
     }

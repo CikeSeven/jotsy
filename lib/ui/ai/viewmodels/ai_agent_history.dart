@@ -84,6 +84,9 @@ class _RowMeta {
   String? get scopeDiary =>
       json['scopeDiary'] is String ? json['scopeDiary'] as String : null;
 
+  /// 该条用户消息发出时是否已附带对话常驻记忆快照（滑动窗口丢出前不重复注入）。
+  bool get hasMemorySnapshot => json['memorySnapshot'] == true;
+
   List<AiCitation> get refs => [
     if (json['refs'] case final List<Object?> list)
       for (final item in list)
@@ -93,12 +96,19 @@ class _RowMeta {
 
 /// 以前各轮回放成的消息。
 class AiAgentHistory {
-  const AiAgentHistory(this.messages, {this.scopeDiaries = const <String>{}});
+  const AiAgentHistory(
+    this.messages, {
+    this.scopeDiaries = const <String>{},
+    this.hasMemorySnapshot = false,
+  });
 
   final List<AiMessage> messages;
 
   /// 窗口里的用户消息已经带过全文的固定日记（不必再放进这一轮）。
   final Set<String> scopeDiaries;
+
+  /// 窗口里的用户消息已经带过记忆快照（不必再放进这一轮，保持前缀缓存命中）。
+  final bool hasMemorySnapshot;
 }
 
 /// 把 [rows]（旧 → 新，不含这一轮的问题）回放成消息。[target] 是这一轮的
@@ -118,11 +128,13 @@ AiAgentHistory aiAgentHistory(
   ], budget);
   final messages = <AiMessage>[];
   final scopeDiaries = <String>{};
+  var hasMemorySnapshot = false;
   for (final unit in units.skip(start)) {
     for (final entry in unit.entries) {
       _push(messages, entry.withImages(images));
     }
     scopeDiaries.addAll(unit.scopeDiaries);
+    if (unit.hasMemorySnapshot) hasMemorySnapshot = true;
   }
   // 各家协议都要求以用户消息开头：开头是助手（预览页“继续聊聊”带进来的
   // 那条回应）时补一句“请回应这篇日记”。
@@ -132,7 +144,11 @@ AiAgentHistory aiAgentHistory(
       AiMessage.text(AiRole.user, l10n.aiPromptReplyInstruction),
     );
   }
-  return AiAgentHistory(messages, scopeDiaries: scopeDiaries);
+  return AiAgentHistory(
+    messages,
+    scopeDiaries: scopeDiaries,
+    hasMemorySnapshot: hasMemorySnapshot,
+  );
 }
 
 /// 窗口里的图片槽位，按在请求里出现的顺序（与 [aiAgentHistory] 同一窗口）。
@@ -196,6 +212,7 @@ class _Unit {
 
   final List<_Entry> entries = <_Entry>[];
   final Set<String> scopeDiaries = <String>{};
+  bool hasMemorySnapshot = false;
   int size = 0;
 }
 
@@ -233,6 +250,7 @@ List<_Unit> _units(
       current.entries.add(entry);
       current.size += entry.size;
       if (meta.scopeDiary case final id?) current.scopeDiaries.add(id);
+      if (meta.hasMemorySnapshot) current.hasMemorySnapshot = true;
       continue;
     }
     if (current == null) {

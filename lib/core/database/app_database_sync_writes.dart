@@ -272,6 +272,74 @@ mixin _AppDatabaseSyncWrites
   Future<void> syncDeleteDayMood(String day) =>
       (delete(dayMoods)..where((t) => t.day.equals(day))).go();
 
+  /// 按业务 id 插入或按原值更新 AI 记忆实体，同时重写其内嵌的来源行。
+  /// 本地统计列（`mentionCount`、`firstSeenAt`、`lastSeenAt`）保持本机值。
+  Future<void> syncWriteAiMemoryEntity(
+    AiMemoryEntitiesCompanion row,
+    List<AiMemorySourcesCompanion> sources,
+  ) async {
+    final entityId = row.entityId.value;
+    final existing = await (select(
+      aiMemoryEntities,
+    )..where((t) => t.entityId.equals(entityId))).getSingleOrNull();
+    if (existing == null) {
+      await into(aiMemoryEntities).insert(row);
+    } else {
+      await (update(aiMemoryEntities)..where((t) => t.id.equals(existing.id)))
+          .write(row.copyWith(version: Value<int>(existing.version + 1)));
+    }
+    await (delete(
+      aiMemorySources,
+    )..where((t) => t.memoryId.equals(entityId))).go();
+    for (final src in sources) {
+      await into(aiMemorySources).insert(src);
+    }
+  }
+
+  Future<void> syncDeleteAiMemoryEntity(String entityId) async {
+    await (delete(
+      aiMemorySources,
+    )..where((t) => t.memoryId.equals(entityId))).go();
+    await (update(aiMemories)..where((t) => t.entityId.equals(entityId))).write(
+      const AiMemoriesCompanion(entityId: Value<String?>(null)),
+    );
+    await (delete(
+      aiMemoryEntities,
+    )..where((t) => t.entityId.equals(entityId))).go();
+  }
+
+  /// 按业务 id 插入或按原值更新 AI 记忆条目，同时重写其内嵌的来源行。
+  /// 本地统计列（`useCount`、`lastUsedAt`）保持本机值。
+  Future<void> syncWriteAiMemory(
+    AiMemoriesCompanion row,
+    List<AiMemorySourcesCompanion> sources,
+  ) async {
+    final memoryId = row.memoryId.value;
+    final existing = await (select(
+      aiMemories,
+    )..where((t) => t.memoryId.equals(memoryId))).getSingleOrNull();
+    if (existing == null) {
+      await into(aiMemories).insert(row);
+    } else {
+      await (update(aiMemories)..where((t) => t.id.equals(existing.id))).write(
+        row.copyWith(version: Value<int>(existing.version + 1)),
+      );
+    }
+    await (delete(
+      aiMemorySources,
+    )..where((t) => t.memoryId.equals(memoryId))).go();
+    for (final src in sources) {
+      await into(aiMemorySources).insert(src);
+    }
+  }
+
+  Future<void> syncDeleteAiMemory(String memoryId) async {
+    await (delete(
+      aiMemorySources,
+    )..where((t) => t.memoryId.equals(memoryId))).go();
+    await (delete(aiMemories)..where((t) => t.memoryId.equals(memoryId))).go();
+  }
+
   Future<int?> _syncDiaryLocalId(String diaryId) async {
     final row = await customSelect(
       'SELECT id FROM diaries WHERE diary_id = ?',

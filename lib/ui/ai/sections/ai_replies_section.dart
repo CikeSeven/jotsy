@@ -35,6 +35,7 @@ import '../providers/ai_records_providers.dart';
 import '../widgets/ai_error_view.dart';
 import '../widgets/ai_markdown_view.dart';
 import '../widgets/ai_persona_avatar.dart';
+import 'settings/ai_memory_editor_sheet.dart';
 
 class AiRepliesSection extends ConsumerWidget {
   const AiRepliesSection({
@@ -243,6 +244,7 @@ class _ReplyCardState extends ConsumerState<_ReplyCard> {
     final row = widget.row;
     final prefs = ref.watch(aiPreferencesProvider);
     final persona = aiReplyPersonaOf(l10n, prefs, row);
+    final memoryRefs = aiReplyMemoryRefsOf(row);
     final comments = ref.watch(diaryCommentsEnabledProvider);
     final long = row.content.length > _foldChars;
     final body = theme.textTheme.bodyMedium?.copyWith(
@@ -330,6 +332,19 @@ class _ReplyCardState extends ConsumerState<_ReplyCard> {
                         label: Text(l10n.aiReplyContinueChat),
                         style: TextButton.styleFrom(
                           foregroundColor: colors.primary,
+                        ),
+                      ),
+                    if (memoryRefs.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: () => unawaited(
+                          showAiMemoryRefsListSheet(context, ref, memoryRefs),
+                        ),
+                        icon: const FaIcon(FontAwesomeIcons.brain, size: 12),
+                        label: Text(
+                          l10n.aiChatMemoryRefBadge(memoryRefs.length),
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.onSurfaceVariant,
                         ),
                       ),
                   ],

@@ -388,9 +388,9 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
     );
   }
 
-  static final RegExp _citation = RegExp(r'\[(D\d{1,3})\]');
+  static final RegExp _citation = RegExp(r'\[([DM]\d{1,3})\]');
 
-  /// 把一段文字里的 `[Dn]` 换成可点的小胶囊，其余文字原样。
+  /// 把一段文字里的 `[Dn]` / `[Mn]` 换成可点的小胶囊，其余文字原样。
   List<InlineSpan> _citationSpans(String text) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -401,7 +401,14 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
         spans.add(TextSpan(text: text.substring(index, match.start)));
       }
       final ref = match.group(1)!;
+      final isMemory = ref.startsWith('M');
       final active = widget.activeCitationRef == ref;
+      final bg = isMemory
+          ? (active ? colors.tertiary : colors.tertiaryContainer)
+          : (active ? colors.primary : colors.primaryContainer);
+      final fg = isMemory
+          ? (active ? colors.onTertiary : colors.onTertiaryContainer)
+          : (active ? colors.onPrimary : colors.onPrimaryContainer);
       spans.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
@@ -413,7 +420,8 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
                       shape: const StadiumBorder(),
                       shadows: <BoxShadow>[
                         BoxShadow(
-                          color: colors.primary.withValues(alpha: 0.28),
+                          color: (isMemory ? colors.tertiary : colors.primary)
+                              .withValues(alpha: 0.28),
                           blurRadius: 0,
                           spreadRadius: 2,
                         ),
@@ -421,7 +429,7 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
                     )
                   : const BoxDecoration(),
               child: Material(
-                color: active ? colors.primary : colors.primaryContainer,
+                color: bg,
                 shape: const StadiumBorder(),
                 child: InkWell(
                   customBorder: const StadiumBorder(),
@@ -432,11 +440,9 @@ class _ReleaseNotesViewState extends State<ReleaseNotesView> {
                       vertical: 1,
                     ),
                     child: Text(
-                      ref.substring(1),
+                      isMemory ? ref : ref.substring(1),
                       style: textTheme.labelSmall?.copyWith(
-                        color: active
-                            ? colors.onPrimary
-                            : colors.onPrimaryContainer,
+                        color: fg,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

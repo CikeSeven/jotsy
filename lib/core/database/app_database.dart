@@ -23,6 +23,8 @@ import 'todo_recurrence.dart';
 import 'todo_rules.dart';
 import 'todo_sections.dart';
 import 'todo_tags.dart';
+import '../services/ai/memory/ai_memory_fusion.dart';
+import '../services/ai/memory/ai_memory_types.dart';
 import '../services/app_data_directory.dart';
 
 export 'ai_message_images.dart';
@@ -77,6 +79,10 @@ part 'app_database_diary_link_ops.dart';
 part 'app_database_ai_schema.dart';
 part 'app_database_ai_ops.dart';
 part 'app_database_ai_context_ops.dart';
+part 'app_database_ai_memory_schema.dart';
+part 'app_database_ai_memory_ops.dart';
+part 'app_database_ai_memory_entity_ops.dart';
+part 'app_database_ai_memory_cascade_ops.dart';
 part 'app_database_media_repair_ops.dart';
 part 'app_database_storage_ops.dart';
 part 'app_database_todo_schema.dart';
@@ -105,6 +111,11 @@ part 'app_database_todo_focus_ops.dart';
     AiConversations,
     AiMessages,
     AiResults,
+    AiMemories,
+    AiMemorySources,
+    AiMemoryEntities,
+    AiMemoryLogs,
+    AiMemoryRuns,
     TodoLists,
     Todos,
     TodoFocusSessions,
@@ -117,6 +128,10 @@ class AppDatabase extends _$AppDatabase
         _AppDatabaseDiarySearchSql,
         _AppDatabaseDiaryQueries,
         _AppDatabaseDiaryListQueries,
+        _AppDatabaseAiContextOps,
+        _AppDatabaseAiMemoryOps,
+        _AppDatabaseAiMemoryCascadeOps,
+        _AppDatabaseAiMemoryEntityOps,
         _AppDatabaseNotebookEntryOps,
         _AppDatabaseDiaryWrites,
         _AppDatabaseDiaryBatchWrites,
@@ -136,7 +151,6 @@ class AppDatabase extends _$AppDatabase
         _AppDatabaseSyncOrder,
         _AppDatabaseDiaryLinkOps,
         _AppDatabaseAiOps,
-        _AppDatabaseAiContextOps,
         _AppDatabaseStorageOps,
         _AppDatabaseMediaRepairOps,
         _AppDatabaseTodoQueries,
@@ -194,12 +208,16 @@ class AppDatabase extends _$AppDatabase
   static String newBusinessId() => _newBusinessUuid();
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
+      await ensureAiMemoryFts();
+    },
+    beforeOpen: (OpeningDetails details) async {
+      await ensureAiMemoryFts();
     },
     onUpgrade: (Migrator m, int from, int to) async {
       // v9 新增独立的纪念日表，与日记表无关联，放在最前：下面 v1 的分支
@@ -272,6 +290,11 @@ class AppDatabase extends _$AppDatabase
       // 分支之前。
       if (from < 24) {
         await _migrateAddTodoFocus(m);
+      }
+      // v25 AI 记忆系统的五张表（与 FTS5 索引）只存业务 id、不改日记表，同样
+      // 排在 v1 分支之前。
+      if (from < 25) {
+        await _migrateAddAiMemory(m);
       }
       if (from < 2) {
         await _migrateDiariesAddBusinessId();

@@ -7,7 +7,11 @@ part of 'app_database.dart';
 /// [ArgumentError]（合上的日记本照常接受）；认不出的日记 id 静默跳过。
 /// 移除返回被删的关联行，撤销时经 [restoreNotebookMemberships] 原样写回。
 /// [_replaceDiaryNotebooks] 供日记写入在同一事务里改写某篇日记所在的本子。
-mixin _AppDatabaseNotebookEntryOps on _$AppDatabase, _AppDatabaseDiaryScopeSql {
+mixin _AppDatabaseNotebookEntryOps
+    on
+        _$AppDatabase,
+        _AppDatabaseDiaryScopeSql,
+        _AppDatabaseAiMemoryCascadeOps {
   /// 把日记加进手动日记本，按 [diaryIds] 的顺序接在本子最后；已在本子里的与
   /// 不存在的日记跳过，返回实际加入的篇数。[chapterId] 已不是本子的章节时
   /// 落到“未分章”（章节可能刚在别处被删掉）。
@@ -39,6 +43,9 @@ mixin _AppDatabaseNotebookEntryOps on _$AppDatabase, _AppDatabaseDiaryScopeSql {
         );
       }
       await batch((batch) => batch.insertAll(diaryNotebooks, rows));
+      if (rows.isNotEmpty) {
+        await revalidateAiMemorySources(diaryIds: diaryIds);
+      }
       return rows.length;
     });
   }
@@ -57,6 +64,9 @@ mixin _AppDatabaseNotebookEntryOps on _$AppDatabase, _AppDatabaseDiaryScopeSql {
             t.notebookId.equals(notebook.id) & t.diaryId.isIn(chunk);
         removed.addAll(await (select(diaryNotebooks)..where(filter)).get());
         await (delete(diaryNotebooks)..where(filter)).go();
+      }
+      if (removed.isNotEmpty) {
+        await revalidateAiMemorySources(diaryIds: diaryIds);
       }
       return removed;
     });
@@ -85,6 +95,7 @@ mixin _AppDatabaseNotebookEntryOps on _$AppDatabase, _AppDatabaseDiaryScopeSql {
               row,
         ], mode: InsertMode.insertOrIgnore);
       });
+      await revalidateAiMemorySources();
     });
   }
 

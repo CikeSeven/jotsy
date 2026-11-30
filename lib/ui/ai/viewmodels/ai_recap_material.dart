@@ -233,6 +233,7 @@ AiRequest aiRecapRequest(
   required AiPersonaInfo persona,
   List<AiBudgetedDiary> diaries = const <AiBudgetedDiary>[],
   List<String> summaries = const <String>[],
+  String? memoryContext,
 }) {
   final l10n = kit.l10n;
   final parts = <String>[
@@ -241,6 +242,8 @@ AiRequest aiRecapRequest(
       for (final section in sections) '- ${aiRecapSectionLabel(l10n, section)}',
     ].join('\n'),
     l10n.aiPromptRecapRules,
+    if (memoryContext != null && memoryContext.trim().isNotEmpty)
+      memoryContext.trim(),
     [
       l10n.aiPromptRecapStats(stats.entries, stats.words),
       if (kit.prefs.privacy.sendMood && stats.moods.isNotEmpty)

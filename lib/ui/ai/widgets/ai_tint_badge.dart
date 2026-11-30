@@ -39,7 +39,7 @@ import '../tools/ai_tool.dart';
     };
 
 AiTint aiGroupTint(AiToolGroup? group) => switch (group) {
-  AiToolGroup.diaries => AiTint.primary,
+  AiToolGroup.diaries || AiToolGroup.memory => AiTint.primary,
   AiToolGroup.organize || AiToolGroup.templates => AiTint.tertiary,
   AiToolGroup.calendar => AiTint.secondary,
   AiToolGroup.navigation => AiTint.primary,
@@ -52,13 +52,16 @@ FaIconData aiGroupIcon(AiToolGroup? group) => switch (group) {
   AiToolGroup.organize => FontAwesomeIcons.tags,
   AiToolGroup.templates => FontAwesomeIcons.layerGroup,
   AiToolGroup.calendar => FontAwesomeIcons.calendarDays,
+  AiToolGroup.memory => FontAwesomeIcons.brain,
   AiToolGroup.settings => FontAwesomeIcons.sliders,
   AiToolGroup.navigation => FontAwesomeIcons.arrowUpRightFromSquare,
   null => FontAwesomeIcons.screwdriverWrench,
 };
 
 AiTint aiSubjectTint(AiSubjectKind kind) => switch (kind) {
-  AiSubjectKind.diary => AiTint.primary,
+  AiSubjectKind.diary ||
+  AiSubjectKind.memory ||
+  AiSubjectKind.memoryEntity => AiTint.primary,
   AiSubjectKind.notebook ||
   AiSubjectKind.tag ||
   AiSubjectKind.template => AiTint.tertiary,
@@ -77,6 +80,8 @@ FaIconData aiSubjectIcon(AiSubjectKind kind) => switch (kind) {
   AiSubjectKind.anniversary => FontAwesomeIcons.cakeCandles,
   AiSubjectKind.day => FontAwesomeIcons.calendarDay,
   AiSubjectKind.template => FontAwesomeIcons.layerGroup,
+  AiSubjectKind.memory => FontAwesomeIcons.brain,
+  AiSubjectKind.memoryEntity => FontAwesomeIcons.userTag,
 };
 
 /// 领域色徽标：[size] 见方，[circle] 为圆形（时间线），否则为

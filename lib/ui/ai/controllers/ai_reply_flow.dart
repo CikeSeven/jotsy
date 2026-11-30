@@ -24,20 +24,27 @@ import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../models/ai_built_ins.dart';
+import '../models/ai_memory.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_preferences.dart';
 import '../providers/ai_providers.dart';
 import '../viewmodels/ai_prompt_builder.dart';
 import '../viewmodels/ai_task_prompts.dart';
+import 'ai_memory_context_loader.dart';
 import 'ai_privacy_gate.dart';
 import 'ai_stream_run.dart';
 
 /// 一篇日记正在进行（或失败待处理）的回应。
 class AiReplyJob {
-  AiReplyJob({required this.diaryId, required this.persona});
+  AiReplyJob({
+    required this.diaryId,
+    required this.persona,
+    this.memoryRefs = const <AiMemoryRef>[],
+  });
 
   final String diaryId;
   final AiPersonaInfo persona;
+  final List<AiMemoryRef> memoryRefs;
   final AiStreamRun run = AiStreamRun();
 }
 
@@ -83,22 +90,30 @@ class AiReplyJobs extends Notifier<Map<String, AiReplyJob>> {
     );
     final run = job.run;
     if (run.status != AiRunStatus.done || !run.hasText) return;
-    await ref
-        .read(appDatabaseProvider)
-        .addAiResult(
-          kind: AiResultKind.reply,
-          diaryId: job.diaryId,
-          content: aiCleanOutput(run.text),
-          personaId: job.persona.id,
-          metaJson: jsonEncode(<String, Object?>{
-            'personaName': job.persona.name,
-            'personaEmoji': job.persona.emoji,
-            'provider': model.provider.name,
-            'model': model.model.id,
-            if (run.reasoning.trim().isNotEmpty) 'reasoning': run.reasoning,
-            if (run.usage case final usage?) ...usage.toMeta(),
-          }),
-        );
+    final db = ref.read(appDatabaseProvider);
+    await db.addAiResult(
+      kind: AiResultKind.reply,
+      diaryId: job.diaryId,
+      content: aiCleanOutput(run.text),
+      personaId: job.persona.id,
+      metaJson: jsonEncode(<String, Object?>{
+        'personaName': job.persona.name,
+        'personaEmoji': job.persona.emoji,
+        'provider': model.provider.name,
+        'model': model.model.id,
+        if (job.memoryRefs.isNotEmpty) ...<String, Object?>{
+          'memoryCount': job.memoryRefs.length,
+          'memoryRefs': [for (final m in job.memoryRefs) m.toJson()],
+        },
+        if (run.reasoning.trim().isNotEmpty) 'reasoning': run.reasoning,
+        if (run.usage case final usage?) ...usage.toMeta(),
+      }),
+    );
+    if (job.memoryRefs.isNotEmpty) {
+      unawaited(
+        db.recordAiMemoryUsage([for (final m in job.memoryRefs) m.memoryId]),
+      );
+    }
     if (identical(state[job.diaryId], job)) dismiss(job.diaryId);
   }
 
@@ -119,8 +134,19 @@ class AiReplyJobs extends Notifier<Map<String, AiReplyJob>> {
   }
 }
 
-/// 回应用的请求材料：这篇日记与（图片理解开启且模型支持时的）图片。
-Future<({AiRequest request, int words, int images})> _buildReplyRequest({
+/// 回应用的请求材料：这篇日记、（图片理解开启且模型支持时的）图片与按需记忆。
+Future<
+  ({
+    AiRequest request,
+    int words,
+    int images,
+    int memoryCount,
+    int memoryWords,
+    List<AiMemoryRef> memoryRefs,
+  })
+>
+_buildReplyRequest({
+  required AppDatabase database,
   required AiContextDiary diary,
   required AiPersonaInfo persona,
   required AiResolvedModel model,
@@ -142,17 +168,28 @@ Future<({AiRequest request, int words, int images})> _buildReplyRequest({
     appLocale: locale,
     sample: diary.contentText,
   );
+  final memory = await loadReplyMemorySnapshot(
+    database: database,
+    prefs: prefs,
+    diary: diary,
+    chinese: kit.l10n.localeName == 'zh',
+  );
   return (
     request: aiReplyRequest(
       kit,
       diary: diary,
       persona: persona,
       images: images,
+      memoryContext: memory.isEmpty ? null : memory.text,
     ),
     words:
         TextStats.countWords(diary.contentText) +
-        TextStats.countWords(diary.title),
+        TextStats.countWords(diary.title) +
+        memory.wordCount,
     images: images.length,
+    memoryCount: memory.includedCount,
+    memoryWords: memory.wordCount,
+    memoryRefs: memory.refs,
   );
 }
 
@@ -194,6 +231,7 @@ Future<void> requestAiReply(
     use: AiPersonaUse.reply,
   );
   final material = await _buildReplyRequest(
+    database: ref.read(appDatabaseProvider),
     diary: diary,
     persona: promptPersona,
     model: model,
@@ -205,13 +243,22 @@ Future<void> requestAiReply(
     context,
     ref,
     model: model,
-    summary: AiSendSummary(words: material.words, images: material.images),
+    summary: AiSendSummary(
+      words: material.words,
+      images: material.images,
+      memoriesCount: material.memoryCount,
+      memoryWords: material.memoryWords,
+    ),
   );
   if (!ok) return;
   await ref
       .read(aiReplyJobsProvider.notifier)
       .start(
-        job: AiReplyJob(diaryId: diaryId, persona: shownPersona),
+        job: AiReplyJob(
+          diaryId: diaryId,
+          persona: shownPersona,
+          memoryRefs: material.memoryRefs,
+        ),
         service: service,
         model: model,
         request: material.request,
@@ -256,6 +303,7 @@ Future<void> startAutoAiReply(
   );
   final promptPersona = aiPersonaFor(kit.l10n, prefs, AiPersonaUse.reply);
   final material = await _buildReplyRequest(
+    database: container.read(appDatabaseProvider),
     diary: diary,
     persona: promptPersona,
     model: model,
@@ -273,6 +321,7 @@ Future<void> startAutoAiReply(
             promptPersona.id,
             use: AiPersonaUse.reply,
           ),
+          memoryRefs: material.memoryRefs,
         ),
         service: service,
         model: model,
@@ -326,6 +375,19 @@ Future<void> deleteAiReply(
     use: AiPersonaUse.reply,
   );
   return (name: persona.name, emoji: persona.emoji);
+}
+
+/// 回应生成时参考过的记忆引用快照（存在 `meta.memoryRefs`）。
+List<AiMemoryRef> aiReplyMemoryRefsOf(AiResultRow row) {
+  try {
+    final meta = jsonDecode(row.meta);
+    if (meta is Map) {
+      return AiMemoryRef.decodeList(meta['memoryRefs']);
+    }
+  } on FormatException {
+    // 损坏的 meta 忽略。
+  }
+  return const <AiMemoryRef>[];
 }
 
 void _hint(BuildContext context, String message) {

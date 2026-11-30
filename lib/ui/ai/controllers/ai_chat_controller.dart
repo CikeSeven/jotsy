@@ -54,6 +54,7 @@ import '../models/ai_built_ins.dart';
 import '../models/ai_chat_scope.dart';
 import '../models/ai_conversation_options.dart';
 import '../models/ai_guide.dart';
+import '../models/ai_memory.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_preferences.dart';
 import '../providers/ai_guide_provider.dart';
@@ -69,11 +70,14 @@ import '../viewmodels/ai_chat_images.dart';
 import '../viewmodels/ai_chat_prompts.dart';
 import '../viewmodels/ai_citations.dart';
 import '../viewmodels/ai_context_budget.dart';
+import '../viewmodels/ai_memory_refs.dart';
+import '../viewmodels/ai_memory_snapshot.dart';
 import '../viewmodels/ai_prompt_builder.dart';
 import '../viewmodels/ai_retrieval.dart';
 import '../viewmodels/ai_task_prompts.dart';
 import 'ai_agent_images.dart';
 import 'ai_agent_turn.dart';
+import 'ai_memory_context_loader.dart';
 import 'ai_privacy_gate.dart';
 import 'ai_stream_run.dart';
 
@@ -113,6 +117,7 @@ class AiChatController extends ChangeNotifier {
 
   AiChatPhase _phase = AiChatPhase.idle;
   List<AiCitation> _citations = const <AiCitation>[];
+  List<AiMemoryRef> _memoryRefs = const <AiMemoryRef>[];
   AiResolvedModel? _model;
   HttpCancelToken? _planToken;
   HttpCancelToken? _titleToken;
@@ -127,6 +132,9 @@ class AiChatController extends ChangeNotifier {
 
   /// 正在生成的这一轮放进上下文的日记（引用胶囊用）。
   List<AiCitation> get pendingCitations => _citations;
+
+  /// 正在生成的这一轮放进上下文的记忆引用（`[Mn]` 胶囊用）。
+  List<AiMemoryRef> get pendingMemoryRefs => _memoryRefs;
 
   /// 正在进行的智能体一轮（界面显示步骤与流式文字）；没有时为 null。
   AiAgentTurn? get agentTurn => _agentTurn;
@@ -329,6 +337,19 @@ class AiChatController extends ChangeNotifier {
       _set(AiChatPhase.idle);
       return;
     }
+    final memoryRefBook = AiMemoryRefBook();
+    final memorySnapshot = await loadRetrievalMemoryContext(
+      database: database,
+      prefs: prefs,
+      question: text,
+      chinese: kit.l10n.localeName == 'zh',
+      memoryOff: options.memoryOff,
+      refBook: memoryRefBook,
+    );
+    if (!current() || !context.mounted) {
+      _set(AiChatPhase.idle);
+      return;
+    }
     final ok = await confirmAiSend(
       context,
       ref,
@@ -336,9 +357,12 @@ class AiChatController extends ChangeNotifier {
       summary: AiSendSummary(
         words:
             diaries.fold<int>(0, (sum, d) => sum + d.maxWords) +
+            memorySnapshot.wordCount +
             TextStats.countWords(text),
         entries: diaries.length,
         images: vision ? liveImages.length : 0,
+        memoriesCount: memorySnapshot.includedCount,
+        memoryWords: memorySnapshot.wordCount,
       ),
     );
     if (!current()) return;
@@ -361,6 +385,7 @@ class AiChatController extends ChangeNotifier {
           date: item.diary.createdAt,
         ),
     ];
+    _memoryRefs = memorySnapshot.refs;
     // 检索问答只带这条问题的附图（不回放以前的图片）：一律经同一套加载，
     // 不能发图时换成占位。
     final images = await resolveAiImageSlots(
@@ -384,6 +409,8 @@ class AiChatController extends ChangeNotifier {
         for (final slot in aiQuestionImageSlots(attached))
           ?images.parts[slot.key],
       ],
+      memoryContext: memorySnapshot.isEmpty ? null : memorySnapshot.text,
+      withMemoryGuide: !memorySnapshot.isEmpty,
     ).withThinking(options.thinking);
     await run.start(
       (token) => service.stream(model, request, cancelToken: token),
@@ -487,6 +514,10 @@ class AiChatController extends ChangeNotifier {
     }
   }
 
+  /// 切换“本段对话不使用记忆”（D8）。
+  Future<void> setMemoryOff(bool off) =>
+      updateOptions(options.withMemoryOff(off));
+
   /// 读出并换到一段已有的对话（打开页面、历史抽屉）：先放下正在进行的这一
   /// 轮，再按对话行恢复范围、人设与回答选项。
   Future<void> openConversation(String id) async {
@@ -509,7 +540,8 @@ class AiChatController extends ChangeNotifier {
       );
 
   /// 开始一段新对话（进入页面、顶栏“新对话”、删掉了正在看的对话）：范围回到
-  /// 自动，人设回到对话的默认，模型与思考强度沿用最近那段对话的选择。
+  /// 自动，人设回到对话的默认，模型与思考强度沿用最近那段对话的选择（不继承
+  /// 上一段的“不使用记忆”）。
   Future<void> startNew({required String? defaultPersonaId}) async {
     _abandonTurn();
     conversationId = null;
@@ -518,7 +550,7 @@ class AiChatController extends ChangeNotifier {
     _set(AiChatPhase.idle);
     final last = await lastOptions();
     if (_disposed || conversationId != null) return;
-    options = last;
+    options = last.withMemoryOff(false);
     _notify();
   }
 
@@ -526,7 +558,7 @@ class AiChatController extends ChangeNotifier {
   /// 回答（标题“关于「某篇」”；没有标题的用日期）。回应不属于某篇日记时只
   /// 准备一段普通的新对话。
   Future<void> seedFromReply(AppLocalizations l10n, AiResultRow reply) async {
-    final last = await lastOptions();
+    final last = (await lastOptions()).withMemoryOff(false);
     final diaryId = reply.diaryId;
     if (diaryId == null) {
       options = last;
@@ -625,15 +657,30 @@ class AiChatController extends ChangeNotifier {
       );
       return;
     }
+    final cleaned = aiCleanOutput(run.text);
+    final citedMems = _citedMemories(cleaned);
     await database.addAiMessage(
       conversationId: conversationId,
       role: AiMessageRole.assistant,
-      content: aiCleanOutput(run.text),
+      content: cleaned,
       reasoning: run.reasoning,
-      citationsJson: AiCitation.encodeList(_cited(run.text)),
-      metaJson: _meta(),
+      citationsJson: AiCitation.encodeList(_cited(cleaned)),
+      metaJson: _meta(
+        extra: <String, Object?>{
+          if (_memoryRefs.isNotEmpty) 'usedMemoryCount': _memoryRefs.length,
+          if (citedMems.isNotEmpty)
+            'citedMemoryRefs': [for (final item in citedMems) item.toJson()],
+        },
+      ),
       status: status,
     );
+    if (citedMems.isNotEmpty) {
+      unawaited(
+        database.recordAiMemoryUsage([
+          for (final item in citedMems) item.memoryId,
+        ]),
+      );
+    }
   }
 
   Future<void> _saveError(
@@ -665,6 +712,15 @@ class AiChatController extends ChangeNotifier {
     return [
       for (final citation in _citations)
         if (refs.contains(citation.ref)) citation,
+    ];
+  }
+
+  List<AiMemoryRef> _citedMemories(String text) {
+    if (_memoryRefs.isEmpty) return const <AiMemoryRef>[];
+    final refs = aiCitedMemoryRefs(text).toSet();
+    return [
+      for (final item in _memoryRefs)
+        if (refs.contains(item.ref)) item,
     ];
   }
 
@@ -752,7 +808,10 @@ class AiChatController extends ChangeNotifier {
 
   void _set(AiChatPhase phase) {
     _phase = phase;
-    if (phase == AiChatPhase.idle) _citations = const <AiCitation>[];
+    if (phase == AiChatPhase.idle) {
+      _citations = const <AiCitation>[];
+      _memoryRefs = const <AiMemoryRef>[];
+    }
     _notify();
   }
 

@@ -20,6 +20,7 @@ import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/app_passcode/app_passcode_store.dart';
 import 'package:node_diary/core/services/display_corners.dart';
+import 'package:node_diary/ui/ai/providers/ai_memory_providers.dart';
 import 'package:node_diary/ui/app_lock/controllers/app_lock_controller.dart';
 import 'package:node_diary/ui/app_lock/controllers/identity_verifier.dart';
 import 'package:node_diary/ui/app_lock/models/app_lock_options.dart';
@@ -127,6 +128,8 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     ref.listenManual(diaryTextAppearanceProvider, (_, _) {});
     // 局域网同步写库后失效一次性读取的 provider（清单见该 provider）。
     ref.listenManual(syncedDataRefreshProvider, (_, _) {});
+    // AI 记忆生命周期维护（旧版 aboutMe 幂等迁移、超期回收与隐私来源重算）。
+    ref.listenManual(aiMemoryLifecycleProvider, (_, _) {});
     // 局域网同步引擎随应用启动（而不是等用户打开同步页）：已配对设备的
     // 自动同步与对方发起的手动同步都要本机在前台时连得上。常驻监听让
     // provider 在整个应用生命周期里只建一份；引擎自己决定何时碰网络（没有

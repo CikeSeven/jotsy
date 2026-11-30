@@ -41,6 +41,8 @@ class AiChatTitleIsland extends ConsumerWidget {
     required this.onExport,
     required this.onSettings,
     this.onSwitchPersona,
+    this.memoryOff = false,
+    this.onToggleMemoryOff,
   });
 
   final String title;
@@ -59,9 +61,21 @@ class AiChatTitleIsland extends ConsumerWidget {
   /// 切换人设回调；生成中可为 null（置灰不可切换）。
   final VoidCallback? onSwitchPersona;
 
+  /// 本段对话是否已关闭记忆（D8）。
+  final bool memoryOff;
+
+  /// 切换本段对话是否使用记忆；记忆模块未开启或生成中时为 null。
+  final VoidCallback? onToggleMemoryOff;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final row = conversation;
+    final subtitleParts = <String>[
+      persona.name,
+      scopeLabel,
+      if (memoryOff) l10n.aiChatMemoryOffBadge,
+    ];
     return FloatingIsland(
       child: AnimatedSize(
         duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
@@ -71,8 +85,10 @@ class AiChatTitleIsland extends ConsumerWidget {
             ? _PersonaIslandContent(persona: persona, onTap: onSwitchPersona)
             : _ActiveTitleIslandContent(
                 title: title,
-                subtitle: '${persona.name} · $scopeLabel',
+                subtitle: subtitleParts.join(' · '),
                 row: row,
+                memoryOff: memoryOff,
+                onToggleMemoryOff: onToggleMemoryOff,
                 onRename: row == null
                     ? null
                     : () => unawaited(renameAiConversation(context, ref, row)),
@@ -217,6 +233,8 @@ class _ActiveTitleIslandContent extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.row,
+    required this.memoryOff,
+    required this.onToggleMemoryOff,
     required this.onRename,
     required this.onTogglePin,
     required this.onSwitchPersona,
@@ -228,6 +246,8 @@ class _ActiveTitleIslandContent extends StatelessWidget {
   final String title;
   final String subtitle;
   final AiConversationRow? row;
+  final bool memoryOff;
+  final VoidCallback? onToggleMemoryOff;
   final VoidCallback? onRename;
   final VoidCallback? onTogglePin;
   final VoidCallback? onSwitchPersona;
@@ -261,6 +281,12 @@ class _ActiveTitleIslandContent extends StatelessWidget {
           onPressed: onExport,
           child: Text(l10n.aiChatExport),
         ),
+        if (onToggleMemoryOff != null)
+          ExpressiveMenuItem(
+            leadingIcon: const FaIcon(FontAwesomeIcons.brain),
+            onPressed: onToggleMemoryOff,
+            child: Text(memoryOff ? l10n.aiChatMemoryOn : l10n.aiChatMemoryOff),
+          ),
         const ExpressiveMenuDivider(),
         ExpressiveMenuItem(
           leadingIcon: const FaIcon(FontAwesomeIcons.trashCan),

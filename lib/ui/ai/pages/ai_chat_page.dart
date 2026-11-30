@@ -45,6 +45,7 @@ import '../models/ai_preference_parts.dart';
 import '../models/ai_recap_range.dart';
 import '../providers/ai_chat_return_provider.dart';
 import '../providers/ai_chat_view_memory_provider.dart';
+import '../providers/ai_memory_providers.dart';
 import '../providers/ai_providers.dart';
 import '../sections/chat/ai_answer_actions.dart';
 import '../sections/chat/ai_chat_history_drawer.dart';
@@ -456,6 +457,12 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       use: AiPersonaUse.chat,
     );
     final scopeLabel = aiChatScopeLabel(l10n, _controller.scope);
+    final memoryAvailable = ref.watch(aiMemoryAvailableProvider);
+    final toggleMemoryOff = memoryAvailable && !busy
+        ? () => unawaited(
+            _controller.setMemoryOff(!_controller.options.memoryOff),
+          )
+        : null;
 
     return AppPageBackground(
       area: AppBackgroundArea.other,
@@ -534,6 +541,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                   onResetPersona: () =>
                       unawaited(_controller.updatePersona(_defaultPersonaId)),
                   onPickModel: () => unawaited(_pickModel()),
+                  onToggleMemoryOff: toggleMemoryOff,
                 );
                 final chatPane = FloatingTopBarHost(
                   statusBarColor: AppPageBackdrop.solidBarColorOf(context),
@@ -545,6 +553,8 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
                     persona: persona,
                     scopeLabel: scopeLabel,
                     blank: blank,
+                    memoryOff: memoryAvailable && _controller.options.memoryOff,
+                    onToggleMemoryOff: toggleMemoryOff,
                     onDelete: (row) => unawaited(_deleteCurrent(row)),
                     onExport: _openExport,
                     onSettings: _openSettings,

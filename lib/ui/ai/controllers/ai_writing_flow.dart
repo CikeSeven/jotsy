@@ -14,6 +14,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/ai/ai_failure.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/ai/ai_vision.dart';
+import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
@@ -23,6 +24,7 @@ import '../viewmodels/ai_json_output.dart';
 import '../viewmodels/ai_labels.dart';
 import '../viewmodels/ai_prompt_builder.dart';
 import '../viewmodels/ai_task_prompts.dart';
+import 'ai_memory_context_loader.dart';
 import 'ai_privacy_gate.dart';
 import 'ai_writing_session.dart';
 
@@ -49,24 +51,37 @@ Future<void> runAiWriting(
     _hint(context, l10n.aiErrorNotConfigured);
     return;
   }
+  final prefs = ref.read(aiPreferencesProvider);
+  final kit = AiPromptKit.resolve(
+    prefs: prefs,
+    appLocale: Localizations.localeOf(context),
+    sample: target.text,
+  );
+  final memory = await loadWritingMemorySnapshot(
+    database: ref.read(appDatabaseProvider),
+    prefs: prefs,
+    diaryId: diary.diaryId.isEmpty ? null : diary.diaryId,
+    chinese: kit.l10n.localeName == 'zh',
+  );
+  if (!context.mounted) return;
   final ok = await confirmAiSend(
     context,
     ref,
     model: model,
-    summary: AiSendSummary(words: TextStats.countWords(target.text)),
+    summary: AiSendSummary(
+      words: TextStats.countWords(target.text) + memory.wordCount,
+      memoriesCount: memory.includedCount,
+      memoryWords: memory.wordCount,
+    ),
   );
   if (!ok || !context.mounted) return;
-  final kit = AiPromptKit.resolve(
-    prefs: ref.read(aiPreferencesProvider),
-    appLocale: Localizations.localeOf(context),
-    sample: target.text,
-  );
   final request = aiWritingRequest(
     kit,
     action: action,
     instruction: instruction,
     targetText: target.text,
     diary: diary,
+    memoryContext: memory.isEmpty ? null : memory.text,
   );
   await session.start(
     service: service,
@@ -105,6 +120,16 @@ Future<AiSuggestion?> requestAiSuggestion(
     return null;
   }
   if (!context.mounted) return null;
+  final prefs = ref.read(aiPreferencesProvider);
+  final entityNames = await loadSuggestEntityNames(
+    database: ref.read(appDatabaseProvider),
+    prefs: prefs,
+    diaryId: diary.diaryId.isEmpty ? null : diary.diaryId,
+  );
+  if (!context.mounted) return null;
+  final entityWords = entityNames.isEmpty
+      ? 0
+      : TextStats.countWords(entityNames.join(', '));
   final ok = await confirmAiSend(
     context,
     ref,
@@ -112,19 +137,28 @@ Future<AiSuggestion?> requestAiSuggestion(
     summary: AiSendSummary(
       words:
           TextStats.countWords(diary.contentText) +
-          TextStats.countWords(diary.title),
+          TextStats.countWords(diary.title) +
+          entityWords,
+      memoriesCount: entityNames.length,
+      memoryWords: entityWords,
     ),
   );
   if (!ok || !context.mounted) return null;
   final kit = AiPromptKit.resolve(
-    prefs: ref.read(aiPreferencesProvider),
+    prefs: prefs,
     appLocale: Localizations.localeOf(context),
     sample: diary.contentText,
   );
   try {
     final completion = await service.complete(
       model,
-      aiSuggestRequest(kit, diary: diary, tags: tags, moods: moods),
+      aiSuggestRequest(
+        kit,
+        diary: diary,
+        tags: tags,
+        moods: moods,
+        entityNames: entityNames,
+      ),
     );
     final suggestion = AiSuggestion.parse(
       completion.text,

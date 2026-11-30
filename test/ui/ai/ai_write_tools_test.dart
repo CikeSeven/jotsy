@@ -79,6 +79,10 @@ const Set<String> _covered = <String>{
   'set_font_scale',
   'set_feature_enabled',
   'change_settings',
+  // AI 记忆（往返与撤销冲突测试在 ai_memory_tools_test.dart）。
+  'remember',
+  'update_memory',
+  'forget_memory',
 };
 
 void main() {

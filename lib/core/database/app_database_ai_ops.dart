@@ -27,7 +27,7 @@ class AiMessageWindow {
 ///
 /// 这些表不参与局域网同步，写入不必登记编辑会话；读取回应时不过滤私密：
 /// 调用方（预览页）已经拿到了这篇日记，说明它来自允许看到它的范围。
-mixin _AppDatabaseAiOps on _$AppDatabase {
+mixin _AppDatabaseAiOps on _$AppDatabase, _AppDatabaseAiMemoryCascadeOps {
   // ---------------------------------------------------------------- 对话
 
   /// 全部对话：置顶在前，其余按最近更新排序；[query] 非空时按标题或消息
@@ -146,6 +146,7 @@ mixin _AppDatabaseAiOps on _$AppDatabase {
         aiMessages,
       )..where((t) => t.conversationId.equals(conversationId))).go();
       await (delete(aiConversations)..where((t) => t.id.equals(row.id))).go();
+      await _cascadeDeleteMessagesMemories(messages.map((m) => m.messageId));
       return AiConversationSnapshot(row, messages);
     });
   }
@@ -327,6 +328,7 @@ WHERE rn = 1
     return transaction(() async {
       if (ids.isNotEmpty) {
         await (delete(aiMessages)..where((t) => t.messageId.isIn(ids))).go();
+        await _cascadeDeleteMessagesMemories(ids);
       }
       return addAiMessage(
         conversationId: conversationId,
@@ -343,7 +345,10 @@ WHERE rn = 1
   Future<void> deleteAiMessages(Iterable<String> messageIds) {
     final ids = messageIds.toList(growable: false);
     if (ids.isEmpty) return Future<void>.value();
-    return (delete(aiMessages)..where((t) => t.messageId.isIn(ids))).go();
+    return transaction(() async {
+      await (delete(aiMessages)..where((t) => t.messageId.isIn(ids))).go();
+      await _cascadeDeleteMessagesMemories(ids);
+    });
   }
 
   // ---------------------------------------------------------------- 结果
@@ -449,6 +454,13 @@ WHERE rn = 1
       await delete(aiMessages).go();
       await delete(aiConversations).go();
       await delete(aiResults).go();
+      // 对话消息已清空，清理指向已删消息的记忆来源行（记忆条目本身按决策 D7 保留）。
+      await (delete(aiMemorySources)..where(
+            (t) =>
+                t.sourceKind.equals(AiMemorySourceKind.message.wire) |
+                t.sourceKind.equals(AiMemorySourceKind.recap.wire),
+          ))
+          .go();
     });
   }
 }

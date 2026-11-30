@@ -188,6 +188,7 @@ class BackupMerge {
     final dayMoods = await _mergeDayMoods(db, payload.dayMoods, mode);
     final commentCounts = await _writeDiaryComments(db, comments);
     await _mergeAiRecords(db, payload, mode, aiImages);
+    await _mergeAiMemories(db, payload, mode);
     final todos = await BackupTodoMerge.write(
       db,
       lists: payload.todoLists,
@@ -400,6 +401,177 @@ class BackupMerge {
         }
       }
     }
+  }
+
+  /// AI 记忆并入本机：
+  /// - 实体按 `entityId`、记忆按 `memoryId`、日志按 `logId`、运行按 `runId` 匹配；
+  /// - 本机没有的新增（剥离文件里的本地 id）；本机已有的，合并保留本机，
+  ///   合并并覆盖整行替换并重建其来源行；
+  /// - 指向本机不存在日记的 `diary` 来源丢弃，结束后复核可见性与 FTS 索引。
+  Future<void> _mergeAiMemories(
+    AppDatabase db,
+    BackupPayload payload,
+    BackupImportMode mode,
+  ) async {
+    final hasAny =
+        payload.aiMemoryEntities.isNotEmpty ||
+        payload.aiMemories.isNotEmpty ||
+        payload.aiMemoryLogs.isNotEmpty ||
+        payload.aiMemoryRuns.isNotEmpty;
+    if (!hasAny) {
+      if (payload.diaries.isNotEmpty || payload.notebooks.isNotEmpty) {
+        await db.revalidateAiMemorySources();
+      }
+      return;
+    }
+    final overwrite = mode == BackupImportMode.mergeOverwrite;
+    final writtenTargetIds = <String>{};
+    final replacedTargetIds = <String>{};
+
+    if (payload.aiMemoryEntities.isNotEmpty) {
+      final table = db.aiMemoryEntities;
+      final localIds = <String, int>{
+        for (final row in await (db.selectOnly(
+          table,
+        )..addColumns([table.id, table.entityId])).get())
+          row.read(table.entityId)!: row.read(table.id)!,
+      };
+      for (final row in payload.aiMemoryEntities) {
+        final localId = localIds[row.entityId];
+        if (localId != null && !overwrite) continue;
+        final companion = row
+            .toCompanion(false)
+            .copyWith(id: const Value.absent());
+        if (localId == null) {
+          await db.into(table).insert(companion);
+        } else {
+          await (db.update(
+            table,
+          )..where((t) => t.id.equals(localId))).write(companion);
+          replacedTargetIds.add(row.entityId);
+        }
+        writtenTargetIds.add(row.entityId);
+      }
+    }
+
+    if (payload.aiMemories.isNotEmpty) {
+      final table = db.aiMemories;
+      final localIds = <String, int>{
+        for (final row in await (db.selectOnly(
+          table,
+        )..addColumns([table.id, table.memoryId])).get())
+          row.read(table.memoryId)!: row.read(table.id)!,
+      };
+      final allLocalEntities = <String>{
+        for (final row in await (db.selectOnly(
+          db.aiMemoryEntities,
+        )..addColumns([db.aiMemoryEntities.entityId])).get())
+          row.read(db.aiMemoryEntities.entityId)!,
+      };
+      for (final row in payload.aiMemories) {
+        final localId = localIds[row.memoryId];
+        if (localId != null && !overwrite) continue;
+        final safeEntityId =
+            row.entityId != null && allLocalEntities.contains(row.entityId)
+            ? row.entityId
+            : null;
+        final companion = row
+            .toCompanion(false)
+            .copyWith(id: const Value.absent(), entityId: Value(safeEntityId));
+        if (localId == null) {
+          await db.into(table).insert(companion);
+        } else {
+          await (db.update(
+            table,
+          )..where((t) => t.id.equals(localId))).write(companion);
+          replacedTargetIds.add(row.memoryId);
+        }
+        writtenTargetIds.add(row.memoryId);
+      }
+    }
+
+    if (replacedTargetIds.isNotEmpty) {
+      await (db.delete(
+        db.aiMemorySources,
+      )..where((s) => s.memoryId.isIn(replacedTargetIds))).go();
+    }
+    if (writtenTargetIds.isNotEmpty && payload.aiMemorySources.isNotEmpty) {
+      final localDiaryIds = <String>{
+        for (final row in await (db.selectOnly(
+          db.diaries,
+        )..addColumns([db.diaries.diaryId])).get())
+          row.read(db.diaries.diaryId)!,
+      };
+      final localMsgIds = <String>{
+        for (final row in await (db.selectOnly(
+          db.aiMessages,
+        )..addColumns([db.aiMessages.messageId])).get())
+          row.read(db.aiMessages.messageId)!,
+      };
+      for (final src in payload.aiMemorySources) {
+        if (!writtenTargetIds.contains(src.memoryId)) continue;
+        if (src.sourceKind == 'diary' &&
+            !localDiaryIds.contains(src.sourceId)) {
+          continue;
+        }
+        if (src.sourceKind == 'message' &&
+            !localMsgIds.contains(src.sourceId)) {
+          continue;
+        }
+        await db
+            .into(db.aiMemorySources)
+            .insert(src.toCompanion(false), mode: InsertMode.insertOrIgnore);
+      }
+    }
+
+    if (payload.aiMemoryLogs.isNotEmpty) {
+      final table = db.aiMemoryLogs;
+      final localIds = <String, int>{
+        for (final row in await (db.selectOnly(
+          table,
+        )..addColumns([table.id, table.logId])).get())
+          row.read(table.logId)!: row.read(table.id)!,
+      };
+      for (final row in payload.aiMemoryLogs) {
+        final localId = localIds[row.logId];
+        final companion = row
+            .toCompanion(false)
+            .copyWith(id: const Value.absent());
+        if (localId == null) {
+          await db.into(table).insert(companion);
+        } else if (overwrite) {
+          await (db.update(
+            table,
+          )..where((t) => t.id.equals(localId))).write(companion);
+        }
+      }
+    }
+
+    if (payload.aiMemoryRuns.isNotEmpty) {
+      final table = db.aiMemoryRuns;
+      final localIds = <String, int>{
+        for (final row in await (db.selectOnly(
+          table,
+        )..addColumns([table.id, table.runId])).get())
+          row.read(table.runId)!: row.read(table.id)!,
+      };
+      for (final row in payload.aiMemoryRuns) {
+        final localId = localIds[row.runId];
+        final companion = row
+            .toCompanion(false)
+            .copyWith(id: const Value.absent());
+        if (localId == null) {
+          await db.into(table).insert(companion);
+        } else if (overwrite) {
+          await (db.update(
+            table,
+          )..where((t) => t.id.equals(localId))).write(companion);
+        }
+      }
+    }
+
+    await db.revalidateAiMemorySources(cleanupMissingDiaries: true);
+    await db.rebuildAiMemoryFts();
   }
 
   /// 这天的心情并入本机：按日期匹配，本机没有的那天新增；本机那天已有心情

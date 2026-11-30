@@ -70,13 +70,19 @@ extension EditDiaryCreateLeaveFlow on EditDiaryController {
       unawaited(_deletePublishedDraft());
       if (!_state.mounted) return;
       unawaited(HapticFeedback.lightImpact());
-      // 直接发表的不会带胶囊（带胶囊的经发布页），与发布页一样自动回应。
+      // 直接发表的不会带胶囊（带胶囊的经发布页），与发布页一样自动回应与按开关自动整理。
       unawaited(
         startAutoAiReply(
           _state.ref,
           diaryId: diaryId,
           locale: locale,
           l10n: l10n,
+        ),
+      );
+      unawaited(
+        maybeRunAutoAiMemoryConsolidation(
+          ProviderScope.containerOf(_state.context, listen: false),
+          locale: locale,
         ),
       );
       navigator.pop(diaryId);

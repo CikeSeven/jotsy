@@ -32,6 +32,7 @@ import '../viewmodels/ai_labels.dart';
 import '../viewmodels/ai_prompt_builder.dart';
 import '../viewmodels/ai_recap_material.dart';
 import '../viewmodels/ai_task_prompts.dart';
+import 'ai_memory_context_loader.dart';
 import 'ai_privacy_gate.dart';
 import 'ai_stream_run.dart';
 
@@ -213,13 +214,26 @@ class AiRecapController extends ChangeNotifier {
     }
 
     if (!current() || !context.mounted) return;
+    final memorySnapshot = await loadRecapMemorySnapshot(
+      database: ref.read(appDatabaseProvider),
+      prefs: prefs,
+      rangeStart: spec.range.start,
+      rangeEnd: spec.range.end,
+      chinese: kit.l10n.localeName == 'zh',
+    );
+    if (!current() || !context.mounted) return;
     _set(AiRecapPhase.writing);
     final token = _chunkToken = HttpCancelToken();
     final ok = await confirmAiSend(
       context,
       ref,
       model: model,
-      summary: AiSendSummary(words: plan.words, entries: plan.diaries.length),
+      summary: AiSendSummary(
+        words: plan.words + memorySnapshot.wordCount,
+        entries: plan.diaries.length,
+        memoriesCount: memorySnapshot.includedCount,
+        memoryWords: memorySnapshot.wordCount,
+      ),
     );
     if (identical(_chunkToken, token)) _chunkToken = null;
     if (!current()) return;
@@ -235,6 +249,7 @@ class AiRecapController extends ChangeNotifier {
       persona: promptPersona,
       diaries: plan.chunked ? const [] : plan.diaries,
       summaries: summaries,
+      memoryContext: memorySnapshot.isEmpty ? null : memorySnapshot.text,
     );
     await run.start(
       (token) => service.stream(model, request, cancelToken: token),

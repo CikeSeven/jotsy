@@ -9,7 +9,11 @@ typedef DiaryCapsuleColumns = ({DateTime? unlockAt, DateTime? lockedAt});
 /// - 创建/更新日记；
 /// - 归档、软删除、恢复；
 /// - 日记与标签、日记与日记本关联关系维护。
-mixin _AppDatabaseDiaryWrites on _$AppDatabase, _AppDatabaseNotebookEntryOps {
+mixin _AppDatabaseDiaryWrites
+    on
+        _$AppDatabase,
+        _AppDatabaseNotebookEntryOps,
+        _AppDatabaseAiMemoryCascadeOps {
   /// 创建日记并写入关联标签与所在日记本。
   ///
   /// 事务内完成“主表插入 + 关联表写入”，保证一致性。[notebookIds] 为日记本
@@ -133,6 +137,7 @@ mixin _AppDatabaseDiaryWrites on _$AppDatabase, _AppDatabaseNotebookEntryOps {
           updateExistingChapters: updateExistingNotebookChapters,
         );
       }
+      await revalidateAiMemorySources(diaryIds: <String>[diaryId]);
       // 返回库里实际存下的更新时间（按库的精度，不是内存里的 DateTime.now()）：
       // 编辑页据此判断回到前台时这篇有没有被别处改过。
       final stored =
@@ -223,6 +228,7 @@ mixin _AppDatabaseDiaryWrites on _$AppDatabase, _AppDatabaseNotebookEntryOps {
         updatedAt: Value<DateTime>(DateTime.now()),
       ),
     );
+    await revalidateAiMemorySources(diaryIds: <String>[diaryId]);
   }
 
   String _metadataWithUpdatedCapsuleUnlockAt(String? raw, DateTime unlockAt) {
@@ -332,6 +338,7 @@ mixin _AppDatabaseDiaryWrites on _$AppDatabase, _AppDatabaseNotebookEntryOps {
         updatedAt: touchUpdatedAt ? Value<DateTime>(now) : const Value.absent(),
       ),
     );
+    await revalidateAiMemorySources(diaryIds: <String>[diaryId]);
   }
 
   /// 恢复软删除日记。
@@ -354,6 +361,7 @@ mixin _AppDatabaseDiaryWrites on _$AppDatabase, _AppDatabaseNotebookEntryOps {
             : const Value.absent(),
       ),
     );
+    await revalidateAiMemorySources(diaryIds: <String>[diaryId]);
   }
 
   /// 彻底删除日记（物理删除，不可恢复）。
@@ -399,6 +407,7 @@ mixin _AppDatabaseDiaryWrites on _$AppDatabase, _AppDatabaseNotebookEntryOps {
                 t.kind.equals(AiResultKind.reply) & t.diaryId.equals(diaryId),
           ))
           .go();
+      await _cascadeHardDeleteDiaryMemories(diaryId);
     });
   }
 

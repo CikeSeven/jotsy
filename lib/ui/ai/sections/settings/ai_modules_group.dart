@@ -279,6 +279,7 @@ class AiModulesGroup extends ConsumerWidget {
           ],
         ),
         module(AiModule.todos),
+        module(AiModule.memory),
         module(
           AiModule.vision,
           options: <Widget>[

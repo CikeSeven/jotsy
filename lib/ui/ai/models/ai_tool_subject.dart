@@ -21,6 +21,8 @@ enum AiSubjectKind {
   anniversary,
   day,
   template,
+  memory,
+  memoryEntity,
 }
 
 @immutable
@@ -66,6 +68,14 @@ class AiToolSubject {
   /// 日记模板（id 为模板 id，内置模板为 `builtin.*`）。
   const AiToolSubject.template(String id, String name, {bool input = false})
     : this(kind: AiSubjectKind.template, id: id, title: name, input: input);
+
+  /// 记忆条目（id 为 `memoryId`，title 为一句话内容快照）。
+  const AiToolSubject.memory(String id, String content, {bool input = false})
+    : this(kind: AiSubjectKind.memory, id: id, title: content, input: input);
+
+  /// 记忆实体（id 为 `entityId`，title 为规范名）。
+  const AiToolSubject.memoryEntity(String id, String name, {bool input = false})
+    : this(kind: AiSubjectKind.memoryEntity, id: id, title: name, input: input);
 
   /// 某一天（日历、这天的心情）。
   AiToolSubject.day(DateTime day)

@@ -4,7 +4,11 @@ part of 'app_database.dart';
 ///
 /// 单独拆分迁移逻辑，避免主数据库文件被一次性历史 SQL 细节淹没。
 mixin _AppDatabaseMigrations
-    on _$AppDatabase, _AppDatabaseDiaryQueries, _AppDatabaseDiaryWrites {
+    on
+        _$AppDatabase,
+        _AppDatabaseDiaryQueries,
+        _AppDatabaseDiaryWrites,
+        _AppDatabaseAiMemoryEntityOps {
   Future<void> _migrateDiariesAddBusinessId() async {
     await customStatement('PRAGMA foreign_keys = OFF');
     await transaction(() async {
@@ -229,6 +233,34 @@ ADD COLUMN capsule_locked_at INTEGER NULL
       await migrator.drop(index);
       await migrator.createIndex(index);
     }
+  }
+
+  /// v25 AI 记忆五张表与 FTS5 trigram 索引。表已在时跳过（降级后再升级），
+  /// 索引先删再建，保证与生成 schema 一致。
+  Future<void> _migrateAddAiMemory(Migrator migrator) async {
+    await _createTableIfMissing(migrator, aiMemories);
+    await _createTableIfMissing(migrator, aiMemorySources);
+    await _createTableIfMissing(migrator, aiMemoryEntities);
+    await _createTableIfMissing(migrator, aiMemoryLogs);
+    await _createTableIfMissing(migrator, aiMemoryRuns);
+    for (final index in <Index>[
+      idxAiMemoriesStatusKind,
+      idxAiMemoriesEntity,
+      idxAiMemoriesUpdated,
+      idxAiMemoriesDeleted,
+      idxAiMemorySourcesSource,
+      idxAiMemoryEntitiesStatusKind,
+      idxAiMemoryEntitiesUpdated,
+      idxAiMemoryEntitiesDeleted,
+      idxAiMemoryLogTarget,
+      idxAiMemoryLogActor,
+      idxAiMemoryLogCreated,
+      idxAiMemoryRunsCreated,
+    ]) {
+      await migrator.drop(index);
+      await migrator.createIndex(index);
+    }
+    await ensureAiMemoryFts();
   }
 
   /// v15 日记本表加 `parent_id`（上级日记本的业务 id）。

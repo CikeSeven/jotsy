@@ -52,6 +52,7 @@ String aiTaskLabel(AppLocalizations l10n, AiTaskKind task) => switch (task) {
   AiTaskKind.chat => l10n.aiTaskChat,
   AiTaskKind.vision => l10n.aiTaskVision,
   AiTaskKind.todos => l10n.aiTaskTodos,
+  AiTaskKind.memory => l10n.aiTaskMemory,
   AiTaskKind.utility => l10n.aiTaskUtility,
 };
 
@@ -65,6 +66,7 @@ String aiModuleLabel(AppLocalizations l10n, AiModule module) =>
       AiModule.chat => l10n.aiModuleChat,
       AiModule.todos => l10n.aiModuleTodos,
       AiModule.vision => l10n.aiModuleVision,
+      AiModule.memory => l10n.aiModuleMemory,
     };
 
 String aiModuleSubtitle(AppLocalizations l10n, AiModule module) =>
@@ -77,6 +79,7 @@ String aiModuleSubtitle(AppLocalizations l10n, AiModule module) =>
       AiModule.chat => l10n.aiModuleChatSubtitle,
       AiModule.todos => l10n.aiModuleTodosSubtitle,
       AiModule.vision => l10n.aiModuleVisionSubtitle,
+      AiModule.memory => l10n.aiModuleMemorySubtitle,
     };
 
 String aiPersonaUseLabel(AppLocalizations l10n, AiPersonaUse use) =>

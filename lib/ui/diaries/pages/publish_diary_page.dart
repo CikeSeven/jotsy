@@ -23,6 +23,7 @@ import 'package:node_diary/ui/diaries/widgets/publish_status_title.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_time_picker.dart';
 import 'package:node_diary/ui/diaries/widgets/time_capsule_seal_overlay.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
+import 'package:node_diary/ui/ai/controllers/ai_memory_consolidation_flow.dart';
 import 'package:node_diary/ui/ai/controllers/ai_privacy_gate.dart';
 import 'package:node_diary/ui/ai/controllers/ai_reply_flow.dart';
 import 'package:node_diary/ui/ai/controllers/ai_writing_flow.dart';
@@ -189,12 +190,14 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
     // AI：发表后自动回应（打开了才有；胶囊还没解封，不回应）与自动建议
     // 标签和心情（打开了才有，点选后才写入面板）。
     if (_meta.value.capsule == null) {
+      final locale = Localizations.localeOf(context);
       unawaited(
-        startAutoAiReply(
-          ref,
-          diaryId: diaryId,
-          locale: Localizations.localeOf(context),
-          l10n: l10n,
+        startAutoAiReply(ref, diaryId: diaryId, locale: locale, l10n: l10n),
+      );
+      unawaited(
+        maybeRunAutoAiMemoryConsolidation(
+          ProviderScope.containerOf(context, listen: false),
+          locale: locale,
         ),
       );
     }

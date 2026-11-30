@@ -19,8 +19,10 @@ import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../todos/controllers/todo_navigation.dart';
 import '../models/ai_tool_subject.dart';
+import '../pages/settings/ai_memory_entity_page.dart';
 import '../providers/ai_chat_return_provider.dart';
 import '../providers/ai_providers.dart';
+import '../sections/settings/ai_memory_editor_sheet.dart';
 import '../tools/ai_destinations.dart';
 import '../tools/ai_tool.dart';
 import '../viewmodels/ai_task_prompts.dart';
@@ -99,6 +101,14 @@ Future<void> openAiSubject(
       await openAnniversaryList(context);
     case AiSubjectKind.template:
       await openAiTemplate(context, ref, subject.id);
+    case AiSubjectKind.memory:
+      await showAiMemoryDetailSheet(context, ref, subject.id);
+    case AiSubjectKind.memoryEntity:
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => AiMemoryEntityPage(entityId: subject.id),
+        ),
+      );
     case AiSubjectKind.day:
       return;
   }

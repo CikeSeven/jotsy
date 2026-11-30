@@ -62,6 +62,7 @@ import '../../storage/pages/storage_page.dart';
 import '../../todos/controllers/todo_navigation.dart';
 import '../../todos/pages/todo_settings_page.dart';
 import '../pages/ai_recap_page.dart';
+import '../pages/settings/ai_memory_page.dart';
 import '../pages/settings/ai_settings_page.dart';
 import 'ai_tool.dart';
 
@@ -593,6 +594,16 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     tint: AiTint.neutral,
     title: (l10n) => l10n.aiSettingsTitle,
     open: _page(() => const AiSettingsPage()),
+  ),
+  AiDestination(
+    'ai_memory',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.brain,
+    tint: AiTint.tertiary,
+    title: (l10n) => l10n.aiMemoryTitle,
+    available: (env) => env.features.ai,
+    open: _page(() => const AiMemoryPage()),
   ),
   AiDestination(
     'about',

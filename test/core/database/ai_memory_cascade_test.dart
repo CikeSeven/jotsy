@@ -1,0 +1,352 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/ai/memory/ai_memory_types.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  Future<String> insertDiary({
+    String title = '日常',
+    String text = '和小林一起吃午饭',
+    DateTime? createdAt,
+    DateTime? capsuleUnlockAt,
+  }) {
+    return db.createDiary(
+      title: title,
+      contentDocJson: '{"document":{"type":"page","children":[]}}',
+      contentText: text,
+      metadataJson: '{}',
+      createdAtOverride: createdAt ?? DateTime(2026, 6, 1),
+      capsuleUnlockAt: capsuleUnlockAt,
+    );
+  }
+
+  group('FTS5 trigram and local multi-channel search', () {
+    test(
+      'enables FTS5 trigram and retrieves CJK 2-char and 3+ char queries',
+      () async {
+        final supported = await db.ensureAiMemoryFts();
+        expect(supported, isTrue);
+
+        final entityId = await db.createAiMemoryEntity(
+          kind: AiMemoryEntityKind.person.wire,
+          name: '小林',
+          aliases: const <String>['林姐'],
+          relation: '同事',
+          summary: '常一起午饭，十月起换了部门',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+        );
+
+        final m1 = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          entityId: entityId,
+          content: '在杭州西湖边做产品经理，喜欢周末骑行',
+          origin: AiMemoryOrigin.userWritten.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'user', sourceId: ''),
+          ],
+        );
+        final m2 = await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          entityId: entityId,
+          content: '小林在十月调到了新的业务部门',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          validFrom: DateTime(2026, 10, 1),
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'user', sourceId: ''),
+          ],
+        );
+
+        // 3+ 字走 FTS5 trigram
+        final longHits = await db.searchAiMemoriesLocal(query: '产品经理');
+        expect(longHits.map((h) => h.memory.memoryId), contains(m1));
+
+        // 2 字走 LIKE + 实体别名对齐兜底
+        final aliasHits = await db.searchAiMemoriesLocal(query: '林姐');
+        expect(aliasHits.map((h) => h.memory.memoryId), contains(m2));
+      },
+    );
+  });
+
+  group('Source cascades (hard delete, private, trash, capsule, conversation)', () {
+    test(
+      'hard deleting diary deletes sources and moves orphan inferred memory to deleted, keeps user_written',
+      () async {
+        final diaryId = await insertDiary();
+
+        final inferredId = await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          content: '去杭州市区面试',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: diaryId,
+              quote: '今天去杭州市区面试',
+            ),
+          ],
+        );
+
+        final userWrittenId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '住在杭州',
+          origin: AiMemoryOrigin.userWritten.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: diaryId,
+              quote: '住在杭州',
+            ),
+          ],
+        );
+
+        await db.hardDeleteDiary(diaryId);
+
+        expect(await db.getAiMemorySources(inferredId), isEmpty);
+        expect(await db.getAiMemorySources(userWrittenId), isEmpty);
+
+        final inferredAfter = await db.getAiMemory(inferredId);
+        final userAfter = await db.getAiMemory(userWrittenId);
+        expect(inferredAfter?.status, AiMemoryStatus.deleted.wire);
+        expect(userAfter?.status, AiMemoryStatus.active.wire);
+      },
+    );
+
+    test(
+      'moving diary to private notebook suspends memory and removing restores active',
+      () async {
+        final diaryId = await insertDiary();
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '养了一只叫团子的橘猫',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: diaryId,
+            ),
+          ],
+        );
+
+        final privateNbId = await db.createNotebook(
+          name: '私密本',
+          kind: NotebookKind.manual,
+          visibility: NotebookVisibility.hidden,
+        );
+
+        await db.addDiariesToNotebook(privateNbId, <String>[diaryId]);
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.suspended.wire,
+        );
+
+        await db.removeDiariesFromNotebook(privateNbId, <String>[diaryId]);
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.active.wire,
+        );
+      },
+    );
+
+    test(
+      'soft deleting diary suspends memory and restoring resumes active',
+      () async {
+        final diaryId = await insertDiary();
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          content: '完成了半程马拉松',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: diaryId,
+            ),
+          ],
+        );
+
+        await db.softDeleteDiary(diaryId);
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.suspended.wire,
+        );
+
+        await db.restoreDiary(diaryId);
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.active.wire,
+        );
+      },
+    );
+
+    test(
+      'excluded notebook or tag suspends memory via revalidateAiMemorySources',
+      () async {
+        final diaryId = await insertDiary();
+        final nbId = await db.createNotebook(
+          name: '工作笔记',
+          kind: NotebookKind.manual,
+        );
+        await db.addDiariesToNotebook(nbId, <String>[diaryId]);
+
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.note.wire,
+          content: '负责 Q4 产品路线图',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: diaryId,
+            ),
+          ],
+        );
+
+        await db.revalidateAiMemorySources(excludedNotebookIds: <String>{nbId});
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.suspended.wire,
+        );
+
+        await db.revalidateAiMemorySources(
+          excludedNotebookIds: const <String>{},
+        );
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.active.wire,
+        );
+      },
+    );
+
+    test(
+      'D7: deleting AI conversation removes message sources but keeps memory active',
+      () async {
+        final convId = await db.createAiConversation(title: '聊聊偏好');
+        final msgId = await db.addAiMessage(
+          conversationId: convId,
+          role: AiMessageRole.user,
+          content: '以后请叫我阿七',
+        );
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.preference.wire,
+          content: '称呼用户“阿七”',
+          origin: AiMemoryOrigin.userSaid.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.message.wire,
+              sourceId: msgId,
+              quote: '以后请叫我阿七',
+            ),
+          ],
+        );
+
+        await db.deleteAiConversation(convId);
+
+        expect(await db.getAiMemorySources(memId), isEmpty);
+        final after = await db.getAiMemory(memId);
+        expect(after, isNotNull);
+        expect(after!.status, AiMemoryStatus.active.wire);
+      },
+    );
+
+    test(
+      'cleanupMissingDiaries handles post-restore dangling diary sources',
+      () async {
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          content: '去了大理旅行',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: 'diary',
+              sourceId: 'non-existent-diary-id',
+            ),
+          ],
+        );
+
+        await db.revalidateAiMemorySources(cleanupMissingDiaries: true);
+        expect(await db.getAiMemorySources(memId), isEmpty);
+        expect(
+          (await db.getAiMemory(memId))?.status,
+          AiMemoryStatus.deleted.wire,
+        );
+      },
+    );
+
+    test(
+      'purgeExpiredAiMemoriesAndLogs purges >30d deleted items and wipes log body',
+      () async {
+        final oldTime = DateTime(2026, 1, 1);
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.note.wire,
+          content: '旧秘密备忘',
+          origin: AiMemoryOrigin.userWritten.wire,
+          status: AiMemoryStatus.deleted.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'user', sourceId: ''),
+          ],
+          now: oldTime,
+        );
+
+        final purged = await db.purgeExpiredAiMemoriesAndLogs(
+          now: oldTime.add(const Duration(days: 35)),
+        );
+        expect(purged, 1);
+        expect(await db.getAiMemory(memId), isNull);
+
+        final logs = await db.watchAiMemoryLogs(targetId: memId).first;
+        for (final log in logs) {
+          expect(log.before, isNull);
+          expect(log.after, isNull);
+        }
+      },
+    );
+
+    test(
+      'undoAiMemoryConsolidationRun rolls back add, update, and supersede atomically',
+      () async {
+        final oldId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '在 A 公司上班',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'user', sourceId: ''),
+          ],
+        );
+
+        const runId = 'run-test-1';
+        final newId = await db.supersedeAiMemory(
+          oldMemoryId: oldId,
+          kind: AiMemoryKind.profile.wire,
+          content: '入职 B 公司上班',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'user', sourceId: ''),
+          ],
+          actorKind: AiMemoryActorKind.consolidation.wire,
+          actorId: runId,
+        );
+
+        expect(
+          (await db.getAiMemory(oldId))?.status,
+          AiMemoryStatus.superseded.wire,
+        );
+        expect(await db.getAiMemory(newId), isNotNull);
+
+        await db.undoAiMemoryConsolidationRun(runId);
+        expect(
+          (await db.getAiMemory(oldId))?.status,
+          AiMemoryStatus.active.wire,
+        );
+        expect(await db.getAiMemory(newId), isNull);
+      },
+    );
+  });
+}

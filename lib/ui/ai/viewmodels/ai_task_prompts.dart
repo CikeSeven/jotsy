@@ -28,6 +28,7 @@ AiRequest aiWritingRequest(
   String? instruction,
   required String targetText,
   required AiContextDiary diary,
+  String? memoryContext,
 }) {
   final l10n = kit.l10n;
   final String user;
@@ -54,16 +55,17 @@ AiRequest aiWritingRequest(
         '${_textBlock(targetText)}';
   }
   final title = diary.title.trim();
+  final bodyParts = <String>[
+    if (memoryContext != null && memoryContext.trim().isNotEmpty)
+      memoryContext.trim(),
+    if (title.isNotEmpty) '${l10n.aiPromptFieldTitle}: $title',
+    user,
+  ];
   return AiRequest(
     model: '',
     system: kit.system(task: l10n.aiPromptWritingSystem, withStyle: true),
     temperature: kit.temperature(AiTaskKind.writing),
-    messages: [
-      AiMessage.text(
-        AiRole.user,
-        title.isEmpty ? user : '${l10n.aiPromptFieldTitle}: $title\n\n$user',
-      ),
-    ],
+    messages: [AiMessage.text(AiRole.user, bodyParts.join('\n\n'))],
   );
 }
 
@@ -77,6 +79,7 @@ AiRequest aiSuggestRequest(
   required AiContextDiary diary,
   required List<String> tags,
   required List<String> moods,
+  List<String> entityNames = const <String>[],
 }) {
   final l10n = kit.l10n;
   final user = <String>[
@@ -84,6 +87,8 @@ AiRequest aiSuggestRequest(
     aiSuggestFormat,
     if (tags.isNotEmpty)
       l10n.aiPromptSuggestTagsList(tags.take(200).join(', ')),
+    if (entityNames.isNotEmpty)
+      '${l10n.aiPromptMemoryCues}\n${entityNames.take(20).join(', ')}',
     if (moods.isNotEmpty) l10n.aiPromptSuggestMoodList(moods.join(' ')),
     kit.diary(diary, maxWords: _budget(kit)),
   ].join('\n\n');
@@ -112,16 +117,19 @@ AiRequest aiDescribeImageRequest(AiPromptKit kit, AiImagePart image) {
   );
 }
 
-/// 读后回应：以人设读完一篇日记后回应，可附图片。
+/// 读后回应：以人设读完一篇日记后回应，可附图片与按需记忆上下文。
 AiRequest aiReplyRequest(
   AiPromptKit kit, {
   required AiContextDiary diary,
   required AiPersonaInfo persona,
   List<AiImagePart> images = const <AiImagePart>[],
+  String? memoryContext,
 }) {
   final l10n = kit.l10n;
   final text = <String>[
     l10n.aiPromptReplyInstruction,
+    if (memoryContext != null && memoryContext.trim().isNotEmpty)
+      memoryContext.trim(),
     if (images.isNotEmpty) l10n.aiPromptImagesAttached(images.length),
     kit.diary(diary, maxWords: _budget(kit)),
   ].join('\n\n');
@@ -135,17 +143,20 @@ AiRequest aiReplyRequest(
   );
 }
 
-/// 写作灵感：今天的日期（含节气等）、可选天气与最近几篇日记（整篇，
-/// 合计不超过“最多发送”）。
+/// 写作灵感：今天的日期（含节气等）、可选天气、可选记忆线索与最近几篇日记
+/// （整篇，合计不超过“最多发送”）。
 AiRequest aiPromptsRequest(
   AiPromptKit kit, {
   required String todayLine,
   List<AiContextDiary> recent = const <AiContextDiary>[],
+  List<String> memoryCues = const <String>[],
 }) {
   final l10n = kit.l10n;
   final parts = <String>[
     l10n.aiPromptPromptsInstruction,
     l10n.aiPromptPromptsToday(todayLine),
+    if (memoryCues.isNotEmpty)
+      '${l10n.aiPromptMemoryCues}\n${[for (final cue in memoryCues) '- $cue'].join('\n')}',
     if (recent.isNotEmpty) ...[
       l10n.aiPromptPromptsRecent,
       for (final item in aiBudgetDiaries(recent, budget: _budget(kit)))

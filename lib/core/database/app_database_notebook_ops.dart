@@ -10,7 +10,8 @@ mixin _AppDatabaseNotebookOps
     on
         _$AppDatabase,
         _AppDatabaseNotebookEntryOps,
-        _AppDatabaseNotebookTreeOps {
+        _AppDatabaseNotebookTreeOps,
+        _AppDatabaseAiMemoryCascadeOps {
   /// 书架上的全部日记本：置顶的在前，再按手动顺序，同序按本地 id 保证稳定。
   Stream<List<NotebookRow>> watchNotebooks() {
     return (select(notebooks)..orderBy(_notebookShelfOrder)).watch();
@@ -146,6 +147,9 @@ GROUP BY n.notebook_id
             ))
             .write(const DiaryNotebooksCompanion(chapterId: Value(null)));
       }
+      if (visibility != null || parentId.present) {
+        await revalidateAiMemorySources();
+      }
     });
   }
 
@@ -220,6 +224,7 @@ GROUP BY n.notebook_id
         diaryNotebooks,
       )..where((t) => t.notebookId.equals(row.id))).go();
       await (delete(notebooks)..where((t) => t.id.equals(row.id))).go();
+      await revalidateAiMemorySources();
       return NotebookDeletion._(
         Map<String, DateTime?>.unmodifiable(archivedAt),
         notebook: row,
@@ -271,6 +276,7 @@ GROUP BY n.notebook_id
         deletion.notebook.parentId,
         deletion.childIds,
       );
+      await revalidateAiMemorySources();
     });
   }
 
@@ -308,6 +314,7 @@ GROUP BY n.notebook_id
       )..where((t) => t.notebookId.equals(source.id))).go();
       await (delete(notebooks)..where((t) => t.id.equals(source.id))).go();
       await repairNotebookHierarchy();
+      await revalidateAiMemorySources();
     });
   }
 
@@ -350,6 +357,7 @@ GROUP BY n.notebook_id
             ),
       ];
       await batch((batch) => batch.insertAll(diaryNotebooks, rows));
+      await revalidateAiMemorySources();
       return rows.length;
     });
   }

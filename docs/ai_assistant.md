@@ -245,3 +245,14 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 
 - 单元与 widget 测试用 `test/support/fake_ai.dart` 的 `FakeAiChatClient` / `fakeAiService` 替换 `aiServiceProvider`，不联网；智能体用按队列回放的 `scriptedAiService` 与 `textTurn` / `toolTurn` 编排每一步（`test/ui/ai/ai_agent_chat_test.dart`、`test/core/services/ai/ai_agent_loop_test.dart`）；协议客户端的测试在本地 `HttpServer.bind(loopback, 0)` 上回放准备好的流（`test/core/services/ai/`，工具调用见 `ai_tool_calls_test.dart`）。
 - 手动验证用 `dart run tool/ai_mock_server.dart`：在本机起一个同时实现四种协议的服务（默认端口 8787），流式回显请求、可注入错误与思考过程，见脚本开头的说明。在 Jotsy 里添加“自定义（OpenAI 兼容）”服务，地址填 `http://127.0.0.1:8787/v1`（OpenAI Responses 同一地址；Anthropic 格式填 `http://127.0.0.1:8787`，Gemini 格式填 `http://127.0.0.1:8787/v1beta`），密钥随便填。请求带着工具时，在问题里写 `/tool 工具名 {"参数": 1}` 让它按该协议调用这个工具（参数分两段流式发出），收到工具结果后它回答结果内容。
+
+## 12. 记忆
+
+记忆模块（`AiModule.memory`，默认关闭）用本地 Drift 5 张表（schema v25：`ai_memories`、`ai_memory_sources`、`ai_memory_entities`、`ai_memory_log`、`ai_memory_runs`，加 FTS5 `trigram` 虚表与 `LIKE` 兜底）管理用户偏好、个人画像、人物/地点/宠物/组织实体、时期与事件、待跟进事项与本地统计规律。
+
+- **旧版迁移与设置**：旧版 `AiPreferences.aboutMe` 由 `migrateLegacyAboutMeToMemories` 幂等迁入 `user_written` 置顶画像记忆并清空原字段；`AiProfilePage` 收敛为“写作风格”并提供前往记忆页的横幅。记忆选项全部存在 `AiPreferences.memory`（`AiMemoryOptions`）。
+- **注入与缓存**：对话系统提示词只在记忆开启时附加静态的 `aiPromptMemoryGuide`；动态快照（`buildAiMemorySnapshot`，按偏好 → 置顶 → 画像 → 进行中时期 → 前 8 实体 → 到期前后 14 天待跟进 → 已确认规律 7 层贪心组装至 `snapshotBudget`）仅随首轮用户问题发送并在滑动窗口丢出时重放，保持前缀缓存命中；单段对话支持 `AiConversationOptions.memoryOff` 关闭记忆。
+- **单次功能取用**：读后回应注入偏好与日记命中实体/时期并在回应卡显示“参考了 N 条记忆”；写作灵感注入最多 3 条待跟进/进行中时期并支持“不再追问这件事”归档；回顾注入偏好、时段内时期/事件与主要人物并在完成后提供“从这份回顾整理记忆”；写作助手仅注入偏好；智能填写仅注入实体名列表；单篇功能用于私密日记时一律不读不写记忆。
+- **工具与安全**：新增 5 个工具（`recall_memories`、`search_conversations`、`remember`、`update_memory`、`forget_memory`），写工具由 `AiMemoryOptions.allowAiWrites` 独立门控，支持 `[Mn]` 整段连续编号与版本校验撤销。AI 写入与外部导入均经 `ai_memory_sensitive.dart` 硬拦截敏感编号、校验来源权威与防提示注入；用户手动编辑不受硬拦截限制。对 `user_written` 条目 AI 只能提议、不能直接改写或删除。
+- **整理与统计规律**：`executeAiMemoryConsolidation` 增量扫描上次水位后的非私密日记与未关记忆的对话，经快速模型（`AiTaskKind.memory`）分块抽取、本地摘句核对、实体对齐与冲突裁决、实体滚动摘要与本地出现统计、可选零正文发送的本地统计规律（`ai_memory_patterns.dart`，非诊断口径、一律 `pending`）与过时检查；整次运行支持 `undoAiMemoryConsolidationRun` 一键撤销。另有默认关闭的后台自动整理（`maybeRunAutoAiMemoryConsolidation`），遵循与自动回应相同的已确认主机门控。
+- **备份、同步与导入导出**：5 张表随完整备份导出恢复与合并（日记包不带）；`ai_memories` 与 `ai_memory_entities`（内嵌排序后的 `sources`）纳入局域网同步格式版本 7；支持 `jotsy-ai-memory` v1 JSON / Markdown 导出以及从其他 AI 粘贴导入（一律进 `pending`）；离线评测工具位于 `tool/ai_memory_eval/ai_memory_eval.dart`。

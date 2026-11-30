@@ -19,6 +19,7 @@ import '../../../core/database/app_database.dart';
 import '../../settings/models/release_notes_document.dart';
 import '../controllers/ai_chat_controller.dart';
 import '../models/ai_agent_steps.dart';
+import '../models/ai_memory.dart';
 import '../viewmodels/ai_answer_segments.dart';
 import '../viewmodels/ai_citations.dart';
 import '../viewmodels/ai_task_prompts.dart';
@@ -31,6 +32,8 @@ class AiAnswerMeta {
     this.output,
     this.cached,
     this.contextEntries,
+    this.usedMemoryCount,
+    this.memoryRefs = const <AiMemoryRef>[],
     this.agentEnd,
     this.thinkingMs,
   });
@@ -41,11 +44,17 @@ class AiAnswerMeta {
       final json = jsonDecode(raw);
       if (json is Map) {
         int? number(String key) => json[key] is int ? json[key] as int : null;
+        final cited = AiMemoryRef.decodeList(json['citedMemoryRefs']);
+        final fallback = cited.isNotEmpty
+            ? cited
+            : AiMemoryRef.decodeList(json['memoryRefs']);
         return AiAnswerMeta(
           input: number('inputTokens'),
           output: number('outputTokens'),
           cached: number('cachedTokens'),
           contextEntries: number('contextEntries'),
+          usedMemoryCount: number('usedMemoryCount'),
+          memoryRefs: fallback,
           agentEnd: json['agentEnd'] is String
               ? json['agentEnd'] as String
               : null,
@@ -67,6 +76,12 @@ class AiAnswerMeta {
   /// 这一轮放进上下文的篇数；“继续聊聊”带进来的回应等没有检索过的为 null。
   final int? contextEntries;
 
+  /// 这一轮触及或引用的记忆条数。
+  final int? usedMemoryCount;
+
+  /// 回答里引用到的记忆编号快照（`[Mn]`，点击胶囊打开详情）。
+  final List<AiMemoryRef> memoryRefs;
+
   /// 智能体没有正常作答的原因（步数用完 / 响应被截断）。
   final String? agentEnd;
 
@@ -83,6 +98,8 @@ class AiParsedMessage {
     required this.meta,
     required this.citations,
     required this.citationByRef,
+    this.memoryRefs = const <AiMemoryRef>[],
+    this.memoryRefByRef = const <String, AiMemoryRef>{},
     required this.steps,
     required this.segments,
     required this.markdownBlocksBySegment,
@@ -96,6 +113,8 @@ class AiParsedMessage {
   final AiAnswerMeta meta;
   final List<AiCitation> citations;
   final Map<String, AiCitation> citationByRef;
+  final List<AiMemoryRef> memoryRefs;
+  final Map<String, AiMemoryRef> memoryRefByRef;
   final List<AiAgentStepRecord> steps;
   final List<AiAnswerSegment> segments;
 
@@ -206,12 +225,18 @@ class AiParsedMessageCache {
       growable: false,
     );
     final error = aiMessageError(row);
+    final memoryRefs = meta.memoryRefs;
+    final memoryRefByRef = memoryRefs.isEmpty
+        ? const <String, AiMemoryRef>{}
+        : <String, AiMemoryRef>{for (final m in memoryRefs) m.ref: m};
     return AiParsedMessage(
       row: row,
       showReasoning: showReasoning,
       meta: meta,
       citations: citations,
       citationByRef: citationByRef,
+      memoryRefs: memoryRefs,
+      memoryRefByRef: memoryRefByRef,
       steps: steps,
       segments: segments,
       markdownBlocksBySegment: blocksBySegment,

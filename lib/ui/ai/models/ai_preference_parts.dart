@@ -24,11 +24,13 @@ enum AiModule {
   todos,
 
   /// 图片理解：把日记里的图片一起发给模型（模型不认图片时自动只发文字）。
-  vision;
+  vision,
 
-  /// 总开关打开后默认开启的模块。现在全部默认开启；“默认关、需要单独打开”
-  /// 的机制（偏好里的 `on` 列表）保留给以后可能新增的模块。
-  bool get enabledByDefault => true;
+  /// 记忆：跨对话记住偏好、人物、近况与待跟进（默认关闭，需主动开启）。
+  memory;
+
+  /// 总开关打开后默认开启的模块；`memory` 默认关闭（由用户主动开启）。
+  bool get enabledByDefault => this != memory;
 
   static AiModule? fromName(Object? raw) {
     for (final value in values) {

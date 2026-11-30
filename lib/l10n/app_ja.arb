@@ -7771,6 +7771,18 @@
   "@diaryImageMenuCopy": {
     "description": "Image menu: copy the image (paste it back into the body or another app)."
   },
+  "diaryImageMenuSetCover": "表紙に設定",
+  "@diaryImageMenuSetCover": {
+    "description": "Image menu in the diary editor: set this body image as the diary cover."
+  },
+  "diaryImageMenuClearCover": "表紙を解除",
+  "@diaryImageMenuClearCover": {
+    "description": "Image menu in the diary editor when this image is already the diary cover: remove the cover."
+  },
+  "diaryImageMenuCoverCleared": "表紙を解除しました",
+  "@diaryImageMenuCoverCleared": {
+    "description": "SnackBar hint shown after removing the diary cover from the body image menu."
+  },
   "diaryPreviewStyleLongImage": "長い画像の表示",
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."

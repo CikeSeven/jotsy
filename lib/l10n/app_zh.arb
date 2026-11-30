@@ -7718,6 +7718,18 @@
   "@diaryImageMenuCopy": {
     "description": "正文图片菜单：复制图片（可粘贴回正文或其他应用）。"
   },
+  "diaryImageMenuSetCover": "设为封面",
+  "@diaryImageMenuSetCover": {
+    "description": "正文图片菜单：把这张正文图片设为这篇日记的封面。"
+  },
+  "diaryImageMenuClearCover": "取消封面",
+  "@diaryImageMenuClearCover": {
+    "description": "正文图片菜单：这张图片已是当前封面时，取消日记封面。"
+  },
+  "diaryImageMenuCoverCleared": "已取消封面",
+  "@diaryImageMenuCoverCleared": {
+    "description": "从正文图片菜单取消日记封面后的轻提示。"
+  },
   "diaryPreviewStyleLongImage": "长图显示",
   "@diaryPreviewStyleLongImage": {
     "description": "预览页设置“正文”标签：正文长图的显示方式。"

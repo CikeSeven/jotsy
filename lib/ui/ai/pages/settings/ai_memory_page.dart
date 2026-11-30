@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../../app/theme/expressive_surfaces.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../../core/services/app_service.dart';
@@ -22,7 +23,7 @@ import '../../../settings/widgets/settings_option_tiles.dart';
 import '../../../widgets/expressive_loading_indicator.dart';
 import '../../../widgets/expressive_menu/expressive_menu_button.dart';
 import '../../../widgets/expressive_menu/expressive_menu_item.dart';
-import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
+import '../../../widgets/search_pill_field.dart';
 import '../../controllers/ai_memory_consolidation_flow.dart';
 import '../../controllers/ai_memory_ui_actions.dart';
 import '../../models/ai_memory.dart';
@@ -47,6 +48,7 @@ class AiMemoryPage extends ConsumerStatefulWidget {
 
 class _AiMemoryPageState extends ConsumerState<AiMemoryPage> {
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   String _query = '';
   bool _showSensitive = false;
   bool _showTrash = false;
@@ -61,6 +63,7 @@ class _AiMemoryPageState extends ConsumerState<AiMemoryPage> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -339,29 +342,18 @@ class _AiMemoryPageState extends ConsumerState<AiMemoryPage> {
           ],
         ),
         const SizedBox(height: 16),
+        // 左右 16dp 与上方/下方 SettingsCardGroup 卡片边缘对齐，并复用统一胶囊搜索框。
         Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: TextField(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: SearchPillField(
             controller: _search,
-            decoration: InputDecoration(
-              hintText: l10n.aiMemorySearchHint,
-              prefixIcon: const Padding(
-                padding: EdgeInsets.all(14),
-                child: FaIcon(FontAwesomeIcons.magnifyingGlass, size: 15),
-              ),
-              suffixIcon: _query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: l10n.commonClose,
-                      onPressed: () {
-                        _search.clear();
-                        setState(() => _query = '');
-                      },
-                      icon: const FaIcon(FontAwesomeIcons.xmark, size: 14),
-                    ),
-            ),
+            focusNode: _searchFocus,
+            hintText: l10n.aiMemorySearchHint,
             onChanged: (String value) => setState(() => _query = value),
-            contextMenuBuilder: appTextContextMenuBuilder,
+            fill: colors.brightness == Brightness.light
+                ? ExpressiveSurfaces.cardColor(colors)
+                : colors.surfaceContainerHigh,
+            idleOutline: ExpressiveSurfaces.cardBorderColor(colors),
           ),
         ),
         if (isEmptyAll)

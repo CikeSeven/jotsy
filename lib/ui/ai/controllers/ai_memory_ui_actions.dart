@@ -14,6 +14,7 @@ import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
+import '../../widgets/keyboard_visibility.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../models/ai_memory.dart';
 import '../pages/settings/ai_memory_entity_page.dart';
@@ -26,6 +27,7 @@ import '../viewmodels/ai_chat_export.dart';
 import '../viewmodels/ai_labels.dart';
 import '../viewmodels/ai_memory_labels.dart';
 import '../widgets/ai_dialogs.dart';
+import '../widgets/ai_tap_outside_unfocus.dart';
 import 'ai_chat_export_flow.dart';
 import 'ai_memory_consolidation_flow.dart';
 import 'ai_privacy_gate.dart';
@@ -279,100 +281,105 @@ Future<void> showAddAiMemoryEntitySheet(
   var kind = AiMemoryEntityKind.person;
   final created = await showAppModalBottomSheet<String>(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 520),
-    builder: (BuildContext sheetContext) => StatefulBuilder(
-      builder: (BuildContext ctx, StateSetter setLocal) {
-        final l10n = ctx.l10n;
-        final colors = Theme.of(ctx).colorScheme;
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  l10n.aiMemoryEntityAdd,
-                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+    builder: (BuildContext sheetContext) => AiTapOutsideUnfocus(
+      child: KeyboardInsetPadding(
+        child: StatefulBuilder(
+          builder: (BuildContext ctx, StateSetter setLocal) {
+            final l10n = ctx.l10n;
+            final colors = Theme.of(ctx).colorScheme;
+            return SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    for (final k in AiMemoryEntityKind.values)
-                      ChoiceChip(
-                        avatar: FaIcon(
-                          aiMemoryEntityKindIcon(k.wire),
-                          size: 13,
+                    Text(
+                      l10n.aiMemoryEntityAdd,
+                      style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        for (final k in AiMemoryEntityKind.values)
+                          ChoiceChip(
+                            avatar: FaIcon(
+                              aiMemoryEntityKindIcon(k.wire),
+                              size: 13,
+                            ),
+                            label: Text(aiMemoryEntityKindLabel(l10n, k.wire)),
+                            selected: kind == k,
+                            onSelected: (_) => setLocal(() => kind = k),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameCtrl,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        labelText: l10n.aiMemoryEntityNameLabel,
+                      ),
+                      contextMenuBuilder: appTextContextMenuBuilder,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: relationCtrl,
+                      decoration: InputDecoration(
+                        labelText: l10n.aiMemoryEntityRelationLabel,
+                      ),
+                      contextMenuBuilder: appTextContextMenuBuilder,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.onSurfaceVariant,
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: Text(l10n.commonCancel),
                         ),
-                        label: Text(aiMemoryEntityKindLabel(l10n, k.wire)),
-                        selected: kind == k,
-                        onSelected: (_) => setLocal(() => kind = k),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: l10n.aiMemoryEntityNameLabel,
-                  ),
-                  contextMenuBuilder: appTextContextMenuBuilder,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: relationCtrl,
-                  decoration: InputDecoration(
-                    labelText: l10n.aiMemoryEntityRelationLabel,
-                  ),
-                  contextMenuBuilder: appTextContextMenuBuilder,
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: <Widget>[
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.onSurfaceVariant,
-                      ),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text(l10n.commonCancel),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () async {
-                        final name = nameCtrl.text.trim();
-                        if (name.isEmpty) return;
-                        final id = await ref
-                            .read(appDatabaseProvider)
-                            .createAiMemoryEntity(
-                              kind: kind.wire,
-                              name: name,
-                              relation: relationCtrl.text.trim().isEmpty
-                                  ? null
-                                  : relationCtrl.text.trim(),
-                              origin: AiMemoryOrigin.userWritten.wire,
-                              actorKind: AiMemoryActorKind.user.wire,
-                            );
-                        if (ctx.mounted) Navigator.of(ctx).pop(id);
-                      },
-                      child: Text(l10n.commonSave),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: () async {
+                            final name = nameCtrl.text.trim();
+                            if (name.isEmpty) return;
+                            final id = await ref
+                                .read(appDatabaseProvider)
+                                .createAiMemoryEntity(
+                                  kind: kind.wire,
+                                  name: name,
+                                  relation: relationCtrl.text.trim().isEmpty
+                                      ? null
+                                      : relationCtrl.text.trim(),
+                                  origin: AiMemoryOrigin.userWritten.wire,
+                                  actorKind: AiMemoryActorKind.user.wire,
+                                );
+                            if (ctx.mounted) Navigator.of(ctx).pop(id);
+                          },
+                          child: Text(l10n.commonSave),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+              ),
+            );
+          },
+        ),
+      ),
     ),
   );
   nameCtrl.dispose();

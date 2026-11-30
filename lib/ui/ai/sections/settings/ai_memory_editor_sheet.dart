@@ -23,6 +23,7 @@ import '../../../diaries/controllers/diary_link_open_flow.dart';
 import '../../../home/widgets/home_hint_visibility_scope.dart';
 import '../../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../../widgets/expressive_loading_indicator.dart';
+import '../../../widgets/keyboard_visibility.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../../controllers/ai_memory_consolidation_flow.dart';
 import '../../models/ai_memory.dart';
@@ -32,6 +33,7 @@ import '../../providers/ai_memory_providers.dart';
 import '../../viewmodels/ai_memory_labels.dart';
 import '../../widgets/ai_dialogs.dart';
 import '../../widgets/ai_page_scaffold.dart';
+import '../../widgets/ai_tap_outside_unfocus.dart';
 
 const List<AiMemoryKind> _editableKinds = <AiMemoryKind>[
   AiMemoryKind.preference,
@@ -53,6 +55,7 @@ Future<String?> showAiMemoryEditorSheet(
 }) {
   return showAppModalBottomSheet<String>(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
@@ -221,151 +224,158 @@ class _AiMemoryEditorSheetState extends ConsumerState<_AiMemoryEditorSheet> {
         ? _editableKinds
         : <AiMemoryKind>[..._editableKinds, _kind];
 
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              editing ? l10n.aiMemoryEditTitle : l10n.aiMemoryAddTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _content,
-              autofocus: !editing,
-              minLines: 2,
-              maxLines: 6,
-              maxLength: 600,
-              decoration: InputDecoration(
-                labelText: l10n.aiMemoryContentLabel,
-                hintText: l10n.aiMemoryContentHint,
-                alignLabelWithHint: true,
-              ),
-              contextMenuBuilder: appTextContextMenuBuilder,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.aiMemoryKindLabel,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+    // 键盘留白只交由 KeyboardInsetPadding 逐帧更新，避免整个编辑面板随键盘动画重建。
+    return AiTapOutsideUnfocus(
+      child: KeyboardInsetPadding(
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (final k in kinds)
-                  ChoiceChip(
-                    label: Text(aiMemoryKindLabel(l10n, k.wire)),
-                    selected: _kind == k,
-                    onSelected: (_) => setState(() => _kind = k),
+                Text(
+                  editing ? l10n.aiMemoryEditTitle : l10n.aiMemoryAddTitle,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_kind == AiMemoryKind.followup)
-              TextField(
-                controller: _due,
-                decoration: InputDecoration(
-                  labelText: l10n.aiMemoryDueLabel,
-                  hintText: 'YYYY-MM-DD',
                 ),
-                contextMenuBuilder: appTextContextMenuBuilder,
-              )
-            else
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _validFrom,
-                      decoration: InputDecoration(
-                        labelText: l10n.aiMemoryValidFromLabel,
-                        hintText: 'YYYY-MM-DD',
-                      ),
-                      contextMenuBuilder: appTextContextMenuBuilder,
-                    ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _content,
+                  autofocus: !editing,
+                  minLines: 2,
+                  maxLines: 6,
+                  maxLength: 600,
+                  decoration: InputDecoration(
+                    labelText: l10n.aiMemoryContentLabel,
+                    hintText: l10n.aiMemoryContentHint,
+                    alignLabelWithHint: true,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _validTo,
-                      decoration: InputDecoration(
-                        labelText: l10n.aiMemoryValidToLabel,
-                        hintText: 'YYYY-MM-DD',
-                      ),
-                      contextMenuBuilder: appTextContextMenuBuilder,
-                    ),
+                  contextMenuBuilder: appTextContextMenuBuilder,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.aiMemoryKindLabel,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
-                ],
-              ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.aiMemoryPin),
-              value: _pinned,
-              onChanged: (bool v) => setState(() => _pinned = v),
-            ),
-            if (editing)
-              Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  TextButton.icon(
-                    onPressed: () => unawaited(
-                      showAiMemorySourcesSheet(
-                        context,
-                        ref,
-                        targetId: widget.existing!.memoryId,
-                        title: widget.existing!.content,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    for (final k in kinds)
+                      ChoiceChip(
+                        label: Text(aiMemoryKindLabel(l10n, k.wire)),
+                        selected: _kind == k,
+                        onSelected: (_) => setState(() => _kind = k),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_kind == AiMemoryKind.followup)
+                  TextField(
+                    controller: _due,
+                    decoration: InputDecoration(
+                      labelText: l10n.aiMemoryDueLabel,
+                      hintText: 'YYYY-MM-DD',
                     ),
-                    icon: const FaIcon(FontAwesomeIcons.link, size: 12),
-                    label: Text(l10n.aiMemorySourcesTitle),
+                    contextMenuBuilder: appTextContextMenuBuilder,
+                  )
+                else
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          controller: _validFrom,
+                          decoration: InputDecoration(
+                            labelText: l10n.aiMemoryValidFromLabel,
+                            hintText: 'YYYY-MM-DD',
+                          ),
+                          contextMenuBuilder: appTextContextMenuBuilder,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _validTo,
+                          decoration: InputDecoration(
+                            labelText: l10n.aiMemoryValidToLabel,
+                            hintText: 'YYYY-MM-DD',
+                          ),
+                          contextMenuBuilder: appTextContextMenuBuilder,
+                        ),
+                      ),
+                    ],
                   ),
-                  TextButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => AiMemoryLogsPage(
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.aiMemoryPin),
+                  value: _pinned,
+                  onChanged: (bool v) => setState(() => _pinned = v),
+                ),
+                if (editing)
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      TextButton.icon(
+                        onPressed: () => unawaited(
+                          showAiMemorySourcesSheet(
+                            context,
+                            ref,
                             targetId: widget.existing!.memoryId,
+                            title: widget.existing!.content,
                           ),
                         ),
-                      );
-                    },
-                    icon: const FaIcon(
-                      FontAwesomeIcons.clockRotateLeft,
-                      size: 12,
+                        icon: const FaIcon(FontAwesomeIcons.link, size: 12),
+                        label: Text(l10n.aiMemorySourcesTitle),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => AiMemoryLogsPage(
+                                targetId: widget.existing!.memoryId,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const FaIcon(
+                          FontAwesomeIcons.clockRotateLeft,
+                          size: 12,
+                        ),
+                        label: Text(l10n.aiMemoryHistoryTitle),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: Text(l10n.commonCancel),
                     ),
-                    label: Text(l10n.aiMemoryHistoryTitle),
-                  ),
-                ],
-              ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: <Widget>[
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceVariant,
-                  ),
-                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                  child: Text(l10n.commonCancel),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(l10n.commonSave),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _saving ? null : _save,
+                      child: Text(l10n.commonSave),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -400,6 +410,7 @@ Future<void> showAiMemoryDetailSheet(
   }
   await showAppModalBottomSheet<void>(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
@@ -519,6 +530,7 @@ Future<void> showAiMemorySourcesSheet(
 }) {
   return showAppModalBottomSheet<void>(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
@@ -646,6 +658,7 @@ Future<void> showAiMemoryRefsListSheet(
 ) {
   return showAppModalBottomSheet<void>(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
@@ -698,6 +711,7 @@ Future<void> showAiMemoryRefsListSheet(
 Future<int?> showAiMemoryImportSheet(BuildContext context, WidgetRef ref) {
   return showAppModalBottomSheet<int>(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
@@ -745,63 +759,69 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              l10n.aiMemoryImportTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.aiMemoryImportHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _controller,
-              minLines: 5,
-              maxLines: 12,
-              decoration: InputDecoration(
-                hintText: l10n.aiMemoryImportHint,
-                alignLabelWithHint: true,
-              ),
-              contextMenuBuilder: appTextContextMenuBuilder,
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+    // 随软键盘弹起与多行输入框增高一起抬升面板，同时只在 KeyboardInsetPadding
+    // 这一层消费 viewInsets，避免编辑区随键盘动画逐帧重建。
+    return AiTapOutsideUnfocus(
+      child: KeyboardInsetPadding(
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceVariant,
+                Text(
+                  l10n.aiMemoryImportTitle,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
-                  onPressed: _running
-                      ? null
-                      : () => Navigator.of(context).pop(),
-                  child: Text(l10n.commonCancel),
                 ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _running ? null : _submit,
-                  child: _running
-                      ? const ExpressiveLoadingIndicator(size: 16)
-                      : Text(l10n.aiMemoryImportStart),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.aiMemoryImportHint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _controller,
+                  minLines: 5,
+                  maxLines: 12,
+                  decoration: InputDecoration(
+                    hintText: l10n.aiMemoryImportHint,
+                    alignLabelWithHint: true,
+                  ),
+                  contextMenuBuilder: appTextContextMenuBuilder,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: _running
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: Text(l10n.commonCancel),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _running ? null : _submit,
+                      child: _running
+                          ? const ExpressiveLoadingIndicator(size: 16)
+                          : Text(l10n.aiMemoryImportStart),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -24,6 +24,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_conten
 import 'package:node_diary/ui/settings/controllers/diary_preview_style_editor_controller.dart';
 import 'package:node_diary/ui/settings/sections/diary_preview_style/diary_preview_style_body_tab.dart';
 import 'package:node_diary/ui/settings/sections/settings_editor_section.dart';
+import 'package:node_diary/ui/widgets/floating_top_bar/floating_top_bar_host.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/expressive_test_theme.dart';
@@ -143,9 +144,10 @@ void main() {
     double targetPixels,
   ) async {
     final controller = previewScrollController(tester);
-    controller.jumpTo(targetPixels + 20);
+    final revealDelta = FloatingTopBarHost.revealScrollThreshold + 8;
+    controller.jumpTo(targetPixels + revealDelta);
     await tester.pump();
-    // 稍微上滚 20dp 让随滚动隐藏的浮岛顶栏重新浮出，便于点按返回 / 编辑按钮。
+    // 上滚超过浮岛浮出阈值，让随滚动隐藏的浮岛顶栏重新浮出，便于点按返回 / 编辑按钮。
     controller.jumpTo(targetPixels);
     await tester.pumpAndSettle();
   }

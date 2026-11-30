@@ -10,6 +10,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_platform.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../controllers/mind_map_viewport_controller.dart';
+import '../controllers/mind_map_viewport_gesture_tracker.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_node_content.dart';
 import '../layout/mind_map_scene.dart';
@@ -73,11 +74,13 @@ class MindMapCanvas extends StatefulWidget {
 
   /// 画布平移超过这个屏幕距离（dp）才触发 [onViewportGesture] 收起顶栏，与
   /// `FloatingTopBarHost.hideScrollThreshold` 保持同一手感。
-  static const double viewportGesturePanThreshold = 72;
+  static const double viewportGesturePanThreshold =
+      MindMapViewportGestureTracker.defaultPanThreshold;
 
   /// 画布捏合 / 滚轮缩放比例变化超过这个幅度（放大至 `1 + 阈值` 或缩小至
   /// `1 / (1 + 阈值)`）才触发 [onViewportGesture] 收起顶栏。
-  static const double viewportGestureScaleThreshold = 0.1;
+  static const double viewportGestureScaleThreshold =
+      MindMapViewportGestureTracker.defaultScaleThreshold;
 
   /// 用户亲手明显移动或缩放了画面：拖动 / 触控板 / 滚轮平移超过
   /// [viewportGesturePanThreshold]，或捏合 / 滚轮缩放超过
@@ -120,14 +123,9 @@ class MindMapCanvasState extends State<MindMapCanvas>
   Offset _lastTapPosition = Offset.zero;
 
   // 手势：平移缩放或拖动节点。
-  static const Duration _wheelAccumulateWindow = Duration(milliseconds: 400);
+  final MindMapViewportGestureTracker _viewportGesture =
+      MindMapViewportGestureTracker();
   double _lastGestureScale = 1;
-  Offset _gesturePanDelta = Offset.zero;
-  double _gestureZoomFactor = 1;
-  bool _viewportGestureReported = false;
-  Offset _wheelPanDelta = Offset.zero;
-  double _wheelZoomFactor = 1;
-  Duration? _lastWheelTimestamp;
   _NodeDrag? _drag;
   Offset? _longPressStart;
   bool _longPressMoved = false;
@@ -398,7 +396,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
         }
         controller.select(id);
       case MindMapEmptyHit():
-        _resetWheelGestureAccumulator();
+        _viewportGesture.resetWheel();
         widget.onEmptyTap?.call();
         if (controller.editingId != null) {
           controller.stopEditing();
@@ -438,34 +436,9 @@ class MindMapCanvasState extends State<MindMapCanvas>
     }
   }
 
-  static bool _exceedsScaleThreshold(double factor) {
-    if (factor <= 0) return false;
-    final ratio = factor >= 1 ? factor : 1 / factor;
-    return ratio >= 1 + MindMapCanvas.viewportGestureScaleThreshold;
-  }
-
-  void _resetWheelGestureAccumulator() {
-    _wheelPanDelta = Offset.zero;
-    _wheelZoomFactor = 1;
-    _lastWheelTimestamp = null;
-  }
-
-  void _maybeReportViewportGesture() {
-    if (_viewportGestureReported) return;
-    final panned =
-        _gesturePanDelta.distance >= MindMapCanvas.viewportGesturePanThreshold;
-    if (panned || _exceedsScaleThreshold(_gestureZoomFactor)) {
-      _viewportGestureReported = true;
-      widget.onViewportGesture?.call();
-    }
-  }
-
   void _onScaleStart(ScaleStartDetails details) {
     _lastGestureScale = 1;
-    _gesturePanDelta = Offset.zero;
-    _gestureZoomFactor = 1;
-    _viewportGestureReported = false;
-    _resetWheelGestureAccumulator();
+    _viewportGesture.startGesture();
     // 桌面上鼠标按在节点上拖：直接拖动节点（不必长按）。
     if (widget.interactive &&
         details.pointerCount == 1 &&
@@ -486,38 +459,40 @@ class MindMapCanvasState extends State<MindMapCanvas>
     }
     final viewport = widget.viewport;
     viewport.panBy(details.focalPointDelta);
-    _gesturePanDelta += details.focalPointDelta;
+    var zoomFactor = 1.0;
     if (details.pointerCount > 1 || details.scale != 1) {
       final factor = details.scale / _lastGestureScale;
       _lastGestureScale = details.scale;
       if (factor != 1) {
         viewport.zoomAt(details.localFocalPoint, factor);
-        if (factor > 0) _gestureZoomFactor *= factor;
+        if (factor > 0) zoomFactor = factor;
       }
     }
-    _maybeReportViewportGesture();
+    if (_viewportGesture.recordGestureUpdate(
+      panDelta: details.focalPointDelta,
+      zoomFactor: zoomFactor,
+    )) {
+      widget.onViewportGesture?.call();
+    }
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
-    final panDelta = _gesturePanDelta;
-    final reported = _viewportGestureReported;
-    _gesturePanDelta = Offset.zero;
-    _gestureZoomFactor = 1;
-    _viewportGestureReported = false;
     if (_drag != null) {
+      _viewportGesture.finishGesture();
       _endDrag();
       return;
     }
     final scene = _scene;
-    if (scene == null) return;
+    if (scene == null) {
+      _viewportGesture.finishGesture();
+      return;
+    }
     // 松手后顺着速度滑一段（减速），再保证内容没整个跑出视口。
     final velocity = details.velocity.pixelsPerSecond;
     final viewport = widget.viewport;
     if (velocity.distance > 400 && !ExpressiveMotion.reduceMotion(context)) {
       final inertialDelta = velocity * 0.22;
-      if (!reported &&
-          (panDelta + inertialDelta).distance >=
-              MindMapCanvas.viewportGesturePanThreshold) {
+      if (_viewportGesture.finishGesture(inertialPanDelta: inertialDelta)) {
         widget.onViewportGesture?.call();
       }
       viewport.animateTo(
@@ -527,6 +502,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
         curve: Curves.decelerate,
       );
     } else {
+      _viewportGesture.finishGesture();
       viewport.settle(scene.bounds, _size, duration: _cameraDuration);
     }
   }
@@ -649,21 +625,11 @@ class MindMapCanvasState extends State<MindMapCanvas>
       PointerSignalEvent event,
     ) {
       final scroll = event as PointerScrollEvent;
-      final timestamp = scroll.timeStamp;
-      final last = _lastWheelTimestamp;
-      if (last != null &&
-          (timestamp < last || timestamp - last > _wheelAccumulateWindow)) {
-        _resetWheelGestureAccumulator();
-      }
-      _lastWheelTimestamp = timestamp;
-
       final keys = HardwareKeyboard.instance;
       if (keys.isControlPressed || keys.isMetaPressed) {
         final factor = math.exp(-scroll.scrollDelta.dy / 300);
         widget.viewport.zoomAt(scroll.localPosition, factor);
-        _wheelZoomFactor *= factor;
-        if (_exceedsScaleThreshold(_wheelZoomFactor)) {
-          _resetWheelGestureAccumulator();
+        if (_viewportGesture.recordWheelZoom(factor, scroll.timeStamp)) {
           widget.onViewportGesture?.call();
         }
         return;
@@ -672,10 +638,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
           ? Offset(scroll.scrollDelta.dy, scroll.scrollDelta.dx)
           : scroll.scrollDelta;
       widget.viewport.panBy(-delta);
-      _wheelPanDelta += delta;
-      if (_wheelPanDelta.distance >=
-          MindMapCanvas.viewportGesturePanThreshold) {
-        _resetWheelGestureAccumulator();
+      if (_viewportGesture.recordWheelPan(delta, scroll.timeStamp)) {
         widget.onViewportGesture?.call();
       }
     });

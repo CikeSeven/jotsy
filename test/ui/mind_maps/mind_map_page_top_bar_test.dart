@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -138,8 +137,6 @@ void main() {
 
   testWidgets('desktop wheel on canvas accumulates past threshold before '
       'hiding and resets after idle window', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await pumpPage(tester, editor());
     final center = tester.getCenter(find.byType(MindMapCanvas));
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
@@ -202,7 +199,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(backIslandTop(tester), lessThan(0));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('outline view requires scrolling past threshold before hiding '
       'the top bar', (tester) async {

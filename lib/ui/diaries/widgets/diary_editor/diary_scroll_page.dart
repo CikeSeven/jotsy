@@ -39,7 +39,6 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
     required this.scroll,
     this.onScrollable,
     this.initialScrollIndex = 0,
-    this.initialScrollAlignment = 0,
   });
 
   final af.EditorState state;
@@ -54,9 +53,6 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
   /// 首次挂载虚拟列表时对齐到视口的项下标（用于恢复上次滚动位置）。
   final int initialScrollIndex;
 
-  /// 首次挂载时 [initialScrollIndex] 相对视口的纵坐标比例（0 为顶、1 为底）。
-  final double initialScrollAlignment;
-
   @override
   af.BlockComponentWidget build(af.BlockComponentContext context) =>
       _DiaryScrollPage(
@@ -66,7 +62,6 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
         scroll: scroll,
         onScrollable: onScrollable,
         initialScrollIndex: initialScrollIndex,
-        initialScrollAlignment: initialScrollAlignment,
         header: context.header,
         footer: context.footer,
         wrapper: context.wrapper,
@@ -81,7 +76,6 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
     required this.scroll,
     this.onScrollable,
     this.initialScrollIndex = 0,
-    this.initialScrollAlignment = 0,
     this.header,
     this.footer,
     this.wrapper,
@@ -91,7 +85,6 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
   final af.EditorScrollController scroll;
   final ValueChanged<ScrollableState>? onScrollable;
   final int initialScrollIndex;
-  final double initialScrollAlignment;
   final Widget? header;
   final Widget? footer;
   final af.BlockComponentWrapper? wrapper;
@@ -177,7 +170,6 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
         shrinkWrap: scroll.shrinkWrap,
         itemCount: itemCount,
         initialScrollIndex: clampedInitialIndex,
-        initialAlignment: initialScrollAlignment.clamp(0.0, 1.0),
         itemBuilder: (BuildContext context, int index) {
           // 与上游相同，每次取项都把当前的滚动视图交给自动滚动。
           final scrollable = Scrollable.of(context);

@@ -3,7 +3,7 @@
 //
 // 输入：切换前活着的滚动容器、文档与源码会话；
 // 输出：跨视图迁移锚点（[RichToSourceScrollAnchor] / [SourceToRichScrollAnchor]）
-// 以及目标滚动像素、初始项下标与对齐比例。
+// 以及目标滚动像素与初始项下标。
 // 无持久状态与副作用（实际 `jumpTo` 与焦点恢复由 `edit_diary_source_flow.dart` 执行）。
 
 import 'dart:math' as math;
@@ -54,7 +54,6 @@ class SourceToRichScrollAnchor {
     required this.targetSelection,
     required this.caretBlockIndex,
     required this.caretDyInViewport,
-    required this.viewportHeight,
     required this.restoreFocus,
   });
 
@@ -64,14 +63,11 @@ class SourceToRichScrollAnchor {
   /// 源码光标映射回新文档后的合法选区（若光标所在块无文本节点则为 null）。
   final af.Selection? targetSelection;
 
-  /// 光标所属顶层块下标（仅在光标位于视口内时用于首帧居中对齐）。
+  /// 光标所属顶层块下标（仅在光标位于视口内时用于帧末对齐）。
   final int? caretBlockIndex;
 
   /// 仅当源码原本有焦点且光标位于视口内时非空：光标顶边距视口顶缘的逻辑像素。
   final double? caretDyInViewport;
-
-  /// 捕获时源码滚动视口的高度（用于换算 `initialScrollAlignment`）。
-  final double? viewportHeight;
 
   /// 是否应在对齐后恢复富文本焦点。
   final bool restoreFocus;
@@ -339,7 +335,6 @@ SourceToRichScrollAnchor captureSourceToRichAnchor({
   af.Selection? targetSelection;
   int? caretBlockIndex;
   double? caretDyInViewport;
-  double? viewportHeight;
   var restoreFocus = false;
 
   if (sourceSelection.isValid) {
@@ -375,7 +370,6 @@ SourceToRichScrollAnchor captureSourceToRichAnchor({
         final dy = editableTopInViewport + caretRect.top;
         if (dy >= -4.0 && dy <= vh + 4.0) {
           caretDyInViewport = dy.clamp(0.0, vh);
-          viewportHeight = vh;
           restoreFocus = true;
         }
       }
@@ -387,7 +381,6 @@ SourceToRichScrollAnchor captureSourceToRichAnchor({
     targetSelection: targetSelection,
     caretBlockIndex: caretBlockIndex,
     caretDyInViewport: caretDyInViewport,
-    viewportHeight: viewportHeight,
     restoreFocus: restoreFocus,
   );
 }
@@ -499,12 +492,17 @@ void scheduleSourceScrollRestore({
 
 /// 切回富文本后的帧末滚动细调：对齐光标行屏幕纵坐标或视口顶缘块内偏移，
 /// 就位后再恢复富文本焦点；用户一旦主动拖动立刻经 [isActive] 中止。
+///
+/// 始终保持 `ScrollablePositionedList` 的 `alignment` 为 `0.0`（即底层
+/// `UnboundedViewport.anchor == 0`），只经 `pos.jumpTo(pixels)` 精细对齐：
+/// 若设置非零 `alignment`，该比例会持久留在 `Viewport.anchor` 上，随后收起
+/// 软键盘使视口变高时，内容会按 `mainAxisExtent * anchor` 整体下移（短日记
+/// 顶部甚至露出无法回滚的空白，#434）。
 void scheduleRichScrollRestore({
   required SourceToRichScrollAnchor anchor,
   required DiaryEditorScrollHandle scrollHandle,
   required DiaryEditorController controller,
-  required int initialScrollIndex,
-  required double initialScrollAlignment,
+  required int fallbackScrollIndex,
   required bool restoreFocus,
   required bool Function() isActive,
   required VoidCallback requestFocus,
@@ -518,8 +516,7 @@ void scheduleRichScrollRestore({
           anchor: anchor,
           scrollHandle: scrollHandle,
           controller: controller,
-          initialScrollIndex: initialScrollIndex,
-          initialScrollAlignment: initialScrollAlignment,
+          fallbackScrollIndex: fallbackScrollIndex,
           restoreFocus: restoreFocus,
           isActive: isActive,
           requestFocus: requestFocus,
@@ -541,16 +538,12 @@ void scheduleRichScrollRestore({
       final pos = scrollHandle.scrollPosition;
       if (pixels == null || pos == null) {
         if (attempt + 1 < _maxSourceScrollSyncAttempts) {
-          scrollHandle.jumpToItem(
-            initialScrollIndex,
-            alignment: initialScrollAlignment,
-          );
+          scrollHandle.jumpToItem(fallbackScrollIndex, alignment: 0.0);
           scheduleRichScrollRestore(
             anchor: anchor,
             scrollHandle: scrollHandle,
             controller: controller,
-            initialScrollIndex: initialScrollIndex,
-            initialScrollAlignment: initialScrollAlignment,
+            fallbackScrollIndex: fallbackScrollIndex,
             restoreFocus: restoreFocus,
             isActive: isActive,
             requestFocus: requestFocus,
@@ -565,8 +558,7 @@ void scheduleRichScrollRestore({
           anchor: anchor,
           scrollHandle: scrollHandle,
           controller: controller,
-          initialScrollIndex: initialScrollIndex,
-          initialScrollAlignment: initialScrollAlignment,
+          fallbackScrollIndex: fallbackScrollIndex,
           restoreFocus: restoreFocus,
           isActive: isActive,
           requestFocus: requestFocus,
@@ -587,8 +579,7 @@ void scheduleRichScrollRestore({
             anchor: anchor,
             scrollHandle: scrollHandle,
             controller: controller,
-            initialScrollIndex: initialScrollIndex,
-            initialScrollAlignment: initialScrollAlignment,
+            fallbackScrollIndex: fallbackScrollIndex,
             restoreFocus: restoreFocus,
             isActive: isActive,
             requestFocus: requestFocus,
@@ -608,8 +599,7 @@ void scheduleRichScrollRestore({
             anchor: anchor,
             scrollHandle: scrollHandle,
             controller: controller,
-            initialScrollIndex: initialScrollIndex,
-            initialScrollAlignment: initialScrollAlignment,
+            fallbackScrollIndex: fallbackScrollIndex,
             restoreFocus: restoreFocus,
             isActive: isActive,
             requestFocus: requestFocus,

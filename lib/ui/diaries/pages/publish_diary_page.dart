@@ -194,11 +194,10 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
       unawaited(
         startAutoAiReply(ref, diaryId: diaryId, locale: locale, l10n: l10n),
       );
-      unawaited(
-        maybeRunAutoAiMemoryConsolidation(
-          ProviderScope.containerOf(context, listen: false),
-          locale: locale,
-        ),
+      // 编辑页与发布页退场释放编辑租约后再检查是否需要自动整理。
+      scheduleAutoAiMemoryConsolidationAfterEditing(
+        ProviderScope.containerOf(context, listen: false),
+        locale: locale,
       );
     }
     unawaited(_suggestWithAi(diaryId));

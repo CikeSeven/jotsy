@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show InsertMode, Value;
@@ -541,23 +542,48 @@ class BackupMerge {
 
     if (payload.aiMemoryRuns.isNotEmpty) {
       final table = db.aiMemoryRuns;
-      final localIds = <String, int>{
+      final localRows = <String, ({int id, String stats})>{
         for (final row in await (db.selectOnly(
           table,
-        )..addColumns([table.id, table.runId])).get())
-          row.read(table.runId)!: row.read(table.id)!,
+        )..addColumns([table.id, table.runId, table.stats])).get())
+          row.read(table.runId)!: (
+            id: row.read(table.id)!,
+            stats: row.read(table.stats) ?? '{}',
+          ),
       };
       for (final row in payload.aiMemoryRuns) {
-        final localId = localIds[row.runId];
-        final companion = row
-            .toCompanion(false)
-            .copyWith(id: const Value.absent());
-        if (localId == null) {
+        final local = localRows[row.runId];
+        // 整理水位与复合游标只反映产生该报告的设备扫描进度：合并导入保留报告
+        // 以便查阅，但绝不把远端设备的游标写进本机水位，防止跳过本机独有的较早
+        // 日记与对话。
+        if (local == null) {
+          final companion = row
+              .toCompanion(false)
+              .copyWith(
+                id: const Value.absent(),
+                diaryWatermarkFrom: const Value(null),
+                diaryWatermarkTo: const Value(null),
+                messageWatermarkTo: const Value(null),
+                stats: Value(_stripAiMemoryRunCursors(row.stats)),
+              );
           await db.into(table).insert(companion);
         } else if (overwrite) {
+          final mergedStats = _mergeRunStatsKeepingLocalCursors(
+            incomingStats: row.stats,
+            localStats: local.stats,
+          );
+          final companion = row
+              .toCompanion(false)
+              .copyWith(
+                id: const Value.absent(),
+                diaryWatermarkFrom: const Value.absent(),
+                diaryWatermarkTo: const Value.absent(),
+                messageWatermarkTo: const Value.absent(),
+                stats: Value(mergedStats),
+              );
           await (db.update(
             table,
-          )..where((t) => t.id.equals(localId))).write(companion);
+          )..where((t) => t.id.equals(local.id))).write(companion);
         }
       }
     }
@@ -739,4 +765,43 @@ class _CommentMergePlan {
 
   final List<DiaryCommentsCompanion> inserts;
   final Map<int, DiaryCommentsCompanion> replacements;
+}
+
+String _stripAiMemoryRunCursors(String statsJson) {
+  if (statsJson.trim().isEmpty || statsJson == '{}') return statsJson;
+  try {
+    final decoded = jsonDecode(statsJson);
+    if (decoded is! Map) return statsJson;
+    final map = decoded.cast<String, Object?>();
+    final removedDiary = map.remove('diaryCursorId') != null;
+    final removedMsg = map.remove('messageCursorId') != null;
+    return (removedDiary || removedMsg) ? jsonEncode(map) : statsJson;
+  } on FormatException {
+    return statsJson;
+  }
+}
+
+String _mergeRunStatsKeepingLocalCursors({
+  required String incomingStats,
+  required String localStats,
+}) {
+  try {
+    final incomingDecoded = jsonDecode(incomingStats);
+    if (incomingDecoded is! Map) return incomingStats;
+    final merged = incomingDecoded.cast<String, Object?>()
+      ..remove('diaryCursorId')
+      ..remove('messageCursorId');
+    final localDecoded = jsonDecode(localStats);
+    if (localDecoded is Map) {
+      if (localDecoded['diaryCursorId'] is String) {
+        merged['diaryCursorId'] = localDecoded['diaryCursorId'];
+      }
+      if (localDecoded['messageCursorId'] is int) {
+        merged['messageCursorId'] = localDecoded['messageCursorId'];
+      }
+    }
+    return jsonEncode(merged);
+  } on FormatException {
+    return _stripAiMemoryRunCursors(incomingStats);
+  }
 }

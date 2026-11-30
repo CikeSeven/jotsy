@@ -40,6 +40,24 @@ class AiMemoryVersionConflictException implements Exception {
       'AiMemoryVersionConflictException($memoryId: expected v$expectedVersion, actual v$actualVersion)';
 }
 
+/// 来源表追加 / 覆盖产生的可撤销差异（供原地更新与补源撤销共用）。
+class AiMemorySourceDiff {
+  const AiMemorySourceDiff({
+    required this.addedSources,
+    required this.replacedSources,
+  });
+
+  static const AiMemorySourceDiff empty = AiMemorySourceDiff(
+    addedSources: <Map<String, Object?>>[],
+    replacedSources: <Map<String, Object?>>[],
+  );
+
+  final List<Map<String, Object?>> addedSources;
+  final List<Map<String, Object?>> replacedSources;
+
+  bool get isEmpty => addedSources.isEmpty && replacedSources.isEmpty;
+}
+
 /// 补充来源（[reinforceAiMemorySource]）的可撤销快照。
 class AiMemoryReinforceResult {
   const AiMemoryReinforceResult({
@@ -327,6 +345,7 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
     String actorKind = 'user',
     String actorId = '',
     List<AiMemorySourceInput> addSources = const <AiMemorySourceInput>[],
+    void Function(AiMemorySourceDiff diff)? onSourceDiff,
     bool preserveUpdatedAt = false,
     DateTime? now,
   }) {
@@ -400,25 +419,26 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
         ),
       );
 
-      for (final src in addSources) {
-        await into(aiMemorySources).insertOnConflictUpdate(
-          AiMemorySourcesCompanion.insert(
-            memoryId: memoryId,
-            sourceKind: src.sourceKind,
-            sourceId: src.sourceId,
-            quote: Value(_clipQuote(src.quote)),
-            createdAt: src.createdAt ?? time,
-          ),
-        );
-      }
+      final sourceDiff = addSources.isEmpty
+          ? AiMemorySourceDiff.empty
+          : await _applySourcesWithDiff(memoryId, addSources, time: time);
+      if (onSourceDiff != null) onSourceDiff(sourceDiff);
 
       final after = await getAiMemory(memoryId);
       if (after != null) {
+        final beforeJson = sourceDiff.isEmpty
+            ? _memoryRowSnapshot(before)
+            : jsonEncode(<String, Object?>{
+                ...(jsonDecode(_memoryRowSnapshot(before)) as Map)
+                    .cast<String, Object?>(),
+                '__reinforceAddedSources': sourceDiff.addedSources,
+                '__reinforceReplacedSources': sourceDiff.replacedSources,
+              });
         await _writeMemoryLog(
           targetId: memoryId,
           targetKind: AiMemoryTargetKind.memory.wire,
           op: logOp,
-          before: _memoryRowSnapshot(before),
+          before: beforeJson,
           after: _memoryRowSnapshot(after),
           actorKind: actorKind,
           actorId: actorId,
@@ -509,41 +529,11 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
       final existing = await getAiMemory(memoryId);
       if (existing == null) return null;
 
-      final existingSources = await getAiMemorySources(memoryId);
-      final existingByKey = <(String, String), AiMemorySourceRow>{
-        for (final s in existingSources) (s.sourceKind, s.sourceId): s,
-      };
-      final addedSources = <Map<String, Object?>>[];
-      final replacedSources = <Map<String, Object?>>[];
-      final seenIncoming = <(String, String)>{};
-
-      for (final src in sources) {
-        final key = (src.sourceKind, src.sourceId);
-        if (!seenIncoming.add(key)) continue;
-        final prev = existingByKey[key];
-        if (prev == null) {
-          addedSources.add(<String, Object?>{
-            'sourceKind': src.sourceKind,
-            'sourceId': src.sourceId,
-          });
-        } else {
-          replacedSources.add(<String, Object?>{
-            'sourceKind': prev.sourceKind,
-            'sourceId': prev.sourceId,
-            'quote': prev.quote,
-            'createdAt': prev.createdAt.millisecondsSinceEpoch,
-          });
-        }
-        await into(aiMemorySources).insertOnConflictUpdate(
-          AiMemorySourcesCompanion.insert(
-            memoryId: memoryId,
-            sourceKind: src.sourceKind,
-            sourceId: src.sourceId,
-            quote: Value(_clipQuote(src.quote)),
-            createdAt: src.createdAt ?? time,
-          ),
-        );
-      }
+      final sourceDiff = await _applySourcesWithDiff(
+        memoryId,
+        sources,
+        time: time,
+      );
       final nextObs =
           observedAt != null && observedAt.isAfter(existing.observedAt)
           ? observedAt
@@ -566,8 +556,8 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
         final beforePayload = <String, Object?>{
           ...(jsonDecode(_memoryRowSnapshot(existing)) as Map)
               .cast<String, Object?>(),
-          '__reinforceAddedSources': addedSources,
-          '__reinforceReplacedSources': replacedSources,
+          '__reinforceAddedSources': sourceDiff.addedSources,
+          '__reinforceReplacedSources': sourceDiff.replacedSources,
         };
         await _writeMemoryLog(
           targetId: memoryId,
@@ -586,8 +576,104 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
         beforeObservedAt: existing.observedAt,
         beforeConfidence: existing.confidence,
         beforeUpdatedAt: existing.updatedAt,
+        addedSources: sourceDiff.addedSources,
+        replacedSources: sourceDiff.replacedSources,
+      );
+    });
+  }
+
+  /// 在当前事务内插入 / 覆盖来源并返回可撤销差异（供 [updateAiMemory] 与
+  /// [reinforceAiMemorySource] 共用）。
+  Future<AiMemorySourceDiff> _applySourcesWithDiff(
+    String memoryId,
+    List<AiMemorySourceInput> sources, {
+    required DateTime time,
+  }) async {
+    final existingSources = await getAiMemorySources(memoryId);
+    final existingByKey = <(String, String), AiMemorySourceRow>{
+      for (final s in existingSources) (s.sourceKind, s.sourceId): s,
+    };
+    final addedSources = <Map<String, Object?>>[];
+    final replacedSources = <Map<String, Object?>>[];
+    final seenIncoming = <(String, String)>{};
+
+    for (final src in sources) {
+      final key = (src.sourceKind, src.sourceId);
+      if (!seenIncoming.add(key)) continue;
+      final prev = existingByKey[key];
+      if (prev == null) {
+        addedSources.add(<String, Object?>{
+          'sourceKind': src.sourceKind,
+          'sourceId': src.sourceId,
+        });
+      } else {
+        replacedSources.add(<String, Object?>{
+          'sourceKind': prev.sourceKind,
+          'sourceId': prev.sourceId,
+          'quote': prev.quote,
+          'createdAt': prev.createdAt.millisecondsSinceEpoch,
+        });
+      }
+      await into(aiMemorySources).insertOnConflictUpdate(
+        AiMemorySourcesCompanion.insert(
+          memoryId: memoryId,
+          sourceKind: src.sourceKind,
+          sourceId: src.sourceId,
+          quote: Value(_clipQuote(src.quote)),
+          createdAt: src.createdAt ?? time,
+        ),
+      );
+    }
+    return AiMemorySourceDiff(
+      addedSources: addedSources,
+      replacedSources: replacedSources,
+    );
+  }
+
+  /// 撤销一次带来源变更的原地更新：检查版本冲突后同一事务内恢复字段与来源行。
+  Future<void> undoUpdateAiMemory({
+    required String memoryId,
+    String? beforeContent,
+    Object? beforeValidTo = _aiMemUnset,
+    String? beforeStatus,
+    bool? beforeSensitive,
+    String? beforeAttrs,
+    DateTime? beforeObservedAt,
+    List<Map<String, Object?>> addedSources = const <Map<String, Object?>>[],
+    List<Map<String, Object?>> replacedSources = const <Map<String, Object?>>[],
+    int? expectedVersion,
+    bool force = false,
+    DateTime? now,
+  }) {
+    final time = now ?? DateTime.now();
+    return transaction(() async {
+      final current = await getAiMemory(memoryId);
+      if (current == null) return;
+      if (!force &&
+          expectedVersion != null &&
+          current.version != expectedVersion) {
+        throw AiMemoryVersionConflictException(
+          memoryId: memoryId,
+          expectedVersion: expectedVersion,
+          actualVersion: current.version,
+        );
+      }
+      await _revertReinforceSources(
+        memoryId: memoryId,
         addedSources: addedSources,
         replacedSources: replacedSources,
+      );
+      await updateAiMemory(
+        memoryId,
+        content: beforeContent,
+        validTo: beforeValidTo,
+        status: beforeStatus,
+        sensitive: beforeSensitive,
+        attrsJson: beforeAttrs,
+        observedAt: beforeObservedAt,
+        logOp: AiMemoryLogOp.restore.wire,
+        actorKind: AiMemoryActorKind.user.wire,
+        now: time,
       );
     });
   }
@@ -1062,9 +1148,16 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
         .getSingleOrNull();
   }
 
-  /// 按数据类型分别读取最近一次实际推进过水位的整理记录（跳过不更新水位的
-  /// 回顾整理或未完成某类数据的批次，避免重新扫描已整理过的日记或对话）。
-  Future<({DateTime? diaryWatermarkTo, DateTime? messageWatermarkTo})>
+  /// 按数据类型分别读取最近一次实际推进过水位的整理记录（含同秒复合游标标识，
+  /// 跳过不更新水位的回顾整理或从远端备份合并来的报告）。
+  Future<
+    ({
+      DateTime? diaryWatermarkTo,
+      String? diaryCursorId,
+      DateTime? messageWatermarkTo,
+      int? messageCursorId,
+    })
+  >
   getLatestAiMemoryWatermarks() async {
     final latestDiary =
         await (select(aiMemoryRuns)
@@ -1084,9 +1177,38 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
               ])
               ..limit(1))
             .getSingleOrNull();
+    String? readStr(String? statsJson, String key) {
+      if (statsJson == null || statsJson.isEmpty) return null;
+      try {
+        final decoded = jsonDecode(statsJson);
+        if (decoded is Map && decoded[key] is String) {
+          final v = (decoded[key] as String).trim();
+          return v.isEmpty ? null : v;
+        }
+      } on FormatException {
+        return null;
+      }
+      return null;
+    }
+
+    int? readInt(String? statsJson, String key) {
+      if (statsJson == null || statsJson.isEmpty) return null;
+      try {
+        final decoded = jsonDecode(statsJson);
+        if (decoded is Map && decoded[key] is int) {
+          return decoded[key] as int;
+        }
+      } on FormatException {
+        return null;
+      }
+      return null;
+    }
+
     return (
       diaryWatermarkTo: latestDiary?.diaryWatermarkTo,
+      diaryCursorId: readStr(latestDiary?.stats, 'diaryCursorId'),
       messageWatermarkTo: latestMsg?.messageWatermarkTo,
+      messageCursorId: readInt(latestMsg?.stats, 'messageCursorId'),
     );
   }
 

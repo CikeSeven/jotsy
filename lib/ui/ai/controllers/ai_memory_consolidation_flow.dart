@@ -12,6 +12,7 @@
 //    主机已确认且非“每次确认”、且无编辑会话阻塞时静默执行；
 // 5. P4 从其他 AI 导入：快速模型拆分成结构化候选，全部以 `imported` / `pending` 入库。
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -24,6 +25,7 @@ import '../../../core/services/ai/ai_failure.dart';
 import '../../../core/services/ai/ai_models.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/ai/ai_service.dart';
+import '../../../core/services/ai/memory/ai_memory_fusion.dart';
 import '../../../core/services/ai/memory/ai_memory_patterns.dart';
 import '../../../core/services/ai/memory/ai_memory_reconcile.dart';
 import '../../../core/services/ai/memory/ai_memory_sensitive.dart';
@@ -38,6 +40,7 @@ import '../models/ai_preferences.dart';
 import '../providers/ai_providers.dart';
 import '../viewmodels/ai_memory_extract.dart';
 import '../viewmodels/ai_prompt_builder.dart';
+import 'ai_memory_context_loader.dart';
 import 'ai_privacy_gate.dart';
 
 /// 单次整理最多分块数（与回顾同一上限）。
@@ -104,7 +107,9 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
       ? null
       : await database.getLatestAiMemoryWatermarks();
   final diaryWatermark = watermarks?.diaryWatermarkTo;
+  final diaryCursorId = watermarks?.diaryCursorId;
   final msgWatermark = watermarks?.messageWatermarkTo;
+  final msgCursorId = watermarks?.messageCursorId;
 
   final diaries = <AiContextDiary>[];
   final diaryCursorStamps = <String, DateTime>{};
@@ -128,9 +133,14 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
       final cursor = updatedAt != null && updatedAt.isAfter(d.createdAt)
           ? updatedAt
           : d.createdAt;
-      if (diaryWatermark == null ||
+      final afterWatermark =
+          diaryWatermark == null ||
           ignoreWatermark ||
-          cursor.isAfter(diaryWatermark)) {
+          cursor.isAfter(diaryWatermark) ||
+          (diaryCursorId != null &&
+              cursor.isAtSameMomentAs(diaryWatermark) &&
+              d.diaryId.compareTo(diaryCursorId) > 0);
+      if (afterWatermark) {
         diaries.add(d);
         diaryCursorStamps[d.diaryId] = cursor;
       }
@@ -138,7 +148,8 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
     diaries.sort((a, b) {
       final ca = diaryCursorStamps[a.diaryId] ?? a.createdAt;
       final cb = diaryCursorStamps[b.diaryId] ?? b.createdAt;
-      return ca.compareTo(cb);
+      final cmp = ca.compareTo(cb);
+      return cmp != 0 ? cmp : a.diaryId.compareTo(b.diaryId);
     });
   }
 
@@ -146,6 +157,7 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
       ? const <AiMessageRow>[]
       : await database.getAiMessagesForConsolidation(
           after: msgWatermark,
+          afterId: msgCursorId,
           limit: 160,
           excludedNotebookIds: prefs.privacy.excludedNotebookIds,
           excludedTagNames: prefs.privacy.excludedTagNames,
@@ -251,7 +263,9 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
   final rejectedContents = await database.getRejectedAiMemoryContents();
 
   DateTime? latestDiaryStamp;
+  String? latestDiaryId;
   DateTime? latestMsgStamp;
+  int? latestMsgId;
   var finalStatus = 'done';
   Object? caughtError;
 
@@ -353,6 +367,16 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
         verifyQuote: true,
         allowPreference: false,
       );
+      // 响应为纯说明文字或截断坏 JSON 时视为解析失败：不落库、不推进水位并中止后续块，
+      // 避免单调水位跳过本块未整理的日记与对话。
+      if (parsed.parseFailed) {
+        finalStatus = 'error';
+        caughtError = const AiException(
+          AiFailureKind.badResponse,
+          detail: 'memory_extract_parse_failed',
+        );
+        break;
+      }
       skipped += parsed.droppedReasons.length;
 
       // 对需要模型裁决的矛盾项批量请模型二次确认（附录 A.3）
@@ -448,14 +472,14 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
               AiMemorySourceInput(
                 sourceKind: AiMemorySourceKind.diary.wire,
                 sourceId: d.diaryId,
-                quote: item.quote,
+                quote: item.quoteMatchedRefs.contains(ref) ? item.quote : null,
                 createdAt: d.createdAt,
               )
             else if (msgByRef[ref] case final m?)
               AiMemorySourceInput(
                 sourceKind: AiMemorySourceKind.message.wire,
                 sourceId: m.messageId,
-                quote: item.quote,
+                quote: item.quoteMatchedRefs.contains(ref) ? item.quote : null,
                 createdAt: m.createdAt,
               ),
         ];
@@ -555,6 +579,11 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
           autoConfirmInferred: prefs.memory.autoConfirmInferred,
         );
 
+        final isPendingRefine =
+            decision.action == AiMemoryReconcileAction.pending &&
+            decision.targetMemoryId != null &&
+            (decision.reason == 'refine_requires_confirmation' ||
+                decision.reason == 'refine_insufficient_authority');
         final attrs = AiMemoryAttrs(
           due: item.due,
           granularity: item.granularity,
@@ -562,6 +591,8 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
           conflictMemoryId: decision.action == AiMemoryReconcileAction.pending
               ? decision.targetMemoryId
               : null,
+          proposedContent: isPendingRefine ? item.content : null,
+          proposedSensitive: isPendingRefine && item.sensitive ? true : null,
         );
 
         switch (decision.action) {
@@ -591,25 +622,76 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
           case AiMemoryReconcileAction.update:
             if (decision.targetMemoryId case final id?) {
               final old = await database.getAiMemory(id);
-              await database.updateAiMemory(
-                id,
-                content: item.content,
-                observedAt: latestObs,
-                addSources: sources,
-                actorKind: AiMemoryActorKind.consolidation.wire,
-                actorId: runId,
-                now: time,
-              );
-              updated += 1;
-              reportItems.add(
-                AiMemoryRunReportItem(
-                  bucket: 'updated',
-                  memoryId: id,
-                  content: item.content,
-                  replacedContent: old?.content,
+              final status = item.injectionSuspected
+                  ? AiMemoryStatus.pending
+                  : (decision.initialStatus ??
+                        origin.initialStatus(
+                          autoConfirmInferred: prefs.memory.autoConfirmInferred,
+                        ));
+              // 未开启自动确认或命中疑似指令注入时，细化改写不得直接覆盖活跃正文，
+              // 先作为待确认修改提议入库，等用户批准后再更新目标条目。
+              if (status == AiMemoryStatus.pending) {
+                final nextSensitive =
+                    item.sensitive || (old?.sensitive ?? false);
+                final pendingAttrs = attrs.copyWith(
+                  conflictMemoryId: id,
+                  proposedContent: item.content,
+                  proposedSensitive: nextSensitive ? true : null,
+                );
+                final newId = await database.createAiMemory(
                   kind: item.kind.wire,
-                ),
-              );
+                  entityId: entityId ?? old?.entityId,
+                  content: item.content,
+                  attrsJson: pendingAttrs.isEmpty
+                      ? '{}'
+                      : jsonEncode(pendingAttrs.toJson()),
+                  origin: origin.wire,
+                  confidence: item.confidence,
+                  status: AiMemoryStatus.pending.wire,
+                  validFrom: item.validFrom ?? old?.validFrom,
+                  validTo: item.validTo ?? old?.validTo,
+                  observedAt: latestObs,
+                  sensitive: nextSensitive,
+                  sources: sources,
+                  actorKind: AiMemoryActorKind.consolidation.wire,
+                  actorId: runId,
+                  now: time,
+                );
+                pending += 1;
+                reportItems.add(
+                  AiMemoryRunReportItem(
+                    bucket: 'pending',
+                    memoryId: newId,
+                    content: item.content,
+                    replacedContent: old?.content,
+                    kind: item.kind.wire,
+                    reason: item.injectionSuspected
+                        ? 'injection_suspected'
+                        : decision.reason,
+                  ),
+                );
+              } else {
+                await database.updateAiMemory(
+                  id,
+                  content: item.content,
+                  observedAt: latestObs,
+                  sensitive: item.sensitive || (old?.sensitive ?? false),
+                  addSources: sources,
+                  actorKind: AiMemoryActorKind.consolidation.wire,
+                  actorId: runId,
+                  now: time,
+                );
+                updated += 1;
+                reportItems.add(
+                  AiMemoryRunReportItem(
+                    bucket: 'updated',
+                    memoryId: id,
+                    content: item.content,
+                    replacedContent: old?.content,
+                    kind: item.kind.wire,
+                  ),
+                );
+              }
             }
           case AiMemoryReconcileAction.supersede:
             if (decision.targetMemoryId case final oldId?) {
@@ -766,18 +848,27 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
         }
       }
 
-      // 逐块推进完成水位（按与游标一致的递增顺序，只记录已完整处理块的最大游标）
+      // 逐块推进完成水位（按与复合游标一致的递增顺序，同时记录同秒末尾标识）
       diariesDone += chunk.diaries.length;
       messagesDone += chunk.messages.length;
       for (final d in chunk.diaries) {
         final stamp = workload.diaryCursorStamps[d.diaryId] ?? d.createdAt;
-        if (latestDiaryStamp == null || stamp.isAfter(latestDiaryStamp)) {
+        if (latestDiaryStamp == null ||
+            stamp.isAfter(latestDiaryStamp) ||
+            (stamp.isAtSameMomentAs(latestDiaryStamp) &&
+                (latestDiaryId == null ||
+                    d.diaryId.compareTo(latestDiaryId) > 0))) {
           latestDiaryStamp = stamp;
+          latestDiaryId = d.diaryId;
         }
       }
       for (final m in chunk.messages) {
-        if (latestMsgStamp == null || m.createdAt.isAfter(latestMsgStamp)) {
+        if (latestMsgStamp == null ||
+            m.createdAt.isAfter(latestMsgStamp) ||
+            (m.createdAt.isAtSameMomentAs(latestMsgStamp) &&
+                (latestMsgId == null || m.id > latestMsgId))) {
           latestMsgStamp = m.createdAt;
+          latestMsgId = m.id;
         }
       }
     }
@@ -898,6 +989,10 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
           (m) => m.kind == AiMemoryKind.pattern.wire && m.content == text,
         );
         if (duplicate) continue;
+        final wasRejected = rejectedContents.any(
+          (r) => r == text || memoryTextSimilarity(r, text) >= 0.82,
+        );
+        if (wasRejected) continue;
         final newId = await database.createAiMemory(
           kind: AiMemoryKind.pattern.wire,
           content: text,
@@ -977,6 +1072,12 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
     staleMemoryIds: staleIds,
     items: reportItems,
     archiveSuggested: archiveSuggested,
+    diaryCursorId: updateWatermark && latestDiaryStamp != null
+        ? latestDiaryId
+        : null,
+    messageCursorId: updateWatermark && latestMsgStamp != null
+        ? latestMsgId
+        : null,
   );
 
   // 仅当某类数据至少完整处理完一块时推进对应水位；未完成则留空以保留历史水位。
@@ -994,6 +1095,68 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
     stats: stats,
     error: caughtError,
   );
+}
+
+VoidCallback? _pendingAutoConsolidationListener;
+
+/// 取消尚未触发的延后自动整理监听（主要用于测试复位或重新排队去重）。
+@visibleForTesting
+void cancelPendingAutoAiMemoryConsolidation() {
+  final listener = _pendingAutoConsolidationListener;
+  if (listener != null) {
+    EditingSessionRegistry.instance.activeEditors.removeListener(listener);
+    _pendingAutoConsolidationListener = null;
+  }
+}
+
+/// 在当前编辑/发布页面释放全部编辑阻塞租约后检查并按需启动后台自动整理。
+///
+/// 为什么不能在发表成功当场同步调用 [maybeRunAutoAiMemoryConsolidation]：
+/// 发表入口（直接返回发表或发布页）执行时，编辑页 `_editAutoSave`（及发布页
+/// 自动保存）仍持有 [EditingSessionRegistry] 租约，同步检查会永远命中
+/// `isEditing` 而提前返回。这里挂一次性监听等待编辑阻塞归零后再触发检查，
+/// 并在同一微任务周期内补检一次，防止同步起止租约被 `ValueNotifier` 合并吞掉。
+void scheduleAutoAiMemoryConsolidationAfterEditing(
+  ProviderContainer container, {
+  required Locale locale,
+}) {
+  try {
+    final prefs = container.read(aiPreferencesProvider);
+    if (!container.read(aiFeatureEnabledProvider) ||
+        !prefs.isModuleEnabled(AiModule.memory) ||
+        !prefs.memory.autoConsolidate) {
+      return;
+    }
+  } on StateError {
+    return;
+  }
+
+  cancelPendingAutoAiMemoryConsolidation();
+  if (!EditingSessionRegistry.instance.isEditing) {
+    unawaited(maybeRunAutoAiMemoryConsolidation(container, locale: locale));
+    return;
+  }
+
+  void onEditorsChanged() {
+    if (EditingSessionRegistry.instance.isEditing) return;
+    cancelPendingAutoAiMemoryConsolidation();
+    try {
+      unawaited(maybeRunAutoAiMemoryConsolidation(container, locale: locale));
+    } on StateError {
+      // ProviderContainer 已销毁（如测试卸载或应用退出）时静默忽略。
+    }
+  }
+
+  _pendingAutoConsolidationListener = onEditorsChanged;
+  EditingSessionRegistry.instance.activeEditors.addListener(onEditorsChanged);
+  // 兜底：若租约在同一个同步帧内被创建又立刻释放，activeEditors 可能从 0→0
+  // 不发通知，在微任务里补检一次即可立即触发。
+  scheduleMicrotask(() {
+    if (identical(_pendingAutoConsolidationListener, onEditorsChanged) &&
+        !EditingSessionRegistry.instance.isEditing) {
+      onEditorsChanged();
+    }
+  });
 }
 
 /// D3：后台自动整理记忆（默认关闭；开启后仅发往已确认主机、静默不打扰）。
@@ -1191,8 +1354,9 @@ List<_ConsolidationChunk> _packConsolidationChunks({
   return chunks;
 }
 
-/// 过滤送入整理提示词（抽取 / 裁决）的已有记忆：按当前隐私排除设置核对来源日记，
-/// 防止已转私密或加入排除项的日记所产生的 active / pending 记忆被发送给模型。
+/// 过滤送入整理提示词（抽取 / 裁决）的已有记忆：同时执行敏感话题开关过滤与
+/// 日记来源隐私复核，防止已禁用的敏感条目或已转私密/排除日记的 active / pending
+/// 记忆被发送给模型。
 Future<List<AiMemoryRow>> _loadEligibleMemoriesForConsolidationPrompt({
   required AppDatabase database,
   required AiPreferences prefs,
@@ -1202,48 +1366,12 @@ Future<List<AiMemoryRow>> _loadEligibleMemoriesForConsolidationPrompt({
     statuses: <String>[AiMemoryStatus.active.wire, AiMemoryStatus.pending.wire],
   );
   if (rows.isEmpty) return const <AiMemoryRow>[];
-  final sourcesMap = await database.getAiMemorySourcesMap(
-    rows.map((r) => r.memoryId),
+  return filterEligibleAiMemories(
+    database: database,
+    prefs: prefs,
+    rows: rows,
+    now: now,
   );
-  final diaryIds = <String>{
-    for (final list in sourcesMap.values)
-      for (final s in list)
-        if (s.sourceKind == AiMemorySourceKind.diary.wire) s.sourceId,
-  };
-  final availableDiaryIds = diaryIds.isEmpty
-      ? const <String>{}
-      : await database.filterAvailableAiDiaryIds(
-          diaryIds,
-          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
-          excludedTagNames: prefs.privacy.excludedTagNames,
-          now: now,
-        );
-  return <AiMemoryRow>[
-    for (final row in rows)
-      if (_sourcesAllowedByPrivacy(
-        sourcesMap[row.memoryId] ?? const <AiMemorySourceRow>[],
-        availableDiaryIds,
-      ))
-        row,
-  ];
-}
-
-bool _sourcesAllowedByPrivacy(
-  List<AiMemorySourceRow> sources,
-  Set<String> availableDiaryIds,
-) {
-  final hasDiary = sources.any(
-    (s) => s.sourceKind == AiMemorySourceKind.diary.wire,
-  );
-  final hasOther = sources.any(
-    (s) => s.sourceKind != AiMemorySourceKind.diary.wire,
-  );
-  final hasAvailDiary = sources.any(
-    (s) =>
-        s.sourceKind == AiMemorySourceKind.diary.wire &&
-        availableDiaryIds.contains(s.sourceId),
-  );
-  return !hasDiary || hasOther || hasAvailDiary;
 }
 
 Future<Map<String, DateTime>> _diaryUpdatedAtMap(

@@ -226,4 +226,57 @@ void main() {
       expect(await db().getAiMemorySources('mem-dangling-inferred'), isEmpty);
     },
   );
+
+  test(
+    'P2 #8: merging remote ai_memory_runs preserves reports without advancing local watermarks',
+    () async {
+      final localWatermark = DateTime(2026, 4, 1, 10, 0);
+      final remoteWatermark = DateTime(2026, 6, 1, 18, 0);
+
+      await db().createAiMemoryRun(
+        runId: 'local-run-1',
+        diaryWatermarkTo: localWatermark,
+        messageWatermarkTo: localWatermark,
+        statsJson: '{"added":1,"diaryCursorId":"local-d1","messageCursorId":7}',
+        status: 'done',
+        now: localWatermark,
+      );
+
+      final payload = await fixture.capturePayload();
+      final tables = payload['database'] as Map;
+      final runs = (tables['aiMemoryRuns'] as List).cast<Map>();
+      runs.add(<String, Object?>{
+        'id': 777,
+        'runId': 'remote-run-newer',
+        'diaryWatermarkFrom': localWatermark.millisecondsSinceEpoch,
+        'diaryWatermarkTo': remoteWatermark.millisecondsSinceEpoch,
+        'messageWatermarkTo': remoteWatermark.millisecondsSinceEpoch,
+        'providerName': 'RemoteHost',
+        'model': 'remote-m',
+        'stats':
+            '{"added":3,"diaryCursorId":"remote-d9","messageCursorId":999}',
+        'status': 'done',
+        'createdAt': remoteWatermark.millisecondsSinceEpoch,
+      });
+
+      await importWith(payload, BackupImportMode.merge);
+
+      // 远端报告本身已合并保留可供查看。
+      final allRuns = await db().select(db().aiMemoryRuns).get();
+      final importedRun = allRuns
+          .where((r) => r.runId == 'remote-run-newer')
+          .single;
+      expect(importedRun.diaryWatermarkTo, isNull);
+      expect(importedRun.messageWatermarkTo, isNull);
+      expect(importedRun.stats, isNot(contains('diaryCursorId')));
+      expect(importedRun.stats, isNot(contains('messageCursorId')));
+
+      // 本机水位保持 localWatermark，绝不会被较晚的远端报告推进覆盖。
+      final wm = await db().getLatestAiMemoryWatermarks();
+      expect(wm.diaryWatermarkTo, localWatermark);
+      expect(wm.diaryCursorId, 'local-d1');
+      expect(wm.messageWatermarkTo, localWatermark);
+      expect(wm.messageCursorId, 7);
+    },
+  );
 }

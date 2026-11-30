@@ -59,6 +59,28 @@ void main() {
     });
 
     test(
+      'P1 #4: diary_inferred refine stays PENDING when autoConfirmInferred is false',
+      () {
+        final decision = reconcileMemoryCandidate(
+          candidate: AiMemoryCandidateRecord(
+            kind: AiMemoryKind.profile,
+            content: '在 A 公司负责客户端架构',
+            origin: AiMemoryOrigin.diaryInferred,
+            observedAt: t2,
+            relationHint: AiMemoryRelationHint.refine,
+            targetMemoryId: 'm1',
+          ),
+          existing: <AiExistingMemoryRecord>[existing()],
+          autoConfirmInferred: false,
+        );
+        expect(decision.action, AiMemoryReconcileAction.pending);
+        expect(decision.initialStatus, AiMemoryStatus.pending);
+        expect(decision.targetMemoryId, 'm1');
+        expect(decision.reason, 'refine_requires_confirmation');
+      },
+    );
+
+    test(
       'later evidence with equal or higher authority triggers SUPERSEDE',
       () {
         final decision = reconcileMemoryCandidate(

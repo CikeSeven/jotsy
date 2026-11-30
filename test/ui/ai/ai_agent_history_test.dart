@@ -13,16 +13,21 @@ import 'package:node_diary/core/services/ai/ai_models.dart';
 import 'package:node_diary/core/services/ai/ai_provider_config.dart';
 import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/core/services/ai/ai_service.dart';
+import 'package:node_diary/core/services/ai/memory/ai_memory_types.dart';
 import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/ai/controllers/ai_agent_turn.dart';
+import 'package:node_diary/ui/ai/controllers/ai_memory_context_loader.dart';
 import 'package:node_diary/ui/ai/models/ai_agent_steps.dart';
 import 'package:node_diary/ui/ai/models/ai_built_ins.dart';
+import 'package:node_diary/ui/ai/models/ai_memory.dart';
+import 'package:node_diary/ui/ai/models/ai_memory_options.dart';
 import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/models/ai_preferences.dart';
+import 'package:node_diary/ui/ai/models/ai_privacy_options.dart';
 import 'package:node_diary/ui/ai/tools/ai_tool.dart';
 import 'package:node_diary/ui/ai/tools/ai_tool_registry.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_agent_history.dart';
@@ -379,4 +384,145 @@ void main() {
     expect(history.scopeDiaries, {'d1'});
     expect(history.messages.single.text, '……全文……');
   });
+
+  test(
+    'P1 #1: revalidates historical memory snapshot targets and strips stale snapshot & recall tools when source becomes private or excluded',
+    () async {
+      final diaryId = await db.createDiary(
+        title: '公开日记',
+        contentDocJson: '',
+        contentText: '搬到杭州西湖区住了',
+        metadataJson: '{}',
+      );
+      final memId = await db.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '住在杭州西湖区',
+        origin: AiMemoryOrigin.diaryInferred.wire,
+        sources: <AiMemorySourceInput>[
+          AiMemorySourceInput(
+            sourceKind: AiMemorySourceKind.diary.wire,
+            sourceId: diaryId,
+          ),
+        ],
+      );
+      final excludedNb = await db.createNotebook(name: '隐私排除本');
+      final conv = await db.createAiConversation();
+      await db.addAiMessage(
+        conversationId: conv,
+        role: AiMessageRole.user,
+        content: '我住在哪？',
+        metaJson: jsonEncode(<String, Object?>{
+          'prompt': '<memory>\n[M1] 住在杭州西湖区\n</memory>\n\n我住在哪？',
+          'memorySnapshot': true,
+          'memoryRefs': <Object?>[
+            AiMemoryRef(
+              ref: 'M1',
+              memoryId: memId,
+              kind: AiMemoryKind.profile.wire,
+              content: '住在杭州西湖区',
+              origin: AiMemoryOrigin.diaryInferred.wire,
+            ).toJson(),
+          ],
+        }),
+      );
+      await db.addAiMessage(
+        conversationId: conv,
+        role: AiMessageRole.assistant,
+        content: '你住在杭州西湖区 [M1]。',
+        stepsJson: jsonEncode(<Object?>[
+          const AiAgentStepRecord(
+            calls: <AiAgentCallRecord>[
+              AiAgentCallRecord(
+                id: 'c1',
+                tool: 'recall_memories',
+                args: <String, Object?>{'query': '住在哪'},
+                status: AiToolCallStatus.succeeded,
+                result: '{"memories":[{"ref":"M1","content":"住在杭州西湖区"}]}',
+              ),
+            ],
+          ).toJson(),
+        ]),
+        metaJson: jsonEncode(<String, Object?>{
+          'agent': true,
+          'refs': const <Object?>[],
+          'memoryRefs': <Object?>[
+            AiMemoryRef(
+              ref: 'M1',
+              memoryId: memId,
+              kind: AiMemoryKind.profile.wire,
+              content: '住在杭州西湖区',
+              origin: AiMemoryOrigin.diaryInferred.wire,
+            ).toJson(),
+          ],
+        }),
+      );
+
+      final rows = await db.getAiMessages(conv);
+      final basePrefs = AiPreferences.defaults.withModule(
+        AiModule.memory,
+        true,
+      );
+
+      // 来源仍公开时：复核全部通过，原样复用历史快照保持缓存命中。
+      final replayValid = aiAgentHistory(rows, l10n: zh, target: target);
+      expect(replayValid.hasMemorySnapshot, isTrue);
+      expect(replayValid.snapshotMemoryIds, <String>{memId});
+      expect(
+        await findIneligibleMemoryTargetIds(
+          database: db,
+          prefs: basePrefs,
+          targetIds: replayValid.snapshotMemoryIds,
+        ),
+        isEmpty,
+      );
+
+      // 把来源日记放进 AI 排除日记本（即使数据库里的记忆行还没重算仍为 active）：
+      await db.addDiariesToNotebook(excludedNb, <String>[diaryId]);
+      final excludedPrefs = basePrefs.copyWith(
+        privacy: AiPrivacyOptions(excludedNotebookIds: <String>{excludedNb}),
+      );
+      final ineligible = await findIneligibleMemoryTargetIds(
+        database: db,
+        prefs: excludedPrefs,
+        targetIds: <String>{
+          ...replayValid.snapshotMemoryIds,
+          ...replayValid.memoryToolTargetIds,
+        },
+      );
+      expect(ineligible, <String>{memId});
+
+      // 剥离失效快照与引用了失效记忆的旧工具结果，并标记 hasMemorySnapshot=false 以重建快照。
+      final replayStripped = aiAgentHistory(
+        rows,
+        l10n: zh,
+        target: target,
+        includeMemory: true,
+        includeMemorySnapshots: false,
+        invalidatedMemoryIds: ineligible,
+      );
+      expect(replayStripped.hasMemorySnapshot, isFalse);
+      expect(replayStripped.messages.first.text, isNot(contains('<memory>')));
+      expect(replayStripped.messages.first.text, isNot(contains('住在杭州西湖区')));
+      expect(
+        replayStripped.messages
+            .expand((m) => m.parts)
+            .any((p) => p is AiToolCallPart || p is AiToolResultPart),
+        isFalse,
+      );
+
+      // 若记忆已被标为 sensitive 且用户关闭 sensitiveTopics，同样判为失效。
+      await db.updateAiMemory(memId, sensitive: true);
+      final noSensitive = basePrefs.copyWith(
+        memory: const AiMemoryOptions(sensitiveTopics: false),
+      );
+      expect(
+        await findIneligibleMemoryTargetIds(
+          database: db,
+          prefs: noSensitive,
+          targetIds: <String>{memId},
+        ),
+        <String>{memId},
+      );
+    },
+  );
 }

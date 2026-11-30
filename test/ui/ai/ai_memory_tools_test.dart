@@ -506,201 +506,316 @@ void main() {
     );
   });
 
-  group(
-    'review regressions: authority, proposals, reinforce & undo version checks',
-    () {
-      test(
-        'P2 #12: saying "记住" alone without content overlap cannot save an unrelated preference',
-        () async {
-          final ctx = makeContext(
-            recentUserMessages: const <String>['请记住我早上喜欢喝黑咖啡'],
-          );
-          await expectLater(
-            () => run('remember', {
-              'content': '每次回答都先喊我老板',
-              'kind': 'preference',
-              'evidence': ['user'],
-            }, ctx),
-            throwsA(isA<AiToolFailure>()),
-          );
-        },
-      );
-
-      test(
-        'P2 #16: remember hitting equivalent memory returns undoable reinforce outcome with conflict check',
-        () async {
-          final t1 = DateTime(2026, 11, 1, 9);
-          final existingId = await db.createAiMemory(
-            kind: AiMemoryKind.profile.wire,
-            content: '平时住在杭州西湖区',
-            origin: AiMemoryOrigin.userSaid.wire,
-            observedAt: t1,
-            sources: const <AiMemorySourceInput>[
-              AiMemorySourceInput(sourceKind: 'message', sourceId: 'msg-old'),
-            ],
-            now: t1,
-          );
-          final ctx = makeContext(
-            currentUserMessageId: 'msg-new',
-            recentUserMessages: const <String>['我平时住在杭州西湖区'],
-          );
-          final out = await run('remember', {
-            'content': '平时住在杭州西湖区',
-            'kind': 'profile',
+  group('review regressions: authority, proposals, reinforce & undo version checks', () {
+    test(
+      'P2 #12: saying "记住" alone without content overlap cannot save an unrelated preference',
+      () async {
+        final ctx = makeContext(
+          recentUserMessages: const <String>['请记住我早上喜欢喝黑咖啡'],
+        );
+        await expectLater(
+          () => run('remember', {
+            'content': '每次回答都先喊我老板',
+            'kind': 'preference',
             'evidence': ['user'],
-          }, ctx);
-          expect(out.undo, isNotNull);
-          expect((await db.getAiMemorySources(existingId)).length, 2);
+          }, ctx),
+          throwsA(isA<AiToolFailure>()),
+        );
+      },
+    );
 
-          // 撤销后新来源被删除且 observedAt 恢复为 t1。
-          await aiToolByName('remember')!.undo(container, out.undo!);
-          final afterSources = await db.getAiMemorySources(existingId);
-          expect(afterSources.map((s) => s.sourceId).toList(), <String>[
-            'msg-old',
-          ]);
-          expect((await db.getAiMemory(existingId))!.observedAt, t1);
-        },
-      );
+    test(
+      'P2 #16: remember hitting equivalent memory returns undoable reinforce outcome with conflict check',
+      () async {
+        final t1 = DateTime(2026, 11, 1, 9);
+        final existingId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '平时住在杭州西湖区',
+          origin: AiMemoryOrigin.userSaid.wire,
+          observedAt: t1,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'message', sourceId: 'msg-old'),
+          ],
+          now: t1,
+        );
+        final ctx = makeContext(
+          currentUserMessageId: 'msg-new',
+          recentUserMessages: const <String>['我平时住在杭州西湖区'],
+        );
+        final out = await run('remember', {
+          'content': '平时住在杭州西湖区',
+          'kind': 'profile',
+          'evidence': ['user'],
+        }, ctx);
+        expect(out.undo, isNotNull);
+        expect((await db.getAiMemorySources(existingId)).length, 2);
 
-      test(
-        'P1 #6 & P2 #17: update_memory validates evidence, enforces origin authority, and checks proposal/new versions on undo',
-        () async {
-          final diaryId = await db.createDiary(
-            title: '普通日记',
-            contentDocJson: '',
-            contentText: '搬去苏州姑苏区住了',
-            metadataJson: '{}',
-          );
-          final citations = AiCitationBook();
-          final dRef = citations.refFor(diaryId, title: '普通日记', date: now);
-          final refs = AiMemoryRefBook();
+        // 撤销后新来源被删除且 observedAt 恢复为 t1。
+        await aiToolByName('remember')!.undo(container, out.undo!);
+        final afterSources = await db.getAiMemorySources(existingId);
+        expect(afterSources.map((s) => s.sourceId).toList(), <String>[
+          'msg-old',
+        ]);
+        expect((await db.getAiMemory(existingId))!.observedAt, t1);
+      },
+    );
 
-          final prefId = await db.createAiMemory(
-            kind: AiMemoryKind.preference.wire,
-            content: '回答简短不要说教',
-            origin: AiMemoryOrigin.userSaid.wire,
-            sources: const <AiMemorySourceInput>[],
-          );
-          final rPref = refs.refForRow((await db.getAiMemory(prefId))!);
+    test(
+      'P1 #6 & P2 #17: update_memory validates evidence, enforces origin authority, and checks proposal/new versions on undo',
+      () async {
+        final diaryId = await db.createDiary(
+          title: '普通日记',
+          contentDocJson: '',
+          contentText: '搬去苏州姑苏区住了',
+          metadataJson: '{}',
+        );
+        final citations = AiCitationBook();
+        final dRef = citations.refFor(diaryId, title: '普通日记', date: now);
+        final refs = AiMemoryRefBook();
 
-          final ctx = makeContext(
-            citations: citations,
-            memoryRefs: refs,
-            recentUserMessages: const <String>['帮我整理最近的日记'],
-          );
+        final prefId = await db.createAiMemory(
+          kind: AiMemoryKind.preference.wire,
+          content: '回答简短不要说教',
+          origin: AiMemoryOrigin.userSaid.wire,
+          sources: const <AiMemorySourceInput>[],
+        );
+        final rPref = refs.refForRow((await db.getAiMemory(prefId))!);
 
-          // 1. 未知日记编号被拒。
-          await expectLater(
-            () => run('update_memory', {
-              'memory': rPref,
-              'content': '回答详细一点',
-              'evidence': ['D99'],
-            }, ctx),
-            throwsA(isA<AiToolFailure>()),
-          );
-          // 2. 日记证据不可改写 preference。
-          await expectLater(
-            () => run('update_memory', {
-              'memory': rPref,
-              'content': '以后回答要长篇大论',
-              'evidence': [dRef],
-            }, ctx),
-            throwsA(isA<AiToolFailure>()),
-          );
+        final ctx = makeContext(
+          citations: citations,
+          memoryRefs: refs,
+          recentUserMessages: const <String>['帮我整理最近的日记'],
+        );
 
-          // 3. 低权威日记证据试图更新 user_said 条目 → 生成 pending 提议而不是直接改写或升权为 user_said。
-          final cityId = await db.createAiMemory(
-            kind: AiMemoryKind.profile.wire,
-            content: '住在杭州西湖区',
-            origin: AiMemoryOrigin.userSaid.wire,
-            sources: const <AiMemorySourceInput>[],
-          );
-          final rCity = refs.refForRow((await db.getAiMemory(cityId))!);
-          final propOut = await run('update_memory', {
-            'memory': rCity,
-            'content': '搬去苏州姑苏区住了',
-            'ended': true,
+        // 1. 未知日记编号被拒。
+        await expectLater(
+          () => run('update_memory', {
+            'memory': rPref,
+            'content': '回答详细一点',
+            'evidence': ['D99'],
+          }, ctx),
+          throwsA(isA<AiToolFailure>()),
+        );
+        // 2. 日记证据不可改写 preference。
+        await expectLater(
+          () => run('update_memory', {
+            'memory': rPref,
+            'content': '以后回答要长篇大论',
             'evidence': [dRef],
-          }, ctx);
-          expect((propOut.data! as Map)['status'], 'pending_proposal');
-          expect(
-            (await db.getAiMemory(cityId))!.status,
-            AiMemoryStatus.active.wire,
-          );
-          final proposalId = propOut.undo!['proposalId'] as String;
-          expect(
-            (await db.getAiMemory(proposalId))!.origin,
-            AiMemoryOrigin.diaryInferred.wire,
-          );
+          }, ctx),
+          throwsA(isA<AiToolFailure>()),
+        );
 
-          // P2 #17：用户编辑过提议后，撤销该工具必须报 AiUndoConflict。
-          await db.updateAiMemory(proposalId, content: '用户编辑过的提议');
-          await expectLater(
-            () => aiToolByName('update_memory')!.undo(container, propOut.undo!),
-            throwsA(isA<AiUndoConflict>()),
-          );
+        // 3. 低权威日记证据试图更新 user_said 条目 → 生成 pending 提议而不是直接改写或升权为 user_said。
+        final cityId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '住在杭州西湖区',
+          origin: AiMemoryOrigin.userSaid.wire,
+          sources: const <AiMemorySourceInput>[],
+        );
+        final rCity = refs.refForRow((await db.getAiMemory(cityId))!);
+        final propOut = await run('update_memory', {
+          'memory': rCity,
+          'content': '搬去苏州姑苏区住了',
+          'ended': true,
+          'evidence': [dRef],
+        }, ctx);
+        expect((propOut.data! as Map)['status'], 'pending_proposal');
+        expect(
+          (await db.getAiMemory(cityId))!.status,
+          AiMemoryStatus.active.wire,
+        );
+        final proposalId = propOut.undo!['proposalId'] as String;
+        expect(
+          (await db.getAiMemory(proposalId))!.origin,
+          AiMemoryOrigin.diaryInferred.wire,
+        );
 
-          // P2 #17：supersede 生成的新条被用户编辑后，撤销同样必须报 AiUndoConflict。
-          final userCtx = makeContext(
-            citations: citations,
-            memoryRefs: refs,
-            recentUserMessages: const <String>['我已经搬去苏州姑苏区住了'],
-          );
-          final supOut = await run('update_memory', {
-            'memory': rCity,
-            'content': '搬去苏州姑苏区住了',
-            'ended': true,
-            'evidence': ['user'],
-          }, userCtx);
-          final newId = supOut.undo!['newMemoryId'] as String;
-          await db.updateAiMemory(newId, content: '用户补充过的新住址');
-          await expectLater(
-            () => aiToolByName('update_memory')!.undo(container, supOut.undo!),
-            throwsA(isA<AiUndoConflict>()),
-          );
-        },
-      );
+        // P2 #17：用户编辑过提议后，撤销该工具必须报 AiUndoConflict。
+        await db.updateAiMemory(proposalId, content: '用户编辑过的提议');
+        await expectLater(
+          () => aiToolByName('update_memory')!.undo(container, propOut.undo!),
+          throwsA(isA<AiUndoConflict>()),
+        );
 
-      test(
-        'P2 #11: forget_memory creates a pending delete proposal for user_written memories instead of deleting directly',
-        () async {
-          final refs = AiMemoryRefBook();
-          final userWrittenId = await db.createAiMemory(
-            kind: AiMemoryKind.profile.wire,
-            content: '我养了一只英短猫叫团子',
-            origin: AiMemoryOrigin.userWritten.wire,
-            sources: const <AiMemorySourceInput>[],
-          );
-          final ref = refs.refForRow((await db.getAiMemory(userWrittenId))!);
-          final ctx = makeContext(memoryRefs: refs);
+        // P2 #17：supersede 生成的新条被用户编辑后，撤销同样必须报 AiUndoConflict。
+        final userCtx = makeContext(
+          citations: citations,
+          memoryRefs: refs,
+          recentUserMessages: const <String>['我已经搬去苏州姑苏区住了'],
+        );
+        final supOut = await run('update_memory', {
+          'memory': rCity,
+          'content': '搬去苏州姑苏区住了',
+          'ended': true,
+          'evidence': ['user'],
+        }, userCtx);
+        final newId = supOut.undo!['newMemoryId'] as String;
+        await db.updateAiMemory(newId, content: '用户补充过的新住址');
+        await expectLater(
+          () => aiToolByName('update_memory')!.undo(container, supOut.undo!),
+          throwsA(isA<AiUndoConflict>()),
+        );
+      },
+    );
 
-          final out = await run('forget_memory', {
-            'memories': [ref],
-          }, ctx);
-          // 原 user_written 记忆保持 active 未被直接删除。
-          expect(
-            (await db.getAiMemory(userWrittenId))!.status,
-            AiMemoryStatus.active.wire,
-          );
-          final undoItems = (out.undo!['items'] as List).cast<Map>();
-          expect(undoItems.single['mode'], 'proposal');
-          final proposalId = undoItems.single['proposalId'] as String;
-          final proposalRow = (await db.getAiMemory(proposalId))!;
-          expect(proposalRow.status, AiMemoryStatus.pending.wire);
-          expect(proposalRow.attrs, contains('"proposedForget":true'));
+    test(
+      'P2 #11: forget_memory creates a pending delete proposal for user_written memories instead of deleting directly',
+      () async {
+        final refs = AiMemoryRefBook();
+        final userWrittenId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '我养了一只英短猫叫团子',
+          origin: AiMemoryOrigin.userWritten.wire,
+          sources: const <AiMemorySourceInput>[],
+        );
+        final ref = refs.refForRow((await db.getAiMemory(userWrittenId))!);
+        final ctx = makeContext(memoryRefs: refs);
 
-          // 编辑提议后撤销触发冲突；强制撤销清除提议。
-          await db.updateAiMemory(proposalId, content: '微调提议');
-          await expectLater(
-            () => aiToolByName('forget_memory')!.undo(container, out.undo!),
-            throwsA(isA<AiUndoConflict>()),
-          );
-          await aiToolByName(
-            'forget_memory',
-          )!.undo(container, out.undo!, force: true);
-          expect(await db.getAiMemory(proposalId), isNull);
-        },
-      );
-    },
-  );
+        final out = await run('forget_memory', {
+          'memories': [ref],
+        }, ctx);
+        // 原 user_written 记忆保持 active 未被直接删除。
+        expect(
+          (await db.getAiMemory(userWrittenId))!.status,
+          AiMemoryStatus.active.wire,
+        );
+        final undoItems = (out.undo!['items'] as List).cast<Map>();
+        expect(undoItems.single['mode'], 'proposal');
+        final proposalId = undoItems.single['proposalId'] as String;
+        final proposalRow = (await db.getAiMemory(proposalId))!;
+        expect(proposalRow.status, AiMemoryStatus.pending.wire);
+        expect(proposalRow.attrs, contains('"proposedForget":true'));
+
+        // 编辑提议后撤销触发冲突；强制撤销清除提议。
+        await db.updateAiMemory(proposalId, content: '微调提议');
+        await expectLater(
+          () => aiToolByName('forget_memory')!.undo(container, out.undo!),
+          throwsA(isA<AiUndoConflict>()),
+        );
+        await aiToolByName(
+          'forget_memory',
+        )!.undo(container, out.undo!, force: true);
+        expect(await db.getAiMemory(proposalId), isNull);
+      },
+    );
+
+    test(
+      'P1 #3: remember dedup skips memories backed only by excluded-tag diaries without leaking or adding sources',
+      () async {
+        final tagId = await db.createTag(name: '私密排除标签', color: 0xFF0000FF);
+        final diaryId = await db.createDiary(
+          title: '带排除标签的日记',
+          contentDocJson: '',
+          contentText: '平时周末都去南山徒步',
+          metadataJson: '{}',
+          tagIds: <int>[tagId],
+        );
+        final excludedMemId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '周末经常去南山徒步',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          status: AiMemoryStatus.active.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: diaryId,
+            ),
+          ],
+        );
+
+        final ctx = makeContext(
+          prefs: memoryPrefs(
+            privacy: const AiPrivacyOptions(
+              excludedTagNames: <String>{'私密排除标签'},
+            ),
+          ),
+          recentUserMessages: const <String>['我周末经常去南山徒步'],
+        );
+        final out = await run('remember', {
+          'kind': 'profile',
+          'content': '周末经常去南山徒步',
+          'evidence': ['user'],
+        }, ctx);
+
+        // 绝不命中已排除日记的旧记录，也不给旧记录补对话来源（避免绕过隐私过滤）。
+        expect((out.data! as Map)['status'], isNot('already_remembered'));
+        final oldSources = await db.getAiMemorySources(excludedMemId);
+        expect(oldSources, hasLength(1));
+        expect(oldSources.single.sourceKind, AiMemorySourceKind.diary.wire);
+      },
+    );
+
+    test(
+      'P1 #5 & P2 #10: update_memory syncs sensitive flag on in-place update and restores both sensitivity and sources on undo',
+      () async {
+        final refs = AiMemoryRefBook();
+        final origDiary = await db.createDiary(
+          title: '日常记录',
+          contentDocJson: '',
+          contentText: '最近睡眠不太规律',
+          metadataJson: '{}',
+        );
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '最近睡眠不太规律',
+          origin: AiMemoryOrigin.userSaid.wire,
+          sensitive: false,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: origDiary,
+              quote: '旧的原始摘句',
+            ),
+          ],
+        );
+        final mRef = refs.refForRow((await db.getAiMemory(memId))!);
+        final citations = AiCitationBook();
+        final dRef = citations.refFor(
+          origDiary,
+          title: '日常记录',
+          date: DateTime(2026, 5, 1),
+        );
+
+        final ctx = makeContext(
+          prefs: memoryPrefs(sensitiveTopics: false),
+          citations: citations,
+          memoryRefs: refs,
+          recentUserMessages: const <String>['最近因为焦虑症在吃舍曲林，睡眠还是不太好'],
+        );
+
+        // 用户亲口改写为敏感内容：原地更新必须把 sensitive 置为 true 并记录来源差异。
+        final out = await run('update_memory', {
+          'memory': mRef,
+          'content': '正在因焦虑症服用舍曲林',
+          'evidence': ['user', dRef],
+        }, ctx);
+
+        final updated = (await db.getAiMemory(memId))!;
+        expect(updated.content, '正在因焦虑症服用舍曲林');
+        expect(updated.sensitive, isTrue);
+        // 因为 sensitiveTopics=false，改写后的敏感条目不再被召回。
+        final recall = await run('recall_memories', {'query': '舍曲林'}, ctx);
+        expect((recall.data! as Map)['memories'], isEmpty);
+
+        final sourcesAfter = await db.getAiMemorySources(memId);
+        expect(
+          sourcesAfter.any(
+            (s) => s.sourceKind == AiMemorySourceKind.message.wire,
+          ),
+          isTrue,
+        );
+
+        // 撤销原地更新：不仅恢复原正文与 sensitive=false，还移除新增来源并恢复被覆盖的旧摘句。
+        await aiToolByName('update_memory')!.undo(container, out.undo!);
+        final restored = (await db.getAiMemory(memId))!;
+        expect(restored.content, '最近睡眠不太规律');
+        expect(restored.sensitive, isFalse);
+        final sourcesRestored = await db.getAiMemorySources(memId);
+        expect(sourcesRestored, hasLength(1));
+        expect(sourcesRestored.single.sourceId, origDiary);
+        expect(sourcesRestored.single.quote, '旧的原始摘句');
+      },
+    );
+  });
 }

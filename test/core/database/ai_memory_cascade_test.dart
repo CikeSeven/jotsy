@@ -492,5 +492,180 @@ void main() {
         expect(entRes.updatedAt, tCreate);
       },
     );
+
+    test(
+      'P2 #10: undoAiMemoryConsolidationRun restores added and overwritten sources from updateAiMemory',
+      () async {
+        final t1 = DateTime(2026, 5, 1, 9);
+        final t2 = DateTime(2026, 5, 10, 9);
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '在 A 公司做开发',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: 'd-orig',
+              quote: '原始摘句',
+              createdAt: t1,
+            ),
+          ],
+          now: t1,
+        );
+
+        const runId = 'run-refine-undo';
+        await db.updateAiMemory(
+          memId,
+          content: '在 A 公司负责客户端架构',
+          addSources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: 'd-orig',
+              quote: '覆盖后的新摘句',
+              createdAt: t2,
+            ),
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.diary.wire,
+              sourceId: 'd-extra',
+              quote: '新增来源摘句',
+              createdAt: t2,
+            ),
+          ],
+          actorKind: AiMemoryActorKind.consolidation.wire,
+          actorId: runId,
+          now: t2,
+        );
+
+        expect(await db.getAiMemorySources(memId), hasLength(2));
+
+        final res = await db.undoAiMemoryConsolidationRun(runId);
+        expect(res.reverted, 1);
+        expect((await db.getAiMemory(memId))!.content, '在 A 公司做开发');
+        final sources = await db.getAiMemorySources(memId);
+        expect(sources, hasLength(1));
+        expect(sources.single.sourceId, 'd-orig');
+        expect(sources.single.quote, '原始摘句');
+      },
+    );
+
+    test(
+      'P2 #7: getAiMessagesForConsolidation paginates same-second messages using composite (createdAt, id) cursor',
+      () async {
+        final sameSec = DateTime(2026, 5, 12, 14, 0, 0);
+        final convId = await db.createAiConversation(title: '同秒测试');
+        for (var i = 1; i <= 5; i++) {
+          await db.addAiMessage(
+            conversationId: convId,
+            role: AiMessageRole.user,
+            content: '同秒消息 $i',
+            now: sameSec,
+          );
+        }
+
+        final page1 = await db.getAiMessagesForConsolidation(limit: 2);
+        expect(page1.map((m) => m.content).toList(), <String>[
+          '同秒消息 1',
+          '同秒消息 2',
+        ]);
+
+        final page2 = await db.getAiMessagesForConsolidation(
+          after: page1.last.createdAt,
+          afterId: page1.last.id,
+          limit: 2,
+        );
+        expect(page2.map((m) => m.content).toList(), <String>[
+          '同秒消息 3',
+          '同秒消息 4',
+        ]);
+
+        final page3 = await db.getAiMessagesForConsolidation(
+          after: page2.last.createdAt,
+          afterId: page2.last.id,
+          limit: 2,
+        );
+        expect(page3.map((m) => m.content).toList(), <String>['同秒消息 5']);
+      },
+    );
+
+    test(
+      'P2 #14: getAvailableAiDiaryHeadersByIds filters requested IDs with full privacy predicate',
+      () async {
+        final now = DateTime(2026, 6, 1, 12);
+        final publicDiary = await db.createDiary(
+          title: '公开',
+          contentDocJson: '',
+          contentText: '公开正文',
+          metadataJson: '{}',
+        );
+        final privateNb = await db.createNotebook(
+          name: '私密本',
+          visibility: NotebookVisibility.hidden,
+        );
+        final privateDiary = await db.createDiary(
+          title: '私密',
+          contentDocJson: '',
+          contentText: '私密正文',
+          metadataJson: '{}',
+        );
+        await db.addDiariesToNotebook(privateNb, <String>[privateDiary]);
+
+        final parentExcluded = await db.createNotebook(name: '父排除本');
+        final childExcluded = await db.createNotebook(
+          name: '子排除本',
+          parentId: parentExcluded,
+        );
+        final childExcludedDiary = await db.createDiary(
+          title: '子排除',
+          contentDocJson: '',
+          contentText: '子排除正文',
+          metadataJson: '{}',
+        );
+        await db.addDiariesToNotebook(childExcluded, <String>[
+          childExcludedDiary,
+        ]);
+
+        final excludedTagId = await db.createTag(name: '保密', color: 0xFF0000FF);
+        final taggedDiary = await db.createDiary(
+          title: '标签排除',
+          contentDocJson: '',
+          contentText: '标签正文',
+          metadataJson: '{}',
+          tagIds: <int>[excludedTagId],
+        );
+
+        final trashedDiary = await db.createDiary(
+          title: '回收站',
+          contentDocJson: '',
+          contentText: '已删正文',
+          metadataJson: '{}',
+        );
+        await db.softDeleteDiary(trashedDiary);
+
+        final sealedDiary = await db.createDiary(
+          title: '胶囊',
+          contentDocJson: '',
+          contentText: '未解封正文',
+          metadataJson: '{}',
+          capsuleUnlockAt: now.add(const Duration(days: 7)),
+        );
+
+        final headers = await db.getAvailableAiDiaryHeadersByIds(
+          <String>[
+            publicDiary,
+            privateDiary,
+            childExcludedDiary,
+            taggedDiary,
+            trashedDiary,
+            sealedDiary,
+            'non-existent',
+          ],
+          excludedNotebookIds: <String>{parentExcluded},
+          excludedTagNames: const <String>{'保密'},
+          now: now,
+        );
+        expect(headers.keys, <String>{publicDiary});
+        expect(headers[publicDiary]!.title, '公开');
+      },
+    );
   });
 }

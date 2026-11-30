@@ -24,7 +24,9 @@ import '../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
+import '../controllers/ai_memory_context_loader.dart';
 import '../models/ai_tool_subject.dart';
+import '../viewmodels/ai_memory_labels.dart';
 import 'ai_tool.dart';
 
 const List<String> _kRememberKinds = <String>[
@@ -218,12 +220,19 @@ class RememberTool extends AiTool {
       );
     }
 
-    // 4. 本地去重：检查是否存在等价活跃记忆（补充来源同样记录可撤销信息）
-    final existing = await db.getAllAiMemories(
+    // 4. 本地去重：先按当前敏感开关与隐私排除口径复核候选旧条目的可召回资格，
+    //    绝不命中已排除日记的旧记录（避免泄露旧正文或借补源绕过日记隐私过滤）。
+    final rawExisting = await db.getAllAiMemories(
       statuses: <String>[
         AiMemoryStatus.active.wire,
         AiMemoryStatus.pending.wire,
       ],
+    );
+    final existing = await filterEligibleAiMemories(
+      database: db,
+      prefs: context.prefs,
+      rows: rawExisting,
+      now: context.now,
     );
     for (final item in existing) {
       if (item.kind == kind.wire &&
@@ -522,6 +531,7 @@ class UpdateMemoryTool extends AiTool {
     String? nextContent;
     var injectionSuspected = false;
     var isSensitive = false;
+    AiMemorySensitiveCategory? sensitiveCategory;
     if (rawContent != null && rawContent.isNotEmpty) {
       final safety = inspectAiMemorySafety(rawContent, enforceAiGuards: true);
       if (safety.isHardBlocked) {
@@ -544,6 +554,7 @@ class UpdateMemoryTool extends AiTool {
       nextContent = safety.sanitizedContent;
       injectionSuspected = safety.injectionSuspected;
       isSensitive = safety.isSensitive;
+      sensitiveCategory = safety.sensitiveCategory;
     }
 
     // 严格按实际证据与重合度定来源和权威（§8.2），不放行伪造证据或越权改写。
@@ -575,6 +586,17 @@ class UpdateMemoryTool extends AiTool {
             autoConfirmInferred: context.prefs.memory.autoConfirmInferred,
           );
 
+    final nextSensitive = nextContent != null
+        ? (isSensitive || before.sensitive)
+        : before.sensitive;
+    final beforeAttrs = decodeAiMemoryRowAttrs(before.attrs);
+    final mergedAttrs = sensitiveCategory != null
+        ? beforeAttrs.copyWith(category: sensitiveCategory.wire)
+        : beforeAttrs;
+    final mergedAttrsJson = mergedAttrs.isEmpty
+        ? '{}'
+        : jsonEncode(mergedAttrs.toJson());
+
     // P5 / 权威约束 / 待确认规则：
     // - `user_written` 不可被 AI 直接改写；
     // - 低权威证据不可直接改写高权威记忆；
@@ -585,11 +607,13 @@ class UpdateMemoryTool extends AiTool {
         initialStatus == AiMemoryStatus.pending;
     if (mustPropose) {
       final proposalAttrs = AiMemoryAttrs(
+        category: sensitiveCategory?.wire,
         conflictMemoryId: before.memoryId,
         proposedContent: nextContent ?? before.content,
         proposedValidTo: effectiveValidTo != null
             ? _ymd(effectiveValidTo)
             : null,
+        proposedSensitive: nextSensitive ? true : null,
       );
       final proposalId = await db.createAiMemory(
         kind: before.kind,
@@ -601,7 +625,7 @@ class UpdateMemoryTool extends AiTool {
         validFrom: before.validFrom,
         validTo: effectiveValidTo,
         observedAt: context.now,
-        sensitive: isSensitive || before.sensitive,
+        sensitive: nextSensitive,
         sources: sources,
         actorKind: AiMemoryActorKind.agent.wire,
         actorId: context.currentUserMessageId ?? '',
@@ -635,12 +659,12 @@ class UpdateMemoryTool extends AiTool {
         kind: before.kind,
         entityId: before.entityId,
         content: nextContent,
-        attrsJson: before.attrs,
+        attrsJson: mergedAttrsJson,
         origin: origin.wire,
         confidence: origin.isInferred ? 0.8 : null,
         validFrom: effectiveValidTo ?? context.now,
         observedAt: context.now,
-        sensitive: isSensitive || before.sensitive,
+        sensitive: nextSensitive,
         sources: sources,
         actorKind: AiMemoryActorKind.agent.wire,
         actorId: context.currentUserMessageId ?? '',
@@ -674,12 +698,16 @@ class UpdateMemoryTool extends AiTool {
       );
     }
 
+    var sourceDiff = AiMemorySourceDiff.empty;
     final updated = await db.updateAiMemory(
       before.memoryId,
       content: nextContent,
+      attrsJson: sensitiveCategory != null ? mergedAttrsJson : null,
       validTo: effectiveValidTo ?? before.validTo,
       observedAt: context.now,
+      sensitive: nextSensitive,
       addSources: sources,
+      onSourceDiff: (diff) => sourceDiff = diff,
       actorKind: AiMemoryActorKind.agent.wire,
       actorId: context.currentUserMessageId ?? '',
       now: context.now,
@@ -707,6 +735,11 @@ class UpdateMemoryTool extends AiTool {
         'beforeContent': before.content,
         'beforeValidTo': before.validTo?.millisecondsSinceEpoch,
         'beforeStatus': before.status,
+        'beforeSensitive': before.sensitive,
+        'beforeAttrs': before.attrs,
+        'beforeObservedAt': before.observedAt.millisecondsSinceEpoch,
+        'addedSources': sourceDiff.addedSources,
+        'replacedSources': sourceDiff.replacedSources,
       },
     );
   }
@@ -773,22 +806,37 @@ class UpdateMemoryTool extends AiTool {
     final id = data['memoryId'] as String?;
     if (id == null) return;
     final expected = data['versionAfter'] as int?;
-    final current = await db.getAiMemory(id);
-    if (current != null &&
-        !force &&
-        expected != null &&
-        current.version != expected) {
+    final vtMs = data['beforeValidTo'] as int?;
+    final obsMs = data['beforeObservedAt'] as int?;
+    List<Map<String, Object?>> decodeSources(Object? raw) => raw is List
+        ? <Map<String, Object?>>[
+            for (final item in raw)
+              if (item is Map) item.cast<String, Object?>(),
+          ]
+        : const <Map<String, Object?>>[];
+    try {
+      await db.undoUpdateAiMemory(
+        memoryId: id,
+        beforeContent: data['beforeContent'] as String?,
+        beforeValidTo: vtMs == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(vtMs),
+        beforeStatus: data['beforeStatus'] as String?,
+        beforeSensitive: data['beforeSensitive'] is bool
+            ? data['beforeSensitive'] as bool
+            : null,
+        beforeAttrs: data['beforeAttrs'] as String?,
+        beforeObservedAt: obsMs == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(obsMs),
+        addedSources: decodeSources(data['addedSources']),
+        replacedSources: decodeSources(data['replacedSources']),
+        expectedVersion: expected,
+        force: force,
+      );
+    } on AiMemoryVersionConflictException {
       throw const AiUndoConflict();
     }
-    final vtMs = data['beforeValidTo'] as int?;
-    await db.updateAiMemory(
-      id,
-      content: data['beforeContent'] as String?,
-      validTo: vtMs == null ? null : DateTime.fromMillisecondsSinceEpoch(vtMs),
-      status: data['beforeStatus'] as String?,
-      logOp: AiMemoryLogOp.restore.wire,
-      actorKind: AiMemoryActorKind.user.wire,
-    );
   }
 }
 

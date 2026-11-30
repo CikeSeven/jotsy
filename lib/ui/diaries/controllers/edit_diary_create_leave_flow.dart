@@ -71,6 +71,8 @@ extension EditDiaryCreateLeaveFlow on EditDiaryController {
       if (!_state.mounted) return;
       unawaited(HapticFeedback.lightImpact());
       // 直接发表的不会带胶囊（带胶囊的经发布页），与发布页一样自动回应与按开关自动整理。
+      // 自动整理挂在编辑租约释放之后触发：此时 _editAutoSave 尚未 dispose，同步检查
+      // 会命中 isEditing 导致跳过。
       unawaited(
         startAutoAiReply(
           _state.ref,
@@ -79,11 +81,9 @@ extension EditDiaryCreateLeaveFlow on EditDiaryController {
           l10n: l10n,
         ),
       );
-      unawaited(
-        maybeRunAutoAiMemoryConsolidation(
-          ProviderScope.containerOf(_state.context, listen: false),
-          locale: locale,
-        ),
+      scheduleAutoAiMemoryConsolidationAfterEditing(
+        ProviderScope.containerOf(_state.context, listen: false),
+        locale: locale,
       );
       navigator.pop(diaryId);
     } finally {

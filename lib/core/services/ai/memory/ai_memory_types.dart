@@ -373,6 +373,7 @@ class AiMemoryAttrs {
     this.conflictMemoryId,
     this.proposedContent,
     this.proposedValidTo,
+    this.proposedSensitive,
     this.proposedForget = false,
     this.patternStats,
     this.staleFlagged = false,
@@ -392,11 +393,14 @@ class AiMemoryAttrs {
   /// 冲突待确认条目指向的已有记忆 id。
   final String? conflictMemoryId;
 
-  /// 针对 `user_written` 条目由 AI 提出的修改建议（pending 提议用）。
+  /// 针对已有条目由 AI 提出的修改建议（pending 提议用）。
   final String? proposedContent;
 
-  /// 针对 `user_written` 条目由 AI 提出的结束日期建议。
+  /// 针对已有条目由 AI 提出的结束日期建议。
   final String? proposedValidTo;
+
+  /// 针对已有条目由 AI 提出的敏感标记建议（获批时同步写入目标）。
+  final bool? proposedSensitive;
 
   /// 针对 `user_written` 条目由 AI 提出的忘掉提议。
   final bool proposedForget;
@@ -414,6 +418,7 @@ class AiMemoryAttrs {
       conflictMemoryId == null &&
       proposedContent == null &&
       proposedValidTo == null &&
+      proposedSensitive == null &&
       !proposedForget &&
       patternStats == null &&
       !staleFlagged;
@@ -425,6 +430,7 @@ class AiMemoryAttrs {
     if (conflictMemoryId != null) 'conflictMemoryId': conflictMemoryId,
     if (proposedContent != null) 'proposedContent': proposedContent,
     if (proposedValidTo != null) 'proposedValidTo': proposedValidTo,
+    if (proposedSensitive != null) 'proposedSensitive': proposedSensitive,
     if (proposedForget) 'proposedForget': true,
     if (patternStats != null) 'patternStats': patternStats,
     if (staleFlagged) 'staleFlagged': true,
@@ -446,6 +452,9 @@ class AiMemoryAttrs {
       conflictMemoryId: str('conflictMemoryId'),
       proposedContent: str('proposedContent'),
       proposedValidTo: str('proposedValidTo'),
+      proposedSensitive: raw['proposedSensitive'] is bool
+          ? raw['proposedSensitive'] as bool
+          : null,
       proposedForget: raw['proposedForget'] == true,
       patternStats: str('patternStats'),
       staleFlagged: raw['staleFlagged'] == true,
@@ -459,6 +468,7 @@ class AiMemoryAttrs {
     Object? conflictMemoryId = _unset,
     Object? proposedContent = _unset,
     Object? proposedValidTo = _unset,
+    Object? proposedSensitive = _unset,
     bool? proposedForget,
     Object? patternStats = _unset,
     bool? staleFlagged,
@@ -480,6 +490,9 @@ class AiMemoryAttrs {
       proposedValidTo: identical(proposedValidTo, _unset)
           ? this.proposedValidTo
           : proposedValidTo as String?,
+      proposedSensitive: identical(proposedSensitive, _unset)
+          ? this.proposedSensitive
+          : proposedSensitive as bool?,
       proposedForget: proposedForget ?? this.proposedForget,
       patternStats: identical(patternStats, _unset)
           ? this.patternStats

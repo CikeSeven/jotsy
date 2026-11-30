@@ -57,14 +57,50 @@ extension _AiChatAgent on AiChatController {
     }
     // 以前各轮原样回放；引用编号与记忆编号接着以前的编。这里先不带图片（只用来看
     // 窗口里带过哪篇固定日记与记忆快照），确认之后再读图片、组装真正的历史。
+    // 复用历史快照前按当前数据库状态与隐私设置实时复核：若来源日记已转私密/回收站/
+    // 排除项或敏感话题已关闭，剥离旧快照并重建一份合规的新快照。
     final historyBudget = aiAgentHistoryBudget(model.model);
-    final textReplay = aiAgentHistory(
+    var replayMemorySnapshots = env.memoryEnabled;
+    var invalidatedMemoryIds = const <String>{};
+    var textReplay = aiAgentHistory(
       history,
       l10n: kit.l10n,
       target: model,
       budget: historyBudget,
       includeMemory: env.memoryEnabled,
     );
+    if (env.memoryEnabled &&
+        (textReplay.hasMemorySnapshot ||
+            textReplay.memoryToolTargetIds.isNotEmpty)) {
+      final allTargetIds = <String>{
+        ...textReplay.snapshotMemoryIds,
+        ...textReplay.memoryToolTargetIds,
+      };
+      final ineligible = allTargetIds.isEmpty
+          ? const <String>{}
+          : await findIneligibleMemoryTargetIds(
+              database: database,
+              prefs: prefs,
+              targetIds: allTargetIds,
+            );
+      final snapshotStale =
+          textReplay.hasMemorySnapshot &&
+          (textReplay.hasUnverifiedMemorySnapshot ||
+              textReplay.snapshotMemoryIds.any(ineligible.contains));
+      if (snapshotStale || ineligible.isNotEmpty) {
+        if (snapshotStale) replayMemorySnapshots = false;
+        invalidatedMemoryIds = ineligible;
+        textReplay = aiAgentHistory(
+          history,
+          l10n: kit.l10n,
+          target: model,
+          budget: historyBudget,
+          includeMemory: env.memoryEnabled,
+          includeMemorySnapshots: replayMemorySnapshots,
+          invalidatedMemoryIds: invalidatedMemoryIds,
+        );
+      }
+    }
     final citations = AiCitationBook(aiAgentCitationsOf(history));
     final memoryRefs = AiMemoryRefBook(aiAgentMemoryRefsOf(history));
     final allowance = AiWordAllowance(prefs.privacy.contextBudget);
@@ -166,6 +202,8 @@ extension _AiChatAgent on AiChatController {
           target: model,
           budget: historyBudget,
           includeMemory: env.memoryEnabled,
+          includeMemorySnapshots: replayMemorySnapshots,
+          invalidatedMemoryIds: invalidatedMemoryIds,
         ),
         ...questionSlots,
       ],
@@ -193,6 +231,8 @@ extension _AiChatAgent on AiChatController {
       budget: historyBudget,
       images: images.parts,
       includeMemory: env.memoryEnabled,
+      includeMemorySnapshots: replayMemorySnapshots,
+      invalidatedMemoryIds: invalidatedMemoryIds,
     );
 
     final recentUserMessages = <String>[

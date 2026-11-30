@@ -21,6 +21,9 @@ import 'package:node_diary/ui/ai/pages/settings/ai_memory_pending_page.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_memory_report_page.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_profile_page.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_settings_page.dart';
+import 'package:node_diary/ui/ai/sections/settings/ai_memory_editor_sheet.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_card_surface.dart';
+import 'package:node_diary/ui/widgets/search_pill_field.dart';
 
 import '../../support/diary_drafts_harness.dart';
 
@@ -276,11 +279,19 @@ void main() {
   );
 
   testWidgets(
-    'P2 #11: AiMemoryPendingPage approves and rejects proposedForget on user_written memory',
+    'P2 #11 & #12: AiMemoryPendingPage excludes forget proposals from approve-all and requires explicit delete confirm',
     (tester) async {
       final h = await DiaryDraftsHarness.create(tester);
       final tOlder = DateTime(2026, 11, 20, 10, 0);
       final tNewer = DateTime(2026, 11, 20, 10, 5);
+      final normalPending = await h.database.createAiMemory(
+        kind: AiMemoryKind.note.wire,
+        content: '普通的待确认记忆',
+        origin: AiMemoryOrigin.diaryInferred.wire,
+        status: AiMemoryStatus.pending.wire,
+        sources: const <AiMemorySourceInput>[],
+        now: tNewer,
+      );
       final targetA = await h.database.createAiMemory(
         kind: AiMemoryKind.profile.wire,
         content: '手写记忆A',
@@ -323,8 +334,30 @@ void main() {
       await h.pump(const AiMemoryPendingPage());
       await tester.pumpAndSettle();
 
-      // propA 的 updatedAt 更新，排在第一张：批准后原手写记忆A置 deleted、propA 被清除。
-      await tester.tap(find.text(h.l10n.aiMemorySaveAction).first);
+      // 点顶栏“全部记住”：只保存普通待确认条目，绝不批准删除提议。
+      await tester.tap(find.text(h.l10n.aiMemoryApproveAll));
+      await tester.pumpAndSettle();
+      expect(
+        (await h.database.getAiMemory(normalPending))!.status,
+        AiMemoryStatus.active.wire,
+      );
+      expect(
+        (await h.database.getAiMemory(targetA))!.status,
+        AiMemoryStatus.active.wire,
+      );
+      expect(
+        (await h.database.getAiMemory(targetB))!.status,
+        AiMemoryStatus.active.wire,
+      );
+      // 列表中只剩删除提议时，“全部记住”按钮自动隐藏，且卡片显示“删除”而非“记住”。
+      expect(find.text(h.l10n.aiMemoryApproveAll), findsNothing);
+      expect(find.text(h.l10n.aiMemorySaveAction), findsNothing);
+
+      // 点第一张删除提议卡片的“删除”按钮并在确认对话框里点确认删除：原手写记忆A置 deleted、propA 被清除。
+      await tester.tap(find.text(h.l10n.commonDelete).first);
+      await tester.pumpAndSettle();
+      expect(find.text(h.l10n.aiMemoryDeleteConfirmTitle), findsOneWidget);
+      await tester.tap(find.text(h.l10n.commonDelete).last);
       await tester.pumpAndSettle();
       expect(
         (await h.database.getAiMemory(targetA))!.status,
@@ -340,6 +373,47 @@ void main() {
         AiMemoryStatus.active.wire,
       );
       expect(await h.database.getAiMemory(propB), isNull);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'P1 #5: AiMemoryPendingPage propagates sensitive flag when approving a sensitive update proposal',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      final targetId = await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '最近睡眠不太规律',
+        origin: AiMemoryOrigin.userWritten.wire,
+        sensitive: false,
+        sources: const <AiMemorySourceInput>[],
+      );
+      final propId = await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '正在接受焦虑症心理咨询并服用舍曲林',
+        attrsJson: jsonEncode(<String, Object?>{
+          'conflictMemoryId': targetId,
+          'proposedContent': '正在接受焦虑症心理咨询并服用舍曲林',
+          'proposedSensitive': true,
+          'category': 'mental',
+        }),
+        origin: AiMemoryOrigin.userSaid.wire,
+        status: AiMemoryStatus.pending.wire,
+        sensitive: true,
+        sources: const <AiMemorySourceInput>[],
+      );
+
+      await h.pump(const AiMemoryPendingPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(h.l10n.aiMemorySaveAction).first);
+      await tester.pumpAndSettle();
+
+      final updated = (await h.database.getAiMemory(targetId))!;
+      expect(updated.content, '正在接受焦虑症心理咨询并服用舍曲林');
+      expect(updated.sensitive, isTrue);
+      expect(updated.attrs, contains('"category":"mental"'));
+      expect(await h.database.getAiMemory(propId), isNull);
       await h.unmount();
     },
   );
@@ -378,6 +452,154 @@ void main() {
       expect(controller.options.memoryOff, isTrue);
       final saved = (await db.getAiConversation(controller.conversationId!))!;
       expect(AiConversationOptions.decode(saved.options).memoryOff, isTrue);
+    },
+  );
+
+  testWidgets(
+    'AiMemoryPage search bar aligns horizontally with SettingsCardGroup cards',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+
+      await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '住在杭州西湖区',
+        origin: AiMemoryOrigin.userWritten.wire,
+        sources: const <AiMemorySourceInput>[],
+      );
+      await h.database.createAiMemory(
+        kind: AiMemoryKind.preference.wire,
+        content: '喜欢简洁回答',
+        origin: AiMemoryOrigin.userWritten.wire,
+        sources: const <AiMemorySourceInput>[],
+      );
+
+      await h.pump(const AiMemoryPage());
+      await tester.pumpAndSettle();
+
+      final searchRect = tester.getRect(find.byType(SearchPillField));
+      final cardRect = tester.getRect(find.byType(AppCardSurface).first);
+      expect(searchRect.left, closeTo(16, 0.5));
+      expect(360 - searchRect.right, closeTo(16, 0.5));
+      expect(searchRect.left, closeTo(cardRect.left, 0.5));
+      expect(searchRect.right, closeTo(cardRect.right, 0.5));
+
+      // 输入关键词能筛选列表，清空后恢复。
+      await tester.enterText(find.byType(TextField), '杭州');
+      await tester.pumpAndSettle();
+      expect(find.text('住在杭州西湖区'), findsOneWidget);
+      expect(find.text('喜欢简洁回答'), findsNothing);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SearchPillField),
+          matching: find.byType(IconButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('喜欢简洁回答'), findsOneWidget);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'showAiMemoryImportSheet lifts above soft keyboard and grows with multiline input',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetViewInsets);
+
+      await h.pump(
+        Consumer(
+          builder: (BuildContext context, WidgetRef ref, Widget? _) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showAiMemoryImportSheet(context, ref),
+                child: const Text('open-import'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('open-import'));
+      await tester.pumpAndSettle();
+
+      final startBtnFinder = find.text(h.l10n.aiMemoryImportStart);
+      final sheetBeforeKeyboard = tester.getRect(startBtnFinder);
+      final fieldBeforeLines = tester.getRect(find.byType(TextField));
+
+      // 模拟软键盘弹起 300dp：底部按钮与输入框整体抬升至键盘上方。
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      final sheetWithKeyboard = tester.getRect(startBtnFinder);
+      expect(sheetWithKeyboard.bottom, lessThanOrEqualTo(844 - 300));
+      expect(
+        sheetBeforeKeyboard.bottom - sheetWithKeyboard.bottom,
+        greaterThan(250),
+      );
+
+      // 输入多行文本（超过初始 5 行）：输入框与面板随之向上拉升且无溢出。
+      final multiline = List<String>.generate(
+        9,
+        (i) => '第 ${i + 1} 条外部记忆内容',
+      ).join('\n');
+      await tester.enterText(find.byType(TextField), multiline);
+      await tester.pumpAndSettle();
+
+      final fieldAfterLines = tester.getRect(find.byType(TextField));
+      expect(fieldAfterLines.height, greaterThan(fieldBeforeLines.height));
+      expect(tester.takeException(), isNull);
+
+      Navigator.of(tester.element(startBtnFinder)).pop();
+      await tester.pumpAndSettle();
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'showAiMemoryEditorSheet lifts above soft keyboard without overflow',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetViewInsets);
+
+      await h.pump(
+        Consumer(
+          builder: (BuildContext context, WidgetRef ref, Widget? _) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showAiMemoryEditorSheet(context, ref),
+                child: const Text('open-editor'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('open-editor'));
+      await tester.pumpAndSettle();
+
+      final saveBtnFinder = find.text(h.l10n.commonSave);
+      final beforeKeyboard = tester.getRect(saveBtnFinder);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      final withKeyboard = tester.getRect(saveBtnFinder);
+      expect(withKeyboard.bottom, lessThanOrEqualTo(844 - 300));
+      expect(beforeKeyboard.bottom - withKeyboard.bottom, greaterThan(250));
+      expect(tester.takeException(), isNull);
+
+      Navigator.of(tester.element(saveBtnFinder)).pop();
+      await tester.pumpAndSettle();
+      await h.unmount();
     },
   );
 }

@@ -212,9 +212,21 @@ AiMemoryReconcileDecision reconcileMemoryCandidate({
 
       case AiMemoryRelationHint.refine:
         if (candidate.authority >= target.authority) {
+          final status = candidate.origin.initialStatus(
+            autoConfirmInferred: autoConfirmInferred,
+          );
+          if (status == AiMemoryStatus.pending) {
+            return AiMemoryReconcileDecision(
+              action: AiMemoryReconcileAction.pending,
+              targetMemoryId: target.memoryId,
+              initialStatus: AiMemoryStatus.pending,
+              reason: 'refine_requires_confirmation',
+            );
+          }
           return AiMemoryReconcileDecision(
             action: AiMemoryReconcileAction.update,
             targetMemoryId: target.memoryId,
+            initialStatus: status,
             reason: 'refines_existing',
           );
         }

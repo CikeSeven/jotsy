@@ -140,28 +140,47 @@ mixin _AppDatabaseAiMemoryCascadeOps
 
     if (targetIds.isEmpty) return;
 
-    // 一次查出当前全部 AI 可用的日记业务 id，以及存在的日记 id（用于清理缺失来源）。
-    final availableDiaries = await getAiContextDiaries(
-      excludedNotebookIds: excludedNotebookIds,
-      excludedTagNames: excludedTagNames,
-      now: time,
-    );
-    final availableIds = availableDiaries.map((d) => d.diaryId).toSet();
+    // 只按受影响目标实际引用的日记业务 id 查询可见性，绝不加载全库日记正文。
+    final sourcesByTarget = await getAiMemorySourcesMap(targetIds);
+    final referencedDiaryIds = <String>{
+      for (final list in sourcesByTarget.values)
+        for (final s in list)
+          if (s.sourceKind == AiMemorySourceKind.diary.wire) s.sourceId,
+    };
+
+    final availableIds = referencedDiaryIds.isEmpty
+        ? const <String>{}
+        : await filterAvailableAiDiaryIds(
+            referencedDiaryIds,
+            excludedNotebookIds: excludedNotebookIds,
+            excludedTagNames: excludedTagNames,
+            now: time,
+          );
 
     Set<String>? existingDiaryIds;
     if (cleanupMissingDiaries) {
-      final rows = await (selectOnly(
-        diaries,
-      )..addColumns(<Expression<Object>>[diaries.diaryId])).get();
-      existingDiaryIds = <String>{
-        for (final r in rows)
-          if (r.read(diaries.diaryId) case final id?) id,
-      };
+      existingDiaryIds = <String>{};
+      if (referencedDiaryIds.isNotEmpty) {
+        for (final chunk in _chunked(
+          referencedDiaryIds.toList(growable: false),
+        )) {
+          final rows =
+              await (selectOnly(diaries)
+                    ..addColumns(<Expression<Object>>[diaries.diaryId])
+                    ..where(diaries.diaryId.isIn(chunk)))
+                  .get();
+          for (final r in rows) {
+            if (r.read(diaries.diaryId) case final id?) {
+              existingDiaryIds.add(id);
+            }
+          }
+        }
+      }
     }
 
     await transaction(() async {
       for (final targetId in targetIds) {
-        var sources = await getAiMemorySources(targetId);
+        var sources = sourcesByTarget[targetId] ?? const <AiMemorySourceRow>[];
 
         if (cleanupMissingDiaries && existingDiaryIds != null) {
           final missing = <String>[
@@ -287,24 +306,22 @@ mixin _AppDatabaseAiMemoryCascadeOps
     });
   }
 
-  /// 查询一组日记业务 id 中，哪些当前对 AI 可用（供 `recall_memories` 与快照复核）。
+  /// 查询一组日记业务 id 中，哪些当前对 AI 可用（供 `recall_memories`、快照复核与级联重算）。
+  ///
+  /// 在 SQL 内限定 `diary_id IN (...)` 并只投影轻量列，不读取全库正文。
   Future<Set<String>> filterAvailableAiDiaryIds(
     Iterable<String> diaryIds, {
     Set<String> excludedNotebookIds = const <String>{},
     Set<String> excludedTagNames = const <String>{},
     DateTime? now,
   }) async {
-    final requested = diaryIds.toSet();
-    if (requested.isEmpty) return const <String>{};
-    final allowed = await getAiContextDiaries(
+    final headers = await getAvailableAiDiaryHeadersByIds(
+      diaryIds,
       excludedNotebookIds: excludedNotebookIds,
       excludedTagNames: excludedTagNames,
       now: now,
     );
-    return <String>{
-      for (final d in allowed)
-        if (requested.contains(d.diaryId)) d.diaryId,
-    };
+    return headers.keys.toSet();
   }
 }
 

@@ -20,6 +20,7 @@ import '../../../settings/widgets/settings_card_group.dart';
 import '../../providers/ai_memory_providers.dart';
 import '../../sections/settings/ai_memory_editor_sheet.dart';
 import '../../viewmodels/ai_memory_labels.dart';
+import '../../widgets/ai_dialogs.dart';
 import '../../widgets/ai_page_scaffold.dart';
 
 class AiMemoryPendingPage extends ConsumerWidget {
@@ -57,6 +58,7 @@ class AiMemoryPendingPage extends ConsumerWidget {
         validTo: attrs.proposedValidTo == null
             ? row.validTo
             : DateTime.tryParse(attrs.proposedValidTo!) ?? row.validTo,
+        sensitive: row.sensitive || attrs.proposedSensitive == true,
         attrsJson: cleanAttrs.isEmpty ? '{}' : jsonEncode(cleanAttrs.toJson()),
         actorKind: AiMemoryActorKind.user.wire,
         now: now,
@@ -80,18 +82,39 @@ class AiMemoryPendingPage extends ConsumerWidget {
       return;
     }
 
-    // 若为指向原记忆的 pending 修改提议（如 update_memory 命中 user_written）：
-    // 把提议应用到原记忆，并清掉临时提议行。
+    // 若为指向原记忆的 pending 修改提议（如 update_memory 命中 user_written 或
+    // 整理中的待确认细化）：把提议的内容、敏感标记与来源应用到原记忆，并清掉临时提议行。
     if (attrs.conflictMemoryId != null &&
         (attrs.proposedContent != null || attrs.proposedValidTo != null)) {
       final target = await db.getAiMemory(attrs.conflictMemoryId!);
       if (target != null && target.status == AiMemoryStatus.active.wire) {
+        final proposalSources = await db.getAiMemorySources(row.memoryId);
+        final targetAttrs = decodeAiMemoryRowAttrs(target.attrs);
+        final nextAttrs = attrs.category != null
+            ? targetAttrs.copyWith(category: attrs.category)
+            : targetAttrs;
         await db.updateAiMemory(
           target.memoryId,
           content: attrs.proposedContent ?? target.content,
           validTo: attrs.proposedValidTo == null
               ? target.validTo
               : DateTime.tryParse(attrs.proposedValidTo!) ?? target.validTo,
+          sensitive:
+              target.sensitive ||
+              row.sensitive ||
+              attrs.proposedSensitive == true,
+          attrsJson: attrs.category != null
+              ? (nextAttrs.isEmpty ? '{}' : jsonEncode(nextAttrs.toJson()))
+              : null,
+          addSources: <AiMemorySourceInput>[
+            for (final s in proposalSources)
+              AiMemorySourceInput(
+                sourceKind: s.sourceKind,
+                sourceId: s.sourceId,
+                quote: s.quote,
+                createdAt: s.createdAt,
+              ),
+          ],
           actorKind: AiMemoryActorKind.user.wire,
           now: now,
         );
@@ -172,8 +195,27 @@ class AiMemoryPendingPage extends ConsumerWidget {
 
   Future<void> _approveAll(WidgetRef ref, List<AiMemoryRow> rows) async {
     for (final row in rows) {
+      // 删除提议绝不随“全部记住”批量执行，必须由用户在单条卡片上显式确认删除。
+      if (decodeAiMemoryRowAttrs(row.attrs).proposedForget) continue;
       await _approve(ref, row);
     }
+  }
+
+  Future<void> _confirmAndApproveDelete(
+    BuildContext context,
+    WidgetRef ref,
+    AiMemoryRow row,
+  ) async {
+    final l10n = context.l10n;
+    final ok = await confirmAiAction(
+      context,
+      title: l10n.aiMemoryDeleteConfirmTitle,
+      content: l10n.aiMemoryDeleteConfirmBody,
+      action: l10n.commonDelete,
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    await _approve(ref, row);
   }
 
   @override
@@ -202,12 +244,17 @@ class AiMemoryPendingPage extends ConsumerWidget {
       }
     }
 
+    final savableRows = <AiMemoryRow>[
+      for (final row in pendingRows)
+        if (!decodeAiMemoryRowAttrs(row.attrs).proposedForget) row,
+    ];
+
     return AiPageScaffold(
       title: l10n.aiMemoryPendingTitle,
       actions: <Widget>[
-        if (pendingRows.isNotEmpty)
+        if (savableRows.isNotEmpty)
           TextButton(
-            onPressed: () => unawaited(_approveAll(ref, pendingRows)),
+            onPressed: () => unawaited(_approveAll(ref, savableRows)),
             child: Text(l10n.aiMemoryApproveAll),
           ),
       ],
@@ -237,7 +284,13 @@ class AiMemoryPendingPage extends ConsumerWidget {
             _PendingItemCard(
               row: row,
               conflictPeer: _findConflictPeer(row, activeById, activeByKind),
-              onApprove: () => unawaited(_approve(ref, row)),
+              onApprove: () {
+                if (decodeAiMemoryRowAttrs(row.attrs).proposedForget) {
+                  unawaited(_confirmAndApproveDelete(context, ref, row));
+                } else {
+                  unawaited(_approve(ref, row));
+                }
+              },
               onReject: () => unawaited(_reject(ref, row)),
               onEdit: () => unawaited(
                 showAiMemoryEditorSheet(context, ref, existing: row),
@@ -405,16 +458,29 @@ class _PendingItemCard extends StatelessWidget {
                     onPressed: onViewSources,
                     child: Text(l10n.aiMemorySourcesTitle),
                   ),
-                  TextButton(onPressed: onEdit, child: Text(l10n.commonEdit)),
+                  if (!attrs.proposedForget)
+                    TextButton(onPressed: onEdit, child: Text(l10n.commonEdit)),
                   OutlinedButton(
                     onPressed: onReject,
                     child: Text(l10n.aiMemoryRejectAction),
                   ),
-                  FilledButton.tonal(
-                    style: AppGlassField.tonalButtonStyle(context),
-                    onPressed: onApprove,
-                    child: Text(l10n.aiMemorySaveAction),
-                  ),
+                  if (attrs.proposedForget)
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.error,
+                        side: BorderSide(
+                          color: colors.error.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      onPressed: onApprove,
+                      child: Text(l10n.commonDelete),
+                    )
+                  else
+                    FilledButton.tonal(
+                      style: AppGlassField.tonalButtonStyle(context),
+                      onPressed: onApprove,
+                      child: Text(l10n.aiMemorySaveAction),
+                    ),
                 ],
               ),
             ],

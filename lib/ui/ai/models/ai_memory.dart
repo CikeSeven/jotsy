@@ -131,6 +131,8 @@ class AiMemoryRunStats {
     this.staleMemoryIds = const <String>[],
     this.items = const <AiMemoryRunReportItem>[],
     this.archiveSuggested = false,
+    this.diaryCursorId,
+    this.messageCursorId,
   });
 
   final int diariesScanned;
@@ -155,6 +157,12 @@ class AiMemoryRunStats {
   /// 活跃条数接近上限时建议归档。
   final bool archiveSuggested;
 
+  /// 本次推进日记水位时最后处理的 `diaryId`（同秒复合游标用，仅本机有效）。
+  final String? diaryCursorId;
+
+  /// 本次推进对话消息水位时最后处理的 `ai_messages.id`（同秒复合游标用，仅本机有效）。
+  final int? messageCursorId;
+
   int get totalChanged => added + updated + superseded + pending;
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -173,6 +181,8 @@ class AiMemoryRunStats {
     if (staleMemoryIds.isNotEmpty) 'staleMemoryIds': staleMemoryIds,
     if (items.isNotEmpty) 'items': [for (final i in items) i.toJson()],
     if (archiveSuggested) 'archiveSuggested': true,
+    if (diaryCursorId != null) 'diaryCursorId': diaryCursorId,
+    if (messageCursorId != null) 'messageCursorId': messageCursorId,
   };
 
   String encode() => jsonEncode(toJson());
@@ -210,6 +220,14 @@ class AiMemoryRunStats {
                 item,
         ],
         archiveSuggested: map['archiveSuggested'] == true,
+        diaryCursorId:
+            map['diaryCursorId'] is String &&
+                (map['diaryCursorId'] as String).trim().isNotEmpty
+            ? (map['diaryCursorId'] as String).trim()
+            : null,
+        messageCursorId: map['messageCursorId'] is int
+            ? map['messageCursorId'] as int
+            : null,
       );
     } on FormatException {
       return const AiMemoryRunStats();

@@ -37,6 +37,7 @@ import '../../../core/services/ai/ai_models.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../l10n/app_localizations.dart';
 import '../models/ai_agent_steps.dart';
+import '../models/ai_memory.dart';
 import 'ai_agent_image_slots.dart';
 import 'ai_chat_images.dart';
 import 'ai_citations.dart';
@@ -87,6 +88,9 @@ class _RowMeta {
   /// 该条用户消息发出时是否已附带对话常驻记忆快照（滑动窗口丢出前不重复注入）。
   bool get hasMemorySnapshot => json['memorySnapshot'] == true;
 
+  List<AiMemoryRef> get memoryRefs =>
+      AiMemoryRef.decodeList(json['memoryRefs']);
+
   List<AiCitation> get refs => [
     if (json['refs'] case final List<Object?> list)
       for (final item in list)
@@ -100,6 +104,9 @@ class AiAgentHistory {
     this.messages, {
     this.scopeDiaries = const <String>{},
     this.hasMemorySnapshot = false,
+    this.snapshotMemoryIds = const <String>{},
+    this.hasUnverifiedMemorySnapshot = false,
+    this.memoryToolTargetIds = const <String>{},
   });
 
   final List<AiMessage> messages;
@@ -109,6 +116,15 @@ class AiAgentHistory {
 
   /// 窗口里的用户消息已经带过记忆快照（不必再放进这一轮，保持前缀缓存命中）。
   final bool hasMemorySnapshot;
+
+  /// 窗口内历史常驻快照引用的全部记忆/实体 id（用于复用前实时复核隐私）。
+  final Set<String> snapshotMemoryIds;
+
+  /// 窗口内存在缺少 `memoryRefs` 清单、无法逐条复核的历史 `<memory>` 快照。
+  final bool hasUnverifiedMemorySnapshot;
+
+  /// 窗口内历史助手记忆工具调用记录在 `meta.memoryRefs` 中的目标 id。
+  final Set<String> memoryToolTargetIds;
 }
 
 /// 与记忆相关的智能体工具名（关闭记忆后回放历史时不再发送其调用与结果）。
@@ -135,7 +151,10 @@ String aiStripMemorySnapshotBlock(String text) {
 /// 模型，决定协议回放数据带不带；[budget] 为字数预算（字符）；[images] 为
 /// 窗口里各图片槽位（[aiAgentHistoryImageSlots]）加载成的图片或占位文字，
 /// 缺的槽位不放东西（不带图片的调用方传空表即可）；[includeMemory] 为 false
-/// 时移除历史用户提示中的旧 `<memory>` 快照以及旧记忆工具的调用与结果。
+/// 时移除历史用户提示中的旧 `<memory>` 快照以及旧记忆工具的调用与结果；
+/// [includeMemorySnapshots] 为 false 时仅剥离历史 `<memory>` 快照以便调用方按
+/// 当前隐私设置重建最新快照；[invalidatedMemoryIds] 非空时同时剥离包含这些
+/// 已失效记忆引用的历史记忆工具调用。
 AiAgentHistory aiAgentHistory(
   List<AiMessageRow> rows, {
   required AppLocalizations l10n,
@@ -143,26 +162,43 @@ AiAgentHistory aiAgentHistory(
   int budget = kAiAgentHistoryBudget,
   Map<String, AiPart> images = const <String, AiPart>{},
   bool includeMemory = true,
+  bool? includeMemorySnapshots,
+  Set<String> invalidatedMemoryIds = const <String>{},
 }) {
+  final keepSnapshots = includeMemory && (includeMemorySnapshots ?? true);
   final units = _units(
     rows,
     l10n: l10n,
     target: target,
     budget: budget,
     includeMemory: includeMemory,
+    keepSnapshots: keepSnapshots,
+    invalidatedMemoryIds: invalidatedMemoryIds,
   );
   final start = aiAgentWindowStart([
     for (final unit in units) unit.size,
   ], budget);
   final messages = <AiMessage>[];
   final scopeDiaries = <String>{};
+  final snapshotMemoryIds = <String>{};
+  final memoryToolTargetIds = <String>{};
   var hasMemorySnapshot = false;
+  var hasUnverifiedMemorySnapshot = false;
   for (final unit in units.skip(start)) {
     for (final entry in unit.entries) {
       _push(messages, entry.withImages(images));
     }
     scopeDiaries.addAll(unit.scopeDiaries);
-    if (includeMemory && unit.hasMemorySnapshot) hasMemorySnapshot = true;
+    if (keepSnapshots && unit.hasMemorySnapshot) {
+      hasMemorySnapshot = true;
+      snapshotMemoryIds.addAll(unit.snapshotMemoryIds);
+      if (unit.hasUnverifiedMemorySnapshot) {
+        hasUnverifiedMemorySnapshot = true;
+      }
+    }
+    if (includeMemory) {
+      memoryToolTargetIds.addAll(unit.memoryToolTargetIds);
+    }
   }
   // 各家协议都要求以用户消息开头：开头是助手（预览页“继续聊聊”带进来的
   // 那条回应）时补一句“请回应这篇日记”。
@@ -176,6 +212,9 @@ AiAgentHistory aiAgentHistory(
     messages,
     scopeDiaries: scopeDiaries,
     hasMemorySnapshot: hasMemorySnapshot,
+    snapshotMemoryIds: snapshotMemoryIds,
+    hasUnverifiedMemorySnapshot: hasUnverifiedMemorySnapshot,
+    memoryToolTargetIds: memoryToolTargetIds,
   );
 }
 
@@ -186,13 +225,18 @@ List<AiImageSlot> aiAgentHistoryImageSlots(
   required AiResolvedModel target,
   int budget = kAiAgentHistoryBudget,
   bool includeMemory = true,
+  bool? includeMemorySnapshots,
+  Set<String> invalidatedMemoryIds = const <String>{},
 }) {
+  final keepSnapshots = includeMemory && (includeMemorySnapshots ?? true);
   final units = _units(
     rows,
     l10n: l10n,
     target: target,
     budget: budget,
     includeMemory: includeMemory,
+    keepSnapshots: keepSnapshots,
+    invalidatedMemoryIds: invalidatedMemoryIds,
   );
   final start = aiAgentWindowStart([
     for (final unit in units) unit.size,
@@ -247,7 +291,10 @@ class _Unit {
 
   final List<_Entry> entries = <_Entry>[];
   final Set<String> scopeDiaries = <String>{};
+  final Set<String> snapshotMemoryIds = <String>{};
+  final Set<String> memoryToolTargetIds = <String>{};
   bool hasMemorySnapshot = false;
+  bool hasUnverifiedMemorySnapshot = false;
   int size = 0;
 }
 
@@ -257,6 +304,8 @@ List<_Unit> _units(
   required AiResolvedModel target,
   required int budget,
   required bool includeMemory,
+  required bool keepSnapshots,
+  required Set<String> invalidatedMemoryIds,
 }) {
   final imagesByMessage = <String, List<AiChatImage>>{};
   for (final image in aiChatImages(rows)) {
@@ -275,7 +324,9 @@ List<_Unit> _units(
       }
       final images = imagesByMessage[row.messageId] ?? const <AiChatImage>[];
       var text = meta.prompt ?? row.content;
-      if (!includeMemory) {
+      final hasSnapshotBlock =
+          meta.hasMemorySnapshot || text.contains('<memory>');
+      if (!keepSnapshots) {
         text = aiStripMemorySnapshotBlock(text);
         if (text.isEmpty) text = row.content;
       }
@@ -290,8 +341,16 @@ List<_Unit> _units(
       current.entries.add(entry);
       current.size += entry.size;
       if (meta.scopeDiary case final id?) current.scopeDiaries.add(id);
-      if (includeMemory && meta.hasMemorySnapshot) {
+      if (keepSnapshots && hasSnapshotBlock) {
         current.hasMemorySnapshot = true;
+        final refs = meta.memoryRefs;
+        if (refs.isEmpty) {
+          current.hasUnverifiedMemorySnapshot = true;
+        } else {
+          for (final item in refs) {
+            current.snapshotMemoryIds.add(item.memoryId);
+          }
+        }
       }
       continue;
     }
@@ -299,8 +358,24 @@ List<_Unit> _units(
       current = _Unit();
       units.add(current);
     }
+    final assistantMemIds = <String>{
+      for (final item in meta.memoryRefs) item.memoryId,
+    };
+    if (includeMemory) {
+      current.memoryToolTargetIds.addAll(assistantMemIds);
+    }
+    final stripMemoryToolsForRow =
+        !includeMemory ||
+        (invalidatedMemoryIds.isNotEmpty &&
+            (assistantMemIds.isEmpty ||
+                assistantMemIds.any(invalidatedMemoryIds.contains)));
     final full = meta.replayable
-        ? _replayAnswer(row, meta, target: target, includeMemory: includeMemory)
+        ? _replayAnswer(
+            row,
+            meta,
+            target: target,
+            includeMemory: !stripMemoryToolsForRow,
+          )
         : null;
     final fullSize = full == null ? 0 : _entriesSize(full);
     // 单轮太大（读了很多日记）时只回放正文：整轮都放会挤掉其他轮。

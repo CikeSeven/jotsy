@@ -147,4 +147,76 @@ not a json line
       );
     },
   );
+
+  test(
+    'P2 #9: distinguishes legitimate empty responses from prose or truncated JSON parse failures',
+    () {
+      for (final emptyRaw in const <String>[
+        '',
+        '   ',
+        '[]',
+        '{}',
+        '```json\n[]\n```',
+        'NONE',
+      ]) {
+        final ok = parseAiMemoryExtractOutput(
+          emptyRaw,
+          validEvidenceTexts: validTexts,
+          evidenceDates: dates,
+          fallbackAnchor: d1Date,
+          allowSensitiveTopics: true,
+        );
+        expect(ok.items, isEmpty);
+        expect(
+          ok.parseFailed,
+          isFalse,
+          reason: 'Expected valid empty for "$emptyRaw"',
+        );
+      }
+
+      for (final badRaw in const <String>[
+        '抱歉，当前无法解析这些日记内容。',
+        '{"kind":"event","content":"截断到一半的JSON',
+        '{"kind":"event","content":"和大学同学小林去西湖跑步","evidence":["D1"],"quote":"昨天和大学同学小林一起去西湖跑了十公里"}\n{"kind":"note","content":"后面被截断',
+        '{"error":"upstream overloaded"}',
+      ]) {
+        final bad = parseAiMemoryExtractOutput(
+          badRaw,
+          validEvidenceTexts: validTexts,
+          evidenceDates: dates,
+          fallbackAnchor: d1Date,
+          allowSensitiveTopics: true,
+        );
+        expect(
+          bad.parseFailed,
+          isTrue,
+          reason: 'Expected parseFailed for "$badRaw"',
+        );
+      }
+    },
+  );
+
+  test(
+    'P2 #11: records quoteMatchedRefs only for the source ref(s) that actually contain the quote',
+    () {
+      final multiTexts = <String, String>{
+        'D1': '今天在西湖边跑了十公里，膝盖稍微有点酸。',
+        'D2': '晚上在家整理书架，准备读完这本小说。',
+      };
+      final multiDates = <String, DateTime>{'D1': d1Date, 'D2': d1Date};
+      const raw =
+          '{"kind":"event","content":"在西湖边跑了十公里","evidence":["D1","D2"],"quote":"今天在西湖边跑了十公里"}';
+      final res = parseAiMemoryExtractOutput(
+        raw,
+        validEvidenceTexts: multiTexts,
+        evidenceDates: multiDates,
+        fallbackAnchor: d1Date,
+        allowSensitiveTopics: true,
+      );
+      expect(res.parseFailed, isFalse);
+      expect(res.items, hasLength(1));
+      expect(res.items.single.evidenceRefs, <String>['D1', 'D2']);
+      expect(res.items.single.quoteMatchedRefs, <String>{'D1'});
+    },
+  );
 }

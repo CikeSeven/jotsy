@@ -32,6 +32,7 @@ class AiMemoryExtractedItem {
     this.granularity,
     this.due,
     this.quote,
+    this.quoteMatchedRefs = const <String>{},
     this.category,
     this.relationHint = AiMemoryRelationHint.unknown,
     this.targetMemoryRef,
@@ -51,6 +52,10 @@ class AiMemoryExtractedItem {
   final String? granularity;
   final String? due;
   final String? quote;
+
+  /// 实际包含 [quote] 原文的证据编号子集（入库时只给命中的来源保存摘句，
+  /// 防止删掉真正包含摘句的日记后摘句仍残留在其他来源行里）。
+  final Set<String> quoteMatchedRefs;
   final String? category;
   final AiMemoryRelationHint relationHint;
   final String? targetMemoryRef;
@@ -59,16 +64,20 @@ class AiMemoryExtractedItem {
   final bool injectionSuspected;
 }
 
-/// 抽取校验结果（含通过项与被过滤原因统计）。
+/// 抽取校验结果（含通过项、被过滤原因统计与响应是否无法解析）。
 @immutable
 class AiMemoryExtractResult {
   const AiMemoryExtractResult({
     required this.items,
     required this.droppedReasons,
+    this.parseFailed = false,
   });
 
   final List<AiMemoryExtractedItem> items;
   final List<String> droppedReasons;
+
+  /// 模型响应不是合法 JSONL/JSON 或存在被截断的坏行（区别于合法的空结果）。
+  final bool parseFailed;
 }
 
 /// 冲突裁决输出的单个决定（附录 A.3）。
@@ -104,7 +113,15 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
   final items = <AiMemoryExtractedItem>[];
   final dropped = <String>[];
 
-  final objects = _extractJsonObjectsFromLines(rawOutput);
+  final extracted = _extractJsonObjectsWithStatus(rawOutput);
+  if (extracted.parseFailed && extracted.objects.isEmpty) {
+    return AiMemoryExtractResult(
+      items: items,
+      droppedReasons: dropped,
+      parseFailed: true,
+    );
+  }
+  final objects = extracted.objects;
   for (final obj in objects) {
     final kindRaw = obj['kind'];
     final kind = AiMemoryKind.fromWire(kindRaw);
@@ -241,21 +258,18 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
       continue;
     }
 
-    // 摘句核对（防编造来源，§9.2 第 6 步）
+    // 摘句核对（防编造来源，§9.2 第 6 步）并记录实际包含该摘句的来源编号子集。
     final quote = _optString(obj['quote']);
+    final matchedQuoteRefs = quote == null
+        ? const <String>{}
+        : _matchingQuoteRefs(quote, evidenceRefs, validEvidenceTexts);
     if (verifyQuote &&
         evidenceRefs.isNotEmpty &&
         quote != null &&
-        quote.length >= 4) {
-      final matched = _quoteMatchesAnyEvidence(
-        quote,
-        evidenceRefs,
-        validEvidenceTexts,
-      );
-      if (!matched) {
-        dropped.add('quote_mismatch');
-        continue;
-      }
+        quote.length >= 4 &&
+        matchedQuoteRefs.isEmpty) {
+      dropped.add('quote_mismatch');
+      continue;
     }
     // 摘句入库前同样校验敏感标识与形态/注入：命中的摘句不落盘，避免 PII 进入 ai_memory_sources.quote。
     String? safeQuote;
@@ -319,6 +333,9 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
         granularity: fromRes.resolved?.granularity.wire,
         due: dueParsed?.format(),
         quote: safeQuote,
+        quoteMatchedRefs: safeQuote == null
+            ? const <String>{}
+            : matchedQuoteRefs,
         category: safety.sensitiveCategory?.wire,
         relationHint: hint,
         targetMemoryRef: targetRef,
@@ -329,7 +346,11 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
     );
   }
 
-  return AiMemoryExtractResult(items: items, droppedReasons: dropped);
+  return AiMemoryExtractResult(
+    items: items,
+    droppedReasons: dropped,
+    parseFailed: extracted.parseFailed,
+  );
 }
 
 /// 解析冲突裁决阶段的 JSON Lines 输出（附录 A.3）。
@@ -361,11 +382,17 @@ Map<int, AiMemoryReconcileGroupDecision> parseAiMemoryReconcileOutput(
 
 /// 核对模型给出的原文摘句是否真实出现在其声称的来源正文里（忽略空白与常见标点差异）。
 bool verifyMemoryQuoteInSource(String quote, String sourceText) {
-  String norm(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'[\s\p{P}\p{S}]+', unicode: true), '');
-  final nq = norm(quote);
+  final nq = _normalizeForQuoteMatch(quote);
   if (nq.length < 3) return true;
-  final ns = norm(sourceText);
+  return _normalizedQuoteInSource(nq, sourceText);
+}
+
+String _normalizeForQuoteMatch(String s) =>
+    s.toLowerCase().replaceAll(RegExp(r'[\s\p{P}\p{S}]+', unicode: true), '');
+
+bool _normalizedQuoteInSource(String nq, String sourceText) {
+  if (nq.isEmpty) return false;
+  final ns = _normalizeForQuoteMatch(sourceText);
   if (ns.contains(nq)) return true;
   // 容忍模型在长摘句首尾多删/多留 1–2 个字：取核心中段再匹配一次。
   if (nq.length >= 8) {
@@ -375,18 +402,21 @@ bool verifyMemoryQuoteInSource(String quote, String sourceText) {
   return false;
 }
 
-bool _quoteMatchesAnyEvidence(
+Set<String> _matchingQuoteRefs(
   String quote,
   List<String> refs,
   Map<String, String> texts,
 ) {
+  final nq = _normalizeForQuoteMatch(quote);
+  if (nq.isEmpty) return const <String>{};
+  final matched = <String>{};
   for (final ref in refs) {
     final source = texts[ref];
-    if (source != null && verifyMemoryQuoteInSource(quote, source)) {
-      return true;
+    if (source != null && _normalizedQuoteInSource(nq, source)) {
+      matched.add(ref);
     }
   }
-  return false;
+  return matched;
 }
 
 (AiMemoryRelationHint, String?) _parseRelationToExisting(String? raw) {
@@ -407,45 +437,93 @@ bool _quoteMatchesAnyEvidence(
   return (hint, target);
 }
 
-List<Map<String, Object?>> _extractJsonObjectsFromLines(String raw) {
+const Set<String> _kLegitimateEmptyExtractTokens = <String>{
+  'none',
+  'null',
+  '无',
+  '没有',
+  '无新记忆',
+};
+
+({List<Map<String, Object?>> objects, bool parseFailed})
+_extractJsonObjectsWithStatus(String raw) {
   final cleaned = raw
       .replaceAll(RegExp(r'```(?:json|jsonl)?', caseSensitive: false), '')
       .replaceAll('```', '')
       .trim();
-  if (cleaned.isEmpty) return const <Map<String, Object?>>[];
+  if (cleaned.isEmpty) {
+    return (objects: const <Map<String, Object?>>[], parseFailed: false);
+  }
+  if (_kLegitimateEmptyExtractTokens.contains(cleaned.toLowerCase())) {
+    return (objects: const <Map<String, Object?>>[], parseFailed: false);
+  }
+
+  // 先尝试整体 JSON 解析（支持合法的空数组 `[]`、空对象 `{}`、包裹数组或单对象）。
+  try {
+    final decoded = jsonDecode(cleaned);
+    if (decoded is List) {
+      return (
+        objects: <Map<String, Object?>>[
+          for (final item in decoded)
+            if (item is Map) item.cast<String, Object?>(),
+        ],
+        parseFailed: false,
+      );
+    }
+    if (decoded is Map) {
+      final map = decoded.cast<String, Object?>();
+      if (map.isEmpty) {
+        return (objects: const <Map<String, Object?>>[], parseFailed: false);
+      }
+      if (map.containsKey('kind') || map.containsKey('group')) {
+        return (objects: <Map<String, Object?>>[map], parseFailed: false);
+      }
+      final wrapped = map['items'] ?? map['memories'];
+      if (wrapped is List) {
+        return (
+          objects: <Map<String, Object?>>[
+            for (final item in wrapped)
+              if (item is Map) item.cast<String, Object?>(),
+          ],
+          parseFailed: false,
+        );
+      }
+      return (objects: const <Map<String, Object?>>[], parseFailed: true);
+    }
+    return (objects: const <Map<String, Object?>>[], parseFailed: true);
+  } on FormatException {
+    // 多行 JSONL 走逐行解析。
+  }
 
   final results = <Map<String, Object?>>[];
+  var hadBrokenJsonLine = false;
   for (final line in cleaned.split('\n')) {
     final trimmed = line.trim();
     if (trimmed.isEmpty) continue;
     final start = trimmed.indexOf('{');
     final end = trimmed.lastIndexOf('}');
-    if (start < 0 || end <= start) continue;
+    if (start < 0 || end <= start) {
+      if (trimmed.contains('{') || trimmed.contains('[')) {
+        hadBrokenJsonLine = true;
+      }
+      continue;
+    }
     try {
       final decoded = jsonDecode(trimmed.substring(start, end + 1));
       if (decoded is Map) {
         results.add(decoded.cast<String, Object?>());
+      } else {
+        hadBrokenJsonLine = true;
       }
     } on FormatException {
-      continue;
+      hadBrokenJsonLine = true;
     }
   }
-  if (results.isNotEmpty) return results;
-
-  // 若模型整体输出了一个 JSON 数组，兜底解析一次。
-  try {
-    final decoded = jsonDecode(cleaned);
-    if (decoded is List) {
-      return <Map<String, Object?>>[
-        for (final item in decoded)
-          if (item is Map) item.cast<String, Object?>(),
-      ];
-    }
-  } on FormatException {
-    // 忽略坏格式。
-  }
-  return const <Map<String, Object?>>[];
+  return (objects: results, parseFailed: hadBrokenJsonLine || results.isEmpty);
 }
+
+List<Map<String, Object?>> _extractJsonObjectsFromLines(String raw) =>
+    _extractJsonObjectsWithStatus(raw).objects;
 
 String? _optString(Object? raw) {
   if (raw is! String) return null;

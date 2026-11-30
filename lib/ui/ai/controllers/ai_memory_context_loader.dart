@@ -347,19 +347,18 @@ _loadEligiblePool({
   };
   final diaryMeta = <String, AiMemoryExportDiaryMeta>{};
   if (referencedDiaryIds.isNotEmpty) {
-    final allowed = await database.getAiContextDiaries(
+    final headers = await database.getAvailableAiDiaryHeadersByIds(
+      referencedDiaryIds,
       excludedNotebookIds: prefs.privacy.excludedNotebookIds,
       excludedTagNames: prefs.privacy.excludedTagNames,
       now: now,
     );
-    for (final d in allowed) {
-      if (referencedDiaryIds.contains(d.diaryId)) {
-        diaryMeta[d.diaryId] = AiMemoryExportDiaryMeta(
-          diaryId: d.diaryId,
-          title: d.title,
-          createdAt: d.createdAt,
-        );
-      }
+    for (final entry in headers.entries) {
+      diaryMeta[entry.key] = AiMemoryExportDiaryMeta(
+        diaryId: entry.key,
+        title: entry.value.title,
+        createdAt: entry.value.createdAt,
+      );
     }
   }
 
@@ -391,4 +390,121 @@ _loadEligiblePool({
     sourcesByTarget: sourcesMap,
     diaryMeta: diaryMeta,
   );
+}
+
+/// 判断单个目标的来源列表在给定可用日记集合下是否对 AI 可见。
+bool isAiMemorySourcesAvailable(
+  List<AiMemorySourceRow> sources,
+  Set<String> availableDiaryIds,
+) {
+  final hasDiary = sources.any(
+    (s) => s.sourceKind == AiMemorySourceKind.diary.wire,
+  );
+  final hasNonDiary = sources.any(
+    (s) => s.sourceKind != AiMemorySourceKind.diary.wire,
+  );
+  final hasAvailDiary = sources.any(
+    (s) =>
+        s.sourceKind == AiMemorySourceKind.diary.wire &&
+        availableDiaryIds.contains(s.sourceId),
+  );
+  return !hasDiary || hasNonDiary || hasAvailDiary;
+}
+
+/// 按当前敏感话题开关与日记隐私排除设置过滤一组候选记忆（供整理提示词与
+/// `remember` 去重共用同一套隐私口径）。
+Future<List<AiMemoryRow>> filterEligibleAiMemories({
+  required AppDatabase database,
+  required AiPreferences prefs,
+  required List<AiMemoryRow> rows,
+  DateTime? now,
+}) async {
+  final sensitivityAllowed = <AiMemoryRow>[
+    for (final r in rows)
+      if (prefs.memory.sensitiveTopics || !r.sensitive) r,
+  ];
+  if (sensitivityAllowed.isEmpty) return const <AiMemoryRow>[];
+  final sourcesMap = await database.getAiMemorySourcesMap(
+    sensitivityAllowed.map((r) => r.memoryId),
+  );
+  final diaryIds = <String>{
+    for (final list in sourcesMap.values)
+      for (final s in list)
+        if (s.sourceKind == AiMemorySourceKind.diary.wire) s.sourceId,
+  };
+  final availableDiaryIds = diaryIds.isEmpty
+      ? const <String>{}
+      : await database.filterAvailableAiDiaryIds(
+          diaryIds,
+          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
+          excludedTagNames: prefs.privacy.excludedTagNames,
+          now: now,
+        );
+  return <AiMemoryRow>[
+    for (final row in sensitivityAllowed)
+      if (isAiMemorySourcesAvailable(
+        sourcesMap[row.memoryId] ?? const <AiMemorySourceRow>[],
+        availableDiaryIds,
+      ))
+        row,
+  ];
+}
+
+/// 复核历史快照 / 记忆工具曾引用过的一组目标 id（记忆或实体）在当前数据库状态
+/// 与最新隐私设置下是否仍然可发送；返回已经失效或不再允许发送的目标 id 集合。
+Future<Set<String>> findIneligibleMemoryTargetIds({
+  required AppDatabase database,
+  required AiPreferences prefs,
+  required Iterable<String> targetIds,
+  DateTime? now,
+}) async {
+  final ids = targetIds.toSet();
+  if (ids.isEmpty) return const <String>{};
+  final ineligible = <String>{};
+  final stillActive = <String>[];
+
+  for (final id in ids) {
+    final mem = await database.getAiMemory(id);
+    if (mem != null) {
+      final allowed =
+          mem.status == AiMemoryStatus.active.wire &&
+          (prefs.memory.sensitiveTopics || !mem.sensitive) &&
+          (mem.kind != AiMemoryKind.pattern.wire || prefs.memory.patterns);
+      if (allowed) {
+        stillActive.add(id);
+      } else {
+        ineligible.add(id);
+      }
+      continue;
+    }
+    final entity = await database.getAiMemoryEntity(id);
+    if (entity != null && entity.status == AiMemoryStatus.active.wire) {
+      stillActive.add(id);
+    } else {
+      ineligible.add(id);
+    }
+  }
+
+  if (stillActive.isEmpty) return ineligible;
+  final sourcesMap = await database.getAiMemorySourcesMap(stillActive);
+  final diaryIds = <String>{
+    for (final list in sourcesMap.values)
+      for (final s in list)
+        if (s.sourceKind == AiMemorySourceKind.diary.wire) s.sourceId,
+  };
+  final availableDiaryIds = diaryIds.isEmpty
+      ? const <String>{}
+      : await database.filterAvailableAiDiaryIds(
+          diaryIds,
+          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
+          excludedTagNames: prefs.privacy.excludedTagNames,
+          now: now,
+        );
+  for (final id in stillActive) {
+    final sources = sourcesMap[id] ?? const <AiMemorySourceRow>[];
+    if (!isAiMemorySourcesAvailable(sources, availableDiaryIds)) {
+      ineligible.add(id);
+    }
+  }
+  return ineligible;
 }

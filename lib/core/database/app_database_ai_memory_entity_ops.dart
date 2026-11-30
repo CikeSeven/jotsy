@@ -886,9 +886,10 @@ END
   }
 
   /// 读取增量整理所需的对话消息（排除关掉记忆的对话及绑定了不可用/私密日记的
-  /// 对话，只取水位之后）。
+  /// 对话，只取复合游标 `(after, afterId)` 之后，避免同秒多条消息被截断漏扫）。
   Future<List<AiMessageRow>> getAiMessagesForConsolidation({
     DateTime? after,
+    int? afterId,
     int limit = 200,
     Set<String> excludedNotebookIds = const <String>{},
     Set<String> excludedTagNames = const <String>{},
@@ -916,7 +917,15 @@ END
       ..where((t) {
         Expression<bool> pred = t.conversationId.isIn(allowedConvIds);
         if (after != null) {
-          pred = pred & t.createdAt.isBiggerThanValue(after);
+          if (afterId != null) {
+            pred =
+                pred &
+                (t.createdAt.isBiggerThanValue(after) |
+                    (t.createdAt.equals(after) &
+                        t.id.isBiggerThanValue(afterId)));
+          } else {
+            pred = pred & t.createdAt.isBiggerThanValue(after);
+          }
         }
         return pred;
       })
@@ -939,15 +948,13 @@ END
         if (_conversationBoundDiaryId(c.scope) case final id?) id,
     };
     if (bound.isEmpty) return const <String>{};
-    final allowed = await getAiContextDiaries(
+    final headers = await getAvailableAiDiaryHeadersByIds(
+      bound,
       excludedNotebookIds: excludedNotebookIds,
       excludedTagNames: excludedTagNames,
       now: now,
     );
-    return <String>{
-      for (final d in allowed)
-        if (bound.contains(d.diaryId)) d.diaryId,
-    };
+    return headers.keys.toSet();
   }
 }
 

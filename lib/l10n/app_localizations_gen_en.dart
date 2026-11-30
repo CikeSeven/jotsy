@@ -18589,6 +18589,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetQuickNotebookNone => 'Not set';
 
   @override
+  String get homeWidgetQuickChapter => 'Chapter';
+
+  @override
   String get homeWidgetQuickShowLabels => 'Show labels';
 
   @override

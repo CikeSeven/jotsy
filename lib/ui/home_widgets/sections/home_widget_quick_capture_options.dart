@@ -18,8 +18,8 @@ import '../widgets/home_widget_kind_labels.dart';
 import 'home_widget_notebook_choice.dart';
 
 /// 快速记录的内容选项：动作（拖动排序、移除、从剩下的里添加，最多
-/// [QuickCaptureContent.maxActions] 个，第一个最醒目），“写日记”写进哪个
-/// 日记本，以及是否显示文字、日期与问候。
+/// [QuickCaptureContent.maxActions] 个，第一个最醒目），“写日记 / 拍照记 /
+/// 录音记”写进哪个日记本与章节，以及是否显示文字、日期与问候。
 ///
 /// 功能关闭的动作（待办、日历）不出现在可添加的列表里；已经选上的仍列着
 /// （重新开启功能即恢复），小组件上暂时不显示它（`homeWidgetNativeConfig`）。
@@ -95,11 +95,21 @@ class HomeWidgetQuickCaptureOptions extends ConsumerWidget {
           SettingsCardGroup(
             children: <Widget>[
               if (features.notebooks &&
-                  actions.contains(QuickCaptureAction.write))
+                  actions.any(
+                    (QuickCaptureAction action) =>
+                        action == QuickCaptureAction.write ||
+                        action == QuickCaptureAction.camera ||
+                        action == QuickCaptureAction.voice,
+                  ))
                 HomeWidgetNotebookChoice(
                   notebookId: content.notebookId,
-                  onChanged: (String? id) =>
-                      onChanged(content.copyWith(notebookId: () => id)),
+                  chapterId: content.chapterId,
+                  onChanged: (String? id, String? chapterId) => onChanged(
+                    content.copyWith(
+                      notebookId: () => id,
+                      chapterId: () => chapterId,
+                    ),
+                  ),
                 ),
               SettingsSwitchTile(
                 title: l10n.homeWidgetQuickShowLabels,

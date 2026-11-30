@@ -20684,6 +20684,10 @@
   "@homeWidgetQuickNotebookNone": {
     "description": "Quick capture: no notebook chosen."
   },
+  "homeWidgetQuickChapter": "Chapter",
+  "@homeWidgetQuickChapter": {
+    "description": "Quick capture: which chapter of the chosen notebook new entries go into."
+  },
   "homeWidgetQuickShowLabels": "Show labels",
   "@homeWidgetQuickShowLabels": {
     "description": "Quick capture: show text under the icons."

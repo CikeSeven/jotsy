@@ -16425,6 +16425,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetQuickNotebookNone => '指定しない';
 
   @override
+  String get homeWidgetQuickChapter => '書き込む章';
+
+  @override
   String get homeWidgetQuickShowLabels => 'ラベルを表示';
 
   @override

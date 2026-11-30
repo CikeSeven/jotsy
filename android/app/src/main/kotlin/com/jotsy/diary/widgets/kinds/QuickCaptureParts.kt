@@ -1,5 +1,6 @@
 package com.jotsy.diary.widgets.kinds
 
+import android.net.Uri
 import androidx.glance.action.Action
 import com.jotsy.diary.widgets.WidgetDates
 import com.jotsy.diary.widgets.WidgetLaunch
@@ -7,60 +8,70 @@ import com.jotsy.diary.widgets.WidgetScope
 
 // 快速记录（QuickCaptureWidget.kt）的数据部分：动作清单与它们的链接、问候与眉标日期。
 
-/** 一个动作：图标键、文字与点按打开的链接。 */
-internal class QuickAction(val icon: String, val label: String, val action: Action) {
+/** 一个动作：图标键、文字、打开链接与点按动作。 */
+internal class QuickAction(
+  val icon: String,
+  val label: String,
+  val uri: Uri,
+  val action: Action,
+) {
   companion object {
     fun listOf(scope: WidgetScope): List<QuickAction> {
       val snapshot = scope.snapshot
       val names = scope.content.optJSONArray("actions")
       val notebook = scope.content.optString("notebook").ifEmpty { null }
+      val chapter = if (notebook != null) scope.content.optString("chapter").ifEmpty { null } else null
+      fun launch(icon: String, label: String, target: String, params: Map<String, String?> = emptyMap()): QuickAction {
+        val uri = WidgetLaunch.uri(target, params)
+        return QuickAction(icon, label, uri, WidgetLaunch.action(scope.context, uri))
+      }
       val result = ArrayList<QuickAction>()
       for (index in 0 until (names?.length() ?: 0)) {
         when (names!!.optString(index)) {
           "write" ->
-            result += QuickAction(
+            result += launch(
               "write",
               snapshot.string("actionWrite"),
-              WidgetLaunch.action(scope.context, "write", mapOf("notebook" to notebook)),
+              "write",
+              mapOf("notebook" to notebook, "chapter" to chapter),
             )
           "camera",
           "voice" -> {
             val action = names.optString(index)
-            result += QuickAction(
+            result += launch(
               action,
               snapshot.string(if (action == "camera") "actionCamera" else "actionVoice"),
-              WidgetLaunch.action(scope.context, "write", mapOf("notebook" to notebook, "with" to action)),
+              "write",
+              mapOf("notebook" to notebook, "chapter" to chapter, "with" to action),
             )
           }
           "todo" ->
-            result += QuickAction(
+            result += launch(
               "todo",
               snapshot.string("actionTodo"),
-              WidgetLaunch.action(scope.context, "todo-new"),
+              "todo-new",
             )
           "calendar" ->
-            result += QuickAction(
+            result += launch(
               "calendar",
               snapshot.string("actionCalendar"),
-              WidgetLaunch.action(
-                scope.context,
-                "calendar",
-                mapOf("day" to WidgetDates.key(scope.today)),
-              ),
+              "calendar",
+              mapOf("day" to WidgetDates.key(scope.today)),
             )
           "search" ->
-            result += QuickAction(
+            result += launch(
               "search",
               snapshot.string("actionSearch"),
-              WidgetLaunch.action(scope.context, "search"),
+              "search",
             )
         }
       }
       if (result.isEmpty()) {
-        result += QuickAction(
+        result += launch(
           "write",
           snapshot.string("actionWrite"),
-          WidgetLaunch.action(scope.context, "write"),
+          "write",
+          mapOf("notebook" to notebook, "chapter" to chapter),
         )
       }
       return result

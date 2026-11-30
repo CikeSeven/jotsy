@@ -6067,6 +6067,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryImageMenuCopy => 'Copy';
 
   @override
+  String get diaryImageMenuSetCover => 'Set as cover';
+
+  @override
+  String get diaryImageMenuClearCover => 'Remove cover';
+
+  @override
+  String get diaryImageMenuCoverCleared => 'Cover removed';
+
+  @override
   String get diaryPreviewStyleLongImage => 'Long images';
 
   @override

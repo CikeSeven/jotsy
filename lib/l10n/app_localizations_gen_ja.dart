@@ -5574,6 +5574,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryImageMenuCopy => 'コピー';
 
   @override
+  String get diaryImageMenuSetCover => '表紙に設定';
+
+  @override
+  String get diaryImageMenuClearCover => '表紙を解除';
+
+  @override
+  String get diaryImageMenuCoverCleared => '表紙を解除しました';
+
+  @override
   String get diaryPreviewStyleLongImage => '長い画像の表示';
 
   @override

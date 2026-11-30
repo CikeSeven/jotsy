@@ -21,6 +21,15 @@ import 'diary_toggle_state.dart';
 export 'package:appflowy_editor/appflowy_editor.dart'
     show Document, Node, Selection, Position, Delta;
 
+/// 正文图片点按菜单的封面动作（由日记编辑页挂到
+/// [DiaryEditorController.imageCoverActions]；模板编辑页与只读正文保持 null，
+/// 菜单不显示这一项）。
+typedef DiaryImageCoverActions = ({
+  bool Function(String source) isCover,
+  Future<void> Function(String source) onSetCover,
+  VoidCallback onClearCover,
+});
+
 /// 日记编辑会话：持有 AppFlowy 文档、选区与事务，不参与路由、文件 IO 或写库。
 /// 原生输入、工具栏与媒体操作都改同一份树，嵌套内容不会经平铺 Delta 往返。
 /// 事务与选区通知合并到 Listenable，页面的自动保存链路继续读同步快照。
@@ -103,6 +112,10 @@ class DiaryEditorController extends ChangeNotifier {
   /// 图片菜单里的“AI 描述图片”：编辑页在图片理解可用时设置，返回描述文字
   /// （取消或失败为 null）；为 null 时菜单里没有这一项。
   Future<String?> Function(String source)? aiImageDescriber;
+
+  /// 图片菜单里的“设为封面 / 取消封面”：日记编辑页设置，模板编辑页与只读
+  /// 正文保持 null（菜单里不显示这一项）。
+  DiaryImageCoverActions? imageCoverActions;
 
   /// 正文排版设置的全局首行缩进字数（`DiaryTypography.firstLineIndent`，0 为
   /// 不缩进）。显示本会话的 `DiaryEditor` 每次构建时写入，与它画段落用的是

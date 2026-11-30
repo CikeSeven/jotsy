@@ -10026,6 +10026,24 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get diaryImageMenuCopy;
 
+  /// Image menu in the diary editor: set this body image as the diary cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as cover'**
+  String get diaryImageMenuSetCover;
+
+  /// Image menu in the diary editor when this image is already the diary cover: remove the cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cover'**
+  String get diaryImageMenuClearCover;
+
+  /// SnackBar hint shown after removing the diary cover from the body image menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover removed'**
+  String get diaryImageMenuCoverCleared;
+
   /// Preview settings, Body tab: how long images show in the body.
   ///
   /// In en, this message translates to:

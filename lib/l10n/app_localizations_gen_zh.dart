@@ -5464,6 +5464,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryImageMenuCopy => '复制';
 
   @override
+  String get diaryImageMenuSetCover => '设为封面';
+
+  @override
+  String get diaryImageMenuClearCover => '取消封面';
+
+  @override
+  String get diaryImageMenuCoverCleared => '已取消封面';
+
+  @override
   String get diaryPreviewStyleLongImage => '长图显示';
 
   @override

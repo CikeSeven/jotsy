@@ -6214,6 +6214,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryImageMenuCopy => 'Копировать';
 
   @override
+  String get diaryImageMenuSetCover => 'Сделать обложкой';
+
+  @override
+  String get diaryImageMenuClearCover => 'Убрать обложку';
+
+  @override
+  String get diaryImageMenuCoverCleared => 'Обложка убрана';
+
+  @override
   String get diaryPreviewStyleLongImage => 'Длинные изображения';
 
   @override

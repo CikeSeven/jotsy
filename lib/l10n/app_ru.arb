@@ -7771,6 +7771,18 @@
   "@diaryImageMenuCopy": {
     "description": "Image menu: copy the image (paste it back into the body or another app)."
   },
+  "diaryImageMenuSetCover": "Сделать обложкой",
+  "@diaryImageMenuSetCover": {
+    "description": "Image menu in the diary editor: set this body image as the diary cover."
+  },
+  "diaryImageMenuClearCover": "Убрать обложку",
+  "@diaryImageMenuClearCover": {
+    "description": "Image menu in the diary editor when this image is already the diary cover: remove the cover."
+  },
+  "diaryImageMenuCoverCleared": "Обложка убрана",
+  "@diaryImageMenuCoverCleared": {
+    "description": "SnackBar hint shown after removing the diary cover from the body image menu."
+  },
   "diaryPreviewStyleLongImage": "Длинные изображения",
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."

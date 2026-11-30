@@ -33,8 +33,8 @@
 - 必须：新增首页 Tab 经 `HomeChromeScope` 取样式、`HomeTopBarSurface` 画顶栏，末尾补底部安全区。
 - 必须：设置入口的位置只存 `HomeBarBehavior.settingsPlacement`（默认导航栏）：在导航栏时日记页“更多”菜单不列设置，在菜单时导航栏没有设置 Tab，两处禁止同时出现；Tab 集合只经 `visibleHomeTabs` 推出。
 
-## 日记页浮岛顶栏
-- 必须：预览、阅读式编辑、新建、导图、封存与出错页的顶栏只经 `FloatingTopBarHost`（`lib/ui/widgets/floating_top_bar/`）画浮岛；禁止给这些页的 Scaffold 设 `appBar` 或另拼浮岛。
+## 浮岛顶栏
+- 必须：预览、阅读式编辑、新建、导图、封存、出错页与 AI 对话页的顶栏只经 `FloatingTopBarHost`（`lib/ui/widgets/floating_top_bar/`）画浮岛；禁止给这些页的 Scaffold 设 `appBar` 或另拼浮岛。
 - 必须：浮岛随滚动显隐只经 `ScrollChromeHider`（与首页底栏共用），禁止另写判定。
 - 必须：状态栏渐隐带只经 `FloatingTopBarStatusStrip`（`GlassSurface.fadeToBottom`）画、浮岛叠在它之上；禁止恢复只垫状态栏的硬边（高对比度除外）。
 - 必须：渐隐带只做不透明底色（玻璃时为 `solidFill`）的透明度过渡、不模糊；压在上面的玻璃浮岛照常模糊，同一区域只有这一层模糊。

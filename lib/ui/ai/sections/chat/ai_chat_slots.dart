@@ -1,11 +1,12 @@
-// AI 对话页的独立更新槽位（[AiChatTopBarSlot]、[AiChatComposerSlot]）：
+// AI 对话页的独立更新槽位（[AiChatTitleIslandSlot]、[AiChatComposerSlot]）：
 //
 // 输入：控制器、输入框/附图控制器与页面操作回调。
-// 输出：顶栏与底部输入栏子树。
-// 为什么独立成槽位：顶栏监听单段对话标题/置顶变更、输入栏监听附图与确认等待态，
+// 输出：中间浮岛标题槽位与底部悬浮输入栏子树。
+// 为什么独立成槽位：中间标题岛监听单段对话标题/置顶变更、输入栏监听附图与确认等待态，
 // 拆为独立 ConsumerWidget 后，这些高频或局部变化绝不触发中间消息列表重建。
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -27,17 +28,14 @@ import 'ai_chat_composer.dart';
 import 'ai_chat_composer_images.dart';
 import 'ai_chat_top_bar.dart';
 
-/// 独立顶栏槽位：单独订阅 `aiConversationProvider(id)`，标题/置顶变更不重建消息流。
-class AiChatTopBarSlot extends ConsumerWidget implements PreferredSizeWidget {
-  const AiChatTopBarSlot({
+/// 独立中间标题浮岛槽位：单独订阅 `aiConversationProvider(id)`，标题/置顶变更不重建消息流。
+class AiChatTitleIslandSlot extends ConsumerWidget {
+  const AiChatTitleIslandSlot({
     super.key,
     required this.conversationId,
     required this.persona,
     required this.scopeLabel,
-    required this.docked,
     required this.blank,
-    required this.onHistory,
-    required this.onNewChat,
     required this.onDelete,
     required this.onExport,
     required this.onSettings,
@@ -47,17 +45,11 @@ class AiChatTopBarSlot extends ConsumerWidget implements PreferredSizeWidget {
   final String? conversationId;
   final AiPersonaInfo persona;
   final String scopeLabel;
-  final bool docked;
   final bool blank;
-  final VoidCallback onHistory;
-  final VoidCallback onNewChat;
   final ValueChanged<AiConversationRow?> onDelete;
   final ValueChanged<String> onExport;
   final VoidCallback onSettings;
   final VoidCallback? onSwitchPersona;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(64);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,15 +61,12 @@ class AiChatTopBarSlot extends ConsumerWidget implements PreferredSizeWidget {
     final title = conversation?.title.trim().isNotEmpty ?? false
         ? conversation!.title
         : l10n.aiChatUntitled;
-    return AiChatTopBar(
+    return AiChatTitleIsland(
       title: title,
       persona: persona,
       scopeLabel: scopeLabel,
       conversation: conversation,
-      docked: docked,
       blank: blank,
-      onHistory: onHistory,
-      onNewChat: onNewChat,
       onDelete: () => onDelete(conversation),
       onExport: () {
         if (conversation != null) onExport(conversation.conversationId);
@@ -294,5 +283,46 @@ class AiChatComposerSlot extends ConsumerWidget {
         );
       },
     );
+  }
+}
+
+/// 上报悬浮输入栏实测总高度，供滚动视口底部留白与回到底部浮钮避让。
+///
+/// 布局阶段只推迟到帧末回传 [onChanged]，且忽略小于 0.5px 的抖动，避免
+/// 引发多余重建或打断布局流程。
+class AiComposerExtentReporter extends SingleChildRenderObjectWidget {
+  const AiComposerExtentReporter({
+    super.key,
+    required this.onChanged,
+    required super.child,
+  });
+
+  final ValueChanged<double> onChanged;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderAiComposerExtentReporter(onChanged);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    if (renderObject is _RenderAiComposerExtentReporter) {
+      renderObject.onChanged = onChanged;
+    }
+  }
+}
+
+class _RenderAiComposerExtentReporter extends RenderProxyBox {
+  _RenderAiComposerExtentReporter(this.onChanged);
+
+  ValueChanged<double> onChanged;
+  double? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (_reported != null && (height - _reported!).abs() < 0.5) return;
+    _reported = height;
+    WidgetsBinding.instance.addPostFrameCallback((_) => onChanged(height));
   }
 }

@@ -38,7 +38,7 @@
 
 - 必须：浮动提示条（`SnackBar`）不得遮挡任何底部可交互工具栏、多选操作栏、查找栏、播放栏或底部面板，底缘距其顶缘保留标准间隙（`SnackBarClearanceHost.defaultGap`，16dp，与距 `bottomNavigationBar` 一致）。
 - 必须：非悬浮、非叠层的常规底栏优先放在 `Scaffold.bottomNavigationBar`，由 `Scaffold` 自动把提示条排在其上方。
-- 必须：因悬浮、叠层、进出场动效或独立安全区必须放在 `Scaffold.body` 内的底部可交互区域（如日记编辑页悬浮工具栏 / 查找栏 / 录音与 AI 面板、待办多选操作栏、思维导图工具坞 / 键盘附件条、模板编辑页工具栏、预览页查找栏与回到顶部按钮、发布与编辑信息面板、回收站 / 存储媒体多选栏、全屏视频播放栏、扫码底栏），页面根 `Scaffold` 外包 `SnackBarClearanceHost`（`resizeToAvoidBottomInset` 与 `bottomBarExtent` 与该 `Scaffold` 一致），各底部可交互区域外包 `SnackBarClearanceArea`（常驻树里按开关显隐的传 `enabled`）。
+- 必须：因悬浮、叠层、进出场动效或独立安全区必须放在 `Scaffold.body` 内的底部可交互区域（如日记编辑页悬浮工具栏 / 查找栏 / 录音与 AI 面板、AI 对话页悬浮输入栏、待办多选操作栏、思维导图工具坞 / 键盘附件条、模板编辑页工具栏、预览页查找栏与回到顶部按钮、发布与编辑信息面板、回收站 / 存储媒体多选栏、全屏视频播放栏、扫码底栏），页面根 `Scaffold` 外包 `SnackBarClearanceHost`（`resizeToAvoidBottomInset` 与 `bottomBarExtent` 与该 `Scaffold` 一致），各底部可交互区域外包 `SnackBarClearanceArea`（常驻树里按开关显隐的传 `enabled`）。
 - 必须：避让经 `SnackBarTheme` 局部调整 `insetPadding.bottom`，不得改整页 `Theme` 引发键盘动画或正文块重建，且保留外层玻璃提示条配色与宽窗口水平居中；极矮窗口或大面板展开时须为提示条本体保留顶部余量，禁止触发 off-screen 断言。
 - 必须：避让高度始终跟随当前可见且启用的底部浮层实时更新——浮层出现或展开变高时立即上抬，收起变矮或离场隐藏时随之回落；已经开始离场、不再接收交互的操作栏（如待办多选栏、回收站 / 存储媒体多选栏）须在离场开始即关闭 `SnackBarClearanceArea.enabled`，避免底部已无操作栏时提示条仍悬在高处；多页容器（如首页宽窗口侧边栏旁的 `PageView`、`TabBarView`）里滚出祖先滚动视口的保活页浮层须按视口裁切边界忽略。
 - 禁止：在业务调用处手写 `SnackBar(margin: ...)` 补偿某页的底部栏高度，或直接用 `Theme(data: theme.copyWith(snackBarTheme: ...))` 逐帧驱动避让。

@@ -18,6 +18,7 @@ enum LanSyncItemKind {
   anniversaries,
   dayMoods,
   todos,
+  aiMemory,
   settings,
 }
 

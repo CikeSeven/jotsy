@@ -8,6 +8,7 @@ import '../../data_archive_service.dart';
 import '../../editing_session_registry.dart';
 import '../../managed_media_write_gate.dart';
 import '../../settings_service.dart';
+import 'sync_canonical_ai_memory.dart';
 import 'sync_canonical_diary.dart';
 import 'sync_canonical_misc.dart';
 import 'sync_canonical_notebook.dart';
@@ -347,6 +348,25 @@ class SyncApplier {
       historySeenAt: _inheritedSeenAt(plan, performed, rewrittenFacets),
     );
     final counts = _countPerformed(performed, outcome.renamed);
+    if (performed.any(
+      (write) =>
+          write.key.entity == SyncEntity.aiMemory ||
+          write.key.entity == SyncEntity.aiMemoryEntity ||
+          write.key.entity == SyncEntity.diary ||
+          write.key.entity == SyncEntity.notebook ||
+          write.key.entity == SyncEntity.membership,
+    )) {
+      // 同步写入完成后在本地重建记忆可见性与 FTS 索引（`suspended` 在规范值
+      // 里归一为 `active`，不影响下次同步哈希一致性）。
+      await database.revalidateAiMemorySources();
+      if (performed.any(
+        (write) =>
+            write.key.entity == SyncEntity.aiMemory ||
+            write.key.entity == SyncEntity.aiMemoryEntity,
+      )) {
+        await database.rebuildAiMemoryFts();
+      }
+    }
     if (counts.isNotEmpty) registry.notifyDataReplaced();
     return _LockedResult(
       skipped,

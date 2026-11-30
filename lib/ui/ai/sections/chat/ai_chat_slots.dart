@@ -40,6 +40,8 @@ class AiChatTitleIslandSlot extends ConsumerWidget {
     required this.onExport,
     required this.onSettings,
     this.onSwitchPersona,
+    this.memoryOff = false,
+    this.onToggleMemoryOff,
   });
 
   final String? conversationId;
@@ -50,6 +52,8 @@ class AiChatTitleIslandSlot extends ConsumerWidget {
   final ValueChanged<String> onExport;
   final VoidCallback onSettings;
   final VoidCallback? onSwitchPersona;
+  final bool memoryOff;
+  final VoidCallback? onToggleMemoryOff;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,6 +77,8 @@ class AiChatTitleIslandSlot extends ConsumerWidget {
       },
       onSettings: onSettings,
       onSwitchPersona: onSwitchPersona,
+      memoryOff: memoryOff,
+      onToggleMemoryOff: onToggleMemoryOff,
     );
   }
 }
@@ -104,6 +110,7 @@ class AiChatComposerSlot extends ConsumerWidget {
     required this.onPickPersona,
     required this.onResetPersona,
     required this.onPickModel,
+    this.onToggleMemoryOff,
   });
 
   final AiChatController controller;
@@ -128,6 +135,7 @@ class AiChatComposerSlot extends ConsumerWidget {
   final VoidCallback onPickPersona;
   final VoidCallback onResetPersona;
   final VoidCallback onPickModel;
+  final VoidCallback? onToggleMemoryOff;
 
   Widget? _buildNote(BuildContext context, {required bool canSeeImages}) {
     final l10n = context.l10n;
@@ -247,6 +255,14 @@ class AiChatComposerSlot extends ConsumerWidget {
                 onPressed: busy ? null : onPickPersona,
                 onClear: busy ? null : onResetPersona,
               ),
+            if (options.memoryOff && onToggleMemoryOff != null)
+              AiComposerChip(
+                icon: FontAwesomeIcons.brain,
+                label: l10n.aiChatMemoryOffBadge,
+                tooltip: l10n.aiChatMemoryOn,
+                onPressed: busy ? null : onToggleMemoryOff,
+                onClear: busy ? null : onToggleMemoryOff,
+              ),
           ],
           scopeSubmenu: AiComposerScopeSubmenu(
             scope: controller.scope,
@@ -262,6 +278,15 @@ class AiChatComposerSlot extends ConsumerWidget {
               value: persona.name,
               onPressed: busy ? null : onPickPersona,
             ),
+            if (onToggleMemoryOff != null)
+              AiComposerOption(
+                icon: FontAwesomeIcons.brain,
+                label: options.memoryOff
+                    ? l10n.aiChatMemoryOn
+                    : l10n.aiChatMemoryOff,
+                value: options.memoryOff ? l10n.aiChatMemoryOffBadge : '',
+                onPressed: busy ? null : onToggleMemoryOff,
+              ),
           ],
           statusIndicator: busy
               ? AiComposerLiveStatus(

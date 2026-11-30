@@ -122,6 +122,108 @@ ${_diaryScopeJoinSql(scope)}WHERE d.is_deleted = 0
     if (tagIds.isNotEmpty) {
       _writeRequiredTagsFilter(sql, variables, tagIds);
     }
+    _writeAiDiaryPrivacyExclusions(
+      sql,
+      variables,
+      excludedNotebookIds: excludedNotebookIds,
+      excludedTagNames: excludedTagNames,
+    );
+    _writeDiaryScopeFilter(sql, variables, scope);
+    final direction = newestFirst ? 'DESC' : 'ASC';
+    sql.writeln('ORDER BY d.created_at $direction, d.id $direction');
+    if (limit != null) {
+      sql.writeln('LIMIT ?');
+      variables.add(Variable<int>(limit));
+    }
+    final rows = await customSelect(
+      sql.toString(),
+      variables: variables,
+      readsFrom: _diaryScopeReadsFrom(scope, <TableInfo>[
+        diaries,
+        diaryTags,
+        tags,
+      ]),
+    ).get();
+    return <AiContextDiary>[
+      for (final row in rows) _mapAiContextRow(row, withContent: false),
+    ];
+  }
+
+  /// 按业务 id 子集检查哪些日记当前对 AI 可用，只投影轻量元数据（`diary_id`、
+  /// `title`、`created_at`），不读取正文与标签，也不扫描全库。
+  ///
+  /// 隐私谓词与 [getAiContextDiaries] 共用同一套 SQL 条件（回收站、未解封胶囊、
+  /// 私密日记、排除日记本及子孙、排除标签）。分批查询避免超出 SQLite 变量上限。
+  Future<Map<String, ({String title, DateTime createdAt})>>
+  getAvailableAiDiaryHeadersByIds(
+    Iterable<String> diaryIds, {
+    Set<String> excludedNotebookIds = const <String>{},
+    Set<String> excludedTagNames = const <String>{},
+    DateTime? now,
+  }) async {
+    final ids = diaryIds.toSet().toList(growable: false);
+    if (ids.isEmpty) {
+      return const <String, ({String title, DateTime createdAt})>{};
+    }
+    final time = now ?? DateTime.now();
+    // 预留空间给排除条件变量（最多 999 变量），每批保守取 200 篇。
+    const batchSize = 200;
+    final result = <String, ({String title, DateTime createdAt})>{};
+    for (var start = 0; start < ids.length; start += batchSize) {
+      final batch = ids.sublist(
+        start,
+        start + batchSize < ids.length ? start + batchSize : ids.length,
+      );
+      final variables = <Variable<Object>>[
+        ..._stringVariables(batch),
+        Variable<DateTime>(time),
+      ];
+      final sql = StringBuffer('''
+SELECT
+  d.diary_id,
+  d.title,
+  d.created_at
+FROM diaries d
+WHERE d.diary_id IN (${_placeholders(batch.length)})
+  AND d.is_deleted = 0
+  AND (d.capsule_unlock_at IS NULL OR d.capsule_unlock_at <= ?)
+  AND ${_privateDiaryExclusionSql('d.id')}
+''');
+      _writeAiDiaryPrivacyExclusions(
+        sql,
+        variables,
+        excludedNotebookIds: excludedNotebookIds,
+        excludedTagNames: excludedTagNames,
+      );
+      final rows = await customSelect(
+        sql.toString(),
+        variables: variables,
+        readsFrom: <ResultSetImplementation<HasResultSet, dynamic>>{
+          diaries,
+          diaryNotebooks,
+          notebooks,
+          diaryTags,
+          tags,
+        },
+      ).get();
+      for (final row in rows) {
+        result[row.read<String>('diary_id')] = (
+          title: row.read<String>('title'),
+          createdAt: _readDateTime(row, 'created_at'),
+        );
+      }
+    }
+    return result;
+  }
+
+  /// [getAiContextDiaries] 与 [getAvailableAiDiaryHeadersByIds] 共用的 AI 隐私
+  /// 排除条件（日记本含子孙 + 标签）。
+  void _writeAiDiaryPrivacyExclusions(
+    StringBuffer sql,
+    List<Variable<Object>> variables, {
+    required Set<String> excludedNotebookIds,
+    required Set<String> excludedTagNames,
+  }) {
     if (excludedNotebookIds.isNotEmpty) {
       final ids = excludedNotebookIds.toList()..sort();
       sql.writeln(
@@ -144,25 +246,6 @@ ${_diaryScopeJoinSql(scope)}WHERE d.is_deleted = 0
       );
       variables.addAll(_stringVariables(names));
     }
-    _writeDiaryScopeFilter(sql, variables, scope);
-    final direction = newestFirst ? 'DESC' : 'ASC';
-    sql.writeln('ORDER BY d.created_at $direction, d.id $direction');
-    if (limit != null) {
-      sql.writeln('LIMIT ?');
-      variables.add(Variable<int>(limit));
-    }
-    final rows = await customSelect(
-      sql.toString(),
-      variables: variables,
-      readsFrom: _diaryScopeReadsFrom(scope, <TableInfo>[
-        diaries,
-        diaryTags,
-        tags,
-      ]),
-    ).get();
-    return <AiContextDiary>[
-      for (final row in rows) _mapAiContextRow(row, withContent: false),
-    ];
   }
 
   /// 一组日记的块文档原文（业务 id → 正文 JSON），智能体列日记时数图片用。

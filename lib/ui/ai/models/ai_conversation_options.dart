@@ -17,7 +17,11 @@ import '../../../core/services/ai/ai_provider_config.dart';
 
 @immutable
 class AiConversationOptions {
-  const AiConversationOptions({this.model, this.thinking});
+  const AiConversationOptions({
+    this.model,
+    this.thinking,
+    this.memoryOff = false,
+  });
 
   /// 换用的模型；null 跟随“对话”任务的模型。
   final AiModelRef? model;
@@ -25,17 +29,31 @@ class AiConversationOptions {
   /// 思考强度；null 为自动。
   final AiThinkingLevel? thinking;
 
+  /// 本段对话不使用记忆（不注入快照、不提供记忆工具、不被整理或跨对话检索读取）。
+  final bool memoryOff;
+
   static const AiConversationOptions defaults = AiConversationOptions();
 
-  AiConversationOptions withModel(AiModelRef? value) =>
-      AiConversationOptions(model: value, thinking: thinking);
+  AiConversationOptions withModel(AiModelRef? value) => AiConversationOptions(
+    model: value,
+    thinking: thinking,
+    memoryOff: memoryOff,
+  );
 
   AiConversationOptions withThinking(AiThinkingLevel? value) =>
-      AiConversationOptions(model: model, thinking: value);
+      AiConversationOptions(
+        model: model,
+        thinking: value,
+        memoryOff: memoryOff,
+      );
+
+  AiConversationOptions withMemoryOff(bool value) =>
+      AiConversationOptions(model: model, thinking: thinking, memoryOff: value);
 
   String encode() => jsonEncode(<String, Object?>{
     if (model != null) 'model': model!.toJson(),
     if (thinking != null) 'thinking': thinking!.name,
+    if (memoryOff) 'memoryOff': true,
   });
 
   static AiConversationOptions decode(String? raw) {
@@ -46,6 +64,7 @@ class AiConversationOptions {
       return AiConversationOptions(
         model: AiModelRef.fromJson(json['model']),
         thinking: AiThinkingLevel.parse(json['thinking']),
+        memoryOff: json['memoryOff'] == true,
       );
     } on FormatException {
       return defaults;
@@ -56,8 +75,9 @@ class AiConversationOptions {
   bool operator ==(Object other) =>
       other is AiConversationOptions &&
       other.model == model &&
-      other.thinking == thinking;
+      other.thinking == thinking &&
+      other.memoryOff == memoryOff;
 
   @override
-  int get hashCode => Object.hash(model, thinking);
+  int get hashCode => Object.hash(model, thinking, memoryOff);
 }

@@ -57,6 +57,7 @@ class AiChatMessageView extends StatelessWidget {
     required this.onSaveAsDiary,
     this.parsed,
     this.onEdit,
+    this.onRemember,
     this.onRegenerate,
     this.onDelete,
     this.onContinue,
@@ -85,6 +86,7 @@ class AiChatMessageView extends StatelessWidget {
   final ValueChanged<String> onCopy;
   final ValueChanged<String> onSaveAsDiary;
   final VoidCallback? onEdit;
+  final VoidCallback? onRemember;
   final VoidCallback? onRegenerate;
   final VoidCallback? onDelete;
   final VoidCallback? onContinue;
@@ -108,6 +110,7 @@ class AiChatMessageView extends StatelessWidget {
         images: resolved.liveImages,
         removedImages: resolved.removedImages,
         onEdit: onEdit,
+        onRemember: onRemember,
       );
       if (!animateIn) return bubble;
       return ExpressiveEntrance(
@@ -190,6 +193,16 @@ class _AiAssistantMessageViewState extends State<_AiAssistantMessageView> {
       setState(() {
         _activeCitationRef = _activeCitationRef == ref ? null : ref;
       });
+    } else if (widget.parsed.memoryRefByRef[ref] case final mem?) {
+      widget.actions.onOpenSubject(
+        AiToolSubject(
+          kind: mem.entityId != null && mem.memoryId == mem.entityId
+              ? AiSubjectKind.memoryEntity
+              : AiSubjectKind.memory,
+          id: mem.memoryId,
+          title: mem.content,
+        ),
+      );
     } else {
       widget.actions.onCitation(ref);
     }
@@ -338,6 +351,7 @@ class AiQuestionBubble extends StatelessWidget {
     this.images = const <String>[],
     this.removedImages = 0,
     this.onEdit,
+    this.onRemember,
   });
 
   final String imageGroupId;
@@ -345,6 +359,7 @@ class AiQuestionBubble extends StatelessWidget {
   final List<String> images;
   final int removedImages;
   final VoidCallback? onEdit;
+  final VoidCallback? onRemember;
 
   static const double imagesMaxWidth = 280;
 
@@ -368,6 +383,17 @@ class AiQuestionBubble extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
+              if (onRemember != null)
+                IconButton(
+                  tooltip: l10n.aiChatRememberMessage,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onRemember,
+                  icon: FaIcon(
+                    FontAwesomeIcons.brain,
+                    size: 12,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
               if (onEdit != null)
                 IconButton(
                   tooltip: l10n.aiChatEditResend,

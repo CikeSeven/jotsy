@@ -157,6 +157,8 @@ LanSyncItemKind lanSyncItemKindOf(SyncEntity entity) {
     SyncEntity.todoList ||
     SyncEntity.todo ||
     SyncEntity.todoFocus => LanSyncItemKind.todos,
+    SyncEntity.aiMemoryEntity ||
+    SyncEntity.aiMemory => LanSyncItemKind.aiMemory,
     SyncEntity.settings || SyncEntity.prefs => LanSyncItemKind.settings,
   };
 }

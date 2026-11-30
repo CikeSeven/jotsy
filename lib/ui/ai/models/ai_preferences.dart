@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 
 import 'ai_agent_options.dart';
+import 'ai_memory_options.dart';
 import 'ai_preference_parts.dart';
 import 'ai_privacy_options.dart';
 
@@ -54,6 +55,7 @@ class AiPreferences {
     this.titleButton = true,
     this.autoSuggestOnPublish = false,
     this.agent = AiAgentOptions.defaults,
+    this.memory = AiMemoryOptions.defaults,
   });
 
   static const AiPreferences defaults = AiPreferences();
@@ -149,6 +151,9 @@ class AiPreferences {
   /// 对话时调用工具（智能体）的设置。
   final AiAgentOptions agent;
 
+  /// AI 记忆子模块的设置。
+  final AiMemoryOptions memory;
+
   bool isModuleEnabled(AiModule module) => module.enabledByDefault
       ? !disabledModules.contains(module)
       : enabledOptionalModules.contains(module);
@@ -212,6 +217,7 @@ class AiPreferences {
     bool? titleButton,
     bool? autoSuggestOnPublish,
     AiAgentOptions? agent,
+    AiMemoryOptions? memory,
   }) {
     return AiPreferences(
       disabledModules: disabledModules ?? this.disabledModules,
@@ -250,6 +256,7 @@ class AiPreferences {
       titleButton: titleButton ?? this.titleButton,
       autoSuggestOnPublish: autoSuggestOnPublish ?? this.autoSuggestOnPublish,
       agent: agent ?? this.agent,
+      memory: memory ?? this.memory,
     );
   }
 
@@ -305,6 +312,7 @@ class AiPreferences {
       if (autoSuggestOnPublish != d.autoSuggestOnPublish)
         'autoSuggest': autoSuggestOnPublish,
       if (agent.toJson().isNotEmpty) 'agent': agent.toJson(),
+      if (memory.toJson().isNotEmpty) 'memory': memory.toJson(),
     };
   }
 
@@ -458,6 +466,7 @@ class AiPreferences {
       titleButton: read('titleButton', d.titleButton),
       autoSuggestOnPublish: read('autoSuggest', d.autoSuggestOnPublish),
       agent: AiAgentOptions.fromJson(map['agent']),
+      memory: AiMemoryOptions.fromJson(map['memory']),
     );
   }
 

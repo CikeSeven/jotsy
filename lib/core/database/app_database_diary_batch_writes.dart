@@ -11,7 +11,8 @@ part of 'app_database.dart';
 ///
 /// 口径与单篇写入一致：都不改 `updatedAt`（只做整理，撤销后排序不变）；
 /// 软删除同时清掉归档标记，恢复回到未归档、未删除。
-mixin _AppDatabaseDiaryBatchWrites on _$AppDatabase {
+mixin _AppDatabaseDiaryBatchWrites
+    on _$AppDatabase, _AppDatabaseAiMemoryCascadeOps {
   /// 批量置顶（[pinned] 为 true）或取消置顶。
   Future<void> setDiariesPinned(
     Iterable<String> diaryIds, {
@@ -34,27 +35,34 @@ mixin _AppDatabaseDiaryBatchWrites on _$AppDatabase {
   );
 
   /// 批量软删除（进回收站，不动标签与日记本关联，见单篇的 softDeleteDiary）。
-  Future<void> softDeleteDiaries(Iterable<String> diaryIds) =>
-      _updateDiariesByIds(
-        diaryIds,
-        DiariesCompanion(
-          isArchived: const Value<bool>(false),
-          archivedAt: const Value<DateTime?>(null),
-          isDeleted: const Value<bool>(true),
-          deletedAt: Value<DateTime?>(DateTime.now()),
-        ),
-      );
+  Future<void> softDeleteDiaries(Iterable<String> diaryIds) async {
+    final ids = diaryIds.toSet().toList(growable: false);
+    await _updateDiariesByIds(
+      ids,
+      DiariesCompanion(
+        isArchived: const Value<bool>(false),
+        archivedAt: const Value<DateTime?>(null),
+        isDeleted: const Value<bool>(true),
+        deletedAt: Value<DateTime?>(DateTime.now()),
+      ),
+    );
+    await revalidateAiMemorySources(diaryIds: ids);
+  }
 
   /// 批量从回收站恢复（撤销 [softDeleteDiaries]）。
-  Future<void> restoreDiaries(Iterable<String> diaryIds) => _updateDiariesByIds(
-    diaryIds,
-    const DiariesCompanion(
-      isArchived: Value<bool>(false),
-      archivedAt: Value<DateTime?>(null),
-      isDeleted: Value<bool>(false),
-      deletedAt: Value<DateTime?>(null),
-    ),
-  );
+  Future<void> restoreDiaries(Iterable<String> diaryIds) async {
+    final ids = diaryIds.toSet().toList(growable: false);
+    await _updateDiariesByIds(
+      ids,
+      const DiariesCompanion(
+        isArchived: Value<bool>(false),
+        archivedAt: Value<DateTime?>(null),
+        isDeleted: Value<bool>(false),
+        deletedAt: Value<DateTime?>(null),
+      ),
+    );
+    await revalidateAiMemorySources(diaryIds: ids);
+  }
 
   Future<void> _updateDiariesByIds(
     Iterable<String> diaryIds,

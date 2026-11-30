@@ -1,4 +1,5 @@
 import '../../../database/sync_rows.dart';
+import 'sync_canonical_ai_memory.dart';
 import 'sync_canonical_diary.dart';
 import 'sync_canonical_misc.dart';
 import 'sync_canonical_notebook.dart';
@@ -168,6 +169,11 @@ class _SyncRowIndex {
         entry,
       );
     }
+    for (final src in rows.aiMemorySources) {
+      (_memorySourcesByTarget[src.memoryId] ??= <SyncRawAiMemorySource>[]).add(
+        src,
+      );
+    }
   }
 
   final SyncRawSnapshot rows;
@@ -177,6 +183,8 @@ class _SyncRowIndex {
   final Map<int, SyncRawNotebook> _notebooksByLocal = <int, SyncRawNotebook>{};
   final Map<int, List<SyncRawMembership>> _entriesByNotebook =
       <int, List<SyncRawMembership>>{};
+  final Map<String, List<SyncRawAiMemorySource>> _memorySourcesByTarget =
+      <String, List<SyncRawAiMemorySource>>{};
 
   /// 与 `acceptsManualEntries` 同一口径：只认列里的原始值。
   static bool _isManual(SyncRawNotebook row) => row.kind == 'manual';
@@ -284,6 +292,28 @@ class _SyncRowIndex {
         SyncKey(SyncEntity.todoFocus, focus.sessionId),
         fingerprint: () => syncTodoFocusFingerprint(focus),
         cached: () => syncTodoFocusRecord(focus).facets,
+        fresh: _none,
+      );
+    }
+    for (final entity in rows.aiMemoryEntities) {
+      final sources =
+          _memorySourcesByTarget[entity.entityId] ??
+          const <SyncRawAiMemorySource>[];
+      yield _SyncSource(
+        SyncKey(SyncEntity.aiMemoryEntity, entity.entityId),
+        fingerprint: () => syncAiMemoryEntityFingerprint(entity, sources),
+        cached: () => syncAiMemoryEntityRecord(entity, sources).facets,
+        fresh: _none,
+      );
+    }
+    for (final memory in rows.aiMemories) {
+      final sources =
+          _memorySourcesByTarget[memory.memoryId] ??
+          const <SyncRawAiMemorySource>[];
+      yield _SyncSource(
+        SyncKey(SyncEntity.aiMemory, memory.memoryId),
+        fingerprint: () => syncAiMemoryFingerprint(memory, sources),
+        cached: () => syncAiMemoryRecord(memory, sources).facets,
         fresh: _none,
       );
     }

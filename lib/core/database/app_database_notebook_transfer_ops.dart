@@ -15,7 +15,8 @@ mixin _AppDatabaseNotebookTransferOps
         _$AppDatabase,
         _AppDatabaseDiaryScopeSql,
         _AppDatabaseNotebookEntryOps,
-        _AppDatabaseNotebookTreeOps {
+        _AppDatabaseNotebookTreeOps,
+        _AppDatabaseAiMemoryCascadeOps {
   /// 把手动日记本 [sourceId] 的整个目录（[chapterId] 为 null）或单个章节
   /// （[chapterId] 非空）整体转移到 [targetId]，一个事务内完成。[targetId]
   /// 须是 [sourceId] 的手动上级或手动子孙。
@@ -204,6 +205,7 @@ mixin _AppDatabaseNotebookTransferOps
           const DiaryNotebooksCompanion(chapterId: Value(null)),
         );
       }
+      await revalidateAiMemorySources();
       return undo;
     });
   }
@@ -282,6 +284,7 @@ mixin _AppDatabaseNotebookTransferOps
           ], mode: InsertMode.insertOrReplace);
         });
       }
+      await revalidateAiMemorySources();
     });
   }
 

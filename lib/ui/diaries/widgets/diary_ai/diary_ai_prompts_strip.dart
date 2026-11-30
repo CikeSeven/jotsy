@@ -10,6 +10,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../ai/controllers/ai_prompts_flow.dart';
+import '../../../ai/viewmodels/ai_memory_snapshot.dart';
 import '../../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../../widgets/expressive_loading_indicator.dart';
 import '../../controllers/diary_editor_controller.dart';
@@ -21,6 +23,8 @@ class DiaryAiPromptsStrip extends StatefulWidget {
     required this.content,
     required this.onGenerate,
     required this.onPick,
+    this.onGenerateWithCues,
+    this.onDismissFollowup,
     this.busy = false,
   });
 
@@ -29,6 +33,13 @@ class DiaryAiPromptsStrip extends StatefulWidget {
 
   /// 生成问题；取消或失败为 null。
   final Future<List<String>?> Function() onGenerate;
+
+  /// 可选：生成问题并返回参考的记忆线索（供展示“不再追问这件事”）。
+  final Future<AiPromptsResult?> Function()? onGenerateWithCues;
+
+  /// 用户点“不再追问这件事”后归档该 `followup` 记忆。
+  final ValueChanged<String>? onDismissFollowup;
+
   final ValueChanged<String> onPick;
   final bool busy;
 
@@ -38,16 +49,30 @@ class DiaryAiPromptsStrip extends StatefulWidget {
 
 class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
   List<String>? _prompts;
+  List<AiPromptsMemoryCue> _followupCues = const <AiPromptsMemoryCue>[];
   bool _loading = false;
   bool _dismissed = false;
 
   Future<void> _generate() async {
     setState(() => _loading = true);
-    final prompts = await widget.onGenerate();
+    List<String>? prompts;
+    var cues = const <AiPromptsMemoryCue>[];
+    if (widget.onGenerateWithCues case final loader?) {
+      final result = await loader();
+      prompts = result?.prompts;
+      cues = (result?.cues ?? const <AiPromptsMemoryCue>[])
+          .where((c) => c.kind == 'followup')
+          .toList(growable: false);
+    } else {
+      prompts = await widget.onGenerate();
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
-      if (prompts != null && prompts.isNotEmpty) _prompts = prompts;
+      if (prompts != null && prompts.isNotEmpty) {
+        _prompts = prompts;
+        _followupCues = cues;
+      }
     });
   }
 
@@ -137,6 +162,38 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
               ),
           ],
         ),
+        if (_followupCues.isNotEmpty &&
+            widget.onDismissFollowup != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final cue in _followupCues)
+                InputChip(
+                  avatar: FaIcon(
+                    FontAwesomeIcons.brain,
+                    size: 12,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  label: Text(
+                    cue.content,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  deleteButtonTooltipMessage: l10n.aiPromptsDismissFollowup,
+                  onDeleted: () {
+                    widget.onDismissFollowup!(cue.memoryId);
+                    setState(() {
+                      _followupCues = _followupCues
+                          .where((c) => c.memoryId != cue.memoryId)
+                          .toList(growable: false);
+                    });
+                  },
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }

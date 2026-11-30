@@ -130,6 +130,19 @@ _PreparedWrite _prepareWrite(
       if (record == null) return op((db) => db.syncDeleteTodoFocus(id));
       final columns = SyncTodoFocusColumns.fromRecord(record);
       return op((db) => db.syncWriteTodoFocus(columns.toCompanion()));
+    case SyncEntity.aiMemoryEntity:
+      if (record == null) return op((db) => db.syncDeleteAiMemoryEntity(id));
+      final columns = SyncAiMemoryEntityColumns.fromRecord(record);
+      return op(
+        (db) =>
+            db.syncWriteAiMemoryEntity(columns.toCompanion(), columns.sources),
+      );
+    case SyncEntity.aiMemory:
+      if (record == null) return op((db) => db.syncDeleteAiMemory(id));
+      final columns = SyncAiMemoryColumns.fromRecord(record);
+      return op(
+        (db) => db.syncWriteAiMemory(columns.toCompanion(), columns.sources),
+      );
     case SyncEntity.settings:
     case SyncEntity.prefs:
       // 设置不在数据库里：事务里只核对前置条件，提交之后再应用（sync_apply

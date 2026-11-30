@@ -18,14 +18,16 @@ import '../tools/ai_tool.dart';
 import 'ai_agent_history.dart';
 import 'ai_prompt_builder.dart';
 
-/// 这一轮问题发给模型的全文：现在几点、对话范围、固定的日记、问题与附图
-/// 编号（[imageRefs]，按附图顺序；只有图片时问题为空）。
+/// 这一轮问题发给模型的全文：现在几点、对话范围、固定的日记、记忆快照（窗口
+/// 里带过就不再重复）、问题与附图编号（[imageRefs]，按附图顺序；只有图片时
+/// 问题为空）。
 String aiAgentPrompt(
   AiPromptKit kit, {
   required String question,
   required DateTime now,
   String? scopeLine,
   String? fixedDiary,
+  String? memorySnapshot,
   List<String> imageRefs = const <String>[],
 }) {
   final head = <String>[
@@ -36,6 +38,8 @@ String aiAgentPrompt(
     ),
     ?scopeLine,
     ?fixedDiary,
+    if (memorySnapshot != null && memorySnapshot.trim().isNotEmpty)
+      memorySnapshot.trim(),
   ];
   final body = <String>[
     if (question.trim().isNotEmpty) question.trim(),
@@ -54,6 +58,7 @@ AiRequest aiAgentRequest(
   required List<AiTool> tools,
   List<AiPart> attachments = const <AiPart>[],
   String guideIndex = '',
+  bool withMemoryGuide = false,
   String? cacheKey,
 }) {
   final l10n = kit.l10n;
@@ -79,6 +84,7 @@ AiRequest aiAgentRequest(
           : '${l10n.aiPromptAgentSystem}\n\n${l10n.aiPromptAgentGuide(guideIndex)}',
       persona: persona,
       withLength: true,
+      withMemoryGuide: withMemoryGuide,
     ),
     temperature: kit.temperature(AiTaskKind.chat),
     messages: messages,

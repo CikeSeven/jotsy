@@ -28,10 +28,12 @@ import '../../../l10n/app_localizations.dart';
 import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../models/ai_guide.dart';
+import '../models/ai_preference_parts.dart';
 import '../models/ai_preferences.dart';
 import '../models/ai_tool_subject.dart';
 import '../viewmodels/ai_agent_image_slots.dart';
 import '../viewmodels/ai_chat_images.dart';
+import '../viewmodels/ai_memory_refs.dart';
 import '../viewmodels/ai_prompt_builder.dart';
 import '../viewmodels/ai_task_prompts.dart';
 
@@ -42,6 +44,7 @@ enum AiToolGroup {
   organize,
   templates,
   calendar,
+  memory,
   settings,
   navigation,
 }
@@ -68,6 +71,7 @@ class AiToolEnv {
     required this.features,
     required this.prefs,
     this.vision = false,
+    this.memoryOff = false,
   });
 
   final AppFeatures features;
@@ -76,6 +80,19 @@ class AiToolEnv {
   /// 这一轮能把图片发给模型：图片理解开着，且模型现在收图片
   /// （`AiService.acceptsImages`）。轮开始时定下，决定“查看图片”给不给。
   final bool vision;
+
+  /// 本段对话显式关闭了记忆（`AiConversationOptions.memoryOff`）。
+  final bool memoryOff;
+
+  /// 本轮是否启用记忆（模块开 + 对话使用记忆开 + 本段对话未关）。
+  bool get memoryEnabled =>
+      prefs.isModuleEnabled(AiModule.memory) &&
+      prefs.memory.useInChat &&
+      !memoryOff;
+
+  /// 本轮是否允许 AI 写入 / 更新 / 忘掉记忆（受记忆自己的开关管，不受
+  /// `agent.allowChanges` 控制）。
+  bool get memoryWritesEnabled => memoryEnabled && prefs.memory.allowAiWrites;
 }
 
 abstract class AiTool {
@@ -101,6 +118,10 @@ abstract class AiTool {
 
   /// 这次运行能不能用（功能开关、平台）。
   bool isAvailable(AiToolEnv env) => true;
+
+  /// 写入权限由记忆模块的“允许 AI 记住”开关独立控制，而不受“允许 AI 改动
+  /// 数据”控制（§8.1）。
+  bool get usesMemoryWritePermission => false;
 
   /// 步骤卡片上的一行标题（界面语言）。[args] 为模型给的原始参数。
   String label(AppLocalizations l10n, Map<String, Object?> args);
@@ -395,10 +416,27 @@ class AiToolContext {
     DateTime? now,
     this.chatImages = const <AiChatImage>[],
     AiImageBudget? imageBudget,
+    AiMemoryRefBook? memoryRefs,
+    this.conversationId,
+    this.currentUserMessageId,
+    this.recentUserMessages = const <String>[],
   }) : _featuresAtStart = container.read(appFeaturesProvider),
        guide = guide ?? AiGuideCatalog.empty,
        imageBudget = imageBudget ?? AiImageBudget(),
+       memoryRefs = memoryRefs ?? AiMemoryRefBook(),
        now = now ?? DateTime.now();
+
+  /// 记忆引用编号簿（`[Mn]`），同 `citations`。
+  final AiMemoryRefBook memoryRefs;
+
+  /// 当前对话业务 id（用于 `search_conversations` 排除当前对话）。
+  final String? conversationId;
+
+  /// 本轮用户消息业务 id（用于 `remember` 写入 `message` 来源）。
+  final String? currentUserMessageId;
+
+  /// 本段对话最近若干条用户消息原文（用于 `remember` 校验 `user_said` 重合度）。
+  final List<String> recentUserMessages;
 
   /// 这段对话里用户附过的图片（含这一轮的），“查看图片”按编号重看、
   /// 新建 / 追加日记按编号加图都从这里取。
@@ -432,7 +470,12 @@ class AiToolContext {
   AiToolEnv get env {
     final live = container.read(appFeaturesProvider);
     if (live == _featuresAtStart) return _env;
-    return AiToolEnv(features: live, prefs: _env.prefs, vision: _env.vision);
+    return AiToolEnv(
+      features: live,
+      prefs: _env.prefs,
+      vision: _env.vision,
+      memoryOff: _env.memoryOff,
+    );
   }
 
   final AiCitationBook citations;

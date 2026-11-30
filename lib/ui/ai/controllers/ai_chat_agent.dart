@@ -33,10 +33,16 @@ extension _AiChatAgent on AiChatController {
     final l10n = context.l10n;
     final vision =
         prefs.isModuleEnabled(AiModule.vision) && service.acceptsImages(model);
+    final boundDiaryPrivate =
+        scope.kind == AiChatScopeKind.diary &&
+        scope.diaryId != null &&
+        await database.isDiaryPrivate(scope.diaryId!);
+    final effectiveMemoryOff = options.memoryOff || boundDiaryPrivate;
     final env = AiToolEnv(
       features: ref.read(appFeaturesProvider),
       prefs: prefs,
       vision: vision,
+      memoryOff: effectiveMemoryOff,
     );
     final tools = aiAvailableTools(env);
     // 使用指南（提示词语言的那一份）：目录放进系统提示词，正文由
@@ -49,17 +55,72 @@ extension _AiChatAgent on AiChatController {
     } catch (_) {
       // 资源缺失或损坏：没有指南也能对话。
     }
-    // 以前各轮原样回放；引用编号接着以前的编。这里先不带图片（只用来看
-    // 窗口里带过哪篇固定日记），确认之后再读图片、组装真正的历史。
+    // 以前各轮原样回放；引用编号与记忆编号接着以前的编。这里先不带图片（只用来看
+    // 窗口里带过哪篇固定日记与记忆快照），确认之后再读图片、组装真正的历史。
+    // 复用历史快照前按当前数据库状态与隐私设置实时复核：若来源日记已转私密/回收站/
+    // 排除项或敏感话题已关闭，剥离旧快照并重建一份合规的新快照。
     final historyBudget = aiAgentHistoryBudget(model.model);
-    final textReplay = aiAgentHistory(
+    var replayMemorySnapshots = env.memoryEnabled;
+    var invalidatedMemoryIds = const <String>{};
+    var textReplay = aiAgentHistory(
       history,
       l10n: kit.l10n,
       target: model,
       budget: historyBudget,
+      includeMemory: env.memoryEnabled,
     );
+    if (env.memoryEnabled &&
+        (textReplay.hasMemorySnapshot ||
+            textReplay.memoryToolTargetIds.isNotEmpty)) {
+      final allTargetIds = <String>{
+        ...textReplay.snapshotMemoryIds,
+        ...textReplay.memoryToolTargetIds,
+      };
+      final ineligible = allTargetIds.isEmpty
+          ? const <String>{}
+          : await findIneligibleMemoryTargetIds(
+              database: database,
+              prefs: prefs,
+              targetIds: allTargetIds,
+            );
+      final snapshotStale =
+          textReplay.hasMemorySnapshot &&
+          (textReplay.hasUnverifiedMemorySnapshot ||
+              textReplay.snapshotMemoryIds.any(ineligible.contains));
+      if (snapshotStale || ineligible.isNotEmpty) {
+        if (snapshotStale) replayMemorySnapshots = false;
+        invalidatedMemoryIds = ineligible;
+        textReplay = aiAgentHistory(
+          history,
+          l10n: kit.l10n,
+          target: model,
+          budget: historyBudget,
+          includeMemory: env.memoryEnabled,
+          includeMemorySnapshots: replayMemorySnapshots,
+          invalidatedMemoryIds: invalidatedMemoryIds,
+        );
+      }
+    }
     final citations = AiCitationBook(aiAgentCitationsOf(history));
+    final memoryRefs = AiMemoryRefBook(aiAgentMemoryRefsOf(history));
     final allowance = AiWordAllowance(prefs.privacy.contextBudget);
+
+    // 对话常驻记忆快照：整段对话只在首轮或被滑动窗口挤出时重放，保持前缀缓存命中。
+    var memorySnapshot = AiMemorySnapshot.empty;
+    if (env.memoryEnabled && !textReplay.hasMemorySnapshot) {
+      memorySnapshot = await loadConversationMemorySnapshot(
+        database: database,
+        prefs: prefs,
+        chinese: kit.l10n.localeName == 'zh',
+        memoryOff: effectiveMemoryOff,
+        refBook: memoryRefs,
+        citations: citations,
+        includeToolHint: true,
+      );
+      if (!memorySnapshot.isEmpty) {
+        allowance.take(memorySnapshot.wordCount);
+      }
+    }
 
     // 固定一篇 / 时间范围。固定的日记只在窗口里还没带过时放进这一轮。
     String? fixedDiary;
@@ -115,9 +176,12 @@ extension _AiChatAgent on AiChatController {
       ref,
       model: model,
       summary: AiSendSummary(
-        words: fixedWords + TextStats.countWords(text),
+        words:
+            fixedWords + memorySnapshot.wordCount + TextStats.countWords(text),
         entries: fixedDiary == null ? 0 : 1,
         images: vision ? attached.where((image) => !image.removed).length : 0,
+        memoriesCount: memorySnapshot.includedCount,
+        memoryWords: memorySnapshot.wordCount,
         agent: true,
         agentImages: vision,
       ),
@@ -137,6 +201,9 @@ extension _AiChatAgent on AiChatController {
           l10n: kit.l10n,
           target: model,
           budget: historyBudget,
+          includeMemory: env.memoryEnabled,
+          includeMemorySnapshots: replayMemorySnapshots,
+          invalidatedMemoryIds: invalidatedMemoryIds,
         ),
         ...questionSlots,
       ],
@@ -163,8 +230,22 @@ extension _AiChatAgent on AiChatController {
       target: model,
       budget: historyBudget,
       images: images.parts,
+      includeMemory: env.memoryEnabled,
+      includeMemorySnapshots: replayMemorySnapshots,
+      invalidatedMemoryIds: invalidatedMemoryIds,
     );
 
+    final recentUserMessages = <String>[
+      ...history
+          .where((row) => row.role == AiMessageRole.user)
+          .map((row) => row.content)
+          .toList()
+          .reversed
+          .take(3)
+          .toList()
+          .reversed,
+      if (text.isNotEmpty) text,
+    ];
     final token = _agentToken = HttpCancelToken();
     final turn = AiAgentTurn(
       database: database,
@@ -178,6 +259,10 @@ extension _AiChatAgent on AiChatController {
         kit: kit,
         env: env,
         citations: citations,
+        memoryRefs: memoryRefs,
+        conversationId: id,
+        currentUserMessageId: questionId,
+        recentUserMessages: recentUserMessages,
         allowance: allowance,
         token: token,
         ui: _AgentToolUi(context, ref),
@@ -202,15 +287,22 @@ extension _AiChatAgent on AiChatController {
       now: DateTime.now(),
       scopeLine: scopeLine,
       fixedDiary: fixedDiary,
+      memorySnapshot: memorySnapshot.isEmpty ? null : memorySnapshot.text,
       imageRefs: imageRefs,
     );
-    // 问题发出时的全文记在用户消息上，以后各轮原样回放；附图编号照旧保留。
+    // 问题发出时的全文记在用户消息上，以后各轮原样回放；附图编号与快照记忆编号照旧保留。
     if (questionId != null) {
       await database.updateAiMessage(
         questionId,
         metaJson: jsonEncode(<String, Object?>{
           'prompt': prompt,
           if (fixedDiary != null) 'scopeDiary': scope.diaryId,
+          if (!memorySnapshot.isEmpty) ...<String, Object?>{
+            'memorySnapshot': true,
+            'memoryRefs': [
+              for (final item in memorySnapshot.refs) item.toJson(),
+            ],
+          },
           ...aiImageRefsMeta(imageRefs),
         }),
       );
@@ -223,6 +315,7 @@ extension _AiChatAgent on AiChatController {
       tools: tools,
       attachments: [for (final slot in questionSlots) ?images.parts[slot.key]],
       guideIndex: guide.index,
+      withMemoryGuide: env.memoryEnabled,
       cacheKey: id,
     ).withThinking(options.thinking);
     var answered = true;

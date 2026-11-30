@@ -6,7 +6,8 @@ part of 'app_database.dart';
 /// 层级口径（有效上级、层数、成环）只在 [NotebookHierarchy] 里，这里只负责
 /// 读出整张日记本表交给它、按它的结论写回 `parent_id`。所有写入都在调用方
 /// 的事务里或自带事务。
-mixin _AppDatabaseNotebookTreeOps on _$AppDatabase {
+mixin _AppDatabaseNotebookTreeOps
+    on _$AppDatabase, _AppDatabaseAiMemoryCascadeOps {
   /// 整张日记本表的层级，子本按书架顺序。
   Future<NotebookHierarchy> notebookHierarchy() async {
     final rows =
@@ -42,6 +43,7 @@ mixin _AppDatabaseNotebookTreeOps on _$AppDatabase {
           updatedAt: Value(DateTime.now()),
         ),
       );
+      await revalidateAiMemorySources();
     });
   }
 

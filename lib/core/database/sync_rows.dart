@@ -310,6 +310,103 @@ class SyncRawTodoFocus {
   final String metadata;
 }
 
+/// `ai_memory_entities` 表的一行（不含纯本地派生统计）。时间为 Unix 秒。
+class SyncRawAiMemoryEntity {
+  const SyncRawAiMemoryEntity({
+    required this.localId,
+    required this.entityId,
+    required this.kind,
+    required this.name,
+    required this.aliases,
+    required this.relation,
+    required this.summary,
+    required this.status,
+    required this.origin,
+    required this.pinned,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deletedAt,
+  });
+
+  final int localId;
+  final String entityId;
+  final String kind;
+  final String name;
+  final String aliases;
+  final String? relation;
+  final String summary;
+  final String status;
+  final String origin;
+  final bool pinned;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+}
+
+/// `ai_memories` 表的一行（不含纯本地派生计数）。时间为 Unix 秒。
+class SyncRawAiMemory {
+  const SyncRawAiMemory({
+    required this.localId,
+    required this.memoryId,
+    required this.kind,
+    required this.entityId,
+    required this.content,
+    required this.attrs,
+    required this.origin,
+    required this.authority,
+    required this.confidence,
+    required this.importance,
+    required this.status,
+    required this.pinned,
+    required this.sensitive,
+    required this.validFrom,
+    required this.validTo,
+    required this.observedAt,
+    required this.supersededBy,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deletedAt,
+  });
+
+  final int localId;
+  final String memoryId;
+  final String kind;
+  final String? entityId;
+  final String content;
+  final String attrs;
+  final String origin;
+  final int authority;
+  final double? confidence;
+  final int importance;
+  final String status;
+  final bool pinned;
+  final bool sensitive;
+  final int? validFrom;
+  final int? validTo;
+  final int observedAt;
+  final String? supersededBy;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+}
+
+/// `ai_memory_sources` 表的一行。时间为 Unix 秒。
+class SyncRawAiMemorySource {
+  const SyncRawAiMemorySource({
+    required this.memoryId,
+    required this.sourceKind,
+    required this.sourceId,
+    required this.quote,
+    required this.createdAt,
+  });
+
+  final String memoryId;
+  final String sourceKind;
+  final String sourceId;
+  final String? quote;
+  final int createdAt;
+}
+
 /// 同一个事务里读出的全部原始行（一致的快照）。
 class SyncRawSnapshot {
   const SyncRawSnapshot({
@@ -325,6 +422,9 @@ class SyncRawSnapshot {
     required this.todoLists,
     required this.todos,
     this.todoFocusSessions = const <SyncRawTodoFocus>[],
+    this.aiMemoryEntities = const <SyncRawAiMemoryEntity>[],
+    this.aiMemories = const <SyncRawAiMemory>[],
+    this.aiMemorySources = const <SyncRawAiMemorySource>[],
   });
 
   final List<SyncRawDiary> diaries;
@@ -339,4 +439,7 @@ class SyncRawSnapshot {
   final List<SyncRawTodoList> todoLists;
   final List<SyncRawTodo> todos;
   final List<SyncRawTodoFocus> todoFocusSessions;
+  final List<SyncRawAiMemoryEntity> aiMemoryEntities;
+  final List<SyncRawAiMemory> aiMemories;
+  final List<SyncRawAiMemorySource> aiMemorySources;
 }

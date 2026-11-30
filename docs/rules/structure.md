@@ -27,7 +27,7 @@
 - 其他：定位、天气、分享、应用内更新 `app_update_*.dart`、更新说明 `release_notes_catalog.dart`、系统验证 `device_auth_service.dart`。
 
 子目录：
-- `ai/`：AI 助手引擎（纯 Dart）：协议客户端、服务商配置与本机存储、编排 `ai_service.dart`；`agent/` 为智能体循环与工具 schema。
+- `ai/`：AI 助手引擎（纯 Dart）：协议客户端、服务商配置与本机存储、编排 `ai_service.dart`；`agent/` 为智能体循环与工具 schema；`memory/` 为记忆类型、敏感与注入防线、相对时间解析、RRF 融合与打分、冲突裁决和本地统计规律发现。
 - `app_passcode/`：应用密码的本机配置、摘要、限流与存储。
 - `home_widgets/`：桌面小组件的种类、外观、设置、插件网关与点按链接。
 - `lan_sync/`：局域网同步引擎，编排 `lan_sync_service.dart`（`LanSyncService`），说明见 `docs/lan_sync.md`；`sync/` 为同步数据层与纯函数规划器。
@@ -50,7 +50,7 @@
 - `mind_maps/`：思维导图：`layout/` 布局引擎、画布与工作区、样式 / 导出 / AI 面板、嵌入导图编辑页与查看页；导图日记经 `diaries/` 的编辑页接入。
 - `diary_templates/`：日记模板：`models/built_in/` 内置模板、套用与撤销、管理页与编辑页。
 - `notebooks/`：日记本：首页卡组 `widgets/notebook_switcher/`（状态机 `controllers/notebook_switcher_controller.dart`）、编辑、目录与章节、智能规则、统计、上锁、嵌套树、封面 `widgets/notebook_cover/`；`controllers/notebook_navigation.dart`（`openNotebookFromAnywhere`）、选本流程 `diary_notebook_pick_flow.dart`、首页范围 `providers/home_notebook_scope_provider.dart`。
-- `ai/`：AI 助手界面（`docs/ai_assistant.md`）：入口 `controllers/ai_assistant_entry.dart`（`openAiAssistant`）、对话 / 写作 / 回顾 / 回应流程、设置页 `pages/settings/`、对话页分区 `sections/chat/`；`tools/` 为智能体工具，清单只在 `ai_tool_registry.dart`，撤销在 `controllers/ai_agent_undo_flow.dart`；日记正文的读写写法在 `ai_diary_markdown.dart`（写出）与 `ai_diary_markdown_edit.dart`（按替换改写），复用模板 Markdown 的 `ai_template_markdown*.dart`。
+- `ai/`：AI 助手界面（`docs/ai_assistant.md`）：入口 `controllers/ai_assistant_entry.dart`（`openAiAssistant`）、对话 / 写作 / 回顾 / 回应 / 记忆整理与管理流程、设置页 `pages/settings/`（含记忆、待确认、实体详情、整理报告、选项页）、对话页分区 `sections/chat/`；`tools/` 为智能体工具（含记忆读写与跨对话检索），清单只在 `ai_tool_registry.dart`，撤销在 `controllers/ai_agent_undo_flow.dart`；日记正文的读写写法在 `ai_diary_markdown.dart`（写出）与 `ai_diary_markdown_edit.dart`（按替换改写），复用模板 Markdown 的 `ai_template_markdown*.dart`。
 - `app_lock/`：应用锁与应用密码界面：统一验证 `controllers/identity_verifier.dart`（`IdentityVerifier`）、运行时上锁 `app_lock_controller.dart`、密码设置 / 验证页与锁屏遮罩。
 - `lan_sync/`：局域网同步界面（同步页、设备详情页、扫码页）；界面控制器包着 `LanSyncService`，生产装配 `providers/lan_sync_engine_assembly.dart`。
 - `storage/`：存储管理界面（总览、媒体页、重复文件页、`sections/storage_location_card.dart` 桌面数据位置卡），操作流程 `controllers/storage_flows.dart`、`controllers/storage_location_flow.dart`。
@@ -81,7 +81,7 @@
 - `assets/`：内置字体、天气图标、应用图标、示例与收款图片、AI 使用指南 `ai_guide/zh|en/`（`docs/releases/` 也作为资源打进应用）。
 - `test/`：按 `lib/` 镜像组织；源码约束 `ui/source_rules_test.dart` 与 `ui/widgets/*_source_test.dart`；`support/` 为假实现与夹具（如 `fake_ai.dart`、`lan_sync_two_devices.dart`）；`performance/` 为手动启用的微基准。
 - `integration_test/`：实机录音 / 播放集成测试。
-- `tool/`：`check_arb.dart`、`merge_lcov.dart`、`robolectric_cache_key.dart`、`write_update_manifest.dart`、`generate_pinyin_table.dart`、`write_cloud_backup_keys.dart`、`ai_mock_server.dart`（本地模拟 AI 流式接口）。
+- `tool/`：`check_arb.dart`、`merge_lcov.dart`、`robolectric_cache_key.dart`、`write_update_manifest.dart`、`generate_pinyin_table.dart`、`write_cloud_backup_keys.dart`、`ai_mock_server.dart`（本地模拟 AI 流式接口）、`ai_memory_eval/`（AI 记忆系统离线评测工具）。
 - `docs/`：项目文档与验证记录、`rules/` 专题约束、`releases/` 版本说明、官网静态页（`index.html` 等，资源在 `docs/assets/`）。
 - `.github/`：`workflows/`（`ci.yml` 门禁、`release-apk.yml` 发布、`download-stats.yml` 下载统计）、`actions/setup-flutter`（唯一定义 Flutter 版本）、`actions/main-cache`、`dependabot.yml`。
 - `android/`：主平台工程；`app/src/main/kotlin/com/jotsy/diary/` 下为原生通道（局域网同步、图片转码、拍摄、应用锁、录音前台服务等）与 `widgets/`（Jetpack Glance 桌面小组件）；`app/src/test/` 为原生回归测试；`app/proguard-rules.pro` 为 R8 规则。

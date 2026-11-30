@@ -41,8 +41,10 @@ import '../../models/ai_built_ins.dart';
 import '../../models/ai_preference_parts.dart';
 import '../../models/ai_recap_range.dart';
 import '../../providers/ai_chat_view_memory_provider.dart';
+import '../../providers/ai_memory_providers.dart';
 import '../../providers/ai_providers.dart';
 import '../../providers/ai_records_providers.dart';
+import '../../sections/settings/ai_memory_editor_sheet.dart';
 import '../../viewmodels/ai_parsed_message.dart';
 import '../../viewmodels/ai_task_prompts.dart';
 import '../../widgets/ai_chat_scroll_controller.dart';
@@ -410,6 +412,7 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
       (m) => m.role == AiMessageRole.assistant,
     );
     final config = ref.watch(aiLocalConfigProvider);
+    final memoryAvailable = ref.watch(aiMemoryAvailableProvider);
     final currentModel =
         config.resolveRef(controller.options.model) ??
         config.resolveTask(AiTaskKind.chat);
@@ -483,6 +486,18 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
               ),
               onEdit: !busy && index == lastUser
                   ? () => widget.onEditLast(message.content)
+                  : null,
+              onRemember:
+                  memoryAvailable &&
+                      message.role == AiMessageRole.user &&
+                      message.content.trim().isNotEmpty
+                  ? () => unawaited(
+                      showAiMemoryEditorSheet(
+                        context,
+                        ref,
+                        initialContent: message.content,
+                      ),
+                    )
                   : null,
               onRegenerate: canRegen
                   ? () => unawaited(controller.regenerate(context, ref))

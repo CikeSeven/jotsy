@@ -36,7 +36,9 @@ import 'package:meta/meta.dart';
 /// - 6：新增专注记录 `todoFocus` 实体；settings 的界面类功能开关多出
 ///   `todoFocus`（专注计时）。已有记录的规范值不变，历史哈希仍有效；提升
 ///   版本让旧版设备以“版本不同”拒绝、提示升级，而不是含糊地报实体集合不符。
-const int kSyncFormatVersion = 6;
+/// - 7：新增 AI 记忆实体 `aiMemoryEntity` 与 AI 记忆 `aiMemory` 两类实体
+///   （各自内嵌排序后的 `sources`）。已有记录规范值不变，历史哈希仍有效。
+const int kSyncFormatVersion = 7;
 
 /// 规范值里托管媒体引用的前缀：`jotsy-media:diary_images/media_x/a.jpg`。
 const String kSyncMediaRefPrefix = 'jotsy-media:';
@@ -62,6 +64,12 @@ enum SyncEntity {
 
   /// 专注记录：写完即不可变，按 id 取并集（`todoId` 不随待办删除置空）。
   todoFocus,
+
+  /// AI 记忆实体（人物 / 地点 / 宠物 / 组织）；排在 [aiMemory] 之前落库。
+  aiMemoryEntity,
+
+  /// AI 记忆条目（内嵌排序后的 `sources`，按最后修改时间优先合并）。
+  aiMemory,
 
   /// 只在两端都开启“同步设置”时参与的设置（界面与编辑器偏好）。
   settings,
@@ -177,6 +185,7 @@ abstract final class SyncOrderListId {
 SyncEntity syncSummaryEntityOf(SyncKey key) => switch (key.entity) {
   SyncEntity.membership => SyncEntity.notebook,
   SyncEntity.prefs => SyncEntity.settings,
+  SyncEntity.aiMemoryEntity => SyncEntity.aiMemory,
   SyncEntity.orderList =>
     key.id == SyncOrderListId.templates
         ? SyncEntity.template

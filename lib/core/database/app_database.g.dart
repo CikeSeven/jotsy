@@ -6923,6 +6923,3857 @@ class AiResultsCompanion extends UpdateCompanion<AiResultRow> {
   }
 }
 
+class $AiMemoriesTable extends AiMemories
+    with TableInfo<$AiMemoriesTable, AiMemoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiMemoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _memoryIdMeta = const VerificationMeta(
+    'memoryId',
+  );
+  @override
+  late final GeneratedColumn<String> memoryId = GeneratedColumn<String>(
+    'memory_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _attrsMeta = const VerificationMeta('attrs');
+  @override
+  late final GeneratedColumn<String> attrs = GeneratedColumn<String>(
+    'attrs',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
+  @override
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+    'origin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorityMeta = const VerificationMeta(
+    'authority',
+  );
+  @override
+  late final GeneratedColumn<int> authority = GeneratedColumn<int>(
+    'authority',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+    'confidence',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _importanceMeta = const VerificationMeta(
+    'importance',
+  );
+  @override
+  late final GeneratedColumn<int> importance = GeneratedColumn<int>(
+    'importance',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(3),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('active'),
+  );
+  static const VerificationMeta _validFromMeta = const VerificationMeta(
+    'validFrom',
+  );
+  @override
+  late final GeneratedColumn<DateTime> validFrom = GeneratedColumn<DateTime>(
+    'valid_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _validToMeta = const VerificationMeta(
+    'validTo',
+  );
+  @override
+  late final GeneratedColumn<DateTime> validTo = GeneratedColumn<DateTime>(
+    'valid_to',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _observedAtMeta = const VerificationMeta(
+    'observedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> observedAt = GeneratedColumn<DateTime>(
+    'observed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _supersededByMeta = const VerificationMeta(
+    'supersededBy',
+  );
+  @override
+  late final GeneratedColumn<String> supersededBy = GeneratedColumn<String>(
+    'superseded_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sensitiveMeta = const VerificationMeta(
+    'sensitive',
+  );
+  @override
+  late final GeneratedColumn<bool> sensitive = GeneratedColumn<bool>(
+    'sensitive',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("sensitive" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _useCountMeta = const VerificationMeta(
+    'useCount',
+  );
+  @override
+  late final GeneratedColumn<int> useCount = GeneratedColumn<int>(
+    'use_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastUsedAtMeta = const VerificationMeta(
+    'lastUsedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastUsedAt = GeneratedColumn<DateTime>(
+    'last_used_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    memoryId,
+    kind,
+    entityId,
+    content,
+    attrs,
+    origin,
+    authority,
+    confidence,
+    importance,
+    status,
+    validFrom,
+    validTo,
+    observedAt,
+    supersededBy,
+    pinned,
+    sensitive,
+    useCount,
+    lastUsedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_memories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AiMemoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('memory_id')) {
+      context.handle(
+        _memoryIdMeta,
+        memoryId.isAcceptableOrUnknown(data['memory_id']!, _memoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memoryIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('attrs')) {
+      context.handle(
+        _attrsMeta,
+        attrs.isAcceptableOrUnknown(data['attrs']!, _attrsMeta),
+      );
+    }
+    if (data.containsKey('origin')) {
+      context.handle(
+        _originMeta,
+        origin.isAcceptableOrUnknown(data['origin']!, _originMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_originMeta);
+    }
+    if (data.containsKey('authority')) {
+      context.handle(
+        _authorityMeta,
+        authority.isAcceptableOrUnknown(data['authority']!, _authorityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorityMeta);
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    }
+    if (data.containsKey('importance')) {
+      context.handle(
+        _importanceMeta,
+        importance.isAcceptableOrUnknown(data['importance']!, _importanceMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('valid_from')) {
+      context.handle(
+        _validFromMeta,
+        validFrom.isAcceptableOrUnknown(data['valid_from']!, _validFromMeta),
+      );
+    }
+    if (data.containsKey('valid_to')) {
+      context.handle(
+        _validToMeta,
+        validTo.isAcceptableOrUnknown(data['valid_to']!, _validToMeta),
+      );
+    }
+    if (data.containsKey('observed_at')) {
+      context.handle(
+        _observedAtMeta,
+        observedAt.isAcceptableOrUnknown(data['observed_at']!, _observedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_observedAtMeta);
+    }
+    if (data.containsKey('superseded_by')) {
+      context.handle(
+        _supersededByMeta,
+        supersededBy.isAcceptableOrUnknown(
+          data['superseded_by']!,
+          _supersededByMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
+    if (data.containsKey('sensitive')) {
+      context.handle(
+        _sensitiveMeta,
+        sensitive.isAcceptableOrUnknown(data['sensitive']!, _sensitiveMeta),
+      );
+    }
+    if (data.containsKey('use_count')) {
+      context.handle(
+        _useCountMeta,
+        useCount.isAcceptableOrUnknown(data['use_count']!, _useCountMeta),
+      );
+    }
+    if (data.containsKey('last_used_at')) {
+      context.handle(
+        _lastUsedAtMeta,
+        lastUsedAt.isAcceptableOrUnknown(
+          data['last_used_at']!,
+          _lastUsedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiMemoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiMemoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      memoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memory_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      ),
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      attrs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attrs'],
+      )!,
+      origin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin'],
+      )!,
+      authority: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}authority'],
+      )!,
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}confidence'],
+      ),
+      importance: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}importance'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      validFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}valid_from'],
+      ),
+      validTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}valid_to'],
+      ),
+      observedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}observed_at'],
+      )!,
+      supersededBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}superseded_by'],
+      ),
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
+      sensitive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}sensitive'],
+      )!,
+      useCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}use_count'],
+      )!,
+      lastUsedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_used_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+    );
+  }
+
+  @override
+  $AiMemoriesTable createAlias(String alias) {
+    return $AiMemoriesTable(attachedDatabase, alias);
+  }
+}
+
+class AiMemoryRow extends DataClass implements Insertable<AiMemoryRow> {
+  final int id;
+  final String memoryId;
+
+  /// `profile` / `preference` / `person` / `place` / `pet` / `org` /
+  /// `period` / `event` / `pattern` / `followup` / `note`。
+  final String kind;
+
+  /// 关联实体业务 id（`ai_memory_entities.entity_id`），可空。
+  final String? entityId;
+
+  /// 一句话内容（用户可见）。
+  final String content;
+
+  /// 扩展属性 JSON（如 `due` / `granularity` / `category` / `conflictMemoryId`）。
+  final String attrs;
+
+  /// 来源权威类型：`user_written` / `user_said` / `imported` /
+  /// `chat_inferred` / `diary_inferred` / `pattern_inferred`。
+  final String origin;
+
+  /// 1–5 权威等级，由 [origin] 推出，冗余存储便于排序。
+  final int authority;
+
+  /// 推断类置信度 0–1；用户写 / 说为 null（视为 1）。
+  final double? confidence;
+
+  /// 重要度 1–5。
+  final int importance;
+
+  /// `pending` / `active` / `suspended` / `superseded` / `archived` / `deleted`。
+  final String status;
+  final DateTime? validFrom;
+  final DateTime? validTo;
+  final DateTime observedAt;
+  final String? supersededBy;
+  final bool pinned;
+  final bool sensitive;
+  final int useCount;
+  final DateTime? lastUsedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+
+  /// 乐观并发版本，每次内容或状态变更自增。
+  final int version;
+  const AiMemoryRow({
+    required this.id,
+    required this.memoryId,
+    required this.kind,
+    this.entityId,
+    required this.content,
+    required this.attrs,
+    required this.origin,
+    required this.authority,
+    this.confidence,
+    required this.importance,
+    required this.status,
+    this.validFrom,
+    this.validTo,
+    required this.observedAt,
+    this.supersededBy,
+    required this.pinned,
+    required this.sensitive,
+    required this.useCount,
+    this.lastUsedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['memory_id'] = Variable<String>(memoryId);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || entityId != null) {
+      map['entity_id'] = Variable<String>(entityId);
+    }
+    map['content'] = Variable<String>(content);
+    map['attrs'] = Variable<String>(attrs);
+    map['origin'] = Variable<String>(origin);
+    map['authority'] = Variable<int>(authority);
+    if (!nullToAbsent || confidence != null) {
+      map['confidence'] = Variable<double>(confidence);
+    }
+    map['importance'] = Variable<int>(importance);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || validFrom != null) {
+      map['valid_from'] = Variable<DateTime>(validFrom);
+    }
+    if (!nullToAbsent || validTo != null) {
+      map['valid_to'] = Variable<DateTime>(validTo);
+    }
+    map['observed_at'] = Variable<DateTime>(observedAt);
+    if (!nullToAbsent || supersededBy != null) {
+      map['superseded_by'] = Variable<String>(supersededBy);
+    }
+    map['pinned'] = Variable<bool>(pinned);
+    map['sensitive'] = Variable<bool>(sensitive);
+    map['use_count'] = Variable<int>(useCount);
+    if (!nullToAbsent || lastUsedAt != null) {
+      map['last_used_at'] = Variable<DateTime>(lastUsedAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    return map;
+  }
+
+  AiMemoriesCompanion toCompanion(bool nullToAbsent) {
+    return AiMemoriesCompanion(
+      id: Value(id),
+      memoryId: Value(memoryId),
+      kind: Value(kind),
+      entityId: entityId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(entityId),
+      content: Value(content),
+      attrs: Value(attrs),
+      origin: Value(origin),
+      authority: Value(authority),
+      confidence: confidence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confidence),
+      importance: Value(importance),
+      status: Value(status),
+      validFrom: validFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(validFrom),
+      validTo: validTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(validTo),
+      observedAt: Value(observedAt),
+      supersededBy: supersededBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(supersededBy),
+      pinned: Value(pinned),
+      sensitive: Value(sensitive),
+      useCount: Value(useCount),
+      lastUsedAt: lastUsedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUsedAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+    );
+  }
+
+  factory AiMemoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiMemoryRow(
+      id: serializer.fromJson<int>(json['id']),
+      memoryId: serializer.fromJson<String>(json['memoryId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      entityId: serializer.fromJson<String?>(json['entityId']),
+      content: serializer.fromJson<String>(json['content']),
+      attrs: serializer.fromJson<String>(json['attrs']),
+      origin: serializer.fromJson<String>(json['origin']),
+      authority: serializer.fromJson<int>(json['authority']),
+      confidence: serializer.fromJson<double?>(json['confidence']),
+      importance: serializer.fromJson<int>(json['importance']),
+      status: serializer.fromJson<String>(json['status']),
+      validFrom: serializer.fromJson<DateTime?>(json['validFrom']),
+      validTo: serializer.fromJson<DateTime?>(json['validTo']),
+      observedAt: serializer.fromJson<DateTime>(json['observedAt']),
+      supersededBy: serializer.fromJson<String?>(json['supersededBy']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
+      sensitive: serializer.fromJson<bool>(json['sensitive']),
+      useCount: serializer.fromJson<int>(json['useCount']),
+      lastUsedAt: serializer.fromJson<DateTime?>(json['lastUsedAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'memoryId': serializer.toJson<String>(memoryId),
+      'kind': serializer.toJson<String>(kind),
+      'entityId': serializer.toJson<String?>(entityId),
+      'content': serializer.toJson<String>(content),
+      'attrs': serializer.toJson<String>(attrs),
+      'origin': serializer.toJson<String>(origin),
+      'authority': serializer.toJson<int>(authority),
+      'confidence': serializer.toJson<double?>(confidence),
+      'importance': serializer.toJson<int>(importance),
+      'status': serializer.toJson<String>(status),
+      'validFrom': serializer.toJson<DateTime?>(validFrom),
+      'validTo': serializer.toJson<DateTime?>(validTo),
+      'observedAt': serializer.toJson<DateTime>(observedAt),
+      'supersededBy': serializer.toJson<String?>(supersededBy),
+      'pinned': serializer.toJson<bool>(pinned),
+      'sensitive': serializer.toJson<bool>(sensitive),
+      'useCount': serializer.toJson<int>(useCount),
+      'lastUsedAt': serializer.toJson<DateTime?>(lastUsedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+    };
+  }
+
+  AiMemoryRow copyWith({
+    int? id,
+    String? memoryId,
+    String? kind,
+    Value<String?> entityId = const Value.absent(),
+    String? content,
+    String? attrs,
+    String? origin,
+    int? authority,
+    Value<double?> confidence = const Value.absent(),
+    int? importance,
+    String? status,
+    Value<DateTime?> validFrom = const Value.absent(),
+    Value<DateTime?> validTo = const Value.absent(),
+    DateTime? observedAt,
+    Value<String?> supersededBy = const Value.absent(),
+    bool? pinned,
+    bool? sensitive,
+    int? useCount,
+    Value<DateTime?> lastUsedAt = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    int? version,
+  }) => AiMemoryRow(
+    id: id ?? this.id,
+    memoryId: memoryId ?? this.memoryId,
+    kind: kind ?? this.kind,
+    entityId: entityId.present ? entityId.value : this.entityId,
+    content: content ?? this.content,
+    attrs: attrs ?? this.attrs,
+    origin: origin ?? this.origin,
+    authority: authority ?? this.authority,
+    confidence: confidence.present ? confidence.value : this.confidence,
+    importance: importance ?? this.importance,
+    status: status ?? this.status,
+    validFrom: validFrom.present ? validFrom.value : this.validFrom,
+    validTo: validTo.present ? validTo.value : this.validTo,
+    observedAt: observedAt ?? this.observedAt,
+    supersededBy: supersededBy.present ? supersededBy.value : this.supersededBy,
+    pinned: pinned ?? this.pinned,
+    sensitive: sensitive ?? this.sensitive,
+    useCount: useCount ?? this.useCount,
+    lastUsedAt: lastUsedAt.present ? lastUsedAt.value : this.lastUsedAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+  );
+  AiMemoryRow copyWithCompanion(AiMemoriesCompanion data) {
+    return AiMemoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      memoryId: data.memoryId.present ? data.memoryId.value : this.memoryId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      content: data.content.present ? data.content.value : this.content,
+      attrs: data.attrs.present ? data.attrs.value : this.attrs,
+      origin: data.origin.present ? data.origin.value : this.origin,
+      authority: data.authority.present ? data.authority.value : this.authority,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      importance: data.importance.present
+          ? data.importance.value
+          : this.importance,
+      status: data.status.present ? data.status.value : this.status,
+      validFrom: data.validFrom.present ? data.validFrom.value : this.validFrom,
+      validTo: data.validTo.present ? data.validTo.value : this.validTo,
+      observedAt: data.observedAt.present
+          ? data.observedAt.value
+          : this.observedAt,
+      supersededBy: data.supersededBy.present
+          ? data.supersededBy.value
+          : this.supersededBy,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
+      sensitive: data.sensitive.present ? data.sensitive.value : this.sensitive,
+      useCount: data.useCount.present ? data.useCount.value : this.useCount,
+      lastUsedAt: data.lastUsedAt.present
+          ? data.lastUsedAt.value
+          : this.lastUsedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryRow(')
+          ..write('id: $id, ')
+          ..write('memoryId: $memoryId, ')
+          ..write('kind: $kind, ')
+          ..write('entityId: $entityId, ')
+          ..write('content: $content, ')
+          ..write('attrs: $attrs, ')
+          ..write('origin: $origin, ')
+          ..write('authority: $authority, ')
+          ..write('confidence: $confidence, ')
+          ..write('importance: $importance, ')
+          ..write('status: $status, ')
+          ..write('validFrom: $validFrom, ')
+          ..write('validTo: $validTo, ')
+          ..write('observedAt: $observedAt, ')
+          ..write('supersededBy: $supersededBy, ')
+          ..write('pinned: $pinned, ')
+          ..write('sensitive: $sensitive, ')
+          ..write('useCount: $useCount, ')
+          ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    memoryId,
+    kind,
+    entityId,
+    content,
+    attrs,
+    origin,
+    authority,
+    confidence,
+    importance,
+    status,
+    validFrom,
+    validTo,
+    observedAt,
+    supersededBy,
+    pinned,
+    sensitive,
+    useCount,
+    lastUsedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiMemoryRow &&
+          other.id == this.id &&
+          other.memoryId == this.memoryId &&
+          other.kind == this.kind &&
+          other.entityId == this.entityId &&
+          other.content == this.content &&
+          other.attrs == this.attrs &&
+          other.origin == this.origin &&
+          other.authority == this.authority &&
+          other.confidence == this.confidence &&
+          other.importance == this.importance &&
+          other.status == this.status &&
+          other.validFrom == this.validFrom &&
+          other.validTo == this.validTo &&
+          other.observedAt == this.observedAt &&
+          other.supersededBy == this.supersededBy &&
+          other.pinned == this.pinned &&
+          other.sensitive == this.sensitive &&
+          other.useCount == this.useCount &&
+          other.lastUsedAt == this.lastUsedAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version);
+}
+
+class AiMemoriesCompanion extends UpdateCompanion<AiMemoryRow> {
+  final Value<int> id;
+  final Value<String> memoryId;
+  final Value<String> kind;
+  final Value<String?> entityId;
+  final Value<String> content;
+  final Value<String> attrs;
+  final Value<String> origin;
+  final Value<int> authority;
+  final Value<double?> confidence;
+  final Value<int> importance;
+  final Value<String> status;
+  final Value<DateTime?> validFrom;
+  final Value<DateTime?> validTo;
+  final Value<DateTime> observedAt;
+  final Value<String?> supersededBy;
+  final Value<bool> pinned;
+  final Value<bool> sensitive;
+  final Value<int> useCount;
+  final Value<DateTime?> lastUsedAt;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> version;
+  const AiMemoriesCompanion({
+    this.id = const Value.absent(),
+    this.memoryId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.content = const Value.absent(),
+    this.attrs = const Value.absent(),
+    this.origin = const Value.absent(),
+    this.authority = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.status = const Value.absent(),
+    this.validFrom = const Value.absent(),
+    this.validTo = const Value.absent(),
+    this.observedAt = const Value.absent(),
+    this.supersededBy = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.sensitive = const Value.absent(),
+    this.useCount = const Value.absent(),
+    this.lastUsedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+  });
+  AiMemoriesCompanion.insert({
+    this.id = const Value.absent(),
+    required String memoryId,
+    required String kind,
+    this.entityId = const Value.absent(),
+    required String content,
+    this.attrs = const Value.absent(),
+    required String origin,
+    required int authority,
+    this.confidence = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.status = const Value.absent(),
+    this.validFrom = const Value.absent(),
+    this.validTo = const Value.absent(),
+    required DateTime observedAt,
+    this.supersededBy = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.sensitive = const Value.absent(),
+    this.useCount = const Value.absent(),
+    this.lastUsedAt = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+  }) : memoryId = Value(memoryId),
+       kind = Value(kind),
+       content = Value(content),
+       origin = Value(origin),
+       authority = Value(authority),
+       observedAt = Value(observedAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<AiMemoryRow> custom({
+    Expression<int>? id,
+    Expression<String>? memoryId,
+    Expression<String>? kind,
+    Expression<String>? entityId,
+    Expression<String>? content,
+    Expression<String>? attrs,
+    Expression<String>? origin,
+    Expression<int>? authority,
+    Expression<double>? confidence,
+    Expression<int>? importance,
+    Expression<String>? status,
+    Expression<DateTime>? validFrom,
+    Expression<DateTime>? validTo,
+    Expression<DateTime>? observedAt,
+    Expression<String>? supersededBy,
+    Expression<bool>? pinned,
+    Expression<bool>? sensitive,
+    Expression<int>? useCount,
+    Expression<DateTime>? lastUsedAt,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? version,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (memoryId != null) 'memory_id': memoryId,
+      if (kind != null) 'kind': kind,
+      if (entityId != null) 'entity_id': entityId,
+      if (content != null) 'content': content,
+      if (attrs != null) 'attrs': attrs,
+      if (origin != null) 'origin': origin,
+      if (authority != null) 'authority': authority,
+      if (confidence != null) 'confidence': confidence,
+      if (importance != null) 'importance': importance,
+      if (status != null) 'status': status,
+      if (validFrom != null) 'valid_from': validFrom,
+      if (validTo != null) 'valid_to': validTo,
+      if (observedAt != null) 'observed_at': observedAt,
+      if (supersededBy != null) 'superseded_by': supersededBy,
+      if (pinned != null) 'pinned': pinned,
+      if (sensitive != null) 'sensitive': sensitive,
+      if (useCount != null) 'use_count': useCount,
+      if (lastUsedAt != null) 'last_used_at': lastUsedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+    });
+  }
+
+  AiMemoriesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? memoryId,
+    Value<String>? kind,
+    Value<String?>? entityId,
+    Value<String>? content,
+    Value<String>? attrs,
+    Value<String>? origin,
+    Value<int>? authority,
+    Value<double?>? confidence,
+    Value<int>? importance,
+    Value<String>? status,
+    Value<DateTime?>? validFrom,
+    Value<DateTime?>? validTo,
+    Value<DateTime>? observedAt,
+    Value<String?>? supersededBy,
+    Value<bool>? pinned,
+    Value<bool>? sensitive,
+    Value<int>? useCount,
+    Value<DateTime?>? lastUsedAt,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? version,
+  }) {
+    return AiMemoriesCompanion(
+      id: id ?? this.id,
+      memoryId: memoryId ?? this.memoryId,
+      kind: kind ?? this.kind,
+      entityId: entityId ?? this.entityId,
+      content: content ?? this.content,
+      attrs: attrs ?? this.attrs,
+      origin: origin ?? this.origin,
+      authority: authority ?? this.authority,
+      confidence: confidence ?? this.confidence,
+      importance: importance ?? this.importance,
+      status: status ?? this.status,
+      validFrom: validFrom ?? this.validFrom,
+      validTo: validTo ?? this.validTo,
+      observedAt: observedAt ?? this.observedAt,
+      supersededBy: supersededBy ?? this.supersededBy,
+      pinned: pinned ?? this.pinned,
+      sensitive: sensitive ?? this.sensitive,
+      useCount: useCount ?? this.useCount,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (memoryId.present) {
+      map['memory_id'] = Variable<String>(memoryId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (attrs.present) {
+      map['attrs'] = Variable<String>(attrs.value);
+    }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
+    if (authority.present) {
+      map['authority'] = Variable<int>(authority.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (importance.present) {
+      map['importance'] = Variable<int>(importance.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (validFrom.present) {
+      map['valid_from'] = Variable<DateTime>(validFrom.value);
+    }
+    if (validTo.present) {
+      map['valid_to'] = Variable<DateTime>(validTo.value);
+    }
+    if (observedAt.present) {
+      map['observed_at'] = Variable<DateTime>(observedAt.value);
+    }
+    if (supersededBy.present) {
+      map['superseded_by'] = Variable<String>(supersededBy.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
+    if (sensitive.present) {
+      map['sensitive'] = Variable<bool>(sensitive.value);
+    }
+    if (useCount.present) {
+      map['use_count'] = Variable<int>(useCount.value);
+    }
+    if (lastUsedAt.present) {
+      map['last_used_at'] = Variable<DateTime>(lastUsedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('memoryId: $memoryId, ')
+          ..write('kind: $kind, ')
+          ..write('entityId: $entityId, ')
+          ..write('content: $content, ')
+          ..write('attrs: $attrs, ')
+          ..write('origin: $origin, ')
+          ..write('authority: $authority, ')
+          ..write('confidence: $confidence, ')
+          ..write('importance: $importance, ')
+          ..write('status: $status, ')
+          ..write('validFrom: $validFrom, ')
+          ..write('validTo: $validTo, ')
+          ..write('observedAt: $observedAt, ')
+          ..write('supersededBy: $supersededBy, ')
+          ..write('pinned: $pinned, ')
+          ..write('sensitive: $sensitive, ')
+          ..write('useCount: $useCount, ')
+          ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiMemorySourcesTable extends AiMemorySources
+    with TableInfo<$AiMemorySourcesTable, AiMemorySourceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiMemorySourcesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _memoryIdMeta = const VerificationMeta(
+    'memoryId',
+  );
+  @override
+  late final GeneratedColumn<String> memoryId = GeneratedColumn<String>(
+    'memory_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceKindMeta = const VerificationMeta(
+    'sourceKind',
+  );
+  @override
+  late final GeneratedColumn<String> sourceKind = GeneratedColumn<String>(
+    'source_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quoteMeta = const VerificationMeta('quote');
+  @override
+  late final GeneratedColumn<String> quote = GeneratedColumn<String>(
+    'quote',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    memoryId,
+    sourceKind,
+    sourceId,
+    quote,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_memory_sources';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AiMemorySourceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('memory_id')) {
+      context.handle(
+        _memoryIdMeta,
+        memoryId.isAcceptableOrUnknown(data['memory_id']!, _memoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memoryIdMeta);
+    }
+    if (data.containsKey('source_kind')) {
+      context.handle(
+        _sourceKindMeta,
+        sourceKind.isAcceptableOrUnknown(data['source_kind']!, _sourceKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceKindMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('quote')) {
+      context.handle(
+        _quoteMeta,
+        quote.isAcceptableOrUnknown(data['quote']!, _quoteMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {memoryId, sourceKind, sourceId};
+  @override
+  AiMemorySourceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiMemorySourceRow(
+      memoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memory_id'],
+      )!,
+      sourceKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_kind'],
+      )!,
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      quote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}quote'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AiMemorySourcesTable createAlias(String alias) {
+    return $AiMemorySourcesTable(attachedDatabase, alias);
+  }
+}
+
+class AiMemorySourceRow extends DataClass
+    implements Insertable<AiMemorySourceRow> {
+  /// 所属记忆（`memory_id`）或实体（`entity_id`）的业务 id。
+  final String memoryId;
+
+  /// `diary` / `message` / `user` / `recap`。
+  final String sourceKind;
+
+  /// `diaryId` / `messageId` / `''`（用户手写） / `resultId`。
+  final String sourceId;
+
+  /// 证据摘句（≤ 60 字），只给用户核对；来源删除时一并清除。
+  final String? quote;
+  final DateTime createdAt;
+  const AiMemorySourceRow({
+    required this.memoryId,
+    required this.sourceKind,
+    required this.sourceId,
+    this.quote,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['memory_id'] = Variable<String>(memoryId);
+    map['source_kind'] = Variable<String>(sourceKind);
+    map['source_id'] = Variable<String>(sourceId);
+    if (!nullToAbsent || quote != null) {
+      map['quote'] = Variable<String>(quote);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AiMemorySourcesCompanion toCompanion(bool nullToAbsent) {
+    return AiMemorySourcesCompanion(
+      memoryId: Value(memoryId),
+      sourceKind: Value(sourceKind),
+      sourceId: Value(sourceId),
+      quote: quote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quote),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AiMemorySourceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiMemorySourceRow(
+      memoryId: serializer.fromJson<String>(json['memoryId']),
+      sourceKind: serializer.fromJson<String>(json['sourceKind']),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      quote: serializer.fromJson<String?>(json['quote']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'memoryId': serializer.toJson<String>(memoryId),
+      'sourceKind': serializer.toJson<String>(sourceKind),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'quote': serializer.toJson<String?>(quote),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AiMemorySourceRow copyWith({
+    String? memoryId,
+    String? sourceKind,
+    String? sourceId,
+    Value<String?> quote = const Value.absent(),
+    DateTime? createdAt,
+  }) => AiMemorySourceRow(
+    memoryId: memoryId ?? this.memoryId,
+    sourceKind: sourceKind ?? this.sourceKind,
+    sourceId: sourceId ?? this.sourceId,
+    quote: quote.present ? quote.value : this.quote,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AiMemorySourceRow copyWithCompanion(AiMemorySourcesCompanion data) {
+    return AiMemorySourceRow(
+      memoryId: data.memoryId.present ? data.memoryId.value : this.memoryId,
+      sourceKind: data.sourceKind.present
+          ? data.sourceKind.value
+          : this.sourceKind,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      quote: data.quote.present ? data.quote.value : this.quote,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemorySourceRow(')
+          ..write('memoryId: $memoryId, ')
+          ..write('sourceKind: $sourceKind, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('quote: $quote, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(memoryId, sourceKind, sourceId, quote, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiMemorySourceRow &&
+          other.memoryId == this.memoryId &&
+          other.sourceKind == this.sourceKind &&
+          other.sourceId == this.sourceId &&
+          other.quote == this.quote &&
+          other.createdAt == this.createdAt);
+}
+
+class AiMemorySourcesCompanion extends UpdateCompanion<AiMemorySourceRow> {
+  final Value<String> memoryId;
+  final Value<String> sourceKind;
+  final Value<String> sourceId;
+  final Value<String?> quote;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const AiMemorySourcesCompanion({
+    this.memoryId = const Value.absent(),
+    this.sourceKind = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.quote = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AiMemorySourcesCompanion.insert({
+    required String memoryId,
+    required String sourceKind,
+    required String sourceId,
+    this.quote = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : memoryId = Value(memoryId),
+       sourceKind = Value(sourceKind),
+       sourceId = Value(sourceId),
+       createdAt = Value(createdAt);
+  static Insertable<AiMemorySourceRow> custom({
+    Expression<String>? memoryId,
+    Expression<String>? sourceKind,
+    Expression<String>? sourceId,
+    Expression<String>? quote,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (memoryId != null) 'memory_id': memoryId,
+      if (sourceKind != null) 'source_kind': sourceKind,
+      if (sourceId != null) 'source_id': sourceId,
+      if (quote != null) 'quote': quote,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AiMemorySourcesCompanion copyWith({
+    Value<String>? memoryId,
+    Value<String>? sourceKind,
+    Value<String>? sourceId,
+    Value<String?>? quote,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return AiMemorySourcesCompanion(
+      memoryId: memoryId ?? this.memoryId,
+      sourceKind: sourceKind ?? this.sourceKind,
+      sourceId: sourceId ?? this.sourceId,
+      quote: quote ?? this.quote,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (memoryId.present) {
+      map['memory_id'] = Variable<String>(memoryId.value);
+    }
+    if (sourceKind.present) {
+      map['source_kind'] = Variable<String>(sourceKind.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (quote.present) {
+      map['quote'] = Variable<String>(quote.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemorySourcesCompanion(')
+          ..write('memoryId: $memoryId, ')
+          ..write('sourceKind: $sourceKind, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('quote: $quote, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiMemoryEntitiesTable extends AiMemoryEntities
+    with TableInfo<$AiMemoryEntitiesTable, AiMemoryEntityRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiMemoryEntitiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _aliasesMeta = const VerificationMeta(
+    'aliases',
+  );
+  @override
+  late final GeneratedColumn<String> aliases = GeneratedColumn<String>(
+    'aliases',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _relationMeta = const VerificationMeta(
+    'relation',
+  );
+  @override
+  late final GeneratedColumn<String> relation = GeneratedColumn<String>(
+    'relation',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _firstSeenAtMeta = const VerificationMeta(
+    'firstSeenAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstSeenAt = GeneratedColumn<DateTime>(
+    'first_seen_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSeenAtMeta = const VerificationMeta(
+    'lastSeenAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSeenAt = GeneratedColumn<DateTime>(
+    'last_seen_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mentionCountMeta = const VerificationMeta(
+    'mentionCount',
+  );
+  @override
+  late final GeneratedColumn<int> mentionCount = GeneratedColumn<int>(
+    'mention_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('active'),
+  );
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
+  @override
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+    'origin',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorityMeta = const VerificationMeta(
+    'authority',
+  );
+  @override
+  late final GeneratedColumn<int> authority = GeneratedColumn<int>(
+    'authority',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    entityId,
+    kind,
+    name,
+    aliases,
+    relation,
+    summary,
+    firstSeenAt,
+    lastSeenAt,
+    mentionCount,
+    status,
+    origin,
+    authority,
+    pinned,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_memory_entities';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AiMemoryEntityRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('aliases')) {
+      context.handle(
+        _aliasesMeta,
+        aliases.isAcceptableOrUnknown(data['aliases']!, _aliasesMeta),
+      );
+    }
+    if (data.containsKey('relation')) {
+      context.handle(
+        _relationMeta,
+        relation.isAcceptableOrUnknown(data['relation']!, _relationMeta),
+      );
+    }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
+    if (data.containsKey('first_seen_at')) {
+      context.handle(
+        _firstSeenAtMeta,
+        firstSeenAt.isAcceptableOrUnknown(
+          data['first_seen_at']!,
+          _firstSeenAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_seen_at')) {
+      context.handle(
+        _lastSeenAtMeta,
+        lastSeenAt.isAcceptableOrUnknown(
+          data['last_seen_at']!,
+          _lastSeenAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('mention_count')) {
+      context.handle(
+        _mentionCountMeta,
+        mentionCount.isAcceptableOrUnknown(
+          data['mention_count']!,
+          _mentionCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('origin')) {
+      context.handle(
+        _originMeta,
+        origin.isAcceptableOrUnknown(data['origin']!, _originMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_originMeta);
+    }
+    if (data.containsKey('authority')) {
+      context.handle(
+        _authorityMeta,
+        authority.isAcceptableOrUnknown(data['authority']!, _authorityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorityMeta);
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiMemoryEntityRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiMemoryEntityRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      aliases: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}aliases'],
+      )!,
+      relation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}relation'],
+      ),
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      )!,
+      firstSeenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_seen_at'],
+      ),
+      lastSeenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_seen_at'],
+      ),
+      mentionCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}mention_count'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      origin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin'],
+      )!,
+      authority: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}authority'],
+      )!,
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+    );
+  }
+
+  @override
+  $AiMemoryEntitiesTable createAlias(String alias) {
+    return $AiMemoryEntitiesTable(attachedDatabase, alias);
+  }
+}
+
+class AiMemoryEntityRow extends DataClass
+    implements Insertable<AiMemoryEntityRow> {
+  final int id;
+  final String entityId;
+
+  /// `person` / `place` / `pet` / `org`。
+  final String kind;
+  final String name;
+
+  /// 别名 JSON 字符串数组（如 `["妈","老妈","母亲"]`）。
+  final String aliases;
+
+  /// 与用户的关系（如“同事”“外婆”）。
+  final String? relation;
+
+  /// 滚动摘要（≤ 300 字）。
+  final String summary;
+  final DateTime? firstSeenAt;
+  final DateTime? lastSeenAt;
+  final int mentionCount;
+  final String status;
+  final String origin;
+  final int authority;
+  final bool pinned;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final int version;
+  const AiMemoryEntityRow({
+    required this.id,
+    required this.entityId,
+    required this.kind,
+    required this.name,
+    required this.aliases,
+    this.relation,
+    required this.summary,
+    this.firstSeenAt,
+    this.lastSeenAt,
+    required this.mentionCount,
+    required this.status,
+    required this.origin,
+    required this.authority,
+    required this.pinned,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.version,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['entity_id'] = Variable<String>(entityId);
+    map['kind'] = Variable<String>(kind);
+    map['name'] = Variable<String>(name);
+    map['aliases'] = Variable<String>(aliases);
+    if (!nullToAbsent || relation != null) {
+      map['relation'] = Variable<String>(relation);
+    }
+    map['summary'] = Variable<String>(summary);
+    if (!nullToAbsent || firstSeenAt != null) {
+      map['first_seen_at'] = Variable<DateTime>(firstSeenAt);
+    }
+    if (!nullToAbsent || lastSeenAt != null) {
+      map['last_seen_at'] = Variable<DateTime>(lastSeenAt);
+    }
+    map['mention_count'] = Variable<int>(mentionCount);
+    map['status'] = Variable<String>(status);
+    map['origin'] = Variable<String>(origin);
+    map['authority'] = Variable<int>(authority);
+    map['pinned'] = Variable<bool>(pinned);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['version'] = Variable<int>(version);
+    return map;
+  }
+
+  AiMemoryEntitiesCompanion toCompanion(bool nullToAbsent) {
+    return AiMemoryEntitiesCompanion(
+      id: Value(id),
+      entityId: Value(entityId),
+      kind: Value(kind),
+      name: Value(name),
+      aliases: Value(aliases),
+      relation: relation == null && nullToAbsent
+          ? const Value.absent()
+          : Value(relation),
+      summary: Value(summary),
+      firstSeenAt: firstSeenAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstSeenAt),
+      lastSeenAt: lastSeenAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSeenAt),
+      mentionCount: Value(mentionCount),
+      status: Value(status),
+      origin: Value(origin),
+      authority: Value(authority),
+      pinned: Value(pinned),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      version: Value(version),
+    );
+  }
+
+  factory AiMemoryEntityRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiMemoryEntityRow(
+      id: serializer.fromJson<int>(json['id']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      name: serializer.fromJson<String>(json['name']),
+      aliases: serializer.fromJson<String>(json['aliases']),
+      relation: serializer.fromJson<String?>(json['relation']),
+      summary: serializer.fromJson<String>(json['summary']),
+      firstSeenAt: serializer.fromJson<DateTime?>(json['firstSeenAt']),
+      lastSeenAt: serializer.fromJson<DateTime?>(json['lastSeenAt']),
+      mentionCount: serializer.fromJson<int>(json['mentionCount']),
+      status: serializer.fromJson<String>(json['status']),
+      origin: serializer.fromJson<String>(json['origin']),
+      authority: serializer.fromJson<int>(json['authority']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      version: serializer.fromJson<int>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'entityId': serializer.toJson<String>(entityId),
+      'kind': serializer.toJson<String>(kind),
+      'name': serializer.toJson<String>(name),
+      'aliases': serializer.toJson<String>(aliases),
+      'relation': serializer.toJson<String?>(relation),
+      'summary': serializer.toJson<String>(summary),
+      'firstSeenAt': serializer.toJson<DateTime?>(firstSeenAt),
+      'lastSeenAt': serializer.toJson<DateTime?>(lastSeenAt),
+      'mentionCount': serializer.toJson<int>(mentionCount),
+      'status': serializer.toJson<String>(status),
+      'origin': serializer.toJson<String>(origin),
+      'authority': serializer.toJson<int>(authority),
+      'pinned': serializer.toJson<bool>(pinned),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'version': serializer.toJson<int>(version),
+    };
+  }
+
+  AiMemoryEntityRow copyWith({
+    int? id,
+    String? entityId,
+    String? kind,
+    String? name,
+    String? aliases,
+    Value<String?> relation = const Value.absent(),
+    String? summary,
+    Value<DateTime?> firstSeenAt = const Value.absent(),
+    Value<DateTime?> lastSeenAt = const Value.absent(),
+    int? mentionCount,
+    String? status,
+    String? origin,
+    int? authority,
+    bool? pinned,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    int? version,
+  }) => AiMemoryEntityRow(
+    id: id ?? this.id,
+    entityId: entityId ?? this.entityId,
+    kind: kind ?? this.kind,
+    name: name ?? this.name,
+    aliases: aliases ?? this.aliases,
+    relation: relation.present ? relation.value : this.relation,
+    summary: summary ?? this.summary,
+    firstSeenAt: firstSeenAt.present ? firstSeenAt.value : this.firstSeenAt,
+    lastSeenAt: lastSeenAt.present ? lastSeenAt.value : this.lastSeenAt,
+    mentionCount: mentionCount ?? this.mentionCount,
+    status: status ?? this.status,
+    origin: origin ?? this.origin,
+    authority: authority ?? this.authority,
+    pinned: pinned ?? this.pinned,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    version: version ?? this.version,
+  );
+  AiMemoryEntityRow copyWithCompanion(AiMemoryEntitiesCompanion data) {
+    return AiMemoryEntityRow(
+      id: data.id.present ? data.id.value : this.id,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      name: data.name.present ? data.name.value : this.name,
+      aliases: data.aliases.present ? data.aliases.value : this.aliases,
+      relation: data.relation.present ? data.relation.value : this.relation,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      firstSeenAt: data.firstSeenAt.present
+          ? data.firstSeenAt.value
+          : this.firstSeenAt,
+      lastSeenAt: data.lastSeenAt.present
+          ? data.lastSeenAt.value
+          : this.lastSeenAt,
+      mentionCount: data.mentionCount.present
+          ? data.mentionCount.value
+          : this.mentionCount,
+      status: data.status.present ? data.status.value : this.status,
+      origin: data.origin.present ? data.origin.value : this.origin,
+      authority: data.authority.present ? data.authority.value : this.authority,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryEntityRow(')
+          ..write('id: $id, ')
+          ..write('entityId: $entityId, ')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('aliases: $aliases, ')
+          ..write('relation: $relation, ')
+          ..write('summary: $summary, ')
+          ..write('firstSeenAt: $firstSeenAt, ')
+          ..write('lastSeenAt: $lastSeenAt, ')
+          ..write('mentionCount: $mentionCount, ')
+          ..write('status: $status, ')
+          ..write('origin: $origin, ')
+          ..write('authority: $authority, ')
+          ..write('pinned: $pinned, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    entityId,
+    kind,
+    name,
+    aliases,
+    relation,
+    summary,
+    firstSeenAt,
+    lastSeenAt,
+    mentionCount,
+    status,
+    origin,
+    authority,
+    pinned,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    version,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiMemoryEntityRow &&
+          other.id == this.id &&
+          other.entityId == this.entityId &&
+          other.kind == this.kind &&
+          other.name == this.name &&
+          other.aliases == this.aliases &&
+          other.relation == this.relation &&
+          other.summary == this.summary &&
+          other.firstSeenAt == this.firstSeenAt &&
+          other.lastSeenAt == this.lastSeenAt &&
+          other.mentionCount == this.mentionCount &&
+          other.status == this.status &&
+          other.origin == this.origin &&
+          other.authority == this.authority &&
+          other.pinned == this.pinned &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.version == this.version);
+}
+
+class AiMemoryEntitiesCompanion extends UpdateCompanion<AiMemoryEntityRow> {
+  final Value<int> id;
+  final Value<String> entityId;
+  final Value<String> kind;
+  final Value<String> name;
+  final Value<String> aliases;
+  final Value<String?> relation;
+  final Value<String> summary;
+  final Value<DateTime?> firstSeenAt;
+  final Value<DateTime?> lastSeenAt;
+  final Value<int> mentionCount;
+  final Value<String> status;
+  final Value<String> origin;
+  final Value<int> authority;
+  final Value<bool> pinned;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> version;
+  const AiMemoryEntitiesCompanion({
+    this.id = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.name = const Value.absent(),
+    this.aliases = const Value.absent(),
+    this.relation = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.firstSeenAt = const Value.absent(),
+    this.lastSeenAt = const Value.absent(),
+    this.mentionCount = const Value.absent(),
+    this.status = const Value.absent(),
+    this.origin = const Value.absent(),
+    this.authority = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+  });
+  AiMemoryEntitiesCompanion.insert({
+    this.id = const Value.absent(),
+    required String entityId,
+    required String kind,
+    required String name,
+    this.aliases = const Value.absent(),
+    this.relation = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.firstSeenAt = const Value.absent(),
+    this.lastSeenAt = const Value.absent(),
+    this.mentionCount = const Value.absent(),
+    this.status = const Value.absent(),
+    required String origin,
+    required int authority,
+    this.pinned = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.version = const Value.absent(),
+  }) : entityId = Value(entityId),
+       kind = Value(kind),
+       name = Value(name),
+       origin = Value(origin),
+       authority = Value(authority),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<AiMemoryEntityRow> custom({
+    Expression<int>? id,
+    Expression<String>? entityId,
+    Expression<String>? kind,
+    Expression<String>? name,
+    Expression<String>? aliases,
+    Expression<String>? relation,
+    Expression<String>? summary,
+    Expression<DateTime>? firstSeenAt,
+    Expression<DateTime>? lastSeenAt,
+    Expression<int>? mentionCount,
+    Expression<String>? status,
+    Expression<String>? origin,
+    Expression<int>? authority,
+    Expression<bool>? pinned,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? version,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (entityId != null) 'entity_id': entityId,
+      if (kind != null) 'kind': kind,
+      if (name != null) 'name': name,
+      if (aliases != null) 'aliases': aliases,
+      if (relation != null) 'relation': relation,
+      if (summary != null) 'summary': summary,
+      if (firstSeenAt != null) 'first_seen_at': firstSeenAt,
+      if (lastSeenAt != null) 'last_seen_at': lastSeenAt,
+      if (mentionCount != null) 'mention_count': mentionCount,
+      if (status != null) 'status': status,
+      if (origin != null) 'origin': origin,
+      if (authority != null) 'authority': authority,
+      if (pinned != null) 'pinned': pinned,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (version != null) 'version': version,
+    });
+  }
+
+  AiMemoryEntitiesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? entityId,
+    Value<String>? kind,
+    Value<String>? name,
+    Value<String>? aliases,
+    Value<String?>? relation,
+    Value<String>? summary,
+    Value<DateTime?>? firstSeenAt,
+    Value<DateTime?>? lastSeenAt,
+    Value<int>? mentionCount,
+    Value<String>? status,
+    Value<String>? origin,
+    Value<int>? authority,
+    Value<bool>? pinned,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? version,
+  }) {
+    return AiMemoryEntitiesCompanion(
+      id: id ?? this.id,
+      entityId: entityId ?? this.entityId,
+      kind: kind ?? this.kind,
+      name: name ?? this.name,
+      aliases: aliases ?? this.aliases,
+      relation: relation ?? this.relation,
+      summary: summary ?? this.summary,
+      firstSeenAt: firstSeenAt ?? this.firstSeenAt,
+      lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+      mentionCount: mentionCount ?? this.mentionCount,
+      status: status ?? this.status,
+      origin: origin ?? this.origin,
+      authority: authority ?? this.authority,
+      pinned: pinned ?? this.pinned,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      version: version ?? this.version,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (aliases.present) {
+      map['aliases'] = Variable<String>(aliases.value);
+    }
+    if (relation.present) {
+      map['relation'] = Variable<String>(relation.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (firstSeenAt.present) {
+      map['first_seen_at'] = Variable<DateTime>(firstSeenAt.value);
+    }
+    if (lastSeenAt.present) {
+      map['last_seen_at'] = Variable<DateTime>(lastSeenAt.value);
+    }
+    if (mentionCount.present) {
+      map['mention_count'] = Variable<int>(mentionCount.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
+    if (authority.present) {
+      map['authority'] = Variable<int>(authority.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryEntitiesCompanion(')
+          ..write('id: $id, ')
+          ..write('entityId: $entityId, ')
+          ..write('kind: $kind, ')
+          ..write('name: $name, ')
+          ..write('aliases: $aliases, ')
+          ..write('relation: $relation, ')
+          ..write('summary: $summary, ')
+          ..write('firstSeenAt: $firstSeenAt, ')
+          ..write('lastSeenAt: $lastSeenAt, ')
+          ..write('mentionCount: $mentionCount, ')
+          ..write('status: $status, ')
+          ..write('origin: $origin, ')
+          ..write('authority: $authority, ')
+          ..write('pinned: $pinned, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiMemoryLogsTable extends AiMemoryLogs
+    with TableInfo<$AiMemoryLogsTable, AiMemoryLogRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiMemoryLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _logIdMeta = const VerificationMeta('logId');
+  @override
+  late final GeneratedColumn<String> logId = GeneratedColumn<String>(
+    'log_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _targetIdMeta = const VerificationMeta(
+    'targetId',
+  );
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+    'target_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetKindMeta = const VerificationMeta(
+    'targetKind',
+  );
+  @override
+  late final GeneratedColumn<String> targetKind = GeneratedColumn<String>(
+    'target_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _opMeta = const VerificationMeta('op');
+  @override
+  late final GeneratedColumn<String> op = GeneratedColumn<String>(
+    'op',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _beforeMeta = const VerificationMeta('before');
+  @override
+  late final GeneratedColumn<String> before = GeneratedColumn<String>(
+    'before',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _afterMeta = const VerificationMeta('after');
+  @override
+  late final GeneratedColumn<String> after = GeneratedColumn<String>(
+    'after',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _actorKindMeta = const VerificationMeta(
+    'actorKind',
+  );
+  @override
+  late final GeneratedColumn<String> actorKind = GeneratedColumn<String>(
+    'actor_kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actorIdMeta = const VerificationMeta(
+    'actorId',
+  );
+  @override
+  late final GeneratedColumn<String> actorId = GeneratedColumn<String>(
+    'actor_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    logId,
+    targetId,
+    targetKind,
+    op,
+    before,
+    after,
+    actorKind,
+    actorId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_memory_log';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AiMemoryLogRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('log_id')) {
+      context.handle(
+        _logIdMeta,
+        logId.isAcceptableOrUnknown(data['log_id']!, _logIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_logIdMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(
+        _targetIdMeta,
+        targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('target_kind')) {
+      context.handle(
+        _targetKindMeta,
+        targetKind.isAcceptableOrUnknown(data['target_kind']!, _targetKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetKindMeta);
+    }
+    if (data.containsKey('op')) {
+      context.handle(_opMeta, op.isAcceptableOrUnknown(data['op']!, _opMeta));
+    } else if (isInserting) {
+      context.missing(_opMeta);
+    }
+    if (data.containsKey('before')) {
+      context.handle(
+        _beforeMeta,
+        before.isAcceptableOrUnknown(data['before']!, _beforeMeta),
+      );
+    }
+    if (data.containsKey('after')) {
+      context.handle(
+        _afterMeta,
+        after.isAcceptableOrUnknown(data['after']!, _afterMeta),
+      );
+    }
+    if (data.containsKey('actor_kind')) {
+      context.handle(
+        _actorKindMeta,
+        actorKind.isAcceptableOrUnknown(data['actor_kind']!, _actorKindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actorKindMeta);
+    }
+    if (data.containsKey('actor_id')) {
+      context.handle(
+        _actorIdMeta,
+        actorId.isAcceptableOrUnknown(data['actor_id']!, _actorIdMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiMemoryLogRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiMemoryLogRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      logId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}log_id'],
+      )!,
+      targetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_id'],
+      )!,
+      targetKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_kind'],
+      )!,
+      op: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}op'],
+      )!,
+      before: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}before'],
+      ),
+      after: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}after'],
+      ),
+      actorKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor_kind'],
+      )!,
+      actorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actor_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AiMemoryLogsTable createAlias(String alias) {
+    return $AiMemoryLogsTable(attachedDatabase, alias);
+  }
+}
+
+class AiMemoryLogRow extends DataClass implements Insertable<AiMemoryLogRow> {
+  final int id;
+  final String logId;
+  final String targetId;
+
+  /// `memory` / `entity`。
+  final String targetKind;
+
+  /// `add` / `update` / `supersede` / `suspend` / `resume` / `confirm` /
+  /// `reject` / `archive` / `delete` / `restore` / `purge`。
+  final String op;
+
+  /// 变更前 JSON 快照（purge 时抹掉正文）。
+  final String? before;
+
+  /// 变更后 JSON 快照（purge 时抹掉正文）。
+  final String? after;
+
+  /// `user` / `agent` / `consolidation` / `system`。
+  final String actorKind;
+
+  /// 对应 messageId / runId / 空串。
+  final String actorId;
+  final DateTime createdAt;
+  const AiMemoryLogRow({
+    required this.id,
+    required this.logId,
+    required this.targetId,
+    required this.targetKind,
+    required this.op,
+    this.before,
+    this.after,
+    required this.actorKind,
+    required this.actorId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['log_id'] = Variable<String>(logId);
+    map['target_id'] = Variable<String>(targetId);
+    map['target_kind'] = Variable<String>(targetKind);
+    map['op'] = Variable<String>(op);
+    if (!nullToAbsent || before != null) {
+      map['before'] = Variable<String>(before);
+    }
+    if (!nullToAbsent || after != null) {
+      map['after'] = Variable<String>(after);
+    }
+    map['actor_kind'] = Variable<String>(actorKind);
+    map['actor_id'] = Variable<String>(actorId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AiMemoryLogsCompanion toCompanion(bool nullToAbsent) {
+    return AiMemoryLogsCompanion(
+      id: Value(id),
+      logId: Value(logId),
+      targetId: Value(targetId),
+      targetKind: Value(targetKind),
+      op: Value(op),
+      before: before == null && nullToAbsent
+          ? const Value.absent()
+          : Value(before),
+      after: after == null && nullToAbsent
+          ? const Value.absent()
+          : Value(after),
+      actorKind: Value(actorKind),
+      actorId: Value(actorId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AiMemoryLogRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiMemoryLogRow(
+      id: serializer.fromJson<int>(json['id']),
+      logId: serializer.fromJson<String>(json['logId']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      targetKind: serializer.fromJson<String>(json['targetKind']),
+      op: serializer.fromJson<String>(json['op']),
+      before: serializer.fromJson<String?>(json['before']),
+      after: serializer.fromJson<String?>(json['after']),
+      actorKind: serializer.fromJson<String>(json['actorKind']),
+      actorId: serializer.fromJson<String>(json['actorId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'logId': serializer.toJson<String>(logId),
+      'targetId': serializer.toJson<String>(targetId),
+      'targetKind': serializer.toJson<String>(targetKind),
+      'op': serializer.toJson<String>(op),
+      'before': serializer.toJson<String?>(before),
+      'after': serializer.toJson<String?>(after),
+      'actorKind': serializer.toJson<String>(actorKind),
+      'actorId': serializer.toJson<String>(actorId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AiMemoryLogRow copyWith({
+    int? id,
+    String? logId,
+    String? targetId,
+    String? targetKind,
+    String? op,
+    Value<String?> before = const Value.absent(),
+    Value<String?> after = const Value.absent(),
+    String? actorKind,
+    String? actorId,
+    DateTime? createdAt,
+  }) => AiMemoryLogRow(
+    id: id ?? this.id,
+    logId: logId ?? this.logId,
+    targetId: targetId ?? this.targetId,
+    targetKind: targetKind ?? this.targetKind,
+    op: op ?? this.op,
+    before: before.present ? before.value : this.before,
+    after: after.present ? after.value : this.after,
+    actorKind: actorKind ?? this.actorKind,
+    actorId: actorId ?? this.actorId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AiMemoryLogRow copyWithCompanion(AiMemoryLogsCompanion data) {
+    return AiMemoryLogRow(
+      id: data.id.present ? data.id.value : this.id,
+      logId: data.logId.present ? data.logId.value : this.logId,
+      targetId: data.targetId.present ? data.targetId.value : this.targetId,
+      targetKind: data.targetKind.present
+          ? data.targetKind.value
+          : this.targetKind,
+      op: data.op.present ? data.op.value : this.op,
+      before: data.before.present ? data.before.value : this.before,
+      after: data.after.present ? data.after.value : this.after,
+      actorKind: data.actorKind.present ? data.actorKind.value : this.actorKind,
+      actorId: data.actorId.present ? data.actorId.value : this.actorId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryLogRow(')
+          ..write('id: $id, ')
+          ..write('logId: $logId, ')
+          ..write('targetId: $targetId, ')
+          ..write('targetKind: $targetKind, ')
+          ..write('op: $op, ')
+          ..write('before: $before, ')
+          ..write('after: $after, ')
+          ..write('actorKind: $actorKind, ')
+          ..write('actorId: $actorId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    logId,
+    targetId,
+    targetKind,
+    op,
+    before,
+    after,
+    actorKind,
+    actorId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiMemoryLogRow &&
+          other.id == this.id &&
+          other.logId == this.logId &&
+          other.targetId == this.targetId &&
+          other.targetKind == this.targetKind &&
+          other.op == this.op &&
+          other.before == this.before &&
+          other.after == this.after &&
+          other.actorKind == this.actorKind &&
+          other.actorId == this.actorId &&
+          other.createdAt == this.createdAt);
+}
+
+class AiMemoryLogsCompanion extends UpdateCompanion<AiMemoryLogRow> {
+  final Value<int> id;
+  final Value<String> logId;
+  final Value<String> targetId;
+  final Value<String> targetKind;
+  final Value<String> op;
+  final Value<String?> before;
+  final Value<String?> after;
+  final Value<String> actorKind;
+  final Value<String> actorId;
+  final Value<DateTime> createdAt;
+  const AiMemoryLogsCompanion({
+    this.id = const Value.absent(),
+    this.logId = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.targetKind = const Value.absent(),
+    this.op = const Value.absent(),
+    this.before = const Value.absent(),
+    this.after = const Value.absent(),
+    this.actorKind = const Value.absent(),
+    this.actorId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  AiMemoryLogsCompanion.insert({
+    this.id = const Value.absent(),
+    required String logId,
+    required String targetId,
+    required String targetKind,
+    required String op,
+    this.before = const Value.absent(),
+    this.after = const Value.absent(),
+    required String actorKind,
+    this.actorId = const Value.absent(),
+    required DateTime createdAt,
+  }) : logId = Value(logId),
+       targetId = Value(targetId),
+       targetKind = Value(targetKind),
+       op = Value(op),
+       actorKind = Value(actorKind),
+       createdAt = Value(createdAt);
+  static Insertable<AiMemoryLogRow> custom({
+    Expression<int>? id,
+    Expression<String>? logId,
+    Expression<String>? targetId,
+    Expression<String>? targetKind,
+    Expression<String>? op,
+    Expression<String>? before,
+    Expression<String>? after,
+    Expression<String>? actorKind,
+    Expression<String>? actorId,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (logId != null) 'log_id': logId,
+      if (targetId != null) 'target_id': targetId,
+      if (targetKind != null) 'target_kind': targetKind,
+      if (op != null) 'op': op,
+      if (before != null) 'before': before,
+      if (after != null) 'after': after,
+      if (actorKind != null) 'actor_kind': actorKind,
+      if (actorId != null) 'actor_id': actorId,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  AiMemoryLogsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? logId,
+    Value<String>? targetId,
+    Value<String>? targetKind,
+    Value<String>? op,
+    Value<String?>? before,
+    Value<String?>? after,
+    Value<String>? actorKind,
+    Value<String>? actorId,
+    Value<DateTime>? createdAt,
+  }) {
+    return AiMemoryLogsCompanion(
+      id: id ?? this.id,
+      logId: logId ?? this.logId,
+      targetId: targetId ?? this.targetId,
+      targetKind: targetKind ?? this.targetKind,
+      op: op ?? this.op,
+      before: before ?? this.before,
+      after: after ?? this.after,
+      actorKind: actorKind ?? this.actorKind,
+      actorId: actorId ?? this.actorId,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (logId.present) {
+      map['log_id'] = Variable<String>(logId.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (targetKind.present) {
+      map['target_kind'] = Variable<String>(targetKind.value);
+    }
+    if (op.present) {
+      map['op'] = Variable<String>(op.value);
+    }
+    if (before.present) {
+      map['before'] = Variable<String>(before.value);
+    }
+    if (after.present) {
+      map['after'] = Variable<String>(after.value);
+    }
+    if (actorKind.present) {
+      map['actor_kind'] = Variable<String>(actorKind.value);
+    }
+    if (actorId.present) {
+      map['actor_id'] = Variable<String>(actorId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('logId: $logId, ')
+          ..write('targetId: $targetId, ')
+          ..write('targetKind: $targetKind, ')
+          ..write('op: $op, ')
+          ..write('before: $before, ')
+          ..write('after: $after, ')
+          ..write('actorKind: $actorKind, ')
+          ..write('actorId: $actorId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AiMemoryRunsTable extends AiMemoryRuns
+    with TableInfo<$AiMemoryRunsTable, AiMemoryRunRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AiMemoryRunsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _runIdMeta = const VerificationMeta('runId');
+  @override
+  late final GeneratedColumn<String> runId = GeneratedColumn<String>(
+    'run_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _diaryWatermarkFromMeta =
+      const VerificationMeta('diaryWatermarkFrom');
+  @override
+  late final GeneratedColumn<DateTime> diaryWatermarkFrom =
+      GeneratedColumn<DateTime>(
+        'diary_watermark_from',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _diaryWatermarkToMeta = const VerificationMeta(
+    'diaryWatermarkTo',
+  );
+  @override
+  late final GeneratedColumn<DateTime> diaryWatermarkTo =
+      GeneratedColumn<DateTime>(
+        'diary_watermark_to',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _messageWatermarkToMeta =
+      const VerificationMeta('messageWatermarkTo');
+  @override
+  late final GeneratedColumn<DateTime> messageWatermarkTo =
+      GeneratedColumn<DateTime>(
+        'message_watermark_to',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _providerNameMeta = const VerificationMeta(
+    'providerName',
+  );
+  @override
+  late final GeneratedColumn<String> providerName = GeneratedColumn<String>(
+    'provider_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statsMeta = const VerificationMeta('stats');
+  @override
+  late final GeneratedColumn<String> stats = GeneratedColumn<String>(
+    'stats',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('done'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    runId,
+    diaryWatermarkFrom,
+    diaryWatermarkTo,
+    messageWatermarkTo,
+    providerName,
+    model,
+    stats,
+    status,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'ai_memory_runs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AiMemoryRunRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('run_id')) {
+      context.handle(
+        _runIdMeta,
+        runId.isAcceptableOrUnknown(data['run_id']!, _runIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_runIdMeta);
+    }
+    if (data.containsKey('diary_watermark_from')) {
+      context.handle(
+        _diaryWatermarkFromMeta,
+        diaryWatermarkFrom.isAcceptableOrUnknown(
+          data['diary_watermark_from']!,
+          _diaryWatermarkFromMeta,
+        ),
+      );
+    }
+    if (data.containsKey('diary_watermark_to')) {
+      context.handle(
+        _diaryWatermarkToMeta,
+        diaryWatermarkTo.isAcceptableOrUnknown(
+          data['diary_watermark_to']!,
+          _diaryWatermarkToMeta,
+        ),
+      );
+    }
+    if (data.containsKey('message_watermark_to')) {
+      context.handle(
+        _messageWatermarkToMeta,
+        messageWatermarkTo.isAcceptableOrUnknown(
+          data['message_watermark_to']!,
+          _messageWatermarkToMeta,
+        ),
+      );
+    }
+    if (data.containsKey('provider_name')) {
+      context.handle(
+        _providerNameMeta,
+        providerName.isAcceptableOrUnknown(
+          data['provider_name']!,
+          _providerNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    if (data.containsKey('stats')) {
+      context.handle(
+        _statsMeta,
+        stats.isAcceptableOrUnknown(data['stats']!, _statsMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AiMemoryRunRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AiMemoryRunRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      runId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}run_id'],
+      )!,
+      diaryWatermarkFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}diary_watermark_from'],
+      ),
+      diaryWatermarkTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}diary_watermark_to'],
+      ),
+      messageWatermarkTo: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}message_watermark_to'],
+      ),
+      providerName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_name'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      )!,
+      stats: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stats'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AiMemoryRunsTable createAlias(String alias) {
+    return $AiMemoryRunsTable(attachedDatabase, alias);
+  }
+}
+
+class AiMemoryRunRow extends DataClass implements Insertable<AiMemoryRunRow> {
+  final int id;
+  final String runId;
+  final DateTime? diaryWatermarkFrom;
+  final DateTime? diaryWatermarkTo;
+  final DateTime? messageWatermarkTo;
+  final String providerName;
+  final String model;
+
+  /// 统计与结果摘要 JSON。
+  final String stats;
+
+  /// `done` / `stopped` / `error`。
+  final String status;
+  final DateTime createdAt;
+  const AiMemoryRunRow({
+    required this.id,
+    required this.runId,
+    this.diaryWatermarkFrom,
+    this.diaryWatermarkTo,
+    this.messageWatermarkTo,
+    required this.providerName,
+    required this.model,
+    required this.stats,
+    required this.status,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['run_id'] = Variable<String>(runId);
+    if (!nullToAbsent || diaryWatermarkFrom != null) {
+      map['diary_watermark_from'] = Variable<DateTime>(diaryWatermarkFrom);
+    }
+    if (!nullToAbsent || diaryWatermarkTo != null) {
+      map['diary_watermark_to'] = Variable<DateTime>(diaryWatermarkTo);
+    }
+    if (!nullToAbsent || messageWatermarkTo != null) {
+      map['message_watermark_to'] = Variable<DateTime>(messageWatermarkTo);
+    }
+    map['provider_name'] = Variable<String>(providerName);
+    map['model'] = Variable<String>(model);
+    map['stats'] = Variable<String>(stats);
+    map['status'] = Variable<String>(status);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  AiMemoryRunsCompanion toCompanion(bool nullToAbsent) {
+    return AiMemoryRunsCompanion(
+      id: Value(id),
+      runId: Value(runId),
+      diaryWatermarkFrom: diaryWatermarkFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(diaryWatermarkFrom),
+      diaryWatermarkTo: diaryWatermarkTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(diaryWatermarkTo),
+      messageWatermarkTo: messageWatermarkTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(messageWatermarkTo),
+      providerName: Value(providerName),
+      model: Value(model),
+      stats: Value(stats),
+      status: Value(status),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory AiMemoryRunRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AiMemoryRunRow(
+      id: serializer.fromJson<int>(json['id']),
+      runId: serializer.fromJson<String>(json['runId']),
+      diaryWatermarkFrom: serializer.fromJson<DateTime?>(
+        json['diaryWatermarkFrom'],
+      ),
+      diaryWatermarkTo: serializer.fromJson<DateTime?>(
+        json['diaryWatermarkTo'],
+      ),
+      messageWatermarkTo: serializer.fromJson<DateTime?>(
+        json['messageWatermarkTo'],
+      ),
+      providerName: serializer.fromJson<String>(json['providerName']),
+      model: serializer.fromJson<String>(json['model']),
+      stats: serializer.fromJson<String>(json['stats']),
+      status: serializer.fromJson<String>(json['status']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'runId': serializer.toJson<String>(runId),
+      'diaryWatermarkFrom': serializer.toJson<DateTime?>(diaryWatermarkFrom),
+      'diaryWatermarkTo': serializer.toJson<DateTime?>(diaryWatermarkTo),
+      'messageWatermarkTo': serializer.toJson<DateTime?>(messageWatermarkTo),
+      'providerName': serializer.toJson<String>(providerName),
+      'model': serializer.toJson<String>(model),
+      'stats': serializer.toJson<String>(stats),
+      'status': serializer.toJson<String>(status),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  AiMemoryRunRow copyWith({
+    int? id,
+    String? runId,
+    Value<DateTime?> diaryWatermarkFrom = const Value.absent(),
+    Value<DateTime?> diaryWatermarkTo = const Value.absent(),
+    Value<DateTime?> messageWatermarkTo = const Value.absent(),
+    String? providerName,
+    String? model,
+    String? stats,
+    String? status,
+    DateTime? createdAt,
+  }) => AiMemoryRunRow(
+    id: id ?? this.id,
+    runId: runId ?? this.runId,
+    diaryWatermarkFrom: diaryWatermarkFrom.present
+        ? diaryWatermarkFrom.value
+        : this.diaryWatermarkFrom,
+    diaryWatermarkTo: diaryWatermarkTo.present
+        ? diaryWatermarkTo.value
+        : this.diaryWatermarkTo,
+    messageWatermarkTo: messageWatermarkTo.present
+        ? messageWatermarkTo.value
+        : this.messageWatermarkTo,
+    providerName: providerName ?? this.providerName,
+    model: model ?? this.model,
+    stats: stats ?? this.stats,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  AiMemoryRunRow copyWithCompanion(AiMemoryRunsCompanion data) {
+    return AiMemoryRunRow(
+      id: data.id.present ? data.id.value : this.id,
+      runId: data.runId.present ? data.runId.value : this.runId,
+      diaryWatermarkFrom: data.diaryWatermarkFrom.present
+          ? data.diaryWatermarkFrom.value
+          : this.diaryWatermarkFrom,
+      diaryWatermarkTo: data.diaryWatermarkTo.present
+          ? data.diaryWatermarkTo.value
+          : this.diaryWatermarkTo,
+      messageWatermarkTo: data.messageWatermarkTo.present
+          ? data.messageWatermarkTo.value
+          : this.messageWatermarkTo,
+      providerName: data.providerName.present
+          ? data.providerName.value
+          : this.providerName,
+      model: data.model.present ? data.model.value : this.model,
+      stats: data.stats.present ? data.stats.value : this.stats,
+      status: data.status.present ? data.status.value : this.status,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryRunRow(')
+          ..write('id: $id, ')
+          ..write('runId: $runId, ')
+          ..write('diaryWatermarkFrom: $diaryWatermarkFrom, ')
+          ..write('diaryWatermarkTo: $diaryWatermarkTo, ')
+          ..write('messageWatermarkTo: $messageWatermarkTo, ')
+          ..write('providerName: $providerName, ')
+          ..write('model: $model, ')
+          ..write('stats: $stats, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    runId,
+    diaryWatermarkFrom,
+    diaryWatermarkTo,
+    messageWatermarkTo,
+    providerName,
+    model,
+    stats,
+    status,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AiMemoryRunRow &&
+          other.id == this.id &&
+          other.runId == this.runId &&
+          other.diaryWatermarkFrom == this.diaryWatermarkFrom &&
+          other.diaryWatermarkTo == this.diaryWatermarkTo &&
+          other.messageWatermarkTo == this.messageWatermarkTo &&
+          other.providerName == this.providerName &&
+          other.model == this.model &&
+          other.stats == this.stats &&
+          other.status == this.status &&
+          other.createdAt == this.createdAt);
+}
+
+class AiMemoryRunsCompanion extends UpdateCompanion<AiMemoryRunRow> {
+  final Value<int> id;
+  final Value<String> runId;
+  final Value<DateTime?> diaryWatermarkFrom;
+  final Value<DateTime?> diaryWatermarkTo;
+  final Value<DateTime?> messageWatermarkTo;
+  final Value<String> providerName;
+  final Value<String> model;
+  final Value<String> stats;
+  final Value<String> status;
+  final Value<DateTime> createdAt;
+  const AiMemoryRunsCompanion({
+    this.id = const Value.absent(),
+    this.runId = const Value.absent(),
+    this.diaryWatermarkFrom = const Value.absent(),
+    this.diaryWatermarkTo = const Value.absent(),
+    this.messageWatermarkTo = const Value.absent(),
+    this.providerName = const Value.absent(),
+    this.model = const Value.absent(),
+    this.stats = const Value.absent(),
+    this.status = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  AiMemoryRunsCompanion.insert({
+    this.id = const Value.absent(),
+    required String runId,
+    this.diaryWatermarkFrom = const Value.absent(),
+    this.diaryWatermarkTo = const Value.absent(),
+    this.messageWatermarkTo = const Value.absent(),
+    this.providerName = const Value.absent(),
+    this.model = const Value.absent(),
+    this.stats = const Value.absent(),
+    this.status = const Value.absent(),
+    required DateTime createdAt,
+  }) : runId = Value(runId),
+       createdAt = Value(createdAt);
+  static Insertable<AiMemoryRunRow> custom({
+    Expression<int>? id,
+    Expression<String>? runId,
+    Expression<DateTime>? diaryWatermarkFrom,
+    Expression<DateTime>? diaryWatermarkTo,
+    Expression<DateTime>? messageWatermarkTo,
+    Expression<String>? providerName,
+    Expression<String>? model,
+    Expression<String>? stats,
+    Expression<String>? status,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (runId != null) 'run_id': runId,
+      if (diaryWatermarkFrom != null)
+        'diary_watermark_from': diaryWatermarkFrom,
+      if (diaryWatermarkTo != null) 'diary_watermark_to': diaryWatermarkTo,
+      if (messageWatermarkTo != null)
+        'message_watermark_to': messageWatermarkTo,
+      if (providerName != null) 'provider_name': providerName,
+      if (model != null) 'model': model,
+      if (stats != null) 'stats': stats,
+      if (status != null) 'status': status,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  AiMemoryRunsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? runId,
+    Value<DateTime?>? diaryWatermarkFrom,
+    Value<DateTime?>? diaryWatermarkTo,
+    Value<DateTime?>? messageWatermarkTo,
+    Value<String>? providerName,
+    Value<String>? model,
+    Value<String>? stats,
+    Value<String>? status,
+    Value<DateTime>? createdAt,
+  }) {
+    return AiMemoryRunsCompanion(
+      id: id ?? this.id,
+      runId: runId ?? this.runId,
+      diaryWatermarkFrom: diaryWatermarkFrom ?? this.diaryWatermarkFrom,
+      diaryWatermarkTo: diaryWatermarkTo ?? this.diaryWatermarkTo,
+      messageWatermarkTo: messageWatermarkTo ?? this.messageWatermarkTo,
+      providerName: providerName ?? this.providerName,
+      model: model ?? this.model,
+      stats: stats ?? this.stats,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (runId.present) {
+      map['run_id'] = Variable<String>(runId.value);
+    }
+    if (diaryWatermarkFrom.present) {
+      map['diary_watermark_from'] = Variable<DateTime>(
+        diaryWatermarkFrom.value,
+      );
+    }
+    if (diaryWatermarkTo.present) {
+      map['diary_watermark_to'] = Variable<DateTime>(diaryWatermarkTo.value);
+    }
+    if (messageWatermarkTo.present) {
+      map['message_watermark_to'] = Variable<DateTime>(
+        messageWatermarkTo.value,
+      );
+    }
+    if (providerName.present) {
+      map['provider_name'] = Variable<String>(providerName.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (stats.present) {
+      map['stats'] = Variable<String>(stats.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AiMemoryRunsCompanion(')
+          ..write('id: $id, ')
+          ..write('runId: $runId, ')
+          ..write('diaryWatermarkFrom: $diaryWatermarkFrom, ')
+          ..write('diaryWatermarkTo: $diaryWatermarkTo, ')
+          ..write('messageWatermarkTo: $messageWatermarkTo, ')
+          ..write('providerName: $providerName, ')
+          ..write('model: $model, ')
+          ..write('stats: $stats, ')
+          ..write('status: $status, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TodoListsTable extends TodoLists
     with TableInfo<$TodoListsTable, TodoListRow> {
   @override
@@ -9066,6 +12917,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $AiMessagesTable aiMessages = $AiMessagesTable(this);
   late final $AiResultsTable aiResults = $AiResultsTable(this);
+  late final $AiMemoriesTable aiMemories = $AiMemoriesTable(this);
+  late final $AiMemorySourcesTable aiMemorySources = $AiMemorySourcesTable(
+    this,
+  );
+  late final $AiMemoryEntitiesTable aiMemoryEntities = $AiMemoryEntitiesTable(
+    this,
+  );
+  late final $AiMemoryLogsTable aiMemoryLogs = $AiMemoryLogsTable(this);
+  late final $AiMemoryRunsTable aiMemoryRuns = $AiMemoryRunsTable(this);
   late final $TodoListsTable todoLists = $TodoListsTable(this);
   late final $TodosTable todos = $TodosTable(this);
   late final $TodoFocusSessionsTable todoFocusSessions =
@@ -9118,6 +12978,54 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_ai_results_kind',
     'CREATE INDEX idx_ai_results_kind ON ai_results (kind, created_at)',
   );
+  late final Index idxAiMemoriesStatusKind = Index(
+    'idx_ai_memories_status_kind',
+    'CREATE INDEX idx_ai_memories_status_kind ON ai_memories (status, kind)',
+  );
+  late final Index idxAiMemoriesEntity = Index(
+    'idx_ai_memories_entity',
+    'CREATE INDEX idx_ai_memories_entity ON ai_memories (entity_id)',
+  );
+  late final Index idxAiMemoriesUpdated = Index(
+    'idx_ai_memories_updated',
+    'CREATE INDEX idx_ai_memories_updated ON ai_memories (updated_at)',
+  );
+  late final Index idxAiMemoriesDeleted = Index(
+    'idx_ai_memories_deleted',
+    'CREATE INDEX idx_ai_memories_deleted ON ai_memories (deleted_at)',
+  );
+  late final Index idxAiMemorySourcesSource = Index(
+    'idx_ai_memory_sources_source',
+    'CREATE INDEX idx_ai_memory_sources_source ON ai_memory_sources (source_kind, source_id)',
+  );
+  late final Index idxAiMemoryEntitiesStatusKind = Index(
+    'idx_ai_memory_entities_status_kind',
+    'CREATE INDEX idx_ai_memory_entities_status_kind ON ai_memory_entities (status, kind)',
+  );
+  late final Index idxAiMemoryEntitiesUpdated = Index(
+    'idx_ai_memory_entities_updated',
+    'CREATE INDEX idx_ai_memory_entities_updated ON ai_memory_entities (updated_at)',
+  );
+  late final Index idxAiMemoryEntitiesDeleted = Index(
+    'idx_ai_memory_entities_deleted',
+    'CREATE INDEX idx_ai_memory_entities_deleted ON ai_memory_entities (deleted_at)',
+  );
+  late final Index idxAiMemoryLogTarget = Index(
+    'idx_ai_memory_log_target',
+    'CREATE INDEX idx_ai_memory_log_target ON ai_memory_log (target_id, created_at)',
+  );
+  late final Index idxAiMemoryLogActor = Index(
+    'idx_ai_memory_log_actor',
+    'CREATE INDEX idx_ai_memory_log_actor ON ai_memory_log (actor_kind, actor_id)',
+  );
+  late final Index idxAiMemoryLogCreated = Index(
+    'idx_ai_memory_log_created',
+    'CREATE INDEX idx_ai_memory_log_created ON ai_memory_log (created_at)',
+  );
+  late final Index idxAiMemoryRunsCreated = Index(
+    'idx_ai_memory_runs_created',
+    'CREATE INDEX idx_ai_memory_runs_created ON ai_memory_runs (created_at)',
+  );
   late final Index idxTodosCompletedDue = Index(
     'idx_todos_completed_due',
     'CREATE INDEX idx_todos_completed_due ON todos (completed_at, due_date)',
@@ -9152,6 +13060,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     aiConversations,
     aiMessages,
     aiResults,
+    aiMemories,
+    aiMemorySources,
+    aiMemoryEntities,
+    aiMemoryLogs,
+    aiMemoryRuns,
     todoLists,
     todos,
     todoFocusSessions,
@@ -9167,6 +13080,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxAiMessagesConversation,
     idxAiResultsDiary,
     idxAiResultsKind,
+    idxAiMemoriesStatusKind,
+    idxAiMemoriesEntity,
+    idxAiMemoriesUpdated,
+    idxAiMemoriesDeleted,
+    idxAiMemorySourcesSource,
+    idxAiMemoryEntitiesStatusKind,
+    idxAiMemoryEntitiesUpdated,
+    idxAiMemoryEntitiesDeleted,
+    idxAiMemoryLogTarget,
+    idxAiMemoryLogActor,
+    idxAiMemoryLogCreated,
+    idxAiMemoryRunsCreated,
     idxTodosCompletedDue,
     idxTodosList,
     idxTodoFocusTodo,
@@ -13133,6 +17058,1850 @@ typedef $$AiResultsTableProcessedTableManager =
       AiResultRow,
       PrefetchHooks Function()
     >;
+typedef $$AiMemoriesTableCreateCompanionBuilder =
+    AiMemoriesCompanion Function({
+      Value<int> id,
+      required String memoryId,
+      required String kind,
+      Value<String?> entityId,
+      required String content,
+      Value<String> attrs,
+      required String origin,
+      required int authority,
+      Value<double?> confidence,
+      Value<int> importance,
+      Value<String> status,
+      Value<DateTime?> validFrom,
+      Value<DateTime?> validTo,
+      required DateTime observedAt,
+      Value<String?> supersededBy,
+      Value<bool> pinned,
+      Value<bool> sensitive,
+      Value<int> useCount,
+      Value<DateTime?> lastUsedAt,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> version,
+    });
+typedef $$AiMemoriesTableUpdateCompanionBuilder =
+    AiMemoriesCompanion Function({
+      Value<int> id,
+      Value<String> memoryId,
+      Value<String> kind,
+      Value<String?> entityId,
+      Value<String> content,
+      Value<String> attrs,
+      Value<String> origin,
+      Value<int> authority,
+      Value<double?> confidence,
+      Value<int> importance,
+      Value<String> status,
+      Value<DateTime?> validFrom,
+      Value<DateTime?> validTo,
+      Value<DateTime> observedAt,
+      Value<String?> supersededBy,
+      Value<bool> pinned,
+      Value<bool> sensitive,
+      Value<int> useCount,
+      Value<DateTime?> lastUsedAt,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> version,
+    });
+
+class $$AiMemoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $AiMemoriesTable> {
+  $$AiMemoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memoryId => $composableBuilder(
+    column: $table.memoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attrs => $composableBuilder(
+    column: $table.attrs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get authority => $composableBuilder(
+    column: $table.authority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get validFrom => $composableBuilder(
+    column: $table.validFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get validTo => $composableBuilder(
+    column: $table.validTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get observedAt => $composableBuilder(
+    column: $table.observedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get supersededBy => $composableBuilder(
+    column: $table.supersededBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get sensitive => $composableBuilder(
+    column: $table.sensitive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get useCount => $composableBuilder(
+    column: $table.useCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AiMemoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AiMemoriesTable> {
+  $$AiMemoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memoryId => $composableBuilder(
+    column: $table.memoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attrs => $composableBuilder(
+    column: $table.attrs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get authority => $composableBuilder(
+    column: $table.authority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get validFrom => $composableBuilder(
+    column: $table.validFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get validTo => $composableBuilder(
+    column: $table.validTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get observedAt => $composableBuilder(
+    column: $table.observedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get supersededBy => $composableBuilder(
+    column: $table.supersededBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get sensitive => $composableBuilder(
+    column: $table.sensitive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get useCount => $composableBuilder(
+    column: $table.useCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AiMemoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AiMemoriesTable> {
+  $$AiMemoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get memoryId =>
+      $composableBuilder(column: $table.memoryId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get attrs =>
+      $composableBuilder(column: $table.attrs, builder: (column) => column);
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<int> get authority =>
+      $composableBuilder(column: $table.authority, builder: (column) => column);
+
+  GeneratedColumn<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get validFrom =>
+      $composableBuilder(column: $table.validFrom, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get validTo =>
+      $composableBuilder(column: $table.validTo, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get observedAt => $composableBuilder(
+    column: $table.observedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get supersededBy => $composableBuilder(
+    column: $table.supersededBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
+
+  GeneratedColumn<bool> get sensitive =>
+      $composableBuilder(column: $table.sensitive, builder: (column) => column);
+
+  GeneratedColumn<int> get useCount =>
+      $composableBuilder(column: $table.useCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+}
+
+class $$AiMemoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AiMemoriesTable,
+          AiMemoryRow,
+          $$AiMemoriesTableFilterComposer,
+          $$AiMemoriesTableOrderingComposer,
+          $$AiMemoriesTableAnnotationComposer,
+          $$AiMemoriesTableCreateCompanionBuilder,
+          $$AiMemoriesTableUpdateCompanionBuilder,
+          (
+            AiMemoryRow,
+            BaseReferences<_$AppDatabase, $AiMemoriesTable, AiMemoryRow>,
+          ),
+          AiMemoryRow,
+          PrefetchHooks Function()
+        > {
+  $$AiMemoriesTableTableManager(_$AppDatabase db, $AiMemoriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiMemoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiMemoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiMemoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> memoryId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> entityId = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> attrs = const Value.absent(),
+                Value<String> origin = const Value.absent(),
+                Value<int> authority = const Value.absent(),
+                Value<double?> confidence = const Value.absent(),
+                Value<int> importance = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime?> validFrom = const Value.absent(),
+                Value<DateTime?> validTo = const Value.absent(),
+                Value<DateTime> observedAt = const Value.absent(),
+                Value<String?> supersededBy = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<bool> sensitive = const Value.absent(),
+                Value<int> useCount = const Value.absent(),
+                Value<DateTime?> lastUsedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+              }) => AiMemoriesCompanion(
+                id: id,
+                memoryId: memoryId,
+                kind: kind,
+                entityId: entityId,
+                content: content,
+                attrs: attrs,
+                origin: origin,
+                authority: authority,
+                confidence: confidence,
+                importance: importance,
+                status: status,
+                validFrom: validFrom,
+                validTo: validTo,
+                observedAt: observedAt,
+                supersededBy: supersededBy,
+                pinned: pinned,
+                sensitive: sensitive,
+                useCount: useCount,
+                lastUsedAt: lastUsedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String memoryId,
+                required String kind,
+                Value<String?> entityId = const Value.absent(),
+                required String content,
+                Value<String> attrs = const Value.absent(),
+                required String origin,
+                required int authority,
+                Value<double?> confidence = const Value.absent(),
+                Value<int> importance = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime?> validFrom = const Value.absent(),
+                Value<DateTime?> validTo = const Value.absent(),
+                required DateTime observedAt,
+                Value<String?> supersededBy = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<bool> sensitive = const Value.absent(),
+                Value<int> useCount = const Value.absent(),
+                Value<DateTime?> lastUsedAt = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+              }) => AiMemoriesCompanion.insert(
+                id: id,
+                memoryId: memoryId,
+                kind: kind,
+                entityId: entityId,
+                content: content,
+                attrs: attrs,
+                origin: origin,
+                authority: authority,
+                confidence: confidence,
+                importance: importance,
+                status: status,
+                validFrom: validFrom,
+                validTo: validTo,
+                observedAt: observedAt,
+                supersededBy: supersededBy,
+                pinned: pinned,
+                sensitive: sensitive,
+                useCount: useCount,
+                lastUsedAt: lastUsedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AiMemoriesTable, AiMemoryRow>(table),
+                  BaseReferences<_$AppDatabase, $AiMemoriesTable, AiMemoryRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiMemoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AiMemoriesTable,
+      AiMemoryRow,
+      $$AiMemoriesTableFilterComposer,
+      $$AiMemoriesTableOrderingComposer,
+      $$AiMemoriesTableAnnotationComposer,
+      $$AiMemoriesTableCreateCompanionBuilder,
+      $$AiMemoriesTableUpdateCompanionBuilder,
+      (
+        AiMemoryRow,
+        BaseReferences<_$AppDatabase, $AiMemoriesTable, AiMemoryRow>,
+      ),
+      AiMemoryRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AiMemorySourcesTableCreateCompanionBuilder =
+    AiMemorySourcesCompanion Function({
+      required String memoryId,
+      required String sourceKind,
+      required String sourceId,
+      Value<String?> quote,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$AiMemorySourcesTableUpdateCompanionBuilder =
+    AiMemorySourcesCompanion Function({
+      Value<String> memoryId,
+      Value<String> sourceKind,
+      Value<String> sourceId,
+      Value<String?> quote,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$AiMemorySourcesTableFilterComposer
+    extends Composer<_$AppDatabase, $AiMemorySourcesTable> {
+  $$AiMemorySourcesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get memoryId => $composableBuilder(
+    column: $table.memoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get quote => $composableBuilder(
+    column: $table.quote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AiMemorySourcesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AiMemorySourcesTable> {
+  $$AiMemorySourcesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get memoryId => $composableBuilder(
+    column: $table.memoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get quote => $composableBuilder(
+    column: $table.quote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AiMemorySourcesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AiMemorySourcesTable> {
+  $$AiMemorySourcesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get memoryId =>
+      $composableBuilder(column: $table.memoryId, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceKind => $composableBuilder(
+    column: $table.sourceKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get quote =>
+      $composableBuilder(column: $table.quote, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AiMemorySourcesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AiMemorySourcesTable,
+          AiMemorySourceRow,
+          $$AiMemorySourcesTableFilterComposer,
+          $$AiMemorySourcesTableOrderingComposer,
+          $$AiMemorySourcesTableAnnotationComposer,
+          $$AiMemorySourcesTableCreateCompanionBuilder,
+          $$AiMemorySourcesTableUpdateCompanionBuilder,
+          (
+            AiMemorySourceRow,
+            BaseReferences<
+              _$AppDatabase,
+              $AiMemorySourcesTable,
+              AiMemorySourceRow
+            >,
+          ),
+          AiMemorySourceRow,
+          PrefetchHooks Function()
+        > {
+  $$AiMemorySourcesTableTableManager(
+    _$AppDatabase db,
+    $AiMemorySourcesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiMemorySourcesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiMemorySourcesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiMemorySourcesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> memoryId = const Value.absent(),
+                Value<String> sourceKind = const Value.absent(),
+                Value<String> sourceId = const Value.absent(),
+                Value<String?> quote = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AiMemorySourcesCompanion(
+                memoryId: memoryId,
+                sourceKind: sourceKind,
+                sourceId: sourceId,
+                quote: quote,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String memoryId,
+                required String sourceKind,
+                required String sourceId,
+                Value<String?> quote = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AiMemorySourcesCompanion.insert(
+                memoryId: memoryId,
+                sourceKind: sourceKind,
+                sourceId: sourceId,
+                quote: quote,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AiMemorySourcesTable, AiMemorySourceRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AiMemorySourcesTable,
+                    AiMemorySourceRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiMemorySourcesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AiMemorySourcesTable,
+      AiMemorySourceRow,
+      $$AiMemorySourcesTableFilterComposer,
+      $$AiMemorySourcesTableOrderingComposer,
+      $$AiMemorySourcesTableAnnotationComposer,
+      $$AiMemorySourcesTableCreateCompanionBuilder,
+      $$AiMemorySourcesTableUpdateCompanionBuilder,
+      (
+        AiMemorySourceRow,
+        BaseReferences<_$AppDatabase, $AiMemorySourcesTable, AiMemorySourceRow>,
+      ),
+      AiMemorySourceRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AiMemoryEntitiesTableCreateCompanionBuilder =
+    AiMemoryEntitiesCompanion Function({
+      Value<int> id,
+      required String entityId,
+      required String kind,
+      required String name,
+      Value<String> aliases,
+      Value<String?> relation,
+      Value<String> summary,
+      Value<DateTime?> firstSeenAt,
+      Value<DateTime?> lastSeenAt,
+      Value<int> mentionCount,
+      Value<String> status,
+      required String origin,
+      required int authority,
+      Value<bool> pinned,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> version,
+    });
+typedef $$AiMemoryEntitiesTableUpdateCompanionBuilder =
+    AiMemoryEntitiesCompanion Function({
+      Value<int> id,
+      Value<String> entityId,
+      Value<String> kind,
+      Value<String> name,
+      Value<String> aliases,
+      Value<String?> relation,
+      Value<String> summary,
+      Value<DateTime?> firstSeenAt,
+      Value<DateTime?> lastSeenAt,
+      Value<int> mentionCount,
+      Value<String> status,
+      Value<String> origin,
+      Value<int> authority,
+      Value<bool> pinned,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> version,
+    });
+
+class $$AiMemoryEntitiesTableFilterComposer
+    extends Composer<_$AppDatabase, $AiMemoryEntitiesTable> {
+  $$AiMemoryEntitiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get aliases => $composableBuilder(
+    column: $table.aliases,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get relation => $composableBuilder(
+    column: $table.relation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstSeenAt => $composableBuilder(
+    column: $table.firstSeenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSeenAt => $composableBuilder(
+    column: $table.lastSeenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mentionCount => $composableBuilder(
+    column: $table.mentionCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get authority => $composableBuilder(
+    column: $table.authority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AiMemoryEntitiesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AiMemoryEntitiesTable> {
+  $$AiMemoryEntitiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get aliases => $composableBuilder(
+    column: $table.aliases,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get relation => $composableBuilder(
+    column: $table.relation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstSeenAt => $composableBuilder(
+    column: $table.firstSeenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSeenAt => $composableBuilder(
+    column: $table.lastSeenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get mentionCount => $composableBuilder(
+    column: $table.mentionCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get authority => $composableBuilder(
+    column: $table.authority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AiMemoryEntitiesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AiMemoryEntitiesTable> {
+  $$AiMemoryEntitiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get aliases =>
+      $composableBuilder(column: $table.aliases, builder: (column) => column);
+
+  GeneratedColumn<String> get relation =>
+      $composableBuilder(column: $table.relation, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get firstSeenAt => $composableBuilder(
+    column: $table.firstSeenAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastSeenAt => $composableBuilder(
+    column: $table.lastSeenAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get mentionCount => $composableBuilder(
+    column: $table.mentionCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<int> get authority =>
+      $composableBuilder(column: $table.authority, builder: (column) => column);
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+}
+
+class $$AiMemoryEntitiesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AiMemoryEntitiesTable,
+          AiMemoryEntityRow,
+          $$AiMemoryEntitiesTableFilterComposer,
+          $$AiMemoryEntitiesTableOrderingComposer,
+          $$AiMemoryEntitiesTableAnnotationComposer,
+          $$AiMemoryEntitiesTableCreateCompanionBuilder,
+          $$AiMemoryEntitiesTableUpdateCompanionBuilder,
+          (
+            AiMemoryEntityRow,
+            BaseReferences<
+              _$AppDatabase,
+              $AiMemoryEntitiesTable,
+              AiMemoryEntityRow
+            >,
+          ),
+          AiMemoryEntityRow,
+          PrefetchHooks Function()
+        > {
+  $$AiMemoryEntitiesTableTableManager(
+    _$AppDatabase db,
+    $AiMemoryEntitiesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiMemoryEntitiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiMemoryEntitiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiMemoryEntitiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> aliases = const Value.absent(),
+                Value<String?> relation = const Value.absent(),
+                Value<String> summary = const Value.absent(),
+                Value<DateTime?> firstSeenAt = const Value.absent(),
+                Value<DateTime?> lastSeenAt = const Value.absent(),
+                Value<int> mentionCount = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> origin = const Value.absent(),
+                Value<int> authority = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+              }) => AiMemoryEntitiesCompanion(
+                id: id,
+                entityId: entityId,
+                kind: kind,
+                name: name,
+                aliases: aliases,
+                relation: relation,
+                summary: summary,
+                firstSeenAt: firstSeenAt,
+                lastSeenAt: lastSeenAt,
+                mentionCount: mentionCount,
+                status: status,
+                origin: origin,
+                authority: authority,
+                pinned: pinned,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String entityId,
+                required String kind,
+                required String name,
+                Value<String> aliases = const Value.absent(),
+                Value<String?> relation = const Value.absent(),
+                Value<String> summary = const Value.absent(),
+                Value<DateTime?> firstSeenAt = const Value.absent(),
+                Value<DateTime?> lastSeenAt = const Value.absent(),
+                Value<int> mentionCount = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required String origin,
+                required int authority,
+                Value<bool> pinned = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+              }) => AiMemoryEntitiesCompanion.insert(
+                id: id,
+                entityId: entityId,
+                kind: kind,
+                name: name,
+                aliases: aliases,
+                relation: relation,
+                summary: summary,
+                firstSeenAt: firstSeenAt,
+                lastSeenAt: lastSeenAt,
+                mentionCount: mentionCount,
+                status: status,
+                origin: origin,
+                authority: authority,
+                pinned: pinned,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                version: version,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AiMemoryEntitiesTable, AiMemoryEntityRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AiMemoryEntitiesTable,
+                    AiMemoryEntityRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiMemoryEntitiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AiMemoryEntitiesTable,
+      AiMemoryEntityRow,
+      $$AiMemoryEntitiesTableFilterComposer,
+      $$AiMemoryEntitiesTableOrderingComposer,
+      $$AiMemoryEntitiesTableAnnotationComposer,
+      $$AiMemoryEntitiesTableCreateCompanionBuilder,
+      $$AiMemoryEntitiesTableUpdateCompanionBuilder,
+      (
+        AiMemoryEntityRow,
+        BaseReferences<
+          _$AppDatabase,
+          $AiMemoryEntitiesTable,
+          AiMemoryEntityRow
+        >,
+      ),
+      AiMemoryEntityRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AiMemoryLogsTableCreateCompanionBuilder =
+    AiMemoryLogsCompanion Function({
+      Value<int> id,
+      required String logId,
+      required String targetId,
+      required String targetKind,
+      required String op,
+      Value<String?> before,
+      Value<String?> after,
+      required String actorKind,
+      Value<String> actorId,
+      required DateTime createdAt,
+    });
+typedef $$AiMemoryLogsTableUpdateCompanionBuilder =
+    AiMemoryLogsCompanion Function({
+      Value<int> id,
+      Value<String> logId,
+      Value<String> targetId,
+      Value<String> targetKind,
+      Value<String> op,
+      Value<String?> before,
+      Value<String?> after,
+      Value<String> actorKind,
+      Value<String> actorId,
+      Value<DateTime> createdAt,
+    });
+
+class $$AiMemoryLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $AiMemoryLogsTable> {
+  $$AiMemoryLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logId => $composableBuilder(
+    column: $table.logId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetKind => $composableBuilder(
+    column: $table.targetKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get op => $composableBuilder(
+    column: $table.op,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get before => $composableBuilder(
+    column: $table.before,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get after => $composableBuilder(
+    column: $table.after,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actorKind => $composableBuilder(
+    column: $table.actorKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AiMemoryLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AiMemoryLogsTable> {
+  $$AiMemoryLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logId => $composableBuilder(
+    column: $table.logId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetId => $composableBuilder(
+    column: $table.targetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetKind => $composableBuilder(
+    column: $table.targetKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get op => $composableBuilder(
+    column: $table.op,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get before => $composableBuilder(
+    column: $table.before,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get after => $composableBuilder(
+    column: $table.after,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actorKind => $composableBuilder(
+    column: $table.actorKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actorId => $composableBuilder(
+    column: $table.actorId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AiMemoryLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AiMemoryLogsTable> {
+  $$AiMemoryLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get logId =>
+      $composableBuilder(column: $table.logId, builder: (column) => column);
+
+  GeneratedColumn<String> get targetId =>
+      $composableBuilder(column: $table.targetId, builder: (column) => column);
+
+  GeneratedColumn<String> get targetKind => $composableBuilder(
+    column: $table.targetKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get op =>
+      $composableBuilder(column: $table.op, builder: (column) => column);
+
+  GeneratedColumn<String> get before =>
+      $composableBuilder(column: $table.before, builder: (column) => column);
+
+  GeneratedColumn<String> get after =>
+      $composableBuilder(column: $table.after, builder: (column) => column);
+
+  GeneratedColumn<String> get actorKind =>
+      $composableBuilder(column: $table.actorKind, builder: (column) => column);
+
+  GeneratedColumn<String> get actorId =>
+      $composableBuilder(column: $table.actorId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AiMemoryLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AiMemoryLogsTable,
+          AiMemoryLogRow,
+          $$AiMemoryLogsTableFilterComposer,
+          $$AiMemoryLogsTableOrderingComposer,
+          $$AiMemoryLogsTableAnnotationComposer,
+          $$AiMemoryLogsTableCreateCompanionBuilder,
+          $$AiMemoryLogsTableUpdateCompanionBuilder,
+          (
+            AiMemoryLogRow,
+            BaseReferences<_$AppDatabase, $AiMemoryLogsTable, AiMemoryLogRow>,
+          ),
+          AiMemoryLogRow,
+          PrefetchHooks Function()
+        > {
+  $$AiMemoryLogsTableTableManager(_$AppDatabase db, $AiMemoryLogsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiMemoryLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiMemoryLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiMemoryLogsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> logId = const Value.absent(),
+                Value<String> targetId = const Value.absent(),
+                Value<String> targetKind = const Value.absent(),
+                Value<String> op = const Value.absent(),
+                Value<String?> before = const Value.absent(),
+                Value<String?> after = const Value.absent(),
+                Value<String> actorKind = const Value.absent(),
+                Value<String> actorId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AiMemoryLogsCompanion(
+                id: id,
+                logId: logId,
+                targetId: targetId,
+                targetKind: targetKind,
+                op: op,
+                before: before,
+                after: after,
+                actorKind: actorKind,
+                actorId: actorId,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String logId,
+                required String targetId,
+                required String targetKind,
+                required String op,
+                Value<String?> before = const Value.absent(),
+                Value<String?> after = const Value.absent(),
+                required String actorKind,
+                Value<String> actorId = const Value.absent(),
+                required DateTime createdAt,
+              }) => AiMemoryLogsCompanion.insert(
+                id: id,
+                logId: logId,
+                targetId: targetId,
+                targetKind: targetKind,
+                op: op,
+                before: before,
+                after: after,
+                actorKind: actorKind,
+                actorId: actorId,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AiMemoryLogsTable, AiMemoryLogRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AiMemoryLogsTable,
+                    AiMemoryLogRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiMemoryLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AiMemoryLogsTable,
+      AiMemoryLogRow,
+      $$AiMemoryLogsTableFilterComposer,
+      $$AiMemoryLogsTableOrderingComposer,
+      $$AiMemoryLogsTableAnnotationComposer,
+      $$AiMemoryLogsTableCreateCompanionBuilder,
+      $$AiMemoryLogsTableUpdateCompanionBuilder,
+      (
+        AiMemoryLogRow,
+        BaseReferences<_$AppDatabase, $AiMemoryLogsTable, AiMemoryLogRow>,
+      ),
+      AiMemoryLogRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AiMemoryRunsTableCreateCompanionBuilder =
+    AiMemoryRunsCompanion Function({
+      Value<int> id,
+      required String runId,
+      Value<DateTime?> diaryWatermarkFrom,
+      Value<DateTime?> diaryWatermarkTo,
+      Value<DateTime?> messageWatermarkTo,
+      Value<String> providerName,
+      Value<String> model,
+      Value<String> stats,
+      Value<String> status,
+      required DateTime createdAt,
+    });
+typedef $$AiMemoryRunsTableUpdateCompanionBuilder =
+    AiMemoryRunsCompanion Function({
+      Value<int> id,
+      Value<String> runId,
+      Value<DateTime?> diaryWatermarkFrom,
+      Value<DateTime?> diaryWatermarkTo,
+      Value<DateTime?> messageWatermarkTo,
+      Value<String> providerName,
+      Value<String> model,
+      Value<String> stats,
+      Value<String> status,
+      Value<DateTime> createdAt,
+    });
+
+class $$AiMemoryRunsTableFilterComposer
+    extends Composer<_$AppDatabase, $AiMemoryRunsTable> {
+  $$AiMemoryRunsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get runId => $composableBuilder(
+    column: $table.runId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get diaryWatermarkFrom => $composableBuilder(
+    column: $table.diaryWatermarkFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get diaryWatermarkTo => $composableBuilder(
+    column: $table.diaryWatermarkTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get messageWatermarkTo => $composableBuilder(
+    column: $table.messageWatermarkTo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerName => $composableBuilder(
+    column: $table.providerName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get stats => $composableBuilder(
+    column: $table.stats,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AiMemoryRunsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AiMemoryRunsTable> {
+  $$AiMemoryRunsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get runId => $composableBuilder(
+    column: $table.runId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get diaryWatermarkFrom => $composableBuilder(
+    column: $table.diaryWatermarkFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get diaryWatermarkTo => $composableBuilder(
+    column: $table.diaryWatermarkTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get messageWatermarkTo => $composableBuilder(
+    column: $table.messageWatermarkTo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerName => $composableBuilder(
+    column: $table.providerName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get stats => $composableBuilder(
+    column: $table.stats,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AiMemoryRunsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AiMemoryRunsTable> {
+  $$AiMemoryRunsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get runId =>
+      $composableBuilder(column: $table.runId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get diaryWatermarkFrom => $composableBuilder(
+    column: $table.diaryWatermarkFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get diaryWatermarkTo => $composableBuilder(
+    column: $table.diaryWatermarkTo,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get messageWatermarkTo => $composableBuilder(
+    column: $table.messageWatermarkTo,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get providerName => $composableBuilder(
+    column: $table.providerName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<String> get stats =>
+      $composableBuilder(column: $table.stats, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$AiMemoryRunsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AiMemoryRunsTable,
+          AiMemoryRunRow,
+          $$AiMemoryRunsTableFilterComposer,
+          $$AiMemoryRunsTableOrderingComposer,
+          $$AiMemoryRunsTableAnnotationComposer,
+          $$AiMemoryRunsTableCreateCompanionBuilder,
+          $$AiMemoryRunsTableUpdateCompanionBuilder,
+          (
+            AiMemoryRunRow,
+            BaseReferences<_$AppDatabase, $AiMemoryRunsTable, AiMemoryRunRow>,
+          ),
+          AiMemoryRunRow,
+          PrefetchHooks Function()
+        > {
+  $$AiMemoryRunsTableTableManager(_$AppDatabase db, $AiMemoryRunsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AiMemoryRunsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AiMemoryRunsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AiMemoryRunsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> runId = const Value.absent(),
+                Value<DateTime?> diaryWatermarkFrom = const Value.absent(),
+                Value<DateTime?> diaryWatermarkTo = const Value.absent(),
+                Value<DateTime?> messageWatermarkTo = const Value.absent(),
+                Value<String> providerName = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> stats = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => AiMemoryRunsCompanion(
+                id: id,
+                runId: runId,
+                diaryWatermarkFrom: diaryWatermarkFrom,
+                diaryWatermarkTo: diaryWatermarkTo,
+                messageWatermarkTo: messageWatermarkTo,
+                providerName: providerName,
+                model: model,
+                stats: stats,
+                status: status,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String runId,
+                Value<DateTime?> diaryWatermarkFrom = const Value.absent(),
+                Value<DateTime?> diaryWatermarkTo = const Value.absent(),
+                Value<DateTime?> messageWatermarkTo = const Value.absent(),
+                Value<String> providerName = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> stats = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required DateTime createdAt,
+              }) => AiMemoryRunsCompanion.insert(
+                id: id,
+                runId: runId,
+                diaryWatermarkFrom: diaryWatermarkFrom,
+                diaryWatermarkTo: diaryWatermarkTo,
+                messageWatermarkTo: messageWatermarkTo,
+                providerName: providerName,
+                model: model,
+                stats: stats,
+                status: status,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AiMemoryRunsTable, AiMemoryRunRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AiMemoryRunsTable,
+                    AiMemoryRunRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AiMemoryRunsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AiMemoryRunsTable,
+      AiMemoryRunRow,
+      $$AiMemoryRunsTableFilterComposer,
+      $$AiMemoryRunsTableOrderingComposer,
+      $$AiMemoryRunsTableAnnotationComposer,
+      $$AiMemoryRunsTableCreateCompanionBuilder,
+      $$AiMemoryRunsTableUpdateCompanionBuilder,
+      (
+        AiMemoryRunRow,
+        BaseReferences<_$AppDatabase, $AiMemoryRunsTable, AiMemoryRunRow>,
+      ),
+      AiMemoryRunRow,
+      PrefetchHooks Function()
+    >;
 typedef $$TodoListsTableCreateCompanionBuilder =
     TodoListsCompanion Function({
       Value<int> id,
@@ -14182,6 +19951,16 @@ class $AppDatabaseManager {
       $$AiMessagesTableTableManager(_db, _db.aiMessages);
   $$AiResultsTableTableManager get aiResults =>
       $$AiResultsTableTableManager(_db, _db.aiResults);
+  $$AiMemoriesTableTableManager get aiMemories =>
+      $$AiMemoriesTableTableManager(_db, _db.aiMemories);
+  $$AiMemorySourcesTableTableManager get aiMemorySources =>
+      $$AiMemorySourcesTableTableManager(_db, _db.aiMemorySources);
+  $$AiMemoryEntitiesTableTableManager get aiMemoryEntities =>
+      $$AiMemoryEntitiesTableTableManager(_db, _db.aiMemoryEntities);
+  $$AiMemoryLogsTableTableManager get aiMemoryLogs =>
+      $$AiMemoryLogsTableTableManager(_db, _db.aiMemoryLogs);
+  $$AiMemoryRunsTableTableManager get aiMemoryRuns =>
+      $$AiMemoryRunsTableTableManager(_db, _db.aiMemoryRuns);
   $$TodoListsTableTableManager get todoLists =>
       $$TodoListsTableTableManager(_db, _db.todoLists);
   $$TodosTableTableManager get todos =>

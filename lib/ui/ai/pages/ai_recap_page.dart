@@ -27,12 +27,14 @@ import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../widgets/expressive_loading_indicator.dart';
+import '../controllers/ai_memory_ui_actions.dart';
 import '../controllers/ai_recap_controller.dart';
 import '../controllers/ai_save_as_diary_flow.dart';
 import '../models/ai_built_ins.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_recap_range.dart';
 import '../pages/settings/ai_personas_page.dart';
+import '../providers/ai_memory_providers.dart';
 import '../providers/ai_providers.dart';
 import '../providers/ai_records_providers.dart';
 import '../sections/ai_recap_result_view.dart';
@@ -448,6 +450,24 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
                         ),
                       ),
                     ),
+                    if (ref.watch(aiMemoryAvailableProvider))
+                      AiRecapAction(
+                        icon: FontAwesomeIcons.brain,
+                        label: l10n.aiMemoryConsolidateFromRecap,
+                        onPressed: () {
+                          final r = _range();
+                          unawaited(
+                            runManualAiMemoryConsolidation(
+                              context,
+                              ref,
+                              rangeStart: r.start,
+                              rangeEnd: r.end,
+                              diaryScope: _listScope(),
+                              updateWatermark: false,
+                            ),
+                          );
+                        },
+                      ),
                   ]
                 : const <Widget>[],
           ),

@@ -18,12 +18,14 @@ import '../../../settings/widgets/settings_reveal.dart';
 import '../../../widgets/expressive_button_group.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../../models/ai_preference_parts.dart';
+import '../../providers/ai_memory_providers.dart';
 import '../../providers/ai_providers.dart';
 import '../../sections/settings/ai_modules_group.dart';
 import '../../sections/settings/ai_status_card.dart';
 import '../../widgets/ai_page_scaffold.dart';
 import '../../controllers/ai_assistant_entry.dart';
 import 'ai_actions_page.dart';
+import 'ai_memory_page.dart';
 import 'ai_model_routing_page.dart';
 import 'ai_personas_page.dart';
 import 'ai_privacy_page.dart';
@@ -40,6 +42,8 @@ class AiSettingsPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final config = ref.watch(aiLocalConfigProvider);
     final prefs = ref.watch(aiPreferencesProvider);
+    final pendingMemoryCount =
+        ref.watch(aiPendingMemoryCountProvider).value ?? 0;
 
     void push(Widget page) {
       Navigator.of(context).push<void>(
@@ -103,9 +107,18 @@ class AiSettingsPage extends ConsumerWidget {
               onTap: () => push(const AiActionsPage()),
             ),
             AiNavTile(
+              icon: FontAwesomeIcons.brain,
+              title: l10n.aiMemoryTitle,
+              subtitle: l10n.aiMemorySubtitle,
+              trailing: pendingMemoryCount > 0
+                  ? AiBadge('$pendingMemoryCount')
+                  : null,
+              onTap: () => push(const AiMemoryPage()),
+            ),
+            AiNavTile(
               icon: FontAwesomeIcons.idCard,
-              title: l10n.aiProfileTitle,
-              subtitle: l10n.aiProfileSubtitle,
+              title: l10n.aiProfileStyleOnlyTitle,
+              subtitle: l10n.aiProfileStyleOnlySubtitle,
               onTap: () => push(const AiProfilePage()),
             ),
             Column(

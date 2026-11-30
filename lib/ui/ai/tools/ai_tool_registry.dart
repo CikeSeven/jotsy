@@ -10,6 +10,8 @@ import 'ai_tools_diaries.dart';
 import 'ai_tools_diary_edit.dart';
 import 'ai_tools_diary_writes.dart';
 import 'ai_tools_images.dart';
+import 'ai_tools_memory.dart';
+import 'ai_tools_memory_writes.dart';
 import 'ai_tools_notebook_chapter_actions.dart';
 import 'ai_tools_notebook_chapters.dart';
 import 'ai_tools_organize.dart';
@@ -89,6 +91,12 @@ const List<AiTool> aiTools = <AiTool>[
   CreateAnniversaryTool(),
   DeleteAnniversaryTool(),
   SetDayMoodTool(),
+  // 记忆（受记忆模块与记忆写入开关控制，顺序固定以保提示缓存稳定）。
+  RecallMemoriesTool(),
+  SearchConversationsTool(),
+  RememberTool(),
+  UpdateMemoryTool(),
+  ForgetMemoryTool(),
   // 设置。
   SetThemeTool(),
   SetAppLanguageTool(),
@@ -117,10 +125,13 @@ bool aiToolChangesData(AiTool tool) =>
     tool.effect == AiToolEffect.write ||
     tool.effect == AiToolEffect.destructive;
 
-/// 这次运行能用的工具：功能开关、平台，以及 AI 设置里“允许 AI 改动数据”。
+/// 这次运行能用的工具：功能开关、平台，以及 AI 设置里“允许 AI 改动数据”
+/// （记忆写入工具由记忆自己的“允许 AI 记住”开关独立控制）。
 List<AiTool> aiAvailableTools(AiToolEnv env) => [
   for (final tool in aiTools)
     if (tool.isAvailable(env) &&
-        (env.prefs.agent.allowChanges || !aiToolChangesData(tool)))
+        (tool.usesMemoryWritePermission ||
+            env.prefs.agent.allowChanges ||
+            !aiToolChangesData(tool)))
       tool,
 ];

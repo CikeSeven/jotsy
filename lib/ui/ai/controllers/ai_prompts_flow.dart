@@ -18,12 +18,38 @@ import '../../calendar/viewmodels/calendar_lunar_day.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../providers/ai_providers.dart';
 import '../viewmodels/ai_labels.dart';
+import '../viewmodels/ai_memory_snapshot.dart';
 import '../viewmodels/ai_prompt_builder.dart';
 import '../viewmodels/ai_task_prompts.dart';
+import 'ai_memory_context_loader.dart';
 import 'ai_privacy_gate.dart';
+
+/// 写作灵感结果：生成的问题与本次参考的记忆线索（供界面展示“不再追问”）。
+class AiPromptsResult {
+  const AiPromptsResult({
+    required this.prompts,
+    this.cues = const <AiPromptsMemoryCue>[],
+  });
+
+  final List<String> prompts;
+  final List<AiPromptsMemoryCue> cues;
+}
 
 /// 生成写作灵感；取消、失败或没有可用模型时返回 null（失败已提示）。
 Future<List<String>?> requestAiPrompts(
+  BuildContext context,
+  WidgetRef ref, {
+  required DateTime date,
+  String? weather,
+}) async => (await requestAiPromptsWithCues(
+  context,
+  ref,
+  date: date,
+  weather: weather,
+))?.prompts;
+
+/// 同 [requestAiPrompts]，同时返回本次参考的记忆线索。
+Future<AiPromptsResult?> requestAiPromptsWithCues(
   BuildContext context,
   WidgetRef ref, {
   required DateTime date,
@@ -38,29 +64,42 @@ Future<List<String>?> requestAiPrompts(
     _hint(context, l10n.aiErrorNotConfigured);
     return null;
   }
+  final db = ref.read(appDatabaseProvider);
   var recent = const <AiContextDiary>[];
   if (prefs.promptsUseRecent) {
-    recent = await ref
-        .read(appDatabaseProvider)
-        .getAiContextDiaries(
-          newestFirst: true,
-          limit: 3,
-          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
-          excludedTagNames: prefs.privacy.excludedTagNames,
-          includeArchived: prefs.privacy.includeArchived,
-        );
+    recent = await db.getAiContextDiaries(
+      newestFirst: true,
+      limit: 3,
+      excludedNotebookIds: prefs.privacy.excludedNotebookIds,
+      excludedTagNames: prefs.privacy.excludedTagNames,
+      includeArchived: prefs.privacy.includeArchived,
+    );
     if (!context.mounted) return null;
   }
+  final cues = await loadPromptsMemoryCues(
+    database: db,
+    prefs: prefs,
+    now: date,
+  );
+  if (!context.mounted) return null;
+  final cueWords = cues.fold<int>(
+    0,
+    (sum, cue) => sum + TextStats.countWords(cue.content),
+  );
   final ok = await confirmAiSend(
     context,
     ref,
     model: model,
     summary: AiSendSummary(
-      words: recent.fold<int>(
-        0,
-        (sum, diary) => sum + TextStats.countWords(diary.contentText),
-      ),
+      words:
+          recent.fold<int>(
+            0,
+            (sum, diary) => sum + TextStats.countWords(diary.contentText),
+          ) +
+          cueWords,
       entries: recent.length,
+      memoriesCount: cues.length,
+      memoryWords: cueWords,
     ),
   );
   if (!ok || !context.mounted) return null;
@@ -80,11 +119,19 @@ Future<List<String>?> requestAiPrompts(
   try {
     final completion = await service.complete(
       model,
-      aiPromptsRequest(kit, todayLine: today, recent: recent),
+      aiPromptsRequest(
+        kit,
+        todayLine: today,
+        recent: recent,
+        memoryCues: [for (final cue in cues) cue.content],
+      ),
     );
     final prompts = aiParsePrompts(completion.text);
     if (prompts.isEmpty && context.mounted) _hint(context, l10n.aiPromptsEmpty);
-    return prompts;
+    if (cues.isNotEmpty) {
+      unawaited(db.recordAiMemoryUsage([for (final cue in cues) cue.memoryId]));
+    }
+    return AiPromptsResult(prompts: prompts, cues: cues);
   } catch (error) {
     if (context.mounted) _hint(context, aiErrorMessage(l10n, error));
     return null;

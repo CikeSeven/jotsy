@@ -66,6 +66,21 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
         'planned_seconds, focused_seconds, outcome, metadata '
         'FROM todo_focus_sessions',
       ).get();
+      final memoryEntityRows = await customSelect(
+        'SELECT id, entity_id, kind, name, aliases, relation, summary, '
+        'status, origin, pinned, created_at, updated_at, deleted_at '
+        'FROM ai_memory_entities',
+      ).get();
+      final memoryRows = await customSelect(
+        'SELECT id, memory_id, kind, entity_id, content, attrs, origin, '
+        'authority, confidence, importance, status, pinned, sensitive, '
+        'valid_from, valid_to, observed_at, superseded_by, created_at, '
+        'updated_at, deleted_at FROM ai_memories',
+      ).get();
+      final memorySourceRows = await customSelect(
+        'SELECT memory_id, source_kind, source_id, quote, created_at '
+        'FROM ai_memory_sources',
+      ).get();
 
       return SyncRawSnapshot(
         diaries: <SyncRawDiary>[
@@ -232,6 +247,61 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
               focusedSeconds: _syncInt(row.data['focused_seconds']),
               outcome: row.data['outcome'] as String,
               metadata: row.data['metadata'] as String,
+            ),
+        ],
+        aiMemoryEntities: <SyncRawAiMemoryEntity>[
+          for (final row in memoryEntityRows)
+            SyncRawAiMemoryEntity(
+              localId: _syncInt(row.data['id']),
+              entityId: row.data['entity_id'] as String,
+              kind: row.data['kind'] as String,
+              name: row.data['name'] as String,
+              aliases: row.data['aliases'] as String,
+              relation: row.data['relation'] as String?,
+              summary: row.data['summary'] as String,
+              status: row.data['status'] as String,
+              origin: row.data['origin'] as String,
+              pinned: _syncBool(row.data['pinned']),
+              createdAt: _syncInt(row.data['created_at']),
+              updatedAt: _syncInt(row.data['updated_at']),
+              deletedAt: _syncIntOrNull(row.data['deleted_at']),
+            ),
+        ],
+        aiMemories: <SyncRawAiMemory>[
+          for (final row in memoryRows)
+            SyncRawAiMemory(
+              localId: _syncInt(row.data['id']),
+              memoryId: row.data['memory_id'] as String,
+              kind: row.data['kind'] as String,
+              entityId: row.data['entity_id'] as String?,
+              content: row.data['content'] as String,
+              attrs: row.data['attrs'] as String,
+              origin: row.data['origin'] as String,
+              authority: _syncInt(row.data['authority']),
+              confidence: row.data['confidence'] == null
+                  ? null
+                  : _syncReal(row.data['confidence']),
+              importance: _syncInt(row.data['importance']),
+              status: row.data['status'] as String,
+              pinned: _syncBool(row.data['pinned']),
+              sensitive: _syncBool(row.data['sensitive']),
+              validFrom: _syncIntOrNull(row.data['valid_from']),
+              validTo: _syncIntOrNull(row.data['valid_to']),
+              observedAt: _syncInt(row.data['observed_at']),
+              supersededBy: row.data['superseded_by'] as String?,
+              createdAt: _syncInt(row.data['created_at']),
+              updatedAt: _syncInt(row.data['updated_at']),
+              deletedAt: _syncIntOrNull(row.data['deleted_at']),
+            ),
+        ],
+        aiMemorySources: <SyncRawAiMemorySource>[
+          for (final row in memorySourceRows)
+            SyncRawAiMemorySource(
+              memoryId: row.data['memory_id'] as String,
+              sourceKind: row.data['source_kind'] as String,
+              sourceId: row.data['source_id'] as String,
+              quote: row.data['quote'] as String?,
+              createdAt: _syncInt(row.data['created_at']),
             ),
         ],
       );

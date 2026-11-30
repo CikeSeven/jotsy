@@ -62,16 +62,22 @@ class AiPromptKit {
   final AiPreferences prefs;
   final String _languageLine;
 
-  /// 系统提示词：基础身份 + [task]（任务自己的系统说明）+ 人设 + 关于我 +
-  /// 文风（[withStyle]）+ 回答长度（[withLength]）+ 回答语言。
+  /// 系统提示词：基础身份 + [task]（任务自己的系统说明）+ 人设 + 静态记忆使用说明
+  /// （仅记忆开启时）+ 未迁移的旧版关于我（兜底）+ 文风（[withStyle]）+
+  /// 回答长度（[withLength]）+ 回答语言。
+  ///
+  /// 注意：动态的记忆快照**不进系统提示词**，只随对话首轮问题发送（见 §7.2），
+  /// 以保持服务商前缀缓存命中率。
   String system({
     String? task,
     AiPersonaInfo? persona,
     bool withStyle = false,
     bool withLength = false,
+    bool withMemoryGuide = false,
   }) {
     final lines = <String>[l10n.aiPromptSystemBase];
     if (task != null && task.trim().isNotEmpty) lines.add(task.trim());
+    if (withMemoryGuide) lines.add(l10n.aiPromptMemoryGuide);
     if (persona != null && persona.prompt.trim().isNotEmpty) {
       lines.add(l10n.aiPromptPersona(persona.prompt.trim()));
     }
@@ -136,7 +142,7 @@ class AiPromptKit {
   double temperature(AiTaskKind task) {
     final base = prefs.creativity.temperature;
     final value = switch (task) {
-      AiTaskKind.suggest || AiTaskKind.utility => 0.2,
+      AiTaskKind.suggest || AiTaskKind.memory || AiTaskKind.utility => 0.2,
       AiTaskKind.vision || AiTaskKind.todos => 0.3,
       AiTaskKind.recap => base - 0.1,
       AiTaskKind.reply => base + 0.1,

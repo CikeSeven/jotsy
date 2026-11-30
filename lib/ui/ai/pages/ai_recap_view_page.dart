@@ -16,9 +16,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../controllers/ai_memory_ui_actions.dart';
 import '../controllers/ai_recap_controller.dart';
 import '../controllers/ai_save_as_diary_flow.dart';
 import '../models/ai_recap_range.dart';
+import '../providers/ai_memory_providers.dart';
 import '../providers/ai_providers.dart';
 import '../providers/ai_records_providers.dart';
 import '../sections/ai_recap_result_view.dart';
@@ -101,6 +103,22 @@ class AiRecapViewPage extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (ref.watch(aiMemoryAvailableProvider) &&
+                  row.periodStart != null &&
+                  row.periodEnd != null)
+                AiRecapAction(
+                  icon: FontAwesomeIcons.brain,
+                  label: l10n.aiMemoryConsolidateFromRecap,
+                  onPressed: () => unawaited(
+                    runManualAiMemoryConsolidation(
+                      context,
+                      ref,
+                      rangeStart: row.periodStart,
+                      rangeEnd: row.periodEnd,
+                      updateWatermark: false,
+                    ),
+                  ),
+                ),
               AiRecapAction(
                 icon: FontAwesomeIcons.trashCan,
                 label: l10n.commonDelete,

@@ -29,6 +29,7 @@ import '../../../core/services/ai/ai_models.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/editing_session_registry.dart';
 import '../models/ai_agent_steps.dart';
+import '../models/ai_memory.dart';
 import '../tools/ai_tool.dart';
 import '../tools/ai_tool_registry.dart';
 import '../viewmodels/ai_citations.dart';
@@ -183,6 +184,7 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
     final confirm =
         tool.effect == AiToolEffect.destructive ||
         (tool.effect == AiToolEffect.write &&
+            !tool.usesMemoryWritePermission &&
             toolContext.prefs.agent.confirmChanges);
     if (confirm) {
       final AiToolPreview? preview;
@@ -349,7 +351,7 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
 
   // ------------------------------------------------------------ 收尾
 
-  /// 正常结束：写正文、引用、用量。
+  /// 正常结束：写正文、引用、用量，并更新被引用的记忆使用频次。
   Future<void> complete(AiAgentResult result) async {
     if (result.usage case final usage?) _usage = usage;
     text = aiCleanOutput(result.text);
@@ -360,6 +362,12 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
         if (result.end != AiAgentEnd.answered) 'agentEnd': result.end.name,
       },
     );
+    final usedMemoryIds = <String>[
+      for (final ref in citedMemories()) ref.memoryId,
+    ];
+    if (usedMemoryIds.isNotEmpty) {
+      unawaited(database.recordAiMemoryUsage(usedMemoryIds));
+    }
   }
 
   /// 出错：保留已有的步骤与文字，记下原因。
@@ -443,6 +451,19 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
     ];
   }
 
+  /// 回答与步骤说明里真的用到的记忆引用（`[Mn]`）。
+  List<AiMemoryRef> citedMemories() {
+    final refs = <String>{
+      ...aiCitedMemoryRefs(text),
+      for (final step in steps) ...aiCitedMemoryRefs(step.text),
+    };
+    if (refs.isEmpty) return const <AiMemoryRef>[];
+    return [
+      for (final item in toolContext.memoryRefs.all)
+        if (refs.contains(item.ref)) item,
+    ];
+  }
+
   Future<void> _save() {
     final id = messageId;
     if (id == null) return Future<void>.value();
@@ -460,6 +481,8 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
 
   String _meta({Map<String, Object?> extra = const <String, Object?>{}}) {
     final usage = _usage;
+    final freshMemRefs = toolContext.memoryRefs.fresh;
+    final citedMems = citedMemories();
     return jsonEncode(<String, Object?>{
       'provider': model.provider.name,
       // 下一轮回放时据此判断协议回放数据（思考签名等）能不能带回去。
@@ -468,11 +491,17 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
       'agent': true,
       // 本轮工具读到过的日记篇数（“参考了 N 篇”里没被引用的也算）。
       'contextEntries': toolContext.citations.length,
+      if (toolContext.memoryRefs.touchedCount > 0)
+        'usedMemoryCount': toolContext.memoryRefs.touchedCount,
       // 本轮新分配的引用编号（下一轮接着编；有这一项也表示步骤里存着结果
       // 原文，可以原样回放）。
       'refs': [
         for (final citation in toolContext.citations.fresh) citation.toJson(),
       ],
+      if (freshMemRefs.isNotEmpty)
+        'memoryRefs': [for (final item in freshMemRefs) item.toJson()],
+      if (citedMems.isNotEmpty)
+        'citedMemoryRefs': [for (final item in citedMems) item.toJson()],
       if (thinkingLevel != null) 'thinking': thinkingLevel!.name,
       // 最后一段（作答这一步）的思考时长；各工具步骤的记在步骤里。
       if (thinking.elapsedMs > 0) 'thinkingMs': thinking.elapsedMs,

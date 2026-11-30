@@ -3,7 +3,7 @@
 > 专题约束，与 AGENTS.md 同等效力；改动本主题前先读本文件，新规则写在这里。界面规格见 DESIGN.md §5.29；接口、数据与提示词见 `docs/ai_assistant.md`。
 
 ## 总则
-- 必须：功能管理里默认关闭，只用用户自己配置的服务；请求都由用户点按触发，唯一的自动行为“发表后自动回应”默认关闭。
+- 必须：功能管理里默认关闭，只用用户自己配置的服务；请求都由用户点按触发，例外仅限两项默认关闭的自动行为（“发表后自动回应”与“后台自动整理记忆”），均只发往已确认主机且“每次确认”时跳过。
 - 必须：发请求前一律经 `confirmAiSend` 按隐私设置确认，禁止绕过；智能体每轮最多确认一次。
 - 必须：入口只在配好服务且所属模块开启时出现，总入口为 `openAiAssistant`；新增入口补“关闭 / 未配置时不出现”的测试。
 - 必须：协议只经 `AiChatClient`，请求只经 `AiService`（生成中一律可停止）；HTTP 只用 `dart:io`，禁止引入第三方 AI SDK。
@@ -33,3 +33,14 @@
 - 必须：智能体读写日记正文只经正文 Markdown（`ai_diary_markdown.dart` 写出、`aiEditDiaryMarkdown` 改写；`read_diaries`、对话固定的那篇、`create_diary`、`edit_diary` 同一写法）：改正文只重读改到的行、其余块原样保留，写前全部校验、有一处不对整次不写，媒体只按标记保留 / 删除 / 挪动；新增块类型须在写法里有表达或标记，并在 `ai_diary_markdown_edit_test.dart` 覆盖。撤下的工具在 `ai_tool_registry.dart` 的 `_retiredTools` 交给接手的工具，旧对话的卡片与撤销照常。
 - 禁止：给智能体彻底删除、清空回收站、备份 / 恢复 / 导入 / 导出 / 分享、网盘、同步配对、应用锁、私密设置、AI 自身设置、存储清理的工具，只给 `open_page`。
 - 必须：使用指南只在 `assets/ai_guide/zh|en/<id>.md`，禁止写不存在的功能；用户可见功能改动须同步文章（`ai_guide_test.dart` 兜底）。
+
+## 记忆
+- 必须：记忆模块 `AiModule.memory` 默认关闭；关闭时不注入快照、不暴露记忆工具、不在对话欢迎页展示推广卡片。
+- 必须：记忆选项收进 `AiPreferences.memory`（单个 JSON 设置键 `app.settings.ai_prefs` 内部字段），禁止新增零散设置键；旧版 `aboutMe` 经 `migrateLegacyAboutMeToMemories` 幂等迁入 `ai_memories`（`user_written` / `profile` / `pinned`）后清空原字段。
+- 必须：私密日记本、回收站、未解封胶囊与 AI 隐私排除项一律不参与记忆抽取与召回；单篇功能作用于私密日记时禁止读取或写入记忆；日记删除 / 转私密 / 排除时同事务清理来源并将无可用来源的记忆置为 `suspended` 或 `deleted`。
+- 必须：AI 写入与外部导入必须经过本地敏感信息硬拦截（证件号、银行卡、密钥、联系电话、精确门牌）与指令注入校验；例外：用户在记忆页手动写入不受该硬拦截限制。
+- 必须：AI 写入的 `origin` 必须由运行时按证据判定，禁止信任模型自报；`preference` 仅限用户手写或当前对话用户亲口说且通过重合度校验；对话推断直接生效并附可撤销卡片，日记推断默认进 `pending`（开 `autoConfirmInferred` 时直接生效），统计规律与外部导入一律进 `pending`。
+- 必须：动态记忆快照只放对话首轮问题（及滑动窗口滑出后重放），禁止放进系统提示词；引用写作 `[Mn]`，整段对话连续编号（`AiMemoryRefBook`），复制 / 分享 / 另存为日记时去掉。
+- 必须：记忆工具 `remember` / `update_memory` / `forget_memory` 受 `AiMemoryOptions.allowAiWrites` 独立门控（不受 `agent.allowChanges` 控制），全部实现带 `version` 乐观并发校验的 `undo`；对 `user_written` 记忆禁止直接改写或删除，只生成待确认提议。
+- 必须：删除对话始终保留记忆（只删 `message` 来源行）；单段对话支持 `AiConversationOptions.memoryOff` 关闭记忆（不注入快照、不暴露工具、不参与整理与跨对话检索）。
+- 必须：记忆 5 张表随完整备份导出恢复与合并，日记包不带；`ai_memories` 与 `ai_memory_entities`（内嵌排序后的 `sources`）纳入局域网同步（格式版本 7），编辑记忆 / 实体期间登记 `EditingSessionRegistry` 阻塞者。

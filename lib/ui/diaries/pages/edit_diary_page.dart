@@ -62,6 +62,8 @@ import 'package:node_diary/ui/diaries/controllers/diary_media_import_controller.
 import 'package:node_diary/ui/diaries/controllers/diary_video_player_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_audio_player_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_day_photos_controller.dart';
+import 'package:node_diary/core/services/ai/memory/ai_memory_types.dart';
+import 'package:node_diary/ui/ai/controllers/ai_memory_consolidation_flow.dart';
 import 'package:node_diary/ui/diaries/pages/publish_diary_page.dart';
 import 'package:node_diary/ui/diaries/controllers/publish_new_diary_directly.dart';
 import 'package:node_diary/ui/diaries/providers/diary_create_prefs_provider.dart';
@@ -1303,6 +1305,15 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
               busy:
                   _saving || _bottomPanelOpen || _mediaImportController.isBusy,
               onGenerate: _generateAiPrompts,
+              onGenerateWithCues: _generateAiPromptsWithCues,
+              onDismissFollowup: (String memoryId) => unawaited(
+                _database.updateAiMemory(
+                  memoryId,
+                  status: AiMemoryStatus.archived.wire,
+                  logOp: AiMemoryLogOp.archive.wire,
+                  actorKind: AiMemoryActorKind.user.wire,
+                ),
+              ),
               onPick: _insertAiPrompt,
             ),
         ],
@@ -2154,6 +2165,16 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         : _draftPublishAt ?? DateTime.now(),
     weather: _meta.value.weather,
   );
+
+  Future<AiPromptsResult?> _generateAiPromptsWithCues() =>
+      requestAiPromptsWithCues(
+        context,
+        ref,
+        date: _isCreateEntry
+            ? _templateDiaryDate
+            : _draftPublishAt ?? DateTime.now(),
+        weather: _meta.value.weather,
+      );
 
   /// 把选中的问题按设置的样式插进正文（一步撤销）。
   void _insertAiPrompt(String question) {

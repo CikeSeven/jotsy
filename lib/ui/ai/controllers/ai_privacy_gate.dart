@@ -45,6 +45,8 @@ class AiSendSummary {
     required this.words,
     this.entries = 0,
     this.images = 0,
+    this.memoriesCount = 0,
+    this.memoryWords = 0,
     this.agent = false,
     this.agentImages = false,
   });
@@ -56,6 +58,12 @@ class AiSendSummary {
   final int entries;
 
   final int images;
+
+  /// 随本次请求附带的 AI 记忆条数（0 表示不发记忆）。
+  final int memoriesCount;
+
+  /// 附带记忆的字数（`TextStats` 口径）。
+  final int memoryWords;
 
   /// 智能体的一轮：之后工具还会按需读取日记（不含私密日记）。
   final bool agent;
@@ -173,6 +181,14 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
               line(
                 FontAwesomeIcons.image,
                 l10n.aiConfirmSendImages(summary.images),
+              ),
+            if (summary.memoriesCount > 0)
+              line(
+                FontAwesomeIcons.brain,
+                l10n.aiSendSummaryMemories(
+                  summary.memoriesCount,
+                  summary.memoryWords,
+                ),
               ),
             if (summary.agent)
               line(

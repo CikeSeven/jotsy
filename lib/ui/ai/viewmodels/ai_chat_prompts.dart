@@ -31,6 +31,8 @@ AiRequest aiChatRequest(
   required DateTime today,
   required AiPersonaInfo persona,
   List<AiPart> attachments = const <AiPart>[],
+  String? memoryContext,
+  bool withMemoryGuide = false,
 }) {
   final l10n = kit.l10n;
   final messages = <AiMessage>[];
@@ -77,11 +79,13 @@ AiRequest aiChatRequest(
           for (final item in diaries)
             kit.diary(item.diary, ref: item.marker, maxWords: item.maxWords),
         ].join('\n\n---\n\n');
-  push(
-    AiRole.user,
-    '${l10n.aiPromptChatToday(kit.date(today))}\n\n$context\n\n---\n\n'
-    '${question.trim()}',
-  );
+  final header = <String>[
+    l10n.aiPromptChatToday(kit.date(today)),
+    if (memoryContext != null && memoryContext.trim().isNotEmpty)
+      memoryContext.trim(),
+    context,
+  ].join('\n\n');
+  push(AiRole.user, '$header\n\n---\n\n${question.trim()}');
   if (attachments.isNotEmpty) {
     final last = messages.removeLast();
     messages.add(AiMessage(last.role, <AiPart>[...attachments, ...last.parts]));
@@ -92,6 +96,7 @@ AiRequest aiChatRequest(
       task: l10n.aiPromptChatSystem,
       persona: persona,
       withLength: true,
+      withMemoryGuide: withMemoryGuide,
     ),
     temperature: kit.temperature(AiTaskKind.chat),
     messages: messages,

@@ -27,6 +27,11 @@ class BackupPayload {
     this.aiConversations = const <AiConversationRow>[],
     this.aiMessages = const <AiMessageRow>[],
     this.aiResults = const <AiResultRow>[],
+    this.aiMemories = const <AiMemoryRow>[],
+    this.aiMemorySources = const <AiMemorySourceRow>[],
+    this.aiMemoryEntities = const <AiMemoryEntityRow>[],
+    this.aiMemoryLogs = const <AiMemoryLogRow>[],
+    this.aiMemoryRuns = const <AiMemoryRunRow>[],
     this.todoLists = const <TodoListRow>[],
     this.todos = const <TodoRow>[],
     this.todoFocusSessions = const <TodoFocusRow>[],
@@ -72,6 +77,15 @@ class BackupPayload {
   final List<AiConversationRow> aiConversations;
   final List<AiMessageRow> aiMessages;
   final List<AiResultRow> aiResults;
+
+  /// AI 记忆系统（schema v25 起）：只随完整备份导出，日记包不带；旧备份没有
+  /// 这五张表，解析为空列表。悬空的实体/日记/消息来源在 [_withRestorableRelations]
+  /// 中清理，恢复后由 `revalidateAiMemorySources` 与 `rebuildAiMemoryFts` 收尾。
+  final List<AiMemoryRow> aiMemories;
+  final List<AiMemorySourceRow> aiMemorySources;
+  final List<AiMemoryEntityRow> aiMemoryEntities;
+  final List<AiMemoryLogRow> aiMemoryLogs;
+  final List<AiMemoryRunRow> aiMemoryRuns;
 
   /// 待办清单与待办（schema v19 起）。只随完整备份导出，日记包不带；旧备份
   /// 没有这两张表，解析为空列表。所在清单不在载荷里的待办落回收集箱（见
@@ -198,6 +212,52 @@ class BackupPayload {
           database,
           'aiResults',
         ).map(AiResultRow.fromJson).toList(growable: false),
+        aiMemories: _optionalRows(database, 'aiMemories')
+            .map(
+              (row) => AiMemoryRow.fromJson(<String, dynamic>{
+                'attrs': '{}',
+                'authority': 3,
+                'importance': 3,
+                'status': 'active',
+                'pinned': false,
+                'sensitive': false,
+                'useCount': 0,
+                'version': 1,
+                ...row,
+              }),
+            )
+            .toList(growable: false),
+        aiMemorySources: _optionalRows(
+          database,
+          'aiMemorySources',
+        ).map(AiMemorySourceRow.fromJson).toList(growable: false),
+        aiMemoryEntities: _optionalRows(database, 'aiMemoryEntities')
+            .map(
+              (row) => AiMemoryEntityRow.fromJson(<String, dynamic>{
+                'aliases': '[]',
+                'summary': '',
+                'status': 'active',
+                'origin': 'diary_inferred',
+                'pinned': false,
+                'mentionCount': 0,
+                'version': 1,
+                ...row,
+              }),
+            )
+            .toList(growable: false),
+        aiMemoryLogs: _optionalRows(
+          database,
+          'aiMemoryLogs',
+        ).map(AiMemoryLogRow.fromJson).toList(growable: false),
+        aiMemoryRuns: _optionalRows(database, 'aiMemoryRuns')
+            .map(
+              (row) => AiMemoryRunRow.fromJson(<String, dynamic>{
+                'stats': '{}',
+                'status': 'done',
+                ...row,
+              }),
+            )
+            .toList(growable: false),
         todoLists: _optionalRows(database, 'todoLists')
             .map((row) {
               return TodoListRow.fromJson({
@@ -308,6 +368,19 @@ class BackupPayload {
     _unique(aiMessages.map((row) => row.messageId));
     _unique(aiResults.map((row) => row.id));
     _unique(aiResults.map((row) => row.resultId));
+    _unique(aiMemories.map((row) => row.id));
+    _unique(aiMemories.map((row) => row.memoryId));
+    _unique(
+      aiMemorySources.map(
+        (row) => (row.memoryId, row.sourceKind, row.sourceId),
+      ),
+    );
+    _unique(aiMemoryEntities.map((row) => row.id));
+    _unique(aiMemoryEntities.map((row) => row.entityId));
+    _unique(aiMemoryLogs.map((row) => row.id));
+    _unique(aiMemoryLogs.map((row) => row.logId));
+    _unique(aiMemoryRuns.map((row) => row.id));
+    _unique(aiMemoryRuns.map((row) => row.runId));
     _unique(todoLists.map((row) => row.id));
     _unique(todoLists.map((row) => row.listId));
     _unique(todos.map((row) => row.id));
@@ -389,6 +462,35 @@ class BackupPayload {
     final conversationIds = aiConversations
         .map((row) => row.conversationId)
         .toSet();
+    final restorableMessages = aiMessages
+        .where((row) => conversationIds.contains(row.conversationId))
+        .toList(growable: false);
+    final messageBusinessIds = restorableMessages
+        .map((row) => row.messageId)
+        .toSet();
+    final entityIds = aiMemoryEntities.map((row) => row.entityId).toSet();
+    final restorableMemories = <AiMemoryRow>[
+      for (final row in aiMemories)
+        row.entityId == null || entityIds.contains(row.entityId)
+            ? row
+            : row.copyWith(entityId: const Value(null)),
+    ];
+    final memoryAndEntityIds = <String>{
+      ...restorableMemories.map((row) => row.memoryId),
+      ...entityIds,
+    };
+    // 日记来源（sourceKind == 'diary'）暂不过滤缺失日记：先随记忆一起写入，
+    // 再由恢复/合并末尾的 `revalidateAiMemorySources(cleanupMissingDiaries: true)`
+    // 先完成推断记忆无源状态裁决（停用/软删），再删除悬空来源行。
+    final restorableMemorySources = aiMemorySources
+        .where((row) {
+          if (!memoryAndEntityIds.contains(row.memoryId)) return false;
+          if (row.sourceKind == 'message') {
+            return messageBusinessIds.contains(row.sourceId);
+          }
+          return true;
+        })
+        .toList(growable: false);
     // 待办所在的清单不在载荷里（手改或损坏的文件）时落回收集箱，不丢待办。
     final listIds = todoLists.map((row) => row.listId).toSet();
     return BackupPayload(
@@ -416,9 +518,7 @@ class BackupPayload {
           .where((row) => diaryBusinessIds.contains(row.diaryId))
           .toList(growable: false),
       aiConversations: aiConversations,
-      aiMessages: aiMessages
-          .where((row) => conversationIds.contains(row.conversationId))
-          .toList(growable: false),
+      aiMessages: restorableMessages,
       aiResults: aiResults
           .where(
             (row) =>
@@ -426,6 +526,11 @@ class BackupPayload {
                 diaryBusinessIds.contains(row.diaryId),
           )
           .toList(growable: false),
+      aiMemories: restorableMemories,
+      aiMemorySources: restorableMemorySources,
+      aiMemoryEntities: aiMemoryEntities,
+      aiMemoryLogs: aiMemoryLogs,
+      aiMemoryRuns: aiMemoryRuns,
       todoLists: todoLists,
       todos: <TodoRow>[
         for (final row in todos)
@@ -493,6 +598,23 @@ class BackupPayload {
             .map((row) => row.toJson())
             .toList(),
         'aiResults': (await database.select(database.aiResults).get())
+            .map((row) => row.toJson())
+            .toList(),
+        'aiMemories': (await database.select(database.aiMemories).get())
+            .map((row) => row.toJson())
+            .toList(),
+        'aiMemorySources':
+            (await database.select(database.aiMemorySources).get())
+                .map((row) => row.toJson())
+                .toList(),
+        'aiMemoryEntities':
+            (await database.select(database.aiMemoryEntities).get())
+                .map((row) => row.toJson())
+                .toList(),
+        'aiMemoryLogs': (await database.select(database.aiMemoryLogs).get())
+            .map((row) => row.toJson())
+            .toList(),
+        'aiMemoryRuns': (await database.select(database.aiMemoryRuns).get())
             .map((row) => row.toJson())
             .toList(),
         'todoLists': (await database.select(database.todoLists).get())
@@ -660,8 +782,13 @@ class BackupPayload {
                   ),
                 ),
       ],
-      // AI 结果与待办只有文字，没有媒体路径要改写。
+      // AI 结果、记忆与待办只有文字，没有媒体路径要改写。
       aiResults: aiResults,
+      aiMemories: aiMemories,
+      aiMemorySources: aiMemorySources,
+      aiMemoryEntities: aiMemoryEntities,
+      aiMemoryLogs: aiMemoryLogs,
+      aiMemoryRuns: aiMemoryRuns,
       todoLists: todoLists,
       todos: todos,
       todoFocusSessions: todoFocusSessions,
@@ -787,6 +914,11 @@ class BackupPayload {
     await database.delete(database.aiMessages).go();
     await database.delete(database.aiConversations).go();
     await database.delete(database.aiResults).go();
+    await database.delete(database.aiMemorySources).go();
+    await database.delete(database.aiMemories).go();
+    await database.delete(database.aiMemoryEntities).go();
+    await database.delete(database.aiMemoryLogs).go();
+    await database.delete(database.aiMemoryRuns).go();
     await database.delete(database.todos).go();
     await database.delete(database.todoLists).go();
     await database.delete(database.todoFocusSessions).go();
@@ -850,6 +982,26 @@ class BackupPayload {
         database.aiResults,
         aiResults.map((row) => row.toCompanion(false)).toList(),
       );
+      batch.insertAll(
+        database.aiMemoryEntities,
+        aiMemoryEntities.map((row) => row.toCompanion(false)).toList(),
+      );
+      batch.insertAll(
+        database.aiMemories,
+        aiMemories.map((row) => row.toCompanion(false)).toList(),
+      );
+      batch.insertAll(
+        database.aiMemorySources,
+        aiMemorySources.map((row) => row.toCompanion(false)).toList(),
+      );
+      batch.insertAll(
+        database.aiMemoryLogs,
+        aiMemoryLogs.map((row) => row.toCompanion(false)).toList(),
+      );
+      batch.insertAll(
+        database.aiMemoryRuns,
+        aiMemoryRuns.map((row) => row.toCompanion(false)).toList(),
+      );
       // 待办按业务 id 引用清单与日记，没有外键，写入顺序无关。
       batch.insertAll(
         database.todoLists,
@@ -868,5 +1020,8 @@ class BackupPayload {
     // 上级按业务 id 引用，文件里的层级可能指向不在文件里的本子（旧版本手改、
     // 损坏）：改回顶层，与合并导入同一口径。
     await database.repairNotebookHierarchy();
+    // 重建记忆来源可见性状态与本地 FTS5 索引。
+    await database.revalidateAiMemorySources(cleanupMissingDiaries: true);
+    await database.rebuildAiMemoryFts();
   }
 }

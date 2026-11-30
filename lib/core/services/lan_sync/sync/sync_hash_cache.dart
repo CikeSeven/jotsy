@@ -242,3 +242,76 @@ String syncTodoFingerprint(SyncRawTodo row) =>
           ..integer(row.createdAt)
           ..integer(row.updatedAt))
         .finish();
+
+String syncAiMemoryEntityFingerprint(
+  SyncRawAiMemoryEntity row,
+  List<SyncRawAiMemorySource> sources,
+) {
+  final fp = SyncFingerprint()
+    ..string(row.entityId)
+    ..string(row.kind)
+    ..string(row.name)
+    ..string(row.aliases)
+    ..string(row.relation)
+    ..string(row.summary)
+    ..string(row.status == 'suspended' ? 'active' : row.status)
+    ..string(row.origin)
+    ..boolean(row.pinned)
+    ..integer(row.createdAt)
+    ..integer(row.updatedAt)
+    ..integer(row.deletedAt);
+  _feedMemorySources(fp, sources);
+  return fp.finish();
+}
+
+String syncAiMemoryFingerprint(
+  SyncRawAiMemory row,
+  List<SyncRawAiMemorySource> sources,
+) {
+  final fp = SyncFingerprint()
+    ..string(row.memoryId)
+    ..string(row.kind)
+    ..string(row.entityId)
+    ..string(row.content)
+    ..string(row.attrs)
+    ..string(row.origin)
+    ..integer(row.authority)
+    ..string(row.confidence?.toString())
+    ..integer(row.importance)
+    ..string(row.status == 'suspended' ? 'active' : row.status)
+    ..boolean(row.pinned)
+    ..boolean(row.sensitive)
+    ..integer(row.validFrom)
+    ..integer(row.validTo)
+    ..integer(row.observedAt)
+    ..string(row.supersededBy)
+    ..integer(row.createdAt)
+    ..integer(row.updatedAt)
+    ..integer(row.deletedAt);
+  _feedMemorySources(fp, sources);
+  return fp.finish();
+}
+
+void _feedMemorySources(
+  SyncFingerprint fp,
+  List<SyncRawAiMemorySource> sources,
+) {
+  final sorted = sources.toList()
+    ..sort((a, b) {
+      final k = a.sourceKind.compareTo(b.sourceKind);
+      if (k != 0) return k;
+      final id = a.sourceId.compareTo(b.sourceId);
+      if (id != 0) return id;
+      final q = (a.quote ?? '').compareTo(b.quote ?? '');
+      if (q != 0) return q;
+      return a.createdAt.compareTo(b.createdAt);
+    });
+  fp.integer(sorted.length);
+  for (final s in sorted) {
+    fp
+      ..string(s.sourceKind)
+      ..string(s.sourceId)
+      ..string(s.quote)
+      ..integer(s.createdAt);
+  }
+}

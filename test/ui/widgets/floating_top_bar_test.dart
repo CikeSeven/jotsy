@@ -19,6 +19,7 @@ final GlobalKey _anchor = GlobalKey();
 
 /// 一页长内容：顶端留出状态栏、页头 300 高（锚点在页头末尾），下面是长正文。
 Widget _page({
+  Brightness brightness = Brightness.light,
   AppGlassStyle style = const AppGlassStyle(),
   bool hideOnScroll = true,
   String? title = '雨后的小巷',
@@ -31,7 +32,7 @@ Widget _page({
   bool highContrast = false,
 }) {
   return MaterialApp(
-    theme: expressiveTestTheme(Brightness.light),
+    theme: expressiveTestTheme(brightness),
     locale: const Locale('zh'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -108,21 +109,24 @@ void main() {
     expect(material.shape, isA<StadiumBorder>());
   });
 
-  testWidgets('状态栏底条往下铺过浮岛那一行后渐隐，浮岛画在它之上', (WidgetTester tester) async {
+  testWidgets('状态栏底条全段半透明渐隐并收在浮岛中下部，浮岛画在它之上', (WidgetTester tester) async {
     await tester.pumpWidget(_page());
     final strip = tester.widget<GlassSurface>(_stripGlass);
-    // 经典：纸色、不模糊，自上而下渐隐（与首页顶栏同一种渐隐）。
-    expect(strip.fill, _paper);
+    // 经典：纸色 75% 起自最顶端平滑渐隐、不模糊，无上半截不透明实体。
+    expect(
+      strip.fill,
+      _paper.withValues(alpha: FloatingTopBarStatusStrip.classicOpacity),
+    );
     expect(strip.blur, isFalse);
     expect(strip.fadeToBottom, isTrue);
+    expect(strip.fadeFraction, 1);
     final band = tester.getRect(_stripGlass);
     expect(band.top, 0);
-    expect(band.height, _statusBar + FloatingTopBar.extent);
-    // 岛那一行整个落在渐隐带里。
-    expect(
-      tester.getRect(_back).bottom,
-      lessThan(tester.getRect(_stripGlass).bottom),
-    );
+    expect(band.height, _statusBar + FloatingTopBarStatusStrip.fadeExtent);
+    // 底边上移至浮岛中下部（位于岛顶与岛底之间）。
+    final backRect = tester.getRect(_back);
+    expect(band.bottom, greaterThan(backRect.top));
+    expect(band.bottom, lessThan(backRect.bottom));
     // 叠放次序：内容 → 渐隐带 → 浮岛。
     final stack = tester.widget<Stack>(
       find
@@ -139,27 +143,44 @@ void main() {
     expect(layers, <Type>[FloatingTopBarStatusStrip, FloatingTopBar]);
   });
 
-  testWidgets('高对比度时底条只垫状态栏、不渐隐', (WidgetTester tester) async {
+  testWidgets('高对比度时经典与玻璃底条都只垫状态栏、不渐隐且保持不透明', (WidgetTester tester) async {
     await tester.pumpWidget(_page(highContrast: true));
+    final classicStrip = tester.widget<GlassSurface>(_stripGlass);
     expect(tester.getRect(_stripGlass).height, _statusBar);
-    expect(tester.widget<GlassSurface>(_stripGlass).fadeToBottom, isFalse);
+    expect(classicStrip.fadeToBottom, isFalse);
+    expect(classicStrip.fill, _paper);
+
+    await tester.pumpWidget(
+      _page(
+        style: const AppGlassStyle(mode: AppGlassMode.glass),
+        highContrast: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final glassStrip = tester.widget<GlassSurface>(_stripGlass);
+    expect(tester.getRect(_stripGlass).height, _statusBar);
+    expect(glassStrip.fadeToBottom, isFalse);
+    expect(glassStrip.fill, isNot(_paper));
+    expect(glassStrip.fill.a, 1);
   });
 
-  testWidgets('顶栏为玻璃时渐隐带是不透明的玻璃色、不模糊，岛是模糊的玻璃', (WidgetTester tester) async {
+  testWidgets('顶栏为玻璃时渐隐带跟随玻璃不透明度全段渐隐且不模糊，岛是模糊的玻璃', (WidgetTester tester) async {
     await tester.pumpWidget(
-      _page(style: const AppGlassStyle(mode: AppGlassMode.glass)),
+      _page(
+        style: const AppGlassStyle(mode: AppGlassMode.glass, tintOpacity: 0.6),
+      ),
     );
     // 返回岛、动作岛、标题胶囊、状态栏底条。
     expect(find.byType(GlassSurface), findsNWidgets(4));
     final strip = tester.widget<GlassSurface>(_stripGlass);
-    // 只是一次透明度过渡：上半截不透明，不模糊（重模糊会把底下的彩色
-    // 标签糊成色块透上来）。
+    // 全段保持透明（含状态栏），跟随玻璃不透明度设置，不模糊。
     expect(strip.blur, isFalse);
-    expect(strip.fill.a, 1);
+    expect(strip.fill.a, closeTo(0.6, 1e-6));
     expect(strip.fadeToBottom, isTrue);
+    expect(strip.fadeFraction, 1);
     expect(
       tester.getRect(_stripGlass).height,
-      _statusBar + FloatingTopBar.extent,
+      _statusBar + FloatingTopBarStatusStrip.fadeExtent,
     );
     // 渐隐带不模糊，岛照常是半透明、模糊的玻璃（同一区域只有这一层）。
     for (final island in tester.widgetList<GlassSurface>(_islandGlass)) {
@@ -178,6 +199,42 @@ void main() {
       ),
     );
     expect(region.value.statusBarIconBrightness, Brightness.dark);
+  });
+
+  testWidgets('暗色主题下状态栏图标为浅色且经典与玻璃渐隐带保持半透明全段渐隐', (WidgetTester tester) async {
+    await tester.pumpWidget(_page(brightness: Brightness.dark));
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.descendant(
+        of: find.byType(FloatingTopBarStatusStrip),
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+    );
+    expect(region.value.statusBarIconBrightness, Brightness.light);
+    final classicStrip = tester.widget<GlassSurface>(_stripGlass);
+    expect(
+      classicStrip.fill.a,
+      closeTo(FloatingTopBarStatusStrip.classicOpacity, 1e-6),
+    );
+    expect(classicStrip.fadeFraction, 1);
+
+    await tester.pumpWidget(
+      _page(
+        brightness: Brightness.dark,
+        style: const AppGlassStyle(mode: AppGlassMode.glass),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final glassStrip = tester.widget<GlassSurface>(_stripGlass);
+    expect(glassStrip.blur, isFalse);
+    expect(
+      glassStrip.fill.a,
+      closeTo(AppGlassStyle.defaults.tintOpacity, 1e-6),
+    );
+    expect(glassStrip.fadeFraction, 1);
+    expect(
+      tester.getRect(_stripGlass).height,
+      _statusBar + FloatingTopBarStatusStrip.fadeExtent,
+    );
   });
 
   testWidgets('轻微下滑不收起浮岛，滑过隐藏阈值才收起，往回轻滚超过浮出阈值即浮出', (WidgetTester tester) async {
@@ -224,6 +281,14 @@ void main() {
     await tester.pumpWidget(_page());
     final restTop = tester.getRect(_back).top;
 
+    // 岛显示时遮挡到岛那一行下缘。
+    expect(
+      FloatingTopBarCover.coveredBottomOf(
+        tester.element(find.byType(ListView)),
+      ),
+      _statusBar + FloatingTopBar.extent,
+    );
+
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(tester.getRect(_back).bottom, lessThanOrEqualTo(0));
@@ -231,12 +296,12 @@ void main() {
       tester.hitTestOnBinding(tester.getCenter(find.byType(ListView))),
       isNotNull,
     );
-    // 岛收起后那一行仍被渐隐带罩着，光标避让与查找跳转照样让开它。
+    // 岛收起后遮挡保留到渐隐带下缘，光标避让与查找跳转照样让开它。
     expect(
       FloatingTopBarCover.coveredBottomOf(
         tester.element(find.byType(ListView)),
       ),
-      _statusBar + FloatingTopBar.extent,
+      _statusBar + FloatingTopBarStatusStrip.fadeExtent,
     );
 
     await tester.drag(find.byType(ListView), const Offset(0, 100));

@@ -132,8 +132,12 @@ void main() {
         matching: find.byType(GlassSurface),
       ),
     );
-    expect(strip.fill, _paper);
+    expect(
+      strip.fill,
+      _paper.withValues(alpha: FloatingTopBarStatusStrip.classicOpacity),
+    );
     expect(strip.fadeToBottom, isTrue);
+    expect(strip.fadeFraction, 1);
   });
 
   testWidgets('顶栏为玻璃时渐隐带不模糊、岛总在模糊，且不在 Opacity / FadeTransition 之下', (

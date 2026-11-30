@@ -107,17 +107,18 @@ class FloatingTopBar extends StatelessWidget {
   }
 }
 
-/// 状态栏那一条的底，并往下铺过浮岛那一行逐渐变透明（与首页顶栏同一种
-/// 渐隐曲线，经 [GlassSurface.fadeToBottom]）：上半截是不透明的底，状态栏
-/// 图标在任何头图与背景上都看得清；下半截淡到没有，滚上去的内容在浮岛之下
-/// 逐渐隐去，不再在状态栏下沿切出一道硬边。浮岛画在它之上。
+/// 状态栏到浮岛中下部的渐隐带（经 [GlassSurface.fadeToBottom]，`fadeFraction`
+/// 为 1）：不保留上半截不透明实体，从屏幕最顶端（含状态栏）即保持半透明并
+/// 平滑淡到 0，底边收在状态栏下方 [fadeExtent]（36，较浮岛整行上移 20），
+/// 滚上去的内容在浮岛之下柔和隐去，不再在状态栏下沿切出硬边，也不遮挡浮岛
+/// 下半截。浮岛画在它之上。
 ///
-/// 只是一次透明度过渡，不模糊：经典时为 [color]（纸色 / 页面色），玻璃时为
-/// 玻璃的不透明等效色（`AppGlassResolved.solidFill`）。半透明加重模糊时，
-/// 底下正文里的彩色标签、图片会被糊成色块从状态栏那里透上来，显得脏；不
-/// 模糊也让压在上面的玻璃浮岛照常模糊（同一区域只有岛这一层模糊）。高对比度时不渐隐，回到只垫状态栏、下沿是实边（与
-/// 首页顶栏一致）。渐隐的尽头正好是内容静止时的上沿
-/// （[FloatingTopBar.extent]），没有通栏头图时内容静止时不被遮住。
+/// 只是一次透明度过渡，不模糊：经典时为 [color] 乘以 [classicOpacity]（75%），
+/// 玻璃时跟随玻璃材质的不透明度（`AppGlassResolved.fill`，正常态即
+/// `glass.tint`，默认 72%）。不模糊既避免彩色标签被糊成色块透入状态栏，也
+/// 让压在上面的玻璃浮岛照常模糊（同一区域只有岛这一层模糊）。高对比度时不
+/// 渐隐，退回只垫状态栏的不透明实边（经典为不透明 [color]，玻璃为
+/// `glass.solidFill`，与首页顶栏一致）。
 ///
 /// 同时决定状态栏图标的明暗：按所在的主题（预览页是这一篇的整页主题）给出
 /// [SystemUiOverlayStyle]，浮岛隐藏时也不会回落到应用主题。
@@ -126,8 +127,12 @@ class FloatingTopBarStatusStrip extends StatelessWidget {
 
   final Color color;
 
-  /// 状态栏之下渐隐带的高度：铺过浮岛那一行。
-  static const double fadeExtent = FloatingTopBar.extent;
+  /// 状态栏之下渐隐带的高度：底边落在浮岛中下部（岛占状态栏下 4..52，行底
+  /// 为 56），较原先铺满整行上移 20。
+  static const double fadeExtent = 36;
+
+  /// 经典材质下渐隐带顶端的起始不透明度：全段（含状态栏）保持通透。
+  static const double classicOpacity = 0.75;
 
   /// 此处是否渐隐（高对比度时不渐隐）。
   static bool fadesOf(BuildContext context) =>
@@ -154,9 +159,11 @@ class FloatingTopBarStatusStrip extends StatelessWidget {
     final height =
         MediaQuery.viewPaddingOf(context).top + (fades ? fadeExtent : 0);
     final glass = AppGlass.of(context);
+    // 正常态全段保持半透明：玻璃跟随 glass.tint（默认 72%），经典按 75%；
+    // 高对比度时 fades 与 glass.translucent 均为 false，退回不透明实色。
     final target = glass.isGlass(AppGlassComponent.topBars)
-        ? glass.solidFill
-        : color;
+        ? glass.fill
+        : (fades ? color.withValues(alpha: color.a * classicOpacity) : color);
     // 翻页换篇时底色随之过渡，不在半途硬切。
     final Widget fill = TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: target),
@@ -166,6 +173,7 @@ class FloatingTopBarStatusStrip extends StatelessWidget {
         fill: value ?? target,
         blur: false,
         fadeToBottom: fades,
+        fadeFraction: 1,
         child: const SizedBox.expand(),
       ),
     );

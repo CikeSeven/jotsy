@@ -41,6 +41,7 @@ class GlassSurface extends StatelessWidget {
     this.shadowColor,
     this.progress = 1,
     this.fadeToBottom,
+    this.fadeFraction = GlassBottomFadePainter.defaultFadeFraction,
     this.extendAbove = 0,
     this.extendAboveVisible,
     this.grouped = false,
@@ -52,6 +53,14 @@ class GlassSurface extends StatelessWidget {
              (extendAbove == 0 && extendAboveVisible == null ||
                  fadeToBottom != null),
          'extendAbove 不能为负，且与 extendAboveVisible 只用于渐变结构'
+         '（fadeToBottom 非 null）。',
+       ),
+       assert(
+         fadeFraction > 0 &&
+             fadeFraction <= 1 &&
+             (fadeFraction == GlassBottomFadePainter.defaultFadeFraction ||
+                 fadeToBottom != null),
+         'fadeFraction 必须在 (0, 1] 之间，且只用于渐变结构'
          '（fadeToBottom 非 null）。',
        ),
        assert(
@@ -112,6 +121,12 @@ class GlassSurface extends StatelessWidget {
   ///
   /// 只适合直角、不画描边与投影的表面（顶栏）。
   final bool? fadeToBottom;
+
+  /// 自下缘往上量的渐变高度占比（范围 `(0, 1]`，默认
+  /// [GlassBottomFadePainter.defaultFadeFraction]）：首页顶栏保留上半截完整、
+  /// 下半截淡出（0.5）；浮岛顶栏状态栏渐隐带设为 1，不保留上半截实段，从最上缘
+  /// 即开始平滑淡出。只用于渐变结构（[fadeToBottom] 非 null）。
+  final double fadeFraction;
 
   /// 玻璃越过表面的上缘再往上铺多高（只画、不占布局、不接点按）：一条
   /// 顶栏由上下几片拼成时（日记页：刊头 + 钉住的标签栏），整条栏只用最下面
@@ -331,6 +346,7 @@ class GlassSurface extends StatelessWidget {
                     fade: fading,
                     fill: fill,
                     eraseBackdrop: enabled && fading,
+                    fadeFraction: fadeFraction,
                     overhang: extendAbove,
                     visibleOverhang: extendAboveVisible,
                   ),

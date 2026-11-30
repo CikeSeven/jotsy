@@ -12179,7 +12179,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiOptionAgentSteps => '1 回の回答の最大ステップ数';
 
   @override
-  String get aiOptionAgentStepsSubtitle => '1 ステップで複数のツールを呼べます。最後のステップは回答のみ';
+  String get aiOptionAgentStepsSubtitle =>
+      '1 ステップで複数のツールを呼べます。上限があるときは最後のステップは回答のみ、無制限のときはいつでも停止できます';
+
+  @override
+  String aiSteps(int count) {
+    return '$count ステップ';
+  }
+
+  @override
+  String get aiAgentStepsUnlimited => '無制限';
 
   @override
   String get aiPromptAgentSystem =>

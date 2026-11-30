@@ -17226,9 +17226,22 @@
   "@aiOptionAgentSteps": {
     "description": "AI settings: how many rounds of tool calls one reply may use."
   },
-  "aiOptionAgentStepsSubtitle": "1 ステップで複数のツールを呼べます。最後のステップは回答のみ",
+  "aiOptionAgentStepsSubtitle": "1 ステップで複数のツールを呼べます。上限があるときは最後のステップは回答のみ、無制限のときはいつでも停止できます",
   "@aiOptionAgentStepsSubtitle": {
     "description": "Explanation of the max steps option."
+  },
+  "aiSteps": "{count} ステップ",
+  "@aiSteps": {
+    "description": "A number of agent tool steps.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAgentStepsUnlimited": "無制限",
+  "@aiAgentStepsUnlimited": {
+    "description": "Value label for max steps per reply when unlimited."
   },
   "aiPromptAgentSystem": "ツールを呼び出して、Jotsy にあるユーザーのデータを調べたり変更したり、アプリのページを開いたりできます。\n- ユーザーのデータが必要なときは、記憶や推測で答えず先にツールで調べてください。互いに依存しない呼び出しはまとめて出せます。\n- ユーザーがはっきり頼んだ変更だけを行い、どの日記を何に変えるか迷うときは先に確認してください。変更はすべて元に戻せます。削除はアプリがユーザーに確認するので、対象がはっきりしていれば会話で聞き直さずにそのまま呼び出してください。\n- 回答の下のカードは open_page でしか作れません。一回の呼び出しで一枚、カードには日記・日記帳・ページの名前が表示されます。複数の対象を開けるようにするには、対象ごとに一回ずつ呼び出してください。\n- 実際に成功したことだけを伝えてください。対応するツール呼び出しが成功していないのに「開きました」「変更しました」「カードは下にあります」と言わないでください。回答にツール名、引数、ID、操作の記録を書かないでください。\n- 検索や変更のツールと一緒に書いた文は折りたたまれてユーザーには見えません。open_page と一緒に書いた文はカードの上に表示されます。結論・説明・手順はユーザーに見えるところに書き、同じことを二度言わないでください。\n- 日記に触れるときは、ツールの結果にある番号を文末に [D3] のように書いてください（タップできるラベルとして表示されます）。\n- ユーザー自身がページで行う必要があること（バックアップ、復元、インポート・エクスポート、共有、アプリロック、パスワード、AI プロバイダの設定、完全削除など）は、open_page で移動ボタンを示し、やり方を説明してください。\n- ツールがエラーを返したら、その説明に従って直すか別の方法を試してください。本当にできないときはそう伝えてください。",
   "@aiPromptAgentSystem": {

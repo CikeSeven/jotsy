@@ -1,13 +1,17 @@
-// AI 对话页（重设计版 + 超长列表极致性能优化）：
+// AI 对话页（浮岛顶栏 + 悬浮输入栏 + 超长列表极致性能优化）：
 //
 // 只负责装配与状态隔离，将频繁变化的区块拆分为独立子树，避免局部更新牵连全页重建：
-// - [AiChatTopBarSlot]：单独监听 `aiConversationProvider(id)`，标题/置顶更新不重建消息流；
+// - 顶栏经 [FloatingTopBarHost] 叠放于消息流之上：[FloatingBackIsland]、
+//   [AiChatTitleIslandSlot]（单独监听 `aiConversationProvider(id)`，标题/置顶更新
+//   不重建消息流）与 [AiChatActionsIsland]；
 // - [AiChatMessageList]：基于 `AiChatScrollView`（反向顶对齐视口）+ SQLite 尾部分页
-//   （60 起步、按需 +80）+ LRU 消息解析缓存，数千条超长对话 O(1) 秒开、零跳动、零重解；
-// - [AiChatComposerSlot]：单独监听附图控制器与确认等待态，打字、选图、计时器跳秒
-//   绝不重建上方历史消息。
+//   （60 起步、按需 +80）+ LRU 消息解析缓存，上下留白位于滚动内容内，消息可穿过
+//   顶部浮岛与底部悬浮输入栏的圆角与玻璃后方；
+// - [AiChatComposerSlot]：作为聊天区 `Stack` 底部悬浮层，经 [AiComposerExtentReporter]
+//   向消息流与回到底部浮钮上报实测高度，并经 `SnackBarClearanceHost` +
+//   `SnackBarClearanceArea` 自动避让浮动提示条；打字、选图、计时器跳秒绝不重建历史消息。
 // - 级联“＋”菜单提供“对话范围”（含自定义日期与固定一篇日记）、人设、相册与拍照；
-//   顶部标题菜单提供重命名、置顶、导出与删除；欢迎态顶栏可直接切换人设。
+//   顶部标题浮岛菜单提供重命名、置顶、导出与删除；欢迎态中间浮岛可直接切换人设。
 
 import 'dart:async';
 
@@ -26,8 +30,11 @@ import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../diaries/controllers/diary_comment_images_controller.dart';
-import '../../widgets/keyboard_visibility.dart';
+import '../../widgets/floating_top_bar/floating_island.dart';
+import '../../widgets/floating_top_bar/floating_top_bar.dart';
+import '../../widgets/floating_top_bar/floating_top_bar_host.dart';
 import '../../widgets/route_entrance_waiter.dart';
+import '../../widgets/snack_bar_clearance.dart';
 import '../../widgets/width_layout_builder.dart';
 import '../controllers/ai_chat_controller.dart';
 import '../controllers/ai_chat_flows.dart';
@@ -45,6 +52,7 @@ import '../sections/chat/ai_chat_history_panel.dart';
 import '../sections/chat/ai_chat_message_list.dart';
 import '../sections/chat/ai_chat_model_sheet.dart';
 import '../sections/chat/ai_chat_slots.dart';
+import '../sections/chat/ai_chat_top_bar.dart';
 import '../viewmodels/ai_parsed_message.dart';
 import '../viewmodels/ai_task_prompts.dart';
 import '../widgets/ai_chat_scroll_controller.dart';
@@ -115,6 +123,10 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
   DateTime _busyStartedAt = DateTime.now();
   bool _wasBusy = false;
 
+  /// 底部悬浮输入栏的实测总高度（含底部安全区与悬浮留白），只通知消息流的底部
+  /// 留白与回到底部浮钮，避免输入栏换行增高时触发整页重建。
+  final ValueNotifier<double> _composerExtent = ValueNotifier<double>(0);
+
   @override
   void initState() {
     super.initState();
@@ -174,6 +186,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
 
   @override
   void dispose() {
+    _composerExtent.dispose();
     _images.dispose();
     _pickResult.dispose();
     _entrance.dispose();
@@ -183,6 +196,13 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onComposerExtentChanged(double height) {
+    if (!mounted) return;
+    if ((_composerExtent.value - height).abs() >= 0.5) {
+      _composerExtent.value = height;
+    }
   }
 
   void _onControllerChanged() {
@@ -440,121 +460,155 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     return AppPageBackground(
       area: AppBackgroundArea.other,
       child: Builder(
-        builder: (BuildContext context) => AiTapOutsideUnfocus(
-          child: WidthLayoutBuilder(
-            builder: (BuildContext context, double width) {
-              final docked =
-                  AppBreakpoints.classOf(width) == AppWindowClass.expanded;
-              final chatWidth = docked ? width - _dockWidth - 1 : width;
-              final side = AppContentWidth.gutter(
-                chatWidth,
-                AppContentWidth.reading,
-              );
-              final panel = AiChatHistoryPanel(
-                currentId: id,
-                onSelect: (value) => unawaited(_openConversation(value)),
-                onNewChat: () => unawaited(_startNew()),
-                onSettings: _openSettings,
-                onDeleted: _onDeleted,
-                onExport: _openExport,
-                onRecaps: ref.watch(aiModuleAvailableProvider(AiModule.recap))
-                    ? _openRecap
-                    : null,
-              );
-              final messageList = AiChatMessageList(
-                controller: _controller,
-                scroll: _scroll,
-                reveal: _reveal,
-                side: side,
-                docked: docked,
-                parseCache: widget.parseCache,
-                onAsk: (question) => unawaited(_send(question)),
-                onOpenConversation: (value) =>
-                    unawaited(_openConversation(value)),
-                onShowAllChats: docked
-                    ? null
-                    : () => _scaffold.currentState?.openDrawer(),
-                onRecap: _openRecap,
-                onEditLast: (question) => unawaited(_editLast(question)),
-                onRetryWithModel: (model) => unawaited(_retryWithModel(model)),
-                actionsFor: _actions,
-              );
-
-              return Scaffold(
-                key: _scaffold,
-                backgroundColor: AppPageBackdrop.pageColorOf(context),
-                drawer: docked
-                    ? null
-                    : AiChatHistoryDrawer(pageWidth: width, child: panel),
-                drawerEnableOpenDragGesture: false,
-                appBar: AiChatTopBarSlot(
-                  conversationId: id,
-                  persona: persona,
-                  scopeLabel: scopeLabel,
-                  docked: docked,
-                  blank: blank,
-                  onHistory: () => _scaffold.currentState?.openDrawer(),
+        builder: (BuildContext context) => SnackBarClearanceHost(
+          child: AiTapOutsideUnfocus(
+            child: WidthLayoutBuilder(
+              builder: (BuildContext context, double width) {
+                final docked =
+                    AppBreakpoints.classOf(width) == AppWindowClass.expanded;
+                final chatWidth = docked ? width - _dockWidth - 1 : width;
+                final side = AppContentWidth.gutter(
+                  chatWidth,
+                  AppContentWidth.reading,
+                );
+                // 仅读 viewPadding.top（键盘升降期间恒定），避免整页逐帧重建。
+                final topInset =
+                    MediaQuery.viewPaddingOf(context).top +
+                    FloatingTopBar.extent;
+                final panel = AiChatHistoryPanel(
+                  currentId: id,
+                  onSelect: (value) => unawaited(_openConversation(value)),
                   onNewChat: () => unawaited(_startNew()),
-                  onDelete: (row) => unawaited(_deleteCurrent(row)),
-                  onExport: _openExport,
                   onSettings: _openSettings,
-                  onSwitchPersona: busy
+                  onDeleted: _onDeleted,
+                  onExport: _openExport,
+                  onRecaps: ref.watch(aiModuleAvailableProvider(AiModule.recap))
+                      ? _openRecap
+                      : null,
+                );
+                final messageList = AiChatMessageList(
+                  controller: _controller,
+                  scroll: _scroll,
+                  reveal: _reveal,
+                  side: side,
+                  docked: docked,
+                  topInset: topInset,
+                  bottomInset: _composerExtent,
+                  onAsk: (question) => unawaited(_send(question)),
+                  onOpenConversation: (value) =>
+                      unawaited(_openConversation(value)),
+                  onShowAllChats: docked
                       ? null
-                      : () => unawaited(_pickPersona()),
-                ),
-                body: docked
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          SizedBox(width: _dockWidth, child: panel),
-                          VerticalDivider(
-                            width: 1,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.outlineVariant.withValues(alpha: 0.5),
-                          ),
-                          Expanded(child: messageList),
-                        ],
-                      )
-                    : messageList,
-                bottomNavigationBar: KeyboardInsetPadding(
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: docked ? _dockWidth + 1 : 0,
-                    ),
-                    child: AiChatComposerSlot(
-                      controller: _controller,
-                      input: _input,
-                      inputFocus: _inputFocus,
-                      images: _images,
-                      pickResult: _pickResult,
-                      side: side,
-                      busy: busy,
-                      blank: blank,
-                      ready: _ready,
-                      busyStartedAt: _busyStartedAt,
-                      defaultPersonaId: _defaultPersonaId,
-                      onSend: () => unawaited(_send()),
-                      onStop: _controller.stop,
-                      onPickImages: () => unawaited(_pickImages()),
-                      onTakePhoto: AppPlatform.supportsCameraCapture
-                          ? () => unawaited(_pickImages(camera: true))
-                          : null,
-                      onSelectScope: (scope) =>
-                          unawaited(_controller.updateScope(scope)),
-                      onPickScopeSheet: () => unawaited(_pickScopeSheet()),
-                      onPickDateRange: () => unawaited(_pickDateRange()),
-                      onPickDiary: () => unawaited(_pickDiaryScope()),
-                      onPickPersona: () => unawaited(_pickPersona()),
-                      onResetPersona: () => unawaited(
-                        _controller.updatePersona(_defaultPersonaId),
-                      ),
-                      onPickModel: () => unawaited(_pickModel()),
-                    ),
+                      : () => _scaffold.currentState?.openDrawer(),
+                  onRecap: _openRecap,
+                  onEditLast: (question) => unawaited(_editLast(question)),
+                  onRetryWithModel: (model) =>
+                      unawaited(_retryWithModel(model)),
+                  actionsFor: _actions,
+                  parseCache: widget.parseCache,
+                );
+                final composer = AiChatComposerSlot(
+                  controller: _controller,
+                  input: _input,
+                  inputFocus: _inputFocus,
+                  images: _images,
+                  pickResult: _pickResult,
+                  side: side,
+                  busy: busy,
+                  blank: blank,
+                  ready: _ready,
+                  busyStartedAt: _busyStartedAt,
+                  defaultPersonaId: _defaultPersonaId,
+                  onSend: () => unawaited(_send()),
+                  onStop: _controller.stop,
+                  onPickImages: () => unawaited(_pickImages()),
+                  onTakePhoto: AppPlatform.supportsCameraCapture
+                      ? () => unawaited(_pickImages(camera: true))
+                      : null,
+                  onSelectScope: (scope) =>
+                      unawaited(_controller.updateScope(scope)),
+                  onPickScopeSheet: () => unawaited(_pickScopeSheet()),
+                  onPickDateRange: () => unawaited(_pickDateRange()),
+                  onPickDiary: () => unawaited(_pickDiaryScope()),
+                  onPickPersona: () => unawaited(_pickPersona()),
+                  onResetPersona: () =>
+                      unawaited(_controller.updatePersona(_defaultPersonaId)),
+                  onPickModel: () => unawaited(_pickModel()),
+                );
+                final chatPane = FloatingTopBarHost(
+                  statusBarColor: AppPageBackdrop.solidBarColorOf(context),
+                  hideOnScroll: false,
+                  contentMaxWidth: AppContentWidth.reading,
+                  leading: const FloatingBackIsland(),
+                  middle: AiChatTitleIslandSlot(
+                    conversationId: id,
+                    persona: persona,
+                    scopeLabel: scopeLabel,
+                    blank: blank,
+                    onDelete: (row) => unawaited(_deleteCurrent(row)),
+                    onExport: _openExport,
+                    onSettings: _openSettings,
+                    onSwitchPersona: busy
+                        ? null
+                        : () => unawaited(_pickPersona()),
                   ),
-                ),
-              );
-            },
+                  trailing: AiChatActionsIsland(
+                    docked: docked,
+                    blank: blank,
+                    onHistory: () => _scaffold.currentState?.openDrawer(),
+                    onNewChat: () => unawaited(_startNew()),
+                    onSettings: _openSettings,
+                  ),
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned.fill(child: messageList),
+                      // 悬浮输入栏直接叠于滚动视口之上（参考 phase），圆角外侧
+                      // 透明，下方滚过的消息可完整透出；顶边止于浮岛下缘，极矮
+                      // 屏弹键盘时不遮挡顶栏。
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: topInset,
+                        bottom: 0,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: AiComposerExtentReporter(
+                            onChanged: _onComposerExtentChanged,
+                            child: composer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+
+                return Scaffold(
+                  key: _scaffold,
+                  backgroundColor: AppPageBackdrop.pageColorOf(context),
+                  drawer: docked
+                      ? null
+                      : AiChatHistoryDrawer(pageWidth: width, child: panel),
+                  drawerEnableOpenDragGesture: false,
+                  onDrawerChanged: (_) => _inputFocus.unfocus(),
+                  body: docked
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SizedBox(width: _dockWidth, child: panel),
+                            VerticalDivider(
+                              width: 1,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant
+                                  .withValues(alpha: 0.5),
+                            ),
+                            Expanded(child: chatPane),
+                          ],
+                        )
+                      : chatPane,
+                );
+              },
+            ),
           ),
         ),
       ),

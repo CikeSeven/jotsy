@@ -320,8 +320,15 @@ void main() {
         ).ignore();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
+        // 浮动 SnackBar 经 SnackBarClearanceHost 抬高 insetPadding，检测可见卡片底边。
+        final snackCard = find
+            .descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Material),
+            )
+            .first;
         expect(
-          tester.getRect(find.byType(SnackBar)).bottom,
+          tester.getRect(snackCard).bottom,
           lessThanOrEqualTo(tester.getRect(find.byType(TextField)).top),
         );
         ScaffoldMessenger.of(context).removeCurrentSnackBar();

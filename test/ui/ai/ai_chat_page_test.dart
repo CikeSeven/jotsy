@@ -182,6 +182,8 @@ void main() {
     expect(requests, isNotEmpty);
     expect(find.textContaining('你在海边走了很久'), findsOneWidget);
 
+    // 推进右岛 FloatingIslandSlot 的展开动画后再点“新对话”。
+    await tester.pump(const Duration(milliseconds: 350));
     // 新对话：回到欢迎页，刚才那段在“最近的对话”里。
     await tester.tap(find.byTooltip(h.l10n.aiChatNewChat));
     await settleMany(h, 3);
@@ -242,6 +244,8 @@ void main() {
     // 标题、检索计划这类短请求不带思考。
     expect(requests.first.thinking, AiThinkingLevel.off);
 
+    // 推进右岛 FloatingIslandSlot 的展开动画后再点“新对话”。
+    await tester.pump(const Duration(milliseconds: 350));
     // 新对话沿用最近那段的选择。
     await tester.tap(find.byTooltip(h.l10n.aiChatNewChat));
     await settleMany(h, 3);

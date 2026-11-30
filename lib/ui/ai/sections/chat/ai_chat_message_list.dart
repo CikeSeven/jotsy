@@ -22,6 +22,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +62,8 @@ class AiChatMessageList extends ConsumerStatefulWidget {
     required this.reveal,
     required this.side,
     required this.docked,
+    required this.topInset,
+    required this.bottomInset,
     required this.onAsk,
     required this.onOpenConversation,
     required this.onShowAllChats,
@@ -76,6 +79,13 @@ class AiChatMessageList extends ConsumerStatefulWidget {
   final AiRevealHandoff reveal;
   final double side;
   final bool docked;
+
+  /// 状态栏 + 浮岛顶栏高度；留白放在滚动内容内部，滚动时消息可穿过浮岛下方。
+  final double topInset;
+
+  /// 底部悬浮输入栏实测总高度；通过监听局部更新底部留白与回到底部浮钮，
+  /// 输入栏换行或增减附图时不触发历史消息重建。
+  final ValueListenable<double> bottomInset;
   final ValueChanged<String> onAsk;
   final ValueChanged<String> onOpenConversation;
   final VoidCallback? onShowAllChats;
@@ -310,10 +320,21 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
     );
 
     // 空白新对话显示欢迎页（不挂载反向消息滚动控制器）。
+    // 上下留白写在滚动内容内部，让页面滚动时可穿过顶部浮岛与底部悬浮输入栏。
     if (id == null && !busy) {
-      return SingleChildScrollView(
-        key: const ValueKey<String>('chat-welcome'),
-        padding: EdgeInsets.fromLTRB(widget.side, 8, widget.side, 24),
+      return ValueListenableBuilder<double>(
+        valueListenable: widget.bottomInset,
+        builder: (BuildContext context, double bottom, Widget? child) =>
+            SingleChildScrollView(
+              key: const ValueKey<String>('chat-welcome'),
+              padding: EdgeInsets.fromLTRB(
+                widget.side,
+                widget.topInset + 8,
+                widget.side,
+                bottom + 20,
+              ),
+              child: child,
+            ),
         child: AiChatWelcome(
           persona: persona,
           agent: prefs.agent.enabled,
@@ -346,12 +367,20 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
     // 打开已有对话且首屏窗口还没读出来时先留白，防止闪出空状态或破坏滚动恢复。
     if (id != null && window == null && !busy) {
       if (windowError && windowQuery != null) {
-        return Center(
-          child: TextButton.icon(
-            onPressed: () =>
-                ref.invalidate(aiMessagesWindowProvider(windowQuery)),
-            icon: const FaIcon(FontAwesomeIcons.rotateRight, size: 13),
-            label: Text(l10n.commonRetry),
+        return ValueListenableBuilder<double>(
+          valueListenable: widget.bottomInset,
+          builder: (BuildContext context, double bottom, Widget? child) =>
+              Padding(
+                padding: EdgeInsets.only(top: widget.topInset, bottom: bottom),
+                child: child,
+              ),
+          child: Center(
+            child: TextButton.icon(
+              onPressed: () =>
+                  ref.invalidate(aiMessagesWindowProvider(windowQuery)),
+              icon: const FaIcon(FontAwesomeIcons.rotateRight, size: 13),
+              label: Text(l10n.commonRetry),
+            ),
           ),
         );
       }
@@ -505,8 +534,15 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
               freezeAnchorToken: freezeToken,
               freezeAnchor: busy && !following,
               slivers: <Widget>[
-                // Sliver 0：底部呼吸留白（反向视口中索引 0 位于最底边）。
-                const SliverToBoxAdapter(child: SizedBox(height: 18)),
+                // Sliver 0：底部悬浮输入栏避让 + 呼吸留白（反向视口中索引 0 在最底边）；
+                // 留白在滚动内容内，向上翻看历史时消息可从悬浮输入栏下方顺滑穿过。
+                SliverToBoxAdapter(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: widget.bottomInset,
+                    builder: (_, double bottom, _) =>
+                        SizedBox(height: bottom + 12),
+                  ),
+                ),
                 // Sliver 1：进行中回答（独立 sliver，不触发历史消息重排与重绘）。
                 pendingSliver,
                 // Sliver 2：历史消息（按新 → 旧索引，O(1) key 定位，LRU 解析缓存）。
@@ -546,8 +582,10 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
                             ),
                     ),
                   ),
-                // Sliver 4：顶部留白。
-                const SliverToBoxAdapter(child: SizedBox(height: 10)),
+                // Sliver 4：顶部浮岛与状态栏留白（反向视口末尾即最顶边）。
+                SliverToBoxAdapter(
+                  child: SizedBox(height: widget.topInset + 10),
+                ),
               ],
             ),
           ),
@@ -558,10 +596,14 @@ class _AiChatMessageListState extends ConsumerState<AiChatMessageList> {
       child: Stack(
         children: <Widget>[
           Positioned.fill(child: scrollView),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 8,
+          ValueListenableBuilder<double>(
+            valueListenable: widget.bottomInset,
+            builder: (_, double bottom, Widget? child) => Positioned(
+              left: 0,
+              right: 0,
+              bottom: bottom + 4,
+              child: child!,
+            ),
             child: Center(
               child: AiScrollToBottomButton(controller: widget.scroll),
             ),

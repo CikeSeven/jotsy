@@ -11973,7 +11973,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOptionAgentSteps => '每次回答最多步数';
 
   @override
-  String get aiOptionAgentStepsSubtitle => '每一步可以同时调用多个工具；最后一步只作答';
+  String get aiOptionAgentStepsSubtitle =>
+      '每一步可以同时调用多个工具；设了上限时最后一步只作答，不设上限时可随时停止';
+
+  @override
+  String aiSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String get aiAgentStepsUnlimited => '不设上限';
 
   @override
   String get aiPromptAgentSystem =>

@@ -39,9 +39,10 @@ typedef MorphLandingResolver<T> = List<MorphLanding> Function(T? result);
 /// 空等一帧再量落点、起步。
 ///
 /// 曲线：展开为 [ExpressiveMotion.containerSpring]（一按就走、平滑落稳）；
-/// 收回为 [ExpressiveMotion.morphLandCurve]（带着余速落进落点），落点接住
-/// 余速回弹（[ExpressiveMotion.morphLandBounce]），弹性留在落点上，整页
-/// 不在终点前后晃。
+/// 收回时带着余速落进落点，落点接住余速回弹，弹性留在落点上，整页不在终点
+/// 前后晃：落进小控件为 [ExpressiveMotion.morphLandAnchorCurve]（更快、余速
+/// 更大，控件回弹 [ExpressiveMotion.morphLandAnchorBounce]），落进活卡片为
+/// [ExpressiveMotion.morphLandCurve]（[ExpressiveMotion.morphLandBounce]）。
 ///
 /// 下层页面（[delegatedTransition]）：画快照时暂停下层动画，实时绘制时照常；
 /// 按主题转场推入期间，下层照主题让开（与 `MaterialPageRoute` 相同），开始
@@ -207,14 +208,18 @@ class MorphPageRoute<T> extends MaterialPageRoute<T> {
       _geometry.target = target;
       // 活卡片拍成了图：容器接管它的样子，卡片在落下途中不画。
       _session?.startLanding(chosen, takesOverTarget: target?.image != null);
-      gate.open(
-        duration: target == null
-            ? ExpressiveMotion.medium
-            : ExpressiveMotion.morphLand,
-        curve: target == null
-            ? ExpressiveMotion.effects
-            : ExpressiveMotion.morphLandCurve,
-      );
+      final (duration, curve) = switch (target?.kind) {
+        null => (ExpressiveMotion.medium, ExpressiveMotion.effects),
+        MorphTargetKind.anchor => (
+          ExpressiveMotion.morphLandAnchor,
+          ExpressiveMotion.morphLandAnchorCurve,
+        ),
+        MorphTargetKind.live => (
+          ExpressiveMotion.morphLand,
+          ExpressiveMotion.morphLandCurve,
+        ),
+      };
+      gate.open(duration: duration, curve: curve);
     }
 
     if (belowOnScreen) {

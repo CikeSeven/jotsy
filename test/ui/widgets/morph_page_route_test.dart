@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/app/theme/expressive_motion.dart';
 import 'package:node_diary/ui/widgets/container_transform/morph_anchor.dart';
 import 'package:node_diary/ui/widgets/container_transform/morph_landing.dart';
 import 'package:node_diary/ui/widgets/container_transform/morph_live_target.dart';
@@ -161,7 +162,12 @@ void main() {
     expect(mid.width, lessThan(400));
     expect(mid.width, greaterThan(fabRect.width));
 
-    await tester.pump(const Duration(milliseconds: 200));
+    // 收进小控件按 morphLandAnchor 计时：到点后一帧内落定，不再拖尾。
+    await tester.pump(
+      ExpressiveMotion.morphLandAnchor -
+          const Duration(milliseconds: 200) +
+          const Duration(milliseconds: 16),
+    );
     await tester.pump();
     expect(session.phase.value, MorphLandingPhase.landed);
     expect(find.text('editor'), findsNothing);
@@ -192,7 +198,9 @@ void main() {
     expect(session.involves('missing'), isTrue);
     expect(session.targets('badge'), isTrue);
     // 收到末段：容器收成角标，外观淡入、页面淡出。
-    await tester.pump(const Duration(milliseconds: 370));
+    await tester.pump(
+      ExpressiveMotion.morphLandAnchor - const Duration(milliseconds: 10),
+    );
     final frame = morph(tester).debugFrame;
     expect(frame.rect.width, lessThan(40));
     expect(frame.appearanceAlpha, greaterThan(0));

@@ -821,5 +821,104 @@ void main() {
       expect(_selectedNavLabel(tester), l10n.navExplore);
       await _unmount(tester);
     });
+
+    testWidgets(
+      're-enabling explore from features page keeps settings painted on return',
+      (tester) async {
+        await _pumpHome(tester);
+        final l10n = tester.element(find.byType(HomePage)).l10n;
+        RenderHomeTabDepth settingsDepth() =>
+            tester.renderObject<RenderHomeTabDepth>(
+              find.ancestor(
+                of: find.byType(SettingsPage, skipOffstage: false),
+                matching: find.byType(HomeTabDepth, skipOffstage: false),
+              ),
+            );
+
+        await tester.tap(_navItem(l10n.navSettings));
+        await tester.pumpAndSettle();
+        expect(_homePage(tester), 3);
+        expect(settingsDepth().debugSpec, same(HomeTabDepthSpec.identity));
+
+        // 第一次进入功能管理关闭探索页，返回设置页。
+        await tester.tap(find.text(l10n.settingsFeaturesTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.navExplore));
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(_homePage(tester), 2);
+        expect(settingsDepth().debugSpec, same(HomeTabDepthSpec.identity));
+
+        // 再次进入功能管理重新打开探索页，返回设置页：设置页下标超出旧的
+        // maxScrollExtent，景深距离仍须为 0，不能跳过绘制变成空白页。
+        await tester.tap(find.text(l10n.settingsFeaturesTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.navExplore));
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(_navLabels(tester), <String>[
+          l10n.navDiaries,
+          l10n.navCalendar,
+          l10n.navExplore,
+          l10n.navSettings,
+        ]);
+        expect(_selectedNavLabel(tester), l10n.navSettings);
+        expect(_homePage(tester), 3);
+        expect(settingsDepth().position.value, 3);
+        expect(settingsDepth().debugSpec, same(HomeTabDepthSpec.identity));
+
+        // 随后往右滑动仍能正常切到探索页。
+        await tester.drag(find.byType(SettingsPage), const Offset(300, 0));
+        await tester.pumpAndSettle();
+        expect(_homePage(tester), 2);
+        expect(_selectedNavLabel(tester), l10n.navExplore);
+        expect(tester.takeException(), isNull);
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'enabling multiple tabs at once while on settings keeps settings '
+      'centered on the very first frame',
+      (tester) async {
+        final settings = await _pumpHome(
+          tester,
+          appFeaturesRaw: '{"calendar":false,"explore":false}',
+        );
+        final l10n = tester.element(find.byType(HomePage)).l10n;
+        RenderHomeTabDepth settingsDepth() =>
+            tester.renderObject<RenderHomeTabDepth>(
+              find.ancestor(
+                of: find.byType(SettingsPage, skipOffstage: false),
+                matching: find.byType(HomeTabDepth, skipOffstage: false),
+              ),
+            );
+
+        await tester.tap(_navItem(l10n.navSettings));
+        await tester.pumpAndSettle();
+        expect(_homePage(tester), 1);
+
+        // 同时开启待办、日历、探索：设置从 1 跳到 4（远超旧 maxScrollExtent）。
+        unawaited(
+          settings.setAppFeaturesRaw(
+            '{"todos":true,"calendar":true,"explore":true}',
+          ),
+        );
+        await tester.pump();
+        expect(settingsDepth().position.value, 4);
+        expect(settingsDepth().debugSpec, same(HomeTabDepthSpec.identity));
+        await tester.pumpAndSettle();
+
+        expect(_homePage(tester), 4);
+        expect(_selectedNavLabel(tester), l10n.navSettings);
+        expect(settingsDepth().position.value, 4);
+        expect(settingsDepth().debugSpec, same(HomeTabDepthSpec.identity));
+        expect(tester.takeException(), isNull);
+        await _unmount(tester);
+      },
+    );
   });
 }

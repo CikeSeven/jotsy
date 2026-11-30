@@ -27,8 +27,19 @@ class PagePositionListenable extends ChangeNotifier
   final double Function(double page)? map;
   double _last = 0;
 
+  /// `correctPixels` 之后、本帧 layout 更新 `maxScrollExtent` 之前的暂用页码。
+  ///
+  /// 新增可见 Tab 让目标下标超出旧的 `maxScrollExtent` 时，本帧 layout 之前
+  /// `PageController.page` 仍会被旧上限夹住；这里暂用目标页码，待帧后回调
+  /// 或下一次控制器通知经 [refresh] 交回真实页码。
+  double? _pendingPage;
+
   /// 未经 [map] 换算的页码。
   double get page {
+    final pending = _pendingPage;
+    if (pending != null) {
+      return pending;
+    }
     final controller = _controller;
     if (controller.positions.length == 1) {
       final page = controller.page;
@@ -45,8 +56,21 @@ class PagePositionListenable extends ChangeNotifier
     return map == null ? page : map(page);
   }
 
+  /// 在 `correctPixels` 之后、本帧 layout 尚未更新边界前按目标页码同步监听者，
+  /// 避免 `PageController.page` 被旧的 `maxScrollExtent` 夹住。
+  void syncToPage(double page) {
+    _pendingPage = page;
+    final next = value;
+    if (next == _last) {
+      return;
+    }
+    _last = next;
+    notifyListeners();
+  }
+
   /// 重新读取页码，变化时通知。
   void refresh() {
+    _pendingPage = null;
     final next = value;
     if (next == _last) {
       return;

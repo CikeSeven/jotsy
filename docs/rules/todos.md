@@ -19,6 +19,7 @@
 ## 功能与入口
 - 必须：受 `AppFeatures.todos` 控制（默认关闭）；关闭时隐藏 Tab、设置行、日历与预览页入口，并取消全部提醒。
 - 必须：页面只经 `todo_navigation.dart` 打开，面板只经 `showTodoSheet`，快速新建只经 `showTodoQuickAddSheet`。
+- 必须：无左栏时（窄窗口全局 FAB / 悬浮底栏并排新建按钮，以及中等宽窗口页头新建按钮），长按新建待办弹出与点页头标题同一视图面板（`showTodoViewSheet`），禁止另建切换视图菜单，且视图面板已打开时不重复叠开；有左栏（≥1024）时不弹出。
 - 必须：详情只有一份 `TodoDetailBody`，禁止另建详情页；改一项写一项，标题与备注防抖、关闭时立即写。
 - 必须：方框只用 `TodoCheckBoxVisual`，优先级配色只经 `TodoPriorityColors`（禁止改回跟随主题色），清单配色只经 `TodoListStyle`。
 - 例外：页头“更多”用弹出菜单（用户要求），不受 AGENTS.md §6“约 4 项以内”限制。

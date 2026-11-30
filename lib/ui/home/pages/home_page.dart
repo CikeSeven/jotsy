@@ -156,6 +156,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> Function()? _diariesCreateAction;
   Future<void> Function()? _todosCreateAction;
+  Future<void> Function()? _todosOpenViewsAction;
   VoidCallback? _diariesSearchAction;
   bool _diariesFabVisibleByScroll = true;
 
@@ -164,6 +165,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   late final ValueNotifier<int> _tabPageConfigRevision;
   late final ValueChanged<Future<void> Function()?> _diariesCreateActionChanged;
   late final ValueChanged<Future<void> Function()?> _todosCreateActionChanged;
+  late final ValueChanged<Future<void> Function()?>
+  _todosOpenViewsActionChanged;
   late final ValueChanged<VoidCallback?> _diariesSearchActionChanged;
   late final ValueChanged<bool> _diariesFabVisibilityChanged;
   late final ValueChanged<bool> _todosSelectionChanged;
@@ -277,6 +280,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _tabPageConfigRevision = ValueNotifier<int>(0);
     _diariesCreateActionChanged = (action) => _diariesCreateAction = action;
     _todosCreateActionChanged = (action) => _todosCreateAction = action;
+    _todosOpenViewsActionChanged = (action) => _todosOpenViewsAction = action;
     _diariesSearchActionChanged = (action) => _diariesSearchAction = action;
     _diariesFabVisibilityChanged = _handleFabVisibilityChanged;
     _todosSelectionChanged = (bool selecting) {
@@ -465,6 +469,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           HomeTab.todos => TodosPage(
             key: const PageStorageKey<String>('tab_todos'),
             onCreateActionChanged: _todosCreateActionChanged,
+            onOpenViewsActionChanged: _todosOpenViewsActionChanged,
             onSelectionModeChanged: _todosSelectionChanged,
           ),
           HomeTab.calendar => const CalendarPage(
@@ -816,6 +821,15 @@ class _HomePageState extends ConsumerState<HomePage> {
       case HomeTab.calendar || HomeTab.explore || HomeTab.settings:
         return;
     }
+  }
+
+  /// 全局 FAB / 玻璃底栏并排按钮的长按：待办 Tab 弹出切换视图面板，方便
+  /// 窄屏单手操作；其余 Tab 不响应。
+  Future<void> _openTodoViewsFromGlobalFab() async {
+    if (!_canUseGlobalCreateFab || _effectiveTab != HomeTab.todos) {
+      return;
+    }
+    await _todosOpenViewsAction?.call();
   }
 
   /// 新建日记：优先交给日记页（它知道当前所在的日记本与章节）。侧边栏

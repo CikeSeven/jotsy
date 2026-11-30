@@ -31,6 +31,7 @@ Future<AppDatabase> pumpTodosPage(
   double height = 860,
   Brightness brightness = Brightness.light,
   ValueChanged<bool>? onSelectionModeChanged,
+  ValueChanged<Future<void> Function()?>? onOpenViewsActionChanged,
   TodoSettings? todoSettings,
   DateTime Function()? now,
   bool disableAnimations = false,
@@ -50,6 +51,7 @@ Future<AppDatabase> pumpTodosPage(
   if (prepare != null) await prepare(settings);
   if (seed != null) await tester.runAsync(() => seed(database));
   Future<void> Function()? create;
+  Future<void> Function()? openViews;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -72,6 +74,10 @@ Future<AppDatabase> pumpTodosPage(
         home: Scaffold(
           body: TodosPage(
             onCreateActionChanged: (action) => create = action,
+            onOpenViewsActionChanged: (action) {
+              openViews = action;
+              onOpenViewsActionChanged?.call(action);
+            },
             onSelectionModeChanged: onSelectionModeChanged,
           ),
         ),
@@ -80,6 +86,7 @@ Future<AppDatabase> pumpTodosPage(
   );
   await settleTodos(tester);
   expect(create, isNotNull, reason: '页面注册了新建入口');
+  expect(openViews, isNotNull, reason: '页面注册了切换视图入口');
   return database;
 }
 

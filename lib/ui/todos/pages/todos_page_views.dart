@@ -67,8 +67,19 @@ extension _TodosPageViews on _TodosPageState {
     if (id != null && mounted) _select(TodoView.list(id));
   }
 
+  Future<void> _openCurrentViewSheet() => _openViewSheet(
+    _viewSwitch.target ?? _effectiveView(ref.read(todoListsProvider).value),
+  );
+
   Future<void> _openViewSheet(TodoView current) async {
-    final result = await showTodoViewSheet(context, current: current);
+    if (_viewSheetOpen || !mounted) return;
+    _viewSheetOpen = true;
+    final TodoViewSheetResult? result;
+    try {
+      result = await showTodoViewSheet(context, current: current);
+    } finally {
+      _viewSheetOpen = false;
+    }
     if (!mounted || result == null) return;
     switch (result) {
       case TodoViewPicked(:final view):

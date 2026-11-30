@@ -26,6 +26,7 @@ import '../../diaries/pages/diary_search_page.dart';
 import '../../home/models/home_tab.dart';
 import '../../notebooks/controllers/notebook_navigation.dart';
 import '../../notebooks/providers/notebook_providers.dart';
+import '../../notebooks/viewmodels/notebook_book_layout.dart';
 import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../todos/controllers/todo_focus_controller.dart';
@@ -48,13 +49,20 @@ Future<void> openHomeWidgetLaunch(
   switch (launch) {
     case HomeWidgetOpenAppLaunch():
       return;
-    case HomeWidgetWriteLaunch(:final notebookId, :final capture):
+    case HomeWidgetWriteLaunch(
+      :final notebookId,
+      :final chapterId,
+      :final capture,
+    ):
+      final target = features.notebooks && notebookId != null
+          ? await _resolveWriteTarget(ref, notebookId, chapterId)
+          : (notebookId: null, chapterId: null);
+      if (!context.mounted) return;
       await runDiaryCreateEntryFlow(
         context,
         ref,
-        notebookId: features.notebooks
-            ? _writableNotebook(ref, notebookId)
-            : null,
+        notebookId: target.notebookId,
+        chapterId: target.chapterId,
         initialAction: switch (capture) {
           HomeWidgetCapture.camera => DiaryCreateInitialAction.camera,
           HomeWidgetCapture.voice => DiaryCreateInitialAction.voice,
@@ -148,16 +156,31 @@ Future<void> openHomeWidgetLaunch(
   }
 }
 
-/// 只认现在仍能写进去的普通日记本：已删除、合上、变成私密（含继承）或
-/// 变成智能日记本时按不指定处理。
-String? _writableNotebook(WidgetRef ref, String? notebookId) {
-  if (notebookId == null) return null;
-  final notebook = ref.read(notebookTreeProvider)?[notebookId];
+/// 复核桌面写日记链接里的目标日记本与章节：
+/// - 只认现在仍能写进去的普通日记本（已删除、合上、变成私密含继承或智能本时
+///   整体按不指定处理，连带丢弃章节）；
+/// - 章节已不存在时只退回该本的未分章，仍保留日记本；
+/// - 冷启动时书架 provider 尚未推送，退回读一次数据库以免误丢预设目标。
+Future<({String? notebookId, String? chapterId})> _resolveWriteTarget(
+  WidgetRef ref,
+  String notebookId,
+  String? chapterId,
+) async {
+  var tree = ref.read(notebookTreeProvider);
+  if (tree == null) {
+    final rows = await ref.read(appDatabaseProvider).watchNotebooks().first;
+    tree = NotebookTree(rows);
+  }
+  final notebook = tree[notebookId];
   if (notebook == null ||
       !notebook.isManual ||
       notebook.isPrivate ||
       notebook.isClosed) {
-    return null;
+    return (notebookId: null, chapterId: null);
   }
-  return notebookId;
+  final validChapterId = validNotebookChapterId(
+    notebook.payload.chapters,
+    chapterId,
+  );
+  return (notebookId: notebook.id, chapterId: validChapterId);
 }

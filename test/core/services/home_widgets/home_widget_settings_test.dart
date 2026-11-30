@@ -70,6 +70,7 @@ void main() {
               content: const QuickCaptureContent(
                 actions: <QuickCaptureAction>[QuickCaptureAction.search],
                 notebookId: 'nb-1',
+                chapterId: 'ch-1',
               ),
             ),
           )
@@ -189,6 +190,48 @@ void main() {
               as QuickCaptureContent;
       expect(content.actions, QuickCaptureContent.defaults.actions);
     });
+
+    test(
+      'quick capture keeps a valid chapter and clears it when notebook changes',
+      () {
+        final parsed =
+            HomeWidgetContent.fromJson(
+                  HomeWidgetKind.quickCapture,
+                  <String, Object?>{'notebook': 'nb-1', 'chapter': 'ch-1'},
+                )
+                as QuickCaptureContent;
+        expect(parsed.notebookId, 'nb-1');
+        expect(parsed.chapterId, 'ch-1');
+        expect(
+          HomeWidgetContent.fromJson(
+            HomeWidgetKind.quickCapture,
+            parsed.toJson(),
+          ),
+          parsed,
+        );
+
+        // 缺少日记本时孤立的章节被丢弃。
+        final orphan =
+            HomeWidgetContent.fromJson(
+                  HomeWidgetKind.quickCapture,
+                  <String, Object?>{'chapter': 'ch-1'},
+                )
+                as QuickCaptureContent;
+        expect(orphan.notebookId, isNull);
+        expect(orphan.chapterId, isNull);
+
+        // 切换或清空日记本会自动清空章节；重选同一本则保留。
+        expect(parsed.copyWith(notebookId: () => 'nb-2').chapterId, isNull);
+        expect(parsed.copyWith(notebookId: () => null).chapterId, isNull);
+        expect(parsed.copyWith(notebookId: () => 'nb-1').chapterId, 'ch-1');
+        expect(
+          parsed
+              .copyWith(notebookId: () => 'nb-2', chapterId: () => 'ch-2')
+              .chapterId,
+          'ch-2',
+        );
+      },
+    );
 
     test('today content keeps valid fields and resets broken ones', () {
       final content =
@@ -431,13 +474,35 @@ void main() {
       expect(HomeWidgetLaunch.parse(Uri.parse('jotsy://other/write')), isNull);
     });
 
-    test('write carries the notebook', () {
+    test('write carries the notebook and optional chapter', () {
       final launch = HomeWidgetLaunch.parse(
         Uri.parse('jotsy://widget/write?notebook=nb-1'),
       );
       expect(launch, isA<HomeWidgetWriteLaunch>());
-      expect((launch! as HomeWidgetWriteLaunch).notebookId, 'nb-1');
-      expect((launch as HomeWidgetWriteLaunch).capture, isNull);
+      final writeLaunch = launch! as HomeWidgetWriteLaunch;
+      expect(writeLaunch.notebookId, 'nb-1');
+      expect(writeLaunch.chapterId, isNull);
+      expect(writeLaunch.capture, isNull);
+
+      final withChapter =
+          HomeWidgetLaunch.parse(
+                Uri.parse(
+                  'jotsy://widget/write?notebook=nb-1&chapter=ch-2&with=camera',
+                ),
+              )!
+              as HomeWidgetWriteLaunch;
+      expect(withChapter.notebookId, 'nb-1');
+      expect(withChapter.chapterId, 'ch-2');
+      expect(withChapter.capture, HomeWidgetCapture.camera);
+
+      // 没有日记本时丢弃章节参数。
+      final orphanChapter =
+          HomeWidgetLaunch.parse(
+                Uri.parse('jotsy://widget/write?chapter=ch-2'),
+              )!
+              as HomeWidgetWriteLaunch;
+      expect(orphanChapter.notebookId, isNull);
+      expect(orphanChapter.chapterId, isNull);
     });
 
     test('write can start with the camera or a recording', () {

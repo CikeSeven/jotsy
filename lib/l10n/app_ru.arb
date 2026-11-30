@@ -7771,6 +7771,18 @@
   "@diaryImageMenuCopy": {
     "description": "Image menu: copy the image (paste it back into the body or another app)."
   },
+  "diaryImageMenuSetCover": "Сделать обложкой",
+  "@diaryImageMenuSetCover": {
+    "description": "Image menu in the diary editor: set this body image as the diary cover."
+  },
+  "diaryImageMenuClearCover": "Убрать обложку",
+  "@diaryImageMenuClearCover": {
+    "description": "Image menu in the diary editor when this image is already the diary cover: remove the cover."
+  },
+  "diaryImageMenuCoverCleared": "Обложка убрана",
+  "@diaryImageMenuCoverCleared": {
+    "description": "SnackBar hint shown after removing the diary cover from the body image menu."
+  },
   "diaryPreviewStyleLongImage": "Длинные изображения",
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."
@@ -19896,6 +19908,16 @@
   "@todoReschedule": {"description": "Action that changes a to-do's due date (swipe, screen reader action)."},
   "todoSettingsSwipeLeft": "Свайп влево",
   "@todoSettingsSwipeLeft": {"description": "Settings row: what swiping a to-do left does (mirrored in right-to-left layouts)."},
+  "todoSettingsSwipeRight": "Свайп вправо",
+  "@todoSettingsSwipeRight": {"description": "Settings row: what swiping a to-do right does (mirrored in right-to-left layouts)."},
+  "todoSwipeActionComplete": "Выполнить / вернуть",
+  "@todoSwipeActionComplete": {"description": "Swipe action option: complete or reopen the to-do."},
+  "todoSwipeActionMoveToList": "Переместить в список",
+  "@todoSwipeActionMoveToList": {"description": "Swipe action option: move the to-do to another list."},
+  "todoSwipeActionPriority": "Изменить приоритет",
+  "@todoSwipeActionPriority": {"description": "Swipe action option: change the priority of the to-do."},
+  "todoSwipeActionNone": "Нет действия",
+  "@todoSwipeActionNone": {"description": "Swipe action option: disable swiping in this direction."},
   "todoStreakTitle": "История выполнения",
   "@todoStreakTitle": {"description": "Title of the card in a repeating to-do's details showing past completions."},
   "todoStreakSummary": "Всего: {total} · вовремя подряд: {streak}",
@@ -21228,6 +21250,10 @@
   "homeWidgetQuickNotebookNone": "Не выбрано",
   "@homeWidgetQuickNotebookNone": {
     "description": "Quick capture: no notebook chosen."
+  },
+  "homeWidgetQuickChapter": "Глава",
+  "@homeWidgetQuickChapter": {
+    "description": "Quick capture: which chapter of the chosen notebook new entries go into."
   },
   "homeWidgetQuickShowLabels": "Показывать подписи",
   "@homeWidgetQuickShowLabels": {

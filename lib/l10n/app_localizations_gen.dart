@@ -10026,6 +10026,24 @@ abstract class AppLocalizations {
   /// **'Copy'**
   String get diaryImageMenuCopy;
 
+  /// Image menu in the diary editor: set this body image as the diary cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as cover'**
+  String get diaryImageMenuSetCover;
+
+  /// Image menu in the diary editor when this image is already the diary cover: remove the cover.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cover'**
+  String get diaryImageMenuClearCover;
+
+  /// SnackBar hint shown after removing the diary cover from the body image menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover removed'**
+  String get diaryImageMenuCoverCleared;
+
   /// Preview settings, Body tab: how long images show in the body.
   ///
   /// In en, this message translates to:
@@ -26126,6 +26144,36 @@ abstract class AppLocalizations {
   /// **'Swipe left'**
   String get todoSettingsSwipeLeft;
 
+  /// Settings row: what swiping a to-do right does (mirrored in right-to-left layouts).
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get todoSettingsSwipeRight;
+
+  /// Swipe action option: complete or reopen the to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete / reopen'**
+  String get todoSwipeActionComplete;
+
+  /// Swipe action option: move the to-do to another list.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to list'**
+  String get todoSwipeActionMoveToList;
+
+  /// Swipe action option: change the priority of the to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Change priority'**
+  String get todoSwipeActionPriority;
+
+  /// Swipe action option: disable swiping in this direction.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get todoSwipeActionNone;
+
   /// Title of the card in a repeating to-do's details showing past completions.
   ///
   /// In en, this message translates to:
@@ -28681,6 +28729,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not set'**
   String get homeWidgetQuickNotebookNone;
+
+  /// Quick capture: which chapter of the chosen notebook new entries go into.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter'**
+  String get homeWidgetQuickChapter;
 
   /// Quick capture: show text under the icons.
   ///

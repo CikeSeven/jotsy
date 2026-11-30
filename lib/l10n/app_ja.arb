@@ -7771,6 +7771,18 @@
   "@diaryImageMenuCopy": {
     "description": "Image menu: copy the image (paste it back into the body or another app)."
   },
+  "diaryImageMenuSetCover": "表紙に設定",
+  "@diaryImageMenuSetCover": {
+    "description": "Image menu in the diary editor: set this body image as the diary cover."
+  },
+  "diaryImageMenuClearCover": "表紙を解除",
+  "@diaryImageMenuClearCover": {
+    "description": "Image menu in the diary editor when this image is already the diary cover: remove the cover."
+  },
+  "diaryImageMenuCoverCleared": "表紙を解除しました",
+  "@diaryImageMenuCoverCleared": {
+    "description": "SnackBar hint shown after removing the diary cover from the body image menu."
+  },
   "diaryPreviewStyleLongImage": "長い画像の表示",
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."
@@ -19896,6 +19908,16 @@
   "@todoReschedule": {"description": "Action that changes a to-do's due date (swipe, screen reader action)."},
   "todoSettingsSwipeLeft": "左スワイプ",
   "@todoSettingsSwipeLeft": {"description": "Settings row: what swiping a to-do left does (mirrored in right-to-left layouts)."},
+  "todoSettingsSwipeRight": "右スワイプ",
+  "@todoSettingsSwipeRight": {"description": "Settings row: what swiping a to-do right does (mirrored in right-to-left layouts)."},
+  "todoSwipeActionComplete": "完了 / 未完了",
+  "@todoSwipeActionComplete": {"description": "Swipe action option: complete or reopen the to-do."},
+  "todoSwipeActionMoveToList": "リストに移動",
+  "@todoSwipeActionMoveToList": {"description": "Swipe action option: move the to-do to another list."},
+  "todoSwipeActionPriority": "優先度を変更",
+  "@todoSwipeActionPriority": {"description": "Swipe action option: change the priority of the to-do."},
+  "todoSwipeActionNone": "なし",
+  "@todoSwipeActionNone": {"description": "Swipe action option: disable swiping in this direction."},
   "todoStreakTitle": "継続記録",
   "@todoStreakTitle": {"description": "Title of the card in a repeating to-do's details showing past completions."},
   "todoStreakSummary": "合計 {total} 回・期限内に連続 {streak} 回",
@@ -21228,6 +21250,10 @@
   "homeWidgetQuickNotebookNone": "指定しない",
   "@homeWidgetQuickNotebookNone": {
     "description": "Quick capture: no notebook chosen."
+  },
+  "homeWidgetQuickChapter": "書き込む章",
+  "@homeWidgetQuickChapter": {
+    "description": "Quick capture: which chapter of the chosen notebook new entries go into."
   },
   "homeWidgetQuickShowLabels": "ラベルを表示",
   "@homeWidgetQuickShowLabels": {

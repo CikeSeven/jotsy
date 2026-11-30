@@ -26,8 +26,17 @@ sealed class HomeWidgetLaunch {
     switch (target) {
       case 'write':
         final notebook = query['notebook'];
+        final notebookId = notebook == null || notebook.isEmpty
+            ? null
+            : notebook;
+        final chapter = query['chapter'];
+        final chapterId =
+            notebookId != null && chapter != null && chapter.isNotEmpty
+            ? chapter
+            : null;
         return HomeWidgetWriteLaunch(
-          notebookId: notebook == null || notebook.isEmpty ? null : notebook,
+          notebookId: notebookId,
+          chapterId: chapterId,
           capture: switch (query['with']) {
             'camera' => HomeWidgetCapture.camera,
             'voice' => HomeWidgetCapture.voice,
@@ -106,12 +115,14 @@ class HomeWidgetOpenAppLaunch extends HomeWidgetLaunch {
 /// 新建日记后立即开始的拍摄方式（快速记录的“拍照记 / 录音记”）。
 enum HomeWidgetCapture { camera, voice }
 
-/// 写日记；[notebookId] 为要写进的普通日记本，[capture] 为打开编辑页后立即
-/// 开始的拍照或录音。
+/// 写日记；[notebookId] 为要写进的普通日记本，[chapterId] 为该本里要写进的
+/// 章节（只在指定了日记本时有效），[capture] 为打开编辑页后立即开始的拍照或
+/// 录音。
 class HomeWidgetWriteLaunch extends HomeWidgetLaunch {
-  const HomeWidgetWriteLaunch({this.notebookId, this.capture});
+  const HomeWidgetWriteLaunch({this.notebookId, this.chapterId, this.capture});
 
   final String? notebookId;
+  final String? chapterId;
   final HomeWidgetCapture? capture;
 }
 

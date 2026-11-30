@@ -3,7 +3,8 @@
 //
 // - 快速记录：功能已关闭的动作剔除（待办、日历），剔完为空时只留“写日记”；
 //   “写进日记本”指向的本子已不能写（删除、合上、变成私密）或日记本功能
-//   关闭时按不指定处理。
+//   关闭时按不指定处理（连带丢弃章节）；“写进章节”指向的章节已不存在时
+//   只丢弃章节、保留日记本。
 // - 今日：农历 / 节假日的“跟随语言”按界面语言落成显示与否；待办关闭时不显示
 //   待办数；日历关闭时点按改为打开应用。
 // - 照片回忆：来源同样落成快照「照片」一节的键（[homeWidgetPhotoSourceKey]），日记本
@@ -26,6 +27,7 @@ class HomeWidgetNativeContext {
     required this.features,
     required this.languageCode,
     required this.writableNotebooks,
+    this.writableNotebookChapters = const <String, Set<String>>{},
     this.readableNotebooks = const <String, String>{},
     this.tagNames = const <String>{},
   });
@@ -35,6 +37,9 @@ class HomeWidgetNativeContext {
 
   /// 能写进去的日记本 id → 名字（见 `HomeWidgetDataSource`）。
   final Map<String, String> writableNotebooks;
+
+  /// 能写进去的日记本 id → 当前有效的章节 id 集合。
+  final Map<String, Set<String>> writableNotebookChapters;
 
   /// 能看的日记本（非私密）id → 名字，最近日记的来源只认这些。
   final Map<String, String> readableNotebooks;
@@ -176,14 +181,26 @@ Map<String, Object?> _quickCapture(
       if (quickCaptureActionAvailable(action, context.features)) action.name,
   ];
   final notebook = content.notebookId;
+  final validNotebook =
+      notebook != null &&
+          context.features.notebooks &&
+          context.writableNotebooks.containsKey(notebook)
+      ? notebook
+      : null;
+  final chapter = content.chapterId;
+  final validChapter =
+      validNotebook != null &&
+          chapter != null &&
+          (context.writableNotebookChapters[validNotebook]?.contains(chapter) ??
+              false)
+      ? chapter
+      : null;
   return <String, Object?>{
     'actions': actions.isEmpty
         ? <String>[QuickCaptureAction.write.name]
         : actions,
-    if (notebook != null &&
-        context.features.notebooks &&
-        context.writableNotebooks.containsKey(notebook))
-      'notebook': notebook,
+    if (validNotebook != null) 'notebook': validNotebook,
+    if (validChapter != null) 'chapter': validChapter,
     'labels': content.showLabels,
     'greeting': content.showGreeting,
   };

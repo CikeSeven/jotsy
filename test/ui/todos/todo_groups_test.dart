@@ -224,6 +224,24 @@ void main() {
       reason: '认不出的左滑动作退回删除',
     );
     expect(
+      TodoSettings.decode('{"swipeRight":"archive"}').swipeRight,
+      TodoSwipeAction.complete,
+      reason: '认不出的右滑动作退回完成',
+    );
+    // 旧设置缺 swipeRight 时落回默认完成，默认右滑不写出。
+    expect(
+      TodoSettings.decode('{"swipeLeft":"reschedule"}').swipeRight,
+      TodoSwipeAction.complete,
+    );
+    expect(
+      const TodoSettings(swipeLeft: TodoSwipeAction.reschedule).encode(),
+      isNot(contains('swipeRight')),
+    );
+    for (final action in TodoSwipeAction.values) {
+      final pair = TodoSettings(swipeLeft: action, swipeRight: action);
+      expect(TodoSettings.decode(pair.encode()), pair);
+    }
+    expect(
       TodoSettings.decode('{"smartParse":"off"}').smartParse,
       isTrue,
       reason: '认不出的值退回默认（开）',

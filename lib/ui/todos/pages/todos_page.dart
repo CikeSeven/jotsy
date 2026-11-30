@@ -304,6 +304,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
         cursorKey: _cursor.id == null ? null : _cursor.rowKey,
         expandedSteps: _expandedSteps,
         swipeLeft: settings.swipeLeft,
+        swipeRight: settings.swipeRight,
       ),
       callbacks: buildTodoPageCallbacks(
         context: context,

@@ -7718,6 +7718,18 @@
   "@diaryImageMenuCopy": {
     "description": "正文图片菜单：复制图片（可粘贴回正文或其他应用）。"
   },
+  "diaryImageMenuSetCover": "设为封面",
+  "@diaryImageMenuSetCover": {
+    "description": "正文图片菜单：把这张正文图片设为这篇日记的封面。"
+  },
+  "diaryImageMenuClearCover": "取消封面",
+  "@diaryImageMenuClearCover": {
+    "description": "正文图片菜单：这张图片已是当前封面时，取消日记封面。"
+  },
+  "diaryImageMenuCoverCleared": "已取消封面",
+  "@diaryImageMenuCoverCleared": {
+    "description": "从正文图片菜单取消日记封面后的轻提示。"
+  },
   "diaryPreviewStyleLongImage": "长图显示",
   "@diaryPreviewStyleLongImage": {
     "description": "预览页设置“正文”标签：正文长图的显示方式。"
@@ -19329,6 +19341,16 @@
   "@todoReschedule": {"description": "改待办截止日的动作（滑动、读屏动作）。"},
   "todoSettingsSwipeLeft": "左滑操作",
   "@todoSettingsSwipeLeft": {"description": "设置项：左滑一行待办做什么（从右到左的语言里镜像）。"},
+  "todoSettingsSwipeRight": "右滑操作",
+  "@todoSettingsSwipeRight": {"description": "设置项：右滑一行待办做什么（从右到左的语言里镜像）。"},
+  "todoSwipeActionComplete": "完成 / 恢复",
+  "@todoSwipeActionComplete": {"description": "侧滑操作选项：完成或恢复这条待办。"},
+  "todoSwipeActionMoveToList": "移到清单",
+  "@todoSwipeActionMoveToList": {"description": "侧滑操作选项：把待办移到其他清单。"},
+  "todoSwipeActionPriority": "更改优先级",
+  "@todoSwipeActionPriority": {"description": "侧滑操作选项：更改这条待办的优先级。"},
+  "todoSwipeActionNone": "无操作",
+  "@todoSwipeActionNone": {"description": "侧滑操作选项：这个方向不响应卡片侧滑。"},
   "todoStreakTitle": "坚持记录",
   "@todoStreakTitle": {"description": "重复待办详情里展示历次完成的卡片标题。"},
   "todoStreakSummary": "累计 {total} 次 · 准时连续 {streak} 次",
@@ -20661,6 +20683,10 @@
   "homeWidgetQuickNotebookNone": "不指定",
   "@homeWidgetQuickNotebookNone": {
     "description": "快速记录：不指定日记本。"
+  },
+  "homeWidgetQuickChapter": "写进章节",
+  "@homeWidgetQuickChapter": {
+    "description": "快速记录：新日记写进所选日记本里的哪个章节。"
   },
   "homeWidgetQuickShowLabels": "显示文字",
   "@homeWidgetQuickShowLabels": {

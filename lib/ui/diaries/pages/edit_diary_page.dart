@@ -41,7 +41,9 @@ import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/core/services/diary_audio_storage_service.dart';
+import 'package:node_diary/core/services/diary_media_references.dart';
 import 'package:node_diary/core/services/diary_media_storage_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:node_diary/core/services/recording_keep_alive.dart';
 import 'package:node_diary/ui/diaries/models/diary_recording_state.dart';
 import 'package:node_diary/ui/diaries/models/edit_diary_create_seed.dart';
@@ -350,6 +352,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   // 新建模式只随草稿带进发布页。新日记默认不记录精力。
   late final DiaryMetaDraftController _meta;
   late final DiaryMetaActions _metaActions;
+  // 本次编辑页从正文图片设为封面时的源图与对应封面路径（封面转码或未去重时
+  // 两者路径可能不同）；封面在别处被更换或清除时在 [_onMetaChanged] 清掉。
+  String? _imageCoverSource;
+  String? _imageCoverPath;
+  late final editor.DiaryImageCoverActions _imageCoverActions;
   // 新建空白日记时的模板建议条与套用、撤销（见 edit_diary_template_flow）。
   late final DiaryTemplateApplyController _templates;
   // 模板套用读的“此刻”（diaryTemplateClockProvider）：自动套用的时间段、
@@ -572,6 +579,12 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       (bool? previous, bool next) => _onManualSaveChanged(next),
     );
     _controller = EditDiaryController(this);
+    _imageCoverActions = (
+      isCover: _controller.isBodyImageCover,
+      onSetCover: _controller.setBodyImageCover,
+      onClearCover: _controller.clearBodyImageCover,
+    );
+    _contentController.imageCoverActions = _imageCoverActions;
     _readingExport = DiaryPreviewExportController(
       onHint: _controller._showHint,
     );
@@ -804,8 +817,12 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final previous = _lastMeta;
     final current = _meta.value;
     _lastMeta = current;
-    // 发布页换了封面或清除封面时，“这天的照片”里的封面角标随之消失。
+    // 发布页换了封面或清除封面时，“这天的照片”里的封面角标与正文封面追踪随之同步。
     _dayPhotos.syncCover(current.cover);
+    if (_imageCoverPath != null && current.cover != _imageCoverPath) {
+      _imageCoverSource = null;
+      _imageCoverPath = null;
+    }
     if (!_isEditEntry || !_initialized) {
       return;
     }

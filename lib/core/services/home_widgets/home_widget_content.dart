@@ -78,7 +78,7 @@ int _int(Object? raw, int fallback, int min, int max) =>
 
 /// 快速记录上的一个动作。枚举名即持久化值。
 enum QuickCaptureAction {
-  /// 写日记（可指定写进哪个日记本）。
+  /// 写日记（可指定写进哪个日记本与章节）。
   write,
 
   /// 拍照记：新建日记并直接打开相机，拍到的照片插进正文（能拍摄的平台）。
@@ -107,6 +107,7 @@ class QuickCaptureContent extends HomeWidgetContent {
       QuickCaptureAction.calendar,
     ],
     this.notebookId,
+    this.chapterId,
     this.showLabels = true,
     this.showGreeting = true,
   });
@@ -119,9 +120,13 @@ class QuickCaptureContent extends HomeWidgetContent {
   /// 有序、不重复，1 到 [maxActions] 个；第一个是主动作（强调色、最大）。
   final List<QuickCaptureAction> actions;
 
-  /// “写日记”写进的日记本（业务 id）；null 为不指定。只能选普通日记本，
-  /// 本子后来变成私密或被删除时按不指定处理（见快照构建）。
+  /// “写日记 / 拍照记 / 录音记”写进的日记本（业务 id）；null 为不指定。只能选
+  /// 普通日记本，本子后来变成私密、合上或被删除时按不指定处理（见快照构建）。
   final String? notebookId;
+
+  /// 写进目标日记本里的哪个章节（章节 id）；null 为未分章。仅在指定了
+  /// [notebookId] 时有效，章节后来被删除或转移时按未分章处理。
+  final String? chapterId;
 
   /// 动作下方显示文字；关掉只留图标。
   final bool showLabels;
@@ -132,12 +137,21 @@ class QuickCaptureContent extends HomeWidgetContent {
   QuickCaptureContent copyWith({
     List<QuickCaptureAction>? actions,
     String? Function()? notebookId,
+    String? Function()? chapterId,
     bool? showLabels,
     bool? showGreeting,
   }) {
+    final nextNotebookId = notebookId == null ? this.notebookId : notebookId();
+    // 清除或切换日记本且未显式传入新章节时，旧本子的章节一并清掉，避免串本。
+    final nextChapterId = nextNotebookId == null
+        ? null
+        : chapterId != null
+        ? chapterId()
+        : (nextNotebookId == this.notebookId ? this.chapterId : null);
     return QuickCaptureContent(
       actions: actions ?? this.actions,
-      notebookId: notebookId == null ? this.notebookId : notebookId(),
+      notebookId: nextNotebookId,
+      chapterId: nextChapterId,
       showLabels: showLabels ?? this.showLabels,
       showGreeting: showGreeting ?? this.showGreeting,
     );
@@ -147,6 +161,7 @@ class QuickCaptureContent extends HomeWidgetContent {
   Map<String, Object?> toJson() => <String, Object?>{
     'actions': <String>[for (final action in actions) action.name],
     if (notebookId != null) 'notebook': notebookId,
+    if (notebookId != null && chapterId != null) 'chapter': chapterId,
     'labels': showLabels,
     'greeting': showGreeting,
   };
@@ -164,11 +179,20 @@ class QuickCaptureContent extends HomeWidgetContent {
       }
     }
     final notebook = json['notebook'];
+    final notebookId = notebook is String && notebook.isNotEmpty
+        ? notebook
+        : null;
+    final chapter = json['chapter'];
+    final chapterId =
+        notebookId != null && chapter is String && chapter.isNotEmpty
+        ? chapter
+        : null;
     return QuickCaptureContent(
       actions: actions.isEmpty
           ? defaults.actions
           : actions.take(maxActions).toList(growable: false),
-      notebookId: notebook is String && notebook.isNotEmpty ? notebook : null,
+      notebookId: notebookId,
+      chapterId: chapterId,
       showLabels: _bool(json['labels'], defaults.showLabels),
       showGreeting: _bool(json['greeting'], defaults.showGreeting),
     );
@@ -179,6 +203,7 @@ class QuickCaptureContent extends HomeWidgetContent {
       other is QuickCaptureContent &&
       _sameList(other.actions, actions) &&
       other.notebookId == notebookId &&
+      other.chapterId == chapterId &&
       other.showLabels == showLabels &&
       other.showGreeting == showGreeting;
 
@@ -186,6 +211,7 @@ class QuickCaptureContent extends HomeWidgetContent {
   int get hashCode => Object.hash(
     Object.hashAll(actions),
     notebookId,
+    chapterId,
     showLabels,
     showGreeting,
   );

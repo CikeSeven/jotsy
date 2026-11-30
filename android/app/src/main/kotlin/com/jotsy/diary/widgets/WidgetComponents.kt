@@ -386,8 +386,11 @@ object WidgetLaunch {
     return builder.build()
   }
 
+  fun action(context: Context, uri: Uri): Action =
+    actionStartActivity<MainActivity>(context, uri)
+
   fun action(context: Context, target: String, params: Map<String, String?> = emptyMap()): Action =
-    actionStartActivity<MainActivity>(context, uri(target, params))
+    action(context, uri(target, params))
 }
 
 /** 日期键（`YYYY-MM-DD`，与 Dart `homeWidgetDayKey` 同口径）。 */

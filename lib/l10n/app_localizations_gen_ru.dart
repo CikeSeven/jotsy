@@ -19292,6 +19292,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetQuickNotebookNone => 'Не выбрано';
 
   @override
+  String get homeWidgetQuickChapter => 'Глава';
+
+  @override
   String get homeWidgetQuickShowLabels => 'Показывать подписи';
 
   @override

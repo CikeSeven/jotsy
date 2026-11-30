@@ -28,6 +28,13 @@ HomeWidgetNativeContext watchHomeWidgetNativeContext(
         if (notebook.isManual && !notebook.isPrivate && !notebook.isClosed)
           notebook.id: notebook.name,
     },
+    writableNotebookChapters: <String, Set<String>>{
+      for (final notebook in notebooks)
+        if (notebook.isManual && !notebook.isPrivate && !notebook.isClosed)
+          notebook.id: <String>{
+            for (final chapter in notebook.payload.chapters) chapter.id,
+          },
+    },
     readableNotebooks: <String, String>{
       for (final notebook in notebooks)
         if (!notebook.isPrivate) notebook.id: notebook.name,

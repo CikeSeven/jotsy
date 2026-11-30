@@ -58,6 +58,11 @@ abstract class HomeWidgetDataSource {
   /// id → 名字。快速记录的“写进日记本”只认这里面的。
   Future<Map<String, String>> writableNotebooks();
 
+  /// 各可写日记本当前有效的章节 id（日记本 id → 章节 id 集合）。
+  /// 快速记录的“写进章节”只认这里面的，章节删除或转移后快照立即剔除。
+  Future<Map<String, Set<String>>> writableNotebookChapters() async =>
+      const <String, Set<String>>{};
+
   /// 全部纪念日（置顶在前）。
   Future<List<Anniversary>> anniversaries();
 
@@ -303,6 +308,18 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
       for (final notebook in NotebookTree(rows).notebooks)
         if (notebook.isManual && !notebook.isPrivate && !notebook.isClosed)
           notebook.id: notebook.name,
+    };
+  }
+
+  @override
+  Future<Map<String, Set<String>>> writableNotebookChapters() async {
+    final rows = await _db.watchNotebooks().first;
+    return <String, Set<String>>{
+      for (final notebook in NotebookTree(rows).notebooks)
+        if (notebook.isManual && !notebook.isPrivate && !notebook.isClosed)
+          notebook.id: <String>{
+            for (final chapter in notebook.payload.chapters) chapter.id,
+          },
     };
   }
 

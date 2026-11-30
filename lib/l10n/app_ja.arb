@@ -21229,6 +21229,10 @@
   "@homeWidgetQuickNotebookNone": {
     "description": "Quick capture: no notebook chosen."
   },
+  "homeWidgetQuickChapter": "書き込む章",
+  "@homeWidgetQuickChapter": {
+    "description": "Quick capture: which chapter of the chosen notebook new entries go into."
+  },
   "homeWidgetQuickShowLabels": "ラベルを表示",
   "@homeWidgetQuickShowLabels": {
     "description": "Quick capture: show text under the icons."

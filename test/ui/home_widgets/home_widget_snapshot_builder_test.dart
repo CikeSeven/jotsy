@@ -123,30 +123,92 @@ void main() {
       expect(content.containsKey('notebook'), isFalse);
     });
 
-    test('keeps a notebook that can still be written into', () async {
-      final settings = HomeWidgetSettings.empty.withInstance(
-        4,
-        HomeWidgetInstance(
-          kind: HomeWidgetKind.quickCapture,
-          content: const QuickCaptureContent(notebookId: 'nb'),
-        ),
-      );
-      final snapshot =
-          await HomeWidgetSnapshotBuilder(
-            FakeHomeWidgetData(notebooks: <String, String>{'nb': 'Travel'}),
-          ).build(
-            _input(
-              settings: settings,
-              installed: const <InstalledHomeWidget>[
-                InstalledHomeWidget(
-                  widgetId: 4,
-                  kind: HomeWidgetKind.quickCapture,
-                ),
-              ],
+    test(
+      'keeps a notebook and valid chapter, and drops stale chapters',
+      () async {
+        final settings = HomeWidgetSettings.empty.withInstance(
+          4,
+          HomeWidgetInstance(
+            kind: HomeWidgetKind.quickCapture,
+            content: const QuickCaptureContent(
+              notebookId: 'nb',
+              chapterId: 'ch-1',
             ),
-          );
-      expect((_config(snapshot, 4)['content']! as Map)['notebook'], 'nb');
-    });
+          ),
+        );
+        final withValidChapter =
+            await HomeWidgetSnapshotBuilder(
+              FakeHomeWidgetData(
+                notebooks: <String, String>{'nb': 'Travel'},
+                notebookChapters: <String, Set<String>>{
+                  'nb': <String>{'ch-1'},
+                },
+              ),
+            ).build(
+              _input(
+                settings: settings,
+                installed: const <InstalledHomeWidget>[
+                  InstalledHomeWidget(
+                    widgetId: 4,
+                    kind: HomeWidgetKind.quickCapture,
+                  ),
+                ],
+              ),
+            );
+        final validContent = (_config(withValidChapter, 4)['content']! as Map);
+        expect(validContent['notebook'], 'nb');
+        expect(validContent['chapter'], 'ch-1');
+
+        // 章节已被删除时仅丢弃 chapter，保留 notebook。
+        final withStaleChapter =
+            await HomeWidgetSnapshotBuilder(
+              FakeHomeWidgetData(
+                notebooks: <String, String>{'nb': 'Travel'},
+                notebookChapters: <String, Set<String>>{
+                  'nb': <String>{'ch-other'},
+                },
+              ),
+            ).build(
+              _input(
+                settings: settings,
+                installed: const <InstalledHomeWidget>[
+                  InstalledHomeWidget(
+                    widgetId: 4,
+                    kind: HomeWidgetKind.quickCapture,
+                  ),
+                ],
+              ),
+            );
+        final staleContent = (_config(withStaleChapter, 4)['content']! as Map);
+        expect(staleContent['notebook'], 'nb');
+        expect(staleContent.containsKey('chapter'), isFalse);
+
+        // 日记本功能关闭时连带丢弃 notebook 与 chapter。
+        final notebooksOff =
+            await HomeWidgetSnapshotBuilder(
+              FakeHomeWidgetData(
+                notebooks: <String, String>{'nb': 'Travel'},
+                notebookChapters: <String, Set<String>>{
+                  'nb': <String>{'ch-1'},
+                },
+              ),
+            ).build(
+              _input(
+                features: const AppFeatures(notebooks: false),
+                settings: settings,
+                installed: const <InstalledHomeWidget>[
+                  InstalledHomeWidget(
+                    widgetId: 4,
+                    kind: HomeWidgetKind.quickCapture,
+                  ),
+                ],
+              ),
+            );
+        final offContent = (_config(notebooksOff, 4)['content']! as Map);
+        expect(offContent.containsKey('notebook'), isFalse);
+        expect(offContent.containsKey('chapter'), isFalse);
+      },
+    );
 
     test('lunar "follow language" shows only in Chinese', () async {
       Future<bool> lunarFor(String language) async {

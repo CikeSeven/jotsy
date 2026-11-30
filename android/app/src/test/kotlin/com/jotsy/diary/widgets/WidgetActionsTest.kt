@@ -23,6 +23,8 @@ import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidgetReceiver
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
 import com.jotsy.diary.widgets.kinds.PhotoMemoriesWidget
+import com.jotsy.diary.widgets.kinds.QuickAction
+import com.jotsy.diary.widgets.kinds.QuickCaptureWidget
 import com.jotsy.diary.widgets.kinds.TodayWidget
 import com.jotsy.diary.widgets.kinds.TodayWidgetReceiver
 import com.jotsy.diary.widgets.kinds.TodoEntry
@@ -545,5 +547,69 @@ class WidgetActionsTest {
         ),
       )
     assertTrue(countClickableTargets(memoryRoot, setOf(nextLabel)) > 0)
+  }
+
+  @Test
+  fun quickCaptureActionsCarryNotebookAndChapterInWriteUris() {
+    val snapshot = WidgetRenderSupport.fixture(context)
+    val content =
+      JSONObject()
+        .put("actions", org.json.JSONArray(listOf("write", "camera", "voice", "search")))
+        .put("notebook", "nb-travel")
+        .put("chapter", "ch-kyoto")
+    val instance =
+      WidgetRenderSupport.instance(
+        snapshot,
+        QuickCaptureWidget.KIND,
+        JSONObject(),
+        content,
+      )
+    val scope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance = instance,
+        appWidgetId = 91,
+        size = DpSize(328.dp, 160.dp),
+        overlay = null,
+        now = snapshot.builtAtDateTime() ?: LocalDateTime.of(2026, 11, 15, 10, 0),
+      )
+
+    val actions = QuickAction.listOf(scope)
+    assertEquals(4, actions.size)
+    assertEquals("nb-travel", actions[0].uri.getQueryParameter("notebook"))
+    assertEquals("ch-kyoto", actions[0].uri.getQueryParameter("chapter"))
+    assertNull(actions[0].uri.getQueryParameter("with"))
+
+    assertEquals("nb-travel", actions[1].uri.getQueryParameter("notebook"))
+    assertEquals("ch-kyoto", actions[1].uri.getQueryParameter("chapter"))
+    assertEquals("camera", actions[1].uri.getQueryParameter("with"))
+
+    assertEquals("nb-travel", actions[2].uri.getQueryParameter("notebook"))
+    assertEquals("ch-kyoto", actions[2].uri.getQueryParameter("chapter"))
+    assertEquals("voice", actions[2].uri.getQueryParameter("with"))
+
+    // 缺少日记本时不会携带孤立章节参数。
+    val orphanScope =
+      WidgetScope(
+        context = context,
+        snapshot = snapshot,
+        instance =
+          WidgetRenderSupport.instance(
+            snapshot,
+            QuickCaptureWidget.KIND,
+            JSONObject(),
+            JSONObject()
+              .put("actions", org.json.JSONArray(listOf("write")))
+              .put("chapter", "ch-kyoto"),
+          ),
+        appWidgetId = 92,
+        size = DpSize(160.dp, 160.dp),
+        overlay = null,
+        now = snapshot.builtAtDateTime() ?: LocalDateTime.of(2026, 11, 15, 10, 0),
+      )
+    val orphanAction = QuickAction.listOf(orphanScope).single()
+    assertNull(orphanAction.uri.getQueryParameter("notebook"))
+    assertNull(orphanAction.uri.getQueryParameter("chapter"))
   }
 }

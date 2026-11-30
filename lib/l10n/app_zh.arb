@@ -20662,6 +20662,10 @@
   "@homeWidgetQuickNotebookNone": {
     "description": "快速记录：不指定日记本。"
   },
+  "homeWidgetQuickChapter": "写进章节",
+  "@homeWidgetQuickChapter": {
+    "description": "快速记录：新日记写进所选日记本里的哪个章节。"
+  },
   "homeWidgetQuickShowLabels": "显示文字",
   "@homeWidgetQuickShowLabels": {
     "description": "快速记录：显示文字。"

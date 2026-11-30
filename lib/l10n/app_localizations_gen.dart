@@ -28682,6 +28682,12 @@ abstract class AppLocalizations {
   /// **'Not set'**
   String get homeWidgetQuickNotebookNone;
 
+  /// Quick capture: which chapter of the chosen notebook new entries go into.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter'**
+  String get homeWidgetQuickChapter;
+
   /// Quick capture: show text under the icons.
   ///
   /// In en, this message translates to:

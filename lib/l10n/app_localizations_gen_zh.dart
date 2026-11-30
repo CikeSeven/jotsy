@@ -16136,6 +16136,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetQuickNotebookNone => '不指定';
 
   @override
+  String get homeWidgetQuickChapter => '写进章节';
+
+  @override
   String get homeWidgetQuickShowLabels => '显示文字';
 
   @override

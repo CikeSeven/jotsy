@@ -16,12 +16,16 @@ import 'todo_list_callbacks.dart';
 
 /// 待办页列表里的一行：[TodoTile] 加上按平台的交互外壳。
 ///
-/// - 手机：右滑完成 / 恢复；左滑按设置删除（滑出收起）或改期（弹截止日面板，
-///   这一行弹回原位，改了日期后由列表动效滑到新的组）；
+/// - 手机：左右滑各自按设置（[TodoListRowState.swipeLeft] /
+///   [TodoListRowState.swipeRight]）执行完成 / 恢复、改期、移到清单、更改
+///   优先级、删除或无操作；会移走行或重置状态的动作（完成 / 恢复、删除）
+///   滑出收起，弹出面板的动作（改期、移到清单、更改优先级）松手即回调、
+///   这一行弹回原位；设为无操作的方向不拦截拖动，留给首页 PageView 切页；
 /// - 桌面：右键菜单；鼠标悬停时行尾浮出改期与删除（[TodoHoverActions]）；
 ///   按住拖动可把这一行（多选时是全部选中的）拖到左栏的今天、收集箱或清单
 ///   上（[TodoRowDraggable]）；键盘焦点行挂上 [TodoListRowState.cursorKey]；
-/// - 读屏：整行挂着完成 / 恢复、改期、删除三个动作，与滑动和右键菜单等价。
+/// - 读屏：整行挂着完成 / 恢复、改期、移到清单、更改优先级、删除动作，与
+///   滑动和右键菜单等价。
 ///
 /// 多选时不挂滑动、右键与读屏动作（点行只切换选中），桌面仍可拖动选中的。
 class TodoListTile extends StatelessWidget {
@@ -43,6 +47,49 @@ class TodoListTile extends StatelessWidget {
   /// 行上显示的所在清单（跨清单的视图里）。
   final TodoListRow? list;
   final Widget? trailing;
+
+  SwipeActionSpec? _swipeSpec(
+    TodoSwipeAction action, {
+    required ColorScheme scheme,
+    required bool done,
+  }) => switch (action) {
+    TodoSwipeAction.complete => SwipeActionSpec(
+      icon: done ? FontAwesomeIcons.rotateLeft : FontAwesomeIcons.check,
+      actionColor: done ? scheme.secondaryContainer : scheme.primaryContainer,
+      actionIconColor: done
+          ? scheme.onSecondaryContainer
+          : scheme.onPrimaryContainer,
+      onSwiped: () => callbacks.onSwipeToggle(row),
+    ),
+    TodoSwipeAction.reschedule => SwipeActionSpec(
+      icon: FontAwesomeIcons.calendarDay,
+      actionColor: scheme.tertiaryContainer,
+      actionIconColor: scheme.onTertiaryContainer,
+      collapseOnSwipe: false,
+      onSwiped: () => callbacks.onReschedule(row),
+    ),
+    TodoSwipeAction.moveToList => SwipeActionSpec(
+      icon: FontAwesomeIcons.folderOpen,
+      actionColor: scheme.secondaryContainer,
+      actionIconColor: scheme.onSecondaryContainer,
+      collapseOnSwipe: false,
+      onSwiped: () => callbacks.onMoveToList(row),
+    ),
+    TodoSwipeAction.priority => SwipeActionSpec(
+      icon: FontAwesomeIcons.solidFlag,
+      actionColor: scheme.tertiaryContainer,
+      actionIconColor: scheme.onTertiaryContainer,
+      collapseOnSwipe: false,
+      onSwiped: () => callbacks.onSetPriority(row),
+    ),
+    TodoSwipeAction.delete => SwipeActionSpec(
+      icon: FontAwesomeIcons.trashCan,
+      actionColor: scheme.errorContainer,
+      actionIconColor: scheme.onErrorContainer,
+      onSwiped: () => callbacks.onDelete(row),
+    ),
+    TodoSwipeAction.none => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +120,10 @@ class TodoListTile extends StatelessWidget {
             callbacks.onSwipeToggle(row),
         CustomSemanticsAction(label: l10n.todoReschedule): () =>
             callbacks.onReschedule(row),
+        CustomSemanticsAction(label: l10n.todoSwipeActionMoveToList): () =>
+            callbacks.onMoveToList(row),
+        CustomSemanticsAction(label: l10n.todoSwipeActionPriority): () =>
+            callbacks.onSetPriority(row),
         CustomSemanticsAction(label: l10n.commonDelete): () =>
             callbacks.onDelete(row),
       },
@@ -118,35 +169,26 @@ class TodoListTile extends StatelessWidget {
         child: child,
       );
     }
-    final reschedule = state.swipeLeft == TodoSwipeAction.reschedule;
-    // 按 updated_at 换 key：滑出后组件一直保持收起，重复待办右滑完成后
+    final endAction = _swipeSpec(state.swipeLeft, scheme: scheme, done: done);
+    final startAction = _swipeSpec(
+      state.swipeRight,
+      scheme: scheme,
+      done: done,
+    );
+    if (endAction == null && startAction == null) return child;
+    // 按 updated_at 换 key：滑出后组件一直保持收起，重复待办侧滑完成后
     // 推到下一次、仍留在原位（清单 / 全部视图）时要换一个新的，不然这一行
     // 一直是 0 高。
     return DiarySwipeActionItem(
       key: ValueKey<DateTime>(row.updatedAt),
       diaryId: row.todoId,
       enabled: !selecting,
-      icon: reschedule
-          ? FontAwesomeIcons.calendarDay
-          : FontAwesomeIcons.trashCan,
-      actionColor: reschedule
-          ? scheme.tertiaryContainer
-          : scheme.errorContainer,
-      actionIconColor: reschedule
-          ? scheme.onTertiaryContainer
-          : scheme.onErrorContainer,
       borderRadius: AppRadii.input,
-      collapseOnSwipe: !reschedule,
-      onSwiped: () =>
-          reschedule ? callbacks.onReschedule(row) : callbacks.onDelete(row),
-      startAction: SwipeActionSpec(
-        icon: done ? FontAwesomeIcons.rotateLeft : FontAwesomeIcons.check,
-        actionColor: done ? scheme.secondaryContainer : scheme.primaryContainer,
-        actionIconColor: done
-            ? scheme.onSecondaryContainer
-            : scheme.onPrimaryContainer,
-        onSwiped: () => callbacks.onSwipeToggle(row),
-      ),
+      endAction: endAction,
+      startAction: startAction,
+      // 设为无操作的方向不拦截拖动，留给首页 PageView 左右切换 Tab。
+      releaseStartDrags: true,
+      releaseEndDrags: true,
       child: child,
     );
   }

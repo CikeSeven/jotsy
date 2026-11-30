@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_launch.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
+import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/home/models/home_tab.dart';
 import 'package:node_diary/ui/home_widgets/controllers/home_widget_launch_router.dart';
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
@@ -148,6 +149,93 @@ void main() {
       await h.settle();
       await dispatch(const HomeWidgetFocusLaunch(start: false));
       expect(find.byType(TodoFocusPage), findsNothing);
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'write link presets notebook and valid chapter and degrades stale or private targets',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      late String notebookId;
+      late String privateNotebookId;
+      final chapter = NotebookChapter(id: 'ch-1', title: 'Kyoto');
+      await tester.runAsync(() async {
+        notebookId = await h.database.createNotebook(
+          name: 'Travel',
+          payload: NotebookPayload(chapters: <NotebookChapter>[chapter]),
+        );
+        privateNotebookId = await h.database.createNotebook(
+          name: 'Secret',
+          visibility: NotebookVisibility.hidden,
+          payload: NotebookPayload(chapters: <NotebookChapter>[chapter]),
+        );
+      });
+      await h.settings.setAppFeaturesRaw('{"notebooks":true}');
+      late BuildContext context;
+      late WidgetRef ref;
+      // 故意不提前 watch notebookTreeProvider，覆盖冷启动走数据库兜底的路径。
+      await h.pump(
+        Consumer(
+          builder: (BuildContext innerContext, WidgetRef innerRef, _) {
+            context = innerContext;
+            ref = innerRef;
+            innerRef.watch(appFeaturesProvider);
+            return const Scaffold();
+          },
+        ),
+      );
+      await h.settle();
+
+      Future<EditDiaryPage> openWrite(HomeWidgetWriteLaunch launch) async {
+        unawaited(
+          openHomeWidgetLaunch(
+            context,
+            ref,
+            launch,
+            switchToTab: (_) async => true,
+          ),
+        );
+        await h.settle();
+        final page = tester.widget<EditDiaryPage>(find.byType(EditDiaryPage));
+        Navigator.of(context).pop();
+        await h.settle();
+        return page;
+      }
+
+      // 有效日记本与有效章节：同时带入编辑页。
+      final valid = await openWrite(
+        HomeWidgetWriteLaunch(notebookId: notebookId, chapterId: chapter.id),
+      );
+      expect(valid.createNotebookId, notebookId);
+      expect(valid.createNotebookChapterId, chapter.id);
+
+      // 章节不存在时保留日记本、章节回落为未分章。
+      final staleChapter = await openWrite(
+        HomeWidgetWriteLaunch(notebookId: notebookId, chapterId: 'deleted-ch'),
+      );
+      expect(staleChapter.createNotebookId, notebookId);
+      expect(staleChapter.createNotebookChapterId, isNull);
+
+      // 私密日记本不能通过桌面写日记链接预选，连带丢弃章节。
+      final privateTarget = await openWrite(
+        HomeWidgetWriteLaunch(
+          notebookId: privateNotebookId,
+          chapterId: chapter.id,
+        ),
+      );
+      expect(privateTarget.createNotebookId, isNull);
+      expect(privateTarget.createNotebookChapterId, isNull);
+
+      // 关闭日记本功能后同样不带入任何目标。
+      await h.settings.setAppFeaturesRaw('{"notebooks":false}');
+      await h.settle();
+      final featureOff = await openWrite(
+        HomeWidgetWriteLaunch(notebookId: notebookId, chapterId: chapter.id),
+      );
+      expect(featureOff.createNotebookId, isNull);
+      expect(featureOff.createNotebookChapterId, isNull);
+
       await h.unmount();
     },
   );

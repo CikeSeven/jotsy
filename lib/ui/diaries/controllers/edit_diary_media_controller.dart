@@ -128,6 +128,78 @@ extension EditDiaryMediaFlow on EditDiaryController {
       snackBar: SnackBar(content: Text(message)),
     );
   }
+
+  /// 判断正文图片 [source] 是否已是当前日记封面：
+  /// - 优先按规范化路径与托管媒体定位键比对（覆盖已复用 `diary_images/` 的
+  ///   新建、编辑与重新打开的场景）；
+  /// - 再兜底本次会话从正文图片设为封面时记录的源图与封面路径（覆盖 HEIC
+  ///   转码或并发写入门未复用导致封面路径与正文图路径不同的场景）。
+  bool isBodyImageCover(String source) {
+    final currentCover = _state._meta.value.cover?.trim();
+    final trimmed = source.trim();
+    if (currentCover == null || currentCover.isEmpty || trimmed.isEmpty) {
+      return false;
+    }
+    final normalizedSource = p.normalize(trimmed);
+    if (normalizedSource == p.normalize(currentCover)) {
+      return true;
+    }
+    final sourceKey = diaryMediaKeyOf(normalizedSource);
+    if (sourceKey != null && sourceKey == diaryMediaKeyOf(currentCover)) {
+      return true;
+    }
+    return _state._imageCoverPath == currentCover &&
+        _state._imageCoverSource == normalizedSource;
+  }
+
+  /// 把正文里的一张本地图片设为日记封面。
+  ///
+  /// 经 [DiaryMetaActions.setCoverFromFile] 入库：若 `diary_images/` 已有
+  /// 逐字节相同的文件（正常导入的正文图），`ManagedMediaDedup` 会直接共用
+  /// 那份文件而不留下重复副本；未转码的 HEIC 图则在支持转码的平台自动转成
+  /// JPEG。新建模式写进草稿并排程保存，编辑模式经 `_onMetaChanged` 刷新
+  /// 阅读式头图并自动保存。
+  Future<void> setBodyImageCover(String source) async {
+    final actions = _state._metaActions;
+    if (_state._saving ||
+        actions.importingCover.value ||
+        (_state._isEditEntry && !_state._initialized)) {
+      return;
+    }
+    final trimmed = source.trim();
+    if (trimmed.isEmpty) return;
+    final applied = await actions.setCoverFromFile(_state.context, trimmed);
+    final cover = _state._meta.value.cover;
+    if (!applied || !_state.mounted || cover == null) return;
+    _state._imageCoverSource = p.normalize(trimmed);
+    _state._imageCoverPath = cover;
+    _onCoverApplied();
+  }
+
+  /// 从正文图片菜单取消当前日记封面。
+  void clearBodyImageCover() {
+    if (_state._saving || (_state._isEditEntry && !_state._initialized)) {
+      return;
+    }
+    _state._imageCoverSource = null;
+    _state._imageCoverPath = null;
+    _state._metaActions.clearCover();
+    if (_state._isCreateEntry) scheduleCreateDraftAutoSave();
+    _showHint(_state.context.l10n.diaryImageMenuCoverCleared);
+  }
+
+  /// 设为封面成功后的统一收尾：新建模式排程草稿保存并提示可在发布页查看或
+  /// 更换；编辑模式已由 `_onMetaChanged` 触发保存与页头刷新，只提示已设为封面。
+  void _onCoverApplied() {
+    final l10n = _state.context.l10n;
+    if (_state._isCreateEntry) {
+      scheduleCreateDraftAutoSave();
+      _showHint(l10n.diaryDayPhotosCoverSet);
+    } else {
+      // 编辑页没有发布页，提示里不提它。
+      _showHint(l10n.diaryDayPhotosCoverSetEdit);
+    }
+  }
 }
 
 extension EditDiaryDayPhotosFlow on EditDiaryController {
@@ -286,14 +358,7 @@ extension EditDiaryDayPhotosFlow on EditDiaryController {
     final cover = _state._meta.value.cover;
     if (!applied || !_state.mounted || cover == null) return;
     dayPhotos.markCover(photo, cover);
-    final l10n = _state.context.l10n;
-    if (_state._isCreateEntry) {
-      scheduleCreateDraftAutoSave();
-      _showHint(l10n.diaryDayPhotosCoverSet);
-    } else {
-      // 编辑页没有发布页，提示里不提它。
-      _showHint(l10n.diaryDayPhotosCoverSetEdit);
-    }
+    _onCoverApplied();
   }
 
   /// 取消由“这天的照片”设定的封面；角标经 _onMetaChanged 同步消失。编辑

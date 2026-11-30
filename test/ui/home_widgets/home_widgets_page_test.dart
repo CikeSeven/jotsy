@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_content.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_gateway.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_kind.dart';
@@ -11,6 +12,7 @@ import 'package:node_diary/ui/home_widgets/pages/home_widget_studio_page.dart';
 import 'package:node_diary/ui/home_widgets/pages/home_widgets_page.dart';
 import 'package:node_diary/ui/home_widgets/models/home_widget_style_library.dart';
 import 'package:node_diary/ui/home_widgets/providers/home_widget_providers.dart';
+import 'package:node_diary/ui/home_widgets/sections/home_widget_quick_capture_options.dart';
 import 'package:node_diary/ui/settings/sections/settings_home_groups.dart';
 
 import '../../support/diary_drafts_harness.dart';
@@ -261,6 +263,148 @@ void main() {
     expect(stored.instances[3]!.style.background, HomeWidgetBackground.tonal);
     await h.unmount();
   });
+
+  testWidgets(
+    'quick capture studio lets user pick a chapter for a notebook and resets it on notebook switch',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      _wide(tester);
+      late String travelId;
+      late String plainId;
+      final kyoto = NotebookChapter(id: 'ch-kyoto', title: '京都');
+      final osaka = NotebookChapter(id: 'ch-osaka', title: '大阪');
+      await tester.runAsync(() async {
+        travelId = await h.database.createNotebook(
+          name: '旅行手账',
+          payload: NotebookPayload(chapters: <NotebookChapter>[kyoto, osaka]),
+        );
+        plainId = await h.database.createNotebook(name: '随手记');
+      });
+      final gateway = FakeHomeWidgetGateway(
+        installed: const <InstalledHomeWidget>[
+          InstalledHomeWidget(widgetId: 7, kind: HomeWidgetKind.quickCapture),
+        ],
+      );
+      await h.pump(
+        HomeWidgetStudioPage(
+          settingsService: h.settings,
+          kind: HomeWidgetKind.quickCapture,
+          widgetId: 7,
+        ),
+        overrides: [homeWidgetGatewayProvider.overrideWithValue(gateway)],
+      );
+      final l10n = h.l10n;
+      await _openTab(tester, l10n.homeWidgetTabContent);
+
+      // 未选日记本时不显示章节行。
+      expect(find.text(l10n.homeWidgetQuickNotebook), findsOneWidget);
+      expect(find.text(l10n.homeWidgetQuickChapter), findsNothing);
+
+      // 选中有章节的日记本后出现章节行，默认“未分章”。
+      await _tapInPanel(tester, find.text(l10n.homeWidgetQuickNotebook));
+      await tester.tap(find.text('旅行手账'));
+      await tester.pumpAndSettle();
+      await h.settle();
+      expect(find.text(l10n.homeWidgetQuickChapter), findsOneWidget);
+      expect(find.text(l10n.notebookChapterUnassigned), findsOneWidget);
+
+      // 选择一个章节后立即持久化。
+      await _tapInPanel(tester, find.text(l10n.homeWidgetQuickChapter));
+      await tester.tap(find.text('京都'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(find.text('京都'), findsOneWidget);
+      QuickCaptureContent storedContent() =>
+          HomeWidgetSettings.decode(
+                h.settings.homeWidgetsRawNotifier.value,
+              ).instances[7]!.content
+              as QuickCaptureContent;
+      expect(storedContent().notebookId, travelId);
+      expect(storedContent().chapterId, kyoto.id);
+
+      // 切回“未分章”会清空 chapterId，保留日记本。
+      await _tapInPanel(tester, find.text(l10n.homeWidgetQuickChapter));
+      await tester.tap(find.text(l10n.notebookChapterUnassigned));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(storedContent().notebookId, travelId);
+      expect(storedContent().chapterId, isNull);
+
+      // 再选上章节后切换到无章节的日记本：章节行隐藏且 chapterId 清空。
+      await _tapInPanel(tester, find.text(l10n.homeWidgetQuickChapter));
+      await tester.tap(find.text('大阪'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(storedContent().chapterId, osaka.id);
+
+      await _tapInPanel(tester, find.text(l10n.homeWidgetQuickNotebook));
+      await tester.tap(find.text('随手记'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      await h.settle();
+      expect(find.text(l10n.homeWidgetQuickChapter), findsNothing);
+      expect(storedContent().notebookId, plainId);
+      expect(storedContent().chapterId, isNull);
+
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'quick capture notebook and chapter rows do not overflow on 320dp dark screen',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 800);
+      addTearDown(tester.view.reset);
+      final longChapter = NotebookChapter(
+        id: 'ch-long',
+        title: '这是一段很长很长用来检验窄屏下是否溢出的章节标题名字',
+      );
+      late String travelId;
+      await tester.runAsync(() async {
+        travelId = await h.database.createNotebook(
+          name: '一本很长很长用来检验窄屏下是否溢出的旅行日记本名称',
+          payload: NotebookPayload(chapters: <NotebookChapter>[longChapter]),
+        );
+      });
+      var current = QuickCaptureContent(
+        actions: const <QuickCaptureAction>[QuickCaptureAction.camera],
+        notebookId: travelId,
+        chapterId: longChapter.id,
+      );
+      await h.pump(
+        Theme(
+          data: ThemeData.dark(useMaterial3: true),
+          child: StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) => Scaffold(
+              body: HomeWidgetQuickCaptureOptions(
+                content: current,
+                onChanged: (QuickCaptureContent next) =>
+                    setState(() => current = next),
+              ),
+            ),
+          ),
+        ),
+      );
+      await h.settle();
+      // 仅含“拍照记”时仍显示日记本与章节选择行。
+      expect(find.text(h.l10n.homeWidgetQuickNotebook), findsOneWidget);
+      expect(find.text(h.l10n.homeWidgetQuickChapter), findsOneWidget);
+      await tester.tap(find.text(h.l10n.homeWidgetQuickChapter));
+      await tester.pumpAndSettle();
+      expect(find.text(longChapter.title), findsWidgets);
+      await tester.tap(find.text(h.l10n.notebookChapterUnassigned));
+      await tester.pumpAndSettle();
+      expect(current.notebookId, travelId);
+      expect(current.chapterId, isNull);
+      expect(tester.takeException(), isNull);
+      await h.unmount();
+    },
+  );
 }
 
 /// 切到工作室的某个标签页（有切换动画，推进到结束）。

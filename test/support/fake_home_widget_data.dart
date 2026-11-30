@@ -14,6 +14,7 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
     this.words = 0,
     this.dueDates = const <String?>[],
     this.notebooks = const <String, String>{},
+    this.notebookChapters = const <String, Set<String>>{},
     this.anniversaryRows = const <Anniversary>[],
     this.moods = const <String, DayMood>{},
     this.markers = const <DiaryCalendarMarker>[],
@@ -30,6 +31,7 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
   final int words;
   final List<String?> dueDates;
   final Map<String, String> notebooks;
+  final Map<String, Set<String>> notebookChapters;
   final List<Anniversary> anniversaryRows;
   final Map<String, DayMood> moods;
   final List<DiaryCalendarMarker> markers;
@@ -91,6 +93,10 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
 
   @override
   Future<Map<String, String>> writableNotebooks() async => notebooks;
+
+  @override
+  Future<Map<String, Set<String>>> writableNotebookChapters() async =>
+      notebookChapters;
 
   @override
   Future<List<DiaryWithTags>> diariesCreatedInRanges(

@@ -362,6 +362,10 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
       ];
 
   @override
+  Future<Map<String, Set<String>>> writableNotebookChapters() async =>
+      const <String, Set<String>>{};
+
+  @override
   Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async {
     final row = NotebookRow(
       id: 1,

@@ -71,6 +71,9 @@ class HomeWidgetSnapshotBuilder {
       writableNotebooks: needsWritable
           ? await data.writableNotebooks()
           : const <String, String>{},
+      writableNotebookChapters: kinds.contains(HomeWidgetKind.quickCapture)
+          ? await data.writableNotebookChapters()
+          : const <String, Set<String>>{},
       readableNotebooks: needsRecent
           ? await data.readableNotebooks()
           : const <String, String>{},

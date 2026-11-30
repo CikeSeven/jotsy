@@ -6214,6 +6214,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryImageMenuCopy => 'Копировать';
 
   @override
+  String get diaryImageMenuSetCover => 'Сделать обложкой';
+
+  @override
+  String get diaryImageMenuClearCover => 'Убрать обложку';
+
+  @override
+  String get diaryImageMenuCoverCleared => 'Обложка убрана';
+
+  @override
   String get diaryPreviewStyleLongImage => 'Длинные изображения';
 
   @override
@@ -17263,6 +17272,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get todoSettingsSwipeLeft => 'Свайп влево';
 
   @override
+  String get todoSettingsSwipeRight => 'Свайп вправо';
+
+  @override
+  String get todoSwipeActionComplete => 'Выполнить / вернуть';
+
+  @override
+  String get todoSwipeActionMoveToList => 'Переместить в список';
+
+  @override
+  String get todoSwipeActionPriority => 'Изменить приоритет';
+
+  @override
+  String get todoSwipeActionNone => 'Нет действия';
+
+  @override
   String get todoStreakTitle => 'История выполнения';
 
   @override
@@ -19306,6 +19330,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetQuickNotebookNone => 'Не выбрано';
+
+  @override
+  String get homeWidgetQuickChapter => 'Глава';
 
   @override
   String get homeWidgetQuickShowLabels => 'Показывать подписи';

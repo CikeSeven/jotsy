@@ -59,6 +59,7 @@ class EditDiaryController {
     _state._contentController.removeListener(onCreateDraftInputChanged);
     _state._contentController.dispose();
     _state._contentController = nextController;
+    _state._contentController.imageCoverActions = _state._imageCoverActions;
     _state._contentController.addListener(onCreateDraftInputChanged);
     _state._readingToc.updateEditorController(nextController);
     if (_state._sourceMode) {

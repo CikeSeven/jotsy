@@ -42,7 +42,7 @@ class SettingsNavTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final subtitle = this.subtitle;
     final value = this.value;
-    return ListTile(
+    Widget buildTile(double? maxValueWidth) => ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Container(
         width: 36,
@@ -69,11 +69,16 @@ class SettingsNavTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (value != null) ...<Widget>[
-            Text(
-              value,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxValueWidth ?? 140),
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
           ],
@@ -86,6 +91,17 @@ class SettingsNavTile extends StatelessWidget {
         ],
       ),
       onTap: onTap,
+    );
+    if (value == null) return buildTile(null);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 行尾值按行宽按比例封顶并单行省略，避免很长的日记本 / 章节名把
+        // ListTile 撑爆（narrow 320dp 屏上会触发 trailing 越界断言）。
+        final maxWidth = constraints.hasBoundedWidth
+            ? (constraints.maxWidth * 0.38).clamp(60.0, 220.0)
+            : 140.0;
+        return buildTile(maxWidth);
+      },
     );
   }
 }

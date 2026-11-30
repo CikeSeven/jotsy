@@ -8,6 +8,7 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/todos/models/todo_settings.dart';
 import 'package:node_diary/ui/todos/pages/todo_settings_page.dart';
 import 'package:node_diary/ui/todos/providers/todo_providers.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
@@ -152,6 +153,19 @@ void main() {
       );
       try {
         expect(find.text('无限制'), findsOneWidget);
+        expect(find.text('左滑操作'), findsOneWidget);
+        expect(find.text('右滑操作'), findsOneWidget);
+        await tester.tap(find.text('右滑操作'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('无操作'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
         await Scrollable.ensureVisible(
           tester.element(find.text('提醒不准时？')),
           alignment: 0.5,
@@ -204,4 +218,90 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'mobile settings customize both swipe directions including none',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        _nativeChannel,
+        (call) async => true,
+      );
+      final gateway = FakeTodoNotificationGateway()
+        ..enabled = true
+        ..exact = true;
+      final database = await pumpSettings(tester, gateway: gateway);
+      try {
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(TodoSettingsPage)),
+        );
+        expect(find.text('左滑操作'), findsOneWidget);
+        expect(find.text('右滑操作'), findsOneWidget);
+        expect(find.text('删除'), findsOneWidget);
+        expect(find.text('完成 / 恢复'), findsOneWidget);
+
+        await tester.tap(find.text('左滑操作'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('移到清单'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('更改优先级'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('无操作'),
+          ),
+        );
+        await settle(tester);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(todoSettingsProvider).swipeLeft,
+          TodoSwipeAction.none,
+        );
+
+        await tester.tap(find.text('右滑操作'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text('更改优先级'),
+          ),
+        );
+        await settle(tester);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(todoSettingsProvider).swipeRight,
+          TodoSwipeAction.priority,
+        );
+        expect(find.text('无操作'), findsOneWidget);
+        expect(find.text('更改优先级'), findsOneWidget);
+      } finally {
+        await unmount(tester, database);
+      }
+    },
+  );
+
+  testWidgets('desktop settings hide both swipe action rows', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final gateway = FakeTodoNotificationGateway()
+      ..enabled = true
+      ..exact = true;
+    final database = await pumpSettings(tester, gateway: gateway);
+    try {
+      expect(find.text('左滑操作'), findsNothing);
+      expect(find.text('右滑操作'), findsNothing);
+    } finally {
+      await unmount(tester, database);
+    }
+  });
 }

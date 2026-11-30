@@ -89,13 +89,15 @@ class TodoSheetBody extends StatelessWidget {
   }
 }
 
-/// 面板里的一个选项行：主色图标 + 文字（+ 右侧说明 / 选中对勾）。
+/// 面板里的一个选项行：主色图标（可用 [iconColor] 覆写）+ 文字（+ 右侧说明 /
+/// 选中对勾）。
 class TodoSheetOption extends StatelessWidget {
   const TodoSheetOption({
     super.key,
     required this.icon,
     required this.label,
     required this.onTap,
+    this.iconColor,
     this.detail,
     this.selected = false,
     this.destructive = false,
@@ -103,6 +105,7 @@ class TodoSheetOption extends StatelessWidget {
 
   final FaIconData icon;
   final String label;
+  final Color? iconColor;
   final String? detail;
   final bool selected;
   final bool destructive;
@@ -112,7 +115,7 @@ class TodoSheetOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = destructive ? scheme.error : scheme.primary;
+    final color = iconColor ?? (destructive ? scheme.error : scheme.primary);
     final detail = this.detail;
     return ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

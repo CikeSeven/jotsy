@@ -5464,6 +5464,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryImageMenuCopy => '复制';
 
   @override
+  String get diaryImageMenuSetCover => '设为封面';
+
+  @override
+  String get diaryImageMenuClearCover => '取消封面';
+
+  @override
+  String get diaryImageMenuCoverCleared => '已取消封面';
+
+  @override
   String get diaryPreviewStyleLongImage => '长图显示';
 
   @override
@@ -14537,6 +14546,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoSettingsSwipeLeft => '左滑操作';
+
+  @override
+  String get todoSettingsSwipeRight => '右滑操作';
+
+  @override
+  String get todoSwipeActionComplete => '完成 / 恢复';
+
+  @override
+  String get todoSwipeActionMoveToList => '移到清单';
+
+  @override
+  String get todoSwipeActionPriority => '更改优先级';
+
+  @override
+  String get todoSwipeActionNone => '无操作';
 
   @override
   String get todoStreakTitle => '坚持记录';

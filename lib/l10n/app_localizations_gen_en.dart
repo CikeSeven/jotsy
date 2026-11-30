@@ -6067,6 +6067,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryImageMenuCopy => 'Copy';
 
   @override
+  String get diaryImageMenuSetCover => 'Set as cover';
+
+  @override
+  String get diaryImageMenuClearCover => 'Remove cover';
+
+  @override
+  String get diaryImageMenuCoverCleared => 'Cover removed';
+
+  @override
   String get diaryPreviewStyleLongImage => 'Long images';
 
   @override
@@ -16604,6 +16613,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoSettingsSwipeLeft => 'Swipe left';
+
+  @override
+  String get todoSettingsSwipeRight => 'Swipe right';
+
+  @override
+  String get todoSwipeActionComplete => 'Complete / reopen';
+
+  @override
+  String get todoSwipeActionMoveToList => 'Move to list';
+
+  @override
+  String get todoSwipeActionPriority => 'Change priority';
+
+  @override
+  String get todoSwipeActionNone => 'None';
 
   @override
   String get todoStreakTitle => 'Streak';

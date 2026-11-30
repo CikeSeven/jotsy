@@ -19,7 +19,7 @@
 - 必须：不支持内嵌视频播放的桌面端（`!AppPlatform.supportsInlineVideo`）在触发实况播放时提取视频并交给 `FileOpenService` 外部播放器打开，不得静默失败。
 
 ## 正文媒体与小图
-- 必须：正文图片点按菜单只经 `showDiaryImageOptions`，禁止回退到上游 `ImageOptionsMenu`。
+- 必须：正文图片点按菜单只经 `showDiaryImageOptions`，禁止回退到上游 `ImageOptionsMenu`；日记编辑页里的本地图片经 `DiaryEditorController.imageCoverActions` 提供“设为封面 / 取消封面”，入库统一走 `DiaryMetaActions.setCoverFromFile`（新建写草稿，编辑写这篇日记，已入库同内容文件由去重复用），模板编辑页、只读正文与非本地图片（`http(s)`、`data:`、`asset:`）不提供该项。
 - 必须：小图只存于图片 / 视频块的 `data.thumbnail`（只认 `true`，取消删键，缩放宽高保留）；单张长图完整展示只存于图片块的 `data.longImageFull`（三态：`true` 完整展示、`false` 折叠、无键跟随页面默认，只经 `diaryLongImageShouldFold` 解析，与小图互斥时小图优先，切换完整展示或折叠同时清掉小图标记）；只读正文不提供切换。
 - 必须：正文顶层连续小图（图片与视频可混排）三张一排只是显示分组，每张仍是独立块；分排只经 `diaryThumbnailRows`。
 - 必须：编辑页长按小图只在它所在的那一串连续小图里拖动排序，经 `DiaryThumbnailReorderLayer`；写入只经 `moveDiaryThumbnail`（一步撤销、不把页面拉向光标）；只读正文与独自一张的小图不能拖。

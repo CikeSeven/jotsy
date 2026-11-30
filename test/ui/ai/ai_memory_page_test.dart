@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +8,9 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/ai/memory/ai_memory_types.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/ai/controllers/ai_chat_controller.dart';
 import 'package:node_diary/ui/ai/controllers/ai_memory_migration.dart';
+import 'package:node_diary/ui/ai/models/ai_conversation_options.dart';
 import 'package:node_diary/ui/ai/models/ai_memory.dart';
 import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/models/ai_preferences.dart';
@@ -258,4 +261,123 @@ void main() {
       },
     );
   }
+
+  test(
+    'P2 #21: splitLegacyAboutMe preserves the entire tail of overlong punctuation-free text',
+    () {
+      final longSentence = List<String>.generate(450, (i) => '字').join();
+      final parts = splitLegacyAboutMe(longSentence);
+      expect(parts.length, 3);
+      expect(parts.join(), longSentence);
+      for (final p in parts) {
+        expect(p.length, lessThanOrEqualTo(kAiMemoryMaxContentLength));
+      }
+    },
+  );
+
+  testWidgets(
+    'P2 #11: AiMemoryPendingPage approves and rejects proposedForget on user_written memory',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      final tOlder = DateTime(2026, 11, 20, 10, 0);
+      final tNewer = DateTime(2026, 11, 20, 10, 5);
+      final targetA = await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '手写记忆A',
+        origin: AiMemoryOrigin.userWritten.wire,
+        sources: const <AiMemorySourceInput>[],
+        now: tOlder,
+      );
+      final propA = await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '手写记忆A',
+        attrsJson: jsonEncode(<String, Object?>{
+          'conflictMemoryId': targetA,
+          'proposedForget': true,
+        }),
+        origin: AiMemoryOrigin.chatInferred.wire,
+        status: AiMemoryStatus.pending.wire,
+        sources: const <AiMemorySourceInput>[],
+        now: tNewer,
+      );
+      final targetB = await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '手写记忆B',
+        origin: AiMemoryOrigin.userWritten.wire,
+        sources: const <AiMemorySourceInput>[],
+        now: tOlder,
+      );
+      final propB = await h.database.createAiMemory(
+        kind: AiMemoryKind.profile.wire,
+        content: '手写记忆B',
+        attrsJson: jsonEncode(<String, Object?>{
+          'conflictMemoryId': targetB,
+          'proposedForget': true,
+        }),
+        origin: AiMemoryOrigin.chatInferred.wire,
+        status: AiMemoryStatus.pending.wire,
+        sources: const <AiMemorySourceInput>[],
+        now: tOlder,
+      );
+
+      await h.pump(const AiMemoryPendingPage());
+      await tester.pumpAndSettle();
+
+      // propA 的 updatedAt 更新，排在第一张：批准后原手写记忆A置 deleted、propA 被清除。
+      await tester.tap(find.text(h.l10n.aiMemorySaveAction).first);
+      await tester.pumpAndSettle();
+      expect(
+        (await h.database.getAiMemory(targetA))!.status,
+        AiMemoryStatus.deleted.wire,
+      );
+      expect(await h.database.getAiMemory(propA), isNull);
+
+      // 拒绝第二条删除提议：原手写记忆B保持 active、propB 被清除。
+      await tester.tap(find.text(h.l10n.aiMemoryRejectAction).first);
+      await tester.pumpAndSettle();
+      expect(
+        (await h.database.getAiMemory(targetB))!.status,
+        AiMemoryStatus.active.wire,
+      );
+      expect(await h.database.getAiMemory(propB), isNull);
+      await h.unmount();
+    },
+  );
+
+  test(
+    'P1 #5: seedFromReply marks conversations from private diaries as memoryOff',
+    () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final zh = lookupAppLocalizations(const Locale('zh'));
+
+      final privNb = await db.createNotebook(
+        name: '私密日记本',
+        visibility: NotebookVisibility.hidden,
+      );
+      final privDiary = await db.createDiary(
+        title: '私密想法',
+        contentDocJson: '',
+        contentText: '私密正文',
+        metadataJson: '{}',
+      );
+      await db.addDiariesToNotebook(privNb, <String>[privDiary]);
+      await db.addAiResult(
+        kind: AiResultKind.reply,
+        diaryId: privDiary,
+        content: '对私密日记的回应',
+      );
+      final reply = await (db.select(
+        db.aiResults,
+      )..where((t) => t.diaryId.equals(privDiary))).getSingle();
+
+      final controller = AiChatController(database: db);
+      addTearDown(controller.dispose);
+      await controller.seedFromReply(zh, reply);
+
+      expect(controller.options.memoryOff, isTrue);
+      final saved = (await db.getAiConversation(controller.conversationId!))!;
+      expect(AiConversationOptions.decode(saved.options).memoryOff, isTrue);
+    },
+  );
 }

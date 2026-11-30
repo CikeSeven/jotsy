@@ -68,7 +68,7 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
       ).get();
       final memoryEntityRows = await customSelect(
         'SELECT id, entity_id, kind, name, aliases, relation, summary, '
-        'status, origin, pinned, created_at, updated_at '
+        'status, origin, pinned, created_at, updated_at, deleted_at '
         'FROM ai_memory_entities',
       ).get();
       final memoryRows = await customSelect(
@@ -264,6 +264,7 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
               pinned: _syncBool(row.data['pinned']),
               createdAt: _syncInt(row.data['created_at']),
               updatedAt: _syncInt(row.data['updated_at']),
+              deletedAt: _syncIntOrNull(row.data['deleted_at']),
             ),
         ],
         aiMemories: <SyncRawAiMemory>[

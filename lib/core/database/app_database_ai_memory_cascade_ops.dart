@@ -196,6 +196,24 @@ mixin _AppDatabaseAiMemoryCascadeOps
                 );
                 continue;
               }
+              final ent = await (select(
+                aiMemoryEntities,
+              )..where((t) => t.entityId.equals(targetId))).getSingleOrNull();
+              if (ent != null &&
+                  ent.status != AiMemoryStatus.deleted.wire &&
+                  _isInferredOrigin(ent.origin)) {
+                await (update(
+                  aiMemoryEntities,
+                )..where((t) => t.entityId.equals(ent.entityId))).write(
+                  AiMemoryEntitiesCompanion(
+                    status: Value(AiMemoryStatus.deleted.wire),
+                    deletedAt: Value(time),
+                    updatedAt: Value(time),
+                    version: Value(ent.version + 1),
+                  ),
+                );
+                continue;
+              }
             }
           }
         }
@@ -223,6 +241,7 @@ mixin _AppDatabaseAiMemoryCascadeOps
               logOp: AiMemoryLogOp.suspend.wire,
               actorKind: AiMemoryActorKind.system.wire,
               actorId: 'revalidate_sources',
+              preserveUpdatedAt: true,
               now: time,
             );
           } else if (isAvailable &&
@@ -233,6 +252,7 @@ mixin _AppDatabaseAiMemoryCascadeOps
               logOp: AiMemoryLogOp.resume.wire,
               actorKind: AiMemoryActorKind.system.wire,
               actorId: 'revalidate_sources',
+              preserveUpdatedAt: true,
               now: time,
             );
           }
@@ -248,7 +268,6 @@ mixin _AppDatabaseAiMemoryCascadeOps
             )..where((t) => t.entityId.equals(entity.entityId))).write(
               AiMemoryEntitiesCompanion(
                 status: Value(AiMemoryStatus.suspended.wire),
-                updatedAt: Value(time),
                 version: Value(entity.version + 1),
               ),
             );
@@ -259,7 +278,6 @@ mixin _AppDatabaseAiMemoryCascadeOps
             )..where((t) => t.entityId.equals(entity.entityId))).write(
               AiMemoryEntitiesCompanion(
                 status: Value(AiMemoryStatus.active.wire),
-                updatedAt: Value(time),
                 version: Value(entity.version + 1),
               ),
             );

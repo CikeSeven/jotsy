@@ -325,6 +325,7 @@ class SyncRawAiMemoryEntity {
     required this.pinned,
     required this.createdAt,
     required this.updatedAt,
+    required this.deletedAt,
   });
 
   final int localId;
@@ -339,6 +340,7 @@ class SyncRawAiMemoryEntity {
   final bool pinned;
   final int createdAt;
   final int updatedAt;
+  final int? deletedAt;
 }
 
 /// `ai_memories` 表的一行（不含纯本地派生计数）。时间为 Unix 秒。

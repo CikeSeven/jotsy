@@ -40,6 +40,35 @@ class AiMemoryVersionConflictException implements Exception {
       'AiMemoryVersionConflictException($memoryId: expected v$expectedVersion, actual v$actualVersion)';
 }
 
+/// 补充来源（[reinforceAiMemorySource]）的可撤销快照。
+class AiMemoryReinforceResult {
+  const AiMemoryReinforceResult({
+    required this.memoryId,
+    required this.versionAfter,
+    required this.beforeObservedAt,
+    required this.beforeConfidence,
+    required this.beforeUpdatedAt,
+    required this.addedSources,
+    required this.replacedSources,
+  });
+
+  final String memoryId;
+  final int versionAfter;
+  final DateTime beforeObservedAt;
+  final double? beforeConfidence;
+  final DateTime beforeUpdatedAt;
+  final List<Map<String, Object?>> addedSources;
+  final List<Map<String, Object?>> replacedSources;
+}
+
+/// 整次整理回滚的结果统计（已回滚条数与因用户后续修改而跳过的冲突条数）。
+class AiMemoryUndoRunResult {
+  const AiMemoryUndoRunResult({required this.reverted, required this.skipped});
+
+  final int reverted;
+  final int skipped;
+}
+
 /// AI 记忆条目的读写、状态迁移、变更日志与整理运行记录。
 mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
   // ---------------------------------------------------------------- 查询
@@ -298,6 +327,7 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
     String actorKind = 'user',
     String actorId = '',
     List<AiMemorySourceInput> addSources = const <AiMemorySourceInput>[],
+    bool preserveUpdatedAt = false,
     DateTime? now,
   }) {
     final time = now ?? DateTime.now();
@@ -364,7 +394,7 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
           sensitive: sensitive == null
               ? const Value.absent()
               : Value(sensitive),
-          updatedAt: Value(time),
+          updatedAt: preserveUpdatedAt ? const Value.absent() : Value(time),
           deletedAt: nextDeletedAt,
           version: Value(before.version + 1),
         ),
@@ -463,18 +493,47 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
   }
 
   /// 为既有记忆补充来源并刷新 `observedAt` / 置信度（NOOP 裁决动作）。
-  Future<void> reinforceAiMemorySource({
+  /// 为既有记忆追加新来源并刷新 `observedAt` / `confidence`（写入变更日志并
+  /// 返回可撤销快照，供 `remember` 命中等价条目与整理 `noop` 分支撤销）。
+  Future<AiMemoryReinforceResult?> reinforceAiMemorySource({
     required String memoryId,
     required List<AiMemorySourceInput> sources,
     DateTime? observedAt,
     double? confidence,
+    String actorKind = 'agent',
+    String actorId = '',
     DateTime? now,
   }) {
     final time = now ?? DateTime.now();
     return transaction(() async {
       final existing = await getAiMemory(memoryId);
-      if (existing == null) return;
+      if (existing == null) return null;
+
+      final existingSources = await getAiMemorySources(memoryId);
+      final existingByKey = <(String, String), AiMemorySourceRow>{
+        for (final s in existingSources) (s.sourceKind, s.sourceId): s,
+      };
+      final addedSources = <Map<String, Object?>>[];
+      final replacedSources = <Map<String, Object?>>[];
+      final seenIncoming = <(String, String)>{};
+
       for (final src in sources) {
+        final key = (src.sourceKind, src.sourceId);
+        if (!seenIncoming.add(key)) continue;
+        final prev = existingByKey[key];
+        if (prev == null) {
+          addedSources.add(<String, Object?>{
+            'sourceKind': src.sourceKind,
+            'sourceId': src.sourceId,
+          });
+        } else {
+          replacedSources.add(<String, Object?>{
+            'sourceKind': prev.sourceKind,
+            'sourceId': prev.sourceId,
+            'quote': prev.quote,
+            'createdAt': prev.createdAt.millisecondsSinceEpoch,
+          });
+        }
         await into(aiMemorySources).insertOnConflictUpdate(
           AiMemorySourcesCompanion.insert(
             memoryId: memoryId,
@@ -489,6 +548,7 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
           observedAt != null && observedAt.isAfter(existing.observedAt)
           ? observedAt
           : existing.observedAt;
+      final nextVersion = existing.version + 1;
       await (update(
         aiMemories,
       )..where((t) => t.memoryId.equals(memoryId))).write(
@@ -498,9 +558,115 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
               ? const Value.absent()
               : Value(confidence.clamp(0.0, 1.0)),
           updatedAt: Value(time),
+          version: Value(nextVersion),
+        ),
+      );
+      final after = await getAiMemory(memoryId);
+      if (after != null) {
+        final beforePayload = <String, Object?>{
+          ...(jsonDecode(_memoryRowSnapshot(existing)) as Map)
+              .cast<String, Object?>(),
+          '__reinforceAddedSources': addedSources,
+          '__reinforceReplacedSources': replacedSources,
+        };
+        await _writeMemoryLog(
+          targetId: memoryId,
+          targetKind: AiMemoryTargetKind.memory.wire,
+          op: AiMemoryLogOp.update.wire,
+          before: jsonEncode(beforePayload),
+          after: _memoryRowSnapshot(after),
+          actorKind: actorKind,
+          actorId: actorId,
+          now: time,
+        );
+      }
+      return AiMemoryReinforceResult(
+        memoryId: memoryId,
+        versionAfter: nextVersion,
+        beforeObservedAt: existing.observedAt,
+        beforeConfidence: existing.confidence,
+        beforeUpdatedAt: existing.updatedAt,
+        addedSources: addedSources,
+        replacedSources: replacedSources,
+      );
+    });
+  }
+
+  /// 撤销一次 [reinforceAiMemorySource]：检查版本冲突后恢复字段并移除新增来源。
+  Future<void> undoReinforceAiMemorySource({
+    required String memoryId,
+    required DateTime beforeObservedAt,
+    required double? beforeConfidence,
+    required DateTime beforeUpdatedAt,
+    required List<Map<String, Object?>> addedSources,
+    required List<Map<String, Object?>> replacedSources,
+    int? expectedVersion,
+    bool force = false,
+  }) {
+    return transaction(() async {
+      final current = await getAiMemory(memoryId);
+      if (current == null) return;
+      if (!force &&
+          expectedVersion != null &&
+          current.version != expectedVersion) {
+        throw AiMemoryVersionConflictException(
+          memoryId: memoryId,
+          expectedVersion: expectedVersion,
+          actualVersion: current.version,
+        );
+      }
+      await _revertReinforceSources(
+        memoryId: memoryId,
+        addedSources: addedSources,
+        replacedSources: replacedSources,
+      );
+      await (update(
+        aiMemories,
+      )..where((t) => t.memoryId.equals(memoryId))).write(
+        AiMemoriesCompanion(
+          observedAt: Value(beforeObservedAt),
+          confidence: Value(beforeConfidence),
+          updatedAt: Value(beforeUpdatedAt),
+          version: Value(current.version + 1),
         ),
       );
     });
+  }
+
+  Future<void> _revertReinforceSources({
+    required String memoryId,
+    required List<Map<String, Object?>> addedSources,
+    required List<Map<String, Object?>> replacedSources,
+  }) async {
+    for (final src in addedSources) {
+      final kind = src['sourceKind'] as String?;
+      final id = src['sourceId'] as String?;
+      if (kind == null || id == null) continue;
+      await (delete(aiMemorySources)..where(
+            (t) =>
+                t.memoryId.equals(memoryId) &
+                t.sourceKind.equals(kind) &
+                t.sourceId.equals(id),
+          ))
+          .go();
+    }
+    for (final src in replacedSources) {
+      final kind = src['sourceKind'] as String?;
+      final id = src['sourceId'] as String?;
+      final ts = src['createdAt'] as int?;
+      if (kind == null || id == null) continue;
+      await into(aiMemorySources).insertOnConflictUpdate(
+        AiMemorySourcesCompanion.insert(
+          memoryId: memoryId,
+          sourceKind: kind,
+          sourceId: id,
+          quote: Value(src['quote'] as String?),
+          createdAt: ts == null
+              ? DateTime.now()
+              : DateTime.fromMillisecondsSinceEpoch(ts),
+        ),
+      );
+    }
   }
 
   /// 记录回答实际引用（`[Mn]` 出现在正文）：`useCount + 1`、`lastUsedAt = now`。
@@ -575,7 +741,14 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
   }
 
   /// 按 `runId` 倒序回放日志，一键撤销整次“整理记忆”所做的全部增删改。
-  Future<int> undoAiMemoryConsolidationRun(String runId) {
+  ///
+  /// 当 [force] 为 false 时，先按本次整理在每个目标上留下的最新 `version`
+  /// 核对当前行是否已被用户后续编辑或删除；已被用户改动或删除的条目跳过不覆盖，
+  /// 避免丢掉用户后续修改或复活已删记忆。
+  Future<AiMemoryUndoRunResult> undoAiMemoryConsolidationRun(
+    String runId, {
+    bool force = false,
+  }) {
     return transaction(() async {
       final logs =
           await (select(aiMemoryLogs)
@@ -588,8 +761,48 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
                   (t) => OrderingTerm.desc(t.id),
                 ]))
               .get();
+
+      // 每个 (targetKind, targetId) 的第一条（最新）日志决定了整理结束后应有的版本。
+      final targetAllowed = <(String, String), bool>{};
+      var skipped = 0;
+
+      Future<bool> canRevert(AiMemoryLogRow log) async {
+        final key = (log.targetKind, log.targetId);
+        final cached = targetAllowed[key];
+        if (cached != null) return cached;
+        if (force) {
+          targetAllowed[key] = true;
+          return true;
+        }
+        final expectedVersion = _snapshotVersion(log.after);
+        if (log.targetKind == AiMemoryTargetKind.memory.wire) {
+          final live = await getAiMemory(log.targetId);
+          final ok =
+              live != null &&
+              (expectedVersion == null || live.version == expectedVersion);
+          targetAllowed[key] = ok;
+          if (!ok) skipped += 1;
+          return ok;
+        }
+        if (log.targetKind == AiMemoryTargetKind.entity.wire) {
+          final live = await (select(
+            aiMemoryEntities,
+          )..where((t) => t.entityId.equals(log.targetId))).getSingleOrNull();
+          final ok =
+              live != null &&
+              (expectedVersion == null || live.version == expectedVersion);
+          targetAllowed[key] = ok;
+          if (!ok) skipped += 1;
+          return ok;
+        }
+        targetAllowed[key] = false;
+        return false;
+      }
+
       var reverted = 0;
       for (final log in logs) {
+        if (!await canRevert(log)) continue;
+
         if (log.targetKind == AiMemoryTargetKind.memory.wire) {
           if (log.before == null) {
             await (delete(
@@ -600,6 +813,14 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
             )..where((t) => t.memoryId.equals(log.targetId))).go();
             reverted += 1;
           } else {
+            final meta = _decodeReinforceMeta(log.before!);
+            if (meta != null) {
+              await _revertReinforceSources(
+                memoryId: log.targetId,
+                addedSources: meta.added,
+                replacedSources: meta.replaced,
+              );
+            }
             final restored = _restoreMemoryFromSnapshot(log.before!);
             if (restored != null) {
               await into(aiMemories).insert(
@@ -636,8 +857,41 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
           }
         }
       }
-      return reverted;
+      return AiMemoryUndoRunResult(reverted: reverted, skipped: skipped);
     });
+  }
+
+  int? _snapshotVersion(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map && decoded['version'] is int) {
+        return decoded['version'] as int;
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
+  ({List<Map<String, Object?>> added, List<Map<String, Object?>> replaced})?
+  _decodeReinforceMeta(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final addedRaw = decoded['__reinforceAddedSources'];
+      final replacedRaw = decoded['__reinforceReplacedSources'];
+      if (addedRaw is! List && replacedRaw is! List) return null;
+      List<Map<String, Object?>> castList(Object? v) => v is List
+          ? <Map<String, Object?>>[
+              for (final item in v)
+                if (item is Map) item.cast<String, Object?>(),
+            ]
+          : const <Map<String, Object?>>[];
+      return (added: castList(addedRaw), replaced: castList(replacedRaw));
+    } on FormatException {
+      return null;
+    }
   }
 
   /// 立即物理清除一条记忆并抹掉日志中的正文（仅保留 op 与时间）。
@@ -806,6 +1060,34 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
           ])
           ..limit(1))
         .getSingleOrNull();
+  }
+
+  /// 按数据类型分别读取最近一次实际推进过水位的整理记录（跳过不更新水位的
+  /// 回顾整理或未完成某类数据的批次，避免重新扫描已整理过的日记或对话）。
+  Future<({DateTime? diaryWatermarkTo, DateTime? messageWatermarkTo})>
+  getLatestAiMemoryWatermarks() async {
+    final latestDiary =
+        await (select(aiMemoryRuns)
+              ..where((t) => t.diaryWatermarkTo.isNotNull())
+              ..orderBy(<OrderClauseGenerator<$AiMemoryRunsTable>>[
+                (t) => OrderingTerm.desc(t.createdAt),
+                (t) => OrderingTerm.desc(t.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    final latestMsg =
+        await (select(aiMemoryRuns)
+              ..where((t) => t.messageWatermarkTo.isNotNull())
+              ..orderBy(<OrderClauseGenerator<$AiMemoryRunsTable>>[
+                (t) => OrderingTerm.desc(t.createdAt),
+                (t) => OrderingTerm.desc(t.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    return (
+      diaryWatermarkTo: latestDiary?.diaryWatermarkTo,
+      messageWatermarkTo: latestMsg?.messageWatermarkTo,
+    );
   }
 
   Stream<List<AiMemoryRunRow>> watchAiMemoryRuns({int limit = 20}) {

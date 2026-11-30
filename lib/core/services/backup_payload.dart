@@ -479,12 +479,12 @@ class BackupPayload {
       ...restorableMemories.map((row) => row.memoryId),
       ...entityIds,
     };
+    // 日记来源（sourceKind == 'diary'）暂不过滤缺失日记：先随记忆一起写入，
+    // 再由恢复/合并末尾的 `revalidateAiMemorySources(cleanupMissingDiaries: true)`
+    // 先完成推断记忆无源状态裁决（停用/软删），再删除悬空来源行。
     final restorableMemorySources = aiMemorySources
         .where((row) {
           if (!memoryAndEntityIds.contains(row.memoryId)) return false;
-          if (row.sourceKind == 'diary') {
-            return diaryBusinessIds.contains(row.sourceId);
-          }
           if (row.sourceKind == 'message') {
             return messageBusinessIds.contains(row.sourceId);
           }

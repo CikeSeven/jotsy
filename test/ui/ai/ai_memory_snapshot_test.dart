@@ -12,6 +12,8 @@ import 'package:node_diary/ui/ai/controllers/ai_memory_context_loader.dart';
 import 'package:node_diary/ui/ai/models/ai_memory_options.dart';
 import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/models/ai_preferences.dart';
+import 'package:node_diary/ui/ai/models/ai_privacy_options.dart';
+import 'package:node_diary/ui/ai/models/ai_agent_steps.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_agent_history.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_memory_refs.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_memory_snapshot.dart';
@@ -563,6 +565,230 @@ void main() {
           ),
           <String>['小林'],
         );
+      },
+    );
+
+    test(
+      'P2 #23: pinned duplicate in preference layer does not skip other pinned memories',
+      () {
+        final memories = <AiMemoryRow>[
+          mem(
+            'm_pinned_pref',
+            kind: AiMemoryKind.preference,
+            content: '回答直接简洁',
+            origin: AiMemoryOrigin.userWritten,
+            pinned: true,
+          ),
+          mem(
+            'm_pinned_note',
+            kind: AiMemoryKind.note,
+            content: '我的猫叫团子',
+            origin: AiMemoryOrigin.userWritten,
+            pinned: true,
+            observedAt: now.subtract(const Duration(days: 5)),
+          ),
+          mem(
+            'm_profile_other',
+            kind: AiMemoryKind.profile,
+            content: '住在杭州西湖区',
+            origin: AiMemoryOrigin.userWritten,
+            pinned: false,
+          ),
+        ];
+        final snap = buildAiMemorySnapshot(
+          activeMemories: memories,
+          activeEntities: const <AiMemoryEntityRow>[],
+          sourcesByTarget: const <String, List<AiMemorySourceRow>>{},
+          options: const AiMemoryOptions(snapshotBudget: 1200),
+          chinese: true,
+          now: now,
+        );
+        expect(snap.text, contains('回答直接简洁'));
+        expect(snap.text, contains('我的猫叫团子'));
+        expect(snap.text, contains('住在杭州西湖区'));
+      },
+    );
+
+    test(
+      'P1 #2: aiAgentHistory with includeMemory=false strips old <memory> snapshot and memory tool results',
+      () {
+        const target = AiResolvedModel(
+          AiProviderConfig(
+            id: 'p1',
+            name: 'Test',
+            protocol: AiProtocol.openAi,
+            baseUrl: 'https://example.com',
+            models: <AiModelConfig>[AiModelConfig(id: 'm1')],
+          ),
+          AiModelConfig(id: 'm1'),
+        );
+        final rows = <AiMessageRow>[
+          AiMessageRow(
+            id: 1,
+            messageId: 'u1',
+            conversationId: 'c1',
+            role: AiMessageRole.user,
+            content: '帮我查一下日记',
+            reasoning: '',
+            citations: '[]',
+            steps: '[]',
+            meta: jsonEncode(<String, Object?>{
+              'prompt': '<memory>\n[M1] 偏好：秘密偏好内容\n</memory>\n\n帮我查一下日记',
+              'memorySnapshot': true,
+            }),
+            status: AiMessageStatus.done,
+            createdAt: now,
+          ),
+          AiMessageRow(
+            id: 2,
+            messageId: 'a1',
+            conversationId: 'c1',
+            role: AiMessageRole.assistant,
+            content: '查到了相关日记。',
+            reasoning: '',
+            citations: '[]',
+            steps: AiAgentStepRecord.encodeList(<AiAgentStepRecord>[
+              const AiAgentStepRecord(
+                calls: <AiAgentCallRecord>[
+                  AiAgentCallRecord(
+                    id: 'call_mem',
+                    tool: 'recall_memories',
+                    args: <String, Object?>{'query': '秘密'},
+                    status: AiToolCallStatus.succeeded,
+                    result: '{"memories":[{"content":"不应泄露的旧记忆"}]}',
+                  ),
+                  AiAgentCallRecord(
+                    id: 'call_diary',
+                    tool: 'read_diaries',
+                    args: <String, Object?>{
+                      'ids': <String>['D1'],
+                    },
+                    status: AiToolCallStatus.succeeded,
+                    result: '{"diaries":[{"title":"公开日记"}]}',
+                  ),
+                ],
+              ),
+            ]),
+            meta: jsonEncode(<String, Object?>{
+              'agent': true,
+              'refs': const <Object?>[],
+              'providerId': 'p1',
+              'model': 'm1',
+            }),
+            status: AiMessageStatus.done,
+            createdAt: now.add(const Duration(seconds: 5)),
+          ),
+        ];
+
+        final stripped = aiAgentHistory(
+          rows,
+          l10n: zh,
+          target: target,
+          includeMemory: false,
+        );
+        expect(stripped.hasMemorySnapshot, isFalse);
+        final serialized = stripped.messages
+            .expand((m) => m.parts)
+            .map(
+              (p) => switch (p) {
+                AiTextPart(:final text) => text,
+                AiToolCallPart(:final call) =>
+                  '${call.name}:${call.argumentsRaw}',
+                AiToolResultPart(:final name, :final content) =>
+                  '$name:$content',
+                _ => '',
+              },
+            )
+            .join('\n');
+        expect(serialized, isNot(contains('秘密偏好内容')));
+        expect(serialized, isNot(contains('recall_memories')));
+        expect(serialized, isNot(contains('不应泄露的旧记忆')));
+        expect(serialized, contains('read_diaries'));
+        expect(serialized, contains('公开日记'));
+      },
+    );
+
+    test(
+      'P1 #3 & P2 #9: loadRetrievalMemoryContext and loadSuggestEntityNames filter active memories/entities from excluded diaries',
+      () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(db.close);
+
+        final nbExcluded = await db.createNotebook(name: '隐藏笔记本');
+        final excludedDiary = await db.createDiary(
+          title: '隐藏记录',
+          contentDocJson: '',
+          contentText: '与火星人讨论秘密项目',
+          metadataJson: '{}',
+        );
+        await db.addDiariesToNotebook(nbExcluded, <String>[excludedDiary]);
+        final pubDiary = await db.createDiary(
+          title: '公开记录',
+          contentDocJson: '',
+          contentText: '与小林讨论公开项目',
+          metadataJson: '{}',
+        );
+
+        // 即使记忆与实体在库里仍是 active（如同步恢复后未带排除项重算），取用前仍须按隐私过滤。
+        await db.createAiMemoryEntity(
+          kind: AiMemoryEntityKind.person.wire,
+          name: '火星人',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: excludedDiary),
+          ],
+        );
+        await db.createAiMemoryEntity(
+          kind: AiMemoryEntityKind.person.wire,
+          name: '小林',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: pubDiary),
+          ],
+        );
+        await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          content: '火星人秘密项目细节',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: excludedDiary),
+          ],
+        );
+        await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          content: '小林公开项目细节',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: pubDiary),
+          ],
+        );
+
+        final prefs = AiPreferences.defaults
+            .withModule(AiModule.memory, true)
+            .copyWith(
+              privacy: AiPrivacyOptions(
+                excludedNotebookIds: <String>{nbExcluded},
+              ),
+            );
+
+        final retrieval = await loadRetrievalMemoryContext(
+          database: db,
+          prefs: prefs,
+          question: '秘密项目',
+          chinese: true,
+          memoryOff: false,
+          refBook: AiMemoryRefBook(),
+          now: now,
+        );
+        expect(retrieval.text, isNot(contains('火星人秘密项目细节')));
+
+        final suggestNames = await loadSuggestEntityNames(
+          database: db,
+          prefs: prefs,
+          diaryId: pubDiary,
+          now: now,
+        );
+        expect(suggestNames, <String>['小林']);
       },
     );
   });

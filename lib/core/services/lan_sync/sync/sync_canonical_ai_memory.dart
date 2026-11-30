@@ -84,6 +84,7 @@ SyncRecord syncAiMemoryEntityRecord(
       'pinned': row.pinned,
       'createdAt': syncMillisOfSeconds(row.createdAt),
       'updatedAt': syncMillisOfSeconds(row.updatedAt),
+      'deletedAt': syncMillisOfSecondsOrNull(row.deletedAt),
       'sources': _encodeSources(sources),
     },
   },
@@ -102,6 +103,7 @@ class SyncAiMemoryEntityColumns {
     required this.pinned,
     required this.createdAt,
     required this.updatedAt,
+    required this.deletedAt,
     required this.sources,
   });
 
@@ -123,6 +125,7 @@ class SyncAiMemoryEntityColumns {
       pinned: syncBoolOf(v['pinned'], 'pinned'),
       createdAt: syncDateTimeOf(v['createdAt']),
       updatedAt: syncDateTimeOf(v['updatedAt']),
+      deletedAt: syncDateTimeOrNullOf(v['deletedAt']),
       sources: _decodeSources(entityId, v['sources']),
     );
   }
@@ -138,6 +141,7 @@ class SyncAiMemoryEntityColumns {
   final bool pinned;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? deletedAt;
   final List<AiMemorySourcesCompanion> sources;
 
   AiMemoryEntitiesCompanion toCompanion() => AiMemoryEntitiesCompanion(
@@ -153,6 +157,7 @@ class SyncAiMemoryEntityColumns {
     pinned: Value<bool>(pinned),
     createdAt: Value<DateTime>(createdAt),
     updatedAt: Value<DateTime>(updatedAt),
+    deletedAt: Value<DateTime?>(deletedAt),
   );
 }
 

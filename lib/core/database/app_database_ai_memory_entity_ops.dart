@@ -762,7 +762,8 @@ END
 
   // ---------------------------------------------------------------- 过往对话检索
 
-  /// 检索过往 AI 对话原文（排除当前对话与“本段对话不使用记忆”的对话）。
+  /// 检索过往 AI 对话原文（排除当前对话、“本段对话不使用记忆”的对话，以及绑定了
+  /// 私密/回收站/封存/已排除日记的对话）。
   Future<List<AiConversationSearchHit>> searchPastAiConversations({
     String? query,
     String? excludeConversationId,
@@ -770,6 +771,9 @@ END
     DateTime? to,
     bool recent = false,
     int limit = 10,
+    Set<String> excludedNotebookIds = const <String>{},
+    Set<String> excludedTagNames = const <String>{},
+    DateTime? now,
   }) async {
     final convRows =
         await (select(aiConversations)
@@ -779,6 +783,14 @@ END
               ]))
             .get();
 
+    final availableBoundDiaryIds =
+        await _availableBoundDiaryIdsForConversations(
+          convRows,
+          excludedNotebookIds: excludedNotebookIds,
+          excludedTagNames: excludedTagNames,
+          now: now,
+        );
+
     final eligible = <AiConversationRow>[];
     for (final c in convRows) {
       if (excludeConversationId != null &&
@@ -786,6 +798,11 @@ END
         continue;
       }
       if (_isConversationMemoryOff(c.options)) continue;
+      final boundDiaryId = _conversationBoundDiaryId(c.scope);
+      if (boundDiaryId != null &&
+          !availableBoundDiaryIds.contains(boundDiaryId)) {
+        continue;
+      }
       if (from != null && c.updatedAt.isBefore(from)) continue;
       if (to != null && c.createdAt.isAfter(to)) continue;
       eligible.add(c);
@@ -868,15 +885,31 @@ END
     return hits.take(limit).map((e) => e.$1).toList(growable: false);
   }
 
-  /// 读取增量整理所需的对话消息（排除关掉记忆的对话，只取水位之后）。
+  /// 读取增量整理所需的对话消息（排除关掉记忆的对话及绑定了不可用/私密日记的
+  /// 对话，只取水位之后）。
   Future<List<AiMessageRow>> getAiMessagesForConsolidation({
     DateTime? after,
     int limit = 200,
+    Set<String> excludedNotebookIds = const <String>{},
+    Set<String> excludedTagNames = const <String>{},
+    DateTime? now,
   }) async {
     final convs = await select(aiConversations).get();
+    final availableBoundDiaryIds =
+        await _availableBoundDiaryIdsForConversations(
+          convs,
+          excludedNotebookIds: excludedNotebookIds,
+          excludedTagNames: excludedTagNames,
+          now: now,
+        );
     final allowedConvIds = <String>[
       for (final c in convs)
-        if (!_isConversationMemoryOff(c.options)) c.conversationId,
+        if (!_isConversationMemoryOff(c.options) &&
+            (_conversationBoundDiaryId(c.scope) == null ||
+                availableBoundDiaryIds.contains(
+                  _conversationBoundDiaryId(c.scope),
+                )))
+          c.conversationId,
     ];
     if (allowedConvIds.isEmpty) return const <AiMessageRow>[];
     final query = select(aiMessages)
@@ -894,6 +927,42 @@ END
       ..limit(limit);
     return query.get();
   }
+
+  Future<Set<String>> _availableBoundDiaryIdsForConversations(
+    List<AiConversationRow> convs, {
+    required Set<String> excludedNotebookIds,
+    required Set<String> excludedTagNames,
+    DateTime? now,
+  }) async {
+    final bound = <String>{
+      for (final c in convs)
+        if (_conversationBoundDiaryId(c.scope) case final id?) id,
+    };
+    if (bound.isEmpty) return const <String>{};
+    final allowed = await getAiContextDiaries(
+      excludedNotebookIds: excludedNotebookIds,
+      excludedTagNames: excludedTagNames,
+      now: now,
+    );
+    return <String>{
+      for (final d in allowed)
+        if (bound.contains(d.diaryId)) d.diaryId,
+    };
+  }
+}
+
+String? _conversationBoundDiaryId(String scopeJson) {
+  if (scopeJson.trim().isEmpty || scopeJson == '{}') return null;
+  try {
+    final decoded = jsonDecode(scopeJson);
+    if (decoded is Map && decoded['diaryId'] is String) {
+      final id = (decoded['diaryId'] as String).trim();
+      return id.isEmpty ? null : id;
+    }
+  } on FormatException {
+    return null;
+  }
+  return null;
 }
 
 /// 解码实体的别名 JSON 数组（容错）。

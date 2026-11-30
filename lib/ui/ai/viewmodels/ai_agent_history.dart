@@ -111,18 +111,46 @@ class AiAgentHistory {
   final bool hasMemorySnapshot;
 }
 
+/// 与记忆相关的智能体工具名（关闭记忆后回放历史时不再发送其调用与结果）。
+const Set<String> _kAiMemoryToolNames = <String>{
+  'recall_memories',
+  'search_conversations',
+  'remember',
+  'update_memory',
+  'forget_memory',
+};
+
+final RegExp _kMemoryBlockPattern = RegExp(
+  r'<memory>[\s\S]*?</memory>\s*',
+  multiLine: true,
+);
+
+/// 剥离历史用户提示词中的 `<memory>...</memory>` 常驻快照块。
+String aiStripMemorySnapshotBlock(String text) {
+  if (!text.contains('<memory>')) return text;
+  return text.replaceAll(_kMemoryBlockPattern, '').trim();
+}
+
 /// 把 [rows]（旧 → 新，不含这一轮的问题）回放成消息。[target] 是这一轮的
 /// 模型，决定协议回放数据带不带；[budget] 为字数预算（字符）；[images] 为
 /// 窗口里各图片槽位（[aiAgentHistoryImageSlots]）加载成的图片或占位文字，
-/// 缺的槽位不放东西（不带图片的调用方传空表即可）。
+/// 缺的槽位不放东西（不带图片的调用方传空表即可）；[includeMemory] 为 false
+/// 时移除历史用户提示中的旧 `<memory>` 快照以及旧记忆工具的调用与结果。
 AiAgentHistory aiAgentHistory(
   List<AiMessageRow> rows, {
   required AppLocalizations l10n,
   required AiResolvedModel target,
   int budget = kAiAgentHistoryBudget,
   Map<String, AiPart> images = const <String, AiPart>{},
+  bool includeMemory = true,
 }) {
-  final units = _units(rows, l10n: l10n, target: target, budget: budget);
+  final units = _units(
+    rows,
+    l10n: l10n,
+    target: target,
+    budget: budget,
+    includeMemory: includeMemory,
+  );
   final start = aiAgentWindowStart([
     for (final unit in units) unit.size,
   ], budget);
@@ -134,7 +162,7 @@ AiAgentHistory aiAgentHistory(
       _push(messages, entry.withImages(images));
     }
     scopeDiaries.addAll(unit.scopeDiaries);
-    if (unit.hasMemorySnapshot) hasMemorySnapshot = true;
+    if (includeMemory && unit.hasMemorySnapshot) hasMemorySnapshot = true;
   }
   // 各家协议都要求以用户消息开头：开头是助手（预览页“继续聊聊”带进来的
   // 那条回应）时补一句“请回应这篇日记”。
@@ -157,8 +185,15 @@ List<AiImageSlot> aiAgentHistoryImageSlots(
   required AppLocalizations l10n,
   required AiResolvedModel target,
   int budget = kAiAgentHistoryBudget,
+  bool includeMemory = true,
 }) {
-  final units = _units(rows, l10n: l10n, target: target, budget: budget);
+  final units = _units(
+    rows,
+    l10n: l10n,
+    target: target,
+    budget: budget,
+    includeMemory: includeMemory,
+  );
   final start = aiAgentWindowStart([
     for (final unit in units) unit.size,
   ], budget);
@@ -221,6 +256,7 @@ List<_Unit> _units(
   required AppLocalizations l10n,
   required AiResolvedModel target,
   required int budget,
+  required bool includeMemory,
 }) {
   final imagesByMessage = <String, List<AiChatImage>>{};
   for (final image in aiChatImages(rows)) {
@@ -239,6 +275,10 @@ List<_Unit> _units(
       }
       final images = imagesByMessage[row.messageId] ?? const <AiChatImage>[];
       var text = meta.prompt ?? row.content;
+      if (!includeMemory) {
+        text = aiStripMemorySnapshotBlock(text);
+        if (text.isEmpty) text = row.content;
+      }
       // 检索问答里只发了图片的问题没有存全文：用“[N 张图片]”占住文字。
       if (text.trim().isEmpty && images.isNotEmpty) {
         text = l10n.aiChatImagesSummary(images.length);
@@ -250,7 +290,9 @@ List<_Unit> _units(
       current.entries.add(entry);
       current.size += entry.size;
       if (meta.scopeDiary case final id?) current.scopeDiaries.add(id);
-      if (meta.hasMemorySnapshot) current.hasMemorySnapshot = true;
+      if (includeMemory && meta.hasMemorySnapshot) {
+        current.hasMemorySnapshot = true;
+      }
       continue;
     }
     if (current == null) {
@@ -258,7 +300,7 @@ List<_Unit> _units(
       units.add(current);
     }
     final full = meta.replayable
-        ? _replayAnswer(row, meta, target: target)
+        ? _replayAnswer(row, meta, target: target, includeMemory: includeMemory)
         : null;
     final fullSize = full == null ? 0 : _entriesSize(full);
     // 单轮太大（读了很多日记）时只回放正文：整轮都放会挤掉其他轮。
@@ -302,29 +344,42 @@ List<_Entry> _replayAnswer(
   AiMessageRow row,
   _RowMeta meta, {
   required AiResolvedModel target,
+  required bool includeMemory,
 }) {
   final sameModel =
       meta.providerId == target.provider.id && meta.model == target.model.id;
   final entries = <_Entry>[];
   for (final step in AiAgentStepRecord.decodeList(row.steps)) {
-    if (step.calls.isEmpty) continue;
+    final keptCalls = includeMemory
+        ? step.calls
+        : <AiAgentCallRecord>[
+            for (final call in step.calls)
+              if (!_kAiMemoryToolNames.contains(call.tool)) call,
+          ];
+    if (keptCalls.isEmpty) continue;
+    final strippedSome = keptCalls.length != step.calls.length;
     entries
       ..add(
         _Entry(
           AiMessage(AiRole.assistant, <AiPart>[
-            if (sameModel) ...step.replay,
+            // 删掉记忆调用后不再带协议回放数据（如思维签名），避免与改写后的调用不匹配。
+            if (sameModel && !strippedSome) ...step.replay,
             if (step.text.isNotEmpty) AiTextPart(step.text),
-            for (final call in step.calls)
-              AiToolCallPart(_call(call, sameModel: sameModel)),
+            for (final call in keptCalls)
+              AiToolCallPart(
+                _call(call, sameModel: sameModel && !strippedSome),
+              ),
           ]),
         ),
       )
       ..add(
         _Entry(
           AiMessage(AiRole.user, <AiPart>[
-            for (final call in step.calls)
+            for (final call in keptCalls)
               AiToolResultPart(
-                callId: sameModel ? call.id : aiPortableCallId(call.id),
+                callId: sameModel && !strippedSome
+                    ? call.id
+                    : aiPortableCallId(call.id),
                 name: call.tool,
                 content: call.result ?? _missingResult(call.status),
                 isError: call.result == null || call.resultIsError,
@@ -333,7 +388,7 @@ List<_Entry> _replayAnswer(
           // 当轮各调用附的图片按调用顺序接在全部结果之后（与
           // `AiAgentLoop` 一致）。
           trailing: [
-            for (final call in step.calls)
+            for (final call in keptCalls)
               for (final (index, image) in call.images.indexed)
                 AiImageSlot(
                   key: aiCallImageKey(row.messageId, call.id, index),

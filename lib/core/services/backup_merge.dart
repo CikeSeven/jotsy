@@ -496,24 +496,16 @@ class BackupMerge {
       )..where((s) => s.memoryId.isIn(replacedTargetIds))).go();
     }
     if (writtenTargetIds.isNotEmpty && payload.aiMemorySources.isNotEmpty) {
-      final localDiaryIds = <String>{
-        for (final row in await (db.selectOnly(
-          db.diaries,
-        )..addColumns([db.diaries.diaryId])).get())
-          row.read(db.diaries.diaryId)!,
-      };
       final localMsgIds = <String>{
         for (final row in await (db.selectOnly(
           db.aiMessages,
         )..addColumns([db.aiMessages.messageId])).get())
           row.read(db.aiMessages.messageId)!,
       };
+      // 保留 diary 来源行到末尾 `revalidateAiMemorySources(cleanupMissingDiaries: true)`，
+      // 以便先识别仅依赖缺失日记的推断记忆并将其软删，再清理悬空来源行。
       for (final src in payload.aiMemorySources) {
         if (!writtenTargetIds.contains(src.memoryId)) continue;
-        if (src.sourceKind == 'diary' &&
-            !localDiaryIds.contains(src.sourceId)) {
-          continue;
-        }
         if (src.sourceKind == 'message' &&
             !localMsgIds.contains(src.sourceId)) {
           continue;

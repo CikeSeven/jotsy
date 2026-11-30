@@ -32,7 +32,19 @@ class AiMemoryPendingPage extends ConsumerWidget {
 
     // 若为对已有 user_written 记忆的提议（P5）：直接把提议应用到原记忆。
     if (row.status == AiMemoryStatus.active.wire &&
-        (attrs.proposedContent != null || attrs.proposedValidTo != null)) {
+        (attrs.proposedContent != null ||
+            attrs.proposedValidTo != null ||
+            attrs.proposedForget)) {
+      if (attrs.proposedForget) {
+        await db.updateAiMemory(
+          row.memoryId,
+          status: AiMemoryStatus.deleted.wire,
+          logOp: AiMemoryLogOp.delete.wire,
+          actorKind: AiMemoryActorKind.user.wire,
+          now: now,
+        );
+        return;
+      }
       final cleanAttrs = AiMemoryAttrs(
         due: attrs.due,
         granularity: attrs.granularity,
@@ -49,6 +61,22 @@ class AiMemoryPendingPage extends ConsumerWidget {
         actorKind: AiMemoryActorKind.user.wire,
         now: now,
       );
+      return;
+    }
+
+    // 若为指向原记忆的 pending 删除提议（forget_memory 命中 user_written）：
+    if (attrs.conflictMemoryId != null && attrs.proposedForget) {
+      final target = await db.getAiMemory(attrs.conflictMemoryId!);
+      if (target != null && target.status != AiMemoryStatus.deleted.wire) {
+        await db.updateAiMemory(
+          target.memoryId,
+          status: AiMemoryStatus.deleted.wire,
+          logOp: AiMemoryLogOp.delete.wire,
+          actorKind: AiMemoryActorKind.user.wire,
+          now: now,
+        );
+      }
+      await db.purgeAiMemoryNow(row.memoryId);
       return;
     }
 
@@ -110,7 +138,9 @@ class AiMemoryPendingPage extends ConsumerWidget {
     final now = DateTime.now();
 
     if (row.status == AiMemoryStatus.active.wire &&
-        (attrs.proposedContent != null || attrs.proposedValidTo != null)) {
+        (attrs.proposedContent != null ||
+            attrs.proposedValidTo != null ||
+            attrs.proposedForget)) {
       final cleanAttrs = AiMemoryAttrs(
         due: attrs.due,
         granularity: attrs.granularity,
@@ -123,6 +153,11 @@ class AiMemoryPendingPage extends ConsumerWidget {
         actorKind: AiMemoryActorKind.user.wire,
         now: now,
       );
+      return;
+    }
+
+    if (attrs.proposedForget && attrs.conflictMemoryId != null) {
+      await db.purgeAiMemoryNow(row.memoryId);
       return;
     }
 
@@ -152,9 +187,14 @@ class AiMemoryPendingPage extends ConsumerWidget {
         if (m.status == AiMemoryStatus.pending.wire ||
             (m.status == AiMemoryStatus.active.wire &&
                 (decodeAiMemoryRowAttrs(m.attrs).proposedContent != null ||
-                    decodeAiMemoryRowAttrs(m.attrs).proposedValidTo != null)))
+                    decodeAiMemoryRowAttrs(m.attrs).proposedValidTo != null ||
+                    decodeAiMemoryRowAttrs(m.attrs).proposedForget)))
           m,
     ];
+    final activeById = <String, AiMemoryRow>{
+      for (final m in all)
+        if (m.status == AiMemoryStatus.active.wire) m.memoryId: m,
+    };
     final activeByKind = <String, List<AiMemoryRow>>{};
     for (final m in all) {
       if (m.status == AiMemoryStatus.active.wire) {
@@ -196,7 +236,7 @@ class AiMemoryPendingPage extends ConsumerWidget {
           for (final row in pendingRows) ...<Widget>[
             _PendingItemCard(
               row: row,
-              conflictPeer: _findConflictPeer(row, activeByKind),
+              conflictPeer: _findConflictPeer(row, activeById, activeByKind),
               onApprove: () => unawaited(_approve(ref, row)),
               onReject: () => unawaited(_reject(ref, row)),
               onEdit: () => unawaited(
@@ -219,8 +259,16 @@ class AiMemoryPendingPage extends ConsumerWidget {
 
   AiMemoryRow? _findConflictPeer(
     AiMemoryRow pending,
+    Map<String, AiMemoryRow> activeById,
     Map<String, List<AiMemoryRow>> activeByKind,
   ) {
+    final attrs = decodeAiMemoryRowAttrs(pending.attrs);
+    if (attrs.conflictMemoryId case final cid?) {
+      final exact = activeById[cid];
+      if (exact != null && exact.memoryId != pending.memoryId) {
+        return exact;
+      }
+    }
     final candidates = activeByKind[pending.kind];
     if (candidates == null || candidates.isEmpty) return null;
     if (pending.entityId != null) {
@@ -258,8 +306,9 @@ class _PendingItemCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final attrs = decodeAiMemoryRowAttrs(row.attrs);
     final isProposal =
-        row.status == AiMemoryStatus.active.wire &&
-        (attrs.proposedContent != null || attrs.proposedValidTo != null);
+        attrs.proposedForget ||
+        (row.status == AiMemoryStatus.active.wire &&
+            (attrs.proposedContent != null || attrs.proposedValidTo != null));
     final timeLabel = aiMemoryTimeLabel(l10n, row);
 
     return SettingsCardGroup(
@@ -285,12 +334,14 @@ class _PendingItemCard extends StatelessWidget {
                     decoration: TextDecoration.lineThrough,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  attrs.proposedContent ??
-                      '${row.content} (${attrs.proposedValidTo})',
-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-                ),
+                if (!attrs.proposedForget) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    attrs.proposedContent ??
+                        '${row.content} (${attrs.proposedValidTo})',
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                  ),
+                ],
               ] else
                 Text(
                   row.content,

@@ -33,11 +33,16 @@ extension _AiChatAgent on AiChatController {
     final l10n = context.l10n;
     final vision =
         prefs.isModuleEnabled(AiModule.vision) && service.acceptsImages(model);
+    final boundDiaryPrivate =
+        scope.kind == AiChatScopeKind.diary &&
+        scope.diaryId != null &&
+        await database.isDiaryPrivate(scope.diaryId!);
+    final effectiveMemoryOff = options.memoryOff || boundDiaryPrivate;
     final env = AiToolEnv(
       features: ref.read(appFeaturesProvider),
       prefs: prefs,
       vision: vision,
-      memoryOff: options.memoryOff,
+      memoryOff: effectiveMemoryOff,
     );
     final tools = aiAvailableTools(env);
     // 使用指南（提示词语言的那一份）：目录放进系统提示词，正文由
@@ -58,6 +63,7 @@ extension _AiChatAgent on AiChatController {
       l10n: kit.l10n,
       target: model,
       budget: historyBudget,
+      includeMemory: env.memoryEnabled,
     );
     final citations = AiCitationBook(aiAgentCitationsOf(history));
     final memoryRefs = AiMemoryRefBook(aiAgentMemoryRefsOf(history));
@@ -70,7 +76,7 @@ extension _AiChatAgent on AiChatController {
         database: database,
         prefs: prefs,
         chinese: kit.l10n.localeName == 'zh',
-        memoryOff: options.memoryOff,
+        memoryOff: effectiveMemoryOff,
         refBook: memoryRefs,
         citations: citations,
         includeToolHint: true,
@@ -159,6 +165,7 @@ extension _AiChatAgent on AiChatController {
           l10n: kit.l10n,
           target: model,
           budget: historyBudget,
+          includeMemory: env.memoryEnabled,
         ),
         ...questionSlots,
       ],
@@ -185,6 +192,7 @@ extension _AiChatAgent on AiChatController {
       target: model,
       budget: historyBudget,
       images: images.parts,
+      includeMemory: env.memoryEnabled,
     );
 
     final recentUserMessages = <String>[

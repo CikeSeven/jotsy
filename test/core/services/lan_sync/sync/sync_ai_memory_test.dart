@@ -33,6 +33,7 @@ void main() {
         pinned: true,
         createdAt: 1700000000,
         updatedAt: 1700000100,
+        deletedAt: 1700000150,
       );
       const sourcesUnsorted = <SyncRawAiMemorySource>[
         SyncRawAiMemorySource(
@@ -55,6 +56,7 @@ void main() {
       expect(entRec.key, const SyncKey(SyncEntity.aiMemoryEntity, 'ent-1'));
       final entCols = SyncAiMemoryEntityColumns.fromRecord(entRec);
       expect(entCols.status, 'active', reason: 'suspended 归一为 active');
+      expect(entCols.deletedAt?.millisecondsSinceEpoch, 1700000150 * 1000);
       expect(entCols.sources.map((s) => s.sourceKind.value).toList(), <String>[
         'diary',
         'message',
@@ -191,6 +193,16 @@ void main() {
         await converge();
         for (final d in [a, b]) {
           expect(await d.db.getAiMemory(memB), isNull);
+        }
+
+        // 5. 实体软删除连同 deletedAt 时间戳双向同步（P2 #19）。
+        final delTime = DateTime.utc(2026, 11, 20, 10, 20);
+        await a.db.deleteAiMemoryEntity(entA, now: delTime);
+        await converge();
+        for (final d in [a, b]) {
+          final ent = (await d.db.getAiMemoryEntity(entA))!;
+          expect(ent.status, AiMemoryStatus.deleted.wire);
+          expect(ent.deletedAt?.toUtc(), delTime);
         }
       },
     );

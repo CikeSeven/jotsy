@@ -122,8 +122,10 @@ AiMemorySnapshot buildAiMemorySnapshot({
   final includedRefs = <AiMemoryRef>[];
   var usedWords = TextStats.countWords(header);
 
-  bool tryAppendMemory(AiMemoryRow row) {
-    if (!includedIds.add(row.memoryId)) return false;
+  _SnapshotAppendStatus tryAppendMemory(AiMemoryRow row) {
+    if (!includedIds.add(row.memoryId)) {
+      return _SnapshotAppendStatus.duplicate;
+    }
     final ref = book.refForRow(row);
     final line = _formatMemoryLine(
       ref: ref,
@@ -136,18 +138,20 @@ AiMemorySnapshot buildAiMemorySnapshot({
     final cost = TextStats.countWords(line);
     if (lines.isNotEmpty && usedWords + cost > budget) {
       includedIds.remove(row.memoryId);
-      return false;
+      return _SnapshotAppendStatus.budgetExceeded;
     }
     lines.add(line);
     usedWords += cost;
     if (book.entryById(row.memoryId) case final entry?) {
       includedRefs.add(entry);
     }
-    return true;
+    return _SnapshotAppendStatus.added;
   }
 
-  bool tryAppendEntity(AiMemoryEntityRow entity) {
-    if (!includedIds.add(entity.entityId)) return false;
+  _SnapshotAppendStatus tryAppendEntity(AiMemoryEntityRow entity) {
+    if (!includedIds.add(entity.entityId)) {
+      return _SnapshotAppendStatus.duplicate;
+    }
     final ref = book.refFor(
       memoryId: entity.entityId,
       kind: entity.kind,
@@ -159,14 +163,14 @@ AiMemorySnapshot buildAiMemorySnapshot({
     final cost = TextStats.countWords(line);
     if (lines.isNotEmpty && usedWords + cost > budget) {
       includedIds.remove(entity.entityId);
-      return false;
+      return _SnapshotAppendStatus.budgetExceeded;
     }
     lines.add(line);
     usedWords += cost;
     if (book.entryById(entity.entityId) case final entry?) {
       includedRefs.add(entry);
     }
-    return true;
+    return _SnapshotAppendStatus.added;
   }
 
   // 第 1 层：preference
@@ -178,14 +182,14 @@ AiMemorySnapshot buildAiMemorySnapshot({
           return b.updatedAt.compareTo(a.updatedAt);
         });
   for (final m in prefsList) {
-    if (!tryAppendMemory(m)) break;
+    if (tryAppendMemory(m) == _SnapshotAppendStatus.budgetExceeded) break;
   }
 
   // 第 2 层：pinned
   final pinnedList = eligible.where((m) => m.pinned).toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   for (final m in pinnedList) {
-    if (!tryAppendMemory(m)) break;
+    if (tryAppendMemory(m) == _SnapshotAppendStatus.budgetExceeded) break;
   }
 
   // 第 3 层：profile（importance × 新近度）
@@ -199,7 +203,7 @@ AiMemorySnapshot buildAiMemorySnapshot({
           return b.observedAt.compareTo(a.observedAt);
         });
   for (final m in profiles) {
-    if (!tryAppendMemory(m)) break;
+    if (tryAppendMemory(m) == _SnapshotAppendStatus.budgetExceeded) break;
   }
 
   // 第 4 层：进行中的 period
@@ -213,7 +217,7 @@ AiMemorySnapshot buildAiMemorySnapshot({
           .toList()
         ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
   for (final m in ongoingPeriods) {
-    if (!tryAppendMemory(m)) break;
+    if (tryAppendMemory(m) == _SnapshotAppendStatus.budgetExceeded) break;
   }
 
   // 第 5 层：实体（前 K 个）
@@ -234,7 +238,7 @@ AiMemorySnapshot buildAiMemorySnapshot({
       return wb.compareTo(wa);
     });
   for (final e in sortedEntities.take(maxEntities)) {
-    if (!tryAppendEntity(e)) break;
+    if (tryAppendEntity(e) == _SnapshotAppendStatus.budgetExceeded) break;
   }
 
   // 第 6 层：到期日前后 14 天内的 followup
@@ -251,7 +255,7 @@ AiMemorySnapshot buildAiMemorySnapshot({
   }
   dueFollowups.sort((a, b) => b.observedAt.compareTo(a.observedAt));
   for (final m in dueFollowups) {
-    if (!tryAppendMemory(m)) break;
+    if (tryAppendMemory(m) == _SnapshotAppendStatus.budgetExceeded) break;
   }
 
   // 第 7 层：已确认的 pattern（仅开启 patterns 时，最多 3 条）
@@ -260,7 +264,7 @@ AiMemorySnapshot buildAiMemorySnapshot({
         eligible.where((m) => m.kind == AiMemoryKind.pattern.wire).toList()
           ..sort((a, b) => b.observedAt.compareTo(a.observedAt));
     for (final m in patternsList.take(maxPatterns)) {
-      if (!tryAppendMemory(m)) break;
+      if (tryAppendMemory(m) == _SnapshotAppendStatus.budgetExceeded) break;
     }
   }
 
@@ -610,3 +614,5 @@ bool _overlapsRange(AiMemoryRow row, DateTime start, DateTime end) {
   final to = row.validTo ?? DateTime(9999);
   return !to.isBefore(start) && !from.isAfter(end);
 }
+
+enum _SnapshotAppendStatus { added, duplicate, budgetExceeded }

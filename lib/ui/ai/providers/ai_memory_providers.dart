@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/app_service.dart';
 import '../../../core/services/http_cancel_token.dart';
 import '../controllers/ai_memory_consolidation_flow.dart';
@@ -121,6 +122,7 @@ class AiMemoryConsolidationNotifier
     required Locale locale,
     required AiMemoryPendingWorkload workload,
     bool updateWatermark = true,
+    AiResolvedModel? reconcileModel,
   }) async {
     if (state.running) return null;
     final token = _token = HttpCancelToken();
@@ -142,6 +144,7 @@ class AiMemoryConsolidationNotifier
         workload: workload,
         cancelToken: token,
         updateWatermark: updateWatermark,
+        reconcileModel: reconcileModel,
         onProgress: (current, total) {
           state = AiMemoryConsolidationState(
             running: true,

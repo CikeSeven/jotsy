@@ -348,5 +348,149 @@ void main() {
         expect(await db.getAiMemory(newId), isNull);
       },
     );
+
+    test(
+      'undoAiMemoryConsolidationRun preserves user edits/deletes made after the run and reverts reinforced sources',
+      () async {
+        final t1 = DateTime(2026, 5, 1, 9);
+        final t2 = DateTime(2026, 5, 10, 9);
+        final editedAfterId = await db.createAiMemory(
+          kind: AiMemoryKind.profile.wire,
+          content: '初始旧内容',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: 'd-old'),
+          ],
+          now: t1,
+        );
+        final reinforcedId = await db.createAiMemory(
+          kind: AiMemoryKind.note.wire,
+          content: '周末喜欢在公园慢跑',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          observedAt: t1,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: 'd-1'),
+          ],
+          now: t1,
+        );
+
+        const runId = 'run-conflict-test';
+        final createdAndEditedId = await db.createAiMemory(
+          kind: AiMemoryKind.note.wire,
+          content: '整理新增条目',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: 'd-2'),
+          ],
+          actorKind: AiMemoryActorKind.consolidation.wire,
+          actorId: runId,
+          now: t2,
+        );
+        await db.updateAiMemory(
+          editedAfterId,
+          content: '整理改写后内容',
+          actorKind: AiMemoryActorKind.consolidation.wire,
+          actorId: runId,
+          now: t2,
+        );
+        await db.reinforceAiMemorySource(
+          memoryId: reinforcedId,
+          sources: const <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: 'd-2'),
+          ],
+          observedAt: t2,
+          actorKind: AiMemoryActorKind.consolidation.wire,
+          actorId: runId,
+          now: t2,
+        );
+
+        // 整理之后，用户手动编辑了 createdAndEditedId，并软删了 editedAfterId。
+        await db.updateAiMemory(
+          createdAndEditedId,
+          content: '用户手动润色后的内容',
+          actorKind: AiMemoryActorKind.user.wire,
+        );
+        await db.updateAiMemory(
+          editedAfterId,
+          status: AiMemoryStatus.deleted.wire,
+          logOp: AiMemoryLogOp.delete.wire,
+          actorKind: AiMemoryActorKind.user.wire,
+        );
+
+        final res = await db.undoAiMemoryConsolidationRun(runId);
+        expect(res.skipped, 2);
+        // 用户后续编辑与删除均被保留，未被回滚覆盖或复活。
+        expect(
+          (await db.getAiMemory(createdAndEditedId))?.content,
+          '用户手动润色后的内容',
+        );
+        expect(
+          (await db.getAiMemory(editedAfterId))?.status,
+          AiMemoryStatus.deleted.wire,
+        );
+        // 未被用户改动过的 reinforce 正常撤销：新增来源 d-2 被移除，observedAt 回到 t1。
+        final rRow = (await db.getAiMemory(reinforcedId))!;
+        expect(rRow.observedAt, t1);
+        final rSources = await db.getAiMemorySources(reinforcedId);
+        expect(rSources.map((s) => s.sourceId).toList(), <String>['d-1']);
+      },
+    );
+
+    test(
+      'revalidateAiMemorySources preserves updatedAt when toggling active and suspended',
+      () async {
+        final tCreate = DateTime(2026, 4, 1, 8);
+        final tReval = DateTime(2026, 6, 1, 12);
+        final nb = await db.createNotebook(name: '工作本');
+        final diaryId = await db.createDiary(
+          title: '工作记录',
+          contentDocJson: '',
+          contentText: '今天开会讨论发布计划',
+          metadataJson: '{}',
+        );
+        await db.addDiariesToNotebook(nb, <String>[diaryId]);
+
+        final entId = await db.createAiMemoryEntity(
+          kind: AiMemoryEntityKind.person.wire,
+          name: '阿杰',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: diaryId),
+          ],
+          now: tCreate,
+        );
+        final memId = await db.createAiMemory(
+          kind: AiMemoryKind.event.wire,
+          entityId: entId,
+          content: '和阿杰讨论发布计划',
+          origin: AiMemoryOrigin.diaryInferred.wire,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(sourceKind: 'diary', sourceId: diaryId),
+          ],
+          now: tCreate,
+        );
+
+        // 排除工作本 → 记为 suspended，但 updatedAt 保持 tCreate 不变。
+        await db.revalidateAiMemorySources(
+          excludedNotebookIds: <String>{nb},
+          now: tReval,
+        );
+        final memSus = (await db.getAiMemory(memId))!;
+        final entSus = (await db.getAiMemoryEntity(entId))!;
+        expect(memSus.status, AiMemoryStatus.suspended.wire);
+        expect(memSus.updatedAt, tCreate);
+        expect(entSus.status, AiMemoryStatus.suspended.wire);
+        expect(entSus.updatedAt, tCreate);
+
+        // 取消排除 → 恢复 active，updatedAt 依旧保持 tCreate 不变。
+        await db.revalidateAiMemorySources(now: tReval);
+        final memRes = (await db.getAiMemory(memId))!;
+        final entRes = (await db.getAiMemoryEntity(entId))!;
+        expect(memRes.status, AiMemoryStatus.active.wire);
+        expect(memRes.updatedAt, tCreate);
+        expect(entRes.status, AiMemoryStatus.active.wire);
+        expect(entRes.updatedAt, tCreate);
+      },
+    );
   });
 }

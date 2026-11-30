@@ -129,6 +129,12 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
     }
 
     final entityName = _optString(obj['entity']);
+    final relation = _optString(obj['relation']);
+    final rawAliases = <String>[
+      if (obj['aliases'] is List)
+        for (final a in obj['aliases'] as List)
+          if (a is String && a.trim().isNotEmpty) a.trim(),
+    ];
     final safety = inspectAiMemorySafety(
       rawContent,
       modelCategory: _optString(obj['category']),
@@ -151,6 +157,58 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
       dropped.add('sensitive_disabled:${safety.sensitiveCategory!.wire}');
       continue;
     }
+
+    // 对会被持久化的实体字段逐一做硬拦截与形态/注入校验，防止敏感信息经实体字段绕过正文检查。
+    if (entityName != null) {
+      final entSafety = inspectAiMemorySafety(
+        entityName,
+        enforceAiGuards: true,
+      );
+      if (entSafety.isHardBlocked) {
+        dropped.add('entity_hard_blocked:${entSafety.hardBlock!.name}');
+        continue;
+      }
+      if (entSafety.formViolation != null || entSafety.injectionSuspected) {
+        dropped.add('entity_form_or_injection');
+        continue;
+      }
+    }
+    String? safeRelation = relation;
+    if (relation != null) {
+      final relSafety = inspectAiMemorySafety(
+        relation,
+        entityName: entityName,
+        enforceAiGuards: true,
+      );
+      if (relSafety.isHardBlocked) {
+        dropped.add('relation_hard_blocked:${relSafety.hardBlock!.name}');
+        continue;
+      }
+      if (relSafety.formViolation != null ||
+          relSafety.injectionSuspected ||
+          relSafety.thirdPartySensitive) {
+        safeRelation = null;
+      } else {
+        safeRelation = relSafety.sanitizedContent;
+      }
+    }
+    final aliases = <String>[];
+    var aliasHardBlocked = false;
+    for (final alias in rawAliases) {
+      final aliasSafety = inspectAiMemorySafety(alias, enforceAiGuards: true);
+      if (aliasSafety.isHardBlocked) {
+        dropped.add('alias_hard_blocked:${aliasSafety.hardBlock!.name}');
+        aliasHardBlocked = true;
+        break;
+      }
+      if (aliasSafety.formViolation != null || aliasSafety.injectionSuspected) {
+        continue;
+      }
+      if (aliasSafety.sanitizedContent.isNotEmpty) {
+        aliases.add(aliasSafety.sanitizedContent);
+      }
+    }
+    if (aliasHardBlocked) continue;
 
     final content = safety.sanitizedContent;
     if (content.isEmpty) {
@@ -199,6 +257,18 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
         continue;
       }
     }
+    // 摘句入库前同样校验敏感标识与形态/注入：命中的摘句不落盘，避免 PII 进入 ai_memory_sources.quote。
+    String? safeQuote;
+    if (quote != null) {
+      final quoteSafety = inspectAiMemorySafety(quote, enforceAiGuards: true);
+      if (!quoteSafety.isHardBlocked &&
+          quoteSafety.formViolation == null &&
+          !quoteSafety.injectionSuspected) {
+        safeQuote = quote.length <= kAiMemoryMaxQuoteLength
+            ? quote
+            : quote.substring(0, kAiMemoryMaxQuoteLength);
+      }
+    }
 
     // 时间锚点取最早/主要来源日记的日期
     DateTime anchor = fallbackAnchor;
@@ -231,11 +301,6 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
     final (hint, targetRef) = _parseRelationToExisting(
       _optString(obj['relation_to_existing']),
     );
-    final aliases = <String>[
-      if (obj['aliases'] is List)
-        for (final a in obj['aliases'] as List)
-          if (a is String && a.trim().isNotEmpty) a.trim(),
-    ];
 
     var confidence = 0.78;
     if (fromRes.downgradedConfidence) confidence -= 0.2;
@@ -248,16 +313,12 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
         evidenceRefs: evidenceRefs,
         entity: entityName,
         aliases: aliases,
-        relation: _optString(obj['relation']),
+        relation: safeRelation,
         validFrom: fromRes.resolved?.date,
         validTo: toParsed?.date,
         granularity: fromRes.resolved?.granularity.wire,
         due: dueParsed?.format(),
-        quote: quote == null
-            ? null
-            : (quote.length <= kAiMemoryMaxQuoteLength
-                  ? quote
-                  : quote.substring(0, kAiMemoryMaxQuoteLength)),
+        quote: safeQuote,
         category: safety.sensitiveCategory?.wire,
         relationHint: hint,
         targetMemoryRef: targetRef,

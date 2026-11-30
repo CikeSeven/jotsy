@@ -173,4 +173,57 @@ void main() {
     expect(tables.containsKey('aiMemoryLogs'), isFalse);
     expect(tables.containsKey('aiMemoryRuns'), isFalse);
   });
+
+  test(
+    'inferred memory whose only diary source is missing is deactivated before dangling source cleanup',
+    () async {
+      final payload = await fixture.capturePayload();
+      final tables = payload['database'] as Map;
+      (tables['aiMemories'] as List).add(<String, Object?>{
+        'id': 888,
+        'memoryId': 'mem-dangling-inferred',
+        'kind': 'event',
+        'entityId': null,
+        'content': '仅依赖缺失日记的推断记忆',
+        'attrs': '{}',
+        'origin': 'diary_inferred',
+        'authority': 2,
+        'confidence': 0.8,
+        'importance': 3,
+        'status': 'active',
+        'pinned': false,
+        'sensitive': false,
+        'validFrom': null,
+        'validTo': null,
+        'observedAt': 1700000000000,
+        'supersededBy': null,
+        'useCount': 0,
+        'lastUsedAt': null,
+        'version': 1,
+        'createdAt': 1700000000000,
+        'updatedAt': 1700000000000,
+        'deletedAt': null,
+      });
+      (tables['aiMemorySources'] as List).add(<String, Object?>{
+        'memoryId': 'mem-dangling-inferred',
+        'sourceKind': 'diary',
+        'sourceId': 'missing-diary-id',
+        'quote': '缺失日记摘句',
+        'createdAt': 1700000000000,
+      });
+
+      // replaceAll 路径：推断记忆因唯一来源缺失被置为 deleted，且悬空来源行被清理。
+      await importWith(payload, BackupImportMode.replaceAll);
+      final restored = (await db().getAiMemory('mem-dangling-inferred'))!;
+      expect(restored.status, AiMemoryStatus.deleted.wire);
+      expect(await db().getAiMemorySources('mem-dangling-inferred'), isEmpty);
+
+      // merge 路径同样先判定无源停用再清理悬空来源。
+      await db().purgeAiMemoryNow('mem-dangling-inferred');
+      await importWith(payload, BackupImportMode.merge);
+      final merged = (await db().getAiMemory('mem-dangling-inferred'))!;
+      expect(merged.status, AiMemoryStatus.deleted.wire);
+      expect(await db().getAiMemorySources('mem-dangling-inferred'), isEmpty);
+    },
+  );
 }

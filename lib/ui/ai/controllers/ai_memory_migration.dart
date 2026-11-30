@@ -94,7 +94,9 @@ List<String> splitLegacyAboutMe(String raw) {
         if (TextStats.countWords(sentence) <= kAiMemoryMaxContentLength) {
           buffer.write(sentence);
         } else {
-          result.add(_clipToMaxWords(sentence, kAiMemoryMaxContentLength));
+          result.addAll(
+            _splitOverlongSentence(sentence, kAiMemoryMaxContentLength),
+          );
         }
       }
     }
@@ -105,17 +107,37 @@ List<String> splitLegacyAboutMe(String raw) {
   return result;
 }
 
-String _clipToMaxWords(String text, int maxWords) {
-  var low = 0;
-  var high = text.length;
-  while (low < high) {
-    final mid = (low + high + 1) >> 1;
-    final sub = text.substring(0, mid);
-    if (TextStats.countWords(sub) <= maxWords) {
-      low = mid;
-    } else {
-      high = mid - 1;
+/// 将不含句末标点的超长句子循环切分为若干不超过 [maxWords] 字的连续片段，
+/// 完整保留尾部内容不丢字。
+List<String> _splitOverlongSentence(String text, int maxWords) {
+  final pieces = <String>[];
+  var remaining = text.trim();
+  while (remaining.isNotEmpty) {
+    if (TextStats.countWords(remaining) <= maxWords) {
+      pieces.add(remaining);
+      break;
     }
+    var low = 1;
+    var high = remaining.length;
+    while (low < high) {
+      final mid = (low + high + 1) >> 1;
+      final sub = remaining.substring(0, mid);
+      if (TextStats.countWords(sub) <= maxWords) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    // 避免切在 UTF-16 代理对中间。
+    var cut = low;
+    if (cut < remaining.length &&
+        (remaining.codeUnitAt(cut) & 0xFC00) == 0xDC00) {
+      cut -= 1;
+    }
+    if (cut <= 0) cut = 1;
+    final head = remaining.substring(0, cut).trim();
+    if (head.isNotEmpty) pieces.add(head);
+    remaining = remaining.substring(cut).trim();
   }
-  return text.substring(0, low).trim();
+  return pieces;
 }

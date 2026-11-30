@@ -306,6 +306,7 @@ class SearchConversationsTool extends AiTool {
     final to = args['to'] as DateTime?;
     final recent = args['recent'] == true;
 
+    final privacy = context.prefs.privacy;
     final hits = await context.database.searchPastAiConversations(
       query: query,
       excludeConversationId: context.conversationId,
@@ -313,6 +314,9 @@ class SearchConversationsTool extends AiTool {
       to: to?.add(const Duration(days: 1)),
       recent: recent,
       limit: 8,
+      excludedNotebookIds: privacy.excludedNotebookIds,
+      excludedTagNames: privacy.excludedTagNames,
+      now: context.now,
     );
 
     final fmt = DateFormat('yyyy-MM-dd');

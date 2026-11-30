@@ -258,7 +258,8 @@ String syncAiMemoryEntityFingerprint(
     ..string(row.origin)
     ..boolean(row.pinned)
     ..integer(row.createdAt)
-    ..integer(row.updatedAt);
+    ..integer(row.updatedAt)
+    ..integer(row.deletedAt);
   _feedMemorySources(fp, sources);
   return fp.finish();
 }

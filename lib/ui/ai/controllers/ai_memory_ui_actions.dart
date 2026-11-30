@@ -72,6 +72,29 @@ Future<void> runManualAiMemoryConsolidation(
     ),
   );
   if (!ok || !context.mounted) return;
+  // 若二次裁决所用的对话模型与抽取模型位于不同主机，同样先请用户确认；
+  // 用户未批准第二主机时，二次裁决改用已确认的抽取模型，绝不静默发往未确认主机。
+  final chatModel = service.resolve(AiTaskKind.chat);
+  AiResolvedModel confirmedReconcileModel = model;
+  if (chatModel != null) {
+    if (chatModel.provider.host == model.provider.host) {
+      confirmedReconcileModel = chatModel;
+    } else {
+      final okChat = await confirmAiSend(
+        context,
+        ref,
+        model: chatModel,
+        summary: AiSendSummary(
+          words: workload.totalWords,
+          entries: workload.diaries.length,
+        ),
+      );
+      if (!context.mounted) return;
+      if (okChat) {
+        confirmedReconcileModel = chatModel;
+      }
+    }
+  }
   final locale = Localizations.localeOf(context);
   final outcome = await ref
       .read(aiMemoryConsolidationProvider.notifier)
@@ -79,6 +102,7 @@ Future<void> runManualAiMemoryConsolidation(
         locale: locale,
         workload: workload,
         updateWatermark: updateWatermark,
+        reconcileModel: confirmedReconcileModel,
       );
   if (!context.mounted || outcome == null) return;
   if (outcome.error != null) {

@@ -91,11 +91,42 @@ Future<AiMemorySnapshot> loadRetrievalMemoryContext({
   );
   if (hits.isEmpty) return base;
 
+  // 补充命中同样按当前隐私排除口径复核来源日记可用性（与常驻快照一致）。
+  final sourcesMap = await database.getAiMemorySourcesMap(
+    hits.map((h) => h.memory.memoryId),
+  );
+  final referencedDiaryIds = <String>{
+    for (final list in sourcesMap.values)
+      for (final s in list)
+        if (s.sourceKind == AiMemorySourceKind.diary.wire) s.sourceId,
+  };
+  final availableDiaryIds = referencedDiaryIds.isEmpty
+      ? const <String>{}
+      : await database.filterAvailableAiDiaryIds(
+          referencedDiaryIds,
+          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
+          excludedTagNames: prefs.privacy.excludedTagNames,
+          now: time,
+        );
+
   final existingIds = base.refs.map((r) => r.memoryId).toSet();
   final extraCandidates = <AiMemoryScoreCandidate>[];
   final extraRows = <String, AiMemoryRow>{};
   for (final h in hits) {
     if (existingIds.contains(h.memory.memoryId)) continue;
+    final srcs = sourcesMap[h.memory.memoryId] ?? const <AiMemorySourceRow>[];
+    final hasDiary = srcs.any(
+      (s) => s.sourceKind == AiMemorySourceKind.diary.wire,
+    );
+    final hasOther = srcs.any(
+      (s) => s.sourceKind != AiMemorySourceKind.diary.wire,
+    );
+    final hasAvailDiary = srcs.any(
+      (s) =>
+          s.sourceKind == AiMemorySourceKind.diary.wire &&
+          availableDiaryIds.contains(s.sourceId),
+    );
+    if (hasDiary && !hasOther && !hasAvailDiary) continue;
     extraRows[h.memory.memoryId] = h.memory;
     extraCandidates.add(
       AiMemoryScoreCandidate(
@@ -256,11 +287,12 @@ Future<AiMemorySnapshot> loadWritingMemorySnapshot({
   );
 }
 
-/// 智能填写取用实体名（最小化，不发正文；私密日记不读）。
+/// 智能填写取用实体名（最小化，不发正文；私密日记不读，且按当前隐私设置复核来源）。
 Future<List<String>> loadSuggestEntityNames({
   required AppDatabase database,
   required AiPreferences prefs,
   required String? diaryId,
+  DateTime? now,
 }) async {
   if (!prefs.isModuleEnabled(AiModule.memory) || !prefs.memory.useInFeatures) {
     return const <String>[];
@@ -268,10 +300,12 @@ Future<List<String>> loadSuggestEntityNames({
   if (diaryId != null && await database.isDiaryPrivate(diaryId)) {
     return const <String>[];
   }
-  final entities = await database.getAllAiMemoryEntities(
-    status: AiMemoryStatus.active.wire,
+  final loaded = await _loadEligiblePool(
+    database: database,
+    prefs: prefs,
+    now: now ?? DateTime.now(),
   );
-  return buildSuggestEntityNames(entities);
+  return buildSuggestEntityNames(loaded.entities);
 }
 
 Future<

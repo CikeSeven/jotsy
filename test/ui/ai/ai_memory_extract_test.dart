@@ -108,4 +108,43 @@ not a json line
       expect(res.droppedReasons, contains('hard_blocked:secretCredential'));
     },
   );
+
+  test(
+    'P2 #10: hard-blocks PII in entity, aliases, relation and redacts PII from persisted quote',
+    () {
+      final src = <String, String>{
+        'D1': '今天见了小林，他联系电话 13812345678，我们约好下周末去爬山。',
+      };
+      const raw = '''
+{"kind":"event","content":"约好下周末去爬山","entity":"联系电话13812345678","evidence":["D1"],"quote":"约好下周末去爬山"}
+{"kind":"event","content":"约好下周末去爬山","entity":"小林","aliases":["手机13812345678"],"evidence":["D1"],"quote":"约好下周末去爬山"}
+{"kind":"event","content":"约好下周末去爬山","entity":"小林","relation":"身份证11010519491231002X","evidence":["D1"],"quote":"约好下周末去爬山"}
+{"kind":"event","content":"和小林约好下周末去爬山","entity":"小林","evidence":["D1"],"quote":"他联系电话 13812345678，我们约好下周末去爬山"}
+''';
+      final res = parseAiMemoryExtractOutput(
+        raw,
+        validEvidenceTexts: src,
+        evidenceDates: dates,
+        fallbackAnchor: d1Date,
+        allowSensitiveTopics: true,
+        verifyQuote: true,
+      );
+      // 前三条实体字段含硬拦截 PII 直接丢弃；第四条正文无 PII 保留，但带手机号的 quote 被清空不入库。
+      expect(res.items, hasLength(1));
+      expect(res.items.single.content, '和小林约好下周末去爬山');
+      expect(res.items.single.quote, isNull);
+      expect(
+        res.droppedReasons.any((r) => r.startsWith('entity_hard_blocked:')),
+        isTrue,
+      );
+      expect(
+        res.droppedReasons.any((r) => r.startsWith('alias_hard_blocked:')),
+        isTrue,
+      );
+      expect(
+        res.droppedReasons.any((r) => r.startsWith('relation_hard_blocked:')),
+        isTrue,
+      );
+    },
+  );
 }

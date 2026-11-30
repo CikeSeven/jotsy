@@ -118,6 +118,8 @@ class AiChatController extends ChangeNotifier {
   AiChatPhase _phase = AiChatPhase.idle;
   List<AiCitation> _citations = const <AiCitation>[];
   List<AiMemoryRef> _memoryRefs = const <AiMemoryRef>[];
+  List<AiMemoryRef> _allMemoryRefs = const <AiMemoryRef>[];
+  List<AiMemoryRef> _freshMemoryRefs = const <AiMemoryRef>[];
   AiResolvedModel? _model;
   HttpCancelToken? _planToken;
   HttpCancelToken? _titleToken;
@@ -337,13 +339,18 @@ class AiChatController extends ChangeNotifier {
       _set(AiChatPhase.idle);
       return;
     }
-    final memoryRefBook = AiMemoryRefBook();
+    final boundDiaryPrivate =
+        scope.kind == AiChatScopeKind.diary &&
+        scope.diaryId != null &&
+        await database.isDiaryPrivate(scope.diaryId!);
+    final effectiveMemoryOff = options.memoryOff || boundDiaryPrivate;
+    final memoryRefBook = AiMemoryRefBook(aiAgentMemoryRefsOf(history));
     final memorySnapshot = await loadRetrievalMemoryContext(
       database: database,
       prefs: prefs,
       question: text,
       chinese: kit.l10n.localeName == 'zh',
-      memoryOff: options.memoryOff,
+      memoryOff: effectiveMemoryOff,
       refBook: memoryRefBook,
     );
     if (!current() || !context.mounted) {
@@ -386,6 +393,8 @@ class AiChatController extends ChangeNotifier {
         ),
     ];
     _memoryRefs = memorySnapshot.refs;
+    _allMemoryRefs = memoryRefBook.all;
+    _freshMemoryRefs = memoryRefBook.fresh;
     // 检索问答只带这条问题的附图（不回放以前的图片）：一律经同一套加载，
     // 不能发图时换成占位。
     final images = await resolveAiImageSlots(
@@ -566,6 +575,8 @@ class AiChatController extends ChangeNotifier {
       return;
     }
     final diary = await database.getAiDiary(diaryId);
+    final isPrivate = await database.isDiaryPrivate(diaryId);
+    final seededOptions = last.withMemoryOff(isPrivate);
     final title = (diary?.title.trim().isNotEmpty ?? false)
         ? diary!.title.trim()
         : (diary == null
@@ -576,7 +587,7 @@ class AiChatController extends ChangeNotifier {
       title: title.isEmpty ? '' : l10n.aiChatAboutEntry(title),
       personaId: reply.personaId,
       scopeJson: fixed.encode(),
-      optionsJson: last.encode(),
+      optionsJson: seededOptions.encode(),
     );
     await database.addAiMessage(
       conversationId: id,
@@ -588,7 +599,7 @@ class AiChatController extends ChangeNotifier {
     conversationId = id;
     scope = fixed;
     personaId = reply.personaId;
-    options = last;
+    options = seededOptions;
     _notify();
   }
 
@@ -615,7 +626,14 @@ class AiChatController extends ChangeNotifier {
           content: aiCleanOutput(run.text),
           reasoning: run.reasoning,
           citationsJson: AiCitation.encodeList(_cited(run.text)),
-          metaJson: _meta(),
+          metaJson: _meta(
+            extra: <String, Object?>{
+              if (_freshMemoryRefs.isNotEmpty)
+                'memoryRefs': [
+                  for (final item in _freshMemoryRefs) item.toJson(),
+                ],
+            },
+          ),
           status: AiMessageStatus.stopped,
         ),
       );
@@ -668,6 +686,8 @@ class AiChatController extends ChangeNotifier {
       metaJson: _meta(
         extra: <String, Object?>{
           if (_memoryRefs.isNotEmpty) 'usedMemoryCount': _memoryRefs.length,
+          if (_freshMemoryRefs.isNotEmpty)
+            'memoryRefs': [for (final item in _freshMemoryRefs) item.toJson()],
           if (citedMems.isNotEmpty)
             'citedMemoryRefs': [for (final item in citedMems) item.toJson()],
         },
@@ -716,10 +736,11 @@ class AiChatController extends ChangeNotifier {
   }
 
   List<AiMemoryRef> _citedMemories(String text) {
-    if (_memoryRefs.isEmpty) return const <AiMemoryRef>[];
+    final pool = _allMemoryRefs.isNotEmpty ? _allMemoryRefs : _memoryRefs;
+    if (pool.isEmpty) return const <AiMemoryRef>[];
     final refs = aiCitedMemoryRefs(text).toSet();
     return [
-      for (final item in _memoryRefs)
+      for (final item in pool)
         if (refs.contains(item.ref)) item,
     ];
   }

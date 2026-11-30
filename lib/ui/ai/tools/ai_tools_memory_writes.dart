@@ -174,6 +174,19 @@ class RememberTool extends AiTool {
         'Sensitive evaluations about third parties cannot be saved automatically.',
       );
     }
+    if (entityName != null && entityName.isNotEmpty) {
+      final entitySafety = inspectAiMemorySafety(
+        entityName,
+        enforceAiGuards: true,
+      );
+      if (entitySafety.isHardBlocked ||
+          entitySafety.formViolation != null ||
+          entitySafety.injectionSuspected) {
+        throw const AiToolFailure(
+          'Entity name failed privacy or format checks and cannot be saved.',
+        );
+      }
+    }
     final content = safety.sanitizedContent;
     if (content.isEmpty) {
       throw const AiToolFailure('Memory content is empty after sanitization.');
@@ -184,85 +197,17 @@ class RememberTool extends AiTool {
       );
     }
 
-    // 2. 运行时来源绑定判定（§8.2）：不信任模型自报
-    var claimsUser = false;
-    final diaryIds = <String>[];
-    for (final raw in rawEvidence) {
-      final token = raw.trim();
-      if (token.toLowerCase() == 'user') {
-        claimsUser = true;
-        continue;
-      }
-      final diaryId = context.citations.diaryIdOf(token);
-      if (diaryId == null) {
-        throw AiToolFailure(
-          'Unknown diary reference "$token" in evidence. Only refs seen in this conversation can be cited.',
-        );
-      }
-      if (!diaryIds.contains(diaryId)) diaryIds.add(diaryId);
-    }
-
-    // 核对日记来源当前仍对 AI 可用（私密/回收站/排除项一律拒绝）
-    if (diaryIds.isNotEmpty) {
-      final privacy = context.prefs.privacy;
-      final allowed = await db.filterAvailableAiDiaryIds(
-        diaryIds,
-        excludedNotebookIds: privacy.excludedNotebookIds,
-        excludedTagNames: privacy.excludedTagNames,
-        now: context.now,
-      );
-      for (final dId in diaryIds) {
-        if (!allowed.contains(dId)) {
-          throw const AiToolFailure(
-            'Private, trashed, sealed, or excluded diaries cannot be saved as memory sources.',
-          );
-        }
-      }
-    }
-
-    AiMemoryOrigin origin;
-    String? downgradeNote;
-    if (claimsUser) {
-      if (context.recentUserMessages.isEmpty) {
-        throw const AiToolFailure(
-          'No user messages found in this conversation to support evidence "user".',
-        );
-      }
-      final support = userMessageSupportScore(
-        content,
-        context.recentUserMessages,
-      );
-      final userTextJoined = context.recentUserMessages.join(' ');
-      final explicitRemember = _explicitUserPreferenceCue.hasMatch(
-        userTextJoined,
-      );
-      if (support >= 0.25 || explicitRemember) {
-        origin = AiMemoryOrigin.userSaid;
-      } else if (kind == AiMemoryKind.preference) {
-        throw const AiToolFailure(
-          'Preference memories require the user to explicitly state the preference in this conversation.',
-        );
-      } else {
-        origin = AiMemoryOrigin.chatInferred;
-        downgradeNote =
-            'Downgraded origin to chat_inferred due to low direct overlap with recent user messages.';
-      }
-    } else if (diaryIds.isNotEmpty) {
-      origin = AiMemoryOrigin.diaryInferred;
-    } else {
-      throw const AiToolFailure('No valid evidence provided.');
-    }
-
-    if (safety.injectionSuspected && kind == AiMemoryKind.preference) {
-      throw const AiToolFailure(
-        'Instruction-like text cannot be saved as a preference memory.',
-      );
-    }
-    if (!origin.canWriteKind(kind)) {
-      throw AiToolFailure(
-        'Origin "${origin.wire}" is not allowed to write memory kind "${kind.wire}".',
-      );
-    }
+    // 2. 运行时来源绑定判定（§8.2）：严格按证据与用户原话重合度定权威，不信任模型自报。
+    final resolved = await _resolveMemoryToolEvidence(
+      context: context,
+      rawEvidence: rawEvidence,
+      contentForSupport: content,
+      kind: kind,
+      injectionSuspected: safety.injectionSuspected,
+    );
+    final origin = resolved.origin;
+    final downgradeNote = resolved.downgradeNote;
+    final sources = resolved.sources;
 
     // 软敏感话题开关检查（§6.4）
     if (safety.isSensitive &&
@@ -273,33 +218,7 @@ class RememberTool extends AiTool {
       );
     }
 
-    // 3. 构造来源行
-    final sources = <AiMemorySourceInput>[
-      if (claimsUser && context.currentUserMessageId != null)
-        AiMemorySourceInput(
-          sourceKind: AiMemorySourceKind.message.wire,
-          sourceId: context.currentUserMessageId!,
-          quote: _quoteFromRecent(context.recentUserMessages),
-          createdAt: context.now,
-        ),
-      for (final dId in diaryIds)
-        AiMemorySourceInput(
-          sourceKind: AiMemorySourceKind.diary.wire,
-          sourceId: dId,
-          createdAt: context.now,
-        ),
-    ];
-    if (sources.isEmpty) {
-      sources.add(
-        AiMemorySourceInput(
-          sourceKind: AiMemorySourceKind.message.wire,
-          sourceId: context.conversationId ?? 'chat',
-          createdAt: context.now,
-        ),
-      );
-    }
-
-    // 4. 本地去重：检查是否存在等价活跃记忆
+    // 4. 本地去重：检查是否存在等价活跃记忆（补充来源同样记录可撤销信息）
     final existing = await db.getAllAiMemories(
       statuses: <String>[
         AiMemoryStatus.active.wire,
@@ -309,10 +228,12 @@ class RememberTool extends AiTool {
     for (final item in existing) {
       if (item.kind == kind.wire &&
           memoryTextSimilarity(item.content, content) >= 0.88) {
-        await db.reinforceAiMemorySource(
+        final reinforced = await db.reinforceAiMemorySource(
           memoryId: item.memoryId,
           sources: sources,
           observedAt: context.now,
+          actorKind: AiMemoryActorKind.agent.wire,
+          actorId: context.currentUserMessageId ?? '',
           now: context.now,
         );
         final mRef = context.memoryRefs.refForRow(item);
@@ -326,6 +247,20 @@ class RememberTool extends AiTool {
           subjects: <AiToolSubject>[
             AiToolSubject.memory(item.memoryId, item.content),
           ],
+          undo: reinforced == null
+              ? null
+              : <String, Object?>{
+                  'mode': 'reinforce',
+                  'memoryId': reinforced.memoryId,
+                  'versionAfter': reinforced.versionAfter,
+                  'beforeObservedAt':
+                      reinforced.beforeObservedAt.millisecondsSinceEpoch,
+                  'beforeConfidence': reinforced.beforeConfidence,
+                  'beforeUpdatedAt':
+                      reinforced.beforeUpdatedAt.millisecondsSinceEpoch,
+                  'addedSources': reinforced.addedSources,
+                  'replacedSources': reinforced.replacedSources,
+                },
         );
       }
     }
@@ -432,10 +367,40 @@ class RememberTool extends AiTool {
     Map<String, Object?> data, {
     bool force = false,
   }) async {
+    final db = container.read(appDatabaseProvider);
+    if (data['mode'] == 'reinforce') {
+      final memoryId = data['memoryId'] as String?;
+      final beforeObsMs = data['beforeObservedAt'] as int?;
+      final beforeUpdMs = data['beforeUpdatedAt'] as int?;
+      if (memoryId == null || beforeObsMs == null || beforeUpdMs == null) {
+        return;
+      }
+      List<Map<String, Object?>> decodeSources(Object? raw) => raw is List
+          ? <Map<String, Object?>>[
+              for (final item in raw)
+                if (item is Map) item.cast<String, Object?>(),
+            ]
+          : const <Map<String, Object?>>[];
+      try {
+        await db.undoReinforceAiMemorySource(
+          memoryId: memoryId,
+          beforeObservedAt: DateTime.fromMillisecondsSinceEpoch(beforeObsMs),
+          beforeConfidence: (data['beforeConfidence'] as num?)?.toDouble(),
+          beforeUpdatedAt: DateTime.fromMillisecondsSinceEpoch(beforeUpdMs),
+          addedSources: decodeSources(data['addedSources']),
+          replacedSources: decodeSources(data['replacedSources']),
+          expectedVersion: data['versionAfter'] as int?,
+          force: force,
+        );
+      } on AiMemoryVersionConflictException {
+        throw const AiUndoConflict();
+      }
+      return;
+    }
+
     final memoryId = data['memoryId'] as String?;
     if (memoryId == null || memoryId.isEmpty) return;
     final expectedVersion = data['version'] as int?;
-    final db = container.read(appDatabaseProvider);
     final current = await db.getAiMemory(memoryId);
     if (current != null &&
         !force &&
@@ -546,7 +511,17 @@ class UpdateMemoryTool extends AiTool {
       );
     }
 
+    final rawEvidence = (args['evidence'] as List<Object?>).cast<String>();
+    if (rawEvidence.isEmpty) {
+      throw const AiToolFailure(
+        'Update must include at least one evidence item ("user" or diary refs like "D3").',
+      );
+    }
+    final beforeKind = AiMemoryKind.fromWire(before.kind) ?? AiMemoryKind.note;
+
     String? nextContent;
+    var injectionSuspected = false;
+    var isSensitive = false;
     if (rawContent != null && rawContent.isNotEmpty) {
       final safety = inspectAiMemorySafety(rawContent, enforceAiGuards: true);
       if (safety.isHardBlocked) {
@@ -557,18 +532,58 @@ class UpdateMemoryTool extends AiTool {
       if (safety.formViolation != null) {
         throw AiToolFailure('Invalid memory format (${safety.formViolation}).');
       }
+      if (safety.thirdPartySensitive) {
+        throw const AiToolFailure(
+          'Sensitive evaluations about third parties cannot be saved automatically.',
+        );
+      }
       if (TextStats.countWords(safety.sanitizedContent) >
           kAiMemoryMaxContentLength) {
         throw const AiToolFailure('Updated content exceeds 200 words.');
       }
       nextContent = safety.sanitizedContent;
+      injectionSuspected = safety.injectionSuspected;
+      isSensitive = safety.isSensitive;
+    }
+
+    // 严格按实际证据与重合度定来源和权威（§8.2），不放行伪造证据或越权改写。
+    final resolvedEvidence = await _resolveMemoryToolEvidence(
+      context: context,
+      rawEvidence: rawEvidence,
+      contentForSupport: nextContent ?? before.content,
+      kind: beforeKind,
+      injectionSuspected: injectionSuspected,
+      // 仅标记“已结束”未改正文时，允许对最近用户消息用重合度或明确结束语核验。
+      allowEndedCue: nextContent == null && ended,
+    );
+    final origin = resolvedEvidence.origin;
+    final sources = resolvedEvidence.sources;
+
+    if (isSensitive &&
+        !context.prefs.memory.sensitiveTopics &&
+        origin.isInferred) {
+      throw const AiToolFailure(
+        'Sensitive topics are disabled in Memory settings; inferred sensitive update was not saved.',
+      );
     }
 
     final effectiveValidTo =
         validToParsed?.date ?? (ended ? context.now : null);
+    final initialStatus = injectionSuspected
+        ? AiMemoryStatus.pending
+        : origin.initialStatus(
+            autoConfirmInferred: context.prefs.memory.autoConfirmInferred,
+          );
 
-    // P5：用户手写的记忆不能被 AI 直接改写，生成一条待确认提议。
-    if (before.origin == AiMemoryOrigin.userWritten.wire) {
+    // P5 / 权威约束 / 待确认规则：
+    // - `user_written` 不可被 AI 直接改写；
+    // - 低权威证据不可直接改写高权威记忆；
+    // - 需待确认的更新（如未开自动确认的日记推断、疑似注入）不得直接改写或让旧记忆失效。
+    final mustPropose =
+        before.origin == AiMemoryOrigin.userWritten.wire ||
+        origin.authority < before.authority ||
+        initialStatus == AiMemoryStatus.pending;
+    if (mustPropose) {
       final proposalAttrs = AiMemoryAttrs(
         conflictMemoryId: before.memoryId,
         proposedContent: nextContent ?? before.content,
@@ -581,19 +596,13 @@ class UpdateMemoryTool extends AiTool {
         entityId: before.entityId,
         content: nextContent ?? before.content,
         attrsJson: jsonEncode(proposalAttrs.toJson()),
-        origin: AiMemoryOrigin.chatInferred.wire,
+        origin: origin.wire,
         status: AiMemoryStatus.pending.wire,
         validFrom: before.validFrom,
         validTo: effectiveValidTo,
         observedAt: context.now,
-        sources: <AiMemorySourceInput>[
-          AiMemorySourceInput(
-            sourceKind: AiMemorySourceKind.message.wire,
-            sourceId:
-                context.currentUserMessageId ?? context.conversationId ?? '',
-            createdAt: context.now,
-          ),
-        ],
+        sensitive: isSensitive || before.sensitive,
+        sources: sources,
         actorKind: AiMemoryActorKind.agent.wire,
         actorId: context.currentUserMessageId ?? '',
         now: context.now,
@@ -603,8 +612,8 @@ class UpdateMemoryTool extends AiTool {
         data: <String, Object?>{
           'status': 'pending_proposal',
           'ref': rawRef,
-          'note':
-              'This memory was written by the user; a pending suggestion was created for user approval.',
+          'origin': origin.wire,
+          'note': 'A pending update suggestion was created for user approval.',
         },
         summary: context.l10n.aiToolMemoryProposalHint,
         subjects: <AiToolSubject>[
@@ -627,17 +636,12 @@ class UpdateMemoryTool extends AiTool {
         entityId: before.entityId,
         content: nextContent,
         attrsJson: before.attrs,
-        origin: AiMemoryOrigin.userSaid.wire,
+        origin: origin.wire,
+        confidence: origin.isInferred ? 0.8 : null,
         validFrom: effectiveValidTo ?? context.now,
         observedAt: context.now,
-        sources: <AiMemorySourceInput>[
-          AiMemorySourceInput(
-            sourceKind: AiMemorySourceKind.message.wire,
-            sourceId:
-                context.currentUserMessageId ?? context.conversationId ?? '',
-            createdAt: context.now,
-          ),
-        ],
+        sensitive: isSensitive || before.sensitive,
+        sources: sources,
         actorKind: AiMemoryActorKind.agent.wire,
         actorId: context.currentUserMessageId ?? '',
         now: context.now,
@@ -650,6 +654,7 @@ class UpdateMemoryTool extends AiTool {
           'status': 'superseded',
           'old_ref': rawRef,
           'new_ref': newRef,
+          'origin': origin.wire,
         },
         summary: '${before.content} → $nextContent',
         subjects: <AiToolSubject>[
@@ -661,6 +666,7 @@ class UpdateMemoryTool extends AiTool {
           'oldMemoryId': before.memoryId,
           'oldVersionAfter': afterOld.version,
           'newMemoryId': newId,
+          'newVersionAfter': afterNew.version,
           'oldStatus': before.status,
           'oldValidTo': before.validTo?.millisecondsSinceEpoch,
           'oldPinned': before.pinned,
@@ -673,6 +679,7 @@ class UpdateMemoryTool extends AiTool {
       content: nextContent,
       validTo: effectiveValidTo ?? before.validTo,
       observedAt: context.now,
+      addSources: sources,
       actorKind: AiMemoryActorKind.agent.wire,
       actorId: context.currentUserMessageId ?? '',
       now: context.now,
@@ -681,6 +688,7 @@ class UpdateMemoryTool extends AiTool {
       data: <String, Object?>{
         'status': 'updated',
         'ref': rawRef,
+        'origin': origin.wire,
         'content': updated?.content ?? before.content,
       },
       summary: nextContent != null
@@ -713,21 +721,38 @@ class UpdateMemoryTool extends AiTool {
     final mode = data['mode'] as String?;
     if (mode == 'proposal') {
       final id = data['proposalId'] as String?;
-      if (id != null) await db.purgeAiMemoryNow(id);
+      final expected = data['version'] as int?;
+      if (id == null) return;
+      final current = await db.getAiMemory(id);
+      if (current != null &&
+          !force &&
+          expected != null &&
+          current.version != expected) {
+        throw const AiUndoConflict();
+      }
+      if (current != null) await db.purgeAiMemoryNow(id);
       return;
     }
     if (mode == 'supersede') {
       final oldId = data['oldMemoryId'] as String?;
       final newId = data['newMemoryId'] as String?;
-      final expected = data['oldVersionAfter'] as int?;
-      if (oldId != null) {
-        final current = await db.getAiMemory(oldId);
-        if (current != null &&
-            !force &&
-            expected != null &&
-            current.version != expected) {
-          throw const AiUndoConflict();
+      final expectedOld = data['oldVersionAfter'] as int?;
+      final expectedNew = data['newVersionAfter'] as int?;
+      if (!force) {
+        if (oldId != null && expectedOld != null) {
+          final currentOld = await db.getAiMemory(oldId);
+          if (currentOld != null && currentOld.version != expectedOld) {
+            throw const AiUndoConflict();
+          }
         }
+        if (newId != null && expectedNew != null) {
+          final currentNew = await db.getAiMemory(newId);
+          if (currentNew != null && currentNew.version != expectedNew) {
+            throw const AiUndoConflict();
+          }
+        }
+      }
+      if (oldId != null) {
         final vtMs = data['oldValidTo'] as int?;
         await db.updateAiMemory(
           oldId,
@@ -859,7 +884,52 @@ class ForgetMemoryTool extends AiTool {
 
     final undoItems = <Map<String, Object?>>[];
     final subjects = <AiToolSubject>[];
+    var forgottenCount = 0;
+    var proposedCount = 0;
     for (final row in resolved) {
+      // P5：用户亲手写的记忆不能被 AI 直接删除，改为生成待确认删除提议。
+      if (row.origin == AiMemoryOrigin.userWritten.wire) {
+        final proposalAttrs = AiMemoryAttrs(
+          conflictMemoryId: row.memoryId,
+          proposedForget: true,
+        );
+        final proposalId = await db.createAiMemory(
+          kind: row.kind,
+          entityId: row.entityId,
+          content: row.content,
+          attrsJson: jsonEncode(proposalAttrs.toJson()),
+          origin: AiMemoryOrigin.chatInferred.wire,
+          status: AiMemoryStatus.pending.wire,
+          validFrom: row.validFrom,
+          validTo: row.validTo,
+          observedAt: context.now,
+          sensitive: row.sensitive,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.message.wire,
+              sourceId:
+                  context.currentUserMessageId ?? context.conversationId ?? '',
+              createdAt: context.now,
+            ),
+          ],
+          actorKind: AiMemoryActorKind.agent.wire,
+          actorId: context.currentUserMessageId ?? '',
+          now: context.now,
+        );
+        final created = (await db.getAiMemory(proposalId))!;
+        subjects.add(
+          AiToolSubject.memory(row.memoryId, row.content, input: true),
+        );
+        subjects.add(AiToolSubject.memory(proposalId, row.content));
+        undoItems.add(<String, Object?>{
+          'mode': 'proposal',
+          'proposalId': proposalId,
+          'version': created.version,
+        });
+        proposedCount += 1;
+        continue;
+      }
+
       final updated = await db.updateAiMemory(
         row.memoryId,
         status: AiMemoryStatus.deleted.wire,
@@ -870,15 +940,25 @@ class ForgetMemoryTool extends AiTool {
       );
       subjects.add(AiToolSubject.memory(row.memoryId, row.content));
       undoItems.add(<String, Object?>{
+        'mode': 'delete',
         'memoryId': row.memoryId,
         'beforeStatus': row.status,
         'versionAfter': updated?.version ?? row.version + 1,
       });
+      forgottenCount += 1;
     }
 
     return AiToolOutcome(
-      data: <String, Object?>{'forgotten': resolved.length},
-      summary: resolved.map((r) => r.content).take(2).join(' · '),
+      data: <String, Object?>{
+        'forgotten': forgottenCount,
+        if (proposedCount > 0) 'pending_proposals': proposedCount,
+        if (proposedCount > 0)
+          'note':
+              'User-written memories were not deleted directly; pending deletion proposals were created for approval.',
+      },
+      summary: proposedCount > 0 && forgottenCount == 0
+          ? context.l10n.aiToolMemoryProposalHint
+          : resolved.map((r) => r.content).take(2).join(' · '),
       subjects: subjects,
       undo: <String, Object?>{'items': undoItems},
     );
@@ -893,18 +973,44 @@ class ForgetMemoryTool extends AiTool {
     final db = container.read(appDatabaseProvider);
     final rawItems = data['items'];
     if (rawItems is! List) return;
-    for (final item in rawItems) {
-      if (item is! Map) continue;
+    final items = <Map<String, Object?>>[
+      for (final item in rawItems)
+        if (item is Map) item.cast<String, Object?>(),
+    ];
+
+    // 先全部校验版本冲突，再执行写回，避免半途报错留下部分撤销状态。
+    if (!force) {
+      for (final item in items) {
+        if (item['mode'] == 'proposal') {
+          final id = item['proposalId'] as String?;
+          final expected = item['version'] as int?;
+          if (id != null && expected != null) {
+            final current = await db.getAiMemory(id);
+            if (current != null && current.version != expected) {
+              throw const AiUndoConflict();
+            }
+          }
+        } else {
+          final id = item['memoryId'] as String?;
+          final expected = item['versionAfter'] as int?;
+          if (id != null && expected != null) {
+            final current = await db.getAiMemory(id);
+            if (current != null && current.version != expected) {
+              throw const AiUndoConflict();
+            }
+          }
+        }
+      }
+    }
+
+    for (final item in items) {
+      if (item['mode'] == 'proposal') {
+        final id = item['proposalId'] as String?;
+        if (id != null) await db.purgeAiMemoryNow(id);
+        continue;
+      }
       final id = item['memoryId'] as String?;
       if (id == null) continue;
-      final expected = item['versionAfter'] as int?;
-      final current = await db.getAiMemory(id);
-      if (current != null &&
-          !force &&
-          expected != null &&
-          current.version != expected) {
-        throw const AiUndoConflict();
-      }
       await db.updateAiMemory(
         id,
         status: item['beforeStatus'] as String? ?? AiMemoryStatus.active.wire,
@@ -916,8 +1022,150 @@ class ForgetMemoryTool extends AiTool {
   }
 }
 
-final RegExp _explicitUserPreferenceCue = RegExp(
-  r'(记住|请记住|叫我|称呼我|别说教|不要说教|以后.{0,8}(?:用|别|不要|请)|remember\s+that|call\s+me|from\s+now\s+on)',
+class _ResolvedToolEvidence {
+  const _ResolvedToolEvidence({
+    required this.origin,
+    required this.sources,
+    this.downgradeNote,
+  });
+
+  final AiMemoryOrigin origin;
+  final List<AiMemorySourceInput> sources;
+  final String? downgradeNote;
+}
+
+/// 统一校验证据引用、日记隐私可用性与用户原话重合度，产出真实来源权威。
+Future<_ResolvedToolEvidence> _resolveMemoryToolEvidence({
+  required AiToolContext context,
+  required List<String> rawEvidence,
+  required String contentForSupport,
+  required AiMemoryKind kind,
+  required bool injectionSuspected,
+  bool allowEndedCue = false,
+}) async {
+  final db = context.database;
+  var claimsUser = false;
+  final diaryIds = <String>[];
+  for (final raw in rawEvidence) {
+    final token = raw.trim();
+    if (token.toLowerCase() == 'user') {
+      claimsUser = true;
+      continue;
+    }
+    final diaryId = context.citations.diaryIdOf(token);
+    if (diaryId == null) {
+      throw AiToolFailure(
+        'Unknown diary reference "$token" in evidence. Only refs seen in this conversation can be cited.',
+      );
+    }
+    if (!diaryIds.contains(diaryId)) diaryIds.add(diaryId);
+  }
+
+  if (diaryIds.isNotEmpty) {
+    final privacy = context.prefs.privacy;
+    final allowed = await db.filterAvailableAiDiaryIds(
+      diaryIds,
+      excludedNotebookIds: privacy.excludedNotebookIds,
+      excludedTagNames: privacy.excludedTagNames,
+      now: context.now,
+    );
+    for (final dId in diaryIds) {
+      if (!allowed.contains(dId)) {
+        throw const AiToolFailure(
+          'Private, trashed, sealed, or excluded diaries cannot be saved as memory sources.',
+        );
+      }
+    }
+  }
+
+  AiMemoryOrigin origin;
+  String? downgradeNote;
+  if (claimsUser) {
+    if (context.recentUserMessages.isEmpty) {
+      throw const AiToolFailure(
+        'No user messages found in this conversation to support evidence "user".',
+      );
+    }
+    final support = userMessageSupportScore(
+      contentForSupport,
+      context.recentUserMessages,
+    );
+    final endedCueMatch =
+        allowEndedCue &&
+        _endedFactCue.hasMatch(context.recentUserMessages.join(' '));
+    // 严格校验用户原话与候选内容的重合度，不把单纯“记住”请求措辞当作内容证据。
+    if (support >= 0.25 || endedCueMatch) {
+      origin = AiMemoryOrigin.userSaid;
+    } else if (kind == AiMemoryKind.preference) {
+      throw const AiToolFailure(
+        'Preference memories require the user to explicitly state the preference in this conversation.',
+      );
+    } else {
+      origin = AiMemoryOrigin.chatInferred;
+      downgradeNote =
+          'Downgraded origin to chat_inferred due to low direct overlap with recent user messages.';
+    }
+  } else if (diaryIds.isNotEmpty) {
+    origin = AiMemoryOrigin.diaryInferred;
+  } else {
+    throw const AiToolFailure('No valid evidence provided.');
+  }
+
+  if (injectionSuspected && kind == AiMemoryKind.preference) {
+    throw const AiToolFailure(
+      'Instruction-like text cannot be saved as a preference memory.',
+    );
+  }
+  if (!origin.canWriteKind(kind)) {
+    throw AiToolFailure(
+      'Origin "${origin.wire}" is not allowed to write memory kind "${kind.wire}".',
+    );
+  }
+
+  final rawQuote = claimsUser
+      ? _quoteFromRecent(context.recentUserMessages)
+      : null;
+  final safeQuote =
+      rawQuote != null &&
+          !inspectAiMemorySafety(rawQuote, enforceAiGuards: true).isHardBlocked
+      ? rawQuote
+      : null;
+
+  final sources = <AiMemorySourceInput>[
+    if (claimsUser && context.currentUserMessageId != null)
+      AiMemorySourceInput(
+        sourceKind: AiMemorySourceKind.message.wire,
+        sourceId: context.currentUserMessageId!,
+        quote: safeQuote,
+        createdAt: context.now,
+      ),
+    for (final dId in diaryIds)
+      AiMemorySourceInput(
+        sourceKind: AiMemorySourceKind.diary.wire,
+        sourceId: dId,
+        createdAt: context.now,
+      ),
+  ];
+  if (sources.isEmpty) {
+    sources.add(
+      AiMemorySourceInput(
+        sourceKind: AiMemorySourceKind.message.wire,
+        sourceId: context.conversationId ?? 'chat',
+        quote: safeQuote,
+        createdAt: context.now,
+      ),
+    );
+  }
+
+  return _ResolvedToolEvidence(
+    origin: origin,
+    sources: sources,
+    downgradeNote: downgradeNote,
+  );
+}
+
+final RegExp _endedFactCue = RegExp(
+  r'(结束|离职|毕业|搬走|分手|停了|不再|已经没|finished|ended|quit|left|stopped|no\s+longer)',
   caseSensitive: false,
 );
 

@@ -15,7 +15,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:drift/drift.dart' show ComparableExpr, Expression;
+import 'package:drift/drift.dart' show Expression;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,6 +26,7 @@ import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/ai/ai_service.dart';
 import '../../../core/services/ai/memory/ai_memory_patterns.dart';
 import '../../../core/services/ai/memory/ai_memory_reconcile.dart';
+import '../../../core/services/ai/memory/ai_memory_sensitive.dart';
 import '../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../core/services/app_service.dart';
 import '../../../core/services/editing_session_registry.dart';
@@ -50,6 +51,7 @@ class AiMemoryPendingWorkload {
     required this.messages,
     required this.totalWords,
     required this.estimatedRequests,
+    this.diaryCursorStamps = const <String, DateTime>{},
     this.lastRunAt,
   });
 
@@ -57,6 +59,9 @@ class AiMemoryPendingWorkload {
   final List<AiMessageRow> messages;
   final int totalWords;
   final int estimatedRequests;
+
+  /// 每篇日记用于增量水位推进的游标时间（`max(createdAt, updatedAt)`）。
+  final Map<String, DateTime> diaryCursorStamps;
   final DateTime? lastRunAt;
 
   bool get isEmpty => diaries.isEmpty && messages.isEmpty;
@@ -79,6 +84,10 @@ class AiMemoryConsolidationOutcome {
 }
 
 /// 盘点待整理的增量日记与对话消息（纯本地计算）。
+///
+/// - 按数据类型分别读取最近一次实际推进过的水位（跳过回顾等不写水位的运行）；
+/// - 日记按游标时间从旧到新排列，确保分批（上限 16 块）或中途停止时游标单调前推、
+///   不跳过任何未整理的较旧日记。
 Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
   required AppDatabase database,
   required AiPreferences prefs,
@@ -91,10 +100,14 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
   final latestRun = ignoreWatermark
       ? null
       : await database.getLatestAiMemoryRun();
-  final diaryWatermark = latestRun?.diaryWatermarkTo;
-  final msgWatermark = latestRun?.messageWatermarkTo;
+  final watermarks = ignoreWatermark
+      ? null
+      : await database.getLatestAiMemoryWatermarks();
+  final diaryWatermark = watermarks?.diaryWatermarkTo;
+  final msgWatermark = watermarks?.messageWatermarkTo;
 
   final diaries = <AiContextDiary>[];
+  final diaryCursorStamps = <String, DateTime>{};
   if (prefs.memory.learnFromDiaries || ignoreWatermark) {
     final all = await database.getAiContextDiaries(
       start: rangeStart,
@@ -103,24 +116,30 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
       excludedNotebookIds: prefs.privacy.excludedNotebookIds,
       excludedTagNames: prefs.privacy.excludedTagNames,
       includeArchived: prefs.privacy.includeArchived,
-      newestFirst: true,
+      newestFirst: false,
       now: now,
     );
-    if (diaryWatermark != null && !ignoreWatermark) {
-      // 只取水位之后新建或修改的日记（以日记创建时间或更新时间比较，查 updatedAt 精确过滤）。
-      final updatedSince = await _diaryIdsUpdatedAfter(
-        database,
-        diaryWatermark,
-      );
-      for (final d in all) {
-        if (d.createdAt.isAfter(diaryWatermark) ||
-            updatedSince.contains(d.diaryId)) {
-          diaries.add(d);
-        }
+    final updatedAtById = await _diaryUpdatedAtMap(
+      database,
+      all.map((d) => d.diaryId),
+    );
+    for (final d in all) {
+      final updatedAt = updatedAtById[d.diaryId];
+      final cursor = updatedAt != null && updatedAt.isAfter(d.createdAt)
+          ? updatedAt
+          : d.createdAt;
+      if (diaryWatermark == null ||
+          ignoreWatermark ||
+          cursor.isAfter(diaryWatermark)) {
+        diaries.add(d);
+        diaryCursorStamps[d.diaryId] = cursor;
       }
-    } else {
-      diaries.addAll(all);
     }
+    diaries.sort((a, b) {
+      final ca = diaryCursorStamps[a.diaryId] ?? a.createdAt;
+      final cb = diaryCursorStamps[b.diaryId] ?? b.createdAt;
+      return ca.compareTo(cb);
+    });
   }
 
   final messages = ignoreWatermark
@@ -128,6 +147,9 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
       : await database.getAiMessagesForConsolidation(
           after: msgWatermark,
           limit: 160,
+          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
+          excludedTagNames: prefs.privacy.excludedTagNames,
+          now: now,
         );
 
   var words = 0;
@@ -148,11 +170,15 @@ Future<AiMemoryPendingWorkload> inspectAiMemoryPendingWorkload({
     messages: messages,
     totalWords: words,
     estimatedRequests: (diaries.isEmpty && messages.isEmpty) ? 0 : chunks,
+    diaryCursorStamps: diaryCursorStamps,
     lastRunAt: latestRun?.createdAt,
   );
 }
 
 /// 执行一次完整的记忆整理流程（支持手动、从回顾整理与后台自动整理）。
+///
+/// [reconcileModel] 若未显式传入，仅当对话模型与抽取模型位于同一主机时复用对话
+/// 模型，否则回落到已确认的抽取模型，避免在未确认的情况下把记忆正文发往另一主机。
 Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
   required AppDatabase database,
   required AiService service,
@@ -162,6 +188,7 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
   required HttpCancelToken cancelToken,
   void Function(int currentChunk, int totalChunks)? onProgress,
   bool updateWatermark = true,
+  AiResolvedModel? reconcileModel,
   DateTime? now,
 }) async {
   final time = now ?? DateTime.now();
@@ -169,7 +196,13 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
   if (model == null) {
     throw const AiException(AiFailureKind.notConfigured);
   }
-  final reconcileModel = service.resolve(AiTaskKind.chat) ?? model;
+  final chatCandidate = service.resolve(AiTaskKind.chat);
+  final resolvedReconcileModel =
+      reconcileModel ??
+      (chatCandidate != null &&
+              chatCandidate.provider.host == model.provider.host
+          ? chatCandidate
+          : model);
   final kit = AiPromptKit.resolve(
     prefs: prefs,
     appLocale: locale,
@@ -234,12 +267,12 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
       onProgress?.call(i + 1, chunks.length);
       final chunk = chunks[i];
 
-      // 查本地相关旧记忆（最多 30 条），供模型直接标 relation_to_existing。
-      final existingRows = await database.getAllAiMemories(
-        statuses: <String>[
-          AiMemoryStatus.active.wire,
-          AiMemoryStatus.pending.wire,
-        ],
+      // 查本地相关旧记忆（最多 30 条），先按当前隐私排除项复核来源可用性，
+      // 防止已转私密或被排除日记产生的 pending / active 记忆被送进抽取或裁决请求。
+      final existingRows = await _loadEligibleMemoriesForConsolidationPrompt(
+        database: database,
+        prefs: prefs,
+        now: time,
       );
       final relevantOld = existingRows.take(30).toList(growable: false);
       final oldByRef = <String, AiMemoryRow>{
@@ -350,7 +383,7 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
         }
         try {
           final recComp = await service.complete(
-            reconcileModel,
+            resolvedReconcileModel,
             AiRequest(
               model: '',
               system: kit.system(),
@@ -541,6 +574,8 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
                 sources: sources,
                 observedAt: latestObs,
                 confidence: decision.updatedConfidence,
+                actorKind: AiMemoryActorKind.consolidation.wire,
+                actorId: runId,
                 now: time,
               );
               updated += 1;
@@ -582,34 +617,70 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
               final status = item.injectionSuspected
                   ? AiMemoryStatus.pending
                   : (decision.initialStatus ?? AiMemoryStatus.pending);
-              final newId = await database.supersedeAiMemory(
-                oldMemoryId: oldId,
-                kind: item.kind.wire,
-                entityId: entityId,
-                content: item.content,
-                attrsJson: attrs.isEmpty ? '{}' : jsonEncode(attrs.toJson()),
-                origin: origin.wire,
-                confidence: item.confidence,
-                status: status.wire,
-                validFrom: item.validFrom ?? latestObs,
-                validTo: item.validTo,
-                observedAt: latestObs,
-                sensitive: item.sensitive,
-                sources: sources,
-                actorKind: AiMemoryActorKind.consolidation.wire,
-                actorId: runId,
-                now: time,
-              );
-              superseded += 1;
-              reportItems.add(
-                AiMemoryRunReportItem(
-                  bucket: 'superseded',
-                  memoryId: newId,
-                  content: item.content,
-                  replacedContent: old?.content,
+              // 未开启自动确认（或疑似注入）时，新候选先以待确认提议入库并记录冲突目标，
+              // 绝不提前把旧记忆置为 superseded；用户批准后再由待确认页原子替换旧记忆。
+              if (status == AiMemoryStatus.pending) {
+                final pendingAttrs = attrs.copyWith(conflictMemoryId: oldId);
+                final newId = await database.createAiMemory(
                   kind: item.kind.wire,
-                ),
-              );
+                  entityId: entityId,
+                  content: item.content,
+                  attrsJson: pendingAttrs.isEmpty
+                      ? '{}'
+                      : jsonEncode(pendingAttrs.toJson()),
+                  origin: origin.wire,
+                  confidence: item.confidence,
+                  status: AiMemoryStatus.pending.wire,
+                  validFrom: item.validFrom ?? latestObs,
+                  validTo: item.validTo,
+                  observedAt: latestObs,
+                  sensitive: item.sensitive,
+                  sources: sources,
+                  actorKind: AiMemoryActorKind.consolidation.wire,
+                  actorId: runId,
+                  now: time,
+                );
+                pending += 1;
+                reportItems.add(
+                  AiMemoryRunReportItem(
+                    bucket: 'pending',
+                    memoryId: newId,
+                    content: item.content,
+                    replacedContent: old?.content,
+                    kind: item.kind.wire,
+                    reason: decision.reason,
+                  ),
+                );
+              } else {
+                final newId = await database.supersedeAiMemory(
+                  oldMemoryId: oldId,
+                  kind: item.kind.wire,
+                  entityId: entityId,
+                  content: item.content,
+                  attrsJson: attrs.isEmpty ? '{}' : jsonEncode(attrs.toJson()),
+                  origin: origin.wire,
+                  confidence: item.confidence,
+                  status: status.wire,
+                  validFrom: item.validFrom ?? latestObs,
+                  validTo: item.validTo,
+                  observedAt: latestObs,
+                  sensitive: item.sensitive,
+                  sources: sources,
+                  actorKind: AiMemoryActorKind.consolidation.wire,
+                  actorId: runId,
+                  now: time,
+                );
+                superseded += 1;
+                reportItems.add(
+                  AiMemoryRunReportItem(
+                    bucket: 'superseded',
+                    memoryId: newId,
+                    content: item.content,
+                    replacedContent: old?.content,
+                    kind: item.kind.wire,
+                  ),
+                );
+              }
             }
           case AiMemoryReconcileAction.pending:
             final newId = await database.createAiMemory(
@@ -695,12 +766,13 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
         }
       }
 
-      // 逐块推进完成水位
+      // 逐块推进完成水位（按与游标一致的递增顺序，只记录已完整处理块的最大游标）
       diariesDone += chunk.diaries.length;
       messagesDone += chunk.messages.length;
       for (final d in chunk.diaries) {
-        if (latestDiaryStamp == null || d.createdAt.isAfter(latestDiaryStamp)) {
-          latestDiaryStamp = d.createdAt;
+        final stamp = workload.diaryCursorStamps[d.diaryId] ?? d.createdAt;
+        if (latestDiaryStamp == null || stamp.isAfter(latestDiaryStamp)) {
+          latestDiaryStamp = stamp;
         }
       }
       for (final m in chunk.messages) {
@@ -710,7 +782,7 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
       }
     }
 
-    // 刷新本次新提及的实体滚动摘要（附录 A.4）
+    // 刷新本次新提及的实体滚动摘要（附录 A.4），写入前强制经过硬拦截与注入校验。
     if (!cancelToken.isCancelled && touchedEntityIds.isNotEmpty) {
       for (final eId in touchedEntityIds.take(6)) {
         if (cancelToken.isCancelled) break;
@@ -739,10 +811,23 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
             cancelToken: cancelToken,
           );
           final cleaned = res.text.trim();
-          if (cleaned.isNotEmpty) {
+          final sumSafety = inspectAiMemorySafety(
+            cleaned,
+            entityName: entity.name,
+            enforceAiGuards: true,
+          );
+          final safeSummary = sumSafety.sanitizedContent;
+          final summaryAllowed =
+              safeSummary.isNotEmpty &&
+              !sumSafety.isHardBlocked &&
+              sumSafety.formViolation == null &&
+              !sumSafety.thirdPartySensitive &&
+              !sumSafety.injectionSuspected &&
+              (!sumSafety.isSensitive || prefs.memory.sensitiveTopics);
+          if (summaryAllowed) {
             await database.updateAiMemoryEntity(
               eId,
-              summary: cleaned,
+              summary: safeSummary,
               actorKind: AiMemoryActorKind.consolidation.wire,
               actorId: runId,
               now: time,
@@ -894,10 +979,11 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
     archiveSuggested: archiveSuggested,
   );
 
+  // 仅当某类数据至少完整处理完一块时推进对应水位；未完成则留空以保留历史水位。
   await database.updateAiMemoryRun(
     runId,
-    diaryWatermarkTo: updateWatermark ? (latestDiaryStamp ?? time) : null,
-    messageWatermarkTo: updateWatermark ? (latestMsgStamp ?? time) : null,
+    diaryWatermarkTo: updateWatermark ? latestDiaryStamp : null,
+    messageWatermarkTo: updateWatermark ? latestMsgStamp : null,
     statsJson: stats.encode(),
     status: finalStatus,
   );
@@ -927,10 +1013,16 @@ Future<void> maybeRunAutoAiMemoryConsolidation(
   final service = await container.read(aiServiceProvider.future);
   final model = service.resolve(AiTaskKind.memory);
   if (model == null) return;
-  final acknowledged = store.config.acknowledgedHosts.contains(
-    model.provider.host,
-  );
+  final acknowledgedHosts = store.config.acknowledgedHosts;
+  final acknowledged = acknowledgedHosts.contains(model.provider.host);
   if (!acknowledged || prefs.privacy.confirm == AiConfirmMode.always) return;
+
+  // 后台整理时，二次裁决同样只能发往已获准的主机；若对话模型在未获准主机上则复用已获准的快速模型。
+  final chatModel = service.resolve(AiTaskKind.chat);
+  final allowedReconcileModel =
+      chatModel != null && acknowledgedHosts.contains(chatModel.provider.host)
+      ? chatModel
+      : model;
 
   final database = container.read(appDatabaseProvider);
   final workload = await inspectAiMemoryPendingWorkload(
@@ -954,6 +1046,7 @@ Future<void> maybeRunAutoAiMemoryConsolidation(
       locale: locale,
       workload: workload,
       cancelToken: HttpCancelToken(),
+      reconcileModel: allowedReconcileModel,
       now: now,
     );
   } catch (_) {
@@ -1098,19 +1191,85 @@ List<_ConsolidationChunk> _packConsolidationChunks({
   return chunks;
 }
 
-Future<Set<String>> _diaryIdsUpdatedAfter(
-  AppDatabase database,
-  DateTime watermark,
-) async {
-  final rows =
-      await (database.selectOnly(database.diaries)
-            ..addColumns(<Expression<Object>>[database.diaries.diaryId])
-            ..where(database.diaries.updatedAt.isBiggerThanValue(watermark)))
-          .get();
-  return <String>{
-    for (final r in rows)
-      if (r.read(database.diaries.diaryId) case final id?) id,
+/// 过滤送入整理提示词（抽取 / 裁决）的已有记忆：按当前隐私排除设置核对来源日记，
+/// 防止已转私密或加入排除项的日记所产生的 active / pending 记忆被发送给模型。
+Future<List<AiMemoryRow>> _loadEligibleMemoriesForConsolidationPrompt({
+  required AppDatabase database,
+  required AiPreferences prefs,
+  required DateTime now,
+}) async {
+  final rows = await database.getAllAiMemories(
+    statuses: <String>[AiMemoryStatus.active.wire, AiMemoryStatus.pending.wire],
+  );
+  if (rows.isEmpty) return const <AiMemoryRow>[];
+  final sourcesMap = await database.getAiMemorySourcesMap(
+    rows.map((r) => r.memoryId),
+  );
+  final diaryIds = <String>{
+    for (final list in sourcesMap.values)
+      for (final s in list)
+        if (s.sourceKind == AiMemorySourceKind.diary.wire) s.sourceId,
   };
+  final availableDiaryIds = diaryIds.isEmpty
+      ? const <String>{}
+      : await database.filterAvailableAiDiaryIds(
+          diaryIds,
+          excludedNotebookIds: prefs.privacy.excludedNotebookIds,
+          excludedTagNames: prefs.privacy.excludedTagNames,
+          now: now,
+        );
+  return <AiMemoryRow>[
+    for (final row in rows)
+      if (_sourcesAllowedByPrivacy(
+        sourcesMap[row.memoryId] ?? const <AiMemorySourceRow>[],
+        availableDiaryIds,
+      ))
+        row,
+  ];
+}
+
+bool _sourcesAllowedByPrivacy(
+  List<AiMemorySourceRow> sources,
+  Set<String> availableDiaryIds,
+) {
+  final hasDiary = sources.any(
+    (s) => s.sourceKind == AiMemorySourceKind.diary.wire,
+  );
+  final hasOther = sources.any(
+    (s) => s.sourceKind != AiMemorySourceKind.diary.wire,
+  );
+  final hasAvailDiary = sources.any(
+    (s) =>
+        s.sourceKind == AiMemorySourceKind.diary.wire &&
+        availableDiaryIds.contains(s.sourceId),
+  );
+  return !hasDiary || hasOther || hasAvailDiary;
+}
+
+Future<Map<String, DateTime>> _diaryUpdatedAtMap(
+  AppDatabase database,
+  Iterable<String> diaryIds,
+) async {
+  final ids = diaryIds.toSet().toList(growable: false);
+  if (ids.isEmpty) return const <String, DateTime>{};
+  final result = <String, DateTime>{};
+  for (var i = 0; i < ids.length; i += 400) {
+    final chunk = ids.sublist(i, math.min(i + 400, ids.length));
+    final rows =
+        await (database.selectOnly(database.diaries)
+              ..addColumns(<Expression<Object>>[
+                database.diaries.diaryId,
+                database.diaries.updatedAt,
+              ])
+              ..where(database.diaries.diaryId.isIn(chunk)))
+            .get();
+    for (final r in rows) {
+      final id = r.read(database.diaries.diaryId);
+      final ts = r.read(database.diaries.updatedAt);
+      if (id != null && ts != null) result[id] = ts;
+    }
+  }
+  return result;
 }
 
 String _ymd(DateTime dt) =>

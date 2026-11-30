@@ -32,7 +32,7 @@
 ## 单向横向拖动
 
 - 必须：嵌在首页翻页 PageView 里、只要一个方向的横向拖动经 `DirectionalHorizontalDragGestureRecognizer`，另一方向留给外层；禁止用 `onHorizontalDrag*` 把两个方向都接下。
-- 必须：日记列表的卡片左滑（`DiarySwipeActionItem`）没有行首动作时开 `releaseStartDrags`，右滑留给日记本卡组。
+- 必须：日记列表的卡片左滑（`DiarySwipeActionItem`）没有行首动作时开 `releaseStartDrags`，右滑留给日记本卡组；待办列表行同时开 `releaseStartDrags` 与 `releaseEndDrags`，设为无操作的方向留给首页 `PageView` 切页（两侧均无操作时不挂侧滑包装）。
 
 ## 提示条避让底部栏
 

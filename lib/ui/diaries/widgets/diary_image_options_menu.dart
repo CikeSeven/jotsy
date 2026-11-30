@@ -12,21 +12,24 @@ import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_image_embed_actions.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_image_source.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/widgets/image_viewer_page.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
 /// 点按正文图片弹出的菜单：查看、显示为小图 / 恢复正常显示（长图提供“完整显示”
-/// 与“折叠显示”和“显示为小图”之间的三态切换）、调整大小、复制、保存到相册、
-/// 删除。
+/// 与“折叠显示”和“显示为小图”之间的三态切换）、调整大小、设为封面 / 取消封面、
+/// 复制、保存到相册、AI 描述图片、删除。
 ///
 /// 取代上游 `ImageOptionsMenu`：上游的“缩放”打开它自带的 PhotoView 页面，
 /// 长图在那里只是一条细线，也绕开了看图页的统一入口；这里的“查看”经
 /// [openImageViewer] 打开（长图按屏宽竖向滚动）。小图与长图完整展示切换均为
 /// 一次事务一步撤销（[DiaryImageEmbedActions.setThumbnail] /
 /// [DiaryImageEmbedActions.setLongImageFull]），小图时不提供调整大小，完整
-/// 展示的长图只调宽度。复制沿用上游的编辑器内粘贴约定，保存与看图页同一条
-/// 链路，提示经 [HomeHintVisibilityScope.showTrackedSnackBar]。
+/// 展示的长图只调宽度。设为封面仅在日记编辑页挂接了
+/// [DiaryEditorController.imageCoverActions] 且图片来源为本地文件时出现；
+/// 复制沿用上游的编辑器内粘贴约定，保存与看图页同一条链路，提示经
+/// [HomeHintVisibilityScope.showTrackedSnackBar]。
 ///
 /// [readOnly]（发布页预览等只读正文）时只有查看、复制、保存。图片位置在
 /// 点按时从 [node] 取得，菜单期间正文不会被改动。
@@ -43,6 +46,10 @@ Future<void> showDiaryImageOptions(
   final style = diaryImageStyleOf(node);
   final thumbnail = diaryImageIsThumbnail(node);
   final folded = diaryImageFoldsLongImage(node, foldLongImages: foldLongImages);
+  final coverActions = !readOnly && _canSetAsCover(source)
+      ? controller.imageCoverActions
+      : null;
+  final isCover = coverActions?.isCover(source) ?? false;
   final picked = await showAppDialog<_ImageMenuResult>(
     context: context,
     builder: (BuildContext dialogContext) => _DiaryImageOptionsDialog(
@@ -50,6 +57,8 @@ Future<void> showDiaryImageOptions(
       readOnly: readOnly,
       thumbnail: thumbnail,
       folded: folded,
+      canSetCover: coverActions != null,
+      isCover: isCover,
       describe: !readOnly && controller.aiImageDescriber != null,
     ),
   );
@@ -94,6 +103,10 @@ Future<void> showDiaryImageOptions(
         widthOnly: picked.isLong && !folded,
         onPreview: onResizePreview,
       );
+    case _ImageAction.setCover:
+      await controller.imageCoverActions?.onSetCover(source);
+    case _ImageAction.clearCover:
+      controller.imageCoverActions?.onClearCover();
     case _ImageAction.copy:
       await DiaryImageEmbedActions.copy(
         controller,
@@ -227,12 +240,26 @@ Future<void> _showResizer(
   }
 }
 
+/// 只有本机文件路径可以经 `DiaryCoverStorageService` 入库设为封面；应用内置
+/// 资源（`asset:`）、网络图片与内嵌 `data:` URI 不能拷贝为封面，菜单不显示该项。
+bool _canSetAsCover(String source) {
+  final trimmed = source.trim();
+  if (trimmed.isEmpty ||
+      trimmed.startsWith(diaryAssetImageScheme) ||
+      trimmed.startsWith('data:')) {
+    return false;
+  }
+  return isLocalImageSource(trimmed);
+}
+
 enum _ImageAction {
   view,
   longFull,
   longFold,
   thumbnail,
   resize,
+  setCover,
+  clearCover,
   copy,
   save,
   describe,
@@ -247,6 +274,8 @@ class _DiaryImageOptionsDialog extends StatefulWidget {
     required this.readOnly,
     required this.thumbnail,
     required this.folded,
+    required this.canSetCover,
+    required this.isCover,
     required this.describe,
   });
 
@@ -259,6 +288,12 @@ class _DiaryImageOptionsDialog extends StatefulWidget {
 
   /// 长图当前（非小图时）是否处于折叠态。
   final bool folded;
+
+  /// 是否显示“设为封面 / 取消封面”（日记编辑页且为本地图片）。
+  final bool canSetCover;
+
+  /// 这张图片是否已是当前日记封面。
+  final bool isCover;
 
   /// 显示“AI 描述图片”（图片理解可用的编辑页）。
   final bool describe;
@@ -359,6 +394,14 @@ class _DiaryImageOptionsDialogState extends State<_DiaryImageOptionsDialog> {
             _ImageAction.resize,
             FontAwesomeIcons.upRightAndDownLeftFromCenter,
             l10n.diaryImageMenuResize,
+          ),
+        if (widget.canSetCover)
+          item(
+            widget.isCover ? _ImageAction.clearCover : _ImageAction.setCover,
+            widget.isCover ? FontAwesomeIcons.xmark : FontAwesomeIcons.panorama,
+            widget.isCover
+                ? l10n.diaryImageMenuClearCover
+                : l10n.diaryImageMenuSetCover,
           ),
         item(_ImageAction.copy, FontAwesomeIcons.copy, l10n.diaryImageMenuCopy),
         item(

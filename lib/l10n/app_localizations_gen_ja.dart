@@ -14796,6 +14796,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get todoSettingsSwipeLeft => '左スワイプ';
 
   @override
+  String get todoSettingsSwipeRight => '右スワイプ';
+
+  @override
+  String get todoSwipeActionComplete => '完了 / 未完了';
+
+  @override
+  String get todoSwipeActionMoveToList => 'リストに移動';
+
+  @override
+  String get todoSwipeActionPriority => '優先度を変更';
+
+  @override
+  String get todoSwipeActionNone => 'なし';
+
+  @override
   String get todoStreakTitle => '継続記録';
 
   @override

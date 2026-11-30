@@ -26126,6 +26126,36 @@ abstract class AppLocalizations {
   /// **'Swipe left'**
   String get todoSettingsSwipeLeft;
 
+  /// Settings row: what swiping a to-do right does (mirrored in right-to-left layouts).
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get todoSettingsSwipeRight;
+
+  /// Swipe action option: complete or reopen the to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete / reopen'**
+  String get todoSwipeActionComplete;
+
+  /// Swipe action option: move the to-do to another list.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to list'**
+  String get todoSwipeActionMoveToList;
+
+  /// Swipe action option: change the priority of the to-do.
+  ///
+  /// In en, this message translates to:
+  /// **'Change priority'**
+  String get todoSwipeActionPriority;
+
+  /// Swipe action option: disable swiping in this direction.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get todoSwipeActionNone;
+
   /// Title of the card in a repeating to-do's details showing past completions.
   ///
   /// In en, this message translates to:

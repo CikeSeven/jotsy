@@ -17247,6 +17247,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get todoSettingsSwipeLeft => 'Свайп влево';
 
   @override
+  String get todoSettingsSwipeRight => 'Свайп вправо';
+
+  @override
+  String get todoSwipeActionComplete => 'Выполнить / вернуть';
+
+  @override
+  String get todoSwipeActionMoveToList => 'Переместить в список';
+
+  @override
+  String get todoSwipeActionPriority => 'Изменить приоритет';
+
+  @override
+  String get todoSwipeActionNone => 'Нет действия';
+
+  @override
   String get todoStreakTitle => 'История выполнения';
 
   @override

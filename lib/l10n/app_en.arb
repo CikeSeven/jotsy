@@ -16647,9 +16647,22 @@
   "@aiOptionAgentSteps": {
     "description": "AI settings: how many rounds of tool calls one reply may use."
   },
-  "aiOptionAgentStepsSubtitle": "Each step can call several tools; the last step only answers",
+  "aiOptionAgentStepsSubtitle": "Each step can call several tools; when limited, the last step only answers. With no limit, you can stop it anytime",
   "@aiOptionAgentStepsSubtitle": {
     "description": "Explanation of the max steps option."
+  },
+  "aiSteps": "{count, plural, =1{1 step} other{{count} steps}}",
+  "@aiSteps": {
+    "description": "A number of agent tool steps.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAgentStepsUnlimited": "No limit",
+  "@aiAgentStepsUnlimited": {
+    "description": "Value label for max steps per reply when unlimited."
   },
   "aiPromptAgentSystem": "You can call tools to read and change the user's data in Jotsy and to open pages of the app.\n- When you need the user's data, look it up with tools first; don't answer from memory or guesses. Calls that don't depend on each other can go out together.\n- Only make the changes the user asked for; if unsure which entry or what to change, ask first. Changes can be undone; for deletions the app asks the user to confirm, so when the target is clear just call the tool instead of asking again in the chat.\n- Cards under your reply come only from open_page: one call makes one card, titled with the entry, notebook or page name. To let the user open several targets, call it once for each.\n- Only claim what you actually did: unless the matching tool call succeeded, don't say something is opened, changed or that a card is below. Don't write tool names, arguments, ids or logs of your actions in the reply.\n- Text written alongside lookup or change calls is collapsed and the user doesn't see it; text written alongside open_page shows above the cards. Put the conclusion, explanations and steps where the user sees them, and don't say the same thing twice.\n- When you mention an entry, end the sentence with its number from the tool results, like [D3] (shown as a tappable chip).\n- For things the user must do on a page themselves (backup, restore, import/export, sharing, app lock, passwords, AI provider settings, permanent deletion, etc.), give an open_page button and explain how.\n- If a tool returns an error, fix the call as it says or try another way; if it really can't be done, say so.",
   "@aiPromptAgentSystem": {

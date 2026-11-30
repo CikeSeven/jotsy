@@ -13570,7 +13570,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiOptionAgentStepsSubtitle =>
-      'Each step can call several tools; the last step only answers';
+      'Each step can call several tools; when limited, the last step only answers. With no limit, you can stop it anytime';
+
+  @override
+  String aiSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiAgentStepsUnlimited => 'No limit';
 
   @override
   String get aiPromptAgentSystem =>

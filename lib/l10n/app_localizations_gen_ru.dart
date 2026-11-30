@@ -14017,7 +14017,23 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiOptionAgentStepsSubtitle =>
-      'За шаг можно вызвать несколько инструментов; последний шаг — только ответ';
+      'За шаг можно вызвать несколько инструментов; при лимите последний шаг — только ответ, без лимита можно остановить в любой момент';
+
+  @override
+  String aiSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count шага',
+      many: '$count шагов',
+      few: '$count шага',
+      one: '$count шаг',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiAgentStepsUnlimited => 'Без лимита';
 
   @override
   String get aiPromptAgentSystem =>

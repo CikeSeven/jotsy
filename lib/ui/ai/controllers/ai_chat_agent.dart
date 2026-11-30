@@ -231,7 +231,7 @@ extension _AiChatAgent on AiChatController {
         service: service,
         model: model,
         host: turn,
-        maxSteps: prefs.agent.maxSteps,
+        maxSteps: prefs.agent.stepLimit,
       ).run(request, token);
       await turn.complete(result);
       if (current()) _autoOpen = turn.autoOpen;

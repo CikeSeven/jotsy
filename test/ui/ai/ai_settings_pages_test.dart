@@ -8,6 +8,7 @@ import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/backup_settings.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/ai/models/ai_agent_options.dart';
 import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/models/ai_preferences.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_actions_page.dart';
@@ -95,6 +96,55 @@ void main() {
     );
     await tapCentered(tester, autoReply);
     expect(prefsOf(h).autoReply, isTrue);
+    await h.unmount();
+  });
+
+  testWidgets('agent max-steps slider defaults to 50 and supports unlimited', (
+    tester,
+  ) async {
+    final h = await DiaryDraftsHarness.create(tester);
+    await h.pump(const AiSettingsPage());
+    final l10n = h.l10n;
+
+    final tile = find.ancestor(
+      of: find.text(l10n.aiOptionAgentSteps),
+      matching: find.byType(SettingsSliderTile),
+    );
+    final slider = find.descendant(of: tile, matching: find.byType(Slider));
+    await tester.runAsync(
+      () => Scrollable.ensureVisible(tester.element(slider), alignment: 0.5),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).onChanged, isNotNull);
+    expect(
+      find.descendant(of: tile, matching: find.text(l10n.aiSteps(50))),
+      findsOneWidget,
+    );
+    expect(prefsOf(h).agent.maxSteps, 50);
+
+    // 拖动到最右为不设上限：拖动中只预览、松手才写入。
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    await gesture.moveBy(const Offset(2000, 0));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: tile,
+        matching: find.text(l10n.aiAgentStepsUnlimited),
+      ),
+      findsOneWidget,
+    );
+    expect(prefsOf(h).agent.maxSteps, AiAgentOptions.defaultMaxSteps);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(prefsOf(h).agent.maxSteps, AiAgentOptions.unlimitedMaxSteps);
+    expect(prefsOf(h).agent.isUnlimitedSteps, isTrue);
+    expect(prefsOf(h).agent.stepLimit, isNull);
+
+    // 拖回最左为 10 步。
+    await tester.drag(slider, const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+    expect(prefsOf(h).agent.maxSteps, 10);
     await h.unmount();
   });
 

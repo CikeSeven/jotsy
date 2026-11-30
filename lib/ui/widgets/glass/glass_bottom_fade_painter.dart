@@ -3,15 +3,18 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
-/// 玻璃自上而下逐渐变透明：玻璃露出来的上半截是完整的玻璃，下半截（
-/// [fadeFraction]）里底色与背景模糊（连同饱和度增强）按同一条曲线一起由
-/// 完整淡到没有，下缘处什么都不剩。由 `GlassSurface` 画在背景模糊图层之内、
-/// 内容之前，代替均匀的底色。
+/// 玻璃自上而下逐渐变透明：玻璃露出来的上半截（1 − [fadeFraction]）是完整的
+/// 玻璃，下半截（[fadeFraction]）里底色与背景模糊（连同饱和度增强）按同一条
+/// 曲线一起由完整淡到没有，下缘处什么都不剩；[fadeFraction] 为 1 时不保留
+/// 上半截实段，直接从最上缘开始平滑淡出。由 `GlassSurface` 画在背景模糊图层
+/// 之内、内容之前，代替均匀的底色。
 ///
-/// 只淡下半截：上半截排着顶栏的标题、状态栏图标与按钮，从顶端就开始淡的话
-/// 上面那截薄得像没有底；下半截淡出，滚上来的内容在靠近下缘处逐渐露出来，
-/// 下缘与页面连成一片。淡出段里自带底色的控件（搜索胶囊、标签）要换上更实
-/// 的底（`HomeBarResolvedStyle.topBarControlFill`），否则会跟着玻璃一起没了。
+/// 首页顶栏默认只淡下半截（[defaultFadeFraction]）：上半截排着顶栏的标题、
+/// 状态栏图标与按钮，从顶端就开始淡的话上面那截薄得像没有底；下半截淡出，
+/// 滚上来的内容在靠近下缘处逐渐露出来，下缘与页面连成一片。淡出段里自带底色
+/// 的控件（搜索胶囊、标签）要换上更实的底（`HomeBarResolvedStyle.topBarControlFill`），
+/// 否则会跟着玻璃一起没了。浮岛顶栏的状态栏渐隐带传入 `fadeFraction: 1`，
+/// 整段保持通透并从顶端平滑淡出。
 ///
 /// 曲线是两端斜率为 0 的 S 形（[strengthAt]）：上端与完整的玻璃平滑相接，
 /// 看不出从哪一行开始变淡；下端贴着 0 收尾，下缘不留一条线。
@@ -53,10 +56,15 @@ class GlassBottomFadePainter extends CustomPainter {
     required this.fade,
     required this.fill,
     required this.eraseBackdrop,
+    this.fadeFraction = defaultFadeFraction,
     this.overhang = 0,
     this.visibleOverhang,
-  }) : assert(overhang >= 0),
+  }) : assert(fadeFraction > 0 && fadeFraction <= 1),
+       assert(overhang >= 0),
        super(repaint: visibleOverhang);
+
+  /// 默认渐变占比（自下缘往上量）：首页顶栏上半截保持完整、下半截渐变。
+  static const double defaultFadeFraction = 0.5;
 
   /// 是否自上而下渐变；false 时露出来的部分是均匀的底色（打开顶栏分隔线、
   /// 高对比度时）。
@@ -69,14 +77,15 @@ class GlassBottomFadePainter extends CustomPainter {
   /// 才能为 true（见类注释）。
   final bool eraseBackdrop;
 
+  /// 渐变占玻璃露出高度的比例（自下缘往上量，范围 `(0, 1]`）；其上
+  /// `1 − fadeFraction` 为完整的 [fill]，为 `1` 时从最上缘即开始平滑淡出。
+  final double fadeFraction;
+
   /// 画布最上面往上铺出去的高度（`GlassSurface.extendAbove`）。
   final double overhang;
 
   /// 往上铺出去的部分此刻露出来多高；null 即 [overhang] 全部露出。
   final ValueListenable<double>? visibleOverhang;
-
-  /// 渐变占玻璃露出高度的比例（自下缘往上量）；其上是完整的玻璃。
-  static const double fadeFraction = 0.5;
 
   /// 透明度曲线的采样点数（含两端）。线性渐变在两个采样点之间是直线，
   /// 9 个点足够贴近 [strengthAt] 的 S 形，肉眼看不出折线。
@@ -90,25 +99,31 @@ class GlassBottomFadePainter extends CustomPainter {
 
   /// 最近用过的渐变着色器：顶栏随滚动逐帧重画，几何与颜色却很少变，
   /// 不必每帧在引擎里新建两个渐变对象。
-  static final Map<(double, double, Color), ui.Shader> _shaders =
-      <(double, double, Color), ui.Shader>{};
+  static final Map<(double, double, double, Color), ui.Shader> _shaders =
+      <(double, double, double, Color), ui.Shader>{};
 
-  /// 自 [top] 到 [bottom] 的着色器：上面 1 − [fadeFraction] 是完整的
-  /// [color]，其下按 [strengthAt] 淡到全透明。
+  /// 自 [top] 到 [bottom] 的着色器：上面 `1 − fadeFraction` 是完整的
+  /// [color]，其下按 [strengthAt] 淡到全透明；[fadeFraction] 为 1 时直接从
+  /// [top] 开始淡出。
   ///
   /// 完整的那截也画在同一个渐变里，整块只画一个矩形：分成“实色矩形 +
   /// 渐变矩形”两块时，分界落在非整像素上，两块各按覆盖率抗锯齿，叠起来
   /// 那一行不满，透出底下的头图，看得见一条细线。
-  static ui.Shader _fadeShader(double top, double bottom, Color color) {
-    final key = (top, bottom, color);
+  static ui.Shader _fadeShader(
+    double top,
+    double bottom,
+    Color color,
+    double fadeFraction,
+  ) {
+    final key = (top, bottom, fadeFraction, color);
     final cached = _shaders.remove(key);
     if (cached != null) {
       _shaders[key] = cached;
       return cached;
     }
-    const solid = 1 - fadeFraction;
-    final colors = <Color>[color];
-    final stops = <double>[0];
+    final solid = 1 - fadeFraction;
+    final colors = <Color>[if (solid > 0) color];
+    final stops = <double>[if (solid > 0) 0];
     for (var i = 0; i < _sampleCount; i++) {
       final fraction = i / (_sampleCount - 1);
       stops.add(solid + fadeFraction * fraction);
@@ -121,7 +136,7 @@ class GlassBottomFadePainter extends CustomPainter {
       stops,
     );
     _shaders[key] = shader;
-    if (_shaders.length > 8) {
+    if (_shaders.length > 16) {
       _shaders.remove(_shaders.keys.first);
     }
     return shader;
@@ -153,20 +168,25 @@ class GlassBottomFadePainter extends CustomPainter {
       );
       return;
     }
-    // 上半截完整的底色，下半截渐变；一个矩形画完（见 [_fadeShader]）。
+    // 实段（如有）与渐变段一次画完（见 [_fadeShader]）。
     final rect = Rect.fromLTRB(0, top, size.width, size.height);
     if (eraseBackdrop) {
       canvas.drawRect(
         rect,
         Paint()
           ..blendMode = BlendMode.dstIn
-          // dstIn 只看源的透明度，颜色取什么都一样；上半截不透明，不擦。
-          ..shader = _fadeShader(top, size.height, const Color(0xFF000000)),
+          // dstIn 只看源的透明度，颜色取什么都一样；实段不透明，不擦。
+          ..shader = _fadeShader(
+            top,
+            size.height,
+            const Color(0xFF000000),
+            fadeFraction,
+          ),
       );
     }
     canvas.drawRect(
       rect,
-      Paint()..shader = _fadeShader(top, size.height, fill),
+      Paint()..shader = _fadeShader(top, size.height, fill, fadeFraction),
     );
   }
 
@@ -175,6 +195,7 @@ class GlassBottomFadePainter extends CustomPainter {
       oldDelegate.fade != fade ||
       oldDelegate.fill != fill ||
       oldDelegate.eraseBackdrop != eraseBackdrop ||
+      oldDelegate.fadeFraction != fadeFraction ||
       oldDelegate.overhang != overhang ||
       oldDelegate.visibleOverhang != visibleOverhang;
 }

@@ -279,6 +279,12 @@ void main() {
         );
         expect(stripGlass.blur, isFalse);
         expect(stripGlass.fadeToBottom, isTrue);
+        expect(stripGlass.fadeFraction, 1);
+        expect(stripGlass.fill.a, closeTo(glassStyle.tintOpacity, 1e-6));
+        expect(
+          tester.getRect(find.byType(FloatingTopBarStatusStrip)).height,
+          24 + FloatingTopBarStatusStrip.fadeExtent,
+        );
 
         final topBarIslands = tester
             .widgetList<AppGlassSurface>(
@@ -396,6 +402,7 @@ void main() {
       ),
     );
     expect(stripGlass.fadeToBottom, isFalse);
+    expect(stripGlass.fill.a, 1);
     expect(tester.getRect(find.byType(FloatingTopBarStatusStrip)).height, 24);
     await h.unmount();
   });

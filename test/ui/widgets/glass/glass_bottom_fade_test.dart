@@ -39,6 +39,7 @@ Rect _glassRect(WidgetTester tester) => tester.getRect(_below(BackdropFilter));
 Future<void> _pumpSurface(
   WidgetTester tester, {
   bool? fade,
+  double fadeFraction = GlassBottomFadePainter.defaultFadeFraction,
   double above = 0,
   bool blur = true,
   bool grouped = false,
@@ -56,6 +57,7 @@ Future<void> _pumpSurface(
           blurSigma: 8,
           progress: progress,
           fadeToBottom: fade,
+          fadeFraction: fadeFraction,
           extendAbove: above,
           grouped: grouped,
           backdropKey: backdropKey,
@@ -94,6 +96,8 @@ class _Stripes extends CustomPainter {
 Future<ByteData> _render(
   WidgetTester tester, {
   required Color fill,
+  double fadeFraction = GlassBottomFadePainter.defaultFadeFraction,
+  bool blur = true,
   double top = 0,
   double above = 0,
   ValueListenable<double>? visible,
@@ -117,8 +121,10 @@ Future<ByteData> _render(
               right: 0,
               child: GlassSurface(
                 fill: fill,
+                blur: blur,
                 blurSigma: 8,
                 fadeToBottom: true,
+                fadeFraction: fadeFraction,
                 extendAbove: above,
                 extendAboveVisible: visible,
                 child: SizedBox(height: _height, child: child),
@@ -199,8 +205,17 @@ void main() {
       expect(painter.fade, isTrue);
       expect(painter.fill, _fill);
       expect(painter.eraseBackdrop, isTrue);
+      expect(painter.fadeFraction, GlassBottomFadePainter.defaultFadeFraction);
       // 渐变在表面之内，玻璃与表面一样大。
       expect(_glassRect(tester), tester.getRect(find.byType(GlassSurface)));
+    });
+
+    testWidgets('custom fadeFraction is passed to the fade painter', (
+      tester,
+    ) async {
+      await _pumpSurface(tester, fade: true, fadeFraction: 1);
+      final painter = _painter(tester)!;
+      expect(painter.fadeFraction, 1);
     });
 
     testWidgets('extendAbove lays the glass behind what sits above', (
@@ -378,6 +393,34 @@ void main() {
       expect(_redness(data, 99), closeTo(0, 3));
       expect(_redness(data, 130), 0);
     });
+
+    testWidgets(
+      'fadeFraction 1 fades from the very top without a solid upper half',
+      (tester) async {
+        // 半透明底色且不模糊（模拟浮岛状态栏渐隐带）：最顶端保持半透明且
+        // 从上半段即持续淡出，到下缘完全透明。
+        final data = await _render(
+          tester,
+          fill: const Color(0xBFFF0000),
+          fadeFraction: 1,
+          blur: false,
+        );
+        final topRed = _redness(data, 2);
+        // 顶部是 75% 半透明，不是 100% 不透明实色（255）。
+        expect(topRed, greaterThan(150));
+        expect(topRed, lessThan(220));
+        // 顶部也保留下方条纹对比度（未被不透明实色或模糊完全盖死）。
+        expect(_stripeContrast(data, 2), greaterThan(40));
+        // 上半段已在持续衰减，没有等值的实色平台。
+        final quarter = _redness(data, 25);
+        final mid = _redness(data, 50);
+        final threeQuarters = _redness(data, 75);
+        expect(quarter, lessThan(topRed - 10));
+        expect(mid, lessThan(quarter - 30));
+        expect(threeQuarters, lessThan(mid - 30));
+        expect(_redness(data, 99), closeTo(0, 3));
+      },
+    );
 
     testWidgets('no seam where the full tint meets the fade', (tester) async {
       // 上缘错开半个像素，完整段与渐变段的分界（50.5）也不在整像素上：

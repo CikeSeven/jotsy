@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/expressive_motion.dart';
@@ -254,18 +256,21 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
     );
   }
 
-  /// 此刻被状态栏与浮岛盖住的部分的下缘（全局纵坐标）：浮岛显示时到岛那
-  /// 一行的下缘。画了渐隐带时岛收起后那一行仍被渐隐带罩着，照样算遮挡；
-  /// 没有渐隐带时收起途中按显隐进度缩短，完全收起时只剩状态栏。
+  /// 此刻被状态栏与浮岛（或渐隐带）盖住的部分的下缘（全局纵坐标）：浮岛
+  /// 显示时到岛那一行的下缘；画了渐隐带时岛收起后至少保留到渐隐带下缘
+  /// （[FloatingTopBarStatusStrip.fadeExtent]）；没有渐隐带时收起途中按
+  /// 显隐进度缩短，完全收起时只剩状态栏。
   double _coveredBottom() {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached) {
       return 0;
     }
-    final reveal = _bandFades ? 1.0 : _reveal.value.clamp(0.0, 1.0);
-    return box.localToGlobal(Offset.zero).dy +
-        _statusBar +
-        FloatingTopBar.extent * reveal;
+    final reveal = _reveal.value.clamp(0.0, 1.0);
+    final belowStatusBar = math.max(
+      FloatingTopBar.extent * reveal,
+      _bandFades ? FloatingTopBarStatusStrip.fadeExtent : 0.0,
+    );
+    return box.localToGlobal(Offset.zero).dy + _statusBar + belowStatusBar;
   }
 
   /// 最近一次构建时的状态栏高度与是否画了渐隐带（[_coveredBottom] 在构建

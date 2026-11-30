@@ -143,9 +143,8 @@ abstract final class ExpressiveMotion {
   static const containerClose = Duration(milliseconds: 400);
   static const containerSpring = _CriticallyDampedSpringCurve(9);
 
-  /// 新建日记的收回（`MorphPageRoute` 落进草稿箱角标、新建按钮或列表里的
-  /// 新卡片）：
-  /// - [morphLand]：整页收向落点的时长；
+  /// 新建日记的收回（`MorphPageRoute` 落进列表里的新卡片）：
+  /// - [morphLand]：整页收向新卡片的时长；
   /// - [morphLandCurve]：欠阻尼弹簧从静止起步、第一次到达终点的那一段
   ///   （归一化到时长里）。与 [containerSpring] 一样一按就走、平滑加速，但
   ///   不在终点前减速到零，而是带着约平均速度四成的余速“落”进目标——余下
@@ -157,11 +156,29 @@ abstract final class ExpressiveMotion {
   static final SpringDescription morphLandBounce =
       SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 0.55);
 
-  /// 让 [morphLandBounce] 从静止的 1 出发、最多被压小 [squash]（0–1）所需的
-  /// 初速度（每秒，负值）。欠阻尼振子从平衡位置以速度 v 出发，第一次峰值
-  /// 为 `v / ω · e^(−ζ/√(1−ζ²) · atan(√(1−ζ²)/ζ))`，反解出 v。
-  static double morphLandKick(double squash) {
-    final spring = morphLandBounce;
+  /// 新建日记收回到小控件（草稿箱角标、新建按钮，见 `MorphAnchor`）：
+  /// - [morphLandAnchor]：比收向卡片短；
+  /// - [morphLandAnchorCurve]：同一族曲线、阻尼更小：到终点时仍有平均速度
+  ///   约八成的余速（收向卡片只剩四成）。
+  /// - [morphLandAnchorBounce]：控件接住整页的回弹，比 [morphLandBounce]
+  ///   更硬、更弹。
+  ///
+  /// 为什么与收向卡片分开：落点只有几十像素时，阻尼 0.65 的曲线后半程一路
+  /// 减速，最后两成进度（容器已经只比控件大一两倍）要走 110ms 左右，看起来
+  /// 是一小块颜色慢慢挪进按钮；换成这一组后只要约 65ms，带着速度“啪”地
+  /// 落进控件，由控件压一下、弹回来接住。卡片落点大、还要与列表让位同步，
+  /// 照旧平稳落下。
+  static const morphLandAnchor = Duration(milliseconds: 320);
+  static const morphLandAnchorCurve = _SpringArrivalCurve(0.45);
+  static final SpringDescription morphLandAnchorBounce =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 900, ratio: 0.5);
+
+  /// 让回弹弹簧 [spring]（默认 [morphLandBounce]）从静止的 1 出发、最多被
+  /// 压小 [squash]（0–1）所需的初速度（每秒，负值）。欠阻尼振子从平衡位置
+  /// 以速度 v 出发，第一次峰值为
+  /// `v / ω · e^(−ζ/√(1−ζ²) · atan(√(1−ζ²)/ζ))`，反解出 v。
+  static double morphLandKick(double squash, {SpringDescription? spring}) {
+    spring ??= morphLandBounce;
     final omega = math.sqrt(spring.stiffness / spring.mass);
     final zeta =
         spring.damping / (2 * math.sqrt(spring.stiffness * spring.mass));

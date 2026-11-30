@@ -14,7 +14,7 @@ import 'morph_landing.dart';
 ///
 /// 落定（[MorphLandingPhase.landed] 且落在自己身上）时控件接住整页的余速
 /// 回弹一下：先被压小 [landingSquash]、越过原尺寸一点再落稳
-/// （[ExpressiveMotion.morphLandBounce]）。缩放施加在 [child] 上，量位置
+/// （[ExpressiveMotion.morphLandAnchorBounce]）。缩放施加在 [child] 上，量位置
 /// 不受它影响。
 class MorphAnchor extends StatefulWidget {
   const MorphAnchor({
@@ -159,8 +159,11 @@ class _MorphAnchorState extends State<MorphAnchor>
       context,
       _scale,
       1,
-      spring: ExpressiveMotion.morphLandBounce,
-      kick: ExpressiveMotion.morphLandKick(widget.landingSquash),
+      spring: ExpressiveMotion.morphLandAnchorBounce,
+      kick: ExpressiveMotion.morphLandKick(
+        widget.landingSquash,
+        spring: ExpressiveMotion.morphLandAnchorBounce,
+      ),
       tolerance: const Tolerance(distance: 1e-3, velocity: 1e-2),
     );
   }

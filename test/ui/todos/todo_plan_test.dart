@@ -158,24 +158,34 @@ void main() {
   testWidgets('the planned view shows a week strip with counts', (
     tester,
   ) async {
+    // 固定在周一（最左格）：翻回本周后若未等滑入动画落稳，周一会被
+    // ClipRect 裁出左边界而无法点中；同时避免日期与页面计数碰巧同号。
+    final monday = DateTime(2026, 11, 30);
     await pumpTodosPage(
       tester,
+      now: () => DateTime(2026, 11, 30, 9),
       todoSettings: const TodoSettings(defaultViewKey: 'planned'),
       seed: (db) async {
-        await db.createTodo(TodoInput(title: '一', dueDate: todoToday));
-        await db.createTodo(TodoInput(title: '二', dueDate: todoToday));
+        await db.createTodo(TodoInput(title: '一', dueDate: monday));
+        await db.createTodo(TodoInput(title: '二', dueDate: monday));
       },
     );
     final strip = tester.widget<TodoWeekStrip>(find.byType(TodoWeekStrip));
-    expect(strip.counts[formatAnniversaryDate(todoToday)], 2);
+    expect(strip.counts[formatAnniversaryDate(monday)], 2);
     final l10n = todoL10n(tester);
-    // 翻到下一周再翻回来。
+    Finder stripDay(int day) => find.descendant(
+      of: find.byType(TodoWeekStrip),
+      matching: find.text('$day'),
+    );
+    // 翻到下一周再翻回来（等 AnimatedSwitcher 过渡落稳，不能只推一帧）。
     await tester.tap(find.byTooltip(l10n.todoWeekNext));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(stripDay(7), findsOneWidget);
+    expect(stripDay(monday.day), findsNothing);
     await tester.tap(find.byTooltip(l10n.todoWeekPrev));
-    await tester.pump(const Duration(milliseconds: 400));
-    // 点今天：在今天新建。
-    await tester.tap(find.text('${todoToday.day}').first);
+    await tester.pumpAndSettle();
+    // 点今天（周一最左格）：在今天新建。
+    await tester.tap(stripDay(monday.day));
     await settleTodos(tester);
     expect(find.text(l10n.todoNew), findsOneWidget);
     await unmountTodos(tester);

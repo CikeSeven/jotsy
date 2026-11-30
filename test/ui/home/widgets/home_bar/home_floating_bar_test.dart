@@ -32,12 +32,18 @@ HomeBarResolvedStyle _style({
   highContrast: highContrast,
 );
 
-Widget _button(HomeBarResolvedStyle style, {VoidCallback? onPressed}) =>
-    HomeInlineCreateButton(
-      style: style,
-      label: 'New',
-      onPressed: onPressed ?? () {},
-    );
+Widget _button(
+  HomeBarResolvedStyle style, {
+  VoidCallback? onPressed,
+  VoidCallback? onLongPress,
+  String? longPressHint,
+}) => HomeInlineCreateButton(
+  style: style,
+  label: 'New',
+  onPressed: onPressed ?? () {},
+  onLongPress: onLongPress,
+  longPressHint: longPressHint,
+);
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -48,6 +54,8 @@ Future<void> _pump(
   double width = _width,
   List<BottomNavItem> items = _items,
   VoidCallback? onPressed,
+  VoidCallback? onLongPress,
+  String? longPressHint,
 }) => tester.pumpWidget(
   MaterialApp(
     theme: expressiveTestTheme(Brightness.light),
@@ -63,7 +71,12 @@ Future<void> _pump(
             style: style,
             progress: progress,
             inlineAction: withInline
-                ? _button(style, onPressed: onPressed)
+                ? _button(
+                    style,
+                    onPressed: onPressed,
+                    onLongPress: onLongPress,
+                    longPressHint: longPressHint,
+                  )
                 : null,
             showInlineAction: showInline,
           ),
@@ -304,6 +317,44 @@ void main() {
     await tester.tap(_buttonFinder);
     expect(taps, 1);
     expect(find.byTooltip('New'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('long pressing the inline button runs its long-press action '
+      'without triggering a touch tooltip', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    var longPresses = 0;
+    await _pump(
+      tester,
+      style: _style(),
+      showInline: true,
+      onPressed: () => taps++,
+      onLongPress: () => longPresses++,
+      longPressHint: 'Switch view',
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('New')),
+      isSemantics(
+        label: 'New',
+        isButton: true,
+        hasTapAction: true,
+        hasLongPressAction: true,
+        onLongPressHint: 'Switch view',
+      ),
+    );
+    final tooltip = tester.widget<Tooltip>(find.byTooltip('New'));
+    expect(tooltip.triggerMode, TooltipTriggerMode.manual);
+
+    await tester.longPress(_buttonFinder);
+    await tester.pump();
+    expect(longPresses, 1);
+    expect(taps, 0);
+
+    await tester.tap(_buttonFinder);
+    await tester.pump();
+    expect(taps, 1);
+    expect(longPresses, 1);
     semantics.dispose();
   });
 

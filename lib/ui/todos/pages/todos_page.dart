@@ -69,17 +69,20 @@ part 'todos_page_views.dart';
 ///   批量操作的流程在 controllers。
 ///
 /// 新建入口在首页的 FAB（只在待办 Tab 出现，经 [onCreateActionChanged] 注册
-/// 本页的新建动作：按当前视图预先带上清单 / 今天 / 高优先级），列表末尾另有
-/// 内联新建。多选时经 [onSelectionModeChanged] 告诉首页：隐藏新建入口，
-/// 返回键交给本页退出多选。
+/// 本页的新建动作：按当前视图预先带上清单 / 今天 / 高优先级；长按时经
+/// [onOpenViewsActionChanged] 弹出切换视图面板），列表末尾另有内联新建。
+/// 多选时经 [onSelectionModeChanged] 告诉首页：隐藏新建入口，返回键交给
+/// 本页退出多选。
 class TodosPage extends ConsumerStatefulWidget {
   const TodosPage({
     super.key,
     this.onCreateActionChanged,
+    this.onOpenViewsActionChanged,
     this.onSelectionModeChanged,
   });
 
   final ValueChanged<Future<void> Function()?>? onCreateActionChanged;
+  final ValueChanged<Future<void> Function()?>? onOpenViewsActionChanged;
   final ValueChanged<bool>? onSelectionModeChanged;
 
   @override
@@ -113,6 +116,9 @@ class _TodosPageState extends ConsumerState<TodosPage>
   /// 页面打开时已有的待办；之后才出现的（新建、同步来的）展开进场。
   final TodoAppearanceTracker _appearance = TodoAppearanceTracker();
   bool _inlineEditing = false;
+
+  /// 视图面板是否已展开：避免点页头标题与长按新建待办并发叠开两层面板。
+  bool _viewSheetOpen = false;
 
   /// 内联新建按视图各用一把 GlobalKey：组的增减会让它在 sliver 列表里换位置
   /// （空列表时在空状态之上，有组后在最后一组未完成之后，上面多出一组也会
@@ -157,6 +163,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
   void initState() {
     super.initState();
     widget.onCreateActionChanged?.call(_create);
+    widget.onOpenViewsActionChanged?.call(_openCurrentViewSheet);
     if (AppPlatform.isDesktop) {
       // 打开待办 Tab 即可用方向键：页面的键盘焦点节点先拿到焦点（首页的
       // 快捷键在外层，按键照样冒泡过去）。
@@ -183,6 +190,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
   @override
   void dispose() {
     widget.onCreateActionChanged?.call(null);
+    widget.onOpenViewsActionChanged?.call(null);
     // 卸载时树已锁定，首页的 setState 放到帧后（功能关闭时本页带着多选被
     // 卸掉，首页不能一直以为还在多选、藏着新建入口）。
     final onSelectionModeChanged = widget.onSelectionModeChanged;
@@ -432,8 +440,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
                 ? 0
                 : countCompletedInView(view, completed),
             list: listId == null ? null : listsById[listId],
-            onOpenViews: () =>
-                unawaited(_openViewSheet(_viewSwitch.target ?? view)),
+            onOpenViews: () => unawaited(_openCurrentViewSheet()),
             onCreate: () => unawaited(_create()),
             selection: selecting
                 ? TodosHeaderSelection(

@@ -115,9 +115,11 @@ extension _HomePageChrome on _HomePageState {
   }
 
   /// 悬浮底栏右侧的并排新建按钮；文字与全局 FAB 相同，只作提示与读屏。
+  /// 在待办 Tab 上长按弹出切换视图面板。
   /// 实色按钮放进 LaunchReveal 的 Opacity，按 action 槽位弹出；“控件”为
   /// 玻璃时按钮是玻璃，入场改经 [LaunchReveal.builder] + [GlassReveal]。
   Widget _buildInlineCreateButton(HomeBarResolvedStyle barStyle) {
+    final canOpenTodoViews = _effectiveTab == HomeTab.todos;
     final button = HomeCreateMorphAnchor(
       enabled: _effectiveTab == HomeTab.diaries,
       borderRadius: barStyle.cornerRadius,
@@ -132,6 +134,14 @@ extension _HomePageChrome on _HomePageState {
           onPressed: () {
             unawaited(_openCreateFromGlobalFab());
           },
+          onLongPress: canOpenTodoViews
+              ? () {
+                  unawaited(_openTodoViewsFromGlobalFab());
+                }
+              : null,
+          longPressHint: canOpenTodoViews
+              ? context.l10n.todoViewSheetTitle
+              : null,
         ),
       ),
     );
@@ -188,11 +198,12 @@ extension _HomePageChrome on _HomePageState {
     )?.hintExtentNotifier;
     // “控件”为玻璃时换成主色玻璃 FAB（见 [_buildGlassFabReveal]）。
     final glassFab = AppGlass.of(context).isGlass(AppGlassComponent.controls);
+    final canOpenTodoViews = _effectiveTab == HomeTab.todos;
     // 只有按钮文字随日记页的范围变化：在普通日记本里为“写进「旅行」”，
-    // 新建的日记预先收进这本。
+    // 新建的日记预先收进这本。在待办 Tab 上长按按钮弹出切换视图面板。
     final button = Consumer(
       builder: (context, ref, _) {
-        return FloatingActionButton.extended(
+        final fab = FloatingActionButton.extended(
           onPressed: () {
             unawaited(_openCreateFromGlobalFab());
           },
@@ -201,6 +212,22 @@ extension _HomePageChrome on _HomePageState {
             _createLabel(context, ref, fab: true),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+          ),
+        );
+        if (!canOpenTodoViews) return fab;
+        return MergeSemantics(
+          child: Semantics(
+            onLongPressHint: context.l10n.todoViewSheetTitle,
+            child: GestureDetector(
+              onLongPress: () {
+                unawaited(Feedback.forLongPress(context));
+                if (Theme.of(context).platform == TargetPlatform.iOS) {
+                  unawaited(HapticFeedback.mediumImpact());
+                }
+                unawaited(_openTodoViewsFromGlobalFab());
+              },
+              child: fab,
+            ),
           ),
         );
       },

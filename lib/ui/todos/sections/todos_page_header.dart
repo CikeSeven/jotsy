@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
@@ -22,7 +23,8 @@ import 'todos_page_menu.dart';
 ///
 /// 窄窗口（[narrow]，按页面实际可用宽度判断）标题后带 `angleDown`、整体可点
 /// 弹出视图面板（[onOpenViews]）；宽窗口有左栏，标题不带箭头、不可点。
-/// 右侧依次为：宽窗口外壳（没有全局 FAB）的“新待办”、搜索、“更多”。
+/// 右侧依次为：宽窗口外壳（没有全局 FAB）的“新待办”（无左栏时支持长按
+/// 弹出视图面板）、搜索、“更多”。
 class TodosPageHeader extends StatelessWidget {
   const TodosPageHeader({
     super.key,
@@ -97,10 +99,9 @@ class TodosPageHeader extends StatelessWidget {
       titleTooltip: narrow ? l10n.todoViewSheetTitle : null,
       actions: <Widget>[
         if (wideShell)
-          IconButton(
-            tooltip: l10n.todoNew,
-            onPressed: onCreate,
-            icon: const FaIcon(FontAwesomeIcons.plus, size: 18),
+          _TodoHeaderCreateButton(
+            onCreate: onCreate,
+            onOpenViews: narrow ? onOpenViews : null,
           ),
         IconButton(
           tooltip: l10n.todoSearchHint,
@@ -114,6 +115,53 @@ class TodosPageHeader extends StatelessWidget {
           list: list,
         ),
       ],
+    );
+  }
+}
+
+/// 宽窗口外壳下待办页头的新建按钮：点击快速新建待办；没有左栏（中等宽窗口）
+/// 时给了 [onOpenViews]，长按弹出切换视图面板（与点页头标题一致）。
+///
+/// 有长按动作时把 Tooltip 设为 [TooltipTriggerMode.manual]，避免触控长按时
+/// 弹出残留的气泡（鼠标悬停仍照常显示提示）。
+class _TodoHeaderCreateButton extends StatelessWidget {
+  const _TodoHeaderCreateButton({required this.onCreate, this.onOpenViews});
+
+  final VoidCallback onCreate;
+  final VoidCallback? onOpenViews;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final openViews = onOpenViews;
+    if (openViews == null) {
+      return IconButton(
+        tooltip: l10n.todoNew,
+        onPressed: onCreate,
+        icon: const FaIcon(FontAwesomeIcons.plus, size: 18),
+      );
+    }
+    return MergeSemantics(
+      child: Semantics(
+        onLongPressHint: l10n.todoViewSheetTitle,
+        child: Tooltip(
+          message: l10n.todoNew,
+          triggerMode: TooltipTriggerMode.manual,
+          child: GestureDetector(
+            onLongPress: () {
+              unawaited(Feedback.forLongPress(context));
+              if (Theme.of(context).platform == TargetPlatform.iOS) {
+                unawaited(HapticFeedback.mediumImpact());
+              }
+              openViews();
+            },
+            child: IconButton(
+              onPressed: onCreate,
+              icon: const FaIcon(FontAwesomeIcons.plus, size: 18),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

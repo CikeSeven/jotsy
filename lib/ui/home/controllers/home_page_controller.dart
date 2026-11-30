@@ -106,10 +106,12 @@ class _HomePageController {
     _state._visibleTabs.value = _VisibleTabRange(keptIndex, keptIndex);
     // 切页途中改了可见 Tab：区间直接回到一页，同样等收尾后放开快照。
     _state._scheduleSnapshotRelease();
-    // correctPixels 不发通知：背景插值、景深与底栏位置按新页码刷新（监听者
-    // 都在首页子树内，build 期间允许标脏）。
-    _state._displayPosition.refresh();
-    _state._pagePosition.refresh();
+    // correctPixels 不发通知，且本帧 layout 之前 PageController.page 仍按旧的
+    // maxScrollExtent 夹紧（例如停在设置 Tab 时重新开启探索，新下标超出旧上限）：
+    // 先按目标下标同步背景、景深与底栏，待本帧 layout 结束再刷新为真实页码
+    // （监听者都在首页子树内，build 期间允许标脏）。
+    _state._displayPosition.syncToPage(keptIndex.toDouble());
+    _state._pagePosition.syncToPage(keptIndex.toDouble());
 
     final generation = _state._tabSwitchGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,18 +120,22 @@ class _HomePageController {
         return;
       }
       _disposeRetiredScrollControllers();
-      if (generation != _state._tabSwitchGeneration ||
-          !pageController.hasClients) {
+      if (generation != _state._tabSwitchGeneration) {
         return;
       }
-      final index = _state._currentIndex;
-      // 切页弹簧还在跑时也要跳一次：correctPixels 刚把页码放到新下标，帧后
-      // 页码看着已经对了，但弹簧瞄的仍是作废的折叠显示序里的终点（如日记 →
-      // 探索折叠时探索排在第 1 页，关掉待办后它在规范序里是第 2 页），下一帧
-      // 会把页面拖到别的 Tab 上。跳页会结束这段弹簧。
-      if (_pageSpring.isRunning || pageController.page != index.toDouble()) {
-        pageController.jumpToPage(index);
+      if (pageController.hasClients) {
+        final index = _state._currentIndex;
+        // 切页弹簧还在跑时也要跳一次：correctPixels 刚把页码放到新下标，帧后
+        // 页码看着已经对了，但弹簧瞄的仍是作废的折叠显示序里的终点（如日记 →
+        // 探索折叠时探索排在第 1 页，关掉待办后它在规范序里是第 2 页），下一帧
+        // 会把页面拖到别的 Tab 上。跳页会结束这段弹簧。
+        if (_pageSpring.isRunning || pageController.page != index.toDouble()) {
+          pageController.jumpToPage(index);
+        }
       }
+      // layout 已更新 maxScrollExtent，解除暂用页码并对齐真实位置。
+      _state._displayPosition.refresh();
+      _state._pagePosition.refresh();
     });
   }
 

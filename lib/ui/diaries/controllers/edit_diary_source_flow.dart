@@ -198,33 +198,29 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     }
 
     final doc = _contentController.document;
-    final int nextInitialIndex;
-    final double nextInitialAlignment;
+    // 首帧一律以视口顶缘锚点（alignment == 0）挂载，避免在 ScrollablePositionedList
+    // 中留下非零 Viewport.anchor，导致后续收起软键盘时页面整体下移（#434）；
+    // 光标行的屏幕纵坐标由下面的 scheduleRichScrollRestore 按像素对齐。
+    final nextInitialIndex = resolveEditorInitialScrollIndex(
+      doc,
+      anchor.topAnchor,
+      hasHeader: true,
+    );
+    final int fallbackScrollIndex;
     if (anchor.caretDyInViewport != null &&
         anchor.caretBlockIndex != null &&
-        anchor.viewportHeight != null &&
-        anchor.viewportHeight! > 0 &&
         doc.root.children.isNotEmpty) {
       final clamped = anchor.caretBlockIndex!.clamp(
         0,
         doc.root.children.length - 1,
       );
-      final leader = diaryThumbnailRowLeader(doc.root, clamped);
-      nextInitialIndex = 1 + leader;
-      nextInitialAlignment =
-          (anchor.caretDyInViewport! / anchor.viewportHeight!).clamp(0.0, 0.85);
+      fallbackScrollIndex = 1 + diaryThumbnailRowLeader(doc.root, clamped);
     } else {
-      nextInitialIndex = resolveEditorInitialScrollIndex(
-        doc,
-        anchor.topAnchor,
-        hasHeader: true,
-      );
-      nextInitialAlignment = 0.0;
+      fallbackScrollIndex = nextInitialIndex;
     }
 
     setState(() {
       _initialScrollIndex = nextInitialIndex;
-      _initialScrollAlignment = nextInitialAlignment;
       _sourceMode = false;
       _sourceSession = null;
       _sourceSnapshotCache = null;
@@ -233,8 +229,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       anchor: anchor,
       scrollHandle: _readingScroll,
       controller: _contentController,
-      initialScrollIndex: nextInitialIndex,
-      initialScrollAlignment: nextInitialAlignment,
+      fallbackScrollIndex: fallbackScrollIndex,
       restoreFocus: restoreFocus && anchor.restoreFocus,
       isActive: () =>
           mounted && !_sourceMode && syncGen == _sourceScrollSyncGeneration,

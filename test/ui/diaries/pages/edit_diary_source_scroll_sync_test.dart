@@ -310,4 +310,118 @@ void main() {
       await unmount(tester);
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'dismissing the keyboard after toggling rich <-> source on a short '
+      'diary does not shift the page downward (${brightness.name})',
+      (tester) async {
+        await prepare();
+        tester.view.physicalSize = const Size(420, 760);
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(database),
+              settingsServiceProvider.overrideWith((ref) async => settings),
+            ],
+            child: MaterialApp(
+              theme: expressiveTestTheme(brightness),
+              locale: const Locale('en'),
+              localizationsDelegates: const [
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const EditDiaryPage(entryMode: EditDiaryEntryMode.create),
+            ),
+          ),
+        );
+        await settle(tester);
+        final l10n = l10nOf(tester);
+
+        // 首次进入编辑页、聚焦正文并记录页头（标题输入框）在屏幕中的位置。
+        final editor = editorWidget(tester);
+        editor.focusNode!.requestFocus();
+        await settle(tester);
+        final initialTitleTop = tester
+            .getTopLeft(find.byType(TextField).first)
+            .dy;
+
+        // 键盘保持弹起状态：富文本 -> Markdown 源码 -> 切回富文本。
+        await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+        await settle(tester);
+        await tester.tap(find.byTooltip(l10n.diaryEditorRichTextMode));
+        await settle(tester);
+
+        // 收起键盘：视口变高后整页不能跟着非零 Viewport.anchor 整体下移。
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await settle(tester);
+
+        final backEditor = editorWidget(tester);
+        final headerItem = backEditor.scrollHandle!.visibleItems.firstWhere(
+          (item) => item.index == 0,
+        );
+        expect(headerItem.leadingEdge, closeTo(0.0, 0.01));
+        final titleTopAfterDismiss = tester
+            .getTopLeft(find.byType(TextField).first)
+            .dy;
+        expect(titleTopAfterDismiss, closeTo(initialTitleTop, 2.0));
+        expect(tester.takeException(), isNull);
+        await unmount(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'dismissing the keyboard after toggling rich <-> source mid-diary keeps '
+    'content anchored instead of shifting down',
+    (tester) async {
+      await prepare();
+      await openEditor(tester);
+      final l10n = l10nOf(tester);
+
+      // 先滚到第 30 段中部、弹起键盘并聚焦第 30 段。
+      final editor = editorWidget(tester);
+      editor.scrollHandle!.jumpToItem(31, alignment: 0.0);
+      await settle(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await settle(tester);
+
+      editor.focusNode!.requestFocus();
+      editor.controller.state.selection = af.Selection.collapsed(
+        af.Position(path: const <int>[30], offset: 5),
+      );
+      await settle(tester);
+
+      // 键盘弹起状态下：富文本 -> 源码 -> 切回富文本。
+      await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+      await settle(tester);
+      await tester.tap(find.byTooltip(l10n.diaryEditorRichTextMode));
+      await settle(tester);
+
+      final backEditor = editorWidget(tester);
+      final beforeRects = backEditor.controller.state.selectionRects();
+      expect(beforeRects, isNotEmpty);
+      final caretDyBeforeDismiss = backEditor.scrollHandle!.viewportBox!
+          .globalToLocal(beforeRects.first.topLeft)
+          .dy;
+
+      // 收起键盘：当前可见段落不应随视口增高向下漂移。
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await settle(tester);
+
+      final afterRects = backEditor.controller.state.selectionRects();
+      expect(afterRects, isNotEmpty);
+      final caretDyAfterDismiss = backEditor.scrollHandle!.viewportBox!
+          .globalToLocal(afterRects.first.topLeft)
+          .dy;
+      expect(caretDyAfterDismiss, closeTo(caretDyBeforeDismiss, 2.0));
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    },
+  );
 }

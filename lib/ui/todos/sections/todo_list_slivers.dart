@@ -36,8 +36,8 @@ import 'todo_section_callbacks.dart';
 /// [reorderable] 为 true 时（收集箱或清单、手动排序，且不在多选），开放区
 /// 是可拖动排序的列表（手柄按住即拖，拿起时给一次触觉）；清单有分区时分区
 /// 标题也在这个列表里（不能拖），行拖过标题就换进那个分区。清单视图末尾
-/// 有“添加分区”（[TodoListCallbacks.sections] 给出时）。手机上右滑完成 /
-/// 恢复、左滑删除（松手越过阈值才生效，多选时关闭）；桌面不提供滑动，改为
+/// 有“添加分区”（[TodoListCallbacks.sections] 给出时）。手机上左右侧滑按设置
+/// 执行对应动作（松手越过阈值才生效，多选时关闭）；桌面不提供滑动，改为
 /// 右键菜单。
 class TodoListSlivers extends StatelessWidget {
   const TodoListSlivers({

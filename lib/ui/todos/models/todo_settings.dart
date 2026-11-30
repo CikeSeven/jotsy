@@ -23,13 +23,25 @@ enum TodoSortMode {
   created,
 }
 
-/// 手机上往行首方向滑（LTR 为左滑）一行待办做什么。枚举名即持久化值。
+/// 手机上左右侧滑一行待办做什么。枚举名即持久化值。
 enum TodoSwipeAction {
-  /// 删除（可撤销，默认）。
-  delete,
+  /// 完成 / 恢复（右滑默认）。
+  complete,
 
   /// 改期：弹出截止日面板，这一行弹回原位。
   reschedule,
+
+  /// 移到清单：弹出清单面板，这一行弹回原位。
+  moveToList,
+
+  /// 更改优先级：弹出优先级面板，这一行弹回原位。
+  priority,
+
+  /// 删除（可撤销，左滑默认）。
+  delete,
+
+  /// 无操作：该方向不响应卡片侧滑，拖动交给外层。
+  none,
 }
 
 /// 待办的偏好。
@@ -57,6 +69,7 @@ class TodoSettings {
     this.hideContentOnLockScreen = false,
     this.smartParse = true,
     this.swipeLeft = TodoSwipeAction.delete,
+    this.swipeRight = TodoSwipeAction.complete,
     this.focus = TodoFocusSettings.defaults,
     this.digestMinute,
   });
@@ -97,6 +110,9 @@ class TodoSettings {
   /// 左滑（RTL 为右滑）一行待办的动作。
   final TodoSwipeAction swipeLeft;
 
+  /// 右滑（RTL 为左滑）一行待办的动作。
+  final TodoSwipeAction swipeRight;
+
   /// 专注计时的节奏（存在 `focus` 对象里，见 [TodoFocusSettings]）。
   final TodoFocusSettings focus;
 
@@ -119,6 +135,7 @@ class TodoSettings {
   static const _keyHideContent = 'hideContentOnLockScreen';
   static const _keySmartParse = 'smartParse';
   static const _keySwipeLeft = 'swipeLeft';
+  static const _keySwipeRight = 'swipeRight';
   static const _keyFocus = 'focus';
   static const _keyDigest = 'digestMinute';
 
@@ -137,6 +154,7 @@ class TodoSettings {
     final list = map[_keyDefaultList];
     final view = map[_keyDefaultView];
     final digest = map[_keyDigest];
+    final swipeActions = TodoSwipeAction.values.asNameMap();
     return TodoSettings(
       showCompleted: map[_keyShowCompleted] is bool
           ? map[_keyShowCompleted] as bool
@@ -158,9 +176,8 @@ class TodoSettings {
       smartParse: map[_keySmartParse] is bool
           ? map[_keySmartParse] as bool
           : defaults.smartParse,
-      swipeLeft:
-          TodoSwipeAction.values.asNameMap()[map[_keySwipeLeft]] ??
-          defaults.swipeLeft,
+      swipeLeft: swipeActions[map[_keySwipeLeft]] ?? defaults.swipeLeft,
+      swipeRight: swipeActions[map[_keySwipeRight]] ?? defaults.swipeRight,
       focus: TodoFocusSettings.fromJson(map[_keyFocus]),
       digestMinute: digest is int && digest >= 0 && digest < 24 * 60
           ? digest
@@ -192,6 +209,8 @@ class TodoSettings {
       _keyHideContent: hideContentOnLockScreen,
       _keySmartParse: smartParse,
       _keySwipeLeft: swipeLeft.name,
+      // 默认值时不写：旧版本写出的设置与升级后逐字节相同。
+      if (swipeRight != defaults.swipeRight) _keySwipeRight: swipeRight.name,
       if (focus != TodoFocusSettings.defaults) _keyFocus: focus.toJson(),
       // 关着时不写：旧版本写出的设置与升级后逐字节相同。
       if (digestMinute != null) _keyDigest: digestMinute,
@@ -209,6 +228,7 @@ class TodoSettings {
     bool? hideContentOnLockScreen,
     bool? smartParse,
     TodoSwipeAction? swipeLeft,
+    TodoSwipeAction? swipeRight,
     TodoFocusSettings? focus,
     int? digestMinute,
     bool clearDigest = false,
@@ -226,6 +246,7 @@ class TodoSettings {
           hideContentOnLockScreen ?? this.hideContentOnLockScreen,
       smartParse: smartParse ?? this.smartParse,
       swipeLeft: swipeLeft ?? this.swipeLeft,
+      swipeRight: swipeRight ?? this.swipeRight,
       focus: focus ?? this.focus,
       digestMinute: clearDigest ? null : (digestMinute ?? this.digestMinute),
     );
@@ -243,6 +264,7 @@ class TodoSettings {
       other.hideContentOnLockScreen == hideContentOnLockScreen &&
       other.smartParse == smartParse &&
       other.swipeLeft == swipeLeft &&
+      other.swipeRight == swipeRight &&
       other.focus == focus &&
       other.digestMinute == digestMinute;
 
@@ -257,6 +279,7 @@ class TodoSettings {
     hideContentOnLockScreen,
     smartParse,
     swipeLeft,
+    swipeRight,
     focus,
     digestMinute,
   );

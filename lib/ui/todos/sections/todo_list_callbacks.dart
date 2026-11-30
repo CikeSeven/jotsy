@@ -19,6 +19,7 @@ class TodoListCallbacks {
     required this.onMoveToList,
     required this.onMoveOverdueToToday,
     required this.onReschedule,
+    required this.onSetPriority,
     required this.onToggleSteps,
     required this.onToggleStep,
     required this.onReorder,
@@ -38,9 +39,13 @@ class TodoListCallbacks {
   final ValueChanged<TodoRow> onMoveToList;
   final ValueChanged<List<TodoRow>> onMoveOverdueToToday;
 
-  /// 改期（左滑设为改期时、右键菜单、读屏动作）：弹改期面板，这一行留在
+  /// 改期（侧滑设为改期时、右键菜单、读屏动作）：弹改期面板，这一行留在
   /// 原位。
   final ValueChanged<TodoRow> onReschedule;
+
+  /// 更改优先级（侧滑设为更改优先级时、读屏动作）：弹优先级面板，这一行
+  /// 留在原位。
+  final ValueChanged<TodoRow> onSetPriority;
 
   /// 点步骤胶囊：就地展开 / 收起这一行的步骤。
   final ValueChanged<TodoRow> onToggleSteps;
@@ -60,7 +65,7 @@ class TodoListCallbacks {
 }
 
 /// 列表行的临时状态（页面持有）：多选、正在收起、刚出现、详情栏正在看的、
-/// 展开了步骤的，以及左滑的动作（来自设置）。
+/// 展开了步骤的，以及左右侧滑的动作（来自设置）。
 class TodoListRowState {
   const TodoListRowState({
     this.selectionMode = false,
@@ -70,6 +75,7 @@ class TodoListRowState {
     this.highlightedId,
     this.expandedSteps = const <String>{},
     this.swipeLeft = TodoSwipeAction.delete,
+    this.swipeRight = TodoSwipeAction.complete,
     this.cursorKey,
   });
 
@@ -90,6 +96,9 @@ class TodoListRowState {
 
   /// 手机上左滑（RTL 右滑）的动作。
   final TodoSwipeAction swipeLeft;
+
+  /// 手机上右滑（RTL 左滑）的动作。
+  final TodoSwipeAction swipeRight;
 
   /// 桌面键盘焦点行（即 [highlightedId] 那一行）上挂的键，移动后据此把它
   /// 滚进视野；没有键盘焦点行时为 null。

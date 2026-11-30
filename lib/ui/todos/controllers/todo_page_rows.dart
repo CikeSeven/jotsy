@@ -13,6 +13,7 @@ import '../providers/todo_providers.dart';
 import '../sections/todo_section_callbacks.dart';
 import '../sections/todo_list_callbacks.dart';
 import '../widgets/todo_due_sheet.dart';
+import '../widgets/todo_priority_sheet.dart';
 import '../widgets/todo_row_drag.dart';
 import 'todo_actions.dart';
 import 'todo_batch_actions.dart';
@@ -100,6 +101,7 @@ TodoListCallbacks buildTodoPageCallbacks({
     onMoveOverdueToToday: (List<TodoRow> rows) =>
         unawaited(todoMoveRowsToDay(context, ref, rows, today())),
     onReschedule: (TodoRow row) => unawaited(_reschedule(context, ref, row)),
+    onSetPriority: (TodoRow row) => unawaited(_setPriority(context, ref, row)),
     onToggleSteps: onToggleSteps,
     onToggleStep: (TodoRow row, TodoStep step) =>
         unawaited(database().setTodoStepDone(row.todoId, step.id, !step.done)),
@@ -136,6 +138,25 @@ Future<void> _reschedule(
     <TodoRow>[row],
     date: choice.date,
     minute: choice.minute,
+  );
+}
+
+/// 改一条的优先级：优先级面板（带着当前级别），选了就写库并可撤销。
+Future<void> _setPriority(
+  BuildContext context,
+  WidgetRef ref,
+  TodoRow row,
+) async {
+  final choice = await showTodoPrioritySheet(
+    context,
+    current: TodoPriority.of(row.priority),
+  );
+  if (choice == null || !context.mounted) return;
+  await setTodosPriorityWithUndo(
+    context,
+    ref.read(appDatabaseProvider),
+    <String>[row.todoId],
+    choice,
   );
 }
 

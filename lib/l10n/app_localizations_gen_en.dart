@@ -16606,6 +16606,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoSettingsSwipeLeft => 'Swipe left';
 
   @override
+  String get todoSettingsSwipeRight => 'Swipe right';
+
+  @override
+  String get todoSwipeActionComplete => 'Complete / reopen';
+
+  @override
+  String get todoSwipeActionMoveToList => 'Move to list';
+
+  @override
+  String get todoSwipeActionPriority => 'Change priority';
+
+  @override
+  String get todoSwipeActionNone => 'None';
+
+  @override
   String get todoStreakTitle => 'Streak';
 
   @override

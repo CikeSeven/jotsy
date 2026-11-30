@@ -13,22 +13,24 @@ import 'swipe_action_spec.dart';
 export 'swipe_action_spec.dart';
 
 /// 列表卡片的滑动动作：卡片跟手平移，下面露出与卡片同圆角的动作背景
-/// （[DiarySwipeActionBackground]）。两个方向：
-/// - 行尾动作（必有；日记归档 / 取消归档、草稿删除、待办删除）：卡片从行尾
-///   往行首滑开（LTR 为左滑），背景与图标在行尾一侧，即 [icon] /
-///   [actionColor] / [actionIconColor] / [onSwiped]；
-/// - 行首动作（可选的 [startAction]，如待办完成）：卡片从行首往行尾滑开
-///   （LTR 为右滑），背景与图标在行首一侧。没传时往这个方向拖卡片停在原位，
-///   组件的结构、行为与像素和只有行尾动作时完全一样（不多一层背景）。
+/// （[DiarySwipeActionBackground]）。两个方向均可选：
+/// - 行尾动作（可选，经 [endAction] 或直接传 [icon] / [actionColor] /
+///   [actionIconColor] / [onSwiped]；如日记归档 / 取消归档、草稿删除、待办
+///   左滑操作）：卡片从行尾往行首滑开（LTR 为左滑），背景与图标在行尾一侧；
+/// - 行首动作（可选的 [startAction]，如待办右滑操作）：卡片从行首往行尾滑开
+///   （LTR 为右滑），背景与图标在行首一侧。某侧未配置时往该方向拖不响应，
+///   也不构建该侧背景。
 ///
-/// 两侧完全镜像：同一个阈值、只认松手位置、同样的纵向漂移判定、武装反馈与
-/// 滑出收起。同一次拖动可以越过原位换到另一侧，背景随之换成那一侧的动作，
-/// 松手只按最终位置判定。方向跟随 [Directionality]：RTL 时整体镜像（行首在
-/// 右侧，行首动作变成左滑）。
+/// 两侧完全镜像：同一个阈值、只认松手位置、同样的纵向漂移判定、武装反馈、
+/// 滑出收起或不收起弹回（[SwipeActionSpec.collapseOnSwipe]）。两侧都有动作
+/// 时，同一次拖动可以越过原位换到另一侧，背景随之换成那一侧的动作，松手只按
+/// 最终位置判定。方向跟随 [Directionality]：RTL 时整体镜像（行首在右侧，
+/// 行首动作变成左滑）。
 ///
-/// 输入：[enabled] 为 false 时两个方向都不响应（选择模式），结构保持不变，
-/// 进入/退出选择模式不会重建卡片子树；生效一侧的回调在卡片滑出并收起后
-/// 调用，宿主须在这一帧把条目移出列表（之后本组件一直保持收起）。
+/// 输入：[enabled] 为 false（选择模式）或两侧都无动作时不响应拖动，进入 /
+/// 退出选择模式不会重建卡片子树；[SwipeActionSpec.collapseOnSwipe] 为 true
+/// 的动作在卡片滑出并收起后回调（宿主须在这一帧把条目移出列表或换 key 复位），
+/// 为 false 时松手即回调、卡片弹回原位。
 /// 副作用：拖动进入可触发状态的瞬间发出一次轻触觉（换侧后在新一侧再震一次）。
 ///
 /// 为什么不用 `Dismissible`：
@@ -40,30 +42,51 @@ export 'swipe_action_spec.dart';
 /// - 它的背景按卡片外接矩形裁切，卡片圆角处露出页面底色（见背景组件注释）。
 ///
 /// 起手竞争照旧：横向超过触摸溢出距离即由卡片接住，不另加大或要求更陡的
-/// 角度——日记页在首页的左右翻页 PageView 里，卡片晚接手，横向手势就会被
-/// PageView 接走变成切换 Tab，并不能让给列表的纵向滚动。
-/// [releaseStartDrags] 为 true 且没有行首动作时，朝行首动作方向（LTR 右滑）
-/// 的拖动卡片不接，留给外层（首页日记列表的右滑拉出日记本卡组）。
+/// 角度——日记页与待办页在首页的左右翻页 PageView 里，卡片晚接手，横向手势
+/// 就会被 PageView 接走变成切换 Tab，并不能让给列表的纵向滚动。
+/// [releaseStartDrags] / [releaseEndDrags] 为 true 且对应一侧没有动作时，
+/// 朝该方向的拖动卡片不接，留给外层（例如首页日记列表右滑拉出日记本卡组、
+/// 待办列表某侧设为无操作时留给首页 PageView 切页）。
 ///
 /// 状态：idle（可拖动；松手后回弹也在这一态，可以再次按住接着拖）→
 /// leaving（越过阈值松手，卡片朝生效一侧滑出，不再响应手势）→ collapsing
-/// （卡片移出树，生效一侧的背景随条目高度压扁）→ 回调 [onSwiped] 或
-/// [startAction] 的 `onSwiped`。减少动画时滑出与收起瞬间完成。
+/// （卡片移出树，生效一侧的背景随条目高度压扁）→ 回调生效一侧的动作。
+/// 减少动画时滑出与收起瞬间完成。
 class DiarySwipeActionItem extends StatefulWidget {
   const DiarySwipeActionItem({
     super.key,
     required this.diaryId,
     required this.enabled,
-    required this.icon,
-    required this.actionColor,
-    required this.actionIconColor,
+    this.icon,
+    this.actionColor,
+    this.actionIconColor,
     required this.borderRadius,
-    required this.onSwiped,
+    this.onSwiped,
+    this.endAction,
     this.startAction,
     this.releaseStartDrags = false,
+    this.releaseEndDrags = false,
     this.collapseOnSwipe = true,
     required this.child,
-  });
+  }) : assert(
+         endAction == null ||
+             (icon == null &&
+                 actionColor == null &&
+                 actionIconColor == null &&
+                 onSwiped == null),
+         'Pass either endAction or icon/actionColor/actionIconColor/onSwiped, not both.',
+       ),
+       assert(
+         (icon == null &&
+                 actionColor == null &&
+                 actionIconColor == null &&
+                 onSwiped == null) ||
+             (icon != null &&
+                 actionColor != null &&
+                 actionIconColor != null &&
+                 onSwiped != null),
+         'icon, actionColor, actionIconColor, and onSwiped must be provided together.',
+       );
 
   /// 触发阈值（卡片滑开占条目宽度的比例）。背景的“淡入区间”与武装态都以它
   /// 为准，松手时必须越过它才生效。
@@ -87,12 +110,15 @@ class DiarySwipeActionItem extends StatefulWidget {
   final String diaryId;
   final bool enabled;
 
-  /// 行尾动作（LTR 左滑）的图标、动作色与回调。
-  final FaIconData icon;
-  final Color actionColor;
-  final Color actionIconColor;
+  /// 行尾动作（LTR 左滑）的快捷参数，等价于传 [endAction]。
+  final FaIconData? icon;
+  final Color? actionColor;
+  final Color? actionIconColor;
   final double borderRadius;
-  final VoidCallback onSwiped;
+  final VoidCallback? onSwiped;
+
+  /// 行尾动作（LTR 左滑），为 null 且未传 [icon] 等参数时往这个方向拖不响应。
+  final SwipeActionSpec? endAction;
 
   /// 行首动作（LTR 右滑），为 null 时往这个方向拖不响应。
   final SwipeActionSpec? startAction;
@@ -101,10 +127,35 @@ class DiarySwipeActionItem extends StatefulWidget {
   /// 默认 false（卡片照旧接住，停在原位）。
   final bool releaseStartDrags;
 
-  /// 行尾动作生效后条目是否滑出并收起（默认是）。为 false 时（不移走条目
-  /// 的动作，如待办改期）松手即调用 [onSwiped]，卡片弹回原位、保持可拖。
+  /// 没有行尾动作时，朝行尾动作方向起手的拖动不接手、让给外层；
+  /// 默认 false（卡片照旧接住，停在原位）。
+  final bool releaseEndDrags;
+
+  /// 使用快捷行尾参数时，生效后条目是否滑出并收起（默认是）。
   final bool collapseOnSwipe;
   final Widget child;
+
+  /// 解析后的行尾动作（优先 [endAction]，其次快捷参数）。
+  SwipeActionSpec? get resolvedEndAction {
+    if (endAction != null) return endAction;
+    final icon = this.icon;
+    final actionColor = this.actionColor;
+    final actionIconColor = this.actionIconColor;
+    final onSwiped = this.onSwiped;
+    if (icon == null ||
+        actionColor == null ||
+        actionIconColor == null ||
+        onSwiped == null) {
+      return null;
+    }
+    return SwipeActionSpec(
+      icon: icon,
+      actionColor: actionColor,
+      actionIconColor: actionIconColor,
+      onSwiped: onSwiped,
+      collapseOnSwipe: collapseOnSwipe,
+    );
+  }
 
   @override
   State<DiarySwipeActionItem> createState() => _DiarySwipeActionItemState();
@@ -167,46 +218,59 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
   /// 收起前条目的尺寸：收起时卡片已移出树，底板按它压扁。
   Size? _collapseFrom;
 
-  /// 朝行首一侧生效时记下的行首动作（朝行尾一侧生效或还没生效时为 null）：
-  /// 滑出与收起途中宿主撤掉了 [DiarySwipeActionItem.startAction]，背景与
-  /// 回调仍用这一份走完。
-  SwipeActionSpec? _leavingStartAction;
+  /// 滑出与收起途中记下的生效动作（及其方向：true 行首、false 行尾）。
+  /// 途中宿主撤掉了该侧动作，背景与回调仍用这一份走完。
+  SwipeActionSpec? _leavingAction;
+  bool? _leavingIsStart;
 
   /// 行尾动作时卡片滑开的方向：从行尾往行首（LTR 向左为 -1，RTL 向右为 1）。
   /// 行首动作的方向是它的相反数。
   double get _actionSign =>
       Directionality.of(context) == TextDirection.ltr ? -1 : 1;
 
-  bool get _interactive => widget.enabled && _phase == _SwipePhase.idle;
+  SwipeActionSpec? get _endAction => widget.resolvedEndAction;
+  SwipeActionSpec? get _startAction => widget.startAction;
+
+  bool get _interactive =>
+      widget.enabled &&
+      _phase == _SwipePhase.idle &&
+      (_endAction != null || _startAction != null);
 
   @override
   void didUpdateWidget(covariant DiarySwipeActionItem oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final wasInteractive =
+        oldWidget.enabled &&
+        (oldWidget.resolvedEndAction != null || oldWidget.startAction != null);
+    final isInteractive =
+        widget.enabled && (_endAction != null || _startAction != null);
     if (widget.diaryId != oldWidget.diaryId) {
       // 宿主按 id 给条目 key，正常不会换 id；万一复用，回到静止态。
       _dragging = false;
       _downPosition = null;
       _phase = _SwipePhase.idle;
       _collapseFrom = null;
-      _leavingStartAction = null;
+      _leavingAction = null;
+      _leavingIsStart = null;
       _slide.value = 0;
       _collapse.value = 0;
       _armed = false;
       _armController.value = 0;
-    } else if (!widget.enabled &&
-        oldWidget.enabled &&
-        _phase == _SwipePhase.idle) {
-      // 拖动中进入选择模式：识别器随之移除、收不到松手，这里把卡片放回去。
+    } else if (!isInteractive && wasInteractive && _phase == _SwipePhase.idle) {
+      // 拖动中进入选择模式或两侧动作全撤：识别器随之移除、收不到松手，这里把卡片放回去。
       _dragging = false;
       _downPosition = null;
       _settle();
-    } else if (widget.startAction == null &&
-        oldWidget.startAction != null &&
-        _phase == _SwipePhase.idle &&
-        _slide.value < 0) {
-      // 卡片停在行首一侧时宿主撤掉了行首动作：同样放回原位，这次拖动不再
-      // 跟手（识别器还在，但 _dragging 已清，后续更新与松手都被忽略）。这样
-      // 生效时卡片在负侧就一定有行首动作（见 _commit）。
+    } else if (_phase == _SwipePhase.idle &&
+        ((_startAction == null &&
+                oldWidget.startAction != null &&
+                _slide.value < 0) ||
+            (_endAction == null &&
+                oldWidget.resolvedEndAction != null &&
+                _slide.value > 0))) {
+      // 卡片停在某一侧时宿主撤掉了那一侧的动作：同样放回原位，这次拖动不再
+      // 跟手（_dragging 已清，后续更新与松手都被忽略）。这样生效时停在的那
+      // 一侧一定拿得到对应的动作（见 _commit）。
       _dragging = false;
       _downPosition = null;
       _settle();
@@ -259,12 +323,13 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
       return;
     }
     final sign = _actionSign;
-    // 没有行首动作：只朝行尾动作的方向滑开，往回拖到原位为止，不越过另一侧。
-    // 有行首动作：越过原位即换到行首一侧继续跟手。
-    final lower = widget.startAction == null ? 0.0 : -1.0;
+    // 没配置动作的那一侧夹到 0：往回拖到原位为止，不越过另一侧；两侧都有
+    // 动作时，越过原位即换到另一侧继续跟手。
+    final lower = _startAction == null ? 0.0 : -1.0;
+    final upper = _endAction == null ? 0.0 : 1.0;
     final slide = (_slide.value + details.delta.dx * sign / width).clamp(
       lower,
-      1.0,
+      upper,
     );
     _slide.value = slide;
     // 正好停在原位（0）时仍算上一侧：没有可武装的距离，不影响结果。
@@ -319,16 +384,17 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
   }
 
   /// 生效：卡片滑出 → 条目收起 → 回调生效一侧的动作。动画被打断（页面销毁）
-  /// 时 TickerFuture 不会完成，后续步骤与回调都不会执行。行尾动作不收起
-  /// （[DiarySwipeActionItem.collapseOnSwipe] 为 false）时立即回调、卡片弹回。
+  /// 时 TickerFuture 不会完成，后续步骤与回调都不会执行。动作不收起
+  /// （[SwipeActionSpec.collapseOnSwipe] 为 false）时立即回调、卡片弹回。
   void _commit() {
-    // 武装时已越过阈值，符号即生效的一侧。卡片只在有行首动作时才会停在负侧
-    // （宿主撤掉行首动作时 didUpdateWidget 已把卡片放回、清掉武装），所以
-    // 这里负侧一定拿得到行首动作。
-    final startAction = _slide.value < 0 ? widget.startAction! : null;
-    if (startAction == null && !widget.collapseOnSwipe) {
+    // 武装时已越过阈值，符号即生效的一侧。卡片只在有对应动作时才会停在该侧
+    // （宿主撤掉动作时 didUpdateWidget 已把卡片放回、清掉武装），所以这里
+    // 一定拿得到生效那一侧的动作。
+    final isStart = _slide.value < 0;
+    final action = isStart ? _startAction! : _endAction!;
+    if (!action.collapseOnSwipe) {
       _setArmed(false);
-      widget.onSwiped();
+      action.onSwiped();
       _slide.animateBack(
         0,
         duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
@@ -338,11 +404,12 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
     }
     setState(() {
       _phase = _SwipePhase.leaving;
-      _leavingStartAction = startAction;
+      _leavingIsStart = isStart;
+      _leavingAction = action;
     });
     _slide
         .animateTo(
-          startAction == null ? 1 : -1,
+          isStart ? -1 : 1,
           duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
           curve: ExpressiveMotion.effects,
         )
@@ -362,12 +429,9 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
             if (!mounted) {
               return;
             }
-            // 与行尾动作一样优先取宿主最新的回调，撤掉了才用生效时那份。
-            if (startAction == null) {
-              widget.onSwiped();
-            } else {
-              (widget.startAction ?? startAction).onSwiped();
-            }
+            // 优先取宿主最新的回调，途中撤掉了才用生效时记下的那份。
+            final latest = isStart ? _startAction : _endAction;
+            (latest ?? action).onSwiped();
           });
         });
   }
@@ -375,23 +439,28 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
   @override
   Widget build(BuildContext context) {
     final sign = _actionSign;
-    final background = DiarySwipeActionBackground(
-      surfaceKey: DiarySwipeActionItem.backgroundKey,
-      slide: _endSlide,
-      collapse: _collapse,
-      armColor: _armColor,
-      armPop: _armPop,
-      actionSign: sign,
-      threshold: DiarySwipeActionItem.threshold,
-      armedIconScale: DiarySwipeActionItem.armedIconScale,
-      icon: widget.icon,
-      actionColor: widget.actionColor,
-      actionIconColor: widget.actionIconColor,
-      borderRadius: widget.borderRadius,
-    );
+    final endAction =
+        _endAction ?? (_leavingIsStart == false ? _leavingAction : null);
+    final background = endAction == null
+        ? null
+        : DiarySwipeActionBackground(
+            surfaceKey: DiarySwipeActionItem.backgroundKey,
+            slide: _endSlide,
+            collapse: _collapse,
+            armColor: _armColor,
+            armPop: _armPop,
+            actionSign: sign,
+            threshold: DiarySwipeActionItem.threshold,
+            armedIconScale: DiarySwipeActionItem.armedIconScale,
+            icon: endAction.icon,
+            actionColor: endAction.actionColor,
+            actionIconColor: endAction.actionIconColor,
+            borderRadius: widget.borderRadius,
+          );
     // 行首动作的背景：卡片朝行尾滑开时露在行首一侧，图标靠行首。没有行首
     // 动作时不建这一层，子树与只有行尾动作时相同。
-    final startAction = widget.startAction ?? _leavingStartAction;
+    final startAction =
+        _startAction ?? (_leavingIsStart == true ? _leavingAction : null);
     final startBackground = startAction == null
         ? null
         : DiarySwipeActionBackground(
@@ -422,18 +491,18 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
               (1 - ExpressiveMotion.effects.transform(_collapse.value)),
           child: child,
         ),
-        // 朝行首一侧生效时 _leavingStartAction 非空，startBackground 必然已建。
-        child: _leavingStartAction == null ? background : startBackground,
+        // 生效那一侧的背景必然已建（有 _leavingAction 兜底）。
+        child: _leavingIsStart == true ? startBackground : background,
       );
     } else {
       // passthrough：卡片收到的约束原样交下去（瀑布流的紧约束不被放松）；
-      // Clip.none：卡片投影画在条目外侧，不能被裁。行首背景插在中间：增删
-      // 它时首尾两个子组件按类型对上，卡片子树不会重挂。
+      // Clip.none：卡片投影画在条目外侧，不能被裁。背景层均是 Positioned，
+      // 卡片是 AnimatedBuilder，增删任一侧背景时卡片子树不会重挂。
       content = Stack(
         fit: StackFit.passthrough,
         clipBehavior: Clip.none,
         children: <Widget>[
-          Positioned.fill(child: background),
+          if (background != null) Positioned.fill(child: background),
           if (startBackground != null) Positioned.fill(child: startBackground),
           AnimatedBuilder(
             animation: _slide,
@@ -476,10 +545,19 @@ class _DiarySwipeActionItemState extends State<DiarySwipeActionItem>
     );
   }
 
-  /// 起手方向是否由卡片接住：只有开了 [DiarySwipeActionItem.releaseStartDrags]
-  /// 且没有行首动作时，朝行首动作方向（与 [_actionSign] 相反）的拖动不接。
-  bool _acceptsDirection(double sign) =>
-      !(widget.releaseStartDrags &&
-          widget.startAction == null &&
-          sign == -_actionSign);
+  /// 起手方向是否由卡片接住：开了 [DiarySwipeActionItem.releaseStartDrags] 且
+  /// 没有行首动作时，朝行首动作方向（与 [_actionSign] 相反）的拖动不接；
+  /// 开了 [DiarySwipeActionItem.releaseEndDrags] 且没有行尾动作时，朝行尾
+  /// 动作方向（与 [_actionSign] 相同）的拖动不接。
+  bool _acceptsDirection(double sign) {
+    if (widget.releaseStartDrags &&
+        _startAction == null &&
+        sign == -_actionSign) {
+      return false;
+    }
+    if (widget.releaseEndDrags && _endAction == null && sign == _actionSign) {
+      return false;
+    }
+    return true;
+  }
 }

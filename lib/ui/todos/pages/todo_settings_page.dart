@@ -227,7 +227,7 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                               ),
                       ),
                       // 滑动只在手机上有；桌面用右键菜单。
-                      if (!AppPlatform.isDesktop)
+                      if (!AppPlatform.isDesktop) ...<Widget>[
                         SettingsNavTile(
                           icon: FontAwesomeIcons.leftLong,
                           title: l10n.todoSettingsSwipeLeft,
@@ -237,6 +237,7 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                               : () => unawaited(() async {
                                   final action = await showTodoSwipeActionSheet(
                                     context,
+                                    title: l10n.todoSettingsSwipeLeft,
                                     current: settings.swipeLeft,
                                   );
                                   if (action != null) {
@@ -246,6 +247,29 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                                   }
                                 }()),
                         ),
+                        SettingsNavTile(
+                          icon: FontAwesomeIcons.rightLong,
+                          title: l10n.todoSettingsSwipeRight,
+                          value: todoSwipeActionLabel(
+                            l10n,
+                            settings.swipeRight,
+                          ),
+                          onTap: service == null
+                              ? null
+                              : () => unawaited(() async {
+                                  final action = await showTodoSwipeActionSheet(
+                                    context,
+                                    title: l10n.todoSettingsSwipeRight,
+                                    current: settings.swipeRight,
+                                  );
+                                  if (action != null) {
+                                    await save(
+                                      settings.copyWith(swipeRight: action),
+                                    );
+                                  }
+                                }()),
+                        ),
+                      ],
                     ],
                   ),
                   if (AppPlatform.supportsReminders) ...<Widget>[

@@ -14,10 +14,12 @@ import 'floating_top_bar.dart';
 /// Stack。无副作用。
 ///
 /// 状态与时机：
-/// - 显隐：[hideOnScroll] 时经 [ScrollChromeHider]（滚到顶端与底端都显示），
-///   以 `springSpatial` 弹簧推动，滚动中途反向时带着速度改道；不经滚动的
-///   内容（导图画布的平移缩放、点空白）冒泡 [FloatingTopBarRevealNotification]
-///   请求收起或浮出。关掉时始终显示（收起请求也不理）。
+/// - 显隐：[hideOnScroll] 时经 [ScrollChromeHider]（朝下累计滚过
+///   [hideScrollThreshold] 收起，往回滚过 [revealScrollThreshold] 或滚到顶端
+///   / 底端时浮出），以 `springSpatial` 弹簧推动，滚动中途反向时带着速度改道；
+///   不经滚动的内容（导图画布的平移缩放、点空白）冒泡
+///   [FloatingTopBarRevealNotification] 请求收起或浮出。关掉时始终显示（收起
+///   请求也不理）。
 /// - 标题胶囊：给了 [titleAnchor] 时，锚点（通常是页头的末尾）的下缘滚进
 ///   浮岛那一行之后才浮出；锚点不在树上（编辑器的虚拟滚动已把页头回收）时
 ///   视为已滚过。没给锚点时只要有 [title] 就一直显示（日期、翻页位置）。
@@ -41,6 +43,14 @@ class FloatingTopBarHost extends StatefulWidget {
     this.middle,
     this.insetChild = false,
   });
+
+  /// 向下滚动累计超过这个距离（dp）才自动收起浮岛：避免手指轻滑或微调位置
+  /// 就立刻收起，大致相当于滚过浮岛顶栏加两三行正文的距离。
+  static const double hideScrollThreshold = 72;
+
+  /// 向上回滚累计超过这个距离（dp）就重新浮出浮岛：比收起更灵敏，方便随时
+  /// 召回返回与操作按钮，同时仍过滤手指微小抖动。
+  static const double revealScrollThreshold = 24;
 
   final Widget child;
   final Widget? leading;
@@ -86,7 +96,11 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
     vsync: this,
     value: 1,
   );
-  final ScrollChromeHider _hider = ScrollChromeHider(revealAtEnd: true);
+  final ScrollChromeHider _hider = ScrollChromeHider(
+    revealAtEnd: true,
+    hideThreshold: FloatingTopBarHost.hideScrollThreshold,
+    revealThreshold: FloatingTopBarHost.revealScrollThreshold,
+  );
   bool _revealed = true;
   bool _titlePast = false;
   int _hideLockCount = 0;
@@ -100,6 +114,7 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
       _setRevealed(true);
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncTitle(null));
     } else if (!widget.hideOnScroll && oldWidget.hideOnScroll) {
+      _hider.reset();
       _setRevealed(true);
     }
   }
@@ -143,6 +158,7 @@ class _FloatingTopBarHostState extends State<FloatingTopBarHost>
       _hider.reset();
       _setRevealed(true);
     } else if (widget.hideOnScroll && _hideLockCount == 0) {
+      _hider.reset();
       _setRevealed(false);
     }
     return true;

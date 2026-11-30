@@ -19807,4 +19807,563 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiMemoryAddEntityAction => '追加';
+
+  @override
+  String get settingsAutoLocation => '場所と天気を自動取得';
+
+  @override
+  String get settingsAutoLocationSubtitle => '日記を書くときに場所と天気を記録します（手入力も可）';
+
+  @override
+  String get onboardingSplashSubtitle => '静かなプライベート日記';
+
+  @override
+  String get onboardingSkipSplash => 'オープニングをスキップ';
+
+  @override
+  String get onboardingWelcomeEyebrow => 'JOTSY へようこそ';
+
+  @override
+  String get onboardingWelcomeTitle => '開けばすぐ書ける、\n自分だけの場所。';
+
+  @override
+  String get onboardingWelcomeSubtitle =>
+      'Jotsy は静かなプライベート日記です。文章、写真、音声、気分まですべて端末内だけに保存されます。';
+
+  @override
+  String get onboardingHighlightWriteTitle => '気軽に書いて自由に整形';
+
+  @override
+  String get onboardingHighlightWriteDesc => '見出し、リスト、表、写真、録音を 1 ページに';
+
+  @override
+  String get onboardingHighlightMoodTitle => '気分とカレンダー';
+
+  @override
+  String get onboardingHighlightMoodDesc => '毎日の気分を色で残し、カレンダーで流れを振り返る';
+
+  @override
+  String get onboardingHighlightPrivateTitle => 'あなただけの記録';
+
+  @override
+  String get onboardingHighlightPrivateDesc =>
+      'アカウントもサーバーも不要。LAN 同期やクラウドバックアップに対応';
+
+  @override
+  String get onboardingGetStarted => 'はじめる';
+
+  @override
+  String get onboardingRestoreEntry => 'すでに日記がありますか？バックアップから復元';
+
+  @override
+  String get onboardingRestoreSheetTitle => '既存の日記を復元';
+
+  @override
+  String get onboardingRestoreSheetSubtitle =>
+      '復元元を選んでください。規約への同意後に復元を始め、元の設定も引き継ぎます。';
+
+  @override
+  String get onboardingRestoreFileTitle => 'バックアップファイルから復元';
+
+  @override
+  String get onboardingRestoreFileDesc => 'エクスポートした Jotsy バックアップを選択（暗号化対応）';
+
+  @override
+  String get onboardingRestoreCloudTitle => 'クラウドから復元';
+
+  @override
+  String get onboardingRestoreCloudDesc => 'WebDAV、S3、または連携したクラウドストレージ';
+
+  @override
+  String get onboardingRestoreLanTitle => '別の端末から移行';
+
+  @override
+  String get onboardingRestoreLanDesc => '同じ LAN 内でペアリングして直接同期';
+
+  @override
+  String get onboardingRestoreOtherTitle => '他のアプリからインポート';
+
+  @override
+  String get onboardingRestoreOtherDesc => '他の日記アプリのエクスポートやメーカーのクラウドメモ';
+
+  @override
+  String get onboardingRestoreOtherDescDesktop => '他の日記アプリのエクスポートファイル';
+
+  @override
+  String get onboardingRestoreIntentBanner => '同意して復元を続けます';
+
+  @override
+  String get onboardingTermsTitle => 'はじめる前に';
+
+  @override
+  String get onboardingTermsSubtitle => 'Jotsy がデータをどう扱うか、少しだけご確認ください。';
+
+  @override
+  String get onboardingPromiseLocalTitle => 'データは端末内だけに保存';
+
+  @override
+  String get onboardingPromiseLocalDesc =>
+      '日記、写真、録音、設定はすべて端末に保存されます。アカウントも開発者サーバーもありません。';
+
+  @override
+  String get onboardingPromiseNetworkTitle => '通信は使う機能だけ';
+
+  @override
+  String get onboardingPromiseNetworkDesc =>
+      '場所・天気、クラウドバックアップ、更新確認、AI アシスタントは必要な情報だけを送信します。';
+
+  @override
+  String get onboardingPromisePermTitle => '権限は使うときだけ確認';
+
+  @override
+  String get onboardingPromisePermDesc => 'マイク、位置情報、写真、通知は関連機能を初めて使うときだけ確認します。';
+
+  @override
+  String get onboardingOpenSourceNote =>
+      'Jotsy はオープンソースで、広告や第三者の計測 SDK は一切含みません。';
+
+  @override
+  String get onboardingAgreePrefix => '以下に同意します：';
+
+  @override
+  String get onboardingTermsLink => '利用規約';
+
+  @override
+  String get onboardingAgreeAnd => '・';
+
+  @override
+  String get onboardingPrivacyLink => 'プライバシーポリシー';
+
+  @override
+  String get onboardingAgreeTip => '先に同意にチェックを入れてください';
+
+  @override
+  String get onboardingAcceptContinue => '同意して続ける';
+
+  @override
+  String get onboardingDecline => '同意しない';
+
+  @override
+  String get onboardingDeclineDialogTitle => '本当に同意しませんか？';
+
+  @override
+  String get onboardingDeclineDialogBody =>
+      'Jotsy の利用には利用規約とプライバシーポリシーへの同意が必要です。同意しない場合はアプリを終了します。いつでも戻って確認できます。';
+
+  @override
+  String get onboardingDeclineStay => '考え直す';
+
+  @override
+  String get onboardingDeclineExit => 'アプリを終了';
+
+  @override
+  String get onboardingSheetGotIt => 'わかりました';
+
+  @override
+  String get onboardingPrivacySheetTitle => 'プライバシーポリシー';
+
+  @override
+  String get onboardingPrivacySheetMeta => '施行日 2026-11-29';
+
+  @override
+  String get onboardingTermsSheetTitle => '利用規約';
+
+  @override
+  String get onboardingTermsSheetMeta => '施行日 2026-11-30';
+
+  @override
+  String get onboardingPrivacySec1Title => '概要';
+
+  @override
+  String get onboardingPrivacySec1Body =>
+      'Jotsy はオープンソースのローカル日記アプリです。アカウント制度も開発者サーバーもなく、日記の内容や個人情報を収集・受信・保存することはありません。';
+
+  @override
+  String get onboardingPrivacySec2Title => 'データの保存場所';
+
+  @override
+  String get onboardingPrivacySec2Body =>
+      '日記、タグ、記念日、写真、動画、録音、添付ファイルは端末内のアプリ専用領域に保存されます。アンインストールやデータ消去で削除されるため、暗号化対応のフルバックアップをいつでもエクスポートできます。';
+
+  @override
+  String get onboardingPrivacySec3Title => '通信が発生するとき';
+
+  @override
+  String get onboardingPrivacySec3Body =>
+      '必要な場面でのみ、機能に最小限の内容だけ送信します：場所と天気の自動取得、クラウドバックアップと復元、更新の確認と取得、メーカーや WPS クラウドからのメモ取り込み、AI アシスタント（初期オフ）、LAN 同期（サーバー不使用）。';
+
+  @override
+  String get onboardingPrivacySec4Title => '権限';
+
+  @override
+  String get onboardingPrivacySec4Body =>
+      'マイクは録音時のみ、位置情報は場所・天気取得時のみ、写真とファイルは選択した項目のみ、通知は設定した ToDo リマインダーと集中タイマーのみに使用します。';
+
+  @override
+  String get onboardingPrivacySec5Title => '外部サービス';
+
+  @override
+  String get onboardingPrivacySec5Body =>
+      'オンライン機能で利用する各サービスは、それぞれのプライバシーポリシーに従って処理を行います。Jotsy に広告や第三者の分析 SDK は含まれません。';
+
+  @override
+  String get onboardingPrivacyFooter => '全文は Jotsy 公式サイトのプライバシーポリシーページをご覧ください。';
+
+  @override
+  String get onboardingTermsIntro =>
+      'Jotsy へようこそ。ご利用前に以下の規約をよくお読みください。引き続き利用することで本規約に同意したものとみなされます。同意されない場合は終了してアンインストールしてください。';
+
+  @override
+  String get onboardingTermsSec1Title => '1. サービスについて';
+
+  @override
+  String get onboardingTermsSec1Body1 =>
+      'Jotsy は無料・オープンソースのローカル日記アプリ（Android / Windows / Linux 対応）で、広告・アカウント・開発者サーバーはありません。リッチテキストやマルチメディア日記、ノートブック、テンプレート、タイムカプセル、カレンダーと記念日、ToDo と集中タイマー、マインドマップ、ローカルバックアップと書き出しに加え、任意のクラウドバックアップ、LAN 同期、ご自身の API を使う AI アシスタントを提供します。';
+
+  @override
+  String get onboardingTermsSec1Body2 =>
+      'Jotsy は無料で利用できます。任意の寄付や支援は開発・維持のためのものであり、有料サービス契約を構成せず、追加機能を解放するものでもありません。';
+
+  @override
+  String get onboardingTermsSec2Title => '2. コンテンツとデータの責任';
+
+  @override
+  String get onboardingTermsSec2Body1 =>
+      'Jotsy に作成・インポート・保存したすべての文章、写真、動画、録音、添付ファイル、設定はあなたのものです。開発者が権利を主張したり内容にアクセスしたりすることはありません。適用法令を遵守し、記録・書き出し・共有する内容についてはご自身で責任を負ってください。';
+
+  @override
+  String get onboardingTermsSec2Body2 =>
+      'データは既定で端末内のみに保存されます。アンインストール、データ消去、端末の故障や紛失によりデータが永久に失われる場合があります。暗号化バックアップのパスワードやアプリパスコードを忘れた場合も開発者は復元できません。定期的なバックアップやクラウド・LAN 同期の活用と、パスワードの安全な管理をおすすめします。';
+
+  @override
+  String get onboardingTermsSec3Title => '3. オンライン機能と外部サービス';
+
+  @override
+  String get onboardingTermsSec3Body1 =>
+      '場所と天気の自動取得（Amap、QWeather）、クラウドバックアップと復元（WebDAV / S3 や連携ドライブ）、更新確認（GitHub Releases とミラー）、メーカー・WPS クラウドメモの取り込み、ご自身で設定した AI サービスを利用する場合、通信は端末から各サービスへ直接行われ、開発者を経由しません。';
+
+  @override
+  String get onboardingTermsSec3Body2 =>
+      '外部サービスの提供状況、料金、仕様、プライバシーポリシーは各提供元が定めます。API キーや認証情報はご自身で管理し、各サービスの規約を遵守してください。AI アシスタントの生成内容は参考情報としてご自身でご確認ください。';
+
+  @override
+  String get onboardingTermsSec4Title => '4. オープンソースライセンス';
+
+  @override
+  String get onboardingTermsSec4Body =>
+      'Jotsy のソースコードは GNU 一般公衆利用許諾書第 3 版（GPL-3.0）のもと github.com/CikeSeven/jotsy で公開されています。GPL-3.0 に従い自由に利用・閲覧・改変・再配布でき、本規約と GPL-3.0 の権利が矛盾する場合は GPL-3.0 が優先されます。同梱の外部オープンソースライブラリおよびフォントには各ライセンスが適用されます。';
+
+  @override
+  String get onboardingTermsSec5Title => '5. 免責事項';
+
+  @override
+  String get onboardingTermsSec5Body1 =>
+      '本ソフトウェアは「現状のまま（AS IS）」で提供されます。適用法令で許される最大限の範囲において、開発者は商品性、特定目的への適合性、継続的な稼働、不具合がないことについて明示・黙示を問わず保証しません。';
+
+  @override
+  String get onboardingTermsSec5Body2 =>
+      '端末の故障、OS 更新、誤削除やアンインストール、パスワード紛失、外部サービスの停止・変更、または安全でないネットワークでの LAN 同期に起因するデータ損失、情報漏洩、その他間接的な損害について、開発者は責任を負いません。';
+
+  @override
+  String get onboardingTermsSec6Title => '6. 規約の変更とお問い合わせ';
+
+  @override
+  String get onboardingTermsSec6Body =>
+      '機能の更新に伴い本規約を改定することがあります。最新版と施行日はアプリ内またはリポジトリで公開し、変更履歴は GitHub のコミット履歴で確認できます。ご質問やご要望は GitHub Issues（github.com/CikeSeven/jotsy/issues）よりご連絡ください。';
+
+  @override
+  String get onboardingSkipSetup => 'スキップ';
+
+  @override
+  String get onboardingNextStep => '次へ';
+
+  @override
+  String get onboardingFinishSetup => '完了';
+
+  @override
+  String onboardingStepLabel(int step, String name) {
+    return 'ステップ $step · $name';
+  }
+
+  @override
+  String get onboardingProgressLabel => 'セットアップの進捗';
+
+  @override
+  String get onboardingStepLookName => '外観';
+
+  @override
+  String get onboardingLookTitle => '好みの見た目を選ぶ';
+
+  @override
+  String get onboardingLookSubtitle => 'テーマカラーとライト・ダークはすぐ反映され、設定からいつでも変えられます。';
+
+  @override
+  String get onboardingPreviewCard1Date => '11月29日・土';
+
+  @override
+  String get onboardingPreviewCard1Title => '雨上がりの夕方散歩';
+
+  @override
+  String get onboardingPreviewCard1Body => '草の匂いが漂う空気の中、街灯が一つずつ灯っていく。';
+
+  @override
+  String get onboardingPreviewCard2Date => '11月26日・水';
+
+  @override
+  String get onboardingPreviewCard2Title => '1年後の自分へ';
+
+  @override
+  String get onboardingPreviewCard2Body => 'そのときも今日の気持ちを覚えていますように。';
+
+  @override
+  String get onboardingPreviewCard3Date => '11月22日・土';
+
+  @override
+  String get onboardingPreviewCard3Title => '海辺の遊歩道';
+
+  @override
+  String get onboardingPreviewDateHeader => '11月30日 日曜';
+
+  @override
+  String get onboardingPreviewTagPlan => '計画';
+
+  @override
+  String get onboardingThemeModeLabel => 'テーマモード';
+
+  @override
+  String get onboardingThemeColorLabel => 'テーマカラー';
+
+  @override
+  String get onboardingFontSizeLabel => '文字サイズ';
+
+  @override
+  String get onboardingFontSizeSmall => '小';
+
+  @override
+  String get onboardingFontSizeNormal => '標準';
+
+  @override
+  String get onboardingFontSizeLarge => '大';
+
+  @override
+  String get onboardingStepHomeName => 'ホーム';
+
+  @override
+  String get onboardingHomeTitle => 'ホームを自分らしく';
+
+  @override
+  String get onboardingHomeSubtitle => 'カードスタイルと一覧レイアウトを選んで、開くたび心地よい画面に。';
+
+  @override
+  String get onboardingCardStyleMoreHint =>
+      'ギャラリー、手帳、気分カラー、ガラスなどのスタイルは 設定 › 外観 › 日記カードスタイル で選べます。';
+
+  @override
+  String get onboardingLayoutLabel => 'リストレイアウト';
+
+  @override
+  String get onboardingLayoutSingle => '1列リスト';
+
+  @override
+  String get onboardingLayoutWaterfall => '2列マソンリー';
+
+  @override
+  String get onboardingNavStyleLabel => 'ナビバーのスタイル';
+
+  @override
+  String get onboardingStepFeaturesName => '機能';
+
+  @override
+  String get onboardingFeaturesTitle => '必要な機能だけオンに';
+
+  @override
+  String get onboardingFeaturesSubtitle =>
+      'オフにしても入口が隠れるだけでデータは残ります。設定 › 機能管理 からいつでも変更できます。';
+
+  @override
+  String get onboardingPresetRecommended => 'おすすめ';
+
+  @override
+  String get onboardingPresetMinimal => 'シンプル';
+
+  @override
+  String get onboardingPresetAll => 'すべてオン';
+
+  @override
+  String onboardingFeaturesEnabledCount(int count) {
+    return '$count 個の機能がオン';
+  }
+
+  @override
+  String onboardingFeaturesCustomNote(int count) {
+    return 'カスタム · $count 個の機能がオン';
+  }
+
+  @override
+  String get onboardingAiMemoryDesc => '会話をまたいで好み・人物・近況を記憶（設定したサービスのみに送信）';
+
+  @override
+  String get onboardingAiTitle => 'AI サービスを接続';
+
+  @override
+  String get onboardingAiSubtitle =>
+      'Jotsy に内蔵モデルはありません。ご自身の API とキーを使います。後から追加することもできます。';
+
+  @override
+  String get onboardingAiPresetNote =>
+      'プリセットはエンドポイント URL のみ入力します。モデルは接続後にプロバイダーから取得します。';
+
+  @override
+  String get onboardingAiLocalSub => 'ローカル実行・キー不要';
+
+  @override
+  String get onboardingAiCustomSub => 'エンドポイント URL を手入力';
+
+  @override
+  String get onboardingAiChangeProvider => '変更';
+
+  @override
+  String get onboardingAiKeyHint => 'API キーを貼り付け';
+
+  @override
+  String get onboardingAiKeyOptionalHint => 'ローカルサービスは空欄可';
+
+  @override
+  String get onboardingAiKeyLocalNote => 'キーはこの端末のみに保存され、バックアップや同期には含まれません';
+
+  @override
+  String get onboardingAiShowKey => 'キーを表示';
+
+  @override
+  String get onboardingAiHideKey => 'キーを隠す';
+
+  @override
+  String get onboardingAiTestAction => '接続テスト';
+
+  @override
+  String get onboardingAiRetestAction => '再テスト';
+
+  @override
+  String get onboardingAiTesting => '接続中…';
+
+  @override
+  String get onboardingAiTestAndContinue => 'テストして次へ';
+
+  @override
+  String get onboardingAiSaveAndContinue => '保存して次へ';
+
+  @override
+  String get onboardingAiAddLater => 'あとで追加';
+
+  @override
+  String get onboardingAiSelectFirstToast => '先にプロバイダーを選ぶか「あとで追加」をタップしてください';
+
+  @override
+  String get onboardingAiLaterToast =>
+      'AI アシスタントはオンのままです。設定 › AI アシスタント からいつでも追加できます';
+
+  @override
+  String get onboardingAiConnectOkTitle => '接続成功';
+
+  @override
+  String onboardingAiConnectOkBody(int count) {
+    return '$count 件のモデルを取得しました。設定 › AI アシスタント からいつでも選択・割り当てできます。';
+  }
+
+  @override
+  String get onboardingAiConnectOkEmptyBody =>
+      '接続できましたがモデル一覧は空でした。設定 › AI アシスタント から手動で追加できます。';
+
+  @override
+  String get onboardingAiConnectFailTitle => '接続失敗';
+
+  @override
+  String get onboardingAiUrlInvalid =>
+      'http:// または https:// で始まる URL を入力してください';
+
+  @override
+  String get onboardingAiKeyRequired => '先に API キーを入力してください';
+
+  @override
+  String get onboardingStepSecurityName => 'セキュリティと通信';
+
+  @override
+  String get onboardingSecurityTitle => '最後に、日記を守る設定を';
+
+  @override
+  String get onboardingSecuritySubtitle => 'これらはすべて後から設定で変更できます。';
+
+  @override
+  String get onboardingSecurityLockGroup => 'アプリロック';
+
+  @override
+  String get onboardingSecurityLockDesc => 'Jotsy を開くときに指紋・顔・パスコードで確認';
+
+  @override
+  String get onboardingSecurityLockMethodLabel => '認証方法';
+
+  @override
+  String get onboardingSecurityLockDelayLabel => 'アプリを離れた後にロック';
+
+  @override
+  String get onboardingSecurityNetworkGroup => 'ネットワーク';
+
+  @override
+  String get onboardingSecurityAutoUpdateDesc => '起動時に新バージョンを確認（バージョン情報のみ取得）';
+
+  @override
+  String get onboardingSecurityReminderGroup => 'リマインダー';
+
+  @override
+  String get onboardingSecurityNotifTitle => '通知の権限';
+
+  @override
+  String get onboardingSecurityNotifDesc => 'ToDo をオンにしたため、リマインダーに通知権限が必要です';
+
+  @override
+  String get onboardingSecurityNotifAllow => '許可';
+
+  @override
+  String get onboardingSecurityNotifDone => '確認済み';
+
+  @override
+  String get onboardingDoneTitle => '準備完了。\n最初の日記を書きましょう。';
+
+  @override
+  String get onboardingDoneSubtitle => 'これらの設定は「設定」からいつでも変更できます。';
+
+  @override
+  String get onboardingDoneWriteFirst => '最初の日記を書く';
+
+  @override
+  String get onboardingDoneGoHome => 'まずホームを見る';
+
+  @override
+  String get onboardingDoneRestoreTitle => 'おかえりなさい。\n日記を取り戻しましょう。';
+
+  @override
+  String get onboardingDoneRestoreSubtitle =>
+      '復元すると以前の日記と設定が戻るため、初期設定はスキップしました。';
+
+  @override
+  String get onboardingDoneStartRestore => '復元をはじめる';
+
+  @override
+  String onboardingSummaryFeatures(int count) {
+    return '$count 件オン';
+  }
+
+  @override
+  String onboardingSummaryLockOn(String method) {
+    return 'オン · $method';
+  }
+
+  @override
+  String get onboardingSummaryLockOff => 'オフ';
+
+  @override
+  String get onboardingSummaryMemoryOn => '記憶オン';
+
+  @override
+  String get onboardingColorMonochrome => '白黒';
 }

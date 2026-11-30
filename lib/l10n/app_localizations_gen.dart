@@ -34840,6 +34840,1038 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get aiMemoryAddEntityAction;
+
+  /// Toggle title for automatic location and weather lookup while writing diaries
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic location & weather'**
+  String get settingsAutoLocation;
+
+  /// Toggle subtitle for automatic location and weather lookup
+  ///
+  /// In en, this message translates to:
+  /// **'Record your place and weather while writing, or enter them manually'**
+  String get settingsAutoLocationSubtitle;
+
+  /// Subtitle displayed under Jotsy title during the onboarding splash intro
+  ///
+  /// In en, this message translates to:
+  /// **'A quiet private diary'**
+  String get onboardingSplashSubtitle;
+
+  /// Semantic label for tapping to skip the onboarding splash animation
+  ///
+  /// In en, this message translates to:
+  /// **'Skip intro animation'**
+  String get onboardingSkipSplash;
+
+  /// Small eyebrow heading above the main onboarding welcome title
+  ///
+  /// In en, this message translates to:
+  /// **'WELCOME TO JOTSY'**
+  String get onboardingWelcomeEyebrow;
+
+  /// Main two-line headline on the onboarding welcome screen
+  ///
+  /// In en, this message translates to:
+  /// **'Open and write,\njust for yourself.'**
+  String get onboardingWelcomeTitle;
+
+  /// Introductory paragraph below the welcome headline
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy is a quiet private diary. Write, add photos, record voice notes, and track moods — everything stays on your device.'**
+  String get onboardingWelcomeSubtitle;
+
+  /// First welcome highlight title about rich-text writing
+  ///
+  /// In en, this message translates to:
+  /// **'Write freely'**
+  String get onboardingHighlightWriteTitle;
+
+  /// First welcome highlight description
+  ///
+  /// In en, this message translates to:
+  /// **'Headings, checklists, tables, photos, and recordings on one page'**
+  String get onboardingHighlightWriteDesc;
+
+  /// Second welcome highlight title about moods and calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Moods & calendar'**
+  String get onboardingHighlightMoodTitle;
+
+  /// Second welcome highlight description
+  ///
+  /// In en, this message translates to:
+  /// **'A mood color for each day to see your rhythm across the calendar'**
+  String get onboardingHighlightMoodDesc;
+
+  /// Third welcome highlight title about local privacy
+  ///
+  /// In en, this message translates to:
+  /// **'Yours alone'**
+  String get onboardingHighlightPrivateTitle;
+
+  /// Third welcome highlight description
+  ///
+  /// In en, this message translates to:
+  /// **'No accounts or servers — optional LAN sync and cloud backup'**
+  String get onboardingHighlightPrivateDesc;
+
+  /// Primary button on welcome screen to start onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get onboardingGetStarted;
+
+  /// Secondary text button on welcome screen to open restore options
+  ///
+  /// In en, this message translates to:
+  /// **'Already have diaries? Restore from backup'**
+  String get onboardingRestoreEntry;
+
+  /// Bottom sheet title for choosing a diary restore source during onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Restore existing diaries'**
+  String get onboardingRestoreSheetTitle;
+
+  /// Bottom sheet subtitle explaining the restore onboarding path
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a source first; restoration starts after accepting the terms and brings back your settings.'**
+  String get onboardingRestoreSheetSubtitle;
+
+  /// Restore source option: local Jotsy ZIP backup
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup file'**
+  String get onboardingRestoreFileTitle;
+
+  /// Description for restoring from a local backup file
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an exported Jotsy backup, including encrypted archives'**
+  String get onboardingRestoreFileDesc;
+
+  /// Restore source option: cloud backup
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from cloud'**
+  String get onboardingRestoreCloudTitle;
+
+  /// Description for restoring from cloud backup
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV, S3, or a cloud drive you authorize'**
+  String get onboardingRestoreCloudDesc;
+
+  /// Restore source option: LAN sync migration
+  ///
+  /// In en, this message translates to:
+  /// **'Migrate from another device'**
+  String get onboardingRestoreLanTitle;
+
+  /// Description for migrating over LAN sync
+  ///
+  /// In en, this message translates to:
+  /// **'Pair on the same local network and sync directly'**
+  String get onboardingRestoreLanDesc;
+
+  /// Restore source option: import from other journal apps
+  ///
+  /// In en, this message translates to:
+  /// **'Import from other apps'**
+  String get onboardingRestoreOtherTitle;
+
+  /// Mobile description for importing from other diary apps and vendor clouds
+  ///
+  /// In en, this message translates to:
+  /// **'Export files from other journal apps, or vendor cloud notes'**
+  String get onboardingRestoreOtherDesc;
+
+  /// Desktop description for importing from other diary apps without cloud login
+  ///
+  /// In en, this message translates to:
+  /// **'Export files from other journal apps'**
+  String get onboardingRestoreOtherDescDesktop;
+
+  /// Banner badge on terms screen when user entered via restore flow
+  ///
+  /// In en, this message translates to:
+  /// **'Accept to continue restoring'**
+  String get onboardingRestoreIntentBanner;
+
+  /// Headline on the terms and privacy agreement screen
+  ///
+  /// In en, this message translates to:
+  /// **'Before you begin'**
+  String get onboardingTermsTitle;
+
+  /// Subtitle on the terms and privacy screen
+  ///
+  /// In en, this message translates to:
+  /// **'Take a minute to see how Jotsy treats your data.'**
+  String get onboardingTermsSubtitle;
+
+  /// First privacy promise title on terms screen
+  ///
+  /// In en, this message translates to:
+  /// **'Your content stays on your device'**
+  String get onboardingPromiseLocalTitle;
+
+  /// First privacy promise description
+  ///
+  /// In en, this message translates to:
+  /// **'Entries, photos, recordings, and settings stay local. Jotsy has no accounts and no developer-operated servers.'**
+  String get onboardingPromiseLocalDesc;
+
+  /// Second privacy promise title
+  ///
+  /// In en, this message translates to:
+  /// **'Network is only for features you use'**
+  String get onboardingPromiseNetworkTitle;
+
+  /// Second privacy promise description
+  ///
+  /// In en, this message translates to:
+  /// **'Location & weather, cloud backup, update checks, and AI assistant send only what that feature needs.'**
+  String get onboardingPromiseNetworkDesc;
+
+  /// Third privacy promise title
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions asked only when needed'**
+  String get onboardingPromisePermTitle;
+
+  /// Third privacy promise description
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone, location, photos, and notifications are requested only the first time you use them.'**
+  String get onboardingPromisePermDesc;
+
+  /// Footer note below the privacy promise card
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy is open source, with no ads or third-party analytics SDKs.'**
+  String get onboardingOpenSourceNote;
+
+  /// Checkbox prefix text before Terms and Privacy links
+  ///
+  /// In en, this message translates to:
+  /// **'I have read and agree to the'**
+  String get onboardingAgreePrefix;
+
+  /// Clickable link text for User Agreement
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of Use'**
+  String get onboardingTermsLink;
+
+  /// Conjunction between Terms of Use and Privacy Policy links
+  ///
+  /// In en, this message translates to:
+  /// **'and'**
+  String get onboardingAgreeAnd;
+
+  /// Clickable link text for Privacy Policy
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Policy'**
+  String get onboardingPrivacyLink;
+
+  /// Tooltip shown when user taps Agree and continue without checking the box
+  ///
+  /// In en, this message translates to:
+  /// **'Please check to agree first'**
+  String get onboardingAgreeTip;
+
+  /// Primary button on terms screen
+  ///
+  /// In en, this message translates to:
+  /// **'Agree and continue'**
+  String get onboardingAcceptContinue;
+
+  /// Secondary text button to decline terms
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get onboardingDecline;
+
+  /// Confirmation dialog title when user declines terms
+  ///
+  /// In en, this message translates to:
+  /// **'Decline terms?'**
+  String get onboardingDeclineDialogTitle;
+
+  /// Confirmation dialog body explaining that declining exits the app
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy requires your agreement to the Terms of Use and Privacy Policy to continue. If you decline, the app will close and you can review them again anytime.'**
+  String get onboardingDeclineDialogBody;
+
+  /// Cancel button in decline confirmation dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Reconsider'**
+  String get onboardingDeclineStay;
+
+  /// Destructive confirm button in decline confirmation dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Exit app'**
+  String get onboardingDeclineExit;
+
+  /// Dismiss button at the bottom of legal document sheets
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get onboardingSheetGotIt;
+
+  /// Header title of the Privacy Policy bottom sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Policy'**
+  String get onboardingPrivacySheetTitle;
+
+  /// Effective date subtitle in the Privacy Policy sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Effective 2026-11-29'**
+  String get onboardingPrivacySheetMeta;
+
+  /// Header title of the Terms of Use bottom sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of Use'**
+  String get onboardingTermsSheetTitle;
+
+  /// Effective date subtitle in the Terms of Use sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Effective 2026-11-30'**
+  String get onboardingTermsSheetMeta;
+
+  /// Privacy Policy sheet section 1 title
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get onboardingPrivacySec1Title;
+
+  /// Privacy Policy sheet section 1 body
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy is an open-source, local-first diary app with no account system and no developer-operated servers. The developer does not collect, receive, or store any of your diary content or personal information.'**
+  String get onboardingPrivacySec1Body;
+
+  /// Privacy Policy sheet section 2 title
+  ///
+  /// In en, this message translates to:
+  /// **'Where your data lives'**
+  String get onboardingPrivacySec2Title;
+
+  /// Privacy Policy sheet section 2 body
+  ///
+  /// In en, this message translates to:
+  /// **'Entries, tags, anniversaries, photos, videos, recordings, and attachments are stored in the app\'s private directory on your device. Uninstalling the app or clearing app data deletes them; you can export a full (optionally encrypted) backup anytime.'**
+  String get onboardingPrivacySec2Body;
+
+  /// Privacy Policy sheet section 3 title
+  ///
+  /// In en, this message translates to:
+  /// **'When Jotsy goes online'**
+  String get onboardingPrivacySec3Title;
+
+  /// Privacy Policy sheet section 3 body
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy connects only when needed and sends only what each feature requires: automatic location & weather, cloud backup & restore, update checks, importing notes from vendor or WPS clouds, AI assistant (off by default), and LAN sync (direct between paired devices, no server).'**
+  String get onboardingPrivacySec3Body;
+
+  /// Privacy Policy sheet section 4 title
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get onboardingPrivacySec4Title;
+
+  /// Privacy Policy sheet section 4 body
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone is used only while recording; location only when automatic location & weather is used; photos and files only for items you pick to insert or import; notifications only for your to-do reminders and focus timer.'**
+  String get onboardingPrivacySec4Body;
+
+  /// Privacy Policy sheet section 5 title
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party services'**
+  String get onboardingPrivacySec5Title;
+
+  /// Privacy Policy sheet section 5 body
+  ///
+  /// In en, this message translates to:
+  /// **'Services involved in online features handle requests under their own privacy policies. Jotsy contains no advertising or third-party analytics SDKs.'**
+  String get onboardingPrivacySec5Body;
+
+  /// Footer line at the end of the Privacy Policy sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Read the full Privacy Policy on the official Jotsy website.'**
+  String get onboardingPrivacyFooter;
+
+  /// Opening paragraph of the Terms of Use sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Jotsy. Please read these terms carefully before using the app. Continuing to use Jotsy means you understand and agree to these terms; if you do not agree, you may exit and uninstall the app.'**
+  String get onboardingTermsIntro;
+
+  /// Terms of Use section 1 heading
+  ///
+  /// In en, this message translates to:
+  /// **'1. About the Service'**
+  String get onboardingTermsSec1Title;
+
+  /// Terms of Use section 1 paragraph 1
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy is a free, open-source, local-first diary app (for Android, Windows, and Linux) with no ads, no accounts, and no developer-operated servers. It offers rich-text and multimedia journaling, notebooks, templates, time capsules, calendar and anniversaries, to-dos and focus timer, mind maps, local backups and exports, plus optional cloud backup, LAN sync, and bring-your-own-key AI assistant.'**
+  String get onboardingTermsSec1Body1;
+
+  /// Terms of Use section 1 paragraph 2
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy is free to use. Any voluntary tip or donation supports development and maintenance only, does not form a paid service contract, and does not unlock additional features.'**
+  String get onboardingTermsSec1Body2;
+
+  /// Terms of Use section 2 heading
+  ///
+  /// In en, this message translates to:
+  /// **'2. Your Content & Data Responsibility'**
+  String get onboardingTermsSec2Title;
+
+  /// Terms of Use section 2 paragraph 1
+  ///
+  /// In en, this message translates to:
+  /// **'All entries, photos, videos, recordings, attachments, and settings you create, import, or store in Jotsy belong solely to you. The developer claims no rights over your content and does not collect or access it. Please follow applicable laws and take responsibility for what you record, export, and share.'**
+  String get onboardingTermsSec2Body1;
+
+  /// Terms of Use section 2 paragraph 2
+  ///
+  /// In en, this message translates to:
+  /// **'All data is stored locally on your device by default. Uninstalling the app, clearing app data, or losing or damaging your device may permanently erase your data. Forgotten backup encryption passwords or app passcodes cannot be recovered by the developer. Please export backups regularly or enable cloud backup / LAN sync, and keep passwords safe.'**
+  String get onboardingTermsSec2Body2;
+
+  /// Terms of Use section 3 heading
+  ///
+  /// In en, this message translates to:
+  /// **'3. Online Features & Third-Party Services'**
+  String get onboardingTermsSec3Title;
+
+  /// Terms of Use section 3 paragraph 1
+  ///
+  /// In en, this message translates to:
+  /// **'When you choose to use automatic location & weather (Amap, QWeather), cloud backup & restore (WebDAV / S3 or authorized drives), update checks (GitHub Releases and mirrors), vendor or WPS cloud note import, or your own AI service, requests go directly from your device to those services without passing through the Jotsy developer.'**
+  String get onboardingTermsSec3Body1;
+
+  /// Terms of Use section 3 paragraph 2
+  ///
+  /// In en, this message translates to:
+  /// **'Availability, pricing, API terms, and privacy policies of those third-party services are governed by their providers. Please safeguard your API keys and credentials and follow each provider\'s terms. AI assistant output comes from the model you configure and is for reference only.'**
+  String get onboardingTermsSec3Body2;
+
+  /// Terms of Use section 4 heading
+  ///
+  /// In en, this message translates to:
+  /// **'4. Open-Source License'**
+  String get onboardingTermsSec4Title;
+
+  /// Terms of Use section 4 body
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy\'s source code is licensed under the GNU General Public License v3.0 (GPL-3.0) at github.com/CikeSeven/jotsy. You may freely use, inspect, modify, and redistribute the source code under GPL-3.0; if anything in these terms conflicts with rights granted by GPL-3.0, GPL-3.0 prevails. Third-party open-source libraries and bundled fonts remain subject to their respective licenses.'**
+  String get onboardingTermsSec4Body;
+
+  /// Terms of Use section 5 heading
+  ///
+  /// In en, this message translates to:
+  /// **'5. Disclaimer'**
+  String get onboardingTermsSec5Title;
+
+  /// Terms of Use section 5 paragraph 1
+  ///
+  /// In en, this message translates to:
+  /// **'This software is provided \"AS IS\". To the fullest extent permitted by applicable law, the developer disclaims all express or implied warranties, including merchantability, fitness for a particular purpose, uninterrupted operation, or freedom from defects.'**
+  String get onboardingTermsSec5Body1;
+
+  /// Terms of Use section 5 paragraph 2
+  ///
+  /// In en, this message translates to:
+  /// **'The developer is not liable for data loss, privacy exposure, or indirect damages caused by device failure, OS updates, accidental deletion or uninstallation, forgotten passwords, third-party service outages or changes, or using LAN sync on untrusted networks.'**
+  String get onboardingTermsSec5Body2;
+
+  /// Terms of Use section 6 heading
+  ///
+  /// In en, this message translates to:
+  /// **'6. Changes & Contact'**
+  String get onboardingTermsSec6Title;
+
+  /// Terms of Use section 6 body
+  ///
+  /// In en, this message translates to:
+  /// **'We may update these terms as features evolve and publish the latest version with its effective date in the app or repository; revision history is available in the GitHub commit log. For questions or feedback, please reach out via GitHub Issues (github.com/CikeSeven/jotsy/issues).'**
+  String get onboardingTermsSec6Body;
+
+  /// Top bar action to skip personalization steps
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get onboardingSkipSetup;
+
+  /// Primary button label to move to the next onboarding step
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get onboardingNextStep;
+
+  /// Primary button label on the final onboarding setup step
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get onboardingFinishSetup;
+
+  /// Eyebrow step indicator for onboarding setup steps
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} · {name}'**
+  String onboardingStepLabel(int step, String name);
+
+  /// Accessibility label for onboarding step progress indicator
+  ///
+  /// In en, this message translates to:
+  /// **'Setup progress'**
+  String get onboardingProgressLabel;
+
+  /// Short step name for onboarding appearance step
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get onboardingStepLookName;
+
+  /// Headline on onboarding appearance step
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a look you like'**
+  String get onboardingLookTitle;
+
+  /// Subtitle on onboarding appearance step
+  ///
+  /// In en, this message translates to:
+  /// **'Theme color and light/dark mode apply right away, and you can change them anytime in Settings.'**
+  String get onboardingLookSubtitle;
+
+  /// Sample date on first preview card in onboarding appearance step
+  ///
+  /// In en, this message translates to:
+  /// **'Nov 29 · Sat'**
+  String get onboardingPreviewCard1Date;
+
+  /// Sample title on first preview card
+  ///
+  /// In en, this message translates to:
+  /// **'Evening walk after rain'**
+  String get onboardingPreviewCard1Title;
+
+  /// Sample body on first preview card
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh grass in the air as streetlamps flicker on one by one.'**
+  String get onboardingPreviewCard1Body;
+
+  /// Sample date on second preview card
+  ///
+  /// In en, this message translates to:
+  /// **'Nov 26 · Wed'**
+  String get onboardingPreviewCard2Date;
+
+  /// Sample title on second preview card
+  ///
+  /// In en, this message translates to:
+  /// **'A note to myself in a year'**
+  String get onboardingPreviewCard2Title;
+
+  /// Sample body on second preview card
+  ///
+  /// In en, this message translates to:
+  /// **'Hope you still remember how today felt.'**
+  String get onboardingPreviewCard2Body;
+
+  /// Sample date on third preview card in waterfall layout
+  ///
+  /// In en, this message translates to:
+  /// **'Nov 22 · Sat'**
+  String get onboardingPreviewCard3Date;
+
+  /// Sample title on third preview card
+  ///
+  /// In en, this message translates to:
+  /// **'Seaside boardwalk'**
+  String get onboardingPreviewCard3Title;
+
+  /// Sample header date in onboarding home preview
+  ///
+  /// In en, this message translates to:
+  /// **'Sun, Nov 30'**
+  String get onboardingPreviewDateHeader;
+
+  /// Sample secondary tag label in onboarding preview card
+  ///
+  /// In en, this message translates to:
+  /// **'Plan'**
+  String get onboardingPreviewTagPlan;
+
+  /// Section label for light/dark/system theme selector
+  ///
+  /// In en, this message translates to:
+  /// **'Theme mode'**
+  String get onboardingThemeModeLabel;
+
+  /// Section label for theme seed color swatches
+  ///
+  /// In en, this message translates to:
+  /// **'Theme color'**
+  String get onboardingThemeColorLabel;
+
+  /// Section label for interface font scale selector
+  ///
+  /// In en, this message translates to:
+  /// **'Interface text size'**
+  String get onboardingFontSizeLabel;
+
+  /// Small interface font size option
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get onboardingFontSizeSmall;
+
+  /// Standard interface font size option
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get onboardingFontSizeNormal;
+
+  /// Large interface font size option
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get onboardingFontSizeLarge;
+
+  /// Short step name for onboarding home layout step
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get onboardingStepHomeName;
+
+  /// Headline on onboarding home layout step
+  ///
+  /// In en, this message translates to:
+  /// **'Make home feel yours'**
+  String get onboardingHomeTitle;
+
+  /// Subtitle on onboarding home layout step
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a diary card style and list layout so it opens just how you like.'**
+  String get onboardingHomeSubtitle;
+
+  /// Hint noting additional card styles available in Settings
+  ///
+  /// In en, this message translates to:
+  /// **'More styles like Gallery, Journal, Mood, and Glass are in Settings › Appearance › Diary card style.'**
+  String get onboardingCardStyleMoreHint;
+
+  /// Section label for diary list layout picker
+  ///
+  /// In en, this message translates to:
+  /// **'List layout'**
+  String get onboardingLayoutLabel;
+
+  /// Single-column list layout option
+  ///
+  /// In en, this message translates to:
+  /// **'Single column'**
+  String get onboardingLayoutSingle;
+
+  /// Two-column waterfall/masonry layout option
+  ///
+  /// In en, this message translates to:
+  /// **'Two-column masonry'**
+  String get onboardingLayoutWaterfall;
+
+  /// Section label for floating navigation bar style picker
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation bar style'**
+  String get onboardingNavStyleLabel;
+
+  /// Short step name for onboarding features step
+  ///
+  /// In en, this message translates to:
+  /// **'Features'**
+  String get onboardingStepFeaturesName;
+
+  /// Headline on onboarding features step
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on what you need'**
+  String get onboardingFeaturesTitle;
+
+  /// Subtitle on onboarding features step
+  ///
+  /// In en, this message translates to:
+  /// **'Turning a feature off only hides its entry; your data stays safe. Change anytime in Settings › Features.'**
+  String get onboardingFeaturesSubtitle;
+
+  /// Recommended feature preset button
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get onboardingPresetRecommended;
+
+  /// Minimal feature preset button
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get onboardingPresetMinimal;
+
+  /// Enable-all feature preset button
+  ///
+  /// In en, this message translates to:
+  /// **'All on'**
+  String get onboardingPresetAll;
+
+  /// Summary showing how many optional features are currently enabled
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 feature enabled} other{{count} features enabled}}'**
+  String onboardingFeaturesEnabledCount(int count);
+
+  /// Summary showing customized feature selection count
+  ///
+  /// In en, this message translates to:
+  /// **'Custom · {count, plural, =1{1 feature enabled} other{{count} features enabled}}'**
+  String onboardingFeaturesCustomNote(int count);
+
+  /// Subtitle for the nested AI memory switch in onboarding features step
+  ///
+  /// In en, this message translates to:
+  /// **'Remembers preferences, people, and updates across chats — sent only to your own service'**
+  String get onboardingAiMemoryDesc;
+
+  /// Headline on onboarding AI provider setup step
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your AI service'**
+  String get onboardingAiTitle;
+
+  /// Subtitle on onboarding AI provider setup step
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy has no built-in model — AI uses your own endpoint and key. You can also add one later.'**
+  String get onboardingAiSubtitle;
+
+  /// Footnote below the AI provider preset list
+  ///
+  /// In en, this message translates to:
+  /// **'Presets only prefill the endpoint URL; models are fetched from the provider after connecting.'**
+  String get onboardingAiPresetNote;
+
+  /// Subtitle for local AI provider presets like Ollama and LM Studio
+  ///
+  /// In en, this message translates to:
+  /// **'Local · No key required'**
+  String get onboardingAiLocalSub;
+
+  /// Subtitle for custom AI provider presets
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your own endpoint URL'**
+  String get onboardingAiCustomSub;
+
+  /// Text button to return to the AI provider picker
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get onboardingAiChangeProvider;
+
+  /// Placeholder text for required AI API key field
+  ///
+  /// In en, this message translates to:
+  /// **'Paste your API key'**
+  String get onboardingAiKeyHint;
+
+  /// Placeholder text for optional local AI API key field
+  ///
+  /// In en, this message translates to:
+  /// **'Optional for local services'**
+  String get onboardingAiKeyOptionalHint;
+
+  /// Privacy note under the AI API key input
+  ///
+  /// In en, this message translates to:
+  /// **'Keys stay on this device — never backed up or synced'**
+  String get onboardingAiKeyLocalNote;
+
+  /// Tooltip to reveal masked AI API key
+  ///
+  /// In en, this message translates to:
+  /// **'Show key'**
+  String get onboardingAiShowKey;
+
+  /// Tooltip to mask AI API key
+  ///
+  /// In en, this message translates to:
+  /// **'Hide key'**
+  String get onboardingAiHideKey;
+
+  /// Button label to test the AI provider connection
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get onboardingAiTestAction;
+
+  /// Button label to retest after a successful connection
+  ///
+  /// In en, this message translates to:
+  /// **'Test again'**
+  String get onboardingAiRetestAction;
+
+  /// Button label while testing AI provider connection
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get onboardingAiTesting;
+
+  /// Primary button label on AI config view before testing
+  ///
+  /// In en, this message translates to:
+  /// **'Test & continue'**
+  String get onboardingAiTestAndContinue;
+
+  /// Primary button label on AI config view after successful test
+  ///
+  /// In en, this message translates to:
+  /// **'Save & continue'**
+  String get onboardingAiSaveAndContinue;
+
+  /// Secondary button to skip AI provider configuration for now
+  ///
+  /// In en, this message translates to:
+  /// **'Add later'**
+  String get onboardingAiAddLater;
+
+  /// Snackbar shown when tapping Next on AI step without selecting a provider
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a provider first, or tap \"Add later\"'**
+  String get onboardingAiSelectFirstToast;
+
+  /// Snackbar shown when user chooses to add an AI provider later
+  ///
+  /// In en, this message translates to:
+  /// **'AI assistant stays on; add a provider anytime in Settings › AI assistant'**
+  String get onboardingAiLaterToast;
+
+  /// Title of the success status card after AI connection succeeds
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get onboardingAiConnectOkTitle;
+
+  /// Body of the success status card with fetched model count
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Loaded 1 model. You can pick and assign models anytime in Settings › AI assistant.} other{Loaded {count} models. You can pick and assign models anytime in Settings › AI assistant.}}'**
+  String onboardingAiConnectOkBody(int count);
+
+  /// Body of the success status card when provider returned zero models
+  ///
+  /// In en, this message translates to:
+  /// **'Connected, but no models were returned. You can add models manually in Settings › AI assistant.'**
+  String get onboardingAiConnectOkEmptyBody;
+
+  /// Title of the error status card when AI connection fails
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed'**
+  String get onboardingAiConnectFailTitle;
+
+  /// Validation error when custom AI endpoint URL is invalid
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a URL starting with http:// or https://'**
+  String get onboardingAiUrlInvalid;
+
+  /// Validation error when required AI API key is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your API key first'**
+  String get onboardingAiKeyRequired;
+
+  /// Short step name for onboarding security and network step
+  ///
+  /// In en, this message translates to:
+  /// **'Security & network'**
+  String get onboardingStepSecurityName;
+
+  /// Headline on onboarding security and network step
+  ///
+  /// In en, this message translates to:
+  /// **'Finally, protect your diary'**
+  String get onboardingSecurityTitle;
+
+  /// Subtitle on onboarding security and network step
+  ///
+  /// In en, this message translates to:
+  /// **'You can adjust any of these later in Settings.'**
+  String get onboardingSecuritySubtitle;
+
+  /// Section label for app lock settings in onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'App lock'**
+  String get onboardingSecurityLockGroup;
+
+  /// Subtitle for app lock toggle in onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Verify with fingerprint, face, or passcode when opening Jotsy'**
+  String get onboardingSecurityLockDesc;
+
+  /// Label above verification method selector
+  ///
+  /// In en, this message translates to:
+  /// **'Verification method'**
+  String get onboardingSecurityLockMethodLabel;
+
+  /// Label above lock delay selector
+  ///
+  /// In en, this message translates to:
+  /// **'Lock after leaving'**
+  String get onboardingSecurityLockDelayLabel;
+
+  /// Section label for network toggles in onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get onboardingSecurityNetworkGroup;
+
+  /// Subtitle for automatic update check toggle in onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Checks for new versions on launch; reads version info only'**
+  String get onboardingSecurityAutoUpdateDesc;
+
+  /// Section label for todo notification permission card in onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get onboardingSecurityReminderGroup;
+
+  /// Title of notification permission row in onboarding
+  ///
+  /// In en, this message translates to:
+  /// **'Notification permission'**
+  String get onboardingSecurityNotifTitle;
+
+  /// Subtitle explaining why notification permission is helpful
+  ///
+  /// In en, this message translates to:
+  /// **'You enabled To-dos; reminders need notification permission'**
+  String get onboardingSecurityNotifDesc;
+
+  /// Button label to request notification permission
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get onboardingSecurityNotifAllow;
+
+  /// Badge shown after notification permission has been requested
+  ///
+  /// In en, this message translates to:
+  /// **'Requested'**
+  String get onboardingSecurityNotifDone;
+
+  /// Headline on normal onboarding completion screen
+  ///
+  /// In en, this message translates to:
+  /// **'All set.\nWrite your first entry.'**
+  String get onboardingDoneTitle;
+
+  /// Subtitle on normal onboarding completion screen
+  ///
+  /// In en, this message translates to:
+  /// **'You can change any of these anytime in Settings.'**
+  String get onboardingDoneSubtitle;
+
+  /// Primary button on completion screen to jump straight into composing a diary
+  ///
+  /// In en, this message translates to:
+  /// **'Write first diary'**
+  String get onboardingDoneWriteFirst;
+
+  /// Secondary button on completion screen to enter home page
+  ///
+  /// In en, this message translates to:
+  /// **'Explore home first'**
+  String get onboardingDoneGoHome;
+
+  /// Headline on restore-path onboarding completion screen
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back.\nLet\'s bring your diaries home.'**
+  String get onboardingDoneRestoreTitle;
+
+  /// Subtitle on restore-path onboarding completion screen
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring brings back your entries and settings, so setup was skipped.'**
+  String get onboardingDoneRestoreSubtitle;
+
+  /// Primary button on restore completion screen
+  ///
+  /// In en, this message translates to:
+  /// **'Start restore'**
+  String get onboardingDoneStartRestore;
+
+  /// Summary row value showing count of enabled features on Done screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count} enabled'**
+  String onboardingSummaryFeatures(int count);
+
+  /// Summary row value when app lock is enabled
+  ///
+  /// In en, this message translates to:
+  /// **'On · {method}'**
+  String onboardingSummaryLockOn(String method);
+
+  /// Summary row value when app lock is off
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get onboardingSummaryLockOff;
+
+  /// Suffix appended to AI assistant summary value when AI memory is enabled
+  ///
+  /// In en, this message translates to:
+  /// **'Memory on'**
+  String get onboardingSummaryMemoryOn;
+
+  /// Short label for monochrome black-and-white theme swatch
+  ///
+  /// In en, this message translates to:
+  /// **'Mono'**
+  String get onboardingColorMonochrome;
 }
 
 class _AppLocalizationsDelegate

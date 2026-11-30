@@ -17,6 +17,9 @@ import '../../widgets/form_width.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
 import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
 
+/// 供引导页恢复入口打开数据管理页时立即触发的一次性导入动作。
+enum DataManagementInitialAction { importBackup, importFromApp }
+
 /// 数据管理页面（设置首页“数据与安全”组）：「备份与恢复」组为完整备份
 /// 导出、导入（合并或覆盖）与网盘备份入口，「导入导出」组为导出日记与从
 /// 其他日记应用导入。
@@ -24,7 +27,9 @@ import 'package:node_diary/ui/app_surface/widgets/app_page_background.dart';
 /// 只负责装配与忙碌/提示出口，导出导入流程见 [DataManagementController]，
 /// 其他应用的导入流程见 [JournalImportController]。
 class DataManagementPage extends ConsumerStatefulWidget {
-  const DataManagementPage({super.key});
+  const DataManagementPage({super.key, this.initialAction});
+
+  final DataManagementInitialAction? initialAction;
 
   @override
   ConsumerState<DataManagementPage> createState() => _DataManagementPageState();
@@ -40,6 +45,23 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
   );
   bool _busy = false;
   String _busyText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final action = widget.initialAction;
+    if (action != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        switch (action) {
+          case DataManagementInitialAction.importBackup:
+            unawaited(_controller.importData());
+          case DataManagementInitialAction.importFromApp:
+            unawaited(_journalImport.importFromApp());
+        }
+      });
+    }
+  }
 
   @override
   bool get busy => _busy;

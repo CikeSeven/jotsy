@@ -76,6 +76,8 @@ class SettingsEditorSection extends ConsumerWidget {
                 SettingsDefaultMediaThumbnailSwitch(
                   settingsService: settingsService,
                 ),
+                if (AppPlatform.supportsAutoLocation)
+                  SettingsAutoLocationSwitch(settingsService: settingsService),
                 _DayPhotoSuggestionsSwitch(settings: settingsService),
               ],
             ),

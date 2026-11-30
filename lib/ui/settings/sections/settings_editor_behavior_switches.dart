@@ -135,3 +135,35 @@ class SettingsRememberScrollPositionSwitch extends ConsumerWidget {
     );
   }
 }
+
+/// 编辑器设置里的“自动获取地点与天气”开关（仅在支持定位的平台展示）。
+class SettingsAutoLocationSwitch extends ConsumerWidget {
+  const SettingsAutoLocationSwitch({super.key, required this.settingsService});
+
+  final SettingsService settingsService;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final enabled = ref.watch(
+      diaryCreatePrefsProvider.select((prefs) => prefs.autoLocation),
+    );
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      value: enabled,
+      title: Text(l10n.settingsAutoLocation),
+      subtitle: Text(l10n.settingsAutoLocationSubtitle),
+      onChanged: (bool value) {
+        final current = DiaryCreatePrefs.decode(
+          settingsService.diaryCreatePrefsRaw,
+        );
+        unawaited(
+          saveDiaryCreatePrefs(
+            settingsService,
+            current.copyWith(autoLocation: value),
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/app/theme/expressive_motion.dart';
 import 'package:node_diary/core/services/app_platform.dart';
@@ -7,6 +8,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_meta_actions.dart';
 import 'package:node_diary/ui/diaries/models/diary_location.dart';
 import 'package:node_diary/ui/diaries/models/diary_meta_draft.dart';
+import 'package:node_diary/ui/diaries/providers/diary_create_prefs_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_meta_draft_controller.dart';
 import 'package:node_diary/ui/widgets/qweather_icon.dart';
 import 'package:node_diary/ui/widgets/value_listenable_selector.dart';
@@ -31,7 +33,7 @@ import 'publish_resolvable_field.dart';
 ///
 /// 自动定位与天气只在 Android 提供（定位解析与高德 / 和风密钥都走 Android
 /// 通道）：其他平台点了只会失败，两行都只留手填输入框。
-class PublishContextFields extends StatelessWidget {
+class PublishContextFields extends ConsumerWidget {
   const PublishContextFields({
     super.key,
     required this.draft,
@@ -54,8 +56,11 @@ class PublishContextFields extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final allowAutoLocation =
+        AppPlatform.supportsAutoLocation &&
+        ref.watch(diaryCreatePrefsProvider.select((p) => p.autoLocation));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -73,7 +78,7 @@ class PublishContextFields extends StatelessWidget {
               size: 14,
             ),
             resolving: locating,
-            showResolve: AppPlatform.supportsAutoLocation,
+            showResolve: allowAutoLocation,
             onResolve: () => actions.resolveLocation(context),
             // 桌面没有自动定位，这里是唯一的行尾按钮：用过的地点可能来自
             // 手机同步过来的日记。
@@ -157,7 +162,7 @@ class PublishContextFields extends StatelessWidget {
                       size: 14,
                     ),
                     resolving: loading,
-                    showResolve: AppPlatform.supportsAutoLocation,
+                    showResolve: allowAutoLocation,
                     onResolve: () => actions.resolveWeather(context),
                   );
                 },

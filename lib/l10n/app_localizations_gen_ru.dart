@@ -23058,4 +23058,622 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiMemoryAddEntityAction => 'Добавить';
+
+  @override
+  String get settingsAutoLocation => 'Автоопределение места и погоды';
+
+  @override
+  String get settingsAutoLocationSubtitle =>
+      'Записывать место и погоду при создании записи (можно ввести вручную)';
+
+  @override
+  String get onboardingSplashSubtitle => 'Тихий личный дневник';
+
+  @override
+  String get onboardingSkipSplash => 'Пропустить заставку';
+
+  @override
+  String get onboardingWelcomeEyebrow => 'ДОБРО ПОЖАЛОВАТЬ В JOTSY';
+
+  @override
+  String get onboardingWelcomeTitle => 'Откройте и пишите —\nтолько для себя.';
+
+  @override
+  String get onboardingWelcomeSubtitle =>
+      'Jotsy — тихий личный дневник. Текст, фото, аудио и настроение хранятся только на вашем устройстве.';
+
+  @override
+  String get onboardingHighlightWriteTitle => 'Пишите свободно';
+
+  @override
+  String get onboardingHighlightWriteDesc =>
+      'Заголовки, списки, таблицы, фото и аудио на одной странице';
+
+  @override
+  String get onboardingHighlightMoodTitle => 'Настроение и календарь';
+
+  @override
+  String get onboardingHighlightMoodDesc =>
+      'Цвет настроения на каждый день — ритм жизни в календаре';
+
+  @override
+  String get onboardingHighlightPrivateTitle => 'Только ваше';
+
+  @override
+  String get onboardingHighlightPrivateDesc =>
+      'Без аккаунтов и серверов — синхронизация по локальной сети и облачные копии';
+
+  @override
+  String get onboardingGetStarted => 'Начать';
+
+  @override
+  String get onboardingRestoreEntry =>
+      'Уже есть записи? Восстановить из резервной копии';
+
+  @override
+  String get onboardingRestoreSheetTitle => 'Восстановить записи';
+
+  @override
+  String get onboardingRestoreSheetSubtitle =>
+      'Сначала выберите источник — восстановление начнётся после согласия с условиями и вернёт ваши настройки.';
+
+  @override
+  String get onboardingRestoreFileTitle => 'Из файла резервной копии';
+
+  @override
+  String get onboardingRestoreFileDesc =>
+      'Выберите архив Jotsy, включая зашифрованные копии';
+
+  @override
+  String get onboardingRestoreCloudTitle => 'Из облачного хранилища';
+
+  @override
+  String get onboardingRestoreCloudDesc =>
+      'WebDAV, S3 или подключённое облачное хранилище';
+
+  @override
+  String get onboardingRestoreLanTitle => 'Перенести с другого устройства';
+
+  @override
+  String get onboardingRestoreLanDesc =>
+      'Сопряжение в одной локальной сети и прямая синхронизация';
+
+  @override
+  String get onboardingRestoreOtherTitle => 'Импорт из других приложений';
+
+  @override
+  String get onboardingRestoreOtherDesc =>
+      'Файлы экспорта других приложений или облачные заметки';
+
+  @override
+  String get onboardingRestoreOtherDescDesktop =>
+      'Файлы экспорта других приложений для заметок';
+
+  @override
+  String get onboardingRestoreIntentBanner =>
+      'Продолжим восстановление после согласия';
+
+  @override
+  String get onboardingTermsTitle => 'Прежде чем начать';
+
+  @override
+  String get onboardingTermsSubtitle =>
+      'Уделите минуту тому, как Jotsy обращается с вашими данными.';
+
+  @override
+  String get onboardingPromiseLocalTitle => 'Всё хранится на вашем устройстве';
+
+  @override
+  String get onboardingPromiseLocalDesc =>
+      'Записи, фото, аудио и настройки остаются локально. У Jotsy нет аккаунтов и серверов разработчика.';
+
+  @override
+  String get onboardingPromiseNetworkTitle =>
+      'Сеть — только для выбранных функций';
+
+  @override
+  String get onboardingPromiseNetworkDesc =>
+      'Геолокация и погода, облачные копии, проверка обновлений и ИИ отправляют лишь необходимые данные.';
+
+  @override
+  String get onboardingPromisePermTitle =>
+      'Разрешения запрашиваются по мере надобности';
+
+  @override
+  String get onboardingPromisePermDesc =>
+      'Микрофон, геолокация, фото и уведомления запрашиваются лишь при первом использовании.';
+
+  @override
+  String get onboardingOpenSourceNote =>
+      'Jotsy — приложение с открытым исходным кодом, без рекламы и сторонней аналитики.';
+
+  @override
+  String get onboardingAgreePrefix => 'Я прочитал(а) и принимаю';
+
+  @override
+  String get onboardingTermsLink => 'Пользовательское соглашение';
+
+  @override
+  String get onboardingAgreeAnd => 'и';
+
+  @override
+  String get onboardingPrivacyLink => 'Политику конфиденциальности';
+
+  @override
+  String get onboardingAgreeTip => 'Сначала отметьте согласие';
+
+  @override
+  String get onboardingAcceptContinue => 'Принять и продолжить';
+
+  @override
+  String get onboardingDecline => 'Не согласен';
+
+  @override
+  String get onboardingDeclineDialogTitle => 'Точно отказаться?';
+
+  @override
+  String get onboardingDeclineDialogBody =>
+      'Для работы Jotsy нужно принять Пользовательское соглашение и Политику конфиденциальности. При отказе приложение закроется, но вы сможете вернуться в любое время.';
+
+  @override
+  String get onboardingDeclineStay => 'Подумать ещё';
+
+  @override
+  String get onboardingDeclineExit => 'Выйти';
+
+  @override
+  String get onboardingSheetGotIt => 'Понятно';
+
+  @override
+  String get onboardingPrivacySheetTitle => 'Политика конфиденциальности';
+
+  @override
+  String get onboardingPrivacySheetMeta => 'Вступает в силу 2026-11-29';
+
+  @override
+  String get onboardingTermsSheetTitle => 'Пользовательское соглашение';
+
+  @override
+  String get onboardingTermsSheetMeta => 'Вступает в силу 2026-11-30';
+
+  @override
+  String get onboardingPrivacySec1Title => 'Обзор';
+
+  @override
+  String get onboardingPrivacySec1Body =>
+      'Jotsy — локальный дневник с открытым исходным кодом. У приложения нет аккаунтов и серверов разработчика; разработчик не собирает, не получает и не хранит ваши записи или личные данные.';
+
+  @override
+  String get onboardingPrivacySec2Title => 'Где хранятся ваши данные';
+
+  @override
+  String get onboardingPrivacySec2Body =>
+      'Записи, теги, памятные даты, фото, видео, аудио и вложения хранятся в закрытом каталоге приложения на вашем устройстве. Удаление приложения или очистка данных удалит их; в любой момент можно экспортировать полную резервную копию (в том числе зашифрованную).';
+
+  @override
+  String get onboardingPrivacySec3Title => 'Когда Jotsy выходит в сеть';
+
+  @override
+  String get onboardingPrivacySec3Body =>
+      'Сеть используется только в нужных сценариях с передачей минимально необходимых данных: автоопределение места и погоды, облачные копии, проверка обновлений, импорт облачных заметок, ИИ-помощник (выключен по умолчанию) и локальная синхронизация без серверов.';
+
+  @override
+  String get onboardingPrivacySec4Title => 'Разрешения';
+
+  @override
+  String get onboardingPrivacySec4Body =>
+      'Микрофон нужен только при записи аудио; геолокация — при определении места и погоды; фото и файлы — только для выбранных вами элементов; уведомления — для напоминаний о задачах и таймера фокуса.';
+
+  @override
+  String get onboardingPrivacySec5Title => 'Сторонние сервисы';
+
+  @override
+  String get onboardingPrivacySec5Body =>
+      'Сервисы, участвующие в сетевых функциях, обрабатывают запросы по своим политикам конфиденциальности. Jotsy не содержит рекламы и сторонних SDK аналитики.';
+
+  @override
+  String get onboardingPrivacyFooter =>
+      'Полная версия доступна на странице политики конфиденциальности официального сайта Jotsy.';
+
+  @override
+  String get onboardingTermsIntro =>
+      'Добро пожаловать в Jotsy. Внимательно прочтите эти условия перед использованием. Продолжая работу, вы подтверждаете согласие с ними; при несогласии закройте и удалите приложение.';
+
+  @override
+  String get onboardingTermsSec1Title => '1. О сервисе';
+
+  @override
+  String get onboardingTermsSec1Body1 =>
+      'Jotsy — бесплатный локальный дневник с открытым исходным кодом (для Android, Windows и Linux), без рекламы, регистрации и серверов разработчика. Приложение поддерживает форматированные и мультимедийные записи, дневники, шаблоны, капсулы времени, календарь и памятные даты, задачи и таймер фокуса, интеллект-карты, локальные копии и экспорт, а также необязательное облачное резервирование, локальную синхронизацию и ИИ-помощника с вашим ключом.';
+
+  @override
+  String get onboardingTermsSec1Body2 =>
+      'Jotsy предоставляется бесплатно. Добровольные пожертвования идут только на поддержку разработки, не являются договором оказания платных услуг и не открывают дополнительных функций.';
+
+  @override
+  String get onboardingTermsSec2Title =>
+      '2. Ваш контент и ответственность за данные';
+
+  @override
+  String get onboardingTermsSec2Body1 =>
+      'Все записи, фото, видео, аудио, вложения и настройки, созданные или сохранённые в Jotsy, принадлежат исключительно вам. Разработчик не претендует на них и не имеет к ним доступа. Соблюдайте применимое законодательство и самостоятельно отвечайте за создаваемый, экспортируемый и публикуемый контент.';
+
+  @override
+  String get onboardingTermsSec2Body2 =>
+      'По умолчанию данные хранятся только локально. Удаление приложения, очистка данных, поломка или потеря устройства могут привести к их безвозвратной утрате; забытые пароли от зашифрованных копий или приложения разработчик восстановить не сможет. Регулярно делайте резервные копии и берегите пароли.';
+
+  @override
+  String get onboardingTermsSec3Title =>
+      '3. Сетевые функции и сторонние сервисы';
+
+  @override
+  String get onboardingTermsSec3Body1 =>
+      'При использовании автоопределения места и погоды (Amap, QWeather), облачных копий (WebDAV / S3 и диски), проверки обновлений (GitHub Releases и зеркала), импорта облачных заметок или собственного ИИ-сервиса запросы идут напрямую с вашего устройства без участия разработчика Jotsy.';
+
+  @override
+  String get onboardingTermsSec3Body2 =>
+      'Доступность, тарифы, правила API и политики конфиденциальности сторонних сервисов определяются их поставщиками. Храните свои API-ключи и учётные данные в безопасности и соблюдайте условия провайдеров. Ответы ИИ-помощника носят справочный характер и требуют вашей проверки.';
+
+  @override
+  String get onboardingTermsSec4Title => '4. Открытая лицензия';
+
+  @override
+  String get onboardingTermsSec4Body =>
+      'Исходный код Jotsy распространяется по лицензии GNU General Public License v3.0 (GPL-3.0) на github.com/CikeSeven/jotsy. Вы можете свободно использовать, изучать, изменять и распространять код в рамках GPL-3.0; при любом противоречии с настоящими условиями приоритет имеет GPL-3.0. Сторонние библиотеки и встроенные шрифты подчиняются собственным лицензиям.';
+
+  @override
+  String get onboardingTermsSec5Title => '5. Отказ от ответственности';
+
+  @override
+  String get onboardingTermsSec5Body1 =>
+      'Программное обеспечение предоставляется «КАК ЕСТЬ» (AS IS). В максимальной степени, допускаемой законом, разработчик отказывается от любых прямых или подразумеваемых гарантий, включая товарную пригодность, соответствие конкретным целям, бесперебойность работы и отсутствие ошибок.';
+
+  @override
+  String get onboardingTermsSec5Body2 =>
+      'Разработчик не несёт ответственности за потерю данных, утечку информации или косвенные убытки вследствие сбоя устройства, обновления ОС, случайного удаления, забытых паролей, перебоев сторонних сервисов или использования локальной синхронизации в небезопасных сетях.';
+
+  @override
+  String get onboardingTermsSec6Title => '6. Изменения и контакты';
+
+  @override
+  String get onboardingTermsSec6Body =>
+      'По мере развития функций условия могут обновляться; актуальная версия с датой вступления в силу публикуется в приложении или репозитории, а история правок доступна в коммитах на GitHub. По вопросам и предложениям обращайтесь в GitHub Issues (github.com/CikeSeven/jotsy/issues).';
+
+  @override
+  String get onboardingSkipSetup => 'Пропустить';
+
+  @override
+  String get onboardingNextStep => 'Далее';
+
+  @override
+  String get onboardingFinishSetup => 'Готово';
+
+  @override
+  String onboardingStepLabel(int step, String name) {
+    return 'Шаг $step · $name';
+  }
+
+  @override
+  String get onboardingProgressLabel => 'Прогресс настройки';
+
+  @override
+  String get onboardingStepLookName => 'Внешний вид';
+
+  @override
+  String get onboardingLookTitle => 'Выберите оформление';
+
+  @override
+  String get onboardingLookSubtitle =>
+      'Цвет и светлая/тёмная тема применяются сразу, их всегда можно изменить в настройках.';
+
+  @override
+  String get onboardingPreviewCard1Date => '29 нояб. · сб';
+
+  @override
+  String get onboardingPreviewCard1Title => 'Вечерняя прогулка после дождя';
+
+  @override
+  String get onboardingPreviewCard1Body =>
+      'В воздухе пахнет травой, и фонари загораются один за другим.';
+
+  @override
+  String get onboardingPreviewCard2Date => '26 нояб. · ср';
+
+  @override
+  String get onboardingPreviewCard2Title => 'Письмо себе через год';
+
+  @override
+  String get onboardingPreviewCard2Body =>
+      'Надеюсь, ты всё ещё помнишь сегодняшнее настроение.';
+
+  @override
+  String get onboardingPreviewCard3Date => '22 нояб. · сб';
+
+  @override
+  String get onboardingPreviewCard3Title => 'Набережная у моря';
+
+  @override
+  String get onboardingPreviewDateHeader => '30 нояб., вс';
+
+  @override
+  String get onboardingPreviewTagPlan => 'План';
+
+  @override
+  String get onboardingThemeModeLabel => 'Режим темы';
+
+  @override
+  String get onboardingThemeColorLabel => 'Цвет темы';
+
+  @override
+  String get onboardingFontSizeLabel => 'Размер шрифта';
+
+  @override
+  String get onboardingFontSizeSmall => 'Мелкий';
+
+  @override
+  String get onboardingFontSizeNormal => 'Обычный';
+
+  @override
+  String get onboardingFontSizeLarge => 'Крупный';
+
+  @override
+  String get onboardingStepHomeName => 'Главная';
+
+  @override
+  String get onboardingHomeTitle => 'Настройте главный экран';
+
+  @override
+  String get onboardingHomeSubtitle =>
+      'Выберите стиль карточек и вид списка, чтобы экран сразу радовал глаз.';
+
+  @override
+  String get onboardingCardStyleMoreHint =>
+      'Другие стили (галерея, дневник, настроение, стекло) — в Настройки › Внешний вид › Стиль карточек.';
+
+  @override
+  String get onboardingLayoutLabel => 'Вид списка';
+
+  @override
+  String get onboardingLayoutSingle => 'В один столбец';
+
+  @override
+  String get onboardingLayoutWaterfall => 'Плитка в 2 столбца';
+
+  @override
+  String get onboardingNavStyleLabel => 'Стиль панели навигации';
+
+  @override
+  String get onboardingStepFeaturesName => 'Функции';
+
+  @override
+  String get onboardingFeaturesTitle => 'Включите нужное';
+
+  @override
+  String get onboardingFeaturesSubtitle =>
+      'Отключение лишь скрывает вход, данные сохраняются. Изменить можно в Настройки › Функции.';
+
+  @override
+  String get onboardingPresetRecommended => 'Рекомендуемые';
+
+  @override
+  String get onboardingPresetMinimal => 'Минимум';
+
+  @override
+  String get onboardingPresetAll => 'Все';
+
+  @override
+  String onboardingFeaturesEnabledCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Включено $count функций',
+      many: 'Включено $count функций',
+      few: 'Включены $count функции',
+      one: 'Включена $count функция',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onboardingFeaturesCustomNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Свой выбор · включено $count функций',
+      many: 'Свой выбор · включено $count функций',
+      few: 'Свой выбор · включены $count функции',
+      one: 'Свой выбор · включена $count функция',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onboardingAiMemoryDesc =>
+      'Запоминает предпочтения, людей и события между чатами — только для вашего сервиса';
+
+  @override
+  String get onboardingAiTitle => 'Подключите ваш ИИ-сервис';
+
+  @override
+  String get onboardingAiSubtitle =>
+      'В Jotsy нет встроенной модели — используются ваш API и ключ. Их можно добавить и позже.';
+
+  @override
+  String get onboardingAiPresetNote =>
+      'Шаблон заполняет лишь адрес API; список моделей загружается после подключения.';
+
+  @override
+  String get onboardingAiLocalSub => 'Локально · ключ не нужен';
+
+  @override
+  String get onboardingAiCustomSub => 'Введите свой адрес API';
+
+  @override
+  String get onboardingAiChangeProvider => 'Сменить';
+
+  @override
+  String get onboardingAiKeyHint => 'Вставьте API-ключ';
+
+  @override
+  String get onboardingAiKeyOptionalHint =>
+      'Необязательно для локального сервиса';
+
+  @override
+  String get onboardingAiKeyLocalNote =>
+      'Ключ хранится только на этом устройстве и не попадает в копии и синхронизацию';
+
+  @override
+  String get onboardingAiShowKey => 'Показать ключ';
+
+  @override
+  String get onboardingAiHideKey => 'Скрыть ключ';
+
+  @override
+  String get onboardingAiTestAction => 'Проверить подключение';
+
+  @override
+  String get onboardingAiRetestAction => 'Проверить снова';
+
+  @override
+  String get onboardingAiTesting => 'Подключение…';
+
+  @override
+  String get onboardingAiTestAndContinue => 'Проверить и далее';
+
+  @override
+  String get onboardingAiSaveAndContinue => 'Сохранить и далее';
+
+  @override
+  String get onboardingAiAddLater => 'Добавить позже';
+
+  @override
+  String get onboardingAiSelectFirstToast =>
+      'Сначала выберите провайдера или нажмите «Добавить позже»';
+
+  @override
+  String get onboardingAiLaterToast =>
+      'ИИ-помощник останется включённым — провайдера можно добавить в Настройки › ИИ-помощник';
+
+  @override
+  String get onboardingAiConnectOkTitle => 'Подключено';
+
+  @override
+  String onboardingAiConnectOkBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Загружено $count моделей. Выбрать и назначить модели можно в Настройки › ИИ-помощник.',
+      many:
+          'Загружено $count моделей. Выбрать и назначить модели можно в Настройки › ИИ-помощник.',
+      few:
+          'Загружены $count модели. Выбрать и назначить модели можно в Настройки › ИИ-помощник.',
+      one:
+          'Загружена $count модель. Выбрать и назначить модели можно в Настройки › ИИ-помощник.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onboardingAiConnectOkEmptyBody =>
+      'Подключение успешно, но список моделей пуст. Вы сможете добавить модели вручную в Настройки › ИИ-помощник.';
+
+  @override
+  String get onboardingAiConnectFailTitle => 'Ошибка подключения';
+
+  @override
+  String get onboardingAiUrlInvalid =>
+      'Укажите адрес, начинающийся с http:// или https://';
+
+  @override
+  String get onboardingAiKeyRequired => 'Сначала введите API-ключ';
+
+  @override
+  String get onboardingStepSecurityName => 'Безопасность и сеть';
+
+  @override
+  String get onboardingSecurityTitle => 'И напоследок — защита дневника';
+
+  @override
+  String get onboardingSecuritySubtitle =>
+      'Всё это можно изменить позже в настройках.';
+
+  @override
+  String get onboardingSecurityLockGroup => 'Блокировка приложения';
+
+  @override
+  String get onboardingSecurityLockDesc =>
+      'Проверка отпечатком, лицом или паролем при открытии Jotsy';
+
+  @override
+  String get onboardingSecurityLockMethodLabel => 'Способ проверки';
+
+  @override
+  String get onboardingSecurityLockDelayLabel => 'Блокировка при выходе';
+
+  @override
+  String get onboardingSecurityNetworkGroup => 'Сеть';
+
+  @override
+  String get onboardingSecurityAutoUpdateDesc =>
+      'Проверяет новые версии при запуске, читая только номер версии';
+
+  @override
+  String get onboardingSecurityReminderGroup => 'Напоминания';
+
+  @override
+  String get onboardingSecurityNotifTitle => 'Разрешение на уведомления';
+
+  @override
+  String get onboardingSecurityNotifDesc =>
+      'Вы включили задачи — для напоминаний нужны уведомления';
+
+  @override
+  String get onboardingSecurityNotifAllow => 'Разрешить';
+
+  @override
+  String get onboardingSecurityNotifDone => 'Запрошено';
+
+  @override
+  String get onboardingDoneTitle => 'Всё готово.\nНапишите первую запись.';
+
+  @override
+  String get onboardingDoneSubtitle =>
+      'Любую из этих настроек можно изменить в «Настройках».';
+
+  @override
+  String get onboardingDoneWriteFirst => 'Написать первую запись';
+
+  @override
+  String get onboardingDoneGoHome => 'Сначала посмотреть главную';
+
+  @override
+  String get onboardingDoneRestoreTitle =>
+      'С возвращением.\nВернём ваши записи.';
+
+  @override
+  String get onboardingDoneRestoreSubtitle =>
+      'Восстановление вернёт прежние записи и настройки, поэтому шаг настройки пропущен.';
+
+  @override
+  String get onboardingDoneStartRestore => 'Начать восстановление';
+
+  @override
+  String onboardingSummaryFeatures(int count) {
+    return 'Вкл.: $count';
+  }
+
+  @override
+  String onboardingSummaryLockOn(String method) {
+    return 'Вкл. · $method';
+  }
+
+  @override
+  String get onboardingSummaryLockOff => 'Выкл.';
+
+  @override
+  String get onboardingSummaryMemoryOn => 'Память вкл.';
+
+  @override
+  String get onboardingColorMonochrome => 'Ч/Б';
 }

@@ -11,6 +11,7 @@ import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/app/theme/theme.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/diaries/providers/diary_filters.dart';
 import 'package:node_diary/ui/home/pages/home_page.dart';
@@ -27,7 +28,11 @@ Future<void> _pumpApp(
   Color? launchSeedColor,
   Map<String, Object> preferences = const <String, Object>{},
 }) async {
-  SharedPreferences.setMockInitialValues(preferences);
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
+    ...preferences,
+  });
   final database = AppDatabase.forTesting(NativeDatabase.memory());
   addTearDown(database.close);
   final settings = await SettingsService.create();

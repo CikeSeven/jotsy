@@ -71,6 +71,8 @@ class SettingsService {
     required String? aiPrefsRaw,
     required String? appLockOptionsRaw,
     required String? homeWidgetsRaw,
+    required String? onboardingRaw,
+    required this.hadPreexistingPrefsOnLaunch,
   }) : themeModeNotifier = ValueNotifier<ThemeMode>(mode),
        themeSeedColorNotifier = ValueNotifier<Color>(themeSeedColor),
        diaryTypographyNotifier = ValueNotifier<DiaryTypography>(
@@ -133,9 +135,17 @@ class SettingsService {
        todoSettingsRawNotifier = ValueNotifier<String?>(todoSettingsRaw),
        aiPrefsRawNotifier = ValueNotifier<String?>(aiPrefsRaw),
        appLockOptionsRawNotifier = ValueNotifier<String?>(appLockOptionsRaw),
-       homeWidgetsRawNotifier = ValueNotifier<String?>(homeWidgetsRaw);
+       homeWidgetsRawNotifier = ValueNotifier<String?>(homeWidgetsRaw),
+       onboardingRawNotifier = ValueNotifier<String?>(onboardingRaw);
 
   final SharedPreferences _prefs;
+
+  /// 本次冷启动读入偏好之前，是否已存在任何历史设置键（且尚未记录引导状态）。
+  ///
+  /// 用于区分“已有老用户升级”与“全新安装”：`create()` 随后会自动补写
+  /// `font_scale`、`locale_code` 与 `diary_card_tag_limit`，因此必须在那之前
+  /// 采样一次。
+  final bool hadPreexistingPrefsOnLaunch;
   final ValueNotifier<ThemeMode> themeModeNotifier;
   final ValueNotifier<Color> themeSeedColorNotifier;
 
@@ -252,6 +262,14 @@ class SettingsService {
   /// 不参与同步，所以不在备份快照的键列表里。
   final ValueNotifier<String?> homeWidgetsRawNotifier;
 
+  /// 首次启动欢迎页与协议同意状态（单个 JSON 字符串，格式与容错见
+  /// `OnboardingPreferences`）。本机专属：不随备份导出、不参与同步，不在
+  /// 备份快照（`captureBackupSnapshot`）的键列表里。
+  final ValueNotifier<String?> onboardingRawNotifier;
+
+  /// 首次引导状态键（公开给启动与测试构造初始状态使用）。
+  static const String onboardingKey = 'app.settings.onboarding';
+
   static const _keyThemeMode = 'app.settings.theme_mode';
   static const _keyThemeSeedColorValue = 'app.settings.theme_seed_color_value';
   // 旧版“标签页切换曲线”（首页切页改为弹簧后移除）；启动时删除。
@@ -347,6 +365,11 @@ class SettingsService {
 
   static Future<SettingsService> create() async {
     final prefs = await SharedPreferences.getInstance();
+    final storedOnboarding = prefs.get(onboardingKey);
+    // 必须在下方自动写入 font_scale / locale_code / diary_card_tag_limit 之前
+    // 检查，才能准确识别老用户升级。
+    final hadPreexistingPrefsOnLaunch =
+        storedOnboarding == null && prefs.getKeys().isNotEmpty;
     final mode = _parseMode(prefs.getString(_keyThemeMode));
     final themeSeedColorValue =
         prefs.getInt(_keyThemeSeedColorValue) ?? defaultThemeSeedColorValue;
@@ -468,6 +491,8 @@ class SettingsService {
           ? storedAppLockOptions
           : null,
       homeWidgetsRaw: storedHomeWidgets is String ? storedHomeWidgets : null,
+      onboardingRaw: storedOnboarding is String ? storedOnboarding : null,
+      hadPreexistingPrefsOnLaunch: hadPreexistingPrefsOnLaunch,
     );
   }
 
@@ -1037,6 +1062,21 @@ class SettingsService {
   Future<void> setHomeWidgetsRaw(String value) async {
     homeWidgetsRawNotifier.value = value;
     await _writePreference(_prefs.setString(_keyHomeWidgets, value));
+  }
+
+  /// 首次引导状态原文（格式与容错见 `OnboardingPreferences`）。
+  String? get onboardingRaw => onboardingRawNotifier.value;
+
+  /// 保存首次引导状态；空值移除该键。
+  Future<void> setOnboardingRaw(String? value) async {
+    final normalized = value?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      onboardingRawNotifier.value = null;
+      await _writePreference(_prefs.remove(onboardingKey));
+      return;
+    }
+    onboardingRawNotifier.value = normalized;
+    await _writePreference(_prefs.setString(onboardingKey, normalized));
   }
 
   static String _resolveInitialLocaleCodeFromSystem() {

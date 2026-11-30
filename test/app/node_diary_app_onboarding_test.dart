@@ -1,0 +1,167 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/app/node_diary_app.dart';
+import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
+import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
+import 'package:node_diary/ui/home/pages/home_page.dart';
+import 'package:node_diary/ui/onboarding/pages/onboarding_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<({AppDatabase db, SettingsService settings})> _pumpApp(
+  WidgetTester tester, {
+  Map<String, Object> preferences = const <String, Object>{},
+  bool seedDiary = false,
+}) async {
+  tester.view.physicalSize = const Size(400, 860);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  SharedPreferences.setMockInitialValues(preferences);
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
+  final settings = await SettingsService.create();
+  if (seedDiary) {
+    await tester.runAsync(
+      () => db.createDiary(
+        title: 'Existing entry',
+        contentDocJson: '[{"insert":"hello\\n"}]',
+        contentText: 'hello',
+        metadataJson: '{}',
+      ),
+    );
+  }
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        settingsServiceProvider.overrideWith((ref) async => settings),
+      ],
+      child: const NodeDiaryApp(),
+    ),
+  );
+  return (db: db, settings: settings);
+}
+
+Future<void> _pumpUntil(WidgetTester tester, Finder finder) async {
+  for (var frame = 0; frame < 140; frame++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  fail('$finder never appeared');
+}
+
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(Duration.zero);
+}
+
+void main() {
+  testWidgets('fresh install shows OnboardingPage before HomePage', (
+    tester,
+  ) async {
+    final env = await _pumpApp(tester);
+    await _pumpUntil(tester, find.byType(OnboardingPage));
+
+    expect(find.byType(OnboardingPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+    expect(
+      OnboardingPreferences.decode(env.settings.onboardingRaw).completed,
+      isFalse,
+    );
+
+    // 点按开场跳过，进入欢迎页。
+    await tester.tap(find.byType(OnboardingPage));
+    await tester.pumpAndSettle();
+    expect(find.text('Get started'), findsOneWidget);
+
+    await _unmount(tester);
+  });
+
+  testWidgets(
+    'upgrading user with pre-existing preferences bypasses onboarding',
+    (tester) async {
+      final env = await _pumpApp(
+        tester,
+        preferences: const <String, Object>{'theme_mode': 'light'},
+      );
+      await _pumpUntil(tester, find.byType(HomePage));
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.byType(OnboardingPage), findsNothing);
+      expect(
+        OnboardingPreferences.decode(env.settings.onboardingRaw).completed,
+        isTrue,
+      );
+
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets('existing database with diaries bypasses onboarding silently', (
+    tester,
+  ) async {
+    final env = await _pumpApp(tester, seedDiary: true);
+    await _pumpUntil(tester, find.byType(HomePage));
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(OnboardingPage), findsNothing);
+    expect(
+      OnboardingPreferences.decode(env.settings.onboardingRaw).completed,
+      isTrue,
+    );
+
+    await _unmount(tester);
+  });
+
+  testWidgets(
+    'completing onboarding with write-first opens HomePage then EditDiaryPage',
+    (tester) async {
+      final env = await _pumpApp(tester);
+      await _pumpUntil(tester, find.byType(OnboardingPage));
+
+      // 开场 → 欢迎页
+      await tester.tap(find.byType(OnboardingPage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+
+      // 同意协议并继续
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Agree and continue'));
+      await tester.pumpAndSettle();
+
+      // 4 步快速下一步（AI 默认关闭，跳过 AI 步骤）
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Finish'));
+      // 完成页顶部 12 瓣太阳徽章持续缓转，不用 pumpAndSettle。
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // 完成页点击「写第一篇日记」
+      await tester.tap(find.text('Write first diary'));
+      await _pumpUntil(tester, find.byType(EditDiaryPage));
+
+      expect(
+        OnboardingPreferences.decode(env.settings.onboardingRaw).completed,
+        isTrue,
+      );
+      expect(find.byType(EditDiaryPage), findsOneWidget);
+
+      await _unmount(tester);
+    },
+  );
+}

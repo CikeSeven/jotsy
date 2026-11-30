@@ -90,6 +90,12 @@ void main() {
   final ai = filesUnder('lib/ui/ai');
   guard(ai, [...common, ...fixedColors, 'Icon(Icons.']);
   guard(ai.where((file) => !file.path.contains('/controllers/')), [animation]);
+  // 启动欢迎页与首次引导：公共组件、主题色与动效 token 同其他新模块。
+  final onboarding = filesUnder('lib/ui/onboarding');
+  guard(onboarding, [...common, ...fixedColors, 'Icon(Icons.']);
+  guard(onboarding.where((file) => !file.path.contains('/controllers/')), [
+    animation,
+  ]);
 
   guard(
     [

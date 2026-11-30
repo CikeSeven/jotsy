@@ -20,6 +20,7 @@ import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/app_passcode/app_passcode_store.dart';
 import 'package:node_diary/core/services/display_corners.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/ui/ai/providers/ai_memory_providers.dart';
 import 'package:node_diary/ui/app_lock/controllers/app_lock_controller.dart';
 import 'package:node_diary/ui/app_lock/controllers/identity_verifier.dart';
@@ -37,6 +38,8 @@ import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
 import 'package:node_diary/ui/notebooks/widgets/notebook_lock_layer.dart';
+import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
+import 'package:node_diary/ui/onboarding/pages/onboarding_page.dart';
 import 'package:node_diary/ui/home_widgets/controllers/home_widget_launch_inbox.dart';
 import 'package:node_diary/ui/home_widgets/controllers/home_widget_sync_controller.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
@@ -109,6 +112,17 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   /// 应用锁（随第一次就绪的设置服务创建，见 [_bindAppLock]）。
   AppLockController? _appLock;
   SettingsService? _appLockSettings;
+
+  /// 本次进程中刚走完首次引导（用于切到首页并触发一次性后续动作）。
+  bool _onboardingCompletedInSession = false;
+  OnboardingPostAction _pendingPostOnboardingAction = OnboardingPostAction.none;
+
+  /// 检测到老用户升级（已有历史设置或日记）时只静默回写一次引导完成态。
+  bool _legacyOnboardingMarked = false;
+
+  /// 启动首帧落定时锁存的“库里是否已有日记”：不进入 `ref.watch`，避免
+  /// 首页揭幕后新建/删除日记导致整个 MaterialApp 壳重建。
+  bool? _startupHasExistingDiaries;
 
   @override
   void initState() {
@@ -195,7 +209,7 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   Widget build(BuildContext context) {
     // 启动门控：设置服务 + 首帧日记列表 + 最短展示时长。
     final settingsAsync = ref.watch(settingsServiceProvider);
-    // 只订阅启动门控需要的两个布尔量：直接 watch 整个 AsyncValue 会让每次
+    // 只订阅启动门控需要的布尔量：直接 watch 整个 AsyncValue 会让每次
     // 日记列表变化（编辑、筛选、排序）都重建整个 MaterialApp。record 按值比较，
     // 列表内容变化但状态不变时 select 不会通知。
     final (diariesSettled, diariesBootstrapFailed) = ref.watch(
@@ -203,6 +217,12 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
         (async) => (async.hasValue || async.hasError, async.hasError),
       ),
     );
+    if (diariesSettled && _startupHasExistingDiaries == null) {
+      _startupHasExistingDiaries =
+          ref.read(startupDiariesProvider).asData?.value.items.isNotEmpty ??
+          false;
+    }
+    final hasExistingDiaries = _startupHasExistingDiaries ?? false;
     final settingsReady = settingsAsync.hasValue;
     final settingsError = settingsAsync.asError?.error;
     final settingsService = settingsAsync.asData?.value;
@@ -247,27 +267,59 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
       );
     }
 
-    final home = AppBootstrapHome(
-      phase: bootstrapReady
-          ? AppBootstrapPhase.home
-          : (_loaderShown
-                ? AppBootstrapPhase.loading
-                : AppBootstrapPhase.blank),
-      showBrandMark: widget.launchBrandMark,
-      // 应用锁遮罩盖着时首页入场无人可见，留到解锁时与遮罩淡出一起上演。
-      holdReveal: appLockCovering,
-      // 首页不为键盘让位（resizeToAvoidBottomInset: false），也没有自己的
-      // 输入框：键盘只会为盖在上面的页面、面板与对话框弹出。始终屏蔽键盘，
-      // 键盘升降时首页连同保活的各 Tab 一次都不重建（见 KeyboardShield）。
-      homeBuilder: (BuildContext context) => KeyboardShield(
-        shielded: true,
-        child: HomePage(
-          startupNotice: startupNotice,
-          homeHintVisibleListenable:
-              _homeHintVisibilityController.isHintVisibleNotifier,
-        ),
-      ),
-    );
+    final onboardingPrefs = settingsService == null
+        ? OnboardingPreferences.defaults
+        : OnboardingPreferences.decode(settingsService.onboardingRaw);
+    final isLegacyExistingUser =
+        settingsService != null &&
+        !onboardingPrefs.completed &&
+        (settingsService.hadPreexistingPrefsOnLaunch || hasExistingDiaries);
+    if (bootstrapReady && isLegacyExistingUser && !_legacyOnboardingMarked) {
+      _legacyOnboardingMarked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(
+          settingsService.setOnboardingRaw(
+            OnboardingPreferences.markCompleted().encode(),
+          ),
+        );
+      });
+    }
+    final showOnboarding =
+        bootstrapReady &&
+        settingsService != null &&
+        !onboardingPrefs.completed &&
+        !isLegacyExistingUser &&
+        !_onboardingCompletedInSession;
+
+    final Widget home = showOnboarding
+        ? OnboardingPage(
+            key: const ValueKey<String>('app_onboarding'),
+            settings: settingsService,
+            onCompleted: _handleOnboardingCompleted,
+          )
+        : AppBootstrapHome(
+            phase: bootstrapReady
+                ? AppBootstrapPhase.home
+                : (_loaderShown
+                      ? AppBootstrapPhase.loading
+                      : AppBootstrapPhase.blank),
+            showBrandMark:
+                widget.launchBrandMark && !_onboardingCompletedInSession,
+            // 应用锁遮罩盖着时首页入场无人可见，留到解锁时与遮罩淡出一起上演。
+            holdReveal: appLockCovering,
+            // 首页不为键盘让位（resizeToAvoidBottomInset: false），也没有自己的
+            // 输入框：键盘只会为盖在上面的页面、面板与对话框弹出。始终屏蔽键盘，
+            // 键盘升降时首页连同保活的各 Tab 一次都不重建（见 KeyboardShield）。
+            homeBuilder: (BuildContext context) => KeyboardShield(
+              shielded: true,
+              child: HomePage(
+                startupNotice: startupNotice,
+                homeHintVisibleListenable:
+                    _homeHintVisibilityController.isHintVisibleNotifier,
+                initialPostOnboardingAction: _pendingPostOnboardingAction,
+              ),
+            ),
+          );
 
     if (settingsService != null) {
       return ValueListenableBuilder<ThemeMode>(
@@ -525,6 +577,14 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
       if (mounted && identical(_appLock, controller)) {
         controller.start();
       }
+    });
+  }
+
+  void _handleOnboardingCompleted(OnboardingCompletionResult result) {
+    if (!mounted) return;
+    setState(() {
+      _onboardingCompletedInSession = true;
+      _pendingPostOnboardingAction = result.postAction;
     });
   }
 

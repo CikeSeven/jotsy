@@ -168,37 +168,80 @@ void main() {
       expect(prefs.recapSections, isEmpty);
     });
 
-    test('agent options are sparse and tolerate bad values', () {
-      final changed = AiPreferences.defaults.copyWith(
-        agent: const AiAgentOptions(
-          enabled: false,
-          maxSteps: 40,
-          allowChanges: false,
-          confirmChanges: true,
-        ),
-      );
-      expect(changed.toJson()['agent'], {
-        'enabled': false,
-        'maxSteps': 40,
-        'allowChanges': false,
-        'confirmChanges': true,
-      });
-      expect(AiPreferences.decode(changed.encode()).agent, changed.agent);
-      // 只改一项时只写那一项；与默认相同时整个字段都不写。
-      expect(
-        AiPreferences.defaults
-            .copyWith(agent: const AiAgentOptions(maxSteps: 10))
-            .toJson()['agent'],
-        {'maxSteps': 10},
-      );
-      expect(AiPreferences.defaults.toJson().containsKey('agent'), isFalse);
-      final bad = AiPreferences.decode(
-        jsonEncode({
-          'agent': {'enabled': 'no', 'maxSteps': 7},
-        }),
-      );
-      expect(bad.agent, AiAgentOptions.defaults);
-    });
+    test(
+      'agent options are sparse, support unlimited, and tolerate bad values',
+      () {
+        expect(AiAgentOptions.defaultMaxSteps, 50);
+        expect(AiAgentOptions.defaults.maxSteps, 50);
+        expect(AiAgentOptions.defaults.isUnlimitedSteps, isFalse);
+        expect(AiAgentOptions.defaults.stepLimit, 50);
+        expect(AiAgentOptions.maxStepsChoices, [10, 20, 50, 100, 200, 0]);
+
+        final changed = AiPreferences.defaults.copyWith(
+          agent: const AiAgentOptions(
+            enabled: false,
+            maxSteps: 100,
+            allowChanges: false,
+            confirmChanges: true,
+          ),
+        );
+        expect(changed.toJson()['agent'], {
+          'enabled': false,
+          'maxSteps': 100,
+          'allowChanges': false,
+          'confirmChanges': true,
+        });
+        expect(AiPreferences.decode(changed.encode()).agent, changed.agent);
+
+        // 不设上限（0）正确序列化、往返，并向循环返回 null。
+        final unlimited = AiPreferences.defaults.copyWith(
+          agent: const AiAgentOptions(
+            maxSteps: AiAgentOptions.unlimitedMaxSteps,
+          ),
+        );
+        expect(unlimited.toJson()['agent'], {'maxSteps': 0});
+        final decodedUnlimited = AiPreferences.decode(unlimited.encode()).agent;
+        expect(decodedUnlimited.maxSteps, 0);
+        expect(decodedUnlimited.isUnlimitedSteps, isTrue);
+        expect(decodedUnlimited.stepLimit, isNull);
+
+        // 只改一项时只写那一项；与默认相同时整个字段都不写。
+        expect(
+          AiPreferences.defaults
+              .copyWith(agent: const AiAgentOptions(maxSteps: 10))
+              .toJson()['agent'],
+          {'maxSteps': 10},
+        );
+        expect(AiPreferences.defaults.toJson().containsKey('agent'), isFalse);
+
+        // 旧档位 40 映射到最接近的有限新档位 50；10 与 20 保持原值。
+        expect(
+          AiPreferences.decode(
+            jsonEncode({
+              'agent': {'maxSteps': 40},
+            }),
+          ).agent.maxSteps,
+          50,
+        );
+        expect(
+          AiPreferences.decode(
+            jsonEncode({
+              'agent': {'maxSteps': 20},
+            }),
+          ).agent.maxSteps,
+          20,
+        );
+
+        for (final badSteps in <Object?>[-1, 7, 999, 'unlimited']) {
+          final bad = AiPreferences.decode(
+            jsonEncode({
+              'agent': {'enabled': 'no', 'maxSteps': badSteps},
+            }),
+          );
+          expect(bad.agent, AiAgentOptions.defaults);
+        }
+      },
+    );
 
     test('keeps prompt texts up to 100k chars and clips only beyond', () {
       const max = kAiPromptTextMaxLength;

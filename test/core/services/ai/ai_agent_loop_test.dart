@@ -151,6 +151,107 @@ void main() {
     );
   });
 
+  test('defaults to 50 steps and rejects non-positive limits', () {
+    final service = scriptedAiService(store, turns: [textTurn('ok')]);
+    final loop = AiAgentLoop(
+      service: service,
+      model: target,
+      host: _RecordingHost(),
+    );
+    expect(loop.maxSteps, 50);
+    expect(AiAgentLoop.defaultMaxSteps, 50);
+    expect(
+      () => AiAgentLoop(
+        service: service,
+        model: target,
+        host: _RecordingHost(),
+        maxSteps: 0,
+      ),
+      throwsAssertionError,
+    );
+    expect(
+      () => AiAgentLoop(
+        service: service,
+        model: target,
+        host: _RecordingHost(),
+        maxSteps: -5,
+      ),
+      throwsAssertionError,
+    );
+  });
+
+  test(
+    'unlimited mode runs past the default limit without forbidding tools',
+    () async {
+      const toolRounds = 55;
+      final requests = <AiRequest>[];
+      final service = scriptedAiService(
+        store,
+        requests: requests,
+        turns: [
+          for (var i = 0; i < toolRounds; i++)
+            toolTurn([
+              (id: 'c$i', name: 'list_tags', args: const <String, Object?>{}),
+            ]),
+          textTurn('All done.'),
+        ],
+      );
+      final host = _RecordingHost();
+      final result = await AiAgentLoop(
+        service: service,
+        model: target,
+        host: host,
+        maxSteps: null,
+      ).run(request(), HttpCancelToken());
+
+      expect(result.end, AiAgentEnd.answered);
+      expect(result.text, 'All done.');
+      expect(result.steps, toolRounds);
+      expect(host.executed, hasLength(toolRounds));
+      expect(requests, hasLength(toolRounds + 1));
+      expect(requests.every((r) => r.toolChoice == AiToolChoice.auto), isTrue);
+    },
+  );
+
+  test('cancelling stops an unlimited loop cleanly', () async {
+    final requests = <AiRequest>[];
+    final token = HttpCancelToken();
+    final service = scriptedAiService(
+      store,
+      requests: requests,
+      turns: [
+        for (var i = 0; i < 5; i++)
+          toolTurn([
+            (id: 'c$i', name: 'list_tags', args: const <String, Object?>{}),
+          ]),
+      ],
+    );
+    var calls = 0;
+    final host = _RecordingHost(
+      onExecute: (_) async {
+        calls++;
+        if (calls == 2) token.cancel();
+      },
+    );
+    await expectLater(
+      AiAgentLoop(
+        service: service,
+        model: target,
+        host: host,
+        maxSteps: null,
+      ).run(request(), token),
+      throwsA(
+        isA<AiException>().having(
+          (e) => e.kind,
+          'kind',
+          AiFailureKind.cancelled,
+        ),
+      ),
+    );
+    expect(host.executed, hasLength(2));
+    expect(requests, hasLength(2));
+  });
+
   test('the last step forbids tools; ignoring that ends the turn', () async {
     final requests = <AiRequest>[];
     final call = (id: 'c', name: 'list_tags', args: const <String, Object?>{});

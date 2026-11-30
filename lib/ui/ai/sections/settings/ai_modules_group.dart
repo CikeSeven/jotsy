@@ -177,22 +177,17 @@ class AiModulesGroup extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  SettingsChoiceTile(
-                    nested: true,
+                  _IndexSlider(
                     title: l10n.aiOptionAgentSteps,
                     subtitle: l10n.aiOptionAgentStepsSubtitle,
-                    child: ExpressiveButtonGroup<int>(
-                      minSegmentWidth: 64,
-                      segments: <ButtonSegment<int>>[
-                        for (final steps in AiAgentOptions.maxStepsChoices)
-                          ButtonSegment(value: steps, label: Text('$steps')),
-                      ],
-                      selected: {prefs.agent.maxSteps},
-                      onSelectionChanged: (Set<int> value) => update(
-                        (p) => p.copyWith(
-                          agent: p.agent.copyWith(maxSteps: value.single),
-                        ),
-                      ),
+                    choices: AiAgentOptions.maxStepsChoices,
+                    value: prefs.agent.maxSteps,
+                    label: (int steps) =>
+                        steps == AiAgentOptions.unlimitedMaxSteps
+                        ? l10n.aiAgentStepsUnlimited
+                        : l10n.aiSteps(steps),
+                    onChanged: (int v) => update(
+                      (p) => p.copyWith(agent: p.agent.copyWith(maxSteps: v)),
                     ),
                   ),
                   SettingsSwitchTile(
@@ -333,6 +328,7 @@ class AiModulesGroup extends ConsumerWidget {
 class _IndexSlider extends StatefulWidget {
   const _IndexSlider({
     required this.title,
+    this.subtitle,
     required this.choices,
     required this.value,
     required this.label,
@@ -340,6 +336,7 @@ class _IndexSlider extends StatefulWidget {
   });
 
   final String title;
+  final String? subtitle;
   final List<int> choices;
   final int value;
   final String Function(int value) label;
@@ -362,6 +359,7 @@ class _IndexSliderState extends State<_IndexSlider> {
     return SettingsSliderTile(
       nested: true,
       title: widget.title,
+      subtitle: widget.subtitle,
       value: _dragging ?? _index.toDouble(),
       min: 0,
       max: (widget.choices.length - 1).toDouble(),

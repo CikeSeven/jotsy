@@ -21699,8 +21699,20 @@ abstract class AppLocalizations {
   /// Explanation of the max steps option.
   ///
   /// In en, this message translates to:
-  /// **'Each step can call several tools; the last step only answers'**
+  /// **'Each step can call several tools; when limited, the last step only answers. With no limit, you can stop it anytime'**
   String get aiOptionAgentStepsSubtitle;
+
+  /// A number of agent tool steps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 step} other{{count} steps}}'**
+  String aiSteps(int count);
+
+  /// Value label for max steps per reply when unlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get aiAgentStepsUnlimited;
 
   /// System prompt for the assistant with tools (sent to the model; ja/ru only keep the key set complete).
   ///

@@ -31,6 +31,9 @@ class MainFlutterWindow: NSWindow {
     self.setFrameAutosaveName(Self.frameAutosaveKey)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    LocalBackupFolder.register(
+      with: flutterViewController.registrar(forPlugin: "JotsyLocalBackupFolder")
+    )
 
     super.awakeFromNib()
   }

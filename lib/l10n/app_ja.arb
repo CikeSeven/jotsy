@@ -25525,5 +25525,757 @@
         "type": "int"
       }
     }
+  },
+  "dataMgmtLocalBackup": "ローカルバックアップ",
+  "@dataMgmtLocalBackup": {
+    "description": "Entry title for local folder scheduled backup on Data Management page"
+  },
+  "dataMgmtLocalBackupSubtitle": "端末フォルダ・SDカード・同期フォルダへ定期増分バックアップ、暗号化、整合性検証",
+  "@dataMgmtLocalBackupSubtitle": {
+    "description": "Subtitle for local backup entry on Data Management page"
+  },
+  "localBackupTitle": "ローカルバックアップ",
+  "@localBackupTitle": {
+    "description": "Page title for Local Backup"
+  },
+  "localBackupAddFolder": "バックアップフォルダを選択",
+  "@localBackupAddFolder": {
+    "description": "Primary button label to add a local backup folder"
+  },
+  "localBackupEmptyTitle": "ローカル定期バックアップ",
+  "@localBackupEmptyTitle": {
+    "description": "Heading shown when no local backup folders are configured"
+  },
+  "localBackupEmptyBody": "端末内のフォルダ、SDカード、外付けドライブ、Syncthingなどの同期フォルダを選択できます。重複排除の増分バックアップ、完全ZIP、AES-256暗号化、自動世代管理、整合性検証に対応しています。",
+  "@localBackupEmptyBody": {
+    "description": "Description shown when no local backup folders are configured"
+  },
+  "localBackupHint": "バックアップは選択したフォルダ内に完全オフラインで保存されます。フォルダ権限や記憶したパスワードはこの端末のみに保存され、バックアップや同期には含まれません。",
+  "@localBackupHint": {
+    "description": "Footer hint on Local Backup overview page"
+  },
+  "localBackupBusyLabel": "ローカルバックアップ処理中",
+  "@localBackupBusyLabel": {
+    "description": "Accessibility label for loading overlay during local backup operations"
+  },
+  "localBackupPickFolderTitle": "バックアップフォルダを選択",
+  "@localBackupPickFolderTitle": {
+    "description": "Dialog title for system folder picker"
+  },
+  "localBackupFolderAdded": "バックアップフォルダを追加しました",
+  "@localBackupFolderAdded": {
+    "description": "Snackbar shown after adding a local backup folder"
+  },
+  "localBackupFolderAlreadyAdded": "このフォルダはすでに追加されています",
+  "@localBackupFolderAlreadyAdded": {
+    "description": "Snackbar shown when user picks a folder that is already configured"
+  },
+  "localBackupFolderSection": "バックアップフォルダ",
+  "@localBackupFolderSection": {
+    "description": "Section title for local backup folder status card"
+  },
+  "localBackupStatusReady": "利用可能",
+  "@localBackupStatusReady": {
+    "description": "Health badge when folder is accessible and writable"
+  },
+  "localBackupStatusPermissionLost": "再許可が必要",
+  "@localBackupStatusPermissionLost": {
+    "description": "Health badge when folder permission was revoked or is not writable"
+  },
+  "localBackupStatusUnavailable": "アクセス不可",
+  "@localBackupStatusUnavailable": {
+    "description": "Health badge when folder is missing or drive is unplugged"
+  },
+  "localBackupPermissionWarning": "このフォルダに書き込めません。アクセス権を回復するにはフォルダを再選択するか、別のフォルダを指定してください。",
+  "@localBackupPermissionWarning": {
+    "description": "Warning banner shown when local backup folder is inaccessible or read-only"
+  },
+  "localBackupReauthorizeFolder": "フォルダを再選択",
+  "@localBackupReauthorizeFolder": {
+    "description": "Action button to re-pick or re-authorize a local backup folder"
+  },
+  "localBackupOpenFolder": "フォルダを開く",
+  "@localBackupOpenFolder": {
+    "description": "Action button to open local backup folder in system file manager"
+  },
+  "localBackupOpenFolderFailed": "フォルダを開けませんでした",
+  "@localBackupOpenFolderFailed": {
+    "description": "Snackbar shown when opening the folder in file manager fails"
+  },
+  "localBackupStorageSummary": "使用量 {usedSize} · 全 {count} 件",
+  "@localBackupStorageSummary": {
+    "description": "Summary line showing space used by Jotsy backups and backup count",
+    "placeholders": {
+      "usedSize": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupAvailableSpace": "空き容量 {size}",
+  "@localBackupAvailableSpace": {
+    "description": "Label showing free disk space on the target volume",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupBackupNow": "今すぐバックアップ",
+  "@localBackupBackupNow": {
+    "description": "Primary action button to run backup immediately"
+  },
+  "localBackupBackupIncremental": "増分バックアップ",
+  "@localBackupBackupIncremental": {
+    "description": "Button label to run incremental local backup"
+  },
+  "localBackupBackupFullZip": "完全ZIP",
+  "@localBackupBackupFullZip": {
+    "description": "Button label to create a standalone full ZIP backup"
+  },
+  "localBackupRefresh": "更新",
+  "@localBackupRefresh": {
+    "description": "Button label to refresh local backup folder listing"
+  },
+  "localBackupMoreActions": "その他の操作",
+  "@localBackupMoreActions": {
+    "description": "Tooltip for overflow menu button on local backup target page"
+  },
+  "localBackupRenameAction": "名前を変更",
+  "@localBackupRenameAction": {
+    "description": "Menu item to rename a local backup target"
+  },
+  "localBackupChangeFolderAction": "フォルダを変更",
+  "@localBackupChangeFolderAction": {
+    "description": "Menu item to pick a different folder for this target"
+  },
+  "localBackupCleanAction": "不要ファイルを整理",
+  "@localBackupCleanAction": {
+    "description": "Menu item to prune expired backups and stale temp files"
+  },
+  "localBackupRemoveAction": "この保存先を削除",
+  "@localBackupRemoveAction": {
+    "description": "Menu item to remove this backup location from Jotsy"
+  },
+  "localBackupFolderChanged": "バックアップフォルダを変更しました",
+  "@localBackupFolderChanged": {
+    "description": "Snackbar shown after changing target folder"
+  },
+  "localBackupRenamed": "保存先の名前を変更しました",
+  "@localBackupRenamed": {
+    "description": "Snackbar shown after renaming a backup location"
+  },
+  "localBackupRemoved": "保存先を削除しました",
+  "@localBackupRemoved": {
+    "description": "Snackbar shown after removing a backup location"
+  },
+  "localBackupPolicyTitle": "バックアップ方式とスケジュール",
+  "@localBackupPolicyTitle": {
+    "description": "Section title for local backup strategy and scheduling options"
+  },
+  "localBackupPolicyHint": "増分バックアップはメディアを重複排除して容量を節約します。完全ZIPは持ち運びやすい単一ファイルを作成します。",
+  "@localBackupPolicyHint": {
+    "description": "Explanatory hint below backup strategy section title"
+  },
+  "localBackupModeTitle": "バックアップ形式",
+  "@localBackupModeTitle": {
+    "description": "Option title for choosing incremental vs full ZIP mode"
+  },
+  "localBackupModeSubtitle": "自動バックアップとメインボタンに使用する形式",
+  "@localBackupModeSubtitle": {
+    "description": "Subtitle for backup format choice"
+  },
+  "localBackupModeIncremental": "増分",
+  "@localBackupModeIncremental": {
+    "description": "Segment label for incremental backup mode"
+  },
+  "localBackupModeFullZip": "完全ZIP",
+  "@localBackupModeFullZip": {
+    "description": "Segment label for full ZIP backup mode"
+  },
+  "localBackupKeepTitle": "保持件数",
+  "@localBackupKeepTitle": {
+    "description": "Option title for backup retention count"
+  },
+  "localBackupKeepSubtitle": "上限を超えた古いJotsyバックアップを自動整理します。フォルダ内の他のファイルは削除しません",
+  "@localBackupKeepSubtitle": {
+    "description": "Subtitle explaining backup retention policy"
+  },
+  "localBackupKeepCount": "{count} 件",
+  "@localBackupKeepCount": {
+    "description": "Segment label for keeping N backups",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupKeepAll": "すべて",
+  "@localBackupKeepAll": {
+    "description": "Segment label for keeping all backups without automatic pruning"
+  },
+  "localBackupAutoTitle": "定期自動バックアップ",
+  "@localBackupAutoTitle": {
+    "description": "Switch title for enabling scheduled automatic local backups"
+  },
+  "localBackupAutoSubtitle": "間隔経過後に変更がある場合のみバックグラウンドで静かに保存します",
+  "@localBackupAutoSubtitle": {
+    "description": "Subtitle when auto backup can be toggled"
+  },
+  "localBackupAutoNeedsChain": "増分チェーンと暗号化設定を初期化するため、先に手動で1回増分バックアップしてください",
+  "@localBackupAutoNeedsChain": {
+    "description": "Subtitle when incremental auto backup cannot be turned on yet"
+  },
+  "localBackupIntervalTitle": "頻度",
+  "@localBackupIntervalTitle": {
+    "description": "Option title for auto backup schedule interval"
+  },
+  "localBackupIntervalOnChange": "変更時",
+  "@localBackupIntervalOnChange": {
+    "description": "Short label for backing up shortly after changes"
+  },
+  "localBackupIntervalDaily": "毎日",
+  "@localBackupIntervalDaily": {
+    "description": "Short label for daily schedule"
+  },
+  "localBackupIntervalWeekly": "毎週",
+  "@localBackupIntervalWeekly": {
+    "description": "Short label for weekly schedule"
+  },
+  "localBackupIntervalMonthly": "毎月",
+  "@localBackupIntervalMonthly": {
+    "description": "Short label for monthly schedule"
+  },
+  "localBackupSummaryAuto": "{mode} · 自動（{interval}）",
+  "@localBackupSummaryAuto": {
+    "description": "Target list subtitle showing backup mode and automatic interval",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "interval": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupSummaryManual": "{mode} · 手動",
+  "@localBackupSummaryManual": {
+    "description": "Target list subtitle showing backup mode when auto backup is off",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupEncryptionTitle": "バックアップ暗号化",
+  "@localBackupEncryptionTitle": {
+    "description": "Tile title for managing local backup encryption password"
+  },
+  "localBackupEncryptionIncrementalOn": "AES-256 暗号化有効 · タップしてパスワードを再設定",
+  "@localBackupEncryptionIncrementalOn": {
+    "description": "Subtitle when incremental chain is encrypted"
+  },
+  "localBackupEncryptionIncrementalOff": "未暗号化 · タップしてリセットしパスワードを設定",
+  "@localBackupEncryptionIncrementalOff": {
+    "description": "Subtitle when incremental chain is unencrypted"
+  },
+  "localBackupEncryptionIncrementalUnset": "初回の増分バックアップ時に設定します",
+  "@localBackupEncryptionIncrementalUnset": {
+    "description": "Subtitle when no incremental chain has been created yet"
+  },
+  "localBackupEncryptionFullZipOn": "完全ZIP用パスワード設定済み（AES-256）",
+  "@localBackupEncryptionFullZipOn": {
+    "description": "Subtitle when a password is configured for full ZIP backups"
+  },
+  "localBackupEncryptionFullZipOff": "未暗号化 · タップして完全ZIP用パスワードを設定",
+  "@localBackupEncryptionFullZipOff": {
+    "description": "Subtitle when no password is set for full ZIP backups"
+  },
+  "localBackupZipPasswordDialogTitle": "完全ZIP 暗号化パスワード",
+  "@localBackupZipPasswordDialogTitle": {
+    "description": "Dialog title to set or change full ZIP auto-backup password"
+  },
+  "localBackupZipPasswordDialogMessage": "このフォルダでの自動およびクイック完全ZIPバックアップに使用されます。空欄にすると暗号化しません。既存のZIPは元のパスワードのまま維持されます。",
+  "@localBackupZipPasswordDialogMessage": {
+    "description": "Dialog explanation for full ZIP encryption password"
+  },
+  "localBackupZipPasswordDialogClear": "暗号化を無効にする",
+  "@localBackupZipPasswordDialogClear": {
+    "description": "Action button to clear remembered full ZIP password"
+  },
+  "localBackupZipPasswordSaved": "暗号化パスワードを保存しました",
+  "@localBackupZipPasswordSaved": {
+    "description": "Snackbar shown when full ZIP password is saved"
+  },
+  "localBackupZipPasswordCleared": "完全ZIPの暗号化を無効にしました",
+  "@localBackupZipPasswordCleared": {
+    "description": "Snackbar shown when full ZIP password is cleared"
+  },
+  "localAutoBackupTileOk": "前回の自動バックアップ：{time}",
+  "@localAutoBackupTileOk": {
+    "description": "Status line on target list tile when last auto backup succeeded",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupTileFailed": "前回の自動バックアップに失敗しました",
+  "@localAutoBackupTileFailed": {
+    "description": "Status line on target list tile when last auto backup failed"
+  },
+  "localAutoBackupLastWritten": "前回の自動バックアップ：{time} · {size}",
+  "@localAutoBackupLastWritten": {
+    "description": "Status text inside target page after auto backup wrote data",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupLastUnchanged": "前回の確認：{time} · 変更なし",
+  "@localAutoBackupLastUnchanged": {
+    "description": "Status text inside target page when auto backup found no changes",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupLastFailed": "前回の自動バックアップに失敗（{time}）：{reason}",
+  "@localAutoBackupLastFailed": {
+    "description": "Status text inside target page when auto backup failed",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupListTitle": "バックアップ履歴",
+  "@localBackupListTitle": {
+    "description": "Section title for list of local backups in the folder"
+  },
+  "localBackupNoBackups": "このフォルダにはまだバックアップがありません",
+  "@localBackupNoBackups": {
+    "description": "Empty state text when folder contains no Jotsy backups"
+  },
+  "localBackupIncrementalEntryTitle": "増分スナップショット",
+  "@localBackupIncrementalEntryTitle": {
+    "description": "List item title for an incremental backup snapshot"
+  },
+  "localBackupIncrementalMissing": "スナップショット欠損（復元不可）",
+  "@localBackupIncrementalMissing": {
+    "description": "Warning shown when an incremental index has no matching snapshot file"
+  },
+  "localBackupRestoreAction": "復元",
+  "@localBackupRestoreAction": {
+    "description": "Action label to restore a backup"
+  },
+  "localBackupVerifyAction": "整合性を検証",
+  "@localBackupVerifyAction": {
+    "description": "Action label to verify backup archive and checksums"
+  },
+  "localBackupExportCopyAction": "コピーを保存",
+  "@localBackupExportCopyAction": {
+    "description": "Action label to save a copy of a full ZIP backup elsewhere"
+  },
+  "localBackupExportZipAction": "独立ZIPとして書き出す",
+  "@localBackupExportZipAction": {
+    "description": "Action label to reconstruct an incremental snapshot as a standalone ZIP"
+  },
+  "localBackupDeleteAction": "削除",
+  "@localBackupDeleteAction": {
+    "description": "Action label to delete a backup"
+  },
+  "localBackupBusyCheck": "フォルダを確認中...",
+  "@localBackupBusyCheck": {
+    "description": "Busy label while checking folder health or listing"
+  },
+  "localBackupBusyScan": "変更をスキャン中...",
+  "@localBackupBusyScan": {
+    "description": "Busy label while scanning database and media hashes"
+  },
+  "localBackupBusyPack": "アーカイブを作成中...",
+  "@localBackupBusyPack": {
+    "description": "Busy label while creating ZIP or media packs"
+  },
+  "localBackupBusyWrite": "バックアップを書き込み中...",
+  "@localBackupBusyWrite": {
+    "description": "Busy label while writing backup files to local folder"
+  },
+  "localBackupBusyWriteProgress": "書き込み中 {percent}%...",
+  "@localBackupBusyWriteProgress": {
+    "description": "Busy label with percentage while writing backup files",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupBusyPrune": "古いバックアップを整理中...",
+  "@localBackupBusyPrune": {
+    "description": "Busy label while pruning expired backups"
+  },
+  "localBackupBusyRead": "バックアップを読み込み中...",
+  "@localBackupBusyRead": {
+    "description": "Busy label while reading backup from local folder"
+  },
+  "localBackupBusyReadProgress": "読み込み中 {percent}%...",
+  "@localBackupBusyReadProgress": {
+    "description": "Busy label with percentage while reading backup",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupBusyRestore": "データを復元中...",
+  "@localBackupBusyRestore": {
+    "description": "Busy label while restoring backup into app database"
+  },
+  "localBackupBusyVerify": "整合性とメディアハッシュを検証中...",
+  "@localBackupBusyVerify": {
+    "description": "Busy label while verifying backup integrity"
+  },
+  "localBackupBusyDelete": "バックアップを削除中...",
+  "@localBackupBusyDelete": {
+    "description": "Busy label while deleting a backup"
+  },
+  "localBackupBusyClean": "不要ファイルを整理中...",
+  "@localBackupBusyClean": {
+    "description": "Busy label while cleaning stale files"
+  },
+  "localBackupBusyRefresh": "一覧を更新中...",
+  "@localBackupBusyRefresh": {
+    "description": "Busy label while refreshing local backup list"
+  },
+  "localBackupBusySave": "保存中...",
+  "@localBackupBusySave": {
+    "description": "Busy label while saving target configuration"
+  },
+  "localBackupWriteSuccess": "ローカルバックアップが完了しました（{size}）",
+  "@localBackupWriteSuccess": {
+    "description": "Snackbar shown after local backup writes bytes successfully",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupUnchanged": "変更がないため、最新の状態を維持しました",
+  "@localBackupUnchanged": {
+    "description": "Snackbar shown when incremental backup detects no changes"
+  },
+  "localBackupRestoreSuccess": "ローカルバックアップから復元しました",
+  "@localBackupRestoreSuccess": {
+    "description": "Snackbar shown after replace-all restore from local backup succeeds"
+  },
+  "localBackupDeleteSuccess": "バックアップを削除しました",
+  "@localBackupDeleteSuccess": {
+    "description": "Snackbar shown after deleting a local backup"
+  },
+  "localBackupExportCopySuccess": "コピーを保存しました",
+  "@localBackupExportCopySuccess": {
+    "description": "Snackbar shown after saving a portable ZIP copy"
+  },
+  "localBackupExportCopyCanceled": "保存をキャンセルしました",
+  "@localBackupExportCopyCanceled": {
+    "description": "Snackbar shown when user cancels saving a backup copy"
+  },
+  "localBackupCleanDone": "不要ファイル {count} 件を削除し、{size} を解放しました",
+  "@localBackupCleanDone": {
+    "description": "Snackbar shown after cleaning redundant local backup files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupCleanNothing": "すでに整理されています",
+  "@localBackupCleanNothing": {
+    "description": "Snackbar shown when no redundant files need cleanup"
+  },
+  "localBackupRenameTitle": "保存先の名前を変更",
+  "@localBackupRenameTitle": {
+    "description": "Dialog title for renaming a local backup location"
+  },
+  "localBackupRenameHint": "例：SDカード、外付けSSD、Syncthing",
+  "@localBackupRenameHint": {
+    "description": "Input hint for backup location alias"
+  },
+  "localBackupRemoveTitle": "この保存先を削除しますか？",
+  "@localBackupRemoveTitle": {
+    "description": "Confirmation dialog title for removing a local backup location"
+  },
+  "localBackupRemoveContent": "Jotsy内の設定と記憶したパスワードのみ削除されます。フォルダ内のバックアップファイルはそのまま残ります。",
+  "@localBackupRemoveContent": {
+    "description": "Confirmation dialog content for removing a local backup location"
+  },
+  "localBackupRemoveConfirm": "削除",
+  "@localBackupRemoveConfirm": {
+    "description": "Confirm button for removing a local backup location"
+  },
+  "localBackupDeleteZipTitle": "バックアップファイルを削除しますか？",
+  "@localBackupDeleteZipTitle": {
+    "description": "Dialog title confirming deletion of a full ZIP backup"
+  },
+  "localBackupDeleteZipContent": "フォルダから「{fileName}」を完全に削除しますか？この操作は取り消せません。",
+  "@localBackupDeleteZipContent": {
+    "description": "Dialog content confirming deletion of a full ZIP backup",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupDeleteIncrementalTitle": "増分スナップショットを削除しますか？",
+  "@localBackupDeleteIncrementalTitle": {
+    "description": "Dialog title confirming deletion of an incremental snapshot"
+  },
+  "localBackupDeleteIncrementalContent": "{time} のスナップショットを削除しますか？他のスナップショットから参照されなくなったメディアパックは猶予期間後に回収されます。",
+  "@localBackupDeleteIncrementalContent": {
+    "description": "Dialog content confirming deletion of an incremental snapshot",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupForgetChainTitle": "増分パスワードをリセットしますか？",
+  "@localBackupForgetChainTitle": {
+    "description": "Dialog title for forgetting remembered incremental chain and password"
+  },
+  "localBackupForgetChainContent": "このフォルダで記憶したチェーンパスワードを消去し、増分自動バックアップを一時停止します。既存のバックアップは保持され、次回バックアップ時に再設定できます。",
+  "@localBackupForgetChainContent": {
+    "description": "Dialog content for forgetting remembered incremental chain"
+  },
+  "localBackupForgetChainAction": "リセット",
+  "@localBackupForgetChainAction": {
+    "description": "Confirm button label for resetting incremental chain password"
+  },
+  "localBackupChainForgotten": "記憶した増分パスワードを消去しました",
+  "@localBackupChainForgotten": {
+    "description": "Snackbar shown after forgetting incremental chain"
+  },
+  "localBackupExistingPlainTitle": "既存の増分バックアップが見つかりました",
+  "@localBackupExistingPlainTitle": {
+    "description": "Dialog title when folder already contains an unencrypted incremental chain"
+  },
+  "localBackupExistingPlainContent": "このフォルダには未暗号化の増分バックアップがあります。既存のメディアパックを再利用して続行しますか？それとも新しいチェーン（暗号化設定可）を開始しますか？",
+  "@localBackupExistingPlainContent": {
+    "description": "Dialog content when folder already contains an unencrypted incremental chain"
+  },
+  "localBackupExistingEncryptedMessage": "このフォルダには暗号化された増分バックアップがあります。パスワードを入力して続行すると既存のメディアパックを再利用できます。",
+  "@localBackupExistingEncryptedMessage": {
+    "description": "Password prompt message when joining an existing encrypted chain in local folder"
+  },
+  "localBackupNewPasswordMessage": "この増分チェーン用の AES-256 パスワードを設定できます（任意）。自動バックアップ用にこの端末のみに記憶され、書き出されません。",
+  "@localBackupNewPasswordMessage": {
+    "description": "Password prompt message when creating a new incremental chain in local folder"
+  },
+  "localBackupWrongPasswordTitle": "パスワードが一致しません",
+  "@localBackupWrongPasswordTitle": {
+    "description": "Dialog title when entered password cannot unlock existing incremental chain"
+  },
+  "localBackupWrongPasswordContent": "このフォルダ内の既存増分バックアップを開けませんでした。パスワードを再入力するか、新しいチェーンを開始してください。",
+  "@localBackupWrongPasswordContent": {
+    "description": "Dialog content when entered password cannot unlock existing incremental chain"
+  },
+  "localBackupRememberedMismatchContent": "記憶されたパスワードでは最新の増分バックアップを開けませんでした（他端末で変更された可能性があります）。リセットして再設定しますか？",
+  "@localBackupRememberedMismatchContent": {
+    "description": "Dialog content when saved chain password fails to open latest index"
+  },
+  "localBackupRestorePasswordMessage": "このバックアップ作成時に設定したパスワードを入力してください。",
+  "@localBackupRestorePasswordMessage": {
+    "description": "Password prompt message when restoring an encrypted local backup"
+  },
+  "localBackupVerifyPasswordMessage": "この暗号化バックアップを検証するパスワードを入力してください。",
+  "@localBackupVerifyPasswordMessage": {
+    "description": "Password prompt message when verifying an encrypted local backup"
+  },
+  "localBackupContinueExisting": "既存に続ける",
+  "@localBackupContinueExisting": {
+    "description": "Action button to continue existing incremental chain"
+  },
+  "localBackupStartNewChain": "新しく開始",
+  "@localBackupStartNewChain": {
+    "description": "Action button to start a new incremental chain"
+  },
+  "localBackupRetryPassword": "再入力",
+  "@localBackupRetryPassword": {
+    "description": "Action button to re-enter incremental chain password"
+  },
+  "localBackupVerifyPassedTitle": "整合性検証に合格しました",
+  "@localBackupVerifyPassedTitle": {
+    "description": "Dialog title when backup verification succeeds"
+  },
+  "localBackupVerifyFailedTitle": "整合性検証で問題を検出しました",
+  "@localBackupVerifyFailedTitle": {
+    "description": "Dialog title when backup verification detects missing or corrupted data"
+  },
+  "localBackupVerifyType": "形式：{type}",
+  "@localBackupVerifyType": {
+    "description": "Row in verification dialog showing backup type",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyEncryption": "暗号化：{status}",
+  "@localBackupVerifyEncryption": {
+    "description": "Row in verification dialog showing encryption status",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyEncrypted": "AES-256 暗号化済み",
+  "@localBackupVerifyEncrypted": {
+    "description": "Label when verified backup is encrypted"
+  },
+  "localBackupVerifyPlain": "未暗号化",
+  "@localBackupVerifyPlain": {
+    "description": "Label when verified backup is not encrypted"
+  },
+  "localBackupVerifySize": "サイズ：{size}",
+  "@localBackupVerifySize": {
+    "description": "Row in verification dialog showing total archive size",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyStats": "日記 {diaries} · タグ {tags} · ノート {notebooks} · ToDo {todos} · 記念日 {anniversaries}",
+  "@localBackupVerifyStats": {
+    "description": "Summary of record counts found in verified backup payload",
+    "placeholders": {
+      "diaries": {
+        "type": "int"
+      },
+      "tags": {
+        "type": "int"
+      },
+      "notebooks": {
+        "type": "int"
+      },
+      "todos": {
+        "type": "int"
+      },
+      "anniversaries": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMediaOk": "メディア検証：{verified} / {total}",
+  "@localBackupVerifyMediaOk": {
+    "description": "Row showing count of verified media files",
+    "placeholders": {
+      "verified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMediaIssues": "欠損メディア：{missing} · 破損メディア：{corrupted}",
+  "@localBackupVerifyMediaIssues": {
+    "description": "Warning row showing missing and corrupted media counts",
+    "placeholders": {
+      "missing": {
+        "type": "int"
+      },
+      "corrupted": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMissingPacks": "欠損パック：{packs}",
+  "@localBackupVerifyMissingPacks": {
+    "description": "Warning row listing missing incremental pack filenames",
+    "placeholders": {
+      "packs": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyPassedHint": "アーカイブ構造、データハッシュ、参照メディアすべてが検証を通過しました。",
+  "@localBackupVerifyPassedHint": {
+    "description": "Footer message when verification passes"
+  },
+  "localBackupVerifyFailedHint": "このバックアップは不完全または破損しています。安全のため新しいバックアップを作成してください。",
+  "@localBackupVerifyFailedHint": {
+    "description": "Footer message when verification fails"
+  },
+  "localBackupOperationFailed": "操作に失敗しました：{reason}",
+  "@localBackupOperationFailed": {
+    "description": "Generic local backup error toast wrapper",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupErrorInvalidPath": "無効なフォルダです（ドライブルート、アプリデータ領域、インストール先は選択できません）",
+  "@localBackupErrorInvalidPath": {
+    "description": "Error message when selected local backup folder path is unsafe"
+  },
+  "localBackupErrorDuplicateFolder": "このフォルダは既に別のローカルバックアップ先として登録されています",
+  "@localBackupErrorDuplicateFolder": {
+    "description": "Error message when changing a local backup target to a folder already used by another target"
+  },
+  "localBackupErrorPermissionDenied": "フォルダへの権限がないか失効しています。フォルダを再選択してください",
+  "@localBackupErrorPermissionDenied": {
+    "description": "Error message when folder permission is denied or SAF permission revoked"
+  },
+  "localBackupErrorFolderNotFound": "バックアップフォルダが見つかりません（削除または接続解除）",
+  "@localBackupErrorFolderNotFound": {
+    "description": "Error message when local backup folder does not exist"
+  },
+  "localBackupErrorStorageFull": "保存先の空き容量が不足しています",
+  "@localBackupErrorStorageFull": {
+    "description": "Error message when destination disk has insufficient free space"
+  },
+  "localBackupErrorFileNotFound": "バックアップファイルまたはメディアパックが見つかりません",
+  "@localBackupErrorFileNotFound": {
+    "description": "Error message when a backup file or pack is missing"
+  },
+  "localBackupErrorCorrupted": "バックアップファイルが破損または不完全です",
+  "@localBackupErrorCorrupted": {
+    "description": "Error message when backup archive fails validation"
+  },
+  "localBackupErrorWrongPassword": "バックアップパスワードが正しくありません",
+  "@localBackupErrorWrongPassword": {
+    "description": "Error message when password does not unlock encrypted backup"
+  },
+  "localBackupErrorMediaChanged": "バックアップ中にメディアファイルが変更されました。再試行してください",
+  "@localBackupErrorMediaChanged": {
+    "description": "Error message when local media changed mid-backup"
+  },
+  "localBackupErrorPlatformUnavailable": "このプラットフォームではフォルダアクセスを利用できません",
+  "@localBackupErrorPlatformUnavailable": {
+    "description": "Error message when native folder channel is unavailable"
+  },
+  "localBackupErrorIo": "ローカルファイルの読み書きに失敗しました",
+  "@localBackupErrorIo": {
+    "description": "Error message for general local disk I/O error"
+  },
+  "localBackupErrorUnknown": "予期しないエラーが発生しました",
+  "@localBackupErrorUnknown": {
+    "description": "Fallback error reason for local backup"
   }
 }

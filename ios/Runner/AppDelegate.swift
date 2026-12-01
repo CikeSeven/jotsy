@@ -20,6 +20,9 @@ import flutter_local_notifications
     if let registrar = registrar(forPlugin: "JotsyBackupFileSaver") {
       BackupFileSaver.register(with: registrar)
     }
+    if let registrar = registrar(forPlugin: "JotsyLocalBackupFolder") {
+      LocalBackupFolder.register(with: registrar)
+    }
     if let registrar = registrar(forPlugin: "JotsyWebCookies") {
       registerWebCookies(with: registrar)
     }

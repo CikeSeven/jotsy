@@ -66,36 +66,59 @@ class DataArchiveService {
     String? zipPassword,
   }) => _run(() => _export(database, settingsService, zipPassword));
 
+  /// 导出完整备份 ZIP，并在打包前的**同一份暂存快照**（同一事务载荷与已复制进
+  /// 暂存目录的托管媒体）上执行 [inspectStaged]，避免调用方在导出外另起一次读取
+  /// 导致快照与派生元信息（如数据指纹）之间出现竞态失配。
+  static Future<({File zipFile, T inspected})> exportToZipWithSnapshot<T>({
+    required AppDatabase database,
+    required SettingsService settingsService,
+    required Future<T> Function(
+      Map<String, Object?> payload,
+      Directory stagedDirectory,
+    )
+    inspectStaged,
+    String? zipPassword,
+  }) => _run(
+    () => _exportWithSnapshot(
+      database,
+      settingsService,
+      inspectStaged,
+      zipPassword,
+    ),
+  );
+
   static Future<File> _export(
     AppDatabase database,
     SettingsService settingsService,
     String? password,
   ) async {
+    final result = await _exportWithSnapshot<void>(
+      database,
+      settingsService,
+      null,
+      password,
+    );
+    return result.zipFile;
+  }
+
+  static Future<({File zipFile, T inspected})> _exportWithSnapshot<T>(
+    AppDatabase database,
+    SettingsService settingsService,
+    Future<T> Function(Map<String, Object?> payload, Directory stagedDirectory)?
+    inspectStaged,
+    String? password,
+  ) async {
     final temporary = await getTemporaryDirectory();
     final working = await temporary.createTemp('backup_export_');
     try {
-      final payload = await BackupPayload.capture(
+      final payload = await _stageFullBackup(
         database: database,
         settingsService: settingsService,
+        working: working,
       );
-      await BackupArchiveIO.writeJson(
-        p.join(working.path, backupPayloadFileName),
-        payload,
-      );
-      final documents = await appDataRootDirectory();
-      // 完整备份带上全部托管目录：日记媒体与设置引用的背景图。
-      for (final name in [
-        ...backupMediaDirectories,
-        ...backupSettingsMediaDirectories,
-      ]) {
-        final source = Directory(p.join(documents.path, name));
-        if (await source.exists()) {
-          await BackupArchiveIO.copyDirectory(
-            source,
-            Directory(p.join(working.path, name)),
-          );
-        }
-      }
+      final inspected = inspectStaged == null
+          ? null as T
+          : await inspectStaged(payload, working);
       final output = p.join(
         temporary.path,
         'node_note_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
@@ -105,10 +128,40 @@ class DataArchiveService {
         outputZipPath: output,
         password: _password(password),
       );
-      return File(output);
+      return (zipFile: File(output), inspected: inspected);
     } finally {
       await _cleanWorkingDirectory(working);
     }
+  }
+
+  static Future<Map<String, Object?>> _stageFullBackup({
+    required AppDatabase database,
+    required SettingsService settingsService,
+    required Directory working,
+  }) async {
+    final payload = await BackupPayload.capture(
+      database: database,
+      settingsService: settingsService,
+    );
+    await BackupArchiveIO.writeJson(
+      p.join(working.path, backupPayloadFileName),
+      payload,
+    );
+    final documents = await appDataRootDirectory();
+    // 完整备份带上全部托管目录：日记媒体与设置引用的背景图。
+    for (final name in [
+      ...backupMediaDirectories,
+      ...backupSettingsMediaDirectories,
+    ]) {
+      final source = Directory(p.join(documents.path, name));
+      if (await source.exists()) {
+        await BackupArchiveIO.copyDirectory(
+          source,
+          Directory(p.join(working.path, name)),
+        );
+      }
+    }
+    return payload;
   }
 
   /// 导出日记包：指定日记、它们的标签与引用到的媒体，不含应用设置。

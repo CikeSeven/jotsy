@@ -24958,5 +24958,757 @@
         "type": "int"
       }
     }
+  },
+  "dataMgmtLocalBackup": "Local backup",
+  "@dataMgmtLocalBackup": {
+    "description": "Entry title for local folder scheduled backup on Data Management page"
+  },
+  "dataMgmtLocalBackupSubtitle": "Back up to a local folder, SD card, or sync directory with scheduling and verification",
+  "@dataMgmtLocalBackupSubtitle": {
+    "description": "Subtitle for local backup entry on Data Management page"
+  },
+  "localBackupTitle": "Local backup",
+  "@localBackupTitle": {
+    "description": "Page title for Local Backup"
+  },
+  "localBackupAddFolder": "Choose backup folder",
+  "@localBackupAddFolder": {
+    "description": "Primary button label to add a local backup folder"
+  },
+  "localBackupEmptyTitle": "Scheduled local backups",
+  "@localBackupEmptyTitle": {
+    "description": "Heading shown when no local backup folders are configured"
+  },
+  "localBackupEmptyBody": "Choose any folder on this device, an SD card, an external drive, or a Syncthing/cloud-synced folder. Jotsy supports deduplicated incremental backups, portable ZIP archives, AES-256 encryption, automatic retention, and integrity verification.",
+  "@localBackupEmptyBody": {
+    "description": "Description shown when no local backup folders are configured"
+  },
+  "localBackupHint": "Backups stay completely offline in your chosen folders. Folder permissions and remembered passwords remain on this device only and are never included in backups or synced.",
+  "@localBackupHint": {
+    "description": "Footer hint on Local Backup overview page"
+  },
+  "localBackupBusyLabel": "Processing local backup",
+  "@localBackupBusyLabel": {
+    "description": "Accessibility label for loading overlay during local backup operations"
+  },
+  "localBackupPickFolderTitle": "Select local backup folder",
+  "@localBackupPickFolderTitle": {
+    "description": "Dialog title for system folder picker"
+  },
+  "localBackupFolderAdded": "Backup folder added",
+  "@localBackupFolderAdded": {
+    "description": "Snackbar shown after adding a local backup folder"
+  },
+  "localBackupFolderAlreadyAdded": "This folder is already added",
+  "@localBackupFolderAlreadyAdded": {
+    "description": "Snackbar shown when user picks a folder that is already configured"
+  },
+  "localBackupFolderSection": "Backup folder",
+  "@localBackupFolderSection": {
+    "description": "Section title for local backup folder status card"
+  },
+  "localBackupStatusReady": "Ready",
+  "@localBackupStatusReady": {
+    "description": "Health badge when folder is accessible and writable"
+  },
+  "localBackupStatusPermissionLost": "Permission needed",
+  "@localBackupStatusPermissionLost": {
+    "description": "Health badge when folder permission was revoked or is not writable"
+  },
+  "localBackupStatusUnavailable": "Unavailable",
+  "@localBackupStatusUnavailable": {
+    "description": "Health badge when folder is missing or drive is unplugged"
+  },
+  "localBackupPermissionWarning": "This folder cannot be written right now. Re-select it to restore access or choose another folder.",
+  "@localBackupPermissionWarning": {
+    "description": "Warning banner shown when local backup folder is inaccessible or read-only"
+  },
+  "localBackupReauthorizeFolder": "Re-select folder",
+  "@localBackupReauthorizeFolder": {
+    "description": "Action button to re-pick or re-authorize a local backup folder"
+  },
+  "localBackupOpenFolder": "Open folder",
+  "@localBackupOpenFolder": {
+    "description": "Action button to open local backup folder in system file manager"
+  },
+  "localBackupOpenFolderFailed": "Could not open folder",
+  "@localBackupOpenFolderFailed": {
+    "description": "Snackbar shown when opening the folder in file manager fails"
+  },
+  "localBackupStorageSummary": "{usedSize} used · {count} backups",
+  "@localBackupStorageSummary": {
+    "description": "Summary line showing space used by Jotsy backups and backup count",
+    "placeholders": {
+      "usedSize": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupAvailableSpace": "{size} free",
+  "@localBackupAvailableSpace": {
+    "description": "Label showing free disk space on the target volume",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupBackupNow": "Back up now",
+  "@localBackupBackupNow": {
+    "description": "Primary action button to run backup immediately"
+  },
+  "localBackupBackupIncremental": "Incremental backup",
+  "@localBackupBackupIncremental": {
+    "description": "Button label to run incremental local backup"
+  },
+  "localBackupBackupFullZip": "Full ZIP",
+  "@localBackupBackupFullZip": {
+    "description": "Button label to create a standalone full ZIP backup"
+  },
+  "localBackupRefresh": "Refresh",
+  "@localBackupRefresh": {
+    "description": "Button label to refresh local backup folder listing"
+  },
+  "localBackupMoreActions": "More actions",
+  "@localBackupMoreActions": {
+    "description": "Tooltip for overflow menu button on local backup target page"
+  },
+  "localBackupRenameAction": "Rename location",
+  "@localBackupRenameAction": {
+    "description": "Menu item to rename a local backup target"
+  },
+  "localBackupChangeFolderAction": "Change folder",
+  "@localBackupChangeFolderAction": {
+    "description": "Menu item to pick a different folder for this target"
+  },
+  "localBackupCleanAction": "Clean redundant files",
+  "@localBackupCleanAction": {
+    "description": "Menu item to prune expired backups and stale temp files"
+  },
+  "localBackupRemoveAction": "Remove location",
+  "@localBackupRemoveAction": {
+    "description": "Menu item to remove this backup location from Jotsy"
+  },
+  "localBackupFolderChanged": "Backup folder updated",
+  "@localBackupFolderChanged": {
+    "description": "Snackbar shown after changing target folder"
+  },
+  "localBackupRenamed": "Location renamed",
+  "@localBackupRenamed": {
+    "description": "Snackbar shown after renaming a backup location"
+  },
+  "localBackupRemoved": "Backup location removed",
+  "@localBackupRemoved": {
+    "description": "Snackbar shown after removing a backup location"
+  },
+  "localBackupPolicyTitle": "Backup strategy & schedule",
+  "@localBackupPolicyTitle": {
+    "description": "Section title for local backup strategy and scheduling options"
+  },
+  "localBackupPolicyHint": "Incremental mode deduplicates media and saves storage space; full ZIP creates a single portable archive each time.",
+  "@localBackupPolicyHint": {
+    "description": "Explanatory hint below backup strategy section title"
+  },
+  "localBackupModeTitle": "Backup format",
+  "@localBackupModeTitle": {
+    "description": "Option title for choosing incremental vs full ZIP mode"
+  },
+  "localBackupModeSubtitle": "Used for scheduled backups and quick backups",
+  "@localBackupModeSubtitle": {
+    "description": "Subtitle for backup format choice"
+  },
+  "localBackupModeIncremental": "Incremental",
+  "@localBackupModeIncremental": {
+    "description": "Segment label for incremental backup mode"
+  },
+  "localBackupModeFullZip": "Full ZIP",
+  "@localBackupModeFullZip": {
+    "description": "Segment label for full ZIP backup mode"
+  },
+  "localBackupKeepTitle": "Keep backups",
+  "@localBackupKeepTitle": {
+    "description": "Option title for backup retention count"
+  },
+  "localBackupKeepSubtitle": "Older Jotsy backups beyond this limit are cleaned automatically; other files in the folder are never touched",
+  "@localBackupKeepSubtitle": {
+    "description": "Subtitle explaining backup retention policy"
+  },
+  "localBackupKeepCount": "{count}",
+  "@localBackupKeepCount": {
+    "description": "Segment label for keeping N backups",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupKeepAll": "All",
+  "@localBackupKeepAll": {
+    "description": "Segment label for keeping all backups without automatic pruning"
+  },
+  "localBackupAutoTitle": "Scheduled auto backup",
+  "@localBackupAutoTitle": {
+    "description": "Switch title for enabling scheduled automatic local backups"
+  },
+  "localBackupAutoSubtitle": "Runs silently when data changes and interval elapses; skips when unchanged",
+  "@localBackupAutoSubtitle": {
+    "description": "Subtitle when auto backup can be toggled"
+  },
+  "localBackupAutoNeedsChain": "Complete one manual incremental backup first to initialize the chain and encryption settings",
+  "@localBackupAutoNeedsChain": {
+    "description": "Subtitle when incremental auto backup cannot be turned on yet"
+  },
+  "localBackupIntervalTitle": "Frequency",
+  "@localBackupIntervalTitle": {
+    "description": "Option title for auto backup schedule interval"
+  },
+  "localBackupIntervalOnChange": "On change",
+  "@localBackupIntervalOnChange": {
+    "description": "Short label for backing up shortly after changes"
+  },
+  "localBackupIntervalDaily": "Daily",
+  "@localBackupIntervalDaily": {
+    "description": "Short label for daily schedule"
+  },
+  "localBackupIntervalWeekly": "Weekly",
+  "@localBackupIntervalWeekly": {
+    "description": "Short label for weekly schedule"
+  },
+  "localBackupIntervalMonthly": "Monthly",
+  "@localBackupIntervalMonthly": {
+    "description": "Short label for monthly schedule"
+  },
+  "localBackupSummaryAuto": "{mode} · Auto ({interval})",
+  "@localBackupSummaryAuto": {
+    "description": "Target list subtitle showing backup mode and automatic interval",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "interval": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupSummaryManual": "{mode} · Manual",
+  "@localBackupSummaryManual": {
+    "description": "Target list subtitle showing backup mode when auto backup is off",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupEncryptionTitle": "Backup encryption",
+  "@localBackupEncryptionTitle": {
+    "description": "Tile title for managing local backup encryption password"
+  },
+  "localBackupEncryptionIncrementalOn": "AES-256 encrypted · Tap to reset chain password",
+  "@localBackupEncryptionIncrementalOn": {
+    "description": "Subtitle when incremental chain is encrypted"
+  },
+  "localBackupEncryptionIncrementalOff": "Not encrypted · Tap to reset and set a password",
+  "@localBackupEncryptionIncrementalOff": {
+    "description": "Subtitle when incremental chain is unencrypted"
+  },
+  "localBackupEncryptionIncrementalUnset": "Set during the first incremental backup",
+  "@localBackupEncryptionIncrementalUnset": {
+    "description": "Subtitle when no incremental chain has been created yet"
+  },
+  "localBackupEncryptionFullZipOn": "AES-256 password set for full ZIP backups",
+  "@localBackupEncryptionFullZipOn": {
+    "description": "Subtitle when a password is configured for full ZIP backups"
+  },
+  "localBackupEncryptionFullZipOff": "Not encrypted · Tap to set a password for full ZIP backups",
+  "@localBackupEncryptionFullZipOff": {
+    "description": "Subtitle when no password is set for full ZIP backups"
+  },
+  "localBackupZipPasswordDialogTitle": "Full ZIP encryption password",
+  "@localBackupZipPasswordDialogTitle": {
+    "description": "Dialog title to set or change full ZIP auto-backup password"
+  },
+  "localBackupZipPasswordDialogMessage": "Used automatically for scheduled and quick full ZIP backups in this folder. Leave empty to disable encryption. Existing ZIP files keep their original passwords.",
+  "@localBackupZipPasswordDialogMessage": {
+    "description": "Dialog explanation for full ZIP encryption password"
+  },
+  "localBackupZipPasswordDialogClear": "Disable encryption",
+  "@localBackupZipPasswordDialogClear": {
+    "description": "Action button to clear remembered full ZIP password"
+  },
+  "localBackupZipPasswordSaved": "Encryption password saved",
+  "@localBackupZipPasswordSaved": {
+    "description": "Snackbar shown when full ZIP password is saved"
+  },
+  "localBackupZipPasswordCleared": "Full ZIP encryption disabled",
+  "@localBackupZipPasswordCleared": {
+    "description": "Snackbar shown when full ZIP password is cleared"
+  },
+  "localAutoBackupTileOk": "Last auto backup: {time}",
+  "@localAutoBackupTileOk": {
+    "description": "Status line on target list tile when last auto backup succeeded",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupTileFailed": "Last auto backup failed",
+  "@localAutoBackupTileFailed": {
+    "description": "Status line on target list tile when last auto backup failed"
+  },
+  "localAutoBackupLastWritten": "Last auto backup: {time} · {size}",
+  "@localAutoBackupLastWritten": {
+    "description": "Status text inside target page after auto backup wrote data",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupLastUnchanged": "Last check: {time} · No changes",
+  "@localAutoBackupLastUnchanged": {
+    "description": "Status text inside target page when auto backup found no changes",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupLastFailed": "Last auto backup failed ({time}): {reason}",
+  "@localAutoBackupLastFailed": {
+    "description": "Status text inside target page when auto backup failed",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupListTitle": "Backup history",
+  "@localBackupListTitle": {
+    "description": "Section title for list of local backups in the folder"
+  },
+  "localBackupNoBackups": "No backups in this folder yet",
+  "@localBackupNoBackups": {
+    "description": "Empty state text when folder contains no Jotsy backups"
+  },
+  "localBackupIncrementalEntryTitle": "Incremental snapshot",
+  "@localBackupIncrementalEntryTitle": {
+    "description": "List item title for an incremental backup snapshot"
+  },
+  "localBackupIncrementalMissing": "Snapshot file missing (cannot restore)",
+  "@localBackupIncrementalMissing": {
+    "description": "Warning shown when an incremental index has no matching snapshot file"
+  },
+  "localBackupRestoreAction": "Restore",
+  "@localBackupRestoreAction": {
+    "description": "Action label to restore a backup"
+  },
+  "localBackupVerifyAction": "Verify integrity",
+  "@localBackupVerifyAction": {
+    "description": "Action label to verify backup archive and checksums"
+  },
+  "localBackupExportCopyAction": "Save a copy",
+  "@localBackupExportCopyAction": {
+    "description": "Action label to save a copy of a full ZIP backup elsewhere"
+  },
+  "localBackupExportZipAction": "Export as standalone ZIP",
+  "@localBackupExportZipAction": {
+    "description": "Action label to reconstruct an incremental snapshot as a standalone ZIP"
+  },
+  "localBackupDeleteAction": "Delete",
+  "@localBackupDeleteAction": {
+    "description": "Action label to delete a backup"
+  },
+  "localBackupBusyCheck": "Checking backup folder...",
+  "@localBackupBusyCheck": {
+    "description": "Busy label while checking folder health or listing"
+  },
+  "localBackupBusyScan": "Scanning local changes...",
+  "@localBackupBusyScan": {
+    "description": "Busy label while scanning database and media hashes"
+  },
+  "localBackupBusyPack": "Packing backup archive...",
+  "@localBackupBusyPack": {
+    "description": "Busy label while creating ZIP or media packs"
+  },
+  "localBackupBusyWrite": "Writing backup...",
+  "@localBackupBusyWrite": {
+    "description": "Busy label while writing backup files to local folder"
+  },
+  "localBackupBusyWriteProgress": "Writing backup {percent}%...",
+  "@localBackupBusyWriteProgress": {
+    "description": "Busy label with percentage while writing backup files",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupBusyPrune": "Cleaning old backups...",
+  "@localBackupBusyPrune": {
+    "description": "Busy label while pruning expired backups"
+  },
+  "localBackupBusyRead": "Reading backup...",
+  "@localBackupBusyRead": {
+    "description": "Busy label while reading backup from local folder"
+  },
+  "localBackupBusyReadProgress": "Reading backup {percent}%...",
+  "@localBackupBusyReadProgress": {
+    "description": "Busy label with percentage while reading backup",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupBusyRestore": "Restoring data...",
+  "@localBackupBusyRestore": {
+    "description": "Busy label while restoring backup into app database"
+  },
+  "localBackupBusyVerify": "Verifying checksums and media...",
+  "@localBackupBusyVerify": {
+    "description": "Busy label while verifying backup integrity"
+  },
+  "localBackupBusyDelete": "Deleting backup...",
+  "@localBackupBusyDelete": {
+    "description": "Busy label while deleting a backup"
+  },
+  "localBackupBusyClean": "Cleaning redundant files...",
+  "@localBackupBusyClean": {
+    "description": "Busy label while cleaning stale files"
+  },
+  "localBackupBusyRefresh": "Refreshing list...",
+  "@localBackupBusyRefresh": {
+    "description": "Busy label while refreshing local backup list"
+  },
+  "localBackupBusySave": "Saving...",
+  "@localBackupBusySave": {
+    "description": "Busy label while saving target configuration"
+  },
+  "localBackupWriteSuccess": "Backup completed ({size})",
+  "@localBackupWriteSuccess": {
+    "description": "Snackbar shown after local backup writes bytes successfully",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupUnchanged": "Already up to date, no new backup needed",
+  "@localBackupUnchanged": {
+    "description": "Snackbar shown when incremental backup detects no changes"
+  },
+  "localBackupRestoreSuccess": "Local backup restored",
+  "@localBackupRestoreSuccess": {
+    "description": "Snackbar shown after replace-all restore from local backup succeeds"
+  },
+  "localBackupDeleteSuccess": "Backup deleted",
+  "@localBackupDeleteSuccess": {
+    "description": "Snackbar shown after deleting a local backup"
+  },
+  "localBackupExportCopySuccess": "Backup copy saved",
+  "@localBackupExportCopySuccess": {
+    "description": "Snackbar shown after saving a portable ZIP copy"
+  },
+  "localBackupExportCopyCanceled": "Save canceled",
+  "@localBackupExportCopyCanceled": {
+    "description": "Snackbar shown when user cancels saving a backup copy"
+  },
+  "localBackupCleanDone": "Cleaned {count} redundant files, freed {size}",
+  "@localBackupCleanDone": {
+    "description": "Snackbar shown after cleaning redundant local backup files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupCleanNothing": "Folder is already clean",
+  "@localBackupCleanNothing": {
+    "description": "Snackbar shown when no redundant files need cleanup"
+  },
+  "localBackupRenameTitle": "Rename backup location",
+  "@localBackupRenameTitle": {
+    "description": "Dialog title for renaming a local backup location"
+  },
+  "localBackupRenameHint": "e.g. SD card, External SSD, Syncthing",
+  "@localBackupRenameHint": {
+    "description": "Input hint for backup location alias"
+  },
+  "localBackupRemoveTitle": "Remove backup location?",
+  "@localBackupRemoveTitle": {
+    "description": "Confirmation dialog title for removing a local backup location"
+  },
+  "localBackupRemoveContent": "This only removes the configuration and remembered password from Jotsy. All backup files inside the folder will remain untouched.",
+  "@localBackupRemoveContent": {
+    "description": "Confirmation dialog content for removing a local backup location"
+  },
+  "localBackupRemoveConfirm": "Remove",
+  "@localBackupRemoveConfirm": {
+    "description": "Confirm button for removing a local backup location"
+  },
+  "localBackupDeleteZipTitle": "Delete backup file?",
+  "@localBackupDeleteZipTitle": {
+    "description": "Dialog title confirming deletion of a full ZIP backup"
+  },
+  "localBackupDeleteZipContent": "Permanently delete \"{fileName}\" from this folder? This cannot be undone.",
+  "@localBackupDeleteZipContent": {
+    "description": "Dialog content confirming deletion of a full ZIP backup",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupDeleteIncrementalTitle": "Delete incremental snapshot?",
+  "@localBackupDeleteIncrementalTitle": {
+    "description": "Dialog title confirming deletion of an incremental snapshot"
+  },
+  "localBackupDeleteIncrementalContent": "Delete the snapshot from {time}? Media packs no longer referenced by remaining snapshots will be reclaimed after the grace period.",
+  "@localBackupDeleteIncrementalContent": {
+    "description": "Dialog content confirming deletion of an incremental snapshot",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupForgetChainTitle": "Reset incremental password?",
+  "@localBackupForgetChainTitle": {
+    "description": "Dialog title for forgetting remembered incremental chain and password"
+  },
+  "localBackupForgetChainContent": "Jotsy will forget the remembered chain password for this folder and pause incremental auto backup. Existing backups remain intact, and you can choose a new password or rejoin an existing chain on the next backup.",
+  "@localBackupForgetChainContent": {
+    "description": "Dialog content for forgetting remembered incremental chain"
+  },
+  "localBackupForgetChainAction": "Reset password",
+  "@localBackupForgetChainAction": {
+    "description": "Confirm button label for resetting incremental chain password"
+  },
+  "localBackupChainForgotten": "Remembered incremental password cleared",
+  "@localBackupChainForgotten": {
+    "description": "Snackbar shown after forgetting incremental chain"
+  },
+  "localBackupExistingPlainTitle": "Existing incremental backup found",
+  "@localBackupExistingPlainTitle": {
+    "description": "Dialog title when folder already contains an unencrypted incremental chain"
+  },
+  "localBackupExistingPlainContent": "This folder already has unencrypted incremental backups. Continue adding to that chain to reuse existing media, or start a new chain (for example, to enable encryption)?",
+  "@localBackupExistingPlainContent": {
+    "description": "Dialog content when folder already contains an unencrypted incremental chain"
+  },
+  "localBackupExistingEncryptedMessage": "This folder already contains encrypted incremental backups. Enter the password to continue that chain and reuse media packs.",
+  "@localBackupExistingEncryptedMessage": {
+    "description": "Password prompt message when joining an existing encrypted chain in local folder"
+  },
+  "localBackupNewPasswordMessage": "Optional AES-256 encryption password for this incremental chain. Remembered on this device for scheduled backups and never exported.",
+  "@localBackupNewPasswordMessage": {
+    "description": "Password prompt message when creating a new incremental chain in local folder"
+  },
+  "localBackupWrongPasswordTitle": "Password does not match",
+  "@localBackupWrongPasswordTitle": {
+    "description": "Dialog title when entered password cannot unlock existing incremental chain"
+  },
+  "localBackupWrongPasswordContent": "Could not unlock the existing incremental backup in this folder. Try entering the password again, or start a brand-new chain.",
+  "@localBackupWrongPasswordContent": {
+    "description": "Dialog content when entered password cannot unlock existing incremental chain"
+  },
+  "localBackupRememberedMismatchContent": "The remembered password no longer unlocks the latest incremental backup in this folder (it may have been updated on another device). Reset it to re-enter the password or start a new chain?",
+  "@localBackupRememberedMismatchContent": {
+    "description": "Dialog content when saved chain password fails to open latest index"
+  },
+  "localBackupRestorePasswordMessage": "Enter the password used when this backup was created.",
+  "@localBackupRestorePasswordMessage": {
+    "description": "Password prompt message when restoring an encrypted local backup"
+  },
+  "localBackupVerifyPasswordMessage": "Enter the password to verify this encrypted backup.",
+  "@localBackupVerifyPasswordMessage": {
+    "description": "Password prompt message when verifying an encrypted local backup"
+  },
+  "localBackupContinueExisting": "Continue existing",
+  "@localBackupContinueExisting": {
+    "description": "Action button to continue existing incremental chain"
+  },
+  "localBackupStartNewChain": "Start new chain",
+  "@localBackupStartNewChain": {
+    "description": "Action button to start a new incremental chain"
+  },
+  "localBackupRetryPassword": "Try again",
+  "@localBackupRetryPassword": {
+    "description": "Action button to re-enter incremental chain password"
+  },
+  "localBackupVerifyPassedTitle": "Integrity check passed",
+  "@localBackupVerifyPassedTitle": {
+    "description": "Dialog title when backup verification succeeds"
+  },
+  "localBackupVerifyFailedTitle": "Integrity check found issues",
+  "@localBackupVerifyFailedTitle": {
+    "description": "Dialog title when backup verification detects missing or corrupted data"
+  },
+  "localBackupVerifyType": "Type: {type}",
+  "@localBackupVerifyType": {
+    "description": "Row in verification dialog showing backup type",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyEncryption": "Encryption: {status}",
+  "@localBackupVerifyEncryption": {
+    "description": "Row in verification dialog showing encryption status",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyEncrypted": "AES-256 encrypted",
+  "@localBackupVerifyEncrypted": {
+    "description": "Label when verified backup is encrypted"
+  },
+  "localBackupVerifyPlain": "Not encrypted",
+  "@localBackupVerifyPlain": {
+    "description": "Label when verified backup is not encrypted"
+  },
+  "localBackupVerifySize": "Archive size: {size}",
+  "@localBackupVerifySize": {
+    "description": "Row in verification dialog showing total archive size",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyStats": "Diaries {diaries} · Tags {tags} · Notebooks {notebooks} · To-dos {todos} · Anniversaries {anniversaries}",
+  "@localBackupVerifyStats": {
+    "description": "Summary of record counts found in verified backup payload",
+    "placeholders": {
+      "diaries": {
+        "type": "int"
+      },
+      "tags": {
+        "type": "int"
+      },
+      "notebooks": {
+        "type": "int"
+      },
+      "todos": {
+        "type": "int"
+      },
+      "anniversaries": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMediaOk": "Media verified: {verified} / {total}",
+  "@localBackupVerifyMediaOk": {
+    "description": "Row showing count of verified media files",
+    "placeholders": {
+      "verified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMediaIssues": "Missing media: {missing} · Corrupted media: {corrupted}",
+  "@localBackupVerifyMediaIssues": {
+    "description": "Warning row showing missing and corrupted media counts",
+    "placeholders": {
+      "missing": {
+        "type": "int"
+      },
+      "corrupted": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMissingPacks": "Missing packs: {packs}",
+  "@localBackupVerifyMissingPacks": {
+    "description": "Warning row listing missing incremental pack filenames",
+    "placeholders": {
+      "packs": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyPassedHint": "Archive structure, payload digest, and all referenced media passed verification.",
+  "@localBackupVerifyPassedHint": {
+    "description": "Footer message when verification passes"
+  },
+  "localBackupVerifyFailedHint": "This backup appears incomplete or damaged. Run a fresh backup to keep your data safe.",
+  "@localBackupVerifyFailedHint": {
+    "description": "Footer message when verification fails"
+  },
+  "localBackupOperationFailed": "Operation failed: {reason}",
+  "@localBackupOperationFailed": {
+    "description": "Generic local backup error toast wrapper",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupErrorInvalidPath": "Invalid backup folder (cannot be a drive root, app data folder, or install directory)",
+  "@localBackupErrorInvalidPath": {
+    "description": "Error message when selected local backup folder path is unsafe"
+  },
+  "localBackupErrorDuplicateFolder": "This folder is already configured as another local backup location",
+  "@localBackupErrorDuplicateFolder": {
+    "description": "Error message when changing a local backup target to a folder already used by another target"
+  },
+  "localBackupErrorPermissionDenied": "Folder permission denied or revoked. Please re-select the folder.",
+  "@localBackupErrorPermissionDenied": {
+    "description": "Error message when folder permission is denied or SAF permission revoked"
+  },
+  "localBackupErrorFolderNotFound": "Backup folder not found (removed or drive disconnected)",
+  "@localBackupErrorFolderNotFound": {
+    "description": "Error message when local backup folder does not exist"
+  },
+  "localBackupErrorStorageFull": "Not enough free storage space in target folder",
+  "@localBackupErrorStorageFull": {
+    "description": "Error message when destination disk has insufficient free space"
+  },
+  "localBackupErrorFileNotFound": "Backup file or required media pack is missing",
+  "@localBackupErrorFileNotFound": {
+    "description": "Error message when a backup file or pack is missing"
+  },
+  "localBackupErrorCorrupted": "Backup file is corrupted or incomplete",
+  "@localBackupErrorCorrupted": {
+    "description": "Error message when backup archive fails validation"
+  },
+  "localBackupErrorWrongPassword": "Incorrect backup password",
+  "@localBackupErrorWrongPassword": {
+    "description": "Error message when password does not unlock encrypted backup"
+  },
+  "localBackupErrorMediaChanged": "A media file changed during backup. Please try again.",
+  "@localBackupErrorMediaChanged": {
+    "description": "Error message when local media changed mid-backup"
+  },
+  "localBackupErrorPlatformUnavailable": "Folder access is unavailable on this platform",
+  "@localBackupErrorPlatformUnavailable": {
+    "description": "Error message when native folder channel is unavailable"
+  },
+  "localBackupErrorIo": "Could not read or write local backup file",
+  "@localBackupErrorIo": {
+    "description": "Error message for general local disk I/O error"
+  },
+  "localBackupErrorUnknown": "Unexpected error",
+  "@localBackupErrorUnknown": {
+    "description": "Fallback error reason for local backup"
   }
 }

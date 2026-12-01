@@ -20144,4 +20144,524 @@ class AppLocalizationsZh extends AppLocalizations {
   String aiActivityMoreCount(String label, int count) {
     return '$label（+$count）';
   }
+
+  @override
+  String get dataMgmtLocalBackup => '本地备份';
+
+  @override
+  String get dataMgmtLocalBackupSubtitle => '备份到本机文件夹、存储卡或同步目录，支持定时增量、加密与校验恢复';
+
+  @override
+  String get localBackupTitle => '本地备份';
+
+  @override
+  String get localBackupAddFolder => '选择备份文件夹';
+
+  @override
+  String get localBackupEmptyTitle => '本地定时备份';
+
+  @override
+  String get localBackupEmptyBody =>
+      '选择本机文件夹、SD 卡、外接硬盘或 Syncthing 等同步目录。支持去重增量备份（省空间）、独立完整 ZIP、AES-256 本地加密、保留份数自动清理与一键完整性校验。';
+
+  @override
+  String get localBackupHint =>
+      '备份完全离线存放在您选择的目录中。目录授权与记住的密码仅保存在本机，绝不随备份导出或参与局域网同步。';
+
+  @override
+  String get localBackupBusyLabel => '正在处理本地备份';
+
+  @override
+  String get localBackupPickFolderTitle => '选择本地备份文件夹';
+
+  @override
+  String get localBackupFolderAdded => '已添加本地备份文件夹';
+
+  @override
+  String get localBackupFolderAlreadyAdded => '该文件夹已在备份列表中';
+
+  @override
+  String get localBackupFolderSection => '备份文件夹';
+
+  @override
+  String get localBackupStatusReady => '可读写';
+
+  @override
+  String get localBackupStatusPermissionLost => '权限已失效';
+
+  @override
+  String get localBackupStatusUnavailable => '不可访问';
+
+  @override
+  String get localBackupPermissionWarning =>
+      '当前无法写入该文件夹（可能已撤销授权、目录被删除或外接存储未挂载），请重新选择文件夹以恢复备份。';
+
+  @override
+  String get localBackupReauthorizeFolder => '重新选择文件夹';
+
+  @override
+  String get localBackupOpenFolder => '打开文件夹';
+
+  @override
+  String get localBackupOpenFolderFailed => '无法打开该文件夹';
+
+  @override
+  String localBackupStorageSummary(String usedSize, int count) {
+    return '已用 $usedSize · 共 $count 份备份';
+  }
+
+  @override
+  String localBackupAvailableSpace(String size) {
+    return '剩余可用 $size';
+  }
+
+  @override
+  String get localBackupBackupNow => '立即备份';
+
+  @override
+  String get localBackupBackupIncremental => '增量备份';
+
+  @override
+  String get localBackupBackupFullZip => '完整 ZIP';
+
+  @override
+  String get localBackupRefresh => '刷新';
+
+  @override
+  String get localBackupMoreActions => '更多操作';
+
+  @override
+  String get localBackupRenameAction => '重命名位置';
+
+  @override
+  String get localBackupChangeFolderAction => '更换文件夹';
+
+  @override
+  String get localBackupCleanAction => '清理冗余文件';
+
+  @override
+  String get localBackupRemoveAction => '移除此位置';
+
+  @override
+  String get localBackupFolderChanged => '已更换备份文件夹';
+
+  @override
+  String get localBackupRenamed => '已重命名备份位置';
+
+  @override
+  String get localBackupRemoved => '已移除本地备份位置';
+
+  @override
+  String get localBackupPolicyTitle => '备份策略与定时';
+
+  @override
+  String get localBackupPolicyHint =>
+      '增量备份按媒体内容去重，大幅节省空间且写入极快；完整 ZIP 每次生成单文件，便携易拷贝。';
+
+  @override
+  String get localBackupModeTitle => '默认备份格式';
+
+  @override
+  String get localBackupModeSubtitle => '决定定时自动备份与主按钮使用的格式';
+
+  @override
+  String get localBackupModeIncremental => '增量备份';
+
+  @override
+  String get localBackupModeFullZip => '完整 ZIP';
+
+  @override
+  String get localBackupKeepTitle => '保留份数';
+
+  @override
+  String get localBackupKeepSubtitle =>
+      '超出份数的旧备份会自动清理；仅清理 Jotsy 创建的备份文件，不会触碰目录中的其他文件';
+
+  @override
+  String localBackupKeepCount(int count) {
+    return '$count 份';
+  }
+
+  @override
+  String get localBackupKeepAll => '全部';
+
+  @override
+  String get localBackupAutoTitle => '定时自动备份';
+
+  @override
+  String get localBackupAutoSubtitle => '到间隔且数据有变动时在后台静默备份，无变化自动跳过';
+
+  @override
+  String get localBackupAutoNeedsChain => '请先手动执行一次增量备份以初始化增量链并确认加密密码';
+
+  @override
+  String get localBackupIntervalTitle => '备份频率';
+
+  @override
+  String get localBackupIntervalOnChange => '变动时';
+
+  @override
+  String get localBackupIntervalDaily => '每天';
+
+  @override
+  String get localBackupIntervalWeekly => '每周';
+
+  @override
+  String get localBackupIntervalMonthly => '每月';
+
+  @override
+  String localBackupSummaryAuto(String mode, String interval) {
+    return '$mode · 自动（$interval）';
+  }
+
+  @override
+  String localBackupSummaryManual(String mode) {
+    return '$mode · 手动';
+  }
+
+  @override
+  String get localBackupEncryptionTitle => '备份加密密码';
+
+  @override
+  String get localBackupEncryptionIncrementalOn =>
+      '已启用 AES-256 加密 · 点击重新设置增量密码';
+
+  @override
+  String get localBackupEncryptionIncrementalOff => '当前未加密 · 点击重置后可重新设定密码';
+
+  @override
+  String get localBackupEncryptionIncrementalUnset => '将在首次增量备份时设定（可选）';
+
+  @override
+  String get localBackupEncryptionFullZipOn => '已设置完整 ZIP 自动加密密码（AES-256）';
+
+  @override
+  String get localBackupEncryptionFullZipOff => '未加密 · 点击为完整 ZIP 备份设置密码';
+
+  @override
+  String get localBackupZipPasswordDialogTitle => '设置完整 ZIP 加密密码';
+
+  @override
+  String get localBackupZipPasswordDialogMessage =>
+      '用于本目录的定时与快捷完整 ZIP 备份，留空则不加密。已生成的旧 ZIP 仍保持原密码不变。';
+
+  @override
+  String get localBackupZipPasswordDialogClear => '关闭加密';
+
+  @override
+  String get localBackupZipPasswordSaved => '已保存加密密码';
+
+  @override
+  String get localBackupZipPasswordCleared => '已关闭完整 ZIP 加密';
+
+  @override
+  String localAutoBackupTileOk(String time) {
+    return '上次自动备份：$time';
+  }
+
+  @override
+  String get localAutoBackupTileFailed => '上次自动备份失败';
+
+  @override
+  String localAutoBackupLastWritten(String time, String size) {
+    return '上次自动备份：$time · $size';
+  }
+
+  @override
+  String localAutoBackupLastUnchanged(String time) {
+    return '上次检查：$time · 无变化';
+  }
+
+  @override
+  String localAutoBackupLastFailed(String time, String reason) {
+    return '上次自动备份失败（$time）：$reason';
+  }
+
+  @override
+  String get localBackupListTitle => '备份历史';
+
+  @override
+  String get localBackupNoBackups => '该文件夹中还没有备份';
+
+  @override
+  String get localBackupIncrementalEntryTitle => '增量备份';
+
+  @override
+  String get localBackupIncrementalMissing => '快照文件缺失，无法恢复';
+
+  @override
+  String get localBackupRestoreAction => '恢复';
+
+  @override
+  String get localBackupVerifyAction => '校验完整性';
+
+  @override
+  String get localBackupExportCopyAction => '另存副本';
+
+  @override
+  String get localBackupExportZipAction => '导出为独立 ZIP';
+
+  @override
+  String get localBackupDeleteAction => '删除';
+
+  @override
+  String get localBackupBusyCheck => '正在检查备份文件夹...';
+
+  @override
+  String get localBackupBusyScan => '正在扫描本机变化...';
+
+  @override
+  String get localBackupBusyPack => '正在打包备份归档...';
+
+  @override
+  String get localBackupBusyWrite => '正在写入备份...';
+
+  @override
+  String localBackupBusyWriteProgress(int percent) {
+    return '正在写入备份 $percent%...';
+  }
+
+  @override
+  String get localBackupBusyPrune => '正在清理旧备份...';
+
+  @override
+  String get localBackupBusyRead => '正在读取备份...';
+
+  @override
+  String localBackupBusyReadProgress(int percent) {
+    return '正在读取备份 $percent%...';
+  }
+
+  @override
+  String get localBackupBusyRestore => '正在恢复数据...';
+
+  @override
+  String get localBackupBusyVerify => '正在逐项校验完整性与媒体哈希...';
+
+  @override
+  String get localBackupBusyDelete => '正在删除备份...';
+
+  @override
+  String get localBackupBusyClean => '正在清理冗余文件...';
+
+  @override
+  String get localBackupBusyRefresh => '正在刷新列表...';
+
+  @override
+  String get localBackupBusySave => '正在保存...';
+
+  @override
+  String localBackupWriteSuccess(String size) {
+    return '本地备份完成（$size）';
+  }
+
+  @override
+  String get localBackupUnchanged => '数据没有变化，已是最新备份';
+
+  @override
+  String get localBackupRestoreSuccess => '已从本地备份恢复';
+
+  @override
+  String get localBackupDeleteSuccess => '已删除备份';
+
+  @override
+  String get localBackupExportCopySuccess => '备份副本已保存';
+
+  @override
+  String get localBackupExportCopyCanceled => '已取消保存';
+
+  @override
+  String localBackupCleanDone(int count, String size) {
+    return '已清理 $count 个冗余文件，释放 $size';
+  }
+
+  @override
+  String get localBackupCleanNothing => '目录已经很整洁了';
+
+  @override
+  String get localBackupRenameTitle => '重命名备份位置';
+
+  @override
+  String get localBackupRenameHint => '例如：存储卡、移动硬盘、Syncthing';
+
+  @override
+  String get localBackupRemoveTitle => '移除此本地备份位置？';
+
+  @override
+  String get localBackupRemoveContent => '只会移除本机保存的配置与记住的密码，目录内已有的备份文件会原样保留。';
+
+  @override
+  String get localBackupRemoveConfirm => '移除';
+
+  @override
+  String get localBackupDeleteZipTitle => '删除备份文件？';
+
+  @override
+  String localBackupDeleteZipContent(String fileName) {
+    return '确定从文件夹中永久删除“$fileName”？此操作不可撤销。';
+  }
+
+  @override
+  String get localBackupDeleteIncrementalTitle => '删除增量备份？';
+
+  @override
+  String localBackupDeleteIncrementalContent(String time) {
+    return '确定删除 $time 的增量快照？不再被其他快照引用的媒体包将在宽限期后自动回收。';
+  }
+
+  @override
+  String get localBackupForgetChainTitle => '重新设置增量备份密码？';
+
+  @override
+  String get localBackupForgetChainContent =>
+      '将清除本机记住的增量链密码并暂停增量自动备份。已有的备份文件会保留，下次备份时可重新输入密码接上或开始新的一串。';
+
+  @override
+  String get localBackupForgetChainAction => '重置密码';
+
+  @override
+  String get localBackupChainForgotten => '已清除记住的增量密码';
+
+  @override
+  String get localBackupExistingPlainTitle => '目录中已有未加密的增量备份';
+
+  @override
+  String get localBackupExistingPlainContent =>
+      '是否直接接着这串备份继续写入（可复用已有媒体包），还是开始新的一串（以便设置加密密码）？';
+
+  @override
+  String get localBackupExistingEncryptedMessage =>
+      '该文件夹中已有加密的增量备份。输入原密码可接上这串备份并复用已存媒体包。';
+
+  @override
+  String get localBackupNewPasswordMessage =>
+      '为本目录的增量备份链设定加密密码（可选，AES-256）。密码仅记在本机用于自动备份，不会导出。';
+
+  @override
+  String get localBackupWrongPasswordTitle => '密码无法打开已有备份';
+
+  @override
+  String get localBackupWrongPasswordContent =>
+      '该密码无法解开文件夹中已有的增量备份。您可以重新输入，或开始新的一串备份。';
+
+  @override
+  String get localBackupRememberedMismatchContent =>
+      '本机记住的密码已无法打开该目录中最新的增量备份（可能在其他设备上更换过密码）。是否清除并重新选择？';
+
+  @override
+  String get localBackupRestorePasswordMessage => '请输入创建该备份时设置的加密密码。';
+
+  @override
+  String get localBackupVerifyPasswordMessage => '请输入密码以校验这份加密备份的完整性。';
+
+  @override
+  String get localBackupContinueExisting => '接着备份';
+
+  @override
+  String get localBackupStartNewChain => '开始新的一串';
+
+  @override
+  String get localBackupRetryPassword => '重新输入';
+
+  @override
+  String get localBackupVerifyPassedTitle => '完整性校验通过';
+
+  @override
+  String get localBackupVerifyFailedTitle => '完整性校验发现异常';
+
+  @override
+  String localBackupVerifyType(String type) {
+    return '备份类型：$type';
+  }
+
+  @override
+  String localBackupVerifyEncryption(String status) {
+    return '加密状态：$status';
+  }
+
+  @override
+  String get localBackupVerifyEncrypted => '已加密（AES-256）';
+
+  @override
+  String get localBackupVerifyPlain => '未加密';
+
+  @override
+  String localBackupVerifySize(String size) {
+    return '归档大小：$size';
+  }
+
+  @override
+  String localBackupVerifyStats(
+    int diaries,
+    int tags,
+    int notebooks,
+    int todos,
+    int anniversaries,
+  ) {
+    return '日记 $diaries 篇 · 标签 $tags 个 · 日记本 $notebooks 本 · 待办 $todos 条 · 纪念日 $anniversaries 个';
+  }
+
+  @override
+  String localBackupVerifyMediaOk(int verified, int total) {
+    return '媒体校验通过：$verified / $total';
+  }
+
+  @override
+  String localBackupVerifyMediaIssues(int missing, int corrupted) {
+    return '缺失媒体：$missing · 损坏媒体：$corrupted';
+  }
+
+  @override
+  String localBackupVerifyMissingPacks(String packs) {
+    return '缺失媒体包：$packs';
+  }
+
+  @override
+  String get localBackupVerifyPassedHint => '归档结构、载荷摘要与全部引用媒体均已通过校验，可放心用于恢复。';
+
+  @override
+  String get localBackupVerifyFailedHint =>
+      '该备份不完整或已损坏，建议立即重新执行一次完整或增量备份以确保数据安全。';
+
+  @override
+  String localBackupOperationFailed(String reason) {
+    return '操作失败：$reason';
+  }
+
+  @override
+  String get localBackupErrorInvalidPath => '备份目录不合法（不能选择磁盘根目录、应用数据目录或安装目录）';
+
+  @override
+  String get localBackupErrorDuplicateFolder =>
+      '该文件夹已被其他本地备份位置占用，请直接管理已有配置或选择其他目录';
+
+  @override
+  String get localBackupErrorPermissionDenied => '无权写入该文件夹或授权已失效，请重新选择目录';
+
+  @override
+  String get localBackupErrorFolderNotFound => '找不到备份文件夹（可能已被删除或外部存储已断开）';
+
+  @override
+  String get localBackupErrorStorageFull => '目标磁盘剩余空间不足，已暂停写入以保护数据安全';
+
+  @override
+  String get localBackupErrorFileNotFound => '备份文件或所需媒体包不存在';
+
+  @override
+  String get localBackupErrorCorrupted => '备份文件已损坏或内容不完整';
+
+  @override
+  String get localBackupErrorWrongPassword => '备份密码不正确';
+
+  @override
+  String get localBackupErrorMediaChanged => '备份过程中有媒体文件发生变动，请重试';
+
+  @override
+  String get localBackupErrorPlatformUnavailable => '当前平台不支持此目录访问方式';
+
+  @override
+  String get localBackupErrorIo => '本地文件读写失败';
+
+  @override
+  String get localBackupErrorUnknown => '发生未知错误';
 }

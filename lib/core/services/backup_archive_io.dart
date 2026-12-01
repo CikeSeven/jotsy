@@ -141,6 +141,16 @@ class BackupArchiveIO {
   static Future<bool> isPasswordProtected(String zipPath) =>
       Isolate.run<bool>(() => BackupZipReader.isPasswordProtected(zipPath));
 
+  /// 在后台 isolate 中流式校验整份 ZIP（AES HMAC / CRC32 / 路径安全），
+  /// 不写临时媒体文件，返回已通过校验的全部条目相对路径集合。
+  static Future<Set<String>> verifyZipEntries(
+    String zipPath, {
+    String? password,
+  }) => Isolate.run<Set<String>>(
+    () => BackupZipReader.verifyAndListEntries(zipPath, password: password),
+    debugName: 'backup.verifyZip',
+  );
+
   /// 按托管媒体键（如 `diary_images/media_x/a.jpg`）把文件复制到 [target] 下的
   /// 同一相对位置，日记包因此只携带被引用的媒体。键已由 `diaryMediaKeyOf`
   /// 排除 `..`；文件已不存在或不是普通文件（如符号链接）时跳过，正文里残留

@@ -23796,4 +23796,547 @@ class AppLocalizationsRu extends AppLocalizations {
   String aiActivityMoreCount(String label, int count) {
     return '$label (+$count)';
   }
+
+  @override
+  String get dataMgmtLocalBackup => 'Локальное резервирование';
+
+  @override
+  String get dataMgmtLocalBackupSubtitle =>
+      'Резервные копии в локальную папку, SD-карту или каталог синхронизации по расписанию';
+
+  @override
+  String get localBackupTitle => 'Локальное резервирование';
+
+  @override
+  String get localBackupAddFolder => 'Выбрать папку';
+
+  @override
+  String get localBackupEmptyTitle => 'Локальное резервирование по расписанию';
+
+  @override
+  String get localBackupEmptyBody =>
+      'Выберите любую папку на устройстве, SD-карте, внешнем диске или в каталоге Syncthing. Поддерживаются инкрементальные копии с дедупликацией, полные ZIP-архивы, шифрование AES-256, ротация и проверка целостности.';
+
+  @override
+  String get localBackupHint =>
+      'Копии хранятся полностью офлайн в выбранных папках. Разрешения доступа и сохранённые пароли остаются только на этом устройстве и никогда не экспортируются и не синхронизируются.';
+
+  @override
+  String get localBackupBusyLabel => 'Выполняется локальное резервирование';
+
+  @override
+  String get localBackupPickFolderTitle => 'Выберите папку для резервных копий';
+
+  @override
+  String get localBackupFolderAdded => 'Папка для резервных копий добавлена';
+
+  @override
+  String get localBackupFolderAlreadyAdded => 'Эта папка уже добавлена';
+
+  @override
+  String get localBackupFolderSection => 'Папка резервных копий';
+
+  @override
+  String get localBackupStatusReady => 'Доступна';
+
+  @override
+  String get localBackupStatusPermissionLost => 'Нет доступа';
+
+  @override
+  String get localBackupStatusUnavailable => 'Недоступна';
+
+  @override
+  String get localBackupPermissionWarning =>
+      'Запись в эту папку сейчас невозможна. Выберите её снова для восстановления доступа или укажите другую папку.';
+
+  @override
+  String get localBackupReauthorizeFolder => 'Выбрать снова';
+
+  @override
+  String get localBackupOpenFolder => 'Открыть папку';
+
+  @override
+  String get localBackupOpenFolderFailed => 'Не удалось открыть папку';
+
+  @override
+  String localBackupStorageSummary(String usedSize, int count) {
+    return 'Занято $usedSize · Копий: $count';
+  }
+
+  @override
+  String localBackupAvailableSpace(String size) {
+    return 'Свободно $size';
+  }
+
+  @override
+  String get localBackupBackupNow => 'Создать копию';
+
+  @override
+  String get localBackupBackupIncremental => 'Инкрементальная';
+
+  @override
+  String get localBackupBackupFullZip => 'Полный ZIP';
+
+  @override
+  String get localBackupRefresh => 'Обновить';
+
+  @override
+  String get localBackupMoreActions => 'Другие действия';
+
+  @override
+  String get localBackupRenameAction => 'Переименовать';
+
+  @override
+  String get localBackupChangeFolderAction => 'Сменить папку';
+
+  @override
+  String get localBackupCleanAction => 'Очистить лишнее';
+
+  @override
+  String get localBackupRemoveAction => 'Удалить расположение';
+
+  @override
+  String get localBackupFolderChanged => 'Папка резервных копий изменена';
+
+  @override
+  String get localBackupRenamed => 'Расположение переименовано';
+
+  @override
+  String get localBackupRemoved => 'Расположение удалено';
+
+  @override
+  String get localBackupPolicyTitle => 'Стратегия и расписание';
+
+  @override
+  String get localBackupPolicyHint =>
+      'Инкрементальный режим дедуплицирует медиа и экономит место; полный ZIP создаёт один автономный архив.';
+
+  @override
+  String get localBackupModeTitle => 'Формат копий';
+
+  @override
+  String get localBackupModeSubtitle =>
+      'Используется для авторезервирования и быстрой копии';
+
+  @override
+  String get localBackupModeIncremental => 'Инкремент.';
+
+  @override
+  String get localBackupModeFullZip => 'Полный ZIP';
+
+  @override
+  String get localBackupKeepTitle => 'Хранить копий';
+
+  @override
+  String get localBackupKeepSubtitle =>
+      'Старые копии Jotsy сверх лимита удаляются автоматически; сторонние файлы в папке не затрагиваются';
+
+  @override
+  String localBackupKeepCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get localBackupKeepAll => 'Все';
+
+  @override
+  String get localBackupAutoTitle => 'Авторезервирование';
+
+  @override
+  String get localBackupAutoSubtitle =>
+      'Выполняется тихо при изменениях после истечения интервала; без изменений пропускается';
+
+  @override
+  String get localBackupAutoNeedsChain =>
+      'Сначала выполните одну ручную инкрементальную копию для инициализации цепочки и пароля';
+
+  @override
+  String get localBackupIntervalTitle => 'Частота';
+
+  @override
+  String get localBackupIntervalOnChange => 'При изм.';
+
+  @override
+  String get localBackupIntervalDaily => 'Ежедневно';
+
+  @override
+  String get localBackupIntervalWeekly => 'Еженед.';
+
+  @override
+  String get localBackupIntervalMonthly => 'Ежемес.';
+
+  @override
+  String localBackupSummaryAuto(String mode, String interval) {
+    return '$mode · Авто ($interval)';
+  }
+
+  @override
+  String localBackupSummaryManual(String mode) {
+    return '$mode · Вручную';
+  }
+
+  @override
+  String get localBackupEncryptionTitle => 'Шифрование копий';
+
+  @override
+  String get localBackupEncryptionIncrementalOn =>
+      'AES-256 включено · Нажмите, чтобы сбросить пароль цепочки';
+
+  @override
+  String get localBackupEncryptionIncrementalOff =>
+      'Без шифрования · Нажмите для сброса и установки пароля';
+
+  @override
+  String get localBackupEncryptionIncrementalUnset =>
+      'Задаётся при первой инкрементальной копии';
+
+  @override
+  String get localBackupEncryptionFullZipOn =>
+      'Пароль AES-256 для полных ZIP задан';
+
+  @override
+  String get localBackupEncryptionFullZipOff =>
+      'Без шифрования · Нажмите, чтобы задать пароль для ZIP';
+
+  @override
+  String get localBackupZipPasswordDialogTitle => 'Пароль шифрования ZIP';
+
+  @override
+  String get localBackupZipPasswordDialogMessage =>
+      'Используется для автоматических и быстрых полных ZIP-копий в этой папке. Оставьте пустым, чтобы отключить шифрование. Старые архивы сохранят прежний пароль.';
+
+  @override
+  String get localBackupZipPasswordDialogClear => 'Отключить шифрование';
+
+  @override
+  String get localBackupZipPasswordSaved => 'Пароль шифрования сохранён';
+
+  @override
+  String get localBackupZipPasswordCleared => 'Шифрование полных ZIP отключено';
+
+  @override
+  String localAutoBackupTileOk(String time) {
+    return 'Последняя автокопия: $time';
+  }
+
+  @override
+  String get localAutoBackupTileFailed => 'Ошибка последней автокопии';
+
+  @override
+  String localAutoBackupLastWritten(String time, String size) {
+    return 'Последняя автокопия: $time · $size';
+  }
+
+  @override
+  String localAutoBackupLastUnchanged(String time) {
+    return 'Последняя проверка: $time · Без изменений';
+  }
+
+  @override
+  String localAutoBackupLastFailed(String time, String reason) {
+    return 'Ошибка автокопии ($time): $reason';
+  }
+
+  @override
+  String get localBackupListTitle => 'История копий';
+
+  @override
+  String get localBackupNoBackups => 'В этой папке пока нет резервных копий';
+
+  @override
+  String get localBackupIncrementalEntryTitle => 'Инкрементальный снимок';
+
+  @override
+  String get localBackupIncrementalMissing =>
+      'Файл снимка отсутствует (восстановление невозможно)';
+
+  @override
+  String get localBackupRestoreAction => 'Восстановить';
+
+  @override
+  String get localBackupVerifyAction => 'Проверить целостность';
+
+  @override
+  String get localBackupExportCopyAction => 'Сохранить копию';
+
+  @override
+  String get localBackupExportZipAction => 'Экспорт в отдельный ZIP';
+
+  @override
+  String get localBackupDeleteAction => 'Удалить';
+
+  @override
+  String get localBackupBusyCheck => 'Проверка папки...';
+
+  @override
+  String get localBackupBusyScan => 'Сканирование изменений...';
+
+  @override
+  String get localBackupBusyPack => 'Упаковка архива...';
+
+  @override
+  String get localBackupBusyWrite => 'Запись копии...';
+
+  @override
+  String localBackupBusyWriteProgress(int percent) {
+    return 'Запись копии $percent%...';
+  }
+
+  @override
+  String get localBackupBusyPrune => 'Очистка старых копий...';
+
+  @override
+  String get localBackupBusyRead => 'Чтение копии...';
+
+  @override
+  String localBackupBusyReadProgress(int percent) {
+    return 'Чтение копии $percent%...';
+  }
+
+  @override
+  String get localBackupBusyRestore => 'Восстановление данных...';
+
+  @override
+  String get localBackupBusyVerify => 'Проверка контрольных сумм и медиа...';
+
+  @override
+  String get localBackupBusyDelete => 'Удаление копии...';
+
+  @override
+  String get localBackupBusyClean => 'Очистка лишних файлов...';
+
+  @override
+  String get localBackupBusyRefresh => 'Обновление списка...';
+
+  @override
+  String get localBackupBusySave => 'Сохранение...';
+
+  @override
+  String localBackupWriteSuccess(String size) {
+    return 'Резервная копия создана ($size)';
+  }
+
+  @override
+  String get localBackupUnchanged => 'Изменений нет, копия актуальна';
+
+  @override
+  String get localBackupRestoreSuccess =>
+      'Данные восстановлены из локальной копии';
+
+  @override
+  String get localBackupDeleteSuccess => 'Резервная копия удалена';
+
+  @override
+  String get localBackupExportCopySuccess => 'Копия сохранена';
+
+  @override
+  String get localBackupExportCopyCanceled => 'Сохранение отменено';
+
+  @override
+  String localBackupCleanDone(int count, String size) {
+    return 'Удалено файлов: $count, освобождено $size';
+  }
+
+  @override
+  String get localBackupCleanNothing => 'Лишних файлов нет';
+
+  @override
+  String get localBackupRenameTitle => 'Переименовать расположение';
+
+  @override
+  String get localBackupRenameHint => 'Напр.: SD-карта, Внешний SSD, Syncthing';
+
+  @override
+  String get localBackupRemoveTitle => 'Удалить это расположение?';
+
+  @override
+  String get localBackupRemoveContent =>
+      'Будут удалены только настройки и сохранённый пароль в Jotsy. Файлы резервных копий в папке останутся нетронутыми.';
+
+  @override
+  String get localBackupRemoveConfirm => 'Удалить';
+
+  @override
+  String get localBackupDeleteZipTitle => 'Удалить файл копии?';
+
+  @override
+  String localBackupDeleteZipContent(String fileName) {
+    return 'Удалить «$fileName» из этой папки навсегда? Действие необратимо.';
+  }
+
+  @override
+  String get localBackupDeleteIncrementalTitle =>
+      'Удалить инкрементальный снимок?';
+
+  @override
+  String localBackupDeleteIncrementalContent(String time) {
+    return 'Удалить снимок от $time? Неиспользуемые пакеты медиа будут очищены после льготного периода.';
+  }
+
+  @override
+  String get localBackupForgetChainTitle => 'Сбросить пароль цепочки?';
+
+  @override
+  String get localBackupForgetChainContent =>
+      'Сохранённый пароль цепочки для этой папки будет удалён, а инкрементальное авторезервирование приостановлено. Существующие копии сохранятся.';
+
+  @override
+  String get localBackupForgetChainAction => 'Сбросить пароль';
+
+  @override
+  String get localBackupChainForgotten => 'Сохранённый пароль цепочки очищен';
+
+  @override
+  String get localBackupExistingPlainTitle => 'Найдена существующая цепочка';
+
+  @override
+  String get localBackupExistingPlainContent =>
+      'В папке уже есть незашифрованные инкрементальные копии. Продолжить эту цепочку для экономии места или начать новую (например, с шифрованием)?';
+
+  @override
+  String get localBackupExistingEncryptedMessage =>
+      'В этой папке уже есть зашифрованные инкрементальные копии. Введите пароль, чтобы продолжить цепочку и повторно использовать пакеты медиа.';
+
+  @override
+  String get localBackupNewPasswordMessage =>
+      'Необязательный пароль шифрования AES-256 для этой цепочки. Хранится только на этом устройстве и не экспортируется.';
+
+  @override
+  String get localBackupWrongPasswordTitle => 'Неверный пароль';
+
+  @override
+  String get localBackupWrongPasswordContent =>
+      'Не удалось открыть существующую инкрементальную копию в папке. Попробуйте ввести пароль ещё раз или начните новую цепочку.';
+
+  @override
+  String get localBackupRememberedMismatchContent =>
+      'Сохранённый пароль больше не подходит к последнему снимку в этой папке. Сбросить его, чтобы ввести заново или начать новую цепочку?';
+
+  @override
+  String get localBackupRestorePasswordMessage =>
+      'Введите пароль, заданный при создании этой копии.';
+
+  @override
+  String get localBackupVerifyPasswordMessage =>
+      'Введите пароль для проверки этой зашифрованной копии.';
+
+  @override
+  String get localBackupContinueExisting => 'Продолжить';
+
+  @override
+  String get localBackupStartNewChain => 'Новая цепочка';
+
+  @override
+  String get localBackupRetryPassword => 'Повторить';
+
+  @override
+  String get localBackupVerifyPassedTitle => 'Проверка целостности пройдена';
+
+  @override
+  String get localBackupVerifyFailedTitle => 'Обнаружены проблемы целостности';
+
+  @override
+  String localBackupVerifyType(String type) {
+    return 'Тип: $type';
+  }
+
+  @override
+  String localBackupVerifyEncryption(String status) {
+    return 'Шифрование: $status';
+  }
+
+  @override
+  String get localBackupVerifyEncrypted => 'Шифрование AES-256';
+
+  @override
+  String get localBackupVerifyPlain => 'Без шифрования';
+
+  @override
+  String localBackupVerifySize(String size) {
+    return 'Размер архива: $size';
+  }
+
+  @override
+  String localBackupVerifyStats(
+    int diaries,
+    int tags,
+    int notebooks,
+    int todos,
+    int anniversaries,
+  ) {
+    return 'Записей: $diaries · Тегов: $tags · Блокнотов: $notebooks · Задач: $todos · Годовщин: $anniversaries';
+  }
+
+  @override
+  String localBackupVerifyMediaOk(int verified, int total) {
+    return 'Проверено медиа: $verified / $total';
+  }
+
+  @override
+  String localBackupVerifyMediaIssues(int missing, int corrupted) {
+    return 'Отсутствует: $missing · Повреждено: $corrupted';
+  }
+
+  @override
+  String localBackupVerifyMissingPacks(String packs) {
+    return 'Отсутствующие пакеты: $packs';
+  }
+
+  @override
+  String get localBackupVerifyPassedHint =>
+      'Структура архива, контрольная сумма данных и все медиафайлы успешно проверены.';
+
+  @override
+  String get localBackupVerifyFailedHint =>
+      'Эта копия повреждена или неполна. Создайте новую резервную копию для сохранности данных.';
+
+  @override
+  String localBackupOperationFailed(String reason) {
+    return 'Ошибка операции: $reason';
+  }
+
+  @override
+  String get localBackupErrorInvalidPath =>
+      'Недопустимая папка (нельзя выбрать корень диска, каталог данных или установки приложения)';
+
+  @override
+  String get localBackupErrorDuplicateFolder =>
+      'Эта папка уже используется другим местом локального резервного копирования';
+
+  @override
+  String get localBackupErrorPermissionDenied =>
+      'Нет разрешения на запись или доступ отозван. Выберите папку снова.';
+
+  @override
+  String get localBackupErrorFolderNotFound =>
+      'Папка не найдена (удалена или накопитель отключён)';
+
+  @override
+  String get localBackupErrorStorageFull =>
+      'Недостаточно свободного места на диске';
+
+  @override
+  String get localBackupErrorFileNotFound =>
+      'Файл копии или необходимый пакет медиа отсутствует';
+
+  @override
+  String get localBackupErrorCorrupted =>
+      'Файл резервной копии повреждён или неполон';
+
+  @override
+  String get localBackupErrorWrongPassword => 'Неверный пароль резервной копии';
+
+  @override
+  String get localBackupErrorMediaChanged =>
+      'Медиафайл изменился во время копирования. Повторите попытку.';
+
+  @override
+  String get localBackupErrorPlatformUnavailable =>
+      'Доступ к папке недоступен на этой платформе';
+
+  @override
+  String get localBackupErrorIo => 'Ошибка чтения или записи локального файла';
+
+  @override
+  String get localBackupErrorUnknown => 'Непредвиденная ошибка';
 }

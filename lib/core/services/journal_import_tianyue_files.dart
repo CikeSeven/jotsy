@@ -1,0 +1,445 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart' as crypto;
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
+import 'package:path/path.dart' as p;
+
+import 'journal_import_block_writer.dart';
+import 'journal_import_html.dart';
+import 'journal_import_markdown.dart';
+import 'journal_import_media.dart';
+import 'journal_import_models.dart';
+import 'journal_import_quill.dart';
+import 'journal_import_support.dart';
+import 'journal_import_tianyue_body.dart';
+import 'journal_import_tianyue_meta.dart';
+
+part 'journal_import_tianyue_file_assets.dart';
+
+/// 解析天悦日记的非数据库导出（`ExportCubit.s` 产出的 JSON / TextBundle /
+/// Markdown / HTML / TXT 压缩包，以及单个 Quill Delta JSON 文件）。
+///
+/// 目录结构（依据应用 1.9.0 反编译）：
+/// - 顶层通常包着 `TYDiaryExport-<type>-<device>-v<ver>-<ts>/` 目录；
+/// - 按分类层级建立子目录（未分类日记直接放在导出根目录）；
+/// - 每篇日记以 `yyyyMMddHHmmss.<ext>` 命名（TextBundle 为
+///   `yyyyMMddHHmmss.textbundle/{info.json, text.md, assets/}`）；
+/// - JSON / Markdown / HTML 同级目录下有 `assets/` 存放该分类下引用的媒体；
+///   Markdown 与 TextBundle 中的视频、音频和其他文件写作
+///   `[文件名](assets/文件名)`，图片写作 `![](assets/文件名)`；HTML 中写作
+///   `<img src="./assets/文件名">` 并带 `ql-align-*` / `ql-size-*` 样式类。
+JournalImportParseResult parseTianyueFileExport(
+  JournalImportInput input,
+  JournalMediaStager media, {
+  List<File>? prelistedFiles,
+}) {
+  final root = input.extractedPath;
+  if (root == null) {
+    return _parseSingleJsonFile(input.filePath, media);
+  }
+  final files = prelistedFiles ?? listJournalExportFiles(root);
+  if (files.isEmpty) {
+    throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
+  }
+
+  final layout = _unwrapExportRoot(root, files);
+  final entries = <JournalImportEntry>[];
+  final issues = JournalImportIssues();
+  final keys = JournalKeyRegistry();
+  final pendingAudioPaths = <String>{};
+  var recognizedAny = layout.hasTianyueWrapper;
+
+  // 1. 先一次遍历登记每个 TextBundle 及其成员路径，避免每识别一个 bundle
+  // 就重新扫描整个导出文件列表（防大导出包下的平方级开销），并防止其中的
+  // `text.md` 与 `info.json` 再被当作普通 Markdown / JSON 重复扫描。
+  final consumedPaths = <String>{};
+  final bundleMembers = <String, List<String>>{};
+  for (final file in files) {
+    final segments = _relativeSegments(file.path, layout.root);
+    final bundleIndex = segments.indexWhere(
+      (segment) => segment.toLowerCase().endsWith('.textbundle'),
+    );
+    if (bundleIndex >= 0) {
+      final bundleDir = p.joinAll([
+        layout.root,
+        ...segments.sublist(0, bundleIndex + 1),
+      ]);
+      (bundleMembers[bundleDir] ??= <String>[]).add(file.path);
+    }
+  }
+  final assetIndex = _indexExportAssets(layout.root, files, bundleMembers);
+  final sortedBundles = bundleMembers.keys.toList()..sort();
+  for (final bundleDir in sortedBundles) {
+    final parsed = _parseTextBundle(
+      bundleDir,
+      layout.root,
+      assetIndex,
+      media,
+      keys,
+      issues,
+      pendingAudioPaths,
+    );
+    if (parsed == null) continue;
+    recognizedAny = true;
+    consumedPaths.addAll(bundleMembers[bundleDir]!);
+    if (parsed.entry != null) entries.add(parsed.entry!);
+  }
+
+  // 2. 扫描其余 `.json` / `.md` / `.html` / `.htm` / `.txt` 日记文件。
+  for (final file in files) {
+    if (consumedPaths.contains(file.path)) continue;
+    final segments = _relativeSegments(file.path, layout.root);
+    if (segments.isEmpty ||
+        assetIndex.assetPaths.contains(p.normalize(file.path))) {
+      continue;
+    }
+    final ext = p.extension(segments.last).toLowerCase();
+    if (!_supportedExtensions.contains(ext)) continue;
+
+    final stem = p.basenameWithoutExtension(segments.last);
+    final createdAt = parseTianyueFileNameDate(stem);
+    if (createdAt == null) continue;
+
+    final dirPath = p.dirname(file.path);
+    final categorySegments = segments.sublist(0, segments.length - 1);
+    final notebooks = categorySegments.isEmpty
+        ? const <String>[]
+        : <String>[categorySegments.join(' / ')];
+
+    final String text;
+    try {
+      text = readJournalText(file);
+    } on FormatException {
+      // 先累计候选日记失败数：若整包最终未识别为天悦导出会直接报错拒绝；
+      // 一旦后续文件确认了来源，先前排在前面的损坏日记也会如实进入预检统计。
+      issues.skip(JournalSkipReason.unreadable);
+      continue;
+    }
+    final sourceKey = keys.unique(
+      _fileEntrySourceKey(segments.join('/'), text),
+    );
+
+    switch (ext) {
+      case '.json':
+        final ops = decodeTianyueQuillOps(text);
+        if (ops == null) {
+          issues.skip(JournalSkipReason.unreadable);
+          continue;
+        }
+        recognizedAny = true;
+        final body = TianyueDiaryBody(
+          media: media,
+          index: _mediaIndexFor(dirPath, assetIndex),
+          pendingAudioPaths: pendingAudioPaths,
+        );
+        final writer = JournalBlockWriter();
+        final used = <String>{};
+        appendJournalQuillOps(
+          writer,
+          ops,
+          resolveEmbed: (embed) => body.resolveQuillEmbed(embed, used),
+        );
+        final built = writer.build();
+        entries.add(
+          JournalImportEntry(
+            sourceKey: sourceKey,
+            contentJson: built.contentJson,
+            contentText: built.contentText,
+            createdAt: createdAt,
+            notebooks: notebooks,
+          ),
+        );
+      case '.md':
+        recognizedAny = true;
+        final resolver = _FileAssetResolver(
+          exportRoot: layout.root,
+          baseDir: dirPath,
+          media: media,
+          assetIndex: assetIndex,
+          pendingAudioPaths: pendingAudioPaths,
+        );
+        final writer = JournalBlockWriter();
+        JournalMarkdownConverter(
+          writer,
+          inlineHtml: true,
+          resolveEmbed: resolver.resolveEmbed,
+          resolveLink: resolver.resolveLink,
+        ).append(text);
+        final built = writer.build();
+        entries.add(
+          JournalImportEntry(
+            sourceKey: sourceKey,
+            contentJson: built.contentJson,
+            contentText: built.contentText,
+            createdAt: createdAt,
+            notebooks: notebooks,
+          ),
+        );
+      case '.html' || '.htm':
+        recognizedAny = true;
+        final resolver = _FileAssetResolver(
+          exportRoot: layout.root,
+          baseDir: dirPath,
+          media: media,
+          assetIndex: assetIndex,
+          pendingAudioPaths: pendingAudioPaths,
+        );
+        final writer = JournalBlockWriter();
+        final fragment = html_parser.parseFragment(text);
+        _applyQuillHtmlClasses(fragment.nodes);
+        JournalHtmlConverter(
+          writer,
+          resolveEmbed: resolver.resolveEmbed,
+          resolveLink: resolver.resolveLink,
+        ).appendNodes(fragment.nodes);
+        final built = writer.build();
+        entries.add(
+          JournalImportEntry(
+            sourceKey: sourceKey,
+            contentJson: built.contentJson,
+            contentText: built.contentText,
+            createdAt: createdAt,
+            notebooks: notebooks,
+          ),
+        );
+      case '.txt':
+        recognizedAny = true;
+        final writer = JournalBlockWriter(preserveWhitespace: true);
+        appendJournalPlainText(writer, text);
+        final built = writer.build();
+        entries.add(
+          JournalImportEntry(
+            sourceKey: sourceKey,
+            contentJson: built.contentJson,
+            contentText: built.contentText,
+            createdAt: createdAt,
+            notebooks: notebooks,
+          ),
+        );
+    }
+  }
+
+  if (!recognizedAny) {
+    throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
+  }
+  return JournalImportParseResult(
+    entries: entries,
+    missingMediaCount: media.missingCount,
+    skippedNotes: issues.skipped,
+    pendingAudioAttachmentPaths: pendingAudioPaths,
+  );
+}
+
+const Set<String> _supportedExtensions = <String>{
+  '.json',
+  '.md',
+  '.html',
+  '.htm',
+  '.txt',
+};
+
+/// 把天悦 HTML 导出中 `vsc_quill_delta_to_html` 写出的 `ql-align-*` 与
+/// `ql-size-*` 类名补写成内联 `style`，交由 `JournalHtmlConverter` 统一换算。
+void _applyQuillHtmlClasses(Iterable<dom.Node> nodes) {
+  for (final node in nodes) {
+    if (node is! dom.Element) continue;
+    final classes = node.classes;
+    final additions = <String>[];
+    if (classes.contains('ql-align-center')) {
+      additions.add('text-align: center');
+    } else if (classes.contains('ql-align-right')) {
+      additions.add('text-align: right');
+    } else if (classes.contains('ql-align-justify')) {
+      additions.add('text-align: justify');
+    }
+    if (classes.contains('ql-size-small')) {
+      additions.add('font-size: small');
+    } else if (classes.contains('ql-size-large')) {
+      additions.add('font-size: large');
+    } else if (classes.contains('ql-size-huge')) {
+      additions.add('font-size: x-large');
+    }
+    if (additions.isNotEmpty) {
+      final existing = node.attributes['style']?.trim() ?? '';
+      node.attributes['style'] = existing.isEmpty
+          ? additions.join('; ')
+          : '${additions.join('; ')}; $existing';
+    }
+    _applyQuillHtmlClasses(node.nodes);
+  }
+}
+
+JournalImportParseResult _parseSingleJsonFile(
+  String filePath,
+  JournalMediaStager media,
+) {
+  if (p.extension(filePath).toLowerCase() != '.json') {
+    throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
+  }
+  final stem = p.basenameWithoutExtension(filePath);
+  final createdAt = parseTianyueFileNameDate(stem);
+  if (createdAt == null) {
+    throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
+  }
+  final String text;
+  try {
+    text = readJournalText(File(filePath));
+  } on FormatException {
+    throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
+  }
+  final ops = decodeTianyueQuillOps(text);
+  if (ops == null) {
+    throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
+  }
+  final pendingAudioPaths = <String>{};
+  final body = TianyueDiaryBody(
+    media: media,
+    index: TianyueMediaIndex(),
+    pendingAudioPaths: pendingAudioPaths,
+  );
+  final writer = JournalBlockWriter();
+  final used = <String>{};
+  appendJournalQuillOps(
+    writer,
+    ops,
+    resolveEmbed: (embed) => body.resolveQuillEmbed(embed, used),
+  );
+  final built = writer.build();
+  return JournalImportParseResult(
+    entries: <JournalImportEntry>[
+      JournalImportEntry(
+        sourceKey: _fileEntrySourceKey(p.basename(filePath), text),
+        contentJson: built.contentJson,
+        contentText: built.contentText,
+        createdAt: createdAt,
+      ),
+    ],
+    missingMediaCount: media.missingCount,
+    pendingAudioAttachmentPaths: pendingAudioPaths,
+  );
+}
+
+({JournalImportEntry? entry})? _parseTextBundle(
+  String bundleDir,
+  String exportRoot,
+  _ExportAssetIndex assetIndex,
+  JournalMediaStager media,
+  JournalKeyRegistry keys,
+  JournalImportIssues issues,
+  Set<String> pendingAudioPaths,
+) {
+  final infoFile = File(p.join(bundleDir, 'info.json'));
+  var isTianyueBundle = false;
+  if (infoFile.existsSync()) {
+    try {
+      final decoded = jsonDecode(readJournalText(infoFile));
+      if (decoded is Map &&
+          decoded['creatorIdentifier'] == 'com.tianyueapp.diary') {
+        isTianyueBundle = true;
+      }
+    } on FormatException {
+      // info.json 损坏时继续按目录名判断是否天悦 TextBundle。
+    }
+  }
+  final segments = _relativeSegments(bundleDir, exportRoot);
+  if (segments.isEmpty) return null;
+  final bundleName = segments.last;
+  final stem = bundleName.substring(
+    0,
+    bundleName.length - '.textbundle'.length,
+  );
+  final parsedDate = parseTianyueFileNameDate(stem);
+  if (!isTianyueBundle && parsedDate == null) return null;
+
+  final textFile = File(p.join(bundleDir, 'text.md'));
+  if (!textFile.existsSync()) {
+    issues.skip(JournalSkipReason.unreadable);
+    return (entry: null);
+  }
+  final createdAt = parsedDate ?? textFile.lastModifiedSync();
+  final String text;
+  try {
+    text = readJournalText(textFile);
+  } on FormatException {
+    issues.skip(JournalSkipReason.unreadable);
+    return (entry: null);
+  }
+
+  final categorySegments = segments.sublist(0, segments.length - 1);
+  final notebooks = categorySegments.isEmpty
+      ? const <String>[]
+      : <String>[categorySegments.join(' / ')];
+  final resolver = _FileAssetResolver(
+    exportRoot: exportRoot,
+    baseDir: bundleDir,
+    fallbackDir: p.dirname(bundleDir),
+    media: media,
+    assetIndex: assetIndex,
+    pendingAudioPaths: pendingAudioPaths,
+  );
+  final writer = JournalBlockWriter();
+  JournalMarkdownConverter(
+    writer,
+    inlineHtml: true,
+    resolveEmbed: resolver.resolveEmbed,
+    resolveLink: resolver.resolveLink,
+  ).append(text);
+  final built = writer.build();
+  return (
+    entry: JournalImportEntry(
+      sourceKey: keys.unique(_fileEntrySourceKey(segments.join('/'), text)),
+      contentJson: built.contentJson,
+      contentText: built.contentText,
+      createdAt: createdAt,
+      notebooks: notebooks,
+    ),
+  );
+}
+
+/// 为非数据库导出的日记文件生成稳定去重键：结合包内相对路径与原文摘要，
+/// 既保证同一文件重复导入可准确去重，又避免两个独立导出包里同分类同秒的
+/// 不同日记因同名文件撞键而被跳过或互相覆盖。
+String _fileEntrySourceKey(String relativePath, String rawText) {
+  final normalized = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final digest = crypto.sha256
+      .convert(utf8.encode(normalized))
+      .toString()
+      .substring(0, 16);
+  return '$relativePath#$digest';
+}
+
+({String root, bool hasTianyueWrapper}) _unwrapExportRoot(
+  String root,
+  List<File> files,
+) {
+  final topLevels = <String>{
+    for (final file in files)
+      if (_relativeSegments(file.path, root) case final segments
+          when segments.length > 1)
+        segments.first,
+  };
+  if (topLevels.length == 1) {
+    final name = topLevels.single;
+    final lower = name.toLowerCase();
+    final hasFileAtRoot = files.any(
+      (file) => _relativeSegments(file.path, root).length == 1,
+    );
+    if (!hasFileAtRoot &&
+        (lower.startsWith('tydiaryexport-') ||
+            lower.startsWith('tianyuediary'))) {
+      return (root: p.join(root, name), hasTianyueWrapper: true);
+    }
+  }
+  return (root: root, hasTianyueWrapper: false);
+}
+
+List<String> _relativeSegments(String path, String root) {
+  final rel = p.relative(path, from: root);
+  if (rel == '.') return const <String>[];
+  final segments = p.split(rel);
+  // 只拒绝首段恰好为 `..` 的越界路径，保留以 `..` 开头的合法分类名（如 `..旅行`）。
+  if (segments.isEmpty || segments.first == '..') return const <String>[];
+  return segments;
+}

@@ -31,6 +31,27 @@ class JournalMediaStager {
   int _sequence = 0;
   int missingCount = 0;
 
+  /// 与 [embedFile] 使用完全相同的规则判定本地文件的媒体类型（依次按 [kind]、
+  /// 实际文件扩展名、原名 [name] 扩展名、[mime] 与文件头），不移动文件，供音频
+  /// 探测流程在暂存前保持与暂存器口径一致。
+  JournalMediaKind detectFileKind(
+    String sourcePath, {
+    JournalMediaKind? kind,
+    String? name,
+    String? mime,
+  }) {
+    final source = File(sourcePath);
+    final normalized = p.normalize(source.absolute.path);
+    final cached = _staged[normalized];
+    final probeFile = cached != null ? File(cached.path) : source;
+    return _format(
+      extension: _extensionOf(normalized) ?? _extensionOf(name ?? ''),
+      mime: mime,
+      sniff: () => probeFile.existsSync() ? _sniffExtension(probeFile) : null,
+      kind: kind,
+    ).kind;
+  }
+
   /// 暂存 [sourcePath] 指向的文件并返回嵌入数据；文件缺失时返回 null。
   ///
   /// [kind] 为空时按扩展名（无扩展名时按文件头）判断类型。

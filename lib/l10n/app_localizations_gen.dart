@@ -3840,6 +3840,18 @@ abstract class AppLocalizations {
   /// **'Archive exported from Import & Export (.lld), or a backup folder compressed to .zip'**
   String get journalImportDurianDiaryHint;
 
+  /// Display name of Tianyue Diary (天悦日记).
+  ///
+  /// In en, this message translates to:
+  /// **'Tianyue Diary'**
+  String get journalImportTianyueDiary;
+
+  /// The Tianyue Diary file types that can be imported and where to export them.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive exported from Export Diaries (Database, JSON, TextBundle, Markdown, HTML, or TXT as .zip), or a backup .zip'**
+  String get journalImportTianyueDiaryHint;
+
   /// Display name of Evernote.
   ///
   /// In en, this message translates to:
@@ -3935,6 +3947,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Encrypted {app} backups can\'t be imported. Create an unencrypted backup in {app}'**
   String journalImportEncrypted(String app);
+
+  /// Shown when a Tianyue Diary database backup is missing its keystore file or the keystore doesn't match the encrypted database.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t decrypt this Tianyue Diary backup: the matching keystore file is missing or doesn\'t match. Choose the full .zip backup that includes the original keystore from the same export'**
+  String get journalImportTianyueKeyRequired;
+
+  /// Default name of the locked notebook created when importing locked entries from another journal app.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked diaries'**
+  String get journalImportLockedNotebookName;
 
   /// Title of the cloud notes sign-in page.
   ///
@@ -12593,6 +12617,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Creates notebooks and tags with the same names'**
   String get backupImportFolderModeBothHint;
+
+  /// Header of a section in the import options sheet when the source export contains locked or secret entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked entries'**
+  String get backupImportLockedModeTitle;
+
+  /// Locked-entry option segment: import them into a locked notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked notebook'**
+  String get backupImportLockedModeNotebook;
+
+  /// Locked-entry option segment: do not import locked entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get backupImportLockedModeSkip;
+
+  /// Locked-entry option segment when the Notebooks feature is off: import them as regular visible entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Import unlocked'**
+  String get backupImportLockedModeUnprotected;
+
+  /// Explanation when “Locked notebook” is selected for locked source entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Places 1 locked entry in the locked notebook “{notebook}” (hidden from Home and global search; requires authentication to open)} other{Places {count} locked entries in the locked notebook “{notebook}” (hidden from Home and global search; requires authentication to open)}}'**
+  String backupImportLockedModeNotebookHint(int count, String notebook);
+
+  /// Explanation when “Skip” is selected for locked source entries while Notebooks is enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Skips 1 locked entry from the source app} other{Skips {count} locked entries from the source app}}'**
+  String backupImportLockedModeSkipHint(int count);
+
+  /// Explanation when “Skip” is selected for locked source entries while Notebooks is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Notebooks is turned off, so a locked notebook can\'t be created. Skips 1 locked entry to keep it private} other{Notebooks is turned off, so a locked notebook can\'t be created. Skips {count} locked entries to keep them private}}'**
+  String backupImportLockedModeSkipNoNotebooksHint(int count);
+
+  /// Explanation when “Skip” is selected for locked source entries on a device without authentication support or an app passcode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This device has no authentication set up (app passcode or system auth), so a locked notebook can\'t be opened. Skips 1 locked entry to keep it private} other{This device has no authentication set up (app passcode or system auth), so a locked notebook can\'t be opened. Skips {count} locked entries to keep them private}}'**
+  String backupImportLockedModeSkipNoAuthHint(int count);
+
+  /// Warning shown when the user chooses to import locked source entries without lock protection.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Imports 1 locked entry as a regular diary. Its lock protection will be lost and it will appear on Home and in search} other{Imports {count} locked entries as regular diaries. Their lock protection will be lost and they will appear on Home and in search}}'**
+  String backupImportLockedModeUnprotectedHint(int count);
 
   /// Hint under an empty manual notebook (two buttons follow).
   ///

@@ -2915,6 +2915,14 @@
   "@journalImportDurianDiaryHint": {
     "description": "可导入的榴莲日记文件类型与导出位置。"
   },
+  "journalImportTianyueDiary": "天悦日记",
+  "@journalImportTianyueDiary": {
+    "description": "天悦日记应用名称。"
+  },
+  "journalImportTianyueDiaryHint": "「导出日记」导出的数据库 / JSON / TextBundle / Markdown / HTML / TXT 压缩包（.zip），或备份压缩包",
+  "@journalImportTianyueDiaryHint": {
+    "description": "可导入的天悦日记文件类型与导出位置。"
+  },
   "journalImportEvernote": "印象笔记 / Evernote",
   "@journalImportEvernote": {
     "description": "Evernote（国内版为印象笔记）的名称。"
@@ -2983,6 +2991,14 @@
         "type": "String"
       }
     }
+  },
+  "journalImportTianyueKeyRequired": "无法解密天悦日记备份：缺少对应的 keystore 密钥文件或密钥不匹配，请改选包含同一次备份原始 keystore 的完整压缩包（.zip）",
+  "@journalImportTianyueKeyRequired": {
+    "description": "天悦日记加密数据库缺少 keystore 或密钥不匹配时的可操作提示。"
+  },
+  "journalImportLockedNotebookName": "私密日记",
+  "@journalImportLockedNotebookName": {
+    "description": "导入其他应用中的上锁日记时，自动创建或复用的上锁日记本默认名称。"
   },
   "cloudLoginTitle": "登录{app}",
   "@cloudLoginTitle": {
@@ -9789,6 +9805,70 @@
   "backupImportFolderModeBothHint": "同时建日记本和同名标签",
   "@backupImportFolderModeBothHint": {
     "description": "选中“两者”时的说明。"
+  },
+  "backupImportLockedModeTitle": "原应用中上锁的日记",
+  "@backupImportLockedModeTitle": {
+    "description": "导入方式面板里一节的标题：来源包含上锁或私密日记时的处理方式。"
+  },
+  "backupImportLockedModeNotebook": "放入上锁日记本",
+  "@backupImportLockedModeNotebook": {
+    "description": "上锁日记分段按钮：导入到受保护的上锁日记本。"
+  },
+  "backupImportLockedModeSkip": "暂不导入",
+  "@backupImportLockedModeSkip": {
+    "description": "上锁日记分段按钮：跳过这些上锁日记。"
+  },
+  "backupImportLockedModeUnprotected": "按普通日记导入",
+  "@backupImportLockedModeUnprotected": {
+    "description": "日记本功能关闭时的上锁日记分段按钮：失去保护并作为普通日记导入。"
+  },
+  "backupImportLockedModeNotebookHint": "将这 {count} 篇上锁日记放入上锁日记本「{notebook}」（首页与全局搜索中不可见，打开须验证身份）",
+  "@backupImportLockedModeNotebookHint": {
+    "description": "选中“放入上锁日记本”时的说明。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "notebook": {
+        "type": "String"
+      }
+    }
+  },
+  "backupImportLockedModeSkipHint": "跳过这 {count} 篇在原应用中上锁的日记",
+  "@backupImportLockedModeSkipHint": {
+    "description": "日记本功能开启时，选中“暂不导入”的说明。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeSkipNoNotebooksHint": "当前已关闭日记本功能，无法为其建立上锁日记本；默认跳过这 {count} 篇上锁日记以保护隐私",
+  "@backupImportLockedModeSkipNoNotebooksHint": {
+    "description": "日记本功能关闭时，选中“暂不导入”的说明。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeSkipNoAuthHint": "当前设备未设置身份验证（应用密码或系统验证），无法打开上锁日记本；默认跳过这 {count} 篇上锁日记以保护隐私",
+  "@backupImportLockedModeSkipNoAuthHint": {
+    "description": "设备不支持身份验证且未设应用密码时，选中“暂不导入”的说明。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeUnprotectedHint": "将这 {count} 篇日记按普通日记导入；原应用的上锁保护会丢失，导入后将在首页与搜索中直接可见",
+  "@backupImportLockedModeUnprotectedHint": {
+    "description": "日记本功能关闭时，用户选中“按普通日记导入”的风险警告。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "notebookEmptyManualHint": "写下第一篇，或从已有日记里挑几篇放进来",
   "@notebookEmptyManualHint": {

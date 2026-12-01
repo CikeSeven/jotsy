@@ -2112,6 +2112,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '「インポートとエクスポート」で書き出したアーカイブ（.lld）、または .zip に圧縮したバックアップフォルダ';
 
   @override
+  String get journalImportTianyueDiary => 'Tianyue Diary';
+
+  @override
+  String get journalImportTianyueDiaryHint =>
+      '「日記をエクスポート」で書き出したアーカイブ（データベース / JSON / TextBundle / Markdown / HTML / TXT の .zip）、またはバックアップ .zip';
+
+  @override
   String get journalImportEvernote => 'Evernote';
 
   @override
@@ -2164,6 +2171,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String journalImportEncrypted(String app) {
     return '$app の暗号化されたバックアップはインポートできません。$app で暗号化なしのバックアップを作成してください';
   }
+
+  @override
+  String get journalImportTianyueKeyRequired =>
+      'Tianyue Diary のバックアップを復号できません：対応する keystore ファイルが見つからないか一致しません。同じエクスポートに含まれる元の keystore 付きの完全な .zip を選んでください';
+
+  @override
+  String get journalImportLockedNotebookName => 'ロックされた日記';
 
   @override
   String cloudLoginTitle(String app) {
@@ -7010,6 +7024,43 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backupImportFolderModeBothHint => '日記帳と、同じ名前のタグを両方作成します';
+
+  @override
+  String get backupImportLockedModeTitle => 'ロックされた日記';
+
+  @override
+  String get backupImportLockedModeNotebook => 'ロック日記帳へ';
+
+  @override
+  String get backupImportLockedModeSkip => 'スキップ';
+
+  @override
+  String get backupImportLockedModeUnprotected => '通常の日記として取り込む';
+
+  @override
+  String backupImportLockedModeNotebookHint(int count, String notebook) {
+    return 'ロックされた日記$count件をロック日記帳「$notebook」に保存します（ホームと全体検索には表示されず、開くには認証が必要です）';
+  }
+
+  @override
+  String backupImportLockedModeSkipHint(int count) {
+    return '元のアプリでロックされていた日記$count件をスキップします';
+  }
+
+  @override
+  String backupImportLockedModeSkipNoNotebooksHint(int count) {
+    return '日記帳機能が無効のためロック日記帳を作成できません。プライバシー保護のためロックされた日記$count件をスキップします';
+  }
+
+  @override
+  String backupImportLockedModeSkipNoAuthHint(int count) {
+    return 'この端末には本人認証（アプリパスコードまたは端末認証）が設定されていないため、ロック日記帳を開けません。プライバシー保護のためロックされた日記$count件をスキップします';
+  }
+
+  @override
+  String backupImportLockedModeUnprotectedHint(int count) {
+    return 'ロックされた日記$count件を通常の日記として取り込みます。元のロック保護は失われ、ホームと検索に直接表示されます';
+  }
 
   @override
   String get notebookEmptyManualHint => '最初の日記を書くか、既存の日記からいくつか選んで追加しましょう';

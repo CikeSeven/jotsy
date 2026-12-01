@@ -2077,6 +2077,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '「导入导出」中导出的压缩包（.lld），或压缩成 .zip 的备份文件夹';
 
   @override
+  String get journalImportTianyueDiary => '天悦日记';
+
+  @override
+  String get journalImportTianyueDiaryHint =>
+      '「导出日记」导出的数据库 / JSON / TextBundle / Markdown / HTML / TXT 压缩包（.zip），或备份压缩包';
+
+  @override
   String get journalImportEvernote => '印象笔记 / Evernote';
 
   @override
@@ -2126,6 +2133,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String journalImportEncrypted(String app) {
     return '$app 的加密备份无法导入，请在原应用中创建未加密的备份';
   }
+
+  @override
+  String get journalImportTianyueKeyRequired =>
+      '无法解密天悦日记备份：缺少对应的 keystore 密钥文件或密钥不匹配，请改选包含同一次备份原始 keystore 的完整压缩包（.zip）';
+
+  @override
+  String get journalImportLockedNotebookName => '私密日记';
 
   @override
   String cloudLoginTitle(String app) {
@@ -6885,6 +6899,43 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupImportFolderModeBothHint => '同时建日记本和同名标签';
+
+  @override
+  String get backupImportLockedModeTitle => '原应用中上锁的日记';
+
+  @override
+  String get backupImportLockedModeNotebook => '放入上锁日记本';
+
+  @override
+  String get backupImportLockedModeSkip => '暂不导入';
+
+  @override
+  String get backupImportLockedModeUnprotected => '按普通日记导入';
+
+  @override
+  String backupImportLockedModeNotebookHint(int count, String notebook) {
+    return '将这 $count 篇上锁日记放入上锁日记本「$notebook」（首页与全局搜索中不可见，打开须验证身份）';
+  }
+
+  @override
+  String backupImportLockedModeSkipHint(int count) {
+    return '跳过这 $count 篇在原应用中上锁的日记';
+  }
+
+  @override
+  String backupImportLockedModeSkipNoNotebooksHint(int count) {
+    return '当前已关闭日记本功能，无法为其建立上锁日记本；默认跳过这 $count 篇上锁日记以保护隐私';
+  }
+
+  @override
+  String backupImportLockedModeSkipNoAuthHint(int count) {
+    return '当前设备未设置身份验证（应用密码或系统验证），无法打开上锁日记本；默认跳过这 $count 篇上锁日记以保护隐私';
+  }
+
+  @override
+  String backupImportLockedModeUnprotectedHint(int count) {
+    return '将这 $count 篇日记按普通日记导入；原应用的上锁保护会丢失，导入后将在首页与搜索中直接可见';
+  }
 
   @override
   String get notebookEmptyManualHint => '写下第一篇，或从已有日记里挑几篇放进来';

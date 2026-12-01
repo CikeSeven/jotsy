@@ -4,12 +4,14 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 
 import '../database/app_database.dart';
+import 'audio_duration_probe.dart';
 import 'backup_archive_io.dart';
 import 'backup_import_models.dart';
 import 'backup_merge.dart';
 import 'backup_payload.dart';
 import 'data_archive_service.dart';
 import 'journal_import_apple_journal.dart';
+import 'journal_import_audio_probe.dart';
 import 'journal_import_cloud.dart';
 import 'journal_import_day_one.dart';
 import 'journal_import_daylio.dart';
@@ -27,6 +29,7 @@ import 'journal_import_models.dart';
 import 'journal_import_notebooks.dart';
 import 'journal_import_payload.dart';
 import 'journal_import_support.dart';
+import 'journal_import_tianyue.dart';
 import 'settings_service.dart';
 import 'app_data_directory.dart';
 
@@ -61,6 +64,9 @@ class JournalImportService {
     List<String> moodOptions = SettingsService.defaultMoodOptions,
     List<int> tagColors = const <int>[],
     JournalImportFolderMode folderMode = JournalImportFolderMode.notebooks,
+    JournalImportLockedMode lockedMode = JournalImportLockedMode.lockedNotebook,
+    String lockedNotebookName = defaultJournalImportLockedNotebookName,
+    AudioDurationProbe audioDurationProbe = probeAudioDuration,
   }) async {
     if (!await File(filePath).exists()) {
       throw FileSystemException('导入文件不存在', filePath);
@@ -71,6 +77,9 @@ class JournalImportService {
       moodOptions: moodOptions,
       tagColors: tagColors,
       folderMode: folderMode,
+      lockedMode: lockedMode,
+      lockedNotebookName: lockedNotebookName,
+      audioDurationProbe: audioDurationProbe,
       parse: (staging) async {
         String? extracted;
         if (await _isZip(filePath)) {
@@ -101,6 +110,9 @@ class JournalImportService {
     List<String> moodOptions = SettingsService.defaultMoodOptions,
     List<int> tagColors = const <int>[],
     JournalImportFolderMode folderMode = JournalImportFolderMode.notebooks,
+    JournalImportLockedMode lockedMode = JournalImportLockedMode.lockedNotebook,
+    String lockedNotebookName = defaultJournalImportLockedNotebookName,
+    AudioDurationProbe audioDurationProbe = probeAudioDuration,
   }) {
     return _prepare(
       database: database,
@@ -108,6 +120,9 @@ class JournalImportService {
       moodOptions: moodOptions,
       tagColors: tagColors,
       folderMode: folderMode,
+      lockedMode: lockedMode,
+      lockedNotebookName: lockedNotebookName,
+      audioDurationProbe: audioDurationProbe,
       parse: (staging) => fetchCloudJournal(
         provider,
         JournalMediaStager(staging.path),
@@ -116,14 +131,17 @@ class JournalImportService {
     );
   }
 
-  /// 建立暂存区 → [parse] 得到条目与暂存媒体 → 生成载荷并只读预检。任何
-  /// 一步失败都删除暂存区并原样抛出。
+  /// 建立暂存区 → [parse] 得到条目与暂存媒体 → 必要时在主 isolate 补测未知
+  /// 时长音频 → 生成载荷并只读预检。任何一步失败都删除暂存区并原样抛出。
   static Future<JournalImportSession> _prepare({
     required AppDatabase database,
     required JournalImportSource source,
     required List<String> moodOptions,
     required List<int> tagColors,
     required JournalImportFolderMode folderMode,
+    required JournalImportLockedMode lockedMode,
+    required String lockedNotebookName,
+    required AudioDurationProbe audioDurationProbe,
     required Future<JournalImportParseResult> Function(Directory staging) parse,
   }) async {
     // 创建目录和登记存活状态属于同一个临界区。并发准备时，不能让另一
@@ -147,52 +165,100 @@ class JournalImportService {
           skippedNotes: parsed.skippedNotes,
         );
       }
+      final entries = parsed.pendingAudioAttachmentPaths.isEmpty
+          ? parsed.entries
+          : await resolvePendingJournalAudioEmbeds(
+              parsed.entries,
+              pendingPaths: parsed.pendingAudioAttachmentPaths,
+              stagingPath: staging.path,
+              probe: audioDurationProbe,
+            );
       // 本机日记本只在这里读一次：载荷生成保持纯函数，复用本机同名 / 上次
       // 导入建的日记本所需的信息由此传入。预检到确认之间用户若又改了日记本，
       // 合并按 notebookId 处理，最坏只是多建一本或沿用旧定义，不会写坏数据。
       final existingNotebooks = await database.getNotebooks();
-      // 三种落地方式共用同一个时间，切换方式后重建的载荷除差异部分外完全相同。
+      // 各落地方式共用同一个时间，切换方式后重建的载荷除差异部分外完全相同。
       final now = DateTime.now();
-      final folderCount = journalImportFolderCount(parsed.entries);
+      final folderCount = journalImportFolderCount(entries);
+      final lockedDiaryIds = _collectLockedDiaryIds(source, entries);
+      final lockedDiaryCount = lockedDiaryIds.length;
       final session = JournalImportSession._(
         documents,
         staging,
-        (mode) => buildJournalImportPayload(
+        (mode, locked, notebooks) => buildJournalImportPayload(
           source,
-          parsed.entries,
+          entries,
           moodOptions: moodOptions,
           tagColors: tagColors,
           folderMode: mode,
-          existingNotebooks: existingNotebooks,
+          lockedMode: locked,
+          lockedNotebookName: lockedNotebookName,
+          existingNotebooks: notebooks,
           now: now,
         ),
+        lockedDiaryIds,
+        source: source,
+        existingNotebooks: existingNotebooks,
         folderMode: folderMode,
+        lockedMode: lockedMode,
         sourceFolderCount: folderCount,
+        lockedDiaryCount: lockedDiaryCount,
       );
-      // 预检统计（标签数、已存在的日记本数）随落地方式变化，且要读库，在这里
-      // 一次算好：导入方式面板切换时同步取用，不再等待也不重新解析。没有来源
-      // 文件夹时三种方式的载荷相同，只算一份。跳过 / 只有摘要 / 部分内容的
-      // 篇数来自解析，与落地方式无关，每种方式的预检都带上。
-      for (final mode
-          in folderCount > 0
-              ? JournalImportFolderMode.values
-              : <JournalImportFolderMode>[folderMode]) {
-        session._previews[mode] = await DataArchiveService.previewPayload(
-          database: database,
-          kind: BackupArchiveKind.journalExport,
-          payload: session.payloadFor(mode),
-          journalSource: source,
-          missingMediaCount: parsed.missingMediaCount,
-          skippedNotes: parsed.skippedNotes,
-          summaryOnlyCount: parsed.summaryOnlyCount,
-          partialContentCount: parsed.partialContentCount,
-        );
+      // 预检统计（日记数、标签数、已存在的日记本数、跳过数）随文件夹与上锁
+      // 选项变化，且要读库，在这里一次算好：面板切换时同步取用，不再等待。
+      final folderModes = folderCount > 0
+          ? JournalImportFolderMode.values
+          : <JournalImportFolderMode>[folderMode];
+      final lockedModes = lockedDiaryCount > 0
+          ? JournalImportLockedMode.values
+          : <JournalImportLockedMode>[lockedMode];
+      for (final fMode in folderModes) {
+        for (final lMode in lockedModes) {
+          final skipped = <JournalSkipReason, int>{...parsed.skippedNotes};
+          if (lockedDiaryCount > 0 && lMode == JournalImportLockedMode.skip) {
+            skipped.update(
+              JournalSkipReason.encrypted,
+              (count) => count + lockedDiaryCount,
+              ifAbsent: () => lockedDiaryCount,
+            );
+          }
+          session._previews[(
+            fMode,
+            lMode,
+          )] = await DataArchiveService.previewPayload(
+            database: database,
+            kind: BackupArchiveKind.journalExport,
+            payload: session.payloadFor(fMode, lockedMode: lMode),
+            journalSource: source,
+            missingMediaCount: parsed.missingMediaCount,
+            skippedNotes: skipped,
+            summaryOnlyCount: parsed.summaryOnlyCount,
+            partialContentCount: parsed.partialContentCount,
+          );
+        }
       }
       return session;
     } catch (_) {
       await _discard(staging);
       rethrow;
     }
+  }
+
+  /// 按与 [buildJournalImportPayload] 相同的键去重顺序计算所有上锁条目的业务
+  /// `diaryId`，供合并事务清理可能绕过身份验证的非上锁本旧成员关系。
+  static Set<String> _collectLockedDiaryIds(
+    JournalImportSource source,
+    List<JournalImportEntry> entries,
+  ) {
+    final ids = <String>{};
+    final keys = JournalKeyRegistry();
+    for (final entry in entries) {
+      final sourceKey = keys.unique(entry.sourceKey);
+      if (entry.locked) {
+        ids.add(journalImportDiaryId(source, sourceKey));
+      }
+    }
+    return Set<String>.unmodifiable(ids);
   }
 
   /// 单独的函数只捕获可发送的参数，避免闭包连带捕获数据库等对象。
@@ -250,22 +316,46 @@ class JournalImportSession {
   JournalImportSession._(
     this._documents,
     this._staging,
-    this._build, {
+    this._build,
+    this._lockedDiaryIds, {
+    required this.source,
+    required List<NotebookRow> existingNotebooks,
     required this.folderMode,
+    required this.lockedMode,
     required this.sourceFolderCount,
-  });
+    required this.lockedDiaryCount,
+  }) : _previewNotebooks = existingNotebooks;
 
   final Directory _documents;
   final Directory _staging;
-  final BackupPayload Function(JournalImportFolderMode mode) _build;
-  final Map<JournalImportFolderMode, BackupPayload> _payloads = {};
-  final Map<JournalImportFolderMode, BackupArchivePreview> _previews = {};
+  final JournalImportSource source;
+  final BackupPayload Function(
+    JournalImportFolderMode mode,
+    JournalImportLockedMode lockedMode,
+    List<NotebookRow> existingNotebooks,
+  )
+  _build;
+  final List<NotebookRow> _previewNotebooks;
+  final Set<String> _lockedDiaryIds;
+  final Map<(JournalImportFolderMode, JournalImportLockedMode), BackupPayload>
+  _payloads = {};
+  final Map<
+    (JournalImportFolderMode, JournalImportLockedMode),
+    BackupArchivePreview
+  >
+  _previews = {};
 
-  /// 准备时指定的落地方式，[preview] 与不传方式的 [apply] 按它进行。
+  /// 准备时指定的文件夹落地方式，[preview] 与不传方式时的 [apply] 按它进行。
   final JournalImportFolderMode folderMode;
+
+  /// 准备时指定的上锁日记处理方式。
+  final JournalImportLockedMode lockedMode;
 
   /// 条目里出现的来源日记本 / 文件夹个数（按规整后的名称去重）。
   final int sourceFolderCount;
+
+  /// 来源中处于上锁 / 私密状态的日记篇数。
+  final int lockedDiaryCount;
   bool _applied = false;
   bool _disposed = false;
   Future<BackupImportResult>? _application;
@@ -274,22 +364,79 @@ class JournalImportSession {
   /// 是否有来源日记本 / 文件夹，没有时三种落地方式没有区别，界面不必询问。
   bool get hasSourceFolders => sourceFolderCount > 0;
 
-  BackupArchivePreview get preview => previewFor(folderMode);
+  /// 是否包含上锁日记；包含时界面必须明确告知并让用户选择处理方式。
+  bool get hasLockedDiaries => lockedDiaryCount > 0;
 
-  /// [mode] 下的预检结果；没有来源文件夹时各方式相同。
-  BackupArchivePreview previewFor(JournalImportFolderMode mode) =>
-      _previews[mode] ?? _previews[folderMode]!;
+  /// 上锁日记落入上锁本时实际使用的日记本名称：若复用本机已有的上锁本
+  /// （即使用户改过名或切换了界面语言），返回其真实名称而非默认名称。
+  String? get resolvedLockedNotebookName {
+    if (!hasLockedDiaries) return null;
+    final lockedPayload = payloadFor(
+      folderMode,
+      lockedMode: JournalImportLockedMode.lockedNotebook,
+    );
+    final byId = <String, NotebookRow>{
+      for (final notebook in lockedPayload.notebooks)
+        notebook.notebookId: notebook,
+    };
+    var misses = 0;
+    for (var variant = 1; misses < 8; variant++) {
+      final candidate =
+          byId[journalImportLockedNotebookId(source, variant: variant)];
+      if (candidate != null &&
+          candidate.notebookVisibility == NotebookVisibility.locked) {
+        return candidate.name;
+      }
+      misses = candidate == null ? misses + 1 : 0;
+    }
+    for (final notebook in lockedPayload.notebooks) {
+      if (notebook.notebookVisibility == NotebookVisibility.locked) {
+        return notebook.name;
+      }
+    }
+    return null;
+  }
 
-  /// [mode] 下要写入的载荷。
-  BackupPayload payloadFor(JournalImportFolderMode mode) =>
-      _payloads[mode] ??= _build(mode);
+  BackupArchivePreview get preview =>
+      previewFor(folderMode, lockedMode: lockedMode);
 
-  /// 按 [mode] 合并导入，来源文件夹按 [folderMode]（缺省为准备时指定的方式）
-  /// 落地；其他应用的导出不支持覆盖全部数据。
+  /// [mode] 与 [lockedMode] 下的预检结果。
+  BackupArchivePreview previewFor(
+    JournalImportFolderMode mode, {
+    JournalImportLockedMode? lockedMode,
+  }) {
+    final effectiveFolder = hasSourceFolders ? mode : folderMode;
+    final effectiveLocked = hasLockedDiaries
+        ? (lockedMode ?? this.lockedMode)
+        : this.lockedMode;
+    return _previews[(effectiveFolder, effectiveLocked)] ??
+        _previews[(folderMode, this.lockedMode)]!;
+  }
+
+  /// [mode] 与 [lockedMode] 下要写入的载荷（基于预检时的本机日记本快照）。
+  BackupPayload payloadFor(
+    JournalImportFolderMode mode, {
+    JournalImportLockedMode? lockedMode,
+  }) {
+    final effectiveLocked = lockedMode ?? this.lockedMode;
+    return _payloads[(mode, effectiveLocked)] ??= _build(
+      mode,
+      effectiveLocked,
+      _previewNotebooks,
+    );
+  }
+
+  /// 按 [mode] 合并导入，来源文件夹按 [folderMode]、上锁日记按 [lockedMode]
+  /// （缺省为准备时指定的方式）落地；其他应用的导出不支持覆盖全部数据。
+  ///
+  /// 选择把上锁日记放入上锁日记本时，在数据库事务内部重查本机最新日记本
+  /// 列表并重建载荷：若预检后、确认前（例如局域网同步）把原目标上锁本改成了
+  /// 普通或隐藏本，会自动改用新的上锁本，绝不把上锁日记落进非上锁本。
   Future<BackupImportResult> apply({
     required AppDatabase database,
     required BackupImportMode mode,
     JournalImportFolderMode? folderMode,
+    JournalImportLockedMode? lockedMode,
   }) {
     if (mode == BackupImportMode.replaceAll) {
       throw ArgumentError.value(mode, 'mode', '其他应用的导出只能合并导入');
@@ -297,12 +444,27 @@ class JournalImportSession {
     if (_applied) throw StateError('导入会话已执行过');
     if (_disposed) throw StateError('导入会话已释放');
     _applied = true;
-    final payload = payloadFor(folderMode ?? this.folderMode);
+    final effectiveFolder = folderMode ?? this.folderMode;
+    final effectiveLocked = lockedMode ?? this.lockedMode;
+    final payload = payloadFor(effectiveFolder, lockedMode: effectiveLocked);
+    final recheckLocked =
+        hasLockedDiaries &&
+        effectiveLocked == JournalImportLockedMode.lockedNotebook;
     return _application = DataArchiveService.runSerialized(
-      () => BackupMerge(
-        documents: _documents,
-        staging: _staging,
-      ).apply(database: database, payload: payload, mode: mode),
+      () => BackupMerge(documents: _documents, staging: _staging).apply(
+        database: database,
+        payload: payload,
+        mode: mode,
+        resolvePayloadInTransaction: recheckLocked
+            ? (db) async {
+                final freshNotebooks = await db.getNotebooks();
+                return _build(effectiveFolder, effectiveLocked, freshNotebooks);
+              }
+            : null,
+        stripNonLockedMembershipsForDiaryIds: recheckLocked
+            ? _lockedDiaryIds
+            : const <String>{},
+      ),
     );
   }
 
@@ -339,6 +501,7 @@ JournalImportParseResult parseJournalExport(
     JournalImportSource.appleJournal => parseAppleJournalExport(input, media),
     JournalImportSource.diaro => parseDiaroExport(input, media),
     JournalImportSource.durianDiary => parseDurianDiaryExport(input, media),
+    JournalImportSource.tianyueDiary => parseTianyueDiaryExport(input, media),
     JournalImportSource.evernote => parseEvernoteExport(input, media),
     JournalImportSource.googleKeep => parseGoogleKeepExport(input, media),
     JournalImportSource.joplin => parseJoplinExport(input, media),

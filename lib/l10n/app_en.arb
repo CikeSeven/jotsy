@@ -2915,6 +2915,14 @@
   "@journalImportDurianDiaryHint": {
     "description": "The Durian Diary file type that can be imported and where to export it."
   },
+  "journalImportTianyueDiary": "Tianyue Diary",
+  "@journalImportTianyueDiary": {
+    "description": "Display name of Tianyue Diary (天悦日记)."
+  },
+  "journalImportTianyueDiaryHint": "Archive exported from Export Diaries (Database, JSON, TextBundle, Markdown, HTML, or TXT as .zip), or a backup .zip",
+  "@journalImportTianyueDiaryHint": {
+    "description": "The Tianyue Diary file types that can be imported and where to export them."
+  },
   "journalImportEvernote": "Evernote",
   "@journalImportEvernote": {
     "description": "Display name of Evernote."
@@ -2983,6 +2991,14 @@
         "type": "String"
       }
     }
+  },
+  "journalImportTianyueKeyRequired": "Couldn't decrypt this Tianyue Diary backup: the matching keystore file is missing or doesn't match. Choose the full .zip backup that includes the original keystore from the same export",
+  "@journalImportTianyueKeyRequired": {
+    "description": "Shown when a Tianyue Diary database backup is missing its keystore file or the keystore doesn't match the encrypted database."
+  },
+  "journalImportLockedNotebookName": "Locked diaries",
+  "@journalImportLockedNotebookName": {
+    "description": "Default name of the locked notebook created when importing locked entries from another journal app."
   },
   "cloudLoginTitle": "Sign in to {app}",
   "@cloudLoginTitle": {
@@ -9789,6 +9805,70 @@
   "backupImportFolderModeBothHint": "Creates notebooks and tags with the same names",
   "@backupImportFolderModeBothHint": {
     "description": "Explanation when “Both” is selected."
+  },
+  "backupImportLockedModeTitle": "Locked entries",
+  "@backupImportLockedModeTitle": {
+    "description": "Header of a section in the import options sheet when the source export contains locked or secret entries."
+  },
+  "backupImportLockedModeNotebook": "Locked notebook",
+  "@backupImportLockedModeNotebook": {
+    "description": "Locked-entry option segment: import them into a locked notebook."
+  },
+  "backupImportLockedModeSkip": "Skip",
+  "@backupImportLockedModeSkip": {
+    "description": "Locked-entry option segment: do not import locked entries."
+  },
+  "backupImportLockedModeUnprotected": "Import unlocked",
+  "@backupImportLockedModeUnprotected": {
+    "description": "Locked-entry option segment when the Notebooks feature is off: import them as regular visible entries."
+  },
+  "backupImportLockedModeNotebookHint": "{count, plural, =1{Places 1 locked entry in the locked notebook “{notebook}” (hidden from Home and global search; requires authentication to open)} other{Places {count} locked entries in the locked notebook “{notebook}” (hidden from Home and global search; requires authentication to open)}}",
+  "@backupImportLockedModeNotebookHint": {
+    "description": "Explanation when “Locked notebook” is selected for locked source entries.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "notebook": {
+        "type": "String"
+      }
+    }
+  },
+  "backupImportLockedModeSkipHint": "{count, plural, =1{Skips 1 locked entry from the source app} other{Skips {count} locked entries from the source app}}",
+  "@backupImportLockedModeSkipHint": {
+    "description": "Explanation when “Skip” is selected for locked source entries while Notebooks is enabled.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeSkipNoNotebooksHint": "{count, plural, =1{Notebooks is turned off, so a locked notebook can't be created. Skips 1 locked entry to keep it private} other{Notebooks is turned off, so a locked notebook can't be created. Skips {count} locked entries to keep them private}}",
+  "@backupImportLockedModeSkipNoNotebooksHint": {
+    "description": "Explanation when “Skip” is selected for locked source entries while Notebooks is turned off.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeSkipNoAuthHint": "{count, plural, =1{This device has no authentication set up (app passcode or system auth), so a locked notebook can't be opened. Skips 1 locked entry to keep it private} other{This device has no authentication set up (app passcode or system auth), so a locked notebook can't be opened. Skips {count} locked entries to keep them private}}",
+  "@backupImportLockedModeSkipNoAuthHint": {
+    "description": "Explanation when “Skip” is selected for locked source entries on a device without authentication support or an app passcode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeUnprotectedHint": "{count, plural, =1{Imports 1 locked entry as a regular diary. Its lock protection will be lost and it will appear on Home and in search} other{Imports {count} locked entries as regular diaries. Their lock protection will be lost and they will appear on Home and in search}}",
+  "@backupImportLockedModeUnprotectedHint": {
+    "description": "Warning shown when the user chooses to import locked source entries without lock protection.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "notebookEmptyManualHint": "Write the first entry, or pick a few existing ones",
   "@notebookEmptyManualHint": {

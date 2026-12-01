@@ -27,6 +27,12 @@ enum JournalImportSource {
   /// + `image/` + `attachment/`），见 `journal_import_durian.dart`。
   durianDiary,
 
+  /// 天悦日记：「导出日记」导出的数据库 ZIP（`db.sqlite` + `keystore` +
+  /// `Assets/`）、网盘 / 本地备份 ZIP、单独的 `db.sqlite`，以及 JSON /
+  /// TextBundle / Markdown / HTML / TXT 导出 ZIP，见
+  /// `journal_import_tianyue.dart`。
+  tianyueDiary,
+
   /// Evernote / 印象笔记：每个笔记本一个 `.enex`（可多个打包成 ZIP）。
   evernote,
 
@@ -107,6 +113,7 @@ class JournalImportEntry {
     this.longitude,
     this.pinned = false,
     this.archived = false,
+    this.locked = false,
     this.sourceMetadata = const <String, Object?>{},
   }) : updatedAt = updatedAt ?? createdAt;
 
@@ -141,9 +148,35 @@ class JournalImportEntry {
   /// 来源里已归档（如 Google Keep 的归档笔记），导入后同样归档。
   final bool archived;
 
+  /// 来源里处于上锁 / 私密保护状态（如天悦日记 `secret = 1`）。导入时不得在
+  /// 未告知用户的情况下直接落入公开可见位置，须按 [JournalImportLockedMode]
+  /// 放入受保护的上锁日记本、跳过，或经用户明确确认后再导入。
+  final bool locked;
+
   /// 本应用没有直接对应字段的原始信息（例如 ENEX 加密片段），随日记的
   /// import metadata 与备份保留，不能因为正文无法渲染就静默删除。
   final Map<String, Object?> sourceMetadata;
+
+  JournalImportEntry copyWithContentJson(String nextContentJson) =>
+      JournalImportEntry(
+        sourceKey: sourceKey,
+        title: title,
+        contentJson: nextContentJson,
+        contentText: contentText,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        tags: tags,
+        notebooks: notebooks,
+        moodLevel: moodLevel,
+        weather: weather,
+        location: location,
+        latitude: latitude,
+        longitude: longitude,
+        pinned: pinned,
+        archived: archived,
+        locked: locked,
+        sourceMetadata: sourceMetadata,
+      );
 }
 
 /// 来源里的日记本 / 文件夹（[JournalImportEntry.notebooks]）落成什么：
@@ -157,6 +190,13 @@ enum JournalImportFolderMode {
 
   bool get createsTags => this != notebooks;
 }
+
+/// 来源中上锁 / 私密日记（[JournalImportEntry.locked]）的处理方式：
+/// - [lockedNotebook]：放入上锁日记本（`NotebookVisibility.locked`，首页、
+///   普通本与全局搜索均自动排除，进入须验证身份）；
+/// - [skip]：跳过不导入（预检记入加密 / 上锁跳过数）；
+/// - [importUnprotected]：仅在日记本功能关闭且用户明确知情后按普通日记导入。
+enum JournalImportLockedMode { lockedNotebook, skip, importUnprotected }
 
 /// 整篇没有导入的原因，导入预览按原因分别说明。回收站里的笔记本来就不该
 /// 导入，不算跳过。
@@ -180,6 +220,7 @@ class JournalImportParseResult {
     this.skippedNotes = const <JournalSkipReason, int>{},
     this.summaryOnlyCount = 0,
     this.partialContentCount = 0,
+    this.pendingAudioAttachmentPaths = const <String>{},
   });
 
   final List<JournalImportEntry> entries;
@@ -193,6 +234,11 @@ class JournalImportParseResult {
 
   /// 已保留可读部分，但包含无法解密或转换的片段的篇数。
   final int partialContentCount;
+
+  /// 后台 isolate 解析时缺少已知时长的音频附件暂存路径（位于 `diary_attachments/`）：
+  /// 回到主 isolate 后经 `probeAudioDuration` 探测，读得出正时长才移入
+  /// `diary_recordings/` 升级为录音块，读不出则保留为普通附件。
+  final Set<String> pendingAudioAttachmentPaths;
 }
 
 /// 文件与云端导入共用的问题统计。解析器遇到坏行时记录原因，再继续保留

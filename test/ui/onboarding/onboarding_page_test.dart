@@ -32,6 +32,8 @@ import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
 import 'package:node_diary/ui/onboarding/pages/onboarding_page.dart';
 import 'package:node_diary/ui/settings/sections/diary_card_style/diary_card_style_labels.dart';
+import 'package:node_diary/ui/todos/controllers/todo_reminder_scheduler.dart';
+import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_lock/app_lock_test_support.dart';
@@ -66,6 +68,15 @@ class _FakeAiService extends Fake implements AiService {
   }
 }
 
+class _FakeTodoReminderScheduler extends Fake implements TodoReminderScheduler {
+  _FakeTodoReminderScheduler(this._completer);
+
+  final Completer<bool> _completer;
+
+  @override
+  Future<bool> ensurePermission() => _completer.future;
+}
+
 class _TestOnboardingHarness {
   _TestOnboardingHarness({
     required this.settings,
@@ -93,6 +104,8 @@ Future<_TestOnboardingHarness> _pumpOnboarding(
   Size viewport = const Size(390, 844),
   _FakeAiService? aiService,
   FakeBiometricAuth? auth,
+  TodoReminderScheduler? reminderScheduler,
+  double? textScaleOverride,
   Map<String, Object> extraPrefs = const <String, Object>{},
 }) async {
   tester.view.physicalSize = viewport;
@@ -141,6 +154,8 @@ Future<_TestOnboardingHarness> _pumpOnboarding(
         ),
         aiProviderStoreProvider.overrideWith((ref) async => aiStore),
         aiServiceProvider.overrideWith((ref) async => fakeAi),
+        if (reminderScheduler != null)
+          todoReminderSchedulerProvider.overrideWithValue(reminderScheduler),
         appExitActionProvider.overrideWithValue(() async {
           harness.exitCalls += 1;
         }),
@@ -172,9 +187,11 @@ Future<_TestOnboardingHarness> _pumpOnboarding(
                         darkTheme: buildSeededAppTheme(seed, Brightness.dark),
                         builder: (BuildContext context, Widget? child) {
                           return MediaQuery(
-                            data: MediaQuery.of(
-                              context,
-                            ).copyWith(textScaler: TextScaler.linear(scale)),
+                            data: MediaQuery.of(context).copyWith(
+                              textScaler: TextScaler.linear(
+                                textScaleOverride ?? scale,
+                              ),
+                            ),
                             child: HomeHintVisibilityScope(
                               controller: hintController,
                               child: child!,
@@ -685,6 +702,238 @@ void main() {
       await _scrollAndTap(tester, find.text(zh.onboardingSecurityLockDesc));
       expect(auth.reasons, hasLength(2));
       expect(harness.settings.isAppLockEnabled, isFalse);
+    },
+  );
+
+  testWidgets(
+    'system back from done screen returns once to the previous setup step',
+    (tester) async {
+      await _pumpOnboarding(tester);
+
+      // 进入第 2 步（首页）后直接跳过到完成页。
+      await tester.tap(find.text(zh.onboardingGetStarted));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAcceptContinue));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      expect(find.text(zh.onboardingHomeTitle), findsOneWidget);
+
+      await tester.tap(find.text(zh.onboardingSkipSetup));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(zh.onboardingDoneTitle), findsOneWidget);
+
+      // 一次系统返回必须回到跳过前所在的第 2 步（首页），而不是卡在完成页。
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(zh.onboardingHomeTitle), findsOneWidget);
+
+      // 继续走到最后一步并正常完成进入完成页。
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      expect(find.text(zh.onboardingSecurityTitle), findsOneWidget);
+      await tester.tap(find.text(zh.onboardingFinishSetup));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(zh.onboardingDoneTitle), findsOneWidget);
+
+      // 一次系统返回回到安全页。
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(zh.onboardingSecurityTitle), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'local AI preset edits baseUrl and returning to AI step updates the saved provider ID in place',
+    (tester) async {
+      final requestedUrls = <String>[];
+      final harness = await _pumpOnboarding(
+        tester,
+        aiService: _FakeAiService(
+          onListModels: (provider, cancelToken) async {
+            requestedUrls.add(provider.baseUrl);
+            return const <AiRemoteModel>[
+              AiRemoteModel(id: 'qwen3:8b', displayName: 'Qwen3 8B'),
+            ];
+          },
+        ),
+      );
+
+      // 进入第 4 步：切换本地分组并选中 Ollama。
+      await tester.tap(find.text(zh.onboardingGetStarted));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAcceptContinue));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await _scrollAndTap(tester, find.text(zh.settingsFeaturesAi));
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+
+      await _scrollAndTap(tester, find.text(zh.aiPresetGroupLocal));
+      await _scrollAndTap(tester, find.text('Ollama'));
+
+      // 本地预设必须显示可编辑的地址输入框，且使用用户修改后的局域网地址测试与保存。
+      final urlField = find.byType(TextField).first;
+      expect(
+        tester.widget<TextField>(urlField).controller?.text,
+        'http://localhost:11434/v1',
+      );
+      await tester.enterText(urlField, 'http://192.168.1.50:11434/v1');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAiTestAndContinue));
+      await tester.pumpAndSettle();
+
+      expect(requestedUrls, <String>['http://192.168.1.50:11434/v1']);
+      expect(harness.aiStore.config.providers, hasLength(1));
+      final firstId = harness.aiStore.config.providers.first.id;
+      expect(
+        harness.aiStore.config.providers.first.baseUrl,
+        'http://192.168.1.50:11434/v1',
+      );
+      expect(find.text(zh.onboardingSecurityTitle), findsOneWidget);
+
+      // 从安全页返回 AI 步骤修改地址并再次保存：必须复用原 ID 覆盖更新，不得产生重复服务商。
+      await tester.tap(find.byTooltip(zh.commonBack));
+      await tester.pumpAndSettle();
+      expect(find.text(zh.onboardingAiTitle), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextField).first,
+        'http://192.168.1.99:11434/v1',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAiTestAndContinue));
+      await tester.pumpAndSettle();
+
+      expect(harness.aiStore.config.providers, hasLength(1));
+      expect(harness.aiStore.config.providers.first.id, firstId);
+      expect(
+        harness.aiStore.config.providers.first.baseUrl,
+        'http://192.168.1.99:11434/v1',
+      );
+    },
+  );
+
+  testWidgets(
+    'narrow 320dp Russian layout with enlarged text wraps restore banner and app lock method without overflow',
+    (tester) async {
+      final ru = lookupAppLocalizations(const Locale('ru'));
+      final preset = await presetPin('2580', appLock: true);
+      await _pumpOnboarding(
+        tester,
+        locale: const Locale('ru'),
+        viewport: const Size(320, 720),
+        textScaleOverride: 1.3,
+        extraPrefs: preset,
+      );
+
+      // 恢复路径进入协议页：320dp 俄语大字号下恢复意向提示条可换行且零溢出。
+      await _scrollAndTap(tester, find.text(ru.onboardingRestoreEntry));
+      await _scrollAndTap(tester, find.text(ru.onboardingRestoreCloudTitle));
+      final bannerFinder = find.text(ru.onboardingRestoreIntentBanner);
+      expect(bannerFinder, findsOneWidget);
+      expect(tester.getRect(bannerFinder).right, lessThanOrEqualTo(320));
+      expect(tester.takeException(), isNull);
+
+      // 返回欢迎页改走完整 5 步设置（含全开预设的 5 Tab 导航预览、AI 页、开启应用锁与通知卡的安全页、完成页），
+      // 验证 320dp 俄语 1.3x 大字号全程零溢出，且应用锁验证方式纵向堆叠不截断。
+      await tester.tap(find.byTooltip(ru.commonBack));
+      await tester.pumpAndSettle();
+      await _scrollAndTap(tester, find.text(ru.onboardingGetStarted));
+      await _scrollAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.tap(find.text(ru.onboardingAcceptContinue));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull); // Look
+
+      await tester.tap(find.text(ru.onboardingNextStep));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull); // Home
+
+      await tester.tap(find.text(ru.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await _scrollAndTap(tester, find.text(ru.onboardingPresetAll));
+      expect(tester.takeException(), isNull); // Features (5 tabs + todos + AI)
+
+      await tester.tap(find.text(ru.onboardingNextStep));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull); // AI picker
+      await _scrollAndTap(tester, find.text(ru.aiPresetGroupLocal));
+      await _scrollAndTap(tester, find.text('Ollama'));
+      expect(tester.takeException(), isNull); // AI local config view
+
+      await tester.tap(find.text(ru.onboardingAiAddLater));
+      await tester.pumpAndSettle();
+      expect(find.text(ru.onboardingSecurityTitle), findsOneWidget);
+      final systemMethodFinder = find.text(ru.appLockMethodSystem);
+      final passcodeMethodFinder = find.text(ru.appLockMethodPasscode);
+      expect(systemMethodFinder, findsOneWidget);
+      expect(passcodeMethodFinder, findsOneWidget);
+      final systemRect = tester.getRect(systemMethodFinder);
+      final passcodeRect = tester.getRect(passcodeMethodFinder);
+      expect(systemRect.right, lessThanOrEqualTo(320));
+      expect(passcodeRect.right, lessThanOrEqualTo(320));
+      expect(passcodeRect.top, greaterThanOrEqualTo(systemRect.bottom));
+      expect(tester.takeException(), isNull); // Security
+
+      await tester.tap(find.text(ru.onboardingFinishSetup));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(ru.onboardingDoneTitle), findsOneWidget);
+      expect(tester.takeException(), isNull); // Done
+    },
+  );
+
+  testWidgets(
+    'notification permission completing after OnboardingPage is unmounted does not throw',
+    (tester) async {
+      final permissionCompleter = Completer<bool>();
+      await _pumpOnboarding(
+        tester,
+        reminderScheduler: _FakeTodoReminderScheduler(permissionCompleter),
+        extraPrefs: const <String, Object>{
+          'app.settings.app_features': '{"todos":true}',
+        },
+      );
+
+      await tester.tap(find.text(zh.onboardingGetStarted));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAcceptContinue));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text(zh.onboardingNextStep));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(zh.onboardingSecurityNotifAllow), findsOneWidget);
+
+      // 触发权限请求后未等返回即卸载引导页，再让权限回调完成，不得抛出已卸载 ref 异常。
+      await _scrollAndTap(tester, find.text(zh.onboardingSecurityNotifAllow));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      permissionCompleter.complete(true);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     },
   );
 }

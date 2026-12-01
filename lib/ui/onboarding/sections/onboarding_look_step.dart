@@ -174,146 +174,172 @@ class _ThemeSwatchGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final duration = ExpressiveMotion.duration(
       context,
       ExpressiveMotion.medium,
     );
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: kThemeColorPaletteFamilies.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 6,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 4,
-        mainAxisExtent: 68,
-      ),
-      itemBuilder: (BuildContext context, int index) {
-        final family = kThemeColorPaletteFamilies[index];
-        final color = onboardingThemeFamilySeed(family);
-        final isMono = family.swatchSplit != null;
-        final selected = index == selectedFamilyIndex;
-        final label = onboardingThemeFamilyLabel(l10n, index);
-        final checkColor = isMono
-            ? scheme.onPrimary
-            : (ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-                  ? scheme.surfaceContainerLowest
-                  : scheme.onSurface);
-
-        return Semantics(
-          button: true,
-          selected: selected,
-          label: label,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => onSelectFamily(index),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      AnimatedContainer(
-                        duration: duration,
-                        curve: ExpressiveMotion.spatial,
-                        width: selected ? 44 : 38,
-                        height: selected ? 44 : 38,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            selected ? 16 : 22,
-                          ),
-                          border: Border.all(
-                            color: selected
-                                ? scheme.onSurface
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      AnimatedContainer(
-                        duration: duration,
-                        curve: ExpressiveMotion.spatial,
-                        width: 36,
-                        height: 36,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(
-                            selected ? 12 : 18,
-                          ),
-                          border: Border.all(
-                            color: scheme.outlineVariant.withValues(alpha: 0.5),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: <Widget>[
-                            if (isMono)
-                              Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: ColoredBox(
-                                      color: scheme.onSurface,
-                                      child: const SizedBox.expand(),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: ColoredBox(
-                                      color: scheme.surfaceContainerLowest,
-                                      child: const SizedBox.expand(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            if (selected)
-                              Container(
-                                width: 20,
-                                height: 20,
-                                alignment: Alignment.center,
-                                decoration: isMono
-                                    ? BoxDecoration(
-                                        color: scheme.primary,
-                                        shape: BoxShape.circle,
-                                      )
-                                    : null,
-                                child: FaIcon(
-                                  FontAwesomeIcons.check,
-                                  size: 13,
-                                  color: checkColor,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 11.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? scheme.onSurface
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    // 按可用宽度自适应列数（320dp 窄屏 5 列，常规屏 6 列）并按文字真实高度排布，
+    // 避免固定网格行高在俄语/大字号下发生底部溢出。
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final columns = constraints.maxWidth < 300 ? 5 : 6;
+        final rowCount = (kThemeColorPaletteFamilies.length / columns).ceil();
+        return Column(
+          children: <Widget>[
+            for (var row = 0; row < rowCount; row += 1) ...<Widget>[
+              if (row > 0) const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  for (var col = 0; col < columns; col += 1) ...<Widget>[
+                    if (col > 0) const SizedBox(width: 4),
+                    Expanded(
+                      child:
+                          row * columns + col <
+                              kThemeColorPaletteFamilies.length
+                          ? _buildSwatchTile(
+                              context,
+                              index: row * columns + col,
+                              duration: duration,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildSwatchTile(
+    BuildContext context, {
+    required int index,
+    required Duration duration,
+  }) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final family = kThemeColorPaletteFamilies[index];
+    final color = onboardingThemeFamilySeed(family);
+    final isMono = family.swatchSplit != null;
+    final selected = index == selectedFamilyIndex;
+    final label = onboardingThemeFamilyLabel(l10n, index);
+    final checkColor = isMono
+        ? scheme.onPrimary
+        : (ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+              ? scheme.surfaceContainerLowest
+              : scheme.onSurface);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => onSelectFamily(index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    AnimatedContainer(
+                      duration: duration,
+                      curve: ExpressiveMotion.spatial,
+                      width: selected ? 44 : 38,
+                      height: selected ? 44 : 38,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(selected ? 16 : 22),
+                        border: Border.all(
+                          color: selected
+                              ? scheme.onSurface
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    AnimatedContainer(
+                      duration: duration,
+                      curve: ExpressiveMotion.spatial,
+                      width: 36,
+                      height: 36,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(selected ? 12 : 18),
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: 0.5),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: <Widget>[
+                          if (isMono)
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: ColoredBox(
+                                    color: scheme.onSurface,
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: ColoredBox(
+                                    color: scheme.surfaceContainerLowest,
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (selected)
+                            Container(
+                              width: 20,
+                              height: 20,
+                              alignment: Alignment.center,
+                              decoration: isMono
+                                  ? BoxDecoration(
+                                      color: scheme.primary,
+                                      shape: BoxShape.circle,
+                                    )
+                                  : null,
+                              child: FaIcon(
+                                FontAwesomeIcons.check,
+                                size: 13,
+                                color: checkColor,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

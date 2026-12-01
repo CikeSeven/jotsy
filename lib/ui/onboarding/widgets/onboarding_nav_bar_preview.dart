@@ -75,39 +75,57 @@ class OnboardingNavBarPreview extends StatelessWidget {
             ),
           Padding(
             padding: const EdgeInsets.only(bottom: 12, left: 10, right: 10),
-            child: AnimatedContainer(
-              duration: ExpressiveMotion.duration(
-                context,
-                ExpressiveMotion.medium,
-              ),
-              curve: ExpressiveMotion.spatial,
-              height: isCompact ? 48 : 60,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              decoration: BoxDecoration(
-                color: barBg,
-                borderRadius: BorderRadius.circular(isCompact ? 24 : 30),
-                border: Border.all(color: border, width: 0.8),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: scheme.shadow.withValues(alpha: 0.14),
-                    blurRadius: 18,
-                    offset: const Offset(0, 5),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final maxItemSlot = tabs.isEmpty
+                    ? 54.0
+                    : ((constraints.maxWidth - 14) / tabs.length) - 2;
+                final itemWidth = math.min(
+                  isCompact ? 46.0 : 54.0,
+                  math.max(32.0, maxItemSlot),
+                );
+                return AnimatedContainer(
+                  duration: ExpressiveMotion.duration(
+                    context,
+                    ExpressiveMotion.medium,
                   ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (final tab in tabs)
-                    _PreviewNavItem(
-                      label: tab.label(l10n),
-                      icon: tab.icon,
-                      selected: tab == HomeTab.diaries,
-                      tinted: isTinted,
-                      compact: isCompact,
+                  curve: ExpressiveMotion.spatial,
+                  constraints: BoxConstraints(minHeight: isCompact ? 48 : 60),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: barBg,
+                    borderRadius: BorderRadius.circular(isCompact ? 24 : 30),
+                    border: Border.all(color: border, width: 0.8),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.14),
+                        blurRadius: 18,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        for (final tab in tabs)
+                          _PreviewNavItem(
+                            label: tab.label(l10n),
+                            icon: tab.icon,
+                            selected: tab == HomeTab.diaries,
+                            tinted: isTinted,
+                            compact: isCompact,
+                            width: itemWidth,
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -123,6 +141,7 @@ class _PreviewNavItem extends StatelessWidget {
     required this.selected,
     required this.tinted,
     required this.compact,
+    required this.width,
   });
 
   final String label;
@@ -130,6 +149,7 @@ class _PreviewNavItem extends StatelessWidget {
   final bool selected;
   final bool tinted;
   final bool compact;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -144,13 +164,14 @@ class _PreviewNavItem extends StatelessWidget {
     return AnimatedContainer(
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
       curve: ExpressiveMotion.spatial,
-      width: compact ? 46 : 54,
+      width: width,
       margin: const EdgeInsets.symmetric(horizontal: 1),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
           Container(
-            width: 42,
+            width: math.min(42, width),
             height: compact ? 34 : 26,
             alignment: Alignment.center,
             decoration: BoxDecoration(

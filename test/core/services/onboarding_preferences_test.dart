@@ -67,30 +67,34 @@ void main() {
   });
 
   group('SettingsService onboarding persistence', () {
-    test('detects fresh install versus pre-existing preferences', () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final fresh = await SettingsService.create();
-      expect(fresh.hadPreexistingPrefsOnLaunch, isFalse);
-      expect(
-        OnboardingPreferences.decode(fresh.onboardingRaw).completed,
-        isFalse,
-      );
+    test(
+      'defaults to incomplete for both fresh and upgrading installs until completed',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final fresh = await SettingsService.create();
+        expect(
+          OnboardingPreferences.decode(fresh.onboardingRaw),
+          OnboardingPreferences.defaults,
+        );
 
-      // 首次启动即持久化「未完成」状态：用户在同意协议前退出后再次冷启动，
-      // 不能被自动写入的字体/语言默认键误判为升级老用户。
-      final restarted = await SettingsService.create();
-      expect(restarted.hadPreexistingPrefsOnLaunch, isFalse);
-      expect(
-        OnboardingPreferences.decode(restarted.onboardingRaw).completed,
-        isFalse,
-      );
+        // 首次启动后若未完成引导便退出，再次冷启动仍保持未完成与未同意协议状态。
+        final restarted = await SettingsService.create();
+        expect(
+          OnboardingPreferences.decode(restarted.onboardingRaw),
+          OnboardingPreferences.defaults,
+        );
 
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        'theme_mode': 'dark',
-      });
-      final upgraded = await SettingsService.create();
-      expect(upgraded.hadPreexistingPrefsOnLaunch, isTrue);
-    });
+        // 老用户已有既有设置但未完成引导时，也不会被误标为已完成或已同意协议。
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'theme_mode': 'dark',
+        });
+        final upgraded = await SettingsService.create();
+        expect(
+          OnboardingPreferences.decode(upgraded.onboardingRaw),
+          OnboardingPreferences.defaults,
+        );
+      },
+    );
 
     test(
       'onboarding key stays device-local and is excluded from BackupSettings',

@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_languages.dart';
 import 'diary_typography.dart';
 import 'feature_tips.dart';
-import 'onboarding_preferences.dart';
 
 export 'diary_typography.dart';
 
@@ -73,7 +72,6 @@ class SettingsService {
     required String? appLockOptionsRaw,
     required String? homeWidgetsRaw,
     required String? onboardingRaw,
-    required this.hadPreexistingPrefsOnLaunch,
   }) : themeModeNotifier = ValueNotifier<ThemeMode>(mode),
        themeSeedColorNotifier = ValueNotifier<Color>(themeSeedColor),
        diaryTypographyNotifier = ValueNotifier<DiaryTypography>(
@@ -140,13 +138,6 @@ class SettingsService {
        onboardingRawNotifier = ValueNotifier<String?>(onboardingRaw);
 
   final SharedPreferences _prefs;
-
-  /// 本次冷启动读入偏好之前，是否已存在任何历史设置键（且尚未记录引导状态）。
-  ///
-  /// 用于区分“已有老用户升级”与“全新安装”：`create()` 随后会自动补写
-  /// `font_scale`、`locale_code` 与 `diary_card_tag_limit`，因此必须在那之前
-  /// 采样一次。
-  final bool hadPreexistingPrefsOnLaunch;
   final ValueNotifier<ThemeMode> themeModeNotifier;
   final ValueNotifier<Color> themeSeedColorNotifier;
 
@@ -366,19 +357,7 @@ class SettingsService {
 
   static Future<SettingsService> create() async {
     final prefs = await SharedPreferences.getInstance();
-    var storedOnboarding = prefs.get(onboardingKey);
-    // 必须在下方自动写入 font_scale / locale_code / diary_card_tag_limit 之前
-    // 检查，才能准确识别老用户升级。
-    final hadPreexistingPrefsOnLaunch =
-        storedOnboarding == null && prefs.getKeys().isNotEmpty;
-    // 全新安装（尚无任何偏好且没有引导键）须在写入默认键前先落盘「未完成」状态，
-    // 否则用户在同意协议前退出或拒绝后退出，下次冷启动会把下面写入的默认设置
-    // 误判为升级老用户，绕过协议直接进入首页。
-    if (storedOnboarding == null && !hadPreexistingPrefsOnLaunch) {
-      final pending = OnboardingPreferences.defaults.encode();
-      await prefs.setString(onboardingKey, pending);
-      storedOnboarding = pending;
-    }
+    final storedOnboarding = prefs.get(onboardingKey);
     final mode = _parseMode(prefs.getString(_keyThemeMode));
     final themeSeedColorValue =
         prefs.getInt(_keyThemeSeedColorValue) ?? defaultThemeSeedColorValue;
@@ -501,7 +480,6 @@ class SettingsService {
           : null,
       homeWidgetsRaw: storedHomeWidgets is String ? storedHomeWidgets : null,
       onboardingRaw: storedOnboarding is String ? storedOnboarding : null,
-      hadPreexistingPrefsOnLaunch: hadPreexistingPrefsOnLaunch,
     );
   }
 

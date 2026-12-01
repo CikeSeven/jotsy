@@ -281,7 +281,10 @@ void main() {
   testWidgets('the diary list is already there on the first home frame', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+    });
     final database = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(database.close);
     final settings = await SettingsService.create();
@@ -325,7 +328,10 @@ void main() {
   testWidgets('a restored notebook is already listed on the first home frame', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+          .encode(),
+    });
     final database = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(database.close);
     final settings = await SettingsService.create();

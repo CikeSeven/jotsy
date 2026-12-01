@@ -87,40 +87,66 @@ void main() {
   });
 
   testWidgets(
-    'upgrading user with pre-existing preferences bypasses onboarding',
+    'upgrading user with pre-existing preferences sees OnboardingPage and preserves settings',
     (tester) async {
       final env = await _pumpApp(
         tester,
-        preferences: const <String, Object>{'theme_mode': 'light'},
+        preferences: const <String, Object>{'app.settings.theme_mode': 'dark'},
       );
+      await _pumpUntil(tester, find.byType(OnboardingPage));
+
+      // 老用户未完成引导时同样展示欢迎页，且不会在未勾选协议前记为已同意。
+      expect(find.byType(OnboardingPage), findsOneWidget);
+      expect(find.byType(HomePage), findsNothing);
+      final before = OnboardingPreferences.decode(env.settings.onboardingRaw);
+      expect(before.completed, isFalse);
+      expect(before.acceptedTermsVersion, 0);
+      expect(env.settings.themeModeNotifier.value, ThemeMode.dark);
+
+      // 走完协议并跳过个性化进入首页，原有暗色偏好保持不变。
+      await tester.tap(find.byType(OnboardingPage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Agree and continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Explore home first'));
       await _pumpUntil(tester, find.byType(HomePage));
 
-      expect(find.byType(HomePage), findsOneWidget);
-      expect(find.byType(OnboardingPage), findsNothing);
+      expect(env.settings.themeModeNotifier.value, ThemeMode.dark);
+      final after = OnboardingPreferences.decode(env.settings.onboardingRaw);
+      expect(after.completed, isTrue);
       expect(
-        OnboardingPreferences.decode(env.settings.onboardingRaw).completed,
-        isTrue,
+        after.acceptedTermsVersion,
+        OnboardingPreferences.currentTermsVersion,
       );
 
       await _unmount(tester);
     },
   );
 
-  testWidgets('existing database with diaries bypasses onboarding silently', (
-    tester,
-  ) async {
-    final env = await _pumpApp(tester, seedDiary: true);
-    await _pumpUntil(tester, find.byType(HomePage));
+  testWidgets(
+    'upgrading user with existing diaries sees OnboardingPage without silently accepting terms',
+    (tester) async {
+      final env = await _pumpApp(tester, seedDiary: true);
+      await _pumpUntil(tester, find.byType(OnboardingPage));
 
-    expect(find.byType(HomePage), findsOneWidget);
-    expect(find.byType(OnboardingPage), findsNothing);
-    expect(
-      OnboardingPreferences.decode(env.settings.onboardingRaw).completed,
-      isTrue,
-    );
+      expect(find.byType(OnboardingPage), findsOneWidget);
+      expect(find.byType(HomePage), findsNothing);
+      final prefs = OnboardingPreferences.decode(env.settings.onboardingRaw);
+      expect(prefs.completed, isFalse);
+      expect(prefs.acceptedTermsVersion, 0);
 
-    await _unmount(tester);
-  });
+      await _unmount(tester);
+    },
+  );
 
   testWidgets(
     'completing onboarding with write-first opens HomePage then EditDiaryPage',
@@ -208,7 +234,6 @@ void main() {
       // 第二次冷启动：沿用同一 SharedPreferences 重新创建 SettingsService 与应用，
       // 必须仍然停留在欢迎引导页，不得跳过协议进入首页或标记为已同意。
       final secondSettings = await SettingsService.create();
-      expect(secondSettings.hadPreexistingPrefsOnLaunch, isFalse);
       expect(
         OnboardingPreferences.decode(secondSettings.onboardingRaw).completed,
         isFalse,

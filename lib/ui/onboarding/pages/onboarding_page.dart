@@ -171,11 +171,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
       case OnboardingScreen.setup:
         _controller.prevSetupStep();
       case OnboardingScreen.done:
-        if (_controller.state.isRestoreIntent) {
-          _controller.goToTerms(restoreSource: _controller.state.restoreSource);
-        } else {
-          _controller.prevSetupStep();
-        }
+        _controller.backFromDone();
     }
   }
 

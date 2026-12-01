@@ -77,6 +77,7 @@ class OnboardingController extends ChangeNotifier {
   Timer? _tipTimer;
   HttpCancelToken? _aiCancelToken;
   AiProviderConfig? _testedAiConfig;
+  String? _savedAiProviderId;
   int _aiRequestEpoch = 0;
   bool _lockActionBusy = false;
   bool _disposed = false;
@@ -199,6 +200,25 @@ class OnboardingController extends ChangeNotifier {
   void skipSetup() {
     _invalidateAiTest(resetStatus: true);
     _emit(_state.copyWith(screen: OnboardingScreen.done, direction: 1));
+  }
+
+  /// 从完成页返回：恢复路径回到协议页；普通配置路径回到进入完成页前所在的步骤。
+  void backFromDone() {
+    if (_state.screen != OnboardingScreen.done) return;
+    if (_state.isRestoreIntent) {
+      goToTerms(restoreSource: _state.restoreSource);
+      return;
+    }
+    final aiEnabled = ref.read(appFeaturesProvider).ai;
+    final steps = _state.steps(aiEnabled: aiEnabled);
+    final clampedIndex = _state.stepIndex.clamp(0, steps.length - 1);
+    _emit(
+      _state.copyWith(
+        screen: OnboardingScreen.setup,
+        stepIndex: clampedIndex,
+        direction: -1,
+      ),
+    );
   }
 
   Future<void> setLocale(Locale locale) => settings.setAppLocale(locale);
@@ -324,9 +344,10 @@ class OnboardingController extends ChangeNotifier {
       return false;
     }
     final l10n = context.l10n;
-    final url =
-        (preset.group == AiPresetGroup.custom ? _state.aiUrl : preset.baseUrl)
-            .trim();
+    final editableUrl =
+        preset.group == AiPresetGroup.custom ||
+        preset.group == AiPresetGroup.local;
+    final url = (editableUrl ? _state.aiUrl : preset.baseUrl).trim();
     final uri = Uri.tryParse(url);
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
@@ -363,8 +384,10 @@ class OnboardingController extends ChangeNotifier {
     );
 
     final label = aiPresetLabel(l10n, preset);
+    // 同一次引导中若已保存过服务商，返回修改后再保存时复用原 ID，避免产生重复配置。
+    final providerId = _savedAiProviderId ?? newAiLocalId('provider');
     final draft = preset
-        .create(id: newAiLocalId('provider'), name: label)
+        .create(id: providerId, name: label)
         .copyWith(baseUrl: url, apiKey: key);
 
     bool isStale() =>
@@ -468,6 +491,7 @@ class OnboardingController extends ChangeNotifier {
           return;
         }
         await store.saveProvider(config);
+        _savedAiProviderId = config.id;
         if (_disposed ||
             epochBeforeSave != _aiRequestEpoch ||
             !_isAiStepActive() ||
@@ -549,10 +573,9 @@ class OnboardingController extends ChangeNotifier {
   Future<void> requestTodoNotifications() async {
     final scheduler = ref.read(todoReminderSchedulerProvider);
     await scheduler?.ensurePermission();
+    if (_disposed) return;
     ref.invalidate(todoReminderSystemStatusProvider);
-    if (!_disposed) {
-      _emit(_state.copyWith(notifRequested: true));
-    }
+    _emit(_state.copyWith(notifRequested: true));
   }
 
   /// 持久化引导完成态并返回结果。

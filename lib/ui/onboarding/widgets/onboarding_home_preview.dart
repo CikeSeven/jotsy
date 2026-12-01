@@ -5,6 +5,8 @@
 // - [OnboardingNavBarPreview]：第 2/3 步共用的悬浮导航栏实时预览（底栏 Tab
 //   随功能开关平滑展开/收起）。
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -54,17 +56,26 @@ class OnboardingHomePreview extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      l10n.navDiaries,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                    Flexible(
+                      child: Text(
+                        l10n.navDiaries,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                    Text(
-                      l10n.onboardingPreviewDateHeader,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        l10n.onboardingPreviewDateHeader,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
@@ -205,10 +216,11 @@ class OnboardingHomePreview extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              Row(
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
                 children: <Widget>[
                   _PreviewTagChip(l10n.settingsFeaturesTimeCapsules),
-                  const SizedBox(width: 4),
                   _PreviewTagChip(l10n.onboardingPreviewTagPlan),
                 ],
               ),

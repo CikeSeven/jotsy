@@ -110,11 +110,13 @@ class _OnboardingTermsSectionState extends State<OnboardingTermsSection>
                           color: scheme.onSecondaryContainer,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.onboardingRestoreIntentBanner,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSecondaryContainer,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            l10n.onboardingRestoreIntentBanner,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSecondaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],

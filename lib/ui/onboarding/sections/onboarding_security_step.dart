@@ -127,8 +127,7 @@ class OnboardingSecurityStep extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         ExpressiveButtonGroup<AppVerificationMethod>(
-                          dense: true,
-                          minSegmentWidth: 96,
+                          minSegmentWidth: 108,
                           selected: <AppVerificationMethod>{effectiveMethod},
                           onSelectionChanged:
                               (Set<AppVerificationMethod> next) {
@@ -206,77 +205,107 @@ class OnboardingSecurityStep extends StatelessWidget {
             OnboardingSectionLabel(l10n.onboardingSecurityReminderGroup),
             OnboardingCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  const OnboardingIconTile(icon: FontAwesomeIcons.bell),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          l10n.onboardingSecurityNotifTitle,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          l10n.onboardingSecurityNotifDesc,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12.5,
-                            height: 1.45,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  if (!notifRequested)
-                    FilledButton.tonal(
-                      onPressed: onRequestNotifications,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        textStyle: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ).merge(AppGlassField.tonalButtonStyle(context)),
-                      child: Text(l10n.onboardingSecurityNotifAllow),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(17),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          FaIcon(
-                            FontAwesomeIcons.check,
-                            size: 12,
-                            color: scheme.onSecondaryContainer,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            l10n.onboardingSecurityNotifDone,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.onSecondaryContainer,
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final action = !notifRequested
+                      ? FilledButton.tonal(
+                          onPressed: onRequestNotifications,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            textStyle: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
+                          ).merge(AppGlassField.tonalButtonStyle(context)),
+                          child: Text(l10n.onboardingSecurityNotifAllow),
+                        )
+                      : Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
                           ),
-                        ],
+                          decoration: BoxDecoration(
+                            color: scheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(17),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              FaIcon(
+                                FontAwesomeIcons.check,
+                                size: 12,
+                                color: scheme.onSecondaryContainer,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                l10n.onboardingSecurityNotifDone,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSecondaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+
+                  final textBlock = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.onboardingSecurityNotifTitle,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                ],
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.onboardingSecurityNotifDesc,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5,
+                          height: 1.45,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  );
+
+                  final stackAction =
+                      constraints.maxWidth < 280 ||
+                      MediaQuery.textScalerOf(context).scale(14) > 18;
+                  if (stackAction) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: <Widget>[
+                            const OnboardingIconTile(
+                              icon: FontAwesomeIcons.bell,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(child: textBlock),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 54, top: 10),
+                          child: action,
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      const OnboardingIconTile(icon: FontAwesomeIcons.bell),
+                      const SizedBox(width: 14),
+                      Expanded(child: textBlock),
+                      const SizedBox(width: 10),
+                      action,
+                    ],
+                  );
+                },
               ),
             ),
           ],

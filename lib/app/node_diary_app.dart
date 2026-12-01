@@ -117,13 +117,6 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   bool _onboardingCompletedInSession = false;
   OnboardingPostAction _pendingPostOnboardingAction = OnboardingPostAction.none;
 
-  /// 检测到老用户升级（已有历史设置或日记）时只静默回写一次引导完成态。
-  bool _legacyOnboardingMarked = false;
-
-  /// 启动首帧落定时锁存的“库里是否已有日记”：不进入 `ref.watch`，避免
-  /// 首页揭幕后新建/删除日记导致整个 MaterialApp 壳重建。
-  bool? _startupHasExistingDiaries;
-
   @override
   void initState() {
     super.initState();
@@ -217,12 +210,6 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
         (async) => (async.hasValue || async.hasError, async.hasError),
       ),
     );
-    if (diariesSettled && _startupHasExistingDiaries == null) {
-      _startupHasExistingDiaries =
-          ref.read(startupDiariesProvider).asData?.value.items.isNotEmpty ??
-          false;
-    }
-    final hasExistingDiaries = _startupHasExistingDiaries ?? false;
     final settingsReady = settingsAsync.hasValue;
     final settingsError = settingsAsync.asError?.error;
     final settingsService = settingsAsync.asData?.value;
@@ -270,25 +257,12 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     final onboardingPrefs = settingsService == null
         ? OnboardingPreferences.defaults
         : OnboardingPreferences.decode(settingsService.onboardingRaw);
-    final isLegacyExistingUser =
-        settingsService != null &&
-        !onboardingPrefs.completed &&
-        (settingsService.hadPreexistingPrefsOnLaunch || hasExistingDiaries);
-    if (bootstrapReady && isLegacyExistingUser && !_legacyOnboardingMarked) {
-      _legacyOnboardingMarked = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(
-          settingsService.setOnboardingRaw(
-            OnboardingPreferences.markCompleted().encode(),
-          ),
-        );
-      });
-    }
+    // 无论新装还是升级老用户，只要尚未完成欢迎引导并确认协议，均进入欢迎页；
+    // 老用户既有的设置与日记会原样保留，不会在未勾选协议时静默记为已同意。
     final showOnboarding =
         bootstrapReady &&
         settingsService != null &&
         !onboardingPrefs.completed &&
-        !isLegacyExistingUser &&
         !_onboardingCompletedInSession;
 
     final Widget home = showOnboarding

@@ -206,6 +206,12 @@ class _OnboardingAiStepState extends State<OnboardingAiStep> {
     final label = aiPresetLabel(l10n, preset);
     final isCustom = preset.group == AiPresetGroup.custom;
     final isLocal = preset.group == AiPresetGroup.local;
+    final editableUrl = isCustom || isLocal;
+    final displayUrl = isCustom
+        ? l10n.aiPresetGroupCustom
+        : (isLocal && widget.url.trim().isNotEmpty
+              ? widget.url.trim()
+              : preset.baseUrl);
     final isTesting = widget.status == OnboardingAiStatus.testing;
     final testButtonLabel = switch (widget.status) {
       OnboardingAiStatus.testing => l10n.onboardingAiTesting,
@@ -236,7 +242,7 @@ class _OnboardingAiStepState extends State<OnboardingAiStep> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isCustom ? l10n.aiPresetGroupCustom : preset.baseUrl,
+                      displayUrl,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -259,7 +265,7 @@ class _OnboardingAiStepState extends State<OnboardingAiStep> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (isCustom) ...<Widget>[
+              if (editableUrl) ...<Widget>[
                 Text(
                   l10n.aiProviderBaseUrl,
                   style: theme.textTheme.labelMedium?.copyWith(

@@ -8,10 +8,13 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_create_prefs.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/pages/publish_diary_page.dart';
+import 'package:node_diary/ui/diaries/providers/diary_create_prefs_provider.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_location_precision_picker.dart';
+import 'package:node_diary/ui/diaries/widgets/publish_panel/publish_place_history_strip.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/expressive_test_theme.dart';
@@ -183,4 +186,79 @@ void main() {
     );
     await unmount(tester);
   });
+
+  // 关闭「自动获取地点与天气」后，发布页不仅隐藏查询按钮，选用带坐标的历史地点也
+  // 只回填地点与坐标，不再静默发起实时天气网络请求。
+  testWidgets(
+    'selecting a geolocated place from history skips weather fetch when autoLocation is off',
+    (tester) async {
+      await tester.runAsync(
+        () => database.createDiary(
+          title: 'Located entry',
+          contentDocJson: '[{"insert":"hello\\n"}]',
+          contentText: 'hello',
+          metadataJson:
+              '{"context":{"location":"北京市 · 朝阳区","locationPrecision":"district","geo":{"latitude":39.98,"longitude":116.48,"addressComponent":{"city":"北京市","district":"朝阳区"}}}}',
+        ),
+      );
+      await saveDiaryCreatePrefs(
+        settings,
+        DiaryCreatePrefs.defaults.copyWith(autoLocation: false),
+      );
+
+      await openPublisher(tester);
+      final panel = PublishPanelDriver(tester);
+      await panel.expand();
+      await settle(tester);
+
+      // 定位与天气按钮均已隐藏，但历史地点条带仍可点选。
+      expect(find.byTooltip(panel.l10n.autoT0169), findsNothing);
+      expect(find.byTooltip(panel.l10n.autoT0171), findsNothing);
+      expect(find.byType(PublishPlaceHistoryStrip), findsOneWidget);
+
+      await tester.ensureVisible(find.text('朝阳区'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('朝阳区'));
+      await settle(tester);
+
+      // 地点与坐标照常回填，但不得静默请求天气。
+      expect(panel.locationText, '北京市 · 朝阳区');
+      expect(panel.draft.value.locationLatitude, closeTo(39.98, 0.001));
+      expect(panel.draft.value.locationLongitude, closeTo(116.48, 0.001));
+      expect(weather.requests, isEmpty);
+      expect(panel.weatherText, isEmpty);
+      await unmount(tester);
+    },
+  );
+
+  // 开启「自动获取地点与天气」时，选用带坐标的历史地点照常静默补天气。
+  testWidgets(
+    'selecting a geolocated place from history fetches weather when autoLocation is on',
+    (tester) async {
+      await tester.runAsync(
+        () => database.createDiary(
+          title: 'Located entry',
+          contentDocJson: '[{"insert":"hello\\n"}]',
+          contentText: 'hello',
+          metadataJson:
+              '{"context":{"location":"北京市 · 朝阳区","locationPrecision":"district","geo":{"latitude":39.98,"longitude":116.48,"addressComponent":{"city":"北京市","district":"朝阳区"}}}}',
+        ),
+      );
+
+      await openPublisher(tester);
+      final panel = PublishPanelDriver(tester);
+      await panel.expand();
+      await settle(tester);
+
+      await tester.ensureVisible(find.text('朝阳区'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('朝阳区'));
+      await settle(tester);
+
+      expect(panel.locationText, '北京市 · 朝阳区');
+      expect(weather.requests, [(39.98, 116.48)]);
+      expect(panel.weatherText, 'Sunny 24℃');
+      await unmount(tester);
+    },
+  );
 }

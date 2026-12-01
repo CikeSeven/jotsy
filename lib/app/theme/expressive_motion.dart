@@ -75,6 +75,24 @@ abstract final class ExpressiveMotion {
   static const focusResetArm = Duration(milliseconds: 3000);
   static const focusAmbiencePreview = Duration(milliseconds: 5000);
 
+  /// 首次启动欢迎页动效时长 token（集中定义，避免 UI 层散写毫秒数）：
+  /// - [onboardingSplashTimeline]：开场品牌图形拼接 + 标题浮现的完整编排时长；
+  /// - [onboardingSplashAutoAdvance]：开场动画结束后自动切到欢迎页前的停顿；
+  /// - [onboardingBrandTransfer]：品牌图形从开场居中滑缩至欢迎页左上角；
+  /// - [onboardingStepTransition]：协议页与个性化步骤之间的水平切换；
+  /// - [onboardingBlobEntrance]：协议盾牌与完成页太阳徽章的弹出时长；
+  /// - [onboardingShake]：未勾选协议直接点继续时同意行的轻摇反馈；
+  /// - [onboardingConfetti]：完成页彩纸迸发与落定；
+  /// - [onboardingStaggerStep]：欢迎页亮点与完成页内容的错峰间隔。
+  static const onboardingSplashTimeline = Duration(milliseconds: 2800);
+  static const onboardingSplashAutoAdvance = Duration(milliseconds: 600);
+  static const onboardingBrandTransfer = Duration(milliseconds: 680);
+  static const onboardingStepTransition = Duration(milliseconds: 420);
+  static const onboardingBlobEntrance = Duration(milliseconds: 700);
+  static const onboardingShake = Duration(milliseconds: 440);
+  static const onboardingConfetti = Duration(milliseconds: 1200);
+  static const onboardingStaggerStep = Duration(milliseconds: 65);
+
   /// 弹出菜单（移植自 NexioSchedule 的 ListPopup / LiquidGlassDropdownMenu），
   /// 与原实现逐值一致；面板的长大与二级菜单的展开是弹簧，见
   /// `ExpressiveMenuMotion`。

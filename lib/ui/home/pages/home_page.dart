@@ -44,9 +44,13 @@ import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
 import 'package:node_diary/ui/home/widgets/keep_alive_page.dart';
 import 'package:node_diary/ui/lan_sync/controllers/lan_sync_auto_sync_notices.dart';
+import 'package:node_diary/ui/lan_sync/pages/lan_sync_page.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
+import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
 import 'package:node_diary/ui/settings/controllers/app_update_auto_check.dart';
 import 'package:node_diary/ui/settings/controllers/cloud_backup_auto_scheduler.dart';
+import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
+import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
 import 'package:node_diary/core/services/app_platform.dart';
@@ -102,10 +106,14 @@ class HomePage extends ConsumerStatefulWidget {
     super.key,
     this.startupNotice,
     required this.homeHintVisibleListenable,
+    this.initialPostOnboardingAction = OnboardingPostAction.none,
   });
 
   final String? startupNotice;
   final ValueListenable<bool> homeHintVisibleListenable;
+
+  /// 首次引导完成进入首页后要紧接着执行的一次性动作（写第一篇日记或恢复入口）。
+  final OnboardingPostAction initialPostOnboardingAction;
 
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
@@ -349,6 +357,46 @@ class _HomePageState extends ConsumerState<HomePage> {
       (_, HomeWidgetLaunch? launch) => _openFromHomeWidget(launch),
       fireImmediately: true,
     );
+    if (widget.initialPostOnboardingAction != OnboardingPostAction.none) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_runPostOnboardingAction(widget.initialPostOnboardingAction));
+      });
+    }
+  }
+
+  Future<void> _runPostOnboardingAction(OnboardingPostAction action) async {
+    switch (action) {
+      case OnboardingPostAction.none:
+        return;
+      case OnboardingPostAction.writeFirstDiary:
+        await runDiaryCreateEntryFlow(context, ref);
+      case OnboardingPostAction.restoreBackupFile:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const DataManagementPage(
+              initialAction: DataManagementInitialAction.importBackup,
+            ),
+          ),
+        );
+      case OnboardingPostAction.restoreCloud:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const CloudBackupPage()),
+        );
+      case OnboardingPostAction.restoreLanSync:
+        if (!AppPlatform.supportsLanSync) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const LanSyncPage()),
+        );
+      case OnboardingPostAction.restoreOtherApp:
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const DataManagementPage(
+              initialAction: DataManagementInitialAction.importFromApp,
+            ),
+          ),
+        );
+    }
   }
 
   void _openFromHomeWidget(HomeWidgetLaunch? launch) {

@@ -19517,4 +19517,556 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiMemoryAddEntityAction => '添加';
+
+  @override
+  String get settingsAutoLocation => '自动获取地点与天气';
+
+  @override
+  String get settingsAutoLocationSubtitle => '写日记时记下所在地与天气，也可以手动填写';
+
+  @override
+  String get onboardingSplashSubtitle => '一本安静的私人日记';
+
+  @override
+  String get onboardingSkipSplash => '跳过开场动画';
+
+  @override
+  String get onboardingWelcomeEyebrow => '欢迎使用 JOTSY';
+
+  @override
+  String get onboardingWelcomeTitle => '打开就能写，\n只留给自己。';
+
+  @override
+  String get onboardingWelcomeSubtitle =>
+      'Jotsy 是一本安静的私人日记。写字、贴图、录音、记心情，一切只保存在你的设备上。';
+
+  @override
+  String get onboardingHighlightWriteTitle => '随手写，自由排版';
+
+  @override
+  String get onboardingHighlightWriteDesc => '标题、清单、表格、图片与录音，放进同一页';
+
+  @override
+  String get onboardingHighlightMoodTitle => '心情与日历';
+
+  @override
+  String get onboardingHighlightMoodDesc => '每天一种心情色，在月历里看见自己的起伏';
+
+  @override
+  String get onboardingHighlightPrivateTitle => '只属于你';
+
+  @override
+  String get onboardingHighlightPrivateDesc => '没有账号和服务器，可局域网同步、网盘备份';
+
+  @override
+  String get onboardingGetStarted => '开始使用';
+
+  @override
+  String get onboardingRestoreEntry => '已有日记？从备份恢复';
+
+  @override
+  String get onboardingRestoreSheetTitle => '恢复已有的日记';
+
+  @override
+  String get onboardingRestoreSheetSubtitle => '先选来源，同意协议后开始恢复。恢复会带回原来的设置。';
+
+  @override
+  String get onboardingRestoreFileTitle => '从备份文件恢复';
+
+  @override
+  String get onboardingRestoreFileDesc => '选择导出过的 Jotsy 备份，支持加密备份';
+
+  @override
+  String get onboardingRestoreCloudTitle => '从网盘恢复';
+
+  @override
+  String get onboardingRestoreCloudDesc => 'WebDAV、S3，或你授权的网盘';
+
+  @override
+  String get onboardingRestoreLanTitle => '从另一台设备迁移';
+
+  @override
+  String get onboardingRestoreLanDesc => '同一局域网内配对，直接同步过来';
+
+  @override
+  String get onboardingRestoreOtherTitle => '导入其他应用的日记';
+
+  @override
+  String get onboardingRestoreOtherDesc => '其他日记应用的导出文件，或厂商云端笔记';
+
+  @override
+  String get onboardingRestoreOtherDescDesktop => '其他日记应用的导出文件';
+
+  @override
+  String get onboardingRestoreIntentBanner => '同意后继续恢复数据';
+
+  @override
+  String get onboardingTermsTitle => '在开始之前';
+
+  @override
+  String get onboardingTermsSubtitle => '花一分钟，看看 Jotsy 怎样对待你的数据。';
+
+  @override
+  String get onboardingPromiseLocalTitle => '内容只存在你的设备上';
+
+  @override
+  String get onboardingPromiseLocalDesc =>
+      '日记、图片、录音和设置都保存在本机。Jotsy 没有账号，也没有开发者运营的服务器。';
+
+  @override
+  String get onboardingPromiseNetworkTitle => '联网只为你用到的功能';
+
+  @override
+  String get onboardingPromiseNetworkDesc =>
+      '地点天气、网盘备份、检查更新与 AI 助手，每次只发送完成功能所需的内容。';
+
+  @override
+  String get onboardingPromisePermTitle => '权限用到时才申请';
+
+  @override
+  String get onboardingPromisePermDesc => '麦克风、位置、相册与通知，只在你第一次用到相关功能时询问。';
+
+  @override
+  String get onboardingOpenSourceNote => 'Jotsy 开源，不含广告与第三方统计 SDK。';
+
+  @override
+  String get onboardingAgreePrefix => '我已阅读并同意';
+
+  @override
+  String get onboardingTermsLink => '《用户协议》';
+
+  @override
+  String get onboardingAgreeAnd => '和';
+
+  @override
+  String get onboardingPrivacyLink => '《隐私政策》';
+
+  @override
+  String get onboardingAgreeTip => '请先勾选同意';
+
+  @override
+  String get onboardingAcceptContinue => '同意并继续';
+
+  @override
+  String get onboardingDecline => '不同意';
+
+  @override
+  String get onboardingDeclineDialogTitle => '确定不同意吗？';
+
+  @override
+  String get onboardingDeclineDialogBody =>
+      'Jotsy 需要你同意《用户协议》和《隐私政策》才能继续使用。若不同意，应用将会退出，你可以随时回来重新查看。';
+
+  @override
+  String get onboardingDeclineStay => '再想想';
+
+  @override
+  String get onboardingDeclineExit => '退出应用';
+
+  @override
+  String get onboardingSheetGotIt => '我知道了';
+
+  @override
+  String get onboardingPrivacySheetTitle => '隐私政策';
+
+  @override
+  String get onboardingPrivacySheetMeta => '生效日期 2026-11-29';
+
+  @override
+  String get onboardingTermsSheetTitle => '用户协议';
+
+  @override
+  String get onboardingTermsSheetMeta => '生效日期 2026-11-30';
+
+  @override
+  String get onboardingPrivacySec1Title => '概述';
+
+  @override
+  String get onboardingPrivacySec1Body =>
+      'Jotsy 是一款开源的本地日记应用，没有账号体系，也没有开发者运营的服务器；开发者不会收集、接收或存储你的任何日记内容或个人信息。';
+
+  @override
+  String get onboardingPrivacySec2Title => '你的数据保存在哪里';
+
+  @override
+  String get onboardingPrivacySec2Body =>
+      '日记、标签、纪念日、图片、视频、录音和附件都保存在设备上应用的私有目录中。卸载应用或清除应用数据会删除这些内容；你可以随时导出完整备份（可加密）。';
+
+  @override
+  String get onboardingPrivacySec3Title => '何时会联网';
+
+  @override
+  String get onboardingPrivacySec3Body =>
+      '只在这些场景联网，且每次只发送完成该功能所必需的内容：自动获取地点与天气、网盘备份与恢复、检查与下载更新、从厂商或 WPS 云端导入笔记、AI 助手（默认关闭）、局域网同步（不经过任何服务器）。';
+
+  @override
+  String get onboardingPrivacySec4Title => '权限';
+
+  @override
+  String get onboardingPrivacySec4Body =>
+      '麦克风仅在录音时使用；位置仅在开启自动获取地点与天气时使用；照片与文件仅在你选择插入或导入时访问；通知仅用于你设置的待办提醒与专注计时。';
+
+  @override
+  String get onboardingPrivacySec5Title => '第三方服务';
+
+  @override
+  String get onboardingPrivacySec5Body =>
+      '联网功能涉及的服务按各自的隐私政策处理请求。Jotsy 不包含广告或第三方统计 SDK。';
+
+  @override
+  String get onboardingPrivacyFooter => '完整版本见 Jotsy 官网的隐私政策页面。';
+
+  @override
+  String get onboardingTermsIntro =>
+      '欢迎使用 Jotsy。使用本应用前，请仔细阅读以下条款；继续使用即表示你理解并同意本协议，如不同意可退出并卸载本应用。';
+
+  @override
+  String get onboardingTermsSec1Title => '1. 服务说明';
+
+  @override
+  String get onboardingTermsSec1Body1 =>
+      'Jotsy 是一款免费、开源的本地日记应用（支持 Android、Windows 与 Linux），无广告、无需注册账号，也没有开发者运营的服务器。应用提供富文本与多媒体日记写作、日记本、模板、时间胶囊、日历与纪念日、待办与专注计时、思维导图、本地备份导出，以及可选的网盘备份、局域网同步与自配 AI 助手等功能。';
+
+  @override
+  String get onboardingTermsSec1Body2 =>
+      'Jotsy 免费提供使用；任何自愿打赏仅用于支持开发与维护，不构成付费服务合同，也不会解锁额外功能。';
+
+  @override
+  String get onboardingTermsSec2Title => '2. 你的内容与数据责任';
+
+  @override
+  String get onboardingTermsSec2Body1 =>
+      '你在 Jotsy 中创作、导入和保存的全部日记、图片、视频、录音、附件与设置均归你所有，开发者不会主张任何权利，也不会收集或访问你的内容。请你遵守适用法律法规，自行对你记录、导出和分享的内容负责。';
+
+  @override
+  String get onboardingTermsSec2Body2 =>
+      '所有数据默认仅保存在你的设备本机。卸载应用、清除应用数据、设备损坏或遗失均可能导致数据永久丢失；加密备份密码或应用密码一旦遗忘，开发者也无法为你找回。建议定期导出备份，或使用网盘备份、局域网同步，并妥善保管密码。';
+
+  @override
+  String get onboardingTermsSec3Title => '3. 联网功能与第三方服务';
+
+  @override
+  String get onboardingTermsSec3Body1 =>
+      '当你主动使用自动获取地点与天气（高德地图、和风天气）、网盘备份与恢复（WebDAV / S3 及你授权的网盘）、检查与下载更新（GitHub Releases 及镜像）、从手机厂商或 WPS 云端导入笔记，或自行配置 AI 助手时，请求会由你的设备直接发往对应服务，不经过 Jotsy 开发者。';
+
+  @override
+  String get onboardingTermsSec3Body2 =>
+      '上述第三方服务的可用性、费用、接口规范与隐私政策均由对应服务商自行决定；请你妥善保管 API 密钥与授权凭据，并遵守对应服务条款。AI 助手由你自行接入模型服务，其生成内容仅供参考，请自行判断与核实。';
+
+  @override
+  String get onboardingTermsSec4Title => '4. 开源许可';
+
+  @override
+  String get onboardingTermsSec4Body =>
+      'Jotsy 源代码基于 GNU 通用公共许可证第 3 版（GPL-3.0）开源，仓库地址为 github.com/CikeSeven/jotsy。你可以在遵守 GPL-3.0 的前提下自由使用、查看、修改与分发源代码；如本协议内容与 GPL-3.0 授予你的权利存在冲突，以 GPL-3.0 为准。应用内使用的第三方开源组件与字体各自适用其开源许可。';
+
+  @override
+  String get onboardingTermsSec5Title => '5. 免责声明';
+
+  @override
+  String get onboardingTermsSec5Body1 =>
+      '本软件按“现状”（AS IS）提供。在适用法律允许的最大范围内，开发者不对本软件的适销性、特定用途适用性、持续可用性或完全无缺陷作出任何明示或默示担保。';
+
+  @override
+  String get onboardingTermsSec5Body2 =>
+      '因设备故障、系统升级、误删或卸载、密码遗忘、第三方服务中断或策略调整，以及在不安全网络环境下使用局域网同步所造成的数据丢失、信息泄露或任何间接损失，开发者不承担赔偿责任。';
+
+  @override
+  String get onboardingTermsSec6Title => '6. 协议变更与联系方式';
+
+  @override
+  String get onboardingTermsSec6Body =>
+      '随着功能调整，我们可能会更新本协议，并在应用内或项目仓库公布最新版本及生效日期；历史版本可在 GitHub 仓库提交记录中查看。如有疑问或建议，请通过 GitHub Issues（github.com/CikeSeven/jotsy/issues）联系我们。';
+
+  @override
+  String get onboardingSkipSetup => '跳过';
+
+  @override
+  String get onboardingNextStep => '下一步';
+
+  @override
+  String get onboardingFinishSetup => '完成';
+
+  @override
+  String onboardingStepLabel(int step, String name) {
+    return '第 $step 步 · $name';
+  }
+
+  @override
+  String get onboardingProgressLabel => '个性化进度';
+
+  @override
+  String get onboardingStepLookName => '外观';
+
+  @override
+  String get onboardingLookTitle => '挑一个顺眼的样子';
+
+  @override
+  String get onboardingLookSubtitle => '主题色和深浅模式会立刻生效，之后也能在设置里改。';
+
+  @override
+  String get onboardingPreviewCard1Date => '11月29日 · 周六';
+
+  @override
+  String get onboardingPreviewCard1Title => '雨后的傍晚散步';
+
+  @override
+  String get onboardingPreviewCard1Body => '空气里有青草的味道，路灯一盏盏亮起来。';
+
+  @override
+  String get onboardingPreviewCard2Date => '11月26日 · 周三';
+
+  @override
+  String get onboardingPreviewCard2Title => '写给一年后的自己';
+
+  @override
+  String get onboardingPreviewCard2Body => '希望那时的你，依然记得今天的心情。';
+
+  @override
+  String get onboardingPreviewCard3Date => '11月22日 · 周六';
+
+  @override
+  String get onboardingPreviewCard3Title => '海边栈道';
+
+  @override
+  String get onboardingPreviewDateHeader => '11月30日 周日';
+
+  @override
+  String get onboardingPreviewTagPlan => '计划';
+
+  @override
+  String get onboardingThemeModeLabel => '主题模式';
+
+  @override
+  String get onboardingThemeColorLabel => '主题色';
+
+  @override
+  String get onboardingFontSizeLabel => '界面字号';
+
+  @override
+  String get onboardingFontSizeSmall => '小';
+
+  @override
+  String get onboardingFontSizeNormal => '标准';
+
+  @override
+  String get onboardingFontSizeLarge => '大';
+
+  @override
+  String get onboardingStepHomeName => '首页';
+
+  @override
+  String get onboardingHomeTitle => '让首页更像你';
+
+  @override
+  String get onboardingHomeSubtitle => '选一种日记卡片和列表布局，打开就是你喜欢的样子。';
+
+  @override
+  String get onboardingCardStyleMoreHint =>
+      '画廊、手账、心情色、玻璃等更多样式在 设置 › 外观 › 日记卡片样式。';
+
+  @override
+  String get onboardingLayoutLabel => '列表布局';
+
+  @override
+  String get onboardingLayoutSingle => '单列';
+
+  @override
+  String get onboardingLayoutWaterfall => '双列瀑布流';
+
+  @override
+  String get onboardingNavStyleLabel => '导航栏样式';
+
+  @override
+  String get onboardingStepFeaturesName => '功能';
+
+  @override
+  String get onboardingFeaturesTitle => '按需开启功能';
+
+  @override
+  String get onboardingFeaturesSubtitle =>
+      '关掉的功能只是隐藏入口，数据都会保留。之后可在 设置 › 功能管理 里改。';
+
+  @override
+  String get onboardingPresetRecommended => '推荐';
+
+  @override
+  String get onboardingPresetMinimal => '精简';
+
+  @override
+  String get onboardingPresetAll => '全部开启';
+
+  @override
+  String onboardingFeaturesEnabledCount(int count) {
+    return '开启了 $count 项功能';
+  }
+
+  @override
+  String onboardingFeaturesCustomNote(int count) {
+    return '已自定义 · 开启了 $count 项功能';
+  }
+
+  @override
+  String get onboardingAiMemoryDesc => '跨对话记住偏好、人物与近况，只用于你配置的服务';
+
+  @override
+  String get onboardingAiTitle => '连接你的 AI 服务';
+
+  @override
+  String get onboardingAiSubtitle =>
+      'Jotsy 不内置模型，AI 助手用你自己的接口和密钥。现在不方便，也可以稍后添加。';
+
+  @override
+  String get onboardingAiPresetNote => '预设只填好接口地址；模型在连接后从服务商读取。';
+
+  @override
+  String get onboardingAiLocalSub => '本机运行 · 无需密钥';
+
+  @override
+  String get onboardingAiCustomSub => '自己填写接口地址';
+
+  @override
+  String get onboardingAiChangeProvider => '更换';
+
+  @override
+  String get onboardingAiKeyHint => '粘贴你的 API 密钥';
+
+  @override
+  String get onboardingAiKeyOptionalHint => '本地服务可不填';
+
+  @override
+  String get onboardingAiKeyLocalNote => '密钥只存在这台设备，不进备份、不参与同步';
+
+  @override
+  String get onboardingAiShowKey => '显示密钥';
+
+  @override
+  String get onboardingAiHideKey => '隐藏密钥';
+
+  @override
+  String get onboardingAiTestAction => '测试连接';
+
+  @override
+  String get onboardingAiRetestAction => '重新测试';
+
+  @override
+  String get onboardingAiTesting => '正在连接…';
+
+  @override
+  String get onboardingAiTestAndContinue => '测试并继续';
+
+  @override
+  String get onboardingAiSaveAndContinue => '保存并继续';
+
+  @override
+  String get onboardingAiAddLater => '稍后添加';
+
+  @override
+  String get onboardingAiSelectFirstToast => '先选一个服务商，或者选「稍后添加」';
+
+  @override
+  String get onboardingAiLaterToast => 'AI 助手保持开启，随时可在 设置 › AI 助手 添加服务商';
+
+  @override
+  String get onboardingAiConnectOkTitle => '连接成功';
+
+  @override
+  String onboardingAiConnectOkBody(int count) {
+    return '已读取 $count 个模型，之后可在 设置 › AI 助手 里挑选和分配模型。';
+  }
+
+  @override
+  String get onboardingAiConnectOkEmptyBody =>
+      '已连通服务，但未返回模型列表，可稍后在 设置 › AI 助手 手动添加模型。';
+
+  @override
+  String get onboardingAiConnectFailTitle => '连接失败';
+
+  @override
+  String get onboardingAiUrlInvalid => '请填写以 http:// 或 https:// 开头的地址';
+
+  @override
+  String get onboardingAiKeyRequired => '请先填写 API 密钥';
+
+  @override
+  String get onboardingStepSecurityName => '安全与联网';
+
+  @override
+  String get onboardingSecurityTitle => '最后，护好你的日记';
+
+  @override
+  String get onboardingSecuritySubtitle => '这些都可以稍后在设置里调整。';
+
+  @override
+  String get onboardingSecurityLockGroup => '应用锁';
+
+  @override
+  String get onboardingSecurityLockDesc => '打开 Jotsy 时验证指纹、面容或密码';
+
+  @override
+  String get onboardingSecurityLockMethodLabel => '验证方式';
+
+  @override
+  String get onboardingSecurityLockDelayLabel => '离开应用后上锁';
+
+  @override
+  String get onboardingSecurityNetworkGroup => '联网';
+
+  @override
+  String get onboardingSecurityAutoUpdateDesc => '打开应用时检查新版本，只读取版本信息';
+
+  @override
+  String get onboardingSecurityReminderGroup => '提醒';
+
+  @override
+  String get onboardingSecurityNotifTitle => '通知权限';
+
+  @override
+  String get onboardingSecurityNotifDesc => '你开启了待办，提醒需要通知权限';
+
+  @override
+  String get onboardingSecurityNotifAllow => '允许';
+
+  @override
+  String get onboardingSecurityNotifDone => '已请求';
+
+  @override
+  String get onboardingDoneTitle => '准备好了。\n写下第一篇吧。';
+
+  @override
+  String get onboardingDoneSubtitle => '这些设置随时可以在「设置」里修改。';
+
+  @override
+  String get onboardingDoneWriteFirst => '写第一篇日记';
+
+  @override
+  String get onboardingDoneGoHome => '先去首页看看';
+
+  @override
+  String get onboardingDoneRestoreTitle => '欢迎回来。\n把日记接回来吧。';
+
+  @override
+  String get onboardingDoneRestoreSubtitle => '恢复会带回原来的日记和设置，个性化步骤已为你跳过。';
+
+  @override
+  String get onboardingDoneStartRestore => '开始恢复';
+
+  @override
+  String onboardingSummaryFeatures(int count) {
+    return '开启 $count 项';
+  }
+
+  @override
+  String onboardingSummaryLockOn(String method) {
+    return '已开启 · $method';
+  }
+
+  @override
+  String get onboardingSummaryLockOff => '未开启';
+
+  @override
+  String get onboardingSummaryMemoryOn => '记忆已开';
+
+  @override
+  String get onboardingColorMonochrome => '黑白';
 }

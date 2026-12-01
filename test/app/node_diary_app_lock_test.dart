@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/app_lock/widgets/app_lock_surface.dart';
 import 'package:node_diary/ui/app_lock/widgets/passcode_dots.dart';
@@ -22,7 +23,11 @@ Future<void> _pumpApp(
   required FakeBiometricAuth auth,
   required Map<String, Object> prefs,
 }) async {
-  SharedPreferences.setMockInitialValues(prefs);
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
+    ...prefs,
+  });
   final database = AppDatabase.forTesting(NativeDatabase.memory());
   addTearDown(database.close);
   final settings = await SettingsService.create();

@@ -24689,5 +24689,726 @@
   "@aiMemoryLogOpRestore": {"description": "Log operation label for restoring a memory"},
   "@aiMemoryLogOpMerge": {"description": "Log operation label for merging entities"},
   "@aiMemoryLogOpPurge": {"description": "Log operation label for purging a memory permanently"},
-  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"}
+  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"},
+  "settingsAutoLocation": "Автоопределение места и погоды",
+  "@settingsAutoLocation": {
+    "description": "Toggle title for automatic location and weather lookup while writing diaries"
+  },
+  "settingsAutoLocationSubtitle": "Записывать место и погоду при создании записи (можно ввести вручную)",
+  "@settingsAutoLocationSubtitle": {
+    "description": "Toggle subtitle for automatic location and weather lookup"
+  },
+  "onboardingSplashSubtitle": "Тихий личный дневник",
+  "@onboardingSplashSubtitle": {
+    "description": "Subtitle displayed under Jotsy title during the onboarding splash intro"
+  },
+  "onboardingSkipSplash": "Пропустить заставку",
+  "@onboardingSkipSplash": {
+    "description": "Semantic label for tapping to skip the onboarding splash animation"
+  },
+  "onboardingWelcomeEyebrow": "ДОБРО ПОЖАЛОВАТЬ В JOTSY",
+  "@onboardingWelcomeEyebrow": {
+    "description": "Small eyebrow heading above the main onboarding welcome title"
+  },
+  "onboardingWelcomeTitle": "Откройте и пишите —\nтолько для себя.",
+  "@onboardingWelcomeTitle": {
+    "description": "Main two-line headline on the onboarding welcome screen"
+  },
+  "onboardingWelcomeSubtitle": "Jotsy — тихий личный дневник. Текст, фото, аудио и настроение хранятся только на вашем устройстве.",
+  "@onboardingWelcomeSubtitle": {
+    "description": "Introductory paragraph below the welcome headline"
+  },
+  "onboardingHighlightWriteTitle": "Пишите свободно",
+  "@onboardingHighlightWriteTitle": {
+    "description": "First welcome highlight title about rich-text writing"
+  },
+  "onboardingHighlightWriteDesc": "Заголовки, списки, таблицы, фото и аудио на одной странице",
+  "@onboardingHighlightWriteDesc": {
+    "description": "First welcome highlight description"
+  },
+  "onboardingHighlightMoodTitle": "Настроение и календарь",
+  "@onboardingHighlightMoodTitle": {
+    "description": "Second welcome highlight title about moods and calendar"
+  },
+  "onboardingHighlightMoodDesc": "Цвет настроения на каждый день — ритм жизни в календаре",
+  "@onboardingHighlightMoodDesc": {
+    "description": "Second welcome highlight description"
+  },
+  "onboardingHighlightPrivateTitle": "Только ваше",
+  "@onboardingHighlightPrivateTitle": {
+    "description": "Third welcome highlight title about local privacy"
+  },
+  "onboardingHighlightPrivateDesc": "Без аккаунтов и серверов — синхронизация по локальной сети и облачные копии",
+  "@onboardingHighlightPrivateDesc": {
+    "description": "Third welcome highlight description"
+  },
+  "onboardingGetStarted": "Начать",
+  "@onboardingGetStarted": {
+    "description": "Primary button on welcome screen to start onboarding"
+  },
+  "onboardingRestoreEntry": "Уже есть записи? Восстановить из резервной копии",
+  "@onboardingRestoreEntry": {
+    "description": "Secondary text button on welcome screen to open restore options"
+  },
+  "onboardingRestoreSheetTitle": "Восстановить записи",
+  "@onboardingRestoreSheetTitle": {
+    "description": "Bottom sheet title for choosing a diary restore source during onboarding"
+  },
+  "onboardingRestoreSheetSubtitle": "Сначала выберите источник — восстановление начнётся после согласия с условиями и вернёт ваши настройки.",
+  "@onboardingRestoreSheetSubtitle": {
+    "description": "Bottom sheet subtitle explaining the restore onboarding path"
+  },
+  "onboardingRestoreFileTitle": "Из файла резервной копии",
+  "@onboardingRestoreFileTitle": {
+    "description": "Restore source option: local Jotsy ZIP backup"
+  },
+  "onboardingRestoreFileDesc": "Выберите архив Jotsy, включая зашифрованные копии",
+  "@onboardingRestoreFileDesc": {
+    "description": "Description for restoring from a local backup file"
+  },
+  "onboardingRestoreCloudTitle": "Из облачного хранилища",
+  "@onboardingRestoreCloudTitle": {
+    "description": "Restore source option: cloud backup"
+  },
+  "onboardingRestoreCloudDesc": "WebDAV, S3 или подключённое облачное хранилище",
+  "@onboardingRestoreCloudDesc": {
+    "description": "Description for restoring from cloud backup"
+  },
+  "onboardingRestoreLanTitle": "Перенести с другого устройства",
+  "@onboardingRestoreLanTitle": {
+    "description": "Restore source option: LAN sync migration"
+  },
+  "onboardingRestoreLanDesc": "Сопряжение в одной локальной сети и прямая синхронизация",
+  "@onboardingRestoreLanDesc": {
+    "description": "Description for migrating over LAN sync"
+  },
+  "onboardingRestoreOtherTitle": "Импорт из других приложений",
+  "@onboardingRestoreOtherTitle": {
+    "description": "Restore source option: import from other journal apps"
+  },
+  "onboardingRestoreOtherDesc": "Файлы экспорта других приложений или облачные заметки",
+  "@onboardingRestoreOtherDesc": {
+    "description": "Mobile description for importing from other diary apps and vendor clouds"
+  },
+  "onboardingRestoreOtherDescDesktop": "Файлы экспорта других приложений для заметок",
+  "@onboardingRestoreOtherDescDesktop": {
+    "description": "Desktop description for importing from other diary apps without cloud login"
+  },
+  "onboardingRestoreIntentBanner": "Продолжим восстановление после согласия",
+  "@onboardingRestoreIntentBanner": {
+    "description": "Banner badge on terms screen when user entered via restore flow"
+  },
+  "onboardingTermsTitle": "Прежде чем начать",
+  "@onboardingTermsTitle": {
+    "description": "Headline on the terms and privacy agreement screen"
+  },
+  "onboardingTermsSubtitle": "Уделите минуту тому, как Jotsy обращается с вашими данными.",
+  "@onboardingTermsSubtitle": {
+    "description": "Subtitle on the terms and privacy screen"
+  },
+  "onboardingPromiseLocalTitle": "Всё хранится на вашем устройстве",
+  "@onboardingPromiseLocalTitle": {
+    "description": "First privacy promise title on terms screen"
+  },
+  "onboardingPromiseLocalDesc": "Записи, фото, аудио и настройки остаются локально. У Jotsy нет аккаунтов и серверов разработчика.",
+  "@onboardingPromiseLocalDesc": {
+    "description": "First privacy promise description"
+  },
+  "onboardingPromiseNetworkTitle": "Сеть — только для выбранных функций",
+  "@onboardingPromiseNetworkTitle": {
+    "description": "Second privacy promise title"
+  },
+  "onboardingPromiseNetworkDesc": "Геолокация и погода, облачные копии, проверка обновлений и ИИ отправляют лишь необходимые данные.",
+  "@onboardingPromiseNetworkDesc": {
+    "description": "Second privacy promise description"
+  },
+  "onboardingPromisePermTitle": "Разрешения запрашиваются по мере надобности",
+  "@onboardingPromisePermTitle": {
+    "description": "Third privacy promise title"
+  },
+  "onboardingPromisePermDesc": "Микрофон, геолокация, фото и уведомления запрашиваются лишь при первом использовании.",
+  "@onboardingPromisePermDesc": {
+    "description": "Third privacy promise description"
+  },
+  "onboardingOpenSourceNote": "Jotsy — приложение с открытым исходным кодом, без рекламы и сторонней аналитики.",
+  "@onboardingOpenSourceNote": {
+    "description": "Footer note below the privacy promise card"
+  },
+  "onboardingAgreePrefix": "Я прочитал(а) и принимаю",
+  "@onboardingAgreePrefix": {
+    "description": "Checkbox prefix text before Terms and Privacy links"
+  },
+  "onboardingTermsLink": "Пользовательское соглашение",
+  "@onboardingTermsLink": {
+    "description": "Clickable link text for User Agreement"
+  },
+  "onboardingAgreeAnd": "и",
+  "@onboardingAgreeAnd": {
+    "description": "Conjunction between Terms of Use and Privacy Policy links"
+  },
+  "onboardingPrivacyLink": "Политику конфиденциальности",
+  "@onboardingPrivacyLink": {
+    "description": "Clickable link text for Privacy Policy"
+  },
+  "onboardingAgreeTip": "Сначала отметьте согласие",
+  "@onboardingAgreeTip": {
+    "description": "Tooltip shown when user taps Agree and continue without checking the box"
+  },
+  "onboardingAcceptContinue": "Принять и продолжить",
+  "@onboardingAcceptContinue": {
+    "description": "Primary button on terms screen"
+  },
+  "onboardingDecline": "Не согласен",
+  "@onboardingDecline": {
+    "description": "Secondary text button to decline terms"
+  },
+  "onboardingDeclineDialogTitle": "Точно отказаться?",
+  "@onboardingDeclineDialogTitle": {
+    "description": "Confirmation dialog title when user declines terms"
+  },
+  "onboardingDeclineDialogBody": "Для работы Jotsy нужно принять Пользовательское соглашение и Политику конфиденциальности. При отказе приложение закроется, но вы сможете вернуться в любое время.",
+  "@onboardingDeclineDialogBody": {
+    "description": "Confirmation dialog body explaining that declining exits the app"
+  },
+  "onboardingDeclineStay": "Подумать ещё",
+  "@onboardingDeclineStay": {
+    "description": "Cancel button in decline confirmation dialog"
+  },
+  "onboardingDeclineExit": "Выйти",
+  "@onboardingDeclineExit": {
+    "description": "Destructive confirm button in decline confirmation dialog"
+  },
+  "onboardingSheetGotIt": "Понятно",
+  "@onboardingSheetGotIt": {
+    "description": "Dismiss button at the bottom of legal document sheets"
+  },
+  "onboardingPrivacySheetTitle": "Политика конфиденциальности",
+  "@onboardingPrivacySheetTitle": {
+    "description": "Header title of the Privacy Policy bottom sheet"
+  },
+  "onboardingPrivacySheetMeta": "Вступает в силу 2026-11-29",
+  "@onboardingPrivacySheetMeta": {
+    "description": "Effective date subtitle in the Privacy Policy sheet"
+  },
+  "onboardingTermsSheetTitle": "Пользовательское соглашение",
+  "@onboardingTermsSheetTitle": {
+    "description": "Header title of the Terms of Use bottom sheet"
+  },
+  "onboardingTermsSheetMeta": "Вступает в силу 2026-11-30",
+  "@onboardingTermsSheetMeta": {
+    "description": "Effective date subtitle in the Terms of Use sheet"
+  },
+  "onboardingPrivacySec1Title": "Обзор",
+  "@onboardingPrivacySec1Title": {
+    "description": "Privacy Policy sheet section 1 title"
+  },
+  "onboardingPrivacySec1Body": "Jotsy — локальный дневник с открытым исходным кодом. У приложения нет аккаунтов и серверов разработчика; разработчик не собирает, не получает и не хранит ваши записи или личные данные.",
+  "@onboardingPrivacySec1Body": {
+    "description": "Privacy Policy sheet section 1 body"
+  },
+  "onboardingPrivacySec2Title": "Где хранятся ваши данные",
+  "@onboardingPrivacySec2Title": {
+    "description": "Privacy Policy sheet section 2 title"
+  },
+  "onboardingPrivacySec2Body": "Записи, теги, памятные даты, фото, видео, аудио и вложения хранятся в закрытом каталоге приложения на вашем устройстве. Удаление приложения или очистка данных удалит их; в любой момент можно экспортировать полную резервную копию (в том числе зашифрованную).",
+  "@onboardingPrivacySec2Body": {
+    "description": "Privacy Policy sheet section 2 body"
+  },
+  "onboardingPrivacySec3Title": "Когда Jotsy выходит в сеть",
+  "@onboardingPrivacySec3Title": {
+    "description": "Privacy Policy sheet section 3 title"
+  },
+  "onboardingPrivacySec3Body": "Сеть используется только в нужных сценариях с передачей минимально необходимых данных: автоопределение места и погоды, облачные копии, проверка обновлений, импорт облачных заметок, ИИ-помощник (выключен по умолчанию) и локальная синхронизация без серверов.",
+  "@onboardingPrivacySec3Body": {
+    "description": "Privacy Policy sheet section 3 body"
+  },
+  "onboardingPrivacySec4Title": "Разрешения",
+  "@onboardingPrivacySec4Title": {
+    "description": "Privacy Policy sheet section 4 title"
+  },
+  "onboardingPrivacySec4Body": "Микрофон нужен только при записи аудио; геолокация — при определении места и погоды; фото и файлы — только для выбранных вами элементов; уведомления — для напоминаний о задачах и таймера фокуса.",
+  "@onboardingPrivacySec4Body": {
+    "description": "Privacy Policy sheet section 4 body"
+  },
+  "onboardingPrivacySec5Title": "Сторонние сервисы",
+  "@onboardingPrivacySec5Title": {
+    "description": "Privacy Policy sheet section 5 title"
+  },
+  "onboardingPrivacySec5Body": "Сервисы, участвующие в сетевых функциях, обрабатывают запросы по своим политикам конфиденциальности. Jotsy не содержит рекламы и сторонних SDK аналитики.",
+  "@onboardingPrivacySec5Body": {
+    "description": "Privacy Policy sheet section 5 body"
+  },
+  "onboardingPrivacyFooter": "Полная версия доступна на странице политики конфиденциальности официального сайта Jotsy.",
+  "@onboardingPrivacyFooter": {
+    "description": "Footer line at the end of the Privacy Policy sheet"
+  },
+  "onboardingTermsIntro": "Добро пожаловать в Jotsy. Внимательно прочтите эти условия перед использованием. Продолжая работу, вы подтверждаете согласие с ними; при несогласии закройте и удалите приложение.",
+  "@onboardingTermsIntro": {
+    "description": "Opening paragraph of the Terms of Use sheet"
+  },
+  "onboardingTermsSec1Title": "1. О сервисе",
+  "@onboardingTermsSec1Title": {
+    "description": "Terms of Use section 1 heading"
+  },
+  "onboardingTermsSec1Body1": "Jotsy — бесплатный локальный дневник с открытым исходным кодом (для Android, Windows и Linux), без рекламы, регистрации и серверов разработчика. Приложение поддерживает форматированные и мультимедийные записи, дневники, шаблоны, капсулы времени, календарь и памятные даты, задачи и таймер фокуса, интеллект-карты, локальные копии и экспорт, а также необязательное облачное резервирование, локальную синхронизацию и ИИ-помощника с вашим ключом.",
+  "@onboardingTermsSec1Body1": {
+    "description": "Terms of Use section 1 paragraph 1"
+  },
+  "onboardingTermsSec1Body2": "Jotsy предоставляется бесплатно. Добровольные пожертвования идут только на поддержку разработки, не являются договором оказания платных услуг и не открывают дополнительных функций.",
+  "@onboardingTermsSec1Body2": {
+    "description": "Terms of Use section 1 paragraph 2"
+  },
+  "onboardingTermsSec2Title": "2. Ваш контент и ответственность за данные",
+  "@onboardingTermsSec2Title": {
+    "description": "Terms of Use section 2 heading"
+  },
+  "onboardingTermsSec2Body1": "Все записи, фото, видео, аудио, вложения и настройки, созданные или сохранённые в Jotsy, принадлежат исключительно вам. Разработчик не претендует на них и не имеет к ним доступа. Соблюдайте применимое законодательство и самостоятельно отвечайте за создаваемый, экспортируемый и публикуемый контент.",
+  "@onboardingTermsSec2Body1": {
+    "description": "Terms of Use section 2 paragraph 1"
+  },
+  "onboardingTermsSec2Body2": "По умолчанию данные хранятся только локально. Удаление приложения, очистка данных, поломка или потеря устройства могут привести к их безвозвратной утрате; забытые пароли от зашифрованных копий или приложения разработчик восстановить не сможет. Регулярно делайте резервные копии и берегите пароли.",
+  "@onboardingTermsSec2Body2": {
+    "description": "Terms of Use section 2 paragraph 2"
+  },
+  "onboardingTermsSec3Title": "3. Сетевые функции и сторонние сервисы",
+  "@onboardingTermsSec3Title": {
+    "description": "Terms of Use section 3 heading"
+  },
+  "onboardingTermsSec3Body1": "При использовании автоопределения места и погоды (Amap, QWeather), облачных копий (WebDAV / S3 и диски), проверки обновлений (GitHub Releases и зеркала), импорта облачных заметок или собственного ИИ-сервиса запросы идут напрямую с вашего устройства без участия разработчика Jotsy.",
+  "@onboardingTermsSec3Body1": {
+    "description": "Terms of Use section 3 paragraph 1"
+  },
+  "onboardingTermsSec3Body2": "Доступность, тарифы, правила API и политики конфиденциальности сторонних сервисов определяются их поставщиками. Храните свои API-ключи и учётные данные в безопасности и соблюдайте условия провайдеров. Ответы ИИ-помощника носят справочный характер и требуют вашей проверки.",
+  "@onboardingTermsSec3Body2": {
+    "description": "Terms of Use section 3 paragraph 2"
+  },
+  "onboardingTermsSec4Title": "4. Открытая лицензия",
+  "@onboardingTermsSec4Title": {
+    "description": "Terms of Use section 4 heading"
+  },
+  "onboardingTermsSec4Body": "Исходный код Jotsy распространяется по лицензии GNU General Public License v3.0 (GPL-3.0) на github.com/CikeSeven/jotsy. Вы можете свободно использовать, изучать, изменять и распространять код в рамках GPL-3.0; при любом противоречии с настоящими условиями приоритет имеет GPL-3.0. Сторонние библиотеки и встроенные шрифты подчиняются собственным лицензиям.",
+  "@onboardingTermsSec4Body": {
+    "description": "Terms of Use section 4 body"
+  },
+  "onboardingTermsSec5Title": "5. Отказ от ответственности",
+  "@onboardingTermsSec5Title": {
+    "description": "Terms of Use section 5 heading"
+  },
+  "onboardingTermsSec5Body1": "Программное обеспечение предоставляется «КАК ЕСТЬ» (AS IS). В максимальной степени, допускаемой законом, разработчик отказывается от любых прямых или подразумеваемых гарантий, включая товарную пригодность, соответствие конкретным целям, бесперебойность работы и отсутствие ошибок.",
+  "@onboardingTermsSec5Body1": {
+    "description": "Terms of Use section 5 paragraph 1"
+  },
+  "onboardingTermsSec5Body2": "Разработчик не несёт ответственности за потерю данных, утечку информации или косвенные убытки вследствие сбоя устройства, обновления ОС, случайного удаления, забытых паролей, перебоев сторонних сервисов или использования локальной синхронизации в небезопасных сетях.",
+  "@onboardingTermsSec5Body2": {
+    "description": "Terms of Use section 5 paragraph 2"
+  },
+  "onboardingTermsSec6Title": "6. Изменения и контакты",
+  "@onboardingTermsSec6Title": {
+    "description": "Terms of Use section 6 heading"
+  },
+  "onboardingTermsSec6Body": "По мере развития функций условия могут обновляться; актуальная версия с датой вступления в силу публикуется в приложении или репозитории, а история правок доступна в коммитах на GitHub. По вопросам и предложениям обращайтесь в GitHub Issues (github.com/CikeSeven/jotsy/issues).",
+  "@onboardingTermsSec6Body": {
+    "description": "Terms of Use section 6 body"
+  },
+  "onboardingSkipSetup": "Пропустить",
+  "@onboardingSkipSetup": {
+    "description": "Top bar action to skip personalization steps"
+  },
+  "onboardingNextStep": "Далее",
+  "@onboardingNextStep": {
+    "description": "Primary button label to move to the next onboarding step"
+  },
+  "onboardingFinishSetup": "Готово",
+  "@onboardingFinishSetup": {
+    "description": "Primary button label on the final onboarding setup step"
+  },
+  "onboardingStepLabel": "Шаг {step} · {name}",
+  "@onboardingStepLabel": {
+    "description": "Eyebrow step indicator for onboarding setup steps",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingProgressLabel": "Прогресс настройки",
+  "@onboardingProgressLabel": {
+    "description": "Accessibility label for onboarding step progress indicator"
+  },
+  "onboardingStepLookName": "Внешний вид",
+  "@onboardingStepLookName": {
+    "description": "Short step name for onboarding appearance step"
+  },
+  "onboardingLookTitle": "Выберите оформление",
+  "@onboardingLookTitle": {
+    "description": "Headline on onboarding appearance step"
+  },
+  "onboardingLookSubtitle": "Цвет и светлая/тёмная тема применяются сразу, их всегда можно изменить в настройках.",
+  "@onboardingLookSubtitle": {
+    "description": "Subtitle on onboarding appearance step"
+  },
+  "onboardingPreviewCard1Date": "29 нояб. · сб",
+  "@onboardingPreviewCard1Date": {
+    "description": "Sample date on first preview card in onboarding appearance step"
+  },
+  "onboardingPreviewCard1Title": "Вечерняя прогулка после дождя",
+  "@onboardingPreviewCard1Title": {
+    "description": "Sample title on first preview card"
+  },
+  "onboardingPreviewCard1Body": "В воздухе пахнет травой, и фонари загораются один за другим.",
+  "@onboardingPreviewCard1Body": {
+    "description": "Sample body on first preview card"
+  },
+  "onboardingPreviewCard2Date": "26 нояб. · ср",
+  "@onboardingPreviewCard2Date": {
+    "description": "Sample date on second preview card"
+  },
+  "onboardingPreviewCard2Title": "Письмо себе через год",
+  "@onboardingPreviewCard2Title": {
+    "description": "Sample title on second preview card"
+  },
+  "onboardingPreviewCard2Body": "Надеюсь, ты всё ещё помнишь сегодняшнее настроение.",
+  "@onboardingPreviewCard2Body": {
+    "description": "Sample body on second preview card"
+  },
+  "onboardingPreviewCard3Date": "22 нояб. · сб",
+  "@onboardingPreviewCard3Date": {
+    "description": "Sample date on third preview card in waterfall layout"
+  },
+  "onboardingPreviewCard3Title": "Набережная у моря",
+  "@onboardingPreviewCard3Title": {
+    "description": "Sample title on third preview card"
+  },
+  "onboardingPreviewDateHeader": "30 нояб., вс",
+  "@onboardingPreviewDateHeader": {
+    "description": "Sample header date in onboarding home preview"
+  },
+  "onboardingPreviewTagPlan": "План",
+  "@onboardingPreviewTagPlan": {
+    "description": "Sample secondary tag label in onboarding preview card"
+  },
+  "onboardingThemeModeLabel": "Режим темы",
+  "@onboardingThemeModeLabel": {
+    "description": "Section label for light/dark/system theme selector"
+  },
+  "onboardingThemeColorLabel": "Цвет темы",
+  "@onboardingThemeColorLabel": {
+    "description": "Section label for theme seed color swatches"
+  },
+  "onboardingFontSizeLabel": "Размер шрифта",
+  "@onboardingFontSizeLabel": {
+    "description": "Section label for interface font scale selector"
+  },
+  "onboardingFontSizeSmall": "Мелкий",
+  "@onboardingFontSizeSmall": {
+    "description": "Small interface font size option"
+  },
+  "onboardingFontSizeNormal": "Обычный",
+  "@onboardingFontSizeNormal": {
+    "description": "Standard interface font size option"
+  },
+  "onboardingFontSizeLarge": "Крупный",
+  "@onboardingFontSizeLarge": {
+    "description": "Large interface font size option"
+  },
+  "onboardingStepHomeName": "Главная",
+  "@onboardingStepHomeName": {
+    "description": "Short step name for onboarding home layout step"
+  },
+  "onboardingHomeTitle": "Настройте главный экран",
+  "@onboardingHomeTitle": {
+    "description": "Headline on onboarding home layout step"
+  },
+  "onboardingHomeSubtitle": "Выберите стиль карточек и вид списка, чтобы экран сразу радовал глаз.",
+  "@onboardingHomeSubtitle": {
+    "description": "Subtitle on onboarding home layout step"
+  },
+  "onboardingCardStyleMoreHint": "Другие стили (галерея, дневник, настроение, стекло) — в Настройки › Внешний вид › Стиль карточек.",
+  "@onboardingCardStyleMoreHint": {
+    "description": "Hint noting additional card styles available in Settings"
+  },
+  "onboardingLayoutLabel": "Вид списка",
+  "@onboardingLayoutLabel": {
+    "description": "Section label for diary list layout picker"
+  },
+  "onboardingLayoutSingle": "В один столбец",
+  "@onboardingLayoutSingle": {
+    "description": "Single-column list layout option"
+  },
+  "onboardingLayoutWaterfall": "Плитка в 2 столбца",
+  "@onboardingLayoutWaterfall": {
+    "description": "Two-column waterfall/masonry layout option"
+  },
+  "onboardingNavStyleLabel": "Стиль панели навигации",
+  "@onboardingNavStyleLabel": {
+    "description": "Section label for floating navigation bar style picker"
+  },
+  "onboardingStepFeaturesName": "Функции",
+  "@onboardingStepFeaturesName": {
+    "description": "Short step name for onboarding features step"
+  },
+  "onboardingFeaturesTitle": "Включите нужное",
+  "@onboardingFeaturesTitle": {
+    "description": "Headline on onboarding features step"
+  },
+  "onboardingFeaturesSubtitle": "Отключение лишь скрывает вход, данные сохраняются. Изменить можно в Настройки › Функции.",
+  "@onboardingFeaturesSubtitle": {
+    "description": "Subtitle on onboarding features step"
+  },
+  "onboardingPresetRecommended": "Рекомендуемые",
+  "@onboardingPresetRecommended": {
+    "description": "Recommended feature preset button"
+  },
+  "onboardingPresetMinimal": "Минимум",
+  "@onboardingPresetMinimal": {
+    "description": "Minimal feature preset button"
+  },
+  "onboardingPresetAll": "Все",
+  "@onboardingPresetAll": {
+    "description": "Enable-all feature preset button"
+  },
+  "onboardingFeaturesEnabledCount": "{count, plural, one{Включена {count} функция} few{Включены {count} функции} many{Включено {count} функций} other{Включено {count} функций}}",
+  "@onboardingFeaturesEnabledCount": {
+    "description": "Summary showing how many optional features are currently enabled",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingFeaturesCustomNote": "{count, plural, one{Свой выбор · включена {count} функция} few{Свой выбор · включены {count} функции} many{Свой выбор · включено {count} функций} other{Свой выбор · включено {count} функций}}",
+  "@onboardingFeaturesCustomNote": {
+    "description": "Summary showing customized feature selection count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiMemoryDesc": "Запоминает предпочтения, людей и события между чатами — только для вашего сервиса",
+  "@onboardingAiMemoryDesc": {
+    "description": "Subtitle for the nested AI memory switch in onboarding features step"
+  },
+  "onboardingAiTitle": "Подключите ваш ИИ-сервис",
+  "@onboardingAiTitle": {
+    "description": "Headline on onboarding AI provider setup step"
+  },
+  "onboardingAiSubtitle": "В Jotsy нет встроенной модели — используются ваш API и ключ. Их можно добавить и позже.",
+  "@onboardingAiSubtitle": {
+    "description": "Subtitle on onboarding AI provider setup step"
+  },
+  "onboardingAiPresetNote": "Шаблон заполняет лишь адрес API; список моделей загружается после подключения.",
+  "@onboardingAiPresetNote": {
+    "description": "Footnote below the AI provider preset list"
+  },
+  "onboardingAiLocalSub": "Локально · ключ не нужен",
+  "@onboardingAiLocalSub": {
+    "description": "Subtitle for local AI provider presets like Ollama and LM Studio"
+  },
+  "onboardingAiCustomSub": "Введите свой адрес API",
+  "@onboardingAiCustomSub": {
+    "description": "Subtitle for custom AI provider presets"
+  },
+  "onboardingAiChangeProvider": "Сменить",
+  "@onboardingAiChangeProvider": {
+    "description": "Text button to return to the AI provider picker"
+  },
+  "onboardingAiKeyHint": "Вставьте API-ключ",
+  "@onboardingAiKeyHint": {
+    "description": "Placeholder text for required AI API key field"
+  },
+  "onboardingAiKeyOptionalHint": "Необязательно для локального сервиса",
+  "@onboardingAiKeyOptionalHint": {
+    "description": "Placeholder text for optional local AI API key field"
+  },
+  "onboardingAiKeyLocalNote": "Ключ хранится только на этом устройстве и не попадает в копии и синхронизацию",
+  "@onboardingAiKeyLocalNote": {
+    "description": "Privacy note under the AI API key input"
+  },
+  "onboardingAiShowKey": "Показать ключ",
+  "@onboardingAiShowKey": {
+    "description": "Tooltip to reveal masked AI API key"
+  },
+  "onboardingAiHideKey": "Скрыть ключ",
+  "@onboardingAiHideKey": {
+    "description": "Tooltip to mask AI API key"
+  },
+  "onboardingAiTestAction": "Проверить подключение",
+  "@onboardingAiTestAction": {
+    "description": "Button label to test the AI provider connection"
+  },
+  "onboardingAiRetestAction": "Проверить снова",
+  "@onboardingAiRetestAction": {
+    "description": "Button label to retest after a successful connection"
+  },
+  "onboardingAiTesting": "Подключение…",
+  "@onboardingAiTesting": {
+    "description": "Button label while testing AI provider connection"
+  },
+  "onboardingAiTestAndContinue": "Проверить и далее",
+  "@onboardingAiTestAndContinue": {
+    "description": "Primary button label on AI config view before testing"
+  },
+  "onboardingAiSaveAndContinue": "Сохранить и далее",
+  "@onboardingAiSaveAndContinue": {
+    "description": "Primary button label on AI config view after successful test"
+  },
+  "onboardingAiAddLater": "Добавить позже",
+  "@onboardingAiAddLater": {
+    "description": "Secondary button to skip AI provider configuration for now"
+  },
+  "onboardingAiSelectFirstToast": "Сначала выберите провайдера или нажмите «Добавить позже»",
+  "@onboardingAiSelectFirstToast": {
+    "description": "Snackbar shown when tapping Next on AI step without selecting a provider"
+  },
+  "onboardingAiLaterToast": "ИИ-помощник останется включённым — провайдера можно добавить в Настройки › ИИ-помощник",
+  "@onboardingAiLaterToast": {
+    "description": "Snackbar shown when user chooses to add an AI provider later"
+  },
+  "onboardingAiConnectOkTitle": "Подключено",
+  "@onboardingAiConnectOkTitle": {
+    "description": "Title of the success status card after AI connection succeeds"
+  },
+  "onboardingAiConnectOkBody": "{count, plural, one{Загружена {count} модель. Выбрать и назначить модели можно в Настройки › ИИ-помощник.} few{Загружены {count} модели. Выбрать и назначить модели можно в Настройки › ИИ-помощник.} many{Загружено {count} моделей. Выбрать и назначить модели можно в Настройки › ИИ-помощник.} other{Загружено {count} моделей. Выбрать и назначить модели можно в Настройки › ИИ-помощник.}}",
+  "@onboardingAiConnectOkBody": {
+    "description": "Body of the success status card with fetched model count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiConnectOkEmptyBody": "Подключение успешно, но список моделей пуст. Вы сможете добавить модели вручную в Настройки › ИИ-помощник.",
+  "@onboardingAiConnectOkEmptyBody": {
+    "description": "Body of the success status card when provider returned zero models"
+  },
+  "onboardingAiConnectFailTitle": "Ошибка подключения",
+  "@onboardingAiConnectFailTitle": {
+    "description": "Title of the error status card when AI connection fails"
+  },
+  "onboardingAiUrlInvalid": "Укажите адрес, начинающийся с http:// или https://",
+  "@onboardingAiUrlInvalid": {
+    "description": "Validation error when custom AI endpoint URL is invalid"
+  },
+  "onboardingAiKeyRequired": "Сначала введите API-ключ",
+  "@onboardingAiKeyRequired": {
+    "description": "Validation error when required AI API key is empty"
+  },
+  "onboardingStepSecurityName": "Безопасность и сеть",
+  "@onboardingStepSecurityName": {
+    "description": "Short step name for onboarding security and network step"
+  },
+  "onboardingSecurityTitle": "И напоследок — защита дневника",
+  "@onboardingSecurityTitle": {
+    "description": "Headline on onboarding security and network step"
+  },
+  "onboardingSecuritySubtitle": "Всё это можно изменить позже в настройках.",
+  "@onboardingSecuritySubtitle": {
+    "description": "Subtitle on onboarding security and network step"
+  },
+  "onboardingSecurityLockGroup": "Блокировка приложения",
+  "@onboardingSecurityLockGroup": {
+    "description": "Section label for app lock settings in onboarding"
+  },
+  "onboardingSecurityLockDesc": "Проверка отпечатком, лицом или паролем при открытии Jotsy",
+  "@onboardingSecurityLockDesc": {
+    "description": "Subtitle for app lock toggle in onboarding"
+  },
+  "onboardingSecurityLockMethodLabel": "Способ проверки",
+  "@onboardingSecurityLockMethodLabel": {
+    "description": "Label above verification method selector"
+  },
+  "onboardingSecurityLockDelayLabel": "Блокировка при выходе",
+  "@onboardingSecurityLockDelayLabel": {
+    "description": "Label above lock delay selector"
+  },
+  "onboardingSecurityNetworkGroup": "Сеть",
+  "@onboardingSecurityNetworkGroup": {
+    "description": "Section label for network toggles in onboarding"
+  },
+  "onboardingSecurityAutoUpdateDesc": "Проверяет новые версии при запуске, читая только номер версии",
+  "@onboardingSecurityAutoUpdateDesc": {
+    "description": "Subtitle for automatic update check toggle in onboarding"
+  },
+  "onboardingSecurityReminderGroup": "Напоминания",
+  "@onboardingSecurityReminderGroup": {
+    "description": "Section label for todo notification permission card in onboarding"
+  },
+  "onboardingSecurityNotifTitle": "Разрешение на уведомления",
+  "@onboardingSecurityNotifTitle": {
+    "description": "Title of notification permission row in onboarding"
+  },
+  "onboardingSecurityNotifDesc": "Вы включили задачи — для напоминаний нужны уведомления",
+  "@onboardingSecurityNotifDesc": {
+    "description": "Subtitle explaining why notification permission is helpful"
+  },
+  "onboardingSecurityNotifAllow": "Разрешить",
+  "@onboardingSecurityNotifAllow": {
+    "description": "Button label to request notification permission"
+  },
+  "onboardingSecurityNotifDone": "Запрошено",
+  "@onboardingSecurityNotifDone": {
+    "description": "Badge shown after notification permission has been requested"
+  },
+  "onboardingDoneTitle": "Всё готово.\nНапишите первую запись.",
+  "@onboardingDoneTitle": {
+    "description": "Headline on normal onboarding completion screen"
+  },
+  "onboardingDoneSubtitle": "Любую из этих настроек можно изменить в «Настройках».",
+  "@onboardingDoneSubtitle": {
+    "description": "Subtitle on normal onboarding completion screen"
+  },
+  "onboardingDoneWriteFirst": "Написать первую запись",
+  "@onboardingDoneWriteFirst": {
+    "description": "Primary button on completion screen to jump straight into composing a diary"
+  },
+  "onboardingDoneGoHome": "Сначала посмотреть главную",
+  "@onboardingDoneGoHome": {
+    "description": "Secondary button on completion screen to enter home page"
+  },
+  "onboardingDoneRestoreTitle": "С возвращением.\nВернём ваши записи.",
+  "@onboardingDoneRestoreTitle": {
+    "description": "Headline on restore-path onboarding completion screen"
+  },
+  "onboardingDoneRestoreSubtitle": "Восстановление вернёт прежние записи и настройки, поэтому шаг настройки пропущен.",
+  "@onboardingDoneRestoreSubtitle": {
+    "description": "Subtitle on restore-path onboarding completion screen"
+  },
+  "onboardingDoneStartRestore": "Начать восстановление",
+  "@onboardingDoneStartRestore": {
+    "description": "Primary button on restore completion screen"
+  },
+  "onboardingSummaryFeatures": "Вкл.: {count}",
+  "@onboardingSummaryFeatures": {
+    "description": "Summary row value showing count of enabled features on Done screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingSummaryLockOn": "Вкл. · {method}",
+  "@onboardingSummaryLockOn": {
+    "description": "Summary row value when app lock is enabled",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingSummaryLockOff": "Выкл.",
+  "@onboardingSummaryLockOff": {
+    "description": "Summary row value when app lock is off"
+  },
+  "onboardingSummaryMemoryOn": "Память вкл.",
+  "@onboardingSummaryMemoryOn": {
+    "description": "Suffix appended to AI assistant summary value when AI memory is enabled"
+  },
+  "onboardingColorMonochrome": "Ч/Б",
+  "@onboardingColorMonochrome": {
+    "description": "Short label for monochrome black-and-white theme swatch"
+  }
 }

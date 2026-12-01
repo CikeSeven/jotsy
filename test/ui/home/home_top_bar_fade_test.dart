@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/calendar/pages/calendar_page.dart';
@@ -38,6 +39,8 @@ Future<void> _pumpHome(WidgetTester tester, {String? barStyleRaw}) async {
   tester.view.padding = const FakeViewPadding(top: _statusBar);
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(<String, Object>{
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
     // 列表布局：12 篇单列才够把刊头滚到收起（瀑布流两列只有一半高）。
     'app.settings.diary_layout_mode': 'list',
     'app.settings.home_bar_style': ?barStyleRaw,

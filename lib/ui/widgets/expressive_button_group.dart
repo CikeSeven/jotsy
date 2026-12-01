@@ -20,13 +20,17 @@ class ExpressiveButtonGroup<T> extends StatelessWidget {
     required this.onSelectionChanged,
     this.minSegmentWidth = 104,
     this.dense = false,
+    this.allowEmpty = false,
     this.segmentPadding,
   }) : assert(segments.length > 0),
-       assert(selected.length == 1);
+       assert(allowEmpty ? selected.length <= 1 : selected.length == 1);
 
   final List<ButtonSegment<T>> segments;
   final Set<T> selected;
   final ValueChanged<Set<T>>? onSelectionChanged;
+
+  /// 允许没有任何选项处于选中态（例如预设按钮组在用户手动微调后进入“自定义”态）。
+  final bool allowEmpty;
 
   /// 每段横排所需的最小宽度，放不下时改为纵向连接。默认按较长的标签估算；
   /// 标签很短（两三个字）时可调小，避免窄屏下无谓地堆成三行。

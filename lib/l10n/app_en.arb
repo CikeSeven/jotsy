@@ -24122,5 +24122,726 @@
   "aiMemoryLogOpPurge": "Purged",
   "@aiMemoryLogOpPurge": {"description": "Log operation label for purging a memory permanently"},
   "aiMemoryAddEntityAction": "Add",
-  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"}
+  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"},
+  "settingsAutoLocation": "Automatic location & weather",
+  "@settingsAutoLocation": {
+    "description": "Toggle title for automatic location and weather lookup while writing diaries"
+  },
+  "settingsAutoLocationSubtitle": "Record your place and weather while writing, or enter them manually",
+  "@settingsAutoLocationSubtitle": {
+    "description": "Toggle subtitle for automatic location and weather lookup"
+  },
+  "onboardingSplashSubtitle": "A quiet private diary",
+  "@onboardingSplashSubtitle": {
+    "description": "Subtitle displayed under Jotsy title during the onboarding splash intro"
+  },
+  "onboardingSkipSplash": "Skip intro animation",
+  "@onboardingSkipSplash": {
+    "description": "Semantic label for tapping to skip the onboarding splash animation"
+  },
+  "onboardingWelcomeEyebrow": "WELCOME TO JOTSY",
+  "@onboardingWelcomeEyebrow": {
+    "description": "Small eyebrow heading above the main onboarding welcome title"
+  },
+  "onboardingWelcomeTitle": "Open and write,\njust for yourself.",
+  "@onboardingWelcomeTitle": {
+    "description": "Main two-line headline on the onboarding welcome screen"
+  },
+  "onboardingWelcomeSubtitle": "Jotsy is a quiet private diary. Write, add photos, record voice notes, and track moods — everything stays on your device.",
+  "@onboardingWelcomeSubtitle": {
+    "description": "Introductory paragraph below the welcome headline"
+  },
+  "onboardingHighlightWriteTitle": "Write freely",
+  "@onboardingHighlightWriteTitle": {
+    "description": "First welcome highlight title about rich-text writing"
+  },
+  "onboardingHighlightWriteDesc": "Headings, checklists, tables, photos, and recordings on one page",
+  "@onboardingHighlightWriteDesc": {
+    "description": "First welcome highlight description"
+  },
+  "onboardingHighlightMoodTitle": "Moods & calendar",
+  "@onboardingHighlightMoodTitle": {
+    "description": "Second welcome highlight title about moods and calendar"
+  },
+  "onboardingHighlightMoodDesc": "A mood color for each day to see your rhythm across the calendar",
+  "@onboardingHighlightMoodDesc": {
+    "description": "Second welcome highlight description"
+  },
+  "onboardingHighlightPrivateTitle": "Yours alone",
+  "@onboardingHighlightPrivateTitle": {
+    "description": "Third welcome highlight title about local privacy"
+  },
+  "onboardingHighlightPrivateDesc": "No accounts or servers — optional LAN sync and cloud backup",
+  "@onboardingHighlightPrivateDesc": {
+    "description": "Third welcome highlight description"
+  },
+  "onboardingGetStarted": "Get started",
+  "@onboardingGetStarted": {
+    "description": "Primary button on welcome screen to start onboarding"
+  },
+  "onboardingRestoreEntry": "Already have diaries? Restore from backup",
+  "@onboardingRestoreEntry": {
+    "description": "Secondary text button on welcome screen to open restore options"
+  },
+  "onboardingRestoreSheetTitle": "Restore existing diaries",
+  "@onboardingRestoreSheetTitle": {
+    "description": "Bottom sheet title for choosing a diary restore source during onboarding"
+  },
+  "onboardingRestoreSheetSubtitle": "Choose a source first; restoration starts after accepting the terms and brings back your settings.",
+  "@onboardingRestoreSheetSubtitle": {
+    "description": "Bottom sheet subtitle explaining the restore onboarding path"
+  },
+  "onboardingRestoreFileTitle": "Restore from backup file",
+  "@onboardingRestoreFileTitle": {
+    "description": "Restore source option: local Jotsy ZIP backup"
+  },
+  "onboardingRestoreFileDesc": "Choose an exported Jotsy backup, including encrypted archives",
+  "@onboardingRestoreFileDesc": {
+    "description": "Description for restoring from a local backup file"
+  },
+  "onboardingRestoreCloudTitle": "Restore from cloud",
+  "@onboardingRestoreCloudTitle": {
+    "description": "Restore source option: cloud backup"
+  },
+  "onboardingRestoreCloudDesc": "WebDAV, S3, or a cloud drive you authorize",
+  "@onboardingRestoreCloudDesc": {
+    "description": "Description for restoring from cloud backup"
+  },
+  "onboardingRestoreLanTitle": "Migrate from another device",
+  "@onboardingRestoreLanTitle": {
+    "description": "Restore source option: LAN sync migration"
+  },
+  "onboardingRestoreLanDesc": "Pair on the same local network and sync directly",
+  "@onboardingRestoreLanDesc": {
+    "description": "Description for migrating over LAN sync"
+  },
+  "onboardingRestoreOtherTitle": "Import from other apps",
+  "@onboardingRestoreOtherTitle": {
+    "description": "Restore source option: import from other journal apps"
+  },
+  "onboardingRestoreOtherDesc": "Export files from other journal apps, or vendor cloud notes",
+  "@onboardingRestoreOtherDesc": {
+    "description": "Mobile description for importing from other diary apps and vendor clouds"
+  },
+  "onboardingRestoreOtherDescDesktop": "Export files from other journal apps",
+  "@onboardingRestoreOtherDescDesktop": {
+    "description": "Desktop description for importing from other diary apps without cloud login"
+  },
+  "onboardingRestoreIntentBanner": "Accept to continue restoring",
+  "@onboardingRestoreIntentBanner": {
+    "description": "Banner badge on terms screen when user entered via restore flow"
+  },
+  "onboardingTermsTitle": "Before you begin",
+  "@onboardingTermsTitle": {
+    "description": "Headline on the terms and privacy agreement screen"
+  },
+  "onboardingTermsSubtitle": "Take a minute to see how Jotsy treats your data.",
+  "@onboardingTermsSubtitle": {
+    "description": "Subtitle on the terms and privacy screen"
+  },
+  "onboardingPromiseLocalTitle": "Your content stays on your device",
+  "@onboardingPromiseLocalTitle": {
+    "description": "First privacy promise title on terms screen"
+  },
+  "onboardingPromiseLocalDesc": "Entries, photos, recordings, and settings stay local. Jotsy has no accounts and no developer-operated servers.",
+  "@onboardingPromiseLocalDesc": {
+    "description": "First privacy promise description"
+  },
+  "onboardingPromiseNetworkTitle": "Network is only for features you use",
+  "@onboardingPromiseNetworkTitle": {
+    "description": "Second privacy promise title"
+  },
+  "onboardingPromiseNetworkDesc": "Location & weather, cloud backup, update checks, and AI assistant send only what that feature needs.",
+  "@onboardingPromiseNetworkDesc": {
+    "description": "Second privacy promise description"
+  },
+  "onboardingPromisePermTitle": "Permissions asked only when needed",
+  "@onboardingPromisePermTitle": {
+    "description": "Third privacy promise title"
+  },
+  "onboardingPromisePermDesc": "Microphone, location, photos, and notifications are requested only the first time you use them.",
+  "@onboardingPromisePermDesc": {
+    "description": "Third privacy promise description"
+  },
+  "onboardingOpenSourceNote": "Jotsy is open source, with no ads or third-party analytics SDKs.",
+  "@onboardingOpenSourceNote": {
+    "description": "Footer note below the privacy promise card"
+  },
+  "onboardingAgreePrefix": "I have read and agree to the",
+  "@onboardingAgreePrefix": {
+    "description": "Checkbox prefix text before Terms and Privacy links"
+  },
+  "onboardingTermsLink": "Terms of Use",
+  "@onboardingTermsLink": {
+    "description": "Clickable link text for User Agreement"
+  },
+  "onboardingAgreeAnd": "and",
+  "@onboardingAgreeAnd": {
+    "description": "Conjunction between Terms of Use and Privacy Policy links"
+  },
+  "onboardingPrivacyLink": "Privacy Policy",
+  "@onboardingPrivacyLink": {
+    "description": "Clickable link text for Privacy Policy"
+  },
+  "onboardingAgreeTip": "Please check to agree first",
+  "@onboardingAgreeTip": {
+    "description": "Tooltip shown when user taps Agree and continue without checking the box"
+  },
+  "onboardingAcceptContinue": "Agree and continue",
+  "@onboardingAcceptContinue": {
+    "description": "Primary button on terms screen"
+  },
+  "onboardingDecline": "Decline",
+  "@onboardingDecline": {
+    "description": "Secondary text button to decline terms"
+  },
+  "onboardingDeclineDialogTitle": "Decline terms?",
+  "@onboardingDeclineDialogTitle": {
+    "description": "Confirmation dialog title when user declines terms"
+  },
+  "onboardingDeclineDialogBody": "Jotsy requires your agreement to the Terms of Use and Privacy Policy to continue. If you decline, the app will close and you can review them again anytime.",
+  "@onboardingDeclineDialogBody": {
+    "description": "Confirmation dialog body explaining that declining exits the app"
+  },
+  "onboardingDeclineStay": "Reconsider",
+  "@onboardingDeclineStay": {
+    "description": "Cancel button in decline confirmation dialog"
+  },
+  "onboardingDeclineExit": "Exit app",
+  "@onboardingDeclineExit": {
+    "description": "Destructive confirm button in decline confirmation dialog"
+  },
+  "onboardingSheetGotIt": "Got it",
+  "@onboardingSheetGotIt": {
+    "description": "Dismiss button at the bottom of legal document sheets"
+  },
+  "onboardingPrivacySheetTitle": "Privacy Policy",
+  "@onboardingPrivacySheetTitle": {
+    "description": "Header title of the Privacy Policy bottom sheet"
+  },
+  "onboardingPrivacySheetMeta": "Effective 2026-11-29",
+  "@onboardingPrivacySheetMeta": {
+    "description": "Effective date subtitle in the Privacy Policy sheet"
+  },
+  "onboardingTermsSheetTitle": "Terms of Use",
+  "@onboardingTermsSheetTitle": {
+    "description": "Header title of the Terms of Use bottom sheet"
+  },
+  "onboardingTermsSheetMeta": "Effective 2026-11-30",
+  "@onboardingTermsSheetMeta": {
+    "description": "Effective date subtitle in the Terms of Use sheet"
+  },
+  "onboardingPrivacySec1Title": "Overview",
+  "@onboardingPrivacySec1Title": {
+    "description": "Privacy Policy sheet section 1 title"
+  },
+  "onboardingPrivacySec1Body": "Jotsy is an open-source, local-first diary app with no account system and no developer-operated servers. The developer does not collect, receive, or store any of your diary content or personal information.",
+  "@onboardingPrivacySec1Body": {
+    "description": "Privacy Policy sheet section 1 body"
+  },
+  "onboardingPrivacySec2Title": "Where your data lives",
+  "@onboardingPrivacySec2Title": {
+    "description": "Privacy Policy sheet section 2 title"
+  },
+  "onboardingPrivacySec2Body": "Entries, tags, anniversaries, photos, videos, recordings, and attachments are stored in the app's private directory on your device. Uninstalling the app or clearing app data deletes them; you can export a full (optionally encrypted) backup anytime.",
+  "@onboardingPrivacySec2Body": {
+    "description": "Privacy Policy sheet section 2 body"
+  },
+  "onboardingPrivacySec3Title": "When Jotsy goes online",
+  "@onboardingPrivacySec3Title": {
+    "description": "Privacy Policy sheet section 3 title"
+  },
+  "onboardingPrivacySec3Body": "Jotsy connects only when needed and sends only what each feature requires: automatic location & weather, cloud backup & restore, update checks, importing notes from vendor or WPS clouds, AI assistant (off by default), and LAN sync (direct between paired devices, no server).",
+  "@onboardingPrivacySec3Body": {
+    "description": "Privacy Policy sheet section 3 body"
+  },
+  "onboardingPrivacySec4Title": "Permissions",
+  "@onboardingPrivacySec4Title": {
+    "description": "Privacy Policy sheet section 4 title"
+  },
+  "onboardingPrivacySec4Body": "Microphone is used only while recording; location only when automatic location & weather is used; photos and files only for items you pick to insert or import; notifications only for your to-do reminders and focus timer.",
+  "@onboardingPrivacySec4Body": {
+    "description": "Privacy Policy sheet section 4 body"
+  },
+  "onboardingPrivacySec5Title": "Third-party services",
+  "@onboardingPrivacySec5Title": {
+    "description": "Privacy Policy sheet section 5 title"
+  },
+  "onboardingPrivacySec5Body": "Services involved in online features handle requests under their own privacy policies. Jotsy contains no advertising or third-party analytics SDKs.",
+  "@onboardingPrivacySec5Body": {
+    "description": "Privacy Policy sheet section 5 body"
+  },
+  "onboardingPrivacyFooter": "Read the full Privacy Policy on the official Jotsy website.",
+  "@onboardingPrivacyFooter": {
+    "description": "Footer line at the end of the Privacy Policy sheet"
+  },
+  "onboardingTermsIntro": "Welcome to Jotsy. Please read these terms carefully before using the app. Continuing to use Jotsy means you understand and agree to these terms; if you do not agree, you may exit and uninstall the app.",
+  "@onboardingTermsIntro": {
+    "description": "Opening paragraph of the Terms of Use sheet"
+  },
+  "onboardingTermsSec1Title": "1. About the Service",
+  "@onboardingTermsSec1Title": {
+    "description": "Terms of Use section 1 heading"
+  },
+  "onboardingTermsSec1Body1": "Jotsy is a free, open-source, local-first diary app (for Android, Windows, and Linux) with no ads, no accounts, and no developer-operated servers. It offers rich-text and multimedia journaling, notebooks, templates, time capsules, calendar and anniversaries, to-dos and focus timer, mind maps, local backups and exports, plus optional cloud backup, LAN sync, and bring-your-own-key AI assistant.",
+  "@onboardingTermsSec1Body1": {
+    "description": "Terms of Use section 1 paragraph 1"
+  },
+  "onboardingTermsSec1Body2": "Jotsy is free to use. Any voluntary tip or donation supports development and maintenance only, does not form a paid service contract, and does not unlock additional features.",
+  "@onboardingTermsSec1Body2": {
+    "description": "Terms of Use section 1 paragraph 2"
+  },
+  "onboardingTermsSec2Title": "2. Your Content & Data Responsibility",
+  "@onboardingTermsSec2Title": {
+    "description": "Terms of Use section 2 heading"
+  },
+  "onboardingTermsSec2Body1": "All entries, photos, videos, recordings, attachments, and settings you create, import, or store in Jotsy belong solely to you. The developer claims no rights over your content and does not collect or access it. Please follow applicable laws and take responsibility for what you record, export, and share.",
+  "@onboardingTermsSec2Body1": {
+    "description": "Terms of Use section 2 paragraph 1"
+  },
+  "onboardingTermsSec2Body2": "All data is stored locally on your device by default. Uninstalling the app, clearing app data, or losing or damaging your device may permanently erase your data. Forgotten backup encryption passwords or app passcodes cannot be recovered by the developer. Please export backups regularly or enable cloud backup / LAN sync, and keep passwords safe.",
+  "@onboardingTermsSec2Body2": {
+    "description": "Terms of Use section 2 paragraph 2"
+  },
+  "onboardingTermsSec3Title": "3. Online Features & Third-Party Services",
+  "@onboardingTermsSec3Title": {
+    "description": "Terms of Use section 3 heading"
+  },
+  "onboardingTermsSec3Body1": "When you choose to use automatic location & weather (Amap, QWeather), cloud backup & restore (WebDAV / S3 or authorized drives), update checks (GitHub Releases and mirrors), vendor or WPS cloud note import, or your own AI service, requests go directly from your device to those services without passing through the Jotsy developer.",
+  "@onboardingTermsSec3Body1": {
+    "description": "Terms of Use section 3 paragraph 1"
+  },
+  "onboardingTermsSec3Body2": "Availability, pricing, API terms, and privacy policies of those third-party services are governed by their providers. Please safeguard your API keys and credentials and follow each provider's terms. AI assistant output comes from the model you configure and is for reference only.",
+  "@onboardingTermsSec3Body2": {
+    "description": "Terms of Use section 3 paragraph 2"
+  },
+  "onboardingTermsSec4Title": "4. Open-Source License",
+  "@onboardingTermsSec4Title": {
+    "description": "Terms of Use section 4 heading"
+  },
+  "onboardingTermsSec4Body": "Jotsy's source code is licensed under the GNU General Public License v3.0 (GPL-3.0) at github.com/CikeSeven/jotsy. You may freely use, inspect, modify, and redistribute the source code under GPL-3.0; if anything in these terms conflicts with rights granted by GPL-3.0, GPL-3.0 prevails. Third-party open-source libraries and bundled fonts remain subject to their respective licenses.",
+  "@onboardingTermsSec4Body": {
+    "description": "Terms of Use section 4 body"
+  },
+  "onboardingTermsSec5Title": "5. Disclaimer",
+  "@onboardingTermsSec5Title": {
+    "description": "Terms of Use section 5 heading"
+  },
+  "onboardingTermsSec5Body1": "This software is provided \"AS IS\". To the fullest extent permitted by applicable law, the developer disclaims all express or implied warranties, including merchantability, fitness for a particular purpose, uninterrupted operation, or freedom from defects.",
+  "@onboardingTermsSec5Body1": {
+    "description": "Terms of Use section 5 paragraph 1"
+  },
+  "onboardingTermsSec5Body2": "The developer is not liable for data loss, privacy exposure, or indirect damages caused by device failure, OS updates, accidental deletion or uninstallation, forgotten passwords, third-party service outages or changes, or using LAN sync on untrusted networks.",
+  "@onboardingTermsSec5Body2": {
+    "description": "Terms of Use section 5 paragraph 2"
+  },
+  "onboardingTermsSec6Title": "6. Changes & Contact",
+  "@onboardingTermsSec6Title": {
+    "description": "Terms of Use section 6 heading"
+  },
+  "onboardingTermsSec6Body": "We may update these terms as features evolve and publish the latest version with its effective date in the app or repository; revision history is available in the GitHub commit log. For questions or feedback, please reach out via GitHub Issues (github.com/CikeSeven/jotsy/issues).",
+  "@onboardingTermsSec6Body": {
+    "description": "Terms of Use section 6 body"
+  },
+  "onboardingSkipSetup": "Skip",
+  "@onboardingSkipSetup": {
+    "description": "Top bar action to skip personalization steps"
+  },
+  "onboardingNextStep": "Next",
+  "@onboardingNextStep": {
+    "description": "Primary button label to move to the next onboarding step"
+  },
+  "onboardingFinishSetup": "Finish",
+  "@onboardingFinishSetup": {
+    "description": "Primary button label on the final onboarding setup step"
+  },
+  "onboardingStepLabel": "Step {step} · {name}",
+  "@onboardingStepLabel": {
+    "description": "Eyebrow step indicator for onboarding setup steps",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingProgressLabel": "Setup progress",
+  "@onboardingProgressLabel": {
+    "description": "Accessibility label for onboarding step progress indicator"
+  },
+  "onboardingStepLookName": "Appearance",
+  "@onboardingStepLookName": {
+    "description": "Short step name for onboarding appearance step"
+  },
+  "onboardingLookTitle": "Pick a look you like",
+  "@onboardingLookTitle": {
+    "description": "Headline on onboarding appearance step"
+  },
+  "onboardingLookSubtitle": "Theme color and light/dark mode apply right away, and you can change them anytime in Settings.",
+  "@onboardingLookSubtitle": {
+    "description": "Subtitle on onboarding appearance step"
+  },
+  "onboardingPreviewCard1Date": "Nov 29 · Sat",
+  "@onboardingPreviewCard1Date": {
+    "description": "Sample date on first preview card in onboarding appearance step"
+  },
+  "onboardingPreviewCard1Title": "Evening walk after rain",
+  "@onboardingPreviewCard1Title": {
+    "description": "Sample title on first preview card"
+  },
+  "onboardingPreviewCard1Body": "Fresh grass in the air as streetlamps flicker on one by one.",
+  "@onboardingPreviewCard1Body": {
+    "description": "Sample body on first preview card"
+  },
+  "onboardingPreviewCard2Date": "Nov 26 · Wed",
+  "@onboardingPreviewCard2Date": {
+    "description": "Sample date on second preview card"
+  },
+  "onboardingPreviewCard2Title": "A note to myself in a year",
+  "@onboardingPreviewCard2Title": {
+    "description": "Sample title on second preview card"
+  },
+  "onboardingPreviewCard2Body": "Hope you still remember how today felt.",
+  "@onboardingPreviewCard2Body": {
+    "description": "Sample body on second preview card"
+  },
+  "onboardingPreviewCard3Date": "Nov 22 · Sat",
+  "@onboardingPreviewCard3Date": {
+    "description": "Sample date on third preview card in waterfall layout"
+  },
+  "onboardingPreviewCard3Title": "Seaside boardwalk",
+  "@onboardingPreviewCard3Title": {
+    "description": "Sample title on third preview card"
+  },
+  "onboardingPreviewDateHeader": "Sun, Nov 30",
+  "@onboardingPreviewDateHeader": {
+    "description": "Sample header date in onboarding home preview"
+  },
+  "onboardingPreviewTagPlan": "Plan",
+  "@onboardingPreviewTagPlan": {
+    "description": "Sample secondary tag label in onboarding preview card"
+  },
+  "onboardingThemeModeLabel": "Theme mode",
+  "@onboardingThemeModeLabel": {
+    "description": "Section label for light/dark/system theme selector"
+  },
+  "onboardingThemeColorLabel": "Theme color",
+  "@onboardingThemeColorLabel": {
+    "description": "Section label for theme seed color swatches"
+  },
+  "onboardingFontSizeLabel": "Interface text size",
+  "@onboardingFontSizeLabel": {
+    "description": "Section label for interface font scale selector"
+  },
+  "onboardingFontSizeSmall": "Small",
+  "@onboardingFontSizeSmall": {
+    "description": "Small interface font size option"
+  },
+  "onboardingFontSizeNormal": "Standard",
+  "@onboardingFontSizeNormal": {
+    "description": "Standard interface font size option"
+  },
+  "onboardingFontSizeLarge": "Large",
+  "@onboardingFontSizeLarge": {
+    "description": "Large interface font size option"
+  },
+  "onboardingStepHomeName": "Home",
+  "@onboardingStepHomeName": {
+    "description": "Short step name for onboarding home layout step"
+  },
+  "onboardingHomeTitle": "Make home feel yours",
+  "@onboardingHomeTitle": {
+    "description": "Headline on onboarding home layout step"
+  },
+  "onboardingHomeSubtitle": "Pick a diary card style and list layout so it opens just how you like.",
+  "@onboardingHomeSubtitle": {
+    "description": "Subtitle on onboarding home layout step"
+  },
+  "onboardingCardStyleMoreHint": "More styles like Gallery, Journal, Mood, and Glass are in Settings › Appearance › Diary card style.",
+  "@onboardingCardStyleMoreHint": {
+    "description": "Hint noting additional card styles available in Settings"
+  },
+  "onboardingLayoutLabel": "List layout",
+  "@onboardingLayoutLabel": {
+    "description": "Section label for diary list layout picker"
+  },
+  "onboardingLayoutSingle": "Single column",
+  "@onboardingLayoutSingle": {
+    "description": "Single-column list layout option"
+  },
+  "onboardingLayoutWaterfall": "Two-column masonry",
+  "@onboardingLayoutWaterfall": {
+    "description": "Two-column waterfall/masonry layout option"
+  },
+  "onboardingNavStyleLabel": "Navigation bar style",
+  "@onboardingNavStyleLabel": {
+    "description": "Section label for floating navigation bar style picker"
+  },
+  "onboardingStepFeaturesName": "Features",
+  "@onboardingStepFeaturesName": {
+    "description": "Short step name for onboarding features step"
+  },
+  "onboardingFeaturesTitle": "Turn on what you need",
+  "@onboardingFeaturesTitle": {
+    "description": "Headline on onboarding features step"
+  },
+  "onboardingFeaturesSubtitle": "Turning a feature off only hides its entry; your data stays safe. Change anytime in Settings › Features.",
+  "@onboardingFeaturesSubtitle": {
+    "description": "Subtitle on onboarding features step"
+  },
+  "onboardingPresetRecommended": "Recommended",
+  "@onboardingPresetRecommended": {
+    "description": "Recommended feature preset button"
+  },
+  "onboardingPresetMinimal": "Minimal",
+  "@onboardingPresetMinimal": {
+    "description": "Minimal feature preset button"
+  },
+  "onboardingPresetAll": "All on",
+  "@onboardingPresetAll": {
+    "description": "Enable-all feature preset button"
+  },
+  "onboardingFeaturesEnabledCount": "{count, plural, =1{1 feature enabled} other{{count} features enabled}}",
+  "@onboardingFeaturesEnabledCount": {
+    "description": "Summary showing how many optional features are currently enabled",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingFeaturesCustomNote": "Custom · {count, plural, =1{1 feature enabled} other{{count} features enabled}}",
+  "@onboardingFeaturesCustomNote": {
+    "description": "Summary showing customized feature selection count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiMemoryDesc": "Remembers preferences, people, and updates across chats — sent only to your own service",
+  "@onboardingAiMemoryDesc": {
+    "description": "Subtitle for the nested AI memory switch in onboarding features step"
+  },
+  "onboardingAiTitle": "Connect your AI service",
+  "@onboardingAiTitle": {
+    "description": "Headline on onboarding AI provider setup step"
+  },
+  "onboardingAiSubtitle": "Jotsy has no built-in model — AI uses your own endpoint and key. You can also add one later.",
+  "@onboardingAiSubtitle": {
+    "description": "Subtitle on onboarding AI provider setup step"
+  },
+  "onboardingAiPresetNote": "Presets only prefill the endpoint URL; models are fetched from the provider after connecting.",
+  "@onboardingAiPresetNote": {
+    "description": "Footnote below the AI provider preset list"
+  },
+  "onboardingAiLocalSub": "Local · No key required",
+  "@onboardingAiLocalSub": {
+    "description": "Subtitle for local AI provider presets like Ollama and LM Studio"
+  },
+  "onboardingAiCustomSub": "Enter your own endpoint URL",
+  "@onboardingAiCustomSub": {
+    "description": "Subtitle for custom AI provider presets"
+  },
+  "onboardingAiChangeProvider": "Change",
+  "@onboardingAiChangeProvider": {
+    "description": "Text button to return to the AI provider picker"
+  },
+  "onboardingAiKeyHint": "Paste your API key",
+  "@onboardingAiKeyHint": {
+    "description": "Placeholder text for required AI API key field"
+  },
+  "onboardingAiKeyOptionalHint": "Optional for local services",
+  "@onboardingAiKeyOptionalHint": {
+    "description": "Placeholder text for optional local AI API key field"
+  },
+  "onboardingAiKeyLocalNote": "Keys stay on this device — never backed up or synced",
+  "@onboardingAiKeyLocalNote": {
+    "description": "Privacy note under the AI API key input"
+  },
+  "onboardingAiShowKey": "Show key",
+  "@onboardingAiShowKey": {
+    "description": "Tooltip to reveal masked AI API key"
+  },
+  "onboardingAiHideKey": "Hide key",
+  "@onboardingAiHideKey": {
+    "description": "Tooltip to mask AI API key"
+  },
+  "onboardingAiTestAction": "Test connection",
+  "@onboardingAiTestAction": {
+    "description": "Button label to test the AI provider connection"
+  },
+  "onboardingAiRetestAction": "Test again",
+  "@onboardingAiRetestAction": {
+    "description": "Button label to retest after a successful connection"
+  },
+  "onboardingAiTesting": "Connecting…",
+  "@onboardingAiTesting": {
+    "description": "Button label while testing AI provider connection"
+  },
+  "onboardingAiTestAndContinue": "Test & continue",
+  "@onboardingAiTestAndContinue": {
+    "description": "Primary button label on AI config view before testing"
+  },
+  "onboardingAiSaveAndContinue": "Save & continue",
+  "@onboardingAiSaveAndContinue": {
+    "description": "Primary button label on AI config view after successful test"
+  },
+  "onboardingAiAddLater": "Add later",
+  "@onboardingAiAddLater": {
+    "description": "Secondary button to skip AI provider configuration for now"
+  },
+  "onboardingAiSelectFirstToast": "Pick a provider first, or tap \"Add later\"",
+  "@onboardingAiSelectFirstToast": {
+    "description": "Snackbar shown when tapping Next on AI step without selecting a provider"
+  },
+  "onboardingAiLaterToast": "AI assistant stays on; add a provider anytime in Settings › AI assistant",
+  "@onboardingAiLaterToast": {
+    "description": "Snackbar shown when user chooses to add an AI provider later"
+  },
+  "onboardingAiConnectOkTitle": "Connected",
+  "@onboardingAiConnectOkTitle": {
+    "description": "Title of the success status card after AI connection succeeds"
+  },
+  "onboardingAiConnectOkBody": "{count, plural, =1{Loaded 1 model. You can pick and assign models anytime in Settings › AI assistant.} other{Loaded {count} models. You can pick and assign models anytime in Settings › AI assistant.}}",
+  "@onboardingAiConnectOkBody": {
+    "description": "Body of the success status card with fetched model count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiConnectOkEmptyBody": "Connected, but no models were returned. You can add models manually in Settings › AI assistant.",
+  "@onboardingAiConnectOkEmptyBody": {
+    "description": "Body of the success status card when provider returned zero models"
+  },
+  "onboardingAiConnectFailTitle": "Connection failed",
+  "@onboardingAiConnectFailTitle": {
+    "description": "Title of the error status card when AI connection fails"
+  },
+  "onboardingAiUrlInvalid": "Enter a URL starting with http:// or https://",
+  "@onboardingAiUrlInvalid": {
+    "description": "Validation error when custom AI endpoint URL is invalid"
+  },
+  "onboardingAiKeyRequired": "Please enter your API key first",
+  "@onboardingAiKeyRequired": {
+    "description": "Validation error when required AI API key is empty"
+  },
+  "onboardingStepSecurityName": "Security & network",
+  "@onboardingStepSecurityName": {
+    "description": "Short step name for onboarding security and network step"
+  },
+  "onboardingSecurityTitle": "Finally, protect your diary",
+  "@onboardingSecurityTitle": {
+    "description": "Headline on onboarding security and network step"
+  },
+  "onboardingSecuritySubtitle": "You can adjust any of these later in Settings.",
+  "@onboardingSecuritySubtitle": {
+    "description": "Subtitle on onboarding security and network step"
+  },
+  "onboardingSecurityLockGroup": "App lock",
+  "@onboardingSecurityLockGroup": {
+    "description": "Section label for app lock settings in onboarding"
+  },
+  "onboardingSecurityLockDesc": "Verify with fingerprint, face, or passcode when opening Jotsy",
+  "@onboardingSecurityLockDesc": {
+    "description": "Subtitle for app lock toggle in onboarding"
+  },
+  "onboardingSecurityLockMethodLabel": "Verification method",
+  "@onboardingSecurityLockMethodLabel": {
+    "description": "Label above verification method selector"
+  },
+  "onboardingSecurityLockDelayLabel": "Lock after leaving",
+  "@onboardingSecurityLockDelayLabel": {
+    "description": "Label above lock delay selector"
+  },
+  "onboardingSecurityNetworkGroup": "Network",
+  "@onboardingSecurityNetworkGroup": {
+    "description": "Section label for network toggles in onboarding"
+  },
+  "onboardingSecurityAutoUpdateDesc": "Checks for new versions on launch; reads version info only",
+  "@onboardingSecurityAutoUpdateDesc": {
+    "description": "Subtitle for automatic update check toggle in onboarding"
+  },
+  "onboardingSecurityReminderGroup": "Reminders",
+  "@onboardingSecurityReminderGroup": {
+    "description": "Section label for todo notification permission card in onboarding"
+  },
+  "onboardingSecurityNotifTitle": "Notification permission",
+  "@onboardingSecurityNotifTitle": {
+    "description": "Title of notification permission row in onboarding"
+  },
+  "onboardingSecurityNotifDesc": "You enabled To-dos; reminders need notification permission",
+  "@onboardingSecurityNotifDesc": {
+    "description": "Subtitle explaining why notification permission is helpful"
+  },
+  "onboardingSecurityNotifAllow": "Allow",
+  "@onboardingSecurityNotifAllow": {
+    "description": "Button label to request notification permission"
+  },
+  "onboardingSecurityNotifDone": "Requested",
+  "@onboardingSecurityNotifDone": {
+    "description": "Badge shown after notification permission has been requested"
+  },
+  "onboardingDoneTitle": "All set.\nWrite your first entry.",
+  "@onboardingDoneTitle": {
+    "description": "Headline on normal onboarding completion screen"
+  },
+  "onboardingDoneSubtitle": "You can change any of these anytime in Settings.",
+  "@onboardingDoneSubtitle": {
+    "description": "Subtitle on normal onboarding completion screen"
+  },
+  "onboardingDoneWriteFirst": "Write first diary",
+  "@onboardingDoneWriteFirst": {
+    "description": "Primary button on completion screen to jump straight into composing a diary"
+  },
+  "onboardingDoneGoHome": "Explore home first",
+  "@onboardingDoneGoHome": {
+    "description": "Secondary button on completion screen to enter home page"
+  },
+  "onboardingDoneRestoreTitle": "Welcome back.\nLet's bring your diaries home.",
+  "@onboardingDoneRestoreTitle": {
+    "description": "Headline on restore-path onboarding completion screen"
+  },
+  "onboardingDoneRestoreSubtitle": "Restoring brings back your entries and settings, so setup was skipped.",
+  "@onboardingDoneRestoreSubtitle": {
+    "description": "Subtitle on restore-path onboarding completion screen"
+  },
+  "onboardingDoneStartRestore": "Start restore",
+  "@onboardingDoneStartRestore": {
+    "description": "Primary button on restore completion screen"
+  },
+  "onboardingSummaryFeatures": "{count} enabled",
+  "@onboardingSummaryFeatures": {
+    "description": "Summary row value showing count of enabled features on Done screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingSummaryLockOn": "On · {method}",
+  "@onboardingSummaryLockOn": {
+    "description": "Summary row value when app lock is enabled",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingSummaryLockOff": "Off",
+  "@onboardingSummaryLockOff": {
+    "description": "Summary row value when app lock is off"
+  },
+  "onboardingSummaryMemoryOn": "Memory on",
+  "@onboardingSummaryMemoryOn": {
+    "description": "Suffix appended to AI assistant summary value when AI memory is enabled"
+  },
+  "onboardingColorMonochrome": "Mono",
+  "@onboardingColorMonochrome": {
+    "description": "Short label for monochrome black-and-white theme swatch"
+  }
 }

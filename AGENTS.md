@@ -24,7 +24,7 @@
 │  │  ├─ diaries/  # 日记主模块（widgets/diary_editor/ 为共用编辑器）
 │  │  ├─ app_surface/  # 背景与玻璃材质
 │  │  ├─ anniversaries|todos|diary_templates|notebooks|mind_maps|ai|app_lock/
-│  │  ├─ lan_sync|storage|home_widgets/
+│  │  ├─ lan_sync|storage|home_widgets|onboarding/
 │  │  ├─ home|calendar|explore|settings/
 │  │  └─ widgets/  # 跨 feature 公共 UI（app_modal、expressive_menu、glass、text_selection_menu 等）
 │  ├─ l10n/  # 国际化

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/calendar/pages/calendar_page.dart';
@@ -45,6 +46,8 @@ Future<void> _pumpHome(
   addTearDown(tester.view.reset);
   // 列表布局：滚动用例按单列卡片的高度取滚动距离（瀑布流两列只有一半高）。
   SharedPreferences.setMockInitialValues(<String, Object>{
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
     'app.settings.diary_layout_mode': 'list',
     'app.settings.home_bar_style': ?homeBarRaw,
     'app.settings.app_features': ?appFeaturesRaw,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/app_surface/models/app_surface_settings.dart';
@@ -46,6 +47,8 @@ Future<void> _pumpHome(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(<String, Object>{
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
     'app.settings.app_surface': ?appSurfaceRaw,
   });
   final database = AppDatabase.forTesting(NativeDatabase.memory());

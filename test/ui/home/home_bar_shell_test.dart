@@ -9,6 +9,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/calendar/pages/calendar_page.dart';
@@ -73,6 +74,8 @@ Future<SettingsService> _mountApp(
   tester.view.padding = FakeViewPadding(top: statusBar, bottom: _gestureInset);
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(<String, Object>{
+    SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+        .encode(),
     'app.settings.home_bar_style': ?homeBarRaw,
     'app.settings.app_features': ?appFeaturesRaw,
   });

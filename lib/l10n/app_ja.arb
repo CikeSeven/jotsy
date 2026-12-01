@@ -24689,5 +24689,726 @@
   "@aiMemoryLogOpRestore": {"description": "Log operation label for restoring a memory"},
   "@aiMemoryLogOpMerge": {"description": "Log operation label for merging entities"},
   "@aiMemoryLogOpPurge": {"description": "Log operation label for purging a memory permanently"},
-  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"}
+  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"},
+  "settingsAutoLocation": "場所と天気を自動取得",
+  "@settingsAutoLocation": {
+    "description": "Toggle title for automatic location and weather lookup while writing diaries"
+  },
+  "settingsAutoLocationSubtitle": "日記を書くときに場所と天気を記録します（手入力も可）",
+  "@settingsAutoLocationSubtitle": {
+    "description": "Toggle subtitle for automatic location and weather lookup"
+  },
+  "onboardingSplashSubtitle": "静かなプライベート日記",
+  "@onboardingSplashSubtitle": {
+    "description": "Subtitle displayed under Jotsy title during the onboarding splash intro"
+  },
+  "onboardingSkipSplash": "オープニングをスキップ",
+  "@onboardingSkipSplash": {
+    "description": "Semantic label for tapping to skip the onboarding splash animation"
+  },
+  "onboardingWelcomeEyebrow": "JOTSY へようこそ",
+  "@onboardingWelcomeEyebrow": {
+    "description": "Small eyebrow heading above the main onboarding welcome title"
+  },
+  "onboardingWelcomeTitle": "開けばすぐ書ける、\n自分だけの場所。",
+  "@onboardingWelcomeTitle": {
+    "description": "Main two-line headline on the onboarding welcome screen"
+  },
+  "onboardingWelcomeSubtitle": "Jotsy は静かなプライベート日記です。文章、写真、音声、気分まですべて端末内だけに保存されます。",
+  "@onboardingWelcomeSubtitle": {
+    "description": "Introductory paragraph below the welcome headline"
+  },
+  "onboardingHighlightWriteTitle": "気軽に書いて自由に整形",
+  "@onboardingHighlightWriteTitle": {
+    "description": "First welcome highlight title about rich-text writing"
+  },
+  "onboardingHighlightWriteDesc": "見出し、リスト、表、写真、録音を 1 ページに",
+  "@onboardingHighlightWriteDesc": {
+    "description": "First welcome highlight description"
+  },
+  "onboardingHighlightMoodTitle": "気分とカレンダー",
+  "@onboardingHighlightMoodTitle": {
+    "description": "Second welcome highlight title about moods and calendar"
+  },
+  "onboardingHighlightMoodDesc": "毎日の気分を色で残し、カレンダーで流れを振り返る",
+  "@onboardingHighlightMoodDesc": {
+    "description": "Second welcome highlight description"
+  },
+  "onboardingHighlightPrivateTitle": "あなただけの記録",
+  "@onboardingHighlightPrivateTitle": {
+    "description": "Third welcome highlight title about local privacy"
+  },
+  "onboardingHighlightPrivateDesc": "アカウントもサーバーも不要。LAN 同期やクラウドバックアップに対応",
+  "@onboardingHighlightPrivateDesc": {
+    "description": "Third welcome highlight description"
+  },
+  "onboardingGetStarted": "はじめる",
+  "@onboardingGetStarted": {
+    "description": "Primary button on welcome screen to start onboarding"
+  },
+  "onboardingRestoreEntry": "すでに日記がありますか？バックアップから復元",
+  "@onboardingRestoreEntry": {
+    "description": "Secondary text button on welcome screen to open restore options"
+  },
+  "onboardingRestoreSheetTitle": "既存の日記を復元",
+  "@onboardingRestoreSheetTitle": {
+    "description": "Bottom sheet title for choosing a diary restore source during onboarding"
+  },
+  "onboardingRestoreSheetSubtitle": "復元元を選んでください。規約への同意後に復元を始め、元の設定も引き継ぎます。",
+  "@onboardingRestoreSheetSubtitle": {
+    "description": "Bottom sheet subtitle explaining the restore onboarding path"
+  },
+  "onboardingRestoreFileTitle": "バックアップファイルから復元",
+  "@onboardingRestoreFileTitle": {
+    "description": "Restore source option: local Jotsy ZIP backup"
+  },
+  "onboardingRestoreFileDesc": "エクスポートした Jotsy バックアップを選択（暗号化対応）",
+  "@onboardingRestoreFileDesc": {
+    "description": "Description for restoring from a local backup file"
+  },
+  "onboardingRestoreCloudTitle": "クラウドから復元",
+  "@onboardingRestoreCloudTitle": {
+    "description": "Restore source option: cloud backup"
+  },
+  "onboardingRestoreCloudDesc": "WebDAV、S3、または連携したクラウドストレージ",
+  "@onboardingRestoreCloudDesc": {
+    "description": "Description for restoring from cloud backup"
+  },
+  "onboardingRestoreLanTitle": "別の端末から移行",
+  "@onboardingRestoreLanTitle": {
+    "description": "Restore source option: LAN sync migration"
+  },
+  "onboardingRestoreLanDesc": "同じ LAN 内でペアリングして直接同期",
+  "@onboardingRestoreLanDesc": {
+    "description": "Description for migrating over LAN sync"
+  },
+  "onboardingRestoreOtherTitle": "他のアプリからインポート",
+  "@onboardingRestoreOtherTitle": {
+    "description": "Restore source option: import from other journal apps"
+  },
+  "onboardingRestoreOtherDesc": "他の日記アプリのエクスポートやメーカーのクラウドメモ",
+  "@onboardingRestoreOtherDesc": {
+    "description": "Mobile description for importing from other diary apps and vendor clouds"
+  },
+  "onboardingRestoreOtherDescDesktop": "他の日記アプリのエクスポートファイル",
+  "@onboardingRestoreOtherDescDesktop": {
+    "description": "Desktop description for importing from other diary apps without cloud login"
+  },
+  "onboardingRestoreIntentBanner": "同意して復元を続けます",
+  "@onboardingRestoreIntentBanner": {
+    "description": "Banner badge on terms screen when user entered via restore flow"
+  },
+  "onboardingTermsTitle": "はじめる前に",
+  "@onboardingTermsTitle": {
+    "description": "Headline on the terms and privacy agreement screen"
+  },
+  "onboardingTermsSubtitle": "Jotsy がデータをどう扱うか、少しだけご確認ください。",
+  "@onboardingTermsSubtitle": {
+    "description": "Subtitle on the terms and privacy screen"
+  },
+  "onboardingPromiseLocalTitle": "データは端末内だけに保存",
+  "@onboardingPromiseLocalTitle": {
+    "description": "First privacy promise title on terms screen"
+  },
+  "onboardingPromiseLocalDesc": "日記、写真、録音、設定はすべて端末に保存されます。アカウントも開発者サーバーもありません。",
+  "@onboardingPromiseLocalDesc": {
+    "description": "First privacy promise description"
+  },
+  "onboardingPromiseNetworkTitle": "通信は使う機能だけ",
+  "@onboardingPromiseNetworkTitle": {
+    "description": "Second privacy promise title"
+  },
+  "onboardingPromiseNetworkDesc": "場所・天気、クラウドバックアップ、更新確認、AI アシスタントは必要な情報だけを送信します。",
+  "@onboardingPromiseNetworkDesc": {
+    "description": "Second privacy promise description"
+  },
+  "onboardingPromisePermTitle": "権限は使うときだけ確認",
+  "@onboardingPromisePermTitle": {
+    "description": "Third privacy promise title"
+  },
+  "onboardingPromisePermDesc": "マイク、位置情報、写真、通知は関連機能を初めて使うときだけ確認します。",
+  "@onboardingPromisePermDesc": {
+    "description": "Third privacy promise description"
+  },
+  "onboardingOpenSourceNote": "Jotsy はオープンソースで、広告や第三者の計測 SDK は一切含みません。",
+  "@onboardingOpenSourceNote": {
+    "description": "Footer note below the privacy promise card"
+  },
+  "onboardingAgreePrefix": "以下に同意します：",
+  "@onboardingAgreePrefix": {
+    "description": "Checkbox prefix text before Terms and Privacy links"
+  },
+  "onboardingTermsLink": "利用規約",
+  "@onboardingTermsLink": {
+    "description": "Clickable link text for User Agreement"
+  },
+  "onboardingAgreeAnd": "・",
+  "@onboardingAgreeAnd": {
+    "description": "Conjunction between Terms of Use and Privacy Policy links"
+  },
+  "onboardingPrivacyLink": "プライバシーポリシー",
+  "@onboardingPrivacyLink": {
+    "description": "Clickable link text for Privacy Policy"
+  },
+  "onboardingAgreeTip": "先に同意にチェックを入れてください",
+  "@onboardingAgreeTip": {
+    "description": "Tooltip shown when user taps Agree and continue without checking the box"
+  },
+  "onboardingAcceptContinue": "同意して続ける",
+  "@onboardingAcceptContinue": {
+    "description": "Primary button on terms screen"
+  },
+  "onboardingDecline": "同意しない",
+  "@onboardingDecline": {
+    "description": "Secondary text button to decline terms"
+  },
+  "onboardingDeclineDialogTitle": "本当に同意しませんか？",
+  "@onboardingDeclineDialogTitle": {
+    "description": "Confirmation dialog title when user declines terms"
+  },
+  "onboardingDeclineDialogBody": "Jotsy の利用には利用規約とプライバシーポリシーへの同意が必要です。同意しない場合はアプリを終了します。いつでも戻って確認できます。",
+  "@onboardingDeclineDialogBody": {
+    "description": "Confirmation dialog body explaining that declining exits the app"
+  },
+  "onboardingDeclineStay": "考え直す",
+  "@onboardingDeclineStay": {
+    "description": "Cancel button in decline confirmation dialog"
+  },
+  "onboardingDeclineExit": "アプリを終了",
+  "@onboardingDeclineExit": {
+    "description": "Destructive confirm button in decline confirmation dialog"
+  },
+  "onboardingSheetGotIt": "わかりました",
+  "@onboardingSheetGotIt": {
+    "description": "Dismiss button at the bottom of legal document sheets"
+  },
+  "onboardingPrivacySheetTitle": "プライバシーポリシー",
+  "@onboardingPrivacySheetTitle": {
+    "description": "Header title of the Privacy Policy bottom sheet"
+  },
+  "onboardingPrivacySheetMeta": "施行日 2026-11-29",
+  "@onboardingPrivacySheetMeta": {
+    "description": "Effective date subtitle in the Privacy Policy sheet"
+  },
+  "onboardingTermsSheetTitle": "利用規約",
+  "@onboardingTermsSheetTitle": {
+    "description": "Header title of the Terms of Use bottom sheet"
+  },
+  "onboardingTermsSheetMeta": "施行日 2026-11-30",
+  "@onboardingTermsSheetMeta": {
+    "description": "Effective date subtitle in the Terms of Use sheet"
+  },
+  "onboardingPrivacySec1Title": "概要",
+  "@onboardingPrivacySec1Title": {
+    "description": "Privacy Policy sheet section 1 title"
+  },
+  "onboardingPrivacySec1Body": "Jotsy はオープンソースのローカル日記アプリです。アカウント制度も開発者サーバーもなく、日記の内容や個人情報を収集・受信・保存することはありません。",
+  "@onboardingPrivacySec1Body": {
+    "description": "Privacy Policy sheet section 1 body"
+  },
+  "onboardingPrivacySec2Title": "データの保存場所",
+  "@onboardingPrivacySec2Title": {
+    "description": "Privacy Policy sheet section 2 title"
+  },
+  "onboardingPrivacySec2Body": "日記、タグ、記念日、写真、動画、録音、添付ファイルは端末内のアプリ専用領域に保存されます。アンインストールやデータ消去で削除されるため、暗号化対応のフルバックアップをいつでもエクスポートできます。",
+  "@onboardingPrivacySec2Body": {
+    "description": "Privacy Policy sheet section 2 body"
+  },
+  "onboardingPrivacySec3Title": "通信が発生するとき",
+  "@onboardingPrivacySec3Title": {
+    "description": "Privacy Policy sheet section 3 title"
+  },
+  "onboardingPrivacySec3Body": "必要な場面でのみ、機能に最小限の内容だけ送信します：場所と天気の自動取得、クラウドバックアップと復元、更新の確認と取得、メーカーや WPS クラウドからのメモ取り込み、AI アシスタント（初期オフ）、LAN 同期（サーバー不使用）。",
+  "@onboardingPrivacySec3Body": {
+    "description": "Privacy Policy sheet section 3 body"
+  },
+  "onboardingPrivacySec4Title": "権限",
+  "@onboardingPrivacySec4Title": {
+    "description": "Privacy Policy sheet section 4 title"
+  },
+  "onboardingPrivacySec4Body": "マイクは録音時のみ、位置情報は場所・天気取得時のみ、写真とファイルは選択した項目のみ、通知は設定した ToDo リマインダーと集中タイマーのみに使用します。",
+  "@onboardingPrivacySec4Body": {
+    "description": "Privacy Policy sheet section 4 body"
+  },
+  "onboardingPrivacySec5Title": "外部サービス",
+  "@onboardingPrivacySec5Title": {
+    "description": "Privacy Policy sheet section 5 title"
+  },
+  "onboardingPrivacySec5Body": "オンライン機能で利用する各サービスは、それぞれのプライバシーポリシーに従って処理を行います。Jotsy に広告や第三者の分析 SDK は含まれません。",
+  "@onboardingPrivacySec5Body": {
+    "description": "Privacy Policy sheet section 5 body"
+  },
+  "onboardingPrivacyFooter": "全文は Jotsy 公式サイトのプライバシーポリシーページをご覧ください。",
+  "@onboardingPrivacyFooter": {
+    "description": "Footer line at the end of the Privacy Policy sheet"
+  },
+  "onboardingTermsIntro": "Jotsy へようこそ。ご利用前に以下の規約をよくお読みください。引き続き利用することで本規約に同意したものとみなされます。同意されない場合は終了してアンインストールしてください。",
+  "@onboardingTermsIntro": {
+    "description": "Opening paragraph of the Terms of Use sheet"
+  },
+  "onboardingTermsSec1Title": "1. サービスについて",
+  "@onboardingTermsSec1Title": {
+    "description": "Terms of Use section 1 heading"
+  },
+  "onboardingTermsSec1Body1": "Jotsy は無料・オープンソースのローカル日記アプリ（Android / Windows / Linux 対応）で、広告・アカウント・開発者サーバーはありません。リッチテキストやマルチメディア日記、ノートブック、テンプレート、タイムカプセル、カレンダーと記念日、ToDo と集中タイマー、マインドマップ、ローカルバックアップと書き出しに加え、任意のクラウドバックアップ、LAN 同期、ご自身の API を使う AI アシスタントを提供します。",
+  "@onboardingTermsSec1Body1": {
+    "description": "Terms of Use section 1 paragraph 1"
+  },
+  "onboardingTermsSec1Body2": "Jotsy は無料で利用できます。任意の寄付や支援は開発・維持のためのものであり、有料サービス契約を構成せず、追加機能を解放するものでもありません。",
+  "@onboardingTermsSec1Body2": {
+    "description": "Terms of Use section 1 paragraph 2"
+  },
+  "onboardingTermsSec2Title": "2. コンテンツとデータの責任",
+  "@onboardingTermsSec2Title": {
+    "description": "Terms of Use section 2 heading"
+  },
+  "onboardingTermsSec2Body1": "Jotsy に作成・インポート・保存したすべての文章、写真、動画、録音、添付ファイル、設定はあなたのものです。開発者が権利を主張したり内容にアクセスしたりすることはありません。適用法令を遵守し、記録・書き出し・共有する内容についてはご自身で責任を負ってください。",
+  "@onboardingTermsSec2Body1": {
+    "description": "Terms of Use section 2 paragraph 1"
+  },
+  "onboardingTermsSec2Body2": "データは既定で端末内のみに保存されます。アンインストール、データ消去、端末の故障や紛失によりデータが永久に失われる場合があります。暗号化バックアップのパスワードやアプリパスコードを忘れた場合も開発者は復元できません。定期的なバックアップやクラウド・LAN 同期の活用と、パスワードの安全な管理をおすすめします。",
+  "@onboardingTermsSec2Body2": {
+    "description": "Terms of Use section 2 paragraph 2"
+  },
+  "onboardingTermsSec3Title": "3. オンライン機能と外部サービス",
+  "@onboardingTermsSec3Title": {
+    "description": "Terms of Use section 3 heading"
+  },
+  "onboardingTermsSec3Body1": "場所と天気の自動取得（Amap、QWeather）、クラウドバックアップと復元（WebDAV / S3 や連携ドライブ）、更新確認（GitHub Releases とミラー）、メーカー・WPS クラウドメモの取り込み、ご自身で設定した AI サービスを利用する場合、通信は端末から各サービスへ直接行われ、開発者を経由しません。",
+  "@onboardingTermsSec3Body1": {
+    "description": "Terms of Use section 3 paragraph 1"
+  },
+  "onboardingTermsSec3Body2": "外部サービスの提供状況、料金、仕様、プライバシーポリシーは各提供元が定めます。API キーや認証情報はご自身で管理し、各サービスの規約を遵守してください。AI アシスタントの生成内容は参考情報としてご自身でご確認ください。",
+  "@onboardingTermsSec3Body2": {
+    "description": "Terms of Use section 3 paragraph 2"
+  },
+  "onboardingTermsSec4Title": "4. オープンソースライセンス",
+  "@onboardingTermsSec4Title": {
+    "description": "Terms of Use section 4 heading"
+  },
+  "onboardingTermsSec4Body": "Jotsy のソースコードは GNU 一般公衆利用許諾書第 3 版（GPL-3.0）のもと github.com/CikeSeven/jotsy で公開されています。GPL-3.0 に従い自由に利用・閲覧・改変・再配布でき、本規約と GPL-3.0 の権利が矛盾する場合は GPL-3.0 が優先されます。同梱の外部オープンソースライブラリおよびフォントには各ライセンスが適用されます。",
+  "@onboardingTermsSec4Body": {
+    "description": "Terms of Use section 4 body"
+  },
+  "onboardingTermsSec5Title": "5. 免責事項",
+  "@onboardingTermsSec5Title": {
+    "description": "Terms of Use section 5 heading"
+  },
+  "onboardingTermsSec5Body1": "本ソフトウェアは「現状のまま（AS IS）」で提供されます。適用法令で許される最大限の範囲において、開発者は商品性、特定目的への適合性、継続的な稼働、不具合がないことについて明示・黙示を問わず保証しません。",
+  "@onboardingTermsSec5Body1": {
+    "description": "Terms of Use section 5 paragraph 1"
+  },
+  "onboardingTermsSec5Body2": "端末の故障、OS 更新、誤削除やアンインストール、パスワード紛失、外部サービスの停止・変更、または安全でないネットワークでの LAN 同期に起因するデータ損失、情報漏洩、その他間接的な損害について、開発者は責任を負いません。",
+  "@onboardingTermsSec5Body2": {
+    "description": "Terms of Use section 5 paragraph 2"
+  },
+  "onboardingTermsSec6Title": "6. 規約の変更とお問い合わせ",
+  "@onboardingTermsSec6Title": {
+    "description": "Terms of Use section 6 heading"
+  },
+  "onboardingTermsSec6Body": "機能の更新に伴い本規約を改定することがあります。最新版と施行日はアプリ内またはリポジトリで公開し、変更履歴は GitHub のコミット履歴で確認できます。ご質問やご要望は GitHub Issues（github.com/CikeSeven/jotsy/issues）よりご連絡ください。",
+  "@onboardingTermsSec6Body": {
+    "description": "Terms of Use section 6 body"
+  },
+  "onboardingSkipSetup": "スキップ",
+  "@onboardingSkipSetup": {
+    "description": "Top bar action to skip personalization steps"
+  },
+  "onboardingNextStep": "次へ",
+  "@onboardingNextStep": {
+    "description": "Primary button label to move to the next onboarding step"
+  },
+  "onboardingFinishSetup": "完了",
+  "@onboardingFinishSetup": {
+    "description": "Primary button label on the final onboarding setup step"
+  },
+  "onboardingStepLabel": "ステップ {step} · {name}",
+  "@onboardingStepLabel": {
+    "description": "Eyebrow step indicator for onboarding setup steps",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingProgressLabel": "セットアップの進捗",
+  "@onboardingProgressLabel": {
+    "description": "Accessibility label for onboarding step progress indicator"
+  },
+  "onboardingStepLookName": "外観",
+  "@onboardingStepLookName": {
+    "description": "Short step name for onboarding appearance step"
+  },
+  "onboardingLookTitle": "好みの見た目を選ぶ",
+  "@onboardingLookTitle": {
+    "description": "Headline on onboarding appearance step"
+  },
+  "onboardingLookSubtitle": "テーマカラーとライト・ダークはすぐ反映され、設定からいつでも変えられます。",
+  "@onboardingLookSubtitle": {
+    "description": "Subtitle on onboarding appearance step"
+  },
+  "onboardingPreviewCard1Date": "11月29日・土",
+  "@onboardingPreviewCard1Date": {
+    "description": "Sample date on first preview card in onboarding appearance step"
+  },
+  "onboardingPreviewCard1Title": "雨上がりの夕方散歩",
+  "@onboardingPreviewCard1Title": {
+    "description": "Sample title on first preview card"
+  },
+  "onboardingPreviewCard1Body": "草の匂いが漂う空気の中、街灯が一つずつ灯っていく。",
+  "@onboardingPreviewCard1Body": {
+    "description": "Sample body on first preview card"
+  },
+  "onboardingPreviewCard2Date": "11月26日・水",
+  "@onboardingPreviewCard2Date": {
+    "description": "Sample date on second preview card"
+  },
+  "onboardingPreviewCard2Title": "1年後の自分へ",
+  "@onboardingPreviewCard2Title": {
+    "description": "Sample title on second preview card"
+  },
+  "onboardingPreviewCard2Body": "そのときも今日の気持ちを覚えていますように。",
+  "@onboardingPreviewCard2Body": {
+    "description": "Sample body on second preview card"
+  },
+  "onboardingPreviewCard3Date": "11月22日・土",
+  "@onboardingPreviewCard3Date": {
+    "description": "Sample date on third preview card in waterfall layout"
+  },
+  "onboardingPreviewCard3Title": "海辺の遊歩道",
+  "@onboardingPreviewCard3Title": {
+    "description": "Sample title on third preview card"
+  },
+  "onboardingPreviewDateHeader": "11月30日 日曜",
+  "@onboardingPreviewDateHeader": {
+    "description": "Sample header date in onboarding home preview"
+  },
+  "onboardingPreviewTagPlan": "計画",
+  "@onboardingPreviewTagPlan": {
+    "description": "Sample secondary tag label in onboarding preview card"
+  },
+  "onboardingThemeModeLabel": "テーマモード",
+  "@onboardingThemeModeLabel": {
+    "description": "Section label for light/dark/system theme selector"
+  },
+  "onboardingThemeColorLabel": "テーマカラー",
+  "@onboardingThemeColorLabel": {
+    "description": "Section label for theme seed color swatches"
+  },
+  "onboardingFontSizeLabel": "文字サイズ",
+  "@onboardingFontSizeLabel": {
+    "description": "Section label for interface font scale selector"
+  },
+  "onboardingFontSizeSmall": "小",
+  "@onboardingFontSizeSmall": {
+    "description": "Small interface font size option"
+  },
+  "onboardingFontSizeNormal": "標準",
+  "@onboardingFontSizeNormal": {
+    "description": "Standard interface font size option"
+  },
+  "onboardingFontSizeLarge": "大",
+  "@onboardingFontSizeLarge": {
+    "description": "Large interface font size option"
+  },
+  "onboardingStepHomeName": "ホーム",
+  "@onboardingStepHomeName": {
+    "description": "Short step name for onboarding home layout step"
+  },
+  "onboardingHomeTitle": "ホームを自分らしく",
+  "@onboardingHomeTitle": {
+    "description": "Headline on onboarding home layout step"
+  },
+  "onboardingHomeSubtitle": "カードスタイルと一覧レイアウトを選んで、開くたび心地よい画面に。",
+  "@onboardingHomeSubtitle": {
+    "description": "Subtitle on onboarding home layout step"
+  },
+  "onboardingCardStyleMoreHint": "ギャラリー、手帳、気分カラー、ガラスなどのスタイルは 設定 › 外観 › 日記カードスタイル で選べます。",
+  "@onboardingCardStyleMoreHint": {
+    "description": "Hint noting additional card styles available in Settings"
+  },
+  "onboardingLayoutLabel": "リストレイアウト",
+  "@onboardingLayoutLabel": {
+    "description": "Section label for diary list layout picker"
+  },
+  "onboardingLayoutSingle": "1列リスト",
+  "@onboardingLayoutSingle": {
+    "description": "Single-column list layout option"
+  },
+  "onboardingLayoutWaterfall": "2列マソンリー",
+  "@onboardingLayoutWaterfall": {
+    "description": "Two-column waterfall/masonry layout option"
+  },
+  "onboardingNavStyleLabel": "ナビバーのスタイル",
+  "@onboardingNavStyleLabel": {
+    "description": "Section label for floating navigation bar style picker"
+  },
+  "onboardingStepFeaturesName": "機能",
+  "@onboardingStepFeaturesName": {
+    "description": "Short step name for onboarding features step"
+  },
+  "onboardingFeaturesTitle": "必要な機能だけオンに",
+  "@onboardingFeaturesTitle": {
+    "description": "Headline on onboarding features step"
+  },
+  "onboardingFeaturesSubtitle": "オフにしても入口が隠れるだけでデータは残ります。設定 › 機能管理 からいつでも変更できます。",
+  "@onboardingFeaturesSubtitle": {
+    "description": "Subtitle on onboarding features step"
+  },
+  "onboardingPresetRecommended": "おすすめ",
+  "@onboardingPresetRecommended": {
+    "description": "Recommended feature preset button"
+  },
+  "onboardingPresetMinimal": "シンプル",
+  "@onboardingPresetMinimal": {
+    "description": "Minimal feature preset button"
+  },
+  "onboardingPresetAll": "すべてオン",
+  "@onboardingPresetAll": {
+    "description": "Enable-all feature preset button"
+  },
+  "onboardingFeaturesEnabledCount": "{count} 個の機能がオン",
+  "@onboardingFeaturesEnabledCount": {
+    "description": "Summary showing how many optional features are currently enabled",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingFeaturesCustomNote": "カスタム · {count} 個の機能がオン",
+  "@onboardingFeaturesCustomNote": {
+    "description": "Summary showing customized feature selection count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiMemoryDesc": "会話をまたいで好み・人物・近況を記憶（設定したサービスのみに送信）",
+  "@onboardingAiMemoryDesc": {
+    "description": "Subtitle for the nested AI memory switch in onboarding features step"
+  },
+  "onboardingAiTitle": "AI サービスを接続",
+  "@onboardingAiTitle": {
+    "description": "Headline on onboarding AI provider setup step"
+  },
+  "onboardingAiSubtitle": "Jotsy に内蔵モデルはありません。ご自身の API とキーを使います。後から追加することもできます。",
+  "@onboardingAiSubtitle": {
+    "description": "Subtitle on onboarding AI provider setup step"
+  },
+  "onboardingAiPresetNote": "プリセットはエンドポイント URL のみ入力します。モデルは接続後にプロバイダーから取得します。",
+  "@onboardingAiPresetNote": {
+    "description": "Footnote below the AI provider preset list"
+  },
+  "onboardingAiLocalSub": "ローカル実行・キー不要",
+  "@onboardingAiLocalSub": {
+    "description": "Subtitle for local AI provider presets like Ollama and LM Studio"
+  },
+  "onboardingAiCustomSub": "エンドポイント URL を手入力",
+  "@onboardingAiCustomSub": {
+    "description": "Subtitle for custom AI provider presets"
+  },
+  "onboardingAiChangeProvider": "変更",
+  "@onboardingAiChangeProvider": {
+    "description": "Text button to return to the AI provider picker"
+  },
+  "onboardingAiKeyHint": "API キーを貼り付け",
+  "@onboardingAiKeyHint": {
+    "description": "Placeholder text for required AI API key field"
+  },
+  "onboardingAiKeyOptionalHint": "ローカルサービスは空欄可",
+  "@onboardingAiKeyOptionalHint": {
+    "description": "Placeholder text for optional local AI API key field"
+  },
+  "onboardingAiKeyLocalNote": "キーはこの端末のみに保存され、バックアップや同期には含まれません",
+  "@onboardingAiKeyLocalNote": {
+    "description": "Privacy note under the AI API key input"
+  },
+  "onboardingAiShowKey": "キーを表示",
+  "@onboardingAiShowKey": {
+    "description": "Tooltip to reveal masked AI API key"
+  },
+  "onboardingAiHideKey": "キーを隠す",
+  "@onboardingAiHideKey": {
+    "description": "Tooltip to mask AI API key"
+  },
+  "onboardingAiTestAction": "接続テスト",
+  "@onboardingAiTestAction": {
+    "description": "Button label to test the AI provider connection"
+  },
+  "onboardingAiRetestAction": "再テスト",
+  "@onboardingAiRetestAction": {
+    "description": "Button label to retest after a successful connection"
+  },
+  "onboardingAiTesting": "接続中…",
+  "@onboardingAiTesting": {
+    "description": "Button label while testing AI provider connection"
+  },
+  "onboardingAiTestAndContinue": "テストして次へ",
+  "@onboardingAiTestAndContinue": {
+    "description": "Primary button label on AI config view before testing"
+  },
+  "onboardingAiSaveAndContinue": "保存して次へ",
+  "@onboardingAiSaveAndContinue": {
+    "description": "Primary button label on AI config view after successful test"
+  },
+  "onboardingAiAddLater": "あとで追加",
+  "@onboardingAiAddLater": {
+    "description": "Secondary button to skip AI provider configuration for now"
+  },
+  "onboardingAiSelectFirstToast": "先にプロバイダーを選ぶか「あとで追加」をタップしてください",
+  "@onboardingAiSelectFirstToast": {
+    "description": "Snackbar shown when tapping Next on AI step without selecting a provider"
+  },
+  "onboardingAiLaterToast": "AI アシスタントはオンのままです。設定 › AI アシスタント からいつでも追加できます",
+  "@onboardingAiLaterToast": {
+    "description": "Snackbar shown when user chooses to add an AI provider later"
+  },
+  "onboardingAiConnectOkTitle": "接続成功",
+  "@onboardingAiConnectOkTitle": {
+    "description": "Title of the success status card after AI connection succeeds"
+  },
+  "onboardingAiConnectOkBody": "{count} 件のモデルを取得しました。設定 › AI アシスタント からいつでも選択・割り当てできます。",
+  "@onboardingAiConnectOkBody": {
+    "description": "Body of the success status card with fetched model count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiConnectOkEmptyBody": "接続できましたがモデル一覧は空でした。設定 › AI アシスタント から手動で追加できます。",
+  "@onboardingAiConnectOkEmptyBody": {
+    "description": "Body of the success status card when provider returned zero models"
+  },
+  "onboardingAiConnectFailTitle": "接続失敗",
+  "@onboardingAiConnectFailTitle": {
+    "description": "Title of the error status card when AI connection fails"
+  },
+  "onboardingAiUrlInvalid": "http:// または https:// で始まる URL を入力してください",
+  "@onboardingAiUrlInvalid": {
+    "description": "Validation error when custom AI endpoint URL is invalid"
+  },
+  "onboardingAiKeyRequired": "先に API キーを入力してください",
+  "@onboardingAiKeyRequired": {
+    "description": "Validation error when required AI API key is empty"
+  },
+  "onboardingStepSecurityName": "セキュリティと通信",
+  "@onboardingStepSecurityName": {
+    "description": "Short step name for onboarding security and network step"
+  },
+  "onboardingSecurityTitle": "最後に、日記を守る設定を",
+  "@onboardingSecurityTitle": {
+    "description": "Headline on onboarding security and network step"
+  },
+  "onboardingSecuritySubtitle": "これらはすべて後から設定で変更できます。",
+  "@onboardingSecuritySubtitle": {
+    "description": "Subtitle on onboarding security and network step"
+  },
+  "onboardingSecurityLockGroup": "アプリロック",
+  "@onboardingSecurityLockGroup": {
+    "description": "Section label for app lock settings in onboarding"
+  },
+  "onboardingSecurityLockDesc": "Jotsy を開くときに指紋・顔・パスコードで確認",
+  "@onboardingSecurityLockDesc": {
+    "description": "Subtitle for app lock toggle in onboarding"
+  },
+  "onboardingSecurityLockMethodLabel": "認証方法",
+  "@onboardingSecurityLockMethodLabel": {
+    "description": "Label above verification method selector"
+  },
+  "onboardingSecurityLockDelayLabel": "アプリを離れた後にロック",
+  "@onboardingSecurityLockDelayLabel": {
+    "description": "Label above lock delay selector"
+  },
+  "onboardingSecurityNetworkGroup": "ネットワーク",
+  "@onboardingSecurityNetworkGroup": {
+    "description": "Section label for network toggles in onboarding"
+  },
+  "onboardingSecurityAutoUpdateDesc": "起動時に新バージョンを確認（バージョン情報のみ取得）",
+  "@onboardingSecurityAutoUpdateDesc": {
+    "description": "Subtitle for automatic update check toggle in onboarding"
+  },
+  "onboardingSecurityReminderGroup": "リマインダー",
+  "@onboardingSecurityReminderGroup": {
+    "description": "Section label for todo notification permission card in onboarding"
+  },
+  "onboardingSecurityNotifTitle": "通知の権限",
+  "@onboardingSecurityNotifTitle": {
+    "description": "Title of notification permission row in onboarding"
+  },
+  "onboardingSecurityNotifDesc": "ToDo をオンにしたため、リマインダーに通知権限が必要です",
+  "@onboardingSecurityNotifDesc": {
+    "description": "Subtitle explaining why notification permission is helpful"
+  },
+  "onboardingSecurityNotifAllow": "許可",
+  "@onboardingSecurityNotifAllow": {
+    "description": "Button label to request notification permission"
+  },
+  "onboardingSecurityNotifDone": "確認済み",
+  "@onboardingSecurityNotifDone": {
+    "description": "Badge shown after notification permission has been requested"
+  },
+  "onboardingDoneTitle": "準備完了。\n最初の日記を書きましょう。",
+  "@onboardingDoneTitle": {
+    "description": "Headline on normal onboarding completion screen"
+  },
+  "onboardingDoneSubtitle": "これらの設定は「設定」からいつでも変更できます。",
+  "@onboardingDoneSubtitle": {
+    "description": "Subtitle on normal onboarding completion screen"
+  },
+  "onboardingDoneWriteFirst": "最初の日記を書く",
+  "@onboardingDoneWriteFirst": {
+    "description": "Primary button on completion screen to jump straight into composing a diary"
+  },
+  "onboardingDoneGoHome": "まずホームを見る",
+  "@onboardingDoneGoHome": {
+    "description": "Secondary button on completion screen to enter home page"
+  },
+  "onboardingDoneRestoreTitle": "おかえりなさい。\n日記を取り戻しましょう。",
+  "@onboardingDoneRestoreTitle": {
+    "description": "Headline on restore-path onboarding completion screen"
+  },
+  "onboardingDoneRestoreSubtitle": "復元すると以前の日記と設定が戻るため、初期設定はスキップしました。",
+  "@onboardingDoneRestoreSubtitle": {
+    "description": "Subtitle on restore-path onboarding completion screen"
+  },
+  "onboardingDoneStartRestore": "復元をはじめる",
+  "@onboardingDoneStartRestore": {
+    "description": "Primary button on restore completion screen"
+  },
+  "onboardingSummaryFeatures": "{count} 件オン",
+  "@onboardingSummaryFeatures": {
+    "description": "Summary row value showing count of enabled features on Done screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingSummaryLockOn": "オン · {method}",
+  "@onboardingSummaryLockOn": {
+    "description": "Summary row value when app lock is enabled",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingSummaryLockOff": "オフ",
+  "@onboardingSummaryLockOff": {
+    "description": "Summary row value when app lock is off"
+  },
+  "onboardingSummaryMemoryOn": "記憶オン",
+  "@onboardingSummaryMemoryOn": {
+    "description": "Suffix appended to AI assistant summary value when AI memory is enabled"
+  },
+  "onboardingColorMonochrome": "白黒",
+  "@onboardingColorMonochrome": {
+    "description": "Short label for monochrome black-and-white theme swatch"
+  }
 }

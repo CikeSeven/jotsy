@@ -37,12 +37,14 @@ class DiaryCreatePrefs {
   const DiaryCreatePrefs({
     this.leaveAction = DiaryCreateLeaveAction.keepDraft,
     this.expandPublishPanel = true,
+    this.autoLocation = true,
   });
 
   static const DiaryCreatePrefs defaults = DiaryCreatePrefs();
 
   static const _keyLeave = 'leave';
   static const _keyExpandPublishPanel = 'expand_publish_panel';
+  static const _keyAutoLocation = 'auto_location';
 
   /// 按返回时怎样处理这篇新日记。
   final DiaryCreateLeaveAction leaveAction;
@@ -50,15 +52,20 @@ class DiaryCreatePrefs {
   /// 进入发布页时是否自动展开下方的详细信息面板（默认开）。
   final bool expandPublishPanel;
 
+  /// 写日记时是否允许自动获取地点与天气（默认开；仅 Android 有定位与天气服务）。
+  final bool autoLocation;
+
   /// 按返回时直接发表。
   bool get publishOnLeave => leaveAction == DiaryCreateLeaveAction.publish;
 
   DiaryCreatePrefs copyWith({
     DiaryCreateLeaveAction? leaveAction,
     bool? expandPublishPanel,
+    bool? autoLocation,
   }) => DiaryCreatePrefs(
     leaveAction: leaveAction ?? this.leaveAction,
     expandPublishPanel: expandPublishPanel ?? this.expandPublishPanel,
+    autoLocation: autoLocation ?? this.autoLocation,
   );
 
   /// 解析设置原文：空值、坏 JSON 或不是对象时为 [defaults]；每个字段单独
@@ -73,9 +80,11 @@ class DiaryCreatePrefs {
     }
     if (node is! Map) return defaults;
     final expand = node[_keyExpandPublishPanel];
+    final autoLoc = node[_keyAutoLocation];
     return DiaryCreatePrefs(
       leaveAction: DiaryCreateLeaveAction.fromStorage(node[_keyLeave]),
       expandPublishPanel: expand is bool ? expand : defaults.expandPublishPanel,
+      autoLocation: autoLoc is bool ? autoLoc : defaults.autoLocation,
     );
   }
 
@@ -87,6 +96,7 @@ class DiaryCreatePrefs {
         _keyLeave: leaveAction.storageName,
       if (expandPublishPanel != defaults.expandPublishPanel)
         _keyExpandPublishPanel: expandPublishPanel,
+      if (autoLocation != defaults.autoLocation) _keyAutoLocation: autoLocation,
     };
     return json.isEmpty ? null : jsonEncode(json);
   }
@@ -95,8 +105,10 @@ class DiaryCreatePrefs {
   bool operator ==(Object other) =>
       other is DiaryCreatePrefs &&
       other.leaveAction == leaveAction &&
-      other.expandPublishPanel == expandPublishPanel;
+      other.expandPublishPanel == expandPublishPanel &&
+      other.autoLocation == autoLocation;
 
   @override
-  int get hashCode => Object.hash(leaveAction, expandPublishPanel);
+  int get hashCode =>
+      Object.hash(leaveAction, expandPublishPanel, autoLocation);
 }

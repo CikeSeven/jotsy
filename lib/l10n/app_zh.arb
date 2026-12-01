@@ -24122,5 +24122,726 @@
   "@aiMemoryLogOpRestore": {"description": "Log operation label for restoring a memory"},
   "@aiMemoryLogOpMerge": {"description": "Log operation label for merging entities"},
   "@aiMemoryLogOpPurge": {"description": "Log operation label for purging a memory permanently"},
-  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"}
+  "@aiMemoryAddEntityAction": {"description": "Button label to add a new person/place/pet/org entity"},
+  "settingsAutoLocation": "自动获取地点与天气",
+  "@settingsAutoLocation": {
+    "description": "Toggle title for automatic location and weather lookup while writing diaries"
+  },
+  "settingsAutoLocationSubtitle": "写日记时记下所在地与天气，也可以手动填写",
+  "@settingsAutoLocationSubtitle": {
+    "description": "Toggle subtitle for automatic location and weather lookup"
+  },
+  "onboardingSplashSubtitle": "一本安静的私人日记",
+  "@onboardingSplashSubtitle": {
+    "description": "Subtitle displayed under Jotsy title during the onboarding splash intro"
+  },
+  "onboardingSkipSplash": "跳过开场动画",
+  "@onboardingSkipSplash": {
+    "description": "Semantic label for tapping to skip the onboarding splash animation"
+  },
+  "onboardingWelcomeEyebrow": "欢迎使用 JOTSY",
+  "@onboardingWelcomeEyebrow": {
+    "description": "Small eyebrow heading above the main onboarding welcome title"
+  },
+  "onboardingWelcomeTitle": "打开就能写，\n只留给自己。",
+  "@onboardingWelcomeTitle": {
+    "description": "Main two-line headline on the onboarding welcome screen"
+  },
+  "onboardingWelcomeSubtitle": "Jotsy 是一本安静的私人日记。写字、贴图、录音、记心情，一切只保存在你的设备上。",
+  "@onboardingWelcomeSubtitle": {
+    "description": "Introductory paragraph below the welcome headline"
+  },
+  "onboardingHighlightWriteTitle": "随手写，自由排版",
+  "@onboardingHighlightWriteTitle": {
+    "description": "First welcome highlight title about rich-text writing"
+  },
+  "onboardingHighlightWriteDesc": "标题、清单、表格、图片与录音，放进同一页",
+  "@onboardingHighlightWriteDesc": {
+    "description": "First welcome highlight description"
+  },
+  "onboardingHighlightMoodTitle": "心情与日历",
+  "@onboardingHighlightMoodTitle": {
+    "description": "Second welcome highlight title about moods and calendar"
+  },
+  "onboardingHighlightMoodDesc": "每天一种心情色，在月历里看见自己的起伏",
+  "@onboardingHighlightMoodDesc": {
+    "description": "Second welcome highlight description"
+  },
+  "onboardingHighlightPrivateTitle": "只属于你",
+  "@onboardingHighlightPrivateTitle": {
+    "description": "Third welcome highlight title about local privacy"
+  },
+  "onboardingHighlightPrivateDesc": "没有账号和服务器，可局域网同步、网盘备份",
+  "@onboardingHighlightPrivateDesc": {
+    "description": "Third welcome highlight description"
+  },
+  "onboardingGetStarted": "开始使用",
+  "@onboardingGetStarted": {
+    "description": "Primary button on welcome screen to start onboarding"
+  },
+  "onboardingRestoreEntry": "已有日记？从备份恢复",
+  "@onboardingRestoreEntry": {
+    "description": "Secondary text button on welcome screen to open restore options"
+  },
+  "onboardingRestoreSheetTitle": "恢复已有的日记",
+  "@onboardingRestoreSheetTitle": {
+    "description": "Bottom sheet title for choosing a diary restore source during onboarding"
+  },
+  "onboardingRestoreSheetSubtitle": "先选来源，同意协议后开始恢复。恢复会带回原来的设置。",
+  "@onboardingRestoreSheetSubtitle": {
+    "description": "Bottom sheet subtitle explaining the restore onboarding path"
+  },
+  "onboardingRestoreFileTitle": "从备份文件恢复",
+  "@onboardingRestoreFileTitle": {
+    "description": "Restore source option: local Jotsy ZIP backup"
+  },
+  "onboardingRestoreFileDesc": "选择导出过的 Jotsy 备份，支持加密备份",
+  "@onboardingRestoreFileDesc": {
+    "description": "Description for restoring from a local backup file"
+  },
+  "onboardingRestoreCloudTitle": "从网盘恢复",
+  "@onboardingRestoreCloudTitle": {
+    "description": "Restore source option: cloud backup"
+  },
+  "onboardingRestoreCloudDesc": "WebDAV、S3，或你授权的网盘",
+  "@onboardingRestoreCloudDesc": {
+    "description": "Description for restoring from cloud backup"
+  },
+  "onboardingRestoreLanTitle": "从另一台设备迁移",
+  "@onboardingRestoreLanTitle": {
+    "description": "Restore source option: LAN sync migration"
+  },
+  "onboardingRestoreLanDesc": "同一局域网内配对，直接同步过来",
+  "@onboardingRestoreLanDesc": {
+    "description": "Description for migrating over LAN sync"
+  },
+  "onboardingRestoreOtherTitle": "导入其他应用的日记",
+  "@onboardingRestoreOtherTitle": {
+    "description": "Restore source option: import from other journal apps"
+  },
+  "onboardingRestoreOtherDesc": "其他日记应用的导出文件，或厂商云端笔记",
+  "@onboardingRestoreOtherDesc": {
+    "description": "Mobile description for importing from other diary apps and vendor clouds"
+  },
+  "onboardingRestoreOtherDescDesktop": "其他日记应用的导出文件",
+  "@onboardingRestoreOtherDescDesktop": {
+    "description": "Desktop description for importing from other diary apps without cloud login"
+  },
+  "onboardingRestoreIntentBanner": "同意后继续恢复数据",
+  "@onboardingRestoreIntentBanner": {
+    "description": "Banner badge on terms screen when user entered via restore flow"
+  },
+  "onboardingTermsTitle": "在开始之前",
+  "@onboardingTermsTitle": {
+    "description": "Headline on the terms and privacy agreement screen"
+  },
+  "onboardingTermsSubtitle": "花一分钟，看看 Jotsy 怎样对待你的数据。",
+  "@onboardingTermsSubtitle": {
+    "description": "Subtitle on the terms and privacy screen"
+  },
+  "onboardingPromiseLocalTitle": "内容只存在你的设备上",
+  "@onboardingPromiseLocalTitle": {
+    "description": "First privacy promise title on terms screen"
+  },
+  "onboardingPromiseLocalDesc": "日记、图片、录音和设置都保存在本机。Jotsy 没有账号，也没有开发者运营的服务器。",
+  "@onboardingPromiseLocalDesc": {
+    "description": "First privacy promise description"
+  },
+  "onboardingPromiseNetworkTitle": "联网只为你用到的功能",
+  "@onboardingPromiseNetworkTitle": {
+    "description": "Second privacy promise title"
+  },
+  "onboardingPromiseNetworkDesc": "地点天气、网盘备份、检查更新与 AI 助手，每次只发送完成功能所需的内容。",
+  "@onboardingPromiseNetworkDesc": {
+    "description": "Second privacy promise description"
+  },
+  "onboardingPromisePermTitle": "权限用到时才申请",
+  "@onboardingPromisePermTitle": {
+    "description": "Third privacy promise title"
+  },
+  "onboardingPromisePermDesc": "麦克风、位置、相册与通知，只在你第一次用到相关功能时询问。",
+  "@onboardingPromisePermDesc": {
+    "description": "Third privacy promise description"
+  },
+  "onboardingOpenSourceNote": "Jotsy 开源，不含广告与第三方统计 SDK。",
+  "@onboardingOpenSourceNote": {
+    "description": "Footer note below the privacy promise card"
+  },
+  "onboardingAgreePrefix": "我已阅读并同意",
+  "@onboardingAgreePrefix": {
+    "description": "Checkbox prefix text before Terms and Privacy links"
+  },
+  "onboardingTermsLink": "《用户协议》",
+  "@onboardingTermsLink": {
+    "description": "Clickable link text for User Agreement"
+  },
+  "onboardingAgreeAnd": "和",
+  "@onboardingAgreeAnd": {
+    "description": "Conjunction between Terms of Use and Privacy Policy links"
+  },
+  "onboardingPrivacyLink": "《隐私政策》",
+  "@onboardingPrivacyLink": {
+    "description": "Clickable link text for Privacy Policy"
+  },
+  "onboardingAgreeTip": "请先勾选同意",
+  "@onboardingAgreeTip": {
+    "description": "Tooltip shown when user taps Agree and continue without checking the box"
+  },
+  "onboardingAcceptContinue": "同意并继续",
+  "@onboardingAcceptContinue": {
+    "description": "Primary button on terms screen"
+  },
+  "onboardingDecline": "不同意",
+  "@onboardingDecline": {
+    "description": "Secondary text button to decline terms"
+  },
+  "onboardingDeclineDialogTitle": "确定不同意吗？",
+  "@onboardingDeclineDialogTitle": {
+    "description": "Confirmation dialog title when user declines terms"
+  },
+  "onboardingDeclineDialogBody": "Jotsy 需要你同意《用户协议》和《隐私政策》才能继续使用。若不同意，应用将会退出，你可以随时回来重新查看。",
+  "@onboardingDeclineDialogBody": {
+    "description": "Confirmation dialog body explaining that declining exits the app"
+  },
+  "onboardingDeclineStay": "再想想",
+  "@onboardingDeclineStay": {
+    "description": "Cancel button in decline confirmation dialog"
+  },
+  "onboardingDeclineExit": "退出应用",
+  "@onboardingDeclineExit": {
+    "description": "Destructive confirm button in decline confirmation dialog"
+  },
+  "onboardingSheetGotIt": "我知道了",
+  "@onboardingSheetGotIt": {
+    "description": "Dismiss button at the bottom of legal document sheets"
+  },
+  "onboardingPrivacySheetTitle": "隐私政策",
+  "@onboardingPrivacySheetTitle": {
+    "description": "Header title of the Privacy Policy bottom sheet"
+  },
+  "onboardingPrivacySheetMeta": "生效日期 2026-11-29",
+  "@onboardingPrivacySheetMeta": {
+    "description": "Effective date subtitle in the Privacy Policy sheet"
+  },
+  "onboardingTermsSheetTitle": "用户协议",
+  "@onboardingTermsSheetTitle": {
+    "description": "Header title of the Terms of Use bottom sheet"
+  },
+  "onboardingTermsSheetMeta": "生效日期 2026-11-30",
+  "@onboardingTermsSheetMeta": {
+    "description": "Effective date subtitle in the Terms of Use sheet"
+  },
+  "onboardingPrivacySec1Title": "概述",
+  "@onboardingPrivacySec1Title": {
+    "description": "Privacy Policy sheet section 1 title"
+  },
+  "onboardingPrivacySec1Body": "Jotsy 是一款开源的本地日记应用，没有账号体系，也没有开发者运营的服务器；开发者不会收集、接收或存储你的任何日记内容或个人信息。",
+  "@onboardingPrivacySec1Body": {
+    "description": "Privacy Policy sheet section 1 body"
+  },
+  "onboardingPrivacySec2Title": "你的数据保存在哪里",
+  "@onboardingPrivacySec2Title": {
+    "description": "Privacy Policy sheet section 2 title"
+  },
+  "onboardingPrivacySec2Body": "日记、标签、纪念日、图片、视频、录音和附件都保存在设备上应用的私有目录中。卸载应用或清除应用数据会删除这些内容；你可以随时导出完整备份（可加密）。",
+  "@onboardingPrivacySec2Body": {
+    "description": "Privacy Policy sheet section 2 body"
+  },
+  "onboardingPrivacySec3Title": "何时会联网",
+  "@onboardingPrivacySec3Title": {
+    "description": "Privacy Policy sheet section 3 title"
+  },
+  "onboardingPrivacySec3Body": "只在这些场景联网，且每次只发送完成该功能所必需的内容：自动获取地点与天气、网盘备份与恢复、检查与下载更新、从厂商或 WPS 云端导入笔记、AI 助手（默认关闭）、局域网同步（不经过任何服务器）。",
+  "@onboardingPrivacySec3Body": {
+    "description": "Privacy Policy sheet section 3 body"
+  },
+  "onboardingPrivacySec4Title": "权限",
+  "@onboardingPrivacySec4Title": {
+    "description": "Privacy Policy sheet section 4 title"
+  },
+  "onboardingPrivacySec4Body": "麦克风仅在录音时使用；位置仅在开启自动获取地点与天气时使用；照片与文件仅在你选择插入或导入时访问；通知仅用于你设置的待办提醒与专注计时。",
+  "@onboardingPrivacySec4Body": {
+    "description": "Privacy Policy sheet section 4 body"
+  },
+  "onboardingPrivacySec5Title": "第三方服务",
+  "@onboardingPrivacySec5Title": {
+    "description": "Privacy Policy sheet section 5 title"
+  },
+  "onboardingPrivacySec5Body": "联网功能涉及的服务按各自的隐私政策处理请求。Jotsy 不包含广告或第三方统计 SDK。",
+  "@onboardingPrivacySec5Body": {
+    "description": "Privacy Policy sheet section 5 body"
+  },
+  "onboardingPrivacyFooter": "完整版本见 Jotsy 官网的隐私政策页面。",
+  "@onboardingPrivacyFooter": {
+    "description": "Footer line at the end of the Privacy Policy sheet"
+  },
+  "onboardingTermsIntro": "欢迎使用 Jotsy。使用本应用前，请仔细阅读以下条款；继续使用即表示你理解并同意本协议，如不同意可退出并卸载本应用。",
+  "@onboardingTermsIntro": {
+    "description": "Opening paragraph of the Terms of Use sheet"
+  },
+  "onboardingTermsSec1Title": "1. 服务说明",
+  "@onboardingTermsSec1Title": {
+    "description": "Terms of Use section 1 heading"
+  },
+  "onboardingTermsSec1Body1": "Jotsy 是一款免费、开源的本地日记应用（支持 Android、Windows 与 Linux），无广告、无需注册账号，也没有开发者运营的服务器。应用提供富文本与多媒体日记写作、日记本、模板、时间胶囊、日历与纪念日、待办与专注计时、思维导图、本地备份导出，以及可选的网盘备份、局域网同步与自配 AI 助手等功能。",
+  "@onboardingTermsSec1Body1": {
+    "description": "Terms of Use section 1 paragraph 1"
+  },
+  "onboardingTermsSec1Body2": "Jotsy 免费提供使用；任何自愿打赏仅用于支持开发与维护，不构成付费服务合同，也不会解锁额外功能。",
+  "@onboardingTermsSec1Body2": {
+    "description": "Terms of Use section 1 paragraph 2"
+  },
+  "onboardingTermsSec2Title": "2. 你的内容与数据责任",
+  "@onboardingTermsSec2Title": {
+    "description": "Terms of Use section 2 heading"
+  },
+  "onboardingTermsSec2Body1": "你在 Jotsy 中创作、导入和保存的全部日记、图片、视频、录音、附件与设置均归你所有，开发者不会主张任何权利，也不会收集或访问你的内容。请你遵守适用法律法规，自行对你记录、导出和分享的内容负责。",
+  "@onboardingTermsSec2Body1": {
+    "description": "Terms of Use section 2 paragraph 1"
+  },
+  "onboardingTermsSec2Body2": "所有数据默认仅保存在你的设备本机。卸载应用、清除应用数据、设备损坏或遗失均可能导致数据永久丢失；加密备份密码或应用密码一旦遗忘，开发者也无法为你找回。建议定期导出备份，或使用网盘备份、局域网同步，并妥善保管密码。",
+  "@onboardingTermsSec2Body2": {
+    "description": "Terms of Use section 2 paragraph 2"
+  },
+  "onboardingTermsSec3Title": "3. 联网功能与第三方服务",
+  "@onboardingTermsSec3Title": {
+    "description": "Terms of Use section 3 heading"
+  },
+  "onboardingTermsSec3Body1": "当你主动使用自动获取地点与天气（高德地图、和风天气）、网盘备份与恢复（WebDAV / S3 及你授权的网盘）、检查与下载更新（GitHub Releases 及镜像）、从手机厂商或 WPS 云端导入笔记，或自行配置 AI 助手时，请求会由你的设备直接发往对应服务，不经过 Jotsy 开发者。",
+  "@onboardingTermsSec3Body1": {
+    "description": "Terms of Use section 3 paragraph 1"
+  },
+  "onboardingTermsSec3Body2": "上述第三方服务的可用性、费用、接口规范与隐私政策均由对应服务商自行决定；请你妥善保管 API 密钥与授权凭据，并遵守对应服务条款。AI 助手由你自行接入模型服务，其生成内容仅供参考，请自行判断与核实。",
+  "@onboardingTermsSec3Body2": {
+    "description": "Terms of Use section 3 paragraph 2"
+  },
+  "onboardingTermsSec4Title": "4. 开源许可",
+  "@onboardingTermsSec4Title": {
+    "description": "Terms of Use section 4 heading"
+  },
+  "onboardingTermsSec4Body": "Jotsy 源代码基于 GNU 通用公共许可证第 3 版（GPL-3.0）开源，仓库地址为 github.com/CikeSeven/jotsy。你可以在遵守 GPL-3.0 的前提下自由使用、查看、修改与分发源代码；如本协议内容与 GPL-3.0 授予你的权利存在冲突，以 GPL-3.0 为准。应用内使用的第三方开源组件与字体各自适用其开源许可。",
+  "@onboardingTermsSec4Body": {
+    "description": "Terms of Use section 4 body"
+  },
+  "onboardingTermsSec5Title": "5. 免责声明",
+  "@onboardingTermsSec5Title": {
+    "description": "Terms of Use section 5 heading"
+  },
+  "onboardingTermsSec5Body1": "本软件按“现状”（AS IS）提供。在适用法律允许的最大范围内，开发者不对本软件的适销性、特定用途适用性、持续可用性或完全无缺陷作出任何明示或默示担保。",
+  "@onboardingTermsSec5Body1": {
+    "description": "Terms of Use section 5 paragraph 1"
+  },
+  "onboardingTermsSec5Body2": "因设备故障、系统升级、误删或卸载、密码遗忘、第三方服务中断或策略调整，以及在不安全网络环境下使用局域网同步所造成的数据丢失、信息泄露或任何间接损失，开发者不承担赔偿责任。",
+  "@onboardingTermsSec5Body2": {
+    "description": "Terms of Use section 5 paragraph 2"
+  },
+  "onboardingTermsSec6Title": "6. 协议变更与联系方式",
+  "@onboardingTermsSec6Title": {
+    "description": "Terms of Use section 6 heading"
+  },
+  "onboardingTermsSec6Body": "随着功能调整，我们可能会更新本协议，并在应用内或项目仓库公布最新版本及生效日期；历史版本可在 GitHub 仓库提交记录中查看。如有疑问或建议，请通过 GitHub Issues（github.com/CikeSeven/jotsy/issues）联系我们。",
+  "@onboardingTermsSec6Body": {
+    "description": "Terms of Use section 6 body"
+  },
+  "onboardingSkipSetup": "跳过",
+  "@onboardingSkipSetup": {
+    "description": "Top bar action to skip personalization steps"
+  },
+  "onboardingNextStep": "下一步",
+  "@onboardingNextStep": {
+    "description": "Primary button label to move to the next onboarding step"
+  },
+  "onboardingFinishSetup": "完成",
+  "@onboardingFinishSetup": {
+    "description": "Primary button label on the final onboarding setup step"
+  },
+  "onboardingStepLabel": "第 {step} 步 · {name}",
+  "@onboardingStepLabel": {
+    "description": "Eyebrow step indicator for onboarding setup steps",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingProgressLabel": "个性化进度",
+  "@onboardingProgressLabel": {
+    "description": "Accessibility label for onboarding step progress indicator"
+  },
+  "onboardingStepLookName": "外观",
+  "@onboardingStepLookName": {
+    "description": "Short step name for onboarding appearance step"
+  },
+  "onboardingLookTitle": "挑一个顺眼的样子",
+  "@onboardingLookTitle": {
+    "description": "Headline on onboarding appearance step"
+  },
+  "onboardingLookSubtitle": "主题色和深浅模式会立刻生效，之后也能在设置里改。",
+  "@onboardingLookSubtitle": {
+    "description": "Subtitle on onboarding appearance step"
+  },
+  "onboardingPreviewCard1Date": "11月29日 · 周六",
+  "@onboardingPreviewCard1Date": {
+    "description": "Sample date on first preview card in onboarding appearance step"
+  },
+  "onboardingPreviewCard1Title": "雨后的傍晚散步",
+  "@onboardingPreviewCard1Title": {
+    "description": "Sample title on first preview card"
+  },
+  "onboardingPreviewCard1Body": "空气里有青草的味道，路灯一盏盏亮起来。",
+  "@onboardingPreviewCard1Body": {
+    "description": "Sample body on first preview card"
+  },
+  "onboardingPreviewCard2Date": "11月26日 · 周三",
+  "@onboardingPreviewCard2Date": {
+    "description": "Sample date on second preview card"
+  },
+  "onboardingPreviewCard2Title": "写给一年后的自己",
+  "@onboardingPreviewCard2Title": {
+    "description": "Sample title on second preview card"
+  },
+  "onboardingPreviewCard2Body": "希望那时的你，依然记得今天的心情。",
+  "@onboardingPreviewCard2Body": {
+    "description": "Sample body on second preview card"
+  },
+  "onboardingPreviewCard3Date": "11月22日 · 周六",
+  "@onboardingPreviewCard3Date": {
+    "description": "Sample date on third preview card in waterfall layout"
+  },
+  "onboardingPreviewCard3Title": "海边栈道",
+  "@onboardingPreviewCard3Title": {
+    "description": "Sample title on third preview card"
+  },
+  "onboardingPreviewDateHeader": "11月30日 周日",
+  "@onboardingPreviewDateHeader": {
+    "description": "Sample header date in onboarding home preview"
+  },
+  "onboardingPreviewTagPlan": "计划",
+  "@onboardingPreviewTagPlan": {
+    "description": "Sample secondary tag label in onboarding preview card"
+  },
+  "onboardingThemeModeLabel": "主题模式",
+  "@onboardingThemeModeLabel": {
+    "description": "Section label for light/dark/system theme selector"
+  },
+  "onboardingThemeColorLabel": "主题色",
+  "@onboardingThemeColorLabel": {
+    "description": "Section label for theme seed color swatches"
+  },
+  "onboardingFontSizeLabel": "界面字号",
+  "@onboardingFontSizeLabel": {
+    "description": "Section label for interface font scale selector"
+  },
+  "onboardingFontSizeSmall": "小",
+  "@onboardingFontSizeSmall": {
+    "description": "Small interface font size option"
+  },
+  "onboardingFontSizeNormal": "标准",
+  "@onboardingFontSizeNormal": {
+    "description": "Standard interface font size option"
+  },
+  "onboardingFontSizeLarge": "大",
+  "@onboardingFontSizeLarge": {
+    "description": "Large interface font size option"
+  },
+  "onboardingStepHomeName": "首页",
+  "@onboardingStepHomeName": {
+    "description": "Short step name for onboarding home layout step"
+  },
+  "onboardingHomeTitle": "让首页更像你",
+  "@onboardingHomeTitle": {
+    "description": "Headline on onboarding home layout step"
+  },
+  "onboardingHomeSubtitle": "选一种日记卡片和列表布局，打开就是你喜欢的样子。",
+  "@onboardingHomeSubtitle": {
+    "description": "Subtitle on onboarding home layout step"
+  },
+  "onboardingCardStyleMoreHint": "画廊、手账、心情色、玻璃等更多样式在 设置 › 外观 › 日记卡片样式。",
+  "@onboardingCardStyleMoreHint": {
+    "description": "Hint noting additional card styles available in Settings"
+  },
+  "onboardingLayoutLabel": "列表布局",
+  "@onboardingLayoutLabel": {
+    "description": "Section label for diary list layout picker"
+  },
+  "onboardingLayoutSingle": "单列",
+  "@onboardingLayoutSingle": {
+    "description": "Single-column list layout option"
+  },
+  "onboardingLayoutWaterfall": "双列瀑布流",
+  "@onboardingLayoutWaterfall": {
+    "description": "Two-column waterfall/masonry layout option"
+  },
+  "onboardingNavStyleLabel": "导航栏样式",
+  "@onboardingNavStyleLabel": {
+    "description": "Section label for floating navigation bar style picker"
+  },
+  "onboardingStepFeaturesName": "功能",
+  "@onboardingStepFeaturesName": {
+    "description": "Short step name for onboarding features step"
+  },
+  "onboardingFeaturesTitle": "按需开启功能",
+  "@onboardingFeaturesTitle": {
+    "description": "Headline on onboarding features step"
+  },
+  "onboardingFeaturesSubtitle": "关掉的功能只是隐藏入口，数据都会保留。之后可在 设置 › 功能管理 里改。",
+  "@onboardingFeaturesSubtitle": {
+    "description": "Subtitle on onboarding features step"
+  },
+  "onboardingPresetRecommended": "推荐",
+  "@onboardingPresetRecommended": {
+    "description": "Recommended feature preset button"
+  },
+  "onboardingPresetMinimal": "精简",
+  "@onboardingPresetMinimal": {
+    "description": "Minimal feature preset button"
+  },
+  "onboardingPresetAll": "全部开启",
+  "@onboardingPresetAll": {
+    "description": "Enable-all feature preset button"
+  },
+  "onboardingFeaturesEnabledCount": "开启了 {count} 项功能",
+  "@onboardingFeaturesEnabledCount": {
+    "description": "Summary showing how many optional features are currently enabled",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingFeaturesCustomNote": "已自定义 · 开启了 {count} 项功能",
+  "@onboardingFeaturesCustomNote": {
+    "description": "Summary showing customized feature selection count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiMemoryDesc": "跨对话记住偏好、人物与近况，只用于你配置的服务",
+  "@onboardingAiMemoryDesc": {
+    "description": "Subtitle for the nested AI memory switch in onboarding features step"
+  },
+  "onboardingAiTitle": "连接你的 AI 服务",
+  "@onboardingAiTitle": {
+    "description": "Headline on onboarding AI provider setup step"
+  },
+  "onboardingAiSubtitle": "Jotsy 不内置模型，AI 助手用你自己的接口和密钥。现在不方便，也可以稍后添加。",
+  "@onboardingAiSubtitle": {
+    "description": "Subtitle on onboarding AI provider setup step"
+  },
+  "onboardingAiPresetNote": "预设只填好接口地址；模型在连接后从服务商读取。",
+  "@onboardingAiPresetNote": {
+    "description": "Footnote below the AI provider preset list"
+  },
+  "onboardingAiLocalSub": "本机运行 · 无需密钥",
+  "@onboardingAiLocalSub": {
+    "description": "Subtitle for local AI provider presets like Ollama and LM Studio"
+  },
+  "onboardingAiCustomSub": "自己填写接口地址",
+  "@onboardingAiCustomSub": {
+    "description": "Subtitle for custom AI provider presets"
+  },
+  "onboardingAiChangeProvider": "更换",
+  "@onboardingAiChangeProvider": {
+    "description": "Text button to return to the AI provider picker"
+  },
+  "onboardingAiKeyHint": "粘贴你的 API 密钥",
+  "@onboardingAiKeyHint": {
+    "description": "Placeholder text for required AI API key field"
+  },
+  "onboardingAiKeyOptionalHint": "本地服务可不填",
+  "@onboardingAiKeyOptionalHint": {
+    "description": "Placeholder text for optional local AI API key field"
+  },
+  "onboardingAiKeyLocalNote": "密钥只存在这台设备，不进备份、不参与同步",
+  "@onboardingAiKeyLocalNote": {
+    "description": "Privacy note under the AI API key input"
+  },
+  "onboardingAiShowKey": "显示密钥",
+  "@onboardingAiShowKey": {
+    "description": "Tooltip to reveal masked AI API key"
+  },
+  "onboardingAiHideKey": "隐藏密钥",
+  "@onboardingAiHideKey": {
+    "description": "Tooltip to mask AI API key"
+  },
+  "onboardingAiTestAction": "测试连接",
+  "@onboardingAiTestAction": {
+    "description": "Button label to test the AI provider connection"
+  },
+  "onboardingAiRetestAction": "重新测试",
+  "@onboardingAiRetestAction": {
+    "description": "Button label to retest after a successful connection"
+  },
+  "onboardingAiTesting": "正在连接…",
+  "@onboardingAiTesting": {
+    "description": "Button label while testing AI provider connection"
+  },
+  "onboardingAiTestAndContinue": "测试并继续",
+  "@onboardingAiTestAndContinue": {
+    "description": "Primary button label on AI config view before testing"
+  },
+  "onboardingAiSaveAndContinue": "保存并继续",
+  "@onboardingAiSaveAndContinue": {
+    "description": "Primary button label on AI config view after successful test"
+  },
+  "onboardingAiAddLater": "稍后添加",
+  "@onboardingAiAddLater": {
+    "description": "Secondary button to skip AI provider configuration for now"
+  },
+  "onboardingAiSelectFirstToast": "先选一个服务商，或者选「稍后添加」",
+  "@onboardingAiSelectFirstToast": {
+    "description": "Snackbar shown when tapping Next on AI step without selecting a provider"
+  },
+  "onboardingAiLaterToast": "AI 助手保持开启，随时可在 设置 › AI 助手 添加服务商",
+  "@onboardingAiLaterToast": {
+    "description": "Snackbar shown when user chooses to add an AI provider later"
+  },
+  "onboardingAiConnectOkTitle": "连接成功",
+  "@onboardingAiConnectOkTitle": {
+    "description": "Title of the success status card after AI connection succeeds"
+  },
+  "onboardingAiConnectOkBody": "已读取 {count} 个模型，之后可在 设置 › AI 助手 里挑选和分配模型。",
+  "@onboardingAiConnectOkBody": {
+    "description": "Body of the success status card with fetched model count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingAiConnectOkEmptyBody": "已连通服务，但未返回模型列表，可稍后在 设置 › AI 助手 手动添加模型。",
+  "@onboardingAiConnectOkEmptyBody": {
+    "description": "Body of the success status card when provider returned zero models"
+  },
+  "onboardingAiConnectFailTitle": "连接失败",
+  "@onboardingAiConnectFailTitle": {
+    "description": "Title of the error status card when AI connection fails"
+  },
+  "onboardingAiUrlInvalid": "请填写以 http:// 或 https:// 开头的地址",
+  "@onboardingAiUrlInvalid": {
+    "description": "Validation error when custom AI endpoint URL is invalid"
+  },
+  "onboardingAiKeyRequired": "请先填写 API 密钥",
+  "@onboardingAiKeyRequired": {
+    "description": "Validation error when required AI API key is empty"
+  },
+  "onboardingStepSecurityName": "安全与联网",
+  "@onboardingStepSecurityName": {
+    "description": "Short step name for onboarding security and network step"
+  },
+  "onboardingSecurityTitle": "最后，护好你的日记",
+  "@onboardingSecurityTitle": {
+    "description": "Headline on onboarding security and network step"
+  },
+  "onboardingSecuritySubtitle": "这些都可以稍后在设置里调整。",
+  "@onboardingSecuritySubtitle": {
+    "description": "Subtitle on onboarding security and network step"
+  },
+  "onboardingSecurityLockGroup": "应用锁",
+  "@onboardingSecurityLockGroup": {
+    "description": "Section label for app lock settings in onboarding"
+  },
+  "onboardingSecurityLockDesc": "打开 Jotsy 时验证指纹、面容或密码",
+  "@onboardingSecurityLockDesc": {
+    "description": "Subtitle for app lock toggle in onboarding"
+  },
+  "onboardingSecurityLockMethodLabel": "验证方式",
+  "@onboardingSecurityLockMethodLabel": {
+    "description": "Label above verification method selector"
+  },
+  "onboardingSecurityLockDelayLabel": "离开应用后上锁",
+  "@onboardingSecurityLockDelayLabel": {
+    "description": "Label above lock delay selector"
+  },
+  "onboardingSecurityNetworkGroup": "联网",
+  "@onboardingSecurityNetworkGroup": {
+    "description": "Section label for network toggles in onboarding"
+  },
+  "onboardingSecurityAutoUpdateDesc": "打开应用时检查新版本，只读取版本信息",
+  "@onboardingSecurityAutoUpdateDesc": {
+    "description": "Subtitle for automatic update check toggle in onboarding"
+  },
+  "onboardingSecurityReminderGroup": "提醒",
+  "@onboardingSecurityReminderGroup": {
+    "description": "Section label for todo notification permission card in onboarding"
+  },
+  "onboardingSecurityNotifTitle": "通知权限",
+  "@onboardingSecurityNotifTitle": {
+    "description": "Title of notification permission row in onboarding"
+  },
+  "onboardingSecurityNotifDesc": "你开启了待办，提醒需要通知权限",
+  "@onboardingSecurityNotifDesc": {
+    "description": "Subtitle explaining why notification permission is helpful"
+  },
+  "onboardingSecurityNotifAllow": "允许",
+  "@onboardingSecurityNotifAllow": {
+    "description": "Button label to request notification permission"
+  },
+  "onboardingSecurityNotifDone": "已请求",
+  "@onboardingSecurityNotifDone": {
+    "description": "Badge shown after notification permission has been requested"
+  },
+  "onboardingDoneTitle": "准备好了。\n写下第一篇吧。",
+  "@onboardingDoneTitle": {
+    "description": "Headline on normal onboarding completion screen"
+  },
+  "onboardingDoneSubtitle": "这些设置随时可以在「设置」里修改。",
+  "@onboardingDoneSubtitle": {
+    "description": "Subtitle on normal onboarding completion screen"
+  },
+  "onboardingDoneWriteFirst": "写第一篇日记",
+  "@onboardingDoneWriteFirst": {
+    "description": "Primary button on completion screen to jump straight into composing a diary"
+  },
+  "onboardingDoneGoHome": "先去首页看看",
+  "@onboardingDoneGoHome": {
+    "description": "Secondary button on completion screen to enter home page"
+  },
+  "onboardingDoneRestoreTitle": "欢迎回来。\n把日记接回来吧。",
+  "@onboardingDoneRestoreTitle": {
+    "description": "Headline on restore-path onboarding completion screen"
+  },
+  "onboardingDoneRestoreSubtitle": "恢复会带回原来的日记和设置，个性化步骤已为你跳过。",
+  "@onboardingDoneRestoreSubtitle": {
+    "description": "Subtitle on restore-path onboarding completion screen"
+  },
+  "onboardingDoneStartRestore": "开始恢复",
+  "@onboardingDoneStartRestore": {
+    "description": "Primary button on restore completion screen"
+  },
+  "onboardingSummaryFeatures": "开启 {count} 项",
+  "@onboardingSummaryFeatures": {
+    "description": "Summary row value showing count of enabled features on Done screen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingSummaryLockOn": "已开启 · {method}",
+  "@onboardingSummaryLockOn": {
+    "description": "Summary row value when app lock is enabled",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingSummaryLockOff": "未开启",
+  "@onboardingSummaryLockOff": {
+    "description": "Summary row value when app lock is off"
+  },
+  "onboardingSummaryMemoryOn": "记忆已开",
+  "@onboardingSummaryMemoryOn": {
+    "description": "Suffix appended to AI assistant summary value when AI memory is enabled"
+  },
+  "onboardingColorMonochrome": "黑白",
+  "@onboardingColorMonochrome": {
+    "description": "Short label for monochrome black-and-white theme swatch"
+  }
 }

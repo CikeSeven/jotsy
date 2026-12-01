@@ -22252,4 +22252,611 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiMemoryAddEntityAction => 'Add';
+
+  @override
+  String get settingsAutoLocation => 'Automatic location & weather';
+
+  @override
+  String get settingsAutoLocationSubtitle =>
+      'Record your place and weather while writing, or enter them manually';
+
+  @override
+  String get onboardingSplashSubtitle => 'A quiet private diary';
+
+  @override
+  String get onboardingSkipSplash => 'Skip intro animation';
+
+  @override
+  String get onboardingWelcomeEyebrow => 'WELCOME TO JOTSY';
+
+  @override
+  String get onboardingWelcomeTitle => 'Open and write,\njust for yourself.';
+
+  @override
+  String get onboardingWelcomeSubtitle =>
+      'Jotsy is a quiet private diary. Write, add photos, record voice notes, and track moods — everything stays on your device.';
+
+  @override
+  String get onboardingHighlightWriteTitle => 'Write freely';
+
+  @override
+  String get onboardingHighlightWriteDesc =>
+      'Headings, checklists, tables, photos, and recordings on one page';
+
+  @override
+  String get onboardingHighlightMoodTitle => 'Moods & calendar';
+
+  @override
+  String get onboardingHighlightMoodDesc =>
+      'A mood color for each day to see your rhythm across the calendar';
+
+  @override
+  String get onboardingHighlightPrivateTitle => 'Yours alone';
+
+  @override
+  String get onboardingHighlightPrivateDesc =>
+      'No accounts or servers — optional LAN sync and cloud backup';
+
+  @override
+  String get onboardingGetStarted => 'Get started';
+
+  @override
+  String get onboardingRestoreEntry =>
+      'Already have diaries? Restore from backup';
+
+  @override
+  String get onboardingRestoreSheetTitle => 'Restore existing diaries';
+
+  @override
+  String get onboardingRestoreSheetSubtitle =>
+      'Choose a source first; restoration starts after accepting the terms and brings back your settings.';
+
+  @override
+  String get onboardingRestoreFileTitle => 'Restore from backup file';
+
+  @override
+  String get onboardingRestoreFileDesc =>
+      'Choose an exported Jotsy backup, including encrypted archives';
+
+  @override
+  String get onboardingRestoreCloudTitle => 'Restore from cloud';
+
+  @override
+  String get onboardingRestoreCloudDesc =>
+      'WebDAV, S3, or a cloud drive you authorize';
+
+  @override
+  String get onboardingRestoreLanTitle => 'Migrate from another device';
+
+  @override
+  String get onboardingRestoreLanDesc =>
+      'Pair on the same local network and sync directly';
+
+  @override
+  String get onboardingRestoreOtherTitle => 'Import from other apps';
+
+  @override
+  String get onboardingRestoreOtherDesc =>
+      'Export files from other journal apps, or vendor cloud notes';
+
+  @override
+  String get onboardingRestoreOtherDescDesktop =>
+      'Export files from other journal apps';
+
+  @override
+  String get onboardingRestoreIntentBanner => 'Accept to continue restoring';
+
+  @override
+  String get onboardingTermsTitle => 'Before you begin';
+
+  @override
+  String get onboardingTermsSubtitle =>
+      'Take a minute to see how Jotsy treats your data.';
+
+  @override
+  String get onboardingPromiseLocalTitle => 'Your content stays on your device';
+
+  @override
+  String get onboardingPromiseLocalDesc =>
+      'Entries, photos, recordings, and settings stay local. Jotsy has no accounts and no developer-operated servers.';
+
+  @override
+  String get onboardingPromiseNetworkTitle =>
+      'Network is only for features you use';
+
+  @override
+  String get onboardingPromiseNetworkDesc =>
+      'Location & weather, cloud backup, update checks, and AI assistant send only what that feature needs.';
+
+  @override
+  String get onboardingPromisePermTitle => 'Permissions asked only when needed';
+
+  @override
+  String get onboardingPromisePermDesc =>
+      'Microphone, location, photos, and notifications are requested only the first time you use them.';
+
+  @override
+  String get onboardingOpenSourceNote =>
+      'Jotsy is open source, with no ads or third-party analytics SDKs.';
+
+  @override
+  String get onboardingAgreePrefix => 'I have read and agree to the';
+
+  @override
+  String get onboardingTermsLink => 'Terms of Use';
+
+  @override
+  String get onboardingAgreeAnd => 'and';
+
+  @override
+  String get onboardingPrivacyLink => 'Privacy Policy';
+
+  @override
+  String get onboardingAgreeTip => 'Please check to agree first';
+
+  @override
+  String get onboardingAcceptContinue => 'Agree and continue';
+
+  @override
+  String get onboardingDecline => 'Decline';
+
+  @override
+  String get onboardingDeclineDialogTitle => 'Decline terms?';
+
+  @override
+  String get onboardingDeclineDialogBody =>
+      'Jotsy requires your agreement to the Terms of Use and Privacy Policy to continue. If you decline, the app will close and you can review them again anytime.';
+
+  @override
+  String get onboardingDeclineStay => 'Reconsider';
+
+  @override
+  String get onboardingDeclineExit => 'Exit app';
+
+  @override
+  String get onboardingSheetGotIt => 'Got it';
+
+  @override
+  String get onboardingPrivacySheetTitle => 'Privacy Policy';
+
+  @override
+  String get onboardingPrivacySheetMeta => 'Effective 2026-11-29';
+
+  @override
+  String get onboardingTermsSheetTitle => 'Terms of Use';
+
+  @override
+  String get onboardingTermsSheetMeta => 'Effective 2026-11-30';
+
+  @override
+  String get onboardingPrivacySec1Title => 'Overview';
+
+  @override
+  String get onboardingPrivacySec1Body =>
+      'Jotsy is an open-source, local-first diary app with no account system and no developer-operated servers. The developer does not collect, receive, or store any of your diary content or personal information.';
+
+  @override
+  String get onboardingPrivacySec2Title => 'Where your data lives';
+
+  @override
+  String get onboardingPrivacySec2Body =>
+      'Entries, tags, anniversaries, photos, videos, recordings, and attachments are stored in the app\'s private directory on your device. Uninstalling the app or clearing app data deletes them; you can export a full (optionally encrypted) backup anytime.';
+
+  @override
+  String get onboardingPrivacySec3Title => 'When Jotsy goes online';
+
+  @override
+  String get onboardingPrivacySec3Body =>
+      'Jotsy connects only when needed and sends only what each feature requires: automatic location & weather, cloud backup & restore, update checks, importing notes from vendor or WPS clouds, AI assistant (off by default), and LAN sync (direct between paired devices, no server).';
+
+  @override
+  String get onboardingPrivacySec4Title => 'Permissions';
+
+  @override
+  String get onboardingPrivacySec4Body =>
+      'Microphone is used only while recording; location only when automatic location & weather is used; photos and files only for items you pick to insert or import; notifications only for your to-do reminders and focus timer.';
+
+  @override
+  String get onboardingPrivacySec5Title => 'Third-party services';
+
+  @override
+  String get onboardingPrivacySec5Body =>
+      'Services involved in online features handle requests under their own privacy policies. Jotsy contains no advertising or third-party analytics SDKs.';
+
+  @override
+  String get onboardingPrivacyFooter =>
+      'Read the full Privacy Policy on the official Jotsy website.';
+
+  @override
+  String get onboardingTermsIntro =>
+      'Welcome to Jotsy. Please read these terms carefully before using the app. Continuing to use Jotsy means you understand and agree to these terms; if you do not agree, you may exit and uninstall the app.';
+
+  @override
+  String get onboardingTermsSec1Title => '1. About the Service';
+
+  @override
+  String get onboardingTermsSec1Body1 =>
+      'Jotsy is a free, open-source, local-first diary app (for Android, Windows, and Linux) with no ads, no accounts, and no developer-operated servers. It offers rich-text and multimedia journaling, notebooks, templates, time capsules, calendar and anniversaries, to-dos and focus timer, mind maps, local backups and exports, plus optional cloud backup, LAN sync, and bring-your-own-key AI assistant.';
+
+  @override
+  String get onboardingTermsSec1Body2 =>
+      'Jotsy is free to use. Any voluntary tip or donation supports development and maintenance only, does not form a paid service contract, and does not unlock additional features.';
+
+  @override
+  String get onboardingTermsSec2Title =>
+      '2. Your Content & Data Responsibility';
+
+  @override
+  String get onboardingTermsSec2Body1 =>
+      'All entries, photos, videos, recordings, attachments, and settings you create, import, or store in Jotsy belong solely to you. The developer claims no rights over your content and does not collect or access it. Please follow applicable laws and take responsibility for what you record, export, and share.';
+
+  @override
+  String get onboardingTermsSec2Body2 =>
+      'All data is stored locally on your device by default. Uninstalling the app, clearing app data, or losing or damaging your device may permanently erase your data. Forgotten backup encryption passwords or app passcodes cannot be recovered by the developer. Please export backups regularly or enable cloud backup / LAN sync, and keep passwords safe.';
+
+  @override
+  String get onboardingTermsSec3Title =>
+      '3. Online Features & Third-Party Services';
+
+  @override
+  String get onboardingTermsSec3Body1 =>
+      'When you choose to use automatic location & weather (Amap, QWeather), cloud backup & restore (WebDAV / S3 or authorized drives), update checks (GitHub Releases and mirrors), vendor or WPS cloud note import, or your own AI service, requests go directly from your device to those services without passing through the Jotsy developer.';
+
+  @override
+  String get onboardingTermsSec3Body2 =>
+      'Availability, pricing, API terms, and privacy policies of those third-party services are governed by their providers. Please safeguard your API keys and credentials and follow each provider\'s terms. AI assistant output comes from the model you configure and is for reference only.';
+
+  @override
+  String get onboardingTermsSec4Title => '4. Open-Source License';
+
+  @override
+  String get onboardingTermsSec4Body =>
+      'Jotsy\'s source code is licensed under the GNU General Public License v3.0 (GPL-3.0) at github.com/CikeSeven/jotsy. You may freely use, inspect, modify, and redistribute the source code under GPL-3.0; if anything in these terms conflicts with rights granted by GPL-3.0, GPL-3.0 prevails. Third-party open-source libraries and bundled fonts remain subject to their respective licenses.';
+
+  @override
+  String get onboardingTermsSec5Title => '5. Disclaimer';
+
+  @override
+  String get onboardingTermsSec5Body1 =>
+      'This software is provided \"AS IS\". To the fullest extent permitted by applicable law, the developer disclaims all express or implied warranties, including merchantability, fitness for a particular purpose, uninterrupted operation, or freedom from defects.';
+
+  @override
+  String get onboardingTermsSec5Body2 =>
+      'The developer is not liable for data loss, privacy exposure, or indirect damages caused by device failure, OS updates, accidental deletion or uninstallation, forgotten passwords, third-party service outages or changes, or using LAN sync on untrusted networks.';
+
+  @override
+  String get onboardingTermsSec6Title => '6. Changes & Contact';
+
+  @override
+  String get onboardingTermsSec6Body =>
+      'We may update these terms as features evolve and publish the latest version with its effective date in the app or repository; revision history is available in the GitHub commit log. For questions or feedback, please reach out via GitHub Issues (github.com/CikeSeven/jotsy/issues).';
+
+  @override
+  String get onboardingSkipSetup => 'Skip';
+
+  @override
+  String get onboardingNextStep => 'Next';
+
+  @override
+  String get onboardingFinishSetup => 'Finish';
+
+  @override
+  String onboardingStepLabel(int step, String name) {
+    return 'Step $step · $name';
+  }
+
+  @override
+  String get onboardingProgressLabel => 'Setup progress';
+
+  @override
+  String get onboardingStepLookName => 'Appearance';
+
+  @override
+  String get onboardingLookTitle => 'Pick a look you like';
+
+  @override
+  String get onboardingLookSubtitle =>
+      'Theme color and light/dark mode apply right away, and you can change them anytime in Settings.';
+
+  @override
+  String get onboardingPreviewCard1Date => 'Nov 29 · Sat';
+
+  @override
+  String get onboardingPreviewCard1Title => 'Evening walk after rain';
+
+  @override
+  String get onboardingPreviewCard1Body =>
+      'Fresh grass in the air as streetlamps flicker on one by one.';
+
+  @override
+  String get onboardingPreviewCard2Date => 'Nov 26 · Wed';
+
+  @override
+  String get onboardingPreviewCard2Title => 'A note to myself in a year';
+
+  @override
+  String get onboardingPreviewCard2Body =>
+      'Hope you still remember how today felt.';
+
+  @override
+  String get onboardingPreviewCard3Date => 'Nov 22 · Sat';
+
+  @override
+  String get onboardingPreviewCard3Title => 'Seaside boardwalk';
+
+  @override
+  String get onboardingPreviewDateHeader => 'Sun, Nov 30';
+
+  @override
+  String get onboardingPreviewTagPlan => 'Plan';
+
+  @override
+  String get onboardingThemeModeLabel => 'Theme mode';
+
+  @override
+  String get onboardingThemeColorLabel => 'Theme color';
+
+  @override
+  String get onboardingFontSizeLabel => 'Interface text size';
+
+  @override
+  String get onboardingFontSizeSmall => 'Small';
+
+  @override
+  String get onboardingFontSizeNormal => 'Standard';
+
+  @override
+  String get onboardingFontSizeLarge => 'Large';
+
+  @override
+  String get onboardingStepHomeName => 'Home';
+
+  @override
+  String get onboardingHomeTitle => 'Make home feel yours';
+
+  @override
+  String get onboardingHomeSubtitle =>
+      'Pick a diary card style and list layout so it opens just how you like.';
+
+  @override
+  String get onboardingCardStyleMoreHint =>
+      'More styles like Gallery, Journal, Mood, and Glass are in Settings › Appearance › Diary card style.';
+
+  @override
+  String get onboardingLayoutLabel => 'List layout';
+
+  @override
+  String get onboardingLayoutSingle => 'Single column';
+
+  @override
+  String get onboardingLayoutWaterfall => 'Two-column masonry';
+
+  @override
+  String get onboardingNavStyleLabel => 'Navigation bar style';
+
+  @override
+  String get onboardingStepFeaturesName => 'Features';
+
+  @override
+  String get onboardingFeaturesTitle => 'Turn on what you need';
+
+  @override
+  String get onboardingFeaturesSubtitle =>
+      'Turning a feature off only hides its entry; your data stays safe. Change anytime in Settings › Features.';
+
+  @override
+  String get onboardingPresetRecommended => 'Recommended';
+
+  @override
+  String get onboardingPresetMinimal => 'Minimal';
+
+  @override
+  String get onboardingPresetAll => 'All on';
+
+  @override
+  String onboardingFeaturesEnabledCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count features enabled',
+      one: '1 feature enabled',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onboardingFeaturesCustomNote(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count features enabled',
+      one: '1 feature enabled',
+    );
+    return 'Custom · $_temp0';
+  }
+
+  @override
+  String get onboardingAiMemoryDesc =>
+      'Remembers preferences, people, and updates across chats — sent only to your own service';
+
+  @override
+  String get onboardingAiTitle => 'Connect your AI service';
+
+  @override
+  String get onboardingAiSubtitle =>
+      'Jotsy has no built-in model — AI uses your own endpoint and key. You can also add one later.';
+
+  @override
+  String get onboardingAiPresetNote =>
+      'Presets only prefill the endpoint URL; models are fetched from the provider after connecting.';
+
+  @override
+  String get onboardingAiLocalSub => 'Local · No key required';
+
+  @override
+  String get onboardingAiCustomSub => 'Enter your own endpoint URL';
+
+  @override
+  String get onboardingAiChangeProvider => 'Change';
+
+  @override
+  String get onboardingAiKeyHint => 'Paste your API key';
+
+  @override
+  String get onboardingAiKeyOptionalHint => 'Optional for local services';
+
+  @override
+  String get onboardingAiKeyLocalNote =>
+      'Keys stay on this device — never backed up or synced';
+
+  @override
+  String get onboardingAiShowKey => 'Show key';
+
+  @override
+  String get onboardingAiHideKey => 'Hide key';
+
+  @override
+  String get onboardingAiTestAction => 'Test connection';
+
+  @override
+  String get onboardingAiRetestAction => 'Test again';
+
+  @override
+  String get onboardingAiTesting => 'Connecting…';
+
+  @override
+  String get onboardingAiTestAndContinue => 'Test & continue';
+
+  @override
+  String get onboardingAiSaveAndContinue => 'Save & continue';
+
+  @override
+  String get onboardingAiAddLater => 'Add later';
+
+  @override
+  String get onboardingAiSelectFirstToast =>
+      'Pick a provider first, or tap \"Add later\"';
+
+  @override
+  String get onboardingAiLaterToast =>
+      'AI assistant stays on; add a provider anytime in Settings › AI assistant';
+
+  @override
+  String get onboardingAiConnectOkTitle => 'Connected';
+
+  @override
+  String onboardingAiConnectOkBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Loaded $count models. You can pick and assign models anytime in Settings › AI assistant.',
+      one:
+          'Loaded 1 model. You can pick and assign models anytime in Settings › AI assistant.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onboardingAiConnectOkEmptyBody =>
+      'Connected, but no models were returned. You can add models manually in Settings › AI assistant.';
+
+  @override
+  String get onboardingAiConnectFailTitle => 'Connection failed';
+
+  @override
+  String get onboardingAiUrlInvalid =>
+      'Enter a URL starting with http:// or https://';
+
+  @override
+  String get onboardingAiKeyRequired => 'Please enter your API key first';
+
+  @override
+  String get onboardingStepSecurityName => 'Security & network';
+
+  @override
+  String get onboardingSecurityTitle => 'Finally, protect your diary';
+
+  @override
+  String get onboardingSecuritySubtitle =>
+      'You can adjust any of these later in Settings.';
+
+  @override
+  String get onboardingSecurityLockGroup => 'App lock';
+
+  @override
+  String get onboardingSecurityLockDesc =>
+      'Verify with fingerprint, face, or passcode when opening Jotsy';
+
+  @override
+  String get onboardingSecurityLockMethodLabel => 'Verification method';
+
+  @override
+  String get onboardingSecurityLockDelayLabel => 'Lock after leaving';
+
+  @override
+  String get onboardingSecurityNetworkGroup => 'Network';
+
+  @override
+  String get onboardingSecurityAutoUpdateDesc =>
+      'Checks for new versions on launch; reads version info only';
+
+  @override
+  String get onboardingSecurityReminderGroup => 'Reminders';
+
+  @override
+  String get onboardingSecurityNotifTitle => 'Notification permission';
+
+  @override
+  String get onboardingSecurityNotifDesc =>
+      'You enabled To-dos; reminders need notification permission';
+
+  @override
+  String get onboardingSecurityNotifAllow => 'Allow';
+
+  @override
+  String get onboardingSecurityNotifDone => 'Requested';
+
+  @override
+  String get onboardingDoneTitle => 'All set.\nWrite your first entry.';
+
+  @override
+  String get onboardingDoneSubtitle =>
+      'You can change any of these anytime in Settings.';
+
+  @override
+  String get onboardingDoneWriteFirst => 'Write first diary';
+
+  @override
+  String get onboardingDoneGoHome => 'Explore home first';
+
+  @override
+  String get onboardingDoneRestoreTitle =>
+      'Welcome back.\nLet\'s bring your diaries home.';
+
+  @override
+  String get onboardingDoneRestoreSubtitle =>
+      'Restoring brings back your entries and settings, so setup was skipped.';
+
+  @override
+  String get onboardingDoneStartRestore => 'Start restore';
+
+  @override
+  String onboardingSummaryFeatures(int count) {
+    return '$count enabled';
+  }
+
+  @override
+  String onboardingSummaryLockOn(String method) {
+    return 'On · $method';
+  }
+
+  @override
+  String get onboardingSummaryLockOff => 'Off';
+
+  @override
+  String get onboardingSummaryMemoryOn => 'Memory on';
+
+  @override
+  String get onboardingColorMonochrome => 'Mono';
 }

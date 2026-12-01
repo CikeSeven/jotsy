@@ -55,6 +55,7 @@
 - `lan_sync/`：局域网同步界面（同步页、设备详情页、扫码页）；界面控制器包着 `LanSyncService`，生产装配 `providers/lan_sync_engine_assembly.dart`。
 - `storage/`：存储管理界面（总览、媒体页、重复文件页、`sections/storage_location_card.dart` 桌面数据位置卡），操作流程 `controllers/storage_flows.dart`、`controllers/storage_location_flow.dart`。
 - `home_widgets/`：桌面小组件界面：小组件页与工作室、快照构建 `viewmodels/`、常驻同步与点按路由 `controllers/home_widget_launch_router.dart`。
+- `onboarding/`：启动欢迎页与首次引导流程：页面壳 `pages/onboarding_page.dart`、业务流程控制器 `controllers/onboarding_controller.dart`、状态模型 `models/onboarding_state.dart`、开场共享品牌舞台与有机图形 `widgets/`、欢迎 / 协议与隐私 / 外观 / 首页 / 功能 / AI / 安全与联网 / 完成各步骤区块 `sections/`。
 - `home/`：首页壳 `pages/home_page.dart`（切页、快捷键）；`models/home_tab.dart`（`HomeTab`）、导航栏样式 `models/home_bar_style/`、底栏与宽窗口侧栏 `widgets/home_bar/`；提示条入口 `widgets/home_hint_visibility_scope.dart`（`showTrackedSnackBar`）。
 - `calendar/`：日历 Tab（三档宽度布局、范围统计、纪念日与待办联动）。
 - `explore/`：探索 Tab：卡片注册表与布局、统计聚合（后台计算）、图表 `widgets/charts/`、媒体画廊页。

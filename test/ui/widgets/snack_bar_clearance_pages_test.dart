@@ -9,6 +9,7 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/file_embed_codec.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_document.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/pages/diary_video_fullscreen_page.dart';
@@ -157,6 +158,8 @@ void main() {
         addTearDown(tester.view.reset);
 
         SharedPreferences.setMockInitialValues(<String, Object>{
+          SettingsService.onboardingKey: OnboardingPreferences.completedCurrent
+              .encode(),
           'app.settings.app_features': '{"todos":true}',
         });
         final database = AppDatabase.forTesting(NativeDatabase.memory());

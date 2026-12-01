@@ -23,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
   private val backupFileSaverChannelName = "com.jotsy.diary/backup_file_saver"
   private val webCookiesChannelName = "com.jotsy.diary/web_cookies"
   private val screenWakeChannelName = "com.jotsy.diary/screen_wake"
+  private val appLifecycleChannelName = "com.jotsy.diary/app_lifecycle"
   private val backupFileSaverRequestCode = 7621
   private var pendingBackupSaveResult: MethodChannel.Result? = null
   private var pendingBackupSourcePath: String? = null
@@ -244,6 +245,16 @@ class MainActivity : FlutterFragmentActivity() {
               }
             }
             result.success(null)
+          }
+          else -> result.notImplemented()
+        }
+      }
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appLifecycleChannelName)
+      .setMethodCallHandler { call, result ->
+        when (call.method) {
+          "exitApp" -> {
+            result.success(null)
+            runOnUiThread { finishAndRemoveTask() }
           }
           else -> result.notImplemented()
         }

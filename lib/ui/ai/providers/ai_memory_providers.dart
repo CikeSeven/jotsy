@@ -93,12 +93,14 @@ class AiMemoryConsolidationState {
     this.running = false,
     this.currentChunk = 0,
     this.totalChunks = 0,
+    this.startedAt,
     this.lastOutcome,
   });
 
   final bool running;
   final int currentChunk;
   final int totalChunks;
+  final DateTime? startedAt;
   final AiMemoryConsolidationOutcome? lastOutcome;
 }
 
@@ -129,10 +131,12 @@ class AiMemoryConsolidationNotifier
     final prefs = ref.read(aiPreferencesProvider);
     final service = await ref.read(aiServiceProvider.future);
     final database = ref.read(appDatabaseProvider);
+    final startedAt = DateTime.now();
     state = AiMemoryConsolidationState(
       running: true,
       currentChunk: 0,
       totalChunks: workload.estimatedRequests,
+      startedAt: startedAt,
       lastOutcome: state.lastOutcome,
     );
     try {
@@ -150,6 +154,7 @@ class AiMemoryConsolidationNotifier
             running: true,
             currentChunk: current,
             totalChunks: total,
+            startedAt: startedAt,
             lastOutcome: state.lastOutcome,
           );
         },

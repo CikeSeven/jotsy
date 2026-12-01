@@ -7,6 +7,7 @@ import '../../../../core/services/http_cancel_token.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/widgets/app_card_surface.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
+import '../../../widgets/expressive_loading_indicator.dart';
 import '../../controllers/ai_provider_flows.dart';
 import '../../providers/ai_providers.dart';
 import '../../viewmodels/ai_labels.dart';
@@ -154,9 +155,26 @@ class _AiStatusCardState extends ConsumerState<AiStatusCard> {
               FilledButton.tonalIcon(
                 style: tonal,
                 onPressed: testing ? null : () => _test(model),
-                icon: const FaIcon(FontAwesomeIcons.plugCircleCheck, size: 14),
+                icon: testing
+                    ? ExpressiveLoadingIndicator(
+                        size: 14,
+                        semanticLabel: l10n.aiStatusTesting,
+                      )
+                    : const FaIcon(FontAwesomeIcons.plugCircleCheck, size: 14),
                 label: Text(testing ? l10n.aiStatusTesting : l10n.aiStatusTest),
               ),
+              if (testing)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.onSurfaceVariant,
+                  ),
+                  onPressed: () {
+                    final token = _testing;
+                    token?.cancel();
+                    setState(() => _testing = null);
+                  },
+                  child: Text(l10n.commonCancel),
+                ),
               if (_result != null)
                 Text(
                   _result!,

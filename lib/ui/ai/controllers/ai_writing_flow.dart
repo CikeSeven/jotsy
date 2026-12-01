@@ -12,9 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/ai/ai_failure.dart';
+import '../../../core/services/ai/ai_models.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
+import '../../../core/services/ai/ai_service.dart';
 import '../../../core/services/ai/ai_vision.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/http_cancel_token.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
@@ -99,24 +102,43 @@ Future<void> copyAiResult(BuildContext context, String text) async {
   if (context.mounted) _hint(context, context.l10n.aiPanelCopied);
 }
 
-/// 智能填写：一次请求同时拿到标题、标签与心情的建议。没有正文时提示；
-/// 失败时提示原因并返回 null。
-Future<AiSuggestion?> requestAiSuggestion(
+/// 已通过模型解析、记忆实体读取与隐私确认的智能填写请求包，可直接执行或
+/// 交给 [showAiSuggestionSheet] 在面板内加载并支持失败就地重试。
+class AiSuggestionPrepared {
+  const AiSuggestionPrepared({
+    required this.service,
+    required this.model,
+    required this.request,
+    required this.existingTags,
+    required this.moods,
+  });
+
+  final AiService service;
+  final AiResolvedModel model;
+  final AiRequest request;
+  final List<String> existingTags;
+  final List<String> moods;
+}
+
+/// 准备智能填写请求：检查正文 → 解析模型 → 读取记忆实体 → 按隐私设置确认。
+/// 未通过校验或用户取消确认时返回 null。
+Future<AiSuggestionPrepared?> prepareAiSuggestion(
   BuildContext context,
   WidgetRef ref, {
   required AiContextDiary diary,
   required List<String> tags,
   required List<String> moods,
+  bool showHints = true,
 }) async {
   final l10n = context.l10n;
   if (diary.contentText.trim().isEmpty && diary.title.trim().isEmpty) {
-    _hint(context, l10n.aiSuggestNeedContent);
+    if (showHints) _hint(context, l10n.aiSuggestNeedContent);
     return null;
   }
   final service = await ref.read(aiServiceProvider.future);
   final model = service.resolve(AiTaskKind.suggest);
   if (model == null) {
-    if (context.mounted) _hint(context, l10n.aiErrorNotConfigured);
+    if (showHints && context.mounted) _hint(context, l10n.aiErrorNotConfigured);
     return null;
   }
   if (!context.mounted) return null;
@@ -149,38 +171,99 @@ Future<AiSuggestion?> requestAiSuggestion(
     appLocale: Localizations.localeOf(context),
     sample: diary.contentText,
   );
-  try {
-    final completion = await service.complete(
-      model,
-      aiSuggestRequest(
-        kit,
-        diary: diary,
-        tags: tags,
-        moods: moods,
-        entityNames: entityNames,
-      ),
-    );
-    final suggestion = AiSuggestion.parse(
-      completion.text,
-      existingTags: tags,
+  return AiSuggestionPrepared(
+    service: service,
+    model: model,
+    request: aiSuggestRequest(
+      kit,
+      diary: diary,
+      tags: tags,
       moods: moods,
+      entityNames: entityNames,
+    ),
+    existingTags: tags,
+    moods: moods,
+  );
+}
+
+/// 执行一份已准备好的智能填写请求；取消时抛出 [AiFailureKind.cancelled]。
+Future<AiSuggestion> executeAiSuggestion(
+  AiSuggestionPrepared prepared, {
+  HttpCancelToken? cancelToken,
+}) async {
+  final completion = await prepared.service.complete(
+    prepared.model,
+    prepared.request,
+    cancelToken: cancelToken,
+  );
+  return AiSuggestion.parse(
+    completion.text,
+    existingTags: prepared.existingTags,
+    moods: prepared.moods,
+  );
+}
+
+/// 智能填写：一次请求同时拿到标题、标签与心情的建议。没有正文时提示；
+/// 取消或失败时返回 null（非取消失败在 [showHints] 为 true 时提示原因）。
+Future<AiSuggestion?> requestAiSuggestion(
+  BuildContext context,
+  WidgetRef ref, {
+  required AiContextDiary diary,
+  required List<String> tags,
+  required List<String> moods,
+  HttpCancelToken? cancelToken,
+  VoidCallback? onRequestStarted,
+  bool showHints = true,
+  bool showEmptyHint = true,
+}) async {
+  final l10n = context.l10n;
+  final prepared = await prepareAiSuggestion(
+    context,
+    ref,
+    diary: diary,
+    tags: tags,
+    moods: moods,
+    showHints: showHints,
+  );
+  if (prepared == null ||
+      !context.mounted ||
+      (cancelToken?.isCancelled ?? false)) {
+    return null;
+  }
+  onRequestStarted?.call();
+  try {
+    final suggestion = await executeAiSuggestion(
+      prepared,
+      cancelToken: cancelToken,
     );
-    if (suggestion.isEmpty && context.mounted) {
+    if (cancelToken?.isCancelled ?? false) return null;
+    if (suggestion.isEmpty && showHints && showEmptyHint && context.mounted) {
       _hint(context, l10n.aiSuggestNothing);
     }
     return suggestion;
+  } on AiException catch (error) {
+    if (error.kind == AiFailureKind.cancelled) return null;
+    if (showHints && context.mounted) {
+      _hint(context, aiErrorMessage(l10n, error));
+    }
+    return null;
   } catch (error) {
-    if (context.mounted) _hint(context, aiErrorMessage(l10n, error));
+    if (showHints && context.mounted) {
+      _hint(context, aiErrorMessage(l10n, error));
+    }
     return null;
   }
 }
 
-/// 用视觉模型描述一张图片，返回描述文字（失败时提示并返回 null）。
+/// 用视觉模型描述一张图片，返回描述文字（取消或失败返回 null；进度状态由
+/// 调用方结合图片块徽章与顶部活动胶囊展示，不再只弹短暂 Toast）。
 Future<String?> describeAiImage(
   BuildContext context,
   WidgetRef ref,
-  String source,
-) async {
+  String source, {
+  HttpCancelToken? cancelToken,
+  VoidCallback? onRequestStarted,
+}) async {
   final l10n = context.l10n;
   final prefs = ref.read(aiPreferencesProvider);
   final service = await ref.read(aiServiceProvider.future);
@@ -194,27 +277,39 @@ Future<String?> describeAiImage(
     return null;
   }
   final image = await AiVisionImages.load(source, maxSide: prefs.visionMaxSide);
-  if (image == null || !context.mounted) return null;
+  if (image == null ||
+      !context.mounted ||
+      (cancelToken?.isCancelled ?? false)) {
+    return null;
+  }
   final ok = await confirmAiSend(
     context,
     ref,
     model: model,
     summary: const AiSendSummary(words: 0, images: 1),
   );
-  if (!ok || !context.mounted) return null;
-  _hint(context, l10n.aiImageDescribing);
+  if (!ok || !context.mounted || (cancelToken?.isCancelled ?? false)) {
+    return null;
+  }
   final kit = AiPromptKit.resolve(
     prefs: prefs,
     appLocale: Localizations.localeOf(context),
   );
+  onRequestStarted?.call();
   try {
     final completion = await service.complete(
       model,
       aiDescribeImageRequest(kit, image),
+      cancelToken: cancelToken,
     );
+    if (cancelToken?.isCancelled ?? false) return null;
     final text = completion.text.trim();
     return text.isEmpty ? null : text;
   } on AiException catch (error) {
+    if (error.kind == AiFailureKind.cancelled) return null;
+    if (context.mounted) _hint(context, aiErrorMessage(l10n, error));
+    return null;
+  } catch (error) {
     if (context.mounted) _hint(context, aiErrorMessage(l10n, error));
     return null;
   }

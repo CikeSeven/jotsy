@@ -210,14 +210,20 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
                 }
               }
             },
-            child: DiaryEmbeddedImage(
-              source: source,
-              heroTag: tag,
-              foldLongImages: effectiveFold,
-              thumbnail: thumbnail,
-              allowInlineLivePlayback: widget.controller.readOnly && !thumbnail,
-              livePhotoPlayerFactory: widget.videoPlayerFactory,
-              bounds: _imageBoundsPreview ?? diaryImageEmbedBounds(node),
+            child: ValueListenableBuilder<Set<String>>(
+              valueListenable: widget.controller.describingImageNodeIds,
+              builder: (BuildContext context, Set<String> describingIds, _) =>
+                  DiaryEmbeddedImage(
+                    source: source,
+                    heroTag: tag,
+                    foldLongImages: effectiveFold,
+                    thumbnail: thumbnail,
+                    allowInlineLivePlayback:
+                        widget.controller.readOnly && !thumbnail,
+                    livePhotoPlayerFactory: widget.videoPlayerFactory,
+                    bounds: _imageBoundsPreview ?? diaryImageEmbedBounds(node),
+                    aiDescribing: describingIds.contains(node.id),
+                  ),
             ),
           ),
         );

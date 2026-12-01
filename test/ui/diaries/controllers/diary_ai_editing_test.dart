@@ -266,4 +266,123 @@ void main() {
     expect(texts(controller), ['only', 'appended']);
     controller.dispose();
   });
+
+  group('insertDiaryAiImageDescription & undoDiaryAiInsertedBlock', () {
+    DiaryEditorController imageDoc() => controllerWith([
+      {
+        'type': 'image',
+        'data': {'url': 'local/photo.jpg'},
+      },
+      block('paragraph', 'tail'),
+    ]);
+
+    test(
+      'preserves block if user bolded, linked, changed type, or added child',
+      () {
+        // 1) 加粗：纯文本未变但富文本属性变化 → 撤销不删块。
+        {
+          final controller = imageDoc();
+          final image = controller.document.root.children.first;
+          final inserted = insertDiaryAiImageDescription(
+            controller,
+            text: 'A sunny park.',
+            anchorNodeId: image.id,
+          )!;
+          final insertedNode = controller.document.nodeAtPath([1])!;
+          controller.apply(
+            controller.state.transaction
+              ..formatText(insertedNode, 0, 1, {'bold': true}),
+          );
+          expect(undoDiaryAiInsertedBlock(controller, inserted), isFalse);
+          expect(texts(controller), ['A sunny park.', 'tail']);
+          controller.dispose();
+        }
+
+        // 2) 加链接：纯文本未变但带有 href 属性 → 撤销不删块。
+        {
+          final controller = imageDoc();
+          final image = controller.document.root.children.first;
+          final inserted = insertDiaryAiImageDescription(
+            controller,
+            text: 'A sunny park.',
+            anchorNodeId: image.id,
+          )!;
+          final insertedNode = controller.document.nodeAtPath([1])!;
+          controller.apply(
+            controller.state.transaction
+              ..formatText(insertedNode, 2, 5, {'href': 'https://example.com'}),
+          );
+          expect(undoDiaryAiInsertedBlock(controller, inserted), isFalse);
+          expect(texts(controller), ['A sunny park.', 'tail']);
+          controller.dispose();
+        }
+
+        // 3) 改为标题块：纯文本未变但节点类型变化 → 撤销不删块。
+        {
+          final controller = imageDoc();
+          final image = controller.document.root.children.first;
+          final inserted = insertDiaryAiImageDescription(
+            controller,
+            text: 'A sunny park.',
+            anchorNodeId: image.id,
+          )!;
+          final insertedNode = controller.document.nodeAtPath([1])!;
+          controller.apply(
+            controller.state.transaction..updateNodeType(
+              insertedNode,
+              'heading',
+              {...insertedNode.attributes, 'level': 2},
+            ),
+          );
+          expect(undoDiaryAiInsertedBlock(controller, inserted), isFalse);
+          expect(types(controller), ['image', 'heading', 'paragraph']);
+          controller.dispose();
+        }
+
+        // 4) 新增子块：父块纯文本未变但 children 变化 → 撤销不删块。
+        {
+          final controller = imageDoc();
+          final image = controller.document.root.children.first;
+          final inserted = insertDiaryAiImageDescription(
+            controller,
+            text: 'A sunny park.',
+            anchorNodeId: image.id,
+          )!;
+          controller.apply(
+            controller.state.transaction
+              ..insertNode([1, 0], af.paragraphNode(text: 'child note')),
+          );
+          expect(undoDiaryAiInsertedBlock(controller, inserted), isFalse);
+          expect(controller.document.nodeAtPath([1])?.children, hasLength(1));
+          controller.dispose();
+        }
+      },
+    );
+
+    test(
+      'removes unmodified description after unrelated edit and shifts selection',
+      () {
+        final controller = imageDoc();
+        final image = controller.document.root.children.first;
+        final inserted = insertDiaryAiImageDescription(
+          controller,
+          text: 'A sunny park.',
+          anchorNodeId: image.id,
+        )!;
+        final tail = controller.document.nodeAtPath([2])!;
+        controller.apply(
+          controller.state.transaction
+            ..insertText(tail, 4, ' edited')
+            ..afterSelection = af.Selection.collapsed(
+              af.Position(path: [2], offset: 11),
+            ),
+        );
+        expect(undoDiaryAiInsertedBlock(controller, inserted), isTrue);
+        expect(texts(controller), ['tail edited']);
+        expect(controller.selection?.end.path, [1]);
+        expect(controller.selection?.end.offset, 11);
+        controller.dispose();
+      },
+    );
+  });
 }

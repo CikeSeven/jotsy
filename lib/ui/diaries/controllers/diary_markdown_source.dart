@@ -164,6 +164,15 @@ class DiaryMarkdownSourceSession {
     return _topBlockRanges[clamped];
   }
 
+  /// 返回富文本节点路径 [path] 对应的唯一媒体/嵌入占位标记；普通文本块返回 null。
+  String? markForPath(List<int> path) {
+    if (path.isEmpty) return null;
+    for (final row in _rows) {
+      if (_samePath(row.path, path)) return row.mark;
+    }
+    return null;
+  }
+
   /// 将富文本中的节点 [path] 与块内纯文本偏移 [inlineOffset] 映射到 [initialText]
   /// 中的近似字符偏移，供切换进入源码模式时同步光标与视口锚点。
   int? sourceOffsetForPosition(List<int> path, int inlineOffset) {

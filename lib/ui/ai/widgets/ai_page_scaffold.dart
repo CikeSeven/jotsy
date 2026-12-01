@@ -22,6 +22,7 @@ class AiPageScaffold extends StatelessWidget {
     this.actions = const <Widget>[],
     this.area = AppBackgroundArea.settings,
     this.floatingActionButton,
+    this.topOverlay,
     this.onWillPopGuard,
   });
 
@@ -35,12 +36,24 @@ class AiPageScaffold extends StatelessWidget {
   final AppBackgroundArea area;
   final Widget? floatingActionButton;
 
+  /// 叠在正文顶部的悬浮条（如 [AiActivityPill]），不随滚动移出视口。
+  final Widget? topOverlay;
+
   /// 返回前的拦截（如“放弃未保存的修改？”）；返回 true 才离开。
   final Future<bool> Function()? onWillPopGuard;
 
   @override
   Widget build(BuildContext context) {
     final guard = onWillPopGuard;
+    final Widget body = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final side = FormWidth.extra(constraints.maxWidth);
+        final padding = EdgeInsets.fromLTRB(side, 12, side, 32);
+        final builder = bodyBuilder;
+        if (builder != null) return builder(context, padding);
+        return ListView(padding: padding, children: children);
+      },
+    );
     Widget page = AppPageBackground(
       area: area,
       // 点输入框以外的地方即收起键盘：设置页里的输入框多，手机上默认点外面
@@ -60,15 +73,20 @@ class AiPageScaffold extends StatelessWidget {
                 icon: const FaIcon(FontAwesomeIcons.angleLeft, size: 18),
               ),
             ),
-            body: LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final side = FormWidth.extra(constraints.maxWidth);
-                final padding = EdgeInsets.fromLTRB(side, 12, side, 32);
-                final builder = bodyBuilder;
-                if (builder != null) return builder(context, padding);
-                return ListView(padding: padding, children: children);
-              },
-            ),
+            body: topOverlay == null
+                ? body
+                : Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      body,
+                      Positioned(
+                        top: 8,
+                        left: 16,
+                        right: 16,
+                        child: topOverlay!,
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

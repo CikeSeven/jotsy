@@ -495,6 +495,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
           ? widget.footer
           : Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.footer != null) widget.footer!,
                 SizedBox(

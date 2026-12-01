@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
@@ -34,6 +35,70 @@ class TianyueDatabaseSchema {
   String selectColumns(Set<String> columns, List<String> names) => names
       .map((name) => columns.contains(name) ? '"$name"' : 'NULL AS "$name"')
       .join(', ');
+}
+
+/// 生成天悦来源库的单向摘要标识（固定 24 位十六进制），绝不在 `sourceKey` 或
+/// 元数据里暴露明文 `keystore` 密钥。
+String tianyueDatabaseScopeHash(String kind, String material) {
+  final digest = crypto.sha256
+      .convert(utf8.encode('tianyue-db:$kind:$material'))
+      .toString()
+      .substring(0, 24);
+  return '$kind:$digest';
+}
+
+/// 从数据库自身读取稳定的来源库身份（用于未加密或无 `keystore` 的数据库）：
+///
+/// 1. 优先读取真实天悦数据库 CRDT 列的建库节点 `node_id`（优先建库时一次性写入
+///    的内置字典表 `feels` / `weathers`，再依次回退其他表最小 `id` 行），
+///    同一库内增删改日记不会改变该值，不同独立安装的 `node_id` 各自唯一；
+/// 2. 次选内置表 `feels` / `weathers` 首行的建库时间戳 `create_at`（标记为
+///    `seed:`，需与单篇日记的不可变创建时间联合使用）。
+/// 3. 均不存在时返回 null，交由调用方结合单篇日记的 `id` 与不可变创建时间区分。
+String? readTianyueDatabaseIdentity(TianyueDatabaseSchema schema) {
+  const nodeTables = <String>[
+    'feels',
+    'weathers',
+    'configs',
+    'categories',
+    'tags',
+    'diaries',
+  ];
+  for (final table in nodeTables) {
+    final columns = schema.columnsOf(table);
+    if (!columns.contains('node_id')) continue;
+    final orderCol = columns.contains('id') ? 'id' : 'rowid';
+    final rows = schema.database.select(
+      'SELECT node_id FROM "$table" '
+      "WHERE node_id IS NOT NULL AND TRIM(CAST(node_id AS TEXT)) != '' "
+      'ORDER BY $orderCol LIMIT 1',
+    );
+    if (rows.isEmpty) continue;
+    final nodeId = journalString(rows.first['node_id']?.toString());
+    if (nodeId != null) {
+      return tianyueDatabaseScopeHash('node', nodeId);
+    }
+  }
+
+  for (final table in const <String>['feels', 'weathers']) {
+    final columns = schema.columnsOf(table);
+    if (!columns.contains('create_at')) continue;
+    final orderCol = columns.contains('id') ? 'id' : 'rowid';
+    final rows = schema.database.select(
+      'SELECT create_at FROM "$table" '
+      'WHERE create_at IS NOT NULL '
+      'ORDER BY $orderCol LIMIT 1',
+    );
+    if (rows.isEmpty) continue;
+    final seedTime = tianyueTime(rows.first['create_at']);
+    if (seedTime != null) {
+      return tianyueDatabaseScopeHash(
+        'seed',
+        '${seedTime.millisecondsSinceEpoch}',
+      );
+    }
+  }
+  return null;
 }
 
 /// 读取有效的模板日记 ID（`diary_templates.diary_id`），解析正文时排除。

@@ -71,7 +71,8 @@ bool looksLikeSqlCipherFile(File file) {
   return length >= 1024 && length % 1024 == 0 && !isPlainSqliteFile(file);
 }
 
-/// 把 SQLCipher 加密的 [source] 解密写出到 [destination]（同步流式逐页处理）。
+/// 把 SQLCipher 加密的 [source] 解密写出到 [destination]（同步流式逐页处理），
+/// 并返回实际通过校验的密钥与首页 16 字节随机盐，供调用方派生来源库身份。
 ///
 /// [passphrase] 为 `keystore` 原文；若原文含尾随换行且校验失败，会回退尝试
 /// 去掉首尾空白后的值，兼容手工保存过 `keystore` 的情况。
@@ -79,7 +80,7 @@ bool looksLikeSqlCipherFile(File file) {
 /// 若同目录存在非空 [walSource]（`db.sqlite-wal`），会按 SQLite WAL 规范校验
 /// 并解密其中全部已提交事务帧覆写到输出库；若 WAL 损坏、页大小不匹配或已提交帧
 /// 校验失败则直接报错，绝不静默退回旧主库快照。
-void decryptTianyueSqlCipher(
+({String passphrase, Uint8List salt}) decryptTianyueSqlCipher(
   File source,
   File destination, {
   required String passphrase,
@@ -147,14 +148,15 @@ void decryptTianyueSqlCipher(
       }
 
       for (final candidate in candidates) {
-        if (_tryDecrypt(
+        final salt = _tryDecrypt(
           source,
           destination,
           candidate,
           profile,
           walSnapshot: walSnapshot,
-        )) {
-          return;
+        );
+        if (salt != null) {
+          return (passphrase: candidate, salt: salt);
         }
       }
     }
@@ -171,7 +173,7 @@ void decryptTianyueSqlCipher(
   }
 }
 
-bool _tryDecrypt(
+Uint8List? _tryDecrypt(
   File source,
   File destination,
   String passphrase,
@@ -181,7 +183,7 @@ bool _tryDecrypt(
   final length = source.lengthSync();
   final pageSize = profile.pageSize;
   if (length > 0 && (length < pageSize || length % pageSize != 0)) {
-    return false;
+    return null;
   }
   final pageCount = length ~/ pageSize;
 
@@ -190,7 +192,7 @@ bool _tryDecrypt(
     final Uint8List firstPage;
     if (pageCount > 0) {
       firstPage = Uint8List(pageSize);
-      if (reader.readIntoSync(firstPage) != pageSize) return false;
+      if (reader.readIntoSync(firstPage) != pageSize) return null;
     } else {
       final walPage1 = walSnapshot?.committedPages[1];
       if (walPage1 == null) {
@@ -201,7 +203,7 @@ bool _tryDecrypt(
 
     final salt = Uint8List.sublistView(firstPage, 0, _saltLength);
     final keys = _deriveKeys(passphrase, salt, profile);
-    if (keys == null) return false;
+    if (keys == null) return null;
 
     final hmac = crypto.Hmac(profile.hash, keys.hmacKey);
     final pageBuffer = Uint8List(pageSize);
@@ -215,9 +217,9 @@ bool _tryDecrypt(
       encKey: keys.encKey,
       hmac: hmac,
     )) {
-      return false;
+      return null;
     }
-    if (!_validDecryptedHeader(pageBuffer, profile)) return false;
+    if (!_validDecryptedHeader(pageBuffer, profile)) return null;
 
     // 明文单文件输出统一改为 legacy rollback 模式，避免只读打开时再寻找 -wal/-shm。
     _clearWalHeaderFlags(pageBuffer);
@@ -229,7 +231,7 @@ bool _tryDecrypt(
         writer.writeFromSync(pageBuffer);
         final encryptedPage = Uint8List(pageSize);
         for (var pageNumber = 2; pageNumber <= pageCount; pageNumber++) {
-          if (reader.readIntoSync(encryptedPage) != pageSize) return false;
+          if (reader.readIntoSync(encryptedPage) != pageSize) return null;
           if (!_decryptPage(
             encrypted: encryptedPage,
             decrypted: pageBuffer,
@@ -239,7 +241,7 @@ bool _tryDecrypt(
             encKey: keys.encKey,
             hmac: hmac,
           )) {
-            return false;
+            return null;
           }
           writer.writeFromSync(pageBuffer);
         }
@@ -288,7 +290,7 @@ bool _tryDecrypt(
       }
 
       writer.flushSync();
-      return true;
+      return Uint8List.fromList(salt);
     } finally {
       writer.closeSync();
     }

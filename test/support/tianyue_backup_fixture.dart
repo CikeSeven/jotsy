@@ -334,11 +334,12 @@ class TianyueBackupFixture {
   Uint8List closeAndReadBytes({
     bool encrypted = true,
     String key = defaultKey,
+    List<int>? salt,
   }) {
     database.close();
     final plain = File(dbPath).readAsBytesSync();
     if (!encrypted) return plain;
-    return encryptTianyueSqlCipher(plain, key, v3: sqlCipherV3);
+    return encryptTianyueSqlCipher(plain, key, v3: sqlCipherV3, salt: salt);
   }
 
   /// 关闭数据库并打包为天悦日记 ZIP（默认 SQLCipher 4 加密 + `keystore`）。
@@ -347,10 +348,15 @@ class TianyueBackupFixture {
     String rootDir = 'TianYueDiary',
     bool encrypted = true,
     String key = defaultKey,
+    List<int>? salt,
     bool includeKeystore = true,
     String? keystoreContent,
   }) {
-    final dbBytes = closeAndReadBytes(encrypted: encrypted, key: key);
+    final dbBytes = closeAndReadBytes(
+      encrypted: encrypted,
+      key: key,
+      salt: salt,
+    );
     final archive = Archive();
     String prefix(String rel) => rootDir.isEmpty ? rel : '$rootDir/$rel';
     void add(String rel, List<int> bytes) =>
@@ -405,6 +411,7 @@ Uint8List encryptTianyueSqlCipher(
   Uint8List plaintext,
   String passphrase, {
   bool v3 = false,
+  List<int>? salt,
 }) {
   final pageSize = v3 ? 1024 : 4096;
   final kdfIter = v3 ? 64000 : 256000;
@@ -415,16 +422,21 @@ Uint8List encryptTianyueSqlCipher(
   if (plaintext.isEmpty || plaintext.length % pageSize != 0) {
     throw ArgumentError('plaintext length must be a multiple of $pageSize');
   }
-  final salt = Uint8List.fromList(
-    List<int>.generate(16, (i) => (0xA1 + i * 17) & 0xFF),
-  );
+  if (salt != null && salt.length != 16) {
+    throw ArgumentError.value(salt.length, 'salt', 'must be 16 bytes');
+  }
+  final resolvedSalt = salt != null
+      ? Uint8List.fromList(salt)
+      : Uint8List.fromList(
+          List<int>.generate(16, (i) => (0xA1 + i * 17) & 0xFF),
+        );
   final hmacSalt = Uint8List(16);
   for (var i = 0; i < 16; i++) {
-    hmacSalt[i] = salt[i] ^ 0x3A;
+    hmacSalt[i] = resolvedSalt[i] ^ 0x3A;
   }
   final encKey = _pbkdf2(
     Uint8List.fromList(passphrase.codeUnits),
-    salt,
+    resolvedSalt,
     kdfIter,
     32,
     hash,
@@ -445,7 +457,7 @@ Uint8List encryptTianyueSqlCipher(
       List<int>.generate(16, (i) => (0x31 + pageIndex * 7 + i * 13) & 0xFF),
     );
     if (pageIndex == 0) {
-      output.setRange(0, 16, salt);
+      output.setRange(0, 16, resolvedSalt);
     }
 
     cipher.init(true, pc.ParametersWithIV(pc.KeyParameter(encKey), iv));

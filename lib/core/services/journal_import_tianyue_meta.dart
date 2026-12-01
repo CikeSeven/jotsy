@@ -155,9 +155,10 @@ DateTime? tianyueTime(Object? raw) {
     if (parsed != null) return parsed;
   }
   final number = journalNumber(raw);
-  if (number == null || number <= 0) return null;
+  if (number == null || number == 0) return null;
   final abs = number.abs();
-  // Drift 默认 Unix 秒（约 1e9）；超过 1e14 视为微秒，超过 1e11 视为毫秒。
+  // Drift 默认 Unix 秒（约 1e9，支持 1970 年以前的负时间戳）；按绝对值区分
+  // 微秒（≥ 1e14）、毫秒（≥ 1e11）与秒，保留原符号换算日期。
   if (abs >= 1e14) return journalEpochTime(number, microseconds: true);
   if (abs >= 1e11) return journalEpochTime(number);
   return journalEpochTime(number * 1000);

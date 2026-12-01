@@ -73,19 +73,20 @@ JournalImportParseResult parseTianyueDiaryExport(
     return parseTianyueFileExport(input, media, prelistedFiles: files);
   }
 
-  final openPath = _prepareReadableDatabase(
+  final prepared = _prepareReadableDatabase(
     dbFile,
     walFile: _findWalFile(dbFile, files),
-    keystoreFile: _findKeystoreFile(dbFile, files),
+    keystoreFile: _findKeystoreFile(dbFile, root, files),
     stagingPath: media.stagingPath,
   );
-  final database = _openSqlite(openPath);
+  final database = _openSqlite(prepared.path);
   try {
     return _parseDatabase(
       database,
       media: media,
       assetFiles: files,
       extractRoot: root,
+      databaseIdentity: prepared.databaseIdentity,
     );
   } on SqliteException {
     throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
@@ -132,15 +133,22 @@ Database _openSqlite(String path) {
   }
 }
 
-/// 准备可供标准 sqlite3 打开的数据库路径：未加密直接返回，SQLCipher 密文则
-/// 结合 `keystore` 与同目录 `db.sqlite-wal`（如有）解密重放到暂存区。
-String _prepareReadableDatabase(
+/// 准备可供标准 sqlite3 打开的数据库路径及来源库身份：未加密直接返回
+/// （若同目录附带合法 `keystore` 一并派生身份），SQLCipher 密文则结合
+/// `keystore` 与同目录 `db.sqlite-wal`（如有）解密重放到暂存区，并以匹配成功
+/// 的密钥和首页 16 字节盐派生单向哈希身份。
+({String path, String? databaseIdentity}) _prepareReadableDatabase(
   File dbFile, {
   required File? walFile,
   required File? keystoreFile,
   required String stagingPath,
 }) {
-  if (isPlainSqliteFile(dbFile)) return dbFile.path;
+  if (isPlainSqliteFile(dbFile)) {
+    return (
+      path: dbFile.path,
+      databaseIdentity: _readPlainKeystoreIdentity(keystoreFile),
+    );
+  }
   final hasWal =
       walFile != null && walFile.existsSync() && walFile.lengthSync() > 0;
   if (keystoreFile == null) {
@@ -164,8 +172,9 @@ String _prepareReadableDatabase(
     );
   }
   final decrypted = File(p.join(stagingPath, 'tianyue_decrypted.sqlite'));
+  final ({String passphrase, List<int> salt}) cipherMeta;
   try {
-    decryptTianyueSqlCipher(
+    cipherMeta = decryptTianyueSqlCipher(
       dbFile,
       decrypted,
       passphrase: key,
@@ -179,8 +188,30 @@ String _prepareReadableDatabase(
       encrypted: error.wrongKey,
     );
   }
-  return decrypted.path;
+  return (
+    path: decrypted.path,
+    databaseIdentity: tianyueDatabaseScopeHash(
+      'cipher',
+      '${cipherMeta.passphrase}:${_hexBytes(cipherMeta.salt)}',
+    ),
+  );
 }
+
+String? _readPlainKeystoreIdentity(File? keystoreFile) {
+  if (keystoreFile == null || !keystoreFile.existsSync()) return null;
+  try {
+    final trimmed = readJournalText(keystoreFile).trim();
+    if (trimmed.isEmpty) return null;
+    return tianyueDatabaseScopeHash('key', trimmed);
+  } on FormatException {
+    return null;
+  } on FileSystemException {
+    return null;
+  }
+}
+
+String _hexBytes(List<int> bytes) =>
+    bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 
 bool _looksLikeValidWalHeader(File walFile) {
   try {
@@ -193,9 +224,16 @@ bool _looksLikeValidWalHeader(File walFile) {
 File? _findDatabaseFile(String root, List<File> files) {
   final exact =
       files
-          .where((file) => p.basename(file.path).toLowerCase() == 'db.sqlite')
+          .where(
+            (file) =>
+                p.basename(file.path).toLowerCase() == 'db.sqlite' &&
+                !_isInsideExportAssetDirectory(file.path, root),
+          )
           .toList()
-        ..sort((a, b) => _depth(a.path, root).compareTo(_depth(b.path, root)));
+        ..sort((a, b) {
+          final byDepth = _depth(a.path, root).compareTo(_depth(b.path, root));
+          return byDepth != 0 ? byDepth : a.path.compareTo(b.path);
+        });
   return exact.isEmpty ? null : exact.first;
 }
 
@@ -212,13 +250,32 @@ File? _findWalFile(File dbFile, List<File> files) {
   return direct.existsSync() ? direct : null;
 }
 
-File? _findKeystoreFile(File dbFile, List<File> files) {
+File? _findKeystoreFile(File dbFile, String root, List<File> files) {
   final sibling = File(p.join(p.dirname(dbFile.path), 'keystore'));
   if (sibling.existsSync()) return sibling;
   final candidates = files
-      .where((file) => p.basename(file.path).toLowerCase() == 'keystore')
+      .where(
+        (file) =>
+            p.basename(file.path).toLowerCase() == 'keystore' &&
+            !_isInsideExportAssetDirectory(file.path, root),
+      )
       .toList();
   return candidates.isEmpty ? null : candidates.first;
+}
+
+/// 位于导出附件目录（`assets/`、`Assets/` 或 `*.textbundle/`）下的文件属于
+/// 日记附件，绝不当作数据库备份主库或密钥文件。
+bool _isInsideExportAssetDirectory(String filePath, String root) {
+  final rel = p.relative(filePath, from: root);
+  final segments = p.split(rel);
+  if (segments.length <= 1) return false;
+  for (var i = 0; i < segments.length - 1; i++) {
+    final lower = segments[i].toLowerCase();
+    if (lower == 'assets' || lower.endsWith('.textbundle')) {
+      return true;
+    }
+  }
+  return false;
 }
 
 int _depth(String path, String root) =>
@@ -234,6 +291,7 @@ JournalImportParseResult _parseDatabase(
   required JournalMediaStager media,
   required List<File> assetFiles,
   required String extractRoot,
+  String? databaseIdentity,
 }) {
   final schema = TianyueDatabaseSchema(database);
   final diaryColumns = schema.columnsOf('diaries');
@@ -244,6 +302,10 @@ JournalImportParseResult _parseDatabase(
           !diaryColumns.contains('create_at'))) {
     throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
   }
+
+  final dbIdentity = databaseIdentity ?? readTianyueDatabaseIdentity(schema);
+  final hasStrongDbScope =
+      dbIdentity != null && !dbIdentity.startsWith('seed:');
 
   final templateDiaryIds = readTianyueTemplateDiaryIds(schema);
   final categoryPaths = readTianyueCategories(schema);
@@ -304,9 +366,21 @@ JournalImportParseResult _parseDatabase(
     final coord = location?.wgs84Coordinate;
     final category = _lookup(categoryPaths, row['category_id']);
 
+    // diaries.id 是单库内自增主键：用来源库身份限定作用域，避免先后导入两个
+    // 独立天悦数据库时同号日记（如 id = 1）互相撞键或被覆盖；同一库内重复
+    // 导入与增量演进则保持稳定键。无强库级 UUID 时结合不可变 create_at 锚定。
+    final String rawSourceKey;
+    if (hasStrongDbScope) {
+      rawSourceKey = '$dbIdentity:$id';
+    } else {
+      final anchor = tianyueTime(row['create_at']) ?? createdAt;
+      final prefix = dbIdentity ?? 'plain';
+      rawSourceKey = '$prefix:$id:${anchor.millisecondsSinceEpoch}';
+    }
+
     entries.add(
       JournalImportEntry(
-        sourceKey: keys.unique(id),
+        sourceKey: keys.unique(rawSourceKey),
         title: journalString(row['title']) ?? '',
         contentJson: built.contentJson,
         contentText: built.contentText,

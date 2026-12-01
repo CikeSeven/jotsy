@@ -195,6 +195,7 @@ class JournalImportService {
           existingNotebooks: notebooks,
           now: now,
         ),
+        source: source,
         existingNotebooks: existingNotebooks,
         folderMode: folderMode,
         lockedMode: lockedMode,
@@ -297,6 +298,7 @@ class JournalImportSession {
     this._documents,
     this._staging,
     this._build, {
+    required this.source,
     required List<NotebookRow> existingNotebooks,
     required this.folderMode,
     required this.lockedMode,
@@ -306,6 +308,7 @@ class JournalImportSession {
 
   final Directory _documents;
   final Directory _staging;
+  final JournalImportSource source;
   final BackupPayload Function(
     JournalImportFolderMode mode,
     JournalImportLockedMode lockedMode,
@@ -351,6 +354,20 @@ class JournalImportSession {
       folderMode,
       lockedMode: JournalImportLockedMode.lockedNotebook,
     );
+    final byId = <String, NotebookRow>{
+      for (final notebook in lockedPayload.notebooks)
+        notebook.notebookId: notebook,
+    };
+    var misses = 0;
+    for (var variant = 1; misses < 8; variant++) {
+      final candidate =
+          byId[journalImportLockedNotebookId(source, variant: variant)];
+      if (candidate != null &&
+          candidate.notebookVisibility == NotebookVisibility.locked) {
+        return candidate.name;
+      }
+      misses = candidate == null ? misses + 1 : 0;
+    }
     for (final notebook in lockedPayload.notebooks) {
       if (notebook.notebookVisibility == NotebookVisibility.locked) {
         return notebook.name;

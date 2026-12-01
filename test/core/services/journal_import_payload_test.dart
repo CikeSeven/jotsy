@@ -324,4 +324,81 @@ void main() {
       journalImportNotebookId(source, 'x'),
     );
   });
+
+  test(
+    'normal categories never auto-match dedicated locked import notebooks or '
+    'effectively locked notebooks by name',
+    () {
+      final dedicatedV1 = NotebookRow(
+        id: 10,
+        notebookId: journalImportLockedNotebookId(
+          JournalImportSource.tianyueDiary,
+        ),
+        name: '私密日记',
+        kind: NotebookKind.manual.name,
+        visibility: NotebookVisibility.locked.name,
+        payload: NotebookPayload(icon: 'lock', color: 0xFF112233).encode(),
+        sortOrder: 0,
+        isPinned: false,
+        isClosed: false,
+        createdAt: DateTime(2024),
+        updatedAt: DateTime(2024),
+      );
+      final dedicatedV2 = NotebookRow(
+        id: 11,
+        notebookId: journalImportLockedNotebookId(
+          JournalImportSource.tianyueDiary,
+          variant: 2,
+        ),
+        name: '私密备份',
+        kind: NotebookKind.manual.name,
+        visibility: NotebookVisibility.locked.name,
+        payload: NotebookPayload(icon: 'lock', color: 0xFF223344).encode(),
+        sortOrder: 1,
+        isPinned: false,
+        isClosed: false,
+        createdAt: DateTime(2024),
+        updatedAt: DateTime(2024),
+      );
+      // 上锁父本下的子本自身是 normal，但生效可见性仍为 locked，也不得被普通分类匹配。
+      final childUnderLocked = NotebookRow(
+        id: 12,
+        notebookId: 'local-child-under-locked',
+        name: '日记草稿',
+        kind: NotebookKind.manual.name,
+        visibility: NotebookVisibility.normal.name,
+        parentId: dedicatedV1.notebookId,
+        payload: NotebookPayload(icon: 'book', color: 0xFF334455).encode(),
+        sortOrder: 2,
+        isPinned: false,
+        isClosed: false,
+        createdAt: DateTime(2024),
+        updatedAt: DateTime(2024),
+      );
+      final payload = buildJournalImportPayload(
+        JournalImportSource.tianyueDiary,
+        [
+          entry('n1', notebooks: ['私密日记']),
+          entry('n2', notebooks: ['私密备份']),
+          entry('n3', notebooks: ['日记草稿']),
+        ],
+        existingNotebooks: [dedicatedV1, dedicatedV2, childUnderLocked],
+        now: now,
+      );
+      roundTrip(payload);
+
+      expect(payload.notebooks, hasLength(3));
+      for (final nb in payload.notebooks) {
+        expect(nb.notebookVisibility, NotebookVisibility.normal);
+        expect(nb.notebookId, isNot(dedicatedV1.notebookId));
+        expect(nb.notebookId, isNot(dedicatedV2.notebookId));
+        expect(nb.notebookId, isNot(childUnderLocked.notebookId));
+      }
+      expect(payload.notebooks.map((nb) => nb.notebookId).toSet(), {
+        journalImportNotebookId(JournalImportSource.tianyueDiary, '私密日记'),
+        journalImportNotebookId(JournalImportSource.tianyueDiary, '私密备份'),
+        journalImportNotebookId(JournalImportSource.tianyueDiary, '日记草稿'),
+      });
+    },
+  );
 }

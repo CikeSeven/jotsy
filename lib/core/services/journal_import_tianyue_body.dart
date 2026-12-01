@@ -318,7 +318,12 @@ class TianyueDiaryBody {
     final source = rawSource.trim();
     if (source.isEmpty) return null;
     if (source.toLowerCase().startsWith('data:')) {
-      return media.embedDataUri(source);
+      return stageTianyueDataUri(
+        media,
+        source,
+        kind: kind ?? record?.kind,
+        pendingAudioPaths: pendingAudioPaths,
+      );
     }
     if (RegExp(r'^https?://', caseSensitive: false).hasMatch(source)) {
       used?.add(tianyueMediaKey(source));
@@ -376,6 +381,73 @@ bool isTianyueAudioFile(String filePath) {
   } finally {
     handle.closeSync();
   }
+}
+
+/// 解析 `data:` URI：图片、视频与普通文件直接由 [JournalMediaStager] 暂存；
+/// 若 MIME、文件头或调用方指定类型 [kind] 指向音频，则与本地音频走同一条
+/// 暂存及探测路径——先以普通附件暂存到 `diary_attachments/` 并登记进
+/// [pendingAudioPaths]，回到主 isolate 后经 `probeAudioDuration` 实测时长，
+/// 读不出时长则保留为普通附件，绝不生成时长为 0 的假录音块。
+Map<String, Object?>? stageTianyueDataUri(
+  JournalMediaStager media,
+  String source, {
+  JournalMediaKind? kind,
+  Set<String>? pendingAudioPaths,
+}) {
+  if (!source.toLowerCase().startsWith('data:')) return null;
+  final comma = source.indexOf(',');
+  if (comma < 0) {
+    media.missingCount++;
+    return null;
+  }
+  final header = source.substring(5, comma).split(';');
+  final mime = header.first.trim();
+  final List<int> bytes;
+  try {
+    final body = source.substring(comma + 1);
+    bytes = header.any((part) => part.trim().toLowerCase() == 'base64')
+        ? base64.decode(body.replaceAll(RegExp(r'\s+'), ''))
+        : utf8.encode(Uri.decodeComponent(body));
+  } on FormatException {
+    media.missingCount++;
+    return null;
+  } on ArgumentError {
+    media.missingCount++;
+    return null;
+  }
+  if (bytes.isEmpty) {
+    media.missingCount++;
+    return null;
+  }
+
+  final lowerMime = mime.toLowerCase();
+  final resolvedExt =
+      journalMediaExtensionForMime(mime) ?? sniffJournalMediaBytes(bytes);
+  final uriKind = lowerMime.startsWith('audio/')
+      ? JournalMediaKind.audio
+      : journalMediaKindOf(resolvedExt);
+  final isAudioCandidate =
+      uriKind == JournalMediaKind.audio ||
+      (kind == JournalMediaKind.audio &&
+          !lowerMime.startsWith('image/') &&
+          !lowerMime.startsWith('video/'));
+  if (isAudioCandidate) {
+    final fileName = resolvedExt == null ? 'media' : 'media.$resolvedExt';
+    final embed = media.embedBytes(
+      bytes,
+      name: fileName,
+      kind: JournalMediaKind.attachment,
+      mime: mime,
+    );
+    final attachment = DiaryFileAttachment.tryDecode(
+      embed[diaryAttachmentEmbedType],
+    );
+    if (attachment != null && pendingAudioPaths != null) {
+      pendingAudioPaths.add(attachment.path);
+    }
+    return embed;
+  }
+  return media.embedBytes(bytes, name: 'media', mime: mime);
 }
 
 /// 把缺少已知时长的音频先作为普通附件暂存，并把暂存路径记入 [pendingAudioPaths]
@@ -476,6 +548,48 @@ String tianyueMediaKey(String raw) {
     // 同上。
   }
   return p.posix.basename(value).toLowerCase();
+}
+
+/// 从已解码的天悦 Quill Delta 操作列表中提取所有媒体/附件嵌入引用的原始路径
+/// （只读、无 IO 副作用，供文件导出预扫描识别 `assets/` 下的日期命名附件）。
+List<String> extractTianyueQuillEmbedTargets(List<Object?> ops) {
+  final targets = <String>[];
+  for (final op in ops) {
+    if (op is! Map) continue;
+    final insert = op['insert'];
+    if (insert is! Map) continue;
+    for (final key in const <String>['image', 'video', 'audio', 'other']) {
+      if (insert[key] case final String raw when raw.trim().isNotEmpty) {
+        targets.add(raw.trim());
+      }
+    }
+    if (insert.containsKey('custom')) {
+      final decoded = _unwrapCustomEmbed(insert['custom']);
+      if (decoded is String && decoded.trim().isNotEmpty) {
+        targets.add(decoded.trim());
+      } else if (decoded is Map && !decoded.containsKey('divider')) {
+        var matched = false;
+        for (final key in const <String>[
+          'image',
+          'video',
+          'audio',
+          'custom',
+          'other',
+        ]) {
+          if (decoded[key] case final String raw when raw.trim().isNotEmpty) {
+            targets.add(raw.trim());
+            matched = true;
+            break;
+          }
+        }
+        if (!matched && decoded.length == 1 && decoded.values.first is String) {
+          final raw = (decoded.values.first as String).trim();
+          if (raw.isNotEmpty) targets.add(raw);
+        }
+      }
+    }
+  }
+  return targets;
 }
 
 Object? _unwrapCustomEmbed(Object? raw) {

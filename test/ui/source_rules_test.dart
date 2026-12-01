@@ -155,6 +155,13 @@ void main() {
         'lib/ui/settings/widgets/cloud_backup_config_field.dart',
         'lib/ui/settings/widgets/cloud_backup_dialogs.dart',
         'lib/ui/settings/widgets/cloud_backup_provider_sheet.dart',
+        'lib/ui/settings/pages/local_backup_page.dart',
+        'lib/ui/settings/pages/local_backup_target_page.dart',
+        'lib/ui/settings/sections/local_backup_folder_card.dart',
+        'lib/ui/settings/sections/local_backup_policy_section.dart',
+        'lib/ui/settings/sections/local_backup_list_section.dart',
+        'lib/ui/settings/widgets/local_backup_dialogs.dart',
+        'lib/ui/settings/widgets/local_backup_state_builder.dart',
       ])
         File(path),
     ],

@@ -161,4 +161,11 @@ abstract final class AppPlatform {
   /// 专注计时时保持屏幕常亮：只在手机端生效（Android `FLAG_KEEP_SCREEN_ON`、
   /// iOS `isIdleTimerDisabled`），桌面端不需要此开关。
   static bool get supportsKeepScreenOn => isMobile;
+
+  /// 本地备份是否经原生持久化目录通道读写（Android SAF 树 URI、iOS
+  /// 安全作用域书签）；桌面端直接读写系统目录路径。
+  static bool get usesNativeLocalBackupFolder => isAndroid || isIOS;
+
+  /// 本地备份是否支持“在文件管理器中打开”目录。
+  static bool get supportsLocalBackupFolderOpen => isDesktop || isAndroid;
 }

@@ -1,0 +1,479 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
+
+import 'app_data_location.dart';
+import 'cloud_backup_models.dart';
+import 'local_backup_folder_gateway.dart';
+import 'local_backup_models.dart';
+import 'local_backup_policy.dart';
+
+/// 查询某目录所在磁盘可用剩余空间（字节）；无法查询时返回 null。
+typedef LocalFreeSpaceProvider = Future<int?> Function(String directoryPath);
+
+/// 选择本地文件夹的函数签名（测试可注入）。
+typedef LocalDirectoryPicker = Future<String?> Function({String? dialogTitle});
+
+/// 打开本地文件夹的函数签名（测试可注入）。
+typedef LocalFolderOpener = Future<bool> Function(String directoryPath);
+
+/// 桌面端直接文件系统实现的本地备份目录网关。
+///
+/// 特性：
+/// - 写盘一律流式写入 `.jotsy_tmp_<随机>.part` 并原子 `rename` 到最终文件名，
+///   写到一半断电或磁盘满不会留下半成品备份；
+/// - 每次检查与写入前复核路径安全（禁止落入应用数据根目录或安装目录内）；
+/// - 支持查询磁盘剩余空间，写入前按安全余量预检，防止自动备份写满磁盘。
+class DartLocalBackupFolderGateway implements LocalBackupFolderGateway {
+  DartLocalBackupFolderGateway({
+    LocalDirectoryPicker? directoryPicker,
+    LocalFolderOpener? folderOpener,
+    LocalFreeSpaceProvider? freeSpaceProvider,
+    Directory? Function()? executableDirectory,
+  }) : _directoryPicker =
+           directoryPicker ??
+           (({String? dialogTitle}) =>
+               FilePicker.platform.getDirectoryPath(dialogTitle: dialogTitle)),
+       _folderOpener = folderOpener ?? _defaultOpenFolder,
+       _freeSpaceProvider = freeSpaceProvider ?? defaultDesktopFreeSpaceBytes,
+       _executableDirectory =
+           executableDirectory ??
+           AppDataLocationStore.defaultExecutableDirectory;
+
+  final LocalDirectoryPicker _directoryPicker;
+  final LocalFolderOpener _folderOpener;
+  final LocalFreeSpaceProvider _freeSpaceProvider;
+  final Directory? Function() _executableDirectory;
+
+  @override
+  Future<PickedLocalBackupFolder?> pickFolder({String? dialogTitle}) async {
+    final picked = await _directoryPicker(dialogTitle: dialogTitle);
+    if (picked == null || picked.trim().isEmpty) return null;
+    final normalized = p.normalize(picked.trim());
+    return PickedLocalBackupFolder(
+      storageKind: LocalBackupStorageKind.directoryPath,
+      location: normalized,
+      displayPath: normalized,
+      name: defaultLocalBackupFolderName(normalized, normalized),
+    );
+  }
+
+  @override
+  Future<LocalBackupFolderHealth> checkHealth(
+    LocalBackupTarget target, {
+    required Future<Directory> Function() dataRoot,
+  }) async {
+    final root = await dataRoot();
+    final invalid = validateLocalBackupPath(
+      target.location,
+      dataRootPath: root.path,
+      executableDirectory: _executableDirectory(),
+    );
+    if (invalid != null) {
+      return LocalBackupFolderHealth(
+        accessible: false,
+        writable: false,
+        failure: invalid,
+        displayPath: target.displayPath,
+      );
+    }
+    final dir = Directory(p.normalize(target.location));
+    if (!await dir.exists()) {
+      return LocalBackupFolderHealth(
+        accessible: false,
+        writable: false,
+        failure: LocalBackupFailure.folderNotFound,
+        displayPath: dir.path,
+      );
+    }
+    final writable = await _probeWritable(dir);
+    final available = await _freeSpaceProvider(dir.path);
+    return LocalBackupFolderHealth(
+      accessible: true,
+      writable: writable,
+      failure: writable ? null : LocalBackupFailure.permissionDenied,
+      availableBytes: available,
+      displayPath: dir.path,
+    );
+  }
+
+  @override
+  Future<(int, int)> cleanStaleTempFiles(
+    LocalBackupTarget target, {
+    required DateTime now,
+  }) async {
+    final dir = Directory(p.normalize(target.location));
+    if (!await dir.exists()) return (0, 0);
+    var deleted = 0;
+    var freed = 0;
+    try {
+      await for (final entity in dir.list(
+        recursive: false,
+        followLinks: false,
+      )) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (!isLocalBackupTempFileName(name)) continue;
+        final stat = await entity.stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        if (now.difference(stat.modified) < localBackupTempGrace) continue;
+        await entity.delete();
+        deleted++;
+        if (stat.size > 0) freed += stat.size;
+      }
+    } on FileSystemException {
+      // 残留临时文件清理失败不阻断正常流程。
+    }
+    return (deleted, freed);
+  }
+
+  @override
+  Future<void> releaseFolder(LocalBackupTarget target) async {
+    // 桌面普通目录无需释放操作系统持久化 URI 权限。
+  }
+
+  @override
+  Future<bool> openInFileManager(LocalBackupTarget target) async {
+    final dir = Directory(p.normalize(target.location));
+    if (!await dir.exists()) return false;
+    return _folderOpener(dir.path);
+  }
+
+  @override
+  CloudBackupRemote openRemote(
+    LocalBackupTarget target, {
+    required Future<Directory> Function() dataRoot,
+  }) => DartLocalBackupRemote(
+    directoryPath: p.normalize(target.location),
+    dataRoot: dataRoot,
+    executableDirectory: _executableDirectory,
+    freeSpaceProvider: _freeSpaceProvider,
+    minFreeSpaceBytes: target.options.minFreeSpaceBytes,
+  );
+
+  static Future<bool> _defaultOpenFolder(String path) =>
+      launchUrl(Uri.directory(path), mode: LaunchMode.externalApplication);
+
+  static Future<bool> _probeWritable(Directory dir) async {
+    final probe = File(
+      p.join(
+        dir.path,
+        '$localBackupTempPrefix'
+        'probe_${DateTime.now().microsecondsSinceEpoch}$localBackupTempSuffix',
+      ),
+    );
+    try {
+      await probe.writeAsString('ok', flush: true);
+      await probe.delete();
+      return true;
+    } on FileSystemException {
+      return false;
+    }
+  }
+}
+
+/// 绑定到某个桌面本地目录的流式 [CloudBackupRemote] 实现。
+class DartLocalBackupRemote implements CloudBackupRemote {
+  DartLocalBackupRemote({
+    required this.directoryPath,
+    required this.dataRoot,
+    Directory? Function()? executableDirectory,
+    LocalFreeSpaceProvider? freeSpaceProvider,
+    this.minFreeSpaceBytes = LocalBackupOptions.defaultMinFreeSpaceBytes,
+  }) : _executableDirectory =
+           executableDirectory ??
+           AppDataLocationStore.defaultExecutableDirectory,
+       _freeSpaceProvider = freeSpaceProvider ?? defaultDesktopFreeSpaceBytes;
+
+  final String directoryPath;
+  final Future<Directory> Function() dataRoot;
+  final Directory? Function() _executableDirectory;
+  final LocalFreeSpaceProvider _freeSpaceProvider;
+  final int minFreeSpaceBytes;
+  final Random _random = Random.secure();
+
+  Future<Directory> _validatedDirectory({required bool requireWritable}) async {
+    final root = await dataRoot();
+    final invalid = validateLocalBackupPath(
+      directoryPath,
+      dataRootPath: root.path,
+      executableDirectory: _executableDirectory(),
+    );
+    if (invalid != null) {
+      throw const CloudBackupException(
+        CloudBackupFailure.config,
+        'invalid local backup directory',
+      );
+    }
+    final dir = Directory(directoryPath);
+    if (!await dir.exists()) {
+      throw CloudBackupException(CloudBackupFailure.notFound, directoryPath);
+    }
+    if (requireWritable) {
+      final ok = await DartLocalBackupFolderGateway._probeWritable(dir);
+      if (!ok) {
+        throw CloudBackupException(
+          CloudBackupFailure.unauthorized,
+          directoryPath,
+        );
+      }
+    }
+    return dir;
+  }
+
+  @override
+  Future<void> prepare() async {
+    await _validatedDirectory(requireWritable: true);
+  }
+
+  @override
+  Future<List<CloudBackupEntry>> list() async =>
+      cloudZipBackupsOf(await listFiles());
+
+  @override
+  Future<List<CloudBackupEntry>> listFiles() async {
+    final dir = await _validatedDirectory(requireWritable: false);
+    final entries = <CloudBackupEntry>[];
+    try {
+      await for (final entity in dir.list(
+        recursive: false,
+        followLinks: false,
+      )) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (isLocalBackupTempFileName(name)) continue;
+        final lower = name.toLowerCase();
+        if (lower == '.ds_store' ||
+            lower == 'desktop.ini' ||
+            lower == 'thumbs.db') {
+          continue;
+        }
+        final stat = await entity.stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        entries.add(
+          CloudBackupEntry(
+            fileName: name,
+            remoteId: entity.path,
+            size: stat.size,
+            createdAt: cloudBackupCreatedAtFromFileName(name) ?? stat.modified,
+            updatedAt: stat.modified,
+          ),
+        );
+      }
+    } on FileSystemException catch (error) {
+      throw _mapFileSystemException(error);
+    }
+    return entries;
+  }
+
+  @override
+  Future<CloudBackupEntry> upload({
+    required File file,
+    required String fileName,
+    CloudBackupProgress? onProgress,
+  }) async {
+    final safeName = _requireSafeFileName(fileName);
+    final dir = await _validatedDirectory(requireWritable: false);
+    final total = await file.length();
+    final available = await _freeSpaceProvider(dir.path);
+    if (!hasEnoughLocalBackupFreeSpace(
+      availableBytes: available,
+      requiredBytes: total,
+      minReserveBytes: minFreeSpaceBytes,
+    )) {
+      throw CloudBackupException(
+        CloudBackupFailure.storageFull,
+        'available=$available required=$total reserve=$minFreeSpaceBytes',
+      );
+    }
+
+    final finalPath = _childPath(dir, safeName);
+    final tempName =
+        '$localBackupTempPrefix${_randomHex(8)}$localBackupTempSuffix';
+    final tempFile = File(_childPath(dir, tempName));
+    try {
+      await _streamCopy(
+        source: file,
+        target: tempFile,
+        total: total,
+        onProgress: onProgress,
+      );
+      await tempFile.rename(finalPath);
+      final stat = await File(finalPath).stat();
+      return CloudBackupEntry(
+        fileName: safeName,
+        remoteId: finalPath,
+        size: stat.size,
+        createdAt: cloudBackupCreatedAtFromFileName(safeName) ?? stat.modified,
+        updatedAt: stat.modified,
+      );
+    } on FileSystemException catch (error) {
+      await _deleteQuietly(tempFile);
+      throw _mapFileSystemException(error);
+    } catch (_) {
+      await _deleteQuietly(tempFile);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> download({
+    required CloudBackupEntry entry,
+    required File target,
+    CloudBackupProgress? onProgress,
+  }) async {
+    final dir = await _validatedDirectory(requireWritable: false);
+    final safeName = _requireSafeFileName(entry.fileName);
+    final source = File(_childPath(dir, safeName));
+    if (!await source.exists()) {
+      throw CloudBackupException(CloudBackupFailure.notFound, safeName);
+    }
+    try {
+      final total = await source.length();
+      await target.parent.create(recursive: true);
+      await _streamCopy(
+        source: source,
+        target: target,
+        total: total,
+        onProgress: onProgress,
+      );
+    } on FileSystemException catch (error) {
+      await _deleteQuietly(target);
+      throw _mapFileSystemException(error);
+    } catch (_) {
+      await _deleteQuietly(target);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> delete(CloudBackupEntry entry) async {
+    final dir = await _validatedDirectory(requireWritable: false);
+    final safeName = _requireSafeFileName(entry.fileName);
+    final file = File(_childPath(dir, safeName));
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } on FileSystemException catch (error) {
+      throw _mapFileSystemException(error);
+    }
+  }
+
+  @override
+  void close() {}
+
+  static Future<void> _streamCopy({
+    required File source,
+    required File target,
+    required int total,
+    CloudBackupProgress? onProgress,
+  }) async {
+    final sink = target.openWrite();
+    var transferred = 0;
+    try {
+      await for (final chunk in source.openRead()) {
+        sink.add(chunk);
+        transferred += chunk.length;
+        onProgress?.call(transferred, total);
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+  }
+
+  String _childPath(Directory dir, String safeName) {
+    final targetPath = p.normalize(p.join(dir.path, safeName));
+    if (!p.isWithin(p.normalize(dir.path), targetPath)) {
+      throw CloudBackupException(CloudBackupFailure.config, safeName);
+    }
+    return targetPath;
+  }
+
+  static String _requireSafeFileName(String fileName) {
+    if (fileName.isEmpty ||
+        fileName == '.' ||
+        fileName == '..' ||
+        fileName.contains('/') ||
+        fileName.contains('\\') ||
+        fileName.contains('\u0000')) {
+      throw CloudBackupException(CloudBackupFailure.config, fileName);
+    }
+    return fileName;
+  }
+
+  String _randomHex(int bytes) => List<String>.generate(
+    bytes,
+    (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  static Future<void> _deleteQuietly(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } on FileSystemException {
+      // 忽略清理临时文件失败。
+    }
+  }
+
+  static CloudBackupException _mapFileSystemException(
+    FileSystemException error,
+  ) {
+    final code = error.osError?.errorCode;
+    final message = error.message.toLowerCase();
+    // ENOSPC (28 POSIX / 112 Windows)
+    if (code == 28 || code == 112 || message.contains('no space')) {
+      return CloudBackupException(
+        CloudBackupFailure.storageFull,
+        error.message,
+      );
+    }
+    // EACCES (13), EPERM (1), EROFS (30), ERROR_ACCESS_DENIED (5)
+    if (code == 13 ||
+        code == 1 ||
+        code == 30 ||
+        code == 5 ||
+        message.contains('permission denied')) {
+      return CloudBackupException(
+        CloudBackupFailure.unauthorized,
+        error.message,
+      );
+    }
+    // ENOENT (2), ERROR_PATH_NOT_FOUND (3)
+    if (code == 2 || code == 3) {
+      return CloudBackupException(CloudBackupFailure.notFound, error.message);
+    }
+    return CloudBackupException(CloudBackupFailure.protocol, error.message);
+  }
+}
+
+/// 桌面端通过 POSIX `df -Pk` 查询目录所在卷可用剩余空间（字节）；
+/// 仅在 Linux / macOS 调用，超时或失败时静默返回 null。
+Future<int?> defaultDesktopFreeSpaceBytes(String directoryPath) async {
+  if (!Platform.isLinux && !Platform.isMacOS) return null;
+  try {
+    final result = await Process.run('df', <String>[
+      '-Pk',
+      directoryPath,
+    ]).timeout(const Duration(seconds: 3));
+    if (result.exitCode != 0) return null;
+    final lines = result.stdout
+        .toString()
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
+    if (lines.length < 2) return null;
+    // POSIX `df -Pk`: Filesystem 1024-blocks Used Available Capacity Mounted on
+    final cols = lines.last.split(RegExp(r'\s+'));
+    if (cols.length < 4) return null;
+    final availableKiB = int.tryParse(cols[3]);
+    if (availableKiB == null || availableKiB < 0) return null;
+    return availableKiB * 1024;
+  } on Object {
+    return null;
+  }
+}

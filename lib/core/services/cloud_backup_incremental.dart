@@ -48,9 +48,10 @@ class CloudIncrementalBackup {
   }) : _random = random ?? Random.secure();
 
   /// 自动备份一次最多上传的字节；超过时留给用户手动备份（没有判断网络
-  /// 类型的依赖，用大小兜住移动数据）。
+  /// 类型的依赖，用大小兜住移动数据）。传入 null 时不设自动上传上限
+  /// （供本地磁盘增量备份复用，本地磁盘改由剩余空间阈值兜底）。
   static const int defaultAutoUploadLimit = 50 * 1024 * 1024;
-  final int autoUploadLimit;
+  final int? autoUploadLimit;
 
   final AppDatabase database;
   final SettingsService settingsService;

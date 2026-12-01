@@ -35872,6 +35872,912 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mono'**
   String get onboardingColorMonochrome;
+
+  /// Entry title for local folder scheduled backup on Data Management page
+  ///
+  /// In en, this message translates to:
+  /// **'Local backup'**
+  String get dataMgmtLocalBackup;
+
+  /// Subtitle for local backup entry on Data Management page
+  ///
+  /// In en, this message translates to:
+  /// **'Back up to a local folder, SD card, or sync directory with scheduling and verification'**
+  String get dataMgmtLocalBackupSubtitle;
+
+  /// Page title for Local Backup
+  ///
+  /// In en, this message translates to:
+  /// **'Local backup'**
+  String get localBackupTitle;
+
+  /// Primary button label to add a local backup folder
+  ///
+  /// In en, this message translates to:
+  /// **'Choose backup folder'**
+  String get localBackupAddFolder;
+
+  /// Heading shown when no local backup folders are configured
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled local backups'**
+  String get localBackupEmptyTitle;
+
+  /// Description shown when no local backup folders are configured
+  ///
+  /// In en, this message translates to:
+  /// **'Choose any folder on this device, an SD card, an external drive, or a Syncthing/cloud-synced folder. Jotsy supports deduplicated incremental backups, portable ZIP archives, AES-256 encryption, automatic retention, and integrity verification.'**
+  String get localBackupEmptyBody;
+
+  /// Footer hint on Local Backup overview page
+  ///
+  /// In en, this message translates to:
+  /// **'Backups stay completely offline in your chosen folders. Folder permissions and remembered passwords remain on this device only and are never included in backups or synced.'**
+  String get localBackupHint;
+
+  /// Accessibility label for loading overlay during local backup operations
+  ///
+  /// In en, this message translates to:
+  /// **'Processing local backup'**
+  String get localBackupBusyLabel;
+
+  /// Dialog title for system folder picker
+  ///
+  /// In en, this message translates to:
+  /// **'Select local backup folder'**
+  String get localBackupPickFolderTitle;
+
+  /// Snackbar shown after adding a local backup folder
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder added'**
+  String get localBackupFolderAdded;
+
+  /// Snackbar shown when user picks a folder that is already configured
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is already added'**
+  String get localBackupFolderAlreadyAdded;
+
+  /// Section title for local backup folder status card
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder'**
+  String get localBackupFolderSection;
+
+  /// Health badge when folder is accessible and writable
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get localBackupStatusReady;
+
+  /// Health badge when folder permission was revoked or is not writable
+  ///
+  /// In en, this message translates to:
+  /// **'Permission needed'**
+  String get localBackupStatusPermissionLost;
+
+  /// Health badge when folder is missing or drive is unplugged
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get localBackupStatusUnavailable;
+
+  /// Warning banner shown when local backup folder is inaccessible or read-only
+  ///
+  /// In en, this message translates to:
+  /// **'This folder cannot be written right now. Re-select it to restore access or choose another folder.'**
+  String get localBackupPermissionWarning;
+
+  /// Action button to re-pick or re-authorize a local backup folder
+  ///
+  /// In en, this message translates to:
+  /// **'Re-select folder'**
+  String get localBackupReauthorizeFolder;
+
+  /// Action button to open local backup folder in system file manager
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get localBackupOpenFolder;
+
+  /// Snackbar shown when opening the folder in file manager fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open folder'**
+  String get localBackupOpenFolderFailed;
+
+  /// Summary line showing space used by Jotsy backups and backup count
+  ///
+  /// In en, this message translates to:
+  /// **'{usedSize} used · {count} backups'**
+  String localBackupStorageSummary(String usedSize, int count);
+
+  /// Label showing free disk space on the target volume
+  ///
+  /// In en, this message translates to:
+  /// **'{size} free'**
+  String localBackupAvailableSpace(String size);
+
+  /// Primary action button to run backup immediately
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get localBackupBackupNow;
+
+  /// Button label to run incremental local backup
+  ///
+  /// In en, this message translates to:
+  /// **'Incremental backup'**
+  String get localBackupBackupIncremental;
+
+  /// Button label to create a standalone full ZIP backup
+  ///
+  /// In en, this message translates to:
+  /// **'Full ZIP'**
+  String get localBackupBackupFullZip;
+
+  /// Button label to refresh local backup folder listing
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get localBackupRefresh;
+
+  /// Tooltip for overflow menu button on local backup target page
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get localBackupMoreActions;
+
+  /// Menu item to rename a local backup target
+  ///
+  /// In en, this message translates to:
+  /// **'Rename location'**
+  String get localBackupRenameAction;
+
+  /// Menu item to pick a different folder for this target
+  ///
+  /// In en, this message translates to:
+  /// **'Change folder'**
+  String get localBackupChangeFolderAction;
+
+  /// Menu item to prune expired backups and stale temp files
+  ///
+  /// In en, this message translates to:
+  /// **'Clean redundant files'**
+  String get localBackupCleanAction;
+
+  /// Menu item to remove this backup location from Jotsy
+  ///
+  /// In en, this message translates to:
+  /// **'Remove location'**
+  String get localBackupRemoveAction;
+
+  /// Snackbar shown after changing target folder
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder updated'**
+  String get localBackupFolderChanged;
+
+  /// Snackbar shown after renaming a backup location
+  ///
+  /// In en, this message translates to:
+  /// **'Location renamed'**
+  String get localBackupRenamed;
+
+  /// Snackbar shown after removing a backup location
+  ///
+  /// In en, this message translates to:
+  /// **'Backup location removed'**
+  String get localBackupRemoved;
+
+  /// Section title for local backup strategy and scheduling options
+  ///
+  /// In en, this message translates to:
+  /// **'Backup strategy & schedule'**
+  String get localBackupPolicyTitle;
+
+  /// Explanatory hint below backup strategy section title
+  ///
+  /// In en, this message translates to:
+  /// **'Incremental mode deduplicates media and saves storage space; full ZIP creates a single portable archive each time.'**
+  String get localBackupPolicyHint;
+
+  /// Option title for choosing incremental vs full ZIP mode
+  ///
+  /// In en, this message translates to:
+  /// **'Backup format'**
+  String get localBackupModeTitle;
+
+  /// Subtitle for backup format choice
+  ///
+  /// In en, this message translates to:
+  /// **'Used for scheduled backups and quick backups'**
+  String get localBackupModeSubtitle;
+
+  /// Segment label for incremental backup mode
+  ///
+  /// In en, this message translates to:
+  /// **'Incremental'**
+  String get localBackupModeIncremental;
+
+  /// Segment label for full ZIP backup mode
+  ///
+  /// In en, this message translates to:
+  /// **'Full ZIP'**
+  String get localBackupModeFullZip;
+
+  /// Option title for backup retention count
+  ///
+  /// In en, this message translates to:
+  /// **'Keep backups'**
+  String get localBackupKeepTitle;
+
+  /// Subtitle explaining backup retention policy
+  ///
+  /// In en, this message translates to:
+  /// **'Older Jotsy backups beyond this limit are cleaned automatically; other files in the folder are never touched'**
+  String get localBackupKeepSubtitle;
+
+  /// Segment label for keeping N backups
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String localBackupKeepCount(int count);
+
+  /// Segment label for keeping all backups without automatic pruning
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get localBackupKeepAll;
+
+  /// Switch title for enabling scheduled automatic local backups
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled auto backup'**
+  String get localBackupAutoTitle;
+
+  /// Subtitle when auto backup can be toggled
+  ///
+  /// In en, this message translates to:
+  /// **'Runs silently when data changes and interval elapses; skips when unchanged'**
+  String get localBackupAutoSubtitle;
+
+  /// Subtitle when incremental auto backup cannot be turned on yet
+  ///
+  /// In en, this message translates to:
+  /// **'Complete one manual incremental backup first to initialize the chain and encryption settings'**
+  String get localBackupAutoNeedsChain;
+
+  /// Option title for auto backup schedule interval
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get localBackupIntervalTitle;
+
+  /// Short label for backing up shortly after changes
+  ///
+  /// In en, this message translates to:
+  /// **'On change'**
+  String get localBackupIntervalOnChange;
+
+  /// Short label for daily schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get localBackupIntervalDaily;
+
+  /// Short label for weekly schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get localBackupIntervalWeekly;
+
+  /// Short label for monthly schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get localBackupIntervalMonthly;
+
+  /// Target list subtitle showing backup mode and automatic interval
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} · Auto ({interval})'**
+  String localBackupSummaryAuto(String mode, String interval);
+
+  /// Target list subtitle showing backup mode when auto backup is off
+  ///
+  /// In en, this message translates to:
+  /// **'{mode} · Manual'**
+  String localBackupSummaryManual(String mode);
+
+  /// Tile title for managing local backup encryption password
+  ///
+  /// In en, this message translates to:
+  /// **'Backup encryption'**
+  String get localBackupEncryptionTitle;
+
+  /// Subtitle when incremental chain is encrypted
+  ///
+  /// In en, this message translates to:
+  /// **'AES-256 encrypted · Tap to reset chain password'**
+  String get localBackupEncryptionIncrementalOn;
+
+  /// Subtitle when incremental chain is unencrypted
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted · Tap to reset and set a password'**
+  String get localBackupEncryptionIncrementalOff;
+
+  /// Subtitle when no incremental chain has been created yet
+  ///
+  /// In en, this message translates to:
+  /// **'Set during the first incremental backup'**
+  String get localBackupEncryptionIncrementalUnset;
+
+  /// Subtitle when a password is configured for full ZIP backups
+  ///
+  /// In en, this message translates to:
+  /// **'AES-256 password set for full ZIP backups'**
+  String get localBackupEncryptionFullZipOn;
+
+  /// Subtitle when no password is set for full ZIP backups
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted · Tap to set a password for full ZIP backups'**
+  String get localBackupEncryptionFullZipOff;
+
+  /// Dialog title to set or change full ZIP auto-backup password
+  ///
+  /// In en, this message translates to:
+  /// **'Full ZIP encryption password'**
+  String get localBackupZipPasswordDialogTitle;
+
+  /// Dialog explanation for full ZIP encryption password
+  ///
+  /// In en, this message translates to:
+  /// **'Used automatically for scheduled and quick full ZIP backups in this folder. Leave empty to disable encryption. Existing ZIP files keep their original passwords.'**
+  String get localBackupZipPasswordDialogMessage;
+
+  /// Action button to clear remembered full ZIP password
+  ///
+  /// In en, this message translates to:
+  /// **'Disable encryption'**
+  String get localBackupZipPasswordDialogClear;
+
+  /// Snackbar shown when full ZIP password is saved
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption password saved'**
+  String get localBackupZipPasswordSaved;
+
+  /// Snackbar shown when full ZIP password is cleared
+  ///
+  /// In en, this message translates to:
+  /// **'Full ZIP encryption disabled'**
+  String get localBackupZipPasswordCleared;
+
+  /// Status line on target list tile when last auto backup succeeded
+  ///
+  /// In en, this message translates to:
+  /// **'Last auto backup: {time}'**
+  String localAutoBackupTileOk(String time);
+
+  /// Status line on target list tile when last auto backup failed
+  ///
+  /// In en, this message translates to:
+  /// **'Last auto backup failed'**
+  String get localAutoBackupTileFailed;
+
+  /// Status text inside target page after auto backup wrote data
+  ///
+  /// In en, this message translates to:
+  /// **'Last auto backup: {time} · {size}'**
+  String localAutoBackupLastWritten(String time, String size);
+
+  /// Status text inside target page when auto backup found no changes
+  ///
+  /// In en, this message translates to:
+  /// **'Last check: {time} · No changes'**
+  String localAutoBackupLastUnchanged(String time);
+
+  /// Status text inside target page when auto backup failed
+  ///
+  /// In en, this message translates to:
+  /// **'Last auto backup failed ({time}): {reason}'**
+  String localAutoBackupLastFailed(String time, String reason);
+
+  /// Section title for list of local backups in the folder
+  ///
+  /// In en, this message translates to:
+  /// **'Backup history'**
+  String get localBackupListTitle;
+
+  /// Empty state text when folder contains no Jotsy backups
+  ///
+  /// In en, this message translates to:
+  /// **'No backups in this folder yet'**
+  String get localBackupNoBackups;
+
+  /// List item title for an incremental backup snapshot
+  ///
+  /// In en, this message translates to:
+  /// **'Incremental snapshot'**
+  String get localBackupIncrementalEntryTitle;
+
+  /// Warning shown when an incremental index has no matching snapshot file
+  ///
+  /// In en, this message translates to:
+  /// **'Snapshot file missing (cannot restore)'**
+  String get localBackupIncrementalMissing;
+
+  /// Action label to restore a backup
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get localBackupRestoreAction;
+
+  /// Action label to verify backup archive and checksums
+  ///
+  /// In en, this message translates to:
+  /// **'Verify integrity'**
+  String get localBackupVerifyAction;
+
+  /// Action label to save a copy of a full ZIP backup elsewhere
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy'**
+  String get localBackupExportCopyAction;
+
+  /// Action label to reconstruct an incremental snapshot as a standalone ZIP
+  ///
+  /// In en, this message translates to:
+  /// **'Export as standalone ZIP'**
+  String get localBackupExportZipAction;
+
+  /// Action label to delete a backup
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get localBackupDeleteAction;
+
+  /// Busy label while checking folder health or listing
+  ///
+  /// In en, this message translates to:
+  /// **'Checking backup folder...'**
+  String get localBackupBusyCheck;
+
+  /// Busy label while scanning database and media hashes
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning local changes...'**
+  String get localBackupBusyScan;
+
+  /// Busy label while creating ZIP or media packs
+  ///
+  /// In en, this message translates to:
+  /// **'Packing backup archive...'**
+  String get localBackupBusyPack;
+
+  /// Busy label while writing backup files to local folder
+  ///
+  /// In en, this message translates to:
+  /// **'Writing backup...'**
+  String get localBackupBusyWrite;
+
+  /// Busy label with percentage while writing backup files
+  ///
+  /// In en, this message translates to:
+  /// **'Writing backup {percent}%...'**
+  String localBackupBusyWriteProgress(int percent);
+
+  /// Busy label while pruning expired backups
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaning old backups...'**
+  String get localBackupBusyPrune;
+
+  /// Busy label while reading backup from local folder
+  ///
+  /// In en, this message translates to:
+  /// **'Reading backup...'**
+  String get localBackupBusyRead;
+
+  /// Busy label with percentage while reading backup
+  ///
+  /// In en, this message translates to:
+  /// **'Reading backup {percent}%...'**
+  String localBackupBusyReadProgress(int percent);
+
+  /// Busy label while restoring backup into app database
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring data...'**
+  String get localBackupBusyRestore;
+
+  /// Busy label while verifying backup integrity
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying checksums and media...'**
+  String get localBackupBusyVerify;
+
+  /// Busy label while deleting a backup
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting backup...'**
+  String get localBackupBusyDelete;
+
+  /// Busy label while cleaning stale files
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaning redundant files...'**
+  String get localBackupBusyClean;
+
+  /// Busy label while refreshing local backup list
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing list...'**
+  String get localBackupBusyRefresh;
+
+  /// Busy label while saving target configuration
+  ///
+  /// In en, this message translates to:
+  /// **'Saving...'**
+  String get localBackupBusySave;
+
+  /// Snackbar shown after local backup writes bytes successfully
+  ///
+  /// In en, this message translates to:
+  /// **'Backup completed ({size})'**
+  String localBackupWriteSuccess(String size);
+
+  /// Snackbar shown when incremental backup detects no changes
+  ///
+  /// In en, this message translates to:
+  /// **'Already up to date, no new backup needed'**
+  String get localBackupUnchanged;
+
+  /// Snackbar shown after replace-all restore from local backup succeeds
+  ///
+  /// In en, this message translates to:
+  /// **'Local backup restored'**
+  String get localBackupRestoreSuccess;
+
+  /// Snackbar shown after deleting a local backup
+  ///
+  /// In en, this message translates to:
+  /// **'Backup deleted'**
+  String get localBackupDeleteSuccess;
+
+  /// Snackbar shown after saving a portable ZIP copy
+  ///
+  /// In en, this message translates to:
+  /// **'Backup copy saved'**
+  String get localBackupExportCopySuccess;
+
+  /// Snackbar shown when user cancels saving a backup copy
+  ///
+  /// In en, this message translates to:
+  /// **'Save canceled'**
+  String get localBackupExportCopyCanceled;
+
+  /// Snackbar shown after cleaning redundant local backup files
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaned {count} redundant files, freed {size}'**
+  String localBackupCleanDone(int count, String size);
+
+  /// Snackbar shown when no redundant files need cleanup
+  ///
+  /// In en, this message translates to:
+  /// **'Folder is already clean'**
+  String get localBackupCleanNothing;
+
+  /// Dialog title for renaming a local backup location
+  ///
+  /// In en, this message translates to:
+  /// **'Rename backup location'**
+  String get localBackupRenameTitle;
+
+  /// Input hint for backup location alias
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. SD card, External SSD, Syncthing'**
+  String get localBackupRenameHint;
+
+  /// Confirmation dialog title for removing a local backup location
+  ///
+  /// In en, this message translates to:
+  /// **'Remove backup location?'**
+  String get localBackupRemoveTitle;
+
+  /// Confirmation dialog content for removing a local backup location
+  ///
+  /// In en, this message translates to:
+  /// **'This only removes the configuration and remembered password from Jotsy. All backup files inside the folder will remain untouched.'**
+  String get localBackupRemoveContent;
+
+  /// Confirm button for removing a local backup location
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get localBackupRemoveConfirm;
+
+  /// Dialog title confirming deletion of a full ZIP backup
+  ///
+  /// In en, this message translates to:
+  /// **'Delete backup file?'**
+  String get localBackupDeleteZipTitle;
+
+  /// Dialog content confirming deletion of a full ZIP backup
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete \"{fileName}\" from this folder? This cannot be undone.'**
+  String localBackupDeleteZipContent(String fileName);
+
+  /// Dialog title confirming deletion of an incremental snapshot
+  ///
+  /// In en, this message translates to:
+  /// **'Delete incremental snapshot?'**
+  String get localBackupDeleteIncrementalTitle;
+
+  /// Dialog content confirming deletion of an incremental snapshot
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the snapshot from {time}? Media packs no longer referenced by remaining snapshots will be reclaimed after the grace period.'**
+  String localBackupDeleteIncrementalContent(String time);
+
+  /// Dialog title for forgetting remembered incremental chain and password
+  ///
+  /// In en, this message translates to:
+  /// **'Reset incremental password?'**
+  String get localBackupForgetChainTitle;
+
+  /// Dialog content for forgetting remembered incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy will forget the remembered chain password for this folder and pause incremental auto backup. Existing backups remain intact, and you can choose a new password or rejoin an existing chain on the next backup.'**
+  String get localBackupForgetChainContent;
+
+  /// Confirm button label for resetting incremental chain password
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get localBackupForgetChainAction;
+
+  /// Snackbar shown after forgetting incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Remembered incremental password cleared'**
+  String get localBackupChainForgotten;
+
+  /// Dialog title when folder already contains an unencrypted incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Existing incremental backup found'**
+  String get localBackupExistingPlainTitle;
+
+  /// Dialog content when folder already contains an unencrypted incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'This folder already has unencrypted incremental backups. Continue adding to that chain to reuse existing media, or start a new chain (for example, to enable encryption)?'**
+  String get localBackupExistingPlainContent;
+
+  /// Password prompt message when joining an existing encrypted chain in local folder
+  ///
+  /// In en, this message translates to:
+  /// **'This folder already contains encrypted incremental backups. Enter the password to continue that chain and reuse media packs.'**
+  String get localBackupExistingEncryptedMessage;
+
+  /// Password prompt message when creating a new incremental chain in local folder
+  ///
+  /// In en, this message translates to:
+  /// **'Optional AES-256 encryption password for this incremental chain. Remembered on this device for scheduled backups and never exported.'**
+  String get localBackupNewPasswordMessage;
+
+  /// Dialog title when entered password cannot unlock existing incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Password does not match'**
+  String get localBackupWrongPasswordTitle;
+
+  /// Dialog content when entered password cannot unlock existing incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Could not unlock the existing incremental backup in this folder. Try entering the password again, or start a brand-new chain.'**
+  String get localBackupWrongPasswordContent;
+
+  /// Dialog content when saved chain password fails to open latest index
+  ///
+  /// In en, this message translates to:
+  /// **'The remembered password no longer unlocks the latest incremental backup in this folder (it may have been updated on another device). Reset it to re-enter the password or start a new chain?'**
+  String get localBackupRememberedMismatchContent;
+
+  /// Password prompt message when restoring an encrypted local backup
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password used when this backup was created.'**
+  String get localBackupRestorePasswordMessage;
+
+  /// Password prompt message when verifying an encrypted local backup
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password to verify this encrypted backup.'**
+  String get localBackupVerifyPasswordMessage;
+
+  /// Action button to continue existing incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Continue existing'**
+  String get localBackupContinueExisting;
+
+  /// Action button to start a new incremental chain
+  ///
+  /// In en, this message translates to:
+  /// **'Start new chain'**
+  String get localBackupStartNewChain;
+
+  /// Action button to re-enter incremental chain password
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get localBackupRetryPassword;
+
+  /// Dialog title when backup verification succeeds
+  ///
+  /// In en, this message translates to:
+  /// **'Integrity check passed'**
+  String get localBackupVerifyPassedTitle;
+
+  /// Dialog title when backup verification detects missing or corrupted data
+  ///
+  /// In en, this message translates to:
+  /// **'Integrity check found issues'**
+  String get localBackupVerifyFailedTitle;
+
+  /// Row in verification dialog showing backup type
+  ///
+  /// In en, this message translates to:
+  /// **'Type: {type}'**
+  String localBackupVerifyType(String type);
+
+  /// Row in verification dialog showing encryption status
+  ///
+  /// In en, this message translates to:
+  /// **'Encryption: {status}'**
+  String localBackupVerifyEncryption(String status);
+
+  /// Label when verified backup is encrypted
+  ///
+  /// In en, this message translates to:
+  /// **'AES-256 encrypted'**
+  String get localBackupVerifyEncrypted;
+
+  /// Label when verified backup is not encrypted
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted'**
+  String get localBackupVerifyPlain;
+
+  /// Row in verification dialog showing total archive size
+  ///
+  /// In en, this message translates to:
+  /// **'Archive size: {size}'**
+  String localBackupVerifySize(String size);
+
+  /// Summary of record counts found in verified backup payload
+  ///
+  /// In en, this message translates to:
+  /// **'Diaries {diaries} · Tags {tags} · Notebooks {notebooks} · To-dos {todos} · Anniversaries {anniversaries}'**
+  String localBackupVerifyStats(
+    int diaries,
+    int tags,
+    int notebooks,
+    int todos,
+    int anniversaries,
+  );
+
+  /// Row showing count of verified media files
+  ///
+  /// In en, this message translates to:
+  /// **'Media verified: {verified} / {total}'**
+  String localBackupVerifyMediaOk(int verified, int total);
+
+  /// Warning row showing missing and corrupted media counts
+  ///
+  /// In en, this message translates to:
+  /// **'Missing media: {missing} · Corrupted media: {corrupted}'**
+  String localBackupVerifyMediaIssues(int missing, int corrupted);
+
+  /// Warning row listing missing incremental pack filenames
+  ///
+  /// In en, this message translates to:
+  /// **'Missing packs: {packs}'**
+  String localBackupVerifyMissingPacks(String packs);
+
+  /// Footer message when verification passes
+  ///
+  /// In en, this message translates to:
+  /// **'Archive structure, payload digest, and all referenced media passed verification.'**
+  String get localBackupVerifyPassedHint;
+
+  /// Footer message when verification fails
+  ///
+  /// In en, this message translates to:
+  /// **'This backup appears incomplete or damaged. Run a fresh backup to keep your data safe.'**
+  String get localBackupVerifyFailedHint;
+
+  /// Generic local backup error toast wrapper
+  ///
+  /// In en, this message translates to:
+  /// **'Operation failed: {reason}'**
+  String localBackupOperationFailed(String reason);
+
+  /// Error message when selected local backup folder path is unsafe
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid backup folder (cannot be a drive root, app data folder, or install directory)'**
+  String get localBackupErrorInvalidPath;
+
+  /// Error message when folder permission is denied or SAF permission revoked
+  ///
+  /// In en, this message translates to:
+  /// **'Folder permission denied or revoked. Please re-select the folder.'**
+  String get localBackupErrorPermissionDenied;
+
+  /// Error message when local backup folder does not exist
+  ///
+  /// In en, this message translates to:
+  /// **'Backup folder not found (removed or drive disconnected)'**
+  String get localBackupErrorFolderNotFound;
+
+  /// Error message when destination disk has insufficient free space
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free storage space in target folder'**
+  String get localBackupErrorStorageFull;
+
+  /// Error message when a backup file or pack is missing
+  ///
+  /// In en, this message translates to:
+  /// **'Backup file or required media pack is missing'**
+  String get localBackupErrorFileNotFound;
+
+  /// Error message when backup archive fails validation
+  ///
+  /// In en, this message translates to:
+  /// **'Backup file is corrupted or incomplete'**
+  String get localBackupErrorCorrupted;
+
+  /// Error message when password does not unlock encrypted backup
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect backup password'**
+  String get localBackupErrorWrongPassword;
+
+  /// Error message when local media changed mid-backup
+  ///
+  /// In en, this message translates to:
+  /// **'A media file changed during backup. Please try again.'**
+  String get localBackupErrorMediaChanged;
+
+  /// Error message when native folder channel is unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Folder access is unavailable on this platform'**
+  String get localBackupErrorPlatformUnavailable;
+
+  /// Error message for general local disk I/O error
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read or write local backup file'**
+  String get localBackupErrorIo;
+
+  /// Fallback error reason for local backup
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected error'**
+  String get localBackupErrorUnknown;
 }
 
 class _AppLocalizationsDelegate

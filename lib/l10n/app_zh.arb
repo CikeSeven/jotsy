@@ -24843,5 +24843,753 @@
   "onboardingColorMonochrome": "黑白",
   "@onboardingColorMonochrome": {
     "description": "Short label for monochrome black-and-white theme swatch"
+  },
+  "dataMgmtLocalBackup": "本地备份",
+  "@dataMgmtLocalBackup": {
+    "description": "Entry title for local folder scheduled backup on Data Management page"
+  },
+  "dataMgmtLocalBackupSubtitle": "备份到本机文件夹、存储卡或同步目录，支持定时增量、加密与校验恢复",
+  "@dataMgmtLocalBackupSubtitle": {
+    "description": "Subtitle for local backup entry on Data Management page"
+  },
+  "localBackupTitle": "本地备份",
+  "@localBackupTitle": {
+    "description": "Page title for Local Backup"
+  },
+  "localBackupAddFolder": "选择备份文件夹",
+  "@localBackupAddFolder": {
+    "description": "Primary button label to add a local backup folder"
+  },
+  "localBackupEmptyTitle": "本地定时备份",
+  "@localBackupEmptyTitle": {
+    "description": "Heading shown when no local backup folders are configured"
+  },
+  "localBackupEmptyBody": "选择本机文件夹、SD 卡、外接硬盘或 Syncthing 等同步目录。支持去重增量备份（省空间）、独立完整 ZIP、AES-256 本地加密、保留份数自动清理与一键完整性校验。",
+  "@localBackupEmptyBody": {
+    "description": "Description shown when no local backup folders are configured"
+  },
+  "localBackupHint": "备份完全离线存放在您选择的目录中。目录授权与记住的密码仅保存在本机，绝不随备份导出或参与局域网同步。",
+  "@localBackupHint": {
+    "description": "Footer hint on Local Backup overview page"
+  },
+  "localBackupBusyLabel": "正在处理本地备份",
+  "@localBackupBusyLabel": {
+    "description": "Accessibility label for loading overlay during local backup operations"
+  },
+  "localBackupPickFolderTitle": "选择本地备份文件夹",
+  "@localBackupPickFolderTitle": {
+    "description": "Dialog title for system folder picker"
+  },
+  "localBackupFolderAdded": "已添加本地备份文件夹",
+  "@localBackupFolderAdded": {
+    "description": "Snackbar shown after adding a local backup folder"
+  },
+  "localBackupFolderAlreadyAdded": "该文件夹已在备份列表中",
+  "@localBackupFolderAlreadyAdded": {
+    "description": "Snackbar shown when user picks a folder that is already configured"
+  },
+  "localBackupFolderSection": "备份文件夹",
+  "@localBackupFolderSection": {
+    "description": "Section title for local backup folder status card"
+  },
+  "localBackupStatusReady": "可读写",
+  "@localBackupStatusReady": {
+    "description": "Health badge when folder is accessible and writable"
+  },
+  "localBackupStatusPermissionLost": "权限已失效",
+  "@localBackupStatusPermissionLost": {
+    "description": "Health badge when folder permission was revoked or is not writable"
+  },
+  "localBackupStatusUnavailable": "不可访问",
+  "@localBackupStatusUnavailable": {
+    "description": "Health badge when folder is missing or drive is unplugged"
+  },
+  "localBackupPermissionWarning": "当前无法写入该文件夹（可能已撤销授权、目录被删除或外接存储未挂载），请重新选择文件夹以恢复备份。",
+  "@localBackupPermissionWarning": {
+    "description": "Warning banner shown when local backup folder is inaccessible or read-only"
+  },
+  "localBackupReauthorizeFolder": "重新选择文件夹",
+  "@localBackupReauthorizeFolder": {
+    "description": "Action button to re-pick or re-authorize a local backup folder"
+  },
+  "localBackupOpenFolder": "打开文件夹",
+  "@localBackupOpenFolder": {
+    "description": "Action button to open local backup folder in system file manager"
+  },
+  "localBackupOpenFolderFailed": "无法打开该文件夹",
+  "@localBackupOpenFolderFailed": {
+    "description": "Snackbar shown when opening the folder in file manager fails"
+  },
+  "localBackupStorageSummary": "已用 {usedSize} · 共 {count} 份备份",
+  "@localBackupStorageSummary": {
+    "description": "Summary line showing space used by Jotsy backups and backup count",
+    "placeholders": {
+      "usedSize": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupAvailableSpace": "剩余可用 {size}",
+  "@localBackupAvailableSpace": {
+    "description": "Label showing free disk space on the target volume",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupBackupNow": "立即备份",
+  "@localBackupBackupNow": {
+    "description": "Primary action button to run backup immediately"
+  },
+  "localBackupBackupIncremental": "增量备份",
+  "@localBackupBackupIncremental": {
+    "description": "Button label to run incremental local backup"
+  },
+  "localBackupBackupFullZip": "完整 ZIP",
+  "@localBackupBackupFullZip": {
+    "description": "Button label to create a standalone full ZIP backup"
+  },
+  "localBackupRefresh": "刷新",
+  "@localBackupRefresh": {
+    "description": "Button label to refresh local backup folder listing"
+  },
+  "localBackupMoreActions": "更多操作",
+  "@localBackupMoreActions": {
+    "description": "Tooltip for overflow menu button on local backup target page"
+  },
+  "localBackupRenameAction": "重命名位置",
+  "@localBackupRenameAction": {
+    "description": "Menu item to rename a local backup target"
+  },
+  "localBackupChangeFolderAction": "更换文件夹",
+  "@localBackupChangeFolderAction": {
+    "description": "Menu item to pick a different folder for this target"
+  },
+  "localBackupCleanAction": "清理冗余文件",
+  "@localBackupCleanAction": {
+    "description": "Menu item to prune expired backups and stale temp files"
+  },
+  "localBackupRemoveAction": "移除此位置",
+  "@localBackupRemoveAction": {
+    "description": "Menu item to remove this backup location from Jotsy"
+  },
+  "localBackupFolderChanged": "已更换备份文件夹",
+  "@localBackupFolderChanged": {
+    "description": "Snackbar shown after changing target folder"
+  },
+  "localBackupRenamed": "已重命名备份位置",
+  "@localBackupRenamed": {
+    "description": "Snackbar shown after renaming a backup location"
+  },
+  "localBackupRemoved": "已移除本地备份位置",
+  "@localBackupRemoved": {
+    "description": "Snackbar shown after removing a backup location"
+  },
+  "localBackupPolicyTitle": "备份策略与定时",
+  "@localBackupPolicyTitle": {
+    "description": "Section title for local backup strategy and scheduling options"
+  },
+  "localBackupPolicyHint": "增量备份按媒体内容去重，大幅节省空间且写入极快；完整 ZIP 每次生成单文件，便携易拷贝。",
+  "@localBackupPolicyHint": {
+    "description": "Explanatory hint below backup strategy section title"
+  },
+  "localBackupModeTitle": "默认备份格式",
+  "@localBackupModeTitle": {
+    "description": "Option title for choosing incremental vs full ZIP mode"
+  },
+  "localBackupModeSubtitle": "决定定时自动备份与主按钮使用的格式",
+  "@localBackupModeSubtitle": {
+    "description": "Subtitle for backup format choice"
+  },
+  "localBackupModeIncremental": "增量备份",
+  "@localBackupModeIncremental": {
+    "description": "Segment label for incremental backup mode"
+  },
+  "localBackupModeFullZip": "完整 ZIP",
+  "@localBackupModeFullZip": {
+    "description": "Segment label for full ZIP backup mode"
+  },
+  "localBackupKeepTitle": "保留份数",
+  "@localBackupKeepTitle": {
+    "description": "Option title for backup retention count"
+  },
+  "localBackupKeepSubtitle": "超出份数的旧备份会自动清理；仅清理 Jotsy 创建的备份文件，不会触碰目录中的其他文件",
+  "@localBackupKeepSubtitle": {
+    "description": "Subtitle explaining backup retention policy"
+  },
+  "localBackupKeepCount": "{count} 份",
+  "@localBackupKeepCount": {
+    "description": "Segment label for keeping N backups",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupKeepAll": "全部",
+  "@localBackupKeepAll": {
+    "description": "Segment label for keeping all backups without automatic pruning"
+  },
+  "localBackupAutoTitle": "定时自动备份",
+  "@localBackupAutoTitle": {
+    "description": "Switch title for enabling scheduled automatic local backups"
+  },
+  "localBackupAutoSubtitle": "到间隔且数据有变动时在后台静默备份，无变化自动跳过",
+  "@localBackupAutoSubtitle": {
+    "description": "Subtitle when auto backup can be toggled"
+  },
+  "localBackupAutoNeedsChain": "请先手动执行一次增量备份以初始化增量链并确认加密密码",
+  "@localBackupAutoNeedsChain": {
+    "description": "Subtitle when incremental auto backup cannot be turned on yet"
+  },
+  "localBackupIntervalTitle": "备份频率",
+  "@localBackupIntervalTitle": {
+    "description": "Option title for auto backup schedule interval"
+  },
+  "localBackupIntervalOnChange": "变动时",
+  "@localBackupIntervalOnChange": {
+    "description": "Short label for backing up shortly after changes"
+  },
+  "localBackupIntervalDaily": "每天",
+  "@localBackupIntervalDaily": {
+    "description": "Short label for daily schedule"
+  },
+  "localBackupIntervalWeekly": "每周",
+  "@localBackupIntervalWeekly": {
+    "description": "Short label for weekly schedule"
+  },
+  "localBackupIntervalMonthly": "每月",
+  "@localBackupIntervalMonthly": {
+    "description": "Short label for monthly schedule"
+  },
+  "localBackupSummaryAuto": "{mode} · 自动（{interval}）",
+  "@localBackupSummaryAuto": {
+    "description": "Target list subtitle showing backup mode and automatic interval",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "interval": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupSummaryManual": "{mode} · 手动",
+  "@localBackupSummaryManual": {
+    "description": "Target list subtitle showing backup mode when auto backup is off",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupEncryptionTitle": "备份加密密码",
+  "@localBackupEncryptionTitle": {
+    "description": "Tile title for managing local backup encryption password"
+  },
+  "localBackupEncryptionIncrementalOn": "已启用 AES-256 加密 · 点击重新设置增量密码",
+  "@localBackupEncryptionIncrementalOn": {
+    "description": "Subtitle when incremental chain is encrypted"
+  },
+  "localBackupEncryptionIncrementalOff": "当前未加密 · 点击重置后可重新设定密码",
+  "@localBackupEncryptionIncrementalOff": {
+    "description": "Subtitle when incremental chain is unencrypted"
+  },
+  "localBackupEncryptionIncrementalUnset": "将在首次增量备份时设定（可选）",
+  "@localBackupEncryptionIncrementalUnset": {
+    "description": "Subtitle when no incremental chain has been created yet"
+  },
+  "localBackupEncryptionFullZipOn": "已设置完整 ZIP 自动加密密码（AES-256）",
+  "@localBackupEncryptionFullZipOn": {
+    "description": "Subtitle when a password is configured for full ZIP backups"
+  },
+  "localBackupEncryptionFullZipOff": "未加密 · 点击为完整 ZIP 备份设置密码",
+  "@localBackupEncryptionFullZipOff": {
+    "description": "Subtitle when no password is set for full ZIP backups"
+  },
+  "localBackupZipPasswordDialogTitle": "设置完整 ZIP 加密密码",
+  "@localBackupZipPasswordDialogTitle": {
+    "description": "Dialog title to set or change full ZIP auto-backup password"
+  },
+  "localBackupZipPasswordDialogMessage": "用于本目录的定时与快捷完整 ZIP 备份，留空则不加密。已生成的旧 ZIP 仍保持原密码不变。",
+  "@localBackupZipPasswordDialogMessage": {
+    "description": "Dialog explanation for full ZIP encryption password"
+  },
+  "localBackupZipPasswordDialogClear": "关闭加密",
+  "@localBackupZipPasswordDialogClear": {
+    "description": "Action button to clear remembered full ZIP password"
+  },
+  "localBackupZipPasswordSaved": "已保存加密密码",
+  "@localBackupZipPasswordSaved": {
+    "description": "Snackbar shown when full ZIP password is saved"
+  },
+  "localBackupZipPasswordCleared": "已关闭完整 ZIP 加密",
+  "@localBackupZipPasswordCleared": {
+    "description": "Snackbar shown when full ZIP password is cleared"
+  },
+  "localAutoBackupTileOk": "上次自动备份：{time}",
+  "@localAutoBackupTileOk": {
+    "description": "Status line on target list tile when last auto backup succeeded",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupTileFailed": "上次自动备份失败",
+  "@localAutoBackupTileFailed": {
+    "description": "Status line on target list tile when last auto backup failed"
+  },
+  "localAutoBackupLastWritten": "上次自动备份：{time} · {size}",
+  "@localAutoBackupLastWritten": {
+    "description": "Status text inside target page after auto backup wrote data",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupLastUnchanged": "上次检查：{time} · 无变化",
+  "@localAutoBackupLastUnchanged": {
+    "description": "Status text inside target page when auto backup found no changes",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localAutoBackupLastFailed": "上次自动备份失败（{time}）：{reason}",
+  "@localAutoBackupLastFailed": {
+    "description": "Status text inside target page when auto backup failed",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupListTitle": "备份历史",
+  "@localBackupListTitle": {
+    "description": "Section title for list of local backups in the folder"
+  },
+  "localBackupNoBackups": "该文件夹中还没有备份",
+  "@localBackupNoBackups": {
+    "description": "Empty state text when folder contains no Jotsy backups"
+  },
+  "localBackupIncrementalEntryTitle": "增量备份",
+  "@localBackupIncrementalEntryTitle": {
+    "description": "List item title for an incremental backup snapshot"
+  },
+  "localBackupIncrementalMissing": "快照文件缺失，无法恢复",
+  "@localBackupIncrementalMissing": {
+    "description": "Warning shown when an incremental index has no matching snapshot file"
+  },
+  "localBackupRestoreAction": "恢复",
+  "@localBackupRestoreAction": {
+    "description": "Action label to restore a backup"
+  },
+  "localBackupVerifyAction": "校验完整性",
+  "@localBackupVerifyAction": {
+    "description": "Action label to verify backup archive and checksums"
+  },
+  "localBackupExportCopyAction": "另存副本",
+  "@localBackupExportCopyAction": {
+    "description": "Action label to save a copy of a full ZIP backup elsewhere"
+  },
+  "localBackupExportZipAction": "导出为独立 ZIP",
+  "@localBackupExportZipAction": {
+    "description": "Action label to reconstruct an incremental snapshot as a standalone ZIP"
+  },
+  "localBackupDeleteAction": "删除",
+  "@localBackupDeleteAction": {
+    "description": "Action label to delete a backup"
+  },
+  "localBackupBusyCheck": "正在检查备份文件夹...",
+  "@localBackupBusyCheck": {
+    "description": "Busy label while checking folder health or listing"
+  },
+  "localBackupBusyScan": "正在扫描本机变化...",
+  "@localBackupBusyScan": {
+    "description": "Busy label while scanning database and media hashes"
+  },
+  "localBackupBusyPack": "正在打包备份归档...",
+  "@localBackupBusyPack": {
+    "description": "Busy label while creating ZIP or media packs"
+  },
+  "localBackupBusyWrite": "正在写入备份...",
+  "@localBackupBusyWrite": {
+    "description": "Busy label while writing backup files to local folder"
+  },
+  "localBackupBusyWriteProgress": "正在写入备份 {percent}%...",
+  "@localBackupBusyWriteProgress": {
+    "description": "Busy label with percentage while writing backup files",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupBusyPrune": "正在清理旧备份...",
+  "@localBackupBusyPrune": {
+    "description": "Busy label while pruning expired backups"
+  },
+  "localBackupBusyRead": "正在读取备份...",
+  "@localBackupBusyRead": {
+    "description": "Busy label while reading backup from local folder"
+  },
+  "localBackupBusyReadProgress": "正在读取备份 {percent}%...",
+  "@localBackupBusyReadProgress": {
+    "description": "Busy label with percentage while reading backup",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupBusyRestore": "正在恢复数据...",
+  "@localBackupBusyRestore": {
+    "description": "Busy label while restoring backup into app database"
+  },
+  "localBackupBusyVerify": "正在逐项校验完整性与媒体哈希...",
+  "@localBackupBusyVerify": {
+    "description": "Busy label while verifying backup integrity"
+  },
+  "localBackupBusyDelete": "正在删除备份...",
+  "@localBackupBusyDelete": {
+    "description": "Busy label while deleting a backup"
+  },
+  "localBackupBusyClean": "正在清理冗余文件...",
+  "@localBackupBusyClean": {
+    "description": "Busy label while cleaning stale files"
+  },
+  "localBackupBusyRefresh": "正在刷新列表...",
+  "@localBackupBusyRefresh": {
+    "description": "Busy label while refreshing local backup list"
+  },
+  "localBackupBusySave": "正在保存...",
+  "@localBackupBusySave": {
+    "description": "Busy label while saving target configuration"
+  },
+  "localBackupWriteSuccess": "本地备份完成（{size}）",
+  "@localBackupWriteSuccess": {
+    "description": "Snackbar shown after local backup writes bytes successfully",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupUnchanged": "数据没有变化，已是最新备份",
+  "@localBackupUnchanged": {
+    "description": "Snackbar shown when incremental backup detects no changes"
+  },
+  "localBackupRestoreSuccess": "已从本地备份恢复",
+  "@localBackupRestoreSuccess": {
+    "description": "Snackbar shown after replace-all restore from local backup succeeds"
+  },
+  "localBackupDeleteSuccess": "已删除备份",
+  "@localBackupDeleteSuccess": {
+    "description": "Snackbar shown after deleting a local backup"
+  },
+  "localBackupExportCopySuccess": "备份副本已保存",
+  "@localBackupExportCopySuccess": {
+    "description": "Snackbar shown after saving a portable ZIP copy"
+  },
+  "localBackupExportCopyCanceled": "已取消保存",
+  "@localBackupExportCopyCanceled": {
+    "description": "Snackbar shown when user cancels saving a backup copy"
+  },
+  "localBackupCleanDone": "已清理 {count} 个冗余文件，释放 {size}",
+  "@localBackupCleanDone": {
+    "description": "Snackbar shown after cleaning redundant local backup files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupCleanNothing": "目录已经很整洁了",
+  "@localBackupCleanNothing": {
+    "description": "Snackbar shown when no redundant files need cleanup"
+  },
+  "localBackupRenameTitle": "重命名备份位置",
+  "@localBackupRenameTitle": {
+    "description": "Dialog title for renaming a local backup location"
+  },
+  "localBackupRenameHint": "例如：存储卡、移动硬盘、Syncthing",
+  "@localBackupRenameHint": {
+    "description": "Input hint for backup location alias"
+  },
+  "localBackupRemoveTitle": "移除此本地备份位置？",
+  "@localBackupRemoveTitle": {
+    "description": "Confirmation dialog title for removing a local backup location"
+  },
+  "localBackupRemoveContent": "只会移除本机保存的配置与记住的密码，目录内已有的备份文件会原样保留。",
+  "@localBackupRemoveContent": {
+    "description": "Confirmation dialog content for removing a local backup location"
+  },
+  "localBackupRemoveConfirm": "移除",
+  "@localBackupRemoveConfirm": {
+    "description": "Confirm button for removing a local backup location"
+  },
+  "localBackupDeleteZipTitle": "删除备份文件？",
+  "@localBackupDeleteZipTitle": {
+    "description": "Dialog title confirming deletion of a full ZIP backup"
+  },
+  "localBackupDeleteZipContent": "确定从文件夹中永久删除“{fileName}”？此操作不可撤销。",
+  "@localBackupDeleteZipContent": {
+    "description": "Dialog content confirming deletion of a full ZIP backup",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupDeleteIncrementalTitle": "删除增量备份？",
+  "@localBackupDeleteIncrementalTitle": {
+    "description": "Dialog title confirming deletion of an incremental snapshot"
+  },
+  "localBackupDeleteIncrementalContent": "确定删除 {time} 的增量快照？不再被其他快照引用的媒体包将在宽限期后自动回收。",
+  "@localBackupDeleteIncrementalContent": {
+    "description": "Dialog content confirming deletion of an incremental snapshot",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupForgetChainTitle": "重新设置增量备份密码？",
+  "@localBackupForgetChainTitle": {
+    "description": "Dialog title for forgetting remembered incremental chain and password"
+  },
+  "localBackupForgetChainContent": "将清除本机记住的增量链密码并暂停增量自动备份。已有的备份文件会保留，下次备份时可重新输入密码接上或开始新的一串。",
+  "@localBackupForgetChainContent": {
+    "description": "Dialog content for forgetting remembered incremental chain"
+  },
+  "localBackupForgetChainAction": "重置密码",
+  "@localBackupForgetChainAction": {
+    "description": "Confirm button label for resetting incremental chain password"
+  },
+  "localBackupChainForgotten": "已清除记住的增量密码",
+  "@localBackupChainForgotten": {
+    "description": "Snackbar shown after forgetting incremental chain"
+  },
+  "localBackupExistingPlainTitle": "目录中已有未加密的增量备份",
+  "@localBackupExistingPlainTitle": {
+    "description": "Dialog title when folder already contains an unencrypted incremental chain"
+  },
+  "localBackupExistingPlainContent": "是否直接接着这串备份继续写入（可复用已有媒体包），还是开始新的一串（以便设置加密密码）？",
+  "@localBackupExistingPlainContent": {
+    "description": "Dialog content when folder already contains an unencrypted incremental chain"
+  },
+  "localBackupExistingEncryptedMessage": "该文件夹中已有加密的增量备份。输入原密码可接上这串备份并复用已存媒体包。",
+  "@localBackupExistingEncryptedMessage": {
+    "description": "Password prompt message when joining an existing encrypted chain in local folder"
+  },
+  "localBackupNewPasswordMessage": "为本目录的增量备份链设定加密密码（可选，AES-256）。密码仅记在本机用于自动备份，不会导出。",
+  "@localBackupNewPasswordMessage": {
+    "description": "Password prompt message when creating a new incremental chain in local folder"
+  },
+  "localBackupWrongPasswordTitle": "密码无法打开已有备份",
+  "@localBackupWrongPasswordTitle": {
+    "description": "Dialog title when entered password cannot unlock existing incremental chain"
+  },
+  "localBackupWrongPasswordContent": "该密码无法解开文件夹中已有的增量备份。您可以重新输入，或开始新的一串备份。",
+  "@localBackupWrongPasswordContent": {
+    "description": "Dialog content when entered password cannot unlock existing incremental chain"
+  },
+  "localBackupRememberedMismatchContent": "本机记住的密码已无法打开该目录中最新的增量备份（可能在其他设备上更换过密码）。是否清除并重新选择？",
+  "@localBackupRememberedMismatchContent": {
+    "description": "Dialog content when saved chain password fails to open latest index"
+  },
+  "localBackupRestorePasswordMessage": "请输入创建该备份时设置的加密密码。",
+  "@localBackupRestorePasswordMessage": {
+    "description": "Password prompt message when restoring an encrypted local backup"
+  },
+  "localBackupVerifyPasswordMessage": "请输入密码以校验这份加密备份的完整性。",
+  "@localBackupVerifyPasswordMessage": {
+    "description": "Password prompt message when verifying an encrypted local backup"
+  },
+  "localBackupContinueExisting": "接着备份",
+  "@localBackupContinueExisting": {
+    "description": "Action button to continue existing incremental chain"
+  },
+  "localBackupStartNewChain": "开始新的一串",
+  "@localBackupStartNewChain": {
+    "description": "Action button to start a new incremental chain"
+  },
+  "localBackupRetryPassword": "重新输入",
+  "@localBackupRetryPassword": {
+    "description": "Action button to re-enter incremental chain password"
+  },
+  "localBackupVerifyPassedTitle": "完整性校验通过",
+  "@localBackupVerifyPassedTitle": {
+    "description": "Dialog title when backup verification succeeds"
+  },
+  "localBackupVerifyFailedTitle": "完整性校验发现异常",
+  "@localBackupVerifyFailedTitle": {
+    "description": "Dialog title when backup verification detects missing or corrupted data"
+  },
+  "localBackupVerifyType": "备份类型：{type}",
+  "@localBackupVerifyType": {
+    "description": "Row in verification dialog showing backup type",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyEncryption": "加密状态：{status}",
+  "@localBackupVerifyEncryption": {
+    "description": "Row in verification dialog showing encryption status",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyEncrypted": "已加密（AES-256）",
+  "@localBackupVerifyEncrypted": {
+    "description": "Label when verified backup is encrypted"
+  },
+  "localBackupVerifyPlain": "未加密",
+  "@localBackupVerifyPlain": {
+    "description": "Label when verified backup is not encrypted"
+  },
+  "localBackupVerifySize": "归档大小：{size}",
+  "@localBackupVerifySize": {
+    "description": "Row in verification dialog showing total archive size",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyStats": "日记 {diaries} 篇 · 标签 {tags} 个 · 日记本 {notebooks} 本 · 待办 {todos} 条 · 纪念日 {anniversaries} 个",
+  "@localBackupVerifyStats": {
+    "description": "Summary of record counts found in verified backup payload",
+    "placeholders": {
+      "diaries": {
+        "type": "int"
+      },
+      "tags": {
+        "type": "int"
+      },
+      "notebooks": {
+        "type": "int"
+      },
+      "todos": {
+        "type": "int"
+      },
+      "anniversaries": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMediaOk": "媒体校验通过：{verified} / {total}",
+  "@localBackupVerifyMediaOk": {
+    "description": "Row showing count of verified media files",
+    "placeholders": {
+      "verified": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMediaIssues": "缺失媒体：{missing} · 损坏媒体：{corrupted}",
+  "@localBackupVerifyMediaIssues": {
+    "description": "Warning row showing missing and corrupted media counts",
+    "placeholders": {
+      "missing": {
+        "type": "int"
+      },
+      "corrupted": {
+        "type": "int"
+      }
+    }
+  },
+  "localBackupVerifyMissingPacks": "缺失媒体包：{packs}",
+  "@localBackupVerifyMissingPacks": {
+    "description": "Warning row listing missing incremental pack filenames",
+    "placeholders": {
+      "packs": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupVerifyPassedHint": "归档结构、载荷摘要与全部引用媒体均已通过校验，可放心用于恢复。",
+  "@localBackupVerifyPassedHint": {
+    "description": "Footer message when verification passes"
+  },
+  "localBackupVerifyFailedHint": "该备份不完整或已损坏，建议立即重新执行一次完整或增量备份以确保数据安全。",
+  "@localBackupVerifyFailedHint": {
+    "description": "Footer message when verification fails"
+  },
+  "localBackupOperationFailed": "操作失败：{reason}",
+  "@localBackupOperationFailed": {
+    "description": "Generic local backup error toast wrapper",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "localBackupErrorInvalidPath": "备份目录不合法（不能选择磁盘根目录、应用数据目录或安装目录）",
+  "@localBackupErrorInvalidPath": {
+    "description": "Error message when selected local backup folder path is unsafe"
+  },
+  "localBackupErrorPermissionDenied": "无权写入该文件夹或授权已失效，请重新选择目录",
+  "@localBackupErrorPermissionDenied": {
+    "description": "Error message when folder permission is denied or SAF permission revoked"
+  },
+  "localBackupErrorFolderNotFound": "找不到备份文件夹（可能已被删除或外部存储已断开）",
+  "@localBackupErrorFolderNotFound": {
+    "description": "Error message when local backup folder does not exist"
+  },
+  "localBackupErrorStorageFull": "目标磁盘剩余空间不足，已暂停写入以保护数据安全",
+  "@localBackupErrorStorageFull": {
+    "description": "Error message when destination disk has insufficient free space"
+  },
+  "localBackupErrorFileNotFound": "备份文件或所需媒体包不存在",
+  "@localBackupErrorFileNotFound": {
+    "description": "Error message when a backup file or pack is missing"
+  },
+  "localBackupErrorCorrupted": "备份文件已损坏或内容不完整",
+  "@localBackupErrorCorrupted": {
+    "description": "Error message when backup archive fails validation"
+  },
+  "localBackupErrorWrongPassword": "备份密码不正确",
+  "@localBackupErrorWrongPassword": {
+    "description": "Error message when password does not unlock encrypted backup"
+  },
+  "localBackupErrorMediaChanged": "备份过程中有媒体文件发生变动，请重试",
+  "@localBackupErrorMediaChanged": {
+    "description": "Error message when local media changed mid-backup"
+  },
+  "localBackupErrorPlatformUnavailable": "当前平台不支持此目录访问方式",
+  "@localBackupErrorPlatformUnavailable": {
+    "description": "Error message when native folder channel is unavailable"
+  },
+  "localBackupErrorIo": "本地文件读写失败",
+  "@localBackupErrorIo": {
+    "description": "Error message for general local disk I/O error"
+  },
+  "localBackupErrorUnknown": "发生未知错误",
+  "@localBackupErrorUnknown": {
+    "description": "Fallback error reason for local backup"
   }
 }

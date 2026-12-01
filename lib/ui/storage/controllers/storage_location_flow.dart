@@ -12,6 +12,7 @@ import '../../../core/services/app_data_location.dart';
 import '../../../core/services/app_data_location_migrator.dart';
 import '../../../core/services/app_service.dart';
 import '../../../core/services/cloud_backup_service.dart';
+import '../../../core/services/local_backup_service.dart';
 import '../../../core/services/data_archive_service.dart';
 import '../../../core/services/diary_media_cleanup_service.dart';
 import '../../../core/services/editing_session_registry.dart';
@@ -21,6 +22,7 @@ import '../../app_surface/widgets/app_glass_field.dart';
 import '../../lan_sync/controllers/engine_lan_sync_ui_controller.dart';
 import '../../lan_sync/providers/lan_sync_providers.dart';
 import '../../settings/controllers/cloud_backup_auto_scheduler.dart';
+import '../../settings/controllers/local_backup_auto_scheduler.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../providers/storage_providers.dart';
 import 'storage_busy_messages.dart';
@@ -309,6 +311,7 @@ class StorageLocationFlow {
       // 撤销窗口或异步初始化期间漏等已启动的自动备份）。
       if (host != null) {
         CloudBackupAutoScheduler.stopAll();
+        LocalBackupAutoScheduler.stopAll();
       }
       final lanSync = _ref.read(lanSyncControllerProvider);
       final cleanupService = _ref.read(diaryMediaCleanupServiceProvider);
@@ -322,6 +325,15 @@ class StorageLocationFlow {
                   onError: (Object _) => null,
                 )
           : Future<CloudBackupService?>.value(null);
+      final Future<LocalBackupService?> localBackupFuture =
+          _ref.exists(localBackupServiceProvider)
+          ? _ref
+                .read(localBackupServiceProvider.future)
+                .then<LocalBackupService?>(
+                  (LocalBackupService service) => service,
+                  onError: (Object _) => null,
+                )
+          : Future<LocalBackupService?>.value(null);
 
       Future<AppDataMigrationResult> runMigration(
         void Function(AppDataMigrationProgress) onProgress,
@@ -363,9 +375,14 @@ class StorageLocationFlow {
           cleanupService.dispose();
           await DiaryMediaCleanupService.whenSweepsIdle();
           await CloudBackupAutoScheduler.stopAllAndWaitForIdle();
+          await LocalBackupAutoScheduler.stopAllAndWaitForIdle();
           final cloudBackup = await cloudBackupFuture;
           if (cloudBackup != null) {
             await cloudBackup.waitForIdle();
+          }
+          final localBackup = await localBackupFuture;
+          if (localBackup != null) {
+            await localBackup.waitForIdle();
           }
           return await ManagedMediaWriteGate.exclusive(
             () => DataArchiveService.runSerialized(() async {

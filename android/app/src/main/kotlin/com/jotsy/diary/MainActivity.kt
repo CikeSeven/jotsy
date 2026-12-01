@@ -41,6 +41,7 @@ class MainActivity : FlutterFragmentActivity() {
   private var todoNotificationsChannel: TodoNotificationsChannel? = null
   private var widgetPreviewFactory: WidgetPreviewFactory? = null
   private var launchSplashThemeChannel: LaunchSplashThemeChannel? = null
+  private var localBackupFolderChannel: LocalBackupFolderChannel? = null
   // Must match launchBrandMarkEntrypointArg in lib/app/launch_brand_mark.dart.
   private val launchBrandMarkArg = "--launch-brand-mark"
   // Must match launchSplashThemeArgPrefix in lib/app/launch_splash_theme.dart.
@@ -164,6 +165,10 @@ class MainActivity : FlutterFragmentActivity() {
     recordingServiceChannel?.dispose()
     recordingServiceChannel =
       RecordingServiceChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+    // 本地备份：Android SAF 持久化目录授权与流式读写通道（LocalBackupFolderChannel.kt）。
+    localBackupFolderChannel?.dispose()
+    localBackupFolderChannel =
+      LocalBackupFolderChannel(this, flutterEngine.dartExecutor.binaryMessenger)
     // 桌面小组件的应用内预览：用桌面上同一份 Glance 代码画出来（widgets/WidgetPreviewView.kt）。
     widgetPreviewFactory?.dispose()
     widgetPreviewFactory =
@@ -321,6 +326,9 @@ class MainActivity : FlutterFragmentActivity() {
     if (cameraCapture?.onActivityResult(requestCode, resultCode, data) == true) {
       return
     }
+    if (localBackupFolderChannel?.onActivityResult(requestCode, resultCode, data) == true) {
+      return
+    }
     if (requestCode != backupFileSaverRequestCode) {
       super.onActivityResult(requestCode, resultCode, data)
       return
@@ -413,6 +421,8 @@ class MainActivity : FlutterFragmentActivity() {
     launchSplashThemeChannel = null
     recordingServiceChannel?.dispose()
     recordingServiceChannel = null
+    localBackupFolderChannel?.dispose()
+    localBackupFolderChannel = null
     todoNotificationsChannel?.dispose()
     todoNotificationsChannel = null
     widgetPreviewFactory?.dispose()

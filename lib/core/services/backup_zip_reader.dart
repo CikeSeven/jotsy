@@ -161,6 +161,75 @@ class BackupZipReader {
       input.closeSync();
     }
   }
+
+  /// 流式校验 ZIP 内全部条目的路径安全、解密 / HMAC、解压长度与 CRC32，
+  /// 不向磁盘写出任何文件；返回通过校验的全部规范化条目路径集合。
+  static Set<String> verifyAndListEntries(String zipPath, {String? password}) {
+    final input = InputFileStream(zipPath);
+    try {
+      final directory = ZipDirectory()..read(input, password: password);
+      if (directory.fileHeaders.length !=
+              directory.totalCentralDirectoryEntries ||
+          directory.numberOfThisDisk != 0 ||
+          directory.diskWithTheStartOfTheCentralDirectory != 0) {
+        throw const FormatException('Incomplete or split backup ZIP directory');
+      }
+      final paths = <String>{};
+      for (final header in directory.fileHeaders) {
+        final name = _safeName(header.filename);
+        final mode = header.externalFileAttributes >> 16;
+        if (header.versionMadeBy >> 8 == 3 && mode & 0xf000 == 0xa000) {
+          throw const FormatException('Backup ZIP contains symbolic links');
+        }
+        if (name.endsWith('/') || (mode & 0xf000 == 0x4000)) continue;
+        final normalized = p.posix.normalize(name);
+        if (!paths.add(normalized)) {
+          throw const FormatException('Duplicate ZIP entry');
+        }
+        _verifyEntry(input, header, password);
+      }
+      return paths;
+    } finally {
+      input.closeSync();
+    }
+  }
+
+  static void _verifyEntry(
+    InputStream input,
+    ZipFileHeader header,
+    String? password,
+  ) {
+    final payload = _payload(input, header);
+    final encryption = BackupZipEncryption(
+      header,
+      password,
+      payload.extra,
+      payload.raw,
+      payload.method,
+    );
+    final compression = encryption.contentCompression;
+    if (compression != ZipFile.zipCompressionStore &&
+        compression != ZipFile.zipCompressionDeflate) {
+      throw const FormatException('Unsupported backup ZIP compression');
+    }
+    final sink = _NullCheckedSink(header.uncompressedSize);
+    ByteConversionSink? inflate;
+    if (compression == ZipFile.zipCompressionDeflate) {
+      inflate = ZLibDecoder(raw: true).startChunkedConversion(sink);
+    }
+    for (final bytes in encryption.decode()) {
+      if (inflate == null) {
+        sink.add(bytes);
+      } else {
+        inflate.add(bytes);
+      }
+    }
+    inflate?.close();
+    if (sink.length != header.uncompressedSize ||
+        (encryption.requiresCrc && sink.crc != header.crc32)) {
+      throw const FormatException('Invalid ZIP entry checksum or length');
+    }
+  }
 }
 
 /// 本地头之后的原始数据。archive 4.x 不再公开 `ZipFile.rawContent`，
@@ -223,4 +292,25 @@ class _CheckedFileSink implements Sink<List<int>> {
     _closed = true;
     _file.closeSync();
   }
+}
+
+/// 仅统计长度与 CRC32、不写磁盘的校验 Sink（供完整性校验流式验证整包）。
+class _NullCheckedSink implements Sink<List<int>> {
+  _NullCheckedSink(this.expectedLength);
+
+  final int expectedLength;
+  int length = 0;
+  int crc = 0;
+
+  @override
+  void add(List<int> bytes) {
+    if (length + bytes.length > expectedLength) {
+      throw const FormatException('ZIP entry exceeds its declared length');
+    }
+    length += bytes.length;
+    crc = getCrc32(bytes, crc);
+  }
+
+  @override
+  void close() {}
 }

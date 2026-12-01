@@ -49,6 +49,7 @@ import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
 import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
 import 'package:node_diary/ui/settings/controllers/app_update_auto_check.dart';
 import 'package:node_diary/ui/settings/controllers/cloud_backup_auto_scheduler.dart';
+import 'package:node_diary/ui/settings/controllers/local_backup_auto_scheduler.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/data_management_page.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
@@ -141,6 +142,10 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 网盘自动备份：冷启动、切到后台与前台定时检查（见
   /// [CloudBackupAutoScheduler]），全程静默。
   late final CloudBackupAutoScheduler _cloudAutoBackup;
+
+  /// 本地自动备份：冷启动、切到后台与前台定时检查（见
+  /// [LocalBackupAutoScheduler]），全程静默。
+  late final LocalBackupAutoScheduler _localAutoBackup;
 
   /// 前台自动同步的提示条（只在支持局域网同步的平台订阅，见
   /// [LanSyncAutoSyncNotices]）。
@@ -337,6 +342,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         shouldContinue: () => !_cloudAutoBackup.isDisposed,
       ),
     )..start();
+    _localAutoBackup = LocalBackupAutoScheduler(
+      () => runLocalAutoBackups(
+        ref,
+        shouldContinue: () => !_localAutoBackup.isDisposed,
+      ),
+    )..start();
     if (AppPlatform.supportsLanSync) {
       _lanSyncNotices = LanSyncAutoSyncNotices(
         ref.read(lanSyncControllerProvider).events,
@@ -460,6 +471,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _aiReturnHint.cancel();
     _updateAutoChecker.dispose();
     _cloudAutoBackup.dispose();
+    _localAutoBackup.dispose();
     _lanSyncNotices?.dispose();
     widget.homeHintVisibleListenable.removeListener(_handleHomeHintVisibility);
     _pagePosition.dispose();

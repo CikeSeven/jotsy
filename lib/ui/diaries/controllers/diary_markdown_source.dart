@@ -1,40 +1,41 @@
-// 日记正文编辑器的“Markdown 源码”双向转换器：块文档 ↔ 对称 Markdown 源码。
+// 日记正文编辑器的“Markdown 源码”双向转换器：块文档 ↔ 标准兼容 Markdown 源码。
 //
-// 输入：编辑器的块文档 Map（`Document.toJson()`）、当前界面语言（用于媒体占位
-// 标记，如 `[图片 1]`、`[录音 1: 名称]`），以及用户在源码模式里编辑后的文本；
+// 输入：编辑器的块文档 Map（`Document.toJson()`）、当前界面语言（用于媒体标签，
+// 如 `![图片 1](media/photo_1.jpg)`、`[录音 1: 名称](media/clip.m4a)`），以及用户在
+// 源码模式里编辑后的文本；
 // 输出：[DiaryMarkdownSourceSession] 与 [DiaryMarkdownSourceResult]（新的块文档
 // 与是否发生实质变化）。纯函数，无 IO、无 Flutter UI 依赖。
 //
-// 与 AI 工具（`ai_diary_markdown*.dart`）的关键区别：
-// 1. 每个媒体/嵌入块（含引用同一文件的不同图片块）拥有全局唯一编号的占位标记，
-//    重排、移动或删除时严格按原块一对一精确复用；
+// 关键保障：
+// 1. 每个媒体/嵌入块（含引用同一文件的不同图片块）拥有全局唯一编号的标准
+//    Markdown 图片/链接标记，重排、移动或删除时严格按原块一对一精确复用；
+//    同时向后兼容读取旧的 `[图片 n]` / `[录音 n: 名称]` 占位行；
 // 2. 写出基线与行比对统一规范化为 LF（同时原块 node 保留其原始 CRLF 文本），
 //    使含 CRLF 的代码块在未编辑时零写回、未修改时连 CRLF 一并保留；
-// 3. 块级扫描见 `diary_markdown_source_parse.dart`：未闭合代码围栏在已知媒体
-//    占位前提前截止、表体超出列保留并交 `normalizeDiaryTable` 展开、单元格内
-//    普通 `![...]` 原样留作文字；
-// 4. 新输入的独占一行远程图片 `![alt](https://…)` 遵循编辑器“默认小图”设置。
+// 3. 写出与解析见 `diary_markdown_source_format.dart`、`diary_markdown_source_parse.dart`
+//    与 `diary_markdown_source_inline_parse.dart`：提示块优先采用 GitHub / Obsidian
+//    Alerts，折叠块采用 `▾`/`▸`（并兼容 `<details>` 与旧 `<toggle>`），行内代码
+//    消除 `<code>` 标签，兼容 `==高亮==`、`__粗体__`、`_斜体_`；
+// 4. 未闭合代码围栏在已知媒体标记前提前截断、表体超出列保留并交 `normalizeDiaryTable`
+//    展开、普通与表格单元格内 `![...]` 原样留作文字；
+// 5. 新输入的独占一行远程图片 `![alt](https://…)` 遵循编辑器“默认小图”设置。
 
 import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
-import '../../../core/database/audio_embed_codec.dart';
 import '../../../core/database/diary_blocks/diary_blocks_codec.dart';
-import '../../../core/database/diary_blocks/diary_blocks_media.dart';
 import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../../core/database/diary_blocks/diary_blocks_table.dart';
 import '../../../core/database/diary_blocks/diary_blocks_walk.dart';
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/diary_blocks/diary_list_style.dart';
-import '../../../core/database/file_embed_codec.dart';
-import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/sequence_lcs.dart';
 import '../../ai/tools/ai_diary_markdown.dart';
-import '../../ai/tools/ai_template_markdown.dart';
 import '../../ai/tools/ai_template_markdown_parse.dart';
+import 'diary_markdown_source_format.dart';
 import 'diary_markdown_source_parse.dart';
 
 /// 源码中一段连续字符区间（UTF-16 偏移，左闭右闭/起止点）。
@@ -69,6 +70,7 @@ class _SourceRow {
     required this.path,
     required this.text,
     this.mark,
+    this.legacyMark,
   });
 
   final Map<String, Object?> node;
@@ -79,18 +81,22 @@ class _SourceRow {
   /// 已统一规范化为 LF 的写出文字（含缩进）。
   final String text;
 
-  /// 媒体/嵌入块的唯一占位标记（不含缩进）；普通文字/表格/分隔线块为 null。
+  /// 媒体/嵌入块的唯一标准 Markdown 标记（不含缩进）；普通文字/表格/分隔线块为 null。
   final String? mark;
+
+  /// 向后兼容的旧方括号占位标记（如 `[图片 1]`）；仅用于解析回写与围栏截断保护。
+  final String? legacyMark;
 }
 
 /// 一次 Markdown 源码编辑会话的基线：记录进入源码前的原始块文档、逐行写出结果
-/// 与媒体占位标记集合，使编辑后的源码可按行比对并无损保留未改动的块。
+/// 与媒体标记集合，使编辑后的源码可按行比对并无损保留未改动的块。
 class DiaryMarkdownSourceSession {
   DiaryMarkdownSourceSession._(
     this._rows,
     this._rowRanges,
     this._topBlockRanges,
-    this._existingCodeBlocks, {
+    this._existingCodeBlocks,
+    this._allKnownMarks, {
     required this.initialDocument,
     required this.initialText,
     required this.marks,
@@ -104,6 +110,11 @@ class DiaryMarkdownSourceSession {
     final marks = <String>{
       for (final row in rows)
         if (row.mark case final mark?) mark,
+    };
+    final allKnownMarks = <String>{
+      ...marks,
+      for (final row in rows)
+        if (row.legacyMark case final legacy?) legacy,
     };
     final existingCodeBlocks = <String>{
       for (final row in rows)
@@ -138,6 +149,7 @@ class DiaryMarkdownSourceSession {
       List<DiarySourceCharRange>.unmodifiable(rowRanges),
       List<DiarySourceCharRange>.unmodifiable(orderedTopRanges),
       Set<String>.unmodifiable(existingCodeBlocks),
+      Set<String>.unmodifiable(allKnownMarks),
       initialDocument: document,
       initialText: initialText,
       marks: Set<String>.unmodifiable(marks),
@@ -150,8 +162,9 @@ class DiaryMarkdownSourceSession {
   final List<DiarySourceCharRange> _rowRanges;
   final List<DiarySourceCharRange> _topBlockRanges;
   final Set<String> _existingCodeBlocks;
+  final Set<String> _allKnownMarks;
 
-  /// 原文档里出现过的媒体/嵌入占位标记（供语法高亮、围栏保护与回写识别）。
+  /// 原文档里出现过的媒体/嵌入规范标记（供语法高亮与测试断言）。
   final Set<String> marks;
 
   /// 进入源码模式时的初始源码文字（已规范化为 LF）。
@@ -265,7 +278,7 @@ class DiaryMarkdownSourceSession {
     final lines = normalized.split('\n');
     final entries = parseDiarySourceBlockEntries(
       lines,
-      knownMarks: marks,
+      knownMarks: _allKnownMarks,
       existingCodeBlocks: _existingCodeBlocks,
       lineReader: reader.read,
     );
@@ -330,49 +343,11 @@ List<_SourceRow> _encodeSourceRows(
   var photoCounter = 0;
   final counters = <String, int>{};
 
-  String nextEmbed(String kind, [String? info]) {
+  int nextPhoto() => ++photoCounter;
+  int nextEmbed(String kind) {
     final number = (counters[kind] ?? 0) + 1;
     counters[kind] = number;
-    return marks.embed(kind, number, info);
-  }
-
-  String? markOf(Map<String, Object?> node) {
-    final type = node[kDiaryBlockTypeKey];
-    if (type is String &&
-        (kDiaryTextBlockTypes.contains(type) ||
-            type == kDiaryBlockDivider ||
-            type == kDiaryBlockTable)) {
-      return null;
-    }
-    final data = diaryBlockData(node);
-    // 每个图片块单独递增编号：即使多块指向同一路径，各自尺寸/缩略图属性也不同，
-    // 必须拥有独立标记才能在重排、移动与删除时精确复用对应的那一块。
-    final imageCount = diaryNodeMedia(
-      node,
-    ).where((media) => media.kind == DiaryBlockMediaKind.image).length;
-    if (imageCount > 0) {
-      final parts = <String>[
-        for (var i = 0; i < imageCount; i++) marks.photo(++photoCounter),
-      ];
-      return parts.join(' ');
-    }
-    return switch (type) {
-      kDiaryBlockVideo => nextEmbed('video'),
-      kDiaryBlockAudio => nextEmbed(
-        'audio',
-        DiaryAudioAttachment.tryDecode(data)?.name,
-      ),
-      kDiaryBlockAttachment => nextEmbed(
-        'file',
-        DiaryFileAttachment.tryDecode(data)?.name,
-      ),
-      kDiaryBlockLinkCard => nextEmbed(
-        'link',
-        data[kDiaryLinkCardTitleKey] as String?,
-      ),
-      kDiaryBlockMindMap => nextEmbed('mindmap', _mindMapSummary(data)),
-      _ => nextEmbed('other'),
-    };
+    return number;
   }
 
   final rows = <_SourceRow>[];
@@ -389,13 +364,23 @@ List<_SourceRow> _encodeSourceRows(
       final path = List<int>.unmodifiable(<int>[...parentPath, i]);
       final type = node[kDiaryBlockTypeKey];
       number = type == kDiaryBlockNumberedList ? number + 1 : 0;
-      final mark = markOf(node);
-      final rawText = mark != null
-          ? '${'  ' * depth}$mark'
-          : aiTemplateBlockLines(
+      final embed = formatDiarySourceEmbedMark(
+        node,
+        marks: marks,
+        nextPhotoNumber: nextPhoto,
+        nextEmbedNumber: nextEmbed,
+      );
+      final nextIsQuote =
+          type == kDiaryBlockCallout &&
+          i + 1 < nodes.length &&
+          nodes[i + 1][kDiaryBlockTypeKey] == kDiaryBlockQuote;
+      final rawText = embed != null
+          ? '${'  ' * depth}${embed.mark}'
+          : formatDiarySourceBlockLines(
               _renderable(node),
               depth: depth,
               number: number,
+              terminateCalloutBeforeQuote: nextIsQuote,
             ).join('\n');
       rows.add(
         _SourceRow(
@@ -404,7 +389,8 @@ List<_SourceRow> _encodeSourceRows(
           topBlockIndex: currentTop,
           path: path,
           text: _normalizeLineEndings(rawText),
-          mark: mark,
+          mark: embed?.mark,
+          legacyMark: embed?.legacyMark,
         ),
       );
       if (type == kDiaryBlockTable) continue;
@@ -448,6 +434,11 @@ bool _samePath(List<int> a, List<int> b) {
   return true;
 }
 
+final RegExp _alertPrefixPattern = RegExp(
+  r'^>[ \t]*\[![A-Za-z][A-Za-z0-9_-]*\][+-]?[ \t]*',
+);
+final RegExp _toggleLeadPattern = RegExp(r'^[▸▾▶▼][ \t]*');
+
 /// 估算一行规范 Markdown 源码里正文内容相对行首的起始偏移（跳过缩进与块级前缀）。
 int _markdownRowContentLead(Map<String, Object?> node, String text, int depth) {
   final indent = math.min(depth * 2, text.length);
@@ -457,7 +448,39 @@ int _markdownRowContentLead(Map<String, Object?> node, String text, int depth) {
     final nl = text.indexOf('\n');
     return nl < 0 ? text.length : nl + 1;
   }
-  if (type == kDiaryBlockCallout || type == kDiaryBlockToggleList) {
+  if (type == kDiaryBlockCallout) {
+    final nl = text.indexOf('\n');
+    if (nl >= 0) {
+      final afterFirstNl = text.substring(nl + 1);
+      final secondEnd = afterFirstNl.indexOf('\n');
+      final secondLine = secondEnd < 0
+          ? afterFirstNl
+          : afterFirstNl.substring(0, secondEnd);
+      final secondIndent = math.min(depth * 2, secondLine.length);
+      final secondBody = secondLine.substring(secondIndent);
+      final quoteLead = RegExp(r'^>[ \t]*').firstMatch(secondBody);
+      if (quoteLead != null) {
+        return nl + 1 + secondIndent + quoteLead.end;
+      }
+      // 第二行为 `<!-- -->` 边界注释（即空提示块紧邻引用）时，停留在首行末尾。
+      return nl;
+    }
+    final alertMatch = _alertPrefixPattern.firstMatch(body);
+    if (alertMatch != null) {
+      var pos = alertMatch.end;
+      final afterAlert = body.substring(pos);
+      final iconSplit = splitDiarySourceLeadingIcon(afterAlert);
+      if (iconSplit != null) {
+        pos = body.length - iconSplit.rest.length;
+      }
+      return indent + pos;
+    }
+    final gt = body.indexOf('>');
+    return gt < 0 ? indent : indent + gt + 1;
+  }
+  if (type == kDiaryBlockToggleList) {
+    final toggleMatch = _toggleLeadPattern.firstMatch(body);
+    if (toggleMatch != null) return indent + toggleMatch.end;
     final gt = body.indexOf('>');
     return gt < 0 ? indent : indent + gt + 1;
   }
@@ -471,13 +494,6 @@ int _markdownRowContentLead(Map<String, Object?> node, String text, int depth) {
   };
   final match = prefix?.firstMatch(body);
   return match == null ? indent : indent + match.end;
-}
-
-String _mindMapSummary(Map<String, Object?> data) {
-  final text = mindMapBlockPlainText(
-    data,
-  ).split('\n').where((line) => line.trim().isNotEmpty).join(' / ');
-  return text.length > 400 ? '${text.substring(0, 400)}…' : text;
 }
 
 Map<String, Object?> _renderable(Map<String, Object?> node) {
@@ -559,20 +575,22 @@ class _SourceLineReader {
     required this.defaultMediaThumbnail,
   }) : _jotsyLinks = _diaryLinksIn(document) {
     for (final row in rows) {
-      final mark = row.mark;
-      if (mark == null) continue;
-      _rowByMark[mark] = row;
+      if (row.mark case final mark?) _rowByMark[mark] = row;
+      if (row.legacyMark case final legacy?) {
+        _legacyRowByMark.putIfAbsent(legacy, () => row);
+      }
     }
   }
 
   final bool defaultMediaThumbnail;
   final Set<String> _jotsyLinks;
   final Map<String, _SourceRow> _rowByMark = <String, _SourceRow>{};
+  final Map<String, _SourceRow> _legacyRowByMark = <String, _SourceRow>{};
   final Set<Map<String, Object?>> _reusedNodes =
       LinkedHashSet<Map<String, Object?>>.identity();
 
   List<Map<String, Object?>>? read(String content) {
-    final row = _rowByMark[content];
+    final row = _rowByMark[content] ?? _legacyRowByMark[content];
     if (row != null) {
       final node = _withoutChildren(_deepCopyMap(row.node));
       _reusedNodes.add(node);
@@ -589,11 +607,6 @@ class _SourceLineReader {
             if (defaultMediaThumbnail) kDiaryImageThumbnailKey: true,
           },
         },
-      ];
-    }
-    if (content.contains('![')) {
-      return <Map<String, Object?>>[
-        aiMarkdownLineBlock(escapeDiarySourceInlineImages(content)),
       ];
     }
     return null;

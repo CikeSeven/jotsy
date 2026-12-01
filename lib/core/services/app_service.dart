@@ -10,6 +10,9 @@ import 'app_features_legacy.dart';
 import 'app_update_service.dart';
 import 'cloud_backup_service.dart';
 import 'cloud_backup_settings_service.dart';
+import 'local_backup_folder_gateway.dart';
+import 'local_backup_service.dart';
+import 'local_backup_settings_service.dart';
 import 'diary_draft_legacy.dart';
 import 'diary_font_storage_service.dart';
 import 'diary_media_cleanup_service.dart';
@@ -196,6 +199,38 @@ final cloudBackupServiceProvider = FutureProvider<CloudBackupService>((
     database: database,
     settingsService: settings,
     targets: targets,
+  );
+});
+
+/// 本地备份位置的配置服务 provider。
+///
+/// 与常规 SettingsService 分离，避免本机目录路径、SAF 授权与记住的密码
+/// 进入备份 ZIP 或局域网同步。
+final localBackupSettingsServiceProvider =
+    FutureProvider<LocalBackupSettingsService>((Ref ref) async {
+      final service = await LocalBackupSettingsService.create();
+      ref.onDispose(service.dispose);
+      return service;
+    });
+
+/// 本地备份跨平台目录网关 provider（测试可覆盖注入假实现）。
+final localBackupFolderGatewayProvider = Provider<LocalBackupFolderGateway>(
+  (Ref ref) => DefaultLocalBackupFolderGateway(),
+);
+
+/// 本地备份编排服务 provider。
+final localBackupServiceProvider = FutureProvider<LocalBackupService>((
+  Ref ref,
+) async {
+  final database = ref.watch(appDatabaseProvider);
+  final settings = await ref.watch(settingsServiceProvider.future);
+  final targets = await ref.watch(localBackupSettingsServiceProvider.future);
+  final gateway = ref.watch(localBackupFolderGatewayProvider);
+  return LocalBackupService(
+    database: database,
+    settingsService: settings,
+    targets: targets,
+    gateway: gateway,
   );
 });
 

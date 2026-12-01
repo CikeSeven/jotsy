@@ -20,12 +20,18 @@ void main() {
     expect(await callersOf('importFromZip('), <String>[
       'lib/core/services/cloud_backup_service.dart',
       'lib/core/services/data_archive_service.dart',
+      'lib/core/services/local_backup_service_ops.dart',
       'lib/ui/settings/controllers/data_management_controller.dart',
     ]);
     // 网盘备份（WebDAV / S3 / 各网盘）共用一个恢复入口。
     expect(await callersOf('restoreFromLocalBackup('), <String>[
       'lib/core/services/cloud_backup_service.dart',
       'lib/ui/settings/controllers/cloud_backup_controller.dart',
+    ]);
+    // 本地备份的完整 ZIP 恢复共用统一入口，并在控制器中经 chooseBackupImportMode 选定方式。
+    expect(await callersOf('restoreFromLocalZip('), <String>[
+      'lib/core/services/local_backup_service_ops.dart',
+      'lib/ui/settings/controllers/local_backup_controller.dart',
     ]);
     // 其他日记应用的导出经转换后同样走合并导入（首项是构造函数自身）。
     expect(await callersOf('BackupMerge('), <String>[
@@ -43,6 +49,8 @@ void main() {
       'lib/ui/settings/controllers/data_management_controller.dart',
       'lib/ui/settings/controllers/journal_import_controller.dart',
       'lib/ui/settings/controllers/cloud_backup_controller.dart',
+      'lib/ui/settings/controllers/local_backup_controller.dart',
+      'lib/ui/settings/controllers/local_backup_controller_ops.dart',
     ]) {
       final source = await File(path).readAsString();
       expect(source, contains('chooseBackupImportMode('), reason: path);

@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/widgets/app_top_bar.dart';
 import 'package:node_diary/ui/diaries/pages/diary_export_page.dart';
 import 'package:node_diary/ui/settings/pages/cloud_backup_page.dart';
+import 'package:node_diary/ui/settings/pages/local_backup_page.dart';
 import 'package:node_diary/ui/settings/widgets/settings_card_group.dart';
 
 import '../../home/widgets/home_hint_visibility_scope.dart';
@@ -165,6 +166,36 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                                 size: 14,
                               ),
                               onTap: _controller.importData,
+                            ),
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              leading: const FaIcon(
+                                FontAwesomeIcons.hardDrive,
+                                size: 16,
+                              ),
+                              title: Text(context.l10n.dataMgmtLocalBackup),
+                              subtitle: Text(
+                                context.l10n.dataMgmtLocalBackupSubtitle,
+                              ),
+                              trailing: const FaIcon(
+                                FontAwesomeIcons.angleRight,
+                                size: 14,
+                              ),
+                              onTap: () {
+                                if (_busy) {
+                                  return;
+                                }
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (BuildContext context) {
+                                      return const LocalBackupPage();
+                                    },
+                                  ),
+                                );
+                              },
                             ),
                             ListTile(
                               contentPadding: const EdgeInsets.symmetric(

@@ -20395,4 +20395,534 @@ class AppLocalizationsJa extends AppLocalizations {
   String aiActivityMoreCount(String label, int count) {
     return '$label（+$count）';
   }
+
+  @override
+  String get dataMgmtLocalBackup => 'ローカルバックアップ';
+
+  @override
+  String get dataMgmtLocalBackupSubtitle =>
+      '端末フォルダ・SDカード・同期フォルダへ定期増分バックアップ、暗号化、整合性検証';
+
+  @override
+  String get localBackupTitle => 'ローカルバックアップ';
+
+  @override
+  String get localBackupAddFolder => 'バックアップフォルダを選択';
+
+  @override
+  String get localBackupEmptyTitle => 'ローカル定期バックアップ';
+
+  @override
+  String get localBackupEmptyBody =>
+      '端末内のフォルダ、SDカード、外付けドライブ、Syncthingなどの同期フォルダを選択できます。重複排除の増分バックアップ、完全ZIP、AES-256暗号化、自動世代管理、整合性検証に対応しています。';
+
+  @override
+  String get localBackupHint =>
+      'バックアップは選択したフォルダ内に完全オフラインで保存されます。フォルダ権限や記憶したパスワードはこの端末のみに保存され、バックアップや同期には含まれません。';
+
+  @override
+  String get localBackupBusyLabel => 'ローカルバックアップ処理中';
+
+  @override
+  String get localBackupPickFolderTitle => 'バックアップフォルダを選択';
+
+  @override
+  String get localBackupFolderAdded => 'バックアップフォルダを追加しました';
+
+  @override
+  String get localBackupFolderAlreadyAdded => 'このフォルダはすでに追加されています';
+
+  @override
+  String get localBackupFolderSection => 'バックアップフォルダ';
+
+  @override
+  String get localBackupStatusReady => '利用可能';
+
+  @override
+  String get localBackupStatusPermissionLost => '再許可が必要';
+
+  @override
+  String get localBackupStatusUnavailable => 'アクセス不可';
+
+  @override
+  String get localBackupPermissionWarning =>
+      'このフォルダに書き込めません。アクセス権を回復するにはフォルダを再選択するか、別のフォルダを指定してください。';
+
+  @override
+  String get localBackupReauthorizeFolder => 'フォルダを再選択';
+
+  @override
+  String get localBackupOpenFolder => 'フォルダを開く';
+
+  @override
+  String get localBackupOpenFolderFailed => 'フォルダを開けませんでした';
+
+  @override
+  String localBackupStorageSummary(String usedSize, int count) {
+    return '使用量 $usedSize · 全 $count 件';
+  }
+
+  @override
+  String localBackupAvailableSpace(String size) {
+    return '空き容量 $size';
+  }
+
+  @override
+  String get localBackupBackupNow => '今すぐバックアップ';
+
+  @override
+  String get localBackupBackupIncremental => '増分バックアップ';
+
+  @override
+  String get localBackupBackupFullZip => '完全ZIP';
+
+  @override
+  String get localBackupRefresh => '更新';
+
+  @override
+  String get localBackupMoreActions => 'その他の操作';
+
+  @override
+  String get localBackupRenameAction => '名前を変更';
+
+  @override
+  String get localBackupChangeFolderAction => 'フォルダを変更';
+
+  @override
+  String get localBackupCleanAction => '不要ファイルを整理';
+
+  @override
+  String get localBackupRemoveAction => 'この保存先を削除';
+
+  @override
+  String get localBackupFolderChanged => 'バックアップフォルダを変更しました';
+
+  @override
+  String get localBackupRenamed => '保存先の名前を変更しました';
+
+  @override
+  String get localBackupRemoved => '保存先を削除しました';
+
+  @override
+  String get localBackupPolicyTitle => 'バックアップ方式とスケジュール';
+
+  @override
+  String get localBackupPolicyHint =>
+      '増分バックアップはメディアを重複排除して容量を節約します。完全ZIPは持ち運びやすい単一ファイルを作成します。';
+
+  @override
+  String get localBackupModeTitle => 'バックアップ形式';
+
+  @override
+  String get localBackupModeSubtitle => '自動バックアップとメインボタンに使用する形式';
+
+  @override
+  String get localBackupModeIncremental => '増分';
+
+  @override
+  String get localBackupModeFullZip => '完全ZIP';
+
+  @override
+  String get localBackupKeepTitle => '保持件数';
+
+  @override
+  String get localBackupKeepSubtitle =>
+      '上限を超えた古いJotsyバックアップを自動整理します。フォルダ内の他のファイルは削除しません';
+
+  @override
+  String localBackupKeepCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get localBackupKeepAll => 'すべて';
+
+  @override
+  String get localBackupAutoTitle => '定期自動バックアップ';
+
+  @override
+  String get localBackupAutoSubtitle => '間隔経過後に変更がある場合のみバックグラウンドで静かに保存します';
+
+  @override
+  String get localBackupAutoNeedsChain =>
+      '増分チェーンと暗号化設定を初期化するため、先に手動で1回増分バックアップしてください';
+
+  @override
+  String get localBackupIntervalTitle => '頻度';
+
+  @override
+  String get localBackupIntervalOnChange => '変更時';
+
+  @override
+  String get localBackupIntervalDaily => '毎日';
+
+  @override
+  String get localBackupIntervalWeekly => '毎週';
+
+  @override
+  String get localBackupIntervalMonthly => '毎月';
+
+  @override
+  String localBackupSummaryAuto(String mode, String interval) {
+    return '$mode · 自動（$interval）';
+  }
+
+  @override
+  String localBackupSummaryManual(String mode) {
+    return '$mode · 手動';
+  }
+
+  @override
+  String get localBackupEncryptionTitle => 'バックアップ暗号化';
+
+  @override
+  String get localBackupEncryptionIncrementalOn =>
+      'AES-256 暗号化有効 · タップしてパスワードを再設定';
+
+  @override
+  String get localBackupEncryptionIncrementalOff => '未暗号化 · タップしてリセットしパスワードを設定';
+
+  @override
+  String get localBackupEncryptionIncrementalUnset => '初回の増分バックアップ時に設定します';
+
+  @override
+  String get localBackupEncryptionFullZipOn => '完全ZIP用パスワード設定済み（AES-256）';
+
+  @override
+  String get localBackupEncryptionFullZipOff => '未暗号化 · タップして完全ZIP用パスワードを設定';
+
+  @override
+  String get localBackupZipPasswordDialogTitle => '完全ZIP 暗号化パスワード';
+
+  @override
+  String get localBackupZipPasswordDialogMessage =>
+      'このフォルダでの自動およびクイック完全ZIPバックアップに使用されます。空欄にすると暗号化しません。既存のZIPは元のパスワードのまま維持されます。';
+
+  @override
+  String get localBackupZipPasswordDialogClear => '暗号化を無効にする';
+
+  @override
+  String get localBackupZipPasswordSaved => '暗号化パスワードを保存しました';
+
+  @override
+  String get localBackupZipPasswordCleared => '完全ZIPの暗号化を無効にしました';
+
+  @override
+  String localAutoBackupTileOk(String time) {
+    return '前回の自動バックアップ：$time';
+  }
+
+  @override
+  String get localAutoBackupTileFailed => '前回の自動バックアップに失敗しました';
+
+  @override
+  String localAutoBackupLastWritten(String time, String size) {
+    return '前回の自動バックアップ：$time · $size';
+  }
+
+  @override
+  String localAutoBackupLastUnchanged(String time) {
+    return '前回の確認：$time · 変更なし';
+  }
+
+  @override
+  String localAutoBackupLastFailed(String time, String reason) {
+    return '前回の自動バックアップに失敗（$time）：$reason';
+  }
+
+  @override
+  String get localBackupListTitle => 'バックアップ履歴';
+
+  @override
+  String get localBackupNoBackups => 'このフォルダにはまだバックアップがありません';
+
+  @override
+  String get localBackupIncrementalEntryTitle => '増分スナップショット';
+
+  @override
+  String get localBackupIncrementalMissing => 'スナップショット欠損（復元不可）';
+
+  @override
+  String get localBackupRestoreAction => '復元';
+
+  @override
+  String get localBackupVerifyAction => '整合性を検証';
+
+  @override
+  String get localBackupExportCopyAction => 'コピーを保存';
+
+  @override
+  String get localBackupExportZipAction => '独立ZIPとして書き出す';
+
+  @override
+  String get localBackupDeleteAction => '削除';
+
+  @override
+  String get localBackupBusyCheck => 'フォルダを確認中...';
+
+  @override
+  String get localBackupBusyScan => '変更をスキャン中...';
+
+  @override
+  String get localBackupBusyPack => 'アーカイブを作成中...';
+
+  @override
+  String get localBackupBusyWrite => 'バックアップを書き込み中...';
+
+  @override
+  String localBackupBusyWriteProgress(int percent) {
+    return '書き込み中 $percent%...';
+  }
+
+  @override
+  String get localBackupBusyPrune => '古いバックアップを整理中...';
+
+  @override
+  String get localBackupBusyRead => 'バックアップを読み込み中...';
+
+  @override
+  String localBackupBusyReadProgress(int percent) {
+    return '読み込み中 $percent%...';
+  }
+
+  @override
+  String get localBackupBusyRestore => 'データを復元中...';
+
+  @override
+  String get localBackupBusyVerify => '整合性とメディアハッシュを検証中...';
+
+  @override
+  String get localBackupBusyDelete => 'バックアップを削除中...';
+
+  @override
+  String get localBackupBusyClean => '不要ファイルを整理中...';
+
+  @override
+  String get localBackupBusyRefresh => '一覧を更新中...';
+
+  @override
+  String get localBackupBusySave => '保存中...';
+
+  @override
+  String localBackupWriteSuccess(String size) {
+    return 'ローカルバックアップが完了しました（$size）';
+  }
+
+  @override
+  String get localBackupUnchanged => '変更がないため、最新の状態を維持しました';
+
+  @override
+  String get localBackupRestoreSuccess => 'ローカルバックアップから復元しました';
+
+  @override
+  String get localBackupDeleteSuccess => 'バックアップを削除しました';
+
+  @override
+  String get localBackupExportCopySuccess => 'コピーを保存しました';
+
+  @override
+  String get localBackupExportCopyCanceled => '保存をキャンセルしました';
+
+  @override
+  String localBackupCleanDone(int count, String size) {
+    return '不要ファイル $count 件を削除し、$size を解放しました';
+  }
+
+  @override
+  String get localBackupCleanNothing => 'すでに整理されています';
+
+  @override
+  String get localBackupRenameTitle => '保存先の名前を変更';
+
+  @override
+  String get localBackupRenameHint => '例：SDカード、外付けSSD、Syncthing';
+
+  @override
+  String get localBackupRemoveTitle => 'この保存先を削除しますか？';
+
+  @override
+  String get localBackupRemoveContent =>
+      'Jotsy内の設定と記憶したパスワードのみ削除されます。フォルダ内のバックアップファイルはそのまま残ります。';
+
+  @override
+  String get localBackupRemoveConfirm => '削除';
+
+  @override
+  String get localBackupDeleteZipTitle => 'バックアップファイルを削除しますか？';
+
+  @override
+  String localBackupDeleteZipContent(String fileName) {
+    return 'フォルダから「$fileName」を完全に削除しますか？この操作は取り消せません。';
+  }
+
+  @override
+  String get localBackupDeleteIncrementalTitle => '増分スナップショットを削除しますか？';
+
+  @override
+  String localBackupDeleteIncrementalContent(String time) {
+    return '$time のスナップショットを削除しますか？他のスナップショットから参照されなくなったメディアパックは猶予期間後に回収されます。';
+  }
+
+  @override
+  String get localBackupForgetChainTitle => '増分パスワードをリセットしますか？';
+
+  @override
+  String get localBackupForgetChainContent =>
+      'このフォルダで記憶したチェーンパスワードを消去し、増分自動バックアップを一時停止します。既存のバックアップは保持され、次回バックアップ時に再設定できます。';
+
+  @override
+  String get localBackupForgetChainAction => 'リセット';
+
+  @override
+  String get localBackupChainForgotten => '記憶した増分パスワードを消去しました';
+
+  @override
+  String get localBackupExistingPlainTitle => '既存の増分バックアップが見つかりました';
+
+  @override
+  String get localBackupExistingPlainContent =>
+      'このフォルダには未暗号化の増分バックアップがあります。既存のメディアパックを再利用して続行しますか？それとも新しいチェーン（暗号化設定可）を開始しますか？';
+
+  @override
+  String get localBackupExistingEncryptedMessage =>
+      'このフォルダには暗号化された増分バックアップがあります。パスワードを入力して続行すると既存のメディアパックを再利用できます。';
+
+  @override
+  String get localBackupNewPasswordMessage =>
+      'この増分チェーン用の AES-256 パスワードを設定できます（任意）。自動バックアップ用にこの端末のみに記憶され、書き出されません。';
+
+  @override
+  String get localBackupWrongPasswordTitle => 'パスワードが一致しません';
+
+  @override
+  String get localBackupWrongPasswordContent =>
+      'このフォルダ内の既存増分バックアップを開けませんでした。パスワードを再入力するか、新しいチェーンを開始してください。';
+
+  @override
+  String get localBackupRememberedMismatchContent =>
+      '記憶されたパスワードでは最新の増分バックアップを開けませんでした（他端末で変更された可能性があります）。リセットして再設定しますか？';
+
+  @override
+  String get localBackupRestorePasswordMessage =>
+      'このバックアップ作成時に設定したパスワードを入力してください。';
+
+  @override
+  String get localBackupVerifyPasswordMessage =>
+      'この暗号化バックアップを検証するパスワードを入力してください。';
+
+  @override
+  String get localBackupContinueExisting => '既存に続ける';
+
+  @override
+  String get localBackupStartNewChain => '新しく開始';
+
+  @override
+  String get localBackupRetryPassword => '再入力';
+
+  @override
+  String get localBackupVerifyPassedTitle => '整合性検証に合格しました';
+
+  @override
+  String get localBackupVerifyFailedTitle => '整合性検証で問題を検出しました';
+
+  @override
+  String localBackupVerifyType(String type) {
+    return '形式：$type';
+  }
+
+  @override
+  String localBackupVerifyEncryption(String status) {
+    return '暗号化：$status';
+  }
+
+  @override
+  String get localBackupVerifyEncrypted => 'AES-256 暗号化済み';
+
+  @override
+  String get localBackupVerifyPlain => '未暗号化';
+
+  @override
+  String localBackupVerifySize(String size) {
+    return 'サイズ：$size';
+  }
+
+  @override
+  String localBackupVerifyStats(
+    int diaries,
+    int tags,
+    int notebooks,
+    int todos,
+    int anniversaries,
+  ) {
+    return '日記 $diaries · タグ $tags · ノート $notebooks · ToDo $todos · 記念日 $anniversaries';
+  }
+
+  @override
+  String localBackupVerifyMediaOk(int verified, int total) {
+    return 'メディア検証：$verified / $total';
+  }
+
+  @override
+  String localBackupVerifyMediaIssues(int missing, int corrupted) {
+    return '欠損メディア：$missing · 破損メディア：$corrupted';
+  }
+
+  @override
+  String localBackupVerifyMissingPacks(String packs) {
+    return '欠損パック：$packs';
+  }
+
+  @override
+  String get localBackupVerifyPassedHint =>
+      'アーカイブ構造、データハッシュ、参照メディアすべてが検証を通過しました。';
+
+  @override
+  String get localBackupVerifyFailedHint =>
+      'このバックアップは不完全または破損しています。安全のため新しいバックアップを作成してください。';
+
+  @override
+  String localBackupOperationFailed(String reason) {
+    return '操作に失敗しました：$reason';
+  }
+
+  @override
+  String get localBackupErrorInvalidPath =>
+      '無効なフォルダです（ドライブルート、アプリデータ領域、インストール先は選択できません）';
+
+  @override
+  String get localBackupErrorDuplicateFolder =>
+      'このフォルダは既に別のローカルバックアップ先として登録されています';
+
+  @override
+  String get localBackupErrorPermissionDenied =>
+      'フォルダへの権限がないか失効しています。フォルダを再選択してください';
+
+  @override
+  String get localBackupErrorFolderNotFound => 'バックアップフォルダが見つかりません（削除または接続解除）';
+
+  @override
+  String get localBackupErrorStorageFull => '保存先の空き容量が不足しています';
+
+  @override
+  String get localBackupErrorFileNotFound => 'バックアップファイルまたはメディアパックが見つかりません';
+
+  @override
+  String get localBackupErrorCorrupted => 'バックアップファイルが破損または不完全です';
+
+  @override
+  String get localBackupErrorWrongPassword => 'バックアップパスワードが正しくありません';
+
+  @override
+  String get localBackupErrorMediaChanged =>
+      'バックアップ中にメディアファイルが変更されました。再試行してください';
+
+  @override
+  String get localBackupErrorPlatformUnavailable =>
+      'このプラットフォームではフォルダアクセスを利用できません';
+
+  @override
+  String get localBackupErrorIo => 'ローカルファイルの読み書きに失敗しました';
+
+  @override
+  String get localBackupErrorUnknown => '予期しないエラーが発生しました';
 }

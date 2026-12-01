@@ -88,7 +88,9 @@ class IncrementalRemoteIO {
     return file;
   }
 
-  /// 读出一份索引并核对密码：优先用本机缓存，没有才下载解开并写入缓存。
+  /// 读出一份索引并核对密码：默认优先用本机缓存，没有才下载解开并写入缓存；
+  /// [bypassCache] 为 true 时跳过本机缓存，直接从远端/目录读取真实索引文件
+  /// （供本地完整性校验与本地自动备份确认磁盘文件完好时使用）。
   ///
   /// [password] 为 null 表示这条链不加密。打不开、或索引记录的加密与否与
   /// 密码不一致（用户以为加了密、其实没加）都抛
@@ -96,16 +98,15 @@ class IncrementalRemoteIO {
   Future<IncrementalIndex> readIndex(
     CloudBackupEntry entry, {
     required String? password,
+    bool bypassCache = false,
   }) async {
     final name = IncrementalFileName.parse(entry.fileName);
     if (name == null || name.kind != IncrementalFileKind.indexFile) {
       throw const FormatException('增量备份索引的文件名不合法');
     }
-    final cached = await state.cachedIndex(
-      targetId,
-      entry.fileName,
-      password: password,
-    );
+    final cached = bypassCache
+        ? null
+        : await state.cachedIndex(targetId, entry.fileName, password: password);
     final index = cached ?? await _downloadIndex(entry, password: password);
     if (index.encrypted != (password != null)) {
       throw CloudIncrementalPasswordException(index.chain);

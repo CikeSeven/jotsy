@@ -22889,4 +22889,549 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiActivityMoreCount(String label, int count) {
     return '$label (+$count)';
   }
+
+  @override
+  String get dataMgmtLocalBackup => 'Local backup';
+
+  @override
+  String get dataMgmtLocalBackupSubtitle =>
+      'Back up to a local folder, SD card, or sync directory with scheduling and verification';
+
+  @override
+  String get localBackupTitle => 'Local backup';
+
+  @override
+  String get localBackupAddFolder => 'Choose backup folder';
+
+  @override
+  String get localBackupEmptyTitle => 'Scheduled local backups';
+
+  @override
+  String get localBackupEmptyBody =>
+      'Choose any folder on this device, an SD card, an external drive, or a Syncthing/cloud-synced folder. Jotsy supports deduplicated incremental backups, portable ZIP archives, AES-256 encryption, automatic retention, and integrity verification.';
+
+  @override
+  String get localBackupHint =>
+      'Backups stay completely offline in your chosen folders. Folder permissions and remembered passwords remain on this device only and are never included in backups or synced.';
+
+  @override
+  String get localBackupBusyLabel => 'Processing local backup';
+
+  @override
+  String get localBackupPickFolderTitle => 'Select local backup folder';
+
+  @override
+  String get localBackupFolderAdded => 'Backup folder added';
+
+  @override
+  String get localBackupFolderAlreadyAdded => 'This folder is already added';
+
+  @override
+  String get localBackupFolderSection => 'Backup folder';
+
+  @override
+  String get localBackupStatusReady => 'Ready';
+
+  @override
+  String get localBackupStatusPermissionLost => 'Permission needed';
+
+  @override
+  String get localBackupStatusUnavailable => 'Unavailable';
+
+  @override
+  String get localBackupPermissionWarning =>
+      'This folder cannot be written right now. Re-select it to restore access or choose another folder.';
+
+  @override
+  String get localBackupReauthorizeFolder => 'Re-select folder';
+
+  @override
+  String get localBackupOpenFolder => 'Open folder';
+
+  @override
+  String get localBackupOpenFolderFailed => 'Could not open folder';
+
+  @override
+  String localBackupStorageSummary(String usedSize, int count) {
+    return '$usedSize used · $count backups';
+  }
+
+  @override
+  String localBackupAvailableSpace(String size) {
+    return '$size free';
+  }
+
+  @override
+  String get localBackupBackupNow => 'Back up now';
+
+  @override
+  String get localBackupBackupIncremental => 'Incremental backup';
+
+  @override
+  String get localBackupBackupFullZip => 'Full ZIP';
+
+  @override
+  String get localBackupRefresh => 'Refresh';
+
+  @override
+  String get localBackupMoreActions => 'More actions';
+
+  @override
+  String get localBackupRenameAction => 'Rename location';
+
+  @override
+  String get localBackupChangeFolderAction => 'Change folder';
+
+  @override
+  String get localBackupCleanAction => 'Clean redundant files';
+
+  @override
+  String get localBackupRemoveAction => 'Remove location';
+
+  @override
+  String get localBackupFolderChanged => 'Backup folder updated';
+
+  @override
+  String get localBackupRenamed => 'Location renamed';
+
+  @override
+  String get localBackupRemoved => 'Backup location removed';
+
+  @override
+  String get localBackupPolicyTitle => 'Backup strategy & schedule';
+
+  @override
+  String get localBackupPolicyHint =>
+      'Incremental mode deduplicates media and saves storage space; full ZIP creates a single portable archive each time.';
+
+  @override
+  String get localBackupModeTitle => 'Backup format';
+
+  @override
+  String get localBackupModeSubtitle =>
+      'Used for scheduled backups and quick backups';
+
+  @override
+  String get localBackupModeIncremental => 'Incremental';
+
+  @override
+  String get localBackupModeFullZip => 'Full ZIP';
+
+  @override
+  String get localBackupKeepTitle => 'Keep backups';
+
+  @override
+  String get localBackupKeepSubtitle =>
+      'Older Jotsy backups beyond this limit are cleaned automatically; other files in the folder are never touched';
+
+  @override
+  String localBackupKeepCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get localBackupKeepAll => 'All';
+
+  @override
+  String get localBackupAutoTitle => 'Scheduled auto backup';
+
+  @override
+  String get localBackupAutoSubtitle =>
+      'Runs silently when data changes and interval elapses; skips when unchanged';
+
+  @override
+  String get localBackupAutoNeedsChain =>
+      'Complete one manual incremental backup first to initialize the chain and encryption settings';
+
+  @override
+  String get localBackupIntervalTitle => 'Frequency';
+
+  @override
+  String get localBackupIntervalOnChange => 'On change';
+
+  @override
+  String get localBackupIntervalDaily => 'Daily';
+
+  @override
+  String get localBackupIntervalWeekly => 'Weekly';
+
+  @override
+  String get localBackupIntervalMonthly => 'Monthly';
+
+  @override
+  String localBackupSummaryAuto(String mode, String interval) {
+    return '$mode · Auto ($interval)';
+  }
+
+  @override
+  String localBackupSummaryManual(String mode) {
+    return '$mode · Manual';
+  }
+
+  @override
+  String get localBackupEncryptionTitle => 'Backup encryption';
+
+  @override
+  String get localBackupEncryptionIncrementalOn =>
+      'AES-256 encrypted · Tap to reset chain password';
+
+  @override
+  String get localBackupEncryptionIncrementalOff =>
+      'Not encrypted · Tap to reset and set a password';
+
+  @override
+  String get localBackupEncryptionIncrementalUnset =>
+      'Set during the first incremental backup';
+
+  @override
+  String get localBackupEncryptionFullZipOn =>
+      'AES-256 password set for full ZIP backups';
+
+  @override
+  String get localBackupEncryptionFullZipOff =>
+      'Not encrypted · Tap to set a password for full ZIP backups';
+
+  @override
+  String get localBackupZipPasswordDialogTitle =>
+      'Full ZIP encryption password';
+
+  @override
+  String get localBackupZipPasswordDialogMessage =>
+      'Used automatically for scheduled and quick full ZIP backups in this folder. Leave empty to disable encryption. Existing ZIP files keep their original passwords.';
+
+  @override
+  String get localBackupZipPasswordDialogClear => 'Disable encryption';
+
+  @override
+  String get localBackupZipPasswordSaved => 'Encryption password saved';
+
+  @override
+  String get localBackupZipPasswordCleared => 'Full ZIP encryption disabled';
+
+  @override
+  String localAutoBackupTileOk(String time) {
+    return 'Last auto backup: $time';
+  }
+
+  @override
+  String get localAutoBackupTileFailed => 'Last auto backup failed';
+
+  @override
+  String localAutoBackupLastWritten(String time, String size) {
+    return 'Last auto backup: $time · $size';
+  }
+
+  @override
+  String localAutoBackupLastUnchanged(String time) {
+    return 'Last check: $time · No changes';
+  }
+
+  @override
+  String localAutoBackupLastFailed(String time, String reason) {
+    return 'Last auto backup failed ($time): $reason';
+  }
+
+  @override
+  String get localBackupListTitle => 'Backup history';
+
+  @override
+  String get localBackupNoBackups => 'No backups in this folder yet';
+
+  @override
+  String get localBackupIncrementalEntryTitle => 'Incremental snapshot';
+
+  @override
+  String get localBackupIncrementalMissing =>
+      'Snapshot file missing (cannot restore)';
+
+  @override
+  String get localBackupRestoreAction => 'Restore';
+
+  @override
+  String get localBackupVerifyAction => 'Verify integrity';
+
+  @override
+  String get localBackupExportCopyAction => 'Save a copy';
+
+  @override
+  String get localBackupExportZipAction => 'Export as standalone ZIP';
+
+  @override
+  String get localBackupDeleteAction => 'Delete';
+
+  @override
+  String get localBackupBusyCheck => 'Checking backup folder...';
+
+  @override
+  String get localBackupBusyScan => 'Scanning local changes...';
+
+  @override
+  String get localBackupBusyPack => 'Packing backup archive...';
+
+  @override
+  String get localBackupBusyWrite => 'Writing backup...';
+
+  @override
+  String localBackupBusyWriteProgress(int percent) {
+    return 'Writing backup $percent%...';
+  }
+
+  @override
+  String get localBackupBusyPrune => 'Cleaning old backups...';
+
+  @override
+  String get localBackupBusyRead => 'Reading backup...';
+
+  @override
+  String localBackupBusyReadProgress(int percent) {
+    return 'Reading backup $percent%...';
+  }
+
+  @override
+  String get localBackupBusyRestore => 'Restoring data...';
+
+  @override
+  String get localBackupBusyVerify => 'Verifying checksums and media...';
+
+  @override
+  String get localBackupBusyDelete => 'Deleting backup...';
+
+  @override
+  String get localBackupBusyClean => 'Cleaning redundant files...';
+
+  @override
+  String get localBackupBusyRefresh => 'Refreshing list...';
+
+  @override
+  String get localBackupBusySave => 'Saving...';
+
+  @override
+  String localBackupWriteSuccess(String size) {
+    return 'Backup completed ($size)';
+  }
+
+  @override
+  String get localBackupUnchanged => 'Already up to date, no new backup needed';
+
+  @override
+  String get localBackupRestoreSuccess => 'Local backup restored';
+
+  @override
+  String get localBackupDeleteSuccess => 'Backup deleted';
+
+  @override
+  String get localBackupExportCopySuccess => 'Backup copy saved';
+
+  @override
+  String get localBackupExportCopyCanceled => 'Save canceled';
+
+  @override
+  String localBackupCleanDone(int count, String size) {
+    return 'Cleaned $count redundant files, freed $size';
+  }
+
+  @override
+  String get localBackupCleanNothing => 'Folder is already clean';
+
+  @override
+  String get localBackupRenameTitle => 'Rename backup location';
+
+  @override
+  String get localBackupRenameHint => 'e.g. SD card, External SSD, Syncthing';
+
+  @override
+  String get localBackupRemoveTitle => 'Remove backup location?';
+
+  @override
+  String get localBackupRemoveContent =>
+      'This only removes the configuration and remembered password from Jotsy. All backup files inside the folder will remain untouched.';
+
+  @override
+  String get localBackupRemoveConfirm => 'Remove';
+
+  @override
+  String get localBackupDeleteZipTitle => 'Delete backup file?';
+
+  @override
+  String localBackupDeleteZipContent(String fileName) {
+    return 'Permanently delete \"$fileName\" from this folder? This cannot be undone.';
+  }
+
+  @override
+  String get localBackupDeleteIncrementalTitle =>
+      'Delete incremental snapshot?';
+
+  @override
+  String localBackupDeleteIncrementalContent(String time) {
+    return 'Delete the snapshot from $time? Media packs no longer referenced by remaining snapshots will be reclaimed after the grace period.';
+  }
+
+  @override
+  String get localBackupForgetChainTitle => 'Reset incremental password?';
+
+  @override
+  String get localBackupForgetChainContent =>
+      'Jotsy will forget the remembered chain password for this folder and pause incremental auto backup. Existing backups remain intact, and you can choose a new password or rejoin an existing chain on the next backup.';
+
+  @override
+  String get localBackupForgetChainAction => 'Reset password';
+
+  @override
+  String get localBackupChainForgotten =>
+      'Remembered incremental password cleared';
+
+  @override
+  String get localBackupExistingPlainTitle =>
+      'Existing incremental backup found';
+
+  @override
+  String get localBackupExistingPlainContent =>
+      'This folder already has unencrypted incremental backups. Continue adding to that chain to reuse existing media, or start a new chain (for example, to enable encryption)?';
+
+  @override
+  String get localBackupExistingEncryptedMessage =>
+      'This folder already contains encrypted incremental backups. Enter the password to continue that chain and reuse media packs.';
+
+  @override
+  String get localBackupNewPasswordMessage =>
+      'Optional AES-256 encryption password for this incremental chain. Remembered on this device for scheduled backups and never exported.';
+
+  @override
+  String get localBackupWrongPasswordTitle => 'Password does not match';
+
+  @override
+  String get localBackupWrongPasswordContent =>
+      'Could not unlock the existing incremental backup in this folder. Try entering the password again, or start a brand-new chain.';
+
+  @override
+  String get localBackupRememberedMismatchContent =>
+      'The remembered password no longer unlocks the latest incremental backup in this folder (it may have been updated on another device). Reset it to re-enter the password or start a new chain?';
+
+  @override
+  String get localBackupRestorePasswordMessage =>
+      'Enter the password used when this backup was created.';
+
+  @override
+  String get localBackupVerifyPasswordMessage =>
+      'Enter the password to verify this encrypted backup.';
+
+  @override
+  String get localBackupContinueExisting => 'Continue existing';
+
+  @override
+  String get localBackupStartNewChain => 'Start new chain';
+
+  @override
+  String get localBackupRetryPassword => 'Try again';
+
+  @override
+  String get localBackupVerifyPassedTitle => 'Integrity check passed';
+
+  @override
+  String get localBackupVerifyFailedTitle => 'Integrity check found issues';
+
+  @override
+  String localBackupVerifyType(String type) {
+    return 'Type: $type';
+  }
+
+  @override
+  String localBackupVerifyEncryption(String status) {
+    return 'Encryption: $status';
+  }
+
+  @override
+  String get localBackupVerifyEncrypted => 'AES-256 encrypted';
+
+  @override
+  String get localBackupVerifyPlain => 'Not encrypted';
+
+  @override
+  String localBackupVerifySize(String size) {
+    return 'Archive size: $size';
+  }
+
+  @override
+  String localBackupVerifyStats(
+    int diaries,
+    int tags,
+    int notebooks,
+    int todos,
+    int anniversaries,
+  ) {
+    return 'Diaries $diaries · Tags $tags · Notebooks $notebooks · To-dos $todos · Anniversaries $anniversaries';
+  }
+
+  @override
+  String localBackupVerifyMediaOk(int verified, int total) {
+    return 'Media verified: $verified / $total';
+  }
+
+  @override
+  String localBackupVerifyMediaIssues(int missing, int corrupted) {
+    return 'Missing media: $missing · Corrupted media: $corrupted';
+  }
+
+  @override
+  String localBackupVerifyMissingPacks(String packs) {
+    return 'Missing packs: $packs';
+  }
+
+  @override
+  String get localBackupVerifyPassedHint =>
+      'Archive structure, payload digest, and all referenced media passed verification.';
+
+  @override
+  String get localBackupVerifyFailedHint =>
+      'This backup appears incomplete or damaged. Run a fresh backup to keep your data safe.';
+
+  @override
+  String localBackupOperationFailed(String reason) {
+    return 'Operation failed: $reason';
+  }
+
+  @override
+  String get localBackupErrorInvalidPath =>
+      'Invalid backup folder (cannot be a drive root, app data folder, or install directory)';
+
+  @override
+  String get localBackupErrorDuplicateFolder =>
+      'This folder is already configured as another local backup location';
+
+  @override
+  String get localBackupErrorPermissionDenied =>
+      'Folder permission denied or revoked. Please re-select the folder.';
+
+  @override
+  String get localBackupErrorFolderNotFound =>
+      'Backup folder not found (removed or drive disconnected)';
+
+  @override
+  String get localBackupErrorStorageFull =>
+      'Not enough free storage space in target folder';
+
+  @override
+  String get localBackupErrorFileNotFound =>
+      'Backup file or required media pack is missing';
+
+  @override
+  String get localBackupErrorCorrupted =>
+      'Backup file is corrupted or incomplete';
+
+  @override
+  String get localBackupErrorWrongPassword => 'Incorrect backup password';
+
+  @override
+  String get localBackupErrorMediaChanged =>
+      'A media file changed during backup. Please try again.';
+
+  @override
+  String get localBackupErrorPlatformUnavailable =>
+      'Folder access is unavailable on this platform';
+
+  @override
+  String get localBackupErrorIo => 'Could not read or write local backup file';
+
+  @override
+  String get localBackupErrorUnknown => 'Unexpected error';
 }

@@ -35,6 +35,7 @@ const List<String> managedDataDirectoryNames = <String>[
   DiaryFontStorageService.directoryName,
   lanSyncStateDirectoryName,
   'cloud_backup_state',
+  'local_backup_state',
   'media_dedup_state',
 ];
 

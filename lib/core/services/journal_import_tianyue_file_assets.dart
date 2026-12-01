@@ -133,7 +133,6 @@ Set<String> _findReferencedAmbiguousAssets({
 }) {
   final ambiguousPaths = <String>{};
   final byParentDir = <String, Map<String, String>>{};
-  final uniqueGlobal = <String, String?>{};
   for (final item in ambiguousFiles) {
     final norm = p.normalize(item.file.path);
     ambiguousPaths.add(norm);
@@ -145,11 +144,6 @@ Set<String> _findReferencedAmbiguousAssets({
     );
     final key = item.segments.last.toLowerCase();
     (byParentDir[ownerDir] ??= <String, String>{}).putIfAbsent(key, () => norm);
-    if (!uniqueGlobal.containsKey(key)) {
-      uniqueGlobal[key] = norm;
-    } else if (uniqueGlobal[key] != norm) {
-      uniqueGlobal[key] = null;
-    }
   }
 
   final referenced = <String>{};
@@ -178,7 +172,6 @@ Set<String> _findReferencedAmbiguousAssets({
         fromQuill: fromQuill,
         ambiguousPaths: ambiguousPaths,
         byParentDir: byParentDir,
-        uniqueGlobal: uniqueGlobal,
       );
       if (matched != null) referenced.add(matched);
     }
@@ -286,7 +279,6 @@ String? _matchAmbiguousRef({
   required bool fromQuill,
   required Set<String> ambiguousPaths,
   required Map<String, Map<String, String>> byParentDir,
-  required Map<String, String?> uniqueGlobal,
 }) {
   final trimmed = rawRef.trim();
   if (trimmed.isEmpty ||
@@ -308,21 +300,42 @@ String? _matchAmbiguousRef({
   final key = tianyueMediaKey(cleaned);
   final rawKey = p.posix.basename(cleaned).toLowerCase();
 
-  String? pickFromBuckets() {
+  String? lookupOwnerDir(String ownerDir) {
+    final bucket = byParentDir[p.normalize(ownerDir)];
+    if (bucket == null) return null;
+    final found = bucket[key] ?? bucket[rawKey];
+    return found != null && found != currentFileNorm ? found : null;
+  }
+
+  String? matchRelativePath(String candidate) {
     for (final dir in <String>[baseDir, ?fallbackDir]) {
-      final bucket = byParentDir[p.normalize(dir)];
-      if (bucket != null) {
-        final found = bucket[key] ?? bucket[rawKey];
-        if (found != null && found != currentFileNorm) return found;
+      final direct = p.normalize(p.join(dir, candidate));
+      if (!p.isWithin(root, direct)) continue;
+      if (direct != currentFileNorm && ambiguousPaths.contains(direct)) {
+        return direct;
+      }
+      // 目标目录本身就是 `assets/` 时，允许在该明确目标目录内做大小写不敏感
+      // 文件名匹配，但绝不跨分类查找全包索引，以免把其他分类下 `assets` 子分类
+      // 里的同名日记误当成缺失附件吞掉。
+      final parentDir = p.dirname(direct);
+      if (p.basename(parentDir) == 'assets') {
+        final ownerDir = p.dirname(parentDir);
+        if (p.equals(ownerDir, root) || p.isWithin(root, ownerDir)) {
+          final inSameDir = lookupOwnerDir(ownerDir);
+          if (inSameDir != null) return inSameDir;
+        }
       }
     }
-    final global = uniqueGlobal[key] ?? uniqueGlobal[rawKey];
-    return global != null && global != currentFileNorm ? global : null;
+    return null;
   }
 
   if (fromQuill) {
-    // 天悦 JSON（Quill Delta）嵌入通常只保存文件名（不带 `assets/` 前缀）。
-    return pickFromBuckets();
+    // 天悦 JSON（Quill Delta）嵌入通常只保存裸文件名（对应同目录 `assets/`）；
+    // 若显式带了相对路径则先按相对路径匹配，均不跨分类回退全包索引。
+    if (cleaned.contains('/') || decoded.contains('/')) {
+      return matchRelativePath(decoded) ?? matchRelativePath(cleaned);
+    }
+    return lookupOwnerDir(baseDir);
   }
 
   // Markdown / HTML / TextBundle 中，只有显式经过 `assets/` 目录的链接才指向
@@ -337,17 +350,9 @@ String? _matchAmbiguousRef({
     return null;
   }
 
-  for (final dir in <String>[baseDir, ?fallbackDir]) {
-    for (final candidate in <String>[decoded, cleaned]) {
-      final direct = p.normalize(p.join(dir, candidate));
-      if (direct != currentFileNorm &&
-          p.isWithin(root, direct) &&
-          ambiguousPaths.contains(direct)) {
-        return direct;
-      }
-    }
-  }
-  return pickFromBuckets();
+  // 明确给出相对路径时只认该路径对应的 `assets/` 目录；缺失就保持失败，绝不
+  // 回退全包索引去吞掉其他分类下的同名日记。
+  return matchRelativePath(decoded) ?? matchRelativePath(cleaned);
 }
 
 TianyueMediaIndex _mediaIndexFor(
@@ -419,9 +424,10 @@ class _FileAssetResolver {
   }
 
   Map<String, Object?>? _embedLocal(String filePath) {
-    // 非数据库导出不携带音频时长：先暂存为普通附件，由主 isolate 经
-    // probeAudioDuration 读出正时长再升为录音块，读不出则保留普通附件。
-    if (isTianyueAudioFile(filePath)) {
+    // 非数据库导出不携带音频时长：与暂存器共用同一套类型判定，命中音频则先暂存
+    // 为普通附件，由主 isolate 经 probeAudioDuration 读出正时长再升为录音块，
+    // 读不出则保留普通附件。
+    if (media.detectFileKind(filePath) == JournalMediaKind.audio) {
       return stageTianyuePendingAudio(
         media,
         filePath,

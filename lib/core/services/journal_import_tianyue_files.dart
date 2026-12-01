@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:path/path.dart' as p;
@@ -106,7 +107,6 @@ JournalImportParseResult parseTianyueFileExport(
     final notebooks = categorySegments.isEmpty
         ? const <String>[]
         : <String>[categorySegments.join(' / ')];
-    final sourceKey = keys.unique(segments.join('/'));
 
     final String text;
     try {
@@ -117,6 +117,9 @@ JournalImportParseResult parseTianyueFileExport(
       issues.skip(JournalSkipReason.unreadable);
       continue;
     }
+    final sourceKey = keys.unique(
+      _fileEntrySourceKey(segments.join('/'), text),
+    );
 
     switch (ext) {
       case '.json':
@@ -307,7 +310,7 @@ JournalImportParseResult _parseSingleJsonFile(
   return JournalImportParseResult(
     entries: <JournalImportEntry>[
       JournalImportEntry(
-        sourceKey: p.basename(filePath),
+        sourceKey: _fileEntrySourceKey(p.basename(filePath), text),
         contentJson: built.contentJson,
         contentText: built.contentText,
         createdAt: createdAt,
@@ -386,13 +389,25 @@ JournalImportParseResult _parseSingleJsonFile(
   final built = writer.build();
   return (
     entry: JournalImportEntry(
-      sourceKey: keys.unique(segments.join('/')),
+      sourceKey: keys.unique(_fileEntrySourceKey(segments.join('/'), text)),
       contentJson: built.contentJson,
       contentText: built.contentText,
       createdAt: createdAt,
       notebooks: notebooks,
     ),
   );
+}
+
+/// 为非数据库导出的日记文件生成稳定去重键：结合包内相对路径与原文摘要，
+/// 既保证同一文件重复导入可准确去重，又避免两个独立导出包里同分类同秒的
+/// 不同日记因同名文件撞键而被跳过或互相覆盖。
+String _fileEntrySourceKey(String relativePath, String rawText) {
+  final normalized = rawText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final digest = crypto.sha256
+      .convert(utf8.encode(normalized))
+      .toString()
+      .substring(0, 16);
+  return '$relativePath#$digest';
 }
 
 ({String root, bool hasTianyueWrapper}) _unwrapExportRoot(

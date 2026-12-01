@@ -133,10 +133,12 @@ Database _openSqlite(String path) {
   }
 }
 
-/// 准备可供标准 sqlite3 打开的数据库路径及来源库身份：未加密直接返回
-/// （若同目录附带合法 `keystore` 一并派生身份），SQLCipher 密文则结合
-/// `keystore` 与同目录 `db.sqlite-wal`（如有）解密重放到暂存区，并以匹配成功
-/// 的密钥和首页 16 字节盐派生单向哈希身份。
+/// 准备可供标准 sqlite3 打开的数据库路径及来源库身份：
+/// - 未加密明文库直接返回且不依赖包内 `keystore`，保证明文 ZIP 与单独明文
+///   `db.sqlite` 两条路径统一优先使用相同的库内身份（`node_id` / 建库时间与
+///   不可变 `create_at`）；
+/// - SQLCipher 密文结合 `keystore` 与同目录 `db.sqlite-wal`（如有）解密重放到
+///   暂存区，并以匹配成功的密钥和首页 16 字节盐派生单向哈希身份。
 ({String path, String? databaseIdentity}) _prepareReadableDatabase(
   File dbFile, {
   required File? walFile,
@@ -144,10 +146,7 @@ Database _openSqlite(String path) {
   required String stagingPath,
 }) {
   if (isPlainSqliteFile(dbFile)) {
-    return (
-      path: dbFile.path,
-      databaseIdentity: _readPlainKeystoreIdentity(keystoreFile),
-    );
+    return (path: dbFile.path, databaseIdentity: null);
   }
   final hasWal =
       walFile != null && walFile.existsSync() && walFile.lengthSync() > 0;
@@ -195,19 +194,6 @@ Database _openSqlite(String path) {
       '${cipherMeta.passphrase}:${_hexBytes(cipherMeta.salt)}',
     ),
   );
-}
-
-String? _readPlainKeystoreIdentity(File? keystoreFile) {
-  if (keystoreFile == null || !keystoreFile.existsSync()) return null;
-  try {
-    final trimmed = readJournalText(keystoreFile).trim();
-    if (trimmed.isEmpty) return null;
-    return tianyueDatabaseScopeHash('key', trimmed);
-  } on FormatException {
-    return null;
-  } on FileSystemException {
-    return null;
-  }
 }
 
 String _hexBytes(List<int> bytes) =>

@@ -180,7 +180,8 @@ class JournalImportService {
       // 各落地方式共用同一个时间，切换方式后重建的载荷除差异部分外完全相同。
       final now = DateTime.now();
       final folderCount = journalImportFolderCount(entries);
-      final lockedDiaryCount = entries.where((entry) => entry.locked).length;
+      final lockedDiaryIds = _collectLockedDiaryIds(source, entries);
+      final lockedDiaryCount = lockedDiaryIds.length;
       final session = JournalImportSession._(
         documents,
         staging,
@@ -195,6 +196,7 @@ class JournalImportService {
           existingNotebooks: notebooks,
           now: now,
         ),
+        lockedDiaryIds,
         source: source,
         existingNotebooks: existingNotebooks,
         folderMode: folderMode,
@@ -240,6 +242,23 @@ class JournalImportService {
       await _discard(staging);
       rethrow;
     }
+  }
+
+  /// 按与 [buildJournalImportPayload] 相同的键去重顺序计算所有上锁条目的业务
+  /// `diaryId`，供合并事务清理可能绕过身份验证的非上锁本旧成员关系。
+  static Set<String> _collectLockedDiaryIds(
+    JournalImportSource source,
+    List<JournalImportEntry> entries,
+  ) {
+    final ids = <String>{};
+    final keys = JournalKeyRegistry();
+    for (final entry in entries) {
+      final sourceKey = keys.unique(entry.sourceKey);
+      if (entry.locked) {
+        ids.add(journalImportDiaryId(source, sourceKey));
+      }
+    }
+    return Set<String>.unmodifiable(ids);
   }
 
   /// 单独的函数只捕获可发送的参数，避免闭包连带捕获数据库等对象。
@@ -297,7 +316,8 @@ class JournalImportSession {
   JournalImportSession._(
     this._documents,
     this._staging,
-    this._build, {
+    this._build,
+    this._lockedDiaryIds, {
     required this.source,
     required List<NotebookRow> existingNotebooks,
     required this.folderMode,
@@ -316,6 +336,7 @@ class JournalImportSession {
   )
   _build;
   final List<NotebookRow> _previewNotebooks;
+  final Set<String> _lockedDiaryIds;
   final Map<(JournalImportFolderMode, JournalImportLockedMode), BackupPayload>
   _payloads = {};
   final Map<
@@ -440,6 +461,9 @@ class JournalImportSession {
                 return _build(effectiveFolder, effectiveLocked, freshNotebooks);
               }
             : null,
+        stripNonLockedMembershipsForDiaryIds: recheckLocked
+            ? _lockedDiaryIds
+            : const <String>{},
       ),
     );
   }

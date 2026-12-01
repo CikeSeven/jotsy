@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show InsertMode, Value;
+import 'package:drift/drift.dart'
+    show BooleanExpressionOperators, InsertMode, Value;
 import 'package:path/path.dart' as p;
 
 import '../database/app_database.dart';
@@ -58,11 +59,17 @@ class BackupMerge {
   /// 合并写入；需要随事务内最新本机状态（例如重查目标上锁日记本的当前可见性）
   /// 决定最终载荷时，可传入 [resolvePayloadInTransaction]，它会在同一数据库事务
   /// 写表与搬运媒体之前执行。
+  ///
+  /// [stripNonLockedMembershipsForDiaryIds] 指定本次写入（新增或覆盖）后只允许
+  /// 留在生效上锁日记本中的日记业务 ID：若本机先前已把其中某篇收进隐藏本或
+  /// 普通本，同一事务内会在写完日记本成员关系后清掉那些会绕过身份验证的旧
+  /// 成员行；合并跳过未写入的日记不受影响。
   Future<BackupImportResult> apply({
     required AppDatabase database,
     required BackupPayload payload,
     required BackupImportMode mode,
     Future<BackupPayload> Function(AppDatabase db)? resolvePayloadInTransaction,
+    Set<String> stripNonLockedMembershipsForDiaryIds = const <String>{},
   }) async {
     assert(mode != BackupImportMode.replaceAll);
     final batch = await _newBatchName();
@@ -71,7 +78,14 @@ class BackupMerge {
         final effectivePayload = resolvePayloadInTransaction == null
             ? payload
             : await resolvePayloadInTransaction(database);
-        return _write(database, effectivePayload, mode, batch);
+        return _write(
+          database,
+          effectivePayload,
+          mode,
+          batch,
+          stripNonLockedMembershipsForDiaryIds:
+              stripNonLockedMembershipsForDiaryIds,
+        );
       });
     } catch (error, stack) {
       await _removeBatch(batch);
@@ -83,8 +97,9 @@ class BackupMerge {
     AppDatabase db,
     BackupPayload payload,
     BackupImportMode mode,
-    String batch,
-  ) async {
+    String batch, {
+    Set<String> stripNonLockedMembershipsForDiaryIds = const <String>{},
+  }) async {
     // 只取两列建立 diaryId → 本地 id 的映射，避免把全部正文读进内存；也不用
     // IN 查询，全量备份上千篇日记时不会碰到 SQLite 的变量个数上限。
     final localIds = <String, int>{
@@ -186,6 +201,17 @@ class BackupMerge {
       diaryIds: diaryIds,
       replacedDiaryIds: {for (final diary in replacements) diary.id},
     );
+    if (stripNonLockedMembershipsForDiaryIds.isNotEmpty &&
+        diaryIds.isNotEmpty) {
+      await _stripNonLockedMemberships(
+        db,
+        writtenLocalDiaryIds: <int>{
+          for (final diary in [...inserts, ...replacements])
+            if (stripNonLockedMembershipsForDiaryIds.contains(diary.diaryId))
+              ?diaryIds[diary.id],
+        },
+      );
+    }
 
     final anniversaries = await _mergeAnniversaries(
       db,
@@ -222,6 +248,40 @@ class BackupMerge {
       addedTodos: todos.added,
       replacedTodos: todos.replaced,
     );
+  }
+
+  /// 清理本次写入的上锁日记在所有非生效上锁日记本（如隐藏本、普通本）中的旧
+  /// 成员关系：隐藏本无需身份验证即可打开且会列出其私密成员，必须在同一事务内
+  /// 移出，防止覆盖后的上锁正文绕过身份验证暴露。
+  Future<void> _stripNonLockedMemberships(
+    AppDatabase db, {
+    required Set<int> writtenLocalDiaryIds,
+  }) async {
+    if (writtenLocalDiaryIds.isEmpty) return;
+    final currentNotebooks = await db.getNotebooks();
+    final hierarchy = NotebookHierarchy(currentNotebooks);
+    final lockedLocalNotebookIds = <int>{
+      for (final notebook in currentNotebooks)
+        if (notebook.acceptsManualEntries &&
+            hierarchy.effectiveVisibilityOf(notebook.notebookId) ==
+                NotebookVisibility.locked)
+          notebook.id,
+    };
+    // 整表读取关联行并在内存筛选，避免大量上锁日记时 IN 参数触碰 SQLite 变量上限。
+    final staleLinks = <({int diaryId, int notebookId})>[
+      for (final row in await db.select(db.diaryNotebooks).get())
+        if (writtenLocalDiaryIds.contains(row.diaryId) &&
+            !lockedLocalNotebookIds.contains(row.notebookId))
+          (diaryId: row.diaryId, notebookId: row.notebookId),
+    ];
+    for (final link in staleLinks) {
+      await (db.delete(db.diaryNotebooks)..where(
+            (row) =>
+                row.diaryId.equals(link.diaryId) &
+                row.notebookId.equals(link.notebookId),
+          ))
+          .go();
+    }
   }
 
   /// 日记留言并入本机的第一步：按 commentId 匹配，挑出要写的行并改写其中

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
@@ -344,10 +343,14 @@ class TianyueDiaryBody {
     }
     final rawName = meta?.name?.trim();
     final displayName = rawName != null && rawName.isNotEmpty ? rawName : null;
-    final isAudioCandidate =
-        effectiveKind == JournalMediaKind.audio ||
-        (effectiveKind == null && isTianyueAudioFile(file));
-    if (isAudioCandidate) {
+    // 与 JournalMediaStager.embedFile 共用同一套类型判定（含原名扩展名、文件
+    // 扩展名与文件头），确保任何会被暂存器认作音频的文件都先走本机时长探测。
+    final resolvedKind = media.detectFileKind(
+      file,
+      kind: effectiveKind,
+      name: displayName,
+    );
+    if (resolvedKind == JournalMediaKind.audio) {
       // 无论数据库是否记录了来源时长，音频文件一律先暂存到 diary_attachments/
       // 作为普通附件，回到主 isolate 后经本机 probeAudioDuration 实测：
       // 只有本机播放器读得出正时长才移入 diary_recordings/ 升为录音块，
@@ -360,26 +363,6 @@ class TianyueDiaryBody {
       );
     }
     return media.embedFile(file, kind: effectiveKind, name: displayName);
-  }
-}
-
-/// 按扩展名与文件头判断 [filePath] 是否属于音频文件（与 `JournalMediaStager`
-/// 同口径，避免导出格式缺少时长时直接落成时长为 0 的录音块）。
-bool isTianyueAudioFile(String filePath) {
-  final ext = p.extension(filePath).toLowerCase();
-  final cleanExt = ext.length >= 2 && ext.length <= 6 ? ext.substring(1) : null;
-  if (cleanExt != null &&
-      !const {'bin', 'dat', 'tmp', 'blob'}.contains(cleanExt)) {
-    return journalMediaKindOf(cleanExt) == JournalMediaKind.audio;
-  }
-  final file = File(filePath);
-  if (!file.existsSync()) return false;
-  final handle = file.openSync();
-  try {
-    final sniffed = sniffJournalMediaBytes(handle.readSync(16));
-    return journalMediaKindOf(sniffed) == JournalMediaKind.audio;
-  } finally {
-    handle.closeSync();
   }
 }
 
@@ -515,20 +498,60 @@ List<Object?>? decodeTianyueQuillOps(String raw) {
   return ops.isEmpty ? null : ops;
 }
 
+/// 校验 Quill 嵌入对象：对已知嵌入键严格按 `resolveQuillEmbed` 实际能处理的
+/// 值类型校验（如 `image`/`video`/`audio`/`other` 必须为非空字符串，`custom`
+/// 解包后须符合合法自定义嵌入形态，`divider` 须非 null），避免 `{"image": 42}`
+/// 等损坏记录被误判为合法 Delta 而跳过 `plain_content` 回退与附件补回。
 bool _isValidQuillEmbed(Map<Object?, Object?> embed) {
   if (embed.isEmpty) return false;
-  for (final entry in embed.entries) {
-    if (entry.key is! String) return false;
-    final value = entry.value;
-    if (entry.key == 'divider') {
-      if (value != null) return true;
-      continue;
-    }
+  if (embed.keys.any((key) => key is! String)) return false;
+  var matchedKnownKey = false;
+  if (embed.containsKey('divider')) {
+    matchedKnownKey = true;
+    if (embed['divider'] == null) return false;
+  }
+  for (final key in const <String>['image', 'video', 'audio', 'other']) {
+    if (!embed.containsKey(key)) continue;
+    matchedKnownKey = true;
+    final value = embed[key];
+    if (value is! String || value.trim().isEmpty) return false;
+  }
+  if (embed.containsKey('custom')) {
+    matchedKnownKey = true;
+    if (!_isValidCustomEmbedValue(embed['custom'])) return false;
+  }
+  if (matchedKnownKey) return true;
+  for (final value in embed.values) {
     if (value is String && value.trim().isNotEmpty) return true;
     if (value is Map && value.isNotEmpty) return true;
     if (value is bool || value is num) return true;
   }
   return false;
+}
+
+bool _isValidCustomEmbedValue(Object? rawValue) {
+  final decoded = _unwrapCustomEmbed(rawValue);
+  if (decoded == null) return false;
+  if (decoded is String) return decoded.trim().isNotEmpty;
+  if (decoded is! Map || decoded.isEmpty) return false;
+  if (decoded.containsKey('divider')) return decoded['divider'] != null;
+  var matchedKnownKey = false;
+  for (final key in const <String>[
+    'image',
+    'video',
+    'audio',
+    'custom',
+    'other',
+  ]) {
+    if (!decoded.containsKey(key)) continue;
+    matchedKnownKey = true;
+    final value = decoded[key];
+    if (value is! String || value.trim().isEmpty) return false;
+  }
+  if (matchedKnownKey) return true;
+  return decoded.length == 1 &&
+      decoded.values.first is String &&
+      (decoded.values.first as String).trim().isNotEmpty;
 }
 
 /// 文件名查找键：URL 解码后取末段并转小写。

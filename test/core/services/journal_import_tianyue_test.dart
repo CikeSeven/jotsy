@@ -2405,26 +2405,28 @@ void main() {
       expect(mdResult.missingMediaCount, 0);
       // 仅导入 4 篇真正的日记，2 个日期命名附件均不产生多余日记。
       expect(mdResult.entries, hasLength(4));
-      final bySource = {for (final e in mdResult.entries) e.sourceKey: e};
-      expect(bySource.keys.toSet(), {
+      final byPath = {
+        for (final e in mdResult.entries) e.sourceKey.split('#').first: e,
+      };
+      expect(byPath.keys.toSet(), {
         '20240201083000.md',
         'assets/20240103083000.md',
         'assets/20240104083000.md',
         'Assets/20240106083000.md',
       });
-      expect(_lines(bySource['20240201083000.md']!), [
+      expect(_lines(byPath['20240201083000.md']!), [
         '主日记正文',
         '',
         '[attachment]',
       ]);
-      expect(bySource['assets/20240103083000.md']!.notebooks, ['assets']);
-      expect(_lines(bySource['assets/20240103083000.md']!), [
+      expect(byPath['assets/20240103083000.md']!.notebooks, ['assets']);
+      expect(_lines(byPath['assets/20240103083000.md']!), [
         'assets分类日记1，链接兄弟',
         '',
         '[attachment]',
       ]);
-      expect(bySource['assets/20240104083000.md']!.contentText, 'assets分类日记2');
-      expect(bySource['Assets/20240106083000.md']!.notebooks, ['Assets']);
+      expect(byPath['assets/20240104083000.md']!.contentText, 'assets分类日记2');
+      expect(byPath['Assets/20240106083000.md']!.notebooks, ['Assets']);
 
       // 2. HTML 导出引用 ./assets/20240101120000.txt。
       final htmlDir = _writeTree(temp, 'date_named_assets_html', {
@@ -2459,6 +2461,562 @@ void main() {
       expect(jsonResult.entries, hasLength(1));
       expect(_lines(jsonResult.entries.single), ['JSON正文', '[attachment]']);
     });
+  });
+
+  group('round 4 review regressions', () {
+    test(
+      'strips non-locked memberships (such as hidden notebooks) in the same '
+      'transaction when overwriting a previously unlocked diary with a locked one',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final appFixture = await BackupTestFixture.create();
+        addTearDown(appFixture.dispose);
+
+        const key = '66666666-6666-6666-6666-666666666666';
+        // 1. 初次导入时该日记未上锁。
+        final v1Work = Directory(p.join(temp.path, 'lock_upgrade_v1'))
+          ..createSync();
+        final v1Zip =
+            (TianyueBackupFixture(v1Work)..diary(
+                  1,
+                  title: '日记A',
+                  content: '[{"insert":"早期普通正文\\n"}]',
+                  diaryAt: _dateSec,
+                  secret: 0,
+                ))
+                .pack(name: 'lock_upgrade_v1.zip', key: key);
+
+        final s1 = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: v1Zip.path,
+        );
+        try {
+          await s1.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.merge,
+          );
+        } finally {
+          await s1.dispose();
+        }
+
+        final importedDiary =
+            (await appFixture.database
+                    .watchDiaries(scope: DiaryListScope.all)
+                    .first)
+                .single
+                .diary;
+        // 用户在本机把这篇日记收进隐藏本、普通本，以及另一本自建上锁本。
+        final hiddenId = await appFixture.database.createNotebook(
+          name: '本机隐藏本',
+          visibility: NotebookVisibility.hidden,
+        );
+        final normalId = await appFixture.database.createNotebook(
+          name: '本机普通本',
+          visibility: NotebookVisibility.normal,
+        );
+        final ownLockedId = await appFixture.database.createNotebook(
+          name: '本机自建上锁本',
+          visibility: NotebookVisibility.locked,
+        );
+        await appFixture.database.addDiariesToNotebook(hiddenId, [
+          importedDiary.diaryId,
+        ]);
+        await appFixture.database.addDiariesToNotebook(normalId, [
+          importedDiary.diaryId,
+        ]);
+        await appFixture.database.addDiariesToNotebook(ownLockedId, [
+          importedDiary.diaryId,
+        ]);
+
+        // 2. 后来这篇日记在天悦上锁并改写正文；先用“合并跳过”验证不动旧归属。
+        final v2Work = Directory(p.join(temp.path, 'lock_upgrade_v2'))
+          ..createSync();
+        final v2Zip =
+            (TianyueBackupFixture(v2Work)..diary(
+                  1,
+                  title: '日记A',
+                  content: '[{"insert":"覆盖后的绝密正文\\n"}]',
+                  diaryAt: _dateSec,
+                  updateAt: _dateSec + 3600,
+                  secret: 1,
+                ))
+                .pack(name: 'lock_upgrade_v2.zip', key: key);
+
+        final sSkip = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: v2Zip.path,
+          lockedMode: JournalImportLockedMode.lockedNotebook,
+          lockedNotebookName: '私密日记',
+        );
+        try {
+          expect(sSkip.preview.existingDiaryCount, 1);
+          await sSkip.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.merge,
+          );
+        } finally {
+          await sSkip.dispose();
+        }
+        // 跳过时旧正文与原有隐藏本成员关系均保持不变。
+        final hiddenAfterSkip = await appFixture.database
+            .watchDiaries(scope: DiaryNotebookScope(notebookId: hiddenId))
+            .first;
+        expect(hiddenAfterSkip.map((d) => d.diary.contentText).toList(), [
+          '早期普通正文',
+        ]);
+
+        // 3. 选择「放入上锁日记本」+「合并并覆盖」：正文被覆盖的同时，必须从
+        //    隐藏本与普通本中移除，防止绕过身份验证打开上锁正文。
+        final sOverwrite = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: v2Zip.path,
+          lockedMode: JournalImportLockedMode.lockedNotebook,
+          lockedNotebookName: '私密日记',
+        );
+        try {
+          await sOverwrite.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.mergeOverwrite,
+          );
+        } finally {
+          await sOverwrite.dispose();
+        }
+
+        // 原有隐藏本（不需身份验证即可打开）与普通本绝不能再看到该日记。
+        final hiddenAfterOverwrite = await appFixture.database
+            .watchDiaries(scope: DiaryNotebookScope(notebookId: hiddenId))
+            .first;
+        expect(hiddenAfterOverwrite, isEmpty);
+        final normalAfterOverwrite = await appFixture.database
+            .watchDiaries(scope: DiaryNotebookScope(notebookId: normalId))
+            .first;
+        expect(normalAfterOverwrite, isEmpty);
+        final homeAfter = await appFixture.database
+            .watchDiaries(scope: DiaryListScope.all)
+            .first;
+        expect(homeAfter, isEmpty);
+        final searchAfter = await appFixture.database
+            .watchDiaries(scope: DiaryListScope.globalSearch)
+            .first;
+        expect(searchAfter, isEmpty);
+
+        // 专用上锁本与本机原有上锁本均需身份验证，可正常保留并读到覆盖后正文。
+        final memberNotebookIds = await appFixture.database.getDiaryNotebookIds(
+          importedDiary.diaryId,
+        );
+        expect(memberNotebookIds, isNot(contains(hiddenId)));
+        expect(memberNotebookIds, isNot(contains(normalId)));
+        expect(memberNotebookIds, contains(ownLockedId));
+        final ownLockedEntries = await appFixture.database
+            .watchDiaries(scope: DiaryNotebookScope(notebookId: ownLockedId))
+            .first;
+        expect(ownLockedEntries.single.diary.contentText, '覆盖后的绝密正文');
+      },
+    );
+
+    test(
+      'distinguishes same-timestamp file exports with different content across '
+      'archives while deduplicating identical re-imports',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final appFixture = await BackupTestFixture.create();
+        addTearDown(appFixture.dispose);
+
+        File packZip(String name, Map<String, String> textFiles) {
+          final archive = Archive();
+          for (final entry in textFiles.entries) {
+            final bytes = utf8.encode(entry.value);
+            archive.addFile(ArchiveFile(entry.key, bytes.length, bytes));
+          }
+          return File(p.join(temp.path, name))
+            ..writeAsBytesSync(ZipEncoder().encode(archive));
+        }
+
+        // 两个独立导出包，含完全相同的分类路径与秒级文件名，但正文不同。
+        final zip1 = packZip('md_pack_1.zip', {
+          'TYDiaryExport-md-v1.9.0/旅行/20240229083000.md': '第一篇：出发去海边',
+        });
+        final zip1Crlf = packZip('md_pack_1_crlf.zip', {
+          'TYDiaryExport-md-v1.9.0/旅行/20240229083000.md': '第一篇：出发去海边',
+        });
+        final zip2 = packZip('md_pack_2.zip', {
+          'TYDiaryExport-md-v1.9.0/旅行/20240229083000.md': '第二篇：完全不同的另一篇',
+        });
+
+        final s1 = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: zip1.path,
+        );
+        try {
+          expect(s1.preview.existingDiaryCount, 0);
+          await s1.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.merge,
+          );
+        } finally {
+          await s1.dispose();
+        }
+
+        // 重复导入同一内容文件：应准确去重。
+        final sDup = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: zip1Crlf.path,
+        );
+        try {
+          expect(sDup.preview.existingDiaryCount, 1);
+          final res = await sDup.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.merge,
+          );
+          expect(res.addedDiaries, 0);
+          expect(res.skippedDiaries, 1);
+        } finally {
+          await sDup.dispose();
+        }
+
+        // 导入不同正文的同名文件：不能判为重复，覆盖模式也不应替换第一篇。
+        final s2 = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: zip2.path,
+        );
+        try {
+          expect(s2.preview.existingDiaryCount, 0);
+          final res = await s2.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.mergeOverwrite,
+          );
+          expect(res.addedDiaries, 1);
+          expect(res.replacedDiaries, 0);
+        } finally {
+          await s2.dispose();
+        }
+
+        final stored = await appFixture.database
+            .watchDiaries(scope: DiaryListScope.all)
+            .first;
+        expect(stored.map((d) => d.diary.contentText).toSet(), {
+          '第一篇：出发去海边',
+          '第二篇：完全不同的另一篇',
+        });
+
+        // 单个 JSON 文件与 TextBundle 同理区分同路径不同正文。
+        final jsonA = File(p.join(temp.path, 'single_a', '20240229083000.json'))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync('[{"insert":"单文件A\\n"}]');
+        final jsonB = File(p.join(temp.path, 'single_b', '20240229083000.json'))
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync('[{"insert":"单文件B\\n"}]');
+        final pA = parseTianyueDiaryExport(
+          JournalImportInput(filePath: jsonA.path),
+          media,
+        );
+        final pB = parseTianyueDiaryExport(
+          JournalImportInput(filePath: jsonB.path),
+          media,
+        );
+        expect(pA.entries.single.sourceKey, isNot(pB.entries.single.sourceKey));
+      },
+    );
+
+    test('uses identical diary identity when importing the same plaintext '
+        'db.sqlite via a ZIP with keystore vs as a standalone file', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final appFixture = await BackupTestFixture.create();
+      addTearDown(appFixture.dispose);
+
+      // 分别验证带 CRDT node_id 的明文库与无 node_id 的极简明文库。
+      final work = Directory(p.join(temp.path, 'plain_zip_vs_standalone'))
+        ..createSync();
+      final fixture = TianyueBackupFixture(work, reserveForEncryption: false)
+        ..diary(
+          1,
+          title: '明文同库日记',
+          content: '[{"insert":"无论ZIP还是单库都应是同一篇\\n"}]',
+          diaryAt: _dateSec,
+        );
+      final plainZip = fixture.pack(
+        name: 'plain_with_keystore.zip',
+        encrypted: false,
+        includeKeystore: true,
+        key: '77777777-7777-7777-7777-777777777777',
+      );
+      // fixture.dbPath 是同一个未加密 db.sqlite。
+      final standaloneDb = File(fixture.dbPath);
+
+      // 先经明文 ZIP（带 keystore）导入。
+      final sZip = await JournalImportService.prepare(
+        database: appFixture.database,
+        source: JournalImportSource.tianyueDiary,
+        filePath: plainZip.path,
+      );
+      try {
+        expect(sZip.preview.existingDiaryCount, 0);
+        await sZip.apply(
+          database: appFixture.database,
+          mode: BackupImportMode.merge,
+        );
+      } finally {
+        await sZip.dispose();
+      }
+
+      // 再直接导入同一个明文 db.sqlite：必须识别为已存在，不重复新增。
+      final sStandalone = await JournalImportService.prepare(
+        database: appFixture.database,
+        source: JournalImportSource.tianyueDiary,
+        filePath: standaloneDb.path,
+      );
+      try {
+        expect(sStandalone.preview.diaryCount, 1);
+        expect(sStandalone.preview.existingDiaryCount, 1);
+        final res = await sStandalone.apply(
+          database: appFixture.database,
+          mode: BackupImportMode.merge,
+        );
+        expect(res.addedDiaries, 0);
+        expect(res.skippedDiaries, 1);
+      } finally {
+        await sStandalone.dispose();
+      }
+
+      // 带 node_id 的明文库同样在 ZIP（带 keystore）与单库间保持一致。
+      final nodeDir = Directory(p.join(temp.path, 'plain_node_same'))
+        ..createSync();
+      final nodeDbPath = p.join(nodeDir.path, 'db.sqlite');
+      sqlite3.open(nodeDbPath)
+        ..execute(
+          'CREATE TABLE feels (id INTEGER PRIMARY KEY, feel_type INTEGER, '
+          'node_id TEXT)',
+        )
+        ..execute('INSERT INTO feels VALUES (1, 0, ?)', ['node-same-123'])
+        ..execute(
+          'CREATE TABLE diaries (id INTEGER PRIMARY KEY, title TEXT, '
+          'content TEXT, diary_at INTEGER, create_at INTEGER)',
+        )
+        ..execute('INSERT INTO diaries VALUES (1, ?, ?, ?, ?)', [
+          '带节点明文',
+          '[{"insert":"一致\\n"}]',
+          _dateSec,
+          _dateSec,
+        ])
+        ..close();
+      final nodeZipDir = _writeTree(temp, 'plain_node_zip_ext', {
+        'TianYueDiary/db.sqlite': File(nodeDbPath).readAsBytesSync(),
+        'TianYueDiary/keystore': '88888888-8888-8888-8888-888888888888',
+      });
+      final fromZip = parseTianyueDiaryExport(
+        JournalImportInput(
+          filePath: nodeZipDir.path,
+          extractedPath: nodeZipDir.path,
+        ),
+        media,
+      );
+      final fromStandalone = parseTianyueDiaryExport(
+        JournalImportInput(filePath: nodeDbPath),
+        media,
+      );
+      expect(
+        fromZip.entries.single.sourceKey,
+        fromStandalone.entries.single.sourceKey,
+      );
+    });
+
+    test('does not hijack another category\'s assets-folder diary when a '
+        'relative assets link is missing', () {
+      // 分类 A 的 Markdown 日记引用缺失的 assets/20240101120000.md，
+      // 分类 B 下恰好有同名子分类日记 B/assets/20240101120000.md。
+      final mdDir = _writeTree(temp, 'cross_cat_missing_md', {
+        'TYDiaryExport-md-v1.9.0/A/20240201083000.md':
+            '分类A正文\n\n[缺失附件](assets/20240101120000.md)',
+        'TYDiaryExport-md-v1.9.0/B/assets/20240101120000.md':
+            '分类B下assets子分类的珍贵日记',
+      });
+      final mdResult = parseTianyueDiaryExport(
+        JournalImportInput(filePath: mdDir.path, extractedPath: mdDir.path),
+        media,
+      );
+      expect(mdResult.missingMediaCount, 1);
+      expect(mdResult.entries, hasLength(2));
+      final byPath = {
+        for (final e in mdResult.entries) e.sourceKey.split('#').first: e,
+      };
+      expect(byPath.keys.toSet(), {
+        'A/20240201083000.md',
+        'B/assets/20240101120000.md',
+      });
+      expect(_lines(byPath['A/20240201083000.md']!), ['分类A正文', '', '缺失附件']);
+      expect(
+        byPath['B/assets/20240101120000.md']!.contentText,
+        '分类B下assets子分类的珍贵日记',
+      );
+      expect(byPath['B/assets/20240101120000.md']!.notebooks, ['B / assets']);
+
+      // JSON 导出同理：A 的 JSON 引用缺失文件名时，不得吞掉 B/assets 下的日记。
+      final jsonDir = _writeTree(temp, 'cross_cat_missing_json', {
+        'A/20240201090000.json': jsonEncode([
+          {'insert': '分类A的JSON\n'},
+          {
+            'insert': {'other': '20240101120000.md'},
+          },
+          {'insert': '\n'},
+        ]),
+        'B/assets/20240101120000.md': '分类B下assets子分类的日记',
+      });
+      final jsonResult = parseTianyueDiaryExport(
+        JournalImportInput(filePath: jsonDir.path, extractedPath: jsonDir.path),
+        media,
+      );
+      expect(jsonResult.entries, hasLength(2));
+      expect(jsonResult.entries.map((e) => e.contentText).toSet(), {
+        '分类A的JSON',
+        '分类B下assets子分类的日记',
+      });
+    });
+
+    test('rejects type-mismatched known Quill embeds so plain_content fallback '
+        'and application=0 inline medias are preserved', () {
+      assetFile('Assets/Images/recover.jpg', _jpeg);
+      backup
+        ..diary(
+          1,
+          content: '[{"insert":{"image":42}},{"insert":"\\n"}]',
+          plainContent: '坏图片值回退正文',
+          diaryAt: _dateSec,
+        )
+        ..media(1, diaryId: 1, type: 0, application: 0, path: 'recover.jpg')
+        ..diary(
+          2,
+          content: '[{"insert":{"video":true}},{"insert":"\\n"}]',
+          plainContent: '坏视频值回退正文',
+          diaryAt: _dateSec + 10,
+        )
+        ..diary(
+          3,
+          content: '[{"insert":{"audio":0}},{"insert":"\\n"}]',
+          plainContent: '坏音频值回退正文',
+          diaryAt: _dateSec + 20,
+        )
+        ..diary(
+          4,
+          content:
+              '[{"insert":{"custom":"{\\"image\\":42}"}},{"insert":"\\n"}]',
+          plainContent: '坏自定义嵌入回退正文',
+          diaryAt: _dateSec + 30,
+        )
+        ..diary(
+          5,
+          content: '[{"insert":{"divider":null}},{"insert":"\\n"}]',
+          plainContent: '坏分割线回退正文',
+          diaryAt: _dateSec + 40,
+        );
+
+      final result = parsePlainDir();
+      expect(result.entries, hasLength(5));
+      expect(_lines(result.entries[0]), ['坏图片值回退正文', '[图]']);
+      expect(result.entries[1].contentText, '坏视频值回退正文');
+      expect(result.entries[2].contentText, '坏音频值回退正文');
+      expect(result.entries[3].contentText, '坏自定义嵌入回退正文');
+      expect(result.entries[4].contentText, '坏分割线回退正文');
+    });
+
+    test(
+      'probes audio identified only by original attachment name when DB type '
+      'is null and stored file has no extension or known magic bytes',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final appFixture = await BackupTestFixture.create();
+        addTearDown(appFixture.dispose);
+
+        final work = Directory(p.join(temp.path, 'audio_by_name_only'))
+          ..createSync();
+        final unknownHeaderBytes = utf8.encode('custom-unrecognized-audio-raw');
+        final fixture = TianyueBackupFixture(work)
+          ..diary(
+            1,
+            title: '仅凭原名识别的音频',
+            content: jsonEncode([
+              {'insert': '两条旧库音频\n'},
+              {
+                'insert': {'other': 'raw_blob_playable'},
+              },
+              {'insert': '\n'},
+              {
+                'insert': {'other': 'raw_blob_broken'},
+              },
+              {'insert': '\n'},
+            ]),
+            diaryAt: _dateSec,
+          )
+          ..asset('Assets/Others/raw_blob_playable', unknownHeaderBytes)
+          ..asset('Assets/Others/raw_blob_broken', unknownHeaderBytes);
+        // 旧库记录：type 为 NULL、实际文件名无扩展名且字节头无法识别，仅 name 为 .m4a。
+        fixture.database.execute(
+          'INSERT INTO medias (id, diary_id, type, application, path, name) '
+          'VALUES (1, 1, NULL, 0, ?, ?)',
+          ['raw_blob_playable', 'playable.m4a'],
+        );
+        fixture.database.execute(
+          'INSERT INTO medias (id, diary_id, type, application, path, name) '
+          'VALUES (2, 1, NULL, 0, ?, ?)',
+          ['raw_blob_broken', 'broken.m4a'],
+        );
+        final zip = fixture.pack(name: 'audio_by_name_only.zip');
+
+        // 先确认解析阶段未生成 duration=0 录音块，且两条均登记进待探测路径。
+        final extracted = _extractZip(temp, 'audio_by_name_only_ext', zip);
+        final parsed = parseTianyueDiaryExport(
+          JournalImportInput(filePath: zip.path, extractedPath: extracted.path),
+          media,
+        );
+        expect(parsed.pendingAudioAttachmentPaths, hasLength(2));
+        expect(_lines(parsed.entries.single), [
+          '两条旧库音频',
+          '[attachment]',
+          '[attachment]',
+        ]);
+
+        // 再经完整 prepare 实测：可探测的升为录音块，测不出时长的保留为普通附件。
+        final session = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: zip.path,
+          audioDurationProbe: (path) async => p.basename(path) == 'playable.m4a'
+              ? const Duration(seconds: 6)
+              : null,
+        );
+        try {
+          final embeds = [
+            for (final op in diaryContentQuillOps(
+              session
+                  .payloadFor(JournalImportFolderMode.notebooks)
+                  .diaries
+                  .single
+                  .content,
+            ))
+              if (op['insert'] is Map)
+                Map<String, Object?>.from(op['insert'] as Map),
+          ];
+          expect(embeds, hasLength(2));
+          final audio = DiaryAudioAttachment.tryDecode(embeds[0]['audio']);
+          expect(audio, isNotNull);
+          expect(audio!.duration, const Duration(seconds: 6));
+          expect(audio.path, contains('diary_recordings'));
+          final fallback = DiaryFileAttachment.tryDecode(
+            embeds[1]['attachment'],
+          );
+          expect(fallback, isNotNull);
+          expect(fallback!.name, 'broken.m4a');
+          expect(fallback.path, contains('diary_attachments'));
+        } finally {
+          await session.dispose();
+        }
+      },
+    );
   });
 
   group('unit helpers', () {

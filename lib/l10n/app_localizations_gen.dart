@@ -12660,6 +12660,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Notebooks is turned off, so a locked notebook can\'t be created. Skips 1 locked entry to keep it private} other{Notebooks is turned off, so a locked notebook can\'t be created. Skips {count} locked entries to keep them private}}'**
   String backupImportLockedModeSkipNoNotebooksHint(int count);
 
+  /// Explanation when “Skip” is selected for locked source entries on a device without authentication support or an app passcode.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This device has no authentication set up (app passcode or system auth), so a locked notebook can\'t be opened. Skips 1 locked entry to keep it private} other{This device has no authentication set up (app passcode or system auth), so a locked notebook can\'t be opened. Skips {count} locked entries to keep them private}}'**
+  String backupImportLockedModeSkipNoAuthHint(int count);
+
   /// Warning shown when the user chooses to import locked source entries without lock protection.
   ///
   /// In en, this message translates to:

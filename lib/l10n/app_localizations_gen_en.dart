@@ -7726,6 +7726,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String backupImportLockedModeSkipNoAuthHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'This device has no authentication set up (app passcode or system auth), so a locked notebook can\'t be opened. Skips $count locked entries to keep them private',
+      one:
+          'This device has no authentication set up (app passcode or system auth), so a locked notebook can\'t be opened. Skips 1 locked entry to keep it private',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String backupImportLockedModeUnprotectedHint(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

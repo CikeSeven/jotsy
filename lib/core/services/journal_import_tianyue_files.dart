@@ -408,8 +408,11 @@ JournalImportParseResult _parseSingleJsonFile(
 
 List<String> _relativeSegments(String path, String root) {
   final rel = p.relative(path, from: root);
-  if (rel == '.' || rel.startsWith('..')) return const <String>[];
-  return p.split(rel);
+  if (rel == '.') return const <String>[];
+  final segments = p.split(rel);
+  // 只拒绝首段恰好为 `..` 的越界路径，保留以 `..` 开头的合法分类名（如 `..旅行`）。
+  if (segments.isEmpty || segments.first == '..') return const <String>[];
+  return segments;
 }
 
 /// 按天悦非数据库导出结构区分附件文件与用户分类下的日记文件：
@@ -483,17 +486,13 @@ _ExportAssetIndex _indexExportAssets(String root, List<File> files) {
   );
 }
 
-TianyueMediaIndex _mediaIndexFor(String dirPath, _ExportAssetIndex assetIndex) {
-  final normalized = p.normalize(dirPath);
-  final combined = <String, String>{};
-  for (final entry in assetIndex.uniqueGlobal.entries) {
-    if (entry.value case final path?) combined[entry.key] = path;
-  }
-  if (assetIndex.byParentDir[normalized] case final local?) {
-    combined.addAll(local);
-  }
-  return TianyueMediaIndex(all: combined);
-}
+TianyueMediaIndex _mediaIndexFor(
+  String dirPath,
+  _ExportAssetIndex assetIndex,
+) => TianyueMediaIndex(
+  all: assetIndex.byParentDir[p.normalize(dirPath)] ?? const <String, String>{},
+  fallbackAll: assetIndex.uniqueGlobal,
+);
 
 class _FileAssetResolver {
   _FileAssetResolver({

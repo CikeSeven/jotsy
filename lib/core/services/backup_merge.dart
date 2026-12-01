@@ -55,17 +55,24 @@ class BackupMerge {
   /// 已解压的导入暂存区，与 [documents] 同一文件系统，搬运只需 rename。
   final Directory staging;
 
+  /// 合并写入；需要随事务内最新本机状态（例如重查目标上锁日记本的当前可见性）
+  /// 决定最终载荷时，可传入 [resolvePayloadInTransaction]，它会在同一数据库事务
+  /// 写表与搬运媒体之前执行。
   Future<BackupImportResult> apply({
     required AppDatabase database,
     required BackupPayload payload,
     required BackupImportMode mode,
+    Future<BackupPayload> Function(AppDatabase db)? resolvePayloadInTransaction,
   }) async {
     assert(mode != BackupImportMode.replaceAll);
     final batch = await _newBatchName();
     try {
-      return await database.transaction(
-        () => _write(database, payload, mode, batch),
-      );
+      return await database.transaction(() async {
+        final effectivePayload = resolvePayloadInTransaction == null
+            ? payload
+            : await resolvePayloadInTransaction(database);
+        return _write(database, effectivePayload, mode, batch);
+      });
     } catch (error, stack) {
       await _removeBatch(batch);
       Error.throwWithStackTrace(error, stack);

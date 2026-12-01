@@ -634,6 +634,51 @@ void main() {
       },
     );
 
+    testWidgets(
+      'hides locked notebook option and explains why when auth is unavailable',
+      (tester) async {
+        final choice = BackupImportLockedChoice(
+          lockedCount: 2,
+          canUseLockedNotebook: false,
+          unavailableReason:
+              BackupImportLockedUnavailableReason.authUnavailable,
+          lockedNotebookName: '私密日记',
+          previewFor: (_, mode) => lockedPreview(mode, unlocked: 1, locked: 2),
+          initial: JournalImportLockedMode.skip,
+        );
+        await _startFlow(
+          tester,
+          lockedPreview(choice.selected, unlocked: 1, locked: 2),
+          lockedChoice: choice,
+        );
+
+        expect(find.text('放入上锁日记本'), findsNothing);
+        expect(find.textContaining('当前设备未设置身份验证'), findsOneWidget);
+        expect(_button(tester, '导入').onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'keeps full backup restore enabled when backup has todos but zero diaries',
+      (tester) async {
+        const todosOnlyBackup = BackupArchivePreview(
+          kind: BackupArchiveKind.fullBackup,
+          diaryCount: 0,
+          tagCount: 0,
+          existingDiaryCount: 0,
+          localDiaryCount: 0,
+          localTagCount: 0,
+          todoCount: 5,
+        );
+        final result = await _startFlow(tester, todosOnlyBackup);
+
+        expect(_button(tester, '导入').onPressed, isNotNull);
+        await tester.tap(find.text('导入'));
+        await tester.pumpAndSettle();
+        expect(result.mode, BackupImportMode.merge);
+      },
+    );
+
     for (final brightness in Brightness.values) {
       testWidgets('locked section fits a 320dp phone in $brightness', (
         tester,

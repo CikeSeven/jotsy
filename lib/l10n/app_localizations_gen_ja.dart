@@ -7053,6 +7053,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String backupImportLockedModeSkipNoAuthHint(int count) {
+    return 'この端末には本人認証（アプリパスコードまたは端末認証）が設定されていないため、ロック日記帳を開けません。プライバシー保護のためロックされた日記$count件をスキップします';
+  }
+
+  @override
   String backupImportLockedModeUnprotectedHint(int count) {
     return 'ロックされた日記$count件を通常の日記として取り込みます。元のロック保護は失われ、ホームと検索に直接表示されます';
   }

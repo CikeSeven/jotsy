@@ -9911,6 +9911,15 @@
       }
     }
   },
+  "backupImportLockedModeSkipNoAuthHint": "この端末には本人認証（アプリパスコードまたは端末認証）が設定されていないため、ロック日記帳を開けません。プライバシー保護のためロックされた日記{count}件をスキップします",
+  "@backupImportLockedModeSkipNoAuthHint": {
+    "description": "Explanation when “Skip” is selected for locked source entries on a device without authentication support or an app passcode.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "backupImportLockedModeUnprotectedHint": "ロックされた日記{count}件を通常の日記として取り込みます。元のロック保護は失われ、ホームと検索に直接表示されます",
   "@backupImportLockedModeUnprotectedHint": {
     "description": "Warning shown when the user chooses to import locked source entries without lock protection.",

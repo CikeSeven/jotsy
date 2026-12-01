@@ -84,7 +84,9 @@ class _BackupImportOptionsSheetState extends State<BackupImportOptionsSheet> {
       _mode = modes.first;
     }
     final overwrites = _mode.overwritesLocalData;
-    final canImport = preview.diaryCount > 0;
+    // 仅在第三方导出包含上锁日记且用户选择跳过导致本次无任何日记可导入时禁用
+    // 确认；无日记但含待办 / 纪念日 / 设置的完整备份须保持可恢复。
+    final canImport = lockedChoice == null || preview.diaryCount > 0;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -124,6 +126,7 @@ class _BackupImportOptionsSheetState extends State<BackupImportOptionsSheet> {
               BackupImportLockedSection(
                 lockedCount: lockedChoice.lockedCount,
                 canUseLockedNotebook: lockedChoice.canUseLockedNotebook,
+                unavailableReason: lockedChoice.unavailableReason,
                 lockedNotebookName: lockedChoice.lockedNotebookName,
                 selected: lockedChoice.selected,
                 onChanged: (mode) =>

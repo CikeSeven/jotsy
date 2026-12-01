@@ -9852,6 +9852,15 @@
       }
     }
   },
+  "backupImportLockedModeSkipNoAuthHint": "当前设备未设置身份验证（应用密码或系统验证），无法打开上锁日记本；默认跳过这 {count} 篇上锁日记以保护隐私",
+  "@backupImportLockedModeSkipNoAuthHint": {
+    "description": "设备不支持身份验证且未设应用密码时，选中“暂不导入”的说明。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "backupImportLockedModeUnprotectedHint": "将这 {count} 篇日记按普通日记导入；原应用的上锁保护会丢失，导入后将在首页与搜索中直接可见",
   "@backupImportLockedModeUnprotectedHint": {
     "description": "日记本功能关闭时，用户选中“按普通日记导入”的风险警告。",

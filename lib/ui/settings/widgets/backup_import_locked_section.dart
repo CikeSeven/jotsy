@@ -9,18 +9,30 @@ import '../../../l10n/app_localizations.dart';
 import '../../widgets/expressive_button_group.dart';
 import 'choice_sheet_parts.dart';
 
+/// 无法在本机创建或打开上锁日记本的原因。
+enum BackupImportLockedUnavailableReason {
+  /// 用户在功能管理里关闭了日记本功能。
+  notebooksDisabled,
+
+  /// 当前设备不支持身份验证且未设置应用密码（`!identityVerificationPossible`）。
+  authUnavailable,
+}
+
 /// 导入方式面板里“上锁的日记”一节的输入与结果。
 ///
 /// 只有来源中解析出上锁 / 私密日记（如天悦日记 `secret = 1`）时，调用方才构造它
 /// 并传给 `chooseBackupImportMode`：
-/// - 日记本功能开启时，默认放入受保护的上锁日记本（`NotebookVisibility.locked`，
-///   首页与全局搜索均自动排除），也可改选“暂不导入”；
-/// - 日记本功能关闭时，无法使用上锁日记本，默认“暂不导入”；只有用户显式切换为
-///   “按普通日记导入”（带醒目提示说明保护会丢失）后才会导入。
+/// - 日记本功能开启且本机支持身份验证（`identityVerificationPossible`）时，
+///   默认放入受保护的上锁日记本（`NotebookVisibility.locked`，首页与全局搜索
+///   均自动排除），也可改选“暂不导入”；
+/// - 否则无法建立或打开上锁日记本，默认“暂不导入”并按 [unavailableReason]
+///   说明原因；只有用户显式切换为“按普通日记导入”（带醒目提示说明保护会丢失）
+///   后才会导入。
 class BackupImportLockedChoice {
   BackupImportLockedChoice({
     required this.lockedCount,
     required this.canUseLockedNotebook,
+    this.unavailableReason,
     required this.lockedNotebookName,
     required this.previewFor,
     required JournalImportLockedMode initial,
@@ -29,10 +41,13 @@ class BackupImportLockedChoice {
   /// 来源中处于上锁状态的日记篇数。
   final int lockedCount;
 
-  /// 本机是否开启了日记本功能（决定能否放入受保护的上锁日记本）。
+  /// 能否放入受保护的上锁日记本（须同时开启日记本功能且支持身份验证）。
   final bool canUseLockedNotebook;
 
-  /// 放入上锁日记本时使用的名称，用于向用户说明落点。
+  /// [canUseLockedNotebook] 为 false 时的具体原因。
+  final BackupImportLockedUnavailableReason? unavailableReason;
+
+  /// 放入上锁日记本时实际落入的本子名称（含本机已改名的既有上锁本）。
   final String lockedNotebookName;
 
   /// 给定文件夹与上锁选项时的预检结果（会话里已预先算好，同步取用）。
@@ -52,6 +67,7 @@ class BackupImportLockedSection extends StatelessWidget {
     super.key,
     required this.lockedCount,
     required this.canUseLockedNotebook,
+    this.unavailableReason,
     required this.lockedNotebookName,
     required this.selected,
     required this.onChanged,
@@ -59,6 +75,7 @@ class BackupImportLockedSection extends StatelessWidget {
 
   final int lockedCount;
   final bool canUseLockedNotebook;
+  final BackupImportLockedUnavailableReason? unavailableReason;
   final String lockedNotebookName;
   final JournalImportLockedMode selected;
   final ValueChanged<JournalImportLockedMode> onChanged;
@@ -77,6 +94,10 @@ class BackupImportLockedSection extends StatelessWidget {
         ),
       JournalImportLockedMode.skip when canUseLockedNotebook =>
         l10n.backupImportLockedModeSkipHint(lockedCount),
+      JournalImportLockedMode.skip
+          when unavailableReason ==
+              BackupImportLockedUnavailableReason.authUnavailable =>
+        l10n.backupImportLockedModeSkipNoAuthHint(lockedCount),
       JournalImportLockedMode.skip =>
         l10n.backupImportLockedModeSkipNoNotebooksHint(lockedCount),
       JournalImportLockedMode.importUnprotected =>

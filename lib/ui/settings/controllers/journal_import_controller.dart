@@ -11,6 +11,7 @@ import '../../../core/services/journal_import_models.dart';
 import '../../../core/services/journal_import_service.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../app_lock/controllers/identity_verifier.dart';
 import '../../widgets/color_palette_families.dart';
 import '../pages/cloud_notes_login_page.dart';
 import '../providers/app_features_provider.dart';
@@ -141,6 +142,24 @@ class JournalImportController {
 
   bool get _notebooksEnabled => _host.ref.read(appFeaturesProvider).notebooks;
 
+  /// 是否允许创建与打开上锁日记本：须同时开启日记本功能，且本机支持身份验证
+  /// （设了应用密码或平台具备系统验证，见 `docs/rules/app_lock.md`）。
+  bool get _identityVerificationPossible =>
+      _host.ref.read(identityVerificationPossibleProvider);
+
+  bool get _canImportIntoLockedNotebook =>
+      _notebooksEnabled && _identityVerificationPossible;
+
+  BackupImportLockedUnavailableReason? get _lockedNotebookUnavailableReason {
+    if (!_notebooksEnabled) {
+      return BackupImportLockedUnavailableReason.notebooksDisabled;
+    }
+    if (!_identityVerificationPossible) {
+      return BackupImportLockedUnavailableReason.authUnavailable;
+    }
+    return null;
+  }
+
   /// 本次导入里来源日记本 / 文件夹的落地方式：平时为上次选的方式；日记本
   /// 功能关闭时隐藏入口，数据保留——来源文件夹名一律落成标签（不新建
   /// 日记本），也不改写记住的选择，重新开启后仍默认上次的方式。
@@ -148,9 +167,9 @@ class JournalImportController {
       ? _host.ref.read(journalImportFolderModeProvider)
       : JournalImportFolderMode.tags;
 
-  /// 本次导入里上锁日记的默认处理方式：开启日记本功能时默认放进受保护的
-  /// 上锁日记本；关闭日记本功能时默认跳过，不静默暴露到首页或搜索。
-  JournalImportLockedMode _lockedModeForImport() => _notebooksEnabled
+  /// 本次导入里上锁日记的默认处理方式：开启日记本功能且本机可验证身份时
+  /// 默认放进受保护的上锁日记本；否则默认跳过，不静默暴露也不锁成打不开的本子。
+  JournalImportLockedMode _lockedModeForImport() => _canImportIntoLockedNotebook
       ? JournalImportLockedMode.lockedNotebook
       : JournalImportLockedMode.skip;
 
@@ -194,8 +213,11 @@ class JournalImportController {
       final lockedChoice = currentSession.hasLockedDiaries
           ? BackupImportLockedChoice(
               lockedCount: currentSession.lockedDiaryCount,
-              canUseLockedNotebook: _notebooksEnabled,
-              lockedNotebookName: l10n.journalImportLockedNotebookName,
+              canUseLockedNotebook: _canImportIntoLockedNotebook,
+              unavailableReason: _lockedNotebookUnavailableReason,
+              lockedNotebookName:
+                  currentSession.resolvedLockedNotebookName ??
+                  l10n.journalImportLockedNotebookName,
               previewFor: (folderMode, lockedMode) => currentSession.previewFor(
                 folderMode ?? currentSession.folderMode,
                 lockedMode: lockedMode,

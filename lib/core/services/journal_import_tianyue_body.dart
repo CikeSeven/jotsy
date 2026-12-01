@@ -72,6 +72,7 @@ class TianyueMediaIndex {
     this.audios = const <String, String>{},
     this.others = const <String, String>{},
     this.all = const <String, String>{},
+    this.fallbackAll = const <String, String?>{},
     this.recordsByKey = const <String, TianyueMediaRecord>{},
   });
 
@@ -80,9 +81,13 @@ class TianyueMediaIndex {
   final Map<String, String> audios;
   final Map<String, String> others;
   final Map<String, String> all;
+
+  /// 只读共享的全包唯一文件名兜底表（值为 null 表示重名歧义）：优先查本目录
+  /// [all]，命中不到再查这里，避免为每篇 JSON 日记复制整份全包索引。
+  final Map<String, String?> fallbackAll;
   final Map<String, TianyueMediaRecord> recordsByKey;
 
-  /// 按类型优先在对应子目录中查找，找不到再回退全局索引。
+  /// 按类型优先在对应子目录中查找，找不到再回退本目录索引与全包唯一索引。
   String? find(String rawPath, {JournalMediaKind? kind}) {
     final decodedKey = tianyueMediaKey(rawPath);
     final rawKey = p.posix
@@ -98,7 +103,10 @@ class TianyueMediaIndex {
       JournalMediaKind.attachment => others,
       null => null,
     };
-    return (primary == null ? null : lookup(primary)) ?? lookup(all);
+    return (primary == null ? null : lookup(primary)) ??
+        lookup(all) ??
+        fallbackAll[decodedKey] ??
+        fallbackAll[rawKey];
   }
 
   TianyueMediaRecord? recordFor(String rawPath) {
@@ -331,14 +339,14 @@ class TianyueDiaryBody {
     }
     final rawName = meta?.name?.trim();
     final displayName = rawName != null && rawName.isNotEmpty ? rawName : null;
-    final knownDuration = meta?.duration;
     final isAudioCandidate =
         effectiveKind == JournalMediaKind.audio ||
         (effectiveKind == null && isTianyueAudioFile(file));
-    if (isAudioCandidate && knownDuration == null) {
-      // 缺少已知正时长时，先暂存到 diary_attachments/ 作为普通附件，待主
-      // isolate 经 probeAudioDuration 读出正时长再移入 diary_recordings/ 升级
-      // 为录音块；读不出时长则保留普通附件，绝不写入时长为 0 的录音块。
+    if (isAudioCandidate) {
+      // 无论数据库是否记录了来源时长，音频文件一律先暂存到 diary_attachments/
+      // 作为普通附件，回到主 isolate 后经本机 probeAudioDuration 实测：
+      // 只有本机播放器读得出正时长才移入 diary_recordings/ 升为录音块，
+      // 损坏或目标设备不支持编码时保留为普通附件（docs/rules/media.md）。
       return stageTianyuePendingAudio(
         media,
         file,
@@ -346,12 +354,7 @@ class TianyueDiaryBody {
         pendingAudioPaths: pendingAudioPaths,
       );
     }
-    return media.embedFile(
-      file,
-      kind: effectiveKind,
-      name: displayName,
-      duration: knownDuration,
-    );
+    return media.embedFile(file, kind: effectiveKind, name: displayName);
   }
 }
 

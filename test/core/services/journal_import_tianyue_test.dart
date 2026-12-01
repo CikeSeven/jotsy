@@ -525,7 +525,8 @@ void main() {
         'print(1)',
         '[图]',
         '[视频]',
-        '[录音]',
+        // 同步解析阶段所有音频先暂存为附件并登记待本机 probeAudioDuration 实测。
+        '[attachment]',
         '[attachment]',
         '[attachment]',
         '[---]',
@@ -557,15 +558,9 @@ void main() {
       expect(_lineAttributesFor(entry, '引用内容'), {'blockquote': true});
       expect(_lineAttributesFor(entry, 'print(1)'), {'code-block': true});
 
-      // 检查音频毫秒时长与附件原名。
+      // 音频先进入待探测列表，附件保留原名（空名退回 notes.pdf）。
       final embeds = _embedsOf(entry);
-      final audioEmbed = embeds.firstWhere(
-        (e) => e.containsKey(diaryAudioEmbedType),
-      );
-      final audio = DiaryAudioAttachment.tryDecode(
-        audioEmbed[diaryAudioEmbedType] as String,
-      )!;
-      expect(audio.duration, const Duration(milliseconds: 12500));
+      expect(result.pendingAudioAttachmentPaths, hasLength(1));
 
       final attachments = embeds
           .where((e) => e.containsKey(diaryAttachmentEmbedType))
@@ -576,6 +571,7 @@ void main() {
           )
           .toList();
       expect(attachments.map((a) => a.name).toList(), [
+        'voice.m4a',
         '年度报告.pdf',
         'notes.pdf',
       ]);
@@ -1150,6 +1146,55 @@ void main() {
       expect(result.entries, hasLength(150));
       expect(result.skippedNotes, isEmpty);
     });
+
+    test('preserves legitimate categories whose names start with two dots', () {
+      final dir = _writeTree(temp, 'dotdot_category', {
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/..旅行/20240229083000.md':
+            '点点开头分类正文\n\n![](assets/p.jpg)\n',
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/..旅行/assets/p.jpg': _jpeg,
+      });
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      final entry = result.entries.single;
+      expect(entry.notebooks, ['..旅行']);
+      expect(_lines(entry), ['点点开头分类正文', '', '[图]']);
+      expect(result.missingMediaCount, 0);
+    });
+
+    test('resolves local directory assets before global fallback across many '
+        'JSON diaries without duplicating global map', () {
+      final files = <String, Object>{
+        'TYDiaryExport-json-v1.9.0/共享/assets/shared_only.jpg': _jpeg,
+      };
+      for (var i = 0; i < 120; i++) {
+        final hh = (i ~/ 60).toString().padLeft(2, '0');
+        final mm = (i % 60).toString().padLeft(2, '0');
+        final cat = i.isEven ? 'A' : 'B';
+        files['TYDiaryExport-json-v1.9.0/$cat/20240229$hh${mm}00.json'] = [
+          {'insert': '第 $i 篇\n'},
+          {
+            'insert': {'image': i == 0 ? 'shared_only.jpg' : 'img_$i.jpg'},
+          },
+          {'insert': '\n'},
+        ];
+        if (i > 0) {
+          files['TYDiaryExport-json-v1.9.0/$cat/assets/img_$i.jpg'] = _jpeg;
+        }
+      }
+      final dir = _writeTree(temp, 'many_json', files);
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      expect(result.entries, hasLength(120));
+      expect(result.missingMediaCount, 0);
+    });
   });
 
   group('review regressions (WAL, invalid Delta, locked diaries, audio probe)', () {
@@ -1493,6 +1538,201 @@ void main() {
         expect(File(attachment.path).readAsBytesSync(), _m4a);
       },
     );
+
+    test(
+      'rechecks locked notebook visibility inside the merge transaction and '
+      'exposes the actual reused locked notebook name during preview',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final appFixture = await BackupTestFixture.create();
+        addTearDown(appFixture.dispose);
+
+        // 首次导入建立确定性 ID 的上锁本，随后用户重命名为“心事抽屉”。
+        final firstDir = Directory(p.join(appFixture.temporary.path, 'ty_r1'))
+          ..createSync();
+        final firstZip =
+            (TianyueBackupFixture(firstDir)..diary(
+                  1,
+                  title: '初版私密',
+                  content: '[{"insert":"初版\\n"}]',
+                  secret: 1,
+                  diaryAt: _dateSec,
+                ))
+                .pack(name: 'first.zip');
+        final s1 = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: firstZip.path,
+          lockedNotebookName: '私密日记',
+        );
+        await s1.apply(
+          database: appFixture.database,
+          mode: BackupImportMode.merge,
+        );
+        await s1.dispose();
+        final firstBook = (await appFixture.database.getNotebooks()).single;
+        await appFixture.database.updateNotebook(
+          firstBook.notebookId,
+          name: '心事抽屉',
+        );
+
+        // 第二次预检（模拟切换界面语言传入新默认名），应暴露实际复用的“心事抽屉”。
+        final secondDir = Directory(p.join(appFixture.temporary.path, 'ty_r2'))
+          ..createSync();
+        final secondZip =
+            (TianyueBackupFixture(secondDir)..diary(
+                  2,
+                  title: '同步竞态私密',
+                  content: '[{"insert":"不能露出首页\\n"}]',
+                  secret: 1,
+                  diaryAt: _dateSec + 60,
+                ))
+                .pack(name: 'second.zip');
+        final s2 = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: secondZip.path,
+          lockedNotebookName: 'Locked diaries',
+        );
+        expect(s2.resolvedLockedNotebookName, '心事抽屉');
+
+        // 模拟预检后、确认前局域网同步把原上锁本改成了普通本。
+        await appFixture.database.updateNotebook(
+          firstBook.notebookId,
+          visibility: NotebookVisibility.normal,
+        );
+
+        await s2.apply(
+          database: appFixture.database,
+          mode: BackupImportMode.merge,
+        );
+        await s2.dispose();
+
+        // 新导入的私密日记不得出现在首页和全局搜索，而应落入事务内新建的上锁本。
+        final homeTitles =
+            (await appFixture.database
+                    .watchDiaries(scope: DiaryListScope.all)
+                    .first)
+                .map((d) => d.diary.title)
+                .toList();
+        final searchTitles =
+            (await appFixture.database
+                    .watchDiaries(scope: DiaryListScope.globalSearch)
+                    .first)
+                .map((d) => d.diary.title)
+                .toList();
+        expect(homeTitles, isNot(contains('同步竞态私密')));
+        expect(searchTitles, isNot(contains('同步竞态私密')));
+
+        final allBooks = await appFixture.database.getNotebooks();
+        final lockedBooks = allBooks
+            .where((n) => n.notebookVisibility == NotebookVisibility.locked)
+            .toList();
+        expect(lockedBooks, hasLength(1));
+        final lockedEntries = await appFixture.database
+            .watchDiaries(
+              scope: DiaryNotebookScope(
+                notebookId: lockedBooks.single.notebookId,
+              ),
+            )
+            .first;
+        expect(lockedEntries.map((d) => d.diary.title).toList(), ['同步竞态私密']);
+      },
+    );
+
+    test('probes database audio even when source medias.duration is positive: '
+        'corrupt or unsupported audio stays an attachment', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final appFixture = await BackupTestFixture.create();
+      addTearDown(appFixture.dispose);
+
+      final dir = Directory(p.join(appFixture.temporary.path, 'ty_db_audio'))
+        ..createSync();
+      final fixture = TianyueBackupFixture(dir)
+        ..diary(
+          1,
+          title: '数据库双音频',
+          content: jsonEncode([
+            {
+              'insert': {'audio': 'playable.m4a'},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'audio': 'corrupt.m4a'},
+            },
+            {'insert': '\n'},
+          ]),
+          diaryAt: _dateSec,
+        )
+        // 两条在源库都记录了正时长 12500ms，但最终块类型必须以本机探测为准。
+        ..media(
+          1,
+          diaryId: 1,
+          type: 2,
+          application: 0,
+          path: 'playable.m4a',
+          duration: 12500,
+        )
+        ..media(
+          2,
+          diaryId: 1,
+          type: 2,
+          application: 0,
+          path: 'corrupt.m4a',
+          duration: 12500,
+        )
+        ..asset('Assets/Audios/playable.m4a', _m4a)
+        ..asset('Assets/Audios/corrupt.m4a', _m4a);
+      final zip = fixture.pack();
+
+      final session = await JournalImportService.prepare(
+        database: appFixture.database,
+        source: JournalImportSource.tianyueDiary,
+        filePath: zip.path,
+        audioDurationProbe: (path) async => p.basename(path) == 'playable.m4a'
+            ? const Duration(milliseconds: 8400)
+            : null,
+      );
+      await session.apply(
+        database: appFixture.database,
+        mode: BackupImportMode.merge,
+      );
+      await session.dispose();
+
+      final row = await appFixture.database
+          .select(appFixture.database.diaries)
+          .getSingle();
+      final embeds = [
+        for (final op in diaryContentQuillOps(row.content))
+          if (op['insert'] is Map)
+            Map<String, Object?>.from(op['insert'] as Map),
+      ];
+      expect(embeds, hasLength(2));
+
+      final audio = DiaryAudioAttachment.tryDecode(
+        embeds[0][diaryAudioEmbedType],
+      )!;
+      expect(audio.duration, const Duration(milliseconds: 8400));
+      expect(
+        p.isWithin(
+          p.join(appFixture.documents.path, 'diary_recordings'),
+          audio.path,
+        ),
+        isTrue,
+      );
+
+      // corrupt.m4a 即使源库记了 12500ms，本机探测失败仍保留在 diary_attachments/。
+      final attachment = DiaryFileAttachment.tryDecode(
+        embeds[1][diaryAttachmentEmbedType],
+      )!;
+      expect(
+        p.isWithin(
+          p.join(appFixture.documents.path, 'diary_attachments'),
+          attachment.path,
+        ),
+        isTrue,
+      );
+    });
   });
 
   group('unit helpers', () {

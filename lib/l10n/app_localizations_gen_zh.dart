@@ -6928,6 +6928,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String backupImportLockedModeSkipNoAuthHint(int count) {
+    return '当前设备未设置身份验证（应用密码或系统验证），无法打开上锁日记本；默认跳过这 $count 篇上锁日记以保护隐私';
+  }
+
+  @override
   String backupImportLockedModeUnprotectedHint(int count) {
     return '将这 $count 篇日记按普通日记导入；原应用的上锁保护会丢失，导入后将在首页与搜索中直接可见';
   }

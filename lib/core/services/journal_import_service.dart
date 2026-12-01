@@ -184,7 +184,7 @@ class JournalImportService {
       final session = JournalImportSession._(
         documents,
         staging,
-        (mode, locked) => buildJournalImportPayload(
+        (mode, locked, notebooks) => buildJournalImportPayload(
           source,
           entries,
           moodOptions: moodOptions,
@@ -192,9 +192,10 @@ class JournalImportService {
           folderMode: mode,
           lockedMode: locked,
           lockedNotebookName: lockedNotebookName,
-          existingNotebooks: existingNotebooks,
+          existingNotebooks: notebooks,
           now: now,
         ),
+        existingNotebooks: existingNotebooks,
         folderMode: folderMode,
         lockedMode: lockedMode,
         sourceFolderCount: folderCount,
@@ -296,19 +297,22 @@ class JournalImportSession {
     this._documents,
     this._staging,
     this._build, {
+    required List<NotebookRow> existingNotebooks,
     required this.folderMode,
     required this.lockedMode,
     required this.sourceFolderCount,
     required this.lockedDiaryCount,
-  });
+  }) : _previewNotebooks = existingNotebooks;
 
   final Directory _documents;
   final Directory _staging;
   final BackupPayload Function(
     JournalImportFolderMode mode,
     JournalImportLockedMode lockedMode,
+    List<NotebookRow> existingNotebooks,
   )
   _build;
+  final List<NotebookRow> _previewNotebooks;
   final Map<(JournalImportFolderMode, JournalImportLockedMode), BackupPayload>
   _payloads = {};
   final Map<
@@ -339,6 +343,22 @@ class JournalImportSession {
   /// 是否包含上锁日记；包含时界面必须明确告知并让用户选择处理方式。
   bool get hasLockedDiaries => lockedDiaryCount > 0;
 
+  /// 上锁日记落入上锁本时实际使用的日记本名称：若复用本机已有的上锁本
+  /// （即使用户改过名或切换了界面语言），返回其真实名称而非默认名称。
+  String? get resolvedLockedNotebookName {
+    if (!hasLockedDiaries) return null;
+    final lockedPayload = payloadFor(
+      folderMode,
+      lockedMode: JournalImportLockedMode.lockedNotebook,
+    );
+    for (final notebook in lockedPayload.notebooks) {
+      if (notebook.notebookVisibility == NotebookVisibility.locked) {
+        return notebook.name;
+      }
+    }
+    return null;
+  }
+
   BackupArchivePreview get preview =>
       previewFor(folderMode, lockedMode: lockedMode);
 
@@ -355,17 +375,25 @@ class JournalImportSession {
         _previews[(folderMode, this.lockedMode)]!;
   }
 
-  /// [mode] 与 [lockedMode] 下要写入的载荷。
+  /// [mode] 与 [lockedMode] 下要写入的载荷（基于预检时的本机日记本快照）。
   BackupPayload payloadFor(
     JournalImportFolderMode mode, {
     JournalImportLockedMode? lockedMode,
   }) {
     final effectiveLocked = lockedMode ?? this.lockedMode;
-    return _payloads[(mode, effectiveLocked)] ??= _build(mode, effectiveLocked);
+    return _payloads[(mode, effectiveLocked)] ??= _build(
+      mode,
+      effectiveLocked,
+      _previewNotebooks,
+    );
   }
 
   /// 按 [mode] 合并导入，来源文件夹按 [folderMode]、上锁日记按 [lockedMode]
   /// （缺省为准备时指定的方式）落地；其他应用的导出不支持覆盖全部数据。
+  ///
+  /// 选择把上锁日记放入上锁日记本时，在数据库事务内部重查本机最新日记本
+  /// 列表并重建载荷：若预检后、确认前（例如局域网同步）把原目标上锁本改成了
+  /// 普通或隐藏本，会自动改用新的上锁本，绝不把上锁日记落进非上锁本。
   Future<BackupImportResult> apply({
     required AppDatabase database,
     required BackupImportMode mode,
@@ -378,15 +406,24 @@ class JournalImportSession {
     if (_applied) throw StateError('导入会话已执行过');
     if (_disposed) throw StateError('导入会话已释放');
     _applied = true;
-    final payload = payloadFor(
-      folderMode ?? this.folderMode,
-      lockedMode: lockedMode ?? this.lockedMode,
-    );
+    final effectiveFolder = folderMode ?? this.folderMode;
+    final effectiveLocked = lockedMode ?? this.lockedMode;
+    final payload = payloadFor(effectiveFolder, lockedMode: effectiveLocked);
+    final recheckLocked =
+        hasLockedDiaries &&
+        effectiveLocked == JournalImportLockedMode.lockedNotebook;
     return _application = DataArchiveService.runSerialized(
-      () => BackupMerge(
-        documents: _documents,
-        staging: _staging,
-      ).apply(database: database, payload: payload, mode: mode),
+      () => BackupMerge(documents: _documents, staging: _staging).apply(
+        database: database,
+        payload: payload,
+        mode: mode,
+        resolvePayloadInTransaction: recheckLocked
+            ? (db) async {
+                final freshNotebooks = await db.getNotebooks();
+                return _build(effectiveFolder, effectiveLocked, freshNotebooks);
+              }
+            : null,
+      ),
     );
   }
 

@@ -37,6 +37,7 @@ String describeLocalBackupFailureKind(
   LocalBackupFailure failure,
 ) => switch (failure) {
   LocalBackupFailure.invalidPath => l10n.localBackupErrorInvalidPath,
+  LocalBackupFailure.duplicateFolder => l10n.localBackupErrorDuplicateFolder,
   LocalBackupFailure.permissionDenied => l10n.localBackupErrorPermissionDenied,
   LocalBackupFailure.folderNotFound => l10n.localBackupErrorFolderNotFound,
   LocalBackupFailure.storageFull => l10n.localBackupErrorStorageFull,

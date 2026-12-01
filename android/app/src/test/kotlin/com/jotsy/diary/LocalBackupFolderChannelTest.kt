@@ -19,7 +19,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.AbstractExecutorService
@@ -185,5 +188,183 @@ class LocalBackupFolderChannelTest {
     assertEquals(false, map["accessible"])
     assertEquals(false, map["writable"])
     assertEquals("invalid_uri", map["errorCode"])
+  }
+
+  private class InMemorySafWriteOps(
+    var supportsRename: Boolean = true,
+    var failWriteOnTemp: Boolean = false,
+    var failSecondRename: Boolean = false,
+  ) : LocalBackupFolderChannel.Companion.SafWriteOps {
+    private var nextId = 1
+    // docUri -> (displayName, bytes)
+    val docs = linkedMapOf<Uri, Pair<String, ByteArray>>()
+    private var renameCount = 0
+
+    fun seed(name: String, content: String): Uri {
+      val uri = Uri.parse("content://test.saf/doc/${nextId++}")
+      docs[uri] = name to content.toByteArray()
+      return uri
+    }
+
+    fun contentByName(name: String): String? =
+      docs.values.firstOrNull { it.first == name }?.second?.toString(Charsets.UTF_8)
+
+    override fun findChildByName(treeUri: Uri, treeDocId: String, targetName: String): Uri? =
+      docs.entries.firstOrNull { it.value.first == targetName }?.key
+
+    override fun createDocument(parentDocUri: Uri, mimeType: String, displayName: String): Uri? {
+      var actualName = displayName
+      if (docs.values.any { it.first == actualName }) {
+        val dot = displayName.lastIndexOf('.')
+        val stem = if (dot > 0) displayName.substring(0, dot) else displayName
+        val ext = if (dot > 0) displayName.substring(dot) else ""
+        var suffix = 1
+        while (docs.values.any { it.first == "$stem ($suffix)$ext" }) suffix++
+        actualName = "$stem ($suffix)$ext"
+      }
+      val uri = Uri.parse("content://test.saf/doc/${nextId++}")
+      docs[uri] = actualName to ByteArray(0)
+      return uri
+    }
+
+    override fun openOutputStream(docUri: Uri): OutputStream {
+      val entry = docs[docUri] ?: throw IOException("missing doc $docUri")
+      if (failWriteOnTemp && entry.first.startsWith(".jotsy_tmp_")) {
+        return object : OutputStream() {
+          override fun write(b: Int) {
+            throw IOException("Simulated disk disconnect mid-write")
+          }
+        }
+      }
+      val buffer = ByteArrayOutputStream()
+      return object : OutputStream() {
+        override fun write(b: Int) = buffer.write(b)
+        override fun write(b: ByteArray, off: Int, len: Int) = buffer.write(b, off, len)
+        override fun close() {
+          val current = docs[docUri] ?: return
+          docs[docUri] = current.first to buffer.toByteArray()
+        }
+      }
+    }
+
+    override fun renameDocument(docUri: Uri, newDisplayName: String): Uri? {
+      if (!supportsRename) return null
+      renameCount++
+      if (failSecondRename && renameCount == 2) return null
+      val existing = docs.remove(docUri) ?: return null
+      val newUri = Uri.parse("content://test.saf/doc/${nextId++}")
+      docs[newUri] = newDisplayName to existing.second
+      return newUri
+    }
+
+    override fun deleteDocument(docUri: Uri) {
+      docs.remove(docUri)
+    }
+  }
+
+  private fun createTempSourceFile(content: String): File {
+    val file = File.createTempFile("jotsy_saf_src_", ".zip")
+    file.writeText(content)
+    file.deleteOnExit()
+    return file
+  }
+
+  @Test
+  fun `writeFileSafely preserves existing backup when mid-write fails`() {
+    val ops = InMemorySafWriteOps(failWriteOnTemp = true)
+    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
+    val src = createTempSourceFile("NEW_BACKUP_PAYLOAD")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    var failed = false
+    try {
+      LocalBackupFolderChannel.writeFileSafely(
+        treeUri = tree,
+        treeDocId = "primary:Backups",
+        parentDocUri = tree,
+        sourceFile = src,
+        safeName = "jotsy_backup_20260701_090000.zip",
+        effectiveMime = "application/zip",
+        ops = ops,
+      )
+    } catch (_: IOException) {
+      failed = true
+    }
+
+    assertTrue(failed)
+    assertEquals("OLD_GOOD_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
+    assertEquals(1, ops.docs.size)
+  }
+
+  @Test
+  fun `writeFileSafely atomically replaces existing backup after full write succeeds`() {
+    val ops = InMemorySafWriteOps(supportsRename = true)
+    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
+    val src = createTempSourceFile("NEW_VERIFIED_BACKUP")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    val (_, written) = LocalBackupFolderChannel.writeFileSafely(
+      treeUri = tree,
+      treeDocId = "primary:Backups",
+      parentDocUri = tree,
+      sourceFile = src,
+      safeName = "jotsy_backup_20260701_090000.zip",
+      effectiveMime = "application/zip",
+      ops = ops,
+    )
+
+    assertEquals(src.length(), written)
+    assertEquals("NEW_VERIFIED_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
+    assertEquals(1, ops.docs.size)
+  }
+
+  @Test
+  fun `writeFileSafely restores old backup when second rename fails`() {
+    val ops = InMemorySafWriteOps(supportsRename = true, failSecondRename = true)
+    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
+    val src = createTempSourceFile("NEW_BACKUP_PAYLOAD")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    var failed = false
+    try {
+      LocalBackupFolderChannel.writeFileSafely(
+        treeUri = tree,
+        treeDocId = "primary:Backups",
+        parentDocUri = tree,
+        sourceFile = src,
+        safeName = "jotsy_backup_20260701_090000.zip",
+        effectiveMime = "application/zip",
+        ops = ops,
+      )
+    } catch (_: IOException) {
+      failed = true
+    }
+
+    assertTrue(failed)
+    assertEquals("OLD_GOOD_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
+    assertEquals(1, ops.docs.size)
+  }
+
+  @Test
+  fun `writeFileSafely keeps existing ZIP intact when provider does not support rename`() {
+    val ops = InMemorySafWriteOps(supportsRename = false)
+    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
+    val src = createTempSourceFile("NEW_SECOND_BACKUP")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    val (writtenUri, written) = LocalBackupFolderChannel.writeFileSafely(
+      treeUri = tree,
+      treeDocId = "primary:Backups",
+      parentDocUri = tree,
+      sourceFile = src,
+      safeName = "jotsy_backup_20260701_090000.zip",
+      effectiveMime = "application/zip",
+      ops = ops,
+    )
+
+    assertEquals(src.length(), written)
+    assertEquals("OLD_GOOD_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
+    assertEquals("NEW_SECOND_BACKUP", ops.docs[writtenUri]?.second?.toString(Charsets.UTF_8))
+    assertEquals(2, ops.docs.size)
   }
 }

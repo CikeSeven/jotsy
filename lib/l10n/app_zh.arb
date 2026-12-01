@@ -25552,6 +25552,10 @@
   "@localBackupErrorInvalidPath": {
     "description": "Error message when selected local backup folder path is unsafe"
   },
+  "localBackupErrorDuplicateFolder": "该文件夹已被其他本地备份位置占用，请直接管理已有配置或选择其他目录",
+  "@localBackupErrorDuplicateFolder": {
+    "description": "Error message when changing a local backup target to a folder already used by another target"
+  },
   "localBackupErrorPermissionDenied": "无权写入该文件夹或授权已失效，请重新选择目录",
   "@localBackupErrorPermissionDenied": {
     "description": "Error message when folder permission is denied or SAF permission revoked"

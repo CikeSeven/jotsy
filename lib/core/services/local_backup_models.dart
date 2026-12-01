@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
 
 import 'cloud_backup_incremental_prune.dart';
 import 'cloud_backup_models.dart';
@@ -273,6 +274,7 @@ class LocalBackupTarget {
     required this.storageKind,
     required this.location,
     required this.displayPath,
+    this.canonicalPath,
     this.createdAt,
     this.options = const LocalBackupOptions(),
     this.destinationVersion = 0,
@@ -283,6 +285,7 @@ class LocalBackupTarget {
     required LocalBackupStorageKind storageKind,
     required String location,
     required String displayPath,
+    String? canonicalPath,
     LocalBackupOptions options = const LocalBackupOptions(),
     DateTime? now,
   }) {
@@ -297,6 +300,7 @@ class LocalBackupTarget {
       storageKind: storageKind,
       location: location,
       displayPath: displayPath,
+      canonicalPath: canonicalPath,
       createdAt: now ?? DateTime.now(),
       options: options,
     );
@@ -309,6 +313,7 @@ class LocalBackupTarget {
     final kind = LocalBackupStorageKind.fromId(raw['storageKind']);
     final location = raw['location'];
     final displayPath = raw['displayPath'];
+    final canonicalPathRaw = raw['canonicalPath'];
     if (id is! String ||
         id.isEmpty ||
         kind == null ||
@@ -323,12 +328,17 @@ class LocalBackupTarget {
     final resolvedName = name is String && name.trim().isNotEmpty
         ? name.trim()
         : resolvedDisplay;
+    final canonicalPath =
+        canonicalPathRaw is String && canonicalPathRaw.trim().isNotEmpty
+        ? p.normalize(canonicalPathRaw.trim())
+        : null;
     return LocalBackupTarget(
       id: id,
       name: resolvedName,
       storageKind: kind,
       location: location,
       displayPath: resolvedDisplay,
+      canonicalPath: canonicalPath,
       createdAt: raw['createdAt'] is String
           ? DateTime.tryParse(raw['createdAt'] as String)
           : null,
@@ -345,14 +355,24 @@ class LocalBackupTarget {
 
   /// 展示给用户的可读路径。
   final String displayPath;
+
+  /// 解析符号链接后的规范物理路径（桌面路径与 Apple 安全作用域书签均用于去重与
+  /// 识别同目录重新授权；Android SAF 目录树为 null）。
+  final String? canonicalPath;
   final DateTime? createdAt;
   final LocalBackupOptions options;
 
   /// 当前进程内的目的地版本（不落盘）：仅更换目录或移除位置时递增。
   final int destinationVersion;
 
-  bool sameDestinationAs(LocalBackupTarget other) =>
-      storageKind == other.storageKind && location == other.location;
+  bool sameDestinationAs(LocalBackupTarget other) => sameLocalBackupDestination(
+    storageKindA: storageKind,
+    locationA: location,
+    canonicalPathA: canonicalPath,
+    storageKindB: other.storageKind,
+    locationB: other.location,
+    canonicalPathB: other.canonicalPath,
+  );
 
   /// 适配增量备份编排引擎所需的 [CloudBackupTarget] 视图（仅传 id 与 options）。
   CloudBackupTarget asIncrementalTarget() => CloudBackupTarget(
@@ -368,6 +388,8 @@ class LocalBackupTarget {
     LocalBackupStorageKind? storageKind,
     String? location,
     String? displayPath,
+    String? canonicalPath,
+    bool clearCanonicalPath = false,
     LocalBackupOptions? options,
     int? destinationVersion,
   }) => LocalBackupTarget(
@@ -376,6 +398,9 @@ class LocalBackupTarget {
     storageKind: storageKind ?? this.storageKind,
     location: location ?? this.location,
     displayPath: displayPath ?? this.displayPath,
+    canonicalPath: clearCanonicalPath
+        ? null
+        : (canonicalPath ?? this.canonicalPath),
     createdAt: createdAt,
     options: options ?? this.options,
     destinationVersion: destinationVersion ?? this.destinationVersion,
@@ -389,6 +414,8 @@ class LocalBackupTarget {
       'storageKind': storageKind.id,
       'location': location,
       'displayPath': displayPath,
+      if (canonicalPath != null && canonicalPath!.isNotEmpty)
+        'canonicalPath': canonicalPath,
       if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
       if (encodedOptions.isNotEmpty) 'options': encodedOptions,
     };
@@ -412,6 +439,36 @@ class LocalBackupTarget {
   }
 }
 
+/// 判断两个本地备份位置是否指向同一底层目录。
+///
+/// - 相同存储类型且 `location` 一致直接视为相同；
+/// - 若两方均有规范物理路径（含 `directoryPath` 自动回退到规范化 `location`，
+///   以及 Apple 安全作用域书签附带的 `canonicalPath`），经 `p.equals` 比较一致
+///   即视为同一目录，避免两次选中同一目录生成不同书签或符号链接造成重复配置。
+bool sameLocalBackupDestination({
+  required LocalBackupStorageKind storageKindA,
+  required String locationA,
+  String? canonicalPathA,
+  required LocalBackupStorageKind storageKindB,
+  required String locationB,
+  String? canonicalPathB,
+}) {
+  if (storageKindA == storageKindB && locationA == locationB) return true;
+  final pathA =
+      canonicalPathA ??
+      (storageKindA == LocalBackupStorageKind.directoryPath ? locationA : null);
+  final pathB =
+      canonicalPathB ??
+      (storageKindB == LocalBackupStorageKind.directoryPath ? locationB : null);
+  if (pathA != null &&
+      pathA.trim().isNotEmpty &&
+      pathB != null &&
+      pathB.trim().isNotEmpty) {
+    return p.equals(p.normalize(pathA.trim()), p.normalize(pathB.trim()));
+  }
+  return false;
+}
+
 /// 用户经系统目录选择器选中的本地文件夹信息。
 @immutable
 class PickedLocalBackupFolder {
@@ -420,18 +477,23 @@ class PickedLocalBackupFolder {
     required this.location,
     required this.displayPath,
     required this.name,
+    this.canonicalPath,
   });
 
   final LocalBackupStorageKind storageKind;
   final String location;
   final String displayPath;
   final String name;
+  final String? canonicalPath;
 }
 
 /// 本地备份失败分类（界面据此展示可操作的中文/多语言说明）。
 enum LocalBackupFailure {
   /// 路径不合法（为空、相对路径、磁盘根目录、位于应用数据目录或程序目录内）。
   invalidPath,
+
+  /// 该文件夹已被其他备份配置占用（防止两套不同保留策略相互冲突）。
+  duplicateFolder,
 
   /// 权限不足或 SAF 持久化授权已失效。
   permissionDenied,
@@ -504,6 +566,8 @@ class LocalBackupFolderHealth {
     this.failure,
     this.availableBytes,
     this.displayPath,
+    this.canonicalPath,
+    this.refreshedLocation,
   });
 
   final bool accessible;
@@ -511,6 +575,12 @@ class LocalBackupFolderHealth {
   final LocalBackupFailure? failure;
   final int? availableBytes;
   final String? displayPath;
+
+  /// 解析符号链接后的真实路径（如 macOS/iOS 书签解析出的路径或桌面真实路径）。
+  final String? canonicalPath;
+
+  /// 原生安全作用域书签过期后自动生成的新书签（非空时由服务原地写回持久化）。
+  final String? refreshedLocation;
 
   bool get isHealthy => accessible && writable && failure == null;
 }

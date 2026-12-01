@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'app_background_storage_service.dart';
 import 'backup_archive_io.dart';
 import 'backup_constants.dart';
 import 'backup_payload.dart';
@@ -184,17 +185,46 @@ class LocalBackupVerifier {
     }
 
     onPhase?.call(LocalBackupPhase.reading);
-    final index = await io.readIndex(
-      snapshot.index,
-      password: normalizedPassword,
-    );
-    final payloadJson = await io.readSnapshotPayload(
-      snapEntry,
-      password: normalizedPassword,
-    );
+    final IncrementalIndex index;
+    final String payloadJson;
+    try {
+      // 完整性校验必须绕过本机索引缓存，直接读取并验证目录中的真实 .idx 文件。
+      index = await io.readIndex(
+        snapshot.index,
+        password: normalizedPassword,
+        bypassCache: true,
+      );
+      payloadJson = await io.readSnapshotPayload(
+        snapEntry,
+        password: normalizedPassword,
+      );
+    } on FormatException catch (error) {
+      return LocalBackupVerificationResult(
+        passed: false,
+        isIncremental: true,
+        fileName: snapshot.index.fileName,
+        createdAt: snapshot.time,
+        encrypted: normalizedPassword != null,
+        totalBytes: (snapshot.index.size ?? 0) + (snapEntry.size ?? 0),
+        errorMessage: error.message,
+      );
+    }
     onPhase?.call(LocalBackupPhase.verifying);
 
-    final decodedJson = jsonDecode(payloadJson);
+    final Object? decodedJson;
+    try {
+      decodedJson = jsonDecode(payloadJson);
+    } on FormatException catch (error) {
+      return LocalBackupVerificationResult(
+        passed: false,
+        isIncremental: true,
+        fileName: snapshot.index.fileName,
+        createdAt: snapshot.time,
+        encrypted: index.encrypted,
+        totalBytes: (snapshot.index.size ?? 0) + (snapEntry.size ?? 0),
+        errorMessage: error.message,
+      );
+    }
     if (decodedJson is! Map<String, dynamic> ||
         incrementalPayloadSha256(decodedJson) != index.payloadSha256) {
       return LocalBackupVerificationResult(
@@ -207,7 +237,20 @@ class LocalBackupVerifier {
         errorMessage: 'snapshot payload hash mismatch',
       );
     }
-    final payload = BackupPayload.fromJson(decodedJson);
+    final BackupPayload payload;
+    try {
+      payload = BackupPayload.fromJson(decodedJson);
+    } on FormatException catch (error) {
+      return LocalBackupVerificationResult(
+        passed: false,
+        isIncremental: true,
+        fileName: snapshot.index.fileName,
+        createdAt: snapshot.time,
+        encrypted: index.encrypted,
+        totalBytes: (snapshot.index.size ?? 0) + (snapEntry.size ?? 0),
+        errorMessage: error.message,
+      );
+    }
 
     final files = await io.listFiles();
     final filesByName = <String, CloudBackupEntry>{
@@ -215,10 +258,13 @@ class LocalBackupVerifier {
     };
 
     final hashesByPack = <String, Set<String>>{};
+    final unmappedHashes = <String>{};
     for (final ref in index.media.values) {
       final packName = index.packs[ref.sha256];
       if (packName != null) {
         hashesByPack.putIfAbsent(packName, () => <String>{}).add(ref.sha256);
+      } else {
+        unmappedHashes.add(ref.sha256);
       }
     }
 
@@ -237,6 +283,7 @@ class LocalBackupVerifier {
 
     final corruptedHashes = <String>{};
     final missingHashes = <String>{
+      ...unmappedHashes,
       for (final packName in missingPacks) ...hashesByPack[packName]!,
     };
 
@@ -290,7 +337,14 @@ class LocalBackupVerifier {
         corruptedMediaKeys++;
       }
     }
-    final mediaCount = index.media.length;
+    // 核对载荷中实际引用的全部托管媒体（含设置背景图）是否都已登记在索引中；
+    // 备份前已从磁盘丢失的媒体不会进入 index.media，必须在此检出。
+    final referencedMedia = _collectPayloadMediaKeys(payload);
+    final unindexedMediaCount = referencedMedia
+        .where((key) => !index.media.containsKey(key))
+        .length;
+    missingMediaKeys += unindexedMediaCount;
+    final mediaCount = index.media.length + unindexedMediaCount;
     final verifiedMedia = mediaCount - missingMediaKeys - corruptedMediaKeys;
     final passed =
         missingPacks.isEmpty &&
@@ -465,8 +519,8 @@ class LocalBackupVerifier {
     }
   }
 
-  /// 收集完整备份载荷里引用的全部托管媒体键（日记正文/封面/metadata、日记本
-  /// 封面、留言图片、AI 消息图片、背景图）。
+  /// 收集备份载荷里引用的全部托管媒体键（日记正文/封面/metadata、日记本
+  /// 封面、留言图片、AI 消息图片，以及设置 `appSurfaceRaw` 引用的背景图）。
   static Set<String> _collectPayloadMediaKeys(BackupPayload payload) {
     final refs = DiaryMediaReferences(<String?>[
       for (final diary in payload.diaries) ...<String?>[
@@ -479,7 +533,51 @@ class LocalBackupVerifier {
       for (final comment in payload.diaryComments) comment.images,
       for (final message in payload.aiMessages) message.images,
     ]);
-    return refs.keys.toSet();
+    return <String>{
+      ...refs.keys,
+      ..._collectSettingsBackgroundKeys(payload.settings),
+    };
+  }
+
+  /// 从备份设置 `appSurfaceRaw` 提取被引用的背景图键（`app_backgrounds/<文件名>`），
+  /// 与 `AppSurfaceSettings.referencedImages` 及 `sync_canonical_settings.dart`
+  /// 覆盖同一范围（`global.image` 与 `areas.<区域>.background.image`）。
+  static Set<String> _collectSettingsBackgroundKeys(
+    Map<String, dynamic>? settings,
+  ) {
+    final raw =
+        settings?[backupSettingsKeyOf(
+          AppBackgroundStorageService.directoryName,
+        )];
+    if (raw is! String || raw.trim().isEmpty) return const <String>{};
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException {
+      return const <String>{};
+    }
+    if (decoded is! Map) return const <String>{};
+    final keys = <String>{};
+    void collectBackground(Object? background) {
+      if (background is! Map) return;
+      final image = background['image'];
+      if (image is! String) return;
+      final trimmed = image.trim();
+      if (AppBackgroundStorageService.isValidName(trimmed)) {
+        keys.add('${AppBackgroundStorageService.directoryName}/$trimmed');
+      }
+    }
+
+    collectBackground(decoded['global']);
+    final areas = decoded['areas'];
+    if (areas is Map) {
+      for (final area in areas.values) {
+        if (area is Map) {
+          collectBackground(area['background']);
+        }
+      }
+    }
+    return keys;
   }
 
   static String? _normalizePassword(String? raw) {

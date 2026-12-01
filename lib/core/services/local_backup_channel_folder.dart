@@ -2,27 +2,36 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'app_data_location.dart';
 import 'app_platform.dart';
 import 'cloud_backup_models.dart';
 import 'local_backup_folder_gateway.dart';
 import 'local_backup_models.dart';
 import 'local_backup_policy.dart';
 
-/// 移动端原生目录通道（Android SAF 持久化树 URI、iOS 安全作用域书签）。
+/// 原生持久化目录通道（Android SAF 树 URI、iOS / macOS 安全作用域书签）。
 ///
 /// 通道约定（`com.jotsy.diary/local_backup_folder`）：
 /// - 所有大文件读写只传本地临时文件路径，由原生层在后台线程流式复制，绝不经
 ///   MethodChannel 传递整包字节；
-/// - 原生错误码统一归类到 [LocalBackupFailure] / [CloudBackupFailure]。
+/// - 原生错误码统一归类到 [LocalBackupFailure] / [CloudBackupFailure]；
+/// - 当原生返回真实文件系统路径（如 macOS / iOS 书签解析的 `resolvedPath`）时，
+///   在选取与写入前同样执行 [validateResolvedLocalBackupPath] 路径安全校验。
 class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
-  ChannelLocalBackupFolderGateway({MethodChannel? channel})
-    : _channel = channel ?? defaultChannel;
+  ChannelLocalBackupFolderGateway({
+    MethodChannel? channel,
+    Directory? Function()? executableDirectory,
+  }) : _channel = channel ?? defaultChannel,
+       _executableDirectory =
+           executableDirectory ??
+           AppDataLocationStore.defaultExecutableDirectory;
 
   static const MethodChannel defaultChannel = MethodChannel(
     'com.jotsy.diary/local_backup_folder',
   );
 
   final MethodChannel _channel;
+  final Directory? Function() _executableDirectory;
 
   @override
   Future<PickedLocalBackupFolder?> pickFolder({String? dialogTitle}) async {
@@ -35,10 +44,11 @@ class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
       final location = raw['uri'] as String? ?? raw['location'] as String?;
       if (location == null || location.trim().isEmpty) return null;
       final displayPath = (raw['displayPath'] as String?)?.trim();
+      final resolvedPath = (raw['resolvedPath'] as String?)?.trim();
       final name = (raw['name'] as String?)?.trim();
       final kind =
           LocalBackupStorageKind.fromId(raw['storageKind']) ??
-          (AppPlatform.isIOS
+          ((AppPlatform.isIOS || AppPlatform.isMacOS)
               ? LocalBackupStorageKind.appleBookmark
               : LocalBackupStorageKind.androidSafTree);
       final resolvedDisplay = displayPath != null && displayPath.isNotEmpty
@@ -48,6 +58,9 @@ class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
         storageKind: kind,
         location: location,
         displayPath: resolvedDisplay,
+        canonicalPath: resolvedPath != null && resolvedPath.isNotEmpty
+            ? resolvedPath
+            : null,
         name: name != null && name.isNotEmpty
             ? name
             : defaultLocalBackupFolderName(resolvedDisplay, resolvedDisplay),
@@ -87,6 +100,33 @@ class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
           ? (raw['availableBytes'] as num).toInt()
           : null;
       final displayPath = (raw['displayPath'] as String?)?.trim();
+      final resolvedPath = (raw['resolvedPath'] as String?)?.trim();
+      final refreshedUri = (raw['refreshedUri'] as String?)?.trim();
+      final effectiveDisplay = displayPath != null && displayPath.isNotEmpty
+          ? displayPath
+          : target.displayPath;
+      final effectiveCanonical = resolvedPath != null && resolvedPath.isNotEmpty
+          ? resolvedPath
+          : target.canonicalPath;
+
+      if (accessible && resolvedPath != null && resolvedPath.isNotEmpty) {
+        final root = await dataRoot();
+        final invalid = validateResolvedLocalBackupPath(
+          resolvedPath,
+          dataRootPath: root.path,
+          executableDirectory: _executableDirectory(),
+        );
+        if (invalid != null) {
+          return LocalBackupFolderHealth(
+            accessible: false,
+            writable: false,
+            failure: invalid,
+            displayPath: effectiveDisplay,
+            canonicalPath: effectiveCanonical,
+          );
+        }
+      }
+
       final failure = errorCode != null
           ? mapLocalChannelErrorCode(errorCode)
           : (!accessible
@@ -97,9 +137,11 @@ class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
         writable: writable,
         failure: failure,
         availableBytes: available,
-        displayPath: displayPath != null && displayPath.isNotEmpty
-            ? displayPath
-            : target.displayPath,
+        displayPath: effectiveDisplay,
+        canonicalPath: effectiveCanonical,
+        refreshedLocation: refreshedUri != null && refreshedUri.isNotEmpty
+            ? refreshedUri
+            : null,
       );
     } on MissingPluginException {
       return LocalBackupFolderHealth(
@@ -192,6 +234,8 @@ class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
   }) => ChannelLocalBackupRemote(
     channel: _channel,
     treeUri: target.location,
+    dataRoot: dataRoot,
+    executableDirectory: _executableDirectory,
     minFreeSpaceBytes: target.options.minFreeSpaceBytes,
   );
 }
@@ -201,12 +245,38 @@ class ChannelLocalBackupRemote implements CloudBackupRemote {
   ChannelLocalBackupRemote({
     required this.channel,
     required this.treeUri,
+    this.dataRoot,
+    Directory? Function()? executableDirectory,
     this.minFreeSpaceBytes = LocalBackupOptions.defaultMinFreeSpaceBytes,
-  });
+  }) : _executableDirectory =
+           executableDirectory ??
+           AppDataLocationStore.defaultExecutableDirectory;
 
   final MethodChannel channel;
   final String treeUri;
+  final Future<Directory> Function()? dataRoot;
+  final Directory? Function() _executableDirectory;
   final int minFreeSpaceBytes;
+
+  Future<void> _ensureSafeResolvedPath(Map<String, dynamic> health) async {
+    final resolvedPath = (health['resolvedPath'] as String?)?.trim();
+    final rootProvider = dataRoot;
+    if (resolvedPath == null || resolvedPath.isEmpty || rootProvider == null) {
+      return;
+    }
+    final root = await rootProvider();
+    final invalid = validateResolvedLocalBackupPath(
+      resolvedPath,
+      dataRootPath: root.path,
+      executableDirectory: _executableDirectory(),
+    );
+    if (invalid != null) {
+      throw const CloudBackupException(
+        CloudBackupFailure.config,
+        'invalid local backup directory',
+      );
+    }
+  }
 
   @override
   Future<void> prepare() async {
@@ -231,6 +301,7 @@ class ChannelLocalBackupRemote implements CloudBackupRemote {
                   : CloudBackupFailure.unauthorized);
         throw CloudBackupException(failure, errorCode ?? treeUri);
       }
+      await _ensureSafeResolvedPath(raw);
     } on MissingPluginException catch (error) {
       throw CloudBackupException(
         CloudBackupFailure.platformUnavailable,
@@ -316,6 +387,7 @@ class ChannelLocalBackupRemote implements CloudBackupRemote {
             treeUri,
           );
         }
+        await _ensureSafeResolvedPath(health);
         if (health['writable'] != true) {
           throw CloudBackupException(CloudBackupFailure.unauthorized, treeUri);
         }
@@ -435,7 +507,8 @@ class ChannelLocalBackupRemote implements CloudBackupRemote {
 
   static CloudBackupFailure _toCloudFailure(LocalBackupFailure failure) =>
       switch (failure) {
-        LocalBackupFailure.invalidPath => CloudBackupFailure.config,
+        LocalBackupFailure.invalidPath ||
+        LocalBackupFailure.duplicateFolder => CloudBackupFailure.config,
         LocalBackupFailure.permissionDenied => CloudBackupFailure.unauthorized,
         LocalBackupFailure.folderNotFound ||
         LocalBackupFailure.fileNotFound => CloudBackupFailure.notFound,

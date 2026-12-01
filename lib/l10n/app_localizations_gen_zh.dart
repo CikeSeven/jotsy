@@ -20557,6 +20557,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localBackupErrorInvalidPath => '备份目录不合法（不能选择磁盘根目录、应用数据目录或安装目录）';
 
   @override
+  String get localBackupErrorDuplicateFolder =>
+      '该文件夹已被其他本地备份位置占用，请直接管理已有配置或选择其他目录';
+
+  @override
   String get localBackupErrorPermissionDenied => '无权写入该文件夹或授权已失效，请重新选择目录';
 
   @override

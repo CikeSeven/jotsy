@@ -25552,6 +25552,10 @@
   "@localBackupErrorInvalidPath": {
     "description": "Error message when selected local backup folder path is unsafe"
   },
+  "localBackupErrorDuplicateFolder": "This folder is already configured as another local backup location",
+  "@localBackupErrorDuplicateFolder": {
+    "description": "Error message when changing a local backup target to a folder already used by another target"
+  },
   "localBackupErrorPermissionDenied": "Folder permission denied or revoked. Please re-select the folder.",
   "@localBackupErrorPermissionDenied": {
     "description": "Error message when folder permission is denied or SAF permission revoked"

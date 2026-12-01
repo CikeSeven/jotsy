@@ -46,8 +46,10 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
   late LocalBackupTarget _target = widget.target;
   LocalBackupFolderHealth? _health;
   LocalBackupListing? _listing;
+  LocalBackupTarget? _listingTarget;
   bool _listLoading = false;
   String? _listError;
+  int _loadGeneration = 0;
   bool _busy = false;
   String _busyText = '';
 
@@ -83,8 +85,9 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
   }
 
   Future<void> _loadStatusAndList({bool showBusy = false}) async {
+    final generation = ++_loadGeneration;
     final service = await ref.read(localBackupServiceProvider.future);
-    if (!mounted) return;
+    if (!mounted || generation != _loadGeneration) return;
     final current = service.targets.targetById(_target.id) ?? _target;
     if (showBusy) {
       setBusy(true, context.l10n.localBackupBusyRefresh);
@@ -96,7 +99,7 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
     }
     try {
       final health = await service.checkHealth(current);
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       final refreshedTarget = service.targets.targetById(current.id) ?? current;
       setState(() {
         _target = refreshedTarget;
@@ -105,6 +108,7 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
       if (!health.accessible) {
         setState(() {
           _listing = null;
+          _listingTarget = null;
           _listError = describeLocalBackupFailureKind(
             context.l10n,
             health.failure ?? LocalBackupFailure.folderNotFound,
@@ -113,20 +117,23 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
         return;
       }
       final listing = await service.listBackups(refreshedTarget);
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           _listing = listing;
+          _listingTarget = refreshedTarget;
           _listError = null;
         });
       }
     } catch (error) {
-      if (mounted) {
-        setState(
-          () => _listError = describeLocalBackupError(context.l10n, error),
-        );
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _listing = null;
+          _listingTarget = null;
+          _listError = describeLocalBackupError(context.l10n, error);
+        });
       }
     } finally {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         if (showBusy) {
           setBusy(false);
         } else {
@@ -154,7 +161,17 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
   Future<void> _changeFolder() async {
     final updated = await _controller.changeFolder(_target);
     if (updated != null && mounted) {
-      setState(() => _target = updated);
+      // 切换目录后立即清空上一目录的备份列表与健康态并递增请求代次，
+      // 防止新列表返回前或读取失败时残留旧条目并误删新目录中的同名文件。
+      _loadGeneration++;
+      setState(() {
+        _target = updated;
+        _health = null;
+        _listing = null;
+        _listingTarget = null;
+        _listError = null;
+        _listLoading = true;
+      });
       await _loadStatusAndList();
     }
   }
@@ -288,7 +305,15 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
     final l10n = context.l10n;
     final isIncrementalPrimary =
         current.options.mode == LocalBackupMode.incremental;
-    final writable = _health?.isHealthy ?? true;
+    // 只有当前列表归属于同一底层目录时才展示与允许操作，避免切换目录尚未
+    // 重新加载完成时残留旧目录条目。
+    final matchesDestination =
+        _listingTarget != null && _listingTarget!.sameDestinationAs(current);
+    final effectiveListing = matchesDestination ? _listing : null;
+    final effectiveHealth = _target.sameDestinationAs(current) ? _health : null;
+    final effectiveLoading =
+        _listLoading || (effectiveListing == null && _listError == null);
+    final writable = !effectiveLoading && (effectiveHealth?.isHealthy ?? false);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final side = FormWidth.gutter(constraints.maxWidth);
@@ -302,8 +327,8 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
           children: <Widget>[
             LocalBackupFolderCard(
               target: current,
-              health: _health,
-              listing: _listing,
+              health: effectiveHealth,
+              listing: effectiveListing,
               onChangeFolder: _changeFolder,
               onOpenFolder: () => _controller.openInFileManager(current),
             ),
@@ -358,8 +383,9 @@ class _LocalBackupTargetPageState extends ConsumerState<LocalBackupTargetPage>
             ],
             const SizedBox(height: AppSpacing.xl),
             LocalBackupListSection(
-              listing: _listing,
-              loading: _listLoading,
+              listing: effectiveListing,
+              loading: effectiveLoading,
+              enabled: !effectiveLoading && !_busy,
               error: _listError,
               onRestoreZip: (entry) => _controller.restoreZip(current, entry),
               onVerifyZip: (entry) => _controller.verifyZip(current, entry),

@@ -44,6 +44,30 @@ class LocalBackupSettingsService {
     return null;
   }
 
+  /// 查找已配置在同一物理目录的目标（用于新增与更换目录去重，防止两套配置
+  /// 对同一文件夹执行互相冲突的保留与清理策略）。
+  LocalBackupTarget? findTargetAtLocation({
+    required LocalBackupStorageKind storageKind,
+    required String location,
+    String? canonicalPath,
+    String? excludingId,
+  }) {
+    for (final target in _targets) {
+      if (excludingId != null && target.id == excludingId) continue;
+      if (sameLocalBackupDestination(
+        storageKindA: target.storageKind,
+        locationA: target.location,
+        canonicalPathA: target.canonicalPath,
+        storageKindB: storageKind,
+        locationB: location,
+        canonicalPathB: canonicalPath,
+      )) {
+        return target;
+      }
+    }
+    return null;
+  }
+
   /// 同一个底层位置（路径 / SAF URI / 书签）被多少个已保存目标引用，供移除
   /// 目标时决定是否释放 Android SAF 持久化权限。
   int countTargetsAtLocation(
@@ -143,17 +167,48 @@ class LocalBackupSettingsService {
   }
 
   /// 刷新展示路径（例如系统更新了卷标或显示名），不视作更换目的地。
-  Future<void> updateDisplayPath(String id, String displayPath) {
-    final trimmed = displayPath.trim();
-    if (trimmed.isEmpty) return Future<void>.value();
+  Future<void> updateDisplayPath(String id, String displayPath) =>
+      updateFolderMetadata(id, displayPath: displayPath);
+
+  /// 原地刷新同一目录的元数据（如安全作用域书签过期重签、卷标/展示路径变化、
+  /// 解析出的规范物理路径），不视作更换目的地、不重置增量链与自动备份开关。
+  Future<void> updateFolderMetadata(
+    String id, {
+    String? location,
+    String? displayPath,
+    String? canonicalPath,
+  }) {
+    final trimmedLoc = location?.trim();
+    final trimmedDisplay = displayPath?.trim();
+    final trimmedCanonical = canonicalPath?.trim();
     return _serialized(() async {
       var changed = false;
       final next = <LocalBackupTarget>[
         for (final target in _targets)
-          if (target.id == id && target.displayPath != trimmed) ...[
+          if (target.id == id) ...[
             () {
+              final nextLoc = (trimmedLoc != null && trimmedLoc.isNotEmpty)
+                  ? trimmedLoc
+                  : target.location;
+              final nextDisplay =
+                  (trimmedDisplay != null && trimmedDisplay.isNotEmpty)
+                  ? trimmedDisplay
+                  : target.displayPath;
+              final nextCanonical =
+                  (trimmedCanonical != null && trimmedCanonical.isNotEmpty)
+                  ? trimmedCanonical
+                  : target.canonicalPath;
+              if (nextLoc == target.location &&
+                  nextDisplay == target.displayPath &&
+                  nextCanonical == target.canonicalPath) {
+                return target;
+              }
               changed = true;
-              return target.copyWith(displayPath: trimmed);
+              return target.copyWith(
+                location: nextLoc,
+                displayPath: nextDisplay,
+                canonicalPath: nextCanonical,
+              );
             }(),
           ] else
             target,

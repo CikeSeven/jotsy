@@ -70,11 +70,7 @@ class LocalBackupController {
         dialogTitle: l10n.localBackupPickFolderTitle,
       );
       if (picked == null || !context.mounted) return null;
-      final existed = service.targets.targets.any(
-        (item) =>
-            item.storageKind == picked.storageKind &&
-            item.location == picked.location,
-      );
+      final existed = service.findTargetAt(picked) != null;
       host.setBusy(true, l10n.localBackupBusySave);
       final target = await service.addFolderTarget(picked);
       if (context.mounted) {

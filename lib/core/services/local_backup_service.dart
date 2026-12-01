@@ -209,6 +209,7 @@ class LocalBackupService {
       storageKind: picked.storageKind,
       location: picked.location,
       displayPath: picked.displayPath,
+      canonicalPath: picked.canonicalPath,
     );
     final health = await _gateway.checkHealth(probeTarget, dataRoot: _dataRoot);
     if (!health.isHealthy) {
@@ -226,14 +227,54 @@ class LocalBackupService {
       );
     }
     final refreshedDisplay = health.displayPath ?? picked.displayPath;
+    final refreshedLocation = health.refreshedLocation ?? picked.location;
+    final canonicalPath = health.canonicalPath ?? picked.canonicalPath;
     return PickedLocalBackupFolder(
       storageKind: picked.storageKind,
-      location: picked.location,
+      location: refreshedLocation,
       displayPath: refreshedDisplay,
+      canonicalPath: canonicalPath,
       name: picked.name.isNotEmpty
           ? picked.name
           : defaultLocalBackupFolderName(refreshedDisplay, refreshedDisplay),
     );
+  }
+
+  /// 查找已指向同一物理目录的本地备份配置（兼容符号链接与旧配置未存
+  /// `canonicalPath` 的桌面路径）。
+  LocalBackupTarget? findTargetAt(
+    PickedLocalBackupFolder picked, {
+    String? excludingId,
+  }) {
+    final pickedCanonical =
+        picked.canonicalPath ??
+        (picked.storageKind == LocalBackupStorageKind.directoryPath
+            ? resolveCanonicalLocalPath(picked.location)
+            : null);
+    final direct = _targets.findTargetAtLocation(
+      storageKind: picked.storageKind,
+      location: picked.location,
+      canonicalPath: pickedCanonical,
+      excludingId: excludingId,
+    );
+    if (direct != null) return direct;
+    if (pickedCanonical == null) return null;
+    for (final existing in _targets.targets) {
+      if (excludingId != null && existing.id == excludingId) continue;
+      final existingCanonical =
+          existing.canonicalPath ??
+          (existing.storageKind == LocalBackupStorageKind.directoryPath
+              ? resolveCanonicalLocalPath(existing.location)
+              : null);
+      if (existingCanonical != null &&
+          p.equals(
+            p.normalize(existingCanonical),
+            p.normalize(pickedCanonical),
+          )) {
+        return existing;
+      }
+    }
+    return null;
   }
 
   /// 新增一个本地备份文件夹位置（同一目录已存在时直接返回已有位置，不重复创建）。
@@ -242,11 +283,18 @@ class LocalBackupService {
     String? customName,
     LocalBackupOptions options = const LocalBackupOptions(),
   }) async {
-    for (final existing in _targets.targets) {
-      if (existing.storageKind == picked.storageKind &&
-          existing.location == picked.location) {
-        return existing;
-      }
+    final existing = findTargetAt(picked);
+    if (existing != null) {
+      // 同一物理目录重新授权时同步最新书签与路径，保留原有配置与链。
+      await _targets.updateFolderMetadata(
+        existing.id,
+        location: existing.storageKind == picked.storageKind
+            ? picked.location
+            : null,
+        displayPath: picked.displayPath,
+        canonicalPath: picked.canonicalPath,
+      );
+      return _targets.targetById(existing.id) ?? existing;
     }
     final target = LocalBackupTarget.create(
       name: (customName != null && customName.trim().isNotEmpty)
@@ -255,6 +303,7 @@ class LocalBackupService {
       storageKind: picked.storageKind,
       location: picked.location,
       displayPath: picked.displayPath,
+      canonicalPath: picked.canonicalPath,
       options: options,
       now: _clock(),
     );
@@ -285,17 +334,43 @@ class LocalBackupService {
   Future<void> renameTarget(String targetId, String newName) =>
       _targets.renameTarget(targetId, newName);
 
-  /// 更换已有位置的文件夹（保留 id 与非链选项，重置增量链与自动备份开关）。
+  /// 更换已有位置的文件夹（保留 id 与非链选项；换到不同目录时重置增量链与自动
+  /// 备份开关，若新目录已被其他配置占用则拒绝切换以防策略冲突）。
   Future<LocalBackupTarget?> changeFolder(
     LocalBackupTarget target, {
     String? dialogTitle,
   }) async {
     final picked = await pickAndValidateFolder(dialogTitle: dialogTitle);
     if (picked == null) return null;
+    final conflict = findTargetAt(picked, excludingId: target.id);
+    if (conflict != null) {
+      if (_targets.countTargetsAtLocation(
+            picked.storageKind,
+            picked.location,
+          ) ==
+          0) {
+        await _gateway.releaseFolder(
+          LocalBackupTarget(
+            id: 'conflict_probe',
+            name: picked.name,
+            storageKind: picked.storageKind,
+            location: picked.location,
+            displayPath: picked.displayPath,
+            canonicalPath: picked.canonicalPath,
+          ),
+        );
+      }
+      throw LocalBackupException(
+        LocalBackupFailure.duplicateFolder,
+        conflict.name,
+      );
+    }
     final next = target.copyWith(
       storageKind: picked.storageKind,
       location: picked.location,
       displayPath: picked.displayPath,
+      canonicalPath: picked.canonicalPath,
+      clearCanonicalPath: picked.canonicalPath == null,
     );
     await saveTarget(next);
     return _targets.targetById(target.id);
@@ -317,16 +392,17 @@ class LocalBackupService {
     }
   });
 
-  /// 检查文件夹健康状态与剩余空间，并顺带刷新最新的展示路径。
+  /// 检查文件夹健康状态与剩余空间，并顺带刷新最新的展示路径、规范路径与书签。
   Future<LocalBackupFolderHealth> checkHealth(LocalBackupTarget target) async {
     final current = _targets.targetById(target.id) ?? target;
     final health = await _gateway.checkHealth(current, dataRoot: _dataRoot);
-    final refreshed = health.displayPath;
-    if (refreshed != null &&
-        refreshed.isNotEmpty &&
-        refreshed != current.displayPath &&
-        _targets.targetById(current.id) != null) {
-      await _targets.updateDisplayPath(current.id, refreshed);
+    if (_targets.targetById(current.id) != null) {
+      await _targets.updateFolderMetadata(
+        current.id,
+        location: health.refreshedLocation,
+        displayPath: health.displayPath,
+        canonicalPath: health.canonicalPath,
+      );
     }
     return health;
   }

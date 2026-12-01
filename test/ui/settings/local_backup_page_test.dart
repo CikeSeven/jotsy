@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -17,20 +18,29 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/settings/pages/local_backup_page.dart';
 import 'package:node_diary/ui/settings/pages/local_backup_target_page.dart';
 import 'package:node_diary/ui/settings/widgets/local_backup_dialogs.dart';
+import 'package:node_diary/ui/widgets/app_top_bar.dart';
+import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeLocalFolderGateway implements LocalBackupFolderGateway {
   _FakeLocalFolderGateway({
     this.healthByLocation = const <String, LocalBackupFolderHealth>{},
     this.filesByLocation = const <String, List<CloudBackupEntry>>{},
+    this.nextPickedFolder,
+    this.listCompleterByLocation =
+        const <String, Completer<List<CloudBackupEntry>>>{},
+    this.listErrorByLocation = const <String, Object>{},
   });
 
   final Map<String, LocalBackupFolderHealth> healthByLocation;
   final Map<String, List<CloudBackupEntry>> filesByLocation;
+  final PickedLocalBackupFolder? nextPickedFolder;
+  final Map<String, Completer<List<CloudBackupEntry>>> listCompleterByLocation;
+  final Map<String, Object> listErrorByLocation;
 
   @override
   Future<PickedLocalBackupFolder?> pickFolder({String? dialogTitle}) async =>
-      null;
+      nextPickedFolder;
 
   @override
   Future<LocalBackupFolderHealth> checkHealth(
@@ -63,22 +73,31 @@ class _FakeLocalFolderGateway implements LocalBackupFolderGateway {
     required Future<Directory> Function() dataRoot,
   }) => _FakeLocalRemote(
     filesByLocation[target.location] ?? const <CloudBackupEntry>[],
+    listCompleter: listCompleterByLocation[target.location],
+    listError: listErrorByLocation[target.location],
   );
 }
 
 class _FakeLocalRemote implements CloudBackupRemote {
-  _FakeLocalRemote(this.files);
+  _FakeLocalRemote(this.files, {this.listCompleter, this.listError});
 
   final List<CloudBackupEntry> files;
+  final Completer<List<CloudBackupEntry>>? listCompleter;
+  final Object? listError;
 
   @override
   Future<void> prepare() async {}
 
   @override
-  Future<List<CloudBackupEntry>> list() async => cloudZipBackupsOf(files);
+  Future<List<CloudBackupEntry>> list() async =>
+      cloudZipBackupsOf(await listFiles());
 
   @override
-  Future<List<CloudBackupEntry>> listFiles() async => files;
+  Future<List<CloudBackupEntry>> listFiles() async {
+    if (listCompleter != null) return listCompleter!.future;
+    if (listError != null) throw listError!;
+    return files;
+  }
 
   @override
   Future<CloudBackupEntry> upload({
@@ -101,6 +120,14 @@ class _FakeLocalRemote implements CloudBackupRemote {
   void close() {}
 }
 
+class _MemoryLocalState extends CloudBackupLocalState {
+  _MemoryLocalState()
+    : super(root: Directory.systemTemp, dataRoot: Directory.systemTemp);
+
+  @override
+  Future<void> removeTarget(String targetId) async {}
+}
+
 class _TestLocalBackupService extends LocalBackupService {
   _TestLocalBackupService({
     required super.database,
@@ -110,10 +137,7 @@ class _TestLocalBackupService extends LocalBackupService {
     required super.dataRoot,
   });
 
-  final CloudBackupLocalState _state = CloudBackupLocalState(
-    root: Directory.systemTemp,
-    dataRoot: Directory.systemTemp,
-  );
+  final CloudBackupLocalState _state = _MemoryLocalState();
   LocalBackupTargetStatusSnapshot snapshot =
       const LocalBackupTargetStatusSnapshot.empty();
 
@@ -138,6 +162,10 @@ void main() {
         const <String, LocalBackupFolderHealth>{},
     Map<String, List<CloudBackupEntry>> filesByLocation =
         const <String, List<CloudBackupEntry>>{},
+    PickedLocalBackupFolder? nextPickedFolder,
+    Map<String, Completer<List<CloudBackupEntry>>> listCompleterByLocation =
+        const <String, Completer<List<CloudBackupEntry>>>{},
+    Map<String, Object> listErrorByLocation = const <String, Object>{},
   }) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     targets = await LocalBackupSettingsService.create();
@@ -150,6 +178,9 @@ void main() {
       gateway: _FakeLocalFolderGateway(
         healthByLocation: healthByLocation,
         filesByLocation: filesByLocation,
+        nextPickedFolder: nextPickedFolder,
+        listCompleterByLocation: listCompleterByLocation,
+        listErrorByLocation: listErrorByLocation,
       ),
       dataRoot: () async => Directory.systemTemp,
     );
@@ -168,10 +199,17 @@ void main() {
         const <String, LocalBackupFolderHealth>{},
     Map<String, List<CloudBackupEntry>> filesByLocation =
         const <String, List<CloudBackupEntry>>{},
+    PickedLocalBackupFolder? nextPickedFolder,
+    Map<String, Completer<List<CloudBackupEntry>>> listCompleterByLocation =
+        const <String, Completer<List<CloudBackupEntry>>>{},
+    Map<String, Object> listErrorByLocation = const <String, Object>{},
   }) async {
     await createServices(
       healthByLocation: healthByLocation,
       filesByLocation: filesByLocation,
+      nextPickedFolder: nextPickedFolder,
+      listCompleterByLocation: listCompleterByLocation,
+      listErrorByLocation: listErrorByLocation,
     );
     for (final target in saved) {
       await targets.saveTarget(target);
@@ -399,6 +437,69 @@ void main() {
       await failedFuture;
 
       expect(CloudAutoBackupOutcome.uploaded.name, 'uploaded');
+    },
+  );
+
+  testWidgets(
+    'LocalBackupTargetPage clears previous folder entries immediately on folder switch and keeps them cleared on load error',
+    (tester) async {
+      final target = LocalBackupTarget.create(
+        name: '我的备份',
+        storageKind: LocalBackupStorageKind.directoryPath,
+        location: '/mnt/backups/folder_a',
+        displayPath: '/mnt/backups/folder_a',
+      );
+      final newDirCompleter = Completer<List<CloudBackupEntry>>();
+      await pumpPage(
+        tester,
+        LocalBackupTargetPage(target: target),
+        saved: <LocalBackupTarget>[target],
+        nextPickedFolder: const PickedLocalBackupFolder(
+          storageKind: LocalBackupStorageKind.directoryPath,
+          location: '/mnt/backups/folder_b',
+          displayPath: '/mnt/backups/folder_b',
+          name: 'folder_b',
+        ),
+        filesByLocation: <String, List<CloudBackupEntry>>{
+          '/mnt/backups/folder_a': <CloudBackupEntry>[
+            CloudBackupEntry(
+              fileName: 'jotsy_backup_20260701_090000.zip',
+              remoteId: 'zip_a',
+              size: 4096,
+              createdAt: DateTime(2026, 7, 1, 9, 0),
+            ),
+          ],
+        },
+        listCompleterByLocation: <String, Completer<List<CloudBackupEntry>>>{
+          '/mnt/backups/folder_b': newDirCompleter,
+        },
+      );
+
+      // 初始目录 A 的备份条目已渲染。
+      final oldZip = find.text('jotsy_backup_20260701_090000.zip');
+      await tester.scrollUntilVisible(oldZip, 200);
+      expect(oldZip, findsOneWidget);
+
+      // 从顶部更多菜单切换到目录 B（目录 B 列表请求挂起中）。
+      final topMenu = find.descendant(
+        of: find.byType(AppTopBar),
+        matching: find.byType(ExpressiveMenuButton),
+      );
+      await tester.tap(topMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('更换文件夹'));
+      await tester.pump();
+      await tester.pump();
+
+      // 目录 B 列表尚未返回时，目录 A 的旧备份行必须立即消失，绝不可操作。
+      expect(find.text('jotsy_backup_20260701_090000.zip'), findsNothing);
+
+      // 模拟目录 B 列表加载失败：旧条目仍保持清空并展示错误提示。
+      newDirCompleter.completeError(
+        const LocalBackupException(LocalBackupFailure.ioError),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('jotsy_backup_20260701_090000.zip'), findsNothing);
     },
   );
 }

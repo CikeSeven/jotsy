@@ -29,11 +29,13 @@ class LocalBackupListSection extends StatelessWidget {
     required this.onVerifyIncremental,
     required this.onExportIncrementalAsZip,
     required this.onDeleteIncremental,
+    this.enabled = true,
     this.error,
   });
 
   final LocalBackupListing? listing;
   final bool loading;
+  final bool enabled;
   final String? error;
   final ValueChanged<CloudBackupEntry> onRestoreZip;
   final ValueChanged<CloudBackupEntry> onVerifyZip;
@@ -230,11 +232,12 @@ class LocalBackupListSection extends StatelessWidget {
         children: <Widget>[
           IconButton(
             tooltip: l10n.localBackupRestoreAction,
-            onPressed: onRestore,
+            onPressed: enabled ? onRestore : null,
             icon: const FaIcon(FontAwesomeIcons.rotateLeft, size: 14),
           ),
           ExpressiveMenuButton(
             tooltip: l10n.localBackupMoreActions,
+            enabled: enabled,
             icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 15),
             items: menuItems,
           ),

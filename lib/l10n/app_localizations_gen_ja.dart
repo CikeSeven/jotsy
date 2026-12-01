@@ -20861,6 +20861,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '無効なフォルダです（ドライブルート、アプリデータ領域、インストール先は選択できません）';
 
   @override
+  String get localBackupErrorDuplicateFolder =>
+      'このフォルダは既に別のローカルバックアップ先として登録されています';
+
+  @override
   String get localBackupErrorPermissionDenied =>
       'フォルダへの権限がないか失効しています。フォルダを再選択してください';
 

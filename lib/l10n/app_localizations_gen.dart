@@ -36719,6 +36719,12 @@ abstract class AppLocalizations {
   /// **'Invalid backup folder (cannot be a drive root, app data folder, or install directory)'**
   String get localBackupErrorInvalidPath;
 
+  /// Error message when changing a local backup target to a folder already used by another target
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is already configured as another local backup location'**
+  String get localBackupErrorDuplicateFolder;
+
   /// Error message when folder permission is denied or SAF permission revoked
   ///
   /// In en, this message translates to:

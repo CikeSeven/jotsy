@@ -23365,6 +23365,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Invalid backup folder (cannot be a drive root, app data folder, or install directory)';
 
   @override
+  String get localBackupErrorDuplicateFolder =>
+      'This folder is already configured as another local backup location';
+
+  @override
   String get localBackupErrorPermissionDenied =>
       'Folder permission denied or revoked. Please re-select the folder.';
 

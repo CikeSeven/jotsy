@@ -22,9 +22,9 @@
 - 必须：自动备份按位置开启、默认关，须先手动成功备份一次；全程静默，新增超过 50 MB 留给手动。
 
 ## 本地备份
-- 必须：编排只经 `LocalBackupService`，目录访问只经 `LocalBackupFolderGateway`（桌面经 `DartLocalBackupFolderGateway` 原子 `.part` 重命名写入，Android 经 `LocalBackupFolderChannel` SAF 持久化树授权，iOS 经 `LocalBackupFolder` 安全作用域书签），读写一律流式，禁止整包读入内存或跨 MethodChannel 传大文件字节；格式与流程见 `docs/local_backup.md`。
-- 必须：位置、路径 / URI / 书签、策略与记住的加密密码只存单个 JSON 键 `app.local_backup.targets`，不随备份导出、不同步；本机状态只在 `<数据根>/local_backup_state/`，登记进 `managedDataDirectoryNames`，不进备份媒体目录。
-- 必须：桌面路径在选取与每次写入前经纯函数 `validateLocalBackupPath` 校验（禁止磁盘根目录、应用数据根目录及其子目录、应用安装目录）；写入前预检剩余空间安全余量（默认 100 MiB）。
-- 必须：增量模式复用 `CloudIncrementalBackup` / `CloudIncrementalRestore`（不设 50 MiB 流量上限）与同一套格式；完整 ZIP 保留清理只经纯函数 `planLocalFullZipPrune`，仅删除符合 `jotsy_backup_YYYYMMDD_HHMMSS.zip` 命名的文件，禁止删除目录中其他 `.zip` 文件。
-- 必须：从本地备份恢复前必须只读预检并经 `chooseBackupImportMode`（覆盖走 `showBackupOverwriteWarningDialog`）；完整 ZIP 完整性校验须经 `BackupArchiveIO.verifyZipEntries` 零落盘流式验证全部条目。
+- 必须：编排只经 `LocalBackupService`，目录访问只经 `LocalBackupFolderGateway`（Linux / Windows 经 `DartLocalBackupFolderGateway` 带背压定长块流式写入并原子 `.part` 重命名，Android 经 `LocalBackupFolderChannel` SAF 持久化树授权且写完前禁止删除同名旧备份，iOS / macOS 经 `LocalBackupFolder.swift` 安全作用域书签 + `NSFileCoordinator` 协调读写），读写一律有界流式，禁止整包读入内存或跨 MethodChannel 传大文件字节；格式与流程见 `docs/local_backup.md`。
+- 必须：位置、路径 / URI / 书签、策略与记住的加密密码只存单个 JSON 键 `app.local_backup.targets`，不随备份导出、不同步；本机状态只在 `<数据根>/local_backup_state/`，登记进 `managedDataDirectoryNames`，不进备份媒体目录；新增与更换目录均禁止两个配置指向同一物理目录。
+- 必须：真实文件系统路径在选取与每次写入前经 `validateResolvedLocalBackupPath` 解析符号链接后校验真实目标、真实数据根与真实安装目录（禁止磁盘根目录、应用数据根目录及其子目录、应用安装目录 / `.app` 包）；全平台写入前均预检剩余空间安全余量（默认 100 MiB，含 Windows 原生 `GetDiskFreeSpaceExW`）。
+- 必须：增量模式复用 `CloudIncrementalBackup` / `CloudIncrementalRestore`（不设 50 MiB 流量上限，自动跳过前须先核对目录中索引、快照与全部媒体包仍在）与同一套格式；完整 ZIP 保留清理只经纯函数 `planLocalFullZipPrune`，仅删除完整文件名严格匹配 `^jotsy_backup_YYYYMMDD_HHMMSS\.zip$` 的文件，禁止删除带前缀或其他命名的 `.zip` 文件。
+- 必须：从本地备份恢复前必须只读预检并经 `chooseBackupImportMode`（覆盖走 `showBackupOverwriteWarningDialog`）；完整 ZIP 完整性校验须经 `BackupArchiveIO.verifyZipEntries` 零落盘流式验证全部条目并核对日记媒体与设置背景图（`app_backgrounds/`）；增量完整性校验须绕过本机缓存读取真实 `.idx` 并核对载荷引用的全部托管媒体均已记入索引。
 - 必须：自动备份全程静默、按位置与模式（增量 / 完整 ZIP）经纯函数 `isLocalAutoBackupDue` 判定；桌面端迁移数据位置前经 `LocalBackupAutoScheduler.stopAllAndWaitForIdle()` 与 `LocalBackupService.waitForIdle()` 排空。

@@ -53,8 +53,34 @@ void main() {
       final dartFolder = await File(
         'lib/core/services/local_backup_dart_folder.dart',
       ).readAsString();
-      expect(dartFolder, contains('.openRead()'));
-      expect(dartFolder, contains('.openWrite()'));
+      expect(dartFolder, contains('readInto('));
+      expect(dartFolder, contains('writeFrom('));
+      expect(dartFolder, isNot(contains('.openWrite()')));
+
+      // iOS 与 macOS 原生通道均须使用安全作用域书签与 NSFileCoordinator 协调文件提供者读写。
+      for (final swiftPath in const <String>[
+        'ios/Runner/LocalBackupFolder.swift',
+        'macos/Runner/LocalBackupFolder.swift',
+      ]) {
+        final swift = await File(swiftPath).readAsString();
+        expect(swift, contains('NSFileCoordinator'), reason: swiftPath);
+        expect(
+          swift,
+          contains('startAccessingSecurityScopedResource'),
+          reason: swiftPath,
+        );
+      }
+      for (final entPath in const <String>[
+        'macos/Runner/DebugProfile.entitlements',
+        'macos/Runner/Release.entitlements',
+      ]) {
+        final ent = await File(entPath).readAsString();
+        expect(
+          ent,
+          contains('com.apple.security.files.bookmarks.app-scope'),
+          reason: entPath,
+        );
+      }
     },
   );
 

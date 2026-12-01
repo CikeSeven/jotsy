@@ -280,9 +280,29 @@ void main() {
           zip('jotsy_backup_20260602_100000.zip', DateTime(2026, 6, 2, 10)),
           zip('jotsy_backup_20260603_100000.zip', DateTime(2026, 6, 3, 10)),
           zip('jotsy_backup_20260604_100000.zip', DateTime(2026, 6, 4, 10)),
+          zip(
+            'project-jotsy_backup_20250101_000000.zip',
+            DateTime(2025, 1, 1, 0),
+          ),
+          zip('copy_jotsy_backup_20250102_000000.zip', DateTime(2025, 1, 2, 0)),
           zip('my_personal_photos.zip', DateTime(2020, 1, 1)),
           zip('archive.zip', DateTime(2019, 1, 1)),
         ];
+
+        expect(
+          isManagedLocalFullZipFileName('jotsy_backup_20260601_100000.zip'),
+          isTrue,
+        );
+        expect(
+          isManagedLocalFullZipFileName(
+            'project-jotsy_backup_20250101_000000.zip',
+          ),
+          isFalse,
+        );
+        expect(
+          isManagedLocalFullZipFileName('jotsy_backup_20251340_999999.zip'),
+          isFalse,
+        );
 
         final deletions = planLocalFullZipPrune(zips: entries, keep: 2);
         expect(deletions.map((e) => e.fileName).toList(), <String>[
@@ -368,5 +388,82 @@ void main() {
       ]);
       expect(total, 5000);
     });
+
+    test(
+      'validateResolvedLocalBackupPath rejects symlinks pointing into data root or app bundle',
+      () async {
+        final root = await Directory.systemTemp.createTemp('jotsy_symlink_');
+        addTearDown(() async {
+          if (await root.exists()) await root.delete(recursive: true);
+        });
+        final dataRoot = await Directory(
+          '${root.path}/app_data',
+        ).create(recursive: true);
+        final mediaDir = await Directory(
+          '${dataRoot.path}/diary_images',
+        ).create(recursive: true);
+        final appBundle = await Directory(
+          '${root.path}/Jotsy.app/Contents/MacOS',
+        ).create(recursive: true);
+        final bundleResources = await Directory(
+          '${root.path}/Jotsy.app/Contents/Resources',
+        ).create(recursive: true);
+        final externalDir = await Directory(
+          '${root.path}/external_backups',
+        ).create(recursive: true);
+
+        final linkToMedia = Link('${root.path}/alias_to_media');
+        final linkToDataRoot = Link('${root.path}/alias_to_data');
+        final linkToBundle = Link('${root.path}/alias_to_bundle');
+        final linkToExternal = Link('${root.path}/alias_to_external');
+        final brokenLink = Link('${root.path}/broken_alias');
+        await linkToMedia.create(mediaDir.path);
+        await linkToDataRoot.create(dataRoot.path);
+        await linkToBundle.create(bundleResources.path);
+        await linkToExternal.create(externalDir.path);
+        await brokenLink.create('${root.path}/does_not_exist');
+
+        expect(
+          validateResolvedLocalBackupPath(
+            linkToMedia.path,
+            dataRootPath: dataRoot.path,
+            executableDirectory: appBundle,
+          ),
+          LocalBackupFailure.invalidPath,
+        );
+        expect(
+          validateResolvedLocalBackupPath(
+            linkToDataRoot.path,
+            dataRootPath: dataRoot.path,
+            executableDirectory: appBundle,
+          ),
+          LocalBackupFailure.invalidPath,
+        );
+        expect(
+          validateResolvedLocalBackupPath(
+            linkToBundle.path,
+            dataRootPath: dataRoot.path,
+            executableDirectory: appBundle,
+          ),
+          LocalBackupFailure.invalidPath,
+        );
+        expect(
+          validateResolvedLocalBackupPath(
+            brokenLink.path,
+            dataRootPath: dataRoot.path,
+            executableDirectory: appBundle,
+          ),
+          LocalBackupFailure.invalidPath,
+        );
+        expect(
+          validateResolvedLocalBackupPath(
+            linkToExternal.path,
+            dataRootPath: dataRoot.path,
+            executableDirectory: appBundle,
+          ),
+          isNull,
+        );
+      },
+    );
   });
 }

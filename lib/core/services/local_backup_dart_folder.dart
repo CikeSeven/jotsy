@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
@@ -8,8 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_data_location.dart';
 import 'cloud_backup_models.dart';
 import 'local_backup_folder_gateway.dart';
+import 'local_backup_free_space.dart';
 import 'local_backup_models.dart';
 import 'local_backup_policy.dart';
+
+export 'local_backup_free_space.dart' show defaultDesktopFreeSpaceBytes;
 
 /// 查询某目录所在磁盘可用剩余空间（字节）；无法查询时返回 null。
 typedef LocalFreeSpaceProvider = Future<int?> Function(String directoryPath);
@@ -53,10 +57,12 @@ class DartLocalBackupFolderGateway implements LocalBackupFolderGateway {
     final picked = await _directoryPicker(dialogTitle: dialogTitle);
     if (picked == null || picked.trim().isEmpty) return null;
     final normalized = p.normalize(picked.trim());
+    final canonical = resolveCanonicalLocalPath(normalized);
     return PickedLocalBackupFolder(
       storageKind: LocalBackupStorageKind.directoryPath,
       location: normalized,
       displayPath: normalized,
+      canonicalPath: canonical,
       name: defaultLocalBackupFolderName(normalized, normalized),
     );
   }
@@ -67,7 +73,7 @@ class DartLocalBackupFolderGateway implements LocalBackupFolderGateway {
     required Future<Directory> Function() dataRoot,
   }) async {
     final root = await dataRoot();
-    final invalid = validateLocalBackupPath(
+    final invalid = validateResolvedLocalBackupPath(
       target.location,
       dataRootPath: root.path,
       executableDirectory: _executableDirectory(),
@@ -80,13 +86,14 @@ class DartLocalBackupFolderGateway implements LocalBackupFolderGateway {
         displayPath: target.displayPath,
       );
     }
-    final dir = Directory(p.normalize(target.location));
+    final canonical = resolveCanonicalLocalPath(target.location);
+    final dir = Directory(canonical ?? p.normalize(target.location));
     if (!await dir.exists()) {
       return LocalBackupFolderHealth(
         accessible: false,
         writable: false,
         failure: LocalBackupFailure.folderNotFound,
-        displayPath: dir.path,
+        displayPath: p.normalize(target.location),
       );
     }
     final writable = await _probeWritable(dir);
@@ -96,7 +103,8 @@ class DartLocalBackupFolderGateway implements LocalBackupFolderGateway {
       writable: writable,
       failure: writable ? null : LocalBackupFailure.permissionDenied,
       availableBytes: available,
-      displayPath: dir.path,
+      displayPath: p.normalize(target.location),
+      canonicalPath: canonical,
     );
   }
 
@@ -197,7 +205,7 @@ class DartLocalBackupRemote implements CloudBackupRemote {
 
   Future<Directory> _validatedDirectory({required bool requireWritable}) async {
     final root = await dataRoot();
-    final invalid = validateLocalBackupPath(
+    final invalid = validateResolvedLocalBackupPath(
       directoryPath,
       dataRootPath: root.path,
       executableDirectory: _executableDirectory(),
@@ -208,7 +216,14 @@ class DartLocalBackupRemote implements CloudBackupRemote {
         'invalid local backup directory',
       );
     }
-    final dir = Directory(directoryPath);
+    final canonical = resolveCanonicalLocalPath(directoryPath);
+    if (canonical == null) {
+      throw const CloudBackupException(
+        CloudBackupFailure.config,
+        'invalid local backup directory',
+      );
+    }
+    final dir = Directory(canonical);
     if (!await dir.exists()) {
       throw CloudBackupException(CloudBackupFailure.notFound, directoryPath);
     }
@@ -366,23 +381,33 @@ class DartLocalBackupRemote implements CloudBackupRemote {
   @override
   void close() {}
 
+  static const int _copyBufferBytes = 256 * 1024;
+
+  /// 定长块流式复制：每块 `writeFrom` 等待底层写入完成，使读取严格受目标磁盘
+  /// 写入速度背压约束（防止备份大 ZIP 到慢速 U 盘时内存堆积与进度虚高）。
   static Future<void> _streamCopy({
     required File source,
     required File target,
     required int total,
     CloudBackupProgress? onProgress,
   }) async {
-    final sink = target.openWrite();
+    final reader = await source.open(mode: FileMode.read);
+    RandomAccessFile? writer;
     var transferred = 0;
     try {
-      await for (final chunk in source.openRead()) {
-        sink.add(chunk);
-        transferred += chunk.length;
+      writer = await target.open(mode: FileMode.writeOnly);
+      final buffer = Uint8List(_copyBufferBytes);
+      while (true) {
+        final read = await reader.readInto(buffer);
+        if (read <= 0) break;
+        await writer.writeFrom(buffer, 0, read);
+        transferred += read;
         onProgress?.call(transferred, total);
       }
-      await sink.flush();
+      await writer.flush();
     } finally {
-      await sink.close();
+      await writer?.close();
+      await reader.close();
     }
   }
 
@@ -447,33 +472,5 @@ class DartLocalBackupRemote implements CloudBackupRemote {
       return CloudBackupException(CloudBackupFailure.notFound, error.message);
     }
     return CloudBackupException(CloudBackupFailure.protocol, error.message);
-  }
-}
-
-/// 桌面端通过 POSIX `df -Pk` 查询目录所在卷可用剩余空间（字节）；
-/// 仅在 Linux / macOS 调用，超时或失败时静默返回 null。
-Future<int?> defaultDesktopFreeSpaceBytes(String directoryPath) async {
-  if (!Platform.isLinux && !Platform.isMacOS) return null;
-  try {
-    final result = await Process.run('df', <String>[
-      '-Pk',
-      directoryPath,
-    ]).timeout(const Duration(seconds: 3));
-    if (result.exitCode != 0) return null;
-    final lines = result.stdout
-        .toString()
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList(growable: false);
-    if (lines.length < 2) return null;
-    // POSIX `df -Pk`: Filesystem 1024-blocks Used Available Capacity Mounted on
-    final cols = lines.last.split(RegExp(r'\s+'));
-    if (cols.length < 4) return null;
-    final availableKiB = int.tryParse(cols[3]);
-    if (availableKiB == null || availableKiB < 0) return null;
-    return availableKiB * 1024;
-  } on Object {
-    return null;
   }
 }

@@ -3,11 +3,15 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// iOS 本地备份目录通道：通过系统文件选择器选取文件夹并保存安全作用域书签，
-/// 后续列表、写入、读取与删除均在后台队列流式执行。
+/// 后续检查、列表、写入、读取与删除均在安全作用域内经 `NSFileCoordinator`
+/// 协调执行（兼容 iCloud Drive 与第三方文件提供者的按需下载与同步锁）。
 final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
   UIAdaptivePresentationControllerDelegate {
   private var pendingPickResult: FlutterResult?
-  private let ioQueue = DispatchQueue(label: "com.jotsy.diary.localBackupFolder", qos: .userInitiated)
+  private let ioQueue = DispatchQueue(
+    label: "com.jotsy.diary.localBackupFolder",
+    qos: .userInitiated
+  )
   private let tempPrefix = ".jotsy_tmp_"
   private let tempSuffix = ".part"
 
@@ -116,9 +120,11 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
         relativeTo: nil
       )
       let name = url.lastPathComponent.isEmpty ? "Backup" : url.lastPathComponent
+      let resolvedPath = url.resolvingSymlinksInPath().path
       finishPick([
         "uri": bookmark.base64EncodedString(),
         "displayPath": name,
+        "resolvedPath": resolvedPath,
         "name": name,
         "storageKind": "apple_bookmark",
       ])
@@ -140,6 +146,50 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     guard let result = pendingPickResult else { return }
     pendingPickResult = nil
     result(value)
+  }
+
+  private func coordinateRead<T>(
+    at url: URL,
+    options: NSFileCoordinator.ReadingOptions = [],
+    block: (URL) throws -> T
+  ) throws -> T {
+    let coordinator = NSFileCoordinator(filePresenter: nil)
+    var coordinatorError: NSError?
+    var innerError: Error?
+    var output: T?
+    coordinator.coordinate(readingItemAt: url, options: options, error: &coordinatorError) {
+      coordinatedUrl in
+      do {
+        output = try block(coordinatedUrl)
+      } catch {
+        innerError = error
+      }
+    }
+    if let err = coordinatorError { throw err }
+    if let err = innerError { throw err }
+    return output!
+  }
+
+  private func coordinateWrite<T>(
+    at url: URL,
+    options: NSFileCoordinator.WritingOptions,
+    block: (URL) throws -> T
+  ) throws -> T {
+    let coordinator = NSFileCoordinator(filePresenter: nil)
+    var coordinatorError: NSError?
+    var innerError: Error?
+    var output: T?
+    coordinator.coordinate(writingItemAt: url, options: options, error: &coordinatorError) {
+      coordinatedUrl in
+      do {
+        output = try block(coordinatedUrl)
+      } catch {
+        innerError = error
+      }
+    }
+    if let err = coordinatorError { throw err }
+    if let err = innerError { throw err }
+    return output!
   }
 
   private func withResolvedFolder<T>(
@@ -208,30 +258,43 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
         defer {
           if accessed { url.stopAccessingSecurityScopedResource() }
         }
-        var isDir: ObjCBool = false
-        let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
-        if !exists || !isDir.boolValue {
-          DispatchQueue.main.async {
-            result([
+        let payload: [String: Any] = try self.coordinateRead(at: url, options: .withoutChanges) {
+          coordUrl in
+          var isDir: ObjCBool = false
+          let exists = FileManager.default.fileExists(atPath: coordUrl.path, isDirectory: &isDir)
+          if !exists || !isDir.boolValue {
+            return [
               "accessible": false,
               "writable": false,
               "errorCode": "folder_not_found",
-            ])
+            ]
           }
-          return
-        }
-        let writable = FileManager.default.isWritableFile(atPath: url.path)
-        let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        var payload: [String: Any] = [
-          "accessible": true,
-          "writable": writable,
-          "displayPath": url.lastPathComponent,
-        ]
-        if !writable {
-          payload["errorCode"] = "permission_denied"
-        }
-        if let avail = values?.volumeAvailableCapacityForImportantUsage {
-          payload["availableBytes"] = avail
+          let writable = FileManager.default.isWritableFile(atPath: coordUrl.path)
+          let values = try? coordUrl.resourceValues(
+            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+          )
+          var map: [String: Any] = [
+            "accessible": true,
+            "writable": writable,
+            "displayPath": coordUrl.lastPathComponent,
+            "resolvedPath": coordUrl.resolvingSymlinksInPath().path,
+          ]
+          if !writable {
+            map["errorCode"] = "permission_denied"
+          }
+          if let avail = values?.volumeAvailableCapacityForImportantUsage {
+            map["availableBytes"] = avail
+          }
+          if isStale,
+            let refreshed = try? coordUrl.bookmarkData(
+              options: .minimalBookmark,
+              includingResourceValuesForKeys: nil,
+              relativeTo: nil
+            )
+          {
+            map["refreshedUri"] = refreshed.base64EncodedString()
+          }
+          return map
         }
         DispatchQueue.main.async { result(payload) }
       } catch {
@@ -252,34 +315,36 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     result: @escaping FlutterResult
   ) {
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
-      let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
-      let urls = try FileManager.default.contentsOfDirectory(
-        at: folderUrl,
-        includingPropertiesForKeys: keys,
-        options: [.skipsSubdirectoryDescendants]
-      )
-      var items: [[String: Any]] = []
-      for fileUrl in urls {
-        let values = try? fileUrl.resourceValues(forKeys: Set(keys))
-        guard values?.isRegularFile == true else { continue }
-        let name = fileUrl.lastPathComponent
-        if !includeTemp && name.hasPrefix(self.tempPrefix) && name.hasSuffix(self.tempSuffix) {
-          continue
+      try self.coordinateRead(at: folderUrl, options: []) { coordFolder in
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        let urls = try FileManager.default.contentsOfDirectory(
+          at: coordFolder,
+          includingPropertiesForKeys: keys,
+          options: [.skipsSubdirectoryDescendants]
+        )
+        var items: [[String: Any]] = []
+        for fileUrl in urls {
+          let values = try? fileUrl.resourceValues(forKeys: Set(keys))
+          guard values?.isRegularFile == true else { continue }
+          let name = fileUrl.lastPathComponent
+          if !includeTemp && name.hasPrefix(self.tempPrefix) && name.hasSuffix(self.tempSuffix) {
+            continue
+          }
+          if name == ".DS_Store" { continue }
+          var item: [String: Any] = [
+            "fileName": name,
+            "remoteId": name,
+          ]
+          if let size = values?.fileSize {
+            item["size"] = size
+          }
+          if let mod = values?.contentModificationDate {
+            item["lastModifiedMs"] = Int64(mod.timeIntervalSince1970 * 1000.0)
+          }
+          items.append(item)
         }
-        if name == ".DS_Store" { continue }
-        var item: [String: Any] = [
-          "fileName": name,
-          "remoteId": name,
-        ]
-        if let size = values?.fileSize {
-          item["size"] = size
-        }
-        if let mod = values?.contentModificationDate {
-          item["lastModifiedMs"] = Int64(mod.timeIntervalSince1970 * 1000.0)
-        }
-        items.append(item)
+        return items
       }
-      return items
     }
   }
 
@@ -299,30 +364,32 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     }
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
       let sourceUrl = URL(fileURLWithPath: srcPath)
-      let tempUrl = folderUrl.appendingPathComponent(
-        "\(self.tempPrefix)\(UUID().uuidString)\(self.tempSuffix)"
-      )
       let destUrl = folderUrl.appendingPathComponent(name)
-      do {
-        try FileManager.default.copyItem(at: sourceUrl, to: tempUrl)
-        if FileManager.default.fileExists(atPath: destUrl.path) {
-          _ = try FileManager.default.replaceItemAt(destUrl, withItemAt: tempUrl)
-        } else {
-          try FileManager.default.moveItem(at: tempUrl, to: destUrl)
+      return try self.coordinateWrite(at: destUrl, options: .forReplacing) { coordDest in
+        let tempUrl = coordDest.deletingLastPathComponent().appendingPathComponent(
+          "\(self.tempPrefix)\(UUID().uuidString)\(self.tempSuffix)"
+        )
+        do {
+          try FileManager.default.copyItem(at: sourceUrl, to: tempUrl)
+          if FileManager.default.fileExists(atPath: coordDest.path) {
+            _ = try FileManager.default.replaceItemAt(coordDest, withItemAt: tempUrl)
+          } else {
+            try FileManager.default.moveItem(at: tempUrl, to: coordDest)
+          }
+        } catch {
+          try? FileManager.default.removeItem(at: tempUrl)
+          throw error
         }
-      } catch {
-        try? FileManager.default.removeItem(at: tempUrl)
-        throw error
+        let attrs = try FileManager.default.attributesOfItem(atPath: coordDest.path)
+        let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+        let mod = (attrs[.modificationDate] as? Date) ?? Date()
+        return [
+          "fileName": name,
+          "remoteId": name,
+          "size": size,
+          "lastModifiedMs": Int64(mod.timeIntervalSince1970 * 1000.0),
+        ]
       }
-      let attrs = try FileManager.default.attributesOfItem(atPath: destUrl.path)
-      let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-      let mod = (attrs[.modificationDate] as? Date) ?? Date()
-      return [
-        "fileName": name,
-        "remoteId": name,
-        "size": size,
-        "lastModifiedMs": Int64(mod.timeIntervalSince1970 * 1000.0),
-      ]
     }
   }
 
@@ -332,22 +399,27 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     targetPath: String?,
     result: @escaping FlutterResult
   ) {
-    guard let name = documentUri, isSafeFileName(name), let dstPath = targetPath, !dstPath.isEmpty else {
+    guard let name = documentUri, isSafeFileName(name),
+      let dstPath = targetPath, !dstPath.isEmpty
+    else {
       result(FlutterError(code: "invalid_path", message: "Invalid document or target path.", details: nil))
       return
     }
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
       let srcUrl = folderUrl.appendingPathComponent(name)
       let dstUrl = URL(fileURLWithPath: dstPath)
-      try FileManager.default.createDirectory(
-        at: dstUrl.deletingLastPathComponent(),
-        withIntermediateDirectories: true
-      )
-      if FileManager.default.fileExists(atPath: dstUrl.path) {
-        try FileManager.default.removeItem(at: dstUrl)
+      // options 为空数组允许文件提供者（如 iCloud Drive）在读取前按需下载物化文件。
+      return try self.coordinateRead(at: srcUrl, options: []) { coordSrc in
+        try FileManager.default.createDirectory(
+          at: dstUrl.deletingLastPathComponent(),
+          withIntermediateDirectories: true
+        )
+        if FileManager.default.fileExists(atPath: dstUrl.path) {
+          try FileManager.default.removeItem(at: dstUrl)
+        }
+        try FileManager.default.copyItem(at: coordSrc, to: dstUrl)
+        return nil as Any?
       }
-      try FileManager.default.copyItem(at: srcUrl, to: dstUrl)
-      return nil as Any?
     }
   }
 
@@ -362,10 +434,12 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     }
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
       let targetUrl = folderUrl.appendingPathComponent(name)
-      if FileManager.default.fileExists(atPath: targetUrl.path) {
-        try FileManager.default.removeItem(at: targetUrl)
+      return try self.coordinateWrite(at: targetUrl, options: .forDeleting) { coordTarget in
+        if FileManager.default.fileExists(atPath: coordTarget.path) {
+          try FileManager.default.removeItem(at: coordTarget)
+        }
+        return nil as Any?
       }
-      return nil as Any?
     }
   }
 

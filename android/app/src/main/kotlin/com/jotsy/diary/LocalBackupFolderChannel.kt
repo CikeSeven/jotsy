@@ -17,6 +17,8 @@ import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
+import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -43,7 +45,149 @@ internal class LocalBackupFolderChannel(
     private const val STREAM_BUFFER_BYTES = 64 * 1024
     private const val TEMP_PREFIX = ".jotsy_tmp_"
     private const val TEMP_SUFFIX = ".part"
+    private const val TEMP_MIME = "application/vnd.jotsy.backup"
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+
+    internal interface SafWriteOps {
+      fun findChildByName(treeUri: Uri, treeDocId: String, targetName: String): Uri?
+      fun createDocument(parentDocUri: Uri, mimeType: String, displayName: String): Uri?
+      fun openOutputStream(docUri: Uri): OutputStream?
+      fun renameDocument(docUri: Uri, newDisplayName: String): Uri?
+      fun deleteDocument(docUri: Uri)
+    }
+
+    /**
+     * 安全写入 SAF 文档：绝不在新备份完整写入前删除同名旧备份。
+     *
+     * - 无同名文件：直接创建并流式写满，写入失败立刻清理未完成文档；
+     * - 存在同名文件：先流式写满临时 `.jotsy_tmp_*.part` 文档；写完后优先经
+     *   两阶段重命名（旧文件 → `.old.part`，新临时文件 → 目标名，成功再删旧文件，
+     *   失败立即把旧文件改回原名）；若文档提供者不支持重命名，完整 ZIP 改由
+     *   SAF 分配不冲突文件名保留旧备份，其他文件报错并保留旧备份。
+     */
+    internal fun writeFileSafely(
+      treeUri: Uri,
+      treeDocId: String,
+      parentDocUri: Uri,
+      sourceFile: File,
+      safeName: String,
+      effectiveMime: String,
+      ops: SafWriteOps,
+    ): Pair<Uri, Long> {
+      val existingUri = ops.findChildByName(treeUri, treeDocId, safeName)
+      if (existingUri == null) {
+        val createdUri = ops.createDocument(parentDocUri, effectiveMime, safeName)
+          ?: throw IOException("Failed to create SAF document for $safeName")
+        val bytesWritten = streamSourceToDocument(sourceFile, createdUri, safeName, ops)
+        return createdUri to bytesWritten
+      }
+
+      // 同名文件已存在：先将新内容完整写入临时文档，任意写入失败旧文件毫发无损。
+      val tempName = "$TEMP_PREFIX${UUID.randomUUID()}$TEMP_SUFFIX"
+      val tempUri = ops.createDocument(parentDocUri, TEMP_MIME, tempName)
+        ?: throw IOException("Failed to create temporary SAF document for $safeName")
+      val bytesWritten = streamSourceToDocument(sourceFile, tempUri, safeName, ops)
+
+      // 优先两阶段安全替换（旧文件暂避 → 新文件就位 → 清理旧文件；中途失败回滚）。
+      val backupOldName = "$TEMP_PREFIX${UUID.randomUUID()}.old$TEMP_SUFFIX"
+      val renamedOldUri = try {
+        ops.renameDocument(existingUri, backupOldName)
+      } catch (_: Exception) {
+        null
+      }
+      if (renamedOldUri != null) {
+        val finalUri = try {
+          ops.renameDocument(tempUri, safeName)
+        } catch (_: Exception) {
+          null
+        }
+        if (finalUri != null) {
+          try {
+            ops.deleteDocument(renamedOldUri)
+          } catch (_: Exception) {
+            // 新文件已安全就位，旧暂避文件留在清理范围，不阻断本次备份。
+          }
+          return finalUri to bytesWritten
+        }
+        // 新文件重命名失败：立即把旧文件改回原名并删除临时文件，保证旧备份不丢。
+        try {
+          ops.renameDocument(renamedOldUri, safeName)
+        } catch (_: Exception) {
+          // 尽力恢复原名。
+        }
+        try {
+          ops.deleteDocument(tempUri)
+        } catch (_: Exception) {
+          // 忽略临时文件清理失败。
+        }
+        throw IOException("Failed to atomically replace SAF document $safeName")
+      }
+
+      // 文档提供者不支持 renameDocument：绝不删除既有备份。
+      // 完整 ZIP 交由 SAF 以不冲突文件名另存，保留既有备份与新备份；其他文件报错保留旧文件。
+      if (safeName.lowercase().endsWith(".zip")) {
+        try {
+          val nonConflictingUri = ops.createDocument(parentDocUri, effectiveMime, safeName)
+            ?: throw IOException("Failed to create SAF document for $safeName")
+          val copiedBytes = streamSourceToDocument(sourceFile, nonConflictingUri, safeName, ops)
+          return nonConflictingUri to copiedBytes
+        } finally {
+          try {
+            ops.deleteDocument(tempUri)
+          } catch (_: Exception) {
+            // 忽略临时文件清理失败。
+          }
+        }
+      }
+
+      try {
+        ops.deleteDocument(tempUri)
+      } catch (_: Exception) {
+        // 忽略临时文件清理失败。
+      }
+      throw IOException(
+        "Refused to overwrite existing SAF document $safeName without atomic rename support",
+      )
+    }
+
+    private fun streamSourceToDocument(
+      sourceFile: File,
+      targetUri: Uri,
+      safeName: String,
+      ops: SafWriteOps,
+    ): Long {
+      val expectedBytes = sourceFile.length()
+      var bytesWritten = 0L
+      try {
+        val output = ops.openOutputStream(targetUri)
+          ?: throw IOException("Cannot open output stream for $safeName")
+        FileInputStream(sourceFile).use { input ->
+          output.use { out ->
+            val buffer = ByteArray(STREAM_BUFFER_BYTES)
+            while (true) {
+              val read = input.read(buffer)
+              if (read < 0) break
+              out.write(buffer, 0, read)
+              bytesWritten += read
+            }
+            out.flush()
+          }
+        }
+        if (bytesWritten != expectedBytes) {
+          throw IOException(
+            "Incomplete write for $safeName: wrote $bytesWritten of $expectedBytes bytes",
+          )
+        }
+        return bytesWritten
+      } catch (error: Exception) {
+        try {
+          ops.deleteDocument(targetUri)
+        } catch (_: Exception) {
+          // 忽略清理失败，保留原始写入错误。
+        }
+        throw error
+      }
+    }
 
     /**
      * 将 SAF 目录树 URI 转为面向用户的简洁可读路径与默认文件夹名。
@@ -367,58 +511,44 @@ internal class LocalBackupFolderChannel(
       val resolver = activity.contentResolver
       val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
       val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
-
-      // 同名旧文档先删除，避免 SAF 自动改名为 `name (1)` 破坏增量文件名约定。
-      findChildByName(treeUri, treeDocId, safeName)?.let { existingUri ->
-        try {
-          DocumentsContract.deleteDocument(resolver, existingUri)
-        } catch (_: Exception) {
-          // 忽略删除失败，交由 createDocument 决定。
-        }
-      }
-
       val effectiveMime = mimeType?.takeIf { it.isNotBlank() }
         ?: if (safeName.lowercase().endsWith(".zip")) {
           "application/zip"
         } else {
-          "application/vnd.jotsy.backup"
+          TEMP_MIME
         }
-      val createdUri = DocumentsContract.createDocument(
-        resolver,
-        parentDocUri,
-        effectiveMime,
-        safeName,
-      ) ?: throw IOException("Failed to create SAF document for $safeName")
+      val ops = object : SafWriteOps {
+        override fun findChildByName(treeUri: Uri, treeDocId: String, targetName: String): Uri? =
+          this@LocalBackupFolderChannel.findChildByName(treeUri, treeDocId, targetName)
 
-      var bytesWritten = 0L
-      try {
-        val output = resolver.openOutputStream(createdUri, "w")
-          ?: throw IOException("Cannot open output stream for $safeName")
-        FileInputStream(sourceFile).use { input ->
-          output.use { out ->
-            val buffer = ByteArray(STREAM_BUFFER_BYTES)
-            while (true) {
-              val read = input.read(buffer)
-              if (read < 0) break
-              out.write(buffer, 0, read)
-              bytesWritten += read
-            }
-            out.flush()
-          }
+        override fun createDocument(parentDocUri: Uri, mimeType: String, displayName: String): Uri? =
+          DocumentsContract.createDocument(resolver, parentDocUri, mimeType, displayName)
+
+        override fun openOutputStream(docUri: Uri): OutputStream? =
+          resolver.openOutputStream(docUri, "w")
+
+        override fun renameDocument(docUri: Uri, newDisplayName: String): Uri? =
+          DocumentsContract.renameDocument(resolver, docUri, newDisplayName)
+
+        override fun deleteDocument(docUri: Uri) {
+          DocumentsContract.deleteDocument(resolver, docUri)
         }
-      } catch (error: Exception) {
-        try {
-          DocumentsContract.deleteDocument(resolver, createdUri)
-        } catch (_: Exception) {
-          // 忽略清理失败，保留原始写入错误。
-        }
-        throw error
       }
 
-      val info = queryDocumentInfo(createdUri)
+      val (finalUri, bytesWritten) = writeFileSafely(
+        treeUri = treeUri,
+        treeDocId = treeDocId,
+        parentDocUri = parentDocUri,
+        sourceFile = sourceFile,
+        safeName = safeName,
+        effectiveMime = effectiveMime,
+        ops = ops,
+      )
+
+      val info = queryDocumentInfo(finalUri)
       mapOf(
         "fileName" to (info?.displayName ?: safeName),
-        "remoteId" to createdUri.toString(),
+        "remoteId" to finalUri.toString(),
         "size" to (info?.size ?: bytesWritten),
         "lastModifiedMs" to (info?.lastModified ?: System.currentTimeMillis()),
       )

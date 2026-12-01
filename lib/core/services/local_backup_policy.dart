@@ -26,6 +26,51 @@ bool isLocalBackupTempFileName(String fileName) =>
     fileName.startsWith(localBackupTempPrefix) &&
     fileName.endsWith(localBackupTempSuffix);
 
+final RegExp _managedLocalFullZipPattern = RegExp(
+  r'^jotsy_backup_(\d{8})_(\d{6})\.zip$',
+);
+
+/// 判断文件名是否严格匹配 Jotsy 标准完整备份命名（`jotsy_backup_YYYYMMDD_HHMMSS.zip`）。
+///
+/// 首尾严格锚定并校验日期时间有效，避免把 `project-jotsy_backup_20250101_000000.zip`
+/// 这类带前缀的用户文件纳入自动轮转或清理。
+bool isManagedLocalFullZipFileName(String fileName) {
+  final match = _managedLocalFullZipPattern.firstMatch(fileName);
+  if (match == null) return false;
+  final date = match.group(1)!;
+  final time = match.group(2)!;
+  final year = int.tryParse(date.substring(0, 4));
+  final month = int.tryParse(date.substring(4, 6));
+  final day = int.tryParse(date.substring(6, 8));
+  final hour = int.tryParse(time.substring(0, 2));
+  final minute = int.tryParse(time.substring(2, 4));
+  final second = int.tryParse(time.substring(4, 6));
+  if (year == null ||
+      month == null ||
+      day == null ||
+      hour == null ||
+      minute == null ||
+      second == null) {
+    return false;
+  }
+  if (month < 1 ||
+      month > 12 ||
+      day < 1 ||
+      day > 31 ||
+      hour > 23 ||
+      minute > 59 ||
+      second > 59) {
+    return false;
+  }
+  final parsed = DateTime(year, month, day, hour, minute, second);
+  return parsed.year == year &&
+      parsed.month == month &&
+      parsed.day == day &&
+      parsed.hour == hour &&
+      parsed.minute == minute &&
+      parsed.second == second;
+}
+
 /// 判断是否为 Jotsy 备份文件（用于统计目录占用与过滤杂项文件）。
 bool isLocalBackupManagedFileName(String fileName) =>
     isCloudBackupFileName(fileName) ||
@@ -42,13 +87,62 @@ int localBackupManagedTotalBytes(Iterable<CloudBackupEntry> files) {
   return total;
 }
 
-/// 判断本地路径是否安全可用作备份目录。
+/// 解析路径链中的符号链接，返回规范化后的真实绝对路径。
+///
+/// 若完整目标尚不存在，沿祖先向上找到最深的已存在节点并解析其符号链接后再
+/// 拼回剩余相对段；遇到无法解析的坏符号链接时返回 null。
+String? resolveCanonicalLocalPath(String rawPath) {
+  final trimmed = rawPath.trim();
+  if (trimmed.isEmpty || !p.isAbsolute(trimmed)) return null;
+  var current = p.normalize(trimmed);
+  final pending = <String>[];
+  while (true) {
+    try {
+      final type = FileSystemEntity.typeSync(current, followLinks: false);
+      if (type != FileSystemEntityType.notFound) {
+        final resolved = switch (type) {
+          FileSystemEntityType.directory => Directory(
+            current,
+          ).resolveSymbolicLinksSync(),
+          FileSystemEntityType.file => File(current).resolveSymbolicLinksSync(),
+          FileSystemEntityType.link => Link(current).resolveSymbolicLinksSync(),
+          _ => Directory(current).resolveSymbolicLinksSync(),
+        };
+        return p.normalize(p.joinAll(<String>[resolved, ...pending.reversed]));
+      }
+    } on FileSystemException {
+      // 坏符号链接（指向不存在的目标）或无法解析时返回 null，交由校验拒绝。
+      return null;
+    }
+    final parent = p.dirname(current);
+    if (parent == current) {
+      return p.normalize(p.joinAll(<String>[current, ...pending.reversed]));
+    }
+    pending.add(p.basename(current));
+    current = parent;
+  }
+}
+
+/// 若 [exeNorm] 位于 macOS `.app/Contents/MacOS` 包内，返回整个 `.app` 目录路径，
+/// 防止备份落入应用包内被更新覆盖。
+String? _macOsAppBundleRoot(String exeNorm) {
+  final parts = p.split(exeNorm);
+  if (parts.length >= 3 &&
+      parts[parts.length - 1] == 'MacOS' &&
+      parts[parts.length - 2] == 'Contents' &&
+      parts[parts.length - 3].endsWith('.app')) {
+    return p.normalize(p.joinAll(parts.sublist(0, parts.length - 2)));
+  }
+  return null;
+}
+
+/// 判断本地路径是否安全可用作备份目录（仅做字符串规范化判定）。
 ///
 /// 拒绝：
 /// - 空路径或相对路径；
 /// - 磁盘/文件系统根目录（如 `/` 或 `C:\`）；
 /// - 与当前应用数据根目录相同或位于其内部（避免备份文件被当作数据或覆盖恢复时误删）；
-/// - 位于可执行文件程序目录内部（避免升级安装覆盖清空备份）。
+/// - 位于可执行文件程序目录或 macOS `.app` 应用包内部（避免升级安装覆盖清空备份）。
 LocalBackupFailure? validateLocalBackupPath(
   String rawPath, {
   required String dataRootPath,
@@ -75,6 +169,12 @@ LocalBackupFailure? validateLocalBackupPath(
         p.isWithin(bundleData, normalized)) {
       return LocalBackupFailure.invalidPath;
     }
+    final appBundle = _macOsAppBundleRoot(exeNorm);
+    if (appBundle != null &&
+        (p.equals(normalized, appBundle) ||
+            p.isWithin(appBundle, normalized))) {
+      return LocalBackupFailure.invalidPath;
+    }
     final hasInstallerUninstaller = File(
       p.join(exeNorm, 'unins000.exe'),
     ).existsSync();
@@ -83,6 +183,38 @@ LocalBackupFailure? validateLocalBackupPath(
     }
   }
   return null;
+}
+
+/// 解析符号链接后对真实目标路径、真实数据根目录与真实安装目录执行安全校验。
+///
+/// 防止选中指向应用数据根目录（或其媒体子目录）或安装目录的符号链接绕过路径校验。
+LocalBackupFailure? validateResolvedLocalBackupPath(
+  String rawPath, {
+  required String dataRootPath,
+  Directory? executableDirectory,
+}) {
+  final rawFailure = validateLocalBackupPath(
+    rawPath,
+    dataRootPath: dataRootPath,
+    executableDirectory: executableDirectory,
+  );
+  if (rawFailure != null) return rawFailure;
+
+  final canonicalTarget = resolveCanonicalLocalPath(rawPath);
+  if (canonicalTarget == null) return LocalBackupFailure.invalidPath;
+  final canonicalDataRoot =
+      resolveCanonicalLocalPath(dataRootPath) ?? p.normalize(dataRootPath);
+  final canonicalExePath = executableDirectory == null
+      ? null
+      : (resolveCanonicalLocalPath(executableDirectory.path) ??
+            p.normalize(executableDirectory.path));
+  return validateLocalBackupPath(
+    canonicalTarget,
+    dataRootPath: canonicalDataRoot,
+    executableDirectory: canonicalExePath == null
+        ? null
+        : Directory(canonicalExePath),
+  );
 }
 
 /// 判断目标磁盘是否有足够剩余空间完成写入并保留安全余量。
@@ -138,9 +270,7 @@ List<CloudBackupEntry> planLocalFullZipPrune({
 }) {
   if (keep <= 0) return const <CloudBackupEntry>[];
   final managed = sortCloudBackups(
-    zips.where(
-      (entry) => cloudBackupCreatedAtFromFileName(entry.fileName) != null,
-    ),
+    zips.where((entry) => isManagedLocalFullZipFileName(entry.fileName)),
   );
   if (managed.length <= keep) return const <CloudBackupEntry>[];
 

@@ -24180,6 +24180,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Недопустимая папка (нельзя выбрать корень диска, каталог данных или установки приложения)';
 
   @override
+  String get localBackupErrorDuplicateFolder =>
+      'Эта папка уже используется другим местом локального резервного копирования';
+
+  @override
   String get localBackupErrorPermissionDenied =>
       'Нет разрешения на запись или доступ отозван. Выберите папку снова.';
 

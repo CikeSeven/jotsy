@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/cloud_backup_models.dart';
 import 'package:node_diary/core/services/local_backup_channel_folder.dart';
 import 'package:node_diary/core/services/local_backup_models.dart';
@@ -171,6 +173,98 @@ void main() {
         ),
       );
       expect(calls.where((c) => c.method == 'writeFile'), isEmpty);
+    },
+  );
+
+  test(
+    'macOS uses native bookmark channel, refreshes stale bookmarks, and blocks unsafe resolved paths',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      expect(AppPlatform.usesNativeLocalBackupFolder, isTrue);
+
+      final root = await Directory.systemTemp.createTemp('jotsy_macos_ch_');
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final dataRoot = await Directory(
+        '${root.path}/data_root',
+      ).create(recursive: true);
+      final externalDir = await Directory(
+        '${root.path}/external_backup',
+      ).create(recursive: true);
+
+      var resolvedToReturn = externalDir.path;
+      String? refreshedBookmark = 'REF_BOOKMARK_BASE64==';
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            switch (call.method) {
+              case 'pickDirectory':
+                return <String, Object?>{
+                  'uri': 'OLD_BOOKMARK_BASE64==',
+                  'displayPath': externalDir.path,
+                  'resolvedPath': externalDir.path,
+                  'name': 'external_backup',
+                  'storageKind': 'apple_bookmark',
+                };
+              case 'checkDirectory':
+                return <String, Object?>{
+                  'accessible': true,
+                  'writable': true,
+                  'displayPath': resolvedToReturn,
+                  'resolvedPath': resolvedToReturn,
+                  'availableBytes': 2 * 1024 * 1024 * 1024,
+                  if (refreshedBookmark != null)
+                    'refreshedUri': refreshedBookmark,
+                };
+            }
+            return null;
+          });
+
+      final gateway = ChannelLocalBackupFolderGateway(
+        channel: channel,
+        executableDirectory: () => null,
+      );
+      final picked = await gateway.pickFolder();
+      expect(picked?.storageKind, LocalBackupStorageKind.appleBookmark);
+      expect(picked?.canonicalPath, externalDir.path);
+
+      final target = LocalBackupTarget.create(
+        name: 'macOS 备份',
+        storageKind: LocalBackupStorageKind.appleBookmark,
+        location: picked!.location,
+        displayPath: picked.displayPath,
+        canonicalPath: picked.canonicalPath,
+      );
+      final healthy = await gateway.checkHealth(
+        target,
+        dataRoot: () async => dataRoot,
+      );
+      expect(healthy.isHealthy, isTrue);
+      expect(healthy.refreshedLocation, 'REF_BOOKMARK_BASE64==');
+      expect(healthy.canonicalPath, externalDir.path);
+
+      // 若书签解析出的真实路径落入应用数据根目录内，checkHealth 与 prepare 均应拒绝。
+      resolvedToReturn = '${dataRoot.path}/diary_images';
+      refreshedBookmark = null;
+      final unsafe = await gateway.checkHealth(
+        target,
+        dataRoot: () async => dataRoot,
+      );
+      expect(unsafe.isHealthy, isFalse);
+      expect(unsafe.failure, LocalBackupFailure.invalidPath);
+
+      final remote = gateway.openRemote(target, dataRoot: () async => dataRoot);
+      await expectLater(
+        remote.prepare(),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            CloudBackupFailure.config,
+          ),
+        ),
+      );
     },
   );
 }

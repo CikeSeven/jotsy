@@ -44,6 +44,7 @@ class CloudIncrementalBackup {
     required this.sleep,
     required this.clock,
     this.autoUploadLimit = defaultAutoUploadLimit,
+    this.verifyRemoteBeforeAutoSkip = false,
     Random? random,
   }) : _random = random ?? Random.secure();
 
@@ -52,6 +53,11 @@ class CloudIncrementalBackup {
   /// （供本地磁盘增量备份复用，本地磁盘改由剩余空间阈值兜底）。
   static const int defaultAutoUploadLimit = 50 * 1024 * 1024;
   final int? autoUploadLimit;
+
+  /// 自动备份指纹未变化时，是否仍先列出远端/目录确认最新索引、快照与全部
+  /// 媒体包依然存在（本地磁盘/挂载盘可能被外部删空或换盘，应设为 true；
+  /// 网盘默认为 false 以避免无变更时的额外网络请求）。
+  final bool verifyRemoteBeforeAutoSkip;
 
   final AppDatabase database;
   final SettingsService settingsService;
@@ -88,6 +94,7 @@ class CloudIncrementalBackup {
       var local = await state.read(target.id);
       final options = target.options;
       if (auto &&
+          !verifyRemoteBeforeAutoSkip &&
           local.canAutoBackup(options) &&
           local.lastFingerprint == scan.fingerprint) {
         // 记为一次成功：自动备份按间隔计算，没变化也算“已是最新”，不必在
@@ -137,9 +144,20 @@ class CloudIncrementalBackup {
       final zipPassword = password.isEmpty ? null : password;
 
       final latest = listing.latestOf(chain);
-      final latestIndex = latest == null
-          ? null
-          : await io.readIndex(latest.index, password: zipPassword);
+      IncrementalIndex? latestIndex;
+      if (latest != null) {
+        try {
+          latestIndex = await io.readIndex(
+            latest.index,
+            password: zipPassword,
+            bypassCache: verifyRemoteBeforeAutoSkip,
+          );
+        } on FormatException {
+          if (!verifyRemoteBeforeAutoSkip) rethrow;
+          // 本地目录中的最新索引文件已损坏或被截断，视为缺失并重建完整恢复点。
+          latestIndex = null;
+        }
+      }
       Future<void> prune({String? protectStem}) async {
         onPhase?.call(CloudIncrementalPhase.pruning);
         await pruneIncrementalQuietly(

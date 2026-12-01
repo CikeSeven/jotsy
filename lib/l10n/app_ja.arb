@@ -26119,6 +26119,10 @@
   "@localBackupErrorInvalidPath": {
     "description": "Error message when selected local backup folder path is unsafe"
   },
+  "localBackupErrorDuplicateFolder": "このフォルダは既に別のローカルバックアップ先として登録されています",
+  "@localBackupErrorDuplicateFolder": {
+    "description": "Error message when changing a local backup target to a folder already used by another target"
+  },
   "localBackupErrorPermissionDenied": "フォルダへの権限がないか失効しています。フォルダを再選択してください",
   "@localBackupErrorPermissionDenied": {
     "description": "Error message when folder permission is denied or SAF permission revoked"

@@ -697,8 +697,11 @@ extension LocalBackupServiceOps on LocalBackupService {
             }),
         sleep: _sleep,
         clock: _clock,
-        // 本地磁盘不设 50 MiB 流量上限，改由写入前的磁盘剩余空间保护兜底。
+        // 本地磁盘不设 50 MiB 流量上限，改由写入前的磁盘剩余空间保护兜底；
+        // 且自动备份跳过前先核对目录里最新索引、快照与全部媒体包仍在，避免
+        // 目录被清空或换入空盘后误判为“无变化”。
         autoUploadLimit: null,
+        verifyRemoteBeforeAutoSkip: true,
       );
 
   Future<CloudIncrementalRestore> _incrementalRestore() async =>
@@ -713,7 +716,8 @@ extension LocalBackupServiceOps on LocalBackupService {
 
   static CloudBackupFailure _toCloudFailure(LocalBackupFailure failure) =>
       switch (failure) {
-        LocalBackupFailure.invalidPath => CloudBackupFailure.config,
+        LocalBackupFailure.invalidPath ||
+        LocalBackupFailure.duplicateFolder => CloudBackupFailure.config,
         LocalBackupFailure.permissionDenied => CloudBackupFailure.unauthorized,
         LocalBackupFailure.folderNotFound ||
         LocalBackupFailure.fileNotFound => CloudBackupFailure.notFound,

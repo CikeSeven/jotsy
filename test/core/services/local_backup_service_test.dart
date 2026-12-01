@@ -1,6 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/app_background_storage_service.dart';
+import 'package:node_diary/core/services/backup_archive_io.dart';
 import 'package:node_diary/core/services/backup_import_models.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_io.dart';
@@ -391,6 +395,275 @@ void main() {
       expect(cleaned.freedBytes, greaterThan(0));
       expect(await stalePart.exists(), isFalse);
       expect(await freshPart.exists(), isTrue);
+    },
+  );
+
+  test(
+    'auto incremental backup rebuilds recovery point when folder contents are deleted even if diaries did not change',
+    () async {
+      await fixture.seedCurrentData();
+      final service = newService();
+      final target = await addDefaultTarget(
+        service,
+        options: const LocalBackupOptions(
+          mode: LocalBackupMode.incremental,
+          autoBackup: true,
+          autoInterval: LocalAutoBackupInterval.onChange,
+        ),
+      );
+
+      final first = await service.backupIncremental(
+        target,
+        resolveChain: newChain('inc-auto-pwd'),
+      );
+      expect(first.outcome, CloudIncrementalBackupOutcome.uploaded);
+      expect(backupDir.listSync().isNotEmpty, isTrue);
+
+      // 满 15 分钟且目录完好、日记未变动：跳过写盘，标记 unchanged。
+      now = now.add(const Duration(minutes: 20));
+      final unchanged = await service.runAutoBackup(target.id);
+      expect(unchanged?.outcome, CloudAutoBackupOutcome.unchanged);
+
+      // 模拟用户在文件管理器清空备份目录（或同挂载点换入一块空盘）。
+      for (final entity in backupDir.listSync()) {
+        await entity.delete(recursive: true);
+      }
+      expect(backupDir.listSync(), isEmpty);
+
+      // 日记依然没有变化，满间隔后自动增量备份必须检测到目录为空并重建恢复点。
+      now = now.add(const Duration(minutes: 20));
+      final rebuilt = await service.runAutoBackup(target.id);
+      expect(rebuilt?.outcome, CloudAutoBackupOutcome.uploaded);
+      final rebuiltListing = await service.listBackups(target);
+      expect(rebuiltListing.incremental.snapshots, isNotEmpty);
+
+      // 再次删除一个媒体包文件：自动增量备份必须发现缺包并重新上传修复。
+      final packFiles = backupDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.pack'))
+          .toList();
+      expect(packFiles, isNotEmpty);
+      await packFiles.first.delete();
+
+      now = now.add(const Duration(minutes: 20));
+      final repaired = await service.runAutoBackup(target.id);
+      expect(repaired?.outcome, CloudAutoBackupOutcome.uploaded);
+      final latestSnap = (await service.listBackups(
+        target,
+      )).incremental.snapshots.first;
+      final verified = await service.verifyIncrementalSnapshot(
+        target,
+        latestSnap,
+        password: 'inc-auto-pwd',
+      );
+      expect(verified.passed, isTrue);
+    },
+  );
+
+  test(
+    'verifyIncremental reads real on-disk index (bypassing cache) and detects missing unindexed payload media',
+    () async {
+      await fixture.seedCurrentData();
+      final service = newService();
+      final target = await addDefaultTarget(service);
+
+      // 1) 正常增量备份写入后，本机已缓存该 .idx；故意截断磁盘上的 .idx。
+      await service.backupIncremental(target, resolveChain: newChain('pwd-1'));
+      final initialSnap = (await service.listBackups(
+        target,
+      )).incremental.snapshots.first;
+      final idxFile = File(p.join(backupDir.path, initialSnap.index.fileName));
+      await idxFile.writeAsBytes(const <int>[1, 2, 3, 4], flush: true);
+
+      final brokenIdxReport = await service.verifyIncrementalSnapshot(
+        target,
+        initialSnap,
+        password: 'pwd-1',
+      );
+      expect(brokenIdxReport.passed, isFalse);
+
+      // 2) 制造一篇引用托管图片但图片在备份前已从磁盘丢失的日记，执行新增量备份。
+      final missingRefPath = p.join(
+        fixture.documents.path,
+        'diary_images',
+        'gone_before_backup.jpg',
+      );
+      await fixture.database.createDiary(
+        title: 'missing-media',
+        contentDocJson: '[]',
+        contentText: 'missing-media',
+        cover: missingRefPath,
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(minutes: 2));
+      await service.backupIncremental(target, resolveChain: newChain('pwd-1'));
+      final nextSnap = (await service.listBackups(
+        target,
+      )).incremental.snapshots.first;
+      final missingMediaReport = await service.verifyIncrementalSnapshot(
+        target,
+        nextSnap,
+        password: 'pwd-1',
+      );
+      expect(missingMediaReport.passed, isFalse);
+      expect(missingMediaReport.missingMediaCount, greaterThanOrEqualTo(1));
+    },
+  );
+
+  test(
+    'verifyZip detects missing app background referenced by settings.appSurfaceRaw',
+    () async {
+      await fixture.seedCurrentData();
+      final bgDir = await Directory(
+        p.join(
+          fixture.documents.path,
+          AppBackgroundStorageService.directoryName,
+        ),
+      ).create(recursive: true);
+      final bgFile = File(p.join(bgDir.path, 'custom_sky.jpg'));
+      await bgFile.writeAsBytes(<int>[0xFF, 0xD8, 0xFF, 0xD9], flush: true);
+      await fixture.settings.setAppSurfaceRaw(
+        jsonEncode(<String, Object?>{
+          'v': 1,
+          'global': <String, Object?>{
+            'kind': 'image',
+            'image': 'custom_sky.jpg',
+          },
+        }),
+      );
+
+      final service = newService();
+      final target = await addDefaultTarget(service);
+      final backed = await service.backupFullZip(target);
+      final zipEntry = backed.entry!;
+      final okReport = await service.verifyZipBackup(target, zipEntry);
+      expect(okReport.passed, isTrue);
+
+      // 解压后移除 app_backgrounds/custom_sky.jpg 再重新打包：校验必须失败。
+      final unpack = await fixture.temporary.createTemp('tamper_bg_');
+      final origZip = File(p.join(backupDir.path, zipEntry.fileName));
+      await BackupArchiveIO.extract(origZip.path, unpack);
+      final extractedBg = File(
+        p.join(
+          unpack.path,
+          AppBackgroundStorageService.directoryName,
+          'custom_sky.jpg',
+        ),
+      );
+      expect(await extractedBg.exists(), isTrue);
+      await extractedBg.delete();
+      await BackupArchiveIO.encodeDirectory(
+        unpack,
+        outputZipPath: origZip.path,
+      );
+
+      final missingBgReport = await service.verifyZipBackup(target, zipEntry);
+      expect(missingBgReport.passed, isFalse);
+      expect(missingBgReport.missingMediaCount, greaterThanOrEqualTo(1));
+    },
+  );
+
+  test(
+    'changeFolder rejects switching to a folder already configured by another target (including symlinks)',
+    () async {
+      final dirA = await Directory(
+        p.join(fixture.root.path, 'folder_a'),
+      ).create(recursive: true);
+      final dirB = await Directory(
+        p.join(fixture.root.path, 'folder_b'),
+      ).create(recursive: true);
+      final symlinkToB = Link(p.join(fixture.root.path, 'link_to_b'));
+      await symlinkToB.create(dirB.path);
+
+      var nextPicked = dirA.path;
+      final gateway = DartLocalBackupFolderGateway(
+        directoryPicker: ({String? dialogTitle}) async => nextPicked,
+        freeSpaceProvider: (_) async => fakeFreeBytes,
+        executableDirectory: () => null,
+      );
+      final service = LocalBackupService(
+        database: fixture.database,
+        settingsService: fixture.settings,
+        targets: targets,
+        gateway: gateway,
+        temporaryDirectory: () async => fixture.temporary,
+        dataRoot: () async => fixture.documents,
+        clock: () => now,
+      );
+
+      final pickedA = (await service.pickAndValidateFolder())!;
+      final targetA = await service.addFolderTarget(pickedA);
+
+      nextPicked = dirB.path;
+      final pickedB = (await service.pickAndValidateFolder())!;
+      await service.addFolderTarget(pickedB);
+
+      // 更换 targetA 到已由 targetB 占用的目录 B（直接路径与符号链接均应被拒绝）。
+      nextPicked = dirB.path;
+      await expectLater(
+        service.changeFolder(targetA),
+        throwsA(
+          isA<LocalBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            LocalBackupFailure.duplicateFolder,
+          ),
+        ),
+      );
+      nextPicked = symlinkToB.path;
+      await expectLater(
+        service.changeFolder(targetA),
+        throwsA(
+          isA<LocalBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            LocalBackupFailure.duplicateFolder,
+          ),
+        ),
+      );
+
+      // 选回 targetA 自身目录（例如重新授权）允许成功。
+      nextPicked = dirA.path;
+      final reauthorized = await service.changeFolder(targetA);
+      expect(reauthorized?.id, targetA.id);
+    },
+  );
+
+  test(
+    'DartLocalBackupRemote streams multi-chunk files with monotonic progress',
+    () async {
+      final source = File(p.join(fixture.temporary.path, 'large_sample.bin'));
+      final payload = Uint8List(700 * 1024); // 跨 3 个 256 KiB 块
+      for (var i = 0; i < payload.length; i++) {
+        payload[i] = i & 0xFF;
+      }
+      await source.writeAsBytes(payload, flush: true);
+
+      final remote = DartLocalBackupRemote(
+        directoryPath: backupDir.path,
+        dataRoot: () async => fixture.documents,
+        executableDirectory: () => null,
+        freeSpaceProvider: (_) async => fakeFreeBytes,
+      );
+      final progressTicks = <int>[];
+      final entry = await remote.upload(
+        file: source,
+        fileName: 'jotsy_backup_20260701_120000.zip',
+        onProgress: (done, total) {
+          expect(total, payload.length);
+          progressTicks.add(done);
+        },
+      );
+      expect(progressTicks.length, greaterThanOrEqualTo(3));
+      expect(progressTicks.last, payload.length);
+      for (var i = 1; i < progressTicks.length; i++) {
+        expect(progressTicks[i], greaterThanOrEqualTo(progressTicks[i - 1]));
+      }
+
+      final downloaded = File(p.join(fixture.temporary.path, 'dl_large.bin'));
+      await remote.download(entry: entry, target: downloaded);
+      expect(await downloaded.readAsBytes(), payload);
     },
   );
 }

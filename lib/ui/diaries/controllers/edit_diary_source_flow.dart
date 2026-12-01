@@ -333,7 +333,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     _sourceSnapshotCache = null;
   }
 
-  /// 源码模式下的回到顶部（阅读式浮岛标题胶囊点按）。
+  /// 源码模式下的回到顶部（阅读式浮岛标题胶囊 / AI 标题活动胶囊点按）。
   Future<void> _revealSourceTop() async {
     if (!_sourceScrollController.hasClients) return;
     final duration = ExpressiveMotion.duration(
@@ -346,6 +346,25 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     }
     await _sourceScrollController.animateTo(
       0,
+      duration: duration,
+      curve: ExpressiveMotion.spatial,
+    );
+  }
+
+  /// 源码模式下的滚到底部页尾（AI 回应活动胶囊点按）。
+  Future<void> _revealSourceBottom() async {
+    if (!_sourceScrollController.hasClients) return;
+    final target = _sourceScrollController.position.maxScrollExtent;
+    final duration = ExpressiveMotion.duration(
+      context,
+      ExpressiveMotion.medium,
+    );
+    if (duration == Duration.zero) {
+      _sourceScrollController.jumpTo(target);
+      return;
+    }
+    await _sourceScrollController.animateTo(
+      target,
       duration: duration,
       curve: ExpressiveMotion.spatial,
     );

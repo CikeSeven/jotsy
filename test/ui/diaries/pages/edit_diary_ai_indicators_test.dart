@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as quill;
 import 'package:drift/native.dart';
@@ -17,6 +18,7 @@ import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/ai/controllers/ai_memory_consolidation_flow.dart';
 import 'package:node_diary/ui/ai/pages/ai_recap_view_page.dart';
 import 'package:node_diary/ui/ai/providers/ai_memory_providers.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
@@ -30,6 +32,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_ai/diary_ai_prompts_strip.da
 import 'package:node_diary/ui/diaries/widgets/diary_ai/diary_image_ai_overlay.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_embedded_image.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_markdown_source/diary_markdown_source_editor.dart';
 import 'package:node_diary/ui/widgets/expressive_loading_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,7 +42,7 @@ import '../../../support/fake_ai.dart';
 /// 可控挂起与取消的假 AI 客户端：每次请求把 Completer 与 cancelToken 记入列表，
 /// 便于在测试中精确断言生成中标识与停止取消链路。
 class _ControllableAiClient extends AiChatClient {
-  _ControllableAiClient(this.pending)
+  _ControllableAiClient(this.pending, {this.deferCancel = false})
     : super(
         const AiProviderConfig(
           id: 'fake',
@@ -51,6 +54,10 @@ class _ControllableAiClient extends AiChatClient {
       );
 
   final List<_PendingAiCall> pending;
+
+  /// 为 true 时模拟底层网络取消后延迟退出：只有测试主动调用
+  /// `call.releaseAfterCancel()` 才真正结束，便于构造“旧请求晚于新请求退出”的竞态。
+  final bool deferCancel;
 
   @override
   Stream<AiChunk> stream(
@@ -71,6 +78,7 @@ class _ControllableAiClient extends AiChatClient {
         cancelToken.whenCancelled,
       ]);
       if (cancelToken.isCancelled) {
+        if (deferCancel) await call.cancelRelease.future;
         throw const AiException(AiFailureKind.cancelled);
       }
     }
@@ -93,6 +101,11 @@ class _PendingAiCall {
   final AiRequest request;
   final HttpCancelToken? cancelToken;
   final Completer<String> completer = Completer<String>();
+  final Completer<void> cancelRelease = Completer<void>();
+
+  void releaseAfterCancel() {
+    if (!cancelRelease.isCompleted) cancelRelease.complete();
+  }
 }
 
 class _RunningConsolidationNotifier extends AiMemoryConsolidationNotifier {
@@ -153,6 +166,7 @@ void main() {
     WidgetTester tester,
     Widget home, {
     List<dynamic> extraOverrides = const <dynamic>[],
+    bool deferCancel = false,
   }) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
@@ -166,7 +180,8 @@ void main() {
           aiServiceProvider.overrideWith(
             (ref) async => AiService(
               store: store,
-              clientFactory: (config, http) => _ControllableAiClient(pending),
+              clientFactory: (config, http) =>
+                  _ControllableAiClient(pending, deferCancel: deferCancel),
             ),
           ),
           ...extraOverrides.cast(),
@@ -610,4 +625,445 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
     await unmount(tester);
   });
+
+  testWidgets('suggest meta retry re-confirms sending when confirm=always', (
+    tester,
+  ) async {
+    await settings.setAiPrefsRaw(
+      '{"on":["suggest"],"privacy":{"confirm":"always"}}',
+    );
+    final draftId = (await tester.runAsync(() async {
+      final draft = const NewDiaryDraft(
+        title: 'Evening',
+        contentDocJson: '[{"insert":"Watched the sunset.\\n"}]',
+        contentText: 'Watched the sunset.',
+      ).toSnapshot();
+      return database.saveDiaryDraft(
+        title: draft.title,
+        contentText: draft.contentText,
+        payload: draft.payload,
+      );
+    }))!;
+
+    await pumpApp(
+      tester,
+      EditDiaryPage(
+        entryMode: EditDiaryEntryMode.create,
+        createDraftId: draftId,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip(l10n.diaryEditorMoreActions));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.aiSuggestMeta));
+    await flushAsync(tester);
+    await tester.pumpAndSettle();
+
+    // 首次确认发送。
+    expect(find.text(l10n.aiConfirmSendAction), findsOneWidget);
+    await tester.tap(find.text(l10n.aiConfirmSendAction));
+    await flushAsync(tester);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(pending, hasLength(1));
+
+    // 首次返回空建议 → 露出“重试”。
+    pending.single.completer.complete('{}');
+    await flushAsync(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.aiSuggestNothing), findsOneWidget);
+    expect(find.text(l10n.commonRetry), findsOneWidget);
+
+    // 点重试：必须再次弹出确认面板，且点取消时不发送新请求。
+    await tester.tap(find.text(l10n.commonRetry));
+    await flushAsync(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.aiConfirmSendAction), findsOneWidget);
+    expect(pending, hasLength(1));
+
+    await tester.tap(find.text(l10n.commonCancel));
+    await flushAsync(tester);
+    await tester.pumpAndSettle();
+    expect(pending, hasLength(1));
+    expect(find.text(l10n.commonRetry), findsOneWidget);
+
+    // 再次点重试并同意发送 → 才发出第 2 次请求。
+    await tester.tap(find.text(l10n.commonRetry));
+    await flushAsync(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.aiConfirmSendAction));
+    await flushAsync(tester);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(pending, hasLength(2));
+
+    pending.last.completer.complete('{"title":"Golden Sunset"}');
+    await flushAsync(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Golden Sunset'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
+    'undoing image description after subsequent edits removes only the '
+    'inserted description and preserves newer edits',
+    (tester) async {
+      final diaryId = (await tester.runAsync(
+        () => database.createDiary(
+          title: 'Photo edit',
+          contentDocJson:
+              '[{"insert":{"image":"$onePixelPng"}},{"insert":"\\n"}]',
+          contentText: '',
+          metadataJson: '{}',
+        ),
+      ))!;
+
+      await pumpApp(tester, EditDiaryPage(diaryId: diaryId));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DiaryEmbeddedImage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.aiImageDescribe));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+      pending.single.completer.complete('AI photo caption.');
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      final editor = tester
+          .widget<DiaryEditor>(find.byType(DiaryEditor))
+          .controller;
+      expect(editor.plainText, contains('AI photo caption.'));
+
+      // 用户在描述之后继续追加一段自己的文字，并将光标停在新段末尾。
+      final newPath = editor.document.root.children.last.path.next;
+      final tx = editor.state.transaction
+        ..insertNode(newPath, quill.paragraphNode(text: 'My own note.'))
+        ..afterSelection = quill.Selection.collapsed(
+          quill.Position(path: newPath, offset: 'My own note.'.length),
+        );
+      editor.apply(tx);
+      await tester.pump();
+      expect(editor.plainText, contains('My own note.'));
+
+      // 点击提示条中的“撤销”：只移除 AI 描述，保留用户新写的内容，且光标路径同步前移仍有效。
+      await tester.tap(find.text(l10n.commonUndo));
+      await tester.pumpAndSettle();
+      expect(editor.plainText, isNot(contains('AI photo caption.')));
+      expect(editor.plainText, contains('My own note.'));
+      final activeSel = editor.selection;
+      expect(activeSel, isNotNull);
+      final caretNode = editor.document.nodeAtPath(activeSel!.end.path);
+      expect(caretNode?.delta?.toPlainText(), 'My own note.');
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'stale cancelled title, image and import requests settling late never '
+    'clear active state of replacement requests',
+    (tester) async {
+      final diaryId = (await tester.runAsync(
+        () => database.createDiary(
+          title: '',
+          contentDocJson:
+              '[{"insert":{"image":"$onePixelPng"}},{"insert":"\\nWalked home.\\n"}]',
+          contentText: 'Walked home.',
+          metadataJson: '{}',
+        ),
+      ))!;
+
+      await pumpApp(tester, EditDiaryPage(diaryId: diaryId), deferCancel: true);
+      await tester.pumpAndSettle();
+
+      // 1) 标题生成：发起 → 停止 → 立即再发起 → 旧请求晚退出，新请求状态不变。
+      await tester.tap(find.byTooltip(l10n.aiSuggestTitle));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(1));
+      final oldTitleCall = pending.first;
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.byTooltip(l10n.aiPanelStop),
+        ),
+      );
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(l10n.aiSuggestTitle));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(2));
+
+      oldTitleCall.releaseAfterCancel();
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text(l10n.aiGeneratingTitle), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.byTooltip(l10n.aiPanelStop),
+        ),
+        findsOneWidget,
+      );
+
+      pending[1].completer.complete('{"title":"Homeward"}');
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Homeward'), findsOneWidget);
+
+      // 2) 图片描述：发起 → 停止 → 立即重新描述同一张图 → 旧请求晚退出，新徽章与停止项保留。
+      await tester.tap(find.byType(DiaryEmbeddedImage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.aiImageDescribe));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(3));
+      final oldImageCall = pending[2];
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.byTooltip(l10n.aiPanelStop),
+        ),
+      );
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DiaryEmbeddedImage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.aiImageDescribe));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(4));
+
+      oldImageCall.releaseAfterCancel();
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byType(DiaryImageAiOverlay), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.text(l10n.aiImageDescribing),
+        ),
+        findsOneWidget,
+      );
+
+      pending[3].completer.complete('Fresh image caption.');
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+      await unmount(tester);
+
+      // 3) 外部记忆导入：停止 → 立即重提 → 旧请求晚退出，新请求的停止按钮仍保持可见。
+      pending.clear();
+      await pumpApp(
+        tester,
+        Consumer(
+          builder: (BuildContext context, WidgetRef ref, _) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () =>
+                    unawaited(showAiMemoryImportSheet(context, ref)),
+                child: const Text('open-import'),
+              ),
+            ),
+          ),
+        ),
+        deferCancel: true,
+      );
+      await tester.tap(find.text('open-import'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'I enjoy green tea.');
+      await tester.tap(find.text(l10n.aiMemoryImportStart));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(1));
+      final oldImportCall = pending.first;
+
+      await tester.tap(find.text(l10n.aiPanelStop));
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.aiMemoryImportStart));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(2));
+
+      oldImportCall.releaseAfterCancel();
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text(l10n.aiMemoryImporting), findsOneWidget);
+      expect(find.text(l10n.aiPanelStop), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+
+      pending[1].completer.complete('{"items":[]}');
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'prompts strip cancels in-flight request when user starts typing',
+    (tester) async {
+      final title = TextEditingController();
+      final content = DiaryEditorController();
+      addTearDown(() {
+        title.dispose();
+        content.dispose();
+      });
+      HttpCancelToken? capturedToken;
+      final completer = Completer<List<String>?>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: DiaryAiPromptsStrip(
+              title: title,
+              content: content,
+              onGenerate: (HttpCancelToken token) {
+                capturedToken = token;
+                return completer.future;
+              },
+              onPick: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(l10n.aiPromptsStripLabel));
+      await tester.pump();
+      expect(capturedToken?.isCancelled, isFalse);
+      expect(find.text(l10n.aiPromptsLoading), findsOneWidget);
+
+      // 用户开始输入标题：灵感条收起的同时立即取消进行中的请求。
+      title.text = 'Started writing';
+      await tester.pumpAndSettle();
+      expect(capturedToken?.isCancelled, isTrue);
+    },
+  );
+
+  testWidgets(
+    'title activity pill scrolls back to top in Markdown source mode',
+    (tester) async {
+      final longBody = List<String>.generate(
+        80,
+        (int i) => 'Line $i of long markdown diary body.',
+      ).join('\n\n');
+      final diaryId = (await tester.runAsync(
+        () => database.createDiary(
+          title: 'Long Note',
+          contentDocJson: jsonEncode(<Map<String, Object?>>[
+            <String, Object?>{'insert': '$longBody\n'},
+          ]),
+          contentText: longBody,
+          metadataJson: '{}',
+        ),
+      ))!;
+
+      await pumpApp(tester, EditDiaryPage(diaryId: diaryId));
+      await tester.pumpAndSettle();
+
+      // 切换到 Markdown 源码模式。
+      await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+      await tester.pumpAndSettle();
+
+      final sourceEditor = tester.widget<DiaryMarkdownSourceEditor>(
+        find.byType(DiaryMarkdownSourceEditor),
+      );
+      sourceEditor.scrollController.jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(sourceEditor.scrollController.offset, greaterThan(0));
+
+      // 从阅读式编辑页「更多 → AI → AI 生成标题」触发。
+      await tester.tap(find.byTooltip(l10n.diaryEditorMoreActions));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.diaryReadingAiMenu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.aiSuggestTitle));
+      await flushAsync(tester);
+      // 等待弹出菜单收起退场（ExpressiveMotion.menuMorphExit = 340ms）后再点胶囊。
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(pending, hasLength(1));
+
+      // 点击顶部活动胶囊：源码模式应平滑滚回顶部。
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.text(l10n.aiGeneratingTitle),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(sourceEditor.scrollController.offset, 0);
+
+      pending.single.completer.complete('{"title":"Long Note"}');
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'external memory import fires onCommitting and rolls back atomically if '
+    'cancelled during commit',
+    (tester) async {
+      final token = HttpCancelToken();
+      var committingCalled = false;
+      Future<int?>? importFuture;
+
+      await pumpApp(
+        tester,
+        Consumer(
+          builder: (BuildContext context, WidgetRef ref, _) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () {
+                  importFuture = importExternalAiMemories(
+                    context,
+                    ref,
+                    pastedText: 'I love hiking and jazz music.',
+                    cancelToken: token,
+                    onCommitting: () {
+                      committingCalled = true;
+                      // 模拟进入提交阶段后收到取消：整批事务应原子回滚不残留脏行。
+                      token.cancel();
+                    },
+                  );
+                },
+                child: const Text('run-import'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('run-import'));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pending, hasLength(1));
+
+      pending.single.completer.complete(
+        '{"items":['
+        '{"kind":"fact","content":"Loves hiking on weekends."},'
+        '{"kind":"fact","content":"Enjoys listening to jazz music."}'
+        ']}',
+      );
+      final imported = await tester.runAsync(() => importFuture!);
+      expect(committingCalled, isTrue);
+      expect(imported, isNull);
+      final rows = await tester.runAsync(() => database.getAllAiMemories());
+      expect(rows, isEmpty);
+      await unmount(tester);
+    },
+  );
 }

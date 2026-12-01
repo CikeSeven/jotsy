@@ -1218,12 +1218,16 @@ Future<void> maybeRunAutoAiMemoryConsolidation(
 }
 
 /// P4：从其他 AI（ChatGPT / Claude 等）导出的记忆文字解析导入，全部进入待确认。
+///
+/// 在进入不可取消的数据库原子提交前回调 [onCommitting]，让界面撤下“停止”
+/// 按钮，避免停止后旧任务继续写入或重复提交。
 Future<int?> importExternalAiMemories(
   BuildContext context,
   WidgetRef ref, {
   required String pastedText,
   HttpCancelToken? cancelToken,
   VoidCallback? onRequestStarted,
+  VoidCallback? onCommitting,
 }) async {
   final trimmed = pastedText.trim();
   if (trimmed.isEmpty) return 0;
@@ -1284,37 +1288,58 @@ Future<int?> importExternalAiMemories(
     requireEvidence: false,
   );
   final db = ref.read(appDatabaseProvider);
+  if (cancelToken?.isCancelled ?? false) return null;
+  // 模型响应已解析完毕，即将进入原子写库提交：通知界面撤下停止按钮，
+  // 并在单个事务中完整写入；若期间取消则抛出哨兵异常整批回滚，确保
+  // 取消状态与落库结果严格一致。
+  onCommitting?.call();
   var createdCount = 0;
-  for (final item in parsed.items) {
-    final attrs = AiMemoryAttrs(
-      due: item.due,
-      granularity: item.granularity,
-      category: item.category,
-    );
-    await db.createAiMemory(
-      kind: item.kind.wire,
-      content: item.content,
-      attrsJson: attrs.isEmpty ? '{}' : jsonEncode(attrs.toJson()),
-      origin: AiMemoryOrigin.imported.wire,
-      status: AiMemoryStatus.pending.wire,
-      validFrom: item.validFrom,
-      validTo: item.validTo,
-      observedAt: now,
-      sensitive: item.sensitive,
-      sources: <AiMemorySourceInput>[
-        AiMemorySourceInput(
-          sourceKind: AiMemorySourceKind.user.wire,
-          sourceId: '',
-          createdAt: now,
-        ),
-      ],
-      actorKind: AiMemoryActorKind.user.wire,
-      actorId: 'import_external',
-      now: now,
-    );
-    createdCount += 1;
+  try {
+    await db.transaction(() async {
+      for (final item in parsed.items) {
+        if (cancelToken?.isCancelled ?? false) {
+          throw const _ImportCancelledException();
+        }
+        final attrs = AiMemoryAttrs(
+          due: item.due,
+          granularity: item.granularity,
+          category: item.category,
+        );
+        await db.createAiMemory(
+          kind: item.kind.wire,
+          content: item.content,
+          attrsJson: attrs.isEmpty ? '{}' : jsonEncode(attrs.toJson()),
+          origin: AiMemoryOrigin.imported.wire,
+          status: AiMemoryStatus.pending.wire,
+          validFrom: item.validFrom,
+          validTo: item.validTo,
+          observedAt: now,
+          sensitive: item.sensitive,
+          sources: <AiMemorySourceInput>[
+            AiMemorySourceInput(
+              sourceKind: AiMemorySourceKind.user.wire,
+              sourceId: '',
+              createdAt: now,
+            ),
+          ],
+          actorKind: AiMemoryActorKind.user.wire,
+          actorId: 'import_external',
+          now: now,
+        );
+        createdCount += 1;
+      }
+      if (cancelToken?.isCancelled ?? false) {
+        throw const _ImportCancelledException();
+      }
+    });
+  } on _ImportCancelledException {
+    return null;
   }
   return createdCount;
+}
+
+class _ImportCancelledException implements Exception {
+  const _ImportCancelledException();
 }
 
 class _ConsolidationChunk {

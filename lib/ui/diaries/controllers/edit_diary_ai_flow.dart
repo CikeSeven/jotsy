@@ -135,7 +135,11 @@ extension EditDiaryAiFlow on EditDiaryController {
         source,
         cancelToken: token,
         onRequestStarted: () {
-          if (!_state.mounted || token.isCancelled) return;
+          if (!_state.mounted ||
+              !identical(_state._aiImageTokens[key], token) ||
+              token.isCancelled) {
+            return;
+          }
           if (hasNodeId) _setImageNodeDescribing(nodeId, true);
           _upsertAiActivity(
             AiActivityItem(
@@ -149,11 +153,13 @@ extension EditDiaryAiFlow on EditDiaryController {
         },
       );
     } finally {
+      // 仅当该请求仍持有当前槽位令牌时清理状态：停止后立即重新描述同一张图时，
+      // 旧请求晚退出不得把新请求的徽章、胶囊与停止入口清掉。
       if (identical(_state._aiImageTokens[key], token)) {
         _state._aiImageTokens.remove(key);
+        if (hasNodeId) _setImageNodeDescribing(nodeId, false);
+        _removeAiActivity(activityId);
       }
-      if (hasNodeId) _setImageNodeDescribing(nodeId, false);
-      _removeAiActivity(activityId);
     }
   }
 
@@ -296,7 +302,11 @@ extension EditDiaryAiFlow on EditDiaryController {
         moods: moods,
         cancelToken: token,
         onRequestStarted: () {
-          if (!_state.mounted || token.isCancelled) return;
+          if (!_state.mounted ||
+              !identical(_state._aiTitleToken, token) ||
+              token.isCancelled) {
+            return;
+          }
           _state._aiTitleGenerating.value = true;
           _upsertAiActivity(
             AiActivityItem(
@@ -304,19 +314,25 @@ extension EditDiaryAiFlow on EditDiaryController {
               label: _state.context.l10n.aiGeneratingTitle,
               startedAt: DateTime.now(),
               onStop: stopAiTitle,
-              onTap: () => unawaited(_state._readingScroll.revealTop()),
+              onTap: () => unawaited(
+                _state._sourceMode
+                    ? _state._revealSourceTop()
+                    : _state._readingScroll.revealTop(),
+              ),
             ),
           );
         },
       );
     } finally {
+      // 仅当令牌仍归属本次请求时复位界面状态：停止后立即重新发起时，旧请求
+      // 晚退出不得关闭新请求的加载按钮、移除活动胶囊或提前解锁 _aiBusy。
       if (identical(_state._aiTitleToken, token)) {
         _state._aiTitleToken = null;
-      }
-      if (_state.mounted) {
-        _state._aiTitleGenerating.value = false;
-        _removeAiActivity('title');
-        if (_state._aiBusy) _state.setState(() => _state._aiBusy = false);
+        if (_state.mounted) {
+          _state._aiTitleGenerating.value = false;
+          _removeAiActivity('title');
+          if (_state._aiBusy) _state.setState(() => _state._aiBusy = false);
+        }
       }
     }
     if (token.isCancelled ||
@@ -359,8 +375,36 @@ extension EditDiaryAiFlow on EditDiaryController {
     final ready = prepared;
     final choice = await showAiSuggestionLoadingSheet(
       _state.context,
-      loader: (HttpCancelToken token) =>
-          executeAiSuggestion(ready, cancelToken: token),
+      loader:
+          (
+            BuildContext sheetContext,
+            HttpCancelToken token, {
+            required bool isRetry,
+            required VoidCallback onRequestStarted,
+          }) async {
+            AiSuggestionPrepared currentPrepared = ready;
+            if (isRetry) {
+              // 手动重试必须重新走 confirmAiSend，满足“每次都问”等隐私确认规则。
+              final latestTags =
+                  _state.ref.read(tagListProvider).value ?? const <Tag>[];
+              final latestMoods =
+                  _state.ref.read(moodOptionsProvider).value ??
+                  const <String>[];
+              final refreshed = await prepareAiSuggestion(
+                sheetContext,
+                _state.ref,
+                diary: aiDiarySnapshot(),
+                tags: <String>[for (final tag in latestTags) tag.name],
+                moods: latestMoods,
+              );
+              if (refreshed == null || token.isCancelled) {
+                throw const AiException(AiFailureKind.cancelled);
+              }
+              currentPrepared = refreshed;
+            }
+            onRequestStarted();
+            return executeAiSuggestion(currentPrepared, cancelToken: token);
+          },
       selectedTags: selectedNames,
     );
     if (choice == null || choice.isEmpty || !_state.mounted) return;

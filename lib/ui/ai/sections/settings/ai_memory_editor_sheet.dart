@@ -731,39 +731,64 @@ class _AiMemoryImportSheet extends ConsumerStatefulWidget {
 class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
   final TextEditingController _controller = TextEditingController();
   bool _running = false;
+  bool _committing = false;
   HttpCancelToken? _token;
 
   @override
   void dispose() {
-    _token?.cancel();
+    if (!_committing) _token?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   void _stop() {
+    if (_committing) return;
     final token = _token;
     _token = null;
     token?.cancel();
-    if (mounted && _running) setState(() => _running = false);
+    if (mounted && _running) {
+      setState(() {
+        _running = false;
+        _committing = false;
+      });
+    }
   }
 
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _running) return;
     final token = _token = HttpCancelToken();
-    setState(() => _running = true);
+    setState(() {
+      _running = true;
+      _committing = false;
+    });
     try {
       final count = await importExternalAiMemories(
         context,
         ref,
         pastedText: text,
         cancelToken: token,
+        onCommitting: () {
+          if (mounted && identical(_token, token)) {
+            setState(() => _committing = true);
+          }
+        },
       );
-      if (!mounted || token.isCancelled) return;
+      if (!mounted || !identical(_token, token)) return;
+      if (!_committing && token.isCancelled) return;
       if (count != null) Navigator.of(context).pop(count);
     } finally {
-      if (identical(_token, token)) _token = null;
-      if (mounted) setState(() => _running = false);
+      // 仅当令牌仍归属当前导入请求时重置状态：停止后立即重新提交时，旧请求
+      // 晚退出不得隐藏新请求的停止按钮或提前恢复输入。
+      if (identical(_token, token)) {
+        _token = null;
+        if (mounted) {
+          setState(() {
+            _running = false;
+            _committing = false;
+          });
+        }
+      }
     }
   }
 
@@ -773,90 +798,95 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     // 随软键盘弹起与多行输入框增高一起抬升面板，同时只在 KeyboardInsetPadding
-    // 这一层消费 viewInsets，避免编辑区随键盘动画逐帧重建。
-    return AiTapOutsideUnfocus(
-      child: KeyboardInsetPadding(
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  l10n.aiMemoryImportTitle,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+    // 这一层消费 viewInsets，避免编辑区随键盘动画逐帧重建；写库提交阶段禁止退出，
+    // 确保本批结果完整反馈给调用方。
+    return PopScope(
+      canPop: !_committing,
+      child: AiTapOutsideUnfocus(
+        child: KeyboardInsetPadding(
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    l10n.aiMemoryImportTitle,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.aiMemoryImportHint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    height: 1.5,
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.aiMemoryImportHint,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.5,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _controller,
-                  enabled: !_running,
-                  minLines: 5,
-                  maxLines: 12,
-                  decoration: InputDecoration(
-                    hintText: l10n.aiMemoryImportHint,
-                    alignLabelWithHint: true,
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controller,
+                    enabled: !_running,
+                    minLines: 5,
+                    maxLines: 12,
+                    decoration: InputDecoration(
+                      hintText: l10n.aiMemoryImportHint,
+                      alignLabelWithHint: true,
+                    ),
+                    contextMenuBuilder: appTextContextMenuBuilder,
                   ),
-                  contextMenuBuilder: appTextContextMenuBuilder,
-                ),
-                const SizedBox(height: 14),
-                if (_running)
-                  Row(
-                    children: <Widget>[
-                      ExpressiveLoadingIndicator(
-                        size: 18,
-                        semanticLabel: l10n.aiMemoryImporting,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l10n.aiMemoryImporting,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
+                  const SizedBox(height: 14),
+                  if (_running)
+                    Row(
+                      children: <Widget>[
+                        ExpressiveLoadingIndicator(
+                          size: 18,
+                          semanticLabel: l10n.aiMemoryImporting,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            l10n.aiMemoryImporting,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.onSurfaceVariant,
+                        if (!_committing)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.onSurfaceVariant,
+                            ),
+                            onPressed: _stop,
+                            icon: const FaIcon(FontAwesomeIcons.stop, size: 12),
+                            label: Text(l10n.aiPanelStop),
+                          ),
+                      ],
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.onSurfaceVariant,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(l10n.commonCancel),
                         ),
-                        onPressed: _stop,
-                        icon: const FaIcon(FontAwesomeIcons.stop, size: 12),
-                        label: Text(l10n.aiPanelStop),
-                      ),
-                    ],
-                  )
-                else
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: <Widget>[
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.onSurfaceVariant,
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: _submit,
+                          child: Text(l10n.aiMemoryImportStart),
                         ),
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: Text(l10n.commonCancel),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: _submit,
-                        child: Text(l10n.aiMemoryImportStart),
-                      ),
-                    ],
-                  ),
-              ],
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         ),

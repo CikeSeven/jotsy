@@ -40,14 +40,20 @@ void main() {
   ) async {
     final context = await pumpHost(tester);
     final completer = Completer<AiSuggestion?>();
+    final retryFlags = <bool>[];
     final future = showAiSuggestionLoadingSheet(
       context,
-      loader: (_) => completer.future,
+      loader: (_, _, {required isRetry, required onRequestStarted}) {
+        retryFlags.add(isRetry);
+        onRequestStarted();
+        return completer.future;
+      },
       selectedTags: const <String>{'already'},
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
+    expect(retryFlags, <bool>[false]);
     expect(find.byType(ExpressiveLoadingIndicator), findsOneWidget);
     expect(find.text(l10n.aiSuggesting), findsOneWidget);
     expect(find.text(l10n.aiSuggestLoadingHint), findsOneWidget);
@@ -85,8 +91,9 @@ void main() {
     final completer = Completer<AiSuggestion?>();
     final future = showAiSuggestionLoadingSheet(
       context,
-      loader: (token) {
+      loader: (_, token, {required isRetry, required onRequestStarted}) {
         capturedToken = token;
+        onRequestStarted();
         return completer.future;
       },
       selectedTags: const <String>{},
@@ -102,16 +109,25 @@ void main() {
     expect(await future, isNull);
   });
 
-  testWidgets('failure shows error view and retries cleanly', (tester) async {
+  testWidgets('failure shows error view, passes isRetry, handles declined '
+      'retry confirmation and succeeds on next retry', (tester) async {
     final context = await pumpHost(tester);
     var attempts = 0;
+    final retryFlags = <bool>[];
     final future = showAiSuggestionLoadingSheet(
       context,
-      loader: (_) async {
+      loader: (_, _, {required isRetry, required onRequestStarted}) async {
         attempts++;
+        retryFlags.add(isRetry);
         if (attempts == 1) {
+          onRequestStarted();
           throw const AiException(AiFailureKind.network, detail: 'offline');
         }
+        if (attempts == 2) {
+          // 模拟用户在重试的隐私确认里点“取消”（未调用 onRequestStarted）。
+          throw const AiException(AiFailureKind.cancelled);
+        }
+        onRequestStarted();
         return const AiSuggestion(title: 'Recovered Title');
       },
       selectedTags: const <String>{},
@@ -119,12 +135,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(attempts, 1);
+    expect(retryFlags, <bool>[false]);
     expect(find.text(l10n.commonRetry), findsOneWidget);
 
+    // 第一次重试取消确认：保留错误态，可再次重试。
+    await tester.tap(find.text(l10n.commonRetry));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(retryFlags, <bool>[false, true]);
+    expect(find.text(l10n.commonRetry), findsOneWidget);
+
+    // 第二次重试确认发送并成功。
     await tester.tap(find.text(l10n.commonRetry));
     await tester.pumpAndSettle();
 
-    expect(attempts, 2);
+    expect(attempts, 3);
+    expect(retryFlags, <bool>[false, true, true]);
     expect(find.text('Recovered Title'), findsOneWidget);
 
     await tester.tap(find.text(l10n.commonConfirm));

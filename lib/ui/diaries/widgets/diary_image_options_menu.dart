@@ -149,12 +149,16 @@ Future<void> showDiaryImageOptions(
       }
       current ??= controller.document.nodeAtPath(node.path);
       if (current == null) return;
+      final insertPath = current.path.next;
       final transaction = controller.state.transaction
-        ..insertNode(current.path.next, af.paragraphNode(text: text))
+        ..insertNode(insertPath, af.paragraphNode(text: text))
         ..afterSelection = af.Selection.collapsed(
-          af.Position(path: current.path.next, offset: text.length),
+          af.Position(path: insertPath, offset: text.length),
         );
       controller.apply(transaction);
+      // insertNode 默认会深拷贝并生成新节点 id，必须在 apply 之后从文档取真实 id。
+      final insertedId = controller.document.nodeAtPath(insertPath)?.id;
+      final insertedRevision = controller.revision;
       if (context.mounted) {
         unawaited(
           HomeHintVisibilityScope.showTrackedSnackBar(
@@ -165,8 +169,74 @@ Future<void> showDiaryImageOptions(
               action: SnackBarAction(
                 label: l10n.commonUndo,
                 onPressed: () {
-                  if (!controller.isDisposed && !controller.readOnly) {
+                  if (controller.isDisposed || controller.readOnly) return;
+                  if (controller.revision == insertedRevision) {
                     controller.undo();
+                    return;
+                  }
+                  // 插入之后用户已继续编辑正文：绝不调用全局 undo（会误撤最新编辑），
+                  // 只精准移除本次插入且尚未被改写的那一段描述，并同步平移后续选区路径。
+                  if (insertedId == null) return;
+                  for (final item in walkDiaryEditorNodes(
+                    controller.document,
+                  )) {
+                    if (item.id == insertedId) {
+                      if (item.parent != null &&
+                          item.delta?.toPlainText() == text) {
+                        final path = item.path;
+                        final root = controller.document.root;
+                        final needsBlank =
+                            item.parent == root && root.children.length == 1;
+                        final removeTx = controller.state.transaction
+                          ..deleteNode(item);
+                        if (needsBlank) {
+                          removeTx.insertNode(path, af.paragraphNode());
+                        }
+                        final sel = controller.selection;
+                        if (sel == null) {
+                          controller.apply(removeTx, updateSelection: false);
+                        } else {
+                          bool touchesRemoved(af.Path p) =>
+                              path.equals(p) || path.isAncestorOf(p);
+                          if (touchesRemoved(sel.start.path) ||
+                              touchesRemoved(sel.end.path)) {
+                            if (needsBlank) {
+                              removeTx.afterSelection = af.Selection.collapsed(
+                                af.Position(path: path),
+                              );
+                            } else if (item.previous case final prev?) {
+                              removeTx.afterSelection = af.Selection.collapsed(
+                                af.Position(
+                                  path: prev.path,
+                                  offset: prev.delta?.length ?? 0,
+                                ),
+                              );
+                            } else if (item.next case final next?) {
+                              removeTx.afterSelection = af.Selection.collapsed(
+                                af.Position(
+                                  path: af.transformPath(path, next.path, -1),
+                                ),
+                              );
+                            }
+                          } else {
+                            removeTx.afterSelection = af.Selection(
+                              start: sel.start.copyWith(
+                                path: af.transformPath(
+                                  path,
+                                  sel.start.path,
+                                  -1,
+                                ),
+                              ),
+                              end: sel.end.copyWith(
+                                path: af.transformPath(path, sel.end.path, -1),
+                              ),
+                            );
+                          }
+                          controller.apply(removeTx);
+                        }
+                      }
+                      break;
+                    }
                   }
                 },
               ),

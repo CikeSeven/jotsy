@@ -140,6 +140,7 @@ import 'package:node_diary/ui/diaries/controllers/diary_ai_editing.dart';
 import 'package:node_diary/ui/ai/controllers/ai_prompts_flow.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_block_commands.dart';
 import 'package:node_diary/ui/ai/controllers/ai_reply_flow.dart';
+import 'package:node_diary/core/services/ai/ai_failure.dart';
 import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:node_diary/ui/widgets/expressive_loading_indicator.dart';
 import 'package:node_diary/ui/anniversaries/controllers/anniversary_navigation.dart';
@@ -1763,8 +1764,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                             MediaQuery.viewPaddingOf(context).top +
                             FloatingTopBar.extent +
                             4,
-                        onRevealReplies: () =>
-                            unawaited(_readingScroll.revealFooter()),
+                        onRevealReplies: () => unawaited(
+                          _sourceMode
+                              ? _revealSourceBottom()
+                              : _readingScroll.revealFooter(),
+                        ),
                       ),
                       DiaryMediaImportOverlay(
                         copying: _mediaImportController.isCopying,

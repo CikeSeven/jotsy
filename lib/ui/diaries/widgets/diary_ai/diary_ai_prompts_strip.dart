@@ -59,8 +59,52 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
   bool _dismissed = false;
   HttpCancelToken? _token;
 
+  bool get _isEmpty =>
+      widget.title.text.trim().isEmpty && !widget.content.hasContent;
+
+  @override
+  void initState() {
+    super.initState();
+    _bindListeners(widget);
+  }
+
+  @override
+  void didUpdateWidget(covariant DiaryAiPromptsStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.title != widget.title ||
+        oldWidget.content != widget.content) {
+      _unbindListeners(oldWidget);
+      _bindListeners(widget);
+      if (!_isEmpty && (_loading || _token != null)) {
+        final token = _token;
+        _token = null;
+        token?.cancel();
+        _loading = false;
+      }
+    }
+  }
+
+  void _bindListeners(DiaryAiPromptsStrip target) {
+    target.title.addListener(_onInputChanged);
+    target.content.addListener(_onInputChanged);
+  }
+
+  void _unbindListeners(DiaryAiPromptsStrip target) {
+    target.title.removeListener(_onInputChanged);
+    target.content.removeListener(_onInputChanged);
+  }
+
+  /// 用户开始输入标题或正文时灵感条立即收起，同时取消进行中的请求，避免
+  /// 停止入口隐藏后仍在后台继续调用 AI。
+  void _onInputChanged() {
+    if (!_isEmpty && (_loading || _token != null)) {
+      _stop();
+    }
+  }
+
   @override
   void dispose() {
+    _unbindListeners(widget);
     _token?.cancel();
     super.dispose();
   }
@@ -78,6 +122,7 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
     setState(() => _loading = true);
     List<String>? prompts;
     var cues = const <AiPromptsMemoryCue>[];
+    var isCurrent = false;
     try {
       if (widget.onGenerateWithCues case final loader?) {
         final result = await loader(token);
@@ -89,9 +134,10 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
         prompts = await widget.onGenerate(token);
       }
     } finally {
-      if (identical(_token, token)) _token = null;
+      isCurrent = identical(_token, token);
+      if (isCurrent) _token = null;
     }
-    if (!mounted || token.isCancelled) return;
+    if (!mounted || !isCurrent || token.isCancelled) return;
     setState(() {
       _loading = false;
       if (prompts != null && prompts.isNotEmpty) {
@@ -106,9 +152,7 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[widget.title, widget.content]),
       builder: (BuildContext context, Widget? child) {
-        final empty =
-            widget.title.text.trim().isEmpty && !widget.content.hasContent;
-        final visible = empty && !_dismissed;
+        final visible = _isEmpty && !_dismissed;
         return AnimatedSize(
           duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),
           curve: ExpressiveMotion.effects,
@@ -330,12 +374,14 @@ class _PromptsSheetState extends State<_PromptsSheet> {
     final token = _token = HttpCancelToken();
     setState(() => _loading = true);
     List<String>? prompts;
+    var isCurrent = false;
     try {
       prompts = await widget.generate(token);
     } finally {
-      if (identical(_token, token)) _token = null;
+      isCurrent = identical(_token, token);
+      if (isCurrent) _token = null;
     }
-    if (!mounted || token.isCancelled) return;
+    if (!mounted || !isCurrent || token.isCancelled) return;
     setState(() {
       _loading = false;
       if (prompts != null) _prompts = prompts;

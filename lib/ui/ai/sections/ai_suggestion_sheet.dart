@@ -51,11 +51,22 @@ Future<AiSuggestionChoice?> showAiSuggestionSheet(
   );
 }
 
+/// 建议面板的加载回调：[isRetry] 为 true 时表示用户手动点击了“重试”，
+/// 调用方须重新执行隐私确认（`confirmAiSend`），确认通过后调用
+/// [onRequestStarted] 再发出请求；取消确认时抛出 [AiFailureKind.cancelled]。
+typedef AiSuggestionLoader =
+    Future<AiSuggestion?> Function(
+      BuildContext sheetContext,
+      HttpCancelToken token, {
+      required bool isRetry,
+      required VoidCallback onRequestStarted,
+    });
+
 /// 智能填写的建议面板（先开面板，在面板内加载并可随时停止 / 失败就地重试）：
 /// 下拉关闭或点“停止”都会取消传入 [loader] 的 [HttpCancelToken]。
 Future<AiSuggestionChoice?> showAiSuggestionLoadingSheet(
   BuildContext context, {
-  required Future<AiSuggestion?> Function(HttpCancelToken token) loader,
+  required AiSuggestionLoader loader,
   required Set<String> selectedTags,
   bool includeTitle = true,
 }) {
@@ -81,7 +92,7 @@ class _SuggestionSheet extends StatefulWidget {
   }) : assert(initialSuggestion != null || loader != null);
 
   final AiSuggestion? initialSuggestion;
-  final Future<AiSuggestion?> Function(HttpCancelToken token)? loader;
+  final AiSuggestionLoader? loader;
   final Set<String> selectedTags;
   final bool includeTitle;
 
@@ -92,6 +103,7 @@ class _SuggestionSheet extends StatefulWidget {
 class _SuggestionSheetState extends State<_SuggestionSheet> {
   AiSuggestion? _suggestion;
   bool _loading = false;
+  bool _awaitingRetryConfirm = false;
   Object? _error;
   HttpCancelToken? _token;
 
@@ -128,37 +140,74 @@ class _SuggestionSheetState extends State<_SuggestionSheet> {
     _mood = suggestion.mood != null;
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool isRetry = false}) async {
     final loader = widget.loader;
     if (loader == null) return;
+    if (isRetry && _awaitingRetryConfirm) return;
     _token?.cancel();
     final token = _token = HttpCancelToken();
-    setState(() {
-      _loading = true;
-      _error = null;
-      _suggestion = null;
-    });
+    final previousError = _error;
+    final previousSuggestion = _suggestion;
+    if (isRetry) {
+      // 重试前可能弹出 confirmAiSend 确认面板：确认通过进入实际请求前保持
+      // 原视图不闪加载动画，同时禁止连点重复弹出确认。
+      setState(() => _awaitingRetryConfirm = true);
+    } else {
+      setState(() {
+        _loading = true;
+        _awaitingRetryConfirm = false;
+        _error = null;
+        _suggestion = null;
+      });
+    }
     try {
-      final result = await loader(token);
-      if (!mounted || token.isCancelled) return;
+      final result = await loader(
+        context,
+        token,
+        isRetry: isRetry,
+        onRequestStarted: () {
+          if (!mounted || !identical(_token, token) || token.isCancelled) {
+            return;
+          }
+          if (!_loading || _awaitingRetryConfirm) {
+            setState(() {
+              _loading = true;
+              _awaitingRetryConfirm = false;
+              _error = null;
+              _suggestion = null;
+            });
+          }
+        },
+      );
+      if (!mounted || !identical(_token, token) || token.isCancelled) return;
       setState(() {
         _loading = false;
+        _awaitingRetryConfirm = false;
         if (result != null) _applySuggestion(result);
       });
     } on AiException catch (error) {
-      if (!mounted ||
-          token.isCancelled ||
-          error.kind == AiFailureKind.cancelled) {
+      if (!mounted || !identical(_token, token)) return;
+      if (token.isCancelled) return;
+      if (error.kind == AiFailureKind.cancelled) {
+        // 手动重试前在 confirmAiSend 里点取消：不发请求，恢复到重试前的状态。
+        setState(() {
+          _loading = false;
+          _awaitingRetryConfirm = false;
+          _error = previousError;
+          if (previousSuggestion != null) _applySuggestion(previousSuggestion);
+        });
         return;
       }
       setState(() {
         _loading = false;
+        _awaitingRetryConfirm = false;
         _error = error;
       });
     } catch (error) {
-      if (!mounted || token.isCancelled) return;
+      if (!mounted || !identical(_token, token) || token.isCancelled) return;
       setState(() {
         _loading = false;
+        _awaitingRetryConfirm = false;
         _error = error;
       });
     } finally {
@@ -302,7 +351,9 @@ class _SuggestionSheetState extends State<_SuggestionSheet> {
         const SizedBox(height: 16),
         AiErrorView(
           error: _error!,
-          onRetry: widget.loader == null ? null : () => unawaited(_load()),
+          onRetry: widget.loader == null || _awaitingRetryConfirm
+              ? null
+              : () => unawaited(_load(isRetry: true)),
         ),
         const SizedBox(height: 12),
         Row(
@@ -354,7 +405,9 @@ class _SuggestionSheetState extends State<_SuggestionSheet> {
             if (widget.loader != null) ...<Widget>[
               const SizedBox(width: 8),
               TextButton(
-                onPressed: () => unawaited(_load()),
+                onPressed: _awaitingRetryConfirm
+                    ? null
+                    : () => unawaited(_load(isRetry: true)),
                 child: Text(l10n.commonRetry),
               ),
             ],

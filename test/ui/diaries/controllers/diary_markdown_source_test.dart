@@ -124,21 +124,25 @@ void main() {
           'Plain **bold** and `code` [link](https://example.com) {align=center}',
         ),
       );
-      expect(session.initialText, contains('[Photo 1]'));
+      expect(session.initialText, contains('![Photo 1](media/photo_1.jpg)'));
       expect(session.initialText, contains('- [ ] Buy milk'));
       expect(session.initialText, contains('  Oat milk'));
       expect(
         session.initialText,
-        contains(
-          '<callout icon="💡" tone="yellow">Remember to stretch</callout>',
-        ),
+        contains('> [!WARNING]\n> Remember to stretch {icon=💡}'),
       );
       expect(session.initialText, contains('```dart\nvoid main() {}\n```'));
-      expect(session.initialText, contains('[Audio 1: Sea Breeze]'));
+      expect(
+        session.initialText,
+        contains('[Audio 1: Sea Breeze](media/clip.m4a)'),
+      );
       expect(session.initialText, contains('---'));
       expect(
         session.marks,
-        containsAll(<String>['[Photo 1]', '[Audio 1: Sea Breeze]']),
+        containsAll(<String>[
+          '![Photo 1](media/photo_1.jpg)',
+          '[Audio 1: Sea Breeze](media/clip.m4a)',
+        ]),
       );
 
       final result = session.apply(session.initialText);
@@ -150,8 +154,11 @@ void main() {
       final doc = sampleRichDocument();
       final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nZh);
 
-      expect(session.initialText, contains('[图片 1]'));
-      expect(session.initialText, contains('[录音 1: Sea Breeze]'));
+      expect(session.initialText, contains('![图片 1](media/photo_1.jpg)'));
+      expect(
+        session.initialText,
+        contains('[录音 1: Sea Breeze](media/clip.m4a)'),
+      );
 
       final edited = session.initialText
           .replaceFirst('## Morning Notes', '# Evening Notes')
@@ -188,9 +195,9 @@ void main() {
       final doc = sampleRichDocument();
       final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
       final lines = session.initialText.split('\n')
-        ..remove('[Photo 1]')
-        ..remove('[Audio 1: Sea Breeze]')
-        ..insert(0, '[Photo 1]');
+        ..remove('![Photo 1](media/photo_1.jpg)')
+        ..remove('[Audio 1: Sea Breeze](media/clip.m4a)')
+        ..insert(0, '![Photo 1](media/photo_1.jpg)');
 
       final result = session.apply(lines.join('\n'));
       expect(result.changed, isTrue);
@@ -319,7 +326,10 @@ void main() {
       final children = diaryBlockChildren(diaryBlocksRoot(result.document)!);
       expect(children.first[kDiaryBlockTypeKey], kDiaryBlockCode);
       expect(diaryBlockText(children.first), contains('final draft = 1;'));
-      expect(diaryBlockText(children.first), isNot(contains('[Photo 1]')));
+      expect(
+        diaryBlockText(children.first),
+        isNot(contains('![Photo 1](media/photo_1.jpg)')),
+      );
 
       // 原图片块与原音频块均被保留，没有被未闭合围栏吞成纯文本。
       final images = children
@@ -362,10 +372,15 @@ void main() {
           },
         };
         final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
-        expect(session.initialText, '[Photo 1]\n[Photo 2]');
+        expect(
+          session.initialText,
+          '![Photo 1](media/same.jpg)\n![Photo 2](media/same.jpg)',
+        );
 
         // 把第一条移到末尾：宽 456 的块在前、宽 123 的块在后。
-        final swapped = session.apply('[Photo 2]\n[Photo 1]');
+        final swapped = session.apply(
+          '![Photo 2](media/same.jpg)\n![Photo 1](media/same.jpg)',
+        );
         expect(swapped.changed, isTrue);
         final children = diaryBlockChildren(diaryBlocksRoot(swapped.document)!);
         expect(children, hasLength(2));
@@ -473,7 +488,8 @@ void main() {
         },
       };
       final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
-      const edited = '[Photo 1]\n![remote](https://example.com/new.png)';
+      const edited =
+          '![Photo 1](media/existing.jpg)\n![remote](https://example.com/new.png)';
 
       final thumbOn = session.apply(edited, defaultMediaThumbnail: true);
       final onNodes = diaryBlockChildren(diaryBlocksRoot(thumbOn.document)!);

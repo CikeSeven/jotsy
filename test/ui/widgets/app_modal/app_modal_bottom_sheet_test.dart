@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
 import 'package:node_diary/ui/widgets/app_modal/app_modal_bottom_sheet.dart';
 import 'package:node_diary/ui/widgets/glass/glass_surface.dart';
 
@@ -285,5 +286,49 @@ void main() {
       expect(after, greaterThan(before));
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('动态关闭锁（canDismiss）', () {
+    for (final glass in <bool>[false, true]) {
+      testWidgets('glass=$glass：canDismiss 为 false 时拦截下拉拖拽与点蒙层，解锁后恢复关闭', (
+        WidgetTester tester,
+      ) async {
+        final canDismiss = ValueNotifier<bool>(true);
+        addTearDown(canDismiss.dispose);
+        await tester.pumpWidget(
+          modalHarness(
+            style: glass ? kGlassStyle : AppGlassStyle.defaults,
+            onOpen: (BuildContext context) => showAppModalBottomSheet<void>(
+              context: context,
+              useSafeArea: true,
+              showDragHandle: true,
+              canDismiss: canDismiss,
+              builder: (_) => _body,
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.text('body'), findsOneWidget);
+
+        // 锁定后：下拉拖拽与点击顶部蒙层都不得关闭面板。
+        canDismiss.value = false;
+        await tester.pumpAndSettle();
+        await tester.fling(find.text('body'), const Offset(0, 400), 1200);
+        await tester.pumpAndSettle();
+        expect(find.text('body'), findsOneWidget);
+
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+        expect(find.text('body'), findsOneWidget);
+
+        // 解锁后：下拉拖拽恢复可用并顺利关闭。
+        canDismiss.value = true;
+        await tester.pumpAndSettle();
+        await tester.fling(find.text('body'), const Offset(0, 400), 1200);
+        await tester.pumpAndSettle();
+        expect(find.text('body'), findsNothing);
+      });
+    }
   });
 }

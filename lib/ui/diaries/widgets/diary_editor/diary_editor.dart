@@ -123,6 +123,13 @@ class DiaryEditorScrollHandle {
   /// 胶囊时用。
   Future<void> revealTop() => _editor?._scrollToItem(0) ?? Future<void>.value();
 
+  /// 把指定节点滚进视口（如点击顶部 AI 活动胶囊跳回正在描述的图片）。
+  Future<void> revealNode(af.Node node) {
+    final index = itemIndexOfNode(node);
+    if (index < 0) return Future<void>.value();
+    return _editor?._scrollToItem(index) ?? Future<void>.value();
+  }
+
   void _notifyPositionsChanged() => _positionsRelay.notify();
 
   /// 释放内部转发器（由持有者页面在 dispose 时调用）。

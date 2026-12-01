@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
+import '../controllers/diary_ai_editing.dart';
 import '../controllers/diary_editor_controller.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/services/app_platform.dart';
@@ -50,6 +51,7 @@ Future<void> showDiaryImageOptions(
       ? controller.imageCoverActions
       : null;
   final isCover = coverActions?.isCover(source) ?? false;
+  final describing = controller.describingImageNodeIds.value.contains(node.id);
   final picked = await showAppDialog<_ImageMenuResult>(
     context: context,
     builder: (BuildContext dialogContext) => _DiaryImageOptionsDialog(
@@ -59,7 +61,11 @@ Future<void> showDiaryImageOptions(
       folded: folded,
       canSetCover: coverActions != null,
       isCover: isCover,
-      describe: !readOnly && controller.aiImageDescriber != null,
+      describe:
+          !readOnly &&
+          (controller.onAiDescribeImage != null ||
+              controller.aiImageDescriber != null),
+      describing: describing,
     ),
   );
   if (picked == null || !context.mounted || controller.isDisposed) {
@@ -127,18 +133,39 @@ Future<void> showDiaryImageOptions(
       }
     case _ImageAction.delete:
       DiaryImageEmbedActions.remove(controller, node: node);
+    case _ImageAction.stopDescribe:
+      controller.stopAiImageDescriber?.call(node.id);
     case _ImageAction.describe:
-      final text = await controller.aiImageDescriber?.call(source);
+      if (controller.onAiDescribeImage case final handler?) {
+        await handler(node, source);
+        return;
+      }
+      final text = await controller.aiImageDescriber?.call(
+        source,
+        nodeId: node.id,
+      );
       if (text == null || controller.isDisposed || controller.readOnly) return;
-      // 描述作为图片下方的一段文字，一次事务、一步撤销。
-      final current = controller.document.nodeAtPath(node.path);
-      if (current == null) return;
-      final transaction = controller.state.transaction
-        ..insertNode(current.path.next, af.paragraphNode(text: text))
-        ..afterSelection = af.Selection.collapsed(
-          af.Position(path: current.path.next, offset: text.length),
+      final inserted = insertDiaryAiImageDescription(
+        controller,
+        text: text,
+        anchorNodeId: node.id,
+        fallbackPath: node.path,
+      );
+      if (inserted != null && context.mounted) {
+        unawaited(
+          HomeHintVisibilityScope.showTrackedSnackBar(
+            context: context,
+            snackBar: SnackBar(
+              persist: false,
+              content: Text(l10n.aiImageDescribed),
+              action: SnackBarAction(
+                label: l10n.commonUndo,
+                onPressed: () => undoDiaryAiInsertedBlock(controller, inserted),
+              ),
+            ),
+          ),
         );
-      controller.apply(transaction);
+      }
   }
 }
 
@@ -263,6 +290,7 @@ enum _ImageAction {
   copy,
   save,
   describe,
+  stopDescribe,
   delete,
 }
 
@@ -277,6 +305,7 @@ class _DiaryImageOptionsDialog extends StatefulWidget {
     required this.canSetCover,
     required this.isCover,
     required this.describe,
+    required this.describing,
   });
 
   final String source;
@@ -297,6 +326,9 @@ class _DiaryImageOptionsDialog extends StatefulWidget {
 
   /// 显示“AI 描述图片”（图片理解可用的编辑页）。
   final bool describe;
+
+  /// 该张图片正在由 AI 描述中：切换为“停止描述图片”防重并可中止。
+  final bool describing;
 
   @override
   State<_DiaryImageOptionsDialog> createState() =>
@@ -414,9 +446,15 @@ class _DiaryImageOptionsDialogState extends State<_DiaryImageOptionsDialog> {
         ),
         if (describe)
           item(
-            _ImageAction.describe,
-            FontAwesomeIcons.wandMagicSparkles,
-            l10n.aiImageDescribe,
+            widget.describing
+                ? _ImageAction.stopDescribe
+                : _ImageAction.describe,
+            widget.describing
+                ? FontAwesomeIcons.stop
+                : FontAwesomeIcons.wandMagicSparkles,
+            widget.describing
+                ? l10n.aiImageStopDescribing
+                : l10n.aiImageDescribe,
           ),
         if (!readOnly)
           item(

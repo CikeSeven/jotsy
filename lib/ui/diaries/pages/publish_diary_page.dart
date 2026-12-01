@@ -8,6 +8,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/app/theme/app_breakpoints.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_meta_actions.dart';
 import 'package:node_diary/ui/diaries/controllers/publish_diary_controller.dart';
@@ -30,6 +31,8 @@ import 'package:node_diary/ui/ai/controllers/ai_writing_flow.dart';
 import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
 import 'package:node_diary/ui/ai/sections/ai_suggestion_sheet.dart';
+import 'package:node_diary/ui/ai/viewmodels/ai_json_output.dart';
+import 'package:node_diary/ui/ai/widgets/ai_activity_pill.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
 import 'package:node_diary/ui/widgets/action_loading_overlay.dart';
 import 'package:node_diary/ui/widgets/app_top_bar.dart';
@@ -92,6 +95,11 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
   late final PublishDiaryController _publisher;
   // 进入页面时就取好：页面销毁时补存的写入在卸载后才完成。
   late final AppDatabase _database;
+  // 发布页自动 AI 建议的顶部活动胶囊（生成中 → 已就绪待查看），不强弹打断。
+  final ValueNotifier<List<AiActivityItem>> _aiActivities =
+      ValueNotifier<List<AiActivityItem>>(const <AiActivityItem>[]);
+  HttpCancelToken? _aiSuggestToken;
+  AiSuggestion? _readySuggestion;
 
   @override
   void initState() {
@@ -131,6 +139,8 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
     unawaited(_publisher.flush());
     WidgetsBinding.instance.removeObserver(this);
     _publisher.phase.removeListener(_onPhaseChanged);
+    _aiSuggestToken?.cancel();
+    _aiActivities.dispose();
     _publisher.dispose();
     _metaActions.dispose();
     _meta.dispose();
@@ -204,8 +214,8 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
   }
 
   /// 进入发布页时的 AI 建议（AI 设置里“进入发布页时自动建议”）：发一次
-  /// 正文，建议面板里勾选的标签与心情写进面板（随面板自动保存）；标题在
-  /// 编辑页里，这里不改。
+  /// 正文，在顶栏下方以 [AiActivityPill] 提示生成进度与停止；完成后切换为
+  /// “AI 建议已就绪 · 查看”胶囊，由用户主动点开挑选，不突然弹窗打断编辑。
   Future<void> _suggestWithAi(String diaryId) async {
     final prefs = ref.read(aiPreferencesProvider);
     if (!prefs.autoSuggestOnPublish ||
@@ -217,28 +227,91 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
     final draft = widget.initialDraft;
     final tags = ref.read(tagListProvider).value ?? const <Tag>[];
     final moods = ref.read(moodOptionsProvider).value ?? const <String>[];
-    final suggestion = await requestAiSuggestion(
-      context,
-      ref,
-      diary: AiContextDiary(
-        diaryId: diaryId,
-        title: draft.title,
-        contentText: draft.contentText,
-        createdAt: draft.createdAtOverride ?? DateTime.now(),
-        isArchived: false,
-        mood: _meta.value.moodEmoji,
+    final token = _aiSuggestToken = HttpCancelToken();
+    AiSuggestion? suggestion;
+    try {
+      suggestion = await requestAiSuggestion(
+        context,
+        ref,
+        diary: AiContextDiary(
+          diaryId: diaryId,
+          title: draft.title,
+          contentText: draft.contentText,
+          createdAt: draft.createdAtOverride ?? DateTime.now(),
+          isArchived: false,
+          mood: _meta.value.moodEmoji,
+        ),
+        tags: [for (final tag in tags) tag.name],
+        moods: moods,
+        cancelToken: token,
+        showEmptyHint: false,
+        onRequestStarted: () {
+          if (!mounted || token.isCancelled) return;
+          _aiActivities.value = <AiActivityItem>[
+            AiActivityItem(
+              id: 'publish-suggest',
+              label: context.l10n.aiSuggestingMeta,
+              startedAt: DateTime.now(),
+              onStop: _stopAiSuggest,
+            ),
+          ];
+        },
+      );
+    } finally {
+      if (identical(_aiSuggestToken, token)) _aiSuggestToken = null;
+    }
+    if (!mounted || token.isCancelled) return;
+    final selectedNames = _selectedTagNames(tags);
+    final hasApplicable =
+        suggestion != null &&
+        (suggestion.tags.any((tag) => !selectedNames.contains(tag)) ||
+            suggestion.newTags.isNotEmpty ||
+            suggestion.mood != null);
+    if (!hasApplicable) {
+      _aiActivities.value = const <AiActivityItem>[];
+      return;
+    }
+    _readySuggestion = suggestion;
+    final l10n = context.l10n;
+    _aiActivities.value = <AiActivityItem>[
+      AiActivityItem(
+        id: 'publish-suggest',
+        label: l10n.aiSuggestReady,
+        actionLabel: l10n.aiSuggestView,
+        ready: true,
+        onTap: () => unawaited(_openReadySuggestion()),
+        onStop: _dismissReadySuggestion,
       ),
-      tags: [for (final tag in tags) tag.name],
-      moods: moods,
-    );
-    if (suggestion == null || suggestion.isEmpty || !mounted) return;
+    ];
+  }
+
+  void _stopAiSuggest() {
+    _aiSuggestToken?.cancel();
+    _aiSuggestToken = null;
+    _readySuggestion = null;
+    if (mounted) _aiActivities.value = const <AiActivityItem>[];
+  }
+
+  void _dismissReadySuggestion() {
+    _readySuggestion = null;
+    if (mounted) _aiActivities.value = const <AiActivityItem>[];
+  }
+
+  Set<String> _selectedTagNames(List<Tag> tags) => <String>{
+    for (final tag in tags)
+      if (_meta.value.tagIds.contains(tag.id)) tag.name,
+  };
+
+  Future<void> _openReadySuggestion() async {
+    final suggestion = _readySuggestion;
+    if (suggestion == null || !mounted) return;
+    _readySuggestion = null;
+    _aiActivities.value = const <AiActivityItem>[];
+    final tags = ref.read(tagListProvider).value ?? const <Tag>[];
     final choice = await showAiSuggestionSheet(
       context,
       suggestion: suggestion,
-      selectedTags: {
-        for (final tag in tags)
-          if (_meta.value.tagIds.contains(tag.id)) tag.name,
-      },
+      selectedTags: _selectedTagNames(tags),
       includeTitle: false,
     );
     if (choice == null || choice.isEmpty || !mounted) return;
@@ -468,6 +541,7 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
                             },
                       ),
                     ),
+                    AiActivityOverlay(activities: _aiActivities, topOffset: 8),
                     // 写库通常几十毫秒完成：遮罩立即拦截点击，超过 300ms 才淡入显示。
                     Positioned.fill(
                       child: ActionLoadingOverlay(

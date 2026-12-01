@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
+import '../../widgets/expressive_loading_indicator.dart';
 import '../viewmodels/ai_citations.dart';
 import '../viewmodels/ai_recap_material.dart';
 import '../widgets/ai_markdown_view.dart';
@@ -142,7 +143,7 @@ class _StatChip extends StatelessWidget {
   }
 }
 
-/// 回顾操作按钮（文字按钮 + 图标）。
+/// 回顾操作按钮（文字按钮 + 图标；[loading] 时切换为统一加载指示器并停用）。
 class AiRecapAction extends StatelessWidget {
   const AiRecapAction({
     super.key,
@@ -150,12 +151,14 @@ class AiRecapAction extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.destructive = false,
+    this.loading = false,
   });
 
   final FaIconData icon;
   final String label;
   final VoidCallback? onPressed;
   final bool destructive;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -164,8 +167,10 @@ class AiRecapAction extends StatelessWidget {
       style: destructive
           ? TextButton.styleFrom(foregroundColor: colors.error)
           : null,
-      onPressed: onPressed,
-      icon: FaIcon(icon, size: 14),
+      onPressed: loading ? null : onPressed,
+      icon: loading
+          ? ExpressiveLoadingIndicator(size: 14, semanticLabel: label)
+          : FaIcon(icon, size: 14),
       label: Text(label),
     );
   }

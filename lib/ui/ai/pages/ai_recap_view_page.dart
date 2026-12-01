@@ -25,6 +25,7 @@ import '../providers/ai_providers.dart';
 import '../providers/ai_records_providers.dart';
 import '../sections/ai_recap_result_view.dart';
 import '../viewmodels/ai_labels.dart';
+import '../widgets/ai_activity_pill.dart';
 import '../widgets/ai_dialogs.dart';
 import '../widgets/ai_page_scaffold.dart';
 
@@ -53,9 +54,26 @@ class AiRecapViewPage extends ConsumerWidget {
               : row.title);
     final meta = row == null ? null : AiRecapMeta.decode(row.meta);
     final showReasoning = ref.watch(aiPreferencesProvider).showReasoning;
+    final consolidation = ref.watch(aiMemoryConsolidationProvider);
     return AiPageScaffold(
       title: title,
       area: AppBackgroundArea.other,
+      topOverlay: AiActivityPill(
+        items: consolidation.running
+            ? <AiActivityItem>[
+                AiActivityItem(
+                  id: 'memory-consolidation',
+                  label: l10n.aiMemoryConsolidateRunning(
+                    consolidation.currentChunk,
+                    consolidation.totalChunks,
+                  ),
+                  startedAt: consolidation.startedAt,
+                  onStop: () =>
+                      ref.read(aiMemoryConsolidationProvider.notifier).stop(),
+                ),
+              ]
+            : const <AiActivityItem>[],
+      ),
       children: <Widget>[
         if (row != null && meta != null) ...<Widget>[
           Padding(
@@ -109,6 +127,7 @@ class AiRecapViewPage extends ConsumerWidget {
                 AiRecapAction(
                   icon: FontAwesomeIcons.brain,
                   label: l10n.aiMemoryConsolidateFromRecap,
+                  loading: consolidation.running,
                   onPressed: () => unawaited(
                     runManualAiMemoryConsolidation(
                       context,

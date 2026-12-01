@@ -17,6 +17,7 @@ import '../../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../../core/services/app_service.dart';
 import '../../../../core/services/editing_session_registry.dart';
+import '../../../../core/services/http_cancel_token.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../diaries/controllers/diary_link_open_flow.dart';
@@ -709,18 +710,22 @@ Future<void> showAiMemoryRefsListSheet(
 
 /// P4：从其他 AI（ChatGPT / Claude）粘贴导出的记忆文本并导入至待确认。
 Future<int?> showAiMemoryImportSheet(BuildContext context, WidgetRef ref) {
+  final canDismiss = ValueNotifier<bool>(true);
   return showAppModalBottomSheet<int>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
+    canDismiss: canDismiss,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => const _AiMemoryImportSheet(),
+    builder: (_) => _AiMemoryImportSheet(canDismiss: canDismiss),
   );
 }
 
 class _AiMemoryImportSheet extends ConsumerStatefulWidget {
-  const _AiMemoryImportSheet();
+  const _AiMemoryImportSheet({required this.canDismiss});
+
+  final ValueNotifier<bool> canDismiss;
 
   @override
   ConsumerState<_AiMemoryImportSheet> createState() =>
@@ -730,27 +735,74 @@ class _AiMemoryImportSheet extends ConsumerStatefulWidget {
 class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
   final TextEditingController _controller = TextEditingController();
   bool _running = false;
+  bool _committing = false;
+  HttpCancelToken? _token;
 
   @override
   void dispose() {
+    if (!_committing) _token?.cancel();
     _controller.dispose();
+    // 玻璃模式下祖先 ValueListenableBuilder 会在本节点之后 unmount 并退订；
+    // 推迟到微任务释放，确保所有监听者均已退订。
+    scheduleMicrotask(widget.canDismiss.dispose);
     super.dispose();
+  }
+
+  void _stop() {
+    if (_committing) return;
+    final token = _token;
+    _token = null;
+    token?.cancel();
+    widget.canDismiss.value = true;
+    if (mounted && _running) {
+      setState(() {
+        _running = false;
+        _committing = false;
+      });
+    }
   }
 
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _running) return;
-    setState(() => _running = true);
+    final route = ModalRoute.of(context);
+    final token = _token = HttpCancelToken();
+    setState(() {
+      _running = true;
+      _committing = false;
+    });
     try {
       final count = await importExternalAiMemories(
         context,
         ref,
         pastedText: text,
+        cancelToken: token,
+        onCommitting: () {
+          if (mounted && identical(_token, token)) {
+            widget.canDismiss.value = false;
+            setState(() => _committing = true);
+          }
+        },
       );
-      if (!mounted) return;
-      if (count != null) Navigator.of(context).pop(count);
+      if (!mounted || !identical(_token, token)) return;
+      if (!_committing && token.isCancelled) return;
+      // 只关闭属于当前导入面板的路由，避免退场动画期间误关下层页面。
+      if (count != null && route != null && route.isActive && route.isCurrent) {
+        Navigator.of(context).pop(count);
+      }
     } finally {
-      if (mounted) setState(() => _running = false);
+      // 仅当令牌仍归属当前导入请求时重置状态：停止后立即重新提交时，旧请求
+      // 晚退出不得隐藏新请求的停止按钮或提前恢复输入。
+      if (identical(_token, token)) {
+        _token = null;
+        if (mounted) {
+          widget.canDismiss.value = true;
+          setState(() {
+            _running = false;
+            _committing = false;
+          });
+        }
+      }
     }
   }
 
@@ -760,66 +812,100 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     // 随软键盘弹起与多行输入框增高一起抬升面板，同时只在 KeyboardInsetPadding
-    // 这一层消费 viewInsets，避免编辑区随键盘动画逐帧重建。
-    return AiTapOutsideUnfocus(
-      child: KeyboardInsetPadding(
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  l10n.aiMemoryImportTitle,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.aiMemoryImportHint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _controller,
-                  minLines: 5,
-                  maxLines: 12,
-                  decoration: InputDecoration(
-                    hintText: l10n.aiMemoryImportHint,
-                    alignLabelWithHint: true,
-                  ),
-                  contextMenuBuilder: appTextContextMenuBuilder,
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: <Widget>[
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.onSurfaceVariant,
-                      ),
-                      onPressed: _running
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: Text(l10n.commonCancel),
+    // 这一层消费 viewInsets，避免编辑区随键盘动画逐帧重建；写库提交阶段禁止退出，
+    // 确保本批结果完整反馈给调用方。
+    return PopScope(
+      canPop: !_committing,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (didPop && !_committing) {
+          _token?.cancel();
+        }
+      },
+      child: AiTapOutsideUnfocus(
+        child: KeyboardInsetPadding(
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    l10n.aiMemoryImportTitle,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: _running ? null : _submit,
-                      child: _running
-                          ? const ExpressiveLoadingIndicator(size: 16)
-                          : Text(l10n.aiMemoryImportStart),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.aiMemoryImportHint,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.5,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _controller,
+                    enabled: !_running,
+                    minLines: 5,
+                    maxLines: 12,
+                    decoration: InputDecoration(
+                      hintText: l10n.aiMemoryImportHint,
+                      alignLabelWithHint: true,
+                    ),
+                    contextMenuBuilder: appTextContextMenuBuilder,
+                  ),
+                  const SizedBox(height: 14),
+                  if (_running)
+                    Row(
+                      children: <Widget>[
+                        ExpressiveLoadingIndicator(
+                          size: 18,
+                          semanticLabel: l10n.aiMemoryImporting,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            l10n.aiMemoryImporting,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (!_committing)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.onSurfaceVariant,
+                            ),
+                            onPressed: _stop,
+                            icon: const FaIcon(FontAwesomeIcons.stop, size: 12),
+                            label: Text(l10n.aiPanelStop),
+                          ),
+                      ],
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.onSurfaceVariant,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(l10n.commonCancel),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: _submit,
+                          child: Text(l10n.aiMemoryImportStart),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
         ),

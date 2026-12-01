@@ -23683,4 +23683,34 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingColorMonochrome => 'Ч/Б';
+
+  @override
+  String get aiGeneratingTitle => 'Создаю заголовок…';
+
+  @override
+  String get aiSuggestingMeta => 'Подбираю теги и настроение…';
+
+  @override
+  String get aiSuggestReady => 'Предложения ИИ готовы';
+
+  @override
+  String get aiSuggestView => 'Открыть';
+
+  @override
+  String get aiSuggestLoadingHint =>
+      'Читаю запись, чтобы предложить заголовок, теги и настроение…';
+
+  @override
+  String get aiImageStopDescribing => 'Остановить описание';
+
+  @override
+  String get aiImageDescribed => 'Описание фото добавлено';
+
+  @override
+  String get aiMemoryImporting => 'Разбираю воспоминания…';
+
+  @override
+  String aiActivityMoreCount(String label, int count) {
+    return '$label (+$count)';
+  }
 }

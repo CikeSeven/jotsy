@@ -20373,4 +20373,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingColorMonochrome => '白黒';
+
+  @override
+  String get aiGeneratingTitle => 'タイトルを生成しています…';
+
+  @override
+  String get aiSuggestingMeta => 'タグと気分を提案しています…';
+
+  @override
+  String get aiSuggestReady => 'AI の提案が準備できました';
+
+  @override
+  String get aiSuggestView => '見る';
+
+  @override
+  String get aiSuggestLoadingHint => '日記を読んで、タイトル・タグ・気分を提案しています…';
+
+  @override
+  String get aiImageStopDescribing => '説明を停止';
+
+  @override
+  String get aiImageDescribed => '画像の説明を挿入しました';
+
+  @override
+  String get aiMemoryImporting => 'メモリを解析しています…';
+
+  @override
+  String aiActivityMoreCount(String label, int count) {
+    return '$label（+$count）';
+  }
 }

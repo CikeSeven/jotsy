@@ -6,13 +6,19 @@ import '../../../support/expressive_test_theme.dart';
 
 void main() {
   const sampleMarkdown = '''# Heading One
-Plain **bold** and *italic* and ~~strike~~ and `inline`
+Plain **bold** and *italic* and ~~strike~~ and `inline` and ``a`b``
+Compat __uBold__ and _uItalic_ and ==mark== with snake_case_var and ____
 - [ ] Task item
 1. Numbered [link](https://example.com)
 > Quoted text {align=center}
-[Photo 1]
-<callout icon="💡" tone="yellow">Note</callout>
-| A | B |
+> [!WARNING] 💡 Alert body
+▾ Open toggle
+▸ Collapsed toggle
+<details><summary>HTML toggle</summary></details>
+![Photo 1](media/photo_1.jpg)
+[Audio 1: Clip](media/clip.m4a)
+![](https://example.com/new.png)
+| `a \\| b` | B |
 | --- | --- |
 | 1 | 2 |
 ```dart
@@ -27,7 +33,10 @@ final x = 1;
       (tester) async {
         final controller = DiaryMarkdownSourceController(
           text: sampleMarkdown,
-          embedMarks: const <String>{'[Photo 1]'},
+          embedMarks: const <String>{
+            '![Photo 1](media/photo_1.jpg)',
+            '[Audio 1: Clip](media/clip.m4a)',
+          },
         );
         addTearDown(controller.dispose);
 
@@ -51,12 +60,46 @@ final x = 1;
         expect(built.toPlainText(), sampleMarkdown);
         expect(built.children, isNotEmpty);
 
+        final spans = built.children!.whereType<TextSpan>().toList();
+
         // 确认媒体标记获得了突出底色。
-        final markSpan = built.children!.whereType<TextSpan>().firstWhere(
-          (span) => span.text == '[Photo 1]',
+        final photoSpan = spans.firstWhere(
+          (span) => span.text == '![Photo 1](media/photo_1.jpg)',
         );
-        expect(markSpan.style?.backgroundColor, isNotNull);
-        expect(markSpan.style?.fontWeight, FontWeight.w600);
+        expect(photoSpan.style?.backgroundColor, isNotNull);
+        expect(photoSpan.style?.fontWeight, FontWeight.w600);
+
+        final audioSpan = spans.firstWhere(
+          (span) => span.text == '[Audio 1: Clip](media/clip.m4a)',
+        );
+        expect(audioSpan.style?.backgroundColor, isNotNull);
+
+        // 确认 GitHub Alert 类型标签与折叠前缀获得主色强调。
+        final alertSpan = spans.firstWhere((span) => span.text == '[!WARNING]');
+        expect(alertSpan.style?.fontWeight, FontWeight.w600);
+
+        final toggleSpan = spans.firstWhere((span) => span.text == '▾');
+        expect(toggleSpan.style?.fontWeight, FontWeight.w600);
+
+        // 确认多反引号代码、==高亮==、__粗体__ 与 _斜体_ 着色正确，且不误伤 snake_case。
+        final multiCodeSpan = spans.firstWhere(
+          (span) => span.text == '``a`b``',
+        );
+        expect(multiCodeSpan.style?.backgroundColor, isNotNull);
+
+        final highlightSpan = spans.firstWhere((span) => span.text == 'mark');
+        expect(highlightSpan.style?.backgroundColor, isNotNull);
+
+        final uBoldSpan = spans.firstWhere((span) => span.text == 'uBold');
+        expect(uBoldSpan.style?.fontWeight, FontWeight.w700);
+
+        final uItalicSpan = spans.firstWhere((span) => span.text == 'uItalic');
+        expect(uItalicSpan.style?.fontStyle, FontStyle.italic);
+
+        expect(
+          spans.any((span) => (span.text ?? '').contains('snake_case_var')),
+          isTrue,
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -65,7 +108,7 @@ final x = 1;
   testWidgets(
     'keeps 1:1 text offsets while IME composing underline is active',
     (tester) async {
-      const text = '你好 **世界** 测试';
+      const text = '你好 **世界** ==高亮== 测试';
       final controller = DiaryMarkdownSourceController()
         ..value = const TextEditingValue(
           text: text,

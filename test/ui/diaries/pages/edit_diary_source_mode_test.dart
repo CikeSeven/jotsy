@@ -211,17 +211,17 @@ void main() {
           Theme.of(tester.element(toRich)).colorScheme.primary,
         );
 
-        // 源码里准确展示 Markdown 标记与媒体占位。
+        // 源码里准确展示标准 Markdown 图片语法。
         final textField = tester.widget<TextField>(sourceField());
         expect(
           textField.controller!.text,
-          '# Day One\nHello **world**\n[Photo 1]',
+          '# Day One\nHello **world**\n![Photo 1](media/pic.jpg)',
         );
 
         // 在源码模式修改并切回富文本。
         await tester.enterText(
           sourceField(),
-          '## Day Two\nHello *dart*\n[Photo 1]',
+          '## Day Two\nHello *dart*\n![Photo 1](media/pic.jpg)',
         );
         await settle(tester);
 
@@ -309,7 +309,10 @@ void main() {
       await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
       await settle(tester);
 
-      await tester.enterText(sourceField(), '# Saved From Source\n[Photo 1]');
+      await tester.enterText(
+        sourceField(),
+        '# Saved From Source\n![Photo 1](media/pic.jpg)',
+      );
       await tester.pump(const Duration(milliseconds: 700));
       // 手动保存模式不自动落库，但保存按钮立即可用。
       expect(
@@ -398,7 +401,7 @@ void main() {
       await settle(tester);
       await tester.enterText(
         sourceField(),
-        '# Shared From Source\nFresh body\n[Photo 1]',
+        '# Shared From Source\nFresh body\n![Photo 1](media/pic.jpg)',
       );
       await settle(tester);
 

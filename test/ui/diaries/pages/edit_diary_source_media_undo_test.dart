@@ -234,7 +234,7 @@ void main() {
       await settle(tester, steps: 12);
       expect(
         tester.widget<TextField>(sourceField()).controller!.text,
-        contains('[Photo 1]'),
+        contains('![Photo 1](media/'),
       );
 
       // 3. 切回富文本，依次撤销图片插入 → 源码整篇替换 → 富文本改第二段。
@@ -308,7 +308,7 @@ void main() {
       final unlockedField = tester.widget<TextField>(sourceField());
       expect(unlockedField.readOnly, isFalse);
       expect(unlockedField.enabled, isTrue);
-      expect(unlockedField.controller!.text, contains('[Photo 1]'));
+      expect(unlockedField.controller!.text, contains('![Photo 1](media/'));
       expect(unlockedField.controller!.text, contains('First'));
       expect(tester.takeException(), isNull);
       await unmount(tester);
@@ -340,7 +340,7 @@ void main() {
           .widget<TextField>(sourceField())
           .controller!
           .text;
-      expect(sourceText, contains('[Photo 1]'));
+      expect(sourceText, contains('![Photo 1](media/'));
 
       // 切回富文本后该图片块仍在，不会被旧源码覆盖掉。
       await tester.tap(find.byTooltip(l10n.diaryEditorRichTextMode));

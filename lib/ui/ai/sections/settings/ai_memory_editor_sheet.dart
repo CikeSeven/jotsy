@@ -710,18 +710,22 @@ Future<void> showAiMemoryRefsListSheet(
 
 /// P4：从其他 AI（ChatGPT / Claude）粘贴导出的记忆文本并导入至待确认。
 Future<int?> showAiMemoryImportSheet(BuildContext context, WidgetRef ref) {
+  final canDismiss = ValueNotifier<bool>(true);
   return showAppModalBottomSheet<int>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
+    canDismiss: canDismiss,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => const _AiMemoryImportSheet(),
+    builder: (_) => _AiMemoryImportSheet(canDismiss: canDismiss),
   );
 }
 
 class _AiMemoryImportSheet extends ConsumerStatefulWidget {
-  const _AiMemoryImportSheet();
+  const _AiMemoryImportSheet({required this.canDismiss});
+
+  final ValueNotifier<bool> canDismiss;
 
   @override
   ConsumerState<_AiMemoryImportSheet> createState() =>
@@ -738,6 +742,9 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
   void dispose() {
     if (!_committing) _token?.cancel();
     _controller.dispose();
+    // 玻璃模式下祖先 ValueListenableBuilder 会在本节点之后 unmount 并退订；
+    // 推迟到微任务释放，确保所有监听者均已退订。
+    scheduleMicrotask(widget.canDismiss.dispose);
     super.dispose();
   }
 
@@ -746,6 +753,7 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
     final token = _token;
     _token = null;
     token?.cancel();
+    widget.canDismiss.value = true;
     if (mounted && _running) {
       setState(() {
         _running = false;
@@ -757,6 +765,7 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _running) return;
+    final route = ModalRoute.of(context);
     final token = _token = HttpCancelToken();
     setState(() {
       _running = true;
@@ -770,19 +779,24 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
         cancelToken: token,
         onCommitting: () {
           if (mounted && identical(_token, token)) {
+            widget.canDismiss.value = false;
             setState(() => _committing = true);
           }
         },
       );
       if (!mounted || !identical(_token, token)) return;
       if (!_committing && token.isCancelled) return;
-      if (count != null) Navigator.of(context).pop(count);
+      // 只关闭属于当前导入面板的路由，避免退场动画期间误关下层页面。
+      if (count != null && route != null && route.isActive && route.isCurrent) {
+        Navigator.of(context).pop(count);
+      }
     } finally {
       // 仅当令牌仍归属当前导入请求时重置状态：停止后立即重新提交时，旧请求
       // 晚退出不得隐藏新请求的停止按钮或提前恢复输入。
       if (identical(_token, token)) {
         _token = null;
         if (mounted) {
+          widget.canDismiss.value = true;
           setState(() {
             _running = false;
             _committing = false;
@@ -802,6 +816,11 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
     // 确保本批结果完整反馈给调用方。
     return PopScope(
       canPop: !_committing,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (didPop && !_committing) {
+          _token?.cancel();
+        }
+      },
       child: AiTapOutsideUnfocus(
         child: KeyboardInsetPadding(
           child: SafeArea(

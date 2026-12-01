@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
+import '../controllers/diary_ai_editing.dart';
 import '../controllers/diary_editor_controller.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/services/app_platform.dart';
@@ -60,7 +61,10 @@ Future<void> showDiaryImageOptions(
       folded: folded,
       canSetCover: coverActions != null,
       isCover: isCover,
-      describe: !readOnly && controller.aiImageDescriber != null,
+      describe:
+          !readOnly &&
+          (controller.onAiDescribeImage != null ||
+              controller.aiImageDescriber != null),
       describing: describing,
     ),
   );
@@ -132,34 +136,22 @@ Future<void> showDiaryImageOptions(
     case _ImageAction.stopDescribe:
       controller.stopAiImageDescriber?.call(node.id);
     case _ImageAction.describe:
-      final targetId = node.id;
+      if (controller.onAiDescribeImage case final handler?) {
+        await handler(node, source);
+        return;
+      }
       final text = await controller.aiImageDescriber?.call(
         source,
-        nodeId: targetId,
+        nodeId: node.id,
       );
       if (text == null || controller.isDisposed || controller.readOnly) return;
-      // 描述作为图片下方的一段文字，一次事务、一步撤销；按节点 id 找回最新位置，
-      // 防止等待期间用户在图片上方插入段落导致路径变化。
-      af.Node? current;
-      for (final item in walkDiaryEditorNodes(controller.document)) {
-        if (item.id == targetId) {
-          current = item;
-          break;
-        }
-      }
-      current ??= controller.document.nodeAtPath(node.path);
-      if (current == null) return;
-      final insertPath = current.path.next;
-      final transaction = controller.state.transaction
-        ..insertNode(insertPath, af.paragraphNode(text: text))
-        ..afterSelection = af.Selection.collapsed(
-          af.Position(path: insertPath, offset: text.length),
-        );
-      controller.apply(transaction);
-      // insertNode 默认会深拷贝并生成新节点 id，必须在 apply 之后从文档取真实 id。
-      final insertedId = controller.document.nodeAtPath(insertPath)?.id;
-      final insertedRevision = controller.revision;
-      if (context.mounted) {
+      final inserted = insertDiaryAiImageDescription(
+        controller,
+        text: text,
+        anchorNodeId: node.id,
+        fallbackPath: node.path,
+      );
+      if (inserted != null && context.mounted) {
         unawaited(
           HomeHintVisibilityScope.showTrackedSnackBar(
             context: context,
@@ -168,77 +160,7 @@ Future<void> showDiaryImageOptions(
               content: Text(l10n.aiImageDescribed),
               action: SnackBarAction(
                 label: l10n.commonUndo,
-                onPressed: () {
-                  if (controller.isDisposed || controller.readOnly) return;
-                  if (controller.revision == insertedRevision) {
-                    controller.undo();
-                    return;
-                  }
-                  // 插入之后用户已继续编辑正文：绝不调用全局 undo（会误撤最新编辑），
-                  // 只精准移除本次插入且尚未被改写的那一段描述，并同步平移后续选区路径。
-                  if (insertedId == null) return;
-                  for (final item in walkDiaryEditorNodes(
-                    controller.document,
-                  )) {
-                    if (item.id == insertedId) {
-                      if (item.parent != null &&
-                          item.delta?.toPlainText() == text) {
-                        final path = item.path;
-                        final root = controller.document.root;
-                        final needsBlank =
-                            item.parent == root && root.children.length == 1;
-                        final removeTx = controller.state.transaction
-                          ..deleteNode(item);
-                        if (needsBlank) {
-                          removeTx.insertNode(path, af.paragraphNode());
-                        }
-                        final sel = controller.selection;
-                        if (sel == null) {
-                          controller.apply(removeTx, updateSelection: false);
-                        } else {
-                          bool touchesRemoved(af.Path p) =>
-                              path.equals(p) || path.isAncestorOf(p);
-                          if (touchesRemoved(sel.start.path) ||
-                              touchesRemoved(sel.end.path)) {
-                            if (needsBlank) {
-                              removeTx.afterSelection = af.Selection.collapsed(
-                                af.Position(path: path),
-                              );
-                            } else if (item.previous case final prev?) {
-                              removeTx.afterSelection = af.Selection.collapsed(
-                                af.Position(
-                                  path: prev.path,
-                                  offset: prev.delta?.length ?? 0,
-                                ),
-                              );
-                            } else if (item.next case final next?) {
-                              removeTx.afterSelection = af.Selection.collapsed(
-                                af.Position(
-                                  path: af.transformPath(path, next.path, -1),
-                                ),
-                              );
-                            }
-                          } else {
-                            removeTx.afterSelection = af.Selection(
-                              start: sel.start.copyWith(
-                                path: af.transformPath(
-                                  path,
-                                  sel.start.path,
-                                  -1,
-                                ),
-                              ),
-                              end: sel.end.copyWith(
-                                path: af.transformPath(path, sel.end.path, -1),
-                              ),
-                            );
-                          }
-                          controller.apply(removeTx);
-                        }
-                      }
-                      break;
-                    }
-                  }
-                },
+                onPressed: () => undoDiaryAiInsertedBlock(controller, inserted),
               ),
             ),
           ),

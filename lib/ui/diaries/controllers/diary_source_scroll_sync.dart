@@ -224,6 +224,36 @@ double? resolveSourceScrollTarget({
   return raw.clamp(pos.minScrollExtent, pos.maxScrollExtent);
 }
 
+/// 计算源码文本框中指定字符偏移 [charOffset] 对应的滚动像素目标，
+/// 留出 [topPadding] 让目标行落在顶栏与活动胶囊下方可见位置。
+double? resolveSourceOffsetScrollTarget({
+  required ScrollController scrollController,
+  required RenderEditable? editable,
+  required int charOffset,
+  required int textLength,
+  double topPadding = 0,
+}) {
+  if (editable == null ||
+      !scrollController.hasClients ||
+      scrollController.positions.length != 1) {
+    return null;
+  }
+  final pos = scrollController.position;
+  if (!pos.hasPixels || !pos.hasContentDimensions) return null;
+  final viewportBox = _viewportRenderBox(pos);
+  if (viewportBox == null) return null;
+  final editableTopInViewport = editable
+      .localToGlobal(Offset.zero, ancestor: viewportBox)
+      .dy;
+  final editableDocTop = editableTopInViewport + pos.pixels;
+  final clamped = charOffset.clamp(0, textLength);
+  final caretRect = editable.getLocalRectForCaret(
+    TextPosition(offset: clamped),
+  );
+  final raw = editableDocTop + caretRect.top - topPadding;
+  return raw.clamp(pos.minScrollExtent, pos.maxScrollExtent);
+}
+
 /// 仅从活着的源码滚动容器捕获当前视口顶缘对应的 [DiaryScrollPosition]（供源码态
 /// 直接退出编辑页时写入滚动记忆，以及切回富文本时共用）。
 DiaryScrollCaptureResult captureSourceScrollPosition({

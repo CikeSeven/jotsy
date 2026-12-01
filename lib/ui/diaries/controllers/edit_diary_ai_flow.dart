@@ -104,8 +104,62 @@ extension EditDiaryAiFlow on EditDiaryController {
     }
   }
 
+  bool _hasImageAnchor(String nodeId) {
+    if (!_state.mounted || _state._contentController.isDisposed) return false;
+    if (_state._sourceMode) {
+      return _state._sourceOffsetForImageNode(nodeId) != null;
+    }
+    for (final node in editor.walkDiaryEditorNodes(
+      _state._contentController.document,
+    )) {
+      if (node.id == nodeId) return true;
+    }
+    return false;
+  }
+
+  /// 同步当前进行中的图片描述活动胶囊定位动作：在富文本/源码切换或编辑正文后，
+  /// 有可用锚点时允许点胶囊跳回对应图片/媒体标记，无锚点时禁用点击但保留停止按钮。
+  void syncImageActivityAnchors() {
+    if (!_state.mounted || _state._aiImageTokens.isEmpty) return;
+    final current = _state._aiActivities.value;
+    if (current.isEmpty) return;
+    var changed = false;
+    final next = <AiActivityItem>[];
+    for (final item in current) {
+      if (!item.id.startsWith('image:')) {
+        next.add(item);
+        continue;
+      }
+      final key = item.id.substring('image:'.length);
+      final canJump = !key.startsWith('image:') && _hasImageAnchor(key);
+      final hadTap = item.onTap != null;
+      if (canJump == hadTap) {
+        next.add(item);
+        continue;
+      }
+      changed = true;
+      next.add(
+        AiActivityItem(
+          id: item.id,
+          label: item.label,
+          startedAt: item.startedAt,
+          onStop: item.onStop,
+          onTap: canJump ? () => _revealImageNode(key) : null,
+          ready: item.ready,
+          actionLabel: item.actionLabel,
+        ),
+      );
+    }
+    if (changed) _state._aiActivities.value = next;
+  }
+
   void _revealImageNode(String nodeId) {
     if (!_state.mounted || _state._contentController.isDisposed) return;
+    if (_state._sourceMode) {
+      final offset = _state._sourceOffsetForImageNode(nodeId);
+      if (offset != null) unawaited(_state._revealSourceOffset(offset));
+      return;
+    }
     for (final node in editor.walkDiaryEditorNodes(
       _state._contentController.document,
     )) {
@@ -119,11 +173,13 @@ extension EditDiaryAiFlow on EditDiaryController {
   /// 图片与文字共用单篇权限判断，包含草稿的日记本与继承的私密性；在读取
   /// 图片和发请求之前拦截，避免图片菜单只看模块开关就上传私密内容。
   Future<String?> describeImageWithAi(String source, {String? nodeId}) async {
-    if (!await _aiAllowed() || !_state.mounted) return null;
     final hasNodeId = nodeId != null && nodeId.isNotEmpty;
     final key = hasNodeId
         ? nodeId
         : 'image:${_state._aiImageTokens.length}:${source.hashCode}';
+    if (_state._aiImageTokens.containsKey(key)) return null;
+    if (!await _aiAllowed() || !_state.mounted) return null;
+    // 异步权限检查返回后重新校验槽位，避免并发触发覆盖旧令牌导致无法停止。
     if (_state._aiImageTokens.containsKey(key)) return null;
     final token = HttpCancelToken();
     _state._aiImageTokens[key] = token;
@@ -147,7 +203,9 @@ extension EditDiaryAiFlow on EditDiaryController {
               label: _state.context.l10n.aiImageDescribing,
               startedAt: DateTime.now(),
               onStop: () => stopDescribeImageWithAi(key),
-              onTap: hasNodeId ? () => _revealImageNode(nodeId) : null,
+              onTap: hasNodeId && _hasImageAnchor(nodeId)
+                  ? () => _revealImageNode(nodeId)
+                  : null,
             ),
           );
         },
@@ -161,6 +219,72 @@ extension EditDiaryAiFlow on EditDiaryController {
         _removeAiActivity(activityId);
       }
     }
+  }
+
+  /// 图片菜单触发“AI 描述图片”的完整流程：请求描述、经 `diary_ai_editing.dart`
+  /// 写回正文，并用编辑页上下文弹出带“撤销”的提示条（长文滚动导致原图片块
+  /// 卸载后依然稳定展示撤销提示；若期间切到源码模式也会同步刷新源码）。
+  Future<void> describeAndInsertImageWithAi(
+    editor.Node node,
+    String source,
+  ) async {
+    final targetId = node.id;
+    final fallbackOriginalPath = node.path;
+    final text = await describeImageWithAi(source, nodeId: targetId);
+    if (text == null ||
+        !_state.mounted ||
+        _state._contentController.isDisposed ||
+        _state._contentController.readOnly) {
+      return;
+    }
+    final inSourceMode = _state._sourceMode;
+    List<int>? fallbackPath = fallbackOriginalPath;
+    if (inSourceMode) {
+      final markOffset = _state._sourceOffsetForImageNode(targetId);
+      _state._commitSourceToEditor();
+      if (markOffset == null) {
+        fallbackPath = null;
+      } else if (_state._sourceSession != null) {
+        final located = _state._sourceSession!.locateSourceOffset(markOffset);
+        fallbackPath = located?.path;
+      }
+    }
+    final inserted = insertDiaryAiImageDescription(
+      _state._contentController,
+      text: text,
+      anchorNodeId: targetId,
+      fallbackPath: fallbackPath,
+    );
+    if (inserted == null) return;
+    if (inSourceMode) _state._refreshSourceFromEditor();
+    if (!_state.mounted) return;
+    final l10n = _state.context.l10n;
+    unawaited(
+      HomeHintVisibilityScope.showTrackedSnackBar(
+        context: _state.context,
+        snackBar: SnackBar(
+          persist: false,
+          content: Text(l10n.aiImageDescribed),
+          action: SnackBarAction(
+            label: l10n.commonUndo,
+            onPressed: () {
+              if (!_state.mounted ||
+                  _state._contentController.isDisposed ||
+                  _state._contentController.readOnly) {
+                return;
+              }
+              final undoInSource = _state._sourceMode;
+              if (undoInSource) _state._commitSourceToEditor();
+              final undone = undoDiaryAiInsertedBlock(
+                _state._contentController,
+                inserted,
+              );
+              if (undone && undoInSource) _state._refreshSourceFromEditor();
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   /// 停止指定图片节点的 AI 描述任务（立即撤下徽章与活动胶囊）。
@@ -196,6 +320,11 @@ extension EditDiaryAiFlow on EditDiaryController {
     // 先记下选区：确认私密时的 await 期间焦点可能变化。
     final selection = _state._contentController.selection;
     if (!await _aiAllowed() || !_state.mounted) return;
+    if (_state._aiSession != null ||
+        _state._recordingPanelOpen ||
+        _state._mediaImportController.isBusy) {
+      return;
+    }
     final session = AiWritingSession(
       editor: _state._contentController,
       selection: selection,
@@ -274,6 +403,9 @@ extension EditDiaryAiFlow on EditDiaryController {
   /// 建议面板在面板内加载并供勾选。
   Future<void> suggestWithAi({required bool titleOnly}) async {
     if (_state._aiBusy || !await _aiAllowed() || !_state.mounted) return;
+    // 异步权限检查期间连点可能同时通过前面的 _aiBusy 门禁；回到此处再次校验，
+    // 防止并发抢占并覆盖 _aiTitleToken，导致前一条在途请求失去停止入口。
+    if (_state._aiBusy) return;
     final ref = _state.ref;
     final tags = ref.read(tagListProvider).value ?? const <Tag>[];
     final moods = ref.read(moodOptionsProvider).value ?? const <String>[];
@@ -289,6 +421,7 @@ extension EditDiaryAiFlow on EditDiaryController {
     required List<String> tagNames,
     required List<String> moods,
   }) async {
+    if (_state._aiBusy || _state._aiTitleToken != null) return;
     final token = HttpCancelToken();
     _state._aiTitleToken = token;
     _state.setState(() => _state._aiBusy = true);

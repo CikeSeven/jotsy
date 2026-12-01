@@ -114,6 +114,11 @@ class DiaryEditorController extends ChangeNotifier {
   /// 宿主同步更新 [describingImageNodeIds] 与顶部活动胶囊，未给定时兼容直接调用。
   Future<String?> Function(String source, {String? nodeId})? aiImageDescriber;
 
+  /// 图片菜单触发“AI 描述图片”后的完整写入与提示入口：由编辑页挂接，负责
+  /// 请求描述、经 `diary_ai_editing.dart` 写回正文并在编辑页上下文展示带“撤销”
+  /// 的提示条（即使等待期间图片块已滚出虚拟列表被卸载也能弹出提示）。
+  Future<void> Function(af.Node node, String source)? onAiDescribeImage;
+
   /// 停止指定图片节点的 AI 描述任务（由图片菜单的“停止描述图片”调用）。
   void Function(String nodeId)? stopAiImageDescriber;
 

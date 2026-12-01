@@ -18,6 +18,9 @@ import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/app_surface/models/app_glass_style.dart';
+import 'package:node_diary/ui/app_surface/models/app_surface_enums.dart';
+import 'package:node_diary/ui/app_surface/widgets/app_glass_scope.dart';
 import 'package:node_diary/ui/ai/controllers/ai_memory_consolidation_flow.dart';
 import 'package:node_diary/ui/ai/pages/ai_recap_view_page.dart';
 import 'package:node_diary/ui/ai/providers/ai_memory_providers.dart';
@@ -1053,16 +1056,243 @@ void main() {
       expect(pending, hasLength(1));
 
       pending.single.completer.complete(
-        '{"items":['
-        '{"kind":"fact","content":"Loves hiking on weekends."},'
-        '{"kind":"fact","content":"Enjoys listening to jazz music."}'
-        ']}',
+        '{"kind":"profile","content":"Loves hiking on weekends."}\n'
+        '{"kind":"profile","content":"Enjoys listening to jazz music."}',
       );
       final imported = await tester.runAsync(() => importFuture!);
       expect(committingCalled, isTrue);
       expect(imported, isNull);
       final rows = await tester.runAsync(() => database.getAllAiMemories());
       expect(rows, isEmpty);
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'rapid double-tap on title generation during async permission check sends '
+    'only one request and keeps it stoppable',
+    (tester) async {
+      final diaryId = (await tester.runAsync(
+        () => database.createDiary(
+          title: '',
+          contentDocJson: '[{"insert":"Walked by the lake at dusk.\\n"}]',
+          contentText: 'Walked by the lake at dusk.',
+          metadataJson: '{}',
+        ),
+      ))!;
+
+      await pumpApp(tester, EditDiaryPage(diaryId: diaryId));
+      await tester.pumpAndSettle();
+
+      // 在异步 _aiAllowed() 返回前连续点两次“AI 生成标题”。
+      await tester.tap(find.byTooltip(l10n.aiSuggestTitle));
+      await tester.tap(find.byTooltip(l10n.aiSuggestTitle));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(pending, hasLength(1));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.byTooltip(l10n.aiPanelStop),
+        ),
+      );
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      expect(pending.single.cancelToken?.isCancelled, isTrue);
+      expect(find.text(l10n.aiGeneratingTitle), findsNothing);
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'image description shows undo snackbar from EditDiaryPage even after the '
+    'image block scrolls offscreen and unmounts',
+    (tester) async {
+      final ops = <Map<String, Object?>>[
+        <String, Object?>{
+          'insert': <String, Object?>{'image': onePixelPng},
+        },
+        <String, Object?>{'insert': '\n'},
+        for (var i = 0; i < 80; i++)
+          <String, Object?>{
+            'insert': 'Long diary paragraph line $i to push image offscreen.\n',
+          },
+      ];
+      final diaryId = (await tester.runAsync(
+        () => database.createDiary(
+          title: 'Long Photo Diary',
+          contentDocJson: jsonEncode(ops),
+          contentText: 'Long diary',
+          metadataJson: '{}',
+        ),
+      ))!;
+
+      await pumpApp(tester, EditDiaryPage(diaryId: diaryId));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DiaryEmbeddedImage), findsOneWidget);
+      await tester.tap(find.byType(DiaryEmbeddedImage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.aiImageDescribe));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(pending, hasLength(1));
+
+      // 滚动到页面最底部，使虚拟列表卸载顶部的图片块。
+      final editorWidget = tester.widget<DiaryEditor>(find.byType(DiaryEditor));
+      editorWidget.scrollHandle!.jumpToItem(75);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(DiaryEmbeddedImage), findsNothing);
+
+      // AI 返回描述：即使原图片块已卸载，编辑页仍应写入正文并弹出带撤销的提示条。
+      pending.single.completer.complete('Offscreen image caption.');
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      expect(
+        editorWidget.controller.plainText,
+        contains('Offscreen image caption.'),
+      );
+      expect(find.text(l10n.aiImageDescribed), findsOneWidget);
+      expect(find.text(l10n.commonUndo), findsOneWidget);
+
+      await tester.tap(find.text(l10n.commonUndo));
+      await tester.pumpAndSettle();
+      expect(
+        editorWidget.controller.plainText,
+        isNot(contains('Offscreen image caption.')),
+      );
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'image activity pill locates media marker in Markdown source mode and '
+    'disables jump while keeping Stop when marker is removed',
+    (tester) async {
+      final ops = <Map<String, Object?>>[
+        <String, Object?>{
+          'insert': <String, Object?>{'image': onePixelPng},
+        },
+        <String, Object?>{'insert': '\n'},
+        for (var i = 0; i < 80; i++)
+          <String, Object?>{
+            'insert': 'Source mode filler paragraph $i for long scrolling.\n',
+          },
+      ];
+      final diaryId = (await tester.runAsync(
+        () => database.createDiary(
+          title: 'Source Image Jump',
+          contentDocJson: jsonEncode(ops),
+          contentText: 'Source mode filler',
+          metadataJson: '{}',
+        ),
+      ))!;
+
+      await pumpApp(tester, EditDiaryPage(diaryId: diaryId));
+      await tester.pumpAndSettle();
+
+      // 启动图片描述。
+      await tester.tap(find.byType(DiaryEmbeddedImage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.aiImageDescribe));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(pending, hasLength(1));
+
+      // 切到 Markdown 源码模式并滚到底部（远离顶部的图片标记）。
+      await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+      await tester.pump(const Duration(milliseconds: 300));
+      final sourceEditor = tester.widget<DiaryMarkdownSourceEditor>(
+        find.byType(DiaryMarkdownSourceEditor),
+      );
+      final farOffset = sourceEditor.scrollController.position.maxScrollExtent;
+      sourceEditor.scrollController.jumpTo(farOffset);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(sourceEditor.scrollController.offset, greaterThan(1000));
+
+      // 点击顶部图片活动胶囊：应滚动回到图片标记进入视口（顶栏 + 活动胶囊下方）。
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.text(l10n.aiImageDescribing),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(sourceEditor.scrollController.offset, lessThan(farOffset - 600));
+
+      // 删掉源码中的图片占位标记：胶囊定位动作禁用（onTap == null），但停止按钮保留并可用。
+      final lines = sourceEditor.controller.text.split('\n');
+      sourceEditor.controller.text = lines.skip(1).join('\n');
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final pillInkWell = tester.widget<InkWell>(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(pillInkWell.onTap, isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AiActivityPill),
+          matching: find.byTooltip(l10n.aiPanelStop),
+        ),
+      );
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+      expect(pending.single.cancelToken?.isCancelled, isTrue);
+      await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'showAiMemoryImportSheet completes cleanly in glass mode and returns '
+    'count without popping host route',
+    (tester) async {
+      int? returnedCount;
+      await pumpApp(
+        tester,
+        AppGlassScope(
+          style: const AppGlassStyle(mode: AppGlassMode.glass),
+          child: Consumer(
+            builder: (BuildContext context, WidgetRef ref, _) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () async {
+                    returnedCount = await showAiMemoryImportSheet(context, ref);
+                  },
+                  child: const Text('open-glass-import'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('open-glass-import'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'I run every morning.');
+      await tester.tap(find.text(l10n.aiMemoryImportStart));
+      await flushAsync(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(pending, hasLength(1));
+
+      pending.single.completer.complete(
+        '{"kind":"profile","content":"Runs every morning."}',
+      );
+      await flushAsync(tester);
+      await tester.pumpAndSettle();
+
+      expect(returnedCount, 1);
+      final saved = await tester.runAsync(() => database.getAllAiMemories());
+      expect(saved, hasLength(1));
+      expect(find.text('open-glass-import'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await unmount(tester);
     },
   );

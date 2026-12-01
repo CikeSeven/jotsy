@@ -378,3 +378,161 @@ List<af.Node> _topMost(List<af.Node> nodes) => [
     ))
       node,
 ];
+
+/// 单次 AI 写入块的完整快照，用于在不误撤后续编辑且不误删已被用户加工的块
+/// （如加粗、添链接、转标题或新增子块）的前提下精准撤销该次写入。
+class DiaryAiInsertedBlock {
+  const DiaryAiInsertedBlock._({
+    required this.nodeId,
+    required this.revision,
+    required this.snapshot,
+  });
+
+  final String nodeId;
+  final int revision;
+  final Map<String, Object?> snapshot;
+}
+
+/// 在指定图片节点（优先按 [anchorNodeId] 找回，退回 [fallbackPath]）下方插入
+/// 一段 AI 图片描述；一次事务、一步撤销。返回插入快照供定向撤销使用。
+DiaryAiInsertedBlock? insertDiaryAiImageDescription(
+  DiaryEditorController controller, {
+  required String text,
+  required String anchorNodeId,
+  af.Path? fallbackPath,
+}) {
+  if (controller.isDisposed || controller.readOnly) return null;
+  af.Node? current;
+  for (final item in walkDiaryEditorNodes(controller.document)) {
+    if (item.id == anchorNodeId) {
+      current = item;
+      break;
+    }
+  }
+  if (current == null && fallbackPath != null) {
+    final candidate = controller.document.nodeAtPath(fallbackPath);
+    if (candidate?.type == kDiaryBlockImage) current = candidate;
+  }
+  if (current == null) return null;
+  final insertPath = current.path.next;
+  final transaction = controller.state.transaction
+    ..insertNode(insertPath, af.paragraphNode(text: text))
+    ..afterSelection = af.Selection.collapsed(
+      af.Position(path: insertPath, offset: text.length),
+    );
+  controller.apply(transaction);
+  // insertNode 默认会深拷贝并生成新节点 id，必须在 apply 之后从文档取真实节点快照。
+  final inserted = controller.document.nodeAtPath(insertPath);
+  if (inserted == null) return null;
+  return DiaryAiInsertedBlock._(
+    nodeId: inserted.id,
+    revision: controller.revision,
+    snapshot: _snapshotBlock(inserted),
+  );
+}
+
+/// 撤销一次 [insertDiaryAiImageDescription] 的写入：
+/// - 若此后正文无任何新编辑（`revision` 一致），直接执行 `controller.undo()`；
+/// - 若用户已在别处继续编辑，只精准删除节点 `id` 与完整快照（节点类型、属性、
+///   富文本 Delta 与子块）完全一致的未改动块，并同步平移后续选区路径；
+/// - 若用户已修改过该块内容、样式、类型或子块，则跳过删除，返回 false。
+bool undoDiaryAiInsertedBlock(
+  DiaryEditorController controller,
+  DiaryAiInsertedBlock block,
+) {
+  if (controller.isDisposed || controller.readOnly) return false;
+  if (controller.revision == block.revision) {
+    controller.undo();
+    return true;
+  }
+  for (final item in walkDiaryEditorNodes(controller.document)) {
+    if (item.id != block.nodeId) continue;
+    if (item.parent == null ||
+        !_deepValueEquals(_snapshotBlock(item), block.snapshot)) {
+      return false;
+    }
+    final path = item.path;
+    final root = controller.document.root;
+    final needsBlank = item.parent == root && root.children.length == 1;
+    final removeTx = controller.state.transaction..deleteNode(item);
+    if (needsBlank) {
+      removeTx.insertNode(path, af.paragraphNode());
+    }
+    final sel = controller.selection;
+    if (sel == null) {
+      controller.apply(removeTx, updateSelection: false);
+    } else {
+      bool touchesRemoved(af.Path p) => path.equals(p) || path.isAncestorOf(p);
+      if (touchesRemoved(sel.start.path) || touchesRemoved(sel.end.path)) {
+        if (needsBlank) {
+          removeTx.afterSelection = af.Selection.collapsed(
+            af.Position(path: path),
+          );
+        } else if (item.previous case final prev?) {
+          removeTx.afterSelection = af.Selection.collapsed(
+            af.Position(path: prev.path, offset: prev.delta?.length ?? 0),
+          );
+        } else if (item.next case final next?) {
+          removeTx.afterSelection = af.Selection.collapsed(
+            af.Position(path: af.transformPath(path, next.path, -1)),
+          );
+        }
+      } else {
+        removeTx.afterSelection = af.Selection(
+          start: sel.start.copyWith(
+            path: af.transformPath(path, sel.start.path, -1),
+          ),
+          end: sel.end.copyWith(path: af.transformPath(path, sel.end.path, -1)),
+        );
+      }
+      controller.apply(removeTx);
+    }
+    return true;
+  }
+  return false;
+}
+
+Map<String, Object?> _snapshotBlock(af.Node node) => <String, Object?>{
+  'type': node.type,
+  'attributes': <String, Object?>{
+    for (final entry in node.attributes.entries)
+      if (entry.value != null) entry.key: _cloneJsonValue(entry.value),
+  },
+  'delta': _cloneJsonValue(node.delta?.toJson()),
+  'children': <Map<String, Object?>>[
+    for (final child in node.children) _snapshotBlock(child),
+  ],
+};
+
+Object? _cloneJsonValue(Object? value) {
+  if (value is Map) {
+    return <Object?, Object?>{
+      for (final entry in value.entries)
+        entry.key: _cloneJsonValue(entry.value),
+    };
+  }
+  if (value is List) {
+    return <Object?>[for (final item in value) _cloneJsonValue(item)];
+  }
+  return value;
+}
+
+bool _deepValueEquals(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key)) return false;
+      if (!_deepValueEquals(entry.value, b[entry.key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepValueEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}

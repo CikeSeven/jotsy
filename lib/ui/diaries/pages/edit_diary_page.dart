@@ -1463,6 +1463,9 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _contentController.aiImageDescriber = aiVision
         ? _controller.describeImageWithAi
         : null;
+    _contentController.onAiDescribeImage = aiVision
+        ? _controller.describeAndInsertImageWithAi
+        : null;
     _contentController.stopAiImageDescriber = aiVision
         ? _controller.stopDescribeImageWithAi
         : null;

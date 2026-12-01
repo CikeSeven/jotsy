@@ -232,4 +232,101 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'very short landscape viewport scrolls actions with the form so the text '
+    'field stays usable without overflow',
+    (tester) async {
+      const screen = Size(800, 400);
+      for (final keyboard in <double>[250, 264]) {
+        final opened = await openSheet(
+          tester,
+          size: screen,
+          viewPadding: const FakeViewPadding(top: 24, bottom: 0),
+          viewInsets: FakeViewPadding(bottom: keyboard),
+        );
+        expect(tester.takeException(), isNull);
+
+        final scroll = find.descendant(
+          of: find.byType(DiaryCommentSheet),
+          matching: find.byType(SingleChildScrollView),
+        );
+        final field = find.descendant(
+          of: find.byType(DiaryCommentSheet),
+          matching: find.byType(TextField),
+        );
+        final expectedViewport = screen.height - 24 - 48 - keyboard;
+        final scrollRect = tester.getRect(scroll);
+        expect(scrollRect.height, closeTo(expectedViewport, 1));
+
+        // 滚到输入框后，整个可用视口都留给输入框而不是被固定底栏挤成 0～2dp。
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        final visibleField = tester.getRect(field).intersect(scrollRect);
+        expect(visibleField.height, closeTo(expectedViewport, 1));
+
+        await tester.enterText(field, 'Landscape note $keyboard');
+        await tester.pumpAndSettle();
+
+        // 底部操作行随表单滚入视口后仍可正常保存。
+        final saveButton = find.widgetWithText(
+          FilledButton,
+          opened.l10n.commonSave,
+        );
+        await tester.ensureVisible(saveButton);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(saveButton).bottom,
+          lessThanOrEqualTo(screen.height - keyboard),
+        );
+        await tester.tap(saveButton);
+        await tester.pumpAndSettle();
+        final draft = await opened.result;
+        expect(draft?.content, 'Landscape note $keyboard');
+      }
+    },
+  );
+
+  testWidgets(
+    'switching between pinned and scrollable footer keeps text focus and '
+    'input intact',
+    (tester) async {
+      const screen = Size(800, 400);
+      const viewPadding = FakeViewPadding(top: 24, bottom: 16);
+      final opened = await openSheet(
+        tester,
+        size: screen,
+        viewPadding: viewPadding,
+        viewInsets: FakeViewPadding.zero,
+      );
+      final field = find.descendant(
+        of: find.byType(DiaryCommentSheet),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, 'Keep focus');
+      await tester.pump();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+      // 键盘从 0 升到 250 / 264 跨过切换阈值再降回 0：焦点与文字不丢、不溢出。
+      for (final inset in <double>[120, 250, 264, 0]) {
+        tester.view
+          ..viewInsets = FakeViewPadding(bottom: inset)
+          ..padding = FakeViewPadding(
+            top: viewPadding.top,
+            bottom: (viewPadding.bottom - inset).clamp(0.0, double.infinity),
+          );
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.takeException(), isNull);
+        expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+        expect(tester.widget<TextField>(field).controller!.text, 'Keep focus');
+      }
+
+      expectActionsAbove(
+        tester,
+        opened.l10n,
+        minTop: 24,
+        maxBottom: screen.height - viewPadding.bottom,
+      );
+    },
+  );
 }

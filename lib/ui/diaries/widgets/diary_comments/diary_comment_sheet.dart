@@ -94,10 +94,11 @@ Future<DiaryCommentDraft?> showDiaryCommentSheet(
 ///
 /// 输入框用普通文字键盘、自动获得焦点；面板经 [KeyboardInsetPadding] 按键盘
 /// 高度垫底（`showAppModalBottomSheet` 不处理键盘），内层 [SafeArea] 只兜底
-/// 底部系统导航栏（`useSafeArea: true` 只让出顶部）。表单主体放进
-/// [Flexible] + [SingleChildScrollView]，最底部的选图提示与“添加图片 /
+/// 底部系统导航栏（`useSafeArea: true` 只让出顶部）。表单主体与底部操作栏
+/// 交给 [DiaryCommentSheetLayout] 自适应：常规高度下把选图提示与“添加图片 /
 /// 取消 / 保存”固定在滚动区外，避免小屏、大字号、多行输入或高键盘下操作栏
-/// 被裁出键盘上沿。字数上限 [kDiaryCommentMaxLength]，接近上限时才显示计数。
+/// 被裁出键盘上沿；横屏 / 分屏等极矮视口下则随表单一起滚动，不压扁输入框。
+/// 字数上限 [kDiaryCommentMaxLength]，接近上限时才显示计数。
 /// 文字与图片至少有一样才能保存；图片最多 [kDiaryCommentMaxImages] 张，选图与
 /// 复制经 [DiaryCommentImagesController]，复制期间不能保存。选图的结果（多选被
 /// 截掉、失败、没有权限）写在按钮上方的一行小字里：提示条在面板下面，看不见。
@@ -298,6 +299,163 @@ class _DiaryCommentSheetState extends ConsumerState<DiaryCommentSheet> {
     );
     // 输入框里的格式按留言的外观画（与时间线一致）。
     _editing.text.runStyle = (marks) => diaryCommentRunStyle(scheme, marks);
+    final form = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          widget.title,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.m),
+        Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              TextSpan(text: l10n.diaryCommentMoodLabel),
+              TextSpan(
+                text: ' · ${l10n.diaryCommentMoodOptional}',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          style: theme.textTheme.labelLarge,
+        ),
+        const SizedBox(height: AppSpacing.s),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: <Widget>[
+            for (final mood in _moods)
+              DiaryCommentMoodChoice(
+                mood: mood,
+                selected: mood == _mood,
+                // 再点一次已选的心情即取消：心情可以不选。
+                onTap: () =>
+                    setState(() => _mood = mood == _mood ? null : mood),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.m),
+        TextField(
+          controller: _editing.text,
+          focusNode: _editing.focus,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 8,
+          maxLength: kDiaryCommentMaxLength,
+          // 允许完整编辑超长预填文字；超过上限时禁用保存，由用户决定
+          // 删掉哪部分，避免第一次改动就被输入格式器截断尾部。
+          maxLengthEnforcement: MaxLengthEnforcement.none,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          buildCounter:
+              (
+                BuildContext context, {
+                required int currentLength,
+                required bool isFocused,
+                required int? maxLength,
+              }) => currentLength < _counterFrom
+              ? null
+              : Text('$currentLength/$maxLength'),
+          decoration: InputDecoration(hintText: l10n.diaryCommentHint),
+          contextMenuBuilder: appTextContextMenuBuilder,
+        ),
+        // `@` / `[[` 的候选：出现 / 消失时高度补间。
+        AnimatedSize(
+          duration: expand,
+          curve: ExpressiveMotion.effects,
+          alignment: Alignment.topCenter,
+          child: !mention.isOpen
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.s),
+                  child: TextFieldTapRegion(
+                    child: AppCardSurface(
+                      color: scheme.surfaceContainerHigh,
+                      shadow: false,
+                      borderRadius: const BorderRadius.all(Radius.circular(20)),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 240),
+                        child: DiaryLinkCandidateList(
+                          menu: mention,
+                          padding: const EdgeInsets.all(4),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        DiaryCommentFormatBar(
+          text: _editing.text,
+          onLink: () => _editing.editLink(context),
+        ),
+        // 图片一行出现 / 消失时高度补间，下方按钮不在一帧内跳动。
+        AnimatedSize(
+          duration: expand,
+          curve: ExpressiveMotion.effects,
+          alignment: Alignment.topCenter,
+          child: _images.images.isEmpty && _images.pending == 0
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.s),
+                  child: DiaryCommentImageStrip(
+                    images: _images.images,
+                    pending: _images.pending,
+                    onRemove: _removeImage,
+                  ),
+                ),
+        ),
+      ],
+    );
+    final footer = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        _pickNotice == null ? AppSpacing.m : AppSpacing.s,
+        AppSpacing.xl,
+        AppSpacing.l,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (_pickNotice case final notice?) ...<Widget>[
+            DiaryCommentPickNotice(result: notice),
+            const SizedBox(height: AppSpacing.m),
+          ],
+          Row(
+            children: <Widget>[
+              // 按钮按自身宽度靠起始边，剩下的宽度留白；极窄时才省略文字。
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DiaryCommentAddImagesButton(
+                    count: _images.images.length + _images.pending,
+                    enabled: _images.canAdd,
+                    onPressed: _pickImages,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onSurfaceVariant,
+                ),
+                child: Text(l10n.commonCancel),
+              ),
+              const SizedBox(width: AppSpacing.s),
+              FilledButton(
+                onPressed: _canSave ? _save : null,
+                child: Text(l10n.commonSave),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
     return PopScope(
       // 候选开着时返回键先结束候选，再按一次才关面板。
       canPop: !mention.isOpen,
@@ -307,186 +465,10 @@ class _DiaryCommentSheetState extends ConsumerState<DiaryCommentSheet> {
       child: KeyboardInsetPadding(
         child: SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text(
-                        widget.title,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.m),
-                      Text.rich(
-                        TextSpan(
-                          children: <InlineSpan>[
-                            TextSpan(text: l10n.diaryCommentMoodLabel),
-                            TextSpan(
-                              text: ' · ${l10n.diaryCommentMoodOptional}',
-                              style: TextStyle(color: scheme.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                        style: theme.textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: AppSpacing.s),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: <Widget>[
-                          for (final mood in _moods)
-                            DiaryCommentMoodChoice(
-                              mood: mood,
-                              selected: mood == _mood,
-                              // 再点一次已选的心情即取消：心情可以不选。
-                              onTap: () => setState(
-                                () => _mood = mood == _mood ? null : mood,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.m),
-                      TextField(
-                        controller: _editing.text,
-                        focusNode: _editing.focus,
-                        autofocus: true,
-                        minLines: 3,
-                        maxLines: 8,
-                        maxLength: kDiaryCommentMaxLength,
-                        // 允许完整编辑超长预填文字；超过上限时禁用保存，由用户决定
-                        // 删掉哪部分，避免第一次改动就被输入格式器截断尾部。
-                        maxLengthEnforcement: MaxLengthEnforcement.none,
-                        keyboardType: TextInputType.multiline,
-                        textCapitalization: TextCapitalization.sentences,
-                        buildCounter:
-                            (
-                              BuildContext context, {
-                              required int currentLength,
-                              required bool isFocused,
-                              required int? maxLength,
-                            }) => currentLength < _counterFrom
-                            ? null
-                            : Text('$currentLength/$maxLength'),
-                        decoration: InputDecoration(
-                          hintText: l10n.diaryCommentHint,
-                        ),
-                        contextMenuBuilder: appTextContextMenuBuilder,
-                      ),
-                      // `@` / `[[` 的候选：出现 / 消失时高度补间。
-                      AnimatedSize(
-                        duration: expand,
-                        curve: ExpressiveMotion.effects,
-                        alignment: Alignment.topCenter,
-                        child: !mention.isOpen
-                            ? const SizedBox(width: double.infinity)
-                            : Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.s,
-                                ),
-                                child: TextFieldTapRegion(
-                                  child: AppCardSurface(
-                                    color: scheme.surfaceContainerHigh,
-                                    shadow: false,
-                                    borderRadius: const BorderRadius.all(
-                                      Radius.circular(20),
-                                    ),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxHeight: 240,
-                                      ),
-                                      child: DiaryLinkCandidateList(
-                                        menu: mention,
-                                        padding: const EdgeInsets.all(4),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      DiaryCommentFormatBar(
-                        text: _editing.text,
-                        onLink: () => _editing.editLink(context),
-                      ),
-                      // 图片一行出现 / 消失时高度补间，下方按钮不在一帧内跳动。
-                      AnimatedSize(
-                        duration: expand,
-                        curve: ExpressiveMotion.effects,
-                        alignment: Alignment.topCenter,
-                        child: _images.images.isEmpty && _images.pending == 0
-                            ? const SizedBox(width: double.infinity)
-                            : Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.s,
-                                ),
-                                child: DiaryCommentImageStrip(
-                                  images: _images.images,
-                                  pending: _images.pending,
-                                  onRemove: _removeImage,
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  _pickNotice == null ? AppSpacing.m : AppSpacing.s,
-                  AppSpacing.xl,
-                  AppSpacing.l,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    if (_pickNotice case final notice?) ...<Widget>[
-                      DiaryCommentPickNotice(result: notice),
-                      const SizedBox(height: AppSpacing.m),
-                    ],
-                    Row(
-                      children: <Widget>[
-                        // 按钮按自身宽度靠起始边，剩下的宽度留白；极窄时才省略文字。
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: DiaryCommentAddImagesButton(
-                              count: _images.images.length + _images.pending,
-                              enabled: _images.canAdd,
-                              onPressed: _pickImages,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.s),
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          style: TextButton.styleFrom(
-                            foregroundColor: scheme.onSurfaceVariant,
-                          ),
-                          child: Text(l10n.commonCancel),
-                        ),
-                        const SizedBox(width: AppSpacing.s),
-                        FilledButton(
-                          onPressed: _canSave ? _save : null,
-                          child: Text(l10n.commonSave),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          child: DiaryCommentSheetLayout(
+            form: form,
+            footer: footer,
+            hasNotice: _pickNotice != null,
           ),
         ),
       ),

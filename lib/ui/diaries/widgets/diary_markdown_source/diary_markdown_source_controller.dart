@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../ai/tools/ai_template_markdown.dart'
+    show aiTemplateSuffixPattern;
 import '../../controllers/diary_markdown_source_format.dart'
     show
-        diarySourceBlockSuffixPattern,
-        diarySourceFenceOpenPattern,
-        isAsciiAlnum;
+        diarySourceCalloutSuffixPattern,
+        isAsciiAlnum,
+        parseDiarySourceFenceOpen;
 
 /// 超过该字数时跳过源码语法着色（与代码块高亮上限一致，避免长文输入掉帧）。
 const int kDiarySourceHighlightMaxLength = 20000;
@@ -147,7 +149,6 @@ class _SourcePalette {
   final Color highlightBg;
 }
 
-final RegExp _fenceOpenPattern = diarySourceFenceOpenPattern;
 final RegExp _headingPattern = RegExp(r'^([ \t]*)(#{1,6})([ \t]+|$)(.*)$');
 final RegExp _todoPattern = RegExp(
   r'^([ \t]*)([-*+][ \t]+\[[ xX]\])([ \t]+|$)(.*)$',
@@ -162,7 +163,8 @@ final RegExp _quotePattern = RegExp(r'^([ \t]*)(>)([ \t]*)(.*)$');
 final RegExp _dividerPattern = RegExp(r'^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$');
 final RegExp _commentPattern = RegExp(r'^[ \t]*<!--.*-->[ \t]*$');
 final RegExp _tableRowPattern = RegExp(r'^[ \t]*\|.*$');
-final RegExp _blockSuffixPattern = diarySourceBlockSuffixPattern;
+final RegExp _blockSuffixPattern = aiTemplateSuffixPattern;
+final RegExp _calloutSuffixPattern = diarySourceCalloutSuffixPattern;
 
 /// 认可的行内与块级 HTML 标签（含 `<details>` / `<summary>` 与旧 `<callout>` / `<toggle>`）。
 final RegExp _htmlTagPattern = RegExp(
@@ -205,11 +207,10 @@ List<TextSpan> _highlightLines(
       } else {
         spans.add(TextSpan(text: line, style: palette.code));
       }
-    } else if (_fenceOpenPattern.firstMatch(line) case final fenceMatch?) {
+    } else if (parseDiarySourceFenceOpen(line) case final fence?) {
       inMultiLineAlert = false;
-      final marker = fenceMatch.group(2)!;
-      activeFenceChar = marker[0];
-      activeFenceLength = marker.length;
+      activeFenceChar = fence.marker[0];
+      activeFenceLength = fence.marker.length;
       spans.add(TextSpan(text: line, style: palette.fence));
     } else {
       inMultiLineAlert = _highlightLine(
@@ -258,10 +259,17 @@ bool _highlightLine(
     return false;
   }
 
-  // 行尾块属性 `{align=... indent=... list=... icon=...}` 单独柔和着色。
+  // 仅提示块行识别 `{icon=...}`；普通行仅着色通用属性 `{align=... indent=... list=...}`。
+  final isCalloutLine =
+      _alertQuotePattern.hasMatch(line) ||
+      (inMultiLineAlert && _quotePattern.hasMatch(line)) ||
+      trimmed.startsWith('<callout');
+  final suffixPattern = isCalloutLine
+      ? _calloutSuffixPattern
+      : _blockSuffixPattern;
   var mainPart = line;
   String? suffixPart;
-  if (_blockSuffixPattern.firstMatch(line) case final suffix?) {
+  if (suffixPattern.firstMatch(line) case final suffix?) {
     final brace = line.indexOf('{', suffix.start);
     if (brace >= 0) {
       mainPart = line.substring(0, brace);

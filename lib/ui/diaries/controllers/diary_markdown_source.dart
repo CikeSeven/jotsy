@@ -96,7 +96,6 @@ class DiaryMarkdownSourceSession {
     this._rowRanges,
     this._topBlockRanges,
     this._existingCodeBlocks,
-    this._adjacentCalloutQuotePairs,
     this._allKnownMarks, {
     required this.initialDocument,
     required this.initialText,
@@ -121,18 +120,6 @@ class DiaryMarkdownSourceSession {
       for (final row in rows)
         if (row.node[kDiaryBlockTypeKey] == kDiaryBlockCode) row.text,
     };
-    // 仅绑定原文档里原本同缩进紧邻的“提示块 + 普通引用”边界，避免在文档别处
-    // 新粘贴同类型 Alert 时被误禁续行。
-    final adjacentCalloutQuotePairs = <(String, String), int>{};
-    for (var i = 0; i + 1 < rows.length; i++) {
-      if (rows[i].node[kDiaryBlockTypeKey] == kDiaryBlockCallout &&
-          rows[i + 1].node[kDiaryBlockTypeKey] == kDiaryBlockQuote &&
-          rows[i].depth == rows[i + 1].depth) {
-        final key = (rows[i].text, rows[i + 1].text);
-        adjacentCalloutQuotePairs[key] =
-            (adjacentCalloutQuotePairs[key] ?? 0) + 1;
-      }
-    }
     final rowRanges = <DiarySourceCharRange>[];
     final topBlockRanges = <int, DiarySourceCharRange>{};
     var cursor = 0;
@@ -162,7 +149,6 @@ class DiaryMarkdownSourceSession {
       List<DiarySourceCharRange>.unmodifiable(rowRanges),
       List<DiarySourceCharRange>.unmodifiable(orderedTopRanges),
       Set<String>.unmodifiable(existingCodeBlocks),
-      Map<(String, String), int>.unmodifiable(adjacentCalloutQuotePairs),
       Set<String>.unmodifiable(allKnownMarks),
       initialDocument: document,
       initialText: initialText,
@@ -176,7 +162,6 @@ class DiaryMarkdownSourceSession {
   final List<DiarySourceCharRange> _rowRanges;
   final List<DiarySourceCharRange> _topBlockRanges;
   final Set<String> _existingCodeBlocks;
-  final Map<(String, String), int> _adjacentCalloutQuotePairs;
   final Set<String> _allKnownMarks;
 
   /// 原文档里出现过的媒体/嵌入规范标记（供语法高亮与测试断言）。
@@ -286,7 +271,6 @@ class DiaryMarkdownSourceSession {
       lines,
       knownMarks: _allKnownMarks,
       existingCodeBlocks: _existingCodeBlocks,
-      adjacentCalloutQuotePairs: _adjacentCalloutQuotePairs,
       lineReader: reader.read,
     );
     final newTexts = <String>[
@@ -377,12 +361,17 @@ List<_SourceRow> _encodeSourceRows(
         nextPhotoNumber: nextPhoto,
         nextEmbedNumber: nextEmbed,
       );
+      final nextIsQuote =
+          type == kDiaryBlockCallout &&
+          i + 1 < nodes.length &&
+          nodes[i + 1][kDiaryBlockTypeKey] == kDiaryBlockQuote;
       final rawText = embed != null
           ? '${'  ' * depth}${embed.mark}'
           : formatDiarySourceBlockLines(
               _renderable(node),
               depth: depth,
               number: number,
+              terminateCalloutBeforeQuote: nextIsQuote,
             ).join('\n');
       rows.add(
         _SourceRow(
@@ -453,11 +442,19 @@ int _markdownRowContentLead(Map<String, Object?> node, String text, int depth) {
   if (type == kDiaryBlockCallout) {
     final nl = text.indexOf('\n');
     if (nl >= 0) {
-      final secondLine = text.substring(nl + 1);
+      final afterFirstNl = text.substring(nl + 1);
+      final secondEnd = afterFirstNl.indexOf('\n');
+      final secondLine = secondEnd < 0
+          ? afterFirstNl
+          : afterFirstNl.substring(0, secondEnd);
       final secondIndent = math.min(depth * 2, secondLine.length);
       final secondBody = secondLine.substring(secondIndent);
       final quoteLead = RegExp(r'^>[ \t]*').firstMatch(secondBody);
-      return nl + 1 + secondIndent + (quoteLead?.end ?? 0);
+      if (quoteLead != null) {
+        return nl + 1 + secondIndent + quoteLead.end;
+      }
+      // 第二行为 `<!-- -->` 边界注释（即空提示块紧邻引用）时，停留在首行末尾。
+      return nl;
     }
     final alertMatch = _alertPrefixPattern.firstMatch(body);
     if (alertMatch != null) {

@@ -35,16 +35,55 @@ import '../models/diary_text_colors.dart';
 const String kDiarySourceToggleOpenPrefix = '▾';
 const String kDiarySourceToggleCollapsedPrefix = '▸';
 
-/// 源码模式行尾块属性写法（在模板属性 `align` / `indent` / `list` 基础上支持提示块 `icon`）。
-final RegExp diarySourceBlockSuffixPattern = RegExp(
-  r'(?:^|[ \t])\{((?:(?:align|indent|list)=[A-Za-z-]+|icon=[^\s{}]+)'
-  r'(?:[ \t]+(?:(?:align|indent|list)=[A-Za-z-]+|icon=[^\s{}]+))*)\}[ \t]*$',
+/// 提示块专属的行尾属性写法（仅在提示块上提取 `align` / `icon`，避免误删普通段落
+/// 或表格单元格里的字面 `{icon=...}`）。
+final RegExp diarySourceCalloutSuffixPattern = RegExp(
+  r'(?:^|[ \t])\{((?:align=[A-Za-z-]+|icon=[^\s{}]+)'
+  r'(?:[ \t]+(?:align=[A-Za-z-]+|icon=[^\s{}]+))*)\}[ \t]*$',
 );
 
-/// 源码模式围栏代码块开围栏正则（与块级解析器同源，避免高亮把段首多反引号行内代码误判为围栏）。
-final RegExp diarySourceFenceOpenPattern = RegExp(
-  r'^([ \t]*)(`{3,}|~{3,})[ \t]*([^`\s]*)[ \t]*$',
-);
+/// 提示块与紧邻同缩进普通引用之间的显式分隔注释（不依赖正文内容，且在 CommonMark
+/// / GitHub 中合法终止前一个 blockquote 而不产生多余空段落）。
+const String kDiarySourceCalloutBoundaryComment = '<!-- -->';
+
+/// 线性判定一行是否为围栏代码块开围栏（无正则回溯，严格 O(n)）：
+/// 避免长串 `~` 后接多个空格分隔词在正则引擎里产生二次回溯，同时与高亮器共享
+/// 同一判定逻辑，不把段首多反引号行内代码误判为围栏。
+({int indent, String marker, String info})? parseDiarySourceFenceOpen(
+  String line,
+) {
+  var i = 0;
+  while (i < line.length && (line[i] == ' ' || line[i] == '\t')) {
+    i++;
+  }
+  if (i >= line.length) return null;
+  final fenceChar = line[i];
+  if (fenceChar != '`' && fenceChar != '~') return null;
+  final markerStart = i;
+  while (i < line.length && line[i] == fenceChar) {
+    i++;
+  }
+  final markerLen = i - markerStart;
+  if (markerLen < 3) return null;
+  while (i < line.length && (line[i] == ' ' || line[i] == '\t')) {
+    i++;
+  }
+  final infoStart = i;
+  while (i < line.length && line[i] != ' ' && line[i] != '\t') {
+    if (line[i] == '`') return null;
+    i++;
+  }
+  final infoEnd = i;
+  while (i < line.length && (line[i] == ' ' || line[i] == '\t')) {
+    i++;
+  }
+  if (i != line.length) return null;
+  return (
+    indent: markerStart,
+    marker: line.substring(markerStart, markerStart + markerLen),
+    info: line.substring(infoStart, infoEnd),
+  );
+}
 
 /// 一条媒体/嵌入块在源码中的规范标记与向后兼容的旧占位标记。
 typedef DiarySourceEmbedMarks = ({String mark, String legacyMark});
@@ -299,10 +338,15 @@ String _encodeRemoteDestination(String path) => path
     .replaceAll('>', '%3E');
 
 /// 将一个非媒体块（不含子块）写出为源码模式的标准 Markdown 行列表。
+///
+/// [terminateCalloutBeforeQuote] 为 true 且该块为提示块时，在末尾附一行
+/// [kDiarySourceCalloutBoundaryComment]，作为不依赖正文内容的显式块边界，
+/// 防止编辑提示块或紧随其后的普通引用时两者粘连合并。
 List<String> formatDiarySourceBlockLines(
   Map<String, Object?> node, {
   int depth = 0,
   int number = 1,
+  bool terminateCalloutBeforeQuote = false,
 }) {
   final indent = '  ' * depth;
   final lines = <String>[];
@@ -314,20 +358,27 @@ List<String> formatDiarySourceBlockLines(
     case kDiaryBlockCode:
       _writeCode(node, indent, lines);
     case kDiaryBlockCallout:
-      _writeCallout(node, indent, lines);
+      _writeCallout(
+        node,
+        indent,
+        lines,
+        terminateBeforeQuote: terminateCalloutBeforeQuote,
+      );
     case final type:
       lines.add('$indent${_textLine(node, type, number)}');
   }
   return lines;
 }
 
-/// 提示块写出为标准 GitHub / Obsidian Alert：`> [!TYPE]` 独占首行，正文写在第二行
-/// `> 正文`；有显式图标或对齐时通过行尾 `{align=... icon=...}` 保留，不污染首行标签。
+/// 提示块写出为标准 GitHub / Obsidian Alert：`> [!TYPE]` 始终独占首行，正文或
+/// 块属性写在下一条 `> …` 引用行；有显式图标或对齐时通过行尾 `{align=... icon=...}`
+/// 保留，不污染首行标签。
 void _writeCallout(
   Map<String, Object?> node,
   String indent,
-  List<String> lines,
-) {
+  List<String> lines, {
+  required bool terminateBeforeQuote,
+}) {
   final data = diaryBlockData(node);
   final icon = data[kDiaryCalloutIconKey];
   final tone = data[kDiaryCalloutToneKey];
@@ -335,7 +386,7 @@ void _writeCallout(
   // 极端历史数据若含不可放入 `{icon=...}` 的空白或花括号图标，回退 `<callout>` 保真。
   if (icon is String && icon.isNotEmpty && RegExp(r'[\s{}]').hasMatch(icon)) {
     final suffix = _suffix(kDiaryBlockCallout, data, includeIcon: false);
-    if (suffix.isEmpty) text = _escapeSourceSuffix(text);
+    if (suffix.isEmpty) text = _escapeCalloutSuffix(text);
     final attrs = <String>[
       ' icon="$icon"',
       if (tone is String) ' tone="$tone"',
@@ -347,23 +398,26 @@ void _writeCallout(
 
   final alert = diarySourceAlertTypeForTone(tone);
   final suffix = _suffix(kDiaryBlockCallout, data, includeIcon: true);
-  if (suffix.isEmpty) text = _escapeSourceSuffix(text);
-  if (text.isEmpty) {
-    lines.add(
-      suffix.isEmpty ? '$indent> [!$alert]' : '$indent> [!$alert] $suffix',
-    );
-    return;
-  }
+  if (suffix.isEmpty) text = _escapeCalloutSuffix(text);
   lines.add('$indent> [!$alert]');
-  final body = suffix.isEmpty ? '> $text' : '> $text $suffix';
-  lines.add('$indent$body');
+  if (text.isNotEmpty || suffix.isNotEmpty) {
+    final body = text.isEmpty
+        ? '> $suffix'
+        : suffix.isEmpty
+        ? '> $text'
+        : '> $text $suffix';
+    lines.add('$indent$body');
+  }
+  if (terminateBeforeQuote) {
+    lines.add('$indent$kDiarySourceCalloutBoundaryComment');
+  }
 }
 
 String _textLine(Map<String, Object?> node, Object? type, int number) {
   final data = diaryBlockData(node);
   var text = formatDiarySourceInline(diaryBlockDelta(node));
   final suffix = _suffix(type, data, includeIcon: false);
-  if (suffix.isEmpty) text = _escapeSourceSuffix(text);
+  if (suffix.isEmpty) text = aiTemplateEscapeSuffix(text);
   final line = switch (type) {
     kDiaryBlockHeading =>
       '${'#' * ((data[kDiaryBlockLevelKey] as num?)?.toInt() ?? 1)} $text',
@@ -400,8 +454,8 @@ String _escapeParagraphStart(String text) {
   return aiTemplateEscapeParagraphStart(text);
 }
 
-String _escapeSourceSuffix(String text) {
-  final match = diarySourceBlockSuffixPattern.firstMatch(text);
+String _escapeCalloutSuffix(String text) {
+  final match = diarySourceCalloutSuffixPattern.firstMatch(text);
   if (match == null) return text;
   final brace = text.indexOf('{', match.start);
   return '${text.substring(0, brace)}\\${text.substring(brace)}';
@@ -471,7 +525,7 @@ String _cellParagraph(Map<String, Object?> block) {
   if (_delimiterCell.hasMatch(text)) text = '\\$text';
   final align = diaryBlockData(block)[kDiaryBlockAlignKey];
   if (align is String) return '$text {align=$align}'.trimLeft();
-  return _escapeSourceSuffix(text);
+  return aiTemplateEscapeSuffix(text);
 }
 
 // ---- 行内写出 ----

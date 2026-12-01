@@ -228,7 +228,63 @@ void main() {
     );
 
     test(
-      'protects original callout-to-quote boundaries without blocking newly pasted alerts elsewhere',
+      'keeps standalone alert header line for empty callouts with attributes and ignores {icon=...} outside callouts',
+      () {
+        final doc = docOf(<Map<String, Object?>>[
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockCallout,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryCalloutToneKey: kDiaryCalloutToneBlue,
+              kDiaryCalloutIconKey: '📌',
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[],
+            },
+          },
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockCallout,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryCalloutToneKey: kDiaryCalloutToneRed,
+              kDiaryCalloutIconKey: '⚠️',
+              kDiaryBlockAlignKey: kDiaryAlignCenter,
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[],
+            },
+          },
+          paragraph('Use {icon=x}'),
+        ]);
+        final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+        expect(
+          session.initialText,
+          '> [!NOTE]\n'
+          '> {icon=📌}\n'
+          '> [!CAUTION]\n'
+          '> {align=center icon=⚠️}\n'
+          'Use {icon=x}',
+        );
+
+        // 从空会话重读：两个带属性空提示块与普通段落/表格里的字面 {icon=x} 均完整保留。
+        final reparsed = DiaryMarkdownSourceSession.fromDocument(
+          diaryBlocksFromPlainText(''),
+          l10nEn,
+        ).apply('${session.initialText}\n| Col |\n| --- |\n| Use {icon=x} |');
+        final nodes = diaryBlockChildren(diaryBlocksRoot(reparsed.document)!);
+        expect(nodes, hasLength(4));
+        expect(nodes[0][kDiaryBlockTypeKey], kDiaryBlockCallout);
+        expect(diaryBlockText(nodes[0]), isEmpty);
+        expect(diaryBlockData(nodes[0])[kDiaryCalloutIconKey], '📌');
+        expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockCallout);
+        expect(diaryBlockText(nodes[1]), isEmpty);
+        expect(diaryBlockData(nodes[1])[kDiaryCalloutIconKey], '⚠️');
+        expect(
+          diaryBlockData(nodes[1])[kDiaryBlockAlignKey],
+          kDiaryAlignCenter,
+        );
+        expect(diaryBlockText(nodes[2]), 'Use {icon=x}');
+        final grid = DiaryTableGrid.of(nodes[3])!;
+        expect(diaryBlockText(grid.textBlocksAt(1, 0).single), 'Use {icon=x}');
+      },
+    );
+
+    test(
+      'protects callout-to-quote boundaries with explicit comment even when editing adjacent quote or callout body',
       () {
         final doc = docOf(<Map<String, Object?>>[
           <String, Object?>{
@@ -266,9 +322,7 @@ void main() {
           <String, Object?>{
             kDiaryBlockTypeKey: kDiaryBlockQuote,
             kDiaryBlockDataKey: <String, Object?>{
-              kDiaryBlockDeltaKey: <Map<String, Object?>>[
-                <String, Object?>{'insert': 'Quote after tip'},
-              ],
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[],
             },
           },
           paragraph('Tail'),
@@ -276,12 +330,19 @@ void main() {
 
         final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
         expect(session.initialText, startsWith(r'> \💡 Just a quote'));
+        expect(
+          session.initialText,
+          contains('> [!NOTE]\n<!-- -->\n> Following quote'),
+        );
+        expect(session.initialText, contains('> Non-empty tip\n<!-- -->\n>'));
 
-        // 在文档末尾新粘贴同类型的 > [!NOTE] 多行 Alert：
-        // 原本相邻的空提示块 + 引用 与 非空提示块 + 引用均保持分离，
-        // 而新粘贴的 > [!NOTE] 正常吸收续行成为蓝色提示块。
+        // 未编辑直接往返仍零写回。
+        expect(session.apply(session.initialText).changed, isFalse);
+
+        // 同时编辑紧随空提示块的普通引用正文 + 编辑紧邻空引用的提示块正文 + 末尾新粘贴多行 Alert：
+        // 两个普通引用（含空引用）都不被合并也不消失，新粘贴 Alert 正常合并。
         final edited = session.apply(
-          '${session.initialText.replaceFirst('Tail', 'Tail updated')}\n'
+          '${session.initialText.replaceFirst('Following quote', 'Edited quote').replaceFirst('Non-empty tip', 'Edited tip')}\n'
           '> [!NOTE]\n'
           '> Pasted alert body',
         );
@@ -292,11 +353,11 @@ void main() {
         expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockCallout);
         expect(diaryBlockText(nodes[1]), isEmpty);
         expect(nodes[2][kDiaryBlockTypeKey], kDiaryBlockQuote);
-        expect(diaryBlockText(nodes[2]), 'Following quote');
+        expect(diaryBlockText(nodes[2]), 'Edited quote');
         expect(nodes[3][kDiaryBlockTypeKey], kDiaryBlockCallout);
-        expect(diaryBlockText(nodes[3]), 'Non-empty tip');
+        expect(diaryBlockText(nodes[3]), 'Edited tip');
         expect(nodes[4][kDiaryBlockTypeKey], kDiaryBlockQuote);
-        expect(diaryBlockText(nodes[4]), 'Quote after tip');
+        expect(diaryBlockText(nodes[4]), isEmpty);
         expect(nodes[6][kDiaryBlockTypeKey], kDiaryBlockCallout);
         expect(
           diaryBlockData(nodes[6])[kDiaryCalloutToneKey],
@@ -485,6 +546,47 @@ void main() {
         expect(diaryBlockData(nested)[kDiaryToggleCollapsedKey], isTrue);
         expect(diaryBlockText(nested), '内层');
         expect(diaryBlockText(diaryBlockChildren(nested).single), '单行嵌套正文');
+      },
+    );
+
+    test(
+      'parses body text right after <details> open tag and multi-line nested <details> right after outer </summary>',
+      () {
+        final session = DiaryMarkdownSourceSession.fromDocument(
+          diaryBlocksFromPlainText(''),
+          l10nZh,
+        );
+        const input = '''<details>第一行
+第二行
+</details>
+<details open><summary>外层</summary><details>
+<summary>内层</summary>
+内层正文
+</details>
+</details>''';
+
+        final result = session.apply(input);
+        final nodes = diaryBlockChildren(diaryBlocksRoot(result.document)!);
+        expect(nodes, hasLength(2));
+
+        // 1. 无 <summary> 且正文紧跟开标签：第一行与第二行都保留。
+        expect(nodes[0][kDiaryBlockTypeKey], kDiaryBlockToggleList);
+        expect(diaryBlockData(nodes[0])[kDiaryToggleCollapsedKey], isTrue);
+        expect(diaryBlockText(nodes[0]), isEmpty);
+        final firstChildren = diaryBlockChildren(nodes[0]);
+        expect(firstChildren, hasLength(2));
+        expect(diaryBlockText(firstChildren[0]), '第一行');
+        expect(diaryBlockText(firstChildren[1]), '第二行');
+
+        // 2. 紧跟外层 </summary> 起始、在后续行闭合的内层 <details> 正确解析为嵌套折叠块。
+        expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockToggleList);
+        expect(diaryBlockData(nodes[1])[kDiaryToggleCollapsedKey], isNull);
+        expect(diaryBlockText(nodes[1]), '外层');
+        final inner = diaryBlockChildren(nodes[1]).single;
+        expect(inner[kDiaryBlockTypeKey], kDiaryBlockToggleList);
+        expect(diaryBlockData(inner)[kDiaryToggleCollapsedKey], isTrue);
+        expect(diaryBlockText(inner), '内层');
+        expect(diaryBlockText(diaryBlockChildren(inner).single), '内层正文');
       },
     );
   });

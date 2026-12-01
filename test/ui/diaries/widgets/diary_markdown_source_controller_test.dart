@@ -182,9 +182,9 @@ final x = 1;
   );
 
   testWidgets(
-    'skips long runs of = and ~ in linear time without losing 1:1 offsets',
+    'skips long runs of = and ~ (including failing tilde fence lines) in linear time',
     (tester) async {
-      final text = '${'=' * 10000}\n${'~' * 9900}';
+      final text = '${'~' * 19000} lang extra\n# Next';
       expect(text.length, lessThan(kDiarySourceHighlightMaxLength));
       final controller = DiaryMarkdownSourceController(text: text);
       addTearDown(controller.dispose);
@@ -210,6 +210,35 @@ final x = 1;
       );
 
       expect(built.toPlainText(), text);
+      expect(watch.elapsedMilliseconds, lessThan(100));
+      final spans = built.children!.whereType<TextSpan>().toList();
+      final nextHeading = spans.firstWhere((span) => span.text == 'Next');
+      expect(nextHeading.style?.fontWeight, FontWeight.w700);
+      expect(nextHeading.style?.backgroundColor, isNull);
+
+      // 同时覆盖长串 `=` 与 `~` 行内扫描不退化。
+      final equalsText = '${'=' * 10000}\n${'~' * 9900}';
+      controller.text = equalsText;
+      watch
+        ..reset()
+        ..start();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          home: Builder(
+            builder: (context) {
+              built = controller.buildTextSpan(
+                context: context,
+                style: Theme.of(context).textTheme.bodyMedium,
+                withComposing: false,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      watch.stop();
+      expect(built.toPlainText(), equalsText);
       expect(watch.elapsedMilliseconds, lessThan(100));
     },
   );

@@ -76,6 +76,15 @@ void main() {
         isFalse,
       );
 
+      // 首次启动即持久化「未完成」状态：用户在同意协议前退出后再次冷启动，
+      // 不能被自动写入的字体/语言默认键误判为升级老用户。
+      final restarted = await SettingsService.create();
+      expect(restarted.hadPreexistingPrefsOnLaunch, isFalse);
+      expect(
+        OnboardingPreferences.decode(restarted.onboardingRaw).completed,
+        isFalse,
+      );
+
       SharedPreferences.setMockInitialValues(<String, Object>{
         'theme_mode': 'dark',
       });

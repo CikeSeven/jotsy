@@ -13,11 +13,14 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../app/theme/app_breakpoints.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/services/app_exit_service.dart';
+import '../../../core/services/app_passcode/app_passcode_store.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../ai/models/ai_preference_parts.dart';
 import '../../ai/providers/ai_providers.dart';
+import '../../app_lock/models/app_lock_options.dart';
+import '../../app_lock/providers/app_lock_options_provider.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../diaries/providers/diary_create_prefs_provider.dart';
@@ -187,6 +190,15 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
     final autoUpdate = ref.watch(
       appUpdateControllerProvider.select((s) => s.preferences.autoCheck),
     );
+    final passcodeConfig = ref.watch(appPasscodeConfigProvider);
+    final lockMethod = passcodeConfig.hasPasscode
+        ? AppVerificationMethod.passcode
+        : (AppPlatform.supportsDeviceAuth
+              ? AppVerificationMethod.system
+              : AppVerificationMethod.passcode);
+    final lockAfterLeaving = ref.watch(
+      appLockOptionsProvider.select((o) => o.afterLeaving),
+    );
 
     return ValueListenableBuilder<bool>(
       valueListenable: widget.settings.appLockEnabledNotifier,
@@ -221,6 +233,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
                               autoLocation: autoLocation,
                               autoUpdate: autoUpdate,
                               appLockEnabled: appLockEnabled,
+                              lockMethod: lockMethod,
+                              lockAfterLeaving: lockAfterLeaving,
                             ),
                           );
                           if (!isWide) return content;
@@ -252,6 +266,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
     required bool autoLocation,
     required bool autoUpdate,
     required bool appLockEnabled,
+    required AppVerificationMethod lockMethod,
+    required AppLockAfterLeaving lockAfterLeaving,
   }) {
     final l10n = context.l10n;
     switch (st.screen) {
@@ -301,6 +317,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
             autoLocation: autoLocation,
             autoUpdate: autoUpdate,
             appLockEnabled: appLockEnabled,
+            lockMethod: lockMethod,
+            lockAfterLeaving: lockAfterLeaving,
           ),
         );
       case OnboardingScreen.done:
@@ -312,6 +330,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
           features: ref.watch(appFeaturesProvider),
           aiMemoryEnabled: aiMemoryEnabled,
           appLockEnabled: appLockEnabled,
+          lockMethod: lockMethod,
         );
         return KeyedSubtree(
           key: const ValueKey<OnboardingScreen>(OnboardingScreen.done),
@@ -338,6 +357,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
     required bool autoLocation,
     required bool autoUpdate,
     required bool appLockEnabled,
+    required AppVerificationMethod lockMethod,
+    required AppLockAfterLeaving lockAfterLeaving,
   }) {
     final l10n = context.l10n;
     final features = ref.watch(appFeaturesProvider);
@@ -416,8 +437,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
         key: const ValueKey<OnboardingSetupStep>(OnboardingSetupStep.security),
         stepNumber: stepNo,
         appLockEnabled: appLockEnabled,
-        lockMethod: st.lockMethod,
-        lockAfterLeaving: st.lockAfterLeaving,
+        lockMethod: lockMethod,
+        lockAfterLeaving: lockAfterLeaving,
         autoLocationEnabled: autoLocation,
         autoUpdateEnabled: autoUpdate,
         showTodoNotificationCard:
@@ -428,7 +449,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
         onLockMethodChanged: (m) =>
             unawaited(_controller.setLockMethod(context, m)),
         onLockAfterLeavingChanged: (d) =>
-            unawaited(_controller.setLockAfterLeaving(d)),
+            unawaited(_controller.setLockAfterLeaving(context, d)),
         onAutoLocationChanged: (v) => unawaited(_controller.setAutoLocation(v)),
         onAutoUpdateChanged: (v) => unawaited(_controller.setAutoUpdate(v)),
         onRequestNotifications: () =>

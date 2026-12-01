@@ -26,6 +26,7 @@ OnboardingDoneSummary buildOnboardingDoneSummary({
   required AppFeatures features,
   required bool aiMemoryEnabled,
   required bool appLockEnabled,
+  required AppVerificationMethod lockMethod,
 }) {
   final seedSelection = resolveColorPaletteSelection(
     initialColor: seedColorValue,
@@ -49,7 +50,7 @@ OnboardingDoneSummary buildOnboardingDoneSummary({
     aiMemoryEnabled: aiMemoryEnabled,
   );
   final methodLabel =
-      state.lockMethod == AppVerificationMethod.passcode ||
+      lockMethod == AppVerificationMethod.passcode ||
           !AppPlatform.supportsDeviceAuth
       ? l10n.appLockMethodPasscode
       : l10n.appLockMethodSystem;

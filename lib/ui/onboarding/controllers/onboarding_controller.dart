@@ -22,9 +22,9 @@ import '../../ai/models/ai_ids.dart';
 import '../../ai/models/ai_preference_parts.dart';
 import '../../ai/providers/ai_providers.dart';
 import '../../ai/viewmodels/ai_labels.dart';
+import '../../app_lock/controllers/app_lock_settings_flow.dart';
 import '../../app_lock/controllers/identity_verifier.dart';
 import '../../app_lock/models/app_lock_options.dart';
-import '../../app_lock/pages/passcode_setup_page.dart';
 import '../../app_lock/providers/app_lock_options_provider.dart';
 import '../../diaries/models/diary_card_style/diary_card_style_presets.dart';
 import '../../diaries/models/diary_card_style/diary_card_style_settings.dart';
@@ -65,16 +65,11 @@ class OnboardingController extends ChangeNotifier {
                HomeBarSettings.decode(settings.homeBarStyleRaw).current,
              ) ??
              HomeBarPreset.glass,
-         lockMethod: AppPlatform.supportsDeviceAuth
-             ? AppVerificationMethod.system
-             : AppVerificationMethod.passcode,
-         lockAfterLeaving: AppLockOptions.decode(
-           settings.appLockOptionsRawNotifier.value,
-         ).afterLeaving,
        );
 
   final WidgetRef ref;
   final SettingsService settings;
+  late final AppLockSettingsFlow _appLockFlow = AppLockSettingsFlow(ref);
 
   OnboardingDraftState _state;
   OnboardingDraftState get state => _state;
@@ -82,6 +77,8 @@ class OnboardingController extends ChangeNotifier {
   Timer? _tipTimer;
   HttpCancelToken? _aiCancelToken;
   AiProviderConfig? _testedAiConfig;
+  int _aiRequestEpoch = 0;
+  bool _lockActionBusy = false;
   bool _disposed = false;
 
   void _emit(OnboardingDraftState next) {
@@ -90,11 +87,43 @@ class OnboardingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 取消在途 AI 连接测试、推进请求世代并清空已验证配置，防止修改输入或离开
+  /// AI 步骤后过期结果写回或继续保存推进。
+  void _invalidateAiTest({bool resetStatus = false}) {
+    _aiRequestEpoch += 1;
+    _aiCancelToken?.cancel();
+    _aiCancelToken = null;
+    _testedAiConfig = null;
+    if (resetStatus &&
+        !_disposed &&
+        (_state.aiStatus != OnboardingAiStatus.idle ||
+            _state.aiError.isNotEmpty ||
+            _state.aiLoadedModelCount != 0)) {
+      _emit(
+        _state.copyWith(
+          aiStatus: OnboardingAiStatus.idle,
+          aiError: '',
+          aiLoadedModelCount: 0,
+        ),
+      );
+    }
+  }
+
+  Future<void> _runLockAction(Future<void> Function() action) async {
+    if (_lockActionBusy || _disposed) return;
+    _lockActionBusy = true;
+    try {
+      await action();
+    } finally {
+      _lockActionBusy = false;
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _tipTimer?.cancel();
-    _aiCancelToken?.cancel();
+    _invalidateAiTest();
     super.dispose();
   }
 
@@ -104,6 +133,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void goToTerms({OnboardingRestoreSource? restoreSource}) {
+    _invalidateAiTest(resetStatus: true);
     _emit(
       _state.copyWith(
         screen: OnboardingScreen.terms,
@@ -116,6 +146,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void backToWelcome() {
+    _invalidateAiTest(resetStatus: true);
     _emit(
       _state.copyWith(
         screen: OnboardingScreen.welcome,
@@ -157,6 +188,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void prevSetupStep() {
+    _invalidateAiTest(resetStatus: true);
     if (_state.stepIndex > 0) {
       _emit(_state.copyWith(stepIndex: _state.stepIndex - 1, direction: -1));
     } else {
@@ -165,7 +197,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void skipSetup() {
-    _aiCancelToken?.cancel();
+    _invalidateAiTest(resetStatus: true);
     _emit(_state.copyWith(screen: OnboardingScreen.done, direction: 1));
   }
 
@@ -200,6 +232,9 @@ class OnboardingController extends ChangeNotifier {
       OnboardingFeaturePreset.minimal => (kOnboardingMinimalFeatures, false),
       OnboardingFeaturePreset.all => (kOnboardingAllFeatures, true),
     };
+    if (!features.ai) {
+      _invalidateAiTest(resetStatus: true);
+    }
     await saveAppFeatures(settings, features);
     await updateAiPreferences(
       ref,
@@ -207,19 +242,23 @@ class OnboardingController extends ChangeNotifier {
     );
   }
 
-  Future<void> setFeatures(AppFeatures features) =>
-      saveAppFeatures(settings, features);
+  Future<void> setFeatures(AppFeatures features) {
+    if (!features.ai) {
+      _invalidateAiTest(resetStatus: true);
+    }
+    return saveAppFeatures(settings, features);
+  }
 
   Future<void> setAiMemoryEnabled(bool enabled) =>
       updateAiPreferences(ref, (p) => p.withModule(AiModule.memory, enabled));
 
   void setAiGroup(AiPresetGroup group) {
+    _invalidateAiTest(resetStatus: true);
     _emit(_state.copyWith(aiGroup: group));
   }
 
   void selectAiPreset(AiProviderPreset preset) {
-    _aiCancelToken?.cancel();
-    _testedAiConfig = null;
+    _invalidateAiTest();
     _emit(
       _state.copyWith(
         selectedAiPresetId: preset.id,
@@ -234,8 +273,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void clearAiPreset() {
-    _aiCancelToken?.cancel();
-    _testedAiConfig = null;
+    _invalidateAiTest();
     _emit(
       _state.copyWith(
         clearSelectedAiPreset: true,
@@ -247,23 +285,25 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void setAiUrl(String value) {
-    _testedAiConfig = null;
+    _invalidateAiTest();
     _emit(
       _state.copyWith(
         aiUrl: value,
         aiStatus: OnboardingAiStatus.idle,
         aiError: '',
+        aiLoadedModelCount: 0,
       ),
     );
   }
 
   void setAiKey(String value) {
-    _testedAiConfig = null;
+    _invalidateAiTest();
     _emit(
       _state.copyWith(
         aiKey: value,
         aiStatus: OnboardingAiStatus.idle,
         aiError: '',
+        aiLoadedModelCount: 0,
       ),
     );
   }
@@ -271,6 +311,11 @@ class OnboardingController extends ChangeNotifier {
   void toggleAiShowKey() {
     _emit(_state.copyWith(aiShowKey: !_state.aiShowKey));
   }
+
+  bool _isAiStepActive() =>
+      _state.screen == OnboardingScreen.setup &&
+      _state.currentStep(aiEnabled: ref.read(appFeaturesProvider).ai) ==
+          OnboardingSetupStep.ai;
 
   /// 调用真实 `AiService.listModels` 验证接口与密钥，并在成功时缓存待保存配置。
   Future<bool> testAiConnection(BuildContext context) async {
@@ -305,10 +350,10 @@ class OnboardingController extends ChangeNotifier {
       return false;
     }
 
-    _aiCancelToken?.cancel();
+    _invalidateAiTest();
+    final epoch = _aiRequestEpoch;
     final token = HttpCancelToken();
     _aiCancelToken = token;
-    _testedAiConfig = null;
     _emit(
       _state.copyWith(
         aiStatus: OnboardingAiStatus.testing,
@@ -322,10 +367,17 @@ class OnboardingController extends ChangeNotifier {
         .create(id: newAiLocalId('provider'), name: label)
         .copyWith(baseUrl: url, apiKey: key);
 
+    bool isStale() =>
+        _disposed ||
+        token.isCancelled ||
+        epoch != _aiRequestEpoch ||
+        !_isAiStepActive();
+
     try {
       final service = await ref.read(aiServiceProvider.future);
+      if (isStale()) return false;
       final remote = await service.listModels(draft, cancelToken: token);
-      if (_disposed || token.isCancelled) return false;
+      if (isStale()) return false;
       final models = <AiModelConfig>[
         for (final m in remote)
           AiModelConfig(
@@ -346,7 +398,7 @@ class OnboardingController extends ChangeNotifier {
       );
       return true;
     } catch (error) {
-      if (_disposed || token.isCancelled) return false;
+      if (isStale()) return false;
       _emit(
         _state.copyWith(
           aiStatus: OnboardingAiStatus.fail,
@@ -358,7 +410,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   Future<void> aiAddLater(BuildContext context) async {
-    _aiCancelToken?.cancel();
+    _invalidateAiTest(resetStatus: true);
     final l10n = context.l10n;
     _emit(
       _state.copyWith(
@@ -377,6 +429,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   Future<void> nextSetupStep(BuildContext context) async {
+    final startStepIndex = _state.stepIndex;
     final aiEnabled = ref.read(appFeaturesProvider).ai;
     final steps = _state.steps(aiEnabled: aiEnabled);
     final current = _state.currentStep(aiEnabled: aiEnabled);
@@ -397,13 +450,30 @@ class OnboardingController extends ChangeNotifier {
       if (_state.aiStatus == OnboardingAiStatus.testing) return;
       if (_state.aiStatus != OnboardingAiStatus.ok || _testedAiConfig == null) {
         final ok = await testAiConnection(context);
-        if (!ok || _disposed) return;
+        if (!ok ||
+            _disposed ||
+            !_isAiStepActive() ||
+            _state.stepIndex != startStepIndex) {
+          return;
+        }
       }
       final config = _testedAiConfig;
+      final epochBeforeSave = _aiRequestEpoch;
       if (config != null) {
         final store = await ref.read(aiProviderStoreProvider.future);
+        if (_disposed ||
+            epochBeforeSave != _aiRequestEpoch ||
+            !_isAiStepActive() ||
+            _state.stepIndex != startStepIndex) {
+          return;
+        }
         await store.saveProvider(config);
-        if (_disposed) return;
+        if (_disposed ||
+            epochBeforeSave != _aiRequestEpoch ||
+            !_isAiStepActive() ||
+            _state.stepIndex != startStepIndex) {
+          return;
+        }
         _emit(_state.copyWith(savedAiProviderName: config.name));
       }
     }
@@ -415,78 +485,55 @@ class OnboardingController extends ChangeNotifier {
     }
   }
 
-  Future<void> setAppLockEnabled(BuildContext context, bool enabled) async {
-    if (!enabled) {
-      await settings.setAppLockEnabled(false);
-      return;
-    }
-    final passcode = ref.read(appPasscodeConfigProvider);
-    final verifier = ref.read(identityVerifierProvider);
-    // 设备不支持系统验证（如 Linux）或已选应用密码且未设密码时，引导先设应用密码。
-    final needsPasscode =
-        !AppPlatform.supportsDeviceAuth ||
-        _state.lockMethod == AppVerificationMethod.passcode;
-    if (needsPasscode && !passcode.hasPasscode) {
-      final created = await PasscodeSetupPage.open(context);
-      if (!created || _disposed) return;
-      _emit(_state.copyWith(lockMethod: AppVerificationMethod.passcode));
-    } else if (!needsPasscode) {
-      final supported = await verifier.systemSupported();
-      if (!supported) {
-        if (!context.mounted) return;
-        final created = await PasscodeSetupPage.open(context);
-        if (!created || _disposed) return;
-        _emit(_state.copyWith(lockMethod: AppVerificationMethod.passcode));
-      }
-    }
-    await settings.setAppLockEnabled(true);
-  }
+  /// 开关应用锁：复用 [AppLockSettingsFlow]，关闭时必须先验证当前身份；
+  /// 开启前若本机尚未可用任何验证方式（如 Linux 或未设系统锁屏），先走
+  /// 应用密码设置流程，再启用应用锁。
+  Future<void> setAppLockEnabled(BuildContext context, bool enabled) =>
+      _runLockAction(() async {
+        if (!enabled) {
+          await _appLockFlow.setAppLockEnabled(context, settings, false);
+          return;
+        }
+        final verifier = ref.read(identityVerifierProvider);
+        if (!await verifier.isAvailable()) {
+          if (!context.mounted || _disposed) return;
+          await _appLockFlow.switchToPasscode(context);
+          if (!context.mounted || _disposed || !await verifier.isAvailable()) {
+            return;
+          }
+        }
+        if (!context.mounted || _disposed) return;
+        await _appLockFlow.setAppLockEnabled(context, settings, true);
+      });
 
+  /// 切换验证方式：统一经 [AppLockSettingsFlow] 先按当前方式验身再修改或清除密码。
   Future<void> setLockMethod(
     BuildContext context,
     AppVerificationMethod method,
-  ) async {
-    if (method == AppVerificationMethod.system &&
-        !AppPlatform.supportsDeviceAuth) {
-      return;
-    }
+  ) => _runLockAction(() async {
+    final hasPasscode = ref.read(appPasscodeConfigProvider).hasPasscode;
     if (method == AppVerificationMethod.passcode) {
-      final passcode = ref.read(appPasscodeConfigProvider);
-      if (!passcode.hasPasscode) {
-        final created = await PasscodeSetupPage.open(context);
-        if (!created || _disposed) return;
-      }
-      _emit(_state.copyWith(lockMethod: AppVerificationMethod.passcode));
+      if (hasPasscode) return;
+      await _appLockFlow.switchToPasscode(context);
       return;
     }
-    // 切回系统验证：先确认系统验证可用，再清除刚创建的本地应用密码。
-    final verifier = ref.read(identityVerifierProvider);
-    if (!await verifier.systemSupported()) {
-      if (context.mounted) {
-        unawaited(
-          HomeHintVisibilityScope.showTrackedSnackBar(
-            context: context,
-            snackBar: SnackBar(content: Text(context.l10n.appLockNotSupported)),
-          ),
-        );
-      }
-      return;
-    }
-    if (ref.read(appPasscodeConfigProvider).hasPasscode) {
-      final store = await ref.read(appPasscodeStoreProvider.future);
-      await store.clear();
-    }
-    if (_disposed) return;
-    _emit(_state.copyWith(lockMethod: AppVerificationMethod.system));
-  }
+    if (!AppPlatform.supportsDeviceAuth || !hasPasscode) return;
+    await _appLockFlow.switchToSystem(context);
+  });
 
-  Future<void> setLockAfterLeaving(AppLockAfterLeaving value) async {
-    _emit(_state.copyWith(lockAfterLeaving: value));
-    final current = AppLockOptions.decode(
-      settings.appLockOptionsRawNotifier.value,
+  /// 调整离开应用后上锁时机：复用 [AppLockSettingsFlow.updateOptions]，
+  /// 开启应用锁期间放宽保护时先验证当前身份。
+  Future<void> setLockAfterLeaving(
+    BuildContext context,
+    AppLockAfterLeaving value,
+  ) => _runLockAction(() async {
+    final current = ref.read(appLockOptionsProvider);
+    await _appLockFlow.updateOptions(
+      context,
+      settings,
+      current.copyWith(afterLeaving: value),
     );
-    await saveAppLockOptions(settings, current.copyWith(afterLeaving: value));
-  }
+  });
 
   Future<void> setAutoLocation(bool enabled) async {
     final current = DiaryCreatePrefs.decode(settings.diaryCreatePrefsRaw);

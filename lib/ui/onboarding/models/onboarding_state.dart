@@ -5,8 +5,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/ai/ai_provider_presets.dart';
-import '../../../core/services/app_passcode/app_passcode_config.dart';
-import '../../app_lock/models/app_lock_options.dart';
 import '../../diaries/models/diary_card_style/diary_card_style_presets.dart';
 import '../../diaries/sections/diary_head_section.dart';
 import '../../home/models/home_bar_style/home_bar_presets.dart';
@@ -86,8 +84,6 @@ class OnboardingDraftState {
     this.aiError = '',
     this.aiLoadedModelCount = 0,
     this.savedAiProviderName,
-    this.lockMethod = AppVerificationMethod.system,
-    this.lockAfterLeaving = AppLockAfterLeaving.never,
     this.notifRequested = false,
   });
 
@@ -118,8 +114,6 @@ class OnboardingDraftState {
   final int aiLoadedModelCount;
   final String? savedAiProviderName;
 
-  final AppVerificationMethod lockMethod;
-  final AppLockAfterLeaving lockAfterLeaving;
   final bool notifRequested;
 
   bool get isRestoreIntent => restoreSource != null;
@@ -180,8 +174,6 @@ class OnboardingDraftState {
     int? aiLoadedModelCount,
     String? savedAiProviderName,
     bool clearSavedAiProvider = false,
-    AppVerificationMethod? lockMethod,
-    AppLockAfterLeaving? lockAfterLeaving,
     bool? notifRequested,
   }) {
     return OnboardingDraftState(
@@ -210,8 +202,6 @@ class OnboardingDraftState {
       savedAiProviderName: clearSavedAiProvider
           ? null
           : (savedAiProviderName ?? this.savedAiProviderName),
-      lockMethod: lockMethod ?? this.lockMethod,
-      lockAfterLeaving: lockAfterLeaving ?? this.lockAfterLeaving,
       notifRequested: notifRequested ?? this.notifRequested,
     );
   }

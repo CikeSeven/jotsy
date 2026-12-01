@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/diary_cover_storage_service.dart';
 import 'package:node_diary/core/services/diary_media_storage_service.dart';
@@ -14,6 +15,7 @@ import 'package:node_diary/ui/diaries/controllers/diary_location_preference.dart
 import 'package:node_diary/ui/diaries/models/diary_location.dart';
 import 'package:node_diary/ui/diaries/models/location_resolve_hint.dart';
 import 'package:node_diary/ui/diaries/models/weather_resolve_hint.dart';
+import 'package:node_diary/ui/diaries/providers/diary_create_prefs_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_meta_draft_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/tag_create_flow.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
@@ -138,6 +140,12 @@ class DiaryMetaActions {
     draft.setPrecision(precision);
   }
 
+  /// 平台支持且用户开启“自动获取地点与天气”时，才允许在定位或选用带坐标的
+  /// 历史地点后静默请求实时天气。
+  bool get _allowsAutoWeather =>
+      AppPlatform.supportsAutoLocation &&
+      _ref.read(diaryCreatePrefsProvider).autoLocation;
+
   /// 自动定位并逆地理解析，按当前层级回填地点。
   Future<void> resolveLocation(BuildContext context) async {
     if (locating.value) return;
@@ -170,6 +178,7 @@ class DiaryMetaActions {
     }
     if (located &&
         autoWeatherAfterLocate &&
+        _allowsAutoWeather &&
         draft.value.weather == null &&
         context.mounted) {
       await resolveWeather(context, silent: true);
@@ -177,7 +186,8 @@ class DiaryMetaActions {
   }
 
   /// 选用一个用过的地点（[DiaryMetaDraftController.applyPlace]），代替一次
-  /// 定位：带坐标的地点与定位成功一样，在发布页天气还空着时顺带静默取天气。
+  /// 定位：带坐标的地点在发布页允许自动获取地点与天气、且天气还空着时顺带
+  /// 静默取天气；关闭该开关后仍保留地点与坐标回填，但不发起天气网络请求。
   ///
   /// 正在定位时忽略：定位结果晚到会把刚选的地点覆盖掉。
   Future<void> selectPlace(BuildContext context, DiaryPlaceUsage place) async {
@@ -185,6 +195,7 @@ class DiaryMetaActions {
     draft.applyPlace(place);
     if (place.hasCoordinates &&
         autoWeatherAfterLocate &&
+        _allowsAutoWeather &&
         draft.value.weather == null) {
       await resolveWeather(context, silent: true);
     }

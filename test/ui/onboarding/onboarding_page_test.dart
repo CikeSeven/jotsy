@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -10,7 +12,7 @@ import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/core/services/ai/ai_service.dart';
 import 'package:node_diary/core/services/app_exit_service.dart';
 import 'package:node_diary/core/services/app_features.dart';
-import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/app_passcode/app_passcode_store.dart';
 import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -18,6 +20,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/models/ai_preferences.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
+import 'package:node_diary/ui/app_lock/models/app_lock_options.dart';
+import 'package:node_diary/ui/app_lock/widgets/passcode_keypad.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_presets.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/diaries/models/diary_create_prefs.dart';
@@ -30,11 +34,22 @@ import 'package:node_diary/ui/onboarding/pages/onboarding_page.dart';
 import 'package:node_diary/ui/settings/sections/diary_card_style/diary_card_style_labels.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_lock/app_lock_test_support.dart';
+
 class _FakeAiService extends Fake implements AiService {
-  _FakeAiService({this.models = const <AiRemoteModel>[], this.error});
+  _FakeAiService({
+    this.models = const <AiRemoteModel>[],
+    this.error,
+    this.onListModels,
+  });
 
   final List<AiRemoteModel> models;
   final Object? error;
+  final Future<List<AiRemoteModel>> Function(
+    AiProviderConfig provider,
+    HttpCancelToken? cancelToken,
+  )?
+  onListModels;
   int listModelsCalls = 0;
 
   @override
@@ -43,6 +58,9 @@ class _FakeAiService extends Fake implements AiService {
     HttpCancelToken? cancelToken,
   }) async {
     listModelsCalls += 1;
+    if (onListModels != null) {
+      return onListModels!(provider, cancelToken);
+    }
     if (error != null) throw error!;
     return models;
   }
@@ -54,12 +72,14 @@ class _TestOnboardingHarness {
     required this.aiStore,
     required this.aiService,
     required this.hintController,
+    required this.auth,
   });
 
   final SettingsService settings;
   final AiProviderStore aiStore;
   final _FakeAiService aiService;
   final HomeHintVisibilityController hintController;
+  final FakeBiometricAuth auth;
   final List<OnboardingCompletionResult> completions =
       <OnboardingCompletionResult>[];
   int exitCalls = 0;
@@ -72,12 +92,15 @@ Future<_TestOnboardingHarness> _pumpOnboarding(
   ThemeMode initialThemeMode = ThemeMode.light,
   Size viewport = const Size(390, 844),
   _FakeAiService? aiService,
+  FakeBiometricAuth? auth,
+  Map<String, Object> extraPrefs = const <String, Object>{},
 }) async {
   tester.view.physicalSize = viewport;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
   SharedPreferences.setMockInitialValues(<String, Object>{
+    ...extraPrefs,
     'app.settings.locale_code': locale.languageCode,
     'app.settings.theme_mode': initialThemeMode.name,
   });
@@ -85,6 +108,7 @@ Future<_TestOnboardingHarness> _pumpOnboarding(
   await settings.setAppLocale(locale);
   await settings.setThemeMode(initialThemeMode);
   final aiStore = await AiProviderStore.create();
+  final fakeAuth = auth ?? FakeBiometricAuth(supported: true);
   final fakeAi =
       aiService ??
       _FakeAiService(
@@ -104,12 +128,17 @@ Future<_TestOnboardingHarness> _pumpOnboarding(
     aiStore: aiStore,
     aiService: fakeAi,
     hintController: hintController,
+    auth: fakeAuth,
   );
 
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        settingsServiceProvider.overrideWith((ref) async => settings),
+        ...appLockOverrides(
+          auth: fakeAuth,
+          clock: TestClock(),
+          settings: settings,
+        ),
         aiProviderStoreProvider.overrideWith((ref) async => aiStore),
         aiServiceProvider.overrideWith((ref) async => fakeAi),
         appExitActionProvider.overrideWithValue(() async {
@@ -499,6 +528,163 @@ void main() {
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+    },
+  );
+
+  testWidgets(
+    'editing AI input or leaving AI step during in-flight connection test discards stale result',
+    (tester) async {
+      final firstCompleter = Completer<List<AiRemoteModel>>();
+      final secondCompleter = Completer<List<AiRemoteModel>>();
+      final capturedTokens = <HttpCancelToken?>[];
+      final capturedKeys = <String>[];
+
+      final harness = await _pumpOnboarding(
+        tester,
+        aiService: _FakeAiService(
+          onListModels: (provider, cancelToken) {
+            capturedKeys.add(provider.apiKey);
+            capturedTokens.add(cancelToken);
+            return capturedKeys.length == 1
+                ? firstCompleter.future
+                : secondCompleter.future;
+          },
+        ),
+      );
+
+      // 进入第 4 步：AI 连接配置页。
+      await tester.tap(find.text(zh.onboardingGetStarted));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAcceptContinue));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await _scrollAndTap(tester, find.text(zh.settingsFeaturesAi));
+      await tester.tap(find.text(zh.onboardingNextStep));
+      await tester.pumpAndSettle();
+      await _scrollAndTap(tester, find.text('DeepSeek'));
+
+      // 场景 A：测试 sk-old 在途时改为 sk-new，旧请求被取消且晚到结果被丢弃。
+      await tester.enterText(find.byType(TextField).last, 'sk-old');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(zh.onboardingAiTestAction));
+      await tester.tap(find.text(zh.onboardingAiTestAction));
+      await tester.pump();
+      expect(capturedKeys, <String>['sk-old']);
+      expect(capturedTokens.first?.isCancelled, isFalse);
+
+      await tester.enterText(find.byType(TextField).last, 'sk-new');
+      await tester.pump();
+      expect(capturedTokens.first?.isCancelled, isTrue);
+
+      firstCompleter.complete(const <AiRemoteModel>[
+        AiRemoteModel(id: 'deepseek-chat', displayName: 'DeepSeek Chat'),
+      ]);
+      await tester.pumpAndSettle();
+
+      // 旧结果不得把当前表单标为连接成功，也不得保存旧密钥。
+      expect(find.text(zh.onboardingAiConnectOkTitle), findsNothing);
+      expect(find.text(zh.onboardingAiSaveAndContinue), findsNothing);
+      expect(harness.aiStore.config.providers, isEmpty);
+
+      // 场景 B：点「测试并继续」后在途期间点返回，离开 AI 步骤后旧请求晚到不得保存或推进。
+      await tester.tap(find.text(zh.onboardingAiTestAndContinue));
+      await tester.pump();
+      expect(capturedKeys, <String>['sk-old', 'sk-new']);
+
+      await tester.tap(find.byTooltip(zh.commonBack));
+      await tester.pumpAndSettle();
+      expect(find.text(zh.onboardingFeaturesTitle), findsOneWidget);
+      expect(capturedTokens[1]?.isCancelled, isTrue);
+
+      secondCompleter.complete(const <AiRemoteModel>[
+        AiRemoteModel(id: 'deepseek-chat', displayName: 'DeepSeek Chat'),
+      ]);
+      await tester.pumpAndSettle();
+
+      // 仍停留在功能步骤且未写入任何 AI 服务商。
+      expect(find.text(zh.onboardingFeaturesTitle), findsOneWidget);
+      expect(harness.aiStore.config.providers, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'weakening app lock protection in onboarding verifies current identity via AppLockSettingsFlow',
+    (tester) async {
+      final preset = await presetPin('2580', appLock: true);
+      final auth = FakeBiometricAuth(
+        supported: true,
+        results: <bool>[false, true],
+      );
+      final harness = await _pumpOnboarding(
+        tester,
+        auth: auth,
+        extraPrefs: <String, Object>{
+          ...preset,
+          'app.settings.app_lock_options': const AppLockOptions(
+            afterLeaving: AppLockAfterLeaving.immediately,
+          ).encode(),
+        },
+      );
+
+      // 进入最后一步安全与联网。
+      await tester.tap(find.text(zh.onboardingGetStarted));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('onboarding_terms_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(zh.onboardingAcceptContinue));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text(zh.onboardingNextStep));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(zh.onboardingSecurityTitle), findsOneWidget);
+      expect(harness.settings.isAppLockEnabled, isTrue);
+
+      // 1) 尝试放宽「离开应用后上锁」（立刻 → 从不），取消密码验证时保持立刻上锁。
+      await _scrollAndTap(tester, find.text(zh.appLockAfterLeavingNever));
+      expect(find.byType(PasscodeKeypad), findsOneWidget);
+      await tester.tap(find.byTooltip(zh.commonBack).last);
+      await tester.pumpAndSettle();
+      expect(
+        AppLockOptions.decode(
+          harness.settings.appLockOptionsRawNotifier.value,
+        ).afterLeaving,
+        AppLockAfterLeaving.immediately,
+      );
+
+      // 2) 尝试切回系统验证，取消应用密码验证时不清除已设应用密码。
+      await _scrollAndTap(tester, find.text(zh.appLockMethodSystem));
+      expect(find.byType(PasscodeKeypad), findsOneWidget);
+      await tester.tap(find.byTooltip(zh.commonBack).last);
+      await tester.pumpAndSettle();
+      final storeAfterCancel = await AppPasscodeStore.create();
+      expect(storeAfterCancel.config.hasPasscode, isTrue);
+
+      // 再次切回系统验证并输入正确应用密码 2580 → 清除应用密码并切到系统验证。
+      await _scrollAndTap(tester, find.text(zh.appLockMethodSystem));
+      expect(find.byType(PasscodeKeypad), findsOneWidget);
+      await tapDigits(tester, '2580');
+      await tester.pumpAndSettle();
+      final storeAfterVerify = await AppPasscodeStore.create();
+      expect(storeAfterVerify.config.hasPasscode, isFalse);
+
+      // 3) 切到系统验证后尝试关闭应用锁：系统验证失败时不关闭，验证通过后才关闭。
+      await _scrollAndTap(tester, find.text(zh.onboardingSecurityLockDesc));
+      expect(auth.reasons, hasLength(1));
+      expect(harness.settings.isAppLockEnabled, isTrue);
+
+      await _scrollAndTap(tester, find.text(zh.onboardingSecurityLockDesc));
+      expect(auth.reasons, hasLength(2));
+      expect(harness.settings.isAppLockEnabled, isFalse);
     },
   );
 }

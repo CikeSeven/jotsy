@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/app/node_diary_app.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_exit_service.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/onboarding_preferences.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -160,6 +161,75 @@ void main() {
         isTrue,
       );
       expect(find.byType(EditDiaryPage), findsOneWidget);
+
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'cold restart after declining or quitting before accepting terms still gates on OnboardingPage',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 860);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      // 第一次冷启动：进入协议页并明确点击拒绝退出。
+      var exitCalls = 0;
+      final firstSettings = await SettingsService.create();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsServiceProvider.overrideWith((ref) async => firstSettings),
+            appExitActionProvider.overrideWithValue(() async {
+              exitCalls += 1;
+            }),
+          ],
+          child: const NodeDiaryApp(),
+        ),
+      );
+      await _pumpUntil(tester, find.byType(OnboardingPage));
+      await tester.tap(find.byType(OnboardingPage));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exit app'));
+      await tester.pumpAndSettle();
+      expect(exitCalls, 1);
+
+      await _unmount(tester);
+
+      // 第二次冷启动：沿用同一 SharedPreferences 重新创建 SettingsService 与应用，
+      // 必须仍然停留在欢迎引导页，不得跳过协议进入首页或标记为已同意。
+      final secondSettings = await SettingsService.create();
+      expect(secondSettings.hadPreexistingPrefsOnLaunch, isFalse);
+      expect(
+        OnboardingPreferences.decode(secondSettings.onboardingRaw).completed,
+        isFalse,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsServiceProvider.overrideWith((ref) async => secondSettings),
+          ],
+          child: const NodeDiaryApp(),
+        ),
+      );
+      await _pumpUntil(tester, find.byType(OnboardingPage));
+      expect(find.byType(OnboardingPage), findsOneWidget);
+      expect(find.byType(HomePage), findsNothing);
+      expect(
+        OnboardingPreferences.decode(secondSettings.onboardingRaw).completed,
+        isFalse,
+      );
 
       await _unmount(tester);
     },

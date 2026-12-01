@@ -24844,6 +24844,50 @@
   "@onboardingColorMonochrome": {
     "description": "Short label for monochrome black-and-white theme swatch"
   },
+  "aiGeneratingTitle": "正在生成标题…",
+  "@aiGeneratingTitle": {
+    "description": "Status shown while AI is generating a diary title"
+  },
+  "aiSuggestingMeta": "正在推荐标签与心情…",
+  "@aiSuggestingMeta": {
+    "description": "Status shown while AI is suggesting tags and mood for a diary"
+  },
+  "aiSuggestReady": "AI 建议已就绪",
+  "@aiSuggestReady": {
+    "description": "Status shown when automatic AI suggestions are ready to inspect"
+  },
+  "aiSuggestView": "查看",
+  "@aiSuggestView": {
+    "description": "Short action button label to open ready AI suggestions"
+  },
+  "aiSuggestLoadingHint": "正在阅读日记，为你推荐标题、标签与心情…",
+  "@aiSuggestLoadingHint": {
+    "description": "Secondary hint displayed in the AI suggestion sheet while waiting for results"
+  },
+  "aiImageStopDescribing": "停止描述图片",
+  "@aiImageStopDescribing": {
+    "description": "Image menu action to cancel an in-progress AI image description"
+  },
+  "aiImageDescribed": "已插入 AI 图片描述",
+  "@aiImageDescribed": {
+    "description": "Snackbar shown after an AI image description is inserted below the image"
+  },
+  "aiMemoryImporting": "正在解析记忆…",
+  "@aiMemoryImporting": {
+    "description": "Status shown while AI is parsing pasted external memories"
+  },
+  "aiActivityMoreCount": "{label}（+{count}）",
+  "@aiActivityMoreCount": {
+    "description": "Compact label when multiple AI tasks are running simultaneously",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dataMgmtLocalBackup": "本地备份",
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"

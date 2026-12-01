@@ -25411,6 +25411,50 @@
   "@onboardingColorMonochrome": {
     "description": "Short label for monochrome black-and-white theme swatch"
   },
+  "aiGeneratingTitle": "Создаю заголовок…",
+  "@aiGeneratingTitle": {
+    "description": "Status shown while AI is generating a diary title"
+  },
+  "aiSuggestingMeta": "Подбираю теги и настроение…",
+  "@aiSuggestingMeta": {
+    "description": "Status shown while AI is suggesting tags and mood for a diary"
+  },
+  "aiSuggestReady": "Предложения ИИ готовы",
+  "@aiSuggestReady": {
+    "description": "Status shown when automatic AI suggestions are ready to inspect"
+  },
+  "aiSuggestView": "Открыть",
+  "@aiSuggestView": {
+    "description": "Short action button label to open ready AI suggestions"
+  },
+  "aiSuggestLoadingHint": "Читаю запись, чтобы предложить заголовок, теги и настроение…",
+  "@aiSuggestLoadingHint": {
+    "description": "Secondary hint displayed in the AI suggestion sheet while waiting for results"
+  },
+  "aiImageStopDescribing": "Остановить описание",
+  "@aiImageStopDescribing": {
+    "description": "Image menu action to cancel an in-progress AI image description"
+  },
+  "aiImageDescribed": "Описание фото добавлено",
+  "@aiImageDescribed": {
+    "description": "Snackbar shown after an AI image description is inserted below the image"
+  },
+  "aiMemoryImporting": "Разбираю воспоминания…",
+  "@aiMemoryImporting": {
+    "description": "Status shown while AI is parsing pasted external memories"
+  },
+  "aiActivityMoreCount": "{label} (+{count})",
+  "@aiActivityMoreCount": {
+    "description": "Compact label when multiple AI tasks are running simultaneously",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dataMgmtLocalBackup": "Локальное резервирование",
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"

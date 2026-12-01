@@ -20071,6 +20071,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardingColorMonochrome => '黑白';
 
   @override
+  String get aiGeneratingTitle => '正在生成标题…';
+
+  @override
+  String get aiSuggestingMeta => '正在推荐标签与心情…';
+
+  @override
+  String get aiSuggestReady => 'AI 建议已就绪';
+
+  @override
+  String get aiSuggestView => '查看';
+
+  @override
+  String get aiSuggestLoadingHint => '正在阅读日记，为你推荐标题、标签与心情…';
+
+  @override
+  String get aiImageStopDescribing => '停止描述图片';
+
+  @override
+  String get aiImageDescribed => '已插入 AI 图片描述';
+
+  @override
+  String get aiMemoryImporting => '正在解析记忆…';
+
+  @override
+  String aiActivityMoreCount(String label, int count) {
+    return '$label（+$count）';
+  }
+
+  @override
   String get dataMgmtLocalBackup => '本地备份';
 
   @override

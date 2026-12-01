@@ -25411,6 +25411,50 @@
   "@onboardingColorMonochrome": {
     "description": "Short label for monochrome black-and-white theme swatch"
   },
+  "aiGeneratingTitle": "タイトルを生成しています…",
+  "@aiGeneratingTitle": {
+    "description": "Status shown while AI is generating a diary title"
+  },
+  "aiSuggestingMeta": "タグと気分を提案しています…",
+  "@aiSuggestingMeta": {
+    "description": "Status shown while AI is suggesting tags and mood for a diary"
+  },
+  "aiSuggestReady": "AI の提案が準備できました",
+  "@aiSuggestReady": {
+    "description": "Status shown when automatic AI suggestions are ready to inspect"
+  },
+  "aiSuggestView": "見る",
+  "@aiSuggestView": {
+    "description": "Short action button label to open ready AI suggestions"
+  },
+  "aiSuggestLoadingHint": "日記を読んで、タイトル・タグ・気分を提案しています…",
+  "@aiSuggestLoadingHint": {
+    "description": "Secondary hint displayed in the AI suggestion sheet while waiting for results"
+  },
+  "aiImageStopDescribing": "説明を停止",
+  "@aiImageStopDescribing": {
+    "description": "Image menu action to cancel an in-progress AI image description"
+  },
+  "aiImageDescribed": "画像の説明を挿入しました",
+  "@aiImageDescribed": {
+    "description": "Snackbar shown after an AI image description is inserted below the image"
+  },
+  "aiMemoryImporting": "メモリを解析しています…",
+  "@aiMemoryImporting": {
+    "description": "Status shown while AI is parsing pasted external memories"
+  },
+  "aiActivityMoreCount": "{label}（+{count}）",
+  "@aiActivityMoreCount": {
+    "description": "Compact label when multiple AI tasks are running simultaneously",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "dataMgmtLocalBackup": "ローカルバックアップ",
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"

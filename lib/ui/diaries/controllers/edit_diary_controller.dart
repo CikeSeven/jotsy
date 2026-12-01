@@ -111,6 +111,7 @@ class EditDiaryController {
 
   /// 新建模式保存草稿，已有笔记直接自动保存；详情回填阶段不触发写入。
   void onCreateDraftInputChanged() {
+    syncImageActivityAnchors();
     if (_state._isCreateEntry) {
       _state._templates.onEditorChanged();
       scheduleCreateDraftAutoSave();

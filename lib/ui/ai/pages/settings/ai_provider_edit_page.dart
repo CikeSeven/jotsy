@@ -23,6 +23,7 @@ import '../../../settings/widgets/settings_card_group.dart';
 import '../../../settings/widgets/settings_option_tiles.dart';
 import '../../../settings/widgets/settings_reveal.dart';
 import '../../../widgets/expressive_button_group.dart';
+import '../../../widgets/expressive_loading_indicator.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../../controllers/ai_provider_edit_controller.dart';
 import '../../providers/ai_providers.dart';
@@ -396,16 +397,29 @@ class _AiProviderEditPageState extends ConsumerState<AiProviderEditPage> {
                   FilledButton.tonalIcon(
                     style: tonal,
                     onPressed: controller.fetching ? null : _fetchModels,
-                    icon: const FaIcon(
-                      FontAwesomeIcons.cloudArrowDown,
-                      size: 14,
-                    ),
+                    icon: controller.fetching
+                        ? ExpressiveLoadingIndicator(
+                            size: 14,
+                            semanticLabel: l10n.commonLoading,
+                          )
+                        : const FaIcon(
+                            FontAwesomeIcons.cloudArrowDown,
+                            size: 14,
+                          ),
                     label: Text(
                       controller.fetching
                           ? l10n.commonLoading
                           : l10n.aiProviderFetchModels,
                     ),
                   ),
+                  if (controller.fetching)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: controller.cancelFetch,
+                      child: Text(l10n.commonCancel),
+                    ),
                   TextButton.icon(
                     onPressed: _addModel,
                     icon: const FaIcon(FontAwesomeIcons.plus, size: 14),
@@ -456,13 +470,38 @@ class _AiProviderEditPageState extends ConsumerState<AiProviderEditPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              FilledButton.tonalIcon(
-                style: tonal,
-                onPressed: controller.testing ? null : _test,
-                icon: const FaIcon(FontAwesomeIcons.plugCircleCheck, size: 14),
-                label: Text(
-                  controller.testing ? l10n.aiStatusTesting : l10n.aiStatusTest,
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  FilledButton.tonalIcon(
+                    style: tonal,
+                    onPressed: controller.testing ? null : _test,
+                    icon: controller.testing
+                        ? ExpressiveLoadingIndicator(
+                            size: 14,
+                            semanticLabel: l10n.aiStatusTesting,
+                          )
+                        : const FaIcon(
+                            FontAwesomeIcons.plugCircleCheck,
+                            size: 14,
+                          ),
+                    label: Text(
+                      controller.testing
+                          ? l10n.aiStatusTesting
+                          : l10n.aiStatusTest,
+                    ),
+                  ),
+                  if (controller.testing)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: controller.cancelTest,
+                      child: Text(l10n.commonCancel),
+                    ),
+                ],
               ),
               if (controller.testResult case final result?)
                 Padding(

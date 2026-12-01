@@ -35873,6 +35873,60 @@ abstract class AppLocalizations {
   /// **'Mono'**
   String get onboardingColorMonochrome;
 
+  /// Status shown while AI is generating a diary title
+  ///
+  /// In en, this message translates to:
+  /// **'Generating title…'**
+  String get aiGeneratingTitle;
+
+  /// Status shown while AI is suggesting tags and mood for a diary
+  ///
+  /// In en, this message translates to:
+  /// **'Suggesting tags & mood…'**
+  String get aiSuggestingMeta;
+
+  /// Status shown when automatic AI suggestions are ready to inspect
+  ///
+  /// In en, this message translates to:
+  /// **'AI suggestions ready'**
+  String get aiSuggestReady;
+
+  /// Short action button label to open ready AI suggestions
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get aiSuggestView;
+
+  /// Secondary hint displayed in the AI suggestion sheet while waiting for results
+  ///
+  /// In en, this message translates to:
+  /// **'Reading your entry to suggest a title, tags, and mood…'**
+  String get aiSuggestLoadingHint;
+
+  /// Image menu action to cancel an in-progress AI image description
+  ///
+  /// In en, this message translates to:
+  /// **'Stop describing'**
+  String get aiImageStopDescribing;
+
+  /// Snackbar shown after an AI image description is inserted below the image
+  ///
+  /// In en, this message translates to:
+  /// **'Image description inserted'**
+  String get aiImageDescribed;
+
+  /// Status shown while AI is parsing pasted external memories
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing memories…'**
+  String get aiMemoryImporting;
+
+  /// Compact label when multiple AI tasks are running simultaneously
+  ///
+  /// In en, this message translates to:
+  /// **'{label} (+{count})'**
+  String aiActivityMoreCount(String label, int count);
+
   /// Entry title for local folder scheduled backup on Data Management page
   ///
   /// In en, this message translates to:

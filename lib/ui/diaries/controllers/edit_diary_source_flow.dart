@@ -144,6 +144,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       _sourceSession = session;
       _sourceMode = true;
     });
+    _controller.syncImageActivityAnchors();
     scheduleSourceScrollRestore(
       anchor: anchor,
       session: session,
@@ -225,6 +226,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       _sourceSession = null;
       _sourceSnapshotCache = null;
     });
+    _controller.syncImageActivityAnchors();
     scheduleRichScrollRestore(
       anchor: anchor,
       scrollHandle: _readingScroll,
@@ -331,9 +333,58 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     }
     _sourceSession = session;
     _sourceSnapshotCache = null;
+    _controller.syncImageActivityAnchors();
   }
 
-  /// 源码模式下的回到顶部（阅读式浮岛标题胶囊点按）。
+  /// 返回指定图片节点在当前源码文本框中的 UTF-16 字符偏移；未处于源码模式、
+  /// 节点不存在或对应媒体占位标记已被删去时返回 null。
+  int? _sourceOffsetForImageNode(String nodeId) {
+    if (!_sourceMode || _contentController.isDisposed) return null;
+    final session = _sourceSession;
+    if (session == null) return null;
+    editor.Node? node;
+    for (final item in editor.walkDiaryEditorNodes(
+      _contentController.document,
+    )) {
+      if (item.id == nodeId) {
+        node = item;
+        break;
+      }
+    }
+    if (node == null) return null;
+    final mark = session.markForPath(node.path);
+    if (mark == null) return null;
+    final index = _sourceController.text.indexOf(mark);
+    return index < 0 ? null : index;
+  }
+
+  /// 源码模式下平滑滚到指定字符偏移附近（留出顶栏与活动胶囊间距）。
+  Future<void> _revealSourceOffset(int charOffset) async {
+    final target = resolveSourceOffsetScrollTarget(
+      scrollController: _sourceScrollController,
+      editable: findSourceRenderEditable(_sourceFieldKey.currentContext),
+      charOffset: charOffset,
+      textLength: _sourceController.text.length,
+      topPadding:
+          MediaQuery.viewPaddingOf(context).top + FloatingTopBar.extent + 56,
+    );
+    if (target == null) return;
+    final duration = ExpressiveMotion.duration(
+      context,
+      ExpressiveMotion.medium,
+    );
+    if (duration == Duration.zero) {
+      _sourceScrollController.jumpTo(target);
+      return;
+    }
+    await _sourceScrollController.animateTo(
+      target,
+      duration: duration,
+      curve: ExpressiveMotion.spatial,
+    );
+  }
+
+  /// 源码模式下的回到顶部（阅读式浮岛标题胶囊 / AI 标题活动胶囊点按）。
   Future<void> _revealSourceTop() async {
     if (!_sourceScrollController.hasClients) return;
     final duration = ExpressiveMotion.duration(
@@ -346,6 +397,25 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     }
     await _sourceScrollController.animateTo(
       0,
+      duration: duration,
+      curve: ExpressiveMotion.spatial,
+    );
+  }
+
+  /// 源码模式下的滚到底部页尾（AI 回应活动胶囊点按）。
+  Future<void> _revealSourceBottom() async {
+    if (!_sourceScrollController.hasClients) return;
+    final target = _sourceScrollController.position.maxScrollExtent;
+    final duration = ExpressiveMotion.duration(
+      context,
+      ExpressiveMotion.medium,
+    );
+    if (duration == Duration.zero) {
+      _sourceScrollController.jumpTo(target);
+      return;
+    }
+    await _sourceScrollController.animateTo(
+      target,
       duration: duration,
       curve: ExpressiveMotion.spatial,
     );

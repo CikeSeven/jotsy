@@ -1222,12 +1222,14 @@ Future<int?> importExternalAiMemories(
   BuildContext context,
   WidgetRef ref, {
   required String pastedText,
+  HttpCancelToken? cancelToken,
+  VoidCallback? onRequestStarted,
 }) async {
   final trimmed = pastedText.trim();
   if (trimmed.isEmpty) return 0;
   final prefs = ref.read(aiPreferencesProvider);
   final service = await ref.read(aiServiceProvider.future);
-  if (!context.mounted) return null;
+  if (!context.mounted || (cancelToken?.isCancelled ?? false)) return null;
   final model = service.resolve(AiTaskKind.memory);
   if (model == null) return null;
 
@@ -1237,28 +1239,39 @@ Future<int?> importExternalAiMemories(
     model: model,
     summary: AiSendSummary(words: TextStats.countWords(trimmed)),
   );
-  if (!ok || !context.mounted) return null;
+  if (!ok || !context.mounted || (cancelToken?.isCancelled ?? false)) {
+    return null;
+  }
 
   final kit = AiPromptKit.resolve(
     prefs: prefs,
     appLocale: Localizations.localeOf(context),
     sample: trimmed,
   );
-  final completion = await service.complete(
-    model,
-    AiRequest(
-      model: '',
-      system: kit.system(),
-      temperature: 0.2,
-      thinking: AiThinkingLevel.off,
-      messages: <AiMessage>[
-        AiMessage.text(
-          AiRole.user,
-          '${kit.l10n.aiPromptMemoryImport}\n\n---\n\n$trimmed',
-        ),
-      ],
-    ),
-  );
+  onRequestStarted?.call();
+  final AiCompletion completion;
+  try {
+    completion = await service.complete(
+      model,
+      AiRequest(
+        model: '',
+        system: kit.system(),
+        temperature: 0.2,
+        thinking: AiThinkingLevel.off,
+        messages: <AiMessage>[
+          AiMessage.text(
+            AiRole.user,
+            '${kit.l10n.aiPromptMemoryImport}\n\n---\n\n$trimmed',
+          ),
+        ],
+      ),
+      cancelToken: cancelToken,
+    );
+  } on AiException catch (error) {
+    if (error.kind == AiFailureKind.cancelled) return null;
+    rethrow;
+  }
+  if (cancelToken?.isCancelled ?? false) return null;
   final now = DateTime.now();
   final parsed = parseAiMemoryExtractOutput(
     completion.text,

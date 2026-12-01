@@ -50,6 +50,7 @@ Future<void> showDiaryImageOptions(
       ? controller.imageCoverActions
       : null;
   final isCover = coverActions?.isCover(source) ?? false;
+  final describing = controller.describingImageNodeIds.value.contains(node.id);
   final picked = await showAppDialog<_ImageMenuResult>(
     context: context,
     builder: (BuildContext dialogContext) => _DiaryImageOptionsDialog(
@@ -60,6 +61,7 @@ Future<void> showDiaryImageOptions(
       canSetCover: coverActions != null,
       isCover: isCover,
       describe: !readOnly && controller.aiImageDescriber != null,
+      describing: describing,
     ),
   );
   if (picked == null || !context.mounted || controller.isDisposed) {
@@ -127,11 +129,25 @@ Future<void> showDiaryImageOptions(
       }
     case _ImageAction.delete:
       DiaryImageEmbedActions.remove(controller, node: node);
+    case _ImageAction.stopDescribe:
+      controller.stopAiImageDescriber?.call(node.id);
     case _ImageAction.describe:
-      final text = await controller.aiImageDescriber?.call(source);
+      final targetId = node.id;
+      final text = await controller.aiImageDescriber?.call(
+        source,
+        nodeId: targetId,
+      );
       if (text == null || controller.isDisposed || controller.readOnly) return;
-      // 描述作为图片下方的一段文字，一次事务、一步撤销。
-      final current = controller.document.nodeAtPath(node.path);
+      // 描述作为图片下方的一段文字，一次事务、一步撤销；按节点 id 找回最新位置，
+      // 防止等待期间用户在图片上方插入段落导致路径变化。
+      af.Node? current;
+      for (final item in walkDiaryEditorNodes(controller.document)) {
+        if (item.id == targetId) {
+          current = item;
+          break;
+        }
+      }
+      current ??= controller.document.nodeAtPath(node.path);
       if (current == null) return;
       final transaction = controller.state.transaction
         ..insertNode(current.path.next, af.paragraphNode(text: text))
@@ -139,6 +155,25 @@ Future<void> showDiaryImageOptions(
           af.Position(path: current.path.next, offset: text.length),
         );
       controller.apply(transaction);
+      if (context.mounted) {
+        unawaited(
+          HomeHintVisibilityScope.showTrackedSnackBar(
+            context: context,
+            snackBar: SnackBar(
+              persist: false,
+              content: Text(l10n.aiImageDescribed),
+              action: SnackBarAction(
+                label: l10n.commonUndo,
+                onPressed: () {
+                  if (!controller.isDisposed && !controller.readOnly) {
+                    controller.undo();
+                  }
+                },
+              ),
+            ),
+          ),
+        );
+      }
   }
 }
 
@@ -263,6 +298,7 @@ enum _ImageAction {
   copy,
   save,
   describe,
+  stopDescribe,
   delete,
 }
 
@@ -277,6 +313,7 @@ class _DiaryImageOptionsDialog extends StatefulWidget {
     required this.canSetCover,
     required this.isCover,
     required this.describe,
+    required this.describing,
   });
 
   final String source;
@@ -297,6 +334,9 @@ class _DiaryImageOptionsDialog extends StatefulWidget {
 
   /// 显示“AI 描述图片”（图片理解可用的编辑页）。
   final bool describe;
+
+  /// 该张图片正在由 AI 描述中：切换为“停止描述图片”防重并可中止。
+  final bool describing;
 
   @override
   State<_DiaryImageOptionsDialog> createState() =>
@@ -414,9 +454,15 @@ class _DiaryImageOptionsDialogState extends State<_DiaryImageOptionsDialog> {
         ),
         if (describe)
           item(
-            _ImageAction.describe,
-            FontAwesomeIcons.wandMagicSparkles,
-            l10n.aiImageDescribe,
+            widget.describing
+                ? _ImageAction.stopDescribe
+                : _ImageAction.describe,
+            widget.describing
+                ? FontAwesomeIcons.stop
+                : FontAwesomeIcons.wandMagicSparkles,
+            widget.describing
+                ? l10n.aiImageStopDescribing
+                : l10n.aiImageDescribe,
           ),
         if (!readOnly)
           item(

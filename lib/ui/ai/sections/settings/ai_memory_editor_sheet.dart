@@ -17,6 +17,7 @@ import '../../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../../core/services/app_service.dart';
 import '../../../../core/services/editing_session_registry.dart';
+import '../../../../core/services/http_cancel_token.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../diaries/controllers/diary_link_open_flow.dart';
@@ -730,26 +731,38 @@ class _AiMemoryImportSheet extends ConsumerStatefulWidget {
 class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
   final TextEditingController _controller = TextEditingController();
   bool _running = false;
+  HttpCancelToken? _token;
 
   @override
   void dispose() {
+    _token?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _stop() {
+    final token = _token;
+    _token = null;
+    token?.cancel();
+    if (mounted && _running) setState(() => _running = false);
   }
 
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _running) return;
+    final token = _token = HttpCancelToken();
     setState(() => _running = true);
     try {
       final count = await importExternalAiMemories(
         context,
         ref,
         pastedText: text,
+        cancelToken: token,
       );
-      if (!mounted) return;
+      if (!mounted || token.isCancelled) return;
       if (count != null) Navigator.of(context).pop(count);
     } finally {
+      if (identical(_token, token)) _token = null;
       if (mounted) setState(() => _running = false);
     }
   }
@@ -789,6 +802,7 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _controller,
+                  enabled: !_running,
                   minLines: 5,
                   maxLines: 12,
                   decoration: InputDecoration(
@@ -798,27 +812,50 @@ class _AiMemoryImportSheetState extends ConsumerState<_AiMemoryImportSheet> {
                   contextMenuBuilder: appTextContextMenuBuilder,
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: <Widget>[
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.onSurfaceVariant,
+                if (_running)
+                  Row(
+                    children: <Widget>[
+                      ExpressiveLoadingIndicator(
+                        size: 18,
+                        semanticLabel: l10n.aiMemoryImporting,
                       ),
-                      onPressed: _running
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: Text(l10n.commonCancel),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: _running ? null : _submit,
-                      child: _running
-                          ? const ExpressiveLoadingIndicator(size: 16)
-                          : Text(l10n.aiMemoryImportStart),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          l10n.aiMemoryImporting,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.onSurfaceVariant,
+                        ),
+                        onPressed: _stop,
+                        icon: const FaIcon(FontAwesomeIcons.stop, size: 12),
+                        label: Text(l10n.aiPanelStop),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: <Widget>[
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.onSurfaceVariant,
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(l10n.commonCancel),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _submit,
+                        child: Text(l10n.aiMemoryImportStart),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

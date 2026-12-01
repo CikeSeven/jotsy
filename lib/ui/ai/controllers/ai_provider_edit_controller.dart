@@ -251,6 +251,24 @@ class AiProviderEditController extends ChangeNotifier {
     }
   }
 
+  /// 取消正在拉取模型列表的请求。
+  void cancelFetch() {
+    if (!fetching) return;
+    _fetchToken?.cancel();
+    _fetchToken = null;
+    fetching = false;
+    _changed();
+  }
+
+  /// 取消正在测试连接的请求。
+  void cancelTest() {
+    if (!testing) return;
+    _testToken?.cancel();
+    _testToken = null;
+    testing = false;
+    _changed();
+  }
+
   Future<void> save(AiProviderStore store, AiProviderConfig config) =>
       store.saveProvider(config);
 

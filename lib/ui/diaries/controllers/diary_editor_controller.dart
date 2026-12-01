@@ -110,8 +110,16 @@ class DiaryEditorController extends ChangeNotifier {
   VoidCallback? aiSelectionHandler;
 
   /// 图片菜单里的“AI 描述图片”：编辑页在图片理解可用时设置，返回描述文字
-  /// （取消或失败为 null）；为 null 时菜单里没有这一项。
-  Future<String?> Function(String source)? aiImageDescriber;
+  /// （取消或失败为 null）；为 null 时菜单里没有这一项。[nodeId] 给出时由
+  /// 宿主同步更新 [describingImageNodeIds] 与顶部活动胶囊，未给定时兼容直接调用。
+  Future<String?> Function(String source, {String? nodeId})? aiImageDescriber;
+
+  /// 停止指定图片节点的 AI 描述任务（由图片菜单的“停止描述图片”调用）。
+  void Function(String nodeId)? stopAiImageDescriber;
+
+  /// 正在由 AI 描述的图片节点 id 集合：只通知对应图片块刷新徽章，不重建正文。
+  final ValueNotifier<Set<String>> describingImageNodeIds =
+      ValueNotifier<Set<String>>(const <String>{});
 
   /// 图片菜单里的“设为封面 / 取消封面”：日记编辑页设置，模板编辑页与只读
   /// 正文保持 null（菜单里不显示这一项）。
@@ -546,6 +554,7 @@ class DiaryEditorController extends ChangeNotifier {
     linkTyping.end();
     blockSelection.dispose();
     find.dispose();
+    describingImageNodeIds.dispose();
     state.selectionNotifier.removeListener(_onSelection);
     state.toggledStyleNotifier.removeListener(_onToggledStyle);
     unawaited(_subscription.cancel());

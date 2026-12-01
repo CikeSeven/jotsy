@@ -11,6 +11,7 @@ import 'package:node_diary/core/services/long_image_tile_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_ai/diary_image_ai_overlay.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_fallback.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_long_image_fold.dart';
@@ -51,6 +52,7 @@ class DiaryEmbeddedImage extends StatefulWidget {
     this.thumbnail = false,
     this.allowInlineLivePlayback = false,
     this.livePhotoPlayerFactory,
+    this.aiDescribing = false,
   });
 
   final String source;
@@ -72,6 +74,9 @@ class DiaryEmbeddedImage extends StatefulWidget {
 
   /// 测试用实况视频播放器工厂。
   final LivePhotoVideoPlayerFactory? livePhotoPlayerFactory;
+
+  /// 正在由 AI 描述这张图片：叠放柔和微描边与居中加载徽章（导出长图时忽略）。
+  final bool aiDescribing;
 
   @override
   State<DiaryEmbeddedImage> createState() => _DiaryEmbeddedImageState();
@@ -219,14 +224,34 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     );
   }
 
+  Widget _maybeWrapAiOverlay(
+    Widget child, {
+    required bool capturing,
+    required BorderRadius borderRadius,
+    required bool compact,
+  }) {
+    if (!widget.aiDescribing || capturing) return child;
+    return DiaryImageAiOverlay(
+      borderRadius: borderRadius,
+      compact: compact,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final capturing = LongImageCaptureScope.maybeOf(context) != null;
     if (widget.thumbnail) {
-      Widget thumbnail(double extent) => DiaryImageThumbnail(
-        source: widget.source,
-        provider: _provider,
-        extent: extent,
-        heroTag: widget.heroTag,
+      Widget thumbnail(double extent) => _maybeWrapAiOverlay(
+        DiaryImageThumbnail(
+          source: widget.source,
+          provider: _provider,
+          extent: extent,
+          heroTag: widget.heroTag,
+        ),
+        capturing: capturing,
+        borderRadius: BorderRadius.circular(kDiaryImageThumbnailRadius),
+        compact: true,
       );
       // 并排时用整排算好的边长；单独一张时按自己的可用宽度算同一个边长，
       // 与并排的几张大小一致。
@@ -319,24 +344,34 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                   );
                 }
                 if (size != null && snapshot.isLong && !widget.foldLongImages) {
-                  return DiaryLongImageFull(
-                    size: size,
-                    tiles: snapshot.tiles,
-                    decodeWidth: decodeWidth,
-                    providerOf: _providerOf,
-                    bounds: widget.bounds,
-                    onTileLoadError: _handleTileLoadError,
+                  return _maybeWrapAiOverlay(
+                    DiaryLongImageFull(
+                      size: size,
+                      tiles: snapshot.tiles,
+                      decodeWidth: decodeWidth,
+                      providerOf: _providerOf,
+                      bounds: widget.bounds,
+                      onTileLoadError: _handleTileLoadError,
+                    ),
+                    capturing: capturing,
+                    borderRadius: BorderRadius.circular(AppRadii.input),
+                    compact: false,
                   );
                 }
                 if (size != null && snapshot.isLong) {
-                  return DiaryLongImageFold(
-                    size: size,
-                    tiles: snapshot.tiles,
-                    decodeWidth: decodeWidth,
-                    providerOf: _providerOf,
-                    bounds: widget.bounds,
-                    heroTag: widget.heroTag,
-                    onTileLoadError: _handleTileLoadError,
+                  return _maybeWrapAiOverlay(
+                    DiaryLongImageFold(
+                      size: size,
+                      tiles: snapshot.tiles,
+                      decodeWidth: decodeWidth,
+                      providerOf: _providerOf,
+                      bounds: widget.bounds,
+                      heroTag: widget.heroTag,
+                      onTileLoadError: _handleTileLoadError,
+                    ),
+                    capturing: capturing,
+                    borderRadius: BorderRadius.circular(AppRadii.input),
+                    compact: false,
                   );
                 }
                 final displaySize = size == null
@@ -360,13 +395,19 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
                 return LivePhotoSourceBuilder(
                   source: widget.source,
                   enabled: active,
-                  builder: (BuildContext context, metadata) => _buildPlain(
-                    context,
-                    decodeWidth,
-                    displaySize,
-                    isLivePhoto: metadata != null,
-                    capturing: false,
-                  ),
+                  builder: (BuildContext context, metadata) =>
+                      _maybeWrapAiOverlay(
+                        _buildPlain(
+                          context,
+                          decodeWidth,
+                          displaySize,
+                          isLivePhoto: metadata != null,
+                          capturing: false,
+                        ),
+                        capturing: false,
+                        borderRadius: BorderRadius.circular(AppRadii.input),
+                        compact: false,
+                      ),
                 );
               },
             );

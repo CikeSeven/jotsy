@@ -22859,4 +22859,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingColorMonochrome => 'Mono';
+
+  @override
+  String get aiGeneratingTitle => 'Generating title…';
+
+  @override
+  String get aiSuggestingMeta => 'Suggesting tags & mood…';
+
+  @override
+  String get aiSuggestReady => 'AI suggestions ready';
+
+  @override
+  String get aiSuggestView => 'View';
+
+  @override
+  String get aiSuggestLoadingHint =>
+      'Reading your entry to suggest a title, tags, and mood…';
+
+  @override
+  String get aiImageStopDescribing => 'Stop describing';
+
+  @override
+  String get aiImageDescribed => 'Image description inserted';
+
+  @override
+  String get aiMemoryImporting => 'Parsing memories…';
+
+  @override
+  String aiActivityMoreCount(String label, int count) {
+    return '$label (+$count)';
+  }
 }

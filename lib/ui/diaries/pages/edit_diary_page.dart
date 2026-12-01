@@ -133,12 +133,15 @@ import 'package:node_diary/ui/ai/models/ai_preference_parts.dart';
 import 'package:node_diary/ui/ai/providers/ai_providers.dart';
 import 'package:node_diary/ui/ai/sections/ai_suggestion_sheet.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_json_output.dart';
+import 'package:node_diary/ui/ai/widgets/ai_activity_pill.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_ai/diary_ai_writing_panel.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_ai/diary_ai_prompts_strip.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_ai_editing.dart';
 import 'package:node_diary/ui/ai/controllers/ai_prompts_flow.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_block_commands.dart';
 import 'package:node_diary/ui/ai/controllers/ai_reply_flow.dart';
+import 'package:node_diary/core/services/http_cancel_token.dart';
+import 'package:node_diary/ui/widgets/expressive_loading_indicator.dart';
 import 'package:node_diary/ui/anniversaries/controllers/anniversary_navigation.dart';
 import 'package:node_diary/ui/anniversaries/models/anniversary_draft.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_comment_flows.dart';
@@ -399,6 +402,17 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   /// 智能填写（生成标题、推荐标签与心情）进行中。
   bool _aiBusy = false;
 
+  /// 标题生成中（独立通知标题栏按钮与占位文案，避免重建整页）。
+  final ValueNotifier<bool> _aiTitleGenerating = ValueNotifier<bool>(false);
+
+  /// 顶部浮岛下方展示的 AI 活动项（生成标题、描述图片等）。
+  final ValueNotifier<List<AiActivityItem>> _aiActivities =
+      ValueNotifier<List<AiActivityItem>>(const <AiActivityItem>[]);
+
+  HttpCancelToken? _aiTitleToken;
+  final Map<String, HttpCancelToken> _aiImageTokens =
+      <String, HttpCancelToken>{};
+
   bool get _aiPanelOpen => _aiSession != null;
 
   /// 录音或 AI 写作面板占着工具栏下方的位置（正文锁定、工具栏保持显示）。
@@ -650,6 +664,13 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     // 发布后草稿自动保存已关闭，这里不会把刚删除的草稿写回去。
     if (_isCreateEntry) unawaited(_controller.flushCreateDraft());
     _editSavedFlashTimer?.cancel();
+    _aiTitleToken?.cancel();
+    for (final token in _aiImageTokens.values) {
+      token.cancel();
+    }
+    _aiImageTokens.clear();
+    _aiActivities.dispose();
+    _aiTitleGenerating.dispose();
     _aiSession?.dispose();
     _mindMapSession?.dispose();
     // 返回飞行在本帧绘制前已结束，此时释放占位画面是安全的。
@@ -1023,54 +1044,62 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     final titleStyle = appearance.titleStyle(
       Theme.of(context).textTheme.headlineSmall,
     );
-    return TextField(
-      controller: _titleController,
-      focusNode: _titleFocusNode,
-      enabled: !contentLocked,
-      readOnly: contentLocked,
-      textAlignVertical: TextAlignVertical.top,
-      buildCounter:
-          (
-            BuildContext context, {
-            required int currentLength,
-            required bool isFocused,
-            int? maxLength,
-          }) => null,
-      style: titleStyle,
-      maxLength: 200,
-      decoration: InputDecoration(
-        // 标题为空、正文有字时，旁边出现“AI 生成标题”（可在 AI 设置里关）。
-        suffixIcon: _AiTitleButton(
-          visible:
-              !contentLocked &&
-              ref.watch(aiModuleAvailableProvider(AiModule.suggest)) &&
-              ref.watch(aiPreferencesProvider.select((p) => p.titleButton)),
-          busy: _aiBusy,
-          title: _titleController,
-          content: _contentController,
-          sourceContent: _sourceController,
-          hasBodyContent: () => _hasBodyContent,
-          onPressed: () =>
-              unawaited(_controller.suggestWithAi(titleOnly: true)),
+    return ValueListenableBuilder<bool>(
+      valueListenable: _aiTitleGenerating,
+      builder: (BuildContext context, bool titleGenerating, _) => TextField(
+        controller: _titleController,
+        focusNode: _titleFocusNode,
+        enabled: !contentLocked,
+        readOnly: contentLocked,
+        textAlignVertical: TextAlignVertical.top,
+        buildCounter:
+            (
+              BuildContext context, {
+              required int currentLength,
+              required bool isFocused,
+              int? maxLength,
+            }) => null,
+        style: titleStyle,
+        maxLength: 200,
+        decoration: InputDecoration(
+          // 标题为空、正文有字时，旁边出现“AI 生成标题”（可在 AI 设置里关）；
+          // 正在生成标题时不论原标题是否为空都保留加载指示并可点击停止。
+          suffixIcon: _AiTitleButton(
+            visible:
+                !contentLocked &&
+                ref.watch(aiModuleAvailableProvider(AiModule.suggest)) &&
+                ref.watch(aiPreferencesProvider.select((p) => p.titleButton)),
+            busy: _aiBusy,
+            generating: titleGenerating,
+            title: _titleController,
+            content: _contentController,
+            sourceContent: _sourceController,
+            hasBodyContent: () => _hasBodyContent,
+            onPressed: () =>
+                unawaited(_controller.suggestWithAi(titleOnly: true)),
+            onStop: _controller.stopAiTitle,
+          ),
+          suffixIconConstraints: const BoxConstraints(),
+          // 标题属于文档画布，不使用普通表单的填充表面。
+          filled: false,
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(0, 6, 0, 6),
+          hintText: titleGenerating
+              ? context.l10n.aiGeneratingTitle
+              : context.l10n.autoT0106,
+          hintStyle: titleStyle?.copyWith(color: colorScheme.onSurfaceVariant),
+          border: UnderlineInputBorder(
+            borderSide: BorderSide(color: colorScheme.outlineVariant),
+          ),
+          enabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: colorScheme.outlineVariant),
+          ),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: colorScheme.primary, width: 2),
+          ),
         ),
-        suffixIconConstraints: const BoxConstraints(),
-        // 标题属于文档画布，不使用普通表单的填充表面。
-        filled: false,
-        isDense: true,
-        contentPadding: const EdgeInsets.fromLTRB(0, 6, 0, 6),
-        hintText: context.l10n.autoT0106,
-        hintStyle: titleStyle?.copyWith(color: colorScheme.onSurfaceVariant),
-        border: UnderlineInputBorder(
-          borderSide: BorderSide(color: colorScheme.outlineVariant),
-        ),
-        enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: colorScheme.outlineVariant),
-        ),
-        focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
-        ),
+        contextMenuBuilder: appTextContextMenuBuilder,
       ),
-      contextMenuBuilder: appTextContextMenuBuilder,
     );
   }
 
@@ -1426,9 +1455,12 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _contentController.aiSelectionHandler = aiWriting
         ? () => unawaited(_controller.toggleAiPanel())
         : null;
-    _contentController.aiImageDescriber =
-        ref.watch(aiModuleAvailableProvider(AiModule.vision))
+    final aiVision = ref.watch(aiModuleAvailableProvider(AiModule.vision));
+    _contentController.aiImageDescriber = aiVision
         ? _controller.describeImageWithAi
+        : null;
+    _contentController.stopAiImageDescriber = aiVision
+        ? _controller.stopDescribeImageWithAi
         : null;
     _contentController.defaultMediaThumbnail = ref.watch(
       diaryEditPrefsProvider.select((prefs) => prefs.defaultMediaThumbnail),
@@ -1724,6 +1756,16 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                             ),
                           ),
                         ),
+                      _EditDiaryAiActivityBar(
+                        activities: _aiActivities,
+                        diaryId: reading?.snapshot.detail.diary.diaryId,
+                        topOffset:
+                            MediaQuery.viewPaddingOf(context).top +
+                            FloatingTopBar.extent +
+                            4,
+                        onRevealReplies: () =>
+                            unawaited(_readingScroll.revealFooter()),
+                      ),
                       DiaryMediaImportOverlay(
                         copying: _mediaImportController.isCopying,
                       ),
@@ -2157,16 +2199,18 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   }
 
   /// 为这篇（新建时按所选日期）生成写作灵感。
-  Future<List<String>?> _generateAiPrompts() => requestAiPrompts(
-    context,
-    ref,
-    date: _isCreateEntry
-        ? _templateDiaryDate
-        : _draftPublishAt ?? DateTime.now(),
-    weather: _meta.value.weather,
-  );
+  Future<List<String>?> _generateAiPrompts(HttpCancelToken token) =>
+      requestAiPrompts(
+        context,
+        ref,
+        date: _isCreateEntry
+            ? _templateDiaryDate
+            : _draftPublishAt ?? DateTime.now(),
+        weather: _meta.value.weather,
+        cancelToken: token,
+      );
 
-  Future<AiPromptsResult?> _generateAiPromptsWithCues() =>
+  Future<AiPromptsResult?> _generateAiPromptsWithCues(HttpCancelToken token) =>
       requestAiPromptsWithCues(
         context,
         ref,
@@ -2174,6 +2218,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
             ? _templateDiaryDate
             : _draftPublishAt ?? DateTime.now(),
         weather: _meta.value.weather,
+        cancelToken: token,
       );
 
   /// 把选中的问题按设置的样式插进正文（一步撤销）。
@@ -2252,30 +2297,82 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   }
 }
 
+/// 编辑页顶部的 AI 活动胶囊：合并页面级活动（生成标题、描述图片）与阅读式
+/// 编辑页正在进行的 AI 回应任务，仅重建胶囊自身，不牵连正文。
+class _EditDiaryAiActivityBar extends ConsumerWidget {
+  const _EditDiaryAiActivityBar({
+    required this.activities,
+    required this.diaryId,
+    required this.topOffset,
+    required this.onRevealReplies,
+  });
+
+  final ValueNotifier<List<AiActivityItem>> activities;
+  final String? diaryId;
+  final double topOffset;
+  final VoidCallback onRevealReplies;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = diaryId;
+    final replyJob = id == null
+        ? null
+        : ref.watch(aiReplyJobsProvider.select((jobs) => jobs[id]));
+    return Positioned(
+      top: topOffset,
+      left: 16,
+      right: 16,
+      child: ListenableBuilder(
+        listenable: replyJob == null
+            ? activities
+            : Listenable.merge(<Listenable>[activities, replyJob.run]),
+        builder: (BuildContext context, _) {
+          final items = <AiActivityItem>[
+            ...activities.value,
+            if (id != null && replyJob != null && replyJob.run.running)
+              AiActivityItem(
+                id: 'reply:$id',
+                label: context.l10n.aiReplyWriting,
+                startedAt: replyJob.startedAt,
+                onStop: () => ref.read(aiReplyJobsProvider.notifier).stop(id),
+                onTap: onRevealReplies,
+              ),
+          ];
+          return AiActivityPill(items: items);
+        },
+      ),
+    );
+  }
+}
+
 /// 标题旁的“AI 生成标题”：标题为空、正文有字时才出现（跟随输入实时
-/// 显隐），生成中显示加载状态。
+/// 显隐）；生成标题进行中时无论标题是否为空都显示加载状态，点按可停止。
 class _AiTitleButton extends StatelessWidget {
   const _AiTitleButton({
     required this.visible,
     required this.busy,
+    required this.generating,
     required this.title,
     required this.content,
     required this.onPressed,
+    required this.onStop,
     this.sourceContent,
     this.hasBodyContent,
   });
 
   final bool visible;
   final bool busy;
+  final bool generating;
   final TextEditingController title;
   final editor.DiaryEditorController content;
   final Listenable? sourceContent;
   final bool Function()? hasBodyContent;
   final VoidCallback onPressed;
+  final VoidCallback onStop;
 
   @override
   Widget build(BuildContext context) {
-    if (!visible) return const SizedBox.shrink();
+    if (!visible && !generating) return const SizedBox.shrink();
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[
         title,
@@ -2283,12 +2380,24 @@ class _AiTitleButton extends StatelessWidget {
         ?sourceContent,
       ]),
       builder: (BuildContext context, Widget? child) {
+        final l10n = context.l10n;
+        if (generating) {
+          return IconButton(
+            tooltip: l10n.aiPanelStop,
+            visualDensity: VisualDensity.compact,
+            onPressed: onStop,
+            icon: ExpressiveLoadingIndicator(
+              size: 16,
+              semanticLabel: l10n.aiGeneratingTitle,
+            ),
+          );
+        }
         final hasBody = hasBodyContent?.call() ?? content.hasContent;
-        if (title.text.trim().isNotEmpty || !hasBody) {
+        if (!visible || title.text.trim().isNotEmpty || !hasBody) {
           return const SizedBox.shrink();
         }
         return IconButton(
-          tooltip: context.l10n.aiSuggestTitle,
+          tooltip: l10n.aiSuggestTitle,
           visualDensity: VisualDensity.compact,
           onPressed: busy ? null : onPressed,
           icon: FaIcon(

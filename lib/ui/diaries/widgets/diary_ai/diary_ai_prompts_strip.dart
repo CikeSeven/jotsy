@@ -1,14 +1,18 @@
 // 写作灵感（DESIGN.md §5.29）：新建空白日记时标题下的一条，与模板建议条
 // 同一位置、排在它后面；以及 `/` 菜单与 ⋮ 菜单打开的面板。
 //
-// 灵感条状态：收起（一枚“来点写作灵感”胶囊）→ 生成中 → 几个问题（点一个
-// 插进正文；“换一批”重新生成）。标题或正文有字后整条收起（不再打扰）；
-// 用户也可以点 × 收起，本次编辑不再出现。只在点了之后才请求。
+// 灵感条状态：收起（一枚“来点写作灵感”胶囊）→ 生成中（可停止）→ 几个问题
+// （点一个插进正文；“换一批”重新生成，刷新期间显示加载态并可停止）。标题
+// 或正文有字后整条收起（不再打扰）；用户也可以点 × 收起，本次编辑不再出现。
+// 只在点了之后才请求。
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../core/services/http_cancel_token.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../ai/controllers/ai_prompts_flow.dart';
 import '../../../ai/viewmodels/ai_memory_snapshot.dart';
@@ -32,10 +36,11 @@ class DiaryAiPromptsStrip extends StatefulWidget {
   final DiaryEditorController content;
 
   /// 生成问题；取消或失败为 null。
-  final Future<List<String>?> Function() onGenerate;
+  final Future<List<String>?> Function(HttpCancelToken token) onGenerate;
 
   /// 可选：生成问题并返回参考的记忆线索（供展示“不再追问这件事”）。
-  final Future<AiPromptsResult?> Function()? onGenerateWithCues;
+  final Future<AiPromptsResult?> Function(HttpCancelToken token)?
+  onGenerateWithCues;
 
   /// 用户点“不再追问这件事”后归档该 `followup` 记忆。
   final ValueChanged<String>? onDismissFollowup;
@@ -52,21 +57,41 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
   List<AiPromptsMemoryCue> _followupCues = const <AiPromptsMemoryCue>[];
   bool _loading = false;
   bool _dismissed = false;
+  HttpCancelToken? _token;
+
+  @override
+  void dispose() {
+    _token?.cancel();
+    super.dispose();
+  }
+
+  void _stop() {
+    final token = _token;
+    _token = null;
+    token?.cancel();
+    if (mounted && _loading) setState(() => _loading = false);
+  }
 
   Future<void> _generate() async {
+    _token?.cancel();
+    final token = _token = HttpCancelToken();
     setState(() => _loading = true);
     List<String>? prompts;
     var cues = const <AiPromptsMemoryCue>[];
-    if (widget.onGenerateWithCues case final loader?) {
-      final result = await loader();
-      prompts = result?.prompts;
-      cues = (result?.cues ?? const <AiPromptsMemoryCue>[])
-          .where((c) => c.kind == 'followup')
-          .toList(growable: false);
-    } else {
-      prompts = await widget.onGenerate();
+    try {
+      if (widget.onGenerateWithCues case final loader?) {
+        final result = await loader(token);
+        prompts = result?.prompts;
+        cues = (result?.cues ?? const <AiPromptsMemoryCue>[])
+            .where((c) => c.kind == 'followup')
+            .toList(growable: false);
+      } else {
+        prompts = await widget.onGenerate(token);
+      }
+    } finally {
+      if (identical(_token, token)) _token = null;
     }
-    if (!mounted) return;
+    if (!mounted || token.isCancelled) return;
     setState(() {
       _loading = false;
       if (prompts != null && prompts.isNotEmpty) {
@@ -105,21 +130,38 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
     final colors = theme.colorScheme;
     final prompts = _prompts;
     if (prompts == null) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: ActionChip(
-          avatar: _loading
-              ? const ExpressiveLoadingIndicator(size: 16)
-              : FaIcon(
-                  FontAwesomeIcons.lightbulb,
-                  size: 14,
-                  color: colors.primary,
-                ),
-          label: Text(
-            _loading ? l10n.aiPromptsLoading : l10n.aiPromptsStripLabel,
+      return Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          ActionChip(
+            avatar: _loading
+                ? ExpressiveLoadingIndicator(
+                    size: 16,
+                    semanticLabel: l10n.aiPromptsLoading,
+                  )
+                : FaIcon(
+                    FontAwesomeIcons.lightbulb,
+                    size: 14,
+                    color: colors.primary,
+                  ),
+            label: Text(
+              _loading ? l10n.aiPromptsLoading : l10n.aiPromptsStripLabel,
+            ),
+            onPressed: _loading || widget.busy ? null : _generate,
           ),
-          onPressed: _loading || widget.busy ? null : _generate,
-        ),
+          if (_loading)
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: colors.onSurfaceVariant,
+              ),
+              onPressed: _stop,
+              icon: const FaIcon(FontAwesomeIcons.stop, size: 11),
+              label: Text(l10n.aiPanelStop),
+            ),
+        ],
       );
     }
     return Column(
@@ -128,39 +170,70 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
       children: <Widget>[
         Row(
           children: <Widget>[
-            FaIcon(FontAwesomeIcons.lightbulb, size: 14, color: colors.primary),
+            if (_loading)
+              ExpressiveLoadingIndicator(
+                size: 14,
+                semanticLabel: l10n.aiPromptsLoading,
+              )
+            else
+              FaIcon(
+                FontAwesomeIcons.lightbulb,
+                size: 14,
+                color: colors.primary,
+              ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                l10n.aiPromptsHint,
+                _loading ? l10n.aiPromptsLoading : l10n.aiPromptsHint,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
+                  color: _loading ? colors.primary : colors.onSurfaceVariant,
                 ),
               ),
             ),
-            TextButton(
-              onPressed: _loading || widget.busy ? null : _generate,
-              child: Text(l10n.aiPromptsRefresh),
-            ),
+            if (_loading)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: colors.onSurfaceVariant,
+                ),
+                onPressed: _stop,
+                icon: const FaIcon(FontAwesomeIcons.stop, size: 11),
+                label: Text(l10n.aiPanelStop),
+              )
+            else
+              TextButton(
+                onPressed: widget.busy ? null : _generate,
+                child: Text(l10n.aiPromptsRefresh),
+              ),
             IconButton(
               tooltip: l10n.aiPromptsClose,
               visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() => _dismissed = true),
+              onPressed: () {
+                _stop();
+                setState(() => _dismissed = true);
+              },
               icon: const FaIcon(FontAwesomeIcons.xmark, size: 14),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            for (final prompt in prompts)
-              ActionChip(
-                label: Text(prompt, maxLines: 3),
-                onPressed: widget.busy ? null : () => widget.onPick(prompt),
-              ),
-          ],
+        AnimatedOpacity(
+          opacity: _loading ? 0.55 : 1,
+          duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
+          curve: ExpressiveMotion.effects,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final prompt in prompts)
+                ActionChip(
+                  label: Text(prompt, maxLines: 3),
+                  onPressed: widget.busy || _loading
+                      ? null
+                      : () => widget.onPick(prompt),
+                ),
+            ],
+          ),
         ),
         if (_followupCues.isNotEmpty &&
             widget.onDismissFollowup != null) ...<Widget>[
@@ -199,11 +272,11 @@ class _DiaryAiPromptsStripState extends State<DiaryAiPromptsStrip> {
   }
 }
 
-/// `/` 菜单与 ⋮ 菜单的写作灵感面板（只负责挑选）：打开即生成，点一个
-/// 问题返回它；“换一批”重新生成。
+/// `/` 菜单与 ⋮ 菜单的写作灵感面板（只负责挑选）：打开即生成（可停止，关闭
+/// 自动取消），点一个问题返回它；“换一批”重新生成。
 Future<String?> showDiaryAiPromptsSheet(
   BuildContext context, {
-  required Future<List<String>?> Function() generate,
+  required Future<List<String>?> Function(HttpCancelToken token) generate,
 }) {
   return showAppModalBottomSheet<String>(
     context: context,
@@ -217,7 +290,7 @@ Future<String?> showDiaryAiPromptsSheet(
 class _PromptsSheet extends StatefulWidget {
   const _PromptsSheet({required this.generate});
 
-  final Future<List<String>?> Function() generate;
+  final Future<List<String>?> Function(HttpCancelToken token) generate;
 
   @override
   State<_PromptsSheet> createState() => _PromptsSheetState();
@@ -226,20 +299,46 @@ class _PromptsSheet extends StatefulWidget {
 class _PromptsSheetState extends State<_PromptsSheet> {
   List<String>? _prompts;
   bool _loading = true;
+  HttpCancelToken? _token;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _token?.cancel();
+    super.dispose();
+  }
+
+  void _stop() {
+    final token = _token;
+    _token = null;
+    token?.cancel();
+    if (!mounted) return;
+    if (_prompts == null || _prompts!.isEmpty) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _loading = false);
+    }
   }
 
   Future<void> _load() async {
+    _token?.cancel();
+    final token = _token = HttpCancelToken();
     setState(() => _loading = true);
-    final prompts = await widget.generate();
-    if (!mounted) return;
+    List<String>? prompts;
+    try {
+      prompts = await widget.generate(token);
+    } finally {
+      if (identical(_token, token)) _token = null;
+    }
+    if (!mounted || token.isCancelled) return;
     setState(() {
       _loading = false;
-      _prompts = prompts;
+      if (prompts != null) _prompts = prompts;
     });
   }
 
@@ -270,10 +369,20 @@ class _PromptsSheetState extends State<_PromptsSheet> {
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _loading ? null : _load,
-                    child: Text(l10n.aiPromptsRefresh),
-                  ),
+                  if (_loading)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.onSurfaceVariant,
+                      ),
+                      onPressed: _stop,
+                      icon: const FaIcon(FontAwesomeIcons.stop, size: 12),
+                      label: Text(l10n.aiPanelStop),
+                    )
+                  else
+                    TextButton(
+                      onPressed: _load,
+                      child: Text(l10n.aiPromptsRefresh),
+                    ),
                 ],
               ),
             ),
@@ -283,7 +392,10 @@ class _PromptsSheetState extends State<_PromptsSheet> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: <Widget>[
-                    const ExpressiveLoadingIndicator(size: 32),
+                    ExpressiveLoadingIndicator(
+                      size: 32,
+                      semanticLabel: l10n.aiPromptsLoading,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       l10n.aiPromptsLoading,

@@ -39,6 +39,7 @@ import '../providers/ai_providers.dart';
 import '../providers/ai_records_providers.dart';
 import '../sections/ai_recap_result_view.dart';
 import '../viewmodels/ai_labels.dart';
+import '../widgets/ai_activity_pill.dart';
 import '../widgets/ai_error_view.dart';
 import '../widgets/ai_page_scaffold.dart';
 import 'ai_recap_view_page.dart';
@@ -230,9 +231,26 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
       use: AiPersonaUse.recap,
     );
     final recaps = ref.watch(aiRecapsProvider).value ?? const <AiResultRow>[];
+    final consolidation = ref.watch(aiMemoryConsolidationProvider);
     return AiPageScaffold(
       title: l10n.aiRecapTitle,
       area: AppBackgroundArea.other,
+      topOverlay: AiActivityPill(
+        items: consolidation.running
+            ? <AiActivityItem>[
+                AiActivityItem(
+                  id: 'memory-consolidation',
+                  label: l10n.aiMemoryConsolidateRunning(
+                    consolidation.currentChunk,
+                    consolidation.totalChunks,
+                  ),
+                  startedAt: consolidation.startedAt,
+                  onStop: () =>
+                      ref.read(aiMemoryConsolidationProvider.notifier).stop(),
+                ),
+              ]
+            : const <AiActivityItem>[],
+      ),
       children: <Widget>[
         SettingsCardGroup(
           title: l10n.aiRecapRange,
@@ -454,6 +472,11 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
                       AiRecapAction(
                         icon: FontAwesomeIcons.brain,
                         label: l10n.aiMemoryConsolidateFromRecap,
+                        loading: ref.watch(
+                          aiMemoryConsolidationProvider.select(
+                            (state) => state.running,
+                          ),
+                        ),
                         onPressed: () {
                           final r = _range();
                           unawaited(

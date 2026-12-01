@@ -24843,5 +24843,49 @@
   "onboardingColorMonochrome": "Mono",
   "@onboardingColorMonochrome": {
     "description": "Short label for monochrome black-and-white theme swatch"
+  },
+  "aiGeneratingTitle": "Generating title…",
+  "@aiGeneratingTitle": {
+    "description": "Status shown while AI is generating a diary title"
+  },
+  "aiSuggestingMeta": "Suggesting tags & mood…",
+  "@aiSuggestingMeta": {
+    "description": "Status shown while AI is suggesting tags and mood for a diary"
+  },
+  "aiSuggestReady": "AI suggestions ready",
+  "@aiSuggestReady": {
+    "description": "Status shown when automatic AI suggestions are ready to inspect"
+  },
+  "aiSuggestView": "View",
+  "@aiSuggestView": {
+    "description": "Short action button label to open ready AI suggestions"
+  },
+  "aiSuggestLoadingHint": "Reading your entry to suggest a title, tags, and mood…",
+  "@aiSuggestLoadingHint": {
+    "description": "Secondary hint displayed in the AI suggestion sheet while waiting for results"
+  },
+  "aiImageStopDescribing": "Stop describing",
+  "@aiImageStopDescribing": {
+    "description": "Image menu action to cancel an in-progress AI image description"
+  },
+  "aiImageDescribed": "Image description inserted",
+  "@aiImageDescribed": {
+    "description": "Snackbar shown after an AI image description is inserted below the image"
+  },
+  "aiMemoryImporting": "Parsing memories…",
+  "@aiMemoryImporting": {
+    "description": "Status shown while AI is parsing pasted external memories"
+  },
+  "aiActivityMoreCount": "{label} (+{count})",
+  "@aiActivityMoreCount": {
+    "description": "Compact label when multiple AI tasks are running simultaneously",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

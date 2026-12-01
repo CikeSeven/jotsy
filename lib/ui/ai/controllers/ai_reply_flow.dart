@@ -40,11 +40,13 @@ class AiReplyJob {
     required this.diaryId,
     required this.persona,
     this.memoryRefs = const <AiMemoryRef>[],
-  });
+    DateTime? startedAt,
+  }) : startedAt = startedAt ?? DateTime.now();
 
   final String diaryId;
   final AiPersonaInfo persona;
   final List<AiMemoryRef> memoryRefs;
+  final DateTime startedAt;
   final AiStreamRun run = AiStreamRun();
 }
 

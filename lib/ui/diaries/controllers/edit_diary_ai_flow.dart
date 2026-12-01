@@ -2,13 +2,22 @@
 
 part of 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 
-/// 编辑页的 AI 功能：写作面板（工具栏、`/` 菜单、选区菜单打开）与智能填写
-/// （⋮ 菜单、标题旁按钮）。
+/// 编辑页的 AI 功能：写作面板（工具栏、`/` 菜单、选区菜单打开）、智能填写
+/// （⋮ 菜单、标题旁按钮）与图片描述（正文图片菜单）。
 ///
 /// 面板状态机：关闭 → 打开（建会话、记下选区、正文锁定、收起键盘）→ 生成
 /// （会话流式接收，可停止）→ 应用（一次事务写回正文、关闭面板）或关闭
 /// （会话释放，进行中的生成随之取消）。私密日记在用户没允许时不打开，只
 /// 提示原因。
+///
+/// 生成中标识：
+/// - AI 生成标题：标题旁按钮切换为加载态并可点击停止，同时在页面顶部挂出
+///   [AiActivityPill]（滚出标题区也可见，可一键跳回或停止）；
+/// - AI 推荐标签与心情：通过隐私确认后立即弹出 [showAiSuggestionLoadingSheet]
+///   在面板内显示加载、停止与失败重试；
+/// - AI 描述图片：通过隐私确认后在对应图片块叠放加载徽章（防重，菜单切换
+///   为“停止描述图片”），同时在页面顶部挂出 [AiActivityPill]（可跳回图片
+///   或停止）。
 extension EditDiaryAiFlow on EditDiaryController {
   /// 发给 AI 的“这篇日记”：标题、正文、日期与心情、标签取编辑中的值。
   AiContextDiary aiDiarySnapshot() {
@@ -57,11 +66,115 @@ extension EditDiaryAiFlow on EditDiaryController {
     return allowed;
   }
 
+  void _upsertAiActivity(AiActivityItem item) {
+    if (!_state.mounted) return;
+    final current = _state._aiActivities.value;
+    _state._aiActivities.value = <AiActivityItem>[
+      for (final existing in current)
+        if (existing.id != item.id) existing,
+      item,
+    ];
+  }
+
+  void _removeAiActivity(String id) {
+    if (!_state.mounted) return;
+    final current = _state._aiActivities.value;
+    if (!current.any((item) => item.id == id)) return;
+    _state._aiActivities.value = <AiActivityItem>[
+      for (final existing in current)
+        if (existing.id != id) existing,
+    ];
+  }
+
+  void _setImageNodeDescribing(String nodeId, bool describing) {
+    if (_state._contentController.isDisposed) return;
+    final current = _state._contentController.describingImageNodeIds.value;
+    if (describing) {
+      if (current.contains(nodeId)) return;
+      _state._contentController.describingImageNodeIds.value = <String>{
+        ...current,
+        nodeId,
+      };
+    } else {
+      if (!current.contains(nodeId)) return;
+      _state._contentController.describingImageNodeIds.value = <String>{
+        for (final id in current)
+          if (id != nodeId) id,
+      };
+    }
+  }
+
+  void _revealImageNode(String nodeId) {
+    if (!_state.mounted || _state._contentController.isDisposed) return;
+    for (final node in editor.walkDiaryEditorNodes(
+      _state._contentController.document,
+    )) {
+      if (node.id == nodeId) {
+        unawaited(_state._readingScroll.revealNode(node));
+        return;
+      }
+    }
+  }
+
   /// 图片与文字共用单篇权限判断，包含草稿的日记本与继承的私密性；在读取
   /// 图片和发请求之前拦截，避免图片菜单只看模块开关就上传私密内容。
-  Future<String?> describeImageWithAi(String source) async {
+  Future<String?> describeImageWithAi(String source, {String? nodeId}) async {
     if (!await _aiAllowed() || !_state.mounted) return null;
-    return describeAiImage(_state.context, _state.ref, source);
+    final hasNodeId = nodeId != null && nodeId.isNotEmpty;
+    final key = hasNodeId
+        ? nodeId
+        : 'image:${_state._aiImageTokens.length}:${source.hashCode}';
+    if (_state._aiImageTokens.containsKey(key)) return null;
+    final token = HttpCancelToken();
+    _state._aiImageTokens[key] = token;
+    final activityId = 'image:$key';
+    try {
+      return await describeAiImage(
+        _state.context,
+        _state.ref,
+        source,
+        cancelToken: token,
+        onRequestStarted: () {
+          if (!_state.mounted || token.isCancelled) return;
+          if (hasNodeId) _setImageNodeDescribing(nodeId, true);
+          _upsertAiActivity(
+            AiActivityItem(
+              id: activityId,
+              label: _state.context.l10n.aiImageDescribing,
+              startedAt: DateTime.now(),
+              onStop: () => stopDescribeImageWithAi(key),
+              onTap: hasNodeId ? () => _revealImageNode(nodeId) : null,
+            ),
+          );
+        },
+      );
+    } finally {
+      if (identical(_state._aiImageTokens[key], token)) {
+        _state._aiImageTokens.remove(key);
+      }
+      if (hasNodeId) _setImageNodeDescribing(nodeId, false);
+      _removeAiActivity(activityId);
+    }
+  }
+
+  /// 停止指定图片节点的 AI 描述任务（立即撤下徽章与活动胶囊）。
+  void stopDescribeImageWithAi(String nodeId) {
+    final token = _state._aiImageTokens.remove(nodeId);
+    token?.cancel();
+    _setImageNodeDescribing(nodeId, false);
+    _removeAiActivity('image:$nodeId');
+  }
+
+  /// 停止正在进行的 AI 生成标题。
+  void stopAiTitle() {
+    final token = _state._aiTitleToken;
+    _state._aiTitleToken = null;
+    token?.cancel();
+    if (_state.mounted) {
+      _state._aiTitleGenerating.value = false;
+      _removeAiActivity('title');
+      if (_state._aiBusy) _state.setState(() => _state._aiBusy = false);
+    }
   }
 
   /// 打开 / 关闭 AI 写作面板。[action] 给出时打开后立即执行它（`/` 菜单的
@@ -150,44 +263,104 @@ extension EditDiaryAiFlow on EditDiaryController {
     }
   }
 
-  /// ⋮ 菜单与标题旁按钮：生成标题、推荐标签与心情。[titleOnly] 时只问
-  /// 标题并直接填入（可撤销），否则弹出建议面板让用户勾选。
+  /// ⋮ 菜单与标题旁按钮：生成标题、推荐标签与心情。[titleOnly] 时在标题栏
+  /// 与顶部活动胶囊显示进度并直接填入（可撤销）；否则通过隐私确认后立即弹出
+  /// 建议面板在面板内加载并供勾选。
   Future<void> suggestWithAi({required bool titleOnly}) async {
     if (_state._aiBusy || !await _aiAllowed() || !_state.mounted) return;
     final ref = _state.ref;
     final tags = ref.read(tagListProvider).value ?? const <Tag>[];
     final moods = ref.read(moodOptionsProvider).value ?? const <String>[];
+    final tagNames = <String>[for (final tag in tags) tag.name];
+    if (titleOnly) {
+      await _suggestTitleOnly(tagNames: tagNames, moods: moods);
+      return;
+    }
+    await _suggestMetaWithSheet(tags: tags, tagNames: tagNames, moods: moods);
+  }
+
+  Future<void> _suggestTitleOnly({
+    required List<String> tagNames,
+    required List<String> moods,
+  }) async {
+    final token = HttpCancelToken();
+    _state._aiTitleToken = token;
     _state.setState(() => _state._aiBusy = true);
     AiSuggestion? suggestion;
     try {
       suggestion = await requestAiSuggestion(
         _state.context,
-        ref,
+        _state.ref,
         diary: aiDiarySnapshot(),
-        tags: [for (final tag in tags) tag.name],
+        tags: tagNames,
+        moods: moods,
+        cancelToken: token,
+        onRequestStarted: () {
+          if (!_state.mounted || token.isCancelled) return;
+          _state._aiTitleGenerating.value = true;
+          _upsertAiActivity(
+            AiActivityItem(
+              id: 'title',
+              label: _state.context.l10n.aiGeneratingTitle,
+              startedAt: DateTime.now(),
+              onStop: stopAiTitle,
+              onTap: () => unawaited(_state._readingScroll.revealTop()),
+            ),
+          );
+        },
+      );
+    } finally {
+      if (identical(_state._aiTitleToken, token)) {
+        _state._aiTitleToken = null;
+      }
+      if (_state.mounted) {
+        _state._aiTitleGenerating.value = false;
+        _removeAiActivity('title');
+        if (_state._aiBusy) _state.setState(() => _state._aiBusy = false);
+      }
+    }
+    if (token.isCancelled ||
+        suggestion == null ||
+        suggestion.isEmpty ||
+        !_state.mounted) {
+      return;
+    }
+    final title = suggestion.title;
+    if (title == null) {
+      _showHint(_state.context.l10n.aiSuggestNothing);
+      return;
+    }
+    _applyAiTitle(title);
+  }
+
+  Future<void> _suggestMetaWithSheet({
+    required List<Tag> tags,
+    required List<String> tagNames,
+    required List<String> moods,
+  }) async {
+    _state.setState(() => _state._aiBusy = true);
+    AiSuggestionPrepared? prepared;
+    try {
+      prepared = await prepareAiSuggestion(
+        _state.context,
+        _state.ref,
+        diary: aiDiarySnapshot(),
+        tags: tagNames,
         moods: moods,
       );
     } finally {
       if (_state.mounted) _state.setState(() => _state._aiBusy = false);
     }
-    if (suggestion == null || suggestion.isEmpty || !_state.mounted) return;
-    final l10n = _state.context.l10n;
-    if (titleOnly) {
-      final title = suggestion.title;
-      if (title == null) {
-        _showHint(l10n.aiSuggestNothing);
-        return;
-      }
-      _applyAiTitle(title);
-      return;
-    }
+    if (prepared == null || !_state.mounted) return;
     final selectedNames = {
       for (final tag in tags)
         if (_state._meta.value.tagIds.contains(tag.id)) tag.name,
     };
-    final choice = await showAiSuggestionSheet(
+    final ready = prepared;
+    final choice = await showAiSuggestionLoadingSheet(
       _state.context,
-      suggestion: suggestion,
+      loader: (HttpCancelToken token) =>
+          executeAiSuggestion(ready, cancelToken: token),
       selectedTags: selectedNames,
     );
     if (choice == null || choice.isEmpty || !_state.mounted) return;
@@ -195,15 +368,17 @@ extension EditDiaryAiFlow on EditDiaryController {
     final names = [...choice.tags, ...choice.newTags];
     if (names.isNotEmpty) {
       final color = Theme.of(_state.context).colorScheme.primary.toARGB32();
-      final result = await ref.read(appDatabaseProvider).ensureTagsByName([
-        for (final name in names) (name: name, color: color),
-      ]);
+      final result = await _state.ref
+          .read(appDatabaseProvider)
+          .ensureTagsByName([
+            for (final name in names) (name: name, color: color),
+          ]);
       for (final id in result.ids.values) {
         _state._meta.setTagSelected(id, true);
       }
     }
     if (choice.mood case final mood?) _state._meta.setMood(mood);
-    if (_state.mounted) _showHint(l10n.aiSuggestApplied);
+    if (_state.mounted) _showHint(_state.context.l10n.aiSuggestApplied);
   }
 
   /// 填入标题；原来有标题时提示条带撤销，恢复原标题。

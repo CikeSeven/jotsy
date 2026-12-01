@@ -10,8 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/ai/ai_failure.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/http_cancel_token.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
 import '../../calendar/viewmodels/calendar_lunar_day.dart';
@@ -41,11 +43,15 @@ Future<List<String>?> requestAiPrompts(
   WidgetRef ref, {
   required DateTime date,
   String? weather,
+  HttpCancelToken? cancelToken,
+  VoidCallback? onRequestStarted,
 }) async => (await requestAiPromptsWithCues(
   context,
   ref,
   date: date,
   weather: weather,
+  cancelToken: cancelToken,
+  onRequestStarted: onRequestStarted,
 ))?.prompts;
 
 /// 同 [requestAiPrompts]，同时返回本次参考的记忆线索。
@@ -54,11 +60,13 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
   WidgetRef ref, {
   required DateTime date,
   String? weather,
+  HttpCancelToken? cancelToken,
+  VoidCallback? onRequestStarted,
 }) async {
   final l10n = context.l10n;
   final prefs = ref.read(aiPreferencesProvider);
   final service = await ref.read(aiServiceProvider.future);
-  if (!context.mounted) return null;
+  if (!context.mounted || (cancelToken?.isCancelled ?? false)) return null;
   final model = service.resolve(AiTaskKind.prompts);
   if (model == null) {
     _hint(context, l10n.aiErrorNotConfigured);
@@ -74,14 +82,14 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
       excludedTagNames: prefs.privacy.excludedTagNames,
       includeArchived: prefs.privacy.includeArchived,
     );
-    if (!context.mounted) return null;
+    if (!context.mounted || (cancelToken?.isCancelled ?? false)) return null;
   }
   final cues = await loadPromptsMemoryCues(
     database: db,
     prefs: prefs,
     now: date,
   );
-  if (!context.mounted) return null;
+  if (!context.mounted || (cancelToken?.isCancelled ?? false)) return null;
   final cueWords = cues.fold<int>(
     0,
     (sum, cue) => sum + TextStats.countWords(cue.content),
@@ -102,7 +110,9 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
       memoryWords: cueWords,
     ),
   );
-  if (!ok || !context.mounted) return null;
+  if (!ok || !context.mounted || (cancelToken?.isCancelled ?? false)) {
+    return null;
+  }
   final kit = AiPromptKit.resolve(
     prefs: prefs,
     appLocale: Localizations.localeOf(context),
@@ -116,6 +126,7 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
     ],
     if (weather != null && weather.trim().isNotEmpty) weather.trim(),
   ].join(' · ');
+  onRequestStarted?.call();
   try {
     final completion = await service.complete(
       model,
@@ -125,13 +136,19 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
         recent: recent,
         memoryCues: [for (final cue in cues) cue.content],
       ),
+      cancelToken: cancelToken,
     );
+    if (cancelToken?.isCancelled ?? false) return null;
     final prompts = aiParsePrompts(completion.text);
     if (prompts.isEmpty && context.mounted) _hint(context, l10n.aiPromptsEmpty);
     if (cues.isNotEmpty) {
       unawaited(db.recordAiMemoryUsage([for (final cue in cues) cue.memoryId]));
     }
     return AiPromptsResult(prompts: prompts, cues: cues);
+  } on AiException catch (error) {
+    if (error.kind == AiFailureKind.cancelled) return null;
+    if (context.mounted) _hint(context, aiErrorMessage(l10n, error));
+    return null;
   } catch (error) {
     if (context.mounted) _hint(context, aiErrorMessage(l10n, error));
     return null;

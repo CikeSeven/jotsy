@@ -224,56 +224,63 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     _titleController.panguSpacing = appearance.typography.panguSpacing;
     final style = diaryPreviewTitleTextStyle(context, resolved, appearance);
     final hintColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    return TextField(
-      controller: _titleController,
-      focusNode: _titleFocusNode,
-      enabled: !contentLocked,
-      readOnly: contentLocked,
-      maxLength: 200,
-      buildCounter:
-          (
-            BuildContext context, {
-            required int currentLength,
-            required bool isFocused,
-            int? maxLength,
-          }) => null,
-      // 折行显示长标题（与预览页一样），但标题仍是一行文字：键盘给“完成”
-      // 而不是换行，粘贴进来的换行被去掉。
-      maxLines: null,
-      keyboardType: TextInputType.text,
-      inputFormatters: <TextInputFormatter>[
-        FilteringTextInputFormatter.singleLineFormatter,
-      ],
-      textAlign:
-          diaryPreviewTitleAlign(resolved.style.title) ?? TextAlign.start,
-      style: style,
-      decoration: InputDecoration(
-        suffixIcon: _AiTitleButton(
-          visible:
-              !contentLocked &&
-              ref.watch(aiModuleAvailableProvider(AiModule.suggest)) &&
-              ref.watch(aiPreferencesProvider.select((p) => p.titleButton)),
-          busy: _aiBusy,
-          title: _titleController,
-          content: _contentController,
-          sourceContent: _sourceController,
-          hasBodyContent: () => _hasBodyContent,
-          onPressed: () =>
-              unawaited(_controller.suggestWithAi(titleOnly: true)),
+    return ValueListenableBuilder<bool>(
+      valueListenable: _aiTitleGenerating,
+      builder: (BuildContext context, bool titleGenerating, _) => TextField(
+        controller: _titleController,
+        focusNode: _titleFocusNode,
+        enabled: !contentLocked,
+        readOnly: contentLocked,
+        maxLength: 200,
+        buildCounter:
+            (
+              BuildContext context, {
+              required int currentLength,
+              required bool isFocused,
+              int? maxLength,
+            }) => null,
+        // 折行显示长标题（与预览页一样），但标题仍是一行文字：键盘给“完成”
+        // 而不是换行，粘贴进来的换行被去掉。
+        maxLines: null,
+        keyboardType: TextInputType.text,
+        inputFormatters: <TextInputFormatter>[
+          FilteringTextInputFormatter.singleLineFormatter,
+        ],
+        textAlign:
+            diaryPreviewTitleAlign(resolved.style.title) ?? TextAlign.start,
+        style: style,
+        decoration: InputDecoration(
+          suffixIcon: _AiTitleButton(
+            visible:
+                !contentLocked &&
+                ref.watch(aiModuleAvailableProvider(AiModule.suggest)) &&
+                ref.watch(aiPreferencesProvider.select((p) => p.titleButton)),
+            busy: _aiBusy,
+            generating: titleGenerating,
+            title: _titleController,
+            content: _contentController,
+            sourceContent: _sourceController,
+            hasBodyContent: () => _hasBodyContent,
+            onPressed: () =>
+                unawaited(_controller.suggestWithAi(titleOnly: true)),
+            onStop: _controller.stopAiTitle,
+          ),
+          suffixIconConstraints: const BoxConstraints(),
+          filled: false,
+          isDense: true,
+          isCollapsed: true,
+          contentPadding: EdgeInsets.zero,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          hintText: titleGenerating
+              ? context.l10n.aiGeneratingTitle
+              : context.l10n.autoT0106,
+          hintStyle: style?.copyWith(color: hintColor),
         ),
-        suffixIconConstraints: const BoxConstraints(),
-        filled: false,
-        isDense: true,
-        isCollapsed: true,
-        contentPadding: EdgeInsets.zero,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        hintText: context.l10n.autoT0106,
-        hintStyle: style?.copyWith(color: hintColor),
+        contextMenuBuilder: appTextContextMenuBuilder,
       ),
-      contextMenuBuilder: appTextContextMenuBuilder,
     );
   }
 

@@ -7,13 +7,14 @@
 // 严格对称）。纯函数，无 IO、无 Flutter UI 依赖。
 //
 // 与 AI 工具写出器（`ai_template_markdown.dart`）的区别：
-// 1. 提示块优先写出为 GitHub / Obsidian Alerts（`> [!NOTE]` / `> [!TIP]` /
-//    `> [!IMPORTANT]` / `> [!WARNING]` / `> [!CAUTION]` / `> [!CALLOUT]`），
-//    有显式图标时附在类型标签后；
+// 1. 提示块写出为标准 GitHub / Obsidian Alerts（`> [!NOTE]` 独占首行，正文写在
+//    下一行 `> 正文`；有显式自定义图标时写入行尾 `{icon=...}` 属性）；
 // 2. 折叠块写出为 `▾ 标题`（展开）/ `▸ 标题`（收起）加缩进子块；
-// 3. 表格内与含反引号的行内代码优先采用多反引号写法（消除 `<code>` 标签）；
+// 3. 表格内与含反引号的行内代码优先采用多反引号写法（消除 `<code>` 标签），并按
+//    实际写出的可见格式合并相邻片段，避免相邻代码反引号粘连；
 // 4. 图片、视频、录音、附件与日记链接卡片写出为标准 Markdown 图片/链接语法，
-//    远程资源保留原 URL，本地托管文件仅写出 `media/<文件名>`，不暴露设备私有路径。
+//    远程资源保留原 URL，本地托管文件名按 URL 路径段编码后写为 `media/<文件名>`，
+//    不暴露设备私有路径。
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
@@ -33,6 +34,17 @@ import '../models/diary_text_colors.dart';
 /// 折叠块展开 / 收起的前缀符号（与 Markdown 导出的 `▸` 视觉一致，并区分展开态）。
 const String kDiarySourceToggleOpenPrefix = '▾';
 const String kDiarySourceToggleCollapsedPrefix = '▸';
+
+/// 源码模式行尾块属性写法（在模板属性 `align` / `indent` / `list` 基础上支持提示块 `icon`）。
+final RegExp diarySourceBlockSuffixPattern = RegExp(
+  r'(?:^|[ \t])\{((?:(?:align|indent|list)=[A-Za-z-]+|icon=[^\s{}]+)'
+  r'(?:[ \t]+(?:(?:align|indent|list)=[A-Za-z-]+|icon=[^\s{}]+))*)\}[ \t]*$',
+);
+
+/// 源码模式围栏代码块开围栏正则（与块级解析器同源，避免高亮把段首多反引号行内代码误判为围栏）。
+final RegExp diarySourceFenceOpenPattern = RegExp(
+  r'^([ \t]*)(`{3,}|~{3,})[ \t]*([^`\s]*)[ \t]*$',
+);
 
 /// 一条媒体/嵌入块在源码中的规范标记与向后兼容的旧占位标记。
 typedef DiarySourceEmbedMarks = ({String mark, String legacyMark});
@@ -183,7 +195,7 @@ DiarySourceEmbedMarks? formatDiarySourceEmbedMark(
       final target = sourcePath?.trim();
       if (target != null && target.isNotEmpty) {
         return (
-          mark: '[$label](${_encodeMarkdownDest(target)})',
+          mark: '[$label](${_encodeRemoteDestination(target)})',
           legacyMark: legacy,
         );
       }
@@ -252,13 +264,14 @@ bool _isRemoteUrl(String path) {
 }
 
 /// 将媒体来源路径转为源码里展示的 Markdown 目标地址：
-/// - 远程 URL（http/https）直接保留；
-/// - 本地托管文件只提取安全文件名并写为 `media/<文件名>`，避免泄露设备私有路径；
+/// - 远程 URL（http/https）只编码会截断 Markdown 目标的字符，不对既有 URL 重复编码；
+/// - 本地托管文件只提取文件名并按 URL 路径段编码为 `media/<文件名>`（正确转义 `#`、`%`、`?` 等），
+///   避免泄露设备私有路径或被外部渲染器误解为锚点；
 /// - data URI 或空文件名退回 `media/<编号>`。
 String _mediaDestination(String? rawPath, {required int fallbackIndex}) {
   final path = rawPath?.trim() ?? '';
   if (path.isEmpty) return 'media/$fallbackIndex';
-  if (_isRemoteUrl(path)) return _encodeMarkdownDest(path);
+  if (_isRemoteUrl(path)) return _encodeRemoteDestination(path);
   if (path.toLowerCase().startsWith('data:')) return 'media/$fallbackIndex';
   final segments = path.split(RegExp(r'[/\\]+'));
   var fileName = '';
@@ -270,10 +283,15 @@ String _mediaDestination(String? rawPath, {required int fallbackIndex}) {
     }
   }
   if (fileName.isEmpty) return 'media/$fallbackIndex';
-  return 'media/${_encodeMarkdownDest(fileName)}';
+  return 'media/${_encodePathSegment(fileName)}';
 }
 
-String _encodeMarkdownDest(String path) => path
+/// 编码单个本地文件名路径段：遵循 RFC 3986 并额外编码括号以防截断 Markdown 链接。
+String _encodePathSegment(String segment) =>
+    Uri.encodeComponent(segment).replaceAll('(', '%28').replaceAll(')', '%29');
+
+/// 远程 URL 与内部协议地址：保留原有查询参数、锚点与百分号编码，仅转义破坏目标边界的字符。
+String _encodeRemoteDestination(String path) => path
     .replaceAll(' ', '%20')
     .replaceAll('(', '%28')
     .replaceAll(')', '%29')
@@ -295,17 +313,57 @@ List<String> formatDiarySourceBlockLines(
       _writeTable(node, indent, lines);
     case kDiaryBlockCode:
       _writeCode(node, indent, lines);
+    case kDiaryBlockCallout:
+      _writeCallout(node, indent, lines);
     case final type:
       lines.add('$indent${_textLine(node, type, number)}');
   }
   return lines;
 }
 
+/// 提示块写出为标准 GitHub / Obsidian Alert：`> [!TYPE]` 独占首行，正文写在第二行
+/// `> 正文`；有显式图标或对齐时通过行尾 `{align=... icon=...}` 保留，不污染首行标签。
+void _writeCallout(
+  Map<String, Object?> node,
+  String indent,
+  List<String> lines,
+) {
+  final data = diaryBlockData(node);
+  final icon = data[kDiaryCalloutIconKey];
+  final tone = data[kDiaryCalloutToneKey];
+  var text = formatDiarySourceInline(diaryBlockDelta(node));
+  // 极端历史数据若含不可放入 `{icon=...}` 的空白或花括号图标，回退 `<callout>` 保真。
+  if (icon is String && icon.isNotEmpty && RegExp(r'[\s{}]').hasMatch(icon)) {
+    final suffix = _suffix(kDiaryBlockCallout, data, includeIcon: false);
+    if (suffix.isEmpty) text = _escapeSourceSuffix(text);
+    final attrs = <String>[
+      ' icon="$icon"',
+      if (tone is String) ' tone="$tone"',
+    ].join();
+    final line = '<callout$attrs>$text</callout>';
+    lines.add('$indent${suffix.isEmpty ? line : '$line $suffix'}');
+    return;
+  }
+
+  final alert = diarySourceAlertTypeForTone(tone);
+  final suffix = _suffix(kDiaryBlockCallout, data, includeIcon: true);
+  if (suffix.isEmpty) text = _escapeSourceSuffix(text);
+  if (text.isEmpty) {
+    lines.add(
+      suffix.isEmpty ? '$indent> [!$alert]' : '$indent> [!$alert] $suffix',
+    );
+    return;
+  }
+  lines.add('$indent> [!$alert]');
+  final body = suffix.isEmpty ? '> $text' : '> $text $suffix';
+  lines.add('$indent$body');
+}
+
 String _textLine(Map<String, Object?> node, Object? type, int number) {
   final data = diaryBlockData(node);
   var text = formatDiarySourceInline(diaryBlockDelta(node));
-  final suffix = _suffix(type, data);
-  if (suffix.isEmpty) text = aiTemplateEscapeSuffix(text);
+  final suffix = _suffix(type, data, includeIcon: false);
+  if (suffix.isEmpty) text = _escapeSourceSuffix(text);
   final line = switch (type) {
     kDiaryBlockHeading =>
       '${'#' * ((data[kDiaryBlockLevelKey] as num?)?.toInt() ?? 1)} $text',
@@ -314,32 +372,11 @@ String _textLine(Map<String, Object?> node, Object? type, int number) {
     kDiaryBlockTodoList =>
       '- [${data[kDiaryBlockCheckedKey] == true ? 'x' : ' '}] $text',
     kDiaryBlockQuote => '> ${_escapeQuoteStart(text)}',
-    kDiaryBlockCallout => _formatCalloutLine(data, text),
     kDiaryBlockToggleList => _formatToggleLine(data, text),
     _ => _escapeParagraphStart(text),
   };
   final trimmed = text.isEmpty ? line.trimRight() : line;
   return suffix.isEmpty ? trimmed : '$trimmed $suffix'.trimLeft();
-}
-
-String _formatCalloutLine(Map<String, Object?> data, String text) {
-  final icon = data[kDiaryCalloutIconKey];
-  final tone = data[kDiaryCalloutToneKey];
-  // 极端历史数据中若存在非 Emoji 的自定义 icon（如单英文字母），回退为 <callout>
-  // 以确保 100% 往返无损；常规 Emoji 或缺省图标一律使用 GitHub / Obsidian Alert 语法。
-  if (icon is String && icon.isNotEmpty && !isDiarySourceCalloutIcon(icon)) {
-    final attrs = <String>[
-      ' icon="$icon"',
-      if (tone is String) ' tone="$tone"',
-    ].join();
-    return '<callout$attrs>$text</callout>';
-  }
-  final alert = diarySourceAlertTypeForTone(tone);
-  if (icon is String && icon.isNotEmpty) {
-    return text.isEmpty ? '> [!$alert] $icon' : '> [!$alert] $icon $text';
-  }
-  final safeText = splitDiarySourceLeadingIcon(text) != null ? '\\$text' : text;
-  return safeText.isEmpty ? '> [!$alert]' : '> [!$alert] $safeText';
 }
 
 String _formatToggleLine(Map<String, Object?> data, String text) {
@@ -363,7 +400,18 @@ String _escapeParagraphStart(String text) {
   return aiTemplateEscapeParagraphStart(text);
 }
 
-String _suffix(Object? type, Map<String, Object?> data) {
+String _escapeSourceSuffix(String text) {
+  final match = diarySourceBlockSuffixPattern.firstMatch(text);
+  if (match == null) return text;
+  final brace = text.indexOf('{', match.start);
+  return '${text.substring(0, brace)}\\${text.substring(brace)}';
+}
+
+String _suffix(
+  Object? type,
+  Map<String, Object?> data, {
+  required bool includeIcon,
+}) {
   final parts = <String>[
     if (data[kDiaryBlockAlignKey] case final String align) 'align=$align',
     if (type == kDiaryBlockParagraph)
@@ -372,6 +420,10 @@ String _suffix(Object? type, Map<String, Object?> data) {
     if (sanitizeDiaryListStyleId(type, data[kDiaryListStyleKey])
         case final String style)
       'list=$style',
+    if (includeIcon && type == kDiaryBlockCallout)
+      if (data[kDiaryCalloutIconKey] case final String icon
+          when icon.isNotEmpty)
+        'icon=$icon',
   ];
   return parts.isEmpty ? '' : '{${parts.join(' ')}}';
 }
@@ -419,7 +471,7 @@ String _cellParagraph(Map<String, Object?> block) {
   if (_delimiterCell.hasMatch(text)) text = '\\$text';
   final align = diaryBlockData(block)[kDiaryBlockAlignKey];
   if (align is String) return '$text {align=$align}'.trimLeft();
-  return aiTemplateEscapeSuffix(text);
+  return _escapeSourceSuffix(text);
 }
 
 // ---- 行内写出 ----
@@ -513,12 +565,83 @@ String? _cssSize(Object? raw) => switch (raw) {
 
 const String _escapedChars = r'\*`[]<~';
 
+/// 用于在检测串中代表“格式边界/行内代码”（既非空白、非 ASCII 字母数字，也非 `=` / `_`）。
+const String _boundarySentinel = '\u0001';
+
+/// 把行内 Delta 按实际可写出的可见属性归约并合并相邻同类片段，避免像
+/// `{code: true}` 与 `{code: true, bold: false}` 这类仅差不可见属性的相邻代码片段
+/// 写出粘连的反引号定界符。
+List<({String text, Map<String, Object?> attributes})> _mergeExpressibleRuns(
+  List<Map<String, Object?>> delta,
+) {
+  final runs = <({String text, Map<String, Object?> attributes})>[];
+  for (final op in delta) {
+    final text = op['insert'];
+    if (text is! String || text.isEmpty) continue;
+    final raw = op['attributes'];
+    final attrs = raw is Map
+        ? _normalizeExpressibleAttributes(raw)
+        : const <String, Object?>{};
+    if (runs.isNotEmpty &&
+        aiTemplateSameAttributes(runs.last.attributes, attrs)) {
+      final last = runs.removeLast();
+      runs.add((text: last.text + text, attributes: last.attributes));
+    } else {
+      runs.add((text: text, attributes: attrs));
+    }
+  }
+  return runs;
+}
+
+Map<String, Object?> _normalizeExpressibleAttributes(
+  Map<Object?, Object?> raw,
+) {
+  final normalized = <String, Object?>{};
+  if (raw[kDiaryInlineBold] == true) normalized[kDiaryInlineBold] = true;
+  if (raw[kDiaryInlineItalic] == true) normalized[kDiaryInlineItalic] = true;
+  if (raw[kDiaryInlineUnderline] == true) {
+    normalized[kDiaryInlineUnderline] = true;
+  }
+  if (raw[kDiaryInlineStrikethrough] == true) {
+    normalized[kDiaryInlineStrikethrough] = true;
+  }
+  if (raw[kDiaryInlineCode] == true) normalized[kDiaryInlineCode] = true;
+  if (raw[kDiaryInlineHref] case final String href when href.isNotEmpty) {
+    normalized[kDiaryInlineHref] = href;
+  }
+  final script = raw[kDiaryInlineScript];
+  if (script == kDiaryScriptSuper || script == kDiaryScriptSub) {
+    normalized[kDiaryInlineScript] = script;
+  }
+  if (parseDiaryColorValue(
+        raw[kDiaryInlineTextColor] is String
+            ? raw[kDiaryInlineTextColor] as String
+            : null,
+      )
+      case final color?) {
+    normalized[kDiaryInlineTextColor] = encodeDiaryColor(color);
+  }
+  if (parseDiaryColorValue(
+        raw[kDiaryInlineBackgroundColor] is String
+            ? raw[kDiaryInlineBackgroundColor] as String
+            : null,
+      )
+      case final color?) {
+    normalized[kDiaryInlineBackgroundColor] = encodeDiaryColor(color);
+  }
+  if (_cssSize(raw[kDiaryInlineSize]) != null) {
+    normalized[kDiaryInlineSize] = raw[kDiaryInlineSize];
+  }
+  return normalized;
+}
+
 /// 把行内 Delta 写出为源码模式的标准 Markdown 文字。
 ///
+/// - 先按实际写出的可见属性合并相邻片段，避免相邻行内代码定界符粘连；
 /// - 行内代码优先使用 CommonMark 多反引号定界符（消除 `<code>` 标签），仅在
 ///   表格单元格内且代码本身含字面 `\|` 这一极罕见边界时回退 `<code>`；
-/// - 普通文字仅对可能被误判为 `==高亮==` 或词边界 `_斜体_` / `__粗体__` 的字符
-///   做最小化转义，保证 `snake_case`、`____`、`a = b`、`a == b` 均不产生多余反斜杠。
+/// - 检测 `==高亮==` 与词边界 `_斜体_`/`__粗体__` 时以格式边界哨兵分隔不同片段
+///   （尤其是行内代码），避免跨行内代码的字面 `==` 或 `_` 被错误拼接漏转义。
 String formatDiarySourceInline(
   List<Map<String, Object?>> delta, {
   bool cell = false,
@@ -561,18 +684,25 @@ String formatDiarySourceInline(
     }
   }
 
-  final runs = aiTemplateMergeRuns(delta);
-  final plainBuffer = StringBuffer();
-  for (final run in runs) {
-    if (run.attributes[kDiaryInlineCode] != true) {
-      plainBuffer.write(run.text);
+  final runs = _mergeExpressibleRuns(delta);
+  // 构建带边界哨兵的检测串：每个格式切换/行内代码处都会产生非空白非字母标记，
+  // 绝不能把跨代码的两侧普通文字直接拼成一个词或一串等号。
+  final probeBuffer = StringBuffer();
+  for (var idx = 0; idx < runs.length; idx++) {
+    if (idx > 0) probeBuffer.write(_boundarySentinel);
+    final run = runs[idx];
+    if (run.attributes[kDiaryInlineCode] == true) {
+      probeBuffer.write(_boundarySentinel);
+    } else {
+      probeBuffer.write(run.text);
     }
   }
-  final plainAll = plainBuffer.toString();
-  final escapeHighlights = _countPotentialHighlights(plainAll) >= 2;
-  final escapeUnderscores = _countPotentialUnderscores(plainAll) >= 2;
+  final probeAll = probeBuffer.toString();
+  final escapeHighlights = _countPotentialHighlights(probeAll) >= 2;
+  final escapeUnderscores = _countPotentialUnderscores(probeAll) >= 2;
 
-  for (final run in runs) {
+  for (var idx = 0; idx < runs.length; idx++) {
+    final run = runs[idx];
     final attributes = run.attributes;
     switchTo(attributes);
     if (attributes[kDiaryInlineCode] == true) {
@@ -584,6 +714,8 @@ String formatDiarySourceInline(
       cell: cell,
       escapeHighlights: escapeHighlights,
       escapeUnderscores: escapeUnderscores,
+      hasPrecedingSibling: idx > 0,
+      hasFollowingSibling: idx + 1 < runs.length,
     );
     if (out.isEmpty && text.isNotEmpty && _isSpace(text[0])) text = '\\$text';
     out.write(text);
@@ -683,13 +815,15 @@ int _countPotentialUnderscores(String text) {
   return count;
 }
 
-/// 最小化转义普通文字：除了常规 Markdown 符号外，仅在整段存在至少两处可能构成
+/// 最小化转义普通文字：结合片段前后的实际邻居边界，仅在整段存在至少两处可能构成
 /// `==高亮==` 或词边界 `_斜体_`/`__粗体__` 的字符序列时转义，避免污染常规下划线与等号。
 String _escapePlainText(
   String text, {
   required bool cell,
   required bool escapeHighlights,
   required bool escapeUnderscores,
+  required bool hasPrecedingSibling,
+  required bool hasFollowingSibling,
 }) {
   final buffer = StringBuffer();
   var i = 0;
@@ -701,8 +835,11 @@ String _escapePlainText(
         end++;
       }
       final len = end - i;
-      final beforeSpace = i == 0 || _isSpace(text[i - 1]);
-      final afterSpace = end == text.length || _isSpace(text[end]);
+      final beforeSpace =
+          (i == 0 && !hasPrecedingSibling) || (i > 0 && _isSpace(text[i - 1]));
+      final afterSpace =
+          (end == text.length && !hasFollowingSibling) ||
+          (end < text.length && _isSpace(text[end]));
       // 仅长度恰好为 2 且非两侧均空白（即可能构成 ==高亮== 边界）的 `==` 才转义。
       if (escapeHighlights && len == 2 && !(beforeSpace && afterSpace)) {
         buffer.write(r'\==');
@@ -720,8 +857,11 @@ String _escapePlainText(
       final len = end - i;
       final prevAlnum = i > 0 && isAsciiAlnum(text.codeUnitAt(i - 1));
       final nextAlnum = end < text.length && isAsciiAlnum(text.codeUnitAt(end));
-      final prevSpace = i == 0 || _isSpace(text[i - 1]);
-      final nextSpace = end == text.length || _isSpace(text[end]);
+      final prevSpace =
+          (i == 0 && !hasPrecedingSibling) || (i > 0 && _isSpace(text[i - 1]));
+      final nextSpace =
+          (end == text.length && !hasFollowingSibling) ||
+          (end < text.length && _isSpace(text[end]));
       final canOpen = !prevAlnum && !nextSpace;
       final canClose = !prevSpace && !nextAlnum;
       // 连续 4 个及以上（____ 填空线）、词内下划线（foo_bar）与孤立空格下划线均不转义。

@@ -144,6 +144,76 @@ final x = 1;
     },
   );
 
+  testWidgets(
+    'does not treat line-leading multi-backtick inline code as a code fence',
+    (tester) async {
+      const text = '```a``b``` tail\n# Heading After';
+      final controller = DiaryMarkdownSourceController(text: text);
+      addTearDown(controller.dispose);
+
+      late TextSpan built;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          home: Builder(
+            builder: (context) {
+              built = controller.buildTextSpan(
+                context: context,
+                style: Theme.of(context).textTheme.bodyMedium,
+                withComposing: false,
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(built.toPlainText(), text);
+      final spans = built.children!.whereType<TextSpan>().toList();
+      final codeSpan = spans.firstWhere((span) => span.text == '```a``b```');
+      expect(codeSpan.style?.backgroundColor, isNotNull);
+      // 下一行标题必须按标题高亮，不能被误判为代码块内容。
+      final headingSpan = spans.firstWhere(
+        (span) => span.text == 'Heading After',
+      );
+      expect(headingSpan.style?.fontWeight, FontWeight.w700);
+      expect(headingSpan.style?.backgroundColor, isNull);
+    },
+  );
+
+  testWidgets(
+    'skips long runs of = and ~ in linear time without losing 1:1 offsets',
+    (tester) async {
+      final text = '${'=' * 10000}\n${'~' * 9900}';
+      expect(text.length, lessThan(kDiarySourceHighlightMaxLength));
+      final controller = DiaryMarkdownSourceController(text: text);
+      addTearDown(controller.dispose);
+
+      late TextSpan built;
+      final watch = Stopwatch();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.dark),
+          home: Builder(
+            builder: (context) {
+              watch.start();
+              built = controller.buildTextSpan(
+                context: context,
+                style: Theme.of(context).textTheme.bodyMedium,
+                withComposing: false,
+              );
+              watch.stop();
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(built.toPlainText(), text);
+      expect(watch.elapsedMilliseconds, lessThan(100));
+    },
+  );
+
   testWidgets('skips syntax highlighting for very long documents', (
     tester,
   ) async {

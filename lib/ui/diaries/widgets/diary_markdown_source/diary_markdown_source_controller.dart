@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../controllers/diary_markdown_source_format.dart' show isAsciiAlnum;
+import '../../controllers/diary_markdown_source_format.dart'
+    show
+        diarySourceBlockSuffixPattern,
+        diarySourceFenceOpenPattern,
+        isAsciiAlnum;
 
 /// 超过该字数时跳过源码语法着色（与代码块高亮上限一致，避免长文输入掉帧）。
 const int kDiarySourceHighlightMaxLength = 20000;
@@ -143,7 +147,7 @@ class _SourcePalette {
   final Color highlightBg;
 }
 
-final RegExp _fenceOpenPattern = RegExp(r'^([ \t]*)(`{3,}|~{3,})');
+final RegExp _fenceOpenPattern = diarySourceFenceOpenPattern;
 final RegExp _headingPattern = RegExp(r'^([ \t]*)(#{1,6})([ \t]+|$)(.*)$');
 final RegExp _todoPattern = RegExp(
   r'^([ \t]*)([-*+][ \t]+\[[ xX]\])([ \t]+|$)(.*)$',
@@ -158,15 +162,18 @@ final RegExp _quotePattern = RegExp(r'^([ \t]*)(>)([ \t]*)(.*)$');
 final RegExp _dividerPattern = RegExp(r'^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$');
 final RegExp _commentPattern = RegExp(r'^[ \t]*<!--.*-->[ \t]*$');
 final RegExp _tableRowPattern = RegExp(r'^[ \t]*\|.*$');
-final RegExp _blockSuffixPattern = RegExp(
-  r'(?:^|[ \t])\{(?:(?:align|indent|list)=[A-Za-z-]+(?:[ \t]+(?:align|indent|list)=[A-Za-z-]+)*)\}[ \t]*$',
-);
+final RegExp _blockSuffixPattern = diarySourceBlockSuffixPattern;
 
 /// 认可的行内与块级 HTML 标签（含 `<details>` / `<summary>` 与旧 `<callout>` / `<toggle>`）。
 final RegExp _htmlTagPattern = RegExp(
   r'<\/?(?:callout|toggle|details|summary|span|u|sup|sub|b|strong|i|em|s|del|strike|code|mark|font|br)\b[^>\n]*>',
   caseSensitive: false,
 );
+final RegExp _codeOpenTagPattern = RegExp(
+  r'<code\b[^>]*>',
+  caseSensitive: false,
+);
+final RegExp _codeCloseTagPattern = RegExp(r'</code\s*>', caseSensitive: false);
 
 List<TextSpan> _highlightLines(
   String source,
@@ -176,6 +183,7 @@ List<TextSpan> _highlightLines(
   final spans = <TextSpan>[];
   String? activeFenceChar;
   var activeFenceLength = 0;
+  var inMultiLineAlert = false;
 
   var offset = 0;
   final total = source.length;
@@ -185,6 +193,7 @@ List<TextSpan> _highlightLines(
     final line = source.substring(offset, end);
 
     if (activeFenceChar != null) {
+      inMultiLineAlert = false;
       final trimmed = line.trim();
       final isClosing =
           trimmed.length >= activeFenceLength &&
@@ -197,12 +206,19 @@ List<TextSpan> _highlightLines(
         spans.add(TextSpan(text: line, style: palette.code));
       }
     } else if (_fenceOpenPattern.firstMatch(line) case final fenceMatch?) {
+      inMultiLineAlert = false;
       final marker = fenceMatch.group(2)!;
       activeFenceChar = marker[0];
       activeFenceLength = marker.length;
       spans.add(TextSpan(text: line, style: palette.fence));
     } else {
-      _highlightLine(line, palette, embedMarks, spans);
+      inMultiLineAlert = _highlightLine(
+        line,
+        palette,
+        embedMarks,
+        spans,
+        inMultiLineAlert: inMultiLineAlert,
+      );
     }
 
     if (lineEnd < 0) break;
@@ -212,13 +228,14 @@ List<TextSpan> _highlightLines(
   return spans;
 }
 
-void _highlightLine(
+bool _highlightLine(
   String line,
   _SourcePalette palette,
   Set<String> embedMarks,
-  List<TextSpan> out,
-) {
-  if (line.isEmpty) return;
+  List<TextSpan> out, {
+  required bool inMultiLineAlert,
+}) {
+  if (line.isEmpty) return false;
 
   final trimmed = line.trim();
   if (embedMarks.contains(trimmed)) {
@@ -229,19 +246,19 @@ void _highlightLine(
     if (trailStart < line.length) {
       out.add(TextSpan(text: line.substring(trailStart)));
     }
-    return;
+    return false;
   }
 
   if (_dividerPattern.hasMatch(line)) {
     out.add(TextSpan(text: line, style: palette.marker));
-    return;
+    return false;
   }
   if (_commentPattern.hasMatch(line)) {
     out.add(TextSpan(text: line, style: palette.tag));
-    return;
+    return false;
   }
 
-  // 行尾块属性 `{align=... indent=... list=...}` 单独柔和着色。
+  // 行尾块属性 `{align=... indent=... list=... icon=...}` 单独柔和着色。
   var mainPart = line;
   String? suffixPart;
   if (_blockSuffixPattern.firstMatch(line) case final suffix?) {
@@ -252,6 +269,7 @@ void _highlightLine(
     }
   }
 
+  var nextInAlert = false;
   if (_headingPattern.firstMatch(mainPart) case final match?) {
     if (match.group(1)!.isNotEmpty) out.add(TextSpan(text: match.group(1)));
     out.add(TextSpan(text: match.group(2), style: palette.accentMarker));
@@ -283,12 +301,20 @@ void _highlightLine(
     if (match.group(3)!.isNotEmpty) out.add(TextSpan(text: match.group(3)));
     out.add(TextSpan(text: match.group(4), style: palette.accentMarker));
     if (match.group(5)!.isNotEmpty) out.add(TextSpan(text: match.group(5)));
-    _highlightInline(match.group(6)!, palette, palette.base, out);
+    final body = match.group(6)!;
+    _highlightInline(body, palette, palette.base, out);
+    nextInAlert = body.trim().isEmpty;
   } else if (_quotePattern.firstMatch(mainPart) case final match?) {
     if (match.group(1)!.isNotEmpty) out.add(TextSpan(text: match.group(1)));
     out.add(TextSpan(text: match.group(2), style: palette.accentMarker));
     if (match.group(3)!.isNotEmpty) out.add(TextSpan(text: match.group(3)));
-    _highlightInline(match.group(4)!, palette, palette.quote, out);
+    _highlightInline(
+      match.group(4)!,
+      palette,
+      inMultiLineAlert ? palette.base : palette.quote,
+      out,
+    );
+    nextInAlert = inMultiLineAlert;
   } else if (_tableRowPattern.hasMatch(mainPart)) {
     _highlightTableLine(mainPart, palette, out);
   } else {
@@ -298,6 +324,7 @@ void _highlightLine(
   if (suffixPart != null) {
     out.add(TextSpan(text: suffixPart, style: palette.tag));
   }
+  return nextInAlert;
 }
 
 void _highlightTableLine(
@@ -365,8 +392,27 @@ void _highlightInline(
       continue;
     }
 
-    // HTML / 自定义标签（`<span ...>`、`<u>`、`<details>`、`<callout>` 等）
+    // HTML / 自定义标签（`<span ...>`、`<u>`、`<details>`、`<code>` 等）
     if (ch == '<') {
+      final codeOpen = _codeOpenTagPattern.matchAsPrefix(text, i);
+      if (codeOpen != null && !codeOpen.group(0)!.endsWith('/>')) {
+        final codeClose = _findCodeCloseTag(text, codeOpen.end);
+        if (codeClose != null) {
+          flushPlain(i);
+          out
+            ..add(TextSpan(text: codeOpen.group(0), style: palette.tag))
+            ..add(
+              TextSpan(
+                text: text.substring(codeOpen.end, codeClose.start),
+                style: palette.code,
+              ),
+            )
+            ..add(TextSpan(text: codeClose.group(0), style: palette.tag));
+          i = codeClose.end;
+          plainStart = i;
+          continue;
+        }
+      }
       final tagMatch = _htmlTagPattern.matchAsPrefix(text, i);
       if (tagMatch != null) {
         flushPlain(i);
@@ -423,50 +469,56 @@ void _highlightInline(
       continue;
     }
 
-    // `==高亮==`（仅 2 个 `=` 且内侧非空白）
-    if (ch == '=' && _runLength(text, i, '=') == 2) {
-      final afterOpen = i + 2;
-      if (afterOpen < text.length && !_isSpace(text[afterOpen])) {
-        final close = _findHighlightClose(text, afterOpen);
-        if (close > afterOpen) {
+    // `==高亮==`（仅 2 个 `=` 且内侧非空白；非 2 长度时一次性跳过整段避免 O(N^2)）
+    if (ch == '=') {
+      final run = _runLength(text, i, '=');
+      if (run == 2) {
+        final afterOpen = i + 2;
+        if (afterOpen < text.length && !_isSpace(text[afterOpen])) {
+          final close = _findHighlightClose(text, afterOpen);
+          if (close > afterOpen) {
+            flushPlain(i);
+            out
+              ..add(TextSpan(text: '==', style: palette.marker))
+              ..add(
+                TextSpan(
+                  text: text.substring(afterOpen, close),
+                  style: base.copyWith(backgroundColor: palette.highlightBg),
+                ),
+              )
+              ..add(TextSpan(text: '==', style: palette.marker));
+            i = close + 2;
+            plainStart = i;
+            continue;
+          }
+        }
+      }
+      i += run;
+      continue;
+    }
+
+    // `~~删除线~~`（一次性跳过非 2 长度的连续波浪线，避免 O(N^2)）
+    if (ch == '~') {
+      final run = _runLength(text, i, '~');
+      if (run == 2) {
+        final close = _findExactRun(text, i + 2, '~', 2);
+        if (close > i + 2) {
           flushPlain(i);
           out
-            ..add(TextSpan(text: '==', style: palette.marker))
+            ..add(TextSpan(text: '~~', style: palette.marker))
             ..add(
               TextSpan(
-                text: text.substring(afterOpen, close),
-                style: base.copyWith(backgroundColor: palette.highlightBg),
+                text: text.substring(i + 2, close),
+                style: base.copyWith(decoration: TextDecoration.lineThrough),
               ),
             )
-            ..add(TextSpan(text: '==', style: palette.marker));
+            ..add(TextSpan(text: '~~', style: palette.marker));
           i = close + 2;
           plainStart = i;
           continue;
         }
       }
-      i += 2;
-      continue;
-    }
-
-    // `~~删除线~~`
-    if (ch == '~' && _runLength(text, i, '~') == 2) {
-      final close = _findExactRun(text, i + 2, '~', 2);
-      if (close > i + 2) {
-        flushPlain(i);
-        out
-          ..add(TextSpan(text: '~~', style: palette.marker))
-          ..add(
-            TextSpan(
-              text: text.substring(i + 2, close),
-              style: base.copyWith(decoration: TextDecoration.lineThrough),
-            ),
-          )
-          ..add(TextSpan(text: '~~', style: palette.marker));
-        i = close + 2;
-        plainStart = i;
-        continue;
-      }
-      i += 2;
+      i += run;
       continue;
     }
 
@@ -628,6 +680,22 @@ int _findUnderscoreClose(String text, int from, int length) {
     i++;
   }
   return -1;
+}
+
+Match? _findCodeCloseTag(String text, int from) {
+  var i = from;
+  while (i < text.length) {
+    if (text[i] == r'\' && i + 1 < text.length) {
+      i += 2;
+      continue;
+    }
+    if (text[i] == '<') {
+      final match = _codeCloseTagPattern.matchAsPrefix(text, i);
+      if (match != null) return match;
+    }
+    i++;
+  }
+  return null;
 }
 
 int _findClosingBracket(String text, int from) {

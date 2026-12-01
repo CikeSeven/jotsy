@@ -7,12 +7,14 @@
 // 面向标准与扩展 Markdown 的兼容能力：
 // 1. CommonMark 多反引号代码 span（按规范剥离首尾对称空格），表格单元格内
 //    同时把 `\|` 还原为 `|`；
-// 2. `==高亮==`（转换为黄色背景高亮，避免误伤 `a == b && c == d` 与 `===`）；
-// 3. `__粗体__` / `_斜体_` / `___粗斜体___`（保护 `snake_case` 词内下划线与
+// 2. 旧 `<code>...</code>` 标签内部作为代码字面量只还原反斜杠转义，不再解析
+//    高亮、下划线或其他行内格式；
+// 3. `==高亮==`（转换为黄色背景高亮，避免误伤 `a == b && c == d` 与 `===`）；
+// 4. `__粗体__` / `_斜体_` / `___粗斜体___`（保护 `snake_case` 词内下划线与
 //    `____` 填空线，同时兼容中文与标点边界）；
-// 4. 段落与表格单元格内的 `![alt](...)` 按原文保留，不再被静默吞掉；
-// 5. 完整向后兼容行内 HTML 标签（`<span>`、`<u>`、`<sup>`、`<sub>`、`<code>`、
-//    `<mark>`、`<font>` 等）。
+// 5. 段落与表格单元格内的 `![alt](...)` 整体作为原文字面量保留，不解析其内部格式；
+// 6. 完整向后兼容行内 HTML 标签（`<span>`、`<u>`、`<sup>`、`<sub>`、`<mark>`、
+//    `<font>` 等）。
 
 import 'dart:ui' show Color;
 
@@ -76,9 +78,8 @@ class _Code extends _Token {
 }
 
 class _LinkOpen extends _Token {
-  _LinkOpen(super.source, {required this.image});
+  _LinkOpen(super.source);
 
-  final bool image;
   _LinkClose? partner;
 }
 
@@ -87,7 +88,6 @@ class _LinkClose extends _Token {
 
   final String href;
   bool paired = false;
-  bool image = false;
 }
 
 class _Tag extends _Token {
@@ -105,6 +105,7 @@ const Set<String> _knownTags = <String>{
 final RegExp _tagPattern = RegExp(
   r'''<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[a-zA-Z-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*)\s*/?>''',
 );
+final RegExp _codeCloseTag = RegExp(r'</code\s*>', caseSensitive: false);
 
 bool _isSpaceChar(String ch) => ch == ' ' || ch == '\t';
 
@@ -154,8 +155,22 @@ List<_Token> _tokenize(String line, {required bool cell}) {
       final match = _tagPattern.matchAsPrefix(line, i);
       final name = match?.group(2)?.toLowerCase();
       if (match != null && name != null && _knownTags.contains(name)) {
+        final closing = match.group(1) == '/';
+        final selfClosing = match.group(0)!.endsWith('/>');
+        if (name == 'code' && !closing && !selfClosing) {
+          final close = _findCodeTagClose(line, match.end);
+          if (close != null) {
+            flush();
+            final raw = line.substring(match.end, close.start);
+            tokens.add(
+              _Code(line.substring(i, close.end), _unescapeCodeTagContent(raw)),
+            );
+            i = close.end;
+            continue;
+          }
+        }
         flush();
-        tokens.add(_Tag(match.group(0)!, name, closing: match.group(1) == '/'));
+        tokens.add(_Tag(match.group(0)!, name, closing: closing));
         i = match.end;
         continue;
       }
@@ -217,14 +232,20 @@ List<_Token> _tokenize(String line, {required bool cell}) {
       continue;
     }
     if (char == '!' && i + 1 < line.length && line[i + 1] == '[') {
-      flush();
-      tokens.add(_LinkOpen('![', image: true));
+      // 段落与表格单元格内的非独占图片标记整体保留为字面原文，不解析其 alt 内部格式。
+      final imageEnd = _scanInlineImageEnd(line, i);
+      if (imageEnd > i) {
+        text.write(line.substring(i, imageEnd));
+        i = imageEnd;
+        continue;
+      }
+      text.write('![');
       i += 2;
       continue;
     }
     if (char == '[') {
       flush();
-      tokens.add(_LinkOpen('[', image: false));
+      tokens.add(_LinkOpen('['));
       i++;
       continue;
     }
@@ -247,6 +268,78 @@ List<_Token> _tokenize(String line, {required bool cell}) {
   }
   flush();
   return tokens;
+}
+
+/// 扫描从 [start]（指向 `![`）起完整的行内图片语法 `![alt](dest)` 的结束偏移（不含）；
+/// 构不成完整图片语法时返回 -1。
+int _scanInlineImageEnd(String line, int start) {
+  var bracketDepth = 1;
+  var i = start + 2;
+  while (i < line.length) {
+    final ch = line[i];
+    if (ch == r'\' && i + 1 < line.length) {
+      i += 2;
+      continue;
+    }
+    if (ch == '`') {
+      final run = _runLength(line, i, '`');
+      final close = _findRun(line, i + run, '`', run);
+      i = close >= 0 ? close + run : i + run;
+      continue;
+    }
+    if (ch == '[') {
+      bracketDepth++;
+    } else if (ch == ']') {
+      bracketDepth--;
+      if (bracketDepth == 0) {
+        if (i + 1 < line.length && line[i + 1] == '(') {
+          final closeParen = _linkEnd(line, i + 2);
+          if (closeParen >= 0) return closeParen + 1;
+        }
+        return -1;
+      }
+    }
+    i++;
+  }
+  return -1;
+}
+
+/// 查找 `<code>` 之后首个未转义的 `</code>` 闭合标签。
+Match? _findCodeTagClose(String line, int from) {
+  var i = from;
+  while (i < line.length) {
+    if (line[i] == r'\' && i + 1 < line.length) {
+      i += 2;
+      continue;
+    }
+    if (line[i] == '<') {
+      final match = _codeCloseTag.matchAsPrefix(line, i);
+      if (match != null) return match;
+    }
+    i++;
+  }
+  return null;
+}
+
+/// 还原旧 `<code>...</code>` 标签内部的反斜杠转义（与 `_escapeBasic` 严格对称）。
+String _unescapeCodeTagContent(String raw) {
+  if (!raw.contains(r'\')) return raw;
+  final out = StringBuffer();
+  var i = 0;
+  while (i < raw.length) {
+    if (raw[i] == r'\' && i + 1 < raw.length) {
+      final unit = raw.codeUnitAt(i + 1);
+      final width = unit >= 0xD800 && unit <= 0xDBFF && i + 2 < raw.length
+          ? 2
+          : 1;
+      out.write(raw.substring(i + 1, i + 1 + width));
+      i += 1 + width;
+      continue;
+    }
+    out.write(raw[i]);
+    i++;
+  }
+  return out.toString();
 }
 
 String _stripCommonMarkCodePadding(String raw) {
@@ -421,14 +514,13 @@ List<Map<String, Object?>> parseDiarySourceInlineDelta(
         }
       case final _LinkOpen open:
         final partner = open.partner;
-        if (partner == null || open.image) {
-          // 段落与表格单元格内的 `![...](...)` 按原文保留，不吞掉。
+        if (partner == null) {
           add(open.source);
         } else {
           links.add(partner.href);
         }
       case final _LinkClose close:
-        if (!close.paired || close.image) {
+        if (!close.paired) {
           add(close.source);
         } else if (links.isNotEmpty) {
           links.removeLast();
@@ -527,9 +619,7 @@ void _pairLinks(List<_Token> tokens) {
     } else if (token is _LinkClose && stack.isNotEmpty) {
       final open = stack.removeLast();
       open.partner = token;
-      token
-        ..paired = true
-        ..image = open.image;
+      token.paired = true;
     }
   }
 }

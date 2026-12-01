@@ -102,13 +102,20 @@ void main() {
       final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
       expect(
         session.initialText,
-        '> [!CALLOUT] Neutral default\n'
-        '> [!NOTE] Blue note\n'
-        '> [!TIP] ✅ Green tip\n'
-        '> [!IMPORTANT] Purple important\n'
-        '> [!WARNING] ⚠️ Yellow warning\n'
-        '> [!CAUTION] Red caution {align=center}\n'
-        '> [!CALLOUT] \\🎉 Party time',
+        '> [!CALLOUT]\n'
+        '> Neutral default\n'
+        '> [!NOTE]\n'
+        '> Blue note\n'
+        '> [!TIP]\n'
+        '> Green tip {icon=✅}\n'
+        '> [!IMPORTANT]\n'
+        '> Purple important\n'
+        '> [!WARNING]\n'
+        '> Yellow warning {icon=⚠️}\n'
+        '> [!CAUTION]\n'
+        '> Red caution {align=center}\n'
+        '> [!CALLOUT]\n'
+        '> 🎉 Party time',
       );
 
       // 从空文档直接解析该规范源码，全部类型、底色、图标与对齐完全一致。
@@ -145,38 +152,42 @@ void main() {
       expect(diaryBlockData(nodes[6])[kDiaryCalloutIconKey], isNull);
       expect(diaryBlockText(nodes[6]), '🎉 Party time');
 
-      // 校验光标偏移映射跳过 `> [!WARNING] ⚠️ ` 落到正文首字。
+      // 校验光标偏移映射跳过 `> [!WARNING]\n> ` 落到正文首字。
       final offset = session.sourceOffsetForPosition(const <int>[4], 0);
       expect(offset, isNotNull);
       expect(session.initialText.substring(offset!), startsWith('Yellow'));
     });
 
     test(
-      'parses multi-line GitHub alerts, Obsidian aliases, export icons and legacy callout tags',
+      'parses multi-line GitHub alerts with leading emoji, single-line alerts, Obsidian aliases, export icons and legacy callout tags',
       () {
         final session = DiaryMarkdownSourceSession.fromDocument(
           diaryBlocksFromPlainText(''),
           l10nZh,
         );
         const input = '''> [!NOTE]
-> 第一行说明
+> 💡 Remember this
 > [!DANGER]+
 > 危险操作
 > 仍属同一提示
+> [!TIP] ✅ 旧单行提示
+
 > 💡 导出风格的提示
 <callout icon="📌" tone="purple">旧版标签提示</callout>''';
 
         final result = session.apply(input);
         expect(result.changed, isTrue);
         final nodes = diaryBlockChildren(diaryBlocksRoot(result.document)!);
-        expect(nodes, hasLength(5));
+        expect(nodes, hasLength(7));
 
+        // 多行 Alert 续行开头的 Emoji 保留为正文，不切块也不抽为块图标。
         expect(nodes[0][kDiaryBlockTypeKey], kDiaryBlockCallout);
         expect(
           diaryBlockData(nodes[0])[kDiaryCalloutToneKey],
           kDiaryCalloutToneBlue,
         );
-        expect(diaryBlockText(nodes[0]), '第一行说明');
+        expect(diaryBlockData(nodes[0])[kDiaryCalloutIconKey], isNull);
+        expect(diaryBlockText(nodes[0]), '💡 Remember this');
 
         expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockCallout);
         expect(
@@ -193,21 +204,31 @@ void main() {
         expect(diaryBlockText(nodes[2]), '仍属同一提示');
 
         expect(nodes[3][kDiaryBlockTypeKey], kDiaryBlockCallout);
-        expect(diaryBlockData(nodes[3])[kDiaryCalloutIconKey], '💡');
-        expect(diaryBlockText(nodes[3]), '导出风格的提示');
-
-        expect(nodes[4][kDiaryBlockTypeKey], kDiaryBlockCallout);
-        expect(diaryBlockData(nodes[4])[kDiaryCalloutIconKey], '📌');
         expect(
-          diaryBlockData(nodes[4])[kDiaryCalloutToneKey],
+          diaryBlockData(nodes[3])[kDiaryCalloutToneKey],
+          kDiaryCalloutToneGreen,
+        );
+        expect(diaryBlockData(nodes[3])[kDiaryCalloutIconKey], '✅');
+        expect(diaryBlockText(nodes[3]), '旧单行提示');
+
+        // 中间空行后的独立导出风格引用提示块仍正常识别。
+        expect(nodes[4][kDiaryBlockTypeKey], kDiaryBlockParagraph);
+        expect(nodes[5][kDiaryBlockTypeKey], kDiaryBlockCallout);
+        expect(diaryBlockData(nodes[5])[kDiaryCalloutIconKey], '💡');
+        expect(diaryBlockText(nodes[5]), '导出风格的提示');
+
+        expect(nodes[6][kDiaryBlockTypeKey], kDiaryBlockCallout);
+        expect(diaryBlockData(nodes[6])[kDiaryCalloutIconKey], '📌');
+        expect(
+          diaryBlockData(nodes[6])[kDiaryCalloutToneKey],
           kDiaryCalloutTonePurple,
         );
-        expect(diaryBlockText(nodes[4]), '旧版标签提示');
+        expect(diaryBlockText(nodes[6]), '旧版标签提示');
       },
     );
 
     test(
-      'preserves normal quote starting with emoji and empty callout before quote',
+      'protects original callout-to-quote boundaries without blocking newly pasted alerts elsewhere',
       () {
         final doc = docOf(<Map<String, Object?>>[
           <String, Object?>{
@@ -233,24 +254,55 @@ void main() {
               ],
             },
           },
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockCallout,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryCalloutToneKey: kDiaryCalloutToneGreen,
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                <String, Object?>{'insert': 'Non-empty tip'},
+              ],
+            },
+          },
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockQuote,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                <String, Object?>{'insert': 'Quote after tip'},
+              ],
+            },
+          },
           paragraph('Tail'),
         ]);
 
         final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
         expect(session.initialText, startsWith(r'> \💡 Just a quote'));
 
-        // 修改最后一段时，前面的普通引用与空提示块 + 引用都保持原样不合并。
+        // 在文档末尾新粘贴同类型的 > [!NOTE] 多行 Alert：
+        // 原本相邻的空提示块 + 引用 与 非空提示块 + 引用均保持分离，
+        // 而新粘贴的 > [!NOTE] 正常吸收续行成为蓝色提示块。
         final edited = session.apply(
-          session.initialText.replaceFirst('Tail', 'Tail updated'),
+          '${session.initialText.replaceFirst('Tail', 'Tail updated')}\n'
+          '> [!NOTE]\n'
+          '> Pasted alert body',
         );
         final nodes = diaryBlockChildren(diaryBlocksRoot(edited.document)!);
-        expect(nodes, hasLength(4));
+        expect(nodes, hasLength(7));
         expect(nodes[0][kDiaryBlockTypeKey], kDiaryBlockQuote);
         expect(diaryBlockText(nodes[0]), '💡 Just a quote');
         expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockCallout);
         expect(diaryBlockText(nodes[1]), isEmpty);
         expect(nodes[2][kDiaryBlockTypeKey], kDiaryBlockQuote);
         expect(diaryBlockText(nodes[2]), 'Following quote');
+        expect(nodes[3][kDiaryBlockTypeKey], kDiaryBlockCallout);
+        expect(diaryBlockText(nodes[3]), 'Non-empty tip');
+        expect(nodes[4][kDiaryBlockTypeKey], kDiaryBlockQuote);
+        expect(diaryBlockText(nodes[4]), 'Quote after tip');
+        expect(nodes[6][kDiaryBlockTypeKey], kDiaryBlockCallout);
+        expect(
+          diaryBlockData(nodes[6])[kDiaryCalloutToneKey],
+          kDiaryCalloutToneBlue,
+        );
+        expect(diaryBlockText(nodes[6]), 'Pasted alert body');
       },
     );
   });
@@ -398,6 +450,43 @@ void main() {
         expect(diaryBlockText(nodes[1]), 'Still typing');
       },
     );
+
+    test(
+      'preserves inline body text on the </details> closing line and parses single-line nested <details>',
+      () {
+        final session = DiaryMarkdownSourceSession.fromDocument(
+          diaryBlocksFromPlainText(''),
+          l10nZh,
+        );
+        const input = '''<details>
+<summary>多行收尾</summary>
+第一句
+最后一句</details>
+<details open><summary>外层</summary><details><summary>内层</summary>单行嵌套正文</details></details>''';
+
+        final result = session.apply(input);
+        final nodes = diaryBlockChildren(diaryBlocksRoot(result.document)!);
+        expect(nodes, hasLength(2));
+
+        // 1. 多行闭合标签前的同行“最后一句”不得丢失。
+        expect(nodes[0][kDiaryBlockTypeKey], kDiaryBlockToggleList);
+        expect(diaryBlockText(nodes[0]), '多行收尾');
+        final firstChildren = diaryBlockChildren(nodes[0]);
+        expect(firstChildren, hasLength(2));
+        expect(diaryBlockText(firstChildren[0]), '第一句');
+        expect(diaryBlockText(firstChildren[1]), '最后一句');
+
+        // 2. 单行两层嵌套应生成外层与内层两个折叠块。
+        expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockToggleList);
+        expect(diaryBlockData(nodes[1])[kDiaryToggleCollapsedKey], isNull);
+        expect(diaryBlockText(nodes[1]), '外层');
+        final nested = diaryBlockChildren(nodes[1]).single;
+        expect(nested[kDiaryBlockTypeKey], kDiaryBlockToggleList);
+        expect(diaryBlockData(nested)[kDiaryToggleCollapsedKey], isTrue);
+        expect(diaryBlockText(nested), '内层');
+        expect(diaryBlockText(diaryBlockChildren(nested).single), '单行嵌套正文');
+      },
+    );
   });
 
   group('Media & embeds standard Markdown format', () {
@@ -501,6 +590,40 @@ void main() {
         expect(nodes, hasLength(2));
         expect(nodes[1][kDiaryBlockTypeKey], kDiaryBlockImage);
         expect(diaryBlockData(nodes[1])['width'], 300);
+      },
+    );
+
+    test(
+      'encodes local media filenames as URL path segments without double-encoding remote URLs',
+      () {
+        final doc = docOf(<Map<String, Object?>>[
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockAttachment,
+            kDiaryBlockDataKey: <String, Object?>{
+              'path': '/data/files/Checklist #1 (100% done?).pdf',
+              'name': 'Checklist #1 (100% done?).pdf',
+              'sizeBytes': 512,
+            },
+          },
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockImage,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryBlockUrlKey:
+                  'https://example.com/a%20b.png?w=800&q=80#hero',
+            },
+          },
+        ]);
+        final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+        final lines = session.initialText.split('\n');
+        expect(
+          lines[0],
+          '[File 1: Checklist #1 (100% done?).pdf]'
+          '(media/Checklist%20%231%20%28100%25%20done%3F%29.pdf)',
+        );
+        expect(
+          lines[1],
+          '![Photo 1](https://example.com/a%20b.png?w=800&q=80#hero)',
+        );
       },
     );
 
@@ -784,6 +907,128 @@ void main() {
           diaryBlockDelta(nodes[1]).every((op) => op['attributes'] == null),
           isTrue,
         );
+      },
+    );
+    test(
+      'escapes literal == and _ across inline code spans and merges adjacent code runs differing only in invisible attributes',
+      () {
+        final doc = docOf(<Map<String, Object?>>[
+          // ==`x`== 与 _`y`_
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockParagraph,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                <String, Object?>{'insert': '=='},
+                <String, Object?>{
+                  'insert': 'x',
+                  'attributes': <String, Object?>{kDiaryInlineCode: true},
+                },
+                <String, Object?>{'insert': '== and _'},
+                <String, Object?>{
+                  'insert': 'y',
+                  'attributes': <String, Object?>{kDiaryInlineCode: true},
+                },
+                <String, Object?>{'insert': '_'},
+              ],
+            },
+          },
+          // 相邻行内代码第二段带不可写出的 bold: false，必须合并为一个代码 span。
+          <String, Object?>{
+            kDiaryBlockTypeKey: kDiaryBlockParagraph,
+            kDiaryBlockDataKey: <String, Object?>{
+              kDiaryBlockDeltaKey: <Map<String, Object?>>[
+                <String, Object?>{
+                  'insert': 'a',
+                  'attributes': <String, Object?>{kDiaryInlineCode: true},
+                },
+                <String, Object?>{
+                  'insert': 'b',
+                  'attributes': <String, Object?>{
+                    kDiaryInlineCode: true,
+                    kDiaryInlineBold: false,
+                  },
+                },
+              ],
+            },
+          },
+        ]);
+
+        final session = DiaryMarkdownSourceSession.fromDocument(doc, l10nEn);
+        final lines = session.initialText.split('\n');
+        expect(lines[0], r'\==`x`\== and \_`y`\_');
+        expect(lines[1], '`ab`');
+
+        // 从空会话重读：字面 == 与 _ 均原样保留，未变高亮或斜体，且无多余反引号。
+        final reparsed = DiaryMarkdownSourceSession.fromDocument(
+          diaryBlocksFromPlainText(''),
+          l10nEn,
+        ).apply(session.initialText);
+        final nodes = diaryBlockChildren(diaryBlocksRoot(reparsed.document)!);
+        expect(diaryBlockText(nodes[0]), '==x== and _y_');
+        final line0Delta = diaryBlockDelta(nodes[0]);
+        expect(
+          line0Delta.any(
+            (op) =>
+                (op['attributes'] as Map?)?[kDiaryInlineBackgroundColor] !=
+                    null ||
+                (op['attributes'] as Map?)?[kDiaryInlineItalic] == true,
+          ),
+          isFalse,
+        );
+        expect(diaryBlockText(nodes[1]), 'ab');
+        expect(
+          (diaryBlockDelta(nodes[1]).single['attributes']
+              as Map?)?[kDiaryInlineCode],
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'preserves inline image alt formatting literally and ignores highlight/underscore inside legacy <code> tags',
+      () {
+        final session = DiaryMarkdownSourceSession.fromDocument(
+          diaryBlocksFromPlainText(''),
+          l10nZh,
+        );
+        const input =
+            '前缀 ![__alt__ **bold** ==mark==](img.png) 后缀 __真粗体__\n'
+            '<code>foo ==bar== _x_ __y__</code>\n'
+            '| Col |\n'
+            '| --- |\n'
+            r'| <code>a\\\|b ==bar== _z_</code> |';
+
+        final result = session.apply(input);
+        final nodes = diaryBlockChildren(diaryBlocksRoot(result.document)!);
+
+        // 第 1 行：行内图片整体保留原文字面量，仅图片外的 __真粗体__ 生效。
+        expect(
+          diaryBlockText(nodes[0]),
+          '前缀 ![__alt__ **bold** ==mark==](img.png) 后缀 真粗体',
+        );
+        final line0BoldTexts = <String>[
+          for (final op in diaryBlockDelta(nodes[0]))
+            if ((op['attributes'] as Map?)?[kDiaryInlineBold] == true)
+              op['insert']! as String,
+        ];
+        expect(line0BoldTexts, <String>['真粗体']);
+
+        // 第 2 行：旧 <code> 标签内部不解析 ==高亮== 或下划线格式。
+        final line1Delta = diaryBlockDelta(nodes[1]);
+        expect(line1Delta, hasLength(1));
+        expect(line1Delta.single['insert'], 'foo ==bar== _x_ __y__');
+        expect(line1Delta.single['attributes'], const <String, Object?>{
+          kDiaryInlineCode: true,
+        });
+
+        // 第 3 行：表格内 <code> 仅还原反斜杠转义，不把 ==bar== / _z_ 解析为格式。
+        final grid = DiaryTableGrid.of(nodes[2])!;
+        final cellDelta = diaryBlockDelta(grid.textBlocksAt(1, 0).single);
+        expect(cellDelta, hasLength(1));
+        expect(cellDelta.single['insert'], r'a\|b ==bar== _z_');
+        expect(cellDelta.single['attributes'], const <String, Object?>{
+          kDiaryInlineCode: true,
+        });
       },
     );
   });

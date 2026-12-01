@@ -129,7 +129,7 @@ void main() {
       expect(session.initialText, contains('  Oat milk'));
       expect(
         session.initialText,
-        contains('> [!WARNING] 💡 Remember to stretch'),
+        contains('> [!WARNING]\n> Remember to stretch {icon=💡}'),
       );
       expect(session.initialText, contains('```dart\nvoid main() {}\n```'));
       expect(

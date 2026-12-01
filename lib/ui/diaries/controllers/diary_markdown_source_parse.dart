@@ -1,17 +1,18 @@
 // Markdown 源码编辑器的块级行扫描器（配合 `diary_markdown_source.dart` 使用）。
 //
 // 输入：已规范化为 LF 的源码行列表、已知媒体占位标记集合、已有代码块集合、
-// 已有空提示块行集合与单行特殊读法；
+// 原本相邻的“提示块 + 普通引用”边界计数表与单行特殊读法；
 // 输出：带原始行范围 `[start, end)` 的 [AiMarkdownBlockEntry] 列表。纯函数，无 IO。
 //
 // 核心能力与保护：
 // 1. 未闭合代码围栏遇已知媒体标记提前截断，避免吞掉原文档媒体；
 // 2. 表体超出表头列数保留全部单元格，交 `normalizeDiaryTable` 展开不丢内容；
 // 3. 表格格内 `<br>` 拆分感知反引号代码 span，且反引号内 `\|` 还原为 `|`；
-// 4. 提示块支持 GitHub / Obsidian Alerts（单行与多行）、导出风格 `> 💡 文字`
-//    与旧 `<callout>` 标签；
+// 4. 提示块支持标准多行 GitHub / Obsidian Alerts（续行开头 Emoji 保留在正文）、
+//    旧单行 Alert、导出风格 `> 💡 文字` 与旧 `<callout>` 标签，并按相邻对精准保护
+//    原文档中紧邻普通引用的提示块边界；
 // 5. 折叠块支持 `▾ 标题`（展开）/ `▸ 标题`（收起）、HTML `<details>`/`<summary>`
-//    （单行、多行与嵌套）及旧 `<toggle>` 标签。
+//    （单行嵌套、多行嵌套、保留与 `</details>` 同行的正文）及旧 `<toggle>` 标签。
 
 import 'dart:math' as math;
 
@@ -28,13 +29,14 @@ import 'diary_markdown_source_inline_parse.dart';
 /// [existingCodeBlocks] 为原文档已有代码块写出后的完整文本集合：原有代码块
 /// 若恰好包含形如媒体占位的示例文字，可完整保留；新输入或配对错位的围栏在遇到
 /// [knownMarks] 时提前截断，避免吞掉原文档媒体块。
-/// [existingEmptyCalloutLines] 为原文档已有的无正文提示块整行文本，防止它与
-/// 紧邻的普通引用在编辑别处时被合并成多行 GitHub Alert。
+/// [adjacentCalloutQuotePairs] 记录原文档中原本同缩进紧邻的 `(提示块文本, 引用行文本)`
+/// 出现次数，仅在对应相邻边界阻止多行 Alert 吞掉原有普通引用，绝不全局禁用续行。
 List<AiMarkdownBlockEntry> parseDiarySourceBlockEntries(
   List<String> lines, {
   required Set<String> knownMarks,
   required Set<String> existingCodeBlocks,
-  Set<String> existingEmptyCalloutLines = const <String>{},
+  Map<(String, String), int> adjacentCalloutQuotePairs =
+      const <(String, String), int>{},
   required AiMarkdownLineReader lineReader,
 }) => _scanLines(
   lines,
@@ -44,7 +46,9 @@ List<AiMarkdownBlockEntry> parseDiarySourceBlockEntries(
   minIndentStrip: 0,
   knownMarks: knownMarks,
   existingCodeBlocks: existingCodeBlocks,
-  existingEmptyCalloutLines: existingEmptyCalloutLines,
+  remainingCalloutQuotePairs: Map<(String, String), int>.of(
+    adjacentCalloutQuotePairs,
+  ),
   lineReader: lineReader,
 );
 
@@ -56,7 +60,7 @@ List<AiMarkdownBlockEntry> _scanLines(
   required int minIndentStrip,
   required Set<String> knownMarks,
   required Set<String> existingCodeBlocks,
-  required Set<String> existingEmptyCalloutLines,
+  required Map<(String, String), int> remainingCalloutQuotePairs,
   required AiMarkdownLineReader lineReader,
 }) {
   final entries = <AiMarkdownBlockEntry>[];
@@ -85,7 +89,7 @@ List<AiMarkdownBlockEntry> _scanLines(
       continue;
     }
 
-    // 2. HTML <details> 折叠块（单行 / 多行 / 嵌套）
+    // 2. HTML <details> 折叠块（单行 / 多行 / 嵌套 / 保留与 </details> 同行正文）
     final details = _detailsOpen.firstMatch(content);
     if (details != null) {
       final parsed = _tryParseDetails(
@@ -96,7 +100,7 @@ List<AiMarkdownBlockEntry> _scanLines(
         match: details,
         knownMarks: knownMarks,
         existingCodeBlocks: existingCodeBlocks,
-        existingEmptyCalloutLines: existingEmptyCalloutLines,
+        remainingCalloutQuotePairs: remainingCalloutQuotePairs,
         lineReader: lineReader,
       );
       if (parsed != null) {
@@ -129,7 +133,7 @@ List<AiMarkdownBlockEntry> _scanLines(
       rawDepth: rawDepth,
       depth: depth,
       content: content,
-      existingEmptyCalloutLines: existingEmptyCalloutLines,
+      remainingCalloutQuotePairs: remainingCalloutQuotePairs,
     );
     if (multiAlert != null) {
       entries.addAll(multiAlert.entries);
@@ -188,7 +192,7 @@ final RegExp _closingTag = RegExp(
   r'^</(?:callout|toggle|details|summary)>$',
   caseSensitive: false,
 );
-final RegExp _fenceOpen = RegExp(r'^(`{3,}|~{3,})[ \t]*([^`\s]*)[ \t]*$');
+final RegExp _fenceOpen = diarySourceFenceOpenPattern;
 final RegExp _divider = RegExp(r'^(?:-{3,}|\*{3,}|_{3,})$');
 final RegExp _heading = RegExp(r'^(#{1,6})(?:[ \t]+(.*))?$');
 final RegExp _todo = RegExp(r'^[-*+][ \t]+\[([ xX])\](?:[ \t]+(.*))?$');
@@ -205,7 +209,14 @@ final RegExp _detailsOpen = RegExp(
   r'^<details\b([^>]*)>(.*)$',
   caseSensitive: false,
 );
-final RegExp _detailsClose = RegExp(r'</details\s*>', caseSensitive: false);
+final RegExp _detailsTagToken = RegExp(
+  r'<(/?)details\b[^>]*>',
+  caseSensitive: false,
+);
+final RegExp _detailsOpenAnywhere = RegExp(
+  r'<details\b[^>]*>',
+  caseSensitive: false,
+);
 final RegExp _summaryTag = RegExp(
   r'<summary\b[^>]*>(.*?)</summary\s*>',
   caseSensitive: false,
@@ -247,6 +258,8 @@ Map<String, Object?> parseDiarySourceLineBlock(String content) {
     }
     text = match.group(2) ?? '';
   } else if (_alertLine.firstMatch(line) case final match?) {
+    // 兼容空 Alert（`> [!NOTE]` / `> [!NOTE] {icon=📌}`）及旧单行写法
+    // （`> [!NOTE] 正文` / `> [!TIP] ✅ 正文`）。
     type = kDiaryBlockCallout;
     final rawType = match.group(1)!;
     final tone = diarySourceToneForAlertType(rawType).tone;
@@ -308,7 +321,7 @@ Map<String, Object?> parseDiarySourceLineBlock(String content) {
   String content,
 ) {
   final options = <String, String>{};
-  final suffix = aiTemplateSuffixPattern.firstMatch(content);
+  final suffix = diarySourceBlockSuffixPattern.firstMatch(content);
   if (suffix == null) return (line: content, options: options);
   for (final part in suffix.group(1)!.split(RegExp(r'[ \t]+'))) {
     final equals = part.indexOf('=');
@@ -340,6 +353,11 @@ void _applyBlockOptions(
     }
   }
   if (options['list'] case final style?) data[kDiaryListStyleKey] = style;
+  if (type == kDiaryBlockCallout) {
+    if (options['icon'] case final icon? when icon.isNotEmpty) {
+      data[kDiaryCalloutIconKey] = icon;
+    }
+  }
 }
 
 Map<String, String> _attributes(String raw) => <String, String>{
@@ -357,17 +375,20 @@ Map<String, String> _attributes(String raw) => <String, String>{
   required int rawDepth,
   required int depth,
   required String content,
-  required Set<String> existingEmptyCalloutLines,
+  required Map<(String, String), int> remainingCalloutQuotePairs,
 }) {
   final (:line, :options) = _extractBlockSuffix(content);
   final match = _alertLine.firstMatch(line);
   if (match == null) return null;
   final firstRest = (match.group(3) ?? '').trim();
   if (firstRest.isNotEmpty) return null;
-  if (existingEmptyCalloutLines.contains(lines[start])) return null;
 
-  // 收集紧跟在后面的同缩进普通 `> ...` 续行；遇新的 `> [!TYPE]` 或独立的
-  // 导出风格图标提示块（如 `> 💡 ...`）立即停止。
+  // 收集紧跟在后面的同缩进普通 `> ...` 续行：
+  // - 遇新的 `> [!TYPE]` 停止；
+  // - 若当前已形成的提示块与下一行命中原文档“提示块紧邻普通引用”的精确相邻对，
+  //   消费该边界计数并停止吸收，避免影响文档别处新粘贴的 Alert；
+  // - 已进入显式 Alert 后，续行即使以 Emoji 开头（如 `> 💡 Remember this`）也
+  //   完整保留为该 Alert 的正文，不因 Emoji 提前切块。
   final continuations = <({int lineIndex, String text})>[];
   var next = start + 1;
   while (next < rangeEnd) {
@@ -376,9 +397,14 @@ Map<String, String> _attributes(String raw) => <String, String>{
     if (_alertLine.hasMatch(nextIndent.content)) break;
     final quoteMatch = _quote.firstMatch(nextIndent.content);
     if (quoteMatch == null) break;
-    final quoted = quoteMatch.group(1)!;
-    if (splitDiarySourceLeadingIcon(quoted) != null) break;
-    continuations.add((lineIndex: next, text: quoted));
+    final currentText = lines.sublist(start, next).join('\n');
+    final boundaryKey = (currentText, lines[next]);
+    final boundaryCount = remainingCalloutQuotePairs[boundaryKey] ?? 0;
+    if (boundaryCount > 0) {
+      remainingCalloutQuotePairs[boundaryKey] = boundaryCount - 1;
+      break;
+    }
+    continuations.add((lineIndex: next, text: quoteMatch.group(1)!));
     next++;
   }
   if (continuations.isEmpty) return null;
@@ -416,15 +442,12 @@ Map<String, String> _attributes(String raw) => <String, String>{
     final (line: bodyLine, options: lineOptions) = _extractBlockSuffix(
       item.text,
     );
+    final mergedOptions = <String, String>{...options, ...lineOptions};
     final data = <String, Object?>{
       if (tone != null) kDiaryCalloutToneKey: tone,
       kDiaryBlockDeltaKey: parseDiarySourceInlineDelta(bodyLine),
     };
-    _applyBlockOptions(
-      kDiaryBlockCallout,
-      data,
-      lineOptions.isNotEmpty ? lineOptions : options,
-    );
+    _applyBlockOptions(kDiaryBlockCallout, data, mergedOptions);
     out.add((
       depth: depth,
       node: <String, Object?>{
@@ -441,6 +464,56 @@ Map<String, String> _attributes(String raw) => <String, String>{
 
 // ---- HTML <details> 折叠块 ----
 
+/// 扫描 [text] 中的 `<details>` 与 `</details>` 标签平衡（跳过反引号与转义），
+/// 当嵌套深度首次降至 0 时返回该闭合标签的起止偏移，否则返回行末剩余深度。
+({int nesting, int closeStart, int closeEnd}) _scanDetailsTagBalance(
+  String text, {
+  required int initialNesting,
+}) {
+  var nesting = initialNesting;
+  var i = 0;
+  while (i < text.length) {
+    final ch = text[i];
+    if (ch == r'\' && i + 1 < text.length) {
+      i += 2;
+      continue;
+    }
+    if (ch == '`') {
+      final run = _backtickRun(text, i);
+      final close = _findBacktickRun(text, i + run, run);
+      i = close >= 0 ? close + run : i + run;
+      continue;
+    }
+    if (ch == '<') {
+      final match = _detailsTagToken.matchAsPrefix(text, i);
+      if (match != null) {
+        final isClosing = match.group(1) == '/';
+        if (isClosing) {
+          nesting--;
+          if (nesting == 0) {
+            return (nesting: 0, closeStart: match.start, closeEnd: match.end);
+          }
+        } else {
+          nesting++;
+        }
+        i = match.end;
+        continue;
+      }
+    }
+    i++;
+  }
+  return (nesting: nesting, closeStart: -1, closeEnd: -1);
+}
+
+/// 仅提取属于外层的 `<summary>...</summary>`（必须出现在任何内层 `<details>` 之前）。
+RegExpMatch? _matchOuterSummary(String text) {
+  final summary = _summaryTag.firstMatch(text);
+  if (summary == null) return null;
+  final nestedDetails = _detailsOpenAnywhere.firstMatch(text);
+  if (nestedDetails != null && nestedDetails.start < summary.start) return null;
+  return summary;
+}
+
 ({List<AiMarkdownBlockEntry> entries, int next})? _tryParseDetails(
   List<String> lines,
   int start,
@@ -449,58 +522,108 @@ Map<String, String> _attributes(String raw) => <String, String>{
   required RegExpMatch match,
   required Set<String> knownMarks,
   required Set<String> existingCodeBlocks,
-  required Set<String> existingEmptyCalloutLines,
+  required Map<(String, String), int> remainingCalloutQuotePairs,
   required AiMarkdownLineReader lineReader,
 }) {
   final attrs = _attributes(match.group(1)!);
   final collapsed = !attrs.containsKey('open');
   final tail = match.group(2)!;
 
-  // 情况 1：单行 `<details ...><summary>标题</summary>正文</details>`
-  final inlineClose = _detailsClose.firstMatch(tail);
-  if (inlineClose != null) {
-    final inner = tail.substring(0, inlineClose.start);
-    final summary = _summaryTag.firstMatch(inner);
+  List<AiMarkdownBlockEntry> scanVirtualLine(
+    String virtualLine, {
+    required int baseDepth,
+    required int minIndentStrip,
+    required int sourceLineIndex,
+  }) {
+    final parsed = _scanLines(
+      <String>[virtualLine],
+      rangeStart: 0,
+      rangeEnd: 1,
+      baseDepthOffset: baseDepth,
+      minIndentStrip: minIndentStrip,
+      knownMarks: knownMarks,
+      existingCodeBlocks: existingCodeBlocks,
+      remainingCalloutQuotePairs: remainingCalloutQuotePairs,
+      lineReader: lineReader,
+    );
+    return <AiMarkdownBlockEntry>[
+      for (final entry in parsed)
+        (
+          depth: entry.depth,
+          node: entry.node,
+          start: sourceLineIndex,
+          end: sourceLineIndex + 1,
+        ),
+    ];
+  }
+
+  // 情况 1：单行闭合（支持单行嵌套 `<details><summary>外</summary><details>...</details></details>`）
+  final tailBalance = _scanDetailsTagBalance(tail, initialNesting: 1);
+  if (tailBalance.closeStart >= 0) {
+    final inner = tail.substring(0, tailBalance.closeStart);
+    final afterClose = tail.substring(tailBalance.closeEnd).trim();
+    final summary = _matchOuterSummary(inner);
     final title = summary?.group(1)?.trim() ?? '';
     final body = summary == null
         ? inner.trim()
         : (inner.substring(0, summary.start) + inner.substring(summary.end))
               .trim();
-    final toggleNode = _buildToggleNode(title, collapsed: collapsed);
     final out = <AiMarkdownBlockEntry>[
-      (depth: depth, node: toggleNode, start: start, end: start + 1),
+      (
+        depth: depth,
+        node: _buildToggleNode(title, collapsed: collapsed),
+        start: start,
+        end: start + 1,
+      ),
     ];
     if (body.isNotEmpty) {
-      final special = lineReader(body);
-      for (final child
-          in special ??
-              <Map<String, Object?>>[parseDiarySourceLineBlock(body)]) {
-        out.add((depth: depth + 1, node: child, start: start, end: start + 1));
-      }
+      out.addAll(
+        scanVirtualLine(
+          body,
+          baseDepth: depth + 1,
+          minIndentStrip: 0,
+          sourceLineIndex: start,
+        ),
+      );
+    }
+    if (afterClose.isNotEmpty) {
+      out.addAll(
+        scanVirtualLine(
+          afterClose,
+          baseDepth: depth,
+          minIndentStrip: 0,
+          sourceLineIndex: start,
+        ),
+      );
     }
     return (entries: out, next: start + 1);
   }
 
-  // 情况 2：多行 `<details>...</details>`，查找匹配的闭合标签（跳过代码围栏与嵌套）。
-  final closeIndex = _findDetailsClose(lines, start + 1, rangeEnd);
-  if (closeIndex == null) return null;
+  // 情况 2：多行 `<details>...</details>`，按真实嵌套层级定位外层闭合标签及行内偏移。
+  final close = _findDetailsClose(
+    lines,
+    start + 1,
+    rangeEnd,
+    initialNesting: tailBalance.nesting,
+  );
+  if (close == null) return null;
 
   var title = '';
   var bodyStart = start + 1;
   String? inlineAfterSummary;
-  final tailSummary = _summaryTag.firstMatch(tail);
+  final tailSummary = _matchOuterSummary(tail);
   if (tailSummary != null) {
     title = tailSummary.group(1)!.trim();
     final rest = tail.substring(tailSummary.end).trim();
     if (rest.isNotEmpty) inlineAfterSummary = rest;
   } else {
     var probe = start + 1;
-    while (probe < closeIndex && lines[probe].trim().isEmpty) {
+    while (probe < close.lineIndex && lines[probe].trim().isEmpty) {
       probe++;
     }
-    if (probe < closeIndex) {
+    if (probe < close.lineIndex) {
       final probeTrimmed = lines[probe].trim();
-      final sum = _summaryTag.firstMatch(probeTrimmed);
+      final sum = _matchOuterSummary(probeTrimmed);
       if (sum != null && sum.start == 0) {
         title = sum.group(1)!.trim();
         final rest = probeTrimmed.substring(sum.end).trim();
@@ -510,12 +633,20 @@ Map<String, String> _attributes(String raw) => <String, String>{
     }
   }
 
-  // 跳过紧贴 <summary> 后与 </details> 前的单个空行（GitHub 标准写法常见空行）。
-  var bodyEnd = closeIndex;
+  // 保留与外层 `</details>` 同行的前缀正文（如 `最后一句</details>`）与后缀正文。
+  final closeLine = lines[close.lineIndex];
+  final beforeClose = closeLine.substring(0, close.closeStart);
+  final hasBeforeClose = beforeClose.trim().isNotEmpty;
+  final afterClose = closeLine.substring(close.closeEnd).trim();
+
+  // 跳过紧贴 <summary> 后与（无同行正文时）紧贴 </details> 前的单个空行。
+  var bodyEnd = close.lineIndex;
   if (bodyStart < bodyEnd && lines[bodyStart].trim().isEmpty) {
     bodyStart++;
   }
-  if (bodyEnd > bodyStart && lines[bodyEnd - 1].trim().isEmpty) {
+  if (!hasBeforeClose &&
+      bodyEnd > bodyStart &&
+      lines[bodyEnd - 1].trim().isEmpty) {
     bodyEnd--;
   }
 
@@ -524,6 +655,10 @@ Map<String, String> _attributes(String raw) => <String, String>{
   for (var j = bodyStart; j < bodyEnd; j++) {
     if (lines[j].trim().isEmpty) continue;
     final d = _indentOf(lines[j]).spaces ~/ 2;
+    minChildDepth = minChildDepth == null ? d : math.min(minChildDepth, d);
+  }
+  if (hasBeforeClose) {
+    final d = _indentOf(beforeClose).spaces ~/ 2;
     minChildDepth = minChildDepth == null ? d : math.min(minChildDepth, d);
   }
 
@@ -536,14 +671,14 @@ Map<String, String> _attributes(String raw) => <String, String>{
     ),
   ];
   if (inlineAfterSummary != null) {
-    final special = lineReader(inlineAfterSummary);
-    for (final child
-        in special ??
-            <Map<String, Object?>>[
-              parseDiarySourceLineBlock(inlineAfterSummary),
-            ]) {
-      out.add((depth: depth + 1, node: child, start: start, end: start + 1));
-    }
+    out.addAll(
+      scanVirtualLine(
+        inlineAfterSummary,
+        baseDepth: depth + 1,
+        minIndentStrip: 0,
+        sourceLineIndex: start,
+      ),
+    );
   }
   if (bodyStart < bodyEnd) {
     out.addAll(
@@ -555,12 +690,32 @@ Map<String, String> _attributes(String raw) => <String, String>{
         minIndentStrip: minChildDepth ?? 0,
         knownMarks: knownMarks,
         existingCodeBlocks: existingCodeBlocks,
-        existingEmptyCalloutLines: existingEmptyCalloutLines,
+        remainingCalloutQuotePairs: remainingCalloutQuotePairs,
         lineReader: lineReader,
       ),
     );
   }
-  return (entries: out, next: closeIndex + 1);
+  if (hasBeforeClose) {
+    out.addAll(
+      scanVirtualLine(
+        beforeClose,
+        baseDepth: depth + 1,
+        minIndentStrip: minChildDepth ?? 0,
+        sourceLineIndex: close.lineIndex,
+      ),
+    );
+  }
+  if (afterClose.isNotEmpty) {
+    out.addAll(
+      scanVirtualLine(
+        afterClose,
+        baseDepth: depth,
+        minIndentStrip: 0,
+        sourceLineIndex: close.lineIndex,
+      ),
+    );
+  }
+  return (entries: out, next: close.lineIndex + 1);
 }
 
 Map<String, Object?> _buildToggleNode(String title, {required bool collapsed}) {
@@ -574,8 +729,13 @@ Map<String, Object?> _buildToggleNode(String title, {required bool collapsed}) {
   };
 }
 
-int? _findDetailsClose(List<String> lines, int from, int rangeEnd) {
-  var nesting = 1;
+({int lineIndex, int closeStart, int closeEnd})? _findDetailsClose(
+  List<String> lines,
+  int from,
+  int rangeEnd, {
+  required int initialNesting,
+}) {
+  var nesting = initialNesting;
   String? fenceChar;
   var fenceLen = 0;
   for (var j = from; j < rangeEnd; j++) {
@@ -590,19 +750,20 @@ int? _findDetailsClose(List<String> lines, int from, int rangeEnd) {
     }
     final openFence = _fenceOpen.firstMatch(trimmed);
     if (openFence != null) {
-      final marker = openFence.group(1)!;
+      final marker = openFence.group(2)!;
       fenceChar = marker[0];
       fenceLen = marker.length;
       continue;
     }
-    final opens = _detailsOpen.hasMatch(trimmed);
-    final closes = _detailsClose.hasMatch(trimmed);
-    if (opens && !closes) {
-      nesting++;
-    } else if (closes && !opens) {
-      nesting--;
-      if (nesting == 0) return j;
+    final balance = _scanDetailsTagBalance(lines[j], initialNesting: nesting);
+    if (balance.closeStart >= 0) {
+      return (
+        lineIndex: j,
+        closeStart: balance.closeStart,
+        closeEnd: balance.closeEnd,
+      );
     }
+    nesting = balance.nesting;
   }
   return null;
 }
@@ -621,8 +782,8 @@ int? _findDetailsClose(List<String> lines, int from, int rangeEnd) {
   required Set<String> knownMarks,
   required Set<String> existingCodeBlocks,
 }) {
-  final marker = fence.group(1)!;
-  final info = fence.group(2)!.trim();
+  final marker = fence.group(2)!;
+  final info = fence.group(3)!.trim();
   final close = RegExp(
     '^${RegExp.escape(marker[0])}{${marker.length},}[ \t]*\$',
   );
@@ -822,7 +983,7 @@ List<Map<String, Object?>> _cellParagraphs(String cell) {
       () {
         var text = _trimRightUnescaped(raw.trimLeft());
         String? align;
-        final suffix = aiTemplateSuffixPattern.firstMatch(text);
+        final suffix = diarySourceBlockSuffixPattern.firstMatch(text);
         if (suffix != null) {
           final value = RegExp(r'align=([A-Za-z-]+)').firstMatch(suffix[1]!);
           align = value?.group(1);

@@ -794,11 +794,11 @@ void main() {
   );
 
   test(
-    'exportToZipWithFingerprint computes fingerprint from the exact exported snapshot',
+    'exportLocalFullZipWithFingerprint computes fingerprint from the exact exported snapshot',
     () async {
       await fixture.seedCurrentData();
       final service = newService();
-      final exported = await DataArchiveService.exportToZipWithFingerprint(
+      final exported = await exportLocalFullZipWithFingerprint(
         database: fixture.database,
         settingsService: fixture.settings,
       );

@@ -15,11 +15,8 @@ import 'backup_media_transaction.dart';
 import 'backup_merge.dart';
 import 'backup_payload.dart';
 import 'backup_settings.dart';
-import 'cloud_backup_incremental_format.dart';
-import 'cloud_backup_incremental_packs.dart';
 import 'diary_media_references.dart';
 import 'journal_import_models.dart';
-import 'lan_sync/sync/sync_media_index.dart';
 import 'settings_service.dart';
 import 'app_data_directory.dart';
 import 'app_features_legacy.dart';
@@ -69,16 +66,25 @@ class DataArchiveService {
     String? zipPassword,
   }) => _run(() => _export(database, settingsService, zipPassword));
 
-  /// 导出完整备份 ZIP，并基于**实际写入该 ZIP 的同一次快照**（同一事务载荷与
-  /// 实际暂存的托管媒体文件）计算与 `IncrementalLocalScan` 同一口径的数据指纹，
-  /// 避免“先扫指纹再另起一次导出”导致的竞态失配。
-  static Future<({File zipFile, String fingerprint})>
-  exportToZipWithFingerprint({
+  /// 导出完整备份 ZIP，并在打包前的**同一份暂存快照**（同一事务载荷与已复制进
+  /// 暂存目录的托管媒体）上执行 [inspectStaged]，避免调用方在导出外另起一次读取
+  /// 导致快照与派生元信息（如数据指纹）之间出现竞态失配。
+  static Future<({File zipFile, T inspected})> exportToZipWithSnapshot<T>({
     required AppDatabase database,
     required SettingsService settingsService,
+    required Future<T> Function(
+      Map<String, Object?> payload,
+      Directory stagedDirectory,
+    )
+    inspectStaged,
     String? zipPassword,
   }) => _run(
-    () => _exportWithFingerprint(database, settingsService, zipPassword),
+    () => _exportWithSnapshot(
+      database,
+      settingsService,
+      inspectStaged,
+      zipPassword,
+    ),
   );
 
   static Future<File> _export(
@@ -86,32 +92,20 @@ class DataArchiveService {
     SettingsService settingsService,
     String? password,
   ) async {
-    final temporary = await getTemporaryDirectory();
-    final working = await temporary.createTemp('backup_export_');
-    try {
-      await _stageFullBackup(
-        database: database,
-        settingsService: settingsService,
-        working: working,
-      );
-      final output = p.join(
-        temporary.path,
-        'node_note_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
-      );
-      await BackupArchiveIO.encodeDirectory(
-        working,
-        outputZipPath: output,
-        password: _password(password),
-      );
-      return File(output);
-    } finally {
-      await _cleanWorkingDirectory(working);
-    }
+    final result = await _exportWithSnapshot<void>(
+      database,
+      settingsService,
+      null,
+      password,
+    );
+    return result.zipFile;
   }
 
-  static Future<({File zipFile, String fingerprint})> _exportWithFingerprint(
+  static Future<({File zipFile, T inspected})> _exportWithSnapshot<T>(
     AppDatabase database,
     SettingsService settingsService,
+    Future<T> Function(Map<String, Object?> payload, Directory stagedDirectory)?
+    inspectStaged,
     String? password,
   ) async {
     final temporary = await getTemporaryDirectory();
@@ -122,9 +116,9 @@ class DataArchiveService {
         settingsService: settingsService,
         working: working,
       );
-      final payloadSha256 = incrementalPayloadSha256(payload);
-      final stagedMedia = await _hashStagedMedia(working);
-      final fingerprint = incrementalFingerprint(payloadSha256, stagedMedia);
+      final inspected = inspectStaged == null
+          ? null as T
+          : await inspectStaged(payload, working);
       final output = p.join(
         temporary.path,
         'node_note_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
@@ -134,7 +128,7 @@ class DataArchiveService {
         outputZipPath: output,
         password: _password(password),
       );
-      return (zipFile: File(output), fingerprint: fingerprint);
+      return (zipFile: File(output), inspected: inspected);
     } finally {
       await _cleanWorkingDirectory(working);
     }
@@ -168,35 +162,6 @@ class DataArchiveService {
       }
     }
     return payload;
-  }
-
-  /// 对实际暂存进 [working] 的托管媒体文件计算哈希，口径与 `scanIncrementalMedia`
-  /// 完全一致，确保返回的指纹精确对应写入 ZIP 的媒体内容。
-  static Future<Map<String, IncrementalMediaRef>> _hashStagedMedia(
-    Directory working,
-  ) async {
-    final media = <String, IncrementalMediaRef>{};
-    for (final name in incrementalMediaDirectories) {
-      final directory = Directory(p.join(working.path, name));
-      if (!await directory.exists()) continue;
-      await for (final entity in directory.list(
-        recursive: true,
-        followLinks: false,
-      )) {
-        if (entity is! File) continue;
-        final relative = p
-            .relative(entity.path, from: working.path)
-            .replaceAll('\\', '/');
-        if (!isValidIncrementalMediaKey(relative)) continue;
-        final stat = await entity.stat();
-        if (stat.type != FileSystemEntityType.file) continue;
-        media[relative] = IncrementalMediaRef(
-          await syncSha256OfFile(entity),
-          stat.size,
-        );
-      }
-    }
-    return media;
   }
 
   /// 导出日记包：指定日记、它们的标签与引用到的媒体，不含应用设置。

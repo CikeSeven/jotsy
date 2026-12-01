@@ -45,7 +45,7 @@ extension LocalBackupServiceOps on LocalBackupService {
     final health = await _requireHealthyFolder(current);
     await _requireSpaceForFullZipStaging(current, health);
     onPhase?.call(LocalBackupPhase.packing);
-    final exported = await DataArchiveService.exportToZipWithFingerprint(
+    final exported = await exportLocalFullZipWithFingerprint(
       database: _database,
       settingsService: _settingsService,
       zipPassword: zipPassword,
@@ -237,7 +237,7 @@ extension LocalBackupServiceOps on LocalBackupService {
         // 开始暂存媒体副本与临时 ZIP 前先预检该卷的峰值空间，避免同卷数据库写入受阻。
         await _requireSpaceForFullZipStaging(target, health);
         // 由实际写入 ZIP 的同一次快照同时产出数据指纹，杜绝扫描与打包间的竞态失配。
-        final exported = await DataArchiveService.exportToZipWithFingerprint(
+        final exported = await exportLocalFullZipWithFingerprint(
           database: _database,
           settingsService: _settingsService,
           zipPassword: password,
@@ -829,4 +829,53 @@ extension LocalBackupServiceOps on LocalBackupService {
           CloudBackupFailure.platformUnavailable,
         _ => CloudBackupFailure.protocol,
       };
+}
+
+/// 导出完整备份 ZIP，并基于实际写入 ZIP 的**同一次暂存快照**（载荷与已复制的
+/// 托管媒体）计算与 `IncrementalLocalScan` 同一口径的数据指纹；放在本地备份侧
+/// 以保持 `DataArchiveService` 不耦合任何增量格式或网盘模块。
+@visibleForTesting
+Future<({File zipFile, String fingerprint})> exportLocalFullZipWithFingerprint({
+  required AppDatabase database,
+  required SettingsService settingsService,
+  String? zipPassword,
+}) async {
+  final result = await DataArchiveService.exportToZipWithSnapshot<String>(
+    database: database,
+    settingsService: settingsService,
+    zipPassword: zipPassword,
+    inspectStaged: (payload, stagedDirectory) async {
+      final payloadSha256 = incrementalPayloadSha256(payload);
+      final stagedMedia = await _hashStagedLocalBackupMedia(stagedDirectory);
+      return incrementalFingerprint(payloadSha256, stagedMedia);
+    },
+  );
+  return (zipFile: result.zipFile, fingerprint: result.inspected);
+}
+
+Future<Map<String, IncrementalMediaRef>> _hashStagedLocalBackupMedia(
+  Directory stagedDirectory,
+) async {
+  final media = <String, IncrementalMediaRef>{};
+  for (final name in incrementalMediaDirectories) {
+    final directory = Directory(p.join(stagedDirectory.path, name));
+    if (!await directory.exists()) continue;
+    await for (final entity in directory.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is! File) continue;
+      final relative = p
+          .relative(entity.path, from: stagedDirectory.path)
+          .replaceAll('\\', '/');
+      if (!isValidIncrementalMediaKey(relative)) continue;
+      final stat = await entity.stat();
+      if (stat.type != FileSystemEntityType.file) continue;
+      media[relative] = IncrementalMediaRef(
+        await syncSha256OfFile(entity),
+        stat.size,
+      );
+    }
+  }
+  return media;
 }

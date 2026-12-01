@@ -60,6 +60,8 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
       )
     case "openDirectory":
       result(false)
+    case "getPathFreeSpace":
+      handleGetPathFreeSpace(path: args?["path"] as? String, result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -87,15 +89,25 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
   }
 
   private func activePresenter() -> UIViewController? {
-    let root: UIViewController?
+    var root: UIViewController?
     if #available(iOS 13.0, *) {
-      root = UIApplication.shared.connectedScenes
-        .compactMap { $0 as? UIWindowScene }
+      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+      let activeWindows = scenes
         .filter { $0.activationState == .foregroundActive }
         .flatMap { $0.windows }
-        .first { $0.isKeyWindow }?.rootViewController
-    } else {
-      root = UIApplication.shared.keyWindow?.rootViewController
+      let allSceneWindows = scenes.flatMap { $0.windows }
+      root = (activeWindows.first { $0.isKeyWindow }
+        ?? activeWindows.first { !$0.isHidden }
+        ?? allSceneWindows.first { $0.isKeyWindow }
+        ?? allSceneWindows.first { !$0.isHidden })?.rootViewController
+    }
+    // 使用 UIMainStoryboardFile（无 UIApplicationSceneManifest）时 connectedScenes
+    // 在 iOS 14+ 可能为空，回退到 AppDelegate 主窗口与 legacy windows 列表。
+    if root == nil {
+      root = UIApplication.shared.delegate?.window??.rootViewController
+        ?? UIApplication.shared.keyWindow?.rootViewController
+        ?? UIApplication.shared.windows.first { $0.isKeyWindow }?.rootViewController
+        ?? UIApplication.shared.windows.first { !$0.isHidden }?.rootViewController
     }
     guard var presenter = root else { return nil }
     while let presented = presenter.presentedViewController {
@@ -364,28 +376,43 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     }
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
       let sourceUrl = URL(fileURLWithPath: srcPath)
-      let destUrl = folderUrl.appendingPathComponent(name)
+      let preserveExisting = self.isManagedFullZipName(name)
+      var finalName = name
+      if preserveExisting {
+        finalName = try self.coordinateRead(at: folderUrl, options: .withoutChanges) { coordDir in
+          self.pickNonCollidingZipName(in: coordDir, baseName: name)
+        }
+      }
+      let destUrl = folderUrl.appendingPathComponent(finalName)
       return try self.coordinateWrite(at: destUrl, options: .forReplacing) { coordDest in
-        let tempUrl = coordDest.deletingLastPathComponent().appendingPathComponent(
+        var targetDest = coordDest
+        if preserveExisting && FileManager.default.fileExists(atPath: targetDest.path) {
+          finalName = self.pickNonCollidingZipName(
+            in: coordDest.deletingLastPathComponent(),
+            baseName: name
+          )
+          targetDest = coordDest.deletingLastPathComponent().appendingPathComponent(finalName)
+        }
+        let tempUrl = targetDest.deletingLastPathComponent().appendingPathComponent(
           "\(self.tempPrefix)\(UUID().uuidString)\(self.tempSuffix)"
         )
         do {
           try FileManager.default.copyItem(at: sourceUrl, to: tempUrl)
-          if FileManager.default.fileExists(atPath: coordDest.path) {
-            _ = try FileManager.default.replaceItemAt(coordDest, withItemAt: tempUrl)
+          if FileManager.default.fileExists(atPath: targetDest.path) {
+            _ = try FileManager.default.replaceItemAt(targetDest, withItemAt: tempUrl)
           } else {
-            try FileManager.default.moveItem(at: tempUrl, to: coordDest)
+            try FileManager.default.moveItem(at: tempUrl, to: targetDest)
           }
         } catch {
           try? FileManager.default.removeItem(at: tempUrl)
           throw error
         }
-        let attrs = try FileManager.default.attributesOfItem(atPath: coordDest.path)
+        let attrs = try FileManager.default.attributesOfItem(atPath: targetDest.path)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         let mod = (attrs[.modificationDate] as? Date) ?? Date()
         return [
-          "fileName": name,
-          "remoteId": name,
+          "fileName": finalName,
+          "remoteId": finalName,
           "size": size,
           "lastModifiedMs": Int64(mod.timeIntervalSince1970 * 1000.0),
         ]
@@ -440,6 +467,38 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
         }
         return nil as Any?
       }
+    }
+  }
+
+  private func handleGetPathFreeSpace(path: String?, result: @escaping FlutterResult) {
+    guard let raw = path, !raw.isEmpty else {
+      result(nil)
+      return
+    }
+    ioQueue.async {
+      let url = URL(fileURLWithPath: raw)
+      let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+      let available = values?.volumeAvailableCapacityForImportantUsage
+      DispatchQueue.main.async { result(available) }
+    }
+  }
+
+  private func isManagedFullZipName(_ name: String) -> Bool {
+    name.hasPrefix("jotsy_backup_") && name.lowercased().hasSuffix(".zip")
+  }
+
+  private func pickNonCollidingZipName(in directory: URL, baseName: String) -> String {
+    if !FileManager.default.fileExists(atPath: directory.appendingPathComponent(baseName).path) {
+      return baseName
+    }
+    let stem = String(baseName.dropLast(4))
+    var suffix = 2
+    while true {
+      let candidate = "\(stem)_\(suffix).zip"
+      if !FileManager.default.fileExists(atPath: directory.appendingPathComponent(candidate).path) {
+        return candidate
+      }
+      suffix += 1
     }
   }
 

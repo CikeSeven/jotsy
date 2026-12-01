@@ -294,6 +294,18 @@ void main() {
           isTrue,
         );
         expect(
+          isManagedLocalFullZipFileName('jotsy_backup_20260601_100000_2.zip'),
+          isTrue,
+        );
+        expect(
+          isManagedLocalFullZipFileName('jotsy_backup_20260601_100000_10.zip'),
+          isTrue,
+        );
+        expect(
+          isManagedLocalFullZipFileName('jotsy_backup_20260601_100000_1.zip'),
+          isFalse,
+        );
+        expect(
           isManagedLocalFullZipFileName(
             'project-jotsy_backup_20250101_000000.zip',
           ),
@@ -302,6 +314,26 @@ void main() {
         expect(
           isManagedLocalFullZipFileName('jotsy_backup_20251340_999999.zip'),
           isFalse,
+        );
+        expect(
+          localBackupZipCreatedAtFromFileName(
+            'jotsy_backup_20260601_100000_2.zip',
+          ),
+          DateTime(2026, 6, 1, 10),
+        );
+
+        // 同秒冲突序号应按数值倒序保留（_10 > _2 > 无后缀），且被轮转识别。
+        final sameSecond = <CloudBackupEntry>[
+          zip('jotsy_backup_20260605_100000.zip', DateTime(2026, 6, 5, 10)),
+          zip('jotsy_backup_20260605_100000_2.zip', DateTime(2026, 6, 5, 10)),
+          zip('jotsy_backup_20260605_100000_10.zip', DateTime(2026, 6, 5, 10)),
+        ];
+        expect(
+          planLocalFullZipPrune(
+            zips: sameSecond,
+            keep: 2,
+          ).map((e) => e.fileName).toList(),
+          <String>['jotsy_backup_20260605_100000.zip'],
         );
 
         final deletions = planLocalFullZipPrune(zips: entries, keep: 2);

@@ -70,6 +70,13 @@ void main() {
           reason: swiftPath,
         );
       }
+      // iOS Runner 使用 UIMainStoryboardFile（无 SceneManifest），呈现目录选择器时
+      // 须具备主窗口回退，不能仅依赖 connectedScenes。
+      final iosSwift = await File(
+        'ios/Runner/LocalBackupFolder.swift',
+      ).readAsString();
+      expect(iosSwift, contains('UIApplication.shared.delegate?.window'));
+      expect(iosSwift, contains('UIApplication.shared.keyWindow'));
       for (final entPath in const <String>[
         'macos/Runner/DebugProfile.entitlements',
         'macos/Runner/Release.entitlements',

@@ -68,6 +68,10 @@ class _FakeLocalFolderGateway implements LocalBackupFolderGateway {
   Future<bool> openInFileManager(LocalBackupTarget target) async => true;
 
   @override
+  Future<int?> queryPathFreeSpace(String directoryPath) async =>
+      4 * 1024 * 1024 * 1024;
+
+  @override
   CloudBackupRemote openRemote(
     LocalBackupTarget target, {
     required Future<Directory> Function() dataRoot,

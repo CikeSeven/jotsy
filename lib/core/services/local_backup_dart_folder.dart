@@ -151,6 +151,10 @@ class DartLocalBackupFolderGateway implements LocalBackupFolderGateway {
   }
 
   @override
+  Future<int?> queryPathFreeSpace(String directoryPath) =>
+      _freeSpaceProvider(directoryPath);
+
+  @override
   CloudBackupRemote openRemote(
     LocalBackupTarget target, {
     required Future<Directory> Function() dataRoot,
@@ -273,7 +277,10 @@ class DartLocalBackupRemote implements CloudBackupRemote {
             fileName: name,
             remoteId: entity.path,
             size: stat.size,
-            createdAt: cloudBackupCreatedAtFromFileName(name) ?? stat.modified,
+            createdAt:
+                localBackupZipCreatedAtFromFileName(name) ??
+                cloudBackupCreatedAtFromFileName(name) ??
+                stat.modified,
             updatedAt: stat.modified,
           ),
         );
@@ -305,7 +312,6 @@ class DartLocalBackupRemote implements CloudBackupRemote {
       );
     }
 
-    final finalPath = _childPath(dir, safeName);
     final tempName =
         '$localBackupTempPrefix${_randomHex(8)}$localBackupTempSuffix';
     final tempFile = File(_childPath(dir, tempName));
@@ -316,13 +322,18 @@ class DartLocalBackupRemote implements CloudBackupRemote {
         total: total,
         onProgress: onProgress,
       );
-      await tempFile.rename(finalPath);
+      final (finalName, finalPath) = isManagedLocalFullZipFileName(safeName)
+          ? await _commitNonOverwritingZip(dir, tempFile, safeName)
+          : await _commitDirect(dir, tempFile, safeName);
       final stat = await File(finalPath).stat();
       return CloudBackupEntry(
-        fileName: safeName,
+        fileName: finalName,
         remoteId: finalPath,
         size: stat.size,
-        createdAt: cloudBackupCreatedAtFromFileName(safeName) ?? stat.modified,
+        createdAt:
+            localBackupZipCreatedAtFromFileName(finalName) ??
+            cloudBackupCreatedAtFromFileName(finalName) ??
+            stat.modified,
         updatedAt: stat.modified,
       );
     } on FileSystemException catch (error) {
@@ -332,6 +343,60 @@ class DartLocalBackupRemote implements CloudBackupRemote {
       await _deleteQuietly(tempFile);
       rethrow;
     }
+  }
+
+  Future<(String, String)> _commitDirect(
+    Directory dir,
+    File tempFile,
+    String safeName,
+  ) async {
+    final finalPath = _childPath(dir, safeName);
+    await tempFile.rename(finalPath);
+    return (safeName, finalPath);
+  }
+
+  /// 以不覆盖既有备份的方式提交完整 ZIP：利用 `create(exclusive: true)`（内核
+  /// `O_CREAT | O_EXCL` / `CREATE_NEW`）原子占坑，遇到同秒重名依次尝试
+  /// `_2.zip`、`_3.zip`，同时保留两个恢复点且绝不覆盖旧备份。
+  Future<(String, String)> _commitNonOverwritingZip(
+    Directory dir,
+    File tempFile,
+    String baseName,
+  ) async {
+    for (var suffix = 1; suffix <= 9999; suffix++) {
+      final candidateName = suffix == 1
+          ? baseName
+          : localBackupCollisionZipFileName(baseName, suffix);
+      final candidatePath = _childPath(dir, candidateName);
+      final placeholder = File(candidatePath);
+      try {
+        await placeholder.create(exclusive: true);
+      } on FileSystemException catch (error) {
+        if (_isAlreadyExistsError(error)) {
+          continue;
+        }
+        rethrow;
+      }
+      try {
+        await tempFile.rename(candidatePath);
+        return (candidateName, candidatePath);
+      } catch (_) {
+        // 仅清理本次刚刚原子创建的 0 字节占位，不触碰任何既有文件。
+        await _deleteQuietly(placeholder);
+        rethrow;
+      }
+    }
+    throw CloudBackupException(
+      CloudBackupFailure.protocol,
+      'too many backup name collisions for $baseName',
+    );
+  }
+
+  static bool _isAlreadyExistsError(FileSystemException error) {
+    if (error is PathExistsException) return true;
+    final code = error.osError?.errorCode;
+    // EEXIST (17 POSIX), ERROR_FILE_EXISTS (80 Windows), ERROR_ALREADY_EXISTS (183 Windows)
+    return code == 17 || code == 80 || code == 183;
   }
 
   @override

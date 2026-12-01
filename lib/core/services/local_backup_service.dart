@@ -1,11 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
 import 'app_data_directory.dart';
+import 'backup_constants.dart';
 import 'backup_import_models.dart';
 import 'cloud_backup_incremental.dart';
 import 'cloud_backup_incremental_cleanup.dart';
@@ -26,6 +29,15 @@ import 'settings_service.dart';
 
 part 'local_backup_service_ops.dart';
 
+/// 计算完整 ZIP 密码策略的不可逆摘要（仅用于判断密码是否变化，不落盘明文密码）。
+String localFullZipPasswordDigest(String? password) {
+  final normalized = password?.trim();
+  if (normalized == null || normalized.isEmpty) return 'plain';
+  return sha256
+      .convert(utf8.encode('jotsy_local_zip_pwd_v1:$normalized'))
+      .toString();
+}
+
 /// 完整 ZIP 模式在本机维护的增量指纹与自动备份状态（与增量链状态分文件存放，
 /// 互相切换备份模式时互不覆盖）。
 @immutable
@@ -33,6 +45,7 @@ class LocalFullZipState {
   const LocalFullZipState({
     this.lastZipName,
     this.lastFingerprint,
+    this.lastPasswordDigest,
     this.lastSuccessAt,
     this.lastFailureAt,
     this.lastAuto,
@@ -40,6 +53,10 @@ class LocalFullZipState {
 
   final String? lastZipName;
   final String? lastFingerprint;
+
+  /// 上一次完整 ZIP 备份生效的密码策略摘要（`'plain'` 或 SHA-256 摘要）；
+  /// 启用加密、修改密码或关闭加密后与当前策略不再匹配，自动备份立即失效跳过。
+  final String? lastPasswordDigest;
   final DateTime? lastSuccessAt;
   final DateTime? lastFailureAt;
   final CloudAutoBackupStatus? lastAuto;
@@ -63,6 +80,9 @@ class LocalFullZipState {
       lastFingerprint: json['lastFingerprint'] is String
           ? json['lastFingerprint'] as String
           : null,
+      lastPasswordDigest: json['lastPasswordDigest'] is String
+          ? json['lastPasswordDigest'] as String
+          : null,
       lastSuccessAt: parseTime(json['lastSuccessAt']),
       lastFailureAt: parseTime(json['lastFailureAt']),
       lastAuto: CloudAutoBackupStatus.fromJson(json['lastAuto']),
@@ -72,6 +92,7 @@ class LocalFullZipState {
   Map<String, Object?> toJson() => <String, Object?>{
     if (lastZipName != null) 'lastZipName': lastZipName,
     if (lastFingerprint != null) 'lastFingerprint': lastFingerprint,
+    if (lastPasswordDigest != null) 'lastPasswordDigest': lastPasswordDigest,
     if (lastSuccessAt != null)
       'lastSuccessAt': lastSuccessAt!.toUtc().toIso8601String(),
     if (lastFailureAt != null)
@@ -82,11 +103,13 @@ class LocalFullZipState {
   LocalFullZipState succeeded({
     required String? zipName,
     required String? fingerprint,
+    required String? passwordDigest,
     required DateTime at,
     CloudAutoBackupStatus? auto,
   }) => LocalFullZipState(
     lastZipName: zipName ?? lastZipName,
     lastFingerprint: fingerprint,
+    lastPasswordDigest: passwordDigest,
     lastSuccessAt: at,
     lastFailureAt: lastFailureAt,
     lastAuto: auto ?? lastAuto,
@@ -98,6 +121,7 @@ class LocalFullZipState {
   }) => LocalFullZipState(
     lastZipName: lastZipName,
     lastFingerprint: lastFingerprint,
+    lastPasswordDigest: lastPasswordDigest,
     lastSuccessAt: lastSuccessAt,
     lastFailureAt: failed ? status.at : lastFailureAt,
     lastAuto: status,

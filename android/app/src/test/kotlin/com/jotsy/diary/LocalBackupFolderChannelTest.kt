@@ -270,86 +270,10 @@ class LocalBackupFolderChannelTest {
   }
 
   @Test
-  fun `writeFileSafely preserves existing backup when mid-write fails`() {
-    val ops = InMemorySafWriteOps(failWriteOnTemp = true)
-    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
-    val src = createTempSourceFile("NEW_BACKUP_PAYLOAD")
-    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
-
-    var failed = false
-    try {
-      LocalBackupFolderChannel.writeFileSafely(
-        treeUri = tree,
-        treeDocId = "primary:Backups",
-        parentDocUri = tree,
-        sourceFile = src,
-        safeName = "jotsy_backup_20260701_090000.zip",
-        effectiveMime = "application/zip",
-        ops = ops,
-      )
-    } catch (_: IOException) {
-      failed = true
-    }
-
-    assertTrue(failed)
-    assertEquals("OLD_GOOD_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
-    assertEquals(1, ops.docs.size)
-  }
-
-  @Test
-  fun `writeFileSafely atomically replaces existing backup after full write succeeds`() {
+  fun `writeFileSafely preserves both recovery points on same-second full ZIP collision`() {
     val ops = InMemorySafWriteOps(supportsRename = true)
-    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
-    val src = createTempSourceFile("NEW_VERIFIED_BACKUP")
-    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
-
-    val (_, written) = LocalBackupFolderChannel.writeFileSafely(
-      treeUri = tree,
-      treeDocId = "primary:Backups",
-      parentDocUri = tree,
-      sourceFile = src,
-      safeName = "jotsy_backup_20260701_090000.zip",
-      effectiveMime = "application/zip",
-      ops = ops,
-    )
-
-    assertEquals(src.length(), written)
-    assertEquals("NEW_VERIFIED_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
-    assertEquals(1, ops.docs.size)
-  }
-
-  @Test
-  fun `writeFileSafely restores old backup when second rename fails`() {
-    val ops = InMemorySafWriteOps(supportsRename = true, failSecondRename = true)
-    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
-    val src = createTempSourceFile("NEW_BACKUP_PAYLOAD")
-    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
-
-    var failed = false
-    try {
-      LocalBackupFolderChannel.writeFileSafely(
-        treeUri = tree,
-        treeDocId = "primary:Backups",
-        parentDocUri = tree,
-        sourceFile = src,
-        safeName = "jotsy_backup_20260701_090000.zip",
-        effectiveMime = "application/zip",
-        ops = ops,
-      )
-    } catch (_: IOException) {
-      failed = true
-    }
-
-    assertTrue(failed)
-    assertEquals("OLD_GOOD_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
-    assertEquals(1, ops.docs.size)
-  }
-
-  @Test
-  fun `writeFileSafely keeps existing ZIP intact when provider does not support rename`() {
-    val ops = InMemorySafWriteOps(supportsRename = false)
-    ops.seed("jotsy_backup_20260701_090000.zip", "OLD_GOOD_BACKUP")
-    val src = createTempSourceFile("NEW_SECOND_BACKUP")
+    ops.seed("jotsy_backup_20260701_090000.zip", "FIRST_BACKUP")
+    val src = createTempSourceFile("SECOND_BACKUP")
     val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
 
     val (writtenUri, written) = LocalBackupFolderChannel.writeFileSafely(
@@ -363,8 +287,133 @@ class LocalBackupFolderChannelTest {
     )
 
     assertEquals(src.length(), written)
-    assertEquals("OLD_GOOD_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
-    assertEquals("NEW_SECOND_BACKUP", ops.docs[writtenUri]?.second?.toString(Charsets.UTF_8))
+    assertEquals("FIRST_BACKUP", ops.contentByName("jotsy_backup_20260701_090000.zip"))
+    assertEquals("jotsy_backup_20260701_090000_2.zip", ops.docs[writtenUri]?.first)
+    assertEquals("SECOND_BACKUP", ops.contentByName("jotsy_backup_20260701_090000_2.zip"))
     assertEquals(2, ops.docs.size)
+  }
+
+  @Test
+  fun `writeFileSafely preserves existing file when mid-write fails`() {
+    val ops = InMemorySafWriteOps(failWriteOnTemp = true)
+    val fileName = "jotsy_inc_20260701_090000000000Z_deadbeef_0123456789abcdef.idx"
+    ops.seed(fileName, "OLD_GOOD_INDEX")
+    val src = createTempSourceFile("NEW_INDEX_PAYLOAD")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    var failed = false
+    try {
+      LocalBackupFolderChannel.writeFileSafely(
+        treeUri = tree,
+        treeDocId = "primary:Backups",
+        parentDocUri = tree,
+        sourceFile = src,
+        safeName = fileName,
+        effectiveMime = "application/vnd.jotsy.backup",
+        ops = ops,
+      )
+    } catch (_: IOException) {
+      failed = true
+    }
+
+    assertTrue(failed)
+    assertEquals("OLD_GOOD_INDEX", ops.contentByName(fileName))
+    assertEquals(1, ops.docs.size)
+  }
+
+  @Test
+  fun `writeFileSafely atomically replaces existing file after full write succeeds`() {
+    val ops = InMemorySafWriteOps(supportsRename = true)
+    val fileName = "jotsy_inc_20260701_090000000000Z_deadbeef_0123456789abcdef.idx"
+    ops.seed(fileName, "OLD_GOOD_INDEX")
+    val src = createTempSourceFile("NEW_VERIFIED_INDEX")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    val (_, written) = LocalBackupFolderChannel.writeFileSafely(
+      treeUri = tree,
+      treeDocId = "primary:Backups",
+      parentDocUri = tree,
+      sourceFile = src,
+      safeName = fileName,
+      effectiveMime = "application/vnd.jotsy.backup",
+      ops = ops,
+    )
+
+    assertEquals(src.length(), written)
+    assertEquals("NEW_VERIFIED_INDEX", ops.contentByName(fileName))
+    assertEquals(1, ops.docs.size)
+  }
+
+  @Test
+  fun `writeFileSafely restores old file when second rename fails`() {
+    val ops = InMemorySafWriteOps(supportsRename = true, failSecondRename = true)
+    val fileName = "jotsy_inc_20260701_090000000000Z_deadbeef_0123456789abcdef.idx"
+    ops.seed(fileName, "OLD_GOOD_INDEX")
+    val src = createTempSourceFile("NEW_INDEX_PAYLOAD")
+    val tree = Uri.parse("content://test.saf/tree/primary%3ABackups")
+
+    var failed = false
+    try {
+      LocalBackupFolderChannel.writeFileSafely(
+        treeUri = tree,
+        treeDocId = "primary:Backups",
+        parentDocUri = tree,
+        sourceFile = src,
+        safeName = fileName,
+        effectiveMime = "application/vnd.jotsy.backup",
+        ops = ops,
+      )
+    } catch (_: IOException) {
+      failed = true
+    }
+
+    assertTrue(failed)
+    assertEquals("OLD_GOOD_INDEX", ops.contentByName(fileName))
+    assertEquals(1, ops.docs.size)
+  }
+
+  @Test
+  fun `recovery backup name is never treated as temp part and auto-restores when original is missing`() {
+    val originalName = "jotsy_inc_20260701_090000000000Z_deadbeef_0123456789abcdef.idx"
+    val recoveryName = LocalBackupFolderChannel.buildRecoveryBackupName(originalName)
+
+    assertFalse(LocalBackupFolderChannel.isTempPartFileName(recoveryName))
+    assertEquals(originalName, LocalBackupFolderChannel.parseRecoveryOriginalName(recoveryName))
+
+    // 场景 1：进程在旧文件改名后、新文件就位前崩溃 -> 即使 includeTemp=true（清理模式）
+    // 也绝不把 .jotsy_prev_* 当作 .part 暴露删除，而是自动恢复回原名。
+    val ops = InMemorySafWriteOps(supportsRename = true)
+    val orphanedOldUri = ops.seed(recoveryName, "RECOVERABLE_OLD_BACKUP")
+    val staleTempUri = ops.seed(".jotsy_tmp_stale.part", "PARTIAL_BYTES")
+    val listedForClean = LocalBackupFolderChannel.recoverAndFilterListedEntries(
+      rawEntries = listOf(
+        LocalBackupFolderChannel.Companion.ListedSafEntry(recoveryName, orphanedOldUri, 22L, 1000L),
+        LocalBackupFolderChannel.Companion.ListedSafEntry(".jotsy_tmp_stale.part", staleTempUri, 13L, 1000L),
+      ),
+      includeTemp = true,
+      renameDocument = { uri, target -> ops.renameDocument(uri, target) },
+      deleteDocument = { uri -> ops.deleteDocument(uri) },
+    )
+    assertEquals("RECOVERABLE_OLD_BACKUP", ops.contentByName(originalName))
+    assertTrue(listedForClean.any { it.fileName == originalName })
+    assertTrue(listedForClean.any { it.fileName == ".jotsy_tmp_stale.part" })
+    assertFalse(listedForClean.any { it.fileName == recoveryName })
+
+    // 场景 2：新文件已安全就位且仍残留 .jotsy_prev_* -> 自动清理旧暂避副本，保留新文件。
+    val ops2 = InMemorySafWriteOps(supportsRename = true)
+    val newUri = ops2.seed(originalName, "NEW_COMPLETE_BACKUP")
+    val leftoverPrevUri = ops2.seed(recoveryName, "SUPERSEDED_OLD_BACKUP")
+    val listedAfter = LocalBackupFolderChannel.recoverAndFilterListedEntries(
+      rawEntries = listOf(
+        LocalBackupFolderChannel.Companion.ListedSafEntry(originalName, newUri, 19L, 2000L),
+        LocalBackupFolderChannel.Companion.ListedSafEntry(recoveryName, leftoverPrevUri, 21L, 1000L),
+      ),
+      includeTemp = false,
+      renameDocument = { uri, target -> ops2.renameDocument(uri, target) },
+      deleteDocument = { uri -> ops2.deleteDocument(uri) },
+    )
+    assertEquals("NEW_COMPLETE_BACKUP", ops2.contentByName(originalName))
+    assertEquals(1, ops2.docs.size)
+    assertEquals(listOf(originalName), listedAfter.map { it.fileName })
   }
 }

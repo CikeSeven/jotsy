@@ -36,6 +36,9 @@ abstract interface class LocalBackupFolderGateway {
   /// 在系统文件管理器中打开目标文件夹；平台不支持或失败返回 false。
   Future<bool> openInFileManager(LocalBackupTarget target);
 
+  /// 查询指定本地路径（如应用临时目录）所在卷的可用剩余空间（字节）；无法查询时为 null。
+  Future<int?> queryPathFreeSpace(String directoryPath);
+
   /// 打开与该文件夹绑定的流式 [CloudBackupRemote] 实例；调用方用完须 [close]。
   CloudBackupRemote openRemote(
     LocalBackupTarget target, {
@@ -86,6 +89,12 @@ class DefaultLocalBackupFolderGateway implements LocalBackupFolderGateway {
   @override
   Future<bool> openInFileManager(LocalBackupTarget target) =>
       _forTarget(target).openInFileManager(target);
+
+  @override
+  Future<int?> queryPathFreeSpace(String directoryPath) =>
+      AppPlatform.usesNativeLocalBackupFolder
+      ? _channel.queryPathFreeSpace(directoryPath)
+      : _dart.queryPathFreeSpace(directoryPath);
 
   @override
   CloudBackupRemote openRemote(

@@ -228,6 +228,19 @@ class ChannelLocalBackupFolderGateway implements LocalBackupFolderGateway {
   }
 
   @override
+  Future<int?> queryPathFreeSpace(String directoryPath) async {
+    try {
+      final raw = await _channel.invokeMethod<dynamic>(
+        'getPathFreeSpace',
+        <String, Object?>{'path': directoryPath},
+      );
+      return raw is num ? raw.toInt() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
   CloudBackupRemote openRemote(
     LocalBackupTarget target, {
     required Future<Directory> Function() dataRoot,
@@ -348,7 +361,10 @@ class ChannelLocalBackupRemote implements CloudBackupRemote {
             fileName: fileName,
             remoteId: remoteId,
             size: size,
-            createdAt: cloudBackupCreatedAtFromFileName(fileName) ?? modified,
+            createdAt:
+                localBackupZipCreatedAtFromFileName(fileName) ??
+                cloudBackupCreatedAtFromFileName(fileName) ??
+                modified,
             updatedAt: modified,
           ),
         );
@@ -439,7 +455,10 @@ class ChannelLocalBackupRemote implements CloudBackupRemote {
         fileName: writtenName,
         remoteId: remoteId,
         size: size,
-        createdAt: cloudBackupCreatedAtFromFileName(writtenName) ?? modified,
+        createdAt:
+            localBackupZipCreatedAtFromFileName(writtenName) ??
+            cloudBackupCreatedAtFromFileName(writtenName) ??
+            modified,
         updatedAt: modified,
       );
     } on MissingPluginException catch (error) {

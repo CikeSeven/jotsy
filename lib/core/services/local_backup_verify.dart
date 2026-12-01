@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../database/ai_message_images.dart';
+import '../database/diary_blocks/diary_blocks_media.dart';
+import '../database/diary_comment_images.dart';
 import 'app_background_storage_service.dart';
 import 'backup_archive_io.dart';
 import 'backup_constants.dart';
@@ -14,7 +17,8 @@ import 'cloud_backup_incremental_prune.dart';
 import 'cloud_backup_incremental_scan.dart';
 import 'cloud_backup_incremental_state.dart';
 import 'cloud_backup_models.dart';
-import 'diary_media_references.dart';
+import 'diary_audio_storage_service.dart';
+import 'diary_media_storage_service.dart';
 import 'lan_sync/sync/sync_media_index.dart';
 import 'local_backup_models.dart';
 
@@ -519,24 +523,129 @@ class LocalBackupVerifier {
     }
   }
 
-  /// 收集备份载荷里引用的全部托管媒体键（日记正文/封面/metadata、日记本
-  /// 封面、留言图片、AI 消息图片，以及设置 `appSurfaceRaw` 引用的背景图）。
+  static const List<String> _coverDirectories = <String>[
+    'diary_covers',
+    DiaryMediaStorageService.imagesDirectoryName,
+  ];
+  static const List<String> _imageDirectories = <String>[
+    DiaryMediaStorageService.imagesDirectoryName,
+  ];
+  static const List<String> _audioDirectories = <String>[
+    DiaryAudioStorageService.directoryName,
+  ];
+  static const List<String> _fileDirectories = <String>[
+    DiaryMediaStorageService.videosDirectoryName,
+    DiaryMediaStorageService.attachmentsDirectoryName,
+  ];
+
+  /// 收集备份载荷里结构化引用的全部托管媒体键（与 `BackupPayload.rebindMedia`
+  /// 严格同一口径：按正文块类型提取图片/录音/视频/附件、日记与日记本与草稿
+  /// 封面、留言图片、AI 消息附图，以及设置 `appSurfaceRaw` 引用的背景图）。
+  ///
+  /// 不扫描普通段落文字与代码文本，避免把正文中形如 `diary_images/example.jpg`
+  /// 的纯文本误判为缺失附件。
   static Set<String> _collectPayloadMediaKeys(BackupPayload payload) {
-    final refs = DiaryMediaReferences(<String?>[
-      for (final diary in payload.diaries) ...<String?>[
-        diary.content,
-        diary.cover,
-        diary.metadata,
-      ],
-      for (final draft in payload.diaryDrafts) draft.payload,
-      for (final notebook in payload.notebooks) notebook.payload,
-      for (final comment in payload.diaryComments) comment.images,
-      for (final message in payload.aiMessages) message.images,
-    ]);
-    return <String>{
-      ...refs.keys,
-      ..._collectSettingsBackgroundKeys(payload.settings),
-    };
+    final keys = <String>{};
+
+    void addPath(String? raw, List<String> allowedDirectories) {
+      final key = _managedMediaKeyOf(raw, allowedDirectories);
+      if (key != null) keys.add(key);
+    }
+
+    void addContentBlocks(String? content) {
+      if (content == null || content.trim().isEmpty) return;
+      for (final media in diaryContentMedia(content)) {
+        final dirs = switch (media.kind) {
+          DiaryBlockMediaKind.image => _imageDirectories,
+          DiaryBlockMediaKind.audio => _audioDirectories,
+          DiaryBlockMediaKind.video ||
+          DiaryBlockMediaKind.attachment => _fileDirectories,
+        };
+        addPath(media.path, dirs);
+      }
+    }
+
+    for (final diary in payload.diaries) {
+      addContentBlocks(diary.content);
+      addPath(diary.cover, _coverDirectories);
+    }
+    for (final draft in payload.diaryDrafts) {
+      final decoded = _tryDecodeMap(draft.payload);
+      if (decoded == null) continue;
+      final content = decoded['contentDocJson'];
+      if (content is String) addContentBlocks(content);
+      final cover = decoded['cover'];
+      if (cover is String) addPath(cover, _coverDirectories);
+    }
+    for (final notebook in payload.notebooks) {
+      final decoded = _tryDecodeMap(notebook.payload);
+      if (decoded == null) continue;
+      final cover = decoded['cover'];
+      if (cover is String) addPath(cover, _coverDirectories);
+    }
+    for (final comment in payload.diaryComments) {
+      for (final image in decodeDiaryCommentImages(comment.images)) {
+        addPath(image, _imageDirectories);
+      }
+    }
+    for (final message in payload.aiMessages) {
+      for (final image in decodeAiMessageImages(message.images)) {
+        if (image == kAiMessageImageRemoved) continue;
+        addPath(image, _imageDirectories);
+      }
+    }
+    keys.addAll(_collectSettingsBackgroundKeys(payload.settings));
+    return keys;
+  }
+
+  static Map<String, dynamic>? _tryDecodeMap(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// 按与 `BackupMediaPaths.rewritePath` 一致的规则，把单个结构化媒体路径
+  /// 规整为托管相对键（如 `diary_images/a.jpg`）；远程 URL、外部路径或
+  /// 含越界 `..` 的路径返回 null。
+  static String? _managedMediaKeyOf(
+    String? sourcePath,
+    List<String> directoryNames,
+  ) {
+    final source = sourcePath?.trim();
+    if (source == null || source.isEmpty) return null;
+    final uri = Uri.tryParse(source);
+    if (uri != null &&
+        uri.hasScheme &&
+        uri.scheme != 'file' &&
+        !RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(source)) {
+      return null;
+    }
+    final localSource = uri?.scheme == 'file'
+        ? Uri.decodeComponent(uri!.path)
+        : source;
+    final segments = p.posix
+        .split(localSource.replaceAll('\\', '/'))
+        .where((segment) => segment.isNotEmpty && segment != '.')
+        .toList(growable: false);
+    for (final directoryName in directoryNames) {
+      final directoryIndex = segments.lastIndexOf(directoryName);
+      if (directoryIndex < 0 || directoryIndex + 1 >= segments.length) {
+        continue;
+      }
+      final relativePath = p.posix.normalize(
+        p.posix.joinAll(segments.skip(directoryIndex + 1)),
+      );
+      if (p.posix.isAbsolute(relativePath) ||
+          relativePath == '..' ||
+          relativePath.startsWith('../')) {
+        return null;
+      }
+      return '$directoryName/$relativePath';
+    }
+    return null;
   }
 
   /// 从备份设置 `appSurfaceRaw` 提取被引用的背景图键（`app_backgrounds/<文件名>`），

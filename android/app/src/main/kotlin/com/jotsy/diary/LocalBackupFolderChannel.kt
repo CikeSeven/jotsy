@@ -46,7 +46,34 @@ internal class LocalBackupFolderChannel(
     private const val TEMP_PREFIX = ".jotsy_tmp_"
     private const val TEMP_SUFFIX = ".part"
     private const val TEMP_MIME = "application/vnd.jotsy.backup"
+    private const val RECOVERY_PREFIX = ".jotsy_prev_"
+    private const val RECOVERY_SEPARATOR = "__"
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+    private val MANAGED_FULL_ZIP_REGEX = Regex("^jotsy_backup_\\d{8}_\\d{6}\\.zip$")
+
+    internal fun buildRecoveryBackupName(originalName: String): String =
+      "$RECOVERY_PREFIX${UUID.randomUUID()}$RECOVERY_SEPARATOR$originalName"
+
+    internal fun parseRecoveryOriginalName(fileName: String): String? {
+      if (!fileName.startsWith(RECOVERY_PREFIX)) return null
+      val sep = fileName.indexOf(RECOVERY_SEPARATOR, startIndex = RECOVERY_PREFIX.length)
+      if (sep < 0) return null
+      val original = fileName.substring(sep + RECOVERY_SEPARATOR.length)
+      return if (isSafeFileName(original)) original else null
+    }
+
+    internal fun isTempPartFileName(fileName: String): Boolean =
+      fileName.startsWith(TEMP_PREFIX) && fileName.endsWith(TEMP_SUFFIX)
+
+    internal fun isManagedFullZipName(fileName: String): Boolean =
+      MANAGED_FULL_ZIP_REGEX.matches(fileName)
+
+    internal data class ListedSafEntry(
+      val fileName: String,
+      val uri: Uri,
+      val size: Long?,
+      val lastModified: Long?,
+    )
 
     internal interface SafWriteOps {
       fun findChildByName(treeUri: Uri, treeDocId: String, targetName: String): Uri?
@@ -57,13 +84,58 @@ internal class LocalBackupFolderChannel(
     }
 
     /**
+     * 列出目录时自动处理上次异常中断遗留的 `.jotsy_prev_<uuid>__<原名>` 暂避旧备份：
+     * - 原名已缺失（旧文件改名后、新文件就位前崩溃且回滚未完成）：自动改回原名恢复旧备份；
+     * - 原名已存在（新文件已完整就位、仅清理旧文件前崩溃）：安全删除多余的旧暂避文件；
+     * - 任何时候绝不将尚未恢复的 `.jotsy_prev_*` 当作 `.jotsy_tmp_*.part` 交给清理流程删除。
+     */
+    internal fun recoverAndFilterListedEntries(
+      rawEntries: List<ListedSafEntry>,
+      includeTemp: Boolean,
+      renameDocument: (Uri, String) -> Uri?,
+      deleteDocument: (Uri) -> Unit,
+    ): List<ListedSafEntry> {
+      val presentNames = rawEntries.mapTo(mutableSetOf()) { it.fileName }
+      val result = mutableListOf<ListedSafEntry>()
+      for (entry in rawEntries) {
+        val recoveredOriginal = parseRecoveryOriginalName(entry.fileName)
+        if (recoveredOriginal != null) {
+          if (!presentNames.contains(recoveredOriginal)) {
+            val restoredUri = try {
+              renameDocument(entry.uri, recoveredOriginal)
+            } catch (_: Exception) {
+              null
+            }
+            if (restoredUri != null) {
+              presentNames.add(recoveredOriginal)
+              result.add(entry.copy(fileName = recoveredOriginal, uri = restoredUri))
+            }
+          } else {
+            // 对应目标名已安全就位，可安全回收旧暂避副本。
+            try {
+              deleteDocument(entry.uri)
+            } catch (_: Exception) {
+              // 忽略回收失败，且绝不暴露给临时分片清理。
+            }
+          }
+          continue
+        }
+        if (!includeTemp && isTempPartFileName(entry.fileName)) {
+          continue
+        }
+        result.add(entry)
+      }
+      return result
+    }
+
+    /**
      * 安全写入 SAF 文档：绝不在新备份完整写入前删除同名旧备份。
      *
-     * - 无同名文件：直接创建并流式写满，写入失败立刻清理未完成文档；
-     * - 存在同名文件：先流式写满临时 `.jotsy_tmp_*.part` 文档；写完后优先经
-     *   两阶段重命名（旧文件 → `.old.part`，新临时文件 → 目标名，成功再删旧文件，
-     *   失败立即把旧文件改回原名）；若文档提供者不支持重命名，完整 ZIP 改由
-     *   SAF 分配不冲突文件名保留旧备份，其他文件报错并保留旧备份。
+     * - 完整 ZIP（`jotsy_backup_YYYYMMDD_HHMMSS.zip`）同名冲突时分配不冲突的
+     *   `_2.zip` / `_3.zip` 名称，同时保留两个恢复点；
+     * - 其他同名文件先流式写满临时 `.jotsy_tmp_*.part` 文档，再经两阶段重命名替换
+     *   （旧文件暂避为独立的 `.jotsy_prev_<uuid>__<原名>`，新文件就位后再删旧文件，
+     *   失败立刻把旧文件改回原名）；暂避名不匹配 `.part`，绝不会被清理器误删。
      */
     internal fun writeFileSafely(
       treeUri: Uri,
@@ -74,22 +146,40 @@ internal class LocalBackupFolderChannel(
       effectiveMime: String,
       ops: SafWriteOps,
     ): Pair<Uri, Long> {
-      val existingUri = ops.findChildByName(treeUri, treeDocId, safeName)
+      // 完整 ZIP 同名时不覆盖既有备份，改用 `_2.zip`、`_3.zip` 保留两个恢复点。
+      var targetName = safeName
+      if (isManagedFullZipName(safeName) &&
+        ops.findChildByName(treeUri, treeDocId, safeName) != null
+      ) {
+        val stem = safeName.substring(0, safeName.length - 4)
+        var suffix = 2
+        while (true) {
+          val candidate = "${stem}_$suffix.zip"
+          if (ops.findChildByName(treeUri, treeDocId, candidate) == null) {
+            targetName = candidate
+            break
+          }
+          suffix++
+        }
+      }
+
+      val existingUri = ops.findChildByName(treeUri, treeDocId, targetName)
       if (existingUri == null) {
-        val createdUri = ops.createDocument(parentDocUri, effectiveMime, safeName)
-          ?: throw IOException("Failed to create SAF document for $safeName")
-        val bytesWritten = streamSourceToDocument(sourceFile, createdUri, safeName, ops)
+        val createdUri = ops.createDocument(parentDocUri, effectiveMime, targetName)
+          ?: throw IOException("Failed to create SAF document for $targetName")
+        val bytesWritten = streamSourceToDocument(sourceFile, createdUri, targetName, ops)
         return createdUri to bytesWritten
       }
 
       // 同名文件已存在：先将新内容完整写入临时文档，任意写入失败旧文件毫发无损。
       val tempName = "$TEMP_PREFIX${UUID.randomUUID()}$TEMP_SUFFIX"
       val tempUri = ops.createDocument(parentDocUri, TEMP_MIME, tempName)
-        ?: throw IOException("Failed to create temporary SAF document for $safeName")
-      val bytesWritten = streamSourceToDocument(sourceFile, tempUri, safeName, ops)
+        ?: throw IOException("Failed to create temporary SAF document for $targetName")
+      val bytesWritten = streamSourceToDocument(sourceFile, tempUri, targetName, ops)
 
-      // 优先两阶段安全替换（旧文件暂避 → 新文件就位 → 清理旧文件；中途失败回滚）。
-      val backupOldName = "$TEMP_PREFIX${UUID.randomUUID()}.old$TEMP_SUFFIX"
+      // 两阶段安全替换：旧文件暂避为独立恢复名（不匹配 `.jotsy_tmp_*.part`），
+      // 即使进程中断或回滚失败也不会被清理流程删掉，且下次列目录会自动恢复。
+      val backupOldName = buildRecoveryBackupName(targetName)
       val renamedOldUri = try {
         ops.renameDocument(existingUri, backupOldName)
       } catch (_: Exception) {
@@ -97,7 +187,7 @@ internal class LocalBackupFolderChannel(
       }
       if (renamedOldUri != null) {
         val finalUri = try {
-          ops.renameDocument(tempUri, safeName)
+          ops.renameDocument(tempUri, targetName)
         } catch (_: Exception) {
           null
         }
@@ -105,31 +195,30 @@ internal class LocalBackupFolderChannel(
           try {
             ops.deleteDocument(renamedOldUri)
           } catch (_: Exception) {
-            // 新文件已安全就位，旧暂避文件留在清理范围，不阻断本次备份。
+            // 新文件已安全就位，旧暂避副本会在下次列目录确认原名存在后再回收。
           }
           return finalUri to bytesWritten
         }
         // 新文件重命名失败：立即把旧文件改回原名并删除临时文件，保证旧备份不丢。
         try {
-          ops.renameDocument(renamedOldUri, safeName)
+          ops.renameDocument(renamedOldUri, targetName)
         } catch (_: Exception) {
-          // 尽力恢复原名。
+          // 即使此处因存储断开未能回滚，旧文件保留为 `.jotsy_prev_*` 并在重连后自动恢复。
         }
         try {
           ops.deleteDocument(tempUri)
         } catch (_: Exception) {
           // 忽略临时文件清理失败。
         }
-        throw IOException("Failed to atomically replace SAF document $safeName")
+        throw IOException("Failed to atomically replace SAF document $targetName")
       }
 
       // 文档提供者不支持 renameDocument：绝不删除既有备份。
-      // 完整 ZIP 交由 SAF 以不冲突文件名另存，保留既有备份与新备份；其他文件报错保留旧文件。
-      if (safeName.lowercase().endsWith(".zip")) {
+      if (targetName.lowercase().endsWith(".zip")) {
         try {
-          val nonConflictingUri = ops.createDocument(parentDocUri, effectiveMime, safeName)
-            ?: throw IOException("Failed to create SAF document for $safeName")
-          val copiedBytes = streamSourceToDocument(sourceFile, nonConflictingUri, safeName, ops)
+          val nonConflictingUri = ops.createDocument(parentDocUri, effectiveMime, targetName)
+            ?: throw IOException("Failed to create SAF document for $targetName")
+          val copiedBytes = streamSourceToDocument(sourceFile, nonConflictingUri, targetName, ops)
           return nonConflictingUri to copiedBytes
         } finally {
           try {
@@ -146,7 +235,7 @@ internal class LocalBackupFolderChannel(
         // 忽略临时文件清理失败。
       }
       throw IOException(
-        "Refused to overwrite existing SAF document $safeName without atomic rename support",
+        "Refused to overwrite existing SAF document $targetName without atomic rename support",
       )
     }
 
@@ -285,6 +374,7 @@ internal class LocalBackupFolderChannel(
         result = result,
       )
       "openDirectory" -> handleOpenDirectory(call.argument<String>("uri"), result)
+      "getPathFreeSpace" -> handleGetPathFreeSpace(call.argument<String>("path"), result)
       else -> result.notImplemented()
     }
   }
@@ -446,8 +536,9 @@ internal class LocalBackupFolderChannel(
         DocumentsContract.Document.COLUMN_SIZE,
         DocumentsContract.Document.COLUMN_LAST_MODIFIED,
       )
-      val items = mutableListOf<Map<String, Any?>>()
-      val cursor = activity.contentResolver.query(childrenUri, projection, null, null, null)
+      val rawEntries = mutableListOf<ListedSafEntry>()
+      val resolver = activity.contentResolver
+      val cursor = resolver.query(childrenUri, projection, null, null, null)
         ?: throw FileNotFoundException("Unable to list backup folder.")
       cursor.use { c ->
         val idCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
@@ -461,23 +552,47 @@ internal class LocalBackupFolderChannel(
           val name = c.getString(nameCol) ?: continue
           val mime = if (mimeCol >= 0) c.getString(mimeCol) else null
           if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
-          if (!includeTemp && name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX)) {
-            continue
-          }
           val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
           val size = if (sizeCol >= 0 && !c.isNull(sizeCol)) c.getLong(sizeCol) else null
           val lastModified = if (modCol >= 0 && !c.isNull(modCol)) c.getLong(modCol) else null
-          items.add(
-            mapOf(
-              "fileName" to name,
-              "remoteId" to docUri.toString(),
-              "size" to size,
-              "lastModifiedMs" to lastModified,
+          rawEntries.add(
+            ListedSafEntry(
+              fileName = name,
+              uri = docUri,
+              size = size,
+              lastModified = lastModified,
             ),
           )
         }
       }
-      items
+      val filtered = recoverAndFilterListedEntries(
+        rawEntries = rawEntries,
+        includeTemp = includeTemp,
+        renameDocument = { uri, target -> DocumentsContract.renameDocument(resolver, uri, target) },
+        deleteDocument = { uri -> DocumentsContract.deleteDocument(resolver, uri) },
+      )
+      filtered.map { entry ->
+        mapOf(
+          "fileName" to entry.fileName,
+          "remoteId" to entry.uri.toString(),
+          "size" to entry.size,
+          "lastModifiedMs" to entry.lastModified,
+        )
+      }
+    }
+  }
+
+  private fun handleGetPathFreeSpace(pathRaw: String?, result: MethodChannel.Result) {
+    if (pathRaw.isNullOrBlank()) {
+      result.success(null)
+      return
+    }
+    runAsync(result) {
+      try {
+        StatFs(pathRaw).availableBytes
+      } catch (_: Exception) {
+        null
+      }
     }
   }
 

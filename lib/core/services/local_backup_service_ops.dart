@@ -42,13 +42,15 @@ extension LocalBackupServiceOps on LocalBackupService {
   }) => _locked(target.id, () async {
     final current = _targets.targetById(target.id) ?? target;
     onPhase?.call(LocalBackupPhase.checkingFolder);
-    await _requireHealthyFolder(current);
+    final health = await _requireHealthyFolder(current);
+    await _requireSpaceForFullZipStaging(current, health);
     onPhase?.call(LocalBackupPhase.packing);
-    final zipFile = await DataArchiveService.exportToZip(
+    final exported = await DataArchiveService.exportToZipWithFingerprint(
       database: _database,
       settingsService: _settingsService,
       zipPassword: zipPassword,
     );
+    final zipFile = exported.zipFile;
     try {
       final bytes = await zipFile.length();
       final fileName = buildCloudBackupFileName(now ?? _clock());
@@ -77,7 +79,8 @@ extension LocalBackupServiceOps on LocalBackupService {
         current.id,
         prevFull.succeeded(
           zipName: entry.fileName,
-          fingerprint: null,
+          fingerprint: exported.fingerprint,
+          passwordDigest: localFullZipPasswordDigest(zipPassword),
           at: _clock(),
         ),
       );
@@ -185,26 +188,37 @@ extension LocalBackupServiceOps on LocalBackupService {
     CloudAutoBackupStatus status;
     var nextState = currentFull;
     try {
-      await _requireHealthyFolder(target);
-      final state = await localState();
-      final scan = await IncrementalLocalScan.capture(
-        database: _database,
-        settingsService: _settingsService,
-        mediaIndex: state.mediaIndex,
-        dataRoot: await _dataRoot(),
-        temporary: await _temporaryDirectory(),
-      );
-      final fingerprint = scan.fingerprint;
-      await scan.dispose();
+      final health = await _requireHealthyFolder(target);
+      final password = target.options.effectiveFullZipPassword;
+      final expectedPasswordDigest = localFullZipPasswordDigest(password);
+      final passwordMatches =
+          currentFull.lastPasswordDigest == expectedPasswordDigest;
 
-      final unchanged = await _withRemote(target, (remote) async {
-        if (currentFull.lastFingerprint != fingerprint ||
-            currentFull.lastZipName == null) {
-          return false;
+      // 仅在密码策略未变更且上次已记录有效指纹与文件名时做轻量跳过检查；
+      // 密码开启/变更/清除后直接失效跳过条件，确保新加密策略立即生成新恢复点。
+      var unchanged = false;
+      String? checkedFingerprint;
+      if (passwordMatches &&
+          currentFull.lastFingerprint != null &&
+          currentFull.lastZipName != null) {
+        final state = await localState();
+        final scan = await IncrementalLocalScan.capture(
+          database: _database,
+          settingsService: _settingsService,
+          mediaIndex: state.mediaIndex,
+          dataRoot: await _dataRoot(),
+          temporary: await _temporaryDirectory(),
+        );
+        checkedFingerprint = scan.fingerprint;
+        await scan.dispose();
+
+        if (currentFull.lastFingerprint == checkedFingerprint) {
+          unchanged = await _withRemote(target, (remote) async {
+            final existing = await remote.list();
+            return existing.any((e) => e.fileName == currentFull.lastZipName);
+          });
         }
-        final existing = await remote.list();
-        return existing.any((e) => e.fileName == currentFull.lastZipName);
-      });
+      }
 
       if (unchanged) {
         final now = _clock();
@@ -214,16 +228,21 @@ extension LocalBackupServiceOps on LocalBackupService {
         );
         nextState = currentFull.succeeded(
           zipName: currentFull.lastZipName,
-          fingerprint: fingerprint,
+          fingerprint: checkedFingerprint,
+          passwordDigest: expectedPasswordDigest,
           at: now,
           auto: status,
         );
       } else {
-        final zipFile = await DataArchiveService.exportToZip(
+        // 开始暂存媒体副本与临时 ZIP 前先预检该卷的峰值空间，避免同卷数据库写入受阻。
+        await _requireSpaceForFullZipStaging(target, health);
+        // 由实际写入 ZIP 的同一次快照同时产出数据指纹，杜绝扫描与打包间的竞态失配。
+        final exported = await DataArchiveService.exportToZipWithFingerprint(
           database: _database,
           settingsService: _settingsService,
-          zipPassword: target.options.effectiveFullZipPassword,
+          zipPassword: password,
         );
+        final zipFile = exported.zipFile;
         try {
           final bytes = await zipFile.length();
           final now = _clock();
@@ -249,7 +268,8 @@ extension LocalBackupServiceOps on LocalBackupService {
           );
           nextState = currentFull.succeeded(
             zipName: entry.fileName,
-            fingerprint: fingerprint,
+            fingerprint: exported.fingerprint,
+            passwordDigest: expectedPasswordDigest,
             at: now,
             auto: status,
           );
@@ -628,7 +648,9 @@ extension LocalBackupServiceOps on LocalBackupService {
         return LocalBackupCleanResult(deletedFiles: deleted, freedBytes: freed);
       });
 
-  Future<void> _requireHealthyFolder(LocalBackupTarget target) async {
+  Future<LocalBackupFolderHealth> _requireHealthyFolder(
+    LocalBackupTarget target,
+  ) async {
     final health = await checkHealth(target);
     if (!health.isHealthy) {
       throw LocalBackupException(
@@ -636,6 +658,87 @@ extension LocalBackupServiceOps on LocalBackupService {
         target.displayPath,
       );
     }
+    return health;
+  }
+
+  /// 在完整 ZIP 开始复制托管媒体到暂存目录之前预检磁盘剩余空间。
+  ///
+  /// 暂存阶段 `working`（媒体副本 + JSON）与输出的临时 ZIP 同时存在于临时卷，
+  /// 峰值占用约为 `估算原始备份体积 × 2`；同卷写入时若余量不足，可能在上传前
+  /// 就耗尽数据库所在卷的空间。提前按峰值预检并在不足时直接拒绝。
+  Future<void> _requireSpaceForFullZipStaging(
+    LocalBackupTarget target,
+    LocalBackupFolderHealth health,
+  ) async {
+    final reserve = target.options.minFreeSpaceBytes;
+    final estimatedBytes = await _estimateFullZipRawBytes();
+    final stagingPeakBytes = estimatedBytes * 2;
+
+    final tempDir = await _temporaryDirectory();
+    final tempAvailable = await _gateway.queryPathFreeSpace(tempDir.path);
+    if (!hasEnoughLocalBackupFreeSpace(
+      availableBytes: tempAvailable,
+      requiredBytes: stagingPeakBytes,
+      minReserveBytes: reserve,
+    )) {
+      throw LocalBackupException(
+        LocalBackupFailure.storageFull,
+        'staging temp available=$tempAvailable peak=$stagingPeakBytes reserve=$reserve',
+      );
+    }
+
+    // 无法查询临时卷空间时，用目标卷可用空间按暂存峰值兜底；可查询时仍须确认
+    // 目标卷至少能容纳最终备份文件加上安全余量。
+    final targetRequired = tempAvailable == null
+        ? stagingPeakBytes
+        : estimatedBytes;
+    if (!hasEnoughLocalBackupFreeSpace(
+      availableBytes: health.availableBytes,
+      requiredBytes: targetRequired,
+      minReserveBytes: reserve,
+    )) {
+      throw LocalBackupException(
+        LocalBackupFailure.storageFull,
+        'target available=${health.availableBytes} required=$targetRequired reserve=$reserve',
+      );
+    }
+  }
+
+  /// 估算一次完整备份的原始未压缩体积（仅 `stat` 遍历，不读取文件内容）。
+  Future<int> _estimateFullZipRawBytes() async {
+    final root = await _dataRoot();
+    var dbBytes = 0;
+    for (final name in const <String>[
+      appDatabaseFileName,
+      '$appDatabaseFileName-wal',
+      '$appDatabaseFileName-shm',
+    ]) {
+      final file = File(p.join(root.path, name));
+      if (await file.exists()) {
+        final stat = await file.stat();
+        if (stat.size > 0) dbBytes += stat.size;
+      }
+    }
+    var mediaBytes = 0;
+    for (final dirName in const <String>[
+      ...backupMediaDirectories,
+      ...backupSettingsMediaDirectories,
+    ]) {
+      final dir = Directory(p.join(root.path, dirName));
+      if (!await dir.exists()) continue;
+      await for (final entity in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (entity is! File) continue;
+        final stat = await entity.stat();
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
+          mediaBytes += stat.size;
+        }
+      }
+    }
+    // JSON 缩进载荷通常略大于 SQLite 文件本身，数据库部分按 2x 估算留足余量。
+    return dbBytes * 2 + mediaBytes;
   }
 
   Future<int> _pruneFullZipsQuietly(

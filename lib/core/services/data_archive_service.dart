@@ -15,8 +15,11 @@ import 'backup_media_transaction.dart';
 import 'backup_merge.dart';
 import 'backup_payload.dart';
 import 'backup_settings.dart';
+import 'cloud_backup_incremental_format.dart';
+import 'cloud_backup_incremental_packs.dart';
 import 'diary_media_references.dart';
 import 'journal_import_models.dart';
+import 'lan_sync/sync/sync_media_index.dart';
 import 'settings_service.dart';
 import 'app_data_directory.dart';
 import 'app_features_legacy.dart';
@@ -66,6 +69,18 @@ class DataArchiveService {
     String? zipPassword,
   }) => _run(() => _export(database, settingsService, zipPassword));
 
+  /// 导出完整备份 ZIP，并基于**实际写入该 ZIP 的同一次快照**（同一事务载荷与
+  /// 实际暂存的托管媒体文件）计算与 `IncrementalLocalScan` 同一口径的数据指纹，
+  /// 避免“先扫指纹再另起一次导出”导致的竞态失配。
+  static Future<({File zipFile, String fingerprint})>
+  exportToZipWithFingerprint({
+    required AppDatabase database,
+    required SettingsService settingsService,
+    String? zipPassword,
+  }) => _run(
+    () => _exportWithFingerprint(database, settingsService, zipPassword),
+  );
+
   static Future<File> _export(
     AppDatabase database,
     SettingsService settingsService,
@@ -74,28 +89,11 @@ class DataArchiveService {
     final temporary = await getTemporaryDirectory();
     final working = await temporary.createTemp('backup_export_');
     try {
-      final payload = await BackupPayload.capture(
+      await _stageFullBackup(
         database: database,
         settingsService: settingsService,
+        working: working,
       );
-      await BackupArchiveIO.writeJson(
-        p.join(working.path, backupPayloadFileName),
-        payload,
-      );
-      final documents = await appDataRootDirectory();
-      // 完整备份带上全部托管目录：日记媒体与设置引用的背景图。
-      for (final name in [
-        ...backupMediaDirectories,
-        ...backupSettingsMediaDirectories,
-      ]) {
-        final source = Directory(p.join(documents.path, name));
-        if (await source.exists()) {
-          await BackupArchiveIO.copyDirectory(
-            source,
-            Directory(p.join(working.path, name)),
-          );
-        }
-      }
       final output = p.join(
         temporary.path,
         'node_note_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
@@ -109,6 +107,96 @@ class DataArchiveService {
     } finally {
       await _cleanWorkingDirectory(working);
     }
+  }
+
+  static Future<({File zipFile, String fingerprint})> _exportWithFingerprint(
+    AppDatabase database,
+    SettingsService settingsService,
+    String? password,
+  ) async {
+    final temporary = await getTemporaryDirectory();
+    final working = await temporary.createTemp('backup_export_');
+    try {
+      final payload = await _stageFullBackup(
+        database: database,
+        settingsService: settingsService,
+        working: working,
+      );
+      final payloadSha256 = incrementalPayloadSha256(payload);
+      final stagedMedia = await _hashStagedMedia(working);
+      final fingerprint = incrementalFingerprint(payloadSha256, stagedMedia);
+      final output = p.join(
+        temporary.path,
+        'node_note_backup_${DateTime.now().microsecondsSinceEpoch}.zip',
+      );
+      await BackupArchiveIO.encodeDirectory(
+        working,
+        outputZipPath: output,
+        password: _password(password),
+      );
+      return (zipFile: File(output), fingerprint: fingerprint);
+    } finally {
+      await _cleanWorkingDirectory(working);
+    }
+  }
+
+  static Future<Map<String, Object?>> _stageFullBackup({
+    required AppDatabase database,
+    required SettingsService settingsService,
+    required Directory working,
+  }) async {
+    final payload = await BackupPayload.capture(
+      database: database,
+      settingsService: settingsService,
+    );
+    await BackupArchiveIO.writeJson(
+      p.join(working.path, backupPayloadFileName),
+      payload,
+    );
+    final documents = await appDataRootDirectory();
+    // 完整备份带上全部托管目录：日记媒体与设置引用的背景图。
+    for (final name in [
+      ...backupMediaDirectories,
+      ...backupSettingsMediaDirectories,
+    ]) {
+      final source = Directory(p.join(documents.path, name));
+      if (await source.exists()) {
+        await BackupArchiveIO.copyDirectory(
+          source,
+          Directory(p.join(working.path, name)),
+        );
+      }
+    }
+    return payload;
+  }
+
+  /// 对实际暂存进 [working] 的托管媒体文件计算哈希，口径与 `scanIncrementalMedia`
+  /// 完全一致，确保返回的指纹精确对应写入 ZIP 的媒体内容。
+  static Future<Map<String, IncrementalMediaRef>> _hashStagedMedia(
+    Directory working,
+  ) async {
+    final media = <String, IncrementalMediaRef>{};
+    for (final name in incrementalMediaDirectories) {
+      final directory = Directory(p.join(working.path, name));
+      if (!await directory.exists()) continue;
+      await for (final entity in directory.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (entity is! File) continue;
+        final relative = p
+            .relative(entity.path, from: working.path)
+            .replaceAll('\\', '/');
+        if (!isValidIncrementalMediaKey(relative)) continue;
+        final stat = await entity.stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        media[relative] = IncrementalMediaRef(
+          await syncSha256OfFile(entity),
+          stat.size,
+        );
+      }
+    }
+    return media;
   }
 
   /// 导出日记包：指定日记、它们的标签与引用到的媒体，不含应用设置。

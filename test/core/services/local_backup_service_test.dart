@@ -8,6 +8,7 @@ import 'package:node_diary/core/services/backup_archive_io.dart';
 import 'package:node_diary/core/services/backup_import_models.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_io.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_scan.dart';
 import 'package:node_diary/core/services/cloud_backup_incremental_state.dart';
 import 'package:node_diary/core/services/data_archive_service.dart';
 import 'package:node_diary/core/services/local_backup_dart_folder.dart';
@@ -664,6 +665,255 @@ void main() {
       final downloaded = File(p.join(fixture.temporary.path, 'dl_large.bin'));
       await remote.download(entry: entry, target: downloaded);
       expect(await downloaded.readAsBytes(), payload);
+    },
+  );
+
+  test(
+    'same-second full ZIP backups preserve both recovery points and rotate cleanly',
+    () async {
+      await fixture.seedCurrentData();
+      final service = newService();
+      final target = await addDefaultTarget(
+        service,
+        options: const LocalBackupOptions(
+          mode: LocalBackupMode.fullZip,
+          keepCount: 0, // 保留全部
+        ),
+      );
+
+      final sameSecond = DateTime(2026, 7, 1, 12, 0, 0);
+      final first = await service.backupFullZip(target, now: sameSecond);
+      final second = await service.backupFullZip(target, now: sameSecond);
+      final firstEntry = first.entry!;
+      final secondEntry = second.entry!;
+      expect(firstEntry.fileName, 'jotsy_backup_20260701_120000.zip');
+      expect(secondEntry.fileName, 'jotsy_backup_20260701_120000_2.zip');
+
+      final listed = await service.listBackups(target);
+      expect(listed.zips.map((e) => e.fileName).toSet(), <String>{
+        'jotsy_backup_20260701_120000.zip',
+        'jotsy_backup_20260701_120000_2.zip',
+      });
+      expect(
+        (await service.verifyZipBackup(target, firstEntry)).passed,
+        isTrue,
+      );
+      expect(
+        (await service.verifyZipBackup(target, secondEntry)).passed,
+        isTrue,
+      );
+
+      // 调整保留份数为 1 并清理：旧的那份被轮转，更新的 _2.zip 保留。
+      await service.targets.updateOptions(
+        target.id,
+        (opts) => opts.copyWith(keepCount: 1),
+      );
+      final cleaned = await service.cleanStaleFiles(target);
+      expect(cleaned.deletedFiles, 1);
+      final after = await service.listBackups(target);
+      expect(after.zips.map((e) => e.fileName).toList(), <String>[
+        'jotsy_backup_20260701_120000_2.zip',
+      ]);
+    },
+  );
+
+  test(
+    'auto full ZIP re-runs when password policy is enabled, changed, or cleared even if data is unchanged',
+    () async {
+      await fixture.seedCurrentData();
+      final service = newService();
+      final target = await addDefaultTarget(
+        service,
+        options: const LocalBackupOptions(
+          mode: LocalBackupMode.fullZip,
+          autoBackup: true,
+          autoInterval: LocalAutoBackupInterval.onChange,
+          keepCount: 10,
+        ),
+      );
+
+      // 1) 明文自动备份成功；满间隔且无变动时跳过。
+      final r1 = await service.runAutoBackup(target.id);
+      expect(r1?.outcome, CloudAutoBackupOutcome.uploaded);
+      now = now.add(const Duration(minutes: 20));
+      expect(
+        (await service.runAutoBackup(target.id))?.outcome,
+        CloudAutoBackupOutcome.unchanged,
+      );
+
+      // 2) 开启密码加密（笔记无任何改动）：下次自动备份必须重新执行并生成加密 ZIP。
+      await service.targets.updateOptions(
+        target.id,
+        (opts) => opts.withFullZipPassword('pwd-alpha'),
+      );
+      now = now.add(const Duration(minutes: 20));
+      final r2 = await service.runAutoBackup(target.id);
+      expect(r2?.outcome, CloudAutoBackupOutcome.uploaded);
+      final latestEncrypted = (await service.listBackups(target)).zips.first;
+      expect(
+        (await service.verifyZipBackup(
+          target,
+          latestEncrypted,
+          password: 'pwd-alpha',
+        )).encrypted,
+        isTrue,
+      );
+
+      // 3) 更换为另一密码：跳过条件再次失效并写出新密码 ZIP。
+      await service.targets.updateOptions(
+        target.id,
+        (opts) => opts.withFullZipPassword('pwd-beta'),
+      );
+      now = now.add(const Duration(minutes: 20));
+      final r3 = await service.runAutoBackup(target.id);
+      expect(r3?.outcome, CloudAutoBackupOutcome.uploaded);
+      final latestBeta = (await service.listBackups(target)).zips.first;
+      expect(
+        (await service.verifyZipBackup(
+          target,
+          latestBeta,
+          password: 'pwd-beta',
+        )).passed,
+        isTrue,
+      );
+
+      // 4) 关闭加密回到明文：跳过条件再次失效并写出明文 ZIP。
+      await service.targets.updateOptions(
+        target.id,
+        (opts) => opts.withFullZipPassword(null),
+      );
+      now = now.add(const Duration(minutes: 20));
+      final r4 = await service.runAutoBackup(target.id);
+      expect(r4?.outcome, CloudAutoBackupOutcome.uploaded);
+      final latestPlain = (await service.listBackups(target)).zips.first;
+      expect(
+        (await service.verifyZipBackup(target, latestPlain)).encrypted,
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'exportToZipWithFingerprint computes fingerprint from the exact exported snapshot',
+    () async {
+      await fixture.seedCurrentData();
+      final service = newService();
+      final exported = await DataArchiveService.exportToZipWithFingerprint(
+        database: fixture.database,
+        settingsService: fixture.settings,
+      );
+      addTearDown(() async {
+        if (await exported.zipFile.exists()) await exported.zipFile.delete();
+      });
+
+      final state = await service.localState();
+      final scan = await IncrementalLocalScan.capture(
+        database: fixture.database,
+        settingsService: fixture.settings,
+        mediaIndex: state.mediaIndex,
+        dataRoot: fixture.documents,
+        temporary: fixture.temporary,
+      );
+      addTearDown(scan.dispose);
+
+      expect(exported.fingerprint, scan.fingerprint);
+    },
+  );
+
+  test(
+    'verifyZip and verifyIncremental ignore plain text mentioning managed media paths',
+    () async {
+      await fixture.seedCurrentData();
+      final plainTextDoc = jsonEncode(<String, Object?>{
+        'document': <String, Object?>{
+          'type': 'page',
+          'children': <Object?>[
+            <String, Object?>{
+              'type': 'paragraph',
+              'data': <String, Object?>{
+                'delta': <Object?>[
+                  <String, Object?>{
+                    'insert':
+                        '普通文字提到 diary_images/not_a_real_image.jpg 与 '
+                        'file:///tmp/diary_audio/not_real.m4a',
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      });
+      await fixture.database.createDiary(
+        title: 'plain-text-path-mention',
+        contentDocJson: plainTextDoc,
+        contentText: 'diary_images/not_a_real_image.jpg',
+        metadataJson: '{}',
+      );
+
+      final service = newService();
+      final target = await addDefaultTarget(service);
+
+      final zipRes = await service.backupFullZip(target);
+      final zipReport = await service.verifyZipBackup(target, zipRes.entry!);
+      expect(zipReport.passed, isTrue);
+      expect(zipReport.missingMediaCount, 0);
+
+      await service.backupIncremental(target, resolveChain: newChain('plain'));
+      final incSnap = (await service.listBackups(
+        target,
+      )).incremental.snapshots.first;
+      final incReport = await service.verifyIncrementalSnapshot(
+        target,
+        incSnap,
+        password: 'plain',
+      );
+      expect(incReport.passed, isTrue);
+      expect(incReport.missingMediaCount, 0);
+    },
+  );
+
+  test(
+    'full ZIP aborts before staging when volume cannot hold media copy plus ZIP peak plus reserve',
+    () async {
+      await fixture.seedCurrentData();
+      final mediaDir = await Directory(
+        p.join(fixture.documents.path, 'diary_images'),
+      ).create(recursive: true);
+      final bigFile = File(p.join(mediaDir.path, 'big_photo.bin'));
+      await bigFile.writeAsBytes(Uint8List(2 * 1024 * 1024), flush: true);
+
+      // 估算数据 >= 2 MiB，暂存峰值 >= 4 MiB；安全余量 1 MiB 时需 >= 5 MiB。
+      // 4 MiB 高于单份 ZIP (2+1=3 MiB)，但低于暂存峰值 (4+1=5 MiB)，必须在暂存前拦截。
+      fakeFreeBytes = 4 * 1024 * 1024;
+      final service = newService();
+      final target = await addDefaultTarget(
+        service,
+        options: const LocalBackupOptions(
+          mode: LocalBackupMode.fullZip,
+          minFreeSpaceBytes: 1 * 1024 * 1024,
+        ),
+      );
+
+      final tempBefore = fixture.temporary
+          .listSync()
+          .map((e) => p.basename(e.path))
+          .toSet();
+      await expectLater(
+        service.backupFullZip(target),
+        throwsA(
+          isA<LocalBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            LocalBackupFailure.storageFull,
+          ),
+        ),
+      );
+      final tempAfter = fixture.temporary
+          .listSync()
+          .map((e) => p.basename(e.path))
+          .toSet();
+      expect(tempAfter.difference(tempBefore), isEmpty);
+      expect(backupDir.listSync(), isEmpty);
     },
   );
 }

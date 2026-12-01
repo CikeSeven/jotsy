@@ -27,18 +27,22 @@ bool isLocalBackupTempFileName(String fileName) =>
     fileName.endsWith(localBackupTempSuffix);
 
 final RegExp _managedLocalFullZipPattern = RegExp(
-  r'^jotsy_backup_(\d{8})_(\d{6})\.zip$',
+  r'^jotsy_backup_(\d{8})_(\d{6})(?:_([2-9]|[1-9]\d+))?\.zip$',
 );
 
-/// 判断文件名是否严格匹配 Jotsy 标准完整备份命名（`jotsy_backup_YYYYMMDD_HHMMSS.zip`）。
-///
-/// 首尾严格锚定并校验日期时间有效，避免把 `project-jotsy_backup_20250101_000000.zip`
-/// 这类带前缀的用户文件纳入自动轮转或清理。
-bool isManagedLocalFullZipFileName(String fileName) {
+/// 从 Jotsy 标准完整备份 ZIP 文件名提取创建时间与同秒冲突序号；
+/// 仅匹配首尾严格锚定的 `jotsy_backup_YYYYMMDD_HHMMSS.zip` 与
+/// `jotsy_backup_YYYYMMDD_HHMMSS_<N>.zip`（`N >= 2`）且校验日期时间合法，
+/// 避免把带前缀的用户文件（如 `project-jotsy_backup_20250101_000000.zip`）
+/// 纳入自动轮转或清理。
+(DateTime, int)? parseManagedLocalFullZipFileName(String fileName) {
   final match = _managedLocalFullZipPattern.firstMatch(fileName);
-  if (match == null) return false;
+  if (match == null) return null;
   final date = match.group(1)!;
   final time = match.group(2)!;
+  final suffixRaw = match.group(3);
+  final suffix = suffixRaw == null ? 1 : int.tryParse(suffixRaw);
+  if (suffix == null || suffix < 1) return null;
   final year = int.tryParse(date.substring(0, 4));
   final month = int.tryParse(date.substring(4, 6));
   final day = int.tryParse(date.substring(6, 8));
@@ -51,7 +55,7 @@ bool isManagedLocalFullZipFileName(String fileName) {
       hour == null ||
       minute == null ||
       second == null) {
-    return false;
+    return null;
   }
   if (month < 1 ||
       month > 12 ||
@@ -60,15 +64,35 @@ bool isManagedLocalFullZipFileName(String fileName) {
       hour > 23 ||
       minute > 59 ||
       second > 59) {
-    return false;
+    return null;
   }
   final parsed = DateTime(year, month, day, hour, minute, second);
-  return parsed.year == year &&
-      parsed.month == month &&
-      parsed.day == day &&
-      parsed.hour == hour &&
-      parsed.minute == minute &&
-      parsed.second == second;
+  if (parsed.year != year ||
+      parsed.month != month ||
+      parsed.day != day ||
+      parsed.hour != hour ||
+      parsed.minute != minute ||
+      parsed.second != second) {
+    return null;
+  }
+  return (parsed, suffix);
+}
+
+/// 从 Jotsy 标准完整备份文件名（含同秒 `_2` 等冲突序号）解析创建时间；不匹配返回 null。
+DateTime? localBackupZipCreatedAtFromFileName(String fileName) =>
+    parseManagedLocalFullZipFileName(fileName)?.$1;
+
+/// 判断文件名是否严格匹配 Jotsy 标准完整备份命名（含同秒 `_2` 及以上防冲突序号）。
+bool isManagedLocalFullZipFileName(String fileName) =>
+    parseManagedLocalFullZipFileName(fileName) != null;
+
+/// 为同秒重名的完整备份 ZIP 生成带序号的新文件名（`suffix >= 2`）。
+String localBackupCollisionZipFileName(String baseFileName, int suffix) {
+  if (suffix < 2 || !baseFileName.toLowerCase().endsWith('.zip')) {
+    return baseFileName;
+  }
+  final stem = baseFileName.substring(0, baseFileName.length - 4);
+  return '${stem}_$suffix.zip';
 }
 
 /// 判断是否为 Jotsy 备份文件（用于统计目录占用与过滤杂项文件）。
@@ -269,10 +293,22 @@ List<CloudBackupEntry> planLocalFullZipPrune({
   String? protectFileName,
 }) {
   if (keep <= 0) return const <CloudBackupEntry>[];
-  final managed = sortCloudBackups(
-    zips.where((entry) => isManagedLocalFullZipFileName(entry.fileName)),
-  );
-  if (managed.length <= keep) return const <CloudBackupEntry>[];
+  final parsed = <(CloudBackupEntry, DateTime, int)>[];
+  for (final entry in zips) {
+    final info = parseManagedLocalFullZipFileName(entry.fileName);
+    if (info != null) {
+      parsed.add((entry, info.$1, info.$2));
+    }
+  }
+  if (parsed.length <= keep) return const <CloudBackupEntry>[];
+  // 新的在前；同秒生成的恢复点按冲突序号倒序（_10 > _2 > 无后缀）。
+  parsed.sort((a, b) {
+    final byTime = b.$2.compareTo(a.$2);
+    if (byTime != 0) return byTime;
+    final bySuffix = b.$3.compareTo(a.$3);
+    return bySuffix != 0 ? bySuffix : b.$1.fileName.compareTo(a.$1.fileName);
+  });
+  final managed = <CloudBackupEntry>[for (final item in parsed) item.$1];
 
   final deletions = <CloudBackupEntry>[];
   var retained = 0;

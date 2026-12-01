@@ -1196,7 +1196,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         (b) => b.longImageMode == DiaryPreviewLongImageMode.fold,
       ),
     );
+    // 拉伸页尾列宽，避免只有“最后编辑于”这类短文本时被 Column 默认居中收缩。
     final footer = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?readingTrailing,
         DiaryToolbarPanelReserve(extent: _toolbarPanelExtent),

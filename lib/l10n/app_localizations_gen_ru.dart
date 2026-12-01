@@ -2293,6 +2293,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Архив из раздела «Импорт и экспорт» (.lld) или папка резервной копии, сжатая в .zip';
 
   @override
+  String get journalImportTianyueDiary => 'Tianyue Diary';
+
+  @override
+  String get journalImportTianyueDiaryHint =>
+      'Архив из раздела «Экспорт дневника» (база данных, JSON, TextBundle, Markdown, HTML или TXT в .zip) или резервная копия .zip';
+
+  @override
   String get journalImportEvernote => 'Evernote';
 
   @override

@@ -21,6 +21,7 @@ const List<JournalImportSource> _journalApps = [
   JournalImportSource.appleJournal,
   JournalImportSource.diaro,
   JournalImportSource.durianDiary,
+  JournalImportSource.tianyueDiary,
 ];
 
 const List<JournalImportSource> _noteApps = [

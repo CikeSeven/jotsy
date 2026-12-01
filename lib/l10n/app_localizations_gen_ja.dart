@@ -2112,6 +2112,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '「インポートとエクスポート」で書き出したアーカイブ（.lld）、または .zip に圧縮したバックアップフォルダ';
 
   @override
+  String get journalImportTianyueDiary => 'Tianyue Diary';
+
+  @override
+  String get journalImportTianyueDiaryHint =>
+      '「日記をエクスポート」で書き出したアーカイブ（データベース / JSON / TextBundle / Markdown / HTML / TXT の .zip）、またはバックアップ .zip';
+
+  @override
   String get journalImportEvernote => 'Evernote';
 
   @override

@@ -27,6 +27,7 @@ import 'journal_import_models.dart';
 import 'journal_import_notebooks.dart';
 import 'journal_import_payload.dart';
 import 'journal_import_support.dart';
+import 'journal_import_tianyue.dart';
 import 'settings_service.dart';
 import 'app_data_directory.dart';
 
@@ -339,6 +340,7 @@ JournalImportParseResult parseJournalExport(
     JournalImportSource.appleJournal => parseAppleJournalExport(input, media),
     JournalImportSource.diaro => parseDiaroExport(input, media),
     JournalImportSource.durianDiary => parseDurianDiaryExport(input, media),
+    JournalImportSource.tianyueDiary => parseTianyueDiaryExport(input, media),
     JournalImportSource.evernote => parseEvernoteExport(input, media),
     JournalImportSource.googleKeep => parseGoogleKeepExport(input, media),
     JournalImportSource.joplin => parseJoplinExport(input, media),

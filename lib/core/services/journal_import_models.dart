@@ -27,6 +27,12 @@ enum JournalImportSource {
   /// + `image/` + `attachment/`），见 `journal_import_durian.dart`。
   durianDiary,
 
+  /// 天悦日记：「导出日记」导出的数据库 ZIP（`db.sqlite` + `keystore` +
+  /// `Assets/`）、网盘 / 本地备份 ZIP、单独的 `db.sqlite`，以及 JSON /
+  /// TextBundle / Markdown / HTML / TXT 导出 ZIP，见
+  /// `journal_import_tianyue.dart`。
+  tianyueDiary,
+
   /// Evernote / 印象笔记：每个笔记本一个 `.enex`（可多个打包成 ZIP）。
   evernote,
 

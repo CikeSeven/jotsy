@@ -2915,6 +2915,14 @@
   "@journalImportDurianDiaryHint": {
     "description": "The Durian Diary file type that can be imported and where to export it."
   },
+  "journalImportTianyueDiary": "Tianyue Diary",
+  "@journalImportTianyueDiary": {
+    "description": "Display name of Tianyue Diary (天悦日记)."
+  },
+  "journalImportTianyueDiaryHint": "Archive exported from Export Diaries (Database, JSON, TextBundle, Markdown, HTML, or TXT as .zip), or a backup .zip",
+  "@journalImportTianyueDiaryHint": {
+    "description": "The Tianyue Diary file types that can be imported and where to export them."
+  },
   "journalImportEvernote": "Evernote",
   "@journalImportEvernote": {
     "description": "Display name of Evernote."

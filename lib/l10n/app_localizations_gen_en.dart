@@ -2243,6 +2243,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Archive exported from Import & Export (.lld), or a backup folder compressed to .zip';
 
   @override
+  String get journalImportTianyueDiary => 'Tianyue Diary';
+
+  @override
+  String get journalImportTianyueDiaryHint =>
+      'Archive exported from Export Diaries (Database, JSON, TextBundle, Markdown, HTML, or TXT as .zip), or a backup .zip';
+
+  @override
   String get journalImportEvernote => 'Evernote';
 
   @override

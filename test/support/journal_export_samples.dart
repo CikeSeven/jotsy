@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'durian_backup_fixture.dart';
 import 'journal_import_fixture.dart';
+import 'tianyue_backup_fixture.dart';
 
 /// 各文件来源的最小有效导出：含中文、表情、已知日期和一份字节可比对的
 /// 媒体，用于验证解析、预检、事务落库、再次导入和媒体重绑的完整链路。
@@ -123,6 +124,26 @@ Future<File> writeJournalExportSample(
       ).readAsBytesSync();
       photo('image/photo.jpg');
       extension = 'lld';
+    case JournalImportSource.tianyueDiary:
+      final fixture =
+          TianyueBackupFixture(
+              Directory(p.join(directory.path, 'tianyue'))..createSync(),
+            )
+            ..diary(
+              1,
+              content: jsonEncode([
+                {'insert': '$body\n'},
+                {
+                  'insert': {'image': 'photo.jpg'},
+                },
+                {'insert': '\n'},
+              ]),
+              plainContent: body,
+              diaryAt: millis ~/ 1000,
+            )
+            ..media(1, diaryId: 1, type: 0, application: 0, path: 'photo.jpg')
+            ..asset('Assets/Images/photo.jpg', JournalImportFixture.jpeg);
+      return fixture.pack(name: '${source.name}.zip');
     case JournalImportSource.evernote:
       extension = 'enex';
       raw = utf8.encode(

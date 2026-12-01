@@ -2915,6 +2915,14 @@
   "@journalImportDurianDiaryHint": {
     "description": "可导入的榴莲日记文件类型与导出位置。"
   },
+  "journalImportTianyueDiary": "天悦日记",
+  "@journalImportTianyueDiary": {
+    "description": "天悦日记应用名称。"
+  },
+  "journalImportTianyueDiaryHint": "「导出日记」导出的数据库 / JSON / TextBundle / Markdown / HTML / TXT 压缩包（.zip），或备份压缩包",
+  "@journalImportTianyueDiaryHint": {
+    "description": "可导入的天悦日记文件类型与导出位置。"
+  },
   "journalImportEvernote": "印象笔记 / Evernote",
   "@journalImportEvernote": {
     "description": "Evernote（国内版为印象笔记）的名称。"

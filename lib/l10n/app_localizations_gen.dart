@@ -3840,6 +3840,18 @@ abstract class AppLocalizations {
   /// **'Archive exported from Import & Export (.lld), or a backup folder compressed to .zip'**
   String get journalImportDurianDiaryHint;
 
+  /// Display name of Tianyue Diary (天悦日记).
+  ///
+  /// In en, this message translates to:
+  /// **'Tianyue Diary'**
+  String get journalImportTianyueDiary;
+
+  /// The Tianyue Diary file types that can be imported and where to export them.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive exported from Export Diaries (Database, JSON, TextBundle, Markdown, HTML, or TXT as .zip), or a backup .zip'**
+  String get journalImportTianyueDiaryHint;
+
   /// Display name of Evernote.
   ///
   /// In en, this message translates to:

@@ -1,0 +1,1160 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/audio_embed_codec.dart';
+import 'package:node_diary/core/database/file_embed_codec.dart';
+import 'package:node_diary/core/services/journal_import_media.dart';
+import 'package:node_diary/core/services/journal_import_models.dart';
+import 'package:node_diary/core/services/journal_import_support.dart';
+import 'package:node_diary/core/services/journal_import_tianyue.dart';
+import 'package:node_diary/core/services/journal_import_tianyue_body.dart';
+import 'package:node_diary/core/services/journal_import_tianyue_meta.dart';
+import 'package:node_diary/core/services/journal_import_tianyue_sqlcipher.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../support/diary_content_test_helpers.dart';
+import '../../support/tianyue_backup_fixture.dart';
+
+const _jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, 0x4A, 0x46];
+const _mp4 = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x70, 0x34, 0x32];
+const _m4a = [0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20];
+final _pdf = utf8.encode('%PDF-1.4\n');
+
+/// 2024-02-29 08:30:00（本地时间）的秒级 Unix 时间戳（Drift 默认格式）。
+final int _dateSec =
+    DateTime(2024, 2, 29, 8, 30).millisecondsSinceEpoch ~/ 1000;
+
+/// 正文逐行摘要：图片 `[图]`、视频 `[视频]`、录音 `[录音]`、分隔线 `[---]`，
+/// 其他附件 `[attachment]`。
+List<String> _lines(JournalImportEntry entry) {
+  final lines = <String>[];
+  final current = StringBuffer();
+  for (final op in diaryContentQuillOps(entry.contentJson)) {
+    switch (op['insert']) {
+      case final String text:
+        final parts = text.split('\n');
+        for (var i = 0; i < parts.length; i++) {
+          if (i > 0) {
+            lines.add('$current');
+            current.clear();
+          }
+          current.write(parts[i]);
+        }
+      case final Map embed:
+        current.write(switch (embed.keys.first) {
+          'image' => '[图]',
+          'video' => '[视频]',
+          'audio' => '[录音]',
+          'divider' => '[---]',
+          final other => '[$other]',
+        });
+    }
+  }
+  if (current.isNotEmpty) lines.add('$current');
+  return lines;
+}
+
+Map<String, Object?>? _attributesOf(JournalImportEntry entry, String text) =>
+    diaryContentQuillOps(
+          entry.contentJson,
+        ).firstWhere((op) => op['insert'] == text)['attributes']
+        as Map<String, Object?>?;
+
+/// 返回文本内容恰好为 [lineText] 的那一行的块级属性（挂在行尾 `\n` 上）。
+Map<String, Object?>? _lineAttributesFor(
+  JournalImportEntry entry,
+  String lineText,
+) {
+  final current = StringBuffer();
+  for (final op in diaryContentQuillOps(entry.contentJson)) {
+    final insert = op['insert'];
+    if (insert is! String) continue;
+    final attrs = op['attributes'] as Map<String, Object?>?;
+    final parts = insert.split('\n');
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) {
+        if ('$current' == lineText) return attrs;
+        current.clear();
+      }
+      current.write(parts[i]);
+    }
+  }
+  return null;
+}
+
+List<Map<String, Object?>> _embedsOf(JournalImportEntry entry) => [
+  for (final op in diaryContentQuillOps(entry.contentJson))
+    if (op['insert'] is Map) Map<String, Object?>.from(op['insert'] as Map),
+];
+
+/// 在临时目录写出文件树，用于模拟已解压的导出 ZIP。
+Directory _writeTree(Directory parent, String name, Map<String, Object> files) {
+  final dir = Directory(p.join(parent.path, name))..createSync(recursive: true);
+  for (final entry in files.entries) {
+    final target = File(p.join(dir.path, entry.key));
+    target.parent.createSync(recursive: true);
+    final value = entry.value;
+    if (value is List<int>) {
+      target.writeAsBytesSync(value);
+    } else if (value is String) {
+      target.writeAsStringSync(value);
+    } else {
+      target.writeAsStringSync(jsonEncode(value));
+    }
+  }
+  return dir;
+}
+
+/// 解压 ZIP 到独立目录，模拟 `JournalImportService.prepare` 的解压步骤。
+Directory _extractZip(Directory parent, String name, File zipFile) {
+  final dir = Directory(p.join(parent.path, name))..createSync(recursive: true);
+  final archive = ZipDecoder().decodeBytes(zipFile.readAsBytesSync());
+  for (final file in archive) {
+    if (!file.isFile) continue;
+    final out = File(p.join(dir.path, file.name));
+    out.parent.createSync(recursive: true);
+    out.writeAsBytesSync(file.content as List<int>);
+  }
+  return dir;
+}
+
+void main() {
+  late Directory temp;
+  late Directory export;
+  late TianyueBackupFixture backup;
+  late JournalMediaStager media;
+
+  setUp(() async {
+    temp = await Directory.systemTemp.createTemp('tianyue_import_test_');
+    export = await Directory(p.join(temp.path, 'export')).create();
+    backup = TianyueBackupFixture(export, reserveForEncryption: false);
+    media = JournalMediaStager(
+      (await Directory(p.join(temp.path, 'staging')).create()).path,
+    );
+  });
+
+  tearDown(() async {
+    try {
+      backup.database.close();
+    } on StateError {
+      // 已在 parse() 里关闭。
+    }
+    await temp.delete(recursive: true);
+  });
+
+  void assetFile(String relative, List<int> bytes) {
+    final target = File(p.join(export.path, relative));
+    target.parent.createSync(recursive: true);
+    target.writeAsBytesSync(bytes);
+  }
+
+  JournalImportParseResult parsePlainDir() {
+    backup.database.close();
+    return parseTianyueDiaryExport(
+      JournalImportInput(filePath: export.path, extractedPath: export.path),
+      media,
+    );
+  }
+
+  group('database encryption & layouts', () {
+    test('decrypts real SQLCipher 4 database ZIP with keystore', () {
+      final work = Directory(p.join(temp.path, 'v4'))..createSync();
+      final fixture = TianyueBackupFixture(work)
+        ..category(1, '日常')
+        ..diary(
+          1,
+          title: '加密日记',
+          content: jsonEncode([
+            {'insert': '密文中的正文\n'},
+            {
+              'insert': {'image': 'pic.jpg'},
+            },
+            {'insert': '\n'},
+          ]),
+          plainContent: '密文中的正文',
+          categoryId: 1,
+          diaryAt: _dateSec,
+        )
+        ..media(1, diaryId: 1, type: 0, application: 0, path: 'pic.jpg')
+        ..asset('Assets/Images/pic.jpg', _jpeg);
+      final zip = fixture.pack(
+        rootDir: 'TYDiaryExport-db-Pixel-v1.9.0-20260401120000/TianYueDiary',
+      );
+      final extracted = _extractZip(temp, 'v4_extracted', zip);
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: zip.path, extractedPath: extracted.path),
+        media,
+      );
+
+      final entry = result.entries.single;
+      expect(entry.title, '加密日记');
+      expect(entry.notebooks, ['日常']);
+      expect(_lines(entry), ['密文中的正文', '[图]']);
+      expect(result.missingMediaCount, 0);
+    });
+
+    test('retries trimmed key when keystore has trailing newline', () {
+      final work = Directory(p.join(temp.path, 'v4_nl'))..createSync();
+      final fixture = TianyueBackupFixture(work)
+        ..diary(1, content: '[{"insert":"带换行密钥\\n"}]', diaryAt: _dateSec);
+      final zip = fixture.pack(
+        keystoreContent: '${TianyueBackupFixture.defaultKey}\r\n',
+      );
+      final extracted = _extractZip(temp, 'v4_nl_extracted', zip);
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: zip.path, extractedPath: extracted.path),
+        media,
+      );
+
+      expect(result.entries.single.contentText, '带换行密钥');
+    });
+
+    test('falls back to SQLCipher 3 profile automatically', () {
+      final work = Directory(p.join(temp.path, 'v3'))..createSync();
+      final fixture = TianyueBackupFixture(work, sqlCipherV3: true)
+        ..diary(1, content: '[{"insert":"旧版加密库\\n"}]', diaryAt: _dateSec);
+      final zip = fixture.pack(rootDir: '');
+      final extracted = _extractZip(temp, 'v3_extracted', zip);
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: zip.path, extractedPath: extracted.path),
+        media,
+      );
+
+      expect(result.entries.single.contentText, '旧版加密库');
+    });
+
+    test('imports standalone unencrypted db.sqlite directly', () {
+      backup
+        ..diary(1, content: '[{"insert":"明文单库\\n"}]', diaryAt: _dateSec)
+        ..database.close();
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: backup.dbPath),
+        media,
+      );
+
+      expect(result.entries.single.contentText, '明文单库');
+    });
+
+    test('rejects encrypted db.sqlite when keystore is missing or wrong', () {
+      final missingWork = Directory(p.join(temp.path, 'no_key'))..createSync();
+      final missingFixture = TianyueBackupFixture(missingWork)
+        ..diary(1, content: '[{"insert":"密文\\n"}]', diaryAt: _dateSec);
+      final missingZip = missingFixture.pack(includeKeystore: false);
+      final missingDir = _extractZip(temp, 'no_key_extracted', missingZip);
+
+      expect(
+        () => parseTianyueDiaryExport(
+          JournalImportInput(
+            filePath: missingZip.path,
+            extractedPath: missingDir.path,
+          ),
+          media,
+        ),
+        throwsA(
+          isA<JournalImportFormatException>()
+              .having(
+                (e) => e.source,
+                'source',
+                JournalImportSource.tianyueDiary,
+              )
+              .having((e) => e.encrypted, 'encrypted', isTrue),
+        ),
+      );
+
+      // 单独选择的加密 db.sqlite 也明确报 encrypted。
+      final standaloneEnc = File(
+        p.join(missingDir.path, 'TianYueDiary', 'db.sqlite'),
+      );
+      expect(
+        () => parseTianyueDiaryExport(
+          JournalImportInput(filePath: standaloneEnc.path),
+          media,
+        ),
+        throwsA(
+          isA<JournalImportFormatException>().having(
+            (e) => e.encrypted,
+            'encrypted',
+            isTrue,
+          ),
+        ),
+      );
+
+      // 错误密钥同样报 encrypted。
+      final wrongWork = Directory(p.join(temp.path, 'wrong_key'))..createSync();
+      final wrongFixture = TianyueBackupFixture(wrongWork)
+        ..diary(1, content: '[{"insert":"密文\\n"}]', diaryAt: _dateSec);
+      final wrongZip = wrongFixture.pack(keystoreContent: 'not-the-right-key');
+      final wrongDir = _extractZip(temp, 'wrong_key_extracted', wrongZip);
+
+      expect(
+        () => parseTianyueDiaryExport(
+          JournalImportInput(
+            filePath: wrongZip.path,
+            extractedPath: wrongDir.path,
+          ),
+          media,
+        ),
+        throwsA(
+          isA<JournalImportFormatException>().having(
+            (e) => e.encrypted,
+            'encrypted',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
+    test('rejects corrupted truncated file as unrecognized format', () {
+      final dir = _writeTree(temp, 'corrupt_enc', {
+        'TianYueDiary/db.sqlite': Uint8List.fromList(List.filled(300, 0xAB)),
+        'TianYueDiary/keystore': TianyueBackupFixture.defaultKey,
+      });
+
+      expect(
+        () => parseTianyueDiaryExport(
+          JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+          media,
+        ),
+        throwsA(
+          isA<JournalImportFormatException>().having(
+            (e) => e.encrypted,
+            'encrypted',
+            isFalse,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('body & embeds', () {
+    test('preserves rich Quill Delta formatting, all custom embeds, audio '
+        'duration, file display name, grid dedup and skips video surface', () {
+      assetFile('Assets/Images/inline.jpg', _jpeg);
+      assetFile('Assets/Images/grid1.jpg', _jpeg);
+      assetFile('Assets/Images/grid2.jpg', _jpeg);
+      assetFile('Assets/Images/poster.png', _jpeg);
+      assetFile('Assets/Videos/clip.mp4', _mp4);
+      assetFile('Assets/Audios/voice.m4a', _m4a);
+      assetFile('Assets/Others/stored_123.pdf', _pdf);
+      assetFile('Assets/Others/notes.pdf', _pdf);
+
+      final dataUri = 'data:image/jpeg;base64,${base64.encode(_jpeg)}';
+      backup
+        ..diary(
+          1,
+          title: '富文本全量',
+          content: jsonEncode([
+            {'insert': '大标题'},
+            {
+              'insert': '\n',
+              'attributes': {'header': 1},
+            },
+            {
+              'insert': '红粗',
+              'attributes': {
+                'bold': true,
+                'italic': true,
+                'underline': true,
+                'strike': true,
+                'color': '#FFE91E63',
+                'background': '#FFFFF59D',
+                'size': 'large',
+              },
+            },
+            {
+              'insert': '黑字',
+              'attributes': {'color': '#FF000000'},
+            },
+            {
+              'insert': 'code',
+              'attributes': {'code': true},
+            },
+            {
+              'insert': '上标',
+              'attributes': {'script': 'super'},
+            },
+            {
+              'insert': '外链',
+              'attributes': {'link': 'https://example.com'},
+            },
+            {'insert': '\n'},
+            {'insert': '居中段落'},
+            {
+              'insert': '\n',
+              'attributes': {'align': 'center'},
+            },
+            {'insert': '已完成待办'},
+            {
+              'insert': '\n',
+              'attributes': {'list': 'checked', 'indent': 1},
+            },
+            {'insert': '引用内容'},
+            {
+              'insert': '\n',
+              'attributes': {'blockquote': true},
+            },
+            {'insert': 'print(1)'},
+            {
+              'insert': '\n',
+              'attributes': {'code-block': true},
+            },
+            {
+              'insert': {'image': 'inline.jpg'},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'video': 'clip.mp4'},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'audio': 'voice.m4a'},
+            },
+            {'insert': '\n'},
+            // 天悦 StringEx.toBlockEmbed 写出的嵌套 JSON custom embed。
+            {
+              'insert': {'custom': '{"custom":"stored_123.pdf"}'},
+            },
+            {'insert': '\n'},
+            // 天悦 Markdown 导入写出的 other embed。
+            {
+              'insert': {'other': 'notes.pdf'},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'divider': 'solid'},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'image': 'https://example.com/remote.png'},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'image': dataUri},
+            },
+            {'insert': '\n'},
+            {
+              'insert': {'image': 'missing_inline.jpg'},
+            },
+            {'insert': '\n'},
+          ]),
+          plainContent: '不应使用纯文本副本',
+          diaryAt: _dateSec,
+        )
+        // application == 0：正文内嵌（inline.jpg 已内嵌；orphan.jpg 已被正文删除，不应复活）。
+        ..media(1, diaryId: 1, type: 0, application: 0, path: 'inline.jpg')
+        ..media(2, diaryId: 1, type: 0, application: 0, path: 'orphan.jpg')
+        ..media(
+          3,
+          diaryId: 1,
+          type: 1,
+          application: 0,
+          path: 'clip.mp4',
+          surface: 'poster.png',
+        )
+        ..media(
+          4,
+          diaryId: 1,
+          type: 2,
+          application: 0,
+          path: 'voice.m4a',
+          duration: 12500,
+        )
+        ..media(
+          5,
+          diaryId: 1,
+          type: 3,
+          application: 0,
+          path: 'stored_123.pdf',
+          name: '年度报告.pdf',
+        )
+        ..media(
+          6,
+          diaryId: 1,
+          type: 3,
+          application: 0,
+          path: 'notes.pdf',
+          name: '', // 空名应退回文件原名 notes.pdf，而不是空白。
+        )
+        // application == 1：缩略图格附件，按 sequence 排序；inline.jpg 已内嵌应去重。
+        ..media(
+          7,
+          diaryId: 1,
+          type: 0,
+          application: 1,
+          sequence: 2,
+          path: 'grid2.jpg',
+        )
+        ..media(
+          8,
+          diaryId: 1,
+          type: 0,
+          application: 1,
+          sequence: 1,
+          path: 'grid1.jpg',
+        )
+        ..media(
+          9,
+          diaryId: 1,
+          type: 0,
+          application: 1,
+          sequence: 0,
+          path: 'inline.jpg',
+        );
+
+      final result = parsePlainDir();
+      final entry = result.entries.single;
+
+      expect(_lines(entry), [
+        '大标题',
+        '红粗黑字code上标外链',
+        '居中段落',
+        '已完成待办',
+        '引用内容',
+        'print(1)',
+        '[图]',
+        '[视频]',
+        '[录音]',
+        '[attachment]',
+        '[attachment]',
+        '[---]',
+        '[图]',
+        '[图]',
+        '[图]',
+        '[图]',
+      ]);
+      expect(_attributesOf(entry, '红粗'), {
+        'bold': true,
+        'italic': true,
+        'underline': true,
+        'strike': true,
+        'color': '#FFE91E63',
+        'background': '#FFFFF59D',
+        'size': 'large',
+      });
+      // 默认黑色被滤掉，不再附带 color。
+      expect(_attributesOf(entry, '黑字'), isNull);
+      expect(_attributesOf(entry, 'code'), {'code': true});
+      expect(_attributesOf(entry, '上标'), {'script': 'super'});
+      expect(_attributesOf(entry, '外链'), {'link': 'https://example.com'});
+      expect(_lineAttributesFor(entry, '大标题'), {'header': 1});
+      expect(_lineAttributesFor(entry, '居中段落'), {'align': 'center'});
+      expect(_lineAttributesFor(entry, '已完成待办'), {
+        'list': 'checked',
+        'indent': 1,
+      });
+      expect(_lineAttributesFor(entry, '引用内容'), {'blockquote': true});
+      expect(_lineAttributesFor(entry, 'print(1)'), {'code-block': true});
+
+      // 检查音频毫秒时长与附件原名。
+      final embeds = _embedsOf(entry);
+      final audioEmbed = embeds.firstWhere(
+        (e) => e.containsKey(diaryAudioEmbedType),
+      );
+      final audio = DiaryAudioAttachment.tryDecode(
+        audioEmbed[diaryAudioEmbedType] as String,
+      )!;
+      expect(audio.duration, const Duration(milliseconds: 12500));
+
+      final attachments = embeds
+          .where((e) => e.containsKey(diaryAttachmentEmbedType))
+          .map(
+            (e) => DiaryFileAttachment.tryDecode(
+              e[diaryAttachmentEmbedType] as String,
+            )!,
+          )
+          .toList();
+      expect(attachments.map((a) => a.name).toList(), [
+        '年度报告.pdf',
+        'notes.pdf',
+      ]);
+
+      // 远程图片保留原 URL，且视频封面 poster.png 未被当成图片导入。
+      final imagePaths = embeds
+          .where((e) => e.containsKey('image'))
+          .map((e) => e['image'] as String)
+          .toList();
+      expect(imagePaths, contains('https://example.com/remote.png'));
+      expect(imagePaths.any((path) => path.contains('poster')), isFalse);
+      // 缩略图格顺序：grid1 在 grid2 前。
+      final grid1Idx = imagePaths.indexWhere((path) => path.contains('grid1'));
+      final grid2Idx = imagePaths.indexWhere((path) => path.contains('grid2'));
+      expect(grid1Idx, greaterThan(0));
+      expect(grid2Idx, greaterThan(grid1Idx));
+      // 只有 missing_inline.jpg 缺失（orphan.jpg 已被正文删除，不计缺失）。
+      expect(result.missingMediaCount, 1);
+    });
+
+    test('falls back to plain_content when Delta JSON is invalid and keeps '
+        'all attached medias', () {
+      assetFile('Assets/Images/a.jpg', _jpeg);
+      backup
+        ..diary(
+          1,
+          content: '{not-valid-delta',
+          plainContent: '纯文本兜底\uFFFC\n第二行',
+          diaryAt: _dateSec,
+        )
+        ..media(1, diaryId: 1, type: 0, application: 0, path: 'a.jpg');
+
+      final result = parsePlainDir();
+      expect(_lines(result.entries.single), ['纯文本兜底', '第二行', '[图]']);
+      expect(result.missingMediaCount, 0);
+    });
+
+    test('photo-only diary does not start with a leading blank line', () {
+      assetFile('Assets/Images/only.jpg', _jpeg);
+      backup
+        ..diary(1, content: '', plainContent: '', diaryAt: _dateSec)
+        ..media(1, diaryId: 1, type: 0, application: 1, path: 'only.jpg');
+
+      expect(_lines(parsePlainDir().entries.single), ['[图]']);
+    });
+  });
+
+  group('metadata', () {
+    test('maps nested categories, nested tags, moods, weathers, locations '
+        '(GCJ-02 to WGS-84 & native WGS-84), pin and extra metadata', () {
+      backup
+        ..category(1, '旅行')
+        ..category(2, '云南', parentId: 1)
+        ..category(3, '大理', parentId: 2)
+        // 循环分类，验证不死循环。
+        ..category(10, '循环A', parentId: 11)
+        ..category(11, '循环B', parentId: 10)
+        // 已删除分类。
+        ..category(12, '已删分类', isDeleted: 1)
+        ..tag(1, '风景')
+        ..tag(2, '洱海', parentId: 1)
+        ..tag(3, '已删标签', isDeleted: 1)
+        ..feel(1, 2) // 开心 -> 5
+        ..feel(2, 99, title: '微醺') // 自定义心情 -> moodLevel null, sourceMetadata 保留
+        ..feel(3, 6) // 大哭 -> 1
+        ..weather(
+          1,
+          weatherType: 0,
+          weatherText: '晴',
+          temperature: '24',
+          windDirection: '东南',
+          windPower: '3级',
+          humidity: '55%',
+        )
+        ..weather(2, weatherType: 4, temperature: '-2℃')
+        ..location(
+          1,
+          title: '大理古城',
+          province: '云南省',
+          city: '大理白族自治州',
+          district: '大理市',
+          latitude: 25.6940,
+          longitude: 100.1636,
+          coord: 0, // 旧版高德 GCJ-02 -> 应转为 WGS-84
+        )
+        ..location(
+          2,
+          province: '北京市',
+          city: '北京市',
+          district: '朝阳区',
+          latitude: 39.9042,
+          longitude: 116.4074,
+          coord: 1, // 已是 WGS-84 -> 保持原值
+        )
+        ..diary(
+          1,
+          title: '洱海日落',
+          content: '[{"insert":"很美\\n"}]',
+          categoryId: 3,
+          feelId: 1,
+          weatherId: 1,
+          locationId: 1,
+          sequence: 5,
+          favorite: 1,
+          score: 4.5,
+          secret: 1,
+          viewCount: 12,
+          diaryAt: _dateSec,
+          createAt: _dateSec + 60,
+          updateAt: _dateSec + 3600,
+        )
+        ..diary(
+          2,
+          content: '[{"insert":"微醺夜\\n"}]',
+          categoryId: 10,
+          feelId: 2,
+          weatherId: 2,
+          locationId: 2,
+          diaryAt: _dateSec + 10,
+        )
+        ..diary(
+          3,
+          content: '[{"insert":"未分类\\n"}]',
+          categoryId: 12, // 指向已删除分类 -> 不归类
+          feelId: 3,
+          diaryAt: _dateSec + 20,
+        )
+        ..tagDiary(1, 2)
+        ..tagDiary(1, 1)
+        ..tagDiary(1, 2) // 重复关联应去重
+        ..tagDiary(1, 3) // 已删标签
+        ..tagDiary(2, 1, isDeleted: 1); // 已删关联
+
+      final [a, b, c] = parsePlainDir().entries;
+
+      expect(a.notebooks, ['旅行 / 云南 / 大理']);
+      expect(a.tags, ['风景/洱海', '风景']);
+      expect(a.moodLevel, 5);
+      expect(a.weather, '晴 24℃');
+      expect(a.location, '大理古城');
+      // GCJ-02 -> WGS-84 后经纬度发生几百米级偏移（≠ 原值，且偏移 < 0.01°）。
+      expect(a.latitude, isNot(closeTo(25.6940, 1e-6)));
+      expect(a.longitude, isNot(closeTo(100.1636, 1e-6)));
+      expect((a.latitude! - 25.6940).abs(), lessThan(0.01));
+      expect((a.longitude! - 100.1636).abs(), lessThan(0.01));
+      expect(a.pinned, isTrue);
+      expect(a.createdAt, DateTime(2024, 2, 29, 8, 30));
+      expect(a.updatedAt, DateTime(2024, 2, 29, 9, 30));
+      expect(a.sourceMetadata, {
+        'mood': '开心',
+        'feelType': 2,
+        'favorite': true,
+        'score': 4.5,
+        'locked': true,
+        'viewCount': 12,
+        'windDirection': '东南',
+        'windPower': '3级',
+        'humidity': '55%',
+      });
+
+      expect(b.notebooks, ['循环B / 循环A']);
+      expect(b.tags, isEmpty);
+      expect(b.moodLevel, isNull);
+      expect(b.sourceMetadata, {'mood': '微醺', 'feelType': 99});
+      expect(b.weather, '雨 -2℃');
+      expect(b.location, '北京市 朝阳区');
+      expect(b.latitude, closeTo(39.9042, 1e-9));
+      expect(b.longitude, closeTo(116.4074, 1e-9));
+      expect(b.pinned, isFalse);
+
+      expect(c.notebooks, isEmpty);
+      expect(c.moodLevel, 1);
+      expect(c.sourceMetadata, {'mood': '大哭', 'feelType': 6});
+    });
+
+    test(
+      'preserves a single category in notebooks (unlike forced default book)',
+      () {
+        backup
+          ..category(1, '工作')
+          ..diary(
+            1,
+            content: '[{"insert":"周报\\n"}]',
+            categoryId: 1,
+            diaryAt: _dateSec,
+          );
+
+        expect(parsePlainDir().entries.single.notebooks, ['工作']);
+      },
+    );
+  });
+
+  group('comments', () {
+    test('appends active comments in time order with AI badge and comment '
+        'medias, excluding deleted ones', () {
+      assetFile('Assets/Images/reply.jpg', _jpeg);
+      backup
+        ..diary(1, content: '[{"insert":"原日记\\n"}]', diaryAt: _dateSec)
+        ..comment(
+          2,
+          1,
+          content:
+              '[{"insert":"AI 的温暖回应","attributes":{"italic":true}},{"insert":"\\n"}]',
+          commentRole: 'tian',
+          createAt: DateTime(2024, 3, 2, 9, 5).millisecondsSinceEpoch ~/ 1000,
+        )
+        ..comment(
+          1,
+          1,
+          plainContent: '补充记录',
+          createAt: DateTime(2024, 3, 1, 21, 0).millisecondsSinceEpoch ~/ 1000,
+        )
+        ..comment(
+          3,
+          1,
+          plainContent: '已删除评论',
+          createAt: DateTime(2024, 3, 3, 10, 0).millisecondsSinceEpoch ~/ 1000,
+          isDeleted: 1,
+        )
+        ..media(10, commentId: 1, type: 0, application: 1, path: 'reply.jpg');
+
+      final entry = parsePlainDir().entries.single;
+      expect(_lines(entry), [
+        '原日记',
+        '[---]',
+        '2024-03-01 21:00',
+        '补充记录',
+        '[图]',
+        '2024-03-02 09:05 · AI',
+        'AI 的温暖回应',
+      ]);
+      expect(_attributesOf(entry, '2024-03-01 21:00'), {'bold': true});
+      expect(_attributesOf(entry, '2024-03-02 09:05 · AI'), {'bold': true});
+      expect(_attributesOf(entry, 'AI 的温暖回应'), {'italic': true});
+    });
+  });
+
+  group('exclusions & legacy schemas', () {
+    test(
+      'skips trash, tombstones and active templates, counts undated rows',
+      () {
+        backup
+          ..diary(1, content: '[{"insert":"保留\\n"}]', diaryAt: _dateSec)
+          ..diary(
+            2,
+            content: '[{"insert":"回收站\\n"}]',
+            diaryAt: _dateSec,
+            isDeleted: 1,
+          )
+          ..diary(
+            3,
+            content: '[{"insert":"墓碑\\n"}]',
+            diaryAt: _dateSec,
+            isDeleted: -1,
+          )
+          ..diary(4, content: '[{"insert":"模板\\n"}]', diaryAt: _dateSec)
+          ..template(4)
+          // 已删除的模板记录不应误杀普通日记。
+          ..diary(5, content: '[{"insert":"曾是模板\\n"}]', diaryAt: _dateSec)
+          ..template(5, isDeleted: 1)
+          ..diary(6, content: '[{"insert":"缺日期\\n"}]', diaryAt: 0, createAt: 0);
+
+        final result = parsePlainDir();
+        expect(result.entries.map((e) => e.sourceKey).toList(), ['1', '5']);
+        expect(result.skippedNotes, {JournalSkipReason.unreadable: 1});
+      },
+    );
+
+    test(
+      'imports minimal legacy database missing newer tables and columns',
+      () {
+        backup.database.close();
+        File(backup.dbPath).deleteSync();
+        final legacy = sqlite3.open(backup.dbPath);
+        legacy
+          ..execute(
+            'CREATE TABLE diaries (id INTEGER PRIMARY KEY, title TEXT, '
+            'content TEXT, create_at INTEGER)',
+          )
+          ..execute('INSERT INTO diaries VALUES (1, ?, ?, ?)', [
+            '老版本标题',
+            '老版本纯文本',
+            _dateSec * 1000,
+          ])
+          ..close();
+
+        final result = parseTianyueDiaryExport(
+          JournalImportInput(filePath: export.path, extractedPath: export.path),
+          media,
+        );
+        final entry = result.entries.single;
+        expect(entry.title, '老版本标题');
+        expect(entry.contentText, '老版本纯文本');
+        expect(entry.createdAt, DateTime(2024, 2, 29, 8, 30));
+      },
+    );
+  });
+
+  group('non-database exports', () {
+    test('JSON export ZIP handles wrapper folder, nested categories, shared '
+        'media and missing media count', () {
+      final dir = _writeTree(temp, 'json_export', {
+        'TYDiaryExport-json-Phone-v1.9.0-20260401120000/生活/日常/20240229083000.json':
+            [
+              {'insert': '第一篇\n'},
+              {
+                'insert': {'image': 'shared.jpg'},
+              },
+              {'insert': '\n'},
+              {
+                'insert': {'image': 'gone.jpg'},
+              },
+              {'insert': '\n'},
+            ],
+        'TYDiaryExport-json-Phone-v1.9.0-20260401120000/生活/日常/20240301090000.json':
+            [
+              {'insert': '第二篇共用图片\n'},
+              {
+                'insert': {'image': 'shared.jpg'},
+              },
+              {'insert': '\n'},
+            ],
+        'TYDiaryExport-json-Phone-v1.9.0-20260401120000/生活/日常/assets/shared.jpg':
+            _jpeg,
+      });
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      expect(result.entries, hasLength(2));
+      expect(result.entries[0].notebooks, ['生活 / 日常']);
+      expect(result.entries[0].createdAt, DateTime(2024, 2, 29, 8, 30));
+      expect(_lines(result.entries[0]), ['第一篇', '[图]']);
+      expect(_lines(result.entries[1]), ['第二篇共用图片', '[图]']);
+      expect(result.missingMediaCount, 1);
+    });
+
+    test('imports standalone Tianyue Quill Delta .json file', () {
+      final file = File(p.join(temp.path, '20240229083000.json'))
+        ..writeAsStringSync(
+          jsonEncode([
+            {'insert': '单篇 JSON 导出\n'},
+          ]),
+        );
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: file.path),
+        media,
+      );
+
+      expect(result.entries.single.contentText, '单篇 JSON 导出');
+      expect(result.entries.single.createdAt, DateTime(2024, 2, 29, 8, 30));
+    });
+
+    test('TextBundle export ZIP converts media links into embeds', () {
+      final dir = _writeTree(temp, 'tb_export', {
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/游记/20240229083000.textbundle/info.json':
+            {
+              'version': 2,
+              'type': 'net.daringfireball.markdown',
+              'creatorIdentifier': 'com.tianyueapp.diary',
+            },
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/游记/20240229083000.textbundle/text.md':
+            '# 标题\n\n正文\n\n![](assets/p.jpg)\n\n[clip.mp4](assets/clip.mp4)\n\n[voice.m4a](assets/voice.m4a)\n',
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/游记/20240229083000.textbundle/assets/p.jpg':
+            _jpeg,
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/游记/20240229083000.textbundle/assets/clip.mp4':
+            _mp4,
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/游记/20240229083000.textbundle/assets/voice.m4a':
+            _m4a,
+      });
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      final entry = result.entries.single;
+      expect(entry.notebooks, ['游记']);
+      expect(_lines(entry), [
+        '标题',
+        '',
+        '正文',
+        '',
+        '[图]',
+        '',
+        '[视频]',
+        '',
+        '[录音]',
+      ]);
+      expect(result.missingMediaCount, 0);
+    });
+
+    test('Markdown export ZIP preserves formatting, attachments and nested '
+        'categories', () {
+      final dir = _writeTree(temp, 'md_export', {
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/读书/20240229083000.md':
+            '**摘录**\n\n![](assets/book.jpg)\n\n[doc.pdf](assets/doc.pdf)\n',
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/读书/assets/book.jpg': _jpeg,
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/读书/assets/doc.pdf': _pdf,
+      });
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      final entry = result.entries.single;
+      expect(entry.notebooks, ['读书']);
+      expect(_lines(entry), ['摘录', '', '[图]', '', '[attachment]']);
+      expect(_attributesOf(entry, '摘录'), {'bold': true});
+    });
+
+    test('HTML export ZIP maps ql-align / ql-size / checklist and ./assets', () {
+      final dir = _writeTree(temp, 'html_export', {
+        'TYDiaryExport-html-Phone-v1.9.0-20260401/20240229083000.html':
+            '<p class="ql-align-center"><span class="ql-size-large">居中大字</span></p>'
+            '<ul><li data-checked="true">做完</li><li data-checked="false">待办</li></ul>'
+            '<p><img src="./assets/p.jpg"></p>'
+            '<p><a href="./assets/voice.m4a">录音</a></p>',
+        'TYDiaryExport-html-Phone-v1.9.0-20260401/assets/p.jpg': _jpeg,
+        'TYDiaryExport-html-Phone-v1.9.0-20260401/assets/voice.m4a': _m4a,
+      });
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      final entry = result.entries.single;
+      expect(_lines(entry), ['居中大字', '做完', '待办', '[图]', '[录音]']);
+      expect(_attributesOf(entry, '居中大字'), {'size': 'large'});
+      expect(_lineAttributesFor(entry, '居中大字'), {'align': 'center'});
+      expect(_lineAttributesFor(entry, '做完'), {'list': 'checked'});
+      expect(_lineAttributesFor(entry, '待办'), {'list': 'unchecked'});
+      expect(result.missingMediaCount, 0);
+    });
+
+    test('TXT export ZIP preserves leading whitespace and blank lines', () {
+      final dir = _writeTree(temp, 'txt_export', {
+        'TYDiaryExport-txt-Phone-v1.9.0-20260401/随笔/20240229083000.txt':
+            '　　第一段\n\n  **原样符号**',
+      });
+
+      final result = parseTianyueDiaryExport(
+        JournalImportInput(filePath: dir.path, extractedPath: dir.path),
+        media,
+      );
+
+      final entry = result.entries.single;
+      expect(entry.notebooks, ['随笔']);
+      expect(_lines(entry), ['　　第一段', '', '  **原样符号**']);
+    });
+
+    test('rejects unrecognized ZIP and non-Tianyue JSON files', () {
+      final randomDir = _writeTree(temp, 'random', {
+        'readme.txt': 'hello world',
+      });
+      final dayOneJson = File(p.join(temp.path, '20240229083000.json'))
+        ..writeAsStringSync(jsonEncode({'entries': []}));
+
+      for (final input in [
+        JournalImportInput(
+          filePath: randomDir.path,
+          extractedPath: randomDir.path,
+        ),
+        JournalImportInput(filePath: dayOneJson.path),
+      ]) {
+        expect(
+          () => parseTianyueDiaryExport(input, media),
+          throwsA(
+            isA<JournalImportFormatException>().having(
+              (e) => e.encrypted,
+              'encrypted',
+              isFalse,
+            ),
+          ),
+        );
+      }
+    });
+  });
+
+  group('unit helpers', () {
+    test('maps all 8 built-in moods accurately', () {
+      expect(
+        [for (var i = 0; i <= 7; i++) TianyueFeel(feelType: i).moodLevel],
+        [3, 4, 5, 5, 2, 2, 1, 1],
+      );
+      expect(const TianyueFeel(feelType: 8).moodLevel, isNull);
+      expect(const TianyueFeel().moodLevel, isNull);
+      expect(const TianyueFeel(feelType: 0).displayName, '平常');
+      expect(const TianyueFeel(feelType: 7).displayName, '愤怒');
+      expect(const TianyueFeel(feelType: 0, title: '平静').displayName, '平静');
+    });
+
+    test('formats weather and temperature variants cleanly', () {
+      expect(
+        const TianyueWeather(
+          weatherType: 0,
+          weatherText: '多云转晴',
+          temperature: '26.5',
+        ).format(),
+        '多云转晴 27℃',
+      );
+      expect(
+        const TianyueWeather(weatherType: 5, temperature: '-3℃').format(),
+        '雪 -3℃',
+      );
+      expect(const TianyueWeather(temperature: '18').format(), '18℃');
+      expect(const TianyueWeather().format(), isNull);
+    });
+
+    test('converts China GCJ-02 coordinates and leaves abroad untouched', () {
+      final converted = gcj02ToWgs84(31.2304, 121.4737);
+      expect((converted.latitude - 31.2304).abs(), greaterThan(1e-4));
+      expect((converted.longitude - 121.4737).abs(), greaterThan(1e-4));
+
+      // 海外（伦敦）不做偏移。
+      final abroad = gcj02ToWgs84(51.5074, -0.1278);
+      expect(abroad.latitude, 51.5074);
+      expect(abroad.longitude, -0.1278);
+    });
+
+    test('parses timestamps across seconds, millis, micros and ISO-8601', () {
+      final expected = DateTime(2024, 2, 29, 8, 30);
+      expect(tianyueTime(_dateSec), expected);
+      expect(tianyueTime(_dateSec * 1000), expected);
+      expect(tianyueTime(_dateSec * 1000000), expected);
+      expect(tianyueTime('2024-02-29 08:30:00'), expected);
+      expect(tianyueTime(0), isNull);
+      expect(tianyueTime(-1), isNull);
+    });
+
+    test('parses Tianyue export filename timestamps', () {
+      expect(
+        parseTianyueFileNameDate('20240229083015'),
+        DateTime(2024, 2, 29, 8, 30, 15),
+      );
+      expect(
+        parseTianyueFileNameDate('20240229083015_1'),
+        DateTime(2024, 2, 29, 8, 30, 15),
+      );
+      expect(parseTianyueFileNameDate('20240230083015'), isNull);
+      expect(parseTianyueFileNameDate('notes'), isNull);
+    });
+
+    test('detects plaintext SQLite vs page-aligned SQLCipher files', () {
+      final plainFile = File(p.join(temp.path, 'plain.sqlite'))
+        ..writeAsBytesSync(
+          Uint8List(1024)..setRange(0, 16, 'SQLite format 3\x00'.codeUnits),
+        );
+      final encFile = File(p.join(temp.path, 'enc.sqlite'))
+        ..writeAsBytesSync(Uint8List.fromList(List.filled(4096, 0x7E)));
+      final tinyFile = File(p.join(temp.path, 'tiny.bin'))
+        ..writeAsBytesSync(Uint8List(8));
+
+      expect(isPlainSqliteFile(plainFile), isTrue);
+      expect(looksLikeSqlCipherFile(plainFile), isFalse);
+      expect(isPlainSqliteFile(encFile), isFalse);
+      expect(looksLikeSqlCipherFile(encFile), isTrue);
+      expect(isPlainSqliteFile(tinyFile), isFalse);
+      expect(looksLikeSqlCipherFile(tinyFile), isFalse);
+    });
+
+    test('normalizes URL-encoded media keys and drops invalid Quill docs', () {
+      expect(
+        tianyueMediaKey('assets/2024%20%E7%85%A7%E7%89%87.JPG?v=1'),
+        '2024 照片.jpg',
+      );
+      expect(decodeTianyueQuillOps(''), isNull);
+      expect(decodeTianyueQuillOps('{"entries":[]}'), isNull);
+      expect(decodeTianyueQuillOps('[{"retain": 3}]'), isNull);
+      expect(
+        decodeTianyueQuillOps(
+          '[{"insert":"ok"},{"retain":1},{"insert":"\\n"}]',
+        ),
+        [
+          {'insert': 'ok'},
+          {'insert': '\n'},
+        ],
+      );
+    });
+  });
+}

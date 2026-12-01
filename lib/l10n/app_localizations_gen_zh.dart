@@ -2077,6 +2077,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '「导入导出」中导出的压缩包（.lld），或压缩成 .zip 的备份文件夹';
 
   @override
+  String get journalImportTianyueDiary => '天悦日记';
+
+  @override
+  String get journalImportTianyueDiaryHint =>
+      '「导出日记」导出的数据库 / JSON / TextBundle / Markdown / HTML / TXT 压缩包（.zip），或备份压缩包';
+
+  @override
   String get journalImportEvernote => '印象笔记 / Evernote';
 
   @override

@@ -22,6 +22,7 @@ import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comments_section.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_trailing_region.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_reading_editor/diary_reading_editor_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_share_widgets.dart';
@@ -51,6 +52,7 @@ void main() {
     int paragraphs = 1,
     bool inNotebook = false,
     bool openInEditor = false,
+    bool edited = false,
   }) async {
     final encoded = DiaryPreviewSettings(
       current: style,
@@ -79,8 +81,19 @@ void main() {
       contentText: body.join('\n'),
       metadataJson: '{"context":{"moodEmoji":"😊","location":"West Lake"}}',
       tagIds: <int>[tagId],
+      createdAtOverride: edited ? DateTime(2026, 1, 1, 9) : null,
       notebookIds: notebookId == null ? null : <String>[notebookId],
     );
+    if (edited) {
+      await database.updateDiary(
+        diaryId: diaryId,
+        title: 'Seaside',
+        contentDocJson: '[{"insert":"${body.join('\\n')}\\n"}]',
+        contentText: body.join('\n'),
+        metadataJson: '{"context":{"moodEmoji":"😊","location":"West Lake"}}',
+        tagIds: <int>[tagId],
+      );
+    }
   }
 
   tearDown(() => database.close());
@@ -91,8 +104,9 @@ void main() {
     WidgetTester tester, {
     Brightness brightness = Brightness.light,
     bool ai = false,
+    Size screenSize = const Size(400, 900),
   }) async {
-    tester.view.physicalSize = const Size(400, 900);
+    tester.view.physicalSize = screenSize;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     late Future<Object?> result;
@@ -656,4 +670,51 @@ void main() {
     expect(menuItem(l10n.aiReplyMoreItem), findsOneWidget);
     await unmount(tester);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'last-edited footer stays left-aligned with the body in rich text and '
+      'source mode when it is the only trailing block (${brightness.name})',
+      (tester) async {
+        await prepare(edited: true);
+        await openEditor(tester, brightness: brightness);
+        final l10n = l10nOf(tester);
+
+        final titleLeft = tester.getTopLeft(find.byType(TextField).first).dx;
+        final editedLine = find.byType(DiaryPreviewEditedLine);
+        expect(editedLine, findsOneWidget);
+        expect(tester.getTopLeft(editedLine).dx, closeTo(titleLeft, 0.5));
+        expect(
+          tester.getSize(find.byType(DiaryEditorTrailingRegion)).width,
+          closeTo(400, 0.5),
+        );
+
+        // 切到 Markdown 源码模式：页尾沿用同一份 footer，同样保持左对齐。
+        await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+        await tester.pumpAndSettle();
+        expect(editedLine, findsOneWidget);
+        expect(tester.getTopLeft(editedLine).dx, closeTo(titleLeft, 0.5));
+        expect(tester.takeException(), isNull);
+        await unmount(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'last-edited footer aligns with the centered content column on wide '
+    'screens',
+    (tester) async {
+      await prepare(edited: true);
+      await openEditor(tester, screenSize: const Size(1200, 900));
+
+      final titleLeft = tester.getTopLeft(find.byType(TextField).first).dx;
+      final editedLine = find.byType(DiaryPreviewEditedLine);
+      expect(editedLine, findsOneWidget);
+      // 宽屏正文列居中，但“最后编辑于”仍在正文列左缘而非再次居中或贴屏幕左边。
+      expect(titleLeft, greaterThan(100));
+      expect(tester.getTopLeft(editedLine).dx, closeTo(titleLeft, 0.5));
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    },
+  );
 }

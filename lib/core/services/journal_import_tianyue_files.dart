@@ -46,24 +46,28 @@ JournalImportParseResult parseTianyueFileExport(
   final entries = <JournalImportEntry>[];
   final issues = JournalImportIssues();
   final keys = JournalKeyRegistry();
+  final pendingAudioPaths = <String>{};
   var recognizedAny = layout.hasTianyueWrapper;
 
-  // 1. 先识别 TextBundle（`*.textbundle/text.md`），避免它的 `text.md` 与
-  // `info.json` 再被当作普通 Markdown / JSON 重复扫描。
+  // 1. 先一次遍历登记每个 TextBundle 及其成员路径，避免每识别一个 bundle
+  // 就重新扫描整个导出文件列表（防大导出包下的平方级开销），并防止其中的
+  // `text.md` 与 `info.json` 再被当作普通 Markdown / JSON 重复扫描。
   final consumedPaths = <String>{};
-  final bundleDirs = <String>{};
+  final bundleMembers = <String, List<String>>{};
   for (final file in files) {
     final segments = _relativeSegments(file.path, layout.root);
     final bundleIndex = segments.indexWhere(
       (segment) => segment.toLowerCase().endsWith('.textbundle'),
     );
     if (bundleIndex >= 0) {
-      bundleDirs.add(
-        p.joinAll([layout.root, ...segments.sublist(0, bundleIndex + 1)]),
-      );
+      final bundleDir = p.joinAll([
+        layout.root,
+        ...segments.sublist(0, bundleIndex + 1),
+      ]);
+      (bundleMembers[bundleDir] ??= <String>[]).add(file.path);
     }
   }
-  final sortedBundles = bundleDirs.toList()..sort();
+  final sortedBundles = bundleMembers.keys.toList()..sort();
   for (final bundleDir in sortedBundles) {
     final parsed = _parseTextBundle(
       bundleDir,
@@ -72,12 +76,11 @@ JournalImportParseResult parseTianyueFileExport(
       media,
       keys,
       issues,
+      pendingAudioPaths,
     );
     if (parsed == null) continue;
     recognizedAny = true;
-    for (final file in files) {
-      if (p.isWithin(bundleDir, file.path)) consumedPaths.add(file.path);
-    }
+    consumedPaths.addAll(bundleMembers[bundleDir]!);
     if (parsed.entry != null) entries.add(parsed.entry!);
   }
 
@@ -85,7 +88,7 @@ JournalImportParseResult parseTianyueFileExport(
   for (final file in files) {
     if (consumedPaths.contains(file.path)) continue;
     final segments = _relativeSegments(file.path, layout.root);
-    if (segments.isEmpty || _isInsideAssets(segments)) continue;
+    if (segments.isEmpty || _isExportAssetFile(segments)) continue;
     final ext = p.extension(segments.last).toLowerCase();
     if (!_supportedExtensions.contains(ext)) continue;
 
@@ -104,7 +107,9 @@ JournalImportParseResult parseTianyueFileExport(
     try {
       text = readJournalText(file);
     } on FormatException {
-      if (recognizedAny) issues.skip(JournalSkipReason.unreadable);
+      // 先累计候选日记失败数：若整包最终未识别为天悦导出会直接报错拒绝；
+      // 一旦后续文件确认了来源，先前排在前面的损坏日记也会如实进入预检统计。
+      issues.skip(JournalSkipReason.unreadable);
       continue;
     }
 
@@ -112,13 +117,14 @@ JournalImportParseResult parseTianyueFileExport(
       case '.json':
         final ops = decodeTianyueQuillOps(text);
         if (ops == null) {
-          if (recognizedAny) issues.skip(JournalSkipReason.unreadable);
+          issues.skip(JournalSkipReason.unreadable);
           continue;
         }
         recognizedAny = true;
         final body = TianyueDiaryBody(
           media: media,
           index: _mediaIndexFor(dirPath, assetIndex),
+          pendingAudioPaths: pendingAudioPaths,
         );
         final writer = JournalBlockWriter();
         final used = <String>{};
@@ -143,6 +149,7 @@ JournalImportParseResult parseTianyueFileExport(
           baseDir: dirPath,
           media: media,
           assetIndex: assetIndex,
+          pendingAudioPaths: pendingAudioPaths,
         );
         final writer = JournalBlockWriter();
         JournalMarkdownConverter(
@@ -167,6 +174,7 @@ JournalImportParseResult parseTianyueFileExport(
           baseDir: dirPath,
           media: media,
           assetIndex: assetIndex,
+          pendingAudioPaths: pendingAudioPaths,
         );
         final writer = JournalBlockWriter();
         final fragment = html_parser.parseFragment(text);
@@ -210,6 +218,7 @@ JournalImportParseResult parseTianyueFileExport(
     entries: entries,
     missingMediaCount: media.missingCount,
     skippedNotes: issues.skipped,
+    pendingAudioAttachmentPaths: pendingAudioPaths,
   );
 }
 
@@ -303,6 +312,7 @@ JournalImportParseResult _parseSingleJsonFile(
   JournalMediaStager media,
   JournalKeyRegistry keys,
   JournalImportIssues issues,
+  Set<String> pendingAudioPaths,
 ) {
   final infoFile = File(p.join(bundleDir, 'info.json'));
   var isTianyueBundle = false;
@@ -350,6 +360,7 @@ JournalImportParseResult _parseSingleJsonFile(
     fallbackDir: p.dirname(bundleDir),
     media: media,
     assetIndex: assetIndex,
+    pendingAudioPaths: pendingAudioPaths,
   );
   final writer = JournalBlockWriter();
   JournalMarkdownConverter(
@@ -401,37 +412,54 @@ List<String> _relativeSegments(String path, String root) {
   return p.split(rel);
 }
 
-bool _isInsideAssets(List<String> segments) {
-  for (var i = 0; i < segments.length - 1; i++) {
-    if (segments[i].toLowerCase() == 'assets') return true;
-  }
-  return false;
+/// 按天悦非数据库导出结构区分附件文件与用户分类下的日记文件：
+/// - 天悦 `ExportCubit` 写出的附件目录名固定为全小写 `assets`，且直接挂在
+///   日记所在目录或 `*.textbundle/` 之下；
+/// - 用户可能创建名为 `Assets`（大小写不同）甚至全小写 `assets` 的日记分类，
+///   不能仅靠忽略大小写的目录名把分类里的日记当附件跳过；
+/// - TextBundle 的 `assets/` 子目录下全部文件均为附件；其余位置只有位于精确
+///   小写 `assets` 直接子目录且本身不是天悦时间戳日记文件的文件才视为附件。
+bool _isExportAssetFile(List<String> segments) {
+  if (segments.length < 2) return false;
+  final parent = segments[segments.length - 2];
+  if (parent != 'assets') return false;
+  final insideTextBundle =
+      segments.length >= 3 &&
+      segments[segments.length - 3].toLowerCase().endsWith('.textbundle');
+  if (insideTextBundle) return true;
+  return !_looksLikeTianyueDiaryFileName(segments.last);
 }
 
-/// 在移动任何解压文件前先建立索引，保证多篇日记共享同一附件时仍能命中缓存。
+bool _looksLikeTianyueDiaryFileName(String fileName) {
+  final ext = p.extension(fileName).toLowerCase();
+  if (!_supportedExtensions.contains(ext)) return false;
+  return parseTianyueFileNameDate(p.basenameWithoutExtension(fileName)) != null;
+}
+
+/// 在移动任何解压文件前先建立附件索引：只收录附件文件，绝不收录日记文件本身，
+/// 既保证多篇日记共享同一附件时仍能命中缓存，也防止一篇日记链接到另一篇日记时
+/// 把目标日记移进媒体暂存区导致后续扫描抛 `PathNotFoundException`。
 class _ExportAssetIndex {
   _ExportAssetIndex({
-    required this.allPaths,
+    required this.assetPaths,
     required this.byParentDir,
     required this.uniqueGlobal,
   });
 
-  final Set<String> allPaths;
+  final Set<String> assetPaths;
   final Map<String, Map<String, String>> byParentDir;
   final Map<String, String?> uniqueGlobal;
 }
 
 _ExportAssetIndex _indexExportAssets(String root, List<File> files) {
-  final allPaths = <String>{};
+  final assetPaths = <String>{};
   final byParentDir = <String, Map<String, String>>{};
   final uniqueGlobal = <String, String?>{};
   for (final file in files) {
-    allPaths.add(p.normalize(file.path));
     final segments = _relativeSegments(file.path, root);
-    if (!_isInsideAssets(segments)) continue;
-    final assetsIdx = segments.lastIndexWhere(
-      (segment) => segment.toLowerCase() == 'assets',
-    );
+    if (!_isExportAssetFile(segments)) continue;
+    assetPaths.add(p.normalize(file.path));
+    final assetsIdx = segments.length - 2;
     final ownerDir = p.normalize(
       assetsIdx == 0
           ? root
@@ -449,7 +477,7 @@ _ExportAssetIndex _indexExportAssets(String root, List<File> files) {
     }
   }
   return _ExportAssetIndex(
-    allPaths: allPaths,
+    assetPaths: assetPaths,
     byParentDir: byParentDir,
     uniqueGlobal: uniqueGlobal,
   );
@@ -472,6 +500,7 @@ class _FileAssetResolver {
     required this.baseDir,
     required this.media,
     required this.assetIndex,
+    required this.pendingAudioPaths,
     this.fallbackDir,
   });
 
@@ -479,6 +508,7 @@ class _FileAssetResolver {
   final String? fallbackDir;
   final JournalMediaStager media;
   final _ExportAssetIndex assetIndex;
+  final Set<String> pendingAudioPaths;
 
   Map<String, Object?>? resolveEmbed(String source) {
     final trimmed = source.trim();
@@ -494,11 +524,11 @@ class _FileAssetResolver {
       media.missingCount++;
       return null;
     }
-    return media.embedFile(file);
+    return _embedLocal(file);
   }
 
   /// Markdown 与 HTML 中指向本地 `assets/` 的链接（如视频、音频、附件）转为
-  /// 对应媒体嵌入；外链与非媒体链接返回 null，保持普通链接或文字。
+  /// 对应媒体嵌入；外链与指向其他日记的链接返回 null，保持普通链接或文字。
   Map<String, Object?>? resolveLink(String href) {
     final trimmed = href.trim();
     if (trimmed.isEmpty ||
@@ -510,7 +540,7 @@ class _FileAssetResolver {
       return null;
     }
     final file = _findLocal(trimmed);
-    if (file != null) return media.embedFile(file);
+    if (file != null) return _embedLocal(file);
     final normalized = trimmed.replaceAll('\\', '/').toLowerCase();
     if (normalized.startsWith('assets/') ||
         normalized.startsWith('./assets/')) {
@@ -519,12 +549,26 @@ class _FileAssetResolver {
     return null;
   }
 
+  Map<String, Object?>? _embedLocal(String filePath) {
+    // 非数据库导出不携带音频时长：先暂存为普通附件，由主 isolate 经
+    // probeAudioDuration 读出正时长再升为录音块，读不出则保留普通附件。
+    if (isTianyueAudioFile(filePath)) {
+      return stageTianyuePendingAudio(
+        media,
+        filePath,
+        pendingAudioPaths: pendingAudioPaths,
+      );
+    }
+    return media.embedFile(filePath);
+  }
+
   String? _findLocal(String rawSource) {
     final cleaned = rawSource.trim().replaceAll('\\', '/');
     final decoded = _tryDecode(cleaned);
     for (final candidate in <String>[decoded, cleaned]) {
       final direct = p.normalize(p.join(baseDir, candidate));
-      if (p.isWithin(baseDir, direct) && assetIndex.allPaths.contains(direct)) {
+      if (p.isWithin(baseDir, direct) &&
+          assetIndex.assetPaths.contains(direct)) {
         return direct;
       }
     }

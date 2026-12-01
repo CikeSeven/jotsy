@@ -12,6 +12,7 @@ import 'journal_import_tianyue_db.dart';
 import 'journal_import_tianyue_files.dart';
 import 'journal_import_tianyue_meta.dart';
 import 'journal_import_tianyue_sqlcipher.dart';
+import 'journal_import_tianyue_wal.dart';
 
 /// 解析天悦日记（Tianyue Diary）的导出与备份（依据应用 1.9.0 反编译，数据库
 /// 结构版本 37）：
@@ -43,8 +44,9 @@ import 'journal_import_tianyue_sqlcipher.dart';
 /// - `sequence > 0` → 置顶；`comments`（含评论媒体 `medias.comment_id`）接在
 ///   正文末尾分割线后；
 /// - 回收站（`is_deleted == 1`）、永久删除墓碑（`is_deleted == -1`）与模板
-///   （`diary_templates.diary_id`）均不导入；`secret` 仅界面上锁、正文为明文，
-///   照常导入并在 metadata 保留标记。
+///   （`diary_templates.diary_id`）均不导入；`secret == 1` 的上锁日记标记为
+///   `locked: true`，由导入会话按用户选择放入受保护的上锁日记本、跳过或明确
+///   提示后导入，绝不在未告知的情况下暴露到首页或全局搜索。
 JournalImportParseResult parseTianyueDiaryExport(
   JournalImportInput input,
   JournalMediaStager media,
@@ -73,6 +75,7 @@ JournalImportParseResult parseTianyueDiaryExport(
 
   final openPath = _prepareReadableDatabase(
     dbFile,
+    walFile: _findWalFile(dbFile, files),
     keystoreFile: _findKeystoreFile(dbFile, files),
     stagingPath: media.stagingPath,
   );
@@ -95,10 +98,17 @@ JournalImportParseResult _parseStandaloneDatabase(
   File source,
   JournalMediaStager media,
 ) {
-  // 拷贝到暂存区再打开，避免只读失败或意外修改用户原文件。
+  // 拷贝到暂存区再打开，避免只读失败或意外修改用户原文件；若同目录带有
+  // -wal / -shm，一并带入暂存区以免漏掉未 checkpoint 的已提交写入。
   final copy = File(p.join(media.stagingPath, 'tianyue_plain.sqlite'));
   copy.parent.createSync(recursive: true);
   source.copySync(copy.path);
+  for (final suffix in const <String>['-wal', '-shm']) {
+    final sidecar = File('${source.path}$suffix');
+    if (sidecar.existsSync()) {
+      sidecar.copySync('${copy.path}$suffix');
+    }
+  }
   final database = _openSqlite(copy.path);
   try {
     return _parseDatabase(
@@ -123,17 +133,25 @@ Database _openSqlite(String path) {
 }
 
 /// 准备可供标准 sqlite3 打开的数据库路径：未加密直接返回，SQLCipher 密文则
-/// 结合 `keystore` 解密到暂存区。
+/// 结合 `keystore` 与同目录 `db.sqlite-wal`（如有）解密重放到暂存区。
 String _prepareReadableDatabase(
   File dbFile, {
+  required File? walFile,
   required File? keystoreFile,
   required String stagingPath,
 }) {
   if (isPlainSqliteFile(dbFile)) return dbFile.path;
+  final hasWal =
+      walFile != null && walFile.existsSync() && walFile.lengthSync() > 0;
   if (keystoreFile == null) {
+    final looksEncrypted =
+        looksLikeSqlCipherFile(dbFile) ||
+        (dbFile.lengthSync() == 0 &&
+            hasWal &&
+            _looksLikeValidWalHeader(walFile));
     throw JournalImportFormatException(
       JournalImportSource.tianyueDiary,
-      encrypted: looksLikeSqlCipherFile(dbFile),
+      encrypted: looksEncrypted,
     );
   }
   final String key;
@@ -147,14 +165,29 @@ String _prepareReadableDatabase(
   }
   final decrypted = File(p.join(stagingPath, 'tianyue_decrypted.sqlite'));
   try {
-    decryptTianyueSqlCipher(dbFile, decrypted, passphrase: key);
+    decryptTianyueSqlCipher(
+      dbFile,
+      decrypted,
+      passphrase: key,
+      walSource: walFile,
+    );
   } on TianyueSqlCipherException catch (error) {
+    // 只有明确密钥失败才报 encrypted（引导补齐 keystore）；WAL 损坏或格式
+    // 截断按格式错误拒绝，避免误导用户以为是密钥问题。
     throw JournalImportFormatException(
       JournalImportSource.tianyueDiary,
-      encrypted: error.wrongKey || looksLikeSqlCipherFile(dbFile),
+      encrypted: error.wrongKey,
     );
   }
   return decrypted.path;
+}
+
+bool _looksLikeValidWalHeader(File walFile) {
+  try {
+    return peekTianyueWalPageSize(walFile) != null;
+  } on TianyueWalException {
+    return false;
+  }
 }
 
 File? _findDatabaseFile(String root, List<File> files) {
@@ -164,6 +197,19 @@ File? _findDatabaseFile(String root, List<File> files) {
           .toList()
         ..sort((a, b) => _depth(a.path, root).compareTo(_depth(b.path, root)));
   return exact.isEmpty ? null : exact.first;
+}
+
+File? _findWalFile(File dbFile, List<File> files) {
+  final dir = p.normalize(p.dirname(dbFile.path));
+  final targetName = '${p.basename(dbFile.path)}-wal'.toLowerCase();
+  for (final file in files) {
+    if (p.normalize(p.dirname(file.path)) == dir &&
+        p.basename(file.path).toLowerCase() == targetName) {
+      return file;
+    }
+  }
+  final direct = File('${dbFile.path}-wal');
+  return direct.existsSync() ? direct : null;
 }
 
 File? _findKeystoreFile(File dbFile, List<File> files) {
@@ -208,9 +254,11 @@ JournalImportParseResult _parseDatabase(
   final medias = readTianyueMedias(schema);
   final comments = readTianyueComments(schema, medias.byComment);
 
+  final pendingAudioPaths = <String>{};
   final body = TianyueDiaryBody(
     media: media,
     index: buildTianyueAssetIndex(assetFiles, extractRoot, medias.byKey),
+    pendingAudioPaths: pendingAudioPaths,
   );
 
   final where = <String>[
@@ -274,6 +322,7 @@ JournalImportParseResult _parseDatabase(
         latitude: coord?.latitude,
         longitude: coord?.longitude,
         pinned: (journalNumber(row['sequence']) ?? 0) > 0,
+        locked: (journalNumber(row['secret']) ?? 0) != 0,
         sourceMetadata: tianyueDetails(row, feel: feel, weather: weather),
       ),
     );
@@ -282,6 +331,7 @@ JournalImportParseResult _parseDatabase(
     entries: entries,
     missingMediaCount: media.missingCount,
     skippedNotes: issues.skipped,
+    pendingAudioAttachmentPaths: pendingAudioPaths,
   );
 }
 

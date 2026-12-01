@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
 import '../database/divider_embed_codec.dart';
+import '../database/file_embed_codec.dart';
 import 'journal_import_block_writer.dart';
 import 'journal_import_media.dart';
+import 'journal_import_media_format.dart';
 import 'journal_import_quill.dart';
 import 'journal_import_support.dart';
 
@@ -120,10 +123,18 @@ class TianyueMediaIndex {
 ///   裸字符串或 `{"divider": ...}`）
 /// - `{"divider": ...}`（分割线）
 class TianyueDiaryBody {
-  TianyueDiaryBody({required this.media, required this.index});
+  TianyueDiaryBody({
+    required this.media,
+    required this.index,
+    this.pendingAudioPaths,
+  });
 
   final JournalMediaStager media;
   final TianyueMediaIndex index;
+
+  /// 记录缺少已知时长的音频暂存路径（先暂存到 `diary_attachments/` 作为普通
+  /// 附件），待主 isolate 经 `probeAudioDuration` 读出正时长后再升为录音块。
+  final Set<String>? pendingAudioPaths;
 
   /// 写出一篇日记正文：先 Quill Delta（非法时回退 `plainContent` / 纯文本），
   /// 再补挂在该日记下但正文未引用的媒体（缩略图格 `application == 1` 等）。
@@ -320,17 +331,76 @@ class TianyueDiaryBody {
     }
     final rawName = meta?.name?.trim();
     final displayName = rawName != null && rawName.isNotEmpty ? rawName : null;
+    final knownDuration = meta?.duration;
+    final isAudioCandidate =
+        effectiveKind == JournalMediaKind.audio ||
+        (effectiveKind == null && isTianyueAudioFile(file));
+    if (isAudioCandidate && knownDuration == null) {
+      // 缺少已知正时长时，先暂存到 diary_attachments/ 作为普通附件，待主
+      // isolate 经 probeAudioDuration 读出正时长再移入 diary_recordings/ 升级
+      // 为录音块；读不出时长则保留普通附件，绝不写入时长为 0 的录音块。
+      return stageTianyuePendingAudio(
+        media,
+        file,
+        name: displayName,
+        pendingAudioPaths: pendingAudioPaths,
+      );
+    }
     return media.embedFile(
       file,
       kind: effectiveKind,
       name: displayName,
-      duration: meta?.duration,
+      duration: knownDuration,
     );
   }
 }
 
+/// 按扩展名与文件头判断 [filePath] 是否属于音频文件（与 `JournalMediaStager`
+/// 同口径，避免导出格式缺少时长时直接落成时长为 0 的录音块）。
+bool isTianyueAudioFile(String filePath) {
+  final ext = p.extension(filePath).toLowerCase();
+  final cleanExt = ext.length >= 2 && ext.length <= 6 ? ext.substring(1) : null;
+  if (cleanExt != null &&
+      !const {'bin', 'dat', 'tmp', 'blob'}.contains(cleanExt)) {
+    return journalMediaKindOf(cleanExt) == JournalMediaKind.audio;
+  }
+  final file = File(filePath);
+  if (!file.existsSync()) return false;
+  final handle = file.openSync();
+  try {
+    final sniffed = sniffJournalMediaBytes(handle.readSync(16));
+    return journalMediaKindOf(sniffed) == JournalMediaKind.audio;
+  } finally {
+    handle.closeSync();
+  }
+}
+
+/// 把缺少已知时长的音频先作为普通附件暂存，并把暂存路径记入 [pendingAudioPaths]
+/// 供主 isolate 补测时长。
+Map<String, Object?>? stageTianyuePendingAudio(
+  JournalMediaStager media,
+  String filePath, {
+  String? name,
+  Set<String>? pendingAudioPaths,
+}) {
+  final embed = media.embedFile(
+    filePath,
+    kind: JournalMediaKind.attachment,
+    name: name,
+  );
+  if (embed == null) return null;
+  final attachment = DiaryFileAttachment.tryDecode(
+    embed[diaryAttachmentEmbedType],
+  );
+  if (attachment != null && pendingAudioPaths != null) {
+    pendingAudioPaths.add(attachment.path);
+  }
+  return embed;
+}
+
 /// 解码天悦的 Quill Delta JSON（支持 op 数组 `[...]` 与 `{"ops": [...]}`）。
-/// 丢弃 `retain` / `delete` 非插入 op；结构不合法或不是 Quill Delta 时返回 null。
+/// 丢弃 `retain` / `delete` 非插入 op；结构不合法、包含无效 `insert` 值（如
+/// `null`、数字、空对象）或不是 Quill Delta 时返回 null，交由调用方回退纯文本。
 List<Object?>? decodeTianyueQuillOps(String raw) {
   final text = raw.trim();
   if (text.isEmpty || (!text.startsWith('[') && !text.startsWith('{'))) {
@@ -353,12 +423,37 @@ List<Object?>? decodeTianyueQuillOps(String raw) {
   for (final op in rawOps) {
     if (op is! Map) return null;
     if (op.containsKey('insert')) {
-      ops.add(op);
+      final insert = op['insert'];
+      if (insert is String) {
+        ops.add(op);
+      } else if (insert is Map && _isValidQuillEmbed(insert)) {
+        ops.add(op);
+      } else {
+        // 下游无法处理的 insert 值（如 null、数值、数组、空 Map）：判定整份
+        // Delta 损坏，确保回退到 plain_content 并保留附件而不产出空正文。
+        return null;
+      }
     } else if (!op.containsKey('retain') && !op.containsKey('delete')) {
       return null;
     }
   }
   return ops.isEmpty ? null : ops;
+}
+
+bool _isValidQuillEmbed(Map<Object?, Object?> embed) {
+  if (embed.isEmpty) return false;
+  for (final entry in embed.entries) {
+    if (entry.key is! String) return false;
+    final value = entry.value;
+    if (entry.key == 'divider') {
+      if (value != null) return true;
+      continue;
+    }
+    if (value is String && value.trim().isNotEmpty) return true;
+    if (value is Map && value.isNotEmpty) return true;
+    if (value is bool || value is num) return true;
+  }
+  return false;
 }
 
 /// 文件名查找键：URL 解码后取末段并转小写。

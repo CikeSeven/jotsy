@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/services/backup_import_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../widgets/backup_import_folder_section.dart';
+import '../widgets/backup_import_locked_section.dart';
 import '../widgets/backup_import_options_sheet.dart';
 import '../widgets/backup_overwrite_warning_dialog.dart';
 
@@ -12,25 +13,29 @@ import '../widgets/backup_overwrite_warning_dialog.dart';
 ///
 /// 所有导入入口都必须经过这里，覆盖本机数据前一定有严重警告。
 ///
-/// 其他应用的导出带有来源日记本 / 文件夹时传入 [folderChoice]：面板里多出
-/// 落地方式一节，确认后所选方式留在 [folderChoice.selected]，覆盖警告也按
-/// 该方式的预检结果说明。
+/// 其他应用的导出带有来源日记本 / 文件夹时传入 [folderChoice]，带有上锁日记时
+/// 传入 [lockedChoice]；覆盖警告按最终选中组合对应的预检结果说明。
 Future<BackupImportMode?> chooseBackupImportMode(
   BuildContext context,
   BackupArchivePreview preview, {
   BackupImportFolderChoice? folderChoice,
+  BackupImportLockedChoice? lockedChoice,
 }) async {
   final mode = await showBackupImportOptionsSheet(
     context,
     preview: preview,
     folderChoice: folderChoice,
+    lockedChoice: lockedChoice,
   );
   if (mode == null || !context.mounted) return null;
+  final effectivePreview = lockedChoice != null
+      ? lockedChoice.previewFor(folderChoice?.selected, lockedChoice.selected)
+      : (folderChoice?.preview ?? preview);
   if (mode.overwritesLocalData &&
       !await showBackupOverwriteWarningDialog(
         context,
         mode: mode,
-        preview: folderChoice?.preview ?? preview,
+        preview: effectivePreview,
       )) {
     return null;
   }

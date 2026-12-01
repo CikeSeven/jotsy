@@ -15,6 +15,7 @@ import '../../widgets/color_palette_families.dart';
 import '../pages/cloud_notes_login_page.dart';
 import '../providers/app_features_provider.dart';
 import '../widgets/backup_import_folder_section.dart';
+import '../widgets/backup_import_locked_section.dart';
 import '../widgets/journal_import_source_labels.dart';
 import '../widgets/journal_import_source_sheet.dart';
 import 'backup_import_flow.dart';
@@ -81,6 +82,8 @@ class JournalImportController {
           moodOptions: settings.moodOptions,
           tagColors: journalImportTagColors,
           folderMode: _folderModeForImport(),
+          lockedMode: _lockedModeForImport(),
+          lockedNotebookName: l10n.journalImportLockedNotebookName,
         ),
       );
     } finally {
@@ -127,6 +130,8 @@ class JournalImportController {
           moodOptions: settings.moodOptions,
           tagColors: journalImportTagColors,
           folderMode: _folderModeForImport(),
+          lockedMode: _lockedModeForImport(),
+          lockedNotebookName: l10n.journalImportLockedNotebookName,
         ),
       );
     } finally {
@@ -142,6 +147,12 @@ class JournalImportController {
   JournalImportFolderMode _folderModeForImport() => _notebooksEnabled
       ? _host.ref.read(journalImportFolderModeProvider)
       : JournalImportFolderMode.tags;
+
+  /// 本次导入里上锁日记的默认处理方式：开启日记本功能时默认放进受保护的
+  /// 上锁日记本；关闭日记本功能时默认跳过，不静默暴露到首页或搜索。
+  JournalImportLockedMode _lockedModeForImport() => _notebooksEnabled
+      ? JournalImportLockedMode.lockedNotebook
+      : JournalImportLockedMode.skip;
 
   /// 预检 → 选择导入方式 → 合并导入；会话无论结果如何都会被释放。
   Future<void> _run(
@@ -161,7 +172,7 @@ class JournalImportController {
         session = await prepare(settings);
       } catch (error) {
         if (context.mounted) {
-          _host.showSnack(_describeError(l10n, sourceName, error));
+          _host.showSnack(describeJournalImportError(l10n, sourceName, error));
         }
         return;
       } finally {
@@ -172,17 +183,31 @@ class JournalImportController {
       // 只有解析出来源日记本 / 文件夹时才询问落地方式；切换方式只按已解析的
       // 条目重建载荷（会话里缓存），不重新解析。日记本功能关闭时不询问，
       // 会话已按标签准备（见 [_folderModeForImport]）。
-      final folderChoice = session.hasSourceFolders && _notebooksEnabled
+      final currentSession = session;
+      final folderChoice = currentSession.hasSourceFolders && _notebooksEnabled
           ? BackupImportFolderChoice(
-              folderCount: session.sourceFolderCount,
-              previewFor: session.previewFor,
-              initial: session.folderMode,
+              folderCount: currentSession.sourceFolderCount,
+              previewFor: currentSession.previewFor,
+              initial: currentSession.folderMode,
+            )
+          : null;
+      final lockedChoice = currentSession.hasLockedDiaries
+          ? BackupImportLockedChoice(
+              lockedCount: currentSession.lockedDiaryCount,
+              canUseLockedNotebook: _notebooksEnabled,
+              lockedNotebookName: l10n.journalImportLockedNotebookName,
+              previewFor: (folderMode, lockedMode) => currentSession.previewFor(
+                folderMode ?? currentSession.folderMode,
+                lockedMode: lockedMode,
+              ),
+              initial: currentSession.lockedMode,
             )
           : null;
       final mode = await chooseBackupImportMode(
         context,
-        session.preview,
+        currentSession.preview,
         folderChoice: folderChoice,
+        lockedChoice: lockedChoice,
       );
       if (!context.mounted) return;
       if (mode == null) {
@@ -197,10 +222,11 @@ class JournalImportController {
 
       _host.setBusy(true, l10n.dataMgmtBusyImport);
       try {
-        final result = await session.apply(
+        final result = await currentSession.apply(
           database: database,
           mode: mode,
           folderMode: folderChoice?.selected,
+          lockedMode: lockedChoice?.selected,
         );
         if (context.mounted) {
           _host.showSnack(
@@ -222,28 +248,37 @@ class JournalImportController {
       await session?.dispose();
     }
   }
+}
 
-  static String _describeError(
-    AppLocalizations l10n,
-    String sourceName,
-    Object error,
-  ) {
-    if (error is JournalImportFormatException) {
-      if (error.encrypted) return l10n.journalImportEncrypted(sourceName);
-      return error.noEntries
-          ? [
-              l10n.journalImportNoEntries,
-              for (final reason in JournalSkipReason.values)
-                if (error.skippedNotes[reason] case final count? when count > 0)
-                  journalSkipReasonText(l10n, reason, count),
-            ].join('\n')
-          : l10n.journalImportUnrecognized(sourceName);
+/// 把导入预检与读取阶段的异常转换成用户可操作的提示文案。
+///
+/// 天悦日记的加密备份本身支持通过随包 `keystore` 解密，缺少或密钥不匹配时
+/// 给出“补齐原始 `keystore` 的完整压缩包”提示，而不是引导去建未加密备份。
+String describeJournalImportError(
+  AppLocalizations l10n,
+  String sourceName,
+  Object error,
+) {
+  if (error is JournalImportFormatException) {
+    if (error.encrypted) {
+      if (error.source == JournalImportSource.tianyueDiary) {
+        return l10n.journalImportTianyueKeyRequired;
+      }
+      return l10n.journalImportEncrypted(sourceName);
     }
-    if (error is CloudNoteException) {
-      return describeCloudNoteFailure(l10n, error, sourceName);
-    }
-    return l10n.dataMgmtImportFailed('$error');
+    return error.noEntries
+        ? [
+            l10n.journalImportNoEntries,
+            for (final reason in JournalSkipReason.values)
+              if (error.skippedNotes[reason] case final count? when count > 0)
+                journalSkipReasonText(l10n, reason, count),
+          ].join('\n')
+        : l10n.journalImportUnrecognized(sourceName);
   }
+  if (error is CloudNoteException) {
+    return describeCloudNoteFailure(l10n, error, sourceName);
+  }
+  return l10n.dataMgmtImportFailed('$error');
 }
 
 /// 本次运行里上一次选的来源日记本 / 文件夹落地方式，下次导入时默认选中它。

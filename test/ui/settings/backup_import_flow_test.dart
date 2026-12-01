@@ -5,7 +5,9 @@ import 'package:node_diary/core/services/backup_import_models.dart';
 import 'package:node_diary/core/services/journal_import_models.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/settings/controllers/backup_import_flow.dart';
+import 'package:node_diary/ui/settings/controllers/journal_import_controller.dart';
 import 'package:node_diary/ui/settings/widgets/backup_import_folder_section.dart';
+import 'package:node_diary/ui/settings/widgets/backup_import_locked_section.dart';
 import 'package:node_diary/ui/settings/widgets/backup_overwrite_warning_dialog.dart';
 import 'package:node_diary/ui/widgets/expressive_choice_tile.dart';
 
@@ -82,6 +84,7 @@ Future<_FlowResult> _startFlow(
   Brightness brightness = Brightness.light,
   Size size = const Size(390, 844),
   BackupImportFolderChoice? folderChoice,
+  BackupImportLockedChoice? lockedChoice,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -102,6 +105,7 @@ Future<_FlowResult> _startFlow(
                   context,
                   preview,
                   folderChoice: folderChoice,
+                  lockedChoice: lockedChoice,
                 );
                 result.finished = true;
               },
@@ -550,4 +554,138 @@ void main() {
     expect(describe(BackupImportMode.merge, 0), '导入完成：新增 1 篇日记');
     expect(describe(BackupImportMode.replaceAll, 3), 'restored');
   });
+
+  group('locked entries', () {
+    BackupArchivePreview lockedPreview(
+      JournalImportLockedMode lockedMode, {
+      int unlocked = 2,
+      int locked = 1,
+    }) {
+      final skipped = lockedMode == JournalImportLockedMode.skip;
+      return BackupArchivePreview(
+        kind: BackupArchiveKind.journalExport,
+        journalSource: JournalImportSource.tianyueDiary,
+        diaryCount: skipped ? unlocked : unlocked + locked,
+        tagCount: 1,
+        existingDiaryCount: 0,
+        localDiaryCount: 5,
+        localTagCount: 2,
+        skippedNotes: skipped
+            ? <JournalSkipReason, int>{JournalSkipReason.encrypted: locked}
+            : const <JournalSkipReason, int>{},
+      );
+    }
+
+    testWidgets(
+      'explains locked notebook protection and updates preview when skipping',
+      (tester) async {
+        final choice = BackupImportLockedChoice(
+          lockedCount: 2,
+          canUseLockedNotebook: true,
+          lockedNotebookName: '私密日记',
+          previewFor: (_, mode) => lockedPreview(mode, unlocked: 3, locked: 2),
+          initial: JournalImportLockedMode.lockedNotebook,
+        );
+        final result = await _startFlow(
+          tester,
+          lockedPreview(choice.selected, unlocked: 3, locked: 2),
+          lockedChoice: choice,
+        );
+
+        expect(find.text('原应用中上锁的日记'), findsOneWidget);
+        expect(find.textContaining('放入上锁日记本「私密日记」'), findsOneWidget);
+        expect(find.text('5 篇日记 · 1 个标签'), findsOneWidget);
+
+        await tester.tap(find.text('暂不导入'));
+        await tester.pumpAndSettle();
+        expect(find.text('3 篇日记 · 1 个标签'), findsOneWidget);
+        expect(find.textContaining('2 篇'), findsWidgets);
+
+        await tester.tap(find.text('导入'));
+        await tester.pumpAndSettle();
+        expect(result.mode, BackupImportMode.merge);
+        expect(choice.selected, JournalImportLockedMode.skip);
+      },
+    );
+
+    testWidgets(
+      'disables import when all entries are locked and user chooses skip',
+      (tester) async {
+        final choice = BackupImportLockedChoice(
+          lockedCount: 2,
+          canUseLockedNotebook: false,
+          lockedNotebookName: '私密日记',
+          previewFor: (_, mode) => lockedPreview(mode, unlocked: 0, locked: 2),
+          initial: JournalImportLockedMode.skip,
+        );
+        await _startFlow(
+          tester,
+          lockedPreview(choice.selected, unlocked: 0, locked: 2),
+          lockedChoice: choice,
+        );
+
+        expect(find.textContaining('当前已关闭日记本功能'), findsOneWidget);
+        expect(_button(tester, '导入').onPressed, isNull);
+
+        await tester.tap(find.text('按普通日记导入'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('原应用的上锁保护会丢失'), findsOneWidget);
+        expect(_button(tester, '导入').onPressed, isNotNull);
+      },
+    );
+
+    for (final brightness in Brightness.values) {
+      testWidgets('locked section fits a 320dp phone in $brightness', (
+        tester,
+      ) async {
+        final choice = BackupImportLockedChoice(
+          lockedCount: 1,
+          canUseLockedNotebook: true,
+          lockedNotebookName: '私密日记',
+          previewFor: (_, mode) => lockedPreview(mode),
+          initial: JournalImportLockedMode.lockedNotebook,
+        );
+        await _startFlow(
+          tester,
+          lockedPreview(choice.selected),
+          lockedChoice: choice,
+          brightness: brightness,
+          size: const Size(320, 640),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('暂不导入'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  test(
+    'describeJournalImportError gives actionable keystore hint for Tianyue',
+    () async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      expect(
+        describeJournalImportError(
+          l10n,
+          '天悦日记',
+          const JournalImportFormatException(
+            JournalImportSource.tianyueDiary,
+            encrypted: true,
+          ),
+        ),
+        l10n.journalImportTianyueKeyRequired,
+      );
+      expect(
+        describeJournalImportError(
+          l10n,
+          'Diaro',
+          const JournalImportFormatException(
+            JournalImportSource.diaro,
+            encrypted: true,
+          ),
+        ),
+        l10n.journalImportEncrypted('Diaro'),
+      );
+    },
+  );
 }

@@ -2304,6 +2304,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get journalImportTianyueKeyRequired =>
+      'Couldn\'t decrypt this Tianyue Diary backup: the matching keystore file is missing or doesn\'t match. Choose the full .zip backup that includes the original keystore from the same export';
+
+  @override
+  String get journalImportLockedNotebookName => 'Locked diaries';
+
+  @override
   String cloudLoginTitle(String app) {
     return 'Sign in to $app';
   }
@@ -7668,6 +7675,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backupImportFolderModeBothHint =>
       'Creates notebooks and tags with the same names';
+
+  @override
+  String get backupImportLockedModeTitle => 'Locked entries';
+
+  @override
+  String get backupImportLockedModeNotebook => 'Locked notebook';
+
+  @override
+  String get backupImportLockedModeSkip => 'Skip';
+
+  @override
+  String get backupImportLockedModeUnprotected => 'Import unlocked';
+
+  @override
+  String backupImportLockedModeNotebookHint(int count, String notebook) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Places $count locked entries in the locked notebook “$notebook” (hidden from Home and global search; requires authentication to open)',
+      one:
+          'Places 1 locked entry in the locked notebook “$notebook” (hidden from Home and global search; requires authentication to open)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupImportLockedModeSkipHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skips $count locked entries from the source app',
+      one: 'Skips 1 locked entry from the source app',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupImportLockedModeSkipNoNotebooksHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Notebooks is turned off, so a locked notebook can\'t be created. Skips $count locked entries to keep them private',
+      one:
+          'Notebooks is turned off, so a locked notebook can\'t be created. Skips 1 locked entry to keep it private',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupImportLockedModeUnprotectedHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Imports $count locked entries as regular diaries. Their lock protection will be lost and they will appear on Home and in search',
+      one:
+          'Imports 1 locked entry as a regular diary. Its lock protection will be lost and it will appear on Home and in search',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get notebookEmptyManualHint =>

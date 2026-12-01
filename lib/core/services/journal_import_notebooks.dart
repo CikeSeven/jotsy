@@ -73,17 +73,73 @@ class JournalImportNotebookBuilder {
       if (name.isEmpty) continue;
       final notebook = _resolve(name);
       if (!seen.add(notebook.id)) continue;
-      final position = _counts[notebook.id] ?? 0;
-      _counts[notebook.id] = position + 1;
-      _memberships.add(
-        DiaryNotebookRow(
-          diaryId: diaryId,
-          notebookId: notebook.id,
-          position: position,
-          addedAt: now,
-        ),
-      );
+      _appendMembership(diaryId, notebook);
     }
+  }
+
+  /// 把载荷内本地 id 为 [diaryId] 的上锁日记放进一本受保护的上锁手动日记本
+  /// （`NotebookVisibility.locked`）。
+  ///
+  /// 仅在本机已有同确定性 id 且仍保持 `locked` 的手动本时复用，避免用户曾把
+  /// 旧本子改为普通可见性而使新导入的上锁日记暴露到首页或全局搜索。
+  void addLocked(int diaryId, String rawName) {
+    final name = normalizeJournalImportNotebookName(rawName);
+    final effectiveName = name.isEmpty ? '私密日记' : name;
+    final notebook = _lockedNotebook ??= _resolveLocked(effectiveName);
+    _appendMembership(diaryId, notebook);
+  }
+
+  NotebookRow? _lockedNotebook;
+
+  void _appendMembership(int diaryId, NotebookRow notebook) {
+    final position = _counts[notebook.id] ?? 0;
+    _counts[notebook.id] = position + 1;
+    _memberships.add(
+      DiaryNotebookRow(
+        diaryId: diaryId,
+        notebookId: notebook.id,
+        position: position,
+        addedAt: now,
+      ),
+    );
+  }
+
+  NotebookRow _resolveLocked(String name) {
+    final baseId = journalImportLockedNotebookId(source);
+    final existing = _localIds[baseId];
+    if (existing != null &&
+        existing.acceptsManualEntries &&
+        existing.notebookVisibility == NotebookVisibility.locked) {
+      return _byNotebookId[existing.notebookId] ?? _register(existing);
+    }
+    var notebookId = baseId;
+    for (var n = 2; _localIds.containsKey(notebookId); n++) {
+      final candidate = _localIds[notebookId]!;
+      if (candidate.acceptsManualEntries &&
+          candidate.notebookVisibility == NotebookVisibility.locked) {
+        return _byNotebookId[candidate.notebookId] ?? _register(candidate);
+      }
+      notebookId = journalImportLockedNotebookId(source, variant: n);
+    }
+    final color = colors.isEmpty
+        ? fallbackColor
+        : colors[_newCount % colors.length];
+    _newCount++;
+    return _register(
+      NotebookRow(
+        id: 0,
+        notebookId: notebookId,
+        name: name,
+        kind: NotebookKind.manual.name,
+        visibility: NotebookVisibility.locked.name,
+        payload: NotebookPayload(icon: 'lock', color: color).encode(),
+        sortOrder: 0,
+        isPinned: false,
+        isClosed: false,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
   }
 
   NotebookRow _resolve(String name) {

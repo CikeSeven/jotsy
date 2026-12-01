@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:pointycastle/export.dart'
     show AESEngine, CBCBlockCipher, KeyParameter, ParametersWithIV;
 
+import 'journal_import_tianyue_wal.dart';
+
 /// 天悦日记数据库使用的 SQLCipher 文件解密（纯 Dart 实现）。
 ///
 /// 天悦日记在打开 `TianYueDiary/db.sqlite` 时读取同目录 `keystore`（UUID v1
@@ -73,10 +75,15 @@ bool looksLikeSqlCipherFile(File file) {
 ///
 /// [passphrase] 为 `keystore` 原文；若原文含尾随换行且校验失败，会回退尝试
 /// 去掉首尾空白后的值，兼容手工保存过 `keystore` 的情况。
+///
+/// 若同目录存在非空 [walSource]（`db.sqlite-wal`），会按 SQLite WAL 规范校验
+/// 并解密其中全部已提交事务帧覆写到输出库；若 WAL 损坏、页大小不匹配或已提交帧
+/// 校验失败则直接报错，绝不静默退回旧主库快照。
 void decryptTianyueSqlCipher(
   File source,
   File destination, {
   required String passphrase,
+  File? walSource,
 }) {
   if (!source.existsSync()) {
     throw const TianyueSqlCipherException('数据库文件不存在');
@@ -84,8 +91,25 @@ void decryptTianyueSqlCipher(
   if (passphrase.isEmpty) {
     throw const TianyueSqlCipherException('密钥为空', wrongKey: true);
   }
+  final hasWal =
+      walSource != null && walSource.existsSync() && walSource.lengthSync() > 0;
+  final int? walPageSize;
+  if (hasWal) {
+    try {
+      walPageSize = peekTianyueWalPageSize(walSource);
+    } on TianyueWalException catch (error) {
+      throw TianyueSqlCipherException(error.message);
+    }
+  } else {
+    walPageSize = null;
+  }
+
   final length = source.lengthSync();
-  if (length < 1024 || length % 1024 != 0) {
+  if (length == 0) {
+    if (walPageSize == null) {
+      throw const TianyueSqlCipherException('数据库文件为空');
+    }
+  } else if (length < 1024 || length % 1024 != 0) {
     throw const TianyueSqlCipherException('文件大小不符合 SQLCipher 页对齐');
   }
 
@@ -96,42 +120,84 @@ void decryptTianyueSqlCipher(
       trimmed,
   ];
   final profiles = <_SqlCipherProfile>[
-    if (length >= _SqlCipherProfile.v4.pageSize &&
-        length % _SqlCipherProfile.v4.pageSize == 0)
-      _SqlCipherProfile.v4,
-    _SqlCipherProfile.v3,
+    for (final profile in const [_SqlCipherProfile.v4, _SqlCipherProfile.v3])
+      if ((length == 0 ||
+              (length >= profile.pageSize && length % profile.pageSize == 0)) &&
+          (walPageSize == null || walPageSize == profile.pageSize))
+        profile,
   ];
+  if (profiles.isEmpty) {
+    throw const TianyueSqlCipherException('SQLCipher 主库与 WAL 页大小不兼容');
+  }
 
-  for (final profile in profiles) {
-    for (final candidate in candidates) {
-      if (_tryDecrypt(source, destination, candidate, profile)) return;
+  try {
+    for (final profile in profiles) {
+      final TianyueWalSnapshot? walSnapshot;
+      if (hasWal) {
+        try {
+          walSnapshot = readTianyueWalSnapshot(
+            walSource,
+            expectedPageSize: profile.pageSize,
+          );
+        } on TianyueWalException catch (error) {
+          throw TianyueSqlCipherException(error.message);
+        }
+      } else {
+        walSnapshot = null;
+      }
+
+      for (final candidate in candidates) {
+        if (_tryDecrypt(
+          source,
+          destination,
+          candidate,
+          profile,
+          walSnapshot: walSnapshot,
+        )) {
+          return;
+        }
+      }
     }
-  }
-  if (destination.existsSync()) {
-    try {
-      destination.deleteSync();
-    } on FileSystemException {
-      // 暂存区会在导入结束时统一清理。
+    throw const TianyueSqlCipherException('SQLCipher 密钥校验失败', wrongKey: true);
+  } catch (_) {
+    if (destination.existsSync()) {
+      try {
+        destination.deleteSync();
+      } on FileSystemException {
+        // 暂存区会在导入结束时统一清理。
+      }
     }
+    rethrow;
   }
-  throw const TianyueSqlCipherException('SQLCipher 密钥校验失败', wrongKey: true);
 }
 
 bool _tryDecrypt(
   File source,
   File destination,
   String passphrase,
-  _SqlCipherProfile profile,
-) {
+  _SqlCipherProfile profile, {
+  TianyueWalSnapshot? walSnapshot,
+}) {
   final length = source.lengthSync();
   final pageSize = profile.pageSize;
-  if (length < pageSize || length % pageSize != 0) return false;
+  if (length > 0 && (length < pageSize || length % pageSize != 0)) {
+    return false;
+  }
   final pageCount = length ~/ pageSize;
 
   final reader = source.openSync();
   try {
-    final firstPage = Uint8List(pageSize);
-    if (reader.readIntoSync(firstPage) != pageSize) return false;
+    final Uint8List firstPage;
+    if (pageCount > 0) {
+      firstPage = Uint8List(pageSize);
+      if (reader.readIntoSync(firstPage) != pageSize) return false;
+    } else {
+      final walPage1 = walSnapshot?.committedPages[1];
+      if (walPage1 == null) {
+        throw const TianyueSqlCipherException('主库为空且 WAL 缺少第 1 页');
+      }
+      firstPage = walPage1;
+    }
 
     final salt = Uint8List.sublistView(firstPage, 0, _saltLength);
     final keys = _deriveKeys(passphrase, salt, profile);
@@ -153,26 +219,74 @@ bool _tryDecrypt(
     }
     if (!_validDecryptedHeader(pageBuffer, profile)) return false;
 
+    // 明文单文件输出统一改为 legacy rollback 模式，避免只读打开时再寻找 -wal/-shm。
+    _clearWalHeaderFlags(pageBuffer);
+
     destination.parent.createSync(recursive: true);
     final writer = destination.openSync(mode: FileMode.write);
     try {
-      writer.writeFromSync(pageBuffer);
-      final encryptedPage = Uint8List(pageSize);
-      for (var pageNumber = 2; pageNumber <= pageCount; pageNumber++) {
-        if (reader.readIntoSync(encryptedPage) != pageSize) return false;
-        if (!_decryptPage(
-          encrypted: encryptedPage,
-          decrypted: pageBuffer,
-          hmacInput: hmacInput,
-          pageNumber: pageNumber,
-          profile: profile,
-          encKey: keys.encKey,
-          hmac: hmac,
-        )) {
-          return false;
-        }
+      if (pageCount > 0) {
         writer.writeFromSync(pageBuffer);
+        final encryptedPage = Uint8List(pageSize);
+        for (var pageNumber = 2; pageNumber <= pageCount; pageNumber++) {
+          if (reader.readIntoSync(encryptedPage) != pageSize) return false;
+          if (!_decryptPage(
+            encrypted: encryptedPage,
+            decrypted: pageBuffer,
+            hmacInput: hmacInput,
+            pageNumber: pageNumber,
+            profile: profile,
+            encKey: keys.encKey,
+            hmac: hmac,
+          )) {
+            return false;
+          }
+          writer.writeFromSync(pageBuffer);
+        }
       }
+
+      if (walSnapshot != null && !walSnapshot.isEmpty) {
+        final finalLength = walSnapshot.committedDbSize * pageSize;
+        if (finalLength > pageCount * pageSize) {
+          writer.truncateSync(finalLength);
+        }
+        final orderedPages = walSnapshot.committedPages.keys.toList()..sort();
+        for (final pgno in orderedPages) {
+          final encryptedWalPage = walSnapshot.committedPages[pgno]!;
+          if (!_decryptPage(
+            encrypted: encryptedWalPage,
+            decrypted: pageBuffer,
+            hmacInput: hmacInput,
+            pageNumber: pgno,
+            profile: profile,
+            encKey: keys.encKey,
+            hmac: hmac,
+          )) {
+            // 主库首页已通过密钥校验，此时 WAL 已提交帧失败说明 WAL 损坏或
+            // 与主库不匹配，立即中止，绝不静默忽略 WAL。
+            throw TianyueSqlCipherException('SQLCipher WAL 第 $pgno 页校验失败');
+          }
+          if (pgno == 1) {
+            if (!_validDecryptedHeader(pageBuffer, profile)) {
+              throw const TianyueSqlCipherException('SQLCipher WAL 第 1 页头无效');
+            }
+            _clearWalHeaderFlags(pageBuffer);
+          }
+          writer.setPositionSync((pgno - 1) * pageSize);
+          writer.writeFromSync(pageBuffer);
+        }
+        if (finalLength < pageCount * pageSize) {
+          writer.truncateSync(finalLength);
+        }
+        // 更新第 1 页头中的数据库总页数字段（字节 28..31），保持与截断后长度一致。
+        final sizeBytes = Uint8List(4);
+        ByteData.sublistView(
+          sizeBytes,
+        ).setUint32(0, walSnapshot.committedDbSize, Endian.big);
+        writer.setPositionSync(28);
+        writer.writeFromSync(sizeBytes);
+      }
+
       writer.flushSync();
       return true;
     } finally {
@@ -181,6 +295,11 @@ bool _tryDecrypt(
   } finally {
     reader.closeSync();
   }
+}
+
+void _clearWalHeaderFlags(Uint8List page1) {
+  if (page1[18] == 2) page1[18] = 1;
+  if (page1[19] == 2) page1[19] = 1;
 }
 
 /// 校验并解密单页：验证尾部 HMAC，再做 AES-256-CBC 解密并清零保留区。

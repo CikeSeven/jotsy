@@ -477,6 +477,171 @@ Uint8List encryptTianyueSqlCipher(
   return output;
 }
 
+/// 生成与真实 SQLCipher 4 字节级兼容的加密主库 + 加密 `-wal` 日志（仅用于测试）：
+///
+/// - [basePlaintext] 为上次 checkpoint 后的主库快照；
+/// - [committedPlaintext] 为已提交事务后的最新完整快照（对比差异页写入已提交 WAL 帧，
+///   最后一帧写 `dbSize = committedPageCount`）；
+/// - 可选 [uncommittedPlaintext] 会追加未以 `dbSize > 0` 收尾的未提交帧，用于验证
+///   WAL 重放不会把未提交事务渗入结果。
+({Uint8List dbBytes, Uint8List walBytes}) encryptTianyueSqlCipherWithWal({
+  required Uint8List basePlaintext,
+  required Uint8List committedPlaintext,
+  required String passphrase,
+  Uint8List? uncommittedPlaintext,
+}) {
+  const pageSize = 4096;
+  const kdfIter = 256000;
+  const hmacSize = 64;
+  const reserveSize = 80;
+  const hash = crypto.sha512;
+
+  final salt = Uint8List.fromList(
+    List<int>.generate(16, (i) => (0xA1 + i * 17) & 0xFF),
+  );
+  final hmacSalt = Uint8List(16);
+  for (var i = 0; i < 16; i++) {
+    hmacSalt[i] = salt[i] ^ 0x3A;
+  }
+  final encKey = _pbkdf2(
+    Uint8List.fromList(passphrase.codeUnits),
+    salt,
+    kdfIter,
+    32,
+    hash,
+  );
+  final hmacKey = _pbkdf2(encKey, hmacSalt, 2, 32, hash);
+
+  Uint8List encryptPage(Uint8List plainPage, int pgno, int ivSeed) {
+    final out = Uint8List(pageSize);
+    final dataStart = pgno == 1 ? 16 : 0;
+    const dataEnd = pageSize - reserveSize;
+    final iv = Uint8List.fromList(
+      List<int>.generate(16, (i) => (ivSeed + pgno * 7 + i * 13) & 0xFF),
+    );
+    if (pgno == 1) out.setRange(0, 16, salt);
+    final cipher = pc.CBCBlockCipher(pc.AESEngine())
+      ..init(true, pc.ParametersWithIV(pc.KeyParameter(encKey), iv));
+    final encryptedLen = dataEnd - dataStart;
+    final encrypted = Uint8List(encryptedLen);
+    for (var off = 0; off < encryptedLen; off += 16) {
+      cipher.processBlock(plainPage, dataStart + off, encrypted, off);
+    }
+    out.setRange(dataStart, dataEnd, encrypted);
+    out.setRange(dataEnd, dataEnd + 16, iv);
+    final pgnoBytes = Uint8List(4);
+    ByteData.sublistView(pgnoBytes).setUint32(0, pgno, Endian.little);
+    final hmacInput = Uint8List(encryptedLen + 16 + 4)
+      ..setRange(0, encryptedLen, encrypted)
+      ..setRange(encryptedLen, encryptedLen + 16, iv)
+      ..setRange(encryptedLen + 16, encryptedLen + 20, pgnoBytes);
+    final mac = crypto.Hmac(hash, hmacKey).convert(hmacInput).bytes;
+    out.setRange(dataEnd + 16, dataEnd + 16 + hmacSize, mac);
+    return out;
+  }
+
+  // 主库设为 WAL 模式标志（page 1 bytes 18..19 = 2）并逐页加密。
+  final baseCopy = Uint8List.fromList(basePlaintext);
+  baseCopy[18] = 2;
+  baseCopy[19] = 2;
+  final basePages = baseCopy.length ~/ pageSize;
+  final dbBytes = Uint8List(baseCopy.length);
+  for (var i = 0; i < basePages; i++) {
+    final enc = encryptPage(
+      Uint8List.sublistView(baseCopy, i * pageSize, (i + 1) * pageSize),
+      i + 1,
+      0x31,
+    );
+    dbBytes.setRange(i * pageSize, (i + 1) * pageSize, enc);
+  }
+
+  // 构造 WAL 头 + 帧序列（小端 checksum，magic 0x377F0682）。
+  const salt1 = 0x1AF004EC;
+  const salt2 = 0xF2AEC63E;
+  ({int s0, int s1}) walCksum(Uint8List data, int s0, int s1) {
+    final view = ByteData.sublistView(data);
+    var a = s0;
+    var b = s1;
+    for (var i = 0; i < data.length; i += 8) {
+      final x0 = view.getUint32(i, Endian.little);
+      final x1 = view.getUint32(i + 4, Endian.little);
+      a = (a + x0 + b) & 0xFFFFFFFF;
+      b = (b + x1 + a) & 0xFFFFFFFF;
+    }
+    return (s0: a, s1: b);
+  }
+
+  final walHeader = Uint8List(32);
+  final hdrView = ByteData.sublistView(walHeader)
+    ..setUint32(0, 0x377F0682, Endian.big)
+    ..setUint32(4, 3007000, Endian.big)
+    ..setUint32(8, pageSize, Endian.big)
+    ..setUint32(12, 1, Endian.big)
+    ..setUint32(16, salt1, Endian.big)
+    ..setUint32(20, salt2, Endian.big);
+  final hdrSum = walCksum(Uint8List.sublistView(walHeader, 0, 24), 0, 0);
+  hdrView
+    ..setUint32(24, hdrSum.s0, Endian.big)
+    ..setUint32(28, hdrSum.s1, Endian.big);
+
+  final committedCopy = Uint8List.fromList(committedPlaintext);
+  committedCopy[18] = 2;
+  committedCopy[19] = 2;
+  final committedPages = committedCopy.length ~/ pageSize;
+  final walBuilder = BytesBuilder(copy: false)..add(walHeader);
+  var s0 = hdrSum.s0;
+  var s1 = hdrSum.s1;
+
+  void appendFrame(int pgno, int dbSize, Uint8List encPage) {
+    final frameHdr = Uint8List(24);
+    final fv = ByteData.sublistView(frameHdr)
+      ..setUint32(0, pgno, Endian.big)
+      ..setUint32(4, dbSize, Endian.big)
+      ..setUint32(8, salt1, Endian.big)
+      ..setUint32(12, salt2, Endian.big);
+    var sum = walCksum(Uint8List.sublistView(frameHdr, 0, 8), s0, s1);
+    sum = walCksum(encPage, sum.s0, sum.s1);
+    s0 = sum.s0;
+    s1 = sum.s1;
+    fv
+      ..setUint32(16, s0, Endian.big)
+      ..setUint32(20, s1, Endian.big);
+    walBuilder
+      ..add(frameHdr)
+      ..add(encPage);
+  }
+
+  for (var i = 0; i < committedPages; i++) {
+    final pgno = i + 1;
+    final dbSize = pgno == committedPages ? committedPages : 0;
+    final enc = encryptPage(
+      Uint8List.sublistView(committedCopy, i * pageSize, (i + 1) * pageSize),
+      pgno,
+      0x59,
+    );
+    appendFrame(pgno, dbSize, enc);
+  }
+
+  if (uncommittedPlaintext != null) {
+    final unCopy = Uint8List.fromList(uncommittedPlaintext);
+    unCopy[18] = 2;
+    unCopy[19] = 2;
+    final unPages = unCopy.length ~/ pageSize;
+    for (var i = 0; i < unPages; i++) {
+      final pgno = i + 1;
+      // dbSize == 0：未提交事务，重放时不得生效。
+      final enc = encryptPage(
+        Uint8List.sublistView(unCopy, i * pageSize, (i + 1) * pageSize),
+        pgno,
+        0x77,
+      );
+      appendFrame(pgno, 0, enc);
+    }
+  }
+
+  return (dbBytes: dbBytes, walBytes: walBuilder.takeBytes());
+}
+
 Uint8List _pbkdf2(
   Uint8List password,
   Uint8List salt,

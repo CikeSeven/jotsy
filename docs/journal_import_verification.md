@@ -13,7 +13,7 @@
 | Apple 手记 | HTML 文件夹 ZIP；同日排序；图片、视频原件；优先视频而非封面；共享媒体；无法映射的附件说明文字 |
 | Diaro | XML / ZIP；多个备份文件；位置和原时区墙钟；标签、文件夹、心情、图片；加密备份识别 |
 | 榴莲日记 | `.lld`（ZIP + SQLite）与压缩后的备份文件夹（`database/`）；纯文本、富文本（Delta）、Markdown 三种正文；富文本内嵌与图片格去重、实况照片、分隔线、颜色；附件顺序；评论追加；`update_time` 为日记日期；回收站与模板排除；缺列的旧版数据库 |
-| 天悦日记 | 数据库导出 / 网盘备份 ZIP（SQLCipher 4/3 加密及明文 `db.sqlite` + `keystore` + `Assets/`）、单独明文 `db.sqlite`，以及 JSON（Quill Delta）、TextBundle、Markdown、HTML、TXT 导出 ZIP 与单个 `.json`；Delta 富文本与自定义图片 / 视频 / 音频（含毫秒时长）/ 文件 / 分隔线内嵌；内嵌与九宫格附件去重及视频封面跳过；层级分类（日记本）、层级标签、8 种内置与自定义心情、天气与温度、地点与 GCJ-02→WGS-84 坐标转换、置顶、评论（含 AI 评论与评论附件）追加；回收站、软删除墓碑与模板排除；缺少 `keystore` 或密钥错误时明确报错 |
+| 天悦日记 | 数据库导出 / 网盘备份 ZIP（SQLCipher 4/3 加密含 `db.sqlite-wal` 已提交事务重放及明文 `db.sqlite` + `keystore` + `Assets/`）、单独明文 `db.sqlite`，以及 JSON（Quill Delta）、TextBundle、Markdown、HTML、TXT 导出 ZIP 与单个 `.json`；Delta 富文本（含非法 `insert` 值校验回退）与自定义图片 / 视频 / 音频（含毫秒时长与 `probeAudioDuration` 探测兜底转普通附件）/ 文件 / 分隔线内嵌；内嵌与九宫格附件去重及视频封面跳过；层级分类（区分 `Assets` 分类与小写 `assets/` 附件目录，防链接移走日记）、层级标签、8 种内置与自定义心情、天气与温度、地点与 GCJ-02→WGS-84 坐标转换、置顶、`secret = 1` 上锁日记放入受保护上锁日记本或预检选择跳过、评论（含 AI 评论与评论附件）追加；回收站、软删除墓碑与模板排除；识别来源前损坏日记计入跳过；缺少 `keystore`、密钥错误或 WAL 损坏时明确拒绝并给出可操作提示 |
 | Evernote / 印象笔记 | ENEX / ZIP；跨 1 MB 读取边界；CDATA 和注释内的笔记标记；截断拒绝；待办、任务、代码；内嵌媒体；密文保留 |
 | Google Keep | Takeout ZIP / JSON；共享照片和 `.jpeg` / `.jpg` 扩展名差异；待办、标签、归档、置顶、网页链接 |
 | Joplin | RAW ZIP、JEX tar / gzip；对象与资源；HTML 附件链接；冲突副本保留；加密跳过统计；截断和校验和拒绝 |

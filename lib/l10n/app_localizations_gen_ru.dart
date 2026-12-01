@@ -2354,6 +2354,13 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get journalImportTianyueKeyRequired =>
+      'Не удалось расшифровать резервную копию Tianyue Diary: отсутствует или не подходит файл keystore. Выберите полный архив .zip с исходным файлом keystore из той же копии';
+
+  @override
+  String get journalImportLockedNotebookName => 'Заблокированные записи';
+
+  @override
   String cloudLoginTitle(String app) {
     return 'Вход в $app';
   }
@@ -7874,6 +7881,82 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get backupImportFolderModeBothHint =>
       'Будут созданы блокноты и одноимённые теги';
+
+  @override
+  String get backupImportLockedModeTitle => 'Заблокированные записи';
+
+  @override
+  String get backupImportLockedModeNotebook => 'В блокнот под замком';
+
+  @override
+  String get backupImportLockedModeSkip => 'Пропустить';
+
+  @override
+  String get backupImportLockedModeUnprotected => 'Импортировать открытыми';
+
+  @override
+  String backupImportLockedModeNotebookHint(int count, String notebook) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Поместит $count заблокированных записей в блокнот под замком «$notebook» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)',
+      many:
+          'Поместит $count заблокированных записей в блокнот под замком «$notebook» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)',
+      few:
+          'Поместит $count заблокированные записи в блокнот под замком «$notebook» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)',
+      one:
+          'Поместит $count заблокированную запись в блокнот под замком «$notebook» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupImportLockedModeSkipHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Пропустит $count заблокированных записей из исходного приложения',
+      many: 'Пропустит $count заблокированных записей из исходного приложения',
+      few: 'Пропустит $count заблокированные записи из исходного приложения',
+      one: 'Пропустит $count заблокированную запись из исходного приложения',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupImportLockedModeSkipNoNotebooksHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. $count заблокированных записей будут пропущены ради приватности',
+      many:
+          'Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. $count заблокированных записей будут пропущены ради приватности',
+      few:
+          'Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. $count заблокированные записи будут пропущены ради приватности',
+      one:
+          'Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. $count заблокированная запись будет пропущена ради приватности',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupImportLockedModeUnprotectedHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Импортирует $count заблокированных записей как обычные. Защита замком будет снята, записи станут видны на главном экране и в поиске',
+      many:
+          'Импортирует $count заблокированных записей как обычные. Защита замком будет снята, записи станут видны на главном экране и в поиске',
+      few:
+          'Импортирует $count заблокированные записи как обычные. Защита замком будет снята, записи станут видны на главном экране и в поиске',
+      one:
+          'Импортирует $count заблокированную запись как обычную. Защита замком будет снята, запись станет видна на главном экране и в поиске',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get notebookEmptyManualHint =>

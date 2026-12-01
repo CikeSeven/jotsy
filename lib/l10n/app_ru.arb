@@ -3031,6 +3031,14 @@
       }
     }
   },
+  "journalImportTianyueKeyRequired": "Не удалось расшифровать резервную копию Tianyue Diary: отсутствует или не подходит файл keystore. Выберите полный архив .zip с исходным файлом keystore из той же копии",
+  "@journalImportTianyueKeyRequired": {
+    "description": "Shown when a Tianyue Diary database backup is missing its keystore file or the keystore doesn't match the encrypted database."
+  },
+  "journalImportLockedNotebookName": "Заблокированные записи",
+  "@journalImportLockedNotebookName": {
+    "description": "Default name of the locked notebook created when importing locked entries from another journal app."
+  },
   "cloudLoginTitle": "Вход в {app}",
   "@cloudLoginTitle": {
     "description": "Title of the cloud notes sign-in page.",
@@ -9856,6 +9864,61 @@
   "backupImportFolderModeBothHint": "Будут созданы блокноты и одноимённые теги",
   "@backupImportFolderModeBothHint": {
     "description": "Explanation when “Both” is selected."
+  },
+  "backupImportLockedModeTitle": "Заблокированные записи",
+  "@backupImportLockedModeTitle": {
+    "description": "Header of a section in the import options sheet when the source export contains locked or secret entries."
+  },
+  "backupImportLockedModeNotebook": "В блокнот под замком",
+  "@backupImportLockedModeNotebook": {
+    "description": "Locked-entry option segment: import them into a locked notebook."
+  },
+  "backupImportLockedModeSkip": "Пропустить",
+  "@backupImportLockedModeSkip": {
+    "description": "Locked-entry option segment: do not import locked entries."
+  },
+  "backupImportLockedModeUnprotected": "Импортировать открытыми",
+  "@backupImportLockedModeUnprotected": {
+    "description": "Locked-entry option segment when the Notebooks feature is off: import them as regular visible entries."
+  },
+  "backupImportLockedModeNotebookHint": "{count, plural, one{Поместит {count} заблокированную запись в блокнот под замком «{notebook}» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)} few{Поместит {count} заблокированные записи в блокнот под замком «{notebook}» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)} many{Поместит {count} заблокированных записей в блокнот под замком «{notebook}» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)} other{Поместит {count} заблокированных записей в блокнот под замком «{notebook}» (скрыт на главном экране и в общем поиске, для открытия требуется проверка)}}",
+  "@backupImportLockedModeNotebookHint": {
+    "description": "Explanation when “Locked notebook” is selected for locked source entries.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "notebook": {
+        "type": "String"
+      }
+    }
+  },
+  "backupImportLockedModeSkipHint": "{count, plural, one{Пропустит {count} заблокированную запись из исходного приложения} few{Пропустит {count} заблокированные записи из исходного приложения} many{Пропустит {count} заблокированных записей из исходного приложения} other{Пропустит {count} заблокированных записей из исходного приложения}}",
+  "@backupImportLockedModeSkipHint": {
+    "description": "Explanation when “Skip” is selected for locked source entries while Notebooks is enabled.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeSkipNoNotebooksHint": "{count, plural, one{Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. {count} заблокированная запись будет пропущена ради приватности} few{Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. {count} заблокированные записи будут пропущены ради приватности} many{Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. {count} заблокированных записей будут пропущены ради приватности} other{Функция блокнотов отключена, поэтому нельзя создать блокнот под замком. {count} заблокированных записей будут пропущены ради приватности}}",
+  "@backupImportLockedModeSkipNoNotebooksHint": {
+    "description": "Explanation when “Skip” is selected for locked source entries while Notebooks is turned off.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportLockedModeUnprotectedHint": "{count, plural, one{Импортирует {count} заблокированную запись как обычную. Защита замком будет снята, запись станет видна на главном экране и в поиске} few{Импортирует {count} заблокированные записи как обычные. Защита замком будет снята, записи станут видны на главном экране и в поиске} many{Импортирует {count} заблокированных записей как обычные. Защита замком будет снята, записи станут видны на главном экране и в поиске} other{Импортирует {count} заблокированных записей как обычные. Защита замком будет снята, записи станут видны на главном экране и в поиске}}",
+  "@backupImportLockedModeUnprotectedHint": {
+    "description": "Warning shown when the user chooses to import locked source entries without lock protection.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "notebookEmptyManualHint": "Напишите первую запись или выберите несколько из уже существующих",
   "@notebookEmptyManualHint": {

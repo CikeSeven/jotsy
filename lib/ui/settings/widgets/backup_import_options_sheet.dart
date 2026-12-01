@@ -10,6 +10,7 @@ import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/expressive_choice_tile.dart';
 import '../../widgets/expressive_state_blend.dart';
 import 'backup_import_folder_section.dart';
+import 'backup_import_locked_section.dart';
 import 'journal_import_source_labels.dart';
 
 /// 打开导入方式面板：概述导入文件并返回所选 [BackupImportMode]，取消返回 null。
@@ -26,6 +27,7 @@ Future<BackupImportMode?> showBackupImportOptionsSheet(
   BuildContext context, {
   required BackupArchivePreview preview,
   BackupImportFolderChoice? folderChoice,
+  BackupImportLockedChoice? lockedChoice,
 }) {
   return showAppModalBottomSheet<BackupImportMode>(
     context: context,
@@ -38,8 +40,11 @@ Future<BackupImportMode?> showBackupImportOptionsSheet(
     sheetAnimationStyle: ExpressiveMotion.reduceMotion(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: (BuildContext sheetContext) =>
-        BackupImportOptionsSheet(preview: preview, folderChoice: folderChoice),
+    builder: (BuildContext sheetContext) => BackupImportOptionsSheet(
+      preview: preview,
+      folderChoice: folderChoice,
+      lockedChoice: lockedChoice,
+    ),
   );
 }
 
@@ -49,10 +54,12 @@ class BackupImportOptionsSheet extends StatefulWidget {
     super.key,
     required this.preview,
     this.folderChoice,
+    this.lockedChoice,
   });
 
   final BackupArchivePreview preview;
   final BackupImportFolderChoice? folderChoice;
+  final BackupImportLockedChoice? lockedChoice;
 
   @override
   State<BackupImportOptionsSheet> createState() =>
@@ -68,9 +75,16 @@ class _BackupImportOptionsSheetState extends State<BackupImportOptionsSheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final folderChoice = widget.folderChoice;
-    final preview = folderChoice?.preview ?? widget.preview;
+    final lockedChoice = widget.lockedChoice;
+    final preview = lockedChoice != null
+        ? lockedChoice.previewFor(folderChoice?.selected, lockedChoice.selected)
+        : (folderChoice?.preview ?? widget.preview);
     final modes = preview.availableModes;
+    if (!modes.contains(_mode)) {
+      _mode = modes.first;
+    }
     final overwrites = _mode.overwritesLocalData;
+    final canImport = preview.diaryCount > 0;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -105,6 +119,15 @@ class _BackupImportOptionsSheetState extends State<BackupImportOptionsSheet> {
                 selected: folderChoice.selected,
                 onChanged: (mode) =>
                     setState(() => folderChoice.selected = mode),
+              ),
+            if (lockedChoice != null)
+              BackupImportLockedSection(
+                lockedCount: lockedChoice.lockedCount,
+                canUseLockedNotebook: lockedChoice.canUseLockedNotebook,
+                lockedNotebookName: lockedChoice.lockedNotebookName,
+                selected: lockedChoice.selected,
+                onChanged: (mode) =>
+                    setState(() => lockedChoice.selected = mode),
               ),
             const SizedBox(height: AppSpacing.l),
             if (modes.length > 1)
@@ -149,7 +172,9 @@ class _BackupImportOptionsSheetState extends State<BackupImportOptionsSheet> {
                           t,
                         ),
                       ),
-                      onPressed: () => Navigator.of(context).pop(_mode),
+                      onPressed: canImport
+                          ? () => Navigator.of(context).pop(_mode)
+                          : null,
                       child: Text(
                         overwrites
                             ? l10n.commonContinue

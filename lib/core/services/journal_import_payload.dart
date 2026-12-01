@@ -13,6 +13,9 @@ import 'settings_service.dart';
 /// 导入日记标签未指定颜色时使用的中性色。
 const int journalImportFallbackTagColor = 0xFF78909C;
 
+/// 导入上锁日记时使用的默认上锁日记本名称（未传入本地化文案时的兜底）。
+const String defaultJournalImportLockedNotebookName = '私密日记';
+
 /// 把解析出的第三方日记转换成与备份相同的 [BackupPayload]，交由合并导入
 /// （BackupMerge）在一个事务里写入：
 ///
@@ -24,6 +27,9 @@ const int journalImportFallbackTagColor = 0xFF78909C;
 ///   落成日记本（经 [JournalImportNotebookBuilder]，与本机日记本的复用规则
 ///   见那里）、标签（旧版行为：接在条目标签之后，与标签同样规整）或两者；
 ///   [existingNotebooks] 是本机现有日记本，由调用方读库后传入；
+/// - 来源中上锁的日记（[JournalImportEntry.locked]）按 [lockedMode] 处理：
+///   默认放入受保护的上锁日记本（`NotebookVisibility.locked`），或跳过，或经
+///   用户明确同意后按普通日记导入；
 /// - 心情 1~5 级换算到心情量表的 1~10 档，取用户当前心情选项中对应的表情；
 /// - metadata 与发布页结构一致（stats/context），另记录 `import.source/
 ///   sourceKey` 以便追溯来源。
@@ -35,6 +41,8 @@ BackupPayload buildJournalImportPayload(
   List<String> moodOptions = SettingsService.defaultMoodOptions,
   List<int> tagColors = const <int>[],
   JournalImportFolderMode folderMode = JournalImportFolderMode.notebooks,
+  JournalImportLockedMode lockedMode = JournalImportLockedMode.lockedNotebook,
+  String lockedNotebookName = defaultJournalImportLockedNotebookName,
   List<NotebookRow> existingNotebooks = const <NotebookRow>[],
   DateTime? now,
 }) {
@@ -53,8 +61,11 @@ BackupPayload buildJournalImportPayload(
     // 即使某个来源返回了重复 ID，也不能丢掉后面的正文。保持第一次的稳定
     // ID，其余确定性分配后缀；云端分页的重复另在读取阶段视为协议错误。
     final sourceKey = keys.unique(entry.sourceKey);
+    if (entry.locked && lockedMode == JournalImportLockedMode.skip) continue;
     final diaryId = journalImportDiaryId(source, sourceKey);
     final localId = diaries.length + 1;
+    final fileIntoLockedBook =
+        entry.locked && lockedMode == JournalImportLockedMode.lockedNotebook;
     diaries.add(
       Diary(
         id: localId,
@@ -68,6 +79,7 @@ BackupPayload buildJournalImportPayload(
           entry,
           _moodEmoji(entry, moodOptions),
           folderMode,
+          redirectedToLockedBook: fileIntoLockedBook,
         ),
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt.isBefore(entry.createdAt)
@@ -95,7 +107,13 @@ BackupPayload buildJournalImportPayload(
       );
       relations.add(DiaryTag(diaryId: localId, tagId: tag.id));
     }
-    if (folderMode.createsNotebooks) notebooks.add(localId, entry.notebooks);
+    if (fileIntoLockedBook) {
+      // 上锁日记放入受保护的上锁日记本（不在普通本建成员行，避免建出看不见
+      // 成员的空普通本，原分类仍通过 import.originalNotebooks 保留）。
+      notebooks.addLocked(localId, lockedNotebookName);
+    } else if (folderMode.createsNotebooks) {
+      notebooks.add(localId, entry.notebooks);
+    }
   }
   return BackupPayload(
     diaries: diaries,
@@ -115,6 +133,17 @@ String journalImportDiaryId(JournalImportSource source, String sourceKey) =>
 /// 日记本名相同时，两者也不会得到同一个 id。
 String journalImportNotebookId(JournalImportSource source, String name) =>
     _uuidV5(_notebookNamespace, '${source.name}:$name');
+
+/// 某来源专用的上锁日记本确定性 notebookId（与普通来源文件夹名称隔离）。
+String journalImportLockedNotebookId(
+  JournalImportSource source, {
+  int variant = 1,
+}) => _uuidV5(
+  _notebookNamespace,
+  variant <= 1
+      ? '${source.name}\u0000__locked__'
+      : '${source.name}\u0000__locked__\u0000$variant',
+);
 
 String _uuidV5(List<int> namespace, String name) {
   final bytes = sha1
@@ -157,8 +186,9 @@ String _metadata(
   String sourceKey,
   JournalImportEntry entry,
   String? moodEmoji,
-  JournalImportFolderMode folderMode,
-) {
+  JournalImportFolderMode folderMode, {
+  bool redirectedToLockedBook = false,
+}) {
   final text = entry.contentText.trim();
   final context = <String, Object?>{
     if (entry.location?.trim() case final location? when location.isNotEmpty)
@@ -193,13 +223,15 @@ String _metadata(
       if (entry.tags.any((tag) => _tagName(tag) != tag))
         'originalTags': entry.tags,
       // 来源日记本 / 文件夹名同理：按所选方式落地时被规整或截断（标签 40、
-      // 日记本 60）就留下原名，免得长名称的后半截悄悄丢了。
-      if (entry.notebooks.any(
-        (name) =>
-            (folderMode.createsTags && _tagName(name) != name) ||
-            (folderMode.createsNotebooks &&
-                normalizeJournalImportNotebookName(name) != name),
-      ))
+      // 日记本 60），或上锁日记改入统一上锁日记本时留下原分类名，免得丢信息。
+      if (entry.notebooks.isNotEmpty &&
+          (redirectedToLockedBook ||
+              entry.notebooks.any(
+                (name) =>
+                    (folderMode.createsTags && _tagName(name) != name) ||
+                    (folderMode.createsNotebooks &&
+                        normalizeJournalImportNotebookName(name) != name),
+              )))
         'originalNotebooks': entry.notebooks,
       if (entry.sourceMetadata.isNotEmpty) 'details': entry.sourceMetadata,
     },

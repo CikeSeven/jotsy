@@ -160,20 +160,73 @@ void main() {
       }
     });
 
-    test('retries Digest only when stale=true after already trying Digest', () {
-      final auth = WebDavAuthenticator(username: 'alice', password: 'secret');
-      expect(
-        auth.acceptChallenge(const [
-          'Digest realm="DAV", nonce="n1", qop="auth"',
-        ], alreadyTriedDigest: true),
-        isFalse,
-      );
-      expect(
-        auth.acceptChallenge(const [
-          'Digest realm="DAV", nonce="n2", qop="auth", stale=true',
-        ], alreadyTriedDigest: true),
-        isTrue,
-      );
-    });
+    test(
+      'retries Digest on stale=true or realm switch, rejects same-realm failure',
+      () {
+        final auth = WebDavAuthenticator(username: 'alice', password: 'secret');
+        expect(
+          auth.acceptChallenge(const [
+            'Digest realm="DAV-List", nonce="n0", qop="auth"',
+          ], alreadyTriedDigest: false),
+          isTrue,
+        );
+        // 同一 realm 且无 stale=true：凭据错误，不再重试。
+        expect(
+          auth.acceptChallenge(const [
+            'Digest realm="DAV-List", nonce="n1", qop="auth"',
+          ], alreadyTriedDigest: true),
+          isFalse,
+        );
+        // 同一 realm 且 stale=true：nonce 过期，允许刷新重试。
+        expect(
+          auth.acceptChallenge(const [
+            'Digest realm="DAV-List", nonce="n2", qop="auth", stale=true',
+          ], alreadyTriedDigest: true),
+          isTrue,
+        );
+        // 同源切换到不同 realm（例如列表与下载分属不同保护空间）：允许重新质询。
+        expect(
+          auth.acceptChallenge(const [
+            'Digest realm="DAV-Download", nonce="n3", qop="auth"',
+          ], alreadyTriedDigest: true),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'uses RFC 7616 username* for non-ASCII username while hashing raw value',
+      () {
+        final auth = WebDavAuthenticator(
+          username: '张三',
+          password: 'secret',
+          random: _FixedRandom(),
+        );
+        expect(
+          auth.acceptChallenge(const [
+            'Digest realm="DAV", nonce="n1", qop="auth", algorithm=SHA-256',
+          ], alreadyTriedDigest: false),
+          isTrue,
+        );
+
+        final header = auth.authorizationFor(
+          method: 'PROPFIND',
+          uri: Uri.parse('https://dav.example.com/dav/jotsy/'),
+        );
+        String h(String s) => sha256.convert(utf8.encode(s)).toString();
+        const cnonce = 'abababababababab';
+        final ha1 = h('张三:DAV:secret');
+        final ha2 = h('PROPFIND:/dav/jotsy/');
+        final expected = h('$ha1:n1:00000001:$cnonce:auth:$ha2');
+
+        expect(header, contains("username*=UTF-8''%E5%BC%A0%E4%B8%89"));
+        expect(header, isNot(contains('username="')));
+        expect(header, contains('response="$expected"'));
+        expect(
+          header.codeUnits.every((code) => code >= 0x20 && code <= 0x7E),
+          isTrue,
+        );
+      },
+    );
   });
 }

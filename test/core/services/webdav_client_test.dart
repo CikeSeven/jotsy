@@ -950,6 +950,221 @@ void main() {
       );
     },
   );
+
+  test(
+    'preserves 401/403/429 from slashless fallback instead of falling back to 404 MKCOL',
+    () async {
+      for (final (fallbackStatus, expectedFailure) in const [
+        (HttpStatus.unauthorized, CloudBackupFailure.unauthorized),
+        (HttpStatus.forbidden, CloudBackupFailure.unauthorized),
+        (HttpStatus.tooManyRequests, CloudBackupFailure.rateLimited),
+      ]) {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        var mkcolCount = 0;
+        server.listen((request) async {
+          await request.drain<void>();
+          if (request.method == 'MKCOL') {
+            mkcolCount++;
+            request.response.statusCode = HttpStatus.created;
+          } else if (request.uri.path.endsWith('/')) {
+            request.response.statusCode = HttpStatus.notFound;
+          } else {
+            request.response.statusCode = fallbackStatus;
+          }
+          await request.response.close();
+        });
+
+        final remote = WebDavBackupRemote(
+          config: WebDavConfig(
+            serverUrl: 'http://${server.address.host}:${server.port}/dav/',
+            username: 'alice',
+            password: 'secret',
+            remoteDirectory: '/jotsy/',
+          ),
+        );
+        addTearDown(remote.close);
+
+        await expectLater(
+          remote.listFiles(),
+          throwsA(
+            isA<CloudBackupException>().having(
+              (e) => e.failure,
+              'failure',
+              expectedFailure,
+            ),
+          ),
+        );
+        expect(mkcolCount, 0);
+      }
+    },
+  );
+
+  test(
+    'does not poison HTTPS upgrade cache from an untrusted cross-port GET redirect chain',
+    () async {
+      final hopServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final davServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        await hopServer.close(force: true);
+        await davServer.close(force: true);
+      });
+
+      hopServer.listen((request) async {
+        await request.drain<void>();
+        // 跨端口后的非信任跳转链若再返回 301 到同主机 443，不得污染后续请求源。
+        request.response.statusCode = HttpStatus.movedPermanently;
+        request.response.headers.set(
+          HttpHeaders.locationHeader,
+          'https://127.0.0.1:443${request.uri.path}',
+        );
+        await request.response.close();
+      });
+
+      String? uploadedBody;
+      davServer.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        if (request.method == 'GET' &&
+            request.uri.path == '/dav/jotsy/redirect.zip') {
+          request.response.statusCode = HttpStatus.found;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${hopServer.port}/hop/file.zip',
+          );
+        } else if (request.method == 'PUT' &&
+            request.uri.path == '/dav/jotsy/after.zip') {
+          uploadedBody = body;
+          request.response.statusCode = HttpStatus.created;
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+
+      final client = WebDavClient(
+        config: WebDavConfig(
+          serverUrl: 'http://127.0.0.1:${davServer.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+        timeout: const Duration(seconds: 2),
+      );
+      addTearDown(client.close);
+
+      await expectLater(
+        client.downloadFile(
+          remotePath: '/jotsy/redirect.zip',
+          targetFile: File('${tempDir.path}/untrusted_dl.zip'),
+        ),
+        throwsA(isA<WebDavException>()),
+      );
+
+      // 后续 PUT 仍应直连原始 davServer 端口，而不会被改写到 https://127.0.0.1:443。
+      final local = File('${tempDir.path}/after.zip')
+        ..writeAsStringSync('still-trusted');
+      await client.putFile(remotePath: '/jotsy/after.zip', file: local);
+      expect(uploadedBody, 'still-trusted');
+    },
+  );
+
+  test(
+    'supports Digest realm switch across paths and Chinese username via username*',
+    () async {
+      final digestServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => digestServer.close(force: true));
+
+      bool verifyDigest(
+        String? header,
+        String method,
+        String uriPath,
+        String realm,
+        String nonce,
+      ) {
+        if (header == null || !header.startsWith('Digest ')) return false;
+        if (!header.contains("username*=UTF-8''%E5%BC%A0%E4%B8%89")) {
+          return false;
+        }
+        String? param(String name) {
+          final match = RegExp(
+            '$name=(?:"([^"]*)"|([^,\\s]+))',
+          ).firstMatch(header);
+          return match?.group(1) ?? match?.group(2);
+        }
+
+        if (param('realm') != realm || param('nonce') != nonce) return false;
+        final nc = param('nc');
+        final cnonce = param('cnonce');
+        final response = param('response');
+        if (nc == null || cnonce == null || response == null) return false;
+        String h(String s) => sha256.convert(utf8.encode(s)).toString();
+        final ha1 = h('张三:$realm:secret');
+        final ha2 = h('$method:$uriPath');
+        return response == h('$ha1:$nonce:$nc:$cnonce:auth:$ha2');
+      }
+
+      digestServer.listen((request) async {
+        await request.drain<void>();
+        final isDownload = request.method == 'GET';
+        final realm = isDownload ? 'DAV-Download' : 'DAV-List';
+        final nonce = isDownload ? 'dl-nonce' : 'list-nonce';
+        final auth = request.headers.value(HttpHeaders.authorizationHeader);
+        if (!verifyDigest(
+          auth,
+          request.method,
+          request.uri.path,
+          realm,
+          nonce,
+        )) {
+          request.response.statusCode = HttpStatus.unauthorized;
+          request.response.headers.set(
+            HttpHeaders.wwwAuthenticateHeader,
+            'Digest realm="$realm", nonce="$nonce", qop="auth", algorithm=SHA-256',
+          );
+          await request.response.close();
+          return;
+        }
+        if (request.method == 'PROPFIND') {
+          request.response.statusCode = 207;
+          request.response.write(
+            '<D:multistatus xmlns:D="DAV:">'
+            '<D:response><D:href>/dav/jotsy/</D:href><D:propstat><D:prop>'
+            '<D:resourcetype><D:collection/></D:resourcetype>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+            '<D:response><D:href>/dav/jotsy/cn.zip</D:href><D:propstat><D:prop>'
+            '<D:resourcetype/><D:getcontentlength>5</D:getcontentlength>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+            '</D:multistatus>',
+          );
+        } else {
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write('cn-ok');
+        }
+        await request.response.close();
+      });
+
+      final client = WebDavClient(
+        config: WebDavConfig(
+          serverUrl:
+              'http://${digestServer.address.host}:${digestServer.port}/dav/',
+          username: '张三',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+      );
+      addTearDown(client.close);
+
+      final files = await client.listFiles('/jotsy/');
+      expect(files.single.fileName, 'cn.zip');
+
+      final out = File('${tempDir.path}/cn_digest.zip');
+      await client.downloadFile(remotePath: files.single.path, targetFile: out);
+      expect(await out.readAsString(), 'cn-ok');
+    },
+  );
 }
 
 void _serveWebDav(

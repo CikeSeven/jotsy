@@ -50,9 +50,11 @@ class WebDavClient {
   /// 一旦探测到无末尾 `/` 可用，本实例后续目录请求直接沿用，减少无效往返。
   bool _preferSlashlessDirectory = false;
 
-  /// 同主机 HTTP→HTTPS 永久重定向（如群晖 5005→5006、Nginx 强制 HTTPS）时
-  /// 缓存升级后的端口，让后续大文件流式 PUT 直接走 HTTPS，避免中途被 301 断连。
-  ({String host, int? port})? _httpsUpgradedOrigin;
+  /// 同主机受限 HTTP→HTTPS 永久重定向（80→443、群晖 5005→5006）时，按原始
+  /// `(fromHost, fromPort)` 绑定缓存升级目标，仅当跳转链全程受信任时写入，
+  /// 让后续大文件流式 PUT 直接走 HTTPS，且绝不把其他端口的流量导向升级目标。
+  ({String fromHost, int fromPort, String toHost, int toPort})?
+  _httpsUpgradedOrigin;
 
   void close() {
     _httpClient?.close(force: true);
@@ -163,6 +165,7 @@ class WebDavClient {
     var currentUri = _applyEffectiveOrigin(
       _config.resolveRemoteUri(remotePath),
     );
+    final initialUri = currentUri;
     var sendAuth = true;
     var redirects = 0;
     var retriedDigest = false;
@@ -209,8 +212,10 @@ class WebDavClient {
         final redirect = _redirectTarget(
           response,
           currentUri,
+          initialUri: initialUri,
           method: 'PUT',
           redirects: redirects,
+          chainTrusted: sendAuth,
         );
         if (redirect != null) {
           await response.drain<void>().timeout(_timeout);
@@ -397,7 +402,10 @@ class WebDavClient {
         );
         _preferSlashlessDirectory = true;
         return fallback;
-      } on WebDavException {
+      } on WebDavException catch (fallbackError) {
+        if (_shouldPreferFallbackError(fallbackError)) {
+          rethrow;
+        }
         throw error;
       }
     }
@@ -457,9 +465,24 @@ class WebDavClient {
             return;
           }
         }
+        if (_shouldPreferFallbackError(fallbackError)) {
+          rethrow;
+        }
         throw primaryError;
       }
     }
+  }
+
+  /// 无斜杠回落若返回 401/403/429/507/5xx，说明无斜杠地址确实命中了正确路由
+  /// 并在认证/权限/限流/配额阶段被拒，应保留该错误，而非继续按主请求的 404 处理。
+  static bool _shouldPreferFallbackError(WebDavException fallbackError) {
+    final code = fallbackError.statusCode;
+    if (code == null) return false;
+    return code == HttpStatus.unauthorized ||
+        code == HttpStatus.forbidden ||
+        code == HttpStatus.tooManyRequests ||
+        code == 507 ||
+        code >= 500;
   }
 
   Future<bool> _confirmDirectoryExists(String remoteDirectory) async {
@@ -553,6 +576,7 @@ class WebDavClient {
     List<int>? body,
   }) async {
     var currentUri = _applyEffectiveOrigin(uri);
+    final initialUri = currentUri;
     var sendAuth = true;
     var redirects = 0;
     var retriedDigest = false;
@@ -597,8 +621,10 @@ class WebDavClient {
         final redirect = _redirectTarget(
           response,
           currentUri,
+          initialUri: initialUri,
           method: method,
           redirects: redirects,
+          chainTrusted: sendAuth,
         );
         if (redirect != null) {
           await response.drain<void>().timeout(_timeout);
@@ -689,8 +715,10 @@ class WebDavClient {
   Uri? _redirectTarget(
     HttpClientResponse response,
     Uri currentUri, {
+    required Uri initialUri,
     required String method,
     required int redirects,
+    required bool chainTrusted,
   }) {
     if (redirects >= _maxRedirects) return null;
     final code = response.statusCode;
@@ -708,7 +736,8 @@ class WebDavClient {
     final target = currentUri.resolve(location);
     if (target.scheme != 'http' && target.scheme != 'https') return null;
 
-    final trusted = _isTrustedRedirectTarget(currentUri, target);
+    final trusted =
+        chainTrusted && _isTrustedRedirectTarget(currentUri, target);
     // 跨源、跨未知端口或 HTTPS→HTTP 降级只允许只读下载（如 123云盘 / Alist 302 /
     // pCloud / Yandex / Mail.ru 跳转签名 CDN）；写请求与目录操作禁止向不受信任
     // 目标重发备份内容或凭据。
@@ -716,13 +745,17 @@ class WebDavClient {
       return null;
     }
 
-    if ((code == HttpStatus.movedPermanently ||
+    if (chainTrusted &&
+        _isSameOrigin(initialUri, currentUri) &&
+        (code == HttpStatus.movedPermanently ||
             code == HttpStatus.permanentRedirect) &&
         _isTrustedHttpsUpgrade(currentUri, target) &&
         currentUri.path == target.path) {
       _httpsUpgradedOrigin = (
-        host: target.host,
-        port: target.hasPort ? target.port : null,
+        fromHost: currentUri.host,
+        fromPort: _effectivePort(currentUri),
+        toHost: target.host,
+        toPort: _effectivePort(target),
       );
     }
     return target;
@@ -731,11 +764,16 @@ class WebDavClient {
   Uri _applyEffectiveOrigin(Uri uri) {
     final upgraded = _httpsUpgradedOrigin;
     if (upgraded == null ||
-        uri.scheme != 'http' ||
-        uri.host.toLowerCase() != upgraded.host.toLowerCase()) {
+        uri.scheme.toLowerCase() != 'http' ||
+        uri.host.toLowerCase() != upgraded.fromHost.toLowerCase() ||
+        _effectivePort(uri) != upgraded.fromPort) {
       return uri;
     }
-    return uri.replace(scheme: 'https', port: upgraded.port ?? 443);
+    return uri.replace(
+      scheme: 'https',
+      host: upgraded.toHost,
+      port: upgraded.toPort,
+    );
   }
 
   static bool _isReadOnlyMethod(String method) =>

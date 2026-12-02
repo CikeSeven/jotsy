@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/cloud_backup_incremental_prune.dart';
+import 'package:node_diary/core/services/cloud_backup_models.dart';
 import 'package:node_diary/core/services/webdav_models.dart';
 import 'package:node_diary/core/services/webdav_propfind.dart';
 
@@ -396,6 +398,147 @@ void main() {
           '/jotsy/rel.pack',
           '/jotsy/snap.idx',
         ]);
+      },
+    );
+
+    test(
+      'retains 403 incremental .idx so pruning treats the chain as unreadable instead of orphan',
+      () {
+        const idxName =
+            'jotsy_inc_20260101_000000000000Z_deadbeef_0123456789abcdef.idx';
+        const snapName =
+            'jotsy_inc_20260101_000000000000Z_deadbeef_0123456789abcdef.snap';
+        const packName =
+            'jotsy_pack_deadbeef_20260101000000Z_0123456789abcdef.pack';
+        const xml =
+            '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/dav/jotsy/</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/jotsy/$idxName</D:href>
+    <D:status>HTTP/1.1 403 Forbidden</D:status>
+  </D:response>
+  <D:response>
+    <D:href>/dav/jotsy/$snapName</D:href>
+    <D:propstat>
+      <D:prop>
+        <D:resourcetype/>
+        <D:getcontentlength>100</D:getcontentlength>
+        <D:getlastmodified>Thu, 01 Jan 2026 00:00:00 GMT</D:getlastmodified>
+      </D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/jotsy/$packName</D:href>
+    <D:propstat>
+      <D:prop>
+        <D:resourcetype/>
+        <D:getcontentlength>200</D:getcontentlength>
+        <D:getlastmodified>Thu, 01 Jan 2026 00:00:00 GMT</D:getlastmodified>
+      </D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+</D:multistatus>''';
+
+        final files = parseWebDavPropfindList(
+          rawXml: xml,
+          requestUri: Uri.parse('https://dav.example.com/dav/jotsy/'),
+          remoteDirectory: '/jotsy/',
+          statusCode: 207,
+        );
+        expect(files.map((f) => f.fileName), contains(idxName));
+
+        final entries = [
+          for (final file in files)
+            CloudBackupEntry(
+              fileName: file.fileName,
+              remoteId: file.path,
+              size: file.size,
+              updatedAt: file.lastModified,
+            ),
+        ];
+        final listing = IncrementalRemoteListing.of(entries);
+        expect(listing.snapshots, hasLength(1));
+        expect(listing.orphanSnapshots, isEmpty);
+
+        // 读不出的链不动：即使超过 24 小时也不得删除其 .snap 或 .pack。
+        final plan = planIncrementalPrune(
+          listing: listing,
+          keep: 10,
+          retainedIndexes: const {},
+          now: DateTime.utc(2026, 1, 5),
+        );
+        expect(plan.deletions, isEmpty);
+      },
+    );
+
+    test(
+      'does not misclassify a sole failed child entry as directory failure when self is omitted',
+      () {
+        const notFoundChildXml = '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/dav/jotsy/vanished.zip</D:href>
+    <D:status>HTTP/1.1 404 Not Found</D:status>
+  </D:response>
+</D:multistatus>''';
+        final uri = Uri.parse('https://dav.example.com/dav/jotsy/');
+        expect(
+          parseWebDavPropfindList(
+            rawXml: notFoundChildXml,
+            requestUri: uri,
+            remoteDirectory: '/jotsy/',
+            statusCode: 207,
+          ),
+          isEmpty,
+        );
+
+        const forbiddenChildXml = '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/dav/jotsy/locked.idx</D:href>
+    <D:status>HTTP/1.1 403 Forbidden</D:status>
+  </D:response>
+</D:multistatus>''';
+        final files = parseWebDavPropfindList(
+          rawXml: forbiddenChildXml,
+          requestUri: uri,
+          remoteDirectory: '/jotsy/',
+          statusCode: 207,
+        );
+        expect(files.single.fileName, 'locked.idx');
+
+        // 反向代理改写前缀但确实属于目录自身的 403 仍必须抛 403。
+        const proxySelfForbiddenXml = '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/internal-dav/jotsy/</D:href>
+    <D:status>HTTP/1.1 403 Forbidden</D:status>
+  </D:response>
+</D:multistatus>''';
+        expect(
+          () => parseWebDavPropfindList(
+            rawXml: proxySelfForbiddenXml,
+            requestUri: Uri.parse('https://dav.example.com/alist-dav/jotsy/'),
+            remoteDirectory: '/jotsy/',
+            statusCode: 207,
+          ),
+          throwsA(
+            isA<WebDavException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              403,
+            ),
+          ),
+        );
       },
     );
   });

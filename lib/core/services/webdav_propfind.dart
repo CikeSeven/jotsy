@@ -48,7 +48,11 @@ WebDavDirectoryProbe parseWebDavDirectoryProbe({
 
   final requestSegments = _decodedUriSegments(requestUri);
   _RawPropfindEntry? self = _findSelfEntry(rawResponses, requestSegments);
-  self ??= rawResponses.length == 1 ? rawResponses.single : null;
+  if (self == null &&
+      rawResponses.length == 1 &&
+      !_isStrictDescendant(rawResponses.single.segments, requestSegments)) {
+    self = rawResponses.single;
+  }
 
   if (self != null) {
     final failureStatus = self.failureStatusCode;
@@ -91,6 +95,9 @@ List<WebDavRemoteFile> parseWebDavPropfindList({
 }) {
   final document = _parseMultistatusDocument(rawXml, requestUri, statusCode);
   final normalizedDir = WebDavConfig.normalizeRemoteDirectory(remoteDirectory);
+  final remoteDirSegments = WebDavConfig.splitLogicalPathSegments(
+    normalizedDir,
+  );
   final requestSegments = _decodedUriSegments(requestUri);
   final rawResponses = _parseRawResponses(document, requestUri);
 
@@ -98,12 +105,24 @@ List<WebDavRemoteFile> parseWebDavPropfindList({
     return const <WebDavRemoteFile>[];
   }
 
-  // 先检查目录自身的状态，再过滤失败子项：防止 HTTP 207 内对目录自身报
-  // 403/404 时被误当成空目录，跳过建目录或误报连接成功。
+  // 先检查目录自身的状态：防止 HTTP 207 内对目录自身报 403/404 时被误当成空目录，
+  // 跳过建目录或误报连接成功；同时排除明确属于直属/后代子项的响应，避免把目录里
+  // 唯一失败的子项误判为目录自身失败。
   final rawSelf = _findSelfEntry(rawResponses, requestSegments);
+  _RawPropfindEntry? proxySelf;
+  if (rawSelf == null && rawResponses.length == 1) {
+    final only = rawResponses.single;
+    final looksLikeProxySelf =
+        !_isStrictDescendant(only.segments, requestSegments) &&
+        (remoteDirSegments.isNotEmpty
+            ? _endsWithSegments(only.segments, remoteDirSegments)
+            : only.isDirectory);
+    if (looksLikeProxySelf) {
+      proxySelf = only;
+    }
+  }
   final selfFailure =
-      rawSelf?.failureStatusCode ??
-      (rawResponses.length == 1 ? rawResponses.single.failureStatusCode : null);
+      rawSelf?.failureStatusCode ?? proxySelf?.failureStatusCode;
   if (selfFailure != null) {
     throw WebDavException(
       'WebDAV 目录列表失败',
@@ -112,8 +131,11 @@ List<WebDavRemoteFile> parseWebDavPropfindList({
     );
   }
 
+  // 仅丢弃明确 404 的不存在子项；保留 403/423/5xx 等“存在但不可读”的子项。
+  // 这样即便某份已提交的 .idx 在 PROPFIND 中返回 403，它仍会出现在清单里，
+  // planIncrementalPrune 会按“读不出的链不动”原则跳过该链，不会误删其 .snap / .pack。
   final allEntries = rawResponses
-      .where((entry) => entry.isOk)
+      .where((entry) => entry.failureStatusCode != HttpStatus.notFound)
       .toList(growable: false);
   if (allEntries.isEmpty) {
     return const <WebDavRemoteFile>[];
@@ -134,7 +156,7 @@ List<WebDavRemoteFile> parseWebDavPropfindList({
   final dirSegments = _resolveEffectiveDirectorySegments(
     allEntries,
     requestSegments: requestSegments,
-    remoteDirSegments: WebDavConfig.splitLogicalPathSegments(normalizedDir),
+    remoteDirSegments: remoteDirSegments,
     selfEntry: selfEntry,
   );
 
@@ -496,6 +518,11 @@ bool _hasPrefix(
     }
   }
   return true;
+}
+
+bool _isStrictDescendant(List<String> segments, List<String> parent) {
+  return segments.length > parent.length &&
+      _hasPrefix(segments, parent, ignoreCase: true);
 }
 
 bool _endsWithSegments(List<String> segments, List<String> suffix) {

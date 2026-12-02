@@ -44,8 +44,9 @@ class WebDavAuthenticator {
   /// 收到 `401 Unauthorized` 时尝试接受服务端的 Digest 质询。
   ///
   /// 返回 true 表示已切换到（或刷新了）有效的 Digest 质询，调用方应重试一次；
-  /// [alreadyTriedDigest] 为 true 时仅当服务端明确返回 `stale=true`（nonce 过期）
-  /// 才重试，避免凭据错误时陷入死循环。
+  /// [alreadyTriedDigest] 为 true 时，仅当服务端明确返回 `stale=true`（nonce 过期）
+  /// 或切换到新的保护空间（`realm` 变化，例如列表与下载路径使用不同 realm）才重试，
+  /// 避免同一质询下凭据错误陷入死循环。
   bool acceptChallenge(
     Iterable<String>? wwwAuthenticateHeaders, {
     required bool alreadyTriedDigest,
@@ -56,7 +57,9 @@ class WebDavAuthenticator {
     if (challenge == null || !challenge.isSupported) {
       return false;
     }
-    if (alreadyTriedDigest && !challenge.stale) {
+    final current = _digest;
+    final realmChanged = current != null && current.realm != challenge.realm;
+    if (alreadyTriedDigest && !challenge.stale && !realmChanged) {
       return false;
     }
     _digest = challenge;
@@ -103,7 +106,7 @@ class WebDavAuthenticator {
     }
 
     final parts = <String>[
-      'username="${_escapeQuoted(username)}"',
+      _formatUsernameParam(username),
       'realm="${_escapeQuoted(challenge.realm)}"',
       'nonce="${_escapeQuoted(challenge.nonce)}"',
       'uri="${_escapeQuoted(digestUri)}"',
@@ -115,6 +118,57 @@ class WebDavAuthenticator {
       if (cnonce != null) 'cnonce="$cnonce"',
     ];
     return 'Digest ${parts.join(', ')}';
+  }
+
+  /// 按 RFC 7616 §3.4 格式化用户名参数：纯可打印 ASCII 用 `username="..."`，
+  /// 含中文等非 ASCII 字符时改用 `username*=UTF-8''...`（RFC 5987），避免
+  /// `dart:io` 设置 HTTP 请求头时抛出 `FormatException`；摘要计算仍用原始用户名。
+  static String _formatUsernameParam(String username) {
+    final isPrintableAscii = username.codeUnits.every(
+      (code) => code >= 0x20 && code <= 0x7E,
+    );
+    if (isPrintableAscii) {
+      return 'username="${_escapeQuoted(username)}"';
+    }
+    return "username*=UTF-8''${_encodeRfc5987(username)}";
+  }
+
+  static String _encodeRfc5987(String value) {
+    final bytes = utf8.encode(value);
+    final buffer = StringBuffer();
+    for (final byte in bytes) {
+      if (_isRfc5987AttrChar(byte)) {
+        buffer.writeCharCode(byte);
+      } else {
+        buffer
+          ..write('%')
+          ..write(byte.toRadixString(16).toUpperCase().padLeft(2, '0'));
+      }
+    }
+    return buffer.toString();
+  }
+
+  static bool _isRfc5987AttrChar(int byte) {
+    if ((byte >= 0x30 && byte <= 0x39) ||
+        (byte >= 0x41 && byte <= 0x5A) ||
+        (byte >= 0x61 && byte <= 0x7A)) {
+      return true;
+    }
+    return switch (byte) {
+      0x21 || // !
+      0x23 || // #
+      0x24 || // $
+      0x26 || // &
+      0x2B || // +
+      0x2D || // -
+      0x2E || // .
+      0x5E || // ^
+      0x5F || // _
+      0x60 || // `
+      0x7C || // |
+      0x7E => true, // ~
+      _ => false,
+    };
   }
 
   String _randomHex(int bytes) => List<String>.generate(

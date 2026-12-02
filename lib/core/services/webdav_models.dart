@@ -215,6 +215,9 @@ class WebDavConfig {
   static List<String> _directorySegments(String rawPath) {
     return rawPath
         .split('/')
+        // 兼容从 WebDAV URL 直接复制进「远程目录」的百分号编码路径（如 /My%20Backups/）；
+        // 已解码的远端文件路径走 splitLogicalPathSegments，不再二次解码。
+        .map(_safeDecodePathSegment)
         .map((segment) => segment.trim())
         .where(
           (segment) => segment.isNotEmpty && segment != '.' && segment != '..',

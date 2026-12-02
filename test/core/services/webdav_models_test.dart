@@ -22,6 +22,29 @@ void main() {
     });
 
     test(
+      'decodes percent-encoded remoteDirectory config input without double-decoding file paths',
+      () {
+        final config = WebDavConfig(
+          serverUrl: 'https://dav.example.com/dav/',
+          username: 'u',
+          password: 'p',
+          remoteDirectory: '/My%20Backups/%E6%89%8B%E6%9C%BA/',
+        ).validate();
+
+        expect(config.normalizedRemoteDirectory, '/My Backups/手机/');
+        expect(
+          config.remoteDirectoryUri.toString(),
+          'https://dav.example.com/dav/My%20Backups/%E6%89%8B%E6%9C%BA/',
+        );
+        // 来自 PROPFIND 的已解码文件名包含字面 %20 时不再二次解码。
+        expect(
+          config.resolveRemoteUri('/My Backups/a%20b.zip').toString(),
+          'https://dav.example.com/dav/My%20Backups/a%2520b.zip',
+        );
+      },
+    );
+
+    test(
       'preserves literal %20, # and Chinese paths without double-decoding',
       () {
         final config = WebDavConfig(

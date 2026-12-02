@@ -46,9 +46,10 @@
 - 必须：“跟随壁纸”的色槽改动须同步各 values 目录；颜色昼夜成对，位图画白色再着色。
 
 ## 版式
+- 必须：桌面实例使用 `SizeMode.Exact` 读取启动器实际容器尺寸（`previewSizeMode` 用 `SizeMode.Responsive`）；水平自适应控件使用 `fillMaxWidth` / `defaultWeight`，禁止在外部 `modifier` 后叠加固定 `.width(...)` 覆盖弹性宽度。
 - 必须：按尺寸阈值分档，禁止比较 `LocalSize` 等于某一档；Glance 容器最多 10 个子项，长列表另包 `Column`。
 - 必须：单行小组件（`height < 110dp`）外圆角统一全胶囊（`height / 2`）；程序化形状、波浪进度条 / 环与年历像素点经 Kotlin `Canvas` 位图绘制，照片上标签用实色胶囊底、禁止暗色遮罩与渐变。
-- 必须：可用尺寸三处一致：`widget_info_*.xml`、Kotlin 分档、`HomeWidgetCellSize.sizesOf`。
+- 必须：可用尺寸三处一致：`widget_info_*.xml`、Kotlin 分档、`HomeWidgetCellSize.sizesOf`；默认 4 列宽的 `widget_info_*.xml` 须同时声明 `targetCellWidth="4"` 与不低于 `276dp` 的 `minWidth`，防止按 `minWidth` 折算的启动器落成 3 列。
 
 ## 预览与新增
 - 禁止：应用内预览另写 Flutter 版外观，只经 PlatformView 复用同一份 Glance 代码。

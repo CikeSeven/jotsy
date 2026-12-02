@@ -7,7 +7,7 @@
     android:description="@string/widget_recent_diaries_description"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:previewImage="@drawable/widget_preview_recent_diaries"
-    android:minWidth="250dp"
+    android:minWidth="276dp"
     android:minHeight="110dp"
     android:minResizeWidth="250dp"
     android:minResizeHeight="110dp"

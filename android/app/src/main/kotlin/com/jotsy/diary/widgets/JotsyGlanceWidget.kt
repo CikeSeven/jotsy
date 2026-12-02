@@ -24,20 +24,21 @@ import org.json.JSONObject
  * Dart 写入快照后调用刷新，Glance 重新读状态、重新组合。应用内预览经 `compose(state =
  * WidgetPreviewState(...))` 传入草稿配置，同一份组合代码画出来，所见即所得。
  *
- * 尺寸：[SizeMode.Responsive]，每个种类声明自己的几档（[sizes]），启动器按实际格子挑最大的
- * 那一档，内容再按 [LocalSize] 细调。
+ * 尺寸：桌面实例用 [SizeMode.Exact]，按启动器回报的实际容器宽高组合，避免宽屏手机的 4 列
+ * 格子（320–370dp）被锁死在 250dp 固定档位导致右侧留白或位图比例失真；Android 15+ 列表
+ * 生成预览因 [PreviewSizeMode] 不支持 Exact，继续用 [SizeMode.Responsive] 提供各档示例。
  *
  * 兜底：还没有快照（应用装好后没打开过）时显示“打开 Jotsy”；所需功能关闭时显示“已在功能
  * 管理中关闭”。两者点按都只打开应用。
  */
 abstract class JotsyGlanceWidget(
   internal val kind: String,
-  sizes: Set<DpSize>,
+  previewSizes: Set<DpSize>,
 ) : GlanceAppWidget() {
-  override val sizeMode: SizeMode = SizeMode.Responsive(sizes)
+  override val sizeMode: SizeMode = SizeMode.Exact
 
-  /** 生成预览（Android 15+）同样按这几档出图，启动器挑合适的那一张。 */
-  override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(sizes)
+  /** 生成预览（Android 15+）按声明的几档出图，启动器挑合适的那一张。 */
+  override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(previewSizes)
 
   override val stateDefinition = HomeWidgetGlanceStateDefinition()
 

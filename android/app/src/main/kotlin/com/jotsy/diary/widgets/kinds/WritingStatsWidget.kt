@@ -64,7 +64,7 @@ class WritingStatsWidget :
     val SQUARE = DpSize(110.dp, 110.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
-    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
+    val SQUARE_ROOMY = DpSize(150.dp, 150.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
     val LARGE_TALL = DpSize(250.dp, 320.dp)
   }
@@ -81,7 +81,7 @@ private fun SquareLayout(
   open: androidx.glance.action.Action,
 ) {
   val colors = scope.colors
-  val badge = if (scope.size.width >= 150.dp) 84.dp else 68.dp
+  val badge = if (minOf(scope.size.width, scope.size.height) >= 150.dp) 84.dp else 68.dp
   WidgetFrame(scope, open, padding = 12.dp) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
       Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

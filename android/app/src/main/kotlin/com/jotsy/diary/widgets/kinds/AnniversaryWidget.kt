@@ -77,7 +77,7 @@ class AnniversaryWidget :
     val SQUARE = DpSize(110.dp, 110.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val LARGE = DpSize(250.dp, 250.dp)
-    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
+    val SQUARE_ROOMY = DpSize(150.dp, 150.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
     val LARGE_TALL = DpSize(250.dp, 320.dp)
   }
@@ -202,7 +202,7 @@ private fun SquareLayout(
   val (item, state) = pair
   val (shape, bg, fg) = shapeStyle(scope, item, state)
   val colors = scope.colors
-  val badge = if (scope.size.width >= 150.dp) 76.dp else 64.dp
+  val badge = if (minOf(scope.size.width, scope.size.height) >= 150.dp) 76.dp else 64.dp
   WidgetFrame(scope, detailAction(scope, item), padding = 12.dp) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
       Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

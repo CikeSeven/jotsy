@@ -32,9 +32,9 @@ import '../../viewmodels/search_highlight.dart';
 /// 不画）。相邻的非当前匹配合成一段，`.` 这类模式不会把一段话拆成逐字的
 /// 片段。
 ///
-/// 例外：引用、已勾选的待办与代码块的字色由块在行内装饰之后统一压上
-/// （上游按块样式逐层合并颜色），高亮改不动它们的字色——主色底上的深色字
-/// 读不清，代码配色更是任意。这三种块里只衬半透明的主色、加粗，不改字色
+/// 例外：已勾选的待办与代码块的字色由块在行内装饰之后统一压上（上游按
+/// 块样式逐层合并颜色），高亮改不动它们的字色——主色底上的深色字读不清，
+/// 代码配色更是任意。这两种块里只衬半透明的主色、加粗，不改字色
 /// （[DiaryFindHighlightStyles.matchTint] / [DiaryFindHighlightStyles.currentTint]），
 /// 在任何底色与字色上都读得清。
 class DiaryFindHighlightScope extends InheritedModel<af.Node> {
@@ -134,7 +134,7 @@ class DiaryFindHighlightStyles {
 
 /// [node] 的字色由块在行内装饰之后统一压上（见 [DiaryFindHighlightScope]）。
 bool _blockOwnsInk(af.Node node) => switch (node.type) {
-  'quote' || 'code' => true,
+  'code' => true,
   'todo_list' => node.attributes['checked'] == true,
   _ => false,
 };

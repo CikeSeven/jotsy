@@ -421,8 +421,9 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
     );
   }
 
-  /// 右上角顶栏的“Markdown 源码 / 富文本”切换按钮：富文本时为 `code`，
-  /// 源码模式时切为主色 `eye`，以 [ExpressiveIconSwap] 平滑过渡。
+  /// 右上角顶栏的“Markdown 源码 / 富文本”切换按钮：富文本时为 `markdown`
+  /// （与工具栏“行内代码”的 `code` 区分，#460），源码模式时切为主色 `eye`，
+  /// 以 [ExpressiveIconSwap] 平滑过渡。
   Widget _buildSourceModeToggleButton() {
     final l10n = context.l10n;
     final busy =
@@ -444,7 +445,7 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
                 size: 16,
                 color: Theme.of(context).colorScheme.primary,
               )
-            : const FaIcon(FontAwesomeIcons.code, size: 16),
+            : const FaIcon(FontAwesomeIcons.markdown, size: 16),
       ),
     );
   }

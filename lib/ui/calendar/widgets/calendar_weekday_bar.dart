@@ -68,8 +68,8 @@ class CalendarWeekdayBar extends StatelessWidget {
       final shaded =
           highlightWeekends &&
           (day.weekday == DateTime.saturday || day.weekday == DateTime.sunday);
-      // 周末着色时星期栏的“六、日”也铺同样的灰底，与下方日期格连成一条竖向色带；
-      // 宽窗口下与日期格高亮同宽居中。
+      // 周末着色时星期栏的“六、日”与下方日期格同铺周末底色并着周末前景色，
+      // 连成一条竖向色带；宽窗口下与日期格高亮同宽居中。
       final band = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: DecoratedBox(
@@ -85,7 +85,7 @@ class CalendarWeekdayBar extends StatelessWidget {
                 maxLines: 1,
                 style: textTheme.bodySmall?.copyWith(
                   color: shaded
-                      ? colorScheme.onSurface
+                      ? CalendarDayCell.weekendForeground(colorScheme)
                       : colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),

@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:node_diary/app/theme/app_color_scheme.dart';
+import 'package:node_diary/app/theme/expressive_surfaces.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/calendar/models/calendar_display_options.dart';
@@ -36,6 +40,7 @@ void main() {
     bool isSelected = false,
     bool isToday = false,
     bool isWeekend = false,
+    bool inRange = false,
     String? image,
     Brightness brightness = Brightness.light,
   }) {
@@ -57,6 +62,7 @@ void main() {
               isSelected: isSelected,
               isOutside: false,
               isWeekend: isWeekend,
+              inRange: inRange,
               summary: summary,
               image: image,
             ),
@@ -171,7 +177,7 @@ void main() {
     expect(mark.top, lessThan(number.top + 1));
   });
 
-  testWidgets('weekend shading gives weekend cells a neutral tile', (
+  testWidgets('weekend shading tints weekend cells and numbers distinctly', (
     tester,
   ) async {
     Color? outerFill() {
@@ -180,6 +186,8 @@ void main() {
       );
       return (outer.decoration! as BoxDecoration).color;
     }
+
+    Color? numberColor() => tester.widget<Text>(find.text('12')).style?.color;
 
     await pumpCell(
       tester,
@@ -190,6 +198,7 @@ void main() {
       tester.element(find.byType(CalendarDayCell)),
     ).colorScheme;
     expect(outerFill(), CalendarDayCell.weekendColor(colorScheme));
+    expect(numberColor(), CalendarDayCell.weekendForeground(colorScheme));
 
     await pumpCell(
       tester,
@@ -197,6 +206,18 @@ void main() {
       isWeekend: true,
     );
     expect(outerFill()!.a, 0);
+    expect(numberColor(), colorScheme.onSurface);
+
+    // 范围中间铺 primary 浅底，数字回到 onSurface，不误套周末文字色。
+    await pumpCell(
+      tester,
+      options: const CalendarDisplayOptions(highlightWeekends: true),
+      isWeekend: true,
+      inRange: true,
+    );
+    await tester.pumpAndSettle();
+    expect(outerFill(), CalendarDayCell.rangeColor(colorScheme));
+    expect(numberColor(), colorScheme.onSurface);
 
     // 选中仍以 primary 填充为准。
     await pumpCell(
@@ -207,9 +228,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(outerFill(), colorScheme.primary);
+    expect(numberColor(), colorScheme.onPrimary);
   });
 
-  testWidgets('heat cells keep their data color on weekends', (tester) async {
+  testWidgets('heat cells keep their data color and foreground on weekends', (
+    tester,
+  ) async {
     const options = CalendarDisplayOptions(
       cellStyle: CalendarCellStyle.heat,
       highlightWeekends: true,
@@ -224,6 +248,10 @@ void main() {
       tester.element(find.byType(CalendarDayCell)),
     ).colorScheme;
     expect(fills(), contains(CalendarDayCell.weekendColor(colorScheme)));
+    expect(
+      tester.widget<Text>(find.text('12')).style?.color,
+      CalendarDayCell.weekendForeground(colorScheme),
+    );
 
     await pumpCell(
       tester,
@@ -233,6 +261,87 @@ void main() {
     );
     expect(fills(), contains(CalendarDayCell.heatColorFor(colorScheme, 1)));
     expect(fills(), isNot(contains(CalendarDayCell.weekendColor(colorScheme))));
+    expect(
+      tester.widget<Text>(find.text('12')).style?.color,
+      anyOf(colorScheme.onPrimary, colorScheme.onSurface),
+    );
+  });
+
+  test('weekend shading stays clearly distinct from heat level 1 across '
+      'all theme families and brightness modes', () {
+    const seeds = <Color>[
+      Color(0xFF1E6586),
+      Color(0xFFE53935),
+      Color(0xFFEC407A),
+      Color(0xFFFB8C00),
+      Color(0xFFFBC02D),
+      Color(0xFF43A047),
+      Color(0xFF00ACC1),
+      Color(0xFF1565C0),
+      Color(0xFF8E24AA),
+      Color(0xFF6D4C41),
+      Color(0xFF757575),
+      Color(kMonochromeThemeSeedValue),
+    ];
+
+    (double, double, double) toLab(Color c) {
+      double linearize(double v) => v <= 0.04045
+          ? v / 12.92
+          : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+      final r = linearize(c.r);
+      final g = linearize(c.g);
+      final b = linearize(c.b);
+      final x = (r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047;
+      final y = (r * 0.2126729 + g * 0.7151522 + b * 0.0721750) / 1.00000;
+      final z = (r * 0.0193339 + g * 0.1191920 + b * 0.9503041) / 1.08883;
+      double f(double t) =>
+          t > 0.008856 ? math.pow(t, 1 / 3).toDouble() : 7.787 * t + 16 / 116;
+      final fx = f(x);
+      final fy = f(y);
+      final fz = f(z);
+      return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz));
+    }
+
+    double deltaE(Color a, Color b) {
+      final (l1, a1, b1) = toLab(a);
+      final (l2, a2, b2) = toLab(b);
+      return math.sqrt(
+        (l1 - l2) * (l1 - l2) + (a1 - a2) * (a1 - a2) + (b1 - b2) * (b1 - b2),
+      );
+    }
+
+    double contrastRatio(Color a, Color b) {
+      final l1 = a.computeLuminance();
+      final l2 = b.computeLuminance();
+      return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
+    }
+
+    for (final brightness in Brightness.values) {
+      for (final seed in seeds) {
+        final scheme = appColorSchemeFromSeed(seed, brightness);
+        final card = ExpressiveSurfaces.cardColor(scheme);
+        final weekend = Color.alphaBlend(
+          CalendarDayCell.weekendColor(scheme),
+          card,
+        );
+        final heat1 = Color.alphaBlend(
+          CalendarDayCell.heatColorFor(scheme, 1),
+          card,
+        );
+        final reason =
+            '${brightness.name} seed=${seed.toARGB32().toRadixString(16)}';
+        expect(
+          deltaE(weekend, heat1),
+          greaterThanOrEqualTo(10.0),
+          reason: reason,
+        );
+        expect(
+          contrastRatio(weekend, CalendarDayCell.weekendForeground(scheme)),
+          greaterThanOrEqualTo(4.5),
+          reason: reason,
+        );
+      }
+    }
   });
 
   testWidgets('a sealed capsule shows only the lock', (tester) async {

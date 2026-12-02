@@ -75,7 +75,7 @@ class CalendarDisplayOptions {
   final bool showWeatherBadge;
   final CalendarWeekStart weekStart;
 
-  /// 周末日期与星期栏改用 tertiary 色。
+  /// 周末（及休息日）与星期栏铺周末底色并着周末文字色。
   final bool highlightWeekends;
   final bool showWeekNumbers;
 

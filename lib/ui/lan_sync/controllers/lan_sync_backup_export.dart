@@ -48,7 +48,13 @@ class LanSyncBackupExport implements DataManagementHost {
   bool get busy => busyText.value != null;
 
   @override
-  void setBusy(bool busy, [String text = '']) {
+  void setBusy(
+    bool busy, {
+    String text = '',
+    double? progress,
+    String? detail,
+    Object? progressKey,
+  }) {
     if (_disposed) return;
     if (busy) lastBusyText = text;
     busyText.value = busy ? text : null;

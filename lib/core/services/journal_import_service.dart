@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
@@ -10,6 +9,7 @@ import 'backup_import_models.dart';
 import 'backup_merge.dart';
 import 'backup_payload.dart';
 import 'data_archive_service.dart';
+import 'isolate_progress_runner.dart';
 import 'journal_import_apple_journal.dart';
 import 'journal_import_audio_probe.dart';
 import 'journal_import_cloud.dart';
@@ -67,6 +67,7 @@ class JournalImportService {
     JournalImportLockedMode lockedMode = JournalImportLockedMode.lockedNotebook,
     String lockedNotebookName = defaultJournalImportLockedNotebookName,
     AudioDurationProbe audioDurationProbe = probeAudioDuration,
+    BackupImportProgressCallback? onProgress,
   }) async {
     if (!await File(filePath).exists()) {
       throw FileSystemException('导入文件不存在', filePath);
@@ -80,21 +81,39 @@ class JournalImportService {
       lockedMode: lockedMode,
       lockedNotebookName: lockedNotebookName,
       audioDurationProbe: audioDurationProbe,
+      onProgress: onProgress,
       parse: (staging) async {
         String? extracted;
         if (await _isZip(filePath)) {
           final directory = Directory(p.join(staging.path, 'source'));
+          onProgress?.call(
+            const BackupImportProgress(stage: BackupImportStage.extracting),
+          );
           await BackupArchiveIO.extract(
             filePath,
             directory,
             keepModifiedTimes: true,
+            onProgress: onProgress == null
+                ? null
+                : (doneBytes, totalBytes) => onProgress(
+                    BackupImportProgress(
+                      stage: BackupImportStage.extracting,
+                      done: doneBytes,
+                      total: totalBytes,
+                      isByteUnit: true,
+                    ),
+                  ),
           );
           extracted = directory.path;
         }
+        onProgress?.call(
+          const BackupImportProgress(stage: BackupImportStage.parsing),
+        );
         return _parseInBackground(
           source,
           JournalImportInput(filePath: filePath, extractedPath: extracted),
           staging.path,
+          onProgress: onProgress,
         );
       },
     );
@@ -143,6 +162,7 @@ class JournalImportService {
     required String lockedNotebookName,
     required AudioDurationProbe audioDurationProbe,
     required Future<JournalImportParseResult> Function(Directory staging) parse,
+    BackupImportProgressCallback? onProgress,
   }) async {
     // 创建目录和登记存活状态属于同一个临界区。并发准备时，不能让另一
     // 会话在 createTemp 完成、_liveStaging 登记前把新目录误当作遗留目录删掉。
@@ -172,6 +192,15 @@ class JournalImportService {
               pendingPaths: parsed.pendingAudioAttachmentPaths,
               stagingPath: staging.path,
               probe: audioDurationProbe,
+              onProgress: onProgress == null
+                  ? null
+                  : (done, total) => onProgress(
+                      BackupImportProgress(
+                        stage: BackupImportStage.probingAudio,
+                        done: done,
+                        total: total,
+                      ),
+                    ),
             );
       // 本机日记本只在这里读一次：载荷生成保持纯函数，复用本机同名 / 上次
       // 导入建的日记本所需的信息由此传入。预检到确认之间用户若又改了日记本，
@@ -212,8 +241,21 @@ class JournalImportService {
       final lockedModes = lockedDiaryCount > 0
           ? JournalImportLockedMode.values
           : <JournalImportLockedMode>[lockedMode];
+      final totalPreviewSteps = folderModes.length * lockedModes.length;
+      var completedPreviewSteps = 0;
+      onProgress?.call(
+        BackupImportProgress(
+          stage: BackupImportStage.buildingPreview,
+          done: 0,
+          total: totalPreviewSteps,
+        ),
+      );
       for (final fMode in folderModes) {
         for (final lMode in lockedModes) {
+          if (onProgress != null && completedPreviewSteps > 0) {
+            // 多种组合都在主 isolate 构建载荷，组合间让出事件循环避免冻结加载动画。
+            await Future<void>.delayed(Duration.zero);
+          }
           final skipped = <JournalSkipReason, int>{...parsed.skippedNotes};
           if (lockedDiaryCount > 0 && lMode == JournalImportLockedMode.skip) {
             skipped.update(
@@ -234,6 +276,14 @@ class JournalImportService {
             skippedNotes: skipped,
             summaryOnlyCount: parsed.summaryOnlyCount,
             partialContentCount: parsed.partialContentCount,
+          );
+          completedPreviewSteps++;
+          onProgress?.call(
+            BackupImportProgress(
+              stage: BackupImportStage.buildingPreview,
+              done: completedPreviewSteps,
+              total: totalPreviewSteps,
+            ),
           );
         }
       }
@@ -265,8 +315,34 @@ class JournalImportService {
   static Future<JournalImportParseResult> _parseInBackground(
     JournalImportSource source,
     JournalImportInput input,
-    String stagingPath,
-  ) => Isolate.run(() => parseJournalExport(source, input, stagingPath));
+    String stagingPath, {
+    BackupImportProgressCallback? onProgress,
+  }) =>
+      runIsolateWithProgress<
+        _ParseBackgroundArgs,
+        BackupImportProgress,
+        JournalImportParseResult
+      >(
+        args: (
+          source: source,
+          input: input,
+          stagingPath: stagingPath,
+          trackProgress: onProgress != null,
+        ),
+        compute: _parseInIsolate,
+        onProgress: onProgress,
+        debugName: 'journal.parse',
+      );
+
+  static JournalImportParseResult _parseInIsolate(
+    _ParseBackgroundArgs args,
+    void Function(BackupImportProgress progress) report,
+  ) => parseJournalExport(
+    args.source,
+    args.input,
+    args.stagingPath,
+    onProgress: args.trackProgress ? report : null,
+  );
 
   static Future<bool> _isZip(String path) async {
     final handle = await File(path).open();
@@ -437,6 +513,7 @@ class JournalImportSession {
     required BackupImportMode mode,
     JournalImportFolderMode? folderMode,
     JournalImportLockedMode? lockedMode,
+    BackupImportProgressCallback? onProgress,
   }) {
     if (mode == BackupImportMode.replaceAll) {
       throw ArgumentError.value(mode, 'mode', '其他应用的导出只能合并导入');
@@ -455,6 +532,7 @@ class JournalImportSession {
         database: database,
         payload: payload,
         mode: mode,
+        onProgress: onProgress,
         resolvePayloadInTransaction: recheckLocked
             ? (db) async {
                 final freshNotebooks = await db.getNotebooks();
@@ -490,18 +568,31 @@ class JournalImportSession {
 JournalImportParseResult parseJournalExport(
   JournalImportSource source,
   JournalImportInput input,
-  String stagingPath,
-) {
+  String stagingPath, {
+  BackupImportProgressCallback? onProgress,
+}) {
   final media = JournalMediaStager(stagingPath);
   return switch (source) {
-    JournalImportSource.dayOne => parseDayOneExport(input, media),
+    JournalImportSource.dayOne => parseDayOneExport(
+      input,
+      media,
+      onProgress: onProgress,
+    ),
     JournalImportSource.journey => parseJourneyExport(input, media),
     JournalImportSource.diarium => parseDiariumExport(input, media),
     JournalImportSource.daylio => parseDaylioExport(input, media),
     JournalImportSource.appleJournal => parseAppleJournalExport(input, media),
     JournalImportSource.diaro => parseDiaroExport(input, media),
-    JournalImportSource.durianDiary => parseDurianDiaryExport(input, media),
-    JournalImportSource.tianyueDiary => parseTianyueDiaryExport(input, media),
+    JournalImportSource.durianDiary => parseDurianDiaryExport(
+      input,
+      media,
+      onProgress: onProgress,
+    ),
+    JournalImportSource.tianyueDiary => parseTianyueDiaryExport(
+      input,
+      media,
+      onProgress: onProgress,
+    ),
     JournalImportSource.evernote => parseEvernoteExport(input, media),
     JournalImportSource.googleKeep => parseGoogleKeepExport(input, media),
     JournalImportSource.joplin => parseJoplinExport(input, media),
@@ -521,3 +612,10 @@ JournalImportParseResult parseJournalExport(
     ),
   };
 }
+
+typedef _ParseBackgroundArgs = ({
+  JournalImportSource source,
+  JournalImportInput input,
+  String stagingPath,
+  bool trackProgress,
+});

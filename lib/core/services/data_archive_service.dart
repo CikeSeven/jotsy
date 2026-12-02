@@ -230,12 +230,14 @@ class DataArchiveService {
     required AppDatabase database,
     required String zipPath,
     String? zipPassword,
-  }) => _run(() => _inspect(database, zipPath, zipPassword));
+    BackupImportProgressCallback? onProgress,
+  }) => _run(() => _inspect(database, zipPath, zipPassword, onProgress));
 
   static Future<BackupArchivePreview> _inspect(
     AppDatabase database,
     String zipPath,
     String? password,
+    BackupImportProgressCallback? onProgress,
   ) async {
     if (!await File(zipPath).exists()) {
       throw const FileSystemException('备份文件不存在');
@@ -244,11 +246,27 @@ class DataArchiveService {
       'backup_inspect_',
     );
     try {
+      onProgress?.call(
+        const BackupImportProgress(stage: BackupImportStage.extracting),
+      );
       await BackupArchiveIO.extract(
         zipPath,
         working,
         password: _password(password),
         only: const {backupPayloadFileName, diaryPackagePayloadFileName},
+        onProgress: onProgress == null
+            ? null
+            : (doneBytes, totalBytes) => onProgress(
+                BackupImportProgress(
+                  stage: BackupImportStage.extracting,
+                  done: doneBytes,
+                  total: totalBytes,
+                  isByteUnit: true,
+                ),
+              ),
+      );
+      onProgress?.call(
+        const BackupImportProgress(stage: BackupImportStage.buildingPreview),
       );
       final (kind, payload) = await _readPayload(working);
       return await previewPayload(
@@ -362,8 +380,16 @@ class DataArchiveService {
     required String zipPath,
     String? zipPassword,
     BackupImportMode mode = BackupImportMode.replaceAll,
+    BackupImportProgressCallback? onProgress,
   }) => _run(
-    () => _import(database, settingsService, zipPath, zipPassword, mode),
+    () => _import(
+      database,
+      settingsService,
+      zipPath,
+      zipPassword,
+      mode,
+      onProgress,
+    ),
   );
 
   static Future<BackupImportResult> _import(
@@ -372,22 +398,43 @@ class DataArchiveService {
     String zipPath,
     String? password,
     BackupImportMode mode,
+    BackupImportProgressCallback? onProgress,
   ) async {
     if (!await File(zipPath).exists()) {
       throw const FileSystemException('备份文件不存在');
     }
     final (documents, working) = await _createStaging();
     try {
+      onProgress?.call(
+        const BackupImportProgress(stage: BackupImportStage.extracting),
+      );
       await BackupArchiveIO.extract(
         zipPath,
         working,
         password: _password(password),
+        onProgress: onProgress == null
+            ? null
+            : (doneBytes, totalBytes) => onProgress(
+                BackupImportProgress(
+                  stage: BackupImportStage.extracting,
+                  done: doneBytes,
+                  total: totalBytes,
+                  isByteUnit: true,
+                ),
+              ),
       );
     } catch (_) {
       await _cleanWorkingDirectory(working);
       rethrow;
     }
-    return _importStaging(database, settingsService, documents, working, mode);
+    return _importStaging(
+      database,
+      settingsService,
+      documents,
+      working,
+      mode,
+      onProgress: onProgress,
+    );
   }
 
   /// 从由 [fill] 备好的暂存目录导入（网盘增量备份的恢复）：[fill] 往空的
@@ -426,16 +473,23 @@ class DataArchiveService {
     SettingsService settingsService,
     Directory documents,
     Directory working,
-    BackupImportMode mode,
-  ) async {
+    BackupImportMode mode, {
+    BackupImportProgressCallback? onProgress,
+  }) async {
     var cleanup = true;
     try {
+      onProgress?.call(
+        const BackupImportProgress(stage: BackupImportStage.importing),
+      );
       final (kind, payload) = await _readPayload(working);
       if (mode != BackupImportMode.replaceAll) {
-        final merged = await BackupMerge(
-          documents: documents,
-          staging: working,
-        ).apply(database: database, payload: payload, mode: mode);
+        final merged = await BackupMerge(documents: documents, staging: working)
+            .apply(
+              database: database,
+              payload: payload,
+              mode: mode,
+              onProgress: onProgress,
+            );
         // 合并进来的纪念日与覆盖恢复同一口径：从没保存过功能开关时保持可见。
         await keepLegacyAnniversariesVisible(
           database: database,

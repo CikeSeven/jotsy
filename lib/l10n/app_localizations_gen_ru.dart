@@ -2037,6 +2037,38 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backupBusyInspect => 'Чтение файла...';
 
   @override
+  String get backupBusyPrepareFile => 'Чтение выбранного файла...';
+
+  @override
+  String get backupBusyExtract => 'Распаковка архива...';
+
+  @override
+  String get backupBusyDecrypt => 'Расшифровка базы данных...';
+
+  @override
+  String get backupBusyParse => 'Разбор записей...';
+
+  @override
+  String get backupBusyProbeAudio => 'Проверка аудиофайлов...';
+
+  @override
+  String backupProgressDiaries(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done / $total записи',
+      many: '$done / $total записей',
+      few: '$done / $total записи',
+      one: '$done / $total запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupImportFileReadFailed =>
+      'Не удалось прочитать выбранный файл. Проверьте свободное место и повторите попытку';
+
+  @override
   String get backupImportOptionsTitle => 'Способ импорта';
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import '../../app/theme/expressive_motion.dart';
 import 'delayed_loading_gate.dart';
 import 'expressive_loading_indicator.dart';
+import 'expressive_progress_bar.dart';
 
 /// 页面内耗时动作（预览页导出/分享、看图页保存/分享等）的全屏等待遮罩，
 /// 淡入淡出均走 [ExpressiveMotion]。
@@ -26,12 +27,25 @@ class ActionLoadingOverlay extends StatelessWidget {
     super.key,
     required this.visible,
     required this.label,
+    this.detail,
+    this.progress,
+    this.progressKey,
     this.semanticLabel,
     this.revealDelay = Duration.zero,
   });
 
   final bool visible;
   final String label;
+
+  /// 可选进度副文案（如 `1.4 GB / 4.0 GB` 或 `120 / 500 篇`）。
+  final String? detail;
+
+  /// 0–1 确定进度；非空时展示 M3E 确定进度条与百分比，为空时只展示加载指示器。
+  final double? progress;
+
+  /// 切换阶段时传入新的键，避免进度条从上一阶段的 100% 往回补间到 0%。
+  final Object? progressKey;
+
   final String? semanticLabel;
   final Duration revealDelay;
 
@@ -54,6 +68,9 @@ class ActionLoadingOverlay extends StatelessWidget {
   Widget _buildVeil(BuildContext context, bool shown) => _LoadingVeil(
     shown: shown,
     label: label,
+    detail: detail,
+    progress: progress,
+    progressKey: progressKey,
     semanticLabel: semanticLabel ?? label,
   );
 }
@@ -68,11 +85,17 @@ class _LoadingVeil extends StatefulWidget {
   const _LoadingVeil({
     required this.shown,
     required this.label,
+    required this.detail,
+    required this.progress,
+    required this.progressKey,
     required this.semanticLabel,
   });
 
   final bool shown;
   final String label;
+  final String? detail;
+  final double? progress;
+  final Object? progressKey;
   final String semanticLabel;
 
   @override
@@ -113,6 +136,14 @@ class _LoadingVeilState extends State<_LoadingVeil> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final detail = widget.detail;
+    final hasDetail = detail != null && detail.isNotEmpty;
+    final progress = widget.progress?.clamp(0.0, 1.0);
+    // 多阶段任务（传入 progressKey）全程保持同一张进度卡片，避免在不确定阶段
+    // （如拷贝文件缓存、密钥派生）与确定进度条之间反复切回无卡片样式而跳动。
+    final showProgressCard =
+        progress != null || hasDetail || widget.progressKey != null;
+
     return AnimatedOpacity(
       opacity: widget.shown ? 1 : 0,
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
@@ -121,24 +152,148 @@ class _LoadingVeilState extends State<_LoadingVeil> {
       child: ColoredBox(
         color: colorScheme.surface.withValues(alpha: 0.72),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TickerMode(
-                enabled: _ticking,
-                child: ExpressiveLoadingIndicator(
-                  size: 72,
-                  semanticLabel: widget.semanticLabel,
+          child: showProgressCard
+              ? _buildProgressCard(
+                  context,
+                  colorScheme: colorScheme,
+                  textTheme: textTheme,
+                  detail: detail,
+                  progress: progress,
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    TickerMode(
+                      enabled: _ticking,
+                      child: ExpressiveLoadingIndicator(
+                        size: 72,
+                        semanticLabel: widget.semanticLabel,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.label,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                widget.label,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressCard(
+    BuildContext context, {
+    required ColorScheme colorScheme,
+    required TextTheme textTheme,
+    required String? detail,
+    required double? progress,
+  }) {
+    final metaStyle = textTheme.bodySmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    );
+    final percent = progress == null ? null : (progress * 100).round();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox.square(
+                  dimension: 52,
+                  child: TickerMode(
+                    enabled: _ticking,
+                    child: ExpressiveLoadingIndicator(
+                      size: 52,
+                      semanticLabel: widget.semanticLabel,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                Text(
+                  widget.label,
+                  textAlign: TextAlign.center,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                // 仅在遮罩显现时为进度区展开/收起做高度过渡；隐藏态停用补间，避免
+                // 淡出后残留不可见的尺寸动画帧。
+                AnimatedSize(
+                  duration: widget.shown
+                      ? ExpressiveMotion.duration(
+                          context,
+                          ExpressiveMotion.medium,
+                        )
+                      : Duration.zero,
+                  curve: ExpressiveMotion.effects,
+                  alignment: Alignment.topCenter,
+                  child: progress != null
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            const SizedBox(height: 16),
+                            Semantics(
+                              value: '$percent%',
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: ExpressiveProgressBar(
+                                  key: ValueKey<Object?>(widget.progressKey),
+                                  value: progress,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: Text(
+                                    detail ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: metaStyle,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '$percent%',
+                                  style: metaStyle?.copyWith(
+                                    color: colorScheme.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        )
+                      : (detail != null && detail.isNotEmpty)
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            detail,
+                            textAlign: TextAlign.center,
+                            style: metaStyle,
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
           ),
         ),
       ),

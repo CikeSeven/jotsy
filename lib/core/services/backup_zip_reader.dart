@@ -23,6 +23,7 @@ class BackupZipReader {
     String? password,
     Set<String>? only,
     void Function(int)? onChunkRead,
+    void Function(int doneBytes, int totalBytes)? onProgress,
     bool keepModifiedTimes = false,
   }) {
     final input = InputFileStream(zipPath);
@@ -34,6 +35,32 @@ class BackupZipReader {
           directory.diskWithTheStartOfTheCentralDirectory != 0) {
         throw const FormatException('Incomplete or split backup ZIP directory');
       }
+      final totalBytes = onProgress == null
+          ? 0
+          : _plannedBytes(directory, only);
+      var writtenBytes = 0;
+      var lastReportedBytes = 0;
+      var lastReportMs = 0;
+      final watch = onProgress != null && totalBytes > 0
+          ? (Stopwatch()..start())
+          : null;
+      if (watch != null) {
+        onProgress!(0, totalBytes);
+      }
+      void reportChunk(int chunkLength) {
+        if (watch == null || chunkLength <= 0) return;
+        writtenBytes += chunkLength;
+        final clamped = writtenBytes > totalBytes ? totalBytes : writtenBytes;
+        final elapsedMs = watch.elapsedMilliseconds;
+        // 大压缩包（数 GB）按字节量与时间双阈值节流，既流畅又不给 isolate 端口施压。
+        if (clamped - lastReportedBytes >= _progressByteStep ||
+            elapsedMs - lastReportMs >= _progressIntervalMs) {
+          lastReportedBytes = clamped;
+          lastReportMs = elapsedMs;
+          onProgress!(clamped, totalBytes);
+        }
+      }
+
       final paths = <String>{};
       for (final header in directory.fileHeaders) {
         final name = _safeName(header.filename);
@@ -59,12 +86,39 @@ class BackupZipReader {
           throw const FormatException('Duplicate ZIP file path');
         }
         file.parent.createSync(recursive: true);
-        _extractEntry(input, header, file, password, onChunkRead);
+        _extractEntry(
+          input,
+          header,
+          file,
+          password,
+          onChunkRead,
+          watch == null ? null : reportChunk,
+        );
         if (keepModifiedTimes) _restoreModifiedTime(header, file);
+      }
+      if (watch != null && lastReportedBytes < totalBytes) {
+        onProgress!(totalBytes, totalBytes);
       }
     } finally {
       input.closeSync();
     }
+  }
+
+  static const int _progressByteStep = 1024 * 1024;
+  static const int _progressIntervalMs = 80;
+
+  static int _plannedBytes(ZipDirectory directory, Set<String>? only) {
+    var total = 0;
+    for (final header in directory.fileHeaders) {
+      final raw = header.filename.replaceAll('\\', '/');
+      final mode = header.externalFileAttributes >> 16;
+      if (raw.endsWith('/') || (mode & 0xf000 == 0x4000)) continue;
+      if (only != null && !only.contains(p.posix.normalize(raw))) continue;
+      if (header.uncompressedSize > 0) {
+        total += header.uncompressedSize;
+      }
+    }
+    return total;
   }
 
   /// 条目头里的 DOS 日期时间（本地墙钟，秒取偶数）；无效时保留解压时间。
@@ -110,6 +164,7 @@ class BackupZipReader {
     File file,
     String? password,
     void Function(int)? onChunkRead,
+    void Function(int chunkLength)? onBytesWritten,
   ) {
     final payload = _payload(input, header);
     final encryption = BackupZipEncryption(
@@ -125,7 +180,11 @@ class BackupZipReader {
         compression != ZipFile.zipCompressionDeflate) {
       throw const FormatException('Unsupported backup ZIP compression');
     }
-    final output = _CheckedFileSink(file, header.uncompressedSize);
+    final output = _CheckedFileSink(
+      file,
+      header.uncompressedSize,
+      onBytesWritten: onBytesWritten,
+    );
     ByteConversionSink? inflate;
     try {
       if (compression == ZipFile.zipCompressionDeflate) {
@@ -267,11 +326,12 @@ class BackupZipReader {
 }
 
 class _CheckedFileSink implements Sink<List<int>> {
-  _CheckedFileSink(File file, this.expectedLength)
+  _CheckedFileSink(File file, this.expectedLength, {this.onBytesWritten})
     : _file = file.openSync(mode: FileMode.write);
 
   final RandomAccessFile _file;
   final int expectedLength;
+  final void Function(int chunkLength)? onBytesWritten;
   int length = 0;
   int crc = 0;
   bool _closed = false;
@@ -284,6 +344,7 @@ class _CheckedFileSink implements Sink<List<int>> {
     length += bytes.length;
     crc = getCrc32(bytes, crc);
     _file.writeFromSync(bytes);
+    onBytesWritten?.call(bytes.length);
   }
 
   @override

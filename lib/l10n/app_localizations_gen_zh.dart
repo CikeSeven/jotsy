@@ -1897,6 +1897,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupBusyInspect => '正在读取文件...';
 
   @override
+  String get backupBusyPrepareFile => '正在读取所选文件...';
+
+  @override
+  String get backupBusyExtract => '正在解压文件...';
+
+  @override
+  String get backupBusyDecrypt => '正在解密数据库...';
+
+  @override
+  String get backupBusyParse => '正在解析日记...';
+
+  @override
+  String get backupBusyProbeAudio => '正在检查音频...';
+
+  @override
+  String backupProgressDiaries(int done, int total) {
+    return '$done / $total 篇';
+  }
+
+  @override
+  String get backupImportFileReadFailed => '无法读取所选文件，请检查剩余存储空间后重试';
+
+  @override
   String get backupImportOptionsTitle => '选择导入方式';
 
   @override

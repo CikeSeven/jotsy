@@ -22,7 +22,13 @@ abstract interface class DataManagementHost {
   bool get busy;
 
   /// 切换忙碌遮罩；结束时调用方不必传文案（遮罩淡出期间保留上一条）。
-  void setBusy(bool busy, [String text]);
+  void setBusy(
+    bool busy, {
+    String text = '',
+    double? progress,
+    String? detail,
+    Object? progressKey,
+  });
   void showSnack(String message);
 }
 
@@ -40,6 +46,22 @@ class DataManagementController {
 
   final DataManagementHost _host;
 
+  void _reportProgress(
+    BuildContext context,
+    AppLocalizations l10n,
+    BackupImportProgress progress,
+  ) {
+    if (!context.mounted) return;
+    final view = describeBackupImportProgress(l10n, progress);
+    _host.setBusy(
+      true,
+      text: view.label,
+      progress: view.progress,
+      detail: view.detail,
+      progressKey: view.progressKey,
+    );
+  }
+
   Future<void> exportAll() async {
     if (_host.busy) {
       return;
@@ -54,7 +76,7 @@ class DataManagementController {
       return;
     }
 
-    _host.setBusy(true, l10n.dataMgmtBusyExport);
+    _host.setBusy(true, text: l10n.dataMgmtBusyExport);
     try {
       final database = _host.ref.read(appDatabaseProvider);
       final settings = await _host.ref.read(settingsServiceProvider.future);
@@ -93,24 +115,27 @@ class DataManagementController {
     }
     final context = _host.context;
     final l10n = context.l10n;
-    final picked = await FilePicker.platform.pickFiles(
+    final zipPath = await pickBackupImportFile(
+      context: context,
       dialogTitle: l10n.dataMgmtPickDialogTitle,
       type: FileType.custom,
       allowedExtensions: const <String>['zip'],
+      setBusy: (busy, {text = '', progressKey}) =>
+          _host.setBusy(busy, text: text, progressKey: progressKey),
+      showSnack: _host.showSnack,
     );
-    if (!context.mounted) {
-      return;
-    }
-    final zipPath = picked?.files.firstOrNull?.path;
-    if (zipPath == null) {
-      _host.showSnack(l10n.dataMgmtImportCanceled);
+    if (zipPath == null || !context.mounted) {
       return;
     }
 
     final database = _host.ref.read(appDatabaseProvider);
     String? password;
     BackupArchivePreview preview;
-    _host.setBusy(true, l10n.backupBusyInspect);
+    _host.setBusy(
+      true,
+      text: l10n.backupBusyInspect,
+      progressKey: BackupImportStage.buildingPreview,
+    );
     try {
       if (await DataArchiveService.isZipPasswordProtected(zipPath: zipPath)) {
         if (!context.mounted) {
@@ -128,12 +153,17 @@ class DataManagementController {
           _host.showSnack(l10n.dataMgmtImportCanceled);
           return;
         }
-        _host.setBusy(true, l10n.backupBusyInspect);
+        _host.setBusy(
+          true,
+          text: l10n.backupBusyInspect,
+          progressKey: BackupImportStage.buildingPreview,
+        );
       }
       preview = await DataArchiveService.inspectZip(
         database: database,
         zipPath: zipPath,
         zipPassword: password,
+        onProgress: (progress) => _reportProgress(context, l10n, progress),
       );
     } catch (error) {
       if (context.mounted) {
@@ -156,7 +186,11 @@ class DataManagementController {
       return;
     }
 
-    _host.setBusy(true, l10n.dataMgmtBusyImport);
+    _host.setBusy(
+      true,
+      text: l10n.dataMgmtBusyImport,
+      progressKey: BackupImportStage.importing,
+    );
     try {
       final settings = await _host.ref.read(settingsServiceProvider.future);
       final result = await DataArchiveService.importFromZip(
@@ -165,6 +199,7 @@ class DataManagementController {
         zipPath: zipPath,
         zipPassword: password,
         mode: mode,
+        onProgress: (progress) => _reportProgress(context, l10n, progress),
       );
       if (context.mounted) {
         _host.showSnack(

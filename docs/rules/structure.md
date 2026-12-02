@@ -20,7 +20,7 @@
 - 平台与目录：`app_platform.dart`（`AppPlatform`）、`app_data_directory.dart`（`appDataRootDirectory`、`appFontsBaseDirectory`）、`app_data_location.dart`（`AppDataLocationStore` 与目录校验/UTF-8 BOM 指针）、`app_data_media_rebind.dart`（本地迁移媒体路径重绑）、`app_data_location_migrator.dart`（迁移与切换）、`app_data_location_bootstrapper.dart`（启动期待迁移恢复）、数据库 provider `app_service.dart`。
 - 设置与开关：`settings_service*.dart`、`app_features.dart`（`AppFeatures`）。
 - 编辑会话：`editing_session_registry.dart`（`EditingSessionRegistry`）。
-- 备份与恢复：编排 `data_archive_service.dart`（导出、预检、合并或覆盖恢复）、`backup_*.dart`。
+- 备份与恢复：编排 `data_archive_service.dart`（导出、预检、合并或覆盖恢复）、`backup_*.dart`、跨 isolate 进度运行器 `isolate_progress_runner.dart`。
 - 本地备份：编排 `local_backup_service.dart`（part `local_backup_service_ops.dart`）、模型与纯函数策略 `local_backup_models.dart` / `local_backup_policy.dart`、配置 `local_backup_settings_service.dart`、跨平台目录网关 `local_backup_folder_gateway.dart` / `local_backup_dart_folder.dart` / `local_backup_free_space.dart` / `local_backup_channel_folder.dart`、校验与快照导出 `local_backup_verify.dart`。
 - 网盘备份：`cloud_backup_service.dart`、各网盘 `cloud_backup_<网盘>.dart`、增量备份 `cloud_backup_incremental*.dart`。
 - 导入：`journal_import_service.dart` 与各来源 `journal_import_<来源>.dart`。
@@ -62,7 +62,7 @@
 - `explore/`：探索 Tab：卡片注册表与布局、统计聚合（后台计算）、图表 `widgets/charts/`、媒体画廊页。
 - `settings/`：设置首页 `pages/settings_page.dart`（Tab 为 `SettingsPage`，入口在“更多”菜单时经 `openSettingsPage` 推入 `SettingsRoutePage`）与各二级页；样式编辑页的区块在 `sections/<样式名>/`；功能管理 `providers/app_features_provider.dart`（`appFeaturesProvider` / `saveAppFeatures`）；导入恢复 `controllers/backup_import_flow.dart`（`chooseBackupImportMode`）；另有本地备份（`local_backup_*.dart`）、网盘备份、回收站、标签管理、更新日志。
 - `widgets/`：跨 feature 公共 UI：
-  - 平铺文件：`app_top_bar.dart`、`form_width.dart`、`keyboard_visibility.dart`（`KeyboardVisibility` / `KeyboardInsetPadding`）、`snack_bar_clearance.dart`（`SnackBarClearanceHost` / `SnackBarClearanceArea`）、`width_layout_builder.dart`、`expressive_*.dart`（按钮组、加载、入场、图片淡入 `expressiveImageFrameBuilder`）、`delayed_loading_indicator.dart` / `action_loading_overlay.dart`、`launch_reveal.dart`、看图 `image_viewer_page.dart`（`openImageViewer`）、`reorder_handle.dart`、`desktop_horizontal_scroll.dart`、`editing_session_blocker.dart`、滚动显隐判定 `scroll_chrome_hider.dart`、颜色选择。
+  - 平铺文件：`app_top_bar.dart`、`form_width.dart`、`keyboard_visibility.dart`（`KeyboardVisibility` / `KeyboardInsetPadding`）、`snack_bar_clearance.dart`（`SnackBarClearanceHost` / `SnackBarClearanceArea`）、`width_layout_builder.dart`、`expressive_*.dart`（按钮组、加载、确定进度条 `ExpressiveProgressBar`、入场、图片淡入 `expressiveImageFrameBuilder`）、`delayed_loading_indicator.dart` / `action_loading_overlay.dart`、`launch_reveal.dart`、看图 `image_viewer_page.dart`（`openImageViewer`）、`reorder_handle.dart`、`desktop_horizontal_scroll.dart`、`editing_session_blocker.dart`、滚动显隐判定 `scroll_chrome_hider.dart`、颜色选择。
   - 列表动效与稳定排布：进出场 `list_item_presence.dart`、让位（FLIP）`list_make_room.dart` / `list_make_room_slivers.dart`、位置稳定瀑布流 `sliver_stable_masonry_grid.dart`、数据变化编排 `list_change_host.dart`（`ListChangeHost`，日记与待办共用）、整块折叠 `sliver_collapse.dart`（`AnimatedSliverCollapse`）、逐位滚动的计数 `rolling_text.dart` / `animated_rolling_text.dart`。
   - `floating_top_bar/`：日记页浮岛顶栏（`FloatingTopBarHost`、岛与动作胶囊、标题岛、状态栏渐隐带、`FloatingTopBarCover`）。
   - `app_modal/`：`showAppModalBottomSheet` / `showAppDialog` 唯一入口。

@@ -2646,6 +2646,42 @@
   "@backupBusyInspect": {
     "description": "Busy label while the selected backup or diary file is read and checked before choosing how to import it."
   },
+  "backupBusyPrepareFile": "Reading selected file...",
+  "@backupBusyPrepareFile": {
+    "description": "Busy label while the system file picker copies the selected file into app cache before inspection."
+  },
+  "backupBusyExtract": "Extracting archive...",
+  "@backupBusyExtract": {
+    "description": "Busy label while an import ZIP archive is being extracted."
+  },
+  "backupBusyDecrypt": "Decrypting database...",
+  "@backupBusyDecrypt": {
+    "description": "Busy label while an encrypted third-party journal database is being decrypted."
+  },
+  "backupBusyParse": "Parsing diaries...",
+  "@backupBusyParse": {
+    "description": "Busy label while third-party journal entries and media are being parsed."
+  },
+  "backupBusyProbeAudio": "Checking audio files...",
+  "@backupBusyProbeAudio": {
+    "description": "Busy label while durations of imported audio attachments are probed."
+  },
+  "backupProgressDiaries": "{total, plural, =1{{done} / 1 diary} other{{done} / {total} diaries}}",
+  "@backupProgressDiaries": {
+    "description": "Progress detail showing completed and total diary count during parsing or importing.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportFileReadFailed": "Could not read the selected file. Check available storage space and try again.",
+  "@backupImportFileReadFailed": {
+    "description": "Shown when the file picker fails to load or copy the selected import file."
+  },
   "backupImportOptionsTitle": "How to import",
   "@backupImportOptionsTitle": {
     "description": "Title of the sheet that summarizes an import file and lets the user choose merge or overwrite."

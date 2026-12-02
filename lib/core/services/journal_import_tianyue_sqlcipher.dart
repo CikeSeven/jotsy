@@ -85,6 +85,7 @@ bool looksLikeSqlCipherFile(File file) {
   File destination, {
   required String passphrase,
   File? walSource,
+  void Function(int donePages, int totalPages)? onProgress,
 }) {
   if (!source.existsSync()) {
     throw const TianyueSqlCipherException('数据库文件不存在');
@@ -92,6 +93,8 @@ bool looksLikeSqlCipherFile(File file) {
   if (passphrase.isEmpty) {
     throw const TianyueSqlCipherException('密钥为空', wrongKey: true);
   }
+  // PBKDF2-HMAC-SHA512 256000 次迭代发生在逐页解密之前，先切入解密阶段提示。
+  onProgress?.call(0, 0);
   final hasWal =
       walSource != null && walSource.existsSync() && walSource.lengthSync() > 0;
   final int? walPageSize;
@@ -154,6 +157,7 @@ bool looksLikeSqlCipherFile(File file) {
           candidate,
           profile,
           walSnapshot: walSnapshot,
+          onProgress: onProgress,
         );
         if (salt != null) {
           return (passphrase: candidate, salt: salt);
@@ -179,6 +183,7 @@ Uint8List? _tryDecrypt(
   String passphrase,
   _SqlCipherProfile profile, {
   TianyueWalSnapshot? walSnapshot,
+  void Function(int donePages, int totalPages)? onProgress,
 }) {
   final length = source.lengthSync();
   final pageSize = profile.pageSize;
@@ -224,11 +229,35 @@ Uint8List? _tryDecrypt(
     // 明文单文件输出统一改为 legacy rollback 模式，避免只读打开时再寻找 -wal/-shm。
     _clearWalHeaderFlags(pageBuffer);
 
+    final walPageCount = walSnapshot?.committedPages.length ?? 0;
+    final totalPages = pageCount + walPageCount;
+    var decryptedPages = 0;
+    var lastReportedPages = 0;
+    var lastReportMs = 0;
+    final watch = onProgress != null && totalPages > 0
+        ? (Stopwatch()..start())
+        : null;
+    void reportPages(int done, {bool force = false}) {
+      if (watch == null) return;
+      final clamped = done.clamp(0, totalPages);
+      final elapsedMs = watch.elapsedMilliseconds;
+      if (force ||
+          clamped - lastReportedPages >= 64 ||
+          elapsedMs - lastReportMs >= 80 ||
+          clamped >= totalPages) {
+        lastReportedPages = clamped;
+        lastReportMs = elapsedMs;
+        onProgress!(clamped, totalPages);
+      }
+    }
+
     destination.parent.createSync(recursive: true);
     final writer = destination.openSync(mode: FileMode.write);
     try {
       if (pageCount > 0) {
         writer.writeFromSync(pageBuffer);
+        decryptedPages = 1;
+        reportPages(decryptedPages, force: true);
         final encryptedPage = Uint8List(pageSize);
         for (var pageNumber = 2; pageNumber <= pageCount; pageNumber++) {
           if (reader.readIntoSync(encryptedPage) != pageSize) return null;
@@ -244,6 +273,8 @@ Uint8List? _tryDecrypt(
             return null;
           }
           writer.writeFromSync(pageBuffer);
+          decryptedPages++;
+          reportPages(decryptedPages);
         }
       }
 
@@ -276,6 +307,8 @@ Uint8List? _tryDecrypt(
           }
           writer.setPositionSync((pgno - 1) * pageSize);
           writer.writeFromSync(pageBuffer);
+          decryptedPages++;
+          reportPages(decryptedPages);
         }
         if (finalLength < pageCount * pageSize) {
           writer.truncateSync(finalLength);
@@ -289,6 +322,9 @@ Uint8List? _tryDecrypt(
         writer.writeFromSync(sizeBytes);
       }
 
+      if (watch != null && lastReportedPages < totalPages) {
+        reportPages(totalPages, force: true);
+      }
       writer.flushSync();
       return Uint8List.fromList(salt);
     } finally {

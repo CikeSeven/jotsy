@@ -2685,6 +2685,42 @@
   "@backupBusyInspect": {
     "description": "Busy label while the selected backup or diary file is read and checked before choosing how to import it."
   },
+  "backupBusyPrepareFile": "Чтение выбранного файла...",
+  "@backupBusyPrepareFile": {
+    "description": "Busy label while the system file picker copies the selected file into app cache before inspection."
+  },
+  "backupBusyExtract": "Распаковка архива...",
+  "@backupBusyExtract": {
+    "description": "Busy label while an import ZIP archive is being extracted."
+  },
+  "backupBusyDecrypt": "Расшифровка базы данных...",
+  "@backupBusyDecrypt": {
+    "description": "Busy label while an encrypted third-party journal database is being decrypted."
+  },
+  "backupBusyParse": "Разбор записей...",
+  "@backupBusyParse": {
+    "description": "Busy label while third-party journal entries and media are being parsed."
+  },
+  "backupBusyProbeAudio": "Проверка аудиофайлов...",
+  "@backupBusyProbeAudio": {
+    "description": "Busy label while durations of imported audio attachments are probed."
+  },
+  "backupProgressDiaries": "{total, plural, one{{done} / {total} запись} few{{done} / {total} записи} many{{done} / {total} записей} other{{done} / {total} записи}}",
+  "@backupProgressDiaries": {
+    "description": "Progress detail showing completed and total diary count during parsing or importing.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportFileReadFailed": "Не удалось прочитать выбранный файл. Проверьте свободное место и повторите попытку",
+  "@backupImportFileReadFailed": {
+    "description": "Shown when the file picker fails to load or copy the selected import file."
+  },
   "backupImportOptionsTitle": "Способ импорта",
   "@backupImportOptionsTitle": {
     "description": "Title of the sheet that summarizes an import file and lets the user choose merge or overwrite."

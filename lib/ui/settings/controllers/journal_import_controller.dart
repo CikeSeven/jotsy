@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_service.dart';
+import '../../../core/services/backup_import_models.dart';
 import '../../../core/services/diary_media_storage_service.dart';
 import '../../../core/services/journal_import_cloud.dart';
 import '../../../core/services/journal_import_cloud_http.dart';
@@ -53,22 +54,39 @@ class JournalImportController {
     }
   }
 
+  void _reportProgress(
+    BuildContext context,
+    AppLocalizations l10n,
+    BackupImportProgress progress,
+  ) {
+    if (!context.mounted) return;
+    final view = describeBackupImportProgress(l10n, progress);
+    _host.setBusy(
+      true,
+      text: view.label,
+      progress: view.progress,
+      detail: view.detail,
+      progressKey: view.progressKey,
+    );
+  }
+
   Future<void> _importFromFile(
     BuildContext context,
     JournalImportSource source,
   ) async {
     final l10n = context.l10n;
     final name = journalImportSourceName(l10n, source);
-    final picked = await FilePicker.platform.pickFiles(
+    // .daylio/.diary 等扩展名在部分平台没有对应 MIME，按扩展名过滤会让
+    // 文件无法选中；不限制类型，由解析器识别格式并给出提示。
+    final path = await pickBackupImportFile(
+      context: context,
       dialogTitle: l10n.journalImportPickDialogTitle(name),
-      // .daylio/.diary 等扩展名在部分平台没有对应 MIME，按扩展名过滤会让
-      // 文件无法选中；不限制类型，由解析器识别格式并给出提示。
       type: FileType.any,
+      setBusy: (busy, {text = '', progressKey}) =>
+          _host.setBusy(busy, text: text, progressKey: progressKey),
+      showSnack: _host.showSnack,
     );
-    if (!context.mounted) return;
-    final path = picked?.files.firstOrNull?.path;
-    if (path == null) {
-      _host.showSnack(l10n.dataMgmtImportCanceled);
+    if (path == null || !context.mounted) {
       return;
     }
     try {
@@ -76,7 +94,7 @@ class JournalImportController {
         context,
         name,
         busyText: l10n.backupBusyInspect,
-        prepare: (settings) => JournalImportService.prepare(
+        prepare: (settings, onProgress) => JournalImportService.prepare(
           database: _host.ref.read(appDatabaseProvider),
           source: source,
           filePath: path,
@@ -85,6 +103,7 @@ class JournalImportController {
           folderMode: _folderModeForImport(),
           lockedMode: _lockedModeForImport(),
           lockedNotebookName: l10n.journalImportLockedNotebookName,
+          onProgress: onProgress,
         ),
       );
     } finally {
@@ -118,16 +137,23 @@ class JournalImportController {
         context,
         name,
         busyText: l10n.cloudBusyReading(0),
-        prepare: (settings) => JournalImportService.prepareCloud(
+        prepare: (settings, _) => JournalImportService.prepareCloud(
           database: _host.ref.read(appDatabaseProvider),
           source: source,
           provider: login.provider,
-          onProgress: (done, total) => _host.setBusy(
-            true,
-            total == null
-                ? l10n.cloudBusyReading(done)
-                : l10n.cloudBusyProgress(done, total),
-          ),
+          onProgress: (done, total) {
+            if (!context.mounted) return;
+            final hasTotal = total != null && total > 0;
+            _host.setBusy(
+              true,
+              text: hasTotal
+                  ? l10n.cloudBusyProgress(done, total)
+                  : l10n.cloudBusyReading(done),
+              progress: hasTotal ? (done / total).clamp(0.0, 1.0) : null,
+              detail: hasTotal ? l10n.backupProgressDiaries(done, total) : null,
+              progressKey: BackupImportStage.parsing,
+            );
+          },
           moodOptions: settings.moodOptions,
           tagColors: journalImportTagColors,
           folderMode: _folderModeForImport(),
@@ -178,17 +204,26 @@ class JournalImportController {
     BuildContext context,
     String sourceName, {
     required String busyText,
-    required Future<JournalImportSession> Function(SettingsService settings)
+    required Future<JournalImportSession> Function(
+      SettingsService settings,
+      BackupImportProgressCallback onProgress,
+    )
     prepare,
   }) async {
     final l10n = context.l10n;
     final database = _host.ref.read(appDatabaseProvider);
+    void onProgress(BackupImportProgress progress) =>
+        _reportProgress(context, l10n, progress);
     JournalImportSession? session;
     try {
-      _host.setBusy(true, busyText);
+      _host.setBusy(
+        true,
+        text: busyText,
+        progressKey: BackupImportStage.buildingPreview,
+      );
       try {
         final settings = await _host.ref.read(settingsServiceProvider.future);
-        session = await prepare(settings);
+        session = await prepare(settings, onProgress);
       } catch (error) {
         if (context.mounted) {
           _host.showSnack(describeJournalImportError(l10n, sourceName, error));
@@ -242,13 +277,18 @@ class JournalImportController {
             .remember(folderChoice.selected);
       }
 
-      _host.setBusy(true, l10n.dataMgmtBusyImport);
+      _host.setBusy(
+        true,
+        text: l10n.dataMgmtBusyImport,
+        progressKey: BackupImportStage.importing,
+      );
       try {
         final result = await currentSession.apply(
           database: database,
           mode: mode,
           folderMode: folderChoice?.selected,
           lockedMode: lockedChoice?.selected,
+          onProgress: onProgress,
         );
         if (context.mounted) {
           _host.showSnack(

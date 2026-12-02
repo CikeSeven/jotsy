@@ -186,7 +186,13 @@ class _HostState extends ConsumerState<_Host> implements DataManagementHost {
   bool get busy => _busy;
 
   @override
-  void setBusy(bool busy, [String text = '']) => _busy = busy;
+  void setBusy(
+    bool busy, {
+    String text = '',
+    double? progress,
+    String? detail,
+    Object? progressKey,
+  }) => _busy = busy;
 
   @override
   void showSnack(String message) => snacks.add(message);

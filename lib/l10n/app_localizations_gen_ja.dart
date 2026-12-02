@@ -1920,6 +1920,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backupBusyInspect => 'ファイルを読み込み中...';
 
   @override
+  String get backupBusyPrepareFile => '選択したファイルを読み込み中...';
+
+  @override
+  String get backupBusyExtract => 'アーカイブを展開中...';
+
+  @override
+  String get backupBusyDecrypt => 'データベースを復号中...';
+
+  @override
+  String get backupBusyParse => '日記を解析中...';
+
+  @override
+  String get backupBusyProbeAudio => '音声ファイルを確認中...';
+
+  @override
+  String backupProgressDiaries(int done, int total) {
+    return '$done / $total件';
+  }
+
+  @override
+  String get backupImportFileReadFailed =>
+      '選択したファイルを読み込めませんでした。空き容量を確認してもう一度お試しください';
+
+  @override
   String get backupImportOptionsTitle => 'インポート方法';
 
   @override

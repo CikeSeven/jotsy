@@ -3540,6 +3540,48 @@ abstract class AppLocalizations {
   /// **'Reading file...'**
   String get backupBusyInspect;
 
+  /// Busy label while the system file picker copies the selected file into app cache before inspection.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading selected file...'**
+  String get backupBusyPrepareFile;
+
+  /// Busy label while an import ZIP archive is being extracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting archive...'**
+  String get backupBusyExtract;
+
+  /// Busy label while an encrypted third-party journal database is being decrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrypting database...'**
+  String get backupBusyDecrypt;
+
+  /// Busy label while third-party journal entries and media are being parsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsing diaries...'**
+  String get backupBusyParse;
+
+  /// Busy label while durations of imported audio attachments are probed.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking audio files...'**
+  String get backupBusyProbeAudio;
+
+  /// Progress detail showing completed and total diary count during parsing or importing.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{{done} / 1 diary} other{{done} / {total} diaries}}'**
+  String backupProgressDiaries(int done, int total);
+
+  /// Shown when the file picker fails to load or copy the selected import file.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the selected file. Check available storage space and try again.'**
+  String get backupImportFileReadFailed;
+
   /// Title of the sheet that summarizes an import file and lets the user choose merge or overwrite.
   ///
   /// In en, this message translates to:

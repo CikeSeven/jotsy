@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,42 @@ int _throwFormatError(int _, void Function(int progress) report) {
     JournalImportSource.tianyueDiary,
     encrypted: true,
   );
+}
+
+int? _returnNullWithProgress(int _, void Function(int progress) report) {
+  report(1);
+  report(2);
+  return null;
+}
+
+List<String> _exitWithOpenPort(int count, void Function(int progress) report) {
+  // 留一个未关闭的端口：只有真正经 Isolate.exit 结束时 worker 才会立刻终止，
+  // 不会因端口未关而滞留后台 isolate。
+  RawReceivePort();
+  final items = <String>[];
+  for (var i = 1; i <= count; i++) {
+    items.add('entry-$i');
+    report(i);
+  }
+  return items;
+}
+
+class _UnsendableError implements Exception {
+  _UnsendableError(this.port);
+  final RawReceivePort port;
+
+  @override
+  String toString() => 'unsendable error';
+}
+
+int _throwUnsendableError(int _, void Function(int progress) report) {
+  report(1);
+  throw _UnsendableError(RawReceivePort());
+}
+
+Object _returnUnsendableResult(int _, void Function(int progress) report) {
+  report(1);
+  return RawReceivePort();
 }
 
 void main() {
@@ -74,6 +111,72 @@ void main() {
       );
       expect(reported, <int>[1]);
     });
+
+    test(
+      'distinguishes null return value from unexpected isolate exit',
+      () async {
+        final reported = <int>[];
+        final result = await runIsolateWithProgress<int, int, int?>(
+          args: 0,
+          compute: _returnNullWithProgress,
+          onProgress: reported.add,
+        );
+        expect(result, isNull);
+        expect(reported, <int>[1, 2]);
+      },
+    );
+
+    test(
+      'terminates worker via Isolate.exit and preserves progress order',
+      () async {
+        final reported = <int>[];
+        final result = await runIsolateWithProgress<int, int, List<String>>(
+          args: 4,
+          compute: _exitWithOpenPort,
+          onProgress: reported.add,
+        );
+        expect(result, <String>['entry-1', 'entry-2', 'entry-3', 'entry-4']);
+        expect(reported, <int>[1, 2, 3, 4]);
+      },
+    );
+
+    test(
+      'falls back to StateError when thrown exception is unsendable',
+      () async {
+        final reported = <int>[];
+        await expectLater(
+          runIsolateWithProgress<int, int, int>(
+            args: 0,
+            compute: _throwUnsendableError,
+            onProgress: reported.add,
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('unsendable error'),
+            ),
+          ),
+        );
+        expect(reported, <int>[1]);
+      },
+    );
+
+    test(
+      'reports RemoteError when final result cannot be transferred',
+      () async {
+        final reported = <int>[];
+        await expectLater(
+          runIsolateWithProgress<int, int, Object>(
+            args: 0,
+            compute: _returnUnsendableResult,
+            onProgress: reported.add,
+          ),
+          throwsA(isA<RemoteError>()),
+        );
+        expect(reported, <int>[1]);
+      },
+    );
   });
 
   group('BackupArchiveIO.extract progress', () {

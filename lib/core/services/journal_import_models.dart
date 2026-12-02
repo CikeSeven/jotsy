@@ -103,6 +103,7 @@ class JournalImportEntry {
     required this.contentText,
     required this.createdAt,
     DateTime? updatedAt,
+    this.legacySourceKeys = const <String>[],
     this.title = '',
     this.tags = const <String>[],
     this.notebooks = const <String>[],
@@ -120,6 +121,11 @@ class JournalImportEntry {
   /// 来源应用内稳定的条目标识，同一导出文件再次导入时不变，用于生成
   /// diaryId 判定“本机已存在”。
   final String sourceKey;
+
+  /// 旧版本解析器可能为同一篇日记生成过的历史 `sourceKey`（仅用于在本机
+  /// 已有同 `createdAt` 的旧导入记录时复用原 `diaryId`，避免升级后重导变成
+  /// 重复副本；本机无匹配时仍使用新的 [sourceKey]）。
+  final List<String> legacySourceKeys;
 
   final String title;
   final String contentJson;
@@ -160,8 +166,30 @@ class JournalImportEntry {
   JournalImportEntry copyWithContentJson(String nextContentJson) =>
       JournalImportEntry(
         sourceKey: sourceKey,
+        legacySourceKeys: legacySourceKeys,
         title: title,
         contentJson: nextContentJson,
+        contentText: contentText,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        tags: tags,
+        notebooks: notebooks,
+        moodLevel: moodLevel,
+        weather: weather,
+        location: location,
+        latitude: latitude,
+        longitude: longitude,
+        pinned: pinned,
+        archived: archived,
+        locked: locked,
+        sourceMetadata: sourceMetadata,
+      );
+
+  JournalImportEntry copyWithSourceKey(String nextSourceKey) =>
+      JournalImportEntry(
+        sourceKey: nextSourceKey,
+        title: title,
+        contentJson: contentJson,
         contentText: contentText,
         createdAt: createdAt,
         updatedAt: updatedAt,

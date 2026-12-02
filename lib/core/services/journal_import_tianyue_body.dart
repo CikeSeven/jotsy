@@ -145,24 +145,30 @@ class TianyueDiaryBody {
 
   /// 写出一篇日记正文：先 Quill Delta（非法时回退 `plainContent` / 纯文本），
   /// 再补挂在该日记下但正文未引用的媒体（缩略图格 `application == 1` 等）。
-  void writeDiary(
+  ///
+  /// [extractLeadingTitle] 为 true（即 `diaries.title` 为空）且正文为合法
+  /// Quill Delta 时，若首个非空行是纯文本一级标题（`header == 1` 且无嵌入），
+  /// 将其剥离并返回作为日记标题，避免导入本应用后显示“无标题”。
+  String writeDiary(
     JournalBlockWriter writer, {
     required String content,
     required String plainContent,
     required List<TianyueMediaRecord> diaryMedias,
+    bool extractLeadingTitle = false,
   }) {
     final used = <String>{};
-    final usedQuill = _writeContent(
+    final result = _writeContent(
       writer,
       content: content,
       plainContent: plainContent,
       used: used,
+      extractLeadingTitle: extractLeadingTitle,
     );
     for (final record in diaryMedias) {
       // 正文为合法 Quill Delta 时，application == 0 的内嵌媒体以正文实际引用为准，
       // 避免把正文中删掉但表里残留的媒体行重新附回；application == 1（缩略图格）
       // 或旧版缺少 application 列的行则按序号补在正文后。
-      if (usedQuill && record.application == 0) continue;
+      if (result.usedQuill && record.application == 0) continue;
       final key = tianyueMediaKey(record.path);
       if (key.isEmpty || used.contains(key)) continue;
       final embed = resolveMedia(
@@ -173,6 +179,7 @@ class TianyueDiaryBody {
       );
       if (embed != null) writer.embed(embed);
     }
+    return result.extractedTitle;
   }
 
   /// 评论接在正文末尾的分割线之后，按时间排列；AI 评论（`comment_role == 'tian'`）
@@ -222,27 +229,35 @@ class TianyueDiaryBody {
     }
   }
 
-  bool _writeContent(
+  ({bool usedQuill, String extractedTitle}) _writeContent(
     JournalBlockWriter writer, {
     required String content,
     required String plainContent,
     required Set<String> used,
+    bool extractLeadingTitle = false,
   }) {
     final ops = decodeTianyueQuillOps(content);
     if (ops != null) {
+      var bodyOps = ops;
+      var extractedTitle = '';
+      if (extractLeadingTitle) {
+        final extracted = extractTianyueLeadingQuillH1(ops);
+        extractedTitle = extracted.title;
+        bodyOps = extracted.ops;
+      }
       appendJournalQuillOps(
         writer,
-        ops,
+        bodyOps,
         resolveEmbed: (embed) => resolveQuillEmbed(embed, used),
       );
-      return true;
+      return (usedQuill: true, extractedTitle: extractedTitle);
     }
     final fallback = (plainContent.trim().isNotEmpty ? plainContent : content)
         .replaceAll('\uFFFC', '');
     if (fallback.trim().isNotEmpty) {
       appendJournalPlainText(writer, fallback);
     }
-    return false;
+    return (usedQuill: false, extractedTitle: '');
   }
 
   /// 把天悦 Quill 的一条嵌入转成本应用嵌入。
@@ -613,6 +628,106 @@ List<String> extractTianyueQuillEmbedTargets(List<Object?> ops) {
     }
   }
   return targets;
+}
+
+/// 当天悦日记未填写独立标题栏（1.9.0 默认关闭标题栏）时，检查 Quill Delta
+/// 的首个非空行：若它是不含嵌入与有效链接的纯文本一级标题（`header == 1`，
+/// 无列表/引用/代码块属性），剥离该行并返回作标题，剩余 ops 按原文继续写入
+/// 正文（其后的紧邻空行交由 `JournalBlockWriter` 自动裁剪）。其余情况原样
+/// 返回，避免丢弃图片、附件或网页链接地址。
+({String title, List<Object?> ops}) extractTianyueLeadingQuillH1(
+  List<Object?> ops,
+) {
+  final lineText = StringBuffer();
+  var lineHasEmbed = false;
+  var lineHasLink = false;
+
+  for (var opIndex = 0; opIndex < ops.length; opIndex++) {
+    final op = ops[opIndex];
+    if (op is! Map) continue;
+    final insert = op['insert'];
+    final rawAttrs = op['attributes'];
+    final attrs = rawAttrs is Map ? rawAttrs : const <Object?, Object?>{};
+
+    if (insert is Map) {
+      lineHasEmbed = true;
+      continue;
+    }
+    if (insert is! String) continue;
+
+    final hasLink = _hasValidQuillLink(attrs);
+    final normalized = insert.replaceAll('\r\n', '\n');
+    var offset = 0;
+    while (true) {
+      final newline = normalized.indexOf('\n', offset);
+      if (newline < 0) {
+        final tail = normalized.substring(offset);
+        lineText.write(tail);
+        if (hasLink && tail.isNotEmpty) lineHasLink = true;
+        break;
+      }
+      final part = normalized.substring(offset, newline);
+      lineText.write(part);
+      if (hasLink && part.isNotEmpty) lineHasLink = true;
+      offset = newline + 1;
+
+      final text = lineText.toString().trim();
+      final isBlankLine =
+          !lineHasEmbed && text.isEmpty && !_hasQuillBlockAttribute(attrs);
+      if (isBlankLine) {
+        lineText.clear();
+        lineHasLink = false;
+        continue;
+      }
+
+      if (!lineHasEmbed &&
+          !lineHasLink &&
+          text.isNotEmpty &&
+          _isPureQuillH1(attrs)) {
+        final rest = <Object?>[];
+        if (offset < normalized.length) {
+          rest.add(<Object?, Object?>{
+            ...op,
+            'insert': normalized.substring(offset),
+          });
+        }
+        if (opIndex + 1 < ops.length) {
+          rest.addAll(ops.sublist(opIndex + 1));
+        }
+        return (title: text, ops: rest);
+      }
+      return (title: '', ops: ops);
+    }
+  }
+  return (title: '', ops: ops);
+}
+
+bool _hasValidQuillLink(Map<Object?, Object?> attrs) {
+  final link = attrs['link'];
+  return link is String &&
+      RegExp(r'^(https?|mailto):', caseSensitive: false).hasMatch(link);
+}
+
+bool _hasQuillBlockAttribute(Map<Object?, Object?> attrs) {
+  final header = attrs['header'];
+  final list = attrs['list'];
+  final code = attrs['code-block'];
+  return (header is int && header > 0) ||
+      (list is String && list.isNotEmpty) ||
+      attrs['blockquote'] == true ||
+      code == true ||
+      (code is String && code.isNotEmpty);
+}
+
+bool _isPureQuillH1(Map<Object?, Object?> attrs) {
+  final header = attrs['header'];
+  if (header is! int || header != 1) return false;
+  final list = attrs['list'];
+  final code = attrs['code-block'];
+  return !(list is String && list.isNotEmpty) &&
+      attrs['blockquote'] != true &&
+      code != true &&
+      !(code is String && code.isNotEmpty);
 }
 
 Object? _unwrapCustomEmbed(Object? raw) {

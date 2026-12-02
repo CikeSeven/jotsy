@@ -35,7 +35,28 @@ class TianyueDatabaseSchema {
   String selectColumns(Set<String> columns, List<String> names) => names
       .map((name) => columns.contains(name) ? '"$name"' : 'NULL AS "$name"')
       .join(', ');
+
+  /// 返回过滤已删除/墓碑行的 SQL 条件；schema ≥ 43 使用 `is_deleted`，
+  /// 历史版本（schema ≤ 42）使用改名前的 `delete_state`。两列均缺失时返回 null。
+  String? activeFilter(Set<String> columns) {
+    if (columns.contains('is_deleted')) return 'COALESCE(is_deleted, 0) = 0';
+    if (columns.contains('delete_state')) {
+      return 'COALESCE(delete_state, 0) = 0';
+    }
+    return null;
+  }
+
+  /// 带 ` WHERE ` 前缀的有效行过滤子句，缺列时为空串。
+  String activeWhereClause(Set<String> columns) {
+    final filter = activeFilter(columns);
+    return filter == null ? '' : ' WHERE $filter';
+  }
 }
+
+/// 天悦日记在 `DiaryDatabase.onCreate` 与 schema 42→43 迁移中对所有预置
+/// 字典行和历史迁移行统一写入的固定 `node_id`；所有独立安装共享同一值，不能
+/// 当作来源库身份，否则不同未加密数据库的同号日记会撞键。
+const String _tianyueSharedSeedNodeId = 'b53f4da2-e6c9-4d6c-be6d-6eca66d3503b';
 
 /// 生成天悦来源库的单向摘要标识（固定 24 位十六进制），绝不在 `sourceKey` 或
 /// 元数据里暴露明文 `keystore` 密钥。
@@ -49,9 +70,9 @@ String tianyueDatabaseScopeHash(String kind, String material) {
 
 /// 从数据库自身读取稳定的来源库身份（用于未加密或无 `keystore` 的数据库）：
 ///
-/// 1. 优先读取真实天悦数据库 CRDT 列的建库节点 `node_id`（优先建库时一次性写入
-///    的内置字典表 `feels` / `weathers`，再依次回退其他表最小 `id` 行），
-///    同一库内增删改日记不会改变该值，不同独立安装的 `node_id` 各自唯一；
+/// 1. 优先读取真实天悦数据库 CRDT 列的设备节点 `node_id`（沿用原有表顺序，
+///    同时排除天悦在 `onCreate` 与 schema 42→43 迁移中写死的全局共享种子
+///    `node_id`），不同独立安装的设备 `node_id` 各自唯一；
 /// 2. 次选内置表 `feels` / `weathers` 首行的建库时间戳 `create_at`（标记为
 ///    `seed:`，需与单篇日记的不可变创建时间联合使用）。
 /// 3. 均不存在时返回 null，交由调用方结合单篇日记的 `id` 与不可变创建时间区分。
@@ -63,6 +84,7 @@ String? readTianyueDatabaseIdentity(TianyueDatabaseSchema schema) {
     'categories',
     'tags',
     'diaries',
+    'locations',
   ];
   for (final table in nodeTables) {
     final columns = schema.columnsOf(table);
@@ -71,7 +93,9 @@ String? readTianyueDatabaseIdentity(TianyueDatabaseSchema schema) {
     final rows = schema.database.select(
       'SELECT node_id FROM "$table" '
       "WHERE node_id IS NOT NULL AND TRIM(CAST(node_id AS TEXT)) != '' "
+      'AND LOWER(TRIM(CAST(node_id AS TEXT))) != ? '
       'ORDER BY $orderCol LIMIT 1',
+      const <Object?>[_tianyueSharedSeedNodeId],
     );
     if (rows.isEmpty) continue;
     final nodeId = journalString(rows.first['node_id']?.toString());
@@ -101,13 +125,42 @@ String? readTianyueDatabaseIdentity(TianyueDatabaseSchema schema) {
   return null;
 }
 
+/// 当旧版 `readTianyueDatabaseIdentity`（未跳过共享种子 `node_id`）会命中
+/// [_tianyueSharedSeedNodeId] 时，返回旧版生成的库级身份前缀；否则返回 null。
+/// 仅用于对升级前已按旧键导入的天悦明文库做平滑去重与覆盖更新。
+String? readLegacyTianyueSharedSeedIdentity(TianyueDatabaseSchema schema) {
+  const legacyNodeTables = <String>[
+    'feels',
+    'weathers',
+    'configs',
+    'categories',
+    'tags',
+    'diaries',
+  ];
+  for (final table in legacyNodeTables) {
+    final columns = schema.columnsOf(table);
+    if (!columns.contains('node_id')) continue;
+    final orderCol = columns.contains('id') ? 'id' : 'rowid';
+    final rows = schema.database.select(
+      'SELECT node_id FROM "$table" '
+      "WHERE node_id IS NOT NULL AND TRIM(CAST(node_id AS TEXT)) != '' "
+      'ORDER BY $orderCol LIMIT 1',
+    );
+    if (rows.isEmpty) continue;
+    final nodeId = journalString(rows.first['node_id']?.toString());
+    if (nodeId == null) continue;
+    return nodeId.toLowerCase() == _tianyueSharedSeedNodeId
+        ? tianyueDatabaseScopeHash('node', nodeId)
+        : null;
+  }
+  return null;
+}
+
 /// 读取有效的模板日记 ID（`diary_templates.diary_id`），解析正文时排除。
 Set<String> readTianyueTemplateDiaryIds(TianyueDatabaseSchema schema) {
   final columns = schema.columnsOf('diary_templates');
   if (!columns.contains('diary_id')) return const <String>{};
-  final where = columns.contains('is_deleted')
-      ? ' WHERE COALESCE(is_deleted, 0) = 0'
-      : '';
+  final where = schema.activeWhereClause(columns);
   return <String>{
     for (final row in schema.database.select(
       'SELECT diary_id FROM diary_templates$where',
@@ -122,9 +175,7 @@ Map<String, String> readTianyueCategories(TianyueDatabaseSchema schema) {
   if (!columns.containsAll(const <String>{'id', 'title'})) {
     return const <String, String>{};
   }
-  final where = columns.contains('is_deleted')
-      ? ' WHERE COALESCE(is_deleted, 0) = 0'
-      : '';
+  final where = schema.activeWhereClause(columns);
   final raw = <String, ({String title, String? parentId})>{};
   for (final row in schema.database.select(
     'SELECT ${schema.selectColumns(columns, const ['id', 'title', 'parent_id'])} '
@@ -146,9 +197,7 @@ Map<String, List<String>> readTianyueDiaryTags(TianyueDatabaseSchema schema) {
       !relColumns.containsAll(const <String>{'diary', 'tag'})) {
     return const <String, List<String>>{};
   }
-  final tagWhere = tagColumns.contains('is_deleted')
-      ? ' WHERE COALESCE(is_deleted, 0) = 0'
-      : '';
+  final tagWhere = schema.activeWhereClause(tagColumns);
   final rawTags = <String, ({String title, String? parentId})>{};
   for (final row in schema.database.select(
     'SELECT ${schema.selectColumns(tagColumns, const ['id', 'title', 'parent_id'])} '
@@ -161,9 +210,7 @@ Map<String, List<String>> readTianyueDiaryTags(TianyueDatabaseSchema schema) {
   }
   final tagNames = _resolveHierarchy(rawTags, separator: '/');
 
-  final relWhere = relColumns.contains('is_deleted')
-      ? ' WHERE COALESCE(is_deleted, 0) = 0'
-      : '';
+  final relWhere = schema.activeWhereClause(relColumns);
   final result = <String, List<String>>{};
   for (final row in schema.database.select(
     'SELECT diary, tag FROM diaries_tags$relWhere ORDER BY rowid',
@@ -178,14 +225,14 @@ Map<String, List<String>> readTianyueDiaryTags(TianyueDatabaseSchema schema) {
   return result;
 }
 
-/// 读取全部 `feels` 字典行（不按 `is_deleted` 过滤，避免历史日记引用已删心情
-/// 后丢失心情名称与等级）。
+/// 读取全部 `feels` 字典行（不按 `is_deleted` / `delete_state` 过滤，避免历史
+/// 日记引用已删心情后丢失心情名称与等级）。
 Map<String, TianyueFeel> readTianyueFeels(TianyueDatabaseSchema schema) {
   final columns = schema.columnsOf('feels');
   if (!columns.contains('id')) return const <String, TianyueFeel>{};
   final result = <String, TianyueFeel>{};
   for (final row in schema.database.select(
-    'SELECT ${schema.selectColumns(columns, const ['id', 'feel_type', 'title'])} '
+    'SELECT ${schema.selectColumns(columns, const ['id', 'feel_type', 'title', 'asset_path', 'asset_type'])} '
     'FROM feels',
   )) {
     final id = journalId(row['id']);
@@ -193,6 +240,8 @@ Map<String, TianyueFeel> readTianyueFeels(TianyueDatabaseSchema schema) {
     result[id] = TianyueFeel(
       feelType: journalNumber(row['feel_type'])?.toInt(),
       title: journalString(row['title']),
+      assetPath: journalString(row['asset_path']),
+      assetType: journalNumber(row['asset_type'])?.toInt(),
     );
   }
   return result;
@@ -263,9 +312,7 @@ readTianyueMedias(TianyueDatabaseSchema schema) {
       byKey: const <String, TianyueMediaRecord>{},
     );
   }
-  final where = columns.contains('is_deleted')
-      ? ' WHERE COALESCE(is_deleted, 0) = 0'
-      : '';
+  final where = schema.activeWhereClause(columns);
   final order = <String>[
     if (columns.contains('application')) 'COALESCE(application, 0)',
     if (columns.contains('sequence')) 'COALESCE(sequence, 0)',
@@ -315,9 +362,7 @@ Map<String, List<TianyueCommentRecord>> readTianyueComments(
       (!columns.contains('content') && !columns.contains('plain_content'))) {
     return const <String, List<TianyueCommentRecord>>{};
   }
-  final where = columns.contains('is_deleted')
-      ? ' WHERE COALESCE(is_deleted, 0) = 0'
-      : '';
+  final where = schema.activeWhereClause(columns);
   final order = <String>[
     if (columns.contains('create_at')) 'COALESCE(create_at, 0)',
     if (columns.contains('id')) 'id',

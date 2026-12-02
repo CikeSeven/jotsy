@@ -14,6 +14,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/desktop_window_service.dart';
 import '../../../core/services/screen_wake_service.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
@@ -51,7 +52,8 @@ import '../widgets/todo_focus_task_card.dart';
 /// - 内置实时预览自定义面板（窄屏底部抽屉 + 表盘自动上移缩放预览；宽屏 ≥ 1024 右侧
 ///   400dp 侧边面板），支持 5 个分页（外观 / 数字 / 动效 / 声音 / 节奏）；
 /// - 纯净模式隐藏顶栏与卡片、放大表盘并居中显示当前时刻，3 秒无操作淡隐操控栏，手机端
-///   同步 `immersiveSticky`；桌面端支持 `Space` / `+` / `Z` / `C` / `Esc` 快捷键；
+///   同步 `immersiveSticky`，桌面端经 [DesktopWindowService] 切换无边框 / 原生全屏；
+///   桌面端支持 `Space` / `+` / `Z` / `C` / `Esc` 快捷键；
 /// - 计时状态全在 [todoFocusProvider]，离开页面计时照走；声音与屏幕常亮随生命周期自动回收。
 class TodoFocusPage extends ConsumerStatefulWidget {
   const TodoFocusPage({super.key});
@@ -81,7 +83,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
 
   bool _zenMode = false;
   bool _zenCalm = false;
-  bool _systemBarsHidden = false;
+  bool _immersiveActive = false;
   String? _selectedTodoId;
   TodoFocusSheetKind? _sheetKind;
   TodoFocusCustomTab _customTab = TodoFocusCustomTab.look;
@@ -143,20 +145,26 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
     _ambientCtrl.dispose();
     _fxCtrl.dispose();
     _miniClock.dispose();
-    _syncSystemBars(hide: false);
+    _syncImmersiveMode(active: false);
     unawaited(ScreenWakeService.setKeepScreenOn(false));
     unawaited(_soundEngine.stopAmbience());
     super.dispose();
   }
 
-  void _syncSystemBars({required bool hide}) {
-    if (!AppPlatform.isMobile || _systemBarsHidden == hide) return;
-    _systemBarsHidden = hide;
-    unawaited(
-      SystemChrome.setEnabledSystemUIMode(
-        hide ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-      ),
-    );
+  void _syncImmersiveMode({required bool active}) {
+    if (_immersiveActive == active) return;
+    _immersiveActive = active;
+    if (AppPlatform.isMobile) {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(
+          active ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+        ),
+      );
+      return;
+    }
+    if (AppPlatform.supportsDesktopFullScreen) {
+      unawaited(DesktopWindowService.setFullScreen(active));
+    }
   }
 
   void _syncWakeLock(TodoFocusState state, TodoFocusSettings settings) {
@@ -424,7 +432,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
       _zenCalm = false;
       if (next) _sheetKind = null;
     });
-    _syncSystemBars(hide: next);
+    _syncImmersiveMode(active: next);
     _resetZenCalmTimer();
   }
 
@@ -708,7 +716,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
           _zenMode = false;
           _zenCalm = false;
         });
-        _syncSystemBars(hide: false);
+        _syncImmersiveMode(active: false);
         _triggerCelebration(targetColors);
       } else if (next.ended == null && _autoAdvanceAt != null) {
         setState(() => _autoAdvanceAt = null);
@@ -735,8 +743,9 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
       },
     );
 
-    // 首次进入或重绘时同步常亮、环境声、引擎输入。
-    _syncSystemBars(hide: zenOn);
+    // 首次进入或重绘时同步沉浸全屏、常亮、环境声、引擎输入；被其他路由遮盖时退出全屏。
+    final isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    _syncImmersiveMode(active: zenOn && isCurrentRoute);
     _syncWakeLock(state, settings);
     _syncAmbience(state, settings);
     _syncEngineWithCurrentState(dt: 0);

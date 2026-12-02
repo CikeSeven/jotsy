@@ -51,6 +51,14 @@ class Win32Window {
   // Flutter's exit-guard decides whether to close the window.
   void FlushWindowState();
 
+  // Switches the top-level window between normal/maximized chrome and
+  // borderless fullscreen covering the current monitor. Persisted normal
+  // geometry is never overwritten while fullscreen is active.
+  void SetFullScreen(bool enabled);
+
+  // Returns whether the window is currently in borderless fullscreen mode.
+  bool IsFullScreen() const { return is_fullscreen_; }
+
   // Show the current window. Returns true if the window was successfully shown.
   bool Show();
 
@@ -118,6 +126,12 @@ class Win32Window {
   bool start_maximized_ = false;
   bool has_shown_ = false;
   bool in_size_move_ = false;
+  bool is_fullscreen_ = false;
+  bool pre_fullscreen_maximized_ = false;
+  bool has_pre_fullscreen_placement_ = false;
+  LONG_PTR pre_fullscreen_style_ = 0;
+  LONG_PTR pre_fullscreen_ex_style_ = 0;
+  WINDOWPLACEMENT pre_fullscreen_placement_{};
   bool has_tracked_state_ = false;
   bool has_last_saved_state_ = false;
   WindowState tracked_state_;

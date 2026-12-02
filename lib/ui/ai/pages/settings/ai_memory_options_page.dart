@@ -44,7 +44,6 @@ class _AiMemoryOptionsPageState extends ConsumerState<AiMemoryOptionsPage> {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.aiMemoryOptUseInChat,
-              subtitle: l10n.aiMemoryOptUseInChatSub,
               value: opts.useInChat,
               onChanged: (bool v) => _update((o) => o.copyWith(useInChat: v)),
             ),
@@ -57,7 +56,6 @@ class _AiMemoryOptionsPageState extends ConsumerState<AiMemoryOptionsPage> {
             ),
             SettingsSwitchTile(
               title: l10n.aiMemoryOptAllowAiWrites,
-              subtitle: l10n.aiMemoryOptAllowAiWritesSub,
               value: opts.allowAiWrites,
               onChanged: (bool v) =>
                   _update((o) => o.copyWith(allowAiWrites: v)),

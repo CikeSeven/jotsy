@@ -155,7 +155,6 @@ class HomeWidgetRecentOptions extends ConsumerWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.homeWidgetRecentShowPhotos,
-              subtitle: l10n.homeWidgetRecentShowPhotosHint,
               value: content.showPhotos,
               onChanged: (bool value) =>
                   onChanged(content.copyWith(showPhotos: value)),

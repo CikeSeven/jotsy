@@ -117,7 +117,7 @@ void main() {
       const LanSyncViewState(local: lanSyncTestLocal),
     );
     await _pumpTile(tester, controller);
-    expect(find.text('在同一 Wi-Fi 下的设备之间同步日记'), findsOneWidget);
+    expect(find.text('同局域网设备间同步'), findsOneWidget);
 
     controller.stateNotifier.value = LanSyncViewState(
       local: lanSyncTestLocal,

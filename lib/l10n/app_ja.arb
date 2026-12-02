@@ -161,10 +161,6 @@
   "@settingsFontScale": {
     "description": "Title for font size setting in settings."
   },
-  "settingsFontScaleSubtitle": "アプリ画面の文字サイズを調整",
-  "@settingsFontScaleSubtitle": {
-    "description": "Subtitle for font size setting in settings."
-  },
   "settingsFontScalePreview": "プレビュー：今日も暮らしのひとコマを書き留めました。",
   "@settingsFontScalePreview": {
     "description": "Preview text shown in font scale dialog."
@@ -202,10 +198,6 @@
   "@settingsAppLock": {
     "description": "Title for app lock switch in settings."
   },
-  "settingsAppLockSubtitle": "オンにすると、アプリを開くたびに認証が必要になります",
-  "@settingsAppLockSubtitle": {
-    "description": "Subtitle for app lock switch in settings."
-  },
   "appLockNotSupported": "この端末には画面ロックが設定されていないため、システム認証ではアプリロックを有効にできません。アプリのパスコードに切り替えてください。",
   "@appLockNotSupported": {
     "description": "Prompt shown when local authentication is unsupported."
@@ -238,10 +230,6 @@
   "@settingsEditorTitle": {
     "description": "Auto-generated metadata for settingsEditorTitle."
   },
-  "settingsEditorSubtitle": "フォントとレイアウト、ツールバー、コードブロック",
-  "@settingsEditorSubtitle": {
-    "description": "Subtitle for editor settings entry on root settings page."
-  },
   "settingsMoodOptionsTitle": "気分の絵文字",
   "@settingsMoodOptionsTitle": {
     "description": "Setting title for customizing the fixed 10 mood emojis."
@@ -273,7 +261,7 @@
     },
     "description": "Mood emojis page: semantics label and color dialog title for one mood color."
   },
-  "settingsMoodOptionsColorsHint": "色は、プレビュー画面の配色ベース「気分」と、日記カードの気分カラーに使われます。絵文字の左にある色見本をタップすると変更できます。",
+  "settingsMoodOptionsColorsHint": "左の色見本をタップして変更。カードとプレビューの気分カラーに使われます。",
   "@settingsMoodOptionsColorsHint": {
     "description": "Mood emojis page: note under the mood color strip."
   },
@@ -290,7 +278,7 @@
   "@settingsDataManagement": {
     "description": "Auto-generated metadata for settingsDataManagement."
   },
-  "settingsDataManagementSubtitle": "バックアップと復元、インポート／エクスポート、クラウドバックアップ",
+  "settingsDataManagementSubtitle": "バックアップ・インポート／エクスポート",
   "@settingsDataManagementSubtitle": {
     "description": "Auto-generated metadata for settingsDataManagementSubtitle."
   },
@@ -302,7 +290,7 @@
   "@settingsTagMemory": {
     "description": "Setting title for enabling or disabling remembered diary tag filters."
   },
-  "settingsTagMemorySubtitle": "日記一覧で選んだタグを記憶し、次回起動時に復元します",
+  "settingsTagMemorySubtitle": "次回起動時に選択中のタグを復元",
   "@settingsTagMemorySubtitle": {
     "description": "Subtitle for tag memory setting explaining that selected diary tag filters are restored."
   },
@@ -644,7 +632,7 @@
   "@appUpdateAutoCheck": {
     "description": "软件更新页：自动检查开关。"
   },
-  "appUpdateAutoCheckSubtitle": "アプリを開いたときや戻ったときに確認します（最大2時間に1回）。公開されているリリース情報だけを読み取ります",
+  "appUpdateAutoCheckSubtitle": "定期的に公開リリース情報のみ確認",
   "@appUpdateAutoCheckSubtitle": {
     "description": "自动检查开关的说明。"
   },
@@ -772,7 +760,7 @@
   "@dataMgmtExport": {
     "description": "Auto-generated metadata for dataMgmtExport."
   },
-  "dataMgmtExportSubtitle": "日記、タグ、設定、画像、録音、動画、添付ファイルを含む ZIP をエクスポートします",
+  "dataMgmtExportSubtitle": "日記・メディア・設定を含む完全 ZIP バックアップ",
   "@dataMgmtExportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtExportSubtitle."
   },
@@ -780,11 +768,11 @@
   "@dataMgmtImport": {
     "description": "Auto-generated metadata for dataMgmtImport."
   },
-  "dataMgmtImportSubtitle": "完全なバックアップや日記ファイルを、統合または上書きでインポートします",
+  "dataMgmtImportSubtitle": "バックアップや日記ファイルから統合／上書き復元",
   "@dataMgmtImportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtImportSubtitle."
   },
-  "dataMgmtHint": "1件の日記だけをエクスポートするには、その日記のプレビュー画面で「その他」メニューを使います。統合インポートはこの端末にない日記を追加するだけで、既存の日記は変更しません。上書き復元はこの端末のデータを完全に置き換えるため、先にバックアップをエクスポートしておいてください。",
+  "dataMgmtHint": "統合インポートは既存データを変更しません。上書き復元は端末データを置換するため、先にバックアップしてください。",
   "@dataMgmtHint": {
     "description": "Auto-generated metadata for dataMgmtHint."
   },
@@ -1177,7 +1165,7 @@
   "@autoT0043": {
     "description": "Auto-generated metadata for autoT0043."
   },
-  "autoT0044": "現在の先頭4項目：{p0}",
+  "autoT0044": "先頭4項目：{p0}",
   "@autoT0044": {
     "placeholders": {
       "p0": {
@@ -1840,15 +1828,15 @@
   "@autoT0187": {
     "description": "Auto-generated metadata for autoT0187."
   },
-  "autoT0188": "選択したテキストをインラインコードにします",
+  "autoT0188": "インラインコードに設定",
   "@autoT0188": {
     "description": "Auto-generated metadata for autoT0188."
   },
-  "autoT0189": "コードブロックに変換します。コードブロック内でタップすると、言語の選択、コピー、ブロックの終了ができます。",
+  "autoT0189": "コードブロックを挿入・編集",
   "@autoT0189": {
     "description": "Auto-generated metadata for autoT0189."
   },
-  "autoT0190": "インデントを増やす／減らすボタンを両方表示します",
+  "autoT0190": "インデント増減の両方を表示",
   "@autoT0190": {
     "description": "Auto-generated metadata for autoT0190."
   },
@@ -2904,7 +2892,7 @@
   "@dataMgmtImportJournal": {
     "description": "Data management entry for importing exports of other diary apps."
   },
-  "dataMgmtImportJournalSubtitle": "Day One、Evernote、Google Keep、Obsidian、Xiaomi Notes など18種類に対応",
+  "dataMgmtImportJournalSubtitle": "Day One・Obsidian など18種類に対応",
   "@dataMgmtImportJournalSubtitle": {
     "description": "Subtitle listing the diary apps whose exports can be imported."
   },
@@ -4168,11 +4156,7 @@
   "@diaryTypographyFontSystem": {
     "description": "Body font option: use the device system font."
   },
-  "diaryTypographyFontSystemHint": "端末で使用中のフォントに合わせます",
-  "@diaryTypographyFontSystemHint": {
-    "description": "Description of the system font option."
-  },
-  "diaryTypographyFontMissing": "選択したフォントのファイルがこの端末に見つからないため、本文は一時的に HarmonyOS Sans で表示しています。もう一度インポートするか、別のフォントを選んでください。",
+  "diaryTypographyFontMissing": "フォントファイルが見つからないため、内蔵フォントで表示しています。",
   "@diaryTypographyFontMissing": {
     "description": "Body font & layout: notice shown when the selected imported font file is missing."
   },
@@ -4180,7 +4164,7 @@
   "@diaryTypographyImportFont": {
     "description": "Body font & layout: import font file entry and file picker title."
   },
-  "diaryTypographyImportFontHint": "TTF、OTF、TTC 形式に対応。インポートすると本文フォントに設定されます",
+  "diaryTypographyImportFontHint": "TTF・OTF・TTC に対応",
   "@diaryTypographyImportFontHint": {
     "description": "Body font & layout: description of the import entry."
   },
@@ -4188,7 +4172,7 @@
   "@diaryTypographyApplyToApp": {
     "description": "Body font & layout: switch that makes the selected font the app-wide interface font."
   },
-  "diaryTypographyApplyToAppHint": "オフのときは日記のタイトル・本文・日記カードにだけ使われます",
+  "diaryTypographyApplyToAppHint": "オフのときは日記本文とカードのみ",
   "@diaryTypographyApplyToAppHint": {
     "description": "Body font & layout: description under the whole-app font switch."
   },
@@ -4278,7 +4262,7 @@
   "@diaryTypographyPanguSpacing": {
     "description": "Body layout: switch label for Pangu spacing (automatic visual spacing between CJK characters and Latin letters or numbers)."
   },
-  "diaryTypographyPanguSpacingHint": "日本語・中国語と英数字の間に見た目だけの余白を入れます（本文は変更しません）",
+  "diaryTypographyPanguSpacingHint": "和文・中文と英数字の間に見た目だけ余白を追加",
   "@diaryTypographyPanguSpacingHint": {
     "description": "Body layout: subtitle explaining that Pangu spacing only affects rendering and does not modify stored text."
   },
@@ -4303,10 +4287,6 @@
   "diaryTypographyReset": "レイアウトをリセット",
   "@diaryTypographyReset": {
     "description": "Body layout: reset size, spacing and first-line indent values to defaults (keeps the font)."
-  },
-  "diaryTypographyScopeHint": "文字サイズや行間などは日記の作成・閲覧・投稿画面に適用されます。",
-  "@diaryTypographyScopeHint": {
-    "description": "Body font & layout: footer explaining where the settings apply."
   },
   "diaryTypographySampleTitle": "雨上がりの夕暮れ",
   "@diaryTypographySampleTitle": {
@@ -4454,7 +4434,7 @@
   "@diaryCardStyleWaterfallGroup": {
     "description": "Diary card style settings: group title for options that only apply to the waterfall layout."
   },
-  "diaryCardStyleModeFootnote": "プレビュー上部でリストとウォーターフォールを切り替えると、もう一方のレイアウトを調整できます",
+  "diaryCardStyleModeFootnote": "プレビュー上部でリスト／ウォーターフォール切替。",
   "@diaryCardStyleModeFootnote": {
     "description": "Diary card style settings: note below the layout-only groups."
   },
@@ -4586,7 +4566,7 @@
   "@diaryCardStyleBlur": {
     "description": "Diary card style settings: background blur strength slider for the glass material."
   },
-  "diaryCardStyleBlurSubtitle": "ぼかしは、ページに背景画像があるときだけ表示されます",
+  "diaryCardStyleBlurSubtitle": "ページに背景画像があるとき有効",
   "@diaryCardStyleBlurSubtitle": {
     "description": "Diary card style settings: note under the blur slider; blur is only visible on pages with a background image."
   },
@@ -4680,17 +4660,9 @@
   "@styleEditorCopyCode": {
     "description": "Diary card style settings: copies the current style as a style code."
   },
-  "styleEditorCopyCodeSubtitle": "友達に送ったり、このスタイルのバックアップとして残したりできます",
-  "@styleEditorCopyCodeSubtitle": {
-    "description": "Diary card style settings: description of Copy style code."
-  },
   "styleEditorImportCode": "クリップボードからインポート",
   "@styleEditorImportCode": {
     "description": "Diary card style settings: imports a style code from the clipboard."
-  },
-  "styleEditorImportCodeSubtitle": "共有されたスタイルコードを適用します",
-  "@styleEditorImportCodeSubtitle": {
-    "description": "Diary card style settings: description of Import from clipboard."
   },
   "styleEditorCodeCopied": "スタイルコードをコピーしました",
   "@styleEditorCodeCopied": {
@@ -4838,10 +4810,6 @@
   "@diaryCardStyleCoverInset": {
     "description": "Diary card style settings: keeps a top cover inside the padding."
   },
-  "diaryCardStyleCoverInsetSubtitle": "端まで広げず、余白と角丸を付けて表示します",
-  "@diaryCardStyleCoverInsetSubtitle": {
-    "description": "Diary card style settings: description of Inset cover."
-  },
   "diaryCardStyleCoverDivider": "表紙の下に区切り線",
   "@diaryCardStyleCoverDivider": {
     "description": "Diary card style settings: thin line between a full-width top cover and the text."
@@ -4858,7 +4826,7 @@
   "@diaryCardStyleFirstImageCover": {
     "description": "Diary card style settings: whether entries without a cover use their first photo as the cover."
   },
-  "diaryCardStyleFirstImageCoverSubtitle": "表紙を設定していない日記は本文の最初の写真を表示します。オフにすると、設定した表紙だけを表示します",
+  "diaryCardStyleFirstImageCoverSubtitle": "表紙未設定時は本文の最初の写真を使用",
   "@diaryCardStyleFirstImageCoverSubtitle": {
     "description": "Diary card style settings: description of Use first photo as cover."
   },
@@ -4866,7 +4834,7 @@
   "@diaryCardStyleCollage": {
     "description": "Diary card style settings: combines several photos in a top cover."
   },
-  "diaryCardStyleCollageSubtitle": "上部の表紙に本文の写真を最大3枚まで並べます",
+  "diaryCardStyleCollageSubtitle": "本文の写真を最大3枚まで表示",
   "@diaryCardStyleCollageSubtitle": {
     "description": "Diary card style settings: description of Photo collage."
   },
@@ -4894,10 +4862,6 @@
   "@diaryCardStyleShowUntitled": {
     "description": "Diary card style settings: whether entries without a title show the first line of the text as the title (the summary then starts from the second line; “Untitled” when the text is empty)."
   },
-  "diaryCardStyleShowUntitledSubtitle": "オフにするとタイトル行を省略します",
-  "@diaryCardStyleShowUntitledSubtitle": {
-    "description": "Diary card style settings: explanation of the first-line-as-title switch."
-  },
   "diaryCardStyleShowPreview": "抜粋を表示",
   "@diaryCardStyleShowPreview": {
     "description": "Diary card style settings: whether to show the text excerpt."
@@ -4905,10 +4869,6 @@
   "diaryCardStyleShowNotebooks": "所属する日記帳を表示",
   "@diaryCardStyleShowNotebooks": {
     "description": "Diary card style settings: whether to show the notebooks an entry is in, after its tags."
-  },
-  "diaryCardStyleShowNotebooksSubtitle": "タグの後ろに、この日記が入っている日記帳を表示します",
-  "@diaryCardStyleShowNotebooksSubtitle": {
-    "description": "Caption under the show notebooks toggle on the diary card style settings."
   },
   "diaryCardStyleTitleLines": "タイトルの最大行数",
   "@diaryCardStyleTitleLines": {
@@ -4962,10 +4922,6 @@
   "diaryCardStylePinnedTint": "ピン留めカードに色を付ける",
   "@diaryCardStylePinnedTint": {
     "description": "Diary card style settings: gives pinned cards a light theme tint."
-  },
-  "diaryCardStylePinnedTintSubtitle": "テーマカラーの淡い塗りと枠線",
-  "@diaryCardStylePinnedTintSubtitle": {
-    "description": "Diary card style settings: description of Tint pinned cards."
   },
   "diaryCardStyleShowMood": "気分を表示",
   "@diaryCardStyleShowMood": {
@@ -5184,7 +5140,7 @@
   "@diaryCardStyleEnsureContrast": {
     "description": "Diary card style settings: replaces text colors that are too faint."
   },
-  "diaryCardStyleEnsureContrastSubtitle": "文字色がカードの色に近すぎるときは、読みやすい色に自動で切り替えます",
+  "diaryCardStyleEnsureContrastSubtitle": "コントラスト不足時に文字色を自動調整",
   "@diaryCardStyleEnsureContrastSubtitle": {
     "description": "Diary card style settings: description of Keep text readable."
   },
@@ -5199,10 +5155,6 @@
   "diaryCardStyleGradient": "グラデーション",
   "@diaryCardStyleGradient": {
     "description": "Diary card style settings: gradient card background."
-  },
-  "diaryCardStyleGradientSubtitle": "カードの色から2色目へなめらかに変化させます",
-  "@diaryCardStyleGradientSubtitle": {
-    "description": "Diary card style settings: description of Gradient."
   },
   "diaryCardStyleGradientEnd": "グラデーションの2色目",
   "@diaryCardStyleGradientEnd": {
@@ -5335,10 +5287,6 @@
   "styleEditorColorDarkAuto": "ダークモードの色を自動設定",
   "@styleEditorColorDarkAuto": {
     "description": "Diary card style settings: color dialog: derive the dark-mode color automatically."
-  },
-  "styleEditorColorDarkAutoSubtitle": "ライトモードの色をもとに、ダークモードでも読みやすい色を自動で作ります",
-  "@styleEditorColorDarkAutoSubtitle": {
-    "description": "Diary card style settings: description of the automatic dark color."
   },
   "styleEditorHexLabel": "HEX カラー",
   "@styleEditorHexLabel": {
@@ -5669,10 +5617,6 @@
   "@diaryPreviewStyleSeedIntensity": {
     "description": "Diary preview style settings: how strongly the basis color tints the page."
   },
-  "diaryPreviewStyleSeedIntensityHint": "「ソフト」はアプリのテーマと同じく控えめ、「原色」は色本来の濃さに近く、「鮮やか」は最も彩度が高くなります。",
-  "@diaryPreviewStyleSeedIntensityHint": {
-    "description": "Diary preview style settings: note under Color intensity."
-  },
   "diaryPreviewStyleSeedIntensitySoft": "ソフト",
   "@diaryPreviewStyleSeedIntensitySoft": {
     "description": "Diary preview style settings: color intensity option (same scheme as the app theme)."
@@ -5689,10 +5633,6 @@
   "@diaryPreviewStyleSeedFallback": {
     "description": "Diary preview style settings: colors for entries without a mood or tag."
   },
-  "diaryPreviewStyleSeedFallbackHint": "気分やタグがない日記に使う配色です。",
-  "@diaryPreviewStyleSeedFallbackHint": {
-    "description": "Diary preview style settings: note under When there's no color."
-  },
   "diaryPreviewStyleSeedFallbackApp": "アプリのテーマ",
   "@diaryPreviewStyleSeedFallbackApp": {
     "description": "Diary preview style settings: fallback option: keep the app theme."
@@ -5705,15 +5645,11 @@
   "@diaryPreviewStyleTintPaper": {
     "description": "Diary preview style settings: switch: wash the theme paper with the basis color."
   },
-  "diaryPreviewStyleTintPaperHint": "ページの背景にベースカラーを淡く重ねます",
-  "@diaryPreviewStyleTintPaperHint": {
-    "description": "Diary preview style settings: subtitle of Tint the paper."
-  },
   "diaryPreviewStyleTintScrim": "背景のオーバーレイを染める",
   "@diaryPreviewStyleTintScrim": {
     "description": "Diary preview style settings: switch: with a background image, the veil takes this diary's basis color."
   },
-  "diaryPreviewStyleTintScrimHint": "背景画像があるとき、オーバーレイに日記ごとのベースカラー（気分の色など）を重ねます。濃さは引き続き「背景とマテリアル」の設定に従います",
+  "diaryPreviewStyleTintScrimHint": "背景画像があるときのみ有効",
   "@diaryPreviewStyleTintScrimHint": {
     "description": "Diary preview style settings: subtitle of Tint the background veil."
   },
@@ -5721,15 +5657,11 @@
   "@diaryPreviewStyleMoodColors": {
     "description": "Diary preview style settings: link to the mood emojis page to change mood colors."
   },
-  "diaryPreviewStyleMoodColorsHint": "各気分の色は「気分の絵文字」で変更できます",
-  "@diaryPreviewStyleMoodColorsHint": {
-    "description": "Diary preview style settings: subtitle of the Mood colors link."
-  },
   "diaryPreviewStylePreviewMood": "プレビューの気分",
   "@diaryPreviewStylePreviewMood": {
     "description": "Diary preview style settings: which mood the sample in the preview uses."
   },
-  "diaryPreviewStylePreviewMoodHint": "上のプレビューにあるサンプルの気分だけを切り替えます",
+  "diaryPreviewStylePreviewMoodHint": "上のプレビュー表示のみ切替",
   "@diaryPreviewStylePreviewMoodHint": {
     "description": "Diary preview style settings: note under Preview mood."
   },
@@ -5773,7 +5705,7 @@
   "@diaryPreviewStylePaperColor": {
     "description": "Diary preview style settings: custom paper color picker."
   },
-  "diaryPreviewStylePaperHint": "紙の明暗がテーマと逆のときは、ページ全体の明暗を切り替えて文字を読みやすく保ちます。",
+  "diaryPreviewStylePaperHint": "紙の明暗がテーマと逆のとき、ページ全体の明暗を自動切替します。",
   "@diaryPreviewStylePaperHint": {
     "description": "Diary preview style settings: note under the paper choice."
   },
@@ -5781,7 +5713,7 @@
   "@diaryPreviewStyleTextColor": {
     "description": "Diary preview style settings: switch for a custom body text color."
   },
-  "diaryPreviewStyleTextColorHint": "紙とのコントラストが足りないときは、デフォルトの色に戻ります。",
+  "diaryPreviewStyleTextColorHint": "コントラスト不足時はデフォルト色に戻ります",
   "@diaryPreviewStyleTextColorHint": {
     "description": "Diary preview style settings: note for custom text and title colors."
   },
@@ -5797,7 +5729,7 @@
   "@diaryPreviewStyleLimitWidth": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleLimitWidthSubtitle": "タブレットや横向きのときに本文を中央に配置します",
+  "diaryPreviewStyleLimitWidthSubtitle": "大画面・横向きで中央寄せ",
   "@diaryPreviewStyleLimitWidthSubtitle": {
     "description": "Diary preview style settings: switch subtitle."
   },
@@ -5841,17 +5773,9 @@
   "@diaryPreviewStyleProgress": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleProgressSubtitle": "読み進めるにつれて上端の細い線が伸びます",
-  "@diaryPreviewStyleProgressSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleBackToTop": "トップへ戻るボタン",
   "@diaryPreviewStyleBackToTop": {
     "description": "Diary preview style settings: switch title."
-  },
-  "diaryPreviewStyleBackToTopSubtitle": "1.5画面分スクロールすると表示されます",
-  "@diaryPreviewStyleBackToTopSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
   },
   "diaryPreviewStyleCoverMode": "表示方法",
   "@diaryPreviewStyleCoverMode": {
@@ -5897,10 +5821,6 @@
   "@diaryPreviewStyleCoverFade": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleCoverFadeSubtitle": "上にスクロールすると、表紙が徐々に薄くなり少し縮みます",
-  "@diaryPreviewStyleCoverFadeSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleCoverFirstImage": "表紙がないときは本文の最初の写真を使う",
   "@diaryPreviewStyleCoverFirstImage": {
     "description": "Diary preview style settings: switch title."
@@ -5912,10 +5832,6 @@
   "diaryPreviewStyleTitleUntitled": "タイトルがないときは「無題」と表示",
   "@diaryPreviewStyleTitleUntitled": {
     "description": "Diary preview style settings: switch title."
-  },
-  "diaryPreviewStyleTitleUntitledSubtitle": "オフにするとタイトル行を省略します",
-  "@diaryPreviewStyleTitleUntitledSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
   },
   "diaryPreviewStyleTitleScale": "タイトルのサイズ",
   "@diaryPreviewStyleTitleScale": {
@@ -5961,17 +5877,9 @@
   "@diaryPreviewStyleTitleDivider": {
     "description": "Diary preview style settings: switch title for a thin line between the title and the text."
   },
-  "diaryPreviewStyleTitleDividerSubtitle": "タイトルと本文の間に、淡く細い線を引きます",
-  "@diaryPreviewStyleTitleDividerSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleTitleBodyGap": "本文との間隔",
   "@diaryPreviewStyleTitleBodyGap": {
     "description": "Diary preview style settings: slider title for the space between the title area and the text."
-  },
-  "diaryPreviewStyleTitleBodyGapSubtitle": "区切り線がオンのときは、線の上下にそれぞれこの間隔を空けます",
-  "@diaryPreviewStyleTitleBodyGapSubtitle": {
-    "description": "Diary preview style settings: slider subtitle."
   },
   "diaryPreviewStyleMetaPosition": "位置",
   "@diaryPreviewStyleMetaPosition": {
@@ -6113,25 +6021,13 @@
   "@diaryPreviewStyleTodoToggle": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleTodoToggleSubtitle": "チェックは自動で保存されます",
-  "@diaryPreviewStyleTodoToggleSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleTextSelection": "長押しでテキストを選択",
   "@diaryPreviewStyleTextSelection": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleTextSelectionSubtitle": "日記の一部を選択してコピーできます",
-  "@diaryPreviewStyleTextSelectionSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleDoubleTapEdit": "ダブルタップで編集",
   "@diaryPreviewStyleDoubleTapEdit": {
     "description": "Diary preview style settings: switch title (double-tap the entry text to open the editor)."
-  },
-  "diaryPreviewStyleDoubleTapEditSubtitle": "タップした位置にカーソルを置いてエディターを開きます",
-  "@diaryPreviewStyleDoubleTapEditSubtitle": {
-    "description": "Diary preview style settings: switch subtitle (the cursor lands where you double-tapped)."
   },
   "diaryPreviewStyleSampleOf": "サンプル{index}/{count}",
   "@diaryPreviewStyleSampleOf": {
@@ -6254,10 +6150,6 @@
   "@diaryPreviewStyleSwipe": {
     "description": "Diary preview style settings: swipe between diaries switch."
   },
-  "diaryPreviewStyleSwipeSubtitle": "開いたときのリストの順番に従います",
-  "@diaryPreviewStyleSwipeSubtitle": {
-    "description": "Diary preview style settings: subtitle of the swipe switch."
-  },
   "diaryPreviewStyleSwipeSensitivity": "感度",
   "@diaryPreviewStyleSwipeSensitivity": {
     "description": "Diary preview style settings: swipe sensitivity."
@@ -6273,10 +6165,6 @@
   "diaryPreviewStyleSensitivityStrict": "誤操作防止",
   "@diaryPreviewStyleSensitivityStrict": {
     "description": "Diary preview style settings: strict swipe."
-  },
-  "diaryPreviewStyleSensitivityHint": "右の選択肢ほど水平に近いスワイプが必要です。「誤操作防止」では、さらに画面の半分以上ドラッグするか、勢いよくはじく必要があります。",
-  "@diaryPreviewStyleSensitivityHint": {
-    "description": "Diary preview style settings: explanation of swipe sensitivity."
   },
   "diaryPreviewStyleHapticOnPage": "ページ送りで振動",
   "@diaryPreviewStyleHapticOnPage": {
@@ -6306,10 +6194,6 @@
   "@diaryPreviewStyleEdgeHint": {
     "description": "Diary preview style settings: edge hint switch."
   },
-  "diaryPreviewStyleEdgeHintSubtitle": "最初または最後の日記からさらに引っ張ったときに表示します",
-  "@diaryPreviewStyleEdgeHintSubtitle": {
-    "description": "Diary preview style settings: subtitle of the edge hint switch."
-  },
   "diaryPreviewStyleTopBarTitlePosition": "順番",
   "@diaryPreviewStyleTopBarTitlePosition": {
     "description": "Diary preview style settings: top bar title shows the position (e.g. 3 / 57)."
@@ -6318,7 +6202,7 @@
   "@dataMgmtCloudBackup": {
     "description": "Data management: cloud backup entry title."
   },
-  "dataMgmtCloudBackupSubtitle": "クラウドストレージ、WebDAV、オブジェクトストレージにバックアップし、そこから復元します",
+  "dataMgmtCloudBackupSubtitle": "クラウド・WebDAV・オブジェクトストレージ",
   "@dataMgmtCloudBackupSubtitle": {
     "description": "Data management: cloud backup entry subtitle."
   },
@@ -7218,7 +7102,7 @@
   "@dataMgmtExportDiaries": {
     "description": "Data management entry that opens diary export."
   },
-  "dataMgmtExportDiariesSubtitle": "日付やタグで絞り込み、PDF、Word、Markdown、Web ページなどの形式で書き出します",
+  "dataMgmtExportDiariesSubtitle": "PDF・Word・Markdown などで書き出し",
   "@dataMgmtExportDiariesSubtitle": {
     "description": "Subtitle of the diary export entry in data management."
   },
@@ -7614,7 +7498,7 @@
   "@settingsDayPhotoSuggestions": {
     "description": "Editor settings: title of the switch that automatically shows that day's photos under the title when backfilling."
   },
-  "settingsDayPhotoSuggestionsSubtitle": "過去の日の日記をあとから書くとき、タイトルの下にその日の写真を表示します。オフにしても、エディター右上のメニューから開けます。",
+  "settingsDayPhotoSuggestionsSubtitle": "過去の日の日記を書くとき写真を表示",
   "@settingsDayPhotoSuggestionsSubtitle": {
     "description": "Editor settings: description of the backfill photo suggestion switch."
   },
@@ -7622,17 +7506,13 @@
   "@settingsToolbarAlwaysVisible": {
     "description": "Editor settings: title of the switch that keeps the floating toolbar at the bottom of the editor instead of showing it only with the on-screen keyboard."
   },
-  "settingsToolbarAlwaysVisibleSubtitle": "画面キーボードを閉じているときや物理キーボードで入力するときも、エディターの下部にツールバーを表示します。",
+  "settingsToolbarAlwaysVisibleSubtitle": "キーボードを閉じても表示を維持",
   "@settingsToolbarAlwaysVisibleSubtitle": {
     "description": "Editor settings: description of the always-visible toolbar switch."
   },
   "settingsOpenDiaryInEditor": "日記をエディターで開く",
   "@settingsOpenDiaryInEditor": {
     "description": "Editor settings: title of the switch that skips the preview page and opens a tapped diary straight in the editor."
-  },
-  "settingsOpenDiaryInEditorSubtitle": "日記をタップするとすぐ編集できます。レイアウトはプレビューと同じです。",
-  "@settingsOpenDiaryInEditorSubtitle": {
-    "description": "Editor settings: description of the open-in-editor switch."
   },
   "diaryReadingAiMenu": "AI",
   "@diaryReadingAiMenu": {
@@ -7839,7 +7719,7 @@
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."
   },
-  "diaryPreviewStyleLongImageSubtitle": "長いスクリーンショットなど、高さが幅の3倍以上ある画像です。折りたたみ時はタップすると全体を表示します。",
+  "diaryPreviewStyleLongImageSubtitle": "縦横比3倍以上の画像（折りたたみ時はタップで全表示）",
   "@diaryPreviewStyleLongImageSubtitle": {
     "description": "Explanation under the long image setting."
   },
@@ -8659,10 +8539,6 @@
   "@diaryTemplatesStripSwitch": {
     "description": "Switch (template page and editor settings): show the template suggestion strip in blank new entries."
   },
-  "diaryTemplatesStripSwitchSubtitle": "空白の日記のタイトルの下に「テンプレートから始める」を表示します",
-  "@diaryTemplatesStripSwitchSubtitle": {
-    "description": "Subtitle of the suggestion strip switch."
-  },
   "diaryTemplatesAutoApply": "自動適用",
   "@diaryTemplatesAutoApply": {
     "description": "Setting and page title: templates applied automatically to blank new entries."
@@ -8696,7 +8572,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyIntro": "空白の日記を新しく作成すると、まずテンプレートが適用されます。毎回元に戻せます。時間帯の設定は、今日の日記を書くときのみ有効です。",
+  "diaryTemplatesAutoApplyIntro": "新規の空白日記に自動適用（取消可）。時間帯は今日の日記のみ有効です。",
   "@diaryTemplatesAutoApplyIntro": {
     "description": "Explanation at the top of the auto-apply page."
   },
@@ -8725,7 +8601,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyOverlapHint": "時間帯が重なる場合は、曜日を指定したものが優先され、次に時間の短いものが優先されます。",
+  "diaryTemplatesAutoApplyOverlapHint": "重複時は曜日指定が優先、次に短い時間帯が優先されます。",
   "@diaryTemplatesAutoApplyOverlapHint": {
     "description": "Footer on the auto-apply page explaining which overlapping range wins."
   },
@@ -11145,23 +11021,19 @@
   "@settingsFeaturesTitle": {
     "description": "Settings home and features page: title of the feature toggles page."
   },
-  "settingsFeaturesSubtitle": "使うページと機能を選びます",
-  "@settingsFeaturesSubtitle": {
-    "description": "Settings home: subtitle of the features entry."
-  },
   "settingsFeaturesPagesGroup": "ページ",
   "@settingsFeaturesPagesGroup": {
     "description": "Features page: group title for pages (bottom bar tabs) that can be turned off."
   },
-  "settingsFeaturesPagesFooter": "「日記」と「設定」は常に表示されます。オフにしたページは下部のナビゲーションバーから消えますが、データには影響しません。",
+  "settingsFeaturesPagesFooter": "「日記」と「設定」は常に表示されます。オフにしてもデータは消えません。",
   "@settingsFeaturesPagesFooter": {
     "description": "Features page: footer of the pages group."
   },
-  "settingsFeaturesCalendarSubtitle": "月ごとに日記を表示。旧暦・祝日・記念日も確認できます",
+  "settingsFeaturesCalendarSubtitle": "月ごとに日記と旧暦を表示",
   "@settingsFeaturesCalendarSubtitle": {
     "description": "Features page: subtitle of the calendar switch."
   },
-  "settingsFeaturesExploreSubtitle": "統計、過去の今日、気分の推移、フォトウォール",
+  "settingsFeaturesExploreSubtitle": "統計、過去の今日、フォトウォール",
   "@settingsFeaturesExploreSubtitle": {
     "description": "Features page: subtitle of the explore switch."
   },
@@ -11169,11 +11041,11 @@
   "@settingsFeaturesFeaturesGroup": {
     "description": "Features page: group title for diary features that can be turned off."
   },
-  "settingsFeaturesFeaturesFooter": "オフにすると、関連するメニューやオプションが非表示になります。データは保持され、再びオンにすると元に戻ります。",
+  "settingsFeaturesFeaturesFooter": "オフにすると入口が非表示になりますが、データはそのまま残ります。",
   "@settingsFeaturesFeaturesFooter": {
     "description": "Features page: footer of the diary features group."
   },
-  "settingsFeaturesNotebooksSubtitle": "日記を日記帳に分類。章分けや本としてのエクスポートもできます",
+  "settingsFeaturesNotebooksSubtitle": "日記帳への分類、章分け、書籍書き出し",
   "@settingsFeaturesNotebooksSubtitle": {
     "description": "Features page: subtitle of the notebooks switch."
   },
@@ -11181,7 +11053,7 @@
   "@settingsFeaturesAnniversaries": {
     "description": "Features page: title of the anniversaries switch."
   },
-  "settingsFeaturesAnniversariesSubtitle": "記念日とカウントダウンをカレンダーに表示",
+  "settingsFeaturesAnniversariesSubtitle": "記念日とカウントダウン",
   "@settingsFeaturesAnniversariesSubtitle": {
     "description": "Features page: subtitle of the anniversaries switch."
   },
@@ -11197,7 +11069,7 @@
   "@settingsFeaturesTimeCapsules": {
     "description": "Features page: title of the time capsules switch."
   },
-  "settingsFeaturesTimeCapsulesSubtitle": "未来の自分に向けて書き、その日が来るまで開けません",
+  "settingsFeaturesTimeCapsulesSubtitle": "未来の自分へ書き、期限まで封印",
   "@settingsFeaturesTimeCapsulesSubtitle": {
     "description": "Features page: subtitle of the time capsules switch."
   },
@@ -11205,7 +11077,7 @@
   "@settingsFeaturesSwipeArchive": {
     "description": "Features page: title of the swipe-to-archive switch (phones only)."
   },
-  "settingsFeaturesSwipeArchiveSubtitle": "日記カードを左にスワイプしてアーカイブ。「アーカイブ」ページで左にスワイプすると元に戻ります",
+  "settingsFeaturesSwipeArchiveSubtitle": "左スワイプでアーカイブ／解除",
   "@settingsFeaturesSwipeArchiveSubtitle": {
     "description": "Features page: subtitle of the swipe-to-archive switch; the same swipe restores a diary on the Archive page."
   },
@@ -11439,10 +11311,6 @@
   "@homeBarStyleShapeGroup": {
     "description": "Navigation bar style settings: shape group title (roundness, item width, highlight inset)."
   },
-  "homeBarStyleShapeFooter": "バーの高さはアイコンとラベルの大きさに合わせて決まり、選択中の背景の角はバーと同心になります。",
-  "@homeBarStyleShapeFooter": {
-    "description": "Navigation bar style settings: shape group footer."
-  },
   "homeBarStyleRoundness": "角の丸み",
   "@homeBarStyleRoundness": {
     "description": "Navigation bar style settings: roundness slider (100% is a full capsule)."
@@ -11479,10 +11347,6 @@
   "@homeBarStyleTopBarHairline": {
     "description": "Navigation bar style settings: switch for the thin divider under the glass top bars; shown only while glass top bars are on."
   },
-  "homeBarStyleTopBarHairlineSubtitle": "ガラスのトップバーの下端に細い線を表示",
-  "@homeBarStyleTopBarHairlineSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the top bar divider switch."
-  },
   "homeBarStyleOpacity": "不透明度",
   "@homeBarStyleOpacity": {
     "description": "Navigation bar style settings: glass tint opacity slider."
@@ -11511,7 +11375,7 @@
   "@homeBarStyleFabInline": {
     "description": "Navigation bar style settings: new button placed beside the floating bar."
   },
-  "homeBarStyleFabFooter": "「日記」ページでのみ表示されます。バーの横に置くと、アイコンだけが表示されます。",
+  "homeBarStyleFabFooter": "「日記」ページのみ表示。",
   "@homeBarStyleFabFooter": {
     "description": "Navigation bar style settings: new button group footer."
   },
@@ -11547,7 +11411,7 @@
   "@homeBarStyleSettingsInMenu": {
     "description": "Navigation bar style settings: Settings is the last item of the More menu on the Diaries page."
   },
-  "homeBarStyleSettingsEntryFooter": "「その他」メニューに置くとバーの項目が一つ減り、日記ページ右上の「その他」から設定を開きます。",
+  "homeBarStyleSettingsEntryFooter": "「その他」にすると日記右上のメニューから設定を開きます。",
   "@homeBarStyleSettingsEntryFooter": {
     "description": "Navigation bar style settings: footer explaining the More menu option for the Settings entry."
   },
@@ -11555,17 +11419,9 @@
   "@homeBarStyleHideOnScroll": {
     "description": "Navigation bar style settings: switch for hiding the bottom bar when scrolling down."
   },
-  "homeBarStyleHideOnScrollSubtitle": "下にスクロールするとバーが隠れて表示領域が広がり、上にスクロールするか先頭に戻ると再び表示されます",
-  "@homeBarStyleHideOnScrollSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the hide-on-scroll switch."
-  },
   "homeBarStyleIndicatorFollows": "インジケーターをスワイプに追従",
   "@homeBarStyleIndicatorFollows": {
     "description": "Navigation bar style settings: switch for the indicator following swipes."
-  },
-  "homeBarStyleIndicatorFollowsSubtitle": "左右にスワイプしてページを切り替えるとき、選択インジケーターが指の動きに合わせて移動します",
-  "@homeBarStyleIndicatorFollowsSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the indicator-follows-swipes switch."
   },
   "codeBlockPanelTitle": "コードブロック",
   "@codeBlockPanelTitle": {
@@ -11625,10 +11481,6 @@
   "@codeBlockStyleTitle": {
     "description": "Settings entry and page title: code block style."
   },
-  "codeBlockStyleSubtitle": "配色テーマ、行番号、フォント、ヘッダー",
-  "@codeBlockStyleSubtitle": {
-    "description": "Subtitle of the code block style settings entry."
-  },
   "codeBlockStyleTabTheme": "配色",
   "@codeBlockStyleTabTheme": {
     "description": "Code block style page tab: theme."
@@ -11665,33 +11517,17 @@
   "@codeBlockLineNumbersTitle": {
     "description": "Code block style switch: line numbers."
   },
-  "codeBlockLineNumbersSubtitle": "コードの各行の左に行番号を表示",
-  "@codeBlockLineNumbersSubtitle": {
-    "description": "Description of the line numbers switch."
-  },
   "codeBlockHeaderTitle": "ヘッダーバー",
   "@codeBlockHeaderTitle": {
     "description": "Code block style switch: header bar."
-  },
-  "codeBlockHeaderSubtitle": "上部に言語名とコピーボタンを表示",
-  "@codeBlockHeaderSubtitle": {
-    "description": "Description of the header bar switch."
   },
   "codeBlockAutoDetectTitle": "言語を自動検出",
   "@codeBlockAutoDetectTitle": {
     "description": "Code block style switch: detect language."
   },
-  "codeBlockAutoDetectSubtitle": "言語が指定されていないコードブロックの言語を推測してハイライトします",
-  "@codeBlockAutoDetectSubtitle": {
-    "description": "Description of the detect language switch."
-  },
   "codeBlockBorderTitle": "枠線",
   "@codeBlockBorderTitle": {
     "description": "Code block style switch: border."
-  },
-  "codeBlockBorderSubtitle": "コードブロックを細い枠線で囲みます",
-  "@codeBlockBorderSubtitle": {
-    "description": "Description of the border switch."
   },
   "codeBlockRadiusTitle": "角の丸み",
   "@codeBlockRadiusTitle": {
@@ -11709,7 +11545,7 @@
   "@codeBlockFontBody": {
     "description": "Code font option: use the body font."
   },
-  "codeBlockFontMissing": "選択したフォントのファイルがこのデバイスにないため、コードは一時的にシステムの等幅フォントで表示されています。「本文のフォントとレイアウト」で再度インポートするか、別のフォントを選んでください。",
+  "codeBlockFontMissing": "フォントファイルが見つからないため、システムの等幅フォントで表示しています。",
   "@codeBlockFontMissing": {
     "description": "Code block style: note under the font group when the selected imported font file is no longer on this device."
   },
@@ -12192,11 +12028,11 @@
       }
     }
   },
-  "appSurfaceAreaOffNote": "このエリアには背景を表示せず、テーマの背景色をそのまま使います。",
+  "appSurfaceAreaOffNote": "背景なし（テーマ色を維持）。",
   "@appSurfaceAreaOffNote": {
     "description": "背景与材质设置：区域选择不显示时的说明。"
   },
-  "appSurfaceAreaCustomNote": "このエリアには下で個別に設定した背景を使います。画像とパラメーターは、それぞれ全体または他のページに合わせることができます。",
+  "appSurfaceAreaCustomNote": "下の個別設定を使用。画像とパラメーターは別ページに追従可能。",
   "@appSurfaceAreaCustomNote": {
     "description": "背景与材质设置：区域选择单独设置时的说明。"
   },
@@ -12208,7 +12044,7 @@
   "@appSurfaceGlobalBackground": {
     "description": "背景与材质设置：全局背景编辑分组的标题。"
   },
-  "appSurfaceGlobalFooter": "各エリアは全体の背景に合わせて表示されます。上でエリアを選ぶと個別に設定できます。",
+  "appSurfaceGlobalFooter": "各エリアは全体に追従します。上で個別に設定できます。",
   "@appSurfaceGlobalFooter": {
     "description": "背景与材质设置：全局背景分组的附注。"
   },
@@ -12264,7 +12100,7 @@
   "@appSurfaceFocus": {
     "description": "背景与材质设置：背景图焦点取景器的标题。"
   },
-  "appSurfaceFocusHint": "画像をタップまたはドラッグして、切り抜かれるときに残す位置を選びます。",
+  "appSurfaceFocusHint": "タップまたはドラッグで切り抜き位置を選択",
   "@appSurfaceFocusHint": {
     "description": "背景与材质设置：焦点取景器的说明。"
   },
@@ -12296,7 +12132,7 @@
   "@appSurfaceFollowSource": {
     "description": "背景与材质设置：区域单独设置的图片背景里，图片与参数跟随哪个页面的设置行标题与面板标题。"
   },
-  "appSurfaceFollowSourceHint": "下の「画像」または「パラメーター」を参照元に合わせると、選んだページで現在表示されている設定が使われ、そちらを変更するとこちらにも反映されます。",
+  "appSurfaceFollowSourceHint": "追従をオンにすると選んだページの現在設定を同期します。",
   "@appSurfaceFollowSourceHint": {
     "description": "背景与材质设置：跟随来源面板顶部的说明。"
   },
@@ -12339,7 +12175,7 @@
       }
     }
   },
-  "appSurfaceFollowParamsHint": "フォーカス位置、ぼかし、オーバーレイをまとめて合わせます",
+  "appSurfaceFollowParamsHint": "フォーカス・ぼかし・オーバーレイを同期",
   "@appSurfaceFollowParamsHint": {
     "description": "背景与材质设置：参数跟随开关的说明。"
   },
@@ -12372,10 +12208,6 @@
   "appSurfaceGlassGlass": "ガラス",
   "@appSurfaceGlassGlass": {
     "description": "背景与材质设置：组件材质，毛玻璃。"
-  },
-  "appSurfaceGlassStyleFooter": "ガラスではコンポーネント越しに下の背景やコンテンツが透けて見え、クラシックでは従来どおり不透明のままです。",
-  "@appSurfaceGlassStyleFooter": {
-    "description": "背景与材质设置：组件风格分组的附注。"
   },
   "appSurfaceGlassPerComponent": "コンポーネントごとの設定",
   "@appSurfaceGlassPerComponent": {
@@ -12446,10 +12278,6 @@
   "@appSurfaceGlassBorder": {
     "description": "背景与材质设置：玻璃边缘细描边开关。"
   },
-  "appSurfaceGlassBorderSubtitle": "コンポーネントと似た色の背景でも縁がわかるよう線を描きます",
-  "@appSurfaceGlassBorderSubtitle": {
-    "description": "背景与材质设置：玻璃描边开关的说明。"
-  },
   "appSurfaceGlassHighContrast": "ハイコントラストモードでは、ガラスは自動的に不透明になります。",
   "@appSurfaceGlassHighContrast": {
     "description": "背景与材质设置：玻璃质感分组的附注。"
@@ -12477,10 +12305,6 @@
   "diaryToolbarSizeTitle": "ツールバーのサイズ",
   "@diaryToolbarSizeTitle": {
     "description": "Editor settings: title of the option that sets the size of the editor's floating toolbar."
-  },
-  "diaryToolbarSizeSubtitle": "ボタンとアイコンが一緒に拡大・縮小されます。1列に収まらなくなったツールは「その他のツール」にまとめられます。",
-  "@diaryToolbarSizeSubtitle": {
-    "description": "Editor settings: description of the toolbar size option."
   },
   "diaryToolbarSizeSmall": "小",
   "@diaryToolbarSizeSmall": {
@@ -13845,7 +13669,7 @@
   "@exploreLookCompactNumbers": {
     "description": "Customize Explore appearance tab: Abbreviate large numbers."
   },
-  "exploreLookCompactNumbersSubtitle": "1万を超える数を「1.2万」のように表示します",
+  "exploreLookCompactNumbersSubtitle": "例：1.2万",
   "@exploreLookCompactNumbersSubtitle": {
     "description": "Customize Explore appearance tab: Show 12,345 as 12K."
   },
@@ -13853,15 +13677,11 @@
   "@exploreLookAnimations": {
     "description": "Customize Explore appearance tab: Chart animations."
   },
-  "exploreLookAnimationsSubtitle": "表示されるときにグラフが伸び、数字がカウントアップします",
-  "@exploreLookAnimationsSubtitle": {
-    "description": "Customize Explore appearance tab: Charts grow and numbers count up when shown."
-  },
   "exploreLookWide": "ワイド画面",
   "@exploreLookWide": {
     "description": "Customize Explore appearance tab: Wide screens."
   },
-  "exploreLookWideFooter": "スマートフォンなどの狭い画面では、常に1列で表示されます。",
+  "exploreLookWideFooter": "狭い画面では常に1列です。",
   "@exploreLookWideFooter": {
     "description": "Customize Explore appearance tab: Narrow screens such as phones always use one column.."
   },
@@ -13885,15 +13705,11 @@
   "@exploreRangeBar": {
     "description": "Customize Explore range tab switch: Show the range bar."
   },
-  "exploreRangeBarSubtitle": "探索の上部で、今週・今月・今年・全期間を切り替えます",
-  "@exploreRangeBarSubtitle": {
-    "description": "Customize Explore range tab switch subtitle: Switch between this week, month, year and all time at the top of Explore."
-  },
   "exploreRangeCurrent": "集計期間",
   "@exploreRangeCurrent": {
     "description": "Customize Explore range tab: current range: Range."
   },
-  "exploreRangeFooter": "集計期間は、ダッシュボード、タグ、執筆の習慣、気分の内訳、場所、天気に適用されます。その他のカードには、それぞれ独自の期間があります。",
+  "exploreRangeFooter": "ダッシュボード・タグ・習慣・気分・場所・天気カードに適用されます。",
   "@exploreRangeFooter": {
     "description": "Customize Explore range tab footer: The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans.."
   },
@@ -13921,7 +13737,7 @@
   "@settingsFeaturesComments": {
     "description": "Feature management: title of the comments switch."
   },
-  "settingsFeaturesCommentsSubtitle": "日記を読み返すときに末尾へコメントを残せます。本文は書いたときのまま保たれます",
+  "settingsFeaturesCommentsSubtitle": "日記の末尾にコメントを追記",
   "@settingsFeaturesCommentsSubtitle": {
     "description": "Feature management: subtitle of the comments switch."
   },
@@ -14370,7 +14186,7 @@
   "@lanSyncTitle": {
     "description": "Title of the LAN sync page and its settings entry."
   },
-  "lanSyncEntrySubtitleUnpaired": "同じ Wi-Fi に接続したデバイス間で日記を同期します",
+  "lanSyncEntrySubtitleUnpaired": "同じ Wi-Fi のデバイス間で同期",
   "@lanSyncEntrySubtitleUnpaired": {
     "description": "Settings entry subtitle when no device is paired yet."
   },
@@ -14525,7 +14341,7 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "Jotsy を開いている間、ペアリング済みデバイスと自動で同期します",
+  "lanSyncAutoSyncSubtitle": "アプリ起動中に自動で同期",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
   },
@@ -14533,7 +14349,7 @@
   "@lanSyncSyncSettings": {
     "description": "Switch: also sync app settings."
   },
-  "lanSyncSyncSettingsSubtitle": "両方のデバイスでオンにすると、外観やエディターなどの設定も同期されます。タグの並び順、気分の絵文字と色、コメントや日記帳などの機能の有効化は常に同期されます",
+  "lanSyncSyncSettingsSubtitle": "双方オンで外観やエディター設定も同期（タグ順と気分は常に同期）",
   "@lanSyncSyncSettingsSubtitle": {
     "description": "Subtitle of the sync settings switch."
   },
@@ -15501,11 +15317,7 @@
   "@lanSyncOfflineUseLastAddress": {
     "description": "Caption under the sync button on the device page when the peer is offline but its last address is known."
   },
-  "lanSyncPeerAutoSyncSubtitle": "アプリを開いている間、このデバイスと自動で同期します",
-  "@lanSyncPeerAutoSyncSubtitle": {
-    "description": "Subtitle of the per-device auto sync switch."
-  },
-  "lanSyncPeerAutoSyncGlobalOff": "「同期オプション」の自動同期がオフのため、現在は無効です",
+  "lanSyncPeerAutoSyncGlobalOff": "全体の自動同期がオフのため無効",
   "@lanSyncPeerAutoSyncGlobalOff": {
     "description": "Subtitle of the per-device auto sync switch while global auto sync is off."
   },
@@ -15617,7 +15429,7 @@
   "@settingsFeaturesAi": {
     "description": "Feature toggle title for the AI assistant."
   },
-  "settingsFeaturesAiSubtitle": "自分の AI API を使って、執筆、感想、振り返り、チャットができます",
+  "settingsFeaturesAiSubtitle": "自分の AI API で執筆・振り返り・チャット",
   "@settingsFeaturesAiSubtitle": {
     "description": "Feature toggle subtitle for the AI assistant."
   },
@@ -15929,11 +15741,7 @@
   "@aiSettingsTitle": {
     "description": "Title of the AI settings page and its settings entry."
   },
-  "aiSettingsEntrySubtitle": "プロバイダー、モデル、ペルソナ、プライバシー",
-  "@aiSettingsEntrySubtitle": {
-    "description": "Subtitle of the AI entry on the settings home."
-  },
-  "aiSettingsFooter": "開発者を経由することは一切ありません。リクエストはこのデバイスから、設定したプロバイダーへ直接送られます。API キーはこのデバイスにのみ保存され、バックアップや同期に含まれることはありません。",
+  "aiSettingsFooter": "リクエストは設定したプロバイダーへ直接送信されます。APIキーはこの端末のみに保存されます。",
   "@aiSettingsFooter": {
     "description": "Footer explaining AI privacy on the AI settings page."
   },
@@ -15995,15 +15803,11 @@
   "@aiRoutingTitle": {
     "description": "Title of the per-task model assignment page."
   },
-  "aiRoutingSubtitle": "機能ごとに異なるモデルを使用します",
-  "@aiRoutingSubtitle": {
-    "description": "Subtitle of the model assignment entry."
-  },
   "aiGroupFeatures": "機能",
   "@aiGroupFeatures": {
     "description": "AI settings group title."
   },
-  "aiGroupFeaturesFooter": "オフにしても入口が非表示になるだけで、既存の AI の記録は残ります。",
+  "aiGroupFeaturesFooter": "オフにすると入口のみ非表示になり、記録は残ります。",
   "@aiGroupFeaturesFooter": {
     "description": "Footer of the AI features group."
   },
@@ -16011,7 +15815,7 @@
   "@aiModuleWriting": {
     "description": "AI module name."
   },
-  "aiModuleWritingSubtitle": "エディターでの続き書き、推敲、トーン変更、翻訳、カスタムコマンド",
+  "aiModuleWritingSubtitle": "続き書き・推敲・翻訳・カスタムコマンド",
   "@aiModuleWritingSubtitle": {
     "description": "AI module description."
   },
@@ -16019,7 +15823,7 @@
   "@aiModuleSuggest": {
     "description": "AI module name."
   },
-  "aiModuleSuggestSubtitle": "タイトルの生成と、タグや気分の提案",
+  "aiModuleSuggestSubtitle": "タイトル・タグ・気分を提案",
   "@aiModuleSuggestSubtitle": {
     "description": "AI module description."
   },
@@ -16027,7 +15831,7 @@
   "@aiModuleReply": {
     "description": "AI module name."
   },
-  "aiModuleReplySubtitle": "プレビューで AI に日記を読んでもらい、感想を返してもらいます",
+  "aiModuleReplySubtitle": "日記を読んで感想を返す",
   "@aiModuleReplySubtitle": {
     "description": "AI module description."
   },
@@ -16035,7 +15839,7 @@
   "@aiModulePrompts": {
     "description": "AI module name."
   },
-  "aiModulePromptsSubtitle": "何を書けばいいかわからないときに、いくつか質問を出します",
+  "aiModulePromptsSubtitle": "書くきっかけになる質問を提案",
   "@aiModulePromptsSubtitle": {
     "description": "AI module description."
   },
@@ -16043,7 +15847,7 @@
   "@aiModuleRecap": {
     "description": "AI module name."
   },
-  "aiModuleRecapSubtitle": "週・月・年、または日記帳ごとにまとめを作成",
+  "aiModuleRecapSubtitle": "週・月・年・日記帳ごとに要約",
   "@aiModuleRecapSubtitle": {
     "description": "AI module description."
   },
@@ -16051,7 +15855,7 @@
   "@aiModuleChat": {
     "description": "AI module name."
   },
-  "aiModuleChatSubtitle": "日記について質問したり、AI に検索・集計・日記の作成・整理・設定の変更などを任せたりできます",
+  "aiModuleChatSubtitle": "日記への質問・集計・整理",
   "@aiModuleChatSubtitle": {
     "description": "AI module description."
   },
@@ -16059,7 +15863,7 @@
   "@aiModuleVision": {
     "description": "AI module name."
   },
-  "aiModuleVisionSubtitle": "日記の写真やチャットで送った画像を本文と一緒に送信します。モデルが画像に対応していない場合はテキストのみ送信します",
+  "aiModuleVisionSubtitle": "画像対応モデルへ写真を送信",
   "@aiModuleVisionSubtitle": {
     "description": "AI module description."
   },
@@ -16071,17 +15875,13 @@
   "@aiOptionAutoSuggest": {
     "description": "AI option under smart fill."
   },
-  "aiOptionAutoSuggestSubtitle": "日記を1回送信してタイトル、タグ、気分を提案します。タップするまで入力はされません",
+  "aiOptionAutoSuggestSubtitle": "本文を送信して提案を取得（タップで反映）",
   "@aiOptionAutoSuggestSubtitle": {
     "description": "Explanation of the auto-suggest option."
   },
   "aiOptionAutoReply": "投稿後に感想を返す",
   "@aiOptionAutoReply": {
     "description": "AI option under reflections."
-  },
-  "aiOptionAutoReplySubtitle": "新しい日記を投稿するたびに1回送信し、感想を生成します",
-  "@aiOptionAutoReplySubtitle": {
-    "description": "Explanation of the auto-reply option."
   },
   "aiOptionPromptsStrip": "新規日記でヒントを表示",
   "@aiOptionPromptsStrip": {
@@ -16095,7 +15895,7 @@
   "@aiOptionPromptsRecent": {
     "description": "AI option under writing prompts."
   },
-  "aiOptionPromptsRecentSubtitle": "最近の日記の抜粋を送信し、よりあなたに合った質問を作ります",
+  "aiOptionPromptsRecentSubtitle": "最近の日記をもとに質問を作成",
   "@aiOptionPromptsRecentSubtitle": {
     "description": "Explanation of using recent entries for prompts."
   },
@@ -16150,10 +15950,6 @@
   "aiOptionRetrieval": "日記の探し方",
   "@aiOptionRetrieval": {
     "description": "Choice of chat retrieval mode."
-  },
-  "aiOptionRetrievalSubtitle": "スマートは質問を理解してから探し、キーワードは語句が一致するものだけを探し、最近は直近の数日分だけを読みます",
-  "@aiOptionRetrievalSubtitle": {
-    "description": "Explanation of retrieval modes."
   },
   "aiRetrievalSmart": "スマート",
   "@aiRetrievalSmart": {
@@ -16242,17 +16038,9 @@
   "@aiPersonasTitle": {
     "description": "Title of the personas page."
   },
-  "aiPersonasSubtitle": "感想・チャット・振り返りを誰の口調で書くか",
-  "@aiPersonasSubtitle": {
-    "description": "Subtitle of the personas entry."
-  },
   "aiActionsTitle": "執筆コマンド",
   "@aiActionsTitle": {
     "description": "Title of the writing commands page."
-  },
-  "aiActionsSubtitle": "並べ替え、非表示、プロンプトの書き換え、独自コマンドの追加",
-  "@aiActionsSubtitle": {
-    "description": "Subtitle of the writing commands entry."
   },
   "aiProfileTitle": "自分について・文体",
   "@aiProfileTitle": {
@@ -16302,10 +16090,6 @@
   "@aiCreativity": {
     "description": "Choice of AI creativity."
   },
-  "aiCreativitySubtitle": "温度パラメーターに対応したプロバイダーでのみ有効です",
-  "@aiCreativitySubtitle": {
-    "description": "Explanation of the creativity option."
-  },
   "aiCreativityPrecise": "厳密",
   "@aiCreativityPrecise": {
     "description": "Creativity option."
@@ -16326,19 +16110,11 @@
   "@aiPrivacyTitle": {
     "description": "Title of the AI privacy page."
   },
-  "aiPrivacySubtitle": "送信する情報と除外する日記",
-  "@aiPrivacySubtitle": {
-    "description": "Subtitle of the AI privacy entry."
-  },
   "aiUsageTitle": "使用量",
   "@aiUsageTitle": {
     "description": "Title of the AI usage page."
   },
-  "aiUsageSubtitle": "このデバイスから送ったリクエスト数とトークン数",
-  "@aiUsageSubtitle": {
-    "description": "Subtitle of the AI usage entry."
-  },
-  "aiProvidersFooter": "デフォルトモデルが未設定の場合は、最初に使用可能なプロバイダーを使います。「モデルの割り当て」で変更できます。",
+  "aiProvidersFooter": "デフォルトモデル未指定時は最初の有効なプロバイダーを使用します。",
   "@aiProvidersFooter": {
     "description": "Footer of the AI providers list."
   },
@@ -16511,15 +16287,11 @@
   "@aiModelReasoningToggle": {
     "description": "Model reasoning toggle."
   },
-  "aiModelReasoningSubtitle": "モデルに思考過程を返してもらいます。非対応のモデルでは自動的に外して再試行します",
-  "@aiModelReasoningSubtitle": {
-    "description": "Explanation of the reasoning toggle."
-  },
   "aiModelToolsToggle": "ツール呼び出しに対応",
   "@aiModelToolsToggle": {
     "description": "Toggle for whether the model supports tool calling (lets the assistant operate the app)."
   },
-  "aiModelToolsSubtitle": "AI アシスタントがアプリを直接操作できます。非対応のモデルでは通常の質問応答に切り替わります",
+  "aiModelToolsSubtitle": "ツール呼び出しによるアプリ操作を許可",
   "@aiModelToolsSubtitle": {
     "description": "Explanation of the tool calling toggle."
   },
@@ -17271,7 +17043,7 @@
   "@aiOptionAgentChanges": {
     "description": "AI settings: toggle that lets the assistant change data."
   },
-  "aiOptionAgentChangesSubtitle": "日記の作成・編集、タグや日記帳の整理、ToDo の追加、設定の変更など。変更はすべて元に戻せ、削除の前には確認します",
+  "aiOptionAgentChangesSubtitle": "日記・タグ・ToDoの追加や編集を許可（元に戻せます／削除は確認）",
   "@aiOptionAgentChangesSubtitle": {
     "description": "Explanation of the allow-changes toggle."
   },
@@ -17279,7 +17051,7 @@
   "@aiOptionAgentConfirm": {
     "description": "AI settings: confirm before every change."
   },
-  "aiOptionAgentConfirmSubtitle": "オフのときはすぐに実行し、あとから元に戻せます。削除は常に確認します",
+  "aiOptionAgentConfirmSubtitle": "オフ時は即実行（削除は常に確認）",
   "@aiOptionAgentConfirmSubtitle": {
     "description": "Explanation of the confirm-changes toggle."
   },
@@ -17334,7 +17106,7 @@
   "@aiOptionAgent": {
     "description": "AI settings: toggle for tool use in chat."
   },
-  "aiOptionAgentSubtitle": "日記の検索・集計、カレンダーや ToDo の確認、ページを開くなどを必要に応じて行います。オフまたは非対応のモデルでは検索した日記をもとに答えるだけです",
+  "aiOptionAgentSubtitle": "日記の検索・集計やアプリ操作を許可（オフ時は検索応答のみ）",
   "@aiOptionAgentSubtitle": {
     "description": "Explanation of the tool-use toggle."
   },
@@ -17342,7 +17114,7 @@
   "@aiOptionAgentSteps": {
     "description": "AI settings: how many rounds of tool calls one reply may use."
   },
-  "aiOptionAgentStepsSubtitle": "1 ステップで複数のツールを呼べます。上限があるときは最後のステップは回答のみ、無制限のときはいつでも停止できます",
+  "aiOptionAgentStepsSubtitle": "1回の回答あたりのツール実行上限",
   "@aiOptionAgentStepsSubtitle": {
     "description": "Explanation of the max steps option."
   },
@@ -17483,7 +17255,7 @@
   "@aiProviderStream": {
     "description": "Provider streaming toggle."
   },
-  "aiProviderStreamSubtitle": "生成しながら回答を表示します。中継サービスが対応していない場合はオフにしてください",
+  "aiProviderStreamSubtitle": "生成しながら表示（非対応ならオフ）",
   "@aiProviderStreamSubtitle": {
     "description": "Explanation of the streaming toggle."
   },
@@ -17491,7 +17263,7 @@
   "@aiProviderIncludeUsage": {
     "description": "Provider include-usage toggle."
   },
-  "aiProviderIncludeUsageSubtitle": "ストリーミング中にトークン使用量を返してもらいます。リクエストが失敗する場合はオフにしてください",
+  "aiProviderIncludeUsageSubtitle": "ストリーミング時にトークン数を取得（エラー時はオフ）",
   "@aiProviderIncludeUsageSubtitle": {
     "description": "Explanation of the include-usage toggle."
   },
@@ -17499,7 +17271,7 @@
   "@aiProviderSendTemperature": {
     "description": "Provider send-temperature toggle."
   },
-  "aiProviderSendTemperatureSubtitle": "新しい Claude モデルは受け付けないため、Anthropic ではオフになっています",
+  "aiProviderSendTemperatureSubtitle": "非対応モデルがあるため Anthropic は初期オフ",
   "@aiProviderSendTemperatureSubtitle": {
     "description": "Explanation of the send-temperature toggle."
   },
@@ -17754,7 +17526,7 @@
       }
     }
   },
-  "aiActionsFooter": "ドラッグで並べ替えられます。ここでの順番がエディターでのコマンドの並び順になります。",
+  "aiActionsFooter": "ドラッグでエディター内の並び順を変更できます。",
   "@aiActionsFooter": {
     "description": "Footer of the writing commands list."
   },
@@ -17863,7 +17635,7 @@
   "@aiProfileStyleHint": {
     "description": "Hint of the writing style field."
   },
-  "aiProfileFooter": "これらはリクエストのたびに一緒に送信されます。空欄にすると送信されません。",
+  "aiProfileFooter": "リクエストごとに送信されます（空欄で無効）。",
   "@aiProfileFooter": {
     "description": "Footer of the profile page."
   },
@@ -17871,7 +17643,7 @@
   "@aiPrivacySendGroup": {
     "description": "Group of metadata toggles."
   },
-  "aiPrivacySendFooter": "タイトルと本文は常に送信されます。プライベート日記帳、ゴミ箱、開封前のタイムカプセルが送信されることはありません。",
+  "aiPrivacySendFooter": "プライベート日記帳・ゴミ箱・未開封カプセルは送信されません。",
   "@aiPrivacySendFooter": {
     "description": "Footer of the metadata toggles."
   },
@@ -17940,7 +17712,7 @@
   "@aiPrivacyBudget": {
     "description": "Choice of the context word budget."
   },
-  "aiPrivacyBudgetSubtitle": "日記は1件ずつ全文が送信されます。1回のリクエストの合計がこの文字数を超えるときだけ切り詰めます。",
+  "aiPrivacyBudgetSubtitle": "1回のリクエストの合計文字数上限",
   "@aiPrivacyBudgetSubtitle": {
     "description": "Explains “Send at most”: no per-entry limit, only the total of one request is capped."
   },
@@ -17958,10 +17730,6 @@
   "@aiPrivacyConfirmGroup": {
     "description": "Group of confirmation options."
   },
-  "aiPrivacyConfirmSubtitle": "初回：プロバイダーごとに1回だけ確認します。複数件のとき：チャットと振り返りでは送信する件数と文字数を毎回表示します。毎回：すべてのリクエストで確認します。",
-  "@aiPrivacyConfirmSubtitle": {
-    "description": "Explanation of confirmation modes."
-  },
   "aiConfirmFirstTime": "初回",
   "@aiConfirmFirstTime": {
     "description": "Confirmation mode."
@@ -17978,7 +17746,7 @@
   "@aiPrivacyAllowPrivate": {
     "description": "Option allowing single-entry AI on private entries."
   },
-  "aiPrivacyAllowPrivateSubtitle": "プライベート日記帳でも執筆アシスタントと AI の感想が使えるようになります。チャットと振り返りでは引き続き読み込まれません。",
+  "aiPrivacyAllowPrivateSubtitle": "執筆と感想のみ対象（チャット・振り返りは対象外）",
   "@aiPrivacyAllowPrivateSubtitle": {
     "description": "Explanation of the private entries option."
   },
@@ -18072,7 +17840,7 @@
   "@aiPrivacyRecordsGroup": {
     "description": "Group title for stored AI records."
   },
-  "aiPrivacyRecordsFooter": "チャット、AI の感想、振り返りはこのデバイスと完全バックアップに保存されます。LAN 同期の対象にはなりません。",
+  "aiPrivacyRecordsFooter": "端末内に保存（完全バックアップ対象、LAN同期対象外）。",
   "@aiPrivacyRecordsFooter": {
     "description": "Footer explaining where AI records are kept."
   },
@@ -19088,10 +18856,6 @@
   "@aiSettingsOpenHub": {
     "description": "Tile on the AI settings page opening the hub."
   },
-  "aiSettingsOpenHubSubtitle": "日記への質問と振り返りの作成",
-  "@aiSettingsOpenHubSubtitle": {
-    "description": "Subtitle of the open hub tile."
-  },
   "aiProtocolOpenAiResponses": "OpenAI Responses",
   "@aiProtocolOpenAiResponses": {
     "description": "Name of the OpenAI Responses API protocol."
@@ -19202,7 +18966,7 @@
   "@cloudIncrementalSectionTitle": {
     "description": "Title of the incremental backup group on a backup location."
   },
-  "cloudIncrementalSectionHint": "「バックアップ」では新しい写真と変更されたデータだけをアップロードし、すでにクラウドストレージにあるものは再アップロードしません。このデバイスで復元するときも足りない分だけをダウンロードするので、クラウドストレージの転送量を節約できます。",
+  "cloudIncrementalSectionHint": "変更データと新規メディアのみ送信し、復元時も不足分だけ取得します。",
   "@cloudIncrementalSectionHint": {
     "description": "Explanation of the incremental backup group."
   },
@@ -19210,7 +18974,7 @@
   "@cloudIncrementalKeepTitle": {
     "description": "How many incremental backups to keep."
   },
-  "cloudIncrementalKeepSubtitle": "古い増分バックアップは自動的に削除され、それだけが使っていた写真とメディアも一緒に整理されます",
+  "cloudIncrementalKeepSubtitle": "古い増分と不要になったメディアを自動整理",
   "@cloudIncrementalKeepSubtitle": {
     "description": "Explanation of the keep setting."
   },
@@ -19231,11 +18995,11 @@
   "@cloudAutoBackupTitle": {
     "description": "Automatic backup switch."
   },
-  "cloudAutoBackupSubtitle": "予定の時期になると、アプリを開いたときや閉じたときにバックグラウンドで自動的にバックアップします。新しい内容が 50 MB を超える場合は、手動でのバックアップを待ちます",
+  "cloudAutoBackupSubtitle": "予定時にバックグラウンド保存（新規 50 MB 超は手動）",
   "@cloudAutoBackupSubtitle": {
     "description": "Automatic backup switch subtitle."
   },
-  "cloudAutoBackupNeedsChain": "オンにする前に、一度手動でバックアップしてください",
+  "cloudAutoBackupNeedsChain": "先に手動で1回バックアップしてください",
   "@cloudAutoBackupNeedsChain": {
     "description": "Automatic backup subtitle before the first incremental backup."
   },
@@ -19472,19 +19236,19 @@
   "@settingsAppLockAndPasscode": {"description": "Settings row (Data & security group) and page title for app lock and the verification method."},
   "appLockMethodTitle": "認証方法",
   "@appLockMethodTitle": {"description": "Group title for choosing the verification method."},
-  "appLockMethodFooter": "アプリロック、ロックした日記帳、LAN ペアリングの確認はすべてこの方法で認証します。",
+  "appLockMethodFooter": "アプリロック、ロック日記帳、LAN ペアリング確認に使用します。",
   "@appLockMethodFooter": {"description": "Footer under the verification method group."},
   "appLockNeedsPasscode": "この端末にはシステム認証がありません。先に下でアプリのパスコードを設定してください",
   "@appLockNeedsPasscode": {"description": "Subtitle of the disabled app lock switch on devices without system verification and no app passcode."},
   "appLockMethodSystem": "システム認証",
   "@appLockMethodSystem": {"description": "Verification method option: system verification."},
-  "appLockMethodSystemDescription": "指紋、顔、または端末の画面ロック",
+  "appLockMethodSystemDescription": "指紋・顔・端末の画面ロック",
   "@appLockMethodSystemDescription": {"description": "Description of the system verification option."},
   "appLockMethodSystemUnavailable": "この端末では使えません",
   "@appLockMethodSystemUnavailable": {"description": "Description of the disabled system verification option on devices without it."},
   "appLockMethodPasscode": "アプリのパスコード",
   "@appLockMethodPasscode": {"description": "Verification method option: the app passcode."},
-  "appLockMethodPasscodeDescription": "画面ロックとは別の数字またはパターン",
+  "appLockMethodPasscodeDescription": "専用の数字またはパターン",
   "@appLockMethodPasscodeDescription": {"description": "Description of the app passcode option."},
   "passcodeCurrentForm": "現在：{form}",
   "@passcodeCurrentForm": {
@@ -19495,13 +19259,13 @@
   },
   "passcodeBiometric": "指紋・顔でクイック解除",
   "@passcodeBiometric": {"description": "Switch title: allow fingerprint or face instead of the app passcode."},
-  "passcodeBiometricSubtitle": "解除時にパスコードの代わりに指紋や顔を使えます。アプリロックのオフやパスコードの変更にはパスコードが必要です",
+  "passcodeBiometricSubtitle": "設定変更や解除にはパスコードが必要",
   "@passcodeBiometricSubtitle": {"description": "Switch subtitle for biometric quick unlock."},
   "appLockStatusPasscode": "オン・アプリのパスコード",
   "@appLockStatusPasscode": {"description": "Settings row subtitle: app lock on with the app passcode."},
   "appLockStatusSystem": "オン・システム認証",
   "@appLockStatusSystem": {"description": "Settings row subtitle: app lock on with system verification."},
-  "appLockStatusOffPasscode": "オフ・ロックした日記帳はアプリのパスコードを使用",
+  "appLockStatusOffPasscode": "オフ・ロック日記帳はパスコード使用",
   "@appLockStatusOffPasscode": {"description": "Settings row subtitle: app lock off, but an app passcode is set for locked notebooks."},
   "appLockStatusOff": "オフ",
   "@appLockStatusOff": {"description": "Settings row subtitle: app lock off."},
@@ -19515,8 +19279,6 @@
   "@settingsGroupDataSecurity": {"description": "Settings home group title: data management, LAN sync and app lock."},
   "settingsAppearance": "外観",
   "@settingsAppearance": {"description": "Settings home row and page title for appearance settings."},
-  "settingsAppearanceSubtitle": "テーマ、背景、各画面のスタイル",
-  "@settingsAppearanceSubtitle": {"description": "Settings home row subtitle summarizing the appearance page."},
   "settingsEditor": "エディター",
   "@settingsEditor": {"description": "Settings home row title that opens the editor settings page."},
   "settingsThemeGroup": "テーマ",
@@ -19563,8 +19325,6 @@
   "@appLockAfterLeavingNever": {"description": "Lock delay option: never lock while the app keeps running; only when it is opened again (the default)."},
   "appLockOnScreenOff": "画面ロック時にロック",
   "@appLockOnScreenOff": {"description": "Nested switch under the app lock switch (Android): lock when the phone locks or the screen turns off."},
-  "appLockOnScreenOffSubtitle": "端末のロックや画面オフの後、アプリに戻るときに認証が必要です",
-  "@appLockOnScreenOffSubtitle": {"description": "Subtitle of the lock-when-the-screen-locks switch."},
   "appLockWhenIdle": "操作がないときにロック",
   "@appLockWhenIdle": {"description": "Nested row under the app lock switch (desktop) and title of its sheet: lock when there is no input for a while."},
   "appLockWhenIdleHint": "ウィンドウが開いたまま、マウス・タッチパッド・キーボードが一定時間操作されないとロックします。",
@@ -19573,13 +19333,13 @@
   "@appLockWhenIdleOff": {"description": "Lock-when-idle option: do not lock on idle."},
   "appLockAutoPrompt": "認証を自動で表示",
   "@appLockAutoPrompt": {"description": "Nested switch under the app lock switch: show biometric or system verification as soon as the lock screen appears."},
-  "appLockAutoPromptSubtitle": "ロック画面が表示されたらすぐに指紋・顔・システム認証を表示します。オフのときはタップして認証します。",
+  "appLockAutoPromptSubtitle": "ロック画面で自動的に認証を表示",
   "@appLockAutoPromptSubtitle": {"description": "Subtitle of the ask-right-away switch."},
   "appLockPrivacyTitle": "プライバシー",
   "@appLockPrivacyTitle": {"description": "Title of the privacy group on the app lock settings page (Android)."},
   "appLockSecureScreen": "スクリーンショットを禁止",
   "@appLockSecureScreen": {"description": "Switch in the privacy group (Android): block screenshots and screen recording."},
-  "appLockSecureScreenSubtitle": "スクリーンショットと画面録画を禁止し、最近使ったアプリにも内容を表示しません",
+  "appLockSecureScreenSubtitle": "スクショ・録画を禁止し履歴プレビューを非表示",
   "@appLockSecureScreenSubtitle": {"description": "Subtitle of the block-screenshots switch."},
   "appLockLoosenReason": "アプリロックを緩めるには認証が必要です",
   "@appLockLoosenReason": {"description": "Verification reason before relaxing app lock (locking later, turning off screen-lock or idle locking, allowing screenshots)."},
@@ -19901,13 +19661,13 @@
   "@diaryTagFilterMultiSelectTipDesktop": {"description": "One-time hint on desktop after a click replaced the selected home tag filter. {key} is the modifier key name (Ctrl, or ⌘ on macOS).", "placeholders": {"key": {"type": "String", "example": "Ctrl"}}},
   "settingsPublishOnLeave": "戻るときに新しい日記を投稿",
   "@settingsPublishOnLeave": {"description": "Editor settings switch: going back from a new diary publishes it directly instead of keeping it in Drafts."},
-  "settingsPublishOnLeaveSubtitle": "新しい日記で戻ると、下書きにせず日記として保存します",
+  "settingsPublishOnLeaveSubtitle": "戻ると下書きにせずそのまま保存",
   "@settingsPublishOnLeaveSubtitle": {"description": "Subtitle of the \"Publish new diaries when going back\" switch."},
   "publishOnLeaveFailedKeptDraft": "日記を投稿できませんでした。下書きに残しています。",
   "@publishOnLeaveFailedKeptDraft": {"description": "Hint when going back from a new diary failed to publish it; the diary was kept in Drafts instead."},
   "settingsManualSave": "変更を手動で保存",
   "@settingsManualSave": {"description": "Editor settings switch: edits to existing diaries are saved only when the user taps Save instead of automatically."},
-  "settingsManualSaveSubtitle": "既存の日記の変更は自動保存せず、保存をタップしたときだけ保存します。未保存のまま戻ると確認します",
+  "settingsManualSaveSubtitle": "既存の日記の編集は手動で保存",
   "@settingsManualSaveSubtitle": {"description": "Subtitle of the \"Save edits manually\" switch."},
   "diaryEditSaved": "保存しました",
   "@diaryEditSaved": {"description": "Reading-style editor in manual-save mode: tooltip of the save button while it briefly shows a check mark after saving."},
@@ -19967,7 +19727,7 @@
   "@navTodos": {"description": "Home bottom bar / rail: the To-dos tab."},
   "appSurfaceAreaTodos": "ToDo",
   "@appSurfaceAreaTodos": {"description": "Background & material settings: area chip for the To-dos tab."},
-  "settingsFeaturesTodosSubtitle": "日記とは別のToDo、リスト、リマインダー",
+  "settingsFeaturesTodosSubtitle": "独立したToDo・リスト・リマインダー",
   "@settingsFeaturesTodosSubtitle": {"description": "Feature management: subtitle of the To-dos switch."},
   "todoViewToday": "今日",
   "@todoViewToday": {"description": "To-do view: Today (open to-dos due today or earlier)."},
@@ -20421,12 +20181,8 @@
   "@todoRepeatEndsAfterPick": {"description": "Custom repeat: choose to end after a count."},
   "todoSettingsTitle": "ToDo",
   "@todoSettingsTitle": {"description": "Settings entry and title of the to-do settings page."},
-  "todoSettingsSubtitle": "リスト、表示、リマインダー",
-  "@todoSettingsSubtitle": {"description": "Subtitle of the To-dos entry on the settings home."},
   "todoSettingsDisplayGroup": "表示",
   "@todoSettingsDisplayGroup": {"description": "To-do settings: display group."},
-  "todoSettingsShowCompletedSubtitle": "リストと受信箱の下部に完了したToDoを表示",
-  "@todoSettingsShowCompletedSubtitle": {"description": "To-do settings: subtitle of the show-completed switch."},
   "todoSettingsDefaultList": "新しいToDoの追加先",
   "@todoSettingsDefaultList": {"description": "To-do settings: the list new to-dos go to when created from a smart view."},
   "todoSettingsDefaultView": "起動時の表示",
@@ -20461,11 +20217,9 @@
   "@todoSettingsSnoozeMinutes": {"description": "Snooze duration.", "placeholders": {"count": {"type": "int"}}},
   "todoSettingsHideContent": "ロック画面で内容を隠す",
   "@todoSettingsHideContent": {"description": "To-do settings: reminders on the lock screen don't show the to-do text."},
-  "todoSettingsHideContentSubtitle": "ロック画面にはリマインダーがあることだけを表示し、内容はロック解除後に表示します",
-  "@todoSettingsHideContentSubtitle": {"description": "Subtitle of the hide-on-lock-screen switch."},
   "todoSettingsDigest": "毎日のまとめ",
   "@todoSettingsDigest": {"description": "To-do settings: switch for the daily digest notification."},
-  "todoSettingsDigestSubtitle": "今日のToDoの件数と期限切れの件数を毎日決まった時刻に通知します",
+  "todoSettingsDigestSubtitle": "今日と期限切れのToDo件数を毎日通知",
   "@todoSettingsDigestSubtitle": {"description": "Subtitle of the daily digest switch."},
   "todoSettingsDigestTime": "まとめの時刻",
   "@todoSettingsDigestTime": {"description": "To-do settings: time of day the daily digest is sent."},
@@ -20473,7 +20227,7 @@
   "@todoDigestTitle": {"description": "Title of the daily digest notification: how many open to-dos are due on that day or earlier.", "placeholders": {"count": {"type": "int"}}},
   "todoDigestOverdue": "うち {count} 件が期限切れ",
   "@todoDigestOverdue": {"description": "Daily digest notification body line: how many of those are overdue.", "placeholders": {"count": {"type": "int"}}},
-  "todoSettingsDesktopNote": "パソコンではJotsyを開いている間だけ通知します。閉じている間に来たリマインダーは表示されません。",
+  "todoSettingsDesktopNote": "Jotsy を開いている間のみ通知します。",
   "@todoSettingsDesktopNote": {"description": "Footer of the reminders group in to-do settings (desktop)."},
   "todoSettingsReliability": "リマインダーが遅れる・届かない？",
   "@todoSettingsReliability": {"description": "To-do settings: entry to tips about late or missing reminders."},
@@ -20485,7 +20239,7 @@
   "@todoSettingsBatteryUnrestricted": {"description": "Shown when battery optimization is turned off for Jotsy."},
   "todoSettingsBatteryRestricted": "制限中・タップして許可",
   "@todoSettingsBatteryRestricted": {"description": "Shown when Android battery optimization may restrict background alarms."},
-  "todoSettingsBatterySubtitle": "電池の最適化をオフにすると、バックグラウンドで起動していなくても定刻に通知されます",
+  "todoSettingsBatterySubtitle": "オフにするとバックグラウンドでも定刻に通知されます",
   "@todoSettingsBatterySubtitle": {"description": "Subtitle explaining why turning off battery optimization helps reminders."},
   "todoSettingsExactPermission": "アラームとリマインダー",
   "@todoSettingsExactPermission": {"description": "Reliability checklist row for exact alarm permission on Android."},
@@ -20593,7 +20347,7 @@
   "@todoBatchPrioritySet": {"description": "Undoable notice after setting the priority of several to-dos; {priority} is like 'High'.", "placeholders": {"count": {"type": "int"}, "priority": {"type": "String"}}},
   "todoSettingsSmartParse": "スマート認識",
   "@todoSettingsSmartParse": {"description": "To-do settings switch: recognize dates, lists and priority while typing."},
-  "todoSettingsSmartParseSubtitle": "「明日 午後3時 #仕事 !!!」を日付・リスト・優先度として認識",
+  "todoSettingsSmartParseSubtitle": "「明日 3時 #仕事 !!!」を日付・リスト・優先度に認識",
   "@todoSettingsSmartParseSubtitle": {"description": "Subtitle of the smart recognition switch."},
   "aiToolOpenPageAny": "ページを開く",
   "@aiToolOpenPageAny": {
@@ -21151,10 +20905,6 @@
   "@homeWidgetsTitle": {
     "description": "Settings: the home screen widgets page title and its row."
   },
-  "homeWidgetsSubtitle": "日記・日付・ショートカットをホーム画面に",
-  "@homeWidgetsSubtitle": {
-    "description": "Settings: subtitle of the home screen widgets row."
-  },
   "homeWidgetsInstalledGroup": "ホーム画面のウィジェット",
   "@homeWidgetsInstalledGroup": {
     "description": "Widgets page: group of the widgets currently on the home screen."
@@ -21248,7 +20998,7 @@
   "@homeWidgetPaletteWallpaper": {
     "description": "Widget colors follow the wallpaper (Android dynamic color)."
   },
-  "homeWidgetPaletteWallpaperHint": "Android 12 以降は壁紙から色を取ります。",
+  "homeWidgetPaletteWallpaperHint": "Android 12+ で壁紙に連動",
   "@homeWidgetPaletteWallpaperHint": {
     "description": "Widget style: hint for the wallpaper colors option."
   },
@@ -21528,7 +21278,7 @@
   "@homeWidgetTodayMood": {
     "description": "Today widget option: show the mood faces."
   },
-  "homeWidgetTodayMoodHint": "4×2 以上の大きさで表示。顔をタップして気分を記録、もう一度タップで取り消し。",
+  "homeWidgetTodayMoodHint": "大きめサイズで表示（タップで記録・解除）",
   "@homeWidgetTodayMoodHint": {
     "description": "Today widget option: hint for the mood faces."
   },
@@ -21564,7 +21314,7 @@
   "@homeWidgetMoodCalendarMoods": {
     "description": "Mood calendar option: color the days by mood."
   },
-  "homeWidgetMoodCalendarMoodsHint": "その日の気分を優先し、なければその日の日記の気分の平均。",
+  "homeWidgetMoodCalendarMoodsHint": "その日の気分を優先、なければ日記平均",
   "@homeWidgetMoodCalendarMoodsHint": {
     "description": "Mood calendar option: how a day's color is chosen."
   },
@@ -21603,10 +21353,6 @@
   "homeWidgetTodoShowCompleted": "今日完了したもの",
   "@homeWidgetTodoShowCompleted": {
     "description": "To-do widget option: keep today's completed to-dos at the end."
-  },
-  "homeWidgetTodoShowCompletedHint": "取り消し線を付けて最後に表示。タップで未完了に戻せます。",
-  "@homeWidgetTodoShowCompletedHint": {
-    "description": "To-do widget option: hint for the done-today option."
   },
   "homeWidgetTodoShowDue": "期限と時刻",
   "@homeWidgetTodoShowDue": {
@@ -21680,7 +21426,7 @@
   "@homeWidgetShowPhoto": {
     "description": "On-this-day widget option: show the entry photo when it has one."
   },
-  "homeWidgetShowPhotoHint": "カバーを優先し、次に本文の最初の写真。",
+  "homeWidgetShowPhotoHint": "表紙優先、なければ本文最初の写真",
   "@homeWidgetShowPhotoHint": {
     "description": "On-this-day widget option: hint for photos first."
   },
@@ -21691,10 +21437,6 @@
   "homeWidgetRecentShowPhotos": "サムネイル",
   "@homeWidgetRecentShowPhotos": {
     "description": "Recent entries widget option: show photo thumbnails."
-  },
-  "homeWidgetRecentShowPhotosHint": "写真のある日記は行の先頭に写真を、ほかは日付を表示。",
-  "@homeWidgetRecentShowPhotosHint": {
-    "description": "Recent entries widget option: hint for thumbnails."
   },
   "homeWidgetRecentSource": "表示",
   "@homeWidgetRecentSource": {
@@ -21770,7 +21512,7 @@
   "@homeWidgetStatsShowHeatmap": {
     "description": "Writing stats widget option: show the heatmap."
   },
-  "homeWidgetStatsShowHeatmapHint": "4×2 と 4×4 で最近数週間の毎日の記録を表示。",
+  "homeWidgetStatsShowHeatmapHint": "4×2・4×4 で表示",
   "@homeWidgetStatsShowHeatmapHint": {
     "description": "Writing stats widget option: hint for the heatmap."
   },
@@ -21778,7 +21520,7 @@
   "@homeWidgetPhotoSource": {
     "description": "Photo memories widget option: where photos come from."
   },
-  "homeWidgetPhotoSourceOnThisDayHint": "過去の今日の前後の日記。写真がないときは最近の写真を表示します。",
+  "homeWidgetPhotoSourceOnThisDayHint": "過去の今日前後（写真なければ最近の写真）",
   "@homeWidgetPhotoSourceOnThisDayHint": {
     "description": "Photo memories widget option: hint for the on-this-day source."
   },
@@ -22080,7 +21822,7 @@
   "@homeWidgetStatsMonthlyGoalOff": {
     "description": "Writing stats studio option: hide the monthly goal bar."
   },
-  "homeWidgetStatsMonthlyGoalHint": "4×4 サイズで今月の記事数目標を表示します。",
+  "homeWidgetStatsMonthlyGoalHint": "4×4 で表示",
   "@homeWidgetStatsMonthlyGoalHint": {
     "description": "Writing stats studio option: hint for monthly goal."
   },
@@ -22766,7 +22508,7 @@
   "@settingsFeaturesMindMaps": {
     "description": "Features page: switch for mind maps."
   },
-  "settingsFeaturesMindMapsSubtitle": "新しい日記をマップにしたり、本文にマップを挿入したりできます",
+  "settingsFeaturesMindMapsSubtitle": "マップ日記と本文へのマップ挿入",
   "@settingsFeaturesMindMapsSubtitle": {
     "description": "Features page: subtitle of the mind maps switch."
   },
@@ -23589,7 +23331,7 @@
   "@storageLocationPortableBadge": {
     "description": "Storage location badge when configured via portable config alongside the executable."
   },
-  "storageLocationDescription": "日記データベース、画像、動画、録音、添付ファイル、背景画像、取り込んだフォント、同期・バックアップ状態を保存します。設定とパスコードはシステム設定フォルダーに残ります。",
+  "storageLocationDescription": "日記データとメディアを保存します。設定とパスコードはシステム設定フォルダに残ります。",
   "@storageLocationDescription": {
     "description": "Storage location card: explains what data lives in the data root directory."
   },
@@ -23792,23 +23534,15 @@
   "@settingsExpandPublishPanel": {
     "description": "Editor settings switch: automatically expand the bottom details panel when opening the publish page for a new diary."
   },
-  "settingsExpandPublishPanelSubtitle": "新しい日記の投稿画面を開いたとき、下の詳細編集パネルを自動で展開します",
-  "@settingsExpandPublishPanelSubtitle": {
-    "description": "Subtitle of the \"Expand details on publish page\" switch."
-  },
   "settingsDefaultMediaThumbnail": "画像・動画をデフォルトでサムネイル表示",
   "@settingsDefaultMediaThumbnail": {
     "description": "Editor settings switch: newly inserted images and videos default to square thumbnail display."
-  },
-  "settingsDefaultMediaThumbnailSubtitle": "新しく挿入する画像と動画を最初から小さいサムネイルサイズで表示します",
-  "@settingsDefaultMediaThumbnailSubtitle": {
-    "description": "Subtitle of the \"Insert images & videos as thumbnails\" switch."
   },
   "aiTaskTodos": "To-Do の分解と整理",
   "@aiTaskTodos": {"description": "Model routing: name of the to-do task (break a to-do into steps, organize text into to-dos)."},
   "aiModuleTodos": "To-Do アシスタント",
   "@aiModuleTodos": {"description": "AI settings: switch for the to-do helper module."},
-  "aiModuleTodosSubtitle": "To-Do をステップに分け、文章を複数の To-Do に整理します",
+  "aiModuleTodosSubtitle": "ステップ分解と複数To-Doの整理",
   "@aiModuleTodosSubtitle": {"description": "AI settings: subtitle of the to-do helper module switch."},
   "aiPromptTodoSystem": "今回の作業はユーザーの To-Do の整理を手伝うことです。ユーザーが示した内容だけに基づき、細部を作り上げず、簡潔ですぐ取りかかれる形で書いてください。",
   "@aiPromptTodoSystem": {"description": "AI prompt (sent to the model): task line of the system prompt for the to-do helper."},
@@ -23932,7 +23666,7 @@
   "@todoSettingsLongBreakEvery": {"description": "To-do settings: how many focus rounds before a long break."},
   "settingsFeaturesTodoFocus": "集中タイマー",
   "@settingsFeaturesTodoFocus": {"description": "Feature management: switch for the focus timer, nested under To-dos."},
-  "settingsFeaturesTodoFocusSubtitle": "ポモドーロ式の集中と休憩。To-Do ごとの集中時間を記録",
+  "settingsFeaturesTodoFocusSubtitle": "To-Do のポモドーロ集中タイマー",
   "@settingsFeaturesTodoFocusSubtitle": {"description": "Feature management: subtitle of the focus timer switch."},
   "todoFocusRounds": "{count} 回",
   "@todoFocusRounds": {"description": "To-do settings: a number of focus rounds (long break interval).", "placeholders": {"count": {"type": "int"}}},
@@ -24350,12 +24084,10 @@
   "@diaryTocPinToSidebar": {"description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."},
   "diaryPreviewStyleHeadingToc": "見出し目次",
   "@diaryPreviewStyleHeadingToc": {"description": "Preview style reading behavior toggle title for the diary heading table of contents."},
-  "diaryPreviewStyleHeadingTocSubtitle": "見出しが複数あるときに端へ目次を表示して素早く移動します",
+  "diaryPreviewStyleHeadingTocSubtitle": "複数見出しがあるとき端に目次を表示",
   "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."},
   "diaryPreviewStyleRememberScrollPosition": "スクロール位置を記憶",
   "@diaryPreviewStyleRememberScrollPosition": {"description": "Reading and editing behavior toggle title for remembering the last scroll position in a diary."},
-  "diaryPreviewStyleRememberScrollPositionSubtitle": "再び開いたときや閲覧と編集を切り替えたときに、前回の位置へ戻ります",
-  "@diaryPreviewStyleRememberScrollPositionSubtitle": {"description": "Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary."},
   "aiChatWelcomeStart": "ここから始める",
   "@aiChatWelcomeStart": {"description": "AI chat welcome: section title above the suggested prompt rows."},
   "aiChatQuickSleep": "この1週間の睡眠と生活リズムを整理して",
@@ -24456,25 +24188,21 @@
   "@livePhotoPlaybackFailed": {"description": "Transient message shown when a Live Photo motion clip cannot be played."},
   "aiModuleMemory": "メモリ",
   "@aiModuleMemory": {"description": "AI module name for Memory"},
-  "aiModuleMemorySubtitle": "会話をまたいで好み・人物・近況を記憶します（初期設定はオフ）",
+  "aiModuleMemorySubtitle": "会話をまたいで好み・人物・近況を記憶",
   "@aiModuleMemorySubtitle": {"description": "Subtitle for the AI Memory module toggle"},
   "aiTaskMemory": "メモリ整理",
   "@aiTaskMemory": {"description": "AI task routing label for memory consolidation"},
   "aiMemoryTitle": "メモリ",
   "@aiMemoryTitle": {"description": "Page title for AI Memory management"},
-  "aiMemorySubtitle": "AIが記憶している好み・人物・近況を管理",
-  "@aiMemorySubtitle": {"description": "Subtitle for AI Memory settings navigation tile"},
   "aiMemoryToggleTitle": "メモリを使用",
   "@aiMemoryToggleTitle": {"description": "Master switch title on AI Memory page"},
-  "aiMemoryToggleSubtitle": "共有した好み・人物・近況をAIが記憶します。設定済みのプロバイダーのみに送信されます。",
+  "aiMemoryToggleSubtitle": "好み・人物・近況を記憶（設定済みプロバイダーのみ使用）",
   "@aiMemoryToggleSubtitle": {"description": "Master switch description on AI Memory page"},
   "aiProfileStyleOnlyTitle": "文体の好み",
   "@aiProfileStyleOnlyTitle": {"description": "Title for writing style page after About Me migrated into Memory"},
-  "aiProfileStyleOnlySubtitle": "執筆アクションで使うトーンや表現の好み",
-  "@aiProfileStyleOnlySubtitle": {"description": "Subtitle for writing style settings tile"},
   "aiProfileAboutMeMovedTitle": "「私について」はメモリに統合されました",
   "@aiProfileAboutMeMovedTitle": {"description": "Banner title noting that About Me has been migrated into AI Memory"},
-  "aiProfileAboutMeMovedSubtitle": "メモリの画面で自己紹介やその他の記憶をまとめて管理できます。",
+  "aiProfileAboutMeMovedSubtitle": "メモリ画面でまとめて管理できます。",
   "@aiProfileAboutMeMovedSubtitle": {"description": "Banner subtitle directing user to AI Memory page"},
   "aiMemorySearchHint": "メモリを検索",
   "@aiMemorySearchHint": {"description": "Search input placeholder on AI Memory page"},
@@ -24610,39 +24338,35 @@
   "@aiMemoryImportDone": {"description": "Snackbar message showing how many pending memories were imported", "placeholders": {"count": {"type": "int"}}},
   "aiMemoryOptUseInChat": "会話でメモリを使う",
   "@aiMemoryOptUseInChat": {"description": "Memory option toggle for using memory in chat"},
-  "aiMemoryOptUseInChatSub": "会話の開始時にスナップショットを渡し、必要に応じて検索します",
-  "@aiMemoryOptUseInChatSub": {"description": "Subtitle for using memory in chat"},
   "aiMemoryOptUseInFeatures": "返信・ヒント・振り返りで使う",
   "@aiMemoryOptUseInFeatures": {"description": "Memory option toggle for using memory in replies, prompts, recaps, and writing"},
-  "aiMemoryOptUseInFeaturesSub": "読後コメント、執筆のヒント、振り返り、執筆支援に関連メモリを活かします",
+  "aiMemoryOptUseInFeaturesSub": "感想・ヒント・振り返り・執筆支援で参照",
   "@aiMemoryOptUseInFeaturesSub": {"description": "Subtitle for using memory across AI features"},
   "aiMemoryOptAllowAiWrites": "会話中の自動記録を許可",
   "@aiMemoryOptAllowAiWrites": {"description": "Memory option toggle allowing AI to save memories during chat"},
-  "aiMemoryOptAllowAiWritesSub": "オフにするとAIは自動で保存せず、手動管理のみになります",
-  "@aiMemoryOptAllowAiWritesSub": {"description": "Subtitle for allowing AI writes in chat"},
   "aiMemoryOptAutoConfirm": "日記からの推測を自動で有効化",
   "@aiMemoryOptAutoConfirm": {"description": "Memory option toggle for auto-confirming diary inferences"},
-  "aiMemoryOptAutoConfirmSub": "オフのときは日記から整理したメモリを確認待ちに入れます（傾向は常に確認が必要です）",
+  "aiMemoryOptAutoConfirmSub": "オフ時は「確認待ち」へ",
   "@aiMemoryOptAutoConfirmSub": {"description": "Subtitle for auto-confirming diary inferences"},
   "aiMemoryOptLearnDiaries": "整理時に日記を参照",
   "@aiMemoryOptLearnDiaries": {"description": "Memory option toggle to include diaries during consolidation"},
-  "aiMemoryOptLearnDiariesSub": "オフにするとメモリ整理は過去の会話のみを対象にします",
+  "aiMemoryOptLearnDiariesSub": "オフ時は過去の会話のみ対象",
   "@aiMemoryOptLearnDiariesSub": {"description": "Subtitle for learning from diaries during consolidation"},
   "aiMemoryOptAutoConsolidate": "自動でメモリを整理",
   "@aiMemoryOptAutoConsolidate": {"description": "Memory option toggle for background auto-consolidation (D3)"},
-  "aiMemoryOptAutoConsolidateSub": "初期設定はオフ。オンにすると確認済みプロバイダーのみで新しい日記を静かに整理します。",
+  "aiMemoryOptAutoConsolidateSub": "新しい日記が溜まるとバックグラウンドで整理",
   "@aiMemoryOptAutoConsolidateSub": {"description": "Subtitle for background auto-consolidation"},
   "aiMemoryOptPatterns": "傾向の推測を許可",
   "@aiMemoryOptPatterns": {"description": "Memory option toggle for statistical patterns"},
-  "aiMemoryOptPatternsSub": "端末内の統計から気分や習慣の傾向を見つけます（常に確認待ち・診断はしません）",
+  "aiMemoryOptPatternsSub": "端末内統計で気分や習慣の傾向を抽出（要確認）",
   "@aiMemoryOptPatternsSub": {"description": "Subtitle for statistical patterns toggle"},
   "aiMemoryOptSensitive": "センシティブな話題を許可",
   "@aiMemoryOptSensitive": {"description": "Memory option toggle for sensitive topics"},
-  "aiMemoryOptSensitiveSub": "健康・心理・家計などの話題を推測・参照できるようにします（設定済みプロバイダーへ送信されます）",
+  "aiMemoryOptSensitiveSub": "健康・心理・家計など（プロバイダーへ送信）",
   "@aiMemoryOptSensitiveSub": {"description": "Subtitle for sensitive topics toggle"},
   "aiMemoryOptSnapshotBudget": "スナップショット上限",
   "@aiMemoryOptSnapshotBudget": {"description": "Memory option slider label for snapshot word budget"},
-  "aiMemoryOptSnapshotBudgetSub": "会話の開始時に自動で含めるメモリの文字数上限",
+  "aiMemoryOptSnapshotBudgetSub": "会話開始時に含めるメモリの上限文字数",
   "@aiMemoryOptSnapshotBudgetSub": {"description": "Subtitle for snapshot word budget slider"},
   "aiMemoryWords": "{count} 文字",
   "@aiMemoryWords": {"description": "Formatted word count label for memory budget", "placeholders": {"count": {"type": "int"}}},
@@ -24810,7 +24534,7 @@
   "@settingsAutoLocation": {
     "description": "Toggle title for automatic location and weather lookup while writing diaries"
   },
-  "settingsAutoLocationSubtitle": "日記を書くときに場所と天気を記録します（手入力も可）",
+  "settingsAutoLocationSubtitle": "執筆時に場所と天気を自動で記録",
   "@settingsAutoLocationSubtitle": {
     "description": "Toggle subtitle for automatic location and weather lookup"
   },
@@ -25575,7 +25299,7 @@
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"
   },
-  "dataMgmtLocalBackupSubtitle": "端末フォルダ・SDカード・同期フォルダへ定期増分バックアップ、暗号化、整合性検証",
+  "dataMgmtLocalBackupSubtitle": "ローカルフォルダへ定期増分・暗号化バックアップ",
   "@dataMgmtLocalBackupSubtitle": {
     "description": "Subtitle for local backup entry on Data Management page"
   },
@@ -25720,17 +25444,13 @@
   "@localBackupPolicyTitle": {
     "description": "Section title for local backup strategy and scheduling options"
   },
-  "localBackupPolicyHint": "増分バックアップはメディアを重複排除して容量を節約します。完全ZIPは持ち運びやすい単一ファイルを作成します。",
+  "localBackupPolicyHint": "増分バックアップは重複排除で省容量、完全ZIPは持ち運びやすい単一ファイルです。",
   "@localBackupPolicyHint": {
     "description": "Explanatory hint below backup strategy section title"
   },
   "localBackupModeTitle": "バックアップ形式",
   "@localBackupModeTitle": {
     "description": "Option title for choosing incremental vs full ZIP mode"
-  },
-  "localBackupModeSubtitle": "自動バックアップとメインボタンに使用する形式",
-  "@localBackupModeSubtitle": {
-    "description": "Subtitle for backup format choice"
   },
   "localBackupModeIncremental": "増分",
   "@localBackupModeIncremental": {
@@ -25744,7 +25464,7 @@
   "@localBackupKeepTitle": {
     "description": "Option title for backup retention count"
   },
-  "localBackupKeepSubtitle": "上限を超えた古いJotsyバックアップを自動整理します。フォルダ内の他のファイルは削除しません",
+  "localBackupKeepSubtitle": "超過した古いJotsyバックアップのみ自動整理（他ファイルは維持）",
   "@localBackupKeepSubtitle": {
     "description": "Subtitle explaining backup retention policy"
   },
@@ -25765,11 +25485,11 @@
   "@localBackupAutoTitle": {
     "description": "Switch title for enabling scheduled automatic local backups"
   },
-  "localBackupAutoSubtitle": "間隔経過後に変更がある場合のみバックグラウンドで静かに保存します",
+  "localBackupAutoSubtitle": "変更があるとき間隔ごとにバックグラウンド保存",
   "@localBackupAutoSubtitle": {
     "description": "Subtitle when auto backup can be toggled"
   },
-  "localBackupAutoNeedsChain": "増分チェーンと暗号化設定を初期化するため、先に手動で1回増分バックアップしてください",
+  "localBackupAutoNeedsChain": "先に手動で1回増分バックアップしてください",
   "@localBackupAutoNeedsChain": {
     "description": "Subtitle when incremental auto backup cannot be turned on yet"
   },
@@ -25818,11 +25538,11 @@
   "@localBackupEncryptionTitle": {
     "description": "Tile title for managing local backup encryption password"
   },
-  "localBackupEncryptionIncrementalOn": "AES-256 暗号化有効 · タップしてパスワードを再設定",
+  "localBackupEncryptionIncrementalOn": "暗号化済み（AES-256）・タップして再設定",
   "@localBackupEncryptionIncrementalOn": {
     "description": "Subtitle when incremental chain is encrypted"
   },
-  "localBackupEncryptionIncrementalOff": "未暗号化 · タップしてリセットしパスワードを設定",
+  "localBackupEncryptionIncrementalOff": "未暗号化・タップしてリセット後に設定",
   "@localBackupEncryptionIncrementalOff": {
     "description": "Subtitle when incremental chain is unencrypted"
   },
@@ -25830,11 +25550,11 @@
   "@localBackupEncryptionIncrementalUnset": {
     "description": "Subtitle when no incremental chain has been created yet"
   },
-  "localBackupEncryptionFullZipOn": "完全ZIP用パスワード設定済み（AES-256）",
+  "localBackupEncryptionFullZipOn": "暗号化済み（AES-256）",
   "@localBackupEncryptionFullZipOn": {
     "description": "Subtitle when a password is configured for full ZIP backups"
   },
-  "localBackupEncryptionFullZipOff": "未暗号化 · タップして完全ZIP用パスワードを設定",
+  "localBackupEncryptionFullZipOff": "未暗号化・タップしてパスワード設定",
   "@localBackupEncryptionFullZipOff": {
     "description": "Subtitle when no password is set for full ZIP backups"
   },
@@ -26322,5 +26042,4 @@
   "localBackupErrorUnknown": "予期しないエラーが発生しました",
   "@localBackupErrorUnknown": {
     "description": "Fallback error reason for local backup"
-  }
-}
+  }}

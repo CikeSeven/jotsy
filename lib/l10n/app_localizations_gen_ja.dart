@@ -121,9 +121,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFontScale => '文字サイズ';
 
   @override
-  String get settingsFontScaleSubtitle => 'アプリ画面の文字サイズを調整';
-
-  @override
   String get settingsFontScalePreview => 'プレビュー：今日も暮らしのひとコマを書き留めました。';
 
   @override
@@ -148,9 +145,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAppLock => 'アプリロック';
-
-  @override
-  String get settingsAppLockSubtitle => 'オンにすると、アプリを開くたびに認証が必要になります';
 
   @override
   String get appLockNotSupported =>
@@ -178,9 +172,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsEditorTitle => 'エディター';
 
   @override
-  String get settingsEditorSubtitle => 'フォントとレイアウト、ツールバー、コードブロック';
-
-  @override
   String get settingsMoodOptionsTitle => '気分の絵文字';
 
   @override
@@ -200,7 +191,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsMoodOptionsColorsHint =>
-      '色は、プレビュー画面の配色ベース「気分」と、日記カードの気分カラーに使われます。絵文字の左にある色見本をタップすると変更できます。';
+      '左の色見本をタップして変更。カードとプレビューの気分カラーに使われます。';
 
   @override
   String settingsMoodOptionsSaveFailed(String error) {
@@ -211,8 +202,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsDataManagement => 'データ管理';
 
   @override
-  String get settingsDataManagementSubtitle =>
-      'バックアップと復元、インポート／エクスポート、クラウドバックアップ';
+  String get settingsDataManagementSubtitle => 'バックアップ・インポート／エクスポート';
 
   @override
   String get settingsTagManagement => 'タグ管理';
@@ -221,7 +211,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTagMemory => 'タグを記憶';
 
   @override
-  String get settingsTagMemorySubtitle => '日記一覧で選んだタグを記憶し、次回起動時に復元します';
+  String get settingsTagMemorySubtitle => '次回起動時に選択中のタグを復元';
 
   @override
   String get settingsRecycleBin => 'ゴミ箱';
@@ -464,8 +454,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appUpdateAutoCheck => '自動で確認';
 
   @override
-  String get appUpdateAutoCheckSubtitle =>
-      'アプリを開いたときや戻ったときに確認します（最大2時間に1回）。公開されているリリース情報だけを読み取ります';
+  String get appUpdateAutoCheckSubtitle => '定期的に公開リリース情報のみ確認';
 
   @override
   String get appUpdateSource => 'ダウンロード元';
@@ -571,18 +560,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataMgmtExport => 'データをエクスポート';
 
   @override
-  String get dataMgmtExportSubtitle =>
-      '日記、タグ、設定、画像、録音、動画、添付ファイルを含む ZIP をエクスポートします';
+  String get dataMgmtExportSubtitle => '日記・メディア・設定を含む完全 ZIP バックアップ';
 
   @override
   String get dataMgmtImport => 'データをインポート';
 
   @override
-  String get dataMgmtImportSubtitle => '完全なバックアップや日記ファイルを、統合または上書きでインポートします';
+  String get dataMgmtImportSubtitle => 'バックアップや日記ファイルから統合／上書き復元';
 
   @override
   String get dataMgmtHint =>
-      '1件の日記だけをエクスポートするには、その日記のプレビュー画面で「その他」メニューを使います。統合インポートはこの端末にない日記を追加するだけで、既存の日記は変更しません。上書き復元はこの端末のデータを完全に置き換えるため、先にバックアップをエクスポートしておいてください。';
+      '統合インポートは既存データを変更しません。上書き復元は端末データを置換するため、先にバックアップしてください。';
 
   @override
   String get dataMgmtBusyExport => 'データをエクスポート中…';
@@ -852,7 +840,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String autoT0044(String p0) {
-    return '現在の先頭4項目：$p0';
+    return '先頭4項目：$p0';
   }
 
   @override
@@ -1314,14 +1302,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoT0187 => 'ツールバーの並び順をデフォルトに戻しますか？';
 
   @override
-  String get autoT0188 => '選択したテキストをインラインコードにします';
+  String get autoT0188 => 'インラインコードに設定';
 
   @override
-  String get autoT0189 =>
-      'コードブロックに変換します。コードブロック内でタップすると、言語の選択、コピー、ブロックの終了ができます。';
+  String get autoT0189 => 'コードブロックを挿入・編集';
 
   @override
-  String get autoT0190 => 'インデントを増やす／減らすボタンを両方表示します';
+  String get autoT0190 => 'インデント増減の両方を表示';
 
   @override
   String autoT0191(String p0) {
@@ -2068,8 +2055,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataMgmtImportJournal => '他の日記アプリからインポート';
 
   @override
-  String get dataMgmtImportJournalSubtitle =>
-      'Day One、Evernote、Google Keep、Obsidian、Xiaomi Notes など18種類に対応';
+  String get dataMgmtImportJournalSubtitle => 'Day One・Obsidian など18種類に対応';
 
   @override
   String get journalImportSourceTitle => 'どのアプリからインポートしますか？';
@@ -2936,24 +2922,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryTypographyFontSystem => 'システムフォント';
 
   @override
-  String get diaryTypographyFontSystemHint => '端末で使用中のフォントに合わせます';
-
-  @override
-  String get diaryTypographyFontMissing =>
-      '選択したフォントのファイルがこの端末に見つからないため、本文は一時的に HarmonyOS Sans で表示しています。もう一度インポートするか、別のフォントを選んでください。';
+  String get diaryTypographyFontMissing => 'フォントファイルが見つからないため、内蔵フォントで表示しています。';
 
   @override
   String get diaryTypographyImportFont => 'フォントファイルをインポート';
 
   @override
-  String get diaryTypographyImportFontHint =>
-      'TTF、OTF、TTC 形式に対応。インポートすると本文フォントに設定されます';
+  String get diaryTypographyImportFontHint => 'TTF・OTF・TTC に対応';
 
   @override
   String get diaryTypographyApplyToApp => 'アプリ全体に使う';
 
   @override
-  String get diaryTypographyApplyToAppHint => 'オフのときは日記のタイトル・本文・日記カードにだけ使われます';
+  String get diaryTypographyApplyToAppHint => 'オフのときは日記本文とカードのみ';
 
   @override
   String get diaryTypographyImporting => 'フォントをインポート中…';
@@ -3016,8 +2997,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryTypographyPanguSpacing => '和欧文の自動スペース';
 
   @override
-  String get diaryTypographyPanguSpacingHint =>
-      '日本語・中国語と英数字の間に見た目だけの余白を入れます（本文は変更しません）';
+  String get diaryTypographyPanguSpacingHint => '和文・中文と英数字の間に見た目だけ余白を追加';
 
   @override
   String diaryTypographyDecrease(String label) {
@@ -3031,9 +3011,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryTypographyReset => 'レイアウトをリセット';
-
-  @override
-  String get diaryTypographyScopeHint => '文字サイズや行間などは日記の作成・閲覧・投稿画面に適用されます。';
 
   @override
   String get diaryTypographySampleTitle => '雨上がりの夕暮れ';
@@ -3128,8 +3105,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryCardStyleWaterfallGroup => 'タイルレイアウトのみ';
 
   @override
-  String get diaryCardStyleModeFootnote =>
-      'プレビュー上部でリストとウォーターフォールを切り替えると、もう一方のレイアウトを調整できます';
+  String get diaryCardStyleModeFootnote => 'プレビュー上部でリスト／ウォーターフォール切替。';
 
   @override
   String get diaryCardStyleTabPresets => 'プリセット';
@@ -3228,7 +3204,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryCardStyleBlur => 'ぼかし';
 
   @override
-  String get diaryCardStyleBlurSubtitle => 'ぼかしは、ページに背景画像があるときだけ表示されます';
+  String get diaryCardStyleBlurSubtitle => 'ページに背景画像があるとき有効';
 
   @override
   String styleEditorApplied(String name) {
@@ -3288,13 +3264,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get styleEditorCopyCode => 'スタイルコードをコピー';
 
   @override
-  String get styleEditorCopyCodeSubtitle => '友達に送ったり、このスタイルのバックアップとして残したりできます';
-
-  @override
   String get styleEditorImportCode => 'クリップボードからインポート';
-
-  @override
-  String get styleEditorImportCodeSubtitle => '共有されたスタイルコードを適用します';
 
   @override
   String get styleEditorCodeCopied => 'スタイルコードをコピーしました';
@@ -3405,9 +3375,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryCardStyleCoverInset => '表紙を内側に配置';
 
   @override
-  String get diaryCardStyleCoverInsetSubtitle => '端まで広げず、余白と角丸を付けて表示します';
-
-  @override
   String get diaryCardStyleCoverDivider => '表紙の下に区切り線';
 
   @override
@@ -3420,14 +3387,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryCardStyleFirstImageCover => '本文の最初の写真を表紙にする';
 
   @override
-  String get diaryCardStyleFirstImageCoverSubtitle =>
-      '表紙を設定していない日記は本文の最初の写真を表示します。オフにすると、設定した表紙だけを表示します';
+  String get diaryCardStyleFirstImageCoverSubtitle => '表紙未設定時は本文の最初の写真を使用';
 
   @override
   String get diaryCardStyleCollage => '写真のコラージュ';
 
   @override
-  String get diaryCardStyleCollageSubtitle => '上部の表紙に本文の写真を最大3枚まで並べます';
+  String get diaryCardStyleCollageSubtitle => '本文の写真を最大3枚まで表示';
 
   @override
   String get diaryCardStyleCoverFallback => '表紙がないとき';
@@ -3448,17 +3414,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryCardStyleShowUntitled => 'タイトルがないときは本文の1行目をタイトルにする';
 
   @override
-  String get diaryCardStyleShowUntitledSubtitle => 'オフにするとタイトル行を省略します';
-
-  @override
   String get diaryCardStyleShowPreview => '抜粋を表示';
 
   @override
   String get diaryCardStyleShowNotebooks => '所属する日記帳を表示';
-
-  @override
-  String get diaryCardStyleShowNotebooksSubtitle =>
-      'タグの後ろに、この日記が入っている日記帳を表示します';
 
   @override
   String get diaryCardStyleTitleLines => 'タイトルの最大行数';
@@ -3497,9 +3456,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryCardStylePinnedTint => 'ピン留めカードに色を付ける';
-
-  @override
-  String get diaryCardStylePinnedTintSubtitle => 'テーマカラーの淡い塗りと枠線';
 
   @override
   String get diaryCardStyleShowMood => '気分を表示';
@@ -3663,8 +3619,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryCardStyleEnsureContrast => '読みやすさを自動で確保';
 
   @override
-  String get diaryCardStyleEnsureContrastSubtitle =>
-      '文字色がカードの色に近すぎるときは、読みやすい色に自動で切り替えます';
+  String get diaryCardStyleEnsureContrastSubtitle => 'コントラスト不足時に文字色を自動調整';
 
   @override
   String get diaryCardStyleBackground => 'カードの色';
@@ -3674,9 +3629,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryCardStyleGradient => 'グラデーション';
-
-  @override
-  String get diaryCardStyleGradientSubtitle => 'カードの色から2色目へなめらかに変化させます';
 
   @override
   String get diaryCardStyleGradientEnd => 'グラデーションの2色目';
@@ -3777,10 +3729,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get styleEditorColorDarkAuto => 'ダークモードの色を自動設定';
-
-  @override
-  String get styleEditorColorDarkAutoSubtitle =>
-      'ライトモードの色をもとに、ダークモードでも読みやすい色を自動で作ります';
 
   @override
   String get styleEditorHexLabel => 'HEX カラー';
@@ -4023,10 +3971,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleSeedIntensity => '色の強さ';
 
   @override
-  String get diaryPreviewStyleSeedIntensityHint =>
-      '「ソフト」はアプリのテーマと同じく控えめ、「原色」は色本来の濃さに近く、「鮮やか」は最も彩度が高くなります。';
-
-  @override
   String get diaryPreviewStyleSeedIntensitySoft => 'ソフト';
 
   @override
@@ -4039,9 +3983,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleSeedFallback => '色が決まらないとき';
 
   @override
-  String get diaryPreviewStyleSeedFallbackHint => '気分やタグがない日記に使う配色です。';
-
-  @override
   String get diaryPreviewStyleSeedFallbackApp => 'アプリのテーマ';
 
   @override
@@ -4051,26 +3992,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleTintPaper => '紙をベースカラーで染める';
 
   @override
-  String get diaryPreviewStyleTintPaperHint => 'ページの背景にベースカラーを淡く重ねます';
-
-  @override
   String get diaryPreviewStyleTintScrim => '背景のオーバーレイを染める';
 
   @override
-  String get diaryPreviewStyleTintScrimHint =>
-      '背景画像があるとき、オーバーレイに日記ごとのベースカラー（気分の色など）を重ねます。濃さは引き続き「背景とマテリアル」の設定に従います';
+  String get diaryPreviewStyleTintScrimHint => '背景画像があるときのみ有効';
 
   @override
   String get diaryPreviewStyleMoodColors => '気分の色';
 
   @override
-  String get diaryPreviewStyleMoodColorsHint => '各気分の色は「気分の絵文字」で変更できます';
-
-  @override
   String get diaryPreviewStylePreviewMood => 'プレビューの気分';
 
   @override
-  String get diaryPreviewStylePreviewMoodHint => '上のプレビューにあるサンプルの気分だけを切り替えます';
+  String get diaryPreviewStylePreviewMoodHint => '上のプレビュー表示のみ切替';
 
   @override
   String get diaryPreviewStylePreviewMoodSample => 'サンプルのまま';
@@ -4103,15 +4037,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStylePaperColor => '紙の色';
 
   @override
-  String get diaryPreviewStylePaperHint =>
-      '紙の明暗がテーマと逆のときは、ページ全体の明暗を切り替えて文字を読みやすく保ちます。';
+  String get diaryPreviewStylePaperHint => '紙の明暗がテーマと逆のとき、ページ全体の明暗を自動切替します。';
 
   @override
   String get diaryPreviewStyleTextColor => '本文の色をカスタマイズ';
 
   @override
-  String get diaryPreviewStyleTextColorHint =>
-      '紙とのコントラストが足りないときは、デフォルトの色に戻ります。';
+  String get diaryPreviewStyleTextColorHint => 'コントラスト不足時はデフォルト色に戻ります';
 
   @override
   String get diaryPreviewStyleLayoutGroup => 'レイアウト';
@@ -4123,7 +4055,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleLimitWidth => '本文の幅を制限';
 
   @override
-  String get diaryPreviewStyleLimitWidthSubtitle => 'タブレットや横向きのときに本文を中央に配置します';
+  String get diaryPreviewStyleLimitWidthSubtitle => '大画面・横向きで中央寄せ';
 
   @override
   String get diaryPreviewStyleContentWidth => '本文の最大幅';
@@ -4156,13 +4088,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleProgress => '読書の進捗ライン';
 
   @override
-  String get diaryPreviewStyleProgressSubtitle => '読み進めるにつれて上端の細い線が伸びます';
-
-  @override
   String get diaryPreviewStyleBackToTop => 'トップへ戻るボタン';
-
-  @override
-  String get diaryPreviewStyleBackToTopSubtitle => '1.5画面分スクロールすると表示されます';
 
   @override
   String get diaryPreviewStyleCoverMode => '表示方法';
@@ -4198,10 +4124,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleCoverFade => 'スクロールでフェード';
 
   @override
-  String get diaryPreviewStyleCoverFadeSubtitle =>
-      '上にスクロールすると、表紙が徐々に薄くなり少し縮みます';
-
-  @override
   String get diaryPreviewStyleCoverFirstImage => '表紙がないときは本文の最初の写真を使う';
 
   @override
@@ -4209,9 +4131,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleTitleUntitled => 'タイトルがないときは「無題」と表示';
-
-  @override
-  String get diaryPreviewStyleTitleUntitledSubtitle => 'オフにするとタイトル行を省略します';
 
   @override
   String get diaryPreviewStyleTitleScale => 'タイトルのサイズ';
@@ -4247,14 +4166,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleTitleDivider => 'タイトル下の区切り線';
 
   @override
-  String get diaryPreviewStyleTitleDividerSubtitle => 'タイトルと本文の間に、淡く細い線を引きます';
-
-  @override
   String get diaryPreviewStyleTitleBodyGap => '本文との間隔';
-
-  @override
-  String get diaryPreviewStyleTitleBodyGapSubtitle =>
-      '区切り線がオンのときは、線の上下にそれぞれこの間隔を空けます';
 
   @override
   String get diaryPreviewStyleMetaPosition => '位置';
@@ -4363,20 +4275,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleTodoToggle => '読みながらチェックリストをチェック';
 
   @override
-  String get diaryPreviewStyleTodoToggleSubtitle => 'チェックは自動で保存されます';
-
-  @override
   String get diaryPreviewStyleTextSelection => '長押しでテキストを選択';
 
   @override
-  String get diaryPreviewStyleTextSelectionSubtitle => '日記の一部を選択してコピーできます';
-
-  @override
   String get diaryPreviewStyleDoubleTapEdit => 'ダブルタップで編集';
-
-  @override
-  String get diaryPreviewStyleDoubleTapEditSubtitle =>
-      'タップした位置にカーソルを置いてエディターを開きます';
 
   @override
   String diaryPreviewStyleSampleOf(int index, int count) {
@@ -4449,9 +4351,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleSwipe => 'スワイプで日記を切り替え';
 
   @override
-  String get diaryPreviewStyleSwipeSubtitle => '開いたときのリストの順番に従います';
-
-  @override
   String get diaryPreviewStyleSwipeSensitivity => '感度';
 
   @override
@@ -4462,10 +4361,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleSensitivityStrict => '誤操作防止';
-
-  @override
-  String get diaryPreviewStyleSensitivityHint =>
-      '右の選択肢ほど水平に近いスワイプが必要です。「誤操作防止」では、さらに画面の半分以上ドラッグするか、勢いよくはじく必要があります。';
 
   @override
   String get diaryPreviewStyleHapticOnPage => 'ページ送りで振動';
@@ -4489,18 +4384,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleEdgeHint => '端でお知らせ';
 
   @override
-  String get diaryPreviewStyleEdgeHintSubtitle =>
-      '最初または最後の日記からさらに引っ張ったときに表示します';
-
-  @override
   String get diaryPreviewStyleTopBarTitlePosition => '順番';
 
   @override
   String get dataMgmtCloudBackup => 'クラウドバックアップ';
 
   @override
-  String get dataMgmtCloudBackupSubtitle =>
-      'クラウドストレージ、WebDAV、オブジェクトストレージにバックアップし、そこから復元します';
+  String get dataMgmtCloudBackupSubtitle => 'クラウド・WebDAV・オブジェクトストレージ';
 
   @override
   String get cloudBackupTitle => 'クラウドバックアップ';
@@ -5192,8 +5082,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataMgmtExportDiaries => '日記をエクスポート';
 
   @override
-  String get dataMgmtExportDiariesSubtitle =>
-      '日付やタグで絞り込み、PDF、Word、Markdown、Web ページなどの形式で書き出します';
+  String get dataMgmtExportDiariesSubtitle => 'PDF・Word・Markdown などで書き出し';
 
   @override
   String get diaryExportSheetTitle => '日記をエクスポート';
@@ -5473,22 +5362,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsDayPhotoSuggestions => 'その日の写真を自動で表示';
 
   @override
-  String get settingsDayPhotoSuggestionsSubtitle =>
-      '過去の日の日記をあとから書くとき、タイトルの下にその日の写真を表示します。オフにしても、エディター右上のメニューから開けます。';
+  String get settingsDayPhotoSuggestionsSubtitle => '過去の日の日記を書くとき写真を表示';
 
   @override
   String get settingsToolbarAlwaysVisible => 'ツールバーを常に表示';
 
   @override
-  String get settingsToolbarAlwaysVisibleSubtitle =>
-      '画面キーボードを閉じているときや物理キーボードで入力するときも、エディターの下部にツールバーを表示します。';
+  String get settingsToolbarAlwaysVisibleSubtitle => 'キーボードを閉じても表示を維持';
 
   @override
   String get settingsOpenDiaryInEditor => '日記をエディターで開く';
-
-  @override
-  String get settingsOpenDiaryInEditorSubtitle =>
-      '日記をタップするとすぐ編集できます。レイアウトはプレビューと同じです。';
 
   @override
   String get diaryReadingAiMenu => 'AI';
@@ -5624,8 +5507,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleLongImage => '長い画像の表示';
 
   @override
-  String get diaryPreviewStyleLongImageSubtitle =>
-      '長いスクリーンショットなど、高さが幅の3倍以上ある画像です。折りたたみ時はタップすると全体を表示します。';
+  String get diaryPreviewStyleLongImageSubtitle => '縦横比3倍以上の画像（折りたたみ時はタップで全表示）';
 
   @override
   String get diaryPreviewStyleLongImageFold => '折りたたむ';
@@ -6192,10 +6074,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryTemplatesStripSwitch => '新規作成時にテンプレートを提案';
 
   @override
-  String get diaryTemplatesStripSwitchSubtitle =>
-      '空白の日記のタイトルの下に「テンプレートから始める」を表示します';
-
-  @override
   String get diaryTemplatesAutoApply => '自動適用';
 
   @override
@@ -6217,7 +6095,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryTemplatesAutoApplyIntro =>
-      '空白の日記を新しく作成すると、まずテンプレートが適用されます。毎回元に戻せます。時間帯の設定は、今日の日記を書くときのみ有効です。';
+      '新規の空白日記に自動適用（取消可）。時間帯は今日の日記のみ有効です。';
 
   @override
   String get diaryTemplatesAutoApplyRulesGroup => '時間帯別';
@@ -6238,7 +6116,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryTemplatesAutoApplyOverlapHint =>
-      '時間帯が重なる場合は、曜日を指定したものが優先され、次に時間の短いものが優先されます。';
+      '重複時は曜日指定が優先、次に短い時間帯が優先されます。';
 
   @override
   String diaryTemplatesAutoApplyRange(String start, String end) {
@@ -7848,37 +7726,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFeaturesTitle => '機能管理';
 
   @override
-  String get settingsFeaturesSubtitle => '使うページと機能を選びます';
-
-  @override
   String get settingsFeaturesPagesGroup => 'ページ';
 
   @override
   String get settingsFeaturesPagesFooter =>
-      '「日記」と「設定」は常に表示されます。オフにしたページは下部のナビゲーションバーから消えますが、データには影響しません。';
+      '「日記」と「設定」は常に表示されます。オフにしてもデータは消えません。';
 
   @override
-  String get settingsFeaturesCalendarSubtitle => '月ごとに日記を表示。旧暦・祝日・記念日も確認できます';
+  String get settingsFeaturesCalendarSubtitle => '月ごとに日記と旧暦を表示';
 
   @override
-  String get settingsFeaturesExploreSubtitle => '統計、過去の今日、気分の推移、フォトウォール';
+  String get settingsFeaturesExploreSubtitle => '統計、過去の今日、フォトウォール';
 
   @override
   String get settingsFeaturesFeaturesGroup => '日記の機能';
 
   @override
   String get settingsFeaturesFeaturesFooter =>
-      'オフにすると、関連するメニューやオプションが非表示になります。データは保持され、再びオンにすると元に戻ります。';
+      'オフにすると入口が非表示になりますが、データはそのまま残ります。';
 
   @override
-  String get settingsFeaturesNotebooksSubtitle =>
-      '日記を日記帳に分類。章分けや本としてのエクスポートもできます';
+  String get settingsFeaturesNotebooksSubtitle => '日記帳への分類、章分け、書籍書き出し';
 
   @override
   String get settingsFeaturesAnniversaries => '記念日';
 
   @override
-  String get settingsFeaturesAnniversariesSubtitle => '記念日とカウントダウンをカレンダーに表示';
+  String get settingsFeaturesAnniversariesSubtitle => '記念日とカウントダウン';
 
   @override
   String get settingsFeaturesTemplates => '日記テンプレート';
@@ -7890,15 +7764,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFeaturesTimeCapsules => 'タイムカプセル';
 
   @override
-  String get settingsFeaturesTimeCapsulesSubtitle =>
-      '未来の自分に向けて書き、その日が来るまで開けません';
+  String get settingsFeaturesTimeCapsulesSubtitle => '未来の自分へ書き、期限まで封印';
 
   @override
   String get settingsFeaturesSwipeArchive => 'スワイプでアーカイブ';
 
   @override
-  String get settingsFeaturesSwipeArchiveSubtitle =>
-      '日記カードを左にスワイプしてアーカイブ。「アーカイブ」ページで左にスワイプすると元に戻ります';
+  String get settingsFeaturesSwipeArchiveSubtitle => '左スワイプでアーカイブ／解除';
 
   @override
   String get settingsFeaturesNotebooksOffTitle => '日記帳をオフにしますか？';
@@ -8068,10 +7940,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeBarStyleShapeGroup => '形';
 
   @override
-  String get homeBarStyleShapeFooter =>
-      'バーの高さはアイコンとラベルの大きさに合わせて決まり、選択中の背景の角はバーと同心になります。';
-
-  @override
   String get homeBarStyleRoundness => '角の丸み';
 
   @override
@@ -8100,9 +7968,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeBarStyleTopBarHairline => 'トップバーの区切り線';
 
   @override
-  String get homeBarStyleTopBarHairlineSubtitle => 'ガラスのトップバーの下端に細い線を表示';
-
-  @override
   String get homeBarStyleOpacity => '不透明度';
 
   @override
@@ -8124,8 +7989,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeBarStyleFabInline => 'バーの横';
 
   @override
-  String get homeBarStyleFabFooter =>
-      '「日記」ページでのみ表示されます。バーの横に置くと、アイコンだけが表示されます。';
+  String get homeBarStyleFabFooter => '「日記」ページのみ表示。';
 
   @override
   String get homeBarStyleLabels => 'ラベル';
@@ -8152,22 +8016,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeBarStyleSettingsInMenu => '「その他」メニュー';
 
   @override
-  String get homeBarStyleSettingsEntryFooter =>
-      '「その他」メニューに置くとバーの項目が一つ減り、日記ページ右上の「その他」から設定を開きます。';
+  String get homeBarStyleSettingsEntryFooter => '「その他」にすると日記右上のメニューから設定を開きます。';
 
   @override
   String get homeBarStyleHideOnScroll => '下にスクロールするとバーを隠す';
 
   @override
-  String get homeBarStyleHideOnScrollSubtitle =>
-      '下にスクロールするとバーが隠れて表示領域が広がり、上にスクロールするか先頭に戻ると再び表示されます';
-
-  @override
   String get homeBarStyleIndicatorFollows => 'インジケーターをスワイプに追従';
-
-  @override
-  String get homeBarStyleIndicatorFollowsSubtitle =>
-      '左右にスワイプしてページを切り替えるとき、選択インジケーターが指の動きに合わせて移動します';
 
   @override
   String get codeBlockPanelTitle => 'コードブロック';
@@ -8210,9 +8065,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get codeBlockStyleTitle => 'コードブロックのスタイル';
 
   @override
-  String get codeBlockStyleSubtitle => '配色テーマ、行番号、フォント、ヘッダー';
-
-  @override
   String get codeBlockStyleTabTheme => '配色';
 
   @override
@@ -8240,26 +8092,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get codeBlockLineNumbersTitle => '行番号';
 
   @override
-  String get codeBlockLineNumbersSubtitle => 'コードの各行の左に行番号を表示';
-
-  @override
   String get codeBlockHeaderTitle => 'ヘッダーバー';
-
-  @override
-  String get codeBlockHeaderSubtitle => '上部に言語名とコピーボタンを表示';
 
   @override
   String get codeBlockAutoDetectTitle => '言語を自動検出';
 
   @override
-  String get codeBlockAutoDetectSubtitle =>
-      '言語が指定されていないコードブロックの言語を推測してハイライトします';
-
-  @override
   String get codeBlockBorderTitle => '枠線';
-
-  @override
-  String get codeBlockBorderSubtitle => 'コードブロックを細い枠線で囲みます';
 
   @override
   String get codeBlockRadiusTitle => '角の丸み';
@@ -8274,8 +8113,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get codeBlockFontBody => '本文のフォント';
 
   @override
-  String get codeBlockFontMissing =>
-      '選択したフォントのファイルがこのデバイスにないため、コードは一時的にシステムの等幅フォントで表示されています。「本文のフォントとレイアウト」で再度インポートするか、別のフォントを選んでください。';
+  String get codeBlockFontMissing => 'フォントファイルが見つからないため、システムの等幅フォントで表示しています。';
 
   @override
   String get codeBlockFontSizeTitle => '文字サイズ';
@@ -8653,11 +8491,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceAreaOffNote => 'このエリアには背景を表示せず、テーマの背景色をそのまま使います。';
+  String get appSurfaceAreaOffNote => '背景なし（テーマ色を維持）。';
 
   @override
-  String get appSurfaceAreaCustomNote =>
-      'このエリアには下で個別に設定した背景を使います。画像とパラメーターは、それぞれ全体または他のページに合わせることができます。';
+  String get appSurfaceAreaCustomNote => '下の個別設定を使用。画像とパラメーターは別ページに追従可能。';
 
   @override
   String get appSurfaceAreaPreviewNote => 'プレビューページの用紙が「テーマに合わせる」のときのみ表示されます。';
@@ -8666,8 +8503,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSurfaceGlobalBackground => '全体の背景';
 
   @override
-  String get appSurfaceGlobalFooter =>
-      '各エリアは全体の背景に合わせて表示されます。上でエリアを選ぶと個別に設定できます。';
+  String get appSurfaceGlobalFooter => '各エリアは全体に追従します。上で個別に設定できます。';
 
   @override
   String get appSurfaceAreaBackground => '個別の背景';
@@ -8710,7 +8546,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSurfaceFocus => 'フォーカス位置';
 
   @override
-  String get appSurfaceFocusHint => '画像をタップまたはドラッグして、切り抜かれるときに残す位置を選びます。';
+  String get appSurfaceFocusHint => 'タップまたはドラッグで切り抜き位置を選択';
 
   @override
   String appSurfaceFocusSemantics(String x, String y) {
@@ -8730,8 +8566,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSurfaceFollowSource => '参照元';
 
   @override
-  String get appSurfaceFollowSourceHint =>
-      '下の「画像」または「パラメーター」を参照元に合わせると、選んだページで現在表示されている設定が使われ、そちらを変更するとこちらにも反映されます。';
+  String get appSurfaceFollowSourceHint => '追従をオンにすると選んだページの現在設定を同期します。';
 
   @override
   String appSurfaceSourceShows(String kind) {
@@ -8758,7 +8593,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceFollowParamsHint => 'フォーカス位置、ぼかし、オーバーレイをまとめて合わせます';
+  String get appSurfaceFollowParamsHint => 'フォーカス・ぼかし・オーバーレイを同期';
 
   @override
   String appSurfaceFollowImageNote(String source) {
@@ -8778,10 +8613,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get appSurfaceGlassGlass => 'ガラス';
-
-  @override
-  String get appSurfaceGlassStyleFooter =>
-      'ガラスではコンポーネント越しに下の背景やコンテンツが透けて見え、クラシックでは従来どおり不透明のままです。';
 
   @override
   String get appSurfaceGlassPerComponent => 'コンポーネントごとの設定';
@@ -8834,9 +8665,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSurfaceGlassBorder => '輪郭線';
 
   @override
-  String get appSurfaceGlassBorderSubtitle => 'コンポーネントと似た色の背景でも縁がわかるよう線を描きます';
-
-  @override
   String get appSurfaceGlassHighContrast => 'ハイコントラストモードでは、ガラスは自動的に不透明になります。';
 
   @override
@@ -8856,10 +8684,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryToolbarSizeTitle => 'ツールバーのサイズ';
-
-  @override
-  String get diaryToolbarSizeSubtitle =>
-      'ボタンとアイコンが一緒に拡大・縮小されます。1列に収まらなくなったツールは「その他のツール」にまとめられます。';
 
   @override
   String get diaryToolbarSizeSmall => '小';
@@ -9826,19 +9650,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreLookCompactNumbers => '大きな数字を省略表示';
 
   @override
-  String get exploreLookCompactNumbersSubtitle => '1万を超える数を「1.2万」のように表示します';
+  String get exploreLookCompactNumbersSubtitle => '例：1.2万';
 
   @override
   String get exploreLookAnimations => 'グラフのアニメーション';
 
   @override
-  String get exploreLookAnimationsSubtitle => '表示されるときにグラフが伸び、数字がカウントアップします';
-
-  @override
   String get exploreLookWide => 'ワイド画面';
 
   @override
-  String get exploreLookWideFooter => 'スマートフォンなどの狭い画面では、常に1列で表示されます。';
+  String get exploreLookWideFooter => '狭い画面では常に1列です。';
 
   @override
   String get exploreLookColumns => '列数';
@@ -9856,14 +9677,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreRangeBar => '期間バーを表示';
 
   @override
-  String get exploreRangeBarSubtitle => '探索の上部で、今週・今月・今年・全期間を切り替えます';
-
-  @override
   String get exploreRangeCurrent => '集計期間';
 
   @override
-  String get exploreRangeFooter =>
-      '集計期間は、ダッシュボード、タグ、執筆の習慣、気分の内訳、場所、天気に適用されます。その他のカードには、それぞれ独自の期間があります。';
+  String get exploreRangeFooter => 'ダッシュボード・タグ・習慣・気分・場所・天気カードに適用されます。';
 
   @override
   String get exploreSampleWeatherSunny => '晴れ';
@@ -9884,8 +9701,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFeaturesComments => 'コメント';
 
   @override
-  String get settingsFeaturesCommentsSubtitle =>
-      '日記を読み返すときに末尾へコメントを残せます。本文は書いたときのまま保たれます';
+  String get settingsFeaturesCommentsSubtitle => '日記の末尾にコメントを追記';
 
   @override
   String diaryCommentsHeading(int count) {
@@ -10175,7 +9991,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lanSyncTitle => 'LAN 同期';
 
   @override
-  String get lanSyncEntrySubtitleUnpaired => '同じ Wi-Fi に接続したデバイス間で日記を同期します';
+  String get lanSyncEntrySubtitleUnpaired => '同じ Wi-Fi のデバイス間で同期';
 
   @override
   String lanSyncEntrySubtitlePaired(int count, String ago) {
@@ -10284,14 +10100,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lanSyncAutoSync => '自動同期';
 
   @override
-  String get lanSyncAutoSyncSubtitle => 'Jotsy を開いている間、ペアリング済みデバイスと自動で同期します';
+  String get lanSyncAutoSyncSubtitle => 'アプリ起動中に自動で同期';
 
   @override
   String get lanSyncSyncSettings => '設定を同期';
 
   @override
-  String get lanSyncSyncSettingsSubtitle =>
-      '両方のデバイスでオンにすると、外観やエディターなどの設定も同期されます。タグの並び順、気分の絵文字と色、コメントや日記帳などの機能の有効化は常に同期されます';
+  String get lanSyncSyncSettingsSubtitle => '双方オンで外観やエディター設定も同期（タグ順と気分は常に同期）';
 
   @override
   String get lanSyncOnline => 'オンライン';
@@ -10955,10 +10770,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lanSyncOfflineUseLastAddress => 'オフライン — 前回のアドレスで接続を試みます';
 
   @override
-  String get lanSyncPeerAutoSyncSubtitle => 'アプリを開いている間、このデバイスと自動で同期します';
-
-  @override
-  String get lanSyncPeerAutoSyncGlobalOff => '「同期オプション」の自動同期がオフのため、現在は無効です';
+  String get lanSyncPeerAutoSyncGlobalOff => '全体の自動同期がオフのため無効';
 
   @override
   String get lanSyncAliasTitle => 'ニックネーム';
@@ -11029,8 +10841,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFeaturesAi => 'AI アシスタント';
 
   @override
-  String get settingsFeaturesAiSubtitle =>
-      '自分の AI API を使って、執筆、感想、振り返り、チャットができます';
+  String get settingsFeaturesAiSubtitle => '自分の AI API で執筆・振り返り・チャット';
 
   @override
   String get aiPersonaAssistantName => '日記アシスタント';
@@ -11293,11 +11104,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiSettingsTitle => 'AI アシスタント';
 
   @override
-  String get aiSettingsEntrySubtitle => 'プロバイダー、モデル、ペルソナ、プライバシー';
-
-  @override
   String get aiSettingsFooter =>
-      '開発者を経由することは一切ありません。リクエストはこのデバイスから、設定したプロバイダーへ直接送られます。API キーはこのデバイスにのみ保存され、バックアップや同期に含まれることはありません。';
+      'リクエストは設定したプロバイダーへ直接送信されます。APIキーはこの端末のみに保存されます。';
 
   @override
   String get aiStatusNotConfiguredTitle => 'AI サービスが未設定です';
@@ -11341,57 +11149,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiRoutingTitle => 'モデルの割り当て';
 
   @override
-  String get aiRoutingSubtitle => '機能ごとに異なるモデルを使用します';
-
-  @override
   String get aiGroupFeatures => '機能';
 
   @override
-  String get aiGroupFeaturesFooter => 'オフにしても入口が非表示になるだけで、既存の AI の記録は残ります。';
+  String get aiGroupFeaturesFooter => 'オフにすると入口のみ非表示になり、記録は残ります。';
 
   @override
   String get aiModuleWriting => '執筆アシスタント';
 
   @override
-  String get aiModuleWritingSubtitle => 'エディターでの続き書き、推敲、トーン変更、翻訳、カスタムコマンド';
+  String get aiModuleWritingSubtitle => '続き書き・推敲・翻訳・カスタムコマンド';
 
   @override
   String get aiModuleSuggest => 'スマート入力';
 
   @override
-  String get aiModuleSuggestSubtitle => 'タイトルの生成と、タグや気分の提案';
+  String get aiModuleSuggestSubtitle => 'タイトル・タグ・気分を提案';
 
   @override
   String get aiModuleReply => 'AI の感想';
 
   @override
-  String get aiModuleReplySubtitle => 'プレビューで AI に日記を読んでもらい、感想を返してもらいます';
+  String get aiModuleReplySubtitle => '日記を読んで感想を返す';
 
   @override
   String get aiModulePrompts => '執筆のヒント';
 
   @override
-  String get aiModulePromptsSubtitle => '何を書けばいいかわからないときに、いくつか質問を出します';
+  String get aiModulePromptsSubtitle => '書くきっかけになる質問を提案';
 
   @override
   String get aiModuleRecap => '振り返りと気づき';
 
   @override
-  String get aiModuleRecapSubtitle => '週・月・年、または日記帳ごとにまとめを作成';
+  String get aiModuleRecapSubtitle => '週・月・年・日記帳ごとに要約';
 
   @override
   String get aiModuleChat => '会話と操作';
 
   @override
-  String get aiModuleChatSubtitle =>
-      '日記について質問したり、AI に検索・集計・日記の作成・整理・設定の変更などを任せたりできます';
+  String get aiModuleChatSubtitle => '日記への質問・集計・整理';
 
   @override
   String get aiModuleVision => '画像の理解';
 
   @override
-  String get aiModuleVisionSubtitle =>
-      '日記の写真やチャットで送った画像を本文と一緒に送信します。モデルが画像に対応していない場合はテキストのみ送信します';
+  String get aiModuleVisionSubtitle => '画像対応モデルへ写真を送信';
 
   @override
   String get aiOptionTitleButton => 'タイトルの横に「タイトルを生成」を表示';
@@ -11400,14 +11203,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiOptionAutoSuggest => '投稿ページで提案';
 
   @override
-  String get aiOptionAutoSuggestSubtitle =>
-      '日記を1回送信してタイトル、タグ、気分を提案します。タップするまで入力はされません';
+  String get aiOptionAutoSuggestSubtitle => '本文を送信して提案を取得（タップで反映）';
 
   @override
   String get aiOptionAutoReply => '投稿後に感想を返す';
-
-  @override
-  String get aiOptionAutoReplySubtitle => '新しい日記を投稿するたびに1回送信し、感想を生成します';
 
   @override
   String get aiOptionPromptsStrip => '新規日記でヒントを表示';
@@ -11419,7 +11218,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiOptionPromptsRecent => '最近の日記を参考にする';
 
   @override
-  String get aiOptionPromptsRecentSubtitle => '最近の日記の抜粋を送信し、よりあなたに合った質問を作ります';
+  String get aiOptionPromptsRecentSubtitle => '最近の日記をもとに質問を作成';
 
   @override
   String get aiOptionPromptStyle => '挿入形式';
@@ -11459,10 +11258,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiOptionRetrieval => '日記の探し方';
-
-  @override
-  String get aiOptionRetrievalSubtitle =>
-      'スマートは質問を理解してから探し、キーワードは語句が一致するものだけを探し、最近は直近の数日分だけを読みます';
 
   @override
   String get aiRetrievalSmart => 'スマート';
@@ -11525,13 +11320,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPersonasTitle => 'ペルソナ';
 
   @override
-  String get aiPersonasSubtitle => '感想・チャット・振り返りを誰の口調で書くか';
-
-  @override
   String get aiActionsTitle => '執筆コマンド';
-
-  @override
-  String get aiActionsSubtitle => '並べ替え、非表示、プロンプトの書き換え、独自コマンドの追加';
 
   @override
   String get aiProfileTitle => '自分について・文体';
@@ -11570,9 +11359,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiCreativity => '創造性';
 
   @override
-  String get aiCreativitySubtitle => '温度パラメーターに対応したプロバイダーでのみ有効です';
-
-  @override
   String get aiCreativityPrecise => '厳密';
 
   @override
@@ -11588,17 +11374,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPrivacyTitle => 'プライバシー';
 
   @override
-  String get aiPrivacySubtitle => '送信する情報と除外する日記';
-
-  @override
   String get aiUsageTitle => '使用量';
 
   @override
-  String get aiUsageSubtitle => 'このデバイスから送ったリクエスト数とトークン数';
-
-  @override
-  String get aiProvidersFooter =>
-      'デフォルトモデルが未設定の場合は、最初に使用可能なプロバイダーを使います。「モデルの割り当て」で変更できます。';
+  String get aiProvidersFooter => 'デフォルトモデル未指定時は最初の有効なプロバイダーを使用します。';
 
   @override
   String aiProviderModelsCount(int count) {
@@ -11734,15 +11513,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiModelReasoningToggle => '思考過程をリクエスト';
 
   @override
-  String get aiModelReasoningSubtitle =>
-      'モデルに思考過程を返してもらいます。非対応のモデルでは自動的に外して再試行します';
-
-  @override
   String get aiModelToolsToggle => 'ツール呼び出しに対応';
 
   @override
-  String get aiModelToolsSubtitle =>
-      'AI アシスタントがアプリを直接操作できます。非対応のモデルでは通常の質問応答に切り替わります';
+  String get aiModelToolsSubtitle => 'ツール呼び出しによるアプリ操作を許可';
 
   @override
   String get aiToolGetAppContext => '今日の日付とアプリの状態を確認';
@@ -12198,14 +11972,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiOptionAgentChangesSubtitle =>
-      '日記の作成・編集、タグや日記帳の整理、ToDo の追加、設定の変更など。変更はすべて元に戻せ、削除の前には確認します';
+      '日記・タグ・ToDoの追加や編集を許可（元に戻せます／削除は確認）';
 
   @override
   String get aiOptionAgentConfirm => '変更のたびに確認';
 
   @override
-  String get aiOptionAgentConfirmSubtitle =>
-      'オフのときはすぐに実行し、あとから元に戻せます。削除は常に確認します';
+  String get aiOptionAgentConfirmSubtitle => 'オフ時は即実行（削除は常に確認）';
 
   @override
   String get aiDestinationDiary => 'この日記';
@@ -12247,15 +12020,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiOptionAgent => 'AI にツールを使わせる';
 
   @override
-  String get aiOptionAgentSubtitle =>
-      '日記の検索・集計、カレンダーや ToDo の確認、ページを開くなどを必要に応じて行います。オフまたは非対応のモデルでは検索した日記をもとに答えるだけです';
+  String get aiOptionAgentSubtitle => '日記の検索・集計やアプリ操作を許可（オフ時は検索応答のみ）';
 
   @override
   String get aiOptionAgentSteps => '1 回の回答の最大ステップ数';
 
   @override
-  String get aiOptionAgentStepsSubtitle =>
-      '1 ステップで複数のツールを呼べます。上限があるときは最後のステップは回答のみ、無制限のときはいつでも停止できます';
+  String get aiOptionAgentStepsSubtitle => '1回の回答あたりのツール実行上限';
 
   @override
   String aiSteps(int count) {
@@ -12408,22 +12179,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiProviderStream => 'ストリーミング';
 
   @override
-  String get aiProviderStreamSubtitle =>
-      '生成しながら回答を表示します。中継サービスが対応していない場合はオフにしてください';
+  String get aiProviderStreamSubtitle => '生成しながら表示（非対応ならオフ）';
 
   @override
   String get aiProviderIncludeUsage => '使用量をリクエスト';
 
   @override
-  String get aiProviderIncludeUsageSubtitle =>
-      'ストリーミング中にトークン使用量を返してもらいます。リクエストが失敗する場合はオフにしてください';
+  String get aiProviderIncludeUsageSubtitle => 'ストリーミング時にトークン数を取得（エラー時はオフ）';
 
   @override
   String get aiProviderSendTemperature => '温度パラメーターを送信';
 
   @override
-  String get aiProviderSendTemperatureSubtitle =>
-      '新しい Claude モデルは受け付けないため、Anthropic ではオフになっています';
+  String get aiProviderSendTemperatureSubtitle => '非対応モデルがあるため Anthropic は初期オフ';
 
   @override
   String get aiProviderTimeout => '最初の応答までの待ち時間';
@@ -12611,7 +12379,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get aiActionsFooter => 'ドラッグで並べ替えられます。ここでの順番がエディターでのコマンドの並び順になります。';
+  String get aiActionsFooter => 'ドラッグでエディター内の並び順を変更できます。';
 
   @override
   String get aiActionAdd => '新しいコマンド';
@@ -12692,14 +12460,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiProfileStyleHint => '例：シンプルで素朴に、形容詞は控えめ、短い文で';
 
   @override
-  String get aiProfileFooter => 'これらはリクエストのたびに一緒に送信されます。空欄にすると送信されません。';
+  String get aiProfileFooter => 'リクエストごとに送信されます（空欄で無効）。';
 
   @override
   String get aiPrivacySendGroup => '日記と一緒に送信する情報';
 
   @override
-  String get aiPrivacySendFooter =>
-      'タイトルと本文は常に送信されます。プライベート日記帳、ゴミ箱、開封前のタイムカプセルが送信されることはありません。';
+  String get aiPrivacySendFooter => 'プライベート日記帳・ゴミ箱・未開封カプセルは送信されません。';
 
   @override
   String get aiPrivacyDate => '日付';
@@ -12749,8 +12516,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPrivacyBudget => '送信の上限';
 
   @override
-  String get aiPrivacyBudgetSubtitle =>
-      '日記は1件ずつ全文が送信されます。1回のリクエストの合計がこの文字数を超えるときだけ切り詰めます。';
+  String get aiPrivacyBudgetSubtitle => '1回のリクエストの合計文字数上限';
 
   @override
   String aiWords(int count) {
@@ -12766,10 +12532,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPrivacyConfirmGroup => '送信前の確認';
 
   @override
-  String get aiPrivacyConfirmSubtitle =>
-      '初回：プロバイダーごとに1回だけ確認します。複数件のとき：チャットと振り返りでは送信する件数と文字数を毎回表示します。毎回：すべてのリクエストで確認します。';
-
-  @override
   String get aiConfirmFirstTime => '初回';
 
   @override
@@ -12782,8 +12544,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPrivacyAllowPrivate => 'プライベートな日記で AI を許可';
 
   @override
-  String get aiPrivacyAllowPrivateSubtitle =>
-      'プライベート日記帳でも執筆アシスタントと AI の感想が使えるようになります。チャットと振り返りでは引き続き読み込まれません。';
+  String get aiPrivacyAllowPrivateSubtitle => '執筆と感想のみ対象（チャット・振り返りは対象外）';
 
   @override
   String get aiPrivacyResetHosts => 'すべてのプロバイダーで再確認';
@@ -12839,8 +12600,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPrivacyRecordsGroup => 'AI の記録';
 
   @override
-  String get aiPrivacyRecordsFooter =>
-      'チャット、AI の感想、振り返りはこのデバイスと完全バックアップに保存されます。LAN 同期の対象にはなりません。';
+  String get aiPrivacyRecordsFooter => '端末内に保存（完全バックアップ対象、LAN同期対象外）。';
 
   @override
   String get aiPrivacyClearRecords => 'すべての AI の記録を消去';
@@ -13555,9 +13315,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiSettingsOpenHub => 'AI アシスタントを開く';
 
   @override
-  String get aiSettingsOpenHubSubtitle => '日記への質問と振り返りの作成';
-
-  @override
   String get aiProtocolOpenAiResponses => 'OpenAI Responses';
 
   @override
@@ -13643,15 +13400,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cloudIncrementalSectionTitle => '増分バックアップ';
 
   @override
-  String get cloudIncrementalSectionHint =>
-      '「バックアップ」では新しい写真と変更されたデータだけをアップロードし、すでにクラウドストレージにあるものは再アップロードしません。このデバイスで復元するときも足りない分だけをダウンロードするので、クラウドストレージの転送量を節約できます。';
+  String get cloudIncrementalSectionHint => '変更データと新規メディアのみ送信し、復元時も不足分だけ取得します。';
 
   @override
   String get cloudIncrementalKeepTitle => '保持数';
 
   @override
-  String get cloudIncrementalKeepSubtitle =>
-      '古い増分バックアップは自動的に削除され、それだけが使っていた写真とメディアも一緒に整理されます';
+  String get cloudIncrementalKeepSubtitle => '古い増分と不要になったメディアを自動整理';
 
   @override
   String get cloudIncrementalKeepAll => 'すべて';
@@ -13665,11 +13420,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cloudAutoBackupTitle => '自動バックアップ';
 
   @override
-  String get cloudAutoBackupSubtitle =>
-      '予定の時期になると、アプリを開いたときや閉じたときにバックグラウンドで自動的にバックアップします。新しい内容が 50 MB を超える場合は、手動でのバックアップを待ちます';
+  String get cloudAutoBackupSubtitle => '予定時にバックグラウンド保存（新規 50 MB 超は手動）';
 
   @override
-  String get cloudAutoBackupNeedsChain => 'オンにする前に、一度手動でバックアップしてください';
+  String get cloudAutoBackupNeedsChain => '先に手動で1回バックアップしてください';
 
   @override
   String get cloudAutoBackupIntervalTitle => '頻度';
@@ -13885,8 +13639,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockMethodTitle => '認証方法';
 
   @override
-  String get appLockMethodFooter =>
-      'アプリロック、ロックした日記帳、LAN ペアリングの確認はすべてこの方法で認証します。';
+  String get appLockMethodFooter => 'アプリロック、ロック日記帳、LAN ペアリング確認に使用します。';
 
   @override
   String get appLockNeedsPasscode =>
@@ -13896,7 +13649,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockMethodSystem => 'システム認証';
 
   @override
-  String get appLockMethodSystemDescription => '指紋、顔、または端末の画面ロック';
+  String get appLockMethodSystemDescription => '指紋・顔・端末の画面ロック';
 
   @override
   String get appLockMethodSystemUnavailable => 'この端末では使えません';
@@ -13905,7 +13658,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockMethodPasscode => 'アプリのパスコード';
 
   @override
-  String get appLockMethodPasscodeDescription => '画面ロックとは別の数字またはパターン';
+  String get appLockMethodPasscodeDescription => '専用の数字またはパターン';
 
   @override
   String passcodeCurrentForm(String form) {
@@ -13916,8 +13669,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get passcodeBiometric => '指紋・顔でクイック解除';
 
   @override
-  String get passcodeBiometricSubtitle =>
-      '解除時にパスコードの代わりに指紋や顔を使えます。アプリロックのオフやパスコードの変更にはパスコードが必要です';
+  String get passcodeBiometricSubtitle => '設定変更や解除にはパスコードが必要';
 
   @override
   String get appLockStatusPasscode => 'オン・アプリのパスコード';
@@ -13926,7 +13678,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockStatusSystem => 'オン・システム認証';
 
   @override
-  String get appLockStatusOffPasscode => 'オフ・ロックした日記帳はアプリのパスコードを使用';
+  String get appLockStatusOffPasscode => 'オフ・ロック日記帳はパスコード使用';
 
   @override
   String get appLockStatusOff => 'オフ';
@@ -13945,9 +13697,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAppearance => '外観';
-
-  @override
-  String get settingsAppearanceSubtitle => 'テーマ、背景、各画面のスタイル';
 
   @override
   String get settingsEditor => 'エディター';
@@ -14030,9 +13779,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockOnScreenOff => '画面ロック時にロック';
 
   @override
-  String get appLockOnScreenOffSubtitle => '端末のロックや画面オフの後、アプリに戻るときに認証が必要です';
-
-  @override
   String get appLockWhenIdle => '操作がないときにロック';
 
   @override
@@ -14046,8 +13792,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockAutoPrompt => '認証を自動で表示';
 
   @override
-  String get appLockAutoPromptSubtitle =>
-      'ロック画面が表示されたらすぐに指紋・顔・システム認証を表示します。オフのときはタップして認証します。';
+  String get appLockAutoPromptSubtitle => 'ロック画面で自動的に認証を表示';
 
   @override
   String get appLockPrivacyTitle => 'プライバシー';
@@ -14056,8 +13801,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appLockSecureScreen => 'スクリーンショットを禁止';
 
   @override
-  String get appLockSecureScreenSubtitle =>
-      'スクリーンショットと画面録画を禁止し、最近使ったアプリにも内容を表示しません';
+  String get appLockSecureScreenSubtitle => 'スクショ・録画を禁止し履歴プレビューを非表示';
 
   @override
   String get appLockLoosenReason => 'アプリロックを緩めるには認証が必要です';
@@ -14660,7 +14404,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsPublishOnLeave => '戻るときに新しい日記を投稿';
 
   @override
-  String get settingsPublishOnLeaveSubtitle => '新しい日記で戻ると、下書きにせず日記として保存します';
+  String get settingsPublishOnLeaveSubtitle => '戻ると下書きにせずそのまま保存';
 
   @override
   String get publishOnLeaveFailedKeptDraft => '日記を投稿できませんでした。下書きに残しています。';
@@ -14669,8 +14413,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsManualSave => '変更を手動で保存';
 
   @override
-  String get settingsManualSaveSubtitle =>
-      '既存の日記の変更は自動保存せず、保存をタップしたときだけ保存します。未保存のまま戻ると確認します';
+  String get settingsManualSaveSubtitle => '既存の日記の編集は手動で保存';
 
   @override
   String get diaryEditSaved => '保存しました';
@@ -14782,7 +14525,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSurfaceAreaTodos => 'ToDo';
 
   @override
-  String get settingsFeaturesTodosSubtitle => '日記とは別のToDo、リスト、リマインダー';
+  String get settingsFeaturesTodosSubtitle => '独立したToDo・リスト・リマインダー';
 
   @override
   String get todoViewToday => '今日';
@@ -15585,13 +15328,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get todoSettingsTitle => 'ToDo';
 
   @override
-  String get todoSettingsSubtitle => 'リスト、表示、リマインダー';
-
-  @override
   String get todoSettingsDisplayGroup => '表示';
-
-  @override
-  String get todoSettingsShowCompletedSubtitle => 'リストと受信箱の下部に完了したToDoを表示';
 
   @override
   String get todoSettingsDefaultList => '新しいToDoの追加先';
@@ -15648,14 +15385,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get todoSettingsHideContent => 'ロック画面で内容を隠す';
 
   @override
-  String get todoSettingsHideContentSubtitle =>
-      'ロック画面にはリマインダーがあることだけを表示し、内容はロック解除後に表示します';
-
-  @override
   String get todoSettingsDigest => '毎日のまとめ';
 
   @override
-  String get todoSettingsDigestSubtitle => '今日のToDoの件数と期限切れの件数を毎日決まった時刻に通知します';
+  String get todoSettingsDigestSubtitle => '今日と期限切れのToDo件数を毎日通知';
 
   @override
   String get todoSettingsDigestTime => 'まとめの時刻';
@@ -15671,8 +15404,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get todoSettingsDesktopNote =>
-      'パソコンではJotsyを開いている間だけ通知します。閉じている間に来たリマインダーは表示されません。';
+  String get todoSettingsDesktopNote => 'Jotsy を開いている間のみ通知します。';
 
   @override
   String get todoSettingsReliability => 'リマインダーが遅れる・届かない？';
@@ -15691,8 +15423,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get todoSettingsBatteryRestricted => '制限中・タップして許可';
 
   @override
-  String get todoSettingsBatterySubtitle =>
-      '電池の最適化をオフにすると、バックグラウンドで起動していなくても定刻に通知されます';
+  String get todoSettingsBatterySubtitle => 'オフにするとバックグラウンドでも定刻に通知されます';
 
   @override
   String get todoSettingsExactPermission => 'アラームとリマインダー';
@@ -15893,8 +15624,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get todoSettingsSmartParse => 'スマート認識';
 
   @override
-  String get todoSettingsSmartParseSubtitle =>
-      '「明日 午後3時 #仕事 !!!」を日付・リスト・優先度として認識';
+  String get todoSettingsSmartParseSubtitle => '「明日 3時 #仕事 !!!」を日付・リスト・優先度に認識';
 
   @override
   String get aiToolOpenPageAny => 'ページを開く';
@@ -16337,9 +16067,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetsTitle => 'ホーム画面ウィジェット';
 
   @override
-  String get homeWidgetsSubtitle => '日記・日付・ショートカットをホーム画面に';
-
-  @override
   String get homeWidgetsInstalledGroup => 'ホーム画面のウィジェット';
 
   @override
@@ -16410,7 +16137,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetPaletteWallpaper => '壁紙';
 
   @override
-  String get homeWidgetPaletteWallpaperHint => 'Android 12 以降は壁紙から色を取ります。';
+  String get homeWidgetPaletteWallpaperHint => 'Android 12+ で壁紙に連動';
 
   @override
   String get homeWidgetPaletteCustom => 'カスタムカラー';
@@ -16614,8 +16341,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetTodayMood => '今日の気分';
 
   @override
-  String get homeWidgetTodayMoodHint =>
-      '4×2 以上の大きさで表示。顔をタップして気分を記録、もう一度タップで取り消し。';
+  String get homeWidgetTodayMoodHint => '大きめサイズで表示（タップで記録・解除）';
 
   @override
   String get homeWidgetTodayMoodPrompt => '今日の気分は？';
@@ -16642,7 +16368,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetMoodCalendarMoods => '気分で色分け';
 
   @override
-  String get homeWidgetMoodCalendarMoodsHint => 'その日の気分を優先し、なければその日の日記の気分の平均。';
+  String get homeWidgetMoodCalendarMoodsHint => 'その日の気分を優先、なければ日記平均';
 
   @override
   String get homeWidgetMoodCalendarWritten => '日記を書いた日に点';
@@ -16671,9 +16397,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get homeWidgetTodoShowCompleted => '今日完了したもの';
-
-  @override
-  String get homeWidgetTodoShowCompletedHint => '取り消し線を付けて最後に表示。タップで未完了に戻せます。';
 
   @override
   String get homeWidgetTodoShowDue => '期限と時刻';
@@ -16732,16 +16455,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetShowPhoto => '写真を優先';
 
   @override
-  String get homeWidgetShowPhotoHint => 'カバーを優先し、次に本文の最初の写真。';
+  String get homeWidgetShowPhotoHint => '表紙優先、なければ本文最初の写真';
 
   @override
   String get homeWidgetShowExcerpt => '本文の抜粋';
 
   @override
   String get homeWidgetRecentShowPhotos => 'サムネイル';
-
-  @override
-  String get homeWidgetRecentShowPhotosHint => '写真のある日記は行の先頭に写真を、ほかは日付を表示。';
 
   @override
   String get homeWidgetRecentSource => '表示';
@@ -16799,14 +16519,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetStatsShowHeatmap => 'ヒートマップ';
 
   @override
-  String get homeWidgetStatsShowHeatmapHint => '4×2 と 4×4 で最近数週間の毎日の記録を表示。';
+  String get homeWidgetStatsShowHeatmapHint => '4×2・4×4 で表示';
 
   @override
   String get homeWidgetPhotoSource => '写真の出どころ';
 
   @override
-  String get homeWidgetPhotoSourceOnThisDayHint =>
-      '過去の今日の前後の日記。写真がないときは最近の写真を表示します。';
+  String get homeWidgetPhotoSourceOnThisDayHint => '過去の今日前後（写真なければ最近の写真）';
 
   @override
   String get homeWidgetPhotoShowDate => '日付';
@@ -17022,7 +16741,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get homeWidgetStatsMonthlyGoalOff => 'オフ';
 
   @override
-  String get homeWidgetStatsMonthlyGoalHint => '4×4 サイズで今月の記事数目標を表示します。';
+  String get homeWidgetStatsMonthlyGoalHint => '4×4 で表示';
 
   @override
   String homeWidgetStatsGoalProgress(int current, int goal) {
@@ -17496,8 +17215,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFeaturesMindMaps => 'マインドマップ';
 
   @override
-  String get settingsFeaturesMindMapsSubtitle =>
-      '新しい日記をマップにしたり、本文にマップを挿入したりできます';
+  String get settingsFeaturesMindMapsSubtitle => 'マップ日記と本文へのマップ挿入';
 
   @override
   String get mindMapAdd => '追加';
@@ -18076,7 +17794,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get storageLocationDescription =>
-      '日記データベース、画像、動画、録音、添付ファイル、背景画像、取り込んだフォント、同期・バックアップ状態を保存します。設定とパスコードはシステム設定フォルダーに残ります。';
+      '日記データとメディアを保存します。設定とパスコードはシステム設定フォルダに残ります。';
 
   @override
   String get storageLocationOpenFolder => 'フォルダーを開く';
@@ -18222,15 +17940,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsExpandPublishPanel => '投稿画面で詳細パネルを自動で開く';
 
   @override
-  String get settingsExpandPublishPanelSubtitle =>
-      '新しい日記の投稿画面を開いたとき、下の詳細編集パネルを自動で展開します';
-
-  @override
   String get settingsDefaultMediaThumbnail => '画像・動画をデフォルトでサムネイル表示';
-
-  @override
-  String get settingsDefaultMediaThumbnailSubtitle =>
-      '新しく挿入する画像と動画を最初から小さいサムネイルサイズで表示します';
 
   @override
   String get aiTaskTodos => 'To-Do の分解と整理';
@@ -18239,7 +17949,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiModuleTodos => 'To-Do アシスタント';
 
   @override
-  String get aiModuleTodosSubtitle => 'To-Do をステップに分け、文章を複数の To-Do に整理します';
+  String get aiModuleTodosSubtitle => 'ステップ分解と複数To-Doの整理';
 
   @override
   String get aiPromptTodoSystem =>
@@ -18468,8 +18178,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsFeaturesTodoFocus => '集中タイマー';
 
   @override
-  String get settingsFeaturesTodoFocusSubtitle =>
-      'ポモドーロ式の集中と休憩。To-Do ごとの集中時間を記録';
+  String get settingsFeaturesTodoFocusSubtitle => 'To-Do のポモドーロ集中タイマー';
 
   @override
   String todoFocusRounds(int count) {
@@ -19152,15 +18861,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryPreviewStyleHeadingToc => '見出し目次';
 
   @override
-  String get diaryPreviewStyleHeadingTocSubtitle =>
-      '見出しが複数あるときに端へ目次を表示して素早く移動します';
+  String get diaryPreviewStyleHeadingTocSubtitle => '複数見出しがあるとき端に目次を表示';
 
   @override
   String get diaryPreviewStyleRememberScrollPosition => 'スクロール位置を記憶';
-
-  @override
-  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
-      '再び開いたときや閲覧と編集を切り替えたときに、前回の位置へ戻ります';
 
   @override
   String get aiChatWelcomeStart => 'ここから始める';
@@ -19319,7 +19023,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiModuleMemory => 'メモリ';
 
   @override
-  String get aiModuleMemorySubtitle => '会話をまたいで好み・人物・近況を記憶します（初期設定はオフ）';
+  String get aiModuleMemorySubtitle => '会話をまたいで好み・人物・近況を記憶';
 
   @override
   String get aiTaskMemory => 'メモリ整理';
@@ -19328,26 +19032,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiMemoryTitle => 'メモリ';
 
   @override
-  String get aiMemorySubtitle => 'AIが記憶している好み・人物・近況を管理';
-
-  @override
   String get aiMemoryToggleTitle => 'メモリを使用';
 
   @override
-  String get aiMemoryToggleSubtitle =>
-      '共有した好み・人物・近況をAIが記憶します。設定済みのプロバイダーのみに送信されます。';
+  String get aiMemoryToggleSubtitle => '好み・人物・近況を記憶（設定済みプロバイダーのみ使用）';
 
   @override
   String get aiProfileStyleOnlyTitle => '文体の好み';
 
   @override
-  String get aiProfileStyleOnlySubtitle => '執筆アクションで使うトーンや表現の好み';
-
-  @override
   String get aiProfileAboutMeMovedTitle => '「私について」はメモリに統合されました';
 
   @override
-  String get aiProfileAboutMeMovedSubtitle => 'メモリの画面で自己紹介やその他の記憶をまとめて管理できます。';
+  String get aiProfileAboutMeMovedSubtitle => 'メモリ画面でまとめて管理できます。';
 
   @override
   String get aiMemorySearchHint => 'メモリを検索';
@@ -19557,59 +19254,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiMemoryOptUseInChat => '会話でメモリを使う';
 
   @override
-  String get aiMemoryOptUseInChatSub => '会話の開始時にスナップショットを渡し、必要に応じて検索します';
-
-  @override
   String get aiMemoryOptUseInFeatures => '返信・ヒント・振り返りで使う';
 
   @override
-  String get aiMemoryOptUseInFeaturesSub =>
-      '読後コメント、執筆のヒント、振り返り、執筆支援に関連メモリを活かします';
+  String get aiMemoryOptUseInFeaturesSub => '感想・ヒント・振り返り・執筆支援で参照';
 
   @override
   String get aiMemoryOptAllowAiWrites => '会話中の自動記録を許可';
 
   @override
-  String get aiMemoryOptAllowAiWritesSub => 'オフにするとAIは自動で保存せず、手動管理のみになります';
-
-  @override
   String get aiMemoryOptAutoConfirm => '日記からの推測を自動で有効化';
 
   @override
-  String get aiMemoryOptAutoConfirmSub =>
-      'オフのときは日記から整理したメモリを確認待ちに入れます（傾向は常に確認が必要です）';
+  String get aiMemoryOptAutoConfirmSub => 'オフ時は「確認待ち」へ';
 
   @override
   String get aiMemoryOptLearnDiaries => '整理時に日記を参照';
 
   @override
-  String get aiMemoryOptLearnDiariesSub => 'オフにするとメモリ整理は過去の会話のみを対象にします';
+  String get aiMemoryOptLearnDiariesSub => 'オフ時は過去の会話のみ対象';
 
   @override
   String get aiMemoryOptAutoConsolidate => '自動でメモリを整理';
 
   @override
-  String get aiMemoryOptAutoConsolidateSub =>
-      '初期設定はオフ。オンにすると確認済みプロバイダーのみで新しい日記を静かに整理します。';
+  String get aiMemoryOptAutoConsolidateSub => '新しい日記が溜まるとバックグラウンドで整理';
 
   @override
   String get aiMemoryOptPatterns => '傾向の推測を許可';
 
   @override
-  String get aiMemoryOptPatternsSub => '端末内の統計から気分や習慣の傾向を見つけます（常に確認待ち・診断はしません）';
+  String get aiMemoryOptPatternsSub => '端末内統計で気分や習慣の傾向を抽出（要確認）';
 
   @override
   String get aiMemoryOptSensitive => 'センシティブな話題を許可';
 
   @override
-  String get aiMemoryOptSensitiveSub =>
-      '健康・心理・家計などの話題を推測・参照できるようにします（設定済みプロバイダーへ送信されます）';
+  String get aiMemoryOptSensitiveSub => '健康・心理・家計など（プロバイダーへ送信）';
 
   @override
   String get aiMemoryOptSnapshotBudget => 'スナップショット上限';
 
   @override
-  String get aiMemoryOptSnapshotBudgetSub => '会話の開始時に自動で含めるメモリの文字数上限';
+  String get aiMemoryOptSnapshotBudgetSub => '会話開始時に含めるメモリの上限文字数';
 
   @override
   String aiMemoryWords(int count) {
@@ -19887,7 +19574,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAutoLocation => '場所と天気を自動取得';
 
   @override
-  String get settingsAutoLocationSubtitle => '日記を書くときに場所と天気を記録します（手入力も可）';
+  String get settingsAutoLocationSubtitle => '執筆時に場所と天気を自動で記録';
 
   @override
   String get onboardingSplashSubtitle => '静かなプライベート日記';
@@ -20475,8 +20162,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dataMgmtLocalBackup => 'ローカルバックアップ';
 
   @override
-  String get dataMgmtLocalBackupSubtitle =>
-      '端末フォルダ・SDカード・同期フォルダへ定期増分バックアップ、暗号化、整合性検証';
+  String get dataMgmtLocalBackupSubtitle => 'ローカルフォルダへ定期増分・暗号化バックアップ';
 
   @override
   String get localBackupTitle => 'ローカルバックアップ';
@@ -20583,13 +20269,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get localBackupPolicyHint =>
-      '増分バックアップはメディアを重複排除して容量を節約します。完全ZIPは持ち運びやすい単一ファイルを作成します。';
+      '増分バックアップは重複排除で省容量、完全ZIPは持ち運びやすい単一ファイルです。';
 
   @override
   String get localBackupModeTitle => 'バックアップ形式';
-
-  @override
-  String get localBackupModeSubtitle => '自動バックアップとメインボタンに使用する形式';
 
   @override
   String get localBackupModeIncremental => '増分';
@@ -20601,8 +20284,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localBackupKeepTitle => '保持件数';
 
   @override
-  String get localBackupKeepSubtitle =>
-      '上限を超えた古いJotsyバックアップを自動整理します。フォルダ内の他のファイルは削除しません';
+  String get localBackupKeepSubtitle => '超過した古いJotsyバックアップのみ自動整理（他ファイルは維持）';
 
   @override
   String localBackupKeepCount(int count) {
@@ -20616,11 +20298,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localBackupAutoTitle => '定期自動バックアップ';
 
   @override
-  String get localBackupAutoSubtitle => '間隔経過後に変更がある場合のみバックグラウンドで静かに保存します';
+  String get localBackupAutoSubtitle => '変更があるとき間隔ごとにバックグラウンド保存';
 
   @override
-  String get localBackupAutoNeedsChain =>
-      '増分チェーンと暗号化設定を初期化するため、先に手動で1回増分バックアップしてください';
+  String get localBackupAutoNeedsChain => '先に手動で1回増分バックアップしてください';
 
   @override
   String get localBackupIntervalTitle => '頻度';
@@ -20651,20 +20332,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get localBackupEncryptionTitle => 'バックアップ暗号化';
 
   @override
-  String get localBackupEncryptionIncrementalOn =>
-      'AES-256 暗号化有効 · タップしてパスワードを再設定';
+  String get localBackupEncryptionIncrementalOn => '暗号化済み（AES-256）・タップして再設定';
 
   @override
-  String get localBackupEncryptionIncrementalOff => '未暗号化 · タップしてリセットしパスワードを設定';
+  String get localBackupEncryptionIncrementalOff => '未暗号化・タップしてリセット後に設定';
 
   @override
   String get localBackupEncryptionIncrementalUnset => '初回の増分バックアップ時に設定します';
 
   @override
-  String get localBackupEncryptionFullZipOn => '完全ZIP用パスワード設定済み（AES-256）';
+  String get localBackupEncryptionFullZipOn => '暗号化済み（AES-256）';
 
   @override
-  String get localBackupEncryptionFullZipOff => '未暗号化 · タップして完全ZIP用パスワードを設定';
+  String get localBackupEncryptionFullZipOff => '未暗号化・タップしてパスワード設定';
 
   @override
   String get localBackupZipPasswordDialogTitle => '完全ZIP 暗号化パスワード';

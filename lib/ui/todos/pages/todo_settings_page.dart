@@ -192,7 +192,6 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                     children: <Widget>[
                       SettingsSwitchTile(
                         title: l10n.todoShowCompleted,
-                        subtitle: l10n.todoSettingsShowCompletedSubtitle,
                         value: settings.showCompleted,
                         onChanged: service == null
                             ? null

@@ -52,11 +52,11 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text(h.l10n.aiSettingsEntrySubtitle), findsNothing);
+    expect(find.text(h.l10n.aiSettingsTitle), findsNothing);
 
     await h.settings.setAppFeaturesRaw('{"ai":true}');
     await tester.pumpAndSettle();
-    final entry = find.text(h.l10n.aiSettingsEntrySubtitle);
+    final entry = find.text(h.l10n.aiSettingsTitle);
     expect(entry, findsOneWidget);
     expect(
       tester.getTopLeft(entry).dy,

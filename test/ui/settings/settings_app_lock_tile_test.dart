@@ -52,6 +52,6 @@ void main() {
       clock: TestClock(),
       prefs: await presetPin('2580'),
     );
-    expect(find.text('未开启 · 上锁的日记本使用应用密码'), findsOneWidget);
+    expect(find.text('未开启 · 日记本使用应用密码'), findsOneWidget);
   });
 }

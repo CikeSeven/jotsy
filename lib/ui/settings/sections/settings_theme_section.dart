@@ -273,7 +273,6 @@ class _FontScaleSelector extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       title: Text(l10n.settingsFontScale),
-      subtitle: Text(l10n.settingsFontScaleSubtitle),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[

@@ -180,7 +180,6 @@ class _StyleColorDialogState extends State<_StyleColorDialog> {
                 contentPadding: EdgeInsets.zero,
                 value: _darkAuto,
                 title: Text(l10n.styleEditorColorDarkAuto),
-                subtitle: Text(l10n.styleEditorColorDarkAutoSubtitle),
                 onChanged: (bool auto) {
                   setState(() {
                     _dark = auto ? null : _derivedDark;

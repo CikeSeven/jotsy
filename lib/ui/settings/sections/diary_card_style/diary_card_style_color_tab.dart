@@ -121,7 +121,6 @@ class DiaryCardStyleColorTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.diaryCardStyleGradient,
-              subtitle: l10n.diaryCardStyleGradientSubtitle,
               value: surface.gradient,
               onChanged: (bool v) =>
                   controller.commit(withSurface(surface.copyWith(gradient: v))),

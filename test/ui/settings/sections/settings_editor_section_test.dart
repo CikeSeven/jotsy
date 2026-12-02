@@ -156,10 +156,7 @@ void main() {
     );
     await tester.scrollUntilVisible(tile, 200);
     expect(tester.widget<SwitchListTile>(tile).value, isTrue);
-    expect(
-      find.text(h.l10n.settingsExpandPublishPanelSubtitle),
-      findsOneWidget,
-    );
+    expect(tester.widget<SwitchListTile>(tile).subtitle, isNull);
     expect(h.settings.diaryCreatePrefsRaw, isNull);
 
     await tester.tap(tile);
@@ -199,10 +196,7 @@ void main() {
       );
       await tester.scrollUntilVisible(tile, 200);
       expect(tester.widget<SwitchListTile>(tile).value, isFalse);
-      expect(
-        find.text(h.l10n.settingsDefaultMediaThumbnailSubtitle),
-        findsOneWidget,
-      );
+      expect(tester.widget<SwitchListTile>(tile).subtitle, isNull);
       expect(h.settings.diaryEditPrefsRaw, isNull);
 
       await tester.tap(tile);

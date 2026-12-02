@@ -11,8 +11,8 @@ import '../widgets/settings_nav_tile.dart';
 /// 设置首页“数据与安全”组里的“应用锁与密码”入口（DESIGN.md §5.31）。
 ///
 /// 副标题随状态：应用锁开着时为“已开启 · 系统验证 / 应用密码”，关着时为
-/// “未开启”（设了应用密码时补一句“上锁的日记本使用应用密码”，免得以为密码
-/// 没生效）。设置服务未就绪时只显示功能说明。
+/// “未开启”（设了应用密码时补一句“日记本使用应用密码”，免得以为密码
+/// 没生效）。设置服务未就绪时不显示副标题。
 class SettingsAppLockTile extends ConsumerWidget {
   const SettingsAppLockTile({super.key});
 
@@ -23,7 +23,7 @@ class SettingsAppLockTile extends ConsumerWidget {
     final passcode = ref.watch(
       appPasscodeConfigProvider.select((config) => config.hasPasscode),
     );
-    Widget tile(String subtitle) => SettingsNavTile(
+    Widget tile(String? subtitle) => SettingsNavTile(
       icon: FontAwesomeIcons.lock,
       title: l10n.settingsAppLockAndPasscode,
       subtitle: subtitle,
@@ -36,7 +36,7 @@ class SettingsAppLockTile extends ConsumerWidget {
       },
     );
     if (settings == null) {
-      return tile(l10n.settingsAppLockSubtitle);
+      return tile(null);
     }
     return ValueListenableBuilder<bool>(
       valueListenable: settings.appLockEnabledNotifier,

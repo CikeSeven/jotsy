@@ -98,7 +98,6 @@ class HomeWidgetTodoOptions extends ConsumerWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.homeWidgetTodoShowCompleted,
-              subtitle: l10n.homeWidgetTodoShowCompletedHint,
               value: content.showCompleted,
               onChanged: (bool value) =>
                   onChanged(content.copyWith(showCompleted: value)),

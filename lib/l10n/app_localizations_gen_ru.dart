@@ -133,10 +133,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsFontScale => 'Размер шрифта';
 
   @override
-  String get settingsFontScaleSubtitle =>
-      'Размер шрифта в интерфейсе приложения';
-
-  @override
   String get settingsFontScalePreview =>
       'Пример: ещё один день, ещё пара строк о жизни.';
 
@@ -172,10 +168,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsAppLock => 'Блокировка приложения';
 
   @override
-  String get settingsAppLockSubtitle =>
-      'Запрашивать подтверждение личности при каждом входе в приложение';
-
-  @override
   String get appLockNotSupported =>
       'На этом устройстве не настроена блокировка экрана, поэтому включить блокировку приложения через системную проверку нельзя. Используйте код приложения.';
 
@@ -203,10 +195,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsEditorTitle => 'Редактор';
 
   @override
-  String get settingsEditorSubtitle =>
-      'Шрифты, вёрстка, панель инструментов и блоки кода';
-
-  @override
   String get settingsMoodOptionsTitle => 'Эмодзи настроения';
 
   @override
@@ -226,7 +214,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsMoodOptionsColorsHint =>
-      'Цвета используются в цветовой основе «Настроение» на странице просмотра и для цвета настроения на карточках записей. Чтобы изменить цвет, нажмите на образец рядом с эмодзи.';
+      'Нажмите на образец слева, чтобы изменить цвет настроения для карточек и просмотра.';
 
   @override
   String settingsMoodOptionsSaveFailed(String error) {
@@ -238,7 +226,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsDataManagementSubtitle =>
-      'Резервные копии, импорт, экспорт и облако';
+      'Резервные копии, импорт и экспорт';
 
   @override
   String get settingsTagManagement => 'Управление тегами';
@@ -248,7 +236,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsTagMemorySubtitle =>
-      'Запоминать выбранные в списке теги и восстанавливать их при следующем запуске';
+      'Восстанавливать выбранные теги при запуске';
 
   @override
   String get settingsRecycleBin => 'Корзина';
@@ -500,7 +488,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appUpdateAutoCheckSubtitle =>
-      'При открытии приложения или возврате в него, не чаще раза в 2 часа; читаются только общедоступные сведения о версиях';
+      'Периодическая проверка только публичных данных о версиях';
 
   @override
   String get appUpdateSource => 'Источник загрузки';
@@ -612,18 +600,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataMgmtExportSubtitle =>
-      'ZIP-архив с записями, тегами, настройками, изображениями, аудиозаписями, видео и вложениями';
+      'Полный ZIP с записями, медиа и настройками';
 
   @override
   String get dataMgmtImport => 'Импорт данных';
 
   @override
   String get dataMgmtImportSubtitle =>
-      'Импорт полной резервной копии или файла записей с объединением или заменой';
+      'Восстановление из копии с объединением или заменой';
 
   @override
   String get dataMgmtHint =>
-      'Чтобы экспортировать одну запись, откройте её просмотр и воспользуйтесь меню «Ещё». Импорт с объединением лишь добавляет записи, которых нет на этом устройстве, и не меняет существующие; восстановление с заменой безвозвратно заменяет данные на этом устройстве, поэтому сначала экспортируйте резервную копию.';
+      'Объединение лишь добавляет новые записи; замена перезапишет данные на устройстве — сначала сделайте копию.';
 
   @override
   String get dataMgmtBusyExport => 'Экспорт данных…';
@@ -906,7 +894,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String autoT0044(String p0) {
-    return 'Сейчас первые 4: $p0';
+    return 'Первые 4: $p0';
   }
 
   @override
@@ -1379,14 +1367,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get autoT0187 => 'Вернуть порядок панели инструментов по умолчанию?';
 
   @override
-  String get autoT0188 => 'Оформить выделенный текст как встроенный код';
+  String get autoT0188 => 'Оформить как встроенный код';
 
   @override
-  String get autoT0189 =>
-      'Превратить в блок кода; внутри блока нажмите, чтобы выбрать язык, скопировать код или выйти из блока.';
+  String get autoT0189 => 'Вставить или изменить блок кода';
 
   @override
-  String get autoT0190 => 'Показывает обе кнопки: увеличить и уменьшить отступ';
+  String get autoT0190 => 'Кнопки увеличения и уменьшения отступа';
 
   @override
   String autoT0191(String p0) {
@@ -2257,7 +2244,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataMgmtImportJournalSubtitle =>
-      'Day One, Evernote, Google Keep, Obsidian, Xiaomi Notes и ещё 13';
+      'Day One, Obsidian и ещё 16 источников';
 
   @override
   String get journalImportSourceTitle => 'Из какого приложения импортировать?';
@@ -3368,26 +3355,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryTypographyFontSystem => 'Системный шрифт';
 
   @override
-  String get diaryTypographyFontSystemHint =>
-      'Шрифт, который используется на устройстве';
-
-  @override
   String get diaryTypographyFontMissing =>
-      'Файл выбранного шрифта больше не найден на этом устройстве, поэтому пока используется HarmonyOS Sans. Импортируйте его снова или выберите другой шрифт.';
+      'Файл шрифта не найден; пока используется встроенный шрифт.';
 
   @override
   String get diaryTypographyImportFont => 'Импортировать файл шрифта';
 
   @override
-  String get diaryTypographyImportFontHint =>
-      'TTF, OTF или TTC; после импорта он станет шрифтом текста';
+  String get diaryTypographyImportFontHint => 'Форматы TTF, OTF или TTC';
 
   @override
   String get diaryTypographyApplyToApp => 'Для всего приложения';
 
   @override
   String get diaryTypographyApplyToAppHint =>
-      'Если выключено, шрифт используется только для заголовков, текста и карточек записей';
+      'Если выкл., только для текста и карточек';
 
   @override
   String get diaryTypographyImporting => 'Импорт шрифта…';
@@ -3460,7 +3442,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryTypographyPanguSpacingHint =>
-      'Добавлять визуальные отступы между иероглифами и латиницей или цифрами без изменения текста';
+      'Визуальные отступы между иероглифами и латиницей';
 
   @override
   String diaryTypographyDecrease(String label) {
@@ -3474,10 +3456,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryTypographyReset => 'Сбросить оформление';
-
-  @override
-  String get diaryTypographyScopeHint =>
-      'Размер, интервалы и отступы применяются при написании, чтении и публикации записей.';
 
   @override
   String get diaryTypographySampleTitle => 'Вечер после дождя';
@@ -3573,7 +3551,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryCardStyleModeFootnote =>
-      'Переключите список или плитку над предпросмотром, чтобы настроить другой макет';
+      'Переключите список / плитку над предпросмотром.';
 
   @override
   String get diaryCardStyleTabPresets => 'Пресеты';
@@ -3682,7 +3660,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryCardStyleBlurSubtitle =>
-      'Размытие видно только на страницах с фоновым изображением';
+      'Требуется фоновое изображение страницы';
 
   @override
   String styleEditorApplied(String name) {
@@ -3751,15 +3729,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get styleEditorCopyCode => 'Скопировать код стиля';
 
   @override
-  String get styleEditorCopyCodeSubtitle =>
-      'Отправьте другу или сохраните как резервную копию этого стиля';
-
-  @override
   String get styleEditorImportCode => 'Импортировать из буфера обмена';
-
-  @override
-  String get styleEditorImportCodeSubtitle =>
-      'Применить код стиля, которым с вами поделились';
 
   @override
   String get styleEditorCodeCopied => 'Код стиля скопирован';
@@ -3880,10 +3850,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryCardStyleCoverInset => 'Обложка с отступами';
 
   @override
-  String get diaryCardStyleCoverInsetSubtitle =>
-      'С полями и скруглёнными углами, а не от края до края';
-
-  @override
   String get diaryCardStyleCoverDivider => 'Разделитель под обложкой';
 
   @override
@@ -3897,14 +3863,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryCardStyleFirstImageCoverSubtitle =>
-      'Записи без обложки показывают первое фото из текста; если выключено, видны только заданные вами обложки';
+      'Берёт первое фото из текста, если нет обложки';
 
   @override
   String get diaryCardStyleCollage => 'Коллаж из фото';
 
   @override
-  String get diaryCardStyleCollageSubtitle =>
-      'Верхняя обложка собирает до трёх фото из записи';
+  String get diaryCardStyleCollageSubtitle => 'До 3 фото из записи';
 
   @override
   String get diaryCardStyleCoverFallback => 'Если нет обложки';
@@ -3926,18 +3891,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Без заголовка показывать первую строку текста';
 
   @override
-  String get diaryCardStyleShowUntitledSubtitle =>
-      'Если выключено, строка заголовка пропускается';
-
-  @override
   String get diaryCardStyleShowPreview => 'Показывать отрывок';
 
   @override
   String get diaryCardStyleShowNotebooks => 'Показывать блокноты';
-
-  @override
-  String get diaryCardStyleShowNotebooksSubtitle =>
-      'Показывать после меток блокноты, в которых лежит запись';
 
   @override
   String get diaryCardStyleTitleLines => 'Строк в заголовке';
@@ -3984,10 +3941,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryCardStylePinnedTint => 'Выделять закреплённые цветом';
-
-  @override
-  String get diaryCardStylePinnedTintSubtitle =>
-      'Лёгкая заливка и обводка в цвете темы';
 
   @override
   String get diaryCardStyleShowMood => 'Показывать настроение';
@@ -4154,7 +4107,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryCardStyleEnsureContrastSubtitle =>
-      'Если цвет текста сливается с карточкой, заменять его на более контрастный';
+      'Автоподбор контрастного цвета текста';
 
   @override
   String get diaryCardStyleBackground => 'Цвет карточки';
@@ -4164,10 +4117,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryCardStyleGradient => 'Градиент';
-
-  @override
-  String get diaryCardStyleGradientSubtitle =>
-      'Плавный переход от цвета карточки ко второму цвету';
 
   @override
   String get diaryCardStyleGradientEnd => 'Второй цвет градиента';
@@ -4270,10 +4219,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get styleEditorColorDarkAuto =>
       'Подбирать цвет для тёмной темы автоматически';
-
-  @override
-  String get styleEditorColorDarkAutoSubtitle =>
-      'Вывести из светлого цвета хорошо читаемый цвет для тёмной темы';
 
   @override
   String get styleEditorHexLabel => 'Цвет в HEX';
@@ -4544,10 +4489,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleSeedIntensity => 'Насыщенность цвета';
 
   @override
-  String get diaryPreviewStyleSeedIntensityHint =>
-      '«Мягкая» сдержанна, как тема приложения; «Исходная» сохраняет собственную глубину цвета; «Яркая» — самая насыщенная.';
-
-  @override
   String get diaryPreviewStyleSeedIntensitySoft => 'Мягкая';
 
   @override
@@ -4560,10 +4501,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleSeedFallback => 'Если цвета нет';
 
   @override
-  String get diaryPreviewStyleSeedFallbackHint =>
-      'Цвета для записей без настроения или тегов.';
-
-  @override
   String get diaryPreviewStyleSeedFallbackApp => 'Тема приложения';
 
   @override
@@ -4573,29 +4510,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleTintPaper => 'Тонировать бумагу';
 
   @override
-  String get diaryPreviewStyleTintPaperHint =>
-      'Фон страницы получает лёгкий оттенок базового цвета';
-
-  @override
   String get diaryPreviewStyleTintScrim => 'Тонировать вуаль фона';
 
   @override
   String get diaryPreviewStyleTintScrimHint =>
-      'При фоновом изображении вуаль окрашивается в базовый цвет каждой записи (например, в цвет настроения); её плотность по-прежнему задаётся в разделе «Фон и материал»';
+      'Действует только с фоновым изображением';
 
   @override
   String get diaryPreviewStyleMoodColors => 'Цвета настроений';
 
   @override
-  String get diaryPreviewStyleMoodColorsHint =>
-      'Цвет каждого настроения меняется в разделе «Эмодзи настроения»';
-
-  @override
   String get diaryPreviewStylePreviewMood => 'Настроение образца';
 
   @override
-  String get diaryPreviewStylePreviewMoodHint =>
-      'Меняет только настроение образца в предпросмотре выше';
+  String get diaryPreviewStylePreviewMoodHint => 'Меняет только пример выше';
 
   @override
   String get diaryPreviewStylePreviewMoodSample => 'Как в образце';
@@ -4629,14 +4557,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryPreviewStylePaperHint =>
-      'Если бумага темнее или светлее темы, вся страница переключается под неё, чтобы текст оставался читаемым.';
+      'При контрастной бумаге страница автоматически меняет светлый/тёмный режим.';
 
   @override
   String get diaryPreviewStyleTextColor => 'Свой цвет текста';
 
   @override
   String get diaryPreviewStyleTextColorHint =>
-      'Если контраст с бумагой слишком низкий, используется цвет по умолчанию.';
+      'При низком контрасте возвращается цвет по умолчанию';
 
   @override
   String get diaryPreviewStyleLayoutGroup => 'Макет';
@@ -4649,7 +4577,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleLimitWidthSubtitle =>
-      'Текст по центру на планшетах и в альбомной ориентации';
+      'По центру на широких экранах';
 
   @override
   String get diaryPreviewStyleContentWidth => 'Максимальная ширина текста';
@@ -4682,15 +4610,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleProgress => 'Линия прогресса чтения';
 
   @override
-  String get diaryPreviewStyleProgressSubtitle =>
-      'Тонкая линия вверху растёт по мере чтения';
-
-  @override
   String get diaryPreviewStyleBackToTop => 'Кнопка «Наверх»';
-
-  @override
-  String get diaryPreviewStyleBackToTopSubtitle =>
-      'Появляется после полутора экранов';
 
   @override
   String get diaryPreviewStyleCoverMode => 'Вид';
@@ -4727,10 +4647,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleCoverFade => 'Затухание при прокрутке';
 
   @override
-  String get diaryPreviewStyleCoverFadeSubtitle =>
-      'При прокрутке вверх обложка бледнеет и немного уменьшается';
-
-  @override
   String get diaryPreviewStyleCoverFirstImage =>
       'Без обложки — первое фото из записи';
 
@@ -4740,10 +4656,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get diaryPreviewStyleTitleUntitled =>
       'Показывать «Без названия», если нет заголовка';
-
-  @override
-  String get diaryPreviewStyleTitleUntitledSubtitle =>
-      'Если выключено, строка заголовка пропускается';
 
   @override
   String get diaryPreviewStyleTitleScale => 'Размер заголовка';
@@ -4779,15 +4691,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleTitleDivider => 'Линия под заголовком';
 
   @override
-  String get diaryPreviewStyleTitleDividerSubtitle =>
-      'Светлая тонкая линия между заголовком и текстом';
-
-  @override
   String get diaryPreviewStyleTitleBodyGap => 'Отступ перед текстом';
-
-  @override
-  String get diaryPreviewStyleTitleBodyGapSubtitle =>
-      'Если линия включена, такой отступ остаётся над ней и под ней';
 
   @override
   String get diaryPreviewStyleMetaPosition => 'Расположение';
@@ -4898,23 +4802,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleTodoToggle => 'Отмечать задачи при чтении';
 
   @override
-  String get diaryPreviewStyleTodoToggleSubtitle =>
-      'Отметки сохраняются автоматически';
-
-  @override
   String get diaryPreviewStyleTextSelection =>
       'Выделение текста долгим нажатием';
 
   @override
-  String get diaryPreviewStyleTextSelectionSubtitle =>
-      'Можно выделить и скопировать часть записи';
-
-  @override
   String get diaryPreviewStyleDoubleTapEdit => 'Правка двойным касанием';
-
-  @override
-  String get diaryPreviewStyleDoubleTapEditSubtitle =>
-      'Редактор откроется с курсором в месте касания';
 
   @override
   String diaryPreviewStyleSampleOf(int index, int count) {
@@ -4987,10 +4879,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleSwipe => 'Листать записи свайпом';
 
   @override
-  String get diaryPreviewStyleSwipeSubtitle =>
-      'В порядке списка, из которого открыта запись';
-
-  @override
   String get diaryPreviewStyleSwipeSensitivity => 'Чувствительность';
 
   @override
@@ -5001,10 +4889,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleSensitivityStrict => 'Строгая';
-
-  @override
-  String get diaryPreviewStyleSensitivityHint =>
-      'Чем правее вариант, тем горизонтальнее должен быть свайп; для «Строгой» нужно ещё протянуть на полэкрана или резко смахнуть.';
 
   @override
   String get diaryPreviewStyleHapticOnPage => 'Вибрация при листании';
@@ -5028,10 +4912,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryPreviewStyleEdgeHint => 'Подсказка на краях';
 
   @override
-  String get diaryPreviewStyleEdgeHintSubtitle =>
-      'Когда вы тянете дальше первой или последней записи';
-
-  @override
   String get diaryPreviewStyleTopBarTitlePosition => 'Номер';
 
   @override
@@ -5039,7 +4919,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataMgmtCloudBackupSubtitle =>
-      'Копирование в облачные хранилища, WebDAV или объектные хранилища и восстановление из них';
+      'Облако, WebDAV и объектное хранилище';
 
   @override
   String get cloudBackupTitle => 'Резервное копирование в облако';
@@ -5789,7 +5669,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataMgmtExportDiariesSubtitle =>
-      'По дате или тегам в PDF, Word, Markdown, веб-страницу и другие форматы';
+      'Экспорт в PDF, Word, Markdown и др.';
 
   @override
   String get diaryExportSheetTitle => 'Экспорт записей';
@@ -6118,7 +5998,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsDayPhotoSuggestionsSubtitle =>
-      'Когда вы пишете запись за прошедший день, под заголовком появятся фото этого дня. Если выключено, их можно открыть из меню в правом верхнем углу редактора.';
+      'Показывать фото дня для прошлых дат';
 
   @override
   String get settingsToolbarAlwaysVisible =>
@@ -6126,14 +6006,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsToolbarAlwaysVisibleSubtitle =>
-      'Панель инструментов остаётся внизу редактора, когда экранная клавиатура скрыта или вы печатаете на физической клавиатуре.';
+      'Оставлять на экране без клавиатуры';
 
   @override
   String get settingsOpenDiaryInEditor => 'Открывать записи в редакторе';
-
-  @override
-  String get settingsOpenDiaryInEditorSubtitle =>
-      'Нажатие на запись сразу открывает её для правки — в том же оформлении, что и просмотр.';
 
   @override
   String get diaryReadingAiMenu => 'ИИ';
@@ -6273,7 +6149,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleLongImageSubtitle =>
-      'Изображения, высота которых минимум в 3 раза больше ширины, например длинные скриншоты. Нажмите на свёрнутое, чтобы увидеть его целиком.';
+      'Выше ширины в 3+ раза; нажмите, чтобы раскрыть';
 
   @override
   String get diaryPreviewStyleLongImageFold => 'Свёрнуто';
@@ -6933,10 +6809,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Предлагать шаблоны для новых записей';
 
   @override
-  String get diaryTemplatesStripSwitchSubtitle =>
-      'Показывать «Начать с шаблона» под заголовком пустой записи';
-
-  @override
   String get diaryTemplatesAutoApply => 'Применять автоматически';
 
   @override
@@ -6974,7 +6846,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryTemplatesAutoApplyIntro =>
-      'Новые пустые записи начинаются с шаблона, и каждый раз это можно отменить. Интервалы времени действуют, только когда вы пишете за сегодня.';
+      'Применяется к новым пустым записям (можно отменить); интервалы — только для сегодня.';
 
   @override
   String get diaryTemplatesAutoApplyRulesGroup => 'По времени суток';
@@ -7003,7 +6875,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryTemplatesAutoApplyOverlapHint =>
-      'Если интервалы пересекаются, приоритет у заданных на определённые дни недели, затем — у более коротких.';
+      'При пересечении приоритет у правил с днями недели, затем у более коротких.';
 
   @override
   String diaryTemplatesAutoApplyRange(String start, String end) {
@@ -8970,40 +8842,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsFeaturesTitle => 'Функции';
 
   @override
-  String get settingsFeaturesSubtitle => 'Выберите нужные разделы и функции';
-
-  @override
   String get settingsFeaturesPagesGroup => 'Разделы';
 
   @override
   String get settingsFeaturesPagesFooter =>
-      '«Записи» и «Настройки» есть всегда. Отключённые разделы пропадут с нижней панели, а данные останутся без изменений.';
+      '«Записи» и «Настройки» остаются всегда; отключение лишь скрывает вкладку.';
 
   @override
   String get settingsFeaturesCalendarSubtitle =>
-      'Записи по месяцам с лунным календарём, праздниками и памятными датами';
+      'Записи по месяцам и календарь';
 
   @override
   String get settingsFeaturesExploreSubtitle =>
-      'Статистика, «В этот день», динамика настроения и фотостена';
+      'Статистика, «В этот день» и фотостена';
 
   @override
   String get settingsFeaturesFeaturesGroup => 'Функции дневника';
 
   @override
   String get settingsFeaturesFeaturesFooter =>
-      'При отключении функции её пункты и параметры скрываются. Данные сохраняются и вернутся, когда вы снова её включите.';
+      'Отключение лишь скрывает функцию; все данные сохраняются.';
 
   @override
   String get settingsFeaturesNotebooksSubtitle =>
-      'Распределяйте записи по блокнотам, делите на главы и экспортируйте в виде книги';
+      'Блокноты, главы и экспорт в книгу';
 
   @override
   String get settingsFeaturesAnniversaries => 'Памятные даты';
 
   @override
   String get settingsFeaturesAnniversariesSubtitle =>
-      'Памятные даты и обратный отсчёт с отметками в календаре';
+      'Памятные даты и обратный отсчёт';
 
   @override
   String get settingsFeaturesTemplates => 'Шаблоны записей';
@@ -9017,14 +8886,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFeaturesTimeCapsulesSubtitle =>
-      'Письма в будущее: открываются только в назначенный срок';
+      'Записи в будущее: откроются в срок';
 
   @override
   String get settingsFeaturesSwipeArchive => 'Архивация смахиванием';
 
   @override
   String get settingsFeaturesSwipeArchiveSubtitle =>
-      'Смахните карточку записи влево, чтобы архивировать её, или влево в «Архиве», чтобы вернуть';
+      'Свайп влево для архивации и возврата';
 
   @override
   String get settingsFeaturesNotebooksOffTitle => 'Отключить блокноты?';
@@ -9215,10 +9084,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeBarStyleShapeGroup => 'Форма';
 
   @override
-  String get homeBarStyleShapeFooter =>
-      'Высота панели подстраивается под размер значков и подписей; углы подсветки концентричны панели.';
-
-  @override
   String get homeBarStyleRoundness => 'Скругление углов';
 
   @override
@@ -9247,10 +9112,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeBarStyleTopBarHairline => 'Разделитель верхней панели';
 
   @override
-  String get homeBarStyleTopBarHairlineSubtitle =>
-      'Тонкая линия по нижнему краю стеклянных верхних панелей';
-
-  @override
   String get homeBarStyleOpacity => 'Непрозрачность';
 
   @override
@@ -9272,8 +9133,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeBarStyleFabInline => 'Рядом с панелью';
 
   @override
-  String get homeBarStyleFabFooter =>
-      'Показывается только в разделе «Записи»; рядом с панелью отображается только значок.';
+  String get homeBarStyleFabFooter => 'Показывается только в разделе «Записи».';
 
   @override
   String get homeBarStyleLabels => 'Подписи';
@@ -9302,21 +9162,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeBarStyleSettingsEntryFooter =>
-      'В меню «Ещё» на панели станет на один раздел меньше, а «Настройки» откроются через «Ещё» в правом верхнем углу «Записей».';
+      'В меню «Ещё» настройки открываются из правого верхнего угла «Записей».';
 
   @override
   String get homeBarStyleHideOnScroll => 'Скрывать панель при прокрутке вниз';
 
   @override
-  String get homeBarStyleHideOnScrollSubtitle =>
-      'Освобождает место при прокрутке вниз и появляется снова при прокрутке вверх или в начале страницы';
-
-  @override
   String get homeBarStyleIndicatorFollows => 'Индикатор следует за свайпом';
-
-  @override
-  String get homeBarStyleIndicatorFollowsSubtitle =>
-      'При перелистывании страниц свайпом индикатор выбора движется вслед за пальцем';
 
   @override
   String get codeBlockPanelTitle => 'Блок кода';
@@ -9359,9 +9211,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeBlockStyleTitle => 'Стиль блоков кода';
 
   @override
-  String get codeBlockStyleSubtitle => 'Тема, номера строк, шрифт и заголовок';
-
-  @override
   String get codeBlockStyleTabTheme => 'Тема';
 
   @override
@@ -9389,27 +9238,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeBlockLineNumbersTitle => 'Номера строк';
 
   @override
-  String get codeBlockLineNumbersSubtitle => 'Нумеровать каждую строку кода';
-
-  @override
   String get codeBlockHeaderTitle => 'Панель заголовка';
-
-  @override
-  String get codeBlockHeaderSubtitle =>
-      'Показывать сверху язык и кнопку копирования';
 
   @override
   String get codeBlockAutoDetectTitle => 'Определять язык';
 
   @override
-  String get codeBlockAutoDetectSubtitle =>
-      'Определять язык блоков кода, где он не указан, и подсвечивать синтаксис';
-
-  @override
   String get codeBlockBorderTitle => 'Рамка';
-
-  @override
-  String get codeBlockBorderSubtitle => 'Обводить блоки кода тонкой рамкой';
 
   @override
   String get codeBlockRadiusTitle => 'Скругление углов';
@@ -9425,7 +9260,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get codeBlockFontMissing =>
-      'Файла выбранного шрифта больше нет на этом устройстве, поэтому код пока отображается системным моноширинным шрифтом. Импортируйте шрифт заново в разделе «Шрифт и оформление текста» или выберите другой.';
+      'Файл шрифта не найден; пока используется системный моноширинный шрифт.';
 
   @override
   String get codeBlockFontSizeTitle => 'Размер шрифта';
@@ -9886,12 +9721,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceAreaOffNote =>
-      'В этой области фон не показывается, остаётся цвет темы.';
+  String get appSurfaceAreaOffNote => 'Без фона, используется цвет темы.';
 
   @override
   String get appSurfaceAreaCustomNote =>
-      'В этой области используется свой фон, заданный ниже; изображение и параметры могут по отдельности брать значения из общего фона или с другой страницы.';
+      'Свой фон ниже; изображение и параметры можно связать с другой страницей.';
 
   @override
   String get appSurfaceAreaPreviewNote =>
@@ -9902,7 +9736,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appSurfaceGlobalFooter =>
-      'Все области используют общий фон, пока вы не выберете область выше и не настроите её отдельно.';
+      'Области используют общий фон; любую можно настроить отдельно выше.';
 
   @override
   String get appSurfaceAreaBackground => 'Свой фон';
@@ -9948,7 +9782,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appSurfaceFocusHint =>
-      'Нажмите на изображение или проведите по нему, чтобы выбрать часть, которая останется видна при обрезке.';
+      'Нажмите или потяните, чтобы выбрать центр кадра';
 
   @override
   String appSurfaceFocusSemantics(String x, String y) {
@@ -9969,7 +9803,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appSurfaceFollowSourceHint =>
-      'Если ниже «Изображение» или «Параметры» берутся из источника, используется то, что сейчас показывает выбранная страница, и при её изменении меняется и здесь.';
+      'При связывании синхронизирует текущие настройки выбранной страницы.';
 
   @override
   String appSurfaceSourceShows(String kind) {
@@ -9997,7 +9831,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appSurfaceFollowParamsHint =>
-      'Фокус, размытие и вуали — все вместе';
+      'Синхронизация фокуса, размытия и вуали';
 
   @override
   String appSurfaceFollowImageNote(String source) {
@@ -10017,10 +9851,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appSurfaceGlassGlass => 'Стекло';
-
-  @override
-  String get appSurfaceGlassStyleFooter =>
-      '«Стекло» позволяет фону и содержимому просвечивать сквозь компоненты; «Классика» оставляет их непрозрачными.';
 
   @override
   String get appSurfaceGlassPerComponent => 'По компонентам';
@@ -10073,10 +9903,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appSurfaceGlassBorder => 'Контур';
 
   @override
-  String get appSurfaceGlassBorderSubtitle =>
-      'Обводит края компонентов на фоне близкого к ним цвета';
-
-  @override
   String get appSurfaceGlassHighContrast =>
       'В режиме высокой контрастности стекло автоматически становится непрозрачным.';
 
@@ -10099,10 +9925,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryToolbarSizeTitle => 'Размер панели инструментов';
-
-  @override
-  String get diaryToolbarSizeSubtitle =>
-      'Кнопки и значки масштабируются вместе. Инструменты, которые не помещаются в один ряд, уходят в «Другие инструменты».';
 
   @override
   String get diaryToolbarSizeSmall => 'Маленький';
@@ -11199,22 +11021,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exploreLookCompactNumbers => 'Сокращать большие числа';
 
   @override
-  String get exploreLookCompactNumbersSubtitle =>
-      'Показывать 12 345 как «12 тыс.»';
+  String get exploreLookCompactNumbersSubtitle => 'Напр., 12 тыс.';
 
   @override
   String get exploreLookAnimations => 'Анимация графиков';
 
   @override
-  String get exploreLookAnimationsSubtitle =>
-      'При появлении графики вырастают, а числа нарастают';
-
-  @override
   String get exploreLookWide => 'Широкие экраны';
 
   @override
-  String get exploreLookWideFooter =>
-      'На узких экранах, например на телефонах, всегда один столбец.';
+  String get exploreLookWideFooter => 'На узких экранах всегда один столбец.';
 
   @override
   String get exploreLookColumns => 'Столбцы';
@@ -11232,15 +11048,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exploreRangeBar => 'Показывать панель периода';
 
   @override
-  String get exploreRangeBarSubtitle =>
-      'Переключение между неделей, месяцем, годом и всем временем вверху «Обзора»';
-
-  @override
   String get exploreRangeCurrent => 'Период';
 
   @override
   String get exploreRangeFooter =>
-      'Период влияет на сводку, теги, привычки письма, распределение настроений, места и погоду; у остальных карточек свои временные рамки.';
+      'Влияет на сводку, теги, привычки, настроение, места и погоду.';
 
   @override
   String get exploreSampleWeatherSunny => 'Солнечно';
@@ -11262,7 +11074,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFeaturesCommentsSubtitle =>
-      'Оставляйте заметки в конце записи, когда перечитываете её; сама запись не меняется';
+      'Заметки в конце записи без правок текста';
 
   @override
   String diaryCommentsHeading(int count) {
@@ -11657,8 +11469,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncTitle => 'Синхронизация по локальной сети';
 
   @override
-  String get lanSyncEntrySubtitleUnpaired =>
-      'Синхронизация записей между устройствами в одной сети Wi-Fi';
+  String get lanSyncEntrySubtitleUnpaired => 'Синхронизация в одной сети Wi-Fi';
 
   @override
   String lanSyncEntrySubtitlePaired(int count, String ago) {
@@ -11792,15 +11603,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncAutoSync => 'Автосинхронизация';
 
   @override
-  String get lanSyncAutoSyncSubtitle =>
-      'Синхронизироваться с сопряжёнными устройствами автоматически, пока Jotsy открыт';
+  String get lanSyncAutoSyncSubtitle => 'Автосинхронизация при открытом Jotsy';
 
   @override
   String get lanSyncSyncSettings => 'Синхронизировать настройки';
 
   @override
   String get lanSyncSyncSettingsSubtitle =>
-      'Если включить на обоих устройствах, синхронизируются и настройки оформления, редактора и другие. Порядок тегов, эмодзи и цвета настроения, а также включение функций вроде комментариев или блокнотов синхронизируются всегда';
+      'Синхронизация настроек при включении на обоих устройствах (теги и настроение — всегда)';
 
   @override
   String get lanSyncOnline => 'В сети';
@@ -12569,12 +12379,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не в сети — будет использован последний известный адрес';
 
   @override
-  String get lanSyncPeerAutoSyncSubtitle =>
-      'Синхронизироваться с этим устройством автоматически, пока приложение открыто';
-
-  @override
   String get lanSyncPeerAutoSyncGlobalOff =>
-      'Автосинхронизация выключена в «Параметрах синхронизации», поэтому пока это не действует';
+      'Не действует, пока выключена общая автосинхронизация';
 
   @override
   String get lanSyncAliasTitle => 'Псевдоним';
@@ -12679,7 +12485,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFeaturesAiSubtitle =>
-      'Письмо, отклики, итоги и чат через ваш собственный API ИИ';
+      'Письмо, итоги и чат через ваш API ИИ';
 
   @override
   String get aiPersonaAssistantName => 'Помощник по дневнику';
@@ -12953,12 +12759,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiSettingsTitle => 'ИИ-помощник';
 
   @override
-  String get aiSettingsEntrySubtitle =>
-      'Провайдеры, модели, персоны и конфиденциальность';
-
-  @override
   String get aiSettingsFooter =>
-      'Ничего не проходит через разработчика: запросы идут напрямую с этого устройства к настроенному вами провайдеру. API-ключи хранятся только на этом устройстве и не попадают в резервные копии и синхронизацию.';
+      'Запросы идут напрямую к вашему провайдеру. API-ключи хранятся только на устройстве и не копируются.';
 
   @override
   String get aiStatusNotConfiguredTitle => 'ИИ-сервис не настроен';
@@ -13010,42 +12812,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiRoutingTitle => 'Назначение моделей';
 
   @override
-  String get aiRoutingSubtitle => 'Разные модели для разных функций';
-
-  @override
   String get aiGroupFeatures => 'Функции';
 
   @override
   String get aiGroupFeaturesFooter =>
-      'Выключение функции лишь скрывает её. Уже созданные ИИ материалы сохраняются.';
+      'Отключение лишь скрывает пункты; записи сохраняются.';
 
   @override
   String get aiModuleWriting => 'Помощник в письме';
 
   @override
   String get aiModuleWritingSubtitle =>
-      'Продолжение, улучшение текста, смена тона, перевод и ваши команды в редакторе';
+      'Продолжение, правка, перевод и свои команды';
 
   @override
   String get aiModuleSuggest => 'Умное заполнение';
 
   @override
   String get aiModuleSuggestSubtitle =>
-      'Генерация заголовков, подсказки тегов и настроения';
+      'Подсказки заголовка, тегов и настроения';
 
   @override
   String get aiModuleReply => 'Отклики ИИ';
 
   @override
-  String get aiModuleReplySubtitle =>
-      'ИИ прочитает запись и ответит вам на странице просмотра';
+  String get aiModuleReplySubtitle => 'Отклик ИИ после прочтения записи';
 
   @override
   String get aiModulePrompts => 'Идеи для письма';
 
   @override
-  String get aiModulePromptsSubtitle =>
-      'Несколько вопросов, когда не знаете, о чём написать';
+  String get aiModulePromptsSubtitle => 'Вопросы и идеи для новых записей';
 
   @override
   String get aiModuleRecap => 'Итоги и наблюдения';
@@ -13058,15 +12855,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiModuleChat => 'Чат и действия';
 
   @override
-  String get aiModuleChatSubtitle =>
-      'Спрашивайте о дневнике или поручите ИИ искать, писать записи, наводить порядок и менять настройки';
+  String get aiModuleChatSubtitle => 'Вопросы, аналитика и порядок в дневнике';
 
   @override
   String get aiModuleVision => 'Распознавание изображений';
 
   @override
   String get aiModuleVisionSubtitle =>
-      'Фото из записей и из чата отправляются вместе с текстом; если модель не принимает изображения — только текст';
+      'Отправлять изображения моделям с поддержкой зрения';
 
   @override
   String get aiOptionTitleButton =>
@@ -13077,14 +12873,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiOptionAutoSuggestSubtitle =>
-      'Запись отправляется один раз, чтобы предложить заголовок, теги и настроение; ничего не заполняется, пока вы не нажмёте';
+      'Отправляет текст за подсказками; вставка по нажатию';
 
   @override
   String get aiOptionAutoReply => 'Отклик после публикации';
-
-  @override
-  String get aiOptionAutoReplySubtitle =>
-      'Каждая новая запись отправляется один раз для отклика';
 
   @override
   String get aiOptionPromptsStrip => 'Идеи в новых записях';
@@ -13097,8 +12889,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiOptionPromptsRecent => 'Учитывать недавние записи';
 
   @override
-  String get aiOptionPromptsRecentSubtitle =>
-      'Отправляются фрагменты последних записей, чтобы вопросы были более личными';
+  String get aiOptionPromptsRecentSubtitle => 'Опираться на недавние записи';
 
   @override
   String get aiOptionPromptStyle => 'Вставлять как';
@@ -13138,10 +12929,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiOptionRetrieval => 'Поиск записей';
-
-  @override
-  String get aiOptionRetrievalSubtitle =>
-      'Умный поиск сначала разбирается в вопросе, поиск по ключевым словам ищет только совпадения слов, а недавние — читает лишь последние дни';
 
   @override
   String get aiRetrievalSmart => 'Умный';
@@ -13228,14 +13015,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiPersonasTitle => 'Персоны';
 
   @override
-  String get aiPersonasSubtitle => 'Чьим голосом звучат отклики, чат и итоги';
-
-  @override
   String get aiActionsTitle => 'Команды для текста';
-
-  @override
-  String get aiActionsSubtitle =>
-      'Порядок, скрытие, правка промптов и свои команды';
 
   @override
   String get aiProfileTitle => 'Обо мне и стиль';
@@ -13275,10 +13055,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiCreativity => 'Креативность';
 
   @override
-  String get aiCreativitySubtitle =>
-      'Действует только у провайдеров, принимающих параметр temperature';
-
-  @override
   String get aiCreativityPrecise => 'Точно';
 
   @override
@@ -13294,18 +13070,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiPrivacyTitle => 'Конфиденциальность';
 
   @override
-  String get aiPrivacySubtitle => 'Что отправляется и какие записи исключены';
-
-  @override
   String get aiUsageTitle => 'Расход';
 
   @override
-  String get aiUsageSubtitle =>
-      'Запросы и токены, отправленные с этого устройства';
-
-  @override
   String get aiProvidersFooter =>
-      'Если модель по умолчанию не выбрана, используется первый доступный провайдер. Изменить это можно в разделе «Назначение моделей».';
+      'Если модель по умолчанию не задана, используется первый доступный провайдер.';
 
   @override
   String aiProviderModelsCount(int count) {
@@ -13445,15 +13214,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiModelReasoningToggle => 'Запрашивать рассуждения';
 
   @override
-  String get aiModelReasoningSubtitle =>
-      'Просить модель показывать ход мыслей; если модель это не поддерживает, запрос повторяется без этого';
-
-  @override
   String get aiModelToolsToggle => 'Поддерживает вызов инструментов';
 
   @override
   String get aiModelToolsSubtitle =>
-      'Ассистент сможет сам выполнять действия в приложении; если модель это не поддерживает, остаются обычные ответы на вопросы';
+      'Разрешить вызов инструментов в приложении';
 
   @override
   String get aiToolGetAppContext => 'Проверка даты и состояния приложения';
@@ -14105,14 +13870,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiOptionAgentChangesSubtitle =>
-      'Создавать и править записи, упорядочивать теги и блокноты, добавлять задачи, менять настройки; любое изменение можно отменить, удаление — только после подтверждения';
+      'Создание и правка записей, тегов и задач (отменяемо; удаление с подтверждением)';
 
   @override
   String get aiOptionAgentConfirm => 'Подтверждать каждое изменение';
 
   @override
   String get aiOptionAgentConfirmSubtitle =>
-      'Если выключено, изменения выполняются сразу и их можно отменить; удаление всегда требует подтверждения';
+      'Если выкл. — сразу (удаление всегда с подтверждением)';
 
   @override
   String get aiDestinationDiary => 'Эта запись';
@@ -14158,14 +13923,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiOptionAgentSubtitle =>
-      'Искать и считать записи, смотреть календарь и задачи, открывать страницы; если выключено или не поддерживается — только ответы по найденным записям';
+      'Поиск, подсчёт и действия в приложении; иначе только ответы';
 
   @override
   String get aiOptionAgentSteps => 'Максимум шагов на ответ';
 
   @override
   String get aiOptionAgentStepsSubtitle =>
-      'За шаг можно вызвать несколько инструментов; при лимите последний шаг — только ответ, без лимита можно остановить в любой момент';
+      'Лимит шагов с инструментами на ответ';
 
   @override
   String aiSteps(int count) {
@@ -14346,21 +14111,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiProviderStreamSubtitle =>
-      'Показывать ответ по мере генерации; отключите, если промежуточный сервис это не поддерживает';
+      'Вывод по мере генерации; выкл., если не поддерживается';
 
   @override
   String get aiProviderIncludeUsage => 'Запрашивать расход';
 
   @override
   String get aiProviderIncludeUsageSubtitle =>
-      'Запрашивать расход токенов при потоковом выводе; отключите, если запросы завершаются ошибкой';
+      'Запрашивать токены при потоке; выкл. при ошибках';
 
   @override
   String get aiProviderSendTemperature => 'Отправлять temperature';
 
   @override
   String get aiProviderSendTemperatureSubtitle =>
-      'Новые модели Claude его не принимают, поэтому для Anthropic он выключен';
+      'Некоторые модели не принимают; для Anthropic выкл.';
 
   @override
   String get aiProviderTimeout => 'Ожидание первого токена';
@@ -14572,7 +14337,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiActionsFooter =>
-      'Перетаскивайте, чтобы изменить порядок. В редакторе команды идут в том же порядке.';
+      'Перетаскивайте, чтобы изменить порядок в редакторе.';
 
   @override
   String get aiActionAdd => 'Новая команда';
@@ -14664,14 +14429,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiProfileFooter =>
-      'Это отправляется с каждым запросом. Оставьте поля пустыми, чтобы ничего не отправлять.';
+      'Отправляется с каждым запросом; оставьте пустым, чтобы не слать.';
 
   @override
   String get aiPrivacySendGroup => 'Отправлять вместе с записями';
 
   @override
   String get aiPrivacySendFooter =>
-      'Заголовки и текст отправляются всегда. Личные блокноты, корзина и ещё не открытые капсулы времени не отправляются никогда.';
+      'Личные блокноты, корзина и закрытые капсулы никогда не отправляются.';
 
   @override
   String get aiPrivacyDate => 'Дата';
@@ -14721,8 +14486,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiPrivacyBudget => 'Отправлять не более';
 
   @override
-  String get aiPrivacyBudgetSubtitle =>
-      'Записи отправляются целиком; текст обрезается, только если один запрос превысит этот объём.';
+  String get aiPrivacyBudgetSubtitle => 'Лимит слов на один запрос';
 
   @override
   String aiWords(int count) {
@@ -14738,10 +14502,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiPrivacyConfirmGroup => 'Подтверждение перед отправкой';
 
   @override
-  String get aiPrivacyConfirmSubtitle =>
-      'Впервые — один раз для каждого провайдера. Если несколько — чат и итоги всегда показывают, сколько будет отправлено. Всегда — подтверждать каждый запрос.';
-
-  @override
   String get aiConfirmFirstTime => 'Впервые';
 
   @override
@@ -14755,7 +14515,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiPrivacyAllowPrivateSubtitle =>
-      'Помощник по тексту и отклики ИИ станут доступны в личных блокнотах. Чат и итоги по-прежнему их не читают.';
+      'Только для правки и откликов; чат и итоги их не читают';
 
   @override
   String get aiPrivacyResetHosts => 'Снова спрашивать для всех провайдеров';
@@ -14823,7 +14583,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      'Чаты, отклики ИИ и итоги хранятся на этом устройстве и в полных резервных копиях. Они никогда не синхронизируются по локальной сети.';
+      'Хранятся локально, входят в полные копии, не синхронизируются по LAN.';
 
   @override
   String get aiPrivacyClearRecords => 'Очистить все данные ИИ';
@@ -15653,9 +15413,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiSettingsOpenHub => 'Открыть ИИ-помощника';
 
   @override
-  String get aiSettingsOpenHubSubtitle => 'Вопросы к дневнику и итоги периода';
-
-  @override
   String get aiProtocolOpenAiResponses => 'OpenAI Responses';
 
   @override
@@ -15746,14 +15503,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cloudIncrementalSectionHint =>
-      '«Создать копию» загружает только новые фото и изменённые данные — то, что уже есть в облачном хранилище, повторно не загружается. При восстановлении на этом устройстве тоже скачивается только недостающее, что экономит трафик хранилища.';
+      'Загружаются только изменения и новые медиа, а при восстановлении скачивается лишь недостающее.';
 
   @override
   String get cloudIncrementalKeepTitle => 'Хранить';
 
   @override
   String get cloudIncrementalKeepSubtitle =>
-      'Более старые инкрементные копии удаляются автоматически вместе с фото и медиафайлами, которые использовались только в них';
+      'Старые снимки и неиспользуемые медиа удаляются автоматически';
 
   @override
   String get cloudIncrementalKeepAll => 'Все';
@@ -15768,11 +15525,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cloudAutoBackupSubtitle =>
-      'Когда подходит срок, копия создаётся в фоне при открытии или закрытии приложения. Если нового больше 50 MB, копию нужно будет создать вручную';
+      'Тихое резервирование по сроку; более 50 MB — вручную';
 
   @override
-  String get cloudAutoBackupNeedsChain =>
-      'Перед включением один раз создайте копию вручную';
+  String get cloudAutoBackupNeedsChain => 'Сначала создайте копию вручную';
 
   @override
   String get cloudAutoBackupIntervalTitle => 'Частота';
@@ -16059,7 +15815,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appLockMethodFooter =>
-      'Этот способ используется для блокировки приложения, заблокированных блокнотов и подтверждения сопряжения по локальной сети.';
+      'Используется для блокировки, закрытых блокнотов и LAN-сопряжения.';
 
   @override
   String get appLockNeedsPasscode =>
@@ -16070,7 +15826,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appLockMethodSystemDescription =>
-      'Отпечаток, лицо или блокировка экрана телефона';
+      'Биометрия или блокировка устройства';
 
   @override
   String get appLockMethodSystemUnavailable => 'Недоступно на этом устройстве';
@@ -16080,7 +15836,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appLockMethodPasscodeDescription =>
-      'Отдельный цифровой код или графический ключ, не связанный с блокировкой экрана';
+      'Отдельный ПИН-код или графический ключ';
 
   @override
   String passcodeCurrentForm(String form) {
@@ -16092,7 +15848,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get passcodeBiometricSubtitle =>
-      'Разблокировка отпечатком или лицом вместо кода. Для отключения блокировки и смены кода по-прежнему нужен код.';
+      'Для важных действий по-прежнему нужен код';
 
   @override
   String get appLockStatusPasscode => 'Вкл. · код приложения';
@@ -16101,8 +15857,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appLockStatusSystem => 'Вкл. · системная проверка';
 
   @override
-  String get appLockStatusOffPasscode =>
-      'Выкл. · заблокированные блокноты открываются кодом приложения';
+  String get appLockStatusOffPasscode => 'Выкл. · для блокнотов действует код';
 
   @override
   String get appLockStatusOff => 'Выкл.';
@@ -16121,9 +15876,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsAppearance => 'Оформление';
-
-  @override
-  String get settingsAppearanceSubtitle => 'Тема, фон и стили страниц';
 
   @override
   String get settingsEditor => 'Редактор';
@@ -16231,10 +15983,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appLockOnScreenOff => 'Блокировать при блокировке экрана';
 
   @override
-  String get appLockOnScreenOffSubtitle =>
-      'После блокировки телефона или отключения экрана для возврата потребуется подтверждение';
-
-  @override
   String get appLockWhenIdle => 'Блокировать при бездействии';
 
   @override
@@ -16249,7 +15997,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appLockAutoPromptSubtitle =>
-      'Сразу показывать проверку отпечатка, лица или системную проверку на экране блокировки. Если выключено — нажмите, чтобы подтвердить.';
+      'Сразу запрашивать проверку на экране блокировки';
 
   @override
   String get appLockPrivacyTitle => 'Конфиденциальность';
@@ -16259,7 +16007,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get appLockSecureScreenSubtitle =>
-      'Скриншоты и запись экрана будут пустыми, а в недавних приложениях содержимое скрыто';
+      'Запрет скриншотов, записи и превью в недавних';
 
   @override
   String get appLockLoosenReason =>
@@ -17113,7 +16861,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsPublishOnLeaveSubtitle =>
-      'При возврате новая запись сохраняется как запись, а не как черновик';
+      'Сохранять запись при возврате без черновика';
 
   @override
   String get publishOnLeaveFailedKeptDraft =>
@@ -17124,7 +16872,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsManualSaveSubtitle =>
-      'Правки в готовых записях сохраняются только по кнопке «Сохранить»; при возврате с несохранёнными правками появится вопрос';
+      'Сохранять правки готовых записей вручную';
 
   @override
   String get diaryEditSaved => 'Сохранено';
@@ -17302,7 +17050,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFeaturesTodosSubtitle =>
-      'Задачи, списки и напоминания отдельно от дневника';
+      'Отдельные задачи, списки и напоминания';
 
   @override
   String get todoViewToday => 'Сегодня';
@@ -18300,14 +18048,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get todoSettingsTitle => 'Задачи';
 
   @override
-  String get todoSettingsSubtitle => 'Списки, отображение и напоминания';
-
-  @override
   String get todoSettingsDisplayGroup => 'Отображение';
-
-  @override
-  String get todoSettingsShowCompletedSubtitle =>
-      'Показывать выполненные задачи внизу списков и входящих';
 
   @override
   String get todoSettingsDefaultList => 'Новые задачи попадают в';
@@ -18374,15 +18115,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get todoSettingsHideContent => 'Скрывать текст на экране блокировки';
 
   @override
-  String get todoSettingsHideContentSubtitle =>
-      'На экране блокировки видно только, что есть напоминание; текст — после разблокировки';
-
-  @override
   String get todoSettingsDigest => 'Ежедневная сводка';
 
   @override
   String get todoSettingsDigestSubtitle =>
-      'Уведомление каждый день: сколько задач на сегодня и сколько просрочено';
+      'Ежедневная сводка задач на сегодня и просроченных';
 
   @override
   String get todoSettingsDigestTime => 'Время сводки';
@@ -18407,7 +18144,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoSettingsDesktopNote =>
-      'На компьютере напоминания появляются, только пока Jotsy открыт. Пока приложение закрыто, напоминания не всплывают.';
+      'Напоминания работают, только пока Jotsy открыт.';
 
   @override
   String get todoSettingsReliability =>
@@ -18429,7 +18166,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoSettingsBatterySubtitle =>
-      'Отключите оптимизацию батареи, чтобы напоминания приходили вовремя, даже когда Jotsy закрыт';
+      'Отключите, чтобы система не задерживала напоминания';
 
   @override
   String get todoSettingsExactPermission => 'Будильники и напоминания';
@@ -18724,7 +18461,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoSettingsSmartParseSubtitle =>
-      'Распознавать «завтра в 15:00 #Работа !!!» как дату, список и приоритет';
+      'Распознаёт дату, список и приоритет в «завтра 15:00 #Работа !!!»';
 
   @override
   String get aiToolOpenPageAny => 'Открыть страницу';
@@ -19295,9 +19032,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetsTitle => 'Виджеты';
 
   @override
-  String get homeWidgetsSubtitle => 'Дневник, даты и ярлыки на главном экране';
-
-  @override
   String get homeWidgetsInstalledGroup => 'На главном экране';
 
   @override
@@ -19371,8 +19105,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetPaletteWallpaper => 'Обои';
 
   @override
-  String get homeWidgetPaletteWallpaperHint =>
-      'На Android 12 и новее цвета берутся из обоев.';
+  String get homeWidgetPaletteWallpaperHint => 'По обоям на Android 12+';
 
   @override
   String get homeWidgetPaletteCustom => 'Свой цвет';
@@ -19480,7 +19213,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetQuickShowGreeting => 'Дата и приветствие';
 
   @override
-  String get homeWidgetQuickShowGreetingHint => 'В размере 2×2 и больше';
+  String get homeWidgetQuickShowGreetingHint => 'Только 2×2 и больше';
 
   @override
   String get homeWidgetTodayLunar => 'Лунный календарь и сезоны';
@@ -19603,7 +19336,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetTodayMoodHint =>
-      'В размере 4×2 и выше. Нажмите на лицо, чтобы отметить настроение, ещё раз — чтобы снять.';
+      'На крупных размерах; нажатие ставит или снимает';
 
   @override
   String get homeWidgetTodayMoodPrompt => 'Как настроение?';
@@ -19631,7 +19364,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetMoodCalendarMoodsHint =>
-      'Сначала настроение дня, иначе среднее по записям за день.';
+      'Сначала настроение дня, иначе среднее записей';
 
   @override
   String get homeWidgetMoodCalendarWritten => 'Точка в дни с записями';
@@ -19660,10 +19393,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get homeWidgetTodoShowCompleted => 'Выполненные сегодня';
-
-  @override
-  String get homeWidgetTodoShowCompletedHint =>
-      'Зачёркнуты и стоят в конце. Нажмите, чтобы вернуть.';
 
   @override
   String get homeWidgetTodoShowDue => 'Срок и время';
@@ -19723,18 +19452,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetShowPhoto => 'Сначала фото';
 
   @override
-  String get homeWidgetShowPhotoHint =>
-      'Сначала обложка, затем первое фото в записи.';
+  String get homeWidgetShowPhotoHint => 'Сначала обложка, затем первое фото';
 
   @override
   String get homeWidgetShowExcerpt => 'Отрывок';
 
   @override
   String get homeWidgetRecentShowPhotos => 'Миниатюры';
-
-  @override
-  String get homeWidgetRecentShowPhotosHint =>
-      'У записей с фото в начале строки — фото, у остальных — дата.';
 
   @override
   String get homeWidgetRecentSource => 'Показывать';
@@ -19808,15 +19532,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetStatsShowHeatmap => 'Тепловая карта';
 
   @override
-  String get homeWidgetStatsShowHeatmapHint =>
-      'В размерах 4×2 и 4×4 — сколько вы писали каждый день последних недель.';
+  String get homeWidgetStatsShowHeatmapHint => 'Только 4×2 и 4×4';
 
   @override
   String get homeWidgetPhotoSource => 'Фото из';
 
   @override
   String get homeWidgetPhotoSourceOnThisDayHint =>
-      'Записи около этого дня в прошлые годы. Если фото нет, показываются недавние.';
+      'Около этого дня в прошлые годы; иначе недавние';
 
   @override
   String get homeWidgetPhotoShowDate => 'Дата';
@@ -20087,8 +19810,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get homeWidgetStatsMonthlyGoalOff => 'Выкл.';
 
   @override
-  String get homeWidgetStatsMonthlyGoalHint =>
-      'Показывается волнистой шкалой в размере 4×4.';
+  String get homeWidgetStatsMonthlyGoalHint => 'Только 4×4';
 
   @override
   String homeWidgetStatsGoalProgress(int current, int goal) {
@@ -20611,7 +20333,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFeaturesMindMapsSubtitle =>
-      'Превращайте запись в карту или вставляйте карту в текст';
+      'Записи-карты и вставка карт в текст';
 
   @override
   String get mindMapAdd => 'Добавить';
@@ -21252,7 +20974,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storageLocationDescription =>
-      'Здесь хранятся база дневников, фото, видео, аудиозаписи, вложения, фоны, импортированные шрифты и состояние синхронизации. Настройки и код-пароль остаются в системной папке конфигурации.';
+      'Хранит базу записей и медиа. Настройки и код-пароль остаются в системной папке конфигурации.';
 
   @override
   String get storageLocationOpenFolder => 'Открыть папку';
@@ -21405,16 +21127,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsExpandPublishPanel => 'Раскрывать детали при публикации';
 
   @override
-  String get settingsExpandPublishPanelSubtitle =>
-      'Автоматически открывать нижнюю панель деталей на странице публикации новой записи';
-
-  @override
   String get settingsDefaultMediaThumbnail =>
       'Вставлять фото и видео миниатюрами';
-
-  @override
-  String get settingsDefaultMediaThumbnailSubtitle =>
-      'Новые изображения и видео по умолчанию вставляются в виде компактных миниатюр';
 
   @override
   String get aiTaskTodos => 'Разбор и упорядочивание задач';
@@ -21423,8 +21137,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiModuleTodos => 'Помощник для задач';
 
   @override
-  String get aiModuleTodosSubtitle =>
-      'Разбить задачу на шаги и превратить абзац в несколько задач';
+  String get aiModuleTodosSubtitle => 'Разбивка на шаги и разбор списка задач';
 
   @override
   String get aiPromptTodoSystem =>
@@ -21713,7 +21426,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsFeaturesTodoFocusSubtitle =>
-      'Фокус и перерывы по методу помидора с учётом времени по задачам';
+      'Таймер фокуса по методу помидора';
 
   @override
   String todoFocusRounds(int count) {
@@ -22440,15 +22153,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
-      'Показывать оглавление сбоку при наличии нескольких заголовков';
+      'Боковое оглавление при нескольких заголовках';
 
   @override
   String get diaryPreviewStyleRememberScrollPosition =>
       'Запоминать позицию прокрутки';
-
-  @override
-  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
-      'Возвращаться к последнему месту при повторном открытии и переключении между чтением и правкой';
 
   @override
   String get aiChatWelcomeStart => 'С чего начать';
@@ -22611,7 +22320,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiModuleMemorySubtitle =>
-      'Запоминает предпочтения, людей и события между чатами (по умолчанию выкл.)';
+      'Запоминает предпочтения, людей и события';
 
   @override
   String get aiTaskMemory => 'Обработка памяти';
@@ -22620,21 +22329,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiMemoryTitle => 'Память';
 
   @override
-  String get aiMemorySubtitle => 'Управление тем, что ИИ помнит о вас';
-
-  @override
   String get aiMemoryToggleTitle => 'Использовать память';
 
   @override
   String get aiMemoryToggleSubtitle =>
-      'ИИ запоминает ваши предпочтения, людей и события, используя только выбранного вами провайдера.';
+      'Запоминает предпочтения, людей и события через вашего провайдера';
 
   @override
   String get aiProfileStyleOnlyTitle => 'Стиль письма';
-
-  @override
-  String get aiProfileStyleOnlySubtitle =>
-      'Предпочитаемый тон и стиль для инструментов письма';
 
   @override
   String get aiProfileAboutMeMovedTitle =>
@@ -22642,7 +22344,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiProfileAboutMeMovedSubtitle =>
-      'Просматривайте и редактируйте заметки о себе на странице «Память».';
+      'Просмотр и правка на странице «Память».';
 
   @override
   String get aiMemorySearchHint => 'Поиск по памяти';
@@ -22854,65 +22556,57 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiMemoryOptUseInChat => 'Использовать в чатах';
 
   @override
-  String get aiMemoryOptUseInChatSub =>
-      'Добавлять краткую сводку в начале чата и искать по запросу';
-
-  @override
   String get aiMemoryOptUseInFeatures =>
       'Использовать в ответах, идеях и обзорах';
 
   @override
   String get aiMemoryOptUseInFeaturesSub =>
-      'Учитывать релевантную память в ответах, подсказках, обзорах и правках';
+      'Учитывать в откликах, подсказках, обзорах и правках';
 
   @override
   String get aiMemoryOptAllowAiWrites => 'Разрешить ИИ сохранять в чатах';
-
-  @override
-  String get aiMemoryOptAllowAiWritesSub =>
-      'Если выключено, ИИ не создаёт записи — управлять ими можно вручную';
 
   @override
   String get aiMemoryOptAutoConfirm => 'Автоподтверждение выводов из дневника';
 
   @override
   String get aiMemoryOptAutoConfirmSub =>
-      'Если выключено, выводы из дневника сначала попадают на проверку (закономерности всегда проверяются)';
+      'Если выкл., сначала попадает на проверку';
 
   @override
   String get aiMemoryOptLearnDiaries => 'Учиться по дневникам';
 
   @override
   String get aiMemoryOptLearnDiariesSub =>
-      'Если выключено, обработка охватывает только прошлые чаты';
+      'Если выкл., только по прошлым чатам';
 
   @override
   String get aiMemoryOptAutoConsolidate => 'Автоматическая обработка памяти';
 
   @override
   String get aiMemoryOptAutoConsolidateSub =>
-      'По умолчанию выкл. При включении тихо обрабатывает новые записи через уже подтверждённого провайдера.';
+      'Тихо обрабатывает по мере накопления новых записей';
 
   @override
   String get aiMemoryOptPatterns => 'Выявлять закономерности';
 
   @override
   String get aiMemoryOptPatternsSub =>
-      'Находить статистические тенденции настроения и привычек (всегда на проверку, без диагнозов)';
+      'Локальный поиск тенденций настроения и привычек (с проверкой)';
 
   @override
   String get aiMemoryOptSensitive => 'Разрешить чувствительные темы';
 
   @override
   String get aiMemoryOptSensitiveSub =>
-      'Разрешить запоминание и передачу тем здоровья, психологии и финансов выбранному провайдеру';
+      'Здоровье, психология и финансы (передаётся провайдеру)';
 
   @override
   String get aiMemoryOptSnapshotBudget => 'Размер сводки памяти';
 
   @override
   String get aiMemoryOptSnapshotBudgetSub =>
-      'Максимум слов памяти, передаваемых в начале чата';
+      'Максимум слов памяти в начале чата';
 
   @override
   String aiMemoryWords(int count) {
@@ -23203,7 +22897,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsAutoLocationSubtitle =>
-      'Записывать место и погоду при создании записи (можно ввести вручную)';
+      'Автозапись места и погоды при написании';
 
   @override
   String get onboardingSplashSubtitle => 'Тихий личный дневник';
@@ -23851,7 +23545,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dataMgmtLocalBackupSubtitle =>
-      'Резервные копии в локальную папку, SD-карту или каталог синхронизации по расписанию';
+      'Локальная папка, расписание и шифрование';
 
   @override
   String get localBackupTitle => 'Локальное резервирование';
@@ -23958,14 +23652,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localBackupPolicyHint =>
-      'Инкрементальный режим дедуплицирует медиа и экономит место; полный ZIP создаёт один автономный архив.';
+      'Инкрементальный режим экономит место; полный ZIP создаёт один удобный файл.';
 
   @override
   String get localBackupModeTitle => 'Формат копий';
-
-  @override
-  String get localBackupModeSubtitle =>
-      'Используется для авторезервирования и быстрой копии';
 
   @override
   String get localBackupModeIncremental => 'Инкремент.';
@@ -23978,7 +23668,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localBackupKeepSubtitle =>
-      'Старые копии Jotsy сверх лимита удаляются автоматически; сторонние файлы в папке не затрагиваются';
+      'Удаляются только старые копии Jotsy; чужие файлы не затрагиваются';
 
   @override
   String localBackupKeepCount(int count) {
@@ -23993,11 +23683,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localBackupAutoSubtitle =>
-      'Выполняется тихо при изменениях после истечения интервала; без изменений пропускается';
+      'Тихо сохраняет по расписанию при изменениях';
 
   @override
   String get localBackupAutoNeedsChain =>
-      'Сначала выполните одну ручную инкрементальную копию для инициализации цепочки и пароля';
+      'Сначала создайте одну инкрементальную копию вручную';
 
   @override
   String get localBackupIntervalTitle => 'Частота';
@@ -24029,23 +23719,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localBackupEncryptionIncrementalOn =>
-      'AES-256 включено · Нажмите, чтобы сбросить пароль цепочки';
+      'Зашифровано (AES-256) · Нажмите для сброса';
 
   @override
   String get localBackupEncryptionIncrementalOff =>
-      'Без шифрования · Нажмите для сброса и установки пароля';
+      'Без шифрования · Нажмите для сброса и пароля';
 
   @override
   String get localBackupEncryptionIncrementalUnset =>
       'Задаётся при первой инкрементальной копии';
 
   @override
-  String get localBackupEncryptionFullZipOn =>
-      'Пароль AES-256 для полных ZIP задан';
+  String get localBackupEncryptionFullZipOn => 'Зашифровано (AES-256)';
 
   @override
   String get localBackupEncryptionFullZipOff =>
-      'Без шифрования · Нажмите, чтобы задать пароль для ZIP';
+      'Без шифрования · Нажмите, чтобы задать пароль';
 
   @override
   String get localBackupZipPasswordDialogTitle => 'Пароль шифрования ZIP';

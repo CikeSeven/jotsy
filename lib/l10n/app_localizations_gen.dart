@@ -306,12 +306,6 @@ abstract class AppLocalizations {
   /// **'Font size'**
   String get settingsFontScale;
 
-  /// Subtitle for font size setting in settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust app UI font size'**
-  String get settingsFontScaleSubtitle;
-
   /// Preview text shown in font scale dialog.
   ///
   /// In en, this message translates to:
@@ -359,12 +353,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App Lock'**
   String get settingsAppLock;
-
-  /// Subtitle for app lock switch in settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Require authentication when opening the app'**
-  String get settingsAppLockSubtitle;
 
   /// Prompt shown when local authentication is unsupported.
   ///
@@ -414,12 +402,6 @@ abstract class AppLocalizations {
   /// **'Editor'**
   String get settingsEditorTitle;
 
-  /// Subtitle for editor settings entry on root settings page.
-  ///
-  /// In en, this message translates to:
-  /// **'Fonts, layout, toolbar and code blocks'**
-  String get settingsEditorSubtitle;
-
   /// Setting title for customizing the fixed 10 mood emojis.
   ///
   /// In en, this message translates to:
@@ -447,7 +429,7 @@ abstract class AppLocalizations {
   /// Mood emojis page: note under the mood color strip.
   ///
   /// In en, this message translates to:
-  /// **'Colors are used by the Mood color basis on the reading page and by mood colors on diary cards. Tap the swatch next to an emoji to change it.'**
+  /// **'Tap a swatch to change a mood\'s color for cards and preview.'**
   String get settingsMoodOptionsColorsHint;
 
   /// Error message when saving mood emoji settings fails.
@@ -465,7 +447,7 @@ abstract class AppLocalizations {
   /// Auto-generated metadata for settingsDataManagementSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Backup and restore, import and export, cloud backup'**
+  /// **'Backup, import & export'**
   String get settingsDataManagementSubtitle;
 
   /// Auto-generated metadata for settingsTagManagement.
@@ -483,7 +465,7 @@ abstract class AppLocalizations {
   /// Subtitle for tag memory setting explaining that selected diary tag filters are restored.
   ///
   /// In en, this message translates to:
-  /// **'Remember selected diary tags and restore them next time'**
+  /// **'Restore selected tags on next launch'**
   String get settingsTagMemorySubtitle;
 
   /// Auto-generated metadata for settingsRecycleBin.
@@ -909,7 +891,7 @@ abstract class AppLocalizations {
   /// 自动检查开关的说明。
   ///
   /// In en, this message translates to:
-  /// **'When you open or return to the app, at most every 2 hours; only reads public release info'**
+  /// **'Checks periodically using public release info only'**
   String get appUpdateAutoCheckSubtitle;
 
   /// 下载线路设置项与面板标题。
@@ -1101,7 +1083,7 @@ abstract class AppLocalizations {
   /// Auto-generated metadata for dataMgmtExportSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Export a ZIP containing diaries, tags, settings, images, recordings, videos, and attachments'**
+  /// **'Full ZIP backup with entries, media & settings'**
   String get dataMgmtExportSubtitle;
 
   /// Auto-generated metadata for dataMgmtImport.
@@ -1113,13 +1095,13 @@ abstract class AppLocalizations {
   /// Auto-generated metadata for dataMgmtImportSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Import a full backup or a diary file, merging or overwriting'**
+  /// **'Restore from backup or diary file (merge or overwrite)'**
   String get dataMgmtImportSubtitle;
 
   /// Auto-generated metadata for dataMgmtHint.
   ///
   /// In en, this message translates to:
-  /// **'To export a single diary, use the More menu on its preview page. Merging only adds diaries this device doesn\'t have and never changes existing ones; overwriting permanently replaces data on this device, so export a backup first.'**
+  /// **'Merge adds missing entries without changing existing ones. Overwrite replaces local data — back up first.'**
   String get dataMgmtHint;
 
   /// Auto-generated metadata for dataMgmtBusyExport.
@@ -1599,7 +1581,7 @@ abstract class AppLocalizations {
   /// Auto-generated metadata for autoT0044.
   ///
   /// In en, this message translates to:
-  /// **'Current top 4: {p0}'**
+  /// **'First 4: {p0}'**
   String autoT0044(String p0);
 
   /// Auto-generated metadata for autoT0045.
@@ -2457,19 +2439,19 @@ abstract class AppLocalizations {
   /// Auto-generated metadata for autoT0188.
   ///
   /// In en, this message translates to:
-  /// **'Apply inline code style to selected text'**
+  /// **'Format as inline code'**
   String get autoT0188;
 
   /// Auto-generated metadata for autoT0189.
   ///
   /// In en, this message translates to:
-  /// **'Turn into a code block; inside one, tap to pick a language, copy or exit.'**
+  /// **'Insert or edit a code block'**
   String get autoT0189;
 
   /// Auto-generated metadata for autoT0190.
   ///
   /// In en, this message translates to:
-  /// **'Shows both indent increase/decrease buttons'**
+  /// **'Includes indent & outdent'**
   String get autoT0190;
 
   /// Auto-generated metadata for autoT0191.
@@ -3771,7 +3753,7 @@ abstract class AppLocalizations {
   /// Subtitle listing the diary apps whose exports can be imported.
   ///
   /// In en, this message translates to:
-  /// **'Day One, Evernote, Google Keep, Obsidian, Xiaomi Notes and 13 more'**
+  /// **'Day One, Obsidian & 16 more sources'**
   String get dataMgmtImportJournalSubtitle;
 
   /// Title of the sheet that picks the app the export comes from.
@@ -5244,16 +5226,10 @@ abstract class AppLocalizations {
   /// **'System font'**
   String get diaryTypographyFontSystem;
 
-  /// Description of the system font option.
-  ///
-  /// In en, this message translates to:
-  /// **'Follows the font your device uses'**
-  String get diaryTypographyFontSystemHint;
-
   /// Body font & layout: notice shown when the selected imported font file is missing.
   ///
   /// In en, this message translates to:
-  /// **'The selected font file is no longer on this device, so HarmonyOS Sans is used for now. Import it again or pick another font.'**
+  /// **'Font file missing; using built-in font for now.'**
   String get diaryTypographyFontMissing;
 
   /// Body font & layout: import font file entry and file picker title.
@@ -5265,7 +5241,7 @@ abstract class AppLocalizations {
   /// Body font & layout: description of the import entry.
   ///
   /// In en, this message translates to:
-  /// **'TTF, OTF or TTC; it becomes the body font once imported'**
+  /// **'TTF, OTF, or TTC'**
   String get diaryTypographyImportFontHint;
 
   /// Body font & layout: switch that makes the selected font the app-wide interface font.
@@ -5277,7 +5253,7 @@ abstract class AppLocalizations {
   /// Body font & layout: description under the whole-app font switch.
   ///
   /// In en, this message translates to:
-  /// **'When off, the font is used only for diary titles, text and diary cards'**
+  /// **'When off, applies to diary content only'**
   String get diaryTypographyApplyToAppHint;
 
   /// Body font & layout: busy label while importing a font.
@@ -5385,7 +5361,7 @@ abstract class AppLocalizations {
   /// Body layout: subtitle explaining that Pangu spacing only affects rendering and does not modify stored text.
   ///
   /// In en, this message translates to:
-  /// **'Add visual spacing between CJK characters and Latin letters or numbers without editing text'**
+  /// **'Visual spacing between CJK & Latin/numbers'**
   String get diaryTypographyPanguSpacingHint;
 
   /// Body layout: tooltip of the decrease button; label is the value name.
@@ -5405,12 +5381,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset layout'**
   String get diaryTypographyReset;
-
-  /// Body font & layout: footer explaining where the settings apply.
-  ///
-  /// In en, this message translates to:
-  /// **'Size, spacing and indent apply when writing, reading and publishing diaries.'**
-  String get diaryTypographyScopeHint;
 
   /// Body layout preview: sample title.
   ///
@@ -5565,7 +5535,7 @@ abstract class AppLocalizations {
   /// Diary card style settings: note below the layout-only groups.
   ///
   /// In en, this message translates to:
-  /// **'Switch between list and waterfall above the preview to adjust the other layout'**
+  /// **'Switch list / waterfall above the preview.'**
   String get diaryCardStyleModeFootnote;
 
   /// Diary card style settings: the “Presets” tab.
@@ -5763,7 +5733,7 @@ abstract class AppLocalizations {
   /// Diary card style settings: note under the blur slider; blur is only visible on pages with a background image.
   ///
   /// In en, this message translates to:
-  /// **'Blur shows only on pages with a background image'**
+  /// **'Requires a page background image'**
   String get diaryCardStyleBlurSubtitle;
 
   /// Diary card style settings: message after applying a preset or saved style (can be undone).
@@ -5856,23 +5826,11 @@ abstract class AppLocalizations {
   /// **'Copy style code'**
   String get styleEditorCopyCode;
 
-  /// Diary card style settings: description of Copy style code.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it to a friend or keep it as a backup'**
-  String get styleEditorCopyCodeSubtitle;
-
   /// Diary card style settings: imports a style code from the clipboard.
   ///
   /// In en, this message translates to:
   /// **'Import from clipboard'**
   String get styleEditorImportCode;
-
-  /// Diary card style settings: description of Import from clipboard.
-  ///
-  /// In en, this message translates to:
-  /// **'Apply a style code someone shared'**
-  String get styleEditorImportCodeSubtitle;
 
   /// Diary card style settings: message after copying the style code.
   ///
@@ -6078,12 +6036,6 @@ abstract class AppLocalizations {
   /// **'Inset cover'**
   String get diaryCardStyleCoverInset;
 
-  /// Diary card style settings: description of Inset cover.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep a margin and rounded corners instead of running edge to edge'**
-  String get diaryCardStyleCoverInsetSubtitle;
-
   /// Diary card style settings: thin line between a full-width top cover and the text.
   ///
   /// In en, this message translates to:
@@ -6111,7 +6063,7 @@ abstract class AppLocalizations {
   /// Diary card style settings: description of Use first photo as cover.
   ///
   /// In en, this message translates to:
-  /// **'Entries without a cover show their first photo; when off, only covers you set are shown'**
+  /// **'Uses first body photo if no cover is set'**
   String get diaryCardStyleFirstImageCoverSubtitle;
 
   /// Diary card style settings: combines several photos in a top cover.
@@ -6123,7 +6075,7 @@ abstract class AppLocalizations {
   /// Diary card style settings: description of Photo collage.
   ///
   /// In en, this message translates to:
-  /// **'Top covers combine up to three photos from the entry'**
+  /// **'Up to 3 body photos'**
   String get diaryCardStyleCollageSubtitle;
 
   /// Diary card style settings: what fills the cover spot when an entry has no photo.
@@ -6162,12 +6114,6 @@ abstract class AppLocalizations {
   /// **'Use the first line as the title when there is none'**
   String get diaryCardStyleShowUntitled;
 
-  /// Diary card style settings: explanation of the first-line-as-title switch.
-  ///
-  /// In en, this message translates to:
-  /// **'When off, the title line is left out'**
-  String get diaryCardStyleShowUntitledSubtitle;
-
   /// Diary card style settings: whether to show the text excerpt.
   ///
   /// In en, this message translates to:
@@ -6179,12 +6125,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show notebooks'**
   String get diaryCardStyleShowNotebooks;
-
-  /// Caption under the show notebooks toggle on the diary card style settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the notebooks this entry is in, after its tags'**
-  String get diaryCardStyleShowNotebooksSubtitle;
 
   /// Diary card style settings: maximum lines for the title.
   ///
@@ -6257,12 +6197,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tint pinned cards'**
   String get diaryCardStylePinnedTint;
-
-  /// Diary card style settings: description of Tint pinned cards.
-  ///
-  /// In en, this message translates to:
-  /// **'A light theme-colored fill and border'**
-  String get diaryCardStylePinnedTintSubtitle;
 
   /// Diary card style settings: whether to show the mood.
   ///
@@ -6585,7 +6519,7 @@ abstract class AppLocalizations {
   /// Diary card style settings: description of Keep text readable.
   ///
   /// In en, this message translates to:
-  /// **'When a text color blends into the card, use a clearer one'**
+  /// **'Auto-adjust text color when contrast is low'**
   String get diaryCardStyleEnsureContrastSubtitle;
 
   /// Diary card style settings: card background color.
@@ -6605,12 +6539,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gradient'**
   String get diaryCardStyleGradient;
-
-  /// Diary card style settings: description of Gradient.
-  ///
-  /// In en, this message translates to:
-  /// **'Blend from the card color into a second color'**
-  String get diaryCardStyleGradientSubtitle;
 
   /// Diary card style settings: end color of the gradient.
   ///
@@ -6809,12 +6737,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick the dark color automatically'**
   String get styleEditorColorDarkAuto;
-
-  /// Diary card style settings: description of the automatic dark color.
-  ///
-  /// In en, this message translates to:
-  /// **'Derive a readable dark-mode color from the light one'**
-  String get styleEditorColorDarkAutoSubtitle;
 
   /// Diary card style settings: label of the hex color field.
   ///
@@ -7260,12 +7182,6 @@ abstract class AppLocalizations {
   /// **'Color intensity'**
   String get diaryPreviewStyleSeedIntensity;
 
-  /// Diary preview style settings: note under Color intensity.
-  ///
-  /// In en, this message translates to:
-  /// **'Soft is as restrained as the app theme; True color follows the color’s own depth; Vivid is the most saturated.'**
-  String get diaryPreviewStyleSeedIntensityHint;
-
   /// Diary preview style settings: color intensity option (same scheme as the app theme).
   ///
   /// In en, this message translates to:
@@ -7290,12 +7206,6 @@ abstract class AppLocalizations {
   /// **'When there\'s no color'**
   String get diaryPreviewStyleSeedFallback;
 
-  /// Diary preview style settings: note under When there's no color.
-  ///
-  /// In en, this message translates to:
-  /// **'Colors for entries without a mood or tag.'**
-  String get diaryPreviewStyleSeedFallbackHint;
-
   /// Diary preview style settings: fallback option: keep the app theme.
   ///
   /// In en, this message translates to:
@@ -7314,12 +7224,6 @@ abstract class AppLocalizations {
   /// **'Tint the paper'**
   String get diaryPreviewStyleTintPaper;
 
-  /// Diary preview style settings: subtitle of Tint the paper.
-  ///
-  /// In en, this message translates to:
-  /// **'The page background takes a light wash of the basis color'**
-  String get diaryPreviewStyleTintPaperHint;
-
   /// Diary preview style settings: switch: with a background image, the veil takes this diary's basis color.
   ///
   /// In en, this message translates to:
@@ -7329,7 +7233,7 @@ abstract class AppLocalizations {
   /// Diary preview style settings: subtitle of Tint the background veil.
   ///
   /// In en, this message translates to:
-  /// **'With a background image, the veil takes each diary\'s basis color (such as its mood color); its strength still follows Background & Material'**
+  /// **'Applies with a background image only'**
   String get diaryPreviewStyleTintScrimHint;
 
   /// Diary preview style settings: link to the mood emojis page to change mood colors.
@@ -7337,12 +7241,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mood colors'**
   String get diaryPreviewStyleMoodColors;
-
-  /// Diary preview style settings: subtitle of the Mood colors link.
-  ///
-  /// In en, this message translates to:
-  /// **'Change each mood\'s color in Mood emojis'**
-  String get diaryPreviewStyleMoodColorsHint;
 
   /// Diary preview style settings: which mood the sample in the preview uses.
   ///
@@ -7353,7 +7251,7 @@ abstract class AppLocalizations {
   /// Diary preview style settings: note under Preview mood.
   ///
   /// In en, this message translates to:
-  /// **'Only changes the sample’s mood in the preview above'**
+  /// **'Changes preview sample only'**
   String get diaryPreviewStylePreviewMoodHint;
 
   /// Diary preview style settings: preview mood option: use the sample's own mood.
@@ -7419,7 +7317,7 @@ abstract class AppLocalizations {
   /// Diary preview style settings: note under the paper choice.
   ///
   /// In en, this message translates to:
-  /// **'On paper darker or lighter than the theme, the whole page switches to match so text stays readable.'**
+  /// **'Switches page light/dark mode automatically to match paper.'**
   String get diaryPreviewStylePaperHint;
 
   /// Diary preview style settings: switch for a custom body text color.
@@ -7431,7 +7329,7 @@ abstract class AppLocalizations {
   /// Diary preview style settings: note for custom text and title colors.
   ///
   /// In en, this message translates to:
-  /// **'Falls back to the default color when contrast with the paper is too low.'**
+  /// **'Falls back to default if contrast is too low'**
   String get diaryPreviewStyleTextColorHint;
 
   /// Diary preview style settings: group title.
@@ -7455,7 +7353,7 @@ abstract class AppLocalizations {
   /// Diary preview style settings: switch subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Centers the text on tablets and in landscape'**
+  /// **'Centered on wide screens'**
   String get diaryPreviewStyleLimitWidthSubtitle;
 
   /// Diary preview style settings: slider title.
@@ -7518,23 +7416,11 @@ abstract class AppLocalizations {
   /// **'Reading progress line'**
   String get diaryPreviewStyleProgress;
 
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'A thin line at the top grows as you read'**
-  String get diaryPreviewStyleProgressSubtitle;
-
   /// Diary preview style settings: switch title.
   ///
   /// In en, this message translates to:
   /// **'Back-to-top button'**
   String get diaryPreviewStyleBackToTop;
-
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Shows up after a screen and a half'**
-  String get diaryPreviewStyleBackToTopSubtitle;
 
   /// Diary preview style settings: cover display setting title.
   ///
@@ -7602,12 +7488,6 @@ abstract class AppLocalizations {
   /// **'Fade on scroll'**
   String get diaryPreviewStyleCoverFade;
 
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The cover fades and shrinks a little as you scroll up'**
-  String get diaryPreviewStyleCoverFadeSubtitle;
-
   /// Diary preview style settings: switch title.
   ///
   /// In en, this message translates to:
@@ -7625,12 +7505,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show “Untitled” when there is no title'**
   String get diaryPreviewStyleTitleUntitled;
-
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'When off, the title line is left out'**
-  String get diaryPreviewStyleTitleUntitledSubtitle;
 
   /// Diary preview style settings: slider title.
   ///
@@ -7698,23 +7572,11 @@ abstract class AppLocalizations {
   /// **'Line below title'**
   String get diaryPreviewStyleTitleDivider;
 
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'A light, thin line between the title and the text'**
-  String get diaryPreviewStyleTitleDividerSubtitle;
-
   /// Diary preview style settings: slider title for the space between the title area and the text.
   ///
   /// In en, this message translates to:
   /// **'Space before text'**
   String get diaryPreviewStyleTitleBodyGap;
-
-  /// Diary preview style settings: slider subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'With the line on, this space is kept above and below it'**
-  String get diaryPreviewStyleTitleBodyGapSubtitle;
 
   /// Diary preview style settings: setting title.
   ///
@@ -7926,35 +7788,17 @@ abstract class AppLocalizations {
   /// **'Tick to-dos while reading'**
   String get diaryPreviewStyleTodoToggle;
 
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Ticks are saved automatically'**
-  String get diaryPreviewStyleTodoToggleSubtitle;
-
   /// Diary preview style settings: switch title.
   ///
   /// In en, this message translates to:
   /// **'Select text by long-press'**
   String get diaryPreviewStyleTextSelection;
 
-  /// Diary preview style settings: switch subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Select and copy parts of the entry'**
-  String get diaryPreviewStyleTextSelectionSubtitle;
-
   /// Diary preview style settings: switch title (double-tap the entry text to open the editor).
   ///
   /// In en, this message translates to:
   /// **'Double-tap to edit'**
   String get diaryPreviewStyleDoubleTapEdit;
-
-  /// Diary preview style settings: switch subtitle (the cursor lands where you double-tapped).
-  ///
-  /// In en, this message translates to:
-  /// **'Opens the editor with the cursor where you tapped'**
-  String get diaryPreviewStyleDoubleTapEditSubtitle;
 
   /// Diary preview style settings: screen reader label of the sample indicator.
   ///
@@ -8070,12 +7914,6 @@ abstract class AppLocalizations {
   /// **'Swipe between diaries'**
   String get diaryPreviewStyleSwipe;
 
-  /// Diary preview style settings: subtitle of the swipe switch.
-  ///
-  /// In en, this message translates to:
-  /// **'In the order of the list you opened it from'**
-  String get diaryPreviewStyleSwipeSubtitle;
-
   /// Diary preview style settings: swipe sensitivity.
   ///
   /// In en, this message translates to:
@@ -8099,12 +7937,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Strict'**
   String get diaryPreviewStyleSensitivityStrict;
-
-  /// Diary preview style settings: explanation of swipe sensitivity.
-  ///
-  /// In en, this message translates to:
-  /// **'Further right needs a flatter swipe; Strict also needs a half-screen drag or a firm flick.'**
-  String get diaryPreviewStyleSensitivityHint;
 
   /// Diary preview style settings: haptic feedback on page turn.
   ///
@@ -8148,12 +7980,6 @@ abstract class AppLocalizations {
   /// **'Hint at either end'**
   String get diaryPreviewStyleEdgeHint;
 
-  /// Diary preview style settings: subtitle of the edge hint switch.
-  ///
-  /// In en, this message translates to:
-  /// **'When you pull past the first or last diary'**
-  String get diaryPreviewStyleEdgeHintSubtitle;
-
   /// Diary preview style settings: top bar title shows the position (e.g. 3 / 57).
   ///
   /// In en, this message translates to:
@@ -8169,7 +7995,7 @@ abstract class AppLocalizations {
   /// Data management: cloud backup entry subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Back up to cloud drives, WebDAV or object storage and restore from them'**
+  /// **'Cloud drive, WebDAV & object storage'**
   String get dataMgmtCloudBackupSubtitle;
 
   /// Cloud backup page title.
@@ -9363,7 +9189,7 @@ abstract class AppLocalizations {
   /// Subtitle of the diary export entry in data management.
   ///
   /// In en, this message translates to:
-  /// **'Export by date or tag as PDF, Word, Markdown, web page and more'**
+  /// **'Export as PDF, Word, Markdown & more'**
   String get dataMgmtExportDiariesSubtitle;
 
   /// Title of the export sheet.
@@ -9855,7 +9681,7 @@ abstract class AppLocalizations {
   /// Editor settings: description of the backfill photo suggestion switch.
   ///
   /// In en, this message translates to:
-  /// **'When backfilling a past day, list that day\'s photos under the title. When off, open them from the editor\'s top-right menu.'**
+  /// **'Show that day\'s photos when backdating'**
   String get settingsDayPhotoSuggestionsSubtitle;
 
   /// Editor settings: title of the switch that keeps the floating toolbar at the bottom of the editor instead of showing it only with the on-screen keyboard.
@@ -9867,7 +9693,7 @@ abstract class AppLocalizations {
   /// Editor settings: description of the always-visible toolbar switch.
   ///
   /// In en, this message translates to:
-  /// **'Keep the toolbar at the bottom of the editor when the on-screen keyboard is hidden or you type on a physical keyboard.'**
+  /// **'Stay visible when keyboard is hidden'**
   String get settingsToolbarAlwaysVisibleSubtitle;
 
   /// Editor settings: title of the switch that skips the preview page and opens a tapped diary straight in the editor.
@@ -9875,12 +9701,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open diaries in the editor'**
   String get settingsOpenDiaryInEditor;
-
-  /// Editor settings: description of the open-in-editor switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a diary to edit it right away, laid out just like the preview.'**
-  String get settingsOpenDiaryInEditorSubtitle;
 
   /// Reading-style diary edit page: More menu item opening the submenu of AI actions (writing prompts, title and tag suggestions, AI reflection).
   ///
@@ -10119,7 +9939,7 @@ abstract class AppLocalizations {
   /// Explanation under the long image setting.
   ///
   /// In en, this message translates to:
-  /// **'At least 3 times as tall as wide, like long screenshots. Tap a folded one to see it all.'**
+  /// **'3× taller than wide; tap folded to view full'**
   String get diaryPreviewStyleLongImageSubtitle;
 
   /// Long images: fold to a portrait box showing the top.
@@ -11136,12 +10956,6 @@ abstract class AppLocalizations {
   /// **'Suggest templates for new entries'**
   String get diaryTemplatesStripSwitch;
 
-  /// Subtitle of the suggestion strip switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Show “Start from a template” under the title of a blank entry'**
-  String get diaryTemplatesStripSwitchSubtitle;
-
   /// Setting and page title: templates applied automatically to blank new entries.
   ///
   /// In en, this message translates to:
@@ -11175,7 +10989,7 @@ abstract class AppLocalizations {
   /// Explanation at the top of the auto-apply page.
   ///
   /// In en, this message translates to:
-  /// **'Blank new entries start with a template, and you can undo it each time. Time ranges only apply when writing for today.'**
+  /// **'Auto-applied to new blank entries (undoable). Time ranges apply to today only.'**
   String get diaryTemplatesAutoApplyIntro;
 
   /// Group title on the auto-apply page: rules by time range.
@@ -11211,7 +11025,7 @@ abstract class AppLocalizations {
   /// Footer on the auto-apply page explaining which overlapping range wins.
   ///
   /// In en, this message translates to:
-  /// **'When ranges overlap, ones set to specific days win first, then the shorter one.'**
+  /// **'When overlapping, specific weekdays win first, then shorter ranges.'**
   String get diaryTemplatesAutoApplyOverlapHint;
 
   /// Time range rule title: start and end time.
@@ -14004,12 +13818,6 @@ abstract class AppLocalizations {
   /// **'Features'**
   String get settingsFeaturesTitle;
 
-  /// Settings home: subtitle of the features entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose the pages and features you use'**
-  String get settingsFeaturesSubtitle;
-
   /// Features page: group title for pages (bottom bar tabs) that can be turned off.
   ///
   /// In en, this message translates to:
@@ -14019,19 +13827,19 @@ abstract class AppLocalizations {
   /// Features page: footer of the pages group.
   ///
   /// In en, this message translates to:
-  /// **'Diaries and Settings always stay. Pages you turn off leave the bottom bar; your data isn\'t affected.'**
+  /// **'Diaries and Settings always stay. Turning a page off only hides it.'**
   String get settingsFeaturesPagesFooter;
 
   /// Features page: subtitle of the calendar switch.
   ///
   /// In en, this message translates to:
-  /// **'View diaries by month, with lunar dates, holidays and anniversaries'**
+  /// **'Browse entries by month'**
   String get settingsFeaturesCalendarSubtitle;
 
   /// Features page: subtitle of the explore switch.
   ///
   /// In en, this message translates to:
-  /// **'Stats, on this day, mood trends and photo wall'**
+  /// **'Stats, on this day & photo wall'**
   String get settingsFeaturesExploreSubtitle;
 
   /// Features page: group title for diary features that can be turned off.
@@ -14043,13 +13851,13 @@ abstract class AppLocalizations {
   /// Features page: footer of the diary features group.
   ///
   /// In en, this message translates to:
-  /// **'Turning a feature off hides its entries and options. Your data stays and returns when you turn it back on.'**
+  /// **'Turning a feature off hides its entries while keeping your data.'**
   String get settingsFeaturesFeaturesFooter;
 
   /// Features page: subtitle of the notebooks switch.
   ///
   /// In en, this message translates to:
-  /// **'Sort diaries into notebooks, with chapters and book export'**
+  /// **'Notebooks, chapters & book export'**
   String get settingsFeaturesNotebooksSubtitle;
 
   /// Features page: title of the anniversaries switch.
@@ -14061,7 +13869,7 @@ abstract class AppLocalizations {
   /// Features page: subtitle of the anniversaries switch.
   ///
   /// In en, this message translates to:
-  /// **'Anniversaries and countdowns, marked on the calendar'**
+  /// **'Anniversaries and countdowns'**
   String get settingsFeaturesAnniversariesSubtitle;
 
   /// Features page: title of the diary templates switch.
@@ -14085,7 +13893,7 @@ abstract class AppLocalizations {
   /// Features page: subtitle of the time capsules switch.
   ///
   /// In en, this message translates to:
-  /// **'Write to the future; opens only when it\'s due'**
+  /// **'Seal entries until a future date'**
   String get settingsFeaturesTimeCapsulesSubtitle;
 
   /// Features page: title of the swipe-to-archive switch (phones only).
@@ -14097,7 +13905,7 @@ abstract class AppLocalizations {
   /// Features page: subtitle of the swipe-to-archive switch; the same swipe restores a diary on the Archive page.
   ///
   /// In en, this message translates to:
-  /// **'Swipe a diary card left to archive it, or left in Archive to restore it'**
+  /// **'Swipe cards left to archive or restore'**
   String get settingsFeaturesSwipeArchiveSubtitle;
 
   /// Features page: title of the confirmation shown when turning notebooks off with private notebooks.
@@ -14400,12 +14208,6 @@ abstract class AppLocalizations {
   /// **'Shape'**
   String get homeBarStyleShapeGroup;
 
-  /// Navigation bar style settings: shape group footer.
-  ///
-  /// In en, this message translates to:
-  /// **'The bar\'s height follows the icon and label sizes; the highlight\'s corners stay concentric with the bar.'**
-  String get homeBarStyleShapeFooter;
-
   /// Navigation bar style settings: roundness slider (100% is a full capsule).
   ///
   /// In en, this message translates to:
@@ -14460,12 +14262,6 @@ abstract class AppLocalizations {
   /// **'Top bar divider'**
   String get homeBarStyleTopBarHairline;
 
-  /// Navigation bar style settings: subtitle of the top bar divider switch.
-  ///
-  /// In en, this message translates to:
-  /// **'A thin line along the bottom of the glass top bars'**
-  String get homeBarStyleTopBarHairlineSubtitle;
-
   /// Navigation bar style settings: glass tint opacity slider.
   ///
   /// In en, this message translates to:
@@ -14511,7 +14307,7 @@ abstract class AppLocalizations {
   /// Navigation bar style settings: new button group footer.
   ///
   /// In en, this message translates to:
-  /// **'Only shown on the Diaries page; beside the bar it shows just the icon.'**
+  /// **'Shown only on Diaries.'**
   String get homeBarStyleFabFooter;
 
   /// Navigation bar style settings: navigation item label mode.
@@ -14565,7 +14361,7 @@ abstract class AppLocalizations {
   /// Navigation bar style settings: footer explaining the More menu option for the Settings entry.
   ///
   /// In en, this message translates to:
-  /// **'In the More menu, the bar has one tab fewer and Settings opens from More at the top right of Diaries.'**
+  /// **'Opens from More at the top right of Diaries.'**
   String get homeBarStyleSettingsEntryFooter;
 
   /// Navigation bar style settings: switch for hiding the bottom bar when scrolling down.
@@ -14574,23 +14370,11 @@ abstract class AppLocalizations {
   /// **'Hide the bar when scrolling down'**
   String get homeBarStyleHideOnScroll;
 
-  /// Navigation bar style settings: subtitle of the hide-on-scroll switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Makes room while you scroll down, and comes back when you scroll up or reach the top'**
-  String get homeBarStyleHideOnScrollSubtitle;
-
   /// Navigation bar style settings: switch for the indicator following swipes.
   ///
   /// In en, this message translates to:
   /// **'Indicator follows swipes'**
   String get homeBarStyleIndicatorFollows;
-
-  /// Navigation bar style settings: subtitle of the indicator-follows-swipes switch.
-  ///
-  /// In en, this message translates to:
-  /// **'When swiping between pages, the selection indicator moves with your finger'**
-  String get homeBarStyleIndicatorFollowsSubtitle;
 
   /// Title of the code block language panel.
   ///
@@ -14664,12 +14448,6 @@ abstract class AppLocalizations {
   /// **'Code block style'**
   String get codeBlockStyleTitle;
 
-  /// Subtitle of the code block style settings entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Theme, line numbers, font and header'**
-  String get codeBlockStyleSubtitle;
-
   /// Code block style page tab: theme.
   ///
   /// In en, this message translates to:
@@ -14724,23 +14502,11 @@ abstract class AppLocalizations {
   /// **'Line numbers'**
   String get codeBlockLineNumbersTitle;
 
-  /// Description of the line numbers switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Number each line of code'**
-  String get codeBlockLineNumbersSubtitle;
-
   /// Code block style switch: header bar.
   ///
   /// In en, this message translates to:
   /// **'Header bar'**
   String get codeBlockHeaderTitle;
-
-  /// Description of the header bar switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the language and a copy button on top'**
-  String get codeBlockHeaderSubtitle;
 
   /// Code block style switch: detect language.
   ///
@@ -14748,23 +14514,11 @@ abstract class AppLocalizations {
   /// **'Detect language'**
   String get codeBlockAutoDetectTitle;
 
-  /// Description of the detect language switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Guess the language of code blocks that don\'t have one'**
-  String get codeBlockAutoDetectSubtitle;
-
   /// Code block style switch: border.
   ///
   /// In en, this message translates to:
   /// **'Border'**
   String get codeBlockBorderTitle;
-
-  /// Description of the border switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Outline code blocks with a thin border'**
-  String get codeBlockBorderSubtitle;
 
   /// Code block style slider: corner radius.
   ///
@@ -14793,7 +14547,7 @@ abstract class AppLocalizations {
   /// Code block style: note under the font group when the selected imported font file is no longer on this device.
   ///
   /// In en, this message translates to:
-  /// **'The selected font file is no longer on this device, so code uses the system monospace font for now. Import it again in Body font & layout, or pick another font.'**
+  /// **'Font file missing; using system monospace font.'**
   String get codeBlockFontMissing;
 
   /// Code block style slider: font size.
@@ -15489,13 +15243,13 @@ abstract class AppLocalizations {
   /// 背景与材质设置：区域选择不显示时的说明。
   ///
   /// In en, this message translates to:
-  /// **'This area shows no background and keeps the theme color.'**
+  /// **'No background; uses theme surface.'**
   String get appSurfaceAreaOffNote;
 
   /// 背景与材质设置：区域选择单独设置时的说明。
   ///
   /// In en, this message translates to:
-  /// **'This area uses its own background set below; its image and parameters can each follow the global background or another page.'**
+  /// **'Uses custom settings below; image & adjustments can follow another page.'**
   String get appSurfaceAreaCustomNote;
 
   /// 背景与材质设置：预览区域说明的补充行。
@@ -15513,7 +15267,7 @@ abstract class AppLocalizations {
   /// 背景与材质设置：全局背景分组的附注。
   ///
   /// In en, this message translates to:
-  /// **'Every area follows the global background unless you pick it above and set it separately.'**
+  /// **'Areas follow Global by default; customize any area above.'**
   String get appSurfaceGlobalFooter;
 
   /// 背景与材质设置：区域单独设置时背景编辑分组的标题。
@@ -15597,7 +15351,7 @@ abstract class AppLocalizations {
   /// 背景与材质设置：焦点取景器的说明。
   ///
   /// In en, this message translates to:
-  /// **'Tap or drag on the image to choose which part stays in view when it\'s cropped.'**
+  /// **'Tap or drag to set crop focus'**
   String get appSurfaceFocusHint;
 
   /// 背景与材质设置：焦点取景器的读屏标签，x / y 为 0–100 的位置。
@@ -15633,7 +15387,7 @@ abstract class AppLocalizations {
   /// 背景与材质设置：跟随来源面板顶部的说明。
   ///
   /// In en, this message translates to:
-  /// **'When Image or Parameters below follow, they use what the chosen page currently shows and update when it changes.'**
+  /// **'Syncs the selected page\'s current settings when following.'**
   String get appSurfaceFollowSourceHint;
 
   /// 背景与材质设置：跟随来源面板里每个选项的说明，kind 为该页面当前显示的背景类型名。
@@ -15675,7 +15429,7 @@ abstract class AppLocalizations {
   /// 背景与材质设置：参数跟随开关的说明。
   ///
   /// In en, this message translates to:
-  /// **'Focus, blur and veils follow together'**
+  /// **'Sync focus, blur & veil'**
   String get appSurfaceFollowParamsHint;
 
   /// 背景与材质设置：图片跟随来源时缩略图旁的说明，source 为来源页面名。
@@ -15707,12 +15461,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Glass'**
   String get appSurfaceGlassGlass;
-
-  /// 背景与材质设置：组件风格分组的附注。
-  ///
-  /// In en, this message translates to:
-  /// **'Glass lets the background and content show through components; Classic keeps them solid.'**
-  String get appSurfaceGlassStyleFooter;
 
   /// 背景与材质设置：各类组件材质覆盖分组的标题。
   ///
@@ -15810,12 +15558,6 @@ abstract class AppLocalizations {
   /// **'Outline'**
   String get appSurfaceGlassBorder;
 
-  /// 背景与材质设置：玻璃描边开关的说明。
-  ///
-  /// In en, this message translates to:
-  /// **'Outlines components on backgrounds close to their color'**
-  String get appSurfaceGlassBorderSubtitle;
-
   /// 背景与材质设置：玻璃质感分组的附注。
   ///
   /// In en, this message translates to:
@@ -15857,12 +15599,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toolbar size'**
   String get diaryToolbarSizeTitle;
-
-  /// Editor settings: description of the toolbar size option.
-  ///
-  /// In en, this message translates to:
-  /// **'Buttons and icons scale together. Tools that no longer fit in one row go into More.'**
-  String get diaryToolbarSizeSubtitle;
 
   /// Toolbar size: small.
   ///
@@ -17679,7 +17415,7 @@ abstract class AppLocalizations {
   /// Customize Explore appearance tab: Show 12,345 as 12K.
   ///
   /// In en, this message translates to:
-  /// **'Show 12,345 as 12K'**
+  /// **'e.g., 12K'**
   String get exploreLookCompactNumbersSubtitle;
 
   /// Customize Explore appearance tab: Chart animations.
@@ -17687,12 +17423,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chart animations'**
   String get exploreLookAnimations;
-
-  /// Customize Explore appearance tab: Charts grow and numbers count up when shown.
-  ///
-  /// In en, this message translates to:
-  /// **'Charts grow and numbers count up when shown'**
-  String get exploreLookAnimationsSubtitle;
 
   /// Customize Explore appearance tab: Wide screens.
   ///
@@ -17703,7 +17433,7 @@ abstract class AppLocalizations {
   /// Customize Explore appearance tab: Narrow screens such as phones always use one column..
   ///
   /// In en, this message translates to:
-  /// **'Narrow screens such as phones always use one column.'**
+  /// **'Always single-column on narrow screens.'**
   String get exploreLookWideFooter;
 
   /// Customize Explore appearance tab: Columns.
@@ -17736,12 +17466,6 @@ abstract class AppLocalizations {
   /// **'Show the range bar'**
   String get exploreRangeBar;
 
-  /// Customize Explore range tab switch subtitle: Switch between this week, month, year and all time at the top of Explore.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch between this week, month, year and all time at the top of Explore'**
-  String get exploreRangeBarSubtitle;
-
   /// Customize Explore range tab: current range: Range.
   ///
   /// In en, this message translates to:
@@ -17751,7 +17475,7 @@ abstract class AppLocalizations {
   /// Customize Explore range tab footer: The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans..
   ///
   /// In en, this message translates to:
-  /// **'The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans.'**
+  /// **'Applies to dashboard, tags, habits, mood, places & weather cards.'**
   String get exploreRangeFooter;
 
   /// Weather of a sample entry in the Explore customize preview: Sunny.
@@ -17793,7 +17517,7 @@ abstract class AppLocalizations {
   /// Feature management: subtitle of the comments switch.
   ///
   /// In en, this message translates to:
-  /// **'Leave notes at the end of a diary when you reread it; the entry stays as written'**
+  /// **'Add follow-up notes at the end'**
   String get settingsFeaturesCommentsSubtitle;
 
   /// Heading of the comments section at the end of the diary preview, with the count.
@@ -18285,7 +18009,7 @@ abstract class AppLocalizations {
   /// Settings entry subtitle when no device is paired yet.
   ///
   /// In en, this message translates to:
-  /// **'Sync diaries between devices on the same Wi-Fi'**
+  /// **'Sync on the same Wi-Fi'**
   String get lanSyncEntrySubtitleUnpaired;
 
   /// Settings entry subtitle: number of paired devices and how long ago the latest sync was (ago is a relative time such as '5 min ago').
@@ -18483,7 +18207,7 @@ abstract class AppLocalizations {
   /// Subtitle of the auto sync switch.
   ///
   /// In en, this message translates to:
-  /// **'Sync with paired devices automatically while Jotsy is open'**
+  /// **'Auto-sync while Jotsy is open'**
   String get lanSyncAutoSyncSubtitle;
 
   /// Switch: also sync app settings.
@@ -18495,7 +18219,7 @@ abstract class AppLocalizations {
   /// Subtitle of the sync settings switch.
   ///
   /// In en, this message translates to:
-  /// **'Appearance, editor and other settings sync too when both devices turn this on. Tag order, mood emojis and colors, and turning on features like comments or notebooks always sync'**
+  /// **'Sync appearance & editor settings when both enable it (tag order & moods always sync)'**
   String get lanSyncSyncSettingsSubtitle;
 
   /// Paired device status: online.
@@ -19620,16 +19344,10 @@ abstract class AppLocalizations {
   /// **'Offline — the last known address will be tried'**
   String get lanSyncOfflineUseLastAddress;
 
-  /// Subtitle of the per-device auto sync switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync with this device automatically while the app is open'**
-  String get lanSyncPeerAutoSyncSubtitle;
-
   /// Subtitle of the per-device auto sync switch while global auto sync is off.
   ///
   /// In en, this message translates to:
-  /// **'Auto sync is off in Sync options, so this has no effect for now'**
+  /// **'Paused while global auto-sync is off'**
   String get lanSyncPeerAutoSyncGlobalOff;
 
   /// Device detail row and dialog title: local nickname for the device.
@@ -19737,7 +19455,7 @@ abstract class AppLocalizations {
   /// Feature toggle subtitle for the AI assistant.
   ///
   /// In en, this message translates to:
-  /// **'Write, reflect, recap and chat with your own AI API'**
+  /// **'Write, recap & chat with your own AI API'**
   String get settingsFeaturesAiSubtitle;
 
   /// Built-in AI persona name.
@@ -20202,16 +19920,10 @@ abstract class AppLocalizations {
   /// **'AI assistant'**
   String get aiSettingsTitle;
 
-  /// Subtitle of the AI entry on the settings home.
-  ///
-  /// In en, this message translates to:
-  /// **'Providers, models, personas and privacy'**
-  String get aiSettingsEntrySubtitle;
-
   /// Footer explaining AI privacy on the AI settings page.
   ///
   /// In en, this message translates to:
-  /// **'Nothing goes through the developer: requests go straight from this device to the provider you set up. API keys stay on this device and never enter backups or sync.'**
+  /// **'Requests go directly to your provider. API keys stay on this device and never sync or back up.'**
   String get aiSettingsFooter;
 
   /// Status card title when no provider is set up.
@@ -20286,12 +19998,6 @@ abstract class AppLocalizations {
   /// **'Model assignment'**
   String get aiRoutingTitle;
 
-  /// Subtitle of the model assignment entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Use different models for different features'**
-  String get aiRoutingSubtitle;
-
   /// AI settings group title.
   ///
   /// In en, this message translates to:
@@ -20301,7 +20007,7 @@ abstract class AppLocalizations {
   /// Footer of the AI features group.
   ///
   /// In en, this message translates to:
-  /// **'Turning a feature off only hides it. Existing AI records are kept.'**
+  /// **'Turning off only hides entries; existing records stay.'**
   String get aiGroupFeaturesFooter;
 
   /// AI module name.
@@ -20313,7 +20019,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'Continue, polish, change tone, translate and your own commands in the editor'**
+  /// **'Continue, polish, translate & custom actions'**
   String get aiModuleWritingSubtitle;
 
   /// AI module name.
@@ -20325,7 +20031,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'Generate titles and suggest tags and moods'**
+  /// **'Suggest titles, tags & moods'**
   String get aiModuleSuggestSubtitle;
 
   /// AI module name.
@@ -20337,7 +20043,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'Let AI read an entry and respond to you on the reading page'**
+  /// **'Generate a reply after reading'**
   String get aiModuleReplySubtitle;
 
   /// AI module name.
@@ -20349,7 +20055,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'A few questions when you don\'t know what to write'**
+  /// **'Suggest writing prompts'**
   String get aiModulePromptsSubtitle;
 
   /// AI module name.
@@ -20361,7 +20067,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'Summaries by week, month, year or notebook'**
+  /// **'Summarize by week, month, year or notebook'**
   String get aiModuleRecapSubtitle;
 
   /// AI module name.
@@ -20373,7 +20079,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'Ask about your journal, or let the AI look things up, write entries, organize and change settings'**
+  /// **'Ask, analyze & organize your diaries'**
   String get aiModuleChatSubtitle;
 
   /// AI module name.
@@ -20385,7 +20091,7 @@ abstract class AppLocalizations {
   /// AI module description.
   ///
   /// In en, this message translates to:
-  /// **'Send photos from entries and from the chat along with the text; text only if the model can\'t take images'**
+  /// **'Send images to vision-capable models'**
   String get aiModuleVisionSubtitle;
 
   /// AI option under smart fill.
@@ -20403,7 +20109,7 @@ abstract class AppLocalizations {
   /// Explanation of the auto-suggest option.
   ///
   /// In en, this message translates to:
-  /// **'Sends the entry once to suggest a title, tags and mood; nothing is filled in until you tap it'**
+  /// **'Send entry for suggestions; tap to apply'**
   String get aiOptionAutoSuggestSubtitle;
 
   /// AI option under reflections.
@@ -20411,12 +20117,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Respond after publishing'**
   String get aiOptionAutoReply;
-
-  /// Explanation of the auto-reply option.
-  ///
-  /// In en, this message translates to:
-  /// **'Each new entry is sent once for a reflection'**
-  String get aiOptionAutoReplySubtitle;
 
   /// AI option under writing prompts.
   ///
@@ -20439,7 +20139,7 @@ abstract class AppLocalizations {
   /// Explanation of using recent entries for prompts.
   ///
   /// In en, this message translates to:
-  /// **'Sends excerpts of your latest entries for more personal prompts'**
+  /// **'Base prompts on recent entries'**
   String get aiOptionPromptsRecentSubtitle;
 
   /// Choice of how a prompt question is inserted.
@@ -20519,12 +20219,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Finding entries'**
   String get aiOptionRetrieval;
-
-  /// Explanation of retrieval modes.
-  ///
-  /// In en, this message translates to:
-  /// **'Smart understands the question first; keywords only match words; recent only reads the latest days'**
-  String get aiOptionRetrievalSubtitle;
 
   /// Retrieval mode.
   ///
@@ -20634,23 +20328,11 @@ abstract class AppLocalizations {
   /// **'Personas'**
   String get aiPersonasTitle;
 
-  /// Subtitle of the personas entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Whose voice reflections, chats and recaps use'**
-  String get aiPersonasSubtitle;
-
   /// Title of the writing commands page.
   ///
   /// In en, this message translates to:
   /// **'Writing commands'**
   String get aiActionsTitle;
-
-  /// Subtitle of the writing commands entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Reorder, hide, rewrite prompts or add your own'**
-  String get aiActionsSubtitle;
 
   /// Title of the profile page.
   ///
@@ -20724,12 +20406,6 @@ abstract class AppLocalizations {
   /// **'Creativity'**
   String get aiCreativity;
 
-  /// Explanation of the creativity option.
-  ///
-  /// In en, this message translates to:
-  /// **'Only applies to providers that accept a temperature'**
-  String get aiCreativitySubtitle;
-
   /// Creativity option.
   ///
   /// In en, this message translates to:
@@ -20760,28 +20436,16 @@ abstract class AppLocalizations {
   /// **'Privacy'**
   String get aiPrivacyTitle;
 
-  /// Subtitle of the AI privacy entry.
-  ///
-  /// In en, this message translates to:
-  /// **'What is sent and which entries are left out'**
-  String get aiPrivacySubtitle;
-
   /// Title of the AI usage page.
   ///
   /// In en, this message translates to:
   /// **'Usage'**
   String get aiUsageTitle;
 
-  /// Subtitle of the AI usage entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Requests and tokens sent from this device'**
-  String get aiUsageSubtitle;
-
   /// Footer of the AI providers list.
   ///
   /// In en, this message translates to:
-  /// **'Without a default model, the first usable provider is used; change it in Model assignment.'**
+  /// **'Uses the first usable provider when no default model is set.'**
   String get aiProvidersFooter;
 
   /// Number of models of a provider.
@@ -21030,12 +20694,6 @@ abstract class AppLocalizations {
   /// **'Request reasoning'**
   String get aiModelReasoningToggle;
 
-  /// Explanation of the reasoning toggle.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask the model for its thinking; retried without it if the model doesn\'t support it'**
-  String get aiModelReasoningSubtitle;
-
   /// Toggle for whether the model supports tool calling (lets the assistant operate the app).
   ///
   /// In en, this message translates to:
@@ -21045,7 +20703,7 @@ abstract class AppLocalizations {
   /// Explanation of the tool calling toggle.
   ///
   /// In en, this message translates to:
-  /// **'Lets the assistant operate the app; falls back to plain Q&A if the model doesn\'t support it'**
+  /// **'Allow calling tools to operate the app'**
   String get aiModelToolsSubtitle;
 
   /// AI step card: the tool that checks the date and app status.
@@ -21717,7 +21375,7 @@ abstract class AppLocalizations {
   /// Explanation of the allow-changes toggle.
   ///
   /// In en, this message translates to:
-  /// **'Write and edit entries, organize tags and notebooks, add to-dos, change settings; every change can be undone and deletions are confirmed first'**
+  /// **'Create/edit entries, tags & to-dos (undoable; deletes confirm)'**
   String get aiOptionAgentChangesSubtitle;
 
   /// AI settings: confirm before every change.
@@ -21729,7 +21387,7 @@ abstract class AppLocalizations {
   /// Explanation of the confirm-changes toggle.
   ///
   /// In en, this message translates to:
-  /// **'When off, changes happen right away and can be undone; deletions are always confirmed'**
+  /// **'Run directly when off (deletes still confirm)'**
   String get aiOptionAgentConfirmSubtitle;
 
   /// AI open-page target: an entry.
@@ -21807,7 +21465,7 @@ abstract class AppLocalizations {
   /// Explanation of the tool-use toggle.
   ///
   /// In en, this message translates to:
-  /// **'Look up and count entries, check the calendar and to-dos, open pages; when off or unsupported, it only answers from retrieved entries'**
+  /// **'Query entries & act in-app; search-only when off'**
   String get aiOptionAgentSubtitle;
 
   /// AI settings: how many rounds of tool calls one reply may use.
@@ -21819,7 +21477,7 @@ abstract class AppLocalizations {
   /// Explanation of the max steps option.
   ///
   /// In en, this message translates to:
-  /// **'Each step can call several tools; when limited, the last step only answers. With no limit, you can stop it anytime'**
+  /// **'Max tool-calling rounds per reply'**
   String get aiOptionAgentStepsSubtitle;
 
   /// A number of agent tool steps.
@@ -22029,7 +21687,7 @@ abstract class AppLocalizations {
   /// Explanation of the streaming toggle.
   ///
   /// In en, this message translates to:
-  /// **'Show answers as they are written; turn off if a relay doesn\'t support it'**
+  /// **'Stream replies; turn off if unsupported'**
   String get aiProviderStreamSubtitle;
 
   /// Provider include-usage toggle.
@@ -22041,7 +21699,7 @@ abstract class AppLocalizations {
   /// Explanation of the include-usage toggle.
   ///
   /// In en, this message translates to:
-  /// **'Ask for token usage while streaming; turn off if requests fail'**
+  /// **'Request token usage while streaming; turn off on error'**
   String get aiProviderIncludeUsageSubtitle;
 
   /// Provider send-temperature toggle.
@@ -22053,7 +21711,7 @@ abstract class AppLocalizations {
   /// Explanation of the send-temperature toggle.
   ///
   /// In en, this message translates to:
-  /// **'Newer Claude models reject it, so it\'s off for Anthropic'**
+  /// **'Some models reject it; off by default for Anthropic'**
   String get aiProviderSendTemperatureSubtitle;
 
   /// Provider first-token timeout.
@@ -22383,7 +22041,7 @@ abstract class AppLocalizations {
   /// Footer of the writing commands list.
   ///
   /// In en, this message translates to:
-  /// **'Drag to reorder. The order here is the order in the editor.'**
+  /// **'Drag to reorder actions in the editor.'**
   String get aiActionsFooter;
 
   /// Button creating a writing command.
@@ -22539,7 +22197,7 @@ abstract class AppLocalizations {
   /// Footer of the profile page.
   ///
   /// In en, this message translates to:
-  /// **'These are sent along with every request. Leave them empty to send nothing.'**
+  /// **'Sent with every request; leave blank to omit.'**
   String get aiProfileFooter;
 
   /// Group of metadata toggles.
@@ -22551,7 +22209,7 @@ abstract class AppLocalizations {
   /// Footer of the metadata toggles.
   ///
   /// In en, this message translates to:
-  /// **'Titles and text are always sent. Private notebooks, the recycle bin and sealed time capsules are never sent.'**
+  /// **'Private notebooks, Recycle Bin & sealed capsules are never sent.'**
   String get aiPrivacySendFooter;
 
   /// Metadata toggle.
@@ -22647,7 +22305,7 @@ abstract class AppLocalizations {
   /// Explains “Send at most”: no per-entry limit, only the total of one request is capped.
   ///
   /// In en, this message translates to:
-  /// **'Entries are sent in full; text is cut only when one request would go over this.'**
+  /// **'Total word cap per request'**
   String get aiPrivacyBudgetSubtitle;
 
   /// A number of words (characters for CJK), large numbers abbreviated (100K).
@@ -22661,12 +22319,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirm before sending'**
   String get aiPrivacyConfirmGroup;
-
-  /// Explanation of confirmation modes.
-  ///
-  /// In en, this message translates to:
-  /// **'First time: once per provider. Multiple entries: chats and recaps always show what will be sent. Always: confirm every request.'**
-  String get aiPrivacyConfirmSubtitle;
 
   /// Confirmation mode.
   ///
@@ -22695,7 +22347,7 @@ abstract class AppLocalizations {
   /// Explanation of the private entries option.
   ///
   /// In en, this message translates to:
-  /// **'The writing assistant and reflections become available in private notebooks. Chats and recaps still never read them.'**
+  /// **'Writing & replies only; chats and recaps still skip them'**
   String get aiPrivacyAllowPrivateSubtitle;
 
   /// Button resetting acknowledged hosts.
@@ -22785,7 +22437,7 @@ abstract class AppLocalizations {
   /// Footer explaining where AI records are kept.
   ///
   /// In en, this message translates to:
-  /// **'Chats, reflections and recaps are saved on this device and in full backups. They are never synced over the local network.'**
+  /// **'Stored locally, included in full backups, excluded from LAN sync.'**
   String get aiPrivacyRecordsFooter;
 
   /// Row that clears all AI records.
@@ -24018,12 +23670,6 @@ abstract class AppLocalizations {
   /// **'Open AI assistant'**
   String get aiSettingsOpenHub;
 
-  /// Subtitle of the open hub tile.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask your diary and write recaps'**
-  String get aiSettingsOpenHubSubtitle;
-
   /// Name of the OpenAI Responses API protocol.
   ///
   /// In en, this message translates to:
@@ -24177,7 +23823,7 @@ abstract class AppLocalizations {
   /// Explanation of the incremental backup group.
   ///
   /// In en, this message translates to:
-  /// **'“Back up” uploads only new photos and changed data; anything already on the drive is never uploaded again. Restoring on this device downloads only what is missing, saving your drive’s traffic quota.'**
+  /// **'Uploads only changes and new media; downloads only missing files on restore.'**
   String get cloudIncrementalSectionHint;
 
   /// How many incremental backups to keep.
@@ -24189,7 +23835,7 @@ abstract class AppLocalizations {
   /// Explanation of the keep setting.
   ///
   /// In en, this message translates to:
-  /// **'Older incremental backups are deleted automatically, along with photos and media used only by them'**
+  /// **'Older snapshots & unused media are pruned automatically'**
   String get cloudIncrementalKeepSubtitle;
 
   /// Keep all incremental backups.
@@ -24213,13 +23859,13 @@ abstract class AppLocalizations {
   /// Automatic backup switch subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Backs up quietly when you open or leave the app once it is due. If more than 50 MB is new, it waits for you to back up manually'**
+  /// **'Quiet background backup on schedule; manual if over 50 MB'**
   String get cloudAutoBackupSubtitle;
 
   /// Automatic backup subtitle before the first incremental backup.
   ///
   /// In en, this message translates to:
-  /// **'Back up manually once before turning this on'**
+  /// **'Run one manual backup first'**
   String get cloudAutoBackupNeedsChain;
 
   /// Automatic backup frequency.
@@ -24591,7 +24237,7 @@ abstract class AppLocalizations {
   /// Footer under the verification method group.
   ///
   /// In en, this message translates to:
-  /// **'App lock, locked notebooks and LAN pairing confirmation all use this method.'**
+  /// **'Used for App Lock, locked notebooks & LAN pairing.'**
   String get appLockMethodFooter;
 
   /// Subtitle of the disabled app lock switch on devices without system verification and no app passcode.
@@ -24609,7 +24255,7 @@ abstract class AppLocalizations {
   /// Description of the system verification option.
   ///
   /// In en, this message translates to:
-  /// **'Fingerprint, face or your phone\'s screen lock'**
+  /// **'Biometrics or device screen lock'**
   String get appLockMethodSystemDescription;
 
   /// Description of the disabled system verification option on devices without it.
@@ -24627,7 +24273,7 @@ abstract class AppLocalizations {
   /// Description of the app passcode option.
   ///
   /// In en, this message translates to:
-  /// **'A PIN or pattern of its own, separate from your screen lock'**
+  /// **'Dedicated PIN or pattern'**
   String get appLockMethodPasscodeDescription;
 
   /// Subtitle of the change-passcode row: the current passcode form.
@@ -24645,7 +24291,7 @@ abstract class AppLocalizations {
   /// Switch subtitle for biometric quick unlock.
   ///
   /// In en, this message translates to:
-  /// **'Unlock with your fingerprint or face instead of the passcode. Turning off app lock or changing the passcode still needs the passcode.'**
+  /// **'Sensitive actions still require passcode'**
   String get passcodeBiometricSubtitle;
 
   /// Settings row subtitle: app lock on with the app passcode.
@@ -24663,7 +24309,7 @@ abstract class AppLocalizations {
   /// Settings row subtitle: app lock off, but an app passcode is set for locked notebooks.
   ///
   /// In en, this message translates to:
-  /// **'Off · Locked notebooks use the app passcode'**
+  /// **'Off · Locked notebooks use passcode'**
   String get appLockStatusOffPasscode;
 
   /// Settings row subtitle: app lock off.
@@ -24701,12 +24347,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Appearance'**
   String get settingsAppearance;
-
-  /// Settings home row subtitle summarizing the appearance page.
-  ///
-  /// In en, this message translates to:
-  /// **'Theme, background and page styles'**
-  String get settingsAppearanceSubtitle;
 
   /// Settings home row title that opens the editor settings page.
   ///
@@ -24846,12 +24486,6 @@ abstract class AppLocalizations {
   /// **'Lock when the screen locks'**
   String get appLockOnScreenOff;
 
-  /// Subtitle of the lock-when-the-screen-locks switch.
-  ///
-  /// In en, this message translates to:
-  /// **'After the phone locks or the screen turns off, coming back needs verification'**
-  String get appLockOnScreenOffSubtitle;
-
   /// Nested row under the app lock switch (desktop) and title of its sheet: lock when there is no input for a while.
   ///
   /// In en, this message translates to:
@@ -24879,7 +24513,7 @@ abstract class AppLocalizations {
   /// Subtitle of the ask-right-away switch.
   ///
   /// In en, this message translates to:
-  /// **'Show fingerprint, face or system verification as soon as the lock screen appears. When off, tap to verify.'**
+  /// **'Prompt automatically when locked'**
   String get appLockAutoPromptSubtitle;
 
   /// Title of the privacy group on the app lock settings page (Android).
@@ -24897,7 +24531,7 @@ abstract class AppLocalizations {
   /// Subtitle of the block-screenshots switch.
   ///
   /// In en, this message translates to:
-  /// **'Screenshots and screen recordings show nothing, and recent apps hide the app\'s content'**
+  /// **'Block screenshots, recording & recent-apps preview'**
   String get appLockSecureScreenSubtitle;
 
   /// Verification reason before relaxing app lock (locking later, turning off screen-lock or idle locking, allowing screenshots).
@@ -25871,7 +25505,7 @@ abstract class AppLocalizations {
   /// Subtitle of the "Publish new diaries when going back" switch.
   ///
   /// In en, this message translates to:
-  /// **'Going back from a new diary saves it as a diary, not a draft'**
+  /// **'Publish on back instead of saving a draft'**
   String get settingsPublishOnLeaveSubtitle;
 
   /// Hint when going back from a new diary failed to publish it; the diary was kept in Drafts instead.
@@ -25889,7 +25523,7 @@ abstract class AppLocalizations {
   /// Subtitle of the "Save edits manually" switch.
   ///
   /// In en, this message translates to:
-  /// **'Edits to existing diaries are saved only when you tap Save; going back with unsaved edits asks first'**
+  /// **'Save edits to existing entries manually'**
   String get settingsManualSaveSubtitle;
 
   /// Reading-style editor in manual-save mode: tooltip of the save button while it briefly shows a check mark after saving.
@@ -26069,7 +25703,7 @@ abstract class AppLocalizations {
   /// Feature management: subtitle of the To-dos switch.
   ///
   /// In en, this message translates to:
-  /// **'To-dos, lists and reminders separate from your diary'**
+  /// **'Standalone to-dos, lists & reminders'**
   String get settingsFeaturesTodosSubtitle;
 
   /// To-do view: Today (open to-dos due today or earlier).
@@ -27428,23 +27062,11 @@ abstract class AppLocalizations {
   /// **'To-dos'**
   String get todoSettingsTitle;
 
-  /// Subtitle of the To-dos entry on the settings home.
-  ///
-  /// In en, this message translates to:
-  /// **'Lists, display and reminders'**
-  String get todoSettingsSubtitle;
-
   /// To-do settings: display group.
   ///
   /// In en, this message translates to:
   /// **'Display'**
   String get todoSettingsDisplayGroup;
-
-  /// To-do settings: subtitle of the show-completed switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Show completed to-dos at the bottom of lists and the inbox'**
-  String get todoSettingsShowCompletedSubtitle;
 
   /// To-do settings: the list new to-dos go to when created from a smart view.
   ///
@@ -27548,12 +27170,6 @@ abstract class AppLocalizations {
   /// **'Hide content on the lock screen'**
   String get todoSettingsHideContent;
 
-  /// Subtitle of the hide-on-lock-screen switch.
-  ///
-  /// In en, this message translates to:
-  /// **'The lock screen only shows that there\'s a reminder; unlock to see what it is'**
-  String get todoSettingsHideContentSubtitle;
-
   /// To-do settings: switch for the daily digest notification.
   ///
   /// In en, this message translates to:
@@ -27563,7 +27179,7 @@ abstract class AppLocalizations {
   /// Subtitle of the daily digest switch.
   ///
   /// In en, this message translates to:
-  /// **'A notification each day with how many to-dos are due and how many are overdue'**
+  /// **'Daily count of due & overdue to-dos'**
   String get todoSettingsDigestSubtitle;
 
   /// To-do settings: time of day the daily digest is sent.
@@ -27587,7 +27203,7 @@ abstract class AppLocalizations {
   /// Footer of the reminders group in to-do settings (desktop).
   ///
   /// In en, this message translates to:
-  /// **'On computers, reminders only appear while Jotsy is open. Reminders that come due while it\'s closed won\'t pop up.'**
+  /// **'Reminders only fire while Jotsy is open.'**
   String get todoSettingsDesktopNote;
 
   /// To-do settings: entry to tips about late or missing reminders.
@@ -27623,7 +27239,7 @@ abstract class AppLocalizations {
   /// Subtitle explaining why turning off battery optimization helps reminders.
   ///
   /// In en, this message translates to:
-  /// **'Turn off battery optimization so reminders ring even when Jotsy isn\'t running in the background'**
+  /// **'Turn off to prevent delayed background reminders'**
   String get todoSettingsBatterySubtitle;
 
   /// Reliability checklist row for exact alarm permission on Android.
@@ -27947,7 +27563,7 @@ abstract class AppLocalizations {
   /// Subtitle of the smart recognition switch.
   ///
   /// In en, this message translates to:
-  /// **'Turn “tomorrow 3pm #Work !!!” into a date, list and priority'**
+  /// **'Parse “tomorrow 3pm #Work !!!” into date, list & priority'**
   String get todoSettingsSmartParseSubtitle;
 
   /// Card title while the AI is preparing an open-page call and the target is unknown.
@@ -28526,12 +28142,6 @@ abstract class AppLocalizations {
   /// **'Home screen widgets'**
   String get homeWidgetsTitle;
 
-  /// Settings: subtitle of the home screen widgets row.
-  ///
-  /// In en, this message translates to:
-  /// **'Your diary, dates and shortcuts on the home screen'**
-  String get homeWidgetsSubtitle;
-
   /// Widgets page: group of the widgets currently on the home screen.
   ///
   /// In en, this message translates to:
@@ -28667,7 +28277,7 @@ abstract class AppLocalizations {
   /// Widget style: hint for the wallpaper colors option.
   ///
   /// In en, this message translates to:
-  /// **'Takes colors from your wallpaper on Android 12 and later.'**
+  /// **'Matches wallpaper on Android 12+'**
   String get homeWidgetPaletteWallpaperHint;
 
   /// Widget colors from a picked seed color.
@@ -28883,7 +28493,7 @@ abstract class AppLocalizations {
   /// Quick capture: hint for the greeting option.
   ///
   /// In en, this message translates to:
-  /// **'On 2×2 and larger'**
+  /// **'2×2 and larger only'**
   String get homeWidgetQuickShowGreetingHint;
 
   /// Today widget: show the lunar date, solar terms and festivals.
@@ -29057,7 +28667,7 @@ abstract class AppLocalizations {
   /// Today widget option: hint for the mood faces.
   ///
   /// In en, this message translates to:
-  /// **'On 4×2 and taller sizes. Tap a face to set the mood, tap it again to clear.'**
+  /// **'Larger sizes; tap to set or clear'**
   String get homeWidgetTodayMoodHint;
 
   /// Today widget: label above the mood faces.
@@ -29111,7 +28721,7 @@ abstract class AppLocalizations {
   /// Mood calendar option: how a day's color is chosen.
   ///
   /// In en, this message translates to:
-  /// **'The mood you set for the day comes first, then the average of that day\'s entries.'**
+  /// **'Day\'s mood first, then entry average'**
   String get homeWidgetMoodCalendarMoodsHint;
 
   /// Mood calendar option: mark days that have entries.
@@ -29167,12 +28777,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done today'**
   String get homeWidgetTodoShowCompleted;
-
-  /// To-do widget option: hint for the done-today option.
-  ///
-  /// In en, this message translates to:
-  /// **'Crossed out at the end. Tap one to bring it back.'**
-  String get homeWidgetTodoShowCompletedHint;
 
   /// To-do widget option: show due date and time on each row.
   ///
@@ -29285,7 +28889,7 @@ abstract class AppLocalizations {
   /// On-this-day widget option: hint for photos first.
   ///
   /// In en, this message translates to:
-  /// **'Cover first, then the first photo in the entry.'**
+  /// **'Cover first, then first body photo'**
   String get homeWidgetShowPhotoHint;
 
   /// Diary widget option: show a few lines of the entry text.
@@ -29299,12 +28903,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thumbnails'**
   String get homeWidgetRecentShowPhotos;
-
-  /// Recent entries widget option: hint for thumbnails.
-  ///
-  /// In en, this message translates to:
-  /// **'Entries with photos show one at the start of the row.'**
-  String get homeWidgetRecentShowPhotosHint;
 
   /// Recent entries widget option: where the entries come from.
   ///
@@ -29405,7 +29003,7 @@ abstract class AppLocalizations {
   /// Writing stats widget option: hint for the heatmap.
   ///
   /// In en, this message translates to:
-  /// **'On 4×2 and 4×4, how much you wrote each day in recent weeks.'**
+  /// **'4×2 and 4×4 only'**
   String get homeWidgetStatsShowHeatmapHint;
 
   /// Photo memories widget option: where photos come from.
@@ -29417,7 +29015,7 @@ abstract class AppLocalizations {
   /// Photo memories widget option: hint for the on-this-day source.
   ///
   /// In en, this message translates to:
-  /// **'Entries from around this day in past years. When there are none with photos, recent photos show instead.'**
+  /// **'Around this day in past years; falls back to recent'**
   String get homeWidgetPhotoSourceOnThisDayHint;
 
   /// Photo memories widget option: show the date on the photo.
@@ -29813,7 +29411,7 @@ abstract class AppLocalizations {
   /// Writing stats studio option: hint for monthly goal.
   ///
   /// In en, this message translates to:
-  /// **'Shown as a wavy progress bar on 4×4.'**
+  /// **'4×4 only'**
   String get homeWidgetStatsMonthlyGoalHint;
 
   /// Writing stats 4x4: monthly goal fraction.
@@ -30665,7 +30263,7 @@ abstract class AppLocalizations {
   /// Features page: subtitle of the mind maps switch.
   ///
   /// In en, this message translates to:
-  /// **'Turn a new diary into a mind map, or insert one into the body'**
+  /// **'Mind map entries & inline maps'**
   String get settingsFeaturesMindMapsSubtitle;
 
   /// Mind map panels: add the typed label / emoji.
@@ -31689,7 +31287,7 @@ abstract class AppLocalizations {
   /// Storage location card: explains what data lives in the data root directory.
   ///
   /// In en, this message translates to:
-  /// **'Stores your diary database, images, videos, recordings, attachments, backgrounds, imported fonts, and sync/backup state. Preferences and passcodes stay in the system config directory.'**
+  /// **'Stores diary data and media. Preferences and passcodes stay in the system config folder.'**
   String get storageLocationDescription;
 
   /// Button to open the current data directory in the system file manager.
@@ -31937,23 +31535,11 @@ abstract class AppLocalizations {
   /// **'Expand details on publish page'**
   String get settingsExpandPublishPanel;
 
-  /// Subtitle of the "Expand details on publish page" switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Open the details panel automatically after tapping Publish on a new diary'**
-  String get settingsExpandPublishPanelSubtitle;
-
   /// Editor settings switch: newly inserted images and videos default to square thumbnail display.
   ///
   /// In en, this message translates to:
   /// **'Insert images & videos as thumbnails'**
   String get settingsDefaultMediaThumbnail;
-
-  /// Subtitle of the "Insert images & videos as thumbnails" switch.
-  ///
-  /// In en, this message translates to:
-  /// **'Newly added images and videos use compact thumbnail size by default'**
-  String get settingsDefaultMediaThumbnailSubtitle;
 
   /// Model routing: name of the to-do task (break a to-do into steps, organize text into to-dos).
   ///
@@ -31970,7 +31556,7 @@ abstract class AppLocalizations {
   /// AI settings: subtitle of the to-do helper module switch.
   ///
   /// In en, this message translates to:
-  /// **'Break a to-do into steps, and turn a paragraph into several to-dos'**
+  /// **'Break down steps & organize to-dos'**
   String get aiModuleTodosSubtitle;
 
   /// AI prompt (sent to the model): task line of the system prompt for the to-do helper.
@@ -32342,7 +31928,7 @@ abstract class AppLocalizations {
   /// Feature management: subtitle of the focus timer switch.
   ///
   /// In en, this message translates to:
-  /// **'Pomodoro-style focus and breaks, with time kept per to-do'**
+  /// **'Pomodoro focus timer for to-dos'**
   String get settingsFeaturesTodoFocusSubtitle;
 
   /// To-do settings: a number of focus rounds (long break interval).
@@ -33596,7 +33182,7 @@ abstract class AppLocalizations {
   /// Preview style reading behavior toggle subtitle for the diary heading table of contents.
   ///
   /// In en, this message translates to:
-  /// **'Show a side outline when a diary has multiple headings'**
+  /// **'Side outline when multiple headings exist'**
   String get diaryPreviewStyleHeadingTocSubtitle;
 
   /// Reading and editing behavior toggle title for remembering the last scroll position in a diary.
@@ -33604,12 +33190,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remember scroll position'**
   String get diaryPreviewStyleRememberScrollPosition;
-
-  /// Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary.
-  ///
-  /// In en, this message translates to:
-  /// **'Return to where you left off when reopening or switching between view and edit'**
-  String get diaryPreviewStyleRememberScrollPositionSubtitle;
 
   /// AI chat welcome: section title above the suggested prompt rows.
   ///
@@ -33914,7 +33494,7 @@ abstract class AppLocalizations {
   /// Subtitle for the AI Memory module toggle
   ///
   /// In en, this message translates to:
-  /// **'Remember preferences, people, and updates across chats (off by default)'**
+  /// **'Remember preferences, people & updates'**
   String get aiModuleMemorySubtitle;
 
   /// AI task routing label for memory consolidation
@@ -33929,12 +33509,6 @@ abstract class AppLocalizations {
   /// **'Memory'**
   String get aiMemoryTitle;
 
-  /// Subtitle for AI Memory settings navigation tile
-  ///
-  /// In en, this message translates to:
-  /// **'View and manage what AI remembers about you'**
-  String get aiMemorySubtitle;
-
   /// Master switch title on AI Memory page
   ///
   /// In en, this message translates to:
@@ -33944,7 +33518,7 @@ abstract class AppLocalizations {
   /// Master switch description on AI Memory page
   ///
   /// In en, this message translates to:
-  /// **'AI remembers preferences, people, and updates you share, using only your configured provider.'**
+  /// **'Remember preferences, people & updates via your provider'**
   String get aiMemoryToggleSubtitle;
 
   /// Title for writing style page after About Me migrated into Memory
@@ -33952,12 +33526,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Writing style'**
   String get aiProfileStyleOnlyTitle;
-
-  /// Subtitle for writing style settings tile
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred tone and phrasing for writing actions'**
-  String get aiProfileStyleOnlySubtitle;
 
   /// Banner title noting that About Me has been migrated into AI Memory
   ///
@@ -33968,7 +33536,7 @@ abstract class AppLocalizations {
   /// Banner subtitle directing user to AI Memory page
   ///
   /// In en, this message translates to:
-  /// **'Manage your personal profile notes together with other memories.'**
+  /// **'View and edit it in Memory.'**
   String get aiProfileAboutMeMovedSubtitle;
 
   /// Search input placeholder on AI Memory page
@@ -34373,12 +33941,6 @@ abstract class AppLocalizations {
   /// **'Use in chats'**
   String get aiMemoryOptUseInChat;
 
-  /// Subtitle for using memory in chat
-  ///
-  /// In en, this message translates to:
-  /// **'Include a compact snapshot in new chats and allow on-demand recall'**
-  String get aiMemoryOptUseInChatSub;
-
   /// Memory option toggle for using memory in replies, prompts, recaps, and writing
   ///
   /// In en, this message translates to:
@@ -34388,7 +33950,7 @@ abstract class AppLocalizations {
   /// Subtitle for using memory across AI features
   ///
   /// In en, this message translates to:
-  /// **'Tailor replies, writing prompts, recaps, and writing actions with relevant memories'**
+  /// **'Use in replies, prompts, recaps & writing'**
   String get aiMemoryOptUseInFeaturesSub;
 
   /// Memory option toggle allowing AI to save memories during chat
@@ -34396,12 +33958,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Let AI save memories in chat'**
   String get aiMemoryOptAllowAiWrites;
-
-  /// Subtitle for allowing AI writes in chat
-  ///
-  /// In en, this message translates to:
-  /// **'When off, AI will not write memories; you can still add or edit them manually'**
-  String get aiMemoryOptAllowAiWritesSub;
 
   /// Memory option toggle for auto-confirming diary inferences
   ///
@@ -34412,7 +33968,7 @@ abstract class AppLocalizations {
   /// Subtitle for auto-confirming diary inferences
   ///
   /// In en, this message translates to:
-  /// **'When off, memories inferred from diaries go to Pending review first (patterns always require confirmation)'**
+  /// **'When off, inferences go to Pending first'**
   String get aiMemoryOptAutoConfirmSub;
 
   /// Memory option toggle to include diaries during consolidation
@@ -34424,7 +33980,7 @@ abstract class AppLocalizations {
   /// Subtitle for learning from diaries during consolidation
   ///
   /// In en, this message translates to:
-  /// **'When off, consolidation only reviews past chats'**
+  /// **'When off, only reviews past chats'**
   String get aiMemoryOptLearnDiariesSub;
 
   /// Memory option toggle for background auto-consolidation (D3)
@@ -34436,7 +33992,7 @@ abstract class AppLocalizations {
   /// Subtitle for background auto-consolidation
   ///
   /// In en, this message translates to:
-  /// **'Off by default. When on, quietly consolidates new diaries using already-acknowledged providers.'**
+  /// **'Quietly consolidate as new entries accumulate'**
   String get aiMemoryOptAutoConsolidateSub;
 
   /// Memory option toggle for statistical patterns
@@ -34448,7 +34004,7 @@ abstract class AppLocalizations {
   /// Subtitle for statistical patterns toggle
   ///
   /// In en, this message translates to:
-  /// **'Detect notable mood and habit patterns from local stats; always pending your review, never diagnostic'**
+  /// **'Find local mood & habit patterns (pending review)'**
   String get aiMemoryOptPatternsSub;
 
   /// Memory option toggle for sensitive topics
@@ -34460,7 +34016,7 @@ abstract class AppLocalizations {
   /// Subtitle for sensitive topics toggle
   ///
   /// In en, this message translates to:
-  /// **'Allow inferring and including health, mental, or financial topics when sending to your configured AI provider'**
+  /// **'Health, mental & financial topics; sent to provider'**
   String get aiMemoryOptSensitiveSub;
 
   /// Memory option slider label for snapshot word budget
@@ -34472,7 +34028,7 @@ abstract class AppLocalizations {
   /// Subtitle for snapshot word budget slider
   ///
   /// In en, this message translates to:
-  /// **'Maximum words included at the start of a chat'**
+  /// **'Max memory words included at chat start'**
   String get aiMemoryOptSnapshotBudgetSub;
 
   /// Formatted word count label for memory budget
@@ -34970,7 +34526,7 @@ abstract class AppLocalizations {
   /// Toggle subtitle for automatic location and weather lookup
   ///
   /// In en, this message translates to:
-  /// **'Record your place and weather while writing, or enter them manually'**
+  /// **'Auto-record location & weather while writing'**
   String get settingsAutoLocationSubtitle;
 
   /// Subtitle displayed under Jotsy title during the onboarding splash intro
@@ -36056,7 +35612,7 @@ abstract class AppLocalizations {
   /// Subtitle for local backup entry on Data Management page
   ///
   /// In en, this message translates to:
-  /// **'Back up to a local folder, SD card, or sync directory with scheduling and verification'**
+  /// **'Local folder backup with schedules & encryption'**
   String get dataMgmtLocalBackupSubtitle;
 
   /// Page title for Local Backup
@@ -36254,7 +35810,7 @@ abstract class AppLocalizations {
   /// Explanatory hint below backup strategy section title
   ///
   /// In en, this message translates to:
-  /// **'Incremental mode deduplicates media and saves storage space; full ZIP creates a single portable archive each time.'**
+  /// **'Incremental saves space via deduplication; full ZIP creates one portable file.'**
   String get localBackupPolicyHint;
 
   /// Option title for choosing incremental vs full ZIP mode
@@ -36262,12 +35818,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backup format'**
   String get localBackupModeTitle;
-
-  /// Subtitle for backup format choice
-  ///
-  /// In en, this message translates to:
-  /// **'Used for scheduled backups and quick backups'**
-  String get localBackupModeSubtitle;
 
   /// Segment label for incremental backup mode
   ///
@@ -36290,7 +35840,7 @@ abstract class AppLocalizations {
   /// Subtitle explaining backup retention policy
   ///
   /// In en, this message translates to:
-  /// **'Older Jotsy backups beyond this limit are cleaned automatically; other files in the folder are never touched'**
+  /// **'Prunes older Jotsy backups only; other files stay untouched'**
   String get localBackupKeepSubtitle;
 
   /// Segment label for keeping N backups
@@ -36314,13 +35864,13 @@ abstract class AppLocalizations {
   /// Subtitle when auto backup can be toggled
   ///
   /// In en, this message translates to:
-  /// **'Runs silently when data changes and interval elapses; skips when unchanged'**
+  /// **'Backs up quietly on schedule when data changes'**
   String get localBackupAutoSubtitle;
 
   /// Subtitle when incremental auto backup cannot be turned on yet
   ///
   /// In en, this message translates to:
-  /// **'Complete one manual incremental backup first to initialize the chain and encryption settings'**
+  /// **'Run one manual incremental backup first'**
   String get localBackupAutoNeedsChain;
 
   /// Option title for auto backup schedule interval
@@ -36374,13 +35924,13 @@ abstract class AppLocalizations {
   /// Subtitle when incremental chain is encrypted
   ///
   /// In en, this message translates to:
-  /// **'AES-256 encrypted · Tap to reset chain password'**
+  /// **'Encrypted (AES-256) · Tap to reset'**
   String get localBackupEncryptionIncrementalOn;
 
   /// Subtitle when incremental chain is unencrypted
   ///
   /// In en, this message translates to:
-  /// **'Not encrypted · Tap to reset and set a password'**
+  /// **'Not encrypted · Tap to reset & set password'**
   String get localBackupEncryptionIncrementalOff;
 
   /// Subtitle when no incremental chain has been created yet
@@ -36392,13 +35942,13 @@ abstract class AppLocalizations {
   /// Subtitle when a password is configured for full ZIP backups
   ///
   /// In en, this message translates to:
-  /// **'AES-256 password set for full ZIP backups'**
+  /// **'Encrypted (AES-256)'**
   String get localBackupEncryptionFullZipOn;
 
   /// Subtitle when no password is set for full ZIP backups
   ///
   /// In en, this message translates to:
-  /// **'Not encrypted · Tap to set a password for full ZIP backups'**
+  /// **'Not encrypted · Tap to set password'**
   String get localBackupEncryptionFullZipOff;
 
   /// Dialog title to set or change full ZIP auto-backup password

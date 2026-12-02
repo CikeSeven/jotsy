@@ -156,7 +156,6 @@ class AiPrivacyPage extends ConsumerWidget {
           children: <Widget>[
             SettingsChoiceTile(
               title: l10n.aiPrivacyConfirmGroup,
-              subtitle: l10n.aiPrivacyConfirmSubtitle,
               child: ExpressiveButtonGroup<AiConfirmMode>(
                 minSegmentWidth: 88,
                 segments: <ButtonSegment<AiConfirmMode>>[

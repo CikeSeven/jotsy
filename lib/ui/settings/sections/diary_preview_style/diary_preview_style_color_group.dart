@@ -131,7 +131,6 @@ class DiaryPreviewStyleColorGroup extends StatelessWidget {
                 SettingsChoiceTile(
                   nested: true,
                   title: l10n.diaryPreviewStyleSeedIntensity,
-                  subtitle: l10n.diaryPreviewStyleSeedIntensityHint,
                   child: ExpressiveButtonGroup<DiaryPreviewSeedIntensity>(
                     minSegmentWidth: 72,
                     segments: <ButtonSegment<DiaryPreviewSeedIntensity>>[
@@ -156,7 +155,6 @@ class DiaryPreviewStyleColorGroup extends StatelessWidget {
                 SettingsChoiceTile(
                   nested: true,
                   title: l10n.diaryPreviewStyleSeedFallback,
-                  subtitle: l10n.diaryPreviewStyleSeedFallbackHint,
                   child: ExpressiveButtonGroup<DiaryPreviewSeedFallback>(
                     minSegmentWidth: 88,
                     segments: <ButtonSegment<DiaryPreviewSeedFallback>>[
@@ -234,7 +232,6 @@ class DiaryPreviewStyleColorGroup extends StatelessWidget {
                     SettingsSwitchTile(
                       nested: true,
                       title: l10n.diaryPreviewStyleTintPaper,
-                      subtitle: l10n.diaryPreviewStyleTintPaperHint,
                       value: page.tintPaper,
                       onChanged: (bool v) =>
                           commit(page.copyWith(tintPaper: v)),
@@ -325,7 +322,6 @@ class _MoodColorsLink extends StatelessWidget {
         l10n.diaryPreviewStyleMoodColors,
         style: SettingsSwitchTile.nestedTitleStyle,
       ),
-      subtitle: Text(l10n.diaryPreviewStyleMoodColorsHint),
       trailing: const FaIcon(FontAwesomeIcons.angleRight, size: 14),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(

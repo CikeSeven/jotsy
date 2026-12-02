@@ -29,7 +29,6 @@ class SettingsOpenInEditorSwitch extends ConsumerWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       value: enabled,
       title: Text(l10n.settingsOpenDiaryInEditor),
-      subtitle: Text(l10n.settingsOpenDiaryInEditorSubtitle),
       onChanged: (bool value) {
         final current = DiaryPreviewSettings.decode(
           settingsService.diaryPreviewStyleRawNotifier.value,

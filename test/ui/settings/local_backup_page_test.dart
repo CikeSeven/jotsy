@@ -315,7 +315,7 @@ void main() {
 
       expect(find.text('我的备份'), findsOneWidget);
       expect(find.text('可读写'), findsOneWidget);
-      expect(find.text('请先手动执行一次增量备份以初始化增量链并确认加密密码'), findsOneWidget);
+      expect(find.text('请先手动执行一次增量备份'), findsOneWidget);
 
       // 切换到完整 ZIP 模式后，可直接开启定时自动备份并展开 4 档频率
       final fullZipSegment = find.text('完整 ZIP').last;

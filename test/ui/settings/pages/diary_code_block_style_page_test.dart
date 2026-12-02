@@ -319,9 +319,16 @@ void main() {
     final typography = tester.getRect(find.text(_l10n.diaryTypographyTitle));
     final entry = find.text(_l10n.codeBlockStyleTitle);
     expect(entry, findsOneWidget);
-    // 紧跟在“正文字体与排版”之后。
+    // 紧跟在“正文字体与排版”之后，标题自明不附冗余副标题。
     expect(tester.getRect(entry).top, greaterThan(typography.top));
-    expect(find.text(_l10n.codeBlockStyleSubtitle), findsOneWidget);
+    expect(
+      tester
+          .widget<ListTile>(
+            find.ancestor(of: entry, matching: find.byType(ListTile)),
+          )
+          .subtitle,
+      isNull,
+    );
 
     await tester.tap(entry);
     await tester.pumpAndSettle();

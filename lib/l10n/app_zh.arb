@@ -161,10 +161,6 @@
   "@settingsFontScale": {
     "description": "设置页字体大小设置项标题。"
   },
-  "settingsFontScaleSubtitle": "调整应用界面字体大小",
-  "@settingsFontScaleSubtitle": {
-    "description": "设置页字体大小设置项副标题。"
-  },
   "settingsFontScalePreview": "预览文字：今天也记下了一点生活。",
   "@settingsFontScalePreview": {
     "description": "字体大小弹窗中的预览文案。"
@@ -202,10 +198,6 @@
   "@settingsAppLock": {
     "description": "设置页应用锁开关标题。"
   },
-  "settingsAppLockSubtitle": "开启后打开应用时需要验证身份",
-  "@settingsAppLockSubtitle": {
-    "description": "设置页应用锁开关副标题。"
-  },
   "appLockNotSupported": "这台设备没有设置锁屏密码，无法用系统验证启用应用锁。可以改用应用密码。",
   "@appLockNotSupported": {
     "description": "设备不支持应用锁时的提示文案。"
@@ -238,10 +230,6 @@
   "@settingsEditorTitle": {
     "description": "Auto-generated metadata for settingsEditorTitle."
   },
-  "settingsEditorSubtitle": "字体排版、工具栏与代码块",
-  "@settingsEditorSubtitle": {
-    "description": "设置首页“编辑器”入口的副标题。"
-  },
   "settingsMoodOptionsTitle": "心情符号",
   "@settingsMoodOptionsTitle": {
     "description": "设置项：自定义发布/编辑面板中固定 10 个心情符号。"
@@ -273,7 +261,7 @@
     },
     "description": "心情符号页：某个心情颜色色块的读屏标签与取色对话框标题。"
   },
-  "settingsMoodOptionsColorsHint": "颜色用于日记预览页的“心情”配色基调和日记卡片的心情色。点符号左侧的色块修改。",
+  "settingsMoodOptionsColorsHint": "点按左侧色块修改颜色，用于预览页与卡片的心情配色。",
   "@settingsMoodOptionsColorsHint": {
     "description": "心情符号页：顶部心情色谱下方的说明。"
   },
@@ -290,7 +278,7 @@
   "@settingsDataManagement": {
     "description": "Auto-generated metadata for settingsDataManagement."
   },
-  "settingsDataManagementSubtitle": "备份与恢复、导入导出、网盘备份",
+  "settingsDataManagementSubtitle": "备份与导入导出",
   "@settingsDataManagementSubtitle": {
     "description": "Auto-generated metadata for settingsDataManagementSubtitle."
   },
@@ -302,7 +290,7 @@
   "@settingsTagMemory": {
     "description": "标签管理页用于开启或关闭标签筛选记忆的设置项标题。"
   },
-  "settingsTagMemorySubtitle": "记住日记列表已选标签，下次进入应用自动恢复",
+  "settingsTagMemorySubtitle": "下次打开自动恢复已选标签",
   "@settingsTagMemorySubtitle": {
     "description": "标签记忆设置项副标题，说明开启后会恢复日记列表标签筛选。"
   },
@@ -644,7 +632,7 @@
   "@appUpdateAutoCheck": {
     "description": "软件更新页：自动检查开关。"
   },
-  "appUpdateAutoCheckSubtitle": "打开或回到应用时检查，每 2 小时最多一次；只读取公开的版本信息",
+  "appUpdateAutoCheckSubtitle": "定期检查，仅读取公开版本信息",
   "@appUpdateAutoCheckSubtitle": {
     "description": "自动检查开关的说明。"
   },
@@ -772,7 +760,7 @@
   "@dataMgmtExport": {
     "description": "Auto-generated metadata for dataMgmtExport."
   },
-  "dataMgmtExportSubtitle": "导出为 zip，包含日记、标签、设置与本地图片、录音、视频和附件",
+  "dataMgmtExportSubtitle": "完整备份为 ZIP，含日记、媒体与设置",
   "@dataMgmtExportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtExportSubtitle."
   },
@@ -780,11 +768,11 @@
   "@dataMgmtImport": {
     "description": "Auto-generated metadata for dataMgmtImport."
   },
-  "dataMgmtImportSubtitle": "导入完整备份或日记文件，可选择合并或覆盖",
+  "dataMgmtImportSubtitle": "从备份或日记文件恢复，支持合并或覆盖",
   "@dataMgmtImportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtImportSubtitle."
   },
-  "dataMgmtHint": "单篇日记可在日记预览页的「更多」菜单中导出。合并导入只会添加本机没有的日记，不改动现有内容；覆盖导入会永久替换本机数据，操作前建议先导出备份。",
+  "dataMgmtHint": "合并导入仅新增不改现有内容；覆盖导入会替换本机数据，请先备份。",
   "@dataMgmtHint": {
     "description": "Auto-generated metadata for dataMgmtHint."
   },
@@ -1177,7 +1165,7 @@
   "@autoT0043": {
     "description": "Auto-generated metadata for autoT0043."
   },
-  "autoT0044": "当前前 4 项：{p0}",
+  "autoT0044": "前 4 项：{p0}",
   "@autoT0044": {
     "placeholders": {
       "p0": {
@@ -1840,15 +1828,15 @@
   "@autoT0187": {
     "description": "Auto-generated metadata for autoT0187."
   },
-  "autoT0188": "用于给选中文本添加行内代码样式",
+  "autoT0188": "标记行内代码",
   "@autoT0188": {
     "description": "Auto-generated metadata for autoT0188."
   },
-  "autoT0189": "转为代码块；在代码块里点按可选语言、复制或退出",
+  "autoT0189": "插入或编辑代码块",
   "@autoT0189": {
     "description": "Auto-generated metadata for autoT0189."
   },
-  "autoT0190": "该项会同时显示缩进增加/减少两个按钮",
+  "autoT0190": "同时包含增加与减少缩进",
   "@autoT0190": {
     "description": "Auto-generated metadata for autoT0190."
   },
@@ -2865,7 +2853,7 @@
   "@dataMgmtImportJournal": {
     "description": "数据管理中导入其他日记应用导出文件的入口。"
   },
-  "dataMgmtImportJournalSubtitle": "支持 Day One、Evernote、Google Keep、Obsidian、小米笔记、华为备忘录等 18 种来源",
+  "dataMgmtImportJournalSubtitle": "支持 Day One、Obsidian、小米笔记等 18 种来源",
   "@dataMgmtImportJournalSubtitle": {
     "description": "列出可导入导出文件的日记应用。"
   },
@@ -4123,11 +4111,7 @@
   "@diaryTypographyFontSystem": {
     "description": "正文字体选项：使用手机系统字体。"
   },
-  "diaryTypographyFontSystemHint": "跟随手机当前使用的字体",
-  "@diaryTypographyFontSystemHint": {
-    "description": "正文字体选项“系统字体”的说明。"
-  },
-  "diaryTypographyFontMissing": "所选字体的文件已不在本机，正文暂按 HarmonyOS Sans 显示；可重新导入或改选其他字体。",
+  "diaryTypographyFontMissing": "字体文件已缺失，暂用内置字体显示。",
   "@diaryTypographyFontMissing": {
     "description": "正文字体与排版：所选导入字体文件缺失时的提示。"
   },
@@ -4135,7 +4119,7 @@
   "@diaryTypographyImportFont": {
     "description": "正文字体与排版：导入字体文件的入口，也是文件选择器标题。"
   },
-  "diaryTypographyImportFontHint": "支持 TTF、OTF、TTC 格式，导入后即设为正文字体",
+  "diaryTypographyImportFontHint": "支持 TTF / OTF / TTC",
   "@diaryTypographyImportFontHint": {
     "description": "正文字体与排版：导入字体入口的说明。"
   },
@@ -4143,7 +4127,7 @@
   "@diaryTypographyApplyToApp": {
     "description": "正文字体与排版：让所选字体也用于整个界面的开关。"
   },
-  "diaryTypographyApplyToAppHint": "关闭时只用于日记标题、正文与日记卡片",
+  "diaryTypographyApplyToAppHint": "关闭时仅用于日记内容",
   "@diaryTypographyApplyToAppHint": {
     "description": "正文字体与排版：“用于整个界面”开关的说明。"
   },
@@ -4229,7 +4213,7 @@
   "@diaryTypographyPanguSpacing": {
     "description": "正文排版：中西文与数字自动渲染间距开关名称。"
   },
-  "diaryTypographyPanguSpacingHint": "在中西文与数字之间自动留出渲染间距，不修改原文",
+  "diaryTypographyPanguSpacingHint": "中西文与数字间自动留白，不改原文",
   "@diaryTypographyPanguSpacingHint": {
     "description": "正文排版：盘古之白开关说明，强调仅在渲染时生效、不改动正文内容。"
   },
@@ -4250,10 +4234,6 @@
   "diaryTypographyReset": "恢复默认排版",
   "@diaryTypographyReset": {
     "description": "正文排版：把字号、行距、字间距、段间距与首行缩进恢复默认（保留字体）。"
-  },
-  "diaryTypographyScopeHint": "字号、行距等排版作用于日记的编辑、阅读与发布页面。",
-  "@diaryTypographyScopeHint": {
-    "description": "正文字体与排版：排版分组底部的作用范围说明。"
   },
   "diaryTypographySampleTitle": "雨后的傍晚",
   "@diaryTypographySampleTitle": {
@@ -4401,7 +4381,7 @@
   "@diaryCardStyleWaterfallGroup": {
     "description": "日记卡片样式设置页：只对瀑布流布局生效的选项分组标题。"
   },
-  "diaryCardStyleModeFootnote": "在预览上方切换列表或瀑布流，即可调整另一种布局",
+  "diaryCardStyleModeFootnote": "可在预览上方切换列表 / 瀑布流。",
   "@diaryCardStyleModeFootnote": {
     "description": "日记卡片样式设置页：布局专属分组下方的说明。"
   },
@@ -4533,7 +4513,7 @@
   "@diaryCardStyleBlur": {
     "description": "日记卡片样式设置页：玻璃材质的背景模糊强度滑块。"
   },
-  "diaryCardStyleBlurSubtitle": "页面设置了背景图时才有模糊效果",
+  "diaryCardStyleBlurSubtitle": "需设置页面背景图才生效",
   "@diaryCardStyleBlurSubtitle": {
     "description": "日记卡片样式设置页：模糊滑块下的说明，提示模糊只在有背景图的页面可见。"
   },
@@ -4627,17 +4607,9 @@
   "@styleEditorCopyCode": {
     "description": "日记卡片样式设置页：把当前样式复制为样式码。"
   },
-  "styleEditorCopyCodeSubtitle": "发给朋友，或留作这套样式的备份",
-  "@styleEditorCopyCodeSubtitle": {
-    "description": "日记卡片样式设置页：复制样式码的说明。"
-  },
   "styleEditorImportCode": "从剪贴板导入",
   "@styleEditorImportCode": {
     "description": "日记卡片样式设置页：从剪贴板导入样式码。"
-  },
-  "styleEditorImportCodeSubtitle": "套用别人分享的样式码",
-  "@styleEditorImportCodeSubtitle": {
-    "description": "日记卡片样式设置页：导入样式码的说明。"
   },
   "styleEditorCodeCopied": "样式码已复制",
   "@styleEditorCodeCopied": {
@@ -4785,10 +4757,6 @@
   "@diaryCardStyleCoverInset": {
     "description": "日记卡片样式设置页：顶部封面内缩到内边距里。"
   },
-  "diaryCardStyleCoverInsetSubtitle": "封面留出边距并带圆角，而不是贴边通栏",
-  "@diaryCardStyleCoverInsetSubtitle": {
-    "description": "日记卡片样式设置页：内缩封面的说明。"
-  },
   "diaryCardStyleCoverDivider": "封面下的分隔线",
   "@diaryCardStyleCoverDivider": {
     "description": "日记卡片样式设置页：通栏顶部封面与文字之间的细线。"
@@ -4805,7 +4773,7 @@
   "@diaryCardStyleFirstImageCover": {
     "description": "日记卡片样式设置页：没设封面的日记是否取正文第一张图当封面。"
   },
-  "diaryCardStyleFirstImageCoverSubtitle": "没设封面的日记取正文里的第一张图；关闭后只显示手动设置的封面",
+  "diaryCardStyleFirstImageCoverSubtitle": "未设封面时取正文首图",
   "@diaryCardStyleFirstImageCoverSubtitle": {
     "description": "日记卡片样式设置页：用正文第一张图当封面的说明。"
   },
@@ -4813,7 +4781,7 @@
   "@diaryCardStyleCollage": {
     "description": "日记卡片样式设置页：顶部封面拼贴多张图片。"
   },
-  "diaryCardStyleCollageSubtitle": "顶部封面最多拼入三张正文图片",
+  "diaryCardStyleCollageSubtitle": "最多拼入 3 张正文图片",
   "@diaryCardStyleCollageSubtitle": {
     "description": "日记卡片样式设置页：多图拼贴的说明。"
   },
@@ -4841,10 +4809,6 @@
   "@diaryCardStyleShowUntitled": {
     "description": "日记卡片样式设置页：日记没写标题时是否取正文第一行当标题（摘要从第二行起；正文没有文字时显示“无标题”）。"
   },
-  "diaryCardStyleShowUntitledSubtitle": "关闭后直接省略标题行",
-  "@diaryCardStyleShowUntitledSubtitle": {
-    "description": "日记卡片样式设置页：“没有标题时用正文第一行作标题”开关的说明。"
-  },
   "diaryCardStyleShowPreview": "显示摘要",
   "@diaryCardStyleShowPreview": {
     "description": "日记卡片样式设置页：是否显示正文摘要。"
@@ -4852,10 +4816,6 @@
   "diaryCardStyleShowNotebooks": "显示所属日记本",
   "@diaryCardStyleShowNotebooks": {
     "description": "日记卡片样式设置页：是否在标签后显示日记所在的日记本。"
-  },
-  "diaryCardStyleShowNotebooksSubtitle": "在标签后显示这篇所在的日记本",
-  "@diaryCardStyleShowNotebooksSubtitle": {
-    "description": "“显示所属日记本”开关的说明。"
   },
   "diaryCardStyleTitleLines": "标题最多行数",
   "@diaryCardStyleTitleLines": {
@@ -4909,10 +4869,6 @@
   "diaryCardStylePinnedTint": "置顶卡片着色",
   "@diaryCardStylePinnedTint": {
     "description": "日记卡片样式设置页：置顶卡片使用淡主题色。"
-  },
-  "diaryCardStylePinnedTintSubtitle": "淡淡的主题色底色与描边",
-  "@diaryCardStylePinnedTintSubtitle": {
-    "description": "日记卡片样式设置页：置顶卡片着色的说明。"
   },
   "diaryCardStyleShowMood": "显示心情",
   "@diaryCardStyleShowMood": {
@@ -5131,7 +5087,7 @@
   "@diaryCardStyleEnsureContrast": {
     "description": "日记卡片样式设置页：文字颜色对比不足时自动替换。"
   },
-  "diaryCardStyleEnsureContrastSubtitle": "文字颜色与卡片底色太接近时，自动换成清晰的颜色",
+  "diaryCardStyleEnsureContrastSubtitle": "对比度不足时自动调整字色",
   "@diaryCardStyleEnsureContrastSubtitle": {
     "description": "日记卡片样式设置页：自动保证可读的说明。"
   },
@@ -5146,10 +5102,6 @@
   "diaryCardStyleGradient": "渐变底色",
   "@diaryCardStyleGradient": {
     "description": "日记卡片样式设置页：卡片底色渐变。"
-  },
-  "diaryCardStyleGradientSubtitle": "从卡片底色过渡到第二种颜色",
-  "@diaryCardStyleGradientSubtitle": {
-    "description": "日记卡片样式设置页：渐变底色的说明。"
   },
   "diaryCardStyleGradientEnd": "渐变的第二种颜色",
   "@diaryCardStyleGradientEnd": {
@@ -5282,10 +5234,6 @@
   "styleEditorColorDarkAuto": "深色模式自动配色",
   "@styleEditorColorDarkAuto": {
     "description": "日记卡片样式设置页：取色对话框：深色模式下的颜色自动推导。"
-  },
-  "styleEditorColorDarkAutoSubtitle": "按浅色值推导出暗色下易读的颜色",
-  "@styleEditorColorDarkAutoSubtitle": {
-    "description": "日记卡片样式设置页：深色模式自动配色的说明。"
   },
   "styleEditorHexLabel": "HEX 颜色",
   "@styleEditorHexLabel": {
@@ -5616,10 +5564,6 @@
   "@diaryPreviewStyleSeedIntensity": {
     "description": "预览页样式设置：设置项：由基调颜色装配整页配色的方式。"
   },
-  "diaryPreviewStyleSeedIntensityHint": "柔和与应用主题一样克制；原色贴近颜色本身的浓淡；鲜明最饱和。",
-  "@diaryPreviewStyleSeedIntensityHint": {
-    "description": "预览页样式设置：着色强度下方的说明。"
-  },
   "diaryPreviewStyleSeedIntensitySoft": "柔和",
   "@diaryPreviewStyleSeedIntensitySoft": {
     "description": "预览页样式设置：着色强度选项（与应用主题同样的配色方案）。"
@@ -5636,10 +5580,6 @@
   "@diaryPreviewStyleSeedFallback": {
     "description": "预览页样式设置：设置项：没选心情或没有标签的日记用哪种配色。"
   },
-  "diaryPreviewStyleSeedFallbackHint": "没选心情或没有标签的日记用哪种配色。",
-  "@diaryPreviewStyleSeedFallbackHint": {
-    "description": "预览页样式设置：“取不到颜色时”下方的说明。"
-  },
   "diaryPreviewStyleSeedFallbackApp": "跟随应用",
   "@diaryPreviewStyleSeedFallbackApp": {
     "description": "预览页样式设置：取不到颜色时的选项：沿用应用主题。"
@@ -5652,15 +5592,11 @@
   "@diaryPreviewStyleTintPaper": {
     "description": "预览页样式设置：开关：主题纸张叠上一层淡淡的基调色。"
   },
-  "diaryPreviewStyleTintPaperHint": "页面底色带上一层淡淡的基调色",
-  "@diaryPreviewStyleTintPaperHint": {
-    "description": "预览页样式设置：“纸张随基调染色”的说明。"
-  },
   "diaryPreviewStyleTintScrim": "背景遮罩随基调染色",
   "@diaryPreviewStyleTintScrim": {
     "description": "预览页样式设置：开关：预览页有背景图片时，遮罩换成这篇日记的基调色。"
   },
-  "diaryPreviewStyleTintScrimHint": "有背景图片时，遮罩带上这篇的基调色（如心情颜色），深浅仍按背景与材质里的遮罩",
+  "diaryPreviewStyleTintScrimHint": "仅在有背景图时生效",
   "@diaryPreviewStyleTintScrimHint": {
     "description": "预览页样式设置：“背景遮罩随基调染色”的说明。"
   },
@@ -5668,15 +5604,11 @@
   "@diaryPreviewStyleMoodColors": {
     "description": "预览页样式设置：入口：打开心情符号页修改各心情的颜色。"
   },
-  "diaryPreviewStyleMoodColorsHint": "在“心情符号”里为每种心情换颜色",
-  "@diaryPreviewStyleMoodColorsHint": {
-    "description": "预览页样式设置：“心情颜色”入口的说明。"
-  },
   "diaryPreviewStylePreviewMood": "预览心情",
   "@diaryPreviewStylePreviewMood": {
     "description": "预览页样式设置：设置项：上方预览里示例日记改用的心情。"
   },
-  "diaryPreviewStylePreviewMoodHint": "只换上方预览里示例的心情，看看每种心情的样子",
+  "diaryPreviewStylePreviewMoodHint": "仅切换上方预览示例",
   "@diaryPreviewStylePreviewMoodHint": {
     "description": "预览页样式设置：“预览心情”的说明。"
   },
@@ -5720,7 +5652,7 @@
   "@diaryPreviewStylePaperColor": {
     "description": "预览页样式设置：自定义纸张颜色。"
   },
-  "diaryPreviewStylePaperHint": "纸色与主题深浅相反时，整页换成相应的明暗，文字始终清楚。",
+  "diaryPreviewStylePaperHint": "纸色与主题深浅相反时，整页自动切换明暗。",
   "@diaryPreviewStylePaperHint": {
     "description": "预览页样式设置：纸张选项下方的说明。"
   },
@@ -5728,7 +5660,7 @@
   "@diaryPreviewStyleTextColor": {
     "description": "预览页样式设置：开关：自定义正文颜色。"
   },
-  "diaryPreviewStyleTextColorHint": "和纸张对比度不足时自动改用默认颜色。",
+  "diaryPreviewStyleTextColorHint": "对比度不足时自动回退默认色",
   "@diaryPreviewStyleTextColorHint": {
     "description": "预览页样式设置：自定义正文与标题颜色的说明。"
   },
@@ -5744,7 +5676,7 @@
   "@diaryPreviewStyleLimitWidth": {
     "description": "预览页样式设置：开关标题。"
   },
-  "diaryPreviewStyleLimitWidthSubtitle": "平板和横屏时居中排版",
+  "diaryPreviewStyleLimitWidthSubtitle": "宽屏时居中排版",
   "@diaryPreviewStyleLimitWidthSubtitle": {
     "description": "预览页样式设置：开关说明。"
   },
@@ -5788,17 +5720,9 @@
   "@diaryPreviewStyleProgress": {
     "description": "预览页样式设置：开关标题。"
   },
-  "diaryPreviewStyleProgressSubtitle": "页面顶端的细线随阅读增长",
-  "@diaryPreviewStyleProgressSubtitle": {
-    "description": "预览页样式设置：开关说明。"
-  },
   "diaryPreviewStyleBackToTop": "回到顶部按钮",
   "@diaryPreviewStyleBackToTop": {
     "description": "预览页样式设置：开关标题。"
-  },
-  "diaryPreviewStyleBackToTopSubtitle": "滚过一屏半后出现",
-  "@diaryPreviewStyleBackToTopSubtitle": {
-    "description": "预览页样式设置：开关说明。"
   },
   "diaryPreviewStyleCoverMode": "显示方式",
   "@diaryPreviewStyleCoverMode": {
@@ -5844,10 +5768,6 @@
   "@diaryPreviewStyleCoverFade": {
     "description": "预览页样式设置：开关标题。"
   },
-  "diaryPreviewStyleCoverFadeSubtitle": "上滑时头图逐渐变淡并轻微缩小",
-  "@diaryPreviewStyleCoverFadeSubtitle": {
-    "description": "预览页样式设置：开关说明。"
-  },
   "diaryPreviewStyleCoverFirstImage": "没有封面时用正文第一张图",
   "@diaryPreviewStyleCoverFirstImage": {
     "description": "预览页样式设置：开关标题。"
@@ -5859,10 +5779,6 @@
   "diaryPreviewStyleTitleUntitled": "没有标题时显示“无标题”",
   "@diaryPreviewStyleTitleUntitled": {
     "description": "预览页样式设置：开关标题。"
-  },
-  "diaryPreviewStyleTitleUntitledSubtitle": "关闭后直接省略标题行",
-  "@diaryPreviewStyleTitleUntitledSubtitle": {
-    "description": "预览页样式设置：开关说明。"
   },
   "diaryPreviewStyleTitleScale": "标题大小",
   "@diaryPreviewStyleTitleScale": {
@@ -5908,17 +5824,9 @@
   "@diaryPreviewStyleTitleDivider": {
     "description": "预览页样式设置：开关标题：在标题与正文之间画一条细线。"
   },
-  "diaryPreviewStyleTitleDividerSubtitle": "在标题与正文之间画一条浅色细线",
-  "@diaryPreviewStyleTitleDividerSubtitle": {
-    "description": "预览页样式设置：开关说明。"
-  },
   "diaryPreviewStyleTitleBodyGap": "标题与正文间距",
   "@diaryPreviewStyleTitleBodyGap": {
     "description": "预览页样式设置：滑块标题：标题区与正文之间的距离。"
-  },
-  "diaryPreviewStyleTitleBodyGapSubtitle": "开启分隔线时，线的上下各留这段距离",
-  "@diaryPreviewStyleTitleBodyGapSubtitle": {
-    "description": "预览页样式设置：滑块说明。"
   },
   "diaryPreviewStyleMetaPosition": "位置",
   "@diaryPreviewStyleMetaPosition": {
@@ -6060,25 +5968,13 @@
   "@diaryPreviewStyleTodoToggle": {
     "description": "预览页样式设置：开关标题。"
   },
-  "diaryPreviewStyleTodoToggleSubtitle": "勾选后自动保存",
-  "@diaryPreviewStyleTodoToggleSubtitle": {
-    "description": "预览页样式设置：开关说明。"
-  },
   "diaryPreviewStyleTextSelection": "允许长按选择文字",
   "@diaryPreviewStyleTextSelection": {
     "description": "预览页样式设置：开关标题。"
   },
-  "diaryPreviewStyleTextSelectionSubtitle": "选择后可以复制",
-  "@diaryPreviewStyleTextSelectionSubtitle": {
-    "description": "预览页样式设置：开关说明。"
-  },
   "diaryPreviewStyleDoubleTapEdit": "双击正文进入编辑",
   "@diaryPreviewStyleDoubleTapEdit": {
     "description": "预览页样式设置：开关标题（双击正文进入编辑页）。"
-  },
-  "diaryPreviewStyleDoubleTapEditSubtitle": "光标会停在双击的位置",
-  "@diaryPreviewStyleDoubleTapEditSubtitle": {
-    "description": "预览页样式设置：开关说明（进入编辑后光标在双击处）。"
   },
   "diaryPreviewStyleSampleOf": "示例 {index}/{count}",
   "@diaryPreviewStyleSampleOf": {
@@ -6201,10 +6097,6 @@
   "@diaryPreviewStyleSwipe": {
     "description": "预览页样式设置：左右滑动切换日记的开关。"
   },
-  "diaryPreviewStyleSwipeSubtitle": "按打开时所在列表的顺序",
-  "@diaryPreviewStyleSwipeSubtitle": {
-    "description": "预览页样式设置：左右滑动开关的说明。"
-  },
   "diaryPreviewStyleSwipeSensitivity": "翻页灵敏度",
   "@diaryPreviewStyleSwipeSensitivity": {
     "description": "预览页样式设置：翻页灵敏度。"
@@ -6220,10 +6112,6 @@
   "diaryPreviewStyleSensitivityStrict": "防误触",
   "@diaryPreviewStyleSensitivityStrict": {
     "description": "预览页样式设置：翻页灵敏度“防误触”。"
-  },
-  "diaryPreviewStyleSensitivityHint": "越往后越需要更水平的滑动才翻页；“防误触”还要拖过半屏或用力一甩。",
-  "@diaryPreviewStyleSensitivityHint": {
-    "description": "预览页样式设置：翻页灵敏度的说明。"
   },
   "diaryPreviewStyleHapticOnPage": "翻页时轻震",
   "@diaryPreviewStyleHapticOnPage": {
@@ -6253,10 +6141,6 @@
   "@diaryPreviewStyleEdgeHint": {
     "description": "预览页样式设置：到头提示的开关。"
   },
-  "diaryPreviewStyleEdgeHintSubtitle": "已经是第一篇或最后一篇还往外拉时提示",
-  "@diaryPreviewStyleEdgeHintSubtitle": {
-    "description": "预览页样式设置：到头提示开关的说明。"
-  },
   "diaryPreviewStyleTopBarTitlePosition": "位置",
   "@diaryPreviewStyleTopBarTitlePosition": {
     "description": "预览页样式设置：顶栏标题显示在翻页顺序中的位置（如 3 / 57）。"
@@ -6265,7 +6149,7 @@
   "@dataMgmtCloudBackup": {
     "description": "数据管理页网盘备份入口标题。"
   },
-  "dataMgmtCloudBackupSubtitle": "备份到网盘、WebDAV 或对象存储，并可从远程恢复",
+  "dataMgmtCloudBackupSubtitle": "网盘、WebDAV 与对象存储",
   "@dataMgmtCloudBackupSubtitle": {
     "description": "数据管理页网盘备份入口副标题。"
   },
@@ -7165,7 +7049,7 @@
   "@dataMgmtExportDiaries": {
     "description": "数据管理页：按范围导出日记的入口。"
   },
-  "dataMgmtExportDiariesSubtitle": "按日期或标签导出为 PDF、Word、Markdown、网页等格式",
+  "dataMgmtExportDiariesSubtitle": "导出为 PDF、Word、Markdown 等格式",
   "@dataMgmtExportDiariesSubtitle": {
     "description": "数据管理页：导出日记入口的说明。"
   },
@@ -7561,7 +7445,7 @@
   "@settingsDayPhotoSuggestions": {
     "description": "编辑器设置：补写日记时在标题下自动显示当天照片的开关标题。"
   },
-  "settingsDayPhotoSuggestionsSubtitle": "补写过去某天的日记时，在标题下列出这天拍的照片；关闭后仍可从编辑页右上角菜单查看",
+  "settingsDayPhotoSuggestionsSubtitle": "补写往日日记时展示当天照片",
   "@settingsDayPhotoSuggestionsSubtitle": {
     "description": "编辑器设置：补写推荐照片开关的说明。"
   },
@@ -7569,17 +7453,13 @@
   "@settingsToolbarAlwaysVisible": {
     "description": "编辑器设置：让悬浮工具栏常驻编辑页底部、不随软键盘出现与消失的开关标题。"
   },
-  "settingsToolbarAlwaysVisibleSubtitle": "收起软键盘或连接实体键盘时，工具栏仍留在编辑页底部",
+  "settingsToolbarAlwaysVisibleSubtitle": "收起键盘后仍保持显示",
   "@settingsToolbarAlwaysVisibleSubtitle": {
     "description": "编辑器设置：工具栏常显开关的说明。"
   },
   "settingsOpenDiaryInEditor": "打开日记时直接编辑",
   "@settingsOpenDiaryInEditor": {
     "description": "编辑器设置：点开日记时跳过预览页、直接进入编辑页的开关标题。"
-  },
-  "settingsOpenDiaryInEditorSubtitle": "点开日记直接编辑，版式与预览页相同",
-  "@settingsOpenDiaryInEditorSubtitle": {
-    "description": "编辑器设置：打开日记直接编辑开关的说明。"
   },
   "diaryReadingAiMenu": "AI",
   "@diaryReadingAiMenu": {
@@ -7786,7 +7666,7 @@
   "@diaryPreviewStyleLongImage": {
     "description": "预览页设置“正文”标签：正文长图的显示方式。"
   },
-  "diaryPreviewStyleLongImageSubtitle": "高是宽 3 倍以上的图片，如长截图；折叠时点按查看全图",
+  "diaryPreviewStyleLongImageSubtitle": "高宽比超 3 倍的图片，折叠时点按看全图",
   "@diaryPreviewStyleLongImageSubtitle": {
     "description": "长图显示设置的说明。"
   },
@@ -8606,10 +8486,6 @@
   "@diaryTemplatesStripSwitch": {
     "description": "开关（模板管理页与编辑器设置）：在空白新建日记里显示模板建议条。"
   },
-  "diaryTemplatesStripSwitchSubtitle": "在空白日记的标题下显示「从模板开始」",
-  "@diaryTemplatesStripSwitchSubtitle": {
-    "description": "模板建议条开关的说明。"
-  },
   "diaryTemplatesAutoApply": "自动套用",
   "@diaryTemplatesAutoApply": {
     "description": "设置项与页面标题：新建空白日记时自动套用模板。"
@@ -8643,7 +8519,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyIntro": "新建空白日记时先套用模板，每次都可以撤销。时间段只在写今天的日记时生效。",
+  "diaryTemplatesAutoApplyIntro": "新建空白日记时自动套用（可撤销）；时间段仅对今天生效。",
   "@diaryTemplatesAutoApplyIntro": {
     "description": "自动套用页顶部的说明。"
   },
@@ -8672,7 +8548,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyOverlapHint": "时间段重叠时，指定了星期的优先，其次是时长更短的。",
+  "diaryTemplatesAutoApplyOverlapHint": "时间段重叠时，指定星期的优先，其次取更短时段。",
   "@diaryTemplatesAutoApplyOverlapHint": {
     "description": "自动套用页底部说明：多个时间段同时命中时的优先顺序。"
   },
@@ -11086,23 +10962,19 @@
   "@settingsFeaturesTitle": {
     "description": "设置首页与功能管理页：功能管理的标题。"
   },
-  "settingsFeaturesSubtitle": "选择要用的页面和功能",
-  "@settingsFeaturesSubtitle": {
-    "description": "设置首页：功能管理入口的说明。"
-  },
   "settingsFeaturesPagesGroup": "页面",
   "@settingsFeaturesPagesGroup": {
     "description": "功能管理页：可关闭的页面（底部导航 Tab）分组标题。"
   },
-  "settingsFeaturesPagesFooter": "日记和设置始终保留。关闭的页面不再出现在底部导航，数据不受影响。",
+  "settingsFeaturesPagesFooter": "日记和设置始终保留，关闭仅隐藏入口。",
   "@settingsFeaturesPagesFooter": {
     "description": "功能管理页：页面分组底部说明。"
   },
-  "settingsFeaturesCalendarSubtitle": "按月查看日记，含农历、节假日与纪念日",
+  "settingsFeaturesCalendarSubtitle": "按月查看日记与农历",
   "@settingsFeaturesCalendarSubtitle": {
     "description": "功能管理页：日历开关的说明。"
   },
-  "settingsFeaturesExploreSubtitle": "统计、那年今日、心情趋势与照片墙",
+  "settingsFeaturesExploreSubtitle": "统计、那年今日与照片墙",
   "@settingsFeaturesExploreSubtitle": {
     "description": "功能管理页：探索开关的说明。"
   },
@@ -11110,11 +10982,11 @@
   "@settingsFeaturesFeaturesGroup": {
     "description": "功能管理页：可关闭的日记功能分组标题。"
   },
-  "settingsFeaturesFeaturesFooter": "关闭后相关入口和选项都会隐藏，已有数据保留，重新开启即可恢复。",
+  "settingsFeaturesFeaturesFooter": "关闭仅隐藏入口，已有数据会保留。",
   "@settingsFeaturesFeaturesFooter": {
     "description": "功能管理页：功能分组底部说明。"
   },
-  "settingsFeaturesNotebooksSubtitle": "把日记收进不同的本子，分章节、导出成书",
+  "settingsFeaturesNotebooksSubtitle": "分类归档、分章与导出成书",
   "@settingsFeaturesNotebooksSubtitle": {
     "description": "功能管理页：日记本开关的说明。"
   },
@@ -11122,7 +10994,7 @@
   "@settingsFeaturesAnniversaries": {
     "description": "功能管理页：纪念日开关的标题。"
   },
-  "settingsFeaturesAnniversariesSubtitle": "纪念日与倒数日，标在日历上",
+  "settingsFeaturesAnniversariesSubtitle": "纪念日与倒数日",
   "@settingsFeaturesAnniversariesSubtitle": {
     "description": "功能管理页：纪念日开关的说明。"
   },
@@ -11138,7 +11010,7 @@
   "@settingsFeaturesTimeCapsules": {
     "description": "功能管理页：时间胶囊开关的标题。"
   },
-  "settingsFeaturesTimeCapsulesSubtitle": "写给未来，到期才能打开",
+  "settingsFeaturesTimeCapsulesSubtitle": "写给未来，到期开启",
   "@settingsFeaturesTimeCapsulesSubtitle": {
     "description": "功能管理页：时间胶囊开关的说明。"
   },
@@ -11146,7 +11018,7 @@
   "@settingsFeaturesSwipeArchive": {
     "description": "功能管理页：侧滑归档开关的标题（只在手机上显示）。"
   },
-  "settingsFeaturesSwipeArchiveSubtitle": "在日记列表左滑卡片归档，在归档页左滑取消归档",
+  "settingsFeaturesSwipeArchiveSubtitle": "左滑日记卡片归档或取消",
   "@settingsFeaturesSwipeArchiveSubtitle": {
     "description": "功能管理页：侧滑归档开关的说明；同一手势在归档页是取消归档。"
   },
@@ -11380,10 +11252,6 @@
   "@homeBarStyleShapeGroup": {
     "description": "导航栏样式设置：形状分组标题（圆角、导航项宽度、指示器边距）。"
   },
-  "homeBarStyleShapeFooter": "栏高随图标与文字自动调整；选中块的圆角与栏同心。",
-  "@homeBarStyleShapeFooter": {
-    "description": "导航栏样式设置：形状分组的说明。"
-  },
   "homeBarStyleRoundness": "圆角",
   "@homeBarStyleRoundness": {
     "description": "导航栏样式设置：圆角程度滑块（100% 为完整胶囊）。"
@@ -11420,10 +11288,6 @@
   "@homeBarStyleTopBarHairline": {
     "description": "导航栏样式设置：玻璃顶栏底部分隔线的开关，只在顶栏也用玻璃时出现。"
   },
-  "homeBarStyleTopBarHairlineSubtitle": "玻璃顶栏底部的细线",
-  "@homeBarStyleTopBarHairlineSubtitle": {
-    "description": "导航栏样式设置：顶栏分隔线开关的说明。"
-  },
   "homeBarStyleOpacity": "不透明度",
   "@homeBarStyleOpacity": {
     "description": "导航栏样式设置：玻璃底色不透明度滑块。"
@@ -11452,7 +11316,7 @@
   "@homeBarStyleFabInline": {
     "description": "导航栏样式设置：新建按钮放在悬浮栏右侧。"
   },
-  "homeBarStyleFabFooter": "只在日记页出现；放在栏右侧时只显示图标。",
+  "homeBarStyleFabFooter": "仅在日记页显示。",
   "@homeBarStyleFabFooter": {
     "description": "导航栏样式设置：新建按钮分组的附注。"
   },
@@ -11488,7 +11352,7 @@
   "@homeBarStyleSettingsInMenu": {
     "description": "导航栏样式设置：设置入口选项，放在日记页顶栏的“更多”菜单里。"
   },
-  "homeBarStyleSettingsEntryFooter": "放进“更多”菜单时导航栏少一项，从日记页右上角的“更多”打开设置。",
+  "homeBarStyleSettingsEntryFooter": "放入“更多”菜单后，从日记页右上角打开设置。",
   "@homeBarStyleSettingsEntryFooter": {
     "description": "导航栏样式设置：设置入口分组的附注，说明放进“更多”菜单的效果。"
   },
@@ -11496,17 +11360,9 @@
   "@homeBarStyleHideOnScroll": {
     "description": "导航栏样式设置：下滑收起底栏的开关。"
   },
-  "homeBarStyleHideOnScrollSubtitle": "往下浏览时让出空间，往上滑或回到顶部时出现",
-  "@homeBarStyleHideOnScrollSubtitle": {
-    "description": "导航栏样式设置：下滑收起开关的说明。"
-  },
   "homeBarStyleIndicatorFollows": "指示器跟随滑动",
   "@homeBarStyleIndicatorFollows": {
     "description": "导航栏样式设置：指示器跟随滑动的开关。"
-  },
-  "homeBarStyleIndicatorFollowsSubtitle": "左右滑动切换页面时，选中指示器跟着手指移动",
-  "@homeBarStyleIndicatorFollowsSubtitle": {
-    "description": "导航栏样式设置：指示器跟随滑动开关的说明。"
   },
   "codeBlockPanelTitle": "代码块",
   "@codeBlockPanelTitle": {
@@ -11566,10 +11422,6 @@
   "@codeBlockStyleTitle": {
     "description": "设置项与页面标题：代码块样式。"
   },
-  "codeBlockStyleSubtitle": "配色主题、行号、字体与标题栏",
-  "@codeBlockStyleSubtitle": {
-    "description": "代码块样式设置项的副标题。"
-  },
   "codeBlockStyleTabTheme": "配色",
   "@codeBlockStyleTabTheme": {
     "description": "代码块样式页的标签：配色。"
@@ -11606,33 +11458,17 @@
   "@codeBlockLineNumbersTitle": {
     "description": "代码块样式开关：显示行号。"
   },
-  "codeBlockLineNumbersSubtitle": "在每行代码左侧标出行号",
-  "@codeBlockLineNumbersSubtitle": {
-    "description": "显示行号开关的说明。"
-  },
   "codeBlockHeaderTitle": "显示标题栏",
   "@codeBlockHeaderTitle": {
     "description": "代码块样式开关：显示标题栏。"
-  },
-  "codeBlockHeaderSubtitle": "顶部显示语言名与复制按钮",
-  "@codeBlockHeaderSubtitle": {
-    "description": "显示标题栏开关的说明。"
   },
   "codeBlockAutoDetectTitle": "自动识别语言",
   "@codeBlockAutoDetectTitle": {
     "description": "代码块样式开关：自动识别语言。"
   },
-  "codeBlockAutoDetectSubtitle": "没有指定语言的代码块自动判断并高亮",
-  "@codeBlockAutoDetectSubtitle": {
-    "description": "自动识别语言开关的说明。"
-  },
   "codeBlockBorderTitle": "显示边框",
   "@codeBlockBorderTitle": {
     "description": "代码块样式开关：显示边框。"
-  },
-  "codeBlockBorderSubtitle": "给代码块描一圈细边",
-  "@codeBlockBorderSubtitle": {
-    "description": "显示边框开关的说明。"
   },
   "codeBlockRadiusTitle": "圆角",
   "@codeBlockRadiusTitle": {
@@ -11650,7 +11486,7 @@
   "@codeBlockFontBody": {
     "description": "代码字体选项：跟随正文字体。"
   },
-  "codeBlockFontMissing": "所选字体的文件已不在本机，代码暂按系统等宽字体显示；可在正文字体与排版里重新导入，或改选其他字体。",
+  "codeBlockFontMissing": "字体文件已缺失，暂用系统等宽字体显示。",
   "@codeBlockFontMissing": {
     "description": "代码块样式：所选导入字体的文件已不在本机时，字体分组下方的说明。"
   },
@@ -11945,15 +11781,15 @@
   "@appSurfaceAreaModeCustom": {"description": "背景与材质设置：区域背景取值方式，用区域自己的背景。"},
   "appSurfaceAreaFollowNote": "跟随全局背景，当前全局为：{kind}。",
   "@appSurfaceAreaFollowNote": {"description": "背景与材质设置：区域跟随全局时的说明，kind 为全局背景的类型名。", "placeholders": {"kind": {"type": "String"}}},
-  "appSurfaceAreaOffNote": "这个区域不显示背景，沿用主题底色。",
+  "appSurfaceAreaOffNote": "不显示背景，沿用主题底色。",
   "@appSurfaceAreaOffNote": {"description": "背景与材质设置：区域选择不显示时的说明。"},
-  "appSurfaceAreaCustomNote": "这个区域使用下面单独设置的背景；图片与参数可以分别跟随全局或其他页面。",
+  "appSurfaceAreaCustomNote": "使用下方单独设置的背景，图片与参数可分别跟随其他页面。",
   "@appSurfaceAreaCustomNote": {"description": "背景与材质设置：区域选择单独设置时的说明。"},
   "appSurfaceAreaPreviewNote": "仅在预览页纸张为“跟随主题”时显示。",
   "@appSurfaceAreaPreviewNote": {"description": "背景与材质设置：预览区域说明的补充行。"},
   "appSurfaceGlobalBackground": "全局背景",
   "@appSurfaceGlobalBackground": {"description": "背景与材质设置：全局背景编辑分组的标题。"},
-  "appSurfaceGlobalFooter": "各区域默认跟随全局背景，可在上方选择区域单独设置。",
+  "appSurfaceGlobalFooter": "各区域默认跟随全局，可在上方单独设置。",
   "@appSurfaceGlobalFooter": {"description": "背景与材质设置：全局背景分组的附注。"},
   "appSurfaceAreaBackground": "单独设置的背景",
   "@appSurfaceAreaBackground": {"description": "背景与材质设置：区域单独设置时背景编辑分组的标题。"},
@@ -11981,7 +11817,7 @@
   "@appSurfaceImageImportFailed": {"description": "背景与材质设置：背景图导入失败时的提示条。"},
   "appSurfaceFocus": "焦点",
   "@appSurfaceFocus": {"description": "背景与材质设置：背景图焦点取景器的标题。"},
-  "appSurfaceFocusHint": "点按或拖动图片，选择裁切时保留的位置。",
+  "appSurfaceFocusHint": "点按或拖动选择裁切焦点",
   "@appSurfaceFocusHint": {"description": "背景与材质设置：焦点取景器的说明。"},
   "appSurfaceFocusSemantics": "背景焦点：横向 {x}%，纵向 {y}%",
   "@appSurfaceFocusSemantics": {"description": "背景与材质设置：焦点取景器的读屏标签，x / y 为 0–100 的位置。", "placeholders": {"x": {"type": "String"}, "y": {"type": "String"}}},
@@ -11993,7 +11829,7 @@
   "@appSurfaceScrimDark": {"description": "背景与材质设置：深色主题下叠在背景图上的遮罩不透明度滑块。"},
   "appSurfaceFollowSource": "跟随来源",
   "@appSurfaceFollowSource": {"description": "背景与材质设置：区域单独设置的图片背景里，图片与参数跟随哪个页面的设置行标题与面板标题。"},
-  "appSurfaceFollowSourceHint": "下方“图片”或“参数”打开跟随后，取所选页面当前显示的设置；那边改了，这里跟着变。",
+  "appSurfaceFollowSourceHint": "开启跟随后同步所选页面的当前设置。",
   "@appSurfaceFollowSourceHint": {"description": "背景与材质设置：跟随来源面板顶部的说明。"},
   "appSurfaceSourceShows": "当前：{kind}",
   "@appSurfaceSourceShows": {"description": "背景与材质设置：跟随来源面板里每个选项的说明，kind 为该页面当前显示的背景类型名。", "placeholders": {"kind": {"type": "String"}}},
@@ -12007,7 +11843,7 @@
   "@appSurfaceFollowImage": {"description": "背景与材质设置：开关：图片跟随所选来源，source 为来源页面名。", "placeholders": {"source": {"type": "String"}}},
   "appSurfaceFollowParams": "跟随「{source}」的参数",
   "@appSurfaceFollowParams": {"description": "背景与材质设置：开关：参数整块跟随所选来源，source 为来源页面名。", "placeholders": {"source": {"type": "String"}}},
-  "appSurfaceFollowParamsHint": "焦点、模糊与遮罩一起跟随",
+  "appSurfaceFollowParamsHint": "同步焦点、模糊与遮罩",
   "@appSurfaceFollowParamsHint": {"description": "背景与材质设置：参数跟随开关的说明。"},
   "appSurfaceFollowImageNote": "正在使用「{source}」的图片",
   "@appSurfaceFollowImageNote": {"description": "背景与材质设置：图片跟随来源时缩略图旁的说明，source 为来源页面名。", "placeholders": {"source": {"type": "String"}}},
@@ -12019,8 +11855,6 @@
   "@appSurfaceGlassClassic": {"description": "背景与材质设置：组件材质，经典实色。"},
   "appSurfaceGlassGlass": "玻璃",
   "@appSurfaceGlassGlass": {"description": "背景与材质设置：组件材质，毛玻璃。"},
-  "appSurfaceGlassStyleFooter": "玻璃让组件透出下方的背景与内容，经典保持原来的实色。",
-  "@appSurfaceGlassStyleFooter": {"description": "背景与材质设置：组件风格分组的附注。"},
   "appSurfaceGlassPerComponent": "分别设置",
   "@appSurfaceGlassPerComponent": {"description": "背景与材质设置：各类组件材质覆盖分组的标题。"},
   "appSurfaceComponentTopBars": "二级页顶栏",
@@ -12053,8 +11887,6 @@
   "@appSurfaceGlassTintColor": {"description": "背景与材质设置：自定义玻璃底色的颜色行。"},
   "appSurfaceGlassBorder": "描边",
   "@appSurfaceGlassBorder": {"description": "背景与材质设置：玻璃边缘细描边开关。"},
-  "appSurfaceGlassBorderSubtitle": "在与底色相近的背景上勾出组件边缘",
-  "@appSurfaceGlassBorderSubtitle": {"description": "背景与材质设置：玻璃描边开关的说明。"},
   "appSurfaceGlassHighContrast": "高对比度模式下玻璃自动改为不透明。",
   "@appSurfaceGlassHighContrast": {"description": "背景与材质设置：玻璃质感分组的附注。"},
   "appSurfacePreviewLabel": "背景与材质预览",
@@ -12069,8 +11901,6 @@
   "@appSurfacePreviewCardBody2": {"description": "背景与材质设置预览：第二张示例卡片的正文。"},
   "diaryToolbarSizeTitle": "工具栏大小",
   "@diaryToolbarSizeTitle": {"description": "编辑器设置：编辑页悬浮工具栏大小选项的标题。"},
-  "diaryToolbarSizeSubtitle": "按钮和图标一起缩放，变大后一排放不下的工具收进「更多」",
-  "@diaryToolbarSizeSubtitle": {"description": "编辑器设置：工具栏大小选项的说明。"},
   "diaryToolbarSizeSmall": "小",
   "@diaryToolbarSizeSmall": {"description": "工具栏大小：小。"},
   "diaryToolbarSizeStandard": "标准",
@@ -13380,7 +13210,7 @@
   "@exploreLookCompactNumbers": {
     "description": "探索页自定义“外观”页：大数字缩写。"
   },
-  "exploreLookCompactNumbersSubtitle": "超过一万时写成 1.2万 这样",
+  "exploreLookCompactNumbersSubtitle": "如 1.2万",
   "@exploreLookCompactNumbersSubtitle": {
     "description": "探索页自定义“外观”页：超过一万时写成 1.2万 这样。"
   },
@@ -13388,15 +13218,11 @@
   "@exploreLookAnimations": {
     "description": "探索页自定义“外观”页：图表动画。"
   },
-  "exploreLookAnimationsSubtitle": "首次出现时图表生长、数字递增",
-  "@exploreLookAnimationsSubtitle": {
-    "description": "探索页自定义“外观”页：首次出现时图表生长、数字递增。"
-  },
   "exploreLookWide": "宽窗口",
   "@exploreLookWide": {
     "description": "探索页自定义“外观”页：宽窗口。"
   },
-  "exploreLookWideFooter": "手机等窄屏上始终是单列。",
+  "exploreLookWideFooter": "窄屏始终为单列。",
   "@exploreLookWideFooter": {
     "description": "探索页自定义“外观”页：手机等窄屏上始终是单列。。"
   },
@@ -13420,15 +13246,11 @@
   "@exploreRangeBar": {
     "description": "探索页自定义“范围”页开关：显示统计范围条。"
   },
-  "exploreRangeBarSubtitle": "在探索页顶部切换本周、本月、今年与全部",
-  "@exploreRangeBarSubtitle": {
-    "description": "探索页自定义“范围”页开关说明：在探索页顶部切换本周、本月、今年与全部。"
-  },
   "exploreRangeCurrent": "统计范围",
   "@exploreRangeCurrent": {
     "description": "探索页自定义“范围”页：当前统计范围：统计范围。"
   },
-  "exploreRangeFooter": "统计范围影响数据看板、标签、写作习惯、心情分布、足迹和天气；其他卡片有各自的时间范围。",
+  "exploreRangeFooter": "仅影响概览、标签、习惯、心情、足迹和天气等统计卡片。",
   "@exploreRangeFooter": {
     "description": "探索页自定义“范围”页说明：统计范围影响数据看板、标签、写作习惯、心情分布、足迹和天气；其他卡片有各自的时间范围。。"
   },
@@ -13456,7 +13278,7 @@
   "@settingsFeaturesComments": {
     "description": "功能管理：留言开关的标题。"
   },
-  "settingsFeaturesCommentsSubtitle": "重读日记时在末尾写下回应，正文保持原样",
+  "settingsFeaturesCommentsSubtitle": "在日记末尾补充回应",
   "@settingsFeaturesCommentsSubtitle": {
     "description": "功能管理：留言开关的说明。"
   },
@@ -13867,7 +13689,7 @@
   "@lanSyncTitle": {
     "description": "Title of the LAN sync page and its settings entry."
   },
-  "lanSyncEntrySubtitleUnpaired": "在同一 Wi-Fi 下的设备之间同步日记",
+  "lanSyncEntrySubtitleUnpaired": "同局域网设备间同步",
   "@lanSyncEntrySubtitleUnpaired": {
     "description": "Settings entry subtitle when no device is paired yet."
   },
@@ -14012,7 +13834,7 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "应用打开时与已配对的设备自动同步",
+  "lanSyncAutoSyncSubtitle": "打开应用时自动同步",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
   },
@@ -14020,7 +13842,7 @@
   "@lanSyncSyncSettings": {
     "description": "Switch: also sync app settings."
   },
-  "lanSyncSyncSettingsSubtitle": "两台设备都开启时，外观、编辑器等设置也一并同步。标签顺序、心情符号（含颜色）和留言、日记本等功能的开启总会同步",
+  "lanSyncSyncSettingsSubtitle": "双方开启时同步外观与编辑器设置（标签顺序、心情符号总会同步）",
   "@lanSyncSyncSettingsSubtitle": {
     "description": "Subtitle of the sync settings switch."
   },
@@ -14936,11 +14758,7 @@
   "@lanSyncOfflineUseLastAddress": {
     "description": "Caption under the sync button on the device page when the peer is offline but its last address is known."
   },
-  "lanSyncPeerAutoSyncSubtitle": "应用打开时自动与这台设备同步",
-  "@lanSyncPeerAutoSyncSubtitle": {
-    "description": "Subtitle of the per-device auto sync switch."
-  },
-  "lanSyncPeerAutoSyncGlobalOff": "“同步选项”里的自动同步已关闭，这里暂不生效",
+  "lanSyncPeerAutoSyncGlobalOff": "全局自动同步已关闭，暂不生效",
   "@lanSyncPeerAutoSyncGlobalOff": {
     "description": "Subtitle of the per-device auto sync switch while global auto sync is off."
   },
@@ -15050,7 +14868,7 @@
   "@settingsFeaturesAi": {
     "description": "功能管理：AI 助手开关的标题。"
   },
-  "settingsFeaturesAiSubtitle": "用你自己的 AI 接口写作、回应、回顾与对话",
+  "settingsFeaturesAiSubtitle": "自配接口，写作、回顾与对话",
   "@settingsFeaturesAiSubtitle": {
     "description": "功能管理：AI 助手开关的说明。"
   },
@@ -15362,11 +15180,7 @@
   "@aiSettingsTitle": {
     "description": "AI 设置页标题与设置首页入口。"
   },
-  "aiSettingsEntrySubtitle": "服务商、模型、人设与隐私",
-  "@aiSettingsEntrySubtitle": {
-    "description": "设置首页 AI 入口的副标题。"
-  },
-  "aiSettingsFooter": "开发者收不到任何内容：请求从这台设备直接发往你配置的服务商；API 密钥只保存在本机，不会进入备份或同步。",
+  "aiSettingsFooter": "请求直连你配置的服务商，API 密钥仅存本机，不进备份与同步。",
   "@aiSettingsFooter": {
     "description": "AI 设置页底部的隐私说明。"
   },
@@ -15428,15 +15242,11 @@
   "@aiRoutingTitle": {
     "description": "按功能分配模型的页面标题。"
   },
-  "aiRoutingSubtitle": "为不同的功能选择不同的模型",
-  "@aiRoutingSubtitle": {
-    "description": "模型分配入口的说明。"
-  },
   "aiGroupFeatures": "功能",
   "@aiGroupFeatures": {
     "description": "AI 设置分组标题。"
   },
-  "aiGroupFeaturesFooter": "关闭只隐藏入口，已有的 AI 记录保留。",
+  "aiGroupFeaturesFooter": "关闭仅隐藏入口，已有记录保留。",
   "@aiGroupFeaturesFooter": {
     "description": "AI 功能分组的附注。"
   },
@@ -15444,7 +15254,7 @@
   "@aiModuleWriting": {
     "description": "AI 模块名称。"
   },
-  "aiModuleWritingSubtitle": "编辑器里续写、润色、改语气、翻译与自定义指令",
+  "aiModuleWritingSubtitle": "续写、润色、翻译与自定义指令",
   "@aiModuleWritingSubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15452,7 +15262,7 @@
   "@aiModuleSuggest": {
     "description": "AI 模块名称。"
   },
-  "aiModuleSuggestSubtitle": "生成标题，推荐标签与心情",
+  "aiModuleSuggestSubtitle": "推荐标题、标签与心情",
   "@aiModuleSuggestSubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15460,7 +15270,7 @@
   "@aiModuleReply": {
     "description": "AI 模块名称。"
   },
-  "aiModuleReplySubtitle": "在预览页让 AI 读完这篇日记后回应你",
+  "aiModuleReplySubtitle": "读完日记后生成回应",
   "@aiModuleReplySubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15468,7 +15278,7 @@
   "@aiModulePrompts": {
     "description": "AI 模块名称。"
   },
-  "aiModulePromptsSubtitle": "不知道写什么时，给你几个问题",
+  "aiModulePromptsSubtitle": "提供写作灵感提问",
   "@aiModulePromptsSubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15476,7 +15286,7 @@
   "@aiModuleRecap": {
     "description": "AI 模块名称。"
   },
-  "aiModuleRecapSubtitle": "按周、月、年或日记本生成总结",
+  "aiModuleRecapSubtitle": "按周、月、年或日记本总结",
   "@aiModuleRecapSubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15484,7 +15294,7 @@
   "@aiModuleChat": {
     "description": "AI 模块名称。"
   },
-  "aiModuleChatSubtitle": "问问你的日记，也能让 AI 帮你查找、统计、写日记、整理与修改设置",
+  "aiModuleChatSubtitle": "围绕日记问答、统计与整理",
   "@aiModuleChatSubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15492,7 +15302,7 @@
   "@aiModuleVision": {
     "description": "AI 模块名称。"
   },
-  "aiModuleVisionSubtitle": "把日记里的图片、对话里发的图片一起发给模型；模型不认图片时自动只发文字",
+  "aiModuleVisionSubtitle": "向支持视觉的模型发送图片",
   "@aiModuleVisionSubtitle": {
     "description": "AI 模块说明。"
   },
@@ -15504,17 +15314,13 @@
   "@aiOptionAutoSuggest": {
     "description": "智能填写下的选项。"
   },
-  "aiOptionAutoSuggestSubtitle": "会发送一次正文来建议标题、标签与心情；点选后才会填入",
+  "aiOptionAutoSuggestSubtitle": "自动发送正文获取建议，点选后填入",
   "@aiOptionAutoSuggestSubtitle": {
     "description": "自动建议选项的说明。"
   },
   "aiOptionAutoReply": "发表后自动回应",
   "@aiOptionAutoReply": {
     "description": "读后回应下的选项。"
-  },
-  "aiOptionAutoReplySubtitle": "每发表一篇新日记就发送一次，自动生成回应",
-  "@aiOptionAutoReplySubtitle": {
-    "description": "自动回应选项的说明。"
   },
   "aiOptionPromptsStrip": "新建日记时显示灵感条",
   "@aiOptionPromptsStrip": {
@@ -15528,7 +15334,7 @@
   "@aiOptionPromptsRecent": {
     "description": "写作灵感下的选项。"
   },
-  "aiOptionPromptsRecentSubtitle": "生成时附上最近几篇日记的摘录，问题更贴近你",
+  "aiOptionPromptsRecentSubtitle": "结合近期日记生成提问",
   "@aiOptionPromptsRecentSubtitle": {
     "description": "参考最近日记选项的说明。"
   },
@@ -15583,10 +15389,6 @@
   "aiOptionRetrieval": "查找相关日记",
   "@aiOptionRetrieval": {
     "description": "对话检索方式的选择。"
-  },
-  "aiOptionRetrievalSubtitle": "智能：先理解问题再查找；关键词：只按问题里的词查找；最近：只看最近一段时间",
-  "@aiOptionRetrievalSubtitle": {
-    "description": "检索方式的说明。"
   },
   "aiRetrievalSmart": "智能",
   "@aiRetrievalSmart": {
@@ -15675,17 +15477,9 @@
   "@aiPersonasTitle": {
     "description": "人设页标题。"
   },
-  "aiPersonasSubtitle": "回应、对话与回顾用谁的口吻",
-  "@aiPersonasSubtitle": {
-    "description": "人设入口的说明。"
-  },
   "aiActionsTitle": "写作指令",
   "@aiActionsTitle": {
     "description": "写作指令页标题。"
-  },
-  "aiActionsSubtitle": "排序、隐藏、改写提示词，或添加自己的指令",
-  "@aiActionsSubtitle": {
-    "description": "写作指令入口的说明。"
   },
   "aiProfileTitle": "关于我与文风",
   "@aiProfileTitle": {
@@ -15735,10 +15529,6 @@
   "@aiCreativity": {
     "description": "创造力的选择。"
   },
-  "aiCreativitySubtitle": "只对接受温度参数的服务商生效",
-  "@aiCreativitySubtitle": {
-    "description": "创造力选项的说明。"
-  },
   "aiCreativityPrecise": "严谨",
   "@aiCreativityPrecise": {
     "description": "创造力选项。"
@@ -15759,19 +15549,11 @@
   "@aiPrivacyTitle": {
     "description": "AI 隐私页标题。"
   },
-  "aiPrivacySubtitle": "发送哪些信息、排除哪些日记",
-  "@aiPrivacySubtitle": {
-    "description": "AI 隐私入口的说明。"
-  },
   "aiUsageTitle": "用量",
   "@aiUsageTitle": {
     "description": "AI 用量页标题。"
   },
-  "aiUsageSubtitle": "本机记录的请求次数与 token",
-  "@aiUsageSubtitle": {
-    "description": "AI 用量入口的说明。"
-  },
-  "aiProvidersFooter": "没有指定默认模型时，用第一个可用的服务商，可以在“模型分配”里改。",
+  "aiProvidersFooter": "未指定默认模型时，使用首个可用服务商。",
   "@aiProvidersFooter": {
     "description": "服务商列表的附注。"
   },
@@ -15944,15 +15726,11 @@
   "@aiModelReasoningToggle": {
     "description": "请求思考过程的开关。"
   },
-  "aiModelReasoningSubtitle": "让模型返回思考过程；模型不支持时自动去掉再试",
-  "@aiModelReasoningSubtitle": {
-    "description": "思考过程开关的说明。"
-  },
   "aiModelToolsToggle": "支持工具调用",
   "@aiModelToolsToggle": {
     "description": "模型是否支持工具调用（AI 助手直接操作应用）的开关。"
   },
-  "aiModelToolsSubtitle": "让 AI 助手直接操作应用；模型不支持时自动改用检索问答",
+  "aiModelToolsSubtitle": "允许调用工具操作应用",
   "@aiModelToolsSubtitle": {
     "description": "工具调用开关的说明。"
   },
@@ -16704,7 +16482,7 @@
   "@aiOptionAgentChanges": {
     "description": "AI 设置：允许智能体改动数据的开关。"
   },
-  "aiOptionAgentChangesSubtitle": "新建、修改日记，整理标签与日记本，加待办，改设置；改动都能撤销，删除前会先问你",
+  "aiOptionAgentChangesSubtitle": "允许增改日记、标签与待办（可撤销，删除必确认）",
   "@aiOptionAgentChangesSubtitle": {
     "description": "允许改动开关的说明。"
   },
@@ -16712,7 +16490,7 @@
   "@aiOptionAgentConfirm": {
     "description": "AI 设置：每次改动前都确认。"
   },
-  "aiOptionAgentConfirmSubtitle": "关掉时直接执行、事后可撤销；删除类无论如何都会先确认",
+  "aiOptionAgentConfirmSubtitle": "关闭后直接执行（删除仍会确认）",
   "@aiOptionAgentConfirmSubtitle": {
     "description": "改动前确认开关的说明。"
   },
@@ -16767,7 +16545,7 @@
   "@aiOptionAgent": {
     "description": "AI 设置：对话时调用工具的开关。"
   },
-  "aiOptionAgentSubtitle": "按需查找和统计日记、查看日历与待办、打开页面；关掉或模型不支持时只做检索问答",
+  "aiOptionAgentSubtitle": "允许查询统计日记与操作应用，关闭则仅检索问答",
   "@aiOptionAgentSubtitle": {
     "description": "工具开关的说明。"
   },
@@ -16775,7 +16553,7 @@
   "@aiOptionAgentSteps": {
     "description": "AI 设置：一次回答最多调用几轮工具。"
   },
-  "aiOptionAgentStepsSubtitle": "每一步可以同时调用多个工具；设了上限时最后一步只作答，不设上限时可随时停止",
+  "aiOptionAgentStepsSubtitle": "单次回答的工具调用轮数上限",
   "@aiOptionAgentStepsSubtitle": {
     "description": "最多步数的说明。"
   },
@@ -16916,7 +16694,7 @@
   "@aiProviderStream": {
     "description": "流式输出开关。"
   },
-  "aiProviderStreamSubtitle": "边生成边显示；个别转发服务不支持时关闭",
+  "aiProviderStreamSubtitle": "边生成边显示，不支持时关闭",
   "@aiProviderStreamSubtitle": {
     "description": "流式输出开关的说明。"
   },
@@ -16924,7 +16702,7 @@
   "@aiProviderIncludeUsage": {
     "description": "请求用量统计开关。"
   },
-  "aiProviderIncludeUsageSubtitle": "流式时让服务端返回 token 用量；请求报错时关闭",
+  "aiProviderIncludeUsageSubtitle": "流式返回 token 用量，报错时关闭",
   "@aiProviderIncludeUsageSubtitle": {
     "description": "请求用量统计开关的说明。"
   },
@@ -16932,7 +16710,7 @@
   "@aiProviderSendTemperature": {
     "description": "发送温度参数开关。"
   },
-  "aiProviderSendTemperatureSubtitle": "较新的 Claude 模型不接受，Anthropic 默认关闭",
+  "aiProviderSendTemperatureSubtitle": "部分模型不接受，Anthropic 默认关闭",
   "@aiProviderSendTemperatureSubtitle": {
     "description": "发送温度参数开关的说明。"
   },
@@ -17187,7 +16965,7 @@
       }
     }
   },
-  "aiActionsFooter": "拖动调整顺序，这里的顺序就是编辑器里指令的排列。",
+  "aiActionsFooter": "拖动可调整编辑器里的指令顺序。",
   "@aiActionsFooter": {
     "description": "写作指令列表的附注。"
   },
@@ -17296,7 +17074,7 @@
   "@aiProfileStyleHint": {
     "description": "文风偏好输入框的提示。"
   },
-  "aiProfileFooter": "这些内容会随每次请求一起发送；留空则不发送。",
+  "aiProfileFooter": "会随请求发送，留空则不发送。",
   "@aiProfileFooter": {
     "description": "关于我页的附注。"
   },
@@ -17304,7 +17082,7 @@
   "@aiPrivacySendGroup": {
     "description": "元数据开关分组。"
   },
-  "aiPrivacySendFooter": "标题与正文总会发送；私密日记本、回收站与未解封的时间胶囊永远不会发送。",
+  "aiPrivacySendFooter": "私密日记本、回收站与未解封胶囊不会发送。",
   "@aiPrivacySendFooter": {
     "description": "元数据开关的附注。"
   },
@@ -17373,7 +17151,7 @@
   "@aiPrivacyBudget": {
     "description": "上下文字数上限的选择。"
   },
-  "aiPrivacyBudgetSubtitle": "每篇日记都整篇发送，一次请求合计超过这个字数时才截断。",
+  "aiPrivacyBudgetSubtitle": "单次请求合计字数上限",
   "@aiPrivacyBudgetSubtitle": {
     "description": "“最多发送”的说明：每篇不设上限，只有一次请求的总字数受限。"
   },
@@ -17391,10 +17169,6 @@
   "@aiPrivacyConfirmGroup": {
     "description": "发送前确认的分组。"
   },
-  "aiPrivacyConfirmSubtitle": "首次：每个服务商只问一次；多篇时：对话与回顾每次都显示要发送的篇数与字数；每次：所有请求都先确认。",
-  "@aiPrivacyConfirmSubtitle": {
-    "description": "确认方式的说明。"
-  },
   "aiConfirmFirstTime": "首次",
   "@aiConfirmFirstTime": {
     "description": "确认方式。"
@@ -17411,7 +17185,7 @@
   "@aiPrivacyAllowPrivate": {
     "description": "允许对私密日记使用单篇 AI 功能的选项。"
   },
-  "aiPrivacyAllowPrivateSubtitle": "打开后，私密日记本里的日记也能用写作助手与读后回应；对话与回顾仍然不会读取它们。",
+  "aiPrivacyAllowPrivateSubtitle": "仅限单篇写作与回应，对话和回顾仍不会读取",
   "@aiPrivacyAllowPrivateSubtitle": {
     "description": "私密日记选项的说明。"
   },
@@ -17505,7 +17279,7 @@
   "@aiPrivacyRecordsGroup": {
     "description": "AI 记录分组标题。"
   },
-  "aiPrivacyRecordsFooter": "对话、读后回应与回顾保存在这台设备上，随完整备份导出，不参与局域网同步。",
+  "aiPrivacyRecordsFooter": "仅存本机，随完整备份导出，不参与局域网同步。",
   "@aiPrivacyRecordsFooter": {
     "description": "说明 AI 记录保存位置的附注。"
   },
@@ -18521,10 +18295,6 @@
   "@aiSettingsOpenHub": {
     "description": "AI 设置页里打开 AI 助手主页的一行。"
   },
-  "aiSettingsOpenHubSubtitle": "问问你的日记、生成回顾",
-  "@aiSettingsOpenHubSubtitle": {
-    "description": "打开 AI 助手一行的说明。"
-  },
   "aiProtocolOpenAiResponses": "OpenAI Responses",
   "@aiProtocolOpenAiResponses": {
     "description": "OpenAI Responses 接口协议的名称。"
@@ -18635,7 +18405,7 @@
   "@cloudIncrementalSectionTitle": {
     "description": "备份位置页增量备份分组标题。"
   },
-  "cloudIncrementalSectionHint": "“备份”只上传新增的照片与变化的数据，已在网盘上的内容不再重复上传；在本机恢复时也只下载缺少的部分，省下网盘的流量额度。",
+  "cloudIncrementalSectionHint": "仅上传变化数据与新增媒体，恢复时只下载缺失部分。",
   "@cloudIncrementalSectionHint": {
     "description": "增量备份分组的说明。"
   },
@@ -18643,7 +18413,7 @@
   "@cloudIncrementalKeepTitle": {
     "description": "增量备份保留份数。"
   },
-  "cloudIncrementalKeepSubtitle": "更早的增量备份自动删除，只被它们用到的照片与媒体一并清理",
+  "cloudIncrementalKeepSubtitle": "超出的旧备份及独占媒体会自动清理",
   "@cloudIncrementalKeepSubtitle": {
     "description": "增量备份保留份数的说明。"
   },
@@ -18664,11 +18434,11 @@
   "@cloudAutoBackupTitle": {
     "description": "自动备份开关。"
   },
-  "cloudAutoBackupSubtitle": "打开或离开应用时，到时间就在后台静默备份；新增内容超过 50 MB 时留给你手动备份",
+  "cloudAutoBackupSubtitle": "到时间后台静默备份，新增超 50 MB 时需手动",
   "@cloudAutoBackupSubtitle": {
     "description": "自动备份开关说明。"
   },
-  "cloudAutoBackupNeedsChain": "先点“备份”手动备份一次，之后才能开启",
+  "cloudAutoBackupNeedsChain": "请先手动备份一次",
   "@cloudAutoBackupNeedsChain": {
     "description": "还没有增量备份时自动备份开关的说明。"
   },
@@ -18905,19 +18675,19 @@
   "@settingsAppLockAndPasscode": {"description": "设置首页“数据与安全”组里的设置行与页面标题：应用锁与验证方式。"},
   "appLockMethodTitle": "验证方式",
   "@appLockMethodTitle": {"description": "选择验证方式的分组标题。"},
-  "appLockMethodFooter": "应用锁、上锁的日记本与局域网配对确认都使用这种方式验证。",
+  "appLockMethodFooter": "用于应用锁、上锁日记本和局域网配对确认。",
   "@appLockMethodFooter": {"description": "验证方式分组下方的脚注。"},
   "appLockNeedsPasscode": "这台设备没有系统验证，请先在下方设置应用密码",
   "@appLockNeedsPasscode": {"description": "设备没有系统验证、又没设应用密码时，停用的应用锁开关下方的说明。"},
   "appLockMethodSystem": "系统验证",
   "@appLockMethodSystem": {"description": "验证方式选项：系统验证。"},
-  "appLockMethodSystemDescription": "指纹、面容或手机锁屏密码",
+  "appLockMethodSystemDescription": "指纹、面容或设备锁屏密码",
   "@appLockMethodSystemDescription": {"description": "系统验证选项的说明。"},
   "appLockMethodSystemUnavailable": "这台设备没有系统验证",
   "@appLockMethodSystemUnavailable": {"description": "设备没有系统验证时，停用的系统验证选项的说明。"},
   "appLockMethodPasscode": "应用密码",
   "@appLockMethodPasscode": {"description": "验证方式选项：应用密码。"},
-  "appLockMethodPasscodeDescription": "数字密码或图案，与手机锁屏无关",
+  "appLockMethodPasscodeDescription": "独立数字密码或图案",
   "@appLockMethodPasscodeDescription": {"description": "应用密码选项的说明。"},
   "passcodeCurrentForm": "当前：{form}",
   "@passcodeCurrentForm": {
@@ -18928,13 +18698,13 @@
   },
   "passcodeBiometric": "指纹 / 面容快速解锁",
   "@passcodeBiometric": {"description": "开关标题：允许用指纹或面容代替应用密码。"},
-  "passcodeBiometricSubtitle": "解锁时可以用指纹或面容代替密码；关闭应用锁、修改密码仍需输入密码",
+  "passcodeBiometricSubtitle": "敏感操作仍需输入应用密码",
   "@passcodeBiometricSubtitle": {"description": "指纹快速解锁开关的副标题。"},
   "appLockStatusPasscode": "已开启 · 应用密码",
   "@appLockStatusPasscode": {"description": "设置行副标题：应用锁已开启，使用应用密码。"},
   "appLockStatusSystem": "已开启 · 系统验证",
   "@appLockStatusSystem": {"description": "设置行副标题：应用锁已开启，使用系统验证。"},
-  "appLockStatusOffPasscode": "未开启 · 上锁的日记本使用应用密码",
+  "appLockStatusOffPasscode": "未开启 · 日记本使用应用密码",
   "@appLockStatusOffPasscode": {"description": "设置行副标题：应用锁未开启，但设了应用密码（上锁的日记本使用）。"},
   "appLockStatusOff": "未开启",
   "@appLockStatusOff": {"description": "设置行副标题：应用锁未开启。"},
@@ -18948,8 +18718,6 @@
   "@settingsGroupDataSecurity": {"description": "Settings home group title: data management, LAN sync and app lock."},
   "settingsAppearance": "外观",
   "@settingsAppearance": {"description": "Settings home row and page title for appearance settings."},
-  "settingsAppearanceSubtitle": "主题、背景与各页样式",
-  "@settingsAppearanceSubtitle": {"description": "Settings home row subtitle summarizing the appearance page."},
   "settingsEditor": "编辑器",
   "@settingsEditor": {"description": "Settings home row title that opens the editor settings page."},
   "settingsThemeGroup": "主题",
@@ -18996,8 +18764,6 @@
   "@appLockAfterLeavingNever": {"description": "Lock delay option: never lock while the app keeps running; only when it is opened again (the default)."},
   "appLockOnScreenOff": "锁屏时上锁",
   "@appLockOnScreenOff": {"description": "Nested switch under the app lock switch (Android): lock when the phone locks or the screen turns off."},
-  "appLockOnScreenOffSubtitle": "手机锁屏或熄屏后，回到应用需要验证",
-  "@appLockOnScreenOffSubtitle": {"description": "Subtitle of the lock-when-the-screen-locks switch."},
   "appLockWhenIdle": "闲置时上锁",
   "@appLockWhenIdle": {"description": "Nested row under the app lock switch (desktop) and title of its sheet: lock when there is no input for a while."},
   "appLockWhenIdleHint": "窗口开着、但一段时间没有用鼠标、触控板或键盘时上锁。",
@@ -19006,13 +18772,13 @@
   "@appLockWhenIdleOff": {"description": "Lock-when-idle option: do not lock on idle."},
   "appLockAutoPrompt": "自动弹出验证",
   "@appLockAutoPrompt": {"description": "Nested switch under the app lock switch: show biometric or system verification as soon as the lock screen appears."},
-  "appLockAutoPromptSubtitle": "锁屏出现时直接弹出指纹、面容或系统验证；关闭后点一下再验证",
+  "appLockAutoPromptSubtitle": "锁屏时自动唤起验证",
   "@appLockAutoPromptSubtitle": {"description": "Subtitle of the ask-right-away switch."},
   "appLockPrivacyTitle": "隐私",
   "@appLockPrivacyTitle": {"description": "Title of the privacy group on the app lock settings page (Android)."},
   "appLockSecureScreen": "防截屏",
   "@appLockSecureScreen": {"description": "Switch in the privacy group (Android): block screenshots and screen recording."},
-  "appLockSecureScreenSubtitle": "禁止截屏和录屏，最近任务里也不显示应用内容",
+  "appLockSecureScreenSubtitle": "禁止截屏录屏，并隐藏最近任务预览",
   "@appLockSecureScreenSubtitle": {"description": "Subtitle of the block-screenshots switch."},
   "appLockLoosenReason": "验证身份以放宽应用锁",
   "@appLockLoosenReason": {"description": "Verification reason before relaxing app lock (locking later, turning off screen-lock or idle locking, allowing screenshots)."},
@@ -19334,13 +19100,13 @@
   "@diaryTagFilterMultiSelectTipDesktop": {"description": "桌面上单击把首页已选的标签换掉时的一次性提示。{key} 为修饰键名（Ctrl，macOS 为 ⌘）。", "placeholders": {"key": {"type": "String", "example": "Ctrl"}}},
   "settingsPublishOnLeave": "返回时直接发表新日记",
   "@settingsPublishOnLeave": {"description": "编辑器设置开关：写新日记时按返回直接发表，而不是存进草稿箱。"},
-  "settingsPublishOnLeaveSubtitle": "写新日记时按返回，直接存成日记，不进草稿箱",
+  "settingsPublishOnLeaveSubtitle": "返回不存草稿，直接发表",
   "@settingsPublishOnLeaveSubtitle": {"description": "“返回时直接发表新日记”开关的说明。"},
   "publishOnLeaveFailedKeptDraft": "发表失败，这篇已留在草稿箱",
   "@publishOnLeaveFailedKeptDraft": {"description": "新建页按返回直接发表失败时的提示：这篇已存在草稿箱里。"},
   "settingsManualSave": "手动保存修改",
   "@settingsManualSave": {"description": "编辑器设置的开关：编辑已有日记时不自动保存，点保存才写入。"},
-  "settingsManualSaveSubtitle": "改已有的日记时不自动保存，点保存才写入；有未保存的修改时返回会先询问",
+  "settingsManualSaveSubtitle": "编辑已有日记需手动保存",
   "@settingsManualSaveSubtitle": {"description": "“手动保存修改”开关的说明。"},
   "diaryEditSaved": "已保存",
   "@diaryEditSaved": {"description": "阅读式编辑页（手动保存）：保存成功后保存按钮短暂显示对勾时的提示文字。"},
@@ -19400,7 +19166,7 @@
   "@navTodos": {"description": "首页底栏 / 侧边栏：待办 Tab。"},
   "appSurfaceAreaTodos": "待办",
   "@appSurfaceAreaTodos": {"description": "背景与材质设置：区域胶囊，待办 Tab。"},
-  "settingsFeaturesTodosSubtitle": "独立于日记的待办、清单与提醒",
+  "settingsFeaturesTodosSubtitle": "独立待办清单与提醒",
   "@settingsFeaturesTodosSubtitle": {"description": "功能管理：待办开关的说明。"},
   "todoViewToday": "今天",
   "@todoViewToday": {"description": "待办视图：今天（截止日不晚于今天的未完成待办）。"},
@@ -19854,12 +19620,8 @@
   "@todoRepeatEndsAfterPick": {"description": "自定义重复：选“重复几次后结束”。"},
   "todoSettingsTitle": "待办",
   "@todoSettingsTitle": {"description": "设置首页“待办”入口与待办设置页标题。"},
-  "todoSettingsSubtitle": "清单、显示与提醒",
-  "@todoSettingsSubtitle": {"description": "设置首页“待办”入口的副标题。"},
   "todoSettingsDisplayGroup": "显示",
   "@todoSettingsDisplayGroup": {"description": "待办设置：显示分组。"},
-  "todoSettingsShowCompletedSubtitle": "在清单和收集箱底部显示已完成的待办",
-  "@todoSettingsShowCompletedSubtitle": {"description": "待办设置：显示已完成开关的说明。"},
   "todoSettingsDefaultList": "新待办默认放进",
   "@todoSettingsDefaultList": {"description": "待办设置：在智能视图里新建时默认放进哪个清单。"},
   "todoSettingsDefaultView": "打开时显示",
@@ -19894,11 +19656,9 @@
   "@todoSettingsSnoozeMinutes": {"description": "稍后提醒的时长。", "placeholders": {"count": {"type": "int"}}},
   "todoSettingsHideContent": "锁屏时隐藏内容",
   "@todoSettingsHideContent": {"description": "待办设置：锁屏上的提醒不显示待办内容。"},
-  "todoSettingsHideContentSubtitle": "锁屏上只显示有一条提醒，解锁后才看得到内容",
-  "@todoSettingsHideContentSubtitle": {"description": "“锁屏时隐藏内容”开关的说明。"},
   "todoSettingsDigest": "每日摘要",
   "@todoSettingsDigest": {"description": "To-do settings: switch for the daily digest notification."},
-  "todoSettingsDigestSubtitle": "每天定时通知今天有几件待办、几件已逾期",
+  "todoSettingsDigestSubtitle": "定时推送今日与逾期待办数",
   "@todoSettingsDigestSubtitle": {"description": "Subtitle of the daily digest switch."},
   "todoSettingsDigestTime": "摘要时间",
   "@todoSettingsDigestTime": {"description": "To-do settings: time of day the daily digest is sent."},
@@ -19906,7 +19666,7 @@
   "@todoDigestTitle": {"description": "Title of the daily digest notification: how many open to-dos are due on that day or earlier.", "placeholders": {"count": {"type": "int"}}},
   "todoDigestOverdue": "其中 {count} 件已逾期",
   "@todoDigestOverdue": {"description": "Daily digest notification body line: how many of those are overdue.", "placeholders": {"count": {"type": "int"}}},
-  "todoSettingsDesktopNote": "电脑上只在 Jotsy 打开时提醒，关掉应用后到点的提醒不会弹出。",
+  "todoSettingsDesktopNote": "仅在应用打开时提醒。",
   "@todoSettingsDesktopNote": {"description": "待办设置提醒分组的说明（桌面）。"},
   "todoSettingsReliability": "提醒不准时？",
   "@todoSettingsReliability": {"description": "待办设置：提醒不准时的说明入口。"},
@@ -19918,7 +19678,7 @@
   "@todoSettingsBatteryUnrestricted": {"description": "已关闭电池优化时的状态文案。"},
   "todoSettingsBatteryRestricted": "受限制，点按开启",
   "@todoSettingsBatteryRestricted": {"description": "电池优化仍限制后台唤醒时的状态文案。"},
-  "todoSettingsBatterySubtitle": "关闭电池优化后，即使划掉后台也能按时弹出提醒",
+  "todoSettingsBatterySubtitle": "关闭后可避免后台被系统拦截提醒",
   "@todoSettingsBatterySubtitle": {"description": "电池优化开关行的说明文案。"},
   "todoSettingsExactPermission": "闹钟和提醒权限",
   "@todoSettingsExactPermission": {"description": "提醒保障面板里的“闹钟和提醒权限”一行标题。"},
@@ -20026,7 +19786,7 @@
   "@todoBatchPrioritySet": {"description": "批量设优先级后的可撤销提示；{priority} 如“高”。", "placeholders": {"count": {"type": "int"}, "priority": {"type": "String"}}},
   "todoSettingsSmartParse": "智能识别",
   "@todoSettingsSmartParse": {"description": "待办设置开关：输入时识别日期、清单与优先级。"},
-  "todoSettingsSmartParseSubtitle": "把“明天下午3点 #工作 !!!”识别为日期、清单与优先级",
+  "todoSettingsSmartParseSubtitle": "识别如“明天3点 #工作 !!!”的日期、清单与优先级",
   "@todoSettingsSmartParseSubtitle": {"description": "智能识别开关的说明。"},
   "aiToolOpenPageAny": "打开页面",
   "@aiToolOpenPageAny": {
@@ -20584,10 +20344,6 @@
   "@homeWidgetsTitle": {
     "description": "设置：桌面小组件页的标题与入口行。"
   },
-  "homeWidgetsSubtitle": "把日记、日期与快捷入口放到桌面",
-  "@homeWidgetsSubtitle": {
-    "description": "设置：桌面小组件入口行的副标题。"
-  },
   "homeWidgetsInstalledGroup": "桌面上的小组件",
   "@homeWidgetsInstalledGroup": {
     "description": "小组件页：桌面上现有小组件的分组标题。"
@@ -20681,7 +20437,7 @@
   "@homeWidgetPaletteWallpaper": {
     "description": "小组件配色跟随壁纸取色。"
   },
-  "homeWidgetPaletteWallpaperHint": "Android 12 及以上按壁纸取色，更早的系统跟随主题色。",
+  "homeWidgetPaletteWallpaperHint": "Android 12+ 随壁纸取色",
   "@homeWidgetPaletteWallpaperHint": {
     "description": "小组件样式：跟随壁纸的说明。"
   },
@@ -20825,7 +20581,7 @@
   "@homeWidgetQuickShowGreeting": {
     "description": "快速记录：显示日期与问候。"
   },
-  "homeWidgetQuickShowGreetingHint": "2×2 及以上的尺寸显示",
+  "homeWidgetQuickShowGreetingHint": "仅 2×2 及以上显示",
   "@homeWidgetQuickShowGreetingHint": {
     "description": "快速记录：日期与问候的说明。"
   },
@@ -20961,7 +20717,7 @@
   "@homeWidgetTodayMood": {
     "description": "今日小组件选项：显示心情脸。"
   },
-  "homeWidgetTodayMoodHint": "横幅与更高的尺寸显示。点一张脸记下心情，再点一下取消。",
+  "homeWidgetTodayMoodHint": "大尺寸显示，点按记录或取消",
   "@homeWidgetTodayMoodHint": {
     "description": "今日小组件选项：心情脸的说明。"
   },
@@ -20997,7 +20753,7 @@
   "@homeWidgetMoodCalendarMoods": {
     "description": "心情月历选项：按心情给日期着色。"
   },
-  "homeWidgetMoodCalendarMoodsHint": "这天的心情优先，其次是当天日记心情的平均。",
+  "homeWidgetMoodCalendarMoodsHint": "优先取当日心情，其次取日记平均",
   "@homeWidgetMoodCalendarMoodsHint": {
     "description": "心情月历选项：颜色的取法。"
   },
@@ -21036,10 +20792,6 @@
   "homeWidgetTodoShowCompleted": "今天完成的",
   "@homeWidgetTodoShowCompleted": {
     "description": "待办小组件选项：把今天完成的列在最后。"
-  },
-  "homeWidgetTodoShowCompletedHint": "划掉排在最后，点一下恢复为未完成。",
-  "@homeWidgetTodoShowCompletedHint": {
-    "description": "待办小组件选项：今天完成的说明。"
   },
   "homeWidgetTodoShowDue": "截止日与时刻",
   "@homeWidgetTodoShowDue": {
@@ -21113,7 +20865,7 @@
   "@homeWidgetShowPhoto": {
     "description": "那年今日小组件选项：有照片时以照片为主。"
   },
-  "homeWidgetShowPhotoHint": "封面优先，其次是正文里的第一张。",
+  "homeWidgetShowPhotoHint": "优先取封面，其次取正文首图",
   "@homeWidgetShowPhotoHint": {
     "description": "那年今日小组件选项：照片优先的说明。"
   },
@@ -21124,10 +20876,6 @@
   "homeWidgetRecentShowPhotos": "缩略图",
   "@homeWidgetRecentShowPhotos": {
     "description": "最近日记小组件选项：显示缩略图。"
-  },
-  "homeWidgetRecentShowPhotosHint": "有照片的日记在行首显示照片，其余显示日期。",
-  "@homeWidgetRecentShowPhotosHint": {
-    "description": "最近日记小组件选项：缩略图的说明。"
   },
   "homeWidgetRecentSource": "显示",
   "@homeWidgetRecentSource": {
@@ -21203,7 +20951,7 @@
   "@homeWidgetStatsShowHeatmap": {
     "description": "写作统计小组件选项：显示热力图。"
   },
-  "homeWidgetStatsShowHeatmapHint": "4×2 与 4×4 显示最近几周每天写了多少。",
+  "homeWidgetStatsShowHeatmapHint": "仅 4×2 / 4×4 显示",
   "@homeWidgetStatsShowHeatmapHint": {
     "description": "写作统计小组件选项：热力图的说明。"
   },
@@ -21211,7 +20959,7 @@
   "@homeWidgetPhotoSource": {
     "description": "照片回忆小组件选项：照片从哪里来。"
   },
-  "homeWidgetPhotoSourceOnThisDayHint": "往年今天前后的日记；这几天没有带照片的日记时，显示最近的照片。",
+  "homeWidgetPhotoSourceOnThisDayHint": "往年今天前后；无图时显示最近照片",
   "@homeWidgetPhotoSourceOnThisDayHint": {
     "description": "照片回忆小组件选项：那年今日来源的说明。"
   },
@@ -21513,7 +21261,7 @@
   "@homeWidgetStatsMonthlyGoalOff": {
     "description": "写作统计工作室选项：关闭本月目标进度条。"
   },
-  "homeWidgetStatsMonthlyGoalHint": "4×4 尺寸显示本月篇数目标的波浪进度。",
+  "homeWidgetStatsMonthlyGoalHint": "仅 4×4 显示",
   "@homeWidgetStatsMonthlyGoalHint": {
     "description": "写作统计工作室选项：本月目标说明。"
   },
@@ -22199,7 +21947,7 @@
   "@settingsFeaturesMindMaps": {
     "description": "功能管理页：思维导图的开关。"
   },
-  "settingsFeaturesMindMapsSubtitle": "新建日记可以转成导图，正文里也能插入导图",
+  "settingsFeaturesMindMapsSubtitle": "导图日记与正文插入导图",
   "@settingsFeaturesMindMapsSubtitle": {
     "description": "功能管理页：思维导图开关的说明。"
   },
@@ -23022,7 +22770,7 @@
   "@storageLocationPortableBadge": {
     "description": "通过程序同级目录便携配置指定位置时的状态标签。"
   },
-  "storageLocationDescription": "存放日记数据库、图片、视频、录音、附件、背景图、导入字体与同步/备份状态；应用偏好与密码仍留在系统配置目录。",
+  "storageLocationDescription": "存放日记数据与媒体文件；应用偏好和密码仍保留在系统配置目录。",
   "@storageLocationDescription": {
     "description": "数据存储位置卡片的说明文字。"
   },
@@ -23225,23 +22973,15 @@
   "@settingsExpandPublishPanel": {
     "description": "编辑器设置开关：写新日记进入发布页后自动展开下方的详细信息面板。"
   },
-  "settingsExpandPublishPanelSubtitle": "新日记点发布进入发布页时，自动弹出下方的信息编辑面板",
-  "@settingsExpandPublishPanelSubtitle": {
-    "description": "“发布时自动展开详细信息”开关的说明。"
-  },
   "settingsDefaultMediaThumbnail": "插入图片和视频时默认小图",
   "@settingsDefaultMediaThumbnail": {
     "description": "编辑器设置开关：新插入或粘贴的图片和视频默认以方形小图显示。"
-  },
-  "settingsDefaultMediaThumbnailSubtitle": "新插入的图片和视频默认显示为小图，仍可手动恢复正常大小",
-  "@settingsDefaultMediaThumbnailSubtitle": {
-    "description": "“插入图片和视频时默认小图”开关的说明。"
   },
   "aiTaskTodos": "待办拆解与整理",
   "@aiTaskTodos": {"description": "Model routing: name of the to-do task (break a to-do into steps, organize text into to-dos)."},
   "aiModuleTodos": "待办助手",
   "@aiModuleTodos": {"description": "AI settings: switch for the to-do helper module."},
-  "aiModuleTodosSubtitle": "把一条待办拆成步骤，把一段话整理成多条待办",
+  "aiModuleTodosSubtitle": "拆解步骤与整理多条待办",
   "@aiModuleTodosSubtitle": {"description": "AI settings: subtitle of the to-do helper module switch."},
   "aiPromptTodoSystem": "这次的任务是帮用户安排待办：只依据用户给的内容，不编造细节，写得简洁、可以直接动手做。",
   "@aiPromptTodoSystem": {"description": "AI prompt (sent to the model): task line of the system prompt for the to-do helper."},
@@ -23365,7 +23105,7 @@
   "@todoSettingsLongBreakEvery": {"description": "To-do settings: how many focus rounds before a long break."},
   "settingsFeaturesTodoFocus": "专注计时",
   "@settingsFeaturesTodoFocus": {"description": "Feature management: switch for the focus timer, nested under To-dos."},
-  "settingsFeaturesTodoFocusSubtitle": "番茄钟式的专注与休息，记下每条待办专注了多久",
+  "settingsFeaturesTodoFocusSubtitle": "待办番茄钟计时",
   "@settingsFeaturesTodoFocusSubtitle": {"description": "Feature management: subtitle of the focus timer switch."},
   "todoFocusRounds": "{count} 轮",
   "@todoFocusRounds": {"description": "To-do settings: a number of focus rounds (long break interval).", "placeholders": {"count": {"type": "int"}}},
@@ -23783,12 +23523,10 @@
   "@diaryTocPinToSidebar": {"description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."},
   "diaryPreviewStyleHeadingToc": "标题目录",
   "@diaryPreviewStyleHeadingToc": {"description": "Preview style reading behavior toggle title for the diary heading table of contents."},
-  "diaryPreviewStyleHeadingTocSubtitle": "有多个标题时在侧边显示目录，方便快速跳转",
+  "diaryPreviewStyleHeadingTocSubtitle": "有多个标题时在侧边显示目录",
   "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."},
   "diaryPreviewStyleRememberScrollPosition": "记住滚动位置",
   "@diaryPreviewStyleRememberScrollPosition": {"description": "Reading and editing behavior toggle title for remembering the last scroll position in a diary."},
-  "diaryPreviewStyleRememberScrollPositionSubtitle": "再次打开或在阅读与编辑之间切换时，回到上次停留的位置",
-  "@diaryPreviewStyleRememberScrollPositionSubtitle": {"description": "Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary."},
   "aiChatWelcomeStart": "从这里开始",
   "@aiChatWelcomeStart": {"description": "AI chat welcome: section title above the suggested prompt rows."},
   "aiChatQuickSleep": "帮我梳理最近一周的作息和睡眠",
@@ -23889,25 +23627,21 @@
   "@livePhotoPlaybackFailed": {"description": "Transient message shown when a Live Photo motion clip cannot be played."},
   "aiModuleMemory": "记忆",
   "@aiModuleMemory": {"description": "AI module name for Memory"},
-  "aiModuleMemorySubtitle": "跨对话记住偏好、人物与近况，默认关闭",
+  "aiModuleMemorySubtitle": "跨对话记住偏好、人物与近况",
   "@aiModuleMemorySubtitle": {"description": "Subtitle for the AI Memory module toggle"},
   "aiTaskMemory": "整理记忆",
   "@aiTaskMemory": {"description": "AI task routing label for memory consolidation"},
   "aiMemoryTitle": "记忆",
   "@aiMemoryTitle": {"description": "Page title for AI Memory management"},
-  "aiMemorySubtitle": "管理 AI 记得的偏好、人物与近况",
-  "@aiMemorySubtitle": {"description": "Subtitle for AI Memory settings navigation tile"},
   "aiMemoryToggleTitle": "使用记忆",
   "@aiMemoryToggleTitle": {"description": "Master switch title on AI Memory page"},
-  "aiMemoryToggleSubtitle": "AI 会记住你说过的偏好、人物与近况，只用于你配置的服务。",
+  "aiMemoryToggleSubtitle": "记住偏好、人物与近况，仅发往你配置的服务",
   "@aiMemoryToggleSubtitle": {"description": "Master switch description on AI Memory page"},
   "aiProfileStyleOnlyTitle": "文风偏好",
   "@aiProfileStyleOnlyTitle": {"description": "Title for writing style page after About Me migrated into Memory"},
-  "aiProfileStyleOnlySubtitle": "写作指令遵循的语气与表达习惯",
-  "@aiProfileStyleOnlySubtitle": {"description": "Subtitle for writing style settings tile"},
   "aiProfileAboutMeMovedTitle": "「关于我」已并入记忆",
   "@aiProfileAboutMeMovedTitle": {"description": "Banner title noting that About Me has been migrated into AI Memory"},
-  "aiProfileAboutMeMovedSubtitle": "你可以在记忆页统一查看与编辑写下的个人介绍。",
+  "aiProfileAboutMeMovedSubtitle": "可在记忆页统一查看与编辑。",
   "@aiProfileAboutMeMovedSubtitle": {"description": "Banner subtitle directing user to AI Memory page"},
   "aiMemorySearchHint": "搜索记忆",
   "@aiMemorySearchHint": {"description": "Search input placeholder on AI Memory page"},
@@ -24043,39 +23777,35 @@
   "@aiMemoryImportDone": {"description": "Snackbar message showing how many pending memories were imported", "placeholders": {"count": {"type": "int"}}},
   "aiMemoryOptUseInChat": "对话中使用记忆",
   "@aiMemoryOptUseInChat": {"description": "Memory option toggle for using memory in chat"},
-  "aiMemoryOptUseInChatSub": "在对话开头带入记忆快照，并允许按需检索",
-  "@aiMemoryOptUseInChatSub": {"description": "Subtitle for using memory in chat"},
   "aiMemoryOptUseInFeatures": "在其他 AI 功能中使用",
   "@aiMemoryOptUseInFeatures": {"description": "Memory option toggle for using memory in replies, prompts, recaps, and writing"},
-  "aiMemoryOptUseInFeaturesSub": "读后回应、写作灵感、回顾与写作按需参考相关记忆",
+  "aiMemoryOptUseInFeaturesSub": "回应、灵感、回顾与写作时参考记忆",
   "@aiMemoryOptUseInFeaturesSub": {"description": "Subtitle for using memory across AI features"},
   "aiMemoryOptAllowAiWrites": "允许 AI 在对话中记住",
   "@aiMemoryOptAllowAiWrites": {"description": "Memory option toggle allowing AI to save memories during chat"},
-  "aiMemoryOptAllowAiWritesSub": "关闭后 AI 不会主动记下新内容，只能由你手动管理",
-  "@aiMemoryOptAllowAiWritesSub": {"description": "Subtitle for allowing AI writes in chat"},
   "aiMemoryOptAutoConfirm": "日记推断直接生效",
   "@aiMemoryOptAutoConfirm": {"description": "Memory option toggle for auto-confirming diary inferences"},
-  "aiMemoryOptAutoConfirmSub": "关闭时从日记整理出的记忆先进入「待确认」（规律始终需要确认）",
+  "aiMemoryOptAutoConfirmSub": "关闭时先进入「待确认」",
   "@aiMemoryOptAutoConfirmSub": {"description": "Subtitle for auto-confirming diary inferences"},
   "aiMemoryOptLearnDiaries": "整理时学习日记",
   "@aiMemoryOptLearnDiaries": {"description": "Memory option toggle to include diaries during consolidation"},
-  "aiMemoryOptLearnDiariesSub": "关闭时整理记忆只处理过往对话",
+  "aiMemoryOptLearnDiariesSub": "关闭时仅整理过往对话",
   "@aiMemoryOptLearnDiariesSub": {"description": "Subtitle for learning from diaries during consolidation"},
   "aiMemoryOptAutoConsolidate": "后台自动整理记忆",
   "@aiMemoryOptAutoConsolidate": {"description": "Memory option toggle for background auto-consolidation (D3)"},
-  "aiMemoryOptAutoConsolidateSub": "默认关闭；开启后仅使用已确认过的服务，在积累新日记时安静整理。",
+  "aiMemoryOptAutoConsolidateSub": "积累新日记时在后台静默整理",
   "@aiMemoryOptAutoConsolidateSub": {"description": "Subtitle for background auto-consolidation"},
   "aiMemoryOptPatterns": "允许推测规律",
   "@aiMemoryOptPatterns": {"description": "Memory option toggle for statistical patterns"},
-  "aiMemoryOptPatternsSub": "基于本地统计发现情绪与记录规律，一律待确认，不做诊断",
+  "aiMemoryOptPatternsSub": "本地统计情绪与记录规律，需确认",
   "@aiMemoryOptPatternsSub": {"description": "Subtitle for statistical patterns toggle"},
   "aiMemoryOptSensitive": "允许记住敏感话题",
   "@aiMemoryOptSensitive": {"description": "Memory option toggle for sensitive topics"},
-  "aiMemoryOptSensitiveSub": "允许推断并在请求中参考健康、心理、财务等敏感话题（会发往你配置的服务商）",
+  "aiMemoryOptSensitiveSub": "含健康、心理、财务等，会发往服务商",
   "@aiMemoryOptSensitiveSub": {"description": "Subtitle for sensitive topics toggle"},
   "aiMemoryOptSnapshotBudget": "常驻快照大小",
   "@aiMemoryOptSnapshotBudget": {"description": "Memory option slider label for snapshot word budget"},
-  "aiMemoryOptSnapshotBudgetSub": "每段对话开头自动带入的记忆字数上限",
+  "aiMemoryOptSnapshotBudgetSub": "对话开头带入的记忆字数上限",
   "@aiMemoryOptSnapshotBudgetSub": {"description": "Subtitle for snapshot word budget slider"},
   "aiMemoryWords": "{count} 字",
   "@aiMemoryWords": {"description": "Formatted word count label for memory budget", "placeholders": {"count": {"type": "int"}}},
@@ -24243,7 +23973,7 @@
   "@settingsAutoLocation": {
     "description": "Toggle title for automatic location and weather lookup while writing diaries"
   },
-  "settingsAutoLocationSubtitle": "写日记时记下所在地与天气，也可以手动填写",
+  "settingsAutoLocationSubtitle": "写日记时自动记录地点与天气",
   "@settingsAutoLocationSubtitle": {
     "description": "Toggle subtitle for automatic location and weather lookup"
   },
@@ -25008,7 +24738,7 @@
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"
   },
-  "dataMgmtLocalBackupSubtitle": "备份到本机文件夹、存储卡或同步目录，支持定时增量、加密与校验恢复",
+  "dataMgmtLocalBackupSubtitle": "备份到本地目录，支持定时增量与加密",
   "@dataMgmtLocalBackupSubtitle": {
     "description": "Subtitle for local backup entry on Data Management page"
   },
@@ -25153,17 +24883,13 @@
   "@localBackupPolicyTitle": {
     "description": "Section title for local backup strategy and scheduling options"
   },
-  "localBackupPolicyHint": "增量备份按媒体内容去重，大幅节省空间且写入极快；完整 ZIP 每次生成单文件，便携易拷贝。",
+  "localBackupPolicyHint": "增量备份去重省空间；完整 ZIP 为单文件，便于拷贝。",
   "@localBackupPolicyHint": {
     "description": "Explanatory hint below backup strategy section title"
   },
   "localBackupModeTitle": "默认备份格式",
   "@localBackupModeTitle": {
     "description": "Option title for choosing incremental vs full ZIP mode"
-  },
-  "localBackupModeSubtitle": "决定定时自动备份与主按钮使用的格式",
-  "@localBackupModeSubtitle": {
-    "description": "Subtitle for backup format choice"
   },
   "localBackupModeIncremental": "增量备份",
   "@localBackupModeIncremental": {
@@ -25177,7 +24903,7 @@
   "@localBackupKeepTitle": {
     "description": "Option title for backup retention count"
   },
-  "localBackupKeepSubtitle": "超出份数的旧备份会自动清理；仅清理 Jotsy 创建的备份文件，不会触碰目录中的其他文件",
+  "localBackupKeepSubtitle": "自动清理超出的旧备份，不触碰目录内其他文件",
   "@localBackupKeepSubtitle": {
     "description": "Subtitle explaining backup retention policy"
   },
@@ -25198,11 +24924,11 @@
   "@localBackupAutoTitle": {
     "description": "Switch title for enabling scheduled automatic local backups"
   },
-  "localBackupAutoSubtitle": "到间隔且数据有变动时在后台静默备份，无变化自动跳过",
+  "localBackupAutoSubtitle": "有变动时按间隔后台静默备份",
   "@localBackupAutoSubtitle": {
     "description": "Subtitle when auto backup can be toggled"
   },
-  "localBackupAutoNeedsChain": "请先手动执行一次增量备份以初始化增量链并确认加密密码",
+  "localBackupAutoNeedsChain": "请先手动执行一次增量备份",
   "@localBackupAutoNeedsChain": {
     "description": "Subtitle when incremental auto backup cannot be turned on yet"
   },
@@ -25251,11 +24977,11 @@
   "@localBackupEncryptionTitle": {
     "description": "Tile title for managing local backup encryption password"
   },
-  "localBackupEncryptionIncrementalOn": "已启用 AES-256 加密 · 点击重新设置增量密码",
+  "localBackupEncryptionIncrementalOn": "已加密（AES-256）· 点按重置",
   "@localBackupEncryptionIncrementalOn": {
     "description": "Subtitle when incremental chain is encrypted"
   },
-  "localBackupEncryptionIncrementalOff": "当前未加密 · 点击重置后可重新设定密码",
+  "localBackupEncryptionIncrementalOff": "未加密 · 点按重置后可设密码",
   "@localBackupEncryptionIncrementalOff": {
     "description": "Subtitle when incremental chain is unencrypted"
   },
@@ -25263,11 +24989,11 @@
   "@localBackupEncryptionIncrementalUnset": {
     "description": "Subtitle when no incremental chain has been created yet"
   },
-  "localBackupEncryptionFullZipOn": "已设置完整 ZIP 自动加密密码（AES-256）",
+  "localBackupEncryptionFullZipOn": "已加密（AES-256）",
   "@localBackupEncryptionFullZipOn": {
     "description": "Subtitle when a password is configured for full ZIP backups"
   },
-  "localBackupEncryptionFullZipOff": "未加密 · 点击为完整 ZIP 备份设置密码",
+  "localBackupEncryptionFullZipOff": "未加密 · 点按设置密码",
   "@localBackupEncryptionFullZipOff": {
     "description": "Subtitle when no password is set for full ZIP backups"
   },
@@ -25755,5 +25481,4 @@
   "localBackupErrorUnknown": "发生未知错误",
   "@localBackupErrorUnknown": {
     "description": "Fallback error reason for local backup"
-  }
-}
+  }}

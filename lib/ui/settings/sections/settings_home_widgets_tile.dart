@@ -22,7 +22,6 @@ class SettingsHomeWidgetsTile extends ConsumerWidget {
     return SettingsNavTile(
       icon: FontAwesomeIcons.tableCellsLarge,
       title: l10n.homeWidgetsTitle,
-      subtitle: l10n.homeWidgetsSubtitle,
       onTap: () async {
         final settings = await ref.read(settingsServiceProvider.future);
         if (!context.mounted) return;

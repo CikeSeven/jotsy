@@ -226,7 +226,6 @@ class HomeWidgetLibraryTab extends ConsumerWidget {
               contentPadding: tilePadding,
               leading: const FaIcon(FontAwesomeIcons.copy, size: 16),
               title: Text(l10n.styleEditorCopyCode),
-              subtitle: Text(l10n.styleEditorCopyCodeSubtitle),
               onTap: () =>
                   _copyCode(context, preset?.name(l10n) ?? matchingSaved?.name),
             ),
@@ -234,7 +233,6 @@ class HomeWidgetLibraryTab extends ConsumerWidget {
               contentPadding: tilePadding,
               leading: const FaIcon(FontAwesomeIcons.paste, size: 16),
               title: Text(l10n.styleEditorImportCode),
-              subtitle: Text(l10n.styleEditorImportCodeSubtitle),
               onTap: () => _importCode(context),
             ),
           ],

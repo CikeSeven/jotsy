@@ -101,7 +101,6 @@ class DiaryCardStyleCoverTab extends StatelessWidget {
         ),
         SettingsSwitchTile(
           title: l10n.diaryCardStyleCoverInset,
-          subtitle: l10n.diaryCardStyleCoverInsetSubtitle,
           value: m.coverInset,
           onChanged: (bool value) =>
               controller.commitMode((s) => s.copyWith(coverInset: value)),

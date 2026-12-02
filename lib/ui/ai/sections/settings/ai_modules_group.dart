@@ -85,7 +85,6 @@ class AiModulesGroup extends ConsumerWidget {
             SettingsSwitchTile(
               nested: true,
               title: l10n.aiOptionAutoReply,
-              subtitle: l10n.aiOptionAutoReplySubtitle,
               value: prefs.autoReply,
               onChanged: (bool v) => update((p) => p.copyWith(autoReply: v)),
             ),
@@ -221,7 +220,6 @@ class AiModulesGroup extends ConsumerWidget {
             SettingsChoiceTile(
               nested: true,
               title: l10n.aiOptionRetrieval,
-              subtitle: l10n.aiOptionRetrievalSubtitle,
               child: ExpressiveButtonGroup<AiRetrievalMode>(
                 minSegmentWidth: 72,
                 segments: <ButtonSegment<AiRetrievalMode>>[

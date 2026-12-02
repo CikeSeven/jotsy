@@ -55,7 +55,6 @@ class HomeBarStyleBehaviorTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.homeBarStyleHideOnScroll,
-              subtitle: l10n.homeBarStyleHideOnScrollSubtitle,
               value: behavior.hideOnScroll,
               onChanged: (bool v) => controller.setBehavior(
                 controller.behavior.copyWith(hideOnScroll: v),
@@ -63,7 +62,6 @@ class HomeBarStyleBehaviorTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.homeBarStyleIndicatorFollows,
-              subtitle: l10n.homeBarStyleIndicatorFollowsSubtitle,
               value: behavior.indicatorFollowsSwipe,
               onChanged: (bool v) => controller.setBehavior(
                 controller.behavior.copyWith(indicatorFollowsSwipe: v),

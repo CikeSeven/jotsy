@@ -200,7 +200,6 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
         if (AppPlatform.supportsNotificationVisibility)
           SettingsSwitchTile(
             title: l10n.todoSettingsHideContent,
-            subtitle: l10n.todoSettingsHideContentSubtitle,
             value: settings.hideContentOnLockScreen,
             onChanged: save == null
                 ? null

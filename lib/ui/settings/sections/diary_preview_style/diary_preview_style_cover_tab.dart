@@ -85,7 +85,6 @@ class DiaryPreviewStyleCoverTab extends StatelessWidget {
                 ),
               SettingsSwitchTile(
                 title: l10n.diaryPreviewStyleCoverFade,
-                subtitle: l10n.diaryPreviewStyleCoverFadeSubtitle,
                 value: cover.fadeOnScroll,
                 onChanged: (bool v) => commit(cover.copyWith(fadeOnScroll: v)),
               ),

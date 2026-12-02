@@ -161,10 +161,6 @@
   "@settingsFontScale": {
     "description": "Title for font size setting in settings."
   },
-  "settingsFontScaleSubtitle": "Размер шрифта в интерфейсе приложения",
-  "@settingsFontScaleSubtitle": {
-    "description": "Subtitle for font size setting in settings."
-  },
   "settingsFontScalePreview": "Пример: ещё один день, ещё пара строк о жизни.",
   "@settingsFontScalePreview": {
     "description": "Preview text shown in font scale dialog."
@@ -202,10 +198,6 @@
   "@settingsAppLock": {
     "description": "Title for app lock switch in settings."
   },
-  "settingsAppLockSubtitle": "Запрашивать подтверждение личности при каждом входе в приложение",
-  "@settingsAppLockSubtitle": {
-    "description": "Subtitle for app lock switch in settings."
-  },
   "appLockNotSupported": "На этом устройстве не настроена блокировка экрана, поэтому включить блокировку приложения через системную проверку нельзя. Используйте код приложения.",
   "@appLockNotSupported": {
     "description": "Prompt shown when local authentication is unsupported."
@@ -238,10 +230,6 @@
   "@settingsEditorTitle": {
     "description": "Auto-generated metadata for settingsEditorTitle."
   },
-  "settingsEditorSubtitle": "Шрифты, вёрстка, панель инструментов и блоки кода",
-  "@settingsEditorSubtitle": {
-    "description": "Subtitle for editor settings entry on root settings page."
-  },
   "settingsMoodOptionsTitle": "Эмодзи настроения",
   "@settingsMoodOptionsTitle": {
     "description": "Setting title for customizing the fixed 10 mood emojis."
@@ -273,7 +261,7 @@
     },
     "description": "Mood emojis page: semantics label and color dialog title for one mood color."
   },
-  "settingsMoodOptionsColorsHint": "Цвета используются в цветовой основе «Настроение» на странице просмотра и для цвета настроения на карточках записей. Чтобы изменить цвет, нажмите на образец рядом с эмодзи.",
+  "settingsMoodOptionsColorsHint": "Нажмите на образец слева, чтобы изменить цвет настроения для карточек и просмотра.",
   "@settingsMoodOptionsColorsHint": {
     "description": "Mood emojis page: note under the mood color strip."
   },
@@ -290,7 +278,7 @@
   "@settingsDataManagement": {
     "description": "Auto-generated metadata for settingsDataManagement."
   },
-  "settingsDataManagementSubtitle": "Резервные копии, импорт, экспорт и облако",
+  "settingsDataManagementSubtitle": "Резервные копии, импорт и экспорт",
   "@settingsDataManagementSubtitle": {
     "description": "Auto-generated metadata for settingsDataManagementSubtitle."
   },
@@ -302,7 +290,7 @@
   "@settingsTagMemory": {
     "description": "Setting title for enabling or disabling remembered diary tag filters."
   },
-  "settingsTagMemorySubtitle": "Запоминать выбранные в списке теги и восстанавливать их при следующем запуске",
+  "settingsTagMemorySubtitle": "Восстанавливать выбранные теги при запуске",
   "@settingsTagMemorySubtitle": {
     "description": "Subtitle for tag memory setting explaining that selected diary tag filters are restored."
   },
@@ -644,7 +632,7 @@
   "@appUpdateAutoCheck": {
     "description": "软件更新页：自动检查开关。"
   },
-  "appUpdateAutoCheckSubtitle": "При открытии приложения или возврате в него, не чаще раза в 2 часа; читаются только общедоступные сведения о версиях",
+  "appUpdateAutoCheckSubtitle": "Периодическая проверка только публичных данных о версиях",
   "@appUpdateAutoCheckSubtitle": {
     "description": "自动检查开关的说明。"
   },
@@ -772,7 +760,7 @@
   "@dataMgmtExport": {
     "description": "Auto-generated metadata for dataMgmtExport."
   },
-  "dataMgmtExportSubtitle": "ZIP-архив с записями, тегами, настройками, изображениями, аудиозаписями, видео и вложениями",
+  "dataMgmtExportSubtitle": "Полный ZIP с записями, медиа и настройками",
   "@dataMgmtExportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtExportSubtitle."
   },
@@ -780,11 +768,11 @@
   "@dataMgmtImport": {
     "description": "Auto-generated metadata for dataMgmtImport."
   },
-  "dataMgmtImportSubtitle": "Импорт полной резервной копии или файла записей с объединением или заменой",
+  "dataMgmtImportSubtitle": "Восстановление из копии с объединением или заменой",
   "@dataMgmtImportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtImportSubtitle."
   },
-  "dataMgmtHint": "Чтобы экспортировать одну запись, откройте её просмотр и воспользуйтесь меню «Ещё». Импорт с объединением лишь добавляет записи, которых нет на этом устройстве, и не меняет существующие; восстановление с заменой безвозвратно заменяет данные на этом устройстве, поэтому сначала экспортируйте резервную копию.",
+  "dataMgmtHint": "Объединение лишь добавляет новые записи; замена перезапишет данные на устройстве — сначала сделайте копию.",
   "@dataMgmtHint": {
     "description": "Auto-generated metadata for dataMgmtHint."
   },
@@ -1177,7 +1165,7 @@
   "@autoT0043": {
     "description": "Auto-generated metadata for autoT0043."
   },
-  "autoT0044": "Сейчас первые 4: {p0}",
+  "autoT0044": "Первые 4: {p0}",
   "@autoT0044": {
     "placeholders": {
       "p0": {
@@ -1840,15 +1828,15 @@
   "@autoT0187": {
     "description": "Auto-generated metadata for autoT0187."
   },
-  "autoT0188": "Оформить выделенный текст как встроенный код",
+  "autoT0188": "Оформить как встроенный код",
   "@autoT0188": {
     "description": "Auto-generated metadata for autoT0188."
   },
-  "autoT0189": "Превратить в блок кода; внутри блока нажмите, чтобы выбрать язык, скопировать код или выйти из блока.",
+  "autoT0189": "Вставить или изменить блок кода",
   "@autoT0189": {
     "description": "Auto-generated metadata for autoT0189."
   },
-  "autoT0190": "Показывает обе кнопки: увеличить и уменьшить отступ",
+  "autoT0190": "Кнопки увеличения и уменьшения отступа",
   "@autoT0190": {
     "description": "Auto-generated metadata for autoT0190."
   },
@@ -2904,7 +2892,7 @@
   "@dataMgmtImportJournal": {
     "description": "Data management entry for importing exports of other diary apps."
   },
-  "dataMgmtImportJournalSubtitle": "Day One, Evernote, Google Keep, Obsidian, Xiaomi Notes и ещё 13",
+  "dataMgmtImportJournalSubtitle": "Day One, Obsidian и ещё 16 источников",
   "@dataMgmtImportJournalSubtitle": {
     "description": "Subtitle listing the diary apps whose exports can be imported."
   },
@@ -4168,11 +4156,7 @@
   "@diaryTypographyFontSystem": {
     "description": "Body font option: use the device system font."
   },
-  "diaryTypographyFontSystemHint": "Шрифт, который используется на устройстве",
-  "@diaryTypographyFontSystemHint": {
-    "description": "Description of the system font option."
-  },
-  "diaryTypographyFontMissing": "Файл выбранного шрифта больше не найден на этом устройстве, поэтому пока используется HarmonyOS Sans. Импортируйте его снова или выберите другой шрифт.",
+  "diaryTypographyFontMissing": "Файл шрифта не найден; пока используется встроенный шрифт.",
   "@diaryTypographyFontMissing": {
     "description": "Body font & layout: notice shown when the selected imported font file is missing."
   },
@@ -4180,7 +4164,7 @@
   "@diaryTypographyImportFont": {
     "description": "Body font & layout: import font file entry and file picker title."
   },
-  "diaryTypographyImportFontHint": "TTF, OTF или TTC; после импорта он станет шрифтом текста",
+  "diaryTypographyImportFontHint": "Форматы TTF, OTF или TTC",
   "@diaryTypographyImportFontHint": {
     "description": "Body font & layout: description of the import entry."
   },
@@ -4188,7 +4172,7 @@
   "@diaryTypographyApplyToApp": {
     "description": "Body font & layout: switch that makes the selected font the app-wide interface font."
   },
-  "diaryTypographyApplyToAppHint": "Если выключено, шрифт используется только для заголовков, текста и карточек записей",
+  "diaryTypographyApplyToAppHint": "Если выкл., только для текста и карточек",
   "@diaryTypographyApplyToAppHint": {
     "description": "Body font & layout: description under the whole-app font switch."
   },
@@ -4278,7 +4262,7 @@
   "@diaryTypographyPanguSpacing": {
     "description": "Body layout: switch label for Pangu spacing (automatic visual spacing between CJK characters and Latin letters or numbers)."
   },
-  "diaryTypographyPanguSpacingHint": "Добавлять визуальные отступы между иероглифами и латиницей или цифрами без изменения текста",
+  "diaryTypographyPanguSpacingHint": "Визуальные отступы между иероглифами и латиницей",
   "@diaryTypographyPanguSpacingHint": {
     "description": "Body layout: subtitle explaining that Pangu spacing only affects rendering and does not modify stored text."
   },
@@ -4303,10 +4287,6 @@
   "diaryTypographyReset": "Сбросить оформление",
   "@diaryTypographyReset": {
     "description": "Body layout: reset size, spacing and first-line indent values to defaults (keeps the font)."
-  },
-  "diaryTypographyScopeHint": "Размер, интервалы и отступы применяются при написании, чтении и публикации записей.",
-  "@diaryTypographyScopeHint": {
-    "description": "Body font & layout: footer explaining where the settings apply."
   },
   "diaryTypographySampleTitle": "Вечер после дождя",
   "@diaryTypographySampleTitle": {
@@ -4454,7 +4434,7 @@
   "@diaryCardStyleWaterfallGroup": {
     "description": "Diary card style settings: group title for options that only apply to the waterfall layout."
   },
-  "diaryCardStyleModeFootnote": "Переключите список или плитку над предпросмотром, чтобы настроить другой макет",
+  "diaryCardStyleModeFootnote": "Переключите список / плитку над предпросмотром.",
   "@diaryCardStyleModeFootnote": {
     "description": "Diary card style settings: note below the layout-only groups."
   },
@@ -4586,7 +4566,7 @@
   "@diaryCardStyleBlur": {
     "description": "Diary card style settings: background blur strength slider for the glass material."
   },
-  "diaryCardStyleBlurSubtitle": "Размытие видно только на страницах с фоновым изображением",
+  "diaryCardStyleBlurSubtitle": "Требуется фоновое изображение страницы",
   "@diaryCardStyleBlurSubtitle": {
     "description": "Diary card style settings: note under the blur slider; blur is only visible on pages with a background image."
   },
@@ -4680,17 +4660,9 @@
   "@styleEditorCopyCode": {
     "description": "Diary card style settings: copies the current style as a style code."
   },
-  "styleEditorCopyCodeSubtitle": "Отправьте другу или сохраните как резервную копию этого стиля",
-  "@styleEditorCopyCodeSubtitle": {
-    "description": "Diary card style settings: description of Copy style code."
-  },
   "styleEditorImportCode": "Импортировать из буфера обмена",
   "@styleEditorImportCode": {
     "description": "Diary card style settings: imports a style code from the clipboard."
-  },
-  "styleEditorImportCodeSubtitle": "Применить код стиля, которым с вами поделились",
-  "@styleEditorImportCodeSubtitle": {
-    "description": "Diary card style settings: description of Import from clipboard."
   },
   "styleEditorCodeCopied": "Код стиля скопирован",
   "@styleEditorCodeCopied": {
@@ -4838,10 +4810,6 @@
   "@diaryCardStyleCoverInset": {
     "description": "Diary card style settings: keeps a top cover inside the padding."
   },
-  "diaryCardStyleCoverInsetSubtitle": "С полями и скруглёнными углами, а не от края до края",
-  "@diaryCardStyleCoverInsetSubtitle": {
-    "description": "Diary card style settings: description of Inset cover."
-  },
   "diaryCardStyleCoverDivider": "Разделитель под обложкой",
   "@diaryCardStyleCoverDivider": {
     "description": "Diary card style settings: thin line between a full-width top cover and the text."
@@ -4858,7 +4826,7 @@
   "@diaryCardStyleFirstImageCover": {
     "description": "Diary card style settings: whether entries without a cover use their first photo as the cover."
   },
-  "diaryCardStyleFirstImageCoverSubtitle": "Записи без обложки показывают первое фото из текста; если выключено, видны только заданные вами обложки",
+  "diaryCardStyleFirstImageCoverSubtitle": "Берёт первое фото из текста, если нет обложки",
   "@diaryCardStyleFirstImageCoverSubtitle": {
     "description": "Diary card style settings: description of Use first photo as cover."
   },
@@ -4866,7 +4834,7 @@
   "@diaryCardStyleCollage": {
     "description": "Diary card style settings: combines several photos in a top cover."
   },
-  "diaryCardStyleCollageSubtitle": "Верхняя обложка собирает до трёх фото из записи",
+  "diaryCardStyleCollageSubtitle": "До 3 фото из записи",
   "@diaryCardStyleCollageSubtitle": {
     "description": "Diary card style settings: description of Photo collage."
   },
@@ -4894,10 +4862,6 @@
   "@diaryCardStyleShowUntitled": {
     "description": "Diary card style settings: whether entries without a title show the first line of the text as the title (the summary then starts from the second line; “Untitled” when the text is empty)."
   },
-  "diaryCardStyleShowUntitledSubtitle": "Если выключено, строка заголовка пропускается",
-  "@diaryCardStyleShowUntitledSubtitle": {
-    "description": "Diary card style settings: explanation of the first-line-as-title switch."
-  },
   "diaryCardStyleShowPreview": "Показывать отрывок",
   "@diaryCardStyleShowPreview": {
     "description": "Diary card style settings: whether to show the text excerpt."
@@ -4905,10 +4869,6 @@
   "diaryCardStyleShowNotebooks": "Показывать блокноты",
   "@diaryCardStyleShowNotebooks": {
     "description": "Diary card style settings: whether to show the notebooks an entry is in, after its tags."
-  },
-  "diaryCardStyleShowNotebooksSubtitle": "Показывать после меток блокноты, в которых лежит запись",
-  "@diaryCardStyleShowNotebooksSubtitle": {
-    "description": "Caption under the show notebooks toggle on the diary card style settings."
   },
   "diaryCardStyleTitleLines": "Строк в заголовке",
   "@diaryCardStyleTitleLines": {
@@ -4962,10 +4922,6 @@
   "diaryCardStylePinnedTint": "Выделять закреплённые цветом",
   "@diaryCardStylePinnedTint": {
     "description": "Diary card style settings: gives pinned cards a light theme tint."
-  },
-  "diaryCardStylePinnedTintSubtitle": "Лёгкая заливка и обводка в цвете темы",
-  "@diaryCardStylePinnedTintSubtitle": {
-    "description": "Diary card style settings: description of Tint pinned cards."
   },
   "diaryCardStyleShowMood": "Показывать настроение",
   "@diaryCardStyleShowMood": {
@@ -5184,7 +5140,7 @@
   "@diaryCardStyleEnsureContrast": {
     "description": "Diary card style settings: replaces text colors that are too faint."
   },
-  "diaryCardStyleEnsureContrastSubtitle": "Если цвет текста сливается с карточкой, заменять его на более контрастный",
+  "diaryCardStyleEnsureContrastSubtitle": "Автоподбор контрастного цвета текста",
   "@diaryCardStyleEnsureContrastSubtitle": {
     "description": "Diary card style settings: description of Keep text readable."
   },
@@ -5199,10 +5155,6 @@
   "diaryCardStyleGradient": "Градиент",
   "@diaryCardStyleGradient": {
     "description": "Diary card style settings: gradient card background."
-  },
-  "diaryCardStyleGradientSubtitle": "Плавный переход от цвета карточки ко второму цвету",
-  "@diaryCardStyleGradientSubtitle": {
-    "description": "Diary card style settings: description of Gradient."
   },
   "diaryCardStyleGradientEnd": "Второй цвет градиента",
   "@diaryCardStyleGradientEnd": {
@@ -5335,10 +5287,6 @@
   "styleEditorColorDarkAuto": "Подбирать цвет для тёмной темы автоматически",
   "@styleEditorColorDarkAuto": {
     "description": "Diary card style settings: color dialog: derive the dark-mode color automatically."
-  },
-  "styleEditorColorDarkAutoSubtitle": "Вывести из светлого цвета хорошо читаемый цвет для тёмной темы",
-  "@styleEditorColorDarkAutoSubtitle": {
-    "description": "Diary card style settings: description of the automatic dark color."
   },
   "styleEditorHexLabel": "Цвет в HEX",
   "@styleEditorHexLabel": {
@@ -5669,10 +5617,6 @@
   "@diaryPreviewStyleSeedIntensity": {
     "description": "Diary preview style settings: how strongly the basis color tints the page."
   },
-  "diaryPreviewStyleSeedIntensityHint": "«Мягкая» сдержанна, как тема приложения; «Исходная» сохраняет собственную глубину цвета; «Яркая» — самая насыщенная.",
-  "@diaryPreviewStyleSeedIntensityHint": {
-    "description": "Diary preview style settings: note under Color intensity."
-  },
   "diaryPreviewStyleSeedIntensitySoft": "Мягкая",
   "@diaryPreviewStyleSeedIntensitySoft": {
     "description": "Diary preview style settings: color intensity option (same scheme as the app theme)."
@@ -5689,10 +5633,6 @@
   "@diaryPreviewStyleSeedFallback": {
     "description": "Diary preview style settings: colors for entries without a mood or tag."
   },
-  "diaryPreviewStyleSeedFallbackHint": "Цвета для записей без настроения или тегов.",
-  "@diaryPreviewStyleSeedFallbackHint": {
-    "description": "Diary preview style settings: note under When there's no color."
-  },
   "diaryPreviewStyleSeedFallbackApp": "Тема приложения",
   "@diaryPreviewStyleSeedFallbackApp": {
     "description": "Diary preview style settings: fallback option: keep the app theme."
@@ -5705,15 +5645,11 @@
   "@diaryPreviewStyleTintPaper": {
     "description": "Diary preview style settings: switch: wash the theme paper with the basis color."
   },
-  "diaryPreviewStyleTintPaperHint": "Фон страницы получает лёгкий оттенок базового цвета",
-  "@diaryPreviewStyleTintPaperHint": {
-    "description": "Diary preview style settings: subtitle of Tint the paper."
-  },
   "diaryPreviewStyleTintScrim": "Тонировать вуаль фона",
   "@diaryPreviewStyleTintScrim": {
     "description": "Diary preview style settings: switch: with a background image, the veil takes this diary's basis color."
   },
-  "diaryPreviewStyleTintScrimHint": "При фоновом изображении вуаль окрашивается в базовый цвет каждой записи (например, в цвет настроения); её плотность по-прежнему задаётся в разделе «Фон и материал»",
+  "diaryPreviewStyleTintScrimHint": "Действует только с фоновым изображением",
   "@diaryPreviewStyleTintScrimHint": {
     "description": "Diary preview style settings: subtitle of Tint the background veil."
   },
@@ -5721,15 +5657,11 @@
   "@diaryPreviewStyleMoodColors": {
     "description": "Diary preview style settings: link to the mood emojis page to change mood colors."
   },
-  "diaryPreviewStyleMoodColorsHint": "Цвет каждого настроения меняется в разделе «Эмодзи настроения»",
-  "@diaryPreviewStyleMoodColorsHint": {
-    "description": "Diary preview style settings: subtitle of the Mood colors link."
-  },
   "diaryPreviewStylePreviewMood": "Настроение образца",
   "@diaryPreviewStylePreviewMood": {
     "description": "Diary preview style settings: which mood the sample in the preview uses."
   },
-  "diaryPreviewStylePreviewMoodHint": "Меняет только настроение образца в предпросмотре выше",
+  "diaryPreviewStylePreviewMoodHint": "Меняет только пример выше",
   "@diaryPreviewStylePreviewMoodHint": {
     "description": "Diary preview style settings: note under Preview mood."
   },
@@ -5773,7 +5705,7 @@
   "@diaryPreviewStylePaperColor": {
     "description": "Diary preview style settings: custom paper color picker."
   },
-  "diaryPreviewStylePaperHint": "Если бумага темнее или светлее темы, вся страница переключается под неё, чтобы текст оставался читаемым.",
+  "diaryPreviewStylePaperHint": "При контрастной бумаге страница автоматически меняет светлый/тёмный режим.",
   "@diaryPreviewStylePaperHint": {
     "description": "Diary preview style settings: note under the paper choice."
   },
@@ -5781,7 +5713,7 @@
   "@diaryPreviewStyleTextColor": {
     "description": "Diary preview style settings: switch for a custom body text color."
   },
-  "diaryPreviewStyleTextColorHint": "Если контраст с бумагой слишком низкий, используется цвет по умолчанию.",
+  "diaryPreviewStyleTextColorHint": "При низком контрасте возвращается цвет по умолчанию",
   "@diaryPreviewStyleTextColorHint": {
     "description": "Diary preview style settings: note for custom text and title colors."
   },
@@ -5797,7 +5729,7 @@
   "@diaryPreviewStyleLimitWidth": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleLimitWidthSubtitle": "Текст по центру на планшетах и в альбомной ориентации",
+  "diaryPreviewStyleLimitWidthSubtitle": "По центру на широких экранах",
   "@diaryPreviewStyleLimitWidthSubtitle": {
     "description": "Diary preview style settings: switch subtitle."
   },
@@ -5841,17 +5773,9 @@
   "@diaryPreviewStyleProgress": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleProgressSubtitle": "Тонкая линия вверху растёт по мере чтения",
-  "@diaryPreviewStyleProgressSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleBackToTop": "Кнопка «Наверх»",
   "@diaryPreviewStyleBackToTop": {
     "description": "Diary preview style settings: switch title."
-  },
-  "diaryPreviewStyleBackToTopSubtitle": "Появляется после полутора экранов",
-  "@diaryPreviewStyleBackToTopSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
   },
   "diaryPreviewStyleCoverMode": "Вид",
   "@diaryPreviewStyleCoverMode": {
@@ -5897,10 +5821,6 @@
   "@diaryPreviewStyleCoverFade": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleCoverFadeSubtitle": "При прокрутке вверх обложка бледнеет и немного уменьшается",
-  "@diaryPreviewStyleCoverFadeSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleCoverFirstImage": "Без обложки — первое фото из записи",
   "@diaryPreviewStyleCoverFirstImage": {
     "description": "Diary preview style settings: switch title."
@@ -5912,10 +5832,6 @@
   "diaryPreviewStyleTitleUntitled": "Показывать «Без названия», если нет заголовка",
   "@diaryPreviewStyleTitleUntitled": {
     "description": "Diary preview style settings: switch title."
-  },
-  "diaryPreviewStyleTitleUntitledSubtitle": "Если выключено, строка заголовка пропускается",
-  "@diaryPreviewStyleTitleUntitledSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
   },
   "diaryPreviewStyleTitleScale": "Размер заголовка",
   "@diaryPreviewStyleTitleScale": {
@@ -5961,17 +5877,9 @@
   "@diaryPreviewStyleTitleDivider": {
     "description": "Diary preview style settings: switch title for a thin line between the title and the text."
   },
-  "diaryPreviewStyleTitleDividerSubtitle": "Светлая тонкая линия между заголовком и текстом",
-  "@diaryPreviewStyleTitleDividerSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleTitleBodyGap": "Отступ перед текстом",
   "@diaryPreviewStyleTitleBodyGap": {
     "description": "Diary preview style settings: slider title for the space between the title area and the text."
-  },
-  "diaryPreviewStyleTitleBodyGapSubtitle": "Если линия включена, такой отступ остаётся над ней и под ней",
-  "@diaryPreviewStyleTitleBodyGapSubtitle": {
-    "description": "Diary preview style settings: slider subtitle."
   },
   "diaryPreviewStyleMetaPosition": "Расположение",
   "@diaryPreviewStyleMetaPosition": {
@@ -6113,25 +6021,13 @@
   "@diaryPreviewStyleTodoToggle": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleTodoToggleSubtitle": "Отметки сохраняются автоматически",
-  "@diaryPreviewStyleTodoToggleSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleTextSelection": "Выделение текста долгим нажатием",
   "@diaryPreviewStyleTextSelection": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleTextSelectionSubtitle": "Можно выделить и скопировать часть записи",
-  "@diaryPreviewStyleTextSelectionSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleDoubleTapEdit": "Правка двойным касанием",
   "@diaryPreviewStyleDoubleTapEdit": {
     "description": "Diary preview style settings: switch title (double-tap the entry text to open the editor)."
-  },
-  "diaryPreviewStyleDoubleTapEditSubtitle": "Редактор откроется с курсором в месте касания",
-  "@diaryPreviewStyleDoubleTapEditSubtitle": {
-    "description": "Diary preview style settings: switch subtitle (the cursor lands where you double-tapped)."
   },
   "diaryPreviewStyleSampleOf": "Образец {index} из {count}",
   "@diaryPreviewStyleSampleOf": {
@@ -6254,10 +6150,6 @@
   "@diaryPreviewStyleSwipe": {
     "description": "Diary preview style settings: swipe between diaries switch."
   },
-  "diaryPreviewStyleSwipeSubtitle": "В порядке списка, из которого открыта запись",
-  "@diaryPreviewStyleSwipeSubtitle": {
-    "description": "Diary preview style settings: subtitle of the swipe switch."
-  },
   "diaryPreviewStyleSwipeSensitivity": "Чувствительность",
   "@diaryPreviewStyleSwipeSensitivity": {
     "description": "Diary preview style settings: swipe sensitivity."
@@ -6273,10 +6165,6 @@
   "diaryPreviewStyleSensitivityStrict": "Строгая",
   "@diaryPreviewStyleSensitivityStrict": {
     "description": "Diary preview style settings: strict swipe."
-  },
-  "diaryPreviewStyleSensitivityHint": "Чем правее вариант, тем горизонтальнее должен быть свайп; для «Строгой» нужно ещё протянуть на полэкрана или резко смахнуть.",
-  "@diaryPreviewStyleSensitivityHint": {
-    "description": "Diary preview style settings: explanation of swipe sensitivity."
   },
   "diaryPreviewStyleHapticOnPage": "Вибрация при листании",
   "@diaryPreviewStyleHapticOnPage": {
@@ -6306,10 +6194,6 @@
   "@diaryPreviewStyleEdgeHint": {
     "description": "Diary preview style settings: edge hint switch."
   },
-  "diaryPreviewStyleEdgeHintSubtitle": "Когда вы тянете дальше первой или последней записи",
-  "@diaryPreviewStyleEdgeHintSubtitle": {
-    "description": "Diary preview style settings: subtitle of the edge hint switch."
-  },
   "diaryPreviewStyleTopBarTitlePosition": "Номер",
   "@diaryPreviewStyleTopBarTitlePosition": {
     "description": "Diary preview style settings: top bar title shows the position (e.g. 3 / 57)."
@@ -6318,7 +6202,7 @@
   "@dataMgmtCloudBackup": {
     "description": "Data management: cloud backup entry title."
   },
-  "dataMgmtCloudBackupSubtitle": "Копирование в облачные хранилища, WebDAV или объектные хранилища и восстановление из них",
+  "dataMgmtCloudBackupSubtitle": "Облако, WebDAV и объектное хранилище",
   "@dataMgmtCloudBackupSubtitle": {
     "description": "Data management: cloud backup entry subtitle."
   },
@@ -7218,7 +7102,7 @@
   "@dataMgmtExportDiaries": {
     "description": "Data management entry that opens diary export."
   },
-  "dataMgmtExportDiariesSubtitle": "По дате или тегам в PDF, Word, Markdown, веб-страницу и другие форматы",
+  "dataMgmtExportDiariesSubtitle": "Экспорт в PDF, Word, Markdown и др.",
   "@dataMgmtExportDiariesSubtitle": {
     "description": "Subtitle of the diary export entry in data management."
   },
@@ -7614,7 +7498,7 @@
   "@settingsDayPhotoSuggestions": {
     "description": "Editor settings: title of the switch that automatically shows that day's photos under the title when backfilling."
   },
-  "settingsDayPhotoSuggestionsSubtitle": "Когда вы пишете запись за прошедший день, под заголовком появятся фото этого дня. Если выключено, их можно открыть из меню в правом верхнем углу редактора.",
+  "settingsDayPhotoSuggestionsSubtitle": "Показывать фото дня для прошлых дат",
   "@settingsDayPhotoSuggestionsSubtitle": {
     "description": "Editor settings: description of the backfill photo suggestion switch."
   },
@@ -7622,17 +7506,13 @@
   "@settingsToolbarAlwaysVisible": {
     "description": "Editor settings: title of the switch that keeps the floating toolbar at the bottom of the editor instead of showing it only with the on-screen keyboard."
   },
-  "settingsToolbarAlwaysVisibleSubtitle": "Панель инструментов остаётся внизу редактора, когда экранная клавиатура скрыта или вы печатаете на физической клавиатуре.",
+  "settingsToolbarAlwaysVisibleSubtitle": "Оставлять на экране без клавиатуры",
   "@settingsToolbarAlwaysVisibleSubtitle": {
     "description": "Editor settings: description of the always-visible toolbar switch."
   },
   "settingsOpenDiaryInEditor": "Открывать записи в редакторе",
   "@settingsOpenDiaryInEditor": {
     "description": "Editor settings: title of the switch that skips the preview page and opens a tapped diary straight in the editor."
-  },
-  "settingsOpenDiaryInEditorSubtitle": "Нажатие на запись сразу открывает её для правки — в том же оформлении, что и просмотр.",
-  "@settingsOpenDiaryInEditorSubtitle": {
-    "description": "Editor settings: description of the open-in-editor switch."
   },
   "diaryReadingAiMenu": "ИИ",
   "@diaryReadingAiMenu": {
@@ -7839,7 +7719,7 @@
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."
   },
-  "diaryPreviewStyleLongImageSubtitle": "Изображения, высота которых минимум в 3 раза больше ширины, например длинные скриншоты. Нажмите на свёрнутое, чтобы увидеть его целиком.",
+  "diaryPreviewStyleLongImageSubtitle": "Выше ширины в 3+ раза; нажмите, чтобы раскрыть",
   "@diaryPreviewStyleLongImageSubtitle": {
     "description": "Explanation under the long image setting."
   },
@@ -8659,10 +8539,6 @@
   "@diaryTemplatesStripSwitch": {
     "description": "Switch (template page and editor settings): show the template suggestion strip in blank new entries."
   },
-  "diaryTemplatesStripSwitchSubtitle": "Показывать «Начать с шаблона» под заголовком пустой записи",
-  "@diaryTemplatesStripSwitchSubtitle": {
-    "description": "Subtitle of the suggestion strip switch."
-  },
   "diaryTemplatesAutoApply": "Применять автоматически",
   "@diaryTemplatesAutoApply": {
     "description": "Setting and page title: templates applied automatically to blank new entries."
@@ -8696,7 +8572,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyIntro": "Новые пустые записи начинаются с шаблона, и каждый раз это можно отменить. Интервалы времени действуют, только когда вы пишете за сегодня.",
+  "diaryTemplatesAutoApplyIntro": "Применяется к новым пустым записям (можно отменить); интервалы — только для сегодня.",
   "@diaryTemplatesAutoApplyIntro": {
     "description": "Explanation at the top of the auto-apply page."
   },
@@ -8725,7 +8601,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyOverlapHint": "Если интервалы пересекаются, приоритет у заданных на определённые дни недели, затем — у более коротких.",
+  "diaryTemplatesAutoApplyOverlapHint": "При пересечении приоритет у правил с днями недели, затем у более коротких.",
   "@diaryTemplatesAutoApplyOverlapHint": {
     "description": "Footer on the auto-apply page explaining which overlapping range wins."
   },
@@ -11145,23 +11021,19 @@
   "@settingsFeaturesTitle": {
     "description": "Settings home and features page: title of the feature toggles page."
   },
-  "settingsFeaturesSubtitle": "Выберите нужные разделы и функции",
-  "@settingsFeaturesSubtitle": {
-    "description": "Settings home: subtitle of the features entry."
-  },
   "settingsFeaturesPagesGroup": "Разделы",
   "@settingsFeaturesPagesGroup": {
     "description": "Features page: group title for pages (bottom bar tabs) that can be turned off."
   },
-  "settingsFeaturesPagesFooter": "«Записи» и «Настройки» есть всегда. Отключённые разделы пропадут с нижней панели, а данные останутся без изменений.",
+  "settingsFeaturesPagesFooter": "«Записи» и «Настройки» остаются всегда; отключение лишь скрывает вкладку.",
   "@settingsFeaturesPagesFooter": {
     "description": "Features page: footer of the pages group."
   },
-  "settingsFeaturesCalendarSubtitle": "Записи по месяцам с лунным календарём, праздниками и памятными датами",
+  "settingsFeaturesCalendarSubtitle": "Записи по месяцам и календарь",
   "@settingsFeaturesCalendarSubtitle": {
     "description": "Features page: subtitle of the calendar switch."
   },
-  "settingsFeaturesExploreSubtitle": "Статистика, «В этот день», динамика настроения и фотостена",
+  "settingsFeaturesExploreSubtitle": "Статистика, «В этот день» и фотостена",
   "@settingsFeaturesExploreSubtitle": {
     "description": "Features page: subtitle of the explore switch."
   },
@@ -11169,11 +11041,11 @@
   "@settingsFeaturesFeaturesGroup": {
     "description": "Features page: group title for diary features that can be turned off."
   },
-  "settingsFeaturesFeaturesFooter": "При отключении функции её пункты и параметры скрываются. Данные сохраняются и вернутся, когда вы снова её включите.",
+  "settingsFeaturesFeaturesFooter": "Отключение лишь скрывает функцию; все данные сохраняются.",
   "@settingsFeaturesFeaturesFooter": {
     "description": "Features page: footer of the diary features group."
   },
-  "settingsFeaturesNotebooksSubtitle": "Распределяйте записи по блокнотам, делите на главы и экспортируйте в виде книги",
+  "settingsFeaturesNotebooksSubtitle": "Блокноты, главы и экспорт в книгу",
   "@settingsFeaturesNotebooksSubtitle": {
     "description": "Features page: subtitle of the notebooks switch."
   },
@@ -11181,7 +11053,7 @@
   "@settingsFeaturesAnniversaries": {
     "description": "Features page: title of the anniversaries switch."
   },
-  "settingsFeaturesAnniversariesSubtitle": "Памятные даты и обратный отсчёт с отметками в календаре",
+  "settingsFeaturesAnniversariesSubtitle": "Памятные даты и обратный отсчёт",
   "@settingsFeaturesAnniversariesSubtitle": {
     "description": "Features page: subtitle of the anniversaries switch."
   },
@@ -11197,7 +11069,7 @@
   "@settingsFeaturesTimeCapsules": {
     "description": "Features page: title of the time capsules switch."
   },
-  "settingsFeaturesTimeCapsulesSubtitle": "Письма в будущее: открываются только в назначенный срок",
+  "settingsFeaturesTimeCapsulesSubtitle": "Записи в будущее: откроются в срок",
   "@settingsFeaturesTimeCapsulesSubtitle": {
     "description": "Features page: subtitle of the time capsules switch."
   },
@@ -11205,7 +11077,7 @@
   "@settingsFeaturesSwipeArchive": {
     "description": "Features page: title of the swipe-to-archive switch (phones only)."
   },
-  "settingsFeaturesSwipeArchiveSubtitle": "Смахните карточку записи влево, чтобы архивировать её, или влево в «Архиве», чтобы вернуть",
+  "settingsFeaturesSwipeArchiveSubtitle": "Свайп влево для архивации и возврата",
   "@settingsFeaturesSwipeArchiveSubtitle": {
     "description": "Features page: subtitle of the swipe-to-archive switch; the same swipe restores a diary on the Archive page."
   },
@@ -11439,10 +11311,6 @@
   "@homeBarStyleShapeGroup": {
     "description": "Navigation bar style settings: shape group title (roundness, item width, highlight inset)."
   },
-  "homeBarStyleShapeFooter": "Высота панели подстраивается под размер значков и подписей; углы подсветки концентричны панели.",
-  "@homeBarStyleShapeFooter": {
-    "description": "Navigation bar style settings: shape group footer."
-  },
   "homeBarStyleRoundness": "Скругление углов",
   "@homeBarStyleRoundness": {
     "description": "Navigation bar style settings: roundness slider (100% is a full capsule)."
@@ -11479,10 +11347,6 @@
   "@homeBarStyleTopBarHairline": {
     "description": "Navigation bar style settings: switch for the thin divider under the glass top bars; shown only while glass top bars are on."
   },
-  "homeBarStyleTopBarHairlineSubtitle": "Тонкая линия по нижнему краю стеклянных верхних панелей",
-  "@homeBarStyleTopBarHairlineSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the top bar divider switch."
-  },
   "homeBarStyleOpacity": "Непрозрачность",
   "@homeBarStyleOpacity": {
     "description": "Navigation bar style settings: glass tint opacity slider."
@@ -11511,7 +11375,7 @@
   "@homeBarStyleFabInline": {
     "description": "Navigation bar style settings: new button placed beside the floating bar."
   },
-  "homeBarStyleFabFooter": "Показывается только в разделе «Записи»; рядом с панелью отображается только значок.",
+  "homeBarStyleFabFooter": "Показывается только в разделе «Записи».",
   "@homeBarStyleFabFooter": {
     "description": "Navigation bar style settings: new button group footer."
   },
@@ -11547,7 +11411,7 @@
   "@homeBarStyleSettingsInMenu": {
     "description": "Navigation bar style settings: Settings is the last item of the More menu on the Diaries page."
   },
-  "homeBarStyleSettingsEntryFooter": "В меню «Ещё» на панели станет на один раздел меньше, а «Настройки» откроются через «Ещё» в правом верхнем углу «Записей».",
+  "homeBarStyleSettingsEntryFooter": "В меню «Ещё» настройки открываются из правого верхнего угла «Записей».",
   "@homeBarStyleSettingsEntryFooter": {
     "description": "Navigation bar style settings: footer explaining the More menu option for the Settings entry."
   },
@@ -11555,17 +11419,9 @@
   "@homeBarStyleHideOnScroll": {
     "description": "Navigation bar style settings: switch for hiding the bottom bar when scrolling down."
   },
-  "homeBarStyleHideOnScrollSubtitle": "Освобождает место при прокрутке вниз и появляется снова при прокрутке вверх или в начале страницы",
-  "@homeBarStyleHideOnScrollSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the hide-on-scroll switch."
-  },
   "homeBarStyleIndicatorFollows": "Индикатор следует за свайпом",
   "@homeBarStyleIndicatorFollows": {
     "description": "Navigation bar style settings: switch for the indicator following swipes."
-  },
-  "homeBarStyleIndicatorFollowsSubtitle": "При перелистывании страниц свайпом индикатор выбора движется вслед за пальцем",
-  "@homeBarStyleIndicatorFollowsSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the indicator-follows-swipes switch."
   },
   "codeBlockPanelTitle": "Блок кода",
   "@codeBlockPanelTitle": {
@@ -11625,10 +11481,6 @@
   "@codeBlockStyleTitle": {
     "description": "Settings entry and page title: code block style."
   },
-  "codeBlockStyleSubtitle": "Тема, номера строк, шрифт и заголовок",
-  "@codeBlockStyleSubtitle": {
-    "description": "Subtitle of the code block style settings entry."
-  },
   "codeBlockStyleTabTheme": "Тема",
   "@codeBlockStyleTabTheme": {
     "description": "Code block style page tab: theme."
@@ -11665,33 +11517,17 @@
   "@codeBlockLineNumbersTitle": {
     "description": "Code block style switch: line numbers."
   },
-  "codeBlockLineNumbersSubtitle": "Нумеровать каждую строку кода",
-  "@codeBlockLineNumbersSubtitle": {
-    "description": "Description of the line numbers switch."
-  },
   "codeBlockHeaderTitle": "Панель заголовка",
   "@codeBlockHeaderTitle": {
     "description": "Code block style switch: header bar."
-  },
-  "codeBlockHeaderSubtitle": "Показывать сверху язык и кнопку копирования",
-  "@codeBlockHeaderSubtitle": {
-    "description": "Description of the header bar switch."
   },
   "codeBlockAutoDetectTitle": "Определять язык",
   "@codeBlockAutoDetectTitle": {
     "description": "Code block style switch: detect language."
   },
-  "codeBlockAutoDetectSubtitle": "Определять язык блоков кода, где он не указан, и подсвечивать синтаксис",
-  "@codeBlockAutoDetectSubtitle": {
-    "description": "Description of the detect language switch."
-  },
   "codeBlockBorderTitle": "Рамка",
   "@codeBlockBorderTitle": {
     "description": "Code block style switch: border."
-  },
-  "codeBlockBorderSubtitle": "Обводить блоки кода тонкой рамкой",
-  "@codeBlockBorderSubtitle": {
-    "description": "Description of the border switch."
   },
   "codeBlockRadiusTitle": "Скругление углов",
   "@codeBlockRadiusTitle": {
@@ -11709,7 +11545,7 @@
   "@codeBlockFontBody": {
     "description": "Code font option: use the body font."
   },
-  "codeBlockFontMissing": "Файла выбранного шрифта больше нет на этом устройстве, поэтому код пока отображается системным моноширинным шрифтом. Импортируйте шрифт заново в разделе «Шрифт и оформление текста» или выберите другой.",
+  "codeBlockFontMissing": "Файл шрифта не найден; пока используется системный моноширинный шрифт.",
   "@codeBlockFontMissing": {
     "description": "Code block style: note under the font group when the selected imported font file is no longer on this device."
   },
@@ -12192,11 +12028,11 @@
       }
     }
   },
-  "appSurfaceAreaOffNote": "В этой области фон не показывается, остаётся цвет темы.",
+  "appSurfaceAreaOffNote": "Без фона, используется цвет темы.",
   "@appSurfaceAreaOffNote": {
     "description": "背景与材质设置：区域选择不显示时的说明。"
   },
-  "appSurfaceAreaCustomNote": "В этой области используется свой фон, заданный ниже; изображение и параметры могут по отдельности брать значения из общего фона или с другой страницы.",
+  "appSurfaceAreaCustomNote": "Свой фон ниже; изображение и параметры можно связать с другой страницей.",
   "@appSurfaceAreaCustomNote": {
     "description": "背景与材质设置：区域选择单独设置时的说明。"
   },
@@ -12208,7 +12044,7 @@
   "@appSurfaceGlobalBackground": {
     "description": "背景与材质设置：全局背景编辑分组的标题。"
   },
-  "appSurfaceGlobalFooter": "Все области используют общий фон, пока вы не выберете область выше и не настроите её отдельно.",
+  "appSurfaceGlobalFooter": "Области используют общий фон; любую можно настроить отдельно выше.",
   "@appSurfaceGlobalFooter": {
     "description": "背景与材质设置：全局背景分组的附注。"
   },
@@ -12264,7 +12100,7 @@
   "@appSurfaceFocus": {
     "description": "背景与材质设置：背景图焦点取景器的标题。"
   },
-  "appSurfaceFocusHint": "Нажмите на изображение или проведите по нему, чтобы выбрать часть, которая останется видна при обрезке.",
+  "appSurfaceFocusHint": "Нажмите или потяните, чтобы выбрать центр кадра",
   "@appSurfaceFocusHint": {
     "description": "背景与材质设置：焦点取景器的说明。"
   },
@@ -12296,7 +12132,7 @@
   "@appSurfaceFollowSource": {
     "description": "背景与材质设置：区域单独设置的图片背景里，图片与参数跟随哪个页面的设置行标题与面板标题。"
   },
-  "appSurfaceFollowSourceHint": "Если ниже «Изображение» или «Параметры» берутся из источника, используется то, что сейчас показывает выбранная страница, и при её изменении меняется и здесь.",
+  "appSurfaceFollowSourceHint": "При связывании синхронизирует текущие настройки выбранной страницы.",
   "@appSurfaceFollowSourceHint": {
     "description": "背景与材质设置：跟随来源面板顶部的说明。"
   },
@@ -12339,7 +12175,7 @@
       }
     }
   },
-  "appSurfaceFollowParamsHint": "Фокус, размытие и вуали — все вместе",
+  "appSurfaceFollowParamsHint": "Синхронизация фокуса, размытия и вуали",
   "@appSurfaceFollowParamsHint": {
     "description": "背景与材质设置：参数跟随开关的说明。"
   },
@@ -12372,10 +12208,6 @@
   "appSurfaceGlassGlass": "Стекло",
   "@appSurfaceGlassGlass": {
     "description": "背景与材质设置：组件材质，毛玻璃。"
-  },
-  "appSurfaceGlassStyleFooter": "«Стекло» позволяет фону и содержимому просвечивать сквозь компоненты; «Классика» оставляет их непрозрачными.",
-  "@appSurfaceGlassStyleFooter": {
-    "description": "背景与材质设置：组件风格分组的附注。"
   },
   "appSurfaceGlassPerComponent": "По компонентам",
   "@appSurfaceGlassPerComponent": {
@@ -12446,10 +12278,6 @@
   "@appSurfaceGlassBorder": {
     "description": "背景与材质设置：玻璃边缘细描边开关。"
   },
-  "appSurfaceGlassBorderSubtitle": "Обводит края компонентов на фоне близкого к ним цвета",
-  "@appSurfaceGlassBorderSubtitle": {
-    "description": "背景与材质设置：玻璃描边开关的说明。"
-  },
   "appSurfaceGlassHighContrast": "В режиме высокой контрастности стекло автоматически становится непрозрачным.",
   "@appSurfaceGlassHighContrast": {
     "description": "背景与材质设置：玻璃质感分组的附注。"
@@ -12477,10 +12305,6 @@
   "diaryToolbarSizeTitle": "Размер панели инструментов",
   "@diaryToolbarSizeTitle": {
     "description": "Editor settings: title of the option that sets the size of the editor's floating toolbar."
-  },
-  "diaryToolbarSizeSubtitle": "Кнопки и значки масштабируются вместе. Инструменты, которые не помещаются в один ряд, уходят в «Другие инструменты».",
-  "@diaryToolbarSizeSubtitle": {
-    "description": "Editor settings: description of the toolbar size option."
   },
   "diaryToolbarSizeSmall": "Маленький",
   "@diaryToolbarSizeSmall": {
@@ -13845,7 +13669,7 @@
   "@exploreLookCompactNumbers": {
     "description": "Customize Explore appearance tab: Abbreviate large numbers."
   },
-  "exploreLookCompactNumbersSubtitle": "Показывать 12 345 как «12 тыс.»",
+  "exploreLookCompactNumbersSubtitle": "Напр., 12 тыс.",
   "@exploreLookCompactNumbersSubtitle": {
     "description": "Customize Explore appearance tab: Show 12,345 as 12K."
   },
@@ -13853,15 +13677,11 @@
   "@exploreLookAnimations": {
     "description": "Customize Explore appearance tab: Chart animations."
   },
-  "exploreLookAnimationsSubtitle": "При появлении графики вырастают, а числа нарастают",
-  "@exploreLookAnimationsSubtitle": {
-    "description": "Customize Explore appearance tab: Charts grow and numbers count up when shown."
-  },
   "exploreLookWide": "Широкие экраны",
   "@exploreLookWide": {
     "description": "Customize Explore appearance tab: Wide screens."
   },
-  "exploreLookWideFooter": "На узких экранах, например на телефонах, всегда один столбец.",
+  "exploreLookWideFooter": "На узких экранах всегда один столбец.",
   "@exploreLookWideFooter": {
     "description": "Customize Explore appearance tab: Narrow screens such as phones always use one column.."
   },
@@ -13885,15 +13705,11 @@
   "@exploreRangeBar": {
     "description": "Customize Explore range tab switch: Show the range bar."
   },
-  "exploreRangeBarSubtitle": "Переключение между неделей, месяцем, годом и всем временем вверху «Обзора»",
-  "@exploreRangeBarSubtitle": {
-    "description": "Customize Explore range tab switch subtitle: Switch between this week, month, year and all time at the top of Explore."
-  },
   "exploreRangeCurrent": "Период",
   "@exploreRangeCurrent": {
     "description": "Customize Explore range tab: current range: Range."
   },
-  "exploreRangeFooter": "Период влияет на сводку, теги, привычки письма, распределение настроений, места и погоду; у остальных карточек свои временные рамки.",
+  "exploreRangeFooter": "Влияет на сводку, теги, привычки, настроение, места и погоду.",
   "@exploreRangeFooter": {
     "description": "Customize Explore range tab footer: The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans.."
   },
@@ -13921,7 +13737,7 @@
   "@settingsFeaturesComments": {
     "description": "Feature management: title of the comments switch."
   },
-  "settingsFeaturesCommentsSubtitle": "Оставляйте заметки в конце записи, когда перечитываете её; сама запись не меняется",
+  "settingsFeaturesCommentsSubtitle": "Заметки в конце записи без правок текста",
   "@settingsFeaturesCommentsSubtitle": {
     "description": "Feature management: subtitle of the comments switch."
   },
@@ -14370,7 +14186,7 @@
   "@lanSyncTitle": {
     "description": "Title of the LAN sync page and its settings entry."
   },
-  "lanSyncEntrySubtitleUnpaired": "Синхронизация записей между устройствами в одной сети Wi-Fi",
+  "lanSyncEntrySubtitleUnpaired": "Синхронизация в одной сети Wi-Fi",
   "@lanSyncEntrySubtitleUnpaired": {
     "description": "Settings entry subtitle when no device is paired yet."
   },
@@ -14525,7 +14341,7 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "Синхронизироваться с сопряжёнными устройствами автоматически, пока Jotsy открыт",
+  "lanSyncAutoSyncSubtitle": "Автосинхронизация при открытом Jotsy",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
   },
@@ -14533,7 +14349,7 @@
   "@lanSyncSyncSettings": {
     "description": "Switch: also sync app settings."
   },
-  "lanSyncSyncSettingsSubtitle": "Если включить на обоих устройствах, синхронизируются и настройки оформления, редактора и другие. Порядок тегов, эмодзи и цвета настроения, а также включение функций вроде комментариев или блокнотов синхронизируются всегда",
+  "lanSyncSyncSettingsSubtitle": "Синхронизация настроек при включении на обоих устройствах (теги и настроение — всегда)",
   "@lanSyncSyncSettingsSubtitle": {
     "description": "Subtitle of the sync settings switch."
   },
@@ -15501,11 +15317,7 @@
   "@lanSyncOfflineUseLastAddress": {
     "description": "Caption under the sync button on the device page when the peer is offline but its last address is known."
   },
-  "lanSyncPeerAutoSyncSubtitle": "Синхронизироваться с этим устройством автоматически, пока приложение открыто",
-  "@lanSyncPeerAutoSyncSubtitle": {
-    "description": "Subtitle of the per-device auto sync switch."
-  },
-  "lanSyncPeerAutoSyncGlobalOff": "Автосинхронизация выключена в «Параметрах синхронизации», поэтому пока это не действует",
+  "lanSyncPeerAutoSyncGlobalOff": "Не действует, пока выключена общая автосинхронизация",
   "@lanSyncPeerAutoSyncGlobalOff": {
     "description": "Subtitle of the per-device auto sync switch while global auto sync is off."
   },
@@ -15617,7 +15429,7 @@
   "@settingsFeaturesAi": {
     "description": "Feature toggle title for the AI assistant."
   },
-  "settingsFeaturesAiSubtitle": "Письмо, отклики, итоги и чат через ваш собственный API ИИ",
+  "settingsFeaturesAiSubtitle": "Письмо, итоги и чат через ваш API ИИ",
   "@settingsFeaturesAiSubtitle": {
     "description": "Feature toggle subtitle for the AI assistant."
   },
@@ -15929,11 +15741,7 @@
   "@aiSettingsTitle": {
     "description": "Title of the AI settings page and its settings entry."
   },
-  "aiSettingsEntrySubtitle": "Провайдеры, модели, персоны и конфиденциальность",
-  "@aiSettingsEntrySubtitle": {
-    "description": "Subtitle of the AI entry on the settings home."
-  },
-  "aiSettingsFooter": "Ничего не проходит через разработчика: запросы идут напрямую с этого устройства к настроенному вами провайдеру. API-ключи хранятся только на этом устройстве и не попадают в резервные копии и синхронизацию.",
+  "aiSettingsFooter": "Запросы идут напрямую к вашему провайдеру. API-ключи хранятся только на устройстве и не копируются.",
   "@aiSettingsFooter": {
     "description": "Footer explaining AI privacy on the AI settings page."
   },
@@ -15995,15 +15803,11 @@
   "@aiRoutingTitle": {
     "description": "Title of the per-task model assignment page."
   },
-  "aiRoutingSubtitle": "Разные модели для разных функций",
-  "@aiRoutingSubtitle": {
-    "description": "Subtitle of the model assignment entry."
-  },
   "aiGroupFeatures": "Функции",
   "@aiGroupFeatures": {
     "description": "AI settings group title."
   },
-  "aiGroupFeaturesFooter": "Выключение функции лишь скрывает её. Уже созданные ИИ материалы сохраняются.",
+  "aiGroupFeaturesFooter": "Отключение лишь скрывает пункты; записи сохраняются.",
   "@aiGroupFeaturesFooter": {
     "description": "Footer of the AI features group."
   },
@@ -16011,7 +15815,7 @@
   "@aiModuleWriting": {
     "description": "AI module name."
   },
-  "aiModuleWritingSubtitle": "Продолжение, улучшение текста, смена тона, перевод и ваши команды в редакторе",
+  "aiModuleWritingSubtitle": "Продолжение, правка, перевод и свои команды",
   "@aiModuleWritingSubtitle": {
     "description": "AI module description."
   },
@@ -16019,7 +15823,7 @@
   "@aiModuleSuggest": {
     "description": "AI module name."
   },
-  "aiModuleSuggestSubtitle": "Генерация заголовков, подсказки тегов и настроения",
+  "aiModuleSuggestSubtitle": "Подсказки заголовка, тегов и настроения",
   "@aiModuleSuggestSubtitle": {
     "description": "AI module description."
   },
@@ -16027,7 +15831,7 @@
   "@aiModuleReply": {
     "description": "AI module name."
   },
-  "aiModuleReplySubtitle": "ИИ прочитает запись и ответит вам на странице просмотра",
+  "aiModuleReplySubtitle": "Отклик ИИ после прочтения записи",
   "@aiModuleReplySubtitle": {
     "description": "AI module description."
   },
@@ -16035,7 +15839,7 @@
   "@aiModulePrompts": {
     "description": "AI module name."
   },
-  "aiModulePromptsSubtitle": "Несколько вопросов, когда не знаете, о чём написать",
+  "aiModulePromptsSubtitle": "Вопросы и идеи для новых записей",
   "@aiModulePromptsSubtitle": {
     "description": "AI module description."
   },
@@ -16051,7 +15855,7 @@
   "@aiModuleChat": {
     "description": "AI module name."
   },
-  "aiModuleChatSubtitle": "Спрашивайте о дневнике или поручите ИИ искать, писать записи, наводить порядок и менять настройки",
+  "aiModuleChatSubtitle": "Вопросы, аналитика и порядок в дневнике",
   "@aiModuleChatSubtitle": {
     "description": "AI module description."
   },
@@ -16059,7 +15863,7 @@
   "@aiModuleVision": {
     "description": "AI module name."
   },
-  "aiModuleVisionSubtitle": "Фото из записей и из чата отправляются вместе с текстом; если модель не принимает изображения — только текст",
+  "aiModuleVisionSubtitle": "Отправлять изображения моделям с поддержкой зрения",
   "@aiModuleVisionSubtitle": {
     "description": "AI module description."
   },
@@ -16071,17 +15875,13 @@
   "@aiOptionAutoSuggest": {
     "description": "AI option under smart fill."
   },
-  "aiOptionAutoSuggestSubtitle": "Запись отправляется один раз, чтобы предложить заголовок, теги и настроение; ничего не заполняется, пока вы не нажмёте",
+  "aiOptionAutoSuggestSubtitle": "Отправляет текст за подсказками; вставка по нажатию",
   "@aiOptionAutoSuggestSubtitle": {
     "description": "Explanation of the auto-suggest option."
   },
   "aiOptionAutoReply": "Отклик после публикации",
   "@aiOptionAutoReply": {
     "description": "AI option under reflections."
-  },
-  "aiOptionAutoReplySubtitle": "Каждая новая запись отправляется один раз для отклика",
-  "@aiOptionAutoReplySubtitle": {
-    "description": "Explanation of the auto-reply option."
   },
   "aiOptionPromptsStrip": "Идеи в новых записях",
   "@aiOptionPromptsStrip": {
@@ -16095,7 +15895,7 @@
   "@aiOptionPromptsRecent": {
     "description": "AI option under writing prompts."
   },
-  "aiOptionPromptsRecentSubtitle": "Отправляются фрагменты последних записей, чтобы вопросы были более личными",
+  "aiOptionPromptsRecentSubtitle": "Опираться на недавние записи",
   "@aiOptionPromptsRecentSubtitle": {
     "description": "Explanation of using recent entries for prompts."
   },
@@ -16150,10 +15950,6 @@
   "aiOptionRetrieval": "Поиск записей",
   "@aiOptionRetrieval": {
     "description": "Choice of chat retrieval mode."
-  },
-  "aiOptionRetrievalSubtitle": "Умный поиск сначала разбирается в вопросе, поиск по ключевым словам ищет только совпадения слов, а недавние — читает лишь последние дни",
-  "@aiOptionRetrievalSubtitle": {
-    "description": "Explanation of retrieval modes."
   },
   "aiRetrievalSmart": "Умный",
   "@aiRetrievalSmart": {
@@ -16242,17 +16038,9 @@
   "@aiPersonasTitle": {
     "description": "Title of the personas page."
   },
-  "aiPersonasSubtitle": "Чьим голосом звучат отклики, чат и итоги",
-  "@aiPersonasSubtitle": {
-    "description": "Subtitle of the personas entry."
-  },
   "aiActionsTitle": "Команды для текста",
   "@aiActionsTitle": {
     "description": "Title of the writing commands page."
-  },
-  "aiActionsSubtitle": "Порядок, скрытие, правка промптов и свои команды",
-  "@aiActionsSubtitle": {
-    "description": "Subtitle of the writing commands entry."
   },
   "aiProfileTitle": "Обо мне и стиль",
   "@aiProfileTitle": {
@@ -16302,10 +16090,6 @@
   "@aiCreativity": {
     "description": "Choice of AI creativity."
   },
-  "aiCreativitySubtitle": "Действует только у провайдеров, принимающих параметр temperature",
-  "@aiCreativitySubtitle": {
-    "description": "Explanation of the creativity option."
-  },
   "aiCreativityPrecise": "Точно",
   "@aiCreativityPrecise": {
     "description": "Creativity option."
@@ -16326,19 +16110,11 @@
   "@aiPrivacyTitle": {
     "description": "Title of the AI privacy page."
   },
-  "aiPrivacySubtitle": "Что отправляется и какие записи исключены",
-  "@aiPrivacySubtitle": {
-    "description": "Subtitle of the AI privacy entry."
-  },
   "aiUsageTitle": "Расход",
   "@aiUsageTitle": {
     "description": "Title of the AI usage page."
   },
-  "aiUsageSubtitle": "Запросы и токены, отправленные с этого устройства",
-  "@aiUsageSubtitle": {
-    "description": "Subtitle of the AI usage entry."
-  },
-  "aiProvidersFooter": "Если модель по умолчанию не выбрана, используется первый доступный провайдер. Изменить это можно в разделе «Назначение моделей».",
+  "aiProvidersFooter": "Если модель по умолчанию не задана, используется первый доступный провайдер.",
   "@aiProvidersFooter": {
     "description": "Footer of the AI providers list."
   },
@@ -16511,15 +16287,11 @@
   "@aiModelReasoningToggle": {
     "description": "Model reasoning toggle."
   },
-  "aiModelReasoningSubtitle": "Просить модель показывать ход мыслей; если модель это не поддерживает, запрос повторяется без этого",
-  "@aiModelReasoningSubtitle": {
-    "description": "Explanation of the reasoning toggle."
-  },
   "aiModelToolsToggle": "Поддерживает вызов инструментов",
   "@aiModelToolsToggle": {
     "description": "Toggle for whether the model supports tool calling (lets the assistant operate the app)."
   },
-  "aiModelToolsSubtitle": "Ассистент сможет сам выполнять действия в приложении; если модель это не поддерживает, остаются обычные ответы на вопросы",
+  "aiModelToolsSubtitle": "Разрешить вызов инструментов в приложении",
   "@aiModelToolsSubtitle": {
     "description": "Explanation of the tool calling toggle."
   },
@@ -17271,7 +17043,7 @@
   "@aiOptionAgentChanges": {
     "description": "AI settings: toggle that lets the assistant change data."
   },
-  "aiOptionAgentChangesSubtitle": "Создавать и править записи, упорядочивать теги и блокноты, добавлять задачи, менять настройки; любое изменение можно отменить, удаление — только после подтверждения",
+  "aiOptionAgentChangesSubtitle": "Создание и правка записей, тегов и задач (отменяемо; удаление с подтверждением)",
   "@aiOptionAgentChangesSubtitle": {
     "description": "Explanation of the allow-changes toggle."
   },
@@ -17279,7 +17051,7 @@
   "@aiOptionAgentConfirm": {
     "description": "AI settings: confirm before every change."
   },
-  "aiOptionAgentConfirmSubtitle": "Если выключено, изменения выполняются сразу и их можно отменить; удаление всегда требует подтверждения",
+  "aiOptionAgentConfirmSubtitle": "Если выкл. — сразу (удаление всегда с подтверждением)",
   "@aiOptionAgentConfirmSubtitle": {
     "description": "Explanation of the confirm-changes toggle."
   },
@@ -17334,7 +17106,7 @@
   "@aiOptionAgent": {
     "description": "AI settings: toggle for tool use in chat."
   },
-  "aiOptionAgentSubtitle": "Искать и считать записи, смотреть календарь и задачи, открывать страницы; если выключено или не поддерживается — только ответы по найденным записям",
+  "aiOptionAgentSubtitle": "Поиск, подсчёт и действия в приложении; иначе только ответы",
   "@aiOptionAgentSubtitle": {
     "description": "Explanation of the tool-use toggle."
   },
@@ -17342,7 +17114,7 @@
   "@aiOptionAgentSteps": {
     "description": "AI settings: how many rounds of tool calls one reply may use."
   },
-  "aiOptionAgentStepsSubtitle": "За шаг можно вызвать несколько инструментов; при лимите последний шаг — только ответ, без лимита можно остановить в любой момент",
+  "aiOptionAgentStepsSubtitle": "Лимит шагов с инструментами на ответ",
   "@aiOptionAgentStepsSubtitle": {
     "description": "Explanation of the max steps option."
   },
@@ -17483,7 +17255,7 @@
   "@aiProviderStream": {
     "description": "Provider streaming toggle."
   },
-  "aiProviderStreamSubtitle": "Показывать ответ по мере генерации; отключите, если промежуточный сервис это не поддерживает",
+  "aiProviderStreamSubtitle": "Вывод по мере генерации; выкл., если не поддерживается",
   "@aiProviderStreamSubtitle": {
     "description": "Explanation of the streaming toggle."
   },
@@ -17491,7 +17263,7 @@
   "@aiProviderIncludeUsage": {
     "description": "Provider include-usage toggle."
   },
-  "aiProviderIncludeUsageSubtitle": "Запрашивать расход токенов при потоковом выводе; отключите, если запросы завершаются ошибкой",
+  "aiProviderIncludeUsageSubtitle": "Запрашивать токены при потоке; выкл. при ошибках",
   "@aiProviderIncludeUsageSubtitle": {
     "description": "Explanation of the include-usage toggle."
   },
@@ -17499,7 +17271,7 @@
   "@aiProviderSendTemperature": {
     "description": "Provider send-temperature toggle."
   },
-  "aiProviderSendTemperatureSubtitle": "Новые модели Claude его не принимают, поэтому для Anthropic он выключен",
+  "aiProviderSendTemperatureSubtitle": "Некоторые модели не принимают; для Anthropic выкл.",
   "@aiProviderSendTemperatureSubtitle": {
     "description": "Explanation of the send-temperature toggle."
   },
@@ -17754,7 +17526,7 @@
       }
     }
   },
-  "aiActionsFooter": "Перетаскивайте, чтобы изменить порядок. В редакторе команды идут в том же порядке.",
+  "aiActionsFooter": "Перетаскивайте, чтобы изменить порядок в редакторе.",
   "@aiActionsFooter": {
     "description": "Footer of the writing commands list."
   },
@@ -17863,7 +17635,7 @@
   "@aiProfileStyleHint": {
     "description": "Hint of the writing style field."
   },
-  "aiProfileFooter": "Это отправляется с каждым запросом. Оставьте поля пустыми, чтобы ничего не отправлять.",
+  "aiProfileFooter": "Отправляется с каждым запросом; оставьте пустым, чтобы не слать.",
   "@aiProfileFooter": {
     "description": "Footer of the profile page."
   },
@@ -17871,7 +17643,7 @@
   "@aiPrivacySendGroup": {
     "description": "Group of metadata toggles."
   },
-  "aiPrivacySendFooter": "Заголовки и текст отправляются всегда. Личные блокноты, корзина и ещё не открытые капсулы времени не отправляются никогда.",
+  "aiPrivacySendFooter": "Личные блокноты, корзина и закрытые капсулы никогда не отправляются.",
   "@aiPrivacySendFooter": {
     "description": "Footer of the metadata toggles."
   },
@@ -17940,7 +17712,7 @@
   "@aiPrivacyBudget": {
     "description": "Choice of the context word budget."
   },
-  "aiPrivacyBudgetSubtitle": "Записи отправляются целиком; текст обрезается, только если один запрос превысит этот объём.",
+  "aiPrivacyBudgetSubtitle": "Лимит слов на один запрос",
   "@aiPrivacyBudgetSubtitle": {
     "description": "Explains “Send at most”: no per-entry limit, only the total of one request is capped."
   },
@@ -17958,10 +17730,6 @@
   "@aiPrivacyConfirmGroup": {
     "description": "Group of confirmation options."
   },
-  "aiPrivacyConfirmSubtitle": "Впервые — один раз для каждого провайдера. Если несколько — чат и итоги всегда показывают, сколько будет отправлено. Всегда — подтверждать каждый запрос.",
-  "@aiPrivacyConfirmSubtitle": {
-    "description": "Explanation of confirmation modes."
-  },
   "aiConfirmFirstTime": "Впервые",
   "@aiConfirmFirstTime": {
     "description": "Confirmation mode."
@@ -17978,7 +17746,7 @@
   "@aiPrivacyAllowPrivate": {
     "description": "Option allowing single-entry AI on private entries."
   },
-  "aiPrivacyAllowPrivateSubtitle": "Помощник по тексту и отклики ИИ станут доступны в личных блокнотах. Чат и итоги по-прежнему их не читают.",
+  "aiPrivacyAllowPrivateSubtitle": "Только для правки и откликов; чат и итоги их не читают",
   "@aiPrivacyAllowPrivateSubtitle": {
     "description": "Explanation of the private entries option."
   },
@@ -18072,7 +17840,7 @@
   "@aiPrivacyRecordsGroup": {
     "description": "Group title for stored AI records."
   },
-  "aiPrivacyRecordsFooter": "Чаты, отклики ИИ и итоги хранятся на этом устройстве и в полных резервных копиях. Они никогда не синхронизируются по локальной сети.",
+  "aiPrivacyRecordsFooter": "Хранятся локально, входят в полные копии, не синхронизируются по LAN.",
   "@aiPrivacyRecordsFooter": {
     "description": "Footer explaining where AI records are kept."
   },
@@ -19088,10 +18856,6 @@
   "@aiSettingsOpenHub": {
     "description": "Tile on the AI settings page opening the hub."
   },
-  "aiSettingsOpenHubSubtitle": "Вопросы к дневнику и итоги периода",
-  "@aiSettingsOpenHubSubtitle": {
-    "description": "Subtitle of the open hub tile."
-  },
   "aiProtocolOpenAiResponses": "OpenAI Responses",
   "@aiProtocolOpenAiResponses": {
     "description": "Name of the OpenAI Responses API protocol."
@@ -19202,7 +18966,7 @@
   "@cloudIncrementalSectionTitle": {
     "description": "Title of the incremental backup group on a backup location."
   },
-  "cloudIncrementalSectionHint": "«Создать копию» загружает только новые фото и изменённые данные — то, что уже есть в облачном хранилище, повторно не загружается. При восстановлении на этом устройстве тоже скачивается только недостающее, что экономит трафик хранилища.",
+  "cloudIncrementalSectionHint": "Загружаются только изменения и новые медиа, а при восстановлении скачивается лишь недостающее.",
   "@cloudIncrementalSectionHint": {
     "description": "Explanation of the incremental backup group."
   },
@@ -19210,7 +18974,7 @@
   "@cloudIncrementalKeepTitle": {
     "description": "How many incremental backups to keep."
   },
-  "cloudIncrementalKeepSubtitle": "Более старые инкрементные копии удаляются автоматически вместе с фото и медиафайлами, которые использовались только в них",
+  "cloudIncrementalKeepSubtitle": "Старые снимки и неиспользуемые медиа удаляются автоматически",
   "@cloudIncrementalKeepSubtitle": {
     "description": "Explanation of the keep setting."
   },
@@ -19231,11 +18995,11 @@
   "@cloudAutoBackupTitle": {
     "description": "Automatic backup switch."
   },
-  "cloudAutoBackupSubtitle": "Когда подходит срок, копия создаётся в фоне при открытии или закрытии приложения. Если нового больше 50 MB, копию нужно будет создать вручную",
+  "cloudAutoBackupSubtitle": "Тихое резервирование по сроку; более 50 MB — вручную",
   "@cloudAutoBackupSubtitle": {
     "description": "Automatic backup switch subtitle."
   },
-  "cloudAutoBackupNeedsChain": "Перед включением один раз создайте копию вручную",
+  "cloudAutoBackupNeedsChain": "Сначала создайте копию вручную",
   "@cloudAutoBackupNeedsChain": {
     "description": "Automatic backup subtitle before the first incremental backup."
   },
@@ -19472,19 +19236,19 @@
   "@settingsAppLockAndPasscode": {"description": "Settings row (Data & security group) and page title for app lock and the verification method."},
   "appLockMethodTitle": "Способ проверки",
   "@appLockMethodTitle": {"description": "Group title for choosing the verification method."},
-  "appLockMethodFooter": "Этот способ используется для блокировки приложения, заблокированных блокнотов и подтверждения сопряжения по локальной сети.",
+  "appLockMethodFooter": "Используется для блокировки, закрытых блокнотов и LAN-сопряжения.",
   "@appLockMethodFooter": {"description": "Footer under the verification method group."},
   "appLockNeedsPasscode": "На устройстве нет системной проверки. Сначала задайте код приложения ниже.",
   "@appLockNeedsPasscode": {"description": "Subtitle of the disabled app lock switch on devices without system verification and no app passcode."},
   "appLockMethodSystem": "Системная проверка",
   "@appLockMethodSystem": {"description": "Verification method option: system verification."},
-  "appLockMethodSystemDescription": "Отпечаток, лицо или блокировка экрана телефона",
+  "appLockMethodSystemDescription": "Биометрия или блокировка устройства",
   "@appLockMethodSystemDescription": {"description": "Description of the system verification option."},
   "appLockMethodSystemUnavailable": "Недоступно на этом устройстве",
   "@appLockMethodSystemUnavailable": {"description": "Description of the disabled system verification option on devices without it."},
   "appLockMethodPasscode": "Код приложения",
   "@appLockMethodPasscode": {"description": "Verification method option: the app passcode."},
-  "appLockMethodPasscodeDescription": "Отдельный цифровой код или графический ключ, не связанный с блокировкой экрана",
+  "appLockMethodPasscodeDescription": "Отдельный ПИН-код или графический ключ",
   "@appLockMethodPasscodeDescription": {"description": "Description of the app passcode option."},
   "passcodeCurrentForm": "Сейчас: {form}",
   "@passcodeCurrentForm": {
@@ -19495,13 +19259,13 @@
   },
   "passcodeBiometric": "Быстрая разблокировка отпечатком или лицом",
   "@passcodeBiometric": {"description": "Switch title: allow fingerprint or face instead of the app passcode."},
-  "passcodeBiometricSubtitle": "Разблокировка отпечатком или лицом вместо кода. Для отключения блокировки и смены кода по-прежнему нужен код.",
+  "passcodeBiometricSubtitle": "Для важных действий по-прежнему нужен код",
   "@passcodeBiometricSubtitle": {"description": "Switch subtitle for biometric quick unlock."},
   "appLockStatusPasscode": "Вкл. · код приложения",
   "@appLockStatusPasscode": {"description": "Settings row subtitle: app lock on with the app passcode."},
   "appLockStatusSystem": "Вкл. · системная проверка",
   "@appLockStatusSystem": {"description": "Settings row subtitle: app lock on with system verification."},
-  "appLockStatusOffPasscode": "Выкл. · заблокированные блокноты открываются кодом приложения",
+  "appLockStatusOffPasscode": "Выкл. · для блокнотов действует код",
   "@appLockStatusOffPasscode": {"description": "Settings row subtitle: app lock off, but an app passcode is set for locked notebooks."},
   "appLockStatusOff": "Выкл.",
   "@appLockStatusOff": {"description": "Settings row subtitle: app lock off."},
@@ -19515,8 +19279,6 @@
   "@settingsGroupDataSecurity": {"description": "Settings home group title: data management, LAN sync and app lock."},
   "settingsAppearance": "Оформление",
   "@settingsAppearance": {"description": "Settings home row and page title for appearance settings."},
-  "settingsAppearanceSubtitle": "Тема, фон и стили страниц",
-  "@settingsAppearanceSubtitle": {"description": "Settings home row subtitle summarizing the appearance page."},
   "settingsEditor": "Редактор",
   "@settingsEditor": {"description": "Settings home row title that opens the editor settings page."},
   "settingsThemeGroup": "Тема",
@@ -19563,8 +19325,6 @@
   "@appLockAfterLeavingNever": {"description": "Lock delay option: never lock while the app keeps running; only when it is opened again (the default)."},
   "appLockOnScreenOff": "Блокировать при блокировке экрана",
   "@appLockOnScreenOff": {"description": "Nested switch under the app lock switch (Android): lock when the phone locks or the screen turns off."},
-  "appLockOnScreenOffSubtitle": "После блокировки телефона или отключения экрана для возврата потребуется подтверждение",
-  "@appLockOnScreenOffSubtitle": {"description": "Subtitle of the lock-when-the-screen-locks switch."},
   "appLockWhenIdle": "Блокировать при бездействии",
   "@appLockWhenIdle": {"description": "Nested row under the app lock switch (desktop) and title of its sheet: lock when there is no input for a while."},
   "appLockWhenIdleHint": "Блокирует, если окно открыто, но мышь, тачпад и клавиатура какое-то время не используются.",
@@ -19573,13 +19333,13 @@
   "@appLockWhenIdleOff": {"description": "Lock-when-idle option: do not lock on idle."},
   "appLockAutoPrompt": "Сразу запрашивать подтверждение",
   "@appLockAutoPrompt": {"description": "Nested switch under the app lock switch: show biometric or system verification as soon as the lock screen appears."},
-  "appLockAutoPromptSubtitle": "Сразу показывать проверку отпечатка, лица или системную проверку на экране блокировки. Если выключено — нажмите, чтобы подтвердить.",
+  "appLockAutoPromptSubtitle": "Сразу запрашивать проверку на экране блокировки",
   "@appLockAutoPromptSubtitle": {"description": "Subtitle of the ask-right-away switch."},
   "appLockPrivacyTitle": "Конфиденциальность",
   "@appLockPrivacyTitle": {"description": "Title of the privacy group on the app lock settings page (Android)."},
   "appLockSecureScreen": "Запретить скриншоты",
   "@appLockSecureScreen": {"description": "Switch in the privacy group (Android): block screenshots and screen recording."},
-  "appLockSecureScreenSubtitle": "Скриншоты и запись экрана будут пустыми, а в недавних приложениях содержимое скрыто",
+  "appLockSecureScreenSubtitle": "Запрет скриншотов, записи и превью в недавних",
   "@appLockSecureScreenSubtitle": {"description": "Subtitle of the block-screenshots switch."},
   "appLockLoosenReason": "Подтвердите личность, чтобы ослабить блокировку",
   "@appLockLoosenReason": {"description": "Verification reason before relaxing app lock (locking later, turning off screen-lock or idle locking, allowing screenshots)."},
@@ -19901,13 +19661,13 @@
   "@diaryTagFilterMultiSelectTipDesktop": {"description": "One-time hint on desktop after a click replaced the selected home tag filter. {key} is the modifier key name (Ctrl, or ⌘ on macOS).", "placeholders": {"key": {"type": "String", "example": "Ctrl"}}},
   "settingsPublishOnLeave": "Публиковать новую запись при возврате",
   "@settingsPublishOnLeave": {"description": "Editor settings switch: going back from a new diary publishes it directly instead of keeping it in Drafts."},
-  "settingsPublishOnLeaveSubtitle": "При возврате новая запись сохраняется как запись, а не как черновик",
+  "settingsPublishOnLeaveSubtitle": "Сохранять запись при возврате без черновика",
   "@settingsPublishOnLeaveSubtitle": {"description": "Subtitle of the \"Publish new diaries when going back\" switch."},
   "publishOnLeaveFailedKeptDraft": "Не удалось опубликовать запись. Она осталась в черновиках.",
   "@publishOnLeaveFailedKeptDraft": {"description": "Hint when going back from a new diary failed to publish it; the diary was kept in Drafts instead."},
   "settingsManualSave": "Сохранять правки вручную",
   "@settingsManualSave": {"description": "Editor settings switch: edits to existing diaries are saved only when the user taps Save instead of automatically."},
-  "settingsManualSaveSubtitle": "Правки в готовых записях сохраняются только по кнопке «Сохранить»; при возврате с несохранёнными правками появится вопрос",
+  "settingsManualSaveSubtitle": "Сохранять правки готовых записей вручную",
   "@settingsManualSaveSubtitle": {"description": "Subtitle of the \"Save edits manually\" switch."},
   "diaryEditSaved": "Сохранено",
   "@diaryEditSaved": {"description": "Reading-style editor in manual-save mode: tooltip of the save button while it briefly shows a check mark after saving."},
@@ -19967,7 +19727,7 @@
   "@navTodos": {"description": "Home bottom bar / rail: the To-dos tab."},
   "appSurfaceAreaTodos": "Задачи",
   "@appSurfaceAreaTodos": {"description": "Background & material settings: area chip for the To-dos tab."},
-  "settingsFeaturesTodosSubtitle": "Задачи, списки и напоминания отдельно от дневника",
+  "settingsFeaturesTodosSubtitle": "Отдельные задачи, списки и напоминания",
   "@settingsFeaturesTodosSubtitle": {"description": "Feature management: subtitle of the To-dos switch."},
   "todoViewToday": "Сегодня",
   "@todoViewToday": {"description": "To-do view: Today (open to-dos due today or earlier)."},
@@ -20421,12 +20181,8 @@
   "@todoRepeatEndsAfterPick": {"description": "Custom repeat: choose to end after a count."},
   "todoSettingsTitle": "Задачи",
   "@todoSettingsTitle": {"description": "Settings entry and title of the to-do settings page."},
-  "todoSettingsSubtitle": "Списки, отображение и напоминания",
-  "@todoSettingsSubtitle": {"description": "Subtitle of the To-dos entry on the settings home."},
   "todoSettingsDisplayGroup": "Отображение",
   "@todoSettingsDisplayGroup": {"description": "To-do settings: display group."},
-  "todoSettingsShowCompletedSubtitle": "Показывать выполненные задачи внизу списков и входящих",
-  "@todoSettingsShowCompletedSubtitle": {"description": "To-do settings: subtitle of the show-completed switch."},
   "todoSettingsDefaultList": "Новые задачи попадают в",
   "@todoSettingsDefaultList": {"description": "To-do settings: the list new to-dos go to when created from a smart view."},
   "todoSettingsDefaultView": "Открывать",
@@ -20461,11 +20217,9 @@
   "@todoSettingsSnoozeMinutes": {"description": "Snooze duration.", "placeholders": {"count": {"type": "int"}}},
   "todoSettingsHideContent": "Скрывать текст на экране блокировки",
   "@todoSettingsHideContent": {"description": "To-do settings: reminders on the lock screen don't show the to-do text."},
-  "todoSettingsHideContentSubtitle": "На экране блокировки видно только, что есть напоминание; текст — после разблокировки",
-  "@todoSettingsHideContentSubtitle": {"description": "Subtitle of the hide-on-lock-screen switch."},
   "todoSettingsDigest": "Ежедневная сводка",
   "@todoSettingsDigest": {"description": "To-do settings: switch for the daily digest notification."},
-  "todoSettingsDigestSubtitle": "Уведомление каждый день: сколько задач на сегодня и сколько просрочено",
+  "todoSettingsDigestSubtitle": "Ежедневная сводка задач на сегодня и просроченных",
   "@todoSettingsDigestSubtitle": {"description": "Subtitle of the daily digest switch."},
   "todoSettingsDigestTime": "Время сводки",
   "@todoSettingsDigestTime": {"description": "To-do settings: time of day the daily digest is sent."},
@@ -20473,7 +20227,7 @@
   "@todoDigestTitle": {"description": "Title of the daily digest notification: how many open to-dos are due on that day or earlier.", "placeholders": {"count": {"type": "int"}}},
   "todoDigestOverdue": "Просрочено: {count}",
   "@todoDigestOverdue": {"description": "Daily digest notification body line: how many of those are overdue.", "placeholders": {"count": {"type": "int"}}},
-  "todoSettingsDesktopNote": "На компьютере напоминания появляются, только пока Jotsy открыт. Пока приложение закрыто, напоминания не всплывают.",
+  "todoSettingsDesktopNote": "Напоминания работают, только пока Jotsy открыт.",
   "@todoSettingsDesktopNote": {"description": "Footer of the reminders group in to-do settings (desktop)."},
   "todoSettingsReliability": "Напоминания опаздывают или не приходят?",
   "@todoSettingsReliability": {"description": "To-do settings: entry to tips about late or missing reminders."},
@@ -20485,7 +20239,7 @@
   "@todoSettingsBatteryUnrestricted": {"description": "Shown when battery optimization is turned off for Jotsy."},
   "todoSettingsBatteryRestricted": "Ограничено. Нажмите, чтобы разрешить",
   "@todoSettingsBatteryRestricted": {"description": "Shown when Android battery optimization may restrict background alarms."},
-  "todoSettingsBatterySubtitle": "Отключите оптимизацию батареи, чтобы напоминания приходили вовремя, даже когда Jotsy закрыт",
+  "todoSettingsBatterySubtitle": "Отключите, чтобы система не задерживала напоминания",
   "@todoSettingsBatterySubtitle": {"description": "Subtitle explaining why turning off battery optimization helps reminders."},
   "todoSettingsExactPermission": "Будильники и напоминания",
   "@todoSettingsExactPermission": {"description": "Reliability checklist row for exact alarm permission on Android."},
@@ -20593,7 +20347,7 @@
   "@todoBatchPrioritySet": {"description": "Undoable notice after setting the priority of several to-dos; {priority} is like 'High'.", "placeholders": {"count": {"type": "int"}, "priority": {"type": "String"}}},
   "todoSettingsSmartParse": "Умное распознавание",
   "@todoSettingsSmartParse": {"description": "To-do settings switch: recognize dates, lists and priority while typing."},
-  "todoSettingsSmartParseSubtitle": "Распознавать «завтра в 15:00 #Работа !!!» как дату, список и приоритет",
+  "todoSettingsSmartParseSubtitle": "Распознаёт дату, список и приоритет в «завтра 15:00 #Работа !!!»",
   "@todoSettingsSmartParseSubtitle": {"description": "Subtitle of the smart recognition switch."},
   "aiToolOpenPageAny": "Открыть страницу",
   "@aiToolOpenPageAny": {
@@ -21151,10 +20905,6 @@
   "@homeWidgetsTitle": {
     "description": "Settings: the home screen widgets page title and its row."
   },
-  "homeWidgetsSubtitle": "Дневник, даты и ярлыки на главном экране",
-  "@homeWidgetsSubtitle": {
-    "description": "Settings: subtitle of the home screen widgets row."
-  },
   "homeWidgetsInstalledGroup": "На главном экране",
   "@homeWidgetsInstalledGroup": {
     "description": "Widgets page: group of the widgets currently on the home screen."
@@ -21248,7 +20998,7 @@
   "@homeWidgetPaletteWallpaper": {
     "description": "Widget colors follow the wallpaper (Android dynamic color)."
   },
-  "homeWidgetPaletteWallpaperHint": "На Android 12 и новее цвета берутся из обоев.",
+  "homeWidgetPaletteWallpaperHint": "По обоям на Android 12+",
   "@homeWidgetPaletteWallpaperHint": {
     "description": "Widget style: hint for the wallpaper colors option."
   },
@@ -21392,7 +21142,7 @@
   "@homeWidgetQuickShowGreeting": {
     "description": "Quick capture: show the date and a greeting."
   },
-  "homeWidgetQuickShowGreetingHint": "В размере 2×2 и больше",
+  "homeWidgetQuickShowGreetingHint": "Только 2×2 и больше",
   "@homeWidgetQuickShowGreetingHint": {
     "description": "Quick capture: hint for the greeting option."
   },
@@ -21528,7 +21278,7 @@
   "@homeWidgetTodayMood": {
     "description": "Today widget option: show the mood faces."
   },
-  "homeWidgetTodayMoodHint": "В размере 4×2 и выше. Нажмите на лицо, чтобы отметить настроение, ещё раз — чтобы снять.",
+  "homeWidgetTodayMoodHint": "На крупных размерах; нажатие ставит или снимает",
   "@homeWidgetTodayMoodHint": {
     "description": "Today widget option: hint for the mood faces."
   },
@@ -21564,7 +21314,7 @@
   "@homeWidgetMoodCalendarMoods": {
     "description": "Mood calendar option: color the days by mood."
   },
-  "homeWidgetMoodCalendarMoodsHint": "Сначала настроение дня, иначе среднее по записям за день.",
+  "homeWidgetMoodCalendarMoodsHint": "Сначала настроение дня, иначе среднее записей",
   "@homeWidgetMoodCalendarMoodsHint": {
     "description": "Mood calendar option: how a day's color is chosen."
   },
@@ -21603,10 +21353,6 @@
   "homeWidgetTodoShowCompleted": "Выполненные сегодня",
   "@homeWidgetTodoShowCompleted": {
     "description": "To-do widget option: keep today's completed to-dos at the end."
-  },
-  "homeWidgetTodoShowCompletedHint": "Зачёркнуты и стоят в конце. Нажмите, чтобы вернуть.",
-  "@homeWidgetTodoShowCompletedHint": {
-    "description": "To-do widget option: hint for the done-today option."
   },
   "homeWidgetTodoShowDue": "Срок и время",
   "@homeWidgetTodoShowDue": {
@@ -21680,7 +21426,7 @@
   "@homeWidgetShowPhoto": {
     "description": "On-this-day widget option: show the entry photo when it has one."
   },
-  "homeWidgetShowPhotoHint": "Сначала обложка, затем первое фото в записи.",
+  "homeWidgetShowPhotoHint": "Сначала обложка, затем первое фото",
   "@homeWidgetShowPhotoHint": {
     "description": "On-this-day widget option: hint for photos first."
   },
@@ -21691,10 +21437,6 @@
   "homeWidgetRecentShowPhotos": "Миниатюры",
   "@homeWidgetRecentShowPhotos": {
     "description": "Recent entries widget option: show photo thumbnails."
-  },
-  "homeWidgetRecentShowPhotosHint": "У записей с фото в начале строки — фото, у остальных — дата.",
-  "@homeWidgetRecentShowPhotosHint": {
-    "description": "Recent entries widget option: hint for thumbnails."
   },
   "homeWidgetRecentSource": "Показывать",
   "@homeWidgetRecentSource": {
@@ -21770,7 +21512,7 @@
   "@homeWidgetStatsShowHeatmap": {
     "description": "Writing stats widget option: show the heatmap."
   },
-  "homeWidgetStatsShowHeatmapHint": "В размерах 4×2 и 4×4 — сколько вы писали каждый день последних недель.",
+  "homeWidgetStatsShowHeatmapHint": "Только 4×2 и 4×4",
   "@homeWidgetStatsShowHeatmapHint": {
     "description": "Writing stats widget option: hint for the heatmap."
   },
@@ -21778,7 +21520,7 @@
   "@homeWidgetPhotoSource": {
     "description": "Photo memories widget option: where photos come from."
   },
-  "homeWidgetPhotoSourceOnThisDayHint": "Записи около этого дня в прошлые годы. Если фото нет, показываются недавние.",
+  "homeWidgetPhotoSourceOnThisDayHint": "Около этого дня в прошлые годы; иначе недавние",
   "@homeWidgetPhotoSourceOnThisDayHint": {
     "description": "Photo memories widget option: hint for the on-this-day source."
   },
@@ -22080,7 +21822,7 @@
   "@homeWidgetStatsMonthlyGoalOff": {
     "description": "Writing stats studio option: hide the monthly goal bar."
   },
-  "homeWidgetStatsMonthlyGoalHint": "Показывается волнистой шкалой в размере 4×4.",
+  "homeWidgetStatsMonthlyGoalHint": "Только 4×4",
   "@homeWidgetStatsMonthlyGoalHint": {
     "description": "Writing stats studio option: hint for monthly goal."
   },
@@ -22766,7 +22508,7 @@
   "@settingsFeaturesMindMaps": {
     "description": "Features page: switch for mind maps."
   },
-  "settingsFeaturesMindMapsSubtitle": "Превращайте запись в карту или вставляйте карту в текст",
+  "settingsFeaturesMindMapsSubtitle": "Записи-карты и вставка карт в текст",
   "@settingsFeaturesMindMapsSubtitle": {
     "description": "Features page: subtitle of the mind maps switch."
   },
@@ -23589,7 +23331,7 @@
   "@storageLocationPortableBadge": {
     "description": "Storage location badge when configured via portable config alongside the executable."
   },
-  "storageLocationDescription": "Здесь хранятся база дневников, фото, видео, аудиозаписи, вложения, фоны, импортированные шрифты и состояние синхронизации. Настройки и код-пароль остаются в системной папке конфигурации.",
+  "storageLocationDescription": "Хранит базу записей и медиа. Настройки и код-пароль остаются в системной папке конфигурации.",
   "@storageLocationDescription": {
     "description": "Storage location card: explains what data lives in the data root directory."
   },
@@ -23792,23 +23534,15 @@
   "@settingsExpandPublishPanel": {
     "description": "Editor settings switch: automatically expand the bottom details panel when opening the publish page for a new diary."
   },
-  "settingsExpandPublishPanelSubtitle": "Автоматически открывать нижнюю панель деталей на странице публикации новой записи",
-  "@settingsExpandPublishPanelSubtitle": {
-    "description": "Subtitle of the \"Expand details on publish page\" switch."
-  },
   "settingsDefaultMediaThumbnail": "Вставлять фото и видео миниатюрами",
   "@settingsDefaultMediaThumbnail": {
     "description": "Editor settings switch: newly inserted images and videos default to square thumbnail display."
-  },
-  "settingsDefaultMediaThumbnailSubtitle": "Новые изображения и видео по умолчанию вставляются в виде компактных миниатюр",
-  "@settingsDefaultMediaThumbnailSubtitle": {
-    "description": "Subtitle of the \"Insert images & videos as thumbnails\" switch."
   },
   "aiTaskTodos": "Разбор и упорядочивание задач",
   "@aiTaskTodos": {"description": "Model routing: name of the to-do task (break a to-do into steps, organize text into to-dos)."},
   "aiModuleTodos": "Помощник для задач",
   "@aiModuleTodos": {"description": "AI settings: switch for the to-do helper module."},
-  "aiModuleTodosSubtitle": "Разбить задачу на шаги и превратить абзац в несколько задач",
+  "aiModuleTodosSubtitle": "Разбивка на шаги и разбор списка задач",
   "@aiModuleTodosSubtitle": {"description": "AI settings: subtitle of the to-do helper module switch."},
   "aiPromptTodoSystem": "Задача — помочь пользователю с задачами: опирайся только на то, что он дал, не придумывай подробностей, пиши кратко и так, чтобы можно было сразу приступить.",
   "@aiPromptTodoSystem": {"description": "AI prompt (sent to the model): task line of the system prompt for the to-do helper."},
@@ -23932,7 +23666,7 @@
   "@todoSettingsLongBreakEvery": {"description": "To-do settings: how many focus rounds before a long break."},
   "settingsFeaturesTodoFocus": "Таймер фокуса",
   "@settingsFeaturesTodoFocus": {"description": "Feature management: switch for the focus timer, nested under To-dos."},
-  "settingsFeaturesTodoFocusSubtitle": "Фокус и перерывы по методу помидора с учётом времени по задачам",
+  "settingsFeaturesTodoFocusSubtitle": "Таймер фокуса по методу помидора",
   "@settingsFeaturesTodoFocusSubtitle": {"description": "Feature management: subtitle of the focus timer switch."},
   "todoFocusRounds": "{count, plural, one{{count} раунд} few{{count} раунда} many{{count} раундов} other{{count} раунда}}",
   "@todoFocusRounds": {"description": "To-do settings: a number of focus rounds (long break interval).", "placeholders": {"count": {"type": "int"}}},
@@ -24350,12 +24084,10 @@
   "@diaryTocPinToSidebar": {"description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."},
   "diaryPreviewStyleHeadingToc": "Оглавление по заголовкам",
   "@diaryPreviewStyleHeadingToc": {"description": "Preview style reading behavior toggle title for the diary heading table of contents."},
-  "diaryPreviewStyleHeadingTocSubtitle": "Показывать оглавление сбоку при наличии нескольких заголовков",
+  "diaryPreviewStyleHeadingTocSubtitle": "Боковое оглавление при нескольких заголовках",
   "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."},
   "diaryPreviewStyleRememberScrollPosition": "Запоминать позицию прокрутки",
   "@diaryPreviewStyleRememberScrollPosition": {"description": "Reading and editing behavior toggle title for remembering the last scroll position in a diary."},
-  "diaryPreviewStyleRememberScrollPositionSubtitle": "Возвращаться к последнему месту при повторном открытии и переключении между чтением и правкой",
-  "@diaryPreviewStyleRememberScrollPositionSubtitle": {"description": "Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary."},
   "aiChatWelcomeStart": "С чего начать",
   "@aiChatWelcomeStart": {"description": "AI chat welcome: section title above the suggested prompt rows."},
   "aiChatQuickSleep": "Разбери мой режим и сон за последнюю неделю",
@@ -24456,25 +24188,21 @@
   "@livePhotoPlaybackFailed": {"description": "Transient message shown when a Live Photo motion clip cannot be played."},
   "aiModuleMemory": "Память",
   "@aiModuleMemory": {"description": "AI module name for Memory"},
-  "aiModuleMemorySubtitle": "Запоминает предпочтения, людей и события между чатами (по умолчанию выкл.)",
+  "aiModuleMemorySubtitle": "Запоминает предпочтения, людей и события",
   "@aiModuleMemorySubtitle": {"description": "Subtitle for the AI Memory module toggle"},
   "aiTaskMemory": "Обработка памяти",
   "@aiTaskMemory": {"description": "AI task routing label for memory consolidation"},
   "aiMemoryTitle": "Память",
   "@aiMemoryTitle": {"description": "Page title for AI Memory management"},
-  "aiMemorySubtitle": "Управление тем, что ИИ помнит о вас",
-  "@aiMemorySubtitle": {"description": "Subtitle for AI Memory settings navigation tile"},
   "aiMemoryToggleTitle": "Использовать память",
   "@aiMemoryToggleTitle": {"description": "Master switch title on AI Memory page"},
-  "aiMemoryToggleSubtitle": "ИИ запоминает ваши предпочтения, людей и события, используя только выбранного вами провайдера.",
+  "aiMemoryToggleSubtitle": "Запоминает предпочтения, людей и события через вашего провайдера",
   "@aiMemoryToggleSubtitle": {"description": "Master switch description on AI Memory page"},
   "aiProfileStyleOnlyTitle": "Стиль письма",
   "@aiProfileStyleOnlyTitle": {"description": "Title for writing style page after About Me migrated into Memory"},
-  "aiProfileStyleOnlySubtitle": "Предпочитаемый тон и стиль для инструментов письма",
-  "@aiProfileStyleOnlySubtitle": {"description": "Subtitle for writing style settings tile"},
   "aiProfileAboutMeMovedTitle": "Раздел «Обо мне» перенесён в Память",
   "@aiProfileAboutMeMovedTitle": {"description": "Banner title noting that About Me has been migrated into AI Memory"},
-  "aiProfileAboutMeMovedSubtitle": "Просматривайте и редактируйте заметки о себе на странице «Память».",
+  "aiProfileAboutMeMovedSubtitle": "Просмотр и правка на странице «Память».",
   "@aiProfileAboutMeMovedSubtitle": {"description": "Banner subtitle directing user to AI Memory page"},
   "aiMemorySearchHint": "Поиск по памяти",
   "@aiMemorySearchHint": {"description": "Search input placeholder on AI Memory page"},
@@ -24610,39 +24338,35 @@
   "@aiMemoryImportDone": {"description": "Snackbar message showing how many pending memories were imported", "placeholders": {"count": {"type": "int"}}},
   "aiMemoryOptUseInChat": "Использовать в чатах",
   "@aiMemoryOptUseInChat": {"description": "Memory option toggle for using memory in chat"},
-  "aiMemoryOptUseInChatSub": "Добавлять краткую сводку в начале чата и искать по запросу",
-  "@aiMemoryOptUseInChatSub": {"description": "Subtitle for using memory in chat"},
   "aiMemoryOptUseInFeatures": "Использовать в ответах, идеях и обзорах",
   "@aiMemoryOptUseInFeatures": {"description": "Memory option toggle for using memory in replies, prompts, recaps, and writing"},
-  "aiMemoryOptUseInFeaturesSub": "Учитывать релевантную память в ответах, подсказках, обзорах и правках",
+  "aiMemoryOptUseInFeaturesSub": "Учитывать в откликах, подсказках, обзорах и правках",
   "@aiMemoryOptUseInFeaturesSub": {"description": "Subtitle for using memory across AI features"},
   "aiMemoryOptAllowAiWrites": "Разрешить ИИ сохранять в чатах",
   "@aiMemoryOptAllowAiWrites": {"description": "Memory option toggle allowing AI to save memories during chat"},
-  "aiMemoryOptAllowAiWritesSub": "Если выключено, ИИ не создаёт записи — управлять ими можно вручную",
-  "@aiMemoryOptAllowAiWritesSub": {"description": "Subtitle for allowing AI writes in chat"},
   "aiMemoryOptAutoConfirm": "Автоподтверждение выводов из дневника",
   "@aiMemoryOptAutoConfirm": {"description": "Memory option toggle for auto-confirming diary inferences"},
-  "aiMemoryOptAutoConfirmSub": "Если выключено, выводы из дневника сначала попадают на проверку (закономерности всегда проверяются)",
+  "aiMemoryOptAutoConfirmSub": "Если выкл., сначала попадает на проверку",
   "@aiMemoryOptAutoConfirmSub": {"description": "Subtitle for auto-confirming diary inferences"},
   "aiMemoryOptLearnDiaries": "Учиться по дневникам",
   "@aiMemoryOptLearnDiaries": {"description": "Memory option toggle to include diaries during consolidation"},
-  "aiMemoryOptLearnDiariesSub": "Если выключено, обработка охватывает только прошлые чаты",
+  "aiMemoryOptLearnDiariesSub": "Если выкл., только по прошлым чатам",
   "@aiMemoryOptLearnDiariesSub": {"description": "Subtitle for learning from diaries during consolidation"},
   "aiMemoryOptAutoConsolidate": "Автоматическая обработка памяти",
   "@aiMemoryOptAutoConsolidate": {"description": "Memory option toggle for background auto-consolidation (D3)"},
-  "aiMemoryOptAutoConsolidateSub": "По умолчанию выкл. При включении тихо обрабатывает новые записи через уже подтверждённого провайдера.",
+  "aiMemoryOptAutoConsolidateSub": "Тихо обрабатывает по мере накопления новых записей",
   "@aiMemoryOptAutoConsolidateSub": {"description": "Subtitle for background auto-consolidation"},
   "aiMemoryOptPatterns": "Выявлять закономерности",
   "@aiMemoryOptPatterns": {"description": "Memory option toggle for statistical patterns"},
-  "aiMemoryOptPatternsSub": "Находить статистические тенденции настроения и привычек (всегда на проверку, без диагнозов)",
+  "aiMemoryOptPatternsSub": "Локальный поиск тенденций настроения и привычек (с проверкой)",
   "@aiMemoryOptPatternsSub": {"description": "Subtitle for statistical patterns toggle"},
   "aiMemoryOptSensitive": "Разрешить чувствительные темы",
   "@aiMemoryOptSensitive": {"description": "Memory option toggle for sensitive topics"},
-  "aiMemoryOptSensitiveSub": "Разрешить запоминание и передачу тем здоровья, психологии и финансов выбранному провайдеру",
+  "aiMemoryOptSensitiveSub": "Здоровье, психология и финансы (передаётся провайдеру)",
   "@aiMemoryOptSensitiveSub": {"description": "Subtitle for sensitive topics toggle"},
   "aiMemoryOptSnapshotBudget": "Размер сводки памяти",
   "@aiMemoryOptSnapshotBudget": {"description": "Memory option slider label for snapshot word budget"},
-  "aiMemoryOptSnapshotBudgetSub": "Максимум слов памяти, передаваемых в начале чата",
+  "aiMemoryOptSnapshotBudgetSub": "Максимум слов памяти в начале чата",
   "@aiMemoryOptSnapshotBudgetSub": {"description": "Subtitle for snapshot word budget slider"},
   "aiMemoryWords": "{count} слов",
   "@aiMemoryWords": {"description": "Formatted word count label for memory budget", "placeholders": {"count": {"type": "int"}}},
@@ -24810,7 +24534,7 @@
   "@settingsAutoLocation": {
     "description": "Toggle title for automatic location and weather lookup while writing diaries"
   },
-  "settingsAutoLocationSubtitle": "Записывать место и погоду при создании записи (можно ввести вручную)",
+  "settingsAutoLocationSubtitle": "Автозапись места и погоды при написании",
   "@settingsAutoLocationSubtitle": {
     "description": "Toggle subtitle for automatic location and weather lookup"
   },
@@ -25575,7 +25299,7 @@
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"
   },
-  "dataMgmtLocalBackupSubtitle": "Резервные копии в локальную папку, SD-карту или каталог синхронизации по расписанию",
+  "dataMgmtLocalBackupSubtitle": "Локальная папка, расписание и шифрование",
   "@dataMgmtLocalBackupSubtitle": {
     "description": "Subtitle for local backup entry on Data Management page"
   },
@@ -25720,17 +25444,13 @@
   "@localBackupPolicyTitle": {
     "description": "Section title for local backup strategy and scheduling options"
   },
-  "localBackupPolicyHint": "Инкрементальный режим дедуплицирует медиа и экономит место; полный ZIP создаёт один автономный архив.",
+  "localBackupPolicyHint": "Инкрементальный режим экономит место; полный ZIP создаёт один удобный файл.",
   "@localBackupPolicyHint": {
     "description": "Explanatory hint below backup strategy section title"
   },
   "localBackupModeTitle": "Формат копий",
   "@localBackupModeTitle": {
     "description": "Option title for choosing incremental vs full ZIP mode"
-  },
-  "localBackupModeSubtitle": "Используется для авторезервирования и быстрой копии",
-  "@localBackupModeSubtitle": {
-    "description": "Subtitle for backup format choice"
   },
   "localBackupModeIncremental": "Инкремент.",
   "@localBackupModeIncremental": {
@@ -25744,7 +25464,7 @@
   "@localBackupKeepTitle": {
     "description": "Option title for backup retention count"
   },
-  "localBackupKeepSubtitle": "Старые копии Jotsy сверх лимита удаляются автоматически; сторонние файлы в папке не затрагиваются",
+  "localBackupKeepSubtitle": "Удаляются только старые копии Jotsy; чужие файлы не затрагиваются",
   "@localBackupKeepSubtitle": {
     "description": "Subtitle explaining backup retention policy"
   },
@@ -25765,11 +25485,11 @@
   "@localBackupAutoTitle": {
     "description": "Switch title for enabling scheduled automatic local backups"
   },
-  "localBackupAutoSubtitle": "Выполняется тихо при изменениях после истечения интервала; без изменений пропускается",
+  "localBackupAutoSubtitle": "Тихо сохраняет по расписанию при изменениях",
   "@localBackupAutoSubtitle": {
     "description": "Subtitle when auto backup can be toggled"
   },
-  "localBackupAutoNeedsChain": "Сначала выполните одну ручную инкрементальную копию для инициализации цепочки и пароля",
+  "localBackupAutoNeedsChain": "Сначала создайте одну инкрементальную копию вручную",
   "@localBackupAutoNeedsChain": {
     "description": "Subtitle when incremental auto backup cannot be turned on yet"
   },
@@ -25818,11 +25538,11 @@
   "@localBackupEncryptionTitle": {
     "description": "Tile title for managing local backup encryption password"
   },
-  "localBackupEncryptionIncrementalOn": "AES-256 включено · Нажмите, чтобы сбросить пароль цепочки",
+  "localBackupEncryptionIncrementalOn": "Зашифровано (AES-256) · Нажмите для сброса",
   "@localBackupEncryptionIncrementalOn": {
     "description": "Subtitle when incremental chain is encrypted"
   },
-  "localBackupEncryptionIncrementalOff": "Без шифрования · Нажмите для сброса и установки пароля",
+  "localBackupEncryptionIncrementalOff": "Без шифрования · Нажмите для сброса и пароля",
   "@localBackupEncryptionIncrementalOff": {
     "description": "Subtitle when incremental chain is unencrypted"
   },
@@ -25830,11 +25550,11 @@
   "@localBackupEncryptionIncrementalUnset": {
     "description": "Subtitle when no incremental chain has been created yet"
   },
-  "localBackupEncryptionFullZipOn": "Пароль AES-256 для полных ZIP задан",
+  "localBackupEncryptionFullZipOn": "Зашифровано (AES-256)",
   "@localBackupEncryptionFullZipOn": {
     "description": "Subtitle when a password is configured for full ZIP backups"
   },
-  "localBackupEncryptionFullZipOff": "Без шифрования · Нажмите, чтобы задать пароль для ZIP",
+  "localBackupEncryptionFullZipOff": "Без шифрования · Нажмите, чтобы задать пароль",
   "@localBackupEncryptionFullZipOff": {
     "description": "Subtitle when no password is set for full ZIP backups"
   },
@@ -26322,5 +26042,4 @@
   "localBackupErrorUnknown": "Непредвиденная ошибка",
   "@localBackupErrorUnknown": {
     "description": "Fallback error reason for local backup"
-  }
-}
+  }}

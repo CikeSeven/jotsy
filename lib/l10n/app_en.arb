@@ -161,10 +161,6 @@
   "@settingsFontScale": {
     "description": "Title for font size setting in settings."
   },
-  "settingsFontScaleSubtitle": "Adjust app UI font size",
-  "@settingsFontScaleSubtitle": {
-    "description": "Subtitle for font size setting in settings."
-  },
   "settingsFontScalePreview": "Preview: A short diary line for sizing.",
   "@settingsFontScalePreview": {
     "description": "Preview text shown in font scale dialog."
@@ -202,10 +198,6 @@
   "@settingsAppLock": {
     "description": "Title for app lock switch in settings."
   },
-  "settingsAppLockSubtitle": "Require authentication when opening the app",
-  "@settingsAppLockSubtitle": {
-    "description": "Subtitle for app lock switch in settings."
-  },
   "appLockNotSupported": "This device has no screen lock, so app lock can't use system verification. Switch to an app passcode instead.",
   "@appLockNotSupported": {
     "description": "Prompt shown when local authentication is unsupported."
@@ -238,10 +230,6 @@
   "@settingsEditorTitle": {
     "description": "Auto-generated metadata for settingsEditorTitle."
   },
-  "settingsEditorSubtitle": "Fonts, layout, toolbar and code blocks",
-  "@settingsEditorSubtitle": {
-    "description": "Subtitle for editor settings entry on root settings page."
-  },
   "settingsMoodOptionsTitle": "Mood emojis",
   "@settingsMoodOptionsTitle": {
     "description": "Setting title for customizing the fixed 10 mood emojis."
@@ -273,7 +261,7 @@
     },
     "description": "Mood emojis page: semantics label and color dialog title for one mood color."
   },
-  "settingsMoodOptionsColorsHint": "Colors are used by the Mood color basis on the reading page and by mood colors on diary cards. Tap the swatch next to an emoji to change it.",
+  "settingsMoodOptionsColorsHint": "Tap a swatch to change a mood's color for cards and preview.",
   "@settingsMoodOptionsColorsHint": {
     "description": "Mood emojis page: note under the mood color strip."
   },
@@ -290,7 +278,7 @@
   "@settingsDataManagement": {
     "description": "Auto-generated metadata for settingsDataManagement."
   },
-  "settingsDataManagementSubtitle": "Backup and restore, import and export, cloud backup",
+  "settingsDataManagementSubtitle": "Backup, import & export",
   "@settingsDataManagementSubtitle": {
     "description": "Auto-generated metadata for settingsDataManagementSubtitle."
   },
@@ -302,7 +290,7 @@
   "@settingsTagMemory": {
     "description": "Setting title for enabling or disabling remembered diary tag filters."
   },
-  "settingsTagMemorySubtitle": "Remember selected diary tags and restore them next time",
+  "settingsTagMemorySubtitle": "Restore selected tags on next launch",
   "@settingsTagMemorySubtitle": {
     "description": "Subtitle for tag memory setting explaining that selected diary tag filters are restored."
   },
@@ -644,7 +632,7 @@
   "@appUpdateAutoCheck": {
     "description": "软件更新页：自动检查开关。"
   },
-  "appUpdateAutoCheckSubtitle": "When you open or return to the app, at most every 2 hours; only reads public release info",
+  "appUpdateAutoCheckSubtitle": "Checks periodically using public release info only",
   "@appUpdateAutoCheckSubtitle": {
     "description": "自动检查开关的说明。"
   },
@@ -772,7 +760,7 @@
   "@dataMgmtExport": {
     "description": "Auto-generated metadata for dataMgmtExport."
   },
-  "dataMgmtExportSubtitle": "Export a ZIP containing diaries, tags, settings, images, recordings, videos, and attachments",
+  "dataMgmtExportSubtitle": "Full ZIP backup with entries, media & settings",
   "@dataMgmtExportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtExportSubtitle."
   },
@@ -780,11 +768,11 @@
   "@dataMgmtImport": {
     "description": "Auto-generated metadata for dataMgmtImport."
   },
-  "dataMgmtImportSubtitle": "Import a full backup or a diary file, merging or overwriting",
+  "dataMgmtImportSubtitle": "Restore from backup or diary file (merge or overwrite)",
   "@dataMgmtImportSubtitle": {
     "description": "Auto-generated metadata for dataMgmtImportSubtitle."
   },
-  "dataMgmtHint": "To export a single diary, use the More menu on its preview page. Merging only adds diaries this device doesn't have and never changes existing ones; overwriting permanently replaces data on this device, so export a backup first.",
+  "dataMgmtHint": "Merge adds missing entries without changing existing ones. Overwrite replaces local data — back up first.",
   "@dataMgmtHint": {
     "description": "Auto-generated metadata for dataMgmtHint."
   },
@@ -1177,7 +1165,7 @@
   "@autoT0043": {
     "description": "Auto-generated metadata for autoT0043."
   },
-  "autoT0044": "Current top 4: {p0}",
+  "autoT0044": "First 4: {p0}",
   "@autoT0044": {
     "placeholders": {
       "p0": {
@@ -1840,15 +1828,15 @@
   "@autoT0187": {
     "description": "Auto-generated metadata for autoT0187."
   },
-  "autoT0188": "Apply inline code style to selected text",
+  "autoT0188": "Format as inline code",
   "@autoT0188": {
     "description": "Auto-generated metadata for autoT0188."
   },
-  "autoT0189": "Turn into a code block; inside one, tap to pick a language, copy or exit.",
+  "autoT0189": "Insert or edit a code block",
   "@autoT0189": {
     "description": "Auto-generated metadata for autoT0189."
   },
-  "autoT0190": "Shows both indent increase/decrease buttons",
+  "autoT0190": "Includes indent & outdent",
   "@autoT0190": {
     "description": "Auto-generated metadata for autoT0190."
   },
@@ -2865,7 +2853,7 @@
   "@dataMgmtImportJournal": {
     "description": "Data management entry for importing exports of other diary apps."
   },
-  "dataMgmtImportJournalSubtitle": "Day One, Evernote, Google Keep, Obsidian, Xiaomi Notes and 13 more",
+  "dataMgmtImportJournalSubtitle": "Day One, Obsidian & 16 more sources",
   "@dataMgmtImportJournalSubtitle": {
     "description": "Subtitle listing the diary apps whose exports can be imported."
   },
@@ -4123,11 +4111,7 @@
   "@diaryTypographyFontSystem": {
     "description": "Body font option: use the device system font."
   },
-  "diaryTypographyFontSystemHint": "Follows the font your device uses",
-  "@diaryTypographyFontSystemHint": {
-    "description": "Description of the system font option."
-  },
-  "diaryTypographyFontMissing": "The selected font file is no longer on this device, so HarmonyOS Sans is used for now. Import it again or pick another font.",
+  "diaryTypographyFontMissing": "Font file missing; using built-in font for now.",
   "@diaryTypographyFontMissing": {
     "description": "Body font & layout: notice shown when the selected imported font file is missing."
   },
@@ -4135,7 +4119,7 @@
   "@diaryTypographyImportFont": {
     "description": "Body font & layout: import font file entry and file picker title."
   },
-  "diaryTypographyImportFontHint": "TTF, OTF or TTC; it becomes the body font once imported",
+  "diaryTypographyImportFontHint": "TTF, OTF, or TTC",
   "@diaryTypographyImportFontHint": {
     "description": "Body font & layout: description of the import entry."
   },
@@ -4143,7 +4127,7 @@
   "@diaryTypographyApplyToApp": {
     "description": "Body font & layout: switch that makes the selected font the app-wide interface font."
   },
-  "diaryTypographyApplyToAppHint": "When off, the font is used only for diary titles, text and diary cards",
+  "diaryTypographyApplyToAppHint": "When off, applies to diary content only",
   "@diaryTypographyApplyToAppHint": {
     "description": "Body font & layout: description under the whole-app font switch."
   },
@@ -4229,7 +4213,7 @@
   "@diaryTypographyPanguSpacing": {
     "description": "Body layout: switch label for Pangu spacing (automatic visual spacing between CJK characters and Latin letters or numbers)."
   },
-  "diaryTypographyPanguSpacingHint": "Add visual spacing between CJK characters and Latin letters or numbers without editing text",
+  "diaryTypographyPanguSpacingHint": "Visual spacing between CJK & Latin/numbers",
   "@diaryTypographyPanguSpacingHint": {
     "description": "Body layout: subtitle explaining that Pangu spacing only affects rendering and does not modify stored text."
   },
@@ -4250,10 +4234,6 @@
   "diaryTypographyReset": "Reset layout",
   "@diaryTypographyReset": {
     "description": "Body layout: reset size, spacing and first-line indent values to defaults (keeps the font)."
-  },
-  "diaryTypographyScopeHint": "Size, spacing and indent apply when writing, reading and publishing diaries.",
-  "@diaryTypographyScopeHint": {
-    "description": "Body font & layout: footer explaining where the settings apply."
   },
   "diaryTypographySampleTitle": "An evening after the rain",
   "@diaryTypographySampleTitle": {
@@ -4401,7 +4381,7 @@
   "@diaryCardStyleWaterfallGroup": {
     "description": "Diary card style settings: group title for options that only apply to the waterfall layout."
   },
-  "diaryCardStyleModeFootnote": "Switch between list and waterfall above the preview to adjust the other layout",
+  "diaryCardStyleModeFootnote": "Switch list / waterfall above the preview.",
   "@diaryCardStyleModeFootnote": {
     "description": "Diary card style settings: note below the layout-only groups."
   },
@@ -4533,7 +4513,7 @@
   "@diaryCardStyleBlur": {
     "description": "Diary card style settings: background blur strength slider for the glass material."
   },
-  "diaryCardStyleBlurSubtitle": "Blur shows only on pages with a background image",
+  "diaryCardStyleBlurSubtitle": "Requires a page background image",
   "@diaryCardStyleBlurSubtitle": {
     "description": "Diary card style settings: note under the blur slider; blur is only visible on pages with a background image."
   },
@@ -4627,17 +4607,9 @@
   "@styleEditorCopyCode": {
     "description": "Diary card style settings: copies the current style as a style code."
   },
-  "styleEditorCopyCodeSubtitle": "Send it to a friend or keep it as a backup",
-  "@styleEditorCopyCodeSubtitle": {
-    "description": "Diary card style settings: description of Copy style code."
-  },
   "styleEditorImportCode": "Import from clipboard",
   "@styleEditorImportCode": {
     "description": "Diary card style settings: imports a style code from the clipboard."
-  },
-  "styleEditorImportCodeSubtitle": "Apply a style code someone shared",
-  "@styleEditorImportCodeSubtitle": {
-    "description": "Diary card style settings: description of Import from clipboard."
   },
   "styleEditorCodeCopied": "Style code copied",
   "@styleEditorCodeCopied": {
@@ -4785,10 +4757,6 @@
   "@diaryCardStyleCoverInset": {
     "description": "Diary card style settings: keeps a top cover inside the padding."
   },
-  "diaryCardStyleCoverInsetSubtitle": "Keep a margin and rounded corners instead of running edge to edge",
-  "@diaryCardStyleCoverInsetSubtitle": {
-    "description": "Diary card style settings: description of Inset cover."
-  },
   "diaryCardStyleCoverDivider": "Divider below the cover",
   "@diaryCardStyleCoverDivider": {
     "description": "Diary card style settings: thin line between a full-width top cover and the text."
@@ -4805,7 +4773,7 @@
   "@diaryCardStyleFirstImageCover": {
     "description": "Diary card style settings: whether entries without a cover use their first photo as the cover."
   },
-  "diaryCardStyleFirstImageCoverSubtitle": "Entries without a cover show their first photo; when off, only covers you set are shown",
+  "diaryCardStyleFirstImageCoverSubtitle": "Uses first body photo if no cover is set",
   "@diaryCardStyleFirstImageCoverSubtitle": {
     "description": "Diary card style settings: description of Use first photo as cover."
   },
@@ -4813,7 +4781,7 @@
   "@diaryCardStyleCollage": {
     "description": "Diary card style settings: combines several photos in a top cover."
   },
-  "diaryCardStyleCollageSubtitle": "Top covers combine up to three photos from the entry",
+  "diaryCardStyleCollageSubtitle": "Up to 3 body photos",
   "@diaryCardStyleCollageSubtitle": {
     "description": "Diary card style settings: description of Photo collage."
   },
@@ -4841,10 +4809,6 @@
   "@diaryCardStyleShowUntitled": {
     "description": "Diary card style settings: whether entries without a title show the first line of the text as the title (the summary then starts from the second line; “Untitled” when the text is empty)."
   },
-  "diaryCardStyleShowUntitledSubtitle": "When off, the title line is left out",
-  "@diaryCardStyleShowUntitledSubtitle": {
-    "description": "Diary card style settings: explanation of the first-line-as-title switch."
-  },
   "diaryCardStyleShowPreview": "Show excerpt",
   "@diaryCardStyleShowPreview": {
     "description": "Diary card style settings: whether to show the text excerpt."
@@ -4852,10 +4816,6 @@
   "diaryCardStyleShowNotebooks": "Show notebooks",
   "@diaryCardStyleShowNotebooks": {
     "description": "Diary card style settings: whether to show the notebooks an entry is in, after its tags."
-  },
-  "diaryCardStyleShowNotebooksSubtitle": "Show the notebooks this entry is in, after its tags",
-  "@diaryCardStyleShowNotebooksSubtitle": {
-    "description": "Caption under the show notebooks toggle on the diary card style settings."
   },
   "diaryCardStyleTitleLines": "Title lines",
   "@diaryCardStyleTitleLines": {
@@ -4909,10 +4869,6 @@
   "diaryCardStylePinnedTint": "Tint pinned cards",
   "@diaryCardStylePinnedTint": {
     "description": "Diary card style settings: gives pinned cards a light theme tint."
-  },
-  "diaryCardStylePinnedTintSubtitle": "A light theme-colored fill and border",
-  "@diaryCardStylePinnedTintSubtitle": {
-    "description": "Diary card style settings: description of Tint pinned cards."
   },
   "diaryCardStyleShowMood": "Show mood",
   "@diaryCardStyleShowMood": {
@@ -5131,7 +5087,7 @@
   "@diaryCardStyleEnsureContrast": {
     "description": "Diary card style settings: replaces text colors that are too faint."
   },
-  "diaryCardStyleEnsureContrastSubtitle": "When a text color blends into the card, use a clearer one",
+  "diaryCardStyleEnsureContrastSubtitle": "Auto-adjust text color when contrast is low",
   "@diaryCardStyleEnsureContrastSubtitle": {
     "description": "Diary card style settings: description of Keep text readable."
   },
@@ -5146,10 +5102,6 @@
   "diaryCardStyleGradient": "Gradient",
   "@diaryCardStyleGradient": {
     "description": "Diary card style settings: gradient card background."
-  },
-  "diaryCardStyleGradientSubtitle": "Blend from the card color into a second color",
-  "@diaryCardStyleGradientSubtitle": {
-    "description": "Diary card style settings: description of Gradient."
   },
   "diaryCardStyleGradientEnd": "Second gradient color",
   "@diaryCardStyleGradientEnd": {
@@ -5282,10 +5234,6 @@
   "styleEditorColorDarkAuto": "Pick the dark color automatically",
   "@styleEditorColorDarkAuto": {
     "description": "Diary card style settings: color dialog: derive the dark-mode color automatically."
-  },
-  "styleEditorColorDarkAutoSubtitle": "Derive a readable dark-mode color from the light one",
-  "@styleEditorColorDarkAutoSubtitle": {
-    "description": "Diary card style settings: description of the automatic dark color."
   },
   "styleEditorHexLabel": "Hex color",
   "@styleEditorHexLabel": {
@@ -5616,10 +5564,6 @@
   "@diaryPreviewStyleSeedIntensity": {
     "description": "Diary preview style settings: how strongly the basis color tints the page."
   },
-  "diaryPreviewStyleSeedIntensityHint": "Soft is as restrained as the app theme; True color follows the color’s own depth; Vivid is the most saturated.",
-  "@diaryPreviewStyleSeedIntensityHint": {
-    "description": "Diary preview style settings: note under Color intensity."
-  },
   "diaryPreviewStyleSeedIntensitySoft": "Soft",
   "@diaryPreviewStyleSeedIntensitySoft": {
     "description": "Diary preview style settings: color intensity option (same scheme as the app theme)."
@@ -5636,10 +5580,6 @@
   "@diaryPreviewStyleSeedFallback": {
     "description": "Diary preview style settings: colors for entries without a mood or tag."
   },
-  "diaryPreviewStyleSeedFallbackHint": "Colors for entries without a mood or tag.",
-  "@diaryPreviewStyleSeedFallbackHint": {
-    "description": "Diary preview style settings: note under When there's no color."
-  },
   "diaryPreviewStyleSeedFallbackApp": "App theme",
   "@diaryPreviewStyleSeedFallbackApp": {
     "description": "Diary preview style settings: fallback option: keep the app theme."
@@ -5652,15 +5592,11 @@
   "@diaryPreviewStyleTintPaper": {
     "description": "Diary preview style settings: switch: wash the theme paper with the basis color."
   },
-  "diaryPreviewStyleTintPaperHint": "The page background takes a light wash of the basis color",
-  "@diaryPreviewStyleTintPaperHint": {
-    "description": "Diary preview style settings: subtitle of Tint the paper."
-  },
   "diaryPreviewStyleTintScrim": "Tint the background veil",
   "@diaryPreviewStyleTintScrim": {
     "description": "Diary preview style settings: switch: with a background image, the veil takes this diary's basis color."
   },
-  "diaryPreviewStyleTintScrimHint": "With a background image, the veil takes each diary's basis color (such as its mood color); its strength still follows Background & Material",
+  "diaryPreviewStyleTintScrimHint": "Applies with a background image only",
   "@diaryPreviewStyleTintScrimHint": {
     "description": "Diary preview style settings: subtitle of Tint the background veil."
   },
@@ -5668,15 +5604,11 @@
   "@diaryPreviewStyleMoodColors": {
     "description": "Diary preview style settings: link to the mood emojis page to change mood colors."
   },
-  "diaryPreviewStyleMoodColorsHint": "Change each mood's color in Mood emojis",
-  "@diaryPreviewStyleMoodColorsHint": {
-    "description": "Diary preview style settings: subtitle of the Mood colors link."
-  },
   "diaryPreviewStylePreviewMood": "Preview mood",
   "@diaryPreviewStylePreviewMood": {
     "description": "Diary preview style settings: which mood the sample in the preview uses."
   },
-  "diaryPreviewStylePreviewMoodHint": "Only changes the sample’s mood in the preview above",
+  "diaryPreviewStylePreviewMoodHint": "Changes preview sample only",
   "@diaryPreviewStylePreviewMoodHint": {
     "description": "Diary preview style settings: note under Preview mood."
   },
@@ -5720,7 +5652,7 @@
   "@diaryPreviewStylePaperColor": {
     "description": "Diary preview style settings: custom paper color picker."
   },
-  "diaryPreviewStylePaperHint": "On paper darker or lighter than the theme, the whole page switches to match so text stays readable.",
+  "diaryPreviewStylePaperHint": "Switches page light/dark mode automatically to match paper.",
   "@diaryPreviewStylePaperHint": {
     "description": "Diary preview style settings: note under the paper choice."
   },
@@ -5728,7 +5660,7 @@
   "@diaryPreviewStyleTextColor": {
     "description": "Diary preview style settings: switch for a custom body text color."
   },
-  "diaryPreviewStyleTextColorHint": "Falls back to the default color when contrast with the paper is too low.",
+  "diaryPreviewStyleTextColorHint": "Falls back to default if contrast is too low",
   "@diaryPreviewStyleTextColorHint": {
     "description": "Diary preview style settings: note for custom text and title colors."
   },
@@ -5744,7 +5676,7 @@
   "@diaryPreviewStyleLimitWidth": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleLimitWidthSubtitle": "Centers the text on tablets and in landscape",
+  "diaryPreviewStyleLimitWidthSubtitle": "Centered on wide screens",
   "@diaryPreviewStyleLimitWidthSubtitle": {
     "description": "Diary preview style settings: switch subtitle."
   },
@@ -5788,17 +5720,9 @@
   "@diaryPreviewStyleProgress": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleProgressSubtitle": "A thin line at the top grows as you read",
-  "@diaryPreviewStyleProgressSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleBackToTop": "Back-to-top button",
   "@diaryPreviewStyleBackToTop": {
     "description": "Diary preview style settings: switch title."
-  },
-  "diaryPreviewStyleBackToTopSubtitle": "Shows up after a screen and a half",
-  "@diaryPreviewStyleBackToTopSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
   },
   "diaryPreviewStyleCoverMode": "Style",
   "@diaryPreviewStyleCoverMode": {
@@ -5844,10 +5768,6 @@
   "@diaryPreviewStyleCoverFade": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleCoverFadeSubtitle": "The cover fades and shrinks a little as you scroll up",
-  "@diaryPreviewStyleCoverFadeSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleCoverFirstImage": "Use the first photo without a cover",
   "@diaryPreviewStyleCoverFirstImage": {
     "description": "Diary preview style settings: switch title."
@@ -5859,10 +5779,6 @@
   "diaryPreviewStyleTitleUntitled": "Show “Untitled” when there is no title",
   "@diaryPreviewStyleTitleUntitled": {
     "description": "Diary preview style settings: switch title."
-  },
-  "diaryPreviewStyleTitleUntitledSubtitle": "When off, the title line is left out",
-  "@diaryPreviewStyleTitleUntitledSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
   },
   "diaryPreviewStyleTitleScale": "Title size",
   "@diaryPreviewStyleTitleScale": {
@@ -5908,17 +5824,9 @@
   "@diaryPreviewStyleTitleDivider": {
     "description": "Diary preview style settings: switch title for a thin line between the title and the text."
   },
-  "diaryPreviewStyleTitleDividerSubtitle": "A light, thin line between the title and the text",
-  "@diaryPreviewStyleTitleDividerSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleTitleBodyGap": "Space before text",
   "@diaryPreviewStyleTitleBodyGap": {
     "description": "Diary preview style settings: slider title for the space between the title area and the text."
-  },
-  "diaryPreviewStyleTitleBodyGapSubtitle": "With the line on, this space is kept above and below it",
-  "@diaryPreviewStyleTitleBodyGapSubtitle": {
-    "description": "Diary preview style settings: slider subtitle."
   },
   "diaryPreviewStyleMetaPosition": "Position",
   "@diaryPreviewStyleMetaPosition": {
@@ -6060,25 +5968,13 @@
   "@diaryPreviewStyleTodoToggle": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleTodoToggleSubtitle": "Ticks are saved automatically",
-  "@diaryPreviewStyleTodoToggleSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleTextSelection": "Select text by long-press",
   "@diaryPreviewStyleTextSelection": {
     "description": "Diary preview style settings: switch title."
   },
-  "diaryPreviewStyleTextSelectionSubtitle": "Select and copy parts of the entry",
-  "@diaryPreviewStyleTextSelectionSubtitle": {
-    "description": "Diary preview style settings: switch subtitle."
-  },
   "diaryPreviewStyleDoubleTapEdit": "Double-tap to edit",
   "@diaryPreviewStyleDoubleTapEdit": {
     "description": "Diary preview style settings: switch title (double-tap the entry text to open the editor)."
-  },
-  "diaryPreviewStyleDoubleTapEditSubtitle": "Opens the editor with the cursor where you tapped",
-  "@diaryPreviewStyleDoubleTapEditSubtitle": {
-    "description": "Diary preview style settings: switch subtitle (the cursor lands where you double-tapped)."
   },
   "diaryPreviewStyleSampleOf": "Sample {index} of {count}",
   "@diaryPreviewStyleSampleOf": {
@@ -6201,10 +6097,6 @@
   "@diaryPreviewStyleSwipe": {
     "description": "Diary preview style settings: swipe between diaries switch."
   },
-  "diaryPreviewStyleSwipeSubtitle": "In the order of the list you opened it from",
-  "@diaryPreviewStyleSwipeSubtitle": {
-    "description": "Diary preview style settings: subtitle of the swipe switch."
-  },
   "diaryPreviewStyleSwipeSensitivity": "Sensitivity",
   "@diaryPreviewStyleSwipeSensitivity": {
     "description": "Diary preview style settings: swipe sensitivity."
@@ -6220,10 +6112,6 @@
   "diaryPreviewStyleSensitivityStrict": "Strict",
   "@diaryPreviewStyleSensitivityStrict": {
     "description": "Diary preview style settings: strict swipe."
-  },
-  "diaryPreviewStyleSensitivityHint": "Further right needs a flatter swipe; Strict also needs a half-screen drag or a firm flick.",
-  "@diaryPreviewStyleSensitivityHint": {
-    "description": "Diary preview style settings: explanation of swipe sensitivity."
   },
   "diaryPreviewStyleHapticOnPage": "Vibrate when turning pages",
   "@diaryPreviewStyleHapticOnPage": {
@@ -6253,10 +6141,6 @@
   "@diaryPreviewStyleEdgeHint": {
     "description": "Diary preview style settings: edge hint switch."
   },
-  "diaryPreviewStyleEdgeHintSubtitle": "When you pull past the first or last diary",
-  "@diaryPreviewStyleEdgeHintSubtitle": {
-    "description": "Diary preview style settings: subtitle of the edge hint switch."
-  },
   "diaryPreviewStyleTopBarTitlePosition": "Position",
   "@diaryPreviewStyleTopBarTitlePosition": {
     "description": "Diary preview style settings: top bar title shows the position (e.g. 3 / 57)."
@@ -6265,7 +6149,7 @@
   "@dataMgmtCloudBackup": {
     "description": "Data management: cloud backup entry title."
   },
-  "dataMgmtCloudBackupSubtitle": "Back up to cloud drives, WebDAV or object storage and restore from them",
+  "dataMgmtCloudBackupSubtitle": "Cloud drive, WebDAV & object storage",
   "@dataMgmtCloudBackupSubtitle": {
     "description": "Data management: cloud backup entry subtitle."
   },
@@ -7165,7 +7049,7 @@
   "@dataMgmtExportDiaries": {
     "description": "Data management entry that opens diary export."
   },
-  "dataMgmtExportDiariesSubtitle": "Export by date or tag as PDF, Word, Markdown, web page and more",
+  "dataMgmtExportDiariesSubtitle": "Export as PDF, Word, Markdown & more",
   "@dataMgmtExportDiariesSubtitle": {
     "description": "Subtitle of the diary export entry in data management."
   },
@@ -7561,7 +7445,7 @@
   "@settingsDayPhotoSuggestions": {
     "description": "Editor settings: title of the switch that automatically shows that day's photos under the title when backfilling."
   },
-  "settingsDayPhotoSuggestionsSubtitle": "When backfilling a past day, list that day's photos under the title. When off, open them from the editor's top-right menu.",
+  "settingsDayPhotoSuggestionsSubtitle": "Show that day's photos when backdating",
   "@settingsDayPhotoSuggestionsSubtitle": {
     "description": "Editor settings: description of the backfill photo suggestion switch."
   },
@@ -7569,17 +7453,13 @@
   "@settingsToolbarAlwaysVisible": {
     "description": "Editor settings: title of the switch that keeps the floating toolbar at the bottom of the editor instead of showing it only with the on-screen keyboard."
   },
-  "settingsToolbarAlwaysVisibleSubtitle": "Keep the toolbar at the bottom of the editor when the on-screen keyboard is hidden or you type on a physical keyboard.",
+  "settingsToolbarAlwaysVisibleSubtitle": "Stay visible when keyboard is hidden",
   "@settingsToolbarAlwaysVisibleSubtitle": {
     "description": "Editor settings: description of the always-visible toolbar switch."
   },
   "settingsOpenDiaryInEditor": "Open diaries in the editor",
   "@settingsOpenDiaryInEditor": {
     "description": "Editor settings: title of the switch that skips the preview page and opens a tapped diary straight in the editor."
-  },
-  "settingsOpenDiaryInEditorSubtitle": "Tap a diary to edit it right away, laid out just like the preview.",
-  "@settingsOpenDiaryInEditorSubtitle": {
-    "description": "Editor settings: description of the open-in-editor switch."
   },
   "diaryReadingAiMenu": "AI",
   "@diaryReadingAiMenu": {
@@ -7786,7 +7666,7 @@
   "@diaryPreviewStyleLongImage": {
     "description": "Preview settings, Body tab: how long images show in the body."
   },
-  "diaryPreviewStyleLongImageSubtitle": "At least 3 times as tall as wide, like long screenshots. Tap a folded one to see it all.",
+  "diaryPreviewStyleLongImageSubtitle": "3× taller than wide; tap folded to view full",
   "@diaryPreviewStyleLongImageSubtitle": {
     "description": "Explanation under the long image setting."
   },
@@ -8606,10 +8486,6 @@
   "@diaryTemplatesStripSwitch": {
     "description": "Switch (template page and editor settings): show the template suggestion strip in blank new entries."
   },
-  "diaryTemplatesStripSwitchSubtitle": "Show “Start from a template” under the title of a blank entry",
-  "@diaryTemplatesStripSwitchSubtitle": {
-    "description": "Subtitle of the suggestion strip switch."
-  },
   "diaryTemplatesAutoApply": "Apply automatically",
   "@diaryTemplatesAutoApply": {
     "description": "Setting and page title: templates applied automatically to blank new entries."
@@ -8643,7 +8519,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyIntro": "Blank new entries start with a template, and you can undo it each time. Time ranges only apply when writing for today.",
+  "diaryTemplatesAutoApplyIntro": "Auto-applied to new blank entries (undoable). Time ranges apply to today only.",
   "@diaryTemplatesAutoApplyIntro": {
     "description": "Explanation at the top of the auto-apply page."
   },
@@ -8672,7 +8548,7 @@
       }
     }
   },
-  "diaryTemplatesAutoApplyOverlapHint": "When ranges overlap, ones set to specific days win first, then the shorter one.",
+  "diaryTemplatesAutoApplyOverlapHint": "When overlapping, specific weekdays win first, then shorter ranges.",
   "@diaryTemplatesAutoApplyOverlapHint": {
     "description": "Footer on the auto-apply page explaining which overlapping range wins."
   },
@@ -11086,23 +10962,19 @@
   "@settingsFeaturesTitle": {
     "description": "Settings home and features page: title of the feature toggles page."
   },
-  "settingsFeaturesSubtitle": "Choose the pages and features you use",
-  "@settingsFeaturesSubtitle": {
-    "description": "Settings home: subtitle of the features entry."
-  },
   "settingsFeaturesPagesGroup": "Pages",
   "@settingsFeaturesPagesGroup": {
     "description": "Features page: group title for pages (bottom bar tabs) that can be turned off."
   },
-  "settingsFeaturesPagesFooter": "Diaries and Settings always stay. Pages you turn off leave the bottom bar; your data isn't affected.",
+  "settingsFeaturesPagesFooter": "Diaries and Settings always stay. Turning a page off only hides it.",
   "@settingsFeaturesPagesFooter": {
     "description": "Features page: footer of the pages group."
   },
-  "settingsFeaturesCalendarSubtitle": "View diaries by month, with lunar dates, holidays and anniversaries",
+  "settingsFeaturesCalendarSubtitle": "Browse entries by month",
   "@settingsFeaturesCalendarSubtitle": {
     "description": "Features page: subtitle of the calendar switch."
   },
-  "settingsFeaturesExploreSubtitle": "Stats, on this day, mood trends and photo wall",
+  "settingsFeaturesExploreSubtitle": "Stats, on this day & photo wall",
   "@settingsFeaturesExploreSubtitle": {
     "description": "Features page: subtitle of the explore switch."
   },
@@ -11110,11 +10982,11 @@
   "@settingsFeaturesFeaturesGroup": {
     "description": "Features page: group title for diary features that can be turned off."
   },
-  "settingsFeaturesFeaturesFooter": "Turning a feature off hides its entries and options. Your data stays and returns when you turn it back on.",
+  "settingsFeaturesFeaturesFooter": "Turning a feature off hides its entries while keeping your data.",
   "@settingsFeaturesFeaturesFooter": {
     "description": "Features page: footer of the diary features group."
   },
-  "settingsFeaturesNotebooksSubtitle": "Sort diaries into notebooks, with chapters and book export",
+  "settingsFeaturesNotebooksSubtitle": "Notebooks, chapters & book export",
   "@settingsFeaturesNotebooksSubtitle": {
     "description": "Features page: subtitle of the notebooks switch."
   },
@@ -11122,7 +10994,7 @@
   "@settingsFeaturesAnniversaries": {
     "description": "Features page: title of the anniversaries switch."
   },
-  "settingsFeaturesAnniversariesSubtitle": "Anniversaries and countdowns, marked on the calendar",
+  "settingsFeaturesAnniversariesSubtitle": "Anniversaries and countdowns",
   "@settingsFeaturesAnniversariesSubtitle": {
     "description": "Features page: subtitle of the anniversaries switch."
   },
@@ -11138,7 +11010,7 @@
   "@settingsFeaturesTimeCapsules": {
     "description": "Features page: title of the time capsules switch."
   },
-  "settingsFeaturesTimeCapsulesSubtitle": "Write to the future; opens only when it's due",
+  "settingsFeaturesTimeCapsulesSubtitle": "Seal entries until a future date",
   "@settingsFeaturesTimeCapsulesSubtitle": {
     "description": "Features page: subtitle of the time capsules switch."
   },
@@ -11146,7 +11018,7 @@
   "@settingsFeaturesSwipeArchive": {
     "description": "Features page: title of the swipe-to-archive switch (phones only)."
   },
-  "settingsFeaturesSwipeArchiveSubtitle": "Swipe a diary card left to archive it, or left in Archive to restore it",
+  "settingsFeaturesSwipeArchiveSubtitle": "Swipe cards left to archive or restore",
   "@settingsFeaturesSwipeArchiveSubtitle": {
     "description": "Features page: subtitle of the swipe-to-archive switch; the same swipe restores a diary on the Archive page."
   },
@@ -11380,10 +11252,6 @@
   "@homeBarStyleShapeGroup": {
     "description": "Navigation bar style settings: shape group title (roundness, item width, highlight inset)."
   },
-  "homeBarStyleShapeFooter": "The bar's height follows the icon and label sizes; the highlight's corners stay concentric with the bar.",
-  "@homeBarStyleShapeFooter": {
-    "description": "Navigation bar style settings: shape group footer."
-  },
   "homeBarStyleRoundness": "Corner roundness",
   "@homeBarStyleRoundness": {
     "description": "Navigation bar style settings: roundness slider (100% is a full capsule)."
@@ -11420,10 +11288,6 @@
   "@homeBarStyleTopBarHairline": {
     "description": "Navigation bar style settings: switch for the thin divider under the glass top bars; shown only while glass top bars are on."
   },
-  "homeBarStyleTopBarHairlineSubtitle": "A thin line along the bottom of the glass top bars",
-  "@homeBarStyleTopBarHairlineSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the top bar divider switch."
-  },
   "homeBarStyleOpacity": "Opacity",
   "@homeBarStyleOpacity": {
     "description": "Navigation bar style settings: glass tint opacity slider."
@@ -11452,7 +11316,7 @@
   "@homeBarStyleFabInline": {
     "description": "Navigation bar style settings: new button placed beside the floating bar."
   },
-  "homeBarStyleFabFooter": "Only shown on the Diaries page; beside the bar it shows just the icon.",
+  "homeBarStyleFabFooter": "Shown only on Diaries.",
   "@homeBarStyleFabFooter": {
     "description": "Navigation bar style settings: new button group footer."
   },
@@ -11488,7 +11352,7 @@
   "@homeBarStyleSettingsInMenu": {
     "description": "Navigation bar style settings: Settings is the last item of the More menu on the Diaries page."
   },
-  "homeBarStyleSettingsEntryFooter": "In the More menu, the bar has one tab fewer and Settings opens from More at the top right of Diaries.",
+  "homeBarStyleSettingsEntryFooter": "Opens from More at the top right of Diaries.",
   "@homeBarStyleSettingsEntryFooter": {
     "description": "Navigation bar style settings: footer explaining the More menu option for the Settings entry."
   },
@@ -11496,17 +11360,9 @@
   "@homeBarStyleHideOnScroll": {
     "description": "Navigation bar style settings: switch for hiding the bottom bar when scrolling down."
   },
-  "homeBarStyleHideOnScrollSubtitle": "Makes room while you scroll down, and comes back when you scroll up or reach the top",
-  "@homeBarStyleHideOnScrollSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the hide-on-scroll switch."
-  },
   "homeBarStyleIndicatorFollows": "Indicator follows swipes",
   "@homeBarStyleIndicatorFollows": {
     "description": "Navigation bar style settings: switch for the indicator following swipes."
-  },
-  "homeBarStyleIndicatorFollowsSubtitle": "When swiping between pages, the selection indicator moves with your finger",
-  "@homeBarStyleIndicatorFollowsSubtitle": {
-    "description": "Navigation bar style settings: subtitle of the indicator-follows-swipes switch."
   },
   "codeBlockPanelTitle": "Code block",
   "@codeBlockPanelTitle": {
@@ -11566,10 +11422,6 @@
   "@codeBlockStyleTitle": {
     "description": "Settings entry and page title: code block style."
   },
-  "codeBlockStyleSubtitle": "Theme, line numbers, font and header",
-  "@codeBlockStyleSubtitle": {
-    "description": "Subtitle of the code block style settings entry."
-  },
   "codeBlockStyleTabTheme": "Theme",
   "@codeBlockStyleTabTheme": {
     "description": "Code block style page tab: theme."
@@ -11606,33 +11458,17 @@
   "@codeBlockLineNumbersTitle": {
     "description": "Code block style switch: line numbers."
   },
-  "codeBlockLineNumbersSubtitle": "Number each line of code",
-  "@codeBlockLineNumbersSubtitle": {
-    "description": "Description of the line numbers switch."
-  },
   "codeBlockHeaderTitle": "Header bar",
   "@codeBlockHeaderTitle": {
     "description": "Code block style switch: header bar."
-  },
-  "codeBlockHeaderSubtitle": "Show the language and a copy button on top",
-  "@codeBlockHeaderSubtitle": {
-    "description": "Description of the header bar switch."
   },
   "codeBlockAutoDetectTitle": "Detect language",
   "@codeBlockAutoDetectTitle": {
     "description": "Code block style switch: detect language."
   },
-  "codeBlockAutoDetectSubtitle": "Guess the language of code blocks that don't have one",
-  "@codeBlockAutoDetectSubtitle": {
-    "description": "Description of the detect language switch."
-  },
   "codeBlockBorderTitle": "Border",
   "@codeBlockBorderTitle": {
     "description": "Code block style switch: border."
-  },
-  "codeBlockBorderSubtitle": "Outline code blocks with a thin border",
-  "@codeBlockBorderSubtitle": {
-    "description": "Description of the border switch."
   },
   "codeBlockRadiusTitle": "Corner radius",
   "@codeBlockRadiusTitle": {
@@ -11650,7 +11486,7 @@
   "@codeBlockFontBody": {
     "description": "Code font option: use the body font."
   },
-  "codeBlockFontMissing": "The selected font file is no longer on this device, so code uses the system monospace font for now. Import it again in Body font & layout, or pick another font.",
+  "codeBlockFontMissing": "Font file missing; using system monospace font.",
   "@codeBlockFontMissing": {
     "description": "Code block style: note under the font group when the selected imported font file is no longer on this device."
   },
@@ -11945,15 +11781,15 @@
   "@appSurfaceAreaModeCustom": {"description": "背景与材质设置：区域背景取值方式，用区域自己的背景。"},
   "appSurfaceAreaFollowNote": "Uses the global background (currently: {kind}).",
   "@appSurfaceAreaFollowNote": {"description": "背景与材质设置：区域跟随全局时的说明，kind 为全局背景的类型名。", "placeholders": {"kind": {"type": "String"}}},
-  "appSurfaceAreaOffNote": "This area shows no background and keeps the theme color.",
+  "appSurfaceAreaOffNote": "No background; uses theme surface.",
   "@appSurfaceAreaOffNote": {"description": "背景与材质设置：区域选择不显示时的说明。"},
-  "appSurfaceAreaCustomNote": "This area uses its own background set below; its image and parameters can each follow the global background or another page.",
+  "appSurfaceAreaCustomNote": "Uses custom settings below; image & adjustments can follow another page.",
   "@appSurfaceAreaCustomNote": {"description": "背景与材质设置：区域选择单独设置时的说明。"},
   "appSurfaceAreaPreviewNote": "Only shown when the preview page's paper follows the theme.",
   "@appSurfaceAreaPreviewNote": {"description": "背景与材质设置：预览区域说明的补充行。"},
   "appSurfaceGlobalBackground": "Global background",
   "@appSurfaceGlobalBackground": {"description": "背景与材质设置：全局背景编辑分组的标题。"},
-  "appSurfaceGlobalFooter": "Every area follows the global background unless you pick it above and set it separately.",
+  "appSurfaceGlobalFooter": "Areas follow Global by default; customize any area above.",
   "@appSurfaceGlobalFooter": {"description": "背景与材质设置：全局背景分组的附注。"},
   "appSurfaceAreaBackground": "Own background",
   "@appSurfaceAreaBackground": {"description": "背景与材质设置：区域单独设置时背景编辑分组的标题。"},
@@ -11981,7 +11817,7 @@
   "@appSurfaceImageImportFailed": {"description": "背景与材质设置：背景图导入失败时的提示条。"},
   "appSurfaceFocus": "Focus",
   "@appSurfaceFocus": {"description": "背景与材质设置：背景图焦点取景器的标题。"},
-  "appSurfaceFocusHint": "Tap or drag on the image to choose which part stays in view when it's cropped.",
+  "appSurfaceFocusHint": "Tap or drag to set crop focus",
   "@appSurfaceFocusHint": {"description": "背景与材质设置：焦点取景器的说明。"},
   "appSurfaceFocusSemantics": "Background focus: {x}% across, {y}% down",
   "@appSurfaceFocusSemantics": {"description": "背景与材质设置：焦点取景器的读屏标签，x / y 为 0–100 的位置。", "placeholders": {"x": {"type": "String"}, "y": {"type": "String"}}},
@@ -11993,7 +11829,7 @@
   "@appSurfaceScrimDark": {"description": "背景与材质设置：深色主题下叠在背景图上的遮罩不透明度滑块。"},
   "appSurfaceFollowSource": "Follow from",
   "@appSurfaceFollowSource": {"description": "背景与材质设置：区域单独设置的图片背景里，图片与参数跟随哪个页面的设置行标题与面板标题。"},
-  "appSurfaceFollowSourceHint": "When Image or Parameters below follow, they use what the chosen page currently shows and update when it changes.",
+  "appSurfaceFollowSourceHint": "Syncs the selected page's current settings when following.",
   "@appSurfaceFollowSourceHint": {"description": "背景与材质设置：跟随来源面板顶部的说明。"},
   "appSurfaceSourceShows": "Currently: {kind}",
   "@appSurfaceSourceShows": {"description": "背景与材质设置：跟随来源面板里每个选项的说明，kind 为该页面当前显示的背景类型名。", "placeholders": {"kind": {"type": "String"}}},
@@ -12007,7 +11843,7 @@
   "@appSurfaceFollowImage": {"description": "背景与材质设置：开关：图片跟随所选来源，source 为来源页面名。", "placeholders": {"source": {"type": "String"}}},
   "appSurfaceFollowParams": "Use the parameters from {source}",
   "@appSurfaceFollowParams": {"description": "背景与材质设置：开关：参数整块跟随所选来源，source 为来源页面名。", "placeholders": {"source": {"type": "String"}}},
-  "appSurfaceFollowParamsHint": "Focus, blur and veils follow together",
+  "appSurfaceFollowParamsHint": "Sync focus, blur & veil",
   "@appSurfaceFollowParamsHint": {"description": "背景与材质设置：参数跟随开关的说明。"},
   "appSurfaceFollowImageNote": "Using the image from {source}",
   "@appSurfaceFollowImageNote": {"description": "背景与材质设置：图片跟随来源时缩略图旁的说明，source 为来源页面名。", "placeholders": {"source": {"type": "String"}}},
@@ -12019,8 +11855,6 @@
   "@appSurfaceGlassClassic": {"description": "背景与材质设置：组件材质，经典实色。"},
   "appSurfaceGlassGlass": "Glass",
   "@appSurfaceGlassGlass": {"description": "背景与材质设置：组件材质，毛玻璃。"},
-  "appSurfaceGlassStyleFooter": "Glass lets the background and content show through components; Classic keeps them solid.",
-  "@appSurfaceGlassStyleFooter": {"description": "背景与材质设置：组件风格分组的附注。"},
   "appSurfaceGlassPerComponent": "Per component",
   "@appSurfaceGlassPerComponent": {"description": "背景与材质设置：各类组件材质覆盖分组的标题。"},
   "appSurfaceComponentTopBars": "Page top bars",
@@ -12053,8 +11887,6 @@
   "@appSurfaceGlassTintColor": {"description": "背景与材质设置：自定义玻璃底色的颜色行。"},
   "appSurfaceGlassBorder": "Outline",
   "@appSurfaceGlassBorder": {"description": "背景与材质设置：玻璃边缘细描边开关。"},
-  "appSurfaceGlassBorderSubtitle": "Outlines components on backgrounds close to their color",
-  "@appSurfaceGlassBorderSubtitle": {"description": "背景与材质设置：玻璃描边开关的说明。"},
   "appSurfaceGlassHighContrast": "In high contrast mode, glass automatically turns opaque.",
   "@appSurfaceGlassHighContrast": {"description": "背景与材质设置：玻璃质感分组的附注。"},
   "appSurfacePreviewLabel": "Background and material preview",
@@ -12069,8 +11901,6 @@
   "@appSurfacePreviewCardBody2": {"description": "背景与材质设置预览：第二张示例卡片的正文。"},
   "diaryToolbarSizeTitle": "Toolbar size",
   "@diaryToolbarSizeTitle": {"description": "Editor settings: title of the option that sets the size of the editor's floating toolbar."},
-  "diaryToolbarSizeSubtitle": "Buttons and icons scale together. Tools that no longer fit in one row go into More.",
-  "@diaryToolbarSizeSubtitle": {"description": "Editor settings: description of the toolbar size option."},
   "diaryToolbarSizeSmall": "Small",
   "@diaryToolbarSizeSmall": {"description": "Toolbar size: small."},
   "diaryToolbarSizeStandard": "Standard",
@@ -13380,7 +13210,7 @@
   "@exploreLookCompactNumbers": {
     "description": "Customize Explore appearance tab: Abbreviate large numbers."
   },
-  "exploreLookCompactNumbersSubtitle": "Show 12,345 as 12K",
+  "exploreLookCompactNumbersSubtitle": "e.g., 12K",
   "@exploreLookCompactNumbersSubtitle": {
     "description": "Customize Explore appearance tab: Show 12,345 as 12K."
   },
@@ -13388,15 +13218,11 @@
   "@exploreLookAnimations": {
     "description": "Customize Explore appearance tab: Chart animations."
   },
-  "exploreLookAnimationsSubtitle": "Charts grow and numbers count up when shown",
-  "@exploreLookAnimationsSubtitle": {
-    "description": "Customize Explore appearance tab: Charts grow and numbers count up when shown."
-  },
   "exploreLookWide": "Wide screens",
   "@exploreLookWide": {
     "description": "Customize Explore appearance tab: Wide screens."
   },
-  "exploreLookWideFooter": "Narrow screens such as phones always use one column.",
+  "exploreLookWideFooter": "Always single-column on narrow screens.",
   "@exploreLookWideFooter": {
     "description": "Customize Explore appearance tab: Narrow screens such as phones always use one column.."
   },
@@ -13420,15 +13246,11 @@
   "@exploreRangeBar": {
     "description": "Customize Explore range tab switch: Show the range bar."
   },
-  "exploreRangeBarSubtitle": "Switch between this week, month, year and all time at the top of Explore",
-  "@exploreRangeBarSubtitle": {
-    "description": "Customize Explore range tab switch subtitle: Switch between this week, month, year and all time at the top of Explore."
-  },
   "exploreRangeCurrent": "Range",
   "@exploreRangeCurrent": {
     "description": "Customize Explore range tab: current range: Range."
   },
-  "exploreRangeFooter": "The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans.",
+  "exploreRangeFooter": "Applies to dashboard, tags, habits, mood, places & weather cards.",
   "@exploreRangeFooter": {
     "description": "Customize Explore range tab footer: The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans.."
   },
@@ -13456,7 +13278,7 @@
   "@settingsFeaturesComments": {
     "description": "Feature management: title of the comments switch."
   },
-  "settingsFeaturesCommentsSubtitle": "Leave notes at the end of a diary when you reread it; the entry stays as written",
+  "settingsFeaturesCommentsSubtitle": "Add follow-up notes at the end",
   "@settingsFeaturesCommentsSubtitle": {
     "description": "Feature management: subtitle of the comments switch."
   },
@@ -13867,7 +13689,7 @@
   "@lanSyncTitle": {
     "description": "Title of the LAN sync page and its settings entry."
   },
-  "lanSyncEntrySubtitleUnpaired": "Sync diaries between devices on the same Wi-Fi",
+  "lanSyncEntrySubtitleUnpaired": "Sync on the same Wi-Fi",
   "@lanSyncEntrySubtitleUnpaired": {
     "description": "Settings entry subtitle when no device is paired yet."
   },
@@ -14012,7 +13834,7 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "Sync with paired devices automatically while Jotsy is open",
+  "lanSyncAutoSyncSubtitle": "Auto-sync while Jotsy is open",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
   },
@@ -14020,7 +13842,7 @@
   "@lanSyncSyncSettings": {
     "description": "Switch: also sync app settings."
   },
-  "lanSyncSyncSettingsSubtitle": "Appearance, editor and other settings sync too when both devices turn this on. Tag order, mood emojis and colors, and turning on features like comments or notebooks always sync",
+  "lanSyncSyncSettingsSubtitle": "Sync appearance & editor settings when both enable it (tag order & moods always sync)",
   "@lanSyncSyncSettingsSubtitle": {
     "description": "Subtitle of the sync settings switch."
   },
@@ -14936,11 +14758,7 @@
   "@lanSyncOfflineUseLastAddress": {
     "description": "Caption under the sync button on the device page when the peer is offline but its last address is known."
   },
-  "lanSyncPeerAutoSyncSubtitle": "Sync with this device automatically while the app is open",
-  "@lanSyncPeerAutoSyncSubtitle": {
-    "description": "Subtitle of the per-device auto sync switch."
-  },
-  "lanSyncPeerAutoSyncGlobalOff": "Auto sync is off in Sync options, so this has no effect for now",
+  "lanSyncPeerAutoSyncGlobalOff": "Paused while global auto-sync is off",
   "@lanSyncPeerAutoSyncGlobalOff": {
     "description": "Subtitle of the per-device auto sync switch while global auto sync is off."
   },
@@ -15050,7 +14868,7 @@
   "@settingsFeaturesAi": {
     "description": "Feature toggle title for the AI assistant."
   },
-  "settingsFeaturesAiSubtitle": "Write, reflect, recap and chat with your own AI API",
+  "settingsFeaturesAiSubtitle": "Write, recap & chat with your own AI API",
   "@settingsFeaturesAiSubtitle": {
     "description": "Feature toggle subtitle for the AI assistant."
   },
@@ -15362,11 +15180,7 @@
   "@aiSettingsTitle": {
     "description": "Title of the AI settings page and its settings entry."
   },
-  "aiSettingsEntrySubtitle": "Providers, models, personas and privacy",
-  "@aiSettingsEntrySubtitle": {
-    "description": "Subtitle of the AI entry on the settings home."
-  },
-  "aiSettingsFooter": "Nothing goes through the developer: requests go straight from this device to the provider you set up. API keys stay on this device and never enter backups or sync.",
+  "aiSettingsFooter": "Requests go directly to your provider. API keys stay on this device and never sync or back up.",
   "@aiSettingsFooter": {
     "description": "Footer explaining AI privacy on the AI settings page."
   },
@@ -15428,15 +15242,11 @@
   "@aiRoutingTitle": {
     "description": "Title of the per-task model assignment page."
   },
-  "aiRoutingSubtitle": "Use different models for different features",
-  "@aiRoutingSubtitle": {
-    "description": "Subtitle of the model assignment entry."
-  },
   "aiGroupFeatures": "Features",
   "@aiGroupFeatures": {
     "description": "AI settings group title."
   },
-  "aiGroupFeaturesFooter": "Turning a feature off only hides it. Existing AI records are kept.",
+  "aiGroupFeaturesFooter": "Turning off only hides entries; existing records stay.",
   "@aiGroupFeaturesFooter": {
     "description": "Footer of the AI features group."
   },
@@ -15444,7 +15254,7 @@
   "@aiModuleWriting": {
     "description": "AI module name."
   },
-  "aiModuleWritingSubtitle": "Continue, polish, change tone, translate and your own commands in the editor",
+  "aiModuleWritingSubtitle": "Continue, polish, translate & custom actions",
   "@aiModuleWritingSubtitle": {
     "description": "AI module description."
   },
@@ -15452,7 +15262,7 @@
   "@aiModuleSuggest": {
     "description": "AI module name."
   },
-  "aiModuleSuggestSubtitle": "Generate titles and suggest tags and moods",
+  "aiModuleSuggestSubtitle": "Suggest titles, tags & moods",
   "@aiModuleSuggestSubtitle": {
     "description": "AI module description."
   },
@@ -15460,7 +15270,7 @@
   "@aiModuleReply": {
     "description": "AI module name."
   },
-  "aiModuleReplySubtitle": "Let AI read an entry and respond to you on the reading page",
+  "aiModuleReplySubtitle": "Generate a reply after reading",
   "@aiModuleReplySubtitle": {
     "description": "AI module description."
   },
@@ -15468,7 +15278,7 @@
   "@aiModulePrompts": {
     "description": "AI module name."
   },
-  "aiModulePromptsSubtitle": "A few questions when you don't know what to write",
+  "aiModulePromptsSubtitle": "Suggest writing prompts",
   "@aiModulePromptsSubtitle": {
     "description": "AI module description."
   },
@@ -15476,7 +15286,7 @@
   "@aiModuleRecap": {
     "description": "AI module name."
   },
-  "aiModuleRecapSubtitle": "Summaries by week, month, year or notebook",
+  "aiModuleRecapSubtitle": "Summarize by week, month, year or notebook",
   "@aiModuleRecapSubtitle": {
     "description": "AI module description."
   },
@@ -15484,7 +15294,7 @@
   "@aiModuleChat": {
     "description": "AI module name."
   },
-  "aiModuleChatSubtitle": "Ask about your journal, or let the AI look things up, write entries, organize and change settings",
+  "aiModuleChatSubtitle": "Ask, analyze & organize your diaries",
   "@aiModuleChatSubtitle": {
     "description": "AI module description."
   },
@@ -15492,7 +15302,7 @@
   "@aiModuleVision": {
     "description": "AI module name."
   },
-  "aiModuleVisionSubtitle": "Send photos from entries and from the chat along with the text; text only if the model can't take images",
+  "aiModuleVisionSubtitle": "Send images to vision-capable models",
   "@aiModuleVisionSubtitle": {
     "description": "AI module description."
   },
@@ -15504,17 +15314,13 @@
   "@aiOptionAutoSuggest": {
     "description": "AI option under smart fill."
   },
-  "aiOptionAutoSuggestSubtitle": "Sends the entry once to suggest a title, tags and mood; nothing is filled in until you tap it",
+  "aiOptionAutoSuggestSubtitle": "Send entry for suggestions; tap to apply",
   "@aiOptionAutoSuggestSubtitle": {
     "description": "Explanation of the auto-suggest option."
   },
   "aiOptionAutoReply": "Respond after publishing",
   "@aiOptionAutoReply": {
     "description": "AI option under reflections."
-  },
-  "aiOptionAutoReplySubtitle": "Each new entry is sent once for a reflection",
-  "@aiOptionAutoReplySubtitle": {
-    "description": "Explanation of the auto-reply option."
   },
   "aiOptionPromptsStrip": "Show prompts on new entries",
   "@aiOptionPromptsStrip": {
@@ -15528,7 +15334,7 @@
   "@aiOptionPromptsRecent": {
     "description": "AI option under writing prompts."
   },
-  "aiOptionPromptsRecentSubtitle": "Sends excerpts of your latest entries for more personal prompts",
+  "aiOptionPromptsRecentSubtitle": "Base prompts on recent entries",
   "@aiOptionPromptsRecentSubtitle": {
     "description": "Explanation of using recent entries for prompts."
   },
@@ -15583,10 +15389,6 @@
   "aiOptionRetrieval": "Finding entries",
   "@aiOptionRetrieval": {
     "description": "Choice of chat retrieval mode."
-  },
-  "aiOptionRetrievalSubtitle": "Smart understands the question first; keywords only match words; recent only reads the latest days",
-  "@aiOptionRetrievalSubtitle": {
-    "description": "Explanation of retrieval modes."
   },
   "aiRetrievalSmart": "Smart",
   "@aiRetrievalSmart": {
@@ -15675,17 +15477,9 @@
   "@aiPersonasTitle": {
     "description": "Title of the personas page."
   },
-  "aiPersonasSubtitle": "Whose voice reflections, chats and recaps use",
-  "@aiPersonasSubtitle": {
-    "description": "Subtitle of the personas entry."
-  },
   "aiActionsTitle": "Writing commands",
   "@aiActionsTitle": {
     "description": "Title of the writing commands page."
-  },
-  "aiActionsSubtitle": "Reorder, hide, rewrite prompts or add your own",
-  "@aiActionsSubtitle": {
-    "description": "Subtitle of the writing commands entry."
   },
   "aiProfileTitle": "About me & style",
   "@aiProfileTitle": {
@@ -15735,10 +15529,6 @@
   "@aiCreativity": {
     "description": "Choice of AI creativity."
   },
-  "aiCreativitySubtitle": "Only applies to providers that accept a temperature",
-  "@aiCreativitySubtitle": {
-    "description": "Explanation of the creativity option."
-  },
   "aiCreativityPrecise": "Precise",
   "@aiCreativityPrecise": {
     "description": "Creativity option."
@@ -15759,19 +15549,11 @@
   "@aiPrivacyTitle": {
     "description": "Title of the AI privacy page."
   },
-  "aiPrivacySubtitle": "What is sent and which entries are left out",
-  "@aiPrivacySubtitle": {
-    "description": "Subtitle of the AI privacy entry."
-  },
   "aiUsageTitle": "Usage",
   "@aiUsageTitle": {
     "description": "Title of the AI usage page."
   },
-  "aiUsageSubtitle": "Requests and tokens sent from this device",
-  "@aiUsageSubtitle": {
-    "description": "Subtitle of the AI usage entry."
-  },
-  "aiProvidersFooter": "Without a default model, the first usable provider is used; change it in Model assignment.",
+  "aiProvidersFooter": "Uses the first usable provider when no default model is set.",
   "@aiProvidersFooter": {
     "description": "Footer of the AI providers list."
   },
@@ -15944,15 +15726,11 @@
   "@aiModelReasoningToggle": {
     "description": "Model reasoning toggle."
   },
-  "aiModelReasoningSubtitle": "Ask the model for its thinking; retried without it if the model doesn't support it",
-  "@aiModelReasoningSubtitle": {
-    "description": "Explanation of the reasoning toggle."
-  },
   "aiModelToolsToggle": "Supports tool calling",
   "@aiModelToolsToggle": {
     "description": "Toggle for whether the model supports tool calling (lets the assistant operate the app)."
   },
-  "aiModelToolsSubtitle": "Lets the assistant operate the app; falls back to plain Q&A if the model doesn't support it",
+  "aiModelToolsSubtitle": "Allow calling tools to operate the app",
   "@aiModelToolsSubtitle": {
     "description": "Explanation of the tool calling toggle."
   },
@@ -16704,7 +16482,7 @@
   "@aiOptionAgentChanges": {
     "description": "AI settings: toggle that lets the assistant change data."
   },
-  "aiOptionAgentChangesSubtitle": "Write and edit entries, organize tags and notebooks, add to-dos, change settings; every change can be undone and deletions are confirmed first",
+  "aiOptionAgentChangesSubtitle": "Create/edit entries, tags & to-dos (undoable; deletes confirm)",
   "@aiOptionAgentChangesSubtitle": {
     "description": "Explanation of the allow-changes toggle."
   },
@@ -16712,7 +16490,7 @@
   "@aiOptionAgentConfirm": {
     "description": "AI settings: confirm before every change."
   },
-  "aiOptionAgentConfirmSubtitle": "When off, changes happen right away and can be undone; deletions are always confirmed",
+  "aiOptionAgentConfirmSubtitle": "Run directly when off (deletes still confirm)",
   "@aiOptionAgentConfirmSubtitle": {
     "description": "Explanation of the confirm-changes toggle."
   },
@@ -16767,7 +16545,7 @@
   "@aiOptionAgent": {
     "description": "AI settings: toggle for tool use in chat."
   },
-  "aiOptionAgentSubtitle": "Look up and count entries, check the calendar and to-dos, open pages; when off or unsupported, it only answers from retrieved entries",
+  "aiOptionAgentSubtitle": "Query entries & act in-app; search-only when off",
   "@aiOptionAgentSubtitle": {
     "description": "Explanation of the tool-use toggle."
   },
@@ -16775,7 +16553,7 @@
   "@aiOptionAgentSteps": {
     "description": "AI settings: how many rounds of tool calls one reply may use."
   },
-  "aiOptionAgentStepsSubtitle": "Each step can call several tools; when limited, the last step only answers. With no limit, you can stop it anytime",
+  "aiOptionAgentStepsSubtitle": "Max tool-calling rounds per reply",
   "@aiOptionAgentStepsSubtitle": {
     "description": "Explanation of the max steps option."
   },
@@ -16916,7 +16694,7 @@
   "@aiProviderStream": {
     "description": "Provider streaming toggle."
   },
-  "aiProviderStreamSubtitle": "Show answers as they are written; turn off if a relay doesn't support it",
+  "aiProviderStreamSubtitle": "Stream replies; turn off if unsupported",
   "@aiProviderStreamSubtitle": {
     "description": "Explanation of the streaming toggle."
   },
@@ -16924,7 +16702,7 @@
   "@aiProviderIncludeUsage": {
     "description": "Provider include-usage toggle."
   },
-  "aiProviderIncludeUsageSubtitle": "Ask for token usage while streaming; turn off if requests fail",
+  "aiProviderIncludeUsageSubtitle": "Request token usage while streaming; turn off on error",
   "@aiProviderIncludeUsageSubtitle": {
     "description": "Explanation of the include-usage toggle."
   },
@@ -16932,7 +16710,7 @@
   "@aiProviderSendTemperature": {
     "description": "Provider send-temperature toggle."
   },
-  "aiProviderSendTemperatureSubtitle": "Newer Claude models reject it, so it's off for Anthropic",
+  "aiProviderSendTemperatureSubtitle": "Some models reject it; off by default for Anthropic",
   "@aiProviderSendTemperatureSubtitle": {
     "description": "Explanation of the send-temperature toggle."
   },
@@ -17187,7 +16965,7 @@
       }
     }
   },
-  "aiActionsFooter": "Drag to reorder. The order here is the order in the editor.",
+  "aiActionsFooter": "Drag to reorder actions in the editor.",
   "@aiActionsFooter": {
     "description": "Footer of the writing commands list."
   },
@@ -17296,7 +17074,7 @@
   "@aiProfileStyleHint": {
     "description": "Hint of the writing style field."
   },
-  "aiProfileFooter": "These are sent along with every request. Leave them empty to send nothing.",
+  "aiProfileFooter": "Sent with every request; leave blank to omit.",
   "@aiProfileFooter": {
     "description": "Footer of the profile page."
   },
@@ -17304,7 +17082,7 @@
   "@aiPrivacySendGroup": {
     "description": "Group of metadata toggles."
   },
-  "aiPrivacySendFooter": "Titles and text are always sent. Private notebooks, the recycle bin and sealed time capsules are never sent.",
+  "aiPrivacySendFooter": "Private notebooks, Recycle Bin & sealed capsules are never sent.",
   "@aiPrivacySendFooter": {
     "description": "Footer of the metadata toggles."
   },
@@ -17373,7 +17151,7 @@
   "@aiPrivacyBudget": {
     "description": "Choice of the context word budget."
   },
-  "aiPrivacyBudgetSubtitle": "Entries are sent in full; text is cut only when one request would go over this.",
+  "aiPrivacyBudgetSubtitle": "Total word cap per request",
   "@aiPrivacyBudgetSubtitle": {
     "description": "Explains “Send at most”: no per-entry limit, only the total of one request is capped."
   },
@@ -17391,10 +17169,6 @@
   "@aiPrivacyConfirmGroup": {
     "description": "Group of confirmation options."
   },
-  "aiPrivacyConfirmSubtitle": "First time: once per provider. Multiple entries: chats and recaps always show what will be sent. Always: confirm every request.",
-  "@aiPrivacyConfirmSubtitle": {
-    "description": "Explanation of confirmation modes."
-  },
   "aiConfirmFirstTime": "First time",
   "@aiConfirmFirstTime": {
     "description": "Confirmation mode."
@@ -17411,7 +17185,7 @@
   "@aiPrivacyAllowPrivate": {
     "description": "Option allowing single-entry AI on private entries."
   },
-  "aiPrivacyAllowPrivateSubtitle": "The writing assistant and reflections become available in private notebooks. Chats and recaps still never read them.",
+  "aiPrivacyAllowPrivateSubtitle": "Writing & replies only; chats and recaps still skip them",
   "@aiPrivacyAllowPrivateSubtitle": {
     "description": "Explanation of the private entries option."
   },
@@ -17505,7 +17279,7 @@
   "@aiPrivacyRecordsGroup": {
     "description": "Group title for stored AI records."
   },
-  "aiPrivacyRecordsFooter": "Chats, reflections and recaps are saved on this device and in full backups. They are never synced over the local network.",
+  "aiPrivacyRecordsFooter": "Stored locally, included in full backups, excluded from LAN sync.",
   "@aiPrivacyRecordsFooter": {
     "description": "Footer explaining where AI records are kept."
   },
@@ -18521,10 +18295,6 @@
   "@aiSettingsOpenHub": {
     "description": "Tile on the AI settings page opening the hub."
   },
-  "aiSettingsOpenHubSubtitle": "Ask your diary and write recaps",
-  "@aiSettingsOpenHubSubtitle": {
-    "description": "Subtitle of the open hub tile."
-  },
   "aiProtocolOpenAiResponses": "OpenAI Responses",
   "@aiProtocolOpenAiResponses": {
     "description": "Name of the OpenAI Responses API protocol."
@@ -18635,7 +18405,7 @@
   "@cloudIncrementalSectionTitle": {
     "description": "Title of the incremental backup group on a backup location."
   },
-  "cloudIncrementalSectionHint": "“Back up” uploads only new photos and changed data; anything already on the drive is never uploaded again. Restoring on this device downloads only what is missing, saving your drive’s traffic quota.",
+  "cloudIncrementalSectionHint": "Uploads only changes and new media; downloads only missing files on restore.",
   "@cloudIncrementalSectionHint": {
     "description": "Explanation of the incremental backup group."
   },
@@ -18643,7 +18413,7 @@
   "@cloudIncrementalKeepTitle": {
     "description": "How many incremental backups to keep."
   },
-  "cloudIncrementalKeepSubtitle": "Older incremental backups are deleted automatically, along with photos and media used only by them",
+  "cloudIncrementalKeepSubtitle": "Older snapshots & unused media are pruned automatically",
   "@cloudIncrementalKeepSubtitle": {
     "description": "Explanation of the keep setting."
   },
@@ -18664,11 +18434,11 @@
   "@cloudAutoBackupTitle": {
     "description": "Automatic backup switch."
   },
-  "cloudAutoBackupSubtitle": "Backs up quietly when you open or leave the app once it is due. If more than 50 MB is new, it waits for you to back up manually",
+  "cloudAutoBackupSubtitle": "Quiet background backup on schedule; manual if over 50 MB",
   "@cloudAutoBackupSubtitle": {
     "description": "Automatic backup switch subtitle."
   },
-  "cloudAutoBackupNeedsChain": "Back up manually once before turning this on",
+  "cloudAutoBackupNeedsChain": "Run one manual backup first",
   "@cloudAutoBackupNeedsChain": {
     "description": "Automatic backup subtitle before the first incremental backup."
   },
@@ -18905,19 +18675,19 @@
   "@settingsAppLockAndPasscode": {"description": "Settings row (Data & security group) and page title for app lock and the verification method."},
   "appLockMethodTitle": "Verification method",
   "@appLockMethodTitle": {"description": "Group title for choosing the verification method."},
-  "appLockMethodFooter": "App lock, locked notebooks and LAN pairing confirmation all use this method.",
+  "appLockMethodFooter": "Used for App Lock, locked notebooks & LAN pairing.",
   "@appLockMethodFooter": {"description": "Footer under the verification method group."},
   "appLockNeedsPasscode": "This device has no system verification. Set an app passcode below first.",
   "@appLockNeedsPasscode": {"description": "Subtitle of the disabled app lock switch on devices without system verification and no app passcode."},
   "appLockMethodSystem": "System verification",
   "@appLockMethodSystem": {"description": "Verification method option: system verification."},
-  "appLockMethodSystemDescription": "Fingerprint, face or your phone's screen lock",
+  "appLockMethodSystemDescription": "Biometrics or device screen lock",
   "@appLockMethodSystemDescription": {"description": "Description of the system verification option."},
   "appLockMethodSystemUnavailable": "Not available on this device",
   "@appLockMethodSystemUnavailable": {"description": "Description of the disabled system verification option on devices without it."},
   "appLockMethodPasscode": "App passcode",
   "@appLockMethodPasscode": {"description": "Verification method option: the app passcode."},
-  "appLockMethodPasscodeDescription": "A PIN or pattern of its own, separate from your screen lock",
+  "appLockMethodPasscodeDescription": "Dedicated PIN or pattern",
   "@appLockMethodPasscodeDescription": {"description": "Description of the app passcode option."},
   "passcodeCurrentForm": "Current: {form}",
   "@passcodeCurrentForm": {
@@ -18928,13 +18698,13 @@
   },
   "passcodeBiometric": "Fingerprint / face quick unlock",
   "@passcodeBiometric": {"description": "Switch title: allow fingerprint or face instead of the app passcode."},
-  "passcodeBiometricSubtitle": "Unlock with your fingerprint or face instead of the passcode. Turning off app lock or changing the passcode still needs the passcode.",
+  "passcodeBiometricSubtitle": "Sensitive actions still require passcode",
   "@passcodeBiometricSubtitle": {"description": "Switch subtitle for biometric quick unlock."},
   "appLockStatusPasscode": "On · App passcode",
   "@appLockStatusPasscode": {"description": "Settings row subtitle: app lock on with the app passcode."},
   "appLockStatusSystem": "On · System verification",
   "@appLockStatusSystem": {"description": "Settings row subtitle: app lock on with system verification."},
-  "appLockStatusOffPasscode": "Off · Locked notebooks use the app passcode",
+  "appLockStatusOffPasscode": "Off · Locked notebooks use passcode",
   "@appLockStatusOffPasscode": {"description": "Settings row subtitle: app lock off, but an app passcode is set for locked notebooks."},
   "appLockStatusOff": "Off",
   "@appLockStatusOff": {"description": "Settings row subtitle: app lock off."},
@@ -18948,8 +18718,6 @@
   "@settingsGroupDataSecurity": {"description": "Settings home group title: data management, LAN sync and app lock."},
   "settingsAppearance": "Appearance",
   "@settingsAppearance": {"description": "Settings home row and page title for appearance settings."},
-  "settingsAppearanceSubtitle": "Theme, background and page styles",
-  "@settingsAppearanceSubtitle": {"description": "Settings home row subtitle summarizing the appearance page."},
   "settingsEditor": "Editor",
   "@settingsEditor": {"description": "Settings home row title that opens the editor settings page."},
   "settingsThemeGroup": "Theme",
@@ -18996,8 +18764,6 @@
   "@appLockAfterLeavingNever": {"description": "Lock delay option: never lock while the app keeps running; only when it is opened again (the default)."},
   "appLockOnScreenOff": "Lock when the screen locks",
   "@appLockOnScreenOff": {"description": "Nested switch under the app lock switch (Android): lock when the phone locks or the screen turns off."},
-  "appLockOnScreenOffSubtitle": "After the phone locks or the screen turns off, coming back needs verification",
-  "@appLockOnScreenOffSubtitle": {"description": "Subtitle of the lock-when-the-screen-locks switch."},
   "appLockWhenIdle": "Lock when idle",
   "@appLockWhenIdle": {"description": "Nested row under the app lock switch (desktop) and title of its sheet: lock when there is no input for a while."},
   "appLockWhenIdleHint": "Locks when the window stays open but the mouse, touchpad and keyboard go unused for a while.",
@@ -19006,13 +18772,13 @@
   "@appLockWhenIdleOff": {"description": "Lock-when-idle option: do not lock on idle."},
   "appLockAutoPrompt": "Ask right away",
   "@appLockAutoPrompt": {"description": "Nested switch under the app lock switch: show biometric or system verification as soon as the lock screen appears."},
-  "appLockAutoPromptSubtitle": "Show fingerprint, face or system verification as soon as the lock screen appears. When off, tap to verify.",
+  "appLockAutoPromptSubtitle": "Prompt automatically when locked",
   "@appLockAutoPromptSubtitle": {"description": "Subtitle of the ask-right-away switch."},
   "appLockPrivacyTitle": "Privacy",
   "@appLockPrivacyTitle": {"description": "Title of the privacy group on the app lock settings page (Android)."},
   "appLockSecureScreen": "Block screenshots",
   "@appLockSecureScreen": {"description": "Switch in the privacy group (Android): block screenshots and screen recording."},
-  "appLockSecureScreenSubtitle": "Screenshots and screen recordings show nothing, and recent apps hide the app's content",
+  "appLockSecureScreenSubtitle": "Block screenshots, recording & recent-apps preview",
   "@appLockSecureScreenSubtitle": {"description": "Subtitle of the block-screenshots switch."},
   "appLockLoosenReason": "Verify your identity to relax app lock",
   "@appLockLoosenReason": {"description": "Verification reason before relaxing app lock (locking later, turning off screen-lock or idle locking, allowing screenshots)."},
@@ -19334,13 +19100,13 @@
   "@diaryTagFilterMultiSelectTipDesktop": {"description": "One-time hint on desktop after a click replaced the selected home tag filter. {key} is the modifier key name (Ctrl, or ⌘ on macOS).", "placeholders": {"key": {"type": "String", "example": "Ctrl"}}},
   "settingsPublishOnLeave": "Publish new diaries when going back",
   "@settingsPublishOnLeave": {"description": "Editor settings switch: going back from a new diary publishes it directly instead of keeping it in Drafts."},
-  "settingsPublishOnLeaveSubtitle": "Going back from a new diary saves it as a diary, not a draft",
+  "settingsPublishOnLeaveSubtitle": "Publish on back instead of saving a draft",
   "@settingsPublishOnLeaveSubtitle": {"description": "Subtitle of the \"Publish new diaries when going back\" switch."},
   "publishOnLeaveFailedKeptDraft": "Couldn't publish the diary. It's kept in Drafts.",
   "@publishOnLeaveFailedKeptDraft": {"description": "Hint when going back from a new diary failed to publish it; the diary was kept in Drafts instead."},
   "settingsManualSave": "Save edits manually",
   "@settingsManualSave": {"description": "Editor settings switch: edits to existing diaries are saved only when the user taps Save instead of automatically."},
-  "settingsManualSaveSubtitle": "Edits to existing diaries are saved only when you tap Save; going back with unsaved edits asks first",
+  "settingsManualSaveSubtitle": "Save edits to existing entries manually",
   "@settingsManualSaveSubtitle": {"description": "Subtitle of the \"Save edits manually\" switch."},
   "diaryEditSaved": "Saved",
   "@diaryEditSaved": {"description": "Reading-style editor in manual-save mode: tooltip of the save button while it briefly shows a check mark after saving."},
@@ -19400,7 +19166,7 @@
   "@navTodos": {"description": "Home bottom bar / rail: the To-dos tab."},
   "appSurfaceAreaTodos": "To-dos",
   "@appSurfaceAreaTodos": {"description": "Background & material settings: area chip for the To-dos tab."},
-  "settingsFeaturesTodosSubtitle": "To-dos, lists and reminders separate from your diary",
+  "settingsFeaturesTodosSubtitle": "Standalone to-dos, lists & reminders",
   "@settingsFeaturesTodosSubtitle": {"description": "Feature management: subtitle of the To-dos switch."},
   "todoViewToday": "Today",
   "@todoViewToday": {"description": "To-do view: Today (open to-dos due today or earlier)."},
@@ -19854,12 +19620,8 @@
   "@todoRepeatEndsAfterPick": {"description": "Custom repeat: choose to end after a count."},
   "todoSettingsTitle": "To-dos",
   "@todoSettingsTitle": {"description": "Settings entry and title of the to-do settings page."},
-  "todoSettingsSubtitle": "Lists, display and reminders",
-  "@todoSettingsSubtitle": {"description": "Subtitle of the To-dos entry on the settings home."},
   "todoSettingsDisplayGroup": "Display",
   "@todoSettingsDisplayGroup": {"description": "To-do settings: display group."},
-  "todoSettingsShowCompletedSubtitle": "Show completed to-dos at the bottom of lists and the inbox",
-  "@todoSettingsShowCompletedSubtitle": {"description": "To-do settings: subtitle of the show-completed switch."},
   "todoSettingsDefaultList": "New to-dos go to",
   "@todoSettingsDefaultList": {"description": "To-do settings: the list new to-dos go to when created from a smart view."},
   "todoSettingsDefaultView": "Open to",
@@ -19894,11 +19656,9 @@
   "@todoSettingsSnoozeMinutes": {"description": "Snooze duration.", "placeholders": {"count": {"type": "int"}}},
   "todoSettingsHideContent": "Hide content on the lock screen",
   "@todoSettingsHideContent": {"description": "To-do settings: reminders on the lock screen don't show the to-do text."},
-  "todoSettingsHideContentSubtitle": "The lock screen only shows that there's a reminder; unlock to see what it is",
-  "@todoSettingsHideContentSubtitle": {"description": "Subtitle of the hide-on-lock-screen switch."},
   "todoSettingsDigest": "Daily digest",
   "@todoSettingsDigest": {"description": "To-do settings: switch for the daily digest notification."},
-  "todoSettingsDigestSubtitle": "A notification each day with how many to-dos are due and how many are overdue",
+  "todoSettingsDigestSubtitle": "Daily count of due & overdue to-dos",
   "@todoSettingsDigestSubtitle": {"description": "Subtitle of the daily digest switch."},
   "todoSettingsDigestTime": "Digest time",
   "@todoSettingsDigestTime": {"description": "To-do settings: time of day the daily digest is sent."},
@@ -19906,7 +19666,7 @@
   "@todoDigestTitle": {"description": "Title of the daily digest notification: how many open to-dos are due on that day or earlier.", "placeholders": {"count": {"type": "int"}}},
   "todoDigestOverdue": "{count} overdue",
   "@todoDigestOverdue": {"description": "Daily digest notification body line: how many of those are overdue.", "placeholders": {"count": {"type": "int"}}},
-  "todoSettingsDesktopNote": "On computers, reminders only appear while Jotsy is open. Reminders that come due while it's closed won't pop up.",
+  "todoSettingsDesktopNote": "Reminders only fire while Jotsy is open.",
   "@todoSettingsDesktopNote": {"description": "Footer of the reminders group in to-do settings (desktop)."},
   "todoSettingsReliability": "Reminders late or missing?",
   "@todoSettingsReliability": {"description": "To-do settings: entry to tips about late or missing reminders."},
@@ -19918,7 +19678,7 @@
   "@todoSettingsBatteryUnrestricted": {"description": "Shown when battery optimization is turned off for Jotsy."},
   "todoSettingsBatteryRestricted": "Restricted. Tap to allow",
   "@todoSettingsBatteryRestricted": {"description": "Shown when Android battery optimization may restrict background alarms."},
-  "todoSettingsBatterySubtitle": "Turn off battery optimization so reminders ring even when Jotsy isn't running in the background",
+  "todoSettingsBatterySubtitle": "Turn off to prevent delayed background reminders",
   "@todoSettingsBatterySubtitle": {"description": "Subtitle explaining why turning off battery optimization helps reminders."},
   "todoSettingsExactPermission": "Alarms & reminders",
   "@todoSettingsExactPermission": {"description": "Reliability checklist row for exact alarm permission on Android."},
@@ -20026,7 +19786,7 @@
   "@todoBatchPrioritySet": {"description": "Undoable notice after setting the priority of several to-dos; {priority} is like 'High'.", "placeholders": {"count": {"type": "int"}, "priority": {"type": "String"}}},
   "todoSettingsSmartParse": "Smart recognition",
   "@todoSettingsSmartParse": {"description": "To-do settings switch: recognize dates, lists and priority while typing."},
-  "todoSettingsSmartParseSubtitle": "Turn “tomorrow 3pm #Work !!!” into a date, list and priority",
+  "todoSettingsSmartParseSubtitle": "Parse “tomorrow 3pm #Work !!!” into date, list & priority",
   "@todoSettingsSmartParseSubtitle": {"description": "Subtitle of the smart recognition switch."},
   "aiToolOpenPageAny": "Open a page",
   "@aiToolOpenPageAny": {
@@ -20584,10 +20344,6 @@
   "@homeWidgetsTitle": {
     "description": "Settings: the home screen widgets page title and its row."
   },
-  "homeWidgetsSubtitle": "Your diary, dates and shortcuts on the home screen",
-  "@homeWidgetsSubtitle": {
-    "description": "Settings: subtitle of the home screen widgets row."
-  },
   "homeWidgetsInstalledGroup": "On your home screen",
   "@homeWidgetsInstalledGroup": {
     "description": "Widgets page: group of the widgets currently on the home screen."
@@ -20681,7 +20437,7 @@
   "@homeWidgetPaletteWallpaper": {
     "description": "Widget colors follow the wallpaper (Android dynamic color)."
   },
-  "homeWidgetPaletteWallpaperHint": "Takes colors from your wallpaper on Android 12 and later.",
+  "homeWidgetPaletteWallpaperHint": "Matches wallpaper on Android 12+",
   "@homeWidgetPaletteWallpaperHint": {
     "description": "Widget style: hint for the wallpaper colors option."
   },
@@ -20825,7 +20581,7 @@
   "@homeWidgetQuickShowGreeting": {
     "description": "Quick capture: show the date and a greeting."
   },
-  "homeWidgetQuickShowGreetingHint": "On 2×2 and larger",
+  "homeWidgetQuickShowGreetingHint": "2×2 and larger only",
   "@homeWidgetQuickShowGreetingHint": {
     "description": "Quick capture: hint for the greeting option."
   },
@@ -20961,7 +20717,7 @@
   "@homeWidgetTodayMood": {
     "description": "Today widget option: show the mood faces."
   },
-  "homeWidgetTodayMoodHint": "On 4×2 and taller sizes. Tap a face to set the mood, tap it again to clear.",
+  "homeWidgetTodayMoodHint": "Larger sizes; tap to set or clear",
   "@homeWidgetTodayMoodHint": {
     "description": "Today widget option: hint for the mood faces."
   },
@@ -20997,7 +20753,7 @@
   "@homeWidgetMoodCalendarMoods": {
     "description": "Mood calendar option: color the days by mood."
   },
-  "homeWidgetMoodCalendarMoodsHint": "The mood you set for the day comes first, then the average of that day's entries.",
+  "homeWidgetMoodCalendarMoodsHint": "Day's mood first, then entry average",
   "@homeWidgetMoodCalendarMoodsHint": {
     "description": "Mood calendar option: how a day's color is chosen."
   },
@@ -21036,10 +20792,6 @@
   "homeWidgetTodoShowCompleted": "Done today",
   "@homeWidgetTodoShowCompleted": {
     "description": "To-do widget option: keep today's completed to-dos at the end."
-  },
-  "homeWidgetTodoShowCompletedHint": "Crossed out at the end. Tap one to bring it back.",
-  "@homeWidgetTodoShowCompletedHint": {
-    "description": "To-do widget option: hint for the done-today option."
   },
   "homeWidgetTodoShowDue": "Due date and time",
   "@homeWidgetTodoShowDue": {
@@ -21113,7 +20865,7 @@
   "@homeWidgetShowPhoto": {
     "description": "On-this-day widget option: show the entry photo when it has one."
   },
-  "homeWidgetShowPhotoHint": "Cover first, then the first photo in the entry.",
+  "homeWidgetShowPhotoHint": "Cover first, then first body photo",
   "@homeWidgetShowPhotoHint": {
     "description": "On-this-day widget option: hint for photos first."
   },
@@ -21124,10 +20876,6 @@
   "homeWidgetRecentShowPhotos": "Thumbnails",
   "@homeWidgetRecentShowPhotos": {
     "description": "Recent entries widget option: show photo thumbnails."
-  },
-  "homeWidgetRecentShowPhotosHint": "Entries with photos show one at the start of the row.",
-  "@homeWidgetRecentShowPhotosHint": {
-    "description": "Recent entries widget option: hint for thumbnails."
   },
   "homeWidgetRecentSource": "Show",
   "@homeWidgetRecentSource": {
@@ -21203,7 +20951,7 @@
   "@homeWidgetStatsShowHeatmap": {
     "description": "Writing stats widget option: show the heatmap."
   },
-  "homeWidgetStatsShowHeatmapHint": "On 4×2 and 4×4, how much you wrote each day in recent weeks.",
+  "homeWidgetStatsShowHeatmapHint": "4×2 and 4×4 only",
   "@homeWidgetStatsShowHeatmapHint": {
     "description": "Writing stats widget option: hint for the heatmap."
   },
@@ -21211,7 +20959,7 @@
   "@homeWidgetPhotoSource": {
     "description": "Photo memories widget option: where photos come from."
   },
-  "homeWidgetPhotoSourceOnThisDayHint": "Entries from around this day in past years. When there are none with photos, recent photos show instead.",
+  "homeWidgetPhotoSourceOnThisDayHint": "Around this day in past years; falls back to recent",
   "@homeWidgetPhotoSourceOnThisDayHint": {
     "description": "Photo memories widget option: hint for the on-this-day source."
   },
@@ -21513,7 +21261,7 @@
   "@homeWidgetStatsMonthlyGoalOff": {
     "description": "Writing stats studio option: hide the monthly goal bar."
   },
-  "homeWidgetStatsMonthlyGoalHint": "Shown as a wavy progress bar on 4×4.",
+  "homeWidgetStatsMonthlyGoalHint": "4×4 only",
   "@homeWidgetStatsMonthlyGoalHint": {
     "description": "Writing stats studio option: hint for monthly goal."
   },
@@ -22199,7 +21947,7 @@
   "@settingsFeaturesMindMaps": {
     "description": "Features page: switch for mind maps."
   },
-  "settingsFeaturesMindMapsSubtitle": "Turn a new diary into a mind map, or insert one into the body",
+  "settingsFeaturesMindMapsSubtitle": "Mind map entries & inline maps",
   "@settingsFeaturesMindMapsSubtitle": {
     "description": "Features page: subtitle of the mind maps switch."
   },
@@ -23022,7 +22770,7 @@
   "@storageLocationPortableBadge": {
     "description": "Storage location badge when configured via portable config alongside the executable."
   },
-  "storageLocationDescription": "Stores your diary database, images, videos, recordings, attachments, backgrounds, imported fonts, and sync/backup state. Preferences and passcodes stay in the system config directory.",
+  "storageLocationDescription": "Stores diary data and media. Preferences and passcodes stay in the system config folder.",
   "@storageLocationDescription": {
     "description": "Storage location card: explains what data lives in the data root directory."
   },
@@ -23225,23 +22973,15 @@
   "@settingsExpandPublishPanel": {
     "description": "Editor settings switch: automatically expand the bottom details panel when opening the publish page for a new diary."
   },
-  "settingsExpandPublishPanelSubtitle": "Open the details panel automatically after tapping Publish on a new diary",
-  "@settingsExpandPublishPanelSubtitle": {
-    "description": "Subtitle of the \"Expand details on publish page\" switch."
-  },
   "settingsDefaultMediaThumbnail": "Insert images & videos as thumbnails",
   "@settingsDefaultMediaThumbnail": {
     "description": "Editor settings switch: newly inserted images and videos default to square thumbnail display."
-  },
-  "settingsDefaultMediaThumbnailSubtitle": "Newly added images and videos use compact thumbnail size by default",
-  "@settingsDefaultMediaThumbnailSubtitle": {
-    "description": "Subtitle of the \"Insert images & videos as thumbnails\" switch."
   },
   "aiTaskTodos": "To-do breakdown & organizing",
   "@aiTaskTodos": {"description": "Model routing: name of the to-do task (break a to-do into steps, organize text into to-dos)."},
   "aiModuleTodos": "To-do helper",
   "@aiModuleTodos": {"description": "AI settings: switch for the to-do helper module."},
-  "aiModuleTodosSubtitle": "Break a to-do into steps, and turn a paragraph into several to-dos",
+  "aiModuleTodosSubtitle": "Break down steps & organize to-dos",
   "@aiModuleTodosSubtitle": {"description": "AI settings: subtitle of the to-do helper module switch."},
   "aiPromptTodoSystem": "This task is helping the user plan their to-dos: rely only on what they give you, do not invent details, and keep it short and directly actionable.",
   "@aiPromptTodoSystem": {"description": "AI prompt (sent to the model): task line of the system prompt for the to-do helper."},
@@ -23365,7 +23105,7 @@
   "@todoSettingsLongBreakEvery": {"description": "To-do settings: how many focus rounds before a long break."},
   "settingsFeaturesTodoFocus": "Focus timer",
   "@settingsFeaturesTodoFocus": {"description": "Feature management: switch for the focus timer, nested under To-dos."},
-  "settingsFeaturesTodoFocusSubtitle": "Pomodoro-style focus and breaks, with time kept per to-do",
+  "settingsFeaturesTodoFocusSubtitle": "Pomodoro focus timer for to-dos",
   "@settingsFeaturesTodoFocusSubtitle": {"description": "Feature management: subtitle of the focus timer switch."},
   "todoFocusRounds": "{count, plural, =1{1 round} other{{count} rounds}}",
   "@todoFocusRounds": {"description": "To-do settings: a number of focus rounds (long break interval).", "placeholders": {"count": {"type": "int"}}},
@@ -23783,12 +23523,10 @@
   "@diaryTocPinToSidebar": {"description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."},
   "diaryPreviewStyleHeadingToc": "Heading contents",
   "@diaryPreviewStyleHeadingToc": {"description": "Preview style reading behavior toggle title for the diary heading table of contents."},
-  "diaryPreviewStyleHeadingTocSubtitle": "Show a side outline when a diary has multiple headings",
+  "diaryPreviewStyleHeadingTocSubtitle": "Side outline when multiple headings exist",
   "@diaryPreviewStyleHeadingTocSubtitle": {"description": "Preview style reading behavior toggle subtitle for the diary heading table of contents."},
   "diaryPreviewStyleRememberScrollPosition": "Remember scroll position",
   "@diaryPreviewStyleRememberScrollPosition": {"description": "Reading and editing behavior toggle title for remembering the last scroll position in a diary."},
-  "diaryPreviewStyleRememberScrollPositionSubtitle": "Return to where you left off when reopening or switching between view and edit",
-  "@diaryPreviewStyleRememberScrollPositionSubtitle": {"description": "Reading and editing behavior toggle subtitle for remembering the last scroll position in a diary."},
   "aiChatWelcomeStart": "Start here",
   "@aiChatWelcomeStart": {"description": "AI chat welcome: section title above the suggested prompt rows."},
   "aiChatQuickSleep": "Review my sleep and routine over the past week",
@@ -23889,25 +23627,21 @@
   "@livePhotoPlaybackFailed": {"description": "Transient message shown when a Live Photo motion clip cannot be played."},
   "aiModuleMemory": "Memory",
   "@aiModuleMemory": {"description": "AI module name for Memory"},
-  "aiModuleMemorySubtitle": "Remember preferences, people, and updates across chats (off by default)",
+  "aiModuleMemorySubtitle": "Remember preferences, people & updates",
   "@aiModuleMemorySubtitle": {"description": "Subtitle for the AI Memory module toggle"},
   "aiTaskMemory": "Memory consolidation",
   "@aiTaskMemory": {"description": "AI task routing label for memory consolidation"},
   "aiMemoryTitle": "Memory",
   "@aiMemoryTitle": {"description": "Page title for AI Memory management"},
-  "aiMemorySubtitle": "View and manage what AI remembers about you",
-  "@aiMemorySubtitle": {"description": "Subtitle for AI Memory settings navigation tile"},
   "aiMemoryToggleTitle": "Use memory",
   "@aiMemoryToggleTitle": {"description": "Master switch title on AI Memory page"},
-  "aiMemoryToggleSubtitle": "AI remembers preferences, people, and updates you share, using only your configured provider.",
+  "aiMemoryToggleSubtitle": "Remember preferences, people & updates via your provider",
   "@aiMemoryToggleSubtitle": {"description": "Master switch description on AI Memory page"},
   "aiProfileStyleOnlyTitle": "Writing style",
   "@aiProfileStyleOnlyTitle": {"description": "Title for writing style page after About Me migrated into Memory"},
-  "aiProfileStyleOnlySubtitle": "Preferred tone and phrasing for writing actions",
-  "@aiProfileStyleOnlySubtitle": {"description": "Subtitle for writing style settings tile"},
   "aiProfileAboutMeMovedTitle": "\"About me\" is now in Memory",
   "@aiProfileAboutMeMovedTitle": {"description": "Banner title noting that About Me has been migrated into AI Memory"},
-  "aiProfileAboutMeMovedSubtitle": "Manage your personal profile notes together with other memories.",
+  "aiProfileAboutMeMovedSubtitle": "View and edit it in Memory.",
   "@aiProfileAboutMeMovedSubtitle": {"description": "Banner subtitle directing user to AI Memory page"},
   "aiMemorySearchHint": "Search memories",
   "@aiMemorySearchHint": {"description": "Search input placeholder on AI Memory page"},
@@ -24043,39 +23777,35 @@
   "@aiMemoryImportDone": {"description": "Snackbar message showing how many pending memories were imported", "placeholders": {"count": {"type": "int"}}},
   "aiMemoryOptUseInChat": "Use in chats",
   "@aiMemoryOptUseInChat": {"description": "Memory option toggle for using memory in chat"},
-  "aiMemoryOptUseInChatSub": "Include a compact snapshot in new chats and allow on-demand recall",
-  "@aiMemoryOptUseInChatSub": {"description": "Subtitle for using memory in chat"},
   "aiMemoryOptUseInFeatures": "Use in replies, prompts & recaps",
   "@aiMemoryOptUseInFeatures": {"description": "Memory option toggle for using memory in replies, prompts, recaps, and writing"},
-  "aiMemoryOptUseInFeaturesSub": "Tailor replies, writing prompts, recaps, and writing actions with relevant memories",
+  "aiMemoryOptUseInFeaturesSub": "Use in replies, prompts, recaps & writing",
   "@aiMemoryOptUseInFeaturesSub": {"description": "Subtitle for using memory across AI features"},
   "aiMemoryOptAllowAiWrites": "Let AI save memories in chat",
   "@aiMemoryOptAllowAiWrites": {"description": "Memory option toggle allowing AI to save memories during chat"},
-  "aiMemoryOptAllowAiWritesSub": "When off, AI will not write memories; you can still add or edit them manually",
-  "@aiMemoryOptAllowAiWritesSub": {"description": "Subtitle for allowing AI writes in chat"},
   "aiMemoryOptAutoConfirm": "Auto-confirm diary inferences",
   "@aiMemoryOptAutoConfirm": {"description": "Memory option toggle for auto-confirming diary inferences"},
-  "aiMemoryOptAutoConfirmSub": "When off, memories inferred from diaries go to Pending review first (patterns always require confirmation)",
+  "aiMemoryOptAutoConfirmSub": "When off, inferences go to Pending first",
   "@aiMemoryOptAutoConfirmSub": {"description": "Subtitle for auto-confirming diary inferences"},
   "aiMemoryOptLearnDiaries": "Learn from diaries",
   "@aiMemoryOptLearnDiaries": {"description": "Memory option toggle to include diaries during consolidation"},
-  "aiMemoryOptLearnDiariesSub": "When off, consolidation only reviews past chats",
+  "aiMemoryOptLearnDiariesSub": "When off, only reviews past chats",
   "@aiMemoryOptLearnDiariesSub": {"description": "Subtitle for learning from diaries during consolidation"},
   "aiMemoryOptAutoConsolidate": "Automatic consolidation",
   "@aiMemoryOptAutoConsolidate": {"description": "Memory option toggle for background auto-consolidation (D3)"},
-  "aiMemoryOptAutoConsolidateSub": "Off by default. When on, quietly consolidates new diaries using already-acknowledged providers.",
+  "aiMemoryOptAutoConsolidateSub": "Quietly consolidate as new entries accumulate",
   "@aiMemoryOptAutoConsolidateSub": {"description": "Subtitle for background auto-consolidation"},
   "aiMemoryOptPatterns": "Infer patterns",
   "@aiMemoryOptPatterns": {"description": "Memory option toggle for statistical patterns"},
-  "aiMemoryOptPatternsSub": "Detect notable mood and habit patterns from local stats; always pending your review, never diagnostic",
+  "aiMemoryOptPatternsSub": "Find local mood & habit patterns (pending review)",
   "@aiMemoryOptPatternsSub": {"description": "Subtitle for statistical patterns toggle"},
   "aiMemoryOptSensitive": "Allow sensitive topics",
   "@aiMemoryOptSensitive": {"description": "Memory option toggle for sensitive topics"},
-  "aiMemoryOptSensitiveSub": "Allow inferring and including health, mental, or financial topics when sending to your configured AI provider",
+  "aiMemoryOptSensitiveSub": "Health, mental & financial topics; sent to provider",
   "@aiMemoryOptSensitiveSub": {"description": "Subtitle for sensitive topics toggle"},
   "aiMemoryOptSnapshotBudget": "Snapshot size",
   "@aiMemoryOptSnapshotBudget": {"description": "Memory option slider label for snapshot word budget"},
-  "aiMemoryOptSnapshotBudgetSub": "Maximum words included at the start of a chat",
+  "aiMemoryOptSnapshotBudgetSub": "Max memory words included at chat start",
   "@aiMemoryOptSnapshotBudgetSub": {"description": "Subtitle for snapshot word budget slider"},
   "aiMemoryWords": "{count} words",
   "@aiMemoryWords": {"description": "Formatted word count label for memory budget", "placeholders": {"count": {"type": "int"}}},
@@ -24243,7 +23973,7 @@
   "@settingsAutoLocation": {
     "description": "Toggle title for automatic location and weather lookup while writing diaries"
   },
-  "settingsAutoLocationSubtitle": "Record your place and weather while writing, or enter them manually",
+  "settingsAutoLocationSubtitle": "Auto-record location & weather while writing",
   "@settingsAutoLocationSubtitle": {
     "description": "Toggle subtitle for automatic location and weather lookup"
   },
@@ -25008,7 +24738,7 @@
   "@dataMgmtLocalBackup": {
     "description": "Entry title for local folder scheduled backup on Data Management page"
   },
-  "dataMgmtLocalBackupSubtitle": "Back up to a local folder, SD card, or sync directory with scheduling and verification",
+  "dataMgmtLocalBackupSubtitle": "Local folder backup with schedules & encryption",
   "@dataMgmtLocalBackupSubtitle": {
     "description": "Subtitle for local backup entry on Data Management page"
   },
@@ -25153,17 +24883,13 @@
   "@localBackupPolicyTitle": {
     "description": "Section title for local backup strategy and scheduling options"
   },
-  "localBackupPolicyHint": "Incremental mode deduplicates media and saves storage space; full ZIP creates a single portable archive each time.",
+  "localBackupPolicyHint": "Incremental saves space via deduplication; full ZIP creates one portable file.",
   "@localBackupPolicyHint": {
     "description": "Explanatory hint below backup strategy section title"
   },
   "localBackupModeTitle": "Backup format",
   "@localBackupModeTitle": {
     "description": "Option title for choosing incremental vs full ZIP mode"
-  },
-  "localBackupModeSubtitle": "Used for scheduled backups and quick backups",
-  "@localBackupModeSubtitle": {
-    "description": "Subtitle for backup format choice"
   },
   "localBackupModeIncremental": "Incremental",
   "@localBackupModeIncremental": {
@@ -25177,7 +24903,7 @@
   "@localBackupKeepTitle": {
     "description": "Option title for backup retention count"
   },
-  "localBackupKeepSubtitle": "Older Jotsy backups beyond this limit are cleaned automatically; other files in the folder are never touched",
+  "localBackupKeepSubtitle": "Prunes older Jotsy backups only; other files stay untouched",
   "@localBackupKeepSubtitle": {
     "description": "Subtitle explaining backup retention policy"
   },
@@ -25198,11 +24924,11 @@
   "@localBackupAutoTitle": {
     "description": "Switch title for enabling scheduled automatic local backups"
   },
-  "localBackupAutoSubtitle": "Runs silently when data changes and interval elapses; skips when unchanged",
+  "localBackupAutoSubtitle": "Backs up quietly on schedule when data changes",
   "@localBackupAutoSubtitle": {
     "description": "Subtitle when auto backup can be toggled"
   },
-  "localBackupAutoNeedsChain": "Complete one manual incremental backup first to initialize the chain and encryption settings",
+  "localBackupAutoNeedsChain": "Run one manual incremental backup first",
   "@localBackupAutoNeedsChain": {
     "description": "Subtitle when incremental auto backup cannot be turned on yet"
   },
@@ -25251,11 +24977,11 @@
   "@localBackupEncryptionTitle": {
     "description": "Tile title for managing local backup encryption password"
   },
-  "localBackupEncryptionIncrementalOn": "AES-256 encrypted · Tap to reset chain password",
+  "localBackupEncryptionIncrementalOn": "Encrypted (AES-256) · Tap to reset",
   "@localBackupEncryptionIncrementalOn": {
     "description": "Subtitle when incremental chain is encrypted"
   },
-  "localBackupEncryptionIncrementalOff": "Not encrypted · Tap to reset and set a password",
+  "localBackupEncryptionIncrementalOff": "Not encrypted · Tap to reset & set password",
   "@localBackupEncryptionIncrementalOff": {
     "description": "Subtitle when incremental chain is unencrypted"
   },
@@ -25263,11 +24989,11 @@
   "@localBackupEncryptionIncrementalUnset": {
     "description": "Subtitle when no incremental chain has been created yet"
   },
-  "localBackupEncryptionFullZipOn": "AES-256 password set for full ZIP backups",
+  "localBackupEncryptionFullZipOn": "Encrypted (AES-256)",
   "@localBackupEncryptionFullZipOn": {
     "description": "Subtitle when a password is configured for full ZIP backups"
   },
-  "localBackupEncryptionFullZipOff": "Not encrypted · Tap to set a password for full ZIP backups",
+  "localBackupEncryptionFullZipOff": "Not encrypted · Tap to set password",
   "@localBackupEncryptionFullZipOff": {
     "description": "Subtitle when no password is set for full ZIP backups"
   },
@@ -25755,5 +25481,4 @@
   "localBackupErrorUnknown": "Unexpected error",
   "@localBackupErrorUnknown": {
     "description": "Fallback error reason for local backup"
-  }
-}
+  }}

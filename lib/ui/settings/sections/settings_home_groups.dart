@@ -65,14 +65,12 @@ class SettingsGeneralGroup extends StatelessWidget {
         SettingsNavTile(
           icon: FontAwesomeIcons.palette,
           title: l10n.settingsAppearance,
-          subtitle: l10n.settingsAppearanceSubtitle,
           onTap: () => _push(context, const AppearancePage()),
         ),
         const SettingsLanguageTile(),
         SettingsNavTile(
           icon: FontAwesomeIcons.toggleOn,
           title: l10n.settingsFeaturesTitle,
-          subtitle: l10n.settingsFeaturesSubtitle,
           onTap: () => _push(context, const AppFeaturesPage()),
         ),
         // 只在支持桌面小组件的平台（Android）出现。
@@ -98,7 +96,6 @@ class SettingsWritingGroup extends ConsumerWidget {
         SettingsNavTile(
           icon: FontAwesomeIcons.penNib,
           title: l10n.settingsEditor,
-          subtitle: l10n.settingsEditorSubtitle,
           onTap: () => _push(context, const EditorSettingsPage()),
         ),
         if (templatesEnabled) const _DiaryTemplatesTile(),
@@ -145,7 +142,6 @@ class SettingsOrganizeGroup extends ConsumerWidget {
           SettingsNavTile(
             icon: FontAwesomeIcons.squareCheck,
             title: l10n.todoSettingsTitle,
-            subtitle: l10n.todoSettingsSubtitle,
             onTap: () => _push(context, const TodoSettingsPage()),
           ),
         SettingsNavTile(
@@ -201,7 +197,6 @@ class SettingsMoreGroup extends ConsumerWidget {
           SettingsNavTile(
             icon: FontAwesomeIcons.wandMagicSparkles,
             title: l10n.aiSettingsTitle,
-            subtitle: l10n.aiSettingsEntrySubtitle,
             onTap: () => _push(context, const AiSettingsPage()),
           ),
         SettingsNavTile(

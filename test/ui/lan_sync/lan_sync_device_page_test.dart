@@ -186,7 +186,7 @@ void main() {
     final controller = _controller(globalAutoSync: false);
     await _openDevice(tester, controller);
 
-    expect(find.text('“同步选项”里的自动同步已关闭，这里暂不生效'), findsOneWidget);
+    expect(find.text('全局自动同步已关闭，暂不生效'), findsOneWidget);
     await tester.tap(find.byType(Switch));
     expect(controller.calls, contains('peerAutoSync:peer-1:false'));
 

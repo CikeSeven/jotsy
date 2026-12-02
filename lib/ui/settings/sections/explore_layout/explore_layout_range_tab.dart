@@ -24,7 +24,6 @@ class ExploreLayoutRangeTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.exploreRangeBar,
-              subtitle: l10n.exploreRangeBarSubtitle,
               value: controller.style.showPeriodBar,
               onChanged: controller.setShowPeriodBar,
             ),

@@ -127,7 +127,6 @@ class AppSurfaceGlassTextureGroup extends StatelessWidget {
         ),
         SettingsSwitchTile(
           title: l10n.appSurfaceGlassBorder,
-          subtitle: l10n.appSurfaceGlassBorderSubtitle,
           value: glass.border,
           onChanged: (bool v) =>
               controller.commitGlass(glass.copyWith(border: v)),

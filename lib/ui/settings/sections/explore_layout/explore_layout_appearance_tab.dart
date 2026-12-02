@@ -138,7 +138,6 @@ class ExploreLayoutAppearanceTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.exploreLookAnimations,
-              subtitle: l10n.exploreLookAnimationsSubtitle,
               value: look.animations,
               onChanged: (bool value) => set(look.copyWith(animations: value)),
             ),

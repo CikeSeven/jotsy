@@ -62,7 +62,6 @@ class AiSettingsPage extends ConsumerWidget {
               AiNavTile(
                 icon: FontAwesomeIcons.wandMagicSparkles,
                 title: l10n.aiSettingsOpenHub,
-                subtitle: l10n.aiSettingsOpenHubSubtitle,
                 onTap: () => unawaited(openAiAssistant(context, ref)),
               ),
             ],
@@ -83,7 +82,6 @@ class AiSettingsPage extends ConsumerWidget {
             AiNavTile(
               icon: FontAwesomeIcons.shuffle,
               title: l10n.aiRoutingTitle,
-              subtitle: l10n.aiRoutingSubtitle,
               onTap: () => push(const AiModelRoutingPage()),
             ),
           ],
@@ -97,19 +95,16 @@ class AiSettingsPage extends ConsumerWidget {
             AiNavTile(
               icon: FontAwesomeIcons.masksTheater,
               title: l10n.aiPersonasTitle,
-              subtitle: l10n.aiPersonasSubtitle,
               onTap: () => push(const AiPersonasPage()),
             ),
             AiNavTile(
               icon: FontAwesomeIcons.penNib,
               title: l10n.aiActionsTitle,
-              subtitle: l10n.aiActionsSubtitle,
               onTap: () => push(const AiActionsPage()),
             ),
             AiNavTile(
               icon: FontAwesomeIcons.brain,
               title: l10n.aiMemoryTitle,
-              subtitle: l10n.aiMemorySubtitle,
               trailing: pendingMemoryCount > 0
                   ? AiBadge('$pendingMemoryCount')
                   : null,
@@ -118,7 +113,6 @@ class AiSettingsPage extends ConsumerWidget {
             AiNavTile(
               icon: FontAwesomeIcons.idCard,
               title: l10n.aiProfileStyleOnlyTitle,
-              subtitle: l10n.aiProfileStyleOnlySubtitle,
               onTap: () => push(const AiProfilePage()),
             ),
             Column(
@@ -184,7 +178,6 @@ class AiSettingsPage extends ConsumerWidget {
             ),
             SettingsChoiceTile(
               title: l10n.aiCreativity,
-              subtitle: l10n.aiCreativitySubtitle,
               child: ExpressiveButtonGroup<AiCreativity>(
                 minSegmentWidth: 72,
                 segments: <ButtonSegment<AiCreativity>>[
@@ -218,13 +211,11 @@ class AiSettingsPage extends ConsumerWidget {
             AiNavTile(
               icon: FontAwesomeIcons.userShield,
               title: l10n.aiPrivacyTitle,
-              subtitle: l10n.aiPrivacySubtitle,
               onTap: () => push(const AiPrivacyPage()),
             ),
             AiNavTile(
               icon: FontAwesomeIcons.chartColumn,
               title: l10n.aiUsageTitle,
-              subtitle: l10n.aiUsageSubtitle,
               onTap: () => push(const AiUsagePage()),
             ),
           ],

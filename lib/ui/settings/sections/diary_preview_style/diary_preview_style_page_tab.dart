@@ -122,7 +122,6 @@ class DiaryPreviewStylePageTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleProgress,
-              subtitle: l10n.diaryPreviewStyleProgressSubtitle,
               value: page.progress == DiaryPreviewProgress.line,
               onChanged: (bool v) => commit(
                 page.copyWith(
@@ -134,7 +133,6 @@ class DiaryPreviewStylePageTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleBackToTop,
-              subtitle: l10n.diaryPreviewStyleBackToTopSubtitle,
               value: page.backToTop,
               onChanged: (bool v) => commit(page.copyWith(backToTop: v)),
             ),

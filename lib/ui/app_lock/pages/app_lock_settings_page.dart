@@ -180,7 +180,6 @@ class _AppLockSwitch extends StatelessWidget {
       return ListTile(
         contentPadding: padding,
         title: Text(l10n.settingsAppLock),
-        subtitle: Text(l10n.settingsAppLockSubtitle),
       );
     }
     return ValueListenableBuilder<bool>(
@@ -194,11 +193,7 @@ class _AppLockSwitch extends StatelessWidget {
               contentPadding: padding,
               value: canLock && enabled,
               title: Text(l10n.settingsAppLock),
-              subtitle: Text(
-                canLock
-                    ? l10n.settingsAppLockSubtitle
-                    : l10n.appLockNeedsPasscode,
-              ),
+              subtitle: canLock ? null : Text(l10n.appLockNeedsPasscode),
               onChanged: canLock ? onChanged : null,
             ),
             AppLockTriggerOptions(

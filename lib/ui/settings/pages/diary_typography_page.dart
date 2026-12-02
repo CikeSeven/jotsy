@@ -186,7 +186,6 @@ class _DiaryTypographyPageState extends ConsumerState<DiaryTypographyPage> {
                             const SizedBox(height: AppSpacing.l),
                             SettingsCardGroup(
                               title: l10n.diaryTypographyLayoutSection,
-                              footer: l10n.diaryTypographyScopeHint,
                               children: <Widget>[
                                 DiaryTypographyMetricsEditor(
                                   typography: typography,
@@ -262,9 +261,6 @@ class _FontOptionTile extends StatelessWidget {
     final l10n = context.l10n;
     final tile = ExpressiveChoiceTile(
       label: option.label,
-      description: option.id == DiaryTypography.systemFontId
-          ? l10n.diaryTypographyFontSystemHint
-          : null,
       selected: selected,
       onTap: onSelected,
     );

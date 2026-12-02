@@ -93,7 +93,6 @@ class HomeBarStyleAppearanceTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.homeBarStyleTopBarHairline,
-              subtitle: l10n.homeBarStyleTopBarHairlineSubtitle,
               value: style.topBarHairline,
               onChanged: (bool v) =>
                   commit((s) => s.copyWith(topBarHairline: v)),
@@ -102,7 +101,6 @@ class HomeBarStyleAppearanceTab extends StatelessWidget {
         ),
         SettingsCardGroup(
           title: l10n.homeBarStyleShapeGroup,
-          footer: l10n.homeBarStyleShapeFooter,
           children: <Widget>[
             slider(
               title: l10n.homeBarStyleRoundness,

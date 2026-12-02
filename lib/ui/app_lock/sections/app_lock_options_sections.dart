@@ -99,7 +99,6 @@ class AppLockTriggerOptions extends StatelessWidget {
         SettingsSwitchTile(
           nested: true,
           title: l10n.appLockOnScreenOff,
-          subtitle: l10n.appLockOnScreenOffSubtitle,
           value: options.onScreenOff,
           onChanged: (bool value) =>
               onChanged(options.copyWith(onScreenOff: value)),

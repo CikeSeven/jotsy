@@ -30,7 +30,6 @@ class DiaryTemplatesSettingsGroup extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           value: library.prefs.showStrip,
           title: Text(l10n.diaryTemplatesStripSwitch),
-          subtitle: Text(l10n.diaryTemplatesStripSwitchSubtitle),
           onChanged: onStripChanged,
         ),
         ListTile(

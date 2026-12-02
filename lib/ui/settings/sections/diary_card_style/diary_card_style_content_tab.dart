@@ -75,7 +75,6 @@ class DiaryCardStyleContentTab extends ConsumerWidget {
             if (content.showTitle)
               SettingsSwitchTile(
                 title: l10n.diaryCardStyleShowUntitled,
-                subtitle: l10n.diaryCardStyleShowUntitledSubtitle,
                 value: content.showUntitled,
                 onChanged: (bool v) =>
                     commitContent(content.copyWith(showUntitled: v)),
@@ -89,7 +88,6 @@ class DiaryCardStyleContentTab extends ConsumerWidget {
             if (notebooksEnabled)
               SettingsSwitchTile(
                 title: l10n.diaryCardStyleShowNotebooks,
-                subtitle: l10n.diaryCardStyleShowNotebooksSubtitle,
                 value: content.showNotebooks,
                 onChanged: (bool v) =>
                     commitContent(content.copyWith(showNotebooks: v)),
@@ -145,7 +143,6 @@ class DiaryCardStyleContentTab extends ConsumerWidget {
             ),
             SettingsSwitchTile(
               title: l10n.diaryCardStylePinnedTint,
-              subtitle: l10n.diaryCardStylePinnedTintSubtitle,
               value: style.surface.pinnedTint,
               onChanged: (bool v) => controller.commit(
                 style.copyWith(surface: style.surface.copyWith(pinnedTint: v)),

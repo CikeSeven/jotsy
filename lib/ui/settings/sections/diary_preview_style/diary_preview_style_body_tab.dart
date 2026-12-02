@@ -100,14 +100,12 @@ class DiaryPreviewStyleBodyTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleTodoToggle,
-              subtitle: l10n.diaryPreviewStyleTodoToggleSubtitle,
               value: behavior.todoToggle,
               onChanged: (bool v) =>
                   controller.setBehavior(behavior.copyWith(todoToggle: v)),
             ),
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleTextSelection,
-              subtitle: l10n.diaryPreviewStyleTextSelectionSubtitle,
               value: behavior.textSelection,
               onChanged: (bool v) =>
                   controller.setBehavior(behavior.copyWith(textSelection: v)),
@@ -121,7 +119,6 @@ class DiaryPreviewStyleBodyTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleRememberScrollPosition,
-              subtitle: l10n.diaryPreviewStyleRememberScrollPositionSubtitle,
               value: behavior.rememberScrollPosition,
               onChanged: (bool v) {
                 unawaited(
@@ -140,7 +137,6 @@ class DiaryPreviewStyleBodyTab extends StatelessWidget {
             if (!AppPlatform.isDesktop)
               SettingsSwitchTile(
                 title: l10n.diaryPreviewStyleDoubleTapEdit,
-                subtitle: l10n.diaryPreviewStyleDoubleTapEditSubtitle,
                 value: behavior.doubleTapToEdit,
                 onChanged: (bool v) => controller.setBehavior(
                   behavior.copyWith(doubleTapToEdit: v),

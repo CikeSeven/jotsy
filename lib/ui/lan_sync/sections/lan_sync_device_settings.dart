@@ -41,9 +41,7 @@ class LanSyncDeviceSettings extends StatelessWidget {
         children: <Widget>[
           SettingsSwitchTile(
             title: l10n.lanSyncAutoSync,
-            subtitle: globalAutoSync
-                ? l10n.lanSyncPeerAutoSyncSubtitle
-                : l10n.lanSyncPeerAutoSyncGlobalOff,
+            subtitle: globalAutoSync ? null : l10n.lanSyncPeerAutoSyncGlobalOff,
             value: peer.autoSync,
             onChanged: onAutoSyncChanged,
           ),

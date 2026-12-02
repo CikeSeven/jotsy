@@ -125,9 +125,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFontScale => 'Font size';
 
   @override
-  String get settingsFontScaleSubtitle => 'Adjust app UI font size';
-
-  @override
   String get settingsFontScalePreview =>
       'Preview: A short diary line for sizing.';
 
@@ -161,10 +158,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppLock => 'App Lock';
 
   @override
-  String get settingsAppLockSubtitle =>
-      'Require authentication when opening the app';
-
-  @override
   String get appLockNotSupported =>
       'This device has no screen lock, so app lock can\'t use system verification. Switch to an app passcode instead.';
 
@@ -191,9 +184,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsEditorTitle => 'Editor';
 
   @override
-  String get settingsEditorSubtitle => 'Fonts, layout, toolbar and code blocks';
-
-  @override
   String get settingsMoodOptionsTitle => 'Mood emojis';
 
   @override
@@ -213,7 +203,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMoodOptionsColorsHint =>
-      'Colors are used by the Mood color basis on the reading page and by mood colors on diary cards. Tap the swatch next to an emoji to change it.';
+      'Tap a swatch to change a mood\'s color for cards and preview.';
 
   @override
   String settingsMoodOptionsSaveFailed(String error) {
@@ -224,8 +214,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDataManagement => 'Data Management';
 
   @override
-  String get settingsDataManagementSubtitle =>
-      'Backup and restore, import and export, cloud backup';
+  String get settingsDataManagementSubtitle => 'Backup, import & export';
 
   @override
   String get settingsTagManagement => 'Tag Management';
@@ -235,7 +224,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTagMemorySubtitle =>
-      'Remember selected diary tags and restore them next time';
+      'Restore selected tags on next launch';
 
   @override
   String get settingsRecycleBin => 'Recycle Bin';
@@ -484,7 +473,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appUpdateAutoCheckSubtitle =>
-      'When you open or return to the app, at most every 2 hours; only reads public release info';
+      'Checks periodically using public release info only';
 
   @override
   String get appUpdateSource => 'Download route';
@@ -594,18 +583,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataMgmtExportSubtitle =>
-      'Export a ZIP containing diaries, tags, settings, images, recordings, videos, and attachments';
+      'Full ZIP backup with entries, media & settings';
 
   @override
   String get dataMgmtImport => 'Import Data';
 
   @override
   String get dataMgmtImportSubtitle =>
-      'Import a full backup or a diary file, merging or overwriting';
+      'Restore from backup or diary file (merge or overwrite)';
 
   @override
   String get dataMgmtHint =>
-      'To export a single diary, use the More menu on its preview page. Merging only adds diaries this device doesn\'t have and never changes existing ones; overwriting permanently replaces data on this device, so export a backup first.';
+      'Merge adds missing entries without changing existing ones. Overwrite replaces local data — back up first.';
 
   @override
   String get dataMgmtBusyExport => 'Exporting data...';
@@ -882,7 +871,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String autoT0044(String p0) {
-    return 'Current top 4: $p0';
+    return 'First 4: $p0';
   }
 
   @override
@@ -1351,14 +1340,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoT0187 => 'Reset toolbar order to defaults?';
 
   @override
-  String get autoT0188 => 'Apply inline code style to selected text';
+  String get autoT0188 => 'Format as inline code';
 
   @override
-  String get autoT0189 =>
-      'Turn into a code block; inside one, tap to pick a language, copy or exit.';
+  String get autoT0189 => 'Insert or edit a code block';
 
   @override
-  String get autoT0190 => 'Shows both indent increase/decrease buttons';
+  String get autoT0190 => 'Includes indent & outdent';
 
   @override
   String autoT0191(String p0) {
@@ -2205,7 +2193,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataMgmtImportJournalSubtitle =>
-      'Day One, Evernote, Google Keep, Obsidian, Xiaomi Notes and 13 more';
+      'Day One, Obsidian & 16 more sources';
 
   @override
   String get journalImportSourceTitle => 'Import from which app?';
@@ -3268,26 +3256,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryTypographyFontSystem => 'System font';
 
   @override
-  String get diaryTypographyFontSystemHint =>
-      'Follows the font your device uses';
-
-  @override
   String get diaryTypographyFontMissing =>
-      'The selected font file is no longer on this device, so HarmonyOS Sans is used for now. Import it again or pick another font.';
+      'Font file missing; using built-in font for now.';
 
   @override
   String get diaryTypographyImportFont => 'Import font file';
 
   @override
-  String get diaryTypographyImportFontHint =>
-      'TTF, OTF or TTC; it becomes the body font once imported';
+  String get diaryTypographyImportFontHint => 'TTF, OTF, or TTC';
 
   @override
   String get diaryTypographyApplyToApp => 'Use for the whole app';
 
   @override
   String get diaryTypographyApplyToAppHint =>
-      'When off, the font is used only for diary titles, text and diary cards';
+      'When off, applies to diary content only';
 
   @override
   String get diaryTypographyImporting => 'Importing font…';
@@ -3358,7 +3341,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryTypographyPanguSpacingHint =>
-      'Add visual spacing between CJK characters and Latin letters or numbers without editing text';
+      'Visual spacing between CJK & Latin/numbers';
 
   @override
   String diaryTypographyDecrease(String label) {
@@ -3372,10 +3355,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryTypographyReset => 'Reset layout';
-
-  @override
-  String get diaryTypographyScopeHint =>
-      'Size, spacing and indent apply when writing, reading and publishing diaries.';
 
   @override
   String get diaryTypographySampleTitle => 'An evening after the rain';
@@ -3477,7 +3456,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryCardStyleModeFootnote =>
-      'Switch between list and waterfall above the preview to adjust the other layout';
+      'Switch list / waterfall above the preview.';
 
   @override
   String get diaryCardStyleTabPresets => 'Presets';
@@ -3585,8 +3564,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryCardStyleBlur => 'Blur';
 
   @override
-  String get diaryCardStyleBlurSubtitle =>
-      'Blur shows only on pages with a background image';
+  String get diaryCardStyleBlurSubtitle => 'Requires a page background image';
 
   @override
   String styleEditorApplied(String name) {
@@ -3647,15 +3625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get styleEditorCopyCode => 'Copy style code';
 
   @override
-  String get styleEditorCopyCodeSubtitle =>
-      'Send it to a friend or keep it as a backup';
-
-  @override
   String get styleEditorImportCode => 'Import from clipboard';
-
-  @override
-  String get styleEditorImportCodeSubtitle =>
-      'Apply a style code someone shared';
 
   @override
   String get styleEditorCodeCopied => 'Style code copied';
@@ -3767,10 +3737,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryCardStyleCoverInset => 'Inset cover';
 
   @override
-  String get diaryCardStyleCoverInsetSubtitle =>
-      'Keep a margin and rounded corners instead of running edge to edge';
-
-  @override
   String get diaryCardStyleCoverDivider => 'Divider below the cover';
 
   @override
@@ -3784,14 +3750,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryCardStyleFirstImageCoverSubtitle =>
-      'Entries without a cover show their first photo; when off, only covers you set are shown';
+      'Uses first body photo if no cover is set';
 
   @override
   String get diaryCardStyleCollage => 'Photo collage';
 
   @override
-  String get diaryCardStyleCollageSubtitle =>
-      'Top covers combine up to three photos from the entry';
+  String get diaryCardStyleCollageSubtitle => 'Up to 3 body photos';
 
   @override
   String get diaryCardStyleCoverFallback => 'Without a cover';
@@ -3813,18 +3778,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use the first line as the title when there is none';
 
   @override
-  String get diaryCardStyleShowUntitledSubtitle =>
-      'When off, the title line is left out';
-
-  @override
   String get diaryCardStyleShowPreview => 'Show excerpt';
 
   @override
   String get diaryCardStyleShowNotebooks => 'Show notebooks';
-
-  @override
-  String get diaryCardStyleShowNotebooksSubtitle =>
-      'Show the notebooks this entry is in, after its tags';
 
   @override
   String get diaryCardStyleTitleLines => 'Title lines';
@@ -3869,10 +3826,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryCardStylePinnedTint => 'Tint pinned cards';
-
-  @override
-  String get diaryCardStylePinnedTintSubtitle =>
-      'A light theme-colored fill and border';
 
   @override
   String get diaryCardStyleShowMood => 'Show mood';
@@ -4039,7 +3992,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryCardStyleEnsureContrastSubtitle =>
-      'When a text color blends into the card, use a clearer one';
+      'Auto-adjust text color when contrast is low';
 
   @override
   String get diaryCardStyleBackground => 'Card color';
@@ -4049,10 +4002,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryCardStyleGradient => 'Gradient';
-
-  @override
-  String get diaryCardStyleGradientSubtitle =>
-      'Blend from the card color into a second color';
 
   @override
   String get diaryCardStyleGradientEnd => 'Second gradient color';
@@ -4154,10 +4103,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get styleEditorColorDarkAuto => 'Pick the dark color automatically';
-
-  @override
-  String get styleEditorColorDarkAutoSubtitle =>
-      'Derive a readable dark-mode color from the light one';
 
   @override
   String get styleEditorHexLabel => 'Hex color';
@@ -4429,10 +4374,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleSeedIntensity => 'Color intensity';
 
   @override
-  String get diaryPreviewStyleSeedIntensityHint =>
-      'Soft is as restrained as the app theme; True color follows the color’s own depth; Vivid is the most saturated.';
-
-  @override
   String get diaryPreviewStyleSeedIntensitySoft => 'Soft';
 
   @override
@@ -4445,10 +4386,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleSeedFallback => 'When there\'s no color';
 
   @override
-  String get diaryPreviewStyleSeedFallbackHint =>
-      'Colors for entries without a mood or tag.';
-
-  @override
   String get diaryPreviewStyleSeedFallbackApp => 'App theme';
 
   @override
@@ -4458,29 +4395,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleTintPaper => 'Tint the paper';
 
   @override
-  String get diaryPreviewStyleTintPaperHint =>
-      'The page background takes a light wash of the basis color';
-
-  @override
   String get diaryPreviewStyleTintScrim => 'Tint the background veil';
 
   @override
   String get diaryPreviewStyleTintScrimHint =>
-      'With a background image, the veil takes each diary\'s basis color (such as its mood color); its strength still follows Background & Material';
+      'Applies with a background image only';
 
   @override
   String get diaryPreviewStyleMoodColors => 'Mood colors';
 
   @override
-  String get diaryPreviewStyleMoodColorsHint =>
-      'Change each mood\'s color in Mood emojis';
-
-  @override
   String get diaryPreviewStylePreviewMood => 'Preview mood';
 
   @override
-  String get diaryPreviewStylePreviewMoodHint =>
-      'Only changes the sample’s mood in the preview above';
+  String get diaryPreviewStylePreviewMoodHint => 'Changes preview sample only';
 
   @override
   String get diaryPreviewStylePreviewMoodSample => 'As in sample';
@@ -4514,14 +4442,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryPreviewStylePaperHint =>
-      'On paper darker or lighter than the theme, the whole page switches to match so text stays readable.';
+      'Switches page light/dark mode automatically to match paper.';
 
   @override
   String get diaryPreviewStyleTextColor => 'Custom text color';
 
   @override
   String get diaryPreviewStyleTextColorHint =>
-      'Falls back to the default color when contrast with the paper is too low.';
+      'Falls back to default if contrast is too low';
 
   @override
   String get diaryPreviewStyleLayoutGroup => 'Layout';
@@ -4533,8 +4461,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleLimitWidth => 'Limit text width';
 
   @override
-  String get diaryPreviewStyleLimitWidthSubtitle =>
-      'Centers the text on tablets and in landscape';
+  String get diaryPreviewStyleLimitWidthSubtitle => 'Centered on wide screens';
 
   @override
   String get diaryPreviewStyleContentWidth => 'Maximum text width';
@@ -4567,15 +4494,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleProgress => 'Reading progress line';
 
   @override
-  String get diaryPreviewStyleProgressSubtitle =>
-      'A thin line at the top grows as you read';
-
-  @override
   String get diaryPreviewStyleBackToTop => 'Back-to-top button';
-
-  @override
-  String get diaryPreviewStyleBackToTopSubtitle =>
-      'Shows up after a screen and a half';
 
   @override
   String get diaryPreviewStyleCoverMode => 'Style';
@@ -4612,10 +4531,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleCoverFade => 'Fade on scroll';
 
   @override
-  String get diaryPreviewStyleCoverFadeSubtitle =>
-      'The cover fades and shrinks a little as you scroll up';
-
-  @override
   String get diaryPreviewStyleCoverFirstImage =>
       'Use the first photo without a cover';
 
@@ -4625,10 +4540,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get diaryPreviewStyleTitleUntitled =>
       'Show “Untitled” when there is no title';
-
-  @override
-  String get diaryPreviewStyleTitleUntitledSubtitle =>
-      'When off, the title line is left out';
 
   @override
   String get diaryPreviewStyleTitleScale => 'Title size';
@@ -4664,15 +4575,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleTitleDivider => 'Line below title';
 
   @override
-  String get diaryPreviewStyleTitleDividerSubtitle =>
-      'A light, thin line between the title and the text';
-
-  @override
   String get diaryPreviewStyleTitleBodyGap => 'Space before text';
-
-  @override
-  String get diaryPreviewStyleTitleBodyGapSubtitle =>
-      'With the line on, this space is kept above and below it';
 
   @override
   String get diaryPreviewStyleMetaPosition => 'Position';
@@ -4783,22 +4686,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleTodoToggle => 'Tick to-dos while reading';
 
   @override
-  String get diaryPreviewStyleTodoToggleSubtitle =>
-      'Ticks are saved automatically';
-
-  @override
   String get diaryPreviewStyleTextSelection => 'Select text by long-press';
 
   @override
-  String get diaryPreviewStyleTextSelectionSubtitle =>
-      'Select and copy parts of the entry';
-
-  @override
   String get diaryPreviewStyleDoubleTapEdit => 'Double-tap to edit';
-
-  @override
-  String get diaryPreviewStyleDoubleTapEditSubtitle =>
-      'Opens the editor with the cursor where you tapped';
 
   @override
   String diaryPreviewStyleSampleOf(int index, int count) {
@@ -4871,10 +4762,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleSwipe => 'Swipe between diaries';
 
   @override
-  String get diaryPreviewStyleSwipeSubtitle =>
-      'In the order of the list you opened it from';
-
-  @override
   String get diaryPreviewStyleSwipeSensitivity => 'Sensitivity';
 
   @override
@@ -4885,10 +4772,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleSensitivityStrict => 'Strict';
-
-  @override
-  String get diaryPreviewStyleSensitivityHint =>
-      'Further right needs a flatter swipe; Strict also needs a half-screen drag or a firm flick.';
 
   @override
   String get diaryPreviewStyleHapticOnPage => 'Vibrate when turning pages';
@@ -4912,10 +4795,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryPreviewStyleEdgeHint => 'Hint at either end';
 
   @override
-  String get diaryPreviewStyleEdgeHintSubtitle =>
-      'When you pull past the first or last diary';
-
-  @override
   String get diaryPreviewStyleTopBarTitlePosition => 'Position';
 
   @override
@@ -4923,7 +4802,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataMgmtCloudBackupSubtitle =>
-      'Back up to cloud drives, WebDAV or object storage and restore from them';
+      'Cloud drive, WebDAV & object storage';
 
   @override
   String get cloudBackupTitle => 'Cloud backup';
@@ -5652,7 +5531,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataMgmtExportDiariesSubtitle =>
-      'Export by date or tag as PDF, Word, Markdown, web page and more';
+      'Export as PDF, Word, Markdown & more';
 
   @override
   String get diaryExportSheetTitle => 'Export diaries';
@@ -5952,21 +5831,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDayPhotoSuggestionsSubtitle =>
-      'When backfilling a past day, list that day\'s photos under the title. When off, open them from the editor\'s top-right menu.';
+      'Show that day\'s photos when backdating';
 
   @override
   String get settingsToolbarAlwaysVisible => 'Always show toolbar';
 
   @override
   String get settingsToolbarAlwaysVisibleSubtitle =>
-      'Keep the toolbar at the bottom of the editor when the on-screen keyboard is hidden or you type on a physical keyboard.';
+      'Stay visible when keyboard is hidden';
 
   @override
   String get settingsOpenDiaryInEditor => 'Open diaries in the editor';
-
-  @override
-  String get settingsOpenDiaryInEditorSubtitle =>
-      'Tap a diary to edit it right away, laid out just like the preview.';
 
   @override
   String get diaryReadingAiMenu => 'AI';
@@ -6124,7 +5999,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleLongImageSubtitle =>
-      'At least 3 times as tall as wide, like long screenshots. Tap a folded one to see it all.';
+      '3× taller than wide; tap folded to view full';
 
   @override
   String get diaryPreviewStyleLongImageFold => 'Fold';
@@ -6770,10 +6645,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryTemplatesStripSwitch => 'Suggest templates for new entries';
 
   @override
-  String get diaryTemplatesStripSwitchSubtitle =>
-      'Show “Start from a template” under the title of a blank entry';
-
-  @override
   String get diaryTemplatesAutoApply => 'Apply automatically';
 
   @override
@@ -6807,7 +6678,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryTemplatesAutoApplyIntro =>
-      'Blank new entries start with a template, and you can undo it each time. Time ranges only apply when writing for today.';
+      'Auto-applied to new blank entries (undoable). Time ranges apply to today only.';
 
   @override
   String get diaryTemplatesAutoApplyRulesGroup => 'By time of day';
@@ -6828,7 +6699,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryTemplatesAutoApplyOverlapHint =>
-      'When ranges overlap, ones set to specific days win first, then the shorter one.';
+      'When overlapping, specific weekdays win first, then shorter ranges.';
 
   @override
   String diaryTemplatesAutoApplyRange(String start, String end) {
@@ -8683,41 +8554,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFeaturesTitle => 'Features';
 
   @override
-  String get settingsFeaturesSubtitle =>
-      'Choose the pages and features you use';
-
-  @override
   String get settingsFeaturesPagesGroup => 'Pages';
 
   @override
   String get settingsFeaturesPagesFooter =>
-      'Diaries and Settings always stay. Pages you turn off leave the bottom bar; your data isn\'t affected.';
+      'Diaries and Settings always stay. Turning a page off only hides it.';
 
   @override
-  String get settingsFeaturesCalendarSubtitle =>
-      'View diaries by month, with lunar dates, holidays and anniversaries';
+  String get settingsFeaturesCalendarSubtitle => 'Browse entries by month';
 
   @override
   String get settingsFeaturesExploreSubtitle =>
-      'Stats, on this day, mood trends and photo wall';
+      'Stats, on this day & photo wall';
 
   @override
   String get settingsFeaturesFeaturesGroup => 'Diary features';
 
   @override
   String get settingsFeaturesFeaturesFooter =>
-      'Turning a feature off hides its entries and options. Your data stays and returns when you turn it back on.';
+      'Turning a feature off hides its entries while keeping your data.';
 
   @override
   String get settingsFeaturesNotebooksSubtitle =>
-      'Sort diaries into notebooks, with chapters and book export';
+      'Notebooks, chapters & book export';
 
   @override
   String get settingsFeaturesAnniversaries => 'Anniversaries';
 
   @override
   String get settingsFeaturesAnniversariesSubtitle =>
-      'Anniversaries and countdowns, marked on the calendar';
+      'Anniversaries and countdowns';
 
   @override
   String get settingsFeaturesTemplates => 'Diary templates';
@@ -8731,14 +8597,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFeaturesTimeCapsulesSubtitle =>
-      'Write to the future; opens only when it\'s due';
+      'Seal entries until a future date';
 
   @override
   String get settingsFeaturesSwipeArchive => 'Swipe to archive';
 
   @override
   String get settingsFeaturesSwipeArchiveSubtitle =>
-      'Swipe a diary card left to archive it, or left in Archive to restore it';
+      'Swipe cards left to archive or restore';
 
   @override
   String get settingsFeaturesNotebooksOffTitle => 'Turn off notebooks?';
@@ -8926,10 +8792,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBarStyleShapeGroup => 'Shape';
 
   @override
-  String get homeBarStyleShapeFooter =>
-      'The bar\'s height follows the icon and label sizes; the highlight\'s corners stay concentric with the bar.';
-
-  @override
   String get homeBarStyleRoundness => 'Corner roundness';
 
   @override
@@ -8958,10 +8820,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBarStyleTopBarHairline => 'Top bar divider';
 
   @override
-  String get homeBarStyleTopBarHairlineSubtitle =>
-      'A thin line along the bottom of the glass top bars';
-
-  @override
   String get homeBarStyleOpacity => 'Opacity';
 
   @override
@@ -8983,8 +8841,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBarStyleFabInline => 'Beside the bar';
 
   @override
-  String get homeBarStyleFabFooter =>
-      'Only shown on the Diaries page; beside the bar it shows just the icon.';
+  String get homeBarStyleFabFooter => 'Shown only on Diaries.';
 
   @override
   String get homeBarStyleLabels => 'Labels';
@@ -9013,21 +8870,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeBarStyleSettingsEntryFooter =>
-      'In the More menu, the bar has one tab fewer and Settings opens from More at the top right of Diaries.';
+      'Opens from More at the top right of Diaries.';
 
   @override
   String get homeBarStyleHideOnScroll => 'Hide the bar when scrolling down';
 
   @override
-  String get homeBarStyleHideOnScrollSubtitle =>
-      'Makes room while you scroll down, and comes back when you scroll up or reach the top';
-
-  @override
   String get homeBarStyleIndicatorFollows => 'Indicator follows swipes';
-
-  @override
-  String get homeBarStyleIndicatorFollowsSubtitle =>
-      'When swiping between pages, the selection indicator moves with your finger';
 
   @override
   String get codeBlockPanelTitle => 'Code block';
@@ -9070,9 +8919,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeBlockStyleTitle => 'Code block style';
 
   @override
-  String get codeBlockStyleSubtitle => 'Theme, line numbers, font and header';
-
-  @override
   String get codeBlockStyleTabTheme => 'Theme';
 
   @override
@@ -9100,28 +8946,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeBlockLineNumbersTitle => 'Line numbers';
 
   @override
-  String get codeBlockLineNumbersSubtitle => 'Number each line of code';
-
-  @override
   String get codeBlockHeaderTitle => 'Header bar';
-
-  @override
-  String get codeBlockHeaderSubtitle =>
-      'Show the language and a copy button on top';
 
   @override
   String get codeBlockAutoDetectTitle => 'Detect language';
 
   @override
-  String get codeBlockAutoDetectSubtitle =>
-      'Guess the language of code blocks that don\'t have one';
-
-  @override
   String get codeBlockBorderTitle => 'Border';
-
-  @override
-  String get codeBlockBorderSubtitle =>
-      'Outline code blocks with a thin border';
 
   @override
   String get codeBlockRadiusTitle => 'Corner radius';
@@ -9137,7 +8968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeBlockFontMissing =>
-      'The selected font file is no longer on this device, so code uses the system monospace font for now. Import it again in Body font & layout, or pick another font.';
+      'Font file missing; using system monospace font.';
 
   @override
   String get codeBlockFontSizeTitle => 'Font size';
@@ -9573,12 +9404,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceAreaOffNote =>
-      'This area shows no background and keeps the theme color.';
+  String get appSurfaceAreaOffNote => 'No background; uses theme surface.';
 
   @override
   String get appSurfaceAreaCustomNote =>
-      'This area uses its own background set below; its image and parameters can each follow the global background or another page.';
+      'Uses custom settings below; image & adjustments can follow another page.';
 
   @override
   String get appSurfaceAreaPreviewNote =>
@@ -9589,7 +9419,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appSurfaceGlobalFooter =>
-      'Every area follows the global background unless you pick it above and set it separately.';
+      'Areas follow Global by default; customize any area above.';
 
   @override
   String get appSurfaceAreaBackground => 'Own background';
@@ -9634,8 +9464,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appSurfaceFocus => 'Focus';
 
   @override
-  String get appSurfaceFocusHint =>
-      'Tap or drag on the image to choose which part stays in view when it\'s cropped.';
+  String get appSurfaceFocusHint => 'Tap or drag to set crop focus';
 
   @override
   String appSurfaceFocusSemantics(String x, String y) {
@@ -9656,7 +9485,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appSurfaceFollowSourceHint =>
-      'When Image or Parameters below follow, they use what the chosen page currently shows and update when it changes.';
+      'Syncs the selected page\'s current settings when following.';
 
   @override
   String appSurfaceSourceShows(String kind) {
@@ -9683,8 +9512,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceFollowParamsHint =>
-      'Focus, blur and veils follow together';
+  String get appSurfaceFollowParamsHint => 'Sync focus, blur & veil';
 
   @override
   String appSurfaceFollowImageNote(String source) {
@@ -9704,10 +9532,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appSurfaceGlassGlass => 'Glass';
-
-  @override
-  String get appSurfaceGlassStyleFooter =>
-      'Glass lets the background and content show through components; Classic keeps them solid.';
 
   @override
   String get appSurfaceGlassPerComponent => 'Per component';
@@ -9760,10 +9584,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appSurfaceGlassBorder => 'Outline';
 
   @override
-  String get appSurfaceGlassBorderSubtitle =>
-      'Outlines components on backgrounds close to their color';
-
-  @override
   String get appSurfaceGlassHighContrast =>
       'In high contrast mode, glass automatically turns opaque.';
 
@@ -9786,10 +9606,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryToolbarSizeTitle => 'Toolbar size';
-
-  @override
-  String get diaryToolbarSizeSubtitle =>
-      'Buttons and icons scale together. Tools that no longer fit in one row go into More.';
 
   @override
   String get diaryToolbarSizeSmall => 'Small';
@@ -10846,21 +10662,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreLookCompactNumbers => 'Abbreviate large numbers';
 
   @override
-  String get exploreLookCompactNumbersSubtitle => 'Show 12,345 as 12K';
+  String get exploreLookCompactNumbersSubtitle => 'e.g., 12K';
 
   @override
   String get exploreLookAnimations => 'Chart animations';
 
   @override
-  String get exploreLookAnimationsSubtitle =>
-      'Charts grow and numbers count up when shown';
-
-  @override
   String get exploreLookWide => 'Wide screens';
 
   @override
-  String get exploreLookWideFooter =>
-      'Narrow screens such as phones always use one column.';
+  String get exploreLookWideFooter => 'Always single-column on narrow screens.';
 
   @override
   String get exploreLookColumns => 'Columns';
@@ -10878,15 +10689,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreRangeBar => 'Show the range bar';
 
   @override
-  String get exploreRangeBarSubtitle =>
-      'Switch between this week, month, year and all time at the top of Explore';
-
-  @override
   String get exploreRangeCurrent => 'Range';
 
   @override
   String get exploreRangeFooter =>
-      'The range applies to the dashboard, tags, writing habits, mood breakdown, places and weather; other cards have their own time spans.';
+      'Applies to dashboard, tags, habits, mood, places & weather cards.';
 
   @override
   String get exploreSampleWeatherSunny => 'Sunny';
@@ -10908,7 +10715,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFeaturesCommentsSubtitle =>
-      'Leave notes at the end of a diary when you reread it; the entry stays as written';
+      'Add follow-up notes at the end';
 
   @override
   String diaryCommentsHeading(int count) {
@@ -11289,8 +11096,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncTitle => 'LAN sync';
 
   @override
-  String get lanSyncEntrySubtitleUnpaired =>
-      'Sync diaries between devices on the same Wi-Fi';
+  String get lanSyncEntrySubtitleUnpaired => 'Sync on the same Wi-Fi';
 
   @override
   String lanSyncEntrySubtitlePaired(int count, String ago) {
@@ -11417,15 +11223,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncAutoSync => 'Auto sync';
 
   @override
-  String get lanSyncAutoSyncSubtitle =>
-      'Sync with paired devices automatically while Jotsy is open';
+  String get lanSyncAutoSyncSubtitle => 'Auto-sync while Jotsy is open';
 
   @override
   String get lanSyncSyncSettings => 'Sync settings';
 
   @override
   String get lanSyncSyncSettingsSubtitle =>
-      'Appearance, editor and other settings sync too when both devices turn this on. Tag order, mood emojis and colors, and turning on features like comments or notebooks always sync';
+      'Sync appearance & editor settings when both enable it (tag order & moods always sync)';
 
   @override
   String get lanSyncOnline => 'Online';
@@ -12167,12 +11972,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Offline — the last known address will be tried';
 
   @override
-  String get lanSyncPeerAutoSyncSubtitle =>
-      'Sync with this device automatically while the app is open';
-
-  @override
   String get lanSyncPeerAutoSyncGlobalOff =>
-      'Auto sync is off in Sync options, so this has no effect for now';
+      'Paused while global auto-sync is off';
 
   @override
   String get lanSyncAliasTitle => 'Nickname';
@@ -12274,7 +12075,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFeaturesAiSubtitle =>
-      'Write, reflect, recap and chat with your own AI API';
+      'Write, recap & chat with your own AI API';
 
   @override
   String get aiPersonaAssistantName => 'Diary assistant';
@@ -12546,12 +12347,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSettingsTitle => 'AI assistant';
 
   @override
-  String get aiSettingsEntrySubtitle =>
-      'Providers, models, personas and privacy';
-
-  @override
   String get aiSettingsFooter =>
-      'Nothing goes through the developer: requests go straight from this device to the provider you set up. API keys stay on this device and never enter backups or sync.';
+      'Requests go directly to your provider. API keys stay on this device and never sync or back up.';
 
   @override
   String get aiStatusNotConfiguredTitle => 'No AI service yet';
@@ -12601,63 +12398,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiRoutingTitle => 'Model assignment';
 
   @override
-  String get aiRoutingSubtitle => 'Use different models for different features';
-
-  @override
   String get aiGroupFeatures => 'Features';
 
   @override
   String get aiGroupFeaturesFooter =>
-      'Turning a feature off only hides it. Existing AI records are kept.';
+      'Turning off only hides entries; existing records stay.';
 
   @override
   String get aiModuleWriting => 'Writing assistant';
 
   @override
   String get aiModuleWritingSubtitle =>
-      'Continue, polish, change tone, translate and your own commands in the editor';
+      'Continue, polish, translate & custom actions';
 
   @override
   String get aiModuleSuggest => 'Smart fill';
 
   @override
-  String get aiModuleSuggestSubtitle =>
-      'Generate titles and suggest tags and moods';
+  String get aiModuleSuggestSubtitle => 'Suggest titles, tags & moods';
 
   @override
   String get aiModuleReply => 'Reflections';
 
   @override
-  String get aiModuleReplySubtitle =>
-      'Let AI read an entry and respond to you on the reading page';
+  String get aiModuleReplySubtitle => 'Generate a reply after reading';
 
   @override
   String get aiModulePrompts => 'Writing prompts';
 
   @override
-  String get aiModulePromptsSubtitle =>
-      'A few questions when you don\'t know what to write';
+  String get aiModulePromptsSubtitle => 'Suggest writing prompts';
 
   @override
   String get aiModuleRecap => 'Recaps & insights';
 
   @override
   String get aiModuleRecapSubtitle =>
-      'Summaries by week, month, year or notebook';
+      'Summarize by week, month, year or notebook';
 
   @override
   String get aiModuleChat => 'Chat & actions';
 
   @override
-  String get aiModuleChatSubtitle =>
-      'Ask about your journal, or let the AI look things up, write entries, organize and change settings';
+  String get aiModuleChatSubtitle => 'Ask, analyze & organize your diaries';
 
   @override
   String get aiModuleVision => 'Image understanding';
 
   @override
-  String get aiModuleVisionSubtitle =>
-      'Send photos from entries and from the chat along with the text; text only if the model can\'t take images';
+  String get aiModuleVisionSubtitle => 'Send images to vision-capable models';
 
   @override
   String get aiOptionTitleButton => 'Show “Generate title” next to the title';
@@ -12667,14 +12456,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiOptionAutoSuggestSubtitle =>
-      'Sends the entry once to suggest a title, tags and mood; nothing is filled in until you tap it';
+      'Send entry for suggestions; tap to apply';
 
   @override
   String get aiOptionAutoReply => 'Respond after publishing';
-
-  @override
-  String get aiOptionAutoReplySubtitle =>
-      'Each new entry is sent once for a reflection';
 
   @override
   String get aiOptionPromptsStrip => 'Show prompts on new entries';
@@ -12686,8 +12471,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiOptionPromptsRecent => 'Use recent entries';
 
   @override
-  String get aiOptionPromptsRecentSubtitle =>
-      'Sends excerpts of your latest entries for more personal prompts';
+  String get aiOptionPromptsRecentSubtitle => 'Base prompts on recent entries';
 
   @override
   String get aiOptionPromptStyle => 'Insert as';
@@ -12727,10 +12511,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiOptionRetrieval => 'Finding entries';
-
-  @override
-  String get aiOptionRetrievalSubtitle =>
-      'Smart understands the question first; keywords only match words; recent only reads the latest days';
 
   @override
   String get aiRetrievalSmart => 'Smart';
@@ -12811,15 +12591,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiPersonasTitle => 'Personas';
 
   @override
-  String get aiPersonasSubtitle =>
-      'Whose voice reflections, chats and recaps use';
-
-  @override
   String get aiActionsTitle => 'Writing commands';
-
-  @override
-  String get aiActionsSubtitle =>
-      'Reorder, hide, rewrite prompts or add your own';
 
   @override
   String get aiProfileTitle => 'About me & style';
@@ -12858,10 +12630,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiCreativity => 'Creativity';
 
   @override
-  String get aiCreativitySubtitle =>
-      'Only applies to providers that accept a temperature';
-
-  @override
   String get aiCreativityPrecise => 'Precise';
 
   @override
@@ -12877,17 +12645,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiPrivacyTitle => 'Privacy';
 
   @override
-  String get aiPrivacySubtitle => 'What is sent and which entries are left out';
-
-  @override
   String get aiUsageTitle => 'Usage';
 
   @override
-  String get aiUsageSubtitle => 'Requests and tokens sent from this device';
-
-  @override
   String get aiProvidersFooter =>
-      'Without a default model, the first usable provider is used; change it in Model assignment.';
+      'Uses the first usable provider when no default model is set.';
 
   @override
   String aiProviderModelsCount(int count) {
@@ -13025,15 +12787,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiModelReasoningToggle => 'Request reasoning';
 
   @override
-  String get aiModelReasoningSubtitle =>
-      'Ask the model for its thinking; retried without it if the model doesn\'t support it';
-
-  @override
   String get aiModelToolsToggle => 'Supports tool calling';
 
   @override
-  String get aiModelToolsSubtitle =>
-      'Lets the assistant operate the app; falls back to plain Q&A if the model doesn\'t support it';
+  String get aiModelToolsSubtitle => 'Allow calling tools to operate the app';
 
   @override
   String get aiToolGetAppContext => 'Check today\'s date and app status';
@@ -13638,14 +13395,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiOptionAgentChangesSubtitle =>
-      'Write and edit entries, organize tags and notebooks, add to-dos, change settings; every change can be undone and deletions are confirmed first';
+      'Create/edit entries, tags & to-dos (undoable; deletes confirm)';
 
   @override
   String get aiOptionAgentConfirm => 'Confirm every change';
 
   @override
   String get aiOptionAgentConfirmSubtitle =>
-      'When off, changes happen right away and can be undone; deletions are always confirmed';
+      'Run directly when off (deletes still confirm)';
 
   @override
   String get aiDestinationDiary => 'This entry';
@@ -13691,14 +13448,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiOptionAgentSubtitle =>
-      'Look up and count entries, check the calendar and to-dos, open pages; when off or unsupported, it only answers from retrieved entries';
+      'Query entries & act in-app; search-only when off';
 
   @override
   String get aiOptionAgentSteps => 'Max steps per reply';
 
   @override
-  String get aiOptionAgentStepsSubtitle =>
-      'Each step can call several tools; when limited, the last step only answers. With no limit, you can stop it anytime';
+  String get aiOptionAgentStepsSubtitle => 'Max tool-calling rounds per reply';
 
   @override
   String aiSteps(int count) {
@@ -13869,21 +13625,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiProviderStreamSubtitle =>
-      'Show answers as they are written; turn off if a relay doesn\'t support it';
+      'Stream replies; turn off if unsupported';
 
   @override
   String get aiProviderIncludeUsage => 'Request usage';
 
   @override
   String get aiProviderIncludeUsageSubtitle =>
-      'Ask for token usage while streaming; turn off if requests fail';
+      'Request token usage while streaming; turn off on error';
 
   @override
   String get aiProviderSendTemperature => 'Send temperature';
 
   @override
   String get aiProviderSendTemperatureSubtitle =>
-      'Newer Claude models reject it, so it\'s off for Anthropic';
+      'Some models reject it; off by default for Anthropic';
 
   @override
   String get aiProviderTimeout => 'Wait for first token';
@@ -14082,8 +13838,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiActionsFooter =>
-      'Drag to reorder. The order here is the order in the editor.';
+  String get aiActionsFooter => 'Drag to reorder actions in the editor.';
 
   @override
   String get aiActionAdd => 'New command';
@@ -14166,15 +13921,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'e.g. plain and simple, few adjectives, short sentences';
 
   @override
-  String get aiProfileFooter =>
-      'These are sent along with every request. Leave them empty to send nothing.';
+  String get aiProfileFooter => 'Sent with every request; leave blank to omit.';
 
   @override
   String get aiPrivacySendGroup => 'Sent with entries';
 
   @override
   String get aiPrivacySendFooter =>
-      'Titles and text are always sent. Private notebooks, the recycle bin and sealed time capsules are never sent.';
+      'Private notebooks, Recycle Bin & sealed capsules are never sent.';
 
   @override
   String get aiPrivacyDate => 'Date';
@@ -14224,8 +13978,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiPrivacyBudget => 'Send at most';
 
   @override
-  String get aiPrivacyBudgetSubtitle =>
-      'Entries are sent in full; text is cut only when one request would go over this.';
+  String get aiPrivacyBudgetSubtitle => 'Total word cap per request';
 
   @override
   String aiWords(int count) {
@@ -14241,10 +13994,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiPrivacyConfirmGroup => 'Confirm before sending';
 
   @override
-  String get aiPrivacyConfirmSubtitle =>
-      'First time: once per provider. Multiple entries: chats and recaps always show what will be sent. Always: confirm every request.';
-
-  @override
   String get aiConfirmFirstTime => 'First time';
 
   @override
@@ -14258,7 +14007,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPrivacyAllowPrivateSubtitle =>
-      'The writing assistant and reflections become available in private notebooks. Chats and recaps still never read them.';
+      'Writing & replies only; chats and recaps still skip them';
 
   @override
   String get aiPrivacyResetHosts => 'Ask again for every provider';
@@ -14324,7 +14073,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPrivacyRecordsFooter =>
-      'Chats, reflections and recaps are saved on this device and in full backups. They are never synced over the local network.';
+      'Stored locally, included in full backups, excluded from LAN sync.';
 
   @override
   String get aiPrivacyClearRecords => 'Clear all AI records';
@@ -15095,9 +14844,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSettingsOpenHub => 'Open AI assistant';
 
   @override
-  String get aiSettingsOpenHubSubtitle => 'Ask your diary and write recaps';
-
-  @override
   String get aiProtocolOpenAiResponses => 'OpenAI Responses';
 
   @override
@@ -15187,14 +14933,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudIncrementalSectionHint =>
-      '“Back up” uploads only new photos and changed data; anything already on the drive is never uploaded again. Restoring on this device downloads only what is missing, saving your drive’s traffic quota.';
+      'Uploads only changes and new media; downloads only missing files on restore.';
 
   @override
   String get cloudIncrementalKeepTitle => 'Keep';
 
   @override
   String get cloudIncrementalKeepSubtitle =>
-      'Older incremental backups are deleted automatically, along with photos and media used only by them';
+      'Older snapshots & unused media are pruned automatically';
 
   @override
   String get cloudIncrementalKeepAll => 'All';
@@ -15209,11 +14955,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudAutoBackupSubtitle =>
-      'Backs up quietly when you open or leave the app once it is due. If more than 50 MB is new, it waits for you to back up manually';
+      'Quiet background backup on schedule; manual if over 50 MB';
 
   @override
-  String get cloudAutoBackupNeedsChain =>
-      'Back up manually once before turning this on';
+  String get cloudAutoBackupNeedsChain => 'Run one manual backup first';
 
   @override
   String get cloudAutoBackupIntervalTitle => 'Frequency';
@@ -15485,7 +15230,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockMethodFooter =>
-      'App lock, locked notebooks and LAN pairing confirmation all use this method.';
+      'Used for App Lock, locked notebooks & LAN pairing.';
 
   @override
   String get appLockNeedsPasscode =>
@@ -15496,7 +15241,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockMethodSystemDescription =>
-      'Fingerprint, face or your phone\'s screen lock';
+      'Biometrics or device screen lock';
 
   @override
   String get appLockMethodSystemUnavailable => 'Not available on this device';
@@ -15505,8 +15250,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockMethodPasscode => 'App passcode';
 
   @override
-  String get appLockMethodPasscodeDescription =>
-      'A PIN or pattern of its own, separate from your screen lock';
+  String get appLockMethodPasscodeDescription => 'Dedicated PIN or pattern';
 
   @override
   String passcodeCurrentForm(String form) {
@@ -15518,7 +15262,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passcodeBiometricSubtitle =>
-      'Unlock with your fingerprint or face instead of the passcode. Turning off app lock or changing the passcode still needs the passcode.';
+      'Sensitive actions still require passcode';
 
   @override
   String get appLockStatusPasscode => 'On · App passcode';
@@ -15527,8 +15271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockStatusSystem => 'On · System verification';
 
   @override
-  String get appLockStatusOffPasscode =>
-      'Off · Locked notebooks use the app passcode';
+  String get appLockStatusOffPasscode => 'Off · Locked notebooks use passcode';
 
   @override
   String get appLockStatusOff => 'Off';
@@ -15547,9 +15290,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearance => 'Appearance';
-
-  @override
-  String get settingsAppearanceSubtitle => 'Theme, background and page styles';
 
   @override
   String get settingsEditor => 'Editor';
@@ -15651,10 +15391,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockOnScreenOff => 'Lock when the screen locks';
 
   @override
-  String get appLockOnScreenOffSubtitle =>
-      'After the phone locks or the screen turns off, coming back needs verification';
-
-  @override
   String get appLockWhenIdle => 'Lock when idle';
 
   @override
@@ -15668,8 +15404,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockAutoPrompt => 'Ask right away';
 
   @override
-  String get appLockAutoPromptSubtitle =>
-      'Show fingerprint, face or system verification as soon as the lock screen appears. When off, tap to verify.';
+  String get appLockAutoPromptSubtitle => 'Prompt automatically when locked';
 
   @override
   String get appLockPrivacyTitle => 'Privacy';
@@ -15679,7 +15414,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockSecureScreenSubtitle =>
-      'Screenshots and screen recordings show nothing, and recent apps hide the app\'s content';
+      'Block screenshots, recording & recent-apps preview';
 
   @override
   String get appLockLoosenReason => 'Verify your identity to relax app lock';
@@ -16468,7 +16203,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPublishOnLeaveSubtitle =>
-      'Going back from a new diary saves it as a diary, not a draft';
+      'Publish on back instead of saving a draft';
 
   @override
   String get publishOnLeaveFailedKeptDraft =>
@@ -16479,7 +16214,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsManualSaveSubtitle =>
-      'Edits to existing diaries are saved only when you tap Save; going back with unsaved edits asks first';
+      'Save edits to existing entries manually';
 
   @override
   String get diaryEditSaved => 'Saved';
@@ -16639,7 +16374,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFeaturesTodosSubtitle =>
-      'To-dos, lists and reminders separate from your diary';
+      'Standalone to-dos, lists & reminders';
 
   @override
   String get todoViewToday => 'Today';
@@ -17607,14 +17342,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoSettingsTitle => 'To-dos';
 
   @override
-  String get todoSettingsSubtitle => 'Lists, display and reminders';
-
-  @override
   String get todoSettingsDisplayGroup => 'Display';
-
-  @override
-  String get todoSettingsShowCompletedSubtitle =>
-      'Show completed to-dos at the bottom of lists and the inbox';
 
   @override
   String get todoSettingsDefaultList => 'New to-dos go to';
@@ -17678,15 +17406,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoSettingsHideContent => 'Hide content on the lock screen';
 
   @override
-  String get todoSettingsHideContentSubtitle =>
-      'The lock screen only shows that there\'s a reminder; unlock to see what it is';
-
-  @override
   String get todoSettingsDigest => 'Daily digest';
 
   @override
   String get todoSettingsDigestSubtitle =>
-      'A notification each day with how many to-dos are due and how many are overdue';
+      'Daily count of due & overdue to-dos';
 
   @override
   String get todoSettingsDigestTime => 'Digest time';
@@ -17709,7 +17433,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoSettingsDesktopNote =>
-      'On computers, reminders only appear while Jotsy is open. Reminders that come due while it\'s closed won\'t pop up.';
+      'Reminders only fire while Jotsy is open.';
 
   @override
   String get todoSettingsReliability => 'Reminders late or missing?';
@@ -17729,7 +17453,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoSettingsBatterySubtitle =>
-      'Turn off battery optimization so reminders ring even when Jotsy isn\'t running in the background';
+      'Turn off to prevent delayed background reminders';
 
   @override
   String get todoSettingsExactPermission => 'Alarms & reminders';
@@ -18008,7 +17732,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoSettingsSmartParseSubtitle =>
-      'Turn “tomorrow 3pm #Work !!!” into a date, list and priority';
+      'Parse “tomorrow 3pm #Work !!!” into date, list & priority';
 
   @override
   String get aiToolOpenPageAny => 'Open a page';
@@ -18546,10 +18270,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetsTitle => 'Home screen widgets';
 
   @override
-  String get homeWidgetsSubtitle =>
-      'Your diary, dates and shortcuts on the home screen';
-
-  @override
   String get homeWidgetsInstalledGroup => 'On your home screen';
 
   @override
@@ -18623,7 +18343,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetPaletteWallpaperHint =>
-      'Takes colors from your wallpaper on Android 12 and later.';
+      'Matches wallpaper on Android 12+';
 
   @override
   String get homeWidgetPaletteCustom => 'Custom color';
@@ -18731,7 +18451,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetQuickShowGreeting => 'Date and greeting';
 
   @override
-  String get homeWidgetQuickShowGreetingHint => 'On 2×2 and larger';
+  String get homeWidgetQuickShowGreetingHint => '2×2 and larger only';
 
   @override
   String get homeWidgetTodayLunar => 'Lunar calendar & solar terms';
@@ -18847,8 +18567,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetTodayMood => 'Today\'s mood';
 
   @override
-  String get homeWidgetTodayMoodHint =>
-      'On 4×2 and taller sizes. Tap a face to set the mood, tap it again to clear.';
+  String get homeWidgetTodayMoodHint => 'Larger sizes; tap to set or clear';
 
   @override
   String get homeWidgetTodayMoodPrompt => 'How\'s today?';
@@ -18876,7 +18595,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetMoodCalendarMoodsHint =>
-      'The mood you set for the day comes first, then the average of that day\'s entries.';
+      'Day\'s mood first, then entry average';
 
   @override
   String get homeWidgetMoodCalendarWritten => 'Dot the days with entries';
@@ -18905,10 +18624,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetTodoShowCompleted => 'Done today';
-
-  @override
-  String get homeWidgetTodoShowCompletedHint =>
-      'Crossed out at the end. Tap one to bring it back.';
 
   @override
   String get homeWidgetTodoShowDue => 'Due date and time';
@@ -18968,18 +18683,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetShowPhoto => 'Photos first';
 
   @override
-  String get homeWidgetShowPhotoHint =>
-      'Cover first, then the first photo in the entry.';
+  String get homeWidgetShowPhotoHint => 'Cover first, then first body photo';
 
   @override
   String get homeWidgetShowExcerpt => 'Excerpt';
 
   @override
   String get homeWidgetRecentShowPhotos => 'Thumbnails';
-
-  @override
-  String get homeWidgetRecentShowPhotosHint =>
-      'Entries with photos show one at the start of the row.';
 
   @override
   String get homeWidgetRecentSource => 'Show';
@@ -19049,15 +18759,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetStatsShowHeatmap => 'Heatmap';
 
   @override
-  String get homeWidgetStatsShowHeatmapHint =>
-      'On 4×2 and 4×4, how much you wrote each day in recent weeks.';
+  String get homeWidgetStatsShowHeatmapHint => '4×2 and 4×4 only';
 
   @override
   String get homeWidgetPhotoSource => 'Photos from';
 
   @override
   String get homeWidgetPhotoSourceOnThisDayHint =>
-      'Entries from around this day in past years. When there are none with photos, recent photos show instead.';
+      'Around this day in past years; falls back to recent';
 
   @override
   String get homeWidgetPhotoShowDate => 'Date';
@@ -19317,8 +19026,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeWidgetStatsMonthlyGoalOff => 'Off';
 
   @override
-  String get homeWidgetStatsMonthlyGoalHint =>
-      'Shown as a wavy progress bar on 4×4.';
+  String get homeWidgetStatsMonthlyGoalHint => '4×4 only';
 
   @override
   String homeWidgetStatsGoalProgress(int current, int goal) {
@@ -19830,7 +19538,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFeaturesMindMapsSubtitle =>
-      'Turn a new diary into a mind map, or insert one into the body';
+      'Mind map entries & inline maps';
 
   @override
   String get mindMapAdd => 'Add';
@@ -20457,7 +20165,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageLocationDescription =>
-      'Stores your diary database, images, videos, recordings, attachments, backgrounds, imported fonts, and sync/backup state. Preferences and passcodes stay in the system config directory.';
+      'Stores diary data and media. Preferences and passcodes stay in the system config folder.';
 
   @override
   String get storageLocationOpenFolder => 'Open folder';
@@ -20608,16 +20316,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsExpandPublishPanel => 'Expand details on publish page';
 
   @override
-  String get settingsExpandPublishPanelSubtitle =>
-      'Open the details panel automatically after tapping Publish on a new diary';
-
-  @override
   String get settingsDefaultMediaThumbnail =>
       'Insert images & videos as thumbnails';
-
-  @override
-  String get settingsDefaultMediaThumbnailSubtitle =>
-      'Newly added images and videos use compact thumbnail size by default';
 
   @override
   String get aiTaskTodos => 'To-do breakdown & organizing';
@@ -20626,8 +20326,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiModuleTodos => 'To-do helper';
 
   @override
-  String get aiModuleTodosSubtitle =>
-      'Break a to-do into steps, and turn a paragraph into several to-dos';
+  String get aiModuleTodosSubtitle => 'Break down steps & organize to-dos';
 
   @override
   String get aiPromptTodoSystem =>
@@ -20900,7 +20599,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsFeaturesTodoFocusSubtitle =>
-      'Pomodoro-style focus and breaks, with time kept per to-do';
+      'Pomodoro focus timer for to-dos';
 
   @override
   String todoFocusRounds(int count) {
@@ -21618,15 +21317,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleHeadingTocSubtitle =>
-      'Show a side outline when a diary has multiple headings';
+      'Side outline when multiple headings exist';
 
   @override
   String get diaryPreviewStyleRememberScrollPosition =>
       'Remember scroll position';
-
-  @override
-  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
-      'Return to where you left off when reopening or switching between view and edit';
 
   @override
   String get aiChatWelcomeStart => 'Start here';
@@ -21788,8 +21483,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiModuleMemory => 'Memory';
 
   @override
-  String get aiModuleMemorySubtitle =>
-      'Remember preferences, people, and updates across chats (off by default)';
+  String get aiModuleMemorySubtitle => 'Remember preferences, people & updates';
 
   @override
   String get aiTaskMemory => 'Memory consolidation';
@@ -21798,28 +21492,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiMemoryTitle => 'Memory';
 
   @override
-  String get aiMemorySubtitle => 'View and manage what AI remembers about you';
-
-  @override
   String get aiMemoryToggleTitle => 'Use memory';
 
   @override
   String get aiMemoryToggleSubtitle =>
-      'AI remembers preferences, people, and updates you share, using only your configured provider.';
+      'Remember preferences, people & updates via your provider';
 
   @override
   String get aiProfileStyleOnlyTitle => 'Writing style';
 
   @override
-  String get aiProfileStyleOnlySubtitle =>
-      'Preferred tone and phrasing for writing actions';
-
-  @override
   String get aiProfileAboutMeMovedTitle => '\"About me\" is now in Memory';
 
   @override
-  String get aiProfileAboutMeMovedSubtitle =>
-      'Manage your personal profile notes together with other memories.';
+  String get aiProfileAboutMeMovedSubtitle => 'View and edit it in Memory.';
 
   @override
   String get aiMemorySearchHint => 'Search memories';
@@ -22031,64 +21717,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiMemoryOptUseInChat => 'Use in chats';
 
   @override
-  String get aiMemoryOptUseInChatSub =>
-      'Include a compact snapshot in new chats and allow on-demand recall';
-
-  @override
   String get aiMemoryOptUseInFeatures => 'Use in replies, prompts & recaps';
 
   @override
   String get aiMemoryOptUseInFeaturesSub =>
-      'Tailor replies, writing prompts, recaps, and writing actions with relevant memories';
+      'Use in replies, prompts, recaps & writing';
 
   @override
   String get aiMemoryOptAllowAiWrites => 'Let AI save memories in chat';
-
-  @override
-  String get aiMemoryOptAllowAiWritesSub =>
-      'When off, AI will not write memories; you can still add or edit them manually';
 
   @override
   String get aiMemoryOptAutoConfirm => 'Auto-confirm diary inferences';
 
   @override
   String get aiMemoryOptAutoConfirmSub =>
-      'When off, memories inferred from diaries go to Pending review first (patterns always require confirmation)';
+      'When off, inferences go to Pending first';
 
   @override
   String get aiMemoryOptLearnDiaries => 'Learn from diaries';
 
   @override
-  String get aiMemoryOptLearnDiariesSub =>
-      'When off, consolidation only reviews past chats';
+  String get aiMemoryOptLearnDiariesSub => 'When off, only reviews past chats';
 
   @override
   String get aiMemoryOptAutoConsolidate => 'Automatic consolidation';
 
   @override
   String get aiMemoryOptAutoConsolidateSub =>
-      'Off by default. When on, quietly consolidates new diaries using already-acknowledged providers.';
+      'Quietly consolidate as new entries accumulate';
 
   @override
   String get aiMemoryOptPatterns => 'Infer patterns';
 
   @override
   String get aiMemoryOptPatternsSub =>
-      'Detect notable mood and habit patterns from local stats; always pending your review, never diagnostic';
+      'Find local mood & habit patterns (pending review)';
 
   @override
   String get aiMemoryOptSensitive => 'Allow sensitive topics';
 
   @override
   String get aiMemoryOptSensitiveSub =>
-      'Allow inferring and including health, mental, or financial topics when sending to your configured AI provider';
+      'Health, mental & financial topics; sent to provider';
 
   @override
   String get aiMemoryOptSnapshotBudget => 'Snapshot size';
 
   @override
   String get aiMemoryOptSnapshotBudgetSub =>
-      'Maximum words included at the start of a chat';
+      'Max memory words included at chat start';
 
   @override
   String aiMemoryWords(int count) {
@@ -22377,7 +22054,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAutoLocationSubtitle =>
-      'Record your place and weather while writing, or enter them manually';
+      'Auto-record location & weather while writing';
 
   @override
   String get onboardingSplashSubtitle => 'A quiet private diary';
@@ -23014,7 +22691,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataMgmtLocalBackupSubtitle =>
-      'Back up to a local folder, SD card, or sync directory with scheduling and verification';
+      'Local folder backup with schedules & encryption';
 
   @override
   String get localBackupTitle => 'Local backup';
@@ -23121,14 +22798,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localBackupPolicyHint =>
-      'Incremental mode deduplicates media and saves storage space; full ZIP creates a single portable archive each time.';
+      'Incremental saves space via deduplication; full ZIP creates one portable file.';
 
   @override
   String get localBackupModeTitle => 'Backup format';
-
-  @override
-  String get localBackupModeSubtitle =>
-      'Used for scheduled backups and quick backups';
 
   @override
   String get localBackupModeIncremental => 'Incremental';
@@ -23141,7 +22814,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localBackupKeepSubtitle =>
-      'Older Jotsy backups beyond this limit are cleaned automatically; other files in the folder are never touched';
+      'Prunes older Jotsy backups only; other files stay untouched';
 
   @override
   String localBackupKeepCount(int count) {
@@ -23156,11 +22829,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localBackupAutoSubtitle =>
-      'Runs silently when data changes and interval elapses; skips when unchanged';
+      'Backs up quietly on schedule when data changes';
 
   @override
   String get localBackupAutoNeedsChain =>
-      'Complete one manual incremental backup first to initialize the chain and encryption settings';
+      'Run one manual incremental backup first';
 
   @override
   String get localBackupIntervalTitle => 'Frequency';
@@ -23192,23 +22865,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localBackupEncryptionIncrementalOn =>
-      'AES-256 encrypted · Tap to reset chain password';
+      'Encrypted (AES-256) · Tap to reset';
 
   @override
   String get localBackupEncryptionIncrementalOff =>
-      'Not encrypted · Tap to reset and set a password';
+      'Not encrypted · Tap to reset & set password';
 
   @override
   String get localBackupEncryptionIncrementalUnset =>
       'Set during the first incremental backup';
 
   @override
-  String get localBackupEncryptionFullZipOn =>
-      'AES-256 password set for full ZIP backups';
+  String get localBackupEncryptionFullZipOn => 'Encrypted (AES-256)';
 
   @override
   String get localBackupEncryptionFullZipOff =>
-      'Not encrypted · Tap to set a password for full ZIP backups';
+      'Not encrypted · Tap to set password';
 
   @override
   String get localBackupZipPasswordDialogTitle =>

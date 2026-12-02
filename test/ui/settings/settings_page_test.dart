@@ -95,10 +95,20 @@ void main() {
         reason: '${order[i - 1]} → ${order[i]}',
       );
     }
-    // 只是进入列表的行不写副标题；外观、数据管理写内容概括。
-    expect(find.text(l10n.settingsAppearanceSubtitle), findsOneWidget);
+    // 仅在需要补充入口提示或实时状态时显示副标题；自明项不写副标题。
     expect(find.text(l10n.settingsDataManagementSubtitle), findsOneWidget);
     expect(find.text(l10n.settingsStorageSubtitle('3 MB')), findsOneWidget);
+    expect(
+      tester
+          .widget<ListTile>(
+            find.ancestor(
+              of: find.text(l10n.settingsAppearance),
+              matching: find.byType(ListTile),
+            ),
+          )
+          .subtitle,
+      isNull,
+    );
     expect(dividersIn(tester, l10n.settingsGroupOrganize), 3);
     await h.unmount();
   });

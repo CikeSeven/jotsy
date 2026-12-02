@@ -33,7 +33,6 @@ class DiaryPreviewStylePagingTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleSwipe,
-              subtitle: l10n.diaryPreviewStyleSwipeSubtitle,
               value: behavior.swipeBetweenDiaries,
               onChanged: (bool v) => controller.setBehavior(
                 behavior.copyWith(swipeBetweenDiaries: v),
@@ -42,7 +41,6 @@ class DiaryPreviewStylePagingTab extends StatelessWidget {
             if (behavior.swipeBetweenDiaries) ...<Widget>[
               SettingsChoiceTile(
                 title: l10n.diaryPreviewStyleSwipeSensitivity,
-                subtitle: l10n.diaryPreviewStyleSensitivityHint,
                 child: ExpressiveButtonGroup<DiaryPreviewSwipeSensitivity>(
                   minSegmentWidth: 72,
                   segments: <ButtonSegment<DiaryPreviewSwipeSensitivity>>[
@@ -110,7 +108,6 @@ class DiaryPreviewStylePagingTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.diaryPreviewStyleEdgeHint,
-              subtitle: l10n.diaryPreviewStyleEdgeHintSubtitle,
               value: navigation.edgeHint,
               onChanged: (bool v) => commit(navigation.copyWith(edgeHint: v)),
             ),

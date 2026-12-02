@@ -43,7 +43,6 @@ class AppSurfaceGlassTab extends StatelessWidget {
       children: <Widget>[
         SettingsCardGroup(
           title: l10n.appSurfaceGlassStyle,
-          footer: l10n.appSurfaceGlassStyleFooter,
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.all(16),

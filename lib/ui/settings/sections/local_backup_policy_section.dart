@@ -115,7 +115,6 @@ class LocalBackupPolicySection extends StatelessWidget {
           children: <Widget>[
             SettingsChoiceTile(
               title: l10n.localBackupModeTitle,
-              subtitle: l10n.localBackupModeSubtitle,
               child: ExpressiveButtonGroup<LocalBackupMode>(
                 minSegmentWidth: 96,
                 segments: <ButtonSegment<LocalBackupMode>>[

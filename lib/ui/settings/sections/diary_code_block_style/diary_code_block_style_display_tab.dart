@@ -27,25 +27,21 @@ class DiaryCodeBlockStyleDisplayTab extends StatelessWidget {
           children: <Widget>[
             SettingsSwitchTile(
               title: l10n.codeBlockLineNumbersTitle,
-              subtitle: l10n.codeBlockLineNumbersSubtitle,
               value: style.lineNumbers,
               onChanged: (bool v) => commit(style.copyWith(lineNumbers: v)),
             ),
             SettingsSwitchTile(
               title: l10n.codeBlockHeaderTitle,
-              subtitle: l10n.codeBlockHeaderSubtitle,
               value: style.header,
               onChanged: (bool v) => commit(style.copyWith(header: v)),
             ),
             SettingsSwitchTile(
               title: l10n.codeBlockAutoDetectTitle,
-              subtitle: l10n.codeBlockAutoDetectSubtitle,
               value: style.autoDetect,
               onChanged: (bool v) => commit(style.copyWith(autoDetect: v)),
             ),
             SettingsSwitchTile(
               title: l10n.codeBlockBorderTitle,
-              subtitle: l10n.codeBlockBorderSubtitle,
               value: style.border,
               onChanged: (bool v) => commit(style.copyWith(border: v)),
             ),

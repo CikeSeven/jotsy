@@ -35,7 +35,6 @@ class SettingsExpandPublishPanelSwitch extends ConsumerWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       value: enabled,
       title: Text(l10n.settingsExpandPublishPanel),
-      subtitle: Text(l10n.settingsExpandPublishPanelSubtitle),
       onChanged: (bool value) {
         final current = DiaryCreatePrefs.decode(
           settingsService.diaryCreatePrefsRaw,
@@ -74,7 +73,6 @@ class SettingsDefaultMediaThumbnailSwitch extends ConsumerWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       value: enabled,
       title: Text(l10n.settingsDefaultMediaThumbnail),
-      subtitle: Text(l10n.settingsDefaultMediaThumbnailSubtitle),
       onChanged: (bool value) {
         final current = DiaryEditPrefs.decode(
           settingsService.diaryEditPrefsRaw,
@@ -114,7 +112,6 @@ class SettingsRememberScrollPositionSwitch extends ConsumerWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       value: enabled,
       title: Text(l10n.diaryPreviewStyleRememberScrollPosition),
-      subtitle: Text(l10n.diaryPreviewStyleRememberScrollPositionSubtitle),
       onChanged: (bool value) {
         final current = DiaryPreviewSettings.decode(
           settingsService.diaryPreviewStyleRawNotifier.value,
@@ -152,7 +149,6 @@ class SettingsAutoLocationSwitch extends ConsumerWidget {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       value: enabled,
       title: Text(l10n.settingsAutoLocation),
-      subtitle: Text(l10n.settingsAutoLocationSubtitle),
       onChanged: (bool value) {
         final current = DiaryCreatePrefs.decode(
           settingsService.diaryCreatePrefsRaw,

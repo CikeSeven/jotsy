@@ -184,7 +184,6 @@ class AppFeaturesPage extends ConsumerWidget {
                       ),
                       SettingsSwitchTile(
                         title: l10n.settingsFeaturesTemplates,
-                        subtitle: l10n.settingsFeaturesTemplatesSubtitle,
                         value: features.templates,
                         onChanged: writer(
                           (v) => features.copyWith(templates: v),

@@ -41,7 +41,6 @@ class DiaryPreviewStyleTitleTab extends StatelessWidget {
             if (title.visible) ...<Widget>[
               SettingsSwitchTile(
                 title: l10n.diaryPreviewStyleTitleUntitled,
-                subtitle: l10n.diaryPreviewStyleTitleUntitledSubtitle,
                 value: title.showUntitled,
                 onChanged: (bool v) => commit(title.copyWith(showUntitled: v)),
               ),
@@ -143,13 +142,11 @@ class DiaryPreviewStyleTitleTab extends StatelessWidget {
             children: <Widget>[
               SettingsSwitchTile(
                 title: l10n.diaryPreviewStyleTitleDivider,
-                subtitle: l10n.diaryPreviewStyleTitleDividerSubtitle,
                 value: title.divider,
                 onChanged: (bool v) => commit(title.copyWith(divider: v)),
               ),
               SettingsSliderTile(
                 title: l10n.diaryPreviewStyleTitleBodyGap,
-                subtitle: l10n.diaryPreviewStyleTitleBodyGapSubtitle,
                 value: title.bodyGap,
                 min: DiaryPreviewStyleLimits.titleBodyGap.min,
                 max: DiaryPreviewStyleLimits.titleBodyGap.max,

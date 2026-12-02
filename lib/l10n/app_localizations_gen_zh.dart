@@ -121,9 +121,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFontScale => '字体大小';
 
   @override
-  String get settingsFontScaleSubtitle => '调整应用界面字体大小';
-
-  @override
   String get settingsFontScalePreview => '预览文字：今天也记下了一点生活。';
 
   @override
@@ -150,9 +147,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppLock => '应用锁';
 
   @override
-  String get settingsAppLockSubtitle => '开启后打开应用时需要验证身份';
-
-  @override
   String get appLockNotSupported => '这台设备没有设置锁屏密码，无法用系统验证启用应用锁。可以改用应用密码。';
 
   @override
@@ -177,9 +171,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEditorTitle => '编辑器设置';
 
   @override
-  String get settingsEditorSubtitle => '字体排版、工具栏与代码块';
-
-  @override
   String get settingsMoodOptionsTitle => '心情符号';
 
   @override
@@ -198,8 +189,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsMoodOptionsColorsHint =>
-      '颜色用于日记预览页的“心情”配色基调和日记卡片的心情色。点符号左侧的色块修改。';
+  String get settingsMoodOptionsColorsHint => '点按左侧色块修改颜色，用于预览页与卡片的心情配色。';
 
   @override
   String settingsMoodOptionsSaveFailed(String error) {
@@ -210,7 +200,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDataManagement => '数据管理';
 
   @override
-  String get settingsDataManagementSubtitle => '备份与恢复、导入导出、网盘备份';
+  String get settingsDataManagementSubtitle => '备份与导入导出';
 
   @override
   String get settingsTagManagement => '标签管理';
@@ -219,7 +209,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTagMemory => '标签记忆';
 
   @override
-  String get settingsTagMemorySubtitle => '记住日记列表已选标签，下次进入应用自动恢复';
+  String get settingsTagMemorySubtitle => '下次打开自动恢复已选标签';
 
   @override
   String get settingsRecycleBin => '回收站';
@@ -458,7 +448,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appUpdateAutoCheck => '自动检查更新';
 
   @override
-  String get appUpdateAutoCheckSubtitle => '打开或回到应用时检查，每 2 小时最多一次；只读取公开的版本信息';
+  String get appUpdateAutoCheckSubtitle => '定期检查，仅读取公开版本信息';
 
   @override
   String get appUpdateSource => '下载线路';
@@ -558,17 +548,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataMgmtExport => '导出数据';
 
   @override
-  String get dataMgmtExportSubtitle => '导出为 zip，包含日记、标签、设置与本地图片、录音、视频和附件';
+  String get dataMgmtExportSubtitle => '完整备份为 ZIP，含日记、媒体与设置';
 
   @override
   String get dataMgmtImport => '导入数据';
 
   @override
-  String get dataMgmtImportSubtitle => '导入完整备份或日记文件，可选择合并或覆盖';
+  String get dataMgmtImportSubtitle => '从备份或日记文件恢复，支持合并或覆盖';
 
   @override
-  String get dataMgmtHint =>
-      '单篇日记可在日记预览页的「更多」菜单中导出。合并导入只会添加本机没有的日记，不改动现有内容；覆盖导入会永久替换本机数据，操作前建议先导出备份。';
+  String get dataMgmtHint => '合并导入仅新增不改现有内容；覆盖导入会替换本机数据，请先备份。';
 
   @override
   String get dataMgmtBusyExport => '正在导出数据...';
@@ -843,7 +832,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String autoT0044(String p0) {
-    return '当前前 4 项：$p0';
+    return '前 4 项：$p0';
   }
 
   @override
@@ -1305,13 +1294,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autoT0187 => '确认将工具栏顺序恢复为默认排序吗？';
 
   @override
-  String get autoT0188 => '用于给选中文本添加行内代码样式';
+  String get autoT0188 => '标记行内代码';
 
   @override
-  String get autoT0189 => '转为代码块；在代码块里点按可选语言、复制或退出';
+  String get autoT0189 => '插入或编辑代码块';
 
   @override
-  String get autoT0190 => '该项会同时显示缩进增加/减少两个按钮';
+  String get autoT0190 => '同时包含增加与减少缩进';
 
   @override
   String autoT0191(String p0) {
@@ -2036,7 +2025,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dataMgmtImportJournalSubtitle =>
-      '支持 Day One、Evernote、Google Keep、Obsidian、小米笔记、华为备忘录等 18 种来源';
+      '支持 Day One、Obsidian、小米笔记等 18 种来源';
 
   @override
   String get journalImportSourceTitle => '从哪个应用导入？';
@@ -2883,23 +2872,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryTypographyFontSystem => '系统字体';
 
   @override
-  String get diaryTypographyFontSystemHint => '跟随手机当前使用的字体';
-
-  @override
-  String get diaryTypographyFontMissing =>
-      '所选字体的文件已不在本机，正文暂按 HarmonyOS Sans 显示；可重新导入或改选其他字体。';
+  String get diaryTypographyFontMissing => '字体文件已缺失，暂用内置字体显示。';
 
   @override
   String get diaryTypographyImportFont => '导入字体文件';
 
   @override
-  String get diaryTypographyImportFontHint => '支持 TTF、OTF、TTC 格式，导入后即设为正文字体';
+  String get diaryTypographyImportFontHint => '支持 TTF / OTF / TTC';
 
   @override
   String get diaryTypographyApplyToApp => '用于整个界面';
 
   @override
-  String get diaryTypographyApplyToAppHint => '关闭时只用于日记标题、正文与日记卡片';
+  String get diaryTypographyApplyToAppHint => '关闭时仅用于日记内容';
 
   @override
   String get diaryTypographyImporting => '正在导入字体…';
@@ -2961,7 +2946,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryTypographyPanguSpacing => '盘古之白';
 
   @override
-  String get diaryTypographyPanguSpacingHint => '在中西文与数字之间自动留出渲染间距，不修改原文';
+  String get diaryTypographyPanguSpacingHint => '中西文与数字间自动留白，不改原文';
 
   @override
   String diaryTypographyDecrease(String label) {
@@ -2975,9 +2960,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryTypographyReset => '恢复默认排版';
-
-  @override
-  String get diaryTypographyScopeHint => '字号、行距等排版作用于日记的编辑、阅读与发布页面。';
 
   @override
   String get diaryTypographySampleTitle => '雨后的傍晚';
@@ -3072,7 +3054,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryCardStyleWaterfallGroup => '瀑布流专属';
 
   @override
-  String get diaryCardStyleModeFootnote => '在预览上方切换列表或瀑布流，即可调整另一种布局';
+  String get diaryCardStyleModeFootnote => '可在预览上方切换列表 / 瀑布流。';
 
   @override
   String get diaryCardStyleTabPresets => '预设';
@@ -3171,7 +3153,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryCardStyleBlur => '模糊';
 
   @override
-  String get diaryCardStyleBlurSubtitle => '页面设置了背景图时才有模糊效果';
+  String get diaryCardStyleBlurSubtitle => '需设置页面背景图才生效';
 
   @override
   String styleEditorApplied(String name) {
@@ -3231,13 +3213,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get styleEditorCopyCode => '复制样式码';
 
   @override
-  String get styleEditorCopyCodeSubtitle => '发给朋友，或留作这套样式的备份';
-
-  @override
   String get styleEditorImportCode => '从剪贴板导入';
-
-  @override
-  String get styleEditorImportCodeSubtitle => '套用别人分享的样式码';
 
   @override
   String get styleEditorCodeCopied => '样式码已复制';
@@ -3346,9 +3322,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryCardStyleCoverInset => '内缩封面';
 
   @override
-  String get diaryCardStyleCoverInsetSubtitle => '封面留出边距并带圆角，而不是贴边通栏';
-
-  @override
   String get diaryCardStyleCoverDivider => '封面下的分隔线';
 
   @override
@@ -3361,14 +3334,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryCardStyleFirstImageCover => '用正文第一张图当封面';
 
   @override
-  String get diaryCardStyleFirstImageCoverSubtitle =>
-      '没设封面的日记取正文里的第一张图；关闭后只显示手动设置的封面';
+  String get diaryCardStyleFirstImageCoverSubtitle => '未设封面时取正文首图';
 
   @override
   String get diaryCardStyleCollage => '多图拼贴';
 
   @override
-  String get diaryCardStyleCollageSubtitle => '顶部封面最多拼入三张正文图片';
+  String get diaryCardStyleCollageSubtitle => '最多拼入 3 张正文图片';
 
   @override
   String get diaryCardStyleCoverFallback => '没有封面时';
@@ -3389,16 +3361,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryCardStyleShowUntitled => '没有标题时用正文第一行作标题';
 
   @override
-  String get diaryCardStyleShowUntitledSubtitle => '关闭后直接省略标题行';
-
-  @override
   String get diaryCardStyleShowPreview => '显示摘要';
 
   @override
   String get diaryCardStyleShowNotebooks => '显示所属日记本';
-
-  @override
-  String get diaryCardStyleShowNotebooksSubtitle => '在标签后显示这篇所在的日记本';
 
   @override
   String get diaryCardStyleTitleLines => '标题最多行数';
@@ -3437,9 +3403,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryCardStylePinnedTint => '置顶卡片着色';
-
-  @override
-  String get diaryCardStylePinnedTintSubtitle => '淡淡的主题色底色与描边';
 
   @override
   String get diaryCardStyleShowMood => '显示心情';
@@ -3603,7 +3566,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryCardStyleEnsureContrast => '自动保证可读';
 
   @override
-  String get diaryCardStyleEnsureContrastSubtitle => '文字颜色与卡片底色太接近时，自动换成清晰的颜色';
+  String get diaryCardStyleEnsureContrastSubtitle => '对比度不足时自动调整字色';
 
   @override
   String get diaryCardStyleBackground => '卡片底色';
@@ -3613,9 +3576,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryCardStyleGradient => '渐变底色';
-
-  @override
-  String get diaryCardStyleGradientSubtitle => '从卡片底色过渡到第二种颜色';
 
   @override
   String get diaryCardStyleGradientEnd => '渐变的第二种颜色';
@@ -3716,9 +3676,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get styleEditorColorDarkAuto => '深色模式自动配色';
-
-  @override
-  String get styleEditorColorDarkAutoSubtitle => '按浅色值推导出暗色下易读的颜色';
 
   @override
   String get styleEditorHexLabel => 'HEX 颜色';
@@ -3956,10 +3913,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleSeedIntensity => '着色强度';
 
   @override
-  String get diaryPreviewStyleSeedIntensityHint =>
-      '柔和与应用主题一样克制；原色贴近颜色本身的浓淡；鲜明最饱和。';
-
-  @override
   String get diaryPreviewStyleSeedIntensitySoft => '柔和';
 
   @override
@@ -3972,9 +3925,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleSeedFallback => '取不到颜色时';
 
   @override
-  String get diaryPreviewStyleSeedFallbackHint => '没选心情或没有标签的日记用哪种配色。';
-
-  @override
   String get diaryPreviewStyleSeedFallbackApp => '跟随应用';
 
   @override
@@ -3984,26 +3934,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleTintPaper => '纸张随基调染色';
 
   @override
-  String get diaryPreviewStyleTintPaperHint => '页面底色带上一层淡淡的基调色';
-
-  @override
   String get diaryPreviewStyleTintScrim => '背景遮罩随基调染色';
 
   @override
-  String get diaryPreviewStyleTintScrimHint =>
-      '有背景图片时，遮罩带上这篇的基调色（如心情颜色），深浅仍按背景与材质里的遮罩';
+  String get diaryPreviewStyleTintScrimHint => '仅在有背景图时生效';
 
   @override
   String get diaryPreviewStyleMoodColors => '心情颜色';
 
   @override
-  String get diaryPreviewStyleMoodColorsHint => '在“心情符号”里为每种心情换颜色';
-
-  @override
   String get diaryPreviewStylePreviewMood => '预览心情';
 
   @override
-  String get diaryPreviewStylePreviewMoodHint => '只换上方预览里示例的心情，看看每种心情的样子';
+  String get diaryPreviewStylePreviewMoodHint => '仅切换上方预览示例';
 
   @override
   String get diaryPreviewStylePreviewMoodSample => '按示例';
@@ -4036,13 +3979,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStylePaperColor => '纸张颜色';
 
   @override
-  String get diaryPreviewStylePaperHint => '纸色与主题深浅相反时，整页换成相应的明暗，文字始终清楚。';
+  String get diaryPreviewStylePaperHint => '纸色与主题深浅相反时，整页自动切换明暗。';
 
   @override
   String get diaryPreviewStyleTextColor => '自定义正文颜色';
 
   @override
-  String get diaryPreviewStyleTextColorHint => '和纸张对比度不足时自动改用默认颜色。';
+  String get diaryPreviewStyleTextColorHint => '对比度不足时自动回退默认色';
 
   @override
   String get diaryPreviewStyleLayoutGroup => '版式';
@@ -4054,7 +3997,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleLimitWidth => '限制正文宽度';
 
   @override
-  String get diaryPreviewStyleLimitWidthSubtitle => '平板和横屏时居中排版';
+  String get diaryPreviewStyleLimitWidthSubtitle => '宽屏时居中排版';
 
   @override
   String get diaryPreviewStyleContentWidth => '正文最大宽度';
@@ -4087,13 +4030,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleProgress => '阅读进度线';
 
   @override
-  String get diaryPreviewStyleProgressSubtitle => '页面顶端的细线随阅读增长';
-
-  @override
   String get diaryPreviewStyleBackToTop => '回到顶部按钮';
-
-  @override
-  String get diaryPreviewStyleBackToTopSubtitle => '滚过一屏半后出现';
 
   @override
   String get diaryPreviewStyleCoverMode => '显示方式';
@@ -4129,9 +4066,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleCoverFade => '滚动时淡出';
 
   @override
-  String get diaryPreviewStyleCoverFadeSubtitle => '上滑时头图逐渐变淡并轻微缩小';
-
-  @override
   String get diaryPreviewStyleCoverFirstImage => '没有封面时用正文第一张图';
 
   @override
@@ -4139,9 +4073,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleTitleUntitled => '没有标题时显示“无标题”';
-
-  @override
-  String get diaryPreviewStyleTitleUntitledSubtitle => '关闭后直接省略标题行';
 
   @override
   String get diaryPreviewStyleTitleScale => '标题大小';
@@ -4177,13 +4108,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleTitleDivider => '标题下分隔线';
 
   @override
-  String get diaryPreviewStyleTitleDividerSubtitle => '在标题与正文之间画一条浅色细线';
-
-  @override
   String get diaryPreviewStyleTitleBodyGap => '标题与正文间距';
-
-  @override
-  String get diaryPreviewStyleTitleBodyGapSubtitle => '开启分隔线时，线的上下各留这段距离';
 
   @override
   String get diaryPreviewStyleMetaPosition => '位置';
@@ -4291,19 +4216,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleTodoToggle => '允许勾选待办';
 
   @override
-  String get diaryPreviewStyleTodoToggleSubtitle => '勾选后自动保存';
-
-  @override
   String get diaryPreviewStyleTextSelection => '允许长按选择文字';
 
   @override
-  String get diaryPreviewStyleTextSelectionSubtitle => '选择后可以复制';
-
-  @override
   String get diaryPreviewStyleDoubleTapEdit => '双击正文进入编辑';
-
-  @override
-  String get diaryPreviewStyleDoubleTapEditSubtitle => '光标会停在双击的位置';
 
   @override
   String diaryPreviewStyleSampleOf(int index, int count) {
@@ -4376,9 +4292,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleSwipe => '左右滑动切换日记';
 
   @override
-  String get diaryPreviewStyleSwipeSubtitle => '按打开时所在列表的顺序';
-
-  @override
   String get diaryPreviewStyleSwipeSensitivity => '翻页灵敏度';
 
   @override
@@ -4389,10 +4302,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryPreviewStyleSensitivityStrict => '防误触';
-
-  @override
-  String get diaryPreviewStyleSensitivityHint =>
-      '越往后越需要更水平的滑动才翻页；“防误触”还要拖过半屏或用力一甩。';
 
   @override
   String get diaryPreviewStyleHapticOnPage => '翻页时轻震';
@@ -4416,16 +4325,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleEdgeHint => '到头时提示';
 
   @override
-  String get diaryPreviewStyleEdgeHintSubtitle => '已经是第一篇或最后一篇还往外拉时提示';
-
-  @override
   String get diaryPreviewStyleTopBarTitlePosition => '位置';
 
   @override
   String get dataMgmtCloudBackup => '网盘备份';
 
   @override
-  String get dataMgmtCloudBackupSubtitle => '备份到网盘、WebDAV 或对象存储，并可从远程恢复';
+  String get dataMgmtCloudBackupSubtitle => '网盘、WebDAV 与对象存储';
 
   @override
   String get cloudBackupTitle => '网盘备份';
@@ -5088,8 +4994,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataMgmtExportDiaries => '导出日记';
 
   @override
-  String get dataMgmtExportDiariesSubtitle =>
-      '按日期或标签导出为 PDF、Word、Markdown、网页等格式';
+  String get dataMgmtExportDiariesSubtitle => '导出为 PDF、Word、Markdown 等格式';
 
   @override
   String get diaryExportSheetTitle => '导出日记';
@@ -5363,21 +5268,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDayPhotoSuggestions => '自动显示当天照片';
 
   @override
-  String get settingsDayPhotoSuggestionsSubtitle =>
-      '补写过去某天的日记时，在标题下列出这天拍的照片；关闭后仍可从编辑页右上角菜单查看';
+  String get settingsDayPhotoSuggestionsSubtitle => '补写往日日记时展示当天照片';
 
   @override
   String get settingsToolbarAlwaysVisible => '始终显示工具栏';
 
   @override
-  String get settingsToolbarAlwaysVisibleSubtitle =>
-      '收起软键盘或连接实体键盘时，工具栏仍留在编辑页底部';
+  String get settingsToolbarAlwaysVisibleSubtitle => '收起键盘后仍保持显示';
 
   @override
   String get settingsOpenDiaryInEditor => '打开日记时直接编辑';
-
-  @override
-  String get settingsOpenDiaryInEditorSubtitle => '点开日记直接编辑，版式与预览页相同';
 
   @override
   String get diaryReadingAiMenu => 'AI';
@@ -5513,8 +5413,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleLongImage => '长图显示';
 
   @override
-  String get diaryPreviewStyleLongImageSubtitle =>
-      '高是宽 3 倍以上的图片，如长截图；折叠时点按查看全图';
+  String get diaryPreviewStyleLongImageSubtitle => '高宽比超 3 倍的图片，折叠时点按看全图';
 
   @override
   String get diaryPreviewStyleLongImageFold => '折叠';
@@ -6074,9 +5973,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryTemplatesStripSwitch => '新建时提示选择模板';
 
   @override
-  String get diaryTemplatesStripSwitchSubtitle => '在空白日记的标题下显示「从模板开始」';
-
-  @override
   String get diaryTemplatesAutoApply => '自动套用';
 
   @override
@@ -6097,8 +5993,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get diaryTemplatesAutoApplyIntro =>
-      '新建空白日记时先套用模板，每次都可以撤销。时间段只在写今天的日记时生效。';
+  String get diaryTemplatesAutoApplyIntro => '新建空白日记时自动套用（可撤销）；时间段仅对今天生效。';
 
   @override
   String get diaryTemplatesAutoApplyRulesGroup => '按时间段';
@@ -6118,7 +6013,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get diaryTemplatesAutoApplyOverlapHint => '时间段重叠时，指定了星期的优先，其次是时长更短的。';
+  String get diaryTemplatesAutoApplyOverlapHint => '时间段重叠时，指定星期的优先，其次取更短时段。';
 
   @override
   String diaryTemplatesAutoApplyRange(String start, String end) {
@@ -7716,35 +7611,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFeaturesTitle => '功能管理';
 
   @override
-  String get settingsFeaturesSubtitle => '选择要用的页面和功能';
-
-  @override
   String get settingsFeaturesPagesGroup => '页面';
 
   @override
-  String get settingsFeaturesPagesFooter => '日记和设置始终保留。关闭的页面不再出现在底部导航，数据不受影响。';
+  String get settingsFeaturesPagesFooter => '日记和设置始终保留，关闭仅隐藏入口。';
 
   @override
-  String get settingsFeaturesCalendarSubtitle => '按月查看日记，含农历、节假日与纪念日';
+  String get settingsFeaturesCalendarSubtitle => '按月查看日记与农历';
 
   @override
-  String get settingsFeaturesExploreSubtitle => '统计、那年今日、心情趋势与照片墙';
+  String get settingsFeaturesExploreSubtitle => '统计、那年今日与照片墙';
 
   @override
   String get settingsFeaturesFeaturesGroup => '功能';
 
   @override
-  String get settingsFeaturesFeaturesFooter =>
-      '关闭后相关入口和选项都会隐藏，已有数据保留，重新开启即可恢复。';
+  String get settingsFeaturesFeaturesFooter => '关闭仅隐藏入口，已有数据会保留。';
 
   @override
-  String get settingsFeaturesNotebooksSubtitle => '把日记收进不同的本子，分章节、导出成书';
+  String get settingsFeaturesNotebooksSubtitle => '分类归档、分章与导出成书';
 
   @override
   String get settingsFeaturesAnniversaries => '纪念日';
 
   @override
-  String get settingsFeaturesAnniversariesSubtitle => '纪念日与倒数日，标在日历上';
+  String get settingsFeaturesAnniversariesSubtitle => '纪念日与倒数日';
 
   @override
   String get settingsFeaturesTemplates => '日记模板';
@@ -7756,13 +7647,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFeaturesTimeCapsules => '时间胶囊';
 
   @override
-  String get settingsFeaturesTimeCapsulesSubtitle => '写给未来，到期才能打开';
+  String get settingsFeaturesTimeCapsulesSubtitle => '写给未来，到期开启';
 
   @override
   String get settingsFeaturesSwipeArchive => '侧滑归档';
 
   @override
-  String get settingsFeaturesSwipeArchiveSubtitle => '在日记列表左滑卡片归档，在归档页左滑取消归档';
+  String get settingsFeaturesSwipeArchiveSubtitle => '左滑日记卡片归档或取消';
 
   @override
   String get settingsFeaturesNotebooksOffTitle => '关闭日记本？';
@@ -7930,9 +7821,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBarStyleShapeGroup => '形状';
 
   @override
-  String get homeBarStyleShapeFooter => '栏高随图标与文字自动调整；选中块的圆角与栏同心。';
-
-  @override
   String get homeBarStyleRoundness => '圆角';
 
   @override
@@ -7960,9 +7848,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBarStyleTopBarHairline => '顶栏分隔线';
 
   @override
-  String get homeBarStyleTopBarHairlineSubtitle => '玻璃顶栏底部的细线';
-
-  @override
   String get homeBarStyleOpacity => '不透明度';
 
   @override
@@ -7984,7 +7869,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBarStyleFabInline => '栏右侧';
 
   @override
-  String get homeBarStyleFabFooter => '只在日记页出现；放在栏右侧时只显示图标。';
+  String get homeBarStyleFabFooter => '仅在日记页显示。';
 
   @override
   String get homeBarStyleLabels => '文字';
@@ -8011,20 +7896,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBarStyleSettingsInMenu => '“更多”菜单';
 
   @override
-  String get homeBarStyleSettingsEntryFooter =>
-      '放进“更多”菜单时导航栏少一项，从日记页右上角的“更多”打开设置。';
+  String get homeBarStyleSettingsEntryFooter => '放入“更多”菜单后，从日记页右上角打开设置。';
 
   @override
   String get homeBarStyleHideOnScroll => '下滑时收起底栏';
 
   @override
-  String get homeBarStyleHideOnScrollSubtitle => '往下浏览时让出空间，往上滑或回到顶部时出现';
-
-  @override
   String get homeBarStyleIndicatorFollows => '指示器跟随滑动';
-
-  @override
-  String get homeBarStyleIndicatorFollowsSubtitle => '左右滑动切换页面时，选中指示器跟着手指移动';
 
   @override
   String get codeBlockPanelTitle => '代码块';
@@ -8067,9 +7945,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get codeBlockStyleTitle => '代码块样式';
 
   @override
-  String get codeBlockStyleSubtitle => '配色主题、行号、字体与标题栏';
-
-  @override
   String get codeBlockStyleTabTheme => '配色';
 
   @override
@@ -8097,25 +7972,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get codeBlockLineNumbersTitle => '显示行号';
 
   @override
-  String get codeBlockLineNumbersSubtitle => '在每行代码左侧标出行号';
-
-  @override
   String get codeBlockHeaderTitle => '显示标题栏';
-
-  @override
-  String get codeBlockHeaderSubtitle => '顶部显示语言名与复制按钮';
 
   @override
   String get codeBlockAutoDetectTitle => '自动识别语言';
 
   @override
-  String get codeBlockAutoDetectSubtitle => '没有指定语言的代码块自动判断并高亮';
-
-  @override
   String get codeBlockBorderTitle => '显示边框';
-
-  @override
-  String get codeBlockBorderSubtitle => '给代码块描一圈细边';
 
   @override
   String get codeBlockRadiusTitle => '圆角';
@@ -8130,8 +7993,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get codeBlockFontBody => '正文字体';
 
   @override
-  String get codeBlockFontMissing =>
-      '所选字体的文件已不在本机，代码暂按系统等宽字体显示；可在正文字体与排版里重新导入，或改选其他字体。';
+  String get codeBlockFontMissing => '字体文件已缺失，暂用系统等宽字体显示。';
 
   @override
   String get codeBlockFontSizeTitle => '字号';
@@ -8507,10 +8369,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceAreaOffNote => '这个区域不显示背景，沿用主题底色。';
+  String get appSurfaceAreaOffNote => '不显示背景，沿用主题底色。';
 
   @override
-  String get appSurfaceAreaCustomNote => '这个区域使用下面单独设置的背景；图片与参数可以分别跟随全局或其他页面。';
+  String get appSurfaceAreaCustomNote => '使用下方单独设置的背景，图片与参数可分别跟随其他页面。';
 
   @override
   String get appSurfaceAreaPreviewNote => '仅在预览页纸张为“跟随主题”时显示。';
@@ -8519,7 +8381,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSurfaceGlobalBackground => '全局背景';
 
   @override
-  String get appSurfaceGlobalFooter => '各区域默认跟随全局背景，可在上方选择区域单独设置。';
+  String get appSurfaceGlobalFooter => '各区域默认跟随全局，可在上方单独设置。';
 
   @override
   String get appSurfaceAreaBackground => '单独设置的背景';
@@ -8561,7 +8423,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSurfaceFocus => '焦点';
 
   @override
-  String get appSurfaceFocusHint => '点按或拖动图片，选择裁切时保留的位置。';
+  String get appSurfaceFocusHint => '点按或拖动选择裁切焦点';
 
   @override
   String appSurfaceFocusSemantics(String x, String y) {
@@ -8581,8 +8443,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSurfaceFollowSource => '跟随来源';
 
   @override
-  String get appSurfaceFollowSourceHint =>
-      '下方“图片”或“参数”打开跟随后，取所选页面当前显示的设置；那边改了，这里跟着变。';
+  String get appSurfaceFollowSourceHint => '开启跟随后同步所选页面的当前设置。';
 
   @override
   String appSurfaceSourceShows(String kind) {
@@ -8609,7 +8470,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get appSurfaceFollowParamsHint => '焦点、模糊与遮罩一起跟随';
+  String get appSurfaceFollowParamsHint => '同步焦点、模糊与遮罩';
 
   @override
   String appSurfaceFollowImageNote(String source) {
@@ -8629,9 +8490,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appSurfaceGlassGlass => '玻璃';
-
-  @override
-  String get appSurfaceGlassStyleFooter => '玻璃让组件透出下方的背景与内容，经典保持原来的实色。';
 
   @override
   String get appSurfaceGlassPerComponent => '分别设置';
@@ -8684,9 +8542,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSurfaceGlassBorder => '描边';
 
   @override
-  String get appSurfaceGlassBorderSubtitle => '在与底色相近的背景上勾出组件边缘';
-
-  @override
   String get appSurfaceGlassHighContrast => '高对比度模式下玻璃自动改为不透明。';
 
   @override
@@ -8706,9 +8561,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryToolbarSizeTitle => '工具栏大小';
-
-  @override
-  String get diaryToolbarSizeSubtitle => '按钮和图标一起缩放，变大后一排放不下的工具收进「更多」';
 
   @override
   String get diaryToolbarSizeSmall => '小';
@@ -9673,19 +9525,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exploreLookCompactNumbers => '大数字缩写';
 
   @override
-  String get exploreLookCompactNumbersSubtitle => '超过一万时写成 1.2万 这样';
+  String get exploreLookCompactNumbersSubtitle => '如 1.2万';
 
   @override
   String get exploreLookAnimations => '图表动画';
 
   @override
-  String get exploreLookAnimationsSubtitle => '首次出现时图表生长、数字递增';
-
-  @override
   String get exploreLookWide => '宽窗口';
 
   @override
-  String get exploreLookWideFooter => '手机等窄屏上始终是单列。';
+  String get exploreLookWideFooter => '窄屏始终为单列。';
 
   @override
   String get exploreLookColumns => '列数';
@@ -9703,14 +9552,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exploreRangeBar => '显示统计范围条';
 
   @override
-  String get exploreRangeBarSubtitle => '在探索页顶部切换本周、本月、今年与全部';
-
-  @override
   String get exploreRangeCurrent => '统计范围';
 
   @override
-  String get exploreRangeFooter =>
-      '统计范围影响数据看板、标签、写作习惯、心情分布、足迹和天气；其他卡片有各自的时间范围。';
+  String get exploreRangeFooter => '仅影响概览、标签、习惯、心情、足迹和天气等统计卡片。';
 
   @override
   String get exploreSampleWeatherSunny => '晴';
@@ -9731,7 +9576,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFeaturesComments => '留言';
 
   @override
-  String get settingsFeaturesCommentsSubtitle => '重读日记时在末尾写下回应，正文保持原样';
+  String get settingsFeaturesCommentsSubtitle => '在日记末尾补充回应';
 
   @override
   String diaryCommentsHeading(int count) {
@@ -10021,7 +9866,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncTitle => '局域网同步';
 
   @override
-  String get lanSyncEntrySubtitleUnpaired => '在同一 Wi-Fi 下的设备之间同步日记';
+  String get lanSyncEntrySubtitleUnpaired => '同局域网设备间同步';
 
   @override
   String lanSyncEntrySubtitlePaired(int count, String ago) {
@@ -10128,14 +9973,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncAutoSync => '自动同步';
 
   @override
-  String get lanSyncAutoSyncSubtitle => '应用打开时与已配对的设备自动同步';
+  String get lanSyncAutoSyncSubtitle => '打开应用时自动同步';
 
   @override
   String get lanSyncSyncSettings => '同步设置';
 
   @override
-  String get lanSyncSyncSettingsSubtitle =>
-      '两台设备都开启时，外观、编辑器等设置也一并同步。标签顺序、心情符号（含颜色）和留言、日记本等功能的开启总会同步';
+  String get lanSyncSyncSettingsSubtitle => '双方开启时同步外观与编辑器设置（标签顺序、心情符号总会同步）';
 
   @override
   String get lanSyncOnline => '在线';
@@ -10776,10 +10620,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncOfflineUseLastAddress => '对方不在线，会按上次的地址连接';
 
   @override
-  String get lanSyncPeerAutoSyncSubtitle => '应用打开时自动与这台设备同步';
-
-  @override
-  String get lanSyncPeerAutoSyncGlobalOff => '“同步选项”里的自动同步已关闭，这里暂不生效';
+  String get lanSyncPeerAutoSyncGlobalOff => '全局自动同步已关闭，暂不生效';
 
   @override
   String get lanSyncAliasTitle => '备注名';
@@ -10849,7 +10690,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFeaturesAi => 'AI 助手';
 
   @override
-  String get settingsFeaturesAiSubtitle => '用你自己的 AI 接口写作、回应、回顾与对话';
+  String get settingsFeaturesAiSubtitle => '自配接口，写作、回顾与对话';
 
   @override
   String get aiPersonaAssistantName => '日记助手';
@@ -11101,11 +10942,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiSettingsTitle => 'AI 助手';
 
   @override
-  String get aiSettingsEntrySubtitle => '服务商、模型、人设与隐私';
-
-  @override
-  String get aiSettingsFooter =>
-      '开发者收不到任何内容：请求从这台设备直接发往你配置的服务商；API 密钥只保存在本机，不会进入备份或同步。';
+  String get aiSettingsFooter => '请求直连你配置的服务商，API 密钥仅存本机，不进备份与同步。';
 
   @override
   String get aiStatusNotConfiguredTitle => '还没有配置 AI 服务';
@@ -11149,55 +10986,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiRoutingTitle => '模型分配';
 
   @override
-  String get aiRoutingSubtitle => '为不同的功能选择不同的模型';
-
-  @override
   String get aiGroupFeatures => '功能';
 
   @override
-  String get aiGroupFeaturesFooter => '关闭只隐藏入口，已有的 AI 记录保留。';
+  String get aiGroupFeaturesFooter => '关闭仅隐藏入口，已有记录保留。';
 
   @override
   String get aiModuleWriting => '写作助手';
 
   @override
-  String get aiModuleWritingSubtitle => '编辑器里续写、润色、改语气、翻译与自定义指令';
+  String get aiModuleWritingSubtitle => '续写、润色、翻译与自定义指令';
 
   @override
   String get aiModuleSuggest => '智能填写';
 
   @override
-  String get aiModuleSuggestSubtitle => '生成标题，推荐标签与心情';
+  String get aiModuleSuggestSubtitle => '推荐标题、标签与心情';
 
   @override
   String get aiModuleReply => '读后回应';
 
   @override
-  String get aiModuleReplySubtitle => '在预览页让 AI 读完这篇日记后回应你';
+  String get aiModuleReplySubtitle => '读完日记后生成回应';
 
   @override
   String get aiModulePrompts => '写作灵感';
 
   @override
-  String get aiModulePromptsSubtitle => '不知道写什么时，给你几个问题';
+  String get aiModulePromptsSubtitle => '提供写作灵感提问';
 
   @override
   String get aiModuleRecap => '回顾与洞察';
 
   @override
-  String get aiModuleRecapSubtitle => '按周、月、年或日记本生成总结';
+  String get aiModuleRecapSubtitle => '按周、月、年或日记本总结';
 
   @override
   String get aiModuleChat => '对话与操作';
 
   @override
-  String get aiModuleChatSubtitle => '问问你的日记，也能让 AI 帮你查找、统计、写日记、整理与修改设置';
+  String get aiModuleChatSubtitle => '围绕日记问答、统计与整理';
 
   @override
   String get aiModuleVision => '图片理解';
 
   @override
-  String get aiModuleVisionSubtitle => '把日记里的图片、对话里发的图片一起发给模型；模型不认图片时自动只发文字';
+  String get aiModuleVisionSubtitle => '向支持视觉的模型发送图片';
 
   @override
   String get aiOptionTitleButton => '标题旁显示“生成标题”';
@@ -11206,13 +11040,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOptionAutoSuggest => '进入发布页时自动建议';
 
   @override
-  String get aiOptionAutoSuggestSubtitle => '会发送一次正文来建议标题、标签与心情；点选后才会填入';
+  String get aiOptionAutoSuggestSubtitle => '自动发送正文获取建议，点选后填入';
 
   @override
   String get aiOptionAutoReply => '发表后自动回应';
-
-  @override
-  String get aiOptionAutoReplySubtitle => '每发表一篇新日记就发送一次，自动生成回应';
 
   @override
   String get aiOptionPromptsStrip => '新建日记时显示灵感条';
@@ -11224,7 +11055,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOptionPromptsRecent => '参考最近的日记';
 
   @override
-  String get aiOptionPromptsRecentSubtitle => '生成时附上最近几篇日记的摘录，问题更贴近你';
+  String get aiOptionPromptsRecentSubtitle => '结合近期日记生成提问';
 
   @override
   String get aiOptionPromptStyle => '插入样式';
@@ -11264,10 +11095,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiOptionRetrieval => '查找相关日记';
-
-  @override
-  String get aiOptionRetrievalSubtitle =>
-      '智能：先理解问题再查找；关键词：只按问题里的词查找；最近：只看最近一段时间';
 
   @override
   String get aiRetrievalSmart => '智能';
@@ -11330,13 +11157,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPersonasTitle => '人设';
 
   @override
-  String get aiPersonasSubtitle => '回应、对话与回顾用谁的口吻';
-
-  @override
   String get aiActionsTitle => '写作指令';
-
-  @override
-  String get aiActionsSubtitle => '排序、隐藏、改写提示词，或添加自己的指令';
 
   @override
   String get aiProfileTitle => '关于我与文风';
@@ -11375,9 +11196,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiCreativity => '创造力';
 
   @override
-  String get aiCreativitySubtitle => '只对接受温度参数的服务商生效';
-
-  @override
   String get aiCreativityPrecise => '严谨';
 
   @override
@@ -11393,16 +11211,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPrivacyTitle => '隐私';
 
   @override
-  String get aiPrivacySubtitle => '发送哪些信息、排除哪些日记';
-
-  @override
   String get aiUsageTitle => '用量';
 
   @override
-  String get aiUsageSubtitle => '本机记录的请求次数与 token';
-
-  @override
-  String get aiProvidersFooter => '没有指定默认模型时，用第一个可用的服务商，可以在“模型分配”里改。';
+  String get aiProvidersFooter => '未指定默认模型时，使用首个可用服务商。';
 
   @override
   String aiProviderModelsCount(int count) {
@@ -11531,13 +11343,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiModelReasoningToggle => '请求思考过程';
 
   @override
-  String get aiModelReasoningSubtitle => '让模型返回思考过程；模型不支持时自动去掉再试';
-
-  @override
   String get aiModelToolsToggle => '支持工具调用';
 
   @override
-  String get aiModelToolsSubtitle => '让 AI 助手直接操作应用；模型不支持时自动改用检索问答';
+  String get aiModelToolsSubtitle => '允许调用工具操作应用';
 
   @override
   String get aiToolGetAppContext => '查看今天与应用状态';
@@ -11992,14 +11801,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOptionAgentChanges => '允许 AI 改动数据';
 
   @override
-  String get aiOptionAgentChangesSubtitle =>
-      '新建、修改日记，整理标签与日记本，加待办，改设置；改动都能撤销，删除前会先问你';
+  String get aiOptionAgentChangesSubtitle => '允许增改日记、标签与待办（可撤销，删除必确认）';
 
   @override
   String get aiOptionAgentConfirm => '每次改动前确认';
 
   @override
-  String get aiOptionAgentConfirmSubtitle => '关掉时直接执行、事后可撤销；删除类无论如何都会先确认';
+  String get aiOptionAgentConfirmSubtitle => '关闭后直接执行（删除仍会确认）';
 
   @override
   String get aiDestinationDiary => '这篇日记';
@@ -12041,14 +11849,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiOptionAgent => '让 AI 使用工具';
 
   @override
-  String get aiOptionAgentSubtitle => '按需查找和统计日记、查看日历与待办、打开页面；关掉或模型不支持时只做检索问答';
+  String get aiOptionAgentSubtitle => '允许查询统计日记与操作应用，关闭则仅检索问答';
 
   @override
   String get aiOptionAgentSteps => '每次回答最多步数';
 
   @override
-  String get aiOptionAgentStepsSubtitle =>
-      '每一步可以同时调用多个工具；设了上限时最后一步只作答，不设上限时可随时停止';
+  String get aiOptionAgentStepsSubtitle => '单次回答的工具调用轮数上限';
 
   @override
   String aiSteps(int count) {
@@ -12194,20 +12001,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiProviderStream => '流式输出';
 
   @override
-  String get aiProviderStreamSubtitle => '边生成边显示；个别转发服务不支持时关闭';
+  String get aiProviderStreamSubtitle => '边生成边显示，不支持时关闭';
 
   @override
   String get aiProviderIncludeUsage => '请求用量统计';
 
   @override
-  String get aiProviderIncludeUsageSubtitle => '流式时让服务端返回 token 用量；请求报错时关闭';
+  String get aiProviderIncludeUsageSubtitle => '流式返回 token 用量，报错时关闭';
 
   @override
   String get aiProviderSendTemperature => '发送温度参数';
 
   @override
-  String get aiProviderSendTemperatureSubtitle =>
-      '较新的 Claude 模型不接受，Anthropic 默认关闭';
+  String get aiProviderSendTemperatureSubtitle => '部分模型不接受，Anthropic 默认关闭';
 
   @override
   String get aiProviderTimeout => '首字等待';
@@ -12386,7 +12192,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get aiActionsFooter => '拖动调整顺序，这里的顺序就是编辑器里指令的排列。';
+  String get aiActionsFooter => '拖动可调整编辑器里的指令顺序。';
 
   @override
   String get aiActionAdd => '新建指令';
@@ -12466,13 +12272,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiProfileStyleHint => '比如：简洁朴素、少用形容词、多用短句';
 
   @override
-  String get aiProfileFooter => '这些内容会随每次请求一起发送；留空则不发送。';
+  String get aiProfileFooter => '会随请求发送，留空则不发送。';
 
   @override
   String get aiPrivacySendGroup => '随日记一起发送';
 
   @override
-  String get aiPrivacySendFooter => '标题与正文总会发送；私密日记本、回收站与未解封的时间胶囊永远不会发送。';
+  String get aiPrivacySendFooter => '私密日记本、回收站与未解封胶囊不会发送。';
 
   @override
   String get aiPrivacyDate => '日期';
@@ -12522,7 +12328,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPrivacyBudget => '最多发送';
 
   @override
-  String get aiPrivacyBudgetSubtitle => '每篇日记都整篇发送，一次请求合计超过这个字数时才截断。';
+  String get aiPrivacyBudgetSubtitle => '单次请求合计字数上限';
 
   @override
   String aiWords(int count) {
@@ -12538,10 +12344,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPrivacyConfirmGroup => '发送前确认';
 
   @override
-  String get aiPrivacyConfirmSubtitle =>
-      '首次：每个服务商只问一次；多篇时：对话与回顾每次都显示要发送的篇数与字数；每次：所有请求都先确认。';
-
-  @override
   String get aiConfirmFirstTime => '首次';
 
   @override
@@ -12554,8 +12356,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPrivacyAllowPrivate => '允许对私密日记使用 AI';
 
   @override
-  String get aiPrivacyAllowPrivateSubtitle =>
-      '打开后，私密日记本里的日记也能用写作助手与读后回应；对话与回顾仍然不会读取它们。';
+  String get aiPrivacyAllowPrivateSubtitle => '仅限单篇写作与回应，对话和回顾仍不会读取';
 
   @override
   String get aiPrivacyResetHosts => '重置“不再提示”';
@@ -12610,7 +12411,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPrivacyRecordsGroup => 'AI 记录';
 
   @override
-  String get aiPrivacyRecordsFooter => '对话、读后回应与回顾保存在这台设备上，随完整备份导出，不参与局域网同步。';
+  String get aiPrivacyRecordsFooter => '仅存本机，随完整备份导出，不参与局域网同步。';
 
   @override
   String get aiPrivacyClearRecords => '清除全部 AI 记录';
@@ -13313,9 +13114,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiSettingsOpenHub => '打开 AI 助手';
 
   @override
-  String get aiSettingsOpenHubSubtitle => '问问你的日记、生成回顾';
-
-  @override
   String get aiProtocolOpenAiResponses => 'OpenAI Responses';
 
   @override
@@ -13400,14 +13198,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudIncrementalSectionTitle => '增量备份';
 
   @override
-  String get cloudIncrementalSectionHint =>
-      '“备份”只上传新增的照片与变化的数据，已在网盘上的内容不再重复上传；在本机恢复时也只下载缺少的部分，省下网盘的流量额度。';
+  String get cloudIncrementalSectionHint => '仅上传变化数据与新增媒体，恢复时只下载缺失部分。';
 
   @override
   String get cloudIncrementalKeepTitle => '保留份数';
 
   @override
-  String get cloudIncrementalKeepSubtitle => '更早的增量备份自动删除，只被它们用到的照片与媒体一并清理';
+  String get cloudIncrementalKeepSubtitle => '超出的旧备份及独占媒体会自动清理';
 
   @override
   String get cloudIncrementalKeepAll => '全部';
@@ -13421,11 +13218,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudAutoBackupTitle => '自动备份';
 
   @override
-  String get cloudAutoBackupSubtitle =>
-      '打开或离开应用时，到时间就在后台静默备份；新增内容超过 50 MB 时留给你手动备份';
+  String get cloudAutoBackupSubtitle => '到时间后台静默备份，新增超 50 MB 时需手动';
 
   @override
-  String get cloudAutoBackupNeedsChain => '先点“备份”手动备份一次，之后才能开启';
+  String get cloudAutoBackupNeedsChain => '请先手动备份一次';
 
   @override
   String get cloudAutoBackupIntervalTitle => '频率';
@@ -13639,7 +13435,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockMethodTitle => '验证方式';
 
   @override
-  String get appLockMethodFooter => '应用锁、上锁的日记本与局域网配对确认都使用这种方式验证。';
+  String get appLockMethodFooter => '用于应用锁、上锁日记本和局域网配对确认。';
 
   @override
   String get appLockNeedsPasscode => '这台设备没有系统验证，请先在下方设置应用密码';
@@ -13648,7 +13444,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockMethodSystem => '系统验证';
 
   @override
-  String get appLockMethodSystemDescription => '指纹、面容或手机锁屏密码';
+  String get appLockMethodSystemDescription => '指纹、面容或设备锁屏密码';
 
   @override
   String get appLockMethodSystemUnavailable => '这台设备没有系统验证';
@@ -13657,7 +13453,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockMethodPasscode => '应用密码';
 
   @override
-  String get appLockMethodPasscodeDescription => '数字密码或图案，与手机锁屏无关';
+  String get appLockMethodPasscodeDescription => '独立数字密码或图案';
 
   @override
   String passcodeCurrentForm(String form) {
@@ -13668,7 +13464,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get passcodeBiometric => '指纹 / 面容快速解锁';
 
   @override
-  String get passcodeBiometricSubtitle => '解锁时可以用指纹或面容代替密码；关闭应用锁、修改密码仍需输入密码';
+  String get passcodeBiometricSubtitle => '敏感操作仍需输入应用密码';
 
   @override
   String get appLockStatusPasscode => '已开启 · 应用密码';
@@ -13677,7 +13473,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockStatusSystem => '已开启 · 系统验证';
 
   @override
-  String get appLockStatusOffPasscode => '未开启 · 上锁的日记本使用应用密码';
+  String get appLockStatusOffPasscode => '未开启 · 日记本使用应用密码';
 
   @override
   String get appLockStatusOff => '未开启';
@@ -13696,9 +13492,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAppearance => '外观';
-
-  @override
-  String get settingsAppearanceSubtitle => '主题、背景与各页样式';
 
   @override
   String get settingsEditor => '编辑器';
@@ -13781,9 +13574,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockOnScreenOff => '锁屏时上锁';
 
   @override
-  String get appLockOnScreenOffSubtitle => '手机锁屏或熄屏后，回到应用需要验证';
-
-  @override
   String get appLockWhenIdle => '闲置时上锁';
 
   @override
@@ -13796,7 +13586,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockAutoPrompt => '自动弹出验证';
 
   @override
-  String get appLockAutoPromptSubtitle => '锁屏出现时直接弹出指纹、面容或系统验证；关闭后点一下再验证';
+  String get appLockAutoPromptSubtitle => '锁屏时自动唤起验证';
 
   @override
   String get appLockPrivacyTitle => '隐私';
@@ -13805,7 +13595,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockSecureScreen => '防截屏';
 
   @override
-  String get appLockSecureScreenSubtitle => '禁止截屏和录屏，最近任务里也不显示应用内容';
+  String get appLockSecureScreenSubtitle => '禁止截屏录屏，并隐藏最近任务预览';
 
   @override
   String get appLockLoosenReason => '验证身份以放宽应用锁';
@@ -14403,7 +14193,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPublishOnLeave => '返回时直接发表新日记';
 
   @override
-  String get settingsPublishOnLeaveSubtitle => '写新日记时按返回，直接存成日记，不进草稿箱';
+  String get settingsPublishOnLeaveSubtitle => '返回不存草稿，直接发表';
 
   @override
   String get publishOnLeaveFailedKeptDraft => '发表失败，这篇已留在草稿箱';
@@ -14412,7 +14202,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsManualSave => '手动保存修改';
 
   @override
-  String get settingsManualSaveSubtitle => '改已有的日记时不自动保存，点保存才写入；有未保存的修改时返回会先询问';
+  String get settingsManualSaveSubtitle => '编辑已有日记需手动保存';
 
   @override
   String get diaryEditSaved => '已保存';
@@ -14524,7 +14314,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSurfaceAreaTodos => '待办';
 
   @override
-  String get settingsFeaturesTodosSubtitle => '独立于日记的待办、清单与提醒';
+  String get settingsFeaturesTodosSubtitle => '独立待办清单与提醒';
 
   @override
   String get todoViewToday => '今天';
@@ -15327,13 +15117,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todoSettingsTitle => '待办';
 
   @override
-  String get todoSettingsSubtitle => '清单、显示与提醒';
-
-  @override
   String get todoSettingsDisplayGroup => '显示';
-
-  @override
-  String get todoSettingsShowCompletedSubtitle => '在清单和收集箱底部显示已完成的待办';
 
   @override
   String get todoSettingsDefaultList => '新待办默认放进';
@@ -15389,13 +15173,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todoSettingsHideContent => '锁屏时隐藏内容';
 
   @override
-  String get todoSettingsHideContentSubtitle => '锁屏上只显示有一条提醒，解锁后才看得到内容';
-
-  @override
   String get todoSettingsDigest => '每日摘要';
 
   @override
-  String get todoSettingsDigestSubtitle => '每天定时通知今天有几件待办、几件已逾期';
+  String get todoSettingsDigestSubtitle => '定时推送今日与逾期待办数';
 
   @override
   String get todoSettingsDigestTime => '摘要时间';
@@ -15411,7 +15192,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get todoSettingsDesktopNote => '电脑上只在 Jotsy 打开时提醒，关掉应用后到点的提醒不会弹出。';
+  String get todoSettingsDesktopNote => '仅在应用打开时提醒。';
 
   @override
   String get todoSettingsReliability => '提醒不准时？';
@@ -15430,7 +15211,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todoSettingsBatteryRestricted => '受限制，点按开启';
 
   @override
-  String get todoSettingsBatterySubtitle => '关闭电池优化后，即使划掉后台也能按时弹出提醒';
+  String get todoSettingsBatterySubtitle => '关闭后可避免后台被系统拦截提醒';
 
   @override
   String get todoSettingsExactPermission => '闹钟和提醒权限';
@@ -15630,7 +15411,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todoSettingsSmartParse => '智能识别';
 
   @override
-  String get todoSettingsSmartParseSubtitle => '把“明天下午3点 #工作 !!!”识别为日期、清单与优先级';
+  String get todoSettingsSmartParseSubtitle => '识别如“明天3点 #工作 !!!”的日期、清单与优先级';
 
   @override
   String get aiToolOpenPageAny => '打开页面';
@@ -16072,9 +15853,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetsTitle => '桌面小组件';
 
   @override
-  String get homeWidgetsSubtitle => '把日记、日期与快捷入口放到桌面';
-
-  @override
   String get homeWidgetsInstalledGroup => '桌面上的小组件';
 
   @override
@@ -16143,8 +15921,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetPaletteWallpaper => '跟随壁纸';
 
   @override
-  String get homeWidgetPaletteWallpaperHint =>
-      'Android 12 及以上按壁纸取色，更早的系统跟随主题色。';
+  String get homeWidgetPaletteWallpaperHint => 'Android 12+ 随壁纸取色';
 
   @override
   String get homeWidgetPaletteCustom => '自选颜色';
@@ -16252,7 +16029,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetQuickShowGreeting => '日期与问候';
 
   @override
-  String get homeWidgetQuickShowGreetingHint => '2×2 及以上的尺寸显示';
+  String get homeWidgetQuickShowGreetingHint => '仅 2×2 及以上显示';
 
   @override
   String get homeWidgetTodayLunar => '农历与节气';
@@ -16347,7 +16124,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetTodayMood => '今天的心情';
 
   @override
-  String get homeWidgetTodayMoodHint => '横幅与更高的尺寸显示。点一张脸记下心情，再点一下取消。';
+  String get homeWidgetTodayMoodHint => '大尺寸显示，点按记录或取消';
 
   @override
   String get homeWidgetTodayMoodPrompt => '今天心情如何？';
@@ -16374,7 +16151,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetMoodCalendarMoods => '按心情着色';
 
   @override
-  String get homeWidgetMoodCalendarMoodsHint => '这天的心情优先，其次是当天日记心情的平均。';
+  String get homeWidgetMoodCalendarMoodsHint => '优先取当日心情，其次取日记平均';
 
   @override
   String get homeWidgetMoodCalendarWritten => '写过的日子打点';
@@ -16402,9 +16179,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get homeWidgetTodoShowCompleted => '今天完成的';
-
-  @override
-  String get homeWidgetTodoShowCompletedHint => '划掉排在最后，点一下恢复为未完成。';
 
   @override
   String get homeWidgetTodoShowDue => '截止日与时刻';
@@ -16461,16 +16235,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetShowPhoto => '照片优先';
 
   @override
-  String get homeWidgetShowPhotoHint => '封面优先，其次是正文里的第一张。';
+  String get homeWidgetShowPhotoHint => '优先取封面，其次取正文首图';
 
   @override
   String get homeWidgetShowExcerpt => '正文摘要';
 
   @override
   String get homeWidgetRecentShowPhotos => '缩略图';
-
-  @override
-  String get homeWidgetRecentShowPhotosHint => '有照片的日记在行首显示照片，其余显示日期。';
 
   @override
   String get homeWidgetRecentSource => '显示';
@@ -16527,14 +16298,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetStatsShowHeatmap => '热力图';
 
   @override
-  String get homeWidgetStatsShowHeatmapHint => '4×2 与 4×4 显示最近几周每天写了多少。';
+  String get homeWidgetStatsShowHeatmapHint => '仅 4×2 / 4×4 显示';
 
   @override
   String get homeWidgetPhotoSource => '照片来自';
 
   @override
-  String get homeWidgetPhotoSourceOnThisDayHint =>
-      '往年今天前后的日记；这几天没有带照片的日记时，显示最近的照片。';
+  String get homeWidgetPhotoSourceOnThisDayHint => '往年今天前后；无图时显示最近照片';
 
   @override
   String get homeWidgetPhotoShowDate => '日期';
@@ -16751,7 +16521,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeWidgetStatsMonthlyGoalOff => '不显示';
 
   @override
-  String get homeWidgetStatsMonthlyGoalHint => '4×4 尺寸显示本月篇数目标的波浪进度。';
+  String get homeWidgetStatsMonthlyGoalHint => '仅 4×4 显示';
 
   @override
   String homeWidgetStatsGoalProgress(int current, int goal) {
@@ -17225,7 +16995,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFeaturesMindMaps => '思维导图';
 
   @override
-  String get settingsFeaturesMindMapsSubtitle => '新建日记可以转成导图，正文里也能插入导图';
+  String get settingsFeaturesMindMapsSubtitle => '导图日记与正文插入导图';
 
   @override
   String get mindMapAdd => '添加';
@@ -17798,8 +17568,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storageLocationPortableBadge => '便携模式';
 
   @override
-  String get storageLocationDescription =>
-      '存放日记数据库、图片、视频、录音、附件、背景图、导入字体与同步/备份状态；应用偏好与密码仍留在系统配置目录。';
+  String get storageLocationDescription => '存放日记数据与媒体文件；应用偏好和密码仍保留在系统配置目录。';
 
   @override
   String get storageLocationOpenFolder => '打开文件夹';
@@ -17942,14 +17711,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsExpandPublishPanel => '发布时自动展开详细信息';
 
   @override
-  String get settingsExpandPublishPanelSubtitle => '新日记点发布进入发布页时，自动弹出下方的信息编辑面板';
-
-  @override
   String get settingsDefaultMediaThumbnail => '插入图片和视频时默认小图';
-
-  @override
-  String get settingsDefaultMediaThumbnailSubtitle =>
-      '新插入的图片和视频默认显示为小图，仍可手动恢复正常大小';
 
   @override
   String get aiTaskTodos => '待办拆解与整理';
@@ -17958,7 +17720,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiModuleTodos => '待办助手';
 
   @override
-  String get aiModuleTodosSubtitle => '把一条待办拆成步骤，把一段话整理成多条待办';
+  String get aiModuleTodosSubtitle => '拆解步骤与整理多条待办';
 
   @override
   String get aiPromptTodoSystem =>
@@ -18187,7 +17949,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsFeaturesTodoFocus => '专注计时';
 
   @override
-  String get settingsFeaturesTodoFocusSubtitle => '番茄钟式的专注与休息，记下每条待办专注了多久';
+  String get settingsFeaturesTodoFocusSubtitle => '待办番茄钟计时';
 
   @override
   String todoFocusRounds(int count) {
@@ -18870,14 +18632,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryPreviewStyleHeadingToc => '标题目录';
 
   @override
-  String get diaryPreviewStyleHeadingTocSubtitle => '有多个标题时在侧边显示目录，方便快速跳转';
+  String get diaryPreviewStyleHeadingTocSubtitle => '有多个标题时在侧边显示目录';
 
   @override
   String get diaryPreviewStyleRememberScrollPosition => '记住滚动位置';
-
-  @override
-  String get diaryPreviewStyleRememberScrollPositionSubtitle =>
-      '再次打开或在阅读与编辑之间切换时，回到上次停留的位置';
 
   @override
   String get aiChatWelcomeStart => '从这里开始';
@@ -19036,7 +18794,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiModuleMemory => '记忆';
 
   @override
-  String get aiModuleMemorySubtitle => '跨对话记住偏好、人物与近况，默认关闭';
+  String get aiModuleMemorySubtitle => '跨对话记住偏好、人物与近况';
 
   @override
   String get aiTaskMemory => '整理记忆';
@@ -19045,25 +18803,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiMemoryTitle => '记忆';
 
   @override
-  String get aiMemorySubtitle => '管理 AI 记得的偏好、人物与近况';
-
-  @override
   String get aiMemoryToggleTitle => '使用记忆';
 
   @override
-  String get aiMemoryToggleSubtitle => 'AI 会记住你说过的偏好、人物与近况，只用于你配置的服务。';
+  String get aiMemoryToggleSubtitle => '记住偏好、人物与近况，仅发往你配置的服务';
 
   @override
   String get aiProfileStyleOnlyTitle => '文风偏好';
 
   @override
-  String get aiProfileStyleOnlySubtitle => '写作指令遵循的语气与表达习惯';
-
-  @override
   String get aiProfileAboutMeMovedTitle => '「关于我」已并入记忆';
 
   @override
-  String get aiProfileAboutMeMovedSubtitle => '你可以在记忆页统一查看与编辑写下的个人介绍。';
+  String get aiProfileAboutMeMovedSubtitle => '可在记忆页统一查看与编辑。';
 
   @override
   String get aiMemorySearchHint => '搜索记忆';
@@ -19271,55 +19023,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiMemoryOptUseInChat => '对话中使用记忆';
 
   @override
-  String get aiMemoryOptUseInChatSub => '在对话开头带入记忆快照，并允许按需检索';
-
-  @override
   String get aiMemoryOptUseInFeatures => '在其他 AI 功能中使用';
 
   @override
-  String get aiMemoryOptUseInFeaturesSub => '读后回应、写作灵感、回顾与写作按需参考相关记忆';
+  String get aiMemoryOptUseInFeaturesSub => '回应、灵感、回顾与写作时参考记忆';
 
   @override
   String get aiMemoryOptAllowAiWrites => '允许 AI 在对话中记住';
 
   @override
-  String get aiMemoryOptAllowAiWritesSub => '关闭后 AI 不会主动记下新内容，只能由你手动管理';
-
-  @override
   String get aiMemoryOptAutoConfirm => '日记推断直接生效';
 
   @override
-  String get aiMemoryOptAutoConfirmSub => '关闭时从日记整理出的记忆先进入「待确认」（规律始终需要确认）';
+  String get aiMemoryOptAutoConfirmSub => '关闭时先进入「待确认」';
 
   @override
   String get aiMemoryOptLearnDiaries => '整理时学习日记';
 
   @override
-  String get aiMemoryOptLearnDiariesSub => '关闭时整理记忆只处理过往对话';
+  String get aiMemoryOptLearnDiariesSub => '关闭时仅整理过往对话';
 
   @override
   String get aiMemoryOptAutoConsolidate => '后台自动整理记忆';
 
   @override
-  String get aiMemoryOptAutoConsolidateSub => '默认关闭；开启后仅使用已确认过的服务，在积累新日记时安静整理。';
+  String get aiMemoryOptAutoConsolidateSub => '积累新日记时在后台静默整理';
 
   @override
   String get aiMemoryOptPatterns => '允许推测规律';
 
   @override
-  String get aiMemoryOptPatternsSub => '基于本地统计发现情绪与记录规律，一律待确认，不做诊断';
+  String get aiMemoryOptPatternsSub => '本地统计情绪与记录规律，需确认';
 
   @override
   String get aiMemoryOptSensitive => '允许记住敏感话题';
 
   @override
-  String get aiMemoryOptSensitiveSub => '允许推断并在请求中参考健康、心理、财务等敏感话题（会发往你配置的服务商）';
+  String get aiMemoryOptSensitiveSub => '含健康、心理、财务等，会发往服务商';
 
   @override
   String get aiMemoryOptSnapshotBudget => '常驻快照大小';
 
   @override
-  String get aiMemoryOptSnapshotBudgetSub => '每段对话开头自动带入的记忆字数上限';
+  String get aiMemoryOptSnapshotBudgetSub => '对话开头带入的记忆字数上限';
 
   @override
   String aiMemoryWords(int count) {
@@ -19596,7 +19342,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAutoLocation => '自动获取地点与天气';
 
   @override
-  String get settingsAutoLocationSubtitle => '写日记时记下所在地与天气，也可以手动填写';
+  String get settingsAutoLocationSubtitle => '写日记时自动记录地点与天气';
 
   @override
   String get onboardingSplashSubtitle => '一本安静的私人日记';
@@ -20177,7 +19923,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataMgmtLocalBackup => '本地备份';
 
   @override
-  String get dataMgmtLocalBackupSubtitle => '备份到本机文件夹、存储卡或同步目录，支持定时增量、加密与校验恢复';
+  String get dataMgmtLocalBackupSubtitle => '备份到本地目录，支持定时增量与加密';
 
   @override
   String get localBackupTitle => '本地备份';
@@ -20283,14 +20029,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localBackupPolicyTitle => '备份策略与定时';
 
   @override
-  String get localBackupPolicyHint =>
-      '增量备份按媒体内容去重，大幅节省空间且写入极快；完整 ZIP 每次生成单文件，便携易拷贝。';
+  String get localBackupPolicyHint => '增量备份去重省空间；完整 ZIP 为单文件，便于拷贝。';
 
   @override
   String get localBackupModeTitle => '默认备份格式';
-
-  @override
-  String get localBackupModeSubtitle => '决定定时自动备份与主按钮使用的格式';
 
   @override
   String get localBackupModeIncremental => '增量备份';
@@ -20302,8 +20044,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localBackupKeepTitle => '保留份数';
 
   @override
-  String get localBackupKeepSubtitle =>
-      '超出份数的旧备份会自动清理；仅清理 Jotsy 创建的备份文件，不会触碰目录中的其他文件';
+  String get localBackupKeepSubtitle => '自动清理超出的旧备份，不触碰目录内其他文件';
 
   @override
   String localBackupKeepCount(int count) {
@@ -20317,10 +20058,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localBackupAutoTitle => '定时自动备份';
 
   @override
-  String get localBackupAutoSubtitle => '到间隔且数据有变动时在后台静默备份，无变化自动跳过';
+  String get localBackupAutoSubtitle => '有变动时按间隔后台静默备份';
 
   @override
-  String get localBackupAutoNeedsChain => '请先手动执行一次增量备份以初始化增量链并确认加密密码';
+  String get localBackupAutoNeedsChain => '请先手动执行一次增量备份';
 
   @override
   String get localBackupIntervalTitle => '备份频率';
@@ -20351,20 +20092,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localBackupEncryptionTitle => '备份加密密码';
 
   @override
-  String get localBackupEncryptionIncrementalOn =>
-      '已启用 AES-256 加密 · 点击重新设置增量密码';
+  String get localBackupEncryptionIncrementalOn => '已加密（AES-256）· 点按重置';
 
   @override
-  String get localBackupEncryptionIncrementalOff => '当前未加密 · 点击重置后可重新设定密码';
+  String get localBackupEncryptionIncrementalOff => '未加密 · 点按重置后可设密码';
 
   @override
   String get localBackupEncryptionIncrementalUnset => '将在首次增量备份时设定（可选）';
 
   @override
-  String get localBackupEncryptionFullZipOn => '已设置完整 ZIP 自动加密密码（AES-256）';
+  String get localBackupEncryptionFullZipOn => '已加密（AES-256）';
 
   @override
-  String get localBackupEncryptionFullZipOff => '未加密 · 点击为完整 ZIP 备份设置密码';
+  String get localBackupEncryptionFullZipOff => '未加密 · 点按设置密码';
 
   @override
   String get localBackupZipPasswordDialogTitle => '设置完整 ZIP 加密密码';

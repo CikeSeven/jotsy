@@ -329,7 +329,6 @@ class _ModelSettingsState extends State<_ModelSettings> {
               ),
               SettingsSwitchTile(
                 title: l10n.aiModelReasoningToggle,
-                subtitle: l10n.aiModelReasoningSubtitle,
                 value: _reasoning,
                 onChanged: (bool value) => setState(() => _reasoning = value),
               ),

@@ -21,7 +21,6 @@ class SettingsToolbarSizeTile extends StatelessWidget {
       builder: (BuildContext context, String? raw, Widget? child) {
         return SettingsChoiceTile(
           title: l10n.diaryToolbarSizeTitle,
-          subtitle: l10n.diaryToolbarSizeSubtitle,
           child: ExpressiveButtonGroup<DiaryToolbarSize>(
             minSegmentWidth: 64,
             segments: <ButtonSegment<DiaryToolbarSize>>[

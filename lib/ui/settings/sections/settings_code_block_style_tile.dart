@@ -17,7 +17,6 @@ class SettingsCodeBlockStyleTile extends StatelessWidget {
     final l10n = context.l10n;
     return ListTile(
       title: Text(l10n.codeBlockStyleTitle),
-      subtitle: Text(l10n.codeBlockStyleSubtitle),
       trailing: const FaIcon(FontAwesomeIcons.angleRight, size: 14),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(

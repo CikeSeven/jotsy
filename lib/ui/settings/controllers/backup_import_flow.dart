@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../core/services/backup_import_models.dart';
@@ -40,6 +42,113 @@ Future<BackupImportMode?> chooseBackupImportMode(
     return null;
   }
   return mode;
+}
+
+/// 经系统文件选择器挑选待导入文件，并在 Android / iOS 把大文件拷入应用缓存期间
+/// 立即挂上忙碌遮罩、锁住页面交互。
+///
+/// 取消或读取失败时自动撤下遮罩并弹出对应提示后返回 null；成功拿到文件路径时
+/// **保留当前忙碌态**，交由调用方无缝衔接预检，避免遮罩先隐后显而闪烁。
+Future<String?> pickBackupImportFile({
+  required BuildContext context,
+  required String dialogTitle,
+  required FileType type,
+  List<String>? allowedExtensions,
+  required void Function(bool busy, {String text, Object? progressKey}) setBusy,
+  required void Function(String message) showSnack,
+}) async {
+  final l10n = context.l10n;
+  var sawFileLoading = false;
+  final FilePickerResult? picked;
+  try {
+    picked = await FilePicker.platform.pickFiles(
+      dialogTitle: dialogTitle,
+      type: type,
+      allowedExtensions: allowedExtensions,
+      // Android 上选完数 GB 大文件返回应用后，file_picker 会先在后台线程把
+      // content:// 流拷进应用缓存目录；期间经 onFileLoading(picking) 立即显示
+      // 忙碌遮罩并锁住返回与点击，直到拿到路径再衔接解压/解析进度。
+      onFileLoading: (FilePickerStatus status) {
+        if (!context.mounted) return;
+        if (status == FilePickerStatus.picking) {
+          sawFileLoading = true;
+          setBusy(
+            true,
+            text: l10n.backupBusyPrepareFile,
+            progressKey: BackupImportStage.preparingFile,
+          );
+        }
+      },
+    );
+  } on PlatformException catch (error) {
+    setBusy(false);
+    if (context.mounted) {
+      showSnack(
+        error.code == 'unknown_path'
+            ? l10n.backupImportFileReadFailed
+            : l10n.dataMgmtImportFailed('${error.message ?? error}'),
+      );
+    }
+    return null;
+  } catch (error) {
+    setBusy(false);
+    if (context.mounted) {
+      showSnack(l10n.dataMgmtImportFailed('$error'));
+    }
+    return null;
+  }
+  if (!context.mounted) {
+    setBusy(false);
+    return null;
+  }
+  final path = picked?.files.firstOrNull?.path;
+  if (path == null) {
+    setBusy(false);
+    showSnack(
+      sawFileLoading
+          ? l10n.backupImportFileReadFailed
+          : l10n.dataMgmtImportCanceled,
+    );
+    return null;
+  }
+  return path;
+}
+
+/// 把核心层上报的导入阶段进度转成遮罩文案、进度条比例与副文案。
+({String label, String? detail, double? progress, Object progressKey})
+describeBackupImportProgress(
+  AppLocalizations l10n,
+  BackupImportProgress progress,
+) {
+  final label = switch (progress.stage) {
+    BackupImportStage.preparingFile => l10n.backupBusyPrepareFile,
+    BackupImportStage.extracting => l10n.backupBusyExtract,
+    BackupImportStage.decrypting => l10n.backupBusyDecrypt,
+    BackupImportStage.parsing => l10n.backupBusyParse,
+    BackupImportStage.probingAudio => l10n.backupBusyProbeAudio,
+    BackupImportStage.buildingPreview => l10n.backupBusyInspect,
+    BackupImportStage.importing => l10n.dataMgmtBusyImport,
+  };
+  final done = progress.done;
+  final total = progress.total;
+  final hasCount = done != null && total != null && total > 0;
+  final String? detail;
+  if (!hasCount) {
+    detail = null;
+  } else if (progress.isByteUnit) {
+    detail = '${l10n.formatByteSize(done)} / ${l10n.formatByteSize(total)}';
+  } else if (progress.stage == BackupImportStage.parsing ||
+      progress.stage == BackupImportStage.importing) {
+    detail = l10n.backupProgressDiaries(done, total);
+  } else {
+    detail = '$done / $total';
+  }
+  return (
+    label: label,
+    detail: detail,
+    progress: progress.fraction,
+    progressKey: progress.stage,
+  );
 }
 
 /// 导入结果提示：合并说明新增/跳过的篇数，文件带纪念日时另起一行写纪念日

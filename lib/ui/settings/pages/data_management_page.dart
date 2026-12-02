@@ -46,6 +46,9 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
   );
   bool _busy = false;
   String _busyText = '';
+  double? _busyProgress;
+  String? _busyDetail;
+  Object? _busyProgressKey;
 
   @override
   void initState() {
@@ -67,10 +70,16 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
   @override
   bool get busy => _busy;
 
-  /// 切换忙碌态。结束时保留上一条步骤文案，让它随遮罩一起淡出，而不是先
-  /// 变空再消失。
+  /// 切换忙碌态。结束时保留上一条步骤文案与进度，让它随遮罩一起淡出，而不是
+  /// 先变空再消失。
   @override
-  void setBusy(bool busy, [String text = '']) {
+  void setBusy(
+    bool busy, {
+    String text = '',
+    double? progress,
+    String? detail,
+    Object? progressKey,
+  }) {
     if (!mounted) {
       return;
     }
@@ -78,6 +87,9 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
       _busy = busy;
       if (busy) {
         _busyText = text;
+        _busyProgress = progress;
+        _busyDetail = detail;
+        _busyProgressKey = progressKey;
       }
     });
   }
@@ -306,6 +318,9 @@ class _DataManagementPageState extends ConsumerState<DataManagementPage>
                   child: ActionLoadingOverlay(
                     visible: _busy,
                     label: _busyText,
+                    detail: _busyDetail,
+                    progress: _busyProgress,
+                    progressKey: _busyProgressKey,
                     semanticLabel: context.l10n.dataMgmtBusyLabel,
                     revealDelay: DelayedLoadingGate.defaultDelay,
                   ),

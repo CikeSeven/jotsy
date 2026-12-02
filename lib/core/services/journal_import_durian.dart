@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../database/divider_embed_codec.dart';
+import 'backup_import_models.dart';
 import 'journal_import_block_writer.dart';
 import 'journal_import_durian_body.dart';
 import 'journal_import_durian_meta.dart';
@@ -38,8 +39,9 @@ import 'journal_import_support.dart';
 /// 探测列再读取，缺的按没有处理。
 JournalImportParseResult parseDurianDiaryExport(
   JournalImportInput input,
-  JournalMediaStager media,
-) {
+  JournalMediaStager media, {
+  BackupImportProgressCallback? onProgress,
+}) {
   final root = input.extractedPath;
   if (root == null) {
     throw const JournalImportFormatException(JournalImportSource.durianDiary);
@@ -82,6 +84,7 @@ JournalImportParseResult parseDurianDiaryExport(
       database,
       DurianDiaryBody(media: media, images: images, attachments: attachments),
       media,
+      onProgress: onProgress,
     );
   } on SqliteException {
     throw const JournalImportFormatException(JournalImportSource.durianDiary);
@@ -95,8 +98,9 @@ const String _databaseName = 'app_database.db';
 JournalImportParseResult _parseDatabase(
   Database database,
   DurianDiaryBody body,
-  JournalMediaStager media,
-) {
+  JournalMediaStager media, {
+  BackupImportProgressCallback? onProgress,
+}) {
   final tables = <String>{
     for (final row in database.select(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
@@ -183,12 +187,20 @@ JournalImportParseResult _parseDatabase(
   final issues = JournalImportIssues();
   final keys = JournalKeyRegistry();
   final parsed = <({JournalImportEntry entry, String? book})>[];
+  final progress = ImportProgressThrottler(
+    stage: BackupImportStage.parsing,
+    total: rows.length,
+    onProgress: onProgress,
+  );
+  var processed = 0;
   for (final row in rows) {
+    processed++;
     final createdAt = durianTime(row['update_time']);
     final id = journalId(row['id']);
     final content = row['content'];
     if (createdAt == null || id == null || content is! String) {
       issues.skip(JournalSkipReason.unreadable);
+      progress.update(processed);
       continue;
     }
     final modified = durianTime(row['create_time']);
@@ -232,7 +244,9 @@ JournalImportParseResult _parseDatabase(
       ),
       book: book == null ? null : books[book],
     ));
+    progress.update(processed);
   }
+  progress.complete();
   // 只有一本时全收在一本里，没有区分意义，不记日记本。
   // 指向已删除日记本的日记不算另一本。
   final keepBooks = parsed.map((item) => item.book).nonNulls.toSet().length > 1;

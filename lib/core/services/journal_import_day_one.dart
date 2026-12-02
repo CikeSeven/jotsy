@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'backup_import_models.dart';
 import 'journal_import_block_writer.dart';
 import 'journal_import_files.dart';
 import 'journal_import_markdown.dart';
@@ -25,8 +26,9 @@ import 'journal_import_support.dart';
 /// location/weather → 位置与天气；isPinned → 置顶。Day One 没有心情。
 JournalImportParseResult parseDayOneExport(
   JournalImportInput input,
-  JournalMediaStager media,
-) {
+  JournalMediaStager media, {
+  BackupImportProgressCallback? onProgress,
+}) {
   final journals = <({String name, String root, List<Object?> entries})>[];
   final candidates = input.extractedPath == null
       ? [File(input.filePath)]
@@ -53,10 +55,22 @@ JournalImportParseResult parseDayOneExport(
   final files = JournalImportFiles(
     input.extractedPath ?? p.dirname(input.filePath),
   );
+  final total = journals.fold<int>(
+    0,
+    (sum, journal) => sum + journal.entries.length,
+  );
+  final progress = ImportProgressThrottler(
+    stage: BackupImportStage.parsing,
+    total: total,
+    onProgress: onProgress,
+  );
+  var processed = 0;
   for (final journal in journals) {
     for (final raw in journal.entries) {
+      processed++;
       if (raw is! Map) {
         issues.skip(JournalSkipReason.unreadable);
+        progress.update(processed);
         continue;
       }
       final entry = _parseEntry(
@@ -72,8 +86,10 @@ JournalImportParseResult parseDayOneExport(
       } else {
         issues.skip(JournalSkipReason.unreadable);
       }
+      progress.update(processed);
     }
   }
+  progress.complete();
   return JournalImportParseResult(
     entries: entries,
     missingMediaCount: media.missingCount,

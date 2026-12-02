@@ -214,3 +214,132 @@ class BackupImportResult {
   bool get touchedAnniversaries =>
       addedAnniversaries + replacedAnniversaries + skippedAnniversaries > 0;
 }
+
+/// 本地备份与第三方日记导入各阶段标识，供界面切换文案与重置进度条起点。
+enum BackupImportStage {
+  /// 系统文件选择器正把所选文件拷入应用缓存（无法得知总大小）。
+  preparingFile,
+
+  /// 正在流式解压 ZIP 归档（[BackupImportProgress.isByteUnit] 为 true）。
+  extracting,
+
+  /// 正在解密来源数据库（如天悦日记的 SQLCipher 密文库）。
+  decrypting,
+
+  /// 正在解析日记正文与暂存媒体。
+  parsing,
+
+  /// 正在探测缺少已知时长的音频附件。
+  probingAudio,
+
+  /// 正在核对重复项并生成导入预检结果。
+  buildingPreview,
+
+  /// 正在搬运媒体并写入本机数据库。
+  importing,
+}
+
+/// 一次导入进度快照；在后台 isolate 与主 isolate 之间按值传递。
+class BackupImportProgress {
+  const BackupImportProgress({
+    required this.stage,
+    this.done,
+    this.total,
+    this.isByteUnit = false,
+  });
+
+  final BackupImportStage stage;
+
+  /// 已完成量（字节数、页数、日记篇数或文件数）；null 表示不确定进度。
+  final int? done;
+
+  /// 总量；null 或 <= 0 表示不确定进度。
+  final int? total;
+
+  /// true 表示 [done] / [total] 为字节数，界面格式化为文件大小（如 `1.2 GB / 4.0 GB`）。
+  final bool isByteUnit;
+
+  /// 0–1 确定进度比例；总量未知时返回 null。
+  double? get fraction {
+    final completed = done;
+    final expected = total;
+    if (completed == null || expected == null || expected <= 0) {
+      return null;
+    }
+    return (completed / expected).clamp(0.0, 1.0);
+  }
+}
+
+typedef BackupImportProgressCallback =
+    void Function(BackupImportProgress progress);
+
+/// 对高频循环（逐页解密、逐篇解析、逐条写库）做步长与时间双阈值节流，避免
+/// 大导入时频繁发消息或重建界面；首尾自动对齐 `0 / total` 与 `total / total`。
+class ImportProgressThrottler {
+  ImportProgressThrottler({
+    required this.stage,
+    required this.total,
+    required this.onProgress,
+    this.countStep = 20,
+    this.intervalMs = 80,
+    this.isByteUnit = false,
+  }) : _watch = onProgress != null && total > 0
+           ? (Stopwatch()..start())
+           : null {
+    if (_watch != null) {
+      onProgress!(
+        BackupImportProgress(
+          stage: stage,
+          done: 0,
+          total: total,
+          isByteUnit: isByteUnit,
+        ),
+      );
+    }
+  }
+
+  final BackupImportStage stage;
+  final int total;
+  final BackupImportProgressCallback? onProgress;
+  final int countStep;
+  final int intervalMs;
+  final bool isByteUnit;
+  final Stopwatch? _watch;
+  int _lastDone = 0;
+  int _lastMs = 0;
+
+  void update(int done) {
+    final watch = _watch;
+    if (watch == null) return;
+    final clamped = done.clamp(0, total);
+    if (clamped <= _lastDone) return;
+    final elapsedMs = watch.elapsedMilliseconds;
+    if (clamped - _lastDone >= countStep ||
+        elapsedMs - _lastMs >= intervalMs ||
+        clamped >= total) {
+      _lastDone = clamped;
+      _lastMs = elapsedMs;
+      onProgress!(
+        BackupImportProgress(
+          stage: stage,
+          done: clamped,
+          total: total,
+          isByteUnit: isByteUnit,
+        ),
+      );
+    }
+  }
+
+  void complete() {
+    if (_watch == null || _lastDone >= total) return;
+    _lastDone = total;
+    onProgress!(
+      BackupImportProgress(
+        stage: stage,
+        done: total,
+        total: total,
+        isByteUnit: isByteUnit,
+      ),
+    );
+  }
+}

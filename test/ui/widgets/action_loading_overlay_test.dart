@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/widgets/action_loading_overlay.dart';
+import 'package:node_diary/ui/widgets/expressive_progress_bar.dart';
+
+import '../../support/expressive_test_theme.dart';
 
 void main() {
   Widget buildOverlay({required bool visible}) {
@@ -117,5 +120,109 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(overlayOpacity(tester), 1);
     });
+  });
+
+  group('progress card visualization', () {
+    Widget buildProgressOverlay({
+      required ThemeData theme,
+      required bool visible,
+      required String label,
+      double? progress,
+      String? detail,
+      Object? progressKey,
+    }) {
+      return MaterialApp(
+        theme: theme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ActionLoadingOverlay(
+            visible: visible,
+            label: label,
+            progress: progress,
+            detail: detail,
+            progressKey: progressKey,
+          ),
+        ),
+      );
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'renders progress bar, detail and percentage in ${brightness.name} theme and stops frames after fade-out',
+        (tester) async {
+          final theme = expressiveTestTheme(brightness);
+          await tester.pumpWidget(
+            buildProgressOverlay(
+              theme: theme,
+              visible: true,
+              label: 'Extracting archive...',
+              progress: 0.42,
+              detail: '1.7 GB / 4.0 GB',
+              progressKey: 'extracting',
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 500));
+
+          expect(find.text('Extracting archive...'), findsOneWidget);
+          expect(find.text('1.7 GB / 4.0 GB'), findsOneWidget);
+          expect(find.text('42%'), findsOneWidget);
+          expect(find.byType(ExpressiveProgressBar), findsOneWidget);
+
+          await tester.pumpWidget(
+            buildProgressOverlay(
+              theme: theme,
+              visible: false,
+              label: 'Extracting archive...',
+              progress: 0.42,
+              detail: '1.7 GB / 4.0 GB',
+              progressKey: 'extracting',
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byType(LoadingIndicatorM3E), findsNothing);
+          await tester.pump();
+          expect(tester.binding.hasScheduledFrame, isFalse);
+        },
+      );
+    }
+
+    testWidgets(
+      'keeps card chrome during indeterminate stage and resets bar key across stages',
+      (tester) async {
+        final theme = expressiveTestTheme(Brightness.light);
+        await tester.pumpWidget(
+          buildProgressOverlay(
+            theme: theme,
+            visible: true,
+            label: 'Reading selected file...',
+            progressKey: 'preparingFile',
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Reading selected file...'), findsOneWidget);
+        expect(find.byType(ExpressiveProgressBar), findsNothing);
+
+        await tester.pumpWidget(
+          buildProgressOverlay(
+            theme: theme,
+            visible: true,
+            label: 'Extracting archive...',
+            progress: 0.25,
+            detail: '1.0 GB / 4.0 GB',
+            progressKey: 'extracting',
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(ExpressiveProgressBar), findsOneWidget);
+        expect(find.text('25%'), findsOneWidget);
+        expect(
+          tester
+              .widget<ExpressiveProgressBar>(find.byType(ExpressiveProgressBar))
+              .key,
+          const ValueKey<Object?>('extracting'),
+        );
+      },
+    );
   });
 }

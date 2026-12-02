@@ -2000,6 +2000,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupBusyInspect => 'Reading file...';
 
   @override
+  String get backupBusyPrepareFile => 'Reading selected file...';
+
+  @override
+  String get backupBusyExtract => 'Extracting archive...';
+
+  @override
+  String get backupBusyDecrypt => 'Decrypting database...';
+
+  @override
+  String get backupBusyParse => 'Parsing diaries...';
+
+  @override
+  String get backupBusyProbeAudio => 'Checking audio files...';
+
+  @override
+  String backupProgressDiaries(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done / $total diaries',
+      one: '$done / 1 diary',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupImportFileReadFailed =>
+      'Could not read the selected file. Check available storage space and try again.';
+
+  @override
   String get backupImportOptionsTitle => 'How to import';
 
   @override

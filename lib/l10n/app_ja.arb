@@ -2685,6 +2685,42 @@
   "@backupBusyInspect": {
     "description": "Busy label while the selected backup or diary file is read and checked before choosing how to import it."
   },
+  "backupBusyPrepareFile": "選択したファイルを読み込み中...",
+  "@backupBusyPrepareFile": {
+    "description": "Busy label while the system file picker copies the selected file into app cache before inspection."
+  },
+  "backupBusyExtract": "アーカイブを展開中...",
+  "@backupBusyExtract": {
+    "description": "Busy label while an import ZIP archive is being extracted."
+  },
+  "backupBusyDecrypt": "データベースを復号中...",
+  "@backupBusyDecrypt": {
+    "description": "Busy label while an encrypted third-party journal database is being decrypted."
+  },
+  "backupBusyParse": "日記を解析中...",
+  "@backupBusyParse": {
+    "description": "Busy label while third-party journal entries and media are being parsed."
+  },
+  "backupBusyProbeAudio": "音声ファイルを確認中...",
+  "@backupBusyProbeAudio": {
+    "description": "Busy label while durations of imported audio attachments are probed."
+  },
+  "backupProgressDiaries": "{done} / {total}件",
+  "@backupProgressDiaries": {
+    "description": "Progress detail showing completed and total diary count during parsing or importing.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportFileReadFailed": "選択したファイルを読み込めませんでした。空き容量を確認してもう一度お試しください",
+  "@backupImportFileReadFailed": {
+    "description": "Shown when the file picker fails to load or copy the selected import file."
+  },
   "backupImportOptionsTitle": "インポート方法",
   "@backupImportOptionsTitle": {
     "description": "Title of the sheet that summarizes an import file and lets the user choose merge or overwrite."

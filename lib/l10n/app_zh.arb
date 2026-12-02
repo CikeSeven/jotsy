@@ -2646,6 +2646,42 @@
   "@backupBusyInspect": {
     "description": "导入前读取并检查所选备份或日记文件时的等待文案。"
   },
+  "backupBusyPrepareFile": "正在读取所选文件...",
+  "@backupBusyPrepareFile": {
+    "description": "系统文件选择器正在把所选文件拷入缓存时的等待文案。"
+  },
+  "backupBusyExtract": "正在解压文件...",
+  "@backupBusyExtract": {
+    "description": "正在解压导入压缩包时的等待文案。"
+  },
+  "backupBusyDecrypt": "正在解密数据库...",
+  "@backupBusyDecrypt": {
+    "description": "正在解密加密的第三方日记数据库时的等待文案。"
+  },
+  "backupBusyParse": "正在解析日记...",
+  "@backupBusyParse": {
+    "description": "正在解析第三方日记条目与媒体时的等待文案。"
+  },
+  "backupBusyProbeAudio": "正在检查音频...",
+  "@backupBusyProbeAudio": {
+    "description": "正在探测导入音频附件时长时的等待文案。"
+  },
+  "backupProgressDiaries": "{done} / {total} 篇",
+  "@backupProgressDiaries": {
+    "description": "解析或写入日记时的篇数进度详情。",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "backupImportFileReadFailed": "无法读取所选文件，请检查剩余存储空间后重试",
+  "@backupImportFileReadFailed": {
+    "description": "系统文件选择器未能读取或复制所选导入文件时的错误提示。"
+  },
   "backupImportOptionsTitle": "选择导入方式",
   "@backupImportOptionsTitle": {
     "description": "导入方式面板标题：概述导入文件并选择合并或覆盖。"

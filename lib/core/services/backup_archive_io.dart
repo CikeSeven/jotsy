@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'backup_zip_reader.dart';
 import 'backup_zip_writer.dart';
 import 'diary_media_storage_service.dart';
+import 'isolate_progress_runner.dart';
 
 /// 文件归档 IO：后台编码/流式解压，及导出时复制托管目录。
 /// 不修改当前数据库或设置，不把整个 ZIP 的字节跨 isolate 传递。
@@ -128,15 +129,38 @@ class BackupArchiveIO {
     String? password,
     Set<String>? only,
     bool keepModifiedTimes = false,
-  }) => Isolate.run<void>(
-    () => BackupZipReader.extract(
-      zipPath,
-      directory.path,
+    void Function(int doneBytes, int totalBytes)? onProgress,
+  }) => runIsolateWithProgress<_ExtractArgs, (int, int), void>(
+    args: (
+      zipPath: zipPath,
+      directoryPath: directory.path,
       password: password,
       only: only,
       keepModifiedTimes: keepModifiedTimes,
+      trackProgress: onProgress != null,
     ),
+    compute: _extractInIsolate,
+    onProgress: onProgress == null
+        ? null
+        : (progress) => onProgress(progress.$1, progress.$2),
+    debugName: 'backup.extract',
   );
+
+  static void _extractInIsolate(
+    _ExtractArgs args,
+    void Function((int, int) progress) report,
+  ) {
+    BackupZipReader.extract(
+      args.zipPath,
+      args.directoryPath,
+      password: args.password,
+      only: args.only,
+      keepModifiedTimes: args.keepModifiedTimes,
+      onProgress: args.trackProgress
+          ? (done, total) => report((done, total))
+          : null,
+    );
+  }
 
   static Future<bool> isPasswordProtected(String zipPath) =>
       Isolate.run<bool>(() => BackupZipReader.isPasswordProtected(zipPath));
@@ -279,3 +303,12 @@ class _JsonHashingSink implements Sink<List<int>> {
     hash.close();
   }
 }
+
+typedef _ExtractArgs = ({
+  String zipPath,
+  String directoryPath,
+  String? password,
+  Set<String>? only,
+  bool keepModifiedTimes,
+  bool trackProgress,
+});

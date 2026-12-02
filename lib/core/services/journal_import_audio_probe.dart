@@ -20,21 +20,35 @@ Future<List<JournalImportEntry>> resolvePendingJournalAudioEmbeds(
   required Set<String> pendingPaths,
   required String stagingPath,
   AudioDurationProbe probe = probeAudioDuration,
+  void Function(int done, int total)? onProgress,
 }) async {
   if (pendingPaths.isEmpty || entries.isEmpty) return entries;
 
+  final total = pendingPaths.length;
+  onProgress?.call(0, total);
   final promoted = <String, ({String path, Duration duration})>{};
   var seq = 0;
+  var completed = 0;
   for (final rawPath in pendingPaths) {
     final source = File(rawPath);
-    if (!source.existsSync()) continue;
+    if (!source.existsSync()) {
+      completed++;
+      onProgress?.call(completed, total);
+      continue;
+    }
     final Duration? duration;
     try {
       duration = await probe(source.path);
     } catch (_) {
+      completed++;
+      onProgress?.call(completed, total);
       continue;
     }
-    if (duration == null || duration <= Duration.zero) continue;
+    if (duration == null || duration <= Duration.zero) {
+      completed++;
+      onProgress?.call(completed, total);
+      continue;
+    }
 
     final target = _nextRecordingTarget(
       stagingPath,
@@ -44,6 +58,8 @@ Future<List<JournalImportEntry>> resolvePendingJournalAudioEmbeds(
     target.parent.createSync(recursive: true);
     source.renameSync(target.path);
     promoted[p.normalize(rawPath)] = (path: target.path, duration: duration);
+    completed++;
+    onProgress?.call(completed, total);
   }
   if (promoted.isEmpty) return entries;
 

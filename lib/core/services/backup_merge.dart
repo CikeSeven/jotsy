@@ -70,6 +70,7 @@ class BackupMerge {
     required BackupImportMode mode,
     Future<BackupPayload> Function(AppDatabase db)? resolvePayloadInTransaction,
     Set<String> stripNonLockedMembershipsForDiaryIds = const <String>{},
+    BackupImportProgressCallback? onProgress,
   }) async {
     assert(mode != BackupImportMode.replaceAll);
     final batch = await _newBatchName();
@@ -85,6 +86,7 @@ class BackupMerge {
           batch,
           stripNonLockedMembershipsForDiaryIds:
               stripNonLockedMembershipsForDiaryIds,
+          onProgress: onProgress,
         );
       });
     } catch (error, stack) {
@@ -99,7 +101,11 @@ class BackupMerge {
     BackupImportMode mode,
     String batch, {
     Set<String> stripNonLockedMembershipsForDiaryIds = const <String>{},
+    BackupImportProgressCallback? onProgress,
   }) async {
+    onProgress?.call(
+      const BackupImportProgress(stage: BackupImportStage.importing),
+    );
     // 只取两列建立 diaryId → 本地 id 的映射，避免把全部正文读进内存；也不用
     // IN 查询，全量备份上千篇日记时不会碰到 SQLite 的变量个数上限。
     final localIds = <String, int>{
@@ -158,11 +164,20 @@ class BackupMerge {
     }
 
     // 文件里的本地 id → 本机 id；关联表按它改写两端。
+    final writeProgress = ImportProgressThrottler(
+      stage: BackupImportStage.importing,
+      total: inserts.length + replacements.length,
+      onProgress: onProgress,
+      countStep: 10,
+    );
+    var writtenCount = 0;
     final diaryIds = <int, int>{};
     for (final diary in inserts) {
       diaryIds[diary.id] = await db
           .into(db.diaries)
           .insert(_withoutLocalId(diary));
+      writtenCount++;
+      writeProgress.update(writtenCount);
     }
     for (final diary in replacements) {
       final localId = localIds[diary.diaryId]!;
@@ -174,7 +189,10 @@ class BackupMerge {
         db.diaryTags,
       )..where((row) => row.diaryId.equals(localId))).go();
       diaryIds[diary.id] = localId;
+      writtenCount++;
+      writeProgress.update(writtenCount);
     }
+    writeProgress.complete();
 
     final relations = payload.diaryTags
         .where((row) => diaryIds.containsKey(row.diaryId))

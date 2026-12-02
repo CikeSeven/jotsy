@@ -6,6 +6,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:path/path.dart' as p;
 
+import 'backup_import_models.dart';
 import 'journal_import_block_writer.dart';
 import 'journal_import_html.dart';
 import 'journal_import_markdown.dart';
@@ -34,6 +35,7 @@ JournalImportParseResult parseTianyueFileExport(
   JournalImportInput input,
   JournalMediaStager media, {
   List<File>? prelistedFiles,
+  BackupImportProgressCallback? onProgress,
 }) {
   final root = input.extractedPath;
   if (root == null) {
@@ -71,7 +73,39 @@ JournalImportParseResult parseTianyueFileExport(
   }
   final assetIndex = _indexExportAssets(layout.root, files, bundleMembers);
   final sortedBundles = bundleMembers.keys.toList()..sort();
+  final bundleConsumed = <String>{
+    for (final members in bundleMembers.values) ...members,
+  };
+  final candidateFiles =
+      <({File file, List<String> segments, String ext, DateTime createdAt})>[];
+  for (final file in files) {
+    if (bundleConsumed.contains(file.path)) continue;
+    final segments = _relativeSegments(file.path, layout.root);
+    if (segments.isEmpty ||
+        assetIndex.assetPaths.contains(p.normalize(file.path))) {
+      continue;
+    }
+    final ext = p.extension(segments.last).toLowerCase();
+    if (!_supportedExtensions.contains(ext)) continue;
+    final createdAt = parseTianyueFileNameDate(
+      p.basenameWithoutExtension(segments.last),
+    );
+    if (createdAt == null) continue;
+    candidateFiles.add((
+      file: file,
+      segments: segments,
+      ext: ext,
+      createdAt: createdAt,
+    ));
+  }
+  final progress = ImportProgressThrottler(
+    stage: BackupImportStage.parsing,
+    total: sortedBundles.length + candidateFiles.length,
+    onProgress: onProgress,
+  );
+  var processed = 0;
   for (final bundleDir in sortedBundles) {
+    processed++;
     final parsed = _parseTextBundle(
       bundleDir,
       layout.root,
@@ -81,26 +115,27 @@ JournalImportParseResult parseTianyueFileExport(
       issues,
       pendingAudioPaths,
     );
-    if (parsed == null) continue;
+    if (parsed == null) {
+      progress.update(processed);
+      continue;
+    }
     recognizedAny = true;
     consumedPaths.addAll(bundleMembers[bundleDir]!);
     if (parsed.entry != null) entries.add(parsed.entry!);
+    progress.update(processed);
   }
 
   // 2. 扫描其余 `.json` / `.md` / `.html` / `.htm` / `.txt` 日记文件。
-  for (final file in files) {
-    if (consumedPaths.contains(file.path)) continue;
-    final segments = _relativeSegments(file.path, layout.root);
-    if (segments.isEmpty ||
-        assetIndex.assetPaths.contains(p.normalize(file.path))) {
+  for (final candidate in candidateFiles) {
+    processed++;
+    final file = candidate.file;
+    if (consumedPaths.contains(file.path)) {
+      progress.update(processed);
       continue;
     }
-    final ext = p.extension(segments.last).toLowerCase();
-    if (!_supportedExtensions.contains(ext)) continue;
-
-    final stem = p.basenameWithoutExtension(segments.last);
-    final createdAt = parseTianyueFileNameDate(stem);
-    if (createdAt == null) continue;
+    final segments = candidate.segments;
+    final ext = candidate.ext;
+    final createdAt = candidate.createdAt;
 
     final dirPath = p.dirname(file.path);
     final categorySegments = segments.sublist(0, segments.length - 1);
@@ -115,6 +150,7 @@ JournalImportParseResult parseTianyueFileExport(
       // 先累计候选日记失败数：若整包最终未识别为天悦导出会直接报错拒绝；
       // 一旦后续文件确认了来源，先前排在前面的损坏日记也会如实进入预检统计。
       issues.skip(JournalSkipReason.unreadable);
+      progress.update(processed);
       continue;
     }
     final sourceKey = keys.unique(
@@ -126,6 +162,7 @@ JournalImportParseResult parseTianyueFileExport(
         final ops = decodeTianyueQuillOps(text);
         if (ops == null) {
           issues.skip(JournalSkipReason.unreadable);
+          progress.update(processed);
           continue;
         }
         recognizedAny = true;
@@ -219,7 +256,9 @@ JournalImportParseResult parseTianyueFileExport(
           ),
         );
     }
+    progress.update(processed);
   }
+  progress.complete();
 
   if (!recognizedAny) {
     throw const JournalImportFormatException(JournalImportSource.tianyueDiary);

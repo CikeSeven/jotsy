@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
+import 'backup_import_models.dart';
 import 'journal_import_block_writer.dart';
 import 'journal_import_media.dart';
 import 'journal_import_models.dart';
@@ -49,13 +50,14 @@ import 'journal_import_tianyue_wal.dart';
 ///   提示后导入，绝不在未告知的情况下暴露到首页或全局搜索。
 JournalImportParseResult parseTianyueDiaryExport(
   JournalImportInput input,
-  JournalMediaStager media,
-) {
+  JournalMediaStager media, {
+  BackupImportProgressCallback? onProgress,
+}) {
   final root = input.extractedPath;
   if (root == null) {
     final file = File(input.filePath);
     if (isPlainSqliteFile(file)) {
-      return _parseStandaloneDatabase(file, media);
+      return _parseStandaloneDatabase(file, media, onProgress: onProgress);
     }
     if (_looksLikeSqliteExtension(input.filePath) &&
         looksLikeSqlCipherFile(file)) {
@@ -64,13 +66,18 @@ JournalImportParseResult parseTianyueDiaryExport(
         encrypted: true,
       );
     }
-    return parseTianyueFileExport(input, media);
+    return parseTianyueFileExport(input, media, onProgress: onProgress);
   }
 
   final files = listJournalExportFiles(root);
   final dbFile = _findDatabaseFile(root, files);
   if (dbFile == null) {
-    return parseTianyueFileExport(input, media, prelistedFiles: files);
+    return parseTianyueFileExport(
+      input,
+      media,
+      prelistedFiles: files,
+      onProgress: onProgress,
+    );
   }
 
   final prepared = _prepareReadableDatabase(
@@ -78,6 +85,7 @@ JournalImportParseResult parseTianyueDiaryExport(
     walFile: _findWalFile(dbFile, files),
     keystoreFile: _findKeystoreFile(dbFile, root, files),
     stagingPath: media.stagingPath,
+    onProgress: onProgress,
   );
   final database = _openSqlite(prepared.path);
   try {
@@ -87,6 +95,7 @@ JournalImportParseResult parseTianyueDiaryExport(
       assetFiles: files,
       extractRoot: root,
       databaseIdentity: prepared.databaseIdentity,
+      onProgress: onProgress,
     );
   } on SqliteException {
     throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
@@ -97,8 +106,9 @@ JournalImportParseResult parseTianyueDiaryExport(
 
 JournalImportParseResult _parseStandaloneDatabase(
   File source,
-  JournalMediaStager media,
-) {
+  JournalMediaStager media, {
+  BackupImportProgressCallback? onProgress,
+}) {
   // 拷贝到暂存区再打开，避免只读失败或意外修改用户原文件；若同目录带有
   // -wal / -shm，一并带入暂存区以免漏掉未 checkpoint 的已提交写入。
   final copy = File(p.join(media.stagingPath, 'tianyue_plain.sqlite'));
@@ -117,6 +127,7 @@ JournalImportParseResult _parseStandaloneDatabase(
       media: media,
       assetFiles: const <File>[],
       extractRoot: media.stagingPath,
+      onProgress: onProgress,
     );
   } on SqliteException {
     throw const JournalImportFormatException(JournalImportSource.tianyueDiary);
@@ -144,6 +155,7 @@ Database _openSqlite(String path) {
   required File? walFile,
   required File? keystoreFile,
   required String stagingPath,
+  BackupImportProgressCallback? onProgress,
 }) {
   if (isPlainSqliteFile(dbFile)) {
     return (path: dbFile.path, databaseIdentity: null);
@@ -178,6 +190,15 @@ Database _openSqlite(String path) {
       decrypted,
       passphrase: key,
       walSource: walFile,
+      onProgress: onProgress == null
+          ? null
+          : (donePages, totalPages) => onProgress(
+              BackupImportProgress(
+                stage: BackupImportStage.decrypting,
+                done: totalPages > 0 ? donePages : null,
+                total: totalPages > 0 ? totalPages : null,
+              ),
+            ),
     );
   } on TianyueSqlCipherException catch (error) {
     // 只有明确密钥失败才报 encrypted（引导补齐 keystore）；WAL 损坏或格式
@@ -278,6 +299,7 @@ JournalImportParseResult _parseDatabase(
   required List<File> assetFiles,
   required String extractRoot,
   String? databaseIdentity,
+  BackupImportProgressCallback? onProgress,
 }) {
   final schema = TianyueDatabaseSchema(database);
   final diaryColumns = schema.columnsOf('diaries');
@@ -326,13 +348,24 @@ JournalImportParseResult _parseDatabase(
   final entries = <JournalImportEntry>[];
   final issues = JournalImportIssues();
   final keys = JournalKeyRegistry();
+  final progress = ImportProgressThrottler(
+    stage: BackupImportStage.parsing,
+    total: rows.length,
+    onProgress: onProgress,
+  );
+  var processedRows = 0;
   for (final row in rows) {
+    processedRows++;
     final id = journalId(row['id']);
-    if (id != null && templateDiaryIds.contains(id)) continue;
+    if (id != null && templateDiaryIds.contains(id)) {
+      progress.update(processedRows);
+      continue;
+    }
     final createdAt =
         tianyueTime(row['diary_at']) ?? tianyueTime(row['create_at']);
     if (id == null || createdAt == null) {
       issues.skip(JournalSkipReason.unreadable);
+      progress.update(processedRows);
       continue;
     }
     final modified = tianyueTime(row['update_at']);
@@ -386,7 +419,9 @@ JournalImportParseResult _parseDatabase(
         sourceMetadata: tianyueDetails(row, feel: feel, weather: weather),
       ),
     );
+    progress.update(processedRows);
   }
+  progress.complete();
   return JournalImportParseResult(
     entries: entries,
     missingMediaCount: media.missingCount,

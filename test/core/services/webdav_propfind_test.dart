@@ -242,6 +242,162 @@ void main() {
         );
       },
     );
+
+    test(
+      'propagates 403 and 404 on directory self response inside HTTP 207',
+      () {
+        for (final (statusLine, expectedCode) in const [
+          ('HTTP/1.1 404 Not Found', 404),
+          ('HTTP/1.1 403 Forbidden', 403),
+        ]) {
+          final xml =
+              '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/dav/jotsy/</D:href>
+    <D:status>$statusLine</D:status>
+  </D:response>
+</D:multistatus>''';
+          final uri = Uri.parse('https://dav.example.com/dav/jotsy/');
+
+          expect(
+            () => parseWebDavPropfindList(
+              rawXml: xml,
+              requestUri: uri,
+              remoteDirectory: '/jotsy/',
+              statusCode: 207,
+            ),
+            throwsA(
+              isA<WebDavException>().having(
+                (error) => error.statusCode,
+                'statusCode',
+                expectedCode,
+              ),
+            ),
+          );
+
+          if (expectedCode == 404) {
+            expect(
+              parseWebDavDirectoryProbe(
+                rawXml: xml,
+                requestUri: uri,
+                statusCode: 207,
+              ),
+              WebDavDirectoryProbe.notFound,
+            );
+          } else {
+            expect(
+              () => parseWebDavDirectoryProbe(
+                rawXml: xml,
+                requestUri: uri,
+                statusCode: 207,
+              ),
+              throwsA(
+                isA<WebDavException>().having(
+                  (error) => error.statusCode,
+                  'statusCode',
+                  403,
+                ),
+              ),
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'prefers matched request directory over subdirectory when self is omitted',
+      () {
+        const xml = '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/dav/jotsy/direct_backup.zip</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype/><D:getcontentlength>10</D:getcontentlength></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/jotsy/sub/</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/jotsy/sub/grandchild.zip</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype/><D:getcontentlength>20</D:getcontentlength></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+</D:multistatus>''';
+
+        final files = parseWebDavPropfindList(
+          rawXml: xml,
+          requestUri: Uri.parse('https://dav.example.com/dav/jotsy/'),
+          remoteDirectory: '/jotsy/',
+          statusCode: 207,
+        ).where((file) => !file.isDirectory).toList();
+
+        expect(files.map((file) => file.path), ['/jotsy/direct_backup.zip']);
+      },
+    );
+
+    test(
+      'strips URI query parameters from href without breaking backup file names',
+      () {
+        const xml = '''<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>/dav/jotsy/?depth=1</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/jotsy/jotsy_backup_20260615_100000.zip?version=1</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype/><D:getcontentlength>50</D:getcontentlength></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>https://dav.example.com/dav/jotsy/snap.idx?sig=xyz</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype/><D:getcontentlength>12</D:getcontentlength></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>rel.pack?token=abc</D:href>
+    <D:propstat>
+      <D:prop><D:resourcetype/><D:getcontentlength>8</D:getcontentlength></D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+</D:multistatus>''';
+
+        final files = parseWebDavPropfindList(
+          rawXml: xml,
+          requestUri: Uri.parse('https://dav.example.com/dav/jotsy/'),
+          remoteDirectory: '/jotsy/',
+          statusCode: 207,
+        );
+
+        expect(files.map((file) => file.fileName), [
+          'jotsy_backup_20260615_100000.zip',
+          'rel.pack',
+          'snap.idx',
+        ]);
+        expect(files.map((file) => file.path), [
+          '/jotsy/jotsy_backup_20260615_100000.zip',
+          '/jotsy/rel.pack',
+          '/jotsy/snap.idx',
+        ]);
+      },
+    );
   });
 
   group('parseWebDavHttpDate', () {

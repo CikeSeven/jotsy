@@ -124,6 +124,40 @@ void main() {
       expect(header, contains('response="$expected"'));
       expect(header, isNot(contains('qop=')));
       expect(header, isNot(contains('nc=')));
+      expect(header, isNot(contains('cnonce=')));
+    });
+
+    test('includes cnonce for MD5-sess and SHA-256-sess without qop', () {
+      for (final (algo, hash) in <(String, String Function(String))>[
+        ('MD5-sess', (s) => md5.convert(utf8.encode(s)).toString()),
+        ('SHA-256-sess', (s) => sha256.convert(utf8.encode(s)).toString()),
+      ]) {
+        final auth = WebDavAuthenticator(
+          username: 'alice',
+          password: 'secret',
+          random: _FixedRandom(),
+        );
+        expect(
+          auth.acceptChallenge([
+            'Digest realm="DAV", nonce="sess1", algorithm=$algo',
+          ], alreadyTriedDigest: false),
+          isTrue,
+        );
+
+        final header = auth.authorizationFor(
+          method: 'PROPFIND',
+          uri: Uri.parse('https://dav.example.com/dav/jotsy/'),
+        );
+        const cnonce = 'abababababababab';
+        final ha1 = hash('${hash('alice:DAV:secret')}:sess1:$cnonce');
+        final ha2 = hash('PROPFIND:/dav/jotsy/');
+        final expected = hash('$ha1:sess1:$ha2');
+
+        expect(header, contains('cnonce="$cnonce"'), reason: algo);
+        expect(header, contains('response="$expected"'), reason: algo);
+        expect(header, isNot(contains('qop=')), reason: algo);
+        expect(header, isNot(contains('nc=')), reason: algo);
+      }
     });
 
     test('retries Digest only when stale=true after already trying Digest', () {

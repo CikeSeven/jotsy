@@ -201,7 +201,7 @@ class WebDavClient {
               response.headers[HttpHeaders.wwwAuthenticateHeader],
               alreadyTriedDigest: _auth.usesDigest,
             )) {
-          await response.drain<void>();
+          await response.drain<void>().timeout(_timeout);
           retriedDigest = true;
           continue;
         }
@@ -213,7 +213,7 @@ class WebDavClient {
           redirects: redirects,
         );
         if (redirect != null) {
-          await response.drain<void>();
+          await response.drain<void>().timeout(_timeout);
           sendAuth = sendAuth && _shouldPreserveAuth(currentUri, redirect);
           currentUri = redirect;
           redirects++;
@@ -226,7 +226,7 @@ class WebDavClient {
           HttpStatus.created,
           HttpStatus.noContent,
         });
-        await response.drain<void>();
+        await response.drain<void>().timeout(_timeout);
         return;
       } on WebDavException {
         rethrow;
@@ -370,9 +370,14 @@ class WebDavClient {
         expectedStatuses: const <int>{207, HttpStatus.ok},
       );
     } on WebDavException catch (error) {
-      if (!error.isNotFound ||
-          _preferSlashlessDirectory ||
-          !_canTrySlashless(remoteDirectory)) {
+      final retrySlashless =
+          !_preferSlashlessDirectory &&
+          _canTrySlashless(remoteDirectory) &&
+          (error.isNotFound ||
+              error.statusCode == HttpStatus.badRequest ||
+              error.statusCode == HttpStatus.methodNotAllowed ||
+              error.statusCode == HttpStatus.conflict);
+      if (!retrySlashless) {
         rethrow;
       }
       final fallbackUri = _directoryUri(remoteDirectory, trailingSlash: false);
@@ -538,7 +543,7 @@ class WebDavClient {
       executed.effectiveUri,
       expectedStatuses,
     );
-    await executed.response.drain<void>();
+    await _drainResponse(executed.response, executed.effectiveUri);
   }
 
   Future<_WebDavExecuted> _execute({
@@ -584,7 +589,7 @@ class WebDavClient {
               response.headers[HttpHeaders.wwwAuthenticateHeader],
               alreadyTriedDigest: _auth.usesDigest,
             )) {
-          await response.drain<void>();
+          await response.drain<void>().timeout(_timeout);
           retriedDigest = true;
           continue;
         }
@@ -596,7 +601,7 @@ class WebDavClient {
           redirects: redirects,
         );
         if (redirect != null) {
-          await response.drain<void>();
+          await response.drain<void>().timeout(_timeout);
           sendAuth = sendAuth && _shouldPreserveAuth(currentUri, redirect);
           currentUri = redirect;
           redirects++;
@@ -615,18 +620,32 @@ class WebDavClient {
 
   Future<String> _readTextBody(HttpClientResponse response, Uri uri) async {
     final bytes = <int>[];
-    await for (final chunk in response.timeout(_timeout)) {
-      bytes.addAll(chunk);
-      if (bytes.length > _maxControlBodyBytes) {
-        throw WebDavException(
-          'WebDAV 控制响应体过大',
-          statusCode: response.statusCode,
-          uri: uri,
-          isProtocolError: true,
-        );
+    try {
+      await for (final chunk in response.timeout(_timeout)) {
+        bytes.addAll(chunk);
+        if (bytes.length > _maxControlBodyBytes) {
+          throw WebDavException(
+            'WebDAV 控制响应体过大',
+            statusCode: response.statusCode,
+            uri: uri,
+            isProtocolError: true,
+          );
+        }
       }
+    } on WebDavException {
+      rethrow;
+    } catch (error) {
+      throw WebDavException('WebDAV 读取响应失败: $error', uri: uri);
     }
     return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  Future<void> _drainResponse(HttpClientResponse response, Uri uri) async {
+    try {
+      await response.drain<void>().timeout(_timeout);
+    } catch (error) {
+      throw WebDavException('WebDAV 读取响应失败: $error', uri: uri);
+    }
   }
 
   Future<void> _ensureStatus(
@@ -637,7 +656,7 @@ class WebDavClient {
     if (expectedStatuses.contains(response.statusCode)) {
       return;
     }
-    await response.drain<void>();
+    await response.drain<void>().timeout(_timeout).catchError((Object _) {});
     throw WebDavException(
       _messageForStatus(response.statusCode),
       statusCode: response.statusCode,
@@ -688,11 +707,18 @@ class WebDavClient {
     if (location == null || location.isEmpty) return null;
     final target = currentUri.resolve(location);
     if (target.scheme != 'http' && target.scheme != 'https') return null;
+
+    final trusted = _isTrustedRedirectTarget(currentUri, target);
+    // 跨源、跨未知端口或 HTTPS→HTTP 降级只允许只读下载（如 123云盘 / Alist 302 /
+    // pCloud / Yandex / Mail.ru 跳转签名 CDN）；写请求与目录操作禁止向不受信任
+    // 目标重发备份内容或凭据。
+    if (!_isReadOnlyMethod(method) && !trusted) {
+      return null;
+    }
+
     if ((code == HttpStatus.movedPermanently ||
             code == HttpStatus.permanentRedirect) &&
-        currentUri.scheme == 'http' &&
-        target.scheme == 'https' &&
-        currentUri.host.toLowerCase() == target.host.toLowerCase() &&
+        _isTrustedHttpsUpgrade(currentUri, target) &&
         currentUri.path == target.path) {
       _httpsUpgradedOrigin = (
         host: target.host,
@@ -712,18 +738,40 @@ class WebDavClient {
     return uri.replace(scheme: 'https', port: upgraded.port ?? 443);
   }
 
-  /// 仅在同主机且未从 HTTPS 降级到 HTTP 时保留认证头：
-  /// 123云盘 / Alist 302 模式 / pCloud / Yandex / Mail.ru 下载会跳转到第三方 CDN，
-  /// 携带 Basic 头既会泄露凭据，也会被 OSS/S3 CDN 以 400/403 拒绝。
-  static bool _shouldPreserveAuth(Uri from, Uri to) {
-    if (from.host.toLowerCase() != to.host.toLowerCase()) {
-      return false;
-    }
-    if (from.scheme == 'https' && to.scheme == 'http') {
-      return false;
-    }
-    return true;
+  static bool _isReadOnlyMethod(String method) =>
+      method == 'GET' || method == 'HEAD';
+
+  static int _effectivePort(Uri uri) =>
+      uri.hasPort ? uri.port : (uri.scheme.toLowerCase() == 'https' ? 443 : 80);
+
+  static bool _isSameOrigin(Uri from, Uri to) {
+    return from.scheme.toLowerCase() == to.scheme.toLowerCase() &&
+        from.host.toLowerCase() == to.host.toLowerCase() &&
+        _effectivePort(from) == _effectivePort(to);
   }
+
+  /// 受限的同主机 HTTP→HTTPS 升级例外：标准 80→443，以及群晖 DSM WebDAV
+  /// 固定的 5005→5006。其他同主机跨端口跳转一律视为不同源，防止凭据跨服务泄露。
+  static bool _isTrustedHttpsUpgrade(Uri from, Uri to) {
+    if (from.scheme.toLowerCase() != 'http' ||
+        to.scheme.toLowerCase() != 'https' ||
+        from.host.toLowerCase() != to.host.toLowerCase()) {
+      return false;
+    }
+    final fromPort = _effectivePort(from);
+    final toPort = _effectivePort(to);
+    return (fromPort == 80 && toPort == 443) ||
+        (fromPort == 5005 && toPort == 5006);
+  }
+
+  static bool _isTrustedRedirectTarget(Uri from, Uri to) =>
+      _isSameOrigin(from, to) || _isTrustedHttpsUpgrade(from, to);
+
+  /// 仅在同源（协议、主机、有效端口一致）或受限 HTTP→HTTPS 升级时保留认证头：
+  /// 123云盘 / Alist 302 模式 / pCloud / Yandex / Mail.ru 跨主机或同主机跨端口
+  /// 跳转一律剥离 Authorization，既防凭据泄露，也避免 OSS/S3 CDN 以 400/403 拒绝。
+  static bool _shouldPreserveAuth(Uri from, Uri to) =>
+      _isTrustedRedirectTarget(from, to);
 
   String _messageForStatus(int statusCode) {
     return switch (statusCode) {

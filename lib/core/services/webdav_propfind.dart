@@ -51,8 +51,16 @@ WebDavDirectoryProbe parseWebDavDirectoryProbe({
   self ??= rawResponses.length == 1 ? rawResponses.single : null;
 
   if (self != null) {
-    if (self.directStatusCode == HttpStatus.notFound) {
+    final failureStatus = self.failureStatusCode;
+    if (failureStatus == HttpStatus.notFound) {
       return WebDavDirectoryProbe.notFound;
+    }
+    if (failureStatus != null) {
+      throw WebDavException(
+        'WebDAV 目录探查失败',
+        statusCode: failureStatus,
+        uri: requestUri,
+      );
     }
     if (self.isDirectory) {
       return WebDavDirectoryProbe.directory;
@@ -84,16 +92,34 @@ List<WebDavRemoteFile> parseWebDavPropfindList({
   final document = _parseMultistatusDocument(rawXml, requestUri, statusCode);
   final normalizedDir = WebDavConfig.normalizeRemoteDirectory(remoteDirectory);
   final requestSegments = _decodedUriSegments(requestUri);
-  final allEntries = _parseRawResponses(
-    document,
-    requestUri,
-  ).where((entry) => entry.isOk).toList(growable: false);
+  final rawResponses = _parseRawResponses(document, requestUri);
 
+  if (rawResponses.isEmpty) {
+    return const <WebDavRemoteFile>[];
+  }
+
+  // 先检查目录自身的状态，再过滤失败子项：防止 HTTP 207 内对目录自身报
+  // 403/404 时被误当成空目录，跳过建目录或误报连接成功。
+  final rawSelf = _findSelfEntry(rawResponses, requestSegments);
+  final selfFailure =
+      rawSelf?.failureStatusCode ??
+      (rawResponses.length == 1 ? rawResponses.single.failureStatusCode : null);
+  if (selfFailure != null) {
+    throw WebDavException(
+      'WebDAV 目录列表失败',
+      statusCode: selfFailure,
+      uri: requestUri,
+    );
+  }
+
+  final allEntries = rawResponses
+      .where((entry) => entry.isOk)
+      .toList(growable: false);
   if (allEntries.isEmpty) {
     return const <WebDavRemoteFile>[];
   }
 
-  final selfEntry = _findSelfEntry(allEntries, requestSegments);
+  final selfEntry = rawSelf != null && rawSelf.isOk ? rawSelf : null;
   if (selfEntry != null &&
       !selfEntry.isDirectory &&
       selfEntry.hasExplicitFileSignal &&
@@ -204,6 +230,8 @@ List<_RawPropfindEntry> _parseRawResponses(
 
     var hasResourceType = false;
     var hasCollection = false;
+    var hasOkPropstat = false;
+    int? errorPropstatStatus;
     int? size;
     DateTime? lastModified;
     String? etag;
@@ -215,8 +243,12 @@ List<_RawPropfindEntry> _parseRawResponses(
       );
       // 跳过 404/403 等失败的 propstat，避免里面的空元素覆盖有效属性。
       if (propStatus != null && (propStatus < 200 || propStatus >= 300)) {
+        if (propStatus != HttpStatus.notFound) {
+          errorPropstatStatus ??= propStatus;
+        }
         continue;
       }
+      hasOkPropstat = true;
       final prop = _firstChildByLocalName(propstat, 'prop');
       if (prop == null) continue;
 
@@ -253,6 +285,7 @@ List<_RawPropfindEntry> _parseRawResponses(
         hasExplicitFileSignal:
             !hasCollection && (hasResourceType || size != null),
         directStatusCode: directStatus,
+        errorPropstatStatusCode: hasOkPropstat ? null : errorPropstatStatus,
         size: size,
         lastModified: lastModified,
         etag: etag,
@@ -283,10 +316,13 @@ _RawPropfindEntry? _findSelfEntry(
 ///
 /// 优先级：
 /// 1. 与请求路径精确或大小写不敏感匹配的自节点；
-/// 2. 反向代理改写了前缀时，作为其他条目严格前缀的最短目录节点；
-/// 3. 仅返回一个目录节点（空目录 + 反向代理）；
-/// 4. 服务端省略了自节点时回落到请求路径段；若仍无直属子项，则检查所有条目的
-///    公共父路径后缀是否与 `remoteDirectory` 一致（反向代理 + 省略自节点）。
+/// 2. 服务端省略了自节点，但已有直属子项落在请求路径下：优先采用请求路径，避免
+///    同目录里存在子目录及其后代时误把子目录当成根；
+/// 3. 反向代理改写了前缀（无任何直属子项落在请求路径下）时，寻找作为其他条目
+///    严格前缀的最短目录节点；
+/// 4. 仅返回一个目录节点（空目录 + 反向代理）；
+/// 5. 反向代理 + 省略自节点时检查所有条目的公共父路径后缀是否与 `remoteDirectory`
+///    一致，否则回落到请求路径段。
 List<String> _resolveEffectiveDirectorySegments(
   List<_RawPropfindEntry> entries, {
   required List<String> requestSegments,
@@ -295,6 +331,15 @@ List<String> _resolveEffectiveDirectorySegments(
 }) {
   if (selfEntry != null) {
     return selfEntry.segments;
+  }
+
+  final hasRequestDirectChild = entries.any(
+    (entry) =>
+        entry.segments.length == requestSegments.length + 1 &&
+        _hasPrefix(entry.segments, requestSegments, ignoreCase: true),
+  );
+  if (hasRequestDirectChild) {
+    return requestSegments;
   }
 
   _RawPropfindEntry? shortestPrefixDir;
@@ -319,15 +364,6 @@ List<String> _resolveEffectiveDirectorySegments(
 
   if (entries.length == 1 && entries.single.isDirectory) {
     return entries.single.segments;
-  }
-
-  final hasRequestDirectChild = entries.any(
-    (entry) =>
-        entry.segments.length == requestSegments.length + 1 &&
-        _hasPrefix(entry.segments, requestSegments, ignoreCase: true),
-  );
-  if (hasRequestDirectChild) {
-    return requestSegments;
   }
 
   // 反向代理改写路径且服务端未返回自节点时，核对所有条目是否共享同一父目录。
@@ -360,24 +396,34 @@ List<String> _resolveEffectiveDirectorySegments(
   final trimmed = href.trim();
   String rawPath;
   final schemeAuthority = RegExp(
-    r'^https?://[^/]*',
+    r'^https?://[^/?#]*',
     caseSensitive: false,
   ).firstMatch(trimmed);
   if (schemeAuthority != null) {
     rawPath = trimmed.substring(schemeAuthority.end);
+    final queryIndex = rawPath.indexOf('?');
+    if (queryIndex >= 0) {
+      rawPath = rawPath.substring(0, queryIndex);
+    }
     if (rawPath.isEmpty) {
       rawPath = '/';
     }
-  } else if (trimmed.startsWith('/')) {
-    rawPath = trimmed;
   } else {
-    // 相对 href（如 `backup.zip` 或 `./backup.zip`）：相对于当前目录路径解析。
-    final base = requestUri.path.isEmpty
-        ? '/'
-        : (requestUri.path.endsWith('/')
-              ? requestUri.path
-              : '${requestUri.path}/');
-    rawPath = '$base$trimmed';
+    final queryIndex = trimmed.indexOf('?');
+    final pathPart = queryIndex >= 0
+        ? trimmed.substring(0, queryIndex)
+        : trimmed;
+    if (pathPart.startsWith('/')) {
+      rawPath = pathPart;
+    } else {
+      // 相对 href（如 `backup.zip` 或 `./backup.zip`）：相对于当前目录路径解析。
+      final base = requestUri.path.isEmpty
+          ? '/'
+          : (requestUri.path.endsWith('/')
+                ? requestUri.path
+                : '${requestUri.path}/');
+      rawPath = '$base$pathPart';
+    }
   }
 
   rawPath = rawPath.replaceAll('\\', '/');
@@ -532,6 +578,7 @@ class _RawPropfindEntry {
     required this.isDirectory,
     required this.hasExplicitFileSignal,
     this.directStatusCode,
+    this.errorPropstatStatusCode,
     this.size,
     this.lastModified,
     this.etag,
@@ -541,11 +588,18 @@ class _RawPropfindEntry {
   final bool isDirectory;
   final bool hasExplicitFileSignal;
   final int? directStatusCode;
+  final int? errorPropstatStatusCode;
   final int? size;
   final DateTime? lastModified;
   final String? etag;
 
-  bool get isOk =>
-      directStatusCode == null ||
-      (directStatusCode! >= 200 && directStatusCode! < 300);
+  int? get failureStatusCode {
+    final direct = directStatusCode;
+    if (direct != null && (direct < 200 || direct >= 300)) {
+      return direct;
+    }
+    return errorPropstatStatusCode;
+  }
+
+  bool get isOk => failureStatusCode == null;
 }

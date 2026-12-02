@@ -129,6 +129,7 @@ class _CloudBackupTargetPageState extends ConsumerState<CloudBackupTargetPage>
     }
     final next = _target.copyWith(config: config);
     if (!await _controller.saveTarget(next, notify: notify)) return null;
+    if (!mounted) return null;
     final persisted =
         ref
             .read(cloudBackupServiceProvider)
@@ -136,12 +137,10 @@ class _CloudBackupTargetPageState extends ConsumerState<CloudBackupTargetPage>
             ?.targets
             .targetById(next.id) ??
         next;
-    if (mounted) {
-      setState(() {
-        _target = persisted;
-        _saved = true;
-      });
-    }
+    setState(() {
+      _target = persisted;
+      _saved = true;
+    });
     return persisted;
   }
 

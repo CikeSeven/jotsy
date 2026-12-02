@@ -640,6 +640,316 @@ void main() {
       ),
     );
   });
+
+  test(
+    'refuses untrusted PUT redirects and strips auth on same-host cross-port redirects',
+    () async {
+      final otherPortServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final davServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        await otherPortServer.close(force: true);
+        await davServer.close(force: true);
+      });
+
+      var otherPortPutCount = 0;
+      var otherPortPropfindCount = 0;
+      String? otherPortGetAuth;
+      otherPortServer.listen((request) async {
+        await request.drain<void>();
+        if (request.method == 'PUT') {
+          otherPortPutCount++;
+          request.response.statusCode = HttpStatus.created;
+        } else if (request.method == 'PROPFIND') {
+          otherPortPropfindCount++;
+          request.response.statusCode = 207;
+        } else if (request.method == 'GET') {
+          otherPortGetAuth = request.headers.value(
+            HttpHeaders.authorizationHeader,
+          );
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write('cross-port-ok');
+        }
+        await request.response.close();
+      });
+
+      String? sameOriginPutBody;
+      davServer.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        if (request.method == 'PUT' &&
+            request.uri.path == '/dav/jotsy/untrusted.zip') {
+          // 跳转到同主机不同端口：写请求必须拒绝，不能把备份数据发过去。
+          request.response.statusCode = HttpStatus.temporaryRedirect;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${otherPortServer.port}/steal.zip',
+          );
+        } else if (request.method == 'PUT' &&
+            request.uri.path == '/dav/jotsy/same_origin.zip') {
+          request.response.statusCode = HttpStatus.temporaryRedirect;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            '/real-dav/jotsy/same_origin.zip',
+          );
+        } else if (request.method == 'PUT' &&
+            request.uri.path == '/real-dav/jotsy/same_origin.zip') {
+          sameOriginPutBody = body;
+          request.response.statusCode = HttpStatus.created;
+        } else if (request.method == 'PROPFIND' &&
+            request.uri.path == '/dav/jotsy/') {
+          // 同主机不同端口的 PROPFIND 重定向必须拒绝，不能转发 Basic 凭据。
+          request.response.statusCode = HttpStatus.movedPermanently;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${otherPortServer.port}/dav/jotsy/',
+          );
+        } else if (request.method == 'GET' &&
+            request.uri.path == '/dav/jotsy/download.zip') {
+          // 只读 GET 允许跨端口跳转，但必须剥离 Authorization 头。
+          request.response.statusCode = HttpStatus.found;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${otherPortServer.port}/download.zip',
+          );
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+
+      final client = WebDavClient(
+        config: WebDavConfig(
+          serverUrl: 'http://127.0.0.1:${davServer.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+      );
+      addTearDown(client.close);
+
+      final local = File('${tempDir.path}/secret_backup.zip')
+        ..writeAsStringSync('sensitive-diary-bytes');
+
+      await expectLater(
+        client.putFile(remotePath: '/jotsy/untrusted.zip', file: local),
+        throwsA(
+          isA<WebDavException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            HttpStatus.temporaryRedirect,
+          ),
+        ),
+      );
+      expect(otherPortPutCount, 0);
+
+      // 同源 PUT 重定向依然正常跟随。
+      await client.putFile(remotePath: '/jotsy/same_origin.zip', file: local);
+      expect(sameOriginPutBody, 'sensitive-diary-bytes');
+
+      await expectLater(
+        client.listFiles('/jotsy/'),
+        throwsA(
+          isA<WebDavException>().having(
+            (error) => error.statusCode,
+            'statusCode',
+            HttpStatus.movedPermanently,
+          ),
+        ),
+      );
+      expect(otherPortPropfindCount, 0);
+
+      final out = File('${tempDir.path}/cross_port.zip');
+      await client.downloadFile(
+        remotePath: '/jotsy/download.zip',
+        targetFile: out,
+      );
+      expect(await out.readAsString(), 'cross-port-ok');
+      expect(otherPortGetAuth, isNull);
+    },
+  );
+
+  test(
+    'falls back to slashless PROPFIND when trailing slash returns 400 or 405',
+    () async {
+      for (final rejectCode in const [
+        HttpStatus.badRequest,
+        HttpStatus.methodNotAllowed,
+      ]) {
+        final quirky = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => quirky.close(force: true));
+        final seen = <String>[];
+
+        quirky.listen((request) async {
+          await request.drain<void>();
+          seen.add(request.uri.path);
+          if (request.uri.path.endsWith('/')) {
+            request.response.statusCode = rejectCode;
+          } else if (request.method == 'PROPFIND' &&
+              request.uri.path == '/dav/jotsy') {
+            request.response.statusCode = 207;
+            request.response.write(
+              '<D:multistatus xmlns:D="DAV:">'
+              '<D:response><D:href>/dav/jotsy</D:href><D:propstat><D:prop>'
+              '<D:resourcetype><D:collection/></D:resourcetype>'
+              '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+              '<D:response><D:href>/dav/jotsy/ok.zip</D:href><D:propstat><D:prop>'
+              '<D:resourcetype/><D:getcontentlength>2</D:getcontentlength>'
+              '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+              '</D:multistatus>',
+            );
+          } else {
+            request.response.statusCode = HttpStatus.notFound;
+          }
+          await request.response.close();
+        });
+
+        final remote = WebDavBackupRemote(
+          config: WebDavConfig(
+            serverUrl: 'http://${quirky.address.host}:${quirky.port}/dav/',
+            username: 'alice',
+            password: 'secret',
+            remoteDirectory: '/jotsy/',
+          ),
+        );
+        addTearDown(remote.close);
+
+        await remote.prepare();
+        seen.clear();
+        final files = await remote.listFiles();
+        expect(files.single.fileName, 'ok.zip');
+        expect(seen, ['/dav/jotsy']);
+      }
+    },
+  );
+
+  test(
+    'maps PROPFIND body read timeout to network CloudBackupFailure',
+    () async {
+      final stalled = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => stalled.close(force: true));
+      stalled.listen((request) async {
+        await request.drain<void>();
+        request.response.statusCode = 207;
+        request.response.bufferOutput = false;
+        request.response.write('<D:multistatus xmlns:D="DAV:">');
+        await request.response.flush();
+        // 故意不关闭响应流，触发响应体读取超时。
+      });
+
+      final remote = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl: 'http://${stalled.address.host}:${stalled.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+        clientFactory: (cfg) => WebDavClient(
+          config: cfg,
+          timeout: const Duration(milliseconds: 120),
+        ),
+      );
+      addTearDown(remote.close);
+
+      await expectLater(
+        remote.listFiles(),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            CloudBackupFailure.network,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'creates directory when PROPFIND returns HTTP 207 with self 404 and fails on self 403',
+    () async {
+      final multiServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => multiServer.close(force: true));
+      var created = false;
+      multiServer.listen((request) async {
+        await request.drain<void>();
+        if (request.uri.path == '/dav/denied/') {
+          request.response.statusCode = 207;
+          request.response.write(
+            '<D:multistatus xmlns:D="DAV:"><D:response>'
+            '<D:href>/dav/denied/</D:href>'
+            '<D:status>HTTP/1.1 403 Forbidden</D:status>'
+            '</D:response></D:multistatus>',
+          );
+        } else if (request.method == 'PROPFIND' &&
+            request.uri.path == '/dav/jotsy/') {
+          request.response.statusCode = 207;
+          if (!created) {
+            request.response.write(
+              '<D:multistatus xmlns:D="DAV:"><D:response>'
+              '<D:href>/dav/jotsy/</D:href>'
+              '<D:status>HTTP/1.1 404 Not Found</D:status>'
+              '</D:response></D:multistatus>',
+            );
+          } else {
+            request.response.write(
+              '<D:multistatus xmlns:D="DAV:"><D:response>'
+              '<D:href>/dav/jotsy/</D:href><D:propstat><D:prop>'
+              '<D:resourcetype><D:collection/></D:resourcetype>'
+              '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>'
+              '</D:response></D:multistatus>',
+            );
+          }
+        } else if (request.method == 'MKCOL' &&
+            request.uri.path == '/dav/jotsy/') {
+          created = true;
+          request.response.statusCode = HttpStatus.created;
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+
+      final okRemote = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl:
+              'http://${multiServer.address.host}:${multiServer.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+        postMkcolDelay: Duration.zero,
+      );
+      addTearDown(okRemote.close);
+      await okRemote.prepare();
+      expect(created, isTrue);
+
+      final deniedRemote = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl:
+              'http://${multiServer.address.host}:${multiServer.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/denied/',
+        ),
+        postMkcolDelay: Duration.zero,
+      );
+      addTearDown(deniedRemote.close);
+      await expectLater(
+        deniedRemote.prepare(),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            CloudBackupFailure.unauthorized,
+          ),
+        ),
+      );
+    },
+  );
 }
 
 void _serveWebDav(

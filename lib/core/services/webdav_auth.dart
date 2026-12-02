@@ -111,7 +111,8 @@ class WebDavAuthenticator {
       if (challenge.rawAlgorithm != null) 'algorithm=${challenge.rawAlgorithm}',
       if (challenge.opaque != null)
         'opaque="${_escapeQuoted(challenge.opaque!)}"',
-      if (useQopAuth) ...<String>['qop=auth', 'nc=$ncHex', 'cnonce="$cnonce"'],
+      if (useQopAuth) ...<String>['qop=auth', 'nc=$ncHex'],
+      if (cnonce != null) 'cnonce="$cnonce"',
     ];
     return 'Digest ${parts.join(', ')}';
   }

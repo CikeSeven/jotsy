@@ -17,7 +17,7 @@
 
 ## lib/core/services
 平铺文件按前缀分组：
-- 平台与目录：`app_platform.dart`（`AppPlatform`）、`app_data_directory.dart`（`appDataRootDirectory`、`appFontsBaseDirectory`）、`app_data_location.dart`（`AppDataLocationStore` 与目录校验/UTF-8 BOM 指针）、`app_data_media_rebind.dart`（本地迁移媒体路径重绑）、`app_data_location_migrator.dart`（迁移与切换）、`app_data_location_bootstrapper.dart`（启动期待迁移恢复）、数据库 provider `app_service.dart`。
+- 平台与目录：`app_platform.dart`（`AppPlatform`）、`desktop_window_service.dart`（`DesktopWindowService`）、`app_data_directory.dart`（`appDataRootDirectory`、`appFontsBaseDirectory`）、`app_data_location.dart`（`AppDataLocationStore` 与目录校验/UTF-8 BOM 指针）、`app_data_media_rebind.dart`（本地迁移媒体路径重绑）、`app_data_location_migrator.dart`（迁移与切换）、`app_data_location_bootstrapper.dart`（启动期待迁移恢复）、数据库 provider `app_service.dart`。
 - 设置与开关：`settings_service*.dart`、`app_features.dart`（`AppFeatures`）。
 - 编辑会话：`editing_session_registry.dart`（`EditingSessionRegistry`）。
 - 备份与恢复：编排 `data_archive_service.dart`（导出、预检、合并或覆盖恢复）、`backup_*.dart`、跨 isolate 进度运行器 `isolate_progress_runner.dart`。

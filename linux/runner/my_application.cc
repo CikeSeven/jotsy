@@ -1,5 +1,6 @@
 ﻿#include "my_application.h"
 
+#include <cstring>
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -11,6 +12,11 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* desktop_window_channel;
+  GtkWindow* main_window;
+  GtkWidget* header_bar;
+  gboolean is_fullscreen;
+  gboolean entered_fullscreen_by_app;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -21,6 +27,119 @@ static const gint kDefaultWindowWidth = 1280;
 static const gint kDefaultWindowHeight = 800;
 static const gint kMinWindowWidth = 400;
 static const gint kMinWindowHeight = 600;
+static const gchar kDesktopWindowChannelName[] =
+    "com.jotsy.diary/desktop_window";
+
+static gboolean is_window_fullscreen(MyApplication* self) {
+  if (self->is_fullscreen) {
+    return TRUE;
+  }
+  if (self->main_window == nullptr) {
+    return FALSE;
+  }
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(self->main_window));
+  if (gdk_window == nullptr) {
+    return FALSE;
+  }
+  return (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+}
+
+static gboolean on_main_window_state_event(GtkWidget* widget,
+                                           GdkEventWindowState* event,
+                                           gpointer user_data) {
+  (void)widget;
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gboolean was_fullscreen = self->is_fullscreen;
+  const gboolean fullscreen =
+      (event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+  self->is_fullscreen = fullscreen;
+  if (was_fullscreen && !fullscreen) {
+    // Only clear the app-owned flag when leaving an active fullscreen state so
+    // an older queued non-fullscreen event cannot race with gtk_window_fullscreen.
+    self->entered_fullscreen_by_app = FALSE;
+  }
+  if (self->header_bar != nullptr && fullscreen != was_fullscreen) {
+    // GTK3 does not automatically hide a custom GtkHeaderBar titlebar in
+    // fullscreen mode; toggle its visibility alongside the fullscreen state.
+    gtk_widget_set_visible(self->header_bar, !fullscreen);
+  }
+  return FALSE;
+}
+
+static void on_main_window_destroy(GtkWidget* widget, gpointer user_data) {
+  (void)widget;
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->desktop_window_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->desktop_window_channel,
+                                              nullptr, nullptr, nullptr);
+    g_clear_object(&self->desktop_window_channel);
+  }
+  self->main_window = nullptr;
+  self->header_bar = nullptr;
+  self->is_fullscreen = FALSE;
+  self->entered_fullscreen_by_app = FALSE;
+}
+
+static void set_linux_fullscreen(MyApplication* self, gboolean enabled) {
+  if (self->main_window == nullptr) {
+    return;
+  }
+  const gboolean currently_fullscreen = is_window_fullscreen(self);
+  if (enabled) {
+    if (currently_fullscreen) {
+      if (self->header_bar != nullptr) {
+        gtk_widget_hide(self->header_bar);
+      }
+      return;
+    }
+    self->entered_fullscreen_by_app = TRUE;
+    if (self->header_bar != nullptr) {
+      gtk_widget_hide(self->header_bar);
+    }
+    gtk_window_fullscreen(self->main_window);
+  } else {
+    if (!self->entered_fullscreen_by_app) {
+      return;
+    }
+    self->entered_fullscreen_by_app = FALSE;
+    if (self->header_bar != nullptr) {
+      gtk_widget_show(self->header_bar);
+    }
+    gtk_window_unfullscreen(self->main_window);
+  }
+}
+
+static void desktop_window_method_call_cb(FlMethodChannel* channel,
+                                          FlMethodCall* method_call,
+                                          gpointer user_data) {
+  (void)channel;
+  MyApplication* self = MY_APPLICATION(user_data);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (std::strcmp(method, "setFullScreen") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    FlValue* enabled_value =
+        (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP)
+            ? fl_value_lookup_string(args, "enabled")
+            : nullptr;
+    if (enabled_value == nullptr ||
+        fl_value_get_type(enabled_value) != FL_VALUE_TYPE_BOOL) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "INVALID_ARGS", "Expected a map with boolean 'enabled'.", nullptr));
+    } else {
+      set_linux_fullscreen(self, fl_value_get_bool(enabled_value));
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to desktop_window method call: %s",
+              error->message);
+  }
+}
 
 // Sets the window icon from data/app_icon.png next to the executable (the
 // bundle layout produced by linux/CMakeLists.txt). X11 window managers use
@@ -70,15 +189,24 @@ static void my_application_activate(GApplication* application) {
     }
   }
 #endif
+  self->main_window = window;
+  self->header_bar = nullptr;
+  self->is_fullscreen = FALSE;
+  self->entered_fullscreen_by_app = FALSE;
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
     gtk_header_bar_set_title(header_bar, "Jotsy");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
+    self->header_bar = GTK_WIDGET(header_bar);
   } else {
     gtk_window_set_title(window, "Jotsy");
   }
+
+  g_signal_connect(window, "window-state-event",
+                   G_CALLBACK(on_main_window_state_event), self);
+  g_signal_connect(window, "destroy", G_CALLBACK(on_main_window_destroy), self);
 
   // Geometry hints are honoured by both X11 window managers and Wayland
   // compositors (GTK forwards them as xdg_toplevel min size).
@@ -100,6 +228,14 @@ static void my_application_activate(GApplication* application) {
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->desktop_window_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      kDesktopWindowChannelName, FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->desktop_window_channel,
+                                            desktop_window_method_call_cb, self,
+                                            nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -144,6 +280,11 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  if (self->desktop_window_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->desktop_window_channel,
+                                              nullptr, nullptr, nullptr);
+    g_clear_object(&self->desktop_window_channel);
+  }
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

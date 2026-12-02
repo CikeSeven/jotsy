@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/desktop_window_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/todos/controllers/todo_focus_controller.dart';
 import 'package:node_diary/ui/todos/controllers/todo_focus_sound.dart';
@@ -388,6 +389,99 @@ void main() {
 
     await unmountTodos(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets(
+    'desktop zen mode toggles native fullscreen and restores on exit, end, cover, and dispose',
+    (tester) async {
+      final desktopCalls = <bool>[];
+      final systemUiCalls = <MethodCall>[];
+      DesktopWindowService.debugReset();
+      DesktopWindowService.debugIsDesktopHostOverride = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(DesktopWindowService.channel, (call) async {
+            if (call.method == 'setFullScreen') {
+              desktopCalls.add(
+                (call.arguments as Map<Object?, Object?>)['enabled']! as bool,
+              );
+            }
+            return null;
+          });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
+              systemUiCalls.add(call);
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(DesktopWindowService.channel, null);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+        DesktopWindowService.debugReset();
+      });
+
+      await pump(tester, width: 1200, height: 820);
+      final l10n = todoL10n(tester);
+      await openFocusFromDetails(tester);
+      expect(desktopCalls, isEmpty);
+
+      // 1. 点击纯净模式按钮进入桌面无边框全屏，不走移动端 SystemChrome。
+      await tester.tap(find.byTooltip(l10n.todoFocusZenEnter));
+      await settle(tester);
+      expect(desktopCalls, <bool>[true]);
+      expect(systemUiCalls, isEmpty);
+
+      // 点击右上角退出钮还原窗口。
+      await tester.tap(find.byTooltip(l10n.todoFocusZenExit));
+      await settle(tester);
+      expect(desktopCalls, <bool>[true, false]);
+
+      // 2. 快捷键 Z 进入纯净，上方被新路由遮盖时临时退出全屏，回来后恢复，Esc 退出纯净。
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(desktopCalls, <bool>[true, false, true]);
+
+      final nav = Navigator.of(tester.element(find.byType(TodoFocusPage)));
+      nav.push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('cover-route')),
+        ),
+      );
+      await settle(tester);
+      expect(desktopCalls, <bool>[true, false, true, false]);
+
+      nav.pop();
+      await settle(tester);
+      expect(desktopCalls, <bool>[true, false, true, false, true]);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(desktopCalls, <bool>[true, false, true, false, true, false]);
+
+      // 3. 纯净模式下专注计时自然走完，自动退出全屏。
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(desktopCalls.last, isTrue);
+
+      clock = start.add(const Duration(minutes: 25));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      expect(desktopCalls.last, isFalse);
+
+      // 4. 下一轮纯净中直接卸载专注页（dispose），仍保证退出全屏。
+      await tester.tap(find.text(l10n.todoFocusStartBreak(5)));
+      await settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await settle(tester);
+      expect(desktopCalls.last, isTrue);
+
+      await unmountTodos(tester);
+      expect(desktopCalls.last, isFalse);
+      expect(systemUiCalls, isEmpty);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('extend caps at 240 minutes and skip break starts next round', (
     tester,

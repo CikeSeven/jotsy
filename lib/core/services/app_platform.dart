@@ -162,6 +162,11 @@ abstract final class AppPlatform {
   /// iOS `isIdleTimerDisabled`），桌面端不需要此开关。
   static bool get supportsKeepScreenOn => isMobile;
 
+  /// 桌面端无边框 / 原生全屏（专注纯净模式等）：经 `com.jotsy.diary/desktop_window`
+  /// 原生通道在 Windows / Linux / macOS 切换全屏，手机端仍经 `SystemChrome`
+  /// 切换 `immersiveSticky`。
+  static bool get supportsDesktopFullScreen => isDesktop;
+
   /// 本地备份是否经原生持久化目录通道读写（Android SAF 树 URI、iOS / macOS
   /// 安全作用域书签）；Linux / Windows 直接读写系统目录路径。
   static bool get usesNativeLocalBackupFolder => isAndroid || isIOS || isMacOS;

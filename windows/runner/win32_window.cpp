@@ -148,6 +148,12 @@ bool Win32Window::Create(const std::wstring& title,
   start_maximized_ = false;
   has_shown_ = false;
   in_size_move_ = false;
+  is_fullscreen_ = false;
+  pre_fullscreen_maximized_ = false;
+  has_pre_fullscreen_placement_ = false;
+  pre_fullscreen_style_ = 0;
+  pre_fullscreen_ex_style_ = 0;
+  pre_fullscreen_placement_ = {};
   has_tracked_state_ = false;
   has_last_saved_state_ = false;
 
@@ -182,6 +188,12 @@ bool Win32Window::CreateWithRestoredState(const std::wstring& title,
   persist_window_state_ = true;
   has_shown_ = false;
   in_size_move_ = false;
+  is_fullscreen_ = false;
+  pre_fullscreen_maximized_ = false;
+  has_pre_fullscreen_placement_ = false;
+  pre_fullscreen_style_ = 0;
+  pre_fullscreen_ex_style_ = 0;
+  pre_fullscreen_placement_ = {};
   has_tracked_state_ = false;
   has_last_saved_state_ = false;
 
@@ -246,19 +258,130 @@ void Win32Window::FlushWindowState() {
     return;
   }
   CancelWindowStateSaveTimer(window_handle_);
-  if (IsIconic(window_handle_)) {
-    WINDOWPLACEMENT wp{};
-    wp.length = sizeof(wp);
-    if (GetWindowPlacement(window_handle_, &wp)) {
-      tracked_state_.maximized = (wp.flags & WPF_RESTORETOMAXIMIZED) != 0;
+  // Never sample fullscreen dimensions over the saved normal/maximized state.
+  if (!is_fullscreen_) {
+    if (IsIconic(window_handle_)) {
+      WINDOWPLACEMENT wp{};
+      wp.length = sizeof(wp);
+      if (GetWindowPlacement(window_handle_, &wp)) {
+        tracked_state_.maximized = (wp.flags & WPF_RESTORETOMAXIMIZED) != 0;
+      }
+    } else if (IsZoomed(window_handle_)) {
+      tracked_state_.maximized = true;
+      has_tracked_state_ = true;
+    } else {
+      CaptureNormalWindowState(window_handle_);
     }
-  } else if (IsZoomed(window_handle_)) {
-    tracked_state_.maximized = true;
-    has_tracked_state_ = true;
-  } else {
-    CaptureNormalWindowState(window_handle_);
   }
   CommitWindowStateToDisk();
+}
+
+void Win32Window::SetFullScreen(bool enabled) {
+  HWND hwnd = window_handle_;
+  if (hwnd == nullptr || is_fullscreen_ == enabled) {
+    return;
+  }
+
+  if (enabled) {
+    // Freeze persisted normal/maximized geometry before switching styles so
+    // closing the app while fullscreen still restores the pre-fullscreen frame.
+    CancelWindowStateSaveTimer(hwnd);
+    if (persist_window_state_ && has_shown_) {
+      if (IsIconic(hwnd)) {
+        WINDOWPLACEMENT wp{};
+        wp.length = sizeof(wp);
+        if (GetWindowPlacement(hwnd, &wp)) {
+          tracked_state_.maximized = (wp.flags & WPF_RESTORETOMAXIMIZED) != 0;
+        }
+      } else if (IsZoomed(hwnd)) {
+        tracked_state_.maximized = true;
+        has_tracked_state_ = true;
+      } else {
+        CaptureNormalWindowState(hwnd);
+      }
+    }
+
+    MONITORINFO monitor_info{};
+    monitor_info.cbSize = sizeof(monitor_info);
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+    if (!GetMonitorInfo(monitor, &monitor_info)) {
+      return;
+    }
+
+    pre_fullscreen_style_ = GetWindowLongPtr(hwnd, GWL_STYLE);
+    pre_fullscreen_ex_style_ = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+    pre_fullscreen_maximized_ = IsZoomed(hwnd) != FALSE;
+    pre_fullscreen_placement_ = {};
+    pre_fullscreen_placement_.length = sizeof(pre_fullscreen_placement_);
+    has_pre_fullscreen_placement_ =
+        GetWindowPlacement(hwnd, &pre_fullscreen_placement_) != FALSE;
+
+    // Mark fullscreen before modifying styles/bounds so synchronous WM_SIZE /
+    // WM_MOVE messages skip normal-geometry capture.
+    is_fullscreen_ = true;
+
+    // Strip standard chrome/caption and WS_MAXIMIZE (otherwise DWM can clip the
+    // window to rcWork or keep a white top bar) and add WS_POPUP so Windows
+    // Shell recognizes the full-monitor window and lowers the taskbar cleanly.
+    const DWORD clear_style_mask =
+        static_cast<DWORD>(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE);
+    const DWORD clear_ex_style_mask = static_cast<DWORD>(
+        WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE |
+        WS_EX_STATICEDGE);
+    const LONG_PTR fullscreen_style =
+        (pre_fullscreen_style_ & ~static_cast<LONG_PTR>(clear_style_mask)) |
+        static_cast<LONG_PTR>(static_cast<DWORD>(WS_POPUP));
+    const LONG_PTR fullscreen_ex_style =
+        pre_fullscreen_ex_style_ & ~static_cast<LONG_PTR>(clear_ex_style_mask);
+
+    SetWindowLongPtr(hwnd, GWL_STYLE, fullscreen_style);
+    SetWindowLongPtr(hwnd, GWL_EXSTYLE, fullscreen_ex_style);
+
+    const RECT& bounds = monitor_info.rcMonitor;
+    SetWindowPos(hwnd, HWND_TOP, bounds.left, bounds.top,
+                 bounds.right - bounds.left, bounds.bottom - bounds.top,
+                 SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+  } else {
+    // Keep |is_fullscreen_| set throughout restoration so transitional
+    // WM_MOVE / WM_SIZE messages do not pollute tracked_state_.
+    const DWORD maximize_mask = static_cast<DWORD>(WS_MAXIMIZE);
+    const LONG_PTR restore_style =
+        pre_fullscreen_style_ != 0
+            ? (pre_fullscreen_style_ & ~static_cast<LONG_PTR>(maximize_mask))
+            : static_cast<LONG_PTR>(
+                  static_cast<DWORD>(WS_OVERLAPPEDWINDOW | WS_VISIBLE));
+    SetWindowLongPtr(hwnd, GWL_STYLE, restore_style);
+    SetWindowLongPtr(hwnd, GWL_EXSTYLE, pre_fullscreen_ex_style_);
+
+    if (has_pre_fullscreen_placement_) {
+      WINDOWPLACEMENT placement = pre_fullscreen_placement_;
+      if (placement.showCmd == SW_SHOWMINIMIZED ||
+          placement.showCmd == SW_MINIMIZE) {
+        placement.showCmd =
+            pre_fullscreen_maximized_ ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+      }
+      SetWindowPlacement(hwnd, &placement);
+    } else if (pre_fullscreen_maximized_) {
+      ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+    }
+
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_FRAMECHANGED);
+    UpdateTheme(hwnd);
+    is_fullscreen_ = false;
+  }
+
+  // Ensure the hosted Flutter child window matches the updated client area and
+  // retains keyboard focus so shortcuts like Esc / Z continue to work.
+  if (child_content_ != nullptr) {
+    RECT rect = GetClientArea();
+    MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
+               rect.bottom - rect.top, TRUE);
+    if (GetForegroundWindow() == hwnd) {
+      SetFocus(child_content_);
+    }
+  }
 }
 
 void Win32Window::ActivateExisting(const std::wstring& title) {
@@ -313,7 +436,7 @@ Win32Window::MessageHandler(HWND hwnd,
 
     case WM_EXITSIZEMOVE:
       in_size_move_ = false;
-      if (persist_window_state_ && has_shown_) {
+      if (persist_window_state_ && has_shown_ && !is_fullscreen_) {
         CancelWindowStateSaveTimer(hwnd);
         if (IsZoomed(hwnd)) {
           // Preserve pre-drag normal bounds when Aero Snap maximizes on drop.
@@ -328,7 +451,7 @@ Win32Window::MessageHandler(HWND hwnd,
 
     case WM_MOVE:
       if (persist_window_state_ && has_shown_ && !in_size_move_ &&
-          !IsIconic(hwnd) && !IsZoomed(hwnd)) {
+          !is_fullscreen_ && !IsIconic(hwnd) && !IsZoomed(hwnd)) {
         if (CaptureNormalWindowState(hwnd)) {
           ScheduleWindowStateSave(hwnd);
         }
@@ -344,7 +467,7 @@ Win32Window::MessageHandler(HWND hwnd,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
 
       if (persist_window_state_ && has_shown_ && !in_size_move_ &&
-          !IsIconic(hwnd) && !IsZoomed(hwnd)) {
+          !is_fullscreen_ && !IsIconic(hwnd) && !IsZoomed(hwnd)) {
         if (CaptureNormalWindowState(hwnd)) {
           ScheduleWindowStateSave(hwnd);
         }
@@ -369,7 +492,7 @@ Win32Window::MessageHandler(HWND hwnd,
         MoveWindow(child_content_, rect.left, rect.top, rect.right - rect.left,
                    rect.bottom - rect.top, TRUE);
       }
-      if (persist_window_state_ && has_shown_) {
+      if (persist_window_state_ && has_shown_ && !is_fullscreen_) {
         if (wparam == SIZE_MINIMIZED) {
           WINDOWPLACEMENT wp{};
           wp.length = sizeof(wp);

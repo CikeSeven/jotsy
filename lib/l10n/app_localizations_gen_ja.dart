@@ -12600,7 +12600,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiPrivacyRecordsGroup => 'AI の記録';
 
   @override
-  String get aiPrivacyRecordsFooter => '端末内に保存（完全バックアップ対象、LAN同期対象外）。';
+  String get aiPrivacyRecordsFooter =>
+      '端末内に保存され、完全バックアップに含まれます。振り返りは LAN 同期の対象となり、チャットと AI の感想は同期されません。';
 
   @override
   String get aiPrivacyClearRecords => 'すべての AI の記録を消去';
@@ -19466,6 +19467,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lanSyncItemAiMemory => 'AIメモリ';
+
+  @override
+  String get lanSyncItemAiRecaps => 'AI 振り返り';
 
   @override
   String get aiPromptMemoryGuide =>

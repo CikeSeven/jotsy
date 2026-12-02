@@ -59,6 +59,7 @@ extension _Lifecycle on LanSyncService {
             database.todos,
             database.aiMemories,
             database.aiMemoryEntities,
+            database.aiResults,
           ]),
         )
         .listen(_onTablesChanged);

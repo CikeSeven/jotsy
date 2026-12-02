@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_crypto.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
@@ -142,5 +143,40 @@ void main() {
     expect(manual.result.conflictCopies, hasLength(1));
     expect(small.peerState(large)!.needsAttention, isFalse);
     await waitUntil(() => !large.peerState(small)!.needsAttention);
+  });
+
+  test('新增 AI 回顾会触发自动同步并同步到对方，读后回应不同步', () async {
+    await small.service.syncNow(large.id);
+    await waitUntil(() => large.endedSessions.isNotEmpty);
+    final before = timers.pendingCount;
+    final recapId = await small.data.db.addAiResult(
+      kind: AiResultKind.recap,
+      title: '2026-11-23 – 2026-11-29',
+      content: '本周回顾正文',
+      periodStart: DateTime.utc(2026, 11, 23),
+      periodEnd: DateTime.utc(2026, 11, 30),
+      scopeJson: '{"preset":"thisWeek"}',
+      metaJson: '{"model":"gpt-5"}',
+      now: DateTime.utc(2026, 11, 29, 20),
+    );
+    await small.data.db.addAiResult(
+      kind: AiResultKind.reply,
+      diaryId: 'd-local-only',
+      content: '单篇读后回应',
+      now: DateTime.utc(2026, 11, 29, 21),
+    );
+    await waitUntil(() => timers.pendingCount > before);
+    timers.advance(const Duration(seconds: 20));
+    final auto = await nthSession(small, 2);
+    expect(auto.result.automatic, isTrue);
+    expect(auto.result.failure, isNull);
+    await nthSession(large, 2);
+
+    final remoteResults = await large.data.db
+        .select(large.data.db.aiResults)
+        .get();
+    expect(remoteResults.map((row) => row.resultId), <String>[recapId]);
+    expect(remoteResults.single.kind, AiResultKind.recap);
+    expect(remoteResults.single.content, '本周回顾正文');
   });
 }

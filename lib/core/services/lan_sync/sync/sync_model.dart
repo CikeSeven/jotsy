@@ -38,7 +38,10 @@ import 'package:meta/meta.dart';
 ///   版本让旧版设备以“版本不同”拒绝、提示升级，而不是含糊地报实体集合不符。
 /// - 7：新增 AI 记忆实体 `aiMemoryEntity` 与 AI 记忆 `aiMemory` 两类实体
 ///   （各自内嵌排序后的 `sources`）。已有记录规范值不变，历史哈希仍有效。
-const int kSyncFormatVersion = 7;
+/// - 8：新增 AI 回顾 `aiRecap` 实体（仅同步 `ai_results` 中 `kind = 'recap'`
+///   的记录，不含读后回应与对话）。已有记录规范值不变，历史哈希仍有效；提升
+///   版本让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。
+const int kSyncFormatVersion = 8;
 
 /// 规范值里托管媒体引用的前缀：`jotsy-media:diary_images/media_x/a.jpg`。
 const String kSyncMediaRefPrefix = 'jotsy-media:';
@@ -71,6 +74,9 @@ enum SyncEntity {
   /// AI 记忆条目（内嵌排序后的 `sources`，按最后修改时间优先合并）。
   aiMemory,
 
+  /// AI 回顾（仅 `ai_results` 中 `kind = 'recap'` 的记录，不含读后回应）。
+  aiRecap,
+
   /// 只在两端都开启“同步设置”时参与的设置（界面与编辑器偏好）。
   settings,
 
@@ -99,7 +105,7 @@ abstract final class SyncFacet {
   static const String definition = 'definition';
 
   // membership / comment / template / anniversary / dayMood / todoList / todo /
-  // todoFocus
+  // todoFocus / aiMemoryEntity / aiMemory / aiRecap
   static const String main = 'main';
 
   // orderList

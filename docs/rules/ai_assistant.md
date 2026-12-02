@@ -12,7 +12,7 @@
 
 ## 数据与隐私
 - 必须：服务商配置（含密钥）与用量只存 `AiProviderStore`，不随备份、不同步；偏好只存 JSON 键 `app.settings.ai_prefs`（随备份，不含密钥）。
-- 必须：AI 内容只存 `ai_conversations` / `ai_messages` / `ai_results`：随完整备份，合并按业务 id，日记包不带，不同步；彻底删除日记时同事务删其回应。
+- 必须：AI 内容只存 `ai_conversations` / `ai_messages` / `ai_results`：随完整备份，合并按业务 id，日记包不带；其中 `ai_results` 的回顾（`kind = 'recap'`）纳入局域网同步（格式版本 8），对话、消息与读后回应不同步；彻底删除日记时同事务删其回应。
 - 必须：多篇日记只经 `getAiContextDiaries`（排除私密、回收站、未解封胶囊与 AI 隐私排除项），禁止自拼查询；智能体读全文时私密一律不给。
 - 必须：单篇功能经 `aiDiaryAllowed`，私密日记只在打开“允许对私密日记使用 AI”后可用。
 - 必须：引用写作 `[Dn]`，复制、分享、另存时去掉；正文写回只经 `diary_ai_editing.dart`（一步撤销），写作面板禁止放进工具栏卡片。

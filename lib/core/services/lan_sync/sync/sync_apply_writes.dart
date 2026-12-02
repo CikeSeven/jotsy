@@ -143,6 +143,13 @@ _PreparedWrite _prepareWrite(
       return op(
         (db) => db.syncWriteAiMemory(columns.toCompanion(), columns.sources),
       );
+    case SyncEntity.aiRecap:
+      if (record == null) return op((db) => db.syncDeleteAiRecap(id));
+      final columns = SyncAiRecapColumns.fromRecord(record);
+      return _PreparedWrite(
+        write,
+        (db) => db.syncWriteAiRecap(columns.toCompanion()),
+      );
     case SyncEntity.settings:
     case SyncEntity.prefs:
       // 设置不在数据库里：事务里只核对前置条件，提交之后再应用（sync_apply

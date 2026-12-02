@@ -407,6 +407,33 @@ class SyncRawAiMemorySource {
   final int createdAt;
 }
 
+/// `ai_results` 表中 `kind = 'recap'` 的一行（AI 回顾）。时间为 Unix 秒。
+class SyncRawAiRecap {
+  const SyncRawAiRecap({
+    required this.localId,
+    required this.resultId,
+    required this.periodStart,
+    required this.periodEnd,
+    required this.scope,
+    required this.title,
+    required this.content,
+    required this.personaId,
+    required this.meta,
+    required this.createdAt,
+  });
+
+  final int localId;
+  final String resultId;
+  final int? periodStart;
+  final int? periodEnd;
+  final String scope;
+  final String title;
+  final String content;
+  final String? personaId;
+  final String meta;
+  final int createdAt;
+}
+
 /// 同一个事务里读出的全部原始行（一致的快照）。
 class SyncRawSnapshot {
   const SyncRawSnapshot({
@@ -425,6 +452,7 @@ class SyncRawSnapshot {
     this.aiMemoryEntities = const <SyncRawAiMemoryEntity>[],
     this.aiMemories = const <SyncRawAiMemory>[],
     this.aiMemorySources = const <SyncRawAiMemorySource>[],
+    this.aiRecaps = const <SyncRawAiRecap>[],
   });
 
   final List<SyncRawDiary> diaries;
@@ -442,4 +470,5 @@ class SyncRawSnapshot {
   final List<SyncRawAiMemoryEntity> aiMemoryEntities;
   final List<SyncRawAiMemory> aiMemories;
   final List<SyncRawAiMemorySource> aiMemorySources;
+  final List<SyncRawAiRecap> aiRecaps;
 }

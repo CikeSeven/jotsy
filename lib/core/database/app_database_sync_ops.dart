@@ -13,7 +13,8 @@ part of 'app_database.dart';
 /// [DateTime] 与数据类的开销。日记不读 `content_text`（由正文推出，不参与哈希）。
 mixin _AppDatabaseSyncOps on _$AppDatabase {
   /// 在一个事务里读出日记、标签、标签关联、日记本、成员关系、留言、模板、
-  /// 纪念日、这天的心情、待办清单、待办与专注记录的原始行。草稿不同步，不读。
+  /// 纪念日、这天的心情、待办清单、待办、专注记录、AI 记忆与实体、AI 回顾的
+  /// 原始行。草稿、AI 对话与读后回应不同步，不读。
   Future<SyncRawSnapshot> readSyncRows() {
     return transaction(() async {
       final diaryRows = await customSelect(
@@ -80,6 +81,12 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
       final memorySourceRows = await customSelect(
         'SELECT memory_id, source_kind, source_id, quote, created_at '
         'FROM ai_memory_sources',
+      ).get();
+      final recapRows = await customSelect(
+        'SELECT id, result_id, period_start, period_end, scope, title, '
+        'content, persona_id, meta, created_at FROM ai_results '
+        'WHERE kind = ?',
+        variables: <Variable<Object>>[Variable.withString(AiResultKind.recap)],
       ).get();
 
       return SyncRawSnapshot(
@@ -301,6 +308,21 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
               sourceKind: row.data['source_kind'] as String,
               sourceId: row.data['source_id'] as String,
               quote: row.data['quote'] as String?,
+              createdAt: _syncInt(row.data['created_at']),
+            ),
+        ],
+        aiRecaps: <SyncRawAiRecap>[
+          for (final row in recapRows)
+            SyncRawAiRecap(
+              localId: _syncInt(row.data['id']),
+              resultId: row.data['result_id'] as String,
+              periodStart: _syncIntOrNull(row.data['period_start']),
+              periodEnd: _syncIntOrNull(row.data['period_end']),
+              scope: row.data['scope'] as String,
+              title: row.data['title'] as String,
+              content: row.data['content'] as String,
+              personaId: row.data['persona_id'] as String?,
+              meta: row.data['meta'] as String,
               createdAt: _syncInt(row.data['created_at']),
             ),
         ],

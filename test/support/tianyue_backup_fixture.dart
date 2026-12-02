@@ -9,7 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// 天悦日记数据库导出 / 备份的测试夹具。
 ///
-/// 表结构与天悦日记 v1.9.0（Drift schema v37）保持一致；默认通过初始化带
+/// 表结构与天悦日记 v1.9.0（Drift schema v45）保持一致；默认通过初始化带
 /// reserved space 的 SQLite 文件头并按 SQLCipher 4（或 3）规范加密，产出
 /// 与真实天悦日记字节级一致的 `db.sqlite` + `keystore` + `Assets/` 压缩包。
 class TianyueBackupFixture {
@@ -61,6 +61,8 @@ class TianyueBackupFixture {
         'id INTEGER PRIMARY KEY AUTOINCREMENT, '
         'feel_type INTEGER, '
         'title TEXT, '
+        'asset_path TEXT, '
+        'asset_type INTEGER DEFAULT 0, '
         'is_deleted INTEGER DEFAULT 0)',
     'CREATE TABLE IF NOT EXISTS weathers ('
         'id INTEGER PRIMARY KEY AUTOINCREMENT, '
@@ -158,12 +160,15 @@ class TianyueBackupFixture {
 
   void feel(
     int id,
-    int feelType, {
+    int? feelType, {
     String? title,
+    String? assetPath,
+    int assetType = 0,
     int isDeleted = 0,
   }) => database.execute(
-    'INSERT INTO feels (id, feel_type, title, is_deleted) VALUES (?, ?, ?, ?)',
-    [id, feelType, title, isDeleted],
+    'INSERT INTO feels (id, feel_type, title, asset_path, asset_type, is_deleted) '
+    'VALUES (?, ?, ?, ?, ?, ?)',
+    [id, feelType, title, assetPath, assetType, isDeleted],
   );
 
   void weather(

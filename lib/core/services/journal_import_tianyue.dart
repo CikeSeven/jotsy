@@ -16,7 +16,7 @@ import 'journal_import_tianyue_sqlcipher.dart';
 import 'journal_import_tianyue_wal.dart';
 
 /// 解析天悦日记（Tianyue Diary）的导出与备份（依据应用 1.9.0 反编译，数据库
-/// 结构版本 37）：
+/// 结构版本 45，兼容 ≤ 42 的 `delete_state` 列）：
 ///
 /// 1. **数据库导出 / 备份（推荐，信息最完整）**：
 ///    - 「导出日记 › 数据库（.zip）」或云盘/本地备份（`TianYueDiaryBackup-*.zip`、
@@ -33,21 +33,23 @@ import 'journal_import_tianyue_wal.dart';
 /// 数据库映射（`diaries` 主表与关联表）：
 /// - `id` → 稳定键；`diary_at`（Drift 默认 Unix 秒）→ 发表时间（缺省回退
 ///   `create_at`）；`update_at` → 更新时间；
-/// - `title` → 标题；`content`（flutter_quill Delta JSON）→ 富文本正文（含
-///   `image`/`video`/`audio`/`other`/`custom`/`divider` 嵌入，非法时回退
-///   `plain_content`）；缩略图格媒体（`medias.application == 1`）接在正文后；
+/// - `title` → 标题（`title` 为空时若正文首个非空行为纯文本一级标题则回退提取，
+///   并从正文剥离以免重复展示）；`content`（flutter_quill Delta JSON）→ 富文本
+///   正文（含 `image`/`video`/`audio`/`other`/`custom`/`divider` 嵌入，非法时
+///   回退 `plain_content`）；缩略图格媒体（`medias.application == 1`）接在正文后；
 /// - `category_id` → 所在日记本（支持多级父子分类，拼作 `父分类 / 子分类`）；
 ///   `diaries_tags` → `tags` 标签（支持父子标签，去重）；
-/// - `feel_id` → `feels`（内置 8 种心情映射 1~5 级，自定义原名保留在 metadata）；
+/// - `feel_id` → `feels`（内置 8 种心情映射 1~5 级，支持按 `asset_path` 补判，
+///   自定义原名与自定义图标路径保留在 metadata）；
 ///   `weather_id` → `weathers`（实况文案/名称 + 温度）；
 ///   `location_id` → `locations`（地名 + WGS-84 坐标，`coord == 0` 的历史
-///   GCJ-02 坐标自动转回 WGS-84）；
+///   GCJ-02 坐标自动转回 WGS-84；仅含经纬度时回退格式化坐标作地名）；
 /// - `sequence > 0` → 置顶；`comments`（含评论媒体 `medias.comment_id`）接在
 ///   正文末尾分割线后；
-/// - 回收站（`is_deleted == 1`）、永久删除墓碑（`is_deleted == -1`）与模板
-///   （`diary_templates.diary_id`）均不导入；`secret == 1` 的上锁日记标记为
-///   `locked: true`，由导入会话按用户选择放入受保护的上锁日记本、跳过或明确
-///   提示后导入，绝不在未告知的情况下暴露到首页或全局搜索。
+/// - 回收站（`is_deleted == 1` / 旧版 `delete_state == 1`）、永久删除墓碑
+///   （`-1`）与模板（`diary_templates.diary_id`）均不导入；`secret == 1` 的上锁
+///   日记标记为 `locked: true`，由导入会话按用户选择放入受保护的上锁日记本、
+///   跳过或明确提示后导入，绝不在未告知的情况下暴露到首页或全局搜索。
 JournalImportParseResult parseTianyueDiaryExport(
   JournalImportInput input,
   JournalMediaStager media, {
@@ -331,9 +333,8 @@ JournalImportParseResult _parseDatabase(
     pendingAudioPaths: pendingAudioPaths,
   );
 
-  final where = <String>[
-    if (diaryColumns.contains('is_deleted')) 'COALESCE(is_deleted, 0) = 0',
-  ];
+  final activeFilter = schema.activeFilter(diaryColumns);
+  final where = <String>[?activeFilter];
   final orderBy = <String>[
     if (diaryColumns.contains('diary_at')) 'diary_at',
     if (diaryColumns.contains('create_at')) 'create_at',
@@ -369,12 +370,14 @@ JournalImportParseResult _parseDatabase(
       continue;
     }
     final modified = tianyueTime(row['update_at']);
+    final explicitTitle = journalString(tianyueColumnText(row['title'])) ?? '';
     final writer = JournalBlockWriter();
-    body.writeDiary(
+    final extractedTitle = body.writeDiary(
       writer,
       content: tianyueColumnText(row['content']),
       plainContent: tianyueColumnText(row['plain_content']),
       diaryMedias: medias.byDiary[id] ?? const <TianyueMediaRecord>[],
+      extractLeadingTitle: explicitTitle.isEmpty,
     );
     body.writeComments(writer, comments[id] ?? const <TianyueCommentRecord>[]);
     final built = writer.build();
@@ -400,7 +403,7 @@ JournalImportParseResult _parseDatabase(
     entries.add(
       JournalImportEntry(
         sourceKey: keys.unique(rawSourceKey),
-        title: journalString(row['title']) ?? '',
+        title: explicitTitle.isNotEmpty ? explicitTitle : extractedTitle,
         contentJson: built.contentJson,
         contentText: built.contentText,
         createdAt: createdAt,

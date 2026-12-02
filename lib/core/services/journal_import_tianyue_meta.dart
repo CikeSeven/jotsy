@@ -5,7 +5,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'journal_import_support.dart';
 
 /// 天悦日记的心情、天气、位置、时间与其他元数据换算（依据应用 1.9.0 反编译，
-/// 数据库结构版本 37）。
+/// 数据库结构版本 45，兼容 ≤ 42 的历史表结构）。
 ///
 /// 纯函数，无 IO。
 
@@ -34,6 +34,19 @@ const List<int> tianyueFeelLevels = <int>[
   1, // 7: 愤怒
 ];
 
+/// 内置心情 `asset_path` 文件主干（小写）到 `feel_type` 的映射，用于兼容
+/// 历史版本或缺失 `feel_type` 但保留内置 Rive 资源路径的记录。
+const Map<String, int> _tianyueFeelAssetTypes = <String, int>{
+  'feel_pingchang': 0,
+  'feel_weixiao': 1,
+  'feel_kaixin': 2,
+  'feel_kaihuai': 3,
+  'feel_beishang': 4,
+  'feel_weiqu': 5,
+  'feel_daku': 6,
+  'feel_fennv': 7,
+};
+
 /// 8 种内置天气的名称（`weathers.weather_type` 为 0~7，对应
 /// `assets/rivs/weather_*.riv`）。
 const List<String> tianyueWeatherNames = <String>[
@@ -48,22 +61,53 @@ const List<String> tianyueWeatherNames = <String>[
 ];
 
 /// `feels` 表的一条记录。
+///
+/// 天悦 1.9.0 中内置心情以 `feel_type`（0~7）表示；用户自定义图片心情通过
+/// `FeelListCubit.created` 仅写入 `asset_path` 与 `asset_type == 1`，`feel_type`
+/// 与 `title` 均为空；历史数据或编辑图标后的行也可能同时带有 `asset_path`。
 class TianyueFeel {
-  const TianyueFeel({this.feelType, this.title});
+  const TianyueFeel({
+    this.feelType,
+    this.title,
+    this.assetPath,
+    this.assetType,
+  });
 
   final int? feelType;
   final String? title;
+  final String? assetPath;
+  final int? assetType;
 
-  int? get moodLevel =>
-      feelType != null && feelType! >= 0 && feelType! < tianyueFeelLevels.length
-      ? tianyueFeelLevels[feelType!]
-      : null;
+  /// 解析后的内置心情编号（0~7）：优先 `feel_type`，缺失时再尝试匹配内置
+  /// `asset_path` 资源名，最后在 `feel_type == null` 时匹配内置中文名。
+  int? get resolvedFeelType {
+    if (feelType != null &&
+        feelType! >= 0 &&
+        feelType! < tianyueFeelLevels.length) {
+      return feelType;
+    }
+    final asset = assetPath;
+    if (asset != null) {
+      final fromAsset = _tianyueFeelAssetTypes[_tianyueAssetStem(asset)];
+      if (fromAsset != null) return fromAsset;
+    }
+    if (feelType == null && title != null) {
+      final index = tianyueFeelNames.indexOf(title!);
+      if (index >= 0) return index;
+    }
+    return null;
+  }
 
-  String? get displayName =>
-      title ??
-      (feelType != null && feelType! >= 0 && feelType! < tianyueFeelNames.length
-          ? tianyueFeelNames[feelType!]
-          : null);
+  int? get moodLevel {
+    final type = resolvedFeelType;
+    return type == null ? null : tianyueFeelLevels[type];
+  }
+
+  String? get displayName {
+    if (title != null) return title;
+    final type = resolvedFeelType;
+    return type == null ? null : tianyueFeelNames[type];
+  }
 }
 
 /// `weathers` 表的一条记录。
@@ -106,6 +150,9 @@ class TianyueWeather {
 /// 天悦日记在早期版本直接把高德定位返回的 GCJ-02 坐标写进表里（`coord == 0`
 /// 或为空），后来改为先转 WGS-84 再写并标记 `coord == 1`；地图页绘制时会对
 /// `coord == 0` 的行做 `gcj02towgs84`，这里沿用同一口径保证导入后坐标准确。
+/// 当逆地理编码未产出地名（`title` 与省市区均为空）但存在合法经纬度时，
+/// [displayName] 回退为格式化后的 WGS-84 坐标文本，避免本应用预览页和卡片因
+/// 缺少展示名称而把定位整项隐藏。
 class TianyueLocation {
   const TianyueLocation({
     this.title,
@@ -132,7 +179,11 @@ class TianyueLocation {
       if (city != null && city != province) city!,
       if (district != null) district!,
     ];
-    return parts.isEmpty ? null : parts.join(' ');
+    if (parts.isNotEmpty) return parts.join(' ');
+    final coordinate = wgs84Coordinate;
+    if (coordinate == null) return null;
+    return '${coordinate.latitude.toStringAsFixed(4)}, '
+        '${coordinate.longitude.toStringAsFixed(4)}';
   }
 
   ({double latitude, double longitude})? get wgs84Coordinate {
@@ -200,8 +251,8 @@ DateTime? parseTianyueFileNameDate(String stem) {
   return null;
 }
 
-/// 保留本应用没有直接对应字段的原始信息（心情原名、风向湿度、评分、收藏、
-/// 上锁标记、浏览量），随日记的 import metadata 与备份保存。
+/// 保留本应用没有直接对应字段的原始信息（心情原名/自定义图标路径、风向湿度、
+/// 评分、收藏、上锁标记、浏览量），随日记的 import metadata 与备份保存。
 Map<String, Object?> tianyueDetails(
   Row row, {
   TianyueFeel? feel,
@@ -209,10 +260,18 @@ Map<String, Object?> tianyueDetails(
 }) {
   final score = journalNumber(row['score']);
   final viewCount = journalNumber(row['view_count'])?.toInt();
+  final feelType = feel?.feelType ?? feel?.resolvedFeelType;
+  final feelAsset =
+      feel != null &&
+          feel.assetPath != null &&
+          (feel.assetType == 1 || feel.resolvedFeelType == null)
+      ? feel.assetPath
+      : null;
   return <String, Object?>{
     if (feel != null) ...<String, Object?>{
       'mood': ?feel.displayName,
-      'feelType': ?feel.feelType,
+      'feelType': ?feelType,
+      'feelAsset': ?feelAsset,
     },
     if (weather != null) ...<String, Object?>{
       'windDirection': ?weather.windDirection,
@@ -299,4 +358,12 @@ num? _parseTemperature(String? raw) {
   if (raw == null) return null;
   final match = RegExp(r'-?\d+(?:\.\d+)?').firstMatch(raw);
   return match == null ? null : num.tryParse(match.group(0)!);
+}
+
+String _tianyueAssetStem(String raw) {
+  final normalized = raw.trim().replaceAll('\\', '/');
+  final slash = normalized.lastIndexOf('/');
+  final base = slash < 0 ? normalized : normalized.substring(slash + 1);
+  final dot = base.lastIndexOf('.');
+  return (dot > 0 ? base.substring(0, dot) : base).toLowerCase();
 }

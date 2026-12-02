@@ -177,6 +177,34 @@ void main() {
     expect(find.byTooltip(l10n.cloudBackupRemoveTarget), findsOneWidget);
   });
 
+  testWidgets(
+    '123pan preset pre-fills unified URL and allows root directory /',
+    (tester) async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      final pan123 = webDavPresets.firstWhere((p) => p.id == '123pan');
+      await pumpPage(
+        tester,
+        CloudBackupTargetPage(target: draft(pan123), isNew: true),
+      );
+
+      expect(find.text('https://webdav.123pan.cn/webdav/'), findsOneWidget);
+      await tester.enterText(
+        fieldWithLabel(l10n.webDavUsername),
+        '13800138000',
+      );
+      await tester.enterText(fieldWithLabel(l10n.webDavPassword), 'app-pass');
+      await tester.enterText(fieldWithLabel(l10n.webDavRemoteDirectory), '/');
+      await tester.tap(find.text(l10n.cloudBackupSaveConfig));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.cloudBackupConfigSaved), findsOneWidget);
+      final saved = targets.targets.single;
+      expect(saved.presetId, '123pan');
+      expect(saved.config['serverUrl'], 'https://webdav.123pan.cn/webdav/');
+      expect(saved.config['remoteDirectory'], '/');
+    },
+  );
+
   testWidgets('virtual-host-only S3 presets lock path-style access off', (
     tester,
   ) async {

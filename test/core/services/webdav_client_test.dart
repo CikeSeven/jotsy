@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/cloud_backup_models.dart';
+import 'package:node_diary/core/services/cloud_backup_webdav.dart';
 import 'package:node_diary/core/services/webdav_client.dart';
 import 'package:node_diary/core/services/webdav_models.dart';
 
@@ -25,40 +28,59 @@ void main() {
     }
   });
 
-  WebDavConfig config({String remoteDirectory = '/jotsy/nested/'}) {
+  WebDavConfig config({
+    String? serverUrl,
+    String remoteDirectory = '/jotsy/nested/',
+  }) {
     return WebDavConfig(
-      serverUrl: 'http://${server.address.host}:${server.port}/dav/',
+      serverUrl:
+          serverUrl ?? 'http://${server.address.host}:${server.port}/dav/',
       username: 'alice',
       password: 'secret',
       remoteDirectory: remoteDirectory,
     );
   }
 
-  test('sends Basic auth and recursively creates NAS directories', () async {
-    final client = WebDavClient(config: config());
-
-    await client.ensureDirectory(config().normalizedRemoteDirectory);
-
-    final mkcolPaths = requests
-        .where((request) => request.method == 'MKCOL')
-        .map((request) => request.path)
-        .toList();
-    expect(mkcolPaths, contains('/dav/jotsy/'));
-    expect(mkcolPaths, contains('/dav/jotsy/nested/'));
-    expect(
-      requests.every(
-        (request) =>
-            request.authorization ==
-            'Basic ${base64Encode(utf8.encode('alice:secret'))}',
-      ),
-      isTrue,
-    );
-  });
-
   test(
-    'uploads and downloads files without loading whole backup in client API',
+    'sends Basic auth, strict headers and recursively creates directories',
     () async {
       final client = WebDavClient(config: config());
+      addTearDown(client.close);
+
+      await client.ensureDirectory(config().normalizedRemoteDirectory);
+
+      final mkcols = requests
+          .where((request) => request.method == 'MKCOL')
+          .toList();
+      expect(mkcols.map((r) => r.path), ['/dav/jotsy/', '/dav/jotsy/nested/']);
+      expect(mkcols.every((r) => r.contentLength == 0), isTrue);
+      final propfinds = requests
+          .where((request) => request.method == 'PROPFIND')
+          .toList();
+      expect(
+        propfinds.every(
+          (r) =>
+              (r.contentType ?? '').startsWith('application/xml') &&
+              r.depth == '0',
+        ),
+        isTrue,
+      );
+      expect(
+        requests.every(
+          (request) =>
+              request.authorization ==
+              'Basic ${base64Encode(utf8.encode('alice:secret'))}',
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'uploads and downloads files with progress total without buffering',
+    () async {
+      final client = WebDavClient(config: config());
+      addTearDown(client.close);
       final local = File('${tempDir.path}/local.zip');
       await local.writeAsString('backup-body');
 
@@ -68,21 +90,29 @@ void main() {
         file: local,
       );
       final downloaded = File('${tempDir.path}/download.zip');
+      int? reportedTotal;
+      var reportedTransferred = 0;
       await client.downloadFile(
         remotePath: '/jotsy/nested/jotsy_backup_20260615_100000.zip',
         targetFile: downloaded,
+        onProgress: (transferred, total) {
+          reportedTransferred = transferred;
+          reportedTotal = total;
+        },
       );
 
       expect(await downloaded.readAsString(), 'backup-body');
-      expect(
-        requests.where((request) => request.method == 'PUT').single.body,
-        'backup-body',
-      );
+      expect(reportedTransferred, 'backup-body'.length);
+      expect(reportedTotal, 'backup-body'.length);
+      final put = requests.where((request) => request.method == 'PUT').single;
+      expect(put.body, 'backup-body');
+      expect(put.contentType, 'application/octet-stream');
     },
   );
 
   test('parses PROPFIND multistatus and skips directories', () async {
     final client = WebDavClient(config: config());
+    addTearDown(client.close);
     await client.ensureDirectory(config().normalizedRemoteDirectory);
     await File(
       '${tempDir.path}/dav/jotsy/nested/jotsy_backup_20260615_100000.zip',
@@ -100,8 +130,506 @@ void main() {
     );
   });
 
+  test(
+    'round-trips with Chinese serverUrl mount path (Alist/NAS) without 404',
+    () async {
+      await Directory('${tempDir.path}/dav/阿里云盘').create(recursive: true);
+      final remote = WebDavBackupRemote(
+        config: config(
+          serverUrl: 'http://${server.address.host}:${server.port}/dav/阿里云盘/',
+          remoteDirectory: '/我的备份/',
+        ),
+      );
+      addTearDown(remote.close);
+
+      await remote.prepare();
+      final local = File('${tempDir.path}/a.zip')..writeAsStringSync('hello');
+      await remote.upload(
+        file: local,
+        fileName: 'jotsy_backup_20260615_100000.zip',
+      );
+
+      final listed = await remote.listFiles();
+      final zipEntry = listed.firstWhere(
+        (entry) => entry.fileName == 'jotsy_backup_20260615_100000.zip',
+      );
+      expect(zipEntry.remoteId, '/我的备份/jotsy_backup_20260615_100000.zip');
+
+      final target = File('${tempDir.path}/out.zip');
+      await remote.download(entry: zipEntry, target: target);
+      expect(await target.readAsString(), 'hello');
+
+      await remote.delete(zipEntry);
+      final afterDelete = await remote.listFiles();
+      expect(
+        afterDelete.where((e) => e.fileName == zipEntry.fileName),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'does not MKCOL existing read-only mount root (Synology/Alist/Seafile)',
+    () async {
+      final mountServer = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      addTearDown(() => mountServer.close(force: true));
+      final seen = <(String, String)>[];
+      var subDirCreated = false;
+
+      mountServer.listen((request) async {
+        await request.drain<void>();
+        final path = Uri.decodeComponent(request.uri.path);
+        seen.add((request.method, path));
+        if (request.method == 'MKCOL' && path == '/Backup/') {
+          // 群晖共享文件夹 / Alist 挂载点 / Seafile 资料库根禁止 MKCOL。
+          request.response.statusCode = HttpStatus.forbidden;
+        } else if (request.method == 'PROPFIND' && path == '/Backup/') {
+          request.response.statusCode = 207;
+          request.response.write(
+            '<D:multistatus xmlns:D="DAV:"><D:response>'
+            '<D:href>/Backup/</D:href><D:propstat><D:prop>'
+            '<D:resourcetype><D:collection/></D:resourcetype>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>'
+            '</D:response></D:multistatus>',
+          );
+        } else if (request.method == 'PROPFIND' && path == '/Backup/jotsy/') {
+          if (!subDirCreated) {
+            request.response.statusCode = HttpStatus.notFound;
+          } else {
+            request.response.statusCode = 207;
+            request.response.write(
+              '<D:multistatus xmlns:D="DAV:"><D:response>'
+              '<D:href>/Backup/jotsy/</D:href><D:propstat><D:prop>'
+              '<D:resourcetype><D:collection/></D:resourcetype>'
+              '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>'
+              '</D:response></D:multistatus>',
+            );
+          }
+        } else if (request.method == 'MKCOL' && path == '/Backup/jotsy/') {
+          subDirCreated = true;
+          request.response.statusCode = HttpStatus.created;
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+
+      final remote = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl: 'http://${mountServer.address.host}:${mountServer.port}/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/Backup/jotsy/',
+        ),
+        postMkcolDelay: Duration.zero,
+      );
+      addTearDown(remote.close);
+
+      await remote.prepare();
+      expect(subDirCreated, isTrue);
+      expect(seen, isNot(contains(('MKCOL', '/Backup/'))));
+
+      // 目录已就绪时重新打开新实例列表，仅需 1 次 PROPFIND（0 次 MKCOL）。
+      seen.clear();
+      final second = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl: 'http://${mountServer.address.host}:${mountServer.port}/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/Backup/jotsy/',
+        ),
+      );
+      addTearDown(second.close);
+      expect(await second.listFiles(), isEmpty);
+      expect(seen, [('PROPFIND', '/Backup/jotsy/')]);
+    },
+  );
+
+  test('adapts to servers rejecting trailing slash on MKCOL and PROPFIND', () async {
+    final quirky = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => quirky.close(force: true));
+    var created = false;
+    final seen = <(String, String)>[];
+
+    quirky.listen((request) async {
+      await request.drain<void>();
+      seen.add((request.method, request.uri.path));
+      // 模拟不接受集合末尾斜杠的服务端：带 `/` 返回 404，不带 `/` 正常。
+      if (request.uri.path.endsWith('/')) {
+        request.response.statusCode = HttpStatus.notFound;
+      } else if (request.method == 'MKCOL' &&
+          request.uri.path == '/dav/jotsy') {
+        created = true;
+        request.response.statusCode = HttpStatus.noContent;
+      } else if (request.method == 'PROPFIND' &&
+          request.uri.path == '/dav/jotsy') {
+        if (!created) {
+          request.response.statusCode = HttpStatus.notFound;
+        } else {
+          request.response.statusCode = 207;
+          request.response.write(
+            '<D:multistatus xmlns:D="DAV:">'
+            '<D:response><D:href>/dav/jotsy</D:href><D:propstat><D:prop>'
+            '<D:resourcetype><D:collection/></D:resourcetype>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+            '<D:response><D:href>/dav/jotsy/a.zip</D:href><D:propstat><D:prop>'
+            '<D:resourcetype/><D:getcontentlength>3</D:getcontentlength>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+            '</D:multistatus>',
+          );
+        }
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+
+    final client = WebDavClient(
+      config: WebDavConfig(
+        serverUrl: 'http://${quirky.address.host}:${quirky.port}/dav/',
+        username: 'alice',
+        password: 'secret',
+        remoteDirectory: '/jotsy/',
+      ),
+    );
+    addTearDown(client.close);
+
+    await client.ensureDirectory('/jotsy/');
+    expect(created, isTrue);
+
+    seen.clear();
+    final files = await client.listFiles('/jotsy/');
+    expect(files.single.path, '/jotsy/a.zip');
+    // 已记住该服务端偏好无末尾斜杠，后续列表不再先试带斜杠。
+    expect(seen, [('PROPFIND', '/dav/jotsy')]);
+  });
+
+  test(
+    'follows same-host redirects with auth and strips auth on cross-host CDN redirect',
+    () async {
+      final cdnServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final davServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() async {
+        await cdnServer.close(force: true);
+        await davServer.close(force: true);
+      });
+
+      String? cdnAuthHeader;
+      cdnServer.listen((request) async {
+        await request.drain<void>();
+        cdnAuthHeader = request.headers.value(HttpHeaders.authorizationHeader);
+        if (cdnAuthHeader != null) {
+          // 模拟 123云盘 / 阿里云 OSS CDN 拒绝额外 Basic Authorization 头。
+          request.response.statusCode = HttpStatus.badRequest;
+        } else {
+          request.response.statusCode = HttpStatus.ok;
+          request.response.contentLength = 8;
+          request.response.write('cdn-data');
+        }
+        await request.response.close();
+      });
+
+      final expectedAuth = 'Basic ${base64Encode(utf8.encode('alice:secret'))}';
+      davServer.listen((request) async {
+        await request.drain<void>();
+        if (request.headers.value(HttpHeaders.authorizationHeader) !=
+            expectedAuth) {
+          request.response.statusCode = HttpStatus.unauthorized;
+          await request.response.close();
+          return;
+        }
+        if (request.method == 'PROPFIND' && request.uri.path == '/dav/jotsy/') {
+          // 同主机 308 重定向到规范路径，保留认证头。
+          request.response.statusCode = HttpStatus.permanentRedirect;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            '/real-dav/jotsy/',
+          );
+        } else if (request.method == 'PROPFIND' &&
+            request.uri.path == '/real-dav/jotsy/') {
+          request.response.statusCode = 207;
+          request.response.write(
+            '<D:multistatus xmlns:D="DAV:">'
+            '<D:response><D:href>/real-dav/jotsy/</D:href><D:propstat><D:prop>'
+            '<D:resourcetype><D:collection/></D:resourcetype>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+            '<D:response><D:href>/real-dav/jotsy/backup.zip</D:href><D:propstat><D:prop>'
+            '<D:resourcetype/><D:getcontentlength>8</D:getcontentlength>'
+            '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+            '</D:multistatus>',
+          );
+        } else if (request.method == 'GET' &&
+            request.uri.path == '/dav/jotsy/backup.zip') {
+          // 跨主机 302 到 CDN（使用不同主机名 localhost vs 127.0.0.1）。
+          request.response.statusCode = HttpStatus.found;
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://localhost:${cdnServer.port}/signed/backup.zip?token=ok',
+          );
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+
+      final client = WebDavClient(
+        config: WebDavConfig(
+          serverUrl: 'http://127.0.0.1:${davServer.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+      );
+      addTearDown(client.close);
+
+      final files = await client.listFiles('/jotsy/');
+      expect(files.single.path, '/jotsy/backup.zip');
+
+      final out = File('${tempDir.path}/cdn_out.zip');
+      await client.downloadFile(remotePath: files.single.path, targetFile: out);
+      expect(await out.readAsString(), 'cdn-data');
+      expect(cdnAuthHeader, isNull);
+    },
+  );
+
+  test('authenticates with HTTP Digest including stale nonce refresh', () async {
+    final digestServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => digestServer.close(force: true));
+    var currentNonce = 'nonce-v1';
+    var nonceRotated = false;
+    var requestsSeen = 0;
+
+    bool verifyDigest(String? header, String method, String uriPath) {
+      if (header == null || !header.startsWith('Digest ')) return false;
+      String? param(String name) {
+        final match = RegExp(
+          '$name=(?:"([^"]*)"|([^,\\s]+))',
+        ).firstMatch(header);
+        return match?.group(1) ?? match?.group(2);
+      }
+
+      if (param('nonce') != currentNonce) return false;
+      final nc = param('nc');
+      final cnonce = param('cnonce');
+      final response = param('response');
+      if (nc == null || cnonce == null || response == null) return false;
+      String h(String s) => sha256.convert(utf8.encode(s)).toString();
+      final ha1 = h('alice:NAS:secret');
+      final ha2 = h('$method:$uriPath');
+      final expected = h('$ha1:$currentNonce:$nc:$cnonce:auth:$ha2');
+      return response == expected;
+    }
+
+    digestServer.listen((request) async {
+      await request.drain<void>();
+      requestsSeen++;
+      final auth = request.headers.value(HttpHeaders.authorizationHeader);
+      if (request.uri.path == '/dav/jotsy/file.zip' && !nonceRotated) {
+        nonceRotated = true;
+        currentNonce = 'nonce-v2';
+        request.response.statusCode = HttpStatus.unauthorized;
+        request.response.headers.set(
+          HttpHeaders.wwwAuthenticateHeader,
+          'Digest realm="NAS", nonce="$currentNonce", qop="auth", '
+          'algorithm=SHA-256, stale=true',
+        );
+        await request.response.close();
+        return;
+      }
+      if (!verifyDigest(auth, request.method, request.uri.path)) {
+        request.response.statusCode = HttpStatus.unauthorized;
+        request.response.headers.set(
+          HttpHeaders.wwwAuthenticateHeader,
+          'Digest realm="NAS", nonce="$currentNonce", qop="auth", '
+          'algorithm=SHA-256',
+        );
+        await request.response.close();
+        return;
+      }
+      if (request.method == 'PROPFIND') {
+        request.response.statusCode = 207;
+        request.response.write(
+          '<D:multistatus xmlns:D="DAV:">'
+          '<D:response><D:href>/dav/jotsy/</D:href><D:propstat><D:prop>'
+          '<D:resourcetype><D:collection/></D:resourcetype>'
+          '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+          '<D:response><D:href>/dav/jotsy/file.zip</D:href><D:propstat><D:prop>'
+          '<D:resourcetype/><D:getcontentlength>4</D:getcontentlength>'
+          '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>'
+          '</D:multistatus>',
+        );
+      } else if (request.method == 'GET') {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.write('ok!!');
+      }
+      await request.response.close();
+    });
+
+    final client = WebDavClient(
+      config: WebDavConfig(
+        serverUrl:
+            'http://${digestServer.address.host}:${digestServer.port}/dav/',
+        username: 'alice',
+        password: 'secret',
+        remoteDirectory: '/jotsy/',
+      ),
+    );
+    addTearDown(client.close);
+
+    final files = await client.listFiles('/jotsy/');
+    expect(files.single.fileName, 'file.zip');
+
+    final out = File('${tempDir.path}/digest.zip');
+    await client.downloadFile(remotePath: files.single.path, targetFile: out);
+    expect(await out.readAsString(), 'ok!!');
+    // 1) Basic->401, 2) Digest PROPFIND->207, 3) stale 401, 4) refreshed Digest GET->200
+    expect(requestsSeen, 4);
+  });
+
+  test(
+    'rejects HTML 200 login page as protocol failure in WebDavBackupRemote',
+    () async {
+      final htmlServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => htmlServer.close(force: true));
+      htmlServer.listen((request) async {
+        await request.drain<void>();
+        request.response.statusCode = HttpStatus.ok;
+        request.response.write(
+          '<html><body>Not a WebDAV endpoint</body></html>',
+        );
+        await request.response.close();
+      });
+
+      final remote = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl: 'http://${htmlServer.address.host}:${htmlServer.port}/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+      );
+      addTearDown(remote.close);
+
+      await expectLater(
+        remote.prepare(),
+        throwsA(
+          isA<CloudBackupException>().having(
+            (e) => e.failure,
+            'failure',
+            CloudBackupFailure.protocol,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'recovers from eventual consistency after MKCOL and deleted dir before PUT',
+    () async {
+      final flaky = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => flaky.close(force: true));
+      var dirExists = false;
+      var staleNotFoundAfterMkcol = true;
+      var deleteBeforeFirstPut = true;
+      String? storedBody;
+
+      flaky.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        if (request.method == 'PROPFIND' && request.uri.path == '/dav/jotsy/') {
+          if (!dirExists ||
+              (request.headers.value('depth') == '1' &&
+                  staleNotFoundAfterMkcol)) {
+            if (dirExists && request.headers.value('depth') == '1') {
+              staleNotFoundAfterMkcol = false;
+            }
+            request.response.statusCode = HttpStatus.notFound;
+          } else {
+            request.response.statusCode = 207;
+            request.response.write(
+              '<D:multistatus xmlns:D="DAV:"><D:response>'
+              '<D:href>/dav/jotsy/</D:href><D:propstat><D:prop>'
+              '<D:resourcetype><D:collection/></D:resourcetype>'
+              '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat>'
+              '</D:response></D:multistatus>',
+            );
+          }
+        } else if (request.method == 'MKCOL' &&
+            request.uri.path == '/dav/jotsy/') {
+          dirExists = true;
+          request.response.statusCode = HttpStatus.created;
+        } else if (request.method == 'PUT' &&
+            request.uri.path == '/dav/jotsy/test.pack') {
+          if (deleteBeforeFirstPut) {
+            deleteBeforeFirstPut = false;
+            dirExists = false;
+            request.response.statusCode = HttpStatus.notFound;
+          } else {
+            storedBody = body;
+            request.response.statusCode = HttpStatus.created;
+          }
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+
+      final remote = WebDavBackupRemote(
+        config: WebDavConfig(
+          serverUrl: 'http://${flaky.address.host}:${flaky.port}/dav/',
+          username: 'alice',
+          password: 'secret',
+          remoteDirectory: '/jotsy/',
+        ),
+        postMkcolDelay: Duration.zero,
+      );
+      addTearDown(remote.close);
+
+      expect(await remote.listFiles(), isEmpty);
+      final file = File('${tempDir.path}/p.pack')
+        ..writeAsStringSync('pack-data');
+      await remote.upload(file: file, fileName: 'test.pack');
+      expect(storedBody, 'pack-data');
+    },
+  );
+
+  test(
+    'supports root remoteDirectory / when subfolder is placed in serverUrl',
+    () async {
+      final remote = WebDavBackupRemote(
+        config: config(
+          serverUrl:
+              'http://${server.address.host}:${server.port}/dav/JotsyRoot/',
+          remoteDirectory: '/',
+        ),
+        postMkcolDelay: Duration.zero,
+      );
+      addTearDown(remote.close);
+
+      await remote.prepare();
+      final local = File('${tempDir.path}/root.zip')
+        ..writeAsStringSync('root-ok');
+      await remote.upload(
+        file: local,
+        fileName: 'jotsy_backup_20260615_100000.zip',
+      );
+      final listed = await remote.listFiles();
+      final entry = listed.firstWhere(
+        (e) => e.fileName == 'jotsy_backup_20260615_100000.zip',
+      );
+      expect(entry.remoteId, '/jotsy_backup_20260615_100000.zip');
+
+      final out = File('${tempDir.path}/root_out.zip');
+      await remote.download(entry: entry, target: out);
+      expect(await out.readAsString(), 'root-ok');
+    },
+  );
+
   test('maps WebDAV error status to readable exception', () async {
     final client = WebDavClient(config: config(remoteDirectory: '/forbidden/'));
+    addTearDown(client.close);
 
     await expectLater(
       client.listFiles('/forbidden/'),
@@ -126,6 +654,9 @@ void _serveWebDav(
         method: request.method,
         path: request.uri.path,
         authorization: request.headers.value(HttpHeaders.authorizationHeader),
+        contentType: request.headers.value(HttpHeaders.contentTypeHeader),
+        contentLength: request.contentLength,
+        depth: request.headers.value('depth'),
         body: body,
       ),
     );
@@ -150,6 +681,8 @@ void _serveWebDav(
         final dir = Directory(target.path);
         if (await dir.exists()) {
           request.response.statusCode = HttpStatus.methodNotAllowed;
+        } else if (!await dir.parent.exists()) {
+          request.response.statusCode = HttpStatus.conflict;
         } else {
           await dir.create(recursive: false);
           request.response.statusCode = HttpStatus.created;
@@ -167,11 +700,17 @@ void _serveWebDav(
           'xml',
           charset: 'utf-8',
         );
-        request.response.write(await _multistatusXml(root, dir));
+        final depth = request.headers.value('depth')?.trim();
+        request.response.write(
+          await _multistatusXml(root, dir, includeChildren: depth != '0'),
+        );
         break;
       case 'PUT':
         final file = File(target.path);
-        await file.parent.create(recursive: true);
+        if (!await file.parent.exists()) {
+          request.response.statusCode = HttpStatus.conflict;
+          break;
+        }
         await file.writeAsString(body, flush: true);
         request.response.statusCode = HttpStatus.created;
         break;
@@ -182,6 +721,7 @@ void _serveWebDav(
           break;
         }
         request.response.statusCode = HttpStatus.ok;
+        request.response.contentLength = await file.length();
         await request.response.addStream(file.openRead());
         break;
       case 'DELETE':
@@ -206,40 +746,54 @@ FileSystemEntity _targetEntity(Directory root, String uriPath) {
   return File('${root.path}/$relative');
 }
 
-Future<String> _multistatusXml(Directory root, Directory dir) async {
+String _encodeHref(String relativePath, {bool directory = false}) {
+  final encoded = relativePath
+      .replaceAll('\\', '/')
+      .split('/')
+      .where((segment) => segment.isNotEmpty)
+      .map(Uri.encodeComponent)
+      .join('/');
+  return directory ? '/$encoded/' : '/$encoded';
+}
+
+Future<String> _multistatusXml(
+  Directory root,
+  Directory dir, {
+  required bool includeChildren,
+}) async {
   final buffer = StringBuffer(
     '<?xml version="1.0" encoding="utf-8"?>'
     '<D:multistatus xmlns:D="DAV:">',
   );
-  final dirHref =
-      '/${dir.path.substring(root.path.length + 1).replaceAll('\\', '/')}/';
+  final dirRel = dir.path.substring(root.path.length + 1);
+  final dirHref = _encodeHref(dirRel, directory: true);
   buffer.write(
     '<D:response><D:href>$dirHref</D:href><D:propstat><D:prop>'
     '<D:resourcetype><D:collection /></D:resourcetype>'
     '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
   );
-  await for (final entity in dir.list(followLinks: false)) {
-    final href =
-        '/${entity.path.substring(root.path.length + 1).replaceAll('\\', '/')}';
-    final stat = await entity.stat();
-    final isDirectory = entity is Directory;
-    buffer.write(
-      '<D:response><D:href>${isDirectory ? '$href/' : href}</D:href>',
-    );
-    buffer.write('<D:propstat><D:prop>');
-    if (isDirectory) {
-      buffer.write('<D:resourcetype><D:collection /></D:resourcetype>');
-    } else {
-      buffer.write('<D:resourcetype />');
-      buffer.write('<D:getcontentlength>${stat.size}</D:getcontentlength>');
+  if (includeChildren) {
+    await for (final entity in dir.list(followLinks: false)) {
+      final rel = entity.path.substring(root.path.length + 1);
+      final stat = await entity.stat();
+      final isDirectory = entity is Directory;
+      final href = _encodeHref(rel, directory: isDirectory);
+      buffer.write('<D:response><D:href>$href</D:href>');
+      buffer.write('<D:propstat><D:prop>');
+      if (isDirectory) {
+        buffer.write('<D:resourcetype><D:collection /></D:resourcetype>');
+      } else {
+        buffer.write('<D:resourcetype />');
+        buffer.write('<D:getcontentlength>${stat.size}</D:getcontentlength>');
+        buffer.write(
+          '<D:getlastmodified>${HttpDate.format(stat.modified.toUtc())}</D:getlastmodified>',
+        );
+        buffer.write('<D:getetag>"${stat.size}"</D:getetag>');
+      }
       buffer.write(
-        '<D:getlastmodified>${HttpDate.format(stat.modified.toUtc())}</D:getlastmodified>',
+        '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
       );
-      buffer.write('<D:getetag>"${stat.size}"</D:getetag>');
     }
-    buffer.write(
-      '</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>',
-    );
   }
   buffer.write('</D:multistatus>');
   return buffer.toString();
@@ -250,11 +804,17 @@ class _RecordedRequest {
     required this.method,
     required this.path,
     required this.authorization,
+    required this.contentType,
+    required this.contentLength,
+    required this.depth,
     required this.body,
   });
 
   final String method;
   final String path;
   final String? authorization;
+  final String? contentType;
+  final int contentLength;
+  final String? depth;
   final String body;
 }

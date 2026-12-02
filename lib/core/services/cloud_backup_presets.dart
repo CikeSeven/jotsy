@@ -71,7 +71,7 @@ const webDavPresets = <CloudBackupPreset>[
   CloudBackupPreset(
     id: '123pan',
     kind: CloudBackupKind.webDav,
-    urlTemplate: 'https://webdav-xxxx.pd1.123pan.cn/webdav',
+    url: 'https://webdav.123pan.cn/webdav/',
   ),
   CloudBackupPreset(
     id: 'openlist',
@@ -81,7 +81,7 @@ const webDavPresets = <CloudBackupPreset>[
   CloudBackupPreset(
     id: 'clouddrive2',
     kind: CloudBackupKind.webDav,
-    urlTemplate: 'http://192.168.1.2:19798/dav',
+    urlTemplate: 'http://192.168.1.2:19798/dav/',
   ),
   CloudBackupPreset(
     id: 'nextcloud',

@@ -329,66 +329,81 @@ class TodoFocusDialPainter extends CustomPainter {
     final inp = engine._lastInput;
     if (inp == null) return;
     final s = size.shortestSide;
-    final b = engine._badge.x;
-    final sc = engine._scale.x * (1 + 0.045 * inp.breath);
-    final rot = engine.rotation;
-    final radii = engine.currentRadii;
-    final st = engine._drawState(inp);
+    if (s <= 0) return;
+    final dx = (size.width - s) / 2;
+    final dy = (size.height - s) / 2;
+    final needsOffset = dx != 0 || dy != 0;
+    if (needsOffset) {
+      canvas.save();
+      canvas.translate(dx, dy);
+    }
+    try {
+      final b = engine._badge.x;
+      final sc = engine._scale.x * (1 + 0.045 * inp.breath);
+      final rot = engine.rotation;
+      final radii = engine.currentRadii;
+      final st = engine._drawState(inp);
 
-    Path paintOne(TodoFocusDialStyle id, double alpha) {
-      final baseR = TodoFocusDialStyles.containerRadius(id, s, inp.planMin);
-      final targetR = s * 0.47;
-      final r = (baseR + (targetR - baseR) * b.clamp(0.0, 1.2)) * sc;
-      final path = TodoFocusShapes.buildPath(
-        radii,
-        cx: s / 2,
-        cy: s / 2,
-        radius: r,
-        rotation: rot,
-      );
-      final fill = TodoFocusDialStyles.containerFill(id, colors);
-      canvas.drawPath(
-        path,
-        Paint()..color = fill.withValues(alpha: (fill.a * alpha).clamp(0, 1)),
-      );
-      final layerAlpha = alpha * (1 - b.clamp(0.0, 1.0));
-      if (layerAlpha > 0.003) {
-        TodoFocusDialStyles.drawLayer(
-          canvas: canvas,
-          style: id,
-          s: s,
-          st: st,
-          c: colors,
-          alpha: layerAlpha,
-          shapePath: path,
+      Path paintOne(TodoFocusDialStyle id, double alpha) {
+        final baseR = TodoFocusDialStyles.containerRadius(id, s, inp.planMin);
+        final targetR = s * 0.47;
+        final r = (baseR + (targetR - baseR) * b.clamp(0.0, 1.2)) * sc;
+        final path = TodoFocusShapes.buildPath(
+          radii,
+          cx: s / 2,
+          cy: s / 2,
           radius: r,
+          rotation: rot,
+        );
+        final fill = TodoFocusDialStyles.containerFill(id, colors);
+        canvas.drawPath(
+          path,
+          Paint()..color = fill.withValues(alpha: (fill.a * alpha).clamp(0, 1)),
+        );
+        final layerAlpha = alpha * (1 - b.clamp(0.0, 1.0));
+        if (layerAlpha > 0.003) {
+          TodoFocusDialStyles.drawLayer(
+            canvas: canvas,
+            style: id,
+            s: s,
+            st: st,
+            c: colors,
+            alpha: layerAlpha,
+            shapePath: path,
+            radius: r,
+          );
+        }
+        return path;
+      }
+
+      if (engine._prevStyle != null && engine._mix.x < 1) {
+        paintOne(engine._prevStyle!, (1 - engine._mix.x).clamp(0.0, 1.0));
+      }
+      final activePath = paintOne(engine._style, engine._mix.x.clamp(0.0, 1.0));
+
+      if (b > 0.002) {
+        canvas.drawPath(
+          activePath,
+          Paint()..color = colors.act.withValues(alpha: b.clamp(0.0, 1.0)),
         );
       }
-      return path;
-    }
 
-    if (engine._prevStyle != null && engine._mix.x < 1) {
-      paintOne(engine._prevStyle!, (1 - engine._mix.x).clamp(0.0, 1.0));
-    }
-    final activePath = paintOne(engine._style, engine._mix.x.clamp(0.0, 1.0));
-
-    if (b > 0.002) {
-      canvas.drawPath(
-        activePath,
-        Paint()..color = colors.act.withValues(alpha: b.clamp(0.0, 1.0)),
-      );
-    }
-
-    for (final p in engine._parts) {
-      final u = (p.life / p.maxLife).clamp(0.0, 1.0);
-      canvas.drawCircle(
-        Offset(p.x, p.y),
-        p.r * (1 - u * 0.5),
-        Paint()..color = colors.act.withValues(alpha: 1 - u),
-      );
+      for (final p in engine._parts) {
+        final u = (p.life / p.maxLife).clamp(0.0, 1.0);
+        canvas.drawCircle(
+          Offset(p.x, p.y),
+          p.r * (1 - u * 0.5),
+          Paint()..color = colors.act.withValues(alpha: 1 - u),
+        );
+      }
+    } finally {
+      if (needsOffset) {
+        canvas.restore();
+      }
     }
   }
 
   @override
-  bool shouldRepaint(TodoFocusDialPainter old) => old.colors != colors;
+  bool shouldRepaint(TodoFocusDialPainter old) =>
+      old.engine != engine || old.colors != colors;
 }

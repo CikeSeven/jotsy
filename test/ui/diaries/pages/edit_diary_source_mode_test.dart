@@ -180,6 +180,15 @@ void main() {
           tester.getRect(share).center.dx,
           lessThan(tester.getRect(toSource).center.dx),
         );
+        // 切换按钮使用 Markdown 专属图标，与工具栏“行内代码”（code）区分。
+        final sourceIcon = tester.widget<FaIcon>(
+          find.descendant(of: toSource, matching: find.byType(FaIcon)),
+        );
+        expect(sourceIcon.icon, FontAwesomeIcons.markdown.data);
+        expect(
+          sourceIcon.icon,
+          isNot(DiaryToolbarItem.inlineCode.iconData.data),
+        );
 
         // 切换到 Markdown 源码视图。
         await tester.tap(toSource);

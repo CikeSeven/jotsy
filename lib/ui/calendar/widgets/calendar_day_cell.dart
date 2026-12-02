@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_color_scheme.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/database/app_database.dart';
@@ -139,13 +140,25 @@ class CalendarDayCell extends StatelessWidget {
   bool get _weekendShaded =>
       options.highlightWeekends && _restDay && !isOutside;
 
-  /// 周末底色：中性灰，与热力的 primary 色阶、今天的 tertiary、选中的
-  /// primary 都不同色相。只换数字颜色时 tertiary 与正文黑字在亮色主题下
-  /// 几乎分不出来，铺一层底色才能一眼看出周末那两列。
-  static Color weekendColor(ColorScheme colorScheme) =>
-      colorScheme.surfaceContainerHighest.withValues(
-        alpha: colorScheme.brightness == Brightness.light ? 0.9 : 0.75,
-      );
+  /// 周末底色：取与热力 `primary` 约差 60° 色相的柔和 `tertiaryContainer`
+  /// （明显浅于“今天”的实色 `tertiaryContainer`），在亮暗主题与彩色种子下与
+  /// 热力一档拉开色相与明度距离（#460）；无彩色主题（灰 / 黑白）下
+  /// `tertiaryContainer` 在黑白亮色里偏深，改取低不透明度的 `tertiary` 保持
+  /// 轻盈灰底，依然与热力一档清晰区分。
+  static Color weekendColor(ColorScheme colorScheme) {
+    final isLight = colorScheme.brightness == Brightness.light;
+    if (isAchromaticColor(colorScheme.tertiary)) {
+      return colorScheme.tertiary.withValues(alpha: 0.1);
+    }
+    return colorScheme.tertiaryContainer.withValues(
+      alpha: isLight ? 0.42 : 0.35,
+    );
+  }
+
+  /// 周末着色底上的数字与星期栏文字色：与 [weekendColor] 同色系，呼应“休”
+  /// 角标，并与热力格的前景色形成第二重识别。
+  static Color weekendForeground(ColorScheme colorScheme) =>
+      colorScheme.tertiary;
 
   /// 范围内日期的浅底。
   static Color rangeColor(ColorScheme colorScheme) =>
@@ -224,6 +237,7 @@ class CalendarDayCell extends StatelessWidget {
         : isToday
         ? colorScheme.onTertiaryContainer
         : null;
+    final weekendTile = !isSelected && !isToday && !inRange && _weekendShaded;
     final indicator = CalendarCellIndicator.resolve(
       colorScheme,
       summary: summary,
@@ -231,7 +245,12 @@ class CalendarDayCell extends StatelessWidget {
       onFill: onFill,
     );
     return CalendarCellLayout(
-      number: _buildNumber(context, colorScheme, onFill: onFill),
+      number: _buildNumber(
+        context,
+        colorScheme,
+        onFill: onFill,
+        weekendTint: weekendTile,
+      ),
       bounds: _fillBounds,
       indicator: indicator,
       leadingBadge: _leadingBadge(colorScheme, onFill: onFill),
@@ -346,7 +365,11 @@ class CalendarDayCell extends StatelessWidget {
             borderRadius: innerRadius,
           ),
           child: CalendarCellLayout(
-            number: _buildNumber(context, colorScheme),
+            number: _buildNumber(
+              context,
+              colorScheme,
+              weekendTint: _weekendShaded,
+            ),
             bounds: _innerBounds,
             indicator: CalendarCellIndicator.resolve(
               colorScheme,
@@ -369,6 +392,7 @@ class CalendarDayCell extends StatelessWidget {
 
     final level = summary?.heatLevel(options.heatBasis) ?? 0;
     final heatColor = heatColorFor(colorScheme, level);
+    final weekendTile = level == 0 && _weekendShaded;
     final cardColor = ExpressiveSurfaces.cardColor(colorScheme);
     final foreground = level == 0
         ? null
@@ -383,13 +407,16 @@ class CalendarDayCell extends StatelessWidget {
         curve: ExpressiveMotion.effects,
         // 有数据时以热力色为准；没写的周末铺周末底色。
         decoration: BoxDecoration(
-          color: level == 0 && _weekendShaded
-              ? weekendColor(colorScheme)
-              : heatColor,
+          color: weekendTile ? weekendColor(colorScheme) : heatColor,
           borderRadius: innerRadius,
         ),
         child: CalendarCellLayout(
-          number: _buildNumber(context, colorScheme, onFill: foreground),
+          number: _buildNumber(
+            context,
+            colorScheme,
+            onFill: foreground,
+            weekendTint: weekendTile,
+          ),
           bounds: _innerBounds,
           leadingBadge: _leadingBadge(colorScheme, onFill: foreground),
           trailingBadge: CalendarCellCountMark.resolve(
@@ -404,9 +431,10 @@ class CalendarDayCell extends StatelessWidget {
   }
 
   /// 热力色阶：primary 的四档不透明度。按透明度分档而非渐变，符合 DESIGN.md
-  /// 禁用渐变的约束；0 档为全透明（与无记录同色）。
+  /// 禁用渐变的约束；0 档为全透明（与无记录同色）。一档起点略高（0.28），
+  /// 与年视图 / 探索热力图节奏接近，并在明暗与各色系下与周末色带明显区分。
   static Color heatColorFor(ColorScheme colorScheme, int level) {
-    const alphas = <double>[0, 0.16, 0.32, 0.56, 0.82];
+    const alphas = <double>[0, 0.28, 0.48, 0.70, 0.92];
     return colorScheme.primary.withValues(alpha: alphas[level.clamp(0, 4)]);
   }
 
@@ -437,6 +465,7 @@ class CalendarDayCell extends StatelessWidget {
     BuildContext context,
     ColorScheme colorScheme, {
     Color? onFill,
+    bool weekendTint = false,
   }) {
     final textTheme = Theme.of(context).textTheme;
     final Color color;
@@ -444,6 +473,8 @@ class CalendarDayCell extends StatelessWidget {
       color = onFill;
     } else if (isOutside) {
       color = colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
+    } else if (weekendTint) {
+      color = weekendForeground(colorScheme);
     } else {
       color = colorScheme.onSurface;
     }

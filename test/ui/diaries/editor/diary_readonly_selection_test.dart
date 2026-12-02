@@ -8,6 +8,7 @@ import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_selection_gestures.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.dart';
 import 'package:node_diary/ui/widgets/text_selection_menu/app_text_context_menu.dart';
 
@@ -69,20 +70,21 @@ void _expectHandleHitTargets(
   DiaryEditorController controller,
 ) {
   final selection = controller.state.selection!.normalized;
-  final editorBox = tester.renderObject<RenderBox>(
-    find.byType(af.AppFlowyEditor),
-  );
-  // 上游按宿主平台选择桌面/手机服务。即使 Linux 测试机不绘制手机把手，
-  // 也要验证水滴所在位置确实能命中编辑器，而非仅检查溢出的绘制结果。
+  final handleRegion = find.byType(DiarySelectionHandleGestureRegion);
+  expect(handleRegion, findsOneWidget);
+  final handleBox = tester.renderObject<RenderBox>(handleRegion);
+  // 收缩嵌入阅读页的选区把手由 OverlayPortal 里的把手手势区接管命中测试，
+  // 不给正文下方追加占位高度；验证水滴及下方触控区确实能命中把手手势区。
   for (final point in [
     _cursorRect(controller, selection.start).bottomCenter + const Offset(-6, 6),
     _cursorRect(controller, selection.end).bottomCenter + const Offset(6, 6),
+    _cursorRect(controller, selection.end).bottomCenter + const Offset(6, 32),
   ]) {
     expect(
       tester
           .hitTestOnBinding(point)
           .path
-          .any((entry) => identical(entry.target, editorBox)),
+          .any((entry) => identical(entry.target, handleBox)),
       isTrue,
       reason: 'The selection handle at $point must receive pointer events',
     );
@@ -105,6 +107,10 @@ void main() {
   testWidgets(
     'last-line selection handle touch targets receive pointer events',
     (tester) async {
+      DiaryEditorSelectionGestures.debugAssumeMobileService = true;
+      addTearDown(
+        () => DiaryEditorSelectionGestures.debugAssumeMobileService = false,
+      );
       for (final brightness in Brightness.values) {
         final controller = DiaryEditorController.fromContent(
           'alpha bravo charlie delta echo',
@@ -130,6 +136,10 @@ void main() {
   testWidgets('last-paragraph handles stay interactive after page scrolling', (
     tester,
   ) async {
+    DiaryEditorSelectionGestures.debugAssumeMobileService = true;
+    addTearDown(
+      () => DiaryEditorSelectionGestures.debugAssumeMobileService = false,
+    );
     final controller = DiaryEditorController.fromContent(
       List.filled(20, 'alpha bravo charlie delta echo').join('\n'),
       readOnly: true,

@@ -159,6 +159,8 @@ class _TodoFocusDialState extends State<TodoFocusDial>
     widget.onDragEnd?.call();
   }
 
+  static const double _endedScale = 0.58;
+
   @override
   Widget build(BuildContext context) {
     final reduce = ExpressiveMotion.reduceMotion(context);
@@ -167,7 +169,6 @@ class _TodoFocusDialState extends State<TodoFocusDial>
     final spEf = FocusMotionSpec.sampled(motion.ef);
     final ended = widget.mode == FocusDialMode.ended;
     final dialSize = widget.dialSize;
-    final wrapHeight = ended ? dialSize * 0.58 : dialSize;
     final style = widget.settings.appearance.dial;
     final digits = widget.settings.digits;
 
@@ -281,19 +282,32 @@ class _TodoFocusDialState extends State<TodoFocusDial>
           )
         : dialCore;
 
-    return AnimatedContainer(
+    // 完成态把占位高度与视觉缩放绑定在同一动画上，并用 OverflowBox 保持内部表盘始终按
+    // dialSize × dialSize 布局，避免收缩外框挤压画布导致徽章二次缩放且相对对勾偏移。
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: ended ? _endedScale : 1.0),
       duration: reduce ? Duration.zero : spDef.duration,
       curve: spDef.curve,
-      width: dialSize,
-      height: wrapHeight,
-      alignment: Alignment.topCenter,
-      child: AnimatedScale(
-        scale: ended ? 0.58 : 1.0,
-        alignment: Alignment.topCenter,
-        duration: reduce ? Duration.zero : spDef.duration,
-        curve: spDef.curve,
-        child: interactiveDial,
-      ),
+      child: interactiveDial,
+      builder: (BuildContext context, double scale, Widget? child) {
+        final clampedScale = scale.clamp(0.01, 2.0);
+        return SizedBox(
+          width: dialSize,
+          height: dialSize * clampedScale,
+          child: OverflowBox(
+            alignment: Alignment.topCenter,
+            minWidth: dialSize,
+            maxWidth: dialSize,
+            minHeight: dialSize,
+            maxHeight: dialSize,
+            child: Transform.scale(
+              scale: clampedScale,
+              alignment: Alignment.topCenter,
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -13,6 +13,7 @@ import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/todos/sections/todo_detail_body.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_banner.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_dial.dart';
+import 'package:node_diary/ui/todos/widgets/todo_focus_dial_painter.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_task_card.dart';
 
 import '../../support/fake_todo_notifications.dart';
@@ -163,6 +164,41 @@ void main() {
     await settle(tester);
     expect(find.text(l10n.todoFocusDoneTitle), findsOneWidget);
     expect(soundEngine.chimeCount, 1);
+
+    void expectEndedBadgeAligned() {
+      final dialFinder = find.byType(TodoFocusDial);
+      final dialWidget = tester.widget<TodoFocusDial>(dialFinder);
+      final paints = find.descendant(
+        of: dialFinder,
+        matching: find.byType(CustomPaint),
+      );
+      RenderBox? dialBox;
+      RenderBox? strokeBox;
+      for (final element in paints.evaluate()) {
+        final cp = element.widget as CustomPaint;
+        final box = element.renderObject! as RenderBox;
+        if (cp.painter is TodoFocusDialPainter) {
+          dialBox = box;
+        } else if (cp.painter != null) {
+          strokeBox = box;
+        }
+      }
+      expect(dialBox, isNotNull);
+      expect(strokeBox, isNotNull);
+      expect(dialBox!.size, Size.square(dialWidget.dialSize));
+      final dialRect = MatrixUtils.transformRect(
+        dialBox.getTransformTo(null),
+        Offset.zero & dialBox.size,
+      );
+      final strokeRect = MatrixUtils.transformRect(
+        strokeBox!.getTransformTo(null),
+        Offset.zero & strokeBox.size,
+      );
+      expect((dialRect.center - strokeRect.center).distance, lessThan(0.01));
+    }
+
+    expectEndedBadgeAligned();
+
     final id = (await todoRowTitled(tester, db, '写报告')).todoId;
     final seconds = await tester.runAsync(
       () => db.watchTodoFocusSeconds(id).first,
@@ -184,6 +220,7 @@ void main() {
     await tester.tap(find.byType(TodoFocusBanner));
     await settle(tester);
     expect(find.byType(TodoFocusPage), findsOneWidget);
+    expectEndedBadgeAligned();
     await tester.tap(find.text(l10n.todoFocusStop).last);
     await settle(tester);
     expect(find.byType(TodoFocusPage), findsNothing);

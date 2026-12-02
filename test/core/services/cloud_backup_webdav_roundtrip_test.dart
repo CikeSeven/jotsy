@@ -286,4 +286,70 @@ void main() {
       );
     },
   );
+
+  test(
+    'WebDAV incremental backup works with Chinese serverUrl mount path and root remoteDirectory /',
+    () async {
+      final remoteRoot = await Directory(
+        p.join(fixture.root.path, 'remote_cn'),
+      ).create();
+      await Directory(
+        p.join(remoteRoot.path, 'dav', '阿里云盘', '日记备份'),
+      ).create(recursive: true);
+      final server = await startWebDavFixture(remoteRoot);
+      final targets = await CloudBackupSettingsService.create();
+      addTearDown(() async {
+        targets.dispose();
+        await server.close(force: true);
+      });
+      final target = CloudBackupTarget.create(
+        kind: CloudBackupKind.webDav,
+        config: {
+          'serverUrl':
+              'http://${server.address.host}:${server.port}/dav/阿里云盘/日记备份/',
+          'username': 'audit',
+          'password': 'local-fixture-only',
+          'remoteDirectory': '/',
+        },
+      );
+      await targets.saveTarget(target);
+      CloudBackupService service() => CloudBackupService(
+        database: fixture.database,
+        settingsService: fixture.settings,
+        targets: targets,
+        webDavClientFactory: (config) =>
+            WebDavClient(config: config, clientFactory: realFixtureHttpClient),
+      );
+      await fixture.seedCurrentData();
+
+      final uploader = service();
+      final uploaded = await uploader.backupIncremental(
+        target,
+        resolveChain: (context) async => CloudIncrementalChainChoice(
+          chain: context.newChainId(),
+          password: '',
+        ),
+      );
+      expect(uploaded.outcome, CloudIncrementalBackupOutcome.uploaded);
+      // 第二次增量备份需要从 PROPFIND 列表下载已有 .idx，验证无双前缀 404。
+      expect(
+        (await uploader.backupIncremental(target)).outcome,
+        CloudIncrementalBackupOutcome.unchanged,
+      );
+
+      final listing = await service().listBackups(target);
+      expect(listing.incremental.snapshots, hasLength(1));
+      final opened = await service().openIncrementalSnapshot(
+        target,
+        listing.incremental.snapshots.single,
+        password: null,
+      );
+      addTearDown(opened.dispose);
+      await service().restoreIncremental(
+        target,
+        opened,
+        mode: BackupImportMode.replaceAll,
+      );
+    },
+  );
 }

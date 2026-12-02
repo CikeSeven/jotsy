@@ -8,6 +8,8 @@ import 'webdav_models.dart';
 ///
 /// 职责边界：
 /// - 协议细节在 [WebDavClient]；这里只负责备份目录、manifest 与错误归类；
+/// - 列表与连接校验优先直接 PROPFIND（目录已存在时仅 1 次请求，减少坚果云等限流
+///   消耗，也避免对已有共享文件夹/挂载点发送 MKCOL）；仅在 404 时再建目录；
 /// - 目录里的 `manifest.json` 记录每份备份的创建时间，只是辅助信息：列表以
 ///   PROPFIND 实际看到的 ZIP 为准，manifest 损坏或缺失时仍能展示与恢复；
 /// - manifest 写入失败不影响已成功的上传或删除（文件本身才是备份）。
@@ -15,11 +17,16 @@ class WebDavBackupRemote implements CloudBackupRemote {
   WebDavBackupRemote({
     required this._config,
     WebDavClient Function(WebDavConfig config)? clientFactory,
+    Future<void> Function(Duration)? sleep,
+    this.postMkcolDelay = const Duration(milliseconds: 500),
   }) : _clientFactory =
-           clientFactory ?? ((config) => WebDavClient(config: config));
+           clientFactory ?? ((config) => WebDavClient(config: config)),
+       _sleep = sleep ?? Future<void>.delayed;
 
   final WebDavConfig _config;
   final WebDavClient Function(WebDavConfig config) _clientFactory;
+  final Future<void> Function(Duration) _sleep;
+  final Duration postMkcolDelay;
   WebDavClient? _client;
 
   WebDavClient get _webDav => _client ??= _clientFactory(_config.validate());
@@ -27,7 +34,7 @@ class WebDavBackupRemote implements CloudBackupRemote {
   String get _directory => _config.normalizedRemoteDirectory;
 
   /// 本实例已确认过备份目录存在。增量备份在同一个实例里连续上传多个文件，
-  /// 每个文件都逐级 MKCOL 会白白多耗请求次数（坚果云每 30 分钟限 600 次）。
+  /// 避免每次上传前重复探查/建目录（坚果云每 30 分钟限 600 次）。
   bool _directoryReady = false;
 
   Future<void> _ensureDirectory() async {
@@ -38,8 +45,7 @@ class WebDavBackupRemote implements CloudBackupRemote {
 
   @override
   Future<void> prepare() => _guard(() async {
-    await _ensureDirectory();
-    await _webDav.listFiles(_directory);
+    await _listFiles();
   });
 
   @override
@@ -72,8 +78,26 @@ class WebDavBackupRemote implements CloudBackupRemote {
   });
 
   Future<List<WebDavRemoteFile>> _listFiles() async {
+    try {
+      final files = await _webDav.listFiles(_directory);
+      _directoryReady = true;
+      return files;
+    } on WebDavException catch (error) {
+      if (!error.isNotFound) rethrow;
+    }
+    _directoryReady = false;
     await _ensureDirectory();
-    return _webDav.listFiles(_directory);
+    try {
+      return await _webDav.listFiles(_directory);
+    } on WebDavException catch (error) {
+      if (!error.isNotFound) rethrow;
+      // 123云盘 / Alist / CloudDrive2 挂载网盘新建目录后可能短暂最终一致，
+      // 稍等一次后再列表确认，避免刚建完目录即报 404。
+      if (postMkcolDelay > Duration.zero) {
+        await _sleep(postMkcolDelay);
+      }
+      return _webDav.listFiles(_directory);
+    }
   }
 
   @override
@@ -84,11 +108,23 @@ class WebDavBackupRemote implements CloudBackupRemote {
   }) => _guard(() async {
     await _ensureDirectory();
     final remotePath = joinWebDavRemotePath(_directory, fileName);
-    await _webDav.putFile(
-      remotePath: remotePath,
-      file: file,
-      onProgress: onProgress,
-    );
+    try {
+      await _webDav.putFile(
+        remotePath: remotePath,
+        file: file,
+        onProgress: onProgress,
+      );
+    } on WebDavException catch (error) {
+      if (!error.isNotFound && !error.isConflict) rethrow;
+      // 远端目录在本次会话期间被外部删除时，重建一次目录后再重试上传。
+      _directoryReady = false;
+      await _ensureDirectory();
+      await _webDav.putFile(
+        remotePath: remotePath,
+        file: file,
+        onProgress: onProgress,
+      );
+    }
     final entry = WebDavBackupEntry(
       fileName: fileName,
       remotePath: remotePath,
@@ -127,7 +163,10 @@ class WebDavBackupRemote implements CloudBackupRemote {
   });
 
   @override
-  void close() {}
+  void close() {
+    _client?.close();
+    _client = null;
+  }
 
   String get _manifestPath =>
       joinWebDavRemotePath(_directory, webDavManifestFileName());
@@ -175,6 +214,13 @@ class WebDavBackupRemote implements CloudBackupRemote {
     } on WebDavConfigException catch (error) {
       throw CloudBackupException(CloudBackupFailure.config, error.message);
     } on WebDavException catch (error) {
+      if (error.isProtocolError) {
+        throw CloudBackupException(
+          CloudBackupFailure.protocol,
+          error.message,
+          error.statusCode,
+        );
+      }
       final status = error.statusCode;
       if (status == null) {
         throw CloudBackupException(CloudBackupFailure.network, error.message);

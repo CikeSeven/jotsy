@@ -4520,15 +4520,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudBackupHint123pan =>
-      '地址与密码照抄 123云盘「工具中心 → 第三方挂载」页面显示的内容（密码只显示一次）。';
+      '密码与地址以 123云盘「工具中心 → 第三方挂载」页面为准（密码只显示一次；旧账号的 pd1.123pan.cn 地址同样可用）。若已授权到指定目录，远程目录可填 /。';
 
   @override
   String get cloudBackupHintOpenList =>
-      '填写 Alist / OpenList 的地址（默认端口 5244，路径 /dav/），并在后台为该用户开启 WebDAV 读取与管理权限。经它挂载的各类网盘都可作为备份位置。';
+      '填写 Alist / OpenList 的地址（默认端口 5244，路径 /dav/），并在后台为该用户开启 WebDAV 读取与管理权限。远程目录第一级（或地址末尾）须是已挂载的网盘路径（如 /阿里云盘/jotsy/）。';
 
   @override
   String get cloudBackupHintCloudDrive2 =>
-      '填写 CloudDrive2 的地址（默认端口 19798，路径 /dav）与登录账号。';
+      '填写 CloudDrive2 的地址（默认端口 19798，路径 /dav/）与登录账号；远程目录第一级（或地址末尾）须是已挂载的网盘名称。';
 
   @override
   String get cloudBackupHintNextcloud =>
@@ -4539,7 +4539,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudBackupHintSeafile =>
-      '需服务器开启 SeafDAV；使用单点登录的账号需在网页设置单独的 WebDAV 密码。';
+      '需服务器开启 SeafDAV，用户名填登录邮箱；远程目录第一级（或地址末尾）须是已有资料库名称；单点登录账号需在网页设置单独的 WebDAV 密码。';
 
   @override
   String get cloudBackupHintSynology =>

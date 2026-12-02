@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/cloud_backup_presets.dart';
 import 'package:node_diary/core/services/webdav_models.dart';
 
 void main() {
@@ -18,6 +19,124 @@ void main() {
         'https://nas.example.com:5006/webdav/Jotsy%20Backups/%E6%89%8B%E6%9C%BA/',
       );
       expect(config.isConfigured, isTrue);
+    });
+
+    test(
+      'decodes percent-encoded remoteDirectory config input without double-decoding file paths',
+      () {
+        final config = WebDavConfig(
+          serverUrl: 'https://dav.example.com/dav/',
+          username: 'u',
+          password: 'p',
+          remoteDirectory: '/My%20Backups/%E6%89%8B%E6%9C%BA/',
+        ).validate();
+
+        expect(config.normalizedRemoteDirectory, '/My Backups/手机/');
+        expect(
+          config.remoteDirectoryUri.toString(),
+          'https://dav.example.com/dav/My%20Backups/%E6%89%8B%E6%9C%BA/',
+        );
+        // 来自 PROPFIND 的已解码文件名包含字面 %20 时不再二次解码。
+        expect(
+          config.resolveRemoteUri('/My Backups/a%20b.zip').toString(),
+          'https://dav.example.com/dav/My%20Backups/a%2520b.zip',
+        );
+      },
+    );
+
+    test(
+      'preserves literal %20, # and Chinese paths without double-decoding',
+      () {
+        final config = WebDavConfig(
+          serverUrl: 'http://192.168.1.2:5244/dav/阿里云盘/100%25/',
+          username: 'u',
+          password: 'p',
+          remoteDirectory: '/Jotsy #1/',
+        ).validate();
+
+        expect(config.basePathSegments, ['dav', '阿里云盘', '100%']);
+        expect(
+          config.baseUri.toString(),
+          'http://192.168.1.2:5244/dav/%E9%98%BF%E9%87%8C%E4%BA%91%E7%9B%98/100%25/',
+        );
+        expect(
+          config.resolveRemoteUri('/Jotsy #1/backup%20#1.zip').toString(),
+          'http://192.168.1.2:5244/dav/%E9%98%BF%E9%87%8C%E4%BA%91%E7%9B%98/'
+          '100%25/Jotsy%20%231/backup%2520%231.zip',
+        );
+      },
+    );
+
+    test('allows root remote directory / and strips userInfo from baseUri', () {
+      final subPathConfig = WebDavConfig(
+        serverUrl: 'https://u:p@dav.jianguoyun.com/dav/Jotsy/',
+        username: 'me@example.com',
+        password: 'app-password',
+        remoteDirectory: '/',
+      ).validate();
+
+      expect(
+        subPathConfig.baseUri.toString(),
+        'https://dav.jianguoyun.com/dav/Jotsy/',
+      );
+      expect(subPathConfig.normalizedRemoteDirectory, '/');
+      expect(
+        subPathConfig.resolveRemoteUri('/backup.zip').toString(),
+        'https://dav.jianguoyun.com/dav/Jotsy/backup.zip',
+      );
+      expect(joinWebDavRemotePath('/', 'backup.zip'), '/backup.zip');
+
+      final rootHostConfig = WebDavConfig(
+        serverUrl: 'https://u123-sub1.your-storagebox.de',
+        username: 'u123-sub1',
+        password: 'secret',
+        remoteDirectory: '/',
+      ).validate();
+      expect(
+        rootHostConfig.remoteDirectoryUri.toString(),
+        'https://u123-sub1.your-storagebox.de/',
+      );
+      expect(
+        rootHostConfig.resolveRemoteUri('/', directory: false).toString(),
+        'https://u123-sub1.your-storagebox.de/',
+      );
+    });
+
+    test('rejects empty remote directory and parent traversal file names', () {
+      expect(
+        () => WebDavConfig(
+          serverUrl: 'https://dav.example.com/dav/',
+          username: 'u',
+          password: 'p',
+          remoteDirectory: '   ',
+        ).validate(),
+        throwsA(isA<WebDavConfigException>()),
+      );
+      expect(
+        () => joinWebDavRemotePath('/jotsy/', '..'),
+        throwsA(isA<WebDavConfigException>()),
+      );
+    });
+
+    test('all WebDAV presets provide valid URLs and templates', () {
+      for (final preset in <CloudBackupPreset>[
+        customWebDavPreset,
+        ...webDavPresets,
+      ]) {
+        final sampleUrl = preset.url ?? preset.urlTemplate!;
+        final config = WebDavConfig(
+          serverUrl: sampleUrl,
+          username: 'user',
+          password: 'password',
+          remoteDirectory: preset.initialConfig()['remoteDirectory']! as String,
+        ).validate();
+        expect(config.baseUri.path, endsWith('/'), reason: preset.id);
+        expect(config.remoteDirectoryUri.path, endsWith('/jotsy/'));
+      }
+      final pan123 = webDavPresets.firstWhere((p) => p.id == '123pan');
+      expect(pan123.url, 'https://webdav.123pan.cn/webdav/');
+      final cd2 = webDavPresets.firstWhere((p) => p.id == 'clouddrive2');
+      expect(cd2.urlTemplate, endsWith('/dav/'));
     });
 
     test('rejects unsupported server urls and missing host', () {

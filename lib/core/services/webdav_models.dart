@@ -49,10 +49,28 @@ class WebDavConfig {
         remoteDirectory.trim().isNotEmpty;
   }
 
+  List<String> get basePathSegments {
+    final parsed = _parseServerUri(serverUrl);
+    return _decodeUriPathSegments(parsed);
+  }
+
   Uri get baseUri {
     final parsed = _parseServerUri(serverUrl);
-    final normalizedPath = _normalizeUriDirectoryPath(parsed.path);
-    return parsed.replace(path: normalizedPath, query: null, fragment: null);
+    final segments = _decodeUriPathSegments(parsed);
+    if (segments.isEmpty) {
+      return parsed.replace(
+        userInfo: '',
+        path: '/',
+        query: null,
+        fragment: null,
+      );
+    }
+    return parsed.replace(
+      userInfo: '',
+      pathSegments: <String>[...segments, ''],
+      query: null,
+      fragment: null,
+    );
   }
 
   String get normalizedUsername => username.trim();
@@ -69,15 +87,16 @@ class WebDavConfig {
 
   WebDavConfig validate() {
     // 触发 getter 内部的 URL/路径校验，并补充凭据完整性检查。
+    // 允许远程目录为 '/'：当用户已把子目录写进服务器地址（如坚果云子目录、
+    // 威联通共享文件夹、Alist/OpenList 挂载路径），或使用按目录隔离的子账号
+    // （如 123云盘授权目录、Hetzner 子账号）时，'/' 即指向目标备份目录。
     baseUri;
+    normalizedRemoteDirectory;
     if (normalizedUsername.isEmpty) {
       throw const WebDavConfigException('WebDAV 用户名不能为空');
     }
     if (password.isEmpty) {
       throw const WebDavConfigException('WebDAV 密码或 Token 不能为空');
-    }
-    if (normalizedRemoteDirectory == '/') {
-      throw const WebDavConfigException('WebDAV 远程目录不能为根目录');
     }
     return this;
   }
@@ -107,9 +126,13 @@ class WebDavConfig {
 
   Uri resolveRemoteUri(String remotePath, {bool directory = false}) {
     final base = baseUri;
-    final baseSegments = _pathSegments(base.path);
-    final remoteSegments = _pathSegments(remotePath);
-    final allSegments = <String>[...baseSegments, ...remoteSegments];
+    final allSegments = <String>[
+      ...basePathSegments,
+      ...splitLogicalPathSegments(remotePath),
+    ];
+    if (allSegments.isEmpty) {
+      return base.replace(path: '/');
+    }
     if (directory) {
       allSegments.add('');
     }
@@ -121,7 +144,7 @@ class WebDavConfig {
     if (trimmed.isEmpty) {
       throw const WebDavConfigException('WebDAV 远程目录不能为空');
     }
-    final segments = _pathSegments(trimmed);
+    final segments = _directorySegments(trimmed);
     if (segments.isEmpty) {
       return '/';
     }
@@ -133,15 +156,29 @@ class WebDavConfig {
     if (trimmed.isEmpty) {
       throw const WebDavConfigException('WebDAV 文件路径不能为空');
     }
-    final segments = _pathSegments(trimmed);
+    final segments = splitLogicalPathSegments(trimmed);
     if (segments.isEmpty) {
       throw const WebDavConfigException('WebDAV 文件路径不能为空');
     }
     return '/${segments.join('/')}';
   }
 
+  /// 把已解码的逻辑路径（远程目录或服务端返回的相对路径）拆成路径段。
+  ///
+  /// 不再做 percent-decode，也不裁剪段首尾空格，避免字面包含 `%20`、`%`
+  /// 或首尾空格的远端文件名在二次解码/裁剪后 404。
+  static List<String> splitLogicalPathSegments(String rawPath) {
+    return rawPath
+        .replaceAll('\\', '/')
+        .split('/')
+        .where(
+          (segment) => segment.isNotEmpty && segment != '.' && segment != '..',
+        )
+        .toList(growable: false);
+  }
+
   static Uri _parseServerUri(String raw) {
-    final trimmed = raw.trim();
+    final trimmed = raw.trim().replaceAll('\\', '/');
     if (trimmed.isEmpty) {
       throw const WebDavConfigException('WebDAV 地址不能为空');
     }
@@ -155,21 +192,36 @@ class WebDavConfig {
     return parsed;
   }
 
-  static String _normalizeUriDirectoryPath(String rawPath) {
-    final segments = _pathSegments(rawPath);
-    if (segments.isEmpty) {
-      return '/';
+  static List<String> _decodeUriPathSegments(Uri uri) {
+    try {
+      return uri.pathSegments
+          .where(
+            (segment) =>
+                segment.isNotEmpty && segment != '.' && segment != '..',
+          )
+          .toList(growable: false);
+    } on FormatException {
+      return uri.path
+          .split('/')
+          .map(_safeDecodePathSegment)
+          .where(
+            (segment) =>
+                segment.isNotEmpty && segment != '.' && segment != '..',
+          )
+          .toList(growable: false);
     }
-    return '/${segments.join('/')}/';
   }
 
-  static List<String> _pathSegments(String rawPath) {
+  static List<String> _directorySegments(String rawPath) {
     return rawPath
         .split('/')
+        // 兼容从 WebDAV URL 直接复制进「远程目录」的百分号编码路径（如 /My%20Backups/）；
+        // 已解码的远端文件路径走 splitLogicalPathSegments，不再二次解码。
         .map(_safeDecodePathSegment)
         .map((segment) => segment.trim())
-        .where((segment) => segment.isNotEmpty && segment != '.')
-        .where((segment) => segment != '..')
+        .where(
+          (segment) => segment.isNotEmpty && segment != '.' && segment != '..',
+        )
         .toList(growable: false);
   }
 
@@ -195,17 +247,27 @@ class WebDavConfigException implements Exception {
 }
 
 class WebDavException implements Exception {
-  const WebDavException(this.message, {this.statusCode, this.uri});
+  const WebDavException(
+    this.message, {
+    this.statusCode,
+    this.uri,
+    this.isProtocolError = false,
+  });
 
   final String message;
   final int? statusCode;
   final Uri? uri;
+  final bool isProtocolError;
 
   bool get isUnauthorized =>
       statusCode == HttpStatus.unauthorized ||
       statusCode == HttpStatus.forbidden;
 
   bool get isNotFound => statusCode == HttpStatus.notFound;
+
+  bool get isConflict => statusCode == HttpStatus.conflict;
+
+  bool get isRateLimited => statusCode == HttpStatus.tooManyRequests;
 
   bool get isInsufficientStorage => statusCode == 507;
 
@@ -409,6 +471,7 @@ String joinWebDavRemotePath(String directory, String fileName) {
   final sanitizedFileName = p.url.basename(fileName.trim());
   if (sanitizedFileName.isEmpty ||
       sanitizedFileName == '.' ||
+      sanitizedFileName == '..' ||
       sanitizedFileName == '/') {
     throw const WebDavConfigException('WebDAV 文件名不能为空');
   }

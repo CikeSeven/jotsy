@@ -99,6 +99,21 @@ void main() {
 
     final saturdayHeader = find.text('六');
     final sundayHeader = find.text('日');
+    final colorScheme = Theme.of(
+      tester.element(find.byType(CalendarWeekdayBar)),
+    ).colorScheme;
+    expect(
+      tester.widget<Text>(saturdayHeader).style?.color,
+      CalendarDayCell.weekendForeground(colorScheme),
+    );
+    expect(
+      tester.widget<Text>(sundayHeader).style?.color,
+      CalendarDayCell.weekendForeground(colorScheme),
+    );
+    expect(
+      tester.widget<Text>(find.text('一')).style?.color,
+      colorScheme.onSurfaceVariant,
+    );
     final saturdayCell = find.byType(CalendarDayCell).at(5);
     final sundayCell = find.byType(CalendarDayCell).at(6);
     expect(

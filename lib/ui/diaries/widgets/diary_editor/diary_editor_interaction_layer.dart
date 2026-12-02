@@ -56,15 +56,14 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
   final double childIndent;
   @override
   Widget build(BuildContext context) {
-    // 只读正文按内容高度嵌入整页滚动时，末行的选区把手会画在文字下方。
-    // clipBehavior.none 只允许绘制溢出，不能让编辑器边界外参与命中测试；
-    // 把完整触控区计入服务视口，短正文和最后一段的把手才能接到拖动。
-    final handleSpace =
+    // 手机选区把手手势只在移动端可选字时启用；收缩嵌入阅读页时，末行向下
+    // 伸出的把手触控区由 [DiaryEditorSelectionGestures] 经 OverlayPortal
+    // 接管，不再给正文下方追加占位高度，避免手机端预览页与阅读式编辑页
+    // 正文到“最后编辑于”等页尾的间距不一致（#460）。
+    final mobileSelection =
         textSelection &&
-            (Theme.of(context).platform == TargetPlatform.android ||
-                Theme.of(context).platform == TargetPlatform.iOS)
-        ? kDiarySelectionHandleOverhang
-        : 0.0;
+        (Theme.of(context).platform == TargetPlatform.android ||
+            Theme.of(context).platform == TargetPlatform.iOS);
     // 始终挂着（只读时自行跳过），只读切换时不改变外层结构、不重建编辑器。
     final reopen = DiaryEditorKeyboardReopen(
       controller: controller,
@@ -74,7 +73,7 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
     // 不可选字时不接管触点。
     final native = DiaryEditorSelectionGestures(
       controller: controller,
-      enabled: handleSpace > 0,
+      enabled: mobileSelection,
       pageScroll: shrinkWrap,
       coveredHeight: shrinkWrap ? 0 : coveredHeight,
       child: reopen,
@@ -109,7 +108,7 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
         pageScroll: shrinkWrap,
         coveredHeight: shrinkWrap ? 0 : coveredHeight,
         child: shrinkWrap
-            ? SizedBox(height: inlineHeight + handleSpace, child: native)
+            ? SizedBox(height: inlineHeight, child: native)
             : native,
       ),
     );

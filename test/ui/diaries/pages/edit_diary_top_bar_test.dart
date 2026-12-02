@@ -114,6 +114,17 @@ void main() {
         );
         expect(
           find.descendant(
+            of: toggle,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is FaIcon &&
+                  widget.icon == FontAwesomeIcons.markdown.data,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
             of: find.byType(FloatingActionIsland),
             matching: find.byType(FilledButton),
           ),

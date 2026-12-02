@@ -419,6 +419,164 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a reading-page end handle overhanging below a short body still drags '
+    'via overlay without adding layout spacing or blocking trailing actions '
+    'after selection clears',
+    (tester) async {
+      final controller = DiaryEditorController.fromContent(
+        'hello world sample',
+        readOnly: true,
+      );
+      final driver = _FakeHandleDriver(controller);
+      var trailingTaps = 0;
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DiaryEditorSelectionGestures(
+                      controller: controller,
+                      driver: driver,
+                      pageScroll: true,
+                      child: DiaryEditor(
+                        controller: controller,
+                        appearance: const DiaryTextAppearance(
+                          typography: DiaryTypography(),
+                        ),
+                        shrinkWrap: true,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    GestureDetector(
+                      onTap: () => trailingTaps++,
+                      child: const SizedBox(
+                        width: 240,
+                        height: 32,
+                        child: Text('Last edited footer'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final editorRect = tester.getRect(find.byType(DiaryEditor));
+      final footerRect = tester.getRect(find.text('Last edited footer'));
+      // 不再为把手追加 48dp 占位：正文盒子底边到页尾正好是 16dp。
+      expect(footerRect.top - editorRect.bottom, closeTo(16, 0.5));
+
+      controller.select(
+        af.Selection.single(path: [0], startOffset: 0, endOffset: 5),
+      );
+      await tester.pumpAndSettle();
+
+      final caret = caretRect(controller, af.Position(path: [0], offset: 5));
+      // 落点位于正文底边之外、恰好压在下方页尾区域内的水滴触控区。
+      final belowEditor = Offset(caret.center.dx + 8, editorRect.bottom + 24);
+      expect(
+        belowEditor.dy,
+        lessThan(caret.bottom + kDiarySelectionHandleOverhang),
+      );
+      final gesture = await tester.startGesture(belowEditor);
+      for (var i = 0; i < 3; i++) {
+        await gesture.moveBy(const Offset(10, 0));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(driver.starts.single.$1, DiarySelectionHandleSide.end);
+      expect(driver.updates, hasLength(3));
+      expect(driver.ends, 1);
+      expect(trailingTaps, 0);
+
+      // 清除选区后浮层撤下，正文下方页尾按钮照常响应点按。
+      controller.select(null);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Last edited footer'));
+      await tester.pumpAndSettle();
+      expect(trailingTaps, 1);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  );
+
+  testWidgets(
+    'a reading-page handle scrolled under a pinned top bar does not steal '
+    'taps from the top bar',
+    (tester) async {
+      final controller = DiaryEditorController.fromContent(
+        List.generate(40, (i) => 'line $i alpha').join('\n'),
+        readOnly: true,
+      );
+      final driver = _FakeHandleDriver(controller);
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      var topBarTaps = 0;
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: CustomScrollView(
+            controller: scroll,
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                title: GestureDetector(
+                  onTap: () => topBarTaps++,
+                  child: const Text('Top action'),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: DiaryEditorSelectionGestures(
+                  controller: controller,
+                  driver: driver,
+                  pageScroll: true,
+                  child: DiaryEditor(
+                    controller: controller,
+                    appearance: const DiaryTextAppearance(
+                      typography: DiaryTypography(),
+                    ),
+                    shrinkWrap: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      controller.select(
+        af.Selection.single(path: [0], startOffset: 0, endOffset: 5),
+      );
+      await tester.pumpAndSettle();
+
+      // 把选中行滚进顶栏下方（被顶栏遮挡），再点顶栏标题。
+      scroll.jumpTo(40);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Top action'));
+      await tester.pumpAndSettle();
+
+      expect(topBarTaps, 1);
+      expect(driver.starts, isEmpty);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  );
+
   group('a hidden keyboard stays hidden', () {
     Future<void> dragEndHandle(
       WidgetTester tester,

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as quill;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,7 @@ import 'package:node_diary/ui/ai/providers/ai_records_providers.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_behavior.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_settings.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
+import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
 import 'package:node_diary/ui/diaries/pages/diary_search_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
@@ -519,7 +522,8 @@ void main() {
         editorOf(tester).focusNode!.requestFocus();
         await tester.pumpAndSettle();
         // 编辑聚焦时右岛仍保持 [分享 · 切换 · 更多]：分享不隐藏、切换图标
-        // （code）在“更多”左侧、无旧“完成”对勾，“更多”位置不变。
+        // （markdown，与工具栏行内代码 code 区分）在“更多”左侧、无旧“完成”
+        // 对勾，“更多”位置不变。
         expect(share, findsOneWidget);
         expect(toggle, findsOneWidget);
         expect(find.byType(FilledButton), findsNothing);
@@ -528,7 +532,8 @@ void main() {
             of: toggle,
             matching: find.byWidgetPredicate(
               (widget) =>
-                  widget is FaIcon && widget.icon == FontAwesomeIcons.code.data,
+                  widget is FaIcon &&
+                  widget.icon == FontAwesomeIcons.markdown.data,
             ),
           ),
           findsOneWidget,
@@ -715,6 +720,90 @@ void main() {
       expect(tester.getTopLeft(editedLine).dx, closeTo(titleLeft, 0.5));
       expect(tester.takeException(), isNull);
       await unmount(tester);
+    },
+  );
+
+  testWidgets(
+    'last-edited footer keeps the same gap below the body between preview '
+    'and reading editor on mobile and desktop',
+    (tester) async {
+      await prepare(edited: true);
+
+      Future<double> measureGap({
+        required TargetPlatform platform,
+        required Widget page,
+      }) async {
+        debugDefaultTargetPlatformOverride = platform;
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(database),
+              settingsServiceProvider.overrideWith((ref) async => settings),
+            ],
+            child: MaterialApp(
+              theme: expressiveTestTheme(
+                Brightness.light,
+              ).copyWith(platform: platform),
+              locale: const Locale('en'),
+              localizationsDelegates: const [
+                ...AppLocalizations.localizationsDelegates,
+                quill.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: page,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final bodyRect = tester.getRect(
+          find.textContaining('Sunset over the sea', findRichText: true),
+        );
+        final editedTop = tester
+            .getTopLeft(find.byType(DiaryPreviewEditedLine))
+            .dy;
+        final gap = editedTop - bodyRect.bottom;
+        await unmount(tester);
+        return gap;
+      }
+
+      try {
+        final androidPreview = await measureGap(
+          platform: TargetPlatform.android,
+          page: DiaryPreviewPage(diaryId: diaryId),
+        );
+        final androidEdit = await measureGap(
+          platform: TargetPlatform.android,
+          page: EditDiaryPage(diaryId: diaryId),
+        );
+        final iosPreview = await measureGap(
+          platform: TargetPlatform.iOS,
+          page: DiaryPreviewPage(diaryId: diaryId),
+        );
+        final iosEdit = await measureGap(
+          platform: TargetPlatform.iOS,
+          page: EditDiaryPage(diaryId: diaryId),
+        );
+        final windowsPreview = await measureGap(
+          platform: TargetPlatform.windows,
+          page: DiaryPreviewPage(diaryId: diaryId),
+        );
+        final windowsEdit = await measureGap(
+          platform: TargetPlatform.windows,
+          page: EditDiaryPage(diaryId: diaryId),
+        );
+
+        expect(androidPreview, closeTo(androidEdit, 0.5));
+        expect(iosPreview, closeTo(iosEdit, 0.5));
+        expect(windowsPreview, closeTo(windowsEdit, 0.5));
+        expect(androidPreview, closeTo(windowsPreview, 0.5));
+        expect(iosPreview, closeTo(windowsPreview, 0.5));
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+        tester.view.reset();
+      }
     },
   );
 }

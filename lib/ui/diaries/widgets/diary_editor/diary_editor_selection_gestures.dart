@@ -9,7 +9,9 @@ import 'package:appflowy_editor/src/editor/editor_component/service/selection/mo
     show MobileSelectionDragMode, MobileSelectionServiceWidget;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart'
+    show SchedulerBinding, SchedulerPhase, Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../controllers/diary_editor_controller.dart';
@@ -21,8 +23,8 @@ import 'diary_editor_visible_range.dart';
 enum DiarySelectionHandleSide { start, end }
 
 /// 选区把手触控区从正文边缘向外伸出的距离（Android 两个水滴都挂在文字下方，
-/// iOS 起点圆点在首行上方、终点在末行下方）。收缩嵌入阅读页的正文在下方留出
-/// 同样的高度（`DiaryEditorInteractionLayer`），末行的把手才按得到。
+/// iOS 起点圆点在首行上方、终点在末行下方）。收缩嵌入阅读页的正文经
+/// `OverlayPortal` 在有选区时按该触控区接管命中测试，不给正文下方追加占位高度。
 const double kDiarySelectionHandleOverhang = 48;
 
 /// 触控区宽度，以水滴为中心。
@@ -116,6 +118,7 @@ class _UpstreamHandleDriver extends DiarySelectionHandleDriver {
   @override
   bool get available {
     if (controller.isDisposed) return false;
+    if (DiaryEditorSelectionGestures.debugAssumeMobileService) return true;
     var mobile = false;
     controller.state.service.selectionServiceKey.currentContext
         ?.visitChildElements((element) {
@@ -172,6 +175,11 @@ class DiaryEditorSelectionGestures extends StatefulWidget {
     this.coveredHeight = 0,
     @visibleForTesting this.driver,
   });
+
+  /// 测试专用：在桌面测试机（上游按 `dart:io` 挂载桌面选区服务）上模拟手机
+  /// 选区服务已就绪，以便端到端验证 `DiaryPreviewBody` 的浮层把手命中测试。
+  @visibleForTesting
+  static bool debugAssumeMobileService = false;
 
   final DiaryEditorController controller;
   final Widget child;
@@ -241,13 +249,71 @@ class _DiaryEditorSelectionGesturesState
   Ticker? _ticker;
   EdgeDraggingAutoScroller? _autoScroller;
 
+  /// 收缩嵌入阅读页时，用 [OverlayPortal] 在当前路由之上只对可见把手触控区
+  /// 响应命中测试：末行下方（与 iOS 首行上方）伸出正文边界的把手都能接到拖动，
+  /// 平时不占布局高度也不遮挡页尾内容（#460）。
+  final OverlayPortalController _handlePortal = OverlayPortalController();
+  bool _overlaySyncScheduled = false;
+  bool _hasOverlay = false;
+  bool _active = true;
+
   DiarySelectionHandleDriver _createDriver() =>
       widget.driver ?? _UpstreamHandleDriver(widget.controller);
+
+  bool get _needsHandleOverlay {
+    if (!widget.enabled || !widget.pageScroll) return false;
+    if (_dragging != null || _pending != null) return true;
+    if (widget.controller.isDisposed) return false;
+    final selection = widget.controller.state.selection;
+    return selection != null && !selection.isCollapsed;
+  }
+
+  void _syncHandleOverlay() {
+    if (!mounted || !_active) return;
+    final shouldShow = _needsHandleOverlay && _hasOverlay;
+    if (shouldShow == _handlePortal.isShowing) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_overlaySyncScheduled) return;
+      _overlaySyncScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _overlaySyncScheduled = false;
+        _syncHandleOverlay();
+      });
+      return;
+    }
+    if (shouldShow) {
+      _handlePortal.show();
+    } else {
+      _handlePortal.hide();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     widget.controller.state.selectionNotifier.addListener(_onSelection);
+    if (_needsHandleOverlay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncHandleOverlay());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hasOverlay = Overlay.maybeOf(context) != null;
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _active = true;
+  }
+
+  @override
+  void deactivate() {
+    _active = false;
+    super.deactivate();
   }
 
   @override
@@ -260,6 +326,11 @@ class _DiaryEditorSelectionGesturesState
       old.controller.state.selectionNotifier.removeListener(_onSelection);
       widget.controller.state.selectionNotifier.addListener(_onSelection);
       if (_follow != null) _endFollow();
+    }
+    if (old.enabled != widget.enabled ||
+        old.pageScroll != widget.pageScroll ||
+        old.controller != widget.controller) {
+      _syncHandleOverlay();
     }
   }
 
@@ -279,6 +350,7 @@ class _DiaryEditorSelectionGesturesState
   void _onSelection() {
     final controller = widget.controller;
     if (controller.isDisposed) return;
+    _syncHandleOverlay();
     final current = _follow;
     if (current != null) {
       if (current.interrupted()) _endFollow();
@@ -339,16 +411,67 @@ class _DiaryEditorSelectionGesturesState
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: _onPointerDown,
-    onPointerMove: _onPointerMove,
-    onPointerUp: _onPointerEnd,
-    onPointerCancel: _onPointerEnd,
-    child: _buildHandleRegion(),
+  Widget build(BuildContext context) {
+    final useOverlay = widget.pageScroll && _hasOverlay;
+    final content = useOverlay
+        ? OverlayPortal(
+            controller: _handlePortal,
+            overlayChildBuilder: _buildHandleOverlay,
+            child: widget.child,
+          )
+        : _buildHandleRegion(child: widget.child);
+    return Listener(
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerEnd,
+      onPointerCancel: _onPointerEnd,
+      child: content,
+    );
+  }
+
+  Widget _buildHandleOverlay(BuildContext context) => Positioned.fill(
+    child: _HandleHitTestGate(
+      acceptsGlobalPosition: _acceptsOverlayHit,
+      child: _buildHandleRegion(
+        behavior: HitTestBehavior.opaque,
+        child: const SizedBox.expand(),
+      ),
+    ),
   );
 
-  Widget _buildHandleRegion() => DiarySelectionHandleGestureRegion(
+  /// 浮层只放行落在本页可视范围内某一端把手触控区的触点：被顶栏盖住的区域、
+  /// 翻页器里不在当前屏的相邻页以及被后续路由遮挡的页面一律穿透。
+  bool _acceptsOverlayHit(Offset point) {
+    if (!mounted || !widget.enabled || widget.controller.isDisposed) {
+      return false;
+    }
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      return false;
+    }
+    final scrollableBox = _scrollable()?.context.findRenderObject();
+    if (scrollableBox is RenderBox &&
+        scrollableBox.hasSize &&
+        scrollableBox.attached) {
+      final viewportLeft = scrollableBox.localToGlobal(Offset.zero).dx;
+      final viewportRight = viewportLeft + scrollableBox.size.width;
+      if (point.dx < viewportLeft || point.dx > viewportRight) {
+        return false;
+      }
+    }
+    final visible = _visible();
+    if (visible != null &&
+        (point.dy < visible.top || point.dy > visible.viewportBottom)) {
+      return false;
+    }
+    return _resolveHandle(point) != null;
+  }
+
+  Widget _buildHandleRegion({
+    required Widget child,
+    HitTestBehavior? behavior,
+  }) => DiarySelectionHandleGestureRegion(
     key: ObjectKey(widget.controller),
+    behavior: behavior,
     resolveHandle: _resolveHandle,
     onStart: (details, side) {
       if (widget.controller.isDisposed) return;
@@ -384,7 +507,7 @@ class _DiaryEditorSelectionGesturesState
     onEnd: (details, side) => _finish(details),
     // 父路由退出或系统取消触点时，同样结束原生拖动，避免残留扩选模式。
     onCancel: (side) => _finish(DragEndDetails()),
-    child: widget.child,
+    child: child,
   );
 
   void _finish(DragEndDetails details) {
@@ -395,9 +518,11 @@ class _DiaryEditorSelectionGesturesState
     _ticker?.stop();
     final side = _dragging;
     _dragging = null;
-    if (side == null || widget.controller.isDisposed) return;
-    _toUpstream(() => _driver.end(details, side));
-    _holdKeyboard = false;
+    if (side != null && !widget.controller.isDisposed) {
+      _toUpstream(() => _driver.end(details, side));
+      _holdKeyboard = false;
+    }
+    _syncHandleOverlay();
   }
 
   /// 调用上游把手服务；开始拖动时软键盘收着就让它保持收起（见
@@ -534,11 +659,17 @@ class _DiaryEditorSelectionGesturesState
     if (selection == null || selection.isCollapsed) return null;
     // editorStyle 在子编辑器挂载时初始化，按下触点时再读取其最终把手尺寸。
     final ball = controller.state.editorStyle.mobileDragHandleBallSize.width;
+    final visible = widget.pageScroll ? _visible() : null;
     DiarySelectionHandleSide? closest;
     var distance = double.infinity;
     for (final side in DiarySelectionHandleSide.values) {
       final caret = _caretRect(side);
       if (caret == null) continue;
+      if (visible != null &&
+          (caret.bottom <= visible.top ||
+              caret.top >= visible.viewportBottom)) {
+        continue;
+      }
       final target = diarySelectionHandleTarget(
         caret,
         side,
@@ -586,6 +717,7 @@ class DiarySelectionHandleGestureRegion extends StatelessWidget {
     required this.onEnd,
     required this.onCancel,
     required this.child,
+    this.behavior,
   });
 
   final DiarySelectionHandleSide? Function(Offset) resolveHandle;
@@ -594,9 +726,11 @@ class DiarySelectionHandleGestureRegion extends StatelessWidget {
   final void Function(DragEndDetails, DiarySelectionHandleSide) onEnd;
   final ValueChanged<DiarySelectionHandleSide> onCancel;
   final Widget child;
+  final HitTestBehavior? behavior;
 
   @override
   Widget build(BuildContext context) => RawGestureDetector(
+    behavior: behavior,
     excludeFromSemantics: true,
     gestures: {
       _SelectionHandlePanRecognizer:
@@ -661,5 +795,41 @@ class _SelectionHandlePanRecognizer extends PanGestureRecognizer {
     side = null;
     started = false;
     super.dispose();
+  }
+}
+
+/// 只在指针落进 [acceptsGlobalPosition] 认领的区域时才参与命中测试，
+/// 其余位置直接穿透，避免浮层阻挡正文与页尾交互。
+class _HandleHitTestGate extends SingleChildRenderObjectWidget {
+  const _HandleHitTestGate({
+    required this.acceptsGlobalPosition,
+    required super.child,
+  });
+
+  final bool Function(Offset globalPosition) acceptsGlobalPosition;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHandleHitTestGate(acceptsGlobalPosition);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderHandleHitTestGate renderObject,
+  ) {
+    renderObject.acceptsGlobalPosition = acceptsGlobalPosition;
+  }
+}
+
+class _RenderHandleHitTestGate extends RenderProxyBox {
+  _RenderHandleHitTestGate(this.acceptsGlobalPosition);
+
+  bool Function(Offset globalPosition) acceptsGlobalPosition;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position)) return false;
+    if (!acceptsGlobalPosition(localToGlobal(position))) return false;
+    return super.hitTest(result, position: position);
   }
 }

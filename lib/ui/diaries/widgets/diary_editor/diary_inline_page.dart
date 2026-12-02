@@ -79,8 +79,8 @@ class _InlinePage extends af.BlockComponentStatelessWidget {
   @override
   Widget build(BuildContext context) => _InlineScrollProxy(
     position: Scrollable.maybeOf(context)?.position,
-    // 连同末行把手预留的空白一起转交滚动；把手位于服务层的兄弟节点，
-    // 它与外层滚动的手势竞争由 DiaryEditorSelectionGestures 提前接管。
+    // 纵向滚动转交给外层阅读页；把手命中测试由外层 DiaryEditorSelectionGestures
+    // 经 OverlayPortal 提前接管，不与外层滚动争手势。
     child: _InlineViewportScope(
       onHeight: onHeight,
       // 分排变了（某张图片设为 / 取消小图）也要重建，见该组件。

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/audio_embed_codec.dart';
@@ -10,10 +11,12 @@ import 'package:node_diary/core/database/file_embed_codec.dart';
 import 'package:node_diary/core/services/backup_import_models.dart';
 import 'package:node_diary/core/services/journal_import_media.dart';
 import 'package:node_diary/core/services/journal_import_models.dart';
+import 'package:node_diary/core/services/journal_import_payload.dart';
 import 'package:node_diary/core/services/journal_import_service.dart';
 import 'package:node_diary/core/services/journal_import_support.dart';
 import 'package:node_diary/core/services/journal_import_tianyue.dart';
 import 'package:node_diary/core/services/journal_import_tianyue_body.dart';
+import 'package:node_diary/core/services/journal_import_tianyue_db.dart';
 import 'package:node_diary/core/services/journal_import_tianyue_meta.dart';
 import 'package:node_diary/core/services/journal_import_tianyue_sqlcipher.dart';
 import 'package:path/path.dart' as p;
@@ -3275,6 +3278,61 @@ void main() {
         {'insert': '正文\n'},
       ];
       expect(extractTianyueLeadingQuillH1(blankH1).title, '');
+
+      // 含有效网页或邮件链接的 H1 留在正文中，避免剥离后丢失链接地址。
+      final webLinkH1 = [
+        {
+          'insert': '活动报名',
+          'attributes': {'link': 'https://example.com/signup'},
+        },
+        {
+          'insert': '\n',
+          'attributes': {'header': 1},
+        },
+        {'insert': '周六集合\n'},
+      ];
+      expect(extractTianyueLeadingQuillH1(webLinkH1).title, '');
+      expect(extractTianyueLeadingQuillH1(webLinkH1).ops, webLinkH1);
+
+      final partialMailtoH1 = [
+        {'insert': '联系'},
+        {
+          'insert': '主办方',
+          'attributes': {'link': 'mailto:team@example.com'},
+        },
+        {
+          'insert': '\n',
+          'attributes': {'header': 1},
+        },
+      ];
+      expect(extractTianyueLeadingQuillH1(partialMailtoH1).title, '');
+
+      // appendJournalQuillOps 本就会忽略的无效链接（如 javascript:）不阻断提取，
+      // 且正文后续行的链接不受首行纯文本提取影响。
+      final invalidLinkH1 = [
+        {
+          'insert': '安全标题',
+          'attributes': {'link': 'javascript:alert(1)'},
+        },
+        {
+          'insert': '\n',
+          'attributes': {'header': 1},
+        },
+        {
+          'insert': '正文链接',
+          'attributes': {'link': 'https://example.com/body'},
+        },
+        {'insert': '\n'},
+      ];
+      final extractedInvalidLink = extractTianyueLeadingQuillH1(invalidLinkH1);
+      expect(extractedInvalidLink.title, '安全标题');
+      expect(extractedInvalidLink.ops, [
+        {
+          'insert': '正文链接',
+          'attributes': {'link': 'https://example.com/body'},
+        },
+        {'insert': '\n'},
+      ]);
     });
   });
 
@@ -3797,5 +3855,316 @@ void main() {
       final importInfo = meta['import'] as Map<String, Object?>;
       expect(importInfo['details'], {'mood': '微笑', 'feelType': 1});
     });
+
+    test(
+      'preserves legacy diaryId when re-importing a plaintext DB previously '
+      'imported under shared seed node_id without colliding with independent DBs',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final appFixture = await BackupTestFixture.create();
+        addTearDown(appFixture.dispose);
+
+        const sharedSeedNodeId = 'b53f4da2-e6c9-4d6c-be6d-6eca66d3503b';
+        final legacyScope = tianyueDatabaseScopeHash('node', sharedSeedNodeId);
+        final legacySourceKey = '$legacyScope:1';
+        final legacyDiaryId = journalImportDiaryId(
+          JournalImportSource.tianyueDiary,
+          legacySourceKey,
+        );
+
+        // 模拟升级前已导入过的旧记录（共享种子 node_id 生成的 diaryId，缺标题/心情/定位）。
+        await appFixture.database
+            .into(appFixture.database.diaries)
+            .insert(
+              DiariesCompanion.insert(
+                diaryId: legacyDiaryId,
+                title: const Value(''),
+                content: '[{"insert":"秋日散步\\n旧正文\\n"}]',
+                contentText: '秋日散步\n旧正文',
+                metadata: Value(
+                  jsonEncode({
+                    'schemaVersion': 1,
+                    'import': {
+                      'source': JournalImportSource.tianyueDiary.name,
+                      'sourceKey': legacySourceKey,
+                    },
+                  }),
+                ),
+                createdAt: DateTime(2024, 2, 29, 8, 30),
+                updatedAt: DateTime(2024, 2, 29, 8, 30),
+              ),
+            );
+
+        File buildPlainDb(
+          String name, {
+          required String diaryNodeId,
+          required int diaryAt,
+          required String h1Title,
+          required String bodyText,
+        }) {
+          final path = p.join(temp.path, name);
+          sqlite3.open(path)
+            ..execute(
+              'CREATE TABLE feels (id INTEGER PRIMARY KEY, feel_type INTEGER, '
+              'title TEXT, asset_path TEXT, asset_type INTEGER, node_id TEXT, '
+              'create_at INTEGER)',
+            )
+            ..execute('INSERT INTO feels VALUES (1, NULL, NULL, ?, 0, ?, ?)', [
+              'assets/rivs/feel_kaixin.riv',
+              sharedSeedNodeId,
+              diaryAt,
+            ])
+            ..execute(
+              'CREATE TABLE locations (id INTEGER PRIMARY KEY, title TEXT, '
+              'province TEXT, city TEXT, district TEXT, latitude REAL, '
+              'longitude REAL, coord INTEGER)',
+            )
+            ..execute(
+              'INSERT INTO locations VALUES (1, NULL, NULL, NULL, NULL, ?, ?, 1)',
+              [31.2304, 121.4737],
+            )
+            ..execute(
+              'CREATE TABLE diaries (id INTEGER PRIMARY KEY, title TEXT, '
+              'content TEXT, feel_id INTEGER, location_id INTEGER, '
+              'diary_at INTEGER, create_at INTEGER, update_at INTEGER, '
+              'node_id TEXT)',
+            )
+            ..execute(
+              'INSERT INTO diaries VALUES (1, ?, ?, 1, 1, ?, ?, ?, ?)',
+              [
+                '',
+                jsonEncode([
+                  {'insert': h1Title},
+                  {
+                    'insert': '\n',
+                    'attributes': {'header': 1},
+                  },
+                  {'insert': '$bodyText\n'},
+                ]),
+                diaryAt,
+                diaryAt,
+                diaryAt + 60,
+                diaryNodeId,
+              ],
+            )
+            ..close();
+          return File(path);
+        }
+
+        final originalDb = buildPlainDb(
+          'legacy_reimport.sqlite',
+          diaryNodeId: 'real-device-a',
+          diaryAt: _dateSec,
+          h1Title: '秋日散步',
+          bodyText: '修复后正文',
+        );
+
+        // 1. 重导原文件走 merge：识别为已存在并跳过，不插副本。
+        final mergeSession = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: originalDb.path,
+        );
+        try {
+          expect(mergeSession.preview.diaryCount, 1);
+          expect(mergeSession.preview.existingDiaryCount, 1);
+          final res = await mergeSession.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.merge,
+          );
+          expect(res.addedDiaries, 0);
+          expect(res.skippedDiaries, 1);
+        } finally {
+          await mergeSession.dispose();
+        }
+
+        // 2. 重导原文件走 mergeOverwrite：原地更新旧记录，补齐标题、心情与定位。
+        final overwriteSession = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: originalDb.path,
+        );
+        try {
+          expect(overwriteSession.preview.existingDiaryCount, 1);
+          final res = await overwriteSession.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.mergeOverwrite,
+          );
+          expect(res.addedDiaries, 0);
+          expect(res.replacedDiaries, 1);
+        } finally {
+          await overwriteSession.dispose();
+        }
+
+        var rows = await appFixture.database
+            .select(appFixture.database.diaries)
+            .get();
+        expect(rows, hasLength(1));
+        expect(rows.single.diaryId, legacyDiaryId);
+        expect(rows.single.title, '秋日散步');
+        expect(rows.single.contentText, '修复后正文');
+        final updatedMeta =
+            jsonDecode(rows.single.metadata) as Map<String, Object?>;
+        final updatedContext = updatedMeta['context'] as Map<String, Object?>;
+        expect((updatedContext['moodEmoji'] as String).isNotEmpty, isTrue);
+        expect(updatedContext['location'], '31.2304, 121.4737');
+
+        // 3. 导入另一份独立的明文库（同样含共享种子 node_id 且同 id=1，但时间不同）：
+        //    不得误匹配旧记录，应按新作用域键新增为第二篇日记。
+        final independentDb = buildPlainDb(
+          'independent_plain.sqlite',
+          diaryNodeId: 'real-device-b',
+          diaryAt: _dateSec + 3600,
+          h1Title: '独立库日记',
+          bodyText: '来自另一台设备',
+        );
+        final independentSession = await JournalImportService.prepare(
+          database: appFixture.database,
+          source: JournalImportSource.tianyueDiary,
+          filePath: independentDb.path,
+        );
+        try {
+          expect(independentSession.preview.diaryCount, 1);
+          expect(independentSession.preview.existingDiaryCount, 0);
+          final res = await independentSession.apply(
+            database: appFixture.database,
+            mode: BackupImportMode.mergeOverwrite,
+          );
+          expect(res.addedDiaries, 1);
+          expect(res.replacedDiaries, 0);
+        } finally {
+          await independentSession.dispose();
+        }
+
+        rows = await appFixture.database
+            .select(appFixture.database.diaries)
+            .get();
+        expect(rows, hasLength(2));
+        expect(rows.map((r) => r.title).toSet(), {'秋日散步', '独立库日记'});
+      },
+    );
+
+    test('keeps Markdown and TextBundle H1 intact when referencing full-document '
+        'link definitions (attachments, images or web links)', () {
+      final mdDir = _writeTree(temp, 'md_ref_h1', {
+        // 引用后文定义的本地 PDF：必须保留在正文并成功转成附件，不得被静默丢弃。
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/20240229083000.md':
+            '# [说明书][pdf]\n\n正文内容\n\n[pdf]: assets/guide.pdf\n',
+        // 引用后文定义的图片：必须保留在正文并转成图片块。
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/20240229093000.md':
+            '# ![封面][img]\n\n正文\n\n[img]: assets/p.jpg\n',
+        // 引用后文定义的网页链接与行内网页链接：必须保留在正文，避免丢失 URL。
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/20240229103000.md':
+            '# [活动报名][web]\n\n周六集合\n\n[web]: https://example.com/signup\n',
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/20240229113000.md':
+            '# [活动主页](https://example.com/home)\n\n简介\n',
+        // 代码围栏里的假定义不算引用定义，普通字面量括号标题仍正常提取。
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/20240229123000.md':
+            '# 笔记[1][2]\n\n```\n[2]: assets/guide.pdf\n```\n',
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/assets/guide.pdf': _pdf,
+        'TYDiaryExport-md-Phone-v1.9.0-20260401/assets/p.jpg': _jpeg,
+      });
+
+      final mdRes = parseTianyueDiaryExport(
+        JournalImportInput(filePath: mdDir.path, extractedPath: mdDir.path),
+        media,
+      );
+      expect(mdRes.missingMediaCount, 0);
+      expect(mdRes.entries, hasLength(5));
+
+      expect(mdRes.entries[0].title, '');
+      expect(_lines(mdRes.entries[0]), ['[attachment]', '', '正文内容']);
+
+      expect(mdRes.entries[1].title, '');
+      expect(_lines(mdRes.entries[1]), ['[图]', '', '正文']);
+
+      expect(mdRes.entries[2].title, '');
+      expect(_lines(mdRes.entries[2]), ['活动报名', '', '周六集合']);
+      expect(_attributesOf(mdRes.entries[2], '活动报名'), {
+        'link': 'https://example.com/signup',
+      });
+
+      expect(mdRes.entries[3].title, '');
+      expect(_lines(mdRes.entries[3]), ['活动主页', '', '简介']);
+      expect(_attributesOf(mdRes.entries[3], '活动主页'), {
+        'link': 'https://example.com/home',
+      });
+
+      expect(mdRes.entries[4].title, '笔记[1][2]');
+      expect(_lines(mdRes.entries[4]), ['[2]: assets/guide.pdf']);
+
+      // TextBundle 中引用式本地 PDF 缺失时，必须保留正文并计入缺失附件数。
+      final tbMissingDir = _writeTree(temp, 'tb_ref_missing', {
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/20240229083000.textbundle/info.json':
+            {
+              'version': 2,
+              'type': 'net.daringfireball.markdown',
+              'creatorIdentifier': 'com.tianyueapp.diary',
+            },
+        'TYDiaryExport-textbundle-Phone-v1.9.0-20260401/20240229083000.textbundle/text.md':
+            '# [说明书][pdf]\n\n正文\n\n[pdf]: assets/missing.pdf\n',
+      });
+      final tbMissingStaging = Directory(
+        p.join(temp.path, 'tb_missing_staging'),
+      )..createSync();
+      final tbMissingMedia = JournalMediaStager(tbMissingStaging.path);
+      final tbRes = parseTianyueDiaryExport(
+        JournalImportInput(
+          filePath: tbMissingDir.path,
+          extractedPath: tbMissingDir.path,
+        ),
+        tbMissingMedia,
+      );
+      expect(tbRes.entries.single.title, '');
+      expect(tbRes.missingMediaCount, 1);
+    });
+
+    test(
+      'preserves Quill and HTML leading H1 in body when it contains a valid link',
+      () {
+        backup.diary(
+          1,
+          title: '',
+          content: jsonEncode([
+            {
+              'insert': '活动报名',
+              'attributes': {'link': 'https://example.com/signup'},
+            },
+            {
+              'insert': '\n',
+              'attributes': {'header': 1},
+            },
+            {'insert': '周六见\n'},
+          ]),
+          diaryAt: _dateSec,
+        );
+        final dbEntry = parsePlainDir().entries.single;
+        expect(dbEntry.title, '');
+        expect(_lines(dbEntry), ['活动报名', '周六见']);
+        expect(_attributesOf(dbEntry, '活动报名'), {
+          'link': 'https://example.com/signup',
+        });
+        expect(_lineAttributesFor(dbEntry, '活动报名'), {'header': 1});
+
+        final htmlDir = _writeTree(temp, 'html_link_h1', {
+          'TYDiaryExport-html-Phone-v1.9.0-20260401/20240229083000.html':
+              '<h1><a href="https://example.com/signup">活动报名</a></h1>'
+              '<p>周六见</p>',
+        });
+        final htmlRes = parseTianyueDiaryExport(
+          JournalImportInput(
+            filePath: htmlDir.path,
+            extractedPath: htmlDir.path,
+          ),
+          media,
+        );
+        final htmlEntry = htmlRes.entries.single;
+        expect(htmlEntry.title, '');
+        expect(_lines(htmlEntry), ['活动报名', '周六见']);
+        expect(_attributesOf(htmlEntry, '活动报名'), {
+          'link': 'https://example.com/signup',
+        });
+      },
+    );
   });
 }

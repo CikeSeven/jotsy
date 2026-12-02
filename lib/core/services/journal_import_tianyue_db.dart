@@ -70,22 +70,21 @@ String tianyueDatabaseScopeHash(String kind, String material) {
 
 /// 从数据库自身读取稳定的来源库身份（用于未加密或无 `keystore` 的数据库）：
 ///
-/// 1. 优先读取真实天悦数据库 CRDT 列的设备节点 `node_id`（优先读取用户或运行期
-///    写入的表，再回退 `feels` / `weathers`，且排除天悦在 `onCreate` 与
-///    schema 42→43 迁移中写死的全局共享种子 `node_id`），不同独立安装的设备
-///    `node_id` 各自唯一；
+/// 1. 优先读取真实天悦数据库 CRDT 列的设备节点 `node_id`（沿用原有表顺序，
+///    同时排除天悦在 `onCreate` 与 schema 42→43 迁移中写死的全局共享种子
+///    `node_id`），不同独立安装的设备 `node_id` 各自唯一；
 /// 2. 次选内置表 `feels` / `weathers` 首行的建库时间戳 `create_at`（标记为
 ///    `seed:`，需与单篇日记的不可变创建时间联合使用）。
 /// 3. 均不存在时返回 null，交由调用方结合单篇日记的 `id` 与不可变创建时间区分。
 String? readTianyueDatabaseIdentity(TianyueDatabaseSchema schema) {
   const nodeTables = <String>[
+    'feels',
+    'weathers',
     'configs',
     'categories',
     'tags',
     'diaries',
     'locations',
-    'feels',
-    'weathers',
   ];
   for (final table in nodeTables) {
     final columns = schema.columnsOf(table);
@@ -122,6 +121,37 @@ String? readTianyueDatabaseIdentity(TianyueDatabaseSchema schema) {
         '${seedTime.millisecondsSinceEpoch}',
       );
     }
+  }
+  return null;
+}
+
+/// 当旧版 `readTianyueDatabaseIdentity`（未跳过共享种子 `node_id`）会命中
+/// [_tianyueSharedSeedNodeId] 时，返回旧版生成的库级身份前缀；否则返回 null。
+/// 仅用于对升级前已按旧键导入的天悦明文库做平滑去重与覆盖更新。
+String? readLegacyTianyueSharedSeedIdentity(TianyueDatabaseSchema schema) {
+  const legacyNodeTables = <String>[
+    'feels',
+    'weathers',
+    'configs',
+    'categories',
+    'tags',
+    'diaries',
+  ];
+  for (final table in legacyNodeTables) {
+    final columns = schema.columnsOf(table);
+    if (!columns.contains('node_id')) continue;
+    final orderCol = columns.contains('id') ? 'id' : 'rowid';
+    final rows = schema.database.select(
+      'SELECT node_id FROM "$table" '
+      "WHERE node_id IS NOT NULL AND TRIM(CAST(node_id AS TEXT)) != '' "
+      'ORDER BY $orderCol LIMIT 1',
+    );
+    if (rows.isEmpty) continue;
+    final nodeId = journalString(rows.first['node_id']?.toString());
+    if (nodeId == null) continue;
+    return nodeId.toLowerCase() == _tianyueSharedSeedNodeId
+        ? tianyueDatabaseScopeHash('node', nodeId)
+        : null;
   }
   return null;
 }

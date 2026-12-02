@@ -631,14 +631,16 @@ List<String> extractTianyueQuillEmbedTargets(List<Object?> ops) {
 }
 
 /// 当天悦日记未填写独立标题栏（1.9.0 默认关闭标题栏）时，检查 Quill Delta
-/// 的首个非空行：若它是不含嵌入的纯文本一级标题（`header == 1`，无列表/引用/
-/// 代码块属性），剥离该行并返回作标题，剩余 ops 按原文继续写入正文（其后的
-/// 紧邻空行交由 `JournalBlockWriter` 自动裁剪）。其余情况原样返回。
+/// 的首个非空行：若它是不含嵌入与有效链接的纯文本一级标题（`header == 1`，
+/// 无列表/引用/代码块属性），剥离该行并返回作标题，剩余 ops 按原文继续写入
+/// 正文（其后的紧邻空行交由 `JournalBlockWriter` 自动裁剪）。其余情况原样
+/// 返回，避免丢弃图片、附件或网页链接地址。
 ({String title, List<Object?> ops}) extractTianyueLeadingQuillH1(
   List<Object?> ops,
 ) {
   final lineText = StringBuffer();
   var lineHasEmbed = false;
+  var lineHasLink = false;
 
   for (var opIndex = 0; opIndex < ops.length; opIndex++) {
     final op = ops[opIndex];
@@ -653,15 +655,20 @@ List<String> extractTianyueQuillEmbedTargets(List<Object?> ops) {
     }
     if (insert is! String) continue;
 
+    final hasLink = _hasValidQuillLink(attrs);
     final normalized = insert.replaceAll('\r\n', '\n');
     var offset = 0;
     while (true) {
       final newline = normalized.indexOf('\n', offset);
       if (newline < 0) {
-        lineText.write(normalized.substring(offset));
+        final tail = normalized.substring(offset);
+        lineText.write(tail);
+        if (hasLink && tail.isNotEmpty) lineHasLink = true;
         break;
       }
-      lineText.write(normalized.substring(offset, newline));
+      final part = normalized.substring(offset, newline);
+      lineText.write(part);
+      if (hasLink && part.isNotEmpty) lineHasLink = true;
       offset = newline + 1;
 
       final text = lineText.toString().trim();
@@ -669,10 +676,14 @@ List<String> extractTianyueQuillEmbedTargets(List<Object?> ops) {
           !lineHasEmbed && text.isEmpty && !_hasQuillBlockAttribute(attrs);
       if (isBlankLine) {
         lineText.clear();
+        lineHasLink = false;
         continue;
       }
 
-      if (!lineHasEmbed && text.isNotEmpty && _isPureQuillH1(attrs)) {
+      if (!lineHasEmbed &&
+          !lineHasLink &&
+          text.isNotEmpty &&
+          _isPureQuillH1(attrs)) {
         final rest = <Object?>[];
         if (offset < normalized.length) {
           rest.add(<Object?, Object?>{
@@ -689,6 +700,12 @@ List<String> extractTianyueQuillEmbedTargets(List<Object?> ops) {
     }
   }
   return (title: '', ops: ops);
+}
+
+bool _hasValidQuillLink(Map<Object?, Object?> attrs) {
+  final link = attrs['link'];
+  return link is String &&
+      RegExp(r'^(https?|mailto):', caseSensitive: false).hasMatch(link);
 }
 
 bool _hasQuillBlockAttribute(Map<Object?, Object?> attrs) {

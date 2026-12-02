@@ -185,7 +185,7 @@ class JournalImportService {
           skippedNotes: parsed.skippedNotes,
         );
       }
-      final entries = parsed.pendingAudioAttachmentPaths.isEmpty
+      final probedEntries = parsed.pendingAudioAttachmentPaths.isEmpty
           ? parsed.entries
           : await resolvePendingJournalAudioEmbeds(
               parsed.entries,
@@ -202,6 +202,11 @@ class JournalImportService {
                       ),
                     ),
             );
+      final entries = await _resolveLegacySourceKeys(
+        database,
+        source,
+        probedEntries,
+      );
       // 本机日记本只在这里读一次：载荷生成保持纯函数，复用本机同名 / 上次
       // 导入建的日记本所需的信息由此传入。预检到确认之间用户若又改了日记本，
       // 合并按 notebookId 处理，最坏只是多建一本或沿用旧定义，不会写坏数据。
@@ -293,6 +298,82 @@ class JournalImportService {
       rethrow;
     }
   }
+
+  /// 为携带历史 `legacySourceKeys` 的条目匹配本机已按旧键导入的记录：
+  ///
+  /// 只有当新键尚未落库、旧键对应的 `diaryId` 在本机已存在、未被同批其他条目
+  /// 占用且发表时间精确到秒一致时，才复用旧键以支持“跳过已存在 / 合并并覆盖”；
+  /// 独立数据库同号但不同时间的日记仍使用新的作用域键，避免跨库误匹配或覆盖。
+  static Future<List<JournalImportEntry>> _resolveLegacySourceKeys(
+    AppDatabase database,
+    JournalImportSource source,
+    List<JournalImportEntry> entries,
+  ) async {
+    if (!entries.any((entry) => entry.legacySourceKeys.isNotEmpty)) {
+      return entries;
+    }
+    final localCreatedAt = <String, DateTime>{
+      for (final row
+          in await (database.selectOnly(database.diaries)..addColumns([
+                database.diaries.diaryId,
+                database.diaries.createdAt,
+              ]))
+              .get())
+        row.read(database.diaries.diaryId)!: row.read(
+          database.diaries.createdAt,
+        )!,
+    };
+    if (localCreatedAt.isEmpty) return entries;
+
+    final keys = JournalKeyRegistry();
+    final primaryKeys = <String>[
+      for (final entry in entries) keys.unique(entry.sourceKey),
+    ];
+    final primaryIds = <String>[
+      for (final key in primaryKeys) journalImportDiaryId(source, key),
+    ];
+    final claimedIds = <String>{...primaryIds};
+    final resolved = <JournalImportEntry>[];
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      final primaryKey = primaryKeys[i];
+      final primaryId = primaryIds[i];
+      if (entry.legacySourceKeys.isEmpty ||
+          localCreatedAt.containsKey(primaryId)) {
+        resolved.add(
+          primaryKey == entry.sourceKey
+              ? entry
+              : entry.copyWithSourceKey(primaryKey),
+        );
+        continue;
+      }
+      String? matchedLegacyKey;
+      for (final legacyKey in entry.legacySourceKeys) {
+        final legacyId = journalImportDiaryId(source, legacyKey);
+        final existingCreatedAt = localCreatedAt[legacyId];
+        if (existingCreatedAt != null &&
+            !claimedIds.contains(legacyId) &&
+            _sameImportCreatedSecond(existingCreatedAt, entry.createdAt)) {
+          matchedLegacyKey = legacyKey;
+          claimedIds.add(legacyId);
+          break;
+        }
+      }
+      if (matchedLegacyKey != null) {
+        resolved.add(entry.copyWithSourceKey(matchedLegacyKey));
+      } else {
+        resolved.add(
+          primaryKey == entry.sourceKey
+              ? entry
+              : entry.copyWithSourceKey(primaryKey),
+        );
+      }
+    }
+    return resolved;
+  }
+
+  static bool _sameImportCreatedSecond(DateTime a, DateTime b) =>
+      a.millisecondsSinceEpoch ~/ 1000 == b.millisecondsSinceEpoch ~/ 1000;
 
   /// 按与 [buildJournalImportPayload] 相同的键去重顺序计算所有上锁条目的业务
   /// `diaryId`，供合并事务清理可能绕过身份验证的非上锁本旧成员关系。

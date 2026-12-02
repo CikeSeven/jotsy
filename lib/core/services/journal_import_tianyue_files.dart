@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
 
 import '../database/diary_blocks/diary_blocks_codec.dart';
@@ -13,6 +14,7 @@ import 'backup_import_models.dart';
 import 'journal_import_block_writer.dart';
 import 'journal_import_html.dart';
 import 'journal_import_markdown.dart';
+import 'journal_import_markdown_references.dart';
 import 'journal_import_media.dart';
 import 'journal_import_models.dart';
 import 'journal_import_quill.dart';
@@ -451,10 +453,15 @@ JournalImportParseResult _parseSingleJsonFile(
 }
 
 /// 当天悦 Markdown / TextBundle 导出的首个非空行为纯文本一级标题（`# ...`，
-/// 不含图片、音视频、本地附件链接、分隔线或换行标签）时，提取为日记标题并从
-/// 正文移除，其余情形原样保留。
+/// 不含图片、音视频、本地附件链接、网页/内部链接、分隔线或换行标签）时，提取
+/// 为日记标题并从正文移除，其余情形原样保留。试解析前先收集全文引用式链接定义
+/// （如 `[pdf]: assets/guide.pdf`），确保 `# [说明书][pdf]` 不会静默丢弃附件
+/// 或链接。
 ({String title, String body}) _extractMarkdownLeadingH1(String text) {
-  final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final normalized = text
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .replaceAll('\u200b', '');
   final lines = normalized.split('\n');
   final first = lines.indexWhere((line) => line.trim().isNotEmpty);
   if (first < 0) return (title: '', body: text);
@@ -465,8 +472,20 @@ JournalImportParseResult _parseSingleJsonFile(
       .trim()
       .replaceFirst(RegExp(r'(?:^|\s+)#+$'), '')
       .trim();
-  if (raw.isEmpty || RegExp(r'!\[[^\]]*\]\[[^\]]*\]').hasMatch(raw)) {
-    return (title: '', body: text);
+  if (raw.isEmpty) return (title: '', body: text);
+
+  // 先用全文收集真正的引用式链接定义（自动忽略代码围栏里的字面定义），连同
+  // 候选标题行一起交给试解析器，让引用式图片、附件链接与网页链接都能准确触发。
+  final definitions = collectJournalMarkdownReferences(
+    lines,
+    md.Document(encodeHtml: false, extensionSet: md.ExtensionSet.none),
+  );
+  final probeLines = <String>['# $raw'];
+  var prevIndex = -2;
+  for (final index in definitions.toList()..sort()) {
+    if (index != prevIndex + 1) probeLines.add('');
+    probeLines.add(lines[index]);
+    prevIndex = index;
   }
 
   var trapped = false;
@@ -481,12 +500,13 @@ JournalImportParseResult _parseSingleJsonFile(
     inlineHtml: true,
     resolveEmbed: trap,
     resolveLink: trap,
-  ).append('# $raw');
+  ).append(probeLines.join('\n'));
   final doc = probe.buildDocument();
   final children = diaryBlockChildren(diaryBlocksRoot(doc)!);
   if (trapped ||
       children.length != 1 ||
-      children.single[kDiaryBlockTypeKey] != kDiaryBlockHeading) {
+      children.single[kDiaryBlockTypeKey] != kDiaryBlockHeading ||
+      _blockHasLink(children.single)) {
     return (title: '', body: text);
   }
   final title = diaryBlocksPlainText(doc).trim();
@@ -496,8 +516,21 @@ JournalImportParseResult _parseSingleJsonFile(
   return (title: title, body: lines.sublist(first + 1).join('\n'));
 }
 
+bool _blockHasLink(Map<String, Object?> node) {
+  final data = node[kDiaryBlockDataKey];
+  if (data is! Map) return false;
+  final delta = data[kDiaryBlockDeltaKey];
+  if (delta is! List) return false;
+  for (final op in delta) {
+    if (op is! Map) continue;
+    final attrs = op['attributes'];
+    if (attrs is Map && attrs[kDiaryInlineHref] is String) return true;
+  }
+  return false;
+}
+
 /// 当天悦 HTML 导出的首个可见块为纯文本 `<h1>`（不含媒体、分隔线、强制换行
-/// 或本地附件链接）时，提取为日记标题并从 DOM 中移除该节点。
+/// 或带 `href` 的链接）时，提取为日记标题并从 DOM 中移除该节点。
 String _extractHtmlLeadingH1(dom.NodeList nodes) {
   final first = _firstVisibleHtmlNode(nodes);
   if (first is! dom.Element || first.localName != 'h1') return '';
@@ -517,10 +550,7 @@ String _extractHtmlLeadingH1(dom.NodeList nodes) {
   }
   for (final anchor in first.getElementsByTagName('a')) {
     final href = anchor.attributes['href']?.trim() ?? '';
-    if (href.isNotEmpty &&
-        !RegExp(r'^(https?|mailto):', caseSensitive: false).hasMatch(href)) {
-      return '';
-    }
+    if (href.isNotEmpty) return '';
   }
   final title = first.text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (title.isEmpty) return '';

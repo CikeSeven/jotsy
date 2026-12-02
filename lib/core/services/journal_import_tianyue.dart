@@ -314,6 +314,9 @@ JournalImportParseResult _parseDatabase(
   }
 
   final dbIdentity = databaseIdentity ?? readTianyueDatabaseIdentity(schema);
+  final legacySharedSeedIdentity = databaseIdentity == null
+      ? readLegacyTianyueSharedSeedIdentity(schema)
+      : null;
   final hasStrongDbScope =
       dbIdentity != null && !dbIdentity.startsWith('seed:');
 
@@ -349,6 +352,7 @@ JournalImportParseResult _parseDatabase(
   final entries = <JournalImportEntry>[];
   final issues = JournalImportIssues();
   final keys = JournalKeyRegistry();
+  final legacyKeys = JournalKeyRegistry();
   final progress = ImportProgressThrottler(
     stage: BackupImportStage.parsing,
     total: rows.length,
@@ -400,9 +404,14 @@ JournalImportParseResult _parseDatabase(
       rawSourceKey = '$prefix:$id:${anchor.millisecondsSinceEpoch}';
     }
 
+    final legacySourceKeys = legacySharedSeedIdentity == null
+        ? const <String>[]
+        : <String>[legacyKeys.unique('$legacySharedSeedIdentity:$id')];
+
     entries.add(
       JournalImportEntry(
         sourceKey: keys.unique(rawSourceKey),
+        legacySourceKeys: legacySourceKeys,
         title: explicitTitle.isNotEmpty ? explicitTitle : extractedTitle,
         contentJson: built.contentJson,
         contentText: built.contentText,

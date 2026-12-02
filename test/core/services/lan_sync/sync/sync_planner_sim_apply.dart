@@ -93,6 +93,7 @@ int simApply(SimReplica replica, SyncSidePlan plan) {
           SyncEntity.todoFocus ||
           SyncEntity.aiMemoryEntity ||
           SyncEntity.aiMemory ||
+          SyncEntity.aiRecap ||
           SyncEntity.settings ||
           SyncEntity.prefs:
         throw UnsupportedError('模拟里没有 ${write.key.entity}');

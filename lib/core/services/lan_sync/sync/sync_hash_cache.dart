@@ -292,6 +292,19 @@ String syncAiMemoryFingerprint(
   return fp.finish();
 }
 
+String syncAiRecapFingerprint(SyncRawAiRecap row) =>
+    (SyncFingerprint()
+          ..string(row.resultId)
+          ..integer(row.periodStart)
+          ..integer(row.periodEnd)
+          ..string(row.scope)
+          ..string(row.title)
+          ..string(row.content)
+          ..string(row.personaId)
+          ..string(row.meta)
+          ..integer(row.createdAt))
+        .finish();
+
 void _feedMemorySources(
   SyncFingerprint fp,
   List<SyncRawAiMemorySource> sources,

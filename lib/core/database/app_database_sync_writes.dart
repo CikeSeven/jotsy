@@ -340,6 +340,34 @@ mixin _AppDatabaseSyncWrites
     await (delete(aiMemories)..where((t) => t.memoryId.equals(memoryId))).go();
   }
 
+  /// 按业务 id 插入或按原值更新 AI 回顾（只操作 `kind = 'recap'` 的行）。
+  ///
+  /// 回顾生成后不可编辑，正常只会新增；同一 `resultId` 已存在且为 `recap`
+  /// 时照原值覆盖；若撞上同表非 `recap` 行（如异常数据中的 `reply`），拒绝
+  /// 覆写并返回 false，避免破坏不同步的读后回应或因唯一约束回滚整批。
+  Future<bool> syncWriteAiRecap(AiResultsCompanion row) async {
+    final existing = await (select(
+      aiResults,
+    )..where((t) => t.resultId.equals(row.resultId.value))).getSingleOrNull();
+    if (existing == null) {
+      await into(aiResults).insert(row);
+      return true;
+    }
+    if (existing.kind != AiResultKind.recap) return false;
+    await (update(
+      aiResults,
+    )..where((t) => t.id.equals(existing.id))).write(row);
+    return true;
+  }
+
+  /// 删除一条 AI 回顾（限定 `kind = 'recap'`，绝不误删读后回应）。
+  Future<void> syncDeleteAiRecap(String resultId) =>
+      (delete(aiResults)..where(
+            (t) =>
+                t.resultId.equals(resultId) & t.kind.equals(AiResultKind.recap),
+          ))
+          .go();
+
   Future<int?> _syncDiaryLocalId(String diaryId) async {
     final row = await customSelect(
       'SELECT id FROM diaries WHERE diary_id = ?',

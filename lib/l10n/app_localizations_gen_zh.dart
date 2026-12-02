@@ -12411,7 +12411,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiPrivacyRecordsGroup => 'AI 记录';
 
   @override
-  String get aiPrivacyRecordsFooter => '仅存本机，随完整备份导出，不参与局域网同步。';
+  String get aiPrivacyRecordsFooter => '存于本机并随完整备份导出。回顾会参与局域网同步，对话与读后回应不同步。';
 
   @override
   String get aiPrivacyClearRecords => '清除全部 AI 记录';
@@ -19235,6 +19235,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanSyncItemAiMemory => 'AI 记忆';
+
+  @override
+  String get lanSyncItemAiRecaps => 'AI 回顾';
 
   @override
   String get aiPromptMemoryGuide =>

@@ -22437,7 +22437,7 @@ abstract class AppLocalizations {
   /// Footer explaining where AI records are kept.
   ///
   /// In en, this message translates to:
-  /// **'Stored locally, included in full backups, excluded from LAN sync.'**
+  /// **'Stored locally and included in full backups. Recaps sync over LAN; chats and reflections stay on this device.'**
   String get aiPrivacyRecordsFooter;
 
   /// Row that clears all AI records.
@@ -34336,6 +34336,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI memories'**
   String get lanSyncItemAiMemory;
+
+  /// LAN sync summary item label for AI recaps
+  ///
+  /// In en, this message translates to:
+  /// **'AI recaps'**
+  String get lanSyncItemAiRecaps;
 
   /// Static system prompt section explaining how AI should use memory
   ///

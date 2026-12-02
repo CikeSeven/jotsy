@@ -100,7 +100,7 @@ class CloudBackupTarget {
         try {
           directory = dav.remoteDirectoryUri;
         } on WebDavConfigException {
-          directory = (dav.serverUrl.trim(), dav.normalizedRemoteDirectory);
+          directory = (dav.serverUrl.trim(), dav.remoteDirectory.trim());
         }
         return (directory, dav.normalizedUsername);
       case CloudBackupKind.s3:

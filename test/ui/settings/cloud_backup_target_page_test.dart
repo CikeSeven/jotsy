@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -30,10 +31,20 @@ class _CloudBackupPageTestService extends CloudBackupService {
   }) : super(drives: const <CloudBackupKind, CloudDriveProvider>{});
 
   _CloudBackupPageTestState? _state;
+  Completer<void>? saveGate;
 
   @override
   Future<_CloudBackupPageTestState> localState() async =>
       _state ??= _CloudBackupPageTestState();
+
+  @override
+  Future<void> saveTarget(CloudBackupTarget target) async {
+    final gate = saveGate;
+    if (gate != null) {
+      await gate.future;
+    }
+    await super.saveTarget(target);
+  }
 }
 
 class _CloudBackupPageTestState extends CloudBackupLocalState {
@@ -175,6 +186,63 @@ void main() {
     expect(saved.config['username'], 'me@example.com');
     expect(saved.config['serverUrl'], 'https://dav.jianguoyun.com/dav/');
     expect(find.byTooltip(l10n.cloudBackupRemoveTarget), findsOneWidget);
+  });
+
+  testWidgets(
+    '123pan preset pre-fills unified URL and allows root directory /',
+    (tester) async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+      final pan123 = webDavPresets.firstWhere((p) => p.id == '123pan');
+      await pumpPage(
+        tester,
+        CloudBackupTargetPage(target: draft(pan123), isNew: true),
+      );
+
+      expect(find.text('https://webdav.123pan.cn/webdav/'), findsOneWidget);
+      await tester.enterText(
+        fieldWithLabel(l10n.webDavUsername),
+        '13800138000',
+      );
+      await tester.enterText(fieldWithLabel(l10n.webDavPassword), 'app-pass');
+      await tester.enterText(fieldWithLabel(l10n.webDavRemoteDirectory), '/');
+      await tester.tap(find.text(l10n.cloudBackupSaveConfig));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.cloudBackupConfigSaved), findsOneWidget);
+      final saved = targets.targets.single;
+      expect(saved.presetId, '123pan');
+      expect(saved.config['serverUrl'], 'https://webdav.123pan.cn/webdav/');
+      expect(saved.config['remoteDirectory'], '/');
+    },
+  );
+
+  testWidgets('unmounting page during saveTarget does not touch disposed ref', (
+    tester,
+  ) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+    final jianguoyun = webDavPresets.firstWhere((p) => p.id == 'jianguoyun');
+    await pumpPage(
+      tester,
+      CloudBackupTargetPage(target: draft(jianguoyun), isNew: true),
+    );
+
+    await tester.enterText(
+      fieldWithLabel(l10n.webDavUsername),
+      'me@example.com',
+    );
+    await tester.enterText(fieldWithLabel(l10n.webDavPassword), 'app-password');
+    final gate = Completer<void>();
+    service.saveGate = gate;
+
+    await tester.tap(find.text(l10n.cloudBackupSaveConfig));
+    await tester.pump();
+    // 在异步保存尚未结束时卸载整个页面，再放行保存。
+    await tester.pumpWidget(const SizedBox.shrink());
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(targets.targets, hasLength(1));
   });
 
   testWidgets('virtual-host-only S3 presets lock path-style access off', (

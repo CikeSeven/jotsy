@@ -4487,15 +4487,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get cloudBackupHint123pan =>
-      '123pan の「ツール → サードパーティマウント」に表示されるアドレスとパスワードをそのまま入力します（パスワードは一度しか表示されません）。';
+      '123pan の「ツール → サードパーティマウント」に表示されるアドレスとアプリパスワードを入力します（一度しか表示されません。旧 pd1.123pan.cn アドレスも利用可能です）。特定フォルダに限定されている場合、リモートフォルダには / を指定できます。';
 
   @override
   String get cloudBackupHintOpenList =>
-      'Alist / OpenList のアドレス（デフォルトポート 5244、パス /dav/）を入力し、管理画面でそのユーザーに WebDAV の読み取りと管理の権限を付与してください。そこでマウントしたクラウドストレージはどれもバックアップ先として使えます。';
+      'Alist / OpenList のアドレス（デフォルトポート 5244、パス /dav/）を入力し、管理画面でそのユーザーに WebDAV の読み取りと管理の権限を付与してください。リモートフォルダの先頭（または URL 末尾）にはマウント済みストレージ名を指定してください（例: /Drive/jotsy/）。';
 
   @override
   String get cloudBackupHintCloudDrive2 =>
-      'CloudDrive2 のアドレス（デフォルトポート 19798、パス /dav）と CloudDrive2 のアカウントを入力します。';
+      'CloudDrive2 のアドレス（デフォルトポート 19798、パス /dav/）とアカウントを入力します。リモートフォルダの先頭（または URL 末尾）にはマウント済みドライブ名を指定してください。';
 
   @override
   String get cloudBackupHintNextcloud =>
@@ -4507,7 +4507,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get cloudBackupHintSeafile =>
-      'サーバーで SeafDAV を有効にする必要があります。シングルサインオンのアカウントは、Web で別途 WebDAV パスワードを設定してください。';
+      'サーバーで SeafDAV を有効にし、ユーザー名にはログイン用メールアドレスを入力します。リモートフォルダの先頭（または URL 末尾）には既存のライブラリ名を指定してください。シングルサインオンのアカウントは、Web で別途 WebDAV パスワードを設定してください。';
 
   @override
   String get cloudBackupHintSynology =>

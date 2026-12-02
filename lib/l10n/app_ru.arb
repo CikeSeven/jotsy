@@ -6322,15 +6322,15 @@
   "@cloudBackupHintJianguoyun": {
     "description": "Nutstore setup note."
   },
-  "cloudBackupHint123pan": "Скопируйте адрес и пароль со страницы «Инструменты → Подключение сторонних программ» в 123pan (пароль показывается только один раз).",
+  "cloudBackupHint123pan": "Сверьте адрес и пароль приложения на странице «Инструменты → Подключение сторонних программ» в 123pan (пароль показывается один раз; старые адреса pd1.123pan.cn также работают). Если доступ ограничен одной папкой, в качестве удалённой папки можно указать /.",
   "@cloudBackupHint123pan": {
     "description": "123pan setup note."
   },
-  "cloudBackupHintOpenList": "Укажите адрес Alist / OpenList (порт по умолчанию 5244, путь /dav/) и выдайте пользователю права WebDAV на чтение и управление. Любое подключённое там хранилище можно использовать для копий.",
+  "cloudBackupHintOpenList": "Укажите адрес Alist / OpenList (порт по умолчанию 5244, путь /dav/) и выдайте пользователю права WebDAV на чтение и управление. Первым уровнем удалённой папки (или в конце адреса) нужно указать подключённое хранилище (например, /Drive/jotsy/).",
   "@cloudBackupHintOpenList": {
     "description": "Alist / OpenList setup note."
   },
-  "cloudBackupHintCloudDrive2": "Укажите адрес CloudDrive2 (порт по умолчанию 19798, путь /dav) и данные аккаунта CloudDrive2.",
+  "cloudBackupHintCloudDrive2": "Укажите адрес CloudDrive2 (порт по умолчанию 19798, путь /dav/) и данные аккаунта; первым уровнем удалённой папки (или в конце адреса) должно быть имя подключённого диска.",
   "@cloudBackupHintCloudDrive2": {
     "description": "CloudDrive2 setup note."
   },
@@ -6342,7 +6342,7 @@
   "@cloudBackupHintOwncloud": {
     "description": "ownCloud setup note."
   },
-  "cloudBackupHintSeafile": "На сервере должен быть включён SeafDAV; для аккаунтов с единым входом (SSO) нужно задать отдельный пароль WebDAV в веб-версии.",
+  "cloudBackupHintSeafile": "На сервере должен быть включён SeafDAV, в качестве имени пользователя укажите email, а первым уровнем удалённой папки (или в конце адреса) — существующую библиотеку; для аккаунтов SSO задайте отдельный пароль WebDAV в веб-версии.",
   "@cloudBackupHintSeafile": {
     "description": "Seafile setup note."
   },

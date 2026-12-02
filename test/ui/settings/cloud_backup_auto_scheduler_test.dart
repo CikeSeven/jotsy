@@ -18,16 +18,21 @@ import 'package:node_diary/ui/settings/controllers/cloud_backup_auto_scheduler.d
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _BlockingWebDavClient extends Fake implements WebDavClient {
-  _BlockingWebDavClient(this._onEnsure);
+  _BlockingWebDavClient(this._onRequest);
 
-  final Future<void> Function() _onEnsure;
-
-  @override
-  Future<void> ensureDirectory(String remoteDirectory) => _onEnsure();
+  final Future<void> Function() _onRequest;
 
   @override
-  Future<List<WebDavRemoteFile>> listFiles(String remoteDirectory) async =>
-      const <WebDavRemoteFile>[];
+  Future<void> ensureDirectory(String remoteDirectory) => _onRequest();
+
+  @override
+  Future<List<WebDavRemoteFile>> listFiles(String remoteDirectory) async {
+    await _onRequest();
+    return const <WebDavRemoteFile>[];
+  }
+
+  @override
+  void close() {}
 }
 
 void main() {

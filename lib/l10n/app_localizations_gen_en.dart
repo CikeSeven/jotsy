@@ -4900,15 +4900,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudBackupHint123pan =>
-      'Copy the address and password shown under Tools → Third-party mount in 123pan (the password is shown only once).';
+      'Match the address and app password shown under Tools → Third-party mount in 123pan (shown only once; legacy pd1.123pan.cn addresses still work). If access is scoped to a single folder, you can set the remote directory to /.';
 
   @override
   String get cloudBackupHintOpenList =>
-      'Enter the Alist / OpenList address (default port 5244, path /dav/) and grant the user WebDAV read and manage permissions. Any drive mounted there can hold backups.';
+      'Enter the Alist / OpenList address (default port 5244, path /dav/) and grant the user WebDAV read and manage permissions. The first segment of the remote directory (or the end of the URL) must be a mounted storage path (e.g. /Drive/jotsy/).';
 
   @override
   String get cloudBackupHintCloudDrive2 =>
-      'Enter the CloudDrive2 address (default port 19798, path /dav) and your CloudDrive2 account.';
+      'Enter the CloudDrive2 address (default port 19798, path /dav/) and your CloudDrive2 account. The first segment of the remote directory (or the end of the URL) must be a mounted drive name.';
 
   @override
   String get cloudBackupHintNextcloud =>
@@ -4920,7 +4920,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudBackupHintSeafile =>
-      'SeafDAV must be enabled on the server; single sign-on accounts need a separate WebDAV password set on the web.';
+      'SeafDAV must be enabled on the server; sign in with your account email, and start the remote directory (or end the URL) with an existing library name. Single sign-on accounts need a separate WebDAV password set on the web.';
 
   @override
   String get cloudBackupHintSynology =>

@@ -58,7 +58,7 @@ class TimeProgressWidget :
     const val KIND = "time_progress"
     val ROW_WIDE = DpSize(250.dp, 40.dp)
     val SQUARE = DpSize(110.dp, 110.dp)
-    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
+    val SQUARE_ROOMY = DpSize(150.dp, 150.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
   }
@@ -189,7 +189,7 @@ private fun SquareTimeLayout(
 ) {
   val colors = scope.colors
   val snap = scope.snapshot
-  val badge = if (scope.size.width >= 150.dp) 76.dp else 64.dp
+  val badge = if (minOf(scope.size.width, scope.size.height) >= 150.dp) 76.dp else 64.dp
   val barW = (scope.size.width.value - 24f).coerceAtLeast(80f)
   WidgetFrame(scope, open, padding = 12.dp) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
@@ -231,7 +231,13 @@ private fun PillTimeLayout(
         WidgetText(scope, info.leftLabel, 11f, colors.contentVariant)
       }
       Spacer(GlanceModifier.width(10.dp))
-      WidgetWavyBar(scope, info.fraction, widthDp = 96f, heightDp = 12f)
+      WidgetWavyBar(
+        scope,
+        info.fraction,
+        widthDp = 96f,
+        heightDp = 12f,
+        modifier = GlanceModifier.width(96.dp),
+      )
     }
   }
 }

@@ -227,7 +227,7 @@ private fun WideLayout(scope: WidgetScope, actions: List<QuickAction>) {
     Row(modifier = GlanceModifier.fillMaxSize()) {
       Column(
         modifier =
-          GlanceModifier.width(if (others.isEmpty()) scope.size.width - 20.dp else 142.dp)
+          (if (others.isEmpty()) GlanceModifier.fillMaxWidth() else GlanceModifier.width(142.dp))
             .fillMaxHeight()
             .roundedBackground(colors.accent, 20.dp)
             .clickable(primary.action)

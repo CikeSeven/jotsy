@@ -7,7 +7,7 @@
     android:description="@string/widget_todos_description"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:previewImage="@drawable/widget_preview_todos"
-    android:minWidth="250dp"
+    android:minWidth="276dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"

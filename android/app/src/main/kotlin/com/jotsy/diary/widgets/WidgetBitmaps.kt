@@ -19,9 +19,9 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.size
-import androidx.glance.layout.width
 import androidx.glance.unit.ColorProvider
 import kotlin.math.PI
 import kotlin.math.cos
@@ -237,7 +237,13 @@ object WidgetBitmaps {
   }
 }
 
-/** 线形波浪进度条（双层白图叠放着色）。 */
+/**
+ * 线形波浪进度条（双层白图叠放着色）。
+ *
+ * [widthDp] 只用于按预期宽度绘制位图以保持波浪比例清晰，容器宽度完全由 [modifier] 决定
+ * （默认 `fillMaxWidth()`；在 `Row` 里传 `defaultWeight()` 或固定 `width(...)`）。禁止在
+ * `modifier` 后追加 `.width(...)`——Glance 修饰符后者覆盖前者，会抹掉弹性宽度导致右侧留白。
+ */
 @Composable
 fun WidgetWavyBar(
   scope: WidgetScope,
@@ -250,14 +256,14 @@ fun WidgetWavyBar(
   waveLengthDp: Float = if (heightDp >= 12f) 14f else 12f,
   gapDp: Float = 6f,
   strokeDp: Float = 4f,
-  modifier: GlanceModifier = GlanceModifier,
+  modifier: GlanceModifier = GlanceModifier.fillMaxWidth(),
 ) {
   val safeW = widthDp.coerceAtLeast(24f)
   val trackBmp =
     WidgetBitmaps.wavyBar(scope.context, safeW, heightDp, fraction, false, ampDp, waveLengthDp, gapDp, strokeDp)
   val activeBmp =
     WidgetBitmaps.wavyBar(scope.context, safeW, heightDp, fraction, true, ampDp, waveLengthDp, gapDp, strokeDp)
-  Box(modifier = modifier.width(safeW.dp).height(heightDp.dp)) {
+  Box(modifier = modifier.height(heightDp.dp)) {
     Image(
       provider = ImageProvider(trackBmp),
       contentDescription = null,

@@ -130,20 +130,21 @@ object WidgetRenderSupport {
     return context.createConfigurationContext(config)
   }
 
-  /** 组合、展开并按 [size] 排版，返回展开后的根视图。 */
+  /** 组合、展开并按 [layoutSize] 排版，返回展开后的根视图（默认与 [size] 一致）。 */
   @OptIn(ExperimentalGlanceApi::class)
   fun render(
     context: Context,
     widget: JotsyGlanceWidget,
     size: DpSize,
     state: WidgetPreviewState,
+    layoutSize: DpSize = size,
   ): View {
     val views = runBlocking { widget.compose(context, size = size, state = state) }
     val host = FrameLayout(context)
     val root = views.apply(context, host)
     val density = context.resources.displayMetrics.density
-    val width = (size.width.value * density).roundToInt()
-    val height = (size.height.value * density).roundToInt()
+    val width = (layoutSize.width.value * density).roundToInt()
+    val height = (layoutSize.height.value * density).roundToInt()
     root.measure(
       View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
       View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),

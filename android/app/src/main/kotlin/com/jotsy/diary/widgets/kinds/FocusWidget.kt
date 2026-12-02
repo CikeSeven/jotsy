@@ -77,7 +77,7 @@ class FocusWidget : JotsyGlanceWidget(KIND, setOf(ROW_WIDE, SQUARE, SQUARE_ROOMY
     const val KIND = "focus"
     val ROW_WIDE = DpSize(250.dp, 40.dp)
     val SQUARE = DpSize(110.dp, 110.dp)
-    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
+    val SQUARE_ROOMY = DpSize(150.dp, 150.dp)
     val WIDE = DpSize(250.dp, 110.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
   }
@@ -100,7 +100,7 @@ private fun SquareFocusLayout(
 ) {
   val colors = scope.colors
   val snap = scope.snapshot
-  val ringSize = if (scope.size.width >= 150.dp) 104.dp else 88.dp
+  val ringSize = if (minOf(scope.size.width, scope.size.height) >= 150.dp) 104.dp else 88.dp
   WidgetFrame(scope, open, padding = 10.dp) {
     Box(modifier = GlanceModifier.fillMaxSize()) {
       WidgetText(

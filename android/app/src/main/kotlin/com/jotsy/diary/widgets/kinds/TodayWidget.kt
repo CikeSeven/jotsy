@@ -62,7 +62,7 @@ class TodayWidget :
     val SQUARE = DpSize(110.dp, 110.dp)
     val TALL = DpSize(110.dp, 170.dp)
     val WIDE = DpSize(250.dp, 110.dp)
-    val SQUARE_ROOMY = DpSize(140.dp, 140.dp)
+    val SQUARE_ROOMY = DpSize(150.dp, 150.dp)
     val WIDE_TALL = DpSize(250.dp, 150.dp)
   }
 }
@@ -134,7 +134,7 @@ private fun RowLayout(scope: WidgetScope, day: TodayDay, tap: Action, wide: Bool
 private fun SquareLayout(scope: WidgetScope, day: TodayDay, tap: Action) {
   val colors = scope.colors
   val pad = scope.metrics.padding
-  val badgeSize = if (scope.size.width >= 150.dp) 74.dp else 62.dp
+  val badgeSize = if (minOf(scope.size.width, scope.size.height) >= 150.dp) 74.dp else 62.dp
   WidgetFrame(scope, tap, padding = pad) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
       Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

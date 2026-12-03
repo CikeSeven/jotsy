@@ -12,14 +12,15 @@ import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_highlight.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_script_spans.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
 /// 查找高亮改的是匹配那几个字的文字样式（与搜索结果卡片同一种标法）：
 /// 片段按匹配切开、文字与码元不变；跨行内格式（加粗、链接、行内代码）的
 /// 匹配逐段标出，链接色同样被高亮盖过；相邻的非当前匹配合成一段；当前
-/// 那一处换成更深的样式；字色归块管的引用与代码块改衬半透明主色；关掉
-/// 查找后恢复原样。
+/// 那一处换成更深的样式；字色归块管的已勾选待办与代码块改衬半透明主色，
+/// 引用照常走标准高亮并保留未命中文字的颜色；关掉查找后恢复原样。
 void main() {
   Map<String, Object?> block(
     String type,
@@ -198,36 +199,100 @@ void main() {
     ]);
   });
 
-  testWidgets('blocks that own their ink get a tint and keep their color', (
-    tester,
-  ) async {
+  testWidgets('blocks that own their ink get a tint and quotes take standard '
+      'highlight', (tester) async {
+    const red = Color(0xFFE53935);
     final controller = await pump(tester, [
       block('code', [run('final value = 42;')], data: {'language': 'dart'}),
-      block('quote', [run('a quoted value')]),
+      block('todo_list', [run('done value')], data: {'checked': true}),
+      block('quote', [
+        run('a quoted '),
+        run('value', {'font_color': '#FFE53935'}),
+        run(' here'),
+      ]),
       block('paragraph', [run('plain value')]),
     ]);
+    final colors = Theme.of(
+      tester.element(find.byType(DiaryEditor)),
+    ).colorScheme;
     final styles = stylesOf(tester);
     controller.find.open(text: 'value');
     await tester.pumpAndSettle();
 
-    // 代码块（当前那一处）与引用：半透明主色衬底，字色仍是块自己的。
+    // 代码块（当前那一处）与已勾选待办：半透明主色衬底，字色仍是块自己的。
     final code = spanOf(tester, 'final value = 42;');
     expect(withBackground(code, styles.currentTint.backgroundColor), ['value']);
     expect(withBackground(code, styles.current.backgroundColor), isEmpty);
-    final quote = spanOf(tester, 'a quoted value');
-    expect(withBackground(quote, styles.matchTint.backgroundColor), ['value']);
-    final quoteInk = <Color?>{};
-    quote.visitChildren((child) {
+    final done = spanOf(tester, 'done value');
+    expect(withBackground(done, styles.matchTint.backgroundColor), ['value']);
+    final doneInk = <Color?>{};
+    done.visitChildren((child) {
       if (child is TextSpan && child.text != null) {
-        quoteInk.add(child.style?.color);
+        doneInk.add(child.style?.color);
       }
       return true;
     });
-    expect(quoteInk, hasLength(1));
+    expect(doneInk, {colors.onSurfaceVariant});
+
+    // 引用不再由块级压色：命中处走标准高亮，未命中部分保留引用次要色。
+    final quote = spanOf(tester, 'a quoted value here');
+    expect(withBackground(quote, styles.match.backgroundColor), ['value']);
+    final matchedInk = <Color?>[];
+    final plainQuoteInk = <Color?>[];
+    quote.visitChildren((child) {
+      if (child is TextSpan && child.text != null) {
+        if (child.text == 'value') {
+          matchedInk.add(child.style?.color);
+        } else {
+          plainQuoteInk.add(child.style?.color);
+        }
+      }
+      return true;
+    });
+    expect(matchedInk, [styles.match.color]);
+    expect(plainQuoteInk, everyElement(colors.onSurfaceVariant));
+
+    // 关闭查找后，引用内的红字恢复红色，其余仍是引用次要色。
+    controller.find.close();
+    await tester.pumpAndSettle();
+    final closedQuote = spanOf(tester, 'a quoted value here');
+    final restored = <String, Color?>{};
+    closedQuote.visitChildren((child) {
+      if (child is TextSpan && child.text != null) {
+        restored[child.text!] = child.style?.color;
+      }
+      return true;
+    });
+    expect(restored['value'], red);
+    expect(restored['a quoted '], colors.onSurfaceVariant);
+
     // 普通段落照常是搜索页的样式。
+    controller.find.open(text: 'value');
+    await tester.pumpAndSettle();
     final plain = spanOf(tester, 'plain value');
     expect(withBackground(plain, styles.match.backgroundColor), ['value']);
   });
+
+  testWidgets(
+    'quote superscript match uses highlight ink instead of quote ink',
+    (tester) async {
+      final controller = await pump(tester, [
+        block('quote', [
+          run('q'),
+          run('x', {'script': 'super'}),
+        ]),
+      ]);
+      final styles = stylesOf(tester);
+      controller.find.open(text: 'x');
+      await tester.pumpAndSettle();
+
+      final glyph = tester.widget<DiaryScriptGlyph>(
+        find.byType(DiaryScriptGlyph),
+      );
+      expect(glyph.style.color, styles.current.color);
+      expect(glyph.style.backgroundColor, styles.current.backgroundColor);
+    },
+  );
 }
 
 class _CodeStyle extends DiaryCodeBlockStyleNotifier {

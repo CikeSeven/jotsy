@@ -122,12 +122,17 @@ TextSpan diaryLinkTextSpan(
   af.TextInsert insert,
   TextSpan before,
   DiaryLinkTarget target,
-  DiaryLinkSpanOptions links,
-) {
+  DiaryLinkSpanOptions links, {
+  Color? plainColor,
+}) {
   if (target.kind == DiaryLinkKind.notebook && !links.notebooksEnabled) {
     return TextSpan(
       text: insert.text,
-      style: _plainLinkStyle(before.style, insert.attributes, links.plainColor),
+      style: _plainLinkStyle(
+        before.style,
+        insert.attributes,
+        plainColor ?? links.plainColor,
+      ),
     );
   }
   return TextSpan(
@@ -185,9 +190,7 @@ TextStyle? _plainLinkStyle(
     if (attributes?[kDiaryInlineStrikethrough] == true)
       TextDecoration.lineThrough,
   ];
-  final color = attributes?[kDiaryInlineTextColor] != null
-      ? style.color
-      : plainColor;
+  final color = attributes?.color != null ? style.color : plainColor;
   return style.copyWith(
     color: color,
     decoration: TextDecoration.combine(decorations),

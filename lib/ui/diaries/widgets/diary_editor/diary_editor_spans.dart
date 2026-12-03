@@ -13,6 +13,59 @@ import '../../viewmodels/diary_code_block_look.dart';
 import 'diary_link_spans.dart';
 import 'diary_script_spans.dart';
 
+/// 给引用块里未自定文字色的行内片段换上引用的次要色（`onSurfaceVariant`），
+/// 包在 `diaryFindSpanDecorator` 外层。
+///
+/// 为什么不放在 `diaryTextBlockConfiguration` 的块级 `textStyle` 里：上游
+/// `QuoteBlockComponentWidget` 会在全部行内装饰之后用 `updateTextStyle` 递归
+/// 合并块级样式，直接覆写所有子片段的 `color`，导致用户在引用里设置的文字色、
+/// 链接色与行内代码前景色全部消失（#469）。在这里前置替换 `before` / `after`
+/// 的默认色后，既保留引用的次要色与下划线 / 上下标联动，又不覆盖用户颜色、
+/// 链接色、行内代码色与查找高亮。
+af.TextSpanDecoratorForAttribute diaryQuoteInkSpanDecorator(
+  af.TextSpanDecoratorForAttribute inner,
+) {
+  return (context, node, index, insert, before, after) {
+    if (node.type != kDiaryBlockQuote || _hasInlineInk(insert)) {
+      return inner(context, node, index, insert, before, after);
+    }
+    final quoteInk = Theme.of(context).colorScheme.onSurfaceVariant;
+    return inner(
+      context,
+      node,
+      index,
+      insert,
+      _withTextColor(before, quoteInk),
+      _withTextColor(after, quoteInk),
+    );
+  };
+}
+
+/// 片段是否已由上游行内属性指定了文字色（用户文字色、链接、行内代码或
+/// 自动补全相关片段），与 `AppFlowyRichText.getTextSpan` 同口径。
+bool _hasInlineInk(af.TextInsert insert) {
+  final attrs = insert.attributes;
+  if (attrs == null) return false;
+  return attrs.color != null ||
+      attrs.href != null ||
+      attrs.code ||
+      attrs.transparent ||
+      attrs.autoComplete;
+}
+
+TextSpan _withTextColor(TextSpan span, Color color) => TextSpan(
+  text: span.text,
+  children: span.children,
+  style: span.style?.copyWith(color: color) ?? TextStyle(color: color),
+  recognizer: span.recognizer,
+  mouseCursor: span.mouseCursor,
+  onEnter: span.onEnter,
+  onExit: span.onExit,
+  semanticsLabel: span.semanticsLabel,
+  locale: span.locale,
+  spellOut: span.spellOut,
+);
+
 /// AppFlowy 按行内片段给出 UTF-16 偏移，组字前、中、后的片段都据此切高亮；
 /// 不改文档 Delta，不让语法着色污染用户的颜色、撤销或输入法状态。
 ///
@@ -46,6 +99,9 @@ af.TextSpanDecoratorForAttribute diaryEditorSpanDecorator(
           before,
           target,
           links,
+          plainColor: node.type == kDiaryBlockQuote
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : links.plainColor,
         ),
         // 上游的默认装饰只处理链接，其余片段原样返回 before。
         final links when href is String && href.isNotEmpty =>
@@ -72,6 +128,7 @@ af.TextSpanDecoratorForAttribute diaryEditorSpanDecorator(
               children: decorated.children,
               style: style,
               recognizer: decorated.recognizer,
+              mouseCursor: decorated.mouseCursor,
             );
       final script = DiaryScript.fromAttribute(
         insert.attributes?[kDiaryInlineScript],
@@ -118,8 +175,8 @@ af.TextSpanDecoratorForAttribute diaryEditorSpanDecorator(
   };
 }
 
-/// 上下标字最终的样式。块随后在整段片段上叠的样式（引用的次要色、已勾选
-/// 待办的划线、标题的字号与字重）叠不进占位里的字，[after]（上游已按块叠好
+/// 上下标字最终的样式。块随后在整段片段上叠的样式（已勾选待办的划线、
+/// 标题的字号与字重）叠不进占位里的字，[after]（已叠加引用默认色与块样式
 /// 的同一片段）里有，这里取它；字号档位 `size` 只在块不另定字号时生效——
 /// 标题按标题字号，与同一行的普通文字一致。线条颜色同正文（[_decorationInk]）。
 TextStyle _scriptGlyphStyle(

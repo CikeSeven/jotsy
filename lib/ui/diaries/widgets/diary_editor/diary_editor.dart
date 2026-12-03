@@ -649,24 +649,26 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
         widget.appearance,
         code,
         padding: widget.padding,
-        // 查找的高亮按匹配切开行内片段、改文字样式（见 DiaryFindHighlight），
-        // 包在盘古之白与其余行内装饰外面。
-        decorator: diaryFindSpanDecorator(
-          diaryPanguSpanDecorator(
-            enabled: widget.appearance.typography.panguSpacing,
-            fallbackFontSize: widget.appearance.typography.fontSize,
-            fallbackLetterSpacing: widget.appearance.typography.letterSpacing,
-            inner: diaryEditorSpanDecorator(
-              code,
-              _tracker,
-              widget.appearance.typography.fontSize,
-              links: DiaryLinkSpanOptions(
-                state: controller.state,
-                notebooksEnabled: notebooksEnabled,
-                plainColor: body.color,
-                onOpen: _openLink,
-                onOpenWebLink: _openWebLink,
-                onEditWebLink: _editLink,
+        // 引用默认次要色在最外层前置写入未设色片段，查找高亮、盘古之白与
+        // 行内装饰依次在其后生效，避免覆盖用户文字色、链接色与查找高亮。
+        decorator: diaryQuoteInkSpanDecorator(
+          diaryFindSpanDecorator(
+            diaryPanguSpanDecorator(
+              enabled: widget.appearance.typography.panguSpacing,
+              fallbackFontSize: widget.appearance.typography.fontSize,
+              fallbackLetterSpacing: widget.appearance.typography.letterSpacing,
+              inner: diaryEditorSpanDecorator(
+                code,
+                _tracker,
+                widget.appearance.typography.fontSize,
+                links: DiaryLinkSpanOptions(
+                  state: controller.state,
+                  notebooksEnabled: notebooksEnabled,
+                  plainColor: body.color,
+                  onOpen: _openLink,
+                  onOpenWebLink: _openWebLink,
+                  onEditWebLink: _editLink,
+                ),
               ),
             ),
           ),

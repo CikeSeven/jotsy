@@ -106,7 +106,9 @@ bool _isFirstBlock(af.Node node) =>
 /// - 标题：上方按级别留白（文档第一块除外）、下方 4dp，字重 700、行高 1.3；
 /// - 列表与待办：上下各 2dp 再补回半个行距（[DiaryMarkerMetrics.halfLeading]），
 ///   相邻两项的间距 = 一个整行 + 4dp，随行距设置变化，又不比项内换行更挤；
-/// - 引用：上下 4dp，文字为 `onSurfaceVariant`，与正文区分而不刺眼；
+/// - 引用：上下 4dp，默认文字色为 `onSurfaceVariant`（不在块级压色，改由
+///   `diaryQuoteInkSpanDecorator` 只给未自定文字色的片段着色，以免上游
+///   `updateTextStyle` 覆写用户文字色、链接色与行内代码色）；
 /// - 提示块：框外上下 4dp（同引用），框内留白与底色见 `DiaryCalloutBlock`；
 /// - 折叠块：标题行同列表与待办，展开时子块同列表子块的缩进；
 /// - 子块缩进等于行首标记列宽：嵌套列表的标记正好落在上一级的正文起点下。
@@ -148,7 +150,6 @@ af.BlockComponentConfiguration diaryTextBlockConfiguration(
         appearance,
         _headingLevel(node),
       ).copyWith(fontFamily: appearance.fontFamily, height: 1.3),
-      'quote' => TextStyle(color: colors.onSurfaceVariant),
       // 表头行的格子加粗只在渲染时，不写进正文。
       'paragraph' when diaryTableHeaderParagraph(node) => const TextStyle(
         fontWeight: FontWeight.w700,

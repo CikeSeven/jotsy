@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'app_image_cache_trimmer.dart';
 import 'app_platform.dart';
 
 /// 内存回收强度档位。
@@ -214,11 +215,7 @@ class AppMemoryManager {
     AppMemoryTrimLevel level, {
     required bool notifyNative,
   }) async {
-    final imageCache = PaintingBinding.instance.imageCache;
-    imageCache.clear();
-    if (level != AppMemoryTrimLevel.background) {
-      imageCache.clearLiveImages();
-    }
+    trimAppImageCache(PaintingBinding.instance.imageCache, level);
     final snapshot = List<AppMemoryTrimmer>.of(_trimmers, growable: false);
     final pending = <Future<void>>[];
     for (final trimmer in snapshot) {

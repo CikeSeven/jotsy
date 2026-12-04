@@ -139,11 +139,25 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
     return Rect.fromLTWH(x, content.top, _caretWidth, content.height);
   }
 
+  /// 跨块选区若起点落在块右侧（`offset > 0`）或终点落在块左侧（`offset == 0`），
+  /// 该块并未被选区覆盖，不绘制选中底色，与 `diaryTrimEmbedGapSelection` 一致。
   @override
   List<Rect> getRectsInSelection(
     af.Selection selection, {
     bool shiftWithBaseOffset = false,
-  }) => [getBlockRect()];
+  }) {
+    final normalized = selection.normalized;
+    if (!normalized.isSingle) {
+      if (normalized.start.path.equals(node.path) &&
+          normalized.start.offset > 0) {
+        return const [];
+      }
+      if (normalized.end.path.equals(node.path) && normalized.end.offset == 0) {
+        return const [];
+      }
+    }
+    return [getBlockRect()];
+  }
 
   /// 起止各自按坐标取落点：手机拖动光标把手、选区把手与浮动光标（上游
   /// `MobileSelectionService.onPanUpdate`）取本方法返回值的 `end` 作为新

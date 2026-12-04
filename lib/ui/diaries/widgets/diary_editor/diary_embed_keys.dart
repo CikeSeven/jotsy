@@ -18,6 +18,9 @@ import 'package:flutter/widgets.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../controllers/diary_embed_editing.dart';
 import '../../controllers/diary_embed_navigation.dart';
+import '../../controllers/diary_embed_selection.dart';
+import '../../controllers/diary_table_selection.dart';
+import 'diary_editor_selection_gestures.dart';
 import 'diary_embed_caret_input.dart';
 
 /// 嵌入块（图片、视频、分隔线、卡片等）旁边与块上的退格、Delete、回车、
@@ -148,6 +151,18 @@ bool handleDiaryEmbedExtendSelectionKey(
   return false;
 }
 
+bool _deleteNonCollapsedEmbedSelection(af.EditorState state) {
+  final selection = state.selection;
+  if (selection == null ||
+      selection.isCollapsed ||
+      diarySelectionTouchesTable(state, selection) ||
+      !diarySelectionTouchesEmbed(state, selection)) {
+    return false;
+  }
+  unawaited(deleteDiaryEmbedSelection(state, selection));
+  return true;
+}
+
 /// 硬键盘退格（手机上输入法在段首也按退格键发出）：在 DiaryEditor 的
 /// 快捷键列表里紧排在上游 `backspaceCommand` 之前，即上游“段首转正文”与
 /// 表格规则之后。
@@ -156,7 +171,9 @@ final af.CommandShortcutEvent diaryEmbedBackspaceCommand =
       key: 'diary_embed_backspace',
       getDescription: () => 'backspace next to an embed',
       command: 'backspace, shift+backspace',
-      handler: (state) => backspaceDiaryEmbed(state)
+      handler: (state) =>
+          (_deleteNonCollapsedEmbedSelection(state) ||
+              backspaceDiaryEmbed(state))
           ? KeyEventResult.handled
           : KeyEventResult.ignored,
     );
@@ -166,7 +183,9 @@ final af.CommandShortcutEvent diaryEmbedDeleteCommand = af.CommandShortcutEvent(
   key: 'diary_embed_delete',
   getDescription: () => 'delete next to an embed',
   command: 'delete, shift+delete',
-  handler: (state) => deleteForwardDiaryEmbed(state)
+  handler: (state) =>
+      (_deleteNonCollapsedEmbedSelection(state) ||
+          deleteForwardDiaryEmbed(state))
       ? KeyEventResult.handled
       : KeyEventResult.ignored,
 );
@@ -176,10 +195,12 @@ final af.CommandShortcutEvent diaryEmbedDeleteCommand = af.CommandShortcutEvent(
 /// DiaryTableKeyboardInterceptor，登记在它之后、Markdown 拦截器之前）。
 ///
 /// - 删除：手机上段首退格与块上的退格走的就是这里——上游在输入法的编辑值
-///   前垫了一个空格占位，退格删掉的是这个占位，不会发出退格键。段内的字符
-///   删除（含组字中）与非折叠选区照旧交给上游；标题、列表等可转为正文的块
+///   前垫了一个空格占位，退格删掉的是这个占位，不会发出退格键。触及嵌入块
+///   的非折叠选区也经 [deleteDiaryEmbedSelection] 删除。段内的字符删除
+///   （含组字中）与其余非折叠选区照旧交给上游；标题、列表等可转为正文的块
 ///   也先交给上游转换，下一次退格才轮到这里。
-/// - 插入 / 替换（打字、组字、粘贴的文字）：插入点停在嵌入块上时先在那一侧
+/// - 插入 / 替换（打字、组字、粘贴的文字）：触及嵌入块的非折叠选区先按
+///   [deleteDiaryEmbedSelection] 删掉再插入；插入点停在嵌入块上时先在那一侧
 ///   补一行、插入点挪进去，再放行，由上游照常写进这一行
 ///   （`openDiaryLineAtEmbedCaret`）；换行则只补行（同回车规则）。
 /// - 选区变化（输入法里拖动光标等）：插入点停在嵌入块上时不交给上游——上游
@@ -191,13 +212,27 @@ final af.CommandShortcutEvent diaryEmbedDeleteCommand = af.CommandShortcutEvent(
 /// 按旧行的文字计算。编辑值相同时不会再发给输入法。
 class DiaryEmbedKeyboardInterceptor
     extends af.AppFlowyKeyboardServiceInterceptor {
+  DiaryEmbedKeyboardInterceptor({this.floatingCursorRelay});
+
+  /// 浮动光标兜底与 `DiaryEditorSelectionGestures` 的边缘自动滚动桥接。
+  final DiaryFloatingCursorRelay? floatingCursorRelay;
+
   @override
   Future<bool> interceptDelete(
     TextEditingDeltaDeletion deletion,
     af.EditorState editorState,
   ) async {
     final selection = editorState.selection;
-    if (selection == null || !selection.isCollapsed) return false;
+    if (selection == null) return false;
+    if (!selection.isCollapsed) {
+      if (diarySelectionTouchesTable(editorState, selection) ||
+          !diarySelectionTouchesEmbed(editorState, selection)) {
+        return false;
+      }
+      final handled = await deleteDiaryEmbedSelection(editorState, selection);
+      if (handled) _resync(editorState);
+      return handled;
+    }
     if (deletion.composing.isValid || !deletion.deletedRange.isCollapsed) {
       return false;
     }
@@ -216,6 +251,11 @@ class DiaryEmbedKeyboardInterceptor
     af.EditorState editorState,
     List<af.CharacterShortcutEvent> characterShortcutEvents,
   ) async {
+    final replaced = await _replaceEmbedSelection(
+      editorState,
+      insertion.textInserted,
+    );
+    if (replaced != null) return replaced;
     if (diaryEmbedAtCaret(editorState) == null) return false;
     if (insertion.textInserted == '\n') {
       insertDiaryLineAtEmbed(editorState);
@@ -233,8 +273,41 @@ class DiaryEmbedKeyboardInterceptor
     af.EditorState editorState,
     List<af.CharacterShortcutEvent> characterShortcutEvents,
   ) async {
+    final replaced = await _replaceEmbedSelection(
+      editorState,
+      replacement.replacementText,
+    );
+    if (replaced != null) return replaced;
     openDiaryLineAtEmbedCaret(editorState);
     return false;
+  }
+
+  Future<bool?> _replaceEmbedSelection(
+    af.EditorState editorState,
+    String text,
+  ) async {
+    final selection = editorState.selection;
+    if (selection == null ||
+        selection.isCollapsed ||
+        diarySelectionTouchesTable(editorState, selection) ||
+        !diarySelectionTouchesEmbed(editorState, selection)) {
+      return null;
+    }
+    if (!await deleteDiaryEmbedSelection(editorState, selection)) return null;
+    if (editorState.isDisposed) return true;
+    if (text == '\n') {
+      if (insertDiaryLineAtEmbed(editorState)) {
+        _resync(editorState);
+        return true;
+      }
+      return false;
+    }
+    if (text.isNotEmpty) {
+      openDiaryLineAtEmbedCaret(editorState);
+      await editorState.insertTextAtCurrentSelection(text);
+    }
+    _resync(editorState);
+    return true;
   }
 
   @override
@@ -260,9 +333,21 @@ class DiaryEmbedKeyboardInterceptor
   /// 浮动光标（iOS 长按空格拖动，以及部分 Android 输入法发来的
   /// `updateFloatingCursor`）的起点。上游依赖 `HandleType.collapsed.key` 的
   /// `currentContext`，但上游 Android 折叠把手未挂该 key，导致事件被直接
-  /// 丢弃；这里在找不到上游把手时按当前光标全局几何兜底接手。
+  /// 丢弃；这里在找不到上游把手时按当前光标全局几何兜底接手，并经
+  /// [floatingCursorRelay] 接入 `DiaryEditorSelectionGestures` 的可见范围
+  /// 夹取与边缘自动滚动。
   Offset? _floatingOrigin;
   bool _floatingViaPan = false;
+  bool _floatingMoved = false;
+
+  /// 编辑器卸载或换绑控制器时收尾残留的浮动光标状态。
+  void resetFloatingCursor() {
+    if (_floatingViaPan) disableMagnifier = false;
+    _floatingOrigin = null;
+    _floatingViaPan = false;
+    _floatingMoved = false;
+    floatingCursorRelay?.end?.call();
+  }
 
   @override
   Future<bool> interceptFloatingCursor(
@@ -273,13 +358,13 @@ class DiaryEmbedKeyboardInterceptor
     switch (point.state) {
       case FloatingCursorDragState.Start:
         if (HandleType.collapsed.key.currentContext != null) {
-          _floatingOrigin = null;
-          _floatingViaPan = false;
+          resetFloatingCursor();
           return false;
         }
         final origin = _caretCenter(editorState);
         if (origin == null) return false;
         _floatingOrigin = origin;
+        _floatingMoved = false;
         _floatingViaPan = _hasMobileSelectionService(editorState);
         if (_floatingViaPan) {
           disableMagnifier = true;
@@ -291,6 +376,10 @@ class DiaryEmbedKeyboardInterceptor
             MobileSelectionDragMode.cursor,
           );
         }
+        floatingCursorRelay?.start?.call(
+          origin,
+          (clamped) => _applyFloatingCursor(editorState, clamped),
+        );
         return true;
 
       case FloatingCursorDragState.Update:
@@ -298,19 +387,16 @@ class DiaryEmbedKeyboardInterceptor
         if (origin == null) return false;
         final delta = point.offset;
         if (delta == null) return true;
+        // 首次尚未实际拖动时的 0 位移事件不触发边缘自动滚动（避免光标原本停在
+        // 可见区边缘时一长按空格就自己滚动）。
+        if (!_floatingMoved && delta == Offset.zero) return true;
+        _floatingMoved = true;
         final target = origin + delta;
-        final selectionService = editorState.service.selectionService;
-        if (_floatingViaPan) {
-          disableMagnifier = true;
-          selectionService.onPanUpdate(
-            DragUpdateDetails(globalPosition: target),
-            MobileSelectionDragMode.cursor,
-          );
+        final relayUpdate = floatingCursorRelay?.update;
+        if (relayUpdate != null) {
+          relayUpdate(target);
         } else {
-          final position = selectionService.getPositionInOffset(target);
-          if (position != null) {
-            selectionService.updateSelection(af.Selection.collapsed(position));
-          }
+          _applyFloatingCursor(editorState, target);
         }
         return true;
 
@@ -319,14 +405,35 @@ class DiaryEmbedKeyboardInterceptor
         final viaPan = _floatingViaPan;
         _floatingOrigin = null;
         _floatingViaPan = false;
+        _floatingMoved = false;
+        floatingCursorRelay?.end?.call();
         if (viaPan) {
           disableMagnifier = false;
-          editorState.service.selectionService.onPanEnd(
-            DragEndDetails(),
-            MobileSelectionDragMode.cursor,
-          );
+          if (!editorState.isDisposed) {
+            editorState.service.selectionService.onPanEnd(
+              DragEndDetails(),
+              MobileSelectionDragMode.cursor,
+            );
+          }
         }
         return true;
+    }
+  }
+
+  void _applyFloatingCursor(af.EditorState editorState, Offset target) {
+    if (editorState.isDisposed) return;
+    final selectionService = editorState.service.selectionService;
+    if (_floatingViaPan) {
+      disableMagnifier = true;
+      selectionService.onPanUpdate(
+        DragUpdateDetails(globalPosition: target),
+        MobileSelectionDragMode.cursor,
+      );
+    } else {
+      final position = selectionService.getPositionInOffset(target);
+      if (position != null) {
+        selectionService.updateSelection(af.Selection.collapsed(position));
+      }
     }
   }
 

@@ -50,40 +50,71 @@ bool moveDiaryEmbedHorizontal(
   if (node == null) return false;
 
   if (isDiaryEmbedNode(node)) {
-    final target = extend
-        ? _extendHorizontalFromEmbed(selection, node, forward: forward)
+    final next = extend
+        ? _extendHorizontalFromEmbed(state, selection, node, forward: forward)
         : _stepHorizontalFromEmbed(node, endPos.offset, forward: forward);
-    if (target != null) {
-      _updateSelection(
-        state,
-        extend
-            ? selection.copyWith(end: target)
-            : af.Selection.collapsed(target),
-      );
+    if (next != null) {
+      _updateSelection(state, next);
     }
     return true;
   }
 
   final delta = node.delta;
   if (delta == null) return false;
-  if (forward && endPos.offset >= delta.length) {
+  // 文字块按自身排版方向把物理 ← / → 换算为逻辑前进 / 后退（与上游
+  // arrow_left_command / arrow_right_command 的 isRTL 口径一致）。
+  final rtl = node.selectable?.textDirection() == TextDirection.rtl;
+  final logicalForward = rtl ? !forward : forward;
+  if (logicalForward && endPos.offset >= delta.length) {
     final next = diaryShownAfter(node);
     if (!isDiaryEmbedNode(next)) return false;
-    final target = af.Position(path: next!.path);
-    _updateSelection(
-      state,
-      extend ? selection.copyWith(end: target) : af.Selection.collapsed(target),
-    );
+    final af.Selection target;
+    if (!extend) {
+      target = af.Selection.collapsed(af.Position(path: next!.path));
+    } else if (selection.isCollapsed) {
+      target = af.Selection(
+        start: af.Position(path: next!.path),
+        end: af.Position(path: next.path, offset: 1),
+      );
+    } else if (_comparePosition(endPos, selection.start) < 0) {
+      final left = af.Position(path: next!.path);
+      target = selection.start == left
+          ? af.Selection.collapsed(left)
+          : _buildExtendSelection(state, selection.start, left);
+    } else {
+      target = _buildExtendSelection(
+        state,
+        selection.start,
+        af.Position(path: next!.path, offset: 1),
+      );
+    }
+    _updateSelection(state, target);
     return true;
   }
-  if (!forward && endPos.offset == 0) {
+  if (!logicalForward && endPos.offset == 0) {
     final prev = diaryShownBefore(node);
     if (!isDiaryEmbedNode(prev)) return false;
-    final target = af.Position(path: prev!.path, offset: 1);
-    _updateSelection(
-      state,
-      extend ? selection.copyWith(end: target) : af.Selection.collapsed(target),
-    );
+    final af.Selection target;
+    if (!extend) {
+      target = af.Selection.collapsed(af.Position(path: prev!.path, offset: 1));
+    } else if (selection.isCollapsed) {
+      target = af.Selection(
+        start: af.Position(path: prev!.path, offset: 1),
+        end: af.Position(path: prev.path),
+      );
+    } else if (_comparePosition(endPos, selection.start) > 0) {
+      final right = af.Position(path: prev!.path, offset: 1);
+      target = selection.start == right
+          ? af.Selection.collapsed(right)
+          : _buildExtendSelection(state, selection.start, right);
+    } else {
+      target = _buildExtendSelection(
+        state,
+        selection.start,
+        af.Position(path: prev!.path),
+      );
+    }
+    _updateSelection(state, target);
     return true;
   }
   return false;
@@ -107,7 +138,9 @@ bool moveDiaryEmbedLineEdge(
       : af.Position(path: row.first.path);
   _updateSelection(
     state,
-    extend ? selection.copyWith(end: target) : af.Selection.collapsed(target),
+    extend
+        ? _buildExtendSelection(state, selection.start, target)
+        : af.Selection.collapsed(target),
   );
   return true;
 }
@@ -165,7 +198,7 @@ bool moveDiaryEmbedVertical(
       _updateSelection(
         state,
         extend
-            ? selection.copyWith(end: target)
+            ? _buildExtendSelection(state, selection.start, target)
             : af.Selection.collapsed(target),
       );
     }
@@ -185,7 +218,9 @@ bool moveDiaryEmbedVertical(
   );
   _updateSelection(
     state,
-    extend ? selection.copyWith(end: target) : af.Selection.collapsed(target),
+    extend
+        ? _buildExtendSelection(state, selection.start, target)
+        : af.Selection.collapsed(target),
   );
   return true;
 }
@@ -208,7 +243,40 @@ af.Position _slotPosition(List<af.Node> row, int slot) => slot <= 0
     ? af.Position(path: row.first.path)
     : af.Position(path: row[slot - 1].path, offset: 1);
 
-af.Position? _stepHorizontalFromEmbed(
+/// 从固定端 [anchor] 扩选到活动端 [target]：若 [anchor] 停在嵌入块外侧间隙
+/// （正向扩选时在块右侧 `offset > 0`，反向扩选时在块左侧 `offset == 0`），
+/// 把固定端平移到间隙另一侧相邻块的边界，避免 `getNodesInSelection` 按路径
+/// 闭区间把间隙外未覆盖的图片一起纳入选区与剪切范围。
+af.Selection _buildExtendSelection(
+  af.EditorState state,
+  af.Position anchor,
+  af.Position target,
+) {
+  var start = anchor;
+  final cmp = _comparePosition(target, start);
+  if (cmp > 0) {
+    final node = state.getNodeAtPath(start.path);
+    if (isDiaryEmbedNode(node) && start.offset > 0) {
+      final next = diaryShownAfter(node!);
+      final nextStart = next == null ? null : _startPositionOf(next);
+      if (nextStart != null && _comparePosition(nextStart, target) <= 0) {
+        start = nextStart;
+      }
+    }
+  } else if (cmp < 0) {
+    final node = state.getNodeAtPath(start.path);
+    if (isDiaryEmbedNode(node) && start.offset == 0) {
+      final prev = diaryShownBefore(node!);
+      final prevEnd = prev == null ? null : diaryBlockEndCaret(prev)?.end;
+      if (prevEnd != null && _comparePosition(prevEnd, target) >= 0) {
+        start = prevEnd;
+      }
+    }
+  }
+  return af.Selection(start: start, end: target);
+}
+
+af.Selection? _stepHorizontalFromEmbed(
   af.Node node,
   int offset, {
   required bool forward,
@@ -217,18 +285,25 @@ af.Position? _stepHorizontalFromEmbed(
   final index = row.indexWhere((member) => identical(member, node));
   final slot = index + (offset > 0 ? 1 : 0);
   if (forward) {
-    if (slot < row.length) return _slotPosition(row, slot + 1);
+    if (slot < row.length) {
+      return af.Selection.collapsed(_slotPosition(row, slot + 1));
+    }
     final next = diaryShownAfter(row.last);
-    return next == null ? null : _startPositionOf(next);
+    final pos = next == null ? null : _startPositionOf(next);
+    return pos == null ? null : af.Selection.collapsed(pos);
   }
-  if (slot > 0) return _slotPosition(row, slot - 1);
+  if (slot > 0) {
+    return af.Selection.collapsed(_slotPosition(row, slot - 1));
+  }
   final prev = diaryShownBefore(row.first);
-  return prev == null ? null : diaryBlockEndCaret(prev)?.end;
+  return prev == null ? null : diaryBlockEndCaret(prev);
 }
 
 /// 嵌入块上的 Shift 扩选（或回缩）：向某侧扩选时每次多囊括一张图，反向时
-/// 每次退回一张图，避免 `getNodesInSelection` 按路径闭区间误多选相邻小图。
-af.Position? _extendHorizontalFromEmbed(
+/// 每次退回一张图；从两图间隙起选时固定端落在被选一侧的块边界上，确保
+/// `getNodesInSelection` 与复制 / 剪切只覆盖实际选中的块。
+af.Selection? _extendHorizontalFromEmbed(
+  af.EditorState state,
   af.Selection selection,
   af.Node node, {
   required bool forward,
@@ -237,54 +312,198 @@ af.Position? _extendHorizontalFromEmbed(
   final index = row.indexWhere((member) => identical(member, node));
   final endPos = selection.end;
   final cmp = _comparePosition(endPos, selection.start);
+
+  if (cmp == 0) {
+    if (forward) {
+      if (endPos.offset == 0) {
+        return af.Selection(
+          start: af.Position(path: node.path),
+          end: af.Position(path: node.path, offset: 1),
+        );
+      }
+      if (index + 1 < row.length) {
+        final next = row[index + 1];
+        return af.Selection(
+          start: af.Position(path: next.path),
+          end: af.Position(path: next.path, offset: 1),
+        );
+      }
+      final next = diaryShownAfter(row.last);
+      if (next == null) return null;
+      if (isDiaryEmbedNode(next)) {
+        return af.Selection(
+          start: af.Position(path: next.path),
+          end: af.Position(path: next.path, offset: 1),
+        );
+      }
+      final nextDelta = next.delta;
+      if (nextDelta != null) {
+        if (nextDelta.isNotEmpty) {
+          return af.Selection(
+            start: af.Position(path: next.path),
+            end: af.Position(
+              path: next.path,
+              offset: nextDelta.nextRunePosition(0),
+            ),
+          );
+        }
+        return af.Selection.collapsed(af.Position(path: next.path));
+      }
+      final pos = _startPositionOf(next);
+      return pos == null ? null : af.Selection.collapsed(pos);
+    }
+
+    if (endPos.offset > 0) {
+      return af.Selection(
+        start: af.Position(path: node.path, offset: 1),
+        end: af.Position(path: node.path),
+      );
+    }
+    if (index > 0) {
+      final prev = row[index - 1];
+      return af.Selection(
+        start: af.Position(path: prev.path, offset: 1),
+        end: af.Position(path: prev.path),
+      );
+    }
+    final prev = diaryShownBefore(row.first);
+    if (prev == null) return null;
+    if (isDiaryEmbedNode(prev)) {
+      return af.Selection(
+        start: af.Position(path: prev.path, offset: 1),
+        end: af.Position(path: prev.path),
+      );
+    }
+    final prevDelta = prev.delta;
+    if (prevDelta != null) {
+      final len = prevDelta.length;
+      if (len > 0) {
+        return af.Selection(
+          start: af.Position(path: prev.path, offset: len),
+          end: af.Position(
+            path: prev.path,
+            offset: prevDelta.prevRunePosition(len),
+          ),
+        );
+      }
+      return af.Selection.collapsed(af.Position(path: prev.path));
+    }
+    return diaryBlockEndCaret(prev);
+  }
+
   if (forward) {
     if (cmp < 0) {
       if (selection.start.path.equals(node.path) &&
-          selection.start.offset > 0) {
-        return selection.start;
+          selection.start.offset > 0 &&
+          endPos.offset == 0) {
+        return af.Selection.collapsed(selection.start);
       }
       if (endPos.offset == 0) {
         if (index + 1 < row.length) {
-          return af.Position(path: row[index + 1].path);
+          final target = af.Position(path: row[index + 1].path);
+          return selection.start == target
+              ? af.Selection.collapsed(_slotPosition(row, index + 1))
+              : _buildExtendSelection(state, selection.start, target);
         }
         final next = diaryShownAfter(row.last);
-        return next == null
+        final target = next == null
             ? af.Position(path: row.last.path, offset: 1)
             : _startPositionOf(next);
+        if (target == null) return null;
+        return selection.start == target
+            ? af.Selection.collapsed(target)
+            : _buildExtendSelection(state, selection.start, target);
       }
       if (index + 1 < row.length) {
-        return af.Position(path: row[index + 1].path, offset: 1);
+        final target = af.Position(path: row[index + 1].path, offset: 1);
+        return _buildExtendSelection(state, selection.start, target);
       }
       final next = diaryShownAfter(row.last);
-      return next == null ? null : _startPositionOf(next);
+      final target = next == null ? null : _startPositionOf(next);
+      return target == null
+          ? null
+          : _buildExtendSelection(state, selection.start, target);
     }
-    final slot = index + (endPos.offset > 0 ? 1 : 0);
-    if (slot < row.length) return _slotPosition(row, slot + 1);
+    if (endPos.offset == 0) {
+      return _buildExtendSelection(
+        state,
+        selection.start,
+        af.Position(path: node.path, offset: 1),
+      );
+    }
+    if (index + 1 < row.length) {
+      return _buildExtendSelection(
+        state,
+        selection.start,
+        af.Position(path: row[index + 1].path, offset: 1),
+      );
+    }
     final next = diaryShownAfter(row.last);
-    return next == null ? null : _startPositionOf(next);
+    if (next == null) return null;
+    final target = isDiaryEmbedNode(next)
+        ? af.Position(path: next.path, offset: 1)
+        : _startPositionOf(next);
+    return target == null
+        ? null
+        : _buildExtendSelection(state, selection.start, target);
   }
 
   if (cmp > 0) {
     if (selection.start.path.equals(node.path) &&
         selection.start.offset == 0 &&
         endPos.offset > 0) {
-      return selection.start;
+      return af.Selection.collapsed(
+        index > 0 ? _slotPosition(row, index) : selection.start,
+      );
     }
     if (endPos.offset > 0) {
-      if (index > 0) return af.Position(path: row[index - 1].path, offset: 1);
+      if (index > 0) {
+        final target = af.Position(path: row[index - 1].path, offset: 1);
+        return selection.start == target
+            ? af.Selection.collapsed(target)
+            : _buildExtendSelection(state, selection.start, target);
+      }
       final prev = diaryShownBefore(row.first);
-      return prev == null
+      final target = prev == null
           ? af.Position(path: row.first.path)
           : diaryBlockEndCaret(prev)?.end;
+      if (target == null) return null;
+      return selection.start == target
+          ? af.Selection.collapsed(target)
+          : _buildExtendSelection(state, selection.start, target);
     }
-    if (index > 0) return af.Position(path: row[index - 1].path);
+    if (index > 0) {
+      final target = af.Position(path: row[index - 1].path);
+      return _buildExtendSelection(state, selection.start, target);
+    }
     final prev = diaryShownBefore(row.first);
-    return prev == null ? null : diaryBlockEndCaret(prev)?.end;
+    final target = prev == null ? null : diaryBlockEndCaret(prev)?.end;
+    return target == null
+        ? null
+        : _buildExtendSelection(state, selection.start, target);
   }
-  if (endPos.offset > 0) return af.Position(path: node.path);
-  if (index > 0) return af.Position(path: row[index - 1].path);
+  if (endPos.offset > 0) {
+    return _buildExtendSelection(
+      state,
+      selection.start,
+      af.Position(path: node.path),
+    );
+  }
+  if (index > 0) {
+    return _buildExtendSelection(
+      state,
+      selection.start,
+      af.Position(path: row[index - 1].path),
+    );
+  }
   final prev = diaryShownBefore(row.first);
-  return prev == null ? null : diaryBlockEndCaret(prev)?.end;
+  if (prev == null) return null;
+  final target = isDiaryEmbedNode(prev)
+      ? af.Position(path: prev.path)
+      : diaryBlockEndCaret(prev)?.end;
+  return target == null
+      ? null
+      : _buildExtendSelection(state, selection.start, target);
 }
 
 int _comparePosition(af.Position a, af.Position b) {

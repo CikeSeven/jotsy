@@ -30,6 +30,7 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
     required this.coveredHeight,
     required this.revealPath,
     required this.blockDragRelay,
+    this.floatingCursorRelay,
     this.pinPath,
     this.contentLeft = 0,
     this.childIndent = 28,
@@ -46,6 +47,9 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
 
   /// 段落选择模式里块上的长按交给把手层拖动整组（见 [DiaryBlockDragRelay]）。
   final DiaryBlockDragRelay blockDragRelay;
+
+  /// 软键盘浮动光标兜底与边缘自动滚动之间的桥接（见 [DiaryFloatingCursorRelay]）。
+  final DiaryFloatingCursorRelay? floatingCursorRelay;
 
   /// 让顶层块停在列表视口的给定比例处，见 [DiaryBlockHandleLayer.pinPath]。
   final void Function(af.Path path, double alignment)? pinPath;
@@ -77,6 +81,7 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
       enabled: mobileSelection,
       pageScroll: shrinkWrap,
       coveredHeight: shrinkWrap ? 0 : coveredHeight,
+      floatingCursorRelay: floatingCursorRelay,
       child: reopen,
     );
     final content = SoftKeyboardSelectionKeys(
@@ -160,6 +165,7 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
             focusNode: focusNode,
             coveredHeight: coveredHeight,
             revealPath: revealPath,
+            floatingCursorRelay: floatingCursorRelay,
             // 查找的当前匹配滚进视野（查找框有焦点时正文的视口不揭示光标）。
             child: DiaryFindRevealer(
               controller: controller,

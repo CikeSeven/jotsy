@@ -8,6 +8,7 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../../widgets/floating_top_bar/floating_top_bar_host.dart';
 import '../../controllers/diary_editor_controller.dart';
 import 'diary_editor_resume_scroll.dart';
+import 'diary_editor_selection_gestures.dart';
 
 /// 精确避让叠在原生编辑器之上的面板。上游自动滚动使用固定边缘距离，无法
 /// 得知工具栏的实际高度；这里按光标全局矩形与本帧视口校正，只在文字/选区
@@ -33,11 +34,13 @@ class DiaryEditorViewport extends StatefulWidget {
     required this.revealPath,
     required this.child,
     this.focusNode,
+    this.floatingCursorRelay,
   });
   final DiaryEditorController controller;
   final double coveredHeight;
   final FocusNode? focusNode;
   final void Function(af.Path) revealPath;
+  final DiaryFloatingCursorRelay? floatingCursorRelay;
   final Widget child;
   @override
   State<DiaryEditorViewport> createState() => _DiaryEditorViewportState();
@@ -212,7 +215,8 @@ class _DiaryEditorViewportState extends State<DiaryEditorViewport>
     if (_resume.pending ||
         !_focused ||
         controller.isDisposed ||
-        controller.draggingBlock) {
+        controller.draggingBlock ||
+        (!coverGrew && widget.floatingCursorRelay?.isActive == true)) {
       return;
     }
     final state = widget.controller.state;

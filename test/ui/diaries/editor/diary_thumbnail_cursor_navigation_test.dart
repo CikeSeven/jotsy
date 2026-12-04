@@ -9,13 +9,16 @@ import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_editor_clipboard.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_embed_navigation.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_embed_selection.dart';
 import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_selection_gestures.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_embed_keys.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 
@@ -397,6 +400,194 @@ void main() {
       );
       expect(moveDiaryEmbedHorizontal(state, forward: true), isFalse);
     });
+
+    test(
+      'extending from the gap between A and B selects only B and cut keeps A',
+      () async {
+        String? clipboardText;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              if (call.method == 'Clipboard.setData') {
+                clipboardText = (call.arguments as Map)['text'] as String?;
+              }
+              if (call.method == 'Clipboard.getData') {
+                return {'text': clipboardText};
+              }
+              return null;
+            });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('pasteboard'),
+              (_) async => null,
+            );
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('pasteboard'),
+                null,
+              );
+        });
+
+        final controller = _document([_thumb('a'), _thumb('b'), _thumb('c')]);
+        final state = controller.state;
+
+        // 光标停在 A 与 B 之间的间隙（A:1），按一次 Shift+→ 只选中 B（B:0 → B:1）。
+        state.selection = _caret([0], 1);
+        expect(
+          moveDiaryEmbedHorizontal(state, forward: true, extend: true),
+          isTrue,
+        );
+        expect(
+          state.selection,
+          af.Selection(
+            start: af.Position(path: [1], offset: 0),
+            end: af.Position(path: [1], offset: 1),
+          ),
+        );
+
+        // 剪切只删 B、保留 A 与 C；剪贴板粘回另一篇日记也只包含 B。
+        await DiaryEditorClipboard.cut(controller);
+        expect(
+          controller.document.root.children.map((n) => n.attributes['url']),
+          ['/missing/a.jpg', '/missing/c.jpg'],
+        );
+        final pasted = DiaryEditorController();
+        addTearDown(pasted.dispose);
+        await DiaryEditorClipboard.paste(pasted);
+        expect(
+          pasted.document.root.children
+              .where((n) => n.type == 'image')
+              .map((n) => n.attributes['url']),
+          ['/missing/b.jpg'],
+        );
+
+        // 撤销恢复 A、B、C；再从 A:1 按两次 Shift+→ 选中 B、C 后剪切，A 仍保留。
+        controller.undo();
+        expect(
+          controller.document.root.children.map((n) => n.attributes['url']),
+          ['/missing/a.jpg', '/missing/b.jpg', '/missing/c.jpg'],
+        );
+        state.selection = _caret([0], 1);
+        expect(
+          moveDiaryEmbedHorizontal(state, forward: true, extend: true),
+          isTrue,
+        );
+        expect(
+          moveDiaryEmbedHorizontal(state, forward: true, extend: true),
+          isTrue,
+        );
+        expect(
+          state.selection,
+          af.Selection(
+            start: af.Position(path: [1], offset: 0),
+            end: af.Position(path: [2], offset: 1),
+          ),
+        );
+        // 回缩两次应回到 A:1 间隙。
+        expect(
+          moveDiaryEmbedHorizontal(state, forward: false, extend: true),
+          isTrue,
+        );
+        expect(
+          state.selection,
+          af.Selection(
+            start: af.Position(path: [1], offset: 0),
+            end: af.Position(path: [1], offset: 1),
+          ),
+        );
+        expect(
+          moveDiaryEmbedHorizontal(state, forward: false, extend: true),
+          isTrue,
+        );
+        expect(state.selection, _caret([0], 1));
+
+        // Shift+End 从 A:1 起选只选中 B、C，剪切同样保留 A。
+        expect(
+          moveDiaryEmbedLineEdge(state, toEnd: true, extend: true),
+          isTrue,
+        );
+        expect(
+          state.selection,
+          af.Selection(
+            start: af.Position(path: [1], offset: 0),
+            end: af.Position(path: [2], offset: 1),
+          ),
+        );
+        await DiaryEditorClipboard.cut(controller);
+        expect(
+          controller.document.root.children.map((n) => n.attributes['url']),
+          ['/missing/a.jpg'],
+        );
+
+        // 即使外部（如把手拖动）直接写入 A:1 → B:1 的间隙选区，剪切也保留 A。
+        final direct = _document([_thumb('a'), _thumb('b'), _thumb('c')]);
+        direct.select(
+          af.Selection(
+            start: af.Position(path: [0], offset: 1),
+            end: af.Position(path: [1], offset: 1),
+          ),
+        );
+        expect(
+          diaryTrimEmbedGapSelection(direct.state, direct.selection!),
+          af.Selection(
+            start: af.Position(path: [1], offset: 0),
+            end: af.Position(path: [1], offset: 1),
+          ),
+        );
+        await DiaryEditorClipboard.cut(direct);
+        expect(direct.document.root.children.map((n) => n.attributes['url']), [
+          '/missing/a.jpg',
+          '/missing/c.jpg',
+        ]);
+
+        // 文字与嵌入块混合选区剪切不触发上游 deleteText 断言，剩余文字完好。
+        final mixed = _document([_p('hello'), _thumb('a'), _p('world')]);
+        mixed.select(
+          af.Selection(
+            start: af.Position(path: [0], offset: 2),
+            end: af.Position(path: [1], offset: 1),
+          ),
+        );
+        await DiaryEditorClipboard.cut(mixed);
+        expect(mixed.document.root.children.length, 2);
+        expect(mixed.document.root.children[0].delta!.toPlainText(), 'he');
+        expect(mixed.document.root.children[1].delta!.toPlainText(), 'world');
+
+        final leadingEmbed = _document([_thumb('a'), _p('world')]);
+        leadingEmbed.select(
+          af.Selection(
+            start: af.Position(path: [0], offset: 0),
+            end: af.Position(path: [1], offset: 2),
+          ),
+        );
+        await DiaryEditorClipboard.cut(leadingEmbed);
+        expect(leadingEmbed.document.root.children.length, 1);
+        expect(
+          leadingEmbed.document.root.children[0].delta!.toPlainText(),
+          'rld',
+        );
+
+        // 全文小图全选后剪切：补一个空段落、不抛异常，且一步撤销恢复全部小图。
+        final allThumbs = _document([_thumb('a'), _thumb('b'), _thumb('c')]);
+        allThumbs.select(
+          af.Selection(
+            start: af.Position(path: [0], offset: 0),
+            end: af.Position(path: [2], offset: 1),
+          ),
+        );
+        await DiaryEditorClipboard.cut(allThumbs);
+        expect(allThumbs.document.root.children.length, 1);
+        expect(allThumbs.document.root.children[0].type, 'paragraph');
+        expect(allThumbs.selection, _caret([0], 0));
+        allThumbs.undo();
+        expect(
+          allThumbs.document.root.children.map((n) => n.attributes['url']),
+          ['/missing/a.jpg', '/missing/b.jpg', '/missing/c.jpg'],
+        );
+      },
+    );
   });
 
   group('in the editor', () {
@@ -649,6 +840,213 @@ void main() {
           ),
           isTrue,
         );
+        // 跨块选区起点落在 A 右侧（A:1 → B:1）时，A 不应绘制选中高亮。
+        final gapSelection = af.Selection(
+          start: af.Position(path: [0], offset: 1),
+          end: af.Position(path: [1], offset: 1),
+        );
+        expect(
+          _block(controller, 0).selectable!.getRectsInSelection(gapSelection),
+          isEmpty,
+        );
+        expect(
+          _block(controller, 1).selectable!.getRectsInSelection(gapSelection),
+          isNotEmpty,
+        );
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'RTL paragraph after an embed maps physical arrows to logical direction '
+      'before crossing into adjacent embeds',
+      (tester) async {
+        final controller = _document([
+          _image('before'),
+          {
+            'type': 'paragraph',
+            'data': {
+              'textDirection': 'rtl',
+              'delta': [
+                {'insert': 'مرحبا'},
+              ],
+            },
+          },
+          _image('after'),
+        ]);
+        await pump(tester, controller, selection: _caret([1], 0));
+        expect(
+          _block(controller, 1).selectable?.textDirection(),
+          TextDirection.rtl,
+        );
+
+        // 逻辑起点（视觉右侧）按 ← 应进入 RTL 文字内部，不跳回上一张图。
+        expect(
+          moveDiaryEmbedHorizontal(controller.state, forward: false),
+          isFalse,
+        );
+        await sendSoftKeyboardKey(tester, SoftKeyboardKey.arrowLeft);
+        expect(controller.selection, _caret([1], 1));
+
+        // 回到逻辑起点按 →（视觉向右）才跨回上一张图右侧。
+        controller.select(_caret([1], 0));
+        await tester.pump();
+        await sendSoftKeyboardKey(tester, SoftKeyboardKey.arrowRight);
+        expect(controller.selection, _caret([0], 1));
+
+        // 逻辑终点（视觉左侧）按 → 应退回 RTL 文字内部，不跳进下一张图。
+        controller.select(_caret([1], 5));
+        await tester.pump();
+        expect(
+          moveDiaryEmbedHorizontal(controller.state, forward: true),
+          isFalse,
+        );
+        await sendSoftKeyboardKey(tester, SoftKeyboardKey.arrowRight);
+        expect(controller.selection, _caret([1], 4));
+
+        // 回到逻辑终点按 ←（视觉向左）才跨进下一张图左侧。
+        controller.select(_caret([1], 5));
+        await tester.pump();
+        await sendSoftKeyboardKey(tester, SoftKeyboardKey.arrowLeft);
+        expect(controller.selection, _caret([2], 0));
+
+        // Shift+← 在逻辑起点扩选文字，Shift+→ 才选中上一张图。
+        controller.select(_caret([1], 0));
+        await tester.pump();
+        expect(
+          moveDiaryEmbedHorizontal(
+            controller.state,
+            forward: false,
+            extend: true,
+          ),
+          isFalse,
+        );
+        expect(
+          moveDiaryEmbedHorizontal(
+            controller.state,
+            forward: true,
+            extend: true,
+          ),
+          isTrue,
+        );
+        expect(
+          controller.selection,
+          af.Selection(
+            start: af.Position(path: [0], offset: 1),
+            end: af.Position(path: [0], offset: 0),
+          ),
+        );
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'floating cursor fallback auto-scrolls at viewport edges in a long diary '
+      'and moves the caret onto off-screen lines',
+      (tester) async {
+        final controller = _document([
+          for (var i = 0; i < 60; i++) _p('line number $i here'),
+        ]);
+        await pump(tester, controller, selection: _caret([5], 4));
+        final relay = tester
+            .widget<DiaryEditorSelectionGestures>(
+              find.byType(DiaryEditorSelectionGestures),
+            )
+            .floatingCursorRelay;
+        expect(relay, isNotNull);
+        final interceptor = DiaryEmbedKeyboardInterceptor(
+          floatingCursorRelay: relay,
+        );
+        final position = controller.state.scrollableState!.position;
+        final initialPixels = position.pixels;
+
+        Future<void> hold(Duration duration) async {
+          for (
+            var t = Duration.zero;
+            t < duration;
+            t += const Duration(milliseconds: 16)
+          ) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+        }
+
+        // 启动浮动光标并拖到可见区域底边外侧，保持不动应持续向下滚动并移动光标。
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(state: FloatingCursorDragState.Start),
+            controller.state,
+          ),
+          isTrue,
+        );
+        // 首次 0 位移事件不应触发自动滚动。
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(
+              state: FloatingCursorDragState.Update,
+              offset: Offset.zero,
+            ),
+            controller.state,
+          ),
+          isTrue,
+        );
+        await hold(const Duration(milliseconds: 200));
+        expect(position.pixels, initialPixels);
+
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(
+              state: FloatingCursorDragState.Update,
+              offset: const Offset(0, 720),
+            ),
+            controller.state,
+          ),
+          isTrue,
+        );
+        await hold(const Duration(seconds: 2));
+        expect(position.pixels, greaterThan(initialPixels + 200));
+        expect(controller.selection!.end.path.first, greaterThan(25));
+
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(state: FloatingCursorDragState.End),
+            controller.state,
+          ),
+          isTrue,
+        );
+        expect(relay!.isActive, isFalse);
+
+        // 再从当前位置向上拖到可见区顶边，应滚回文首并把光标带到首行。
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(state: FloatingCursorDragState.Start),
+            controller.state,
+          ),
+          isTrue,
+        );
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(
+              state: FloatingCursorDragState.Update,
+              offset: const Offset(0, -720),
+            ),
+            controller.state,
+          ),
+          isTrue,
+        );
+        await hold(const Duration(seconds: 3));
+        expect(position.pixels, position.minScrollExtent);
+        expect(controller.selection!.end.path, [0]);
+
+        expect(
+          await interceptor.interceptFloatingCursor(
+            RawFloatingCursorPoint(state: FloatingCursorDragState.End),
+            controller.state,
+          ),
+          isTrue,
+        );
+        expect(tester.takeException(), isNull);
         await unmount(tester);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),

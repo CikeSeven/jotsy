@@ -13,6 +13,7 @@ import '../../../core/services/journal_import_html.dart';
 import 'diary_editor_controller.dart';
 import 'diary_editor_insert.dart';
 import 'diary_embed_editing.dart';
+import 'diary_embed_selection.dart';
 import 'diary_markdown_paste.dart';
 import 'diary_table_editing.dart';
 import 'diary_table_selection.dart';
@@ -40,7 +41,9 @@ abstract final class DiaryEditorClipboard {
   static Future<void> copy(DiaryEditorController controller) async {
     final selection = controller.selection?.normalized;
     if (selection == null || selection.isCollapsed) return;
-    final nodes = _selectedNodes(controller, selection);
+    final effective = diaryTrimEmbedGapSelection(controller.state, selection);
+    if (effective == null) return;
+    final nodes = _selectedNodes(controller, effective);
     _text = _plainTextOf(nodes);
     _nodes = [for (final node in nodes) node.toJson()];
     _imageDigest = null;
@@ -65,10 +68,12 @@ abstract final class DiaryEditorClipboard {
   static String? selectedPlainText(DiaryEditorController controller) {
     final selection = controller.selection?.normalized;
     if (selection == null || selection.isCollapsed) return null;
-    return _plainTextOf(_selectedNodes(controller, selection));
+    final effective = diaryTrimEmbedGapSelection(controller.state, selection);
+    if (effective == null) return null;
+    return _plainTextOf(_selectedNodes(controller, effective));
   }
 
-  /// [selection]（已按正文顺序规整）覆盖到的块。
+  /// [selection]（已按正文顺序规整并去掉嵌入块外侧间隙端点）覆盖到的块。
   ///
   /// 上游按选择方向返回节点，但首尾裁切与落入剪贴板的文档都必须按正文顺序。
   /// 尤其反向跨段选区，未经规整会把两端的偏移用到相反的段落上。选区从格子
@@ -93,10 +98,16 @@ abstract final class DiaryEditorClipboard {
     if (controller.readOnly) return;
     final selection = controller.selection?.normalized;
     if (selection == null || selection.isCollapsed) return;
+    final effective = diaryTrimEmbedGapSelection(controller.state, selection);
+    if (effective == null) {
+      controller.select(selection.collapse(atStart: true));
+      return;
+    }
     await copy(controller);
     if (controller.state.isDisposed) return;
-    if (!await deleteDiaryTableSelection(controller.state, selection)) {
-      await controller.state.deleteSelection(selection);
+    if (!await deleteDiaryTableSelection(controller.state, effective) &&
+        !await deleteDiaryEmbedSelection(controller.state, effective)) {
+      await controller.state.deleteSelection(effective);
     }
   }
 
@@ -307,12 +318,19 @@ abstract final class DiaryEditorClipboard {
     var nodes = document.root.children.toList();
     final target = diaryEditorInsertionSelection(controller);
     controller.select(target);
-    // 触及表格的选区先按本应用的规则删掉（上游的 deleteSelection 会把从
-    // 表格外选进来的整个表格删掉）。
-    if (!target.isCollapsed &&
-        diarySelectionTouchesTable(controller.state, target)) {
-      await deleteDiaryTableSelection(controller.state, target);
-      if (controller.state.isDisposed) return;
+    // 触及表格或嵌入块的选区先按本应用的规则删掉（上游的 deleteSelection 会
+    // 把从表格外选进来的整个表格删掉，也会在非文字端点上断言或漏删块）。
+    if (!target.isCollapsed) {
+      final effective = diaryTrimEmbedGapSelection(controller.state, target);
+      if (effective == null) {
+        controller.select(target.collapse(atStart: true));
+      } else if (diarySelectionTouchesTable(controller.state, effective)) {
+        await deleteDiaryTableSelection(controller.state, effective);
+        if (controller.state.isDisposed) return;
+      } else if (diarySelectionTouchesEmbed(controller.state, target)) {
+        await deleteDiaryEmbedSelection(controller.state, target);
+        if (controller.state.isDisposed) return;
+      }
     }
     // 粘进格子的只能是段落：各块的文字各成一段，媒体与表格结构丢掉。
     final caret = controller.selection;

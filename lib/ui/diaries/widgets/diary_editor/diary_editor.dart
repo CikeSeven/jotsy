@@ -50,6 +50,7 @@ import 'diary_link_spans.dart';
 import 'diary_pangu_spans.dart';
 import 'diary_editor_styles.dart';
 import 'diary_editor_interaction_layer.dart';
+import 'diary_editor_selection_gestures.dart';
 import 'diary_editor_selection_toolbar.dart';
 import 'diary_inline_page.dart';
 import 'diary_scroll_page.dart';
@@ -237,10 +238,14 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   final DiaryTableKeyboardInterceptor _tableInterceptor =
       DiaryTableKeyboardInterceptor();
 
-  /// 软键盘在嵌入块旁的退格（见 [DiaryEmbedKeyboardInterceptor]），排在
-  /// 表格拦截器之后。
-  final DiaryEmbedKeyboardInterceptor _embedInterceptor =
-      DiaryEmbedKeyboardInterceptor();
+  /// 软键盘浮动光标兜底与选区手势层的边缘自动滚动桥接。
+  final DiaryFloatingCursorRelay _floatingCursorRelay =
+      DiaryFloatingCursorRelay();
+
+  /// 软键盘在嵌入块旁的退格与浮动光标兜底（见 [DiaryEmbedKeyboardInterceptor]），
+  /// 排在表格拦截器之后。
+  late final DiaryEmbedKeyboardInterceptor _embedInterceptor =
+      DiaryEmbedKeyboardInterceptor(floatingCursorRelay: _floatingCursorRelay);
 
   /// 段落选择模式里块上的长按交给段落把手层拖动整组（块包装与把手层共用）。
   final DiaryBlockDragRelay _blockDragRelay = DiaryBlockDragRelay();
@@ -298,6 +303,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   }
 
   void _unregisterInterceptor(DiaryEditorController controller) {
+    _embedInterceptor.resetFloatingCursor();
     if (!controller.state.isDisposed) {
       controller.state.service.keyboardService
         ?..unregisterInterceptor(_tableInterceptor)
@@ -1007,6 +1013,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
           diaryEditorTextScaler(context),
         ),
         blockDragRelay: _blockDragRelay,
+        floatingCursorRelay: _floatingCursorRelay,
         revealPath: (path) {
           if (path.isNotEmpty &&
               widget.controller.document.nodeAtPath(path) != null &&

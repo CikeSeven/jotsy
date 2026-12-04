@@ -22,6 +22,20 @@ import 'diary_editor_visible_range.dart';
 
 enum DiarySelectionHandleSide { start, end }
 
+/// 软键盘浮动光标兜底（`DiaryEmbedKeyboardInterceptor.interceptFloatingCursor`）
+/// 与 [DiaryEditorSelectionGestures] 之间的桥接：把浮动光标的起止与目标全局
+/// 坐标交给选区手势层，复用同一套可见范围夹取（[diaryEditorVisibleRange]）、
+/// 边缘自动滚动（[diaryEdgeAutoScrollTarget]）以及滚动期间逐帧重新落点。
+class DiaryFloatingCursorRelay {
+  /// 浮动光标兜底是否正在拖动中：[DiaryEditorViewport] 在此期间暂停单点揭示，
+  /// 避免与边缘自动滚动争同一个滚动位置。
+  bool isActive = false;
+
+  void Function(Offset origin, void Function(Offset clamped) place)? start;
+  void Function(Offset target)? update;
+  VoidCallback? end;
+}
+
 /// 选区把手触控区从正文边缘向外伸出的距离（Android 两个水滴都挂在文字下方，
 /// iOS 起点圆点在首行上方、终点在末行下方）。收缩嵌入阅读页的正文经
 /// `OverlayPortal` 在有选区时按该触控区接管命中测试，不给正文下方追加占位高度。
@@ -173,6 +187,7 @@ class DiaryEditorSelectionGestures extends StatefulWidget {
     this.enabled = true,
     this.pageScroll = false,
     this.coveredHeight = 0,
+    this.floatingCursorRelay,
     @visibleForTesting this.driver,
   });
 
@@ -190,6 +205,9 @@ class DiaryEditorSelectionGestures extends StatefulWidget {
 
   /// 正文底部被悬浮工具栏等盖住的高度（不含键盘），见 `DiaryEditorViewport`。
   final double coveredHeight;
+
+  /// 软键盘浮动光标兜底的边缘滚动桥接（可选）。
+  final DiaryFloatingCursorRelay? floatingCursorRelay;
   final DiarySelectionHandleDriver? driver;
 
   @override
@@ -229,11 +247,21 @@ class _DiaryEditorSelectionGesturesState
   /// 的（见 [DiaryCursorDragFollow.grab]）。
   bool _remeasure = false;
 
-  /// 把手拖动或跟随上游拖动进行中，逐帧检查是否要自动滚动与重新取选区。
-  bool get _tracking => _dragging != null || _follow != null;
+  /// 正在跟随的软键盘浮动光标目标位置（未夹取，见 [DiaryFloatingCursorRelay]）。
+  Offset? _floatingPoint;
 
-  /// 拖动点：手指加上按到的端点或光标的偏移。
+  /// 浮动光标落点回调，接受已夹进可见范围的全局坐标。
+  void Function(Offset clamped)? _floatingPlace;
+
+  /// 把手拖动、浮动光标拖动或跟随上游拖动进行中，逐帧检查是否要自动滚动与
+  /// 重新取选区。
+  bool get _tracking =>
+      _dragging != null || _follow != null || _floatingPoint != null;
+
+  /// 拖动点：浮动光标目标位置，或手指加上按到的端点 / 光标的偏移。
   Offset? get _dragPoint {
+    final floating = _floatingPoint;
+    if (floating != null) return floating;
     final finger = _finger;
     if (finger == null) return null;
     if (_dragging != null) return finger + _grab;
@@ -293,6 +321,7 @@ class _DiaryEditorSelectionGesturesState
   void initState() {
     super.initState();
     widget.controller.state.selectionNotifier.addListener(_onSelection);
+    _bindFloatingRelay(widget.floatingCursorRelay);
     if (_needsHandleOverlay) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncHandleOverlay());
     }
@@ -326,6 +355,13 @@ class _DiaryEditorSelectionGesturesState
       old.controller.state.selectionNotifier.removeListener(_onSelection);
       widget.controller.state.selectionNotifier.addListener(_onSelection);
       if (_follow != null) _endFollow();
+      if (_floatingPoint != null || _floatingPlace != null) _onFloatingEnd();
+    }
+    if (old.floatingCursorRelay != widget.floatingCursorRelay ||
+        old.enabled != widget.enabled) {
+      _unbindFloatingRelay(old.floatingCursorRelay);
+      if (_floatingPoint != null || _floatingPlace != null) _onFloatingEnd();
+      _bindFloatingRelay(widget.floatingCursorRelay);
     }
     if (old.enabled != widget.enabled ||
         old.pageScroll != widget.pageScroll ||
@@ -336,21 +372,82 @@ class _DiaryEditorSelectionGesturesState
 
   @override
   void dispose() {
+    _unbindFloatingRelay(widget.floatingCursorRelay);
     widget.controller.state.selectionNotifier.removeListener(_onSelection);
     _autoScroller?.stopAutoScroll();
     _ticker?.dispose();
     super.dispose();
   }
 
+  void _bindFloatingRelay(DiaryFloatingCursorRelay? relay) {
+    if (relay == null || !widget.enabled) return;
+    relay
+      ..start = _onFloatingStart
+      ..update = _onFloatingUpdate
+      ..end = _onFloatingEnd;
+  }
+
+  void _unbindFloatingRelay(DiaryFloatingCursorRelay? relay) {
+    if (relay == null) return;
+    if (relay.start == _onFloatingStart) relay.start = null;
+    if (relay.update == _onFloatingUpdate) relay.update = null;
+    if (relay.end == _onFloatingEnd) relay.end = null;
+    relay.isActive = false;
+  }
+
+  void _onFloatingStart(Offset origin, void Function(Offset clamped) place) {
+    if (!mounted || !widget.enabled || widget.controller.isDisposed) return;
+    if (_follow != null) _endFollow();
+    _floatingPoint = null;
+    _floatingPlace = place;
+    widget.floatingCursorRelay?.isActive = true;
+    _draggedPixels = _scrollable()?.position.pixels;
+  }
+
+  void _onFloatingUpdate(Offset target) {
+    if (!mounted ||
+        !widget.enabled ||
+        widget.controller.isDisposed ||
+        _floatingPlace == null) {
+      return;
+    }
+    _floatingPoint = target;
+    final ticker = _ticker ??= createTicker((_) => _onTick());
+    if (!ticker.isActive) ticker.start();
+    _placeFloatingCursor();
+    _autoScroll();
+  }
+
+  void _placeFloatingCursor() {
+    final place = _floatingPlace;
+    final point = _clampedDragPoint();
+    if (place == null || point == null || widget.controller.isDisposed) {
+      return;
+    }
+    _draggedPixels = _scrollable()?.position.pixels;
+    place(point);
+  }
+
+  void _onFloatingEnd() {
+    _floatingPoint = null;
+    _floatingPlace = null;
+    widget.floatingCursorRelay?.isActive = false;
+    if (_dragging != null || _follow != null) return;
+    _draggedPixels = null;
+    _autoScroller?.stopAutoScroll();
+    _ticker?.stop();
+  }
+
   bool get _ios => Theme.of(context).platform == TargetPlatform.iOS;
 
   /// 选区变化：上游开始插入点式拖动就跟随手指，选区被别的操作换掉就停下
   /// （见 [DiaryCursorDragFollow.interrupted]），手指抬起也停下。只在手指
-  /// 按着、不在拖把手时开始。
+  /// 按着、不在拖把手与浮动光标时开始。
   void _onSelection() {
     final controller = widget.controller;
     if (controller.isDisposed) return;
     _syncHandleOverlay();
+    if (_floatingPoint != null || _floatingPlace != null) return;
     final current = _follow;
     if (current != null) {
       if (current.interrupted()) _endFollow();
@@ -376,7 +473,7 @@ class _DiaryEditorSelectionGesturesState
   void _endFollow() {
     _follow = null;
     _remeasure = false;
-    if (_dragging != null) return;
+    if (_dragging != null || _floatingPoint != null) return;
     _draggedPixels = null;
     _autoScroller?.stopAutoScroll();
     _ticker?.stop();
@@ -595,7 +692,13 @@ class _DiaryEditorSelectionGesturesState
     }
     final pixels = _scrollable()?.position.pixels;
     if (pixels != null && pixels != _draggedPixels) {
-      _dragging != null ? _drag() : _followScroll();
+      if (_dragging != null) {
+        _drag();
+      } else if (_floatingPoint != null) {
+        _placeFloatingCursor();
+      } else {
+        _followScroll();
+      }
     }
     _autoScroll();
   }

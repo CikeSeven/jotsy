@@ -189,4 +189,38 @@ void main() {
     expect(actions.settings, 1);
     await h.unmount();
   });
+
+  testWidgets(
+    'recap history tile renders without FlutterError when emoji falls on cutoff (#477)',
+    (tester) async {
+      final reported = <FlutterErrorDetails>[];
+      final previousOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        reported.add(details);
+        previousOnError?.call(details);
+      };
+      addTearDown(() => FlutterError.onError = previousOnError);
+
+      final h = await setUpHarness(tester);
+      final prefix = '字' * 78;
+      await tester.runAsync(
+        () => h.database.addAiResult(
+          kind: AiResultKind.recap,
+          content: '$prefix \n\n📈 心情走势',
+          title: '2026年11月23日 – 11月29日',
+          scopeJson: '{"preset":"lastWeek"}',
+        ),
+      );
+      final rows = await tester.runAsync(
+        () => h.database.watchAiRecaps().first,
+      );
+      await h.pump(
+        Scaffold(body: AiRecapTile(row: rows!.first)),
+        overrides: overrides(),
+      );
+      expect(find.text('$prefix…'), findsOneWidget);
+      expect(reported, isEmpty);
+      await h.unmount();
+    },
+  );
 }

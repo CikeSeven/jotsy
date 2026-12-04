@@ -17429,7 +17429,7 @@
   "@aiTaskPrompts": {
     "description": "AI task name."
   },
-  "aiTaskRecap": "振り返り",
+  "aiTaskRecap": "AI 振り返り",
   "@aiTaskRecap": {
     "description": "AI task name."
   },

@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../utils/text_truncate.dart';
 
 /// 一次最多给出几条建议（步骤还受 [TodoStep.maxSteps] 限制）。
 const int kTodoAiMaxSuggestions = 20;
@@ -43,9 +44,7 @@ String? _stepOf(String raw) {
   }
   if (line.isEmpty || line.endsWith(':') || line.endsWith('：')) return null;
   line = line.replaceAll(RegExp(r'\s+'), ' ');
-  if (line.length > TodoStep.maxTitleLength) {
-    line = line.substring(0, TodoStep.maxTitleLength);
-  }
+  line = truncateCodeUnits(line, TodoStep.maxTitleLength);
   return line;
 }
 
@@ -197,9 +196,7 @@ TodoAiItem? _itemOf(
   if (rawTitle is! String) return null;
   var title = rawTitle.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (title.isEmpty) return null;
-  if (title.length > TodoAiItem.maxTitleLength) {
-    title = title.substring(0, TodoAiItem.maxTitleLength);
-  }
+  title = truncateCodeUnits(title, TodoAiItem.maxTitleLength);
   final date = _dateOf(raw['date'], today);
   final tags = raw['tags'];
   return TodoAiItem(

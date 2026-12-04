@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/database/app_database.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 import 'diary_card_view_data.dart';
 import 'diary_leading_line.dart';
 
@@ -77,7 +78,6 @@ class DiaryDraftListItem {
   static String _singleLine(String text) =>
       text.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-  static String _truncate(String text) => text.length > snippetMaxLength
-      ? text.substring(0, snippetMaxLength)
-      : text;
+  static String _truncate(String text) =>
+      truncateCodeUnits(text, snippetMaxLength);
 }

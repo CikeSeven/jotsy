@@ -12307,7 +12307,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiTaskPrompts => '執筆のヒント';
 
   @override
-  String get aiTaskRecap => '振り返り';
+  String get aiTaskRecap => 'AI 振り返り';
 
   @override
   String get aiTaskChat => 'チャット';

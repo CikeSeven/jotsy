@@ -11,6 +11,7 @@
 import '../../../core/database/app_database.dart';
 import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/text_truncate.dart';
 import '../../todos/widgets/todo_labels.dart';
 import '../models/ai_tool_subject.dart';
 import 'ai_tool.dart';
@@ -86,8 +87,7 @@ Map<String, Object?> aiTodoItem(TodoRow row, Map<String, String>? lists) {
     if (tags.isNotEmpty) 'tags': tags,
     'done': completedAt != null,
     if (completedAt != null) 'completed_at': aiToolDateTime(completedAt),
-    if (note.isNotEmpty)
-      'note': note.length > 200 ? '${note.substring(0, 200)}…' : note,
+    if (note.isNotEmpty) 'note': truncateCodeUnitsWithEllipsis(note, 200),
     if (steps.isNotEmpty)
       'steps': [
         for (final step in steps)

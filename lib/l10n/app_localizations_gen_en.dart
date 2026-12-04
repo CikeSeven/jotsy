@@ -13777,7 +13777,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiTaskPrompts => 'Writing prompts';
 
   @override
-  String get aiTaskRecap => 'Recaps';
+  String get aiTaskRecap => 'AI recap';
 
   @override
   String get aiTaskChat => 'Chat';

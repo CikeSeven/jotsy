@@ -16,6 +16,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/date_picker_range.dart';
+import '../../../utils/text_truncate.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
 import '../../notebooks/models/notebook_scope_resolver.dart';
@@ -544,5 +545,5 @@ String aiRecapExcerpt(String markdown, {int max = 80}) {
       .replaceAll(RegExp(r'[*_`~]'), '')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
-  return plain.length <= max ? plain : '${plain.substring(0, max)}…';
+  return truncateCodeUnitsWithEllipsis(plain, max, trimRight: true);
 }

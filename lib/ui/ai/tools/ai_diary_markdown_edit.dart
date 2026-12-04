@@ -30,6 +30,7 @@ import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/diary_blocks/diary_list_style.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/sequence_lcs.dart';
+import '../../../utils/text_truncate.dart';
 import '../viewmodels/ai_chat_images.dart';
 import 'ai_diary_markdown.dart';
 import 'ai_template_markdown_parse.dart';
@@ -395,7 +396,9 @@ void _rewrite(
 String _firstLine(String text) {
   final line = text.split('\n').first.trim();
   final more = text.contains('\n') ? ' …' : '';
-  return line.length > 80 ? '${line.substring(0, 80)}…' : '$line$more';
+  return line.length > 80
+      ? truncateCodeUnitsWithEllipsis(line, 80)
+      : '$line$more';
 }
 
 // ---- 读行、取回原来的块 ----

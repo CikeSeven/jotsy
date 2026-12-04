@@ -28,4 +28,11 @@ void main() {
     expect(leading.line.length, 240);
     expect(leading.restOf(text), '下一行');
   });
+
+  test('maxLength does not split emoji surrogate pairs in the first line', () {
+    final text = '${'字' * 19}📈后文\n下一行';
+    final leading = DiaryLeadingLine.of(text, maxLength: 20)!;
+    expect(leading.line, '字' * 19);
+    expect(leading.restOf(text), '下一行');
+  });
 }

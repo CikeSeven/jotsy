@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 
+import '../../../utils/text_truncate.dart';
+
 /// 从模型输出里取出第一个 JSON 对象：允许包在代码围栏里、前后带说明文字；
 /// 取不出来时返回 null（调用方按“没有建议”处理，不报错）。
 Map<String, Object?>? aiExtractJsonObject(String raw) {
@@ -27,9 +29,7 @@ List<String> _strings(Object? raw, {int max = 8, int maxLength = 40}) => [
   if (raw is List)
     for (final item in raw)
       if (item is String && item.trim().isNotEmpty)
-        item.trim().length > maxLength
-            ? item.trim().substring(0, maxLength)
-            : item.trim(),
+        truncateCodeUnits(item.trim(), maxLength),
 ].take(max).toList();
 
 /// 智能填写的建议。只认用户已有的标签与心情选项；新标签单独列出，由用户
@@ -93,7 +93,7 @@ class AiSuggestion {
     var title = rawTitle is String ? rawTitle.trim() : null;
     if (title != null) {
       title = title.replaceAll(RegExp(r'^[《「"“]+|[》」"”]+$'), '').trim();
-      if (title.length > 60) title = title.substring(0, 60);
+      if (title.length > 60) title = truncateCodeUnits(title, 60);
       if (title.isEmpty) title = null;
     }
     final rawMood = json['mood'];

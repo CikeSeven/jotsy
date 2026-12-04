@@ -7,6 +7,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../../utils/text_truncate.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../../widgets/expressive_reorder_proxy.dart';
 import '../../widgets/list_item_presence.dart';
@@ -88,9 +89,7 @@ class _TodoStepsSectionState extends State<TodoStepsSection> {
       next.add(
         TodoStep(
           id: TodoStep.nextId(next),
-          title: title.length > TodoStep.maxTitleLength
-              ? title.substring(0, TodoStep.maxTitleLength)
-              : title,
+          title: truncateCodeUnits(title, TodoStep.maxTitleLength),
         ),
       );
     }

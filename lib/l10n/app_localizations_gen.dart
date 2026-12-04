@@ -21903,7 +21903,7 @@ abstract class AppLocalizations {
   /// AI task name.
   ///
   /// In en, this message translates to:
-  /// **'Recaps'**
+  /// **'AI recap'**
   String get aiTaskRecap;
 
   /// AI task name.

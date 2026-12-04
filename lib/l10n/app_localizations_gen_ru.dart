@@ -14271,7 +14271,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiTaskPrompts => 'Идеи для записи';
 
   @override
-  String get aiTaskRecap => 'Итоги периода';
+  String get aiTaskRecap => 'Итоги от ИИ';
 
   @override
   String get aiTaskChat => 'Чат';

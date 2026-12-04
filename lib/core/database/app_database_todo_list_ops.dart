@@ -171,6 +171,6 @@ mixin _AppDatabaseTodoListOps on _$AppDatabase {
     if (name.isEmpty) {
       throw const FormatException('清单名称不能为空');
     }
-    return name.length > 50 ? name.substring(0, 50) : name;
+    return truncateCodeUnits(name, 50);
   }
 }

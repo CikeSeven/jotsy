@@ -99,6 +99,27 @@ void main() {
     expect(data.previewText, isNot(contains('\n')));
   });
 
+  test('preview truncation does not split emoji surrogate pairs', () {
+    final prefix = '字' * (DiaryCardViewData.previewTextMaxLength - 1);
+    final data = DiaryCardViewData.of(_diary(contentText: '$prefix📈更多内容'));
+    expect(data.previewText, prefix);
+    expect(
+      data.previewText.runes.every((r) => r < 0xD800 || r > 0xDFFF),
+      isTrue,
+    );
+
+    final afterFirst = DiaryCardViewData.of(
+      _diary(id: 'd-after-emoji', contentText: '首行\n$prefix📈更多内容'),
+    );
+    expect(afterFirst.previewTextAfterLeadingLine, prefix);
+    expect(
+      afterFirst.previewTextAfterLeadingLine.runes.every(
+        (r) => r < 0xD800 || r > 0xDFFF,
+      ),
+      isTrue,
+    );
+  });
+
   test('splits the first line off for untitled cards', () {
     final data = DiaryCardViewData.of(
       _diary(contentText: '\n 第一行 \n第二行\n${'b' * 300}'),

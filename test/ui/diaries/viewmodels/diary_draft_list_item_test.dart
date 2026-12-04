@@ -52,6 +52,15 @@ void main() {
     expect(item.snippet.length, DiaryDraftListItem.snippetMaxLength);
   });
 
+  test('long snippets do not split emoji surrogate pairs (#477)', () {
+    final prefix = '字' * (DiaryDraftListItem.snippetMaxLength - 1);
+    final item = DiaryDraftListItem.of(
+      _row(title: '11月回顾', contentText: '$prefix📈后续正文内容'),
+    );
+    expect(item.snippet, prefix);
+    expect(item.snippet.runes.every((r) => r < 0xD800 || r > 0xDFFF), isTrue);
+  });
+
   group('thumbnail', () {
     test('prefers the cover over body images', () {
       final item = DiaryDraftListItem.of(

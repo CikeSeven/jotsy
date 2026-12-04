@@ -16868,7 +16868,7 @@
   "@aiTaskPrompts": {
     "description": "AI 任务名称。"
   },
-  "aiTaskRecap": "回顾",
+  "aiTaskRecap": "AI 回顾",
   "@aiTaskRecap": {
     "description": "AI 任务名称。"
   },

@@ -24,6 +24,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/diary_blocks/diary_blocks_codec.dart';
 import '../../../core/services/diary_media_references.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/text_truncate.dart';
 import '../controllers/ai_chat_controller.dart';
 import '../controllers/ai_save_as_diary_flow.dart';
 import '../models/ai_agent_steps.dart';
@@ -83,7 +84,7 @@ String aiChatExportFileName(
       .replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]+'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
-  final stem = clean.length > 40 ? clean.substring(0, 40).trim() : clean;
+  final stem = truncateCodeUnits(clean, 40).trim();
   final date = DateFormat('yyyy-MM-dd').format(now);
   return '${stem.isEmpty ? 'chat' : stem} $date.${format.extension}';
 }

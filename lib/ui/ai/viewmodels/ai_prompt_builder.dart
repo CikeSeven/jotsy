@@ -12,6 +12,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 import '../models/ai_built_ins.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_preferences.dart';
@@ -155,7 +156,7 @@ class AiPromptKit {
 
 /// 粗判一段文字是不是以中文为主（中文字数不少于非中文单词数）。
 bool aiTextLooksChinese(String text) {
-  final sample = text.length > 2000 ? text.substring(0, 2000) : text;
+  final sample = truncateCodeUnits(text, 2000);
   final stats = TextStats.of(sample);
   return stats.cjk > 0 && stats.cjk >= stats.latinWords;
 }

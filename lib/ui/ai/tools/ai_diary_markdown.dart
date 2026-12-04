@@ -27,6 +27,7 @@ import '../../../core/database/diary_blocks/diary_blocks_walk.dart';
 import '../../../core/database/file_embed_codec.dart';
 import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/text_truncate.dart';
 import 'ai_template_markdown.dart';
 
 /// 正文 Markdown 的一行（一个块，不含子块）。
@@ -251,7 +252,7 @@ String _mindMapSummary(Map<String, Object?> data) {
   final text = mindMapBlockPlainText(
     data,
   ).split('\n').where((line) => line.trim().isNotEmpty).join(' / ');
-  return text.length > 400 ? '${text.substring(0, 400)}…' : text;
+  return truncateCodeUnitsWithEllipsis(text, 400);
 }
 
 /// 写出前整理一个块（只用于写出，保留下来的仍是原来的块）：文字块（代码块

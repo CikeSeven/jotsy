@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 
 /// 一篇放进上下文的日记：编号（`D1`…）与它该保留的字数。
 @immutable
@@ -66,20 +67,11 @@ String aiTruncateWords(String text, int maxWords) {
   var high = text.length;
   while (low < high) {
     final mid = (low + high + 1) >> 1;
-    if (TextStats.countWords(_safePrefix(text, mid)) <= maxWords) {
+    if (TextStats.countWords(truncateCodeUnits(text, mid)) <= maxWords) {
       low = mid;
     } else {
       high = mid - 1;
     }
   }
-  return _safePrefix(text, low).trimRight();
-}
-
-String _safePrefix(String text, int length) {
-  if (length <= 0) return '';
-  if (length >= text.length) return text;
-  final unit = text.codeUnitAt(length - 1);
-  // 不在高位代理之后切开。
-  if (unit >= 0xD800 && unit <= 0xDBFF) return text.substring(0, length - 1);
-  return text.substring(0, length);
+  return truncateCodeUnits(text, low).trimRight();
 }

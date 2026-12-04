@@ -102,7 +102,11 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   StreamSubscription<af.EditorTransactionValue>? _transactions;
   bool _scheduled = false;
-  _HandlePlacement? _placement;
+
+  /// 把手位置通过独立的 [ValueNotifier] 局部刷新，避免滚动或拖动期间逐帧
+  /// 重建外层的 [CustomPaint] 与 [DiaryBlockSelectionLayer]。
+  final ValueNotifier<_HandlePlacement?> _placement =
+      ValueNotifier<_HandlePlacement?>(null);
   final DiaryBlockLineGeometry _geometry = DiaryBlockLineGeometry();
 
   // ---- 拖动状态 ----
@@ -193,6 +197,7 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
     _autoScroll.stop();
     _dragTicker.dispose();
     _liftedFrame.dispose();
+    _placement.dispose();
     super.dispose();
   }
 
@@ -215,7 +220,7 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
       _scheduled = false;
       if (!mounted) return;
       _place();
-      if (_placement != null) _schedule();
+      if (_placement.value != null) _schedule();
     });
   }
 
@@ -226,9 +231,10 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
   }
 
   void _setPlacement(_HandlePlacement? next) {
-    if (next?.node != _placement?.node ||
-        (next?.center ?? Offset.zero) != (_placement?.center ?? Offset.zero)) {
-      setState(() => _placement = next);
+    final current = _placement.value;
+    if (next?.node != current?.node ||
+        (next?.center ?? Offset.zero) != (current?.center ?? Offset.zero)) {
+      _placement.value = next;
     }
   }
 
@@ -320,7 +326,7 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
           : DiaryBlockMoveSelection.none,
     );
     _grabOffset = _geometry.centerY(held ?? session.nodes.first) - position.dy;
-    final placement = _placement;
+    final placement = _placement.value;
     _handleGrab = fromHandle && placement != null
         ? placement.center - box.globalToLocal(position)
         : null;
@@ -401,7 +407,7 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
     _autoScrollStep();
     // 长按把手时把手跟着手指上下走。
     final box = context.findRenderObject();
-    final placement = _placement;
+    final placement = _placement.value;
     final grab = _handleGrab;
     if (grab != null && placement != null && box is RenderBox) {
       final y = box.globalToLocal(pointer).dy + grab.dy;
@@ -467,7 +473,6 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
 
   @override
   Widget build(BuildContext context) {
-    final placement = _placement;
     final session = _session;
     final colors = Theme.of(context).colorScheme;
     return NotificationListener<ScrollNotification>(
@@ -504,29 +509,34 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
                 child: widget.child,
               ),
             ),
-            if (placement != null)
-              Positioned(
-                key: const ValueKey('handle'),
-                left:
-                    placement.center.dx -
-                    diaryBlockHandleWidth / 2 -
-                    diaryBlockHandleHitSlop.left,
-                top:
-                    placement.center.dy -
-                    diaryBlockHandleHeight / 2 -
-                    diaryBlockHandleHitSlop.top,
-                child: DiaryBlockHandle(
-                  key: ObjectKey(placement.node),
-                  dragging: session != null,
-                  onTap: () => _select(placement.node),
-                  onDragStart: (pointer, position) => _startDrag(
-                    [placement.node],
-                    pointer,
-                    position,
-                    fromHandle: true,
+            ValueListenableBuilder<_HandlePlacement?>(
+              key: const ValueKey('handle'),
+              valueListenable: _placement,
+              builder: (context, placement, _) {
+                if (placement == null) return const SizedBox.shrink();
+                return Positioned(
+                  left:
+                      placement.center.dx -
+                      diaryBlockHandleWidth / 2 -
+                      diaryBlockHandleHitSlop.left,
+                  top:
+                      placement.center.dy -
+                      diaryBlockHandleHeight / 2 -
+                      diaryBlockHandleHitSlop.top,
+                  child: DiaryBlockHandle(
+                    key: ObjectKey(placement.node),
+                    dragging: session != null,
+                    onTap: () => _select(placement.node),
+                    onDragStart: (pointer, position) => _startDrag(
+                      [placement.node],
+                      pointer,
+                      position,
+                      fromHandle: true,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
+            ),
           ],
         ),
       ),

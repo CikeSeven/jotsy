@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../widgets/width_layout_builder.dart';
+import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../models/diary_thumbnail_rows.dart';
 import '../diary_image_thumbnail.dart';
 import 'diary_thumbnail_reorder_cell.dart';
@@ -127,21 +128,52 @@ class _DiaryThumbnailRowsBuilderState extends State<DiaryThumbnailRowsBuilder> {
 
   void _listen() {
     _edits = widget.state.transactionStream.listen((event) {
-      if (event.$1 == af.TransactionTime.after) _refresh();
+      if (event.$1 != af.TransactionTime.after) return;
+      final change = _classifyTransaction(event.$2);
+      if (change == _ThumbnailTxImpact.none) return;
+      _refresh(forceRebuild: change == _ThumbnailTxImpact.rowAlign);
     });
   }
 
-  void _refresh() {
+  /// 过滤不影响顶层小图分排的事务：普通正文打字（[af.UpdateTextOperation]）、
+  /// 行内格式、以及嵌套子块改动不会改变顶层分排，直接跳过整篇扫描。
+  static _ThumbnailTxImpact _classifyTransaction(af.Transaction tx) {
+    var impact = _ThumbnailTxImpact.none;
+    for (final op in tx.operations) {
+      if (op.path.length != 1) continue;
+      if (op is af.UpdateTextOperation) continue;
+      if (op is af.UpdateOperation) {
+        if (op.attributes[kDiaryImageThumbnailKey] !=
+            op.oldAttributes[kDiaryImageThumbnailKey]) {
+          return _ThumbnailTxImpact.rows;
+        }
+        if (op.attributes['align'] != op.oldAttributes['align'] &&
+            op.attributes[kDiaryImageThumbnailKey] == true) {
+          impact = _ThumbnailTxImpact.rowAlign;
+        }
+        continue;
+      }
+      // 顶层插入、删除或块类型变更可能改变小图分排。
+      return _ThumbnailTxImpact.rows;
+    }
+    return impact;
+  }
+
+  void _refresh({bool forceRebuild = false}) {
     if (!mounted) return;
     // 构建、布局途中应用的事务（个别块在回调里改文档）不能当场标脏，留到
     // 这一帧结束；其余（点按、打字、菜单）当场重建，与节点通知同一帧。
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => _refresh());
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => _refresh(forceRebuild: forceRebuild),
+      );
       return;
     }
     final next = _compute();
-    if (!listEquals(next, _rows)) setState(() => _rows = next);
+    if (forceRebuild || !listEquals(next, _rows)) {
+      setState(() => _rows = next);
+    }
   }
 
   @override
@@ -163,3 +195,5 @@ class _DiaryThumbnailRowsBuilderState extends State<DiaryThumbnailRowsBuilder> {
   @override
   Widget build(BuildContext context) => widget.builder(context);
 }
+
+enum _ThumbnailTxImpact { none, rows, rowAlign }

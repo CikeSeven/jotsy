@@ -30,12 +30,22 @@ class DiaryVideoSurface extends StatelessWidget {
   const DiaryVideoSurface({
     super.key,
     required this.controller,
+    this.posterPath,
+    this.posterRevision = 0,
+    this.onPosterError,
+    this.onPosterLoaded,
     this.zoomable = false,
     this.onZoomChanged,
     this.onTap,
     this.showPauseButton = false,
   });
   final DiaryVideoPlayerController controller;
+
+  /// 播放器初始化期间垫在加载态下方的封面帧路径，避免点击播放瞬间闪白。
+  final String? posterPath;
+  final int posterRevision;
+  final VoidCallback? onPosterError;
+  final VoidCallback? onPosterLoaded;
   final bool zoomable;
   final ValueChanged<bool>? onZoomChanged;
   final VoidCallback? onTap;
@@ -43,9 +53,29 @@ class DiaryVideoSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 本地视频通常很快就绪：超过 300ms 才出现等待指示，避免每张视频卡闪一下。
+    // 本地视频通常很快就绪：超过 300ms 才出现等待指示，避免每张视频卡闪一下；
+    // 已有封面帧时在初始化期间保留封面画面，防止点击播放到首帧就绪之间出现白屏。
     if (controller.isLoading) {
-      return DelayedLoadingIndicator(semanticLabel: context.l10n.videoLoading);
+      final loading = DelayedLoadingIndicator(
+        semanticLabel: context.l10n.videoLoading,
+      );
+      final poster = posterPath;
+      if (poster == null) return loading;
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _VideoPosterImage(
+              posterPath: poster,
+              revision: posterRevision,
+              onError: onPosterError,
+              onLoaded: onPosterLoaded,
+            ),
+            loading,
+          ],
+        ),
+      );
     }
     final value = controller.player.value;
     final ratio = value.aspectRatio.isFinite && value.aspectRatio > 0
@@ -108,10 +138,16 @@ class DiaryVideoIdleSurface extends StatelessWidget {
     super.key,
     required this.posterPath,
     required this.onPlay,
+    this.posterRevision = 0,
+    this.onPosterError,
+    this.onPosterLoaded,
   });
 
   final String? posterPath;
   final VoidCallback? onPlay;
+  final int posterRevision;
+  final VoidCallback? onPosterError;
+  final VoidCallback? onPosterLoaded;
 
   @override
   Widget build(BuildContext context) {
@@ -126,26 +162,11 @@ class DiaryVideoIdleSurface extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (poster != null)
-              WidthLayoutBuilder(
-                builder: (context, width) {
-                  final screenWidth = MediaQuery.sizeOf(context).width;
-                  final logicalWidth = width.isFinite && width > 0
-                      ? width
-                      : screenWidth;
-                  final decodeWidth =
-                      (logicalWidth * MediaQuery.devicePixelRatioOf(context))
-                          .ceil();
-                  return Image(
-                    image: boundedImageProvider(
-                      FileImage(File(poster)),
-                      width: decodeWidth,
-                    ),
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
-                    frameBuilder: expressiveImageFrameBuilder,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  );
-                },
+              _VideoPosterImage(
+                posterPath: poster,
+                revision: posterRevision,
+                onError: onPosterError,
+                onLoaded: onPosterLoaded,
               ),
             Center(
               child: IconButton.filledTonal(
@@ -157,6 +178,118 @@ class DiaryVideoIdleSurface extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 视频封面帧图片：按宽度与像素比缓存 [boundedImageProvider]，仅在无界约束时
+/// 读取屏宽（避免在 [WidthLayoutBuilder] 内订阅视口高度变化），并在缓存文件被
+/// 系统清理或损坏时通知宿主失效重试。
+class _VideoPosterImage extends StatefulWidget {
+  const _VideoPosterImage({
+    required this.posterPath,
+    required this.revision,
+    this.onError,
+    this.onLoaded,
+  });
+
+  final String posterPath;
+  final int revision;
+  final VoidCallback? onError;
+  final VoidCallback? onLoaded;
+
+  @override
+  State<_VideoPosterImage> createState() => _VideoPosterImageState();
+}
+
+class _VideoPosterImageState extends State<_VideoPosterImage> {
+  ImageProvider? _provider;
+  String? _providerPath;
+  int _providerDecodeWidth = 0;
+  int _providerRevision = -1;
+  bool _reportedError = false;
+  bool _reportedLoaded = false;
+
+  @override
+  void didUpdateWidget(_VideoPosterImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.posterPath != widget.posterPath ||
+        oldWidget.revision != widget.revision) {
+      _provider = null;
+      _providerPath = null;
+      _providerDecodeWidth = 0;
+      _providerRevision = -1;
+      _reportedError = false;
+      _reportedLoaded = false;
+    }
+  }
+
+  ImageProvider _resolveProvider(int decodeWidth) {
+    final existing = _provider;
+    if (existing != null &&
+        _providerPath == widget.posterPath &&
+        _providerDecodeWidth == decodeWidth &&
+        _providerRevision == widget.revision) {
+      return existing;
+    }
+    _providerPath = widget.posterPath;
+    _providerDecodeWidth = decodeWidth;
+    _providerRevision = widget.revision;
+    return _provider = boundedImageProvider(
+      FileImage(File(widget.posterPath)),
+      width: decodeWidth,
+    );
+  }
+
+  void _reportError(ImageProvider failedProvider) {
+    if (_reportedError) return;
+    _reportedError = true;
+    unawaited(failedProvider.evict());
+    final callback = widget.onError;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) callback();
+    });
+  }
+
+  void _reportLoaded() {
+    if (_reportedLoaded) return;
+    _reportedLoaded = true;
+    widget.onLoaded?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WidthLayoutBuilder(
+      builder: (context, width) {
+        final logicalWidth = width.isFinite && width > 0
+            ? width
+            : MediaQuery.sizeOf(context).width;
+        final decodeWidth =
+            (logicalWidth * MediaQuery.devicePixelRatioOf(context)).ceil();
+        final provider = _resolveProvider(decodeWidth);
+        return Image(
+          key: ValueKey<(String, int)>((widget.posterPath, widget.revision)),
+          image: provider,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+          frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+            if (frame != null || wasSynchronouslyLoaded) {
+              _reportLoaded();
+            }
+            return expressiveImageFrameBuilder(
+              context,
+              child,
+              frame,
+              wasSynchronouslyLoaded,
+            );
+          },
+          errorBuilder: (_, _, _) {
+            _reportError(provider);
+            return const SizedBox.shrink();
+          },
+        );
+      },
     );
   }
 }

@@ -89,6 +89,8 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
   static const double _defaultPlaceholderAspect = 4 / 3;
 
   late ImageProvider _provider = resolveDiaryImageProvider(widget.source);
+  ImageProvider? _boundedProvider;
+  int _boundedDecodeWidth = 0;
   LivePhotoPlaybackController? _liveController;
 
   /// 系统清理缓存导致分片缺失时至多重切一次，避免损坏文件死循环。
@@ -104,6 +106,8 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.source != widget.source) {
       _provider = resolveDiaryImageProvider(widget.source);
+      _boundedProvider = null;
+      _boundedDecodeWidth = 0;
       _tileRetryCount = 0;
       _captureLockedPlaceholderSize = null;
       _disposeLiveController();
@@ -474,6 +478,18 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     return ConstrainedBox(constraints: widget.bounds, child: content);
   }
 
+  ImageProvider _resolveBoundedProvider(int decodeWidth) {
+    final cached = _boundedProvider;
+    if (cached != null && _boundedDecodeWidth == decodeWidth) {
+      return cached;
+    }
+    _boundedDecodeWidth = decodeWidth;
+    return _boundedProvider = boundedImageProvider(
+      _provider,
+      width: decodeWidth,
+    );
+  }
+
   Widget _buildImage(
     ColorScheme colors,
     BorderRadius radius,
@@ -484,7 +500,7 @@ class _DiaryEmbeddedImageState extends State<DiaryEmbeddedImage> {
     required bool capturing,
   }) {
     return Image(
-      image: boundedImageProvider(_provider, width: decodeWidth),
+      image: _resolveBoundedProvider(decodeWidth),
       // 已测出原图尺寸时直接给 Image 指定贴合原比例的宽高：像素解码完成前
       // 不会塌成 0×0，失败时 errorBuilder 仍按整宽展开而不受此尺寸约束。
       width: displaySize?.width,

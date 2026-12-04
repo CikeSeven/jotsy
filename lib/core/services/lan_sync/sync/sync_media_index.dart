@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
@@ -152,6 +153,24 @@ class SyncMediaInfo {
   };
 }
 
+/// 超过该体积的文件把流式 SHA-256 放到后台 Isolate 计算，避免批量导入大图或
+/// 大视频时占用 UI 线程导致掉帧。
+const int _kSyncSha256IsolateThresholdBytes = 256 * 1024;
+
 /// 流式计算文件的 sha256（小写十六进制），不把文件整个读进内存。
-Future<String> syncSha256OfFile(File file) async =>
-    (await sha256.bind(file.openRead()).first).toString();
+Future<String> syncSha256OfFile(File file) async {
+  final path = file.path;
+  int length;
+  try {
+    length = await file.length();
+  } on FileSystemException {
+    length = 0;
+  }
+  if (length >= _kSyncSha256IsolateThresholdBytes) {
+    return Isolate.run(() => _streamSha256OfPath(path));
+  }
+  return _streamSha256OfPath(path);
+}
+
+Future<String> _streamSha256OfPath(String path) async =>
+    (await sha256.bind(File(path).openRead()).first).toString();

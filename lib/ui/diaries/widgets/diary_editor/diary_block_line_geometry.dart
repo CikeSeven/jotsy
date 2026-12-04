@@ -13,6 +13,9 @@ import 'diary_block_marker_metrics.dart';
 /// 都要核对位置，样式只在换块或改排版时才变。
 class DiaryBlockLineGeometry {
   final Map<(TextStyle, TextScaler), double> _glyphCenters = {};
+  af.Node? _cachedNode;
+  Element? _cachedRoot;
+  RenderParagraph? _cachedParagraph;
 
   /// 把手中线的全局纵坐标：文字块为首行字形中心，媒体等没有文字
   /// 的块为块顶下方 20dp（矮于 40dp 时取块的中线）。
@@ -54,9 +57,19 @@ class DiaryBlockLineGeometry {
 
   /// 块自身文字的占位段落：块里第一个 [af.AppFlowyRichText]（子块排在自身
   /// 文字之后）中的第一个 [RichText]——上游先画占位、再画正文。
-  static RenderParagraph? _placeholderParagraph(af.Node node) {
+  ///
+  /// 缓存最近一次命中的 (节点, 根 Element, RenderParagraph)：把手在滚动与动画
+  /// 期间每帧核对位置，命中时 O(1) 返回，无需反复遍历 Element 子树。
+  RenderParagraph? _placeholderParagraph(af.Node node) {
     final root = node.key.currentContext;
     if (root is! Element) return null;
+    final cached = _cachedParagraph;
+    if (identical(_cachedNode, node) &&
+        identical(_cachedRoot, root) &&
+        cached != null &&
+        cached.attached) {
+      return cached;
+    }
     Element? richText;
     void findRichText(Element element) {
       if (richText != null) return;
@@ -80,6 +93,11 @@ class DiaryBlockLineGeometry {
 
     findRichText(root);
     richText?.visitChildElements(findParagraph);
+    if (paragraph != null) {
+      _cachedNode = node;
+      _cachedRoot = root;
+      _cachedParagraph = paragraph;
+    }
     return paragraph;
   }
 

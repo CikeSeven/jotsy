@@ -55,12 +55,15 @@ class DiaryEditorController extends ChangeNotifier {
           event.$2.operations.isNotEmpty) {
         revision++;
         _contentSnapshot = null;
+        _invalidateSelectionCaches();
         notifyListeners();
       }
     });
     state.selectionNotifier.addListener(_onSelection);
     state.toggledStyleNotifier.addListener(_onToggledStyle);
-    (state as _DiaryEditorState).blockSelection = blockSelection;
+    final editorState = state as _DiaryEditorState;
+    editorState.blockSelection = blockSelection;
+    editorState.onAfterApply = _syncHistoryState;
   }
 
   factory DiaryEditorController.fromContent(
@@ -126,6 +129,14 @@ class DiaryEditorController extends ChangeNotifier {
   final ValueNotifier<Set<String>> describingImageNodeIds =
       ValueNotifier<Set<String>>(const <String>{});
 
+  /// 撤销 / 重做栈可用性：在 AppFlowy `_recordRedoOrUndo` 写入栈后同步刷新，
+  /// 供工具栏撤销 / 重做按钮精确订阅，避免在同步 transactionStream 中读到旧栈。
+  final ValueNotifier<({bool canUndo, bool canRedo})> historyState =
+      ValueNotifier<({bool canUndo, bool canRedo})>((
+        canUndo: false,
+        canRedo: false,
+      ));
+
   /// 图片菜单里的“设为封面 / 取消封面”：日记编辑页设置，模板编辑页与只读
   /// 正文保持 null（菜单里不显示这一项）。
   DiaryImageCoverActions? imageCoverActions;
@@ -170,6 +181,38 @@ class DiaryEditorController extends ChangeNotifier {
   bool get isDisposed => _disposeRequested;
   af.Selection? _lastSelection;
   Map<String, dynamic> _lastToggledStyle = const {};
+  int _toggledStyleVersion = 0;
+
+  // 选区节点与格式缓存：悬浮工具栏有 20+ 按钮共用同一份状态，按文档版本、
+  // 选区、待输入样式版本与链接输入会话记忆，避免每次按键重复遍历 20-30 次。
+  int _cacheRevision = -1;
+  af.Selection? _cacheSelection;
+  int _cacheToggledVersion = -1;
+  String? _cacheLinkHref;
+  List<af.Node>? _cachedSelectedNodes;
+  Map<String, dynamic>? _cachedSelectionAttributes;
+  Map<String, Object?>? _cachedActiveAttributes;
+
+  void _invalidateSelectionCaches() {
+    _cachedSelectedNodes = null;
+    _cachedSelectionAttributes = null;
+    _cachedActiveAttributes = null;
+  }
+
+  void _syncSelectionCacheKey(af.Selection? currentSelection) {
+    final currentHref = linkTyping.href;
+    if (_cacheRevision != revision ||
+        _cacheSelection != currentSelection ||
+        _cacheToggledVersion != _toggledStyleVersion ||
+        _cacheLinkHref != currentHref) {
+      _cacheRevision = revision;
+      _cacheSelection = currentSelection;
+      _cacheToggledVersion = _toggledStyleVersion;
+      _cacheLinkHref = currentHref;
+      _invalidateSelectionCaches();
+    }
+  }
+
   af.Document get document => state.document;
   af.Selection? get selection {
     final current = state.selection ?? _lastSelection;
@@ -199,6 +242,7 @@ class DiaryEditorController extends ChangeNotifier {
       }
     }
     _revealCollapsedSelection();
+    _invalidateSelectionCaches();
     notifyListeners();
   }
 
@@ -209,6 +253,8 @@ class DiaryEditorController extends ChangeNotifier {
       if (state.selection == null) ..._lastToggledStyle,
       ...state.toggledStyle,
     };
+    _toggledStyleVersion++;
+    _invalidateSelectionCaches();
     notifyListeners();
   }
 
@@ -296,6 +342,7 @@ class DiaryEditorController extends ChangeNotifier {
     apply(transaction, recordUndo: false);
     state.undoManager.undoStack.clear();
     state.undoManager.redoStack.clear();
+    _syncHistoryState();
   }
 
   /// 以整份块文档替换当前正文（用于 Markdown 源码模式切回富文本）；默认进入
@@ -356,24 +403,34 @@ class DiaryEditorController extends ChangeNotifier {
 
   List<af.Node> get selectedNodes {
     final selection = this.selection;
-    return selection == null
-        ? const []
-        : state.getNodesInSelection(selection.normalized);
+    _syncSelectionCacheKey(selection);
+    final cached = _cachedSelectedNodes;
+    if (cached != null) return cached;
+    return _cachedSelectedNodes = selection == null
+        ? const <af.Node>[]
+        : List<af.Node>.unmodifiable(
+            state.getNodesInSelection(selection.normalized),
+          );
   }
 
   /// 选区横跨不同格式时仅返回共同属性；折叠选区同时考虑“接下来输入”的样式
   /// 与链接输入会话（接着打的字带上它的 `href`，工具栏「链接」随之高亮）。
   Map<String, dynamic> get selectionAttributes {
     final selection = this.selection;
-    if (selection == null) return const {};
+    _syncSelectionCacheKey(selection);
+    final cached = _cachedSelectionAttributes;
+    if (cached != null) return cached;
+    if (selection == null) {
+      return _cachedSelectionAttributes = const <String, dynamic>{};
+    }
     final normalized = selection.normalized;
     if (normalized.isCollapsed) {
       final delta = document.nodeAtPath(normalized.end.path)?.delta;
-      return {
+      return _cachedSelectionAttributes = Map<String, dynamic>.unmodifiable({
         ...?delta?.sliceAttributes(normalized.end.offset),
         ...state.toggledStyle,
         if (linkTyping.href case final href?) kDiaryInlineHref: href,
-      };
+      });
     }
     final result = <String, dynamic>{};
     var first = true;
@@ -399,7 +456,9 @@ class DiaryEditorController extends ChangeNotifier {
         }
       }
     }
-    return result;
+    return _cachedSelectionAttributes = Map<String, dynamic>.unmodifiable(
+      result,
+    );
   }
 
   void select(af.Selection? selection) {
@@ -468,13 +527,17 @@ class DiaryEditorController extends ChangeNotifier {
       format(attribute.key, attribute.value);
 
   Map<String, Object?> get activeAttributes {
+    final selection = this.selection;
+    _syncSelectionCacheKey(selection);
+    final cached = _cachedActiveAttributes;
+    if (cached != null) return cached;
     final nodes = selectedNodes;
     // 对齐按选区里第一个非代码文字块（工具栏「对齐」按钮的图标与选中态），
     // 与对齐面板的作用范围一致。
     final firstText = nodes
         .where((node) => node.delta != null && node.type != kDiaryBlockCode)
         .firstOrNull;
-    return {
+    return _cachedActiveAttributes = Map<String, Object?>.unmodifiable({
       ...selectionAttributes,
       if (nodes.isNotEmpty &&
           nodes.every((node) => node.type == nodes.first.type))
@@ -484,7 +547,7 @@ class DiaryEditorController extends ChangeNotifier {
       kDiaryBlockAlignKey: firstText?.attributes[kDiaryBlockAlignKey],
       // 工具栏「缩进」的选中态：第一个文字块缩进了首行。
       kDiaryParagraphIndentKey: firstText?.attributes[kDiaryParagraphIndentKey],
-    };
+    });
   }
 
   /// 选中的文字块换成 [type]；换成不画子块的类型时子块提到后面（见
@@ -536,6 +599,14 @@ class DiaryEditorController extends ChangeNotifier {
   bool get hasUndo => state.undoManager.undoStack.isNonEmpty;
   bool get hasRedo => state.undoManager.redoStack.isNonEmpty;
 
+  void _syncHistoryState() {
+    if (_disposeRequested) return;
+    final next = (canUndo: hasUndo, canRedo: hasRedo);
+    if (historyState.value != next) {
+      historyState.value = next;
+    }
+  }
+
   void attachView() => _views++;
   void detachView() {
     _views--;
@@ -559,7 +630,9 @@ class DiaryEditorController extends ChangeNotifier {
     linkTyping.end();
     blockSelection.dispose();
     find.dispose();
+    (state as _DiaryEditorState).onAfterApply = null;
     describingImageNodeIds.dispose();
+    historyState.dispose();
     state.selectionNotifier.removeListener(_onSelection);
     state.toggledStyleNotifier.removeListener(_onToggledStyle);
     unawaited(_subscription.cancel());
@@ -619,6 +692,30 @@ class _DiaryEditorState extends af.EditorState {
 
   int holds = 0;
   DiaryBlockSelection? blockSelection;
+  VoidCallback? onAfterApply;
+
+  @override
+  Future<void> apply(
+    af.Transaction transaction, {
+    bool isRemote = false,
+    af.ApplyOptions options = const af.ApplyOptions(),
+    bool withUpdateSelection = true,
+    bool skipHistoryDebounce = false,
+    bool skipEditableCheck = false,
+  }) {
+    final future = super.apply(
+      transaction,
+      isRemote: isRemote,
+      options: options,
+      withUpdateSelection: withUpdateSelection,
+      skipHistoryDebounce: skipHistoryDebounce,
+      skipEditableCheck: skipEditableCheck,
+    );
+    // 上游在同步 transactionStream 之后才调用 _recordRedoOrUndo；在 apply
+    // 结束处同步通知撤销/重做栈变化，保证保留选区的事务也能立即刷新撤销按钮。
+    onAfterApply?.call();
+    return future;
+  }
 
   /// 上游只有桌面滚动服务理会 [disableAutoScroll]；手机滚动服务照样在每次
   /// 选区变化后用这个滚动器做固定边距的边缘滚动，拖选区时还会逐帧续滚。

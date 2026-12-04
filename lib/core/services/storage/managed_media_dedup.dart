@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -32,6 +33,17 @@ import 'storage_duplicates.dart';
 /// 被复用的文件从“刚导入、可随手删掉”的登记里去掉（[FreshManagedFiles]），
 /// 导入失败、取消或移除未保存的图片时，回滚就不会删掉别处在用的文件。
 abstract final class ManagedMediaDedup {
+  static final Object _batchScopeKey = Object();
+
+  /// 一次批量导入的复用作用域：同一批导入几十张图片或视频时，每个可复用目录
+  /// 只在后台 Isolate 扫描一次，随后本批内新增的文件增量写入内存索引，避免每
+  /// 张图都反复起 Isolate 扫描托管目录；若期间内存压力清空了大小索引，批内
+  /// 扫描标记随之失效并在下一次查重时自动重扫。
+  static Future<T> runBatch<T>(Future<T> Function() action) => runZoned(
+    action,
+    zoneValues: <Object, Object?>{_batchScopeKey: _DedupBatchScope()},
+  );
+
   /// 复用 [freshPath] 的同内容文件；[cover] 为日记 / 日记本封面。
   static Future<String> adopt(String freshPath, {bool cover = false}) async {
     try {
@@ -50,15 +62,24 @@ abstract final class ManagedMediaDedup {
     final size = await fresh.length();
     if (size <= 0) return freshPath;
     final root = await appDataRootDirectory();
+    final batchScope = Zone.current[_batchScopeKey] as _DedupBatchScope?;
     final candidates = <String>[];
     for (final directory in managedMediaAdoptableDirectories(
       managedMediaDirectoryOf(freshKey),
       cover: cover,
     )) {
-      final keys = await _ManagedMediaSizes.keysWithSize(root, directory, size);
+      final keys = await _ManagedMediaSizes.keysWithSize(
+        root,
+        directory,
+        size,
+        batch: batchScope,
+      );
       candidates.addAll(keys.where((key) => key != freshKey).toList()..sort());
     }
-    if (candidates.isEmpty) return freshPath;
+    if (candidates.isEmpty) {
+      _ManagedMediaSizes.recordFile(root, freshKey, size);
+      return freshPath;
+    }
 
     final hash = await syncSha256OfFile(fresh);
     final known = await ManagedMediaContentIndex.forRoot(
@@ -77,6 +98,7 @@ abstract final class ManagedMediaDedup {
       await _discard(fresh, root, managedMediaDirectoryOf(freshKey));
       return existing.path;
     }
+    _ManagedMediaSizes.recordFile(root, freshKey, size);
     return freshPath;
   }
 
@@ -101,7 +123,7 @@ abstract final class ManagedMediaDedup {
 
   /// 仅清空进程内大小索引缓存（保留当前会话刚导入文件的所有权登记，供内存压力回收使用）。
   static void clearSizesCache() {
-    _ManagedMediaSizes._byDirectory.clear();
+    _ManagedMediaSizes.clear();
   }
 
   /// 清空进程内大小缓存与新文件登记（数据位置迁移后调用）。
@@ -137,6 +159,11 @@ abstract final class FreshManagedFiles {
   static bool release(String path) => _paths.remove(_normalize(path));
 }
 
+class _DedupBatchScope {
+  int epoch = -1;
+  final Set<String> scannedDirs = <String>{};
+}
+
 /// 托管目录里“大小 → 定位键”的增量索引，导入时找同样大小的文件用。
 ///
 /// 每次导入都完整遍历上万个文件太慢，这里按托管目录的直接子项（导入批次
@@ -145,32 +172,67 @@ abstract final class FreshManagedFiles {
 /// 写在原文件旁的新文件）要到下次启动才会被看到，代价只是少复用一次。
 /// 遍历在后台 isolate 里进行。
 abstract final class _ManagedMediaSizes {
+  static int _epoch = 0;
   static final Map<String, Map<String, List<(String, int)>>> _byDirectory =
       <String, Map<String, List<(String, int)>>>{};
+
+  static void clear() {
+    _epoch++;
+    _byDirectory.clear();
+  }
 
   static Future<List<String>> keysWithSize(
     Directory root,
     String directory,
-    int size,
-  ) async {
+    int size, {
+    _DedupBatchScope? batch,
+  }) async {
     final path = p.normalize(p.join(root.absolute.path, directory));
-    final children = _byDirectory.putIfAbsent(
-      path,
-      () => <String, List<(String, int)>>{},
-    );
-    final known = children.keys.toSet();
-    final rootPath = root.absolute.path;
-    final changes = await Isolate.run(
-      () => _listChanges(rootPath, path, known),
-    );
-    children
-      ..removeWhere((name, _) => changes.removed.contains(name))
-      ..addAll(changes.added);
-    return <String>[
-      for (final files in children.values)
-        for (final (key, bytes) in files)
-          if (bytes == size) key,
-    ];
+    while (true) {
+      final epoch = _epoch;
+      final children = _byDirectory.putIfAbsent(
+        path,
+        () => <String, List<(String, int)>>{},
+      );
+      if (batch != null && batch.epoch != epoch) {
+        batch.scannedDirs.clear();
+        batch.epoch = epoch;
+      }
+      final alreadyScanned = batch != null && batch.scannedDirs.contains(path);
+      if (!alreadyScanned) {
+        final known = children.keys.toSet();
+        final rootPath = root.absolute.path;
+        final changes = await Isolate.run(
+          () => _listChanges(rootPath, path, known),
+        );
+        // 扫描途中若收到 clearSizesCache()，放弃过期差值并按空索引重扫。
+        if (_epoch != epoch) continue;
+        children
+          ..removeWhere((name, _) => changes.removed.contains(name))
+          ..addAll(changes.added);
+        batch?.scannedDirs.add(path);
+      }
+      return <String>[
+        for (final files in children.values)
+          for (final (key, bytes) in files)
+            if (bytes == size) key,
+      ];
+    }
+  }
+
+  /// 把本次导入保留下来的新文件增量记入大小索引，供同批次后续文件即时复用。
+  static void recordFile(Directory root, String key, int size) {
+    final segments = key.split('/');
+    if (segments.length < 2) return;
+    final directory = segments.first;
+    final childName = segments[1];
+    final path = p.normalize(p.join(root.absolute.path, directory));
+    final children = _byDirectory[path];
+    if (children == null) return;
+    final list = children.putIfAbsent(childName, () => <(String, int)>[]);
+    if (!list.any((entry) => entry.$1 == key)) {
+      list.add((key, size));
+    }
   }
 }
 

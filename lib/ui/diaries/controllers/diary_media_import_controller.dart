@@ -13,6 +13,7 @@ import 'package:node_diary/core/services/audio_duration_probe.dart';
 import 'package:node_diary/core/services/diary_camera_capture_service.dart';
 import 'package:node_diary/core/services/diary_media_storage_service.dart';
 import 'package:node_diary/core/services/diary_video_gallery_service.dart';
+import 'package:node_diary/core/services/storage/managed_media_dedup.dart';
 import 'package:node_diary/ui/diaries/models/diary_imported_media.dart';
 import 'package:node_diary/ui/diaries/models/image_insertion.dart';
 import 'package:node_diary/ui/diaries/models/media_insertion.dart';
@@ -142,18 +143,22 @@ class DiaryMediaImportController extends ChangeNotifier {
       }
       _copying = true;
       notifyListeners();
-      for (final file in files) {
-        final (fileKind, duration) = await _resolveKind(kind, file);
-        if (!canCommit()) return DiaryMediaImportOutcome.cancelled;
-        imported.add(
-          DiaryImportedMedia(
-            kind: fileKind,
-            file: await _importer(file, fileKind),
-            duration: duration,
-          ),
-        );
-        if (!canCommit()) return DiaryMediaImportOutcome.cancelled;
-      }
+      final cancelled = await ManagedMediaDedup.runBatch(() async {
+        for (final file in files!) {
+          final (fileKind, duration) = await _resolveKind(kind, file);
+          if (!canCommit()) return true;
+          imported.add(
+            DiaryImportedMedia(
+              kind: fileKind,
+              file: await _importer(file, fileKind),
+              duration: duration,
+            ),
+          );
+          if (!canCommit()) return true;
+        }
+        return false;
+      });
+      if (cancelled) return DiaryMediaImportOutcome.cancelled;
       await subscription.cancel();
       if (!canCommit()) return DiaryMediaImportOutcome.cancelled;
       previousContent = controller.contentJson;

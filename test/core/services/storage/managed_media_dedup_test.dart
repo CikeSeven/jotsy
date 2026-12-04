@@ -205,4 +205,22 @@ void main() {
     await synced.writeAsBytes([6, 5, 4]);
     expect(await importImage([6, 5, 4]), synced.path);
   });
+
+  test(
+    'runBatch rescans directories after clearSizesCache during memory pressure',
+    () async {
+      final existing = await importImage([9, 8, 7, 6]);
+      expect(File(existing).existsSync(), isTrue);
+
+      await ManagedMediaDedup.runBatch(() async {
+        // 先导入一张不同内容的文件，建立并标记本批次的目录扫描缓存。
+        await importImage([1, 2]);
+        // 模拟批量导入途中收到内存压力信号清空大小索引。
+        ManagedMediaDedup.clearSizesCache();
+        // 同批次后续文件必须重新扫描托管目录并复用库里已有的相同文件。
+        final adopted = await importImage([9, 8, 7, 6]);
+        expect(adopted, existing);
+      });
+    },
+  );
 }

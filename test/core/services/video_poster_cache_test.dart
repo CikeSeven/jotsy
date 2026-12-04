@@ -15,6 +15,7 @@ class _FrameCompressor extends FakeMediaCompressor {
   final List<List<String>> probeCalls = <List<String>>[];
   final Map<String, StorageVideoInfo> probed = <String, StorageVideoInfo>{};
   bool fail = false;
+  bool writeEmptyFile = false;
   Completer<void>? gate;
   int activeOps = 0;
   int maxConcurrentOps = 0;
@@ -49,7 +50,9 @@ class _FrameCompressor extends FakeMediaCompressor {
       await gate?.future;
       if (fail) return false;
       await File(target).create(recursive: true);
-      await File(target).writeAsBytes(const <int>[0xFF, 0xD8, 0xFF]);
+      await File(target).writeAsBytes(
+        writeEmptyFile ? const <int>[] : const <int>[0xFF, 0xD8, 0xFF],
+      );
       return true;
     } finally {
       activeOps--;
@@ -170,6 +173,99 @@ void main() {
       expect(posters.peekInfo(video.path), info);
       expect(compressor.probeCalls, hasLength(1));
       expect((await Future.wait(thumbs)).every((p) => p != null), isTrue);
+    },
+  );
+
+  test(
+    'recovers from 0-byte corrupted disk cache and rejects empty thumbnail output',
+    () async {
+      final compressor = _FrameCompressor()..writeEmptyFile = true;
+      final posters = cache(compressor);
+
+      // 原生即便返回 true，若落盘文件为 0 字节也不应返回并应顺手清理。
+      expect(await posters.posterOf(video.path, maxSide: 720), isNull);
+      expect(posters.peekPoster(video.path, maxSide: 720), isNull);
+
+      compressor.writeEmptyFile = false;
+      final valid = await posters.posterOf(video.path, maxSide: 720);
+      expect(valid, isNotNull);
+      expect(posters.peekPoster(video.path, maxSide: 720), valid);
+
+      // 模拟历史损坏的 0 字节磁盘缓存文件：新实例必须删掉并重新取帧。
+      await File(valid!).writeAsBytes(const <int>[]);
+      final freshCache = cache(compressor);
+      final rebuilt = await freshCache.posterOf(video.path, maxSide: 720);
+      expect(rebuilt, valid);
+      expect(await File(rebuilt!).length(), greaterThan(0));
+      expect(compressor.calls, hasLength(3));
+    },
+  );
+
+  test('supports file:// URI, peekPoster and invalidatePoster', () async {
+    final compressor = _FrameCompressor();
+    final posters = cache(compressor);
+    final fileUri = Uri.file(video.path).toString();
+
+    final frame = await posters.posterOf(fileUri, maxSide: 720);
+    expect(frame, isNotNull);
+    expect(posters.peekPoster(video.path, maxSide: 720), frame);
+    expect(posters.peekPoster(fileUri, maxSide: 720), frame);
+
+    await posters.invalidatePoster(video.path, maxSide: 720);
+    expect(posters.peekPoster(video.path, maxSide: 720), isNull);
+    expect(File(frame!).existsSync(), isFalse);
+
+    final regenerated = await posters.posterOf(video.path, maxSide: 720);
+    expect(regenerated, frame);
+    expect(File(regenerated!).existsSync(), isTrue);
+    expect(compressor.calls, hasLength(2));
+  });
+
+  test(
+    'withCancellation skips offscreen queued posters and runs newest visible first (LIFO)',
+    () async {
+      final compressor = _FrameCompressor()..gate = Completer<void>();
+      final posters = cache(compressor);
+      final files = <File>[
+        for (var i = 0; i < 5; i++)
+          File(p.join(root.path, 'q_$i.mp4'))..writeAsBytesSync([i + 1]),
+      ];
+
+      // 前两段占满原生 2 并发槽位。
+      final running0 = posters.posterOf(files[0].path);
+      final running1 = posters.posterOf(files[1].path);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      // 后三段进入等待队列：q_2 已离屏取消，q_3 与 q_4 仍在视口内（q_4 最新）。
+      var keep2 = true;
+      final queued2 = VideoPosterCache.withCancellation(
+        () => keep2,
+        () => posters.posterOf(files[2].path),
+      );
+      final queued3 = VideoPosterCache.withCancellation(
+        () => true,
+        () => posters.posterOf(files[3].path),
+      );
+      final queued4 = VideoPosterCache.withCancellation(
+        () => true,
+        () => posters.posterOf(files[4].path),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      keep2 = false;
+
+      compressor.gate!.complete();
+      expect(await running0, isNotNull);
+      expect(await running1, isNotNull);
+      expect(await queued2, isNull);
+      expect(await queued3, isNotNull);
+      expect(await queued4, isNotNull);
+
+      final invokedPaths = compressor.calls.map((c) => c.$1).toList();
+      expect(invokedPaths, isNot(contains(files[2].path)));
+      expect(
+        invokedPaths.indexOf(files[4].path),
+        lessThan(invokedPaths.indexOf(files[3].path)),
+      );
     },
   );
 }

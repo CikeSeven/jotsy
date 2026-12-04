@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
@@ -74,12 +76,39 @@ class _DiaryVideoThumbnailTile extends StatefulWidget {
 }
 
 class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
-  Future<String?>? _poster;
+  String? _posterPath;
+  bool _loading = false;
+  bool _posterVerified = false;
+  int _loadEpoch = 0;
+  int _errorRetries = 0;
+  int _posterRevision = 0;
+
+  ImageProvider? _cachedProvider;
+  String? _cachedProviderPath;
+  int _cachedPixels = 0;
+  int _cachedRevision = -1;
+  bool _reportedError = false;
+  bool _reportedLoaded = false;
 
   @override
   void initState() {
     super.initState();
+    _initFromCache();
     if (widget.active) _load();
+  }
+
+  void _initFromCache() {
+    _loadEpoch++;
+    _loading = false;
+    _posterVerified = false;
+    _errorRetries = 0;
+    _reportedError = false;
+    _reportedLoaded = false;
+    _cachedProvider = null;
+    _posterPath = widget.posters.peekPoster(
+      widget.video.path,
+      maxSide: kDiaryVideoPosterMaxSide,
+    );
   }
 
   @override
@@ -87,23 +116,140 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.video.path != widget.video.path ||
         oldWidget.posters != widget.posters) {
-      _poster = null;
+      _initFromCache();
       if (widget.active) _load();
-    } else if (!oldWidget.active && widget.active && _poster == null) {
+    } else if (!oldWidget.active && widget.active) {
       _load();
     }
   }
 
   void _load() {
-    _poster = widget.posters.isSupported
-        ? widget.posters.posterOf(
-            widget.video.path,
-            maxSide: kDiaryVideoPosterMaxSide,
-          )
-        : null;
-    if (_poster != null) {
-      LongImageCaptureScope.readOf(context)?.track(_poster);
+    if ((_posterVerified && _posterPath != null) ||
+        _loading ||
+        !widget.posters.isSupported) {
+      return;
     }
+    _loading = true;
+    final source = widget.video.path;
+    final posters = widget.posters;
+    final epoch = _loadEpoch;
+    final capture = LongImageCaptureScope.readOf(context);
+    bool isStillNeeded() =>
+        mounted &&
+        widget.active &&
+        epoch == _loadEpoch &&
+        source == widget.video.path;
+    final future =
+        (capture != null
+                ? posters.posterOf(source, maxSide: kDiaryVideoPosterMaxSide)
+                : VideoPosterCache.withCancellation(
+                    isStillNeeded,
+                    () => posters.posterOf(
+                      source,
+                      maxSide: kDiaryVideoPosterMaxSide,
+                    ),
+                  ))
+            .then((path) {
+              if (epoch == _loadEpoch) {
+                _loading = false;
+              }
+              if (!mounted ||
+                  epoch != _loadEpoch ||
+                  source != widget.video.path) {
+                return;
+              }
+              if (path != null) {
+                _posterVerified = true;
+                if (path != _posterPath) {
+                  setState(() {
+                    _posterPath = path;
+                    _reportedError = false;
+                    _reportedLoaded = false;
+                  });
+                }
+                return;
+              }
+              if (capture == null && !isStillNeeded()) return;
+              if (_posterPath != null &&
+                  posters.peekPoster(
+                        source,
+                        maxSide: kDiaryVideoPosterMaxSide,
+                      ) ==
+                      null) {
+                setState(() {
+                  _posterPath = null;
+                  _cachedProvider = null;
+                  _reportedError = false;
+                  _reportedLoaded = false;
+                });
+              }
+            });
+    capture?.track(future);
+    unawaited(future);
+  }
+
+  ImageProvider _resolveProvider(String frame, int pixels) {
+    final existing = _cachedProvider;
+    if (existing != null &&
+        _cachedProviderPath == frame &&
+        _cachedPixels == pixels &&
+        _cachedRevision == _posterRevision) {
+      return existing;
+    }
+    _cachedProviderPath = frame;
+    _cachedPixels = pixels;
+    _cachedRevision = _posterRevision;
+    return _cachedProvider = boundedImageProvider(
+      FileImage(File(frame)),
+      width: pixels,
+      height: pixels,
+      cover: true,
+    );
+  }
+
+  void _handlePosterLoaded() {
+    if (_reportedLoaded) return;
+    _reportedLoaded = true;
+    _errorRetries = 0;
+  }
+
+  void _handlePosterError(ImageProvider failedProvider, String failedPath) {
+    if (_reportedError) return;
+    _reportedError = true;
+    unawaited(failedProvider.evict());
+    if (_errorRetries >= 1 || !widget.active) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.active || _posterPath != failedPath) return;
+      _errorRetries++;
+      final epoch = ++_loadEpoch;
+      final source = widget.video.path;
+      final posters = widget.posters;
+      _loading = false;
+      _posterVerified = false;
+      _reportedLoaded = false;
+      _cachedProvider = null;
+      setState(() {
+        _posterPath = null;
+        _posterRevision++;
+      });
+      unawaited(
+        posters
+            .invalidatePoster(
+              source,
+              maxSide: kDiaryVideoPosterMaxSide,
+              brokenPath: failedPath,
+            )
+            .then((_) {
+              if (!mounted ||
+                  !widget.active ||
+                  epoch != _loadEpoch ||
+                  source != widget.video.path) {
+                return;
+              }
+              _load();
+            }),
+      );
+    });
   }
 
   @override
@@ -112,6 +258,8 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
     final radius = BorderRadius.circular(kDiaryImageThumbnailRadius);
     final pixels = (widget.extent * MediaQuery.devicePixelRatioOf(context))
         .ceil();
+    final frame = widget.active ? _posterPath : null;
+    final provider = frame == null ? null : _resolveProvider(frame, pixels);
     return Semantics(
       label: widget.video.displayName,
       image: true,
@@ -132,26 +280,29 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
-                  if (widget.active)
-                    FutureBuilder<String?>(
-                      future: _poster,
-                      builder: (context, snapshot) {
-                        final frame = snapshot.data;
-                        if (frame == null) return const SizedBox.shrink();
-                        return CoverCroppedImage(
-                          image: boundedImageProvider(
-                            FileImage(File(frame)),
-                            width: pixels,
-                            height: pixels,
-                            cover: true,
-                          ),
-                          width: widget.extent,
-                          height: widget.extent,
-                          // 帧在小格子里缩得很多，low 档的采样会出锯齿。
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const SizedBox.shrink(),
-                        );
+                  if (frame != null && provider != null)
+                    CoverCroppedImage(
+                      key: ValueKey<(String, int)>((frame, _posterRevision)),
+                      image: provider,
+                      width: widget.extent,
+                      height: widget.extent,
+                      // 帧在小格子里缩得很多，low 档的采样会出锯齿。
+                      filterQuality: FilterQuality.medium,
+                      frameBuilder:
+                          (context, child, frame, wasSynchronouslyLoaded) {
+                            if (frame != null || wasSynchronouslyLoaded) {
+                              _handlePosterLoaded();
+                            }
+                            return expressiveImageFrameBuilder(
+                              context,
+                              child,
+                              frame,
+                              wasSynchronouslyLoaded,
+                            );
+                          },
+                      errorBuilder: (context, error, stackTrace) {
+                        _handlePosterError(provider, frame);
+                        return const SizedBox.shrink();
                       },
                     ),
                   const Center(child: VideoPlayBadge(iconSize: 12)),

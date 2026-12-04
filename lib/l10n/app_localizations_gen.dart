@@ -31835,13 +31835,13 @@ abstract class AppLocalizations {
   /// **'{duration} of focus this week'**
   String todoReviewFocusWeek(String duration);
 
-  /// To-dos page: pill shown while focusing, with the time left.
+  /// To-dos page: pill shown while focusing; {time} is when it ends, as todoFocusEndsAtCompact (no ticking countdown).
   ///
   /// In en, this message translates to:
   /// **'Focusing · {time}'**
   String todoFocusBannerRunning(String time);
 
-  /// To-dos page: pill shown during a break, with the time left.
+  /// To-dos page: pill shown during a break; {time} is when it ends, as todoFocusEndsAtCompact (no ticking countdown).
   ///
   /// In en, this message translates to:
   /// **'On a break · {time}'**

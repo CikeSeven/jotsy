@@ -135,8 +135,13 @@ final aiModuleAvailableProvider = Provider.family<bool, AiModule>((
   );
 });
 
-/// AI 请求编排服务。
+/// AI 请求编排服务：服务商列表变动时重建，清空旧配置留下的运行期能力降级记忆
+/// （见 `AiService` 类注释）。
 final aiServiceProvider = FutureProvider<AiService>((Ref ref) async {
+  // 须在 await 之前订阅服务商配置列表（不监听 acknowledgedHosts 与路由等无关项），
+  // 修改、新增、删除服务商或模型时重建本服务，使重新开启识图 / 改协议 / 改地址
+  // 立即生效，不再沿用旧的内存黑名单。
+  ref.watch(aiLocalConfigProvider.select((config) => config.providers));
   final store = await ref.watch(aiProviderStoreProvider.future);
   return AiService(store: store);
 });

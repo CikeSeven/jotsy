@@ -149,9 +149,13 @@ class AiService {
           break;
         } on AiException catch (error) {
           final cancelled = cancelToken?.isCancelled ?? false;
+          // 只有服务端明确拒收（带 HTTP 状态码的 4xx）才按模型能力降级并记住；
+          // 本机异常（地址无法解析、请求体编码失败等，statusCode 为 null）绝不能
+          // 静默去掉图片或把模型记成不支持图片 / 思考 / 工具。
           if (!started &&
               !cancelled &&
-              error.kind == AiFailureKind.badRequest) {
+              error.kind == AiFailureKind.badRequest &&
+              error.statusCode != null) {
             if (effective.hasImages) {
               imagesOnTrial = true;
               effective = _withoutImages(effective);

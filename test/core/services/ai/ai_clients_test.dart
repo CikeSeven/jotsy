@@ -259,6 +259,33 @@ void main() {
       expect(models[0].supportsVision, isNull);
       expect(server.requests.single.uri.path, '/models');
     });
+
+    test('lists models with top-level input_modalities', () async {
+      server.handler = (request, response) => writeJson(response, {
+        'data': [
+          {
+            'id': 'deepseek-flash',
+            'name': 'DeepSeek-V4.1-Flash',
+            'context_window': 1048576,
+            'input_modalities': ['text', 'image'],
+          },
+          {
+            'id': 'deepseek-v4-pro',
+            'name': 'DeepSeek-V4-Pro',
+            'context_window': 1048576,
+            'input_modalities': ['text'],
+          },
+        ],
+      });
+      final client = AiChatClient.forProvider(
+        _provider(server, AiProtocol.openAi),
+      );
+      final models = await client.listModels();
+      expect(models.map((m) => m.id), ['deepseek-flash', 'deepseek-v4-pro']);
+      expect(models[0].contextWindow, 1048576);
+      expect(models[0].supportsVision, isTrue);
+      expect(models[1].supportsVision, isFalse);
+    });
   });
 
   group('Anthropic', () {

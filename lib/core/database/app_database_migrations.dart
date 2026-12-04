@@ -235,6 +235,21 @@ ADD COLUMN capsule_locked_at INTEGER NULL
     }
   }
 
+  /// v26 打卡：待办表加 `habit` 列（列已在时跳过：从 v19 之前升级时已按最新
+  /// 定义建表；降级后再升级时旧构建不会删列），打卡记录表已在时跳过，索引
+  /// 先删再建。
+  Future<void> _migrateAddTodoHabits(Migrator migrator) async {
+    final columns = await customSelect('PRAGMA table_info(todos)').get();
+    if (!columns.any((row) => row.read<String>('name') == 'habit')) {
+      await migrator.addColumn(todos, todos.habit);
+    }
+    await _createTableIfMissing(migrator, todoCheckins);
+    for (final index in <Index>[idxTodoCheckinsTodo, idxTodoCheckinsDay]) {
+      await migrator.drop(index);
+      await migrator.createIndex(index);
+    }
+  }
+
   /// v25 AI 记忆五张表与 FTS5 trigram 索引。表已在时跳过（降级后再升级），
   /// 索引先删再建，保证与生成 schema 一致。
   Future<void> _migrateAddAiMemory(Migrator migrator) async {

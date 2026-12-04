@@ -33,21 +33,24 @@ class TodoListProgress {
 
 /// 待办查询。
 ///
-/// 输入：筛选条件；输出：drift watch 流或一次性结果，无副作用。
+/// 输入：筛选条件；输出：drift watch 流或一次性结果，无副作用。打卡（`habit`
+/// 非空的行）不出现在这里的任何查询里：它没有截止日、不会完成，各视图、提醒、
+/// 回顾、AI 与小组件按普通待办的口径读它都会出错；打卡只经
+/// `_AppDatabaseTodoHabitOps` 读。
 mixin _AppDatabaseTodoQueries on _$AppDatabase {
   /// 全部未完成的待办，按拖动顺序（新建的在前）。各视图在 Dart 里按截止日、
   /// 优先级、清单筛选与分组：待办通常只有几百条，整表订阅比按视图各开一条
   /// 查询更省（切换视图不必重新查库）。
   Stream<List<TodoRow>> watchOpenTodos() {
     return (select(todos)
-          ..where((t) => t.completedAt.isNull())
+          ..where((t) => t.completedAt.isNull() & t.habit.isNull())
           ..orderBy(_todoManualOrder()))
         .watch();
   }
 
   Future<List<TodoRow>> getOpenTodos() {
     return (select(todos)
-          ..where((t) => t.completedAt.isNull())
+          ..where((t) => t.completedAt.isNull() & t.habit.isNull())
           ..orderBy(_todoManualOrder()))
         .get();
   }
@@ -55,7 +58,7 @@ mixin _AppDatabaseTodoQueries on _$AppDatabase {
   /// 已完成的待办，最近完成的在前，至多 [limit] 条。
   Stream<List<TodoRow>> watchCompletedTodos({int limit = 500}) {
     return (select(todos)
-          ..where((t) => t.completedAt.isNotNull())
+          ..where((t) => t.completedAt.isNotNull() & t.habit.isNull())
           ..orderBy(<OrderClauseGenerator<$TodosTable>>[
             (t) => OrderingTerm.desc(t.completedAt),
             (t) => OrderingTerm.desc(t.id),
@@ -72,6 +75,7 @@ mixin _AppDatabaseTodoQueries on _$AppDatabase {
     return (select(todos)
           ..where(
             (t) =>
+                t.habit.isNull() &
                 t.dueDate.isBiggerOrEqualValue(start) &
                 t.dueDate.isSmallerOrEqualValue(end),
           )
@@ -94,7 +98,7 @@ mixin _AppDatabaseTodoQueries on _$AppDatabase {
   /// 关联了某篇日记的待办（未完成的在前）。
   Stream<List<TodoRow>> watchTodosLinkedToDiary(String diaryId) {
     return (select(todos)
-          ..where((t) => t.linkedDiaryId.equals(diaryId))
+          ..where((t) => t.linkedDiaryId.equals(diaryId) & t.habit.isNull())
           ..orderBy(<OrderClauseGenerator<$TodosTable>>[
             (t) => OrderingTerm(
               expression: t.completedAt.isNull(),
@@ -115,7 +119,7 @@ mixin _AppDatabaseTodoQueries on _$AppDatabase {
     if (terms.isEmpty) return Stream<List<TodoRow>>.value(const <TodoRow>[]);
     final query = select(todos)
       ..where((t) {
-        Expression<bool> all = const Constant(true);
+        Expression<bool> all = t.habit.isNull();
         for (final term in terms) {
           final pattern = containsLikePattern(term);
           all =
@@ -151,6 +155,7 @@ mixin _AppDatabaseTodoQueries on _$AppDatabase {
     final done = todos.completedAt.count();
     final query = selectOnly(todos)
       ..addColumns(<Expression<Object>>[todos.listId, total, done])
+      ..where(todos.habit.isNull())
       ..groupBy(<Expression<Object>>[todos.listId]);
     return query.watch().map((rows) {
       return <String?, TodoListProgress>{

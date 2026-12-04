@@ -48,7 +48,8 @@ class TodoInput {
 /// 输入：界面整理好的字段；输出：drift watch 流与业务 id。逐项修改的方法
 /// 每次只写一列（外加 `updated_at`）：详情页改一项就写一项，局域网同步按整行
 /// “后写的为准”合并时，不会把另一台设备在别的字段上的改动连带写回旧值。
-/// 删除是硬删除，撤销由调用方持有被删的整行、经 [restoreTodos] 原样写回。
+/// 删除是硬删除，撤销由调用方持有被删的整行、经 [restoreTodos] 原样写回；
+/// 打卡的删除与撤销另走 `deleteTodoHabit` / `restoreTodoHabit`（连同记录）。
 /// 完成 / 取消完成 / 稍后提醒见 `_AppDatabaseTodoCompleteOps`。
 mixin _AppDatabaseTodoOps on _$AppDatabase, _AppDatabaseTodoQueries {
   /// 新建一条待办（排在所在清单最前），返回业务 id。
@@ -248,6 +249,9 @@ mixin _AppDatabaseTodoOps on _$AppDatabase, _AppDatabaseTodoQueries {
         todos,
       )..where((t) => t.todoId.isIn(ids))).get();
       await (delete(todos)..where((t) => t.todoId.isIn(ids))).go();
+      // 打卡的记录随打卡一起删（库里不开外键）。打卡平时只经
+      // `deleteTodoHabit` 删（撤销时带回记录），这里兜底不留悬空记录。
+      await (delete(todoCheckins)..where((t) => t.todoId.isIn(ids))).go();
       return rows;
     });
   }
@@ -261,7 +265,8 @@ mixin _AppDatabaseTodoOps on _$AppDatabase, _AppDatabaseTodoQueries {
     return transaction(() async {
       final query = select(todos)
         ..where((t) {
-          final done = t.completedAt.isNotNull();
+          // 已结束的打卡也有 completed_at，但它不是“已完成的待办”。
+          final done = t.completedAt.isNotNull() & t.habit.isNull();
           if (allLists) return done;
           return done &
               (listId == null ? t.listId.isNull() : t.listId.equals(listId));

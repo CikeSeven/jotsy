@@ -104,4 +104,32 @@ class DiaryVideoToolsTest {
     assertNull(DiaryVideoTools.tryFrame { recycled })
     assertFalse(DiaryVideoTools.tryFrame { Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888) }?.also { it.recycle() } == null)
   }
+
+  @Test
+  fun allowsUnscaledFallbackEnforcesPixelBudgetAndUnknownPolicy() {
+    assertTrue(DiaryVideoTools.allowsUnscaledFallback(1920, 1080, allowUnknown = false))
+    assertTrue(DiaryVideoTools.allowsUnscaledFallback(2560, 1440, allowUnknown = false))
+    assertFalse(DiaryVideoTools.allowsUnscaledFallback(3840, 2160, allowUnknown = false))
+    assertFalse(DiaryVideoTools.allowsUnscaledFallback(7680, 4320, allowUnknown = false))
+    assertFalse(DiaryVideoTools.allowsUnscaledFallback(0, 0, allowUnknown = false))
+    assertTrue(DiaryVideoTools.allowsUnscaledFallback(0, 0, allowUnknown = true))
+  }
+
+  @Test
+  fun scaleToSoftwareBitmapDownscalesHdrRgbaF16DirectlyToArgb8888AndRecyclesSource() {
+    val hdr = Bitmap.createBitmap(1440, 2560, Bitmap.Config.RGBA_F16).apply {
+      eraseColor(Color.rgb(60, 140, 210))
+    }
+    val scaled = DiaryVideoTools.scaleToSoftwareBitmap(hdr, maxSide = 720)
+    assertTrue(hdr.isRecycled)
+    assertNotNull(scaled)
+    assertEquals(Bitmap.Config.ARGB_8888, scaled!!.config)
+    assertEquals(405, scaled.width)
+    assertEquals(720, scaled.height)
+
+    val target = File(temp.root, "hdr_poster.jpg")
+    assertTrue(DiaryVideoTools.writeJpegThumbnail(scaled, target, maxSide = 720))
+    assertTrue(scaled.isRecycled)
+    assertTrue(target.isFile && target.length() > 0L)
+  }
 }

@@ -698,4 +698,128 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'DiaryVideoPlayer and DiaryVideoThumbnail revalidate memory-cached poster after same-path replacement or deletion',
+    (tester) async {
+      final video = File(p.join(tempDir.path, 'overwrite_target.mp4'))
+        ..writeAsBytesSync(const <int>[1, 2, 3]);
+      final compressor = _ScriptedPosterCompressor(
+        script: (_, _) => _validTinyJpeg,
+      );
+      final posters = VideoPosterCache(
+        compressor: compressor,
+        temporaryDirectory: () async => tempDir,
+      );
+
+      // 预热旧版本视频，使 peekPoster 命中内存缓存。
+      final posterV1 = await tester.runAsync(
+        () => posters.posterOf(video.path, maxSide: kDiaryVideoPosterMaxSide),
+      );
+      expect(posterV1, isNotNull);
+      expect(
+        posters.peekPoster(video.path, maxSide: kDiaryVideoPosterMaxSide),
+        posterV1,
+      );
+      expect(compressor.attempts[video.path], 1);
+
+      // 模拟覆盖恢复在同路径写入新视频（文件大小与修改时间均改变）。
+      video.writeAsBytesSync(const <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+
+      await tester.pumpWidget(
+        _app(
+          Brightness.light,
+          Center(
+            child: SizedBox(
+              width: 320,
+              child: DiaryVideoPlayer(
+                video: DiaryFileAttachment(path: video.path),
+                posters: posters,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await _waitFor(
+        tester,
+        () =>
+            (compressor.attempts[video.path] ?? 0) >= 2 &&
+            posters.peekPoster(video.path, maxSide: kDiaryVideoPosterMaxSide) !=
+                posterV1,
+      );
+      await tester.pumpAndSettle();
+
+      final posterV2 = posters.peekPoster(
+        video.path,
+        maxSide: kDiaryVideoPosterMaxSide,
+      );
+      expect(posterV2, isNotNull);
+      expect(posterV2, isNot(posterV1));
+      expect(compressor.attempts[video.path], 2);
+
+      // 再替换一次并用 DiaryVideoThumbnail 验证小图也会刷新而非停留旧内存封面。
+      video.writeAsBytesSync(List<int>.filled(32, 42));
+      await tester.pumpWidget(
+        _app(
+          Brightness.light,
+          Center(
+            child: SizedBox(
+              width: 320,
+              child: DiaryVideoThumbnail(
+                video: DiaryFileAttachment(path: video.path),
+                posters: posters,
+              ),
+            ),
+          ),
+        ),
+      );
+      await _waitFor(
+        tester,
+        () =>
+            (compressor.attempts[video.path] ?? 0) >= 3 &&
+            posters.peekPoster(video.path, maxSide: kDiaryVideoPosterMaxSide) !=
+                posterV2,
+      );
+      await tester.pumpAndSettle();
+      final posterV3 = posters.peekPoster(
+        video.path,
+        maxSide: kDiaryVideoPosterMaxSide,
+      );
+      expect(posterV3, isNotNull);
+      expect(posterV3, isNot(posterV2));
+
+      // 若源文件已被删除，重新挂载后应清空旧内存封面而不再展示失效画面。
+      video.deleteSync();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _app(
+          Brightness.light,
+          Center(
+            child: SizedBox(
+              width: 320,
+              child: DiaryVideoPlayer(
+                video: DiaryFileAttachment(path: video.path),
+                posters: posters,
+              ),
+            ),
+          ),
+        ),
+      );
+      await _waitFor(
+        tester,
+        () =>
+            posters.peekPoster(video.path, maxSide: kDiaryVideoPosterMaxSide) ==
+                null &&
+            find.byType(Image).evaluate().isEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        posters.peekPoster(video.path, maxSide: kDiaryVideoPosterMaxSide),
+        isNull,
+      );
+      expect(find.byType(Image), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

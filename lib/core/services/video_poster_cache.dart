@@ -204,15 +204,20 @@ class VideoPosterCache {
     if (!isSupported || normalized.isEmpty) return null;
     final stillNeeded = _currentStillNeeded();
     if (stillNeeded != null && !stillNeeded()) return null;
+    final memoryKey = _posterMemoryKey(normalized, maxSide);
     var size = bytes;
     var modified = modifiedAt;
     if (size == null || modified == null) {
       try {
         final stat = await File(normalized).stat();
-        if (stat.type != FileSystemEntityType.file) return null;
+        if (stat.type != FileSystemEntityType.file) {
+          _posters.remove(memoryKey);
+          return null;
+        }
         size ??= stat.size;
         modified ??= stat.modified;
       } on FileSystemException {
+        _posters.remove(memoryKey);
         return null;
       }
     }
@@ -258,7 +263,15 @@ class VideoPosterCache {
           ),
           isStillNeeded: () => demand.isStillNeeded,
         );
-        if (ok != true) return null;
+        if (ok != true) {
+          // 源文件版本已变但新版本取帧失败时清掉旧版本内存封面，避免继续展示旧画面。
+          if (_epoch == epoch &&
+              _posters[memoryKey] != null &&
+              _posters[memoryKey] != target) {
+            _posters.remove(memoryKey);
+          }
+          return null;
+        }
         final writtenStat = await targetFile.stat();
         if (writtenStat.type != FileSystemEntityType.file ||
             writtenStat.size <= 0) {
@@ -268,6 +281,11 @@ class VideoPosterCache {
             }
           } on FileSystemException {
             // 忽略清理失败。
+          }
+          if (_epoch == epoch &&
+              _posters[memoryKey] != null &&
+              _posters[memoryKey] != target) {
+            _posters.remove(memoryKey);
           }
           return null;
         }

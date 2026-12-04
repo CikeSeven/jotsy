@@ -77,6 +77,7 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
   String? _posterPath;
   bool _viewportActive = false;
   bool _posterLoading = false;
+  bool _posterVerified = false;
   bool _infoLoading = false;
   bool _infoLoaded = false;
   int _posterLoadEpoch = 0;
@@ -133,6 +134,7 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
     _resumePosition = Duration.zero;
     _posterPath = null;
     _posterLoading = false;
+    _posterVerified = false;
     _infoLoading = false;
     _infoLoaded = false;
     _posterErrorRetries = 0;
@@ -218,7 +220,10 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
         infoEpoch == _infoLoadEpoch &&
         source == widget.video.path;
 
-    if (_posterPath == null && !_posterLoading) {
+    // 即使首帧已由 peekPoster 同步命中内存封面，首次进入视口时仍经 posterOf
+    // 校验一次源文件大小与修改时间：覆盖恢复若在同路径替换或删除了视频，可及时
+    // 刷新为新封面或清空旧画面；未变更时直接命中磁盘缓存，零重复取帧。
+    if ((!_posterVerified || _posterPath == null) && !_posterLoading) {
       _posterLoading = true;
       final posterFuture =
           (capture != null
@@ -237,11 +242,25 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
                 if (!mounted ||
                     _disposing ||
                     posterEpoch != _posterLoadEpoch ||
-                    source != widget.video.path ||
-                    path == null) {
+                    source != widget.video.path) {
                   return;
                 }
-                setState(() => _posterPath = path);
+                if (path != null) {
+                  _posterVerified = true;
+                  if (path != _posterPath) {
+                    setState(() => _posterPath = path);
+                  }
+                  return;
+                }
+                if (capture == null && !isPosterStillNeeded()) return;
+                if (_posterPath != null &&
+                    posters.peekPoster(
+                          source,
+                          maxSide: kDiaryVideoPosterMaxSide,
+                        ) ==
+                        null) {
+                  setState(() => _posterPath = null);
+                }
               });
       capture?.track(posterFuture);
       unawaited(posterFuture);
@@ -302,6 +321,7 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
     _posterErrorRetries++;
     final epoch = ++_posterLoadEpoch;
     _posterLoading = false;
+    _posterVerified = false;
     setState(() {
       _posterPath = null;
       _posterRevision++;

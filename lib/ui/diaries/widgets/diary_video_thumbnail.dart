@@ -78,6 +78,7 @@ class _DiaryVideoThumbnailTile extends StatefulWidget {
 class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
   String? _posterPath;
   bool _loading = false;
+  bool _posterVerified = false;
   int _loadEpoch = 0;
   int _errorRetries = 0;
   int _posterRevision = 0;
@@ -99,6 +100,7 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
   void _initFromCache() {
     _loadEpoch++;
     _loading = false;
+    _posterVerified = false;
     _errorRetries = 0;
     _reportedError = false;
     _reportedLoaded = false;
@@ -122,7 +124,11 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
   }
 
   void _load() {
-    if (_posterPath != null || _loading || !widget.posters.isSupported) return;
+    if ((_posterVerified && _posterPath != null) ||
+        _loading ||
+        !widget.posters.isSupported) {
+      return;
+    }
     _loading = true;
     final source = widget.video.path;
     final posters = widget.posters;
@@ -149,15 +155,34 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
               }
               if (!mounted ||
                   epoch != _loadEpoch ||
-                  source != widget.video.path ||
-                  path == null) {
+                  source != widget.video.path) {
                 return;
               }
-              setState(() {
-                _posterPath = path;
-                _reportedError = false;
-                _reportedLoaded = false;
-              });
+              if (path != null) {
+                _posterVerified = true;
+                if (path != _posterPath) {
+                  setState(() {
+                    _posterPath = path;
+                    _reportedError = false;
+                    _reportedLoaded = false;
+                  });
+                }
+                return;
+              }
+              if (capture == null && !isStillNeeded()) return;
+              if (_posterPath != null &&
+                  posters.peekPoster(
+                        source,
+                        maxSide: kDiaryVideoPosterMaxSide,
+                      ) ==
+                      null) {
+                setState(() {
+                  _posterPath = null;
+                  _cachedProvider = null;
+                  _reportedError = false;
+                  _reportedLoaded = false;
+                });
+              }
             });
     capture?.track(future);
     unawaited(future);
@@ -200,6 +225,7 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
       final source = widget.video.path;
       final posters = widget.posters;
       _loading = false;
+      _posterVerified = false;
       _reportedLoaded = false;
       _cachedProvider = null;
       setState(() {

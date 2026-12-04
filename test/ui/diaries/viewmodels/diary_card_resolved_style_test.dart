@@ -72,7 +72,6 @@ void main() {
           mode: DiaryCardMode.waterfall,
           theme: theme,
           screenWidth: 320,
-          textScale: 1.3,
         );
         final text = theme.textTheme;
         expect(
@@ -95,7 +94,22 @@ void main() {
         expect(resolved.previewStyle, text.bodySmall?.copyWith(height: 1.36));
         expect(resolved.footerStyle, text.bodySmall?.copyWith(fontSize: 11));
         expect(resolved.columns, 2);
+        expect(resolved.elementGap, 5);
         expect(resolved.footerGap, 8);
+        expect(resolved.footerRunSpacing, 2);
+
+        // 大系统字号下默认两列不降列，但区块与底栏间距随字号同步放宽。
+        final largeText = DiaryCardResolvedStyle.resolve(
+          style: DiaryCardStyle.defaults,
+          mode: DiaryCardMode.waterfall,
+          theme: theme,
+          screenWidth: 320,
+          textScale: 1.3,
+        );
+        expect(largeText.columns, 2);
+        expect(largeText.elementGap, closeTo(6.5, 0.01));
+        expect(largeText.footerGap, closeTo(10.4, 0.01));
+        expect(largeText.footerRunSpacing, closeTo(5, 0.01));
       });
 
       test('surface and text colors in $brightness', () {
@@ -262,7 +276,73 @@ void main() {
         ).columns,
         2,
       );
+      // 仅调大卡片字号时三列瀑布流同样自动降为两列，避免窄列挤字。
+      final largeCardFont = style.copyWith(
+        typography: const DiaryCardTypography(titleScale: 1.3),
+      );
+      expect(
+        _resolve(largeCardFont, DiaryCardMode.waterfall, width: 412).columns,
+        2,
+      );
     });
+
+    test(
+      'enlarged font scales widen side cover text column and vertical spacing',
+      () {
+        final enlarged = DiaryCardStyle.defaults
+            .copyWith(
+              typography: const DiaryCardTypography(
+                titleScale: 1.4,
+                previewScale: 1.3,
+                metaScale: 1.3,
+              ),
+            )
+            .withMode(
+              DiaryCardMode.list,
+              DiaryCardModeStyle.listDefaults.copyWith(
+                coverSide: 168,
+                previewMaxLines: 8,
+              ),
+            );
+        final base = _resolve(
+          DiaryCardStyle.defaults,
+          DiaryCardMode.list,
+          width: 360,
+        );
+        final resolved = _resolve(enlarged, DiaryCardMode.list, width: 360);
+        expect(
+          resolved.titleStyle!.height!,
+          greaterThan(base.titleStyle!.height!),
+        );
+        expect(
+          resolved.previewStyle!.height!,
+          greaterThan(base.previewStyle!.height!),
+        );
+        expect(resolved.elementGap, greaterThan(base.elementGap));
+        expect(resolved.footerGap, greaterThan(base.footerGap));
+        expect(resolved.footerRunSpacing, greaterThan(base.footerRunSpacing));
+        // 360 宽下大字号让侧边封面给文字列让出更多空间。
+        final baseCover = _resolve(
+          DiaryCardStyle.defaults.withMode(
+            DiaryCardMode.list,
+            DiaryCardModeStyle.listDefaults.copyWith(coverSide: 168),
+          ),
+          DiaryCardMode.list,
+          width: 360,
+        );
+        expect(
+          resolved.sideCoverSize.width,
+          lessThan(baseCover.sideCoverSize.width),
+        );
+
+        // 用户显式把内容间距调为 0 时仍保持 0。
+        final zeroGap = enlarged.withMode(
+          DiaryCardMode.list,
+          enlarged.list.copyWith(elementGap: 0),
+        );
+        expect(_resolve(zeroGap, DiaryCardMode.list).elementGap, 0);
+      },
+    );
 
     test('accent bars reserve their width in the text padding', () {
       const style = DiaryCardStyle(

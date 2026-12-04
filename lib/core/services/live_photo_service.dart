@@ -34,6 +34,12 @@ abstract final class LivePhotoService {
 
   static final LinkedHashMap<String, LivePhotoMetadata?> _cache =
       LinkedHashMap<String, LivePhotoMetadata?>();
+  static final Map<
+    String,
+    Future<({bool completed, LivePhotoMetadata? metadata})>
+  >
+  _pendingOutcome =
+      <String, Future<({bool completed, LivePhotoMetadata? metadata})>>{};
   static final Map<String, Future<LivePhotoMetadata?>> _pendingResolve =
       <String, Future<LivePhotoMetadata?>>{};
   static final Map<String, _LivePhotoDemand> _pendingDemands =
@@ -57,6 +63,7 @@ abstract final class LivePhotoService {
   static void clearCache() {
     _epoch++;
     _cache.clear();
+    _pendingOutcome.clear();
     _pendingResolve.clear();
     _pendingDemands.clear();
     _pendingExtract.clear();
@@ -96,20 +103,52 @@ abstract final class LivePhotoService {
     if (isStillNeeded != null && !isStillNeeded()) {
       return Future<LivePhotoMetadata?>.value();
     }
+    final outcome = resolveOutcome(source, isStillNeeded: isStillNeeded);
+    return _pendingResolve[source] ??= outcome.then(
+      (result) => result.metadata,
+    );
+  }
+
+  /// 探测 [source] 是否为实况照片并返回是否真正完成探测（区分“排队期间离屏
+  /// 取消”与“探测完成但中途内存压力清空缓存”）。
+  static Future<({bool completed, LivePhotoMetadata? metadata})> resolveOutcome(
+    String source, {
+    bool Function()? isStillNeeded,
+  }) {
+    final path = _localPathOf(source);
+    if (path == null) {
+      return Future<({bool completed, LivePhotoMetadata? metadata})>.value((
+        completed: true,
+        metadata: null,
+      ));
+    }
+    if (_cache.containsKey(source)) {
+      return Future<({bool completed, LivePhotoMetadata? metadata})>.value((
+        completed: true,
+        metadata: _cache[source],
+      ));
+    }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      return Future<({bool completed, LivePhotoMetadata? metadata})>.value((
+        completed: false,
+        metadata: null,
+      ));
+    }
     final epoch = _epoch;
     final demand = _pendingDemands.putIfAbsent(source, _LivePhotoDemand.new)
       ..add(isStillNeeded);
-    return _pendingResolve[source] ??= Zone.root
+    return _pendingOutcome[source] ??= Zone.root
         .run(() => _resolveOnWorker(path, demand: demand))
         .then((result) {
           if (_epoch == epoch) {
+            _pendingOutcome.remove(source);
             _pendingResolve.remove(source);
             _pendingDemands.remove(source);
             if (result.completed) {
               _remember(source, result.metadata);
             }
           }
-          return result.metadata;
+          return result;
         });
   }
 

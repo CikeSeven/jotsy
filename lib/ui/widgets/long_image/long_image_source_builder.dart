@@ -97,16 +97,16 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
       return;
     }
     final future =
-        ImageDimensions.resolve(
+        ImageDimensions.resolveOutcome(
           source,
           isStillNeeded: capture == null
               ? () => mounted && widget.enabled && source == widget.source
               : null,
-        ).then((size) {
-          // 排队期间已离屏被取消：ImageDimensions 未写缓存，保持 pending 等下次
-          // 回到视口时再探测，不能误把 null 当成“读不出尺寸”。
-          if (capture == null && !ImageDimensions.isResolved(source)) return;
-          _applySize(source, size, synchronous: false);
+        ).then((result) {
+          // 仅在排队期间离屏被取消时保持 pending 等下次回到视口再探测；
+          // 探测已完成（即使中途因内存压力清空缓存未写回）仍必须应用结果。
+          if (!result.completed) return;
+          _applySize(source, result.size, synchronous: false);
         });
     capture?.track(future);
   }

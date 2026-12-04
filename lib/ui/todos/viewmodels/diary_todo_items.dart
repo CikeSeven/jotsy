@@ -18,10 +18,11 @@ class DiaryTodoItem {
 /// 与纯文本都能处理；只读，不改动正文。
 List<DiaryTodoItem> diaryTodoItems(String content) {
   // 不含待办列表（块文档的 `"todo_list"` 或旧版 Quill 的 `"list":"checked/unchecked"`）
-  // 时直接跳过整篇 jsonDecode。
+  // 且不含可能隐藏类型名的 `\u` 转义时，直接跳过整篇 jsonDecode。
   if (!content.contains('"todo_list"') &&
       !content.contains('"checked"') &&
-      !content.contains('"unchecked"')) {
+      !content.contains('"unchecked"') &&
+      !content.contains(r'\u')) {
     return const <DiaryTodoItem>[];
   }
   final document = decodeStoredDiaryBlocks(content);

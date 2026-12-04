@@ -9,6 +9,7 @@ import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_media_viewport_gate.dart';
+import 'package:node_diary/ui/widgets/expressive_image_frame.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_capture_scope.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
@@ -86,6 +87,7 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
   int _cachedPixels = 0;
   int _cachedRevision = -1;
   bool _reportedError = false;
+  bool _reportedLoaded = false;
 
   @override
   void initState() {
@@ -99,6 +101,7 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
     _loading = false;
     _errorRetries = 0;
     _reportedError = false;
+    _reportedLoaded = false;
     _cachedProvider = null;
     _posterPath = widget.posters.peekPoster(
       widget.video.path,
@@ -153,6 +156,7 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
               setState(() {
                 _posterPath = path;
                 _reportedError = false;
+                _reportedLoaded = false;
               });
             });
     capture?.track(future);
@@ -178,6 +182,12 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
     );
   }
 
+  void _handlePosterLoaded() {
+    if (_reportedLoaded) return;
+    _reportedLoaded = true;
+    _errorRetries = 0;
+  }
+
   void _handlePosterError(ImageProvider failedProvider, String failedPath) {
     if (_reportedError) return;
     _reportedError = true;
@@ -190,6 +200,7 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
       final source = widget.video.path;
       final posters = widget.posters;
       _loading = false;
+      _reportedLoaded = false;
       _cachedProvider = null;
       setState(() {
         _posterPath = null;
@@ -251,6 +262,18 @@ class _DiaryVideoThumbnailTileState extends State<_DiaryVideoThumbnailTile> {
                       height: widget.extent,
                       // 帧在小格子里缩得很多，low 档的采样会出锯齿。
                       filterQuality: FilterQuality.medium,
+                      frameBuilder:
+                          (context, child, frame, wasSynchronouslyLoaded) {
+                            if (frame != null || wasSynchronouslyLoaded) {
+                              _handlePosterLoaded();
+                            }
+                            return expressiveImageFrameBuilder(
+                              context,
+                              child,
+                              frame,
+                              wasSynchronouslyLoaded,
+                            );
+                          },
                       errorBuilder: (context, error, stackTrace) {
                         _handlePosterError(provider, frame);
                         return const SizedBox.shrink();

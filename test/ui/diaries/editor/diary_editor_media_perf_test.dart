@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/diary_blocks/diary_blocks_media.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
 import 'package:node_diary/core/services/image_dimensions.dart';
@@ -31,6 +32,8 @@ import 'package:node_diary/ui/diaries/widgets/diary_embedded_image.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_toolbar_config.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_video_player.dart';
 import 'package:node_diary/ui/todos/viewmodels/diary_todo_items.dart';
+import 'package:node_diary/ui/widgets/live_photo/live_photo_source_builder.dart';
+import 'package:node_diary/ui/widgets/long_image/long_image_source_builder.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../support/expressive_test_theme.dart';
@@ -615,6 +618,205 @@ void main() {
       }
       final file = File(p.join(dir.path, 'large.bin'))..writeAsBytesSync(bytes);
       expect(await syncSha256OfFile(file), sha256.convert(bytes).toString());
+    },
+  );
+
+  testWidgets(
+    'undo and redo toolbar buttons refresh immediately after selection-preserving transactions',
+    (tester) async {
+      final controller = _doc([_vid('clip'), _p('Hello')]);
+      addTearDown(controller.dispose);
+      controller.state.disableSealTimer = true;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Row(
+                children: [
+                  buildDiaryToolbarItem(
+                    context,
+                    DiaryToolbarItem.undo,
+                    controller,
+                  ),
+                  buildDiaryToolbarItem(
+                    context,
+                    DiaryToolbarItem.redo,
+                    controller,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      IconButton undoButton() =>
+          tester.widgetList<IconButton>(find.byType(IconButton)).first;
+      IconButton redoButton() =>
+          tester.widgetList<IconButton>(find.byType(IconButton)).last;
+
+      expect(undoButton().onPressed, isNull);
+      expect(redoButton().onPressed, isNull);
+
+      // 首次编辑采用保留选区的事务（如切换视频小图或调整宽度），之后不会再触发选区通知。
+      final videoNode = controller.document.root.children.first;
+      controller.apply(
+        controller.state.transaction
+          ..updateNode(videoNode, {kDiaryImageThumbnailKey: true}),
+        updateSelection: false,
+      );
+      await tester.pump();
+      expect(undoButton().onPressed, isNotNull);
+      expect(redoButton().onPressed, isNull);
+
+      // 撤销后撤销按钮恢复置灰、重做按钮立刻可用。
+      controller.undo();
+      await tester.pump();
+      expect(undoButton().onPressed, isNull);
+      expect(redoButton().onPressed, isNotNull);
+
+      // 重做后撤销按钮重新可用、重做按钮恢复置灰。
+      controller.redo();
+      await tester.pump();
+      expect(undoButton().onPressed, isNotNull);
+      expect(redoButton().onPressed, isNull);
+
+      // restoreContent 同步清空撤销/重做栈后，两颗按钮都回到不可用。
+      controller.restoreContent(
+        jsonEncode({
+          'document': {
+            'type': 'page',
+            'children': [_p('Restored')],
+          },
+        }),
+      );
+      await tester.pump();
+      expect(undoButton().onPressed, isNull);
+      expect(redoButton().onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'LongImageSourceBuilder and LivePhotoSourceBuilder apply probe results even if clearCache runs mid-flight',
+    (tester) async {
+      final dir = Directory.systemTemp.createTempSync('jotsy_clear_mid_');
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      final motionJpg = File(p.join(dir.path, 'motion.jpg'))
+        ..writeAsBytesSync(
+          packMotionPhotoJpegBytes(
+            stillJpegBytes: _validTinyJpeg,
+            videoBytes: _testMp4(),
+          )!,
+        );
+
+      LongImageSnapshot? latestImage;
+      var liveDetected = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Column(
+            children: [
+              LongImageSourceBuilder(
+                source: motionJpg.path,
+                builder: (_, snapshot) {
+                  latestImage = snapshot;
+                  return const SizedBox.shrink();
+                },
+              ),
+              LivePhotoSourceBuilder(
+                source: motionJpg.path,
+                builder: (_, metadata) {
+                  liveDetected = metadata != null;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      // 模拟探测进行中前台收到内存压力并清空内存缓存：已发出的可见探测仍应完成并交付给组件。
+      ImageDimensions.clearCache();
+      LivePhotoService.clearCache();
+
+      for (var i = 0; i < 60; i++) {
+        if ((latestImage?.sizeResolved ?? false) && liveDetected) break;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(latestImage?.sizeResolved, isTrue);
+      expect(latestImage?.size, const Size(1, 1));
+      expect(liveDetected, isTrue);
+    },
+  );
+
+  test(
+    'extractDiaryImageSources and diaryTodoItems handle JSON Unicode-escaped block types',
+    () {
+      const escapedImageJson =
+          r'{"document":{"type":"page","children":[{"type":"\u0069mage","data":{"url":"/escaped.jpg"}}]}}';
+      expect(extractDiaryImageSources(escapedImageJson).toList(), <String>[
+        '/escaped.jpg',
+      ]);
+
+      const escapedTodoJson =
+          r'{"document":{"type":"page","children":[{"type":"\u0074odo_list","data":{"checked":true,"delta":[{"insert":"Escaped todo"}]}}]}}';
+      final todos = diaryTodoItems(escapedTodoJson);
+      expect(todos.length, 1);
+      expect(todos.first.text, 'Escaped todo');
+      expect(todos.first.checked, isTrue);
+
+      const escapedQuillTodoJson =
+          r'[{"insert":"Legacy todo"},{"insert":"\n","attributes":{"list":"\u0063hecked"}}]';
+      final legacyTodos = diaryTodoItems(escapedQuillTodoJson);
+      expect(legacyTodos.length, 1);
+      expect(legacyTodos.first.text, 'Legacy todo');
+      expect(legacyTodos.first.checked, isTrue);
+    },
+  );
+
+  test(
+    'LivePhotoService.debugReset during worker startup completes pending calls without leaking permits',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('jotsy_worker_reset_');
+      addTearDown(() async {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      });
+      final files = List<File>.generate(
+        6,
+        (i) => File(p.join(dir.path, 'motion_$i.jpg'))
+          ..writeAsBytesSync(
+            packMotionPhotoJpegBytes(
+              stillJpegBytes: _validTinyJpeg,
+              videoBytes: _testMp4(),
+            )!,
+          ),
+      );
+
+      // 首次探测刚发起（尚在 Isolate.spawn / SendPort 握手阶段）立刻调用 debugReset：
+      // 握手必须被中断结束，不能挂死或泄露并发许可。
+      final aborted = <Future<Object?>>[
+        for (final file in files) LivePhotoService.resolve(file.path),
+      ];
+      LivePhotoService.debugReset();
+      await Future.wait(aborted).timeout(const Duration(seconds: 3));
+
+      // 重置后并发超过上限（4）的探测全部正常完成，证明并发许可已全部归还且新 worker 正常。
+      final recovered = await Future.wait([
+        for (final file in files) LivePhotoService.resolve(file.path),
+      ]).timeout(const Duration(seconds: 5));
+      for (final metadata in recovered) {
+        expect(metadata, isNotNull);
+      }
     },
   );
 }

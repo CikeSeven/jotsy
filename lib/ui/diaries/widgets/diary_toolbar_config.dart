@@ -181,8 +181,12 @@ class _DiaryToolbarItemButton extends StatefulWidget {
 
 class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
   late _ToolbarButtonSnapshot _snapshot;
+  Listenable? _listened;
 
-  bool get _observesController => switch (widget.tool) {
+  static Listenable? _resolveListenable(
+    DiaryToolbarItem tool,
+    DiaryEditorController controller,
+  ) => switch (tool) {
     DiaryToolbarItem.image ||
     DiaryToolbarItem.video ||
     DiaryToolbarItem.attachment ||
@@ -190,49 +194,38 @@ class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
     DiaryToolbarItem.ai ||
     DiaryToolbarItem.currentTime ||
     DiaryToolbarItem.divider ||
-    DiaryToolbarItem.clearFormat => false,
-    _ => true,
+    DiaryToolbarItem.clearFormat => null,
+    // 撤销 / 重做直接订阅 historyState，既在 AppFlowy 记入撤销栈后同步刷新，
+    // 又避免每次输入或移动光标时无谓唤醒这两颗按钮。
+    DiaryToolbarItem.undo || DiaryToolbarItem.redo => controller.historyState,
+    _ => controller,
   };
+
+  bool get _observesController => _listened != null;
 
   @override
   void initState() {
     super.initState();
+    _listened = _resolveListenable(widget.tool, widget.controller);
     _snapshot = _computeSnapshot();
-    if (_observesController) {
-      widget.controller.addListener(_onControllerChanged);
-    }
+    _listened?.addListener(_onControllerChanged);
   }
 
   @override
   void didUpdateWidget(_DiaryToolbarItemButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldObserved = switch (oldWidget.tool) {
-      DiaryToolbarItem.image ||
-      DiaryToolbarItem.video ||
-      DiaryToolbarItem.attachment ||
-      DiaryToolbarItem.recording ||
-      DiaryToolbarItem.ai ||
-      DiaryToolbarItem.currentTime ||
-      DiaryToolbarItem.divider ||
-      DiaryToolbarItem.clearFormat => false,
-      _ => true,
-    };
-    if (oldObserved &&
-        (!_observesController || oldWidget.controller != widget.controller)) {
-      oldWidget.controller.removeListener(_onControllerChanged);
-    }
-    if (_observesController &&
-        (!oldObserved || oldWidget.controller != widget.controller)) {
-      widget.controller.addListener(_onControllerChanged);
+    final nextListened = _resolveListenable(widget.tool, widget.controller);
+    if (!identical(_listened, nextListened)) {
+      _listened?.removeListener(_onControllerChanged);
+      _listened = nextListened;
+      _listened?.addListener(_onControllerChanged);
     }
     _snapshot = _computeSnapshot();
   }
 
   @override
   void dispose() {
-    if (_observesController) {
-      widget.controller.removeListener(_onControllerChanged);
-    }
+    _listened?.removeListener(_onControllerChanged);
     super.dispose();
   }
 

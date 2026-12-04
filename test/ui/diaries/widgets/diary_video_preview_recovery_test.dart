@@ -184,23 +184,30 @@ final Uint8List _validTinyJpeg = Uint8List.fromList(const <int>[
 ]);
 
 class _ScriptedPosterCompressor extends FakeMediaCompressor {
-  _ScriptedPosterCompressor({this.script});
+  _ScriptedPosterCompressor({this.script, this.probeGate});
 
   /// 返回 null 表示取帧失败；返回字节数组则写入目标文件。
   Uint8List? Function(String source, int attempt)? script;
+  final Completer<void>? probeGate;
   final Map<String, int> attempts = <String, int>{};
+  final Map<String, String> lastTargetBySource = <String, String>{};
 
   @override
-  Future<Map<String, StorageVideoInfo>> probeVideos(List<String> paths) async =>
-      <String, StorageVideoInfo>{
-        for (final path in paths)
-          path: const StorageVideoInfo(
-            width: 720,
-            height: 1280,
-            durationMs: 14000,
-            bitrate: 1000000,
-          ),
-      };
+  Future<Map<String, StorageVideoInfo>> probeVideos(List<String> paths) async {
+    final gate = probeGate;
+    if (gate != null && !gate.isCompleted) {
+      await gate.future;
+    }
+    return <String, StorageVideoInfo>{
+      for (final path in paths)
+        path: const StorageVideoInfo(
+          width: 720,
+          height: 1280,
+          durationMs: 14000,
+          bitrate: 1000000,
+        ),
+    };
+  }
 
   @override
   Future<bool> videoThumbnail(
@@ -210,6 +217,7 @@ class _ScriptedPosterCompressor extends FakeMediaCompressor {
   }) async {
     final attempt = (attempts[source] ?? 0) + 1;
     attempts[source] = attempt;
+    lastTargetBySource[source] = target;
     final bytes = script != null ? script!(source, attempt) : _validTinyJpeg;
     if (bytes == null) return false;
     await File(target).create(recursive: true);
@@ -555,6 +563,139 @@ void main() {
       tester.view.physicalSize = const Size(400, 820);
       await tester.pumpAndSettle();
       expect(active, isTrue);
+    },
+  );
+
+  testWidgets(
+    'DiaryVideoPlayer poster retry does not drop in-flight portrait info probe',
+    (tester) async {
+      final video = File(p.join(tempDir.path, 'portrait_retry.mp4'))
+        ..writeAsBytesSync(const <int>[1, 2, 3]);
+      final probeGate = Completer<void>();
+      final compressor = _ScriptedPosterCompressor(
+        probeGate: probeGate,
+        script: (_, attempt) => attempt == 1
+            ? Uint8List.fromList(const <int>[0x00, 0x01, 0x02, 0x03])
+            : _validTinyJpeg,
+      );
+      final posters = VideoPosterCache(
+        compressor: compressor,
+        temporaryDirectory: () async => tempDir,
+      );
+
+      await tester.pumpWidget(
+        _app(
+          Brightness.light,
+          Center(
+            child: SizedBox(
+              width: 320,
+              child: DiaryVideoPlayer(
+                video: DiaryFileAttachment(path: video.path),
+                posters: posters,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // 等到坏封面触发重试并完成第 2 次取帧，此时 infoOf 仍在 probeGate 上未返回。
+      await _waitFor(
+        tester,
+        () =>
+            (compressor.attempts[video.path] ?? 0) >= 2 &&
+            find.byType(Image).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(compressor.attempts[video.path], 2);
+
+      // 放行竖屏元信息（720×1280，卡片按 clamp(0.6, 3) 夹紧到 0.6）：即便前面发生过
+      // 封面重试，仍应正常应用竖屏比例而非卡在默认 16:9。
+      probeGate.complete();
+      await _waitFor(tester, () {
+        final ratios = tester.widgetList<AspectRatio>(find.byType(AspectRatio));
+        return ratios.any((w) => (w.aspectRatio - 0.6).abs() < 0.01);
+      });
+      await tester.pumpAndSettle();
+      final ratios = tester.widgetList<AspectRatio>(find.byType(AspectRatio));
+      expect(ratios.any((w) => (w.aspectRatio - 0.6).abs() < 0.01), isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'DiaryVideoThumbnail resets retry quota after a successful decode so a later cache loss still heals',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final video = File(p.join(tempDir.path, 'thumb_reheal.mp4'))
+        ..writeAsBytesSync(const <int>[7, 8, 9]);
+      final compressor = _ScriptedPosterCompressor(
+        script: (_, attempt) => attempt == 1
+            ? Uint8List.fromList(const <int>[0x00, 0x01, 0x02])
+            : _validTinyJpeg,
+      );
+      final posters = VideoPosterCache(
+        compressor: compressor,
+        temporaryDirectory: () async => tempDir,
+      );
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+
+      await tester.pumpWidget(
+        _app(
+          Brightness.light,
+          SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [
+                DiaryVideoThumbnail(
+                  video: DiaryFileAttachment(path: video.path),
+                  posters: posters,
+                ),
+                const SizedBox(height: 3000),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      // 第 1 次坏封面自动修复为第 2 次合法 JPEG，并等待真正解码出首帧（RawImage.image
+      // 非空，即 frameBuilder 已触发并将重试额度归零）。
+      bool hasDecodedImage() => tester
+          .widgetList<RawImage>(find.byType(RawImage))
+          .any((w) => w.image != null);
+
+      await _waitFor(
+        tester,
+        () => (compressor.attempts[video.path] ?? 0) >= 2 && hasDecodedImage(),
+      );
+      await tester.pumpAndSettle();
+      expect(compressor.attempts[video.path], 2);
+      expect(hasDecodedImage(), isTrue);
+
+      // 滚出视口、模拟系统清掉临时缓存文件与内存图像缓存，再滚回视口。
+      scroll.jumpTo(2000);
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNothing);
+      final cachedTarget = compressor.lastTargetBySource[video.path]!;
+      File(cachedTarget).writeAsBytesSync(const <int>[0x00, 0x01, 0x02]);
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+
+      scroll.jumpTo(0);
+      await tester.pump();
+      await _waitFor(
+        tester,
+        () => (compressor.attempts[video.path] ?? 0) >= 3 && hasDecodedImage(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(compressor.attempts[video.path], 3);
+      expect(hasDecodedImage(), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 }

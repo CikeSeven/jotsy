@@ -29,6 +29,8 @@ abstract final class ImageDimensions {
 
   static final LinkedHashMap<String, Size?> _cache =
       LinkedHashMap<String, Size?>();
+  static final Map<String, Future<({bool completed, Size? size})>>
+  _pendingOutcome = <String, Future<({bool completed, Size? size})>>{};
   static final Map<String, Future<Size?>> _pending = <String, Future<Size?>>{};
   static final Map<String, _ImageDimDemand> _pendingDemands =
       <String, _ImageDimDemand>{};
@@ -76,18 +78,44 @@ abstract final class ImageDimensions {
     if (isStillNeeded != null && !isStillNeeded()) {
       return Future<Size?>.value();
     }
+    final outcome = resolveOutcome(source, isStillNeeded: isStillNeeded);
+    return _pending[key] ??= outcome.then((result) => result.size);
+  }
+
+  /// 读取尺寸并返回是否真正完成探测（区分“排队期间离屏取消”与“探测完成但中途
+  /// 内存压力清空缓存”）。
+  static Future<({bool completed, Size? size})> resolveOutcome(
+    String source, {
+    bool Function()? isStillNeeded,
+  }) {
+    final key = _cacheKey(source);
+    if (_cache.containsKey(key)) {
+      return Future<({bool completed, Size? size})>.value((
+        completed: true,
+        size: _cache[key],
+      ));
+    }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      return Future<({bool completed, Size? size})>.value((
+        completed: false,
+        size: null,
+      ));
+    }
     final epoch = _epoch;
     final demand = _pendingDemands.putIfAbsent(key, _ImageDimDemand.new)
       ..add(isStillNeeded);
-    return _pending[key] ??= _read(source, demand: demand).then((result) {
+    return _pendingOutcome[key] ??= _read(source, demand: demand).then((
+      result,
+    ) {
       if (_epoch == epoch) {
+        _pendingOutcome.remove(key);
         _pending.remove(key);
         _pendingDemands.remove(key);
         if (result.completed) {
           _remember(key, result.size);
         }
       }
-      return result.size;
+      return result;
     });
   }
 
@@ -95,6 +123,7 @@ abstract final class ImageDimensions {
   static void clearCache() {
     _epoch++;
     _cache.clear();
+    _pendingOutcome.clear();
     _pending.clear();
     _pendingDemands.clear();
   }

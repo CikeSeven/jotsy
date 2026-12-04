@@ -61,7 +61,9 @@ class DiaryEditorController extends ChangeNotifier {
     });
     state.selectionNotifier.addListener(_onSelection);
     state.toggledStyleNotifier.addListener(_onToggledStyle);
-    (state as _DiaryEditorState).blockSelection = blockSelection;
+    final editorState = state as _DiaryEditorState;
+    editorState.blockSelection = blockSelection;
+    editorState.onAfterApply = _syncHistoryState;
   }
 
   factory DiaryEditorController.fromContent(
@@ -126,6 +128,14 @@ class DiaryEditorController extends ChangeNotifier {
   /// 正在由 AI 描述的图片节点 id 集合：只通知对应图片块刷新徽章，不重建正文。
   final ValueNotifier<Set<String>> describingImageNodeIds =
       ValueNotifier<Set<String>>(const <String>{});
+
+  /// 撤销 / 重做栈可用性：在 AppFlowy `_recordRedoOrUndo` 写入栈后同步刷新，
+  /// 供工具栏撤销 / 重做按钮精确订阅，避免在同步 transactionStream 中读到旧栈。
+  final ValueNotifier<({bool canUndo, bool canRedo})> historyState =
+      ValueNotifier<({bool canUndo, bool canRedo})>((
+        canUndo: false,
+        canRedo: false,
+      ));
 
   /// 图片菜单里的“设为封面 / 取消封面”：日记编辑页设置，模板编辑页与只读
   /// 正文保持 null（菜单里不显示这一项）。
@@ -332,6 +342,7 @@ class DiaryEditorController extends ChangeNotifier {
     apply(transaction, recordUndo: false);
     state.undoManager.undoStack.clear();
     state.undoManager.redoStack.clear();
+    _syncHistoryState();
   }
 
   /// 以整份块文档替换当前正文（用于 Markdown 源码模式切回富文本）；默认进入
@@ -588,6 +599,14 @@ class DiaryEditorController extends ChangeNotifier {
   bool get hasUndo => state.undoManager.undoStack.isNonEmpty;
   bool get hasRedo => state.undoManager.redoStack.isNonEmpty;
 
+  void _syncHistoryState() {
+    if (_disposeRequested) return;
+    final next = (canUndo: hasUndo, canRedo: hasRedo);
+    if (historyState.value != next) {
+      historyState.value = next;
+    }
+  }
+
   void attachView() => _views++;
   void detachView() {
     _views--;
@@ -611,7 +630,9 @@ class DiaryEditorController extends ChangeNotifier {
     linkTyping.end();
     blockSelection.dispose();
     find.dispose();
+    (state as _DiaryEditorState).onAfterApply = null;
     describingImageNodeIds.dispose();
+    historyState.dispose();
     state.selectionNotifier.removeListener(_onSelection);
     state.toggledStyleNotifier.removeListener(_onToggledStyle);
     unawaited(_subscription.cancel());
@@ -671,6 +692,30 @@ class _DiaryEditorState extends af.EditorState {
 
   int holds = 0;
   DiaryBlockSelection? blockSelection;
+  VoidCallback? onAfterApply;
+
+  @override
+  Future<void> apply(
+    af.Transaction transaction, {
+    bool isRemote = false,
+    af.ApplyOptions options = const af.ApplyOptions(),
+    bool withUpdateSelection = true,
+    bool skipHistoryDebounce = false,
+    bool skipEditableCheck = false,
+  }) {
+    final future = super.apply(
+      transaction,
+      isRemote: isRemote,
+      options: options,
+      withUpdateSelection: withUpdateSelection,
+      skipHistoryDebounce: skipHistoryDebounce,
+      skipEditableCheck: skipEditableCheck,
+    );
+    // 上游在同步 transactionStream 之后才调用 _recordRedoOrUndo；在 apply
+    // 结束处同步通知撤销/重做栈变化，保证保留选区的事务也能立即刷新撤销按钮。
+    onAfterApply?.call();
+    return future;
+  }
 
   /// 上游只有桌面滚动服务理会 [disableAutoScroll]；手机滚动服务照样在每次
   /// 选区变化后用这个滚动器做固定边距的边缘滚动，拖选区时还会逐帧续滚。

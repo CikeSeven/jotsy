@@ -80,6 +80,7 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
   bool _infoLoading = false;
   bool _infoLoaded = false;
   int _posterLoadEpoch = 0;
+  int _infoLoadEpoch = 0;
   int _posterErrorRetries = 0;
   int _posterRevision = 0;
 
@@ -125,6 +126,7 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
 
   void _resetPosterState() {
     _posterLoadEpoch++;
+    _infoLoadEpoch++;
     _lastFailed = false;
     _rememberedAspectRatio = null;
     _rememberedDuration = Duration.zero;
@@ -200,13 +202,20 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
     if (!_posters.isSupported) return;
     final source = widget.video.path;
     final posters = _posters;
-    final epoch = _posterLoadEpoch;
+    final posterEpoch = _posterLoadEpoch;
+    final infoEpoch = _infoLoadEpoch;
     final capture = LongImageCaptureScope.readOf(context);
-    bool isStillNeeded() =>
+    bool isPosterStillNeeded() =>
         mounted &&
         !_disposing &&
         _viewportActive &&
-        epoch == _posterLoadEpoch &&
+        posterEpoch == _posterLoadEpoch &&
+        source == widget.video.path;
+    bool isInfoStillNeeded() =>
+        mounted &&
+        !_disposing &&
+        _viewportActive &&
+        infoEpoch == _infoLoadEpoch &&
         source == widget.video.path;
 
     if (_posterPath == null && !_posterLoading) {
@@ -215,19 +224,19 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
           (capture != null
                   ? posters.posterOf(source, maxSide: kDiaryVideoPosterMaxSide)
                   : VideoPosterCache.withCancellation(
-                      isStillNeeded,
+                      isPosterStillNeeded,
                       () => posters.posterOf(
                         source,
                         maxSide: kDiaryVideoPosterMaxSide,
                       ),
                     ))
               .then((path) {
-                if (epoch == _posterLoadEpoch) {
+                if (posterEpoch == _posterLoadEpoch) {
                   _posterLoading = false;
                 }
                 if (!mounted ||
                     _disposing ||
-                    epoch != _posterLoadEpoch ||
+                    posterEpoch != _posterLoadEpoch ||
                     source != widget.video.path ||
                     path == null) {
                   return;
@@ -248,15 +257,15 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
     _infoLoading = true;
     final infoFuture =
         VideoPosterCache.withCancellation(
-          isStillNeeded,
+          isInfoStillNeeded,
           () => posters.infoOf(source),
         ).then((info) {
-          if (epoch == _posterLoadEpoch) {
+          if (infoEpoch == _infoLoadEpoch) {
             _infoLoading = false;
           }
           if (!mounted ||
               _disposing ||
-              epoch != _posterLoadEpoch ||
+              infoEpoch != _infoLoadEpoch ||
               source != widget.video.path ||
               info == null) {
             return;

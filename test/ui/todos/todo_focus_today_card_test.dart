@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/settings_service.dart';
+import 'package:node_diary/ui/todos/controllers/todo_focus_controller.dart';
 import 'package:node_diary/ui/todos/controllers/todo_focus_sound.dart';
+import 'package:node_diary/ui/todos/models/todo_settings.dart';
 import 'package:node_diary/ui/todos/pages/todo_focus_page.dart';
+import 'package:node_diary/ui/todos/pages/todos_page.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_focus_format.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_banner.dart';
@@ -16,7 +20,7 @@ import 'todos_page_harness.dart';
 
 /// “今天”视图的专注卡：今天专注了多久、几段与连续几天；开始键按设置的时长
 /// 开始一段并从卡片展开进专注页；回到待办页后卡片只写状态与预计结束时刻、
-/// 不走秒；专注计时关着时没有这张卡。
+/// 不走秒；专注计时关着时没有这张卡。其他视图顶上的胶囊同样只写预计结束。
 void main() {
   final start = DateTime(2026, 11, 28, 9);
   late DateTime clock;
@@ -28,11 +32,16 @@ void main() {
     }
   }
 
-  Future<AppDatabase> pump(WidgetTester tester, {bool focusOn = true}) {
+  Future<AppDatabase> pump(
+    WidgetTester tester, {
+    bool focusOn = true,
+    TodoSettings? todoSettings,
+  }) {
     clock = start;
     return pumpTodosPage(
       tester,
       now: () => clock,
+      todoSettings: todoSettings,
       prepare: (SettingsService settings) => settings.setAppFeaturesRaw(
         focusOn ? '{"todos":true}' : '{"todos":true,"todoFocus":false}',
       ),
@@ -122,6 +131,45 @@ void main() {
     await tester.tap(find.byTooltip(l10n.todoFocusBackToPage));
     await settle(tester);
     expect(find.byType(TodoFocusPage), findsOneWidget);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('outside Today the pill shows when it ends, without ticking, '
+      'and expands into the focus page', (tester) async {
+    await pump(tester, todoSettings: const TodoSettings(defaultViewKey: 'all'));
+    final l10n = todoL10n(tester);
+    expect(find.byType(TodoFocusTodayCard), findsNothing);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TodosPage)),
+    );
+    await container
+        .read(todoFocusProvider.notifier)
+        .start(todoId: null, title: '');
+    await settle(tester);
+    final label = l10n.todoFocusBannerRunning(
+      l10n.todoFocusEndsAtCompact('09:25'),
+    );
+    expect(find.text(label), findsOneWidget);
+
+    // 三分钟过去，胶囊上的字不变，也不出现剩余“22:00”。
+    clock = start.add(const Duration(minutes: 3));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(label), findsOneWidget);
+    expect(find.textContaining('22:00'), findsNothing);
+
+    // 暂停后写“已暂停”。
+    await container.read(todoFocusProvider.notifier).pause();
+    await settle(tester);
+    expect(find.text(l10n.todoFocusBannerPaused), findsOneWidget);
+
+    await tester.tap(find.text(l10n.todoFocusBannerPaused));
+    await tester.pump();
+    final route = ModalRoute.of(
+      tester.element(find.byType(TodoFocusPage, skipOffstage: false)),
+    );
+    expect(route, isA<ContainerTransformPageRoute<void>>());
+    await settle(tester);
     await unmountTodos(tester);
   });
 

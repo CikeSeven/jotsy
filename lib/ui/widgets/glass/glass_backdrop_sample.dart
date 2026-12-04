@@ -56,6 +56,7 @@ class GlassBackdropSample {
     required this.alignment,
     required this.underColor,
     this.scrim,
+    this.imageKey,
   });
 
   /// 背景层上 [CompositedTransformTarget] 的链接。
@@ -63,6 +64,11 @@ class GlassBackdropSample {
 
   /// 背景层画的图（`BoxFit.cover` 铺满 Leader）。
   final ui.Image image;
+
+  /// 背景图的值语义身份键（如 `AppBackgroundImageKey`）。提供时预模糊缓存按
+  /// 键比对而不再持有源图 `ui.Image.clone()`，避免内存压力或换图后旧全屏壁纸
+  /// 纹理仍被缓存钉死在显存中。
+  final Object? imageKey;
 
   /// cover 时的焦点，与背景层的 `RawImage.alignment` 相同。
   final Alignment alignment;
@@ -77,7 +83,9 @@ class GlassBackdropSample {
   bool operator ==(Object other) =>
       other is GlassBackdropSample &&
       identical(other.link, link) &&
-      other.image.isCloneOf(image) &&
+      (imageKey != null || other.imageKey != null
+          ? imageKey == other.imageKey
+          : other.image.isCloneOf(image)) &&
       other.alignment == alignment &&
       other.underColor == underColor &&
       other.scrim == scrim;
@@ -85,8 +93,7 @@ class GlassBackdropSample {
   @override
   int get hashCode => Object.hash(
     link,
-    image.width,
-    image.height,
+    imageKey ?? Object.hash(image.width, image.height),
     alignment,
     underColor,
     scrim,

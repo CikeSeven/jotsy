@@ -162,28 +162,30 @@ final class LocalBackupFolder: NSObject, FlutterPlugin {
       return
     }
     ioQueue.async {
-      do {
-        let (url, _) = try self.resolveBookmark(raw)
-        let accessed = url.startAccessingSecurityScopedResource()
-        guard accessed else {
-          DispatchQueue.main.async {
-            result(
-              FlutterError(
-                code: "permission_revoked",
-                message: "Security-scoped access could not be started.",
-                details: nil
+      autoreleasepool {
+        do {
+          let (url, _) = try self.resolveBookmark(raw)
+          let accessed = url.startAccessingSecurityScopedResource()
+          guard accessed else {
+            DispatchQueue.main.async {
+              result(
+                FlutterError(
+                  code: "permission_revoked",
+                  message: "Security-scoped access could not be started.",
+                  details: nil
+                )
               )
-            )
+            }
+            return
           }
-          return
-        }
-        defer { url.stopAccessingSecurityScopedResource() }
-        let value = try block(url)
-        DispatchQueue.main.async { result(value) }
-      } catch let error as NSError {
-        let code = self.mapErrorCode(error)
-        DispatchQueue.main.async {
-          result(FlutterError(code: code, message: error.localizedDescription, details: nil))
+          defer { url.stopAccessingSecurityScopedResource() }
+          let value = try block(url)
+          DispatchQueue.main.async { result(value) }
+        } catch let error as NSError {
+          let code = self.mapErrorCode(error)
+          DispatchQueue.main.async {
+            result(FlutterError(code: code, message: error.localizedDescription, details: nil))
+          }
         }
       }
     }
@@ -317,6 +319,7 @@ final class LocalBackupFolder: NSObject, FlutterPlugin {
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
       try self.coordinateRead(at: folderUrl, options: []) { coordFolder in
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        let keySet = Set(keys)
         let urls = try FileManager.default.contentsOfDirectory(
           at: coordFolder,
           includingPropertiesForKeys: keys,
@@ -324,24 +327,26 @@ final class LocalBackupFolder: NSObject, FlutterPlugin {
         )
         var items: [[String: Any]] = []
         for fileUrl in urls {
-          let values = try? fileUrl.resourceValues(forKeys: Set(keys))
-          guard values?.isRegularFile == true else { continue }
-          let name = fileUrl.lastPathComponent
-          if !includeTemp && name.hasPrefix(self.tempPrefix) && name.hasSuffix(self.tempSuffix) {
-            continue
+          autoreleasepool {
+            let values = try? fileUrl.resourceValues(forKeys: keySet)
+            guard values?.isRegularFile == true else { return }
+            let name = fileUrl.lastPathComponent
+            if !includeTemp && name.hasPrefix(self.tempPrefix) && name.hasSuffix(self.tempSuffix) {
+              return
+            }
+            if name == ".DS_Store" { return }
+            var item: [String: Any] = [
+              "fileName": name,
+              "remoteId": name,
+            ]
+            if let size = values?.fileSize {
+              item["size"] = size
+            }
+            if let mod = values?.contentModificationDate {
+              item["lastModifiedMs"] = Int64(mod.timeIntervalSince1970 * 1000.0)
+            }
+            items.append(item)
           }
-          if name == ".DS_Store" { continue }
-          var item: [String: Any] = [
-            "fileName": name,
-            "remoteId": name,
-          ]
-          if let size = values?.fileSize {
-            item["size"] = size
-          }
-          if let mod = values?.contentModificationDate {
-            item["lastModifiedMs"] = Int64(mod.timeIntervalSince1970 * 1000.0)
-          }
-          items.append(item)
         }
         return items
       }

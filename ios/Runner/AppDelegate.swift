@@ -1,3 +1,4 @@
+import Darwin
 import Flutter
 import UIKit
 import WebKit
@@ -6,10 +7,26 @@ import flutter_local_notifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private var memoryChannel: FlutterMethodChannel?
+  private var memoryObservers: [NSObjectProtocol] = []
+
+  deinit {
+    let center = NotificationCenter.default
+    for observer in memoryObservers {
+      center.removeObserver(observer)
+    }
+  }
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // 严格收紧共享 URLCache 内存上限，避免在 iOS Jetsam 约束下常驻大块 HTTP 缓存。
+    URLCache.shared = URLCache(
+      memoryCapacity: 2 * 1024 * 1024,
+      diskCapacity: 16 * 1024 * 1024,
+      diskPath: nil
+    )
     // 待办提醒：通知上的“完成 / 稍后提醒”在后台 isolate 里处理，让它也能
     // 调用插件；应用在前台时照样弹出通知（见 flutter_local_notifications）。
     FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
@@ -32,7 +49,65 @@ import flutter_local_notifications
     if let registrar = registrar(forPlugin: "JotsyScreenWake") {
       registerScreenWake(with: registrar)
     }
+    if let registrar = registrar(forPlugin: "JotsyMemory") {
+      registerMemory(with: registrar)
+    }
+    observeMemoryLifecycle()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  private func observeMemoryLifecycle() {
+    let center = NotificationCenter.default
+    memoryObservers = [
+      center.addObserver(
+        forName: UIApplication.didReceiveMemoryWarningNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        guard let self = self else { return }
+        self.purgeNativeMemory(includeWebKit: true)
+        self.memoryChannel?.invokeMethod("onMemoryPressure", arguments: ["level": "pressure"])
+      },
+      center.addObserver(
+        forName: UIApplication.didEnterBackgroundNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.purgeNativeMemory(includeWebKit: true)
+      },
+    ]
+  }
+
+  private func registerMemory(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/memory",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "trimMemory":
+        let args = call.arguments as? [String: Any]
+        let level = args?["level"] as? String ?? "postWork"
+        self?.purgeNativeMemory(includeWebKit: level != "postWork")
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    memoryChannel = channel
+  }
+
+  private func purgeNativeMemory(includeWebKit: Bool) {
+    URLCache.shared.removeAllCachedResponses()
+    if includeWebKit {
+      DispatchQueue.main.async {
+        WKWebsiteDataStore.default().removeData(
+          ofTypes: [WKWebsiteDataTypeMemoryCache],
+          modifiedSince: .distantPast
+        ) {}
+      }
+    }
+    _ = malloc_zone_pressure_relief(nil, 0)
   }
 
   /// 专注计时期间保持屏幕常亮。

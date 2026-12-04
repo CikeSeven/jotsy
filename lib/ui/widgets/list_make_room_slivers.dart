@@ -56,6 +56,7 @@ class MakeRoomSliverMasonryGrid extends SliverMultiBoxAdaptorWidget {
          delegate: SliverChildBuilderDelegate(
            itemBuilder,
            childCount: childCount,
+           addAutomaticKeepAlives: false,
            findChildIndexCallback: findChildIndexCallback,
          ),
        );

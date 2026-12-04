@@ -110,10 +110,13 @@ class _CoverThumbnail extends StatelessWidget {
     final ImageProvider source = isNetwork
         ? NetworkImage(cover)
         : FileImage(File(cover));
-    // 宽度按 2 倍取，裁成 cover 时横图高度也基本够用，不至于明显发虚。
-    final decodeWidth = (width * 2 * MediaQuery.devicePixelRatioOf(context))
-        .round();
-    final provider = boundedImageProvider(source, width: decodeWidth);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    // 宽高均按 2 倍约束：裁成 cover 时横竖图都清晰，且双轴封顶避免超长图爆内存。
+    final provider = boundedImageProvider(
+      source,
+      width: (width * 2 * dpr).round(),
+      height: (height * 2 * dpr).round(),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: SizedBox(

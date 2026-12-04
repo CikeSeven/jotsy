@@ -17,6 +17,7 @@ class DiaryMediaSweepRequest {
     required this.now,
     required this.gracePeriod,
     this.includeCaches = true,
+    this.sweepManagedMedia = true,
   });
 
   final String documentsPath;
@@ -28,6 +29,46 @@ class DiaryMediaSweepRequest {
   /// 是否连选择器缓存与长图分片一起回收。存储管理清理未使用的文件时为
   /// false：那里的缓存按自己的规则（一小时内没动过）另行清理。
   final bool includeCaches;
+
+  /// 是否扫描托管媒体目录。若磁盘预检确认托管目录里没有已过宽限期的文件或
+  /// 空批次目录，调用方可跳过数据库引用读取并把此项设为 false，仅清理缓存。
+  final bool sweepManagedMedia;
+}
+
+/// 轻量磁盘预检：托管媒体目录里是否存在任何超过宽限期的文件或空子目录。
+///
+/// 命中第一条候选即返回 true；全无候选时调用方可直接跳过整库 SQLite 引用扫描，
+/// 消除启动 30 秒后不必要的全表文本读取。
+bool hasExpiredManagedMediaCandidates({
+  required String documentsPath,
+  required DateTime now,
+  required Duration gracePeriod,
+}) {
+  bool isExpired(FileStat stat) => now.difference(stat.modified) >= gracePeriod;
+
+  for (final name in backupMediaDirectories) {
+    final root = Directory(p.join(documentsPath, name));
+    if (!root.existsSync()) continue;
+    try {
+      for (final entity in root.listSync(recursive: true, followLinks: false)) {
+        try {
+          if (entity is File) {
+            if (isExpired(entity.statSync())) return true;
+          } else if (entity is Directory) {
+            if (entity.listSync(followLinks: false).isEmpty &&
+                isExpired(entity.statSync())) {
+              return true;
+            }
+          }
+        } on FileSystemException {
+          // 并发删除或换目录时忽略该项，继续检查其余条目。
+        }
+      }
+    } on FileSystemException {
+      // 目录被恢复流程替换时跳过，留给下一轮。
+    }
+  }
+  return false;
 }
 
 class DiaryMediaSweepReport {
@@ -48,17 +89,19 @@ class DiaryMediaSweepReport {
 ///   以及与本次回收同时进行的导入/备份恢复；
 /// - 单个条目失败（并发删除、目录被恢复流程换走）只跳过，不影响其余条目。
 DiaryMediaSweepReport sweepDiaryMediaFiles(DiaryMediaSweepRequest request) {
-  final references = DiaryMediaReferences(request.referenceSources);
   final sweep = _Sweep(request);
-  for (final name in backupMediaDirectories) {
-    sweep.run(
-      Directory(p.join(request.documentsPath, name)),
-      isReferenced: (file) => references.contains(
-        p
-            .relative(file.path, from: request.documentsPath)
-            .replaceAll('\\', '/'),
-      ),
-    );
+  if (request.sweepManagedMedia) {
+    final references = DiaryMediaReferences(request.referenceSources);
+    for (final name in backupMediaDirectories) {
+      sweep.run(
+        Directory(p.join(request.documentsPath, name)),
+        isReferenced: (file) => references.contains(
+          p
+              .relative(file.path, from: request.documentsPath)
+              .replaceAll('\\', '/'),
+        ),
+      );
+    }
   }
   if (request.includeCaches) {
     // 选择器缓存只是导入中转，没有任何正文会引用，过了宽限期即可回收。

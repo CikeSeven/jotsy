@@ -26,19 +26,25 @@ class DiaryExportFont {
 
   /// 解析导入字体；不是受支持的字体文件时返回 null。
   static DiaryExportFont? fromBytes(Uint8List bytes) {
+    final families = familiesFromBytes(bytes);
+    if (families == null) {
+      return null;
+    }
+    return DiaryExportFont(bytes: bytes, families: families);
+  }
+
+  /// 只从字体字节里提取字族名，不持有字节本体（Word / HTML / EPUB 只需要名称）。
+  static List<String>? familiesFromBytes(Uint8List bytes) {
     final info = readFontFileInfo(bytes);
     if (info == null) {
       return null;
     }
     final names = info.familyNames;
-    return DiaryExportFont(
-      bytes: bytes,
-      families: <String>{
-        for (final language in const <String>['en', 'zh', 'und'])
-          ?names[language],
-        ...names.values,
-      }.toList(),
-    );
+    return <String>{
+      for (final language in const <String>['en', 'zh', 'und'])
+        ?names[language],
+      ...names.values,
+    }.toList(growable: false);
   }
 
   /// 按正文排版偏好读取导入字体；没选导入字体、字体已被删除或文件读不出
@@ -52,5 +58,21 @@ class DiaryExportFont {
     }
     final bytes = await storage.readFontBytes(typography.fontId);
     return bytes == null ? null : fromBytes(bytes);
+  }
+
+  /// 只读取导入字体的字族名（供 Word / HTML / EPUB 使用），读完立即释放
+  /// 十几 MB 的字体字节，不再整份缓存在导出控制器里。
+  static Future<List<String>> loadFamilies(
+    DiaryTypography typography,
+    DiaryFontStorageService storage,
+  ) async {
+    if (!typography.usesImportedFont) {
+      return const <String>[];
+    }
+    final bytes = await storage.readFontBytes(typography.fontId);
+    if (bytes == null) {
+      return const <String>[];
+    }
+    return familiesFromBytes(bytes) ?? const <String>[];
   }
 }

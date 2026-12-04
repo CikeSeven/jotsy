@@ -109,6 +109,14 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   /// 一旦就绪即锁存：揭幕后再换字体（重新注册）不能让首页退回加载态。
   bool _startupFontsReady = false;
 
+  /// 首屏日记预热是否已落地（见 [startupDiariesProvider]）。一旦落地即锁存，
+  /// 待 `bootstrapReady && !showOnboarding` 首页实际挂载并接手同一份 limit=20
+  /// 查询后，再于帧末关闭预热订阅，避免字体/启动页未就绪时提前驱逐首批结果。
+  bool _startupDiariesSettled = false;
+  bool _startupDiariesFailed = false;
+  bool _startupDiariesCloseScheduled = false;
+  ProviderSubscription<AsyncValue<PagedDiariesResult>>? _startupDiariesSub;
+
   /// 应用锁（随第一次就绪的设置服务创建，见 [_bindAppLock]）。
   AppLockController? _appLock;
   SettingsService? _appLockSettings;
@@ -122,6 +130,20 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     super.initState();
     _homeHintVisibilityController = HomeHintVisibilityController();
     _loaderShowTimer = Timer(_loaderShowDelay, _handleLoaderShowDelayElapsed);
+    _startupDiariesSub = ref.listenManual<AsyncValue<PagedDiariesResult>>(
+      startupDiariesProvider,
+      (_, AsyncValue<PagedDiariesResult> next) {
+        if (_startupDiariesSettled) return;
+        if (next.hasValue || next.hasError) {
+          _startupDiariesSettled = true;
+          _startupDiariesFailed = next.hasError;
+          if (mounted) {
+            setState(() {});
+          }
+        }
+      },
+      fireImmediately: true,
+    );
     // 编辑期不删除媒体文件，冷启动后延迟回收无人引用的文件与选择器缓存。
     ref.read(diaryMediaCleanupServiceProvider).scheduleStartupSweep();
     // 手机上把已存的 HEIC 图片转成 JPEG，同步 / 备份到桌面后才显示得了。
@@ -182,15 +204,22 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   }
 
   bool _isBootstrapDataReady() {
-    final diaries = ref.read(startupDiariesProvider);
+    final diariesSettled =
+        _startupDiariesSettled ||
+        (() {
+          final diaries = ref.read(startupDiariesProvider);
+          return diaries.hasValue || diaries.hasError;
+        })();
     return ref.read(settingsServiceProvider).hasValue &&
-        (diaries.hasValue || diaries.hasError) &&
+        diariesSettled &&
         (_startupFontsReady ||
             !ref.read(appFontsStartupReadyProvider).isLoading);
   }
 
   @override
   void dispose() {
+    _startupDiariesSub?.close();
+    _startupDiariesSub = null;
     _loaderShowTimer?.cancel();
     _loaderMinVisibleTimer?.cancel();
     _disposeAppLock();
@@ -202,14 +231,8 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   Widget build(BuildContext context) {
     // 启动门控：设置服务 + 首帧日记列表 + 最短展示时长。
     final settingsAsync = ref.watch(settingsServiceProvider);
-    // 只订阅启动门控需要的布尔量：直接 watch 整个 AsyncValue 会让每次
-    // 日记列表变化（编辑、筛选、排序）都重建整个 MaterialApp。record 按值比较，
-    // 列表内容变化但状态不变时 select 不会通知。
-    final (diariesSettled, diariesBootstrapFailed) = ref.watch(
-      startupDiariesProvider.select(
-        (async) => (async.hasValue || async.hasError, async.hasError),
-      ),
-    );
+    final diariesSettled = _startupDiariesSettled;
+    final diariesBootstrapFailed = _startupDiariesFailed;
     final settingsReady = settingsAsync.hasValue;
     final settingsError = settingsAsync.asError?.error;
     final settingsService = settingsAsync.asData?.value;
@@ -264,6 +287,16 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
         settingsService != null &&
         !onboardingPrefs.completed &&
         !_onboardingCompletedInSession;
+    if (bootstrapReady &&
+        !showOnboarding &&
+        _startupDiariesSub != null &&
+        !_startupDiariesCloseScheduled) {
+      _startupDiariesCloseScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _startupDiariesSub?.close();
+        _startupDiariesSub = null;
+      });
+    }
 
     final Widget home = showOnboarding
         ? OnboardingPage(

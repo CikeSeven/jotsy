@@ -86,6 +86,8 @@ class _Thumbnail extends StatelessWidget {
                 image: boundedImageProvider(
                   diaryImageProvider(source),
                   width: decodeExtent,
+                  height: decodeExtent,
+                  cover: true,
                 ),
                 width: DiaryCommentImageStrip.extent,
                 height: DiaryCommentImageStrip.extent,

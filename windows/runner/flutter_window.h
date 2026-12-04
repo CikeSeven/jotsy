@@ -26,6 +26,11 @@ class FlutterWindow : public Win32Window {
 
  private:
   void SetupDesktopWindowChannel();
+  void SetupMemoryChannel();
+  void TrimNativeMemory(bool trim_working_set);
+  void NotifyDartMemoryPressure(const char* level);
+  void ScheduleBackgroundTrim();
+  void CancelBackgroundTrim();
 
   // The project to run.
   flutter::DartProject project_;
@@ -36,6 +41,12 @@ class FlutterWindow : public Win32Window {
   // Channel for desktop window state controls (e.g. borderless fullscreen).
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       desktop_window_channel_;
+
+  // Channel for bidirectional memory trimming and low-memory signaling.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      memory_channel_;
+
+  bool background_trim_scheduled_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

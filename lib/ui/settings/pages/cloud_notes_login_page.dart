@@ -5,6 +5,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../app/theme/app_spacing.dart';
+import '../../../core/services/app_memory_manager.dart';
 import '../../../core/services/journal_import_cloud.dart';
 import '../../../core/services/journal_import_cloud_cookies.dart';
 import '../../../core/services/journal_import_cloud_http.dart';
@@ -89,7 +90,17 @@ class _CloudNotesLoginPageState extends State<CloudNotesLoginPage> {
 
   @override
   void dispose() {
+    // 离开登录页时主动清空 WebView 缓存、本地存储并切到空白页，避免浏览器内核
+    // 常驻 40–150 MiB 页面 DOM / JS 堆与资源缓存；随后建议原生层回收碎片页。
+    unawaited(_controller.clearCache().catchError((Object _) {}));
+    unawaited(_controller.clearLocalStorage().catchError((Object _) {}));
+    unawaited(
+      _controller
+          .loadRequest(Uri.parse('about:blank'))
+          .catchError((Object _) {}),
+    );
     if (!_succeeded) unawaited(CloudLoginCookies.clear());
+    AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
     super.dispose();
   }
 

@@ -226,6 +226,8 @@ extension _EditDiarySourceFlow on _EditDiaryPageState {
       _sourceSession = null;
       _sourceSnapshotCache = null;
     });
+    // 切回富文本后清空源码输入控制器，避免保留整篇 Markdown 副本直到退出编辑页。
+    _sourceController.clear();
     _controller.syncImageActivityAnchors();
     scheduleRichScrollRestore(
       anchor: anchor,

@@ -113,12 +113,11 @@ class _Picture extends StatelessWidget {
   Widget build(BuildContext context) {
     final pixels = (extent * MediaQuery.devicePixelRatioOf(context)).round();
     return CoverCroppedImage(
-      // 只限宽度（另一边由 boundedImageProvider 限在纹理上限内）：同时限高
-      // 会让长图按比例缩成细条，再裁成正方形时发虚；宽度取 2 倍，横图裁成
-      // 正方形后高度也够用（与日记行缩略图同一取法）。
       image: boundedImageProvider(
         diaryImageProvider(source),
-        width: pixels * 2,
+        width: pixels,
+        height: pixels,
+        cover: true,
       ),
       errorBuilder: (context, _, _) =>
           const _IconTile(icon: FontAwesomeIcons.image),

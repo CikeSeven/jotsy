@@ -290,7 +290,7 @@ class DiaryLinkCard extends ConsumerWidget {
   }
 
   Widget _coverTile(BuildContext context, String source) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final px = (48 * MediaQuery.devicePixelRatioOf(context)).round();
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
@@ -299,7 +299,9 @@ class DiaryLinkCard extends ConsumerWidget {
         child: CoverCroppedImage(
           image: boundedImageProvider(
             resolveDiaryImageProvider(source),
-            width: (48 * dpr).round(),
+            width: px,
+            height: px,
+            cover: true,
           ),
           errorBuilder: (context, _, _) =>
               _iconTile(context, FontAwesomeIcons.bookOpen),

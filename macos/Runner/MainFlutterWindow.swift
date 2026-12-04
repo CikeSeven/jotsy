@@ -1,4 +1,5 @@
 import Cocoa
+import Darwin
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
@@ -6,16 +7,26 @@ class MainFlutterWindow: NSWindow {
   private static let defaultContentSize = NSSize(width: 1280, height: 800)
   private static let minContentSize = NSSize(width: 400, height: 600)
   private static let desktopWindowChannelName = "com.jotsy.diary/desktop_window"
+  private static let memoryChannelName = "com.jotsy.diary/memory"
 
   private var desktopWindowChannel: FlutterMethodChannel?
+  private var memoryChannel: FlutterMethodChannel?
+  private var memoryPressureSource: DispatchSourceMemoryPressure?
+  private var backgroundTrimWorkItem: DispatchWorkItem?
   private var desiredFullScreen: Bool?
   private var isTransitioningFullScreen = false
   private var enteredFullScreenByApp = false
   private var fullScreenObservers: [NSObjectProtocol] = []
+  private var memoryObservers: [NSObjectProtocol] = []
 
   deinit {
+    backgroundTrimWorkItem?.cancel()
+    memoryPressureSource?.cancel()
     let center = NotificationCenter.default
     for observer in fullScreenObservers {
+      center.removeObserver(observer)
+    }
+    for observer in memoryObservers {
       center.removeObserver(observer)
     }
   }
@@ -50,9 +61,106 @@ class MainFlutterWindow: NSWindow {
       with: flutterViewController.registrar(forPlugin: "JotsyLocalBackupFolder")
     )
     registerDesktopWindowChannel(with: flutterViewController)
+    registerMemoryChannel(with: flutterViewController)
     observeFullScreenNotifications()
+    observeMemoryLifecycle()
 
     super.awakeFromNib()
+  }
+
+  private func registerMemoryChannel(with controller: FlutterViewController) {
+    let registrar = controller.registrar(forPlugin: "JotsyMemory")
+    let channel = FlutterMethodChannel(
+      name: Self.memoryChannelName,
+      binaryMessenger: registrar.messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      switch call.method {
+      case "trimMemory":
+        let args = call.arguments as? [String: Any]
+        let level = args?["level"] as? String ?? "postWork"
+        self.purgeNativeMemory(clearUrlCache: level != "postWork")
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.memoryChannel = channel
+  }
+
+  private func observeMemoryLifecycle() {
+    let source = DispatchSource.makeMemoryPressureSource(
+      eventMask: [.warning, .critical],
+      queue: .main
+    )
+    source.setEventHandler { [weak self] in
+      guard let self = self else { return }
+      self.memoryChannel?.invokeMethod("onMemoryPressure", arguments: ["level": "pressure"])
+      self.purgeNativeMemory()
+    }
+    source.resume()
+    self.memoryPressureSource = source
+
+    let center = NotificationCenter.default
+    memoryObservers = [
+      center.addObserver(
+        forName: NSApplication.didHideNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.scheduleBackgroundTrim()
+      },
+      center.addObserver(
+        forName: NSWindow.didMiniaturizeNotification,
+        object: self,
+        queue: .main
+      ) { [weak self] _ in
+        self?.scheduleBackgroundTrim()
+      },
+      center.addObserver(
+        forName: NSApplication.didUnhideNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.cancelBackgroundTrim()
+      },
+      center.addObserver(
+        forName: NSWindow.didDeminiaturizeNotification,
+        object: self,
+        queue: .main
+      ) { [weak self] _ in
+        self?.cancelBackgroundTrim()
+      },
+    ]
+  }
+
+  private func scheduleBackgroundTrim() {
+    backgroundTrimWorkItem?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self = self else { return }
+      if NSApp.isHidden || self.isMiniaturized {
+        self.memoryChannel?.invokeMethod("onMemoryPressure", arguments: ["level": "background"])
+        self.purgeNativeMemory()
+      }
+    }
+    backgroundTrimWorkItem = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: work)
+  }
+
+  private func cancelBackgroundTrim() {
+    backgroundTrimWorkItem?.cancel()
+    backgroundTrimWorkItem = nil
+  }
+
+  private func purgeNativeMemory(clearUrlCache: Bool = true) {
+    if clearUrlCache {
+      URLCache.shared.removeAllCachedResponses()
+    }
+    _ = malloc_zone_pressure_relief(nil, 0)
   }
 
   private func registerDesktopWindowChannel(with controller: FlutterViewController) {

@@ -311,8 +311,11 @@ class _ImageViewerImagePageState extends State<ImageViewerImagePage> {
     Size viewport,
   ) {
     final hero = widget.hero;
-    final decodeWidth =
-        (viewport.width * MediaQuery.devicePixelRatioOf(context) * 2).ceil();
+    // 看图页长图单宽封顶 2048px（约 6–8 MiB/片），避免 3× 屏宽 × 2 倍导致每片
+    // 20 MiB、3 视口同时活跃超过 100 MiB。
+    final rawDecodeWidth =
+        (viewport.width * MediaQuery.devicePixelRatioOf(context) * 1.5).ceil();
+    final decodeWidth = rawDecodeWidth.clamp(1, 2048);
     final placeholder = hero != null && _placeholderFits(hero, tiles)
         ? hero.placeholder
         : null;

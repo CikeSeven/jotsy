@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
@@ -15,6 +17,7 @@ import android.util.LruCache
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * 小组件上的日记照片：在应用进程里解码、按区域比例居中裁切、缩到够用的像素（RemoteViews
@@ -24,11 +27,17 @@ import kotlin.math.roundToInt
 object WidgetPhotos {
   /** 照片缩略图的长边上限（像素）：RemoteViews 里的位图要经 Binder 交给桌面，不能大。 */
   private const val PHOTO_MAX_SIDE = 640
+  /** 解码临时原图的最大像素上限，避免超长截图在居中裁切前整张展开引发 OOM。 */
+  private const val MAX_DECODE_PIXELS = 2_000_000L
 
   private val photos =
-    object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
+    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
       override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+
+  fun clearCache() {
+    photos.evictAll()
+  }
 
   /**
    * 日记照片按 [widthDp] × [heightDp] 的比例居中裁切、缩到够用的像素（长边不超过
@@ -55,7 +64,11 @@ object WidgetPhotos {
     val key = "$path|${file.lastModified()}|$width|$height|$radiusPx"
     photos.get(key)?.let { return it }
     val source = decode(file, width, height) ?: return null
-    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    // Android 12+ 圆角由 Glance cornerRadius 裁剪；仅在无需位图圆角且源图确定
+    // 不含透明通道时使用 RGB_565（内存与 Binder 传输体积减半），带透明像素的
+    // PNG/WebP 保留 ARGB_8888 避免透明区变黑。
+    val config = if (radiusPx == 0f && !source.hasAlpha()) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+    val output = Bitmap.createBitmap(width, height, config)
     // 居中裁切：按较大的缩放比铺满目标，多出的一边两头裁掉。
     val fill = max(width.toFloat() / source.width, height.toFloat() / source.height)
     val matrix =
@@ -230,8 +243,40 @@ object WidgetPhotos {
     return scene
   }
 
-  /** 先只读尺寸挑采样率（解出来不小于目标即可），再解码并按 EXIF 方向转正。 */
-  private fun decode(file: File, width: Int, height: Int): Bitmap? =
+  /** 先只读尺寸挑采样率（解出来不小于目标且总像素封顶），再解码并按 EXIF 方向转正。 */
+  private fun decode(file: File, width: Int, height: Int): Bitmap? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      val decoded =
+        try {
+          ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            val srcW = info.size.width
+            val srcH = info.size.height
+            if (srcW > 0 && srcH > 0) {
+              // 按 cover 比例缩到接近目标尺寸，同时限制总像素防超长截图爆内存。
+              var scale = minOf(1.0, max(width.toDouble() / srcW, height.toDouble() / srcH))
+              val scaledPixels = (srcW * scale) * (srcH * scale)
+              if (scaledPixels > MAX_DECODE_PIXELS) {
+                scale *= sqrt(MAX_DECODE_PIXELS.toDouble() / scaledPixels)
+              }
+              if (scale < 1.0) {
+                decoder.setTargetSize(
+                  max(1, (srcW * scale).roundToInt()),
+                  max(1, (srcH * scale).roundToInt()),
+                )
+              }
+            }
+          }
+        } catch (_: Throwable) {
+          null
+        }
+      if (decoded != null) return decoded
+    }
+    return decodeWithBitmapFactory(file, width, height)
+  }
+
+  private fun decodeWithBitmapFactory(file: File, width: Int, height: Int): Bitmap? =
     try {
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeFile(file.path, bounds)
@@ -243,6 +288,10 @@ object WidgetPhotos {
         val (targetW, targetH) = if (rotation % 180 == 0) width to height else height to width
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= targetW && bounds.outHeight / (sample * 2) >= targetH) {
+          sample *= 2
+        }
+        // 防止超长截图/全景图单边满足但总像素达数千万时整张解码 OOM。
+        while ((bounds.outWidth / sample).toLong() * (bounds.outHeight / sample) > MAX_DECODE_PIXELS * 2) {
           sample *= 2
         }
         val decoded =

@@ -207,6 +207,7 @@ class TodoListSlivers extends StatelessWidget {
           final TodoRowEntry entry => items.row(entry, first + index),
         },
         childCount: open.length,
+        addAutomaticKeepAlives: false,
         findChildIndexCallback: (Key key) =>
             key is ValueKey<String> ? indexOfKey[key.value] : null,
       ),

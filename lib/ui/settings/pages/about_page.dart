@@ -9,6 +9,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/expressive_image_frame.dart';
+import '../../widgets/long_image/long_image_policy.dart';
 import '../widgets/external_link.dart';
 import '../widgets/support_developer_sheet.dart';
 import 'changelog_page.dart';
@@ -155,8 +156,25 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                                           borderRadius: BorderRadius.circular(
                                             20,
                                           ),
-                                          child: Image.asset(
-                                            AboutPage._appIconAssetPath,
+                                          child: Image(
+                                            image: boundedImageProvider(
+                                              const AssetImage(
+                                                AboutPage._appIconAssetPath,
+                                              ),
+                                              width:
+                                                  (72 *
+                                                          MediaQuery.devicePixelRatioOf(
+                                                            context,
+                                                          ))
+                                                      .round(),
+                                              height:
+                                                  (72 *
+                                                          MediaQuery.devicePixelRatioOf(
+                                                            context,
+                                                          ))
+                                                      .round(),
+                                              cover: true,
+                                            ),
                                             width: 72,
                                             height: 72,
                                             fit: BoxFit.cover,

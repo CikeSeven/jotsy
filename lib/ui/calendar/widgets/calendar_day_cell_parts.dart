@@ -293,7 +293,11 @@ class CalendarCellImage extends StatelessWidget {
       builder: (BuildContext context, BoxConstraints constraints) {
         final dpr = MediaQuery.devicePixelRatioOf(context);
         final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 48;
+        final height = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : width;
         final cacheWidth = (width * dpr).round().clamp(32, 256);
+        final cacheHeight = (height * dpr).round().clamp(32, 256);
         final uri = Uri.tryParse(source);
         final isRemote =
             uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
@@ -303,6 +307,8 @@ class CalendarCellImage extends StatelessWidget {
           image: boundedImageProvider(
             isRemote ? NetworkImage(source) : FileImage(File(source)),
             width: cacheWidth,
+            height: cacheHeight,
+            cover: true,
           ),
           errorBuilder: error,
         );

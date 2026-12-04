@@ -32,6 +32,7 @@ import 'journal_import_support.dart';
 import 'journal_import_tianyue.dart';
 import 'settings_service.dart';
 import 'app_data_directory.dart';
+import 'app_memory_manager.dart';
 
 /// 导入其他日记应用的导出或云端笔记：解析 → 预检 → 按所选方式合并。
 ///
@@ -269,13 +270,22 @@ class JournalImportService {
               ifAbsent: () => lockedDiaryCount,
             );
           }
+          // 逐组合现建现算预检统计，不再把至多 9 份完整 BackupPayload 全部缓存在
+          // 会话内存里（大型导入时可省下数倍整库内存峰值）；仅缓存当前选中的那份。
+          final built = session._buildPayload(fMode, lMode);
+          if (lockedDiaryCount > 0 &&
+              lMode == JournalImportLockedMode.lockedNotebook &&
+              session._resolvedLockedNotebookName == null) {
+            session._resolvedLockedNotebookName =
+                JournalImportSession._findLockedNotebookName(source, built);
+          }
           session._previews[(
             fMode,
             lMode,
           )] = await DataArchiveService.previewPayload(
             database: database,
             kind: BackupArchiveKind.journalExport,
-            payload: session.payloadFor(fMode, lockedMode: lMode),
+            payload: built,
             journalSource: source,
             missingMediaCount: parsed.missingMediaCount,
             skippedNotes: skipped,
@@ -494,8 +504,12 @@ class JournalImportSession {
   _build;
   final List<NotebookRow> _previewNotebooks;
   final Set<String> _lockedDiaryIds;
-  final Map<(JournalImportFolderMode, JournalImportLockedMode), BackupPayload>
-  _payloads = {};
+
+  /// 只缓存最近一次请求的单个 (folderMode, lockedMode) 载荷，避免同时驻留多达
+  /// 9 份完整备份载荷。
+  (JournalImportFolderMode, JournalImportLockedMode)? _cachedPayloadKey;
+  BackupPayload? _cachedPayload;
+  String? _resolvedLockedNotebookName;
   final Map<
     (JournalImportFolderMode, JournalImportLockedMode),
     BackupArchivePreview
@@ -528,10 +542,16 @@ class JournalImportSession {
   /// （即使用户改过名或切换了界面语言），返回其真实名称而非默认名称。
   String? get resolvedLockedNotebookName {
     if (!hasLockedDiaries) return null;
-    final lockedPayload = payloadFor(
-      folderMode,
-      lockedMode: JournalImportLockedMode.lockedNotebook,
+    return _resolvedLockedNotebookName ??= _findLockedNotebookName(
+      source,
+      _buildPayload(folderMode, JournalImportLockedMode.lockedNotebook),
     );
+  }
+
+  static String? _findLockedNotebookName(
+    JournalImportSource source,
+    BackupPayload lockedPayload,
+  ) {
     final byId = <String, NotebookRow>{
       for (final notebook in lockedPayload.notebooks)
         notebook.notebookId: notebook,
@@ -570,17 +590,25 @@ class JournalImportSession {
         _previews[(folderMode, this.lockedMode)]!;
   }
 
+  BackupPayload _buildPayload(
+    JournalImportFolderMode mode,
+    JournalImportLockedMode effectiveLocked,
+  ) => _build(mode, effectiveLocked, _previewNotebooks);
+
   /// [mode] 与 [lockedMode] 下要写入的载荷（基于预检时的本机日记本快照）。
   BackupPayload payloadFor(
     JournalImportFolderMode mode, {
     JournalImportLockedMode? lockedMode,
   }) {
     final effectiveLocked = lockedMode ?? this.lockedMode;
-    return _payloads[(mode, effectiveLocked)] ??= _build(
-      mode,
-      effectiveLocked,
-      _previewNotebooks,
-    );
+    final key = (mode, effectiveLocked);
+    if (_cachedPayloadKey == key && _cachedPayload != null) {
+      return _cachedPayload!;
+    }
+    final built = _buildPayload(mode, effectiveLocked);
+    _cachedPayloadKey = key;
+    _cachedPayload = built;
+    return built;
   }
 
   /// 按 [mode] 合并导入，来源文件夹按 [folderMode]、上锁日记按 [lockedMode]
@@ -629,6 +657,8 @@ class JournalImportSession {
 
   Future<void> dispose() {
     _disposed = true;
+    _cachedPayloadKey = null;
+    _cachedPayload = null;
     return _disposal ??= _dispose();
   }
 
@@ -641,6 +671,7 @@ class JournalImportSession {
       // 原调用方持有同一个 Future，不在资源释放时重复抛出。
     } finally {
       await JournalImportService._discard(_staging);
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
     }
   }
 }

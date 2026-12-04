@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../utils/provider_retention.dart';
 import '../controllers/explore_comment_stats.dart';
 import '../controllers/explore_media_stats.dart';
 import '../models/explore_module_options.dart';
@@ -13,12 +14,30 @@ import '../models/explore_view_data.dart';
 /// - 读取全部未删除日记（含归档）的概览字段；
 /// - 不携带富文本 Delta 正文，避免切入探索页时做全量大字段传输；
 /// - 与日记列表页筛选条件解耦，保证探索统计口径稳定。
-final exploreDiariesProvider = StreamProvider<List<ExploreDiaryOverview>>((
-  ref,
-) {
-  final db = ref.watch(appDatabaseProvider);
-  return db.watchExploreDiaryOverviews();
-});
+final exploreDiariesProvider =
+    StreamProvider.autoDispose<List<ExploreDiaryOverview>>((ref) {
+      var retainedBytes = 0;
+      final checkBudget = retainQueryWhileRecentlyUsed(
+        ref,
+        estimatedBytes: () => retainedBytes,
+      );
+      final db = ref.watch(appDatabaseProvider);
+      return db.watchExploreDiaryOverviews().map((rows) {
+        retainedBytes = rows.fold<int>(
+          0,
+          (total, row) =>
+              total +
+              160 +
+              2 *
+                  (row.title.length +
+                      row.contentText.length +
+                      row.metadata.length +
+                      (row.cover?.length ?? 0)),
+        );
+        checkBudget();
+        return rows;
+      });
+    });
 
 /// 还没解封的时间胶囊（时间胶囊卡）。只在卡片显示时订阅。
 final exploreLockedCapsulesProvider =

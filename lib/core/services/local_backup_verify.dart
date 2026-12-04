@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 
@@ -7,6 +8,7 @@ import '../database/ai_message_images.dart';
 import '../database/diary_blocks/diary_blocks_media.dart';
 import '../database/diary_comment_images.dart';
 import 'app_background_storage_service.dart';
+import 'app_memory_manager.dart';
 import 'backup_archive_io.dart';
 import 'backup_constants.dart';
 import 'backup_payload.dart';
@@ -214,36 +216,16 @@ class LocalBackupVerifier {
       );
     }
     onPhase?.call(LocalBackupPhase.verifying);
-
-    final Object? decodedJson;
+    final _IncrementalPayloadSummary summary;
     try {
-      decodedJson = jsonDecode(payloadJson);
-    } on FormatException catch (error) {
-      return LocalBackupVerificationResult(
-        passed: false,
-        isIncremental: true,
-        fileName: snapshot.index.fileName,
-        createdAt: snapshot.time,
-        encrypted: index.encrypted,
-        totalBytes: (snapshot.index.size ?? 0) + (snapEntry.size ?? 0),
-        errorMessage: error.message,
+      // 在后台 isolate 里完成 JSON 解码、SHA-256 核对、载荷校验与媒体键提取，
+      // 只把轻量计数与媒体键集合带回主 isolate，避免在后续下载并校验多个媒体包
+      // 期间同时常驻 payloadJson + decodedJson + BackupPayload 三份整库数据。
+      final raw = payloadJson;
+      summary = await Isolate.run(
+        () => _verifyIncrementalPayloadSync(raw, index.payloadSha256),
+        debugName: 'backup.verifyIncrementalPayload',
       );
-    }
-    if (decodedJson is! Map<String, dynamic> ||
-        incrementalPayloadSha256(decodedJson) != index.payloadSha256) {
-      return LocalBackupVerificationResult(
-        passed: false,
-        isIncremental: true,
-        fileName: snapshot.index.fileName,
-        createdAt: snapshot.time,
-        encrypted: index.encrypted,
-        totalBytes: (snapshot.index.size ?? 0) + (snapEntry.size ?? 0),
-        errorMessage: 'snapshot payload hash mismatch',
-      );
-    }
-    final BackupPayload payload;
-    try {
-      payload = BackupPayload.fromJson(decodedJson);
     } on FormatException catch (error) {
       return LocalBackupVerificationResult(
         passed: false,
@@ -343,8 +325,7 @@ class LocalBackupVerifier {
     }
     // 核对载荷中实际引用的全部托管媒体（含设置背景图）是否都已登记在索引中；
     // 备份前已从磁盘丢失的媒体不会进入 index.media，必须在此检出。
-    final referencedMedia = _collectPayloadMediaKeys(payload);
-    final unindexedMediaCount = referencedMedia
+    final unindexedMediaCount = summary.referencedMedia
         .where((key) => !index.media.containsKey(key))
         .length;
     missingMediaKeys += unindexedMediaCount;
@@ -355,6 +336,7 @@ class LocalBackupVerifier {
         missingMediaKeys == 0 &&
         corruptedMediaKeys == 0;
 
+    AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
     return LocalBackupVerificationResult(
       passed: passed,
       isIncremental: true,
@@ -362,12 +344,12 @@ class LocalBackupVerifier {
       createdAt: snapshot.time,
       encrypted: index.encrypted,
       totalBytes: totalBytes,
-      diaryCount: payload.diaries.length,
-      tagCount: payload.tags.length,
-      notebookCount: payload.notebooks.length,
-      todoCount: payload.todos.length,
-      anniversaryCount: payload.anniversaries.length,
-      templateCount: payload.diaryTemplates.length,
+      diaryCount: summary.diaryCount,
+      tagCount: summary.tagCount,
+      notebookCount: summary.notebookCount,
+      todoCount: summary.todoCount,
+      anniversaryCount: summary.anniversaryCount,
+      templateCount: summary.templateCount,
       mediaCount: mediaCount,
       verifiedMediaCount: verifiedMedia < 0 ? 0 : verifiedMedia,
       missingMediaCount: missingMediaKeys,
@@ -412,21 +394,17 @@ class LocalBackupVerifier {
         snapshot.index,
         password: normalizedSnapPwd,
       );
-      final payloadJson = await io.readSnapshotPayload(
-        snapEntry,
-        password: normalizedSnapPwd,
-      );
-      final decodedJson = jsonDecode(payloadJson);
-      if (decodedJson is! Map<String, dynamic> ||
-          incrementalPayloadSha256(decodedJson) != index.payloadSha256) {
-        throw const FormatException('增量备份快照的载荷与索引不匹配');
-      }
-
       final staging = Directory(p.join(working.path, 'staging'));
       await staging.create(recursive: true);
-      await File(
-        p.join(staging.path, backupPayloadFileName),
-      ).writeAsString(payloadJson, flush: true);
+      // 载荷读取、校验与落盘限定在独立作用域内：之后进入媒体复制与打包阶段时
+      // 原始 JSON 与解码树立即释放，不再占用内存。
+      await _writeVerifiedSnapshotPayloadToStaging(
+        io: io,
+        snapEntry: snapEntry,
+        expectedHash: index.payloadSha256,
+        password: normalizedSnapPwd,
+        stagingPayloadPath: p.join(staging.path, backupPayloadFileName),
+      );
 
       final (localMedia, localFiles) = await scanIncrementalMedia(
         dataRoot: dataRoot,
@@ -517,10 +495,54 @@ class LocalBackupVerifier {
         outputZipPath: outputPath,
         password: normalizedOutPwd,
       );
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
       return File(outputPath);
     } finally {
       if (await working.exists()) await working.delete(recursive: true);
     }
+  }
+
+  static Future<void> _writeVerifiedSnapshotPayloadToStaging({
+    required IncrementalRemoteIO io,
+    required CloudBackupEntry snapEntry,
+    required String expectedHash,
+    required String? password,
+    required String stagingPayloadPath,
+  }) async {
+    final payloadJson = await io.readSnapshotPayload(
+      snapEntry,
+      password: password,
+    );
+    await Isolate.run(() {
+      final decodedJson = jsonDecode(payloadJson);
+      if (decodedJson is! Map<String, dynamic> ||
+          incrementalPayloadSha256(decodedJson) != expectedHash) {
+        throw const FormatException('增量备份快照的载荷与索引不匹配');
+      }
+      File(stagingPayloadPath).writeAsStringSync(payloadJson, flush: true);
+    }, debugName: 'backup.verifyExportPayload');
+  }
+
+  static _IncrementalPayloadSummary _verifyIncrementalPayloadSync(
+    String payloadJson,
+    String expectedHash,
+  ) {
+    final decodedJson = jsonDecode(payloadJson);
+    if (decodedJson is! Map<String, dynamic> ||
+        incrementalPayloadSha256(decodedJson) != expectedHash) {
+      throw const FormatException('snapshot payload hash mismatch');
+    }
+    final payload = BackupPayload.fromJson(decodedJson);
+    final referencedMedia = _collectPayloadMediaKeys(payload);
+    return _IncrementalPayloadSummary(
+      diaryCount: payload.diaries.length,
+      tagCount: payload.tags.length,
+      notebookCount: payload.notebooks.length,
+      todoCount: payload.todos.length,
+      anniversaryCount: payload.anniversaries.length,
+      templateCount: payload.diaryTemplates.length,
+      referencedMedia: referencedMedia,
+    );
   }
 
   static const List<String> _coverDirectories = <String>[
@@ -693,4 +715,24 @@ class LocalBackupVerifier {
     final value = raw?.trim();
     return value == null || value.isEmpty ? null : value;
   }
+}
+
+class _IncrementalPayloadSummary {
+  const _IncrementalPayloadSummary({
+    required this.diaryCount,
+    required this.tagCount,
+    required this.notebookCount,
+    required this.todoCount,
+    required this.anniversaryCount,
+    required this.templateCount,
+    required this.referencedMedia,
+  });
+
+  final int diaryCount;
+  final int tagCount;
+  final int notebookCount;
+  final int todoCount;
+  final int anniversaryCount;
+  final int templateCount;
+  final Set<String> referencedMedia;
 }

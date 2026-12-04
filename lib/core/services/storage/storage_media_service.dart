@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../database/app_database.dart';
 import '../app_data_directory.dart';
+import '../app_memory_manager.dart';
 import '../data_archive_service.dart';
 import '../diary_font_storage_service.dart';
 import '../diary_media_cleanup_service.dart';
@@ -95,6 +96,12 @@ class StorageMediaService {
     DiaryFontStorageService.directoryName,
   );
 
+  /// 清空本服务持有的视频元数据与缩略图路径缓存（内存吃紧或页面关闭时调用）。
+  void clearCaches() {
+    _videoInfo.clear();
+    _posters.clearCache();
+  }
+
   /// 扫描当前占用（文件遍历与正文解析在后台 isolate）。
   Future<StorageUsageReport> scan() async {
     final settings = await _settings();
@@ -108,12 +115,14 @@ class StorageMediaService {
     );
     final report = await _scanInBackground(request);
     final stats = await _database.getStorageDatabaseStats();
-    return report
+    final result = report
         .copyWith(
           databaseFreeBytes: stats.freeBytes,
           videoInfo: await _probeVideos([...report.media, ...report.unused]),
         )
         .withDeviceSpace(await compressor.deviceSpace());
+    AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
+    return result;
   }
 
   /// 设置首页的“已用”：只累加文件大小，不解析日记（[quickStorageTotal]），
@@ -179,11 +188,12 @@ class StorageMediaService {
     await _guard();
     return _exclusive(
       () => DataArchiveService.runSerialized(() async {
-        final sources = await _database.getStorageReferenceSources();
-        final plan = await planStorageMediaRemoval(sources, keys);
-        final written = await _database.applyStorageMediaEdits(plan.edits);
+        // 将全库引用来源与编辑计划收进独立作用域，写入提交后立即脱离引用，
+        // 避免随后 `_deleteUnreferenced` 重新读库时内存同时存在两份全库快照。
+        final written = await _applyRemovalPlan(keys);
         final freed = await _deleteUnreferenced(keys);
         if (written.applied > 0) _registry.notifyDataReplaced();
+        AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
         return StorageDeleteResult(
           deletedFiles: freed.files,
           freedBytes: freed.bytes,
@@ -191,6 +201,12 @@ class StorageMediaService {
         );
       }),
     );
+  }
+
+  Future<StorageMediaEditResult> _applyRemovalPlan(Set<String> keys) async {
+    final sources = await _database.getStorageReferenceSources();
+    final plan = await planStorageMediaRemoval(sources, keys);
+    return _database.applyStorageMediaEdits(plan.edits);
   }
 
   /// 在 [report] 的被引用媒体里找重复文件（内容逐字节相同）。只给同一目录
@@ -303,9 +319,7 @@ class StorageMediaService {
     }
     final root = (await _dataRoot()).path;
     return DataArchiveService.runSerialized(() async {
-      final sources = await _database.getStorageReferenceSources();
-      final plan = await planStorageMediaReplacement(sources, outputs);
-      final written = await _database.applyStorageMediaEdits(plan.edits);
+      final written = await _applyReplacementPlan(outputs);
       final outputKeys = {
         for (final entry in outputs.entries)
           entry.key: p.relative(entry.value, from: root).replaceAll('\\', '/'),
@@ -329,6 +343,7 @@ class StorageMediaService {
         }
       }
       if (written.applied > 0) _registry.notifyDataReplaced();
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
       return StorageCompressResult(
         compressed: compressed,
         unchanged: unchanged,
@@ -338,6 +353,14 @@ class StorageMediaService {
         cancelled: cancelled,
       );
     });
+  }
+
+  Future<StorageMediaEditResult> _applyReplacementPlan(
+    Map<String, String> replacements,
+  ) async {
+    final sources = await _database.getStorageReferenceSources();
+    final plan = await planStorageMediaReplacement(sources, replacements);
+    return _database.applyStorageMediaEdits(plan.edits);
   }
 
   /// 一键清理：缓存（一小时内没动过的）、未使用的文件（全部，不看写入

@@ -7,18 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
-import '../core/services/app_data_directory.dart';
 import '../core/services/app_data_location_bootstrapper.dart';
 import '../core/services/app_data_location_migrator.dart';
+import '../core/services/app_memory_manager.dart';
 import '../core/services/app_platform.dart';
 import '../core/services/settings_service.dart';
-import '../core/services/storage/managed_media_content_index.dart';
-import '../core/services/storage/managed_media_dedup.dart';
 import '../l10n/app_localizations.dart';
-import '../ui/calendar/providers/calendar_diary_providers.dart';
-import '../ui/diaries/viewmodels/diary_card_view_data.dart';
 import '../ui/widgets/expressive_loading_indicator.dart';
 import '../ui/widgets/form_width.dart';
+import 'app_memory_coordinator.dart';
 import 'node_diary_app.dart';
 import 'theme/app_radii.dart';
 import 'theme/app_spacing.dart';
@@ -112,6 +109,7 @@ class _AppRootShellState extends State<AppRootShell>
   @override
   void initState() {
     super.initState();
+    AppMemoryCoordinator.ensureRegistered();
     WidgetsBinding.instance.addObserver(this);
     if (!_ready) {
       unawaited(_runStartupBootstrap());
@@ -122,6 +120,16 @@ class _AppRootShellState extends State<AppRootShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    AppMemoryManager.instance.handleAppLifecycleState(state);
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    AppMemoryManager.instance.handleMemoryPressure();
   }
 
   @override
@@ -160,7 +168,8 @@ class _AppRootShellState extends State<AppRootShell>
       return;
     }
 
-    _clearProcessCaches();
+    await _clearProcessCaches();
+    if (!mounted) return;
     setState(() {
       _migrating = false;
       _ready = true;
@@ -175,7 +184,7 @@ class _AppRootShellState extends State<AppRootShell>
 
   Future<void> _continueWithoutPendingMigration() async {
     await _bootstrapper.clearPendingMigration();
-    _clearProcessCaches();
+    await _clearProcessCaches();
     if (!mounted) return;
     setState(() {
       _startupFailure = null;
@@ -226,7 +235,7 @@ class _AppRootShellState extends State<AppRootShell>
       nextNotice = (l10n) => failureNotice(l10n, error);
     }
 
-    _clearProcessCaches();
+    await _clearProcessCaches();
     if (!mounted) return;
     setState(() {
       _migrating = false;
@@ -237,15 +246,11 @@ class _AppRootShellState extends State<AppRootShell>
     });
   }
 
-  void _clearProcessCaches() {
-    invalidateAppDataRootCache();
-    DiaryCardViewData.clearCache();
-    clearCalendarInlineImageCache();
-    ManagedMediaContentIndex.clearCache();
-    ManagedMediaDedup.clearCache();
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
-  }
+  /// 挂载新目录的 ProviderScope 前，等待 relocation 级跨目录缓存清理彻底完成
+  /// （即使此前正有一轮异步后台回收在执行也不会跳过），避免新容器按同 ID /
+  /// 同 updatedAt 命中旧目录封面缓存（docs/rules/storage.md）。
+  Future<void> _clearProcessCaches() =>
+      AppMemoryManager.instance.trim(AppMemoryTrimLevel.relocation);
 
   @override
   Widget build(BuildContext context) {

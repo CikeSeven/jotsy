@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../core/services/app_background_storage_service.dart';
+import '../../../core/services/app_memory_manager.dart';
+import '../../widgets/glass/glass_backdrop_blur_cache.dart';
 import 'app_background_image_key.dart';
 import 'app_background_image_pipeline.dart';
 
@@ -163,12 +165,14 @@ class AppBackgroundImageCache {
   int get retainedBytes => _retainedBytes;
 
   /// 内存压力时释放可重建的缓存，活动页面的 clone 继续有效。旧的进行中
-  /// 加载仍给等待者结果，但不能在压力处理后又把缓存填回去。
+  /// 加载仍给等待者结果，但不能在压力处理后又把缓存填回去。同时清空依赖
+  /// 背景图的预模糊缓存，避免旧纹理被预模糊层继续占用显存。
   void clear() {
     _generation++;
     while (_entries.isNotEmpty) {
       _remove(_entries.keys.first);
     }
+    GlassBackdropBlurCache.clear();
   }
 
   /// 缓存中的项数（测试用）。
@@ -203,7 +207,11 @@ final appBackgroundImageCacheProvider = Provider<AppBackgroundImageCache>((
   final cache = AppBackgroundImageCache();
   final observer = _BackgroundCacheMemoryObserver(cache);
   WidgetsBinding.instance.addObserver(observer);
+  final unregister = AppMemoryManager.instance.registerTrimmer((_) {
+    cache.clear();
+  });
   ref.onDispose(() {
+    unregister();
     WidgetsBinding.instance.removeObserver(observer);
     cache.dispose();
   });

@@ -7,6 +7,7 @@ import '../../utils/provider_retention.dart';
 import '../database/app_database.dart';
 import 'amap_config_channel.dart';
 import 'app_features_legacy.dart';
+import 'app_memory_manager.dart';
 import 'app_update_service.dart';
 import 'cloud_backup_service.dart';
 import 'cloud_backup_settings_service.dart';
@@ -28,7 +29,11 @@ import 'tag_order_codec.dart';
 /// 避免页面销毁后遗留文件句柄。
 final appDatabaseProvider = Provider<AppDatabase>((Ref ref) {
   final database = AppDatabase();
+  final unregister = AppMemoryManager.instance.registerTrimmer(
+    (_) => database.shrinkMemory(),
+  );
   ref.onDispose(() {
+    unregister();
     unawaited(database.closeFromProviderDispose());
   });
   return database;
@@ -254,11 +259,38 @@ final tagListProvider = StreamProvider<List<Tag>>((Ref ref) {
   });
 });
 
+/// 估算一组 [DiaryWithTags] 在内存中占用的文本与对象字节数（供闲置查询预算扣减）。
+int estimateDiaryWithTagsListBytes(List<DiaryWithTags> items) {
+  return items.fold<int>(0, (total, item) {
+    final diary = item.diary;
+    return total +
+        256 +
+        2 *
+            (diary.title.length +
+                diary.content.length +
+                diary.contentText.length +
+                diary.metadata.length +
+                (diary.cover?.length ?? 0) +
+                item.tags.fold<int>(
+                  0,
+                  (units, tag) => units + tag.name.length + 32,
+                ));
+  });
+}
+
 /// 归档日记只在最近使用时保留，避免离开页面后整份正文永久驻留内存。
 final archivedDiariesProvider = StreamProvider.autoDispose<List<DiaryWithTags>>(
   (Ref ref) {
-    retainQueryWhileRecentlyUsed(ref);
-    return ref.watch(appDatabaseProvider).watchArchivedDiaries();
+    var retainedBytes = 0;
+    final checkBudget = retainQueryWhileRecentlyUsed(
+      ref,
+      estimatedBytes: () => retainedBytes,
+    );
+    return ref.watch(appDatabaseProvider).watchArchivedDiaries().map((items) {
+      retainedBytes = estimateDiaryWithTagsListBytes(items);
+      checkBudget();
+      return items;
+    });
   },
 );
 
@@ -266,6 +298,14 @@ final archivedDiariesProvider = StreamProvider.autoDispose<List<DiaryWithTags>>(
 final deletedDiariesProvider = StreamProvider.autoDispose<List<DiaryWithTags>>((
   Ref ref,
 ) {
-  retainQueryWhileRecentlyUsed(ref);
-  return ref.watch(appDatabaseProvider).watchDeletedDiaries();
+  var retainedBytes = 0;
+  final checkBudget = retainQueryWhileRecentlyUsed(
+    ref,
+    estimatedBytes: () => retainedBytes,
+  );
+  return ref.watch(appDatabaseProvider).watchDeletedDiaries().map((items) {
+    retainedBytes = estimateDiaryWithTagsListBytes(items);
+    checkBudget();
+    return items;
+  });
 });

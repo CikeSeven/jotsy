@@ -23,9 +23,13 @@ import kotlin.math.roundToInt
 object WidgetGlyphs {
   /** 缓存上限（字节）：几十个图标与数字，远小于这个量。 */
   private val cache =
-    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+    object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
       override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+
+  fun clearCache() {
+    cache.evictAll()
+  }
 
   /** [ref] 的字形，边长 [sizeDp]；字体或字形读不到时为 null（调用方留出同样的空位）。 */
   fun icon(context: Context, ref: WidgetIconRef?, sizeDp: Float): Bitmap? {

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert' show base64Decode;
+import 'dart:convert' show base64Decode, utf8;
 import 'dart:io' show File;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:ui' show Size;
+
+import 'package:crypto/crypto.dart';
 
 /// 图片的像素尺寸（已按 EXIF 方向换算），只解析编码头，不解码像素。
 ///
@@ -32,42 +34,56 @@ abstract final class ImageDimensions {
   static int _running = 0;
   static int _epoch = 0;
 
+  static String _cacheKey(String source) {
+    // 避免把几百 KB 乃至数 MB 的内嵌 base64 `data:` URI 原文长期作为静态 Map 键钉在内存中。
+    if (source.startsWith('data:') && source.length > 256) {
+      return 'data-md5:${md5.convert(utf8.encode(source))}';
+    }
+    return source;
+  }
+
   /// 是否已有结果（含“读取失败”的 null 结果）。
-  static bool isResolved(String source) => _cache.containsKey(source);
+  static bool isResolved(String source) =>
+      _cache.containsKey(_cacheKey(source));
 
   /// 已缓存的尺寸；未读取或读取失败都返回 null，用 [isResolved] 区分。
-  static Size? peek(String source) => _cache[source];
+  static Size? peek(String source) => _cache[_cacheKey(source)];
 
   /// 写入已知的原图像素尺寸（例如封面/小图解码器在读取编码头时已经拿到尺寸，
   /// 直接记入缓存，避免后续再次读盘探测）。
   static void remember(String source, Size size) {
-    if (size.width <= 0 || size.height <= 0 || _cache.containsKey(source)) {
+    final key = _cacheKey(source);
+    if (size.width <= 0 || size.height <= 0 || _cache.containsKey(key)) {
       return;
     }
-    _remember(source, size);
+    _remember(key, size);
   }
 
   /// 读取尺寸；已缓存时直接返回。
   static Future<Size?> resolve(String source) {
-    if (_cache.containsKey(source)) {
-      return Future<Size?>.value(_cache[source]);
+    final key = _cacheKey(source);
+    if (_cache.containsKey(key)) {
+      return Future<Size?>.value(_cache[key]);
     }
     final epoch = _epoch;
-    return _pending[source] ??= _read(source).then((size) {
+    return _pending[key] ??= _read(source).then((size) {
       if (_epoch == epoch) {
-        _pending.remove(source);
-        _remember(source, size);
+        _pending.remove(key);
+        _remember(key, size);
       }
       return size;
     });
   }
 
-  /// 测试用：清空缓存。
-  static void debugReset() {
+  /// 清空内存缓存（内存压力或数据目录迁移时调用）。
+  static void clearCache() {
     _epoch++;
     _cache.clear();
     _pending.clear();
   }
+
+  /// 测试用：清空缓存。
+  static void debugReset() => clearCache();
 
   static void _remember(String source, Size? size) {
     _cache.remove(source);

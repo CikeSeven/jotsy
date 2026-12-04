@@ -202,21 +202,24 @@ class NotebookCoverPhotoTile extends StatelessWidget {
           fit: StackFit.expand,
           children: <Widget>[
             LayoutBuilder(
-              // 方格里的横图按高度铺满：按边长 1.5 倍解码，避免放大发糊。
-              builder: (BuildContext context, BoxConstraints constraints) =>
-                  CoverCroppedImage(
-                    image: boundedImageProvider(
-                      FileImage(File(path)),
-                      width: (constraints.maxWidth * dpr * 1.5).round(),
-                    ),
-                    errorBuilder: (_, _, _) => Center(
-                      child: FaIcon(
-                        FontAwesomeIcons.image,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final side = (constraints.maxWidth * dpr).round();
+                return CoverCroppedImage(
+                  image: boundedImageProvider(
+                    FileImage(File(path)),
+                    width: side,
+                    height: side,
+                    cover: true,
+                  ),
+                  errorBuilder: (_, _, _) => Center(
+                    child: FaIcon(
+                      FontAwesomeIcons.image,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
+                );
+              },
             ),
             Positioned.fill(
               child: Material(

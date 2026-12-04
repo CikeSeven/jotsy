@@ -8,35 +8,27 @@ import '../../../core/services/app_service.dart';
 /// 自动刷新，无需加入 `syncedDataRefreshProvider` 的失效清单。
 
 /// 对话与结果的总条数（隐私页“清除全部 AI 记录”）。
-final aiRecordCountProvider = StreamProvider<int>((Ref ref) {
+final aiRecordCountProvider = StreamProvider.autoDispose<int>((Ref ref) {
   return ref.watch(appDatabaseProvider).watchAiRecordCount();
 });
 
-/// 对话列表；参数为检索词（空串为全部）。
-final aiConversationsProvider =
-    StreamProvider.family<List<AiConversationRow>, String>((
-      Ref ref,
-      String query,
-    ) {
+/// 对话列表；参数为检索词（空串为全部）。离开抽屉或改搜索词即释放旧 Drift 流。
+final aiConversationsProvider = StreamProvider.autoDispose
+    .family<List<AiConversationRow>, String>((Ref ref, String query) {
       return ref.watch(appDatabaseProvider).watchAiConversations(query: query);
     });
 
 /// 一次对话。
-final aiConversationProvider =
-    StreamProvider.family<AiConversationRow?, String>((
-      Ref ref,
-      String conversationId,
-    ) {
+final aiConversationProvider = StreamProvider.autoDispose
+    .family<AiConversationRow?, String>((Ref ref, String conversationId) {
       return ref.watch(appDatabaseProvider).watchAiConversation(conversationId);
     });
 
-/// 一次对话的消息。
-final aiMessagesProvider = StreamProvider.family<List<AiMessageRow>, String>((
-  Ref ref,
-  String conversationId,
-) {
-  return ref.watch(appDatabaseProvider).watchAiMessages(conversationId);
-});
+/// 一次对话的消息（导出页等一次性展示，离开即释放全量消息与 SQLite 监听）。
+final aiMessagesProvider = StreamProvider.autoDispose
+    .family<List<AiMessageRow>, String>((Ref ref, String conversationId) {
+      return ref.watch(appDatabaseProvider).watchAiMessages(conversationId);
+    });
 
 /// 一次对话末尾窗口查询参数。
 typedef AiMessagesWindowQuery = ({String conversationId, int limit});
@@ -59,29 +51,29 @@ final aiConversationSnippetsProvider =
       return ref.watch(appDatabaseProvider).watchAiConversationSnippets();
     });
 
-/// 某篇日记的读后回应。
-final aiRepliesProvider = StreamProvider.family<List<AiResultRow>, String>((
-  Ref ref,
-  String diaryId,
-) {
-  return ref.watch(appDatabaseProvider).watchAiRepliesForDiary(diaryId);
-});
+/// 某篇日记的读后回应（翻走或退出预览即自动释放 SQLite 监听）。
+final aiRepliesProvider = StreamProvider.autoDispose
+    .family<List<AiResultRow>, String>((Ref ref, String diaryId) {
+      return ref.watch(appDatabaseProvider).watchAiRepliesForDiary(diaryId);
+    });
 
 /// 最近的回顾（新 → 旧）。
-final aiRecapsProvider = StreamProvider<List<AiResultRow>>((Ref ref) {
+final aiRecapsProvider = StreamProvider.autoDispose<List<AiResultRow>>((
+  Ref ref,
+) {
   return ref.watch(appDatabaseProvider).watchAiRecaps();
 });
 
 /// 一份结果（回顾详情页）。
-final aiResultProvider = StreamProvider.family<AiResultRow?, String>((
-  Ref ref,
-  String resultId,
-) {
-  return ref.watch(appDatabaseProvider).watchAiResult(resultId);
-});
+final aiResultProvider = StreamProvider.autoDispose
+    .family<AiResultRow?, String>((Ref ref, String resultId) {
+      return ref.watch(appDatabaseProvider).watchAiResult(resultId);
+    });
 
 /// 私密日记的业务 id（实时）：决定预览页的单篇 AI 入口是否出现（私密日记
 /// 只在用户允许时可用）。随日记本可见性、收录变化与局域网同步写入刷新。
-final aiPrivateDiaryIdsProvider = StreamProvider<Set<String>>((Ref ref) {
+final aiPrivateDiaryIdsProvider = StreamProvider.autoDispose<Set<String>>((
+  Ref ref,
+) {
   return ref.watch(appDatabaseProvider).watchPrivateDiaryIds();
 });

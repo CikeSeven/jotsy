@@ -56,12 +56,11 @@ Future<void> saveDiaryTemplatePrefs(
 /// 数据库里的模板行（我的模板按手动排序，另有改过的内置模板），实时跟随
 /// 数据库变化；模板管理页用它。payload 解析不了的行跳过，不让一行坏数据
 /// 拖垮整个模板列表。
-final userDiaryTemplatesProvider = StreamProvider<List<DiaryTemplate>>((
-  Ref ref,
-) {
-  final database = ref.watch(appDatabaseProvider);
-  return database.watchDiaryTemplates().map(parseDiaryTemplateRows);
-});
+final userDiaryTemplatesProvider =
+    StreamProvider.autoDispose<List<DiaryTemplate>>((Ref ref) {
+      final database = ref.watch(appDatabaseProvider);
+      return database.watchDiaryTemplates().map(parseDiaryTemplateRows);
+    });
 
 /// 模板行的一次性读取，新建编辑页的建议条与模板面板用它。
 ///

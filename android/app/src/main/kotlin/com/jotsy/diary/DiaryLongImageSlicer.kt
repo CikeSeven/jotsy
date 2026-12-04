@@ -15,9 +15,11 @@ import java.io.FileOutputStream
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Semaphore
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,8 +51,8 @@ class DiaryLongImageSlicer(
   messenger: BinaryMessenger,
 ) {
   private val channel = MethodChannel(messenger, "com.jotsy.diary/long_image")
-  private val executor: ExecutorService = Executors.newSingleThreadExecutor()
-  private val encoderPool: ExecutorService = Executors.newFixedThreadPool(encoderThreadCount())
+  private val executor: ExecutorService = newTimeoutPool(1)
+  private val encoderPool: ExecutorService = newTimeoutPool(encoderThreadCount())
 
   init {
     channel.setMethodCallHandler { call, result ->
@@ -91,8 +93,18 @@ class DiaryLongImageSlicer(
     private const val MAX_ADAPTIVE_TILE_HEIGHT = 2048
     private const val SAFE_TEXTURE_EXTENT = 8192
     private const val MAX_IN_FLIGHT_BITMAPS = 3
+    private const val LARGE_TILE_BYTES_THRESHOLD = 16L * 1024 * 1024
     private const val WRITE_BUFFER_BYTES = 64 * 1024
     private const val MANIFEST_VERSION = 2
+
+    private fun newTimeoutPool(threads: Int): ExecutorService =
+      ThreadPoolExecutor(
+        threads,
+        threads,
+        30L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue(),
+      ).apply { allowCoreThreadTimeOut(true) }
 
     private data class TileSpec(
       val file: String,
@@ -138,7 +150,10 @@ class DiaryLongImageSlicer(
       staging.mkdirs()
 
       val decoder = newRegionDecoder(source)
-      val semaphore = Semaphore(MAX_IN_FLIGHT_BITMAPS)
+      // 单张分片大于 16 MiB（如 4K+ 宽漫画长图）时降至串行 1 许可，避免 3 份巨型位图叠加 OOM。
+      val tileBytes = width.toLong() * (tileHeight + OVERLAP) * 4L
+      val permits = if (tileBytes > LARGE_TILE_BYTES_THRESHOLD) 1 else MAX_IN_FLIGHT_BITMAPS
+      val semaphore = Semaphore(permits)
       val cancelled = AtomicBoolean(false)
       val futures = ArrayList<Future<TileSpec>>()
       val specs = ArrayList<TileSpec>()

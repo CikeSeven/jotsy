@@ -187,7 +187,7 @@ private fun RowsLayers(scope: WidgetScope, year: Int, bands: IntArray, w: Float,
     )
   Box(modifier = GlanceModifier.fillMaxSize()) {
     layers.forEach { (layer, tint) ->
-      val bmp = YearPixelsBitmaps.rowsLayer(scope.context, year, bands, scope.today, w, h, layer)
+      val bmp = YearPixelsBitmaps.rowsLayer(scope.context, year, bands, scope.today, w, h, layer) ?: return@forEach
       Image(
         provider = ImageProvider(bmp),
         contentDescription = null,
@@ -225,6 +225,7 @@ private fun MiniCalendarsLayers(
     pixelLayers.forEach { (layer, tint) ->
       val bmp =
         YearPixelsBitmaps.miniGridLayer(scope.context, year, firstWeekday, bands, scope.today, w, h, layer)
+          ?: return@forEach
       Image(
         provider = ImageProvider(bmp),
         contentDescription = null,
@@ -233,19 +234,23 @@ private fun MiniCalendarsLayers(
         colorFilter = ColorFilter.tint(tint),
       )
     }
-    Image(
-      provider = ImageProvider(YearPixelsBitmaps.miniGridLabels(scope.context, monthLabels, curMonth, w, h, false)),
-      contentDescription = null,
-      modifier = GlanceModifier.fillMaxSize(),
-      contentScale = ContentScale.Fit,
-      colorFilter = ColorFilter.tint(colors.contentVariant),
-    )
-    Image(
-      provider = ImageProvider(YearPixelsBitmaps.miniGridLabels(scope.context, monthLabels, curMonth, w, h, true)),
-      contentDescription = null,
-      modifier = GlanceModifier.fillMaxSize(),
-      contentScale = ContentScale.Fit,
-      colorFilter = ColorFilter.tint(colors.accent),
-    )
+    YearPixelsBitmaps.miniGridLabels(scope.context, monthLabels, curMonth, w, h, false)?.let { bmp ->
+      Image(
+        provider = ImageProvider(bmp),
+        contentDescription = null,
+        modifier = GlanceModifier.fillMaxSize(),
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(colors.contentVariant),
+      )
+    }
+    YearPixelsBitmaps.miniGridLabels(scope.context, monthLabels, curMonth, w, h, true)?.let { bmp ->
+      Image(
+        provider = ImageProvider(bmp),
+        contentDescription = null,
+        modifier = GlanceModifier.fillMaxSize(),
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(colors.accent),
+      )
+    }
   }
 }

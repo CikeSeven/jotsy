@@ -533,8 +533,19 @@ END
         DateTime? firstSeen;
         DateTime? lastSeen;
         for (final d in diariesList) {
-          final hay = '${d.title}\n${d.contentText}';
-          if (terms.any(hay.contains)) {
+          var matched = false;
+          for (final t in terms) {
+            if (d.title.contains(t) || d.contentText.contains(t)) {
+              matched = true;
+              break;
+            }
+            if (t.contains('\n') &&
+                '${d.title}\n${d.contentText}'.contains(t)) {
+              matched = true;
+              break;
+            }
+          }
+          if (matched) {
             count += 1;
             if (firstSeen == null || d.createdAt.isBefore(firstSeen)) {
               firstSeen = d.createdAt;
@@ -814,15 +825,26 @@ END
     final hits = <(AiConversationSearchHit, int)>[];
 
     for (final conv in eligible) {
-      final msgs =
-          await (select(aiMessages)
-                ..where((t) => t.conversationId.equals(conv.conversationId))
-                ..orderBy(<OrderClauseGenerator<$AiMessagesTable>>[
-                  (t) => OrderingTerm.asc(t.createdAt),
-                  (t) => OrderingTerm.asc(t.id),
-                ]))
-              .get();
-      if (msgs.isEmpty) continue;
+      // 只投影 content 与 createdAt 两列，跳过 reasoning、steps JSON 与 images 大字段。
+      final msgQuery = selectOnly(aiMessages)
+        ..addColumns(<Expression<Object>>[
+          aiMessages.content,
+          aiMessages.createdAt,
+        ])
+        ..where(aiMessages.conversationId.equals(conv.conversationId))
+        ..orderBy(<OrderingTerm>[
+          OrderingTerm.asc(aiMessages.createdAt),
+          OrderingTerm.asc(aiMessages.id),
+        ]);
+      final rawMsgs = await msgQuery.get();
+      if (rawMsgs.isEmpty) continue;
+      final msgs = <({String content, DateTime createdAt})>[
+        for (final r in rawMsgs)
+          (
+            content: r.read(aiMessages.content) ?? '',
+            createdAt: r.read(aiMessages.createdAt)!,
+          ),
+      ];
       if (recent || trimmed.isEmpty) {
         final previewMsg = msgs.lastWhere(
           (m) => m.content.trim().isNotEmpty,
@@ -843,7 +865,7 @@ END
       }
 
       var bestScore = 0;
-      AiMessageRow? bestMsg;
+      ({String content, DateTime createdAt})? bestMsg;
       final qLower = trimmed.toLowerCase();
       if (conv.title.toLowerCase().contains(qLower)) {
         bestScore += 4;

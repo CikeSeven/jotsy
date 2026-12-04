@@ -431,6 +431,7 @@ class DiariesListSection extends StatelessWidget {
           );
         },
         childCount: items.length,
+        addAutomaticKeepAlives: false,
         findChildIndexCallback: (Key key) =>
             key is ValueKey<String> ? listIndexByKey[key.value] : null,
       ),

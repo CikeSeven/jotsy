@@ -8,10 +8,10 @@ import 'diary_editor_controller.dart';
 import 'diary_editor_clipboard.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart'
     show kDiaryImageLongFullKey, kDiaryImageThumbnailKey;
+import 'package:node_diary/core/services/app_memory_manager.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_image_embed_data.dart';
 import 'package:node_diary/ui/widgets/image_viewer_export_controller.dart';
-import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 
 /// 正文图片菜单（`showDiaryImageOptions`）的动作：调整大小、小图显示、删除、
 /// 复制、保存。
@@ -111,20 +111,24 @@ abstract final class DiaryImageEmbedActions {
   }
 
   /// 复制图片：编辑器内粘贴时按来源与样式原样插回（`copiedImageUrl`），
-  /// 系统剪贴板同时放一份 PNG 供其他应用粘贴。
+  /// 系统剪贴板同时放一份原图分辨率的 PNG 供其他应用粘贴（docs/rules/media.md）。
   ///
-  /// 剪贴板图片按比例缩小解码（长边不超过安全上限），超长截图不会被压扁；
-  /// 读不出来时只保留编辑器内的复制。
+  /// 编码完成后立即释放 `ImageInfo`、逐出全局 `ImageCache` 并通知原生回收临时堆页，
+  /// 既保留原图清晰度，又避免高像素原图纹理长期滞留缓存；读不出来时只保留编辑器内复制。
   static Future<void> copy(
     DiaryEditorController controller, {
     required String source,
     required Map<String, dynamic> data,
   }) async {
-    final bytes = await _pngBytes(
-      boundedImageProvider(resolveDiaryImageProvider(source)),
-    );
-    if (bytes != null) {
-      await DiaryEditorClipboard.writeImage(bytes, data);
+    final provider = resolveDiaryImageProvider(source);
+    try {
+      final bytes = await _pngBytes(provider);
+      if (bytes != null) {
+        await DiaryEditorClipboard.writeImage(bytes, data);
+      }
+    } finally {
+      unawaited(provider.evict());
+      unawaited(AppMemoryManager.instance.requestNativeTrimAfterHeavyWork());
     }
   }
 

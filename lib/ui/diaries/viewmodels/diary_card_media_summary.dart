@@ -36,6 +36,15 @@ class DiaryCardMediaSummary {
       attachmentCount == 0;
 
   static DiaryCardMediaSummary scan(String contentJson) {
+    // 纯文字日记（不含任何媒体块或旧版嵌入键）直接跳过 jsonDecode。
+    if (!contentJson.contains('"image"') &&
+        !contentJson.contains('"video"') &&
+        !contentJson.contains('"audio"') &&
+        !contentJson.contains('"attachment"') &&
+        !contentJson.contains('"file"') &&
+        !contentJson.contains('"unknown_embed"')) {
+      return empty;
+    }
     final images = <String>[];
     var imageCount = 0;
     var audioCount = 0;

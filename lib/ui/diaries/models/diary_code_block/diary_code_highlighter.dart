@@ -52,6 +52,18 @@ class DiaryCodeHighlighter {
   int _tokensCacheWeight = 0;
   int _detectCacheUnits = 0;
 
+  /// 清空高亮与语言识别缓存；[releaseEngine] 为 true 时连同 22 种语言的语法
+  /// 引擎一并释放（内存压力时回收到下次查看代码块再按需重建）。
+  void clearCaches({bool releaseEngine = false}) {
+    _tokensCache.clear();
+    _tokensCacheWeight = 0;
+    _detectCache.clear();
+    _detectCacheUnits = 0;
+    if (releaseEngine) {
+      _highlight = null;
+    }
+  }
+
   Highlight get _engine {
     final existing = _highlight;
     if (existing != null) {

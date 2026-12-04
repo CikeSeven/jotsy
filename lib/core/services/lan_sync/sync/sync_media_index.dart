@@ -82,6 +82,11 @@ class SyncMediaIndex {
     });
   }
 
+  /// 释放内存里的媒体索引缓存，下次需要时从磁盘按需重新加载。
+  Future<void> unload() => _serialized(() async {
+    _entries = null;
+  });
+
   Future<T> _serialized<T>(Future<T> Function() action) {
     final result = _queue.then((_) => action());
     _queue = result.then<void>((_) {}, onError: (Object _) {});

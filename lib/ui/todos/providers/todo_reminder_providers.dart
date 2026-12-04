@@ -95,11 +95,33 @@ final todoReminderSchedulerProvider = Provider<TodoReminderScheduler?>((
     onOpen: (String todoId) =>
         ref.read(todoNotificationOpenRequestProvider.notifier).request(todoId),
   );
-  ref.onDispose(scheduler.dispose);
+  ProviderSubscription<AsyncValue<List<TodoRow>>>? openTodosSub;
+  void syncOpenTodosSubscription(bool enabled) {
+    if (!enabled) {
+      openTodosSub?.close();
+      openTodosSub = null;
+      return;
+    }
+    if (openTodosSub != null) return;
+    openTodosSub = ref.listen<AsyncValue<List<TodoRow>>>(openTodosProvider, (
+      _,
+      AsyncValue<List<TodoRow>> next,
+    ) {
+      final rows = next.value;
+      if (rows != null) scheduler.todos = rows;
+    }, fireImmediately: true);
+  }
+
+  ref.onDispose(() {
+    openTodosSub?.close();
+    openTodosSub = null;
+    scheduler.dispose();
+  });
   ref.listen<bool>(appFeaturesProvider.select((features) => features.todos), (
     _,
     bool enabled,
   ) {
+    syncOpenTodosSubscription(enabled);
     if (ref.read(settingsServiceProvider).asData != null) {
       scheduler.enabled = enabled;
     }
@@ -109,13 +131,6 @@ final todoReminderSchedulerProvider = Provider<TodoReminderScheduler?>((
     (_, TodoSettings settings) => scheduler.settings = settings,
     fireImmediately: true,
   );
-  ref.listen<AsyncValue<List<TodoRow>>>(openTodosProvider, (
-    _,
-    AsyncValue<List<TodoRow>> next,
-  ) {
-    final rows = next.value;
-    if (rows != null) scheduler.todos = rows;
-  }, fireImmediately: true);
   VoidCallback? removeLocaleListener;
   ref.onDispose(() => removeLocaleListener?.call());
   ref.listen<AsyncValue<SettingsService>>(settingsServiceProvider, (_, next) {

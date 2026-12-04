@@ -296,6 +296,10 @@ class _Preview extends StatelessWidget {
                     width:
                         (width * MediaQuery.devicePixelRatioOf(previewContext))
                             .round(),
+                    height:
+                        (_height *
+                                MediaQuery.devicePixelRatioOf(previewContext))
+                            .round(),
                   ),
                   fit: BoxFit.contain,
                   frameBuilder: expressiveImageFrameBuilder,

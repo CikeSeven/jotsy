@@ -27,6 +27,10 @@ object WidgetMoodFace {
       override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+  fun clearCache() {
+    cache.evictAll()
+  }
+
   private const val EYE_X = 0.41f
   private const val EYE_RADIUS = 0.14f
   private const val STROKE = 0.16f

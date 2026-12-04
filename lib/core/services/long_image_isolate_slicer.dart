@@ -24,8 +24,10 @@ import 'package:path/path.dart' as p;
 /// - 写出至临时目录并先落 `manifest.json` 再原子重命名，与 Android 端同一缓存
 ///   格式，复用同一套媒体回收（`sweepDiaryMediaFiles`）。
 abstract final class LongImageIsolateSlicer {
-  /// 单张图允许在 Dart Isolate 全图解码的总像素上限（64MP，约 256MB RGBA 峰值）。
+  /// 单张图允许在 Dart Isolate 全图解码的总像素上限（桌面 64MP；iOS 受 Jetsam
+  /// 紧约束降至 24MP，避免单张长图解码触发系统强杀）。
   static const int maxTotalPixels = 64 * 1024 * 1024;
+  static const int maxTotalPixelsIOS = 24 * 1024 * 1024;
   static const int _overlap = 2;
   static const int _jpegQuality = 92;
   static const int _manifestVersion = 2;
@@ -68,12 +70,10 @@ abstract final class LongImageIsolateSlicer {
     ),
   );
 
-  static Map<String, Object>? _sliceSync({
+  static img.Image? _decodeOrientedImage({
     required String sourcePath,
-    required String outDir,
     required int requestedTileHeight,
   }) {
-    if (requestedTileHeight <= 0) return null;
     final source = File(sourcePath);
     if (!source.existsSync()) return null;
     final bytes = source.readAsBytesSync();
@@ -104,6 +104,37 @@ abstract final class LongImageIsolateSlicer {
     if (decoded.exif.imageIfd.hasOrientation) {
       decoded = img.bakeOrientation(decoded);
     }
+    // iOS 受 Jetsam 紧约束：超过 24MP 但仍在硬上限内的长截图不直接放弃分片
+    // （放弃分片会退回 8192 单片上限把 1440×18000 压成约 655px 宽的糊图），
+    // 而是等比微缩到 24MP 预算后再继续分片，兼顾清晰度与切片阶段及渲染峰值。
+    if (Platform.isIOS) {
+      final total = decoded.width * decoded.height;
+      if (total > maxTotalPixelsIOS) {
+        final scale = math.sqrt(maxTotalPixelsIOS / total);
+        decoded = img.copyResize(
+          decoded,
+          width: math.max(1, (decoded.width * scale).round()),
+          height: math.max(1, (decoded.height * scale).round()),
+          interpolation: img.Interpolation.linear,
+        );
+      }
+    }
+    return decoded;
+  }
+
+  static Map<String, Object>? _sliceSync({
+    required String sourcePath,
+    required String outDir,
+    required int requestedTileHeight,
+  }) {
+    if (requestedTileHeight <= 0) return null;
+    // 把压缩原文件 bytes 与 decoder 隔离在独立栈帧中：解码返回后即可立即参与
+    // GC，不再与后续全部切片循环同时驻留内存。
+    final decoded = _decodeOrientedImage(
+      sourcePath: sourcePath,
+      requestedTileHeight: requestedTileHeight,
+    );
+    if (decoded == null) return null;
 
     final width = decoded.width;
     final height = decoded.height;

@@ -54,12 +54,17 @@ class BoundedCoverImage extends ImageProvider<BoundedCoverImageKey> {
               Size(intrinsicWidth.toDouble(), intrinsicHeight.toDouble()),
             );
           }
+          // 总像素上限同时跟随目标容器面积收紧（最少保底 1024×1024 ≈ 4 MiB，最多
+          // 不超 maxPixels），既保留超细长图在 8192 边长上限内的等比清晰度，又避免
+          // 100dp 缩略图遇到千万级超长截图时按满额 16 MiB 解码。
+          final areaBudget = math.max(width * height * 16, 1024 * 1024);
+          final effectiveMaxPixels = math.min(maxPixels, areaBudget);
           final scale = <double>[
             1,
             math.max(width / intrinsicWidth, height / intrinsicHeight),
             maxExtent / intrinsicWidth,
             maxExtent / intrinsicHeight,
-            math.sqrt(maxPixels / (intrinsicWidth * intrinsicHeight)),
+            math.sqrt(effectiveMaxPixels / (intrinsicWidth * intrinsicHeight)),
           ].reduce(math.min);
           return ui.TargetImageSize(
             width: (intrinsicWidth * scale).ceil().clamp(1, maxExtent),

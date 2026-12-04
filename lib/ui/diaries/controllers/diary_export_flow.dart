@@ -93,6 +93,8 @@ Future<void> runDiaryExportFlow(
       DiaryExportController(
         database: database,
         loadBodyFont: () => DiaryExportFont.load(typography, fontStorage),
+        loadBodyFontFamilies: () =>
+            DiaryExportFont.loadFamilies(typography, fontStorage),
       );
   final labels = buildDiaryExportLabels(l10n);
   final languageTag = Localizations.localeOf(context).toLanguageTag();

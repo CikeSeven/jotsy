@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -496,6 +497,102 @@ void main() {
     );
     await opened.dispose();
   });
+
+  test(
+    'opening an encrypted incremental preview leaves no plaintext snapshot on disk',
+    () async {
+      const secretTitle = 'confidential-preview-title-98765';
+      await fixture.database.createDiary(
+        title: secretTitle,
+        contentDocJson: '[{"insert":"$secretTitle\\n"}]',
+        contentText: secretTitle,
+        metadataJson: '{}',
+      );
+      await newService().backupIncremental(
+        target,
+        resolveChain: newChain('secret'),
+      );
+      final service = newService();
+      final snapshot = await latestSnapshot(service);
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        snapshot,
+        password: 'secret',
+      );
+      addTearDown(opened.dispose);
+
+      // 确认恢复前，临时目录中只保留原始加密归档，不得落盘明文 JSON。
+      final tempFiles = fixture.temporary
+          .listSync(recursive: true)
+          .whereType<File>()
+          .toList();
+      for (final file in tempFiles) {
+        expect(p.basename(file.path), isNot('backup_payload.json'));
+        final rawText = latin1.decode(await file.readAsBytes());
+        expect(rawText, isNot(contains(secretTitle)));
+      }
+
+      // 确认后再恢复，仍可从本地密文归档流式解出完整数据。
+      await service.restoreIncremental(
+        target,
+        opened,
+        mode: BackupImportMode.replaceAll,
+      );
+      final diaries = await fixture.database.watchAllActiveDiaries().first;
+      expect(diaries.any((d) => d.diary.title == secretTitle), isTrue);
+    },
+  );
+
+  test(
+    'restore rejects a cached snapshot archive tampered with after preview',
+    () async {
+      await fixture.database.createDiary(
+        title: 'original-snapshot',
+        contentDocJson: '[{"insert":"original\\n"}]',
+        contentText: 'original',
+        metadataJson: '{}',
+      );
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain('secret'));
+      final firstSnapshot = await latestSnapshot(service);
+
+      await fixture.database.createDiary(
+        title: 'second-snapshot',
+        contentDocJson: '[{"insert":"second\\n"}]',
+        contentText: 'second',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(seconds: 1));
+      await service.backupIncremental(target);
+      final secondSnapshot = await latestSnapshot(service);
+
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        firstSnapshot,
+        password: 'secret',
+      );
+      addTearDown(opened.dispose);
+
+      // 模拟预览确认期间本地暂存的 .snap 归档被替换为另一份可正常解压的归档。
+      final cachedSnap = fixture.temporary
+          .listSync(recursive: true)
+          .whereType<File>()
+          .firstWhere((f) => f.path.endsWith('.snap'));
+      await cachedSnap.writeAsBytes(
+        remote.files[secondSnapshot.snapshot!.fileName]!,
+        flush: true,
+      );
+
+      await expectLater(
+        service.restoreIncremental(
+          target,
+          opened,
+          mode: BackupImportMode.replaceAll,
+        ),
+        throwsFormatException,
+      );
+    },
+  );
 
   test(
     'an interrupted first backup reuses the packs it already uploaded',

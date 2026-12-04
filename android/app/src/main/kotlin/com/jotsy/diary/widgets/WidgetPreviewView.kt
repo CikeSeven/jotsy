@@ -74,7 +74,12 @@ class WidgetPreviewFactory(
   override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
     @Suppress("UNCHECKED_CAST")
     val params = args as? Map<String, Any?> ?: emptyMap()
-    val view = WidgetPreviewView(context, params) { views.remove(viewId) }
+    val view = WidgetPreviewView(context, params) {
+      views.remove(viewId)
+      if (views.isEmpty()) {
+        WidgetBitmapCaches.evictAll()
+      }
+    }
     views[viewId] = view
     return view
   }
@@ -84,6 +89,7 @@ class WidgetPreviewFactory(
     publishScope.cancel()
     views.values.toList().forEach { it.dispose() }
     views.clear()
+    WidgetBitmapCaches.evictAll()
   }
 
   companion object {

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_data_directory.dart';
+import 'app_memory_manager.dart';
 import 'diary_imported_font.dart';
 import 'font_file_info.dart';
 
@@ -161,6 +162,7 @@ class DiaryFontStorageService {
         await _deleteQuietly(target);
         rethrow;
       }
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
       return font;
     });
   }
@@ -231,6 +233,7 @@ class DiaryFontStorageService {
     final loader = FontLoader(family)
       ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
     await loader.load();
+    AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
     return family;
   }
 

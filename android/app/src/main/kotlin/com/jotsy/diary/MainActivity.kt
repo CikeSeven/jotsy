@@ -2,6 +2,7 @@ package com.jotsy.diary
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -9,6 +10,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.webkit.CookieManager
 import androidx.activity.OnBackPressedCallback
+import com.jotsy.diary.widgets.WidgetBitmapCaches
 import com.jotsy.diary.widgets.WidgetPreviewFactory
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -24,7 +26,14 @@ class MainActivity : FlutterFragmentActivity() {
   private val webCookiesChannelName = "com.jotsy.diary/web_cookies"
   private val screenWakeChannelName = "com.jotsy.diary/screen_wake"
   private val appLifecycleChannelName = "com.jotsy.diary/app_lifecycle"
+  private val memoryChannelName = "com.jotsy.diary/memory"
   private val backupFileSaverRequestCode = 7621
+  private var configChannel: MethodChannel? = null
+  private var webCookiesChannel: MethodChannel? = null
+  private var backupFileSaverChannel: MethodChannel? = null
+  private var screenWakeChannel: MethodChannel? = null
+  private var appLifecycleChannel: MethodChannel? = null
+  private var memoryChannel: MethodChannel? = null
   private var pendingBackupSaveResult: MethodChannel.Result? = null
   private var pendingBackupSourcePath: String? = null
   private var galleryVideoPicker: DiaryGalleryVideoPicker? = null
@@ -176,8 +185,9 @@ class MainActivity : FlutterFragmentActivity() {
         flutterEngine.platformViewsController.registry
           .registerViewFactory(WidgetPreviewFactory.VIEW_TYPE, it)
       }
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, configChannelName)
-      .setMethodCallHandler { call, result ->
+    clearInlineChannels()
+    configChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, configChannelName).apply {
+      setMethodCallHandler { call, result ->
         when (call.method) {
           "getAmapWebApiKey" -> {
             val key = BuildConfig.AMAP_WEB_API_KEY.trim()
@@ -198,6 +208,7 @@ class MainActivity : FlutterFragmentActivity() {
           else -> result.notImplemented()
         }
       }
+    }
     // 待办提醒：原生 AlarmClock 调度、电池优化与自启动跳转通道（TodoNotificationsChannel.kt）。
     todoNotificationsChannel?.dispose()
     todoNotificationsChannel = TodoNotificationsChannel(
@@ -207,8 +218,8 @@ class MainActivity : FlutterFragmentActivity() {
     )
     // 云端笔记导入：读取网页视图中登录后的 Cookie（含 HttpOnly），只返回给
     // 调用方请求的那个地址。webview_flutter 只提供设置与清除，没有读取接口。
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, webCookiesChannelName)
-      .setMethodCallHandler { call, result ->
+    webCookiesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, webCookiesChannelName).apply {
+      setMethodCallHandler { call, result ->
         when (call.method) {
           "getCookies" -> {
             val url = call.argument<String>("url")
@@ -225,8 +236,9 @@ class MainActivity : FlutterFragmentActivity() {
           else -> result.notImplemented()
         }
       }
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupFileSaverChannelName)
-      .setMethodCallHandler { call, result ->
+    }
+    backupFileSaverChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupFileSaverChannelName).apply {
+      setMethodCallHandler { call, result ->
         when (call.method) {
           "saveBackupFile" -> startBackupFileSave(
             sourcePath = call.argument<String>("sourcePath"),
@@ -237,8 +249,9 @@ class MainActivity : FlutterFragmentActivity() {
           else -> result.notImplemented()
         }
       }
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, screenWakeChannelName)
-      .setMethodCallHandler { call, result ->
+    }
+    screenWakeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, screenWakeChannelName).apply {
+      setMethodCallHandler { call, result ->
         when (call.method) {
           "setKeepScreenOn" -> {
             val enabled = call.argument<Boolean>("enabled") ?: false
@@ -254,8 +267,9 @@ class MainActivity : FlutterFragmentActivity() {
           else -> result.notImplemented()
         }
       }
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appLifecycleChannelName)
-      .setMethodCallHandler { call, result ->
+    }
+    appLifecycleChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appLifecycleChannelName).apply {
+      setMethodCallHandler { call, result ->
         when (call.method) {
           "exitApp" -> {
             result.success(null)
@@ -264,6 +278,59 @@ class MainActivity : FlutterFragmentActivity() {
           else -> result.notImplemented()
         }
       }
+    }
+    // 统一内存回收双向通道：Dart 侧后台/压力清理触发原生小组件位图缓存回收，
+    // 系统 onTrimMemory / onLowMemory 同时反向通知 Dart 侧。
+    memoryChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, memoryChannelName).apply {
+      setMethodCallHandler { call, result ->
+        when (call.method) {
+          "trimMemory" -> {
+            val level = call.argument<String>("level") ?: "postWork"
+            if (level != "postWork") {
+              WidgetBitmapCaches.evictAll()
+            }
+            result.success(null)
+          }
+          else -> result.notImplemented()
+        }
+      }
+    }
+  }
+
+  private fun clearInlineChannels() {
+    configChannel?.setMethodCallHandler(null)
+    configChannel = null
+    webCookiesChannel?.setMethodCallHandler(null)
+    webCookiesChannel = null
+    backupFileSaverChannel?.setMethodCallHandler(null)
+    backupFileSaverChannel = null
+    screenWakeChannel?.setMethodCallHandler(null)
+    screenWakeChannel = null
+    appLifecycleChannel?.setMethodCallHandler(null)
+    appLifecycleChannel = null
+    memoryChannel?.setMethodCallHandler(null)
+    memoryChannel = null
+  }
+
+  @Suppress("DEPRECATION")
+  override fun onTrimMemory(level: Int) {
+    super.onTrimMemory(level)
+    if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+      level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+    ) {
+      WidgetBitmapCaches.evictAll()
+    }
+    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
+      level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+    ) {
+      memoryChannel?.invokeMethod("onMemoryPressure", mapOf("level" to "pressure"))
+    }
+  }
+
+  override fun onLowMemory() {
+    super.onLowMemory()
+    WidgetBitmapCaches.evictAll()
+    memoryChannel?.invokeMethod("onMemoryPressure", mapOf("level" to "pressure"))
   }
 
   private fun startBackupFileSave(
@@ -427,6 +494,7 @@ class MainActivity : FlutterFragmentActivity() {
     todoNotificationsChannel = null
     widgetPreviewFactory?.dispose()
     widgetPreviewFactory = null
+    clearInlineChannels()
     pendingBackupSaveResult?.success(null)
     clearPendingBackupSave()
     super.onDestroy()

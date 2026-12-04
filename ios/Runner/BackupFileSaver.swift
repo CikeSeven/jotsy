@@ -54,22 +54,44 @@ final class BackupFileSaver: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
     // Files uses the source filename as its suggested export name. A unique
     // working copy avoids renaming or overwriting the caller's source ZIP.
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      do {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: source, to: destination)
-        DispatchQueue.main.async { [weak self] in
-          guard let self = self else {
-            try? FileManager.default.removeItem(at: directory)
-            return
+      autoreleasepool {
+        Self.pruneStaleStagingDirectories()
+        do {
+          try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+          try FileManager.default.copyItem(at: source, to: destination)
+          DispatchQueue.main.async { [weak self] in
+            guard let self = self else {
+              try? FileManager.default.removeItem(at: directory)
+              return
+            }
+            self.pendingDirectory = directory
+            self.present(exporting: destination)
           }
-          self.pendingDirectory = directory
-          self.present(exporting: destination)
+        } catch {
+          try? FileManager.default.removeItem(at: directory)
+          DispatchQueue.main.async { [weak self] in
+            self?.finish(FlutterError(code: "copy_failed", message: error.localizedDescription, details: nil))
+          }
         }
-      } catch {
-        try? FileManager.default.removeItem(at: directory)
-        DispatchQueue.main.async { [weak self] in
-          self?.finish(FlutterError(code: "copy_failed", message: error.localizedDescription, details: nil))
-        }
+      }
+    }
+  }
+
+  /// Removes orphaned `backup_save_*` temp folders left behind if the process was terminated
+  /// while the Files sheet was open.
+  private static func pruneStaleStagingDirectories() {
+    let fm = FileManager.default
+    let tempDir = fm.temporaryDirectory
+    guard let entries = try? fm.contentsOfDirectory(
+      at: tempDir,
+      includingPropertiesForKeys: [.contentModificationDateKey],
+      options: [.skipsSubdirectoryDescendants]
+    ) else { return }
+    let cutoff = Date().addingTimeInterval(-3600)
+    for entry in entries where entry.lastPathComponent.hasPrefix("backup_save_") {
+      let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+      if modified == nil || modified! < cutoff {
+        try? fm.removeItem(at: entry)
       }
     }
   }

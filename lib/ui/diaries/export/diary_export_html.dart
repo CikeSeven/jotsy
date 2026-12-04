@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math' show Random;
+import 'dart:typed_data';
 
 import '../../../core/database/app_database.dart'
     show DiaryCommentRow, DiaryCommentRowImages;
@@ -177,6 +180,297 @@ class DiaryHtmlWriter {
       DiaryExportBundleFile.bytes(bundledPageName, page),
       ...mediaFiles,
     ]);
+  }
+
+  /// 单篇 HTML 流式落盘：先用轻占位符生成 HTML 骨架，再直接向文件分块流式
+  /// 写入每张图片的 base64（每块为 3 字节整数倍，避免中间填充 `=`），峰值内存
+  /// 从整篇照片的 8–10× 压到约几百 KB。
+  static Future<void> writeSingleToFile(
+    File target,
+    List<DiaryExportEntry> entries, {
+    required DiaryExportOptions options,
+    required DiaryExportLabels labels,
+    required DiaryExportMediaLibrary media,
+    required String documentTitle,
+    required String languageTag,
+    List<String> fontFamilies = const <String>[],
+    DiaryExportBookLayout? book,
+    DiaryExportCodeTheme? code,
+    DiaryTypography typography = const DiaryTypography(),
+  }) async {
+    assert(entries.length <= 1);
+    final codeTheme =
+        code != null &&
+            entries.any(
+              (DiaryExportEntry entry) => entry.blocks.any(
+                (ExportBlock block) => block.kind == ExportBlockKind.code,
+              ),
+            )
+        ? code
+        : null;
+    final hasRichBlocks = entries.any(
+      (DiaryExportEntry entry) => entry.blocks.any(
+        (ExportBlock block) =>
+            block.kind == ExportBlockKind.callout ||
+            block.kind == ExportBlockKind.toggle ||
+            block.kind == ExportBlockKind.table,
+      ),
+    );
+    final hasComments = entries.any(
+      (DiaryExportEntry entry) => entry.comments.isNotEmpty,
+    );
+
+    final placeholders = <String, String>{};
+    final inlineAssets =
+        <
+          String,
+          ({String source, DiaryExportMediaFile file, String mimeType})
+        >{};
+    var nextAssetIndex = 0;
+    // 为本次导出生成 128-bit 不可预测随机前缀，且仅匹配 <img ... src="..."> 属性位，
+    // 确保标题、正文或代码块中出现任意字面量（如 __JOTSY_INLINE_DATA_URI_0__）
+    // 都绝不会被误替换。
+    final tokenPrefix = _generateInlineTokenPrefix();
+
+    Future<void> collect(String source) async {
+      if (placeholders.containsKey(source)) return;
+      final file = await media.resolve(source);
+      final info = file == null ? null : await media.imageInfoOf(source);
+      if (file == null || info == null) return;
+      final token = '$tokenPrefix${nextAssetIndex++}__';
+      placeholders[source] = token;
+      inlineAssets[token] = (
+        source: source,
+        file: file,
+        mimeType: info.mimeType,
+      );
+    }
+
+    if (options.includeMedia) {
+      if (book?.coverPath != null) {
+        await collect(book!.coverPath!);
+      }
+      for (final entry in entries) {
+        for (final source in entry.imageSources) {
+          await collect(source);
+        }
+      }
+    }
+
+    // 正常路径仅执行一次流式写盘；若某张图片在文件头探测后、流式读取时突然失效
+    // （文件被移走或不可读），将其剔除后用完整骨架重写一次，既不中止整篇导出，
+    // 也不在 HTML 中残留半截 src，并与 DiaryHtmlWriter.write 省略失效图的语义一致。
+    while (true) {
+      final hasCommentImages = entries.any(
+        (DiaryExportEntry entry) => entry.comments.any(
+          (DiaryCommentRow comment) =>
+              comment.imagePaths.any(placeholders.containsKey),
+        ),
+      );
+      final template = _renderSingleHtmlTemplate(
+        entries,
+        options: options,
+        labels: labels,
+        placeholders: placeholders,
+        documentTitle: documentTitle,
+        languageTag: languageTag,
+        fontFamilies: fontFamilies,
+        book: book,
+        codeTheme: codeTheme,
+        hasRichBlocks: hasRichBlocks,
+        hasComments: hasComments,
+        hasCommentImages: hasCommentImages,
+        typography: typography,
+      );
+
+      final failedToken = await _writeSingleHtmlPass(
+        target,
+        template: template,
+        tokenPrefix: tokenPrefix,
+        inlineAssets: inlineAssets,
+      );
+      if (failedToken == null) return;
+      final failed = inlineAssets.remove(failedToken);
+      if (failed == null) return;
+      placeholders.remove(failed.source);
+    }
+  }
+
+  static String _renderSingleHtmlTemplate(
+    List<DiaryExportEntry> entries, {
+    required DiaryExportOptions options,
+    required DiaryExportLabels labels,
+    required Map<String, String> placeholders,
+    required String documentTitle,
+    required String languageTag,
+    required List<String> fontFamilies,
+    required DiaryExportBookLayout? book,
+    required DiaryExportCodeTheme? codeTheme,
+    required bool hasRichBlocks,
+    required bool hasComments,
+    required bool hasCommentImages,
+    required DiaryTypography typography,
+  }) {
+    const markup = DiaryHtmlMarkup.html;
+    final body = DiaryHtmlBody(
+      markup: markup,
+      labels: labels,
+      images: placeholders,
+      code: codeTheme,
+      typography: typography,
+    );
+    final out = StringBuffer()
+      ..write('<!DOCTYPE html>\n<html lang="${_attr(languageTag)}">\n<head>\n')
+      ..write('<meta charset="utf-8">\n')
+      ..write(
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
+      )
+      ..write('<meta name="generator" content="Jotsy">\n')
+      ..write('<title>${_text(documentTitle)}</title>\n')
+      ..write(
+        '<style>$_css${codeTheme == null ? '' : _codeCss(codeTheme)}'
+        '${_fontCss(fontFamilies)}'
+        '${typography.panguSpacing ? _panguCss : ''}'
+        '${book == null ? '' : _bookCss}'
+        '${hasRichBlocks ? _blocksCss() : ''}'
+        '${hasComments ? _commentsCss : ''}'
+        '${hasCommentImages ? _commentImagesCss : ''}</style>\n',
+      )
+      ..write('</head>\n<body>\n<main>\n');
+    if (book != null) {
+      _writeBook(out, book, options: options, labels: labels, body: body);
+    } else {
+      for (final entry in entries) {
+        body.writeEntry(out, entry, includeMeta: options.includeMeta);
+      }
+    }
+    out
+      ..write('<footer>${_text(labels.exportedBy)}</footer>\n')
+      ..write('</main>\n</body>\n</html>\n');
+    final result = out.toString();
+    out.clear();
+    return result;
+  }
+
+  /// 执行一轮单篇 HTML 顺序背压写盘；若某张源图读取失败返回其占位 token 以便剔除重写。
+  static Future<String?> _writeSingleHtmlPass(
+    File target, {
+    required String template,
+    required String tokenPrefix,
+    required Map<
+      String,
+      ({String source, DiaryExportMediaFile file, String mimeType})
+    >
+    inlineAssets,
+  }) async {
+    // 直接使用 RandomAccessFile 顺序异步落盘：每次 48 KiB 编码写出后强制 await，
+    // 对本地文件与内存 data: 大图同时施加严格背压，避免 IOSink 内部缓冲无限积压。
+    final raf = await target.open(mode: FileMode.write);
+    try {
+      if (inlineAssets.isEmpty) {
+        await raf.writeFrom(utf8.encode(template));
+      } else {
+        final escapedPrefix = RegExp.escape(tokenPrefix);
+        final pattern = RegExp('src="($escapedPrefix\\d+__)"');
+        var cursor = 0;
+        for (final match in pattern.allMatches(template)) {
+          final token = match.group(1);
+          final asset = token == null ? null : inlineAssets[token];
+          if (asset == null) continue;
+          // 只替换属性引号内部的 token（保留前导 `src="` 与尾随 `"`）。
+          final tokenStart = match.start + 5;
+          final tokenEnd = match.end - 1;
+          if (tokenStart > cursor) {
+            await raf.writeFrom(
+              utf8.encode(template.substring(cursor, tokenStart)),
+            );
+          }
+          await raf.writeFrom(ascii.encode('data:${asset.mimeType};base64,'));
+          final streamed = await _streamBase64(raf, asset.file);
+          if (!streamed) {
+            return token;
+          }
+          cursor = tokenEnd;
+        }
+        if (cursor < template.length) {
+          await raf.writeFrom(utf8.encode(template.substring(cursor)));
+        }
+      }
+      await raf.flush();
+      return null;
+    } finally {
+      await raf.close();
+    }
+  }
+
+  static String _generateInlineTokenPrefix() {
+    final random = Random.secure();
+    final buffer = StringBuffer('__JOTSY_INLINE_');
+    for (var i = 0; i < 16; i++) {
+      buffer.write(random.nextInt(256).toRadixString(16).padLeft(2, '0'));
+    }
+    buffer.write('_');
+    return buffer.toString();
+  }
+
+  /// 分块（48 KiB，严格为 3 字节整数倍）将图片流式 base64 写入文件，
+  /// 每块通过 `await raf.writeFrom` 施加确定性背压，避免大 `data:` 图或慢盘
+  /// 写入时在缓冲队列中积压整张图的 Base64。
+  ///
+  /// 仅捕获读取源图片文件时的 `IOException` / `FileSystemException` 并返回
+  /// `false`（让上层剔除该失效图并干净重写）；目标文件写入错误照常向上抛出。
+  static Future<bool> _streamBase64(
+    RandomAccessFile raf,
+    DiaryExportMediaFile mediaFile,
+  ) async {
+    const chunkSize = 48 * 1024; // 49152 % 3 == 0
+    final inMemory = mediaFile.bytes;
+    if (inMemory != null) {
+      for (var offset = 0; offset < inMemory.length; offset += chunkSize) {
+        final end = offset + chunkSize < inMemory.length
+            ? offset + chunkSize
+            : inMemory.length;
+        final encoded = base64Encode(
+          Uint8List.sublistView(inMemory, offset, end),
+        );
+        await raf.writeFrom(ascii.encode(encoded));
+      }
+      return true;
+    }
+    final file = mediaFile.file;
+    if (file == null) return false;
+    final RandomAccessFile handle;
+    try {
+      handle = await file.open();
+    } on IOException {
+      return false;
+    }
+    try {
+      final buffer = Uint8List(chunkSize);
+      while (true) {
+        var filled = 0;
+        try {
+          while (filled < chunkSize) {
+            final read = await handle.readInto(buffer, filled, chunkSize);
+            if (read <= 0) break;
+            filled += read;
+          }
+        } on IOException {
+          return false;
+        }
+        if (filled <= 0) break;
+        final encoded = base64Encode(Uint8List.sublistView(buffer, 0, filled));
+        await raf.writeFrom(ascii.encode(encoded));
+        if (filled < chunkSize) break;
+      }
+      return true;
+    } finally {
+      try {
+        await handle.close();
+      } on IOException {
+        // 源句柄关闭失败不遮蔽主流程。
+      }
+    }
   }
 
   static void _writeBook(

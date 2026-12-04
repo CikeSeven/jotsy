@@ -11,6 +11,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../../../utils/date_picker_range.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/expressive_choice_tile.dart';
@@ -37,6 +38,40 @@ class DiaryExportPage extends ConsumerStatefulWidget {
 
 class _DiaryExportPageState extends ConsumerState<DiaryExportPage> {
   DiaryExportScope _scope = const DiaryExportScope();
+  bool _loadingExport = false;
+
+  Future<void> _startExport(List<DiaryExportCandidate> matched) async {
+    if (_loadingExport || matched.isEmpty) {
+      return;
+    }
+    setState(() => _loadingExport = true);
+    final List<DiaryWithTags> diaries;
+    try {
+      diaries = await runWithActionLoadingOverlay(
+        context,
+        label: context.l10n.commonLoading,
+        task: () => ref.read(appDatabaseProvider).getActiveDiariesByIds(
+          <String>[for (final candidate in matched) candidate.diaryId],
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() => _loadingExport = false);
+        _showHint(context.l10n.previewExportFailed('$error'));
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _loadingExport = false);
+    await runDiaryExportFlow(
+      context,
+      ref,
+      diaries: diaries,
+      showHint: _showHint,
+    );
+  }
 
   Future<void> _selectRange(DiaryExportRange range) async {
     if (range != DiaryExportRange.custom) {
@@ -105,8 +140,8 @@ class _DiaryExportPageState extends ConsumerState<DiaryExportPage> {
             loading: () => const DelayedLoadingIndicator(),
             error: (Object error, StackTrace _) =>
                 Center(child: Text(l10n.previewExportFailed('$error'))),
-            data: (List<DiaryWithTags> diaries) {
-              final matched = _scope.apply(diaries, DateTime.now());
+            data: (List<DiaryExportCandidate> entries) {
+              final matched = _scope.applyCandidates(entries, DateTime.now());
               return Column(
                 children: <Widget>[
                   Expanded(child: _buildScope(l10n, tags)),
@@ -194,7 +229,10 @@ class _DiaryExportPageState extends ConsumerState<DiaryExportPage> {
     );
   }
 
-  Widget _buildFooter(AppLocalizations l10n, List<DiaryWithTags> matched) {
+  Widget _buildFooter(
+    AppLocalizations l10n,
+    List<DiaryExportCandidate> matched,
+  ) {
     final theme = Theme.of(context);
     // 宽窗口：底部按钮区与上方内容列同宽居中。
     return FormWidthBar(
@@ -227,16 +265,9 @@ class _DiaryExportPageState extends ConsumerState<DiaryExportPage> {
               ),
               const SizedBox(height: AppSpacing.m),
               FilledButton.icon(
-                onPressed: matched.isEmpty
+                onPressed: matched.isEmpty || _loadingExport
                     ? null
-                    : () => unawaited(
-                        runDiaryExportFlow(
-                          context,
-                          ref,
-                          diaries: matched,
-                          showHint: _showHint,
-                        ),
-                      ),
+                    : () => unawaited(_startExport(matched)),
                 icon: const FaIcon(FontAwesomeIcons.fileExport, size: 16),
                 label: Text(l10n.diaryExportNext),
               ),

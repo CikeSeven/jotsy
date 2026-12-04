@@ -7,6 +7,7 @@ import '../../../core/services/app_update_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/expressive_image_frame.dart';
 import '../../widgets/expressive_loading_indicator.dart';
+import '../../widgets/long_image/long_image_policy.dart';
 import '../models/app_update_state.dart';
 import '../widgets/app_update_badge.dart';
 import '../widgets/app_update_labels.dart';
@@ -48,8 +49,15 @@ class AppUpdateStatusSection extends StatelessWidget {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.asset(
-                        _appIconAssetPath,
+                      child: Image(
+                        image: boundedImageProvider(
+                          const AssetImage(_appIconAssetPath),
+                          width: (42 * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                          height: (42 * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                          cover: true,
+                        ),
                         width: 42,
                         height: 42,
                         fit: BoxFit.cover,

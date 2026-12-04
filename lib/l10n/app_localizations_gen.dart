@@ -37372,6 +37372,106 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Active days this week'**
   String get todoAchieveExploreWeek;
+
+  /// Habit editor section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get todoHabitRemindersLabel;
+
+  /// Fixed-time habit reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed times'**
+  String get todoHabitReminderFixed;
+
+  /// Add a fixed reminder time.
+  ///
+  /// In en, this message translates to:
+  /// **'Add time'**
+  String get todoHabitReminderAddTime;
+
+  /// Toggle for interval habit reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval reminders'**
+  String get todoHabitReminderInterval;
+
+  /// Start of the daily reminder window.
+  ///
+  /// In en, this message translates to:
+  /// **'Start {time}'**
+  String todoHabitReminderStart(String time);
+
+  /// End of the daily reminder window.
+  ///
+  /// In en, this message translates to:
+  /// **'End {time}'**
+  String todoHabitReminderEnd(String time);
+
+  /// Validation message for an inverted reminder window.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a start time earlier than the end time.'**
+  String get todoHabitReminderInvalidWindow;
+
+  /// Whole hour option for an interval.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} hour} other{{count} hours}}'**
+  String todoHabitReminderHours(int count);
+
+  /// One and a half hour interval option.
+  ///
+  /// In en, this message translates to:
+  /// **'1.5 hours'**
+  String get todoHabitReminderHourAndHalf;
+
+  /// Short interval summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {interval}'**
+  String todoHabitReminderEvery(String interval);
+
+  /// Interval, time window, and behind-pace reminder rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {interval} · {start}–{end} · Only when behind'**
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  );
+
+  /// Habit details reminder summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders {times}'**
+  String todoHabitReminderSummary(String times);
+
+  /// Notification with no daily habit progress.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-ins today'**
+  String get todoHabitReminderEmptyDay;
+
+  /// Notification with no weekly habit progress.
+  ///
+  /// In en, this message translates to:
+  /// **'No check-ins this week'**
+  String get todoHabitReminderEmptyWeek;
+
+  /// Notification heading with daily habit progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {progress}'**
+  String todoHabitReminderProgressDay(String progress);
+
+  /// Notification heading with weekly habit progress.
+  ///
+  /// In en, this message translates to:
+  /// **'This week {progress}'**
+  String todoHabitReminderProgressWeek(String progress);
 }
 
 class _AppLocalizationsDelegate

@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
 import '../viewmodels/todo_reminder_pick.dart';
+import 'todo_time_picker.dart';
 import 'todo_labels.dart';
 import 'todo_sheet.dart';
 
@@ -98,16 +99,13 @@ class _ReminderSheetState extends State<_ReminderSheet> {
     );
     if (pickedDate == null || !mounted) return;
     final initial = _dueMinute ?? widget.allDayMinute;
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: initial ~/ 60, minute: initial % 60),
-    );
+    final pickedTime = await pickTodoTime(context, initial);
     if (pickedTime == null || !mounted) return;
     final pick = resolveTodoReminderPick(
       due: due,
       dueMinute: _dueMinute,
       date: pickedDate,
-      minute: pickedTime.hour * 60 + pickedTime.minute,
+      minute: pickedTime,
     );
     final move = pick.dueMove;
     if (move != null) {

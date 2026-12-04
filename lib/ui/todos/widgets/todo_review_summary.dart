@@ -8,7 +8,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../widgets/animated_rolling_text.dart';
 import '../controllers/todo_focus_controller.dart';
-import '../viewmodels/todo_focus_format.dart';
+import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import '../viewmodels/todo_review_stats.dart';
 
 /// 待办回顾：左侧两行数字（“本周完成 N 件”“连续 N 天”，第一次出现时从 0

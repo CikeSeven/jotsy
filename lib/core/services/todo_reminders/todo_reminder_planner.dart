@@ -17,6 +17,7 @@ class PlannedReminder {
     required this.fireAt,
     this.snooze = false,
     this.digest = false,
+    this.habit = false,
   });
 
   /// 通知 id：由 [todoId] 与 [fireAt] 决定（见 [todoReminderNotificationId]），
@@ -38,11 +39,13 @@ class PlannedReminder {
   /// 是不是每日摘要（见 `planTodoDigests`）：[todoId] 为空，通知不带“完成 /
   /// 稍后提醒”按钮，点开切到待办 Tab 的“今天”。
   final bool digest;
+  final bool habit;
 
   /// 通知的 payload：点开或按通知上的按钮时据此找到待办与这一次。
   String get payload => encodeTodoReminderPayload(
     todoId: todoId,
     occurrence: formatAnniversaryDate(occurrence),
+    habit: habit,
   );
 
   @override
@@ -55,7 +58,8 @@ class PlannedReminder {
       other.dueMinute == dueMinute &&
       other.fireAt == fireAt &&
       other.snooze == snooze &&
-      other.digest == digest;
+      other.digest == digest &&
+      other.habit == habit;
 
   @override
   int get hashCode => Object.hash(
@@ -67,27 +71,41 @@ class PlannedReminder {
     fireAt,
     snooze,
     digest,
+    habit,
   );
 }
 
 /// 通知 payload 的前缀：对账时只认带这个前缀的待办通知，不碰别的通知。
 const String kTodoReminderPayloadPrefix = 'todo:';
+const String kTodoHabitPayloadPrefix = 'todo-habit:';
+
+bool isScheduledTodoPayload(String payload) =>
+    payload.startsWith(kTodoReminderPayloadPrefix) ||
+    payload.startsWith(kTodoHabitPayloadPrefix);
 
 String encodeTodoReminderPayload({
   required String todoId,
   required String occurrence,
+  bool habit = false,
 }) =>
-    '$kTodoReminderPayloadPrefix${jsonEncode(<String, Object?>{'t': todoId, 'o': occurrence})}';
+    '${habit ? kTodoHabitPayloadPrefix : kTodoReminderPayloadPrefix}'
+    '${jsonEncode(<String, Object?>{'t': todoId, 'o': occurrence})}';
 
 /// 解析 payload；不是待办通知或格式不对时为 null。
-({String todoId, String occurrence})? decodeTodoReminderPayload(
-  String? payload,
-) {
-  if (payload == null || !payload.startsWith(kTodoReminderPayloadPrefix)) {
+({String todoId, String occurrence, bool habit})? decodeTodoReminderPayload(
+  String? payload, {
+  bool includeHabits = false,
+}) {
+  if (payload == null) return null;
+  final habit = payload.startsWith(kTodoHabitPayloadPrefix);
+  final prefix = habit && includeHabits
+      ? kTodoHabitPayloadPrefix
+      : kTodoReminderPayloadPrefix;
+  if (!payload.startsWith(prefix)) {
     return null;
   }
   // payload 之后可能追加了以 `|` 分隔的外观信息（见 TodoNotificationRequest）。
-  final body = payload.substring(kTodoReminderPayloadPrefix.length);
+  final body = payload.substring(prefix.length);
   final bar = body.indexOf('|');
   try {
     final node = jsonDecode(bar < 0 ? body : body.substring(0, bar));
@@ -95,7 +113,10 @@ String encodeTodoReminderPayload({
     final todoId = node['t'];
     final occurrence = node['o'];
     if (todoId is! String || occurrence is! String) return null;
-    return (todoId: todoId, occurrence: occurrence);
+    if (habit && (todoId.isEmpty || parseAnniversaryDate(occurrence) == null)) {
+      return null;
+    }
+    return (todoId: todoId, occurrence: occurrence, habit: habit);
   } on FormatException {
     return null;
   }
@@ -168,7 +189,7 @@ List<PlannedReminder> planTodoReminders({
   }
 
   for (final row in todos) {
-    if (row.completedAt != null) continue;
+    if (row.completedAt != null || row.habit != null) continue;
     final dueText = row.dueDate;
     final due = dueText == null ? null : parseAnniversaryDate(dueText);
     final snoozed = row.snoozedUntil?.toLocal();

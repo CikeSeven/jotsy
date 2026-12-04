@@ -29,6 +29,7 @@ class TodoHabitDraft {
     required this.presetsText,
     required this.colorKey,
     required this.icon,
+    this.reminders = const TodoHabitReminders.none(),
   });
 
   /// 空白草稿（新建）：打勾、每天 1 次。
@@ -73,6 +74,7 @@ class TodoHabitDraft {
       colorKey: habit.colorKey,
       icon: TodoHabitIcon.values.asNameMap()[habit.iconKey],
       keepIcon: false,
+      reminders: habit.reminders,
     );
   }
 
@@ -91,6 +93,9 @@ class TodoHabitDraft {
   final int times;
   final String presetsText;
   final String colorKey;
+  final TodoHabitReminders reminders;
+
+  bool get allowsInterval => TodoHabit.allowsInterval(kind, period, mode);
 
   /// null 为按方式的默认图标。
   final TodoHabitIcon? icon;
@@ -113,6 +118,7 @@ class TodoHabitDraft {
     String? colorKey,
     TodoHabitIcon? icon,
     bool keepIcon = true,
+    TodoHabitReminders? reminders,
   }) => TodoHabitDraft(
     kind: kind ?? this.kind,
     checkGoal: checkGoal ?? this.checkGoal,
@@ -126,6 +132,7 @@ class TodoHabitDraft {
     presetsText: presetsText ?? this.presetsText,
     colorKey: colorKey ?? this.colorKey,
     icon: icon ?? (keepIcon ? this.icon : null),
+    reminders: reminders ?? this.reminders,
   );
 
   /// 换方式：目标换成这种方式的常用起点（计时 30 分钟，数值留空让人填），
@@ -222,6 +229,7 @@ class TodoHabitDraft {
         presets: presets,
         colorKey: colorKey,
         iconKey: iconKey,
+        reminders: reminders,
       );
     }
     return TodoHabit(
@@ -234,6 +242,7 @@ class TodoHabitDraft {
       presets: presets,
       colorKey: colorKey,
       iconKey: iconKey,
+      reminders: reminders,
     );
   }
 

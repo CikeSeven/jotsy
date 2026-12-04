@@ -10,10 +10,11 @@ import '../../../core/services/app_service.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../widgets/todo_habit_amount_dialog.dart';
 import '../widgets/todo_habit_editor_sheet.dart';
 import 'todo_actions.dart';
+import 'todo_reminder_permission.dart';
 
 /// 打卡的写入流程：记一次、请休息、删记录、新建 / 编辑、结束 / 恢复与删除。
 ///
@@ -70,15 +71,9 @@ Future<void> quickLogTodoHabit(
   WidgetRef ref,
   TodoHabitEntry entry,
 ) async {
-  final habit = entry.habit;
-  final double? value;
-  if (habit.kind == TodoHabitKind.check) {
-    value = 1;
-  } else if (habit.presets.isNotEmpty) {
-    value = habit.presets.first;
-  } else {
-    value = await showTodoHabitAmountDialog(context, habit);
-  }
+  final value =
+      entry.habit.quickLogValue ??
+      await showTodoHabitAmountDialog(context, entry.habit);
   if (value == null || !context.mounted) return;
   await logTodoHabit(context, ref, entry, value);
 }
@@ -130,7 +125,11 @@ Future<void> deleteTodoHabitLog(
 /// 新建打卡：弹出编辑面板，保存后写库，返回新打卡的业务 id。
 Future<String?> createTodoHabitFlow(BuildContext context, WidgetRef ref) async {
   final database = ref.read(appDatabaseProvider);
-  final result = await showTodoHabitEditorSheet(context);
+  final result = await showTodoHabitEditorSheet(
+    context,
+    onReminderAdded: (sheet) =>
+        unawaited(ensureTodoReminderPermission(sheet, ref)),
+  );
   if (result == null) return null;
   return database.createTodoHabit(
     TodoHabitInput(title: result.title, habit: result.habit),
@@ -148,6 +147,8 @@ Future<void> editTodoHabitFlow(
     context,
     initialTitle: entry.row.title,
     initial: entry.habit,
+    onReminderAdded: (sheet) =>
+        unawaited(ensureTodoReminderPermission(sheet, ref)),
   );
   if (result == null) return;
   if (result.title != entry.row.title) {

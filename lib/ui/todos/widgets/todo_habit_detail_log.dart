@@ -17,7 +17,7 @@ import '../controllers/todo_focus_flow.dart';
 import '../controllers/todo_habit_actions.dart';
 import '../providers/todo_habit_providers.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../viewmodels/todo_habit_style.dart';
 import 'todo_habit_ring.dart';
 import 'todo_habit_tile.dart';

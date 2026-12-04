@@ -6,7 +6,7 @@ import 'package:node_diary/ui/todos/controllers/todo_focus_audio_synth.dart';
 import 'package:node_diary/ui/todos/controllers/todo_focus_sound.dart';
 import 'package:node_diary/ui/todos/models/todo_focus_run.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
-import 'package:node_diary/ui/todos/viewmodels/todo_focus_format.dart';
+import 'package:node_diary/core/services/todo_reminders/todo_focus_format.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_focus_motion.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_shapes.dart';
 

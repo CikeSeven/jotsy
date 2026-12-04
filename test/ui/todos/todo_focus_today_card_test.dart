@@ -9,7 +9,7 @@ import 'package:node_diary/ui/todos/models/todo_settings.dart';
 import 'package:node_diary/ui/todos/pages/todo_focus_page.dart';
 import 'package:node_diary/ui/todos/pages/todos_page.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
-import 'package:node_diary/ui/todos/viewmodels/todo_focus_format.dart';
+import 'package:node_diary/core/services/todo_reminders/todo_focus_format.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_banner.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_today_card.dart';
 import 'package:node_diary/ui/widgets/container_transform/container_transform_route.dart';

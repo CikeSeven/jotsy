@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../viewmodels/todo_achievements.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../viewmodels/todo_milestones.dart';
 
 /// 成就页、探索页成就卡与里程碑弹窗里的写法（纯展示，无副作用）。

@@ -16,17 +16,17 @@ import '../controllers/todo_habit_actions.dart';
 import '../providers/todo_habit_providers.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../widgets/todo_habit_detail_log.dart';
 import '../widgets/todo_habit_detail_stats.dart';
+import '../widgets/todo_habit_reminder_fields.dart';
 import '../widgets/todo_habit_tile.dart';
 import '../widgets/todo_view_hero.dart';
 import '../viewmodels/todo_habit_style.dart';
 
 /// 打卡详情的可拖动底部面板（打开时占屏高 72%，上拉吸附到全屏）。
 ///
-/// 打卡有自己的详情，不走待办的 `TodoDetailBody`：它没有截止日、步骤与
-/// 提醒，核心是记录与统计（见 `docs/rules/todos.md` 的例外）。内容自上而下：
+/// 打卡详情以记录与统计为核心，内容自上而下：
 /// 名字与菜单（编辑 / 结束 / 删除）→ 大进度环、补记的日子、记一次的按钮与
 /// 那天的记录（[TodoHabitDetailLog]）→ 连续、累计、完成率与热力图
 /// （[TodoHabitDetailStats]）。
@@ -174,6 +174,7 @@ class _Header extends StatelessWidget {
     final scheme = theme.colorScheme;
     final colors = todoHabitColorsOf(entry, scheme);
     final summary = TodoHabitFormat.summary(l10n, entry.habit);
+    final reminderSummary = formatHabitReminderSummary(context, entry.habit);
     return Row(
       children: <Widget>[
         TodoIconBlock(
@@ -204,6 +205,13 @@ class _Header extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
+              if (reminderSummary != null)
+                Text(
+                  reminderSummary,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ),

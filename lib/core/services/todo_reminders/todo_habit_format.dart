@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
-import '../../../core/database/app_database.dart';
+import '../../database/app_database.dart';
 import 'todo_focus_format.dart';
 
 /// 打卡里数值的写法（纯展示，无副作用）。

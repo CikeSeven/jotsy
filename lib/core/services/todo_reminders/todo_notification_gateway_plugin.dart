@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show PluginUtilities;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -13,6 +15,9 @@ import 'todo_notification_actions.dart';
 import 'todo_notification_gateway.dart';
 import 'todo_reminder_planner.dart';
 
+part 'todo_notification_platform.dart';
+part 'todo_notification_android.dart';
+
 /// 待办提醒的通知渠道（Android 8+）。id 一经发布不能改：用户在系统里对渠道
 /// 做的设置（静音、关闭）跟着 id 走。
 const String kTodoNotificationChannelId = 'todo_reminders';
@@ -21,124 +26,6 @@ const String kTodoNotificationChannelId = 'todo_reminders';
 const MethodChannel todoNotificationsChannel = MethodChannel(
   'com.jotsy.diary/notifications',
 );
-
-/// 打开系统里本应用的通知设置（权限被拒后从设置页跳过去）；平台不支持或
-/// 打不开时返回 false。
-Future<bool> openTodoNotificationSettings() =>
-    _invokeSettingsMethod('openNotificationSettings', defaultValue: false);
-
-/// 打开系统里本应用的“闹钟和提醒”权限页（Android 12+）。
-Future<bool> requestTodoExactAlarmPermission() =>
-    _invokeSettingsMethod('requestExactAlarmsPermission', defaultValue: false);
-
-/// 系统是否已对本应用关闭电池优化（忽略后台限制）；非 Android 平台恒为 true。
-Future<bool> isIgnoringTodoBatteryOptimizations() async {
-  if (!AppPlatform.isAndroid) return true;
-  return _invokeSettingsMethod(
-    'isIgnoringBatteryOptimizations',
-    defaultValue: true,
-  );
-}
-
-/// 引导用户关闭对本应用的电池优化（Android 6+）；支持时弹出系统弹窗或跳转设置页。
-Future<bool> requestIgnoreTodoBatteryOptimizations() async {
-  if (!AppPlatform.isAndroid) return true;
-  return _invokeSettingsMethod(
-    'requestIgnoreBatteryOptimizations',
-    defaultValue: false,
-  );
-}
-
-/// 尽量直达厂商“自启动 / 后台运行管理”设置页，不支持时回落到系统应用详情页。
-Future<bool> openTodoAutoStartSettings() =>
-    _invokeSettingsMethod('openAutoStartSettings', defaultValue: false);
-
-Future<bool> _invokeSettingsMethod(
-  String method, {
-  required bool defaultValue,
-}) async {
-  try {
-    return await todoNotificationsChannel.invokeMethod<bool>(method) ??
-        defaultValue;
-  } on MissingPluginException {
-    return defaultValue;
-  } on PlatformException {
-    return defaultValue;
-  }
-}
-
-/// 一条待办通知在各平台上的外观：渠道、优先级、锁屏可见性与两个按钮。
-/// iOS / 桌面排提醒与后台排“稍后提醒”共用，保证外观一致。每日摘要不对应
-/// 某条待办，不带按钮（[actions] 为 false）。
-NotificationDetails todoNotificationDetails({
-  required TodoNotificationTexts texts,
-  required int snoozeMinutes,
-  required bool hideOnLockScreen,
-  bool actions = true,
-}) {
-  final darwin = actions
-      ? const DarwinNotificationDetails(
-          categoryIdentifier: kTodoDarwinCategoryId,
-        )
-      : const DarwinNotificationDetails();
-  return NotificationDetails(
-    android: AndroidNotificationDetails(
-      kTodoNotificationChannelId,
-      texts.channelName,
-      channelDescription: texts.channelDescription,
-      icon: 'ic_stat_todo',
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.reminder,
-      visibility: hideOnLockScreen
-          ? NotificationVisibility.private
-          : NotificationVisibility.public,
-      actions: <AndroidNotificationAction>[
-        if (actions) ...<AndroidNotificationAction>[
-          AndroidNotificationAction(kTodoCompleteActionId, texts.complete),
-          AndroidNotificationAction(
-            todoNotificationActionId(snoozeMinutes),
-            texts.snooze,
-          ),
-        ],
-      ],
-    ),
-    iOS: darwin,
-    macOS: darwin,
-    linux: LinuxNotificationDetails(
-      actions: <LinuxNotificationAction>[
-        if (actions) ...<LinuxNotificationAction>[
-          LinuxNotificationAction(
-            key: kTodoCompleteActionId,
-            label: texts.complete,
-          ),
-          LinuxNotificationAction(
-            key: todoNotificationActionId(snoozeMinutes),
-            label: texts.snooze,
-          ),
-        ],
-      ],
-    ),
-    windows: WindowsNotificationDetails(
-      actions: <WindowsAction>[
-        if (actions) ...<WindowsAction>[
-          WindowsAction(
-            content: texts.complete,
-            arguments: kTodoCompleteActionId,
-          ),
-          WindowsAction(
-            content: texts.snooze,
-            arguments: todoNotificationActionId(snoozeMinutes),
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-/// iOS / macOS 的通知分类（按钮在分类里预先登记）。“稍后提醒”的时长按默认
-/// 10 分钟登记；分类在初始化时定下，之后改设置的时长只影响 Android 与桌面。
-const String kTodoDarwinCategoryId = 'todo_reminder';
 
 /// 手机端通知网关：
 /// - Android：经原生 `TodoReminderManager` 使用 `AlarmManager.setAlarmClock` +
@@ -149,17 +36,21 @@ class PluginTodoNotificationGateway
     with TodoFocusPluginNotifications
     implements TodoNotificationGateway {
   PluginTodoNotificationGateway({FlutterLocalNotificationsPlugin? plugin})
-    : plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : plugin = plugin ?? FlutterLocalNotificationsPlugin(),
+      _background = false;
 
   // 后台动作的引擎已由原生/插件启动，不需要再次注册通知回调。
   PluginTodoNotificationGateway.forBackground(this._texts)
-    : plugin = FlutterLocalNotificationsPlugin();
+    : plugin = FlutterLocalNotificationsPlugin(),
+      _background = true;
 
   @override
   final FlutterLocalNotificationsPlugin plugin;
   TodoNotificationTexts? _texts;
   void Function(TodoNotificationEvent event)? _onEvent;
   bool _initialized = false;
+  final bool _background;
+  final Set<String> _registeredHabitCategories = <String>{};
 
   @protected
   TodoNotificationTexts get texts => _texts!;
@@ -173,25 +64,12 @@ class PluginTodoNotificationGateway
     _onEvent = onEvent;
     if (_initialized) return;
 
-    final darwin = DarwinInitializationSettings(
+    // Darwin 的插件初始化会整组覆盖分类。保留系统里已有的打卡按钮分类，
+    // 其中可能还有上次运行排程或已经投递的通知在引用。
+    const darwin = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
-      notificationCategories: <DarwinNotificationCategory>[
-        DarwinNotificationCategory(
-          kTodoDarwinCategoryId,
-          actions: <DarwinNotificationAction>[
-            DarwinNotificationAction.plain(
-              kTodoCompleteActionId,
-              texts.complete,
-            ),
-            DarwinNotificationAction.plain(
-              todoNotificationActionId(10),
-              texts.snooze,
-            ),
-          ],
-        ),
-      ],
     );
     final initialized = await plugin.initialize(
       settings: InitializationSettings(
@@ -232,37 +110,48 @@ class PluginTodoNotificationGateway
             if (callbackHandle != null) 'actionCallbackHandle': callbackHandle,
           });
       await _cancelLegacyAndroidPluginReminders();
+    } else if (AppPlatform.isIOS || AppPlatform.isMacOS) {
+      await _registerDarwinCategory(kTodoDarwinCategoryId, {
+        kTodoCompleteActionId: texts.complete,
+        todoNotificationActionId(10): texts.snooze,
+      });
     }
     _initialized = true;
   }
 
-  Future<Object?> _handleAndroidChannelCall(MethodCall call) async {
-    if (call.method == 'onNotificationAction') {
-      final args = call.arguments as Map<dynamic, dynamic>?;
-      final event = TodoNotificationEvent.fromResponse(
-        actionId: args?['actionId'] as String?,
-        payload: args?['payload'] as String?,
-      );
-      final onEvent = _onEvent;
-      if (event == null || onEvent == null) return false;
-      onEvent(event);
-      return true;
-    }
-    return null;
-  }
+  Future<void> _registerDarwinCategory(
+    String id,
+    Map<String, String> actions,
+  ) => todoNotificationsChannel.invokeMethod<void>('registerTodoCategory', {
+    'id': id,
+    'actions': [
+      for (final entry in actions.entries)
+        {'id': entry.key, 'title': entry.value},
+    ],
+  });
 
-  /// 清理旧版本留在 `flutter_local_notifications` 队列里的待办闹钟，防止升级后重复响铃。
-  Future<void> _cancelLegacyAndroidPluginReminders() async {
-    try {
-      final legacy = await plugin.pendingNotificationRequests();
-      for (final request in legacy) {
-        if (request.payload?.startsWith(kTodoReminderPayloadPrefix) ?? false) {
-          await plugin.cancel(id: request.id);
-        }
+  Future<NotificationDetails> notificationDetailsFor(
+    TodoNotificationRequest request,
+  ) async {
+    final label = request.habitAction?.label;
+    if (label != null &&
+        !_background &&
+        (AppPlatform.isIOS || AppPlatform.isMacOS)) {
+      final category = _habitCategory(label);
+      if (!_registeredHabitCategories.contains(category)) {
+        await _registerDarwinCategory(category, {
+          kTodoHabitCheckInActionId: label,
+        });
+        _registeredHabitCategories.add(category);
       }
-    } catch (error) {
-      debugPrint('todo reminders: legacy cleanup skipped: $error');
     }
+    return todoNotificationDetails(
+      texts: texts,
+      snoozeMinutes: request.snoozeMinutes,
+      hideOnLockScreen: request.hideOnLockScreen,
+      actions: request.hasTodoActions,
+      habitActionLabel: label,
+    );
   }
 
   @override
@@ -352,9 +241,7 @@ class PluginTodoNotificationGateway
       return <int, String>{
         for (final entry in entries ?? const <Map<dynamic, dynamic>>[])
           if (entry['id'] is int && entry['payload'] is String)
-            if ((entry['payload'] as String).startsWith(
-              kTodoReminderPayloadPrefix,
-            ))
+            if (isScheduledTodoPayload(entry['payload'] as String))
               entry['id'] as int: entry['payload'] as String,
       };
     }
@@ -362,8 +249,7 @@ class PluginTodoNotificationGateway
     return <int, String>{
       for (final request in requests)
         if (request.payload case final payload?)
-          if (payload.startsWith(kTodoReminderPayloadPrefix))
-            request.id: payload,
+          if (isScheduledTodoPayload(payload)) request.id: payload,
     };
   }
 
@@ -374,12 +260,7 @@ class PluginTodoNotificationGateway
       return;
     }
 
-    final details = todoNotificationDetails(
-      texts: texts,
-      snoozeMinutes: request.snoozeMinutes,
-      hideOnLockScreen: request.hideOnLockScreen,
-      actions: !request.reminder.digest,
-    );
+    final details = await notificationDetailsFor(request);
     // 规划器已用本地日期计算出绝对时刻。传 UTC 可防止平台在夏令时回拨
     // 的重叠时段重新解释本地时刻。
     final fireAt = tz.TZDateTime.from(request.reminder.fireAt, tz.UTC);
@@ -406,46 +287,6 @@ class PluginTodoNotificationGateway
         rethrow;
       }
       await scheduleWithMode(false);
-    }
-  }
-
-  Future<void> _scheduleAndroidNative(TodoNotificationRequest request) async {
-    final localFireAt = request.reminder.fireAt.toLocal();
-    Future<void> invokeWithMode(bool exact) => todoNotificationsChannel
-        .invokeMethod<void>('scheduleReminder', <String, Object?>{
-          'id': request.id,
-          'todoId': request.reminder.todoId,
-          'occurrence': formatAnniversaryDate(request.reminder.occurrence),
-          'title': request.reminder.title,
-          'body': request.body,
-          'payload': request.payloadForAlarmMode(exact),
-          'fireAtMillis': localFireAt.millisecondsSinceEpoch,
-          'localYear': localFireAt.year,
-          'localMonth': localFireAt.month,
-          'localDay': localFireAt.day,
-          'localHour': localFireAt.hour,
-          'localMinute': localFireAt.minute,
-          'snoozeMinutes': request.snoozeMinutes,
-          'hideOnLockScreen': request.hideOnLockScreen,
-          'exact': exact,
-          'channelName': texts.channelName,
-          'channelDescription': texts.channelDescription,
-          'completeLabel': texts.complete,
-          'snoozeLabel': texts.snooze,
-          // 每日摘要没有对应的待办，原生通知不加“完成 / 稍后提醒”按钮。
-          'actions': !request.reminder.digest,
-        });
-
-    final exact = request.androidExact ?? true;
-    try {
-      await invokeWithMode(exact);
-    } on PlatformException catch (error) {
-      if (!exact ||
-          (error.code != 'exact_alarms_not_permitted' &&
-              await exactAlarmsAllowed())) {
-        rethrow;
-      }
-      await invokeWithMode(false);
     }
   }
 

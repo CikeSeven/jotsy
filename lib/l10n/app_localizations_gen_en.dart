@@ -23871,4 +23871,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoAchieveExploreWeek => 'Active days this week';
+
+  @override
+  String get todoHabitRemindersLabel => 'Reminders';
+
+  @override
+  String get todoHabitReminderFixed => 'Fixed times';
+
+  @override
+  String get todoHabitReminderAddTime => 'Add time';
+
+  @override
+  String get todoHabitReminderInterval => 'Interval reminders';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return 'Start $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return 'End $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow =>
+      'Choose a start time earlier than the end time.';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '$count hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1.5 hours';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return 'Every $interval';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return 'Every $interval · $start–$end · Only when behind';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return 'Reminders $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => 'No check-ins today';
+
+  @override
+  String get todoHabitReminderEmptyWeek => 'No check-ins this week';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return 'Today $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return 'This week $progress';
+  }
 }

@@ -13,6 +13,7 @@ import '../../settings/providers/app_features_provider.dart';
 import '../controllers/todo_reminder_scheduler.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
+import 'todo_habit_providers.dart';
 import 'todo_providers.dart';
 
 /// 系统通知的实现：手机交给系统定时，桌面在进程里计时；不支持的平台为 null。
@@ -26,9 +27,11 @@ final todoNotificationGatewayProvider = Provider<TodoNotificationGateway?>((
       : DesktopTodoNotificationGateway();
 });
 
-/// 点通知要打开的待办（业务 id；每日摘要为空字符串）；首页消费后置回 null。
+typedef TodoNotificationTarget = ({String todoId, bool habit});
+
+/// 点通知要打开的待办或打卡（每日摘要的业务 id 为空）；首页消费后置回 null。
 final todoNotificationOpenRequestProvider =
-    NotifierProvider<TodoNotificationOpenRequest, String?>(
+    NotifierProvider<TodoNotificationOpenRequest, TodoNotificationTarget?>(
       TodoNotificationOpenRequest.new,
     );
 
@@ -50,14 +53,32 @@ final todoReminderSystemStatusProvider =
       );
     });
 
-class TodoNotificationOpenRequest extends Notifier<String?> {
+class TodoNotificationOpenRequest extends Notifier<TodoNotificationTarget?> {
   @override
-  String? build() => null;
+  TodoNotificationTarget? build() => null;
 
-  void request(String todoId) => state = todoId;
+  void request(String todoId, {bool habit = false}) =>
+      state = (todoId: todoId, habit: habit);
 
   void consume() => state = null;
 }
+
+final _habitReminderDataProvider = Provider<TodoHabitReminderData?>((ref) {
+  final rows = ref.watch(todoHabitRowsProvider).value;
+  if (rows == null) return null;
+  final habits = rows
+      .where(
+        (row) =>
+            row.completedAt == null &&
+            (TodoHabit.decode(row.habit)?.hasReminders ?? false),
+      )
+      .toList();
+  if (habits.isEmpty) {
+    return (habits: habits, checkins: const <TodoCheckinRow>[]);
+  }
+  final checkins = ref.watch(todoHabitCheckinsProvider).value;
+  return checkins == null ? null : (habits: habits, checkins: checkins);
+});
 
 /// 要待办页换到的视图（点每日摘要通知时为“今天”，由首页发出）；待办页
 /// 消费后置回 null。待办页还没建好时请求留着，建好时接住。
@@ -94,12 +115,19 @@ final todoReminderSchedulerProvider = Provider<TodoReminderScheduler?>((
     database: ref.read(appDatabaseProvider),
     onOpen: (String todoId) =>
         ref.read(todoNotificationOpenRequestProvider.notifier).request(todoId),
+    onOpenHabit: (String todoId) => ref
+        .read(todoNotificationOpenRequestProvider.notifier)
+        .request(todoId, habit: true),
   );
   ProviderSubscription<AsyncValue<List<TodoRow>>>? openTodosSub;
-  void syncOpenTodosSubscription(bool enabled) {
+  ProviderSubscription<TodoHabitReminderData?>? habitsSub;
+  void syncSubscriptions(bool enabled) {
     if (!enabled) {
       openTodosSub?.close();
       openTodosSub = null;
+      habitsSub?.close();
+      habitsSub = null;
+      scheduler.habitData = null;
       return;
     }
     if (openTodosSub != null) return;
@@ -110,18 +138,24 @@ final todoReminderSchedulerProvider = Provider<TodoReminderScheduler?>((
       final rows = next.value;
       if (rows != null) scheduler.todos = rows;
     }, fireImmediately: true);
+    habitsSub = ref.listen(
+      _habitReminderDataProvider,
+      (_, next) => scheduler.habitData = next,
+      fireImmediately: true,
+    );
   }
 
   ref.onDispose(() {
     openTodosSub?.close();
     openTodosSub = null;
+    habitsSub?.close();
     scheduler.dispose();
   });
   ref.listen<bool>(appFeaturesProvider.select((features) => features.todos), (
     _,
     bool enabled,
   ) {
-    syncOpenTodosSubscription(enabled);
+    syncSubscriptions(enabled);
     if (ref.read(settingsServiceProvider).asData != null) {
       scheduler.enabled = enabled;
     }

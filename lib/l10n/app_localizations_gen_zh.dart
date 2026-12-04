@@ -20972,4 +20972,72 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoAchieveExploreWeek => '这一周有动静的日子';
+
+  @override
+  String get todoHabitRemindersLabel => '提醒';
+
+  @override
+  String get todoHabitReminderFixed => '定时提醒';
+
+  @override
+  String get todoHabitReminderAddTime => '添加时间';
+
+  @override
+  String get todoHabitReminderInterval => '间隔提醒';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return '开始 $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return '结束 $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow => '开始时间必须早于结束时间。';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1.5 小时';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return '每 $interval';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return '每 $interval · $start–$end · 进度落后才提醒';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return '提醒 $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => '今天还没打卡';
+
+  @override
+  String get todoHabitReminderEmptyWeek => '本周还没打卡';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return '今天 $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return '本周 $progress';
+  }
 }

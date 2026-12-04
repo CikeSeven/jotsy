@@ -7,7 +7,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../viewmodels/todo_habit_style.dart';
 import 'todo_habit_ring.dart';
 import 'todo_habit_tile.dart';

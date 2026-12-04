@@ -24797,4 +24797,81 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoAchieveExploreWeek => 'Активные дни на этой неделе';
+
+  @override
+  String get todoHabitRemindersLabel => 'Напоминания';
+
+  @override
+  String get todoHabitReminderFixed => 'По времени';
+
+  @override
+  String get todoHabitReminderAddTime => 'Добавить время';
+
+  @override
+  String get todoHabitReminderInterval => 'Через интервалы';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return 'Начало $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return 'Конец $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow =>
+      'Время начала должно быть раньше времени окончания.';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count часа',
+      many: '$count часов',
+      few: '$count часа',
+      one: '$count час',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1,5 часа';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return 'Интервал $interval';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return 'Интервал $interval · $start–$end · Только при отставании';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return 'Напоминания $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => 'Сегодня ещё нет отметок';
+
+  @override
+  String get todoHabitReminderEmptyWeek => 'На этой неделе ещё нет отметок';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return 'Сегодня $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return 'На этой неделе $progress';
+  }
 }

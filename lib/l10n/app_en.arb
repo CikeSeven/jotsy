@@ -16842,7 +16842,7 @@
   "@aiTaskPrompts": {
     "description": "AI task name."
   },
-  "aiTaskRecap": "Recaps",
+  "aiTaskRecap": "AI recap",
   "@aiTaskRecap": {
     "description": "AI task name."
   },

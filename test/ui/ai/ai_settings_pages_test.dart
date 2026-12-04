@@ -407,4 +407,38 @@ void main() {
       });
     }
   }
+
+  testWidgets('model routing labels recap consistently with AI recap (#477)', (
+    tester,
+  ) async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = lookupAppLocalizations(locale);
+      expect(l10n.aiTaskRecap, l10n.aiRecapTitle);
+    }
+
+    final h = await DiaryDraftsHarness.create(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(h.database),
+          settingsServiceProvider.overrideWith((ref) async => h.settings),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AiModelRoutingPage(),
+        ),
+      ),
+    );
+    await h.settle();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('AI 回顾'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('AI 回顾'), findsOneWidget);
+    await h.unmount();
+  });
 }

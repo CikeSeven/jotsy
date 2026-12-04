@@ -34,9 +34,11 @@ final class LanSyncSummaryRetry extends LanSyncSummaryOutcome {
 
 /// 点了一条冲突副本。
 final class LanSyncSummaryOpenCopy extends LanSyncSummaryOutcome {
-  const LanSyncSummaryOpenCopy(this.diaryId);
+  const LanSyncSummaryOpenCopy(this.diaryId, {this.isDraft = false});
 
+  /// 副本的业务 id（日记为 `diaryId`，草稿为 `draftId`）。
   final String diaryId;
+  final bool isDraft;
 }
 
 /// 弹出摘要面板；返回关闭时选的后续动作。
@@ -93,7 +95,8 @@ class _LanSyncSummarySheetState extends State<LanSyncSummarySheet> {
     } else {
       body = LanSyncSummarySuccessBody(
         summary: summary,
-        onOpenCopy: (String id) => _close(LanSyncSummaryOpenCopy(id)),
+        onOpenCopy: (LanSyncConflictCopy copy) =>
+            _close(LanSyncSummaryOpenCopy(copy.diaryId, isDraft: copy.isDraft)),
         onDone: _close,
       );
     }

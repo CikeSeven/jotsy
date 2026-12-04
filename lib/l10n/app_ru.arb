@@ -14974,9 +14974,31 @@
       }
     }
   },
+  "lanSyncSummaryDraftConflicts": "{count, plural, one{{count} черновик изменён} few{{count} черновика изменены} many{{count} черновиков изменено} other{{count} черновика изменено}} на обоих устройствах — сохранены обе версии",
+  "@lanSyncSummaryDraftConflicts": {
+    "description": "Conflict notice in the sync summary sheet when only drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSyncSummaryMixedConflicts": "{count, plural, one{{count} элемент изменён} few{{count} элемента изменены} many{{count} элементов изменено} other{{count} элемента изменено}} на обоих устройствах — сохранены обе версии",
+  "@lanSyncSummaryMixedConflicts": {
+    "description": "Conflict notice in the sync summary sheet when both diaries and drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lanSyncSummaryConflictHint": "В исходной записи осталась более новая версия",
   "@lanSyncSummaryConflictHint": {
     "description": "Second line of a conflict copy row in the sync summary sheet."
+  },
+  "lanSyncSummaryDraftConflictHint": "В исходном черновике осталась более новая версия",
+  "@lanSyncSummaryDraftConflictHint": {
+    "description": "Second line of a draft conflict copy row in the sync summary sheet."
   },
   "lanSyncUntitled": "Без названия",
   "@lanSyncUntitled": {
@@ -15159,6 +15181,10 @@
   "lanSyncItemDiaries": "Записи",
   "@lanSyncItemDiaries": {
     "description": "Kind of data in LAN sync counts (which-side dialog, summary): diaries."
+  },
+  "lanSyncItemDrafts": "Черновики",
+  "@lanSyncItemDrafts": {
+    "description": "Kind of data in LAN sync counts (which-side dialog, summary): diary drafts."
   },
   "lanSyncItemTags": "Теги",
   "@lanSyncItemTags": {

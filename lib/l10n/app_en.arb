@@ -14427,9 +14427,31 @@
       }
     }
   },
+  "lanSyncSummaryDraftConflicts": "{count, plural, =1{1 draft was} other{{count} drafts were}} changed on both devices — both versions were kept",
+  "@lanSyncSummaryDraftConflicts": {
+    "description": "Conflict notice in the sync summary sheet when only drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSyncSummaryMixedConflicts": "{count, plural, =1{1 item was} other{{count} items were}} changed on both devices — both versions were kept",
+  "@lanSyncSummaryMixedConflicts": {
+    "description": "Conflict notice in the sync summary sheet when both diaries and drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lanSyncSummaryConflictHint": "The original keeps the newer version",
   "@lanSyncSummaryConflictHint": {
     "description": "Second line of a conflict copy row in the sync summary sheet."
+  },
+  "lanSyncSummaryDraftConflictHint": "The original draft keeps the newer version",
+  "@lanSyncSummaryDraftConflictHint": {
+    "description": "Second line of a draft conflict copy row in the sync summary sheet."
   },
   "lanSyncUntitled": "Untitled",
   "@lanSyncUntitled": {
@@ -14604,6 +14626,10 @@
   "lanSyncItemDiaries": "Diaries",
   "@lanSyncItemDiaries": {
     "description": "Kind of data in LAN sync counts (which-side dialog, summary): diaries."
+  },
+  "lanSyncItemDrafts": "Drafts",
+  "@lanSyncItemDrafts": {
+    "description": "Kind of data in LAN sync counts (which-side dialog, summary): diary drafts."
   },
   "lanSyncItemTags": "Tags",
   "@lanSyncItemTags": {

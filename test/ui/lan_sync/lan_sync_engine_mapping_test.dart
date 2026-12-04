@@ -11,6 +11,7 @@ import 'package:node_diary/ui/lan_sync/models/lan_sync_engine_events.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_engine_mapping.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_item_counts.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_platform.dart';
+import 'package:node_diary/ui/lan_sync/models/lan_sync_session_summary.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_session_view.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_ui_events.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_engine_assembly.dart';
@@ -470,14 +471,17 @@ void main() {
     expect(lanSyncItemKindOf(SyncEntity.todoList), LanSyncItemKind.todos);
     expect(lanSyncItemKindOf(SyncEntity.todo), LanSyncItemKind.todos);
     expect(lanSyncItemKindOf(SyncEntity.aiRecap), LanSyncItemKind.aiRecaps);
+    expect(lanSyncItemKindOf(SyncEntity.draft), LanSyncItemKind.drafts);
     expect(
       lanSyncItemCountsOf(const <SyncEntity, int>{
         SyncEntity.todoList: 1,
         SyncEntity.todo: 4,
         SyncEntity.anniversary: 2,
         SyncEntity.aiRecap: 3,
+        SyncEntity.draft: 2,
       }),
       LanSyncItemCounts(const <LanSyncItemKind, int>{
+        LanSyncItemKind.drafts: 2,
         LanSyncItemKind.anniversaries: 2,
         LanSyncItemKind.todos: 5,
         LanSyncItemKind.aiRecaps: 3,
@@ -496,8 +500,32 @@ void main() {
       );
     }
     final zh = lookupAppLocalizations(const Locale('zh'));
+    expect(lanSyncItemKindLabel(zh, LanSyncItemKind.drafts), '草稿');
     expect(lanSyncItemKindLabel(zh, LanSyncItemKind.todos), '待办');
     expect(lanSyncItemKindLabel(zh, LanSyncItemKind.aiRecaps), 'AI 回顾');
+
+    final summary = lanSyncSummaryOf(
+      LanSyncSessionResult(
+        peerId: 'p',
+        role: LanSyncRole.initiator,
+        automatic: false,
+        startedAt: DateTime.utc(2026),
+        duration: const Duration(seconds: 2),
+        conflictCopies: const <LanSyncCopyInfo>[
+          LanSyncCopyInfo(diaryId: 'd-1', title: '日记副本'),
+          LanSyncCopyInfo(
+            diaryId: 'draft-1',
+            title: '草稿副本',
+            entity: SyncEntity.draft,
+          ),
+        ],
+      ),
+      peerName: 'ThinkPad',
+    );
+    expect(summary.conflictCopies, const <LanSyncConflictCopy>[
+      LanSyncConflictCopy(diaryId: 'd-1', title: '日记副本'),
+      LanSyncConflictCopy(diaryId: 'draft-1', title: '草稿副本', isDraft: true),
+    ]);
   });
 
   test('冲突副本后缀按当前语言拼出，不支持的语言按英文', () {

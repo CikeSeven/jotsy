@@ -146,7 +146,7 @@ class LanSyncSummaryStatCard extends StatelessWidget {
 }
 
 /// 冲突副本提示块：`tertiaryContainer` 20 圆角的说明，下面每条副本一行
-/// 卡片色 14 圆角可点（标题 + “原日记保留较新的版本”）。
+/// 卡片色 14 圆角可点（标题 + “原日记 / 原草稿保留较新的版本”）。
 class LanSyncConflictCopies extends StatelessWidget {
   const LanSyncConflictCopies({
     super.key,
@@ -156,8 +156,8 @@ class LanSyncConflictCopies extends StatelessWidget {
 
   final List<LanSyncConflictCopy> copies;
 
-  /// 点按一条副本（参数为副本的日记业务 id）。
-  final ValueChanged<String> onOpen;
+  /// 点按一条副本（参数为副本信息，区分日记与草稿）。
+  final ValueChanged<LanSyncConflictCopy> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +165,13 @@ class LanSyncConflictCopies extends StatelessWidget {
     final colors = theme.colorScheme;
     final l10n = context.l10n;
     const radius = BorderRadius.all(Radius.circular(14));
+    final hasDrafts = copies.any((copy) => copy.isDraft);
+    final hasDiaries = copies.any((copy) => !copy.isDraft);
+    final heading = switch ((hasDiaries, hasDrafts)) {
+      (true, false) => l10n.lanSyncSummaryConflicts(copies.length),
+      (false, true) => l10n.lanSyncSummaryDraftConflicts(copies.length),
+      _ => l10n.lanSyncSummaryMixedConflicts(copies.length),
+    };
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -176,7 +183,7 @@ class LanSyncConflictCopies extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            l10n.lanSyncSummaryConflicts(copies.length),
+            heading,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -190,7 +197,7 @@ class LanSyncConflictCopies extends StatelessWidget {
               borderRadius: radius,
               child: InkWell(
                 borderRadius: radius,
-                onTap: () => onOpen(copy.diaryId),
+                onTap: () => onOpen(copy),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -217,7 +224,9 @@ class LanSyncConflictCopies extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              l10n.lanSyncSummaryConflictHint,
+                              copy.isDraft
+                                  ? l10n.lanSyncSummaryDraftConflictHint
+                                  : l10n.lanSyncSummaryConflictHint,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(

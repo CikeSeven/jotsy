@@ -59,6 +59,7 @@ String lanSyncLastSyncLabel(
 String lanSyncItemKindLabel(AppLocalizations l10n, LanSyncItemKind kind) {
   return switch (kind) {
     LanSyncItemKind.diaries => l10n.lanSyncItemDiaries,
+    LanSyncItemKind.drafts => l10n.lanSyncItemDrafts,
     LanSyncItemKind.tags => l10n.lanSyncItemTags,
     LanSyncItemKind.notebooks => l10n.lanSyncItemNotebooks,
     LanSyncItemKind.comments => l10n.lanSyncItemComments,

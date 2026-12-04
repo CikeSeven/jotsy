@@ -4,6 +4,7 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_crypto.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_model.dart';
 
 import 'lan_sync_e2e_harness.dart';
 import 'lan_sync_fake_timers.dart';
@@ -178,5 +179,74 @@ void main() {
     expect(remoteResults.map((row) => row.resultId), <String>[recapId]);
     expect(remoteResults.single.kind, AiResultKind.recap);
     expect(remoteResults.single.content, '本周回顾正文');
+  });
+
+  test('新增与删除草稿会触发自动同步并同步到对方', () async {
+    await small.service.syncNow(large.id);
+    await waitUntil(() => large.endedSessions.isNotEmpty);
+
+    // 新增草稿触发 20 秒去抖自动同步。
+    final beforeCreate = timers.pendingCount;
+    final draftId = await small.data.db.saveDiaryDraft(
+      title: '手机草稿',
+      contentText: '写了一半',
+      payload: '{"title":"手机草稿","contentText":"写了一半","contentDocJson":"{}"}',
+      now: DateTime.utc(2026, 12, 4, 10),
+    );
+    await waitUntil(() => timers.pendingCount > beforeCreate);
+    timers.advance(const Duration(seconds: 20));
+    final autoAdd = await nthSession(small, 2);
+    expect(autoAdd.result.automatic, isTrue);
+    expect(autoAdd.result.failure, isNull);
+    await nthSession(large, 2);
+    expect((await large.data.db.getDiaryDraft(draftId))?.title, '手机草稿');
+
+    // 过 60 秒节流期后删除草稿，再次触发 20 秒去抖自动同步并删掉对方草稿。
+    timers.advance(const Duration(seconds: 60));
+    final beforeDelete = timers.pendingCount;
+    await small.data.db.deleteDiaryDrafts(<String>[draftId]);
+    await waitUntil(() => timers.pendingCount > beforeDelete);
+    timers.advance(const Duration(seconds: 20));
+    final autoDel = await nthSession(small, 3);
+    expect(autoDel.result.automatic, isTrue);
+    expect(autoDel.result.failure, isNull);
+    await nthSession(large, 3);
+    expect(await large.data.db.getDiaryDraft(draftId), isNull);
+  });
+
+  test('双端离线修改同一草稿：手动同步生成草稿冲突副本并经会话传回双方', () async {
+    final draftId = await small.data.db.saveDiaryDraft(
+      title: '共享草稿',
+      contentText: '初版',
+      payload: '{"title":"共享草稿","contentText":"初版","contentDocJson":"{}"}',
+      now: DateTime.utc(2026, 12, 4, 10),
+    );
+    await small.service.syncNow(large.id);
+    await nthSession(small, 1);
+    await nthSession(large, 1);
+
+    await small.data.db.saveDiaryDraft(
+      draftId: draftId,
+      title: '共享草稿',
+      contentText: '手机改过',
+      payload: '{"title":"共享草稿","contentText":"手机改过","contentDocJson":"{}"}',
+      now: DateTime.utc(2026, 12, 4, 11),
+    );
+    await large.data.db.saveDiaryDraft(
+      draftId: draftId,
+      title: '共享草稿',
+      contentText: '电脑改过',
+      payload: '{"title":"共享草稿","contentText":"电脑改过","contentDocJson":"{}"}',
+      now: DateTime.utc(2026, 12, 4, 12),
+    );
+    await small.service.syncNow(large.id);
+    final conflictSmall = await nthSession(small, 2);
+    final conflictLarge = await nthSession(large, 2);
+    expect(conflictSmall.result.failure, isNull);
+    expect(conflictLarge.result.failure, isNull);
+    expect(conflictSmall.result.conflictCopies, hasLength(1));
+    expect(conflictSmall.result.conflictCopies.single.entity, SyncEntity.draft);
+    expect(conflictLarge.result.conflictCopies, hasLength(1));
+    expect(conflictLarge.result.conflictCopies.single.entity, SyncEntity.draft);
   });
 }

@@ -305,6 +305,16 @@ String syncAiRecapFingerprint(SyncRawAiRecap row) =>
           ..integer(row.createdAt))
         .finish();
 
+String syncDiaryDraftFingerprint(SyncRawDiaryDraft row) =>
+    (SyncFingerprint()
+          ..string(row.draftId)
+          ..string(row.title)
+          ..string(row.contentText)
+          ..string(row.payload)
+          ..integer(row.createdAt)
+          ..integer(row.updatedAt))
+        .finish();
+
 void _feedMemorySources(
   SyncFingerprint fp,
   List<SyncRawAiMemorySource> sources,

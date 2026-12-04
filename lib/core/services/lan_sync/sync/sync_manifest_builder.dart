@@ -2,6 +2,7 @@ import '../../../database/sync_rows.dart';
 import 'sync_canonical_ai_memory.dart';
 import 'sync_canonical_ai_recap.dart';
 import 'sync_canonical_diary.dart';
+import 'sync_canonical_draft.dart';
 import 'sync_canonical_misc.dart';
 import 'sync_canonical_notebook.dart';
 import 'sync_canonical_settings.dart';
@@ -324,6 +325,16 @@ class _SyncRowIndex {
         fingerprint: () => syncAiRecapFingerprint(recap),
         cached: () => syncAiRecapRecord(recap).facets,
         fresh: _none,
+      );
+    }
+    for (final draft in rows.diaryDrafts) {
+      yield _SyncSource(
+        SyncKey(SyncEntity.draft, draft.draftId),
+        fingerprint: () => syncDiaryDraftFingerprint(draft),
+        cached: () => syncDraftRowFacets(draft),
+        fresh: () => <String, Object?>{
+          SyncFacet.tags: syncDraftTagsFacet(draft.payload, _tagsById),
+        },
       );
     }
     if (settings != null) {

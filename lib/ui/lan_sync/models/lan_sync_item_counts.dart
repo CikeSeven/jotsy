@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 /// 功能开关。
 enum LanSyncItemKind {
   diaries,
+  drafts,
   tags,
   notebooks,
   comments,

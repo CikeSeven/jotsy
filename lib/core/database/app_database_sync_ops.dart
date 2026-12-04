@@ -13,8 +13,8 @@ part of 'app_database.dart';
 /// [DateTime] 与数据类的开销。日记不读 `content_text`（由正文推出，不参与哈希）。
 mixin _AppDatabaseSyncOps on _$AppDatabase {
   /// 在一个事务里读出日记、标签、标签关联、日记本、成员关系、留言、模板、
-  /// 纪念日、这天的心情、待办清单、待办、专注记录、AI 记忆与实体、AI 回顾的
-  /// 原始行。草稿、AI 对话与读后回应不同步，不读。
+  /// 纪念日、这天的心情、待办清单、待办、专注记录、AI 记忆与实体、AI 回顾、
+  /// 草稿箱的原始行。AI 对话与读后回应不同步，不读。
   Future<SyncRawSnapshot> readSyncRows() {
     return transaction(() async {
       final diaryRows = await customSelect(
@@ -87,6 +87,10 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
         'content, persona_id, meta, created_at FROM ai_results '
         'WHERE kind = ?',
         variables: <Variable<Object>>[Variable.withString(AiResultKind.recap)],
+      ).get();
+      final draftRows = await customSelect(
+        'SELECT id, draft_id, title, content_text, payload, created_at, '
+        'updated_at FROM diary_drafts',
       ).get();
 
       return SyncRawSnapshot(
@@ -324,6 +328,18 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
               personaId: row.data['persona_id'] as String?,
               meta: row.data['meta'] as String,
               createdAt: _syncInt(row.data['created_at']),
+            ),
+        ],
+        diaryDrafts: <SyncRawDiaryDraft>[
+          for (final row in draftRows)
+            SyncRawDiaryDraft(
+              localId: _syncInt(row.data['id']),
+              draftId: row.data['draft_id'] as String,
+              title: row.data['title'] as String,
+              contentText: row.data['content_text'] as String,
+              payload: row.data['payload'] as String,
+              createdAt: _syncInt(row.data['created_at']),
+              updatedAt: _syncInt(row.data['updated_at']),
             ),
         ],
       );

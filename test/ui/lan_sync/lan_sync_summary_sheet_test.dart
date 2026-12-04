@@ -209,6 +209,85 @@ void main() {
     expect(opened, <String>['copy-2']);
   });
 
+  testWidgets('tapping a draft conflict copy opens the draft editor', (
+    tester,
+  ) async {
+    final openedDiaries = <String>[];
+    final openedDrafts = <String>[];
+    final controller = _controller();
+    await pumpLanSyncPage(
+      tester,
+      controller,
+      brightness: Brightness.dark,
+      openDiary: (BuildContext context, WidgetRef ref, String id) async {
+        openedDiaries.add(id);
+      },
+      openDraft: (BuildContext context, WidgetRef ref, String id) async {
+        openedDrafts.add(id);
+      },
+    );
+    controller.emit(
+      _finished(
+        LanSyncSessionSummary(
+          peerName: 'ThinkPad',
+          duration: const Duration(seconds: 2),
+          received: LanSyncChangeCounts(
+            others: LanSyncItemCounts(const <LanSyncItemKind, int>{
+              LanSyncItemKind.drafts: 2,
+            }),
+          ),
+          conflictCopies: const <LanSyncConflictCopy>[
+            LanSyncConflictCopy(
+              diaryId: 'draft-copy-1',
+              title: '未发周报（冲突副本 · ThinkPad）',
+              isDraft: true,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 份草稿两边都改过，已保留两份'), findsOneWidget);
+    expect(find.text('原草稿保留较新的版本'), findsOneWidget);
+    expect(find.text('其他变化：草稿 2'), findsOneWidget);
+
+    await tester.tap(find.text('未发周报（冲突副本 · ThinkPad）'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LanSyncSummarySheet), findsNothing);
+    expect(openedDiaries, isEmpty);
+    expect(openedDrafts, const <String>['draft-copy-1']);
+  });
+
+  testWidgets('mixed diary and draft conflicts show mixed heading and hints', (
+    tester,
+  ) async {
+    final controller = _controller();
+    await pumpLanSyncPage(tester, controller);
+    controller.emit(
+      _finished(
+        const LanSyncSessionSummary(
+          peerName: 'ThinkPad',
+          duration: Duration(seconds: 2),
+          received: LanSyncChangeCounts(updated: 1),
+          conflictCopies: <LanSyncConflictCopy>[
+            LanSyncConflictCopy(diaryId: 'd-copy', title: '日记副本'),
+            LanSyncConflictCopy(
+              diaryId: 'dr-copy',
+              title: '草稿副本',
+              isDraft: true,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 项内容两边都改过，已保留两份'), findsOneWidget);
+    expect(find.text('原日记保留较新的版本'), findsOneWidget);
+    expect(find.text('原草稿保留较新的版本'), findsOneWidget);
+  });
+
   testWidgets('a failed sync explains the reason and retries', (tester) async {
     final controller = _controller();
     await pumpLanSyncPage(tester, controller);

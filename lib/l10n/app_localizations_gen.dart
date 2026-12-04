@@ -18912,11 +18912,29 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 diary was} other{{count} diaries were}} changed on both devices — both versions were kept'**
   String lanSyncSummaryConflicts(int count);
 
+  /// Conflict notice in the sync summary sheet when only drafts conflicted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 draft was} other{{count} drafts were}} changed on both devices — both versions were kept'**
+  String lanSyncSummaryDraftConflicts(int count);
+
+  /// Conflict notice in the sync summary sheet when both diaries and drafts conflicted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item was} other{{count} items were}} changed on both devices — both versions were kept'**
+  String lanSyncSummaryMixedConflicts(int count);
+
   /// Second line of a conflict copy row in the sync summary sheet.
   ///
   /// In en, this message translates to:
   /// **'The original keeps the newer version'**
   String get lanSyncSummaryConflictHint;
+
+  /// Second line of a draft conflict copy row in the sync summary sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'The original draft keeps the newer version'**
+  String get lanSyncSummaryDraftConflictHint;
 
   /// Title shown for a conflict copy without a title.
   ///
@@ -19151,6 +19169,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Diaries'**
   String get lanSyncItemDiaries;
+
+  /// Kind of data in LAN sync counts (which-side dialog, summary): diary drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts'**
+  String get lanSyncItemDrafts;
 
   /// Kind of data in LAN sync counts: tags.
   ///

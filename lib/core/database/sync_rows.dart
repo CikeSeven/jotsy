@@ -434,6 +434,27 @@ class SyncRawAiRecap {
   final int createdAt;
 }
 
+/// `diary_drafts` 表的一行（草稿箱）。时间为 Unix 秒。
+class SyncRawDiaryDraft {
+  const SyncRawDiaryDraft({
+    required this.localId,
+    required this.draftId,
+    required this.title,
+    required this.contentText,
+    required this.payload,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final int localId;
+  final String draftId;
+  final String title;
+  final String contentText;
+  final String payload;
+  final int createdAt;
+  final int updatedAt;
+}
+
 /// 同一个事务里读出的全部原始行（一致的快照）。
 class SyncRawSnapshot {
   const SyncRawSnapshot({
@@ -453,6 +474,7 @@ class SyncRawSnapshot {
     this.aiMemories = const <SyncRawAiMemory>[],
     this.aiMemorySources = const <SyncRawAiMemorySource>[],
     this.aiRecaps = const <SyncRawAiRecap>[],
+    this.diaryDrafts = const <SyncRawDiaryDraft>[],
   });
 
   final List<SyncRawDiary> diaries;
@@ -471,4 +493,5 @@ class SyncRawSnapshot {
   final List<SyncRawAiMemory> aiMemories;
   final List<SyncRawAiMemorySource> aiMemorySources;
   final List<SyncRawAiRecap> aiRecaps;
+  final List<SyncRawDiaryDraft> diaryDrafts;
 }

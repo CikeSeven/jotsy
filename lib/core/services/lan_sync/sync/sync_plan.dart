@@ -196,12 +196,15 @@ class SyncSidePlan {
 @immutable
 class SyncConflictCopy {
   const SyncConflictCopy({
+    this.entity = SyncEntity.diary,
     required this.originalId,
     required this.copyId,
     required this.title,
     required this.loser,
   });
 
+  /// 副本对应的实体（日记或草稿）。
+  final SyncEntity entity;
   final String originalId;
   final String copyId;
   final String title;
@@ -210,7 +213,7 @@ class SyncConflictCopy {
   final SyncSideRole loser;
 
   @override
-  String toString() => 'SyncConflictCopy($originalId → $copyId)';
+  String toString() => 'SyncConflictCopy(${entity.name}:$originalId → $copyId)';
 }
 
 /// 删除保护：[side] 将彻底删除 [count] 篇日记（共 [total] 篇）。

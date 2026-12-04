@@ -150,6 +150,16 @@ _PreparedWrite _prepareWrite(
         write,
         (db) => db.syncWriteAiRecap(columns.toCompanion()),
       );
+    case SyncEntity.draft:
+      if (record == null) return op((db) => db.syncDeleteDraft(id));
+      final columns = SyncDraftColumns.fromRecord(record, dataRoot: dataRoot);
+      return op(
+        (db) => db.syncWriteDraft(
+          columns.toCompanion,
+          columns.tagNames,
+          newTagColor: newTagColor,
+        ),
+      );
     case SyncEntity.settings:
     case SyncEntity.prefs:
       // 设置不在数据库里：事务里只核对前置条件，提交之后再应用（sync_apply

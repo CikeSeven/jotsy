@@ -24,6 +24,13 @@ const String kSyncConflictCopyNamespace =
 String syncConflictCopyId(String originalId, String loserContentHash) =>
     syncUuidV5(kSyncConflictCopyNamespace, '$originalId$loserContentHash');
 
+/// 冲突副本的 draftId（与日记副本加 `draft:` 前缀隔离，只由数据决定）。
+String syncDraftConflictCopyId(String originalId, String loserContentHash) =>
+    syncUuidV5(
+      kSyncConflictCopyNamespace,
+      'draft:$originalId$loserContentHash',
+    );
+
 /// RFC 4122 第 5 版 UUID：SHA-1(命名空间 16 字节 ‖ UTF-8 名称) 取前 16 字节，
 /// 置版本号 5 与 RFC 4122 变体位，小写带连字符。
 @visibleForTesting
@@ -54,6 +61,30 @@ extension _Copies on _Planner {
     for (final key in losers) {
       final loser = contentLosers[key]!;
       final loserHash = hashesOn(loser, key)![SyncFacet.content]!;
+      final suffix = loser == _Side.local
+          ? options.localLoserTitleSuffix
+          : options.remoteLoserTitleSuffix;
+      if (key.entity == SyncEntity.draft) {
+        final copyKey = SyncKey(
+          SyncEntity.draft,
+          syncDraftConflictCopyId(key.id, loserHash),
+        );
+        if (_existsAnywhere(copyKey)) continue;
+        final facets = record(loser, key)!.facets;
+        final copy = _copyDraftFacets(facets, suffix);
+        finals[copyKey] = _Final.value(copy);
+        createdKeys.add(copyKey);
+        copies.add(
+          SyncConflictCopy(
+            entity: SyncEntity.draft,
+            originalId: key.id,
+            copyId: copyKey.id,
+            title: _field(copy, SyncFacet.content, 'title')! as String,
+            loser: loser.role,
+          ),
+        );
+        continue;
+      }
       final copyKey = SyncKey(
         SyncEntity.diary,
         syncConflictCopyId(key.id, loserHash),
@@ -67,13 +98,7 @@ extension _Copies on _Planner {
         if (value != null) values[membership] = value;
       }
       if (values.length != memberships.length) continue;
-      final copy = _copyFacets(
-        facets,
-        key.id,
-        loser == _Side.local
-            ? options.localLoserTitleSuffix
-            : options.remoteLoserTitleSuffix,
-      );
+      final copy = _copyFacets(facets, key.id, suffix);
       finals[copyKey] = _Final.value(copy);
       createdKeys.add(copyKey);
       copyOriginals[copyKey.id] = key.id;
@@ -136,6 +161,27 @@ extension _Copies on _Planner {
           ...?_mapOf(map['sync']),
           'conflictOf': originalId,
         },
+      };
+    }
+    return <String, Object?>{...loser, SyncFacet.content: content};
+  }
+
+  Map<String, Object?> _copyDraftFacets(
+    Map<String, Object?> loser,
+    String titleSuffix,
+  ) {
+    final content = <String, Object?>{...?_mapOf(loser[SyncFacet.content])};
+    final title = content['title'];
+    final nextTitle = syncTruncate(
+      '${title is String ? title : ''}$titleSuffix',
+      kSyncCopyTitleLimit,
+    );
+    content['title'] = nextTitle;
+    final payload = content['payload'];
+    if (payload is Map) {
+      content['payload'] = <String, Object?>{
+        ...payload.cast<String, Object?>(),
+        'title': nextTitle,
       };
     }
     return <String, Object?>{...loser, SyncFacet.content: content};

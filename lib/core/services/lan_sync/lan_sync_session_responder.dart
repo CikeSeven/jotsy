@@ -184,6 +184,10 @@ extension _Responder on LanSyncSession {
             LanSyncCopyInfo(
               diaryId: item['id'] as String,
               title: item['title'] as String,
+              entity: item['entity'] is String
+                  ? (SyncEntity.tryParse(item['entity'] as String) ??
+                        SyncEntity.diary)
+                  : SyncEntity.diary,
             ),
       ];
     }

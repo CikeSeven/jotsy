@@ -14974,9 +14974,31 @@
       }
     }
   },
+  "lanSyncSummaryDraftConflicts": "{count}件の下書きが両方のデバイスで変更されていたため、両方のバージョンを残しました",
+  "@lanSyncSummaryDraftConflicts": {
+    "description": "Conflict notice in the sync summary sheet when only drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSyncSummaryMixedConflicts": "{count}件の項目が両方のデバイスで変更されていたため、両方のバージョンを残しました",
+  "@lanSyncSummaryMixedConflicts": {
+    "description": "Conflict notice in the sync summary sheet when both diaries and drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lanSyncSummaryConflictHint": "元の日記には新しいほうのバージョンが残ります",
   "@lanSyncSummaryConflictHint": {
     "description": "Second line of a conflict copy row in the sync summary sheet."
+  },
+  "lanSyncSummaryDraftConflictHint": "元の下書きには新しいほうのバージョンが残ります",
+  "@lanSyncSummaryDraftConflictHint": {
+    "description": "Second line of a draft conflict copy row in the sync summary sheet."
   },
   "lanSyncUntitled": "無題",
   "@lanSyncUntitled": {
@@ -15159,6 +15181,10 @@
   "lanSyncItemDiaries": "日記",
   "@lanSyncItemDiaries": {
     "description": "Kind of data in LAN sync counts (which-side dialog, summary): diaries."
+  },
+  "lanSyncItemDrafts": "下書き",
+  "@lanSyncItemDrafts": {
+    "description": "Kind of data in LAN sync counts (which-side dialog, summary): diary drafts."
   },
   "lanSyncItemTags": "タグ",
   "@lanSyncItemTags": {

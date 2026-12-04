@@ -24,6 +24,8 @@ extension _Output on _Planner {
     ];
     final sorted = copies.toList()
       ..sort((a, b) {
+        final byEntity = a.entity.index.compareTo(b.entity.index);
+        if (byEntity != 0) return byEntity;
         final byOriginal = a.originalId.compareTo(b.originalId);
         return byOriginal != 0 ? byOriginal : a.copyId.compareTo(b.copyId);
       });

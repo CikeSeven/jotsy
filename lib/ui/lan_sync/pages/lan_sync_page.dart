@@ -71,6 +71,8 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
     contextOf: () => mounted ? context : null,
     openDiary: (BuildContext context, String diaryId) =>
         ref.read(lanSyncOpenDiaryProvider)(context, ref, diaryId),
+    openDraft: (BuildContext context, String draftId) =>
+        ref.read(lanSyncOpenDraftProvider)(context, ref, draftId),
   );
 
   @override

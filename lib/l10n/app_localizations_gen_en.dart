@@ -11702,8 +11702,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lanSyncSummaryDraftConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count drafts were',
+      one: '1 draft was',
+    );
+    return '$_temp0 changed on both devices — both versions were kept';
+  }
+
+  @override
+  String lanSyncSummaryMixedConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items were',
+      one: '1 item was',
+    );
+    return '$_temp0 changed on both devices — both versions were kept';
+  }
+
+  @override
   String get lanSyncSummaryConflictHint =>
       'The original keeps the newer version';
+
+  @override
+  String get lanSyncSummaryDraftConflictHint =>
+      'The original draft keeps the newer version';
 
   @override
   String get lanSyncUntitled => 'Untitled';
@@ -11850,6 +11876,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanSyncItemDiaries => 'Diaries';
+
+  @override
+  String get lanSyncItemDrafts => 'Drafts';
 
   @override
   String get lanSyncItemTags => 'Tags';

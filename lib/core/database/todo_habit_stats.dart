@@ -170,6 +170,24 @@ class TodoHabitProgress {
       ? _bestDayStreak()
       : _bestWeekStreak();
 
+  /// 按天连续第一次数到 [days] 天的那一天（成就的“连续 N 天”里程碑）；与
+  /// [bestStreak] 同一口径（不要求的日子与休息跳过）。按周数连续的打卡与
+  /// 还没数到的为 null。
+  DateTime? dayStreakReachedOn(int days) {
+    if (streakUnit != TodoHabitStreakUnit.day || days <= 0) return null;
+    var run = 0;
+    for (var day = start; !_after(day, today); day = _plusDays(day, 1)) {
+      final step = _dayStep(day);
+      if (step == null) continue;
+      if (step) {
+        if (++run >= days) return day;
+      } else {
+        run = 0;
+      }
+    }
+    return null;
+  }
+
   /// 全部记录的累计量（打勾为次数，计时为分钟）。
   double get totalValue {
     var sum = 0.0;

@@ -67,6 +67,21 @@ mixin _AppDatabaseTodoQueries on _$AppDatabase {
         .watch();
   }
 
+  /// 全部已完成待办（不含打卡）的完成时刻，从早到晚（成就页按天归总与
+  /// “完成第 N 件”的里程碑）。只取一列：已完成的可能有几千条，不必整行读。
+  Stream<List<DateTime>> watchTodoCompletionTimes() {
+    final query = selectOnly(todos)
+      ..addColumns(<Expression<Object>>[todos.completedAt])
+      ..where(todos.completedAt.isNotNull() & todos.habit.isNull())
+      ..orderBy(<OrderingTerm>[OrderingTerm.asc(todos.completedAt)]);
+    return query.watch().map(
+      (rows) => <DateTime>[
+        for (final row in rows)
+          if (row.read(todos.completedAt) case final DateTime at) at,
+      ],
+    );
+  }
+
   /// 截止日落在 [from]–[to]（都含当天）的待办，含已完成的（日历用）。
   /// `YYYY-MM-DD` 文本按字典序比较即按日期比较。
   Stream<List<TodoRow>> watchTodosDueBetween(DateTime from, DateTime to) {

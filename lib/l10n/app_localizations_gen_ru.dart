@@ -24460,4 +24460,341 @@ class AppLocalizationsRu extends AppLocalizations {
   String todoFocusHabitPickerMeta(String progress) {
     return 'Привычка · $progress · запишется по окончании';
   }
+
+  @override
+  String get todoAchievementsTitle => 'Достижения';
+
+  @override
+  String get todoAchieveRangeWeek => 'Неделя';
+
+  @override
+  String get todoAchieveRangeMonth => 'Месяц';
+
+  @override
+  String get todoAchieveRangeYear => 'Год';
+
+  @override
+  String get todoAchieveRangeAll => 'Всё время';
+
+  @override
+  String get todoAchieveRangeLabel => 'Период';
+
+  @override
+  String todoAchieveSince(String date) {
+    return 'С $date';
+  }
+
+  @override
+  String todoAchieveDayUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'дня',
+      many: 'дней',
+      few: 'дня',
+      one: 'день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveHeroCaption =>
+      'Дни, когда вы закрыли дело, сфокусировались или отметились';
+
+  @override
+  String get todoAchieveHeroCaptionNoFocus =>
+      'Дни, когда вы закрыли дело или отметились';
+
+  @override
+  String todoAchieveHeroStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня подряд',
+      many: '$count дней подряд',
+      few: '$count дня подряд',
+      one: '$count день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveHeroStart =>
+      'Сделайте сегодня одно дело — и серия начнётся';
+
+  @override
+  String get todoAchieveTileTodos => 'Сделано дел';
+
+  @override
+  String get todoAchieveTileFocus => 'Фокус';
+
+  @override
+  String get todoAchieveTileCheckins => 'Отметки';
+
+  @override
+  String get todoAchieveTileGoals => 'Цели достигнуты';
+
+  @override
+  String todoAchieveUnitItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'дела',
+      many: 'дел',
+      few: 'дела',
+      one: 'дело',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveUnitHours => 'ч';
+
+  @override
+  String todoAchieveUnitTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'раза',
+      many: 'раз',
+      few: 'раза',
+      one: 'раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDelta(String period, String delta) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '$delta к прошлой неделе',
+      'month': '$delta к прошлому месяцу',
+      'other': '$delta к прошлому году',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDeltaSame(String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': 'Как на прошлой неделе',
+      'month': 'Как в прошлом месяце',
+      'other': 'Как в прошлом году',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDailyAverage(String value) {
+    return '$value в день';
+  }
+
+  @override
+  String get todoAchieveJourneyTitle => 'Пройденный путь';
+
+  @override
+  String todoAchieveJourneyMeta(int days, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return '$_temp0 · с $date';
+  }
+
+  @override
+  String todoAchieveHours(String value) {
+    return '$value ч';
+  }
+
+  @override
+  String todoAchieveFocusWeek(String hours) {
+    return 'За 7 дней · $hours ч';
+  }
+
+  @override
+  String get todoAchievePeakTitle => 'Пик фокуса';
+
+  @override
+  String get todoAchieveFocusStreakTitle => 'Фокус подряд';
+
+  @override
+  String get todoAchieveHeatmapTitle => 'Последние полгода';
+
+  @override
+  String todoAchieveHeatmapActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count активных дня',
+      many: '$count активных дней',
+      few: '$count активных дня',
+      one: '$count активный день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveLess => 'Меньше';
+
+  @override
+  String get todoAchieveMore => 'Больше';
+
+  @override
+  String get todoMilestonesTitle => 'Вехи';
+
+  @override
+  String todoMilestonesUnlocked(int done, int total) {
+    return 'Открыто $done из $total';
+  }
+
+  @override
+  String get todoMilestoneFirstGoal => 'Первая цель';
+
+  @override
+  String todoMilestoneStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня подряд',
+      many: '$count дней подряд',
+      few: '$count дня подряд',
+      one: '$count день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneTodos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дела сделано',
+      many: '$count дел сделано',
+      few: '$count дела сделано',
+      one: '$count дело сделано',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneFocus(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count часа фокуса',
+      many: '$count часов фокуса',
+      few: '$count часа фокуса',
+      one: '$count час фокуса',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneCheckins(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count отметки',
+      many: '$count отметок',
+      few: '$count отметки',
+      one: '$count отметка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneProgress(int current, int target) {
+    return '$current / $target';
+  }
+
+  @override
+  String get todoMilestoneLocked => 'Ещё не открыто';
+
+  @override
+  String todoMilestoneFirstGoalDesc(String habit) {
+    return '$habit: цель достигнута впервые';
+  }
+
+  @override
+  String todoMilestoneStreakDesc(String habit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$habit: цель достигнута $_temp0 подряд';
+  }
+
+  @override
+  String todoMilestoneTodosDesc(int count) {
+    return 'Всего сделано дел: $count';
+  }
+
+  @override
+  String todoMilestoneFocusDesc(int count) {
+    return 'Всего часов фокуса: $count';
+  }
+
+  @override
+  String todoMilestoneCheckinsDesc(int count) {
+    return 'Всего отметок: $count';
+  }
+
+  @override
+  String get todoAchieveBestsTitle => 'Личные рекорды';
+
+  @override
+  String get todoAchieveBestStreak => 'Самая длинная серия';
+
+  @override
+  String get todoAchieveBestFocusDay => 'Больше всего фокуса за день';
+
+  @override
+  String get todoAchieveBestTodoDay => 'Самый продуктивный день';
+
+  @override
+  String todoAchieveBestHabitDay(String habit) {
+    return '$habit: лучший день';
+  }
+
+  @override
+  String get todoAchieveEmpty =>
+      'Закройте дело, сфокусируйтесь или отметьтесь — и здесь появится ваш путь';
+
+  @override
+  String get todoMilestoneUnlocked => 'Новая веха';
+
+  @override
+  String todoMilestoneNext(String name) {
+    return 'Далее: $name';
+  }
+
+  @override
+  String get todoMilestoneView => 'К достижениям';
+
+  @override
+  String get todoMilestoneDismiss => 'Отлично';
+
+  @override
+  String get todoMilestonePopupTitle => 'Праздновать вехи';
+
+  @override
+  String get todoMilestonePopupSubtitle =>
+      'Показывать один раз при серии, сумме фокуса и т. п.';
+
+  @override
+  String get exploreModuleAchievements => 'Достижения';
+
+  @override
+  String get exploreModuleAchievementsDesc =>
+      'Активные дни, фокус и вехи из дел';
+
+  @override
+  String get todoAchieveExploreWeek => 'Активные дни на этой неделе';
 }

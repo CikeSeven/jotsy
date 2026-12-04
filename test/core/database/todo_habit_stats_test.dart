@@ -104,6 +104,11 @@ void main() {
       expect(progress.activeDays, 7);
       expect(progress.bestDay!.value, 2500);
       expect(progress.totalValue, 12600);
+      // 成就的“连续 N 天”：第一次数到 N 的那天。
+      expect(progress.dayStreakReachedOn(1), daysAgo(6));
+      expect(progress.dayStreakReachedOn(4), daysAgo(1));
+      expect(progress.dayStreakReachedOn(5), isNull, reason: '还没数到');
+      expect(progress.dayStreakReachedOn(0), isNull);
     });
 
     test('rest days and unscheduled days are skipped', () {
@@ -132,6 +137,11 @@ void main() {
         progress.completionRate(DateTime(2026, 11, 23), today),
         1,
         reason: '休息日不进分母',
+      );
+      expect(
+        progress.dayStreakReachedOn(7),
+        DateTime(2026, 12, 2),
+        reason: '周末与休息日跳过、不打断',
       );
     });
 
@@ -231,6 +241,11 @@ void main() {
       expect(progress.streakUnit, TodoHabitStreakUnit.week);
       expect(progress.currentStreak, 2);
       expect(progress.bestStreak, 2);
+      expect(
+        progress.dayStreakReachedOn(1),
+        isNull,
+        reason: '按周数连续的不算“连续 N 天”',
+      );
       expect(progress.weekMet(today), isFalse);
       expect(
         progress.completionRate(DateTime(2026, 11, 12), today),

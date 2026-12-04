@@ -308,6 +308,34 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                   ],
                   const SizedBox(height: 16),
                   SettingsCardGroup(
+                    title: l10n.todoAchievementsTitle,
+                    children: <Widget>[
+                      SettingsNavTile(
+                        icon: FontAwesomeIcons.trophy,
+                        title: l10n.todoMilestoneView,
+                        onTap: () =>
+                            unawaited(openTodoAchievementsPage(context)),
+                      ),
+                      SettingsSwitchTile(
+                        title: l10n.todoMilestonePopupTitle,
+                        subtitle: l10n.todoMilestonePopupSubtitle,
+                        value: settings.milestones.popup,
+                        onChanged: service == null
+                            ? null
+                            : (bool value) => unawaited(
+                                save(
+                                  settings.copyWith(
+                                    milestones: settings.milestones.copyWith(
+                                      popup: value,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SettingsCardGroup(
                     title: l10n.todoListsSection,
                     children: <Widget>[
                       SettingsNavTile(

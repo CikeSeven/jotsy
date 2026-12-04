@@ -91,6 +91,7 @@ int simApply(SimReplica replica, SyncSidePlan plan) {
       case SyncEntity.template ||
           SyncEntity.dayMood ||
           SyncEntity.todoFocus ||
+          SyncEntity.todoCheckin ||
           SyncEntity.aiMemoryEntity ||
           SyncEntity.aiMemory ||
           SyncEntity.aiRecap ||

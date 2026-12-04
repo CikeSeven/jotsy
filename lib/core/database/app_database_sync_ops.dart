@@ -59,8 +59,12 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
       final todoRows = await customSelect(
         'SELECT id, todo_id, list_id, title, note, priority, due_date, '
         'due_minute, reminders, "repeat", steps, completed_at, snoozed_until, '
-        'linked_diary_id, sort_order, metadata, created_at, updated_at '
+        'linked_diary_id, sort_order, metadata, created_at, updated_at, habit '
         'FROM todos',
+      ).get();
+      final checkinRows = await customSelect(
+        'SELECT id, checkin_id, todo_id, day, value, kind, metadata, '
+        'created_at FROM todo_checkins',
       ).get();
       final focusRows = await customSelect(
         'SELECT id, session_id, todo_id, started_at, ended_at, '
@@ -244,6 +248,20 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
               metadata: row.data['metadata'] as String,
               createdAt: _syncInt(row.data['created_at']),
               updatedAt: _syncInt(row.data['updated_at']),
+              habit: row.data['habit'] as String?,
+            ),
+        ],
+        todoCheckins: <SyncRawTodoCheckin>[
+          for (final row in checkinRows)
+            SyncRawTodoCheckin(
+              localId: _syncInt(row.data['id']),
+              checkinId: row.data['checkin_id'] as String,
+              todoId: row.data['todo_id'] as String,
+              day: row.data['day'] as String,
+              value: _syncReal(row.data['value']),
+              kind: row.data['kind'] as String,
+              metadata: row.data['metadata'] as String,
+              createdAt: _syncInt(row.data['created_at']),
             ),
         ],
         todoFocusSessions: <SyncRawTodoFocus>[

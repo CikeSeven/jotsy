@@ -17,7 +17,9 @@ import 'sync_model.dart';
 ///   `todo_rules.dart` 的模型重新编码：模型会丢掉新版本的字段与坏条目，同步
 ///   搬运的必须是原样的数据，两端的规范值才逐字节相同；
 /// - 待办与清单不存放媒体，不做媒体路径归一（标题、备注是用户文字）；
-/// - 时间为 UTC 毫秒（库里的秒 × 1000），可空的完成 / 稍后提醒时刻为 null。
+/// - 时间为 UTC 毫秒（库里的秒 × 1000），可空的完成 / 稍后提醒时刻为 null；
+/// - 打卡配置 `habit`（格式版本 10）只在打卡上出现，为解析后的对象：普通待办
+///   的规范值与版本 9 逐字节相同，历史哈希仍有效。
 ///
 /// 无副作用。
 
@@ -111,6 +113,7 @@ SyncRecord syncTodoRecord(SyncRawTodo row) =>
         'metadata': syncDecodeJsonObjectColumn(row.metadata),
         'createdAt': syncMillisOfSeconds(row.createdAt),
         'updatedAt': syncMillisOfSeconds(row.updatedAt),
+        if (row.habit != null) 'habit': syncDecodeJsonObjectColumn(row.habit!),
       },
     });
 
@@ -133,6 +136,7 @@ class SyncTodoColumns {
     required this.metadata,
     required this.createdAt,
     required this.updatedAt,
+    this.habit,
   });
 
   factory SyncTodoColumns.fromRecord(SyncRecord record) {
@@ -141,6 +145,7 @@ class SyncTodoColumns {
     }
     final value = syncMapOf(record.facets[SyncFacet.main], SyncFacet.main);
     final repeat = value['repeat'];
+    final habit = value['habit'];
     return SyncTodoColumns(
       todoId: record.key.id,
       listId: syncStringOrNullOf(value['listId'], 'listId'),
@@ -170,6 +175,7 @@ class SyncTodoColumns {
       metadata: syncEncodeJsonObjectColumn(value['metadata'], 'metadata'),
       createdAt: syncDateTimeOf(value['createdAt']),
       updatedAt: syncDateTimeOf(value['updatedAt']),
+      habit: habit == null ? null : syncEncodeJsonObjectColumn(habit, 'habit'),
     );
   }
 
@@ -190,6 +196,7 @@ class SyncTodoColumns {
   final String metadata;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String? habit;
 
   TodosCompanion toCompanion() => TodosCompanion(
     todoId: Value<String>(todoId),
@@ -209,6 +216,7 @@ class SyncTodoColumns {
     metadata: Value<String>(metadata),
     createdAt: Value<DateTime>(createdAt),
     updatedAt: Value<DateTime>(updatedAt),
+    habit: Value<String?>(habit),
   );
 }
 

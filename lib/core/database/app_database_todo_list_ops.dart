@@ -2,10 +2,17 @@ part of 'app_database.dart';
 
 /// 删除一个清单时被删掉的全部行，供撤销原样写回。
 class TodoListDeletion {
-  const TodoListDeletion({required this.list, required this.todos});
+  const TodoListDeletion({
+    required this.list,
+    required this.todos,
+    this.checkins = const <TodoCheckinRow>[],
+  });
 
   final TodoListRow list;
   final List<TodoRow> todos;
+
+  /// 清单里打卡的记录（打卡一般在收集箱，放进清单的随清单一起删）。
+  final List<TodoCheckinRow> checkins;
 }
 
 /// 待办清单读写。
@@ -126,9 +133,14 @@ mixin _AppDatabaseTodoListOps on _$AppDatabase {
       final members = await (select(
         todos,
       )..where((t) => t.listId.equals(listId))).get();
+      final memberIds = <String>[for (final row in members) row.todoId];
+      final checkins = await (select(
+        todoCheckins,
+      )..where((t) => t.todoId.isIn(memberIds))).get();
+      await (delete(todoCheckins)..where((t) => t.todoId.isIn(memberIds))).go();
       await (delete(todos)..where((t) => t.listId.equals(listId))).go();
       await (delete(todoLists)..where((t) => t.id.equals(list.id))).go();
-      return TodoListDeletion(list: list, todos: members);
+      return TodoListDeletion(list: list, todos: members, checkins: checkins);
     });
   }
 
@@ -140,6 +152,9 @@ mixin _AppDatabaseTodoListOps on _$AppDatabase {
       ).insertOnConflictUpdate(deletion.list.toCompanion(false));
       for (final row in deletion.todos) {
         await into(todos).insertOnConflictUpdate(row.toCompanion(false));
+      }
+      for (final row in deletion.checkins) {
+        await into(todoCheckins).insertOnConflictUpdate(row.toCompanion(false));
       }
     });
   }

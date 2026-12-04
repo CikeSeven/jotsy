@@ -263,6 +263,7 @@ class SyncRawTodo {
     required this.metadata,
     required this.createdAt,
     required this.updatedAt,
+    this.habit,
   });
 
   final int localId;
@@ -283,6 +284,32 @@ class SyncRawTodo {
   final String metadata;
   final int createdAt;
   final int updatedAt;
+
+  /// 打卡配置原文；null 为普通待办。
+  final String? habit;
+}
+
+/// `todo_checkins` 表的一行。时间为 Unix 秒。
+class SyncRawTodoCheckin {
+  const SyncRawTodoCheckin({
+    required this.localId,
+    required this.checkinId,
+    required this.todoId,
+    required this.day,
+    required this.value,
+    required this.kind,
+    required this.metadata,
+    required this.createdAt,
+  });
+
+  final int localId;
+  final String checkinId;
+  final String todoId;
+  final String day;
+  final double value;
+  final String kind;
+  final String metadata;
+  final int createdAt;
 }
 
 /// `todo_focus_sessions` 表的一行。时间为 Unix 秒。
@@ -470,6 +497,7 @@ class SyncRawSnapshot {
     required this.todoLists,
     required this.todos,
     this.todoFocusSessions = const <SyncRawTodoFocus>[],
+    this.todoCheckins = const <SyncRawTodoCheckin>[],
     this.aiMemoryEntities = const <SyncRawAiMemoryEntity>[],
     this.aiMemories = const <SyncRawAiMemory>[],
     this.aiMemorySources = const <SyncRawAiMemorySource>[],
@@ -489,6 +517,7 @@ class SyncRawSnapshot {
   final List<SyncRawTodoList> todoLists;
   final List<SyncRawTodo> todos;
   final List<SyncRawTodoFocus> todoFocusSessions;
+  final List<SyncRawTodoCheckin> todoCheckins;
   final List<SyncRawAiMemoryEntity> aiMemoryEntities;
   final List<SyncRawAiMemory> aiMemories;
   final List<SyncRawAiMemorySource> aiMemorySources;

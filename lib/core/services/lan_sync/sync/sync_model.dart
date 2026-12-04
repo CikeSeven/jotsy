@@ -45,7 +45,10 @@ import 'package:meta/meta.dart';
 ///   `tags` 分面；载荷中的本机标签 id 换算为标签名、托管媒体路径归一；正文两边
 ///   都改过时另存冲突副本草稿）。已有记录规范值不变，历史哈希仍有效；提升版本
 ///   让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。
-const int kSyncFormatVersion = 9;
+/// - 10：新增打卡记录 `todoCheckin` 实体；待办多出打卡配置 `habit`（只在打卡
+///   上出现）。普通待办与已有记录的规范值不变，历史哈希仍有效；提升版本让
+///   旧版设备以“版本不同”拒绝——它认不出 `habit`，写入时会把打卡变成普通待办。
+const int kSyncFormatVersion = 10;
 
 /// 规范值里托管媒体引用的前缀：`jotsy-media:diary_images/media_x/a.jpg`。
 const String kSyncMediaRefPrefix = 'jotsy-media:';
@@ -71,6 +74,9 @@ enum SyncEntity {
 
   /// 专注记录：写完即不可变，按 id 取并集（`todoId` 不随待办删除置空）。
   todoFocus,
+
+  /// 打卡记录：写完不改，删除经墓碑传播；排在 [todo] 之后，所属打卡先落库。
+  todoCheckin,
 
   /// AI 记忆实体（人物 / 地点 / 宠物 / 组织）；排在 [aiMemory] 之前落库。
   aiMemoryEntity,
@@ -113,7 +119,7 @@ abstract final class SyncFacet {
   static const String definition = 'definition';
 
   // membership / comment / template / anniversary / dayMood / todoList / todo /
-  // todoFocus / aiMemoryEntity / aiMemory / aiRecap
+  // todoFocus / todoCheckin / aiMemoryEntity / aiMemory / aiRecap
   static const String main = 'main';
 
   // orderList

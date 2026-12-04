@@ -108,4 +108,40 @@ abstract final class BackupTodoMerge {
     }
     return added;
   }
+
+  /// 打卡记录按 checkinId 取并集：本机没有的新增（去掉文件里的本地 id），已有
+  /// 的不论哪种合并方式都不动——记录写完不改，两边的同一条本来就相同。所属
+  /// 打卡在合并后的本机不存在（文件里有、合并时没写进来）的跳过，不留悬空
+  /// 记录。在 [write] 之后调用。返回新增的条数。
+  static Future<int> writeCheckins(
+    AppDatabase db,
+    List<TodoCheckinRow> checkins,
+  ) async {
+    if (checkins.isEmpty) return 0;
+    final todos = db.todos;
+    final habits = <String>{
+      for (final row
+          in await (db.selectOnly(todos)
+                ..addColumns([todos.todoId])
+                ..where(todos.habit.isNotNull()))
+              .get())
+        row.read(todos.todoId)!,
+    };
+    final table = db.todoCheckins;
+    final local = <String>{
+      for (final row in await (db.selectOnly(
+        table,
+      )..addColumns([table.checkinId])).get())
+        row.read(table.checkinId)!,
+    };
+    var added = 0;
+    for (final row in checkins) {
+      if (!habits.contains(row.todoId) || !local.add(row.checkinId)) continue;
+      await db
+          .into(table)
+          .insert(row.toCompanion(false).copyWith(id: const Value.absent()));
+      added++;
+    }
+    return added;
+  }
 }

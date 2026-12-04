@@ -240,7 +240,19 @@ String syncTodoFingerprint(SyncRawTodo row) =>
           ..real(row.sortOrder)
           ..string(row.metadata)
           ..integer(row.createdAt)
-          ..integer(row.updatedAt))
+          ..integer(row.updatedAt)
+          ..string(row.habit))
+        .finish();
+
+String syncTodoCheckinFingerprint(SyncRawTodoCheckin row) =>
+    (SyncFingerprint()
+          ..string(row.checkinId)
+          ..string(row.todoId)
+          ..string(row.day)
+          ..real(row.value)
+          ..string(row.kind)
+          ..string(row.metadata)
+          ..integer(row.createdAt))
         .finish();
 
 String syncAiMemoryEntityFingerprint(

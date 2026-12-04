@@ -13,6 +13,7 @@ import '../../viewmodels/diary_code_block_look.dart';
 import 'diary_code_line_numbers.dart';
 import 'diary_editor_spans.dart';
 import 'diary_editor_styles.dart';
+import 'diary_text_background.dart';
 
 // 正文代码块（`code`）：原生可编辑/只读块组件，含可选标题栏、动态宽行号列与
 // 内部富文本。
@@ -34,10 +35,12 @@ class DiaryCodeBlockBuilder extends af.BlockComponentBuilder {
     super.configuration,
     required this.look,
     required this.tracker,
+    this.backgroundStore,
   });
 
   final DiaryCodeBlockLook look;
   final DiaryBlockLanguageTracker tracker;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   af.BlockComponentWidget build(af.BlockComponentContext context) =>
@@ -47,6 +50,7 @@ class DiaryCodeBlockBuilder extends af.BlockComponentBuilder {
         configuration: configuration,
         look: look,
         tracker: tracker,
+        backgroundStore: backgroundStore,
       );
 
   @override
@@ -64,10 +68,12 @@ class DiaryCodeBlockSurface extends af.BlockComponentStatefulWidget {
     super.configuration = const af.BlockComponentConfiguration(),
     required this.look,
     required this.tracker,
+    this.backgroundStore,
   });
 
   final DiaryCodeBlockLook look;
   final DiaryBlockLanguageTracker tracker;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   State<DiaryCodeBlockSurface> createState() => _DiaryCodeBlockSurfaceState();
@@ -160,32 +166,39 @@ class _DiaryCodeBlockSurfaceState extends State<DiaryCodeBlockSurface>
           )
         : null;
 
+    Widget codeRichText = af.AppFlowyRichText(
+      key: forwardKey,
+      delegate: this,
+      node: widget.node,
+      editorState: editorState,
+      // 代码按原文排版，固定左对齐、从左到右，不随段对齐拉开空格。
+      textAlign: TextAlign.start,
+      placeholderText: ' ',
+      textSpanDecorator: (textSpan) =>
+          textSpan.updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
+      placeholderTextSpanDecorator: (textSpan) =>
+          textSpan.updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
+      textDirection: TextDirection.ltr,
+      cursorColor: editorState.editorStyle.cursorColor,
+      selectionColor: editorState.editorStyle.selectionColor,
+      cursorWidth: editorState.editorStyle.cursorWidth,
+    );
+    final backgroundStore = widget.backgroundStore;
+    if (backgroundStore != null) {
+      codeRichText = DiaryTextBackgroundLayer(
+        node: widget.node,
+        store: backgroundStore,
+        child: codeRichText,
+      );
+    }
+
     final richText = SizedBox(
       width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         textDirection: TextDirection.ltr,
-        children: [
-          af.AppFlowyRichText(
-            key: forwardKey,
-            delegate: this,
-            node: widget.node,
-            editorState: editorState,
-            // 代码按原文排版，固定左对齐、从左到右，不随段对齐拉开空格。
-            textAlign: TextAlign.start,
-            placeholderText: ' ',
-            textSpanDecorator: (textSpan) => textSpan.updateTextStyle(
-              textStyleWithTextSpan(textSpan: textSpan),
-            ),
-            placeholderTextSpanDecorator: (textSpan) => textSpan
-                .updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
-            textDirection: TextDirection.ltr,
-            cursorColor: editorState.editorStyle.cursorColor,
-            selectionColor: editorState.editorStyle.selectionColor,
-            cursorWidth: editorState.editorStyle.cursorWidth,
-          ),
-        ],
+        children: [codeRichText],
       ),
     );
 

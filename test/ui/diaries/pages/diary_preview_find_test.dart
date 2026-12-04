@@ -13,6 +13,7 @@ import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_highlight.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_find_revealer.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_text_background.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_find_bar/diary_find_bar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -108,24 +109,24 @@ void main() {
     return label.evaluate().isEmpty ? null : tester.widget<Text>(label).data;
   }
 
-  /// 正文里底色是 [style] 底色的文字片段。
+  /// 正文统一背景层中底色是 [style] 底色的文字片段。
   List<String> highlighted(WidgetTester tester, TextStyle style) {
+    final target = style.backgroundColor?.toARGB32();
     final out = <String>[];
     for (final element
         in find
             .descendant(
               of: find.byType(DiaryEditor),
-              matching: find.byType(RichText),
+              matching: find.byType(DiaryTextBackgroundLayer),
             )
             .evaluate()) {
-      (element.widget as RichText).text.visitChildren((span) {
-        if (span is TextSpan &&
-            span.text != null &&
-            span.style?.backgroundColor == style.backgroundColor) {
-          out.add(span.text!);
+      final layer = element.widget as DiaryTextBackgroundLayer;
+      final plain = layer.node.delta?.toPlainText() ?? '';
+      for (final run in layer.runs) {
+        if (run.color.toARGB32() == target) {
+          out.add(plain.substring(run.start, run.end));
         }
-        return true;
-      });
+      }
     }
     return out;
   }

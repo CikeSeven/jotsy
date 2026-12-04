@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart';
 
 import '../../models/diary_text_style_options.dart';
 import 'diary_editor_styles.dart';
-import 'diary_glyph_background.dart';
 
 /// 正文上标 / 下标（行内属性 `script`）的渲染，只由 `diaryEditorSpanDecorator`
 /// 调用；代码块不经过这里。
@@ -23,9 +22,9 @@ import 'diary_glyph_background.dart';
 /// 字本身按 [DiaryScript.scale] 缩小后在框里上移 / 下移，所以夹着上下标的
 /// 一行不变高，光标在上下标旁也是整行高。
 ///
-/// 背景色（高亮）只由占位自己画一次，按所在行与两旁正文一样高
-/// （[DiaryGlyphLineBox]）：外层段落给占位画的背景只有占位框高，再叠上占位
-/// 自己画的，半透明的高亮会比正文深一截，所以占位的样式不带背景色。
+/// 背景色（高亮、行内代码底色、查找高亮）统一由 `DiaryTextBackgroundLayer`
+/// 读取 [DiaryScriptGlyph.style] 并在正文背景层一次画齐，占位自身与内部
+/// [RichText] 一律不自画背景，避免重复叠加变深或与周围正文高度不一。
 ///
 /// 块级样式（已勾选待办的划线、标题字号）由块在整段片段上再叠一层，叠不进
 /// 占位里的 widget：调用方必须传入叠好引用默认色与块样式的 [style]。
@@ -76,7 +75,7 @@ TextSpan diaryScriptSpan(
         alignment: PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
         // 外层按这个字号算字体缩放倍数（占位里的内容整体随正文缩放），并按
-        // 它画下划线 / 删除线（与两旁正文连成一条）；背景由占位自己画。
+        // 它画下划线 / 删除线（与两旁正文连成一条）；背景由统一背景层绘制。
         style: slotStyle,
         child: DiaryScriptGlyph(
           glyph: grapheme,
@@ -103,10 +102,11 @@ bool _drawnAsGlyph(String grapheme) {
 /// 一个上标 / 下标字：占位框为这个字按原字号排版的高度与基线，字按
 /// [DiaryScript.scale] 缩小、基线按 [DiaryScript.baselineShift] 上下挪。
 ///
-/// 背景色（高亮）按所在行画（[DiaryGlyphLineBox]），与两旁正文的高亮一样高、
-/// 连成一片；字的其余样式（颜色、粗斜体、下划线、删除线）随缩小的字一起画。链接的点按交给字自己的
-/// [RichText]（与普通文字一样由片段的 [recognizer] 处理）。字体缩放交给外层
-/// 占位（[WidgetSpan] 按所在字号整体缩放），这里一律不缩放。
+/// 背景色保留在 [style] 上供正文统一背景层（`DiaryTextBackgroundLayer`）提取，
+/// 组件本身不画背景；字的其余样式（颜色、粗斜体、下划线、删除线）随缩小的字
+/// 一起画。链接的点按交给字自己的 [RichText]（与普通文字一样由片段的
+/// [recognizer] 处理）。字体缩放交给外层占位（[WidgetSpan] 按所在字号整体
+/// 缩放），这里一律不缩放。
 class DiaryScriptGlyph extends StatelessWidget {
   const DiaryScriptGlyph({
     super.key,
@@ -120,7 +120,7 @@ class DiaryScriptGlyph extends StatelessWidget {
   /// 一个字素，只有一个码元。
   final String glyph;
 
-  /// 原字号的样式（含背景色）。
+  /// 原字号的样式（含背景色，供正文背景层读取）。
   final TextStyle style;
   final DiaryScript script;
   final GestureRecognizer? recognizer;
@@ -131,21 +131,18 @@ class DiaryScriptGlyph extends StatelessWidget {
     final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
     final fontSize = style.fontSize ?? kDefaultFontSize;
     final background = style.backgroundColor;
+    final unhighlighted = background == null
+        ? style
+        : style.copyWith(backgroundColor: const Color(0x00000000));
     return _DiaryScriptGlyphBox(
-      reference: TextSpan(text: glyph, style: style),
+      reference: TextSpan(text: glyph, style: unhighlighted),
       shift: fontSize * script.baselineShift,
-      background: background,
       textDirection: direction,
       child: RichText(
         text: TextSpan(
           text: glyph,
-          // 背景由占位框铺满，字自己不再画一块更矮的底。
-          style: style.copyWith(
-            fontSize: fontSize * DiaryScript.scale,
-            backgroundColor: background == null
-                ? null
-                : const Color(0x00000000),
-          ),
+          // 背景由正文统一背景层绘制，缩小的字自己不再画一块更矮的底。
+          style: unhighlighted.copyWith(fontSize: fontSize * DiaryScript.scale),
           recognizer: recognizer,
           mouseCursor: mouseCursor,
         ),
@@ -163,14 +160,12 @@ class _DiaryScriptGlyphBox extends SingleChildRenderObjectWidget {
   const _DiaryScriptGlyphBox({
     required this.reference,
     required this.shift,
-    required this.background,
     required this.textDirection,
     required super.child,
   });
 
   final TextSpan reference;
   final double shift;
-  final Color? background;
   final TextDirection textDirection;
 
   @override
@@ -178,7 +173,6 @@ class _DiaryScriptGlyphBox extends SingleChildRenderObjectWidget {
       _RenderDiaryScriptGlyph(
         reference: reference,
         shift: shift,
-        background: background,
         textDirection: textDirection,
       );
 
@@ -190,38 +184,38 @@ class _DiaryScriptGlyphBox extends SingleChildRenderObjectWidget {
     renderObject
       ..reference = reference
       ..shift = shift
-      ..background = background
       ..textDirection = textDirection;
   }
 }
 
 /// 尺寸：宽为缩小后的字宽，高与基线取 [reference]（原字号的同一个字）单行
-/// 排版的结果（[DiaryGlyphLineBox.box]）。单行排版按正文的行高规则不加行距
-/// （[kDiaryTextHeightBehavior]），与段落首行、末行的文字一样高，不会把所在行
-/// 撑高。
+/// 排版的结果。单行排版按正文的行高规则不加行距（[kDiaryTextHeightBehavior]），
+/// 与段落首行、末行的文字一样高，不会把所在行撑高。
 class _RenderDiaryScriptGlyph extends RenderShiftedBox {
   _RenderDiaryScriptGlyph({
     required TextSpan reference,
     required this._shift,
-    required this._background,
     required TextDirection textDirection,
-  }) : _lineBox = DiaryGlyphLineBox(
-         glyph: reference,
+  }) : _reference = TextPainter(
+         text: reference,
          textDirection: textDirection,
+         textScaler: TextScaler.noScaling,
+         textHeightBehavior: kDiaryTextHeightBehavior,
+         maxLines: 1,
        ),
        super(null);
 
-  final DiaryGlyphLineBox _lineBox;
+  final TextPainter _reference;
 
   set reference(TextSpan value) {
-    if (_lineBox.box.text == value) return;
-    _lineBox.glyph = value;
+    if (_reference.text == value) return;
+    _reference.text = value;
     markNeedsLayout();
   }
 
   set textDirection(TextDirection value) {
-    if (_lineBox.box.textDirection == value) return;
-    _lineBox.textDirection = value;
+    if (_reference.textDirection == value) return;
+    _reference.textDirection = value;
     markNeedsLayout();
   }
 
@@ -232,14 +226,7 @@ class _RenderDiaryScriptGlyph extends RenderShiftedBox {
     markNeedsLayout();
   }
 
-  Color? _background;
-  set background(Color? value) {
-    if (_background == value) return;
-    _background = value;
-    markNeedsPaint();
-  }
-
-  TextPainter get _laidOutReference => (_lineBox..layout()).box;
+  TextPainter get _laidOutReference => _reference..layout();
 
   BoxConstraints _childConstraints(BoxConstraints constraints) =>
       BoxConstraints(maxWidth: constraints.maxWidth);
@@ -298,17 +285,8 @@ class _RenderDiaryScriptGlyph extends RenderShiftedBox {
   }
 
   @override
-  void paint(PaintingContext context, Offset offset) {
-    final background = _background;
-    if (background != null) {
-      _lineBox.paint(context.canvas, this, offset, size.width, background);
-    }
-    super.paint(context, offset);
-  }
-
-  @override
   void dispose() {
-    _lineBox.dispose();
+    _reference.dispose();
     super.dispose();
   }
 }

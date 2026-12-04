@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'diary_editor_styles.dart';
-import 'diary_glyph_background.dart';
 import 'diary_script_spans.dart';
 
 /// 段落首行缩进的行内片段改写，只由 [DiaryParagraphBlock] 调用。
@@ -17,10 +16,11 @@ import 'diary_script_spans.dart';
 /// [indent] 为未缩放的逻辑像素：占位里的内容与正文一起随字体缩放放大
 /// （[WidgetSpan] 会按所在字号的缩放倍数整体缩放）。
 ///
-/// 下划线、删除线与背景色只画在字下面：外层段落会给占位按它的样式画线条与
-/// 背景，连缩进那一段一起，所以外层占位的样式去掉这几项（[_slotStyle]）。
-/// 线条由占位里的字自己画；背景不能交给字自己画（单字排版的背景比同一行
-/// 其他字高），由 [DiaryFirstGlyphBackground] 按外层段落的规则补画。
+/// 下划线、删除线只画在字下面：外层段落会给占位按它的样式画线条，连缩进那
+/// 一段一起，所以外层占位的样式去掉装饰线与背景色（[_slotStyle]）；线条由
+/// 占位里的字自己画。文字背景色（高亮、行内代码底色、查找高亮）统一由正文
+/// 的 `DiaryTextBackgroundLayer` 读取 [DiaryIndentedFirstGlyph] 的缩进宽度
+/// 裁掉缩进后绘制，占位与首字本身一律不自画背景。
 
 /// 把根片段 [root] 的第一个字换成带缩进的占位；没有文字（空段落）或第一段
 /// 不是普通文字片段时原样返回。
@@ -45,20 +45,18 @@ TextSpan diaryIndentFirstGlyph(
           alignment: first.alignment,
           baseline: first.baseline,
           style: _slotStyle(first.style),
-          child: Directionality(
-            textDirection: direction,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(start: indent),
-              // 原来的占位原样套一层段落：线条照常画在这个字下面，背景由
-              // 上下标的占位按外层段落的行补画（DiaryGlyphLineBox）。
-              child: RichText(
-                text: TextSpan(children: <InlineSpan>[first]),
-                textDirection: direction,
-                textScaler: TextScaler.noScaling,
-                textHeightBehavior: kDiaryTextHeightBehavior,
-                softWrap: false,
-                maxLines: 1,
-              ),
+          child: DiaryIndentedFirstGlyph(
+            indent: indent,
+            direction: direction,
+            // 原来的占位原样套一层段落：线条照常画在这个字下面，背景由正文
+            // 统一背景层按首行缩进裁切后绘制。
+            child: RichText(
+              text: TextSpan(children: <InlineSpan>[first]),
+              textDirection: direction,
+              textScaler: TextScaler.noScaling,
+              textHeightBehavior: kDiaryTextHeightBehavior,
+              softWrap: false,
+              maxLines: 1,
             ),
           ),
         ),
@@ -101,11 +99,20 @@ TextSpan diaryIndentFirstGlyph(
         alignment: PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
         style: _slotStyle(first.style),
-        child: _DiaryFirstGlyph(
+        child: DiaryIndentedFirstGlyph(
           indent: indent,
           direction: direction,
-          span: piece(glyph, style: _withoutBackground(first.style)),
-          background: first.style?.backgroundColor,
+          // 字的样式取自原片段（字体、字号、颜色、行内格式都在里面），行高
+          // 规则与正文一致，首行高度不因换成占位而变化；缩放交给外层占位，
+          // 这里不再缩放。兜底去掉背景色，避免独立调用时出现单字背景高出半行。
+          child: RichText(
+            text: piece(glyph, style: _withoutBackground(first.style)),
+            textDirection: direction,
+            textScaler: TextScaler.noScaling,
+            textHeightBehavior: kDiaryTextHeightBehavior,
+            softWrap: false,
+            maxLines: 1,
+          ),
         ),
       ),
       for (var i = 1; i < glyph.length; i++)
@@ -147,51 +154,28 @@ TextSpan diaryIndentPlaceholder(
   );
 }
 
-/// 段首的字：缩进 + 字本身，按基线与正文对齐。
-///
-/// 字的样式取自原片段（字体、字号、颜色、行内格式都在里面），行高规则与
-/// 正文一致，首行高度不因换成占位而变化；缩放交给外层占位，这里不再缩放。
-/// 带背景色时字本身不画背景（[span] 的背景已换成透明），由
-/// [DiaryFirstGlyphBackground] 画在字下面，只盖住字、不盖缩进。
-class _DiaryFirstGlyph extends StatelessWidget {
-  const _DiaryFirstGlyph({
+/// 段首缩进占位的统一外壳：在书写起始侧垫出 [indent]（未缩放逻辑像素），
+/// 包住段首字（普通文字或上下标占位）。同时作为正文统一背景层的单一真源，
+/// 供 `DiaryTextBackgroundLayer` 读取实际生效的缩进宽度与方向。
+class DiaryIndentedFirstGlyph extends StatelessWidget {
+  const DiaryIndentedFirstGlyph({
+    super.key,
     required this.indent,
     required this.direction,
-    required this.span,
-    required this.background,
+    required this.child,
   });
 
   final double indent;
   final TextDirection direction;
-  final TextSpan span;
-
-  /// 段首这个字原本的背景色；没有背景时为 null。
-  final Color? background;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    Widget glyph = RichText(
-      text: span,
-      textDirection: direction,
-      textScaler: TextScaler.noScaling,
-      textHeightBehavior: kDiaryTextHeightBehavior,
-      softWrap: false,
-      maxLines: 1,
-    );
-    final background = this.background;
-    if (background != null) {
-      glyph = DiaryFirstGlyphBackground(
-        color: background,
-        glyph: span,
-        textDirection: direction,
-        child: glyph,
-      );
-    }
     return Directionality(
       textDirection: direction,
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: indent),
-        child: glyph,
+        child: child,
       ),
     );
   }

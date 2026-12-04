@@ -31,6 +31,7 @@ af.EditorStyle buildDiaryEditorStyle(
   DiaryCodeBlockLook code, {
   required EdgeInsets padding,
   af.TextSpanDecoratorForAttribute? decorator,
+  af.AppFlowyTextSpanBackgroundBuilder? backgroundBuilder,
 }) {
   final colors = Theme.of(context).colorScheme;
   return af.EditorStyle.mobile(
@@ -59,6 +60,7 @@ af.EditorStyle buildDiaryEditorStyle(
       ),
     ),
     textSpanDecorator: decorator,
+    textSpanBackgroundBuilder: backgroundBuilder,
   );
 }
 

@@ -11,9 +11,10 @@ import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_s
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
-import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_glyph_background.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_script_spans.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_text_background.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_text_background_layout.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
@@ -340,16 +341,17 @@ void main() {
       final glyph = tester.widget<RichText>(firstGlyph('今')).text.style!;
       expect(glyph.decoration!.contains(TextDecoration.underline), isTrue);
       expect(glyph.decoration!.contains(TextDecoration.lineThrough), isTrue);
-      // 背景不由字自己画（单字排版的背景比旁边的字高），由字外面的
-      // DiaryFirstGlyphBackground 画，同样只在字下面。
+      // 背景不由字自己画，而是统一由正文背景层按首行缩进裁切后画在字下面。
       expect(glyph.backgroundColor?.a ?? 0, 0);
-      final background = tester.widget<DiaryFirstGlyphBackground>(
-        find.ancestor(
-          of: firstGlyph('今'),
-          matching: find.byType(DiaryFirstGlyphBackground),
+      final layer = tester.widget<DiaryTextBackgroundLayer>(
+        find.descendant(
+          of: find.byKey(controller.document.nodeAtPath([0])!.key),
+          matching: find.byType(DiaryTextBackgroundLayer),
         ),
       );
-      expect(background.color, highlight);
+      expect(layer.runs, const [
+        DiaryTextBackgroundRun(start: 0, end: 2, color: highlight),
+      ]);
       final script = tester
           .widgetList<RichText>(find.byType(RichText))
           .map((w) => w.text)

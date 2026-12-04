@@ -183,7 +183,38 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
       editorState: controller.state,
     ),
     'table/cell': DiaryTableCellBlockBuilder(editorState: controller.state),
-    ...overrides,
+    for (final entry in overrides.entries)
+      entry.key: _wrapOverrideBuilder(entry.key, entry.value, backgroundStore),
   };
   return builders;
+}
+
+const Set<String> _kTextBackgroundBlockTypes = <String>{
+  'paragraph',
+  'heading',
+  'bulleted_list',
+  'numbered_list',
+  'quote',
+  'callout',
+  'toggle_list',
+  'todo_list',
+  'code',
+};
+
+af.BlockComponentBuilder _wrapOverrideBuilder(
+  String type,
+  af.BlockComponentBuilder builder,
+  DiaryTextBackgroundStore? store,
+) {
+  if (store == null ||
+      !_kTextBackgroundBlockTypes.contains(type) ||
+      builder is DiaryBackgroundBlockBuilder ||
+      builder is DiaryParagraphBlockBuilder ||
+      builder is DiaryHeadingBlockBuilder ||
+      builder is DiaryCalloutBlockBuilder ||
+      builder is DiaryToggleBlockBuilder ||
+      builder is DiaryCodeBlockBuilder) {
+    return builder;
+  }
+  return DiaryBackgroundBlockBuilder(inner: builder, store: store);
 }

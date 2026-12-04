@@ -1232,6 +1232,339 @@ void main() {
         await tearDownEditor(tester, controller);
       },
     );
+
+    testWidgets(
+      'long paragraph inside virtual list slices to real viewport and repaints '
+      'when scrolled past prefetch margin',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        // 2000 行软换行长段落放在 260×220 虚拟列表 RepaintBoundary 中。
+        final text = List<String>.filled(2000, 'abcdef').join('\n');
+        final controller = await pump(
+          tester,
+          [
+            paragraph([tinted(text, bg: '#FFFF0000')]),
+          ],
+          width: 260,
+          height: 220,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55),
+          ),
+        );
+
+        final renderBg = tester.renderObject<RenderDiaryTextBackground>(
+          find.byType(DiaryTextBackgroundLayer).first,
+        );
+        // 真实视口切片生效：只缓存视口与上下预取缓冲的几十行，绝非全部 2000 行。
+        expect(renderBg.debugCachedRectCount, greaterThan(5));
+        expect(renderBg.debugCachedRectCount, lessThan(200));
+
+        // 改色为纯蓝：单帧更新，同样只切片当前视口并立刻显示蓝底。
+        final node = controller.document.nodeAtPath([0])!;
+        final tx = controller.state.transaction
+          ..formatText(node, 0, text.length, {'bg_color': '#FF0000FF'});
+        controller.apply(tx);
+        await tester.pump();
+        expect(renderBg.debugCachedRectCount, lessThan(200));
+
+        var shot = await capture(tester);
+        bool hasBlueInView(_Shot s) {
+          for (var y = 10; y < 200; y += 8) {
+            final c = s.color(20, y);
+            final r = (c >> 24) & 0xFF;
+            final b = (c >> 8) & 0xFF;
+            if (b > 200 && r < 60) return true;
+          }
+          return false;
+        }
+
+        expect(hasBlueInView(shot), isTrue);
+
+        // 向下滚动远超预取缓冲（2000dp），滚动监听应自动重绘新视口内的蓝底。
+        final scrollable = tester.state<ScrollableState>(
+          find.byType(Scrollable).first,
+        );
+        scrollable.position.jumpTo(2000);
+        await tester.pump();
+        expect(renderBg.debugCachedRectCount, lessThan(200));
+        shot = await capture(tester);
+        expect(hasBlueInView(shot), isTrue);
+
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'block-level opaque bgColor never hides inline text highlight and '
+      'clearing fallback highlight leaves zero stale pixels',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph(
+              [tinted('无缩进块底', bg: '#FFFF0000')],
+              data: {'bgColor': '#FF00FF00'},
+            ),
+            {
+              'type': 'bulleted_list',
+              'data': {
+                'bgColor': '#FF00FF00',
+                'delta': [tinted('列表块底', bg: '#FFFF0000')],
+              },
+            },
+          ],
+          width: 260,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55),
+          ),
+        );
+
+        var shot = await capture(tester);
+        // 两块行内红底均绘制在不透明绿块底之上。
+        final redRuns = shot.allHighlightRunsInColumn(44);
+        expect(redRuns, hasLength(2));
+
+        // 清除列表块（走兜底模式）的行内红底，验证画布立即清干净无红底残留。
+        final listNode = controller.document.nodeAtPath([1])!;
+        final clearTx = controller.state.transaction
+          ..formatText(listNode, 0, 4, {'bg_color': null});
+        controller.apply(clearTx);
+        await tester.pump();
+        shot = await capture(tester);
+        expect(shot.allHighlightRunsInColumn(44), hasLength(1));
+
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'custom blockComponentOverrides paints on first frame and clears cleanly',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = DiaryEditorController.fromContent(
+          jsonEncode({
+            'document': {
+              'type': 'page',
+              'children': [
+                paragraph([tinted('abcd', bg: '#FFFF0000')]),
+              ],
+            },
+          }),
+        );
+        tester.view.physicalSize = const Size(260, 200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              diaryCodeBlockStyleProvider.overrideWith(() => _CodeStyle()),
+            ],
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: const [
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: RepaintBoundary(
+                key: boundaryKey,
+                child: Scaffold(
+                  body: DiaryEditor(
+                    controller: controller,
+                    appearance: const DiaryTextAppearance(
+                      fontFamily: 'HarmonyOSSansSC',
+                      typography: DiaryTypography(lineHeight: 1.55),
+                    ),
+                    blockComponentOverrides: {
+                      'paragraph': af.ParagraphBlockComponentBuilder(),
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 单次 pumpWidget 首帧即已渲染红底，无需等第二帧。
+        var shot = await capture(tester);
+        expect(shot.allHighlightRunsInColumn(12), hasLength(1));
+
+        // 清除最后一个背景色：单帧彻底消失，无旧红底残留。
+        final node = controller.document.nodeAtPath([0])!;
+        final clearTx = controller.state.transaction
+          ..formatText(node, 0, 4, {'bg_color': null});
+        controller.apply(clearTx);
+        await tester.pump();
+        shot = await capture(tester);
+        expect(shot.allHighlightRunsInColumn(12), isEmpty);
+
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'indented paragraph with mark-only background on leading combining '
+      'cluster colors the full leading glyph',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph(
+              [hidden('e'), tinted('\u0301x', bg: '#FFFF0000')],
+              data: {'firstLineIndent': true},
+            ),
+          ],
+          width: 260,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55, firstLineIndent: 2.0),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // 缩进区（x = 10）无红底；首字 é（紧接 32px 缩进后的 x = 35）与 x 均着红。
+        expect(shot.allHighlightRunsInColumn(10), isEmpty);
+        expect(shot.allHighlightRunsInColumn(35), hasLength(1));
+        expect(shot.allHighlightRunsInColumn(44), hasLength(1));
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'tight line height does not crop non-overlapping left band chained '
+      'through a non-overlapping middle band',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph([
+              tinted('WW', size: 'small', bg: '#FFFF0000'),
+              tinted('WWWW', size: 'small', bg: '#FF0000FF'),
+              plain('\n'),
+              tinted('WWWW', size: 'small', bg: '#FF00AA00'),
+              tinted('WW', size: 'large', bg: '#FFFF00FF'),
+            ]),
+          ],
+          width: 360,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(fontSize: 32, lineHeight: 1.0),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // 左侧红带（x = 12）与下方绿带并不重叠，其下沿应显著低于被品红截断的蓝带（x = 90）。
+        final redRun = shot.allHighlightRunsInColumn(12).single;
+        final blueRuns = <_Run>[];
+        int? bStart;
+        for (var y = 0; y < 80; y++) {
+          final c = shot.color(90, y);
+          final r = (c >> 24) & 0xFF;
+          final g = (c >> 16) & 0xFF;
+          final b = (c >> 8) & 0xFF;
+          final isBlue = b > 200 && r < 40 && g < 40;
+          if (isBlue && bStart == null) {
+            bStart = y;
+          } else if (!isBlue && bStart != null) {
+            blueRuns.add(_Run(90, bStart, y - 1));
+            bStart = null;
+          }
+        }
+        expect(blueRuns, hasLength(1));
+        expect(redRun.bottom, greaterThan(blueRuns.single.bottom + 1));
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'inline code adjacent to semi-transparent highlight stays seam-free '
+      'under outer compositor fractional translation',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = DiaryEditorController.fromContent(
+          jsonEncode({
+            'document': {
+              'type': 'page',
+              'children': [
+                paragraph([
+                  {
+                    'insert': 'abc',
+                    'attributes': {'code': true, 'font_color': clear},
+                  },
+                  tinted('abc', bg: '#66FF0000'),
+                ]),
+              ],
+            },
+          }),
+        );
+        tester.view.physicalSize = const Size(260, 200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              diaryCodeBlockStyleProvider.overrideWith(() => _CodeStyle()),
+            ],
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: const [
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: RepaintBoundary(
+                key: boundaryKey,
+                child: Scaffold(
+                  body: Transform.translate(
+                    offset: const Offset(0.5, 0),
+                    child: RepaintBoundary(
+                      child: DiaryEditor(
+                        controller: controller,
+                        appearance: const DiaryTextAppearance(
+                          fontFamily: 'HarmonyOSSansSC',
+                          typography: DiaryTypography(
+                            fontSize: 15.3,
+                            lineHeight: 1.55,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final shot = await capture(tester);
+        final painted = <int>[];
+        for (var x = 5; x < 120; x++) {
+          final c = shot.color(x, 12);
+          if (c == shot.page) {
+            if (painted.isNotEmpty) break;
+            continue;
+          }
+          painted.add(c);
+        }
+        expect(painted.length, greaterThan(20));
+        final codeColor = painted.first;
+        final redColor = painted.last;
+        expect(codeColor, isNot(redColor));
+        // 外层合成平移 0.5px 下，交界依然只有纯代码色与纯红底两种颜色，无第三种浅竖线。
+        expect(painted.toSet(), {codeColor, redColor});
+        await tearDownEditor(tester, controller);
+      },
+    );
   });
 }
 

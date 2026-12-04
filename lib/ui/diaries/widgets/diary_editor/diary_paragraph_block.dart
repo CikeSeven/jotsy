@@ -50,11 +50,12 @@ class DiaryParagraphBlockBuilder extends af.BlockComponentBuilder {
   ) {
     final node = blockComponentContext.node;
     if (diaryParagraphIndentFor(
-          node.attributes[kDiaryParagraphIndentKey],
-          regular: firstLineIndent,
-          marked: markedFirstLineIndent,
-        ) <=
-        0) {
+              node.attributes[kDiaryParagraphIndentKey],
+              regular: firstLineIndent,
+              marked: markedFirstLineIndent,
+            ) <=
+            0 &&
+        !diaryNodeHasBlockBackground(node)) {
       final built = af.ParagraphBlockComponentBuilder(
         configuration: configuration,
       ).build(blockComponentContext);

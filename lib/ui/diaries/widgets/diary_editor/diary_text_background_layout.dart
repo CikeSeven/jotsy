@@ -89,23 +89,33 @@ class DiaryTextBackgroundRect {
   static const double inlineCodeRadius = 2.5;
 
   /// 计算平移到 [origin] 后用于落画布的矩形；对存在邻接关系的共享边按
-  /// [devicePixelRatio] 对齐物理像素边界，消除抗锯齿圆角块与非抗锯齿直角块
-  /// 交界处的小数像素浅色竖线或微缝。
+  /// [devicePixelRatio]（及可选的纵向 [devicePixelRatioY] 与外层合成层全局
+  /// 平移差 [globalDelta]）对齐屏幕物理像素边界，消除抗锯齿圆角块与非抗锯齿
+  /// 直角块交界处的小数像素浅色竖线或微缝（即便 `RepaintBoundary` 外层存在
+  /// 分数像素 `Transform.translate` 平移）。
   ui.Rect snappedPaintRect({
     ui.Offset origin = ui.Offset.zero,
     double devicePixelRatio = 1.0,
+    double? devicePixelRatioY,
+    ui.Offset globalDelta = ui.Offset.zero,
   }) {
     var left = origin.dx + rect.left;
     var top = origin.dy + rect.top;
     var right = origin.dx + rect.right;
     var bottom = origin.dy + rect.bottom;
-    if (devicePixelRatio > 0 && devicePixelRatio.isFinite) {
-      double snap(double v) =>
-          (v * devicePixelRatio).roundToDouble() / devicePixelRatio;
-      if (touchesLeft) left = snap(left);
-      if (touchesRight) right = snap(right);
-      if (touchesTop) top = snap(top);
-      if (touchesBottom) bottom = snap(bottom);
+    final dprX = devicePixelRatio;
+    final dprY = devicePixelRatioY ?? devicePixelRatio;
+    if (dprX > 0 && dprX.isFinite) {
+      double snapX(double v) =>
+          ((v + globalDelta.dx) * dprX).roundToDouble() / dprX - globalDelta.dx;
+      if (touchesLeft) left = snapX(left);
+      if (touchesRight) right = snapX(right);
+    }
+    if (dprY > 0 && dprY.isFinite) {
+      double snapY(double v) =>
+          ((v + globalDelta.dy) * dprY).roundToDouble() / dprY - globalDelta.dy;
+      if (touchesTop) top = snapY(top);
+      if (touchesBottom) bottom = snapY(bottom);
     }
     if (right < left) right = left;
     if (bottom < top) bottom = top;
@@ -222,22 +232,45 @@ List<DiaryTextBackgroundRun> mergeAdjacentDiaryBackgroundRuns(
 /// 背景区间对齐到完整字形簇边界，防止 `TextPainter.getBoxesForSelection` 因
 /// 选区未完整包含字形簇而丢掉整个字形的背景。
 ///
-/// 归属优先级稳定且唯一：
+/// 当提供与 [plainText] 等长的文档原文 [rawText] 时，对于首行缩进占位范围
+/// `[0, indentReplacedLength)` 边界也基于 [rawText] 判断字形簇，确保段首
+/// `e`（被缩进改为 `\uFFFC`）与其后的组合附标 `\u0301` 仍保持归属关系；
+/// 其余位置（如上下标占位）的 `\uFFFC` 保持独立安全边界。
+///
+/// 归属优先级稳定且唯一（严格 O(C + R) 线性时间）：
 /// 1. 优先归属于覆盖字形簇起点（基字符）的区段；
 /// 2. 若基字符无背景色，归属于与该字形簇相交的第一个背景区段。
 List<DiaryTextBackgroundRun> alignDiaryBackgroundRunsToGraphemeClusters(
   List<DiaryTextBackgroundRun> runs,
   String plainText,
-  MidGraphemeClusterFinder? findMidCluster,
-) {
+  MidGraphemeClusterFinder? findMidCluster, {
+  String? rawText,
+  int indentReplacedLength = 0,
+}) {
   if (runs.isEmpty || plainText.isEmpty || findMidCluster == null) {
     return runs;
   }
   final length = plainText.length;
+  final useRawText = rawText != null && rawText.length == length;
+  final clusterSource = useRawText ? rawText : plainText;
   List<(int, int)>? splitClusters;
 
+  bool hasNonIndentPlaceholderAt(int offset) {
+    if (offset > indentReplacedLength &&
+        plainText.codeUnitAt(offset - 1) == 0xFFFC) {
+      return true;
+    }
+    if (offset >= indentReplacedLength &&
+        plainText.codeUnitAt(offset) == 0xFFFC) {
+      return true;
+    }
+    return false;
+  }
+
   void checkBoundary(int offset) {
-    if (_isSafeClusterBoundary(plainText, offset)) return;
+    if (offset <= 0 || offset >= length) return;
+    if (hasNonIndentPlaceholderAt(offset)) return;
+    if (_isSafeClusterBoundary(clusterSource, offset)) return;
     final cluster = findMidCluster(offset);
     if (cluster == null) return;
     final cStart = cluster.$1.clamp(0, length);
@@ -271,12 +304,17 @@ List<DiaryTextBackgroundRun> alignDiaryBackgroundRunsToGraphemeClusters(
     if (clusters.isEmpty || clusters.last != c) clusters.add(c);
   }
 
-  // 为每个跨边界字形簇确定唯一胜出 run，再把原 run 列表在簇边界处裁切拼接。
+  // 为每个跨边界字形簇确定唯一胜出 run：runs 与 clusters 均按起点升序，用单调
+  // 指针在线性时间内扫描，避免万级组合字素退化为 O(C * R)。
   final overrides = <DiaryTextBackgroundRun>[];
+  var runIdx = 0;
   for (final (cStart, cEnd) in clusters) {
+    while (runIdx < runs.length && runs[runIdx].end <= cStart) {
+      runIdx++;
+    }
     DiaryTextBackgroundRun? winner;
-    for (final run in runs) {
-      if (run.end <= cStart) continue;
+    for (var k = runIdx; k < runs.length; k++) {
+      final run = runs[k];
       if (run.start >= cEnd) break;
       if (run.start <= cStart && run.end > cStart) {
         winner = run;
@@ -365,6 +403,7 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
   required String plainText,
   required List<ui.TextBox> fullLineMaxBoxes,
   required TightBoxesQuery tightBoxesForRange,
+  String? rawText,
   double scaledFirstLineIndent = 0,
   int firstGraphemeLength = 0,
   ui.TextDirection indentDirection = ui.TextDirection.ltr,
@@ -390,6 +429,8 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
     windowedRuns,
     plainText,
     findMidGraphemeCluster,
+    rawText: rawText,
+    indentReplacedLength: scaledFirstLineIndent > 0 ? firstGraphemeLength : 0,
   );
   if (alignedRuns.isEmpty) return const <DiaryTextBackgroundRect>[];
 
@@ -740,9 +781,10 @@ void _resolveHorizontalNeighbors(
   }
 }
 
-/// 跨行垂直防重叠：按扫描线将相邻两行中水平投影相交的色块划分为独立连通组，
-/// 每组内仅对真正垂直重叠的色块在中线截断，绝不误裁同行水平独立的色块；
-/// 行距充裕时完全不动，保持各行高度恒定如 PDF 排版。
+/// 跨行垂直防重叠：只在相邻两行真正满足 2D 矩形相交（水平相交且
+/// `u.bottom > l.top`）的色块对之间建边并划分连通分量，每个重叠分量独立算
+/// 中线并只裁切该分量内的矩形；从未与下一行相交的色块（即便通过未重叠的
+/// 中间色块水平间接相连）完全不受影响。行距充裕时完全不动。
 void _resolveVerticalNeighbors(
   Map<int, List<_MutableBand>> byLine,
   List<int> sortedLineKeys,
@@ -752,111 +794,95 @@ void _resolveVerticalNeighbors(
     final lower = byLine[sortedLineKeys[i + 1]]!;
     if (upper.isEmpty || lower.isEmpty) continue;
 
-    var uiIdx = 0;
-    var liIdx = 0;
-    while (uiIdx < upper.length && liIdx < lower.length) {
-      // 快进跳过完全在另一侧左边的独立色块。
-      if (upper[uiIdx].right <= lower[liIdx].left + _kMinExtent) {
-        uiIdx++;
-        continue;
+    // 两行均按 left 升序，用双指针线性扫描出所有水平投影相交的 (u, l) 对。
+    Map<int, List<int>>? upperAdj;
+    Map<int, List<int>>? lowerAdj;
+    var firstLower = 0;
+    for (var uiIdx = 0; uiIdx < upper.length; uiIdx++) {
+      final u = upper[uiIdx];
+      while (firstLower < lower.length &&
+          lower[firstLower].right <= u.left + _kMinExtent) {
+        firstLower++;
       }
-      if (lower[liIdx].right <= upper[uiIdx].left + _kMinExtent) {
-        liIdx++;
-        continue;
-      }
-
-      // 收集一个水平投影连通组（O(|upper| + |lower|)）。
-      final groupUpper = <_MutableBand>[];
-      final groupLower = <_MutableBand>[];
-      double clusterRight;
-      if (upper[uiIdx].left <= lower[liIdx].left) {
-        groupUpper.add(upper[uiIdx]);
-        clusterRight = upper[uiIdx].right;
-        uiIdx++;
-      } else {
-        groupLower.add(lower[liIdx]);
-        clusterRight = lower[liIdx].right;
-        liIdx++;
-      }
-
-      while (true) {
-        final takeUpper =
-            uiIdx < upper.length &&
-            upper[uiIdx].left < clusterRight - _kMinExtent;
-        final takeLower =
-            liIdx < lower.length &&
-            lower[liIdx].left < clusterRight - _kMinExtent;
-        if (!takeUpper && !takeLower) break;
-        if (takeUpper &&
-            (!takeLower || upper[uiIdx].left <= lower[liIdx].left)) {
-          groupUpper.add(upper[uiIdx]);
-          if (upper[uiIdx].right > clusterRight) {
-            clusterRight = upper[uiIdx].right;
-          }
-          uiIdx++;
-        } else {
-          groupLower.add(lower[liIdx]);
-          if (lower[liIdx].right > clusterRight) {
-            clusterRight = lower[liIdx].right;
-          }
-          liIdx++;
-        }
-      }
-
-      if (groupUpper.isEmpty || groupLower.isEmpty) continue;
-      _clampVerticalGroup(groupUpper, groupLower);
-    }
-  }
-}
-
-void _clampVerticalGroup(
-  List<_MutableBand> groupUpper,
-  List<_MutableBand> groupLower,
-) {
-  var overlapBottom = -double.infinity;
-  var overlapTop = double.infinity;
-  var hasVerticalOverlap = false;
-  var minGap = double.infinity;
-
-  for (final u in groupUpper) {
-    for (final l in groupLower) {
-      if (u.right <= l.left + _kMinExtent || l.right <= u.left + _kMinExtent) {
-        continue;
-      }
-      final gap = l.top - u.bottom;
-      if (gap < minGap) minGap = gap;
-      if (u.bottom > l.top) {
-        hasVerticalOverlap = true;
-        if (u.bottom > overlapBottom) overlapBottom = u.bottom;
-        if (l.top < overlapTop) overlapTop = l.top;
-      }
-    }
-  }
-
-  if (hasVerticalOverlap) {
-    final mid = (overlapBottom + overlapTop) / 2;
-    for (final band in groupUpper) {
-      if (band.bottom > mid) {
-        band.bottom = math.max(band.top + 1.0, mid);
-        band.touchesBottom = true;
-      }
-    }
-    for (final band in groupLower) {
-      if (band.top < mid) {
-        band.top = math.min(band.bottom - 1.0, mid);
-        band.touchesTop = true;
-      }
-    }
-  } else if (minGap < _kVerticalTouchEpsilon) {
-    for (final u in groupUpper) {
-      for (final l in groupLower) {
-        if (u.right <= l.left + _kMinExtent ||
-            l.right <= u.left + _kMinExtent) {
-          continue;
-        }
-        if (l.top - u.bottom < _kVerticalTouchEpsilon) {
+      for (var liIdx = firstLower; liIdx < lower.length; liIdx++) {
+        final l = lower[liIdx];
+        if (l.left >= u.right - _kMinExtent) break;
+        final gap = l.top - u.bottom;
+        if (gap < 0) {
+          ((upperAdj ??= <int, List<int>>{})[uiIdx] ??= <int>[]).add(liIdx);
+          ((lowerAdj ??= <int, List<int>>{})[liIdx] ??= <int>[]).add(uiIdx);
+        } else if (gap < _kVerticalTouchEpsilon) {
           u.touchesBottom = true;
           l.touchesTop = true;
+        }
+      }
+    }
+    if (upperAdj == null || lowerAdj == null) continue;
+
+    // 对真实 2D 相交二分图求连通分量，每组独立求中线并只裁切组内矩形。
+    final visitedUpper = List<bool>.filled(upper.length, false);
+    final visitedLower = List<bool>.filled(lower.length, false);
+    for (final startU in upperAdj.keys) {
+      if (visitedUpper[startU]) continue;
+      final groupUpper = <_MutableBand>[];
+      final groupLower = <_MutableBand>[];
+      final uQueue = <int>[startU];
+      final lQueue = <int>[];
+      visitedUpper[startU] = true;
+
+      while (uQueue.isNotEmpty || lQueue.isNotEmpty) {
+        while (uQueue.isNotEmpty) {
+          final uiIdx = uQueue.removeLast();
+          groupUpper.add(upper[uiIdx]);
+          final neighbors = upperAdj[uiIdx];
+          if (neighbors == null) continue;
+          for (final liIdx in neighbors) {
+            if (!visitedLower[liIdx]) {
+              visitedLower[liIdx] = true;
+              lQueue.add(liIdx);
+            }
+          }
+        }
+        while (lQueue.isNotEmpty) {
+          final liIdx = lQueue.removeLast();
+          groupLower.add(lower[liIdx]);
+          final neighbors = lowerAdj[liIdx];
+          if (neighbors == null) continue;
+          for (final uiIdx in neighbors) {
+            if (!visitedUpper[uiIdx]) {
+              visitedUpper[uiIdx] = true;
+              uQueue.add(uiIdx);
+            }
+          }
+        }
+      }
+
+      var overlapBottom = -double.infinity;
+      var overlapTop = double.infinity;
+      for (final u in groupUpper) {
+        for (final l in groupLower) {
+          if (u.right <= l.left + _kMinExtent ||
+              l.right <= u.left + _kMinExtent) {
+            continue;
+          }
+          if (u.bottom > l.top) {
+            if (u.bottom > overlapBottom) overlapBottom = u.bottom;
+            if (l.top < overlapTop) overlapTop = l.top;
+          }
+        }
+      }
+      if (overlapBottom <= overlapTop) continue;
+      final mid = (overlapBottom + overlapTop) / 2;
+      for (final band in groupUpper) {
+        if (band.bottom > mid) {
+          band.bottom = math.max(band.top + 1.0, mid);
+          band.touchesBottom = true;
+        }
+      }
+      for (final band in groupLower) {
+        if (band.top < mid) {
+          band.top = math.min(band.bottom - 1.0, mid);
+          band.touchesTop = true;
         }
       }
     }

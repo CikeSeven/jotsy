@@ -437,5 +437,118 @@ void main() {
         expect(swFull.elapsedMilliseconds, lessThan(1500));
       },
     );
+
+    test(
+      'alignDiaryBackgroundRunsToGraphemeClusters preserves combining lead '
+      'cluster under first-line indent and stays linear on 16,000 clusters',
+      () {
+        // 首行缩进把偏移 0 的 e 换成了 \uFFFC，仅附加符 \u0301x 有红底时，
+        // 依靠原文 rawText 仍把整簇 é（0..2）归属给红底，不丢失首字底色。
+        final alignedIndent = alignDiaryBackgroundRunsToGraphemeClusters(
+          const [DiaryTextBackgroundRun(start: 1, end: 3, color: red)],
+          '\uFFFC\u0301x',
+          (offset) => offset == 1 ? (0, 2) : null,
+          rawText: 'e\u0301x',
+          indentReplacedLength: 1,
+        );
+        expect(alignedIndent, const [
+          DiaryTextBackgroundRun(start: 0, end: 3, color: red),
+        ]);
+
+        // 16,000 个跨格式组合字素（32,000 个交替红蓝 run）：线性扫描不退化。
+        const count = 16000;
+        final text = 'e\u0301' * count;
+        final runs = <DiaryTextBackgroundRun>[];
+        for (var i = 0; i < count; i++) {
+          final base = i * 2;
+          runs.add(
+            DiaryTextBackgroundRun(start: base, end: base + 1, color: red),
+          );
+          runs.add(
+            DiaryTextBackgroundRun(start: base + 1, end: base + 2, color: blue),
+          );
+        }
+        final sw = Stopwatch()..start();
+        final aligned = alignDiaryBackgroundRunsToGraphemeClusters(
+          runs,
+          text,
+          (offset) => offset.isOdd ? (offset - 1, offset + 1) : null,
+        );
+        sw.stop();
+        // 每个 é 均归属基字符红底，相邻红底全部合并成单一区段 [0, 32000)。
+        expect(aligned, const [
+          DiaryTextBackgroundRun(start: 0, end: count * 2, color: red),
+        ]);
+        expect(sw.elapsedMilliseconds, lessThan(500));
+      },
+    );
+
+    test('tight line height 2D overlap graph does not crop non-overlapping '
+        'band chained through a non-overlapping middle band', () {
+      const green = ui.Color(0x6600AA00);
+      const magenta = ui.Color(0x66AA00AA);
+      // 第一行：红(0..40, b=32.3) + 蓝(40..120, b=32.3)
+      // 第二行：绿(0..80, t=38.0，不重叠) + 品红(80..120, t=26.0，仅与蓝重叠)
+      final rects = computeDiaryTextBackgroundRects(
+        runs: const [
+          DiaryTextBackgroundRun(start: 0, end: 2, color: red),
+          DiaryTextBackgroundRun(start: 2, end: 6, color: blue),
+          DiaryTextBackgroundRun(start: 7, end: 11, color: green),
+          DiaryTextBackgroundRun(start: 11, end: 13, color: magenta),
+        ],
+        plainText: 'WWBBBB\nGGGGMM',
+        fullLineMaxBoxes: [box(0, 0, 120, 34), box(0, 34, 120, 74)],
+        tightBoxesForRange: (start, end) {
+          return switch (start) {
+            0 => [box(0, 10.0, 40, 32.3)],
+            2 => [box(40, 10.0, 120, 32.3)],
+            7 => [box(0, 38.0, 80, 60.0)],
+            _ => [box(80, 26.0, 120, 72.0)],
+          };
+        },
+      );
+
+      expect(rects, hasLength(4));
+      // 左侧红与绿并不相交：红下沿保持 32.3，不被右侧蓝-品红的重叠拖累裁短。
+      expect(rects[0].color, red);
+      expect(rects[0].rect.bottom, closeTo(32.3, 0.001));
+      expect(rects[0].touchesBottom, isFalse);
+      // 蓝与品红真实 2D 重叠 -> 在中线 29.15 截断。
+      expect(rects[1].color, blue);
+      expect(rects[1].rect.bottom, closeTo(29.15, 0.001));
+      expect(rects[2].color, green);
+      expect(rects[2].rect.top, closeTo(38.0, 0.001));
+      expect(rects[3].color, magenta);
+      expect(rects[3].rect.top, closeTo(29.15, 0.001));
+    });
+
+    test(
+      'snappedPaintRect compensates for outer compositor fractional shift',
+      () {
+        const left = DiaryTextBackgroundRect(
+          rect: ui.Rect.fromLTRB(0, 0.2, 23.7, 19.0),
+          color: red,
+          rounded: true,
+          touchesRight: true,
+        );
+        const right = DiaryTextBackgroundRect(
+          rect: ui.Rect.fromLTRB(23.7, 0.2, 48.0, 19.0),
+          color: blue,
+          rounded: false,
+          touchesLeft: true,
+        );
+        // 外层合成层平移 +0.5px：本地共享边应落在 23.5，加上外层 0.5 后恰好为整数 24.0。
+        final a = left.snappedPaintRect(
+          devicePixelRatio: 1.0,
+          globalDelta: const ui.Offset(0.5, 0),
+        );
+        final b = right.snappedPaintRect(
+          devicePixelRatio: 1.0,
+          globalDelta: const ui.Offset(0.5, 0),
+        );
+        expect(a.right, closeTo(23.5, 1e-6));
+        expect(b.left, closeTo(23.5, 1e-6));
+      },
+    );
   });
 }

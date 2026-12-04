@@ -4,7 +4,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../todos/viewmodels/todo_habit_calendar.dart';
-import '../../todos/viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../../todos/viewmodels/todo_habit_style.dart';
 import '../../todos/widgets/todo_habit_ring.dart';
 import 'calendar_timeline_rail.dart';

@@ -12,10 +12,13 @@ import '../../database/app_database.dart';
 import '../app_features.dart';
 import '../app_platform.dart';
 import '../settings_service.dart';
+import 'todo_habit_notification_actions.dart';
 import 'todo_notification_gateway.dart';
 import 'todo_notification_gateway_plugin.dart';
 import 'todo_reminder_format.dart';
 import 'todo_reminder_planner.dart';
+
+part 'todo_notification_background_replan.dart';
 
 /// 通知上“完成 / 稍后提醒”的处理。
 ///
@@ -44,10 +47,18 @@ Future<bool> applyTodoNotificationAction(
   TodoNotificationEvent event, {
   DateTime? now,
 }) async {
+  if (event.action == TodoNotificationAction.checkInHabit) {
+    return applyTodoHabitNotificationAction(
+      database,
+      event,
+      now: (now ?? DateTime.now()).toLocal(),
+    );
+  }
   final row = await database.getTodo(event.todoId);
-  if (row == null || row.completedAt != null) return false;
+  if (row == null || row.completedAt != null || row.habit != null) return false;
   switch (event.action) {
     case TodoNotificationAction.open:
+    case TodoNotificationAction.checkInHabit:
       return false;
     case TodoNotificationAction.complete:
       final due = row.dueDate;
@@ -87,6 +98,8 @@ class TodoNotificationActionPort {
         actionId: message[1] as String?,
         payload: message[2] as String?,
       );
+      // 确认主 isolate 已接管后，后台不会因为主 isolate 写入耗时而再写一笔。
+      if (reply is SendPort) reply.send(true);
       if (event != null) {
         try {
           await onAction(event);
@@ -94,7 +107,6 @@ class TodoNotificationActionPort {
           debugPrint('todo reminders: action failed: $error');
         }
       }
-      if (reply is SendPort) reply.send(true);
     });
     _port = port;
   }
@@ -186,7 +198,11 @@ Future<void> _handleBackgroundAction({
     payload: payload,
   );
   if (event == null || event.action == TodoNotificationAction.open) return;
-  if (await _forwardToMainIsolate(actionId: actionId, payload: payload)) {
+  if (await _forwardToMainIsolate(
+    actionId: actionId,
+    payload: payload,
+    habit: event.habit,
+  )) {
     return;
   }
 
@@ -194,7 +210,14 @@ Future<void> _handleBackgroundAction({
   DartPluginRegistrant.ensureInitialized();
   final database = AppDatabase();
   try {
-    final wrote = await applyTodoNotificationAction(database, event);
+    if (event.habit) {
+      final settings = await SettingsService.create();
+      if (!AppFeatures.decode(settings.appFeaturesRawNotifier.value).todos) {
+        return;
+      }
+    }
+    final now = DateTime.now();
+    final wrote = await applyTodoNotificationAction(database, event, now: now);
     if (!wrote) return;
     final extras = decodeTodoNotificationExtras(payload);
     final l10n = lookupAppLocalizations(
@@ -212,6 +235,18 @@ Future<void> _handleBackgroundAction({
         occurrence: event.occurrence,
       );
       await _rescheduleRepeatingTodo(database, gateway, event.todoId, extras);
+    } else if (event.action == TodoNotificationAction.checkInHabit) {
+      await reconcileBackgroundTodoHabitReminders(
+        database: database,
+        gateway: gateway,
+        todoId: event.todoId,
+        now: now,
+        l10n: l10n,
+        hideOnLockScreen: extras?.hide ?? false,
+        androidExact: AppPlatform.isAndroid
+            ? await gateway.exactAlarmsAllowed()
+            : null,
+      );
     }
   } catch (error) {
     debugPrint('todo reminders: background action failed: $error');
@@ -220,101 +255,22 @@ Future<void> _handleBackgroundAction({
   }
 }
 
-/// 转交给主 isolate；它在 [_forwardTimeout] 内应答才算交出去了。
+/// 转交给主 isolate。已登记的主 isolate 即使应答较慢也仍可能记下打卡，
+/// 所以已经发给它的打卡动作不能再交给第二个连接写入。
 Future<bool> _forwardToMainIsolate({
   required String? actionId,
   required String? payload,
+  required bool habit,
 }) async {
   final port = IsolateNameServer.lookupPortByName(kTodoNotificationPortName);
   if (port == null) return false;
   final reply = ReceivePort();
   try {
     port.send(<Object?>[reply.sendPort, actionId, payload]);
-    return await reply.first.timeout(_forwardTimeout, onTimeout: () => false) ==
+    return await reply.first.timeout(_forwardTimeout, onTimeout: () => habit) ==
         true;
   } finally {
     reply.close();
-  }
-}
-
-/// 后台排“稍后提醒”：主 isolate 不在，没人按库里的 `snoozed_until` 重排。
-Future<void> _scheduleSnooze(
-  AppDatabase database,
-  PluginTodoNotificationGateway gateway,
-  AppLocalizations l10n,
-  TodoNotificationEvent event,
-  ({String? languageCode, bool hide})? extras,
-) async {
-  final row = await database.getTodo(event.todoId);
-  if (row == null) return;
-  final reminder = planTodoReminders(
-    todos: [row],
-    now: DateTime.now(),
-  ).where((reminder) => reminder.snooze).firstOrNull;
-  if (reminder == null) return;
-
-  final request = TodoNotificationRequest(
-    reminder: reminder,
-    body: l10n.todoNotificationSnoozedBody,
-    languageCode: l10n.localeName,
-    snoozeMinutes: event.snoozeMinutes,
-    hideOnLockScreen: extras?.hide ?? false,
-    androidExact: AppPlatform.isAndroid
-        ? await gateway.exactAlarmsAllowed()
-        : null,
-  );
-  await gateway.schedule(request);
-}
-
-/// 后台完成重复待办后立刻为其下一次排好提醒，避免用户不打开应用时漏掉后续周期。
-Future<void> _rescheduleRepeatingTodo(
-  AppDatabase database,
-  PluginTodoNotificationGateway gateway,
-  String todoId,
-  ({String? languageCode, bool hide})? extras,
-) async {
-  final row = await database.getTodo(todoId);
-  if (row == null || row.completedAt != null) return;
-  final settingsService = await SettingsService.create();
-  if (!AppFeatures.decode(settingsService.appFeaturesRawNotifier.value).todos) {
-    return;
-  }
-  final todoSettings = decodeTodoReminderPrefs(
-    settingsService.todoSettingsRawNotifier.value,
-  );
-  final l10n = lookupAppLocalizations(
-    _notificationLocale(
-      settingsService.appLocaleCode.isNotEmpty
-          ? settingsService.appLocaleCode
-          : extras?.languageCode,
-    ),
-  );
-  await initializeDateFormatting(l10n.localeName);
-  final pending = await gateway.pending();
-  final exact = AppPlatform.isAndroid
-      ? await gateway.exactAlarmsAllowed()
-      : null;
-  final now = DateTime.now();
-  final limit = AppPlatform.isIOS ? 60 : 200;
-  final planned = planTodoReminders(
-    todos: [row],
-    now: now,
-    limit: limit,
-    pendingIds: pending.keys.toSet(),
-  );
-  for (final reminder in planned) {
-    if (!reminder.fireAt.isAfter(now)) continue;
-    final body = formatTodoReminderNotificationBody(l10n, reminder);
-    final request = TodoNotificationRequest(
-      reminder: reminder,
-      body: body,
-      languageCode: l10n.localeName,
-      snoozeMinutes: todoSettings.snoozeMinutes,
-      hideOnLockScreen: todoSettings.hideContentOnLockScreen,
-      androidExact: exact,
-    );
-    if (pending[request.id] == request.payload) continue;
-    await gateway.schedule(request);
   }
 }
 

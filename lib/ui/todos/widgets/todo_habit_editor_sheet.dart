@@ -4,15 +4,17 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/app_platform.dart';
 import '../../widgets/accent_icon_grid.dart';
 import '../../widgets/color_palette_families.dart';
 import '../../widgets/color_swatch_button.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../viewmodels/todo_habit_draft.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../viewmodels/todo_habit_style.dart';
 import '../viewmodels/todo_list_style.dart';
 import 'todo_habit_editor_fields.dart';
+import 'todo_habit_reminder_fields.dart';
 import 'todo_sheet.dart';
 
 /// 编辑面板交出的结果：名字与配置。
@@ -25,25 +27,34 @@ class TodoHabitEditResult {
 }
 
 /// 新建 / 编辑打卡：名字、方式（打勾 / 计量 / 计时）、目标（按天 / 按周、
-/// 至少 / 至多）、打卡日、快捷加量、颜色与图标。新建时顶上有几个起手模板。
+/// 至少 / 至多）、打卡日、提醒、快捷加量、颜色与图标。新建时顶上有几个起手模板。
 /// 点“保存”返回结果，关闭为 null；草稿只在面板内存里。
 Future<TodoHabitEditResult?> showTodoHabitEditorSheet(
   BuildContext context, {
   String? initialTitle,
   TodoHabit? initial,
+  ValueChanged<BuildContext>? onReminderAdded,
 }) {
   return showTodoSheet<TodoHabitEditResult>(
     context: context,
-    builder: (BuildContext sheetContext) =>
-        _HabitEditorSheet(initialTitle: initialTitle, initial: initial),
+    builder: (BuildContext sheetContext) => _HabitEditorSheet(
+      initialTitle: initialTitle,
+      initial: initial,
+      onReminderAdded: onReminderAdded,
+    ),
   );
 }
 
 class _HabitEditorSheet extends StatefulWidget {
-  const _HabitEditorSheet({required this.initialTitle, required this.initial});
+  const _HabitEditorSheet({
+    required this.initialTitle,
+    required this.initial,
+    this.onReminderAdded,
+  });
 
   final String? initialTitle;
   final TodoHabit? initial;
+  final ValueChanged<BuildContext>? onReminderAdded;
 
   @override
   State<_HabitEditorSheet> createState() => _HabitEditorSheetState();
@@ -108,7 +119,9 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
 
   void _applyTemplate(TodoHabitTemplate template) {
     _title.text = TodoHabitDraft.templateTitle(context.l10n, template);
-    _set(TodoHabitDraft.template(template));
+    _set(
+      TodoHabitDraft.template(template).copyWith(reminders: _draft.reminders),
+    );
   }
 
   TodoHabit? get _built => _draft.build(base: widget.initial);
@@ -213,6 +226,16 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
           TodoHabitEditorSection(
             label: l10n.todoHabitScheduleLabel,
             child: TodoHabitScheduleFields(draft: _draft, onChanged: _set),
+          ),
+        if (AppPlatform.supportsReminders)
+          TodoHabitEditorSection(
+            label: l10n.todoHabitRemindersLabel,
+            child: TodoHabitReminderFields(
+              reminders: _draft.reminders,
+              allowsInterval: _draft.allowsInterval,
+              onChanged: (value) => _set(_draft.copyWith(reminders: value)),
+              onReminderAdded: () => widget.onReminderAdded?.call(context),
+            ),
           ),
         if (_draft.kind != TodoHabitKind.check)
           TodoHabitEditorSection(

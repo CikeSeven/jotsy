@@ -8,7 +8,7 @@ import '../../../core/database/app_database.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../../widgets/animated_rolling_text.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../viewmodels/todo_habit_format.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../viewmodels/todo_streak.dart';
 import 'todo_habit_tile.dart';
 import 'todo_streak_grid.dart';

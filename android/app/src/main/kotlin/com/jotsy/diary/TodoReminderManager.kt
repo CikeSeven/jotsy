@@ -154,7 +154,10 @@ object TodoReminderManager {
   ) {
     val appContext = context.applicationContext
     val stored = if (id >= 0) TodoReminderStore.get(appContext, id) else null
-    val record = stored ?: TodoReminderRecord.fromJsonString(fallbackJson) ?: return
+    // 打卡可能刚在后台达成，已派发的旧广播不能用副本恢复撤销掉的提醒。
+    val record = stored
+      ?: TodoReminderRecord.fromJsonString(fallbackJson)?.takeUnless { it.isHabit }
+      ?: return
     TodoReminderStore.remove(appContext, record.id)
     deliverNotification(appContext, record)
     rearmAllFuture(appContext, nowMillis = nowMillis)
@@ -194,7 +197,7 @@ object TodoReminderManager {
 
       if (record.fireAtMillis <= nowMillis) {
         TodoReminderStore.remove(appContext, record.id)
-        if (nowMillis - record.fireAtMillis <= OVERDUE_CATCH_UP_WINDOW_MS) {
+        if (!record.isHabit && nowMillis - record.fireAtMillis <= OVERDUE_CATCH_UP_WINDOW_MS) {
           deliverNotification(appContext, record)
         }
       } else {
@@ -314,7 +317,7 @@ object TodoReminderManager {
       requestCode = record.id xor 0x30000000,
       intentAction = ACTION_COMPLETE,
       notificationId = record.id,
-      actionId = "todo.complete",
+      actionId = if (record.habitActionLabel == null) "todo.complete" else "todo.habit.check_in",
       payload = record.payload,
     )
     val snoozeIntent = buildActionPendingIntent(
@@ -344,9 +347,10 @@ object TodoReminderManager {
       )
       .setContentIntent(contentIntent)
     if (record.actions) {
-      builder
-        .addAction(0, record.completeLabel, completeIntent)
-        .addAction(0, record.snoozeLabel, snoozeIntent)
+      builder.addAction(0, record.habitActionLabel ?: record.completeLabel, completeIntent)
+      if (record.habitActionLabel == null) {
+        builder.addAction(0, record.snoozeLabel, snoozeIntent)
+      }
     }
     if (record.body.isNotEmpty()) {
       builder.setStyle(NotificationCompat.BigTextStyle().bigText(record.body))

@@ -21221,4 +21221,72 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get todoAchieveExploreWeek => '今週の活動日';
+
+  @override
+  String get todoHabitRemindersLabel => 'リマインダー';
+
+  @override
+  String get todoHabitReminderFixed => '時刻指定';
+
+  @override
+  String get todoHabitReminderAddTime => '時刻を追加';
+
+  @override
+  String get todoHabitReminderInterval => '間隔リマインダー';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return '開始 $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return '終了 $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow => '終了より前の開始時刻を選んでください。';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    return '$count時間';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1時間半';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return '$intervalごと';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return '$intervalごと · $start〜$end · 進捗が遅れているときのみ';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return 'リマインダー $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => '今日はまだ記録がありません';
+
+  @override
+  String get todoHabitReminderEmptyWeek => '今週はまだ記録がありません';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return '今日 $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return '今週 $progress';
+  }
 }

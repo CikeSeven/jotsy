@@ -23,7 +23,7 @@ import '../controllers/todo_focus_controller.dart';
 import '../controllers/todo_focus_flow.dart';
 import '../controllers/todo_field_editors.dart';
 import '../providers/todo_providers.dart';
-import '../viewmodels/todo_focus_format.dart';
+import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import '../viewmodels/todo_series_rows.dart';
 import '../widgets/todo_detail_pills.dart';
 import '../widgets/todo_note_extras.dart';

@@ -9,7 +9,7 @@ import 'package:node_diary/ui/todos/controllers/todo_focus_controller.dart';
 import 'package:node_diary/ui/todos/controllers/todo_focus_sound.dart';
 import 'package:node_diary/ui/todos/pages/todo_focus_page.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
-import 'package:node_diary/ui/todos/viewmodels/todo_habit_format.dart';
+import 'package:node_diary/core/services/todo_reminders/todo_habit_format.dart';
 
 import '../../support/fake_todo_focus_sound.dart';
 import '../../support/fake_todo_notifications.dart';

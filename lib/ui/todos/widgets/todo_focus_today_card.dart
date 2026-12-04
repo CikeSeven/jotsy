@@ -20,7 +20,7 @@ import '../controllers/todo_navigation.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
 import '../providers/todo_providers.dart';
-import '../viewmodels/todo_focus_format.dart';
+import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import 'todo_focus_shape_box.dart';
 import 'todo_focus_today_parts.dart';
 

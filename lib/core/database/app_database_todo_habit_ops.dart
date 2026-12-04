@@ -265,6 +265,18 @@ mixin _AppDatabaseTodoHabitOps on _$AppDatabase {
         .watch();
   }
 
+  /// 通知动作仅需要这一个打卡的本周记录。
+  Future<List<TodoCheckinRow>> getTodoCheckinsSince(
+    String todoId,
+    DateTime from,
+  ) =>
+      (select(todoCheckins)..where(
+            (t) =>
+                t.todoId.equals(todoId) &
+                t.day.isBiggerOrEqualValue(formatAnniversaryDate(from)),
+          ))
+          .get();
+
   /// 算在 [from]–[to]（都含当天）的记录，不分打卡（今天、日历与成就用）。
   Stream<List<TodoCheckinRow>> watchTodoCheckinsBetween(
     DateTime from,

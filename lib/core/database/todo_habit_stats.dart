@@ -138,7 +138,8 @@ class TodoHabitProgress {
     }
     var met = 0;
     for (var i = 0; i < 7; i++) {
-      if (metOn(_plusDays(monday, i))) met++;
+      final date = _plusDays(monday, i);
+      if (!dayTotal(date).rest && metOn(date)) met++;
     }
     return met >= habit.schedule.times;
   }

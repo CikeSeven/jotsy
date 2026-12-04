@@ -15,6 +15,9 @@ enum TodoNotificationAction {
 
   /// “稍后提醒”按钮。
   snooze,
+
+  /// 用通知上的按钮记一笔打卡。
+  checkInHabit,
 }
 
 /// 用户对一条待办通知做了什么（点开或按了按钮）。
@@ -25,6 +28,8 @@ class TodoNotificationEvent {
     required this.todoId,
     required this.occurrence,
     this.snoozeMinutes = 10,
+    this.habit = false,
+    this.habitValue,
   });
 
   final TodoNotificationAction action;
@@ -32,6 +37,8 @@ class TodoNotificationEvent {
 
   /// 这条通知对应的那一次（截止日 `YYYY-MM-DD`）。
   final String occurrence;
+  final bool habit;
+  final double? habitValue;
 
   /// “稍后提醒”的时长（排通知时写进按钮 id，见 [todoNotificationActionId]）。
   final int snoozeMinutes;
@@ -41,8 +48,25 @@ class TodoNotificationEvent {
     required String? actionId,
     required String? payload,
   }) {
-    final decoded = decodeTodoReminderPayload(payload);
+    final decoded = decodeTodoReminderPayload(payload, includeHabits: true);
     if (decoded == null) return null;
+    if (decoded.habit) {
+      final opening = actionId == null || actionId.isEmpty;
+      final value = decodeTodoNotificationExtras(payload)?.habitValue;
+      if (!opening &&
+          (actionId != kTodoHabitCheckInActionId || value == null)) {
+        return null;
+      }
+      return TodoNotificationEvent(
+        action: opening
+            ? TodoNotificationAction.open
+            : TodoNotificationAction.checkInHabit,
+        todoId: decoded.todoId,
+        occurrence: decoded.occurrence,
+        habit: true,
+        habitValue: value,
+      );
+    }
     final action = actionId == null || actionId.isEmpty
         ? TodoNotificationAction.open
         : actionId == kTodoCompleteActionId
@@ -66,6 +90,9 @@ class TodoNotificationEvent {
 /// 设置。
 const String kTodoCompleteActionId = 'todo.complete';
 const String kTodoSnoozeActionPrefix = 'todo.snooze.';
+const String kTodoHabitCheckInActionId = 'todo.habit.check_in';
+
+typedef TodoHabitNotificationAction = ({String label, double value});
 
 String todoNotificationActionId(int snoozeMinutes) =>
     '$kTodoSnoozeActionPrefix$snoozeMinutes';
@@ -100,6 +127,7 @@ class TodoNotificationRequest {
     required this.snoozeMinutes,
     required this.hideOnLockScreen,
     this.androidExact,
+    this.habitAction,
   });
 
   final PlannedReminder reminder;
@@ -112,6 +140,9 @@ class TodoNotificationRequest {
 
   /// Android 闹钟模式，随 payload 保存，权限变化后可以补排系统撤下的闹钟。
   final bool? androidExact;
+  final TodoHabitNotificationAction? habitAction;
+
+  bool get hasTodoActions => !reminder.digest && !reminder.habit;
 
   int get id => reminder.id;
 
@@ -126,6 +157,8 @@ class TodoNotificationRequest {
       if (hideOnLockScreen) 'h': 1,
       if (exact != null) 'a': exact ? 1 : 0,
       'c': _contentHash,
+      if (habitAction case final action?) 'q': action.value,
+      if (reminder.habit) 'f': reminder.fireAt.millisecondsSinceEpoch,
     });
     return '${reminder.payload}|$extra';
   }
@@ -137,15 +170,21 @@ class TodoNotificationRequest {
       body,
       reminder.fireAt.millisecondsSinceEpoch,
       snoozeMinutes,
+      if (habitAction case final action?) ...[action.label, action.value],
     ]);
     return sha256.convert(utf8.encode(content)).toString().substring(0, 16);
   }
 }
 
 /// payload 里 [TodoNotificationRequest.payload] 追加的部分。
-({String? languageCode, bool hide})? decodeTodoNotificationExtras(
-  String? payload,
-) {
+typedef TodoNotificationExtras = ({
+  String? languageCode,
+  bool hide,
+  double? habitValue,
+  int? habitFireAt,
+});
+
+TodoNotificationExtras? decodeTodoNotificationExtras(String? payload) {
   if (payload == null) return null;
   final bar = payload.lastIndexOf('|');
   if (bar < 0) return null;
@@ -153,9 +192,15 @@ class TodoNotificationRequest {
     final node = jsonDecode(payload.substring(bar + 1));
     if (node is! Map) return null;
     final language = node['l'];
+    final value = node['q'];
+    final fireAt = node['f'];
     return (
       languageCode: language is String ? language : null,
       hide: node['h'] == 1,
+      habitValue: value is num && value.isFinite && value > 0
+          ? value.toDouble()
+          : null,
+      habitFireAt: fireAt is int ? fireAt : null,
     );
   } on FormatException {
     return null;

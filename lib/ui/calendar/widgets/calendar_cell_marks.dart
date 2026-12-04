@@ -80,10 +80,11 @@ abstract final class CalendarCellSubtitle {
 
 /// 日期数字左上方的角标：一格只放一个，按重要程度取第一个。
 ///
-/// 优先级：未解封胶囊的锁 > 休/班 > 纪念日心形 > 待办 > 天气。锁关系到
-/// 内容是否可看，最先；休/班是这一天本身的属性，比“当天第一篇的天气”更该
-/// 一眼看到；心形只在不显示农历时出现（显示农历时纪念日名称写在小字行）；
-/// 待办是用户要做的事，排在天气之前。
+/// 优先级：未解封胶囊的锁 > 休/班 > 纪念日心形 > 待办 > 打卡达成 > 天气。
+/// 锁关系到内容是否可看，最先；休/班是这一天本身的属性，比“当天第一篇的
+/// 天气”更该一眼看到；心形只在不显示农历时出现（显示农历时纪念日名称写在
+/// 小字行）；待办是用户要做的事，排在天气之前；打卡达成是做到了的事，排在
+/// 还没做的待办之后。
 /// 角标与数字之间的间隙、槽位宽度以及窄格里的避让由 `CalendarCellHead`
 /// 统一负责，这里只决定画什么和用什么颜色。
 abstract final class CalendarCellLeadingBadge {
@@ -97,6 +98,7 @@ abstract final class CalendarCellLeadingBadge {
     required bool isOutside,
     bool anniversaryHeart = false,
     bool todoMark = false,
+    bool habitMark = false,
     Color? onFill,
     bool onPhoto = false,
   }) {
@@ -143,6 +145,19 @@ abstract final class CalendarCellLeadingBadge {
         enabled: onPhoto,
         child: FaIcon(
           FontAwesomeIcons.solidSquareCheck,
+          size: 7.5,
+          color: isOutside && onFill == null
+              ? color.withValues(alpha: 0.45)
+              : color,
+        ),
+      );
+    }
+    if (habitMark) {
+      final color = onFill ?? colorScheme.primary;
+      return CalendarCellBadgeBackdrop(
+        enabled: onPhoto,
+        child: FaIcon(
+          FontAwesomeIcons.solidCircleCheck,
           size: 7.5,
           color: isOutside && onFill == null
               ? color.withValues(alpha: 0.45)

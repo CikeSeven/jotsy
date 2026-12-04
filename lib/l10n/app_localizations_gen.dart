@@ -36970,6 +36970,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap + to start one: drink water, run, learn words…'**
   String get todoHabitEmptyHint;
+
+  /// Calendar timeline: a habit goal reached by a log added on a later day (no time of day).
+  ///
+  /// In en, this message translates to:
+  /// **'Backfilled'**
+  String get todoHabitBackfilled;
 }
 
 class _AppLocalizationsDelegate

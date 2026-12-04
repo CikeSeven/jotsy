@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../viewmodels/todo_habit_board.dart';
+import '../viewmodels/todo_habit_calendar.dart';
 import 'todo_providers.dart';
 
 /// 打卡的数据。与待办的 provider 一样基于 drift `.watch()`：本机记录、局域网
@@ -34,6 +35,18 @@ final todoHabitBoardProvider = Provider<TodoHabitBoard?>((Ref ref) {
     checkins: checkins,
     today: ref.watch(todoTodayProvider),
   );
+});
+
+/// 日历用的打卡索引：每天哪些打卡达到了目标（日期格角标与选中日时间线）。
+/// 还在加载或没有打卡时为空索引；只在日历显示待办时订阅。
+final todoHabitCalendarIndexProvider = Provider<TodoHabitCalendarIndex>((
+  Ref ref,
+) {
+  final habits = ref.watch(todoHabitRowsProvider).value;
+  if (habits == null || habits.isEmpty) return TodoHabitCalendarIndex.empty;
+  final checkins = ref.watch(todoHabitCheckinsProvider).value;
+  if (checkins == null) return TodoHabitCalendarIndex.empty;
+  return TodoHabitCalendarIndex.build(habits: habits, checkins: checkins);
 });
 
 /// 今天还没打完的打卡个数（视图面板、左栏与打卡视图概览卡上的数字）；

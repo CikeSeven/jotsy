@@ -26214,5 +26214,7 @@
   "todoHabitEmpty": "習慣はまだありません",
   "@todoHabitEmpty": {"description": "Habits view empty state."},
   "todoHabitEmptyHint": "＋ から作成：水を飲む、ランニング、単語…",
-  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."}
+  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
+  "todoHabitBackfilled": "後から記録",
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
 }

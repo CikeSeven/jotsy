@@ -25653,5 +25653,7 @@
   "todoHabitEmpty": "还没有打卡",
   "@todoHabitEmpty": {"description": "Habits view empty state."},
   "todoHabitEmptyHint": "点 ＋ 建一个：喝水、跑步、背单词……",
-  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."}
+  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
+  "todoHabitBackfilled": "补记",
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
 }

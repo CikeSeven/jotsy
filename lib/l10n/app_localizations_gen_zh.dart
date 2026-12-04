@@ -20707,4 +20707,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoHabitEmptyHint => '点 ＋ 建一个：喝水、跑步、背单词……';
+
+  @override
+  String get todoHabitBackfilled => '补记';
 }

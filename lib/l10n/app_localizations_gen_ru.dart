@@ -24430,4 +24430,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoHabitEmptyHint => 'Нажмите +, чтобы начать: вода, бег, слова…';
+
+  @override
+  String get todoHabitBackfilled => 'Задним числом';
 }

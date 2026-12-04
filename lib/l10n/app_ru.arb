@@ -26214,5 +26214,7 @@
   "todoHabitEmpty": "Привычек пока нет",
   "@todoHabitEmpty": {"description": "Habits view empty state."},
   "todoHabitEmptyHint": "Нажмите +, чтобы начать: вода, бег, слова…",
-  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."}
+  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
+  "todoHabitBackfilled": "Задним числом",
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
 }

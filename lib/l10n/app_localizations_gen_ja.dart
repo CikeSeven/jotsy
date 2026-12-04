@@ -20956,4 +20956,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get todoHabitEmptyHint => '＋ から作成：水を飲む、ランニング、単語…';
+
+  @override
+  String get todoHabitBackfilled => '後から記録';
 }

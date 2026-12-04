@@ -107,6 +107,45 @@ class Todos extends Table {
   DateTimeColumn get createdAt => dateTime().named('created_at')();
 
   DateTimeColumn get updatedAt => dateTime().named('updated_at')();
+
+  /// 打卡配置 JSON（schema v26，[TodoHabit]）；NULL 为普通待办。打卡没有截止
+  /// 日，`completed_at` 非空即“已结束”。
+  TextColumn get habit => text().nullable()();
+}
+
+/// 一次打卡（schema v26）：打卡待办每记一次写一行（口径见 `todo_habits.dart`
+/// 与 `todo_habit_stats.dart`）。
+///
+/// 1. 以业务 id `checkin_id` 为唯一标识，同步与备份合并按它判定；
+/// 2. `todo_id` 存打卡待办的业务 id、不建外键：删除打卡时在同一事务里删掉它的
+///    记录（撤销时一并写回）；
+/// 3. `day` 存这次算在哪天（本地日期 `YYYY-MM-DD`，补记时早于记录时刻那天），
+///    `created_at` 是记下的时刻（时间线按它排）；
+/// 4. 写完不改：记错了删掉重记。所以同步只需整条比较、删除经墓碑传播。
+@DataClassName('TodoCheckinRow')
+@TableIndex(name: 'idx_todo_checkins_todo', columns: <Symbol>{#todoId, #day})
+@TableIndex(name: 'idx_todo_checkins_day', columns: <Symbol>{#day})
+class TodoCheckins extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  TextColumn get checkinId => text().named('checkin_id').unique()();
+
+  /// 打卡待办的业务 id。
+  TextColumn get todoId => text().named('todo_id')();
+
+  /// 算在哪天（`YYYY-MM-DD`）。
+  TextColumn get day => text()();
+
+  /// 这次记的量：打勾为 1，数值为量，计时为分钟，休息为 0。
+  RealColumn get value => real().withDefault(const Constant(0))();
+
+  /// [TodoCheckinKind] 的名字。
+  TextColumn get kind => text().withDefault(const Constant('log'))();
+
+  /// 扩展字段（JSON 对象字符串）：来自哪段专注（`focusSessionId`）。
+  TextColumn get metadata => text().withDefault(const Constant('{}'))();
+
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
 }
 
 /// 一段专注（schema v24）：结束时写一行，写完即不可变（口径见
@@ -166,4 +205,10 @@ abstract final class TodoMetadataKeys {
 
   /// 截止日被往后推过几次（改到比原来晚的日子才算，见 `_todoDueChangeFor`）。
   static const String postponeCount = 'postponeCount';
+}
+
+/// 打卡记录 `metadata` 里用到的键。
+abstract final class TodoCheckinMetadataKeys {
+  /// 由哪段专注记下（计时打卡的专注结束时自动记一条）。
+  static const String focusSessionId = 'focusSessionId';
 }

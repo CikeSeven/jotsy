@@ -156,7 +156,8 @@ LanSyncItemKind lanSyncItemKindOf(SyncEntity entity) {
     SyncEntity.dayMood => LanSyncItemKind.dayMoods,
     SyncEntity.todoList ||
     SyncEntity.todo ||
-    SyncEntity.todoFocus => LanSyncItemKind.todos,
+    SyncEntity.todoFocus ||
+    SyncEntity.todoCheckin => LanSyncItemKind.todos,
     SyncEntity.aiMemoryEntity ||
     SyncEntity.aiMemory => LanSyncItemKind.aiMemory,
     SyncEntity.aiRecap => LanSyncItemKind.aiRecaps,

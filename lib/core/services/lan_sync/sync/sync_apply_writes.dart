@@ -130,6 +130,10 @@ _PreparedWrite _prepareWrite(
       if (record == null) return op((db) => db.syncDeleteTodoFocus(id));
       final columns = SyncTodoFocusColumns.fromRecord(record);
       return op((db) => db.syncWriteTodoFocus(columns.toCompanion()));
+    case SyncEntity.todoCheckin:
+      if (record == null) return op((db) => db.syncDeleteTodoCheckin(id));
+      final columns = SyncTodoCheckinColumns.fromRecord(record);
+      return op((db) => db.syncWriteTodoCheckin(columns.toCompanion()));
     case SyncEntity.aiMemoryEntity:
       if (record == null) return op((db) => db.syncDeleteAiMemoryEntity(id));
       final columns = SyncAiMemoryEntityColumns.fromRecord(record);

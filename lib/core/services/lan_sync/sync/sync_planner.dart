@@ -170,6 +170,7 @@ class _Planner {
     resolveKeys();
     if (_wantsData) return;
     reviveByComments();
+    reviveByCheckins();
     reviveDependents();
     createCopies();
     loadNotebooks();

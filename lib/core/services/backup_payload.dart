@@ -35,6 +35,7 @@ class BackupPayload {
     this.todoLists = const <TodoListRow>[],
     this.todos = const <TodoRow>[],
     this.todoFocusSessions = const <TodoFocusRow>[],
+    this.todoCheckins = const <TodoCheckinRow>[],
     this.settings,
   });
 
@@ -96,6 +97,10 @@ class BackupPayload {
   /// 专注记录（schema v24 起）。只随完整备份导出；写完即不可变，合并时按
   /// 业务 id 取并集。指向的待办不在载荷里时照样保留（按“没有关联”算）。
   final List<TodoFocusRow> todoFocusSessions;
+
+  /// 打卡记录（schema v26 起）。只随完整备份导出；合并时按业务 id 取并集。
+  /// 所属打卡不在载荷里的记录在解析时丢掉（见 [_withRestorableRelations]）。
+  final List<TodoCheckinRow> todoCheckins;
   final Map<String, dynamic>? settings;
 
   factory BackupPayload.decode(String raw) {
@@ -291,6 +296,16 @@ class BackupPayload {
               }),
             )
             .toList(growable: false),
+        todoCheckins: _optionalRows(database, 'todoCheckins')
+            .map(
+              (row) => TodoCheckinRow.fromJson(<String, dynamic>{
+                'value': 0.0,
+                'kind': TodoCheckinKind.log.name,
+                'metadata': '{}',
+                ...row,
+              }),
+            )
+            .toList(growable: false),
         settings: settings as Map<String, dynamic>?,
       );
       payload._validateKeys();
@@ -390,6 +405,16 @@ class BackupPayload {
     for (final row in todoFocusSessions) {
       if (row.plannedSeconds < 0 || row.focusedSeconds < 0) {
         throw const FormatException('备份中的专注记录数据无效');
+      }
+    }
+    _unique(todoCheckins.map((row) => row.id));
+    _unique(todoCheckins.map((row) => row.checkinId));
+    // 打卡记录的日子决定统计落在哪天，坏行在写库前拒绝。
+    for (final row in todoCheckins) {
+      if (parseAnniversaryDate(row.day) == null ||
+          !row.value.isFinite ||
+          row.value < 0) {
+        throw const FormatException('备份中的打卡记录数据无效');
       }
     }
     // 纪念日的日期与名称决定日历怎么画，坏行在写库前拒绝，而不是导入后
@@ -493,6 +518,10 @@ class BackupPayload {
         .toList(growable: false);
     // 待办所在的清单不在载荷里（手改或损坏的文件）时落回收集箱，不丢待办。
     final listIds = todoLists.map((row) => row.listId).toSet();
+    final habitIds = <String>{
+      for (final row in todos)
+        if (row.habit != null) row.todoId,
+    };
     return BackupPayload(
       diaries: diaries,
       tags: tags,
@@ -539,6 +568,10 @@ class BackupPayload {
               : row.copyWith(listId: const Value(null)),
       ],
       todoFocusSessions: todoFocusSessions,
+      todoCheckins: <TodoCheckinRow>[
+        for (final row in todoCheckins)
+          if (habitIds.contains(row.todoId)) row,
+      ],
       settings: settings,
     );
   }
@@ -627,6 +660,9 @@ class BackupPayload {
             (await database.select(database.todoFocusSessions).get())
                 .map((row) => row.toJson())
                 .toList(),
+        'todoCheckins': (await database.select(database.todoCheckins).get())
+            .map((row) => row.toJson())
+            .toList(),
       },
     );
     return {
@@ -792,6 +828,7 @@ class BackupPayload {
       todoLists: todoLists,
       todos: todos,
       todoFocusSessions: todoFocusSessions,
+      todoCheckins: todoCheckins,
       settings: settings,
     );
   }
@@ -922,6 +959,7 @@ class BackupPayload {
     await database.delete(database.todos).go();
     await database.delete(database.todoLists).go();
     await database.delete(database.todoFocusSessions).go();
+    await database.delete(database.todoCheckins).go();
     await database.batch((batch) {
       batch.insertAll(
         database.tags,
@@ -1015,6 +1053,11 @@ class BackupPayload {
       batch.insertAll(
         database.todoFocusSessions,
         todoFocusSessions.map((row) => row.toCompanion(false)).toList(),
+      );
+      // 打卡记录只按业务 id 引用打卡，没有外键。
+      batch.insertAll(
+        database.todoCheckins,
+        todoCheckins.map((row) => row.toCompanion(false)).toList(),
       );
     });
     // 上级按业务 id 引用，文件里的层级可能指向不在文件里的本子（旧版本手改、

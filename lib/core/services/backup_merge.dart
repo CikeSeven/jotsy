@@ -248,6 +248,7 @@ class BackupMerge {
       mode: mode,
     );
     await BackupTodoMerge.writeFocusSessions(db, payload.todoFocusSessions);
+    await BackupTodoMerge.writeCheckins(db, payload.todoCheckins);
 
     return BackupImportResult(
       mode: mode,

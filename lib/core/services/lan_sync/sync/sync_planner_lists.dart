@@ -16,7 +16,9 @@ extension _Lists on _Planner {
   /// - 纪念日与待办关联的日记最终不存在时置 null；
   /// - 待办所在清单最终不存在时 `listId` 置 null（移到收集箱）：一侧删了
   ///   清单、另一侧之后又往里加了或改了待办，待办保留下来，却不能挂在不存在
-  ///   的清单上；待办的改动不复活清单（与成员关系不复活日记本同理）。
+  ///   的清单上；待办的改动不复活清单（与成员关系不复活日记本同理）；
+  /// - 打卡记录所属的打卡最终不存在时丢弃（新记的一次已在 `reviveByCheckins`
+  ///   里复活了打卡，走到这里的是坏数据或对方删打卡时一并删掉的记录）。
   ///
   /// 只看不是两侧原样的记录：两侧原样的留言 / 纪念日 / 待办所引用的日记与
   /// 清单在两侧都在（删日记时会一并删留言、清关联；删清单时连同其中的待办
@@ -26,11 +28,19 @@ extension _Lists on _Planner {
       final entity = key.entity;
       if (entity != SyncEntity.comment &&
           entity != SyncEntity.anniversary &&
-          entity != SyncEntity.todo) {
+          entity != SyncEntity.todo &&
+          entity != SyncEntity.todoCheckin) {
         continue;
       }
       if (identicalOnBoth(key) || finals[key]?.kind != _Kind.value) continue;
       var facets = finals[key]!.facets!;
+      if (entity == SyncEntity.todoCheckin) {
+        final todoId = _field(facets, SyncFacet.main, 'todoId');
+        if (todoId is! String || !isPresent(SyncKey(SyncEntity.todo, todoId))) {
+          finals[key] = _Final.absent;
+        }
+        continue;
+      }
       if (entity == SyncEntity.comment) {
         final diaryId = _field(facets, SyncFacet.main, 'diaryId');
         if (diaryId is! String ||

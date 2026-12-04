@@ -11527,6 +11527,15 @@ class $TodosTable extends Todos with TableInfo<$TodosTable, TodoRow> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _habitMeta = const VerificationMeta('habit');
+  @override
+  late final GeneratedColumn<String> habit = GeneratedColumn<String>(
+    'habit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11547,6 +11556,7 @@ class $TodosTable extends Todos with TableInfo<$TodosTable, TodoRow> {
     metadata,
     createdAt,
     updatedAt,
+    habit,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11682,6 +11692,12 @@ class $TodosTable extends Todos with TableInfo<$TodosTable, TodoRow> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('habit')) {
+      context.handle(
+        _habitMeta,
+        habit.isAcceptableOrUnknown(data['habit']!, _habitMeta),
+      );
+    }
     return context;
   }
 
@@ -11763,6 +11779,10 @@ class $TodosTable extends Todos with TableInfo<$TodosTable, TodoRow> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      habit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}habit'],
+      ),
     );
   }
 
@@ -11813,6 +11833,10 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
   final String metadata;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// 打卡配置 JSON（schema v26，[TodoHabit]）；NULL 为普通待办。打卡没有截止
+  /// 日，`completed_at` 非空即“已结束”。
+  final String? habit;
   const TodoRow({
     required this.id,
     required this.todoId,
@@ -11832,6 +11856,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
     required this.metadata,
     required this.createdAt,
     required this.updatedAt,
+    this.habit,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11868,6 +11893,9 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
     map['metadata'] = Variable<String>(metadata);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || habit != null) {
+      map['habit'] = Variable<String>(habit);
+    }
     return map;
   }
 
@@ -11905,6 +11933,9 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
       metadata: Value(metadata),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      habit: habit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(habit),
     );
   }
 
@@ -11932,6 +11963,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
       metadata: serializer.fromJson<String>(json['metadata']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      habit: serializer.fromJson<String?>(json['habit']),
     );
   }
   @override
@@ -11956,6 +11988,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
       'metadata': serializer.toJson<String>(metadata),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'habit': serializer.toJson<String?>(habit),
     };
   }
 
@@ -11978,6 +12011,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
     String? metadata,
     DateTime? createdAt,
     DateTime? updatedAt,
+    Value<String?> habit = const Value.absent(),
   }) => TodoRow(
     id: id ?? this.id,
     todoId: todoId ?? this.todoId,
@@ -11999,6 +12033,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
     metadata: metadata ?? this.metadata,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    habit: habit.present ? habit.value : this.habit,
   );
   TodoRow copyWithCompanion(TodosCompanion data) {
     return TodoRow(
@@ -12026,6 +12061,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
       metadata: data.metadata.present ? data.metadata.value : this.metadata,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      habit: data.habit.present ? data.habit.value : this.habit,
     );
   }
 
@@ -12049,7 +12085,8 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
           ..write('sortOrder: $sortOrder, ')
           ..write('metadata: $metadata, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('habit: $habit')
           ..write(')'))
         .toString();
   }
@@ -12074,6 +12111,7 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
     metadata,
     createdAt,
     updatedAt,
+    habit,
   );
   @override
   bool operator ==(Object other) =>
@@ -12096,7 +12134,8 @@ class TodoRow extends DataClass implements Insertable<TodoRow> {
           other.sortOrder == this.sortOrder &&
           other.metadata == this.metadata &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.habit == this.habit);
 }
 
 class TodosCompanion extends UpdateCompanion<TodoRow> {
@@ -12118,6 +12157,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
   final Value<String> metadata;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String?> habit;
   const TodosCompanion({
     this.id = const Value.absent(),
     this.todoId = const Value.absent(),
@@ -12137,6 +12177,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
     this.metadata = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.habit = const Value.absent(),
   });
   TodosCompanion.insert({
     this.id = const Value.absent(),
@@ -12157,6 +12198,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
     this.metadata = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.habit = const Value.absent(),
   }) : todoId = Value(todoId),
        title = Value(title),
        createdAt = Value(createdAt),
@@ -12180,6 +12222,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
     Expression<String>? metadata,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? habit,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -12200,6 +12243,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
       if (metadata != null) 'metadata': metadata,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (habit != null) 'habit': habit,
     });
   }
 
@@ -12222,6 +12266,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
     Value<String>? metadata,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<String?>? habit,
   }) {
     return TodosCompanion(
       id: id ?? this.id,
@@ -12242,6 +12287,7 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
       metadata: metadata ?? this.metadata,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      habit: habit ?? this.habit,
     );
   }
 
@@ -12302,6 +12348,9 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (habit.present) {
+      map['habit'] = Variable<String>(habit.value);
+    }
     return map;
   }
 
@@ -12325,7 +12374,8 @@ class TodosCompanion extends UpdateCompanion<TodoRow> {
           ..write('sortOrder: $sortOrder, ')
           ..write('metadata: $metadata, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('habit: $habit')
           ..write(')'))
         .toString();
   }
@@ -12899,6 +12949,497 @@ class TodoFocusSessionsCompanion extends UpdateCompanion<TodoFocusRow> {
   }
 }
 
+class $TodoCheckinsTable extends TodoCheckins
+    with TableInfo<$TodoCheckinsTable, TodoCheckinRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TodoCheckinsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _checkinIdMeta = const VerificationMeta(
+    'checkinId',
+  );
+  @override
+  late final GeneratedColumn<String> checkinId = GeneratedColumn<String>(
+    'checkin_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _todoIdMeta = const VerificationMeta('todoId');
+  @override
+  late final GeneratedColumn<String> todoId = GeneratedColumn<String>(
+    'todo_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<double> value = GeneratedColumn<double>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('log'),
+  );
+  static const VerificationMeta _metadataMeta = const VerificationMeta(
+    'metadata',
+  );
+  @override
+  late final GeneratedColumn<String> metadata = GeneratedColumn<String>(
+    'metadata',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    checkinId,
+    todoId,
+    day,
+    value,
+    kind,
+    metadata,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'todo_checkins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TodoCheckinRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('checkin_id')) {
+      context.handle(
+        _checkinIdMeta,
+        checkinId.isAcceptableOrUnknown(data['checkin_id']!, _checkinIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_checkinIdMeta);
+    }
+    if (data.containsKey('todo_id')) {
+      context.handle(
+        _todoIdMeta,
+        todoId.isAcceptableOrUnknown(data['todo_id']!, _todoIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_todoIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('metadata')) {
+      context.handle(
+        _metadataMeta,
+        metadata.isAcceptableOrUnknown(data['metadata']!, _metadataMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TodoCheckinRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TodoCheckinRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      checkinId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}checkin_id'],
+      )!,
+      todoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}todo_id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}value'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      metadata: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metadata'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TodoCheckinsTable createAlias(String alias) {
+    return $TodoCheckinsTable(attachedDatabase, alias);
+  }
+}
+
+class TodoCheckinRow extends DataClass implements Insertable<TodoCheckinRow> {
+  final int id;
+  final String checkinId;
+
+  /// 打卡待办的业务 id。
+  final String todoId;
+
+  /// 算在哪天（`YYYY-MM-DD`）。
+  final String day;
+
+  /// 这次记的量：打勾为 1，数值为量，计时为分钟，休息为 0。
+  final double value;
+
+  /// [TodoCheckinKind] 的名字。
+  final String kind;
+
+  /// 扩展字段（JSON 对象字符串）：来自哪段专注（`focusSessionId`）。
+  final String metadata;
+  final DateTime createdAt;
+  const TodoCheckinRow({
+    required this.id,
+    required this.checkinId,
+    required this.todoId,
+    required this.day,
+    required this.value,
+    required this.kind,
+    required this.metadata,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['checkin_id'] = Variable<String>(checkinId);
+    map['todo_id'] = Variable<String>(todoId);
+    map['day'] = Variable<String>(day);
+    map['value'] = Variable<double>(value);
+    map['kind'] = Variable<String>(kind);
+    map['metadata'] = Variable<String>(metadata);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  TodoCheckinsCompanion toCompanion(bool nullToAbsent) {
+    return TodoCheckinsCompanion(
+      id: Value(id),
+      checkinId: Value(checkinId),
+      todoId: Value(todoId),
+      day: Value(day),
+      value: Value(value),
+      kind: Value(kind),
+      metadata: Value(metadata),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory TodoCheckinRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TodoCheckinRow(
+      id: serializer.fromJson<int>(json['id']),
+      checkinId: serializer.fromJson<String>(json['checkinId']),
+      todoId: serializer.fromJson<String>(json['todoId']),
+      day: serializer.fromJson<String>(json['day']),
+      value: serializer.fromJson<double>(json['value']),
+      kind: serializer.fromJson<String>(json['kind']),
+      metadata: serializer.fromJson<String>(json['metadata']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'checkinId': serializer.toJson<String>(checkinId),
+      'todoId': serializer.toJson<String>(todoId),
+      'day': serializer.toJson<String>(day),
+      'value': serializer.toJson<double>(value),
+      'kind': serializer.toJson<String>(kind),
+      'metadata': serializer.toJson<String>(metadata),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  TodoCheckinRow copyWith({
+    int? id,
+    String? checkinId,
+    String? todoId,
+    String? day,
+    double? value,
+    String? kind,
+    String? metadata,
+    DateTime? createdAt,
+  }) => TodoCheckinRow(
+    id: id ?? this.id,
+    checkinId: checkinId ?? this.checkinId,
+    todoId: todoId ?? this.todoId,
+    day: day ?? this.day,
+    value: value ?? this.value,
+    kind: kind ?? this.kind,
+    metadata: metadata ?? this.metadata,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  TodoCheckinRow copyWithCompanion(TodoCheckinsCompanion data) {
+    return TodoCheckinRow(
+      id: data.id.present ? data.id.value : this.id,
+      checkinId: data.checkinId.present ? data.checkinId.value : this.checkinId,
+      todoId: data.todoId.present ? data.todoId.value : this.todoId,
+      day: data.day.present ? data.day.value : this.day,
+      value: data.value.present ? data.value.value : this.value,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      metadata: data.metadata.present ? data.metadata.value : this.metadata,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TodoCheckinRow(')
+          ..write('id: $id, ')
+          ..write('checkinId: $checkinId, ')
+          ..write('todoId: $todoId, ')
+          ..write('day: $day, ')
+          ..write('value: $value, ')
+          ..write('kind: $kind, ')
+          ..write('metadata: $metadata, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, checkinId, todoId, day, value, kind, metadata, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TodoCheckinRow &&
+          other.id == this.id &&
+          other.checkinId == this.checkinId &&
+          other.todoId == this.todoId &&
+          other.day == this.day &&
+          other.value == this.value &&
+          other.kind == this.kind &&
+          other.metadata == this.metadata &&
+          other.createdAt == this.createdAt);
+}
+
+class TodoCheckinsCompanion extends UpdateCompanion<TodoCheckinRow> {
+  final Value<int> id;
+  final Value<String> checkinId;
+  final Value<String> todoId;
+  final Value<String> day;
+  final Value<double> value;
+  final Value<String> kind;
+  final Value<String> metadata;
+  final Value<DateTime> createdAt;
+  const TodoCheckinsCompanion({
+    this.id = const Value.absent(),
+    this.checkinId = const Value.absent(),
+    this.todoId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.value = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.metadata = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  TodoCheckinsCompanion.insert({
+    this.id = const Value.absent(),
+    required String checkinId,
+    required String todoId,
+    required String day,
+    this.value = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.metadata = const Value.absent(),
+    required DateTime createdAt,
+  }) : checkinId = Value(checkinId),
+       todoId = Value(todoId),
+       day = Value(day),
+       createdAt = Value(createdAt);
+  static Insertable<TodoCheckinRow> custom({
+    Expression<int>? id,
+    Expression<String>? checkinId,
+    Expression<String>? todoId,
+    Expression<String>? day,
+    Expression<double>? value,
+    Expression<String>? kind,
+    Expression<String>? metadata,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (checkinId != null) 'checkin_id': checkinId,
+      if (todoId != null) 'todo_id': todoId,
+      if (day != null) 'day': day,
+      if (value != null) 'value': value,
+      if (kind != null) 'kind': kind,
+      if (metadata != null) 'metadata': metadata,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  TodoCheckinsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? checkinId,
+    Value<String>? todoId,
+    Value<String>? day,
+    Value<double>? value,
+    Value<String>? kind,
+    Value<String>? metadata,
+    Value<DateTime>? createdAt,
+  }) {
+    return TodoCheckinsCompanion(
+      id: id ?? this.id,
+      checkinId: checkinId ?? this.checkinId,
+      todoId: todoId ?? this.todoId,
+      day: day ?? this.day,
+      value: value ?? this.value,
+      kind: kind ?? this.kind,
+      metadata: metadata ?? this.metadata,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (checkinId.present) {
+      map['checkin_id'] = Variable<String>(checkinId.value);
+    }
+    if (todoId.present) {
+      map['todo_id'] = Variable<String>(todoId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<double>(value.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (metadata.present) {
+      map['metadata'] = Variable<String>(metadata.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TodoCheckinsCompanion(')
+          ..write('id: $id, ')
+          ..write('checkinId: $checkinId, ')
+          ..write('todoId: $todoId, ')
+          ..write('day: $day, ')
+          ..write('value: $value, ')
+          ..write('kind: $kind, ')
+          ..write('metadata: $metadata, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -12930,6 +13471,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TodosTable todos = $TodosTable(this);
   late final $TodoFocusSessionsTable todoFocusSessions =
       $TodoFocusSessionsTable(this);
+  late final $TodoCheckinsTable todoCheckins = $TodoCheckinsTable(this);
   late final Index idxDiariesUpdatedAt = Index(
     'idx_diaries_updated_at',
     'CREATE INDEX idx_diaries_updated_at ON diaries (updated_at)',
@@ -13042,6 +13584,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_todo_focus_started',
     'CREATE INDEX idx_todo_focus_started ON todo_focus_sessions (started_at)',
   );
+  late final Index idxTodoCheckinsTodo = Index(
+    'idx_todo_checkins_todo',
+    'CREATE INDEX idx_todo_checkins_todo ON todo_checkins (todo_id, day)',
+  );
+  late final Index idxTodoCheckinsDay = Index(
+    'idx_todo_checkins_day',
+    'CREATE INDEX idx_todo_checkins_day ON todo_checkins (day)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -13068,6 +13618,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     todoLists,
     todos,
     todoFocusSessions,
+    todoCheckins,
     idxDiariesUpdatedAt,
     idxDiariesCreatedAt,
     idxDiariesCapsuleUnlockAt,
@@ -13096,6 +13647,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxTodosList,
     idxTodoFocusTodo,
     idxTodoFocusStarted,
+    idxTodoCheckinsTodo,
+    idxTodoCheckinsDay,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -19201,6 +19754,7 @@ typedef $$TodosTableCreateCompanionBuilder =
       Value<String> metadata,
       required DateTime createdAt,
       required DateTime updatedAt,
+      Value<String?> habit,
     });
 typedef $$TodosTableUpdateCompanionBuilder =
     TodosCompanion Function({
@@ -19222,6 +19776,7 @@ typedef $$TodosTableUpdateCompanionBuilder =
       Value<String> metadata,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
+      Value<String?> habit,
     });
 
 class $$TodosTableFilterComposer extends Composer<_$AppDatabase, $TodosTable> {
@@ -19319,6 +19874,11 @@ class $$TodosTableFilterComposer extends Composer<_$AppDatabase, $TodosTable> {
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get habit => $composableBuilder(
+    column: $table.habit,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -19421,6 +19981,11 @@ class $$TodosTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get habit => $composableBuilder(
+    column: $table.habit,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TodosTableAnnotationComposer
@@ -19491,6 +20056,9 @@ class $$TodosTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get habit =>
+      $composableBuilder(column: $table.habit, builder: (column) => column);
 }
 
 class $$TodosTableTableManager
@@ -19539,6 +20107,7 @@ class $$TodosTableTableManager
                 Value<String> metadata = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String?> habit = const Value.absent(),
               }) => TodosCompanion(
                 id: id,
                 todoId: todoId,
@@ -19558,6 +20127,7 @@ class $$TodosTableTableManager
                 metadata: metadata,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                habit: habit,
               ),
           createCompanionCallback:
               ({
@@ -19579,6 +20149,7 @@ class $$TodosTableTableManager
                 Value<String> metadata = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<String?> habit = const Value.absent(),
               }) => TodosCompanion.insert(
                 id: id,
                 todoId: todoId,
@@ -19598,6 +20169,7 @@ class $$TodosTableTableManager
                 metadata: metadata,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                habit: habit,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -19922,6 +20494,266 @@ typedef $$TodoFocusSessionsTableProcessedTableManager =
       TodoFocusRow,
       PrefetchHooks Function()
     >;
+typedef $$TodoCheckinsTableCreateCompanionBuilder =
+    TodoCheckinsCompanion Function({
+      Value<int> id,
+      required String checkinId,
+      required String todoId,
+      required String day,
+      Value<double> value,
+      Value<String> kind,
+      Value<String> metadata,
+      required DateTime createdAt,
+    });
+typedef $$TodoCheckinsTableUpdateCompanionBuilder =
+    TodoCheckinsCompanion Function({
+      Value<int> id,
+      Value<String> checkinId,
+      Value<String> todoId,
+      Value<String> day,
+      Value<double> value,
+      Value<String> kind,
+      Value<String> metadata,
+      Value<DateTime> createdAt,
+    });
+
+class $$TodoCheckinsTableFilterComposer
+    extends Composer<_$AppDatabase, $TodoCheckinsTable> {
+  $$TodoCheckinsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get checkinId => $composableBuilder(
+    column: $table.checkinId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get todoId => $composableBuilder(
+    column: $table.todoId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metadata => $composableBuilder(
+    column: $table.metadata,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TodoCheckinsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TodoCheckinsTable> {
+  $$TodoCheckinsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get checkinId => $composableBuilder(
+    column: $table.checkinId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get todoId => $composableBuilder(
+    column: $table.todoId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metadata => $composableBuilder(
+    column: $table.metadata,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TodoCheckinsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TodoCheckinsTable> {
+  $$TodoCheckinsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get checkinId =>
+      $composableBuilder(column: $table.checkinId, builder: (column) => column);
+
+  GeneratedColumn<String> get todoId =>
+      $composableBuilder(column: $table.todoId, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<double> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get metadata =>
+      $composableBuilder(column: $table.metadata, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$TodoCheckinsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TodoCheckinsTable,
+          TodoCheckinRow,
+          $$TodoCheckinsTableFilterComposer,
+          $$TodoCheckinsTableOrderingComposer,
+          $$TodoCheckinsTableAnnotationComposer,
+          $$TodoCheckinsTableCreateCompanionBuilder,
+          $$TodoCheckinsTableUpdateCompanionBuilder,
+          (
+            TodoCheckinRow,
+            BaseReferences<_$AppDatabase, $TodoCheckinsTable, TodoCheckinRow>,
+          ),
+          TodoCheckinRow,
+          PrefetchHooks Function()
+        > {
+  $$TodoCheckinsTableTableManager(_$AppDatabase db, $TodoCheckinsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TodoCheckinsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TodoCheckinsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TodoCheckinsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> checkinId = const Value.absent(),
+                Value<String> todoId = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<double> value = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> metadata = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => TodoCheckinsCompanion(
+                id: id,
+                checkinId: checkinId,
+                todoId: todoId,
+                day: day,
+                value: value,
+                kind: kind,
+                metadata: metadata,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String checkinId,
+                required String todoId,
+                required String day,
+                Value<double> value = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> metadata = const Value.absent(),
+                required DateTime createdAt,
+              }) => TodoCheckinsCompanion.insert(
+                id: id,
+                checkinId: checkinId,
+                todoId: todoId,
+                day: day,
+                value: value,
+                kind: kind,
+                metadata: metadata,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TodoCheckinsTable, TodoCheckinRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TodoCheckinsTable,
+                    TodoCheckinRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TodoCheckinsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TodoCheckinsTable,
+      TodoCheckinRow,
+      $$TodoCheckinsTableFilterComposer,
+      $$TodoCheckinsTableOrderingComposer,
+      $$TodoCheckinsTableAnnotationComposer,
+      $$TodoCheckinsTableCreateCompanionBuilder,
+      $$TodoCheckinsTableUpdateCompanionBuilder,
+      (
+        TodoCheckinRow,
+        BaseReferences<_$AppDatabase, $TodoCheckinsTable, TodoCheckinRow>,
+      ),
+      TodoCheckinRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -19967,4 +20799,6 @@ class $AppDatabaseManager {
       $$TodosTableTableManager(_db, _db.todos);
   $$TodoFocusSessionsTableTableManager get todoFocusSessions =>
       $$TodoFocusSessionsTableTableManager(_db, _db.todoFocusSessions);
+  $$TodoCheckinsTableTableManager get todoCheckins =>
+      $$TodoCheckinsTableTableManager(_db, _db.todoCheckins);
 }

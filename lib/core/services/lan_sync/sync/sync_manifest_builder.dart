@@ -7,6 +7,7 @@ import 'sync_canonical_misc.dart';
 import 'sync_canonical_notebook.dart';
 import 'sync_canonical_settings.dart';
 import 'sync_canonical_todo.dart';
+import 'sync_canonical_todo_checkin.dart';
 import 'sync_canonical_todo_focus.dart';
 import 'sync_hash_cache.dart';
 import 'sync_model.dart';
@@ -294,6 +295,14 @@ class _SyncRowIndex {
         SyncKey(SyncEntity.todoFocus, focus.sessionId),
         fingerprint: () => syncTodoFocusFingerprint(focus),
         cached: () => syncTodoFocusRecord(focus).facets,
+        fresh: _none,
+      );
+    }
+    for (final checkin in rows.todoCheckins) {
+      yield _SyncSource(
+        SyncKey(SyncEntity.todoCheckin, checkin.checkinId),
+        fingerprint: () => syncTodoCheckinFingerprint(checkin),
+        cached: () => syncTodoCheckinRecord(checkin).facets,
         fresh: _none,
       );
     }

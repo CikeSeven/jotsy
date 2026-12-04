@@ -20,6 +20,8 @@ import 'local_date_text.dart';
 import 'notebook_payload.dart';
 import 'sync_rows.dart';
 import 'todo_focus.dart';
+import 'todo_habit_stats.dart';
+import 'todo_habits.dart';
 import 'todo_recurrence.dart';
 import 'todo_rules.dart';
 import 'todo_sections.dart';
@@ -39,6 +41,8 @@ export 'notebook_payload.dart';
 export 'notebook_rules.dart';
 export 'sync_rows.dart';
 export 'todo_focus.dart';
+export 'todo_habit_stats.dart';
+export 'todo_habits.dart';
 export 'todo_recurrence.dart';
 export 'todo_rules.dart';
 export 'todo_sections.dart';
@@ -96,6 +100,7 @@ part 'app_database_todo_detail_ops.dart';
 part 'app_database_todo_tag_ops.dart';
 part 'app_database_todo_section_ops.dart';
 part 'app_database_todo_focus_ops.dart';
+part 'app_database_todo_habit_ops.dart';
 
 @DriftDatabase(
   tables: <Type>[
@@ -120,6 +125,7 @@ part 'app_database_todo_focus_ops.dart';
     TodoLists,
     Todos,
     TodoFocusSessions,
+    TodoCheckins,
   ],
 )
 class AppDatabase extends _$AppDatabase
@@ -163,6 +169,7 @@ class AppDatabase extends _$AppDatabase
         _AppDatabaseTodoTagOps,
         _AppDatabaseTodoSectionOps,
         _AppDatabaseTodoFocusOps,
+        _AppDatabaseTodoHabitOps,
         _AppDatabaseMigrations {
   AppDatabase() : super(_openConnection());
 
@@ -227,7 +234,7 @@ class AppDatabase extends _$AppDatabase
   static String newBusinessId() => _newBusinessUuid();
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -314,6 +321,12 @@ class AppDatabase extends _$AppDatabase
       // 排在 v1 分支之前。
       if (from < 25) {
         await _migrateAddAiMemory(m);
+      }
+      // v26 打卡：待办表加 `habit` 列、新增打卡记录表（只存待办的业务 id），
+      // 同样排在 v1 分支之前；必须在 v19 分支之后：从 v19 之前升级时那里已按
+      // 最新定义建表、自带此列。
+      if (from < 26) {
+        await _migrateAddTodoHabits(m);
       }
       if (from < 2) {
         await _migrateDiariesAddBusinessId();

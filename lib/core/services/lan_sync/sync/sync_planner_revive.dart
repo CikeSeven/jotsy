@@ -8,12 +8,15 @@ part of 'sync_planner.dart';
 ///   分面随记录本身）；
 /// - 日记本 → 它在保留一侧的成员关系、书序列表（`_lists`）、子本的
 ///   `parentId`（`_notebooks`）；
-/// - 待办清单 → 它在保留一侧的待办（应用里删清单会连同其中的待办一起删）。
+/// - 待办清单 → 它在保留一侧的待办（应用里删清单会连同其中的待办一起删）；
+/// - 打卡 → 它在保留一侧的打卡记录（删打卡会连同记录一起删）。
 /// 这些从属在缺失一侧都随删除一并删掉了（有覆盖它们的墓碑），不改判就会被
 /// 当成“删除传播”而丢掉。
 ///
 /// 另外，给已被对方删除的日记新增或修改留言算作对日记的修改：保留下来的
-/// 留言指向的日记若判为删除，改判为复活（[reviveByComments]）。成员关系、
+/// 留言指向的日记若判为删除，改判为复活（[reviveByComments]）；给已被对方
+/// 删除的打卡记了新的一次同理（[reviveByCheckins]），否则这次记录会随打卡
+/// 不存在而丢掉。成员关系、
 /// 书序列表、待办的改动不复活日记 / 日记本 / 清单（规格只列了留言），成员
 /// 关系与书序随日记 / 日记本不存在而丢弃，待办移到收集箱（`_lists`）。
 extension _Revive on _Planner {
@@ -32,8 +35,23 @@ extension _Revive on _Planner {
     }
   }
 
-  /// 复活记录在保留一侧的从属：改判成员关系、留言、清单里的待办与纪念日 /
-  /// 待办的日记关联。
+  /// 保留下来的打卡记录指向判为删除的打卡时，复活该打卡。
+  void reviveByCheckins() {
+    for (final key in keys) {
+      if (key.entity != SyncEntity.todoCheckin) continue;
+      if (finals[key]?.kind != _Kind.value) continue;
+      final todoId = _field(finals[key]!.facets, SyncFacet.main, 'todoId');
+      if (todoId is! String) continue;
+      final todoKey = SyncKey(SyncEntity.todo, todoId);
+      final side = deletedFrom.remove(todoKey);
+      if (side == null) continue;
+      revived[todoKey] = side;
+      keepFrom(todoKey, side);
+    }
+  }
+
+  /// 复活记录在保留一侧的从属：改判成员关系、留言、清单里的待办、打卡记录
+  /// 与纪念日 / 待办的日记关联。
   void reviveDependents() {
     final diaries = _revivedIds(SyncEntity.diary);
     final notebooks = _revivedIds(SyncEntity.notebook);
@@ -57,6 +75,20 @@ extension _Revive on _Planner {
         final value = record(side, key)?.facets;
         final listId = _field(value, SyncFacet.main, 'listId');
         if (revivedLists.contains(listId)) _undelete(key, side);
+      }
+    }
+    // 放在清单之后：随清单复活的打卡也要带回它的记录。
+    final habits = _revivedIds(SyncEntity.todo);
+    for (final side in _sides) {
+      final revivedHabits = habits[side]!;
+      if (revivedHabits.isEmpty) continue;
+      for (final key in keys) {
+        if (key.entity != SyncEntity.todoCheckin) continue;
+        if (deletedFrom[key] != side) continue;
+        // 被一并删除的记录：要读出所属打卡才知道是不是复活打卡的。
+        final value = record(side, key)?.facets;
+        final todoId = _field(value, SyncFacet.main, 'todoId');
+        if (revivedHabits.contains(todoId)) _undelete(key, side);
       }
     }
     for (final side in _sides) {

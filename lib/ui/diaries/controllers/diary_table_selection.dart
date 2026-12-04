@@ -1,6 +1,7 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 
 import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
+import 'diary_embed_selection.dart';
 import 'diary_table_editing.dart';
 
 /// 触及表格的选区的删除与粘贴整理：不论选区怎么跨格、跨出表格，表格的
@@ -32,7 +33,22 @@ Future<bool> deleteDiaryTableSelection(
   af.Selection selection,
 ) async {
   if (selection.isCollapsed) return false;
-  var normalized = selection.normalized;
+  // 先裁掉落在嵌入块外侧间隙（如紧随表格后的图片偏移 0）的未覆盖端点，避免
+  // 从格内拖选到图片左侧后按退格 / Delete / 替换输入把未高亮图片一并删掉。
+  final trimmed = diaryTrimEmbedGapSelection(state, selection);
+  if (trimmed == null) {
+    final raw = selection.normalized;
+    final fallback =
+        diaryTableOf(state.document.nodeAtPath(raw.end.path)) != null
+        ? raw.end
+        : raw.start;
+    await state.updateSelectionWithReason(
+      af.Selection.collapsed(fallback),
+      reason: af.SelectionUpdateReason.uiEvent,
+    );
+    return true;
+  }
+  var normalized = trimmed;
   final document = state.document;
   var startNode = document.nodeAtPath(normalized.start.path);
   var endNode = document.nodeAtPath(normalized.end.path);

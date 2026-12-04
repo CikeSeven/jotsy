@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,17 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_memory_manager.dart';
 import 'package:node_diary/core/services/app_platform.dart';
 import 'package:node_diary/core/services/diary_media_references.dart';
+
+Future<Uint8List> _solidPngBytes() async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawColor(const Color(0xFF3366CC), BlendMode.src);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(8, 8);
+  picture.dispose();
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return bytes!.buffer.asUint8List();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -302,6 +314,63 @@ void main() {
       expect(annotated.contains('diary_images/batch/query.jpg'), isTrue);
       expect(annotated.contains('diary_images/batch/wrapped.jpg'), isTrue);
       expect(annotated.debugMentionCount, 5);
+    },
+  );
+
+  testWidgets(
+    'background and pressure trims keep live ImageCache entries while relocation clears them',
+    (tester) async {
+      final cache = PaintingBinding.instance.imageCache;
+      cache
+        ..clear()
+        ..clearLiveImages();
+      addTearDown(() {
+        cache
+          ..clear()
+          ..clearLiveImages();
+      });
+
+      final liveBytes = (await tester.runAsync(_solidPngBytes))!;
+      final idleBytes = (await tester.runAsync(_solidPngBytes))!;
+      final liveProvider = MemoryImage(liveBytes);
+      final idleProvider = MemoryImage(idleBytes);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Image(image: liveProvider),
+        ),
+      );
+      await tester.runAsync(() async {
+        final context = tester.element(find.byType(Image));
+        await precacheImage(liveProvider, context);
+        await precacheImage(idleProvider, context);
+      });
+      await tester.pump();
+
+      expect(cache.currentSize, 2);
+      expect(cache.liveImageCount, 1);
+
+      await AppMemoryManager.instance.trim(
+        AppMemoryTrimLevel.background,
+        notifyNative: false,
+      );
+      expect(cache.currentSize, 0);
+      expect(cache.liveImageCount, 1);
+
+      await AppMemoryManager.instance.trim(
+        AppMemoryTrimLevel.pressure,
+        notifyNative: false,
+      );
+      expect(cache.currentSize, 0);
+      expect(cache.liveImageCount, 1);
+
+      await AppMemoryManager.instance.trim(
+        AppMemoryTrimLevel.relocation,
+        notifyNative: false,
+      );
+      expect(cache.currentSize, 0);
+      expect(cache.liveImageCount, 0);
     },
   );
 }

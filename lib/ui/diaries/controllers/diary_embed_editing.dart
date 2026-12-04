@@ -52,7 +52,9 @@ import 'diary_toggle_state.dart';
 /// 空白处时把插入点放进去（见 DiaryEditorKeyboardReopen）。嵌入块不需要：
 /// 点在它下方，插入点停到它右侧。
 
-bool _isEmbed(af.Node? node) =>
+/// [node] 是否为可停左右插入点的嵌入块（图片、视频、音频、附件、分隔线、
+/// 日记链接卡片、思维导图等，见 [kDiaryEmbedBlockTypes]）。
+bool isDiaryEmbedNode(af.Node? node) =>
     node != null && kDiaryEmbedBlockTypes.contains(node.type);
 
 /// 越不过去、只能进到里面的块：表格（插入点进最后一格末尾 / 第一格开头，
@@ -73,7 +75,7 @@ bool _showsChildren(af.Node node) =>
     !isDiaryToggleCollapsed(node);
 
 /// [node] 显示上的上一块；在文档开头时为 null。
-af.Node? _shownBefore(af.Node node) {
+af.Node? diaryShownBefore(af.Node node) {
   var previous = node.previous;
   if (previous == null) {
     final parent = node.parent;
@@ -87,7 +89,7 @@ af.Node? _shownBefore(af.Node node) {
 }
 
 /// [node] 显示上的下一块；在文档末尾时为 null。
-af.Node? _shownAfter(af.Node node) {
+af.Node? diaryShownAfter(af.Node node) {
   if (_showsChildren(node)) return node.children.first;
   for (af.Node? current = node; current != null; current = current.parent) {
     if (current.parent == null) return null;
@@ -102,10 +104,10 @@ af.Selection _caret(af.Path path, [int offset = 0]) =>
 
 /// 插入点停在 [node] 末尾时的位置：文字块为文字末尾，嵌入块为右侧，表格
 /// 为最后一格最后一段的末尾；都不是（或表格是空的）时为 null。
-af.Selection? _endOf(af.Node node) {
+af.Selection? diaryBlockEndCaret(af.Node node) {
   final delta = node.delta;
   if (delta != null) return _caret(node.path, delta.length);
-  if (_isEmbed(node)) return _caret(node.path, 1);
+  if (isDiaryEmbedNode(node)) return _caret(node.path, 1);
   if (!_isTable(node) || node.children.isEmpty) return null;
   final cell = node.children.last;
   if (cell.children.isEmpty) return null;
@@ -115,8 +117,8 @@ af.Selection? _endOf(af.Node node) {
 
 /// 插入点停在 [node] 开头时的位置路径：文字块与嵌入块为它自己（偏移 0），
 /// 表格为第一格第一段；都不是（或表格是空的）时为 null。
-af.Path? _startPathOf(af.Node node) {
-  if (node.delta != null || _isEmbed(node)) return node.path;
+af.Path? diaryBlockStartPath(af.Node node) {
+  if (node.delta != null || isDiaryEmbedNode(node)) return node.path;
   if (!_isTable(node) || node.children.isEmpty) return null;
   final cell = node.children.first;
   if (cell.children.isEmpty || cell.children.first.delta == null) return null;
@@ -134,7 +136,7 @@ af.Node? diaryEmbedAtCaret(af.EditorState state) {
     return null;
   }
   final node = state.getNodeAtPath(selection.end.path);
-  return _isEmbed(node) ? node : null;
+  return isDiaryEmbedNode(node) ? node : null;
 }
 
 /// 硬键盘与软键盘共用的前提：可编辑、折叠插入点、行内选区、落在文字块里。
@@ -176,11 +178,12 @@ void _deleteEmbed(
   required bool backward,
 }) {
   final path = embed.path;
-  final before = _shownBefore(embed);
-  final after = _shownAfter(embed);
-  af.Selection? previousEnd() => before == null ? null : _endOf(before);
+  final before = diaryShownBefore(embed);
+  final after = diaryShownAfter(embed);
+  af.Selection? previousEnd() =>
+      before == null ? null : diaryBlockEndCaret(before);
   af.Selection? nextStart() {
-    final start = after == null ? null : _startPathOf(after);
+    final start = after == null ? null : diaryBlockStartPath(after);
     return start == null ? null : _caret(af.transformPath(path, start, -1));
   }
 
@@ -205,7 +208,7 @@ bool backspaceDiaryEmbed(af.EditorState state) {
     }
     // 左侧：同段首退格。文首时什么都不做（也不交给上游：上游会把块当
     // 文字处理）。
-    final before = _shownBefore(embed);
+    final before = diaryShownBefore(embed);
     if (before == null) return true;
     if (_blankLine(before)) {
       // 上一块是空段落时它就是上一兄弟（父块总有子块，不是空段落）：删掉
@@ -215,16 +218,18 @@ bool backspaceDiaryEmbed(af.EditorState state) {
         before,
         _caret(af.transformPath(before.path, embed.path, -1)),
       );
-    } else if (_endOf(before) case final end?) {
+    } else if (diaryBlockEndCaret(before) case final end?) {
       _moveCaret(state, end);
     }
     return true;
   }
   final node = _caretTextNode(state);
   if (node == null || state.selection!.end.offset != 0) return false;
-  final before = _shownBefore(node);
-  if (before == null || !(_isEmbed(before) || _isTable(before))) return false;
-  final end = _endOf(before);
+  final before = diaryShownBefore(node);
+  if (before == null || !(isDiaryEmbedNode(before) || _isTable(before))) {
+    return false;
+  }
+  final end = diaryBlockEndCaret(before);
   if (end == null) return false;
   // 上一块在本行之前（上一兄弟或它的子树里），删掉本行不改变它的路径。
   if (_blankLine(node)) {
@@ -244,12 +249,12 @@ bool deleteForwardDiaryEmbed(af.EditorState state) {
       _deleteEmbed(state, embed, backward: false);
       return true;
     }
-    final after = _shownAfter(embed);
+    final after = diaryShownAfter(embed);
     if (after == null) return true;
     if (_blankLine(after)) {
       // 下一块在块之后，删掉它不改变块的路径。
       _deleteLine(state, after, state.selection!);
-    } else if (_startPathOf(after) case final start?) {
+    } else if (diaryBlockStartPath(after) case final start?) {
       _moveCaret(state, _caret(start));
     }
     return true;
@@ -257,9 +262,11 @@ bool deleteForwardDiaryEmbed(af.EditorState state) {
   final node = _caretTextNode(state);
   if (node == null) return false;
   if (state.selection!.end.offset != node.delta!.length) return false;
-  final after = _shownAfter(node);
-  if (after == null || !(_isEmbed(after) || _isTable(after))) return false;
-  final start = _startPathOf(after);
+  final after = diaryShownAfter(node);
+  if (after == null || !(isDiaryEmbedNode(after) || _isTable(after))) {
+    return false;
+  }
+  final start = diaryBlockStartPath(after);
   if (start == null) return false;
   if (_blankLine(node)) {
     _deleteLine(state, node, _caret(af.transformPath(node.path, start, -1)));

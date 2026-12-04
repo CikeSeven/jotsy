@@ -9,6 +9,7 @@ import 'diary_editor_keyboard_reopen.dart';
 import 'diary_editor_selection_gestures.dart';
 import 'diary_editor_selection_toolbar.dart';
 import 'diary_editor_viewport.dart';
+import 'diary_embed_keys.dart';
 import 'diary_find_revealer.dart';
 import 'diary_read_only_shortcuts.dart';
 import 'diary_thumbnail_reorder_layer.dart';
@@ -86,6 +87,9 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
         if (focusedEditor?.editorState != controller.state ||
             controller.state.selection == null) {
           return false;
+        }
+        if (handleDiaryEmbedExtendSelectionKey(controller.state, key)) {
+          return true;
         }
         final command = key == LogicalKeyboardKey.arrowLeft
             ? af.moveCursorLeftSelectCommand

@@ -96,18 +96,26 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
   @override
   af.Position end() => af.Position(path: node.path, offset: 1);
 
-  /// 点在内容上方为左侧，下方为右侧（点在最后一块下面的空白处，插入点停在
-  /// 它右侧）；与内容同高时按左右半边。
+  /// 点在块上方为左侧，下方为右侧（点在最后一块下面的空白处，插入点停在
+  /// 它右侧）；落在块自身高度内（含上下留白）时按内容中线分左右半边，
+  /// 避免拖动光标把手沿小图底边滑动落进底部留白而到不了行首，或沿顶边滑动
+  /// 落进顶部留白而到不了行尾。
   @override
   af.Position getPositionInOffset(Offset start) {
     final block = box;
     if (block == null || !block.hasSize) return end();
     final local = block.globalToLocal(start);
+    if (local.dy > block.size.height) return end();
+    if (local.dy < 0) return this.start();
     final content = _content;
-    if (local.dy > content.bottom) return end();
-    if (local.dy < content.top) return this.start();
     return local.dx < content.center.dx ? this.start() : end();
   }
+
+  /// iOS 单击落点经 `getWordEdgeInOffset`（Android 走 `getPositionInOffset`），
+  /// 与点按落点保持一致。
+  @override
+  af.Selection? getWordEdgeInOffset(Offset start) =>
+      af.Selection.collapsed(getPositionInOffset(start));
 
   @override
   bool get shouldCursorBlink => true;
@@ -136,9 +144,15 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
     af.Selection selection, {
     bool shiftWithBaseOffset = false,
   }) => [getBlockRect()];
+
+  /// 起止各自按坐标取落点：手机拖动光标把手、选区把手与浮动光标（上游
+  /// `MobileSelectionService.onPanUpdate`）取本方法返回值的 `end` 作为新
+  /// 位置，写死 `0..1` 会导致拖动光标永远落不到块左侧（含一行小图的行首）。
   @override
-  af.Selection getSelectionInRange(Offset start, Offset end) =>
-      af.Selection.single(path: node.path, startOffset: 0, endOffset: 1);
+  af.Selection getSelectionInRange(Offset start, Offset end) => af.Selection(
+    start: getPositionInOffset(start),
+    end: getPositionInOffset(end),
+  );
   @override
   Offset localToGlobal(Offset offset, {bool shiftWithBaseOffset = false}) =>
       box?.localToGlobal(offset) ?? offset;

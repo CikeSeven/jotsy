@@ -1,14 +1,152 @@
 import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
-import 'package:flutter/material.dart';
+// 上游浮动光标入口依赖未导出的句柄键与拖动枚举；这里仅在找不到上游折叠
+// 把手（如 Android 端未挂载该 key）时接手，复用上游固定版本的拖动方式。
+// ignore: implementation_imports
+import 'package:appflowy_editor/src/editor/editor_component/service/selection/mobile_selection_service.dart'
+    show
+        MobileSelectionDragMode,
+        MobileSelectionServiceWidget,
+        disableMagnifier;
+// ignore: implementation_imports
+import 'package:appflowy_editor/src/render/selection/mobile_basic_handle.dart'
+    show HandleType;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
+import '../../../../core/services/app_platform.dart';
 import '../../controllers/diary_embed_editing.dart';
+import '../../controllers/diary_embed_navigation.dart';
 import 'diary_embed_caret_input.dart';
 
-/// 嵌入块（图片、视频、分隔线、卡片等）旁边与块上的退格、Delete、回车与
-/// 打字，规则见 diary_embed_editing.dart。
+/// 嵌入块（图片、视频、分隔线、卡片等）旁边与块上的退格、Delete、回车、
+/// 打字与方向键 / 浮动光标导航，规则见 diary_embed_editing.dart 与
+/// diary_embed_navigation.dart。
+
+af.CommandShortcutEvent _embedNavCommand(
+  String key,
+  String description,
+  String command,
+  bool Function(af.EditorState) run, {
+  String? macOSCommand,
+}) => af.CommandShortcutEvent(
+  key: key,
+  getDescription: () => description,
+  command: command,
+  macOSCommand: macOSCommand,
+  handler: (state) =>
+      run(state) ? KeyEventResult.handled : KeyEventResult.ignored,
+);
+
+/// 嵌入块（含并排小图）的方向键与 Home / End 导航：排在表格快捷键之后、
+/// 上游 `standardCommandShortcutEvents` 之前（上游在非文字块上会抛
+/// `UnimplementedError` 或沿同排小图横跳）。
+List<af.CommandShortcutEvent> diaryEmbedNavigationCommands() => [
+  _embedNavCommand(
+    'diary_embed_arrow_left',
+    'move cursor left across embeds',
+    'arrow left',
+    (s) => moveDiaryEmbedHorizontal(s, forward: false),
+  ),
+  _embedNavCommand(
+    'diary_embed_arrow_right',
+    'move cursor right across embeds',
+    'arrow right',
+    (s) => moveDiaryEmbedHorizontal(s, forward: true),
+  ),
+  _embedNavCommand(
+    'diary_embed_arrow_up',
+    'move cursor up across embeds',
+    'arrow up',
+    (s) => moveDiaryEmbedVertical(s, up: true),
+  ),
+  _embedNavCommand(
+    'diary_embed_arrow_down',
+    'move cursor down across embeds',
+    'arrow down',
+    (s) => moveDiaryEmbedVertical(s, up: false),
+  ),
+  _embedNavCommand(
+    'diary_embed_home',
+    'move cursor to start of embed row',
+    'home',
+    (s) => moveDiaryEmbedLineEdge(s, toEnd: false),
+    macOSCommand: 'cmd+arrow left',
+  ),
+  _embedNavCommand(
+    'diary_embed_end',
+    'move cursor to end of embed row',
+    'end',
+    (s) => moveDiaryEmbedLineEdge(s, toEnd: true),
+    macOSCommand: 'cmd+arrow right',
+  ),
+  _embedNavCommand(
+    'diary_embed_shift_arrow_left',
+    'extend selection left across embeds',
+    'shift+arrow left',
+    (s) => moveDiaryEmbedHorizontal(s, forward: false, extend: true),
+  ),
+  _embedNavCommand(
+    'diary_embed_shift_arrow_right',
+    'extend selection right across embeds',
+    'shift+arrow right',
+    (s) => moveDiaryEmbedHorizontal(s, forward: true, extend: true),
+  ),
+  _embedNavCommand(
+    'diary_embed_shift_arrow_up',
+    'extend selection up across embeds',
+    'shift+arrow up',
+    (s) => moveDiaryEmbedVertical(s, up: true, extend: true),
+  ),
+  _embedNavCommand(
+    'diary_embed_shift_arrow_down',
+    'extend selection down across embeds',
+    'shift+arrow down',
+    (s) => moveDiaryEmbedVertical(s, up: false, extend: true),
+  ),
+  _embedNavCommand(
+    'diary_embed_shift_home',
+    'extend selection to start of embed row',
+    'shift+home',
+    (s) => moveDiaryEmbedLineEdge(s, toEnd: false, extend: true),
+    macOSCommand: 'cmd+shift+arrow left',
+  ),
+  _embedNavCommand(
+    'diary_embed_shift_end',
+    'extend selection to end of embed row',
+    'shift+end',
+    (s) => moveDiaryEmbedLineEdge(s, toEnd: true, extend: true),
+    macOSCommand: 'cmd+shift+arrow right',
+  ),
+];
+
+/// 软键盘“选择”模式（`SoftKeyboardSelectionKeys`）的扩选按键：先交给嵌入块
+/// 规则，不适用时返回 false 交回上游。
+bool handleDiaryEmbedExtendSelectionKey(
+  af.EditorState state,
+  LogicalKeyboardKey key,
+) {
+  if (key == LogicalKeyboardKey.arrowLeft) {
+    return moveDiaryEmbedHorizontal(state, forward: false, extend: true);
+  }
+  if (key == LogicalKeyboardKey.arrowRight) {
+    return moveDiaryEmbedHorizontal(state, forward: true, extend: true);
+  }
+  if (key == LogicalKeyboardKey.arrowUp) {
+    return moveDiaryEmbedVertical(state, up: true, extend: true);
+  }
+  if (key == LogicalKeyboardKey.arrowDown) {
+    return moveDiaryEmbedVertical(state, up: false, extend: true);
+  }
+  if (key == LogicalKeyboardKey.home) {
+    return moveDiaryEmbedLineEdge(state, toEnd: false, extend: true);
+  }
+  if (key == LogicalKeyboardKey.end) {
+    return moveDiaryEmbedLineEdge(state, toEnd: true, extend: true);
+  }
+  return false;
+}
 
 /// 硬键盘退格（手机上输入法在段首也按退格键发出）：在 DiaryEditor 的
 /// 快捷键列表里紧排在上游 `backspaceCommand` 之前，即上游“段首转正文”与
@@ -117,6 +255,99 @@ class DiaryEmbedKeyboardInterceptor
     }
     _resync(editorState);
     return true;
+  }
+
+  /// 浮动光标（iOS 长按空格拖动，以及部分 Android 输入法发来的
+  /// `updateFloatingCursor`）的起点。上游依赖 `HandleType.collapsed.key` 的
+  /// `currentContext`，但上游 Android 折叠把手未挂该 key，导致事件被直接
+  /// 丢弃；这里在找不到上游把手时按当前光标全局几何兜底接手。
+  Offset? _floatingOrigin;
+  bool _floatingViaPan = false;
+
+  @override
+  Future<bool> interceptFloatingCursor(
+    RawFloatingCursorPoint point,
+    af.EditorState editorState,
+  ) async {
+    if (!AppPlatform.isMobile) return false;
+    switch (point.state) {
+      case FloatingCursorDragState.Start:
+        if (HandleType.collapsed.key.currentContext != null) {
+          _floatingOrigin = null;
+          _floatingViaPan = false;
+          return false;
+        }
+        final origin = _caretCenter(editorState);
+        if (origin == null) return false;
+        _floatingOrigin = origin;
+        _floatingViaPan = _hasMobileSelectionService(editorState);
+        if (_floatingViaPan) {
+          disableMagnifier = true;
+          editorState.service.selectionService.onPanStart(
+            DragStartDetails(
+              globalPosition: origin,
+              localPosition: Offset.zero,
+            ),
+            MobileSelectionDragMode.cursor,
+          );
+        }
+        return true;
+
+      case FloatingCursorDragState.Update:
+        final origin = _floatingOrigin;
+        if (origin == null) return false;
+        final delta = point.offset;
+        if (delta == null) return true;
+        final target = origin + delta;
+        final selectionService = editorState.service.selectionService;
+        if (_floatingViaPan) {
+          disableMagnifier = true;
+          selectionService.onPanUpdate(
+            DragUpdateDetails(globalPosition: target),
+            MobileSelectionDragMode.cursor,
+          );
+        } else {
+          final position = selectionService.getPositionInOffset(target);
+          if (position != null) {
+            selectionService.updateSelection(af.Selection.collapsed(position));
+          }
+        }
+        return true;
+
+      case FloatingCursorDragState.End:
+        if (_floatingOrigin == null) return false;
+        final viaPan = _floatingViaPan;
+        _floatingOrigin = null;
+        _floatingViaPan = false;
+        if (viaPan) {
+          disableMagnifier = false;
+          editorState.service.selectionService.onPanEnd(
+            DragEndDetails(),
+            MobileSelectionDragMode.cursor,
+          );
+        }
+        return true;
+    }
+  }
+
+  static Offset? _caretCenter(af.EditorState editorState) {
+    final selection = editorState.selection;
+    if (selection == null) return null;
+    final node = editorState.getNodeAtPath(selection.end.path);
+    final selectable = node?.selectable;
+    final local = selectable?.getCursorRectInPosition(selection.end);
+    if (selectable == null || local == null) return null;
+    return selectable.transformRectToGlobal(local).center;
+  }
+
+  static bool _hasMobileSelectionService(af.EditorState editorState) {
+    var mobile = false;
+    editorState.service.selectionServiceKey.currentContext?.visitChildElements((
+      element,
+    ) {
+      mobile = element.widget is MobileSelectionServiceWidget;
+    });
+    return mobile;
   }
 
   /// 上游的退回发生在本次拦截返回后的微任务里，计时器排在它之后。

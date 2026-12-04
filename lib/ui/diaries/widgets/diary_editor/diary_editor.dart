@@ -679,6 +679,9 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
         if (linking) ...diaryMentionCommandShortcuts(_mentionMenu),
         // 表格里的退格 / Delete / Tab / 方向键先于上游（见该文件）。
         ...diaryTableCommandShortcuts(),
+        // 嵌入块（含并排小图）的方向键与 Home / End 导航，先于上游（上游在
+        // 非文字块上会抛 UnimplementedError 或沿同排小图横跳）。
+        ...diaryEmbedNavigationCommands(),
         for (final command in ['copy', 'cut', 'paste'])
           af.CommandShortcutEvent(
             key: 'diary_$command',
@@ -894,7 +897,23 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   }
 
   void _onItemPositionsChanged() {
+    _syncThumbnailVisibleRange();
     widget.scrollHandle?._notifyPositionsChanged();
+  }
+
+  /// 修正上游 `visibleRangeNotifier`：并排小图的第 2、3 项是 0 高的占位，
+  /// 上游找最末可见项用严格大于 `itemLeadingEdge`，会把行尾小图截出可见范围，
+  /// 导致点按与拖动光标落不到行尾（见 [diaryVisibleBlockRange]）。
+  void _syncThumbnailVisibleRange() {
+    if (widget.shrinkWrap || widget.controller.isDisposed) return;
+    final range = diaryVisibleBlockRange(
+      blocks: widget.controller.document.root.children.toList(growable: false),
+      positions: _visibleItemsSnapshot(),
+      hasHeader: widget.header != null,
+    );
+    if (range != null && _scroll.visibleRangeNotifier.value != range) {
+      _scroll.visibleRangeNotifier.value = range;
+    }
   }
 
   bool get _isScrollAttached =>

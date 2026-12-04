@@ -81,7 +81,9 @@ class MainFlutterWindow: NSWindow {
       }
       switch call.method {
       case "trimMemory":
-        self.purgeNativeMemory()
+        let args = call.arguments as? [String: Any]
+        let level = args?["level"] as? String ?? "postWork"
+        self.purgeNativeMemory(clearUrlCache: level != "postWork")
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
@@ -154,8 +156,10 @@ class MainFlutterWindow: NSWindow {
     backgroundTrimWorkItem = nil
   }
 
-  private func purgeNativeMemory() {
-    URLCache.shared.removeAllCachedResponses()
+  private func purgeNativeMemory(clearUrlCache: Bool = true) {
+    if clearUrlCache {
+      URLCache.shared.removeAllCachedResponses()
+    }
     _ = malloc_zone_pressure_relief(nil, 0)
   }
 

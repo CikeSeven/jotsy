@@ -789,12 +789,15 @@ class DiaryPdfWriter {
     return result;
   }
 
-  /// PDF 内嵌单张图片的最大边长（A4 可用宽约 17cm，1600px 对应约 240 DPI，
-  /// 打印清晰且能把 12–48MP 照片与 PNG/WebP 压成小 JPEG，避免 `package:pdf`
-  /// 保存时把 PNG/WebP 全部展开成数百 MB 的原始 RGBA 像素）。
+  /// PDF 内嵌非 JPEG 大图的最大边长（A4 可用宽约 17cm，1600px 对应约 240 DPI）：
+  /// - 已有 JPEG 直接直通给 `pw.MemoryImage`（`package:pdf` 原生写入 DCTDecode 流，
+  ///   不做像素解码），避免在 Dart 侧把 48–50 MP 照片展开成 200+ MB 像素导致 OOM；
+  /// - 非 JPEG（PNG / WebP / BMP）若直接交给 `package:pdf`，保存时会整张解码并写入
+  ///   未压缩 RGBA，几十张即可撑爆内存；对中等尺寸以上且不超安全解码上限的非 JPEG
+  ///   在后台 isolate 缩放、白底拍平并转为 JPEG 后直通嵌入。
   static const int _pdfMaxImageSide = 1600;
   static const int _pdfReencodeMinPixels = 512 * 512;
-  static const int _pdfJpegPassthroughBytes = 512 * 1024;
+  static const int _pdfMaxTranscodePixels = 24 * 1024 * 1024;
 
   static Future<Uint8List?> _loadPdfImageBytes(
     String source,
@@ -814,21 +817,25 @@ class DiaryPdfWriter {
     }
     final pixels = info.width * info.height;
     final needsOptimize =
+        info.mimeType != 'image/jpeg' &&
         pixels > _pdfReencodeMinPixels &&
-        (info.mimeType != 'image/jpeg' ||
-            info.width > _pdfMaxImageSide ||
-            info.height > _pdfMaxImageSide ||
-            raw.length > _pdfJpegPassthroughBytes);
+        pixels <= _pdfMaxTranscodePixels;
     final result = needsOptimize
-        ? await Isolate.run(() => _optimizeImageForPdf(raw)) ?? raw
+        ? await _transcodeNonJpegForPdf(raw) ?? raw
         : raw;
     return cache[source] = result;
   }
 
-  /// 在后台 isolate 将超大照片或高分辨率 PNG/WebP/BMP 烘焙方向、按需缩放到
+  static Future<Uint8List?> _transcodeNonJpegForPdf(Uint8List raw) =>
+      Isolate.run(
+        () => _optimizeNonJpegForPdf(raw),
+        debugName: 'export.pdfImage',
+      );
+
+  /// 在后台 isolate 将高分辨率非 JPEG（PNG/WebP/BMP）烘焙方向、按需缩放到
   /// 打印清晰度并压平到白纸（[_paper]）转码为 JPEG，使 `package:pdf` 可走
   /// JPEG 零解码直通嵌入，避免数十张 PNG 展开 RGBA 撑爆内存。
-  static Uint8List? _optimizeImageForPdf(Uint8List raw) {
+  static Uint8List? _optimizeNonJpegForPdf(Uint8List raw) {
     final decoded = img.decodeImage(raw);
     if (decoded == null) return null;
     var image = img.bakeOrientation(decoded);
@@ -848,13 +855,7 @@ class DiaryPdfWriter {
       img.compositeImage(flat, image);
       image = flat;
     }
-    final jpeg = img.encodeJpg(image, quality: 86);
-    // 若重编码反而更大且原图已是 JPEG，则保留原 JPEG。
-    if (jpeg.length >= raw.length &&
-        ExportImageInfo.read(raw)?.mimeType == 'image/jpeg') {
-      return raw;
-    }
-    return jpeg;
+    return img.encodeJpg(image, quality: 86);
   }
 
   static void _addImage(List<Uint8List> images, Uint8List bytes) {

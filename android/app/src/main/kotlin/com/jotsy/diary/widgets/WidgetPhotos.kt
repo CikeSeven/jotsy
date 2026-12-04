@@ -64,9 +64,10 @@ object WidgetPhotos {
     val key = "$path|${file.lastModified()}|$width|$height|$radiusPx"
     photos.get(key)?.let { return it }
     val source = decode(file, width, height) ?: return null
-    // Android 12+ 圆角由 Glance cornerRadius 裁剪，矩形位图不需要透明通道，
-    // RGB_565 让内存与 RemoteViews Binder 传输体积同时减半。
-    val config = if (radiusPx == 0f) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
+    // Android 12+ 圆角由 Glance cornerRadius 裁剪；仅在无需位图圆角且源图确定
+    // 不含透明通道时使用 RGB_565（内存与 Binder 传输体积减半），带透明像素的
+    // PNG/WebP 保留 ARGB_8888 避免透明区变黑。
+    val config = if (radiusPx == 0f && !source.hasAlpha()) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
     val output = Bitmap.createBitmap(width, height, config)
     // 居中裁切：按较大的缩放比铺满目标，多出的一边两头裁掉。
     val fill = max(width.toFloat() / source.width, height.toFloat() / source.height)

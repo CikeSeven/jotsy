@@ -156,32 +156,44 @@ ImageProvider resolveDiaryImageProvider(String source) {
   return FileImage(File(source));
 }
 
-/// 零分配校验 base64 字符集与长度，避免在 build 期解出整块字节，同时让非法
-/// `data:` URI 同步退回 `FileImage`（与 `diary_image_embed_data_test` 一致）。
+/// 零分配校验 Base64 字符集与长度，规则与 Dart `base64Decode`（`Base64Decoder`）
+/// 对齐：兼容标准（`+`/`/`）、URL-safe（`-`/`_`）及百分比编码填充（`%3D`/`%3d`），
+/// 避免在 build 期解出整块字节，同时让非法 `data:` URI 同步退回 `FileImage`。
 bool _isValidBase64(String value) {
-  if (value.isEmpty) return false;
-  var nonWs = 0;
+  var chars = 0;
   var padCount = 0;
   for (var i = 0; i < value.length; i++) {
     final c = value.codeUnitAt(i);
-    if (c == 0x20 || c == 0x0A || c == 0x0D || c == 0x09) continue;
     if (c == 0x3D /* '=' */ ) {
       padCount++;
       if (padCount > 2) return false;
-      nonWs++;
+      chars++;
+      continue;
+    }
+    if (c == 0x25 /* '%' */ &&
+        i + 2 < value.length &&
+        value.codeUnitAt(i + 1) == 0x33 /* '3' */ &&
+        (value.codeUnitAt(i + 2) == 0x44 /* 'D' */ ||
+            value.codeUnitAt(i + 2) == 0x64 /* 'd' */ )) {
+      padCount++;
+      if (padCount > 2) return false;
+      chars++;
+      i += 2;
       continue;
     }
     if (padCount > 0) return false;
     final valid =
-        (c >= 0x41 && c <= 0x5A) ||
-        (c >= 0x61 && c <= 0x7A) ||
-        (c >= 0x30 && c <= 0x39) ||
-        c == 0x2B ||
-        c == 0x2F;
+        (c >= 0x41 && c <= 0x5A) || // A-Z
+        (c >= 0x61 && c <= 0x7A) || // a-z
+        (c >= 0x30 && c <= 0x39) || // 0-9
+        c == 0x2B || // +
+        c == 0x2F || // /
+        c == 0x2D || // - (URL-safe)
+        c == 0x5F; // _ (URL-safe)
     if (!valid) return false;
-    nonWs++;
+    chars++;
   }
-  return nonWs > 0 && nonWs % 4 == 0;
+  return chars > 0 && chars % 4 == 0 && chars > padCount;
 }
 
 /// 按内容摘要作为缓存键的 `data:` base64 图片提供者。

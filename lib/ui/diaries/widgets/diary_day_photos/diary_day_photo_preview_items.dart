@@ -320,15 +320,18 @@ class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
     } else {
       _player = null;
     }
-    player.dispose();
+    // 严格等待原生播放器异步释放完成后再把全局租约交给下一段视频，避免快速
+    // 滑页时多个 ExoPlayer / MediaCodec 缓冲重叠（docs/rules/media.md）。
+    await player.disposeAsync();
   }
 
   @override
   void dispose() {
     _generation++;
     DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
-    _player?.dispose();
+    final player = _player;
     _player = null;
+    player?.dispose();
     super.dispose();
   }
 

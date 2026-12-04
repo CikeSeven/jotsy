@@ -44,4 +44,22 @@ void main() {
       isA<NetworkImage>(),
     );
   });
+
+  test(
+    'data URI accepts URL-safe (-/_) and percent-encoded (%3D) base64 padding',
+    () {
+      // Standard base64Decode accepts URL-safe alphabet and %3D padding.
+      final urlSafe = resolveDiaryImageProvider('data:image/png;base64,A-I_');
+      final percentPadded = resolveDiaryImageProvider(
+        'data:image/png;base64,AQ%3D%3d',
+      );
+      expect(urlSafe, isNot(isA<FileImage>()));
+      expect(percentPadded, isNot(isA<FileImage>()));
+      // Identical content produces equal cache keys.
+      expect(
+        resolveDiaryImageProvider('data:image/png;base64,A-I_'),
+        equals(urlSafe),
+      );
+    },
+  );
 }

@@ -152,29 +152,76 @@ class IncrementalRemoteIO {
   }) async {
     final file = await download(entry, onProgress: onProgress);
     try {
-      final directory = await scratch.createTemp('snap_');
-      try {
-        await _extract(
-          file,
-          directory,
-          incrementalSnapshotEntryName,
-          password: password,
-          chain: IncrementalFileName.parse(entry.fileName)?.chain ?? '',
-        );
-        final gz = File(p.join(directory.path, incrementalSnapshotEntryName));
-        if (!await gz.exists()) {
-          throw const FormatException('增量备份快照缺少载荷');
-        }
-        return await gz
-            .openRead()
-            .transform(gzip.decoder)
-            .transform(utf8.decoder)
-            .join();
-      } finally {
-        await directory.delete(recursive: true);
-      }
+      return await readSnapshotPayloadFromFile(
+        file,
+        fileName: entry.fileName,
+        password: password,
+      );
     } finally {
       await _deleteQuietly(file);
+    }
+  }
+
+  /// 从已下载的本地快照归档（加密或未加密 ZIP）解出载荷 JSON 文本，立即清理
+  /// 临时解压目录，不在磁盘保留明文。
+  Future<String> readSnapshotPayloadFromFile(
+    File snapshotArchive, {
+    required String fileName,
+    required String? password,
+  }) async {
+    final directory = await scratch.createTemp('snap_');
+    try {
+      await _extract(
+        snapshotArchive,
+        directory,
+        incrementalSnapshotEntryName,
+        password: password,
+        chain: IncrementalFileName.parse(fileName)?.chain ?? '',
+      );
+      final gz = File(p.join(directory.path, incrementalSnapshotEntryName));
+      if (!await gz.exists()) {
+        throw const FormatException('增量备份快照缺少载荷');
+      }
+      return await gz
+          .openRead()
+          .transform(gzip.decoder)
+          .transform(utf8.decoder)
+          .join();
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  }
+
+  /// 从已下载的本地快照归档流式解压并写出载荷 JSON 到 [target]（带背压，不在
+  /// 内存构造整份 JSON 字符串），用于用户确认恢复后写入事务暂存目录。
+  Future<void> writeSnapshotPayloadFromFile(
+    File snapshotArchive, {
+    required String fileName,
+    required String? password,
+    required File target,
+  }) async {
+    final directory = await scratch.createTemp('snap_');
+    try {
+      await _extract(
+        snapshotArchive,
+        directory,
+        incrementalSnapshotEntryName,
+        password: password,
+        chain: IncrementalFileName.parse(fileName)?.chain ?? '',
+      );
+      final gz = File(p.join(directory.path, incrementalSnapshotEntryName));
+      if (!await gz.exists()) {
+        throw const FormatException('增量备份快照缺少载荷');
+      }
+      final sink = target.openWrite();
+      try {
+        await sink.addStream(gz.openRead().transform(gzip.decoder));
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+    } finally {
+      await directory.delete(recursive: true);
     }
   }
 

@@ -208,6 +208,10 @@ class AppMemoryManager {
 
   /// 重型短暂任务（备份、恢复、导出、批量导入、大图预览关闭）完成后调用，
   /// 节流请求原生分配器把已释放的大块堆内存及时归还操作系统。
+  ///
+  /// 固定发送独立档位 `postWork`（而非 `background`）：Windows 端只执行
+  /// `HeapCompact` 不裁剪前台工作集，iOS/macOS 不误清前台活跃 WebKit/URL 缓存，
+  /// Android 不清空正在使用的小组件位图缓存，避免前台交互重新调页卡顿。
   Future<void> requestNativeTrimAfterHeavyWork() async {
     final now = DateTime.now();
     final last = _lastNativeTrimAt;
@@ -215,19 +219,22 @@ class AppMemoryManager {
       return;
     }
     _lastNativeTrimAt = now;
-    await trimNativeMemory(AppMemoryTrimLevel.background);
+    await _invokeNativeTrim('postWork');
   }
 
   /// 调用平台原生通道归还空闲堆页 / 清理原生缓存；测试或未实现平台静默跳过。
-  Future<void> trimNativeMemory(AppMemoryTrimLevel level) async {
+  Future<void> trimNativeMemory(AppMemoryTrimLevel level) =>
+      _invokeNativeTrim(level.name);
+
+  Future<void> _invokeNativeTrim(String levelName) async {
     try {
       await _channel.invokeMethod<void>('trimMemory', <String, Object>{
-        'level': level.name,
+        'level': levelName,
       });
     } on MissingPluginException {
       // 测试环境或未挂载通道时忽略。
     } on PlatformException catch (error) {
-      debugPrint('Native trimMemory($level) failed: $error');
+      debugPrint('Native trimMemory($levelName) failed: $error');
     } catch (_) {
       // 不因内存回收影响主流程。
     }

@@ -116,8 +116,80 @@ void main() {
       final actualBytes = await streamedFile.readAsBytes();
       expect(actualBytes, equals(expectedBytes));
       final html = utf8.decode(actualBytes);
-      expect(html, isNot(contains('__JOTSY_INLINE_DATA_URI_')));
+      expect(html, isNot(contains('__JOTSY_INLINE_')));
       expect(html, contains('data:image/png;base64,'));
+    },
+  );
+
+  test(
+    'writeSingleToFile preserves literal placeholder text and streams large data URIs',
+    () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'jotsy_html_literal_test_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final largeRaw = _pngOfSize(140, 140, seed: 29);
+      final largeBytes = Uint8List(largeRaw.length + 60001)
+        ..setAll(0, largeRaw);
+      for (var i = largeRaw.length; i < largeBytes.length; i++) {
+        largeBytes[i] = (i * 13) & 0xff;
+      }
+      final dataUri = 'data:image/png;base64,${base64Encode(largeBytes)}';
+      const literalSentinel = '__JOTSY_INLINE_DATA_URI_0__';
+
+      final entry = pdfEntryOf(<Map<String, Object?>>[
+        pdfTextBlock('paragraph', 'Literal text $literalSentinel must survive'),
+        <String, Object?>{
+          'type': 'code',
+          'data': <String, Object?>{
+            'language': 'plain',
+            'delta': <Map<String, Object?>>[
+              <String, Object?>{'insert': 'const s = "$literalSentinel";'},
+            ],
+          },
+        },
+        <String, Object?>{
+          'type': 'image',
+          'data': <String, Object?>{'url': dataUri},
+        },
+      ]);
+
+      final expected = await DiaryHtmlWriter.write(
+        <DiaryExportEntry>[entry],
+        options: DiaryExportOptions.defaults.copyWith(
+          includeMeta: false,
+          includeMedia: true,
+        ),
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        documentTitle: 'Title $literalSentinel',
+        languageTag: 'en',
+      );
+      final outFile = File(p.join(tempDir.path, 'literal.html'));
+      await DiaryHtmlWriter.writeSingleToFile(
+        outFile,
+        <DiaryExportEntry>[entry],
+        options: DiaryExportOptions.defaults.copyWith(
+          includeMeta: false,
+          includeMedia: true,
+        ),
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        documentTitle: 'Title $literalSentinel',
+        languageTag: 'en',
+      );
+
+      final actualBytes = await outFile.readAsBytes();
+      expect(actualBytes, equals(expected.bytes!));
+      final html = utf8.decode(actualBytes);
+      // All three literal occurrences (title, paragraph, code block) stay untouched.
+      expect(literalSentinel.allMatches(html).length, 3);
+      expect(html, contains(dataUri));
     },
   );
 

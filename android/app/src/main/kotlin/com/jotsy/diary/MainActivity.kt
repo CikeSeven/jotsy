@@ -285,7 +285,10 @@ class MainActivity : FlutterFragmentActivity() {
       setMethodCallHandler { call, result ->
         when (call.method) {
           "trimMemory" -> {
-            WidgetBitmapCaches.evictAll()
+            val level = call.argument<String>("level") ?: "postWork"
+            if (level != "postWork") {
+              WidgetBitmapCaches.evictAll()
+            }
             result.success(null)
           }
           else -> result.notImplemented()

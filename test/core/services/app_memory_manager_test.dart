@@ -165,7 +165,7 @@ void main() {
       expect(recordedNativeCalls, hasLength(1));
       expect(recordedNativeCalls.single.method, 'trimMemory');
       expect(recordedNativeCalls.single.arguments, <String, Object>{
-        'level': 'background',
+        'level': 'postWork',
       });
     },
   );

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import '../../../core/database/app_database.dart'
@@ -223,14 +224,17 @@ class DiaryHtmlWriter {
     final inlineAssets =
         <String, ({DiaryExportMediaFile file, String mimeType})>{};
     var nextAssetIndex = 0;
+    // 为本次导出生成 128-bit 不可预测随机前缀，且仅匹配 <img ... src="..."> 属性位，
+    // 确保标题、正文或代码块中出现任意字面量（如 __JOTSY_INLINE_DATA_URI_0__）
+    // 都绝不会被误替换。
+    final tokenPrefix = _generateInlineTokenPrefix();
 
     Future<void> collect(String source) async {
       if (placeholders.containsKey(source)) return;
       final file = await media.resolve(source);
       final info = file == null ? null : await media.imageInfoOf(source);
       if (file == null || info == null) return;
-      // 占位符选用不会在普通正文 HTML 属性中出现的私有哨兵，并确保与正文无冲突。
-      final token = '__JOTSY_INLINE_DATA_URI_${nextAssetIndex++}__';
+      final token = '$tokenPrefix${nextAssetIndex++}__';
       placeholders[source] = token;
       inlineAssets[token] = (file: file, mimeType: info.mimeType);
     }
@@ -292,37 +296,57 @@ class DiaryHtmlWriter {
     final template = out.toString();
     out.clear();
 
-    final sink = target.openWrite();
+    // 直接使用 RandomAccessFile 顺序异步落盘：每次 48 KiB 编码写出后强制 await，
+    // 对本地文件与内存 data: 大图同时施加严格背压，避免 IOSink 内部缓冲无限积压。
+    final raf = await target.open(mode: FileMode.write);
     try {
       if (inlineAssets.isEmpty) {
-        sink.write(template);
+        await raf.writeFrom(utf8.encode(template));
       } else {
-        final pattern = RegExp(r'__JOTSY_INLINE_DATA_URI_\d+__');
+        final escapedPrefix = RegExp.escape(tokenPrefix);
+        final pattern = RegExp('src="($escapedPrefix\\d+__)"');
         var cursor = 0;
         for (final match in pattern.allMatches(template)) {
-          final asset = inlineAssets[match.group(0)];
+          final token = match.group(1);
+          final asset = token == null ? null : inlineAssets[token];
           if (asset == null) continue;
-          if (match.start > cursor) {
-            sink.write(template.substring(cursor, match.start));
+          // 只替换属性引号内部的 token（保留前导 `src="` 与尾随 `"`）。
+          final tokenStart = match.start + 5;
+          final tokenEnd = match.end - 1;
+          if (tokenStart > cursor) {
+            await raf.writeFrom(
+              utf8.encode(template.substring(cursor, tokenStart)),
+            );
           }
-          sink.write('data:${asset.mimeType};base64,');
-          await _streamBase64(sink, asset.file);
-          cursor = match.end;
+          await raf.writeFrom(ascii.encode('data:${asset.mimeType};base64,'));
+          await _streamBase64(raf, asset.file);
+          cursor = tokenEnd;
         }
         if (cursor < template.length) {
-          sink.write(template.substring(cursor));
+          await raf.writeFrom(utf8.encode(template.substring(cursor)));
         }
       }
-      await sink.flush();
+      await raf.flush();
     } finally {
-      await sink.close();
+      await raf.close();
     }
   }
 
+  static String _generateInlineTokenPrefix() {
+    final random = Random.secure();
+    final buffer = StringBuffer('__JOTSY_INLINE_');
+    for (var i = 0; i < 16; i++) {
+      buffer.write(random.nextInt(256).toRadixString(16).padLeft(2, '0'));
+    }
+    buffer.write('_');
+    return buffer.toString();
+  }
+
   /// 分块（48 KiB，严格为 3 字节整数倍）将图片流式 base64 写入文件，
-  /// 避免整张照片的原始字节与 base64 字符串同时驻留堆内存。
+  /// 每块通过 `await raf.writeFrom` 施加确定性背压，避免大 `data:` 图或慢盘
+  /// 写入时在缓冲队列中积压整张图的 Base64。
   static Future<void> _streamBase64(
-    IOSink sink,
+    RandomAccessFile raf,
     DiaryExportMediaFile mediaFile,
   ) async {
     const chunkSize = 48 * 1024; // 49152 % 3 == 0
@@ -332,7 +356,10 @@ class DiaryHtmlWriter {
         final end = offset + chunkSize < inMemory.length
             ? offset + chunkSize
             : inMemory.length;
-        sink.write(base64Encode(Uint8List.sublistView(inMemory, offset, end)));
+        final encoded = base64Encode(
+          Uint8List.sublistView(inMemory, offset, end),
+        );
+        await raf.writeFrom(ascii.encode(encoded));
       }
       return;
     }
@@ -349,7 +376,8 @@ class DiaryHtmlWriter {
           filled += read;
         }
         if (filled <= 0) break;
-        sink.write(base64Encode(Uint8List.sublistView(buffer, 0, filled)));
+        final encoded = base64Encode(Uint8List.sublistView(buffer, 0, filled));
+        await raf.writeFrom(ascii.encode(encoded));
         if (filled < chunkSize) break;
       }
     } finally {

@@ -68,18 +68,20 @@ class CloudIncrementalRestore {
     try {
       final io = _io(target, remote, scratch);
       final index = await io.readIndex(snapshot.index, password: password);
-      final payloadJson = await io.readSnapshotPayload(
-        snap,
+      // 保留下载的原始快照归档（加密链为密文 ZIP，非加密链为压缩包）：在用户确认
+      // 恢复前绝不把明文 JSON 落盘到临时目录，同时校验完即释放内存中的 JSON 字符串。
+      final snapshotArchive = await io.download(snap, onProgress: onProgress);
+      final payloadJson = await io.readSnapshotPayloadFromFile(
+        snapshotArchive,
+        fileName: snap.fileName,
         password: password,
-        onProgress: onProgress,
       );
-      final payloadFile = File(p.join(scratch.path, backupPayloadFileName));
-      await payloadFile.writeAsString(payloadJson, flush: true);
       final payload = await _verifiedPayload(payloadJson, index.payloadSha256);
       return IncrementalSnapshotOpened._(
         snapshot: snapshot,
         index: index,
-        payloadFile: payloadFile,
+        snapshotArchive: snapshotArchive,
+        snapshotFileName: snap.fileName,
         payload: payload,
         password: password,
         destinationVersion: destinationVersion,
@@ -128,8 +130,11 @@ class CloudIncrementalRestore {
       settingsService: settingsService,
       mode: mode,
       fill: (staging) async {
-        await opened._payloadFile.copy(
-          p.join(staging.path, backupPayloadFileName),
+        await io.writeSnapshotPayloadFromFile(
+          opened._snapshotArchive,
+          fileName: opened._snapshotFileName,
+          password: opened.password,
+          target: File(p.join(staging.path, backupPayloadFileName)),
         );
         for (final (key, source) in plan.copies) {
           final destination = File(stagingPathOf(staging, key));
@@ -247,15 +252,17 @@ class IncrementalRestorePlan {
   final Map<String, Map<String, List<String>>> packs;
 }
 
-/// 已下载并解开的一份增量备份。
+/// 已下载并校验的一份增量备份。
 ///
-/// 原始 JSON 已落盘在 [_payloadFile]（位于 [_scratch] 内），避免在等待用户确认与
-/// 下载媒体包期间同时常驻一整份原始 JSON 字符串与解码后的 [payload]。
+/// 磁盘上仅保留下载得到的原始快照归档（[_snapshotArchive]，加密链为密文 ZIP），
+/// 既不在用户确认前将明文 JSON 落盘留存，也不在内存中长期双份持有原始 JSON 与
+/// 解码后的 [payload]；真正点击恢复时再流式解进导入事务的 `staging` 目录。
 class IncrementalSnapshotOpened {
   IncrementalSnapshotOpened._({
     required this.snapshot,
     required this.index,
-    required this._payloadFile,
+    required this._snapshotArchive,
+    required this._snapshotFileName,
     required this.payload,
     required this.password,
     required this.destinationVersion,
@@ -264,7 +271,8 @@ class IncrementalSnapshotOpened {
 
   final IncrementalSnapshotRef snapshot;
   final IncrementalIndex index;
-  final File _payloadFile;
+  final File _snapshotArchive;
+  final String _snapshotFileName;
   final BackupPayload payload;
   final String? password;
   final int? destinationVersion;

@@ -48,6 +48,7 @@ import '../../controllers/diary_mind_map_editing.dart';
 import 'diary_editor_spans.dart';
 import 'diary_link_spans.dart';
 import 'diary_pangu_spans.dart';
+import 'diary_text_background.dart';
 import 'diary_editor_styles.dart';
 import 'diary_editor_interaction_layer.dart';
 import 'diary_editor_selection_gestures.dart';
@@ -249,6 +250,9 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
 
   /// 段落选择模式里块上的长按交给段落把手层拖动整组（块包装与把手层共用）。
   final DiaryBlockDragRelay _blockDragRelay = DiaryBlockDragRelay();
+
+  /// 正文文字背景（用户背景色、行内代码底色、查找高亮）的统一绘制暂存表。
+  final DiaryTextBackgroundStore _backgroundStore = DiaryTextBackgroundStore();
 
   /// 输入法剪贴板一次上屏的多行文字（见 [DiaryMultilineInputInterceptor]），
   /// 排在表格拦截器之后、嵌入块拦截器之前（选中或停在嵌入块上时，已确认的
@@ -599,6 +603,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       foldLongImages: widget.foldLongImages,
       onOpenLink: _openLink,
       videoPosters: widget.videoPosters,
+      backgroundStore: _backgroundStore,
       overrides: widget.blockComponentOverrides,
     );
     // 上游只在编辑器首次挂载时装入块组件，之后传入新的 builders 不生效：
@@ -657,30 +662,37 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
         widget.appearance,
         code,
         padding: widget.padding,
-        // 引用默认次要色在最外层前置写入未设色片段，查找高亮、盘古之白与
-        // 行内装饰依次在其后生效，避免覆盖用户文字色、链接色与查找高亮。
-        decorator: diaryQuoteInkSpanDecorator(
-          diaryFindSpanDecorator(
-            diaryPanguSpanDecorator(
-              enabled: widget.appearance.typography.panguSpacing,
-              fallbackFontSize: widget.appearance.typography.fontSize,
-              fallbackLetterSpacing: widget.appearance.typography.letterSpacing,
-              inner: diaryEditorSpanDecorator(
-                code,
-                _tracker,
-                widget.appearance.typography.fontSize,
-                links: DiaryLinkSpanOptions(
-                  state: controller.state,
-                  notebooksEnabled: notebooksEnabled,
-                  plainColor: body.color,
-                  onOpen: _openLink,
-                  onOpenWebLink: _openWebLink,
-                  onEditWebLink: _editLink,
+        // 统一文字背景装饰器在最外层提取全部背景色并剥离原生 backgroundColor，
+        // 交由 backgroundBuilder 按紧密字框统一绘制；内层依次叠加引用默认次要色、
+        // 查找高亮、盘古之白与行内装饰，避免覆盖用户文字色、链接色与查找高亮。
+        decorator: diaryTextBackgroundSpanDecorator(
+          store: _backgroundStore,
+          inlineCodeBackground: code.inlinePalette.inlineBackground,
+          inner: diaryQuoteInkSpanDecorator(
+            diaryFindSpanDecorator(
+              diaryPanguSpanDecorator(
+                enabled: widget.appearance.typography.panguSpacing,
+                fallbackFontSize: widget.appearance.typography.fontSize,
+                fallbackLetterSpacing:
+                    widget.appearance.typography.letterSpacing,
+                inner: diaryEditorSpanDecorator(
+                  code,
+                  _tracker,
+                  widget.appearance.typography.fontSize,
+                  links: DiaryLinkSpanOptions(
+                    state: controller.state,
+                    notebooksEnabled: notebooksEnabled,
+                    plainColor: body.color,
+                    onOpen: _openLink,
+                    onOpenWebLink: _openWebLink,
+                    onEditWebLink: _editLink,
+                  ),
                 ),
               ),
             ),
           ),
         ),
+        backgroundBuilder: diaryTextBackgroundBuilder(_backgroundStore),
       ),
       commandShortcutEvents: [
         // `@` 菜单开着时 ↑ / ↓ / Tab 操作候选，先于表格与上游的同键事件。

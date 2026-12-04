@@ -5,6 +5,7 @@ import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../controllers/diary_callout_editing.dart';
 import '../../models/diary_callout_tone.dart';
 import 'diary_block_marker_metrics.dart';
+import 'diary_text_background.dart';
 
 /// 提示块（`callout`）：圆角 12 的底色框（底色只取 [DiaryCalloutTone]），框内
 /// 行首是图标 emoji（`data.icon`，缺省 [kDiaryCalloutDefaultIcon]），隔 8dp
@@ -23,9 +24,14 @@ import 'diary_block_marker_metrics.dart';
 /// - 只读（预览、模板预览）与编辑共用；提示块从不挂子块（不在
 ///   [kDiaryContainerBlockTypes] 里），这里也不画子块。
 class DiaryCalloutBlockBuilder extends af.BlockComponentBuilder {
-  DiaryCalloutBlockBuilder({super.configuration, required this.markers});
+  DiaryCalloutBlockBuilder({
+    super.configuration,
+    required this.markers,
+    this.backgroundStore,
+  });
 
   final DiaryMarkerMetrics markers;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   af.BlockComponentWidget build(
@@ -37,6 +43,7 @@ class DiaryCalloutBlockBuilder extends af.BlockComponentBuilder {
       node: node,
       configuration: configuration,
       markers: markers,
+      backgroundStore: backgroundStore,
     );
   }
 
@@ -59,9 +66,11 @@ class DiaryCalloutBlock extends af.BlockComponentStatefulWidget {
     required super.node,
     super.configuration = const af.BlockComponentConfiguration(),
     required this.markers,
+    this.backgroundStore,
   });
 
   final DiaryMarkerMetrics markers;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   State<DiaryCalloutBlock> createState() => _DiaryCalloutBlockState();
@@ -105,6 +114,31 @@ class _DiaryCalloutBlockState extends State<DiaryCalloutBlock>
       layoutDirection: Directionality.maybeOf(context),
     );
     final tone = DiaryCalloutTone.fromId(node.attributes[kDiaryCalloutToneKey]);
+    Widget richText = af.AppFlowyRichText(
+      key: forwardKey,
+      delegate: this,
+      node: widget.node,
+      editorState: editorState,
+      textAlign: alignment?.toTextAlign ?? textAlign,
+      placeholderText: placeholderText,
+      textSpanDecorator: (textSpan) =>
+          textSpan.updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
+      placeholderTextSpanDecorator: (textSpan) => textSpan.updateTextStyle(
+        placeholderTextStyleWithTextSpan(textSpan: textSpan),
+      ),
+      textDirection: textDirection,
+      cursorColor: editorState.editorStyle.cursorColor,
+      selectionColor: editorState.editorStyle.selectionColor,
+      cursorWidth: editorState.editorStyle.cursorWidth,
+    );
+    final backgroundStore = widget.backgroundStore;
+    if (backgroundStore != null) {
+      richText = DiaryTextBackgroundLayer(
+        node: widget.node,
+        store: backgroundStore,
+        child: richText,
+      );
+    }
     Widget child = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       textDirection: textDirection,
@@ -114,27 +148,7 @@ class _DiaryCalloutBlockState extends State<DiaryCalloutBlock>
           metrics: widget.markers,
         ),
         const SizedBox(width: kDiaryCalloutIconGap),
-        Expanded(
-          child: af.AppFlowyRichText(
-            key: forwardKey,
-            delegate: this,
-            node: widget.node,
-            editorState: editorState,
-            textAlign: alignment?.toTextAlign ?? textAlign,
-            placeholderText: placeholderText,
-            textSpanDecorator: (textSpan) => textSpan.updateTextStyle(
-              textStyleWithTextSpan(textSpan: textSpan),
-            ),
-            placeholderTextSpanDecorator: (textSpan) =>
-                textSpan.updateTextStyle(
-                  placeholderTextStyleWithTextSpan(textSpan: textSpan),
-                ),
-            textDirection: textDirection,
-            cursorColor: editorState.editorStyle.cursorColor,
-            selectionColor: editorState.editorStyle.selectionColor,
-            cursorWidth: editorState.editorStyle.cursorWidth,
-          ),
-        ),
+        Expanded(child: richText),
       ],
     );
 

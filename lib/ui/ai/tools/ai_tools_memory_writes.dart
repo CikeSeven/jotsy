@@ -24,6 +24,7 @@ import '../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 import '../controllers/ai_memory_context_loader.dart';
 import '../models/ai_tool_subject.dart';
 import '../viewmodels/ai_memory_labels.dart';
@@ -1221,9 +1222,7 @@ String? _quoteFromRecent(List<String> messages) {
   if (messages.isEmpty) return null;
   final text = messages.last.trim().replaceAll(RegExp(r'\s+'), ' ');
   if (text.isEmpty) return null;
-  return text.length <= kAiMemoryMaxQuoteLength
-      ? text
-      : text.substring(0, kAiMemoryMaxQuoteLength);
+  return truncateCodeUnits(text, kAiMemoryMaxQuoteLength);
 }
 
 String _ymd(DateTime dt) =>

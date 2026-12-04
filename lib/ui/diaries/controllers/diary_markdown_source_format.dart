@@ -26,6 +26,7 @@ import '../../../core/database/diary_blocks/diary_blocks_walk.dart';
 import '../../../core/database/diary_blocks/diary_list_style.dart';
 import '../../../core/database/file_embed_codec.dart';
 import '../../../core/database/mind_map/mind_map_blocks.dart';
+import '../../../utils/text_truncate.dart';
 import '../../ai/tools/ai_diary_markdown.dart';
 import '../../ai/tools/ai_template_markdown.dart';
 import '../../ai/tools/ai_template_markdown_inline.dart';
@@ -284,7 +285,7 @@ String _mindMapSummary(Map<String, Object?> data) {
   final text = mindMapBlockPlainText(
     data,
   ).split('\n').where((line) => line.trim().isNotEmpty).join(' / ');
-  return text.length > 400 ? '${text.substring(0, 400)}…' : text;
+  return truncateCodeUnitsWithEllipsis(text, 400);
 }
 
 String _stripOuterBrackets(String raw) {

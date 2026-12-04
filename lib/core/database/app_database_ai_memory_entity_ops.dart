@@ -1024,9 +1024,7 @@ List<String> _normalizeAliases(String name, Iterable<String> aliases) {
 }
 
 String _clipEntitySummary(String raw) {
-  final trimmed = raw.trim();
-  if (trimmed.length <= kAiMemoryMaxEntitySummaryLength) return trimmed;
-  return trimmed.substring(0, kAiMemoryMaxEntitySummaryLength);
+  return truncateCodeUnits(raw.trim(), kAiMemoryMaxEntitySummaryLength);
 }
 
 bool _isConversationMemoryOff(String optionsJson) {
@@ -1041,6 +1039,5 @@ bool _isConversationMemoryOff(String optionsJson) {
 
 String _compactSnippet(String raw, {int maxChars = 180}) {
   final compact = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
-  if (compact.length <= maxChars) return compact;
-  return '${compact.substring(0, maxChars)}…';
+  return truncateCodeUnitsWithEllipsis(compact, maxChars, trimRight: true);
 }

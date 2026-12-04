@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../../utils/text_stats.dart';
+import '../../utils/text_truncate.dart';
 import 'content_codec.dart';
 import 'diary_blocks/diary_link_target.dart';
 import 'diary_comment_images.dart';

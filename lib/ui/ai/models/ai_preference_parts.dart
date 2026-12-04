@@ -1,5 +1,7 @@
 import 'package:meta/meta.dart';
 
+import '../../../utils/text_truncate.dart';
+
 /// AI 助手可单独开关的模块。
 enum AiModule {
   /// 编辑器里的写作指令。
@@ -266,5 +268,4 @@ T enumByName<T extends Enum>(List<T> values, Object? raw, T fallback) {
   return fallback;
 }
 
-String _clip(String value, int max) =>
-    value.length <= max ? value : value.substring(0, max);
+String _clip(String value, int max) => truncateCodeUnits(value, max);

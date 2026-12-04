@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import '../../../utils/text_truncate.dart';
 import '../http_cancel_token.dart';
 import 'ai_failure.dart';
 
@@ -205,7 +206,7 @@ class AiHttpResponse {
     throw AiException(
       AiFailureKind.badResponse,
       statusCode: statusCode,
-      providerMessage: text.length > 400 ? text.substring(0, 400) : text,
+      providerMessage: truncateCodeUnits(text, 400),
     );
   }
 

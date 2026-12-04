@@ -7,6 +7,7 @@ import '../../../core/database/diary_blocks/diary_blocks_media.dart';
 import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 import 'diary_card_media_summary.dart';
 import 'diary_leading_line.dart';
 
@@ -276,9 +277,13 @@ class DiaryCardViewData {
     return value == null || value.isEmpty ? null : value;
   }
 
-  /// 从 [start] 起截取 [previewTextMaxLength] 个码元并单行化。
+  /// 从 [start] 起安全截取不超过 [previewTextMaxLength] 个码元并单行化（不拆开代理对与复合 Emoji）。
   static String _buildPreviewText(String contentText, {int start = 0}) {
-    final end = math.min(contentText.length, start + previewTextMaxLength);
+    final end = safeCodeUnitEnd(
+      contentText,
+      math.min(contentText.length, start + previewTextMaxLength),
+      minEnd: start,
+    );
     return contentText.substring(start, end).replaceAll('\n', ' ').trim();
   }
 }

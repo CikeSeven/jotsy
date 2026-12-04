@@ -1,3 +1,5 @@
+import '../../../utils/text_truncate.dart';
+
 /// 正文纯文本的第一行：日记卡片与草稿行“没写标题时取正文第一行当标题”
 /// 共用的拆分口径。
 ///
@@ -24,7 +26,7 @@ class DiaryLeadingLine {
       var raw = text.substring(start, end).trimLeft();
       if (raw.isNotEmpty) {
         if (maxLength != null && raw.length > maxLength) {
-          raw = raw.substring(0, maxLength);
+          raw = truncateCodeUnits(raw, maxLength);
         }
         return DiaryLeadingLine._(
           raw.replaceAll(_whitespace, ' ').trim(),

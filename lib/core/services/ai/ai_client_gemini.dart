@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../../utils/text_truncate.dart';
 import '../http_cancel_token.dart';
 import 'ai_client.dart';
 import 'ai_failure.dart';
@@ -177,7 +178,7 @@ class GeminiChatClient extends AiChatClient {
     } on FormatException {
       throw AiException(
         AiFailureKind.badResponse,
-        providerMessage: text.length > 400 ? text.substring(0, 400) : text,
+        providerMessage: truncateCodeUnits(text, 400),
       );
     }
     if (decoded is Map) return <Map<String, Object?>>[decoded.cast()];

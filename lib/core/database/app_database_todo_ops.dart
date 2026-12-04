@@ -326,6 +326,6 @@ mixin _AppDatabaseTodoOps on _$AppDatabase, _AppDatabaseTodoQueries {
     if (title.isEmpty) {
       throw const FormatException('待办内容不能为空');
     }
-    return title.length > 500 ? title.substring(0, 500) : title;
+    return truncateCodeUnits(title, 500);
   }
 }

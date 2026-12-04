@@ -1,3 +1,4 @@
+import '../../../utils/text_truncate.dart';
 import '../diary_blocks/diary_blocks_schema.dart';
 import '../diary_blocks/diary_blocks_walk.dart';
 import 'mind_map_document.dart';
@@ -106,7 +107,7 @@ final class _Draft {
 
   MindMapNode build() => MindMapNode(
     id: id,
-    text: text.length > 2000 ? text.substring(0, 2000) : text,
+    text: truncateCodeUnits(text, 2000),
     task: done == null ? null : <String, Object?>{'done': done},
     children: <MindMapNode>[for (final child in children) child.build()],
   );

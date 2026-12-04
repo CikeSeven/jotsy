@@ -1364,8 +1364,7 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
     if (raw == null) return null;
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
-    if (trimmed.length <= kAiMemoryMaxQuoteLength) return trimmed;
-    return trimmed.substring(0, kAiMemoryMaxQuoteLength);
+    return truncateCodeUnits(trimmed, kAiMemoryMaxQuoteLength);
   }
 }
 

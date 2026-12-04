@@ -47,6 +47,7 @@ import '../../../core/services/app_service.dart';
 import '../../../core/services/http_cancel_token.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 import '../../diaries/controllers/diary_comment_images_controller.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../todos/controllers/todo_reminder_permission.dart';
@@ -777,7 +778,7 @@ class AiChatController extends ChangeNotifier {
     final fallback = question.replaceAll(RegExp(r'\s+'), ' ').trim();
     await database.updateAiConversation(
       conversationId,
-      title: fallback.length > 24 ? '${fallback.substring(0, 24)}…' : fallback,
+      title: truncateCodeUnitsWithEllipsis(fallback, 24, trimRight: true),
     );
     if (!prefs.autoTitle || !current()) return;
     final model = service.resolve(AiTaskKind.utility);

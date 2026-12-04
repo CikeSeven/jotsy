@@ -309,5 +309,14 @@ void main() {
     test('excerpts drop markdown marks and citations', () {
       expect(aiRecapExcerpt('## 心情\n- **整体**平稳 [D1]\n> 一句话'), '心情 整体平稳 一句话');
     });
+
+    test('excerpts never split emoji surrogate pairs at the cutoff (#477)', () {
+      // 模拟 #477：清洗后第 79..80 个 UTF-16 码元恰好是 2 码元 Emoji `📈`。
+      final markdown = '${'字' * 78} \n\n📈 心情走势与总结';
+      final excerpt = aiRecapExcerpt(markdown);
+      expect(excerpt, '${'字' * 78}…');
+      // 合法 UTF-16：不会含孤立代理项。
+      expect(excerpt.runes.every((r) => r < 0xD800 || r > 0xDFFF), isTrue);
+    });
   });
 }

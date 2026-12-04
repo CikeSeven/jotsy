@@ -22,6 +22,7 @@ import '../../../core/services/mind_map_io/mind_map_markdown_io.dart';
 import '../../../core/services/mind_map_io/mind_map_xml_formats.dart';
 import '../../../core/services/mind_map_io/mind_map_xmind_io.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/text_truncate.dart';
 import '../../diaries/export/diary_export_format.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/action_loading_overlay.dart';
@@ -217,7 +218,7 @@ String mindMapExportFileName(
     l10n,
     document.root.text,
   ).replaceAll(RegExp(r'[\\/:*?"<>|\n\r\t]'), ' ').trim();
-  if (base.length > 60) base = base.substring(0, 60).trim();
+  if (base.length > 60) base = truncateCodeUnits(base, 60).trim();
   return '$base.${kind.extension}';
 }
 

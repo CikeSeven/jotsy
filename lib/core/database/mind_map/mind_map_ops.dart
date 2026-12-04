@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../../../utils/text_truncate.dart';
 import 'mind_map_document.dart';
 import 'mind_map_rich_text.dart';
 import 'mind_map_schema.dart';
@@ -123,9 +124,8 @@ abstract final class MindMapOps {
     );
   });
 
-  static String _clip(String text) => text.length > kMindMapMaxTextLength
-      ? text.substring(0, kMindMapMaxTextLength)
-      : text;
+  static String _clip(String text) =>
+      truncateCodeUnits(text, kMindMapMaxTextLength);
 
   static bool _sameDelta(
     List<Map<String, Object?>>? a,
@@ -430,9 +430,7 @@ abstract final class MindMapOps {
         if (copied != null) children.add(copied);
       }
       // 外来的树（导入、粘贴、转换）可能超长：与解码同一口径截断。
-      final text = node.text.length > kMindMapMaxTextLength
-          ? node.text.substring(0, kMindMapMaxTextLength)
-          : node.text;
+      final text = truncateCodeUnits(node.text, kMindMapMaxTextLength);
       return node.copyWith(id: id, text: text, children: children);
     }
 

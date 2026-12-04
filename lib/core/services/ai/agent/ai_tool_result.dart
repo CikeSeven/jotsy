@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../../utils/text_truncate.dart';
+
 /// 工具结果给模型的默认上限（字符）。日记正文另受“最多发送”字数预算约束，
 /// 这里只防止某个结果意外地过大（例如列出几千个标签）。
 const int kAiToolResultMaxChars = 16000;
@@ -16,7 +18,7 @@ String aiToolResultText(Object? data, {int maxChars = kAiToolResultMaxChars}) {
   final keep = maxChars - 200 > 0 ? maxChars - 200 : maxChars ~/ 2;
   return jsonEncode(<String, Object?>{
     'truncated': true,
-    'preview': text.substring(0, keep),
+    'preview': truncateCodeUnits(text, keep),
     'hint':
         'The result was too long and was cut. Narrow the query '
         '(dates, keywords, limit) and call the tool again.',

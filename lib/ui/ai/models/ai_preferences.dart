@@ -14,6 +14,7 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 
+import '../../../utils/text_truncate.dart';
 import 'ai_agent_options.dart';
 import 'ai_memory_options.dart';
 import 'ai_preference_parts.dart';
@@ -339,7 +340,7 @@ class AiPreferences {
     String text(String key, int max) {
       final value = map[key];
       if (value is! String) return '';
-      return value.length <= max ? value : value.substring(0, max);
+      return truncateCodeUnits(value, max);
     }
 
     int choice(String key, List<int> choices, int fallback) {

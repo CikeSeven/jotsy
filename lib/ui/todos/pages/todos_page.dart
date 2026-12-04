@@ -309,6 +309,9 @@ class _TodosPageState extends ConsumerState<TodosPage>
         expandedSteps: _expandedSteps,
         swipeLeft: settings.swipeLeft,
         swipeRight: settings.swipeRight,
+        focusEnabled: ref.watch(
+          appFeaturesProvider.select((features) => features.todoFocusEnabled),
+        ),
       ),
       callbacks: buildTodoPageCallbacks(
         context: context,

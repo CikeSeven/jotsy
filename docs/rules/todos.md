@@ -30,7 +30,7 @@
 - 必须：拖动排序松手后先按新顺序显示，库里的顺序推送回来（或写完后又来了一次推送）再以库为准，只经 `TodoReorder`。
 - 必须：列表里接连完成的撤销提示经 `TodoCompletionUndo` 合并成一条“已完成 N 条”，撤销整批恢复；日历、详情里的完成仍各自一条。
 - 必须：行上按分钟变化的说法（一小时内到期的“还有 N 分钟”）只经 `todoMinuteProvider`，只有倒数胶囊监听它，别的界面禁止每分钟重建。
-- 必须：手机左右侧滑分别按 `TodoSettings.swipeLeft` / `TodoSettings.swipeRight`（完成 / 恢复、改期、移到清单、更改优先级、删除、无操作；默认右滑完成、左滑删除，更改优先级经 `showTodoPrioritySheet` 并走 `setTodosPriorityWithUndo`），完成与删除滑出收起，弹面板的动作松手即回调、这一行弹回原位不移走，设为无操作的方向不拦截拖动并留给首页 `PageView` 切页；整行另挂读屏动作（完成 / 恢复、改期、移到清单、更改优先级、删除），与滑动和右键菜单等价。
+- 必须：手机左右侧滑分别按 `TodoSettings.swipeLeft` / `TodoSettings.swipeRight`（完成 / 恢复、改期、移到清单、更改优先级、开始专注、删除、无操作；默认右滑完成、左滑删除，更改优先级经 `showTodoPrioritySheet` 并走 `setTodosPriorityWithUndo`），完成与删除滑出收起，弹面板或开页面的动作松手即回调、这一行弹回原位不移走，设为无操作的方向不拦截拖动并留给首页 `PageView` 切页；“开始专注”只在专注计时开着时列出与生效（关着时按 `TodoSwipeAction.effective` 退为无操作、设置保留），已完成的行上不生效；整行另挂读屏动作（完成 / 恢复、改期、移到清单、更改优先级、删除，专注计时开着时还有开始专注），与滑动和右键菜单等价。
 - 必须：桌面行可拖到左栏，只有今天（改到今天）、收集箱与清单（移进去）接（`TodoView.acceptsDrop`），可撤销；多选时拖的是全部选中的。
 - 必须：步骤转为独立待办只经 `convertTodoStepToTodo`、备注清单行（`- [ ]` / `- [x]`）转步骤只经 `moveTodoNoteChecklistToSteps`，各自一个事务；清单行的识别只经 `splitTodoNoteChecklist`。
 - 必须：推迟次数存 `metadata.postponeCount`，只在未完成的待办改到更晚的日子时加一（单条与批量改期同经 `_todoDueChangeFor`），只读改这一个键；改早、只换时刻、第一次设日期不算。
@@ -56,11 +56,11 @@
 - 必须：打卡是待办的一种：配置只存 `todos.habit`（schema v26，非 NULL 即打卡，口径只经 `todo_habits.dart` 的 `TodoHabit` 容错解码、认不出的键原样写回），每打一次卡写一行 `todo_checkins`（`day` 为算在哪天的本地日期，写完不改、记错删掉重记）；打卡没有截止日、不会逾期，`completed_at` 非空即“已结束”。
 - 必须：打卡只经 `_AppDatabaseTodoHabitOps` 读写；普通待办的查询（未完成 / 已完成 / 日期范围 / 搜索 / 日记相关 / 清单进度）与清空已完成一律排除打卡，禁止在视图、提醒、回顾、AI 与小组件里按普通待办读打卡。
 - 必须：打卡的进度、连续、完成率与休息名额只经 `TodoHabitProgress.build` 现算，不另存统计：按天的“至少”累计到目标算达成、“至多”没超过算达成；今天（按周时为本周、以及起始那一周）没达成不算断；休息日不计数也不打断、每月至多 4 天，只给每天 / 每周固定几天的打卡；补记只到 7 天前（`TodoHabitRules.canLogOn`）；一周从周一开始。
-- 必须：打卡的界面只读 `todoHabitBoardProvider`（`TodoHabitBoard`：今天该打的、打没打完、进行中与已结束），写入只经 `controllers/todo_habit_actions.dart`（记一笔、休息、删记录都可撤销）；“今天”视图在概览卡下列今天该打的（`TodoHabitTodaySection`，今天没有该打的整块不占位、打完原地变形不换位），“打卡”是排在最后的智能视图（`TodoSmartView.habits`，不列待办行、没有排序与内联新建，新建入口建打卡）。
+- 必须：打卡的界面只读 `todoHabitBoardProvider`（`TodoHabitBoard`：今天该打的、打没打完、进行中与已结束），写入只经 `controllers/todo_habit_actions.dart`（记一笔、休息、删记录都可撤销）；“今天”视图在概览卡与专注卡下列今天该打的（`TodoHabitTodaySection`，今天没有该打的整块不占位、打完原地变形不换位），“打卡”是排在最后的智能视图（`TodoSmartView.habits`，不列待办行、没有排序与内联新建，新建入口建打卡）。
 - 必须：打卡的颜色只经 `TodoHabitStyle.colorsOf`（种子经 `ColorScheme.fromSeed` 换算、灰色走中性色，不直接涂种子色），“至多”超量时弧线换 `error`；进度环只经 `TodoHabitRing`，只有“至少”达到目标才变成饼干形完成态，“至多”与休息不提前庆祝。
 - 必须：删打卡只经 `deleteTodoHabit`（同一事务连同记录删，撤销经 `restoreTodoHabit` 一并带回）；删清单与按 id 批量删除也在同一事务里删掉其中打卡的记录；备份合并与局域网同步按 `checkin_id` 取并集，所属打卡不在的记录丢掉。
 - 例外：删除待办（含删清单、连同删除分区）时不清空专注记录上的 `todo_id`，与“删除路径清理关联”的总规则不同：撤销删除后这条待办的累计照旧，同步也不必改写不可变的记录；指向不存在的待办时按“没有关联”算，总时长照常计入回顾。
-- 必须：专注计时只在 `todoFocusEnabled` 时出现（入口为详情“更多”的“开始专注”与桌面焦点行的 F；待办页顶上的专注胶囊在计时或走完时出现，点开回到专注页），整个应用同一时间只有一段计时，状态只经 `todoFocusProvider`：按墙钟推算（`TodoFocusRun`：开始时刻、计划秒数、暂停累计，系统时间往回拨按 0 算），进行中的只存本机键 `app.todos.focus_run`（不随备份、不同步），退后台、被杀进程后读回接着走；走完按计划的结束时刻记一行，提前结束按实际专注秒数记（不到 60 秒不记），休息不记；功能关掉时停下且不记。为别的待办计时时再点“开始专注”只打开正在进行的那一段，不打断它。
+- 必须：专注计时只在 `todoFocusEnabled` 时出现。入口为“今天”视图的专注卡（`TodoFocusTodayCard`）、详情“更多”的“开始专注”、侧滑（设为开始专注时）、计时打卡详情的“开始专注”与桌面焦点行的 F，开始一段只经 `startTodoFocus`、打开专注页只经 `openTodoFocusPage`；专注卡打开专注页一律从卡片容器展开（`ContainerTransformPageRoute`）、返回时缩回。待办页里不走秒：专注卡在计时时只写状态、专注的是什么与预计结束时刻；“今天”以外的视图顶上的专注胶囊在计时或走完时出现，点开回到专注页。整个应用同一时间只有一段计时，状态只经 `todoFocusProvider`：按墙钟推算（`TodoFocusRun`：开始时刻、计划秒数、暂停累计，系统时间往回拨按 0 算），进行中的只存本机键 `app.todos.focus_run`（不随备份、不同步），退后台、被杀进程后读回接着走；走完按计划的结束时刻记一行，提前结束按实际专注秒数记（不到 60 秒不记），休息不记；功能关掉时停下且不记。为别的待办计时时再点“开始专注”只打开正在进行的那一段，不打断它。专注卡上的今天时长、段数与连续天数只经 `TodoFocusToday`（按开始时刻归日；今天还没专注时连续天数从昨天数起）。
 - 必须：专注配置（专注 / 短休 / 长休时长与长休间隔、自动开始 / 长按结束 / 屏幕常亮、外观表盘 / 种子色 / 四态形状 / 背景浮游 / 纯净底色、数字字重 / 字宽 / 大小 / 计时与切换模式、动效方案 / 波幅 / 转速 / 呼吸 / 彩屑、环境声与提示音）全部收进待办偏好的 `focus` 对象（`TodoFocusSettings`，逐字段容错，只写出与默认不同的字段，专注时长允许 5–120 之间 5 的倍数），随备份与“同步设置”；待办设置页的专注分组只在专注计时开着时出现。屏幕常亮只在 `AppPlatform.supportsKeepScreenOn`（手机端）经 `ScreenWakeService` 生效并显示开关，桌面端隐藏；纯净模式手机端经 `SystemChrome` 切换 `immersiveSticky`，桌面端经 `DesktopWindowService` 切换无边框 / 原生全屏，退出、走完、页面销毁或被上方路由遮盖时自动还原。
 - 必须：专注的通知只经 `TodoNotificationGateway.showFocus` / `cancelFocus`（payload 前缀 `kTodoFocusPayloadPrefix`，提醒对账不碰它）：Android 常驻一条 chronometer 倒计时（安静渠道 `todo_focus`，走完自己收起）并在结束时刻经 `alarmClock` 模式弹一次（渠道 `todo_focus_end`，不许准时闹钟时退回不精确）；iOS 只排结束提醒；桌面只在应用运行时弹结束提醒。开始、继续、加时时重排，暂停与提前结束时撤下，走完时不撤；排不上时计时照常。
 - 必须：AI 入口只有详情步骤卡的“AI 拆解”与快速新建的“AI 整理”，只在 `aiModuleAvailableProvider(AiModule.todos)` 时出现（AI 规则见 `ai_assistant.md`）；流式生成与预览只经 `TodoAiDrafts`，模型输出只经 `parseTodoAiSteps` / `parseTodoAiItems` 逐行、逐字段校验，生成中只认收完的整行。建议一律先预览、可勾掉与改写，确认后才写库：拆解经 `setTodoSteps` 一次接在已有步骤后（去掉已有的、不超过 `TodoStep.maxSteps`），整理经 `createTodos` 一次建好（自带的值优先，没带的按 `TodoQuickAddDraft.inputForAi` 取面板上手动选的 / 预填的，整段原文的识别结果不算）；放弃不写任何东西。
@@ -68,6 +68,7 @@
 - 必须：日记“相关待办”把已完成的各次收进同在列表里的原待办（只经 `TodoSeriesRows.collapse`），行上写“已完成 N 次”；原待办不在列表里的照常单列。已完成某一次的详情里，重复胶囊仍显示原循环计划真实的重复规则并可直接编辑；标题下方以单行提示条写明下一次日期，点“查看下一次”在当前面板 / 详情栏内原地切换（手机禁止叠第二层底部面板），取消完成触发回滚时同样原地切回原待办。
 - 必须：日历上的待办只经 `todoCalendarIndexProvider`，待办开启且 `showTodos` 时才订阅；AI 工具口径见 `ai_assistant.md`。
 - 必须：日历选中日的待办与日记排在同一条时间线，排序只经 `CalendarDayAgenda`（全天在前，定时按时刻穿插，已完成留在原处）；逾期只在选中今天时列在时间线之上，逾期的重复待办在今天的投影不重复列出。
+- 必须：“计时”打卡可以拿来专注：专注页“关联待办”在待办前列出进行中的计时打卡（`todoFocusHabitsProvider`），计时打卡详情在今天有“开始专注”；专注记下时（走完，或提前结束满 60 秒）只经 `addTodoFocusCheckin` 把分钟数（四舍五入、至少 1）记成这个打卡的一笔，算在结束那天、时刻为结束时刻，`metadata` 写明来自哪段专注；同步与恢复写入的专注记录不再记打卡（对应记录随打卡记录本身同步）。
 - 必须：打卡随待办一起进日历（同受待办开关与 `showTodos` 控制），只经 `todoHabitCalendarIndexProvider`（`TodoHabitCalendarIndex`）：只列“至少”打卡达到目标的那一刻（按天为当天累计够目标的那一笔，按周为本周够周目标的那一笔，落在它算在的那天），补记达成的没有时刻、排在全天一栏；“至多”、没达成与休息不进日历。日期格角标排在待办之后；只有打卡达成的日子也排时间线、不显示空状态；点开打卡详情。
 
 ## 动效

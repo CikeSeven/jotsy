@@ -146,45 +146,75 @@ class _TodoFocusControlsState extends State<TodoFocusControls>
     final sideDur = reduce ? Duration.zero : spDef.duration;
     final efDur = reduce ? Duration.zero : spEf.duration;
 
+    // 两侧按钮的槽：准备态收成 0 宽（按钮本身已透明、缩到主按钮背后），
+    // 否则 224dp 的“开始专注”加上两侧看不见的 152dp 会在 420dp 以下的手机
+    // 上溢出、主按钮也被挤偏；开始后与主按钮收窄同一条曲线展开，整行宽度
+    // 一路单调地从 224 长到 292，窄屏也放得下。
+    Widget sideSlot({
+      required Alignment alignment,
+      required Widget child,
+      required bool gapAfter,
+    }) => TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: idle ? 0 : 1),
+      duration: sideDur,
+      curve: spDef.curve,
+      // 弹簧曲线会越过终点：宽度系数夹在 0–1，不出现负宽或多占位。
+      builder: (BuildContext context, double t, Widget? child) => Align(
+        alignment: alignment,
+        widthFactor: t.clamp(0.0, 1.0),
+        child: child,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: gapAfter ? 0 : 12,
+          right: gapAfter ? 12 : 0,
+        ),
+        child: child,
+      ),
+    );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
         // 左侧结束按钮（准备态向主按钮背后缩入并透明不可点）
-        IgnorePointer(
-          ignoring: idle,
-          child: ExcludeSemantics(
-            excluding: idle,
-            child: AnimatedOpacity(
-              opacity: idle ? 0 : 1,
-              duration: efDur,
-              curve: spEf.curve,
-              child: AnimatedSlide(
-                offset: idle ? const Offset(1.18, 0) : Offset.zero,
-                duration: sideDur,
-                curve: spDef.curve,
-                child: AnimatedScale(
-                  scale: idle ? 0.3 : 1.0,
+        sideSlot(
+          alignment: Alignment.centerRight,
+          child: IgnorePointer(
+            ignoring: idle,
+            child: ExcludeSemantics(
+              excluding: idle,
+              child: AnimatedOpacity(
+                opacity: idle ? 0 : 1,
+                duration: efDur,
+                curve: spEf.curve,
+                child: AnimatedSlide(
+                  offset: idle ? const Offset(1.18, 0) : Offset.zero,
                   duration: sideDur,
                   curve: spDef.curve,
-                  child: _StopHoldButton(
-                    enabled: !idle,
-                    holdToStop: widget.settings.holdToStop,
-                    colors: widget.colors,
-                    fastDuration: reduce ? Duration.zero : spFast.duration,
-                    fastCurve: spFast.curve,
-                    tooltip: widget.settings.holdToStop
-                        ? l10n.todoFocusHoldToStopLabel
-                        : l10n.todoFocusStop,
-                    onStop: widget.onStop,
-                    onShortTap: widget.onShortStopTap,
+                  child: AnimatedScale(
+                    scale: idle ? 0.3 : 1.0,
+                    duration: sideDur,
+                    curve: spDef.curve,
+                    child: _StopHoldButton(
+                      enabled: !idle,
+                      holdToStop: widget.settings.holdToStop,
+                      colors: widget.colors,
+                      fastDuration: reduce ? Duration.zero : spFast.duration,
+                      fastCurve: spFast.curve,
+                      tooltip: widget.settings.holdToStop
+                          ? l10n.todoFocusHoldToStopLabel
+                          : l10n.todoFocusStop,
+                      onStop: widget.onStop,
+                      onShortTap: widget.onShortStopTap,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
+          gapAfter: true,
         ),
-        const SizedBox(width: 12),
         // 中央形变主按钮
         _MorphingMainButton(
           idle: idle,
@@ -209,92 +239,97 @@ class _TodoFocusControlsState extends State<TodoFocusControls>
             }
           },
         ),
-        const SizedBox(width: 12),
         // 右侧 +5 / 跳过按钮（带浮动 +5 分钟动画标签）
-        IgnorePointer(
-          ignoring: idle,
-          child: ExcludeSemantics(
-            excluding: idle,
-            child: AnimatedOpacity(
-              opacity: idle ? 0 : 1,
-              duration: efDur,
-              curve: spEf.curve,
-              child: AnimatedSlide(
-                offset: idle ? const Offset(-1.0, 0) : Offset.zero,
-                duration: sideDur,
-                curve: spDef.curve,
-                child: AnimatedScale(
-                  scale: idle ? 0.3 : 1.0,
+        sideSlot(
+          alignment: Alignment.centerLeft,
+          child: IgnorePointer(
+            ignoring: idle,
+            child: ExcludeSemantics(
+              excluding: idle,
+              child: AnimatedOpacity(
+                opacity: idle ? 0 : 1,
+                duration: efDur,
+                curve: spEf.curve,
+                child: AnimatedSlide(
+                  offset: idle ? const Offset(-1.0, 0) : Offset.zero,
                   duration: sideDur,
                   curve: spDef.curve,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: <Widget>[
-                      _ExtendOrSkipButton(
-                        isBreak: isBreak,
-                        colors: widget.colors,
-                        fastDuration: reduce ? Duration.zero : spFast.duration,
-                        fastCurve: spFast.curve,
-                        tooltip: isBreak
-                            ? l10n.todoFocusSkipBreak
-                            : l10n.todoFocusExtend,
-                        skipLabel: l10n.todoFocusSkipShort,
-                        onTap: () {
-                          unawaited(HapticFeedback.selectionClick());
-                          (isBreak ? widget.onSkipBreak : widget.onExtend)();
-                        },
-                      ),
-                      if (_showFloatTag)
-                        Positioned(
-                          top: -8,
-                          child: IgnorePointer(
-                            child: AnimatedBuilder(
-                              animation: _floatTag,
-                              builder: (BuildContext context, Widget? child) {
-                                final u = _floatTag.value;
-                                final opacity = u < 0.2
-                                    ? u / 0.2
-                                    : (1 - (u - 0.2) / 0.8).clamp(0.0, 1.0);
-                                final dy = u < 0.2
-                                    ? 8 - 14 * (u / 0.2)
-                                    : -6 - 28 * ((u - 0.2) / 0.8);
-                                final sc = u < 0.2
-                                    ? 0.8 + 0.25 * (u / 0.2)
-                                    : 1.05 - 0.05 * ((u - 0.2) / 0.8);
-                                return Transform.translate(
-                                  offset: Offset(0, dy),
-                                  child: Transform.scale(
-                                    scale: sc,
-                                    child: Opacity(
-                                      opacity: opacity,
-                                      child: child,
+                  child: AnimatedScale(
+                    scale: idle ? 0.3 : 1.0,
+                    duration: sideDur,
+                    curve: spDef.curve,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.topCenter,
+                      children: <Widget>[
+                        _ExtendOrSkipButton(
+                          isBreak: isBreak,
+                          colors: widget.colors,
+                          fastDuration: reduce
+                              ? Duration.zero
+                              : spFast.duration,
+                          fastCurve: spFast.curve,
+                          tooltip: isBreak
+                              ? l10n.todoFocusSkipBreak
+                              : l10n.todoFocusExtend,
+                          skipLabel: l10n.todoFocusSkipShort,
+                          onTap: () {
+                            unawaited(HapticFeedback.selectionClick());
+                            (isBreak ? widget.onSkipBreak : widget.onExtend)();
+                          },
+                        ),
+                        if (_showFloatTag)
+                          Positioned(
+                            top: -8,
+                            child: IgnorePointer(
+                              child: AnimatedBuilder(
+                                animation: _floatTag,
+                                builder: (BuildContext context, Widget? child) {
+                                  final u = _floatTag.value;
+                                  final opacity = u < 0.2
+                                      ? u / 0.2
+                                      : (1 - (u - 0.2) / 0.8).clamp(0.0, 1.0);
+                                  final dy = u < 0.2
+                                      ? 8 - 14 * (u / 0.2)
+                                      : -6 - 28 * ((u - 0.2) / 0.8);
+                                  final sc = u < 0.2
+                                      ? 0.8 + 0.25 * (u / 0.2)
+                                      : 1.05 - 0.05 * ((u - 0.2) / 0.8);
+                                  return Transform.translate(
+                                    offset: Offset(0, dy),
+                                    child: Transform.scale(
+                                      scale: sc,
+                                      child: Opacity(
+                                        opacity: opacity,
+                                        child: child,
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                l10n.todoFocusExtendFloat,
-                                style: Theme.of(context).textTheme.labelLarge
-                                    ?.copyWith(
-                                      fontFamily: kFocusDigitsFontFamily,
-                                      fontFamilyFallback: <String>[
-                                        kAppBundledFontFamily,
-                                      ],
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: widget.colors.ph,
-                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  l10n.todoFocusExtendFloat,
+                                  style: Theme.of(context).textTheme.labelLarge
+                                      ?.copyWith(
+                                        fontFamily: kFocusDigitsFontFamily,
+                                        fontFamilyFallback: <String>[
+                                          kAppBundledFontFamily,
+                                        ],
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: widget.colors.ph,
+                                      ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
+          gapAfter: false,
         ),
       ],
     );

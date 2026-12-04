@@ -25655,5 +25655,15 @@
   "todoHabitEmptyHint": "点 ＋ 建一个：喝水、跑步、背单词……",
   "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
   "todoHabitBackfilled": "补记",
-  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."},
+  "todoFocusTodayCardTitle": "今天专注",
+  "@todoFocusTodayCardTitle": {"description": "Today view focus card: label above today's total focus time."},
+  "todoFocusTodayCardSetup": "选时长与待办",
+  "@todoFocusTodayCardSetup": {"description": "Today view focus card: tooltip of the tune button that opens the focus page to set up a session."},
+  "todoFocusBackToPage": "回到专注",
+  "@todoFocusBackToPage": {"description": "Today view focus card: button that reopens the running focus page."},
+  "todoFocusStreakDays": "连续 {count} 天",
+  "@todoFocusStreakDays": {"description": "Today view focus card footer: number of consecutive days with at least one focus session.", "placeholders": {"count": {"type": "int"}}},
+  "todoFocusHabitPickerMeta": "打卡 · {progress} · 结束后自动记入",
+  "@todoFocusHabitPickerMeta": {"description": "Focus page to-do picker: subtitle of a duration habit; the focused minutes are logged to it when the session ends.", "placeholders": {"progress": {"type": "String", "example": "6 / 15 min"}}}
 }

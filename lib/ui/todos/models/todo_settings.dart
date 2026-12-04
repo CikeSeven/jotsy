@@ -37,11 +37,20 @@ enum TodoSwipeAction {
   /// 更改优先级：弹出优先级面板，这一行弹回原位。
   priority,
 
+  /// 开始专注：为这一条开始专注并打开专注页，这一行弹回原位。专注计时关着
+  /// 时按无操作处理（[effective]）。
+  focus,
+
   /// 删除（可撤销，左滑默认）。
   delete,
 
   /// 无操作：该方向不响应卡片侧滑，拖动交给外层。
-  none,
+  none;
+
+  /// 实际生效的动作：专注计时关着时“开始专注”退为无操作（设置保留，
+  /// 重新打开后照旧）。
+  TodoSwipeAction effective({required bool focusEnabled}) =>
+      this == focus && !focusEnabled ? none : this;
 }
 
 /// 待办的偏好。

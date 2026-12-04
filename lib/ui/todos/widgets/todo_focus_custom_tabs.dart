@@ -16,6 +16,9 @@ import '../viewmodels/todo_focus_format.dart';
 import '../viewmodels/todo_focus_labels.dart';
 import '../viewmodels/todo_focus_motion.dart';
 import '../viewmodels/todo_focus_palette.dart';
+import '../viewmodels/todo_habit_board.dart';
+import '../viewmodels/todo_habit_format.dart';
+import '../viewmodels/todo_habit_style.dart';
 import '../viewmodels/todo_priority_colors.dart';
 import 'todo_focus_custom_controls.dart';
 import 'todo_focus_dial_styles.dart';
@@ -1327,11 +1330,13 @@ class FocusRhythmTab extends StatelessWidget {
   }
 }
 
-/// 关联待办面板内的列表内容。
+/// 关联待办面板内的列表内容：“不关联”→ 计时打卡（结束时记一笔）→ 未完成
+/// 的待办。
 class FocusTodoPickerList extends StatelessWidget {
   const FocusTodoPickerList({
     super.key,
     required this.openTodos,
+    this.habits = const <TodoHabitEntry>[],
     required this.listNamesById,
     required this.selectedTodoId,
     required this.colors,
@@ -1339,6 +1344,9 @@ class FocusTodoPickerList extends StatelessWidget {
   });
 
   final List<TodoRow> openTodos;
+
+  /// 进行中的计时打卡（`todoFocusHabitsProvider`）。
+  final List<TodoHabitEntry> habits;
   final Map<String, String> listNamesById;
   final String? selectedTodoId;
   final TodoFocusColors colors;
@@ -1445,6 +1453,41 @@ class FocusTodoPickerList extends StatelessWidget {
           subtitle: l10n.todoFocusNoTodoSubtitle,
           onTap: () => onSelect(null),
         ),
+        for (final entry in habits) ...<Widget>[
+          const SizedBox(height: 2),
+          Builder(
+            builder: (BuildContext context) {
+              final habit = entry.habit;
+              final style = TodoHabitStyle.colorsOf(
+                habit.colorKey,
+                colors.scheme,
+              );
+              final span = entry.spanOn(entry.today);
+              return buildTile(
+                selected: entry.id == selectedTodoId,
+                leading: Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: style.container,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: FaIcon(
+                    TodoHabitStyle.iconOf(habit).data,
+                    size: 11,
+                    color: style.onContainer,
+                  ),
+                ),
+                title: entry.row.title,
+                subtitle: l10n.todoFocusHabitPickerMeta(
+                  TodoHabitFormat.progress(l10n, habit, span.value, habit.goal),
+                ),
+                onTap: () => onSelect(entry.row),
+              );
+            },
+          ),
+        ],
         if (openTodos.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),

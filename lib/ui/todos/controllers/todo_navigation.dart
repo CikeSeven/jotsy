@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../app_surface/models/app_surface_enums.dart';
+import '../../app_surface/widgets/app_page_background.dart';
+import '../../widgets/container_transform/container_transform_route.dart';
+import '../../widgets/container_transform/container_transform_source.dart';
+
 import '../pages/todo_focus_page.dart';
 import '../pages/todo_lists_page.dart';
 import '../pages/todo_search_page.dart';
@@ -52,10 +57,23 @@ Future<void> openTodoSettings(BuildContext context) {
 }
 
 /// 打开专注计时页（正在进行的那一段；开始一段经 `startTodoFocus`）。
-Future<void> openTodoFocusPage(BuildContext context) {
+///
+/// 给出 [origin]（今天视图的专注卡，见 `ContainerTransformSource`）时专注页
+/// 从这张卡片展开成整页、返回时缩回卡片；否则按普通页面打开。
+Future<void> openTodoFocusPage(
+  BuildContext context, {
+  ContainerTransformOrigin? origin,
+}) {
+  Widget page(BuildContext context) => const TodoFocusPage();
   return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (BuildContext context) => const TodoFocusPage(),
-    ),
+    origin == null
+        ? MaterialPageRoute<void>(builder: page)
+        : ContainerTransformPageRoute<void>(
+            builder: page,
+            origin: origin,
+            backdrop: const AppPageBackgroundFill(
+              area: AppBackgroundArea.other,
+            ),
+          ),
   );
 }

@@ -24433,4 +24433,31 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get todoHabitBackfilled => 'Задним числом';
+
+  @override
+  String get todoFocusTodayCardTitle => 'Фокус сегодня';
+
+  @override
+  String get todoFocusTodayCardSetup => 'Выбрать длительность и задачу';
+
+  @override
+  String get todoFocusBackToPage => 'Вернуться к фокусу';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня подряд',
+      many: '$count дней подряд',
+      few: '$count дня подряд',
+      one: '$count день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return 'Привычка · $progress · запишется по окончании';
+  }
 }

@@ -20959,4 +20959,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get todoHabitBackfilled => '後から記録';
+
+  @override
+  String get todoFocusTodayCardTitle => '今日の集中';
+
+  @override
+  String get todoFocusTodayCardSetup => '時間とタスクを選ぶ';
+
+  @override
+  String get todoFocusBackToPage => '集中に戻る';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    return '$count 日連続';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return '習慣 · $progress · 終了時に自動で記録';
+  }
 }

@@ -36976,6 +36976,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backfilled'**
   String get todoHabitBackfilled;
+
+  /// Today view focus card: label above today's total focus time.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus today'**
+  String get todoFocusTodayCardTitle;
+
+  /// Today view focus card: tooltip of the tune button that opens the focus page to set up a session.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose length and to-do'**
+  String get todoFocusTodayCardSetup;
+
+  /// Today view focus card: button that reopens the running focus page.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to focus'**
+  String get todoFocusBackToPage;
+
+  /// Today view focus card footer: number of consecutive days with at least one focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day in a row} other{{count} days in a row}}'**
+  String todoFocusStreakDays(int count);
+
+  /// Focus page to-do picker: subtitle of a duration habit; the focused minutes are logged to it when the session ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit · {progress} · logged when it ends'**
+  String todoFocusHabitPickerMeta(String progress);
 }
 
 class _AppLocalizationsDelegate

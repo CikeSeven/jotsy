@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,6 +166,62 @@ void main() {
       c.dispose();
     },
   );
+
+  group('focusing on a duration habit', () {
+    Future<String> habit(TodoHabitKind kind) => db.createTodoHabit(
+      TodoHabitInput(
+        title: '冥想',
+        habit: TodoHabit(kind: kind, goal: 15),
+      ),
+    );
+
+    Future<List<TodoCheckinRow>> checkins() => db.select(db.todoCheckins).get();
+
+    test('a finished or stopped session logs its minutes', () async {
+      final id = await habit(TodoHabitKind.duration);
+      final c = await container();
+      final focus = c.read(todoFocusProvider.notifier);
+      await focus.start(todoId: id, title: '冥想');
+      clock = start.add(const Duration(minutes: 26));
+      await focus.check();
+      await focus.dismiss();
+      await focus.start(todoId: id, title: '冥想');
+      clock = clock.add(const Duration(minutes: 7, seconds: 40));
+      await focus.stop();
+
+      final rows = await checkins();
+      expect(rows.map((TodoCheckinRow r) => r.value), <double>[25, 8]);
+      expect(rows.first.day, '2026-11-28');
+      expect(rows.first.createdAt, start.add(const Duration(minutes: 25)));
+      final sessionIds = (await sessions()).map((r) => r.sessionId).toSet();
+      for (final row in rows) {
+        final meta = jsonDecode(row.metadata) as Map<String, Object?>;
+        expect(sessionIds, contains(meta['focusSessionId']));
+      }
+      c.dispose();
+    });
+
+    test('other habits, ended habits and short sessions log nothing', () async {
+      final check = await habit(TodoHabitKind.check);
+      final ended = await habit(TodoHabitKind.duration);
+      await db.setTodoHabitEnded(ended, ended: true);
+      final short = await habit(TodoHabitKind.duration);
+      final c = await container();
+      final focus = c.read(todoFocusProvider.notifier);
+      for (final id in <String>[check, ended]) {
+        await focus.start(todoId: id, title: '');
+        clock = clock.add(const Duration(minutes: 5));
+        await focus.stop();
+      }
+      await focus.start(todoId: short, title: '');
+      clock = clock.add(const Duration(seconds: 50));
+      await focus.stop();
+
+      expect(await sessions(), hasLength(2));
+      expect(await checkins(), isEmpty);
+      c.dispose();
+    });
+  });
 
   test('turning the timer off stops it without recording', () async {
     final c = await container();

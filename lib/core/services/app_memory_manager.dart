@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'app_image_cache_trimmer.dart';
 import 'app_platform.dart';
 
 /// 内存回收强度档位。
@@ -214,18 +215,7 @@ class AppMemoryManager {
     AppMemoryTrimLevel level, {
     required bool notifyNative,
   }) async {
-    final imageCache = PaintingBinding.instance.imageCache;
-    imageCache.clear();
-    // 只有数据目录迁移重建容器（relocation）才清空 live 引用：
-    // Flutter 的 `clearLiveImages()` 不会释放已挂载组件持有的纹理，反而会让
-    // `ImageCache` 忘记仍在屏或仍在路由栈里的 `ImageStreamCompleter`。Android
-    // 退后台时 `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` 会经引擎触发 `pressure`，
-    // 若此处清掉 live 引用，切回后打开或关闭日记翻转 `TickerMode` 时，列表中的
-    // `Image` 重新解析会缓存未命中、立刻置空画面闪白并从磁盘重复解码一份同图
-    // （Flutter 自身的 `PaintingBinding.handleMemoryPressure` 也只调用 `clear()`）。
-    if (level == AppMemoryTrimLevel.relocation) {
-      imageCache.clearLiveImages();
-    }
+    trimAppImageCache(PaintingBinding.instance.imageCache, level);
     final snapshot = List<AppMemoryTrimmer>.of(_trimmers, growable: false);
     final pending = <Future<void>>[];
     for (final trimmer in snapshot) {

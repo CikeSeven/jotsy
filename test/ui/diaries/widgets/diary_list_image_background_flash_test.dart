@@ -13,6 +13,7 @@ import 'package:node_diary/ui/diaries/sections/diaries_list_section.dart';
 import 'package:node_diary/ui/diaries/sections/diary_head_section.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_card_view_data.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_card/diary_card.dart';
+import 'package:node_diary/ui/notebooks/widgets/notebook_cover/notebook_cover_image.dart';
 import 'package:node_diary/ui/widgets/container_transform/container_transform_route.dart';
 import 'package:node_diary/ui/widgets/container_transform/container_transform_source.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
@@ -458,6 +459,157 @@ void main() {
           tester,
           expectedCount: 2,
           phase: '${layoutMode.name} after close',
+        );
+      },
+    );
+  }
+
+  for (final useMaterialRoute in <bool>[false, true]) {
+    final routeLabel = useMaterialRoute
+        ? 'MaterialPageRoute'
+        : 'ContainerTransformPageRoute';
+    testWidgets(
+      'custom-cropped NotebookCoverImage stays visible across background open and close ($routeLabel)',
+      (tester) async {
+        final dir = (await tester.runAsync(
+          () => Directory.systemTemp.createTemp('jotsy_nb_header_flash_'),
+        ))!;
+        addTearDown(() {
+          if (dir.existsSync()) {
+            dir.deleteSync(recursive: true);
+          }
+        });
+        final headerCover = File('${dir.path}/notebook_header.png');
+        final diaryCover = File('${dir.path}/diary_cover.png');
+        final bytesHeader = (await tester.runAsync(() => _png(320, 180)))!;
+        final bytesDiary = (await tester.runAsync(() => _png(200, 200)))!;
+        await tester.runAsync(() async {
+          await headerCover.writeAsBytes(bytesHeader, flush: true);
+          await diaryCover.writeAsBytes(bytesDiary, flush: true);
+        });
+
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final customStyle = NotebookCoverStyle(
+          zoom: 1.8,
+          focusX: 0.3,
+          focusY: -0.25,
+        );
+        final diaries = <DiaryWithTags>[
+          _diaryWithCover(
+            rowId: 10,
+            diaryId: 'nb_header_diary_$routeLabel',
+            title: '日记本中的日记',
+            coverPath: diaryCover.path,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: expressiveTestTheme(
+              Brightness.light,
+            ).copyWith(platform: TargetPlatform.android),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (BuildContext hostContext) => Scaffold(
+                body: CustomScrollView(
+                  slivers: <Widget>[
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 140,
+                        child: NotebookCoverImage(
+                          path: headerCover.path,
+                          width: 400,
+                          style: customStyle,
+                        ),
+                      ),
+                    ),
+                    DiariesListSection(
+                      diaries: diaries,
+                      layoutMode: DiaryLayoutMode.list,
+                      selectedDiaryIds: const <String>{},
+                      isSelectionMode: false,
+                      maxVisibleTags: 3,
+                      onOpenEditor: (_, coverHero, origin) {
+                        coverHero?.dispose();
+                        Widget buildDetail(BuildContext pageContext) =>
+                            Scaffold(
+                              body: Center(
+                                child: TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(pageContext).pop(),
+                                  child: const Text('返回日记本'),
+                                ),
+                              ),
+                            );
+                        unawaited(
+                          Navigator.of(hostContext).push<void>(
+                            useMaterialRoute || origin == null
+                                ? MaterialPageRoute<void>(builder: buildDetail)
+                                : ContainerTransformPageRoute<void>(
+                                    origin: origin,
+                                    builder: buildDetail,
+                                  ),
+                          ),
+                        );
+                      },
+                      onToggleSelection: (_, _) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await _waitForDecoded(tester, expectedCount: 2);
+
+        // 1. 切后台后打开日记：头图与卡片封面均不闪白。
+        await AppMemoryManager.instance.trim(
+          AppMemoryTrimLevel.background,
+          notifyNative: false,
+        );
+        await AppMemoryManager.instance.trim(
+          AppMemoryTrimLevel.pressure,
+          notifyNative: false,
+        );
+        await tester.tap(find.byType(DiaryCard).first);
+        for (var frame = 1; frame <= 6; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          _expectAllCoversVisibleWithoutFadeOut(
+            tester,
+            expectedCount: 2,
+            phase: '$routeLabel open frame $frame',
+          );
+        }
+        await tester.pumpAndSettle();
+
+        // 2. 日记打开期间切后台，返回关闭日记：自定义取景头图与卡片封面均不闪白。
+        await AppMemoryManager.instance.trim(
+          AppMemoryTrimLevel.background,
+          notifyNative: false,
+        );
+        await AppMemoryManager.instance.trim(
+          AppMemoryTrimLevel.pressure,
+          notifyNative: false,
+        );
+        await tester.tap(find.text('返回日记本'));
+        for (var frame = 1; frame <= 40; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          _expectAllCoversVisibleWithoutFadeOut(
+            tester,
+            expectedCount: 2,
+            phase: '$routeLabel close frame $frame',
+          );
+        }
+        await tester.pumpAndSettle();
+        _expectAllCoversVisibleWithoutFadeOut(
+          tester,
+          expectedCount: 2,
+          phase: '$routeLabel after close',
         );
       },
     );

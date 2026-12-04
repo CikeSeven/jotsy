@@ -138,7 +138,52 @@ void main() {
     final data = DiaryCardViewData.of(_diary(contentText: '\n\n'));
     expect(data.leadingLine, isNull);
     expect(data.previewTextAfterLeadingLine, isEmpty);
+    expect(data.multilinePreviewText, isEmpty);
+    expect(data.multilinePreviewTextAfterLeadingLine, isEmpty);
   });
+
+  test('multiline preview preserves line breaks and skips blank lines', () {
+    final data = DiaryCardViewData.of(
+      _diary(
+        id: 'd-multi',
+        contentText: '\n  买菜清单：\n\n  1. 鸡蛋  \r\n   \n2. 牛奶\n3. 面包\n',
+      ),
+    );
+    expect(data.multilinePreviewText, '买菜清单：\n1. 鸡蛋\n2. 牛奶\n3. 面包');
+    expect(data.multilinePreviewTextAfterLeadingLine, '1. 鸡蛋\n2. 牛奶\n3. 面包');
+    // 单行摘要仍折叠为空格，供单行场景与 1 行卡片复用。
+    expect(data.previewText, isNot(contains('\n')));
+  });
+
+  test(
+    'multiline preview caps lines and code units safely without splitting emoji',
+    () {
+      final manyLines = List<String>.generate(
+        15,
+        (i) => '第${i + 1}行',
+      ).join('\n');
+      final capped = DiaryCardViewData.of(
+        _diary(id: 'd-many-lines', contentText: manyLines),
+      );
+      final lines = capped.multilinePreviewText.split('\n');
+      expect(lines.length, 10);
+      expect(lines.first, '第1行');
+      expect(lines.last, '第10行');
+
+      final prefix =
+          '字' * (DiaryCardViewData.multilinePreviewTextMaxLength - 1);
+      final emojiBoundary = DiaryCardViewData.of(
+        _diary(id: 'd-multi-emoji', contentText: '$prefix📈更多内容'),
+      );
+      expect(emojiBoundary.multilinePreviewText, prefix);
+      expect(
+        emojiBoundary.multilinePreviewText.runes.every(
+          (r) => r < 0xD800 || r > 0xDFFF,
+        ),
+        isTrue,
+      );
+    },
+  );
 
   test('falls back to the first image embedded in the body', () {
     final data = DiaryCardViewData.of(

@@ -55,6 +55,7 @@ Future<void> _pump(
   required List<DiaryWithTags> diaries,
   DiaryCardStyle style = DiaryCardStyle.defaults,
   DiaryLayoutMode layout = DiaryLayoutMode.list,
+  Brightness brightness = Brightness.light,
   Set<String> selected = const <String>{},
   bool selectionMode = false,
   bool opensLockedCapsulePage = true,
@@ -63,7 +64,7 @@ Future<void> _pump(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: expressiveTestTheme(Brightness.light),
+      theme: expressiveTestTheme(brightness),
       locale: const Locale('zh'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -441,8 +442,8 @@ void main() {
       expect(find.text('无标题'), findsNothing);
       final title = find.text('台阶上的橘猫');
       expect(title, findsOneWidget);
-      // 摘要从第二行起，不重复已当作标题的那一行。
-      final preview = find.text('晒着太阳 眯着眼睛');
+      // 摘要从第二行起，保留后续正文换行、不重复已当作标题的那一行。
+      final preview = find.text('晒着太阳\n眯着眼睛');
       expect(preview, findsOneWidget);
       expect(
         tester.getRect(title).bottom,
@@ -596,6 +597,74 @@ void main() {
       expect(chipContainers(), findsNothing);
       expect(find.textContaining('生活', findRichText: true), findsOneWidget);
     });
+
+    testWidgets(
+      'multiline preview preserves line breaks while single-line collapses them',
+      (tester) async {
+        const body = '1. 买牛奶\n\n2. 取快递\n3. 整理周报';
+        await _pump(
+          tester,
+          diaries: <DiaryWithTags>[_diary(title: '待办笔记', text: body)],
+          style: _listMode((m) => m.copyWith(previewMaxLines: 6)),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('1. 买牛奶\n2. 取快递\n3. 整理周报'), findsOneWidget);
+
+        // 1 行摘要保持单行折叠，避免短首行后整行留白。
+        await _pump(
+          tester,
+          diaries: <DiaryWithTags>[_diary(title: '待办笔记', text: body)],
+          style: _listMode((m) => m.copyWith(previewMaxLines: 1)),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('1. 买牛奶  2. 取快递 3. 整理周报'), findsOneWidget);
+      },
+    );
+
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'background cover reserves headroom for corner indicators on tall cards in $brightness',
+        (tester) async {
+          final style =
+              _listMode(
+                (m) => m.copyWith(
+                  coverPosition: DiaryCardCoverPosition.background,
+                  coverHeight: 140,
+                  previewMaxLines: 8,
+                  metaPosition: DiaryCardMetaPosition.cover,
+                ),
+              ).copyWith(
+                typography: const DiaryCardTypography(
+                  titleScale: 1.3,
+                  previewScale: 1.25,
+                  metaScale: 1.25,
+                ),
+              );
+          await _pump(
+            tester,
+            brightness: brightness,
+            diaries: <DiaryWithTags>[
+              _diary(
+                title: '长卡片背景封面测试',
+                text: List<String>.generate(
+                  8,
+                  (i) => '第 ${i + 1} 行记事内容，用来撑高背景封面卡片底板',
+                ).join('\n'),
+                cover: '/cover.png',
+              ),
+            ],
+            style: style,
+          );
+          expect(tester.takeException(), isNull);
+          final indicator = tester.getRect(find.text('😊'));
+          final title = tester.getRect(find.text('长卡片背景封面测试'));
+          final image = tester.getRect(find.byType(Image));
+          expect(image.contains(indicator.center), isTrue);
+          expect(image.contains(title.center), isTrue);
+          expect(indicator.bottom, lessThan(title.top));
+        },
+      );
+    }
   });
 
   group('surface', () {

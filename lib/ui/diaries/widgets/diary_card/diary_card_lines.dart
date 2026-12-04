@@ -222,7 +222,7 @@ class DiaryCardLines {
         ? timeText
         : Wrap(
             spacing: 8 * resolved.metaScale,
-            runSpacing: 2,
+            runSpacing: resolved.footerRunSpacing,
             alignment: resolved.centered
                 ? WrapAlignment.center
                 : WrapAlignment.start,

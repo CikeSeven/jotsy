@@ -185,7 +185,7 @@ class DiaryCardBlocks extends StatelessWidget {
           SizedBox(
             height: block == DiaryCardBlock.footer
                 ? resolved.footerGap
-                : resolved.modeStyle.elementGap,
+                : resolved.elementGap,
           ),
         );
       }
@@ -286,14 +286,22 @@ class DiaryCardBlocks extends StatelessWidget {
         centered: resolved.centered,
       );
     }
+    // 摘要最多行数 ≥ 2 时保留正文换行（记事本分条/分段不再挤成一团）；
+    // 1 行摘要沿用单行化文本，避免短首行后整行留白。
     // 正文第一行已当作标题时，摘要（含搜索开窗）只取它之后的文字，不重复
     // 显示同一行；只命中第一行时，标题里已经标出，摘要照常从第二行起。
+    final maxLines = resolved.modeStyle.previewMaxLines;
+    final multiline = maxLines > 1;
     final leading = title?.fromContent == true ? viewData.leadingLine : null;
-    final fallback = leading == null
-        ? viewData.previewText
-        : viewData.previewTextAfterLeadingLine;
+    final fallback = multiline
+        ? (leading == null
+              ? viewData.multilinePreviewText
+              : viewData.multilinePreviewTextAfterLeadingLine)
+        : (leading == null
+              ? viewData.previewText
+              : viewData.previewTextAfterLeadingLine);
     // 搜索时摘要从第一个命中处前开窗（命中就在开头附近时与平时相同），
-    // 否则命中在 240 字之后的日记摘要里看不到关键词。就地计算、不进
+    // 否则命中在截取窗口之后的日记摘要里看不到关键词。就地计算、不进
     // DiaryCardViewData 的缓存：缓存按日记版本复用，与关键词无关。
     final text = diary.diary.contentText;
     final preview = highlightTerms.isEmpty
@@ -301,7 +309,9 @@ class DiaryCardBlocks extends StatelessWidget {
         : searchExcerpt(
                 leading == null ? text : leading.restOf(text),
                 highlightTerms,
-                maxLength: DiaryCardViewData.previewTextMaxLength,
+                maxLength: multiline
+                    ? DiaryCardViewData.multilinePreviewTextMaxLength
+                    : DiaryCardViewData.previewTextMaxLength,
               ) ??
               fallback;
     if (preview.isEmpty) {
@@ -309,7 +319,7 @@ class DiaryCardBlocks extends StatelessWidget {
     }
     return _maybeHighlighted(
       preview,
-      maxLines: resolved.modeStyle.previewMaxLines,
+      maxLines: maxLines,
       style: resolved.previewStyle?.copyWith(color: appearance.previewColor),
     );
   }

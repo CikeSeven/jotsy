@@ -55,6 +55,29 @@ class DiaryCardResolvedStyle {
       DiaryCardLineHeight.standard => 0.0,
       DiaryCardLineHeight.relaxed => 0.16,
     };
+    // 卡片自身或系统放大字号、或调大摘要行数时，同步放宽标题/摘要行高、
+    // 区块间距与文字列最小宽度，避免大字号或多行摘要挤成一团；默认样式下
+    // 增量全为 0，与改版前逐项一致。
+    final cardFontScale = math.max(
+      1.0,
+      math.max(
+        typography.titleScale,
+        math.max(typography.previewScale, typography.metaScale),
+      ),
+    );
+    final effectiveTextScale = math.max(1.0, textScale) * cardFontScale;
+    final defaultPreviewLines = DiaryCardModeStyle.defaultsFor(
+      mode,
+    ).previewMaxLines;
+    final extraPreviewLines = math.max(
+      0,
+      m.previewMaxLines - defaultPreviewLines,
+    );
+    final previewHeightBonus = math.min(
+      0.16,
+      extraPreviewLines * 0.02 +
+          math.max(0.0, typography.previewScale - 1.0) * 0.3,
+    );
     if (compact) {
       eyebrowStyle = textTheme.labelSmall?.copyWith(
         fontSize: 12 * metaScale,
@@ -66,7 +89,7 @@ class DiaryCardResolvedStyle {
         fontSize: 16.5 * typography.titleScale,
         fontWeight: titleWeight,
         letterSpacing: -0.15,
-        height: 1.3,
+        height: 1.3 + math.max(0.0, typography.titleScale - 1.0) * 0.2,
       );
       previewStyle = textTheme.bodySmall?.copyWith(
         fontFamily: diaryFont,
@@ -75,7 +98,7 @@ class DiaryCardResolvedStyle {
           12,
           typography.previewScale,
         ),
-        height: 1.36 + lineHeightDelta,
+        height: 1.36 + lineHeightDelta + previewHeightBonus,
       );
       footerStyle = textTheme.bodySmall?.copyWith(fontSize: 11 * metaScale);
     } else {
@@ -89,7 +112,7 @@ class DiaryCardResolvedStyle {
         fontSize: 18.5 * typography.titleScale,
         fontWeight: titleWeight,
         letterSpacing: -0.2,
-        height: 1.25,
+        height: 1.25 + math.max(0.0, typography.titleScale - 1.0) * 0.25,
       );
       previewStyle = textTheme.bodyMedium?.copyWith(
         fontFamily: diaryFont,
@@ -98,10 +121,16 @@ class DiaryCardResolvedStyle {
           14,
           typography.previewScale,
         ),
-        height: 1.42 + lineHeightDelta,
+        height: 1.42 + lineHeightDelta + previewHeightBonus,
       );
       footerStyle = textTheme.bodySmall?.copyWith(fontSize: 11.5 * metaScale);
     }
+
+    final gapScale = math.min(effectiveTextScale, 1.5);
+    elementGap = m.elementGap * gapScale;
+    footerGap = (m.elementGap + (compact ? 3 : 2)) * gapScale;
+    final metaGrowth = math.max(metaScale, textScale.clamp(1.0, 1.3));
+    footerRunSpacing = 2 + math.max(0.0, metaGrowth - 1.0) * 10;
 
     accentStartInset = style.surface.accentBar == DiaryCardAccentBar.start
         ? style.surface.accentWidth
@@ -113,7 +142,8 @@ class DiaryCardResolvedStyle {
     // 宽窗口里瀑布流按宽度加列（[minColumns]，见日记页的中等窗口布局）；
     // 加出的列宽本就宽裕，下面的减列不会再把它减回去。
     var effectiveColumns = math.max(m.columns, minColumns);
-    final minColumn = minWaterfallColumnWidth * math.min(textScale, 1.3);
+    final minColumn =
+        minWaterfallColumnWidth * math.min(effectiveTextScale, 1.4);
     while (effectiveColumns > 2 &&
         (screenWidth - 2 * m.sideMargin - (effectiveColumns - 1) * m.cardGap) /
                 effectiveColumns <
@@ -137,14 +167,16 @@ class DiaryCardResolvedStyle {
       ),
     );
 
-    // 侧边封面：给文字列至少留 minTextColumnWidth，窄屏上封面让位。
+    // 侧边封面：给文字列至少留 minTextColumnWidth（大字号时同步放宽），窄屏上封面让位。
+    final effectiveMinTextColumn =
+        minTextColumnWidth * math.min(effectiveTextScale, 1.4);
     final availableForCover =
         screenWidth -
         2 * m.sideMargin -
         2 * paddingH -
         m.coverGap -
         accentStartInset -
-        minTextColumnWidth;
+        effectiveMinTextColumn;
     final side = math.min(
       m.coverSide,
       math.max(DiaryCardStyleLimits.coverSide.min, availableForCover),
@@ -265,8 +297,14 @@ class DiaryCardResolvedStyle {
   bool get centered => style.typography.textAlign == DiaryCardTextAlign.center;
   TextAlign get textAlign => centered ? TextAlign.center : TextAlign.start;
 
-  /// 底栏前的间距比普通区块间距多一点（默认两种模式都是 8）。
-  double get footerGap => modeStyle.elementGap + (compact ? 3 : 2);
+  /// 区块之间的实际纵向间距（随大字号温和放大；默认样式下等于 `modeStyle.elementGap`）。
+  late final double elementGap;
+
+  /// 底栏前的实际间距，比普通区块间距多一点（默认两种模式都是 8）。
+  late final double footerGap;
+
+  /// 底栏折行时的行距（默认 2dp，随辅助文字放大温和增加）。
+  late final double footerRunSpacing;
 
   /// 心情天气实际所在的位置：放在封面上但这张卡没有封面时回到该模式默认处。
   DiaryCardMetaPosition metaPositionFor({required bool hasCover}) {

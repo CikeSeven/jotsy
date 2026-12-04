@@ -91,9 +91,19 @@ class DiaryCardViewData {
     );
   }
 
-  /// 卡片最多展示 2~4 行摘要；超长正文截断后再交给 Text，避免每次排版都
-  /// 测量整篇纯文本。
+  /// 单行摘要截断上限（日历迷你卡、时间线、卡片 1 行摘要等共用）；超长正文
+  /// 截断后再交给 Text，避免每次排版都测量整篇纯文本。
   static const int previewTextMaxLength = 240;
+
+  /// 多行卡片摘要（摘要最多行数 ≥ 2）的截断上限：调大到 8 行或在宽窗口里
+  /// 展示时保留换行且不易过早截断。
+  static const int multilinePreviewTextMaxLength = 600;
+
+  /// 多行摘要最多保留的非空行数（大于最大可选行数 8，确保超出时仍触发省略号）。
+  static const int _multilinePreviewMaxLines = 10;
+
+  /// 扫描多行摘要时最多向后读取的 UTF-16 码元数，防止满篇空行拖慢滚动帧。
+  static const int _multilinePreviewScanLimit = 4096;
 
   /// 缓存所对应原始文本权重预算（UTF-16 码元）；对象本身仅弱引用原 Diary。
   static const int cacheTextCodeUnitLimit = 4 * 1024 * 1024;
@@ -122,6 +132,8 @@ class DiaryCardViewData {
   bool _leadingLineComputed = false;
   DiaryLeadingLine? _leadingLine;
   String? _previewTextAfterLeadingLine;
+  String? _multilinePreviewText;
+  String? _multilinePreviewTextAfterLeadingLine;
   int? _wordCount;
   DiaryCardMediaSummary? _media;
   bool _previewCoverComputed = false;
@@ -155,6 +167,29 @@ class DiaryCardViewData {
     if (text == null) return _previewTextAfterLeadingLine = '';
     final line = leadingLine;
     return _previewTextAfterLeadingLine = _buildPreviewText(
+      text,
+      start: line?.restStart ?? text.length,
+    );
+  }
+
+  /// 保留正文换行的多行摘要（日记卡片摘要最多行数 ≥ 2 时使用）：跳过空行
+  /// 与仅含空白的行，避免图片嵌入占行或空行挤占可见行数。按需惰性计算。
+  String get multilinePreviewText {
+    final existing = _multilinePreviewText;
+    if (existing != null) return existing;
+    final text = _sourceRef?.target?.contentText;
+    if (text == null) return _multilinePreviewText = previewText;
+    return _multilinePreviewText = _buildMultilinePreviewText(text);
+  }
+
+  /// 第一行顶替标题时的多行摘要：从第二行起并保留后续正文换行。按需惰性计算。
+  String get multilinePreviewTextAfterLeadingLine {
+    final existing = _multilinePreviewTextAfterLeadingLine;
+    if (existing != null) return existing;
+    final text = _sourceRef?.target?.contentText;
+    if (text == null) return _multilinePreviewTextAfterLeadingLine = '';
+    final line = leadingLine;
+    return _multilinePreviewTextAfterLeadingLine = _buildMultilinePreviewText(
       text,
       start: line?.restStart ?? text.length,
     );
@@ -285,5 +320,58 @@ class DiaryCardViewData {
       minEnd: start,
     );
     return contentText.substring(start, end).replaceAll('\n', ' ').trim();
+  }
+
+  /// 从 [start] 起按行收集非空文本并保留换行，限制总行数与码元数（安全截断，
+  /// 不拆开代理对与复合 Emoji）。
+  static String _buildMultilinePreviewText(
+    String contentText, {
+    int start = 0,
+  }) {
+    if (start >= contentText.length) {
+      return '';
+    }
+    final scanEnd = safeCodeUnitEnd(
+      contentText,
+      math.min(contentText.length, start + _multilinePreviewScanLimit),
+      minEnd: start,
+    );
+    final buffer = StringBuffer();
+    var lineCount = 0;
+    var cursor = start;
+    while (cursor < scanEnd &&
+        lineCount < _multilinePreviewMaxLines &&
+        buffer.length < multilinePreviewTextMaxLength) {
+      var lineEnd = contentText.indexOf('\n', cursor);
+      if (lineEnd < 0 || lineEnd > scanEnd) {
+        lineEnd = scanEnd;
+      }
+      final trimmed = contentText.substring(cursor, lineEnd).trim();
+      cursor = lineEnd + 1;
+      if (trimmed.isEmpty) {
+        continue;
+      }
+      final remaining =
+          multilinePreviewTextMaxLength -
+          buffer.length -
+          (lineCount > 0 ? 1 : 0);
+      if (remaining <= 0) {
+        break;
+      }
+      final piece = trimmed.length <= remaining
+          ? trimmed
+          : trimmed
+                .substring(0, safeCodeUnitEnd(trimmed, remaining))
+                .trimRight();
+      if (piece.isEmpty) {
+        break;
+      }
+      if (lineCount > 0) {
+        buffer.write('\n');
+      }
+      buffer.write(piece);
+      lineCount += 1;
+    }
+    return buffer.toString();
   }
 }

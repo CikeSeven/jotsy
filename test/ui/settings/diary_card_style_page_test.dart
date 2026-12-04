@@ -196,7 +196,7 @@ void main() {
     expect(find.text(l10n.diaryCardStyleSampleLead4), findsNothing);
     expect(
       find.text(
-        '${l10n.diaryCardStyleSampleLead4} ${l10n.diaryCardStyleSampleBody4}',
+        '${l10n.diaryCardStyleSampleLead4}\n${l10n.diaryCardStyleSampleBody4}',
       ),
       findsOneWidget,
     );

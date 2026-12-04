@@ -57,11 +57,11 @@ class DiaryCardPinBadge extends StatelessWidget {
                 context.l10n.diaryPinnedBadge,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   fontSize: 10.5 * scale,
                   fontWeight: FontWeight.w700,
                   color: color,
-                  height: 1.1,
+                  height: 1.15,
                 ),
               ),
             ),

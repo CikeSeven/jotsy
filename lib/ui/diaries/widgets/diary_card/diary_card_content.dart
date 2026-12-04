@@ -267,6 +267,24 @@ class DiaryCardContent extends StatelessWidget {
 
   Widget _background(BuildContext context, String cover) {
     final indicators = coverIndicators;
+    final panel = Container(
+      width: double.infinity,
+      color: appearance.panelColor.withValues(
+        alpha: appearance.panelColor.a * _m.scrim,
+      ),
+      padding: _textPadding(atTop: false),
+      child: blocks,
+    );
+    // 心情天气角标位于背景封面右上角时，正文底板顶部至少留出角标行高度，
+    // 调大摘要行数或字号撑高底板后，角标与正文不再重叠。
+    final double topClearance = indicators == null
+        ? 0
+        : 8 +
+              resolved.accentTopInset +
+              (resolved.compact ? 26 : 30) *
+                  resolved.metaScale *
+                  resolved.textScale.clamp(1.0, 1.5) +
+              8;
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: _m.coverHeight),
       child: Stack(
@@ -283,20 +301,16 @@ class DiaryCardContent extends StatelessWidget {
               ),
             ),
           ),
+          Padding(
+            padding: EdgeInsets.only(top: topClearance),
+            child: panel,
+          ),
           if (indicators != null)
             PositionedDirectional(
               top: 8 + resolved.accentTopInset,
               end: 8,
               child: indicators,
             ),
-          Container(
-            width: double.infinity,
-            color: appearance.panelColor.withValues(
-              alpha: appearance.panelColor.a * _m.scrim,
-            ),
-            padding: _textPadding(atTop: false),
-            child: blocks,
-          ),
         ],
       ),
     );

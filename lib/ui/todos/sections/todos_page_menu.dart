@@ -60,7 +60,9 @@ class TodosPageMenu extends ConsumerWidget {
     final l10n = context.l10n;
     final list = this.list;
     final first = <Widget>[
-      if (view.smart != TodoSmartView.completed)
+      // 已完成按完成日期排、打卡没有待办行，都没有排序。
+      if (view.smart != TodoSmartView.completed &&
+          view.smart != TodoSmartView.habits)
         ExpressiveSubmenuItem(
           leadingIcon: const FaIcon(FontAwesomeIcons.arrowDownWideShort),
           menuChildren: <Widget>[

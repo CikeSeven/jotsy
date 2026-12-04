@@ -23257,4 +23257,306 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localBackupErrorUnknown => 'Unexpected error';
+
+  @override
+  String get todoViewHabits => 'Habits';
+
+  @override
+  String todoHabitHeroRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count left today',
+      one: '1 left today',
+      zero: 'All done today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitTodayTitle => 'Today\'s habits';
+
+  @override
+  String get todoHabitTodayAllDone => 'All habits done';
+
+  @override
+  String get todoHabitSeeAll => 'All';
+
+  @override
+  String get todoHabitNew => 'New habit';
+
+  @override
+  String get todoHabitEdit => 'Edit habit';
+
+  @override
+  String get todoHabitNameHint => 'Name, e.g. Drink water';
+
+  @override
+  String get todoHabitTemplateWater => 'Drink water';
+
+  @override
+  String get todoHabitTemplateRun => 'Run';
+
+  @override
+  String get todoHabitTemplateWords => 'Vocabulary';
+
+  @override
+  String get todoHabitTemplateRead => 'Read';
+
+  @override
+  String get todoHabitKindLabel => 'Type';
+
+  @override
+  String get todoHabitKindCheck => 'Check';
+
+  @override
+  String get todoHabitKindAmount => 'Amount';
+
+  @override
+  String get todoHabitKindDuration => 'Time';
+
+  @override
+  String get todoHabitGoalLabel => 'Goal';
+
+  @override
+  String get todoHabitPeriodDayShort => 'Per day';
+
+  @override
+  String get todoHabitPeriodWeekShort => 'Per week';
+
+  @override
+  String get todoHabitModeAtLeast => 'At least';
+
+  @override
+  String get todoHabitModeAtMost => 'At most';
+
+  @override
+  String get todoHabitModeAtMostHint =>
+      'Done as long as you stay within it, e.g. less coffee or screen time.';
+
+  @override
+  String get todoHabitPeriodWeekHint =>
+      'Reach the total any time during the week (Mon–Sun).';
+
+  @override
+  String get todoHabitGoalHint => 'Amount';
+
+  @override
+  String get todoHabitUnitHint => 'Unit';
+
+  @override
+  String get todoHabitMinutesUnit => 'min';
+
+  @override
+  String todoHabitTimesUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'times',
+      one: 'time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitDaysPerWeekUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days a week',
+      one: 'day a week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitScheduleLabel => 'Days';
+
+  @override
+  String get todoHabitScheduleDaily => 'Every day';
+
+  @override
+  String get todoHabitScheduleWeekdays => 'Set days';
+
+  @override
+  String get todoHabitScheduleTimes => 'Days a week';
+
+  @override
+  String todoHabitTimesPerWeek(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days a week',
+      one: 'Once a week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitPeriodWeek => 'Weekly total';
+
+  @override
+  String get todoHabitWeekdaySeparator => ', ';
+
+  @override
+  String get todoHabitPresetsLabel => 'Quick add';
+
+  @override
+  String get todoHabitPresetsHint => 'e.g. 250 500 (up to 4)';
+
+  @override
+  String todoHabitTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times',
+      one: '1 time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitProgressTimes(String current, String goal) {
+    return '$current / $goal times';
+  }
+
+  @override
+  String todoHabitProgressMinutes(String current, String goal) {
+    return '$current / $goal min';
+  }
+
+  @override
+  String todoHabitGoalAtLeast(String amount) {
+    return 'At least $amount';
+  }
+
+  @override
+  String todoHabitGoalAtMost(String amount) {
+    return 'At most $amount';
+  }
+
+  @override
+  String get todoHabitChecked => 'Checked in';
+
+  @override
+  String todoHabitLogged(String amount) {
+    return 'Logged $amount';
+  }
+
+  @override
+  String get todoHabitRestNotice => 'Rest day set; your streak is safe';
+
+  @override
+  String get todoHabitLogDeleted => 'Entry deleted';
+
+  @override
+  String get todoHabitEndedNotice => 'Habit ended; its history is kept';
+
+  @override
+  String get todoHabitDeleteTitle => 'Delete this habit?';
+
+  @override
+  String todoHabitDeleteBody(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days of check-ins will be deleted too.',
+      one: '1 day of check-ins will be deleted too.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitDeletedNotice => 'Habit deleted';
+
+  @override
+  String get todoHabitLogCustom => 'Custom';
+
+  @override
+  String get todoHabitLogCustomTitle => 'Log an amount';
+
+  @override
+  String get todoHabitLogAction => 'Log';
+
+  @override
+  String get todoHabitCheckIn => 'Check in';
+
+  @override
+  String get todoHabitRestAction => 'Rest day';
+
+  @override
+  String get todoHabitRestLabel => 'Rest';
+
+  @override
+  String get todoHabitReached => 'Goal reached';
+
+  @override
+  String todoHabitRemaining(String amount) {
+    return '$amount to go';
+  }
+
+  @override
+  String todoHabitOver(String amount) {
+    return '$amount over';
+  }
+
+  @override
+  String todoHabitAllowance(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String get todoHabitEnd => 'End habit';
+
+  @override
+  String get todoHabitResume => 'Resume';
+
+  @override
+  String get todoHabitEndedLabel => 'Ended';
+
+  @override
+  String todoHabitEndedSection(int count) {
+    return 'Ended · $count';
+  }
+
+  @override
+  String get todoHabitStatCurrentStreak => 'Current streak';
+
+  @override
+  String get todoHabitStatBestStreak => 'Best streak';
+
+  @override
+  String get todoHabitStatTotal => 'Total';
+
+  @override
+  String get todoHabitStatRate30 => 'Last 30 days';
+
+  @override
+  String todoHabitStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitStreakWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks',
+      one: '1 week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitEmpty => 'No habits yet';
+
+  @override
+  String get todoHabitEmptyHint =>
+      'Tap + to start one: drink water, run, learn words…';
 }

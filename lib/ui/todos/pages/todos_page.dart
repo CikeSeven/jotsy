@@ -19,6 +19,7 @@ import '../controllers/todo_appearance_tracker.dart';
 import '../controllers/todo_completion_queue.dart';
 import '../controllers/todo_completion_undo.dart';
 import '../controllers/todo_focus_flow.dart';
+import '../controllers/todo_habit_actions.dart';
 import '../controllers/todo_keyboard.dart';
 import '../controllers/todo_list_actions.dart';
 import '../controllers/todo_navigation.dart';
@@ -29,6 +30,7 @@ import '../controllers/todo_section_actions.dart';
 import '../controllers/todo_view_switch.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
+import '../providers/todo_habit_providers.dart';
 import '../providers/todo_providers.dart';
 import '../providers/todo_reminder_providers.dart';
 import '../sections/todo_list_callbacks.dart';
@@ -245,9 +247,11 @@ class _TodosPageState extends ConsumerState<TodosPage>
     final listsById = <String, TodoListRow>{
       for (final list in lists) list.listId: list,
     };
-    final counts = open == null
-        ? const <TodoSmartView, int>{}
-        : todoSmartViewCounts(open, today);
+    final habitsRemaining = ref.watch(todoHabitRemainingTodayProvider);
+    final counts = <TodoSmartView, int>{
+      if (open != null) ...todoSmartViewCounts(open, today),
+      TodoSmartView.habits: ?habitsRemaining,
+    };
     final model = open == null || completed == null
         ? null
         : _model.resolve(
@@ -333,7 +337,9 @@ class _TodosPageState extends ConsumerState<TodosPage>
               _expandedSteps.add(row.todoId),
         ),
       ),
-      inlinePreset: view.smart == TodoSmartView.completed
+      inlinePreset:
+          view.smart == TodoSmartView.completed ||
+              view.smart == TodoSmartView.habits
           ? null
           : _presetFor(view),
       inlineAddKey: _inlineAddKeys.putIfAbsent(
@@ -353,6 +359,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
       makeRoom: _makeRoom,
       switchMotion: _viewSwitch.motion,
       onPlanToday: () => unawaited(showTodoDayPlanSheet(context)),
+      onOpenHabits: () => _select(const TodoView.smart(TodoSmartView.habits)),
       onPickDay: (DateTime day) => unawaited(
         showTodoQuickAddSheet(
           context,

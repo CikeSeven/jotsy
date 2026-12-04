@@ -20700,4 +20700,260 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get localBackupErrorUnknown => '予期しないエラーが発生しました';
+
+  @override
+  String get todoViewHabits => '習慣';
+
+  @override
+  String todoHabitHeroRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '今日はあと$count件',
+      zero: '今日はすべて完了',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitTodayTitle => '今日の習慣';
+
+  @override
+  String get todoHabitTodayAllDone => '今日の習慣はすべて完了';
+
+  @override
+  String get todoHabitSeeAll => 'すべて';
+
+  @override
+  String get todoHabitNew => '新しい習慣';
+
+  @override
+  String get todoHabitEdit => '習慣を編集';
+
+  @override
+  String get todoHabitNameHint => '名前（例：水を飲む）';
+
+  @override
+  String get todoHabitTemplateWater => '水を飲む';
+
+  @override
+  String get todoHabitTemplateRun => 'ランニング';
+
+  @override
+  String get todoHabitTemplateWords => '単語を覚える';
+
+  @override
+  String get todoHabitTemplateRead => '読書';
+
+  @override
+  String get todoHabitKindLabel => 'タイプ';
+
+  @override
+  String get todoHabitKindCheck => 'チェック';
+
+  @override
+  String get todoHabitKindAmount => '数量';
+
+  @override
+  String get todoHabitKindDuration => '時間';
+
+  @override
+  String get todoHabitGoalLabel => '目標';
+
+  @override
+  String get todoHabitPeriodDayShort => '毎日';
+
+  @override
+  String get todoHabitPeriodWeekShort => '毎週';
+
+  @override
+  String get todoHabitModeAtLeast => '以上';
+
+  @override
+  String get todoHabitModeAtMost => '以下';
+
+  @override
+  String get todoHabitModeAtMostHint => '目標を超えなければ達成。コーヒーやスマホを控えたいときに';
+
+  @override
+  String get todoHabitPeriodWeekHint => '週（月〜日）の合計で目標に届けば達成';
+
+  @override
+  String get todoHabitGoalHint => '数値';
+
+  @override
+  String get todoHabitUnitHint => '単位';
+
+  @override
+  String get todoHabitMinutesUnit => '分';
+
+  @override
+  String todoHabitTimesUnit(int count) {
+    return '回';
+  }
+
+  @override
+  String todoHabitDaysPerWeekUnit(int count) {
+    return '日 / 週';
+  }
+
+  @override
+  String get todoHabitScheduleLabel => '実施日';
+
+  @override
+  String get todoHabitScheduleDaily => '毎日';
+
+  @override
+  String get todoHabitScheduleWeekdays => '曜日指定';
+
+  @override
+  String get todoHabitScheduleTimes => '週に数日';
+
+  @override
+  String todoHabitTimesPerWeek(int count) {
+    return '週$count日';
+  }
+
+  @override
+  String get todoHabitPeriodWeek => '週の合計';
+
+  @override
+  String get todoHabitWeekdaySeparator => '・';
+
+  @override
+  String get todoHabitPresetsLabel => 'クイック追加';
+
+  @override
+  String get todoHabitPresetsHint => '例：250 500（最大 4 個）';
+
+  @override
+  String todoHabitTimes(int count) {
+    return '$count 回';
+  }
+
+  @override
+  String todoHabitProgressTimes(String current, String goal) {
+    return '$current / $goal 回';
+  }
+
+  @override
+  String todoHabitProgressMinutes(String current, String goal) {
+    return '$current / $goal 分';
+  }
+
+  @override
+  String todoHabitGoalAtLeast(String amount) {
+    return '$amount以上';
+  }
+
+  @override
+  String todoHabitGoalAtMost(String amount) {
+    return '$amount以下';
+  }
+
+  @override
+  String get todoHabitChecked => 'チェックしました';
+
+  @override
+  String todoHabitLogged(String amount) {
+    return '$amount を記録しました';
+  }
+
+  @override
+  String get todoHabitRestNotice => '休息日にしました。連続記録は途切れません';
+
+  @override
+  String get todoHabitLogDeleted => '記録を削除しました';
+
+  @override
+  String get todoHabitEndedNotice => '習慣を終了しました。記録は残ります';
+
+  @override
+  String get todoHabitDeleteTitle => 'この習慣を削除しますか？';
+
+  @override
+  String todoHabitDeleteBody(int days) {
+    return '$days 日分の記録も一緒に削除されます。';
+  }
+
+  @override
+  String get todoHabitDeletedNotice => '習慣を削除しました';
+
+  @override
+  String get todoHabitLogCustom => 'カスタム';
+
+  @override
+  String get todoHabitLogCustomTitle => '数値を記録';
+
+  @override
+  String get todoHabitLogAction => '記録';
+
+  @override
+  String get todoHabitCheckIn => 'チェック';
+
+  @override
+  String get todoHabitRestAction => '休息日にする';
+
+  @override
+  String get todoHabitRestLabel => '休息日';
+
+  @override
+  String get todoHabitReached => '達成';
+
+  @override
+  String todoHabitRemaining(String amount) {
+    return 'あと $amount';
+  }
+
+  @override
+  String todoHabitOver(String amount) {
+    return '$amount オーバー';
+  }
+
+  @override
+  String todoHabitAllowance(String amount) {
+    return '残り $amount';
+  }
+
+  @override
+  String get todoHabitEnd => '習慣を終了';
+
+  @override
+  String get todoHabitResume => '再開';
+
+  @override
+  String get todoHabitEndedLabel => '終了';
+
+  @override
+  String todoHabitEndedSection(int count) {
+    return '終了 · $count';
+  }
+
+  @override
+  String get todoHabitStatCurrentStreak => '現在の連続';
+
+  @override
+  String get todoHabitStatBestStreak => '最長連続';
+
+  @override
+  String get todoHabitStatTotal => '累計';
+
+  @override
+  String get todoHabitStatRate30 => '直近 30 日の達成率';
+
+  @override
+  String todoHabitStreakDays(int count) {
+    return '$count 日';
+  }
+
+  @override
+  String todoHabitStreakWeeks(int count) {
+    return '$count 週';
+  }
+
+  @override
+  String get todoHabitEmpty => '習慣はまだありません';
+
+  @override
+  String get todoHabitEmptyHint => '＋ から作成：水を飲む、ランニング、単語…';
 }

@@ -36538,6 +36538,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unexpected error'**
   String get localBackupErrorUnknown;
+
+  /// To-do view: Habits (daily check-ins).
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get todoViewHabits;
+
+  /// Habits view overview card: habits still to do today.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{All done today} =1{1 left today} other{{count} left today}}'**
+  String todoHabitHeroRemaining(int count);
+
+  /// Today view: heading of the habit check-in strip.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s habits'**
+  String get todoHabitTodayTitle;
+
+  /// Today view: habit strip heading once every habit due today is done.
+  ///
+  /// In en, this message translates to:
+  /// **'All habits done'**
+  String get todoHabitTodayAllDone;
+
+  /// Today view habit strip: button that opens the Habits view.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get todoHabitSeeAll;
+
+  /// Habit editor title when creating.
+  ///
+  /// In en, this message translates to:
+  /// **'New habit'**
+  String get todoHabitNew;
+
+  /// Habit editor title when editing.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit habit'**
+  String get todoHabitEdit;
+
+  /// Habit editor: name field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, e.g. Drink water'**
+  String get todoHabitNameHint;
+
+  /// Habit editor template chip and default name: drink water.
+  ///
+  /// In en, this message translates to:
+  /// **'Drink water'**
+  String get todoHabitTemplateWater;
+
+  /// Habit editor template chip and default name: running.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get todoHabitTemplateRun;
+
+  /// Habit editor template chip and default name: learning vocabulary.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocabulary'**
+  String get todoHabitTemplateWords;
+
+  /// Habit editor template chip and default name: reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get todoHabitTemplateRead;
+
+  /// Habit editor: section label for the habit type.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get todoHabitKindLabel;
+
+  /// Habit type: a simple check-off.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get todoHabitKindCheck;
+
+  /// Habit type: a measured amount (ml, km, pages…).
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get todoHabitKindAmount;
+
+  /// Habit type: time spent in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get todoHabitKindDuration;
+
+  /// Habit editor: section label for the goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get todoHabitGoalLabel;
+
+  /// Habit editor: goal counted per day.
+  ///
+  /// In en, this message translates to:
+  /// **'Per day'**
+  String get todoHabitPeriodDayShort;
+
+  /// Habit editor: goal counted per week.
+  ///
+  /// In en, this message translates to:
+  /// **'Per week'**
+  String get todoHabitPeriodWeekShort;
+
+  /// Habit editor: goal is a minimum.
+  ///
+  /// In en, this message translates to:
+  /// **'At least'**
+  String get todoHabitModeAtLeast;
+
+  /// Habit editor: goal is a limit not to exceed.
+  ///
+  /// In en, this message translates to:
+  /// **'At most'**
+  String get todoHabitModeAtMost;
+
+  /// Habit editor: explains an at-most goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Done as long as you stay within it, e.g. less coffee or screen time.'**
+  String get todoHabitModeAtMostHint;
+
+  /// Habit editor: explains a weekly goal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach the total any time during the week (Mon–Sun).'**
+  String get todoHabitPeriodWeekHint;
+
+  /// Habit editor goal field and custom amount dialog: number hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get todoHabitGoalHint;
+
+  /// Habit editor: unit field hint (ml, km, pages…).
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get todoHabitUnitHint;
+
+  /// Habit editor and amount dialog: suffix for minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get todoHabitMinutesUnit;
+
+  /// Habit editor: unit after the check count stepper.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{time} other{times}}'**
+  String todoHabitTimesUnit(int count);
+
+  /// Habit editor: unit after the days-per-week stepper.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{day a week} other{days a week}}'**
+  String todoHabitDaysPerWeekUnit(int count);
+
+  /// Habit editor: section label for which days count.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get todoHabitScheduleLabel;
+
+  /// Habit schedule: every day.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day'**
+  String get todoHabitScheduleDaily;
+
+  /// Habit schedule option: fixed weekdays.
+  ///
+  /// In en, this message translates to:
+  /// **'Set days'**
+  String get todoHabitScheduleWeekdays;
+
+  /// Habit schedule option: any N days a week.
+  ///
+  /// In en, this message translates to:
+  /// **'Days a week'**
+  String get todoHabitScheduleTimes;
+
+  /// Habit schedule summary: any N days a week.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Once a week} other{{count} days a week}}'**
+  String todoHabitTimesPerWeek(int count);
+
+  /// Habit schedule summary: weekly total.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly total'**
+  String get todoHabitPeriodWeek;
+
+  /// Separator between weekday names in a habit schedule summary.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get todoHabitWeekdaySeparator;
+
+  /// Habit editor: section label for quick-add amounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick add'**
+  String get todoHabitPresetsLabel;
+
+  /// Habit editor: quick-add field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 250 500 (up to 4)'**
+  String get todoHabitPresetsHint;
+
+  /// Habit amount for check habits: number of times.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 time} other{{count} times}}'**
+  String todoHabitTimes(int count);
+
+  /// Habit progress for check habits.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {goal} times'**
+  String todoHabitProgressTimes(String current, String goal);
+
+  /// Habit progress for time habits.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {goal} min'**
+  String todoHabitProgressMinutes(String current, String goal);
+
+  /// Habit goal summary: minimum amount.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {amount}'**
+  String todoHabitGoalAtLeast(String amount);
+
+  /// Habit goal summary: maximum amount.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {amount}'**
+  String todoHabitGoalAtMost(String amount);
+
+  /// Snack bar after checking in a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in'**
+  String get todoHabitChecked;
+
+  /// Snack bar after logging an amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged {amount}'**
+  String todoHabitLogged(String amount);
+
+  /// Snack bar after marking a rest day.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest day set; your streak is safe'**
+  String get todoHabitRestNotice;
+
+  /// Snack bar after deleting a habit log entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry deleted'**
+  String get todoHabitLogDeleted;
+
+  /// Snack bar after ending a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit ended; its history is kept'**
+  String get todoHabitEndedNotice;
+
+  /// Delete habit confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this habit?'**
+  String get todoHabitDeleteTitle;
+
+  /// Delete habit confirmation body: days with check-ins that go too.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day of check-ins will be deleted too.} other{{days} days of check-ins will be deleted too.}}'**
+  String todoHabitDeleteBody(int days);
+
+  /// Snack bar after deleting a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit deleted'**
+  String get todoHabitDeletedNotice;
+
+  /// Habit detail: button to log a custom amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get todoHabitLogCustom;
+
+  /// Custom amount dialog title; quick button tooltip when there are no presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Log an amount'**
+  String get todoHabitLogCustomTitle;
+
+  /// Custom amount dialog: confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get todoHabitLogAction;
+
+  /// Check in a habit (button, tooltip and log entry label).
+  ///
+  /// In en, this message translates to:
+  /// **'Check in'**
+  String get todoHabitCheckIn;
+
+  /// Habit detail: mark the selected day as a rest day.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest day'**
+  String get todoHabitRestAction;
+
+  /// Habit status / log label for a rest day.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest'**
+  String get todoHabitRestLabel;
+
+  /// Habit detail status: goal reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal reached'**
+  String get todoHabitReached;
+
+  /// Habit detail status: amount still to go.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} to go'**
+  String todoHabitRemaining(String amount);
+
+  /// Habit detail status: at-most goal exceeded by amount.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over'**
+  String todoHabitOver(String amount);
+
+  /// Habit detail status: amount still allowed by an at-most goal.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} left'**
+  String todoHabitAllowance(String amount);
+
+  /// Habit detail menu: end the habit.
+  ///
+  /// In en, this message translates to:
+  /// **'End habit'**
+  String get todoHabitEnd;
+
+  /// Habit detail menu: resume an ended habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get todoHabitResume;
+
+  /// Label for an ended habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get todoHabitEndedLabel;
+
+  /// Habits view: heading of ended habits.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended · {count}'**
+  String todoHabitEndedSection(int count);
+
+  /// Habit stats: current streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Current streak'**
+  String get todoHabitStatCurrentStreak;
+
+  /// Habit stats: best streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Best streak'**
+  String get todoHabitStatBestStreak;
+
+  /// Habit stats: all-time total.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get todoHabitStatTotal;
+
+  /// Habit stats: completion rate over the last 30 days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get todoHabitStatRate30;
+
+  /// Habit streak length in days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String todoHabitStreakDays(int count);
+
+  /// Habit streak length in weeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 week} other{{count} weeks}}'**
+  String todoHabitStreakWeeks(int count);
+
+  /// Habits view empty state.
+  ///
+  /// In en, this message translates to:
+  /// **'No habits yet'**
+  String get todoHabitEmpty;
+
+  /// Habits view empty state detail.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to start one: drink water, run, learn words…'**
+  String get todoHabitEmptyHint;
 }
 
 class _AppLocalizationsDelegate

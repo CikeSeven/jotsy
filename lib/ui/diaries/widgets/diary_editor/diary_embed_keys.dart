@@ -191,8 +191,9 @@ final af.CommandShortcutEvent diaryEmbedDeleteCommand = af.CommandShortcutEvent(
 );
 
 /// 软键盘（与桌面的文字输入）经输入法发来的编辑：上游把它们直接交给自己的
-/// 插入 / 删除 / 替换，不经快捷键列表，只能从这里接手（同
-/// DiaryTableKeyboardInterceptor，登记在它之后、Markdown 拦截器之前）。
+/// 插入 / 删除 / 替换，不经快捷键列表，只能从这里接手（排在
+/// DiaryTableKeyboardInterceptor 与 DiaryMultilineInputInterceptor 之后，
+/// 已确认的多行 / Markdown 粘贴先走多行粘贴链路）。
 ///
 /// - 删除：手机上段首退格与块上的退格走的就是这里——上游在输入法的编辑值
 ///   前垫了一个空格占位，退格删掉的是这个占位，不会发出退格键。触及嵌入块

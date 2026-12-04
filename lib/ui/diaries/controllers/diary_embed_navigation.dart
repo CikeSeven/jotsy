@@ -71,17 +71,15 @@ bool moveDiaryEmbedHorizontal(
     final af.Selection target;
     if (!extend) {
       target = af.Selection.collapsed(af.Position(path: next!.path));
-    } else if (selection.isCollapsed) {
-      target = af.Selection(
-        start: af.Position(path: next!.path),
-        end: af.Position(path: next.path, offset: 1),
-      );
-    } else if (_comparePosition(endPos, selection.start) < 0) {
+    } else if (!selection.isCollapsed &&
+        _comparePosition(endPos, selection.start) < 0) {
       final left = af.Position(path: next!.path);
       target = selection.start == left
           ? af.Selection.collapsed(left)
           : _buildExtendSelection(state, selection.start, left);
     } else {
+      // 保留段落末尾的真实文字锚点，回缩时才能回到原段落继续追加文字，复制 /
+      // 剪切由选区裁切口径排除零字边界。
       target = _buildExtendSelection(
         state,
         selection.start,
@@ -97,12 +95,8 @@ bool moveDiaryEmbedHorizontal(
     final af.Selection target;
     if (!extend) {
       target = af.Selection.collapsed(af.Position(path: prev!.path, offset: 1));
-    } else if (selection.isCollapsed) {
-      target = af.Selection(
-        start: af.Position(path: prev!.path, offset: 1),
-        end: af.Position(path: prev.path),
-      );
-    } else if (_comparePosition(endPos, selection.start) > 0) {
+    } else if (!selection.isCollapsed &&
+        _comparePosition(endPos, selection.start) > 0) {
       final right = af.Position(path: prev!.path, offset: 1);
       target = selection.start == right
           ? af.Selection.collapsed(right)

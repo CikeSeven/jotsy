@@ -251,7 +251,9 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   final DiaryBlockDragRelay _blockDragRelay = DiaryBlockDragRelay();
 
   /// 输入法剪贴板一次上屏的多行文字（见 [DiaryMultilineInputInterceptor]），
-  /// 排在表格拦截器之后；随控制器在 [_bind] 里重建。
+  /// 排在表格拦截器之后、嵌入块拦截器之前（选中或停在嵌入块上时，已确认的
+  /// 多行 / Markdown 粘贴先走 [DiaryEditorClipboard.pasteInputText]）；随控制
+  /// 器在 [_bind] 里重建。
   late DiaryMultilineInputInterceptor _multilineInterceptor;
   @override
   void initState() {
@@ -296,8 +298,8 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       if (mounted && !state.isDisposed && state == widget.controller.state) {
         state.service.keyboardService
           ?..registerInterceptor(_tableInterceptor)
-          ..registerInterceptor(_embedInterceptor)
-          ..registerInterceptor(_multilineInterceptor);
+          ..registerInterceptor(_multilineInterceptor)
+          ..registerInterceptor(_embedInterceptor);
       }
     });
   }
@@ -912,9 +914,19 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   /// 导致点按与拖动光标落不到行尾（见 [diaryVisibleBlockRange]）。
   void _syncThumbnailVisibleRange() {
     if (widget.shrinkWrap || widget.controller.isDisposed) return;
+    final positions = _scroll.itemPositionsListener.itemPositions.value;
+    if (positions.isEmpty) return;
+    // `root.children` 由上游节点按结构缓存，不复制整表；`positions` 惰性映射，
+    // 仅检查可见范围首尾两块所在的小图排。
     final range = diaryVisibleBlockRange(
-      blocks: widget.controller.document.root.children.toList(growable: false),
-      positions: _visibleItemsSnapshot(),
+      blocks: widget.controller.document.root.children,
+      positions: positions.map(
+        (pos) => (
+          index: pos.index,
+          leadingEdge: pos.itemLeadingEdge,
+          trailingEdge: pos.itemTrailingEdge,
+        ),
+      ),
       hasHeader: widget.header != null,
     );
     if (range != null && _scroll.visibleRangeNotifier.value != range) {

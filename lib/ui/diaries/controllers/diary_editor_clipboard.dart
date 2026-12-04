@@ -82,10 +82,37 @@ abstract final class DiaryEditorClipboard {
   static List<af.Node> _selectedNodes(
     DiaryEditorController controller,
     af.Selection selection,
-  ) => [
-    for (final node in controller.state.getSelectedNodes(selection: selection))
-      if (node.type == 'table/cell') ...node.children else node,
-  ];
+  ) {
+    final nodes = [
+      for (final node in controller.state.getSelectedNodes(
+        selection: selection,
+      ))
+        if (node.type == 'table/cell') ...node.children else node,
+    ];
+    // 从段落末尾向右扩选跨入嵌入块（`P:len → E:1`）或从段落开头向左扩选跨入
+    // 嵌入块（`E:0 → P:0`）时保留了真实文字锚点，首尾该段落被裁成 0 字空壳，
+    // 复制时去掉这个未选中文字的空边界节点。
+    if (nodes.length > 1 && selection.start.path < selection.end.path) {
+      final startNode = controller.state.getNodeAtPath(selection.start.path);
+      if (startNode != null &&
+          startNode.delta != null &&
+          selection.startIndex >= startNode.delta!.length &&
+          isDiaryEmbedNode(diaryShownAfter(startNode)) &&
+          (nodes.first.delta?.isEmpty ?? false)) {
+        nodes.removeAt(0);
+      }
+      final endNode = controller.state.getNodeAtPath(selection.end.path);
+      if (nodes.length > 1 &&
+          endNode != null &&
+          endNode.delta != null &&
+          selection.endIndex == 0 &&
+          isDiaryEmbedNode(diaryShownBefore(endNode)) &&
+          (nodes.last.delta?.isEmpty ?? false)) {
+        nodes.removeLast();
+      }
+    }
+    return nodes;
+  }
 
   static String _plainTextOf(List<af.Node> nodes) => diaryBlocksPlainText({
     'document': {
@@ -320,6 +347,7 @@ abstract final class DiaryEditorClipboard {
     controller.select(target);
     // 触及表格或嵌入块的选区先按本应用的规则删掉（上游的 deleteSelection 会
     // 把从表格外选进来的整个表格删掉，也会在非文字端点上断言或漏删块）。
+    af.Path? replacedEmbedInsertPath;
     if (!target.isCollapsed) {
       final effective = diaryTrimEmbedGapSelection(controller.state, target);
       if (effective == null) {
@@ -328,9 +356,35 @@ abstract final class DiaryEditorClipboard {
         await deleteDiaryTableSelection(controller.state, effective);
         if (controller.state.isDisposed) return;
       } else if (diarySelectionTouchesEmbed(controller.state, target)) {
+        final startNode = controller.document.nodeAtPath(effective.start.path);
+        final endNode = controller.document.nodeAtPath(effective.end.path);
+        if (isDiaryEmbedNode(startNode) &&
+            isDiaryEmbedNode(endNode) &&
+            (diaryShownBefore(startNode!) != null ||
+                diaryShownAfter(endNode!) != null)) {
+          replacedEmbedInsertPath = effective.start.path;
+        }
         await deleteDiaryEmbedSelection(controller.state, target);
         if (controller.state.isDisposed) return;
       }
+    }
+    // 只选中了一张或多张嵌入块并粘贴多块 / 非段落块（如标题、列表）：直接在原
+    // 嵌入块所在的路径插块，避免把相邻段落转换成标题、粘到同行或落进前一块的
+    // 列表子级 / 表格格子里。
+    if (replacedEmbedInsertPath != null &&
+        diaryEmbedAtCaret(controller.state) == null &&
+        (nodes.length > 1 || nodes.first.type != kDiaryBlockParagraph)) {
+      final last = nodes.last;
+      final transaction = controller.state.transaction
+        ..insertNodes(replacedEmbedInsertPath, nodes)
+        ..afterSelection = af.Selection.collapsed(
+          af.Position(
+            path: replacedEmbedInsertPath.nextNPath(nodes.length - 1),
+            offset: last.delta?.length ?? 1,
+          ),
+        );
+      await controller.state.apply(transaction);
+      return;
     }
     // 粘进格子的只能是段落：各块的文字各成一段，媒体与表格结构丢掉。
     final caret = controller.selection;

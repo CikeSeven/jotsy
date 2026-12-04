@@ -13,13 +13,17 @@ import 'package:node_diary/ui/diaries/controllers/diary_editor_clipboard.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_embed_navigation.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_embed_selection.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_table_selection.dart';
 import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
 import 'package:node_diary/ui/diaries/models/diary_thumbnail_rows.dart';
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_selection_gestures.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_embed_caret_input.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_embed_keys.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_table_keyboard_interceptor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_table_shortcuts.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 
 import '../../../support/expressive_test_theme.dart';
@@ -586,6 +590,175 @@ void main() {
           allThumbs.document.root.children.map((n) => n.attributes['url']),
           ['/missing/a.jpg', '/missing/b.jpg', '/missing/c.jpg'],
         );
+
+        // 段落末尾按 Shift+→ 跨过独立图片再按 Shift+←，应回到原段落末尾而非图片左侧；
+        // 剪切该选区时只删图片且保留原段落文字、剪贴板只含该图片。
+        final paraThenImg = _document([_p('hello'), _image('solo')]);
+        paraThenImg.select(_caret([0], 5));
+        expect(
+          moveDiaryEmbedHorizontal(
+            paraThenImg.state,
+            forward: true,
+            extend: true,
+          ),
+          isTrue,
+        );
+        expect(
+          paraThenImg.selection,
+          af.Selection(
+            start: af.Position(path: [0], offset: 5),
+            end: af.Position(path: [1], offset: 1),
+          ),
+        );
+        expect(
+          moveDiaryEmbedHorizontal(
+            paraThenImg.state,
+            forward: false,
+            extend: true,
+          ),
+          isTrue,
+        );
+        expect(paraThenImg.selection, _caret([0], 5));
+        expect(
+          moveDiaryEmbedHorizontal(
+            paraThenImg.state,
+            forward: true,
+            extend: true,
+          ),
+          isTrue,
+        );
+        await DiaryEditorClipboard.cut(paraThenImg);
+        expect(paraThenImg.document.root.children.length, 1);
+        expect(
+          paraThenImg.document.root.children[0].delta!.toPlainText(),
+          'hello',
+        );
+        expect(paraThenImg.selection, _caret([0], 5));
+        final pastedSolo = DiaryEditorController();
+        addTearDown(pastedSolo.dispose);
+        await DiaryEditorClipboard.paste(pastedSolo);
+        expect(
+          pastedSolo.document.root.children
+              .where((n) => n.type == 'image')
+              .map((n) => n.attributes['url']),
+          ['/missing/solo.jpg'],
+        );
+
+        // 对称：图片后紧跟段落开头按 Shift+← 再按 Shift+→，回到原段落开头。
+        final imgThenPara = _document([_image('solo'), _p('world')]);
+        imgThenPara.select(_caret([1], 0));
+        expect(
+          moveDiaryEmbedHorizontal(
+            imgThenPara.state,
+            forward: false,
+            extend: true,
+          ),
+          isTrue,
+        );
+        expect(
+          imgThenPara.selection,
+          af.Selection(
+            start: af.Position(path: [1], offset: 0),
+            end: af.Position(path: [0], offset: 0),
+          ),
+        );
+        expect(
+          moveDiaryEmbedHorizontal(
+            imgThenPara.state,
+            forward: true,
+            extend: true,
+          ),
+          isTrue,
+        );
+        expect(imgThenPara.selection, _caret([1], 0));
+      },
+    );
+
+    test(
+      'deleting a table selection ending at a trailing image left edge keeps '
+      'the unhighlighted image on both keyboard and IME paths',
+      () async {
+        Map<String, Object?> tableBlock(String cellText) => {
+          'type': kDiaryBlockTable,
+          'data': {'colsLen': 1, 'rowsLen': 1},
+          'children': [
+            {
+              'type': kDiaryBlockTableCell,
+              'data': {'colPosition': 0, 'rowPosition': 0},
+              'children': [_p(cellText)],
+            },
+          ],
+        };
+
+        // 1. 直接调用 deleteDiaryTableSelection（硬键盘表格退格 / Delete 共用）。
+        final hard = _document([tableBlock('hello'), _image('after')]);
+        hard.select(
+          af.Selection(
+            start: af.Position(path: [0, 0, 0], offset: 2),
+            end: af.Position(path: [1], offset: 0),
+          ),
+        );
+        final backspace = diaryTableCommandShortcuts().firstWhere(
+          (event) => event.key == 'diary_table_backspace',
+        );
+        expect(backspace.handler(hard.state), KeyEventResult.handled);
+        await Future<void>.delayed(Duration.zero);
+        expect(hard.document.root.children.length, 2);
+        expect(
+          hard.document.root.children[1].attributes['url'],
+          '/missing/after.jpg',
+        );
+        expect(hard.document.nodeAtPath([0, 0, 0])!.delta!.toPlainText(), 'he');
+
+        // 2. 软键盘表格拦截器退格同样保留末尾未选中的图片。
+        final soft = _document([tableBlock('hello'), _image('after')]);
+        soft.select(
+          af.Selection(
+            start: af.Position(path: [0, 0, 0], offset: 1),
+            end: af.Position(path: [1], offset: 0),
+          ),
+        );
+        final tableInterceptor = DiaryTableKeyboardInterceptor();
+        expect(
+          await tableInterceptor.interceptDelete(
+            const TextEditingDeltaDeletion(
+              oldText: 'hello',
+              deletedRange: TextRange.collapsed(0),
+              selection: TextSelection.collapsed(offset: 0),
+              composing: TextRange.empty,
+            ),
+            soft.state,
+          ),
+          isTrue,
+        );
+        expect(soft.document.root.children.length, 2);
+        expect(
+          soft.document.root.children[1].attributes['url'],
+          '/missing/after.jpg',
+        );
+        expect(soft.document.nodeAtPath([0, 0, 0])!.delta!.toPlainText(), 'h');
+
+        // 3. 图片右侧（offset 1）拖进紧随其后的表格格子里再删，同样保留图片。
+        final leading = _document([_image('before'), tableBlock('hello')]);
+        leading.select(
+          af.Selection(
+            start: af.Position(path: [0], offset: 1),
+            end: af.Position(path: [1, 0, 0], offset: 3),
+          ),
+        );
+        expect(
+          await deleteDiaryTableSelection(leading.state, leading.selection!),
+          isTrue,
+        );
+        expect(leading.document.root.children.length, 2);
+        expect(
+          leading.document.root.children[0].attributes['url'],
+          '/missing/before.jpg',
+        );
+        expect(
+          leading.document.nodeAtPath([1, 0, 0])!.delta!.toPlainText(),
+          'lo',
+        );
       },
     );
   });
@@ -840,19 +1013,44 @@ void main() {
           ),
           isTrue,
         );
-        // 跨块选区起点落在 A 右侧（A:1 → B:1）时，A 不应绘制选中高亮。
-        final gapSelection = af.Selection(
+        // 跨块选区起点落在 A 右侧（A:1 → B:1）或终点落在 C 左侧（B:0 → C:0）时，
+        // 未覆盖图片返回单条 0 宽边缘矩形：BlockSelectionArea 不绘制高亮底色，
+        // MobileSelectionServiceWidget 仍能据此在端点绘制选区把手。
+        final gapStartSelection = af.Selection(
           start: af.Position(path: [0], offset: 1),
           end: af.Position(path: [1], offset: 1),
         );
+        final aRects = _block(
+          controller,
+          0,
+        ).selectable!.getRectsInSelection(gapStartSelection);
+        expect(aRects, hasLength(1));
+        expect(aRects.single.width, 0);
+        expect(aRects.single.height, greaterThan(0));
         expect(
-          _block(controller, 0).selectable!.getRectsInSelection(gapSelection),
-          isEmpty,
+          _block(controller, 0).selectable!.getRectsInSelection(
+            af.Selection.collapsed(af.Position(path: [0], offset: 1)),
+          ),
+          aRects,
         );
-        expect(
-          _block(controller, 1).selectable!.getRectsInSelection(gapSelection),
-          isNotEmpty,
+        final bRects = _block(
+          controller,
+          1,
+        ).selectable!.getRectsInSelection(gapStartSelection);
+        expect(bRects, hasLength(1));
+        expect(bRects.single.width, greaterThan(0));
+
+        final gapEndSelection = af.Selection(
+          start: af.Position(path: [1], offset: 0),
+          end: af.Position(path: [2], offset: 0),
         );
+        final cRects = _block(
+          controller,
+          2,
+        ).selectable!.getRectsInSelection(gapEndSelection);
+        expect(cRects, hasLength(1));
+        expect(cRects.single.width, 0);
+        expect(cRects.single.height, greaterThan(0));
         await unmount(tester);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
@@ -933,10 +1131,104 @@ void main() {
         expect(
           controller.selection,
           af.Selection(
-            start: af.Position(path: [0], offset: 1),
+            start: af.Position(path: [1], offset: 0),
             end: af.Position(path: [0], offset: 0),
           ),
         );
+        await unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'replacing a selected thumbnail via IME multiline paste splits lines and '
+      'converts Markdown instead of flattening into one paragraph',
+      (tester) async {
+        final controller = _document([_thumb('a'), _thumb('b'), _thumb('c')]);
+        await pump(tester, controller, selection: _caret([0], 1));
+        // 模拟软键盘在嵌入块旁连接输入法，再以选择模式选中 B（[1]:0 → [1]:1）。
+        expect(DiaryEmbedCaretInput.attach(controller.state), isTrue);
+        await tester.pump();
+        expect(
+          moveDiaryEmbedHorizontal(
+            controller.state,
+            forward: true,
+            extend: true,
+          ),
+          isTrue,
+        );
+        await tester.pump();
+
+        // 通过编辑器的输入法拦截链提交多行纯文本：应替换 B 并拆为两段，保留 A、C。
+        const multiline = '第一行\n第二行';
+        final state = tester.testTextInput.editingState!;
+        final oldText = state['text'] as String;
+        final caret = state['selectionBase'] as int;
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text:
+                '${oldText.substring(0, caret)}$multiline${oldText.substring(caret)}',
+            selection: TextSelection.collapsed(
+              offset: caret + multiline.length,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.document.root.children.map((n) => n.type).toList(), [
+          'image',
+          'paragraph',
+          'paragraph',
+          'image',
+        ]);
+        expect(
+          controller.document.root.children[0].attributes['url'],
+          '/missing/a.jpg',
+        );
+        expect(
+          controller.document.root.children[1].delta!.toPlainText(),
+          '第一行',
+        );
+        expect(
+          controller.document.root.children[2].delta!.toPlainText(),
+          '第二行',
+        );
+        expect(
+          controller.document.root.children[3].attributes['url'],
+          '/missing/c.jpg',
+        );
+
+        // 选中最后一张小图 C 后提交多行 Markdown：应转为标题与列表。
+        controller.select(
+          af.Selection(
+            start: af.Position(path: [3], offset: 0),
+            end: af.Position(path: [3], offset: 1),
+          ),
+        );
+        await tester.pumpAndSettle();
+        const markdown = '# 标题\n- 条目';
+        final state2 = tester.testTextInput.editingState!;
+        final oldText2 = state2['text'] as String;
+        final caret2 = state2['selectionBase'] as int;
+        tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text:
+                '${oldText2.substring(0, caret2)}$markdown${oldText2.substring(caret2)}',
+            selection: TextSelection.collapsed(
+              offset: caret2 + markdown.length,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.document.root.children.map((n) => n.type).toList(), [
+          'image',
+          'paragraph',
+          'paragraph',
+          'heading',
+          'bulleted_list',
+        ]);
+        expect(controller.document.root.children[3].delta!.toPlainText(), '标题');
+        expect(controller.document.root.children[4].delta!.toPlainText(), '条目');
+        expect(tester.takeException(), isNull);
         await unmount(tester);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),

@@ -9,6 +9,7 @@ import '../../controllers/diary_editor_controller.dart';
 import '../../controllers/diary_toggle_editing.dart';
 import '../../controllers/diary_toggle_state.dart';
 import 'diary_block_marker_metrics.dart';
+import 'diary_text_background.dart';
 
 /// 折叠块（`toggle_list`）：标题行 = 行首的展开 / 收起标记 + 标题文字，展开
 /// 时子块（折叠的内容）按列表子块的缩进排在下面，收起时子块整个不建。
@@ -31,10 +32,12 @@ class DiaryToggleBlockBuilder extends af.BlockComponentBuilder {
     super.configuration,
     required this.markers,
     required this.controller,
+    this.backgroundStore,
   });
 
   final DiaryMarkerMetrics markers;
   final DiaryEditorController controller;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   af.BlockComponentWidget build(
@@ -47,6 +50,7 @@ class DiaryToggleBlockBuilder extends af.BlockComponentBuilder {
       configuration: configuration,
       markers: markers,
       controller: controller,
+      backgroundStore: backgroundStore,
     );
   }
 
@@ -62,10 +66,12 @@ class DiaryToggleBlock extends af.BlockComponentStatefulWidget {
     super.configuration = const af.BlockComponentConfiguration(),
     required this.markers,
     required this.controller,
+    this.backgroundStore,
   });
 
   final DiaryMarkerMetrics markers;
   final DiaryEditorController controller;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   State<DiaryToggleBlock> createState() => _DiaryToggleBlockState();
@@ -138,6 +144,31 @@ class _DiaryToggleBlockState extends State<DiaryToggleBlock>
     // 块的上下间距分别放进标记与标题里，而不是包在整行外面：标记的点按区
     // 连同上下间距一起算（标记格本身只有首行高），点按标记行的上下边缘
     // 也能展开 / 收起；排出来的位置与整行外包间距完全相同。
+    Widget richText = af.AppFlowyRichText(
+      key: forwardKey,
+      delegate: this,
+      node: widget.node,
+      editorState: editorState,
+      textAlign: alignment?.toTextAlign ?? textAlign,
+      placeholderText: placeholderText,
+      textSpanDecorator: (textSpan) =>
+          textSpan.updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
+      placeholderTextSpanDecorator: (textSpan) => textSpan.updateTextStyle(
+        placeholderTextStyleWithTextSpan(textSpan: textSpan),
+      ),
+      textDirection: textDirection,
+      cursorColor: editorState.editorStyle.cursorColor,
+      selectionColor: editorState.editorStyle.selectionColor,
+      cursorWidth: editorState.editorStyle.cursorWidth,
+    );
+    final backgroundStore = widget.backgroundStore;
+    if (backgroundStore != null) {
+      richText = DiaryTextBackgroundLayer(
+        node: widget.node,
+        store: backgroundStore,
+        child: richText,
+      );
+    }
     Widget child = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       textDirection: textDirection,
@@ -150,28 +181,7 @@ class _DiaryToggleBlockState extends State<DiaryToggleBlock>
           onToggle: _toggle,
         ),
         Expanded(
-          child: Padding(
-            padding: padding,
-            child: af.AppFlowyRichText(
-              key: forwardKey,
-              delegate: this,
-              node: widget.node,
-              editorState: editorState,
-              textAlign: alignment?.toTextAlign ?? textAlign,
-              placeholderText: placeholderText,
-              textSpanDecorator: (textSpan) => textSpan.updateTextStyle(
-                textStyleWithTextSpan(textSpan: textSpan),
-              ),
-              placeholderTextSpanDecorator: (textSpan) =>
-                  textSpan.updateTextStyle(
-                    placeholderTextStyleWithTextSpan(textSpan: textSpan),
-                  ),
-              textDirection: textDirection,
-              cursorColor: editorState.editorStyle.cursorColor,
-              selectionColor: editorState.editorStyle.selectionColor,
-              cursorWidth: editorState.editorStyle.cursorWidth,
-            ),
-          ),
+          child: Padding(padding: padding, child: richText),
         ),
       ],
     );

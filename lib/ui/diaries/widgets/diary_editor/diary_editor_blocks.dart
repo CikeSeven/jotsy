@@ -23,6 +23,7 @@ import 'diary_mind_map_block.dart';
 import 'diary_paragraph_block.dart';
 import 'diary_quote_bar.dart';
 import 'diary_table_block.dart';
+import 'diary_text_background.dart';
 import 'diary_toggle_block.dart';
 
 /// 原生块组件的单一注册点：共享排版、段落首行缩进、行首标记（列表、待办、
@@ -42,8 +43,13 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
   required bool foldLongImages,
   ValueChanged<DiaryLinkTarget>? onOpenLink,
   VideoPosterCache? videoPosters,
+  DiaryTextBackgroundStore? backgroundStore,
   Map<String, af.BlockComponentBuilder> overrides = const {},
 }) {
+  af.BlockComponentBuilder wrapUpstream(af.BlockComponentBuilder inner) =>
+      backgroundStore == null
+      ? inner
+      : DiaryBackgroundBlockBuilder(inner: inner, store: backgroundStore);
   final body = diaryEditorBodyStyle(context, appearance);
   final markers = DiaryMarkerMetrics.measure(
     body,
@@ -73,61 +79,76 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
       firstLineIndent: appearance.typography.firstLineIndentExtent,
       markedFirstLineIndent:
           appearance.typography.paragraphFirstLineIndentExtent,
+      backgroundStore: backgroundStore,
     ),
     'heading': DiaryHeadingBlockBuilder(
       configuration: text,
       editorState: controller.state,
       textStyleBuilder: (level) => diaryHeadingTextStyle(appearance, level),
+      backgroundStore: backgroundStore,
     ),
-    'bulleted_list': af.BulletedListBlockComponentBuilder(
-      configuration: text,
-      iconBuilder: (context, node) =>
-          DiaryBulletMarker(node: node, metrics: markers),
+    'bulleted_list': wrapUpstream(
+      af.BulletedListBlockComponentBuilder(
+        configuration: text,
+        iconBuilder: (context, node) =>
+            DiaryBulletMarker(node: node, metrics: markers),
+      ),
     ),
-    'numbered_list': af.NumberedListBlockComponentBuilder(
-      configuration: text,
-      iconBuilder: (context, node, _) =>
-          DiaryNumberMarker(node: node, metrics: markers, textStyle: body),
+    'numbered_list': wrapUpstream(
+      af.NumberedListBlockComponentBuilder(
+        configuration: text,
+        iconBuilder: (context, node, _) =>
+            DiaryNumberMarker(node: node, metrics: markers, textStyle: body),
+      ),
     ),
     // 竖条与相邻的引用相接时画进本块的上下留白（padding + margin），
     // 连续几行引用连成一条，见 DiaryQuoteBar。
-    'quote': af.QuoteBlockComponentBuilder(
-      configuration: text,
-      iconBuilder: (context, node) => DiaryQuoteBar(
-        node: node,
-        blockInsets: text.padding(node) + text.margin(node),
+    'quote': wrapUpstream(
+      af.QuoteBlockComponentBuilder(
+        configuration: text,
+        iconBuilder: (context, node) => DiaryQuoteBar(
+          node: node,
+          blockInsets: text.padding(node) + text.margin(node),
+        ),
       ),
     ),
-    'callout': DiaryCalloutBlockBuilder(configuration: text, markers: markers),
+    'callout': DiaryCalloutBlockBuilder(
+      configuration: text,
+      markers: markers,
+      backgroundStore: backgroundStore,
+    ),
     'toggle_list': DiaryToggleBlockBuilder(
       configuration: text,
       markers: markers,
       controller: controller,
+      backgroundStore: backgroundStore,
     ),
-    'todo_list': af.TodoListBlockComponentBuilder(
-      configuration: text,
-      // 勾选后文字转为次要色并划线，划线与文字同色、不抢眼。
-      textStyleBuilder: (checked) => checked
-          ? TextStyle(
-              color: colors.onSurfaceVariant,
-              decoration: TextDecoration.lineThrough,
-              decorationColor: colors.onSurfaceVariant,
-            )
-          : const TextStyle(),
-      iconBuilder: (context, node, onCheck) => DiaryTodoCheckbox(
-        checked: node.attributes['checked'] == true,
-        metrics: markers,
-        semanticLabel: DiaryToolbarItem.checkList.label(context.l10n),
-        onToggle: controller.readOnly && !todoToggle
-            ? null
-            : () {
-                final transaction = controller.state.transaction
-                  ..updateNode(node, {
-                    'checked': node.attributes['checked'] != true,
-                  })
-                  ..afterSelection = controller.selection;
-                controller.apply(transaction, allowReadOnly: true);
-              },
+    'todo_list': wrapUpstream(
+      af.TodoListBlockComponentBuilder(
+        configuration: text,
+        // 勾选后文字转为次要色并划线，划线与文字同色、不抢眼。
+        textStyleBuilder: (checked) => checked
+            ? TextStyle(
+                color: colors.onSurfaceVariant,
+                decoration: TextDecoration.lineThrough,
+                decorationColor: colors.onSurfaceVariant,
+              )
+            : const TextStyle(),
+        iconBuilder: (context, node, onCheck) => DiaryTodoCheckbox(
+          checked: node.attributes['checked'] == true,
+          metrics: markers,
+          semanticLabel: DiaryToolbarItem.checkList.label(context.l10n),
+          onToggle: controller.readOnly && !todoToggle
+              ? null
+              : () {
+                  final transaction = controller.state.transaction
+                    ..updateNode(node, {
+                      'checked': node.attributes['checked'] != true,
+                    })
+                    ..afterSelection = controller.selection;
+                  controller.apply(transaction, allowReadOnly: true);
+                },
+        ),
       ),
     ),
     'code': DiaryCodeBlockBuilder(
@@ -140,6 +161,7 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
       ),
       look: code,
       tracker: tracker,
+      backgroundStore: backgroundStore,
     ),
     // 独占一行的 1dp 细线，上下各留 12dp（DESIGN §3.2）。
     'divider': DiaryDividerBlockBuilder(

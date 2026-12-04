@@ -2,6 +2,7 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 
 import '../diary_toc/diary_toc_glow.dart';
+import 'diary_text_background.dart';
 
 /// 标题块组件：与上游 `HeadingBlockComponentBuilder` 逐像素一致，仅在文字背后
 /// 挂载 [DiaryHeadingGlowBackdrop]，供标题目录跳转到达时画一次短暂微光（#406）。
@@ -13,10 +14,12 @@ class DiaryHeadingBlockBuilder extends af.BlockComponentBuilder {
     super.configuration,
     required this.editorState,
     this.textStyleBuilder,
+    this.backgroundStore,
   });
 
   final af.EditorState editorState;
   final TextStyle Function(int level)? textStyleBuilder;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   af.BlockComponentWidget build(
@@ -29,6 +32,7 @@ class DiaryHeadingBlockBuilder extends af.BlockComponentBuilder {
       editorState: editorState,
       configuration: configuration,
       textStyleBuilder: textStyleBuilder,
+      backgroundStore: backgroundStore,
       showActions: showActions(node),
       actionBuilder: (context, state) =>
           actionBuilder(blockComponentContext, state),
@@ -48,10 +52,12 @@ class DiaryHeadingBlock extends af.BlockComponentStatefulWidget {
     super.actionTrailingBuilder,
     super.configuration = const af.BlockComponentConfiguration(),
     this.textStyleBuilder,
+    this.backgroundStore,
   });
 
   final af.EditorState editorState;
   final TextStyle Function(int level)? textStyleBuilder;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   State<DiaryHeadingBlock> createState() => _DiaryHeadingBlockState();
@@ -94,6 +100,43 @@ class _DiaryHeadingBlockState extends State<DiaryHeadingBlock>
       layoutDirection: Directionality.maybeOf(context),
     );
 
+    Widget richText = af.AppFlowyRichText(
+      key: forwardKey,
+      delegate: this,
+      node: widget.node,
+      editorState: editorState,
+      textAlign: alignment?.toTextAlign ?? textAlign,
+      textSpanDecorator: (textSpan) {
+        var result = textSpan.updateTextStyle(
+          textStyleWithTextSpan(textSpan: textSpan),
+        );
+        result = result.updateTextStyle(
+          widget.textStyleBuilder?.call(level) ?? _defaultTextStyle(level),
+        );
+        return result;
+      },
+      placeholderText: placeholderText,
+      placeholderTextSpanDecorator: (textSpan) => textSpan
+          .updateTextStyle(
+            widget.textStyleBuilder?.call(level) ?? _defaultTextStyle(level),
+          )
+          .updateTextStyle(
+            placeholderTextStyleWithTextSpan(textSpan: textSpan),
+          ),
+      textDirection: textDirection,
+      cursorColor: editorState.editorStyle.cursorColor,
+      selectionColor: editorState.editorStyle.selectionColor,
+      cursorWidth: editorState.editorStyle.cursorWidth,
+    );
+    final backgroundStore = widget.backgroundStore;
+    if (backgroundStore != null) {
+      richText = DiaryTextBackgroundLayer(
+        node: widget.node,
+        store: backgroundStore,
+        child: richText,
+      );
+    }
+
     Widget child = DiaryHeadingGlowBackdrop(
       node: widget.node,
       child: Container(
@@ -103,40 +146,7 @@ class _DiaryHeadingBlockState extends State<DiaryHeadingBlock>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           textDirection: textDirection,
-          children: [
-            Flexible(
-              child: af.AppFlowyRichText(
-                key: forwardKey,
-                delegate: this,
-                node: widget.node,
-                editorState: editorState,
-                textAlign: alignment?.toTextAlign ?? textAlign,
-                textSpanDecorator: (textSpan) {
-                  var result = textSpan.updateTextStyle(
-                    textStyleWithTextSpan(textSpan: textSpan),
-                  );
-                  result = result.updateTextStyle(
-                    widget.textStyleBuilder?.call(level) ??
-                        _defaultTextStyle(level),
-                  );
-                  return result;
-                },
-                placeholderText: placeholderText,
-                placeholderTextSpanDecorator: (textSpan) => textSpan
-                    .updateTextStyle(
-                      widget.textStyleBuilder?.call(level) ??
-                          _defaultTextStyle(level),
-                    )
-                    .updateTextStyle(
-                      placeholderTextStyleWithTextSpan(textSpan: textSpan),
-                    ),
-                textDirection: textDirection,
-                cursorColor: editorState.editorStyle.cursorColor,
-                selectionColor: editorState.editorStyle.selectionColor,
-                cursorWidth: editorState.editorStyle.cursorWidth,
-              ),
-            ),
-          ],
+          children: [Flexible(child: richText)],
         ),
       ),
     );

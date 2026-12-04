@@ -1,9 +1,10 @@
 /// 正文文字背景（用户背景色、行内代码底色、查找高亮）的纯几何排版算法。
 ///
-/// - 输入：合并前的背景区段、段落纯文本、视觉行带（`BoxHeightStyle.max`）
-///   以及各区段紧密字框查询回调（`BoxHeightStyle.tight`）、首行缩进参数；
-/// - 输出：可直接交给 Canvas 绘制、互不重叠、接缝齐平且高度与 PDF 排版一致
-///   的 [DiaryTextBackgroundRect] 列表；
+/// - 输入：合并前的背景区段、段落纯文本、视觉行带（`BoxHeightStyle.max`）、
+///   各区段紧密字框查询回调（`BoxHeightStyle.tight`）、首行缩进参数、可选的
+///   字形簇边界查询、内容区最大宽度与可见窗口范围；
+/// - 输出：可直接交给 Canvas 绘制、互不重叠、接缝齐平、不溢出内容区且高度与
+///   PDF 排版一致的 [DiaryTextBackgroundRect] 列表；
 /// - 无 Widget 依赖、无副作用，便于做完备的单元测试。
 ///
 /// 为什么放弃 Skia 原生 `TextStyle.backgroundColor`：
@@ -17,7 +18,8 @@
 /// 这里统一基于 `BoxHeightStyle.tight`（字体自然字框 ascent + descent，与
 /// PDF 导出的 `PdfFontMetrics.maxHeight` 同一口径）绘制：首行、中间行、末行
 /// 与单行（无论有无缩进与空格）高度完全一致，文字稳定居中于背景带内；行距
-/// 极小（如 1.0）导致相邻行字框物理重叠时在中线截断，避免半透明高亮叠深。
+/// 极小（如 1.0）导致相邻行水平重叠的色块物理相交时仅对相交组在中线截断，
+/// 避免半透明高亮叠深且不误裁同行独立色块。
 library;
 
 import 'dart:math' as math;
@@ -76,8 +78,8 @@ class DiaryTextBackgroundRect {
   final ui.Color color;
   final bool rounded;
 
-  /// 是否在对应边与同行邻接色块或上下紧贴行相接：相接的角不画圆角，防止
-  /// 接缝出现三角缺口。
+  /// 是否在对应边与同行邻接色块、上下紧贴行或内容区裁切边相接：相接的角不
+  /// 画圆角（防止接缝出现三角缺口），且共享边在绘制时对齐设备像素网格。
   final bool touchesLeft;
   final bool touchesRight;
   final bool touchesTop;
@@ -86,13 +88,48 @@ class DiaryTextBackgroundRect {
   /// 行内代码圆角半径（略小于 PDF 3pt，避免紧贴首尾字母边角），自动夹到短边 1/4。
   static const double inlineCodeRadius = 2.5;
 
+  /// 计算平移到 [origin] 后用于落画布的矩形；对存在邻接关系的共享边按
+  /// [devicePixelRatio] 对齐物理像素边界，消除抗锯齿圆角块与非抗锯齿直角块
+  /// 交界处的小数像素浅色竖线或微缝。
+  ui.Rect snappedPaintRect({
+    ui.Offset origin = ui.Offset.zero,
+    double devicePixelRatio = 1.0,
+  }) {
+    var left = origin.dx + rect.left;
+    var top = origin.dy + rect.top;
+    var right = origin.dx + rect.right;
+    var bottom = origin.dy + rect.bottom;
+    if (devicePixelRatio > 0 && devicePixelRatio.isFinite) {
+      double snap(double v) =>
+          (v * devicePixelRatio).roundToDouble() / devicePixelRatio;
+      if (touchesLeft) left = snap(left);
+      if (touchesRight) right = snap(right);
+      if (touchesTop) top = snap(top);
+      if (touchesBottom) bottom = snap(bottom);
+    }
+    if (right < left) right = left;
+    if (bottom < top) bottom = top;
+    return ui.Rect.fromLTRB(left, top, right, bottom);
+  }
+
   /// 当 [rounded] 为 true 且存在至少一个自由外角时返回圆角矩形；否则为 null
-  /// （调用方直接画直角矩形）。可选 [offset] 用于原地平移，避免绘制期额外分配。
-  ui.RRect? toRRect({ui.Offset offset = ui.Offset.zero}) {
+  /// （调用方直接画直角矩形）。
+  ui.RRect? toRRect({
+    ui.Offset offset = ui.Offset.zero,
+    double devicePixelRatio = 0,
+  }) {
+    final target = devicePixelRatio > 0
+        ? snappedPaintRect(origin: offset, devicePixelRatio: devicePixelRatio)
+        : (offset == ui.Offset.zero ? rect : rect.shift(offset));
+    return toRRectFor(target);
+  }
+
+  /// 基于已经平移/对齐好的 [paintRect] 构建圆角矩形；无自由外角时返回 null。
+  ui.RRect? toRRectFor(ui.Rect paintRect) {
     if (!rounded) return null;
     final r = math.min(
       inlineCodeRadius,
-      math.min(rect.width, rect.height) * 0.25,
+      math.min(paintRect.width, paintRect.height) * 0.25,
     );
     if (r <= 0.25) return null;
     final topLeft = !touchesLeft && !touchesTop
@@ -114,7 +151,7 @@ class DiaryTextBackgroundRect {
       return null;
     }
     return ui.RRect.fromRectAndCorners(
-      offset == ui.Offset.zero ? rect : rect.shift(offset),
+      paintRect,
       topLeft: topLeft,
       topRight: topRight,
       bottomLeft: bottomLeft,
@@ -148,6 +185,10 @@ class DiaryTextBackgroundRect {
 /// 查询 `[start, end)` 区间紧密字框的回调（对应 `BoxHeightStyle.tight`）。
 typedef TightBoxesQuery = List<ui.TextBox> Function(int start, int end);
 
+/// 当 UTF-16 偏移 [offset] 严格落在某个多码元字形簇内部时，返回包含它的完整
+/// 字形簇范围 `(start, end)`；若 [offset] 已在字形簇边界上则返回 null。
+typedef MidGraphemeClusterFinder = (int start, int end)? Function(int offset);
+
 /// 把按文档顺序排列的相邻同色、同圆角标志区段合并成连续区间，同时滤掉空区间
 /// 与完全透明的背景。跨加粗、斜体、链接、盘古之白切分、上下标与首行缩进的
 /// 同色片段会合为一段，避免出现内接缝或半透明叠深。
@@ -177,20 +218,148 @@ List<DiaryTextBackgroundRun> mergeAdjacentDiaryBackgroundRuns(
   return merged;
 }
 
+/// 把跨字形簇边界（如 `e` + `\u0301` 分别设不同底色，或仅附加符带底色）的
+/// 背景区间对齐到完整字形簇边界，防止 `TextPainter.getBoxesForSelection` 因
+/// 选区未完整包含字形簇而丢掉整个字形的背景。
+///
+/// 归属优先级稳定且唯一：
+/// 1. 优先归属于覆盖字形簇起点（基字符）的区段；
+/// 2. 若基字符无背景色，归属于与该字形簇相交的第一个背景区段。
+List<DiaryTextBackgroundRun> alignDiaryBackgroundRunsToGraphemeClusters(
+  List<DiaryTextBackgroundRun> runs,
+  String plainText,
+  MidGraphemeClusterFinder? findMidCluster,
+) {
+  if (runs.isEmpty || plainText.isEmpty || findMidCluster == null) {
+    return runs;
+  }
+  final length = plainText.length;
+  List<(int, int)>? splitClusters;
+
+  void checkBoundary(int offset) {
+    if (_isSafeClusterBoundary(plainText, offset)) return;
+    final cluster = findMidCluster(offset);
+    if (cluster == null) return;
+    final cStart = cluster.$1.clamp(0, length);
+    final cEnd = cluster.$2.clamp(cStart, length);
+    if (cEnd <= cStart) return;
+    final list = splitClusters ??= <(int, int)>[];
+    if (list.isEmpty || list.last != (cStart, cEnd)) {
+      list.add((cStart, cEnd));
+    }
+  }
+
+  for (final run in runs) {
+    final s = run.start.clamp(0, length);
+    final e = run.end.clamp(0, length);
+    if (e <= s) continue;
+    checkBoundary(s);
+    checkBoundary(e);
+  }
+  if (splitClusters == null || splitClusters!.isEmpty) return runs;
+
+  splitClusters!.sort((a, b) => a.$1.compareTo(b.$1));
+  // 去重并确保不重叠。
+  final clusters = <(int, int)>[];
+  for (final c in splitClusters!) {
+    if (clusters.isNotEmpty && c.$1 < clusters.last.$2) {
+      if (c.$2 > clusters.last.$2) {
+        clusters[clusters.length - 1] = (clusters.last.$1, c.$2);
+      }
+      continue;
+    }
+    if (clusters.isEmpty || clusters.last != c) clusters.add(c);
+  }
+
+  // 为每个跨边界字形簇确定唯一胜出 run，再把原 run 列表在簇边界处裁切拼接。
+  final overrides = <DiaryTextBackgroundRun>[];
+  for (final (cStart, cEnd) in clusters) {
+    DiaryTextBackgroundRun? winner;
+    for (final run in runs) {
+      if (run.end <= cStart) continue;
+      if (run.start >= cEnd) break;
+      if (run.start <= cStart && run.end > cStart) {
+        winner = run;
+        break;
+      }
+      winner ??= run;
+    }
+    if (winner != null) {
+      overrides.add(
+        DiaryTextBackgroundRun(
+          start: cStart,
+          end: cEnd,
+          color: winner.color,
+          rounded: winner.rounded,
+        ),
+      );
+    }
+  }
+
+  // 归并原 runs（挖除受影响字形簇区间）与 overrides（唯一归属的完整字形簇）。
+  final rebuilt = <DiaryTextBackgroundRun>[];
+  var ci = 0;
+  var emittedEnd = 0;
+  for (final run in runs) {
+    var cursor = math.max(run.start.clamp(0, length), emittedEnd);
+    final end = run.end.clamp(0, length);
+    if (end <= cursor) continue;
+    while (ci < overrides.length && overrides[ci].end <= cursor) {
+      rebuilt.add(overrides[ci]);
+      emittedEnd = math.max(emittedEnd, overrides[ci].end);
+      ci++;
+    }
+    while (ci < overrides.length && overrides[ci].start < end) {
+      final ov = overrides[ci];
+      if (ov.start > cursor) {
+        rebuilt.add(
+          DiaryTextBackgroundRun(
+            start: cursor,
+            end: ov.start,
+            color: run.color,
+            rounded: run.rounded,
+          ),
+        );
+      }
+      rebuilt.add(ov);
+      emittedEnd = math.max(emittedEnd, ov.end);
+      cursor = math.max(cursor, ov.end);
+      ci++;
+    }
+    if (cursor < end) {
+      rebuilt.add(
+        DiaryTextBackgroundRun(
+          start: cursor,
+          end: end,
+          color: run.color,
+          rounded: run.rounded,
+        ),
+      );
+      emittedEnd = math.max(emittedEnd, end);
+    }
+  }
+  while (ci < overrides.length) {
+    rebuilt.add(overrides[ci]);
+    ci++;
+  }
+  return mergeAdjacentDiaryBackgroundRuns(rebuilt);
+}
+
 /// 根据已排版好的段落几何，计算所有背景区段的最终绘制矩形。
 ///
 /// 关键约束：
-/// - [fullLineMaxBoxes]：全段落按 `BoxHeightStyle.max` 查询得到的行盒，用于
-///   可靠划分视觉行（即便同一行混排了 `small` 与 `huge` 字号，它们的 `max`
-///   行盒纵坐标仍一致）；
+/// - [fullLineMaxBoxes]：全段落（或可见窗口内）按 `BoxHeightStyle.max` 查询
+///   得到的行盒，用于可靠划分视觉行（即便同一行混排 `small` 与 `huge` 字号，
+///   它们的 `max` 行盒纵坐标仍一致）；
 /// - [tightBoxesForRange]：按 `BoxHeightStyle.tight` 查询指定 UTF-16 区间的
 ///   字框；
 /// - [scaledFirstLineIndent] > 0 且 [firstGraphemeLength] > 0 时，偏移 0 的
-///   首字占位会在 [indentDirection] 起始侧裁掉缩进宽度，不把缩进空白涂色；
-/// - 若段落含占位符（`\uFFFC`，即首行缩进首字或上下标），占位框高度常因
-///   `RenderParagraph` 对子组件向上取整而比同行普通文字高 0.2–0.5px；在
-///   [placeholderSnapTolerance] 容差内向同行普通文字的紧密字框对齐，保持
-///   整行上下沿严丝合缝，同时不误改显式大字号占位的高度。
+///   首字占位会在 [indentDirection] 起始侧裁掉缩进宽度，且只跳过实际被缩进
+///   改写替换掉的 [firstGraphemeLength] 个码元；
+/// - [maxWidth] 非空时将背景水平夹紧在 `[0, maxWidth]` 内，防止表格行尾空格
+///   或两端对齐造成的字框溢出涂穿网格线；
+/// - [windowStart] / [windowEnd] 用于超长段落的视口切片，仅处理落入该 UTF-16
+///   窗口的区段与普通文字纵坐标，保持帧时间与总行数无关。
 List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
   required List<DiaryTextBackgroundRun> runs,
   required String plainText,
@@ -200,25 +369,46 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
   int firstGraphemeLength = 0,
   ui.TextDirection indentDirection = ui.TextDirection.ltr,
   double placeholderSnapTolerance = 1.0,
+  double? maxWidth,
+  MidGraphemeClusterFinder? findMidGraphemeCluster,
+  int? windowStart,
+  int? windowEnd,
 }) {
   if (runs.isEmpty || plainText.isEmpty) {
     return const <DiaryTextBackgroundRect>[];
   }
   final length = plainText.length;
+  final winStart = (windowStart ?? 0).clamp(0, length);
+  final winEnd = (windowEnd ?? length).clamp(winStart, length);
+  if (winEnd <= winStart) return const <DiaryTextBackgroundRect>[];
+
+  // 先提取与当前窗口相交的区段（长段落用二分定位起点，避免 O(N) 扫描）。
+  final windowedRuns = _sliceRunsForWindow(runs, winStart, winEnd);
+  if (windowedRuns.isEmpty) return const <DiaryTextBackgroundRect>[];
+
+  final alignedRuns = alignDiaryBackgroundRunsToGraphemeClusters(
+    windowedRuns,
+    plainText,
+    findMidGraphemeCluster,
+  );
+  if (alignedRuns.isEmpty) return const <DiaryTextBackgroundRect>[];
+
   final visualLines = _extractVisualLines(fullLineMaxBoxes);
-  final hasPlaceholders = plainText.contains('\uFFFC');
+  final placeholderIndex = plainText.indexOf('\uFFFC', winStart);
+  final hasPlaceholders = placeholderIndex >= 0 && placeholderIndex < winEnd;
   if (hasPlaceholders && visualLines.isNotEmpty) {
     _populateNormalTextVerticals(
       plainText: plainText,
+      rangeStart: winStart,
+      rangeEnd: winEnd,
       visualLines: visualLines,
       tightBoxesForRange: tightBoxesForRange,
     );
   }
 
-  // 按视觉行下标分组收集每个 run 合并后的单行条带。
   final byLine = <int, List<_MutableBand>>{};
 
-  for (final run in runs) {
+  for (final run in alignedRuns) {
     final start = run.start.clamp(0, length);
     final end = run.end.clamp(0, length);
     if (end <= start || run.color.a == 0) continue;
@@ -234,28 +424,30 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
     );
     if (rawBoxes.isEmpty) continue;
 
-    // 把同一个 run 落在同一视觉行内的子框分桶，并处理占位高度吸附。
     final runPerLine = <int, List<_RawBox>>{};
     for (final box in rawBoxes) {
-      if (box.right <= box.left + _kMinExtent ||
-          box.bottom <= box.top + _kMinExtent) {
-        continue;
-      }
-      final lineIndex = _findVisualLineIndex(box.top, box.bottom, visualLines);
+      final clipped = _clipRawBoxHorizontally(box, maxWidth);
+      if (clipped == null) continue;
+      final lineIndex = _findVisualLineIndex(
+        clipped.top,
+        clipped.bottom,
+        visualLines,
+      );
       final snapped =
-          box.isPlaceholder && lineIndex >= 0 && lineIndex < visualLines.length
+          clipped.isPlaceholder &&
+              lineIndex >= 0 &&
+              lineIndex < visualLines.length
           ? _snapPlaceholderBox(
-              box,
+              clipped,
               visualLines[lineIndex].textVerticals,
               placeholderSnapTolerance,
             )
-          : box;
+          : clipped;
       (runPerLine[lineIndex] ??= <_RawBox>[]).add(snapped);
     }
 
     // 同一视觉行内，把水平相接或轻微重叠的同色框合成唯一一块连续条带；
-    // 双向文字（BiDi）在逻辑连续但视觉断开处会保留为各自独立的条带，不误涂
-    // 中间的非高亮文字。
+    // 双向文字（BiDi）在逻辑连续但视觉断开处会保留为各自独立的条带。
     for (final entry in runPerLine.entries) {
       final lineBoxes = entry.value..sort((a, b) => a.left.compareTo(b.left));
       final mergedLine = <_MutableBand>[];
@@ -267,6 +459,8 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
           last.right = math.max(last.right, box.right);
           last.top = math.min(last.top, box.top);
           last.bottom = math.max(last.bottom, box.bottom);
+          last.touchesLeft = last.touchesLeft || box.clippedLeft;
+          last.touchesRight = last.touchesRight || box.clippedRight;
         } else {
           mergedLine.add(
             _MutableBand(
@@ -276,6 +470,8 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
               bottom: box.bottom,
               color: run.color,
               rounded: run.rounded,
+              touchesLeft: box.clippedLeft,
+              touchesRight: box.clippedRight,
             ),
           );
         }
@@ -287,23 +483,40 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
   if (byLine.isEmpty) return const <DiaryTextBackgroundRect>[];
 
   final sortedLineKeys = byLine.keys.toList()..sort();
+  // 先按视觉横坐标排序并合并 BiDi 重排后视觉相邻的同色同策略条带，再处理
+  // 不同色接缝与跨行垂直防重叠。
+  _mergeVisualAdjacentBands(byLine, sortedLineKeys);
   _resolveHorizontalNeighbors(byLine, sortedLineKeys);
   _resolveVerticalNeighbors(byLine, sortedLineKeys);
 
   final out = <DiaryTextBackgroundRect>[];
   for (final key in sortedLineKeys) {
     for (final band in byLine[key]!) {
-      if (band.right <= band.left + _kMinExtent ||
+      var left = band.left;
+      var right = band.right;
+      var touchesLeft = band.touchesLeft;
+      var touchesRight = band.touchesRight;
+      if (maxWidth != null) {
+        if (left < 0) {
+          left = 0;
+          touchesLeft = true;
+        }
+        if (right > maxWidth) {
+          right = maxWidth;
+          touchesRight = true;
+        }
+      }
+      if (right <= left + _kMinExtent ||
           band.bottom <= band.top + _kMinExtent) {
         continue;
       }
       out.add(
         DiaryTextBackgroundRect(
-          rect: ui.Rect.fromLTRB(band.left, band.top, band.right, band.bottom),
+          rect: ui.Rect.fromLTRB(left, band.top, right, band.bottom),
           color: band.color,
           rounded: band.rounded,
-          touchesLeft: band.touchesLeft,
-          touchesRight: band.touchesRight,
+          touchesLeft: touchesLeft,
+          touchesRight: touchesRight,
           touchesTop: band.touchesTop,
           touchesBottom: band.touchesBottom,
         ),
@@ -313,13 +526,194 @@ List<DiaryTextBackgroundRect> computeDiaryTextBackgroundRects({
   return out;
 }
 
-/// 同行不同色条带按左缘排序，修正微小重叠或浮点细缝并标记相邻边。
+const double _kMinExtent = 0.01;
+const double _kHorizontalMergeEpsilon = 0.5;
+const double _kHorizontalTouchEpsilon = 0.75;
+const double _kVerticalTouchEpsilon = 1.0;
+
+class _VisualLine {
+  _VisualLine(this.maxTop, this.maxBottom);
+
+  double maxTop;
+  double maxBottom;
+  final List<(double top, double bottom)> textVerticals = <(double, double)>[];
+
+  double get center => (maxTop + maxBottom) / 2;
+}
+
+class _RawBox {
+  const _RawBox({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+    required this.isPlaceholder,
+    this.clippedLeft = false,
+    this.clippedRight = false,
+  });
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+  final bool isPlaceholder;
+  final bool clippedLeft;
+  final bool clippedRight;
+}
+
+class _MutableBand {
+  _MutableBand({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+    required this.color,
+    required this.rounded,
+    this.touchesLeft = false,
+    this.touchesRight = false,
+  });
+
+  double left;
+  double top;
+  double right;
+  double bottom;
+  final ui.Color color;
+  final bool rounded;
+  bool touchesLeft;
+  bool touchesRight;
+  bool touchesTop = false;
+  bool touchesBottom = false;
+}
+
+bool _isSafeClusterBoundary(String text, int offset) {
+  if (offset <= 0 || offset >= text.length) return true;
+  final prev = text.codeUnitAt(offset - 1);
+  final next = text.codeUnitAt(offset);
+  if (prev == 0xFFFC || next == 0xFFFC) return true;
+  final prevSafe =
+      (prev >= 0x20 && prev <= 0x7E) || (prev >= 0x4E00 && prev <= 0x9FFF);
+  final nextSafe =
+      (next >= 0x20 && next <= 0x7E) ||
+      (next >= 0x4E00 && next <= 0x9FFF) ||
+      next == 0x0A;
+  return prevSafe && nextSafe;
+}
+
+List<DiaryTextBackgroundRun> _sliceRunsForWindow(
+  List<DiaryTextBackgroundRun> runs,
+  int winStart,
+  int winEnd,
+) {
+  if (winStart == 0 && runs.last.end <= winEnd) return runs;
+  // runs 按 start 升序互不重叠：二分找到第一个 end > winStart 的区段。
+  var lo = 0;
+  var hi = runs.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (runs[mid].end <= winStart) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+  if (lo >= runs.length || runs[lo].start >= winEnd) {
+    return const <DiaryTextBackgroundRun>[];
+  }
+  final out = <DiaryTextBackgroundRun>[];
+  for (var i = lo; i < runs.length; i++) {
+    final run = runs[i];
+    if (run.start >= winEnd) break;
+    final s = math.max(run.start, winStart);
+    final e = math.min(run.end, winEnd);
+    if (e > s) {
+      out.add(
+        DiaryTextBackgroundRun(
+          start: s,
+          end: e,
+          color: run.color,
+          rounded: run.rounded,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+_RawBox? _clipRawBoxHorizontally(_RawBox box, double? maxWidth) {
+  if (box.bottom <= box.top + _kMinExtent) return null;
+  var left = box.left;
+  var right = box.right;
+  var clippedLeft = box.clippedLeft;
+  var clippedRight = box.clippedRight;
+  if (maxWidth != null) {
+    if (right <= _kMinExtent || left >= maxWidth - _kMinExtent) return null;
+    if (left < 0) {
+      left = 0;
+      clippedLeft = true;
+    }
+    if (right > maxWidth) {
+      right = maxWidth;
+      clippedRight = true;
+    }
+  }
+  if (right <= left + _kMinExtent) return null;
+  if (left == box.left &&
+      right == box.right &&
+      clippedLeft == box.clippedLeft &&
+      clippedRight == box.clippedRight) {
+    return box;
+  }
+  return _RawBox(
+    left: left,
+    top: box.top,
+    right: right,
+    bottom: box.bottom,
+    isPlaceholder: box.isPlaceholder,
+    clippedLeft: clippedLeft,
+    clippedRight: clippedRight,
+  );
+}
+
+/// 同一视觉行内按横坐标排序，合并 BiDi 重排后视觉紧贴且颜色、圆角策略一致的
+/// 相邻条带（逻辑区间可能不连续，视觉上紧接时应呈一块完整平整的背景带）。
+void _mergeVisualAdjacentBands(
+  Map<int, List<_MutableBand>> byLine,
+  List<int> sortedLineKeys,
+) {
+  for (final key in sortedLineKeys) {
+    final bands = byLine[key]!;
+    if (bands.length <= 1) continue;
+    bands.sort((a, b) => a.left.compareTo(b.left));
+    final merged = <_MutableBand>[bands.first];
+    for (var i = 1; i < bands.length; i++) {
+      final curr = bands[i];
+      final prev = merged.last;
+      if (curr.left <= prev.right + _kHorizontalMergeEpsilon &&
+          prev.color.toARGB32() == curr.color.toARGB32() &&
+          prev.rounded == curr.rounded) {
+        prev.left = math.min(prev.left, curr.left);
+        prev.right = math.max(prev.right, curr.right);
+        prev.top = math.min(prev.top, curr.top);
+        prev.bottom = math.max(prev.bottom, curr.bottom);
+        prev.touchesLeft = prev.touchesLeft || curr.touchesLeft;
+        prev.touchesRight = prev.touchesRight || curr.touchesRight;
+      } else {
+        merged.add(curr);
+      }
+    }
+    byLine[key] = merged;
+  }
+}
+
+/// 同行不同色（或不同圆角策略）条带修正微小重叠或浮点细缝并标记相邻边。
 void _resolveHorizontalNeighbors(
   Map<int, List<_MutableBand>> byLine,
   List<int> sortedLineKeys,
 ) {
   for (final key in sortedLineKeys) {
-    final bands = byLine[key]!..sort((a, b) => a.left.compareTo(b.left));
+    final bands = byLine[key]!;
+    if (bands.length <= 1) continue;
+    bands.sort((a, b) => a.left.compareTo(b.left));
     for (var i = 0; i + 1 < bands.length; i++) {
       final leftBand = bands[i];
       final rightBand = bands[i + 1];
@@ -346,10 +740,9 @@ void _resolveHorizontalNeighbors(
   }
 }
 
-/// 跨行垂直防重叠：仅当上下相邻两行存在水平投影相交的色块且紧密字框物理
-/// 相交（如行距 1.0–1.15 或混排大字号）时，在相交对的中线平齐截断，避免
-/// 半透明高亮叠出深色横条，同时不误裁水平完全错开、互不相干的色块；行距
-/// 充裕时完全不动，保持各行高度恒定如 PDF 排版。
+/// 跨行垂直防重叠：按扫描线将相邻两行中水平投影相交的色块划分为独立连通组，
+/// 每组内仅对真正垂直重叠的色块在中线截断，绝不误裁同行水平独立的色块；
+/// 行距充裕时完全不动，保持各行高度恒定如 PDF 排版。
 void _resolveVerticalNeighbors(
   Map<int, List<_MutableBand>> byLine,
   List<int> sortedLineKeys,
@@ -357,121 +750,145 @@ void _resolveVerticalNeighbors(
   for (var i = 0; i + 1 < sortedLineKeys.length; i++) {
     final upper = byLine[sortedLineKeys[i]]!;
     final lower = byLine[sortedLineKeys[i + 1]]!;
-    var overlapBottom = -double.infinity;
-    var overlapTop = double.infinity;
-    var hasHorizontalOverlap = false;
-    var hasVerticalOverlap = false;
-    var minGap = double.infinity;
+    if (upper.isEmpty || lower.isEmpty) continue;
 
-    for (final u in upper) {
-      for (final l in lower) {
+    var uiIdx = 0;
+    var liIdx = 0;
+    while (uiIdx < upper.length && liIdx < lower.length) {
+      // 快进跳过完全在另一侧左边的独立色块。
+      if (upper[uiIdx].right <= lower[liIdx].left + _kMinExtent) {
+        uiIdx++;
+        continue;
+      }
+      if (lower[liIdx].right <= upper[uiIdx].left + _kMinExtent) {
+        liIdx++;
+        continue;
+      }
+
+      // 收集一个水平投影连通组（O(|upper| + |lower|)）。
+      final groupUpper = <_MutableBand>[];
+      final groupLower = <_MutableBand>[];
+      double clusterRight;
+      if (upper[uiIdx].left <= lower[liIdx].left) {
+        groupUpper.add(upper[uiIdx]);
+        clusterRight = upper[uiIdx].right;
+        uiIdx++;
+      } else {
+        groupLower.add(lower[liIdx]);
+        clusterRight = lower[liIdx].right;
+        liIdx++;
+      }
+
+      while (true) {
+        final takeUpper =
+            uiIdx < upper.length &&
+            upper[uiIdx].left < clusterRight - _kMinExtent;
+        final takeLower =
+            liIdx < lower.length &&
+            lower[liIdx].left < clusterRight - _kMinExtent;
+        if (!takeUpper && !takeLower) break;
+        if (takeUpper &&
+            (!takeLower || upper[uiIdx].left <= lower[liIdx].left)) {
+          groupUpper.add(upper[uiIdx]);
+          if (upper[uiIdx].right > clusterRight) {
+            clusterRight = upper[uiIdx].right;
+          }
+          uiIdx++;
+        } else {
+          groupLower.add(lower[liIdx]);
+          if (lower[liIdx].right > clusterRight) {
+            clusterRight = lower[liIdx].right;
+          }
+          liIdx++;
+        }
+      }
+
+      if (groupUpper.isEmpty || groupLower.isEmpty) continue;
+      _clampVerticalGroup(groupUpper, groupLower);
+    }
+  }
+}
+
+void _clampVerticalGroup(
+  List<_MutableBand> groupUpper,
+  List<_MutableBand> groupLower,
+) {
+  var overlapBottom = -double.infinity;
+  var overlapTop = double.infinity;
+  var hasVerticalOverlap = false;
+  var minGap = double.infinity;
+
+  for (final u in groupUpper) {
+    for (final l in groupLower) {
+      if (u.right <= l.left + _kMinExtent || l.right <= u.left + _kMinExtent) {
+        continue;
+      }
+      final gap = l.top - u.bottom;
+      if (gap < minGap) minGap = gap;
+      if (u.bottom > l.top) {
+        hasVerticalOverlap = true;
+        if (u.bottom > overlapBottom) overlapBottom = u.bottom;
+        if (l.top < overlapTop) overlapTop = l.top;
+      }
+    }
+  }
+
+  if (hasVerticalOverlap) {
+    final mid = (overlapBottom + overlapTop) / 2;
+    for (final band in groupUpper) {
+      if (band.bottom > mid) {
+        band.bottom = math.max(band.top + 1.0, mid);
+        band.touchesBottom = true;
+      }
+    }
+    for (final band in groupLower) {
+      if (band.top < mid) {
+        band.top = math.min(band.bottom - 1.0, mid);
+        band.touchesTop = true;
+      }
+    }
+  } else if (minGap < _kVerticalTouchEpsilon) {
+    for (final u in groupUpper) {
+      for (final l in groupLower) {
         if (u.right <= l.left + _kMinExtent ||
             l.right <= u.left + _kMinExtent) {
           continue;
         }
-        hasHorizontalOverlap = true;
-        final gap = l.top - u.bottom;
-        if (gap < minGap) minGap = gap;
-        if (u.bottom > l.top) {
-          hasVerticalOverlap = true;
-          if (u.bottom > overlapBottom) overlapBottom = u.bottom;
-          if (l.top < overlapTop) overlapTop = l.top;
-        }
-      }
-    }
-    if (!hasHorizontalOverlap) continue;
-
-    if (hasVerticalOverlap) {
-      final mid = (overlapBottom + overlapTop) / 2;
-      for (final band in upper) {
-        if (band.bottom > mid) {
-          band.bottom = math.max(band.top + 1.0, mid);
-          band.touchesBottom = true;
-        }
-      }
-      for (final band in lower) {
-        if (band.top < mid) {
-          band.top = math.min(band.bottom - 1.0, mid);
-          band.touchesTop = true;
-        }
-      }
-    } else if (minGap < _kVerticalTouchEpsilon) {
-      for (final u in upper) {
-        for (final l in lower) {
-          if (u.right <= l.left + _kMinExtent ||
-              l.right <= u.left + _kMinExtent) {
-            continue;
-          }
-          if (l.top - u.bottom < _kVerticalTouchEpsilon) {
-            u.touchesBottom = true;
-            l.touchesTop = true;
-          }
+        if (l.top - u.bottom < _kVerticalTouchEpsilon) {
+          u.touchesBottom = true;
+          l.touchesTop = true;
         }
       }
     }
   }
 }
 
-const double _kMinExtent = 0.01;
-const double _kHorizontalMergeEpsilon = 0.5;
-const double _kHorizontalTouchEpsilon = 0.75;
-const double _kVerticalTouchEpsilon = 1.0;
-
-class _VisualLine {
-  _VisualLine(this.maxTop, this.maxBottom);
-
-  double maxTop;
-  double maxBottom;
-  final List<(double top, double bottom)> textVerticals = <(double, double)>[];
-
-  double get center => (maxTop + maxBottom) / 2;
-}
-
-class _RawBox {
-  const _RawBox({
-    required this.left,
-    required this.top,
-    required this.right,
-    required this.bottom,
-    required this.isPlaceholder,
-  });
-
-  final double left;
-  final double top;
-  final double right;
-  final double bottom;
-  final bool isPlaceholder;
-}
-
-class _MutableBand {
-  _MutableBand({
-    required this.left,
-    required this.top,
-    required this.right,
-    required this.bottom,
-    required this.color,
-    required this.rounded,
-  });
-
-  double left;
-  double top;
-  double right;
-  double bottom;
-  final ui.Color color;
-  final bool rounded;
-  bool touchesLeft = false;
-  bool touchesRight = false;
-  bool touchesTop = false;
-  bool touchesBottom = false;
-}
-
+/// 从 `BoxHeightStyle.max` 行盒中线性提取按纵坐标升序排列的视觉行列表。
+/// 先按 `top` 排序后只与末尾活跃行比对，时间复杂度 O(L log L)（对自然有序
+/// 输入近似 O(L)），避免长段落 O(L²) 卡顿。
 List<_VisualLine> _extractVisualLines(List<ui.TextBox> maxBoxes) {
-  final lines = <_VisualLine>[];
+  if (maxBoxes.isEmpty) return const <_VisualLine>[];
+  final valid = <ui.TextBox>[];
+  var sorted = true;
+  var prevTop = -double.infinity;
   for (final box in maxBoxes) {
+    if (box.bottom - box.top <= _kMinExtent) continue;
+    if (box.top < prevTop) sorted = false;
+    prevTop = box.top;
+    valid.add(box);
+  }
+  if (valid.isEmpty) return const <_VisualLine>[];
+  if (!sorted) {
+    valid.sort((a, b) => a.top.compareTo(b.top));
+  }
+
+  final lines = <_VisualLine>[];
+  for (final box in valid) {
     final h = box.bottom - box.top;
-    if (h <= _kMinExtent) continue;
     _VisualLine? matched;
-    for (final line in lines) {
+    for (var i = lines.length - 1; i >= 0; i--) {
+      final line = lines[i];
+      if (line.maxBottom < box.top - 1.0) break;
       final overlap =
           math.min(line.maxBottom, box.bottom) - math.max(line.maxTop, box.top);
       final minH = math.min(line.maxBottom - line.maxTop, h);
@@ -489,26 +906,26 @@ List<_VisualLine> _extractVisualLines(List<ui.TextBox> maxBoxes) {
       lines.add(_VisualLine(box.top, box.bottom));
     }
   }
-  lines.sort((a, b) => a.maxTop.compareTo(b.maxTop));
   return lines;
 }
 
-/// 收集段落中所有非占位普通文字的紧密纵坐标，供同行占位（缩进首字 / 上下标）
+/// 收集窗口内所有非占位普通文字的紧密纵坐标，供同行占位（缩进首字 / 上下标）
 /// 吸附对齐，消除 `RenderParagraph` 对子组件高度向上取整带来的 0.2px 微差。
 void _populateNormalTextVerticals({
   required String plainText,
+  required int rangeStart,
+  required int rangeEnd,
   required List<_VisualLine> visualLines,
   required TightBoxesQuery tightBoxesForRange,
 }) {
-  final length = plainText.length;
-  var cursor = 0;
-  while (cursor < length) {
-    while (cursor < length && plainText.codeUnitAt(cursor) == 0xFFFC) {
+  var cursor = rangeStart;
+  while (cursor < rangeEnd) {
+    while (cursor < rangeEnd && plainText.codeUnitAt(cursor) == 0xFFFC) {
       cursor++;
     }
-    if (cursor >= length) break;
+    if (cursor >= rangeEnd) break;
     final start = cursor;
-    while (cursor < length && plainText.codeUnitAt(cursor) != 0xFFFC) {
+    while (cursor < rangeEnd && plainText.codeUnitAt(cursor) != 0xFFFC) {
       cursor++;
     }
     final boxes = tightBoxesForRange(start, cursor);
@@ -577,9 +994,16 @@ List<_RawBox> _collectRunBoxes({
 
   if (cursor >= end) return out;
 
-  // 区间内不含占位符（绝大多数段落）：一次查询即可。
-  final firstPlaceholder = plainText.indexOf('\uFFFC', cursor);
-  if (firstPlaceholder < 0 || firstPlaceholder >= end) {
+  // 区间内不含占位符与软换行（绝大多数段落）：一次查询即可。
+  var hasSpecial = false;
+  for (var i = cursor; i < end; i++) {
+    final unit = plainText.codeUnitAt(i);
+    if (unit == 0xFFFC || unit == 0x0A || unit == 0x0D) {
+      hasSpecial = true;
+      break;
+    }
+  }
+  if (!hasSpecial) {
     for (final box in tightBoxesForRange(cursor, end)) {
       out.add(
         _RawBox(
@@ -594,13 +1018,21 @@ List<_RawBox> _collectRunBoxes({
     return out;
   }
 
-  // 含占位符（上下标）：按占位边界分段查询，确保占位框被准确标记用于吸附。
+  // 含占位符（上下标）或软换行：跳过 \n / \r（防止 Skia 为空行换行符画出
+  // 非零宽选区尾巴），并按占位边界分段查询以准确标记占位框。
   while (cursor < end) {
-    final isPlaceholder = plainText.codeUnitAt(cursor) == 0xFFFC;
+    final unit = plainText.codeUnitAt(cursor);
+    if (unit == 0x0A || unit == 0x0D) {
+      cursor++;
+      continue;
+    }
+    final isPlaceholder = unit == 0xFFFC;
     final segStart = cursor;
     cursor++;
     if (!isPlaceholder) {
-      while (cursor < end && plainText.codeUnitAt(cursor) != 0xFFFC) {
+      while (cursor < end) {
+        final next = plainText.codeUnitAt(cursor);
+        if (next == 0xFFFC || next == 0x0A || next == 0x0D) break;
         cursor++;
       }
     }
@@ -619,13 +1051,29 @@ List<_RawBox> _collectRunBoxes({
   return out;
 }
 
+/// 二分定位字框 `[top, bottom]` 所属的视觉行下标（O(log L)）。
 int _findVisualLineIndex(double top, double bottom, List<_VisualLine> lines) {
   if (lines.isEmpty) return 0;
   final cy = (top + bottom) / 2;
+
+  // 找第一个 maxTop > cy 的下标。
+  var lo = 0;
+  var hi = lines.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (lines[mid].maxTop <= cy) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+
+  // 优先检查 cy 落在 [maxTop, maxBottom] 内的行（从 lo - 1 向左扫描活跃行）。
   var bestIndex = -1;
   var bestDistance = double.infinity;
-  for (var i = 0; i < lines.length; i++) {
+  for (var i = lo - 1; i >= 0; i--) {
     final line = lines[i];
+    if (line.maxBottom < top - 1.0 && line.maxBottom < cy) break;
     if (cy >= line.maxTop && cy <= line.maxBottom) {
       final dist = (cy - line.center).abs();
       if (dist < bestDistance) {
@@ -636,9 +1084,11 @@ int _findVisualLineIndex(double top, double bottom, List<_VisualLine> lines) {
   }
   if (bestIndex >= 0) return bestIndex;
 
-  // 兜底：若字框中心落在两行之间的微缝，按最大垂直重叠或最近行中心归属。
+  // 兜底：若字框中心落在两行之间的微缝，只考察 lo 附近的极少数候选行。
+  final scanStart = math.max(0, lo - 2);
+  final scanEnd = math.min(lines.length - 1, lo + 1);
   var maxOverlap = -double.infinity;
-  for (var i = 0; i < lines.length; i++) {
+  for (var i = scanStart; i <= scanEnd; i++) {
     final line = lines[i];
     final overlap =
         math.min(line.maxBottom, bottom) - math.max(line.maxTop, top);
@@ -650,7 +1100,7 @@ int _findVisualLineIndex(double top, double bottom, List<_VisualLine> lines) {
   if (maxOverlap > 0 && bestIndex >= 0) return bestIndex;
 
   bestDistance = double.infinity;
-  for (var i = 0; i < lines.length; i++) {
+  for (var i = scanStart; i <= scanEnd; i++) {
     final dist = (cy - lines[i].center).abs();
     if (dist < bestDistance) {
       bestDistance = dist;
@@ -686,5 +1136,7 @@ _RawBox _snapPlaceholderBox(
     right: box.right,
     bottom: best.$2,
     isPlaceholder: box.isPlaceholder,
+    clippedLeft: box.clippedLeft,
+    clippedRight: box.clippedRight,
   );
 }

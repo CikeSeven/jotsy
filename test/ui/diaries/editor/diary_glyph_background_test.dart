@@ -93,9 +93,11 @@ void main() {
     double textScale = 1,
     double width = 400,
     double height = 800,
+    double devicePixelRatio = 1,
     Brightness brightness = Brightness.light,
     DiaryTextAppearance appearance = indented,
     DiaryEditorController? existing,
+    bool settle = true,
   }) async {
     final controller =
         existing ??
@@ -104,8 +106,11 @@ void main() {
             'document': {'type': 'page', 'children': blocks},
           }),
         );
-    tester.view.physicalSize = Size(width, height);
-    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(
+      width * devicePixelRatio,
+      height * devicePixelRatio,
+    );
+    tester.view.devicePixelRatio = devicePixelRatio;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
@@ -135,7 +140,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    }
     return controller;
   }
 
@@ -147,11 +154,13 @@ void main() {
     controller.dispose();
   }
 
-  Future<_Shot> capture(WidgetTester tester) async {
+  Future<_Shot> capture(WidgetTester tester, {double pixelRatio = 1.0}) async {
     final boundary =
         boundaryKey.currentContext!.findRenderObject()!
             as RenderRepaintBoundary;
-    final image = (await tester.runAsync(() => boundary.toImage()))!;
+    final image = (await tester.runAsync(
+      () => boundary.toImage(pixelRatio: pixelRatio),
+    ))!;
     final data = (await tester.runAsync(
       () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
     ))!;
@@ -450,50 +459,56 @@ void main() {
   });
 
   testWidgets('dynamic bg_color edit, clear, and viewport resize repaint '
-      'immediately', (tester) async {
-    final controller = await pump(tester, [
-      paragraph([hidden('ABCD EFGH IJKL')]),
-    ], appearance: flush);
+      'immediately on the next single frame', (tester) async {
+    final controller = await pump(
+      tester,
+      [
+        paragraph([hidden('ABCD EFGH IJKL')]),
+      ],
+      appearance: flush,
+      settle: false,
+    );
     var shot = await capture(tester);
     expect(shot.allRunsInColumn(20), isEmpty);
 
-    // 仅给文字加背景色（文字本身未变）：背景层立刻重绘。
+    // 仅给文字加背景色（文字本身未变）：单帧立刻重绘，不等 pumpAndSettle。
     final node = controller.document.nodeAtPath([0])!;
     final addTx = controller.state.transaction
       ..formatText(node, 0, 14, {'bg_color': tint});
     controller.apply(addTx);
-    await tester.pumpAndSettle();
+    await tester.pump();
     shot = await capture(tester);
     expect(shot.allRunsInColumn(20), hasLength(1));
 
-    // 缩小视口宽度使单行折成两行：背景随之同步拆成两行等高条带。
+    // 缩小视口宽度使单行折成两行：单帧同步拆成两行等高条带。
     await pump(
       tester,
       const [],
       existing: controller,
       width: 120,
       appearance: flush,
+      settle: false,
     );
     shot = await capture(tester);
     final wrapped = shot.allRunsInColumn(20);
     expect(wrapped.length, greaterThanOrEqualTo(2));
     expect(wrapped[0].height, wrapped[1].height);
 
-    // 清除背景色：背景立刻消失。
+    // 清除背景色：单帧立刻消失。
     final clearTx = controller.state.transaction
       ..formatText(controller.document.nodeAtPath([0])!, 0, 14, {
         'bg_color': null,
       });
     controller.apply(clearTx);
-    await tester.pumpAndSettle();
+    await tester.pump();
     shot = await capture(tester);
     expect(shot.allRunsInColumn(20), isEmpty);
     await tearDownEditor(tester, controller);
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('all text block types render unified backgrounds cleanly in '
-        '${brightness.name}', (tester) async {
+    testWidgets('all text block types including code find highlight render '
+        'real background pixels in ${brightness.name}', (tester) async {
       final controller = await pump(
         tester,
         [
@@ -501,32 +516,32 @@ void main() {
             'type': 'heading',
             'data': {
               'level': 2,
-              'delta': [tinted('HEADING')],
+              'delta': [tinted('HEADING', bg: '#FFFF0000')],
             },
           },
           {
             'type': 'bulleted_list',
             'data': {
-              'delta': [tinted('BULLET')],
+              'delta': [tinted('BULLET', bg: '#FFFF0000')],
             },
           },
           {
             'type': 'numbered_list',
             'data': {
-              'delta': [tinted('NUMBER')],
+              'delta': [tinted('NUMBER', bg: '#FFFF0000')],
             },
           },
           {
             'type': 'todo_list',
             'data': {
               'checked': false,
-              'delta': [tinted('TODO')],
+              'delta': [tinted('TODO', bg: '#FFFF0000')],
             },
           },
           {
             'type': 'quote',
             'data': {
-              'delta': [tinted('QUOTE')],
+              'delta': [tinted('QUOTE', bg: '#FFFF0000')],
             },
           },
           {
@@ -534,13 +549,13 @@ void main() {
             'data': {
               'icon': '!',
               'tone': 'info',
-              'delta': [tinted('CALLOUT')],
+              'delta': [tinted('CALLOUT', bg: '#FFFF0000')],
             },
           },
           {
             'type': 'toggle_list',
             'data': {
-              'delta': [tinted('TOGGLE')],
+              'delta': [tinted('TOGGLE', bg: '#FFFF0000')],
             },
           },
           {
@@ -551,7 +566,7 @@ void main() {
                 'type': 'table/cell',
                 'data': {'rowPosition': 0, 'colPosition': 0},
                 'children': [
-                  paragraph([tinted('CELL')]),
+                  paragraph([tinted('CELL', bg: '#FFFF0000')]),
                 ],
               },
               {
@@ -563,18 +578,68 @@ void main() {
               },
             ],
           },
+          {
+            'type': 'code',
+            'data': {
+              'language': 'plain',
+              'delta': [plain('FINDME')],
+            },
+          },
         ],
         brightness: brightness,
         appearance: flush,
       );
 
-      final layers = tester
-          .widgetList<DiaryTextBackgroundLayer>(
-            find.byType(DiaryTextBackgroundLayer),
-          )
-          .where((layer) => layer.runs.isNotEmpty)
+      // 打开查找并命中代码块，验证代码块上的查找高亮同样落盘为可见像素。
+      controller.find.open(text: 'FINDME');
+      await tester.pump();
+
+      final layerElements = find
+          .byType(DiaryTextBackgroundLayer)
+          .evaluate()
+          .where((e) => (e.widget as DiaryTextBackgroundLayer).runs.isNotEmpty)
           .toList();
-      expect(layers, hasLength(8));
+      expect(layerElements, hasLength(9));
+
+      final shot = await capture(tester);
+      // 验证前 8 个带红底的文字块（含标题、列表、待办、引用、提示块、折叠块、
+      // 表格单元格）在其屏幕区域内均实测存在纯红背景像素。
+      for (var i = 0; i < 8; i++) {
+        final rect = tester.getRect(
+          find.byElementPredicate((e) => e == layerElements[i]),
+        );
+        var foundRed = false;
+        for (
+          var y = rect.top.ceil();
+          y < rect.bottom.floor() && !foundRed;
+          y += 2
+        ) {
+          for (var x = rect.left.ceil(); x < rect.right.floor(); x += 2) {
+            if (shot.isHighlight(x, y)) {
+              foundRed = true;
+              break;
+            }
+          }
+        }
+        expect(
+          foundRed,
+          isTrue,
+          reason: 'block #$i should paint red background',
+        );
+      }
+
+      // 第 9 个为代码块查找高亮：验证其区域内出现了与代码底色不同的查找高亮色。
+      final codeRect = tester.getRect(
+        find.byElementPredicate((e) => e == layerElements[8]),
+      );
+      final codeColors = <int>{};
+      for (var y = codeRect.top.ceil(); y < codeRect.bottom.floor(); y += 2) {
+        for (var x = codeRect.left.ceil(); x < codeRect.right.floor(); x += 2) {
+          codeColors.add(shot.color(x, y));
+        }
+      }
+      // 至少包含代码块底色、文字色与查找高亮色（不等于单调纯背景）。
+      expect(codeColors.length, greaterThanOrEqualTo(2));
       expect(tester.takeException(), isNull);
       await tearDownEditor(tester, controller);
     });
@@ -718,17 +783,452 @@ void main() {
         expect(indentedShot.allRunsInColumn(12), isEmpty);
         expect(indentedShot.allRunsInColumn(50), hasLength(1));
 
-        // 切到居中对齐（单行容器宽高不变），缩进失效且文字移到中间。
+        // 切到居中对齐（单行容器宽高不变），缩进失效且文字移到中间（单帧同步）。
         final node = controller.document.nodeAtPath([0])!;
         final tx = controller.state.transaction
           ..updateNode(node, {'align': 'center'});
         controller.apply(tx);
-        await tester.pumpAndSettle();
+        await tester.pump();
 
         final centeredShot = await capture(tester);
         expect(centeredShot.allRunsInColumn(50), isEmpty);
         expect(centeredShot.allRunsInColumn(130), hasLength(1));
 
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'first frame paints text backgrounds immediately without one-frame delay',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        // 仅做单次 pumpWidget（settle: false，绝不补第二帧）。
+        final controller = await pump(
+          tester,
+          [
+            paragraph([tinted('首帧可见无缩进', bg: '#FFFF0000')]),
+            paragraph(
+              [tinted('首帧可见带缩进', bg: '#FFFF0000')],
+              data: {'firstLineIndent': true},
+            ),
+            {
+              'type': 'callout',
+              'data': {
+                'icon': '!',
+                'tone': 'info',
+                'delta': [tinted('首帧提示块', bg: '#FFFF0000')],
+              },
+            },
+          ],
+          width: 260,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55),
+          ),
+          settle: false,
+        );
+
+        final shot = await capture(tester);
+        // 首帧三块背景均已立即渲染在画布上，不再延迟到第二帧闪现。
+        final redRuns = shot.allHighlightRunsInColumn(60);
+        expect(redRuns, hasLength(3));
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'table cell trailing spaces and justified lines never bleed background '
+      'past cell border or paragraph right edge',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            {
+              'type': 'table',
+              'data': {'rowsLen': 1, 'colsLen': 2, 'headerRow': false},
+              'children': [
+                {
+                  'type': 'table/cell',
+                  'data': {'rowPosition': 0, 'colPosition': 0},
+                  'children': [
+                    paragraph([tinted('abc${' ' * 30}xyz', bg: '#FFFF0000')]),
+                  ],
+                },
+                {
+                  'type': 'table/cell',
+                  'data': {'rowPosition': 0, 'colPosition': 1},
+                  'children': [
+                    paragraph([plain('邻格')]),
+                  ],
+                },
+              ],
+            },
+            paragraph(
+              [
+                tinted(
+                  '这是一段两端对齐排版下的长中文段落用来验证右缘绝不溢出到页面右侧留白外侧。',
+                  bg: '#FFFF0000',
+                ),
+              ],
+              data: {'align': 'justify'},
+            ),
+          ],
+          width: 200,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // 表格右格（x = 110..195）顶部行区域不得出现任何左格溢出的红色像素。
+        for (var x = 110; x < 195; x += 5) {
+          for (var y = 0; y < 80; y++) {
+            expect(
+              shot.isHighlight(x, y),
+              isFalse,
+              reason:
+                  'table right cell ($x, $y) must not bleed red from left cell',
+            );
+          }
+        }
+        await tearDownEditor(tester, controller);
+
+        // 两端对齐段落：放到 200dp 内容宽度 + 24dp 右留白里，右边界外侧（x = 202..220）
+        // 不得出现字框溢出染红。
+        final justified = DiaryEditorController.fromContent(
+          jsonEncode({
+            'document': {
+              'type': 'page',
+              'children': [
+                paragraph(
+                  [
+                    tinted(
+                      '这是一段两端对齐排版下的长中文段落用来验证右缘绝不溢出到页面右侧留白外侧。',
+                      bg: '#FFFF0000',
+                    ),
+                  ],
+                  data: {'align': 'justify'},
+                ),
+              ],
+            },
+          }),
+        );
+        tester.view.physicalSize = const Size(224, 240);
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              diaryCodeBlockStyleProvider.overrideWith(() => _CodeStyle()),
+            ],
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: const [
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: RepaintBoundary(
+                key: boundaryKey,
+                child: Scaffold(
+                  body: Padding(
+                    padding: const EdgeInsets.only(right: 24),
+                    child: DiaryEditor(
+                      controller: justified,
+                      appearance: const DiaryTextAppearance(
+                        fontFamily: 'HarmonyOSSansSC',
+                        typography: DiaryTypography(lineHeight: 1.55),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final justifiedShot = await capture(tester);
+        for (var x = 202; x < 222; x += 4) {
+          for (var y = 0; y < 200; y++) {
+            expect(
+              justifiedShot.isHighlight(x, y),
+              isFalse,
+              reason: 'justified text must not bleed past right edge at x=$x',
+            );
+          }
+        }
+        await tearDownEditor(tester, justified);
+      },
+    );
+
+    testWidgets(
+      'indented ZWJ emoji split across format spans keeps all remaining '
+      'glyphs highlighted',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph(
+              [
+                tinted('👩', bg: '#FFFF0000'),
+                {
+                  'insert': '\u200D💻X',
+                  'attributes': {
+                    'bold': true,
+                    'font_color': clear,
+                    'bg_color': '#FFFF0000',
+                  },
+                },
+              ],
+              data: {'firstLineIndent': true},
+            ),
+          ],
+          width: 260,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55, firstLineIndent: 2.0),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // 缩进空白区（x = 10）无红底。
+        expect(shot.allHighlightRunsInColumn(10), isEmpty);
+        // 从缩进结束到整行内容末尾应是连续一整片红底，无中间丢失（💻 未漏色）。
+        final probeY = shot.allHighlightRunsInColumn(44).single.centerY;
+        var transitions = 0;
+        var inRed = false;
+        var redWidth = 0;
+        for (var x = 0; x < 140; x++) {
+          final isRed = shot.isHighlight(x, probeY);
+          if (isRed) redWidth++;
+          if (isRed != inRed) {
+            transitions++;
+            inRed = isRed;
+          }
+        }
+        // 只有进入与离开一次（1 段连续红底），且宽度覆盖 👩 + 💻 + X（> 36px）。
+        expect(transitions, 2);
+        expect(redWidth, greaterThan(36));
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'combining character split across different background colors keeps '
+      'full glyph cluster colored',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph([
+              tinted('e', bg: '#FFFF0000'),
+              tinted('\u0301x', bg: '#FF0000FF'),
+            ]),
+          ],
+          width: 260,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // é 应完整着红（绝不丢底色），紧接的 x 着蓝。
+        final redRuns = shot.allHighlightRunsInColumn(4);
+        expect(redRuns, hasLength(1));
+        final probeY = redRuns.single.centerY;
+        var sawBlue = false;
+        for (var x = 6; x < 30; x++) {
+          final c = shot.color(x, probeY);
+          final r = (c >> 24) & 0xFF;
+          final b = (c >> 8) & 0xFF;
+          if (b > 200 && r < 60) {
+            sawBlue = true;
+            break;
+          }
+        }
+        expect(sawBlue, isTrue);
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'tight line height clamps overlapping left bands without cropping '
+      'independent right band on the same line',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph([
+              tinted('中中', size: 'huge', bg: '#FFFF0000'),
+              plain('   '),
+              tinted('中中', size: 'huge', bg: '#FF00AA00'),
+              plain('\n'),
+              tinted('世界', size: 'huge', bg: '#FF0000FF'),
+            ]),
+          ],
+          width: 360,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(fontSize: 32, lineHeight: 1.0),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // 左侧红底（x = 20）被第二行蓝底在中线截断；右侧独立绿底（x = 160）
+        // 不与第二行相交，应保留更完整的自然高度（下沿显著低于左侧红底）。
+        final leftRed = shot.allHighlightRunsInColumn(20).single;
+        final rightGreenRuns = <_Run>[];
+        int? gStart;
+        for (var y = 0; y < 160; y++) {
+          final c = shot.color(160, y);
+          final r = (c >> 24) & 0xFF;
+          final g = (c >> 16) & 0xFF;
+          final b = (c >> 8) & 0xFF;
+          final isGreen = g > 130 && r < 40 && b < 40;
+          if (isGreen && gStart == null) {
+            gStart = y;
+          } else if (!isGreen && gStart != null) {
+            rightGreenRuns.add(_Run(160, gStart, y - 1));
+            gStart = null;
+          }
+        }
+        expect(rightGreenRuns, hasLength(1));
+        expect(rightGreenRuns.single.bottom, greaterThan(leftRed.bottom + 2));
+        await tearDownEditor(tester, controller);
+      },
+    );
+
+    testWidgets(
+      'leading soft newline preserves blank first line under first-line indent',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        for (final prefix in ['\n', '\r\n']) {
+          final controller = await pump(
+            tester,
+            [
+              paragraph(
+                [tinted('$prefix中中', bg: '#FFFF0000')],
+                data: {'firstLineIndent': true},
+              ),
+            ],
+            width: 260,
+            appearance: const DiaryTextAppearance(
+              fontFamily: 'HarmonyOSSansSC',
+              typography: DiaryTypography(
+                lineHeight: 1.55,
+                firstLineIndent: 2.0,
+              ),
+            ),
+          );
+
+          final shot = await capture(tester);
+          // 空白首行完整保留且不画换行符尾巴：中文与红底应落在第二行（top > 18）。
+          final runs = shot.allHighlightRunsInColumn(12);
+          expect(runs, hasLength(1));
+          expect(runs.single.top, greaterThan(18));
+          await tearDownEditor(tester, controller);
+        }
+      },
+    );
+
+    testWidgets(
+      'inline code adjacent to semi-transparent highlight has no light seam '
+      'at fractional pixel boundary across DPRs',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        for (final dpr in [1.0, 1.5, 2.0]) {
+          final controller = await pump(
+            tester,
+            [
+              paragraph([
+                {
+                  'insert': 'abc',
+                  'attributes': {'code': true, 'font_color': clear},
+                },
+                tinted('abc', bg: '#66FF0000'),
+              ]),
+            ],
+            width: 260,
+            devicePixelRatio: dpr,
+            appearance: const DiaryTextAppearance(
+              fontFamily: 'HarmonyOSSansSC',
+              // 15.3dp 字号确保行内代码与紧邻红底交界落在非整数逻辑像素。
+              typography: DiaryTypography(fontSize: 15.3, lineHeight: 1.55),
+            ),
+          );
+
+          final shot = await capture(tester, pixelRatio: dpr);
+          final probeY = (12 * dpr).round();
+          // 扫描整行中段（避开最左端 3dp 的自由圆角外边缘）：只允许纯代码底色
+          // 直接过渡到纯红底色，交界处绝不得出现第三种淡化浅色竖线或白缝。
+          final startX = (4 * dpr).round();
+          final painted = <int>[];
+          for (var x = startX; x < shot.width; x++) {
+            final c = shot.color(x, probeY);
+            if (c == shot.page) {
+              if (painted.isNotEmpty) break;
+              continue;
+            }
+            painted.add(c);
+          }
+          expect(painted.length, greaterThan((20 * dpr).round()));
+          final codeColor = painted.first;
+          final redColor = painted.last;
+          expect(codeColor, isNot(redColor));
+          expect(painted.toSet(), {
+            codeColor,
+            redColor,
+          }, reason: 'DPR=$dpr should have crisp boundary with zero seam tint');
+          await tearDownEditor(tester, controller);
+        }
+      },
+    );
+
+    testWidgets(
+      'BiDi visually adjacent same-color runs render as one continuous band',
+      (tester) async {
+        await ensureHarmonyFont(tester);
+        final controller = await pump(
+          tester,
+          [
+            paragraph([
+              tinted('A', bg: '#66FF0000'),
+              plain('א'),
+              tinted('ב', bg: '#66FF0000'),
+            ]),
+          ],
+          width: 260,
+          appearance: const DiaryTextAppearance(
+            fontFamily: 'HarmonyOSSansSC',
+            typography: DiaryTypography(lineHeight: 1.55),
+          ),
+        );
+
+        final shot = await capture(tester);
+        // 视觉顺序为 A ב א：A 与 ב 视觉紧邻同色，合并后应呈单一连续色带、无接缝或叠深。
+        final runAtA = shot.allRunsInColumn(4).single;
+        final probeY = runAtA.centerY;
+        final bandColors = <int>{};
+        var transitions = 0;
+        var inBand = false;
+        for (var x = 0; x < 40; x++) {
+          final c = shot.color(x, probeY);
+          final painted = c != shot.page;
+          if (painted) bandColors.add(c);
+          if (painted != inBand) {
+            transitions++;
+            inBand = painted;
+          }
+        }
+        // 只有唯一一种半透明红底（无叠深），且 A 与 ב 之间没有白缝（仅一进一出）。
+        expect(bandColors, hasLength(1));
+        expect(transitions, 2);
         await tearDownEditor(tester, controller);
       },
     );
@@ -798,6 +1298,22 @@ class _Shot {
     int? start;
     for (var y = 0; y < height; y++) {
       final painted = _pixel(x, y) != page;
+      if (painted && start == null) {
+        start = y;
+      } else if (!painted && start != null) {
+        runs.add(_Run(x, start, y - 1));
+        start = null;
+      }
+    }
+    if (start != null) runs.add(_Run(x, start, height - 1));
+    return runs;
+  }
+
+  List<_Run> allHighlightRunsInColumn(int x) {
+    final runs = <_Run>[];
+    int? start;
+    for (var y = 0; y < height; y++) {
+      final painted = isHighlight(x, y);
       if (painted && start == null) {
         start = y;
       } else if (!painted && start != null) {

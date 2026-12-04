@@ -1,18 +1,19 @@
 /// 正文编辑器的统一文字背景绘制层（用户背景色、行内代码底色、查找高亮）。
 ///
-/// - 输入：上游 `AppFlowyRichText` 的片段装饰回调与背景构建回调、行内代码
-///   默认底色；
+/// - 输入：上游 `AppFlowyRichText` 的片段装饰回调、行内代码默认底色，以及各
+///   文字块中紧贴正文挂载的 [DiaryTextBackgroundLayer]（或用于未包装自定义块
+///   的 [diaryTextBackgroundBuilder] 兜底）；
 /// - 输出：
 ///   - [diaryTextBackgroundSpanDecorator]：包在行内片段装饰链最外层，按
 ///     UTF-16 偏移提取所有有效背景色区段（含 [DiaryScriptGlyph] 上下标与
-///     查找高亮），并把 [TextSpan] 上的 `backgroundColor` 置空，避免 Skia
-///     按带行距行盒 / 单行快速路径画出参差不齐的背景；
-///   - [diaryTextBackgroundBuilder]：挂进 `EditorStyle.textSpanBackgroundBuilder`，
-///     在 `AppFlowyRichText` 的 `Stack` 内正文 [RichText] 正下方（选区之上、
-///     提示块 / 代码块 / 表头底色之上、文字与光标之下）统一绘制稳定如 PDF
-///     排版的背景带；
-/// - 副作用：[DiaryTextBackgroundStore] 按 [af.Node] 以 [Expando] 暂存本次
-///   构建收集到的背景区段，随节点垃圾回收，不修改文档内容与偏移。
+///     查找高亮）并绑定节点对应的 `AppFlowyRichText` 上下文，同时剥离
+///     [TextSpan] 的原生 `backgroundColor`；
+///   - [DiaryTextBackgroundLayer] / [DiaryBackgroundBlockBuilder]：在块首帧
+///     即挂载，位于容器底色（提示块 / 代码块 / 表头）之上、选区 / 正文文字 /
+///     光标之下，首帧零延迟绘制稳定如 PDF 排版的背景带，并按布局缓存与视口
+///     可见切片保证长块重绘性能；
+/// - 副作用：[DiaryTextBackgroundStore] 按 [af.Node] 以 [Expando] 弱引用缓存
+///   区段、正文上下文与宿主渲染对象，随节点垃圾回收，不修改文档内容与偏移。
 library;
 
 import 'dart:math' as math;
@@ -29,33 +30,42 @@ import 'diary_text_background_layout.dart';
 
 /// 单份 `DiaryEditor` 持有的文字背景区段暂存表（按块节点弱引用缓存）。
 ///
-/// 配合 `AppFlowyRichText.build` 的固定顺序工作：
-/// 1. `_buildRichTextBackground` 先执行，调用 [beginBuild] 清空本节点暂存；
-/// 2. `_buildRichText` 随后执行，装饰器逐片段调用 [recordSpan] 追加区段；
-/// 3. `build` 返回后框架协调子 Element，调用背景层的 `createRenderObject` /
-///    `updateRenderObject`，经 [finishBuild] 提交合并后的不可变区间列表。
-///
-/// 首帧挂载时上游 `textKey.currentContext == null`，步骤 1 尚未执行；步骤 2
-/// 在 `offset == 0` 时同样重置暂存，随后首帧回调触发第 2 帧完成挂载，不留
-/// 重复或陈旧记录。
+/// 配合首帧即挂载的 [DiaryTextBackgroundLayer] 与上游 `AppFlowyRichText` 工作：
+/// 1. 首帧挂载时 `AppFlowyRichText._buildRichText` 立即调用装饰器，通过
+///    [recordRuns] 写入区段并绑定正文 `BuildContext`；同帧绘制阶段宿主直接
+///    读取已排版的正文 [RenderParagraph] 完成绘制（无一帧延迟）；
+/// 2. 后续构建中 `_buildRichTextBackground` 先调用 [beginBuild] 清空暂存并
+///    触发宿主失效（确保整段删空时立刻清掉旧背景），随后 `_buildRichText`
+///    重新写入最新区段并通知宿主当帧重绘。
 class DiaryTextBackgroundStore {
   final Expando<List<DiaryTextBackgroundRun>> _staging =
       Expando<List<DiaryTextBackgroundRun>>('diaryTextBackgroundStaging');
   final Expando<List<DiaryTextBackgroundRun>> _committed =
       Expando<List<DiaryTextBackgroundRun>>('diaryTextBackgroundCommitted');
+  final Expando<BuildContext> _richTextContexts = Expando<BuildContext>(
+    'diaryTextBackgroundRichTextContext',
+  );
+  final Expando<RenderDiaryTextBackground> _hosts =
+      Expando<RenderDiaryTextBackground>('diaryTextBackgroundHost');
 
   /// 开始本节点的新一次构建，清空暂存区（空段落由此自然得到空列表）。
   void beginBuild(af.Node node) {
     _staging[node] = <DiaryTextBackgroundRun>[];
     _committed[node] = null;
+    _hosts[node]?.invalidateFromStore();
   }
 
-  /// 记录本次构建中从单个行内片段提取出的背景区段。
+  /// 记录本次构建中从单个行内片段提取出的背景区段，并绑定本节点对应的
+  /// `AppFlowyRichText` 构建上下文。
   void recordRuns(
     af.Node node, {
+    BuildContext? richTextContext,
     required int insertOffset,
     required List<DiaryTextBackgroundRun> runs,
   }) {
+    if (richTextContext != null) {
+      _richTextContexts[node] = richTextContext;
+    }
     var list = _staging[node];
     if (list == null || insertOffset == 0) {
       list = <DiaryTextBackgroundRun>[];
@@ -66,6 +76,7 @@ class DiaryTextBackgroundStore {
     }
     // 失效已提交缓存，等 finishBuild / runsOf 按需线性合并一次（避免多片段 O(n²)）。
     _committed[node] = null;
+    _hosts[node]?.invalidateFromStore();
   }
 
   /// 结束本次构建并取出合并后的不可变区段列表交给绘制对象。
@@ -81,6 +92,33 @@ class DiaryTextBackgroundStore {
 
   /// 节点最近一次提交的合并后背景区段（只读，供测试与诊断使用）。
   List<DiaryTextBackgroundRun> runsOf(af.Node node) => finishBuild(node);
+
+  /// 登记首帧宿主模式挂载的背景渲染对象。
+  void attachHost(af.Node node, RenderDiaryTextBackground host) {
+    _hosts[node] = host;
+  }
+
+  /// 注销已卸载或切换节点的宿主渲染对象。
+  void detachHost(af.Node node, RenderDiaryTextBackground host) {
+    if (identical(_hosts[node], host)) {
+      _hosts[node] = null;
+    }
+  }
+
+  /// 该节点是否已由块内/块外壳的宿主模式 [DiaryTextBackgroundLayer] 接管绘制。
+  bool hasMountedHost(af.Node node) => _hosts[node]?.attached ?? false;
+
+  /// 定位 [node] 对应的正文 [RenderParagraph]（排除 placeholder 与嵌套子块）。
+  RenderParagraph? findParagraphOf(af.Node node, {RenderObject? within}) {
+    final ctx = _richTextContexts[node];
+    if (ctx == null || !ctx.mounted) return null;
+    final root = ctx.findRenderObject();
+    if (root == null) return null;
+    final paragraph = _findMainParagraphUnderRichText(root);
+    if (paragraph == null) return null;
+    if (within != null && !_isDescendantOf(paragraph, within)) return null;
+    return paragraph;
+  }
 }
 
 /// 挂在正文行内片段装饰链最外层：提取全部背景色并从 `TextSpan` 上剥离。
@@ -104,17 +142,28 @@ af.TextSpanDecoratorForAttribute diaryTextBackgroundSpanDecorator({
       inlineCodeBackground: canBeInlineCodePill ? inlineCodeBackground : null,
     );
     final stripped = collector.strip(decorated, null);
-    store.recordRuns(node, insertOffset: index, runs: collector.runs);
+    store.recordRuns(
+      node,
+      richTextContext: context,
+      insertOffset: index,
+      runs: collector.runs,
+    );
     return stripped;
   };
 }
 
-/// 传给 `EditorStyle.textSpanBackgroundBuilder` 的统一背景绘制构建器。
+/// 传给 `EditorStyle.textSpanBackgroundBuilder` 的背景回调：
+/// - 始终调用 `store.beginBuild(node)` 清理上一帧暂存（防止段落被删空时残余旧记录）；
+/// - 正常内置文字块已首帧挂载宿主 [DiaryTextBackgroundLayer]，此处返回空列表
+///   避免双画；仅对未被包装的外部自定义覆盖块兜底挂一层兄弟背景。
 af.AppFlowyTextSpanBackgroundBuilder diaryTextBackgroundBuilder(
   DiaryTextBackgroundStore store,
 ) {
   return (BuildContext context, af.Node node, af.SelectableMixin delegate) {
     store.beginBuild(node);
+    if (store.hasMountedHost(node)) {
+      return const <Widget>[];
+    }
     return <Widget>[
       Positioned.fill(
         child: IgnorePointer(
@@ -123,6 +172,67 @@ af.AppFlowyTextSpanBackgroundBuilder diaryTextBackgroundBuilder(
       ),
     ];
   };
+}
+
+/// 包裹上游块构建器（无缩进段落、无序/有序列表、引用、待办），使这些块在首帧
+/// 即挂载 [DiaryTextBackgroundLayer]，同时把 `node.key` 完整保留在内层块上。
+class DiaryBackgroundBlockBuilder extends af.BlockComponentBuilder {
+  DiaryBackgroundBlockBuilder({required this.inner, required this.store})
+    : super(configuration: inner.configuration);
+
+  final af.BlockComponentBuilder inner;
+  final DiaryTextBackgroundStore store;
+
+  @override
+  af.BlockComponentValidate get validate => inner.validate;
+
+  @override
+  bool Function(af.Node node) get showActions => inner.showActions;
+
+  @override
+  af.BlockActionBuilder get actionBuilder => inner.actionBuilder;
+
+  @override
+  af.BlockActionTrailingBuilder get actionTrailingBuilder =>
+      inner.actionTrailingBuilder;
+
+  @override
+  af.Position start(af.Node node) => inner.start(node);
+
+  @override
+  af.Position end(af.Node node) => inner.end(node);
+
+  @override
+  af.BlockComponentWidget build(
+    af.BlockComponentContext blockComponentContext,
+  ) {
+    return DiaryTextBackgroundBlock(
+      node: blockComponentContext.node,
+      configuration: configuration,
+      store: store,
+      child: inner.build(blockComponentContext),
+    );
+  }
+}
+
+/// 为上游块提供首帧文字背景宿主的透明块外壳；`node.key` 仍保留在 [child] 上，
+/// [RenderProxyBox] 布局尺寸与 [child] 逐像素一致，不影响 `layerLink` 与选区。
+class DiaryTextBackgroundBlock extends af.BlockComponentStatelessWidget {
+  const DiaryTextBackgroundBlock({
+    super.key,
+    required super.node,
+    required super.configuration,
+    required this.store,
+    required this.child,
+  });
+
+  final DiaryTextBackgroundStore store;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DiaryTextBackgroundLayer(node: node, store: store, child: child);
+  }
 }
 
 /// 从装饰后的 [InlineSpan] 子树提取带偏移的背景区段，同时剥离 `TextSpan`
@@ -260,13 +370,17 @@ TextStyle? _withoutBackgroundColor(TextStyle? style) {
   );
 }
 
-/// 挂在 `AppFlowyRichText` 内部 `Stack` 中的正文文字背景层（仅内部构建，
-/// 公开只读接口供测试核对节点提交的背景区段）。
-class DiaryTextBackgroundLayer extends LeafRenderObjectWidget {
+/// 正文文字背景层：
+/// - 宿主模式（传入 [child]）：紧贴正文块挂载，在首帧即位于容器底色之上、
+///   选区 / 正文文字 / 光标之下完成绘制，无延迟闪白；
+/// - 兜底模式（[child] 为 null）：由 [diaryTextBackgroundBuilder] 在未包装的
+///   自定义块里挂在 `AppFlowyRichText` 内部 `Stack` 中。
+class DiaryTextBackgroundLayer extends SingleChildRenderObjectWidget {
   const DiaryTextBackgroundLayer({
     super.key,
     required this.node,
     required this.store,
+    super.child,
   });
 
   final af.Node node;
@@ -277,74 +391,302 @@ class DiaryTextBackgroundLayer extends LeafRenderObjectWidget {
 
   @override
   RenderDiaryTextBackground createRenderObject(BuildContext context) =>
-      RenderDiaryTextBackground(node: node, runs: store.finishBuild(node));
+      RenderDiaryTextBackground(
+        node: node,
+        store: store,
+        devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0,
+        isHost: child != null,
+      );
 
   @override
   void updateRenderObject(
     BuildContext context,
     RenderDiaryTextBackground renderObject,
   ) {
-    renderObject.update(node: node, runs: store.finishBuild(node));
+    renderObject.update(
+      node: node,
+      store: store,
+      devicePixelRatio: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0,
+      isHost: child != null,
+    );
   }
 }
 
-/// 画在 `AppFlowyRichText` 的 `Stack` 中正文 [RenderParagraph] 正下方的渲染对象。
+/// 统一文字背景渲染对象。
 ///
-/// 布局时由 `Positioned.fill` 铺满 `Stack`（在非定位子节点 [RenderParagraph]
-/// 排版完成后布局），绘制时读取紧邻的下一个兄弟节点 [RenderParagraph] 当帧
-/// 已排版好的紧密字框，确保编辑、改色、窗口缩放与切换行距时零延迟同步。
-class RenderDiaryTextBackground extends RenderBox {
-  RenderDiaryTextBackground({required this._node, required this._runs});
+/// 在 `paint` 时读取当帧已排版好的正文 [RenderParagraph] 紧密字框并缓存几何：
+/// - 仅当段落文本、布局尺寸、对齐、方向、缩放、背景区段或长块可见窗口变化时
+///   重新计算；光标闪烁、选区拖拽与小幅滚动直接复用缓存；
+/// - 超长段落根据 `canvas.getLocalClipBounds()` 自动只计算可见区域及上下缓冲
+///   行，避免万行段落重绘卡顿 UI 线程；
+/// - 绘制阶段将背景水平裁切在正文内容区 `[0, paragraph.size.width]` 内，并把
+///   邻接共享边对齐到设备像素网格，杜绝表格溢格与圆角交界浅竖线。
+class RenderDiaryTextBackground extends RenderProxyBox {
+  RenderDiaryTextBackground({
+    required this._node,
+    required this._store,
+    required this._devicePixelRatio,
+    required this._isHost,
+  });
 
   af.Node _node;
-  List<DiaryTextBackgroundRun> _runs;
+  DiaryTextBackgroundStore _store;
+  double _devicePixelRatio;
+  bool _isHost;
 
-  /// 更新节点与背景区段。即便区间本身未变，只要存在非空背景（例如单行
-  /// 段落仅改了缩进宽度、字间距、字体或对齐方式而容器宽高未变），也主动
-  /// 标记重绘，保证背景坐标与当帧文字零滞后。
+  int _storeRevision = 0;
+
+  // 几何缓存状态。
+  List<DiaryTextBackgroundRect>? _cachedRects;
+  InlineSpan? _cachedSpan;
+  Size? _cachedSize;
+  TextAlign? _cachedTextAlign;
+  TextDirection? _cachedTextDirection;
+  TextScaler? _cachedTextScaler;
+  int _cachedRevision = -1;
+  int _cachedWindowStart = -1;
+  int _cachedWindowEnd = -1;
+  double _cachedLeadIndent = -1;
+  TextDirection? _cachedLeadDirection;
+  int _cachedLeadReplacedLength = -1;
+
+  /// 超长段落启用视口切片的码元门槛。
+  static const int _kLongParagraphChars = 1500;
+
+  /// 长段落视口切片上下各预取的缓冲高度（逻辑像素）：既保留邻行交叠上下文，
+  /// 又使连续小幅滚动期间 100% 命中缓存。
+  static const double _kViewportPrefetchMargin = 240.0;
+
+  /// 紧邻可见裁切区所需的最少上下文安全边距（逻辑像素）。
+  static const double _kViewportRequiredMargin = 48.0;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    if (_isHost) {
+      _store.attachHost(_node, this);
+    }
+  }
+
+  @override
+  void detach() {
+    if (_isHost) {
+      _store.detachHost(_node, this);
+    }
+    super.detach();
+  }
+
+  /// 由 [DiaryTextBackgroundStore] 在本节点重建区段时调用，立刻失效缓存并
+  /// 安排当帧重绘。
+  void invalidateFromStore() {
+    _storeRevision++;
+    if (attached) {
+      markNeedsPaint();
+    }
+  }
+
+  /// 更新节点、暂存表、设备像素比与模式。
   void update({
     required af.Node node,
-    required List<DiaryTextBackgroundRun> runs,
+    required DiaryTextBackgroundStore store,
+    required double devicePixelRatio,
+    required bool isHost,
   }) {
-    final changed = !identical(_node, node) || !_sameRuns(_runs, runs);
+    final hostChanged =
+        !identical(_node, node) ||
+        !identical(_store, store) ||
+        _isHost != isHost;
+    if (hostChanged && attached && _isHost) {
+      _store.detachHost(_node, this);
+    }
+    final dprChanged = _devicePixelRatio != devicePixelRatio;
     _node = node;
-    _runs = runs;
-    if (changed || _runs.isNotEmpty) {
+    _store = store;
+    _devicePixelRatio = devicePixelRatio;
+    _isHost = isHost;
+    if (hostChanged && attached && _isHost) {
+      _store.attachHost(_node, this);
+    }
+    if (hostChanged) {
+      _storeRevision++;
+      markNeedsPaint();
+    } else if (dprChanged && _store.runsOf(_node).isNotEmpty) {
+      markNeedsPaint();
+    } else if (!_isHost && _store.runsOf(_node).isNotEmpty) {
+      _storeRevision++;
       markNeedsPaint();
     }
   }
 
   @override
-  bool get sizedByParent => true;
-
-  @override
-  Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
+  void performLayout() {
+    if (child != null) {
+      super.performLayout();
+    } else {
+      size = constraints.biggest;
+    }
+  }
 
   @override
   bool hitTestSelf(Offset position) => false;
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (_runs.isEmpty) return;
-    final paragraph = _findSiblingParagraph();
-    if (paragraph == null || !paragraph.hasSize) return;
+    _paintBackgrounds(context, offset);
+    if (child != null) {
+      super.paint(context, offset);
+    }
+  }
+
+  void _paintBackgrounds(PaintingContext context, Offset offset) {
+    final runs = _store.runsOf(_node);
+    if (runs.isEmpty) return;
+
+    final RenderParagraph? paragraph;
+    final Offset paragraphOffset;
+    if (child != null) {
+      paragraph = _store.findParagraphOf(_node, within: this);
+      if (paragraph == null || !paragraph.hasSize) return;
+      paragraphOffset = MatrixUtils.transformPoint(
+        paragraph.getTransformTo(this),
+        Offset.zero,
+      );
+    } else {
+      paragraph = _findSiblingParagraph();
+      if (paragraph == null || !paragraph.hasSize) return;
+      paragraphOffset = (paragraph.parentData is BoxParentData)
+          ? (paragraph.parentData! as BoxParentData).offset
+          : Offset.zero;
+    }
+
     final plainText = paragraph.text.toPlainText(includeSemanticsLabels: false);
     if (plainText.isEmpty) return;
 
+    final origin = offset + paragraphOffset;
+    final canvas = context.canvas;
+    final localClip = canvas.getLocalClipBounds();
+    final clipTopInPara = localClip.top - origin.dy;
+    final clipBottomInPara = localClip.bottom - origin.dy;
+
+    // 计算是否需要只对长段落的可见窗口求解，以及是否可复用已缓存几何。
+    final rects = _resolveRects(
+      runs: runs,
+      paragraph: paragraph,
+      plainText: plainText,
+      clipTop: clipTopInPara,
+      clipBottom: clipBottomInPara,
+    );
+    if (rects.isEmpty) return;
+
+    final sharpPaint = Paint()..isAntiAlias = false;
+    final roundedPaint = Paint()..isAntiAlias = true;
+    final dpr = _devicePixelRatio;
+
+    // 水平裁切到正文内容区 [0, paragraph.size.width]，防止表格尾随空格或两端
+    // 对齐的字框越界涂进相邻单元格或页边距；纵向预留宽松余量不误裁字形。
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTRB(
+        origin.dx,
+        origin.dy - 64.0,
+        origin.dx + paragraph.size.width,
+        origin.dy + paragraph.size.height + 64.0,
+      ),
+      doAntiAlias: false,
+    );
+    final checkVerticalClip =
+        clipTopInPara.isFinite && clipBottomInPara.isFinite;
+    for (final item in rects) {
+      if (checkVerticalClip &&
+          (item.rect.bottom < clipTopInPara - 2.0 ||
+              item.rect.top > clipBottomInPara + 2.0)) {
+        continue;
+      }
+      final paintRect = item.snappedPaintRect(
+        origin: origin,
+        devicePixelRatio: dpr,
+      );
+      final rrect = item.toRRectFor(paintRect);
+      if (rrect != null) {
+        roundedPaint.color = item.color;
+        canvas.drawRRect(rrect, roundedPaint);
+      } else {
+        // 轴对齐直角高亮带关闭抗锯齿：边缘锐利且同行邻接色块与极紧行距截断
+        // 处按像素边界划分，避免半透明色在小数边界叠深或露白缝。
+        sharpPaint.color = item.color;
+        canvas.drawRect(paintRect, sharpPaint);
+      }
+    }
+    canvas.restore();
+  }
+
+  List<DiaryTextBackgroundRect> _resolveRects({
+    required List<DiaryTextBackgroundRun> runs,
+    required RenderParagraph paragraph,
+    required String plainText,
+    required double clipTop,
+    required double clipBottom,
+  }) {
     final scale = paragraph.textScaler.scale(1);
     final leadIndent = _findIndentedFirstGlyph(paragraph.text);
     final scaledIndent = leadIndent == null ? 0.0 : leadIndent.indent * scale;
-    final rawText = _node.delta?.toPlainText() ?? '';
-    final firstGraphemeLength = leadIndent == null || rawText.isEmpty
-        ? 0
-        : rawText.characters.first.length;
+    final leadDirection = leadIndent?.direction ?? paragraph.textDirection;
+    final leadReplacedLength = leadIndent?.replacedLength ?? 0;
+
+    final length = plainText.length;
+    final useWindow =
+        length > _kLongParagraphChars &&
+        clipTop.isFinite &&
+        clipBottom.isFinite &&
+        clipBottom > clipTop &&
+        paragraph.size.height > (clipBottom - clipTop) * 2.0;
+
+    int reqStart = 0;
+    int reqEnd = length;
+    if (useWindow) {
+      (reqStart, reqEnd) = _offsetRangeForVerticalBand(
+        paragraph: paragraph,
+        plainText: plainText,
+        top: clipTop - _kViewportRequiredMargin,
+        bottom: clipBottom + _kViewportRequiredMargin,
+      );
+    }
+
+    final baseCacheValid =
+        _cachedRects != null &&
+        identical(_cachedSpan, paragraph.text) &&
+        _cachedSize == paragraph.size &&
+        _cachedTextAlign == paragraph.textAlign &&
+        _cachedTextDirection == paragraph.textDirection &&
+        _cachedTextScaler == paragraph.textScaler &&
+        _cachedRevision == _storeRevision &&
+        _cachedLeadIndent == scaledIndent &&
+        _cachedLeadDirection == leadDirection &&
+        _cachedLeadReplacedLength == leadReplacedLength;
+
+    if (baseCacheValid &&
+        reqStart >= _cachedWindowStart &&
+        reqEnd <= _cachedWindowEnd) {
+      return _cachedRects!;
+    }
+
+    int winStart = 0;
+    int winEnd = length;
+    if (useWindow) {
+      (winStart, winEnd) = _offsetRangeForVerticalBand(
+        paragraph: paragraph,
+        plainText: plainText,
+        top: clipTop - _kViewportPrefetchMargin,
+        bottom: clipBottom + _kViewportPrefetchMargin,
+      );
+    }
 
     final maxBoxes = paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: plainText.length),
+      TextSelection(baseOffset: winStart, extentOffset: winEnd),
       boxHeightStyle: ui.BoxHeightStyle.max,
     );
     final rects = computeDiaryTextBackgroundRects(
-      runs: _runs,
+      runs: runs,
       plainText: plainText,
       fullLineMaxBoxes: maxBoxes,
       tightBoxesForRange: (int start, int end) =>
@@ -353,35 +695,70 @@ class RenderDiaryTextBackground extends RenderBox {
             boxHeightStyle: ui.BoxHeightStyle.tight,
           ),
       scaledFirstLineIndent: scaledIndent,
-      firstGraphemeLength: firstGraphemeLength,
-      indentDirection: leadIndent?.direction ?? paragraph.textDirection,
+      firstGraphemeLength: leadReplacedLength,
+      indentDirection: leadDirection,
       placeholderSnapTolerance: math.max(1.0, scale),
+      maxWidth: paragraph.size.width,
+      findMidGraphemeCluster: (int offset) =>
+          _midGraphemeClusterAt(plainText, offset),
+      windowStart: winStart,
+      windowEnd: winEnd,
     );
-    if (rects.isEmpty) return;
 
-    final paragraphOffset = (paragraph.parentData is BoxParentData)
-        ? (paragraph.parentData! as BoxParentData).offset
-        : Offset.zero;
-    final origin = offset + paragraphOffset;
-    final canvas = context.canvas;
-    final sharpPaint = Paint()..isAntiAlias = false;
-    final roundedPaint = Paint()..isAntiAlias = true;
-
-    for (final item in rects) {
-      final rrect = item.toRRect(offset: origin);
-      if (rrect != null) {
-        roundedPaint.color = item.color;
-        canvas.drawRRect(rrect, roundedPaint);
-      } else {
-        // 轴对齐直角高亮带关闭抗锯齿：边缘锐利且同行邻接色块与极紧行距截断
-        // 处按像素中心划分，避免半透明色在小数边界叠深或露白缝。
-        sharpPaint.color = item.color;
-        canvas.drawRect(item.rect.shift(origin), sharpPaint);
-      }
-    }
+    _cachedRects = rects;
+    _cachedSpan = paragraph.text;
+    _cachedSize = paragraph.size;
+    _cachedTextAlign = paragraph.textAlign;
+    _cachedTextDirection = paragraph.textDirection;
+    _cachedTextScaler = paragraph.textScaler;
+    _cachedRevision = _storeRevision;
+    _cachedWindowStart = winStart;
+    _cachedWindowEnd = winEnd;
+    _cachedLeadIndent = scaledIndent;
+    _cachedLeadDirection = leadDirection;
+    _cachedLeadReplacedLength = leadReplacedLength;
+    return rects;
   }
 
-  /// 在 `AppFlowyRichText` 的 `Stack` 中定位紧跟在本背景层之后的正文
+  /// 将垂直区间 `[top, bottom]` 映射为安全覆盖所有可见行（含 BiDi 双向行）的
+  /// UTF-16 偏移窗口 `[start, end]`，并确保端点落在完整字形簇边界上。
+  (int, int) _offsetRangeForVerticalBand({
+    required RenderParagraph paragraph,
+    required String plainText,
+    required double top,
+    required double bottom,
+  }) {
+    final length = plainText.length;
+    final h = paragraph.size.height;
+    final w = paragraph.size.width;
+    final clampedTop = top.clamp(0.0, h);
+    final clampedBottom = bottom.clamp(clampedTop, h);
+
+    final topLeft = paragraph.getPositionForOffset(Offset(0, clampedTop));
+    final topRight = paragraph.getPositionForOffset(Offset(w, clampedTop));
+    final botLeft = paragraph.getPositionForOffset(Offset(0, clampedBottom));
+    final botRight = paragraph.getPositionForOffset(Offset(w, clampedBottom));
+
+    var start = math.min(topLeft.offset, topRight.offset).clamp(0, length);
+    var end = math.max(botLeft.offset, botRight.offset).clamp(start, length);
+
+    // 若窗口接近段首，直接从 0 起算以完整覆盖首行缩进占位。
+    if (clampedTop <= 0.0) start = 0;
+    if (clampedBottom >= h) end = length;
+
+    // 端点向完整字形簇边界外扩，避免切在多码元字形簇或代理对中间。
+    if (start > 0 && start < length) {
+      final mid = _midGraphemeClusterAt(plainText, start);
+      if (mid != null) start = mid.$1;
+    }
+    if (end > 0 && end < length) {
+      final mid = _midGraphemeClusterAt(plainText, end);
+      if (mid != null) end = mid.$2;
+    }
+    return (start, end);
+  }
+
+  /// 兜底模式：在 `AppFlowyRichText` 的 `Stack` 中定位紧跟在本背景层之后的正文
   /// [RenderParagraph]（占位提示在前面，正文紧跟在后面）。
   RenderParagraph? _findSiblingParagraph() {
     RenderObject? cursor = this;
@@ -397,22 +774,84 @@ class RenderDiaryTextBackground extends RenderBox {
     }
     return null;
   }
+}
 
-  static bool _sameRuns(
-    List<DiaryTextBackgroundRun> a,
-    List<DiaryTextBackgroundRun> b,
-  ) {
-    if (identical(a, b)) return true;
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+/// 若 [offset] 严格落在某个多码元字形簇（如 `e` + `\u0301`、ZWJ emoji、代理对）
+/// 内部，返回该完整字形簇的 UTF-16 区间 `(start, end)`；已在边界上返回 null。
+(int, int)? _midGraphemeClusterAt(String text, int offset) {
+  if (offset <= 0 || offset >= text.length) return null;
+  final range = CharacterRange.at(text, offset, offset);
+  if (range.isEmpty) return null;
+  final start = range.stringBeforeLength;
+  return (start, start + range.current.length);
+}
+
+/// 从 `AppFlowyRichText` 根 [RenderObject] 精准定位本节点的正文 [RenderParagraph]。
+///
+/// `AppFlowyRichText` 结构固定为：
+/// `BlockSelectionContainer(Stack) -> MouseRegion -> [autoComplete Stack?] ->`
+/// `Stack([placeholder RenderParagraph, ..., 正文 RenderParagraph, ...])`。
+/// 取正文所在 `Stack` 的最后一个直接子 [RenderParagraph]，绝不误入 `WidgetSpan`
+/// 内部或邻近子块。
+RenderParagraph? _findMainParagraphUnderRichText(RenderObject root) {
+  RenderStack? innerStack;
+  void locateStack(RenderObject node) {
+    if (node is RenderParagraph) return;
+    if (node is RenderStack) {
+      // 检查该 Stack 是否直接包含 placeholder / 正文 RenderParagraph。
+      RenderParagraph? lastDirectParagraph;
+      RenderStack? nestedStack;
+      var child = node.firstChild;
+      while (child != null) {
+        if (child is RenderParagraph) {
+          lastDirectParagraph = child;
+        } else if (child is RenderStack) {
+          nestedStack = child;
+        }
+        final data = child.parentData;
+        child = data is StackParentData ? data.nextSibling : null;
+      }
+      if (nestedStack != null) {
+        locateStack(nestedStack);
+        if (innerStack != null) return;
+      }
+      if (lastDirectParagraph != null) {
+        innerStack = node;
+        return;
+      }
     }
-    return true;
+    node.visitChildren((child) {
+      if (innerStack == null) locateStack(child);
+    });
   }
+
+  locateStack(root);
+  final stack = innerStack;
+  if (stack == null) return null;
+
+  RenderParagraph? lastParagraph;
+  var child = stack.firstChild;
+  while (child != null) {
+    if (child is RenderParagraph) {
+      lastParagraph = child;
+    }
+    final data = child.parentData;
+    child = data is StackParentData ? data.nextSibling : null;
+  }
+  return lastParagraph;
+}
+
+bool _isDescendantOf(RenderObject node, RenderObject ancestor) {
+  RenderObject? cursor = node;
+  while (cursor != null) {
+    if (identical(cursor, ancestor)) return true;
+    cursor = cursor.parent;
+  }
+  return false;
 }
 
 /// 检查段落偏移 0 是否是首行缩进占位（[DiaryIndentedFirstGlyph]），直接从
-/// 实际渲染的片段树读取缩进宽度与方向，与段落块保持单一真源、零失步。
+/// 实际渲染的片段树读取缩进宽度、方向与替换码元长度，与段落块保持单一真源。
 DiaryIndentedFirstGlyph? _findIndentedFirstGlyph(InlineSpan span) {
   if (span is WidgetSpan) {
     final child = span.child;

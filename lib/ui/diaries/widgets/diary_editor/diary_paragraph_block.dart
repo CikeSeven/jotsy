@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../controllers/diary_table_editing.dart';
 import 'diary_first_line_indent.dart';
+import 'diary_text_background.dart';
 
 /// 首行缩进的正文段落块：与上游段落块同样的结构与行为，另把首行缩进
 /// [firstLineIndent]（逻辑像素，见 `DiaryTypography.firstLineIndentExtent`）。
@@ -34,12 +35,14 @@ class DiaryParagraphBlockBuilder extends af.BlockComponentBuilder {
     super.configuration,
     required this.firstLineIndent,
     double? markedFirstLineIndent,
+    this.backgroundStore,
   }) : markedFirstLineIndent = markedFirstLineIndent ?? firstLineIndent;
 
   final double firstLineIndent;
 
   /// 带首行缩进标记的段落的缩进宽度（逻辑像素）。
   final double markedFirstLineIndent;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   af.BlockComponentWidget build(
@@ -52,9 +55,18 @@ class DiaryParagraphBlockBuilder extends af.BlockComponentBuilder {
           marked: markedFirstLineIndent,
         ) <=
         0) {
-      return af.ParagraphBlockComponentBuilder(
+      final built = af.ParagraphBlockComponentBuilder(
         configuration: configuration,
       ).build(blockComponentContext);
+      final store = backgroundStore;
+      return store == null
+          ? built
+          : DiaryTextBackgroundBlock(
+              node: node,
+              configuration: configuration,
+              store: store,
+              child: built,
+            );
     }
     return DiaryParagraphBlock(
       key: node.key,
@@ -62,6 +74,7 @@ class DiaryParagraphBlockBuilder extends af.BlockComponentBuilder {
       configuration: configuration,
       firstLineIndent: firstLineIndent,
       markedFirstLineIndent: markedFirstLineIndent,
+      backgroundStore: backgroundStore,
     );
   }
 
@@ -77,12 +90,14 @@ class DiaryParagraphBlock extends af.BlockComponentStatefulWidget {
     super.configuration = const af.BlockComponentConfiguration(),
     required this.firstLineIndent,
     double? markedFirstLineIndent,
+    this.backgroundStore,
   }) : markedFirstLineIndent = markedFirstLineIndent ?? firstLineIndent;
 
   final double firstLineIndent;
 
   /// 带首行缩进标记（`kDiaryParagraphIndentKey`）时的缩进宽度。
   final double markedFirstLineIndent;
+  final DiaryTextBackgroundStore? backgroundStore;
 
   @override
   State<DiaryParagraphBlock> createState() => _DiaryParagraphBlockState();
@@ -145,15 +160,20 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
     }
   }
 
+  /// 段首是否以软换行开头（空首行不缩进，见 [diaryTextStartsWithLineBreak]）。
+  bool get _startsWithLineBreak =>
+      diaryTextStartsWithLineBreak(node.delta?.toPlainText() ?? '');
+
   /// 本段生效的缩进（逻辑像素，未缩放）：首行缩进标记为 `true` 时取
   /// [DiaryParagraphBlock.markedFirstLineIndent]，`false` 时为 0，没有标记
-  /// 时为全局缩进；居中、右对齐的段落与表格格子里的段落为 0（格子窄，缩进
-  /// 只会挤掉内容，导出的表格同样不缩进）。两端对齐照常缩进：它与左对齐一样从起始侧排起（上游 [alignment] 认不出
+  /// 时为全局缩进；居中、右对齐、表格格子里的段落以及段首为软换行空首行时
+  /// 为 0。两端对齐照常缩进：它与左对齐一样从起始侧排起（上游 [alignment] 认不出
   /// `justify`、为 null），只是把各行拉满，首行的缩进位置不变。
   double get _indent =>
       alignment == Alignment.center ||
           alignment == Alignment.centerRight ||
-          diaryNodeInTableCell(node)
+          diaryNodeInTableCell(node) ||
+          _startsWithLineBreak
       ? 0
       : diaryParagraphIndentFor(
           node.attributes[kDiaryParagraphIndentKey],
@@ -169,10 +189,18 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
 
   bool get _hasText => node.delta?.isNotEmpty ?? false;
 
-  /// 段首那个字（字素）的码元数，即首字占位覆盖的文档偏移；空段落为 0。
+  /// 段首那个字（字素）被缩进占位实际替换的码元数，即首字占位覆盖的文档
+  /// 偏移；空段落或空首行返回 0。按第一段非空 `TextInsert` 计算，确保跨格式
+  /// 片段的 ZWJ emoji 与 [diaryIndentFirstGlyph] 的实际替换范围一致。
   int get _leadLength {
-    final text = node.delta?.toPlainText() ?? '';
-    return text.isEmpty ? 0 : text.characters.first.length;
+    final delta = node.delta;
+    if (delta == null) return 0;
+    for (final op in delta) {
+      if (op is! af.TextInsert || op.text.isEmpty) continue;
+      if (diaryTextStartsWithLineBreak(op.text)) return 0;
+      return op.text.characters.first.length;
+    }
+    return 0;
   }
 
   @override
@@ -184,6 +212,44 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
       layoutDirection: Directionality.maybeOf(context),
     );
     final indent = _indent;
+    Widget richText = af.AppFlowyRichText(
+      key: forwardKey,
+      delegate: this,
+      node: widget.node,
+      editorState: editorState,
+      textAlign: alignment?.toTextAlign ?? textAlign,
+      placeholderText: _showPlaceholder ? placeholderText : ' ',
+      textSpanDecorator: (textSpan) => diaryIndentFirstGlyph(
+        textSpan.updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
+        indent: indent,
+        direction: textDirection,
+      ),
+      placeholderTextSpanDecorator: (textSpan) {
+        final styled = textSpan.updateTextStyle(
+          placeholderTextStyleWithTextSpan(textSpan: textSpan),
+        );
+        // 有文字时上游把占位清空（只清 text），不能留下子片段。
+        return _hasText || indent == 0
+            ? styled
+            : diaryIndentPlaceholder(
+                styled,
+                indent: indent,
+                direction: textDirection,
+              );
+      },
+      textDirection: textDirection,
+      cursorColor: editorState.editorStyle.cursorColor,
+      selectionColor: editorState.editorStyle.selectionColor,
+      cursorWidth: editorState.editorStyle.cursorWidth,
+    );
+    final backgroundStore = widget.backgroundStore;
+    if (backgroundStore != null) {
+      richText = DiaryTextBackgroundLayer(
+        node: widget.node,
+        store: backgroundStore,
+        child: richText,
+      );
+    }
     Widget child = Container(
       width: double.infinity,
       alignment: alignment,
@@ -191,40 +257,7 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         textDirection: textDirection,
-        children: [
-          af.AppFlowyRichText(
-            key: forwardKey,
-            delegate: this,
-            node: widget.node,
-            editorState: editorState,
-            textAlign: alignment?.toTextAlign ?? textAlign,
-            placeholderText: _showPlaceholder ? placeholderText : ' ',
-            textSpanDecorator: (textSpan) => diaryIndentFirstGlyph(
-              textSpan.updateTextStyle(
-                textStyleWithTextSpan(textSpan: textSpan),
-              ),
-              indent: indent,
-              direction: textDirection,
-            ),
-            placeholderTextSpanDecorator: (textSpan) {
-              final styled = textSpan.updateTextStyle(
-                placeholderTextStyleWithTextSpan(textSpan: textSpan),
-              );
-              // 有文字时上游把占位清空（只清 text），不能留下子片段。
-              return _hasText || indent == 0
-                  ? styled
-                  : diaryIndentPlaceholder(
-                      styled,
-                      indent: indent,
-                      direction: textDirection,
-                    );
-            },
-            textDirection: textDirection,
-            cursorColor: editorState.editorStyle.cursorColor,
-            selectionColor: editorState.editorStyle.selectionColor,
-            cursorWidth: editorState.editorStyle.cursorWidth,
-          ),
-        ],
+        children: [richText],
       ),
     );
 

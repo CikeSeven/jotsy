@@ -603,6 +603,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       foldLongImages: widget.foldLongImages,
       onOpenLink: _openLink,
       videoPosters: widget.videoPosters,
+      backgroundStore: _backgroundStore,
       overrides: widget.blockComponentOverrides,
     );
     // 上游只在编辑器首次挂载时装入块组件，之后传入新的 builders 不生效：

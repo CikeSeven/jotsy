@@ -191,15 +191,16 @@ void main() {
           box(0, 24, 0, 48),
           box(0, 48, 80, 72),
         ],
-        tightBoxesForRange: (_, _) => [
-          // 第 0 行 BiDi 视觉分离的两段（中间 30..70 是未高亮文字）。
-          box(0, 0.2, 30, 19.0),
-          box(70, 0.2, 110, 19.0),
-          // 第 1 行空行零宽。
-          box(0, 29.2, 0, 48.0),
-          // 第 2 行。
-          box(0, 58.2, 60, 77.0),
-        ],
+        tightBoxesForRange: (start, end) => start == 0
+            ? [
+                // 第 0 行 BiDi 视觉分离的两段（中间 30..70 是未高亮文字）。
+                box(0, 0.2, 30, 19.0),
+                box(70, 0.2, 110, 19.0),
+              ]
+            : [
+                // 第 2 行（空行 \n 已被跳过，不触发无效查询）。
+                box(0, 58.2, 60, 77.0),
+              ],
       );
 
       expect(rects, hasLength(3));
@@ -230,6 +231,210 @@ void main() {
         expect(rects[1].rect, const ui.Rect.fromLTRB(0, 17.5, 40, 36.5));
         expect(rects[0].touchesBottom, isFalse);
         expect(rects[1].touchesTop, isFalse);
+      },
+    );
+
+    test('clamps only horizontally overlapping group on tight lines without '
+        'cropping independent sibling bands', () {
+      const green = ui.Color(0x6600AA00);
+      final rects = computeDiaryTextBackgroundRects(
+        runs: const [
+          DiaryTextBackgroundRun(start: 0, end: 2, color: red),
+          DiaryTextBackgroundRun(start: 5, end: 7, color: green),
+          DiaryTextBackgroundRun(start: 8, end: 10, color: blue),
+        ],
+        plainText: 'ab   cd\nef',
+        fullLineMaxBoxes: [box(0, 0, 200, 48), box(0, 48, 200, 96)],
+        tightBoxesForRange: (start, end) {
+          if (start == 0) return [box(0, 0, 60, 56.1)];
+          if (start == 5) return [box(120, 0, 180, 56.1)];
+          return [box(0, 47.7, 60, 103.8)];
+        },
+      );
+
+      expect(rects, hasLength(3));
+      // 左侧红与蓝水平相交 -> 在中线 51.9 截断。
+      expect(rects[0].color, red);
+      expect(rects[0].rect.bottom, closeTo(51.9, 0.001));
+      expect(rects[0].touchesBottom, isTrue);
+      // 右侧绿与第二行蓝完全不相交 -> 保留原始 56.1 下沿，不被误裁。
+      expect(rects[1].color, green);
+      expect(rects[1].rect.bottom, closeTo(56.1, 0.001));
+      expect(rects[1].touchesBottom, isFalse);
+      // 第二行蓝上沿截到 51.9。
+      expect(rects[2].color, blue);
+      expect(rects[2].rect.top, closeTo(51.9, 0.001));
+      expect(rects[2].touchesTop, isTrue);
+    });
+
+    test('clips overflowing boxes to maxWidth and drops boxes completely '
+        'outside content bounds', () {
+      final rects = computeDiaryTextBackgroundRects(
+        runs: const [
+          DiaryTextBackgroundRun(start: 0, end: 10, color: red, rounded: true),
+        ],
+        plainText: 'abc       ',
+        fullLineMaxBoxes: [box(0, 0, 79, 24)],
+        tightBoxesForRange: (_, _) => [
+          box(0, 0.2, 155.9, 19.0),
+          box(160, 0.2, 180, 19.0),
+        ],
+        maxWidth: 79.0,
+      );
+
+      expect(rects, hasLength(1));
+      expect(rects.first.rect, const ui.Rect.fromLTRB(0, 0.2, 79.0, 19.0));
+      expect(rects.first.touchesRight, isTrue);
+      // 右侧裁切边退回直角，左侧自由外角保留圆角。
+      final rrect = rects.first.toRRect()!;
+      expect(rrect.tlRadiusX, greaterThan(0));
+      expect(rrect.trRadiusX, 0);
+    });
+
+    test('merges visually adjacent same-color bands after BiDi reordering', () {
+      final rects = computeDiaryTextBackgroundRects(
+        runs: const [
+          DiaryTextBackgroundRun(start: 0, end: 1, color: red),
+          DiaryTextBackgroundRun(start: 2, end: 3, color: red),
+        ],
+        plainText: 'Aאב',
+        fullLineMaxBoxes: [box(0, 0, 40, 24)],
+        tightBoxesForRange: (start, end) => start == 0
+            ? [box(0, 0.2, 10.6, 19.0)]
+            : [box(10.6, 0.2, 26.6, 19.0)],
+      );
+
+      expect(rects, hasLength(1));
+      expect(rects.first.rect, const ui.Rect.fromLTRB(0, 0.2, 26.6, 19.0));
+    });
+
+    test('alignDiaryBackgroundRunsToGraphemeClusters keeps full combining '
+        'cluster assigned to base run or first colored run', () {
+      (int, int)? combiningCluster(int offset) => offset == 1 ? (0, 2) : null;
+
+      // e(红) + \u0301x(蓝) -> é 归红，x 归蓝。
+      final splitDifferent = alignDiaryBackgroundRunsToGraphemeClusters(
+        const [
+          DiaryTextBackgroundRun(start: 0, end: 1, color: red),
+          DiaryTextBackgroundRun(start: 1, end: 3, color: blue),
+        ],
+        'e\u0301x',
+        combiningCluster,
+      );
+      expect(splitDifferent, const [
+        DiaryTextBackgroundRun(start: 0, end: 2, color: red),
+        DiaryTextBackgroundRun(start: 2, end: 3, color: blue),
+      ]);
+
+      // e(无) + \u0301x(蓝) -> 完整 éx 归蓝。
+      final markOnly = alignDiaryBackgroundRunsToGraphemeClusters(
+        const [DiaryTextBackgroundRun(start: 1, end: 3, color: blue)],
+        'e\u0301x',
+        combiningCluster,
+      );
+      expect(markOnly, const [
+        DiaryTextBackgroundRun(start: 0, end: 3, color: blue),
+      ]);
+
+      // e(红) + \u0301(无) -> 完整 é 归红。
+      final baseOnly = alignDiaryBackgroundRunsToGraphemeClusters(
+        const [DiaryTextBackgroundRun(start: 0, end: 1, color: red)],
+        'e\u0301x',
+        combiningCluster,
+      );
+      expect(baseOnly, const [
+        DiaryTextBackgroundRun(start: 0, end: 2, color: red),
+      ]);
+    });
+
+    test('snappedPaintRect aligns shared fractional edge to exact device pixel '
+        'boundary across DPRs', () {
+      const left = DiaryTextBackgroundRect(
+        rect: ui.Rect.fromLTRB(0, 0.2, 23.7, 19.0),
+        color: red,
+        rounded: true,
+        touchesRight: true,
+      );
+      const right = DiaryTextBackgroundRect(
+        rect: ui.Rect.fromLTRB(23.7, 0.2, 48.0, 19.0),
+        color: blue,
+        rounded: false,
+        touchesLeft: true,
+      );
+
+      for (final dpr in [1.0, 1.5, 2.0, 3.0]) {
+        const origin = ui.Offset(10.3, 4.0);
+        final a = left.snappedPaintRect(origin: origin, devicePixelRatio: dpr);
+        final b = right.snappedPaintRect(origin: origin, devicePixelRatio: dpr);
+        expect(a.right, b.left);
+        // 共享边严格落在物理像素整数边界上。
+        expect((a.right * dpr) % 1.0, closeTo(0.0, 1e-6));
+      }
+    });
+
+    test(
+      'handles 10,000-line paragraph efficiently and slices visible window',
+      () {
+        const lineCount = 10000;
+        final textBuf = StringBuffer();
+        final maxBoxes = <ui.TextBox>[];
+        final runs = <DiaryTextBackgroundRun>[];
+        for (var i = 0; i < lineCount; i++) {
+          final start = textBuf.length;
+          textBuf.write('abcd\n');
+          final top = i * 24.0;
+          maxBoxes.add(box(0, top, 120, top + 24.0));
+          runs.add(
+            DiaryTextBackgroundRun(start: start, end: start + 2, color: red),
+          );
+          runs.add(
+            DiaryTextBackgroundRun(
+              start: start + 2,
+              end: start + 4,
+              color: blue,
+            ),
+          );
+        }
+        final plainText = textBuf.toString();
+
+        // 视口切片（仅第 5000..5040 行）：只查询窗口内区段。
+        var tightCalls = 0;
+        final swWindow = Stopwatch()..start();
+        final windowRects = computeDiaryTextBackgroundRects(
+          runs: runs,
+          plainText: plainText,
+          fullLineMaxBoxes: maxBoxes.sublist(5000, 5040),
+          tightBoxesForRange: (start, end) {
+            tightCalls++;
+            final line = start ~/ 5;
+            final col = start % 5;
+            final top = line * 24.0 + 2.0;
+            return [box(col * 16.0, top, (col + 2) * 16.0, top + 19.0)];
+          },
+          windowStart: 5000 * 5,
+          windowEnd: 5040 * 5,
+        );
+        swWindow.stop();
+        expect(windowRects, hasLength(80));
+        expect(tightCalls, 80);
+        expect(swWindow.elapsedMilliseconds, lessThan(200));
+
+        // 全量 10,000 行（20,000 个异色 run）线性 + 二分算法仍应极快。
+        final swFull = Stopwatch()..start();
+        final fullRects = computeDiaryTextBackgroundRects(
+          runs: runs,
+          plainText: plainText,
+          fullLineMaxBoxes: maxBoxes,
+          tightBoxesForRange: (start, end) {
+            final line = start ~/ 5;
+            final col = start % 5;
+            final top = line * 24.0 + 2.0;
+            return [box(col * 16.0, top, (col + 2) * 16.0, top + 19.0)];
+          },
+        );
+        swFull.stop();
+        expect(fullRects, hasLength(20000));
+        expect(swFull.elapsedMilliseconds, lessThan(1500));
       },
     );
   });

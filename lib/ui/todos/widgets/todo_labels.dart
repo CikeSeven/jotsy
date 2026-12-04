@@ -22,6 +22,7 @@ abstract final class TodoLabels {
         TodoSmartView.all => l10n.todoViewAll,
         TodoSmartView.inbox => l10n.todoViewInbox,
         TodoSmartView.completed => l10n.todoViewCompleted,
+        TodoSmartView.habits => l10n.todoViewHabits,
       };
 
   /// 视图的名称：智能视图为其名称，清单为清单名（在 [lists] 里找不到时为
@@ -48,11 +49,12 @@ abstract final class TodoLabels {
     TodoSmartView.all => FontAwesomeIcons.layerGroup,
     TodoSmartView.inbox => FontAwesomeIcons.inbox,
     TodoSmartView.completed => FontAwesomeIcons.circleCheck,
+    TodoSmartView.habits => FontAwesomeIcons.solidCalendarCheck,
   };
 
   /// 智能视图的图标底色与图标色（视图面板的方块、概览卡的图标块）：今天
   /// primary、计划 tertiary、重要 error、全部 secondary 的容器色，收集箱与
-  /// 已完成为 `surfaceContainerHighest`。
+  /// 已完成为 `surfaceContainerHighest`，打卡为实心 primary。
   static (Color, Color) smartViewColors(
     ColorScheme scheme,
     TodoSmartView view,
@@ -71,6 +73,7 @@ abstract final class TodoLabels {
       scheme.surfaceContainerHighest,
       scheme.onSurfaceVariant,
     ),
+    TodoSmartView.habits => (scheme.primary, scheme.onPrimary),
   };
 
   static String sortMode(AppLocalizations l10n, TodoSortMode mode) =>

@@ -21,10 +21,14 @@ enum TodoSmartView {
 
   /// 已完成的待办，按完成日期分组。
   completed,
+
+  /// 打卡（[TodoHabit]）：进行中的与已结束的，不是待办行。
+  habits,
 }
 
 /// 智能视图在视图面板、左栏与设置里的先后（今天 / 计划 / 重要 / 全部 /
-/// 收集箱 / 已完成），清单排在它们之后。
+/// 收集箱 / 已完成 / 打卡），清单排在它们之后。打卡排在最后：不挤动桌面
+/// 上 Alt+1–6 原有的视图快捷键。
 const List<TodoSmartView> kTodoSmartViews = <TodoSmartView>[
   TodoSmartView.today,
   TodoSmartView.planned,
@@ -32,6 +36,7 @@ const List<TodoSmartView> kTodoSmartViews = <TodoSmartView>[
   TodoSmartView.all,
   TodoSmartView.inbox,
   TodoSmartView.completed,
+  TodoSmartView.habits,
 ];
 
 /// 待办页当前显示的内容：一个智能视图、一个清单，或一个待办标签。

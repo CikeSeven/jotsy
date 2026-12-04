@@ -21,7 +21,8 @@ import 'todo_today_hero.dart';
 ///   已完成的胶囊，右侧 56dp 进度环（今天完成 / 今天全部）；
 /// - 清单与收集箱：44dp 强调色图标块 + 名称 + “已完成 4 / 9”，下方 6dp 进度
 ///   条；清单行尾有编辑按钮（[onEditList]）；
-/// - 其他智能视图：图标块 + 名称 + 未完成数（已完成视图为最近完成的条数）。
+/// - 其他智能视图：图标块 + 名称 + 未完成数（已完成视图为最近完成的条数，
+///   打卡视图为今天还没打完的个数）。
 ///
 /// 只展示，数字由页面算好传入（[summary]、[progress]、[count]）。数字变化
 /// 时逐位滚动（[AnimatedRollingText]），逾期 / 已完成胶囊出现或消失时卡片
@@ -235,9 +236,11 @@ class _SmartHero extends StatelessWidget {
                 ),
               ),
               AnimatedRollingText.sentence(
-                view == TodoSmartView.completed
-                    ? l10n.todoHeroCompletedCount(count)
-                    : l10n.todoHeroOpenCount(count),
+                switch (view) {
+                  TodoSmartView.completed => l10n.todoHeroCompletedCount(count),
+                  TodoSmartView.habits => l10n.todoHabitHeroRemaining(count),
+                  _ => l10n.todoHeroOpenCount(count),
+                },
                 number: count,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

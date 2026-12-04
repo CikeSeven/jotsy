@@ -266,6 +266,9 @@ class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
   DiaryVideoPlayerController? _player;
   bool _unavailable = false;
   int _generation = 0;
+  // 保存稳定回调引用供租约控制器用 identical 比对，避免每次 tear-off 生成新闭包
+  // 导致离页摘除失效、返页时误触发自释放而卡在封面。
+  late final Future<void> Function() _leaseReleaser = _releasePlayer;
 
   @override
   void initState() {
@@ -288,7 +291,7 @@ class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
 
   Future<void> _activate() async {
     final generation = ++_generation;
-    await DiaryVideoPlayerController.acquireInlineLease(_releasePlayer);
+    await DiaryVideoPlayerController.acquireInlineLease(_leaseReleaser);
     if (!mounted || !widget.active || generation != _generation) return;
     String? source;
     try {
@@ -298,7 +301,7 @@ class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
     }
     if (!mounted || !widget.active || generation != _generation) return;
     if (source == null) {
-      DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
+      DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
       setState(() => _unavailable = true);
       return;
     }
@@ -312,7 +315,7 @@ class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
 
   Future<void> _releasePlayer() async {
     _generation++;
-    DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
+    DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
     final player = _player;
     if (player == null) return;
     if (mounted) {
@@ -328,7 +331,7 @@ class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
   @override
   void dispose() {
     _generation++;
-    DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
+    DiaryVideoPlayerController.detachInlineLease(_leaseReleaser);
     final player = _player;
     _player = null;
     player?.dispose();

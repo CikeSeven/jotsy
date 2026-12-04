@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import 'backup_archive_io.dart';
@@ -193,8 +194,9 @@ class IncrementalRemoteIO {
   }
 
   /// 从已下载的本地快照归档流式解压并写出载荷 JSON 到 [target]（带背压，不在
-  /// 内存构造整份 JSON 字符串），用于用户确认恢复后写入事务暂存目录。
-  Future<void> writeSnapshotPayloadFromFile(
+  /// 内存构造整份 JSON 字符串），边写边计算明文字节 SHA-256 并返回，供调用方
+  /// 与预览期校验过的原始载荷哈希比对，防止临时归档在确认期间被替换。
+  Future<String> writeSnapshotPayloadFromFile(
     File snapshotArchive, {
     required String fileName,
     required String? password,
@@ -213,13 +215,22 @@ class IncrementalRemoteIO {
       if (!await gz.exists()) {
         throw const FormatException('增量备份快照缺少载荷');
       }
+      final digestSink = _SingleDigestSink();
+      final hashInput = sha256.startChunkedConversion(digestSink);
       final sink = target.openWrite();
       try {
-        await sink.addStream(gz.openRead().transform(gzip.decoder));
+        await sink.addStream(
+          gz.openRead().transform(gzip.decoder).map((chunk) {
+            hashInput.add(chunk);
+            return chunk;
+          }),
+        );
         await sink.flush();
       } finally {
         await sink.close();
       }
+      hashInput.close();
+      return digestSink.digest.toString();
     } finally {
       await directory.delete(recursive: true);
     }
@@ -310,4 +321,16 @@ class IncrementalRemoteIO {
       // 临时文件随 scratch 一起清理。
     }
   }
+}
+
+class _SingleDigestSink implements Sink<Digest> {
+  Digest? _digest;
+
+  Digest get digest => _digest!;
+
+  @override
+  void add(Digest data) => _digest = data;
+
+  @override
+  void close() {}
 }

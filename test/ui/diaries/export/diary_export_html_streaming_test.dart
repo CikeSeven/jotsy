@@ -236,4 +236,75 @@ void main() {
       expect(await outFile.readAsBytes(), equals(expected.bytes!));
     },
   );
+
+  test(
+    'writeSingleToFile skips an image that disappears before streaming without corrupting HTML',
+    () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'jotsy_html_vanish_test_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final goodFile = File(p.join(tempDir.path, 'good.png'))
+        ..writeAsBytesSync(_pngOfSize(8, 8, seed: 5));
+      final vanishingFile = File(p.join(tempDir.path, 'vanish.png'))
+        ..writeAsBytesSync(_pngOfSize(8, 8, seed: 9));
+
+      final entry = pdfEntryOf(<Map<String, Object?>>[
+        pdfTextBlock('paragraph', 'Before images'),
+        <String, Object?>{
+          'type': 'image',
+          'data': <String, Object?>{'url': vanishingFile.path},
+        },
+        <String, Object?>{
+          'type': 'image',
+          'data': <String, Object?>{'url': goodFile.path},
+        },
+      ]);
+
+      final media = _VanishingAfterProbeLibrary(vanishingFile.path);
+      final outFile = File(p.join(tempDir.path, 'resilient.html'));
+      await DiaryHtmlWriter.writeSingleToFile(
+        outFile,
+        <DiaryExportEntry>[entry],
+        options: DiaryExportOptions.defaults.copyWith(
+          includeMeta: false,
+          includeMedia: true,
+        ),
+        labels: testExportLabels,
+        media: media,
+        documentTitle: 'Resilient',
+        languageTag: 'en',
+      );
+
+      final html = await outFile.readAsString();
+      expect(html, contains('Before images'));
+      expect(html, isNot(contains('__JOTSY_INLINE_')));
+      // Exactly one valid embedded image remains, with valid base64 data URI.
+      expect('data:image/png;base64,'.allMatches(html).length, 1);
+      expect(html, contains(base64Encode(await goodFile.readAsBytes())));
+    },
+  );
+}
+
+class _VanishingAfterProbeLibrary extends DiaryExportMediaLibrary {
+  _VanishingAfterProbeLibrary(this.vanishPath);
+
+  final String vanishPath;
+
+  @override
+  Future<ExportImageInfo?> imageInfoOf(String source) async {
+    final info = await super.imageInfoOf(source);
+    if (source == vanishPath) {
+      final file = File(vanishPath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    }
+    return info;
+  }
 }

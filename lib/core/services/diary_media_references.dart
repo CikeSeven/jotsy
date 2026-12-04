@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'backup_constants.dart';
 
 /// 托管媒体相对 documents 的定位键，形如 `diary_images/media_x/a.jpg`。
@@ -44,6 +46,10 @@ class DiaryMediaReferences {
   /// 据此复制被引用的文件。
   Set<String> get keys => Set.unmodifiable(_keys);
 
+  /// 退回子串兜底的复合提及条数（测试用）。
+  @visibleForTesting
+  int get debugMentionCount => _mentions.length;
+
   bool contains(String key) =>
       _keys.contains(key) || _mentions.any((mention) => mention.contains(key));
 
@@ -75,17 +81,35 @@ class DiaryMediaReferences {
       _keys.add(key);
       // 单纯一条指向该键的路径已由 _keys 精确覆盖，不再重复塞进 _mentions，
       // 避免内存翻倍且让 contains() 在常规路径保持 O(1)。只有当字符串里可能
-      // 夹带多条路径或额外文本时，才保留到 _mentions 做子串兜底。
+      // 夹带多条路径、附注或未知复合格式时，才保留到 _mentions 做子串兜底。
       final prefixEnd = mention.length - key.length;
       if (prefixEnd >= 0 &&
           mention.endsWith(key) &&
-          !backupMediaDirectories.any(
-            (dir) => mention.indexOf(dir) < prefixEnd,
-          )) {
+          (prefixEnd == 0 || mention.codeUnitAt(prefixEnd - 1) == 0x2F) &&
+          !_hasCompoundSeparator(mention) &&
+          !backupMediaDirectories.any((dir) {
+            final idx = mention.indexOf(dir);
+            return idx >= 0 && idx < prefixEnd;
+          })) {
         return;
       }
     }
     _mentions.add(mention);
+  }
+
+  static bool _hasCompoundSeparator(String value) {
+    for (var i = 0; i < value.length; i++) {
+      final c = value.codeUnitAt(i);
+      if (c == 0x20 || // space (conservative for annotated text)
+          c == 0x0A || // \n
+          c == 0x0D || // \r
+          c == 0x09 || // \t
+          c == 0x22 || // "
+          c == 0x27) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _visitJson(Object? node) {

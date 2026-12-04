@@ -544,6 +544,57 @@ void main() {
   );
 
   test(
+    'restore rejects a cached snapshot archive tampered with after preview',
+    () async {
+      await fixture.database.createDiary(
+        title: 'original-snapshot',
+        contentDocJson: '[{"insert":"original\\n"}]',
+        contentText: 'original',
+        metadataJson: '{}',
+      );
+      final service = newService();
+      await service.backupIncremental(target, resolveChain: newChain('secret'));
+      final firstSnapshot = await latestSnapshot(service);
+
+      await fixture.database.createDiary(
+        title: 'second-snapshot',
+        contentDocJson: '[{"insert":"second\\n"}]',
+        contentText: 'second',
+        metadataJson: '{}',
+      );
+      now = now.add(const Duration(seconds: 1));
+      await service.backupIncremental(target);
+      final secondSnapshot = await latestSnapshot(service);
+
+      final opened = await service.openIncrementalSnapshot(
+        target,
+        firstSnapshot,
+        password: 'secret',
+      );
+      addTearDown(opened.dispose);
+
+      // 模拟预览确认期间本地暂存的 .snap 归档被替换为另一份可正常解压的归档。
+      final cachedSnap = fixture.temporary
+          .listSync(recursive: true)
+          .whereType<File>()
+          .firstWhere((f) => f.path.endsWith('.snap'));
+      await cachedSnap.writeAsBytes(
+        remote.files[secondSnapshot.snapshot!.fileName]!,
+        flush: true,
+      );
+
+      await expectLater(
+        service.restoreIncremental(
+          target,
+          opened,
+          mode: BackupImportMode.replaceAll,
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
     'an interrupted first backup reuses the packs it already uploaded',
     () async {
       final service = newService();

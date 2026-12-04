@@ -222,7 +222,10 @@ class DiaryHtmlWriter {
 
     final placeholders = <String, String>{};
     final inlineAssets =
-        <String, ({DiaryExportMediaFile file, String mimeType})>{};
+        <
+          String,
+          ({String source, DiaryExportMediaFile file, String mimeType})
+        >{};
     var nextAssetIndex = 0;
     // 为本次导出生成 128-bit 不可预测随机前缀，且仅匹配 <img ... src="..."> 属性位，
     // 确保标题、正文或代码块中出现任意字面量（如 __JOTSY_INLINE_DATA_URI_0__）
@@ -236,7 +239,11 @@ class DiaryHtmlWriter {
       if (file == null || info == null) return;
       final token = '$tokenPrefix${nextAssetIndex++}__';
       placeholders[source] = token;
-      inlineAssets[token] = (file: file, mimeType: info.mimeType);
+      inlineAssets[token] = (
+        source: source,
+        file: file,
+        mimeType: info.mimeType,
+      );
     }
 
     if (options.includeMedia) {
@@ -249,13 +256,61 @@ class DiaryHtmlWriter {
         }
       }
     }
-    final hasCommentImages = entries.any(
-      (DiaryExportEntry entry) => entry.comments.any(
-        (DiaryCommentRow comment) =>
-            comment.imagePaths.any(placeholders.containsKey),
-      ),
-    );
 
+    // 正常路径仅执行一次流式写盘；若某张图片在文件头探测后、流式读取时突然失效
+    // （文件被移走或不可读），将其剔除后用完整骨架重写一次，既不中止整篇导出，
+    // 也不在 HTML 中残留半截 src，并与 DiaryHtmlWriter.write 省略失效图的语义一致。
+    while (true) {
+      final hasCommentImages = entries.any(
+        (DiaryExportEntry entry) => entry.comments.any(
+          (DiaryCommentRow comment) =>
+              comment.imagePaths.any(placeholders.containsKey),
+        ),
+      );
+      final template = _renderSingleHtmlTemplate(
+        entries,
+        options: options,
+        labels: labels,
+        placeholders: placeholders,
+        documentTitle: documentTitle,
+        languageTag: languageTag,
+        fontFamilies: fontFamilies,
+        book: book,
+        codeTheme: codeTheme,
+        hasRichBlocks: hasRichBlocks,
+        hasComments: hasComments,
+        hasCommentImages: hasCommentImages,
+        typography: typography,
+      );
+
+      final failedToken = await _writeSingleHtmlPass(
+        target,
+        template: template,
+        tokenPrefix: tokenPrefix,
+        inlineAssets: inlineAssets,
+      );
+      if (failedToken == null) return;
+      final failed = inlineAssets.remove(failedToken);
+      if (failed == null) return;
+      placeholders.remove(failed.source);
+    }
+  }
+
+  static String _renderSingleHtmlTemplate(
+    List<DiaryExportEntry> entries, {
+    required DiaryExportOptions options,
+    required DiaryExportLabels labels,
+    required Map<String, String> placeholders,
+    required String documentTitle,
+    required String languageTag,
+    required List<String> fontFamilies,
+    required DiaryExportBookLayout? book,
+    required DiaryExportCodeTheme? codeTheme,
+    required bool hasRichBlocks,
+    required bool hasComments,
+    required bool hasCommentImages,
+    required DiaryTypography typography,
+  }) {
     const markup = DiaryHtmlMarkup.html;
     final body = DiaryHtmlBody(
       markup: markup,
@@ -292,10 +347,22 @@ class DiaryHtmlWriter {
     out
       ..write('<footer>${_text(labels.exportedBy)}</footer>\n')
       ..write('</main>\n</body>\n</html>\n');
-
-    final template = out.toString();
+    final result = out.toString();
     out.clear();
+    return result;
+  }
 
+  /// 执行一轮单篇 HTML 顺序背压写盘；若某张源图读取失败返回其占位 token 以便剔除重写。
+  static Future<String?> _writeSingleHtmlPass(
+    File target, {
+    required String template,
+    required String tokenPrefix,
+    required Map<
+      String,
+      ({String source, DiaryExportMediaFile file, String mimeType})
+    >
+    inlineAssets,
+  }) async {
     // 直接使用 RandomAccessFile 顺序异步落盘：每次 48 KiB 编码写出后强制 await，
     // 对本地文件与内存 data: 大图同时施加严格背压，避免 IOSink 内部缓冲无限积压。
     final raf = await target.open(mode: FileMode.write);
@@ -319,7 +386,10 @@ class DiaryHtmlWriter {
             );
           }
           await raf.writeFrom(ascii.encode('data:${asset.mimeType};base64,'));
-          await _streamBase64(raf, asset.file);
+          final streamed = await _streamBase64(raf, asset.file);
+          if (!streamed) {
+            return token;
+          }
           cursor = tokenEnd;
         }
         if (cursor < template.length) {
@@ -327,6 +397,7 @@ class DiaryHtmlWriter {
         }
       }
       await raf.flush();
+      return null;
     } finally {
       await raf.close();
     }
@@ -345,7 +416,10 @@ class DiaryHtmlWriter {
   /// 分块（48 KiB，严格为 3 字节整数倍）将图片流式 base64 写入文件，
   /// 每块通过 `await raf.writeFrom` 施加确定性背压，避免大 `data:` 图或慢盘
   /// 写入时在缓冲队列中积压整张图的 Base64。
-  static Future<void> _streamBase64(
+  ///
+  /// 仅捕获读取源图片文件时的 `IOException` / `FileSystemException` 并返回
+  /// `false`（让上层剔除该失效图并干净重写）；目标文件写入错误照常向上抛出。
+  static Future<bool> _streamBase64(
     RandomAccessFile raf,
     DiaryExportMediaFile mediaFile,
   ) async {
@@ -361,27 +435,41 @@ class DiaryHtmlWriter {
         );
         await raf.writeFrom(ascii.encode(encoded));
       }
-      return;
+      return true;
     }
     final file = mediaFile.file;
-    if (file == null) return;
-    final handle = await file.open();
+    if (file == null) return false;
+    final RandomAccessFile handle;
+    try {
+      handle = await file.open();
+    } on IOException {
+      return false;
+    }
     try {
       final buffer = Uint8List(chunkSize);
       while (true) {
         var filled = 0;
-        while (filled < chunkSize) {
-          final read = await handle.readInto(buffer, filled, chunkSize);
-          if (read <= 0) break;
-          filled += read;
+        try {
+          while (filled < chunkSize) {
+            final read = await handle.readInto(buffer, filled, chunkSize);
+            if (read <= 0) break;
+            filled += read;
+          }
+        } on IOException {
+          return false;
         }
         if (filled <= 0) break;
         final encoded = base64Encode(Uint8List.sublistView(buffer, 0, filled));
         await raf.writeFrom(ascii.encode(encoded));
         if (filled < chunkSize) break;
       }
+      return true;
     } finally {
-      await handle.close();
+      try {
+        await handle.close();
+      } on IOException {
+        // 源句柄关闭失败不遮蔽主流程。
+      }
     }
   }
 

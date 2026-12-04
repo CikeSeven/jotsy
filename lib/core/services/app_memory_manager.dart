@@ -68,6 +68,9 @@ class AppMemoryManager {
   Timer? _backgroundDebounceTimer;
   DateTime? _lastNativeTrimAt;
   bool _trimming = false;
+  AppMemoryTrimLevel? _pendingTrimLevel;
+  bool _pendingNotifyNative = false;
+  Completer<void>? _activeTrimDone;
 
   /// 启动期按当前平台配置 `ImageCache` 上限并挂载原生内存压力通道监听。
   void configure({bool attachNativeChannel = true}) {
@@ -165,44 +168,78 @@ class AppMemoryManager {
   }
 
   /// 执行一次分级内存回收，并按需通知原生层归还堆/缓存内存。
+  ///
+  /// 若当前正在等待异步回调完成期间又收到更高优先级的回收请求（例如后台回收尚未
+  /// 结束时系统发来 `pressure` 低内存通知，或容器迁移触发 `relocation`），不会
+  /// 丢弃新请求，而是记录最高档位并在本轮结束后立刻升级执行。
   Future<void> trim(
     AppMemoryTrimLevel level, {
     bool notifyNative = true,
   }) async {
-    if (_trimming && level != AppMemoryTrimLevel.relocation) {
+    if (_trimming) {
+      if (_pendingTrimLevel == null || level.index > _pendingTrimLevel!.index) {
+        _pendingTrimLevel = level;
+      }
+      if (notifyNative) {
+        _pendingNotifyNative = true;
+      }
+      await _activeTrimDone?.future;
       return;
     }
     _trimming = true;
+    final done = Completer<void>();
+    _activeTrimDone = done;
+    var currentLevel = level;
+    var currentNotifyNative = notifyNative;
     try {
-      final imageCache = PaintingBinding.instance.imageCache;
-      imageCache.clear();
-      if (level != AppMemoryTrimLevel.background) {
-        imageCache.clearLiveImages();
-      }
-      final snapshot = List<AppMemoryTrimmer>.of(_trimmers, growable: false);
-      final pending = <Future<void>>[];
-      for (final trimmer in snapshot) {
-        try {
-          final result = trimmer(level);
-          if (result is Future<void>) {
-            pending.add(
-              result.catchError((Object error) {
-                debugPrint('AppMemoryManager trimmer failed ($level): $error');
-              }),
-            );
-          }
-        } catch (error) {
-          debugPrint('AppMemoryManager trimmer failed ($level): $error');
-        }
-      }
-      if (pending.isNotEmpty) {
-        await Future.wait<void>(pending);
-      }
-      if (notifyNative) {
-        await trimNativeMemory(level);
+      while (true) {
+        await _runTrimOnce(currentLevel, notifyNative: currentNotifyNative);
+        final next = _pendingTrimLevel;
+        if (next == null) break;
+        currentLevel = next;
+        currentNotifyNative = _pendingNotifyNative;
+        _pendingTrimLevel = null;
+        _pendingNotifyNative = false;
       }
     } finally {
       _trimming = false;
+      _pendingTrimLevel = null;
+      _pendingNotifyNative = false;
+      _activeTrimDone = null;
+      done.complete();
+    }
+  }
+
+  Future<void> _runTrimOnce(
+    AppMemoryTrimLevel level, {
+    required bool notifyNative,
+  }) async {
+    final imageCache = PaintingBinding.instance.imageCache;
+    imageCache.clear();
+    if (level != AppMemoryTrimLevel.background) {
+      imageCache.clearLiveImages();
+    }
+    final snapshot = List<AppMemoryTrimmer>.of(_trimmers, growable: false);
+    final pending = <Future<void>>[];
+    for (final trimmer in snapshot) {
+      try {
+        final result = trimmer(level);
+        if (result is Future<void>) {
+          pending.add(
+            result.catchError((Object error) {
+              debugPrint('AppMemoryManager trimmer failed ($level): $error');
+            }),
+          );
+        }
+      } catch (error) {
+        debugPrint('AppMemoryManager trimmer failed ($level): $error');
+      }
+    }
+    if (pending.isNotEmpty) {
+      await Future.wait<void>(pending);
+    }
+    if (notifyNative) {
+      await trimNativeMemory(level);
     }
   }
 
@@ -247,6 +284,9 @@ class AppMemoryManager {
     _backgroundDebounceTimer = null;
     _lastNativeTrimAt = null;
     _trimming = false;
+    _pendingTrimLevel = null;
+    _pendingNotifyNative = false;
+    _activeTrimDone = null;
     if (clearTrimmers) {
       _trimmers.clear();
     }

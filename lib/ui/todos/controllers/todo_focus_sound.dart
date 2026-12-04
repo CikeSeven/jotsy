@@ -69,6 +69,8 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
     ),
   );
 
+  static int _playerSeq = 0;
+
   AudioPlayer? _ambiencePlayer;
   // 滴答/轻嗒（~30ms）与提示音（~2.3s）分通道播放，避免试听提示音时被下一秒滴答截断。
   AudioPlayer? _tickPlayer;
@@ -105,17 +107,25 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
 
   AudioPlayer? _ensureAmbiencePlayer() {
     if (_disposed) return null;
-    return _ambiencePlayer ??= AudioPlayer(playerId: 'jotsy_focus_ambience');
+    // 每次新建分配唯一 playerId：Android audioplayers 插件按 playerId 路由，
+    // 快速关闭再开启环境音时，避免尚未完成异步 dispose 的旧实例停掉或销毁新实例。
+    return _ambiencePlayer ??= AudioPlayer(
+      playerId: 'jotsy_focus_ambience_${++_playerSeq}',
+    );
   }
 
   AudioPlayer? _ensureTickPlayer() {
     if (_disposed) return null;
-    return _tickPlayer ??= AudioPlayer(playerId: 'jotsy_focus_tick');
+    return _tickPlayer ??= AudioPlayer(
+      playerId: 'jotsy_focus_tick_${++_playerSeq}',
+    );
   }
 
   AudioPlayer? _ensureChimePlayer() {
     if (_disposed) return null;
-    return _chimePlayer ??= AudioPlayer(playerId: 'jotsy_focus_chime');
+    return _chimePlayer ??= AudioPlayer(
+      playerId: 'jotsy_focus_chime_${++_playerSeq}',
+    );
   }
 
   @override

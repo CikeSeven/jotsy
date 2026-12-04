@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_memory_manager.dart';
 import 'package:node_diary/core/services/app_platform.dart';
+import 'package:node_diary/core/services/diary_media_references.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -236,6 +237,65 @@ void main() {
       expect(loaded.single.diary.title, 'First');
 
       await expectLater(db.shrinkMemory(), completes);
+    },
+  );
+
+  test(
+    'pressure arriving during an async background trim is queued and runs next',
+    () async {
+      final seen = <AppMemoryTrimLevel>[];
+      final bgGate = Completer<void>();
+      final unregister = AppMemoryManager.instance.registerTrimmer((level) {
+        seen.add(level);
+        if (level == AppMemoryTrimLevel.background) {
+          return bgGate.future;
+        }
+        return null;
+      });
+      addTearDown(unregister);
+
+      final bgFuture = AppMemoryManager.instance.trim(
+        AppMemoryTrimLevel.background,
+      );
+      // While background trim is waiting on async cleanup, pressure arrives.
+      final pressureFuture = AppMemoryManager.instance.trim(
+        AppMemoryTrimLevel.pressure,
+      );
+
+      expect(seen, <AppMemoryTrimLevel>[AppMemoryTrimLevel.background]);
+      bgGate.complete();
+      await Future.wait<void>(<Future<void>>[bgFuture, pressureFuture]);
+
+      expect(seen, <AppMemoryTrimLevel>[
+        AppMemoryTrimLevel.background,
+        AppMemoryTrimLevel.pressure,
+      ]);
+      expect(
+        recordedNativeCalls.map((c) => (c.arguments as Map)['level']).toList(),
+        <Object?>['background', 'pressure'],
+      );
+    },
+  );
+
+  test(
+    'DiaryMediaReferences deduplicates clean paths and keeps conservative fallback',
+    () {
+      final refs = DiaryMediaReferences(const <String>[
+        '/data/app/diary_images/1700000_a.jpg',
+        '/data/app/diary_covers/cover_1.webp',
+      ]);
+      expect(refs.contains('diary_images/1700000_a.jpg'), isTrue);
+      expect(refs.contains('diary_covers/cover_1.webp'), isTrue);
+      expect(refs.debugMentionCount, 0);
+
+      final annotated = DiaryMediaReferences(const <String>[
+        'see /data/app/diary_images/note.jpg for details',
+        '/data/app/diary_images/a.jpg,/data/app/diary_covers/b.jpg',
+      ]);
+      expect(annotated.contains('diary_images/note.jpg'), isTrue);
+      expect(annotated.contains('diary_images/a.jpg'), isTrue);
+      expect(annotated.contains('diary_covers/b.jpg'), isTrue);
+      expect(annotated.debugMentionCount, 2);
     },
   );
 }

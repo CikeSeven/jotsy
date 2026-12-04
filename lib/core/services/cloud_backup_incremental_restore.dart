@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../database/app_database.dart';
@@ -71,18 +72,21 @@ class CloudIncrementalRestore {
       // 保留下载的原始快照归档（加密链为密文 ZIP，非加密链为压缩包）：在用户确认
       // 恢复前绝不把明文 JSON 落盘到临时目录，同时校验完即释放内存中的 JSON 字符串。
       final snapshotArchive = await io.download(snap, onProgress: onProgress);
+      final snapshotArchiveSha256 = await syncSha256OfFile(snapshotArchive);
       final payloadJson = await io.readSnapshotPayloadFromFile(
         snapshotArchive,
         fileName: snap.fileName,
         password: password,
       );
-      final payload = await _verifiedPayload(payloadJson, index.payloadSha256);
+      final verified = await _verifiedPayload(payloadJson, index.payloadSha256);
       return IncrementalSnapshotOpened._(
         snapshot: snapshot,
         index: index,
         snapshotArchive: snapshotArchive,
+        snapshotArchiveSha256: snapshotArchiveSha256,
+        payloadRawSha256: verified.rawSha256,
         snapshotFileName: snap.fileName,
-        payload: payload,
+        payload: verified.payload,
         password: password,
         destinationVersion: destinationVersion,
         scratch: scratch,
@@ -130,12 +134,25 @@ class CloudIncrementalRestore {
       settingsService: settingsService,
       mode: mode,
       fill: (staging) async {
-        await io.writeSnapshotPayloadFromFile(
+        // 恢复落盘前核对本地归档与流式解出的明文字节双哈希，防止预览确认期间
+        // 临时快照归档被外部替换而导入未经预检的数据（docs/rules/backup_import.md）。
+        if (await syncSha256OfFile(opened._snapshotArchive) !=
+            opened._snapshotArchiveSha256) {
+          throw const FormatException('增量备份快照归档在恢复前已变化');
+        }
+        final targetPayload = File(p.join(staging.path, backupPayloadFileName));
+        final writtenRawSha256 = await io.writeSnapshotPayloadFromFile(
           opened._snapshotArchive,
           fileName: opened._snapshotFileName,
           password: opened.password,
-          target: File(p.join(staging.path, backupPayloadFileName)),
+          target: targetPayload,
         );
+        if (writtenRawSha256 != opened._payloadRawSha256) {
+          if (await targetPayload.exists()) {
+            await targetPayload.delete();
+          }
+          throw const FormatException('增量备份快照载荷校验失败');
+        }
         for (final (key, source) in plan.copies) {
           final destination = File(stagingPathOf(staging, key));
           await destination.parent.create(recursive: true);
@@ -231,15 +248,20 @@ class CloudIncrementalRestore {
   );
 }
 
-Future<BackupPayload> _verifiedPayload(String raw, String expectedHash) =>
-    Isolate.run(() {
-      final json = jsonDecode(raw);
-      if (json is! Map<String, dynamic> ||
-          incrementalPayloadSha256(json) != expectedHash) {
-        throw const FormatException('增量备份快照的载荷与索引不匹配');
-      }
-      return BackupPayload.fromJson(json);
-    }, debugName: 'backup.verifySnapshot');
+Future<({BackupPayload payload, String rawSha256})> _verifiedPayload(
+  String raw,
+  String expectedHash,
+) => Isolate.run(() {
+  final json = jsonDecode(raw);
+  if (json is! Map<String, dynamic> ||
+      incrementalPayloadSha256(json) != expectedHash) {
+    throw const FormatException('增量备份快照的载荷与索引不匹配');
+  }
+  return (
+    payload: BackupPayload.fromJson(json),
+    rawSha256: sha256.convert(utf8.encode(raw)).toString(),
+  );
+}, debugName: 'backup.verifySnapshot');
 
 /// 恢复时每个媒体的来源。
 class IncrementalRestorePlan {
@@ -256,12 +278,15 @@ class IncrementalRestorePlan {
 ///
 /// 磁盘上仅保留下载得到的原始快照归档（[_snapshotArchive]，加密链为密文 ZIP），
 /// 既不在用户确认前将明文 JSON 落盘留存，也不在内存中长期双份持有原始 JSON 与
-/// 解码后的 [payload]；真正点击恢复时再流式解进导入事务的 `staging` 目录。
+/// 解码后的 [payload]；真正点击恢复时校验归档及流式解出明文字节的双重 SHA-256
+/// 后写入导入事务的 `staging` 目录。
 class IncrementalSnapshotOpened {
   IncrementalSnapshotOpened._({
     required this.snapshot,
     required this.index,
     required this._snapshotArchive,
+    required this._snapshotArchiveSha256,
+    required this._payloadRawSha256,
     required this._snapshotFileName,
     required this.payload,
     required this.password,
@@ -272,6 +297,8 @@ class IncrementalSnapshotOpened {
   final IncrementalSnapshotRef snapshot;
   final IncrementalIndex index;
   final File _snapshotArchive;
+  final String _snapshotArchiveSha256;
+  final String _payloadRawSha256;
   final String _snapshotFileName;
   final BackupPayload payload;
   final String? password;

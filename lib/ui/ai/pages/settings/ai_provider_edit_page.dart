@@ -155,7 +155,11 @@ class _AiProviderEditPageState extends ConsumerState<AiProviderEditPage> {
     setState(() => _saving = true);
     final store = await ref.read(aiProviderStoreProvider.future);
     await _controller.save(store, _config);
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    // 即便表单字段未改动（例如模型原本就开着“支持图片输入”，用户只是进设置确认后点保存），
+    // 也刷新服务实例以清空本次运行期的能力降级记忆。
+    ref.invalidate(aiServiceProvider);
+    Navigator.of(context).pop();
   }
 
   Future<void> _delete() async {

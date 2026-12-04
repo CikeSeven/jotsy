@@ -288,9 +288,12 @@ class OpenAiChatClient extends AiChatClient {
       final map = jsonMap(item);
       final id = jsonString(map?['id']) ?? jsonString(map?['name']);
       if (map == null || id == null || id.isEmpty) continue;
-      // OpenRouter 等会写明上下文长度与输入模态。
+      // OpenRouter 把输入模态放在 `architecture.input_modalities`，DeepSeek 等
+      // 服务商直接放在顶层 `input_modalities`。
       final architecture = jsonMap(map['architecture']);
-      final modalities = jsonList(architecture?['input_modalities']);
+      final modalities = jsonList(
+        architecture?['input_modalities'] ?? map['input_modalities'],
+      );
       final context = jsonInt(map['context_length'] ?? map['context_window']);
       models.add(
         AiRemoteModel(

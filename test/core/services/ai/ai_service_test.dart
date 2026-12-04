@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/ai/ai_client.dart';
 import 'package:node_diary/core/services/ai/ai_failure.dart';
 import 'package:node_diary/core/services/ai/ai_models.dart';
 import 'package:node_diary/core/services/ai/ai_provider_config.dart';
 import 'package:node_diary/core/services/ai/ai_provider_store.dart';
 import 'package:node_diary/core/services/ai/ai_service.dart';
 import 'package:node_diary/core/services/ai/ai_usage_ledger.dart';
+import 'package:node_diary/core/services/http_cancel_token.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_test_server.dart';
@@ -478,4 +480,75 @@ void main() {
     );
     expect(calls, 1);
   });
+
+  test('a local badRequest without statusCode does not strip images or '
+      'blacklist model capabilities', () async {
+    var calls = 0;
+    final ai = AiService(
+      store: store,
+      backoff: (_, _) => const Duration(milliseconds: 1),
+      clientFactory: (config, http) => _ThrowingAiClient(
+        config,
+        http,
+        onStream: () {
+          calls++;
+          throw const AiException(
+            AiFailureKind.badRequest,
+            detail: 'Invalid argument(s): unsendable isolate object',
+          );
+        },
+      ),
+    );
+    final config = provider(retries: 0, vision: true);
+    final target = AiResolvedModel(config, config.models.single);
+    const tool = AiToolSpec(
+      name: 'list_tags',
+      description: 'List tags.',
+      parameters: <String, Object?>{'type': 'object'},
+    );
+    await expectLater(
+      ai.complete(
+        target,
+        AiRequest(
+          model: 'm1',
+          reasoning: true,
+          thinking: AiThinkingLevel.medium,
+          tools: const [tool],
+          messages: [
+            AiMessage(AiRole.user, [
+              const AiTextPart('describe'),
+              AiImagePart(Uint8List(1), 'image/png'),
+            ]),
+          ],
+        ),
+      ),
+      throwsA(
+        isA<AiException>()
+            .having((e) => e.kind, 'kind', AiFailureKind.badRequest)
+            .having((e) => e.statusCode, 'statusCode', isNull),
+      ),
+    );
+    expect(calls, 1);
+    expect(ai.acceptsImages(target), isTrue);
+    expect(ai.supportsTools(target), isTrue);
+  });
+}
+
+class _ThrowingAiClient extends AiChatClient {
+  _ThrowingAiClient(super.config, super.http, {required this.onStream});
+
+  final Never Function() onStream;
+
+  @override
+  Stream<AiChunk> stream(
+    AiRequest request, {
+    HttpCancelToken? cancelToken,
+  }) async* {
+    onStream();
+  }
+
+  @override
+  Future<List<AiRemoteModel>> listModels({HttpCancelToken? cancelToken}) async {
+    return const <AiRemoteModel>[];
+  }
 }

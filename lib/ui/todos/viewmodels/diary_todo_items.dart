@@ -17,6 +17,13 @@ class DiaryTodoItem {
 /// 空项（纯函数）。正文经 [decodeStoredDiaryBlocks] 读取，历史 Delta、旧节点
 /// 与纯文本都能处理；只读，不改动正文。
 List<DiaryTodoItem> diaryTodoItems(String content) {
+  // 不含待办列表（块文档的 `"todo_list"` 或旧版 Quill 的 `"list":"checked/unchecked"`）
+  // 时直接跳过整篇 jsonDecode。
+  if (!content.contains('"todo_list"') &&
+      !content.contains('"checked"') &&
+      !content.contains('"unchecked"')) {
+    return const <DiaryTodoItem>[];
+  }
   final document = decodeStoredDiaryBlocks(content);
   return <DiaryTodoItem>[
     for (final (node, _) in walkDiaryBlocks(document))

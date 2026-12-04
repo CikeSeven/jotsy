@@ -113,6 +113,13 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
   /// 记录的宽度。
   double? _videoWidthPreview;
 
+  // 媒体块因上方段落增删发生列表下标平移时，GlobalKey 迁移会触发本层重建；
+  // 缓存内部的重媒体组件实例，只要实际展示输入未变，框架直接跳过整个图片/视频子树。
+  Object? _cachedImageInputs;
+  Widget? _cachedImageWidget;
+  Object? _cachedVideoInputs;
+  Widget? _cachedVideoWidget;
+
   void _previewImageBounds(BoxConstraints? bounds) {
     // 面板路由可能晚于正文卸载才返回，不能更新已经销毁的媒体块。
     if (mounted) setState(() => _imageBoundsPreview = bounds);
@@ -212,18 +219,38 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
             },
             child: ValueListenableBuilder<Set<String>>(
               valueListenable: widget.controller.describingImageNodeIds,
-              builder: (BuildContext context, Set<String> describingIds, _) =>
-                  DiaryEmbeddedImage(
-                    source: source,
-                    heroTag: tag,
-                    foldLongImages: effectiveFold,
-                    thumbnail: thumbnail,
-                    allowInlineLivePlayback:
-                        widget.controller.readOnly && !thumbnail,
-                    livePhotoPlayerFactory: widget.videoPlayerFactory,
-                    bounds: _imageBoundsPreview ?? diaryImageEmbedBounds(node),
-                    aiDescribing: describingIds.contains(node.id),
-                  ),
+              builder: (BuildContext context, Set<String> describingIds, _) {
+                final allowInlineLivePlayback =
+                    widget.controller.readOnly && !thumbnail;
+                final bounds =
+                    _imageBoundsPreview ?? diaryImageEmbedBounds(node);
+                final aiDescribing = describingIds.contains(node.id);
+                final inputs = (
+                  source,
+                  tag,
+                  effectiveFold,
+                  thumbnail,
+                  allowInlineLivePlayback,
+                  widget.videoPlayerFactory,
+                  bounds,
+                  aiDescribing,
+                );
+                if (_cachedImageWidget != null &&
+                    _cachedImageInputs == inputs) {
+                  return _cachedImageWidget!;
+                }
+                _cachedImageInputs = inputs;
+                return _cachedImageWidget = DiaryEmbeddedImage(
+                  source: source,
+                  heroTag: tag,
+                  foldLongImages: effectiveFold,
+                  thumbnail: thumbnail,
+                  allowInlineLivePlayback: allowInlineLivePlayback,
+                  livePhotoPlayerFactory: widget.videoPlayerFactory,
+                  bounds: bounds,
+                  aiDescribing: aiDescribing,
+                );
+              },
             ),
           ),
         );
@@ -247,39 +274,60 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
         final video = DiaryFileAttachment.tryDecode(data);
         if (video == null) return Text(context.l10n.videoPlaybackFailed);
         final thumbnail = diaryImageIsThumbnail(node);
-        final menu = _videoMenu(thumbnail: thumbnail);
         final maxWidth = _videoWidthPreview ?? diaryVideoWidthLimit(node);
-        // 小图只画缓存的一帧，不创建播放器（点按才进全屏播放）。
-        // video_player 没有 Linux / Windows 实现：那里换成交给系统播放器的
-        // 封面卡片，也不调用播放器工厂（不创建任何原生播放器）。
-        child = thumbnail
-            ? DiaryVideoThumbnailBlock(
-                key: ValueKey(('thumbnail', video.path)),
-                video: video,
-                posters: widget.videoPosters,
-                menu: menu,
-                playerFactory: widget.videoPlayerFactory,
-                exportService: widget.videoExportService,
-                openService: widget.fileOpenService,
-              )
-            : AppPlatform.supportsInlineVideo
-            ? DiaryVideoPlayer(
-                key: ValueKey(video.path),
-                video: video,
-                playerFactory: widget.videoPlayerFactory,
-                posters: widget.videoPosters,
-                exportService: widget.videoExportService,
-                maxWidth: maxWidth,
-                menu: menu,
-              )
-            : DiaryVideoPosterCard(
-                key: ValueKey(video.path),
-                video: video,
-                openService: widget.fileOpenService,
-                exportService: widget.videoExportService,
-                maxWidth: maxWidth,
-                menu: menu,
-              );
+        final readOnly = widget.controller.readOnly;
+        final supportsInline = AppPlatform.supportsInlineVideo;
+        final inputs = (
+          thumbnail,
+          supportsInline,
+          video.path,
+          video.name,
+          video.sizeBytes,
+          widget.videoPosters,
+          widget.videoPlayerFactory,
+          widget.videoExportService,
+          widget.fileOpenService,
+          maxWidth,
+          readOnly,
+          widget.controller,
+        );
+        if (_cachedVideoWidget != null && _cachedVideoInputs == inputs) {
+          child = _cachedVideoWidget!;
+        } else {
+          final menu = _videoMenu(thumbnail: thumbnail);
+          _cachedVideoInputs = inputs;
+          // 小图只画缓存的一帧，不创建播放器（点按才进全屏播放）。
+          // video_player 没有 Linux / Windows 实现：那里换成交给系统播放器的
+          // 封面卡片，也不调用播放器工厂（不创建任何原生播放器）。
+          child = _cachedVideoWidget = thumbnail
+              ? DiaryVideoThumbnailBlock(
+                  key: ValueKey(('thumbnail', video.path)),
+                  video: video,
+                  posters: widget.videoPosters,
+                  menu: menu,
+                  playerFactory: widget.videoPlayerFactory,
+                  exportService: widget.videoExportService,
+                  openService: widget.fileOpenService,
+                )
+              : supportsInline
+              ? DiaryVideoPlayer(
+                  key: ValueKey(video.path),
+                  video: video,
+                  playerFactory: widget.videoPlayerFactory,
+                  posters: widget.videoPosters,
+                  exportService: widget.videoExportService,
+                  maxWidth: maxWidth,
+                  menu: menu,
+                )
+              : DiaryVideoPosterCard(
+                  key: ValueKey(video.path),
+                  video: video,
+                  openService: widget.fileOpenService,
+                  exportService: widget.videoExportService,
+                  maxWidth: maxWidth,
+                  menu: menu,
+                );
+        }
       case 'attachment':
         final file = DiaryFileAttachment.tryDecode(data);
         if (file == null) return Text(context.l10n.attachmentFileMissing);

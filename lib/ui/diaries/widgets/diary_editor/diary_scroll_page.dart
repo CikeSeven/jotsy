@@ -68,7 +68,7 @@ class DiaryScrollPageBuilder extends af.BlockComponentBuilder {
       );
 }
 
-class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
+class _DiaryScrollPage extends af.BlockComponentStatefulWidget {
   const _DiaryScrollPage({
     super.key,
     required super.node,
@@ -90,31 +90,126 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
   final af.BlockComponentWrapper? wrapper;
 
   @override
+  State<_DiaryScrollPage> createState() => _DiaryScrollPageState();
+}
+
+/// 顶层块在页面重建之间的复用条目：顶层块增删（回车换行、插入图片等）会触发
+/// 页面根节点重建，未受影响的图片、视频与小图排直接复用同一 Widget 实例，
+/// 避免虚拟列表 5 屏缓存区里的全部媒体块反复重建。
+class _CachedScrollItem {
+  const _CachedScrollItem({
+    required this.nodeType,
+    required this.inGrid,
+    required this.align,
+    required this.offsetInRun,
+    required this.runLength,
+    required this.rowNodes,
+    required this.widget,
+  });
+
+  final String nodeType;
+  final bool inGrid;
+  final Object? align;
+  final int offsetInRun;
+  final int runLength;
+  final List<af.Node> rowNodes;
+  final Widget widget;
+
+  bool matches({
+    required String nodeType,
+    required bool inGrid,
+    required Object? align,
+    required int offsetInRun,
+    required int runLength,
+    required List<af.Node> rowNodes,
+  }) {
+    if (this.nodeType != nodeType ||
+        this.inGrid != inGrid ||
+        this.align != align ||
+        this.offsetInRun != offsetInRun ||
+        this.runLength != runLength ||
+        this.rowNodes.length != rowNodes.length) {
+      return false;
+    }
+    for (var i = 0; i < rowNodes.length; i++) {
+      if (!identical(this.rowNodes[i], rowNodes[i])) return false;
+    }
+    return true;
+  }
+}
+
+class _DiaryScrollPageState extends State<_DiaryScrollPage> {
+  final Map<af.Node, _CachedScrollItem> _itemCache =
+      <af.Node, _CachedScrollItem>{};
+  Object? _lastGlobalSignature;
+  Widget? _lastHeader;
+  Widget? _cachedHeader;
+  Widget? _lastFooter;
+  Widget? _cachedFooter;
+  int _lastItemsLength = 0;
+
+  @override
   Widget build(BuildContext context) {
-    if (scroll.shrinkWrap) {
+    if (widget.scroll.shrinkWrap) {
       return af.PageBlockComponent(
-        node: node,
-        header: header,
-        footer: footer,
-        wrapper: wrapper,
+        node: widget.node,
+        header: widget.header,
+        footer: widget.footer,
+        wrapper: widget.wrapper,
       );
     }
     // 分排变了（某张图片设为 / 取消小图）也要整页重建，见该组件。
     return DiaryThumbnailRowsBuilder(
-      state: state,
-      root: node,
+      state: widget.state,
+      root: widget.node,
       builder: _buildList,
     );
   }
 
   Widget _buildList(BuildContext context) {
-    final header = this.header;
-    final footer = this.footer;
-    final wrapper = this.wrapper;
-    final items = node.children;
+    final header = widget.header;
+    final footer = widget.footer;
+    final wrapper = widget.wrapper;
+    final state = widget.state;
+    final scroll = widget.scroll;
+    final items = widget.node.children;
     final extentCount = (header == null ? 0 : 1) + (footer == null ? 0 : 1);
     final itemCount = items.length + extentCount;
-    // 本次构建的记忆：下标 → 已构建的项（见类注释）。
+
+    // 渲染器、样式、主题或是否单段发生变化时整体失效，保证换主题 / 改排版 /
+    // 切换只读态时全部块按新配置重建。
+    final globalSignature = (
+      state,
+      state.renderer,
+      state.editorStyle.maxWidth,
+      state.editorStyle.padding,
+      wrapper,
+      items.length == 1,
+    );
+    if (_lastGlobalSignature != globalSignature) {
+      _lastGlobalSignature = globalSignature;
+      _itemCache.clear();
+    } else if (_itemCache.length > items.length ||
+        items.length < _lastItemsLength) {
+      // 块被删除后及时回收缓存条目，避免长期编辑持有已删节点引用。
+      _itemCache.removeWhere((node, _) => node.parent != widget.node);
+    }
+    _lastItemsLength = items.length;
+
+    if (!identical(header, _lastHeader)) {
+      _lastHeader = header;
+      _cachedHeader = header == null
+          ? null
+          : IgnoreEditorSelectionGesture(child: header);
+    }
+    if (!identical(footer, _lastFooter)) {
+      _lastFooter = footer;
+      _cachedFooter = footer == null
+          ? null
+          : IgnoreEditorSelectionGesture(child: footer);
+    }
+
+    // 本次构建内的下标记忆：软键盘逐帧改变视口高度时所有项（含列表）直接复用。
     final built = <int, Widget>{};
 
     Widget block(BuildContext context, af.Node node) {
@@ -125,11 +220,11 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
     }
 
     Widget buildItem(BuildContext context, int index) {
-      if (header != null && index == 0) {
-        return IgnoreEditorSelectionGesture(child: header);
+      if (_cachedHeader != null && index == 0) {
+        return _cachedHeader!;
       }
-      if (footer != null && index == itemCount - 1) {
-        return IgnoreEditorSelectionGesture(child: footer);
+      if (_cachedFooter != null && index == itemCount - 1) {
+        return _cachedFooter!;
       }
       final position = index - (header == null ? 0 : 1);
       final node = items[position];
@@ -138,19 +233,59 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
       // 跳转都不受影响。
       final row = diaryThumbnailRowOf(node);
       if (row != null && row.start != position) return const SizedBox.shrink();
+
+      // 有序 / 无序列表与引用块依赖相邻同级块（连续序号、继承样式或相接的引用竖条），
+      // 顶层增删或块类型变化时照常重建。
+      final siblingDependent =
+          node.type == af.NumberedListBlockKeys.type ||
+          node.type == af.BulletedListBlockKeys.type ||
+          node.type == af.QuoteBlockKeys.type;
+      final inGrid = row != null && diaryThumbnailRowInGrid(items, row);
+      final List<af.Node> rowNodes;
+      final Object? align;
+      final int offsetInRun;
+      final int runLength;
+      if (inGrid) {
+        rowNodes = <af.Node>[
+          for (var i = row.start; i < row.end; i++) items[i],
+        ];
+        align = node.attributes['align'];
+        final run = diaryThumbnailRunOf(node);
+        offsetInRun = run == null ? -1 : row.start - run.start;
+        runLength = run == null ? -1 : run.end - run.start;
+      } else {
+        rowNodes = const <af.Node>[];
+        align = null;
+        offsetInRun = -1;
+        runLength = -1;
+      }
+
+      if (!siblingDependent) {
+        final cached = _itemCache[node];
+        if (cached != null &&
+            cached.matches(
+              nodeType: node.type,
+              inGrid: inGrid,
+              align: align,
+              offsetInRun: offsetInRun,
+              runLength: runLength,
+              rowNodes: rowNodes,
+            )) {
+          return cached.widget;
+        }
+      }
+
       final Widget child;
-      if (row != null && diaryThumbnailRowInGrid(items, row)) {
+      if (inGrid) {
         child = DiaryThumbnailRowView(
-          align: node.attributes['align'],
-          nodes: [for (var i = row.start; i < row.end; i++) items[i]],
-          children: [
-            for (var i = row.start; i < row.end; i++) block(context, items[i]),
-          ],
+          align: align,
+          nodes: rowNodes,
+          children: <Widget>[for (final item in rowNodes) block(context, item)],
         );
       } else {
         child = block(context, node);
       }
-      return Center(
+      final wrapped = Center(
         child: Container(
           constraints: BoxConstraints(
             maxWidth: state.editorStyle.maxWidth ?? double.infinity,
@@ -159,11 +294,23 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
           child: child,
         ),
       );
+      if (!siblingDependent) {
+        _itemCache[node] = _CachedScrollItem(
+          nodeType: node.type,
+          inGrid: inGrid,
+          align: align,
+          offsetInRun: offsetInRun,
+          runLength: runLength,
+          rowNodes: rowNodes,
+          widget: wrapped,
+        );
+      }
+      return wrapped;
     }
 
     final clampedInitialIndex = itemCount <= 0
         ? 0
-        : initialScrollIndex.clamp(0, itemCount - 1);
+        : widget.initialScrollIndex.clamp(0, itemCount - 1);
     return DiaryMediaViewportScope(
       layoutChanges: scroll.itemPositionsListener.itemPositions,
       child: ScrollablePositionedList.builder(
@@ -174,7 +321,7 @@ class _DiaryScrollPage extends af.BlockComponentStatelessWidget {
           // 与上游相同，每次取项都把当前的滚动视图交给自动滚动。
           final scrollable = Scrollable.of(context);
           state.updateAutoScroller(scrollable);
-          onScrollable?.call(scrollable);
+          widget.onScrollable?.call(scrollable);
           return built[index] ??= buildItem(context, index);
         },
         itemScrollController: scroll.itemScrollController,

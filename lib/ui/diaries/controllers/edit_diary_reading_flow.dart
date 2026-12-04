@@ -89,6 +89,8 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     _readingBase = detail.diary;
     _readingContentJson = detail.diary.content;
     _readingContentText = detail.diary.contentText;
+    _readingBodyImages = null;
+    _readingTodoItems = null;
     _readingUpdatedAt = detail.diary.updatedAt;
   }
 
@@ -102,9 +104,19 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
   /// 时的补存在路由退场后才写完）只记下时间。
   void _onReadingSaved(EditDiarySnapshot snapshot, DateTime storedAt) {
     if (!_isEditEntry) return;
+    // 富文本模式下直接遍历内存中的节点树提取正文图片与待办，避免在每次
+    // 自动保存后把刚序列化完的整篇长文再 jsonDecode 一遍。
+    final ({List<String> images, List<DiaryTodoItem> todos})? live =
+        !_sourceMode &&
+            mounted &&
+            _contentController.contentJson == snapshot.contentDocJson
+        ? _extractLiveDocumentReadingIndex(_contentController.document)
+        : null;
     void apply() {
       _readingContentJson = snapshot.contentDocJson;
       _readingContentText = snapshot.contentText;
+      _readingBodyImages = live?.images;
+      _readingTodoItems = live?.todos;
       _readingUpdatedAt = storedAt;
     }
 
@@ -113,6 +125,48 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       return;
     }
     setState(apply);
+  }
+
+  /// 从活文档节点树一次遍历取出正文图片与非空待办项，口径与
+  /// [extractDiaryImageSources] / [diaryTodoItems] 保持一致。
+  static ({List<String> images, List<DiaryTodoItem> todos})
+  _extractLiveDocumentReadingIndex(editor.Document document) {
+    final images = <String>[];
+    final todos = <DiaryTodoItem>[];
+    for (final node in editor.walkDiaryEditorNodes(document)) {
+      if (node.type == kDiaryBlockUnknownEmbed) {
+        final value = node.attributes[kDiaryBlockValueKey];
+        if (value is Map) {
+          for (final entry in value.entries) {
+            final media = diaryBlockMediaOf(entry.key, entry.value);
+            if (media?.kind == DiaryBlockMediaKind.image &&
+                media?.path != null) {
+              images.add(media!.path!);
+            }
+          }
+        }
+        continue;
+      }
+      if (node.type == kDiaryBlockImage) {
+        final media = diaryBlockMediaOf(node.type, node.attributes);
+        if (media?.path != null) {
+          images.add(media!.path!);
+        }
+        continue;
+      }
+      if (node.type == kDiaryBlockTodoList) {
+        final text = (node.delta?.toPlainText() ?? '').trim();
+        if (text.isNotEmpty) {
+          todos.add(
+            DiaryTodoItem(
+              text: text,
+              checked: node.attributes[kDiaryBlockCheckedKey] == true,
+            ),
+          );
+        }
+      }
+    }
+    return (images: images, todos: todos);
   }
 
   /// 这一篇此刻的样子（见 [DiaryReadingSnapshotBuilder]）。
@@ -126,6 +180,8 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       createdAt: _draftPublishAt ?? base.createdAt,
       updatedAt: _readingUpdatedAt ?? base.updatedAt,
       allTags: allTags,
+      bodyImages: _readingBodyImages,
+      todoItems: _readingTodoItems,
     );
   }
 

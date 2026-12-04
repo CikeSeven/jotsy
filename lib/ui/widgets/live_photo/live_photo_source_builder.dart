@@ -52,8 +52,12 @@ class _LivePhotoSourceBuilderState extends State<LivePhotoSourceBuilder> {
       return;
     }
     if (!widget.enabled || synchronousOnly) return;
-    LivePhotoService.resolve(source).then((LivePhotoMetadata? result) {
+    LivePhotoService.resolve(
+      source,
+      isStillNeeded: () => mounted && widget.enabled && source == widget.source,
+    ).then((LivePhotoMetadata? result) {
       if (!mounted || source != widget.source) return;
+      if (!LivePhotoService.isResolved(source)) return;
       if (result != _metadata) {
         setState(() => _metadata = result);
       }

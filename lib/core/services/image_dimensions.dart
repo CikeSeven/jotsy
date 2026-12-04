@@ -30,6 +30,8 @@ abstract final class ImageDimensions {
   static final LinkedHashMap<String, Size?> _cache =
       LinkedHashMap<String, Size?>();
   static final Map<String, Future<Size?>> _pending = <String, Future<Size?>>{};
+  static final Map<String, _ImageDimDemand> _pendingDemands =
+      <String, _ImageDimDemand>{};
   static final Queue<Completer<void>> _waiters = Queue<Completer<void>>();
   static int _running = 0;
   static int _epoch = 0;
@@ -60,18 +62,32 @@ abstract final class ImageDimensions {
   }
 
   /// 读取尺寸；已缓存时直接返回。
-  static Future<Size?> resolve(String source) {
+  ///
+  /// [isStillNeeded] 给出时，排队等待并发许可前若所有调用方均已离开视口，
+  /// 则跳过本次磁盘读取且不写入缓存，把 I/O 许可留给当前可见图片。
+  static Future<Size?> resolve(
+    String source, {
+    bool Function()? isStillNeeded,
+  }) {
     final key = _cacheKey(source);
     if (_cache.containsKey(key)) {
       return Future<Size?>.value(_cache[key]);
     }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      return Future<Size?>.value();
+    }
     final epoch = _epoch;
-    return _pending[key] ??= _read(source).then((size) {
+    final demand = _pendingDemands.putIfAbsent(key, _ImageDimDemand.new)
+      ..add(isStillNeeded);
+    return _pending[key] ??= _read(source, demand: demand).then((result) {
       if (_epoch == epoch) {
         _pending.remove(key);
-        _remember(key, size);
+        _pendingDemands.remove(key);
+        if (result.completed) {
+          _remember(key, result.size);
+        }
       }
-      return size;
+      return result.size;
     });
   }
 
@@ -80,6 +96,7 @@ abstract final class ImageDimensions {
     _epoch++;
     _cache.clear();
     _pending.clear();
+    _pendingDemands.clear();
   }
 
   /// 测试用：清空缓存。
@@ -93,14 +110,29 @@ abstract final class ImageDimensions {
     }
   }
 
-  static Future<Size?> _read(String source) {
+  static Future<({bool completed, Size? size})> _read(
+    String source, {
+    required _ImageDimDemand demand,
+  }) {
     final uri = Uri.tryParse(source);
     if (uri != null && (uri.isScheme('http') || uri.isScheme('https'))) {
-      return Future<Size?>.value();
+      return Future<({bool completed, Size? size})>.value((
+        completed: true,
+        size: null,
+      ));
     }
     // 文件与解码器头探测不依赖调用方 Zone；放在 root Zone 执行，保证即使外层
     // 子 Zone（如测试 FakeAsync）提前结束，并发信号量的 finally 仍会归还许可。
-    return Zone.root.run(() => _withPermit(() => _readLocal(source)));
+    return Zone.root.run(() async {
+      final result = await _withPermit<({Size? size})>(
+        () async => (size: await _readLocal(source)),
+        isStillNeeded: () => demand.isStillNeeded,
+      );
+      if (result == null) {
+        return (completed: false, size: null);
+      }
+      return (completed: true, size: result.size);
+    });
   }
 
   static Future<Size?> _readLocal(String source) async {
@@ -134,20 +166,33 @@ abstract final class ImageDimensions {
     }
   }
 
-  static Future<T> _withPermit<T>(Future<T> Function() action) async {
-    if (_running >= _maxConcurrent) {
+  static Future<T?> _withPermit<T>(
+    Future<T> Function() action, {
+    bool Function()? isStillNeeded,
+  }) async {
+    while (_running >= _maxConcurrent) {
+      if (isStillNeeded != null && !isStillNeeded()) return null;
       final waiter = Completer<void>();
       _waiters.addLast(waiter);
       await waiter.future;
+    }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      _wakeNextWaiter();
+      return null;
     }
     _running++;
     try {
       return await action();
     } finally {
       _running--;
-      if (_waiters.isNotEmpty) {
-        _waiters.removeFirst().complete();
-      }
+      _wakeNextWaiter();
+    }
+  }
+
+  static void _wakeNextWaiter() {
+    if (_running < _maxConcurrent && _waiters.isNotEmpty) {
+      // 后进先出：快速滑动长日记时，当前可见图片优先获得文件头解析许可。
+      _waiters.removeLast().complete();
     }
   }
 
@@ -181,4 +226,20 @@ abstract final class ImageDimensions {
       buffer.dispose();
     }
   }
+}
+
+class _ImageDimDemand {
+  bool _hasUnconditional = false;
+  final List<bool Function()> _checks = <bool Function()>[];
+
+  void add(bool Function()? check) {
+    if (check == null) {
+      _hasUnconditional = true;
+    } else {
+      _checks.add(check);
+    }
+  }
+
+  bool get isStillNeeded =>
+      _hasUnconditional || _checks.any((check) => check());
 }

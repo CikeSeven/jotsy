@@ -106,129 +106,20 @@ Widget buildDiaryToolbarItem(
   bool mediaImportBusy = false,
 }) {
   Widget button(DiaryToolbarItem tool, {bool outdent = false}) =>
-      ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final kind = switch (tool) {
-            DiaryToolbarItem.image => DiaryMediaKind.image,
-            DiaryToolbarItem.video => DiaryMediaKind.video,
-            DiaryToolbarItem.attachment => DiaryMediaKind.attachment,
-            _ => null,
-          };
-          final active =
-              panelOpen ||
-              (tool == DiaryToolbarItem.recording && recordingOpen) ||
-              (tool == DiaryToolbarItem.ai && aiOpen) ||
-              isDiaryToolbarItemActive(tool, controller.activeAttributes);
-          final enabled =
-              !controller.readOnly &&
-              switch (tool) {
-                DiaryToolbarItem.undo => controller.hasUndo,
-                DiaryToolbarItem.redo => controller.hasRedo,
-                DiaryToolbarItem.recording =>
-                  !mediaImportBusy && onRecordingPressed != null,
-                DiaryToolbarItem.ai => !mediaImportBusy && onAiPressed != null,
-                DiaryToolbarItem.image ||
-                DiaryToolbarItem.video ||
-                DiaryToolbarItem.attachment =>
-                  !mediaImportBusy && !recordingOpen && onMediaPressed != null,
-                // 格子里只能放段落，不缩进（缩进即成为上一段的子块）。
-                // 正文段落只缩进首行（见 diary_paragraph_indent_editing）。
-                DiaryToolbarItem.indent =>
-                  !diarySelectionInTable(controller) &&
-                      switch (diaryFirstLineIndentTargets(controller)) {
-                        final targets? =>
-                          outdent
-                              ? canOutdentDiaryFirstLine(controller, targets)
-                              : canIndentDiaryFirstLine(controller, targets),
-                        null =>
-                          outdent
-                              ? af.isOutdentable(controller.state)
-                              : af.isIndentable(controller.state),
-                      },
-                // 代码块里的文字是原文，不写上下标：选区只落在代码块里时停用。
-                DiaryToolbarItem.superscript || DiaryToolbarItem.subscript =>
-                  controller.selection == null ||
-                      diaryTextStyleTargets(controller).isNotEmpty,
-                _ => true,
-              };
-          return ExpressiveStateBlend(
-            active: active,
-            builder: (context, t, _) {
-              final colors = Theme.of(context).colorScheme;
-              return IconButton(
-                tooltip: tool == DiaryToolbarItem.indent
-                    ? (outdent
-                          ? context.l10n.diaryEditorOutdent
-                          : context.l10n.diaryEditorIndent)
-                    : tool.label(context.l10n),
-                onPressed: enabled
-                    ? () {
-                        if (onPressed != null) {
-                          onPressed();
-                          return;
-                        }
-                        if (kind != null) {
-                          onMediaPressed!(kind);
-                          return;
-                        }
-                        if (tool == DiaryToolbarItem.recording) {
-                          onRecordingPressed!();
-                          return;
-                        }
-                        if (tool == DiaryToolbarItem.ai) {
-                          onAiPressed!();
-                          return;
-                        }
-                        if (tool == DiaryToolbarItem.currentTime) {
-                          insertDiaryToolbarCurrentTime(
-                            context,
-                            controller,
-                            formatPattern: currentTimeFormatPattern,
-                          );
-                          return;
-                        }
-                        if (tool == DiaryToolbarItem.link) {
-                          unawaited(editDiaryLink(context, controller));
-                          return;
-                        }
-                        _apply(tool, controller, outdent: outdent);
-                      }
-                    : null,
-                constraints: kDiaryToolbarButtonConstraints,
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                style: ButtonStyle(
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  shape: ExpressiveControls.shape,
-                  backgroundColor: WidgetStatePropertyAll(
-                    colors.primaryContainer.withValues(alpha: t),
-                  ),
-                  foregroundColor: WidgetStatePropertyAll(
-                    Color.lerp(colors.onSurface, colors.onPrimaryContainer, t),
-                  ),
-                ),
-                icon: kind != null && kind == activeMediaKind
-                    ? ExpressiveLoadingIndicator(
-                        size: 16,
-                        semanticLabel: context.l10n.diaryMediaImporting,
-                      )
-                    : FaIcon(
-                        outdent
-                            ? FontAwesomeIcons.outdent
-                            : tool == DiaryToolbarItem.align
-                            ? diaryTextAlignIcon(
-                                DiaryTextAlign.fromAttribute(
-                                  controller.activeAttributes['align'],
-                                ),
-                              )
-                            : tool.iconData,
-                        size: 14,
-                      ),
-              );
-            },
-          );
-        },
+      _DiaryToolbarItemButton(
+        tool: tool,
+        outdent: outdent,
+        controller: controller,
+        onPressed: onPressed,
+        panelOpen: panelOpen,
+        currentTimeFormatPattern: currentTimeFormatPattern,
+        onRecordingPressed: onRecordingPressed,
+        recordingOpen: recordingOpen,
+        onAiPressed: onAiPressed,
+        aiOpen: aiOpen,
+        onMediaPressed: onMediaPressed,
+        activeMediaKind: activeMediaKind,
+        mediaImportBusy: mediaImportBusy,
       );
   if (item == DiaryToolbarItem.indent) {
     return Row(
@@ -241,6 +132,258 @@ Widget buildDiaryToolbarItem(
     );
   }
   return button(item);
+}
+
+typedef _ToolbarButtonSnapshot = ({
+  bool active,
+  bool enabled,
+  DiaryTextAlign? align,
+});
+
+/// 单个工具栏按钮：静态动作（插图、插视频、附件、录音、AI、时间、分割线、清除
+/// 格式）不订阅控制器，普通打字零重建；其余按钮按 `(active, enabled, align)`
+/// 快照去重，只在状态确实翻转时重建。
+class _DiaryToolbarItemButton extends StatefulWidget {
+  const _DiaryToolbarItemButton({
+    required this.tool,
+    required this.outdent,
+    required this.controller,
+    required this.onPressed,
+    required this.panelOpen,
+    required this.currentTimeFormatPattern,
+    required this.onRecordingPressed,
+    required this.recordingOpen,
+    required this.onAiPressed,
+    required this.aiOpen,
+    required this.onMediaPressed,
+    required this.activeMediaKind,
+    required this.mediaImportBusy,
+  });
+
+  final DiaryToolbarItem tool;
+  final bool outdent;
+  final DiaryEditorController controller;
+  final VoidCallback? onPressed;
+  final bool panelOpen;
+  final String? currentTimeFormatPattern;
+  final VoidCallback? onRecordingPressed;
+  final bool recordingOpen;
+  final VoidCallback? onAiPressed;
+  final bool aiOpen;
+  final void Function(DiaryMediaKind)? onMediaPressed;
+  final DiaryMediaKind? activeMediaKind;
+  final bool mediaImportBusy;
+
+  @override
+  State<_DiaryToolbarItemButton> createState() =>
+      _DiaryToolbarItemButtonState();
+}
+
+class _DiaryToolbarItemButtonState extends State<_DiaryToolbarItemButton> {
+  late _ToolbarButtonSnapshot _snapshot;
+
+  bool get _observesController => switch (widget.tool) {
+    DiaryToolbarItem.image ||
+    DiaryToolbarItem.video ||
+    DiaryToolbarItem.attachment ||
+    DiaryToolbarItem.recording ||
+    DiaryToolbarItem.ai ||
+    DiaryToolbarItem.currentTime ||
+    DiaryToolbarItem.divider ||
+    DiaryToolbarItem.clearFormat => false,
+    _ => true,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _snapshot = _computeSnapshot();
+    if (_observesController) {
+      widget.controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_DiaryToolbarItemButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldObserved = switch (oldWidget.tool) {
+      DiaryToolbarItem.image ||
+      DiaryToolbarItem.video ||
+      DiaryToolbarItem.attachment ||
+      DiaryToolbarItem.recording ||
+      DiaryToolbarItem.ai ||
+      DiaryToolbarItem.currentTime ||
+      DiaryToolbarItem.divider ||
+      DiaryToolbarItem.clearFormat => false,
+      _ => true,
+    };
+    if (oldObserved &&
+        (!_observesController || oldWidget.controller != widget.controller)) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+    }
+    if (_observesController &&
+        (!oldObserved || oldWidget.controller != widget.controller)) {
+      widget.controller.addListener(_onControllerChanged);
+    }
+    _snapshot = _computeSnapshot();
+  }
+
+  @override
+  void dispose() {
+    if (_observesController) {
+      widget.controller.removeListener(_onControllerChanged);
+    }
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final next = _computeSnapshot();
+    if (next != _snapshot) {
+      setState(() => _snapshot = next);
+    }
+  }
+
+  _ToolbarButtonSnapshot _computeSnapshot() {
+    final tool = widget.tool;
+    final controller = widget.controller;
+    final outdent = widget.outdent;
+    final active =
+        widget.panelOpen ||
+        (tool == DiaryToolbarItem.recording && widget.recordingOpen) ||
+        (tool == DiaryToolbarItem.ai && widget.aiOpen) ||
+        (_observesController &&
+            tool != DiaryToolbarItem.undo &&
+            tool != DiaryToolbarItem.redo &&
+            isDiaryToolbarItemActive(tool, controller.activeAttributes));
+    final enabled =
+        !controller.readOnly &&
+        switch (tool) {
+          DiaryToolbarItem.undo => controller.hasUndo,
+          DiaryToolbarItem.redo => controller.hasRedo,
+          DiaryToolbarItem.recording =>
+            !widget.mediaImportBusy && widget.onRecordingPressed != null,
+          DiaryToolbarItem.ai =>
+            !widget.mediaImportBusy && widget.onAiPressed != null,
+          DiaryToolbarItem.image ||
+          DiaryToolbarItem.video ||
+          DiaryToolbarItem.attachment =>
+            !widget.mediaImportBusy &&
+                !widget.recordingOpen &&
+                widget.onMediaPressed != null,
+          // 格子里只能放段落，不缩进（缩进即成为上一段的子块）。
+          // 正文段落只缩进首行（见 diary_paragraph_indent_editing）。
+          DiaryToolbarItem.indent =>
+            !diarySelectionInTable(controller) &&
+                switch (diaryFirstLineIndentTargets(controller)) {
+                  final targets? =>
+                    outdent
+                        ? canOutdentDiaryFirstLine(controller, targets)
+                        : canIndentDiaryFirstLine(controller, targets),
+                  null =>
+                    outdent
+                        ? af.isOutdentable(controller.state)
+                        : af.isIndentable(controller.state),
+                },
+          // 代码块里的文字是原文，不写上下标：选区只落在代码块里时停用。
+          DiaryToolbarItem.superscript || DiaryToolbarItem.subscript =>
+            controller.selection == null ||
+                diaryTextStyleTargets(controller).isNotEmpty,
+          _ => true,
+        };
+    final align = tool == DiaryToolbarItem.align
+        ? DiaryTextAlign.fromAttribute(controller.activeAttributes['align'])
+        : null;
+    return (active: active, enabled: enabled, align: align);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tool = widget.tool;
+    final outdent = widget.outdent;
+    final controller = widget.controller;
+    final kind = switch (tool) {
+      DiaryToolbarItem.image => DiaryMediaKind.image,
+      DiaryToolbarItem.video => DiaryMediaKind.video,
+      DiaryToolbarItem.attachment => DiaryMediaKind.attachment,
+      _ => null,
+    };
+    final snapshot = _snapshot;
+    return ExpressiveStateBlend(
+      active: snapshot.active,
+      builder: (context, t, _) {
+        final colors = Theme.of(context).colorScheme;
+        return IconButton(
+          tooltip: tool == DiaryToolbarItem.indent
+              ? (outdent
+                    ? context.l10n.diaryEditorOutdent
+                    : context.l10n.diaryEditorIndent)
+              : tool.label(context.l10n),
+          onPressed: snapshot.enabled
+              ? () {
+                  if (widget.onPressed != null) {
+                    widget.onPressed!();
+                    return;
+                  }
+                  if (kind != null) {
+                    widget.onMediaPressed!(kind);
+                    return;
+                  }
+                  if (tool == DiaryToolbarItem.recording) {
+                    widget.onRecordingPressed!();
+                    return;
+                  }
+                  if (tool == DiaryToolbarItem.ai) {
+                    widget.onAiPressed!();
+                    return;
+                  }
+                  if (tool == DiaryToolbarItem.currentTime) {
+                    insertDiaryToolbarCurrentTime(
+                      context,
+                      controller,
+                      formatPattern: widget.currentTimeFormatPattern,
+                    );
+                    return;
+                  }
+                  if (tool == DiaryToolbarItem.link) {
+                    unawaited(editDiaryLink(context, controller));
+                    return;
+                  }
+                  _apply(tool, controller, outdent: outdent);
+                }
+              : null,
+          constraints: kDiaryToolbarButtonConstraints,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          style: ButtonStyle(
+            tapTargetSize: MaterialTapTargetSize.padded,
+            shape: ExpressiveControls.shape,
+            backgroundColor: WidgetStatePropertyAll(
+              colors.primaryContainer.withValues(alpha: t),
+            ),
+            foregroundColor: WidgetStatePropertyAll(
+              Color.lerp(colors.onSurface, colors.onPrimaryContainer, t),
+            ),
+          ),
+          icon: kind != null && kind == widget.activeMediaKind
+              ? ExpressiveLoadingIndicator(
+                  size: 16,
+                  semanticLabel: context.l10n.diaryMediaImporting,
+                )
+              : FaIcon(
+                  outdent
+                      ? FontAwesomeIcons.outdent
+                      : tool == DiaryToolbarItem.align
+                      ? diaryTextAlignIcon(
+                          snapshot.align ?? DiaryTextAlign.left,
+                        )
+                      : tool.iconData,
+                  size: 14,
+                ),
+        );
+      },
+    );
+  }
 }
 
 void _apply(

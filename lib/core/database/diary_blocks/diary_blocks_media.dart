@@ -76,6 +76,10 @@ DiaryBlockMedia? diaryBlockMediaOf(Object? type, Object? data) {
 
 /// 按正文顺序返回图片来源，保留重复项，由调用方决定是否去重。
 Iterable<String> extractDiaryImageSources(String content) sync* {
+  // 纯文字或不含图片 / 旧版未知嵌入块的正文直接跳过 jsonDecode。
+  if (!content.contains('"image"') && !content.contains('"unknown_embed"')) {
+    return;
+  }
   for (final media in diaryContentMedia(content)) {
     if (media.kind == DiaryBlockMediaKind.image && media.path != null) {
       yield media.path!;

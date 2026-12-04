@@ -104,18 +104,18 @@ class _DiaryThumbnailReorderCellState extends State<DiaryThumbnailReorderCell>
     with TickerProviderStateMixin
     implements DiaryThumbnailReorderCellHandle {
   final GlobalKey _boundary = GlobalKey();
-  late final AnimationController _dx = AnimationController.unbounded(
-    vsync: this,
-  );
-  late final AnimationController _dy = AnimationController.unbounded(
-    vsync: this,
-  );
-  late final Listenable _offset = Listenable.merge([_dx, _dy]);
+
+  /// 惰性创建的拖动动画控制器：平时不拖动时一篇含数十张小图的日记无需
+  /// 为每格预创建 3 个 AnimationController 与 Transform/CustomPaint/Opacity 层。
+  AnimationController? _dx;
+  AnimationController? _dy;
+  Listenable? _offset;
 
   /// 空槽的显现（0–1），拿起时淡入。
-  late final AnimationController _holePresence = AnimationController(
-    vsync: this,
-  );
+  AnimationController? _holePresence;
+
+  /// 宿主当前是否处在拖动期：非拖动期只挂载轻量的 RepaintBoundary。
+  bool _dragActive = false;
 
   /// 正在 initState 里登记：此时不能 setState，直接改字段。
   bool _binding = false;
@@ -125,6 +125,16 @@ class _DiaryThumbnailReorderCellState extends State<DiaryThumbnailReorderCell>
 
   /// 按下的指针：[GestureDetector] 的长按回调不带指针 id。
   int? _pointer;
+
+  void _ensureControllers() {
+    if (_dx != null) return;
+    final dx = AnimationController.unbounded(vsync: this);
+    final dy = AnimationController.unbounded(vsync: this);
+    _dx = dx;
+    _dy = dy;
+    _offset = Listenable.merge([dx, dy]);
+    _holePresence = AnimationController(vsync: this);
+  }
 
   @override
   void initState() {
@@ -161,9 +171,9 @@ class _DiaryThumbnailReorderCellState extends State<DiaryThumbnailReorderCell>
   @override
   void dispose() {
     _unbind(widget);
-    _dx.dispose();
-    _dy.dispose();
-    _holePresence.dispose();
+    _dx?.dispose();
+    _dy?.dispose();
+    _holePresence?.dispose();
     super.dispose();
   }
 
@@ -171,44 +181,51 @@ class _DiaryThumbnailReorderCellState extends State<DiaryThumbnailReorderCell>
     if (!mounted) return;
     final host = widget.host;
     if (!host.active) {
-      // 拖动结束：正文已按新顺序排好，格子就在让位后的位置上，直接归零。
-      _dx.value = 0;
-      _dy.value = 0;
-      _holePresence.value = 0;
-      _setHole(null);
+      // 拖动结束：正文已按新顺序排好，格子就在让位后的位置上，直接归零并退回轻量态。
+      _dx?.value = 0;
+      _dy?.value = 0;
+      _holePresence?.value = 0;
+      _setDragVisualState(active: false, hole: null);
       return;
     }
+    _ensureControllers();
+    final dx = _dx!;
+    final dy = _dy!;
+    final holePresence = _holePresence!;
     final target = host.offsetOf(widget.node);
     if (animate) {
-      ExpressiveMotion.springTo(context, _dx, target.dx);
-      ExpressiveMotion.springTo(context, _dy, target.dy);
+      ExpressiveMotion.springTo(context, dx, target.dx);
+      ExpressiveMotion.springTo(context, dy, target.dy);
     } else {
-      _dx.value = target.dx;
-      _dy.value = target.dy;
+      dx.value = target.dx;
+      dy.value = target.dy;
     }
     final hole = host.holeOf(widget.node);
-    if (hole == _hole) return;
-    final appeared = _hole == null;
-    _setHole(hole);
+    final appeared = _hole == null && hole != null;
+    _setDragVisualState(active: true, hole: hole);
     if (hole == null) {
-      _holePresence.value = 0;
+      holePresence.value = 0;
     } else if (appeared && animate) {
-      _holePresence.animateTo(
+      holePresence.animateTo(
         1,
         duration: ExpressiveMotion.duration(context, ExpressiveMotion.fast),
         curve: ExpressiveMotion.effects,
       );
-    } else {
-      _holePresence.value = 1;
+    } else if (appeared) {
+      holePresence.value = 1;
     }
   }
 
-  void _setHole(Rect? hole) {
-    if (hole == _hole) return;
+  void _setDragVisualState({required bool active, required Rect? hole}) {
+    if (active == _dragActive && hole == _hole) return;
     if (_binding) {
+      _dragActive = active;
       _hole = hole;
     } else {
-      setState(() => _hole = hole);
+      setState(() {
+        _dragActive = active;
+        _hole = hole;
+      });
     }
   }
 
@@ -261,11 +278,32 @@ class _DiaryThumbnailReorderCellState extends State<DiaryThumbnailReorderCell>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final run = diaryThumbnailRunOf(widget.node);
     final index = run == null ? -1 : widget.node.path.last - run.start;
     final last = run == null ? -1 : run.end - run.start - 1;
+    final boundary = RepaintBoundary(key: _boundary, child: widget.child);
+    final Widget body;
+    if (_dragActive && _offset != null && _holePresence != null) {
+      final colors = Theme.of(context).colorScheme;
+      body = AnimatedBuilder(
+        animation: _offset!,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(_dx!.value, _dy!.value),
+          child: child,
+        ),
+        child: CustomPaint(
+          painter: _HolePainter(
+            rect: _hole,
+            presence: _holePresence!,
+            color: colors.secondaryContainer,
+          ),
+          child: Opacity(opacity: _hole == null ? 1 : 0, child: boundary),
+        ),
+      );
+    } else {
+      body = boundary;
+    }
     // 每格自成一个读屏节点：同一排几格的“前移 / 后移”不能并进同一个节点。
     return Semantics(
       container: true,
@@ -279,27 +317,7 @@ class _DiaryThumbnailReorderCellState extends State<DiaryThumbnailReorderCell>
       },
       child: Listener(
         onPointerDown: (event) => _pointer = event.pointer,
-        child: GestureDetector(
-          onLongPressStart: _longPress,
-          child: AnimatedBuilder(
-            animation: _offset,
-            builder: (context, child) => Transform.translate(
-              offset: Offset(_dx.value, _dy.value),
-              child: child,
-            ),
-            child: CustomPaint(
-              painter: _HolePainter(
-                rect: _hole,
-                presence: _holePresence,
-                color: colors.secondaryContainer,
-              ),
-              child: Opacity(
-                opacity: _hole == null ? 1 : 0,
-                child: RepaintBoundary(key: _boundary, child: widget.child),
-              ),
-            ),
-          ),
-        ),
+        child: GestureDetector(onLongPressStart: _longPress, child: body),
       ),
     );
   }

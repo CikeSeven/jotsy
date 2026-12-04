@@ -55,6 +55,7 @@ class DiaryEditorController extends ChangeNotifier {
           event.$2.operations.isNotEmpty) {
         revision++;
         _contentSnapshot = null;
+        _invalidateSelectionCaches();
         notifyListeners();
       }
     });
@@ -170,6 +171,38 @@ class DiaryEditorController extends ChangeNotifier {
   bool get isDisposed => _disposeRequested;
   af.Selection? _lastSelection;
   Map<String, dynamic> _lastToggledStyle = const {};
+  int _toggledStyleVersion = 0;
+
+  // 选区节点与格式缓存：悬浮工具栏有 20+ 按钮共用同一份状态，按文档版本、
+  // 选区、待输入样式版本与链接输入会话记忆，避免每次按键重复遍历 20-30 次。
+  int _cacheRevision = -1;
+  af.Selection? _cacheSelection;
+  int _cacheToggledVersion = -1;
+  String? _cacheLinkHref;
+  List<af.Node>? _cachedSelectedNodes;
+  Map<String, dynamic>? _cachedSelectionAttributes;
+  Map<String, Object?>? _cachedActiveAttributes;
+
+  void _invalidateSelectionCaches() {
+    _cachedSelectedNodes = null;
+    _cachedSelectionAttributes = null;
+    _cachedActiveAttributes = null;
+  }
+
+  void _syncSelectionCacheKey(af.Selection? currentSelection) {
+    final currentHref = linkTyping.href;
+    if (_cacheRevision != revision ||
+        _cacheSelection != currentSelection ||
+        _cacheToggledVersion != _toggledStyleVersion ||
+        _cacheLinkHref != currentHref) {
+      _cacheRevision = revision;
+      _cacheSelection = currentSelection;
+      _cacheToggledVersion = _toggledStyleVersion;
+      _cacheLinkHref = currentHref;
+      _invalidateSelectionCaches();
+    }
+  }
+
   af.Document get document => state.document;
   af.Selection? get selection {
     final current = state.selection ?? _lastSelection;
@@ -199,6 +232,7 @@ class DiaryEditorController extends ChangeNotifier {
       }
     }
     _revealCollapsedSelection();
+    _invalidateSelectionCaches();
     notifyListeners();
   }
 
@@ -209,6 +243,8 @@ class DiaryEditorController extends ChangeNotifier {
       if (state.selection == null) ..._lastToggledStyle,
       ...state.toggledStyle,
     };
+    _toggledStyleVersion++;
+    _invalidateSelectionCaches();
     notifyListeners();
   }
 
@@ -356,24 +392,34 @@ class DiaryEditorController extends ChangeNotifier {
 
   List<af.Node> get selectedNodes {
     final selection = this.selection;
-    return selection == null
-        ? const []
-        : state.getNodesInSelection(selection.normalized);
+    _syncSelectionCacheKey(selection);
+    final cached = _cachedSelectedNodes;
+    if (cached != null) return cached;
+    return _cachedSelectedNodes = selection == null
+        ? const <af.Node>[]
+        : List<af.Node>.unmodifiable(
+            state.getNodesInSelection(selection.normalized),
+          );
   }
 
   /// 选区横跨不同格式时仅返回共同属性；折叠选区同时考虑“接下来输入”的样式
   /// 与链接输入会话（接着打的字带上它的 `href`，工具栏「链接」随之高亮）。
   Map<String, dynamic> get selectionAttributes {
     final selection = this.selection;
-    if (selection == null) return const {};
+    _syncSelectionCacheKey(selection);
+    final cached = _cachedSelectionAttributes;
+    if (cached != null) return cached;
+    if (selection == null) {
+      return _cachedSelectionAttributes = const <String, dynamic>{};
+    }
     final normalized = selection.normalized;
     if (normalized.isCollapsed) {
       final delta = document.nodeAtPath(normalized.end.path)?.delta;
-      return {
+      return _cachedSelectionAttributes = Map<String, dynamic>.unmodifiable({
         ...?delta?.sliceAttributes(normalized.end.offset),
         ...state.toggledStyle,
         if (linkTyping.href case final href?) kDiaryInlineHref: href,
-      };
+      });
     }
     final result = <String, dynamic>{};
     var first = true;
@@ -399,7 +445,9 @@ class DiaryEditorController extends ChangeNotifier {
         }
       }
     }
-    return result;
+    return _cachedSelectionAttributes = Map<String, dynamic>.unmodifiable(
+      result,
+    );
   }
 
   void select(af.Selection? selection) {
@@ -468,13 +516,17 @@ class DiaryEditorController extends ChangeNotifier {
       format(attribute.key, attribute.value);
 
   Map<String, Object?> get activeAttributes {
+    final selection = this.selection;
+    _syncSelectionCacheKey(selection);
+    final cached = _cachedActiveAttributes;
+    if (cached != null) return cached;
     final nodes = selectedNodes;
     // 对齐按选区里第一个非代码文字块（工具栏「对齐」按钮的图标与选中态），
     // 与对齐面板的作用范围一致。
     final firstText = nodes
         .where((node) => node.delta != null && node.type != kDiaryBlockCode)
         .firstOrNull;
-    return {
+    return _cachedActiveAttributes = Map<String, Object?>.unmodifiable({
       ...selectionAttributes,
       if (nodes.isNotEmpty &&
           nodes.every((node) => node.type == nodes.first.type))
@@ -484,7 +536,7 @@ class DiaryEditorController extends ChangeNotifier {
       kDiaryBlockAlignKey: firstText?.attributes[kDiaryBlockAlignKey],
       // 工具栏「缩进」的选中态：第一个文字块缩进了首行。
       kDiaryParagraphIndentKey: firstText?.attributes[kDiaryParagraphIndentKey],
-    };
+    });
   }
 
   /// 选中的文字块换成 [type]；换成不画子块的类型时子块提到后面（见

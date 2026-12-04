@@ -75,7 +75,13 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
   Duration _rememberedDuration = Duration.zero;
   Duration _resumePosition = Duration.zero;
   String? _posterPath;
-  bool _posterRequested = false;
+  bool _viewportActive = false;
+  bool _posterLoading = false;
+  bool _infoLoading = false;
+  bool _infoLoaded = false;
+  int _posterLoadEpoch = 0;
+  int _posterErrorRetries = 0;
+  int _posterRevision = 0;
 
   bool get _isLazy => widget.player == null;
   VideoPosterCache get _posters => widget.posters ?? VideoPosterCache.shared;
@@ -102,8 +108,13 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
       unawaited(controller.initialize());
       return;
     }
+    _posterPath = _posters.peekPoster(
+      widget.video.path,
+      maxSide: kDiaryVideoPosterMaxSide,
+    );
     final cachedInfo = _posters.peekInfo(widget.video.path);
     if (cachedInfo != null) {
+      _infoLoaded = true;
       _applyVideoInfo(
         cachedInfo.width,
         cachedInfo.height,
@@ -113,12 +124,16 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
   }
 
   void _resetPosterState() {
+    _posterLoadEpoch++;
     _lastFailed = false;
     _rememberedAspectRatio = null;
     _rememberedDuration = Duration.zero;
     _resumePosition = Duration.zero;
     _posterPath = null;
-    _posterRequested = false;
+    _posterLoading = false;
+    _infoLoading = false;
+    _infoLoaded = false;
+    _posterErrorRetries = 0;
   }
 
   void _applyVideoInfo(int width, int height, int durationMs) {
@@ -149,6 +164,11 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
         _controller = null;
       }
       _initForSource();
+      // 若视频卡片当前已在视口内激活，DiaryMediaViewportGate 不会再次回调
+      // onActiveChanged(true)，需立刻为新来源拉取封面与元信息。
+      if (_isLazy && _viewportActive && !_disposing) {
+        _loadPosterAndInfo();
+      }
     }
   }
 
@@ -167,6 +187,7 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
   }
 
   void _handleViewportActive(bool active) {
+    _viewportActive = active;
     if (!_isLazy || _disposing) return;
     if (active) {
       _loadPosterAndInfo();
@@ -176,47 +197,124 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
   }
 
   void _loadPosterAndInfo() {
-    if (_posterRequested || !_posters.isSupported) return;
-    _posterRequested = true;
+    if (!_posters.isSupported) return;
     final source = widget.video.path;
     final posters = _posters;
+    final epoch = _posterLoadEpoch;
     final capture = LongImageCaptureScope.readOf(context);
-    final posterFuture = posters
-        .posterOf(source, maxSide: kDiaryVideoPosterMaxSide)
-        .then((path) {
-          if (!mounted ||
-              _disposing ||
-              source != widget.video.path ||
-              path == null) {
-            return;
-          }
-          setState(() => _posterPath = path);
-        });
-    capture?.track(posterFuture);
-    unawaited(posterFuture);
+    bool isStillNeeded() =>
+        mounted &&
+        !_disposing &&
+        _viewportActive &&
+        epoch == _posterLoadEpoch &&
+        source == widget.video.path;
+
+    if (_posterPath == null && !_posterLoading) {
+      _posterLoading = true;
+      final posterFuture =
+          (capture != null
+                  ? posters.posterOf(source, maxSide: kDiaryVideoPosterMaxSide)
+                  : VideoPosterCache.withCancellation(
+                      isStillNeeded,
+                      () => posters.posterOf(
+                        source,
+                        maxSide: kDiaryVideoPosterMaxSide,
+                      ),
+                    ))
+              .then((path) {
+                if (epoch == _posterLoadEpoch) {
+                  _posterLoading = false;
+                }
+                if (!mounted ||
+                    _disposing ||
+                    epoch != _posterLoadEpoch ||
+                    source != widget.video.path ||
+                    path == null) {
+                  return;
+                }
+                setState(() => _posterPath = path);
+              });
+      capture?.track(posterFuture);
+      unawaited(posterFuture);
+    }
+
     // 离屏长图捕获期不再于分带激活阶段二次探测 infoOf 修改宽高比：预热成功
     // 的视频已在 initState 通过 peekInfo 锁定高度；未命中缓存或预热失败的视频
     // 保持预布局已锁定的默认比例，既避免分带中途改高导致错位，也避免重复触发
     // 原生 MediaMetadataRetriever。
-    if (capture != null) {
+    if (capture != null || _infoLoaded || _infoLoading) {
       return;
     }
-    final infoFuture = posters.infoOf(source).then((info) {
-      if (!mounted ||
-          _disposing ||
-          source != widget.video.path ||
-          info == null) {
-        return;
-      }
-      final beforeRatio = _rememberedAspectRatio;
-      final beforeDuration = _rememberedDuration;
-      _applyVideoInfo(info.width, info.height, info.durationMs);
-      if (_rememberedAspectRatio != beforeRatio ||
-          _rememberedDuration != beforeDuration) {
-        setState(() {});
-      }
-    });
+    _infoLoading = true;
+    final infoFuture =
+        VideoPosterCache.withCancellation(
+          isStillNeeded,
+          () => posters.infoOf(source),
+        ).then((info) {
+          if (epoch == _posterLoadEpoch) {
+            _infoLoading = false;
+          }
+          if (!mounted ||
+              _disposing ||
+              epoch != _posterLoadEpoch ||
+              source != widget.video.path ||
+              info == null) {
+            return;
+          }
+          _infoLoaded = true;
+          final beforeRatio = _rememberedAspectRatio;
+          final beforeDuration = _rememberedDuration;
+          _applyVideoInfo(info.width, info.height, info.durationMs);
+          if (_rememberedAspectRatio != beforeRatio ||
+              _rememberedDuration != beforeDuration) {
+            setState(() {});
+          }
+        });
     unawaited(infoFuture);
+  }
+
+  void _handlePosterLoaded() {
+    _posterErrorRetries = 0;
+  }
+
+  /// 缓存封面帧解码失败（例如系统清理临时目录或旧缓存损坏）：清掉失效条目并
+  /// 至多自动重新取帧一次，防止视频卡片停在白屏/纯底色状态。
+  void _handlePosterError() {
+    if (!mounted ||
+        _disposing ||
+        !_viewportActive ||
+        _posterErrorRetries >= 1) {
+      return;
+    }
+    final failedPath = _posterPath;
+    if (failedPath == null) return;
+    final source = widget.video.path;
+    final posters = _posters;
+    _posterErrorRetries++;
+    final epoch = ++_posterLoadEpoch;
+    _posterLoading = false;
+    setState(() {
+      _posterPath = null;
+      _posterRevision++;
+    });
+    unawaited(
+      posters
+          .invalidatePoster(
+            source,
+            maxSide: kDiaryVideoPosterMaxSide,
+            brokenPath: failedPath,
+          )
+          .then((_) {
+            if (!mounted ||
+                _disposing ||
+                !_viewportActive ||
+                epoch != _posterLoadEpoch ||
+                source != widget.video.path) {
+              return;
+            }
+            _loadPosterAndInfo();
+          }),
+    );
   }
 
   Future<void> _activateAndPlay() async {
@@ -454,13 +552,22 @@ class _DiaryVideoPlayerState extends State<DiaryVideoPlayer> {
                     child: controller == null
                         ? DiaryVideoIdleSurface(
                             posterPath: viewportActive ? _posterPath : null,
+                            posterRevision: _posterRevision,
+                            onPosterError: _handlePosterError,
+                            onPosterLoaded: _handlePosterLoaded,
                             onPlay: _activating
                                 ? null
                                 : () => unawaited(_activateAndPlay()),
                           )
                         : controller.isFullscreen
                         ? const SizedBox.expand()
-                        : DiaryVideoSurface(controller: controller),
+                        : DiaryVideoSurface(
+                            controller: controller,
+                            posterPath: viewportActive ? _posterPath : null,
+                            posterRevision: _posterRevision,
+                            onPosterError: _handlePosterError,
+                            onPosterLoaded: _handlePosterLoaded,
+                          ),
                   ),
                 ),
               DiaryVideoControls(

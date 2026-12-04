@@ -3,7 +3,9 @@ package com.jotsy.diary
 import android.app.Activity
 import android.app.usage.StorageStatsManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -11,6 +13,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.StatFs
 import android.os.storage.StorageManager
+import android.util.Size
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.effect.Presentation
@@ -29,6 +32,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
@@ -63,9 +67,11 @@ class DiaryVideoTools(
   messenger: BinaryMessenger,
 ) {
   private val channel = MethodChannel(messenger, "com.jotsy.diary/video_tools")
+  // Keep 2 workers aligned with Dart's VideoPosterCache concurrency cap so a slow
+  // high-resolution frame decode does not starve metadata probes or visible videos.
   private val executor: ExecutorService = ThreadPoolExecutor(
-    1,
-    1,
+    2,
+    2,
     30L,
     TimeUnit.SECONDS,
     LinkedBlockingQueue(),
@@ -88,7 +94,7 @@ class DiaryVideoTools(
           if (source.isNullOrBlank() || target.isNullOrBlank()) {
             result.error("invalid_arguments", "source and target are required.", null)
           } else {
-            background(result) { thumbnail(File(source), File(target), maxSide) }
+            background(result) { thumbnail(File(normalizePath(source)), File(normalizePath(target)), maxSide) }
           }
         }
         "transcode" -> transcode(call, result)
@@ -159,9 +165,10 @@ class DiaryVideoTools(
   }
 
   private fun probe(path: String): VideoInfo? {
+    val normalized = normalizePath(path)
     val retriever = MediaMetadataRetriever()
     return try {
-      retriever.setDataSource(path)
+      if (!openDataSource(retriever, File(normalized))) return null
       fun read(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
       val width = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
       val height = read(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
@@ -184,42 +191,67 @@ class DiaryVideoTools(
     }
   }
 
+  private fun openDataSource(retriever: MediaMetadataRetriever, file: File): Boolean {
+    if (!file.isFile || file.length() <= 0L) return false
+    try {
+      retriever.setDataSource(file.path)
+      return true
+    } catch (error: Exception) {
+      // Stagefright can choke on special characters (e.g. '#', '%') in string paths;
+      // fall back to an open FileDescriptor before giving up.
+    }
+    return try {
+      FileInputStream(file).use { retriever.setDataSource(it.fd) }
+      true
+    } catch (error: Exception) {
+      false
+    }
+  }
+
   private fun thumbnail(source: File, target: File, maxSide: Int): Boolean {
+    if (!source.isFile || source.length() <= 0L) return false
+    val safeMaxSide = max(1, maxSide)
+    val frame = extractThumbnailBitmap(source, safeMaxSide) ?: return false
+    return writeJpegThumbnail(frame, target, safeMaxSide)
+  }
+
+  private fun extractThumbnailBitmap(source: File, maxSide: Int): Bitmap? {
     val retriever = MediaMetadataRetriever()
     try {
-      retriever.setDataSource(source.path)
-      val option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-      // A frame one second in skips the black fade-in many phone videos start with.
-      val frame = frameAt(retriever, 1_000_000L, option, maxSide)
-        ?: frameAt(retriever, 0L, option, maxSide)
-        ?: return false
-      val scaled = try {
-        val scale = min(1.0, maxSide.toDouble() / max(frame.width, frame.height))
-        if (scale < 1.0) {
-          Bitmap.createScaledBitmap(
-            frame,
-            max(1, (frame.width * scale).roundToInt()),
-            max(1, (frame.height * scale).roundToInt()),
-            true,
-          ).also { if (it !== frame) frame.recycle() }
+      val opened = openDataSource(retriever, source)
+      if (opened) {
+        val durationMs = retriever
+          .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+          ?.toLongOrNull()
+          ?: 0L
+        // Prefer 1s to skip black fade-ins on longer clips, but stay inside short clips
+        // where seeking past the end can return null on OEM decoders.
+        val (primaryUs, secondaryUs) = if (durationMs in 1L..1200L) {
+          0L to (durationMs * 500L)
         } else {
-          frame
+          1_000_000L to 0L
         }
-      } catch (error: Throwable) {
-        if (!frame.isRecycled) frame.recycle()
-        throw error
+        val sync = MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        val closest = MediaMetadataRetriever.OPTION_CLOSEST
+
+        // Stage 1: hardware-scaled decode on API 27+ (fast, low memory).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+          tryFrame { retriever.getScaledFrameAtTime(primaryUs, sync, maxSide, maxSide) }?.let { return it }
+          tryFrame { retriever.getScaledFrameAtTime(secondaryUs, sync, maxSide, maxSide) }?.let { return it }
+          tryFrame { retriever.getScaledFrameAtTime(-1L, sync, maxSide, maxSide) }?.let { return it }
+        }
+
+        // Stage 2: unscaled decode fallback. Several OEM ROMs (including MIUI/HyperOS
+        // and Exynos) fail getScaledFrameAtTime on 10-bit HDR HEVC or rotated streams
+        // while still decoding full frames normally.
+        tryFrame { retriever.getFrameAtTime(primaryUs, sync) }?.let { return it }
+        tryFrame { retriever.getFrameAtTime(secondaryUs, sync) }?.let { return it }
+        tryFrame { retriever.getFrameAtTime(-1L, sync) }?.let { return it }
+        tryFrame { retriever.getFrameAtTime(0L, closest) }?.let { return it }
+
+        // Stage 3: embedded cover art if the video container ships one.
+        tryFrame { decodeEmbeddedPicture(retriever.embeddedPicture, maxSide) }?.let { return it }
       }
-      target.parentFile?.mkdirs()
-      val staging = File(target.parentFile, "${target.name}.tmp-${System.nanoTime()}")
-      try {
-        FileOutputStream(staging).use { scaled.compress(Bitmap.CompressFormat.JPEG, 80, it) }
-        if (target.exists()) target.delete()
-        if (!staging.renameTo(target)) return false
-      } finally {
-        scaled.recycle()
-        staging.delete()
-      }
-      return true
     } finally {
       try {
         retriever.release()
@@ -227,14 +259,129 @@ class DiaryVideoTools(
         // Nothing to release.
       }
     }
+
+    // Stage 4: platform ThumbnailUtils fallback on Android 10+.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      tryFrame {
+        ThumbnailUtils.createVideoThumbnail(source, Size(maxSide, maxSide), null)
+      }?.let { return it }
+    }
+    return null
   }
 
-  private fun frameAt(retriever: MediaMetadataRetriever, timeUs: Long, option: Int, maxSide: Int): Bitmap? =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-      retriever.getScaledFrameAtTime(timeUs, option, maxSide, maxSide)
-    } else {
-      retriever.getFrameAtTime(timeUs, option)
+  companion object {
+    internal fun normalizePath(raw: String): String {
+      if (raw.startsWith("file://")) {
+        val parsed = Uri.parse(raw).path
+        if (!parsed.isNullOrBlank()) return parsed
+      }
+      return raw
     }
+
+    internal fun tryFrame(extract: () -> Bitmap?): Bitmap? {
+      val bitmap = try {
+        extract()
+      } catch (error: Exception) {
+        null
+      } catch (error: OutOfMemoryError) {
+        null
+      } ?: return null
+      if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+        if (!bitmap.isRecycled) bitmap.recycle()
+        return null
+      }
+      return bitmap
+    }
+
+    /**
+     * Converts HARDWARE / HDR (RGBA_F16) / unusual bitmap configs into a software
+     * ARGB_8888 bitmap so [Bitmap.compress] never fails or emits an empty file.
+     * Ownership of [bitmap] transfers to this helper; the returned bitmap must be recycled.
+     */
+    internal fun ensureSoftwareBitmap(bitmap: Bitmap): Bitmap? {
+      val config = bitmap.config
+      val needsCopy = config == null ||
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+          (config == Bitmap.Config.HARDWARE || config == Bitmap.Config.RGBA_F16)) ||
+        (config != Bitmap.Config.ARGB_8888 && config != Bitmap.Config.RGB_565)
+      if (!needsCopy) return bitmap
+      return try {
+        val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        bitmap.recycle()
+        copy
+      } catch (error: Exception) {
+        if (!bitmap.isRecycled) bitmap.recycle()
+        null
+      } catch (error: OutOfMemoryError) {
+        if (!bitmap.isRecycled) bitmap.recycle()
+        null
+      }
+    }
+
+    /**
+     * Downscales [frame] to fit [maxSide], encodes it as JPEG into a temporary sibling,
+     * verifies the output is non-empty, and atomically moves it to [target].
+     * Always recycles [frame] (and any intermediate bitmaps) before returning.
+     */
+    internal fun writeJpegThumbnail(frame: Bitmap, target: File, maxSide: Int): Boolean {
+      val safeMaxSide = max(1, maxSide)
+      val software = ensureSoftwareBitmap(frame) ?: return false
+      val scaled = try {
+        val longest = max(software.width, software.height)
+        if (longest > safeMaxSide) {
+          val scale = safeMaxSide.toDouble() / longest
+          Bitmap.createScaledBitmap(
+            software,
+            max(1, (software.width * scale).roundToInt()),
+            max(1, (software.height * scale).roundToInt()),
+            true,
+          ).also { if (it !== software) software.recycle() }
+        } else {
+          software
+        }
+      } catch (error: Throwable) {
+        if (!software.isRecycled) software.recycle()
+        if (error is OutOfMemoryError) return false
+        throw error
+      }
+
+      target.parentFile?.mkdirs()
+      val staging = File(target.parentFile, "${target.name}.tmp-${System.nanoTime()}")
+      return try {
+        val compressed = FileOutputStream(staging).use { out ->
+          scaled.compress(Bitmap.CompressFormat.JPEG, 80, out)
+        }
+        if (!compressed || !staging.isFile || staging.length() <= 0L) {
+          false
+        } else {
+          if (target.exists()) target.delete()
+          staging.renameTo(target)
+        }
+      } catch (error: Exception) {
+        false
+      } finally {
+        if (!scaled.isRecycled) scaled.recycle()
+        if (staging.exists()) staging.delete()
+      }
+    }
+
+    internal fun decodeEmbeddedPicture(bytes: ByteArray?, maxSide: Int): Bitmap? {
+      if (bytes == null || bytes.isEmpty()) return null
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+      var sample = 1
+      val longest = max(bounds.outWidth, bounds.outHeight)
+      while (longest / (sample * 2) >= maxSide) {
+        sample *= 2
+      }
+      val opts = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+      }
+      return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    }
+  }
 
   private fun transcode(call: MethodCall, result: MethodChannel.Result) {
     val id = call.argument<Int>("id")

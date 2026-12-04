@@ -191,6 +191,23 @@ class _PinnedVideoPosterCache extends VideoPosterCache {
       pinnedInfos[path] ?? _delegate.peekInfo(path);
 
   @override
+  String? peekPoster(
+    String path, {
+    int maxSide = VideoPosterCache.listMaxSide,
+  }) => _delegate.peekPoster(path, maxSide: maxSide);
+
+  @override
+  Future<void> invalidatePoster(
+    String path, {
+    int maxSide = VideoPosterCache.listMaxSide,
+    String? brokenPath,
+  }) => _delegate.invalidatePoster(
+    path,
+    maxSide: maxSide,
+    brokenPath: brokenPath,
+  );
+
+  @override
   Future<StorageVideoInfo?> infoOf(String path) {
     final pinned = pinnedInfos[path];
     if (pinned != null) {

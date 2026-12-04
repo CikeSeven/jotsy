@@ -58,28 +58,67 @@ class DiaryExportScope {
     };
   }
 
-  List<DiaryWithTags> apply(List<DiaryWithTags> diaries, DateTime now) {
+  (DateTime?, DateTime?) _dateBounds(DateTime now) {
     final dates = resolveDates(now);
-    final start = dates == null
-        ? null
-        : DateTime(dates.start.year, dates.start.month, dates.start.day);
-    final endExclusive = dates == null
-        ? null
-        : DateTime(dates.end.year, dates.end.month, dates.end.day + 1);
+    if (dates == null) {
+      return (null, null);
+    }
+    return (
+      DateTime(dates.start.year, dates.start.month, dates.start.day),
+      DateTime(dates.end.year, dates.end.month, dates.end.day + 1),
+    );
+  }
+
+  bool _matchesFields({
+    required bool isArchived,
+    required DateTime createdAt,
+    required Iterable<int> entryTagIds,
+    required DateTime? start,
+    required DateTime? endExclusive,
+  }) {
+    if (!includeArchived && isArchived) {
+      return false;
+    }
+    final created = createdAt.toLocal();
+    if (start != null && created.isBefore(start)) {
+      return false;
+    }
+    if (endExclusive != null && !created.isBefore(endExclusive)) {
+      return false;
+    }
+    return tagIds.isEmpty || entryTagIds.any(tagIds.contains);
+  }
+
+  List<DiaryWithTags> apply(List<DiaryWithTags> diaries, DateTime now) {
+    final (start, endExclusive) = _dateBounds(now);
     return diaries.where((DiaryWithTags detail) {
       final diary = detail.diary;
-      if (!includeArchived && diary.isArchived) {
-        return false;
-      }
-      final created = diary.createdAt.toLocal();
-      if (start != null && created.isBefore(start)) {
-        return false;
-      }
-      if (endExclusive != null && !created.isBefore(endExclusive)) {
-        return false;
-      }
-      return tagIds.isEmpty ||
-          detail.tags.any((Tag tag) => tagIds.contains(tag.id));
+      return _matchesFields(
+        isArchived: diary.isArchived,
+        createdAt: diary.createdAt,
+        entryTagIds: detail.tags.map((Tag tag) => tag.id),
+        start: start,
+        endExclusive: endExclusive,
+      );
     }).toList();
+  }
+
+  /// 对轻量候选列表应用同样的筛选规则，避免筛选阶段载入整库富文本正文。
+  List<DiaryExportCandidate> applyCandidates(
+    List<DiaryExportCandidate> candidates,
+    DateTime now,
+  ) {
+    final (start, endExclusive) = _dateBounds(now);
+    return candidates
+        .where(
+          (DiaryExportCandidate candidate) => _matchesFields(
+            isArchived: candidate.isArchived,
+            createdAt: candidate.createdAt,
+            entryTagIds: candidate.tagIds,
+            start: start,
+            endExclusive: endExclusive,
+          ),
+        )
+        .toList();
   }
 }

@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import 'package:path/path.dart' as p;
 
 import '../../../core/services/diary_typography.dart';
 import 'diary_export_blocks.dart';
@@ -54,6 +56,7 @@ class DiaryEpubWriter {
     DiaryExportCodeTheme? code,
     DiaryTypography typography = const DiaryTypography(),
     DateTime? now,
+    Directory? stagingDirectory,
   }) async {
     const root = DiaryEpubPackage.root;
     final exportedAt = now ?? DateTime.now();
@@ -70,7 +73,7 @@ class DiaryEpubWriter {
         ? code
         : null;
 
-    final images = _EpubImages(media);
+    final images = _EpubImages(media, stagingDirectory: stagingDirectory);
     if (options.includeMedia) {
       if (book?.coverPath != null) {
         await images.collect(book!.coverPath!, cover: true);
@@ -248,16 +251,17 @@ class DiaryEpubWriter {
           ),
         ),
         for (final page in pages)
-          DiaryExportBundleFile.bytes(
-            '$root/${page.href}',
-            encode(
+          DiaryExportBundleFile.bytes('$root/${page.href}', () {
+            final encoded = encode(
               DiaryEpubPackage.page(
                 language: language,
                 title: page.title,
                 body: page.body.toString(),
               ),
-            ),
-          ),
+            );
+            page.body.clear();
+            return encoded;
+          }()),
         ...images.files,
       ],
       containerExtension: DiaryExportFormat.epub.extension,
@@ -296,15 +300,27 @@ class DiaryEpubWriter {
     return _EpubPage('titlepage', 'text/title.xhtml', book.title, out);
   }
 
+  static const int _maxTranscodeSide = 2560;
+
   /// 阅读器不一定认得的图片（BMP、WebP）转成 JPEG（质量 90）；有透明像素
   /// 时转成 PNG，不把透明处压成黑底。在后台 isolate 里解码与编码，不卡
-  /// 等待动画；解不开时为 null（这张图不写，与读不出格式的图片一样）。
+  /// 等待动画；超大图先等比缩到 2560px 内以防 OOM；解不开时为 null。
   @visibleForTesting
   static Future<({Uint8List bytes, String mimeType, String extension})?>
   transcodeImage(Uint8List bytes) => Isolate.run(() {
-    final image = img.decodeImage(bytes);
+    var image = img.decodeImage(bytes);
     if (image == null) {
       return null;
+    }
+    final longest = image.width > image.height ? image.width : image.height;
+    if (longest > _maxTranscodeSide) {
+      final scale = _maxTranscodeSide / longest;
+      image = img.copyResize(
+        image,
+        width: (image.width * scale).round().clamp(1, _maxTranscodeSide),
+        height: (image.height * scale).round().clamp(1, _maxTranscodeSide),
+        interpolation: img.Interpolation.linear,
+      );
     }
     final max = image.maxChannelValue;
     final transparent =
@@ -349,9 +365,10 @@ class _EpubPage {
 /// 收进书里的图片：来源 → 内容文件里的 `src`（`../images/0001.jpg`），以及
 /// 清单项与要打包的文件。同一来源只收一次。
 class _EpubImages {
-  _EpubImages(this._media);
+  _EpubImages(this._media, {this._stagingDirectory});
 
   final DiaryExportMediaLibrary _media;
+  final Directory? _stagingDirectory;
   final Map<String, String> sources = <String, String>{};
   final List<DiaryEpubItem> items = <DiaryEpubItem>[];
   final List<DiaryExportBundleFile> files = <DiaryExportBundleFile>[];
@@ -403,12 +420,28 @@ class _EpubImages {
       }
       mediaType = converted.mimeType;
       href = 'images/$index${converted.extension}';
-      files.add(
-        DiaryExportBundleFile.bytes(
-          '${DiaryEpubPackage.root}/$href',
-          converted.bytes,
-        ),
-      );
+      final staging = _stagingDirectory;
+      if (staging != null) {
+        // 给了暂存目录时把转码结果直接落盘走流式打包，避免大量 WebP/BMP 转码
+        // 产物一直堆积在内存里。
+        final tempFile = File(
+          p.join(staging.path, 'epub_img_$index${converted.extension}'),
+        );
+        await tempFile.writeAsBytes(converted.bytes, flush: false);
+        files.add(
+          DiaryExportBundleFile.file(
+            '${DiaryEpubPackage.root}/$href',
+            tempFile,
+          ),
+        );
+      } else {
+        files.add(
+          DiaryExportBundleFile.bytes(
+            '${DiaryEpubPackage.root}/$href',
+            converted.bytes,
+          ),
+        );
+      }
     }
     final id = cover ? 'cover-image' : 'img$index';
     if (cover) {

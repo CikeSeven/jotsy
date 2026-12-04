@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -63,13 +64,15 @@ class _NotebookCoverCropPageState extends State<NotebookCoverCropPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_image != null) return;
-    // 解码尺寸按屏幕长边的 2 倍：放大到 4 倍时框里只露出一小块，再大也
-    // 看不出差别，长边 2 倍兼顾清晰与内存。只解析一次，旋转屏幕不重解。
+    // 解码尺寸双向封顶（至多 2560 像素 ≈ 25 MiB RGBA，避免竖拍 5000 万像素
+    // 原图单轴解码膨胀到 160 MiB）；退出裁剪页时立即从 ImageCache 逐出。
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final maxSide = (size.longestSide * dpr * 1.5).round().clamp(512, 2560);
     final image = boundedImageProvider(
       FileImage(File(widget.coverPath)),
-      width: (size.longestSide * dpr * 2).round(),
+      width: maxSide,
+      height: maxSide,
     );
     _image = image;
     _stream = image.resolve(createLocalImageConfiguration(context))
@@ -93,6 +96,10 @@ class _NotebookCoverCropPageState extends State<NotebookCoverCropPage> {
   @override
   void dispose() {
     _stream?.removeListener(_listener);
+    final image = _image;
+    if (image != null) {
+      unawaited(image.evict());
+    }
     _controller.dispose();
     super.dispose();
   }

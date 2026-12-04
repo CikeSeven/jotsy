@@ -1,6 +1,9 @@
-import 'dart:convert' show base64Decode;
+import 'dart:convert' show base64Decode, utf8;
 import 'dart:io' show File;
+import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart'
     show AlignmentDirectional, BoxConstraints;
@@ -142,13 +145,88 @@ ImageProvider resolveDiaryImageProvider(String source) {
   const base64Marker = 'base64,';
   final marker = source.indexOf(base64Marker);
   if (marker >= 0) {
-    try {
-      return MemoryImage(
-        base64Decode(source.substring(marker + base64Marker.length)),
+    final encoded = source.substring(marker + base64Marker.length);
+    if (_isValidBase64(encoded)) {
+      return _DataUriImageProvider(
+        encodedBase64: encoded,
+        cacheKey: md5.convert(utf8.encode(encoded)).toString(),
       );
-    } on FormatException {
-      // 交给 FileImage 失败后走占位。
     }
   }
   return FileImage(File(source));
+}
+
+/// 零分配校验 base64 字符集与长度，避免在 build 期解出整块字节，同时让非法
+/// `data:` URI 同步退回 `FileImage`（与 `diary_image_embed_data_test` 一致）。
+bool _isValidBase64(String value) {
+  if (value.isEmpty) return false;
+  var nonWs = 0;
+  var padCount = 0;
+  for (var i = 0; i < value.length; i++) {
+    final c = value.codeUnitAt(i);
+    if (c == 0x20 || c == 0x0A || c == 0x0D || c == 0x09) continue;
+    if (c == 0x3D /* '=' */ ) {
+      padCount++;
+      if (padCount > 2) return false;
+      nonWs++;
+      continue;
+    }
+    if (padCount > 0) return false;
+    final valid =
+        (c >= 0x41 && c <= 0x5A) ||
+        (c >= 0x61 && c <= 0x7A) ||
+        (c >= 0x30 && c <= 0x39) ||
+        c == 0x2B ||
+        c == 0x2F;
+    if (!valid) return false;
+    nonWs++;
+  }
+  return nonWs > 0 && nonWs % 4 == 0;
+}
+
+/// 按内容摘要作为缓存键的 `data:` base64 图片提供者。
+///
+/// 相比在 build 期直接 `MemoryImage(base64Decode(...))`：
+/// 1. 避免每次重建都重复做 base64 解码与分配新的 `Uint8List`；
+/// 2. `MemoryImage.==` 按对象引用比较，重建必未命中 `ImageCache`；按内容 MD5
+///    键比对后可稳定命中全局缓存，不再重复堆积解码纹理。
+class _DataUriImageProvider extends ImageProvider<_DataUriImageProvider> {
+  const _DataUriImageProvider({
+    required this.encodedBase64,
+    required this.cacheKey,
+  });
+
+  final String encodedBase64;
+  final String cacheKey;
+
+  @override
+  Future<_DataUriImageProvider> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<_DataUriImageProvider>(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _DataUriImageProvider key,
+    ImageDecoderCallback decode,
+  ) {
+    return MultiFrameImageStreamCompleter(
+      codec: _decodeAsync(decode),
+      scale: 1.0,
+      debugLabel: 'DataUriImage($cacheKey)',
+    );
+  }
+
+  Future<ui.Codec> _decodeAsync(ImageDecoderCallback decode) async {
+    final bytes = base64Decode(encodedBase64);
+    // 与 Flutter MemoryImage 一致：ImmutableBuffer 交由引擎 decode 管理其生命周期，
+    // 不能在 Codec 返回前提前 dispose，否则延迟取帧会报 buffer 已释放。
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    return decode(buffer);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DataUriImageProvider && other.cacheKey == cacheKey;
+
+  @override
+  int get hashCode => cacheKey.hashCode;
 }

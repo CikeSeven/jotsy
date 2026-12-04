@@ -18,19 +18,34 @@ import 'glass_backdrop_sample.dart';
 ///   比对“还是不是同一张图”，淘汰时一并释放。
 abstract final class GlassBackdropBlurCache {
   static const int _capacity = 4;
-  static const int _maxBytes = 32 * 1024 * 1024;
+  // 预模糊图单项上限约 4 MiB；提供值键时不钉住全屏源图，总量控制在 16 MiB 内。
+  static const int _maxBytes = 16 * 1024 * 1024;
   static final List<_BlurEntry> _entries = <_BlurEntry>[];
 
   /// 生成次数（测试用，确认同样的输入不会重复生成）。
   @visibleForTesting
   static int debugGenerations = 0;
 
-  @visibleForTesting
-  static void debugClear() {
+  /// 释放全部预模糊纹理缓存（内存压力、切后台、清背景缓存或数据目录迁移时调用）。
+  static void clear() {
     for (final entry in _entries) {
       entry.dispose();
     }
     _entries.clear();
+  }
+
+  /// 当前缓存项数（测试用）。
+  @visibleForTesting
+  static int get debugEntryCount => _entries.length;
+
+  /// 当前缓存持有的估算字节数（测试用）。
+  @visibleForTesting
+  static int get debugRetainedBytes =>
+      _entries.fold<int>(0, (sum, entry) => sum + entry.bytes);
+
+  @visibleForTesting
+  static void debugClear() {
+    clear();
     debugGenerations = 0;
   }
 
@@ -60,19 +75,35 @@ abstract final class GlassBackdropBlurCache {
     } on StateError {
       return null;
     }
+    final imageKey = sample.imageKey;
+    final ui.Image blurred;
+    try {
+      blurred = _generate(source, sample, size, sigma, saturation);
+    } catch (_) {
+      source.dispose();
+      rethrow;
+    }
+    // 有值语义键时立即释放源图 clone，只保留缩小后的模糊位图；避免把整张
+    // 14–42 MiB 原始背景纹理钉死在显存里，破坏背景缓存的内存压力回收。
+    final ui.Image? retainedSource;
+    if (imageKey != null) {
+      source.dispose();
+      retainedSource = null;
+    } else {
+      retainedSource = source;
+    }
     final entry = _BlurEntry(
-      source: source,
+      imageKey: imageKey,
+      source: retainedSource,
       alignment: sample.alignment,
       underColor: sample.underColor,
       scrim: sample.scrim,
       size: size,
       sigma: sigma,
       saturation: saturation,
-      blurred: _generate(source, sample, size, sigma, saturation),
+      blurred: blurred,
     );
     _entries.add(entry);
-    // 源图 clone 不复制像素，但会延长源图寿命，仍计入预算；至少保留当前
-    // 一项，超预算的单张源图本来就由正在显示的页面持有。
     var bytes = _entries.fold<int>(0, (sum, entry) => sum + entry.bytes);
     while (_entries.length > 1 &&
         (_entries.length > _capacity || bytes > _maxBytes)) {
@@ -120,37 +151,46 @@ abstract final class GlassBackdropBlurCache {
       filterQuality: FilterQuality.medium,
     );
     final composePicture = composeRecorder.endRecording();
-    final composed = composePicture.toImageSync(width, height);
-    composePicture.dispose();
+    final ui.Image composed;
+    try {
+      composed = composePicture.toImageSync(width, height);
+    } finally {
+      composePicture.dispose();
+    }
 
-    final blurRecorder = ui.PictureRecorder();
-    final blurCanvas = Canvas(blurRecorder);
-    final paint = Paint()..filterQuality = FilterQuality.medium;
-    if (sigma > 0) {
-      paint.imageFilter = ui.ImageFilter.blur(
-        sigmaX: sigma * scale,
-        sigmaY: sigma * scale,
-        tileMode: TileMode.clamp,
-      );
+    try {
+      final blurRecorder = ui.PictureRecorder();
+      final blurCanvas = Canvas(blurRecorder);
+      final paint = Paint()..filterQuality = FilterQuality.medium;
+      if (sigma > 0) {
+        paint.imageFilter = ui.ImageFilter.blur(
+          sigmaX: sigma * scale,
+          sigmaY: sigma * scale,
+          tileMode: TileMode.clamp,
+        );
+      }
+      if (saturation != 1) {
+        paint.colorFilter = ColorFilter.matrix(saturationMatrix(saturation));
+      }
+      blurCanvas.drawImage(composed, Offset.zero, paint);
+      // 遮罩一起烘进缓存，淡入时只对完整结果应用一次透明度。分开画会在
+      // 淡入中途叠两遍遮罩，使取样区比周围背景更深。
+      final scrim = sample.scrim;
+      if (scrim != null && scrim.a > 0) {
+        blurCanvas.drawRect(
+          Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+          Paint()..color = saturate(scrim, saturation),
+        );
+      }
+      final blurPicture = blurRecorder.endRecording();
+      try {
+        return blurPicture.toImageSync(width, height);
+      } finally {
+        blurPicture.dispose();
+      }
+    } finally {
+      composed.dispose();
     }
-    if (saturation != 1) {
-      paint.colorFilter = ColorFilter.matrix(saturationMatrix(saturation));
-    }
-    blurCanvas.drawImage(composed, Offset.zero, paint);
-    // 遮罩一起烘进缓存，淡入时只对完整结果应用一次透明度。分开画会在
-    // 淡入中途叠两遍遮罩，使取样区比周围背景更深。
-    final scrim = sample.scrim;
-    if (scrim != null && scrim.a > 0) {
-      blurCanvas.drawRect(
-        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-        Paint()..color = saturate(scrim, saturation),
-      );
-    }
-    final blurPicture = blurRecorder.endRecording();
-    final blurred = blurPicture.toImageSync(width, height);
-    blurPicture.dispose();
-    composed.dispose();
-    return blurred;
   }
 
   /// 饱和度矩阵（与玻璃背景模糊上叠的那一层相同，Rec. 709 亮度权重）。
@@ -185,6 +225,7 @@ abstract final class GlassBackdropBlurCache {
 
 class _BlurEntry {
   _BlurEntry({
+    required this.imageKey,
     required this.source,
     required this.alignment,
     required this.underColor,
@@ -195,7 +236,8 @@ class _BlurEntry {
     required this.blurred,
   });
 
-  final ui.Image source;
+  final Object? imageKey;
+  final ui.Image? source;
   final Alignment alignment;
   final Color underColor;
   final Color? scrim;
@@ -204,25 +246,32 @@ class _BlurEntry {
   final double saturation;
   final ui.Image blurred;
 
-  int get bytes =>
-      (source.width * source.height + blurred.width * blurred.height) * 4;
+  int get bytes {
+    final src = source;
+    final sourceBytes = src == null ? 0 : src.width * src.height * 4;
+    return sourceBytes + blurred.width * blurred.height * 4;
+  }
 
   bool matches(
     GlassBackdropSample sample,
     Size size,
     double sigma,
     double saturation,
-  ) =>
-      source.isCloneOf(sample.image) &&
-      alignment == sample.alignment &&
-      underColor == sample.underColor &&
-      scrim == sample.scrim &&
-      this.size == size &&
-      this.sigma == sigma &&
-      this.saturation == saturation;
+  ) {
+    final sameSource = imageKey != null || sample.imageKey != null
+        ? imageKey == sample.imageKey
+        : (source != null && source!.isCloneOf(sample.image));
+    return sameSource &&
+        alignment == sample.alignment &&
+        underColor == sample.underColor &&
+        scrim == sample.scrim &&
+        this.size == size &&
+        this.sigma == sigma &&
+        this.saturation == saturation;
+  }
 
   void dispose() {
-    source.dispose();
+    source?.dispose();
     blurred.dispose();
   }
 }

@@ -99,9 +99,14 @@ abstract final class ManagedMediaDedup {
     }
   }
 
+  /// 仅清空进程内大小索引缓存（保留当前会话刚导入文件的所有权登记，供内存压力回收使用）。
+  static void clearSizesCache() {
+    _ManagedMediaSizes._byDirectory.clear();
+  }
+
   /// 清空进程内大小缓存与新文件登记（数据位置迁移后调用）。
   static void clearCache() {
-    _ManagedMediaSizes._byDirectory.clear();
+    clearSizesCache();
     FreshManagedFiles._paths.clear();
   }
 

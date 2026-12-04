@@ -122,35 +122,119 @@ class ExploreEntryIndex {
   bool get isEmpty => entries.isEmpty;
 }
 
-/// 条目缓存：同一篇日记（id、更新时间、发表时间与 metadata 都没变）只解析
-/// 一次。
+/// 条目缓存：同一篇日记（id、更新时间、发表时间与文本指纹都没变）只解析一次。
 ///
-/// 由探索页（与编辑页预览）各自持有，不做全局缓存；每次建索引后只保留本次
-/// 仍在的日记，删除的日记随之释放。
+/// 刻意不持有 [ExploreDiaryOverview] 原文（含完整 `contentText` 与 `metadata`）：
+/// 既防止 Explore 页面常驻多份全库正文，也消除向后台 worker isolate 传缓存时
+/// 把整库正文双份序列化的 2× 内存峰值。每次建索引后只保留本次仍在的日记。
 class ExploreEntryCache {
-  Map<String, ExploreEntry> _entries = <String, ExploreEntry>{};
+  /// 按概览对象实例弱关联其已建 [ExploreEntry]：静态字段不随缓存跨 isolate
+  /// 拷贝，且概览被回收后自动释放，既不常驻整库正文又能对同一概览复用实例。
+  static final Expando<ExploreEntry> _liveByOverview = Expando<ExploreEntry>(
+    'ExploreEntryCache.live',
+  );
+
+  Map<String, _ExploreEntryMemo> _entries = <String, _ExploreEntryMemo>{};
 
   ExploreEntryIndex index(List<ExploreDiaryOverview> overviews) {
-    final next = <String, ExploreEntry>{};
+    final next = <String, _ExploreEntryMemo>{};
     final list = <ExploreEntry>[];
     for (final overview in overviews) {
+      final metaLen = overview.metadata.length;
+      final metaHash = overview.metadata.hashCode;
+      final textLen = overview.contentText.length;
+      final textHash = overview.contentText.hashCode;
       final cached = _entries[overview.diaryId];
       final ExploreEntry entry;
+      final _ExploreEntryMemo memo;
       if (cached != null &&
-          cached.source.updatedAt == overview.updatedAt &&
-          cached.source.createdAt == overview.createdAt &&
-          cached.source.metadata == overview.metadata &&
-          cached.source.contentText == overview.contentText) {
-        entry = identical(cached.source, overview)
-            ? cached
-            : cached.withSource(overview);
+          cached.updatedAt == overview.updatedAt &&
+          cached.createdAt == overview.createdAt &&
+          cached.metadataLength == metaLen &&
+          cached.metadataHash == metaHash &&
+          cached.contentTextLength == textLen &&
+          cached.contentTextHash == textHash) {
+        memo = cached;
+        final existing = _liveByOverview[overview];
+        if (existing != null) {
+          entry = existing;
+        } else {
+          entry = ExploreEntry(
+            source: overview,
+            created: cached.created,
+            day: cached.day,
+            words: cached.words,
+            mood: cached.mood,
+            energy: cached.energy,
+            weather: cached.weather,
+            weatherIconCode: cached.weatherIconCode,
+            location: cached.location,
+            capsuleLockedAt: cached.capsuleLockedAt,
+          );
+          _liveByOverview[overview] = entry;
+        }
       } else {
         entry = ExploreEntry.parse(overview);
+        _liveByOverview[overview] = entry;
+        memo = _ExploreEntryMemo(
+          updatedAt: overview.updatedAt,
+          createdAt: overview.createdAt,
+          metadataLength: metaLen,
+          metadataHash: metaHash,
+          contentTextLength: textLen,
+          contentTextHash: textHash,
+          created: entry.created,
+          day: entry.day,
+          words: entry.words,
+          mood: entry.mood,
+          energy: entry.energy,
+          weather: entry.weather,
+          weatherIconCode: entry.weatherIconCode,
+          location: entry.location,
+          capsuleLockedAt: entry.capsuleLockedAt,
+        );
       }
-      next[overview.diaryId] = entry;
+      next[overview.diaryId] = memo;
       list.add(entry);
     }
     _entries = next;
     return ExploreEntryIndex(list);
   }
+}
+
+@immutable
+class _ExploreEntryMemo {
+  const _ExploreEntryMemo({
+    required this.updatedAt,
+    required this.createdAt,
+    required this.metadataLength,
+    required this.metadataHash,
+    required this.contentTextLength,
+    required this.contentTextHash,
+    required this.created,
+    required this.day,
+    required this.words,
+    required this.mood,
+    required this.energy,
+    required this.weather,
+    required this.weatherIconCode,
+    required this.location,
+    required this.capsuleLockedAt,
+  });
+
+  final DateTime updatedAt;
+  final DateTime createdAt;
+  final int metadataLength;
+  final int metadataHash;
+  final int contentTextLength;
+  final int contentTextHash;
+  final DateTime created;
+  final DateTime day;
+  final int words;
+  final String? mood;
+  final double? energy;
+  final String? weather;
+  final String? weatherIconCode;
+  final String? location;
+  final DateTime? capsuleLockedAt;
 }

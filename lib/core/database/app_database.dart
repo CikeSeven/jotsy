@@ -167,7 +167,14 @@ class AppDatabase extends _$AppDatabase
 
   /// 打开指定路径的 SQLite 数据库文件（桌面数据迁移与路径重绑用）。
   AppDatabase.openFile(File file)
-    : super(LazyDatabase(() async => NativeDatabase.createInBackground(file)));
+    : super(
+        LazyDatabase(
+          () async => NativeDatabase.createInBackground(
+            file,
+            setup: _configureSqliteConnection,
+          ),
+        ),
+      );
 
   /// 测试专用构造：注入自定义 [QueryExecutor]（如内存库），
   /// 便于在不依赖文件系统的前提下验证迁移与查询行为。
@@ -201,6 +208,17 @@ class AppDatabase extends _$AppDatabase
   /// 幂等关闭连接并复用同一次关闭 Future。
   @override
   Future<void> close() => _closing ??= super.close();
+
+  /// 释放 SQLite 原生页缓存、lookaside 与 FTS5 工作内存回操作系统（切后台或
+  /// 低内存压力时由 `AppMemoryManager` 调用）。连接正在关闭或已关闭时静默跳过。
+  Future<void> shrinkMemory() async {
+    if (_closing != null) return;
+    try {
+      await customStatement('PRAGMA shrink_memory');
+    } catch (_) {
+      // 关闭竞争或测试自定义 executor 不支持时忽略。
+    }
+  }
 
   /// 新的业务唯一 id（UUID v4），与日记、纪念日、草稿、模板、日记本、留言写库时生成的
   /// 同一种。
@@ -340,6 +358,36 @@ LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final root = await appDataRootDirectory();
     final file = File(p.join(root.path, appDatabaseFileName));
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createInBackground(
+      file,
+      setup: _configureSqliteConnection,
+    );
   });
+}
+
+/// 为 SQLite 原生连接应用内存与并发 PRAGMA：
+/// - `WAL` + `synchronous = NORMAL` + `busy_timeout = 5000`：提升写入并发并匹配
+///   数据迁移的 `PRAGMA wal_checkpoint(TRUNCATE)`；
+/// - `cache_size = -2000`（手机 2 MiB）/ `-4000`（桌面 4 MiB）：封顶页缓存；
+/// - `temp_store = FILE`：避免大表排序/聚合/CTE 临时 B-tree 膨胀进程 RAM；
+/// - `mmap_size = 0`：防止 mmap 文件映射把整库文件计入常驻 RSS。
+///
+/// 保持顶层函数（不捕获外层闭包），确保 Drift 后台 isolate 零额外对象传递。
+void _configureSqliteConnection(dynamic rawDb) {
+  final isDesktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+  final cacheSize = isDesktop ? -4000 : -2000;
+  for (final pragma in <String>[
+    'PRAGMA journal_mode = WAL',
+    'PRAGMA synchronous = NORMAL',
+    'PRAGMA busy_timeout = 5000',
+    'PRAGMA cache_size = $cacheSize',
+    'PRAGMA temp_store = FILE',
+    'PRAGMA mmap_size = 0',
+  ]) {
+    try {
+      rawDb.execute(pragma);
+    } catch (_) {
+      // 个别只读或特殊环境跳过即可。
+    }
+  }
 }

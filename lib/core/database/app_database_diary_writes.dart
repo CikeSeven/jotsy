@@ -97,10 +97,13 @@ mixin _AppDatabaseDiaryWrites
     final normalizedTagIds = tagIds.toSet().toList();
 
     return transaction<DateTime>(() async {
-      final diary = await (select(
-        diaries,
-      )..where((Diaries t) => t.diaryId.equals(diaryId))).getSingleOrNull();
-      if (diary == null) {
+      final diaryRow =
+          await (selectOnly(diaries)
+                ..addColumns(<Expression<Object>>[diaries.id])
+                ..where(diaries.diaryId.equals(diaryId)))
+              .getSingleOrNull();
+      final localDiaryId = diaryRow?.read(diaries.id);
+      if (localDiaryId == null) {
         throw StateError('未找到 diaryId=$diaryId 对应的日记');
       }
 
@@ -128,10 +131,10 @@ mixin _AppDatabaseDiaryWrites
         ),
       );
 
-      await _replaceDiaryTags(diary.id, normalizedTagIds);
+      await _replaceDiaryTags(localDiaryId, normalizedTagIds);
       if (notebookIds != null) {
         await _replaceDiaryNotebooks(
-          diary.id,
+          localDiaryId,
           notebookIds.toSet(),
           chapterIds: notebookChapterIds,
           updateExistingChapters: updateExistingNotebookChapters,
@@ -212,11 +215,13 @@ mixin _AppDatabaseDiaryWrites
     required String diaryId,
     required DateTime unlockAt,
   }) async {
-    final diary = await (select(
-      diaries,
-    )..where((Diaries t) => t.diaryId.equals(diaryId))).getSingleOrNull();
+    final row =
+        await (selectOnly(diaries)
+              ..addColumns(<Expression<Object>>[diaries.metadata])
+              ..where(diaries.diaryId.equals(diaryId)))
+            .getSingleOrNull();
     final nextMetadata = _metadataWithUpdatedCapsuleUnlockAt(
-      diary?.metadata,
+      row?.read(diaries.metadata),
       unlockAt,
     );
     await (update(
@@ -374,10 +379,13 @@ mixin _AppDatabaseDiaryWrites
   /// 只删除数据库记录：正文媒体可能被其他日记或草稿复用（复制粘贴图片），
   /// 文件由 DiaryMediaCleanupService 确认无人引用后再回收。
   Future<void> hardDeleteDiary(String diaryId) async {
-    final targetDiary = await (select(
-      diaries,
-    )..where((Diaries t) => t.diaryId.equals(diaryId))).getSingleOrNull();
-    if (targetDiary == null) {
+    final row =
+        await (selectOnly(diaries)
+              ..addColumns(<Expression<Object>>[diaries.id])
+              ..where(diaries.diaryId.equals(diaryId)))
+            .getSingleOrNull();
+    final localId = row?.read(diaries.id);
+    if (localId == null) {
       return;
     }
 
@@ -385,10 +393,10 @@ mixin _AppDatabaseDiaryWrites
     await transaction(() async {
       await (delete(
         diaryTags,
-      )..where((DiaryTags t) => t.diaryId.equals(targetDiary.id))).go();
+      )..where((DiaryTags t) => t.diaryId.equals(localId))).go();
       await (delete(
         diaryNotebooks,
-      )..where((t) => t.diaryId.equals(targetDiary.id))).go();
+      )..where((t) => t.diaryId.equals(localId))).go();
       await (delete(
         diaries,
       )..where((Diaries t) => t.diaryId.equals(diaryId))).go();

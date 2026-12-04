@@ -16,12 +16,10 @@ final aiGuideBundleProvider = Provider<AssetBundle>((Ref ref) => rootBundle);
 
 /// 某种语言（`zh` / `en`）的全部文章。经资源清单枚举目录，新文章随构建
 /// 自动出现，不需要另外维护目录文件。
-final aiGuideCatalogProvider = FutureProvider.family<AiGuideCatalog, String>((
-  Ref ref,
-  String language,
-) {
-  return loadAiGuideCatalog(ref.watch(aiGuideBundleProvider), language);
-});
+final aiGuideCatalogProvider = FutureProvider.autoDispose
+    .family<AiGuideCatalog, String>((Ref ref, String language) {
+      return loadAiGuideCatalog(ref.watch(aiGuideBundleProvider), language);
+    });
 
 Future<AiGuideCatalog> loadAiGuideCatalog(
   AssetBundle bundle,
@@ -33,9 +31,10 @@ Future<AiGuideCatalog> loadAiGuideCatalog(
     for (final path in manifest.listAssets())
       if (path.startsWith(prefix) && path.endsWith('.md')) path,
   ];
+  // 禁用 AssetBundle 字符串常驻缓存，避免解析成文章后再在 rootBundle 里多留一份全文。
   final articles = await Future.wait([
     for (final path in paths)
-      bundle.loadString(path).then(AiGuideArticle.parse),
+      bundle.loadString(path, cache: false).then(AiGuideArticle.parse),
   ]);
   return AiGuideCatalog(articles.whereType<AiGuideArticle>());
 }

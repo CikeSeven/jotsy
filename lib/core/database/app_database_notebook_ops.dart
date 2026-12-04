@@ -206,9 +206,19 @@ GROUP BY n.notebook_id
           ..where(diaryNotebooks.notebookId.equals(row.id));
         Expression<bool> live($DiariesTable t) =>
             t.isDeleted.equals(false) & t.id.isInQuery(memberQuery);
-        for (final diary in await (select(diaries)..where(live)).get()) {
-          trashed.add(diary.diaryId);
-          if (diary.isArchived) archivedAt[diary.diaryId] = diary.archivedAt;
+        final trashMetaQuery = selectOnly(diaries)
+          ..addColumns(<Expression<Object>>[
+            diaries.diaryId,
+            diaries.isArchived,
+            diaries.archivedAt,
+          ])
+          ..where(live(diaries));
+        for (final diaryRow in await trashMetaQuery.get()) {
+          final id = diaryRow.read(diaries.diaryId)!;
+          trashed.add(id);
+          if (diaryRow.read(diaries.isArchived) ?? false) {
+            archivedAt[id] = diaryRow.read(diaries.archivedAt);
+          }
         }
         await (update(diaries)..where(live)).write(
           DiariesCompanion(

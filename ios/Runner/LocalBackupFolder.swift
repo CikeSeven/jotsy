@@ -214,35 +214,37 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
       return
     }
     ioQueue.async {
-      var isStale = false
-      do {
-        let url = try URL(
-          resolvingBookmarkData: data,
-          options: [],
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer {
-          if accessed { url.stopAccessingSecurityScopedResource() }
-        }
-        let value = try block(url)
-        DispatchQueue.main.async { result(value) }
-      } catch let error as NSError {
-        let code: String
-        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError {
-          code = "storage_full"
-        } else if error.domain == NSCocoaErrorDomain &&
-          (error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError) {
-          code = "permission_denied"
-        } else if error.domain == NSCocoaErrorDomain &&
-          (error.code == NSFileNoSuchFileError || error.code == NSFileReadNoSuchFileError) {
-          code = "folder_not_found"
-        } else {
-          code = "io_error"
-        }
-        DispatchQueue.main.async {
-          result(FlutterError(code: code, message: error.localizedDescription, details: nil))
+      autoreleasepool {
+        var isStale = false
+        do {
+          let url = try URL(
+            resolvingBookmarkData: data,
+            options: [],
+            relativeTo: nil,
+            bookmarkDataIsStale: &isStale
+          )
+          let accessed = url.startAccessingSecurityScopedResource()
+          defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+          }
+          let value = try block(url)
+          DispatchQueue.main.async { result(value) }
+        } catch let error as NSError {
+          let code: String
+          if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError {
+            code = "storage_full"
+          } else if error.domain == NSCocoaErrorDomain &&
+            (error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError) {
+            code = "permission_denied"
+          } else if error.domain == NSCocoaErrorDomain &&
+            (error.code == NSFileNoSuchFileError || error.code == NSFileReadNoSuchFileError) {
+            code = "folder_not_found"
+          } else {
+            code = "io_error"
+          }
+          DispatchQueue.main.async {
+            result(FlutterError(code: code, message: error.localizedDescription, details: nil))
+          }
         }
       }
     }
@@ -329,6 +331,7 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
     withResolvedFolder(bookmarkBase64: bookmarkBase64, result: result) { folderUrl in
       try self.coordinateRead(at: folderUrl, options: []) { coordFolder in
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        let keySet = Set(keys)
         let urls = try FileManager.default.contentsOfDirectory(
           at: coordFolder,
           includingPropertiesForKeys: keys,
@@ -336,24 +339,26 @@ final class LocalBackupFolder: NSObject, FlutterPlugin, UIDocumentPickerDelegate
         )
         var items: [[String: Any]] = []
         for fileUrl in urls {
-          let values = try? fileUrl.resourceValues(forKeys: Set(keys))
-          guard values?.isRegularFile == true else { continue }
-          let name = fileUrl.lastPathComponent
-          if !includeTemp && name.hasPrefix(self.tempPrefix) && name.hasSuffix(self.tempSuffix) {
-            continue
+          autoreleasepool {
+            let values = try? fileUrl.resourceValues(forKeys: keySet)
+            guard values?.isRegularFile == true else { return }
+            let name = fileUrl.lastPathComponent
+            if !includeTemp && name.hasPrefix(self.tempPrefix) && name.hasSuffix(self.tempSuffix) {
+              return
+            }
+            if name == ".DS_Store" { return }
+            var item: [String: Any] = [
+              "fileName": name,
+              "remoteId": name,
+            ]
+            if let size = values?.fileSize {
+              item["size"] = size
+            }
+            if let mod = values?.contentModificationDate {
+              item["lastModifiedMs"] = Int64(mod.timeIntervalSince1970 * 1000.0)
+            }
+            items.append(item)
           }
-          if name == ".DS_Store" { continue }
-          var item: [String: Any] = [
-            "fileName": name,
-            "remoteId": name,
-          ]
-          if let size = values?.fileSize {
-            item["size"] = size
-          }
-          if let mod = values?.contentModificationDate {
-            item["lastModifiedMs"] = Int64(mod.timeIntervalSince1970 * 1000.0)
-          }
-          items.append(item)
         }
         return items
       }

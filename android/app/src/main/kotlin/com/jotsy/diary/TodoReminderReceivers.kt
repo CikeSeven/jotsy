@@ -10,9 +10,12 @@ import androidx.annotation.Keep
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import com.dexterous.flutterlocalnotifications.FlutterLocalNotificationsPlugin
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugins.pathprovider.PathProviderPlugin
+import io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin
 import io.flutter.view.FlutterCallbackInformation
 
 /** Fires when a scheduled to-do reminder alarm triggers. */
@@ -208,17 +211,23 @@ object TodoBackgroundActionCoordinator {
       finishAllWithError()
       return
     }
+    var createdEngine: FlutterEngine? = null
     try {
       val loader = FlutterInjector.instance().flutterLoader()
       loader.startInitialization(context)
       loader.ensureInitializationComplete(context, null)
-      val engine = FlutterEngine(context)
       val callbackInfo = FlutterCallbackInformation.lookupCallbackInformation(callbackHandle)
       if (callbackInfo == null) {
-        engine.destroy()
         finishAllWithError()
         return
       }
+      // 禁用自动注册全部 26 个插件（避免后台处理一条待办动作时连带初始化 WebView /
+      // ExoPlayer / Camera / PhotoManager / GoogleSignIn 等重型插件），只按需注册 3 个。
+      val engine = FlutterEngine(context, null, false)
+      createdEngine = engine
+      engine.plugins.add(PathProviderPlugin())
+      engine.plugins.add(SharedPreferencesPlugin())
+      engine.plugins.add(FlutterLocalNotificationsPlugin())
       val channel = TodoNotificationsChannel(
         context = context,
         messenger = engine.dartExecutor.binaryMessenger,
@@ -232,6 +241,10 @@ object TodoBackgroundActionCoordinator {
         DartExecutor.DartCallback(context.assets, loader.findAppBundlePath(), callbackInfo),
       )
     } catch (_: Throwable) {
+      val notStored = synchronized(lock) { backgroundEngine !== createdEngine }
+      if (notStored) {
+        runCatching { createdEngine?.destroy() }
+      }
       finishAllWithError()
     }
   }
@@ -259,5 +272,7 @@ object TodoBackgroundActionCoordinator {
     for (result in resultsToFinish) {
       runCatching { result.finish() }
     }
+    // 无论超时还是异常退出都必须销毁无头 FlutterEngine，防止 30–60 MiB 引擎实例永久滞留后台。
+    mainHandler.post { destroyBackgroundEngineIfIdle() }
   }
 }

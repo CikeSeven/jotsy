@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/app_memory_manager.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/backup_file_save_service.dart';
 import '../../../core/services/data_archive_service.dart';
@@ -100,6 +102,7 @@ class DiaryExportController {
     required this._database,
     DiaryExportMediaLibrary Function()? createMediaLibrary,
     Future<DiaryExportFont?> Function()? loadBodyFont,
+    this._loadBodyFontFamilies,
     this._loadFonts = DiaryPdfFonts.load,
     this._cacheDirectory = getTemporaryDirectory,
     this._now = DateTime.now,
@@ -114,23 +117,39 @@ class DiaryExportController {
   final AppDatabase _database;
   final DiaryExportMediaLibrary Function() _createMediaLibrary;
   final Future<DiaryExportFont?> Function() _loadBodyFont;
+  final Future<List<String>> Function()? _loadBodyFontFamilies;
   final Future<DiaryPdfFonts> Function(DiaryExportFont? bodyFont) _loadFonts;
   final Future<Directory> Function() _cacheDirectory;
   final DateTime Function() _now;
   final DiaryExportFileSaver _saveFile;
   final DiaryExportFileSharer _shareFile;
 
-  /// 导入字体文件可达十几 MB，同一个控制器内只读一次。
+  /// 导入字体文件可达十几 MB，同一个控制器内只读一次（仅 PDF 嵌入时加载字节）。
   Future<DiaryExportFont?>? _bodyFont;
+  Future<List<String>>? _bodyFontFamiliesCache;
 
   /// PDF 字体（内置字体约 16MB），同一个控制器内只解析一次。
   Future<DiaryPdfFonts>? _fonts;
 
   Future<DiaryExportFont?> _resolveBodyFont() => _bodyFont ??= _loadBodyFont();
 
-  /// Word 与网页引用的字族名；没有导入字体时为空。
-  Future<List<String>> _bodyFontFamilies() async =>
-      (await _resolveBodyFont())?.families ?? const <String>[];
+  /// Word、网页与 EPUB 仅需字族名：给了轻量读取回调时不再把十几 MB 字体字节
+  /// 缓存到 [_bodyFont]。
+  Future<List<String>> _bodyFontFamilies() {
+    final existing = _bodyFont;
+    if (existing != null) {
+      return existing.then(
+        (DiaryExportFont? font) => font?.families ?? const <String>[],
+      );
+    }
+    final loader = _loadBodyFontFamilies;
+    if (loader != null) {
+      return _bodyFontFamiliesCache ??= loader();
+    }
+    return _resolveBodyFont().then(
+      (DiaryExportFont? font) => font?.families ?? const <String>[],
+    );
+  }
 
   Future<DiaryExportArtifact> build(
     List<DiaryWithTags> diaries, {
@@ -213,6 +232,7 @@ class DiaryExportController {
         diaryIds: exportable.map((DiaryWithTags d) => d.diary.diaryId),
         zipPassword: password,
       );
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
       return DiaryExportArtifact(
         file: await _move(zip, p.join(directory.path, '$stem.zip')),
         mimeType: options.format.mimeType,
@@ -292,96 +312,135 @@ class DiaryExportController {
     File file;
     var mimeType = format.mimeType;
     final media = _createMediaLibrary();
-    final output = switch (format) {
-      DiaryExportFormat.pdf => await DiaryPdfWriter.write(
-        entries,
-        options: options,
-        labels: labels,
-        media: media,
-        fonts: await (_fonts ??= _resolveBodyFont().then(_loadFonts)),
-        documentTitle: documentTitle,
-        textDirection: textDirection,
-        book: layout,
-        code: code,
-        typography: typography,
-      ),
-      DiaryExportFormat.epub => await DiaryEpubWriter.write(
-        entries,
-        options: options,
-        labels: labels,
-        media: media,
-        documentTitle: documentTitle,
-        languageTag: languageTag,
-        fontFamilies: await _bodyFontFamilies(),
-        book: layout,
-        code: code,
-        typography: typography,
-        now: now,
-      ),
-      DiaryExportFormat.word => await DiaryDocxWriter.write(
-        entries,
-        options: options,
-        labels: labels,
-        media: media,
-        documentTitle: documentTitle,
-        languageTag: languageTag,
-        fontFamilies: await _bodyFontFamilies(),
-        typography: typography,
-        now: now,
-        book: layout,
-        code: code,
-      ),
-      DiaryExportFormat.markdown => await DiaryMarkdownWriter.write(
-        entries,
-        options: options,
-        labels: labels,
-        media: media,
-        book: layout,
-        documentStem: stem,
-      ),
-      DiaryExportFormat.html => await DiaryHtmlWriter.write(
-        entries,
-        options: options,
-        labels: labels,
-        media: media,
-        documentTitle: documentTitle,
-        languageTag: languageTag,
-        fontFamilies: await _bodyFontFamilies(),
-        book: layout,
-        code: code,
-        typography: typography,
-      ),
-      DiaryExportFormat.text => DiaryTextWriter.write(
-        entries,
-        options: options,
-        labels: labels,
-        book: layout,
-      ),
-      DiaryExportFormat.csv => DiaryCsvWriter.write(
-        entries,
-        labels: labels,
-        includeComments: withComments,
-      ),
-      DiaryExportFormat.diaryFile => throw StateError(
-        'diary files go through build',
-      ),
-    };
-    if (output.isBundle) {
-      mimeType = output.containerMimeType!;
-      file = await _zip(
-        output.files!,
-        p.join(directory.path, '$stem.${output.containerExtension}'),
-      );
-    } else {
+
+    // 单篇 HTML 走流式 base64 直写文件，避免整篇多张照片同时驻留 base64 字符串与 UTF-8 缓冲。
+    if (format == DiaryExportFormat.html && entries.length <= 1) {
       file = File(p.join(directory.path, '$stem.${format.extension}'));
-      await file.writeAsBytes(output.bytes!, flush: true);
+      await DiaryHtmlWriter.writeSingleToFile(
+        file,
+        entries,
+        options: options,
+        labels: labels,
+        media: media,
+        documentTitle: documentTitle,
+        languageTag: languageTag,
+        fontFamilies: await _bodyFontFamilies(),
+        book: layout,
+        code: code,
+        typography: typography,
+      );
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
+      return DiaryExportArtifact(
+        file: file,
+        mimeType: mimeType,
+        exportedCount: entries.length,
+        skippedCapsules: skippedCapsules,
+      );
     }
-    return DiaryExportArtifact(
-      file: file,
-      mimeType: mimeType,
-      exportedCount: entries.length,
-      skippedCapsules: skippedCapsules,
-    );
+
+    Directory? epubStaging;
+    try {
+      if (format == DiaryExportFormat.epub) {
+        epubStaging = Directory(p.join(directory.path, '.epub_staging'));
+        await epubStaging.create(recursive: true);
+      }
+      final output = switch (format) {
+        DiaryExportFormat.pdf => await DiaryPdfWriter.write(
+          entries,
+          options: options,
+          labels: labels,
+          media: media,
+          fonts: await (_fonts ??= _resolveBodyFont().then(_loadFonts)),
+          documentTitle: documentTitle,
+          textDirection: textDirection,
+          book: layout,
+          code: code,
+          typography: typography,
+        ),
+        DiaryExportFormat.epub => await DiaryEpubWriter.write(
+          entries,
+          options: options,
+          labels: labels,
+          media: media,
+          documentTitle: documentTitle,
+          languageTag: languageTag,
+          fontFamilies: await _bodyFontFamilies(),
+          book: layout,
+          code: code,
+          typography: typography,
+          now: now,
+          stagingDirectory: epubStaging,
+        ),
+        DiaryExportFormat.word => await DiaryDocxWriter.write(
+          entries,
+          options: options,
+          labels: labels,
+          media: media,
+          documentTitle: documentTitle,
+          languageTag: languageTag,
+          fontFamilies: await _bodyFontFamilies(),
+          typography: typography,
+          now: now,
+          book: layout,
+          code: code,
+        ),
+        DiaryExportFormat.markdown => await DiaryMarkdownWriter.write(
+          entries,
+          options: options,
+          labels: labels,
+          media: media,
+          book: layout,
+          documentStem: stem,
+        ),
+        DiaryExportFormat.html => await DiaryHtmlWriter.write(
+          entries,
+          options: options,
+          labels: labels,
+          media: media,
+          documentTitle: documentTitle,
+          languageTag: languageTag,
+          fontFamilies: await _bodyFontFamilies(),
+          book: layout,
+          code: code,
+          typography: typography,
+        ),
+        DiaryExportFormat.text => DiaryTextWriter.write(
+          entries,
+          options: options,
+          labels: labels,
+          book: layout,
+        ),
+        DiaryExportFormat.csv => DiaryCsvWriter.write(
+          entries,
+          labels: labels,
+          includeComments: withComments,
+        ),
+        DiaryExportFormat.diaryFile => throw StateError(
+          'diary files go through build',
+        ),
+      };
+      if (output.isBundle) {
+        mimeType = output.containerMimeType!;
+        file = await _zip(
+          output.files!,
+          p.join(directory.path, '$stem.${output.containerExtension}'),
+        );
+      } else {
+        file = File(p.join(directory.path, '$stem.${format.extension}'));
+        await file.writeAsBytes(output.bytes!, flush: true);
+      }
+      AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
+      return DiaryExportArtifact(
+        file: file,
+        mimeType: mimeType,
+        exportedCount: entries.length,
+        skippedCapsules: skippedCapsules,
+      );
+    } finally {
+      if (epubStaging != null) {
+        await _deleteQuietly(epubStaging);
+      }
+    }
   }
 
   /// 交给系统保存；返回是否已保存（取消为 false）。暂存无论结果都删除。
@@ -430,28 +489,98 @@ class DiaryExportController {
     }
   }
 
+  /// 已压缩媒体扩展名：写入 zip 时直接 STORE 流式拷贝，跳过无收益的 Deflate
+  /// 压缩与整条目内存缓冲。
+  static const Set<String> _precompressedExtensions = <String>{
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp',
+    '.gif',
+    '.heic',
+    '.heif',
+    '.avif',
+    '.mp4',
+    '.mov',
+    '.m4v',
+    '.mkv',
+    '.webm',
+    '.m4a',
+    '.mp3',
+    '.aac',
+    '.ogg',
+    '.opus',
+    '.flac',
+    '.pdf',
+    '.zip',
+    '.gz',
+  };
+
   static Future<File> _zip(
     List<DiaryExportBundleFile> files,
     String target,
   ) async {
-    final encoder = ZipFileEncoder()..create(target);
+    // 把可跨 isolate 发送的描述符送入后台 isolate 流式打包，不阻塞界面线程
+    // 也不在主 isolate 堆里堆积 ZIP 缓冲。
+    final entries =
+        <({String path, String? filePath, List<int>? bytes, bool stored})>[
+          for (final entry in files)
+            (
+              path: entry.path,
+              filePath: entry.file?.path,
+              bytes: entry.bytes,
+              stored:
+                  entry.stored ||
+                  _precompressedExtensions.contains(
+                    p.extension(entry.path).toLowerCase(),
+                  ),
+            ),
+        ];
+    await Isolate.run(() => _zipSync(entries, target), debugName: 'export.zip');
+    return File(target);
+  }
+
+  static void _zipSync(
+    List<({String path, String? filePath, List<int>? bytes, bool stored})>
+    entries,
+    String target,
+  ) {
+    final output = OutputFileStream(target);
+    final encoder = ZipEncoder()..startEncode(output);
     try {
-      for (final entry in files) {
-        if (entry.file != null) {
-          await encoder.addFile(entry.file!, entry.path);
+      for (final entry in entries) {
+        if (entry.filePath != null) {
+          final file = File(entry.filePath!);
+          final input = InputFileStream(entry.filePath!);
+          try {
+            final archiveFile = ArchiveFile.stream(entry.path, input)
+              ..lastModTime =
+                  file.lastModifiedSync().millisecondsSinceEpoch ~/ 1000
+              ..compression = entry.stored
+                  ? CompressionType.none
+                  : CompressionType.deflate;
+            encoder.add(archiveFile, autoClose: false);
+          } finally {
+            input.closeSync();
+          }
         } else {
           final bytes = entry.bytes!;
-          encoder.addArchiveFile(
+          encoder.add(
             entry.stored
                 ? ArchiveFile.noCompress(entry.path, bytes.length, bytes)
                 : ArchiveFile(entry.path, bytes.length, bytes),
           );
         }
       }
+      encoder.endEncode();
+    } catch (_) {
+      output.closeSync();
+      final partial = File(target);
+      if (partial.existsSync()) partial.deleteSync();
+      rethrow;
     } finally {
-      await encoder.close();
+      output.closeSync();
     }
-    return File(target);
   }
 
   static Future<DiaryExportFont?> _noBodyFont() async => null;

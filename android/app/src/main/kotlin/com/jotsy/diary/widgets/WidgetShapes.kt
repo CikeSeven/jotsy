@@ -47,9 +47,13 @@ object WidgetShapes {
   private const val STEPS = 180
 
   private val cache =
-    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+    object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
       override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+
+  fun clearCache() {
+    cache.evictAll()
+  }
 
   /** 预计算归一化到 `[0, 1] × [0, 1]` 的顶点表（x, y 交替存放）。 */
   private val normalized: Map<WidgetShape, FloatArray> =

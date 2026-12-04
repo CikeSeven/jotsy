@@ -264,6 +264,17 @@ class _DiaryPreviewPagerState extends ConsumerState<DiaryPreviewPager> {
     _pages
       ..[index] = _PageMemo(inputs, page)
       ..removeWhere((int key, _) => (key - _current).abs() > 3);
+    // 同步回收滑离当前视口较远的完整详情缓存（保留 ±4 篇窗口，防止连续翻看
+    // 上百篇日记时 `_details` 无限堆积整篇正文 JSON）。
+    if (_details.length > 9) {
+      final keepIds = <String>{};
+      final start = (_current - 4).clamp(0, _ids.length - 1);
+      final end = (_current + 4).clamp(0, _ids.length - 1);
+      for (var i = start; i <= end; i++) {
+        keepIds.add(_ids[i]);
+      }
+      _details.removeWhere((String diaryId, _) => !keepIds.contains(diaryId));
+    }
     return page;
   }
 

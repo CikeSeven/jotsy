@@ -113,18 +113,26 @@ abstract final class DiaryImageEmbedActions {
   /// 复制图片：编辑器内粘贴时按来源与样式原样插回（`copiedImageUrl`），
   /// 系统剪贴板同时放一份 PNG 供其他应用粘贴。
   ///
-  /// 剪贴板图片按比例缩小解码（长边不超过安全上限），超长截图不会被压扁；
+  /// 剪贴板图片按比例缩小解码（长边上限 2048 像素，约 16 MiB RGBA）并在编码后
+  /// 立即逐出全局 ImageCache，避免 5000 万像素原图把 192 MiB 解码纹理留在缓存中；
   /// 读不出来时只保留编辑器内的复制。
   static Future<void> copy(
     DiaryEditorController controller, {
     required String source,
     required Map<String, dynamic> data,
   }) async {
-    final bytes = await _pngBytes(
-      boundedImageProvider(resolveDiaryImageProvider(source)),
+    final provider = boundedImageProvider(
+      resolveDiaryImageProvider(source),
+      width: 2048,
+      height: 2048,
     );
-    if (bytes != null) {
-      await DiaryEditorClipboard.writeImage(bytes, data);
+    try {
+      final bytes = await _pngBytes(provider);
+      if (bytes != null) {
+        await DiaryEditorClipboard.writeImage(bytes, data);
+      }
+    } finally {
+      unawaited(provider.evict());
     }
   }
 

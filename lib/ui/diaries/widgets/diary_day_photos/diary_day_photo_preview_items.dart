@@ -243,10 +243,15 @@ class DiaryDayPhotoPreviewVideo extends StatefulWidget {
     required this.aspectRatio,
     required this.loadSource,
     required this.onZoomChanged,
+    this.active = true,
   });
 
   final ImageProvider poster;
   final ValueChanged<bool> onZoomChanged;
+
+  /// 是否处于当前可见页：非当前页不初始化原生解码器，滑走时立即释放，避免
+  /// 相邻页同时持有多个原生 ExoPlayer / MediaCodec 缓冲（30–90 MiB）。
+  final bool active;
 
   /// 视频画面的宽高比（相册记录的尺寸）；未知时为 null，封面帧按自身比例。
   final double? aspectRatio;
@@ -260,33 +265,70 @@ class DiaryDayPhotoPreviewVideo extends StatefulWidget {
 class _DiaryDayPhotoPreviewVideoState extends State<DiaryDayPhotoPreviewVideo> {
   DiaryVideoPlayerController? _player;
   bool _unavailable = false;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_resolve());
+    if (widget.active) {
+      unawaited(_activate());
+    }
   }
 
-  Future<void> _resolve() async {
+  @override
+  void didUpdateWidget(covariant DiaryDayPhotoPreviewVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active == oldWidget.active) return;
+    if (widget.active) {
+      unawaited(_activate());
+    } else {
+      unawaited(_releasePlayer());
+    }
+  }
+
+  Future<void> _activate() async {
+    final generation = ++_generation;
+    await DiaryVideoPlayerController.acquireInlineLease(_releasePlayer);
+    if (!mounted || !widget.active || generation != _generation) return;
     String? source;
     try {
       source = await widget.loadSource();
     } catch (error) {
       debugPrint('Day photo video source failed: $error');
     }
-    if (!mounted) return;
+    if (!mounted || !widget.active || generation != _generation) return;
     if (source == null) {
+      DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
       setState(() => _unavailable = true);
       return;
     }
     final player = DiaryVideoPlayerController(source: source);
-    setState(() => _player = player);
+    setState(() {
+      _unavailable = false;
+      _player = player;
+    });
     unawaited(player.initialize());
+  }
+
+  Future<void> _releasePlayer() async {
+    _generation++;
+    DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
+    final player = _player;
+    if (player == null) return;
+    if (mounted) {
+      setState(() => _player = null);
+    } else {
+      _player = null;
+    }
+    player.dispose();
   }
 
   @override
   void dispose() {
+    _generation++;
+    DiaryVideoPlayerController.detachInlineLease(_releasePlayer);
     _player?.dispose();
+    _player = null;
     super.dispose();
   }
 

@@ -1,0 +1,241 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/app_memory_manager.dart';
+import 'package:node_diary/core/services/app_platform.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final recordedNativeCalls = <MethodCall>[];
+  const channel = MethodChannel(AppMemoryManager.channelName);
+
+  setUp(() {
+    recordedNativeCalls.clear();
+    AppMemoryManager.instance.debugReset(clearTrimmers: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          recordedNativeCalls.add(call);
+          return null;
+        });
+  });
+
+  tearDown(() {
+    AppMemoryManager.instance.debugReset(clearTrimmers: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('configureImageCache tightens Flutter ImageCache by platform', () {
+    final cache = PaintingBinding.instance.imageCache;
+    cache.maximumSize = 1000;
+    cache.maximumSizeBytes = 100 << 20;
+
+    AppMemoryManager.instance.configureImageCache();
+
+    if (AppPlatform.isDesktop) {
+      expect(cache.maximumSize, AppMemoryManager.desktopImageCacheMaxCount);
+      expect(
+        cache.maximumSizeBytes,
+        AppMemoryManager.desktopImageCacheMaxBytes,
+      );
+    } else {
+      expect(cache.maximumSize, AppMemoryManager.mobileImageCacheMaxCount);
+      expect(cache.maximumSizeBytes, AppMemoryManager.mobileImageCacheMaxBytes);
+    }
+    expect(cache.maximumSizeBytes, lessThan(100 << 20));
+  });
+
+  test(
+    'trim runs sync trimmers before async ones and isolates errors',
+    () async {
+      final events = <String>[];
+      final asyncGate = Completer<void>();
+
+      final u1 = AppMemoryManager.instance.registerTrimmer((level) {
+        events.add('sync-1:${level.name}');
+      });
+      final u2 = AppMemoryManager.instance.registerTrimmer((level) async {
+        events.add('async-start:${level.name}');
+        await asyncGate.future;
+        events.add('async-done:${level.name}');
+      });
+      final u3 = AppMemoryManager.instance.registerTrimmer((_) {
+        throw StateError('sync failure');
+      });
+      final u4 = AppMemoryManager.instance.registerTrimmer((_) async {
+        throw StateError('async failure');
+      });
+      final u5 = AppMemoryManager.instance.registerTrimmer((level) {
+        events.add('sync-2:${level.name}');
+      });
+      addTearDown(() {
+        u1();
+        u2();
+        u3();
+        u4();
+        u5();
+      });
+
+      final trimFuture = AppMemoryManager.instance.trim(
+        AppMemoryTrimLevel.pressure,
+      );
+
+      // Sync trimmers run immediately before async trimmers complete.
+      expect(events, <String>[
+        'sync-1:pressure',
+        'async-start:pressure',
+        'sync-2:pressure',
+      ]);
+      expect(recordedNativeCalls, isEmpty);
+
+      asyncGate.complete();
+      await trimFuture;
+
+      expect(events, <String>[
+        'sync-1:pressure',
+        'async-start:pressure',
+        'sync-2:pressure',
+        'async-done:pressure',
+      ]);
+      expect(recordedNativeCalls, hasLength(1));
+      expect(recordedNativeCalls.single.method, 'trimMemory');
+      expect(recordedNativeCalls.single.arguments, <String, Object>{
+        'level': 'pressure',
+      });
+    },
+  );
+
+  test('unregister is idempotent and stops further callbacks', () async {
+    var calls = 0;
+    final unregister = AppMemoryManager.instance.registerTrimmer((_) {
+      calls++;
+    });
+
+    await AppMemoryManager.instance.trim(
+      AppMemoryTrimLevel.background,
+      notifyNative: false,
+    );
+    expect(calls, 1);
+    expect(recordedNativeCalls, isEmpty);
+
+    unregister();
+    unregister();
+
+    await AppMemoryManager.instance.trim(
+      AppMemoryTrimLevel.pressure,
+      notifyNative: false,
+    );
+    expect(calls, 1);
+  });
+
+  test('inbound onMemoryPressure from native trims and replies once', () async {
+    AppMemoryManager.instance.attachChannel();
+    final levels = <AppMemoryTrimLevel>[];
+    final unregister = AppMemoryManager.instance.registerTrimmer(levels.add);
+    addTearDown(unregister);
+
+    final codec = const StandardMethodCodec();
+    final encoded = codec.encodeMethodCall(
+      const MethodCall('onMemoryPressure', <String, Object>{
+        'level': 'pressure',
+      }),
+    );
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(AppMemoryManager.channelName, encoded, (_) {});
+
+    expect(levels, <AppMemoryTrimLevel>[AppMemoryTrimLevel.pressure]);
+    expect(recordedNativeCalls, hasLength(1));
+    expect(recordedNativeCalls.single.method, 'trimMemory');
+    expect(recordedNativeCalls.single.arguments, <String, Object>{
+      'level': 'pressure',
+    });
+  });
+
+  test(
+    'requestNativeTrimAfterHeavyWork throttles rapid repeated calls',
+    () async {
+      await AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
+      await AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
+
+      expect(recordedNativeCalls, hasLength(1));
+      expect(recordedNativeCalls.single.method, 'trimMemory');
+      expect(recordedNativeCalls.single.arguments, <String, Object>{
+        'level': 'background',
+      });
+    },
+  );
+
+  testWidgets(
+    'desktop lifecycle background trim debounces and cancels on resume',
+    (tester) async {
+      if (!AppPlatform.isDesktop) return;
+      var trims = 0;
+      final unregister = AppMemoryManager.instance.registerTrimmer((_) {
+        trims++;
+      });
+      addTearDown(unregister);
+
+      AppMemoryManager.instance.handleAppLifecycleState(
+        AppLifecycleState.hidden,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(trims, 0);
+
+      // Resuming before the 3s debounce cancels the pending trim.
+      AppMemoryManager.instance.handleAppLifecycleState(
+        AppLifecycleState.resumed,
+      );
+      await tester.pump(const Duration(seconds: 4));
+      expect(trims, 0);
+
+      // Staying hidden past 3s executes the background trim once.
+      AppMemoryManager.instance.handleAppLifecycleState(
+        AppLifecycleState.hidden,
+      );
+      await tester.pump(AppMemoryManager.desktopBackgroundDebounce);
+      await tester.pump();
+      expect(trims, 1);
+    },
+  );
+
+  test(
+    'AppDatabase shrinkMemory and lightweight export candidates work cleanly',
+    () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      final workTag = await db.createTag(name: 'work', color: 0xFF336699);
+      final id1 = await db.createDiary(
+        title: 'First',
+        contentDocJson: '{"document":{"type":"page","children":[]}}',
+        contentText: 'first body',
+        metadataJson: '{}',
+        tagIds: <int>[workTag],
+      );
+      final id2 = await db.createDiary(
+        title: 'Second',
+        contentDocJson: '{"document":{"type":"page","children":[]}}',
+        contentText: 'second body',
+        metadataJson: '{}',
+      );
+
+      final candidates = await db.watchActiveDiaryExportCandidates().first;
+      expect(candidates.map((c) => c.diaryId), containsAll(<String>[id1, id2]));
+      expect(candidates.firstWhere((c) => c.diaryId == id1).tagIds, <int>[
+        workTag,
+      ]);
+
+      final loaded = await db.getActiveDiariesByIds(<String>[id1]);
+      expect(loaded, hasLength(1));
+      expect(loaded.single.diary.diaryId, id1);
+      expect(loaded.single.diary.title, 'First');
+
+      await expectLater(db.shrinkMemory(), completes);
+    },
+  );
+}

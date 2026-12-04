@@ -292,8 +292,12 @@ Future<DiaryPdfEmojiBitmap?> rasterizeDiaryEmoji(String emoji) async {
   ui.Canvas(recorder).drawParagraph(paragraph, ui.Offset.zero);
   final picture = recorder.endRecording();
   paragraph.dispose();
-  final image = await picture.toImage(width, height);
-  picture.dispose();
+  final ui.Image image;
+  try {
+    image = await picture.toImage(width, height);
+  } finally {
+    picture.dispose();
+  }
   try {
     final data = await image.toByteData(
       format: ui.ImageByteFormat.rawStraightRgba,

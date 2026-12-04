@@ -23,9 +23,10 @@ import '../widgets/diary_day_photos/diary_day_photo_badges.dart';
 import '../widgets/diary_day_photos/diary_day_photo_preview_items.dart';
 import '../widgets/diary_day_photos/diary_day_photo_tile.dart';
 
-/// 预览页图片的解码长边：按比例缩小到这个像素数，双击放大后仍够清晰，
-/// 一张也只占几十 MB，而不是整张原图（见 [DayPhotoLibrary.previewOf]）。
-const int kDiaryDayPhotoPreviewExtent = 3072;
+/// 预览页图片的解码长边：按比例缩小到 2048px（约 16 MiB RGBA），双击放大
+/// 仍够清晰，同时避免单张 3072px 占去 38 MiB 冲刷整份全局缓存（见
+/// [DayPhotoLibrary.previewOf]）。
+const int kDiaryDayPhotoPreviewExtent = 2048;
 
 /// 从“这天拍的照片”（提示条或面板）打开预览页，停在第 [initialIndex] 项。
 ///
@@ -50,6 +51,13 @@ Future<bool?> openDiaryDayPhotoPreview(
     context,
     ExpressiveMotion.standard,
   );
+  final ImageViewerHero? initialHero;
+  if (photos[initialIndex].isVideo) {
+    hero?.dispose();
+    initialHero = null;
+  } else {
+    initialHero = hero;
+  }
   // 先让标题 / 正文失去焦点并清掉焦点记录：否则关闭预览时路由把焦点还给
   // 打开前的输入框，键盘会自己弹出来。预览页本身不需要焦点（同正文的全屏
   // 视频）。
@@ -65,7 +73,7 @@ Future<bool?> openDiaryDayPhotoPreview(
             controller: controller,
             photos: photos,
             initialIndex: initialIndex,
-            initialHero: photos[initialIndex].isVideo ? null : hero,
+            initialHero: initialHero,
           ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(
@@ -330,6 +338,7 @@ class _DiaryDayPhotoPreviewPageState extends State<DiaryDayPhotoPreviewPage> {
     if (photo.isVideo) {
       return DiaryDayPhotoPreviewVideo(
         key: ValueKey<String>(photo.id),
+        active: index == _activeIndex,
         poster: controller.previewOf(
           photo,
           maxExtent: kDiaryDayPhotoPreviewExtent,

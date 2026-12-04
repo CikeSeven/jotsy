@@ -100,21 +100,37 @@ abstract final class AppBackgroundDecodePlan {
   /// 差别，内存与模糊的开销都只有四分之一。
   static const double blurredScale = 0.5;
 
+  /// 手机端单张背景图解码总像素上限（400 万像素 ≈ 16 MiB RGBA）：既满足主流
+  /// 竖屏满清显示，又避免横图/全景壁纸按高对齐后膨胀到 42–64 MiB 超过缓存
+  /// 上限而在每个路由反复重新解码。
+  static const int maxDecodedPixelsMobile = 4 * 1024 * 1024;
+
+  /// 桌面端单张背景图解码总像素上限（600 万像素 ≈ 24 MiB RGBA）。
+  static const int maxDecodedPixelsDesktop = 6 * 1024 * 1024;
+
   /// 按 cover 铺满 [box] 时需要的解码尺寸（保持原图比例）。
   ///
   /// 缩放取 `max(框宽 / 图宽, 框高 / 图高)`，即较短的一边恰好铺满；不放大
   /// （小图按原尺寸解码，显示时由 GPU 放大），再乘以 [scale]（模糊时为
-  /// [blurredScale]）。结果向上取整、至少 1 像素。
+  /// [blurredScale]）。传入 [maxPixels] 时再按总像素等比封顶，避免超宽/超长
+  /// 原图超出背景缓存预算。结果向上取整、至少 1 像素。
   static ({int width, int height}) coverSize({
     required Size image,
     required Size box,
     double scale = 1,
+    int? maxPixels,
   }) {
     if (image.width <= 0 || image.height <= 0) {
       return (width: 1, height: 1);
     }
     final cover = math.max(box.width / image.width, box.height / image.height);
-    final factor = math.min(cover, 1.0) * scale;
+    var factor = math.min(cover, 1.0) * scale;
+    if (maxPixels != null && maxPixels > 0) {
+      final area = image.width * image.height * factor * factor;
+      if (area > maxPixels) {
+        factor *= math.sqrt(maxPixels / area);
+      }
+    }
     // 向上取整前减去一点浮点误差：恰好铺满的一边（如 3000 × 2560 / 3000）
     // 不会因为 2560.0000001 而多出 1 像素。
     int extent(double value) => math.max(1, (value - 1e-6).ceil());

@@ -150,18 +150,25 @@ class HeifMediaRepairService {
 
   Future<HeifMediaRepairReport> _repair() async {
     final root = p.normalize((await _dataRoot()).path);
+    // 先在后台 isolate 扫托管图片目录的文件头：绝大多数启动磁盘上根本没有
+    // HEIF 文件，命中空集时直接返回，完全跳过整库日记正文查询与拷贝。
+    final heifFilesOnDisk = await _findManagedHeifFilesInBackground(root);
+    if (heifFilesOnDisk.isEmpty || _disposed) {
+      return HeifMediaRepairReport.empty;
+    }
+
     final diaries = await _database.getDiaryMediaSources();
     final notebooks = await _database.getNotebookMediaSources();
     final settings = await _settings();
     final surfaceRaw = settings.appSurfaceRaw;
 
-    // 解析全部正文、读文件头都在后台 isolate：日记与图片多时，上千次 JSON
-    // 解码与小读取不占界面线程。只把路径与字符串送过去。
+    // 解析正文引用也在后台 isolate，直接与已检出的磁盘 HEIF 集合求交，不再重复读盘。
     final scan = await _scanInBackground((
       root: root,
       diaries: [for (final d in diaries) (d.id, d.content, d.cover)],
       notebookPayloads: [for (final n in notebooks) n.payload],
       surfaceRaw: surfaceRaw,
+      heifFilesOnDisk: heifFilesOnDisk,
     ));
     if (scan.heif.isEmpty) return HeifMediaRepairReport.empty;
 
@@ -283,6 +290,9 @@ class HeifMediaRepairService {
 
   /// 静态方法保证闭包只捕获请求本身，不会把数据库等不可发送的对象带进
   /// isolate。
+  static Future<Set<String>> _findManagedHeifFilesInBackground(String root) =>
+      Isolate.run(() => _findManagedHeifFiles(root));
+
   static Future<_HeifScanResult> _scanInBackground(_HeifScanRequest request) =>
       Isolate.run(() => _scanHeifReferences(request));
 
@@ -380,15 +390,44 @@ typedef _HeifScanRequest = ({
   List<(int, String, String?)> diaries,
   List<String> notebookPayloads,
   String? surfaceRaw,
+  Set<String> heifFilesOnDisk,
 });
 
 /// 后台扫描的结果：托管目录里被引用的 HEIF 文件，与引用了其中任何一个的
 /// 日记（本地 id；正文图片或封面）。
 typedef _HeifScanResult = ({List<String> heif, Set<int> diaryIds});
 
-/// 后台 isolate 入口：收集托管目录里被引用的图片，按文件头挑出 HEIF。
+/// 后台 isolate 磁盘预检：扫托管图片/封面/背景目录的文件头，收集规范化路径。
+Set<String> _findManagedHeifFiles(String root) {
+  final found = <String>{};
+  const dirs = <String>[
+    DiaryMediaStorageService.imagesDirectoryName,
+    'diary_covers',
+    AppBackgroundStorageService.directoryName,
+  ];
+  for (final name in dirs) {
+    final directory = Directory(p.join(root, name));
+    if (!directory.existsSync()) continue;
+    try {
+      for (final entity in directory.listSync(
+        recursive: true,
+        followLinks: false,
+      )) {
+        if (entity is File && HeifImageConverter.isHeifFileSync(entity.path)) {
+          found.add(p.normalize(entity.path));
+        }
+      }
+    } on FileSystemException {
+      // 目录在遍历中被替换或移除时忽略该目录。
+    }
+  }
+  return found;
+}
+
+/// 后台 isolate 入口：收集托管目录里被引用的图片，与磁盘已检出 HEIF 集合求交。
 _HeifScanResult _scanHeifReferences(_HeifScanRequest request) {
   final root = request.root;
+  final heifOnDisk = request.heifFilesOnDisk;
   final byDiary = <int, Set<String>>{};
   final candidates = <String>{};
   for (final (id, content, cover) in request.diaries) {
@@ -422,12 +461,14 @@ _HeifScanResult _scanHeifReferences(_HeifScanRequest request) {
     request.surfaceRaw,
   )) {
     candidates.add(
-      p.join(root, AppBackgroundStorageService.directoryName, name),
+      p.normalize(
+        p.join(root, AppBackgroundStorageService.directoryName, name),
+      ),
     );
   }
   final heif = <String>{
     for (final path in candidates)
-      if (HeifImageConverter.isHeifFileSync(path)) path,
+      if (heifOnDisk.contains(path)) path,
   };
   return (
     heif: heif.toList(growable: false),

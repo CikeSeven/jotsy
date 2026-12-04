@@ -24,10 +24,18 @@ final calendarMonthMarkersProvider = StreamProvider.autoDispose
 /// 某个日期的日记列表流（按 createdAt 归类，未删除，含归档）。
 final calendarDayDiariesProvider = StreamProvider.autoDispose
     .family<List<DiaryWithTags>, DateTime>((ref, day) {
-      retainQueryWhileRecentlyUsed(ref);
+      var retainedBytes = 0;
+      final checkBudget = retainQueryWhileRecentlyUsed(
+        ref,
+        estimatedBytes: () => retainedBytes,
+      );
       final db = ref.watch(appDatabaseProvider);
       final normalizedDay = DateUtils.dateOnly(day);
-      return db.watchDiariesCreatedOnDay(normalizedDay);
+      return db.watchDiariesCreatedOnDay(normalizedDay).map((items) {
+        retainedBytes = estimateDiaryWithTagsListBytes(items);
+        checkBudget();
+        return items;
+      });
     });
 
 /// 某一年的日历打点流（年视图用；未删除，含归档）。
@@ -55,11 +63,21 @@ final calendarRangeMarkersProvider = StreamProvider.autoDispose
 /// 跳过而不是顺延到 3 月 1 日。
 final calendarOnThisDayProvider = StreamProvider.autoDispose
     .family<List<DiaryWithTags>, DateTime>((ref, day) {
-      retainQueryWhileRecentlyUsed(ref);
-      final db = ref.watch(appDatabaseProvider);
-      return db.watchDiariesCreatedInRanges(
-        calendarOnThisDayRanges(day, now: DateTime.now()),
+      var retainedBytes = 0;
+      final checkBudget = retainQueryWhileRecentlyUsed(
+        ref,
+        estimatedBytes: () => retainedBytes,
       );
+      final db = ref.watch(appDatabaseProvider);
+      return db
+          .watchDiariesCreatedInRanges(
+            calendarOnThisDayRanges(day, now: DateTime.now()),
+          )
+          .map((items) {
+            retainedBytes = estimateDiaryWithTagsListBytes(items);
+            checkBudget();
+            return items;
+          });
     });
 
 /// “那年今日”回看的年数上限。

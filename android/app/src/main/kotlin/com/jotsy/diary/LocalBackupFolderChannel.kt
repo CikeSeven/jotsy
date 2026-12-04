@@ -20,7 +20,9 @@ import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Android 存储访问框架（SAF）持久化本地备份目录通道。
@@ -37,7 +39,13 @@ import java.util.concurrent.Executors
 internal class LocalBackupFolderChannel(
   private val activity: Activity,
   messenger: BinaryMessenger,
-  private val executor: ExecutorService = Executors.newSingleThreadExecutor(),
+  private val executor: ExecutorService = ThreadPoolExecutor(
+    1,
+    1,
+    30L,
+    TimeUnit.SECONDS,
+    LinkedBlockingQueue(),
+  ).apply { allowCoreThreadTimeOut(true) },
 ) : MethodChannel.MethodCallHandler {
   companion object {
     const val CHANNEL_NAME = "com.jotsy.diary/local_backup_folder"

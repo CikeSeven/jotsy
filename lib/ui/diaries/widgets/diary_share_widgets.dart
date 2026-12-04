@@ -139,6 +139,8 @@ class _ImageChoice extends StatelessWidget {
       image: boundedImageProvider(
         resolveDiaryImageProvider(source),
         width: cacheSize,
+        height: cacheSize,
+        cover: true,
       ),
       width: size,
       height: size,

@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -53,16 +52,20 @@ class NotebookCoverImage extends StatelessWidget {
   }) {
     final file = FileImage(File(path));
     if (style.hasDefaultCrop && height == null) {
-      return boundedImageProvider(
-        file,
-        width: (width * devicePixelRatio).round(),
-      );
+      final w = (width * devicePixelRatio).round().clamp(1, 1600);
+      // 保留 ResizeImage（与默认样式一致），同时限制高度避免长图按 8192px 解码。
+      final maxH = (width * 3 * devicePixelRatio).round().clamp(1, 1600);
+      return boundedImageProvider(file, width: w, height: maxH);
     }
-    final extent = math.max(width, height ?? 0) * style.zoom * 1.5;
-    return boundedImageProvider(
-      file,
-      width: (extent * devicePixelRatio).round(),
+    // 放大取景或显式定高时双向封顶至多 1600px，避免 4 倍缩放 + 单轴解码把单张封面
+    // 撑到 40–118 MiB。
+    final zoom = style.zoom.clamp(1.0, 4.0);
+    final w = (width * zoom * devicePixelRatio).round().clamp(1, 1600);
+    final h = ((height ?? width) * zoom * devicePixelRatio).round().clamp(
+      1,
+      1600,
     );
+    return boundedImageProvider(file, width: w, height: h, cover: true);
   }
 
   @override

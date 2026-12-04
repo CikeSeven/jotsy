@@ -73,6 +73,8 @@ List<JournalImportEntry> _parseDatabase(
       }
     }
     final mediaColumns = columnsOf('Media');
+    // 使用 selectCursor 逐行 step 读取 Media.Data BLOB：单篇含多段视频/照片时
+    // 同一时刻内存里只保留当前这一条 BLOB，并兼容任意主键与 WITHOUT ROWID 表。
     final mediaQuery = mediaColumns.containsAll(const {'DiaryEntryId', 'Data'})
         ? database.prepare(
             'SELECT ${['Type', 'Name', 'FileEnding'].map((name) => mediaColumns.contains(name) ? '"$name"' : 'NULL AS "$name"').join(', ')}, Data '
@@ -96,7 +98,9 @@ List<JournalImportEntry> _parseDatabase(
         final writer = JournalBlockWriter();
         _appendBody(writer, journalString(row['Text']));
         if (mediaQuery != null) {
-          for (final item in mediaQuery.select([id])) {
+          final cursor = mediaQuery.selectCursor([id]);
+          while (cursor.moveNext()) {
+            final item = cursor.current;
             final data = item['Data'];
             if (data is! Uint8List || data.isEmpty) {
               media.missingCount++;

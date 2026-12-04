@@ -395,19 +395,30 @@ class _CoverImageState extends State<_CoverImage> {
             ratio > 0 &&
             isLongImageSize(Size(ratio, 1));
         ImageProvider resolveProvider(bool long) {
+          final decodeHeightPx = (widget.decodeHeight * dpr).round().clamp(
+            1,
+            2048,
+          );
           if (!constraints.hasBoundedWidth) {
-            return boundedImageProvider(source);
-          }
-          if (long) {
             return boundedImageProvider(
               source,
-              width: (constraints.maxWidth * dpr).round(),
+              width: 1200,
+              height: decodeHeightPx,
+              cover: true,
             );
+          }
+          final decodeWidthPx = (constraints.maxWidth * dpr).round().clamp(
+            1,
+            1200,
+          );
+          if (long) {
+            // 长图封面保持按宽铺满清晰度并顶部对齐，同时封顶解码宽度避免高 DPR 爆内存。
+            return boundedImageProvider(source, width: decodeWidthPx);
           }
           return boundedImageProvider(
             source,
-            width: (constraints.maxWidth * dpr).round(),
-            height: (widget.decodeHeight * dpr).round(),
+            width: decodeWidthPx,
+            height: decodeHeightPx,
           );
         }
 

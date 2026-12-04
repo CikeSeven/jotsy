@@ -8,12 +8,21 @@ import '../viewmodels/diary_draft_list_item.dart';
 /// 打开就能看到它；限时保留，短时间返回复用已加载的结果。
 final diaryDraftsProvider =
     StreamProvider.autoDispose<List<DiaryDraftListItem>>((Ref ref) async* {
-      retainQueryWhileRecentlyUsed(ref);
+      var retainedBytes = 0;
+      final checkBudget = retainQueryWhileRecentlyUsed(
+        ref,
+        estimatedBytes: () => retainedBytes,
+      );
       final database = ref.watch(appDatabaseProvider);
       await ref.watch(diaryDraftLegacyMigrationProvider.future);
-      yield* database.watchDiaryDrafts().map(
-        (rows) => rows.map(DiaryDraftListItem.of).toList(growable: false),
-      );
+      yield* database.watchDiaryDrafts().map((rows) {
+        retainedBytes = rows.fold<int>(
+          0,
+          (total, row) => total + 128 + row.payload.length * 2,
+        );
+        checkBudget();
+        return rows.map(DiaryDraftListItem.of).toList(growable: false);
+      });
     });
 
 /// 草稿份数：首页顶栏的角标与设置入口读取；只订阅计数，不读正文。

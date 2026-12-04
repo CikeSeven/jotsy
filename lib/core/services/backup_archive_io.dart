@@ -245,14 +245,10 @@ class BackupArchiveIO {
           final entry = ArchiveFile.stream(relativePath, input)
             ..lastModTime =
                 entity.lastModifiedSync().millisecondsSinceEpoch ~/ 1000;
-          // 视频和常见附件多已压缩，STORE 可保持文件流，避免 Deflate 整条目
-          // 缓冲。加密包走独立的流式 AES 编码，不保留整条目的加密缓存。
-          if (relativePath.startsWith(
-                '${DiaryMediaStorageService.videosDirectoryName}/',
-              ) ||
-              relativePath.startsWith(
-                '${DiaryMediaStorageService.attachmentsDirectoryName}/',
-              )) {
+          // 视频、附件以及常见已压缩图片/录音/背景走 STORE 保持纯文件流，避免
+          // Deflate 把整张照片或整段音频读进内存缓冲再徒劳压缩；JSON 与未压缩
+          // 资源仍走 Deflate。加密包走独立的流式 AES 编码。
+          if (_shouldStoreEntry(relativePath)) {
             entry.compression = CompressionType.none;
           }
           // 流由这里关闭。add 的默认 autoClose 会先关掉同一句柄。
@@ -269,6 +265,47 @@ class BackupArchiveIO {
     } finally {
       output.closeSync();
     }
+  }
+
+  static const Set<String> _precompressedExtensions = <String>{
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp',
+    '.gif',
+    '.heic',
+    '.heif',
+    '.avif',
+    '.mp4',
+    '.mov',
+    '.m4v',
+    '.mkv',
+    '.webm',
+    '.m4a',
+    '.mp3',
+    '.aac',
+    '.ogg',
+    '.opus',
+    '.flac',
+    '.pdf',
+    '.zip',
+    '.gz',
+    '.7z',
+    '.rar',
+  };
+
+  static bool _shouldStoreEntry(String relativePath) {
+    if (relativePath.startsWith(
+          '${DiaryMediaStorageService.videosDirectoryName}/',
+        ) ||
+        relativePath.startsWith(
+          '${DiaryMediaStorageService.attachmentsDirectoryName}/',
+        )) {
+      return true;
+    }
+    return _precompressedExtensions.contains(
+      p.extension(relativePath).toLowerCase(),
+    );
   }
 }
 

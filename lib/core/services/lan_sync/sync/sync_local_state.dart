@@ -154,6 +154,12 @@ class SyncLocalState {
     });
   }
 
+  /// 释放内存中的检查点、分面历史、墓碑与改名缓存（文件仍在磁盘上，下次同步
+  /// 按需重新载入）。空闲退后台或内存吃紧时调用，避免常驻几 MB 同步历史图。
+  Future<void> unload() => _serialized(() async {
+    _loaded = null;
+  });
+
   /// 覆盖恢复（`DataArchiveService` 的 replaceAll）成功后调用：删除检查点、
   /// 历史、墓碑、改名与哈希缓存。恢复进来的数据与本机之前的同步记忆无关，
   /// 留着旧检查点会把整份恢复误记成本机的编辑与删除。`restoredPending`

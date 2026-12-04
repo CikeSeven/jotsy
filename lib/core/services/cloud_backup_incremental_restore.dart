@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../database/app_database.dart';
 import 'backup_constants.dart';
+import 'app_memory_manager.dart';
 import 'backup_import_models.dart';
 import 'backup_payload.dart';
 import 'cloud_backup_incremental_format.dart';
@@ -72,11 +73,13 @@ class CloudIncrementalRestore {
         password: password,
         onProgress: onProgress,
       );
+      final payloadFile = File(p.join(scratch.path, backupPayloadFileName));
+      await payloadFile.writeAsString(payloadJson, flush: true);
       final payload = await _verifiedPayload(payloadJson, index.payloadSha256);
       return IncrementalSnapshotOpened._(
         snapshot: snapshot,
         index: index,
-        payloadJson: payloadJson,
+        payloadFile: payloadFile,
         payload: payload,
         password: password,
         destinationVersion: destinationVersion,
@@ -120,14 +123,14 @@ class CloudIncrementalRestore {
         ? entries.fold<int>(0, (sum, entry) => sum + entry.size!)
         : null;
 
-    return DataArchiveService.importFromPreparedStaging(
+    final result = await DataArchiveService.importFromPreparedStaging(
       database: database,
       settingsService: settingsService,
       mode: mode,
       fill: (staging) async {
-        await File(
+        await opened._payloadFile.copy(
           p.join(staging.path, backupPayloadFileName),
-        ).writeAsString(opened.payloadJson, flush: true);
+        );
         for (final (key, source) in plan.copies) {
           final destination = File(stagingPathOf(staging, key));
           await destination.parent.create(recursive: true);
@@ -169,6 +172,8 @@ class CloudIncrementalRestore {
         }
       },
     );
+    AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
+    return result;
   }
 
   /// 每个媒体键的来源：本机同一路径同一内容 → 复制它；本机别处有同一内容
@@ -243,11 +248,14 @@ class IncrementalRestorePlan {
 }
 
 /// 已下载并解开的一份增量备份。
+///
+/// 原始 JSON 已落盘在 [_payloadFile]（位于 [_scratch] 内），避免在等待用户确认与
+/// 下载媒体包期间同时常驻一整份原始 JSON 字符串与解码后的 [payload]。
 class IncrementalSnapshotOpened {
   IncrementalSnapshotOpened._({
     required this.snapshot,
     required this.index,
-    required this.payloadJson,
+    required this._payloadFile,
     required this.payload,
     required this.password,
     required this.destinationVersion,
@@ -256,7 +264,7 @@ class IncrementalSnapshotOpened {
 
   final IncrementalSnapshotRef snapshot;
   final IncrementalIndex index;
-  final String payloadJson;
+  final File _payloadFile;
   final BackupPayload payload;
   final String? password;
   final int? destinationVersion;

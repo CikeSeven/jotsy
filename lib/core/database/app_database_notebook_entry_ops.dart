@@ -118,19 +118,37 @@ mixin _AppDatabaseNotebookEntryOps
   }
 
   /// 每篇日记所在的手动日记本（三态选择器用）：每个传入的 id 都有一项，不在
-  /// 任何本子里（或日记不存在）时为空集合。
+  /// 任何本子里（或日记不存在）时为空集合。只读业务 id 两列，不拉取正文。
   Future<Map<String, Set<String>>> getNotebookIdsForDiaries(
     Iterable<String> diaryIds,
   ) async {
     final ids = diaryIds.toSet();
     final result = <String, Set<String>>{for (final id in ids) id: <String>{}};
     for (final chunk in _chunked(ids.toList())) {
-      final rows = await _manualMembershipQuery(
-        diaries.diaryId.isIn(chunk),
-      ).get();
-      for (final row in rows) {
-        result[row.readTable(diaries).diaryId]!.add(
-          row.readTable(notebooks).notebookId,
+      final query = selectOnly(notebooks)
+        ..addColumns(<Expression<Object>>[
+          diaries.diaryId,
+          notebooks.notebookId,
+        ])
+        ..join(<Join>[
+          innerJoin(
+            diaryNotebooks,
+            diaryNotebooks.notebookId.equalsExp(notebooks.id),
+            useColumns: false,
+          ),
+          innerJoin(
+            diaries,
+            diaries.id.equalsExp(diaryNotebooks.diaryId),
+            useColumns: false,
+          ),
+        ])
+        ..where(
+          notebooks.kind.equals(NotebookKind.manual.name) &
+              diaries.diaryId.isIn(chunk),
+        );
+      for (final row in await query.get()) {
+        result[row.read(diaries.diaryId)!]!.add(
+          row.read(notebooks.notebookId)!,
         );
       }
     }
@@ -145,7 +163,27 @@ mixin _AppDatabaseNotebookEntryOps
   Future<Map<String, String?>> getDiaryNotebookMemberships(
     String diaryId,
   ) async {
-    final query = _manualMembershipQuery(diaries.diaryId.equals(diaryId))
+    final query = selectOnly(notebooks)
+      ..addColumns(<Expression<Object>>[
+        notebooks.notebookId,
+        diaryNotebooks.chapterId,
+      ])
+      ..join(<Join>[
+        innerJoin(
+          diaryNotebooks,
+          diaryNotebooks.notebookId.equalsExp(notebooks.id),
+          useColumns: false,
+        ),
+        innerJoin(
+          diaries,
+          diaries.id.equalsExp(diaryNotebooks.diaryId),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        notebooks.kind.equals(NotebookKind.manual.name) &
+            diaries.diaryId.equals(diaryId),
+      )
       ..orderBy(<OrderingTerm>[
         OrderingTerm.desc(notebooks.isPinned),
         OrderingTerm.asc(notebooks.sortOrder),
@@ -154,9 +192,7 @@ mixin _AppDatabaseNotebookEntryOps
     final rows = await query.get();
     return <String, String?>{
       for (final row in rows)
-        row.readTable(notebooks).notebookId: row
-            .readTable(diaryNotebooks)
-            .chapterId,
+        row.read(notebooks.notebookId)!: row.read(diaryNotebooks.chapterId),
     };
   }
 
@@ -176,7 +212,22 @@ mixin _AppDatabaseNotebookEntryOps
   JoinedSelectStatement<HasResultSet, dynamic> _notebooksOfDiaryQuery(
     String diaryId,
   ) {
-    return _manualMembershipQuery(diaries.diaryId.equals(diaryId))
+    return select(notebooks).join(<Join>[
+        innerJoin(
+          diaryNotebooks,
+          diaryNotebooks.notebookId.equalsExp(notebooks.id),
+          useColumns: false,
+        ),
+        innerJoin(
+          diaries,
+          diaries.id.equalsExp(diaryNotebooks.diaryId),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        notebooks.kind.equals(NotebookKind.manual.name) &
+            diaries.diaryId.equals(diaryId),
+      )
       ..orderBy(<OrderingTerm>[
         OrderingTerm.desc(notebooks.isPinned),
         OrderingTerm.asc(notebooks.sortOrder),
@@ -672,19 +723,6 @@ mixin _AppDatabaseNotebookEntryOps
       }
     }
     return result;
-  }
-
-  /// 日记 × 手动日记本的连接查询，[diaryFilter] 限定是哪些日记。
-  JoinedSelectStatement<HasResultSet, dynamic> _manualMembershipQuery(
-    Expression<bool> diaryFilter,
-  ) {
-    return select(notebooks).join(<Join>[
-      innerJoin(
-        diaryNotebooks,
-        diaryNotebooks.notebookId.equalsExp(notebooks.id),
-      ),
-      innerJoin(diaries, diaries.id.equalsExp(diaryNotebooks.diaryId)),
-    ])..where(notebooks.kind.equals(NotebookKind.manual.name) & diaryFilter);
   }
 }
 

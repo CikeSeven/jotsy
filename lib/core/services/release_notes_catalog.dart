@@ -123,7 +123,10 @@ Future<BundledReleaseNotes?> _loadOne(
   ReleaseNotesAsset asset,
 ) async {
   try {
-    final markdown = cleanReleaseNotes(await bundle.loadString(asset.path));
+    // 更新日志只在打开页面时读取，禁用 AssetBundle 永久字符串缓存。
+    final markdown = cleanReleaseNotes(
+      await bundle.loadString(asset.path, cache: false),
+    );
     if (markdown.isEmpty) {
       return null;
     }

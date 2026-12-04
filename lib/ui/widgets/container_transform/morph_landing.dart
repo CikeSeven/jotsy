@@ -133,6 +133,10 @@ class MorphGeometry extends ChangeNotifier {
 
   set target(MorphTarget? value) {
     if (identical(value, _target)) return;
+    final previousImage = _target?.image;
+    if (previousImage != null && !identical(previousImage, value?.image)) {
+      previousImage.dispose();
+    }
     _target = value;
     notifyListeners();
   }

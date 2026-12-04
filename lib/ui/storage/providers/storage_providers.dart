@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/app_data_location.dart';
 import '../../../core/services/app_data_location_migrator.dart';
+import '../../../core/services/app_memory_manager.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
 import '../../../core/services/desktop_save_service.dart';
@@ -16,14 +17,25 @@ import '../../../core/services/storage/storage_usage_models.dart';
 import '../models/storage_preferences.dart';
 import '../viewmodels/storage_media_view.dart';
 
-/// 存储管理的编排服务（单例：视频元数据与缩略图的缓存跨页面保留）。
-final storageMediaServiceProvider = Provider<StorageMediaService>(
-  (Ref ref) => StorageMediaService(
+/// 存储管理的编排服务（单例：视频元数据与缩略图的缓存跨页面保留，内存压力或
+/// 退后台时经 [AppMemoryManager] 自动清空）。
+final storageMediaServiceProvider = Provider<StorageMediaService>((Ref ref) {
+  final service = StorageMediaService(
     database: ref.watch(appDatabaseProvider),
     settings: () => ref.read(settingsServiceProvider.future),
     mediaCleanup: ref.watch(diaryMediaCleanupServiceProvider),
-  ),
-);
+  );
+  final unregister = AppMemoryManager.instance.registerTrimmer((level) {
+    if (level != AppMemoryTrimLevel.background) {
+      service.clearCaches();
+    }
+  });
+  ref.onDispose(() {
+    unregister();
+    service.clearCaches();
+  });
+  return service;
+});
 
 /// 一次占用扫描。一次性读取同步数据：登记在 `syncedDataRefreshProvider`，
 /// 局域网同步写库后重新扫描；删除、压缩、清理之后由流程主动失效。

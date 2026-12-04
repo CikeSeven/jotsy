@@ -61,6 +61,124 @@ ORDER BY d.is_pinned DESC, d.updated_at DESC
     ).watch().map(_mapDiaryWithTagsRows);
   }
 
+  /// 监听“导出日记”筛选页的轻量候选条目（含归档，不含已删除、未解封胶囊与私密日记）。
+  ///
+  /// 与 [watchAllActiveDiaries] 口径完全一致，但不读取正文 `content` / `content_text`
+  /// 与 `metadata`，仅在用户确认导出后再按需用 [getActiveDiariesByIds] 载入完整篇目。
+  Stream<List<DiaryExportCandidate>> watchActiveDiaryExportCandidates() {
+    return customSelect(
+      '''
+SELECT
+  d.diary_id,
+  d.created_at,
+  d.is_archived,
+  (
+    SELECT group_concat(dt.tag_id)
+    FROM diary_tags dt
+    WHERE dt.diary_id = d.id
+  ) AS tag_ids
+FROM diaries d
+WHERE d.is_deleted = 0
+  AND (d.capsule_unlock_at IS NULL OR d.capsule_unlock_at <= ?)
+  AND ${_privateDiaryExclusionSql('d.id')}
+ORDER BY d.is_pinned DESC, d.updated_at DESC
+''',
+      variables: <Variable<Object>>[Variable<DateTime>(DateTime.now())],
+      readsFrom: _diaryScopeReadsFrom(DiaryListScope.all, <TableInfo>[
+        diaries,
+        diaryTags,
+      ]),
+    ).watch().map(
+      (List<QueryRow> rows) => List<DiaryExportCandidate>.unmodifiable(
+        rows.map(
+          (QueryRow row) => DiaryExportCandidate(
+            diaryId: row.read<String>('diary_id'),
+            createdAt: _readDateTime(row, 'created_at'),
+            isArchived: _readBool(row, 'is_archived'),
+            tagIds: _parseIntList(row.data['tag_ids']),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 按 `diaryId` 集合一次性读取完整的未删除非私密日记，保持与 [watchAllActiveDiaries]
+  /// 一致的排序与胶囊/私密过滤口径。分批绑定参数以避开 SQLite 变量上限。
+  Future<List<DiaryWithTags>> getActiveDiariesByIds(
+    List<String> diaryIds,
+  ) async {
+    if (diaryIds.isEmpty) {
+      return const <DiaryWithTags>[];
+    }
+    final now = DateTime.now();
+    final byId = <String, DiaryWithTags>{};
+    const batchSize = 400;
+    for (var start = 0; start < diaryIds.length; start += batchSize) {
+      final end = min(start + batchSize, diaryIds.length);
+      final batch = diaryIds.sublist(start, end);
+      final placeholders = List<String>.filled(batch.length, '?').join(', ');
+      final rows = await customSelect(
+        '''
+SELECT
+  d.id,
+  d.diary_id,
+  d.title,
+  d.content,
+  d.content_text,
+  d.cover,
+  d.metadata,
+  d.created_at,
+  d.updated_at,
+  d.is_archived,
+  d.archived_at,
+  d.is_pinned,
+  d.capsule_unlock_at,
+  d.capsule_locked_at,
+  d.is_deleted,
+  d.deleted_at,
+  COALESCE(
+    json_group_array(
+      CASE
+        WHEN t.id IS NOT NULL THEN json_object('id', t.id, 'name', t.name, 'color', t.color)
+      END
+    ),
+    '[]'
+  ) AS tags_json
+FROM diaries d
+LEFT JOIN diary_tags dt ON dt.diary_id = d.id
+LEFT JOIN tags t ON t.id = dt.tag_id
+WHERE d.is_deleted = 0
+  AND (d.capsule_unlock_at IS NULL OR d.capsule_unlock_at <= ?)
+  AND ${_privateDiaryExclusionSql('d.id')}
+  AND d.diary_id IN ($placeholders)
+GROUP BY d.id
+ORDER BY d.is_pinned DESC, d.updated_at DESC
+''',
+        variables: <Variable<Object>>[
+          Variable<DateTime>(now),
+          for (final id in batch) Variable<String>(id),
+        ],
+        readsFrom: _diaryScopeReadsFrom(DiaryListScope.all, <TableInfo>[
+          diaries,
+          diaryTags,
+          tags,
+        ]),
+      ).get();
+      for (final detail in _mapDiaryWithTagsRows(rows)) {
+        byId[detail.diary.diaryId] = detail;
+      }
+    }
+    // 保持传入的候选顺序（已按 is_pinned DESC, updated_at DESC 排好），并去重。
+    final ordered = <DiaryWithTags>[];
+    final seen = <String>{};
+    for (final id in diaryIds) {
+      if (!seen.add(id)) continue;
+      final detail = byId[id];
+      if (detail != null) ordered.add(detail);
+    }
+    return ordered;
+  }
+
   /// 监听探索页轻量概览数据。
   ///
   /// 只读取统计与卡片展示需要的字段，刻意避开富文本 Delta `content`，

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../http_cancel_token.dart';
@@ -60,7 +61,14 @@ class AiHttp {
         if (name.trim().isNotEmpty) request.headers.set(name.trim(), value);
       });
       if (jsonBody != null) {
-        final bytes = utf8.encode(jsonEncode(jsonBody));
+        // 含大块 base64 图片的多模态请求体积可达数十 MB：交给后台 isolate
+        // 编码 JSON 与 UTF-8，防止主 isolate 同时滞留巨型 JSON 字符串与字节数组。
+        final Uint8List bytes = _containsLargeJsonString(jsonBody)
+            ? await Isolate.run(
+                () => utf8.encode(jsonEncode(jsonBody)),
+                debugName: 'ai.encodeJsonBody',
+              )
+            : utf8.encode(jsonEncode(jsonBody));
         request.contentLength = bytes.length;
         request.add(bytes);
       }
@@ -71,6 +79,25 @@ class AiHttp {
       client.close(force: true);
       throw mapAiTransportError(error, cancelToken);
     }
+  }
+
+  /// 快速扫描请求体是否含大于 32 KiB 的字符串（典型如 base64 编码的图片），
+  /// 命中后转入后台 isolate 编码，避免普通小请求承担 isolate 调度开销。
+  static bool _containsLargeJsonString(Object? node) {
+    if (node is String) return node.length >= 32 * 1024;
+    if (node is Map) {
+      for (final value in node.values) {
+        if (_containsLargeJsonString(value)) return true;
+      }
+      return false;
+    }
+    if (node is List) {
+      for (final item in node) {
+        if (_containsLargeJsonString(item)) return true;
+      }
+      return false;
+    }
+    return false;
   }
 }
 

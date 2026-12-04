@@ -15,6 +15,7 @@ const Duration queryIdleRetention = Duration(seconds: 30);
 /// 返回的回调在结果大小变化时调用，让闲置流的新结果也受合计预算约束。
 void Function() retainQueryWhileRecentlyUsed(
   Ref ref, {
+  Object? groupKey,
   int Function()? estimatedBytes,
 }) {
   final link = ref.keepAlive();
@@ -26,6 +27,7 @@ void Function() retainQueryWhileRecentlyUsed(
     releaseTimer = Timer(queryIdleRetention, () => budget.release(key));
     budget.retain(
       key,
+      groupKey: groupKey,
       bytes: estimatedBytes ?? () => 0,
       release: () {
         releaseTimer?.cancel();

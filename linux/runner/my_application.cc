@@ -1,6 +1,9 @@
 ﻿#include "my_application.h"
 
 #include <cstring>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -13,10 +16,17 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* desktop_window_channel;
+  FlMethodChannel* memory_channel;
   GtkWindow* main_window;
   GtkWidget* header_bar;
   gboolean is_fullscreen;
   gboolean entered_fullscreen_by_app;
+  gboolean is_iconified;
+  guint background_trim_timer_id;
+#if GLIB_CHECK_VERSION(2, 64, 0)
+  GMemoryMonitor* memory_monitor;
+  gulong memory_monitor_handler_id;
+#endif
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -29,6 +39,74 @@ static const gint kMinWindowWidth = 400;
 static const gint kMinWindowHeight = 600;
 static const gchar kDesktopWindowChannelName[] =
     "com.jotsy.diary/desktop_window";
+static const gchar kMemoryChannelName[] = "com.jotsy.diary/memory";
+static const guint kBackgroundTrimDelaySeconds = 3;
+
+static void trim_native_heap() {
+#if defined(__GLIBC__)
+  malloc_trim(0);
+#endif
+}
+
+static void notify_dart_memory_pressure(MyApplication* self,
+                                        const gchar* level) {
+  if (self->memory_channel == nullptr) {
+    return;
+  }
+  g_autoptr(FlValue) args = fl_value_new_map();
+  fl_value_set_string_take(args, "level", fl_value_new_string(level));
+  fl_method_channel_invoke_method(self->memory_channel, "onMemoryPressure",
+                                  args, nullptr, nullptr, nullptr);
+}
+
+static void cancel_background_trim_timer(MyApplication* self) {
+  if (self->background_trim_timer_id != 0) {
+    g_source_remove(self->background_trim_timer_id);
+    self->background_trim_timer_id = 0;
+  }
+}
+
+static gboolean on_background_trim_timeout(gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  self->background_trim_timer_id = 0;
+  if (self->is_iconified) {
+    notify_dart_memory_pressure(self, "background");
+    trim_native_heap();
+  }
+  return G_SOURCE_REMOVE;
+}
+
+#if GLIB_CHECK_VERSION(2, 64, 0)
+static void on_low_memory_warning(GMemoryMonitor* monitor,
+                                  GMemoryMonitorWarningLevel level,
+                                  gpointer user_data) {
+  (void)monitor;
+  (void)level;
+  MyApplication* self = MY_APPLICATION(user_data);
+  notify_dart_memory_pressure(self, "pressure");
+  trim_native_heap();
+}
+#endif
+
+static void memory_method_call_cb(FlMethodChannel* channel,
+                                  FlMethodCall* method_call,
+                                  gpointer user_data) {
+  (void)channel;
+  (void)user_data;
+  g_autoptr(FlMethodResponse) response = nullptr;
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (std::strcmp(method, "trimMemory") == 0) {
+    trim_native_heap();
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to memory method call: %s", error->message);
+  }
+}
 
 static gboolean is_window_fullscreen(MyApplication* self) {
   if (self->is_fullscreen) {
@@ -63,21 +141,40 @@ static gboolean on_main_window_state_event(GtkWidget* widget,
     // fullscreen mode; toggle its visibility alongside the fullscreen state.
     gtk_widget_set_visible(self->header_bar, !fullscreen);
   }
+  const gboolean iconified =
+      (event->new_window_state & GDK_WINDOW_STATE_ICONIFIED) != 0;
+  if (iconified != self->is_iconified) {
+    self->is_iconified = iconified;
+    if (iconified) {
+      cancel_background_trim_timer(self);
+      self->background_trim_timer_id = g_timeout_add_seconds(
+          kBackgroundTrimDelaySeconds, on_background_trim_timeout, self);
+    } else {
+      cancel_background_trim_timer(self);
+    }
+  }
   return FALSE;
 }
 
 static void on_main_window_destroy(GtkWidget* widget, gpointer user_data) {
   (void)widget;
   MyApplication* self = MY_APPLICATION(user_data);
+  cancel_background_trim_timer(self);
   if (self->desktop_window_channel != nullptr) {
     fl_method_channel_set_method_call_handler(self->desktop_window_channel,
                                               nullptr, nullptr, nullptr);
     g_clear_object(&self->desktop_window_channel);
   }
+  if (self->memory_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->memory_channel, nullptr,
+                                              nullptr, nullptr);
+    g_clear_object(&self->memory_channel);
+  }
   self->main_window = nullptr;
   self->header_bar = nullptr;
   self->is_fullscreen = FALSE;
   self->entered_fullscreen_by_app = FALSE;
+  self->is_iconified = FALSE;
 }
 
 static void set_linux_fullscreen(MyApplication* self, gboolean enabled) {
@@ -230,12 +327,28 @@ static void my_application_activate(GApplication* application) {
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlBinaryMessenger* messenger =
+      fl_engine_get_binary_messenger(fl_view_get_engine(view));
   self->desktop_window_channel = fl_method_channel_new(
-      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
-      kDesktopWindowChannelName, FL_METHOD_CODEC(codec));
+      messenger, kDesktopWindowChannelName, FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->desktop_window_channel,
                                             desktop_window_method_call_cb, self,
                                             nullptr);
+  self->memory_channel = fl_method_channel_new(messenger, kMemoryChannelName,
+                                               FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->memory_channel, memory_method_call_cb, self, nullptr);
+
+#if GLIB_CHECK_VERSION(2, 64, 0)
+  if (self->memory_monitor == nullptr) {
+    self->memory_monitor = g_memory_monitor_dup_default();
+    if (self->memory_monitor != nullptr) {
+      self->memory_monitor_handler_id = g_signal_connect(
+          self->memory_monitor, "low-memory-warning",
+          G_CALLBACK(on_low_memory_warning), self);
+    }
+  }
+#endif
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -280,10 +393,26 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  cancel_background_trim_timer(self);
+#if GLIB_CHECK_VERSION(2, 64, 0)
+  if (self->memory_monitor != nullptr) {
+    if (self->memory_monitor_handler_id != 0) {
+      g_signal_handler_disconnect(self->memory_monitor,
+                                  self->memory_monitor_handler_id);
+      self->memory_monitor_handler_id = 0;
+    }
+    g_clear_object(&self->memory_monitor);
+  }
+#endif
   if (self->desktop_window_channel != nullptr) {
     fl_method_channel_set_method_call_handler(self->desktop_window_channel,
                                               nullptr, nullptr, nullptr);
     g_clear_object(&self->desktop_window_channel);
+  }
+  if (self->memory_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->memory_channel, nullptr,
+                                              nullptr, nullptr);
+    g_clear_object(&self->memory_channel);
   }
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);

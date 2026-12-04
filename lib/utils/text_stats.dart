@@ -270,4 +270,7 @@ abstract final class DiaryWordCounts {
     }
     return count;
   }
+
+  /// 清空字数缓存（内存压力或数据目录迁移时调用）。
+  static void clearCache() => _cache.clear();
 }

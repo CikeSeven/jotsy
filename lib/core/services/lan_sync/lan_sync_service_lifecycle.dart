@@ -89,7 +89,12 @@ extension _Lifecycle on LanSyncService {
   /// 取消告知；两步在同一拍里完成，中间插不进别的事件。
   Future<void> _dispose() async {
     _disposed = true;
-    if (!_started) return;
+    if (!_started) {
+      _state.dispose();
+      _qr.dispose();
+      await _events.close();
+      return;
+    }
     DataArchiveService.replacedAllListeners.remove(noteDataReplacedByRestore);
     _auto.pause();
     editing.changes?.removeListener(_auto.editingChanged);
@@ -115,6 +120,10 @@ extension _Lifecycle on LanSyncService {
     await _discovery?.dispose();
     await _store.flush();
     _store.dispose();
+    await _syncState.unload();
+    await _mediaIndex.unload();
+    _state.dispose();
+    _qr.dispose();
     await _events.close();
   }
 
@@ -139,6 +148,11 @@ extension _Lifecycle on LanSyncService {
     } else {
       _auto.pause();
       _updateNetwork();
+      // 退到后台且无进行中会话时卸载内存中的检查点/历史与媒体索引，下次同步按需重读。
+      if (_active == null) {
+        unawaited(_syncState.unload());
+        unawaited(_mediaIndex.unload());
+      }
     }
   }
 

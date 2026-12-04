@@ -236,6 +236,25 @@ class ExploreDiaryOverview {
   final String? cover;
 }
 
+/// 导出日记筛选页的轻量候选条目：只含筛选与计数必需的字段，不携带正文。
+///
+/// 用户在导出页反复切换日期范围、标签与归档开关时，避免把整库富文本
+/// `content` JSON 持续常驻在内存里；真正点击导出时再按命中的 `diaryId`
+/// 一次性读取完整 `DiaryWithTags`。
+class DiaryExportCandidate {
+  const DiaryExportCandidate({
+    required this.diaryId,
+    required this.createdAt,
+    required this.isArchived,
+    required this.tagIds,
+  });
+
+  final String diaryId;
+  final DateTime createdAt;
+  final bool isArchived;
+  final List<int> tagIds;
+}
+
 /// 首页快速滚动条的时间轴条目：列表里一篇日记的排序依据，不带正文与标签。
 ///
 /// 由 `watchDiaryTimeline` 按首页列表的同一筛选与排序给出全部篇目，滚动条

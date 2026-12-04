@@ -25,11 +25,11 @@ class LongImageTileCache {
     bool Function(Object key)? evict,
   }) : _customEvict = evict;
 
-  /// 长图分片允许占用全局 ImageCache 的默认字节预算（48 MB，RGBA 估算）。
-  static const int defaultMaxBytes = 48 * 1024 * 1024;
+  /// 长图分片允许占用全局 ImageCache 的默认字节预算（24 MB，RGBA 估算）。
+  static const int defaultMaxBytes = 24 * 1024 * 1024;
 
   /// 长图分片默认最大保留片数。
-  static const int defaultMaxEntries = 20;
+  static const int defaultMaxEntries = 12;
 
   static LongImageTileCache instance = LongImageTileCache();
 
@@ -98,6 +98,41 @@ class LongImageTileCache {
       configuration: removed?.configuration ?? configuration,
       includeLive: includeLive,
     );
+  }
+
+  /// 驱逐全部非活跃分片（切后台或内存压力时释放已离屏但仍留在热缓存里的纹理，
+  /// 正在视口中挂载的活跃分片保持不动）。
+  void evictAllInactive() {
+    final toRemove = <Object>[
+      for (final entry in _entries.entries)
+        if (entry.value.activeRefs <= 0) entry.key,
+    ];
+    for (final key in toRemove) {
+      final removed = _entries.remove(key);
+      if (removed != null) {
+        _trackedBytes -= removed.bytes;
+      }
+      _evictKey(
+        key,
+        configuration: removed?.configuration ?? ImageConfiguration.empty,
+        includeLive: false,
+      );
+    }
+  }
+
+  /// 清空整份分片账本并驱逐已追踪条目（数据目录迁移时调用）。
+  void clear() {
+    final snapshot = _entries.entries.toList(growable: false);
+    _generation += 1;
+    _entries.clear();
+    _trackedBytes = 0;
+    for (final entry in snapshot) {
+      _evictKey(
+        entry.key,
+        configuration: entry.value.configuration,
+        includeLive: true,
+      );
+    }
   }
 
   /// 测试用：重置账本（不触发驱逐回调）。

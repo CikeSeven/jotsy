@@ -71,7 +71,20 @@ class DiaryMediaReferences {
 
   void _record(String mention) {
     final key = diaryMediaKeyOf(mention);
-    if (key != null) _keys.add(key);
+    if (key != null) {
+      _keys.add(key);
+      // 单纯一条指向该键的路径已由 _keys 精确覆盖，不再重复塞进 _mentions，
+      // 避免内存翻倍且让 contains() 在常规路径保持 O(1)。只有当字符串里可能
+      // 夹带多条路径或额外文本时，才保留到 _mentions 做子串兜底。
+      final prefixEnd = mention.length - key.length;
+      if (prefixEnd >= 0 &&
+          mention.endsWith(key) &&
+          !backupMediaDirectories.any(
+            (dir) => mention.indexOf(dir) < prefixEnd,
+          )) {
+        return;
+      }
+    }
     _mentions.add(mention);
   }
 

@@ -19,70 +19,72 @@ final aiMemoryAvailableProvider = Provider<bool>(
   (Ref ref) => ref.watch(aiModuleAvailableProvider(AiModule.memory)),
 );
 
-/// 全部非删除记忆条目实时流。
-final aiMemoriesProvider = StreamProvider<List<AiMemoryRow>>(
+/// 全部非删除记忆条目实时流（离开记忆页自动释放 SQLite 监听与行缓存）。
+final aiMemoriesProvider = StreamProvider.autoDispose<List<AiMemoryRow>>(
   (Ref ref) => ref.watch(appDatabaseProvider).watchAiMemories(),
 );
 
 /// 指定状态的记忆条目实时流（如 pending / deleted / active）。
-final aiMemoriesByStatusProvider =
-    StreamProvider.family<List<AiMemoryRow>, String>(
+final aiMemoriesByStatusProvider = StreamProvider.autoDispose
+    .family<List<AiMemoryRow>, String>(
       (Ref ref, String status) =>
           ref.watch(appDatabaseProvider).watchAiMemories(status: status),
     );
 
 /// 关联到某个实体的记忆条目实时流。
-final aiMemoriesForEntityProvider =
-    StreamProvider.family<List<AiMemoryRow>, String>(
+final aiMemoriesForEntityProvider = StreamProvider.autoDispose
+    .family<List<AiMemoryRow>, String>(
       (Ref ref, String entityId) =>
           ref.watch(appDatabaseProvider).watchAiMemories(entityId: entityId),
     );
 
 /// 单条记忆实时流。
-final aiMemoryProvider = StreamProvider.family<AiMemoryRow?, String>(
-  (Ref ref, String memoryId) =>
-      ref.watch(appDatabaseProvider).watchAiMemory(memoryId),
-);
+final aiMemoryProvider = StreamProvider.autoDispose
+    .family<AiMemoryRow?, String>(
+      (Ref ref, String memoryId) =>
+          ref.watch(appDatabaseProvider).watchAiMemory(memoryId),
+    );
 
 /// 单条记忆 / 实体的来源实时流。
-final aiMemorySourcesProvider =
-    StreamProvider.family<List<AiMemorySourceRow>, String>(
+final aiMemorySourcesProvider = StreamProvider.autoDispose
+    .family<List<AiMemorySourceRow>, String>(
       (Ref ref, String memoryId) =>
           ref.watch(appDatabaseProvider).watchAiMemorySources(memoryId),
     );
 
 /// 待确认条数。
-final aiPendingMemoryCountProvider = StreamProvider<int>(
+final aiPendingMemoryCountProvider = StreamProvider.autoDispose<int>(
   (Ref ref) => ref.watch(appDatabaseProvider).watchPendingAiMemoryCount(),
 );
 
 /// 活跃记忆条数。
-final aiActiveMemoryCountProvider = StreamProvider<int>(
+final aiActiveMemoryCountProvider = StreamProvider.autoDispose<int>(
   (Ref ref) => ref.watch(appDatabaseProvider).watchActiveAiMemoryCount(),
 );
 
 /// 全部非删除实体（人物 / 地点 / 宠物 / 组织）实时流。
-final aiMemoryEntitiesProvider = StreamProvider<List<AiMemoryEntityRow>>(
-  (Ref ref) => ref.watch(appDatabaseProvider).watchAiMemoryEntities(),
-);
+final aiMemoryEntitiesProvider =
+    StreamProvider.autoDispose<List<AiMemoryEntityRow>>(
+      (Ref ref) => ref.watch(appDatabaseProvider).watchAiMemoryEntities(),
+    );
 
 /// 单个实体实时流。
-final aiMemoryEntityProvider =
-    StreamProvider.family<AiMemoryEntityRow?, String>(
+final aiMemoryEntityProvider = StreamProvider.autoDispose
+    .family<AiMemoryEntityRow?, String>(
       (Ref ref, String entityId) =>
           ref.watch(appDatabaseProvider).watchAiMemoryEntity(entityId),
     );
 
 /// 记忆修改日志（空字符串为全局最近日志）。
-final aiMemoryLogsProvider =
-    StreamProvider.family<List<AiMemoryLogRow>, String>(
+final aiMemoryLogsProvider = StreamProvider.autoDispose
+    .family<List<AiMemoryLogRow>, String>(
       (Ref ref, String targetId) => ref
           .watch(appDatabaseProvider)
           .watchAiMemoryLogs(targetId: targetId.isEmpty ? null : targetId),
     );
 
 /// 最近的整理运行记录。
-final aiMemoryRunsProvider = StreamProvider<List<AiMemoryRunRow>>(
+final aiMemoryRunsProvider = StreamProvider.autoDispose<List<AiMemoryRunRow>>(
   (Ref ref) => ref.watch(appDatabaseProvider).watchAiMemoryRuns(),
 );
 

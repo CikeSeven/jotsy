@@ -86,12 +86,14 @@ class DiaryLinkCandidateItem extends StatelessWidget {
     );
     final cover = candidate.cover;
     if (cover == null) return icon;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final px = (32 * MediaQuery.devicePixelRatioOf(context)).round();
     return SizedBox.expand(
       child: CoverCroppedImage(
         image: boundedImageProvider(
           resolveDiaryImageProvider(cover),
-          width: (32 * dpr).round(),
+          width: px,
+          height: px,
+          cover: true,
         ),
         errorBuilder: (_, _, _) => Center(child: icon),
       ),

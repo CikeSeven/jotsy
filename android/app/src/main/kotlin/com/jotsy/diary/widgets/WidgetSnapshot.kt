@@ -121,6 +121,11 @@ class WidgetSnapshot private constructor(private val root: JSONObject, val isEmp
     @Volatile private var cachedRaw: String? = null
     @Volatile private var cached: WidgetSnapshot = EMPTY
 
+    fun clearCache() {
+      cachedRaw = null
+      cached = EMPTY
+    }
+
     /** 读最新的快照；原文没变时复用上次解析的结果（每次绘制都会读）。 */
     fun read(preferences: SharedPreferences): WidgetSnapshot {
       val raw = preferences.getString(KEY, null) ?: return EMPTY

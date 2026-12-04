@@ -19,14 +19,41 @@ import kotlin.math.roundToInt
  * RemoteViews 节点数固定 ≤ 9。
  */
 internal object YearPixelsBitmaps {
+  private const val MAX_LAYER_WIDTH = 640
+  private const val MAX_LAYER_HEIGHT = 640
+
   private val cache =
-    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+    object : LruCache<String, Bitmap>(3 * 1024 * 1024) {
       override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+
+  fun clearCache() {
+    cache.evictAll()
+  }
+
+  private fun hasAnyDayInLayer(year: Int, dayBands: IntArray, today: LocalDate, layer: Int): Boolean {
+    var idx = 0
+    for (m in 1..12) {
+      val daysInMonth = YearMonth.of(year, m).lengthOfMonth()
+      for (day in 1..daysInMonth) {
+        val date = LocalDate.of(year, m, day)
+        val band =
+          when {
+            date.isAfter(today) -> -1
+            idx < dayBands.size -> dayBands[idx]
+            else -> 0
+          }
+        idx++
+        if (band == layer) return true
+      }
+    }
+    return false
+  }
 
   /**
    * 4×2 一月一行像素阵（12 行 × 31 列）。
    * [layer]: `-1` = 未来日子、`0` = 已过但未记、`1..5` = 五档心情。
+   * 当该层没有任何一天时返回 null，跳过空白位图分配与 RemoteViews 传输。
    */
   fun rowsLayer(
     context: Context,
@@ -36,11 +63,12 @@ internal object YearPixelsBitmaps {
     widthDp: Float,
     heightDp: Float,
     layer: Int,
-  ): Bitmap {
+  ): Bitmap? {
+    if (!hasAnyDayInLayer(year, dayBands, today, layer)) return null
     val metrics = context.resources.displayMetrics
     val d = metrics.density
-    val wPx = (widthDp * d).roundToInt().coerceIn(32, 1024)
-    val hPx = (heightDp * d).roundToInt().coerceIn(24, 512)
+    val wPx = (widthDp * d).roundToInt().coerceIn(32, MAX_LAYER_WIDTH)
+    val hPx = (heightDp * d).roundToInt().coerceIn(24, 384)
     val key = "yp_rows|$year|${dayBands.contentHashCode()}|$today|$wPx|$hPx|$layer"
     cache.get(key)?.let { return it }
 
@@ -48,11 +76,13 @@ internal object YearPixelsBitmaps {
     val canvas = Canvas(bmp)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
-    val gap = 2f * d
+    val scale = wPx.toFloat() / (widthDp * d).coerceAtLeast(1f)
+    val effD = d * scale
+    val gap = 2f * effD
     val cellW = (wPx - 30f * gap) / 31f
     val cellH = (hPx - 11f * gap) / 12f
     val cell = minOf(cellW, cellH).coerceAtLeast(1.5f)
-    val radius = (cell * 0.28f).coerceAtMost(2.5f * d)
+    val radius = (cell * 0.28f).coerceAtMost(2.5f * effD)
     val totalW = 31f * cell + 30f * gap
     val totalH = 12f * cell + 11f * gap
     val ox = (wPx - totalW) / 2f
@@ -84,6 +114,7 @@ internal object YearPixelsBitmaps {
   /**
    * 4×4 十二个小月历（4 列 × 3 行）的一层像素。
    * [layer]: `-1` = 未来、`0` = 未记、`1..5` = 五档心情。
+   * 当该层没有任何一天时返回 null，跳过空白位图分配与 RemoteViews 传输。
    */
   fun miniGridLayer(
     context: Context,
@@ -94,11 +125,16 @@ internal object YearPixelsBitmaps {
     widthDp: Float,
     heightDp: Float,
     layer: Int,
-  ): Bitmap {
+  ): Bitmap? {
+    if (!hasAnyDayInLayer(year, dayBands, today, layer)) return null
     val metrics = context.resources.displayMetrics
     val d = metrics.density
-    val wPx = (widthDp * d).roundToInt().coerceIn(64, 1024)
-    val hPx = (heightDp * d).roundToInt().coerceIn(64, 1024)
+    val rawW = (widthDp * d).coerceAtLeast(64f)
+    val rawH = (heightDp * d).coerceAtLeast(64f)
+    val scale = minOf(1f, MAX_LAYER_WIDTH / rawW, MAX_LAYER_HEIGHT / rawH)
+    val wPx = (rawW * scale).roundToInt().coerceIn(64, MAX_LAYER_WIDTH)
+    val hPx = (rawH * scale).roundToInt().coerceIn(64, MAX_LAYER_HEIGHT)
+    val effD = d * scale
     val key = "yp_grid|$year|$firstWeekday|${dayBands.contentHashCode()}|$today|$wPx|$hPx|$layer"
     cache.get(key)?.let { return it }
 
@@ -106,7 +142,7 @@ internal object YearPixelsBitmaps {
     val canvas = Canvas(bmp)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
-    val layout = MiniGridMetrics(wPx.toFloat(), hPx.toFloat(), d)
+    val layout = MiniGridMetrics(wPx.toFloat(), hPx.toFloat(), effD)
     var idx = 0
     for (m in 1..12) {
       val colM = (m - 1) % 4
@@ -152,21 +188,26 @@ internal object YearPixelsBitmaps {
     widthDp: Float,
     heightDp: Float,
     currentOnly: Boolean,
-  ): Bitmap {
+  ): Bitmap? {
+    if (currentOnly && currentMonth !in 1..12) return null
     val metrics = context.resources.displayMetrics
     val d = metrics.density
-    val wPx = (widthDp * d).roundToInt().coerceIn(64, 1024)
-    val hPx = (heightDp * d).roundToInt().coerceIn(64, 1024)
+    val rawW = (widthDp * d).coerceAtLeast(64f)
+    val rawH = (heightDp * d).coerceAtLeast(64f)
+    val scale = minOf(1f, MAX_LAYER_WIDTH / rawW, MAX_LAYER_HEIGHT / rawH)
+    val wPx = (rawW * scale).roundToInt().coerceIn(64, MAX_LAYER_WIDTH)
+    val hPx = (rawH * scale).roundToInt().coerceIn(64, MAX_LAYER_HEIGHT)
+    val effD = d * scale
     val key = "yp_lbl|${monthLabels.hashCode()}|$currentMonth|$wPx|$hPx|$currentOnly"
     cache.get(key)?.let { return it }
 
     val bmp = Bitmap.createBitmap(metrics, wPx, hPx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
-    val layout = MiniGridMetrics(wPx.toFloat(), hPx.toFloat(), d)
+    val layout = MiniGridMetrics(wPx.toFloat(), hPx.toFloat(), effD)
     val paint =
       Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         color = Color.WHITE
-        textSize = 9.5f * d
+        textSize = 9.5f * effD
         typeface = if (currentOnly) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
       }
     val baseline = -paint.ascent()

@@ -306,6 +306,7 @@ class AppBackgroundSlot extends ChangeNotifier {
         ? GlassBackdropSample(
             link: contentGlassLink,
             image: image.image,
+            imageKey: image.key,
             alignment: background.alignment,
             underColor: ExpressiveSurfaces.pageBackground(scheme),
             scrim: scrim,

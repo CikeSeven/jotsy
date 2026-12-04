@@ -166,10 +166,8 @@ class _ImageTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final rect = tile.rect;
-    // 只按格子的长边给解码目标（另一边交给安全上限、按比例解码），cover
-    // 裁切后不发糊；与探索页缩略图同一做法。
-    final wide = rect.width >= rect.height;
-    final extent = ((wide ? rect.width : rect.height) * dpr).round();
+    final decodeWidth = (rect.width * dpr).round().clamp(1, 1600);
+    final decodeHeight = (rect.height * dpr).round().clamp(1, 1600);
     final image = ClipRRect(
       borderRadius: tile.radius,
       child: ColoredBox(
@@ -177,8 +175,9 @@ class _ImageTile extends StatelessWidget {
         child: CoverCroppedImage(
           image: boundedImageProvider(
             diaryImageProvider(source),
-            width: wide ? extent : null,
-            height: wide ? null : extent,
+            width: decodeWidth,
+            height: decodeHeight,
+            cover: true,
           ),
           width: rect.width,
           height: rect.height,

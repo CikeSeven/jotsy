@@ -238,6 +238,7 @@ final pagedDiariesProvider = StreamProvider.autoDispose
       var retainedBytes = 0;
       final checkBudget = retainQueryWhileRecentlyUsed(
         ref,
+        groupKey: ('paged', query.timelineKey),
         estimatedBytes: () => retainedBytes,
       );
       final db = ref.watch(appDatabaseProvider);
@@ -252,24 +253,7 @@ final pagedDiariesProvider = StreamProvider.autoDispose
             matchComments: query.matchComments,
           )
           .map((items) {
-            // family 的多个分页窗口会短暂并存；除了 30 秒时限，也限制闲置
-            // 窗口合计的文本。按 UTF-16 两字节和每行/标签的固定开销估计，
-            // 不把活动窗口算进来，更不为省内存截断用户当前看到的正文。
-            retainedBytes = items.fold(0, (total, item) {
-              final diary = item.diary;
-              return total +
-                  256 +
-                  2 *
-                      (diary.title.length +
-                          diary.content.length +
-                          diary.contentText.length +
-                          diary.metadata.length +
-                          (diary.cover?.length ?? 0) +
-                          item.tags.fold(
-                            0,
-                            (units, tag) => units + tag.name.length + 32,
-                          ));
-            });
+            retainedBytes = estimateDiaryWithTagsListBytes(items);
             checkBudget();
             final hasMore = items.length > query.limit;
             return PagedDiariesResult(
@@ -300,39 +284,40 @@ const int diaryFirstPageSize = 20;
 /// 未收录，本子里按本子的排序）。恢复到某本日记本时还要等书架流
 /// `notebooksProvider` 第一次到达：日记页按它解析范围，书架没到时会先按
 /// “什么都不匹配”查询、闪一下空列表。
-final startupDiariesProvider = Provider<AsyncValue<PagedDiariesResult>>((
-  Ref ref,
-) {
-  final settings = ref.watch(settingsServiceProvider).asData?.value;
-  final restored = ref.watch(homeNotebookScopeRestoreProvider).value;
-  if (settings == null || restored == null) {
-    return const AsyncValue<PagedDiariesResult>.loading();
-  }
-  if (restored.state.notebookId != null &&
-      !ref.watch(
-        notebooksProvider.select((async) => async.hasValue || async.hasError),
-      )) {
-    return const AsyncValue<PagedDiariesResult>.loading();
-  }
-  final notebookSort = restored.sort;
-  final sortMode = notebookSort == null
-      ? DiaryViewPreferences.fromRaw(
-          sortRaw: settings.diarySortModeRaw,
-          layoutRaw: settings.diaryLayoutModeRaw,
-        ).sortMode
-      : diarySortModeForNotebook(notebookSort);
-  return ref.watch(
-    pagedDiariesProvider(
-      DiaryPageQuery(
-        keyword: '',
-        requiredTagIds: const <int>[],
-        limit: diaryFirstPageSize,
-        sortMode: sortMode,
-        scope: restored.scope,
-      ),
-    ),
-  );
-});
+final startupDiariesProvider =
+    Provider.autoDispose<AsyncValue<PagedDiariesResult>>((Ref ref) {
+      final settings = ref.watch(settingsServiceProvider).asData?.value;
+      final restored = ref.watch(homeNotebookScopeRestoreProvider).value;
+      if (settings == null || restored == null) {
+        return const AsyncValue<PagedDiariesResult>.loading();
+      }
+      if (restored.state.notebookId != null &&
+          !ref.watch(
+            notebooksProvider.select(
+              (async) => async.hasValue || async.hasError,
+            ),
+          )) {
+        return const AsyncValue<PagedDiariesResult>.loading();
+      }
+      final notebookSort = restored.sort;
+      final sortMode = notebookSort == null
+          ? DiaryViewPreferences.fromRaw(
+              sortRaw: settings.diarySortModeRaw,
+              layoutRaw: settings.diaryLayoutModeRaw,
+            ).sortMode
+          : diarySortModeForNotebook(notebookSort);
+      return ref.watch(
+        pagedDiariesProvider(
+          DiaryPageQuery(
+            keyword: '',
+            requiredTagIds: const <int>[],
+            limit: diaryFirstPageSize,
+            sortMode: sortMode,
+            scope: restored.scope,
+          ),
+        ),
+      );
+    });
 
 /// 搜索页独立数据源（关键词 + 标签 + 筛选 + 范围）。
 ///
@@ -344,7 +329,12 @@ final searchDiariesProvider = StreamProvider.autoDispose
       Ref ref,
       DiaryPageQuery query,
     ) {
-      retainQueryWhileRecentlyUsed(ref);
+      var retainedBytes = 0;
+      final checkBudget = retainQueryWhileRecentlyUsed(
+        ref,
+        groupKey: ('search', query.timelineKey),
+        estimatedBytes: () => retainedBytes,
+      );
       final db = ref.watch(appDatabaseProvider);
       final fetchLimit = query.limit + 1;
       return db
@@ -359,6 +349,8 @@ final searchDiariesProvider = StreamProvider.autoDispose
             filter: query.filter,
           )
           .map((items) {
+            retainedBytes = estimateDiaryWithTagsListBytes(items);
+            checkBudget();
             final hasMore = items.length > query.limit;
             return PagedDiariesResult(
               items: hasMore

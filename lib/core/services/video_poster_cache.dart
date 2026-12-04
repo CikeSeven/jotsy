@@ -90,6 +90,13 @@ class VideoPosterCache {
     }
   }
 
+  /// 清空内存元信息与进行中缓存（内存压力或数据目录迁移时调用）。
+  void clearCache() {
+    _infos.clear();
+    _pending.clear();
+    _pendingInfo.clear();
+  }
+
   /// [path] 的封面帧路径，最长边不超过 [maxSide] 像素；见类型说明。
   Future<String?> posterOf(
     String path, {
@@ -118,17 +125,23 @@ class VideoPosterCache {
         )
         .toString();
     return _pending[name] ??= () async {
-      final target = p.join(
-        (await _temporaryDirectory()).path,
-        directoryName,
-        '$name.jpg',
-      );
-      if (await File(target).exists()) return target;
-      final ok = await _withPermit(
-        () => compressor.videoThumbnail(path, target: target, maxSide: maxSide),
-      );
-      if (!ok) _pending.remove(name);
-      return ok ? target : null;
+      try {
+        final target = p.join(
+          (await _temporaryDirectory()).path,
+          directoryName,
+          '$name.jpg',
+        );
+        if (await File(target).exists()) return target;
+        final ok = await _withPermit(
+          () =>
+              compressor.videoThumbnail(path, target: target, maxSide: maxSide),
+        );
+        return ok ? target : null;
+      } finally {
+        // 完成后立即移除进行中 Future，避免长期堆积闭包，也防止磁盘清理缓存后
+        // 永远返回已被删掉的旧路径。
+        _pending.remove(name);
+      }
     }();
   }
 

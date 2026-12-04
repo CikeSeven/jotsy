@@ -665,11 +665,16 @@ class FocusDialMiniPainter extends CustomPainter {
           ),
         ),
         textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(
-        canvas,
-        Offset((s - tp.width) / 2, (s - tp.height) / 2 + s * 0.01),
       );
+      try {
+        tp.layout();
+        tp.paint(
+          canvas,
+          Offset((s - tp.width) / 2, (s - tp.height) / 2 + s * 0.01),
+        );
+      } finally {
+        tp.dispose();
+      }
     }
     canvas.restore();
   }

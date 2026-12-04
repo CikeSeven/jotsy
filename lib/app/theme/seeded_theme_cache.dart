@@ -52,4 +52,7 @@ abstract final class SeededThemeCache {
     }
     return theme;
   }
+
+  /// 清空主题缓存（内存压力或数据目录迁移时调用）。
+  static void clear() => _cache.clear();
 }

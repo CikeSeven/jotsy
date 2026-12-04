@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/services/app_memory_manager.dart';
 import 'todo_focus_audio_synth.dart';
 
 /// 专注页声音播放接口（测试可覆盖此 provider 拦截验证音效调用）。
@@ -78,7 +80,10 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
   double _tickVolume = 0.5;
   bool _disposed = false;
 
-  Future<String?> _ensureFile(String key, Uint8List Function() build) async {
+  Future<String?> _ensureFile(
+    String key,
+    Future<Uint8List> Function() build,
+  ) async {
     final cached = _fileCache[key];
     if (cached != null && await File(cached).exists()) return cached;
     try {
@@ -86,7 +91,7 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
       final path = p.join(dir.path, '$_cachePrefix$key.wav');
       final file = File(path);
       if (!await file.exists()) {
-        final bytes = build();
+        final bytes = await build();
         await file.writeAsBytes(bytes, flush: true);
       }
       _fileCache[key] = path;
@@ -154,9 +159,10 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
       return;
     }
     _currentAmbience = id;
+    // 雨声等长循环环境音合成峰值 ~9 MiB，移到后台 Isolate 避免膨胀主 Isolate 堆与卡顿。
     final path = await _ensureFile(
       'amb_$id',
-      () => TodoFocusAudioSynth.buildAmbienceWav(id),
+      () => _buildAmbienceWavInIsolate(id),
     );
     if (path == null || _disposed || _currentAmbience != id) return;
     final player = _ensureAmbiencePlayer();
@@ -177,21 +183,52 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
   Future<void> stopAmbience() async {
     _currentAmbience = 'none';
     final player = _ambiencePlayer;
+    _ambiencePlayer = null;
     if (player == null) return;
     try {
       await player.stop();
     } catch (_) {
       // 忽略。
     }
+    try {
+      await player.dispose();
+    } catch (_) {
+      // 忽略。
+    }
+  }
+
+  /// 内存压力或退到后台时释放空闲的短音效原生播放器（正在循环播放的环境音保留）。
+  Future<void> releaseIdlePlayers() async {
+    if (_disposed) return;
+    if (_currentAmbience == 'none') {
+      final amb = _ambiencePlayer;
+      _ambiencePlayer = null;
+      if (amb != null) {
+        try {
+          await amb.dispose();
+        } catch (_) {}
+      }
+    }
+    final tick = _tickPlayer;
+    _tickPlayer = null;
+    if (tick != null) {
+      try {
+        await tick.dispose();
+      } catch (_) {}
+    }
+    final chime = _chimePlayer;
+    _chimePlayer = null;
+    if (chime != null) {
+      try {
+        await chime.dispose();
+      } catch (_) {}
+    }
   }
 
   @override
   Future<void> playChime({required bool isBreak}) async {
     final key = isBreak ? 'chime_break' : 'chime_focus';
-    final path = await _ensureFile(
-      key,
-      () => TodoFocusAudioSynth.buildChimeWav(isBreak: isBreak),
-    );
+    final path = await _ensureFile(key, () => _buildChimeWavInIsolate(isBreak));
     await _playSfx(_ensureChimePlayer(), path, _chimeVolume);
   }
 
@@ -200,7 +237,7 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
     final key = high ? 'tick_hi' : 'tick_lo';
     final path = await _ensureFile(
       key,
-      () => TodoFocusAudioSynth.buildClickWav(
+      () async => TodoFocusAudioSynth.buildClickWav(
         freq: high ? 2300 : 1900,
         gain: 0.08,
         durationSeconds: 0.03,
@@ -214,7 +251,7 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
     final key = major ? 'click_major' : 'click_minor';
     final path = await _ensureFile(
       key,
-      () => TodoFocusAudioSynth.buildClickWav(
+      () async => TodoFocusAudioSynth.buildClickWav(
         freq: major ? 1700 : 2500,
         gain: 0.09,
         durationSeconds: 0.03,
@@ -262,9 +299,21 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
   }
 }
 
+Future<Uint8List> _buildAmbienceWavInIsolate(String id) =>
+    Isolate.run(() => TodoFocusAudioSynth.buildAmbienceWav(id));
+
+Future<Uint8List> _buildChimeWavInIsolate(bool isBreak) =>
+    Isolate.run(() => TodoFocusAudioSynth.buildChimeWav(isBreak: isBreak));
+
 /// 专注页声音引擎 provider；测试可覆盖为无副作用的替身。
 final todoFocusSoundEngineProvider = Provider<TodoFocusSoundEngine>((Ref ref) {
   final engine = LocalTodoFocusSoundEngine();
-  ref.onDispose(() => unawaited(engine.dispose()));
+  final unregister = AppMemoryManager.instance.registerTrimmer(
+    (_) => engine.releaseIdlePlayers(),
+  );
+  ref.onDispose(() {
+    unregister();
+    unawaited(engine.dispose());
+  });
   return engine;
 });

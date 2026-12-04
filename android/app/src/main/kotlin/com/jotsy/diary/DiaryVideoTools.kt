@@ -31,7 +31,9 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -61,7 +63,13 @@ class DiaryVideoTools(
   messenger: BinaryMessenger,
 ) {
   private val channel = MethodChannel(messenger, "com.jotsy.diary/video_tools")
-  private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+  private val executor: ExecutorService = ThreadPoolExecutor(
+    1,
+    1,
+    30L,
+    TimeUnit.SECONDS,
+    LinkedBlockingQueue(),
+  ).apply { allowCoreThreadTimeOut(true) }
   private val mainHandler = Handler(Looper.getMainLooper())
   private val jobs = HashMap<Int, TranscodeJob>()
 
@@ -185,16 +193,21 @@ class DiaryVideoTools(
       val frame = frameAt(retriever, 1_000_000L, option, maxSide)
         ?: frameAt(retriever, 0L, option, maxSide)
         ?: return false
-      val scale = min(1.0, maxSide.toDouble() / max(frame.width, frame.height))
-      val scaled = if (scale < 1.0) {
-        Bitmap.createScaledBitmap(
-          frame,
-          max(1, (frame.width * scale).roundToInt()),
-          max(1, (frame.height * scale).roundToInt()),
-          true,
-        ).also { if (it !== frame) frame.recycle() }
-      } else {
-        frame
+      val scaled = try {
+        val scale = min(1.0, maxSide.toDouble() / max(frame.width, frame.height))
+        if (scale < 1.0) {
+          Bitmap.createScaledBitmap(
+            frame,
+            max(1, (frame.width * scale).roundToInt()),
+            max(1, (frame.height * scale).roundToInt()),
+            true,
+          ).also { if (it !== frame) frame.recycle() }
+        } else {
+          frame
+        }
+      } catch (error: Throwable) {
+        if (!frame.isRecycled) frame.recycle()
+        throw error
       }
       target.parentFile?.mkdirs()
       val staging = File(target.parentFile, "${target.name}.tmp-${System.nanoTime()}")
@@ -351,6 +364,7 @@ class DiaryVideoTools(
       if (finished) return
       finished = true
       mainHandler.removeCallbacks(poll)
+      transformer = null
       jobs.remove(id)
       try {
         answer()

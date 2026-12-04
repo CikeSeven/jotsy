@@ -305,10 +305,15 @@ class _HeatmapPainter extends CustomPainter {
         text: TextSpan(text: label, style: labelStyle),
         textDirection: textDirection,
         maxLines: 1,
-      )..layout();
-      final x = column * (cell + gap);
-      if (x + painter.width > size.width) continue;
-      painter.paint(canvas, Offset(x, 0));
+      );
+      try {
+        painter.layout();
+        final x = column * (cell + gap);
+        if (x + painter.width > size.width) continue;
+        painter.paint(canvas, Offset(x, 0));
+      } finally {
+        painter.dispose();
+      }
     }
     final radius = Radius.circular(math.max(2, cell * 0.25));
     final start = data.start;

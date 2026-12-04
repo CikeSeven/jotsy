@@ -50,13 +50,18 @@ abstract final class LivePhotoService {
     _debugTemporaryDirectory = value;
   }
 
-  /// 测试用：清空内存缓存与进行中的映射。
-  @visibleForTesting
-  static void debugReset() {
+  /// 清空内存探测缓存（内存压力或数据目录迁移时调用）。
+  static void clearCache() {
     _epoch++;
     _cache.clear();
     _pendingResolve.clear();
     _pendingExtract.clear();
+  }
+
+  /// 测试用：清空内存缓存与进行中的映射。
+  @visibleForTesting
+  static void debugReset() {
+    clearCache();
     _debugTemporaryDirectory = null;
   }
 

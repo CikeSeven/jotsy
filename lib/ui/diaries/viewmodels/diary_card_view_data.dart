@@ -24,9 +24,6 @@ import 'diary_leading_line.dart';
 /// `(diaryId, updatedAt)` 为键做固定容量 LRU 缓存；无副作用。
 class DiaryCardViewData {
   DiaryCardViewData._(
-    this._explicitCover,
-    this._contentJson,
-    this._contentText,
     this._retainedTextUnits, {
     required this.moodEmoji,
     required this.weather,
@@ -34,6 +31,14 @@ class DiaryCardViewData {
     required this.location,
     required this.energyLevel,
     required this.previewText,
+    required this.leadingLine,
+    required this.previewTextAfterLeadingLine,
+    required this.wordCount,
+    required this.explicitCover,
+    required this.previewCover,
+    required this.media,
+    required this.mindMap,
+    required this.collageImages,
   });
 
   /// 解析（或从缓存取回）指定日记的展示数据。
@@ -47,8 +52,8 @@ class DiaryCardViewData {
     }
     final data = DiaryCardViewData._parse(diary);
     // 条目数不能代表内存成本：600 篇长文或内嵌 data URI 可远超可用内存。
-    // 以保留的原始文本总量再设一层预算；单篇超预算仍正常展示，但不长期缓存，
-    // 也不为它挤掉全部普通条目。这里只控制派生数据缓存，不改动日记内容。
+    // 以原始文本权重再设一层预算；单篇超预算仍正常展示，但不长期缓存，
+    // 也不为它挤掉全部普通条目。缓存对象本身不保留原始正文字符串。
     if (data._retainedTextUnits > cacheTextCodeUnitLimit) {
       return data;
     }
@@ -64,10 +69,29 @@ class DiaryCardViewData {
 
   factory DiaryCardViewData._parse(Diary diary) {
     final context = _decodeContext(diary.metadata);
-    return DiaryCardViewData._(
-      diary.cover,
-      diary.content,
+    final rawCover = diary.cover?.trim();
+    final explicitCover = rawCover == null || rawCover.isEmpty
+        ? null
+        : rawCover;
+    final leadingLine = DiaryLeadingLine.of(
       diary.contentText,
+      maxLength: previewTextMaxLength,
+    );
+    final previewText = _buildPreviewText(diary.contentText);
+    final previewTextAfterLeadingLine = _buildPreviewText(
+      diary.contentText,
+      start: leadingLine?.restStart ?? diary.contentText.length,
+    );
+    final wordCount = DiaryWordCounts.of(
+      diaryId: diary.diaryId,
+      updatedAt: diary.updatedAt,
+      text: diary.contentText,
+    );
+    final media = DiaryCardMediaSummary.scan(diary.content);
+    final previewCover = explicitCover ?? media.images.firstOrNull;
+    final mindMap = storedDiaryMindMapPage(diary.content);
+    final collageImages = _resolveCollageImages(previewCover, media);
+    return DiaryCardViewData._(
       diary.content.length +
           diary.contentText.length +
           diary.metadata.length +
@@ -81,7 +105,15 @@ class DiaryCardViewData {
         String value => double.tryParse(value),
         _ => null,
       },
-      previewText: _buildPreviewText(diary.contentText),
+      previewText: previewText,
+      leadingLine: leadingLine,
+      previewTextAfterLeadingLine: previewTextAfterLeadingLine,
+      wordCount: wordCount,
+      explicitCover: explicitCover,
+      previewCover: previewCover,
+      media: media,
+      mindMap: mindMap,
+      collageImages: collageImages,
     );
   }
 
@@ -89,7 +121,7 @@ class DiaryCardViewData {
   /// 测量整篇纯文本。
   static const int previewTextMaxLength = 240;
 
-  /// 缓存所保留的原始文本预算（UTF-16 码元）；不含派生对象/图片解码内存。
+  /// 缓存所对应原始文本权重预算（UTF-16 码元）；对象本身已剥离原始正文。
   static const int cacheTextCodeUnitLimit = 4 * 1024 * 1024;
   static const int _maxEntries = 600;
   static final LinkedHashMap<String, DiaryCardViewData> _cache =
@@ -109,59 +141,44 @@ class DiaryCardViewData {
   /// 单行化、去首尾空白并截断后的正文摘要；可能为空字符串。
   final String previewText;
 
-  final String? _explicitCover;
-  final String _contentJson;
-  final String _contentText;
-
   /// 正文第一行（单行化，最长 [previewTextMaxLength]）；没写标题的日记用它
-  /// 当标题行。正文没有文字时为 null。懒计算：写了标题的日记用不到。
-  late final DiaryLeadingLine? leadingLine = DiaryLeadingLine.of(
-    _contentText,
-    maxLength: previewTextMaxLength,
-  );
+  /// 当标题行。正文没有文字时为 null。
+  final DiaryLeadingLine? leadingLine;
 
   /// 第一行顶替标题时的摘要：从第二行起，不重复已当作标题的那一行；第一行
   /// 之后没有文字时为空字符串。
-  late final String previewTextAfterLeadingLine = _buildPreviewText(
-    _contentText,
-    start: leadingLine?.restStart ?? _contentText.length,
-  );
+  final String previewTextAfterLeadingLine;
 
-  /// 正文字数（口径见 [TextStats]）。懒计算：只有显示字数角标的样式才会
-  /// 扫描整段纯文本。
-  late final int wordCount = TextStats.countWords(_contentText);
+  /// 正文字数（口径见 [TextStats]）。
+  final int wordCount;
 
   /// 日记里手动设置的封面（去首尾空白）；没设时为 null。
-  late final String? explicitCover = _resolveExplicitCover();
+  final String? explicitCover;
 
   /// 预览封面：显式封面字段优先，否则取正文中第一张图片。
-  /// 懒计算：未解封胶囊等不展示封面的场景不必解析整段正文。
-  late final String? previewCover =
-      explicitCover ?? firstImageInContent(_contentJson);
+  final String? previewCover;
 
   /// 日记卡片用的封面：[firstImage] 对应卡片样式的“用正文第一张图当封面”
-  /// （`DiaryCardContentStyle.firstImageCover`）。关闭时只认显式封面，也就
-  /// 不解析正文；开启时同 [previewCover]。多图拼贴以封面打头（[collageImages]），
-  /// 关闭时没有显式封面的日记因此也不拼贴正文图片。
+  /// （`DiaryCardContentStyle.firstImageCover`）。关闭时只认显式封面；开启时
+  /// 同 [previewCover]。多图拼贴以封面打头（[collageImages]），关闭时没有
+  /// 显式封面的日记因此也不拼贴正文图片。
   String? cardCover({required bool firstImage}) =>
       firstImage ? previewCover : explicitCover;
 
-  /// 正文媒体概况（图片、录音、视频、附件）。懒计算：只有开启多图拼贴或
-  /// 媒体角标的样式才会扫描整段正文。
-  late final DiaryCardMediaSummary media = DiaryCardMediaSummary.scan(
-    _contentJson,
-  );
+  /// 正文媒体概况（图片、录音、视频、附件）。
+  final DiaryCardMediaSummary media;
 
   /// 导图日记的导图（正文就是一张导图时），卡片画它的缩略图；不是导图日记
-  /// 时为 null。懒计算，先在原文里找 `mind_map` 块的片段，普通日记不解析
-  /// 整篇正文。
-  late final MindMapDocument? mindMap = storedDiaryMindMapPage(_contentJson);
+  /// 时为 null。
+  final MindMapDocument? mindMap;
 
   /// 多图拼贴使用的图片：预览封面在前，再接正文中其余的图片，最多三张。
-  late final List<String> collageImages = _resolveCollageImages();
+  final List<String> collageImages;
 
-  List<String> _resolveCollageImages() {
-    final cover = previewCover;
+  static List<String> _resolveCollageImages(
+    String? cover,
+    DiaryCardMediaSummary media,
+  ) {
     if (cover == null) {
       return const <String>[];
     }
@@ -175,11 +192,6 @@ class DiaryCardViewData {
       }
     }
     return List<String>.unmodifiable(images);
-  }
-
-  String? _resolveExplicitCover() {
-    final explicit = _explicitCover?.trim();
-    return explicit == null || explicit.isEmpty ? null : explicit;
   }
 
   /// 任一代正文中的第一张图片；无图或正文损坏时为

@@ -1,7 +1,10 @@
 package com.jotsy.diary
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.media.ExifInterface
 import android.os.Build
@@ -11,7 +14,9 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -41,12 +46,23 @@ class DiaryImageTranscoder(
   messenger: BinaryMessenger,
 ) {
   private val channel = MethodChannel(messenger, "com.jotsy.diary/image_transcode")
-  private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+  // 空闲 30 秒后回收原生工作线程栈，避免启动后长期占用空转线程。
+  private val executor: ExecutorService = ThreadPoolExecutor(
+    1,
+    1,
+    30L,
+    TimeUnit.SECONDS,
+    LinkedBlockingQueue(),
+  ).apply { allowCoreThreadTimeOut(true) }
   private val jpegQuality = 92
 
-  // Roughly a 48 MP sensor. Larger images are scaled down to this many pixels: a full-size
-  // ARGB bitmap of a 200 MP photo would need 800 MB.
-  private val maxPixels = 50_000_000L
+  // Roughly a 48 MP sensor on standard devices, or 24 MP on Android Go / low-RAM devices.
+  private val isLowRamDevice: Boolean by lazy {
+    val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    am?.isLowRamDevice == true
+  }
+  private val maxPixels: Long
+    get() = if (isLowRamDevice) 24_000_000L else 50_000_000L
 
   init {
     channel.setMethodCallHandler { call, result ->
@@ -132,13 +148,19 @@ class DiaryImageTranscoder(
   @RequiresApi(Build.VERSION_CODES.P)
   private fun decode(source: File, extraScale: Double, maxSide: Int?): Bitmap =
     ImageDecoder.decodeBitmap(ImageDecoder.createSource(source)) { decoder, info, _ ->
-      // Hardware bitmaps cannot be compressed.
+      // Hardware bitmaps cannot be compressed; force 8-bit sRGB so 10-bit HDR HEIC photos do not
+      // decode into RGBA_F16 (8 bytes/px, doubling peak RAM to ~400 MB on 50 MP sensors).
       decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+      decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+      if (isLowRamDevice) {
+        decoder.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
+      }
       // The reported size is already rotated, so scaling both sides keeps the aspect ratio.
       val width = info.size.width
       val height = info.size.height
       val pixels = width.toLong() * height
-      var scale = if (pixels > maxPixels) sqrt(maxPixels.toDouble() / pixels) else 1.0
+      val pixelCap = maxPixels
+      var scale = if (pixels > pixelCap) sqrt(pixelCap.toDouble() / pixels) else 1.0
       val longest = max(width, height)
       if (maxSide != null && maxSide > 0 && longest > maxSide) {
         scale = minOf(scale, maxSide.toDouble() / longest)

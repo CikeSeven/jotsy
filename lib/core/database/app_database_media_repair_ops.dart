@@ -43,12 +43,19 @@ class NotebookMediaPathRepair {
 /// 前置条件（compare-and-swap）：读取之后用户或局域网同步可能已改写这一行，
 /// 内容不再是读取时的样子就跳过这一行，下次启动再处理，绝不覆盖别人的改动。
 mixin _AppDatabaseMediaRepairOps on _$AppDatabase, _AppDatabaseStorageOps {
-  /// 全部日记（含归档、回收站与未解封的胶囊）的本地 id、正文与封面。
+  /// 全部可能引用托管图片的日记（含归档、回收站与未解封的胶囊）的本地 id、
+  /// 正文与封面。纯文字无封面日记在 SQLite 层直接排除，避免把整库正文搬进内存。
   Future<List<({int id, String content, String? cover})>>
   getDiaryMediaSources() async {
-    final rows = await (selectOnly(
-      diaries,
-    )..addColumns([diaries.id, diaries.content, diaries.cover])).get();
+    final rows =
+        await (selectOnly(diaries)
+              ..addColumns([diaries.id, diaries.content, diaries.cover])
+              ..where(
+                (diaries.cover.isNotNull() & diaries.cover.equals('').not()) |
+                    diaries.content.contains('diary_images') |
+                    diaries.content.contains('diary_covers'),
+              ))
+            .get();
     return [
       for (final row in rows)
         (

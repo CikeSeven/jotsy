@@ -51,31 +51,16 @@ extension _StorageMediaDuplicates on StorageMediaService {
       }
       if (verified.isEmpty) return StorageMergeResult.none;
       return DataArchiveService.runSerialized(() async {
-        final sources = await _database.getStorageReferenceSources();
-        final refs = await _refsInBackground(
-          sources,
-          (await _settings()).createDiaryDraftRaw,
-          _clock(),
-          {for (final (_, same) in verified) ...same},
+        // 将全库引用快照与替换计划收进独立作用域，避免随后 `_deleteUnreferenced`
+        // 重新读库时同时持有两份全库引用来源。
+        final (replacements, written) = await _planAndApplyDuplicateMerges(
+          root,
+          verified,
         );
-        final replacements = <String, String>{};
-        for (final (hash, same) in verified) {
-          final entries = <StorageMediaEntry>[
-            for (final key in same)
-              if (await _currentEntry(root, key, refs[key]) case final entry?)
-                entry,
-          ];
-          final plan = planStorageDuplicateGroup(hash, entries);
-          if (plan == null) continue;
-          for (final copy in plan.copies) {
-            replacements[copy.key] = plan.keeper.path;
-          }
-        }
         if (replacements.isEmpty) return StorageMergeResult.none;
-        final plan = await planStorageMediaReplacement(sources, replacements);
-        final written = await _database.applyStorageMediaEdits(plan.edits);
         final freed = await _deleteUnreferenced(replacements.keys.toSet());
         if (written.applied > 0) _registry.notifyDataReplaced();
+        AppMemoryManager.instance.requestNativeTrimAfterHeavyWork();
         return StorageMergeResult(
           mergedFiles: freed.files,
           freedBytes: freed.bytes,
@@ -83,6 +68,42 @@ extension _StorageMediaDuplicates on StorageMediaService {
         );
       });
     });
+  }
+
+  Future<(Map<String, String>, StorageMediaEditResult)>
+  _planAndApplyDuplicateMerges(
+    String root,
+    List<(String, List<String>)> verified,
+  ) async {
+    final sources = await _database.getStorageReferenceSources();
+    final refs = await _refsInBackground(
+      sources,
+      (await _settings()).createDiaryDraftRaw,
+      _clock(),
+      {for (final (_, same) in verified) ...same},
+    );
+    final replacements = <String, String>{};
+    for (final (hash, same) in verified) {
+      final entries = <StorageMediaEntry>[
+        for (final key in same)
+          if (await _currentEntry(root, key, refs[key]) case final entry?)
+            entry,
+      ];
+      final plan = planStorageDuplicateGroup(hash, entries);
+      if (plan == null) continue;
+      for (final copy in plan.copies) {
+        replacements[copy.key] = plan.keeper.path;
+      }
+    }
+    if (replacements.isEmpty) {
+      return (
+        const <String, String>{},
+        const StorageMediaEditResult(applied: 0, skipped: 0),
+      );
+    }
+    final plan = await planStorageMediaReplacement(sources, replacements);
+    final written = await _database.applyStorageMediaEdits(plan.edits);
+    return (replacements, written);
   }
 
   /// 定位键在本机的绝对路径（按平台分隔符拼，写进引用的也是这个路径）。

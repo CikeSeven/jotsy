@@ -35,9 +35,13 @@ import kotlin.math.sin
  */
 object WidgetBitmaps {
   private val cache =
-    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+    object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
       override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+
+  fun clearCache() {
+    cache.evictAll()
+  }
 
   /**
    * 线形波浪进度条（见设计稿 `Language.dc.html` 的 `wave`）：已走过的一段画正弦波，剩余

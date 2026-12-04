@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import '../../../core/database/app_database.dart'
     show DiaryCommentRow, DiaryCommentRowImages;
@@ -177,6 +179,182 @@ class DiaryHtmlWriter {
       DiaryExportBundleFile.bytes(bundledPageName, page),
       ...mediaFiles,
     ]);
+  }
+
+  /// 单篇 HTML 流式落盘：先用轻占位符生成 HTML 骨架，再直接向文件分块流式
+  /// 写入每张图片的 base64（每块为 3 字节整数倍，避免中间填充 `=`），峰值内存
+  /// 从整篇照片的 8–10× 压到约几百 KB。
+  static Future<void> writeSingleToFile(
+    File target,
+    List<DiaryExportEntry> entries, {
+    required DiaryExportOptions options,
+    required DiaryExportLabels labels,
+    required DiaryExportMediaLibrary media,
+    required String documentTitle,
+    required String languageTag,
+    List<String> fontFamilies = const <String>[],
+    DiaryExportBookLayout? book,
+    DiaryExportCodeTheme? code,
+    DiaryTypography typography = const DiaryTypography(),
+  }) async {
+    assert(entries.length <= 1);
+    final codeTheme =
+        code != null &&
+            entries.any(
+              (DiaryExportEntry entry) => entry.blocks.any(
+                (ExportBlock block) => block.kind == ExportBlockKind.code,
+              ),
+            )
+        ? code
+        : null;
+    final hasRichBlocks = entries.any(
+      (DiaryExportEntry entry) => entry.blocks.any(
+        (ExportBlock block) =>
+            block.kind == ExportBlockKind.callout ||
+            block.kind == ExportBlockKind.toggle ||
+            block.kind == ExportBlockKind.table,
+      ),
+    );
+    final hasComments = entries.any(
+      (DiaryExportEntry entry) => entry.comments.isNotEmpty,
+    );
+
+    final placeholders = <String, String>{};
+    final inlineAssets =
+        <String, ({DiaryExportMediaFile file, String mimeType})>{};
+    var nextAssetIndex = 0;
+
+    Future<void> collect(String source) async {
+      if (placeholders.containsKey(source)) return;
+      final file = await media.resolve(source);
+      final info = file == null ? null : await media.imageInfoOf(source);
+      if (file == null || info == null) return;
+      // 占位符选用不会在普通正文 HTML 属性中出现的私有哨兵，并确保与正文无冲突。
+      final token = '__JOTSY_INLINE_DATA_URI_${nextAssetIndex++}__';
+      placeholders[source] = token;
+      inlineAssets[token] = (file: file, mimeType: info.mimeType);
+    }
+
+    if (options.includeMedia) {
+      if (book?.coverPath != null) {
+        await collect(book!.coverPath!);
+      }
+      for (final entry in entries) {
+        for (final source in entry.imageSources) {
+          await collect(source);
+        }
+      }
+    }
+    final hasCommentImages = entries.any(
+      (DiaryExportEntry entry) => entry.comments.any(
+        (DiaryCommentRow comment) =>
+            comment.imagePaths.any(placeholders.containsKey),
+      ),
+    );
+
+    const markup = DiaryHtmlMarkup.html;
+    final body = DiaryHtmlBody(
+      markup: markup,
+      labels: labels,
+      images: placeholders,
+      code: codeTheme,
+      typography: typography,
+    );
+    final out = StringBuffer()
+      ..write('<!DOCTYPE html>\n<html lang="${_attr(languageTag)}">\n<head>\n')
+      ..write('<meta charset="utf-8">\n')
+      ..write(
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
+      )
+      ..write('<meta name="generator" content="Jotsy">\n')
+      ..write('<title>${_text(documentTitle)}</title>\n')
+      ..write(
+        '<style>$_css${codeTheme == null ? '' : _codeCss(codeTheme)}'
+        '${_fontCss(fontFamilies)}'
+        '${typography.panguSpacing ? _panguCss : ''}'
+        '${book == null ? '' : _bookCss}'
+        '${hasRichBlocks ? _blocksCss() : ''}'
+        '${hasComments ? _commentsCss : ''}'
+        '${hasCommentImages ? _commentImagesCss : ''}</style>\n',
+      )
+      ..write('</head>\n<body>\n<main>\n');
+    if (book != null) {
+      _writeBook(out, book, options: options, labels: labels, body: body);
+    } else {
+      for (final entry in entries) {
+        body.writeEntry(out, entry, includeMeta: options.includeMeta);
+      }
+    }
+    out
+      ..write('<footer>${_text(labels.exportedBy)}</footer>\n')
+      ..write('</main>\n</body>\n</html>\n');
+
+    final template = out.toString();
+    out.clear();
+
+    final sink = target.openWrite();
+    try {
+      if (inlineAssets.isEmpty) {
+        sink.write(template);
+      } else {
+        final pattern = RegExp(r'__JOTSY_INLINE_DATA_URI_\d+__');
+        var cursor = 0;
+        for (final match in pattern.allMatches(template)) {
+          final asset = inlineAssets[match.group(0)];
+          if (asset == null) continue;
+          if (match.start > cursor) {
+            sink.write(template.substring(cursor, match.start));
+          }
+          sink.write('data:${asset.mimeType};base64,');
+          await _streamBase64(sink, asset.file);
+          cursor = match.end;
+        }
+        if (cursor < template.length) {
+          sink.write(template.substring(cursor));
+        }
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+  }
+
+  /// 分块（48 KiB，严格为 3 字节整数倍）将图片流式 base64 写入文件，
+  /// 避免整张照片的原始字节与 base64 字符串同时驻留堆内存。
+  static Future<void> _streamBase64(
+    IOSink sink,
+    DiaryExportMediaFile mediaFile,
+  ) async {
+    const chunkSize = 48 * 1024; // 49152 % 3 == 0
+    final inMemory = mediaFile.bytes;
+    if (inMemory != null) {
+      for (var offset = 0; offset < inMemory.length; offset += chunkSize) {
+        final end = offset + chunkSize < inMemory.length
+            ? offset + chunkSize
+            : inMemory.length;
+        sink.write(base64Encode(Uint8List.sublistView(inMemory, offset, end)));
+      }
+      return;
+    }
+    final file = mediaFile.file;
+    if (file == null) return;
+    final handle = await file.open();
+    try {
+      final buffer = Uint8List(chunkSize);
+      while (true) {
+        var filled = 0;
+        while (filled < chunkSize) {
+          final read = await handle.readInto(buffer, filled, chunkSize);
+          if (read <= 0) break;
+          filled += read;
+        }
+        if (filled <= 0) break;
+        sink.write(base64Encode(Uint8List.sublistView(buffer, 0, filled)));
+        if (filled < chunkSize) break;
+      }
+    } finally {
+      await handle.close();
+    }
   }
 
   static void _writeBook(

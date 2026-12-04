@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../../../core/services/app_platform.dart';
 import '../../../core/services/image_dimensions.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import 'app_background_image_key.dart';
@@ -47,6 +48,9 @@ abstract final class AppBackgroundImagePipeline {
       image: size,
       box: key.bucket,
       scale: key.blurred ? AppBackgroundDecodePlan.blurredScale : 1,
+      maxPixels: AppPlatform.isDesktop
+          ? AppBackgroundDecodePlan.maxDecodedPixelsDesktop
+          : AppBackgroundDecodePlan.maxDecodedPixelsMobile,
     );
     // 宽高都显式给出：只给一边时另一边按比例推出，仍可能超过纹理上限而被
     // 引擎单独压扁（见 boundedImageProvider）。

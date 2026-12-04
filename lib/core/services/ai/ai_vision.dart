@@ -34,7 +34,10 @@ abstract final class AiVisionImages {
   static const int jpegQuality = 85;
 
   /// 缓存最多占用的字节数（按图片字节计）。
-  static const int _cacheBudgetBytes = 32 * 1024 * 1024;
+  static const int _cacheBudgetBytes = 12 * 1024 * 1024;
+
+  /// 缓存最多保留的条目数（同时约束失败记录 `null`，避免无上限增长）。
+  static const int _maxCacheEntries = 64;
 
   static const Map<String, String> _mimeByExtension = <String, String>{
     '.jpg': 'image/jpeg',
@@ -98,8 +101,15 @@ abstract final class AiVisionImages {
           '$source|${stat.size}|${stat.modified.microsecondsSinceEpoch}|'
           '$maxSide';
       return await _cached(key, () async {
-        final bytes = await file.readAsBytes();
         final mime = _mimeByExtension[p.extension(source).toLowerCase()];
+        final knownFormat =
+            mime != null && _mimeByExtension.containsValue(mime);
+        // 超过直通上限或非支持格式的大图走文件句柄直连引擎解码，不先把 10–25 MB
+        // 原图整份读进 Dart 堆。
+        if (!knownFormat || stat.size > passThroughBytes) {
+          return _fitFromFilePath(source, maxSide);
+        }
+        final bytes = await file.readAsBytes();
         return _fit(bytes, mime, maxSide);
       });
     } catch (_) {
@@ -122,19 +132,33 @@ abstract final class AiVisionImages {
     } catch (_) {
       result = null;
     }
+    final previous = _cache.remove(key);
+    if (previous != null) {
+      _cacheBytes -= previous.bytes.lengthInBytes;
+    }
     _cache[key] = result;
     _cacheBytes += result?.bytes.lengthInBytes ?? 0;
-    while (_cacheBytes > _cacheBudgetBytes && _cache.length > 1) {
+    while ((_cacheBytes > _cacheBudgetBytes ||
+            _cache.length > _maxCacheEntries) &&
+        _cache.length > 1) {
       final oldest = _cache.keys.first;
       _cacheBytes -= _cache.remove(oldest)?.bytes.lengthInBytes ?? 0;
     }
     return result;
   }
 
-  /// 清空缓存（测试用）。
-  static void debugClearCache() {
+  /// 清空缓存（内存压力、切后台或数据目录迁移时调用）。
+  static void clearCache() {
     _cache.clear();
     _cacheBytes = 0;
+  }
+
+  /// 清空缓存（测试用）。
+  static void debugClearCache() => clearCache();
+
+  static Future<AiImagePart?> _fitFromFilePath(String path, int maxSide) async {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+    return _fitBuffer(buffer, null, null, maxSide);
   }
 
   static Future<AiImagePart?> _fit(
@@ -143,17 +167,28 @@ abstract final class AiVisionImages {
     int maxSide,
   ) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    return _fitBuffer(buffer, bytes, mime, maxSide);
+  }
+
+  static Future<AiImagePart?> _fitBuffer(
+    ui.ImmutableBuffer buffer,
+    Uint8List? rawBytes,
+    String? mime,
+    int maxSide,
+  ) async {
+    ui.ImageDescriptor? descriptor;
     try {
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
       final width = descriptor.width;
       final height = descriptor.height;
       if (width <= 0 || height <= 0) return null;
       final longSide = math.max(width, height);
       final knownFormat = mime != null && _mimeByExtension.containsValue(mime);
-      if (knownFormat &&
+      if (rawBytes != null &&
+          knownFormat &&
           longSide <= maxSide &&
-          bytes.lengthInBytes <= passThroughBytes) {
-        return AiImagePart(bytes, mime);
+          rawBytes.lengthInBytes <= passThroughBytes) {
+        return AiImagePart(rawBytes, mime);
       }
       final scale = longSide > maxSide ? maxSide / longSide : 1.0;
       final codec = await descriptor.instantiateCodec(
@@ -186,7 +221,7 @@ abstract final class AiVisionImages {
         codec.dispose();
       }
     } finally {
-      descriptor.dispose();
+      descriptor?.dispose();
       buffer.dispose();
     }
   }
@@ -205,18 +240,22 @@ abstract final class AiVisionImages {
     Uint8List rgba, {
     required int width,
     required int height,
-  }) => Isolate.run(() {
-    final image = img.Image.fromBytes(
-      width: width,
-      height: height,
-      bytes: rgba.buffer,
-      bytesOffset: rgba.offsetInBytes,
-      numChannels: 4,
-    );
-    return img.encodeJpg(
-      image,
-      quality: jpegQuality,
-      chroma: img.JpegChroma.yuv420,
-    );
-  });
+  }) {
+    final transferable = TransferableTypedData.fromList(<Uint8List>[rgba]);
+    return Isolate.run(() {
+      final bytes = transferable.materialize().asUint8List();
+      final image = img.Image.fromBytes(
+        width: width,
+        height: height,
+        bytes: bytes.buffer,
+        bytesOffset: bytes.offsetInBytes,
+        numChannels: 4,
+      );
+      return img.encodeJpg(
+        image,
+        quality: jpegQuality,
+        chroma: img.JpegChroma.yuv420,
+      );
+    });
+  }
 }

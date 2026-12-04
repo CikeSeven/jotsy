@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
+import 'backup_constants.dart';
 import 'diary_media_sweeper.dart';
 import 'settings_service.dart';
 import 'app_data_directory.dart';
@@ -111,9 +113,37 @@ class DiaryMediaCleanupService {
     bool includeCaches,
   ) async {
     try {
-      final report = await _runInBackground(
-        await _buildRequest(gracePeriod, includeCaches),
+      final documentsPath = (await _documentsDirectory()).path;
+      final temporaryPath = (await _temporaryDirectory()).path;
+      final now = _clock();
+      // 先在后台 isolate 预检托管目录里有没有已过宽限期的文件或空子目录：
+      // 没有任何候选时跳过整库 SQLite 引用读取，减少启动后无谓的全表文本搬运。
+      final hasManagedCandidates = await _hasExpiredManagedMediaInBackground(
+        documentsPath,
+        now,
+        gracePeriod,
       );
+      if (!hasManagedCandidates && !includeCaches) {
+        return const DiaryMediaSweepReport(deletedFiles: 0, freedBytes: 0);
+      }
+      final request = hasManagedCandidates
+          ? await _buildRequest(
+              documentsPath: documentsPath,
+              temporaryPath: temporaryPath,
+              now: now,
+              gracePeriod: gracePeriod,
+              includeCaches: includeCaches,
+            )
+          : DiaryMediaSweepRequest(
+              documentsPath: documentsPath,
+              temporaryPath: temporaryPath,
+              referenceSources: const <String?>[],
+              now: now,
+              gracePeriod: gracePeriod,
+              includeCaches: true,
+              sweepManagedMedia: false,
+            );
+      final report = await _runInBackground(request);
       if (report.deletedFiles > 0) {
         debugPrint(
           'Diary media cleanup removed ${report.deletedFiles} files '
@@ -127,56 +157,115 @@ class DiaryMediaCleanupService {
     }
   }
 
-  Future<DiaryMediaSweepRequest> _buildRequest(
-    Duration gracePeriod,
-    bool includeCaches,
-  ) async {
+  static Expression<bool> _containsAnyMediaDir(Expression<String> column) {
+    Expression<bool> expr = column.contains(backupMediaDirectories.first);
+    for (var i = 1; i < backupMediaDirectories.length; i++) {
+      expr = expr | column.contains(backupMediaDirectories[i]);
+    }
+    return expr;
+  }
+
+  Future<DiaryMediaSweepRequest> _buildRequest({
+    required String documentsPath,
+    required String temporaryPath,
+    required DateTime now,
+    required Duration gracePeriod,
+    required bool includeCaches,
+  }) async {
+    // 只从 SQLite 读出包含托管目录名或非空封面的行，纯文字日记/留言/AI 消息
+    // 在数据库层直接过滤，避免整库正文被读进 Dart 堆再拷贝到后台 isolate。
     final diaries = _database.diaries;
-    final rows = await (_database.selectOnly(
-      diaries,
-    )..addColumns([diaries.content, diaries.cover, diaries.metadata])).get();
+    final rows =
+        await (_database.selectOnly(diaries)
+              ..addColumns([diaries.content, diaries.cover, diaries.metadata])
+              ..where(
+                (diaries.cover.isNotNull() & diaries.cover.equals('').not()) |
+                    _containsAnyMediaDir(diaries.content) |
+                    _containsAnyMediaDir(diaries.metadata),
+              ))
+            .get();
     // 草稿箱里的正文与封面同样引用托管目录下的文件：整份草稿 JSON 作为来源。
     final drafts = _database.diaryDrafts;
-    final draftRows = await (_database.selectOnly(
-      drafts,
-    )..addColumns([drafts.payload])).get();
+    final draftRows =
+        await (_database.selectOnly(drafts)
+              ..addColumns([drafts.payload])
+              ..where(_containsAnyMediaDir(drafts.payload)))
+            .get();
     // 日记本封面只出现在 notebooks.payload 的 JSON 里，整份载荷作为来源。
     final notebooks = _database.notebooks;
-    final notebookRows = await (_database.selectOnly(
-      notebooks,
-    )..addColumns([notebooks.payload])).get();
+    final notebookRows =
+        await (_database.selectOnly(notebooks)
+              ..addColumns([notebooks.payload])
+              ..where(_containsAnyMediaDir(notebooks.payload)))
+            .get();
     // 留言图片只出现在 diary_comments.images 的 JSON 数组里。
     final comments = _database.diaryComments;
-    final commentRows = await (_database.selectOnly(
-      comments,
-    )..addColumns([comments.images])).get();
+    final commentRows =
+        await (_database.selectOnly(comments)
+              ..addColumns([comments.images])
+              ..where(_containsAnyMediaDir(comments.images)))
+            .get();
     // AI 对话里用户附带的图片只出现在 ai_messages.images 的 JSON 数组里。
     final messages = _database.aiMessages;
-    final messageRows = await (_database.selectOnly(
-      messages,
-    )..addColumns([messages.images])).get();
+    final messageRows =
+        await (_database.selectOnly(messages)
+              ..addColumns([messages.images])
+              ..where(_containsAnyMediaDir(messages.images)))
+            .get();
     final settings = await _settings();
+    final referenceSources = <String?>[];
+    for (final row in rows) {
+      final content = row.read(diaries.content);
+      if (content != null && content.isNotEmpty) referenceSources.add(content);
+      final cover = row.read(diaries.cover);
+      if (cover != null && cover.isNotEmpty) referenceSources.add(cover);
+      final metadata = row.read(diaries.metadata);
+      if (metadata != null && metadata.isNotEmpty) {
+        referenceSources.add(metadata);
+      }
+    }
+    for (final row in draftRows) {
+      final payload = row.read(drafts.payload);
+      if (payload != null && payload.isNotEmpty) referenceSources.add(payload);
+    }
+    for (final row in notebookRows) {
+      final payload = row.read(notebooks.payload);
+      if (payload != null && payload.isNotEmpty) referenceSources.add(payload);
+    }
+    for (final row in commentRows) {
+      final images = row.read(comments.images);
+      if (images != null && images.isNotEmpty) referenceSources.add(images);
+    }
+    for (final row in messageRows) {
+      final images = row.read(messages.images);
+      if (images != null && images.isNotEmpty) referenceSources.add(images);
+    }
+    // 旧版本的单份草稿迁进草稿箱前仍算引用（迁移成功后此键清空）。
+    final legacyDraft = settings.createDiaryDraftRaw;
+    if (legacyDraft != null && legacyDraft.isNotEmpty) {
+      referenceSources.add(legacyDraft);
+    }
     return DiaryMediaSweepRequest(
-      documentsPath: (await _documentsDirectory()).path,
-      temporaryPath: (await _temporaryDirectory()).path,
-      referenceSources: [
-        for (final row in rows) ...[
-          row.read(diaries.content),
-          row.read(diaries.cover),
-          row.read(diaries.metadata),
-        ],
-        for (final row in draftRows) row.read(drafts.payload),
-        for (final row in notebookRows) row.read(notebooks.payload),
-        for (final row in commentRows) row.read(comments.images),
-        for (final row in messageRows) row.read(messages.images),
-        // 旧版本的单份草稿迁进草稿箱前仍算引用（迁移成功后此键清空）。
-        settings.createDiaryDraftRaw,
-      ],
-      now: _clock(),
+      documentsPath: documentsPath,
+      temporaryPath: temporaryPath,
+      referenceSources: referenceSources,
+      now: now,
       gracePeriod: gracePeriod,
       includeCaches: includeCaches,
     );
   }
+
+  static Future<bool> _hasExpiredManagedMediaInBackground(
+    String documentsPath,
+    DateTime now,
+    Duration gracePeriod,
+  ) => Isolate.run(
+    () => hasExpiredManagedMediaCandidates(
+      documentsPath: documentsPath,
+      now: now,
+      gracePeriod: gracePeriod,
+    ),
+  );
 
   /// 静态方法保证闭包只捕获请求本身，不会把数据库等不可发送对象带进 isolate。
   static Future<DiaryMediaSweepReport> _runInBackground(

@@ -86,10 +86,13 @@ enum MindMapExportKind {
 }
 
 const double _maxImageSide = 8192;
+// 单次光栅化总像素上限（1600 万像素 ≈ 64 MiB RGBA），避免大尺寸正方形导图
+// 触发 8192×8192（256 MiB）单张离屏 GPU 纹理分配导致移动端 OOM。
+const double _maxImagePixels = 16 * 1024 * 1024;
 const String _stagingDirectory = 'mind_map_export';
 
-/// 把导图画成 PNG（[pixelRatio] 倍，最长边受限）。画在当前主题下，底色为
-/// 页面底色。
+/// 把导图画成 PNG（[pixelRatio] 倍，最长边与总像素受限）。画在当前主题下，
+/// 底色为页面底色。
 Future<Uint8List> renderMindMapPng(
   BuildContext context,
   MindMapDocument document, {
@@ -104,6 +107,10 @@ Future<Uint8List> renderMindMapPng(
     var scale = pixelRatio;
     final longest = math.max(bounds.width, bounds.height) * scale;
     if (longest > _maxImageSide) scale *= _maxImageSide / longest;
+    final totalPixels = bounds.width * bounds.height * scale * scale;
+    if (totalPixels > _maxImagePixels) {
+      scale *= math.sqrt(_maxImagePixels / totalPixels);
+    }
     final width = math.max(1, (bounds.width * scale).ceil());
     final height = math.max(1, (bounds.height * scale).ceil());
     final recorder = ui.PictureRecorder();
@@ -121,11 +128,18 @@ Future<Uint8List> renderMindMapPng(
       zoom: scale,
     );
     final picture = recorder.endRecording();
-    final image = await picture.toImage(width, height);
-    picture.dispose();
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return data!.buffer.asUint8List();
+    final ui.Image image;
+    try {
+      image = await picture.toImage(width, height);
+    } finally {
+      picture.dispose();
+    }
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      return data!.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
   } finally {
     texts.dispose();
   }

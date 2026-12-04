@@ -702,6 +702,18 @@ void _paintGlyph(Canvas canvas, FaIconData icon, Rect box, Color color) {
 final Map<(String, TextStyle), TextPainter> _glyphTexts =
     <(String, TextStyle), TextPainter>{};
 
+/// 释放思维导图绘制器缓存的全部原生 [TextPainter]（内存压力时调用）。
+void clearMindMapPainterTextCaches() {
+  for (final painter in _badgeTexts.values) {
+    painter.dispose();
+  }
+  _badgeTexts.clear();
+  for (final painter in _glyphTexts.values) {
+    painter.dispose();
+  }
+  _glyphTexts.clear();
+}
+
 TextPainter _glyphText(String text, TextStyle style) {
   final key = (text, style);
   final cached = _glyphTexts.remove(key);

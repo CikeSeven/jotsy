@@ -1,9 +1,11 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show Color, TextDirection;
+import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -155,6 +157,7 @@ class DiaryPdfWriter {
       fontFallback: <pw.Font>[fonts.bundled],
     );
     final images = <Uint8List>[];
+    final imageCache = <String, Uint8List?>{};
     final document = pw.Document(
       theme: theme,
       title: documentTitle,
@@ -172,6 +175,7 @@ class DiaryPdfWriter {
         theme: theme,
         textEffects: textEffects,
         images: images,
+        imageCache: imageCache,
         textDirection: textDirection,
         code: code,
         typography: typography,
@@ -195,6 +199,7 @@ class DiaryPdfWriter {
           theme: theme,
           textEffects: textEffects,
           images: images,
+          imageCache: imageCache,
           textDirection: textDirection,
           code: code,
           typography: typography,
@@ -241,6 +246,7 @@ class DiaryPdfWriter {
     required pw.ThemeData theme,
     required DiaryPdfTextEffects textEffects,
     required List<Uint8List> images,
+    required Map<String, Uint8List?> imageCache,
     required TextDirection textDirection,
     DiaryExportCodeTheme? code,
     required DiaryTypography typography,
@@ -253,6 +259,7 @@ class DiaryPdfWriter {
       labels: labels,
       media: media,
       images: images,
+      imageCache: imageCache,
       emoji: emoji,
       panguSpacing: typography.panguSpacing,
       wrapTitle: wrapTitle,
@@ -263,6 +270,7 @@ class DiaryPdfWriter {
       labels: labels,
       media: media,
       images: images,
+      imageCache: imageCache,
       code: code,
     );
     if (body != null) {
@@ -292,8 +300,8 @@ class DiaryPdfWriter {
       for (final comment in entry.comments) {
         for (final source in comment.imagePaths) {
           if (commentImages.containsKey(source)) continue;
-          final bytes = await media.bytesOf(source);
-          if (bytes == null || ExportImageInfo.read(bytes) == null) continue;
+          final bytes = await _loadPdfImageBytes(source, media, imageCache);
+          if (bytes == null) continue;
           _addImage(images, bytes);
           commentImages[source] = bytes;
         }
@@ -322,6 +330,7 @@ class DiaryPdfWriter {
     required pw.ThemeData theme,
     required DiaryPdfTextEffects textEffects,
     required List<Uint8List> images,
+    required Map<String, Uint8List?> imageCache,
     required TextDirection textDirection,
     DiaryExportCodeTheme? code,
     required DiaryTypography typography,
@@ -331,8 +340,12 @@ class DiaryPdfWriter {
     final pages = <String, int>{};
     Uint8List? cover;
     if (options.includeMedia && book.coverPath != null) {
-      final bytes = await media.bytesOf(book.coverPath!);
-      if (bytes != null && ExportImageInfo.read(bytes) != null) {
+      final bytes = await _loadPdfImageBytes(
+        book.coverPath!,
+        media,
+        imageCache,
+      );
+      if (bytes != null) {
         _addImage(images, bytes);
         cover = bytes;
       }
@@ -384,6 +397,7 @@ class DiaryPdfWriter {
             theme: theme,
             textEffects: textEffects,
             images: images,
+            imageCache: imageCache,
             textDirection: textDirection,
             code: code,
             typography: typography,
@@ -612,6 +626,7 @@ class DiaryPdfWriter {
     required DiaryExportLabels labels,
     required DiaryExportMediaLibrary media,
     required List<Uint8List> images,
+    required Map<String, Uint8List?> imageCache,
     required DiaryPdfEmoji emoji,
     bool panguSpacing = false,
     pw.Widget Function(pw.Widget title)? wrapTitle,
@@ -649,8 +664,8 @@ class DiaryPdfWriter {
       }
     }
     if (options.includeMedia && entry.cover != null) {
-      final bytes = await media.bytesOf(entry.cover!);
-      if (bytes != null && ExportImageInfo.read(bytes) != null) {
+      final bytes = await _loadPdfImageBytes(entry.cover!, media, imageCache);
+      if (bytes != null) {
         // 计入总量（虚拟地址按下标取图，封面不经插件，放在列表里不影响）。
         _addImage(images, bytes);
         widgets
@@ -688,8 +703,10 @@ class DiaryPdfWriter {
     required DiaryExportLabels labels,
     required DiaryExportMediaLibrary media,
     required List<Uint8List> images,
+    Map<String, Uint8List?>? imageCache,
     DiaryExportCodeTheme? code,
   }) async {
+    final cache = imageCache ?? <String, Uint8List?>{};
     final body = <ExportBlock>[];
     var hasContent = false;
     void addText(ExportBlock block) {
@@ -701,9 +718,9 @@ class DiaryPdfWriter {
       switch (block.kind) {
         case ExportBlockKind.image:
           final bytes = includeImages
-              ? await media.bytesOf(block.source!)
+              ? await _loadPdfImageBytes(block.source!, media, cache)
               : null;
-          if (bytes == null || ExportImageInfo.read(bytes) == null) {
+          if (bytes == null) {
             continue;
           }
           _addImage(images, bytes);
@@ -770,6 +787,74 @@ class DiaryPdfWriter {
       result.add(run.copyWith(color: flat.text, background: flat.background));
     }
     return result;
+  }
+
+  /// PDF 内嵌单张图片的最大边长（A4 可用宽约 17cm，1600px 对应约 240 DPI，
+  /// 打印清晰且能把 12–48MP 照片与 PNG/WebP 压成小 JPEG，避免 `package:pdf`
+  /// 保存时把 PNG/WebP 全部展开成数百 MB 的原始 RGBA 像素）。
+  static const int _pdfMaxImageSide = 1600;
+  static const int _pdfReencodeMinPixels = 512 * 512;
+  static const int _pdfJpegPassthroughBytes = 512 * 1024;
+
+  static Future<Uint8List?> _loadPdfImageBytes(
+    String source,
+    DiaryExportMediaLibrary media,
+    Map<String, Uint8List?> cache,
+  ) async {
+    if (cache.containsKey(source)) {
+      return cache[source];
+    }
+    final raw = await media.bytesOf(source);
+    if (raw == null) {
+      return cache[source] = null;
+    }
+    final info = ExportImageInfo.read(raw);
+    if (info == null) {
+      return cache[source] = null;
+    }
+    final pixels = info.width * info.height;
+    final needsOptimize =
+        pixels > _pdfReencodeMinPixels &&
+        (info.mimeType != 'image/jpeg' ||
+            info.width > _pdfMaxImageSide ||
+            info.height > _pdfMaxImageSide ||
+            raw.length > _pdfJpegPassthroughBytes);
+    final result = needsOptimize
+        ? await Isolate.run(() => _optimizeImageForPdf(raw)) ?? raw
+        : raw;
+    return cache[source] = result;
+  }
+
+  /// 在后台 isolate 将超大照片或高分辨率 PNG/WebP/BMP 烘焙方向、按需缩放到
+  /// 打印清晰度并压平到白纸（[_paper]）转码为 JPEG，使 `package:pdf` 可走
+  /// JPEG 零解码直通嵌入，避免数十张 PNG 展开 RGBA 撑爆内存。
+  static Uint8List? _optimizeImageForPdf(Uint8List raw) {
+    final decoded = img.decodeImage(raw);
+    if (decoded == null) return null;
+    var image = img.bakeOrientation(decoded);
+    final longest = math.max(image.width, image.height);
+    if (longest > _pdfMaxImageSide) {
+      final scale = _pdfMaxImageSide / longest;
+      image = img.copyResize(
+        image,
+        width: math.max(1, (image.width * scale).round()),
+        height: math.max(1, (image.height * scale).round()),
+        interpolation: img.Interpolation.linear,
+      );
+    }
+    if (image.hasAlpha) {
+      final flat = img.Image(width: image.width, height: image.height);
+      img.fill(flat, color: img.ColorRgb8(255, 255, 255));
+      img.compositeImage(flat, image);
+      image = flat;
+    }
+    final jpeg = img.encodeJpg(image, quality: 86);
+    // 若重编码反而更大且原图已是 JPEG，则保留原 JPEG。
+    if (jpeg.length >= raw.length &&
+        ExportImageInfo.read(raw)?.mimeType == 'image/jpeg') {
+      return raw;
+    }
+    return jpeg;
   }
 
   static void _addImage(List<Uint8List> images, Uint8List bytes) {

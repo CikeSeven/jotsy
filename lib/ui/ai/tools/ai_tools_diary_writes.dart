@@ -17,6 +17,7 @@ import '../../../core/database/diary_blocks/diary_blocks_codec.dart';
 import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/text_truncate.dart';
 import '../../diaries/controllers/publish_new_diary_directly.dart';
 import '../../diaries/models/new_diary_draft.dart';
 import '../../diaries/models/publish_metadata_composer.dart';
@@ -31,7 +32,7 @@ import 'ai_tools_organize_writes.dart';
 
 String _firstLine(String text, [int max = 40]) {
   final line = text.trim().split('\n').first.trim();
-  return line.length > max ? '${line.substring(0, max)}…' : line;
+  return truncateCodeUnitsWithEllipsis(line, max);
 }
 
 /// 心情只能取用户自己的心情选项。

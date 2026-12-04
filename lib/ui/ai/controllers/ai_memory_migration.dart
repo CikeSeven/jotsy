@@ -9,6 +9,7 @@ import '../../../core/services/ai/memory/ai_memory_fusion.dart';
 import '../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 import '../models/ai_preferences.dart';
 
 /// 将旧版 `AiPreferences.aboutMe` 迁移进 `ai_memories`（幂等，返回新增条数）。
@@ -121,20 +122,26 @@ List<String> _splitOverlongSentence(String text, int maxWords) {
     var high = remaining.length;
     while (low < high) {
       final mid = (low + high + 1) >> 1;
-      final sub = remaining.substring(0, mid);
+      final sub = truncateCodeUnits(remaining, mid);
       if (TextStats.countWords(sub) <= maxWords) {
         low = mid;
       } else {
         high = mid - 1;
       }
     }
-    // 避免切在 UTF-16 代理对中间。
-    var cut = low;
-    if (cut < remaining.length &&
-        (remaining.codeUnitAt(cut) & 0xFC00) == 0xDC00) {
-      cut -= 1;
+    // 避免切在 UTF-16 代理对或复合 Emoji 中间；若首字素已超过上限，跳过首个完整码点防止死循环。
+    var cut = safeCodeUnitEnd(remaining, low);
+    if (cut <= 0) {
+      final first = remaining.codeUnitAt(0);
+      cut =
+          first >= 0xD800 &&
+              first <= 0xDBFF &&
+              remaining.length >= 2 &&
+              remaining.codeUnitAt(1) >= 0xDC00 &&
+              remaining.codeUnitAt(1) <= 0xDFFF
+          ? 2
+          : 1;
     }
-    if (cut <= 0) cut = 1;
     final head = remaining.substring(0, cut).trim();
     if (head.isNotEmpty) pieces.add(head);
     remaining = remaining.substring(cut).trim();

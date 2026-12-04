@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../utils/text_truncate.dart';
+
 /// AI 请求失败的类别，界面按它给出说明与下一步（如“去设置检查密钥”）。
 enum AiFailureKind {
   /// 没有可用的服务商或模型。
@@ -175,7 +177,5 @@ String? aiErrorMessageOf(String body) {
 }
 
 String _clip(String body) {
-  final trimmed = body.trim();
-  if (trimmed.length <= 400) return trimmed;
-  return '${trimmed.substring(0, 400)}…';
+  return truncateCodeUnitsWithEllipsis(body.trim(), 400);
 }

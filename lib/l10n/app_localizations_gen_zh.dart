@@ -12105,7 +12105,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiTaskPrompts => '写作灵感';
 
   @override
-  String get aiTaskRecap => '回顾';
+  String get aiTaskRecap => 'AI 回顾';
 
   @override
   String get aiTaskChat => '对话';

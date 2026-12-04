@@ -19,6 +19,7 @@ import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../utils/text_truncate.dart';
 import '../models/ai_tool_subject.dart';
 import 'ai_diary_markdown.dart';
 import 'ai_diary_markdown_edit.dart';
@@ -239,5 +240,5 @@ class EditDiaryTool extends AiTool {
 /// 详情里一段文字的简写：换行写成 ↵，过长截断。
 String _clip(String text) {
   final line = text.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ↵ ');
-  return line.length > 40 ? '${line.substring(0, 40)}…' : line;
+  return truncateCodeUnitsWithEllipsis(line, 40);
 }

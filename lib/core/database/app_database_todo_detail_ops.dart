@@ -131,9 +131,7 @@ mixin _AppDatabaseTodoDetailOps
         next.add(
           TodoStep(
             id: TodoStep.nextId(next),
-            title: item.title.length > TodoStep.maxTitleLength
-                ? item.title.substring(0, TodoStep.maxTitleLength)
-                : item.title,
+            title: truncateCodeUnits(item.title, TodoStep.maxTitleLength),
             done: item.done,
           ),
         );

@@ -17403,7 +17403,7 @@
   "@aiTaskPrompts": {
     "description": "AI task name."
   },
-  "aiTaskRecap": "Итоги периода",
+  "aiTaskRecap": "Итоги от ИИ",
   "@aiTaskRecap": {
     "description": "AI task name."
   },

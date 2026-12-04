@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../utils/text_truncate.dart';
 import '../viewmodels/anniversary_rule.dart';
 
 /// 编辑页里还没保存的纪念日。
@@ -50,9 +51,7 @@ class AnniversaryDraft {
     final created = diary.createdAt.toLocal();
     final title = diary.title.trim();
     return AnniversaryDraft(
-      title: title.length > maxTitleLength
-          ? title.substring(0, maxTitleLength)
-          : title,
+      title: truncateCodeUnits(title, maxTitleLength),
       date: DateTime(created.year, created.month, created.day),
       recurrence: AnniversaryRecurrence.solarYearly,
       linkedDiaryId: diary.diaryId,

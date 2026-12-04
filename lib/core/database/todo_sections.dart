@@ -10,6 +10,7 @@ library;
 
 import 'package:meta/meta.dart';
 
+import '../../utils/text_truncate.dart';
 import 'todo_rules.dart';
 
 /// 清单里的一个分区。
@@ -53,7 +54,7 @@ abstract final class TodoSections {
   /// 为空时为 null。
   static String? normalizeName(String raw) {
     var name = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (name.length > maxNameLength) name = name.substring(0, maxNameLength);
+    name = truncateCodeUnits(name, maxNameLength);
     return name.isEmpty ? null : name;
   }
 

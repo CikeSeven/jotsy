@@ -9,6 +9,7 @@ import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_schema.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../../../core/services/ai/ai_failure.dart';
+import '../../../utils/text_truncate.dart';
 import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/text_stats.dart';
@@ -285,9 +286,7 @@ class _MindMapAiSheetState extends ConsumerState<_MindMapAiSheet> {
     controller.updateNode(controller.document.root.id, (node) {
       final existing = node.note?.trim() ?? '';
       var note = existing.isEmpty ? summary : '$existing\n\n$summary';
-      if (note.length > kMindMapMaxTextLength) {
-        note = note.substring(0, kMindMapMaxTextLength);
-      }
+      note = truncateCodeUnits(note, kMindMapMaxTextLength);
       return node.copyWith(note: note);
     });
     _close();

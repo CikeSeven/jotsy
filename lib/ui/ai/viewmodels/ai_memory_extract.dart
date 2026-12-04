@@ -16,6 +16,7 @@ import '../../../core/services/ai/memory/ai_memory_sensitive.dart';
 import '../../../core/services/ai/memory/ai_memory_time.dart';
 import '../../../core/services/ai/memory/ai_memory_types.dart';
 import '../../../utils/text_stats.dart';
+import '../../../utils/text_truncate.dart';
 
 /// 整理抽取出的单条结构化候选。
 @immutable
@@ -278,9 +279,7 @@ AiMemoryExtractResult parseAiMemoryExtractOutput(
       if (!quoteSafety.isHardBlocked &&
           quoteSafety.formViolation == null &&
           !quoteSafety.injectionSuspected) {
-        safeQuote = quote.length <= kAiMemoryMaxQuoteLength
-            ? quote
-            : quote.substring(0, kAiMemoryMaxQuoteLength);
+        safeQuote = truncateCodeUnits(quote, kAiMemoryMaxQuoteLength);
       }
     }
 

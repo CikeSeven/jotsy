@@ -82,6 +82,7 @@ Future<void> pumpLanSyncPage(
   bool settle = true,
   LanSyncPairingAuthGate? authGate,
   LanSyncOpenDiary? openDiary,
+  LanSyncOpenDraft? openDraft,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -96,6 +97,8 @@ Future<void> pumpLanSyncPage(
         appThemeSeedColorProvider.overrideWithValue(const Color(0xff1e6586)),
         if (openDiary != null)
           lanSyncOpenDiaryProvider.overrideWithValue(openDiary),
+        if (openDraft != null)
+          lanSyncOpenDraftProvider.overrideWithValue(openDraft),
       ],
       child: MaterialApp(
         theme: expressiveTestTheme(brightness),

@@ -10387,7 +10387,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String lanSyncSummaryDraftConflicts(int count) {
+    return '$count 份草稿两边都改过，已保留两份';
+  }
+
+  @override
+  String lanSyncSummaryMixedConflicts(int count) {
+    return '$count 项内容两边都改过，已保留两份';
+  }
+
+  @override
   String get lanSyncSummaryConflictHint => '原日记保留较新的版本';
+
+  @override
+  String get lanSyncSummaryDraftConflictHint => '原草稿保留较新的版本';
 
   @override
   String get lanSyncUntitled => '无标题';
@@ -10514,6 +10527,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanSyncItemDiaries => '日记';
+
+  @override
+  String get lanSyncItemDrafts => '草稿';
 
   @override
   String get lanSyncItemTags => '标签';

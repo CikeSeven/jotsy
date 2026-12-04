@@ -10525,7 +10525,20 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String lanSyncSummaryDraftConflicts(int count) {
+    return '$count件の下書きが両方のデバイスで変更されていたため、両方のバージョンを残しました';
+  }
+
+  @override
+  String lanSyncSummaryMixedConflicts(int count) {
+    return '$count件の項目が両方のデバイスで変更されていたため、両方のバージョンを残しました';
+  }
+
+  @override
   String get lanSyncSummaryConflictHint => '元の日記には新しいほうのバージョンが残ります';
+
+  @override
+  String get lanSyncSummaryDraftConflictHint => '元の下書きには新しいほうのバージョンが残ります';
 
   @override
   String get lanSyncUntitled => '無題';
@@ -10663,6 +10676,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lanSyncItemDiaries => '日記';
+
+  @override
+  String get lanSyncItemDrafts => '下書き';
 
   @override
   String get lanSyncItemTags => 'タグ';

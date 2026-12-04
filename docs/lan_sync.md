@@ -6,8 +6,8 @@
 
 - 同一局域网内的 Jotsy（Android、Linux、Windows；macOS 可编译，iOS 不支持——`AppPlatform.supportsLanSync`）互相发现、配对后双向同步全部日记数据。
 - 时机：同步页里手动“立即同步”；应用在前台时与已配对设备自动同步（不做后台常驻）。
-- 同步范围：日记（含回收站中的）、标签、日记本（含成员、书序、层级）、留言、日记模板（含改过的内置模板）、纪念日、这天的心情、待办（含清单与专注记录）、AI 记忆与实体（内嵌来源，不含对话与日志）、AI 回顾（`ai_results` 中 `kind = 'recap'`，不含对话与读后回应）、托管媒体、心情符号与颜色；设置为可选（两端都开启才同步）。
-- **不同步**：草稿（单台设备上未完成的工作；发布即删除，两台都发布会重复；载荷带本机标签 id）、导入的字体文件（设置里只带按文件内容的字体引用 `jotsy-font:<sha256>`，写入时换回本机导入的同一文件；本机没有时回落内置字体，见 §2.2 settings 行）、本机偏好（不随备份导出的那些键）、网盘凭据、应用锁开关与应用密码。
+- 同步范围：日记（含回收站中的）、草稿（`diary_drafts`）、标签、日记本（含成员、书序、层级）、留言、日记模板（含改过的内置模板）、纪念日、这天的心情、待办（含清单与专注记录）、AI 记忆与实体（内嵌来源，不含对话与日志）、AI 回顾（`ai_results` 中 `kind = 'recap'`，不含对话与读后回应）、托管媒体、心情符号与颜色；设置为可选（两端都开启才同步）。
+- **不同步**：导入的字体文件（设置里只带按文件内容的字体引用 `jotsy-font:<sha256>`，写入时换回本机导入的同一文件；本机没有时回落内置字体，见 §2.2 settings 行）、本机偏好（不随备份导出的那些键）、网盘凭据、应用锁开关与应用密码。
 - 同步不是导入：不走 `chooseBackupImportMode`，不复用 `BackupMerge` 的合并/覆盖模式，也不调用 UI 写库函数（它们会改写 `updatedAt`、清掉归档/删除标记等）。
 
 ## 1. 模块与文件归属
@@ -15,7 +15,7 @@
 | 路径 | 职责 |
 |---|---|
 | `lib/core/services/lan_sync/sync/sync_model.dart` | `SyncEntity`、`SyncKey`、`SyncRecord`、`SyncManifest`、规范 JSON 与哈希 |
-| `lib/core/services/lan_sync/sync/sync_canonical_{diary,notebook,misc,todo,todo_focus,ai_memory,ai_recap,settings,support}.dart`、`sync_media_refs.dart`、`sync_settings_fonts.dart`；原始行 `lib/core/database/sync_rows.dart` | 数据库行 ↔ 规范记录（含反向列值）、媒体路径归一、设置里导入字体的本机 id ↔ 内容引用；可送进 isolate 的纯 Dart 原始行 |
+| `lib/core/services/lan_sync/sync/sync_canonical_{diary,draft,notebook,misc,todo,todo_focus,ai_memory,ai_recap,settings,support}.dart`、`sync_media_refs.dart`、`sync_settings_fonts.dart`；原始行 `lib/core/database/sync_rows.dart` | 数据库行 ↔ 规范记录（含反向列值）、媒体路径归一、设置里导入字体的本机 id ↔ 内容引用；可送进 isolate 的纯 Dart 原始行 |
 | `lib/core/services/lan_sync/sync/sync_local_state.dart`、`sync_state_model.dart`（纯 Dart）、`sync_state_fold.dart`（纯 Dart）、`sync_state_json.dart`、`sync_state_files.dart`、`sync_manifest_builder.dart`、`sync_hash_cache.dart`、`sync_media_index.dart` | 检查点、分面历史、墓碑、标签改名、哈希缓存、媒体索引 |
 | `lib/core/services/lan_sync/sync/sync_planner.dart`（+ `_keys` / `_decide` / `_merge` / `_revive` / `_copies` / `_tags` / `_notebooks` / `_lists` / `_output` / `_values`）、`sync_plan.dart`、`sync_plan_side.dart`；本机一侧适配器 `sync_local_plan_side.dart` | 合并判定（纯函数）：按需取数、产出双方的写入计划 |
 | `lib/core/database/app_database_sync_ops.dart`（读）、`app_database_sync_writes.dart`（`_AppDatabaseSyncWrites`：按原值写入、关联清理）、`app_database_sync_order.dart`（`_AppDatabaseSyncOrder`：顺序列表重排） | 读规范行；由写入层放进同一个事务的按原值写入与关联清理 |
@@ -38,9 +38,9 @@
 ### 2.1 基本类型（`sync_model.dart`）
 
 ```dart
-const int kSyncFormatVersion = 8;
+const int kSyncFormatVersion = 9;
 
-enum SyncEntity { diary, tag, notebook, membership, orderList, comment, template, anniversary, dayMood, todoList, todo, todoFocus, aiMemoryEntity, aiMemory, aiRecap, settings, prefs }
+enum SyncEntity { diary, tag, notebook, membership, orderList, comment, template, anniversary, dayMood, todoList, todo, todoFocus, aiMemoryEntity, aiMemory, aiRecap, draft, settings, prefs }
 
 /// 记录身份：实体 + 业务 id。字符串形式 `<entity>:<id>`（entity 用枚举名）。
 class SyncKey { final SyncEntity entity; final String id; }
@@ -63,7 +63,7 @@ class SyncManifest {
 - **哈希**：`sha256(utf8(规范 JSON))` 取前 16 字节，小写十六进制（32 字符）。
 - 规范化必须是**幂等且跨设备确定**的：A 的记录写入 B 后，B 读出的规范记录与 A 的逐字节相同（测试兜底，含历史 Delta / 旧节点格式的正文、胶囊、带附件的 metadata）。
 - 规范形式（分面组成、归一规则、哈希）一旦改变必须提升 `kSyncFormatVersion`（版本不同的设备握手时互相拒绝）；只修正本机实现、不改协议时提升 `kSyncCanonicalRevision`（`sync_hash_cache.dart`），让哈希缓存整份作废重算。
-- 格式版本历史：1 为首版；2 为留言多出 `images`。新字段只在有值时出现，已有记录的规范值不变，升级后历史哈希仍有效；提升版本只为让认不出新字段的旧版设备拒绝同步（它写入时会丢掉图片，下次再把丢了图片的版本当作冲突一方传回来）。3 为新增待办清单 `todoList` 与待办 `todo` 两类实体、prefs 多出 `feature.todos`：已有记录的规范值不变（prefs 多出的分面按 4.1 第 2 条“有值的一侧胜出”），历史哈希仍有效；旧版设备的实体集合本来也对不上，提升版本让双方在 `sync.hello` 就明确拒绝、提示升级。4 为留言多出 `delta`（留言文字的格式）：只在有格式时出现，没有格式的留言与版本 3 的规范值逐字节相同，历史哈希仍有效；提升版本让认不出它的旧版设备拒绝同步（理由同 2）。5 为 prefs 多出 `moodOptions`（心情符号）与 `moodColors`（心情颜色）：已有记录的规范值不变，历史哈希仍有效；提升版本让认不出它们的旧版设备拒绝同步（它不会应用这两个分面，两边的心情符号永远对不上）。6 为新增专注记录 `todoFocus` 实体、settings 的 `appFeaturesRaw` 多出界面类开关 `todoFocus`（专注计时）：`todoFocus` 开关与默认（开）相同时不写进规范值，已有设备的开关分面逐字节不变、历史哈希仍有效，读回时没有即默认；提升版本让旧版设备以“版本不同”拒绝、提示升级。7 为新增 AI 记忆实体 `aiMemoryEntity` 与 AI 记忆 `aiMemory` 两类实体（各自内嵌排序后的 `sources`，排除本地派生统计并将本地临时状态 `suspended` 归一为 `active`，冲突按 `updatedAt` 最后修改者胜；写回后在本地重算来源可见性与 FTS5 索引）。8 为新增 AI 回顾 `aiRecap` 实体（仅同步 `ai_results` 中 `kind = 'recap'` 的记录，不含读后回应与对话）；已有记录的规范值不变，历史哈希仍有效，提升版本让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。
+- 格式版本历史：1 为首版；2 为留言多出 `images`。新字段只在有值时出现，已有记录的规范值不变，升级后历史哈希仍有效；提升版本只为让认不出新字段的旧版设备拒绝同步（它写入时会丢掉图片，下次再把丢了图片的版本当作冲突一方传回来）。3 为新增待办清单 `todoList` 与待办 `todo` 两类实体、prefs 多出 `feature.todos`：已有记录的规范值不变（prefs 多出的分面按 4.1 第 2 条“有值的一侧胜出”），历史哈希仍有效；旧版设备的实体集合本来也对不上，提升版本让双方在 `sync.hello` 就明确拒绝、提示升级。4 为留言多出 `delta`（留言文字的格式）：只在有格式时出现，没有格式的留言与版本 3 的规范值逐字节相同，历史哈希仍有效；提升版本让认不出它的旧版设备拒绝同步（理由同 2）。5 为 prefs 多出 `moodOptions`（心情符号）与 `moodColors`（心情颜色）：已有记录的规范值不变，历史哈希仍有效；提升版本让认不出它们的旧版设备拒绝同步（它不会应用这两个分面，两边的心情符号永远对不上）。6 为新增专注记录 `todoFocus` 实体、settings 的 `appFeaturesRaw` 多出界面类开关 `todoFocus`（专注计时）：`todoFocus` 开关与默认（开）相同时不写进规范值，已有设备的开关分面逐字节不变、历史哈希仍有效，读回时没有即默认；提升版本让旧版设备以“版本不同”拒绝、提示升级。7 为新增 AI 记忆实体 `aiMemoryEntity` 与 AI 记忆 `aiMemory` 两类实体（各自内嵌排序后的 `sources`，排除本地派生统计并将本地临时状态 `suspended` 归一为 `active`，冲突按 `updatedAt` 最后修改者胜；写回后在本地重算来源可见性与 FTS5 索引）。8 为新增 AI 回顾 `aiRecap` 实体（仅同步 `ai_results` 中 `kind = 'recap'` 的记录，不含读后回应与对话）；已有记录的规范值不变，历史哈希仍有效，提升版本让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。9 为新增草稿箱 `draft` 实体（同步 `diary_drafts` 表，拆分为 `content` / `stamp` / `tags` 分面；载荷移除本机 `selectedTagIds` 改为 `tags` 分面按名称同步，托管媒体路径归一；正文真冲突另存冲突副本草稿）；已有记录的规范值不变，历史哈希仍有效，提升版本让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。
 
 ### 2.2 实体与分面
 
@@ -85,6 +85,7 @@ class SyncManifest {
 | aiMemoryEntity | `entityId` | **main**：`kind`、`name`、`aliases`（JSON 数组）、`relation`、`summary`、`status`（`suspended` 归一为 `active`）、`origin`、`pinned`、`createdAt`、`updatedAt`、`sources`（按 `(sourceKind, sourceId, quote, createdAt)` 排序的来源数组）。不含纯本地派生统计（`mentionCount`、`firstSeenAt`、`lastSeenAt`、`version`），冲突按 `updatedAt` 后写者胜 |
 | aiMemory | `memoryId` | **main**：`kind`、`entityId`、`content`、`attrs`（JSON 对象）、`origin`、`authority`、`confidence`、`importance`、`status`（`suspended` 归一为 `active`）、`pinned`、`sensitive`、`validFrom`、`validTo`、`observedAt`、`supersededBy`、`createdAt`、`updatedAt`、`deletedAt`、`sources`（同上排序数组）。不含纯本地派生统计（`useCount`、`lastUsedAt`、`version`），冲突按 `updatedAt` 后写者胜；写回后本地重算 `suspended` 状态与 FTS5 索引 |
 | aiRecap | `resultId` | **main**：`periodStart`、`periodEnd`、`scope`（JSON 对象，不经业务模型重编码，解析不成对象时保留原文）、`title`、`content`、`personaId`、`meta`（JSON 对象，同上）、`createdAt`。仅同步 `ai_results` 中 `kind = 'recap'` 的记录（不含 `reply` 读后回应）；写回固定 `kind = 'recap'`、`diaryId = null`，且写入与删除均只操作 `kind = 'recap'` 的行，不碰同表中的 `reply`。回顾生成后不可编辑，正常只做新增取并集与删除墓碑传播；冲突回退时刻取 `createdAt` |
+| draft | `draftId` | **content**：`title`、`contentText`、`payload`（库中原始 JSON 解析后的对象，移除本机 `selectedTagIds`，除纯文字字段 `title` / `contentText` 外做托管媒体路径归一；解析不成对象时保留原文字符串）、`createdAt`<br>**stamp**：`updatedAt`（合并取较大值，正文有变化而时间恰相等时 +1000 毫秒以刷新字数缓存）<br>**tags**：`names`（由 `payload.selectedTagIds` 经本机标签表换算并排序去重的标签名列表，每次现算不进哈希缓存；写回时按标签名换回本机 `tags.id` 并注入 `payload.selectedTagIds`） |
 | prefs | `prefs` | 始终参与（不受“同步设置”控制）。**tagOrderNames**：`value`（标签顺序：`tagOrderRaw` 的本地 id 换成标签名，查不到的丢掉；历史记录值，按列表三方合并）<br>**feature.&lt;字段&gt;**（`notebooks` / `anniversaries` / `templates` / `timeCapsules` / `comments` / `todos`，即数据类功能开关）：`on`（`AppFeatures.decode` 之后的值，没存过开关时为默认值）<br>**moodOptions**：`value`（心情符号 `app.settings.mood_options`：经 `decodeMoodOptions` 规整的 10 个符号，与默认符号相同（含没存过、读不出来）时为 null）<br>**moodColors**：`value`（心情颜色 `app.settings.mood_colors`：去掉首尾空白的原文，没存过（即全部为内置色）时为 null）。两者都在 `BackupSettings` 里（随备份），写入经 `BackupSettings.restore`，null 即恢复默认。为什么拆出来：标签顺序与这些开关决定同步过来的数据看不看得到——“同步设置”默认关闭时，两边标签栏顺序不同，对方没开留言就看不到同步过去的留言；日记里存的是心情符号本身，没有对方的心情符号就认不出自定义符号的槽位（心情色、统计、日历都按无心情），心情颜色与符号在同一页编辑、按同一组槽位配色，一起同步。 |
 
 - `content_text` 由正文推出、不参与哈希；写入时由（还原路径后的）正文经 `diaryBlocksPlainText` 重新生成（与预览页待办保存、导入写库同一口径）。
@@ -96,7 +97,7 @@ class SyncManifest {
 
 - 与 `DiaryMediaReferences`（`lib/core/services/diary_media_references.dart`）同一口径：遍历规范值中的每个字符串（只有提到托管目录名的字符串才处理）；字符串本身是 JSON 对象/数组时解码、递归处理后再按规范 JSON 编码回字符串；**整串**是托管媒体路径（绝对路径或 `file:` URI，且 `diaryMediaKeyOf` 非空）时替换为 `jotsy-media:<键>`（键形如 `diary_images/media_x/a.jpg`）。
 - 写入时把 `jotsy-media:<键>` 换回本机 `<dataRoot>/<键>`（平台路径分隔符），原来是 `file:` URI 的也写成本机绝对路径。
-- 归一只作用于可能存放媒体的列：日记的正文、封面、metadata 与胶囊块，日记本与模板的 payload，纪念日的 metadata，留言的图片，设置值；标题、名称、备注、留言正文这类用户文字不改写。待办、清单、专注记录、AI 记忆与 AI 回顾不存放托管媒体，整条不做归一（将来加附件时须同时提升格式版本）。
+- 归一只作用于可能存放媒体的列：日记的正文、封面、metadata 与胶囊块，草稿载荷中除 `title` / `contentText` 外的字段（正文、封面、metadata 等），日记本与模板的 payload，纪念日的 metadata，留言的图片，设置值；标题、名称、备注、留言正文这类用户文字不改写。待办、清单、专注记录、AI 记忆与 AI 回顾不存放托管媒体，整条不做归一（将来加附件时须同时提升格式版本）。
 - 设置背景：`jotsy-media:app_backgrounds/<文件名>` 只在 settings 记录里出现，写入时还原为文件名（文件名须通过 `AppBackgroundStorageService.isValidName`）。
 - 还原时键必须满足 `diaryMediaKeyOf(键) == 键`（以托管目录开头、无 `..`），否则原样保留，防止拼出数据根之外的路径。
 - 一条记录引用的媒体键集合由同一遍历得出（`SyncRecord` 的派生信息），供传输阶段使用。
@@ -110,10 +111,10 @@ class SyncManifest {
 | `identity.json` | `{v:1, deviceId（UUID v4）, ed25519Seed（base64）, createdAt（UTC 毫秒）}`；不使用静态 X25519（握手只用临时 X25519） |
 | `store.json` | 偏好（设备名、可被发现、自动同步、同步设置）、已配对设备（deviceId、名称、平台、身份公钥、配对时间、上次同步、上次地址与端口、单设备自动同步、备注名，以及按设备的标记 `needsAttention`（自动同步遇到需要确认）与 `restoredPending`（覆盖恢复之后还没和它成功同步过））；不放 SharedPreferences、不进备份 |
 | `checkpoint.json.gz` | 上次会话时的本机观测：清单 + tags / orderList 分面的当前值（下次进历史时要用旧值）+ 标签名 → 本地 id 映射 + 观测覆盖的实体集合 |
-| `history.json.gz` | 分面历史：`SyncKey → 分面 → [{hash, value?, seenAt}]`，每分面最多 8 条，新的在前；diary.tags、orderList.items 与 prefs.tagOrderNames 分面同时记录值 |
+| `history.json.gz` | 分面历史：`SyncKey → 分面 → [{hash, value?, seenAt}]`，每分面最多 8 条，新的在前；diary.tags、draft.tags、orderList.items 与 prefs.tagOrderNames 分面同时记录值 |
 | `tombstones.json.gz` | 墓碑：`SyncKey → {deletedAt, known: 分面 → [哈希…]}`（删除时的当前哈希 + 历史）；超过 365 天或超过 50 000 条时按时间淘汰 |
 | `renames.json.gz` | 标签改名记录：旧名 → 新名、时间（随墓碑同样淘汰） |
-| `hash_cache.json.gz` | 记录键 → [原始列指纹（行原始列值的 sha256 前 16 字节）, 规范分面哈希]；按键索引、整份重写，天然只留当前存在的行；带 `kSyncFormatVersion` 与 `kSyncCanonicalRevision`，不符即作废。只缓存要解码的行（日记的行分面、日记本、模板、纪念日、待办清单、待办、专注记录、AI 记忆实体、AI 记忆、AI 回顾），其余每次现算 |
+| `hash_cache.json.gz` | 记录键 → [原始列指纹（行原始列值的 sha256 前 16 字节）, 规范分面哈希]；按键索引、整份重写，天然只留当前存在的行；带 `kSyncFormatVersion` 与 `kSyncCanonicalRevision`，不符即作废。只缓存要解码的行（日记与草稿的行分面、日记本、模板、纪念日、待办清单、待办、专注记录、AI 记忆实体、AI 记忆、AI 回顾），其余每次现算 |
 | `media_index.json.gz` | 媒体键 → 大小、修改时间、sha256（大小或修改时间变了就重算） |
 | `sessions.json` | 最近 50 次同步记录（时间、用时（不含等用户确认）、自动与否、收到 / 发出的日记篇数与其他变化条数、媒体字节数、冲突副本数、是否首次、失败原因） |
 
@@ -155,9 +156,10 @@ class SyncManifest {
 4. R ∈ H_L 且 L ∈ H_R（来回改过：A → B → A）：取**当前值确立时间**（历史头条的 `seenAt`）较晚的一侧，平手按 deviceId 较大者。见 4.1.1。
 5. 否则真冲突：
    - diary.content：stamp 较新者（平手按 deviceId 字典序较大者）留在原 id；另一份写成**冲突副本**：新 `diaryId = UUIDv5(kSyncConflictCopyNamespace, 原 diaryId + 败方 content 哈希)`（两串直接拼接；只由数据决定，中断重试、换一台发起方都得到同一个 id）；标题 = 原标题 + 本地化后缀（由调用方传入，按败方选：败方是本机（发起方）用 `SyncPlanOptions.localLoserTitleSuffix`，是对方用 `remoteLoserTitleSuffix`，写的是副本所保存版本那一台的设备名，如“（冲突副本 · ThinkPad）”；后缀不影响副本 id），截断到 200 个 UTF-16 码元、不切开代理对；metadata 加 `sync.conflictOf = 原 diaryId`（metadata 是坏数据原文时原样保留）；副本继承**败方**的 stamp、tags、日记本成员（含章节）、capsule、archive、trash、pin 分面——私密日记本里的内容不能因副本而出现在全部日记，未解封的胶囊不能提前解封。副本 id 在任一侧已存在（上次同步只写了一侧）或任一侧有它的墓碑（用户看过并删掉了）时不再生成，已存在的作为普通记录照常复制。副本与它的成员关系两侧都是新增；书序里新副本排在原日记之后。原 id 的其余分面照常逐分面判定。
-   - diary.tags、orderList.items：取双方历史中最近的共同祖先值（同一哈希出现在两边历史里且带值，取两边 `seenAt` 中较大者最新的，再平手按哈希）做三方合并。集合：祖先 ∪ 双方新增 − 任一方删除。列表：去掉任一方删除的项；双方都保留的项的相对顺序——只有一方调整过（与祖先不同）就用那一方的，双方都调整过用主侧的，都没调整即祖先顺序；再依次把主侧、次侧的新增项按各自的相对位置插入（插在它在自己列表里最近的、已在结果中的前一项之后，没有就放最前）。找不到共同祖先时取并集（集合直接并；列表：主侧顺序 + 次侧独有项按次侧顺序追加）。主侧 = 变化时间较新的一侧（规则同下面“其他分面”，平手按 deviceId），与谁发起同步无关。（原文“保留祖先顺序”“按 L / R 的相对位置”在只有一方拖动过时会丢掉那次拖动、且结果随发起方而变，故作此解释。）
+   - draft.content：与 diary.content 同口径——stamp 较新者（平手按 deviceId）留在原 `draftId`，败方写成冲突副本草稿：`draftId = UUIDv5(kSyncConflictCopyNamespace, 'draft:' + 原 draftId + 败方 content 哈希)`，标题（表列 `title` 与对象载荷里的 `title`）加设备名后缀并截断到 200 码元，继承败方的 `stamp` 与 `tags` 分面；副本 id 在任一侧已存在或有墓碑时不再生成。
+   - diary.tags、draft.tags、orderList.items：取双方历史中最近的共同祖先值（同一哈希出现在两边历史里且带值，取两边 `seenAt` 中较大者最新的，再平手按哈希）做三方合并。集合：祖先 ∪ 双方新增 − 任一方删除。列表：去掉任一方删除的项；双方都保留的项的相对顺序——只有一方调整过（与祖先不同）就用那一方的，双方都调整过用主侧的，都没调整即祖先顺序；再依次把主侧、次侧的新增项按各自的相对位置插入（插在它在自己列表里最近的、已在结果中的前一项之后，没有就放最前）。找不到共同祖先时取并集（集合直接并；列表：主侧顺序 + 次侧独有项按次侧顺序追加）。主侧 = 变化时间较新的一侧（规则同下面“其他分面”，平手按 deviceId），与谁发起同步无关。（原文“保留祖先顺序”“按 L / R 的相对位置”在只有一方拖动过时会丢掉那次拖动、且结果随发起方而变，故作此解释。）
    - prefs：`tagOrderNames` 与 orderList.items 一样做列表三方合并；功能开关**只同步“开启”**：按上面的规则判定，但最终是“关”而某一侧现在是“开”时，那一侧不写（规划器产出时保持它开着，`_keepFeaturesOn`），两侧这个分面可以一直不同，每次同步判定结果相同、照样不写；写入层合并开关时也只打开、不关闭。为什么：对方关掉某个功能不该连带藏起本机的内容；关闭“日记本”在本机有私密本子时必须先确认，同步过程中弹不了确认。`moodOptions` 与 `moodColors` 按“其他分面”判定，但没有共同祖先时改过（不是默认值）的一侧胜出，两侧都改过才按变化时间：新设备与刚升级的设备两侧都没有这个分面的历史，按变化时间比只剩 deviceId，会随机把自定义的换回默认。
-   - diary.stamp：取较大值（不是冲突）。content 的最终值与某一侧当前值不同、而最终 stamp 恰等于那一侧的当前值时 +1000 毫秒（库里按秒存），保证各处按 `diaryId + updatedAt` 的缓存失效；抬高后大于两侧。
+   - diary.stamp、draft.stamp：取较大值（不是冲突）。content 的最终值与某一侧当前值不同、而最终 stamp 恰等于那一侧的当前值时 +1000 毫秒（库里按秒存），保证各处按 `diaryId / draftId + updatedAt` 的缓存失效；抬高后大于两侧。
    - 其他分面：取该分面“变化时间”较新的一方——历史头条的 `seenAt`；没有历史时用记录自身时间字段（日记：archive 用 `archivedAt`、trash 用 `deletedAt`、capsule 用 `lockedAt`，缺省及其余分面用 stamp；日记本 `definition.updatedAt`；成员 `addedAt`；留言 `editedAt ?? createdAt`；模板、纪念日、待办清单、待办、心情、AI 记忆与实体 `updatedAt`；专注记录 `endedAt`；AI 回顾 `createdAt`；标签、顺序列表、设置为 0）——平手按 deviceId 较大者。
 
 #### 4.1.1 历史时间继承（收敛性修正）
@@ -172,8 +174,8 @@ class SyncManifest {
 - 缺失一方没有墓碑 → 新记录，复制。
 - 缺少某类实体（不在两侧共同的实体集合里）、对方不提供设置：整类跳过，从不视为删除。
 - tag：
-  - 还被任何最终日记引用的标签名不删（改判保留并复制）。“最终日记”指不是两侧原样的日记（含复活的、冲突副本）；两侧原样的日记引用的标签两侧都有，不会被判删除。
-  - 改名：一侧 X 的 `renames` 有 旧名 → 新名，且 X 已经没有旧名、有新名时生效（两侧把同一个旧名改成不同新名时取改名时间较新者，平手按 deviceId；跨侧的链 a → b、b → c 沿链解析为 a → c，成环的整条不生效）。生效的改名作用于全部最终日记的 tags 分面（旧名换成新名，包括对方在改名之后才打上旧名的日记——否则旧名会被它们“引用”而重新出现）；对方 Y 还有旧名、没有新名，且最终只剩新名时，Y **原地改名**（`SyncTagRenameOp`，保持本地 id，见 6.3），代替 Y 上“删旧名 + 建新名”两条写入。Y 在改名之后改过旧名的颜色时，旧名作为“删除后改过”的记录保留，Y 另建新名、不原地改名，日记上的旧名照样换成新名。
+  - 还被任何最终日记或草稿引用的标签名不删（改判保留并复制）。“最终日记 / 草稿”指不是两侧原样的记录（含复活的、冲突副本）；两侧原样的日记与草稿引用的标签两侧都有，不会被判删除。
+  - 改名：一侧 X 的 `renames` 有 旧名 → 新名，且 X 已经没有旧名、有新名时生效（两侧把同一个旧名改成不同新名时取改名时间较新者，平手按 deviceId；跨侧的链 a → b、b → c 沿链解析为 a → c，成环的整条不生效）。生效的改名作用于全部最终日记与草稿的 tags 分面（旧名换成新名，包括对方在改名之后才打上旧名的日记或草稿——否则旧名会被它们“引用”而重新出现）；对方 Y 还有旧名、没有新名，且最终只剩新名时，Y **原地改名**（`SyncTagRenameOp`，保持本地 id，见 6.3），代替 Y 上“删旧名 + 建新名”两条写入。Y 在改名之后改过旧名的颜色时，旧名作为“删除后改过”的记录保留，Y 另建新名、不原地改名，日记与草稿上的旧名照样换成新名。
   - prefs 的 `tagOrderNames`：写入后各侧由本机标签表重新推出（本地 id → 名称，查不到的丢掉），所以最终值按改名换名、只留最终存在的标签、去重；只在有标签只在一侧时才可能变化。
 
 ### 4.3 从属与复活
@@ -254,7 +256,7 @@ class SyncManifest {
 | 7 | I→R | `sync.plan{incoming, outgoing, files, bytes, waitedMs}` | 只供 R 显示进度：R / I 各要收到的日记篇数、两个方向合计的媒体文件数与字节数；`waitedMs` 为 I 等用户确认（§4.5）花的毫秒数，两边的用时都扣掉它（摘要与同步记录的“用时”只算真正同步的时间） |
 | 8 | I→R | `sync.media.put{key, size, sha256, blob}` + 数据块 × N | 推给 R 的文件，R 流式写进暂存区并按大小与 sha256 校验，不符即 `abort{transferFailed}` |
 | 8′ | I→R / R→I | `sync.media.get{keys}` / `sync.media.put` × N + `sync.media.end` | 从 R 取的文件（R 已没有的键略过）；I 同样暂存、校验 |
-| 9 | I→R | `sync.apply.part{writes:[{k, e, r}…]}` × N + `sync.apply{renames, seenAt, stats, copies}` | 写入列表分段（每段约 4 MiB；`e` 规划时的分面哈希或 null，`r` 最终分面或 null = 删除），收尾带原地改名 `[{from,to,e,r}]`、历史时间继承 `{键:{分面:毫秒}}`、统计 `{实体:[增,改,删]}` 与冲突副本 `[{id,title}]` |
+| 9 | I→R | `sync.apply.part{writes:[{k, e, r}…]}` × N + `sync.apply{renames, seenAt, stats, copies}` | 写入列表分段（每段约 4 MiB；`e` 规划时的分面哈希或 null，`r` 最终分面或 null = 删除），收尾带原地改名 `[{from,to,e,r}]`、历史时间继承 `{键:{分面:毫秒}}`、统计 `{实体:[增,改,删]}` 与冲突副本 `[{id,title,entity?}]`（`entity` 缺省为 `diary`，草稿副本为 `draft`） |
 | 10 | R→I | `sync.applied{counts, rekeys}` | R 执行 `apply(plan.remote, staging, includeSettings)` 后：日记计数、日记以外的变化条数与就位的媒体 `{a,u,d,o:{实体:条数},mf,mb}`（`o` 按 `syncSummaryEntityOf` 归类，没有时省略）、媒体改键 `[{old,new,sha256}]`。不回传写入后的清单（早先草案有，发起方用不到，下次同步重新交换） |
 | 11 | I→R | `sync.finish{counts, rekeys}` | I 执行 `apply(plan.local, staging)`、照做 R 的改键之后：I 的计数与改键 |
 | 12 | R→I | `sync.done` | R 照做 I 的改键之后；随后关闭信道（关闭帧） |

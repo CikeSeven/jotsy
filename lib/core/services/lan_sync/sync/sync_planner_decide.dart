@@ -36,7 +36,8 @@ extension _Decide on _Planner {
     final rh = remote.manifest[key]![facet];
     if (lh == null) return _Pick.remote;
     if (rh == null) return _Pick.local;
-    if (key.entity == SyncEntity.diary && facet == SyncFacet.stamp) {
+    if ((key.entity == SyncEntity.diary || key.entity == SyncEntity.draft) &&
+        facet == SyncFacet.stamp) {
       return _Pick.max;
     }
     final hl = history(_Side.local, key, facet)!;
@@ -180,6 +181,7 @@ int _recordTime(SyncEntity entity, String facet, Map<String, Object?> facets) {
     // 不可变的记录：两侧的同一条相同，这个时刻只在坏数据时才用得上。
     SyncEntity.todoFocus => field(SyncFacet.main, 'endedAt'),
     SyncEntity.aiRecap => field(SyncFacet.main, 'createdAt'),
+    SyncEntity.draft => stamp,
     SyncEntity.tag ||
     SyncEntity.orderList ||
     SyncEntity.settings ||

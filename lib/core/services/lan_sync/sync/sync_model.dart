@@ -41,7 +41,11 @@ import 'package:meta/meta.dart';
 /// - 8：新增 AI 回顾 `aiRecap` 实体（仅同步 `ai_results` 中 `kind = 'recap'`
 ///   的记录，不含读后回应与对话）。已有记录规范值不变，历史哈希仍有效；提升
 ///   版本让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。
-const int kSyncFormatVersion = 8;
+/// - 9：新增草稿箱 `draft` 实体（同步 `diary_drafts` 表，含 `content` / `stamp` /
+///   `tags` 分面；载荷中的本机标签 id 换算为标签名、托管媒体路径归一；正文两边
+///   都改过时另存冲突副本草稿）。已有记录规范值不变，历史哈希仍有效；提升版本
+///   让旧版设备在 `sync.hello` 明确以“版本不同”拒绝、提示升级。
+const int kSyncFormatVersion = 9;
 
 /// 规范值里托管媒体引用的前缀：`jotsy-media:diary_images/media_x/a.jpg`。
 const String kSyncMediaRefPrefix = 'jotsy-media:';
@@ -76,6 +80,10 @@ enum SyncEntity {
 
   /// AI 回顾（仅 `ai_results` 中 `kind = 'recap'` 的记录，不含读后回应）。
   aiRecap,
+
+  /// 草稿箱（`diary_drafts` 表）。排在 [tag] 之后：写入草稿时标签表已就位，
+  /// 按标签名直接换回本机 `tags.id`。
+  draft,
 
   /// 只在两端都开启“同步设置”时参与的设置（界面与编辑器偏好）。
   settings,
@@ -114,7 +122,8 @@ abstract final class SyncFacet {
   /// 历史里同时记录值（而不只是哈希）的分面：三方合并要用到共同祖先的值
   /// （规格 §3、§4.1）。
   static bool tracksValue(SyncEntity entity, String facet) =>
-      (entity == SyncEntity.diary && facet == tags) ||
+      ((entity == SyncEntity.diary || entity == SyncEntity.draft) &&
+          facet == tags) ||
       (entity == SyncEntity.orderList && facet == items) ||
       (entity == SyncEntity.prefs && facet == SyncPrefsFacet.tagOrder);
 }

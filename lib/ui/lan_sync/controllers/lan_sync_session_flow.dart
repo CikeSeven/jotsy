@@ -41,6 +41,7 @@ class LanSyncSessionFlow {
     required this.controller,
     required this._contextOf,
     required this._openDiary,
+    this._openDraft,
   }) {
     _subscription = controller.events.listen(_handle);
   }
@@ -48,6 +49,7 @@ class LanSyncSessionFlow {
   final LanSyncUiController controller;
   final BuildContext? Function() _contextOf;
   final Future<void> Function(BuildContext context, String diaryId) _openDiary;
+  final Future<void> Function(BuildContext context, String draftId)? _openDraft;
   late final StreamSubscription<LanSyncUiEvent> _subscription;
 
   /// 本宿主正在显示确认对话框。
@@ -121,9 +123,13 @@ class LanSyncSessionFlow {
     switch (outcome) {
       case LanSyncSummaryRetry():
         await controller.syncNow(peerId);
-      case LanSyncSummaryOpenCopy(:final diaryId):
+      case LanSyncSummaryOpenCopy(:final diaryId, :final isDraft):
         if (!context.mounted) return;
-        await _openDiary(context, diaryId);
+        if (isDraft) {
+          await _openDraft?.call(context, diaryId);
+        } else {
+          await _openDiary(context, diaryId);
+        }
       case null:
         break;
     }

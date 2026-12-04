@@ -12098,8 +12098,38 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String lanSyncSummaryDraftConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count черновика изменено',
+      many: '$count черновиков изменено',
+      few: '$count черновика изменены',
+      one: '$count черновик изменён',
+    );
+    return '$_temp0 на обоих устройствах — сохранены обе версии';
+  }
+
+  @override
+  String lanSyncSummaryMixedConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count элемента изменено',
+      many: '$count элементов изменено',
+      few: '$count элемента изменены',
+      one: '$count элемент изменён',
+    );
+    return '$_temp0 на обоих устройствах — сохранены обе версии';
+  }
+
+  @override
   String get lanSyncSummaryConflictHint =>
       'В исходной записи осталась более новая версия';
+
+  @override
+  String get lanSyncSummaryDraftConflictHint =>
+      'В исходном черновике осталась более новая версия';
 
   @override
   String get lanSyncUntitled => 'Без названия';
@@ -12251,6 +12281,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get lanSyncItemDiaries => 'Записи';
+
+  @override
+  String get lanSyncItemDrafts => 'Черновики';
 
   @override
   String get lanSyncItemTags => 'Теги';

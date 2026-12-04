@@ -52,25 +52,33 @@ class LanSyncChangeCounts {
       Object.hash(added, updated, deleted, others, mediaCount, mediaBytes);
 }
 
-/// 一篇冲突副本：两边都改过的日记，较新的留在原日记，另一份存为副本。
+/// 一份冲突副本：两边都改过的日记或草稿，较新的留在原记录，另一份存为副本。
 @immutable
 class LanSyncConflictCopy {
-  const LanSyncConflictCopy({required this.diaryId, required this.title});
+  const LanSyncConflictCopy({
+    required this.diaryId,
+    required this.title,
+    this.isDraft = false,
+  });
 
-  /// 副本的日记业务 id（点按经 `openDiaryPage` 打开）。
+  /// 副本的业务 id（日记为 `diaryId`，草稿为 `draftId`）。
   final String diaryId;
 
   /// 副本标题；没写标题时为空串（界面显示“无标题”）。
   final String title;
 
+  /// 是否为草稿冲突副本（false 表示日记冲突副本）。
+  final bool isDraft;
+
   @override
   bool operator ==(Object other) =>
       other is LanSyncConflictCopy &&
       other.diaryId == diaryId &&
-      other.title == title;
+      other.title == title &&
+      other.isDraft == isDraft;
 
   @override
-  int get hashCode => Object.hash(diaryId, title);
+  int get hashCode => Object.hash(diaryId, title, isDraft);
 }
 
 /// 一次手动同步结束后的摘要（完成 / 失败面板）。

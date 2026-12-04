@@ -40,7 +40,7 @@ class LanSyncSummarySuccessBody extends StatelessWidget {
   });
 
   final LanSyncSessionSummary summary;
-  final ValueChanged<String> onOpenCopy;
+  final ValueChanged<LanSyncConflictCopy> onOpenCopy;
   final VoidCallback onDone;
 
   @override

@@ -62,6 +62,8 @@ class _LanSyncDevicePageState extends ConsumerState<LanSyncDevicePage>
     contextOf: () => mounted ? context : null,
     openDiary: (BuildContext context, String diaryId) =>
         ref.read(lanSyncOpenDiaryProvider)(context, ref, diaryId),
+    openDraft: (BuildContext context, String draftId) =>
+        ref.read(lanSyncOpenDraftProvider)(context, ref, draftId),
   );
 
   /// 最后一次在状态里见到的这台设备（消失后关闭前仍按它绘制）。

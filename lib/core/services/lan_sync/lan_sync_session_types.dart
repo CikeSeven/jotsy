@@ -183,19 +183,26 @@ class LanSyncChangeTally {
 /// 本次生成的一份冲突副本（摘要里可点开）。
 @immutable
 class LanSyncCopyInfo {
-  const LanSyncCopyInfo({required this.diaryId, required this.title});
+  const LanSyncCopyInfo({
+    required this.diaryId,
+    required this.title,
+    this.entity = SyncEntity.diary,
+  });
 
+  /// 副本的业务 id（日记为 `diaryId`，草稿为 `draftId`）。
   final String diaryId;
   final String title;
+  final SyncEntity entity;
 
   @override
   bool operator ==(Object other) =>
       other is LanSyncCopyInfo &&
       other.diaryId == diaryId &&
-      other.title == title;
+      other.title == title &&
+      other.entity == entity;
 
   @override
-  int get hashCode => Object.hash(diaryId, title);
+  int get hashCode => Object.hash(diaryId, title, entity);
 }
 
 /// 一次会话的结果（成功或失败都有）。

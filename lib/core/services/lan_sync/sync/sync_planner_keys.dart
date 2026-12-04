@@ -63,7 +63,9 @@ extension _Keys on _Planner {
         out[facet] = _resolveConflict(key, facet, lf!, rf!);
       }
     }
-    if (key.entity == SyncEntity.diary) _resolveStamp(key, out, lf, rf);
+    if (key.entity == SyncEntity.diary || key.entity == SyncEntity.draft) {
+      _resolveStamp(key, out, lf, rf);
+    }
     _recordInherited(key, names, out, lf, rf);
     return _Final.value(out);
   }
@@ -84,7 +86,10 @@ extension _Keys on _Planner {
       final lh = l[facet];
       final rh = r[facet];
       if (lh == null || rh == null || lh == rh) continue;
-      if (key.entity == SyncEntity.diary && facet == SyncFacet.stamp) continue;
+      if ((key.entity == SyncEntity.diary || key.entity == SyncEntity.draft) &&
+          facet == SyncFacet.stamp) {
+        continue;
+      }
       final hash = syncHashValue(out[facet]);
       final source = hash == lh
           ? _Side.local
@@ -107,7 +112,8 @@ extension _Keys on _Planner {
     Map<String, Object?> lf,
     Map<String, Object?> rf,
   ) {
-    if (key.entity == SyncEntity.diary && facet == SyncFacet.content) {
+    if ((key.entity == SyncEntity.diary || key.entity == SyncEntity.draft) &&
+        facet == SyncFacet.content) {
       // 正文：stamp 较新者留在原 id，败方另成冲突副本（_copies）。
       final winner = _stampWinner(lf, rf);
       contentLosers[key] = winner.other;
@@ -128,8 +134,10 @@ extension _Keys on _Planner {
     Map<String, Object?> lf,
     Map<String, Object?> rf,
   ) {
+    final isTagSet =
+        key.entity == SyncEntity.diary || key.entity == SyncEntity.draft;
     final field = switch (key.entity) {
-      SyncEntity.diary => 'names',
+      SyncEntity.diary || SyncEntity.draft => 'names',
       SyncEntity.prefs => 'value',
       _ => 'ids',
     };
@@ -142,7 +150,7 @@ extension _Keys on _Planner {
     final s = (primary == _Side.local ? rf : lf)[facet];
     final pList = _stringList(_mapOf(p)?[field]);
     final sList = _stringList(_mapOf(s)?[field]);
-    final merged = key.entity == SyncEntity.diary
+    final merged = isTagSet
         ? _mergeNameSets(ancestorList, pList, sList)
         : _mergeIdLists(ancestorList, pList, sList);
     return <String, Object?>{...?_mapOf(p), field: merged};

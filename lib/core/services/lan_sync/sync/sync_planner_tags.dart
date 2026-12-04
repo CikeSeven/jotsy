@@ -50,11 +50,17 @@ extension _Tags on _Planner {
 
   void resolveTags() {
     final referenced = <String>{};
-    final diaryKeys = <SyncKey>[
-      ...keys.where((key) => key.entity == SyncEntity.diary),
-      ...createdKeys.where((key) => key.entity == SyncEntity.diary),
+    final taggedKeys = <SyncKey>[
+      ...keys.where(
+        (key) =>
+            key.entity == SyncEntity.diary || key.entity == SyncEntity.draft,
+      ),
+      ...createdKeys.where(
+        (key) =>
+            key.entity == SyncEntity.diary || key.entity == SyncEntity.draft,
+      ),
     ];
-    for (final key in diaryKeys) {
+    for (final key in taggedKeys) {
       final state = finals[key];
       if (state == null || state.kind != _Kind.value) continue;
       final facets = state.facets!;
@@ -69,12 +75,12 @@ extension _Tags on _Planner {
       }
       referenced.addAll(mapped);
     }
-    // 两侧原样的日记引用的标签两侧都有，不会被删，不必读它们的值。
+    // 两侧原样的日记与草稿引用的标签两侧都有，不会被删，不必读它们的值。
     for (final key in keys) {
       if (key.entity != SyncEntity.tag) continue;
       final side = deletedFrom[key];
       if (side == null || !referenced.contains(key.id)) continue;
-      // 还被最终日记引用的标签不删（写入层按名称建标签，删了也会被重建，
+      // 还被最终日记或草稿引用的标签不删（写入层按名称建标签，删了也会被重建，
       // 只是丢了颜色）。
       deletedFrom.remove(key);
       keepFrom(key, side);

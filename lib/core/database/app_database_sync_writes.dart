@@ -368,6 +368,34 @@ mixin _AppDatabaseSyncWrites
           ))
           .go();
 
+  /// 按业务 id 插入或按原值更新一份草稿。
+  ///
+  /// [buildRow] 在解析好本机标签 id 之后构造最终伴随对象（把规范记录里的标签名
+  /// 换回本机 `tags.id` 写进 `payload.selectedTagIds`）；缺标签时以
+  /// [newTagColor] 兜底建出（正常情况下 `tag:` 记录排在 `draft:` 之前，写入时
+  /// 标签已在库里）。
+  Future<void> syncWriteDraft(
+    DiaryDraftsCompanion Function(List<int> selectedTagIds) buildRow,
+    Iterable<String> tagNames, {
+    required int newTagColor,
+  }) async {
+    final tagIds = <int>{};
+    for (final name in tagNames) {
+      if (name.isEmpty) continue;
+      tagIds.add(await _syncTagIdFor(name, newTagColor));
+    }
+    final sortedIds = tagIds.toList()..sort();
+    final row = buildRow(sortedIds);
+    final count = await (update(
+      diaryDrafts,
+    )..where((t) => t.draftId.equals(row.draftId.value))).write(row);
+    if (count == 0) await into(diaryDrafts).insert(row);
+  }
+
+  /// 删除一份草稿（硬删除，草稿没有回收站与关联表）。
+  Future<void> syncDeleteDraft(String draftId) =>
+      (delete(diaryDrafts)..where((t) => t.draftId.equals(draftId))).go();
+
   Future<int?> _syncDiaryLocalId(String diaryId) async {
     final row = await customSelect(
       'SELECT id FROM diaries WHERE diary_id = ?',

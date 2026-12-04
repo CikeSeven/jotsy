@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
+import '../../diaries/pages/edit_diary_page.dart';
 import '../controllers/engine_lan_sync_ui_controller.dart';
 import '../controllers/inert_lan_sync_ui_controller.dart';
 import '../models/lan_sync_ui_controller.dart';
@@ -70,4 +71,23 @@ final lanSyncOpenDiaryProvider = Provider<LanSyncOpenDiary>(
   (Ref ref) =>
       (BuildContext context, WidgetRef ref, String diaryId) =>
           openDiaryPage(context, ref, diaryId: diaryId),
+);
+
+/// 从同步界面打开一份草稿（完成摘要里的草稿冲突副本）。
+typedef LanSyncOpenDraft =
+    Future<void> Function(BuildContext context, WidgetRef ref, String draftId);
+
+/// 打开草稿的入口：推入新建模式的编辑页续写这份草稿。做成 provider 只为
+/// 测试能换成记录调用的桩。
+final lanSyncOpenDraftProvider = Provider<LanSyncOpenDraft>(
+  (Ref ref) => (BuildContext context, WidgetRef ref, String draftId) async {
+    await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (_) => EditDiaryPage(
+          entryMode: EditDiaryEntryMode.create,
+          createDraftId: draftId,
+        ),
+      ),
+    );
+  },
 );

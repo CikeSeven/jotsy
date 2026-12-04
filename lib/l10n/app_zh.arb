@@ -14427,9 +14427,31 @@
       }
     }
   },
+  "lanSyncSummaryDraftConflicts": "{count} 份草稿两边都改过，已保留两份",
+  "@lanSyncSummaryDraftConflicts": {
+    "description": "Conflict notice in the sync summary sheet when only drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lanSyncSummaryMixedConflicts": "{count} 项内容两边都改过，已保留两份",
+  "@lanSyncSummaryMixedConflicts": {
+    "description": "Conflict notice in the sync summary sheet when both diaries and drafts conflicted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "lanSyncSummaryConflictHint": "原日记保留较新的版本",
   "@lanSyncSummaryConflictHint": {
     "description": "Second line of a conflict copy row in the sync summary sheet."
+  },
+  "lanSyncSummaryDraftConflictHint": "原草稿保留较新的版本",
+  "@lanSyncSummaryDraftConflictHint": {
+    "description": "Second line of a draft conflict copy row in the sync summary sheet."
   },
   "lanSyncUntitled": "无标题",
   "@lanSyncUntitled": {
@@ -14604,6 +14626,10 @@
   "lanSyncItemDiaries": "日记",
   "@lanSyncItemDiaries": {
     "description": "Kind of data in LAN sync counts (which-side dialog, summary): diaries."
+  },
+  "lanSyncItemDrafts": "草稿",
+  "@lanSyncItemDrafts": {
+    "description": "Kind of data in LAN sync counts (which-side dialog, summary): diary drafts."
   },
   "lanSyncItemTags": "标签",
   "@lanSyncItemTags": {

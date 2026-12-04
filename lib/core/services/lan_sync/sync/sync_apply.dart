@@ -11,6 +11,7 @@ import '../../settings_service.dart';
 import 'sync_canonical_ai_memory.dart';
 import 'sync_canonical_ai_recap.dart';
 import 'sync_canonical_diary.dart';
+import 'sync_canonical_draft.dart';
 import 'sync_canonical_misc.dart';
 import 'sync_canonical_notebook.dart';
 import 'sync_canonical_settings.dart';

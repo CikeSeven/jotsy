@@ -35,7 +35,11 @@ extension _Initiator on LanSyncSession {
 
     _copies = [
       for (final copy in plan.conflictCopies)
-        LanSyncCopyInfo(diaryId: copy.copyId, title: copy.title),
+        LanSyncCopyInfo(
+          diaryId: copy.copyId,
+          title: copy.title,
+          entity: copy.entity,
+        ),
     ];
     final media = await _negotiateMedia(plan);
     await _send(LanSyncSessionMessages.plan, {
@@ -197,7 +201,12 @@ extension _Initiator on LanSyncSession {
     await _send(LanSyncSessionMessages.apply, {
       ...lanSyncPlanTailToJson(plan.remote),
       'copies': [
-        for (final copy in _copies) {'id': copy.diaryId, 'title': copy.title},
+        for (final copy in _copies)
+          {
+            'id': copy.diaryId,
+            'title': copy.title,
+            if (copy.entity != SyncEntity.diary) 'entity': copy.entity.name,
+          },
       ],
     });
     final applied = await _expect(const {LanSyncSessionMessages.applied});

@@ -168,7 +168,8 @@ class _AppRootShellState extends State<AppRootShell>
       return;
     }
 
-    _clearProcessCaches();
+    await _clearProcessCaches();
+    if (!mounted) return;
     setState(() {
       _migrating = false;
       _ready = true;
@@ -183,7 +184,7 @@ class _AppRootShellState extends State<AppRootShell>
 
   Future<void> _continueWithoutPendingMigration() async {
     await _bootstrapper.clearPendingMigration();
-    _clearProcessCaches();
+    await _clearProcessCaches();
     if (!mounted) return;
     setState(() {
       _startupFailure = null;
@@ -234,7 +235,7 @@ class _AppRootShellState extends State<AppRootShell>
       nextNotice = (l10n) => failureNotice(l10n, error);
     }
 
-    _clearProcessCaches();
+    await _clearProcessCaches();
     if (!mounted) return;
     setState(() {
       _migrating = false;
@@ -245,9 +246,11 @@ class _AppRootShellState extends State<AppRootShell>
     });
   }
 
-  void _clearProcessCaches() {
-    unawaited(AppMemoryManager.instance.trim(AppMemoryTrimLevel.relocation));
-  }
+  /// 挂载新目录的 ProviderScope 前，等待 relocation 级跨目录缓存清理彻底完成
+  /// （即使此前正有一轮异步后台回收在执行也不会跳过），避免新容器按同 ID /
+  /// 同 updatedAt 命中旧目录封面缓存（docs/rules/storage.md）。
+  Future<void> _clearProcessCaches() =>
+      AppMemoryManager.instance.trim(AppMemoryTrimLevel.relocation);
 
   @override
   Widget build(BuildContext context) {

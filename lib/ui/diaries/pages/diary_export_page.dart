@@ -11,6 +11,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../../../utils/date_picker_range.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/expressive_choice_tile.dart';
@@ -46,8 +47,12 @@ class _DiaryExportPageState extends ConsumerState<DiaryExportPage> {
     setState(() => _loadingExport = true);
     final List<DiaryWithTags> diaries;
     try {
-      diaries = await ref.read(appDatabaseProvider).getActiveDiariesByIds(
-        <String>[for (final candidate in matched) candidate.diaryId],
+      diaries = await runWithActionLoadingOverlay(
+        context,
+        label: context.l10n.commonLoading,
+        task: () => ref.read(appDatabaseProvider).getActiveDiariesByIds(
+          <String>[for (final candidate in matched) candidate.diaryId],
+        ),
       );
     } catch (error) {
       if (mounted) {

@@ -95,8 +95,7 @@ abstract final class LongImageIsolateSlicer {
     if (maxSide <= effectiveTileHeight && maxSide <= 8192) {
       return null;
     }
-    final pixelCap = Platform.isIOS ? maxTotalPixelsIOS : maxTotalPixels;
-    if (info.width * info.height > pixelCap) {
+    if (info.width * info.height > maxTotalPixels) {
       return null;
     }
 
@@ -104,6 +103,21 @@ abstract final class LongImageIsolateSlicer {
     if (decoded == null) return null;
     if (decoded.exif.imageIfd.hasOrientation) {
       decoded = img.bakeOrientation(decoded);
+    }
+    // iOS 受 Jetsam 紧约束：超过 24MP 但仍在硬上限内的长截图不直接放弃分片
+    // （放弃分片会退回 8192 单片上限把 1440×18000 压成约 655px 宽的糊图），
+    // 而是等比微缩到 24MP 预算后再继续分片，兼顾清晰度与切片阶段及渲染峰值。
+    if (Platform.isIOS) {
+      final total = decoded.width * decoded.height;
+      if (total > maxTotalPixelsIOS) {
+        final scale = math.sqrt(maxTotalPixelsIOS / total);
+        decoded = img.copyResize(
+          decoded,
+          width: math.max(1, (decoded.width * scale).round()),
+          height: math.max(1, (decoded.height * scale).round()),
+          interpolation: img.Interpolation.linear,
+        );
+      }
     }
     return decoded;
   }

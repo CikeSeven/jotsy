@@ -291,11 +291,17 @@ void main() {
       final annotated = DiaryMediaReferences(const <String>[
         'see /data/app/diary_images/note.jpg for details',
         '/data/app/diary_images/a.jpg,/data/app/diary_covers/b.jpg',
+        'diary_images/batch/photo.jpg#preview',
+        'diary_images/batch/query.jpg?v=1',
+        '[img](diary_images/batch/wrapped.jpg)',
       ]);
       expect(annotated.contains('diary_images/note.jpg'), isTrue);
       expect(annotated.contains('diary_images/a.jpg'), isTrue);
       expect(annotated.contains('diary_covers/b.jpg'), isTrue);
-      expect(annotated.debugMentionCount, 2);
+      expect(annotated.contains('diary_images/batch/photo.jpg'), isTrue);
+      expect(annotated.contains('diary_images/batch/query.jpg'), isTrue);
+      expect(annotated.contains('diary_images/batch/wrapped.jpg'), isTrue);
+      expect(annotated.debugMentionCount, 5);
     },
   );
 }

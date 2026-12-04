@@ -109,10 +109,12 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   /// 一旦就绪即锁存：揭幕后再换字体（重新注册）不能让首页退回加载态。
   bool _startupFontsReady = false;
 
-  /// 首屏日记预热是否已落地（见 [startupDiariesProvider]）。一旦落地即锁存
-  /// 并在首页挂载后立即关闭订阅，避免后续滚页/切本/换排序后永久钉住最初的 limit=20 流。
+  /// 首屏日记预热是否已落地（见 [startupDiariesProvider]）。一旦落地即锁存，
+  /// 待 `bootstrapReady && !showOnboarding` 首页实际挂载并接手同一份 limit=20
+  /// 查询后，再于帧末关闭预热订阅，避免字体/启动页未就绪时提前驱逐首批结果。
   bool _startupDiariesSettled = false;
   bool _startupDiariesFailed = false;
+  bool _startupDiariesCloseScheduled = false;
   ProviderSubscription<AsyncValue<PagedDiariesResult>>? _startupDiariesSub;
 
   /// 应用锁（随第一次就绪的设置服务创建，见 [_bindAppLock]）。
@@ -138,11 +140,6 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
           if (mounted) {
             setState(() {});
           }
-          // 等首页首帧完成挂载并接手同一份 limit=20 查询后，再关闭预热订阅。
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _startupDiariesSub?.close();
-            _startupDiariesSub = null;
-          });
         }
       },
       fireImmediately: true,
@@ -290,6 +287,16 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
         settingsService != null &&
         !onboardingPrefs.completed &&
         !_onboardingCompletedInSession;
+    if (bootstrapReady &&
+        !showOnboarding &&
+        _startupDiariesSub != null &&
+        !_startupDiariesCloseScheduled) {
+      _startupDiariesCloseScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _startupDiariesSub?.close();
+        _startupDiariesSub = null;
+      });
+    }
 
     final Widget home = showOnboarding
         ? OnboardingPage(

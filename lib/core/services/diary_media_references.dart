@@ -79,14 +79,15 @@ class DiaryMediaReferences {
     final key = diaryMediaKeyOf(mention);
     if (key != null) {
       _keys.add(key);
-      // 单纯一条指向该键的路径已由 _keys 精确覆盖，不再重复塞进 _mentions，
-      // 避免内存翻倍且让 contains() 在常规路径保持 O(1)。只有当字符串里可能
-      // 夹带多条路径、附注或未知复合格式时，才保留到 _mentions 做子串兜底。
+      // 单纯一条干净的文件路径已由 _keys 精确覆盖，不再重复塞进 _mentions，
+      // 避免内存翻倍且让 contains() 在常规路径保持 O(1)。只要字符串带有空白、
+      // URI 片段/查询（#、?）、括号、逗号、引号或额外托管目录名，就保留到
+      // _mentions 做子串兜底，绝不因无法精确解析而误删仍被引用的媒体。
       final prefixEnd = mention.length - key.length;
       if (prefixEnd >= 0 &&
           mention.endsWith(key) &&
           (prefixEnd == 0 || mention.codeUnitAt(prefixEnd - 1) == 0x2F) &&
-          !_hasCompoundSeparator(mention) &&
+          !_hasConservativeMentionChar(mention) &&
           !backupMediaDirectories.any((dir) {
             final idx = mention.indexOf(dir);
             return idx >= 0 && idx < prefixEnd;
@@ -97,15 +98,28 @@ class DiaryMediaReferences {
     _mentions.add(mention);
   }
 
-  static bool _hasCompoundSeparator(String value) {
+  /// 只要路径字符串出现空白、URI 片段/查询或常见包装/分隔标点，就按保守策略
+  /// 留进 `_mentions` 做子串匹配（例如 `photo.jpg#preview`、`photo.jpg?v=1`、
+  /// `[img](diary_images/a.jpg)` 或含说明文字的旧字段）。
+  static bool _hasConservativeMentionChar(String value) {
     for (var i = 0; i < value.length; i++) {
       final c = value.codeUnitAt(i);
-      if (c == 0x20 || // space (conservative for annotated text)
-          c == 0x0A || // \n
-          c == 0x0D || // \r
-          c == 0x09 || // \t
+      if (c <= 0x20 || // 空白与控制字符
           c == 0x22 || // "
-          c == 0x27) {
+          c == 0x23 || // #
+          c == 0x27 || // '
+          c == 0x28 || // (
+          c == 0x29 || // )
+          c == 0x2C || // ,
+          c == 0x3B || // ;
+          c == 0x3C || // <
+          c == 0x3E || // >
+          c == 0x3F || // ?
+          c == 0x5B || // [
+          c == 0x5D || // ]
+          c == 0x7B || // {
+          c == 0x7C || // |
+          c == 0x7D) {
         return true;
       }
     }

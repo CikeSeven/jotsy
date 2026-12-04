@@ -366,8 +366,9 @@ LazyDatabase _openConnection() {
 }
 
 /// 为 SQLite 原生连接应用内存与并发 PRAGMA：
-/// - `WAL` + `synchronous = NORMAL` + `busy_timeout = 5000`：提升写入并发并匹配
-///   数据迁移的 `PRAGMA wal_checkpoint(TRUNCATE)`；
+/// - `WAL` + `synchronous = FULL` + `busy_timeout = 5000`：在保证掉电/崩溃后
+///   已提交日记不丢失的前提下提升读写并发，并匹配数据迁移的
+///   `PRAGMA wal_checkpoint(TRUNCATE)`；
 /// - `cache_size = -2000`（手机 2 MiB）/ `-4000`（桌面 4 MiB）：封顶页缓存；
 /// - `temp_store = FILE`：避免大表排序/聚合/CTE 临时 B-tree 膨胀进程 RAM；
 /// - `mmap_size = 0`：防止 mmap 文件映射把整库文件计入常驻 RSS。
@@ -378,7 +379,7 @@ void _configureSqliteConnection(dynamic rawDb) {
   final cacheSize = isDesktop ? -4000 : -2000;
   for (final pragma in <String>[
     'PRAGMA journal_mode = WAL',
-    'PRAGMA synchronous = NORMAL',
+    'PRAGMA synchronous = FULL',
     'PRAGMA busy_timeout = 5000',
     'PRAGMA cache_size = $cacheSize',
     'PRAGMA temp_store = FILE',

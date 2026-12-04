@@ -75,6 +75,9 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
   // 滴答/轻嗒（~30ms）与提示音（~2.3s）分通道播放，避免试听提示音时被下一秒滴答截断。
   AudioPlayer? _tickPlayer;
   AudioPlayer? _chimePlayer;
+  StreamSubscription<void>? _chimeCompleteSub;
+  bool _chimeActive = false;
+  bool _releaseChimeOnComplete = false;
   final Map<String, String> _fileCache = <String, String>{};
   String _currentAmbience = 'none';
   double _ambienceVolume = 0.6;
@@ -123,9 +126,34 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
 
   AudioPlayer? _ensureChimePlayer() {
     if (_disposed) return null;
-    return _chimePlayer ??= AudioPlayer(
-      playerId: 'jotsy_focus_chime_${++_playerSeq}',
-    );
+    final existing = _chimePlayer;
+    if (existing != null) return existing;
+    final created = AudioPlayer(playerId: 'jotsy_focus_chime_${++_playerSeq}');
+    _chimePlayer = created;
+    _chimeCompleteSub?.cancel();
+    _chimeCompleteSub = created.onPlayerComplete.listen((_) {
+      if (!identical(_chimePlayer, created)) return;
+      _chimeActive = false;
+      if (_releaseChimeOnComplete) {
+        _releaseChimeOnComplete = false;
+        unawaited(_disposeChimePlayer(created));
+      }
+    });
+    return created;
+  }
+
+  Future<void> _disposeChimePlayer(AudioPlayer player) async {
+    if (identical(_chimePlayer, player)) {
+      _chimePlayer = null;
+      _chimeActive = false;
+      _releaseChimeOnComplete = false;
+      final sub = _chimeCompleteSub;
+      _chimeCompleteSub = null;
+      await sub?.cancel();
+    }
+    try {
+      await player.dispose();
+    } catch (_) {}
   }
 
   @override
@@ -227,19 +255,45 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
       } catch (_) {}
     }
     final chime = _chimePlayer;
-    _chimePlayer = null;
     if (chime != null) {
-      try {
-        await chime.dispose();
-      } catch (_) {}
+      // 若提示音正在启动或播放中，不中途截断，延后到 onPlayerComplete 自动释放。
+      if (_chimeActive || chime.state == PlayerState.playing) {
+        _releaseChimeOnComplete = true;
+      } else {
+        await _disposeChimePlayer(chime);
+      }
     }
   }
 
   @override
   Future<void> playChime({required bool isBreak}) async {
+    if (_disposed || _chimeVolume <= 0.001) return;
+    _chimeActive = true;
+    _releaseChimeOnComplete = false;
     final key = isBreak ? 'chime_break' : 'chime_focus';
     final path = await _ensureFile(key, () => _buildChimeWavInIsolate(isBreak));
-    await _playSfx(_ensureChimePlayer(), path, _chimeVolume);
+    if (path == null || _disposed) {
+      _chimeActive = false;
+      return;
+    }
+    final player = _ensureChimePlayer();
+    if (player == null) {
+      _chimeActive = false;
+      return;
+    }
+    try {
+      await player.setReleaseMode(ReleaseMode.stop);
+      await player.play(
+        DeviceFileSource(path),
+        volume: _chimeVolume,
+        ctx: sfxAudioContext,
+      );
+    } catch (_) {
+      _chimeActive = false;
+      if (_releaseChimeOnComplete && identical(_chimePlayer, player)) {
+        await _disposeChimePlayer(player);
+      }
+    }
   }
 
   @override
@@ -294,6 +348,10 @@ class LocalTodoFocusSoundEngine implements TodoFocusSoundEngine {
   Future<void> dispose() async {
     _disposed = true;
     _currentAmbience = 'none';
+    _chimeActive = false;
+    _releaseChimeOnComplete = false;
+    await _chimeCompleteSub?.cancel();
+    _chimeCompleteSub = null;
     try {
       await _ambiencePlayer?.dispose();
     } catch (_) {}

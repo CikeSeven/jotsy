@@ -18,6 +18,7 @@ import 'package:node_diary/ui/ai/pages/settings/ai_privacy_page.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_provider_edit_page.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_settings_page.dart';
 import 'package:node_diary/ui/ai/pages/settings/ai_usage_page.dart';
+import 'package:node_diary/ui/ai/providers/ai_providers.dart';
 import 'package:node_diary/ui/ai/sections/settings/ai_model_sheets.dart';
 import 'package:node_diary/ui/settings/pages/settings_page.dart';
 import 'package:node_diary/ui/settings/widgets/settings_option_tiles.dart';
@@ -441,4 +442,85 @@ void main() {
     expect(find.text('AI 回顾'), findsOneWidget);
     await h.unmount();
   });
+
+  testWidgets(
+    'aiServiceProvider rebuilds when provider config changes and on provider save',
+    (tester) async {
+      final h = await DiaryDraftsHarness.create(tester);
+      final store = (await tester.runAsync(AiProviderStore.create))!;
+      addTearDown(store.dispose);
+      const existing = AiProviderConfig(
+        id: 'ds1',
+        name: 'DeepSeek',
+        protocol: AiProtocol.openAi,
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKey: 'test-key',
+        models: [AiModelConfig(id: 'deepseek-flash')],
+      );
+      await tester.runAsync(() => store.saveProvider(existing));
+
+      late WidgetRef capturedRef;
+      await h.pump(
+        Consumer(
+          builder: (context, ref, _) {
+            capturedRef = ref;
+            ref.watch(aiServiceProvider);
+            return Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AiProviderEditPage.edit(existing),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            );
+          },
+        ),
+        overrides: [aiProviderStoreProvider.overrideWith((ref) async => store)],
+      );
+      await tester.pumpAndSettle();
+
+      final initial = (await tester.runAsync(
+        () => capturedRef.read(aiServiceProvider.future),
+      ))!;
+
+      // 确认主机（仅改 acknowledgedHosts）不会重建 AiService。
+      await tester.runAsync(() => store.acknowledgeHost('api.deepseek.com'));
+      await tester.pumpAndSettle();
+      final afterAck = (await tester.runAsync(
+        () => capturedRef.read(aiServiceProvider.future),
+      ))!;
+      expect(identical(initial, afterAck), isTrue);
+
+      // 打开编辑页且未修改任何字段直接点“保存”，也会刷新 AiService。
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiProviderEditPage), findsOneWidget);
+      await tester.tap(find.text(h.l10n.commonSave));
+      await h.settle();
+      await tester.pumpAndSettle();
+      expect(find.byType(AiProviderEditPage), findsNothing);
+      final afterUnchangedSave = (await tester.runAsync(
+        () => capturedRef.read(aiServiceProvider.future),
+      ))!;
+      expect(identical(afterAck, afterUnchangedSave), isFalse);
+
+      // 服务商配置变更后自动重建 AiService，清空运行期能力降级记忆。
+      await tester.runAsync(
+        () => store.saveProvider(
+          existing.copyWith(
+            models: const [AiModelConfig(id: 'deepseek-flash', name: 'Flash')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final afterConfigChange = (await tester.runAsync(
+        () => capturedRef.read(aiServiceProvider.future),
+      ))!;
+      expect(identical(afterUnchangedSave, afterConfigChange), isFalse);
+
+      await h.unmount();
+    },
+  );
 }

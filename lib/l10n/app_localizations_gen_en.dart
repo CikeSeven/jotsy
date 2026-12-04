@@ -23562,4 +23562,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get todoHabitBackfilled => 'Backfilled';
+
+  @override
+  String get todoFocusTodayCardTitle => 'Focus today';
+
+  @override
+  String get todoFocusTodayCardSetup => 'Choose length and to-do';
+
+  @override
+  String get todoFocusBackToPage => 'Back to focus';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days in a row',
+      one: '1 day in a row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return 'Habit · $progress · logged when it ends';
+  }
 }

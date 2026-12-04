@@ -13,6 +13,7 @@ import '../../widgets/desktop_horizontal_scroll.dart';
 import '../models/todo_focus_settings.dart';
 import '../viewmodels/todo_focus_motion.dart';
 import '../viewmodels/todo_focus_palette.dart';
+import '../viewmodels/todo_habit_board.dart';
 import 'todo_focus_custom_controls.dart';
 import 'todo_focus_custom_tabs.dart';
 
@@ -41,6 +42,7 @@ class TodoFocusOverlaySheet extends StatefulWidget {
     required this.appScheme,
     required this.miniClock,
     required this.openTodos,
+    this.habits = const <TodoHabitEntry>[],
     required this.listNamesById,
     required this.selectedTodoId,
     required this.onSelectTab,
@@ -64,6 +66,9 @@ class TodoFocusOverlaySheet extends StatefulWidget {
   final ColorScheme appScheme;
   final ValueNotifier<double> miniClock;
   final List<TodoRow> openTodos;
+
+  /// 关联待办面板里列在待办前面的计时打卡。
+  final List<TodoHabitEntry> habits;
   final Map<String, String> listNamesById;
   final String? selectedTodoId;
   final ValueChanged<TodoFocusCustomTab> onSelectTab;
@@ -167,6 +172,7 @@ class _TodoFocusOverlaySheetState extends State<TodoFocusOverlaySheet> {
       final Widget pane = isPicker
           ? FocusTodoPickerList(
               openTodos: widget.openTodos,
+              habits: widget.habits,
               listNamesById: widget.listNamesById,
               selectedTodoId: widget.selectedTodoId,
               colors: colors,

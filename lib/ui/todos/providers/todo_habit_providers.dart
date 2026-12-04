@@ -57,6 +57,17 @@ final todoHabitRemainingTodayProvider = Provider<int?>((Ref ref) {
   return count == null ? null : count.total - count.done;
 });
 
+/// 可以拿来专注的打卡：进行中的“计时”打卡，按拖动顺序（专注页“关联待办”
+/// 里列在待办前面；专注结束时把分钟数记成一笔）。还在加载时为空。
+final todoFocusHabitsProvider = Provider<List<TodoHabitEntry>>((Ref ref) {
+  final board = ref.watch(todoHabitBoardProvider);
+  if (board == null) return const <TodoHabitEntry>[];
+  return <TodoHabitEntry>[
+    for (final entry in board.active)
+      if (entry.habit.kind == TodoHabitKind.duration) entry,
+  ];
+});
+
 /// 一个打卡的全部记录，按天分好（详情里切到补记的那天时列出那天的记录）。
 final todoHabitLogsByDayProvider =
     Provider.family<Map<String, List<TodoCheckinRow>>, String>((

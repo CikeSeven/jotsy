@@ -23,6 +23,7 @@ import '../widgets/todo_quick_add_sheet.dart';
 import '../widgets/todo_review_summary.dart';
 import '../widgets/todo_row_drag.dart';
 import '../widgets/todo_focus_banner.dart';
+import '../widgets/todo_focus_today_card.dart';
 import '../widgets/todo_view_hero.dart';
 import '../widgets/todo_week_strip.dart';
 import 'todo_habit_today_section.dart';
@@ -30,8 +31,10 @@ import 'todo_habit_view_slivers.dart';
 import 'todo_list_callbacks.dart';
 import 'todo_list_slivers.dart';
 
-/// 待办页的列表列：页头留白 → 概览卡（[TodoViewHero]）→（今天视图）今日
-/// 打卡（[TodoHabitTodaySection]）→ 各组（[TodoListSlivers]，内联新建插在
+/// 待办页的列表列：页头留白 →（今天以外的视图）专注胶囊
+/// （[TodoFocusBanner]）→ 概览卡（[TodoViewHero]）→（今天视图）专注卡
+/// （[TodoFocusTodayCard]，代替专注胶囊）与今日打卡
+/// （[TodoHabitTodaySection]）→ 各组（[TodoListSlivers]，内联新建插在
 /// 未完成与已完成之间；打卡视图换成 [TodoHabitViewSlivers]）→ 末尾给 FAB
 /// 与玻璃底栏的空位。还在加载时为延迟出现的加载指示；没有任何一组时，内联
 /// 新建之后是空状态。
@@ -101,8 +104,8 @@ Widget buildTodosPageList({
           onEditingChanged: onInlineEditingChanged,
         );
   final isToday = view.smart == TodoSmartView.today;
-  // 今天视图多了“今日打卡”一项，后面的错峰次序顺延一位。
-  final listRevealIndex = isToday ? 2 : 1;
+  // 今天视图多了“专注卡”与“今日打卡”两项，后面的错峰次序顺延两位。
+  final listRevealIndex = isToday ? 3 : 1;
   Widget reveal(int index, Widget child, {bool glass = false}) =>
       DiaryListSwitchReveal(
         motion: switchMotion,
@@ -113,10 +116,12 @@ Widget buildTodosPageList({
 
   final slivers = <Widget>[
     SliverToBoxAdapter(child: SizedBox(height: topInset)),
-    SliverPadding(
-      padding: padding.copyWith(top: 0, bottom: 0),
-      sliver: const SliverToBoxAdapter(child: TodoFocusBanner()),
-    ),
+    // 今天视图由专注卡显示计时状态，不再叠一个胶囊。
+    if (!isToday)
+      SliverPadding(
+        padding: padding.copyWith(top: 0, bottom: 0),
+        sliver: const SliverToBoxAdapter(child: TodoFocusBanner()),
+      ),
     SliverPadding(
       padding: padding.copyWith(bottom: AppSpacing.xs),
       sliver: SliverToBoxAdapter(
@@ -155,17 +160,28 @@ Widget buildTodosPageList({
         ),
       ),
     ),
-    if (isToday)
+    if (isToday) ...<Widget>[
       SliverPadding(
         padding: padding.copyWith(top: 0, bottom: 0),
         sliver: SliverToBoxAdapter(
           child: reveal(
             1,
             glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
+            const TodoFocusTodayCard(),
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: padding.copyWith(top: 0, bottom: 0),
+        sliver: SliverToBoxAdapter(
+          child: reveal(
+            2,
+            glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
             TodoHabitTodaySection(onOpenAll: onOpenHabits),
           ),
         ),
       ),
+    ],
     if (view.smart == TodoSmartView.habits)
       TodoHabitViewSlivers(
         horizontalPadding: gutter,

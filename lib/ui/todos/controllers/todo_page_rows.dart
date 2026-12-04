@@ -19,6 +19,7 @@ import 'todo_actions.dart';
 import 'todo_batch_actions.dart';
 import 'todo_completion_queue.dart';
 import 'todo_completion_undo.dart';
+import 'todo_focus_flow.dart';
 import 'todo_page_selection.dart';
 import 'todo_reorder.dart';
 
@@ -102,6 +103,7 @@ TodoListCallbacks buildTodoPageCallbacks({
         unawaited(todoMoveRowsToDay(context, ref, rows, today())),
     onReschedule: (TodoRow row) => unawaited(_reschedule(context, ref, row)),
     onSetPriority: (TodoRow row) => unawaited(_setPriority(context, ref, row)),
+    onFocus: (TodoRow row) => unawaited(startTodoFocus(context, ref, row)),
     onToggleSteps: onToggleSteps,
     onToggleStep: (TodoRow row, TodoStep step) =>
         unawaited(database().setTodoStepDone(row.todoId, step.id, !step.done)),

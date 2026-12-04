@@ -16,7 +16,8 @@ import '../models/todo_focus_run.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_focus_format.dart';
 
-/// 待办页顶上的专注胶囊：在计时（或走完等下一步）时出现，写“专注中 ·
+/// “今天”以外视图顶上的专注胶囊（今天视图由 `TodoFocusTodayCard` 显示状态）：
+/// 在计时（或走完等下一步）时出现，写“专注中 ·
 /// 12:34”/“休息中 · …”/“专注已暂停”/“时间到了”，点开回到专注页。没在计时
 /// 或专注计时关着时收起（`medium`）。剩余时间每秒更新，只在走着时计时。
 class TodoFocusBanner extends ConsumerStatefulWidget {

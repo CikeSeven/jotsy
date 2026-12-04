@@ -20,6 +20,7 @@ class TodoListCallbacks {
     required this.onMoveOverdueToToday,
     required this.onReschedule,
     required this.onSetPriority,
+    required this.onFocus,
     required this.onToggleSteps,
     required this.onToggleStep,
     required this.onReorder,
@@ -46,6 +47,10 @@ class TodoListCallbacks {
   /// 更改优先级（侧滑设为更改优先级时、读屏动作）：弹优先级面板，这一行
   /// 留在原位。
   final ValueChanged<TodoRow> onSetPriority;
+
+  /// 开始专注（侧滑设为开始专注时、读屏动作）：为这一条开始专注并打开
+  /// 专注页，这一行留在原位。
+  final ValueChanged<TodoRow> onFocus;
 
   /// 点步骤胶囊：就地展开 / 收起这一行的步骤。
   final ValueChanged<TodoRow> onToggleSteps;
@@ -76,6 +81,7 @@ class TodoListRowState {
     this.expandedSteps = const <String>{},
     this.swipeLeft = TodoSwipeAction.delete,
     this.swipeRight = TodoSwipeAction.complete,
+    this.focusEnabled = false,
     this.cursorKey,
   });
 
@@ -99,6 +105,9 @@ class TodoListRowState {
 
   /// 手机上右滑（RTL 左滑）的动作。
   final TodoSwipeAction swipeRight;
+
+  /// 专注计时开着：侧滑“开始专注”与读屏的“开始专注”动作只在这时生效。
+  final bool focusEnabled;
 
   /// 桌面键盘焦点行（即 [highlightedId] 那一行）上挂的键，移动后据此把它
   /// 滚进视野；没有键盘焦点行时为 null。

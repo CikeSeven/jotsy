@@ -26216,5 +26216,15 @@
   "todoHabitEmptyHint": "Нажмите +, чтобы начать: вода, бег, слова…",
   "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
   "todoHabitBackfilled": "Задним числом",
-  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."},
+  "todoFocusTodayCardTitle": "Фокус сегодня",
+  "@todoFocusTodayCardTitle": {"description": "Today view focus card: label above today's total focus time."},
+  "todoFocusTodayCardSetup": "Выбрать длительность и задачу",
+  "@todoFocusTodayCardSetup": {"description": "Today view focus card: tooltip of the tune button that opens the focus page to set up a session."},
+  "todoFocusBackToPage": "Вернуться к фокусу",
+  "@todoFocusBackToPage": {"description": "Today view focus card: button that reopens the running focus page."},
+  "todoFocusStreakDays": "{count, plural, one{{count} день подряд} few{{count} дня подряд} many{{count} дней подряд} other{{count} дня подряд}}",
+  "@todoFocusStreakDays": {"description": "Today view focus card footer: number of consecutive days with at least one focus session.", "placeholders": {"count": {"type": "int"}}},
+  "todoFocusHabitPickerMeta": "Привычка · {progress} · запишется по окончании",
+  "@todoFocusHabitPickerMeta": {"description": "Focus page to-do picker: subtitle of a duration habit; the focused minutes are logged to it when the session ends.", "placeholders": {"progress": {"type": "String", "example": "6 / 15 min"}}}
 }

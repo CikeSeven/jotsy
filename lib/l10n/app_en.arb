@@ -25655,5 +25655,15 @@
   "todoHabitEmptyHint": "Tap + to start one: drink water, run, learn words…",
   "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
   "todoHabitBackfilled": "Backfilled",
-  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."},
+  "todoFocusTodayCardTitle": "Focus today",
+  "@todoFocusTodayCardTitle": {"description": "Today view focus card: label above today's total focus time."},
+  "todoFocusTodayCardSetup": "Choose length and to-do",
+  "@todoFocusTodayCardSetup": {"description": "Today view focus card: tooltip of the tune button that opens the focus page to set up a session."},
+  "todoFocusBackToPage": "Back to focus",
+  "@todoFocusBackToPage": {"description": "Today view focus card: button that reopens the running focus page."},
+  "todoFocusStreakDays": "{count, plural, =1{1 day in a row} other{{count} days in a row}}",
+  "@todoFocusStreakDays": {"description": "Today view focus card footer: number of consecutive days with at least one focus session.", "placeholders": {"count": {"type": "int"}}},
+  "todoFocusHabitPickerMeta": "Habit · {progress} · logged when it ends",
+  "@todoFocusHabitPickerMeta": {"description": "Focus page to-do picker: subtitle of a duration habit; the focused minutes are logged to it when the session ends.", "placeholders": {"progress": {"type": "String", "example": "6 / 15 min"}}}
 }

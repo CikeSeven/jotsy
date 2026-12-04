@@ -25,9 +25,12 @@ import '../controllers/todo_focus_sound.dart';
 import '../controllers/todo_navigation.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_settings.dart';
+import '../providers/todo_habit_providers.dart';
 import '../providers/todo_providers.dart';
+import '../sections/todo_habit_detail_sheet.dart';
 import '../viewmodels/todo_focus_motion.dart';
 import '../viewmodels/todo_focus_palette.dart';
+import '../viewmodels/todo_habit_board.dart';
 import '../widgets/todo_focus_ambient.dart';
 import '../widgets/todo_focus_controls.dart';
 import '../widgets/todo_focus_custom_controls.dart';
@@ -581,9 +584,15 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
     _saveFocusSettings(current.copyWith(focusMinutes: clamped));
   }
 
-  TodoRow? _resolveSelectedTodo(List<TodoRow> openTodos) {
+  TodoRow? _resolveSelectedTodo(
+    List<TodoRow> openTodos,
+    List<TodoHabitEntry> habits,
+  ) {
     final id = _selectedTodoId;
     if (id == null) return null;
+    for (final entry in habits) {
+      if (entry.id == id) return entry.row;
+    }
     for (final todo in openTodos) {
       if (todo.todoId == id) return todo;
     }
@@ -670,6 +679,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
       for (final list in lists) list.listId: list.name,
     };
     final openTodos = ref.watch(openTodosProvider).value ?? const <TodoRow>[];
+    final focusHabits = ref.watch(todoFocusHabitsProvider);
     final controller = ref.read(todoFocusProvider.notifier);
 
     final run = state.run;
@@ -757,7 +767,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
     final activeTodoHistorySec = activeTodoId == null
         ? 0
         : ref.watch(todoFocusSecondsProvider(activeTodoId)).value ?? 0;
-    final idleSelectedTodo = _resolveSelectedTodo(openTodos);
+    final idleSelectedTodo = _resolveSelectedTodo(openTodos, focusHabits);
     final idleSelectedHistorySec = idleSelectedTodo == null
         ? 0
         : ref.watch(todoFocusSecondsProvider(idleSelectedTodo.todoId)).value ??
@@ -941,8 +951,11 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
         ? activeTodoHistorySec + run.elapsed(now)
         : activeTodoHistorySec;
 
+    // 打卡不在任何清单里：写“打卡”，专注结束时会记一笔。
     String? listNameFor(TodoRow? r) => r == null
         ? null
+        : r.habit != null
+        ? l10n.todoViewHabits
         : (r.listId == null
               ? l10n.todoViewInbox
               : (listNamesById[r.listId!] ?? l10n.todoViewInbox));
@@ -1288,6 +1301,13 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
                                           ),
                                           onOpenDetail: activeTodo == null
                                               ? null
+                                              : activeTodo.habit != null
+                                              ? () => unawaited(
+                                                  showTodoHabitDetailSheet(
+                                                    context,
+                                                    activeTodo.todoId,
+                                                  ),
+                                                )
                                               : () => unawaited(
                                                   openTodoDetail(
                                                     context,
@@ -1649,6 +1669,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
                             appScheme: appScheme,
                             miniClock: _miniClock,
                             openTodos: openTodos,
+                            habits: focusHabits,
                             listNamesById: listNamesById,
                             selectedTodoId: run != null
                                 ? run.todoId

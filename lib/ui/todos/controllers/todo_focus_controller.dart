@@ -14,6 +14,7 @@ import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
 import '../providers/todo_providers.dart';
 import '../providers/todo_reminder_providers.dart';
+import '../viewmodels/todo_focus_today.dart';
 
 /// 专注计时此刻的状态：正在走的一段（[run]），或刚走完、等用户决定下一步
 /// 的一段（[ended]）；两者都没有即没在计时。
@@ -44,7 +45,8 @@ class TodoFocusState {
 /// - 计时按墙钟推算（[TodoFocusRun]）：退后台、被杀进程、重启后读回本机保存
 ///   的状态接着走；走完的那一刻按计划时刻记，不按用户回来的时刻；
 /// - 状态只存本机（SharedPreferences 键 [storageKey]，不随备份、不同步），
-///   专注走完或提前结束（满 60 秒）时才写一行专注记录；
+///   专注走完或提前结束（满 60 秒）时才写一行专注记录；专注的是“计时”
+///   打卡时同时给它记一笔（分钟数）；
 /// - 通知只经 [TodoNotificationGateway]：开始、继续、加时、换待办时排倒计时与结束
 ///   提醒，暂停与提前结束时撤下；走完时不撤（结束提醒正好弹出、倒计时自己
 ///   收起）；
@@ -222,18 +224,16 @@ class TodoFocusController extends Notifier<TodoFocusState> {
     await _cancelNotice();
     await _save();
     if (run.phase == TodoFocusPhase.focus) {
-      await ref
-          .read(appDatabaseProvider)
-          .addTodoFocusSession(
-            TodoFocusInput(
-              todoId: run.todoId,
-              startedAt: run.startedAt,
-              endedAt: run.pausedAt ?? now,
-              plannedSeconds: run.plannedSeconds,
-              focusedSeconds: run.elapsed(now),
-              outcome: TodoFocusOutcome.stopped,
-            ),
-          );
+      await _record(
+        TodoFocusInput(
+          todoId: run.todoId,
+          startedAt: run.startedAt,
+          endedAt: run.pausedAt ?? now,
+          plannedSeconds: run.plannedSeconds,
+          focusedSeconds: run.elapsed(now),
+          outcome: TodoFocusOutcome.stopped,
+        ),
+      );
     }
   }
 
@@ -273,19 +273,32 @@ class TodoFocusController extends Notifier<TodoFocusState> {
     );
     await _save();
     if (run.phase == TodoFocusPhase.focus) {
-      await ref
-          .read(appDatabaseProvider)
-          .addTodoFocusSession(
-            TodoFocusInput(
-              todoId: run.todoId,
-              startedAt: run.startedAt,
-              endedAt: run.endsAt,
-              plannedSeconds: run.plannedSeconds,
-              focusedSeconds: run.plannedSeconds,
-              outcome: TodoFocusOutcome.completed,
-            ),
-          );
+      await _record(
+        TodoFocusInput(
+          todoId: run.todoId,
+          startedAt: run.startedAt,
+          endedAt: run.endsAt,
+          plannedSeconds: run.plannedSeconds,
+          focusedSeconds: run.plannedSeconds,
+          outcome: TodoFocusOutcome.completed,
+        ),
+      );
     }
+  }
+
+  /// 记下一段专注；专注的是“计时”打卡时，同时把专注的分钟数记成这个打卡
+  /// 的一笔（不到 60 秒、没记下专注的不记）。
+  Future<void> _record(TodoFocusInput input) async {
+    final database = ref.read(appDatabaseProvider);
+    final sessionId = await database.addTodoFocusSession(input);
+    final todoId = input.todoId;
+    if (sessionId == null || todoId == null) return;
+    await database.addTodoFocusCheckin(
+      todoId: todoId,
+      sessionId: sessionId,
+      focusedSeconds: input.focusedSeconds,
+      endedAt: input.endedAt,
+    );
   }
 
   Future<void> _begin(TodoFocusRun run, {required int completedInCycle}) async {
@@ -425,6 +438,18 @@ final todoFocusRowsSinceProvider = StreamProvider.autoDispose
       (Ref ref, DateTime since) =>
           ref.watch(appDatabaseProvider).watchTodoFocusSince(since),
     );
+
+/// 今天视图专注卡上的数字：今天专注了多久、几段与连续专注的天数；还在
+/// 加载时为 [TodoFocusToday.empty]。跨零点随 [todoTodayProvider] 换天。
+final todoFocusTodayProvider = Provider.autoDispose<TodoFocusToday>((Ref ref) {
+  final today = ref.watch(todoTodayProvider);
+  final rows = ref
+      .watch(todoFocusRowsSinceProvider(TodoFocusToday.since(today)))
+      .value;
+  return rows == null
+      ? TodoFocusToday.empty
+      : TodoFocusToday.build(rows, today);
+});
 
 /// 从 [since]（本周一零点）起一共专注了多少秒（回顾卡的“本周专注”）。
 final todoFocusSinceProvider = StreamProvider.autoDispose.family<int, DateTime>(

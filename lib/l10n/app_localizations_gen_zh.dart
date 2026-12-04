@@ -20710,4 +20710,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoHabitBackfilled => '补记';
+
+  @override
+  String get todoFocusTodayCardTitle => '今天专注';
+
+  @override
+  String get todoFocusTodayCardSetup => '选时长与待办';
+
+  @override
+  String get todoFocusBackToPage => '回到专注';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    return '连续 $count 天';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return '打卡 · $progress · 结束后自动记入';
+  }
 }

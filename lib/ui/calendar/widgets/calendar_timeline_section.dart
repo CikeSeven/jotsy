@@ -10,6 +10,7 @@ import '../../diaries/sections/diaries_list_section.dart'
 import '../viewmodels/calendar_day_agenda.dart';
 import 'calendar_day_content_switcher.dart';
 import 'calendar_timeline_diary_card.dart';
+import 'calendar_timeline_habit.dart';
 import 'calendar_timeline_rail.dart';
 import 'calendar_timeline_todos.dart';
 
@@ -21,7 +22,8 @@ import 'calendar_timeline_todos.dart';
 ///
 /// 自上而下（排序见 [CalendarDayAgenda]）：
 /// - 选中今天且有逾期待办时，时间线之上先是“已逾期”一组（不在线上）；
-/// - 线上依次是全天待办、按时刻穿插的日记与定时待办；
+/// - 线上依次是全天待办、补记达成的打卡、按时刻穿插的日记、定时待办与
+///   打卡达成的一刻；
 /// - 末尾一行入口：没有日记时“写日记”（未来日期为时间胶囊），待办开启时
 ///   “添加待办”。
 ///
@@ -66,6 +68,7 @@ class CalendarTimelineSection extends StatelessWidget {
       diaries: diaries,
       todos: todos?.entries ?? const [],
       overdue: todos?.overdue ?? const [],
+      habits: todos?.habits ?? const [],
     );
     final entries = _buildRailEntries(context, agenda);
     final hasOverdue = todos != null && agenda.overdue.isNotEmpty;
@@ -123,8 +126,11 @@ class CalendarTimelineSection extends StatelessWidget {
   ) {
     final todos = this.todos;
     final entries = <CalendarRailEntry>[
-      if (todos != null)
+      if (todos != null) ...<CalendarRailEntry>[
         for (final entry in agenda.allDay) todos.railEntry(context, entry),
+        for (final moment in agenda.allDayHabits)
+          calendarHabitRailEntry(context, moment, onOpen: _openHabit),
+      ],
       for (final item in agenda.timed)
         switch (item) {
           CalendarAgendaDiary(:final diary) => CalendarRailEntry(
@@ -136,6 +142,11 @@ class CalendarTimelineSection extends StatelessWidget {
             ),
           ),
           CalendarAgendaTodo(:final entry) => todos!.railEntry(context, entry),
+          CalendarAgendaHabit(:final moment) => calendarHabitRailEntry(
+            context,
+            moment,
+            onOpen: _openHabit,
+          ),
         },
     ];
     final actions = _buildActions(context, agenda);
@@ -154,6 +165,8 @@ class CalendarTimelineSection extends StatelessWidget {
     }
     return entries;
   }
+
+  void _openHabit(String todoId) => todos?.onOpenHabit?.call(todoId);
 
   /// 末尾入口：没有日记时“写日记”，待办开启时“添加待办”。只有日记、待办
   /// 关闭时不放，与改版前一致。

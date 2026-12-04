@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/ui/calendar/viewmodels/calendar_day_agenda.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_calendar_index.dart';
+import 'package:node_diary/ui/todos/viewmodels/todo_habit_calendar.dart';
 
 final _day = DateTime(2026, 11, 26);
 
@@ -54,8 +55,18 @@ List<String> _timedIds(CalendarDayAgenda agenda) => <String>[
     switch (item) {
       CalendarAgendaDiary(:final diary) => diary.diary.diaryId,
       CalendarAgendaTodo(:final entry) => entry.row.todoId,
+      CalendarAgendaHabit(:final moment) => moment.todoId,
     },
 ];
+
+TodoHabitMoment _habit(String id, {int? minute}) => TodoHabitMoment(
+  todoId: id,
+  title: id,
+  habit: TodoHabit(kind: TodoHabitKind.check, goal: 1),
+  day: _day,
+  minute: minute,
+  value: 1,
+);
 
 void main() {
   test('all-day to-dos come first and timed items interleave by minute', () {
@@ -114,6 +125,32 @@ void main() {
     expect(_timedIds(agenda), <String>['fresh']);
     expect(agenda.hasDiaries, isFalse);
   });
+
+  test(
+    'habit goals interleave by the minute reached, backfills go all-day',
+    () {
+      final agenda = CalendarDayAgenda.build(
+        diaries: <DiaryWithTags>[_diary('note', 9, 0)],
+        todos: <TodoCalendarEntry>[_todo('standup', minute: 9 * 60)],
+        habits: <TodoHabitMoment>[
+          _habit('water', minute: 9 * 60),
+          _habit('run', minute: 7 * 60 + 30),
+          _habit('read'),
+        ],
+      );
+      // 同一分钟：日记、待办、打卡。
+      expect(_timedIds(agenda), <String>['run', 'note', 'standup', 'water']);
+      expect(agenda.allDayHabits.map((m) => m.todoId), <String>['read']);
+      expect(agenda.isEmpty, isFalse);
+      expect(
+        CalendarDayAgenda.build(
+          diaries: const <DiaryWithTags>[],
+          habits: <TodoHabitMoment>[_habit('read')],
+        ).isEmpty,
+        isFalse,
+      );
+    },
+  );
 
   test('without to-dos the agenda is the diaries in order', () {
     final agenda = CalendarDayAgenda.build(

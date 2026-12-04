@@ -25653,5 +25653,7 @@
   "todoHabitEmpty": "No habits yet",
   "@todoHabitEmpty": {"description": "Habits view empty state."},
   "todoHabitEmptyHint": "Tap + to start one: drink water, run, learn words…",
-  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."}
+  "@todoHabitEmptyHint": {"description": "Habits view empty state detail."},
+  "todoHabitBackfilled": "Backfilled",
+  "@todoHabitBackfilled": {"description": "Calendar timeline: a habit goal reached by a log added on a later day (no time of day)."}
 }

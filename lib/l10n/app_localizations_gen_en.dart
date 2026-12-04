@@ -23559,4 +23559,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get todoHabitEmptyHint =>
       'Tap + to start one: drink water, run, learn words…';
+
+  @override
+  String get todoHabitBackfilled => 'Backfilled';
 }

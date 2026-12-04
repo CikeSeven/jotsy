@@ -13,6 +13,7 @@ import 'package:node_diary/ui/calendar/providers/day_mood_providers.dart';
 import 'package:node_diary/ui/calendar/widgets/calendar_month_grid.dart';
 import 'package:node_diary/ui/notebooks/providers/notebook_providers.dart';
 import 'package:node_diary/ui/notebooks/viewmodels/notebook_view.dart';
+import 'package:node_diary/ui/todos/providers/todo_habit_providers.dart';
 import 'package:node_diary/ui/todos/providers/todo_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +49,8 @@ Future<SettingsService> pumpCalendarPage(
   Map<DateTime, DayMood>? dayMoods = const <DateTime, DayMood>{},
   List<TodoRow> openTodos = const <TodoRow>[],
   List<TodoRow> completedTodos = const <TodoRow>[],
+  List<TodoRow> habits = const <TodoRow>[],
+  List<TodoCheckinRow> habitCheckins = const <TodoCheckinRow>[],
   List<Override> extraOverrides = const <Override>[],
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -100,6 +103,10 @@ Future<SettingsService> pumpCalendarPage(
         ),
         todoListsProvider.overrideWith(
           (ref) => Stream.value(const <TodoListRow>[]),
+        ),
+        todoHabitRowsProvider.overrideWith((ref) => Stream.value(habits)),
+        todoHabitCheckinsProvider.overrideWith(
+          (ref) => Stream.value(habitCheckins),
         ),
         ...extraOverrides,
       ],

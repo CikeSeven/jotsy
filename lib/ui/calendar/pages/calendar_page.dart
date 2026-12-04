@@ -34,8 +34,11 @@ import '../../anniversaries/viewmodels/anniversary_calendar_index.dart';
 import '../../todos/controllers/todo_actions.dart';
 import '../../todos/controllers/todo_batch_actions.dart';
 import '../../todos/controllers/todo_navigation.dart';
+import '../../todos/providers/todo_habit_providers.dart';
 import '../../todos/providers/todo_providers.dart';
+import '../../todos/sections/todo_habit_detail_sheet.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
+import '../../todos/viewmodels/todo_habit_calendar.dart';
 import '../../todos/widgets/todo_quick_add_sheet.dart';
 import '../../diaries/providers/diary_card_style_provider.dart';
 import '../../diaries/providers/diary_mood_palette_provider.dart';
@@ -329,6 +332,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     final todoIndex = todosShown
         ? ref.watch(todoCalendarIndexProvider)
         : TodoCalendarIndex.empty;
+    // 打卡是待办的一种：随待办一起显示 / 隐藏。
+    final habitIndex = todosShown
+        ? ref.watch(todoHabitCalendarIndexProvider)
+        : TodoHabitCalendarIndex.empty;
     // 这天的心情与纪念日一样是日期本身的属性：整表订阅，不受筛选与范围选择
     // 影响；显示选项关掉时不订阅，网格与年视图都按没有心情绘制。
     final dayMoods = options.showDayMoods
@@ -374,6 +381,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           moodOptions: moodOptions,
           anniversaryIndex: anniversaryIndex,
           todoIndex: todoIndex,
+          habitIndex: habitIndex,
           dayMoods: dayMoods,
           now: now,
           wide: wide,
@@ -413,6 +421,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         options,
         todos: _buildTimelineTodos(
           todosShown ? todoIndex : null,
+          habitIndex: habitIndex,
           day: day.day,
           now: now,
         ),

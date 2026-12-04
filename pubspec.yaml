@@ -18,9 +18,9 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_riverpod: ^3.2.1
+  flutter_riverpod: ^3.5.0
   font_awesome_flutter: ^11.0.0
-  drift: ^2.35.3
+  drift: ^2.35.4
   sqlite3_flutter_libs: ^0.6.0+eol
   path_provider: ^2.1.6
   path: ^1.9.1
@@ -40,10 +40,10 @@ dependencies:
   loading_indicator_m3e: ^0.1.1
   share_plus: ^10.1.4
   table_calendar: ^3.3.0
-  flutter_svg: ^2.3.2
+  flutter_svg: ^2.5.1
   url_launcher: ^6.3.3
   package_info_plus: ^9.0.0
-  archive: ^4.6.0
+  archive: ^4.7.1
   local_auth: ^3.0.2
   pdf: ^3.13.1
   xml: ^7.0.1
@@ -61,8 +61,8 @@ dependencies:
   highlight: ^0.7.0
   html: ^0.15.7
   markdown: ^7.3.1
-  sqlite3: ^3.2.0
-  tyme: ^1.5.0
+  sqlite3: ^3.9.2
+  tyme: ^1.5.1
   # 启动闪屏按主题色的 HCT 色相分档（lib/app/launch_splash_theme.dart）。
   # 版本由 Flutter SDK 固定，跟随 SDK，不另设约束。
   material_color_utilities: any
@@ -77,7 +77,7 @@ dependencies:
   google_sign_in: ^7.2.0
   photo_manager: ^3.12.0
   photo_manager_image_provider: ^2.2.0
-  pasteboard: ^0.6.0
+  pasteboard: ^0.6.2
   dart_quill_delta: ^10.8.3
   # 桌面上把文件拖进编辑页正文（Linux / Windows / macOS 的原生拖放）。0.9 起要求
   # Flutter 3.47.7，暂停在 0.8.x。
@@ -89,15 +89,15 @@ dependencies:
   qr: ^3.0.2
   # 局域网同步：手机扫码配对。Android 用内置的 ML Kit 模型（默认），不开启
   # unbundled 模式：多数国内手机没有 Google Play 服务。
-  mobile_scanner: ^7.4.2
+  mobile_scanner: ^7.5.0
   # 待办提醒：系统通知。手机用系统闹钟定时（应用没在运行也会响），桌面在
   # 应用运行期间按时弹出（Linux 的插件不支持定时）。
   flutter_local_notifications: ^22.2.0
   # 定时通知需要带时区的时刻；本机时区名经原生通道读取，不另加插件。
-  timezone: ^0.11.0
+  timezone: ^0.11.2
   # AI 看图：缩小后的照片编成 JPEG 再发给模型（引擎只能编 PNG，照片的 PNG
   # 是 JPEG 的好几倍，请求体会超出服务商上限）。已有传递依赖的显式声明。
-  image: ^4.12.0
+  image: ^4.13.1
   home_widget: ^0.10.0
 dev_dependencies:
   flutter_test:
@@ -107,7 +107,7 @@ dev_dependencies:
 
   flutter_lints: ^5.0.0
   build_runner: ^2.17.1
-  drift_dev: ^2.32.0
+  drift_dev: ^2.35.3
   flutter_launcher_icons: ^0.14.4
   # 模拟备份恢复时偏好写入返回 false 或异常，验证跨数据库/媒体回滚。
   shared_preferences_platform_interface: ^2.4.2

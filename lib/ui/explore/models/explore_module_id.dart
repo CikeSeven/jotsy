@@ -29,7 +29,8 @@ enum ExploreModuleId {
   drafts,
   comments,
   todos,
-  aiInsight;
+  aiInsight,
+  achievements;
 
   /// 按枚举名查找；认不出时为 null。
   static ExploreModuleId? byName(Object? raw) {

@@ -5,6 +5,7 @@ import '../../app_surface/widgets/app_page_background.dart';
 import '../../widgets/container_transform/container_transform_route.dart';
 import '../../widgets/container_transform/container_transform_source.dart';
 
+import '../pages/todo_achievements_page.dart';
 import '../pages/todo_focus_page.dart';
 import '../pages/todo_lists_page.dart';
 import '../pages/todo_search_page.dart';
@@ -43,6 +44,15 @@ Future<void> openTodoTagsManage(BuildContext context) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       builder: (BuildContext context) => const TodoTagsPage(),
+    ),
+  );
+}
+
+/// 打开成就页（待办“更多”菜单、待办设置、探索页成就卡与里程碑弹窗）。
+Future<void> openTodoAchievementsPage(BuildContext context) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (BuildContext context) => const TodoAchievementsPage(),
     ),
   );
 }

@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'todo_focus_settings.dart';
+import 'todo_milestone_settings.dart';
 import 'todo_view.dart';
 
 export 'todo_focus_settings.dart';
+export 'todo_milestone_settings.dart';
 
 /// 清单与智能视图里待办的排序方式。枚举名即持久化值。
 enum TodoSortMode {
@@ -81,6 +83,7 @@ class TodoSettings {
     this.swipeRight = TodoSwipeAction.complete,
     this.focus = TodoFocusSettings.defaults,
     this.digestMinute,
+    this.milestones = TodoMilestoneSettings.defaults,
   });
 
   static const TodoSettings defaults = TodoSettings();
@@ -129,6 +132,10 @@ class TodoSettings {
   /// `planTodoDigests`。
   final int? digestMinute;
 
+  /// 里程碑弹窗与庆祝过的里程碑（存在 `milestones` 对象里，见
+  /// [TodoMilestoneSettings]）。
+  final TodoMilestoneSettings milestones;
+
   /// 打开时显示的视图；认不出（含清单已删）时由调用方回到“今天”。
   TodoView get defaultView => TodoView.parse(defaultViewKey) ?? TodoView.today;
 
@@ -147,6 +154,7 @@ class TodoSettings {
   static const _keySwipeRight = 'swipeRight';
   static const _keyFocus = 'focus';
   static const _keyDigest = 'digestMinute';
+  static const _keyMilestones = 'milestones';
 
   static TodoSettings decode(String? raw) {
     if (raw == null || raw.trim().isEmpty) return defaults;
@@ -191,6 +199,7 @@ class TodoSettings {
       digestMinute: digest is int && digest >= 0 && digest < 24 * 60
           ? digest
           : null,
+      milestones: TodoMilestoneSettings.fromJson(map[_keyMilestones]),
     );
   }
 
@@ -223,6 +232,8 @@ class TodoSettings {
       if (focus != TodoFocusSettings.defaults) _keyFocus: focus.toJson(),
       // 关着时不写：旧版本写出的设置与升级后逐字节相同。
       if (digestMinute != null) _keyDigest: digestMinute,
+      if (milestones != TodoMilestoneSettings.defaults)
+        _keyMilestones: milestones.toJson(),
     });
   }
 
@@ -241,6 +252,7 @@ class TodoSettings {
     TodoFocusSettings? focus,
     int? digestMinute,
     bool clearDigest = false,
+    TodoMilestoneSettings? milestones,
   }) {
     return TodoSettings(
       showCompleted: showCompleted ?? this.showCompleted,
@@ -258,6 +270,7 @@ class TodoSettings {
       swipeRight: swipeRight ?? this.swipeRight,
       focus: focus ?? this.focus,
       digestMinute: clearDigest ? null : (digestMinute ?? this.digestMinute),
+      milestones: milestones ?? this.milestones,
     );
   }
 
@@ -275,7 +288,8 @@ class TodoSettings {
       other.swipeLeft == swipeLeft &&
       other.swipeRight == swipeRight &&
       other.focus == focus &&
-      other.digestMinute == digestMinute;
+      other.digestMinute == digestMinute &&
+      other.milestones == milestones;
 
   @override
   int get hashCode => Object.hash(
@@ -291,5 +305,6 @@ class TodoSettings {
     swipeRight,
     focus,
     digestMinute,
+    milestones,
   );
 }

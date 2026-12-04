@@ -37,6 +37,15 @@ mixin _AppDatabaseTodoFocusOps on _$AppDatabase {
     return query.watchSingle().map((row) => row.read(total) ?? 0);
   }
 
+  /// 全部专注记录，按开始时刻从早到晚（成就页的累计与里程碑）。
+  Stream<List<TodoFocusRow>> watchAllTodoFocus() {
+    final query = select(todoFocusSessions)
+      ..orderBy(<OrderingTerm Function($TodoFocusSessionsTable)>[
+        (t) => OrderingTerm.asc(t.startedAt),
+      ]);
+    return query.watch();
+  }
+
   /// 从 [since] 起开始的专注（回顾统计按本地日期归到哪一天）。
   Stream<List<TodoFocusRow>> watchTodoFocusSince(DateTime since) {
     final query = select(todoFocusSessions)

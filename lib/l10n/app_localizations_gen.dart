@@ -37006,6 +37006,372 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Habit · {progress} · logged when it ends'**
   String todoFocusHabitPickerMeta(String progress);
+
+  /// Achievements page title, also the to-dos menu item and settings group that open it.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get todoAchievementsTitle;
+
+  /// Achievements page range button: this week (from Monday).
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get todoAchieveRangeWeek;
+
+  /// Achievements page range button: this month.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get todoAchieveRangeMonth;
+
+  /// Achievements page range button: this year.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get todoAchieveRangeYear;
+
+  /// Achievements page range button: everything so far.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get todoAchieveRangeAll;
+
+  /// Achievements page: accessibility label of the range button group.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get todoAchieveRangeLabel;
+
+  /// Achievements page hero eyebrow for 'All time': since the first active day.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {date}'**
+  String todoAchieveSince(String date);
+
+  /// Achievements page: unit after a big rolling number of days (the number is shown separately).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{day} other{days}}'**
+  String todoAchieveDayUnit(int count);
+
+  /// Achievements page hero: what the big number of active days counts.
+  ///
+  /// In en, this message translates to:
+  /// **'Days you finished a to-do, focused or checked in'**
+  String get todoAchieveHeroCaption;
+
+  /// Achievements page hero: what the big number counts, when the focus timer is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Days you finished a to-do or checked in'**
+  String get todoAchieveHeroCaptionNoFocus;
+
+  /// Achievements page hero: current streak of active days (counted up to today, or yesterday if today is still empty).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day in a row so far} other{{count} days in a row so far}}'**
+  String todoAchieveHeroStreak(int count);
+
+  /// Achievements page hero: shown when there is no current streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Do one thing today to start a streak'**
+  String get todoAchieveHeroStart;
+
+  /// Achievements page tile and journey row: number of to-dos completed.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos done'**
+  String get todoAchieveTileTodos;
+
+  /// Achievements page tile: hours of focus in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get todoAchieveTileFocus;
+
+  /// Achievements page tile: number of habit logs in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-ins'**
+  String get todoAchieveTileCheckins;
+
+  /// Achievements page tile: how many times an 'at least' habit reached its goal in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals met'**
+  String get todoAchieveTileGoals;
+
+  /// Achievements page: unit after a number of to-dos (the number is shown separately).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{item} other{items}}'**
+  String todoAchieveUnitItems(int count);
+
+  /// Achievements page: unit after a number of hours (the number is shown separately).
+  ///
+  /// In en, this message translates to:
+  /// **'h'**
+  String get todoAchieveUnitHours;
+
+  /// Achievements page: unit after a count of times (the number is shown separately).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{time} other{times}}'**
+  String todoAchieveUnitTimes(int count);
+
+  /// Achievements page tile: change compared with the same stretch of the previous week / month / year. period is week, month or year; delta is signed, like +4 or −1.5.
+  ///
+  /// In en, this message translates to:
+  /// **'{period, select, week{{delta} vs last week} month{{delta} vs last month} other{{delta} vs last year}}'**
+  String todoAchieveDelta(String period, String delta);
+
+  /// Achievements page tile: no change compared with the previous week / month / year. period is week, month or year.
+  ///
+  /// In en, this message translates to:
+  /// **'{period, select, week{Same as last week} month{Same as last month} other{Same as last year}}'**
+  String todoAchieveDeltaSame(String period);
+
+  /// Achievements page tile for 'All time': average per day.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} a day'**
+  String todoAchieveDailyAverage(String value);
+
+  /// Achievements page: title of the card with all-time totals per habit, focus and to-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'The journey so far'**
+  String get todoAchieveJourneyTitle;
+
+  /// Achievements page journey row: on how many days it was logged and since when.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day} other{{days} days}} · since {date}'**
+  String todoAchieveJourneyMeta(int days, String date);
+
+  /// Achievements page: an amount of hours with one decimal.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} h'**
+  String todoAchieveHours(String value);
+
+  /// Achievements page focus card: total focus hours over the last 7 days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days · {hours} h'**
+  String todoAchieveFocusWeek(String hours);
+
+  /// Achievements page focus card: the two-hour window with the most focus in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Most focused hours'**
+  String get todoAchievePeakTitle;
+
+  /// Achievements page focus card: days in a row with at least one focus session.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus streak'**
+  String get todoAchieveFocusStreakTitle;
+
+  /// Achievements page: title of the activity heat map.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 6 months'**
+  String get todoAchieveHeatmapTitle;
+
+  /// Achievements page heat map: number of days with any activity in the last 6 months.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active day} other{{count} active days}}'**
+  String todoAchieveHeatmapActive(int count);
+
+  /// Achievements page heat map legend: low end.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get todoAchieveLess;
+
+  /// Achievements page heat map legend: high end.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get todoAchieveMore;
+
+  /// Achievements page: title of the milestone badges card.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestones'**
+  String get todoMilestonesTitle;
+
+  /// Achievements page and Explore card: unlocked milestones out of all.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} unlocked'**
+  String todoMilestonesUnlocked(int done, int total);
+
+  /// Milestone name: a habit reached its goal for the first time.
+  ///
+  /// In en, this message translates to:
+  /// **'First goal met'**
+  String get todoMilestoneFirstGoal;
+
+  /// Milestone name: a habit reached its goal so many days in a row.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}-day streak'**
+  String todoMilestoneStreak(int count);
+
+  /// Milestone name: so many to-dos completed in total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} to-dos done'**
+  String todoMilestoneTodos(int count);
+
+  /// Milestone name: so many hours of focus in total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} hours of focus'**
+  String todoMilestoneFocus(int count);
+
+  /// Milestone name: so many habit logs in total.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} check-ins'**
+  String todoMilestoneCheckins(int count);
+
+  /// Milestone badge: progress towards a locked milestone.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {target}'**
+  String todoMilestoneProgress(int current, int target);
+
+  /// Milestone badge: a milestone with no progress yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet'**
+  String get todoMilestoneLocked;
+
+  /// Milestone popup body: which habit reached its goal for the first time.
+  ///
+  /// In en, this message translates to:
+  /// **'{habit} hit its goal for the first time'**
+  String todoMilestoneFirstGoalDesc(String habit);
+
+  /// Milestone popup body: which habit reached its goal so many days in a row.
+  ///
+  /// In en, this message translates to:
+  /// **'{habit} hit its goal {count} days in a row'**
+  String todoMilestoneStreakDesc(String habit, int count);
+
+  /// Milestone popup body for the to-dos milestone.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve finished {count} to-dos in all'**
+  String todoMilestoneTodosDesc(int count);
+
+  /// Milestone popup body for the focus hours milestone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} hours of focus in total'**
+  String todoMilestoneFocusDesc(int count);
+
+  /// Milestone popup body for the check-ins milestone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} check-ins in total'**
+  String todoMilestoneCheckinsDesc(int count);
+
+  /// Achievements page: title of the personal bests card.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal bests'**
+  String get todoAchieveBestsTitle;
+
+  /// Achievements page personal best: the longest daily streak of a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest streak'**
+  String get todoAchieveBestStreak;
+
+  /// Achievements page personal best: the day with the most focus.
+  ///
+  /// In en, this message translates to:
+  /// **'Most focus in a day'**
+  String get todoAchieveBestFocusDay;
+
+  /// Achievements page personal best: the day with the most to-dos completed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most productive day'**
+  String get todoAchieveBestTodoDay;
+
+  /// Achievements page personal best: the day with the largest amount logged for a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'{habit}: best day'**
+  String todoAchieveBestHabitDay(String habit);
+
+  /// Achievements page: shown when there is no activity yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish a to-do, focus or check in, and your progress shows up here'**
+  String get todoAchieveEmpty;
+
+  /// Milestone popup: eyebrow above the milestone name.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestone unlocked'**
+  String get todoMilestoneUnlocked;
+
+  /// Milestone popup: the next milestone to aim for.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {name}'**
+  String todoMilestoneNext(String name);
+
+  /// Milestone popup and Explore card: button that opens the achievements page.
+  ///
+  /// In en, this message translates to:
+  /// **'See achievements'**
+  String get todoMilestoneView;
+
+  /// Milestone popup: button that closes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice'**
+  String get todoMilestoneDismiss;
+
+  /// To-do settings: switch for the one-time popup when a milestone is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Celebrate milestones'**
+  String get todoMilestonePopupTitle;
+
+  /// To-do settings: subtitle of the milestone popup switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Show it once when you reach a streak, a focus total and more'**
+  String get todoMilestonePopupSubtitle;
+
+  /// Explore page card name: achievements from to-dos, focus and habits.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get exploreModuleAchievements;
+
+  /// Explore page customize: description of the achievements card.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days, focus and milestones from to-dos'**
+  String get exploreModuleAchievementsDesc;
+
+  /// Explore achievements card: caption under the number of active days this week.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days this week'**
+  String get todoAchieveExploreWeek;
 }
 
 class _AppLocalizationsDelegate

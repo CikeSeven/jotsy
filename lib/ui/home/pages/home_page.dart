@@ -21,6 +21,7 @@ import 'package:node_diary/ui/todos/controllers/todo_navigation.dart';
 import 'package:node_diary/ui/todos/models/todo_view.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/todos/pages/todos_page.dart';
+import 'package:node_diary/ui/todos/widgets/todo_milestone_host.dart';
 import 'package:node_diary/ui/widgets/scroll_chrome_hider.dart';
 import 'package:node_diary/ui/home/controllers/page_position_listenable.dart';
 import 'package:node_diary/ui/home/controllers/page_spring_driver.dart';
@@ -691,6 +692,8 @@ class _HomePageState extends ConsumerState<HomePage> {
             onNotification: _handleScrollForBar,
             child: _buildPageView(),
           ),
+          // 里程碑庆祝：不占位置，首页是当前页时弹窗（待办关着时不订阅）。
+          const TodoMilestoneCelebrationHost(),
           if (!wide && !inlineCreate) _buildGlobalCreateFab(barStyle),
         ],
       ),

@@ -53,6 +53,10 @@ class TodoHabitCalendarIndex {
   List<TodoHabitMoment> momentsOn(DateTime day) =>
       _byDay[formatAnniversaryDate(day)] ?? const <TodoHabitMoment>[];
 
+  /// 全部达成的时刻（成就页的“达成目标”次数与“第一次达成”）。
+  Iterable<TodoHabitMoment> get allMoments =>
+      _byDay.values.expand((List<TodoHabitMoment> list) => list);
+
   /// [day] 那天有没有打卡达成（日期格的角标）。
   bool hasReachedOn(DateTime day) =>
       _byDay.containsKey(formatAnniversaryDate(day));

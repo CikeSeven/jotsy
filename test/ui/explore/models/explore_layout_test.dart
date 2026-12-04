@@ -178,6 +178,9 @@ void main() {
       final ai = ExploreModuleSpec.of(ExploreModuleId.aiInsight);
       expect(ai.isAvailable(AppFeatures.defaults), isFalse);
       expect(ai.isAvailable(off.copyWith(ai: true)), isTrue);
+      final achievements = ExploreModuleSpec.of(ExploreModuleId.achievements);
+      expect(achievements.isAvailable(off.copyWith(todos: false)), isFalse);
+      expect(achievements.isAvailable(off.copyWith(todos: true)), isTrue);
     });
 
     test('layouts saved before the comments card append it, shown', () {
@@ -187,11 +190,16 @@ void main() {
           <String, Object>{'id': 'drafts', 'on': true},
         ],
       });
-      // 留言之后又登记了 AI 洞察：两张都按登记顺序补在末尾。
+      // 留言之后又登记了 AI 洞察与成就：都按登记顺序补在末尾。
       expect(
-        layout.modules.reversed.take(2).map((m) => m.id).toList(),
-        <ExploreModuleId>[ExploreModuleId.aiInsight, ExploreModuleId.comments],
+        layout.modules.reversed.take(3).map((m) => m.id).toList(),
+        <ExploreModuleId>[
+          ExploreModuleId.achievements,
+          ExploreModuleId.aiInsight,
+          ExploreModuleId.comments,
+        ],
       );
+      expect(layout.module(ExploreModuleId.achievements).visible, isTrue);
       final last = layout.module(ExploreModuleId.comments);
       expect(last.visible, isTrue);
       expect(last.count(ExploreOptions.commentsCount), 3);

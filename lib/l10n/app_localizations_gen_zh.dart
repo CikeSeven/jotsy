@@ -20729,4 +20729,247 @@ class AppLocalizationsZh extends AppLocalizations {
   String todoFocusHabitPickerMeta(String progress) {
     return '打卡 · $progress · 结束后自动记入';
   }
+
+  @override
+  String get todoAchievementsTitle => '成就';
+
+  @override
+  String get todoAchieveRangeWeek => '本周';
+
+  @override
+  String get todoAchieveRangeMonth => '本月';
+
+  @override
+  String get todoAchieveRangeYear => '今年';
+
+  @override
+  String get todoAchieveRangeAll => '全部';
+
+  @override
+  String get todoAchieveRangeLabel => '统计范围';
+
+  @override
+  String todoAchieveSince(String date) {
+    return '从 $date 起';
+  }
+
+  @override
+  String todoAchieveDayUnit(int count) {
+    return '天';
+  }
+
+  @override
+  String get todoAchieveHeroCaption => '做完待办、专注或打卡的日子';
+
+  @override
+  String get todoAchieveHeroCaptionNoFocus => '做完待办或打卡的日子';
+
+  @override
+  String todoAchieveHeroStreak(int count) {
+    return '已经连续 $count 天';
+  }
+
+  @override
+  String get todoAchieveHeroStart => '今天做一件，就能连起来';
+
+  @override
+  String get todoAchieveTileTodos => '完成待办';
+
+  @override
+  String get todoAchieveTileFocus => '专注';
+
+  @override
+  String get todoAchieveTileCheckins => '打卡';
+
+  @override
+  String get todoAchieveTileGoals => '达成目标';
+
+  @override
+  String todoAchieveUnitItems(int count) {
+    return '件';
+  }
+
+  @override
+  String get todoAchieveUnitHours => '小时';
+
+  @override
+  String todoAchieveUnitTimes(int count) {
+    return '次';
+  }
+
+  @override
+  String todoAchieveDelta(String period, String delta) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '比上周 $delta',
+      'month': '比上月同期 $delta',
+      'other': '比去年同期 $delta',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDeltaSame(String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '与上周持平',
+      'month': '与上月同期持平',
+      'other': '与去年同期持平',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDailyAverage(String value) {
+    return '日均 $value';
+  }
+
+  @override
+  String get todoAchieveJourneyTitle => '一路走来';
+
+  @override
+  String todoAchieveJourneyMeta(int days, String date) {
+    return '$days 天 · 从 $date 开始';
+  }
+
+  @override
+  String todoAchieveHours(String value) {
+    return '$value 小时';
+  }
+
+  @override
+  String todoAchieveFocusWeek(String hours) {
+    return '近 7 天 · 共 $hours 小时';
+  }
+
+  @override
+  String get todoAchievePeakTitle => '最专注的时段';
+
+  @override
+  String get todoAchieveFocusStreakTitle => '连续专注';
+
+  @override
+  String get todoAchieveHeatmapTitle => '近半年';
+
+  @override
+  String todoAchieveHeatmapActive(int count) {
+    return '有动静的日子 $count 天';
+  }
+
+  @override
+  String get todoAchieveLess => '少';
+
+  @override
+  String get todoAchieveMore => '多';
+
+  @override
+  String get todoMilestonesTitle => '里程碑';
+
+  @override
+  String todoMilestonesUnlocked(int done, int total) {
+    return '已解锁 $done / $total';
+  }
+
+  @override
+  String get todoMilestoneFirstGoal => '第一次达成';
+
+  @override
+  String todoMilestoneStreak(int count) {
+    return '连续 $count 天';
+  }
+
+  @override
+  String todoMilestoneTodos(int count) {
+    return '完成 $count 件';
+  }
+
+  @override
+  String todoMilestoneFocus(int count) {
+    return '专注 $count 小时';
+  }
+
+  @override
+  String todoMilestoneCheckins(int count) {
+    return '打卡 $count 次';
+  }
+
+  @override
+  String todoMilestoneProgress(int current, int target) {
+    return '$current / $target';
+  }
+
+  @override
+  String get todoMilestoneLocked => '还没解锁';
+
+  @override
+  String todoMilestoneFirstGoalDesc(String habit) {
+    return '$habit 第一次达成目标';
+  }
+
+  @override
+  String todoMilestoneStreakDesc(String habit, int count) {
+    return '$habit 连续 $count 天达成目标';
+  }
+
+  @override
+  String todoMilestoneTodosDesc(int count) {
+    return '一共完成了 $count 件待办';
+  }
+
+  @override
+  String todoMilestoneFocusDesc(int count) {
+    return '累计专注满 $count 小时';
+  }
+
+  @override
+  String todoMilestoneCheckinsDesc(int count) {
+    return '一共打卡 $count 次';
+  }
+
+  @override
+  String get todoAchieveBestsTitle => '个人最佳';
+
+  @override
+  String get todoAchieveBestStreak => '最长连续打卡';
+
+  @override
+  String get todoAchieveBestFocusDay => '单日专注最长';
+
+  @override
+  String get todoAchieveBestTodoDay => '最高产的一天';
+
+  @override
+  String todoAchieveBestHabitDay(String habit) {
+    return '$habit 单日最多';
+  }
+
+  @override
+  String get todoAchieveEmpty => '做完待办、专注或打卡后，这里会记下你走过的每一步';
+
+  @override
+  String get todoMilestoneUnlocked => '解锁里程碑';
+
+  @override
+  String todoMilestoneNext(String name) {
+    return '下一个：$name';
+  }
+
+  @override
+  String get todoMilestoneView => '查看成就';
+
+  @override
+  String get todoMilestoneDismiss => '好的';
+
+  @override
+  String get todoMilestonePopupTitle => '解锁里程碑时庆祝';
+
+  @override
+  String get todoMilestonePopupSubtitle => '连续打卡、累计专注等达成时弹一次';
+
+  @override
+  String get exploreModuleAchievements => '成就';
+
+  @override
+  String get exploreModuleAchievementsDesc => '待办里坚持的天数、专注与里程碑';
+
+  @override
+  String get todoAchieveExploreWeek => '这一周有动静的日子';
 }

@@ -20978,4 +20978,247 @@ class AppLocalizationsJa extends AppLocalizations {
   String todoFocusHabitPickerMeta(String progress) {
     return '習慣 · $progress · 終了時に自動で記録';
   }
+
+  @override
+  String get todoAchievementsTitle => '実績';
+
+  @override
+  String get todoAchieveRangeWeek => '今週';
+
+  @override
+  String get todoAchieveRangeMonth => '今月';
+
+  @override
+  String get todoAchieveRangeYear => '今年';
+
+  @override
+  String get todoAchieveRangeAll => 'すべて';
+
+  @override
+  String get todoAchieveRangeLabel => '集計範囲';
+
+  @override
+  String todoAchieveSince(String date) {
+    return '$date から';
+  }
+
+  @override
+  String todoAchieveDayUnit(int count) {
+    return '日';
+  }
+
+  @override
+  String get todoAchieveHeroCaption => 'タスク完了・集中・記録をした日';
+
+  @override
+  String get todoAchieveHeroCaptionNoFocus => 'タスク完了・記録をした日';
+
+  @override
+  String todoAchieveHeroStreak(int count) {
+    return '$count 日連続中';
+  }
+
+  @override
+  String get todoAchieveHeroStart => '今日ひとつやれば連続が始まります';
+
+  @override
+  String get todoAchieveTileTodos => '完了したタスク';
+
+  @override
+  String get todoAchieveTileFocus => '集中';
+
+  @override
+  String get todoAchieveTileCheckins => '記録';
+
+  @override
+  String get todoAchieveTileGoals => '目標達成';
+
+  @override
+  String todoAchieveUnitItems(int count) {
+    return '件';
+  }
+
+  @override
+  String get todoAchieveUnitHours => '時間';
+
+  @override
+  String todoAchieveUnitTimes(int count) {
+    return '回';
+  }
+
+  @override
+  String todoAchieveDelta(String period, String delta) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '先週比 $delta',
+      'month': '先月同期比 $delta',
+      'other': '前年同期比 $delta',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDeltaSame(String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '先週と同じ',
+      'month': '先月同期と同じ',
+      'other': '前年同期と同じ',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDailyAverage(String value) {
+    return '1日平均 $value';
+  }
+
+  @override
+  String get todoAchieveJourneyTitle => 'これまでの歩み';
+
+  @override
+  String todoAchieveJourneyMeta(int days, String date) {
+    return '$days 日 · $date から';
+  }
+
+  @override
+  String todoAchieveHours(String value) {
+    return '$value 時間';
+  }
+
+  @override
+  String todoAchieveFocusWeek(String hours) {
+    return '直近7日 · 計 $hours 時間';
+  }
+
+  @override
+  String get todoAchievePeakTitle => '最も集中した時間帯';
+
+  @override
+  String get todoAchieveFocusStreakTitle => '連続集中';
+
+  @override
+  String get todoAchieveHeatmapTitle => '直近半年';
+
+  @override
+  String todoAchieveHeatmapActive(int count) {
+    return '活動した日 $count 日';
+  }
+
+  @override
+  String get todoAchieveLess => '少';
+
+  @override
+  String get todoAchieveMore => '多';
+
+  @override
+  String get todoMilestonesTitle => 'マイルストーン';
+
+  @override
+  String todoMilestonesUnlocked(int done, int total) {
+    return '$done / $total 達成';
+  }
+
+  @override
+  String get todoMilestoneFirstGoal => '初めての達成';
+
+  @override
+  String todoMilestoneStreak(int count) {
+    return '$count 日連続';
+  }
+
+  @override
+  String todoMilestoneTodos(int count) {
+    return '$count 件完了';
+  }
+
+  @override
+  String todoMilestoneFocus(int count) {
+    return '集中 $count 時間';
+  }
+
+  @override
+  String todoMilestoneCheckins(int count) {
+    return '記録 $count 回';
+  }
+
+  @override
+  String todoMilestoneProgress(int current, int target) {
+    return '$current / $target';
+  }
+
+  @override
+  String get todoMilestoneLocked => '未達成';
+
+  @override
+  String todoMilestoneFirstGoalDesc(String habit) {
+    return '$habit が初めて目標を達成';
+  }
+
+  @override
+  String todoMilestoneStreakDesc(String habit, int count) {
+    return '$habit が $count 日連続で目標を達成';
+  }
+
+  @override
+  String todoMilestoneTodosDesc(int count) {
+    return 'これまでに $count 件のタスクを完了';
+  }
+
+  @override
+  String todoMilestoneFocusDesc(int count) {
+    return '集中が累計 $count 時間に到達';
+  }
+
+  @override
+  String todoMilestoneCheckinsDesc(int count) {
+    return '記録が累計 $count 回に到達';
+  }
+
+  @override
+  String get todoAchieveBestsTitle => '自己ベスト';
+
+  @override
+  String get todoAchieveBestStreak => '最長連続記録';
+
+  @override
+  String get todoAchieveBestFocusDay => '1日の最長集中';
+
+  @override
+  String get todoAchieveBestTodoDay => '最も生産的な日';
+
+  @override
+  String todoAchieveBestHabitDay(String habit) {
+    return '$habit の1日最高';
+  }
+
+  @override
+  String get todoAchieveEmpty => 'タスクの完了・集中・記録をすると、ここに歩みが残ります';
+
+  @override
+  String get todoMilestoneUnlocked => 'マイルストーン達成';
+
+  @override
+  String todoMilestoneNext(String name) {
+    return '次：$name';
+  }
+
+  @override
+  String get todoMilestoneView => '実績を見る';
+
+  @override
+  String get todoMilestoneDismiss => 'OK';
+
+  @override
+  String get todoMilestonePopupTitle => 'マイルストーン達成を祝う';
+
+  @override
+  String get todoMilestonePopupSubtitle => '連続記録や累計集中などを達成したときに一度だけ表示';
+
+  @override
+  String get exploreModuleAchievements => '実績';
+
+  @override
+  String get exploreModuleAchievementsDesc => 'タスクの活動日・集中・マイルストーン';
+
+  @override
+  String get todoAchieveExploreWeek => '今週の活動日';
 }

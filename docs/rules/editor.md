@@ -55,6 +55,7 @@
 - 必须：嵌入块左 / 右侧可停插入点并照常弹键盘；禁止为插入点补空行，打字或回车时才在那一侧补段落。
 - 必须：块里自己处理点按的内容必须包 `DiaryEmbedContent`，点它不弹键盘；新增嵌入块同样包上。
 - 必须：越过嵌入块与表格的退格 / Delete 只经 `diary_embed_editing.dart`；禁止交回上游合并文字（块会被挤到后面）。
+- 必须：嵌入块（含并排小图）的方向键 / Home / End 导航与扩选经 `diary_embed_navigation.dart`（文字块跨入方向按 `textDirection()` 换算），跨嵌入块选区的间隙裁切与范围删除经 `diary_embed_selection.dart`（保证扩选、复制、剪切与删除对间隙端点口径一致）；拖动光标落点、浮动光标边缘滚动与并排小图可见范围同步经 `DiaryEmbedSelectable`、`DiaryFloatingCursorRelay` 与 `diaryVisibleBlockRange`。
 
 ## 查找与替换
 - 必须：正文查找与替换（#231）只经 `DiaryFindReplace`；逐块匹配、不跨块，只读正文能查不能换。

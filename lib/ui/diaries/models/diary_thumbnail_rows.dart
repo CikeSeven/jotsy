@@ -151,3 +151,41 @@ int diaryThumbnailRowLeader(af.Node root, int index) {
   if (index < 0 || index >= children.length) return index;
   return diaryThumbnailRowOf(children[index])?.start ?? index;
 }
+
+/// 根据虚拟列表此刻的项位置，计算与视口相交的顶层块下标范围，并把起止两端
+/// 各自补齐到所在小图排的完整起止。
+///
+/// 为什么需要：上游 `EditorScrollController` 找最末可见项时用严格大于
+/// `itemLeadingEdge > max.itemLeadingEdge`，并排小图的第 2、3 项是 0 高的
+/// `SizedBox.shrink()`，与下一项共享同一 `itemLeadingEdge`，导致文末或视口
+/// 底边的三张小图排截掉第 3 张（甚至第 2 张），上游 `getVisibleNodes` 漏掉
+/// 行尾小图，点按与拖动光标都到不了行尾。没有任何顶层块与视口相交时返回
+/// null。
+(int, int)? diaryVisibleBlockRange({
+  required List<af.Node> blocks,
+  required Iterable<({int index, double leadingEdge, double trailingEdge})>
+  positions,
+  required bool hasHeader,
+}) {
+  if (blocks.isEmpty) return null;
+  final headerOffset = hasHeader ? 1 : 0;
+  var minBlock = blocks.length;
+  var maxBlock = -1;
+  for (final pos in positions) {
+    if (pos.trailingEdge <= 0 || pos.leadingEdge >= 1) continue;
+    final blockIndex = pos.index - headerOffset;
+    if (blockIndex < 0 || blockIndex >= blocks.length) continue;
+    if (blockIndex < minBlock) minBlock = blockIndex;
+    if (blockIndex > maxBlock) maxBlock = blockIndex;
+  }
+  if (maxBlock < 0) return null;
+  final firstRow = diaryThumbnailRowOf(blocks[minBlock]);
+  if (firstRow != null && firstRow.start < minBlock) {
+    minBlock = firstRow.start;
+  }
+  final lastRow = diaryThumbnailRowOf(blocks[maxBlock]);
+  if (lastRow != null && lastRow.end - 1 > maxBlock) {
+    maxBlock = lastRow.end - 1;
+  }
+  return (minBlock, maxBlock);
+}

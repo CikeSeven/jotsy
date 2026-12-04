@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../../core/database/app_database.dart';
 import '../../../utils/optional_text.dart';
+import '../../todos/viewmodels/diary_todo_items.dart';
 import '../models/diary_meta_draft.dart';
 import '../models/publish_metadata_composer.dart';
 import 'diary_preview_view_data.dart';
@@ -40,6 +41,8 @@ class DiaryReadingSnapshotBuilder {
     required DateTime createdAt,
     required DateTime updatedAt,
     required List<Tag> allTags,
+    List<String>? bodyImages,
+    List<DiaryTodoItem>? todoItems,
   }) {
     if (_composedFor != meta) {
       _composedFor = meta;
@@ -62,7 +65,12 @@ class DiaryReadingSnapshotBuilder {
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
-    final viewData = DiaryPreviewViewData.resolve(diary, previous: _viewData);
+    final viewData = DiaryPreviewViewData.resolve(
+      diary,
+      previous: _viewData,
+      bodyImages: bodyImages,
+      todoItems: todoItems,
+    );
     _viewData = viewData;
     return DiaryReadingSnapshot(
       detail: DiaryWithTags(diary: diary, tags: tagsOf(meta.tagIds, allTags)),

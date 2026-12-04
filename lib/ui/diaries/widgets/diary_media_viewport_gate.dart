@@ -66,7 +66,8 @@ class DiaryMediaViewportGate extends StatefulWidget {
   State<DiaryMediaViewportGate> createState() => _DiaryMediaViewportGateState();
 }
 
-class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
+class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate>
+    with WidgetsBindingObserver {
   /// 滚动位移超过该阈值（逻辑像素）再重算可见性，避免每帧微滚频繁遍历。
   static const double _scrollStepThreshold = 48;
 
@@ -79,10 +80,26 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
   bool _tickerEnabled = true;
   bool _scheduled = false;
   double _lastCheckedPixels = double.nan;
+  double _lastCheckedViewportDimension = double.nan;
   bool? _notifiedActive;
 
   bool get _active =>
       _inRange && (!widget.suspendWhenTickerDisabled || _tickerEnabled);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeMetrics() {
+    // 键盘收起、窗口缩放或分屏调整会改变视口高度，即使滚动偏移 pixels 没变，
+    // 新露出的图片 / 视频也必须重新判定可见性，避免停留在未激活的空白占位态。
+    if (_scrollable != null && _capture == null) {
+      _scheduleCheck();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -114,6 +131,7 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
         _scrolling = _position?.isScrollingNotifier;
         _scrolling?.addListener(_onScrollingStateChanged);
         _lastCheckedPixels = double.nan;
+        _lastCheckedViewportDimension = double.nan;
         // 外面没有可滚动视口时直接激活；在滚动容器里先保守停用，等帧后测量
         // 位置再只激活视口附近的块，避免首帧整篇同时解码。
         _inRange = scrollable == null;
@@ -155,9 +173,18 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
   }
 
   void _onScroll() {
-    final pixels = _position?.pixels;
-    if (pixels == null) return;
-    if (_lastCheckedPixels.isNaN ||
+    final position = _position;
+    if (position == null || !position.hasPixels) return;
+    final pixels = position.pixels;
+    final viewportDimension = position.hasViewportDimension
+        ? position.viewportDimension
+        : double.nan;
+    final viewportChanged =
+        !viewportDimension.isNaN &&
+        (_lastCheckedViewportDimension.isNaN ||
+            (viewportDimension - _lastCheckedViewportDimension).abs() >= 1.0);
+    if (viewportChanged ||
+        _lastCheckedPixels.isNaN ||
         (pixels - _lastCheckedPixels).abs() >= _scrollStepThreshold) {
       _scheduleCheck();
     }
@@ -229,7 +256,10 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
       _notifyActiveIfNeeded();
       return;
     }
-    _lastCheckedPixels = _position?.pixels ?? 0;
+    _lastCheckedPixels = _position?.hasPixels == true ? _position!.pixels : 0;
+    _lastCheckedViewportDimension = _position?.hasViewportDimension == true
+        ? _position!.viewportDimension
+        : viewport.size.height;
     final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
     final bottom = top + box.size.height;
     final vh = viewport.size.height;
@@ -255,6 +285,7 @@ class _DiaryMediaViewportGateState extends State<DiaryMediaViewportGate> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _capture?.bandListenable.removeListener(_onCaptureBandChanged);
     _detachScroll();
     _layoutChanges?.removeListener(_scheduleCheck);

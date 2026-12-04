@@ -96,9 +96,18 @@ class _LongImageSourceBuilderState extends State<LongImageSourceBuilder> {
     if (!widget.enabled) {
       return;
     }
-    final future = ImageDimensions.resolve(source).then((size) {
-      _applySize(source, size, synchronous: false);
-    });
+    final future =
+        ImageDimensions.resolveOutcome(
+          source,
+          isStillNeeded: capture == null
+              ? () => mounted && widget.enabled && source == widget.source
+              : null,
+        ).then((result) {
+          // 仅在排队期间离屏被取消时保持 pending 等下次回到视口再探测；
+          // 探测已完成（即使中途因内存压力清空缓存未写回）仍必须应用结果。
+          if (!result.completed) return;
+          _applySize(source, result.size, synchronous: false);
+        });
     capture?.track(future);
   }
 

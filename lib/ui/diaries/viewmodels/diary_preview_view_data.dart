@@ -25,7 +25,8 @@ class DiaryPreviewViewData {
     this._content,
     this._contentText,
     this._cover,
-    this._metadata, {
+    this._metadata,
+    this._precomputedTodoItems, {
     required this.images,
     this.moodEmoji,
     this.energyLevel,
@@ -35,9 +36,14 @@ class DiaryPreviewViewData {
   });
 
   /// 解析 [diary]；与 [previous] 的来源相同时直接返回 [previous]。
+  ///
+  /// 编辑页刚自动保存时已持有内存中的活文档，传入 [bodyImages] / [todoItems]
+  /// 可避免每次自动保存在 UI 线程重复对整篇长文执行 `jsonDecode`。
   static DiaryPreviewViewData resolve(
     Diary diary, {
     DiaryPreviewViewData? previous,
+    List<String>? bodyImages,
+    List<DiaryTodoItem>? todoItems,
   }) {
     if (previous != null &&
         previous._content == diary.content &&
@@ -53,9 +59,10 @@ class DiaryPreviewViewData {
       diary.contentText,
       diary.cover,
       diary.metadata,
+      todoItems == null ? null : List<DiaryTodoItem>.unmodifiable(todoItems),
       images: List<String>.unmodifiable(<String>[
         if (diary.cover?.trim() case final cover? when cover.isNotEmpty) cover,
-        ...extractDiaryImageSources(diary.content),
+        ...(bodyImages ?? extractDiaryImageSources(diary.content)),
       ]),
       moodEmoji: _nonEmpty(context?['moodEmoji']),
       energyLevel: switch (energyRaw) {
@@ -73,6 +80,7 @@ class DiaryPreviewViewData {
   final String _contentText;
   final String? _cover;
   final String _metadata;
+  final List<DiaryTodoItem>? _precomputedTodoItems;
 
   /// 正文字数统计（口径见 [TextStats]）；只在显示字数或打开明细时计算。
   late final TextStats textStats = TextStats.of(_contentText);
@@ -82,7 +90,8 @@ class DiaryPreviewViewData {
 
   /// 正文里的待办列表项（“更多 → 转为独立待办”的候选）：预览页每次构建都
   /// 要决定这一项出不出现，按正文记忆化，只在待办功能开启时才解析。
-  late final List<DiaryTodoItem> todoItems = diaryTodoItems(_content);
+  late final List<DiaryTodoItem> todoItems =
+      _precomputedTodoItems ?? diaryTodoItems(_content);
 
   /// 看图页的图片来源（显式封面在前，其后是正文图片）。
   final List<String> images;
@@ -108,6 +117,7 @@ class DiaryPreviewViewData {
       _contentText,
       _cover,
       _metadata,
+      _precomputedTodoItems,
       images: images,
       moodEmoji: moodEmoji,
       energyLevel: energyLevel,

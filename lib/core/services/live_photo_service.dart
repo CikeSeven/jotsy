@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
@@ -10,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'live_photo_packer.dart';
+import 'live_photo_parse_worker.dart';
 import 'live_photo_parser.dart';
 
 /// 实况照片探测与视频提取缓存服务。
@@ -34,11 +34,20 @@ abstract final class LivePhotoService {
 
   static final LinkedHashMap<String, LivePhotoMetadata?> _cache =
       LinkedHashMap<String, LivePhotoMetadata?>();
+  static final Map<
+    String,
+    Future<({bool completed, LivePhotoMetadata? metadata})>
+  >
+  _pendingOutcome =
+      <String, Future<({bool completed, LivePhotoMetadata? metadata})>>{};
   static final Map<String, Future<LivePhotoMetadata?>> _pendingResolve =
       <String, Future<LivePhotoMetadata?>>{};
+  static final Map<String, _LivePhotoDemand> _pendingDemands =
+      <String, _LivePhotoDemand>{};
   static final Map<String, Future<String?>> _pendingExtract =
       <String, Future<String?>>{};
   static final Queue<Completer<void>> _waiters = Queue<Completer<void>>();
+  static final LivePhotoParseWorker _worker = LivePhotoParseWorker();
   static int _running = 0;
   static int _epoch = 0;
 
@@ -54,15 +63,19 @@ abstract final class LivePhotoService {
   static void clearCache() {
     _epoch++;
     _cache.clear();
+    _pendingOutcome.clear();
     _pendingResolve.clear();
+    _pendingDemands.clear();
     _pendingExtract.clear();
+    _worker.shutdownIfIdle();
   }
 
-  /// 测试用：清空内存缓存与进行中的映射。
+  /// 测试用：清空内存缓存、进行中的映射并回收后台探测 worker。
   @visibleForTesting
   static void debugReset() {
     clearCache();
     _debugTemporaryDirectory = null;
+    _worker.shutdown();
   }
 
   /// 是否已有探测结果（含非实况的 null 结果）。
@@ -75,26 +88,80 @@ abstract final class LivePhotoService {
   static LivePhotoMetadata? peek(String source) => _cache[source];
 
   /// 探测 [source] 是否为实况照片；已缓存时同步返回，同一来源并发请求合并。
-  static Future<LivePhotoMetadata?> resolve(String source) {
+  ///
+  /// [isStillNeeded] 给出时，排队等待并发许可期间若所有调用方均已离开视口，
+  /// 则跳过本次磁盘探测且不把 null 写入缓存，避免快速滑动多图时后台任务堆积。
+  static Future<LivePhotoMetadata?> resolve(
+    String source, {
+    bool Function()? isStillNeeded,
+  }) {
     final path = _localPathOf(source);
     if (path == null) return Future<LivePhotoMetadata?>.value();
     if (_cache.containsKey(source)) {
       return Future<LivePhotoMetadata?>.value(_cache[source]);
     }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      return Future<LivePhotoMetadata?>.value();
+    }
+    final outcome = resolveOutcome(source, isStillNeeded: isStillNeeded);
+    return _pendingResolve[source] ??= outcome.then(
+      (result) => result.metadata,
+    );
+  }
+
+  /// 探测 [source] 是否为实况照片并返回是否真正完成探测（区分“排队期间离屏
+  /// 取消”与“探测完成但中途内存压力清空缓存”）。
+  static Future<({bool completed, LivePhotoMetadata? metadata})> resolveOutcome(
+    String source, {
+    bool Function()? isStillNeeded,
+  }) {
+    final path = _localPathOf(source);
+    if (path == null) {
+      return Future<({bool completed, LivePhotoMetadata? metadata})>.value((
+        completed: true,
+        metadata: null,
+      ));
+    }
+    if (_cache.containsKey(source)) {
+      return Future<({bool completed, LivePhotoMetadata? metadata})>.value((
+        completed: true,
+        metadata: _cache[source],
+      ));
+    }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      return Future<({bool completed, LivePhotoMetadata? metadata})>.value((
+        completed: false,
+        metadata: null,
+      ));
+    }
     final epoch = _epoch;
-    return _pendingResolve[source] ??= Zone.root
-        .run(
-          () => _withPermit(
-            () => Isolate.run(() => parseLivePhotoFileSync(path)),
-          ),
-        )
-        .then((metadata) {
+    final demand = _pendingDemands.putIfAbsent(source, _LivePhotoDemand.new)
+      ..add(isStillNeeded);
+    return _pendingOutcome[source] ??= Zone.root
+        .run(() => _resolveOnWorker(path, demand: demand))
+        .then((result) {
           if (_epoch == epoch) {
+            _pendingOutcome.remove(source);
             _pendingResolve.remove(source);
-            _remember(source, metadata);
+            _pendingDemands.remove(source);
+            if (result.completed) {
+              _remember(source, result.metadata);
+            }
           }
-          return metadata;
+          return result;
         });
+  }
+
+  static Future<({bool completed, LivePhotoMetadata? metadata})>
+  _resolveOnWorker(String path, {required _LivePhotoDemand demand}) async {
+    final result = await _withPermit<({LivePhotoMetadata? metadata})>(
+      () async => (metadata: await _worker.parse(path)),
+      isStillNeeded: () => demand.isStillNeeded,
+    );
+    if (result == null) {
+      return (completed: false, metadata: null);
+    }
+    return (completed: true, metadata: result.metadata);
   }
 
   /// 提取 [source] 内嵌的实况视频到临时缓存并返回本地路径；非实况或失败为 null。
@@ -154,7 +221,7 @@ abstract final class LivePhotoService {
             targetPath: targetPath,
           ),
         );
-        return ok ? targetPath : null;
+        return ok == true ? targetPath : null;
       } catch (_) {
         return null;
       } finally {
@@ -197,20 +264,49 @@ abstract final class LivePhotoService {
     }
   }
 
-  static Future<T> _withPermit<T>(Future<T> Function() action) async {
-    if (_running >= _maxConcurrent) {
+  static Future<T?> _withPermit<T>(
+    Future<T> Function() action, {
+    bool Function()? isStillNeeded,
+  }) async {
+    while (_running >= _maxConcurrent) {
+      if (isStillNeeded != null && !isStillNeeded()) return null;
       final waiter = Completer<void>();
       _waiters.addLast(waiter);
       await waiter.future;
+    }
+    if (isStillNeeded != null && !isStillNeeded()) {
+      _wakeNextWaiter();
+      return null;
     }
     _running++;
     try {
       return await action();
     } finally {
       _running--;
-      if (_waiters.isNotEmpty) {
-        _waiters.removeFirst().complete();
-      }
+      _wakeNextWaiter();
     }
   }
+
+  static void _wakeNextWaiter() {
+    if (_running < _maxConcurrent && _waiters.isNotEmpty) {
+      // 后进先出：快速滑过多图后优先探测当前停留在视口内的图片。
+      _waiters.removeLast().complete();
+    }
+  }
+}
+
+class _LivePhotoDemand {
+  bool _hasUnconditional = false;
+  final List<bool Function()> _checks = <bool Function()>[];
+
+  void add(bool Function()? check) {
+    if (check == null) {
+      _hasUnconditional = true;
+    } else {
+      _checks.add(check);
+    }
+  }
+
+  bool get isStillNeeded =>
+      _hasUnconditional || _checks.any((check) => check());
 }

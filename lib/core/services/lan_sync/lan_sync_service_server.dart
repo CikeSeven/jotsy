@@ -200,11 +200,12 @@ extension _Server on LanSyncService {
     );
   }
 
-  /// 已配对设备发来的同步：正有会话时以 busy 拒绝（会话层回 `sync.reject`），
-  /// 否则作为响应方运行。是否接受自动同步取本机全局与这台设备的开关；这台
-  /// 设备还有没处理的“需要确认”时也拒绝自动同步，等用户手动处理。
+  /// 已配对设备发来的同步：握手完成后先不占 `_active`，直到真正收到发起方的
+  /// `sync.hello` 再在 `claimOnHello` 里同步检查并原子占位（正有会话或正在编辑
+  /// 时回 `busy`，不接受自动同步时回 `declined`）。这样发起方多网卡并行探测淘汰
+  /// 的连接在被销毁前不会抢占 `_active` 而误拒胜出的那条连接。
   ///
-  /// 会话结束后（含以 busy / declined 拒绝的）按这条连接更新对方的地址：
+  /// 收到 hello 后（含以 busy / declined 拒绝的）按这条连接更新对方的地址：
   /// 握手已认证对方身份，拒绝发生在 hello 之后、对方的服务端口已经拿到。
   Future<void> _serveSession(
     LanSyncHandshakeResult result,
@@ -218,12 +219,10 @@ extension _Server on LanSyncService {
       await result.channel.close();
       return;
     }
-    // 忙不忙的判断与占位之间不能有 await：否则一次出站同步可能插进来，两个
-    // 会话并发使用同一个 SyncLocalState。
-    _auto.sessionArrived(peerId, incoming: true);
-    final busy = _active != null;
-    final prefs = _store.prefs;
-    final session = LanSyncSession.responder(
+    _ActiveSession? claimed;
+    var helloReceived = false;
+    late final LanSyncSession session;
+    session = LanSyncSession.responder(
       channel: result.channel,
       context: _sessionContext(),
       peer: LanSyncSessionPeer(
@@ -231,12 +230,41 @@ extension _Server on LanSyncService {
         restoredPending: device.restoredPending,
       ),
       syncSettings: _syncSettings,
-      acceptAutomatic:
-          _syncActive &&
-          prefs.autoSync &&
-          device.autoSync &&
-          !device.needsAttention,
-      busy: busy,
+      acceptAutomatic: true,
+      claimOnHello: (LanSyncSessionHello hello) {
+        helloReceived = true;
+        final currentDevice = _store.peer(peerId);
+        if (_disposed || currentDevice == null) {
+          return LanSyncRejectReason.busy;
+        }
+        _auto.sessionArrived(peerId, incoming: true);
+        // 忙不忙的判断与占位之间不能有 await：否则一次出站同步可能插进来，两个
+        // 会话并发使用同一个 SyncLocalState。
+        if (_active != null || editing.isEditing()) {
+          return LanSyncRejectReason.busy;
+        }
+        final prefs = _store.prefs;
+        final acceptAutomatic =
+            _syncActive &&
+            prefs.autoSync &&
+            currentDevice.autoSync &&
+            !currentDevice.needsAttention;
+        if (hello.automatic && !acceptAutomatic) {
+          return LanSyncRejectReason.declined;
+        }
+        final active = _active = _ActiveSession(
+          peerId,
+          role: LanSyncRole.responder,
+          automatic: hello.automatic,
+        );
+        claimed = active;
+        _rejecting.remove(session);
+        active.attach(session, _publish);
+        _refreshBackgroundNotice();
+        unawaited(_setTransferLock(true));
+        _publish();
+        return null;
+      },
       timeouts: timings.session,
     );
     Future<void> noteAddress() => _notePeerAddress(
@@ -244,37 +272,33 @@ extension _Server on LanSyncService {
       host: remoteHost,
       port: session.peerServerPort ?? _presence[peerId]?.beacon.port,
     );
-    if (busy) {
-      _rejecting.add(session);
-      try {
-        await session.run();
-      } finally {
-        _rejecting.remove(session);
-      }
-      await noteAddress();
-      return;
-    }
-    final active = _active = _ActiveSession(
-      peerId,
-      role: LanSyncRole.responder,
-      automatic: false,
-    );
-    active.attach(session, _publish);
-    _refreshBackgroundNotice();
-    unawaited(_setTransferLock(true));
+    _rejecting.add(session);
     final LanSyncSessionResult outcome;
     try {
-      await _notePeerHello(result.peer);
       outcome = await session.run();
     } finally {
-      _active = null;
-      active.finish();
-      unawaited(_setTransferLock(false));
-      _refreshBackgroundNotice();
-      _publish();
+      _rejecting.remove(session);
+      final active = claimed;
+      if (active != null) {
+        if (identical(_active, active)) {
+          _active = null;
+        }
+        active.finish();
+        unawaited(_setTransferLock(false));
+        _refreshBackgroundNotice();
+        _publish();
+      }
     }
-    await noteAddress();
-    await _finishSession(outcome, firstSync: device.lastSyncAt == null);
+    if (helloReceived) {
+      await noteAddress();
+    }
+    if (claimed == null) return;
+    await _notePeerHello(result.peer);
+    await _finishSession(
+      outcome,
+      firstSync: (_store.peer(peerId)?.lastSyncAt ?? device.lastSyncAt) == null,
+    );
+    if (!_disposed) _auto.sessionIdle();
   }
 }
 

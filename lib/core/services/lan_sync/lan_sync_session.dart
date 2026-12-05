@@ -65,6 +65,8 @@ import 'sync/sync_state_model.dart';
 
 export 'lan_sync_failure.dart';
 export 'lan_sync_session_context.dart';
+export 'lan_sync_session_protocol.dart'
+    show LanSyncRejectReason, LanSyncSessionHello;
 export 'lan_sync_session_types.dart';
 
 part 'lan_sync_session_inbox.dart';
@@ -91,13 +93,19 @@ class LanSyncSession {
   }) : role = LanSyncRole.initiator,
        _channel = channel,
        _acceptAutomatic = false,
-       _busy = false {
+       _busy = false,
+       _claimOnHello = null {
     _inbox = _SessionInbox(channel);
   }
 
   /// 响应方：按发起方的请求应答。[acceptAutomatic] 为 false 时拒绝自动同步
   /// （`declined`）；[busy] 为 true（正与别的设备同步）或本机有编辑页时回
   /// `busy`。
+  ///
+  /// 当提供 [claimOnHello] 时，响应方只在真正收到发起方 `sync.hello` 且通过
+  /// 版本校验之后才同步调用它进行原子占位：返回 null 表示占位成功并继续会话，
+  /// 返回非空拒绝原因时直接回 `sync.reject`。这样发起方多网卡并行握手淘汰的
+  /// 连接不会在发送 `sync.hello` 前就占住响应方会话。
   LanSyncSession.responder({
     required LanSyncChannel channel,
     required this._context,
@@ -105,6 +113,7 @@ class LanSyncSession {
     required this._syncSettings,
     required this._acceptAutomatic,
     this._busy = false,
+    this._claimOnHello,
     this._timeouts = const LanSyncSessionTimeouts(),
   }) : role = LanSyncRole.responder,
        _channel = channel,
@@ -126,6 +135,7 @@ class LanSyncSession {
   final void Function(LanSyncConfirmationRequest request) _onConfirmation;
   final bool _acceptAutomatic;
   final bool _busy;
+  final LanSyncRejectReason? Function(LanSyncSessionHello hello)? _claimOnHello;
   late final _SessionInbox _inbox;
 
   final ValueNotifier<LanSyncProgress> _progress =

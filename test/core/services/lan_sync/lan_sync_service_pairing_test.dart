@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/data_archive_service.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_qr_payload.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_local_state.dart';
 import 'package:path/path.dart' as p;
@@ -253,6 +255,131 @@ void main() {
     await waitUntil(() => b.port != null);
     b.service.detachPage();
     expect(b.service.issueQrTicket(), isNull);
+  });
+
+  test('发现层处于 stopped 恢复窗口内关闭后台同步时，仍无条件调用 discovery.stop', () async {
+    final a = await device('alpha');
+    final b = await device('beta');
+    await pairDevices(a, b);
+    b.service.detachPage();
+    b.service.setLifecycle(LanSyncAppLifecycle.background);
+    await waitUntil(
+      () =>
+          b.port != null &&
+          b.discovery.running &&
+          b.discovery.interval == b.service.timings.backgroundBeaconInterval,
+    );
+
+    // 模拟 UDP 主套接字意外关闭后状态已置为 stopped，但 1s 恢复计时器待执行。
+    await b.discovery.stop();
+    expect(b.discovery.running, isFalse);
+    final stopsBefore = b.discovery.stopCalls;
+
+    await b.service.setBackgroundSync(false);
+    await waitUntil(() => b.port == null);
+    expect(b.discovery.stopCalls, greaterThan(stopsBefore));
+  });
+
+  test('多地址扫码配对：无关快速 TCP 服务不会抢先胜出，验证指纹与签名后由真目标配对成功', () async {
+    final a = await device('alpha');
+    final b = await device('beta');
+    final dummyServer = await ServerSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(dummyServer.close);
+    dummyServer.listen((socket) {
+      // 无关 TCP 服务立刻接下连接并发送非协议数据后断开。
+      socket.add('HTTP/1.1 400 Bad Request\r\n\r\n'.codeUnits);
+      socket.destroy();
+    });
+
+    final ticket = b.service.issueQrTicket()!;
+    final original = LanSyncQrPayload.decode(ticket.payload);
+    final multiHostPayload = LanSyncQrPayload(
+      hosts: const ['192.0.2.10', '192.0.2.20'],
+      port: original.port,
+      deviceId: original.deviceId,
+      fingerprint: original.fingerprint,
+      token: original.token,
+      name: original.name,
+    ).encode();
+
+    final releaseB = Completer<void>();
+    final dummyConnected = Completer<void>();
+    a.customConnect = (host, port, timeout) async {
+      if (host == '192.0.2.10') {
+        await releaseB.future;
+        return Socket.connect(
+          InternetAddress.loopbackIPv4,
+          b.port!,
+          timeout: timeout,
+        );
+      }
+      if (host == '192.0.2.20') {
+        final socket = await Socket.connect(
+          InternetAddress.loopbackIPv4,
+          dummyServer.port,
+          timeout: timeout,
+        );
+        if (!dummyConnected.isCompleted) dummyConnected.complete();
+        return socket;
+      }
+      throw const SocketException('unreachable');
+    };
+
+    expect(a.service.connectQr(multiHostPayload), isTrue);
+    final outgoing = (await a.event<LanSyncPairingStarted>()).pairing;
+    // 推进 300ms 错峰：次选地址立刻连上无关 TCP 服务并握手失败，但绝不中止首选真目标。
+    timers.advance(const Duration(milliseconds: 300));
+    await dummyConnected.future.timeout(const Duration(seconds: 3));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    releaseB.complete();
+
+    expect((await outgoing.finished).status, LanSyncPairingStatus.succeeded);
+    expect(a.peerState(b)!.device.lastHost, '192.0.2.10');
+    expect(b.peerState(a), isNotNull);
+  });
+
+  test('多地址扫码配对：同一设备的两个地址并发验证通过时仅在一条连接上出示一次性令牌', () async {
+    final a = await device('alpha');
+    final b = await device('beta');
+    final ticket = b.service.issueQrTicket()!;
+    final original = LanSyncQrPayload.decode(ticket.payload);
+    final multiHostPayload = LanSyncQrPayload(
+      hosts: const ['192.0.2.30', '192.0.2.40'],
+      port: original.port,
+      deviceId: original.deviceId,
+      fingerprint: original.fingerprint,
+      token: original.token,
+      name: original.name,
+    ).encode();
+
+    final releaseFirst = Completer<void>();
+    var firstStarted = false;
+    a.customConnect = (host, port, timeout) async {
+      if (host == '192.0.2.30') {
+        firstStarted = true;
+        await releaseFirst.future;
+      }
+      return Socket.connect(
+        InternetAddress.loopbackIPv4,
+        b.port!,
+        timeout: timeout,
+      );
+    };
+
+    expect(a.service.connectQr(multiHostPayload), isTrue);
+    final outgoing = (await a.event<LanSyncPairingStarted>()).pairing;
+    await waitUntil(() => firstStarted);
+    timers.advance(const Duration(milliseconds: 300));
+    releaseFirst.complete();
+
+    expect((await outgoing.finished).status, LanSyncPairingStatus.succeeded);
+    expect(a.peerState(b), isNotNull);
+    expect(b.peerState(a), isNotNull);
+    // 令牌只被核销并换发一次。
+    expect(b.service.qrTicket.value!.payload, isNot(ticket.payload));
   });
 
   test('身份损坏重建：已配对设备与同步状态清空，偏好保留', () async {

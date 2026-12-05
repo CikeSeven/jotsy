@@ -251,6 +251,7 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
   List<String> peerHints = const <String>[];
   int refreshNetworkCalls = 0;
   int pokeCalls = 0;
+  int stopCalls = 0;
 
   bool get running => _status.value.running;
 
@@ -296,6 +297,7 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
 
   @override
   Future<void> stop() async {
+    stopCalls++;
     _status.value = LanSyncDiscoveryStatus.stopped;
     _peers.value = const {};
   }

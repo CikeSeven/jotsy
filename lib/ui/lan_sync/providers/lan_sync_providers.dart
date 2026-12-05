@@ -62,11 +62,16 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
   SettingsService? resolvedSettings;
   void onLocaleChanged() => controller.refreshServiceNotice();
   unawaited(
-    settings.then((SettingsService service) {
-      if (disposed) return;
-      resolvedSettings = service;
-      service.localeNotifier.addListener(onLocaleChanged);
-    }),
+    settings.then(
+      (SettingsService service) {
+        if (disposed) return;
+        resolvedSettings = service;
+        service.localeNotifier.addListener(onLocaleChanged);
+      },
+      onError: (Object _, StackTrace _) {
+        // 设置初始化失败由控制器自身的 _boot 兜底记录，避免从 settings Future 派生未处理异常。
+      },
+    ),
   );
   ref.onDispose(() {
     disposed = true;

@@ -61,6 +61,7 @@ class LanSyncAutoScheduler {
   final Map<String, DateTime> _lastArrival = <String, DateTime>{};
   final Map<String, int> _retryAttempts = <String, int>{};
   final Map<String, Timer> _peerTimers = <String, Timer>{};
+  final Set<String> _deferredWhileBusy = <String>{};
   Timer? _dataTimer;
   bool _dataPending = false;
   String? _excludedPeerId;
@@ -96,32 +97,52 @@ class LanSyncAutoScheduler {
     _restartDataTimer();
   }
 
-  /// 阻塞者个数变了：编辑刚结束且有待同步的变化时重新开始去抖计时。
+  /// 阻塞者个数变了：编辑刚结束时为待同步变化重启去抖，并续跑忙碌期间留下的任务。
   void editingChanged() {
-    if (_dataPending && !isEditing()) _restartDataTimer();
+    if (isEditing()) return;
+    if (_dataPending) _restartDataTimer();
+    sessionIdle();
+  }
+
+  /// 当前会话结束、服务回到空闲时调用：把在忙碌期间推迟的同步任务依次续跑。
+  /// 如果同时排了多台设备，发起第一台进入忙碌后，其余继续留在队列中等下一次空闲。
+  void sessionIdle() {
+    if (_deferredWhileBusy.isEmpty || isBusy() || isEditing()) return;
+    final pending = _deferredWhileBusy.toList();
+    _deferredWhileBusy.clear();
+    for (final peerId in pending) {
+      if (!canSync(peerId)) continue;
+      if (isBusy()) {
+        _deferredWhileBusy.add(peerId);
+        continue;
+      }
+      _peerTimers.remove(peerId)?.cancel();
+      _attempt(peerId);
+    }
   }
 
   /// 与 [peerId] 的一次会话开始（任一方向，含被拒绝的）：较大一方的等待据此
   /// 判断对方已经发起过。仅对方主动连入（[incoming] 为 true）时清掉本机针对
-  /// 它的瞬时重试计数；出站握手成功但后续在会话层失败（如对端 busy / 断线）
-  /// 时须保留重试计数以正常递增退避并遵守最大重试上限。
+  /// 它的瞬时重试计数；已排队的节流 / 补试定时器保留到一次成功同步真正消化
+  /// 它，避免对方连入但被 busy 拒绝时丢掉本机待同步的本地变更。
   void sessionArrived(String peerId, {bool incoming = true}) {
     _lastArrival[peerId] = _clock();
     if (incoming) {
       _retryAttempts.remove(peerId);
     }
-    _peerTimers.remove(peerId)?.cancel();
   }
 
-  /// 清除指定设备的排队重试与退避计数（例如手动同步成功后）。
+  /// 清除指定设备的排队重试、忙碌待续与退避计数（例如手动同步成功后）。
   void clearRetry(String peerId) {
     _retryAttempts.remove(peerId);
+    _deferredWhileBusy.remove(peerId);
     _peerTimers.remove(peerId)?.cancel();
   }
 
-  /// 对方发起的一次自动同步跑过了：计入节流并清掉本机针对它的重试计数。
+  /// 对方发起的一次自动同步跑过了：计入节流并清掉本机针对它的重试与待续任务。
   void autoSessionRan(String peerId, DateTime at) {
     _retryAttempts.remove(peerId);
+    _deferredWhileBusy.remove(peerId);
     _peerTimers.remove(peerId)?.cancel();
     final last = _lastAutoSession[peerId];
     if (last == null || at.isAfter(last)) _lastAutoSession[peerId] = at;
@@ -141,11 +162,13 @@ class LanSyncAutoScheduler {
     final previous = _previousAutoSession.remove(peerId);
     if (succeeded) {
       _retryAttempts.remove(peerId);
+      _deferredWhileBusy.remove(peerId);
       _peerTimers.remove(peerId)?.cancel();
       return;
     }
     if (!retryable) {
       _retryAttempts.remove(peerId);
+      _deferredWhileBusy.remove(peerId);
       return;
     }
     // 瞬时失败不消耗成功节流时间：恢复之前的成功时间（没有就清掉）。
@@ -174,6 +197,7 @@ class LanSyncAutoScheduler {
     _excludedPeerId = null;
     _retryAttempts.clear();
     _previousAutoSession.clear();
+    _deferredWhileBusy.clear();
     for (final timer in _peerTimers.values) {
       timer.cancel();
     }
@@ -231,6 +255,7 @@ class LanSyncAutoScheduler {
       }
     }
     if (isBusy()) {
+      _deferredWhileBusy.add(peerId);
       if (!retried) {
         _schedule(
           peerId,
@@ -240,6 +265,7 @@ class LanSyncAutoScheduler {
       }
       return;
     }
+    _deferredWhileBusy.remove(peerId);
     _previousAutoSession[peerId] = last;
     _lastAutoSession[peerId] = now;
     start(peerId);

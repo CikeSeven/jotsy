@@ -18,13 +18,18 @@ extension _Responder on LanSyncSession {
       serverPort: _context.serverPort,
     );
     // 版本先于忙碌：版本不同时对方需要升级，这比“稍后再试”更有用。
-    final reject = !mine.compatibleWith(theirs)
-        ? LanSyncRejectReason.version
-        : _busy || _context.isEditing()
-        ? LanSyncRejectReason.busy
-        : theirs.automatic && !_acceptAutomatic
-        ? LanSyncRejectReason.declined
-        : null;
+    final LanSyncRejectReason? reject;
+    if (!mine.compatibleWith(theirs)) {
+      reject = LanSyncRejectReason.version;
+    } else if (_claimOnHello != null) {
+      reject = _claimOnHello(theirs);
+    } else if (_busy || _context.isEditing()) {
+      reject = LanSyncRejectReason.busy;
+    } else if (theirs.automatic && !_acceptAutomatic) {
+      reject = LanSyncRejectReason.declined;
+    } else {
+      reject = null;
+    }
     if (reject != null) {
       await _channel.send(
         LanSyncMessage(LanSyncSessionMessages.reject, {'reason': reject.name}),
@@ -101,7 +106,7 @@ extension _Responder on LanSyncSession {
 
   Future<void> _sendManifest(SyncLocalSnapshot snapshot) async {
     final bytes = await _keepAlive(
-      () async => lanSyncEncodeManifest(
+      () => lanSyncEncodeManifestAsync(
         snapshot.manifest,
         snapshot.tombstoneKeys,
         snapshot.renames,

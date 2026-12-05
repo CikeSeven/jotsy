@@ -7,7 +7,9 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_handshake.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_model.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_plan.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -480,5 +482,40 @@ void main() {
     expect(await diaryIds(a.data), {'from-b'});
     expect(await diaryIds(c.data), {'from-c'});
     expect(a.peerState(b)!.device.lastHost, '192.0.2.10');
+  });
+
+  test('双网卡并发连向同一台目标设备：响应方等到 sync.hello 再占位，不会误拒为 busy', () async {
+    final (a, b) = await pairedPair();
+    await seedDiary(b.data.db, 'dual-nic', title: '双网卡同步');
+
+    // 先建立一条已经完成握手、但尚未发送 sync.hello 的连接（模拟并行探测里
+    // 响应端先握手完成但被发起方淘汰、断开包尚未到达的慢路径）。
+    final idleSocket = await Socket.connect(
+      InternetAddress.loopbackIPv4,
+      b.port!,
+    );
+    final idleHandshake =
+        await LanSyncHandshake(
+          identity: a.service.identity,
+          local: const LanSyncLocalInfo(
+            name: 'alpha',
+            platform: 'linux',
+            formatVersion: kSyncFormatVersion,
+          ),
+        ).initiate(
+          idleSocket,
+          LanSyncSyncInitiation(
+            isTrusted: (id, pk) => b.service.identity.deviceId == id,
+          ),
+        );
+    addTearDown(() => idleHandshake.channel.close());
+    // 等响应端完全进入 _serveSession 并开始等待 sync.hello。
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+
+    // 另一条胜出的真实同步此时到达并发送 sync.hello：不能被未发 hello 的慢路径误拒为 busy。
+    final result = await sync(a, b);
+    expect(result.failure, isNull);
+    expect(await diaryIds(a.data), {'dual-nic'});
+    await idleHandshake.channel.close();
   });
 }

@@ -69,7 +69,7 @@ extension _Discovery on LanSyncService {
     if (!_started || _disposed) return;
     if (!_networkWanted || _server == null) {
       final discovery = _discovery;
-      if (discovery != null && discovery.status.value.running) {
+      if (discovery != null) {
         unawaited(discovery.stop());
       }
       return;

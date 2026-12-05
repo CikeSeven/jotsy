@@ -191,21 +191,82 @@ void main() {
     expect(started, hasLength(6));
   });
 
-  test('非瞬态失败不重试；收到对端来连取消排队中的重试', () {
+  test('非瞬态失败不重试；未成功的对端来连保留待同步定时器，成功后取消', () {
     final auto = scheduler('peer-a')..peerOnline('peer-b');
     expect(started, hasLength(1));
     auto.autoSessionFinished('peer-b', succeeded: false, retryable: false);
     timers.advance(const Duration(minutes: 5));
     expect(started, hasLength(1));
 
-    // 再次触发并瞬态失败，排队 15s 重试；途中对端连入则取消重试。
+    // 场景 1：排队等待 60s 节流期间，对方来连（例如因本机编辑被 busy 拒绝，仅触发
+    // sessionArrived 而未成功），不能丢弃原本排队的节流同步。
     auto.peerOnline('peer-b');
     expect(started, hasLength(2));
+    auto.autoSessionFinished('peer-b', succeeded: true, retryable: false);
+    timers.advance(const Duration(seconds: 10));
+    auto.localDataChanged();
+    timers.advance(const Duration(seconds: 20)); // t=30s，还需等 30s 节流
+    expect(started, hasLength(2));
+    auto.sessionArrived('peer-b');
+    timers.advance(const Duration(seconds: 30)); // 节流到期，仍会照常同步
+    expect(started, hasLength(3));
+
+    // 场景 2：瞬态失败排队 15s 重试；收到一次成功的对端自动同步后取消排队中的重试。
     auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
     timers.advance(const Duration(seconds: 5));
-    auto.sessionArrived('peer-b');
+    auto.autoSessionRan('peer-b', timers.now());
     timers.advance(const Duration(minutes: 2));
-    expect(started, hasLength(2));
+    expect(started, hasLength(3));
+  });
+
+  test('长会话忙碌期间保留多台接力目标，空闲后依次续跑', () {
+    online = {'peer-b', 'peer-c', 'peer-d'};
+    eligible = {'peer-b', 'peer-c', 'peer-d'};
+    final auto = scheduler('peer-a');
+    // 模拟 B 正在向 C 传输大文件超过 busyRetry（10s）：D、B 都被推迟。
+    busy = true;
+    auto
+      ..peerOnline('peer-c')
+      ..peerOnline('peer-d');
+    expect(started, isEmpty);
+    // 超过 10s 的 busyRetry 后仍然正忙：不能把 peer-c / peer-d 丢弃。
+    timers.advance(const Duration(seconds: 30));
+    expect(started, isEmpty);
+
+    // 当前会话结束回到空闲：自动发起第一台，进入忙碌后把其余留到下一次空闲。
+    busy = false;
+    var initiated = 0;
+    final sequential = LanSyncAutoScheduler(
+      localDeviceId: 'peer-a',
+      canSync: (peer) => eligible.contains(peer) && !editing,
+      isBusy: () => busy,
+      isEditing: () => editing,
+      onlinePeers: () => online,
+      start: (peer) {
+        started.add(peer);
+        initiated++;
+        busy = true;
+      },
+      clock: timers.now,
+      timer: timers.create,
+    );
+    busy = true;
+    sequential
+      ..peerOnline('peer-c')
+      ..peerOnline('peer-d');
+    timers.advance(const Duration(seconds: 30));
+    expect(started, isEmpty);
+
+    busy = false;
+    sequential.sessionIdle();
+    expect(started, ['peer-c']);
+    expect(initiated, 1);
+
+    // 第一台传完回到空闲，自动续跑第二台。
+    busy = false;
+    sequential.sessionIdle();
+    expect(started, ['peer-c', 'peer-d']);
+    expect(initiated, 2);
   });
 
   test('多设备接力：excludePeerId 排除来源设备、触发其余在线设备', () {

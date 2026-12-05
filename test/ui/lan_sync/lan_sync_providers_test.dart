@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/lan_sync/controllers/engine_lan_sync_ui_controller.dart';
 import 'package:node_diary/ui/lan_sync/controllers/inert_lan_sync_ui_controller.dart';
 import 'package:node_diary/ui/lan_sync/providers/lan_sync_providers.dart';
@@ -31,5 +35,30 @@ void main() {
     expect(controller, isA<EngineLanSyncUiController>());
     expect(controller.state.value.peers, isEmpty);
     expect(controller.state.value.local.name, isEmpty);
+  });
+
+  test('设置初始化失败时不会从语言监听派生未处理异常', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final uncaught = <Object>[];
+    await runZonedGuarded(
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            settingsServiceProvider.overrideWith(
+              (ref) =>
+                  Future<SettingsService>.error(StateError('settings broken')),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final controller = container.read(lanSyncControllerProvider);
+        expect(controller, isA<EngineLanSyncUiController>());
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      },
+      (Object error, StackTrace _) {
+        uncaught.add(error);
+      },
+    );
+    expect(uncaught, isEmpty);
   });
 }

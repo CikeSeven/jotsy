@@ -437,7 +437,9 @@ class LanSyncDiscovery {
     if (_disposed || !_wantRunning || _beacon == null) return;
     _loggedSendFailures.clear();
     if (_socket == null) {
-      await (_starting ??= _start().whenComplete(() => _starting = null));
+      _recoverTimer?.cancel();
+      _recoverTimer = null;
+      await _ensureStarting();
       return;
     }
     await _refreshInterfaces(forceMulticastRejoin: true);
@@ -472,20 +474,39 @@ class LanSyncDiscovery {
     assert(interval > Duration.zero);
     _beacon = beacon;
     _wantRunning = true;
+    _recoverTimer?.cancel();
+    _recoverTimer = null;
     if (_socket != null) {
       setInterval(interval);
       return Future<void>.value();
     }
     _interval = interval;
-    return _starting ??= _start().whenComplete(() => _starting = null);
+    return _ensureStarting();
+  }
+
+  Future<void> _ensureStarting() {
+    final existing = _starting;
+    if (existing != null) return existing;
+    late final Future<void> run;
+    run = _start().whenComplete(() {
+      if (identical(_starting, run)) {
+        _starting = null;
+      }
+    });
+    _starting = run;
+    return run;
   }
 
   Future<void> _start() async {
     final generation = _generation;
-    _lockHeld = await _nativeChannel.acquireMulticastLock() || _lockHeld;
+    final acquired = await _nativeChannel.acquireMulticastLock();
     if (generation != _generation || _disposed) {
+      if (acquired && !_wantRunning && !_lockHeld) {
+        await _nativeChannel.releaseMulticastLock();
+      }
       return;
     }
+    _lockHeld = acquired || _lockHeld;
     final bound = await _bind();
     if (bound == null) {
       // 套接字都建不起来就不必占着组播锁（耗电）；状态保持 stopped。
@@ -546,12 +567,18 @@ class LanSyncDiscovery {
     );
     _socket = null;
     _socketSubscription = null;
+    _beaconTimer?.cancel();
+    _beaconTimer = null;
+    _sweepTimer?.cancel();
+    _sweepTimer = null;
+    _burstTimer?.cancel();
+    _burstTimer = null;
     _status.value = LanSyncDiscoveryStatus.stopped;
     _recoverTimer?.cancel();
     _recoverTimer = Timer(const Duration(seconds: 1), () {
       _recoverTimer = null;
       if (generation == _generation && !_disposed && _wantRunning) {
-        unawaited(_starting ??= _start().whenComplete(() => _starting = null));
+        unawaited(_ensureStarting());
       }
     });
   }
@@ -676,6 +703,7 @@ class LanSyncDiscovery {
   Future<void> stop() async {
     _wantRunning = false;
     _generation++;
+    _starting = null;
     _beaconTimer?.cancel();
     _beaconTimer = null;
     _sweepTimer?.cancel();

@@ -102,7 +102,7 @@ extension _Initiator on LanSyncSession {
       bytes.add(chunk);
     }
     final decoded = await _keepAlive(
-      () async => lanSyncDecodeManifest(bytes.takeBytes()),
+      () => lanSyncDecodeManifestAsync(bytes.takeBytes()),
     );
     return SyncPlanSideData(
       deviceId: peer.deviceId,

@@ -19,7 +19,7 @@ class MainFlutterWindow: NSWindow {
   private var lanSyncTransferActivity: NSObjectProtocol?
   private var lanSyncWakeObserver: NSObjectProtocol?
   private var lanSyncPathMonitor: NWPathMonitor?
-  private var lastLanSyncNetworkSignature: String?
+  private var hasSeenInitialLanSyncPath = false
   private var memoryPressureSource: DispatchSourceMemoryPressure?
   private var backgroundTrimWorkItem: DispatchWorkItem?
   private var desiredFullScreen: Bool?
@@ -159,22 +159,14 @@ class MainFlutterWindow: NSWindow {
     }
 
     let monitor = NWPathMonitor()
-    monitor.pathUpdateHandler = { [weak self] path in
-      let interfaces = path.availableInterfaces
-        .map { "\($0.name):\($0.type)" }
-        .sorted()
-        .joined(separator: ",")
-      let signature = "\(path.status)|\(interfaces)"
+    monitor.pathUpdateHandler = { [weak self] _ in
       DispatchQueue.main.async {
         guard let self = self else { return }
-        if self.lastLanSyncNetworkSignature == nil {
-          self.lastLanSyncNetworkSignature = signature
+        if !self.hasSeenInitialLanSyncPath {
+          self.hasSeenInitialLanSyncPath = true
           return
         }
-        if signature != self.lastLanSyncNetworkSignature {
-          self.lastLanSyncNetworkSignature = signature
-          self.lanSyncChannel?.invokeMethod("onNetworkChanged", arguments: nil)
-        }
+        self.lanSyncChannel?.invokeMethod("onNetworkChanged", arguments: nil)
       }
     }
     monitor.start(queue: DispatchQueue(label: "com.jotsy.diary.lan_sync.network_monitor"))

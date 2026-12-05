@@ -219,7 +219,9 @@ extension _Sessions on LanSyncService {
       }
     }
     if (result.automatic && result.role == LanSyncRole.responder) {
-      _auto.autoSessionRan(result.peerId, result.startedAt);
+      if (result.succeeded) {
+        _auto.autoSessionRan(result.peerId, result.startedAt);
+      }
     } else if (result.automatic && result.role == LanSyncRole.initiator) {
       final failure = result.failure;
       _auto.autoSessionFinished(
@@ -230,10 +232,10 @@ extension _Sessions on LanSyncService {
     } else if (result.succeeded) {
       _auto.clearRetry(result.peerId);
     }
-    if (result.succeeded &&
-        !result.received.isEmpty &&
-        _store.data.value.peers.length > 1) {
-      // 多设备同步（3 台及以上）：收到某台的新变化后接力触发其余在线设备。
+    if (!result.received.isEmpty && _store.data.value.peers.length > 1) {
+      // 多设备同步（3 台及以上）：只要本机已提交来自某台的新变化（即使后续在
+      // applied / finish 阶段断线），就接力触发其余在线设备，避免重试时因已落库
+      // 无接收计数而漏传。
       _auto.localDataChanged(excludePeerId: result.peerId);
     }
     if (_lifecycle != LanSyncAppLifecycle.foreground && _active == null) {

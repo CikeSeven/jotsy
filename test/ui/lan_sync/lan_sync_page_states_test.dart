@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -256,10 +255,8 @@ void main() {
     testWidgets(
       'Android shows battery optimization and auto-start rows under background '
       'sync and collapses them when turned off (${brightness.name})',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
         const channel = MethodChannel(LanSyncNativeChannel.channelName);
         final recorded = <String>[];
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

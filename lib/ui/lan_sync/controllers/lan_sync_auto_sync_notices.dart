@@ -5,8 +5,9 @@
 // - 输出：无；
 // - 副作用：收到 [LanSyncAutoSyncAppliedEvent] / [LanSyncAutoSyncNeedsAttentionEvent]
 //   时经 showTrackedSnackBar（`blocksSyncWrite: false`，纯导航按钮不登记撤销窗口）
-//   显示提示，按钮“查看”打开同步页；应用处于后台停帧状态（hidden / paused / detached）
-//   时暂存并合并，回到前台（resumed）后再展示，避免后台触发的提示既不可见又卡住动画。
+//   显示提示，按钮“查看”打开同步页；应用处于不可见或停帧状态（hidden / paused /
+//   detached）时暂存并合并，回到可见态（resumed / inactive）后再展示，避免后台触发
+//   的提示既不可见又卡住动画；桌面窗口可见但失焦（inactive）时直接显示。
 //   其余事件交给同步页与各面板，这里不处理。
 //
 // 挂在首页（与自动检查更新同一处）：首页在整个应用生命周期里都在路由栈
@@ -37,13 +38,20 @@ class LanSyncAutoSyncNotices {
   late final AppLifecycleListener _lifecycle;
   LanSyncUiEvent? _pending;
 
-  bool get _isForeground {
+  /// 应用是否处于可见、仍在出帧的生命周期态：桌面可见但失焦（inactive）与引擎
+  /// 前台口径一致，直接提示；仅 hidden / paused / detached 暂存。
+  bool get _isVisible {
     final state = WidgetsBinding.instance.lifecycleState;
-    return state == null || state == AppLifecycleState.resumed;
+    return state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
   }
 
   void _onLifecycleChanged(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    if (state != AppLifecycleState.resumed &&
+        state != AppLifecycleState.inactive) {
+      return;
+    }
     final pending = _pending;
     if (pending == null) return;
     _pending = null;
@@ -60,7 +68,7 @@ class LanSyncAutoSyncNotices {
       default:
         return;
     }
-    if (!_isForeground) {
+    if (!_isVisible) {
       _enqueuePending(event);
       return;
     }

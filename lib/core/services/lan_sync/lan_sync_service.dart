@@ -232,9 +232,9 @@ class LanSyncService {
   /// `_ActiveSession.cancel` 取消。
   final Set<Socket> _handshaking = <Socket>{};
 
-  /// 正以 busy 回绝的响应方会话（本机已有会话时又来一个）：不占 `_active`，
-  /// 但要等对方的 hello 才能回绝，[dispose] 取消它们，免得为一个不出声的
-  /// 对方等满会话的静默超时。
+  /// 尚未收到 `sync.hello` 占位、或正回绝的响应方会话（含并行探测里未被发起方
+  /// 选中的连接与正以 busy / declined 回绝的连接）：不占 `_active`，但会等对方
+  /// 的 hello，[dispose] 取消它们，免得为一个不出声的对方等满会话的静默超时。
   final Set<LanSyncSession> _rejecting = <LanSyncSession>{};
 
   /// 整体状态（每次变化给出新快照）。

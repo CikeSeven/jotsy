@@ -443,4 +443,41 @@ void main() {
     timers.advance(const Duration(milliseconds: 800));
     await waitUntil(() => small.discovery.refreshNetworkCalls == 1);
   });
+
+  test('三台设备接力：响应方提交本地写入后在收尾阶段断线（会话失败），仍自动接力给第三台设备', () async {
+    final c = await E2eDevice.create('gamma', timers);
+    addTearDown(c.dispose);
+    await pairDevices(large, c);
+    await c.service.setAutoSync(true);
+    // 先把 A-B 与 B-C 同步对齐一次，清除首次同步状态。
+    await small.service.syncNow(large.id);
+    await nthSession(small, 1);
+    await nthSession(large, 1);
+    await large.service.syncNow(c.id);
+    await nthSession(large, 2);
+    await nthSession(c, 1);
+
+    await seedDiary(small.data.db, 'relay-after-fail', title: '提交后收尾断线');
+    // 在 B（large）本地事务提交完成时立刻让 A 取消，使 B 在提交后、收到 sync.finish 前失败。
+    final sub = large.data.db.tableUpdates().listen((_) {
+      small.service.cancelSync(large.id);
+    });
+    addTearDown(sub.cancel);
+
+    final before = timers.pendingCount;
+    await small.service.syncNow(large.id);
+    final bOutcome = (await nthSession(large, 3)).result;
+    await sub.cancel();
+    expect(bOutcome.received.diaries, 1);
+    expect(bOutcome.succeeded, isFalse);
+    expect(await diaryIds(large.data), {'relay-after-fail'});
+
+    // 即使 B 与 A 的会话在收尾阶段失败，B 已提交了 1 篇日记，仍须接力给在线的 C。
+    await waitUntil(() => timers.pendingCount > before);
+    timers.advance(const Duration(seconds: 60));
+    timers.advance(const Duration(seconds: 20));
+    timers.advance(const Duration(seconds: 10));
+    await waitUntil(() => c.endedSessions.length >= 2);
+    expect(await diaryIds(c.data), {'relay-after-fail'});
+  });
 }

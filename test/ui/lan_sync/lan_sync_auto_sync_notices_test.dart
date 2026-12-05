@@ -182,4 +182,30 @@ void main() {
       expect(EditingSessionRegistry.instance.openUndoWindowCount, 0);
     },
   );
+
+  testWidgets(
+    'unfocused visible desktop window (inactive) shows auto-sync notice immediately',
+    (tester) async {
+      EditingSessionRegistry.instance.debugReset();
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      final controller = await _pump(tester);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      controller.emit(
+        const LanSyncAutoSyncAppliedEvent(
+          peerId: 'peer-1',
+          peerName: 'ThinkPad',
+          diaries: 2,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('已从「ThinkPad」同步 2 篇日记'), findsOneWidget);
+      expect(EditingSessionRegistry.instance.openUndoWindowCount, 0);
+    },
+  );
 }

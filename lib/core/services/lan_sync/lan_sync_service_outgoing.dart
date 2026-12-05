@@ -73,6 +73,7 @@ extension _Outgoing on LanSyncService {
       _publish();
     }
     await _finishSession(result, firstSync: firstSync);
+    if (!_disposed) _auto.sessionIdle();
     return result;
   }
 
@@ -484,6 +485,32 @@ extension _Outgoing on LanSyncService {
     List<(String, int)> targets,
     LanSyncInitiation initiation,
   ) async {
+    if (initiation is LanSyncQrPairing) {
+      final outcome = await _connectAndHandshakeQr(
+        pairing,
+        targets,
+        initiation,
+      );
+      final result = outcome.handshake;
+      if (result == null || pairing._cancelled) {
+        result?.channel.destroy();
+        pairing._fail(
+          pairing._cancelled
+              ? LanSyncFailure.cancelled
+              : outcome.failure ?? LanSyncFailure.unreachable,
+        );
+        return;
+      }
+      await _savePairedPeer(
+        result.peer,
+        host: outcome.host,
+        port: outcome.port,
+      );
+      await result.channel.close();
+      pairing._peerName = result.peer.name;
+      pairing._succeed(result.peer.deviceId);
+      return;
+    }
     final connected = await _connectAny(targets, () => pairing._cancelled);
     if (connected == null || pairing._cancelled) {
       connected?.socket.destroy();
@@ -509,6 +536,177 @@ extension _Outgoing on LanSyncService {
     } on LanSyncHandshakeException catch (error) {
       pairing._fail(_pairingFailure(error, pairing._cancelled));
     }
+  }
+
+  /// 扫码配对的错峰并行连接与身份验证握手：
+  /// 在选定目标前，候选连接须通过二维码中的指纹校验与对端 Ed25519 签名校验；
+  /// 首个通过校验的目标经 `claimToken` 独占一次性令牌后，立即销毁其余连接并仅在
+  /// 该连接上出示令牌，避免被其他 TCP 服务抢先胜出或并发重复核销令牌。
+  Future<
+    ({
+      LanSyncHandshakeResult? handshake,
+      String? host,
+      int? port,
+      LanSyncFailure? failure,
+    })
+  >
+  _connectAndHandshakeQr(
+    LanSyncPairing pairing,
+    List<(String, int)> targets,
+    LanSyncQrPairing qr,
+  ) async {
+    if (targets.isEmpty || pairing._cancelled) {
+      return (
+        handshake: null,
+        host: null,
+        port: null,
+        failure: pairing._cancelled
+            ? LanSyncFailure.cancelled
+            : LanSyncFailure.unreachable,
+      );
+    }
+    final winner = Completer<_SyncedHandshake?>();
+    final sockets = <Socket>{};
+    Timer? stagger;
+    var nextIndex = 0;
+    var inFlight = 0;
+    var tokenClaimed = false;
+    LanSyncFailure? verifiedFailure;
+    LanSyncFailure? fallbackFailure;
+
+    void abortSockets({Socket? keep}) {
+      for (final socket in sockets.toList()) {
+        if (identical(socket, keep)) continue;
+        socket.destroy();
+        sockets.remove(socket);
+      }
+    }
+
+    void finish(_SyncedHandshake? result) {
+      stagger?.cancel();
+      stagger = null;
+      if (!winner.isCompleted) {
+        winner.complete(result);
+        abortSockets();
+      }
+    }
+
+    pairing._onCancel = () {
+      stagger?.cancel();
+      stagger = null;
+      tokenClaimed = true;
+      abortSockets();
+      if (!winner.isCompleted) winner.complete(null);
+    };
+
+    late void Function() launchNext;
+    launchNext = () {
+      stagger?.cancel();
+      stagger = null;
+      if (winner.isCompleted || tokenClaimed) return;
+      if (pairing._cancelled) {
+        finish(null);
+        return;
+      }
+      if (nextIndex >= targets.length) {
+        if (inFlight == 0) finish(null);
+        return;
+      }
+      final (host, port) = targets[nextIndex++];
+      inFlight++;
+      if (nextIndex < targets.length) {
+        stagger = hooks.timer(timings.connectStagger, launchNext);
+      }
+
+      Future<void> attempt() async {
+        Socket? socket;
+        var claimedHere = false;
+        try {
+          socket = await hooks.connect(host, port, timings.connectTimeout);
+          if (winner.isCompleted || tokenClaimed || pairing._cancelled) {
+            socket.destroy();
+            return;
+          }
+          hooks.configureSocket(socket);
+          sockets.add(socket);
+          final candidateSocket = socket;
+          final result = await _handshake().initiate(
+            candidateSocket,
+            LanSyncQrPairing(
+              fingerprint: qr.fingerprint,
+              token: qr.token,
+              claimToken: () {
+                if (tokenClaimed || winner.isCompleted || pairing._cancelled) {
+                  return false;
+                }
+                tokenClaimed = true;
+                claimedHere = true;
+                stagger?.cancel();
+                stagger = null;
+                abortSockets(keep: candidateSocket);
+                return true;
+              },
+            ),
+          );
+          sockets.remove(candidateSocket);
+          if (winner.isCompleted || pairing._cancelled) {
+            result.channel.destroy();
+            return;
+          }
+          finish((handshake: result, host: host, port: port));
+        } on LanSyncHandshakeException catch (error) {
+          if (socket != null) sockets.remove(socket);
+          final mapped = _pairingFailure(error, pairing._cancelled);
+          if (claimedHere) {
+            verifiedFailure = mapped;
+          } else if (!tokenClaimed && mapped != LanSyncFailure.unreachable) {
+            final strong =
+                mapped == LanSyncFailure.incompatibleVersion ||
+                mapped == LanSyncFailure.untrusted ||
+                mapped == LanSyncFailure.ticketExpired;
+            if (strong || fallbackFailure == null) {
+              fallbackFailure = mapped;
+            }
+          }
+        } on Object catch (error) {
+          if (socket != null) sockets.remove(socket);
+          debugPrint('LAN sync QR connect $host:$port failed: $error');
+        } finally {
+          inFlight--;
+          if (!winner.isCompleted) {
+            if (pairing._cancelled || claimedHere) {
+              finish(null);
+            } else if (!tokenClaimed && nextIndex < targets.length) {
+              launchNext();
+            } else if (inFlight == 0) {
+              finish(null);
+            }
+          }
+        }
+      }
+
+      unawaited(attempt());
+    };
+
+    launchNext();
+    final matched = await winner.future;
+    pairing._onCancel = null;
+    if (matched == null) {
+      return (
+        handshake: null,
+        host: null,
+        port: null,
+        failure: pairing._cancelled
+            ? LanSyncFailure.cancelled
+            : verifiedFailure ?? fallbackFailure ?? LanSyncFailure.unreachable,
+      );
+    }
+    return (
+      handshake: matched.handshake,
+      host: matched.host,
+      port: matched.port,
+      failure: null,
+    );
   }
 
   /// 扫码：不是 Jotsy 的码返回 false、什么都不做；Jotsy 的码但版本不支持或

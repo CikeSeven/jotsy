@@ -64,6 +64,15 @@ extension _HandshakeFlows on _Run {
     final channel = this.channel!;
 
     await _verifyAuth(await _receive(), keys.transcript, peer);
+    if (initiation is LanSyncQrPairing) {
+      final claim = initiation.claimToken;
+      if (claim != null && !claim()) {
+        throw LanSyncHandshakeException(
+          LanSyncHandshakeFailure.connectionClosed,
+          peer: peer,
+        );
+      }
+    }
     await channel.send(
       LanSyncMessage(LanSyncMessageTypes.auth, {
         'sig': base64.encode(await _sign(keys.transcript)),

@@ -11,6 +11,8 @@
 // 同步确认对话框与完成摘要由 [LanSyncSessionFlow] 处理；设备详情页也持有
 // 一份，谁是当前路由谁弹。点按已配对设备的行进入设备详情页。
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -84,6 +86,15 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
     // 立即订阅事件：配对与同步事件不重放，晚订阅会漏掉。
     _pairing;
     _session;
+    unawaited(_controller.refreshBatteryOptimizationStatus());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_controller.refreshBatteryOptimizationStatus());
+    }
   }
 
   @override
@@ -198,11 +209,23 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
               onPair: controller.pairWith,
             ),
             const SizedBox(height: 24),
-            LanSyncOptionsSection(
-              autoSync: state.autoSyncEnabled,
-              syncSettings: state.syncSettingsEnabled,
-              onAutoSyncChanged: controller.setAutoSync,
-              onSyncSettingsChanged: controller.setSyncSettings,
+            ValueListenableBuilder<bool?>(
+              valueListenable: controller.ignoringBatteryOptimizations,
+              builder: (BuildContext context, bool? ignoringBattery, _) =>
+                  LanSyncOptionsSection(
+                    autoSync: state.autoSyncEnabled,
+                    backgroundSync: state.backgroundSyncEnabled,
+                    syncSettings: state.syncSettingsEnabled,
+                    onAutoSyncChanged: controller.setAutoSync,
+                    onBackgroundSyncChanged: controller.setBackgroundSync,
+                    onSyncSettingsChanged: controller.setSyncSettings,
+                    ignoringBatteryOptimizations: ignoringBattery,
+                    onRequestBatteryOptimization: () => unawaited(
+                      controller.requestIgnoreBatteryOptimizations(),
+                    ),
+                    onOpenAutoStartSettings: () =>
+                        unawaited(controller.openAutoStartSettings()),
+                  ),
             ),
             const SizedBox(height: 16),
             LanSyncFooterLinks(

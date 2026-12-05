@@ -84,6 +84,7 @@ import 'lan_sync_handshake.dart';
 import 'lan_sync_identity.dart';
 import 'lan_sync_messages.dart';
 import 'lan_sync_network.dart';
+import 'lan_sync_platform_bridge.dart';
 import 'lan_sync_qr_payload.dart';
 import 'lan_sync_service_config.dart';
 import 'lan_sync_session.dart';
@@ -95,6 +96,8 @@ import 'sync/sync_media_index.dart';
 import 'sync/sync_model.dart';
 import 'sync/sync_settings_fonts.dart';
 
+export 'lan_sync_platform_bridge.dart'
+    show LanSyncServiceNotice, LanSyncSystemEvent;
 export 'lan_sync_service_config.dart';
 export 'lan_sync_session.dart'
     show
@@ -125,6 +128,7 @@ class LanSyncService {
     required this.dataRoot,
     required this.stateDir,
     required this.conflictTitleSuffix,
+    this.serviceNotice,
     this.settings,
     this.fontFingerprints,
     this.appVersion = '',
@@ -153,7 +157,7 @@ class LanSyncService {
   final SettingsService? settings;
 
   /// 本机导入字体的指纹（`DiaryFontStorageService.contentFingerprints`）：
-  /// 同步设置时排版里的字体 id 据此换成跨设备引用，两台设备导入同一个字体
+  /// 同步设置时排版里的字体 id 换成跨设备引用，两台设备导入同一个字体
   /// 文件就能对上（sync_settings_fonts.dart）。为 null 时字体 id 原样同步。
   final SyncFontFingerprints? fontFingerprints;
 
@@ -161,6 +165,10 @@ class LanSyncService {
   /// 本机设备名，对方版本为对方的显示名），返回本地化好的文字（如
   /// “（冲突副本 · ThinkPad）”）。引擎没有本地化，由界面层提供。
   final String Function(String deviceName) conflictTitleSuffix;
+
+  /// Android 后台同步前台服务的常驻通知文案构造回调（按当前界面语言生成）；
+  /// [syncingPeerName] 非空表示正在与该设备同步。测试与桌面端可省略。
+  final LanSyncServiceNotice Function({String? syncingPeerName})? serviceNotice;
   final String appVersion;
   final EditingSessionRegistry registry;
   final LanSyncServiceHooks hooks;
@@ -187,9 +195,15 @@ class LanSyncService {
   bool _started = false;
   bool _disposed = false;
   Future<void>? _disposing;
-  bool _foreground = true;
+  LanSyncAppLifecycle _lifecycle = LanSyncAppLifecycle.foreground;
   int _attachments = 0;
   StreamSubscription<Set<TableUpdate>>? _tableUpdates;
+  StreamSubscription<LanSyncSystemEvent>? _systemEventsSub;
+  Timer? _networkEventTimer;
+  Timer? _serverRecoverTimer;
+  bool _keepAliveActive = false;
+  LanSyncServiceNotice? _lastPushedNotice;
+  bool _transferLockActive = false;
 
   // 以下由各 part 使用：会话与配对（sessions / outgoing / server）、服务端
   // （server）、发现 / 地址 / 二维码（discovery）。
@@ -199,6 +213,7 @@ class LanSyncService {
   StreamSubscription<Socket>? _serverSubscription;
   int? _port;
   int _handshakesInFlight = 0;
+  int _restoresInFlight = 0;
   Future<void> _networkOp = Future<void>.value();
   LanSyncDiscovery? _discovery;
   Map<String, LanSyncPresence> _presence = const <String, LanSyncPresence>{};
@@ -218,9 +233,9 @@ class LanSyncService {
   /// `_ActiveSession.cancel` 取消。
   final Set<Socket> _handshaking = <Socket>{};
 
-  /// 正以 busy 回绝的响应方会话（本机已有会话时又来一个）：不占 `_active`，
-  /// 但要等对方的 hello 才能回绝，[dispose] 取消它们，免得为一个不出声的
-  /// 对方等满会话的静默超时。
+  /// 尚未收到 `sync.hello` 占位、或正回绝的响应方会话（含并行探测里未被发起方
+  /// 选中的连接与正以 busy / declined 回绝的连接）：不占 `_active`，但会等对方
+  /// 的 hello，[dispose] 取消它们，免得为一个不出声的对方等满会话的静默超时。
   final Set<LanSyncSession> _rejecting = <LanSyncSession>{};
 
   /// 整体状态（每次变化给出新快照）。
@@ -249,12 +264,23 @@ class LanSyncService {
   /// Future（第二个调用方同样等到真正关完）。
   Future<void> dispose() => _disposing ??= _dispose();
 
-  /// 应用前后台（`AppLifecycleState`）：后台停服务端与发现、取消自动同步
-  /// 计时；回到前台恢复并按“回到前台”触发自动同步。
-  void setForeground(bool foreground) => _setForeground(foreground);
+  /// 应用前后台（向后兼容入口）：true → 前台，false → 后台。
+  void setForeground(bool foreground) => _setLifecycle(
+    foreground
+        ? LanSyncAppLifecycle.foreground
+        : LanSyncAppLifecycle.background,
+  );
+
+  /// 应用生命周期（前台 / 后台 / 分离）：
+  /// - 后台且开启“后台同步”且有已配对设备时保持服务端、发现与自动同步运行；
+  /// - 关闭“后台同步”或分离时停止网络与保活。
+  void setLifecycle(LanSyncAppLifecycle lifecycle) => _setLifecycle(lifecycle);
+
+  /// 界面语言变化后刷新 Android 前台服务的常驻通知文案。
+  void refreshServiceNotice() => _refreshBackgroundNotice();
 
   /// 同步页（或设备详情页）变为可见 / 不再可见：引用计数，切换信标节奏
-  /// （页面 2 秒、前台自动 5 秒）、附近设备列表与是否接受传入的核对码配对。
+  /// （页面 2 秒、前台自动 5 秒、后台 6 秒）、附近设备列表与是否接受传入的核对码配对。
   void attachPage() => _attachPage();
 
   void detachPage() => _detachPage();
@@ -274,6 +300,16 @@ class LanSyncService {
   Future<void> setAutoSync(bool enabled) async {
     await _store.updatePrefs((p) => p.copyWith(autoSync: enabled));
     if (!enabled) _auto.pause();
+  }
+
+  /// 开关后台同步：开启后有已配对设备时，切到后台 / 最小化 / 切换窗口仍保持
+  /// 在线并自动 / 手动同步；关闭后退到后台立即停止网络与保活。
+  Future<void> setBackgroundSync(bool enabled) async {
+    await _store.updatePrefs((p) => p.copyWith(backgroundSync: enabled));
+    if (!enabled && _lifecycle == LanSyncAppLifecycle.background) {
+      _auto.pause();
+    }
+    _updateNetwork();
   }
 
   Future<void> setSyncSettings(bool enabled) =>
@@ -352,10 +388,18 @@ class LanSyncService {
   /// 保留到下一次成功同步。
   Future<void> noteDataReplacedByRestore() {
     if (!_started || _disposed) return Future<void>.value();
+    _restoresInFlight++;
     _active?.cancel();
+    for (final session in _rejecting.toList()) {
+      session.cancel();
+    }
     return _track(() async {
-      await _syncState.resetAfterRestore();
-      await _store.markRestoredPending();
+      try {
+        await _syncState.resetAfterRestore();
+        await _store.markRestoredPending();
+      } finally {
+        _restoresInFlight--;
+      }
     }());
   }
 

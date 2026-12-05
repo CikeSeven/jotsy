@@ -5,7 +5,7 @@
 ## 0. 目标与边界
 
 - 同一局域网内的 Jotsy（Android、Linux、Windows；macOS 可编译，iOS 不支持——`AppPlatform.supportsLanSync`）互相发现、配对后双向同步全部日记数据。
-- 时机：同步页里手动“立即同步”；应用在前台时与已配对设备自动同步（不做后台常驻）。
+- 时机：同步页里手动“立即同步”；已配对设备间在前台自动同步，且默认开启“后台同步”（可在同步选项中关闭）时应用退到后台或桌面窗口最小化 / 切换工作区后继续保持在线与自动同步（未配对任何设备时绝不联网也不启动后台保活）。
 - 同步范围：日记（含回收站中的）、草稿（`diary_drafts`）、标签、日记本（含成员、书序、层级）、留言、日记模板（含改过的内置模板）、纪念日、这天的心情、待办（含清单与专注记录）、AI 记忆与实体（内嵌来源，不含对话与日志）、AI 回顾（`ai_results` 中 `kind = 'recap'`，不含对话与读后回应）、托管媒体、心情符号与颜色；设置为可选（两端都开启才同步）。
 - **不同步**：导入的字体文件（设置里只带按文件内容的字体引用 `jotsy-font:<sha256>`，写入时换回本机导入的同一文件；本机没有时回落内置字体，见 §2.2 settings 行）、本机偏好（不随备份导出的那些键）、网盘凭据、应用锁开关与应用密码。
 - 同步不是导入：不走 `chooseBackupImportMode`，不复用 `BackupMerge` 的合并/覆盖模式，也不调用 UI 写库函数（它们会改写 `updatedAt`、清掉归档/删除标记等）。
@@ -21,7 +21,7 @@
 | `lib/core/database/app_database_sync_ops.dart`（读）、`app_database_sync_writes.dart`（`_AppDatabaseSyncWrites`：按原值写入、关联清理）、`app_database_sync_order.dart`（`_AppDatabaseSyncOrder`：顺序列表重排） | 读规范行；由写入层放进同一个事务的按原值写入与关联清理 |
 | `lib/core/services/lan_sync/sync/sync_apply.dart`（+ `_writes` / `_settings` / `_result`）、`sync_media.dart`、`sync_media_library.dart`、`sync_media_rekey.dart` | 写入编排（`SyncApplier`）、媒体暂存与就位（`SyncMediaStaging`）、发送与改键照做（`SyncMediaLibrary`）、写入后更新本机状态 |
 | `lib/core/services/lan_sync/lan_sync_identity.dart`、`lan_sync_crypto.dart`、`lan_sync_frames.dart`、`lan_sync_handshake.dart`（+ `_types` / `_flows` / `_sas`）、`lan_sync_channel.dart`（+ `_types` / `_inbound` / `_outlet`）、`lan_sync_messages.dart`、`lan_sync_qr_payload.dart` | 身份、密码学原语、长度前缀帧、握手与配对、加密信道、消息信封、二维码载荷 |
-| `lib/core/services/lan_sync/lan_sync_discovery.dart`、`lan_sync_network.dart`、`lan_sync_state_directory.dart` | UDP 信标与在线表、本机地址、原生通道、不备份的状态目录 |
+| `lib/core/services/lan_sync/lan_sync_discovery.dart`、`lan_sync_network.dart`、`lan_sync_platform_bridge.dart`、`lan_sync_state_directory.dart` | UDP 信标与在线表（多地址、单播探测、断网 / 休眠恢复）、本机地址、原生通道与跨平台保活 / 网络唤醒事件桥、套接字参数调优、不备份的状态目录 |
 | `lib/core/services/editing_session_registry.dart`（`EditingSessionRegistry`、拖动排序用的 `ReorderEditingGuard`）、`lib/ui/widgets/editing_session_blocker.dart`（`EditingSessionBlocker`）、`lib/app/synced_data_refresh.dart`（`syncedDataRefreshProvider`） | 编辑会话 / 冲刷者 / 撤销窗口登记、“同步已写入”事件与写入后的失效（§7） |
 | `lib/core/services/lan_sync/lan_sync_session.dart`（+ `_inbox` / `_initiator` / `_planning` / `_media` / `_responder`）、`lan_sync_session_{types,context,protocol,plan_wire}.dart`、`lan_sync_failure.dart`；`lan_sync_service.dart`（+ `_lifecycle` / `_server` / `_outgoing` / `_pairing` / `_sessions` / `_discovery` / `_types`）、`lan_sync_service_config.dart`、`lan_sync_auto_scheduler.dart`；`lan_sync_store.dart`、`lan_sync_store_models.dart`、`lan_sync_session_record.dart` | 会话状态机与消息（§5.3）、服务端 / 发现 / 配对 / 自动同步（§9）、配对设备与偏好、同步记录 |
 | `lib/ui/lan_sync/models/lan_sync_ui_controller.dart`（`LanSyncUiController`）、`lan_sync_view_state.dart`、`lan_sync_ui_events.dart`、`lan_sync_session_view.dart`、`lan_sync_session_summary.dart`、`lan_sync_qr_ticket.dart`、`lan_sync_platform.dart`、`lan_sync_address_input.dart`、`lan_sync_pairing_auth.dart`、`lan_sync_qr_matrix.dart` | 界面接口与视图模型（界面只认这些类型，不直接引用引擎） |
@@ -29,7 +29,7 @@
 | `lib/ui/lan_sync/controllers/engine_lan_sync_ui_controller.dart`（+ `_link`）、`inert_lan_sync_ui_controller.dart` | 真正的控制器（包着 `LanSyncService`，异步启动窗口内排队指令）；不支持的平台为不联网的空实现 |
 | `lib/ui/lan_sync/providers/lan_sync_providers.dart`、`lan_sync_engine_assembly.dart` | `lanSyncControllerProvider`（挂 `AppLifecycleListener` 跟随前后台，`NodeDiaryApp` 启动时即常驻监听）；生产装配 `createAppLanSyncService`（解析数据根与状态目录、应用版本、本地化的冲突副本后缀） |
 | `lib/ui/lan_sync/controllers/`（其余）、`pages/`、`sections/`、`widgets/`；入口 `lib/ui/settings/sections/settings_lan_sync_tile.dart` | 页面可见性与 attach / detach、配对 / 会话 / 页面流程、配对前身份验证、自动同步提示；同步页、设备详情页、扫码页及其区块（DESIGN.md §5.28） |
-| `android/app/src/main/kotlin/com/jotsy/diary/LanSyncChannel.kt` | `com.jotsy.diary/lan_sync`：组播锁、设备名、`noBackupFilesDir` |
+| `android/app/src/main/kotlin/com/jotsy/diary/LanSyncChannel.kt`、`LanSyncForegroundService.kt`；`linux/runner/my_application.cc`；`windows/runner/flutter_window.{h,cpp}`；`macos/Runner/MainFlutterWindow.swift` | `com.jotsy.diary/lan_sync`：Android 组播锁、设备名、`noBackupFilesDir`、`connectedDevice` 前台服务保活、传输期 Wi-Fi / 局部唤醒锁、电池优化与自启动入口、网络与亮屏 / Doze 唤醒事件；Linux（`GNetworkMonitor` + `logind` `PrepareForSleep`）、Windows（`NotifyUnicastIpAddressChange` + `WM_POWERBROADCAST` + 传输期 `SetThreadExecutionState`）、macOS（`NWPathMonitor` + `didWakeNotification` + App Nap 抑制与传输期防休眠） |
 
 所有同步引擎类都通过构造参数注入数据库（`AppDatabase`）、数据根目录（`Directory dataRoot`，对应 `appDataRootDirectory()`）、状态目录（`Directory stateDir`）与 `SettingsService`，**不在引擎内部调用 `appDataRootDirectory()` / path_provider**：端到端测试要在一个进程里跑两台“设备”。只有生产装配 `createAppLanSyncService`（`lib/ui/lan_sync/providers/lan_sync_engine_assembly.dart`）解析真实目录（`appDataRootDirectory()` 与 `lanSyncStateDirectory()`）。
 
@@ -110,7 +110,7 @@ class SyncManifest {
 | 文件 | 内容 |
 |---|---|
 | `identity.json` | `{v:1, deviceId（UUID v4）, ed25519Seed（base64）, createdAt（UTC 毫秒）}`；不使用静态 X25519（握手只用临时 X25519） |
-| `store.json` | 偏好（设备名、可被发现、自动同步、同步设置）、已配对设备（deviceId、名称、平台、身份公钥、配对时间、上次同步、上次地址与端口、单设备自动同步、备注名，以及按设备的标记 `needsAttention`（自动同步遇到需要确认）与 `restoredPending`（覆盖恢复之后还没和它成功同步过））；不放 SharedPreferences、不进备份 |
+| `store.json` | 偏好（设备名、可被发现、自动同步、后台同步、同步设置）、已配对设备（deviceId、名称、平台、身份公钥、配对时间、上次同步、上次地址与端口、单设备自动同步、备注名，以及按设备的标记 `needsAttention`（自动同步遇到需要确认）与 `restoredPending`（覆盖恢复之后还没和它成功同步过））；不放 SharedPreferences、不进备份 |
 | `checkpoint.json.gz` | 上次会话时的本机观测：清单 + tags / orderList 分面的当前值（下次进历史时要用旧值）+ 标签名 → 本地 id 映射 + 观测覆盖的实体集合 |
 | `history.json.gz` | 分面历史：`SyncKey → 分面 → [{hash, value?, seenAt}]`，每分面最多 8 条，新的在前；diary.tags、draft.tags、orderList.items 与 prefs.tagOrderNames 分面同时记录值 |
 | `tombstones.json.gz` | 墓碑：`SyncKey → {deletedAt, known: 分面 → [哈希…]}`（删除时的当前哈希 + 历史）；超过 365 天或超过 50 000 条时按时间淘汰 |
@@ -215,8 +215,9 @@ class SyncManifest {
 
 ### 5.1 发现（UDP）
 - 信标 JSON：`{"j":"jotsy-lan","v":1,"id":deviceId,"n":名称,"p":平台,"port":TCP端口,"fp":身份公钥指纹前 8 字节十六进制,"f":kSyncFormatVersion}`。
-- 发送到 255.255.255.255:24561 与组播 239.255.47.61:24561；同步页打开时每 2 秒，前台自动模式每 5 秒；收到他人信标即记入在线表，8 秒没收到即离线；忽略自己的 deviceId。
-- 按网卡发送：每块局域网网卡（私有 IPv4，Wi-Fi / 以太网与“其他”两档，不含 VPN 与虚拟网桥，见 `lanSyncInterfaceBroadcasts`）另绑一个发送套接字（网卡地址 + 随机端口），每拍从它发往该网卡的子网广播（如 192.168.100.255）、受限广播与组播组，与主套接字的发送并行；对方对新设备的单播回复回到这个套接字，所以它同样收包。网卡每 30 秒重读一次。为什么：电脑开着 Clash 等 TUN 代理时，策略路由把源地址未定的受限广播与组播导进 TUN 网卡（真机实测 `ip route get 255.255.255.255` → `dev Meta table 2022`），信标到不了局域网，两边都显示对方离线；源地址绑定为网卡地址后同样的目的地址从 Wi-Fi 网卡出去，子网广播本身也按直连路由走。子网前缀在 Linux 上读 `/proc/net/route` 的直连路由，读不到（Windows、Android 10 起）时按 /24 推算——猜错时那个地址只是子网里不存在的主机，包被丢掉，同一套接字的受限广播仍从这块网卡出去。手机开着 VPN（没开“绕过私有网络”）时整个应用的流量都在隧道里，应用内无法绕开：排障面板说明，已配对设备可按上次的地址手动同步（§9）。
+- 发送到 255.255.255.255:24561 与组播 239.255.47.61:24561；同步页打开时每 2 秒，前台自动模式每 5 秒，后台模式每 6 秒；收到他人信标即记入在线表，18 秒没收到即离线（放宽至 3 个后台周期以上，容忍 Wi-Fi 省电抖动与单播 / 组播瞬时丢包）；忽略自己的 deviceId。
+- 多地址记录与单播探测提示（`setPeerHints`）：同一台设备从多块网卡发来信标时保留主地址及最多 4 个备用地址（`alternateAddresses`），供连接时并行尝试；服务同时把已配对设备的上次地址（最多 16 个）传给发现器，每拍向这些地址发送单播信标（路由器丢弃广播 / 组播或处于 AP 隔离环境时仍能直接互发发现）；对方首次出现、发现新的未见过源地址或 TCP 端口变化时立即经原接收套接字回发单播信标（多网卡已知地址交替到达时不重复回包）。
+- 按网卡发送与自愈：每块局域网网卡（私有 IPv4，Wi-Fi / 以太网与“其他”两档，不含 VPN 与虚拟网桥，见 `lanSyncInterfaceBroadcasts`）另绑一个发送套接字（网卡地址 + 随机端口），每拍从它发往该网卡的子网广播（如 192.168.100.255）、受限广播、组播组与单播提示地址，与主套接字的发送并行；对方对新设备的单播回复回到这个套接字，所以它同样收包。网卡每 30 秒重读一次，并在网络切换 / 系统休眠唤醒（或计时器检测到系统挂起导致的 >20 秒墙钟跳变）时经 `refreshNetwork()` 立即重读网卡、重新加入组播组并做一次 1.5 秒后的二次补发；主套接字或按网卡套接字收到 `RawSocketEvent.closed` 时自动重绑。为什么：电脑开着 Clash 等 TUN 代理时，策略路由把源地址未定的受限广播与组播导进 TUN 网卡（真机实测 `ip route get 255.255.255.255` → `dev Meta table 2022`），信标到不了局域网，两边都显示对方离线；源地址绑定为网卡地址后同样的目的地址从 Wi-Fi 网卡出去，子网广播本身也按直连路由走。子网前缀在 Linux 上读 `/proc/net/route` 的直连路由，读不到（Windows、Android 10 起）时按 /24 推算——猜错时那个地址只是子网里不存在的主机，包被丢掉，同一套接字的受限广播仍从这块网卡出去。手机开着 VPN（没开“绕过私有网络”）时整个应用的流量都在隧道里，应用内无法绕开：排障面板说明，已配对设备可按上次的地址手动同步（§9）。
 - 只听不发（`LanSyncDiscovery.advertise = false`，“可被发现”关闭时）：照常绑定端口、收信标、维护在线表，但不周期发送、也不给新设备单播回复——别人看不到本机，本机仍能看到已配对设备在线；可在运行中切换，打开时立即补发一次。
 - Android 发现期间持有 `MulticastLock`（原生通道 `acquireMulticastLock` / `releaseMulticastLock`）。
 - 本机地址：私有 IPv4、非回环、优先 Wi-Fi / 以太网接口；供二维码与英雄卡显示。
@@ -224,6 +225,7 @@ class SyncManifest {
 
 ### 5.2 连接与加密
 - TCP 服务端优先 24562，占用时随机端口（信标里广播实际端口；英雄卡在实际端口不是 24562 时显示 `ip:port`，“手动输入地址”的地址框粘贴 `ip:port` 时自动拆开）。两个端口（UDP 24561 / TCP 24562）都取在所有平台的临时端口范围之外（Linux / Android 32768–60999、Windows / macOS 49152–65535），不会被其他程序的出站连接临时占用；24555–24576 在 IANA 未分配。早先的 47561 / 47562 落在 Linux / Android 的临时端口范围里，真机上被占用过。
+- 套接字稳定性调优（`configureLanSyncSocket`）：入站与出站 TCP 套接字建立后一律启用 `TCP_NODELAY`（消除控制帧与 Nagle / Delayed ACK 叠加带来的卡顿）与操作系统级 `SO_KEEPALIVE`（按平台配置 15 秒空闲探测、5 秒间隔、3 次重试；Linux / Android 另设 `TCP_USER_TIMEOUT = 25s` 快速感知半开死链；不支持的选项安全忽略）。
 - 身份：只有 Ed25519（签名）；不使用静态 X25519（每次会话的临时 X25519 + 对 transcript 的签名已足够认证）。指纹 = sha256(Ed25519 公钥) 十六进制（64 字符），短指纹 = 前 8 字节（16 字符）。
 - 握手（SIGMA 式，三种模式共用同一消息顺序；I = 连接方 / 发起方，R = 监听方 / 响应方）：
   1. I→R `hs.hello{v, f, intent: sync|pair, method?: sas|qr, id, name, platform, pk, nonce, commit}`（明文）
@@ -234,9 +236,9 @@ class SyncManifest {
   任一步可由 `hs.reject{reason}` 代替（reason：version / untrusted / signature / fingerprint / token / protocol …；R 在 1 之后、I 在 2 之后为明文，之后加密）。`v` 是握手协议版本（`kLanSyncProtocolVersion = 1`，不同即 `version` 拒绝，带上本机版本）；`f` 是同步格式版本，由调用方传入、握手只交换不比较（§5.3 由会话层决定）。
 - transcript = 规范串联（每个字段 `u32 长度 ‖ 字节`）：前缀 `jotsy-lan/v1 transcript`，再依次是 I、R 的 hello 字段（v、f、intent、method、id、name、platform、pk、nonce、commit、eph）；签名输入 = `"jotsy-lan/v1 sig <initiator|responder>" ‖ SHA-256(transcript)`（带角色，防反射）。共享密钥全 0（低阶点）即拒绝。HKDF-SHA256(ikm = 共享密钥, salt = transcript 哈希)：info `jotsy-lan/v1 key initiator->responder` / `…responder->initiator` 各 32 字节，`jotsy-sas` 8 字节 → 取前 48 位 mod 10^6 为核对码。
 - 帧：`[长度 u32 大端][密文 ‖ 16 字节标签]`，明文 ≤ 64 KiB；AEAD = ChaCha20-Poly1305（纯 Dart 同步实现）；nonce = 4 字节方向前缀（I→R 为 1、R→I 为 2）+ 8 字节计数器；**计数器不随帧传输**，接收方用自己期望的下一个值构造 nonce，重放、乱序、丢帧都表现为认证失败；帧头作附加数据；认证失败即断开。吞吐基准（本机 x86-64，64 KiB 帧，`test/core/services/lan_sync/lan_sync_aead_benchmark_test.dart`）：ChaCha20-Poly1305 加密 53 / 解密 54 MiB/s（JIT），AOT 48 / 50 MiB/s；同库 AES-256-GCM 约 20 MiB/s（JIT 与 AOT 相同，纯 Dart 无硬件 AES），故保持 ChaCha20-Poly1305。
-- 信道明文的首字节为种类：`0x01` 消息（最后一段）/ `0x02` 消息分段（大消息自动分段，单条 JSON ≤ 32 MiB）/ `0x10` 数据块开始 `[u32 id][u64 长度]` / `0x11` 数据 `[u32 id][字节]` / `0x12` 结束 / `0x13` 发送方放弃 `[u32 id][原因]` / `0x7f` 关闭（经认证的正常结束；没有关闭帧的断开报 `connectionLost`）。背压：发送每帧等 `flush`，数据块按帧加锁、控制消息可插在两帧之间；接收侧消费者没在听或暂停时分发循环停住、读取器缓冲满 256 KiB 即暂停读套接字。使用方必须一直监听 `messages` 与 `blobs`，并对每个数据块读完或取消其 `data`。
+- 信道明文的首字节为种类：`0x01` 消息（最后一段）/ `0x02` 消息分段（大消息自动分段，单条 JSON ≤ 32 MiB）/ `0x10` 数据块开始 `[u32 id][u64 长度]` / `0x11` 数据 `[u32 id][字节]` / `0x12` 结束 / `0x13` 发送方放弃 `[u32 id][原因]` / `0x7f` 关闭（经认证的正常结束；没有关闭帧的断开报 `connectionLost`）。背压与写超时：发送每帧等 `flush` 并设 30 秒写超时（`writeTimeout`，防止 Wi-Fi 掉线产生半开死链时发送端永久挂起；超时直接销毁套接字并返回 `connectionLost`），数据块按帧加锁、控制消息可插在两帧之间；接收侧消费者没在听或暂停时分发循环停住、读取器缓冲满 256 KiB 即暂停读套接字。使用方必须一直监听 `messages` 与 `blobs`，并对每个数据块读完或取消其 `data`。
 - **首次配对（核对码）**：承诺 = `SHA-256("jotsy-lan/v1 commit" ‖ 临时公钥 ‖ 随机数)`，在 R 发出临时公钥之前送达、R 收到揭示后校验——没有承诺时中间人可以先看一侧的临时公钥再挑选自己的（约 2^20 次尝试）让两侧核对码相同；有了承诺，中间人在每一侧都得先定下自己的值，两侧相同的概率只剩 10^-6。配对意图不看已有信任（重新配对时替换旧公钥）。双方用户都确认才成功；任一方拒绝或超时（默认 60 秒，可注入）即放弃，不保存任何东西；成功后由调用方互存对方 Ed25519 公钥。最后一条 `pair.confirm` 在途中丢失时可能一边成功、一边超时（两军问题），成功的一边之后同步会被 `untrusted` 拒绝、提示重新配对。
-- **扫码配对**：二维码 `jotsy-lan:v1:<base64url 无填充(规范 JSON，键按字典序 {fp, h:[地址…], id, n:名称, p:端口, t:令牌})>`；fp 为**完整**指纹（64 个小写十六进制），令牌为 128 位随机数的 base64url（22 字符），地址 1–8 个、名称 1–100 字符；解码严格校验（未知前缀 / 版本、缺字段、多字段、端口越界、超长一律拒绝）。扫码方在揭示临时公钥前校验对方公钥指纹 == fp，验证对方签名后才在信道里出示令牌；显示方验证扫码方签名后才核销令牌（2 分钟有效、一次性，同步完成检查与作废；不一致的令牌不作废当前码），通过即视为已确认，无需核对码。
+- **扫码配对**：二维码 `jotsy-lan:v1:<base64url 无填充(规范 JSON，键按字典序 {fp, h:[地址…], id, n:名称, p:端口, t:令牌})>`；fp 为**完整**指纹（64 个小写十六进制），令牌为 128 位随机数的 base64url（22 字符），地址 1–8 个、名称 1–100 字符；解码严格校验（未知前缀 / 版本、缺字段、多字段、端口越界、超长一律拒绝）。扫码方多地址错峰并行连接，在揭示临时公钥前校验对方公钥指纹 == fp，验证对方签名后仅由首个通过校验的连接独占出示令牌并销毁其余连接；显示方验证扫码方签名后才核销令牌（2 分钟有效、一次性，同步完成检查与作废；不一致的令牌不作废当前码），通过即视为已确认，无需核对码。
 - 已配对设备之间：发起方 intent = sync，双方身份公钥都已受信 → 直接建立会话；任一方不认识对方 → 返回 `untrusted`（对方收到明确原因），界面提示重新配对。
 - 传入的配对请求只在本机同步页打开（`attachPage` 期间）时接受，否则引擎直接拒绝（没有人在场核对数字，留着只会等到超时）；界面一侧对同步页不是当前路由时收到的配对事件同样 `respond(false)`。
 
@@ -261,8 +263,8 @@ class SyncManifest {
 | 10 | R→I | `sync.applied{counts, rekeys}` | R 执行 `apply(plan.remote, staging, includeSettings)` 后：日记计数、日记以外的变化条数与就位的媒体 `{a,u,d,o:{实体:条数},mf,mb}`（`o` 按 `syncSummaryEntityOf` 归类，没有时省略）、媒体改键 `[{old,new,sha256}]`。不回传写入后的清单（早先草案有，发起方用不到，下次同步重新交换） |
 | 11 | I→R | `sync.finish{counts, rekeys}` | I 执行 `apply(plan.local, staging)`、照做 R 的改键之后：I 的计数与改键 |
 | 12 | R→I | `sync.done` | R 照做 I 的改键之后；随后关闭信道（关闭帧） |
-| * | 双方 | `sync.ping{}` | 做耗时的本机步骤（刷新检查点、构建记录、写入、等用户确认）时每 5 秒一次，只重置对方的静默计时 |
-| * | 双方 | `sync.abort{reason}` | 任何时候；`reason` 为发送方的失败原因名（`cancelled` / `declined`（用户取消了确认）/ `needsConfirmation`（自动同步遇到确认）/ `deferred`（撤销提示没关）/ `timedOut` / `writeFailed` / `transferFailed` / `protocolError` / `incompatibleVersion` / `unknown`），接收方把 `cancelled` 读作“对方取消”。发出后关闭；之后排队的消息一律不再处理 |
+| * | 双方 | `sync.ping{}` | 做耗时的本机步骤（刷新检查点、在工作 isolate 编解码清单、构建记录、媒体打开与哈希、写入、等用户确认）时每 5 秒一次，只重置对方的静默计时 |
+| * | 双方 | `sync.abort{reason}` | 任何时候；`reason` 为发送方的失败原因名（`cancelled` / `declined`（用户取消了确认）/ `needsConfirmation`（自动同步遇到确认）/ `deferred`（撤销提示没关）/ `timedOut` / `writeFailed` / `transferFailed` / `protocolError` / `incompatibleVersion` / `unknown`），接收方把 `cancelled` 读作“对方取消”。发出后关闭；之后排队的消息一律不再处理；接收方在正在发送大文件数据块期间收到对端 `sync.abort` 时立即中断当前写出并销毁信道，避免卡等写超时 |
 
 - 顺序：R 只检查 `sync.apply` 至多一次、`sync.finish` 在它之后，其余由 I 驱动。两个方向的媒体都在任何写入之前传完，传输失败两边都不写。
 - 计时：等对方消息时 30 秒内没有任何消息、ping 或数据块数据即 `timedOut`（衡量“对方没声音”，不是某一步的总时长）；手动同步等用户确认的上限 10 分钟。取消（任一方）立即发 `sync.abort{cancelled}` 并关闭信道；正在执行的本机步骤（刷新、写入事务）执行完才结束。
@@ -312,23 +314,30 @@ class SyncManifest {
 - 本机开启了应用锁、或存在上锁日记本，且这台设备能上锁（平台有系统验证，或设了应用密码，`identityVerificationPossible`）时，用户点“一致，配对”时先经 `IdentityVerifier` 按全局验证方式验证（系统验证，或应用密码页的数字键盘 / 图案，`LanSyncPairingAuthGate`）：没有通过、或系统验证方式下设备没有设置锁屏密码弹不出验证时不确认配对，面板上提示原因；不能上锁（Linux 且没设应用密码）时不验证、也不额外提示（安全说明块已写明会合并私密日记本）。
 - 首次配对时说明：同步会双向合并两台设备的全部数据（含私密日记本与回收站），建议先导出完整备份（提供入口）。
 - 所有传输端到端加密；身份私钥只在 `stateDir`，不进备份、不进 SharedPreferences。
-- 隐私政策（`docs/privacy.html`）写明局域网同步的联网方式（只与已配对设备、端到端加密、不经服务器；只在同步页打开或配对后应用在前台时联网；可被发现时在局域网广播设备名）与相机、局域网 / 组播权限。
+- 隐私政策（`docs/privacy.html`）写明局域网同步的联网方式（只与已配对设备、端到端加密、不经服务器；未配对时只在同步页打开期间联网，配对后前台联网，开启“后台同步”时退至后台也继续保持本地连接并在 Android 上显示前台通知；可被发现时在局域网广播设备名）与相机、局域网 / 组播及后台保活相关权限。
 
 ## 9. 服务与自动同步（`lan_sync_service*.dart`、`lan_sync_auto_scheduler.dart`）
 
 `LanSyncService` 是应用生命周期内的一份编排，界面适配层只经它的 `state` / `events` / `qrTicket` 与指令方法（对照见 `lan_sync_service.dart` 顶部）。全部外部能力经构造注入（数据库、数据根、状态目录、设置服务、编辑会话接口、套接字 / 发现 / 地址 / 时钟 / 计时器），测试在一个进程里跑两三台。
 
-- **界面接线**：`lanSyncControllerProvider` 在支持的平台上建 `EngineLanSyncUiController`，由 `createAppLanSyncService` 装配引擎；应用根组件 `NodeDiaryApp` 启动时就常驻监听这个 provider，所以引擎随应用创建并启动（读身份与 store），不等用户打开同步页——已配对设备的自动同步与对方发起的手动同步都要本机在前台时连得上。创建引擎本身不碰网络：什么时候起服务端与发现由下面的规则决定。provider 挂一个 `AppLifecycleListener`，resumed 为前台，paused / hidden / detached 为后台（`setForeground`），inactive 不改变。引擎异步启动完成之前，界面指令排队、页面引用计数与前后台先记下，启动后补给引擎（前后台在 `start` 之前交给引擎，后台启动的应用不会先开端口再关）；二维码面板先拿到准备中的占位码，引擎能签发时再换上真码。不支持的平台（iOS）为不联网的 `InertLanSyncUiController`。
-- **启动**：读身份（`created` → 清空已配对设备、同步记录与同步状态）→ 打开 `store.json` → 建同步部件（`SyncLocalState`、媒体索引 / 库、`SyncApplier`）→ `SyncMediaStaging.sweepStale` → 按下面的规则决定是否起服务端（优先 24562，占用时上次的端口，再随机）与发现；登记覆盖恢复监听（§3）。
-- **什么时候碰网络**：没有已配对设备时，服务端与发现只在同步页打开（`attachPage`，二维码面板也只在同步页上）期间运行，离开即全部停掉——从没用过局域网同步的用户不该在应用启动时就开 TCP 端口、向局域网广播带设备名的信标（隐私，也费电）。有至少一台已配对设备且在前台时，服务端与发现保持运行，不管自动同步开没开：对方的手动同步也要连得上本机。后台一律停掉。配对成功、取消配对、页面进出、前后台切换后立即按新的状态重新判定（串行执行，避免交错起两个服务端）；服务端停下时作废正在显示的二维码。
-- **前后台与页面**：后台停服务端与发现、取消全部自动同步计时（不做后台常驻）；回到前台恢复。`attachPage` / `detachPage` 按引用计数：页面打开时信标 2 秒一拍、列出附近（未配对）设备、接受传入的核对码配对，并每 15 秒重读本机地址（另在启动、回到前台、打开页面时读）；没有页面时 5 秒一拍。发现跟随服务端运行。
+- **界面接线**：`lanSyncControllerProvider` 在支持的平台上建 `EngineLanSyncUiController`，由 `createAppLanSyncService` 装配引擎；应用根组件 `NodeDiaryApp` 启动时就常驻监听这个 provider，所以引擎随应用创建并启动（读身份与 store），不等用户打开同步页——已配对设备的自动同步与对方发起的手动同步都要连得上。创建引擎本身不碰网络：什么时候起服务端与发现由下面的规则决定。provider 挂一个 `AppLifecycleListener` 并监听原生窗口遮蔽状态（`LanSyncPlatformBridge.windowHidden`，Windows 经 `EVENT_OBJECT_CLOAKED` / `DWMWA_CLOAKED` 感知虚拟桌面切换），经 `resolveLanSyncLifecycle` 合成三态生命周期 `LanSyncAppLifecycle`（`resumed` 为 `foreground`，`paused` / `hidden` 或窗口被遮蔽为 `background`，`detached` 为 `detached`，普通同桌面失焦 `inactive` 不改变，切回桌面取消遮蔽时恢复 `foreground`），通过 `setLifecycle` 交给引擎；并监听界面语言切换，及时刷新 Android 后台通知文案。同步页只经 `LanSyncUiController` 读取 Android 电池优化状态与跳转系统设置，不直接触碰原生桥接。引擎异步启动完成之前，界面指令排队、页面引用计数与生命周期先记下，启动后补给引擎（生命周期在 `start` 之前交给引擎）；二维码面板先拿到准备中的占位码，引擎能签发时再换上真码。不支持的平台（iOS）为不联网的 `InertLanSyncUiController`。
+- **启动**：读身份（`created` → 清空已配对设备、同步记录与同步状态）→ 打开 `store.json` → 建同步部件（`SyncLocalState`、媒体索引 / 库、`SyncApplier`）→ `SyncMediaStaging.sweepStale` → 订阅系统网络切换 / 休眠唤醒事件与本机表更新（覆盖全部可同步表，含 `todoFocusSessions`、`todoCheckins`）→ 按下面的规则决定是否起服务端（优先 24562，占用时上次的端口，再随机）与发现；登记覆盖恢复监听（§3）。
+- **什么时候碰网络与后台同步**：没有已配对设备时，服务端与发现只在同步页打开（`attachPage`，二维码面板也只在同步页上）且位于前台期间运行，离开即全部停掉，且绝不启动后台保活——从没用过局域网同步的用户不该在应用启动时就开 TCP 端口、向局域网广播带设备名的信标或弹出常驻通知。有至少一台已配对设备时：前台保持服务端与发现运行；切到后台（桌面窗口最小化 / 切到其他虚拟桌面或工作区触发的 `hidden`，以及手机切到后台触发的 `paused`）时，若“后台同步”（`backgroundSync`，默认开启）开启，则继续保持服务端、发现与自动同步运行，仅当“后台同步”关闭或应用进入 `detached` 时停止。配对成功、取消配对、开关切换、页面进出、生命周期切换后立即按新的状态重新判定（串行执行，避免交错起两个服务端）；服务端停下时作废正在显示的二维码。
+- **跨平台保活、传输锁与系统事件恢复**：
+  - **Android**：已配对且开启“后台同步”时，主动在前台启动低打扰静音前台服务 `LanSyncForegroundService`（`FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE`，避开 Android 15+ `dataSync` 的 6 小时限额，无需额外危险权限；进程被划掉或关闭开关时自动停止；通道与服务实际前台状态同步，启动被拒或停止后下次回到前台自动重试）；同步传输期间短时持有带 10 分钟安全上限的局部 `WakeLock` 与 `WifiLock`（API < 34 使用熄屏有效的 `WIFI_MODE_FULL_HIGH_PERF`，API 34+ 按系统限制降级为 `WIFI_MODE_FULL_LOW_LATENCY`，后台熄屏传输依靠 `connectedDevice` 前台服务 + 电池优化豁免 + TCP keepalive / 自动重试），传输结束即释放；同步选项下展示系统电池优化豁免与厂商自启动设置入口；监听 `ConnectivityManager.NetworkCallback` 与亮屏 / Doze 退出事件触发快速重连。
+  - **Linux**：窗口最小化 / 切换工作区时进程与服务端持续运行；通过 GLib `GNetworkMonitor`（网络变化）与 `systemd-logind` D-Bus `PrepareForSleep(false)`（休眠唤醒）触发快速恢复。
+  - **Windows**：窗口最小化 / 切换虚拟桌面时按「后台同步」开关运行，通过 `SetWinEventHook(EVENT_OBJECT_CLOAKED..EVENT_OBJECT_UNCLOAKED)` 与 `DwmGetWindowAttribute(DWMWA_CLOAKED)` 区分虚拟桌面切换与同桌面普通失焦；传输期间通过 `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` 防止自动睡眠中断大文件传输，传输结束即恢复；通过 `NotifyUnicastIpAddressChange` 与 `WM_POWERBROADCAST`（`PBT_APMRESUMEAUTOMATIC` / `PBT_APMRESUMESUSPEND`）触发网络与休眠恢复。
+  - **macOS**：开启后台同步且已配对时，通过 `ProcessInfo.beginActivity([.userInitiatedAllowingIdleSystemSleep, .suddenTerminationDisabled])` 抑制 App Nap（不阻止系统空闲休眠），仅在主动传输期间临时附加 `.idleSystemSleepDisabled`；通过 `NWPathMonitor` 与 `NSWorkspace.didWakeNotification` 触发网络与休眠恢复。
+  - **恢复动作**：收到系统网络变化或休眠唤醒事件后经 800 毫秒防抖合并，重读本机地址、若服务端已失效则重绑、调用发现器 `refreshNetwork()` 重加组播组并立即补发信标，并通知自动同步调度器清掉失败退避、对在线设备重新排队；服务端套接字意外关闭（`onDone`）时也会在 1 秒后自动重绑。后台会话完成后释放内存中的哈希与媒体索引缓存，降低常驻内存占用。
+- **前后台与页面**：`attachPage` / `detachPage` 按引用计数：页面打开且位于前台时信标 2 秒一拍、列出附近（未配对）设备、接受传入的核对码配对，并每 15 秒重读本机地址（另在启动、回到前台、打开页面、网络变化时读）；前台无页面时 5 秒一拍；后台运行时 6 秒一拍。发现跟随服务端运行。
 - **不可被发现**：发现只听不发（§5.1）。已配对设备照样显示在线、上线照样触发自动同步；对方看不到本机，若对方是先发起的一方（deviceId 较小），10 秒的双向重试让本机发起。
-- **会话**：同一时刻最多一个（任一方向）。会话进行中，传入的同步以 `busy` 拒绝、出站同步不开始；会话期间的表更新视为同步自己的写入，不触发自动同步。手动同步时本机有编辑页即以 `localEditing` 结束、不连接；自动同步静默跳过。连接候选：信标里的地址与端口优先，其次上次记下的（见下方“对方的地址”）。
-- **配对**：同一时刻一个。传入的核对码配对只在页面打开时交给用户，否则立即拒绝；扫码令牌 2 分钟一次性，用掉或到期立即换发（经 `qrTicket` 通知），关闭二维码面板时作废。按地址连接先按已配对设备握手，任一方不认识（`untrusted`）再改走核对码配对。配对成功只保存对方公钥（重新配对同一身份保留同步记忆，换了身份按首次同步），之后由界面决定是否立即同步。
-- **自动同步**（前台、全局与单设备开关都开、对方在线、没有未处理的“需要确认”、不在编辑）：
-  - 触发：已配对设备上线；应用回到前台；本机同步范围内的表变化——每次变化重新计时 20 秒，到点时还在编辑就等编辑结束再计 20 秒；
+- **会话与并行连接**：同一时刻最多一个（任一方向）。响应方只在真正收到发起方的 `sync.hello` 且通过版本校验后才原子占位，未收到 `sync.hello` 前被淘汰的并行探测连接不占会话位置也不触发 `busy`；会话进行中，后续传入的同步以 `busy` 拒绝、出站同步不开始，并持有平台传输防休眠锁；会话期间的表更新视为同步自己的写入，不触发自动同步。手动同步时本机有编辑页即以 `localEditing` 结束、不连接；自动同步静默跳过。连接候选按优先级去重（信标主地址 → 信标备用地址 → 上次记下的地址，必要时附加默认端口 24562 回退），并采用类 Happy Eyeballs 的错峰并行连接与目标身份校验握手（每 300 毫秒发起下一候选、单候选 5 秒超时，只有完成握手且对端 deviceId 与公钥精确匹配目标设备时才胜出并销毁其余在途连接，防止旧 IP 被分配给另一台已配对设备时误连错端）。
+- **配对**：同一时刻一个。传入的核对码配对与扫码令牌签发 / 核销都只在同步页打开且位于前台时接受，离开页面或退至后台立即作废当前二维码令牌；扫码令牌 2 分钟一次性，用掉或到期立即换发（经 `qrTicket` 通知）。按地址连接先按已配对设备握手，任一方不认识（`untrusted`）再改走核对码配对。配对成功只保存对方公钥（重新配对同一身份保留同步记忆，换了身份按首次同步），之后由界面决定是否立即同步。
+- **自动同步**（网络在线（前台或开启后台同步的后台）、全局与单设备开关都开、对方在线、没有未处理的“需要确认”、不在编辑）：
+  - 触发：已配对设备上线；应用回到前台；网络变化 / 系统唤醒恢复；本机同步范围内的表变化——每次变化重新计时 20 秒，到点时还在编辑就等编辑结束再计 20 秒；
+  - 多设备接力：本机通过同步从设备 A 提交了新数据（以实际写入计数为准，即使后续收尾阶段断线）时，自动通知调度器将其余在线已配对设备（排除 A）排入 20 秒防抖队列；因正忙推迟的接力目标会保留到当前会话结束后继续依次同步，三台及以上设备无需人为唤醒即可完成全网收敛；
   - 谁发起：deviceId 较小的一方立即发起；较大的一方等 10 秒，期间没有与对方的会话到达才自己发起（某个方向被防火墙拦住时另一个方向仍能同步）；
-  - 节流：同一台设备两次自动同步（两个方向合计）至少相隔 60 秒，没到时间就排到时间到了；较大的一方到点后仍先等 10 秒（两边的节流常同时到期，同时发起会互相以 `busy` 拒绝）；正忙时 10 秒后再试一次；
+  - 节流与瞬态失败退避：同一台设备两次成功的自动同步（两个方向合计）至少相隔 60 秒，没到时间就排到时间到了；较大的一方到点后仍先等 10 秒（两边的节流常同时到期，同时发起会互相以 `busy` 拒绝）；遇到瞬态失败（`unreachable`、`busy`、`connectionLost`、`timedOut`、`transferFailed`、`deferred`）时不消耗 60 秒成功冷却，改为指数退避自动重试（15s → 30s → 60s → 120s，最多 4 次；若失败或重试到期时本机正处于编辑中，则保留待重试目标并在编辑结束后立即续跑；收到对端来连清掉退避计数、保留已有待同步计划直到一次成功同步消化它，对端重新上线或网络恢复时立即清掉退避）；
   - 结果：写入了本机日记 → `LanSyncAutoSyncApplied`（篇数）；没有变化不提示；遇到需要确认 → 中止、什么都不写，两边都标记 `needsAttention` 并发 `LanSyncAttentionNeeded`；用户“查看”时，若有正在等的手动确认就把同一个请求再交一次，否则发起一次手动同步（重新规划后再问）。自动同步之前就失败（连不上、被拒绝）的不记同步记录；
   - 响应方拒绝自动同步（`declined`）：本机关了全局或这台设备的自动同步，或这台设备还有未处理的“需要确认”。
 - **对方的地址**（`lastHost` / `lastPort`）：本机连上对方并握手成功时记下连上的地址与端口；对方连进来、握手认证过之后（不论之后同步成功、失败，还是以 `busy` / `declined` 拒绝）也按这条连接更新——地址取入站连接的对端地址，端口取对方 `sync.hello` 里的 `port`（入站连接的源端口是对方的临时端口，不能拿来连），对方是旧版本不带时取在线信标的端口，都没有就保留上次的端口。为什么：对方的 IP 变了（DHCP 重新分配、换了网卡）而本机收不到它的信标（对方不可被发现、路由器不转发广播、对方开着 TUN 代理等）时，本机发起只能连上次的地址；只在本机发起时更新的话，对方连进来同步得再多次，本机记的仍是旧地址、一直连不上。配对时同样记下对方的地址（扫码 / 核对码，入站配对的端口取在线信标）。

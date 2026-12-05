@@ -63,6 +63,7 @@ class LanSyncChannel {
     required this._sendCipher,
     required this._receiveCipher,
     this.lingerTimeout = const Duration(seconds: 2),
+    this.writeTimeout = const Duration(seconds: 30),
   }) : _socket = socket {
     _messages = LanSyncOutlet<LanSyncMessage>(() => _terminated);
     _blobs = LanSyncOutlet<LanSyncBlob>(() => _terminated);
@@ -73,6 +74,9 @@ class LanSyncChannel {
 
   /// 关闭时等待对方收尾的最长时间（之后直接销毁套接字）。
   final Duration lingerTimeout;
+
+  /// 单帧 flush 的超时上限：Wi-Fi 半开黑洞时防止发送缓冲满后无限期挂起。
+  final Duration writeTimeout;
 
   final Socket _socket;
   final LanSyncFrameReader _reader;
@@ -89,6 +93,7 @@ class LanSyncChannel {
   final Completer<void> _terminatedSignal = Completer<void>();
   Future<void> _writeTail = Future<void>.value();
   Future<void>? _loop;
+  int _writeCount = 0;
 
   /// close() 已被调用：之后的 send / sendBlob 立即失败。
   bool _closeRequested = false;
@@ -108,6 +113,9 @@ class LanSyncChannel {
 
   /// 是否已不能再发送（关闭中或已终止）。
   bool get isClosed => _closeRequested || _terminated;
+
+  /// 已写出的帧计数（供会话心跳判断最近是否有出站流量）。
+  int get writeCount => _writeCount;
 
   // ---------------------------------------------------------------------------
   // 发送
@@ -269,6 +277,7 @@ class LanSyncChannel {
     if (_terminated || (_closing && !allowClosing)) {
       throw const LanSyncChannelException(LanSyncChannelError.closed);
     }
+    _writeCount++;
     _socket.add(_sendCipher.seal(plaintext));
     return _flush();
   }
@@ -277,7 +286,17 @@ class LanSyncChannel {
     final flush = _socket.flush();
     flush.ignore();
     try {
-      await Future.any<Object?>([flush, _terminatedSignal.future]);
+      await Future.any<Object?>([
+        flush,
+        _terminatedSignal.future,
+      ]).timeout(writeTimeout);
+    } on TimeoutException {
+      const failure = LanSyncChannelException(
+        LanSyncChannelError.connectionLost,
+        'socket write timed out',
+      );
+      _terminate(failure);
+      throw failure;
     } on Object catch (error) {
       const failure = LanSyncChannelException(
         LanSyncChannelError.connectionLost,

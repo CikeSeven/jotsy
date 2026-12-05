@@ -141,6 +141,7 @@ class LanSyncEngineState {
     List<LanSyncPeerState> peers = const <LanSyncPeerState>[],
     List<LanSyncNearbyDevice> nearby = const <LanSyncNearbyDevice>[],
     this.autoSync = true,
+    this.backgroundSync = true,
     this.syncSettings = false,
     this.searching = false,
   }) : peers = List<LanSyncPeerState>.unmodifiable(peers),
@@ -152,6 +153,7 @@ class LanSyncEngineState {
   final List<LanSyncPeerState> peers;
   final List<LanSyncNearbyDevice> nearby;
   final bool autoSync;
+  final bool backgroundSync;
   final bool syncSettings;
 
   /// 同步页打开且发现在运行。
@@ -171,6 +173,7 @@ class LanSyncEngineState {
       listEquals(other.peers, peers) &&
       listEquals(other.nearby, nearby) &&
       other.autoSync == autoSync &&
+      other.backgroundSync == backgroundSync &&
       other.syncSettings == syncSettings &&
       other.searching == searching;
 
@@ -180,6 +183,7 @@ class LanSyncEngineState {
     Object.hashAll(peers),
     Object.hashAll(nearby),
     autoSync,
+    backgroundSync,
     syncSettings,
     searching,
   );

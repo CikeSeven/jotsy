@@ -273,4 +273,28 @@ void main() {
     expectClosed(run);
     await expectConverged();
   });
+
+  test('发送媒体数据块阻塞时收到对方 sync.abort 立即解除阻塞并结束', () async {
+    final stall = Completer<void>();
+    final run = await runSession(
+      a,
+      b,
+      clock,
+      setup: (run) {
+        run.initiatorChannel.stallBlobSend = stall;
+        run.initiatorChannel.onBlobSendStarted = () {
+          // 发起方刚开始传媒体并阻塞在写出里时，响应方立即取消。
+          Future<void>.delayed(
+            const Duration(milliseconds: 10),
+            run.responder.cancel,
+          );
+        };
+      },
+    ).timeout(const Duration(seconds: 3));
+    expect(run.responderResult.failure, LanSyncFailure.cancelled);
+    expect(run.initiatorResult.failure, LanSyncFailure.peerCancelled);
+    await expectNothingWritten();
+    expectClosed(run);
+    await expectConverged();
+  });
 }

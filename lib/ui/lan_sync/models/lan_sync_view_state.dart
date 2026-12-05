@@ -254,6 +254,7 @@ class LanSyncViewState {
     this.peers = const <LanSyncPeerView>[],
     this.nearby = const <LanSyncNearbyView>[],
     this.autoSyncEnabled = true,
+    this.backgroundSyncEnabled = true,
     this.syncSettingsEnabled = false,
     this.searching = false,
   });
@@ -268,6 +269,9 @@ class LanSyncViewState {
 
   /// 全局“自动同步”开关。
   final bool autoSyncEnabled;
+
+  /// “后台同步”开关（切到后台 / 最小化后继续保持在线并同步）。
+  final bool backgroundSyncEnabled;
 
   /// “同步设置”开关（两端都开启才同步设置，docs §0）。
   final bool syncSettingsEnabled;
@@ -296,6 +300,7 @@ class LanSyncViewState {
     List<LanSyncPeerView>? peers,
     List<LanSyncNearbyView>? nearby,
     bool? autoSyncEnabled,
+    bool? backgroundSyncEnabled,
     bool? syncSettingsEnabled,
     bool? searching,
   }) {
@@ -304,6 +309,8 @@ class LanSyncViewState {
       peers: peers ?? this.peers,
       nearby: nearby ?? this.nearby,
       autoSyncEnabled: autoSyncEnabled ?? this.autoSyncEnabled,
+      backgroundSyncEnabled:
+          backgroundSyncEnabled ?? this.backgroundSyncEnabled,
       syncSettingsEnabled: syncSettingsEnabled ?? this.syncSettingsEnabled,
       searching: searching ?? this.searching,
     );
@@ -316,6 +323,7 @@ class LanSyncViewState {
       listEquals(other.peers, peers) &&
       listEquals(other.nearby, nearby) &&
       other.autoSyncEnabled == autoSyncEnabled &&
+      other.backgroundSyncEnabled == backgroundSyncEnabled &&
       other.syncSettingsEnabled == syncSettingsEnabled &&
       other.searching == searching;
 
@@ -325,6 +333,7 @@ class LanSyncViewState {
     Object.hashAll(peers),
     Object.hashAll(nearby),
     autoSyncEnabled,
+    backgroundSyncEnabled,
     syncSettingsEnabled,
     searching,
   );

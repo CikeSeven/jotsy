@@ -32,6 +32,7 @@ class _SessionInbox {
   final Queue<LanSyncMessage> _queue = Queue<LanSyncMessage>();
   final Map<int, LanSyncBlob> _pendingBlobs = <int, LanSyncBlob>{};
   final Completer<void> _stoppedSignal = Completer<void>();
+  final Completer<void> _peerAbortSignal = Completer<void>();
   Object? _stopped;
   Completer<void>? _waiter;
   Timer? _silenceTimer;
@@ -43,6 +44,9 @@ class _SessionInbox {
 
   /// 收件箱停止（对方中止、断开、本机取消）时完成。
   Future<void> get whenStopped => _stoppedSignal.future;
+
+  /// 收到对方发来的 `sync.abort` 时完成（用于立刻打断阻塞中的大文件写入）。
+  Future<void> get whenPeerAborted => _peerAbortSignal.future;
 
   /// 下一条消息（已排队的先交出）。
   Future<LanSyncMessage> next(Duration silence) async {
@@ -95,6 +99,7 @@ class _SessionInbox {
         lanSyncFailureFromPeerAbort(message.fields['reason']),
       );
       peerStop ??= stop;
+      if (!_peerAbortSignal.isCompleted) _peerAbortSignal.complete();
       fail(stop);
       return;
     }

@@ -36,6 +36,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 
+import '../../../core/services/lan_sync/lan_sync_platform_bridge.dart';
 import '../../../core/services/lan_sync/lan_sync_qr_payload.dart';
 import '../../../core/services/lan_sync/lan_sync_service.dart';
 import '../models/lan_sync_engine_events.dart';
@@ -49,8 +50,8 @@ import '../models/lan_sync_view_state.dart';
 
 part 'engine_lan_sync_ui_controller_link.dart';
 
-/// 应用生命周期 → 引擎的前后台：resumed 为前台；paused / hidden / detached
-/// 为后台；inactive（桌面窗口失焦、来电浮层）界面仍看得见，不改变。
+/// 应用生命周期 → 引擎的前后台（旧接口兼容）：resumed 为前台；paused / hidden /
+/// detached 为后台；inactive（桌面窗口失焦、来电浮层）不改变。
 bool? lanSyncForegroundOf(AppLifecycleState? state) {
   return switch (state) {
     AppLifecycleState.resumed => true,
@@ -61,13 +62,62 @@ bool? lanSyncForegroundOf(AppLifecycleState? state) {
   };
 }
 
+/// 应用生命周期 → 引擎的三态生命周期：
+/// - `resumed` → 前台；
+/// - `paused` / `hidden` → 后台（开启“后台同步”且有已配对设备时保持在线与同步）；
+/// - `detached` → 分离（应用退出，一律停止网络与保活）；
+/// - `inactive` / null → 不改变。
+LanSyncAppLifecycle? lanSyncLifecycleOf(AppLifecycleState? state) {
+  return switch (state) {
+    AppLifecycleState.resumed => LanSyncAppLifecycle.foreground,
+    AppLifecycleState.paused ||
+    AppLifecycleState.hidden => LanSyncAppLifecycle.background,
+    AppLifecycleState.detached => LanSyncAppLifecycle.detached,
+    AppLifecycleState.inactive || null => null,
+  };
+}
+
+/// 综合 Flutter 生命周期与原生窗口遮蔽状态（如 Windows 虚拟桌面切换触发的
+/// `DWMWA_CLOAKED`）计算同步引擎的三态生命周期：
+/// - `detached` 始终返回 `detached`；
+/// - `paused` / `hidden` 或原生窗口被遮蔽（[windowHidden] 为 true）返回 `background`；
+/// - 否则 `resumed` 返回 `foreground`，`inactive` / null 在窗口刚从遮蔽恢复时
+///   （[wasWindowHidden] 为 true）回到 `foreground`，普通同桌面失焦保持原状。
+LanSyncAppLifecycle? resolveLanSyncLifecycle(
+  AppLifecycleState? state, {
+  required bool windowHidden,
+  required bool wasWindowHidden,
+}) {
+  if (state == AppLifecycleState.detached) {
+    return LanSyncAppLifecycle.detached;
+  }
+  if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    return LanSyncAppLifecycle.background;
+  }
+  if (windowHidden) {
+    return LanSyncAppLifecycle.background;
+  }
+  if (state == AppLifecycleState.resumed || wasWindowHidden) {
+    return LanSyncAppLifecycle.foreground;
+  }
+  return null;
+}
+
 /// 见文件头注释。
 class EngineLanSyncUiController implements LanSyncUiController {
   EngineLanSyncUiController({
     required Future<LanSyncService> Function() createService,
     required LanSyncPlatform platform,
-    this._foreground = true,
-  }) : _state = ValueNotifier<LanSyncViewState>(
+    bool? foreground,
+    LanSyncAppLifecycle? lifecycle,
+    LanSyncPlatformBridge? platformBridge,
+  }) : _platformBridge = platformBridge ?? LanSyncPlatformBridge.instance,
+       _lifecycle =
+           lifecycle ??
+           (foreground == false
+               ? LanSyncAppLifecycle.background
+               : LanSyncAppLifecycle.foreground),
+       _state = ValueNotifier<LanSyncViewState>(
          LanSyncViewState(
            local: LanSyncLocalDeviceView(name: '', platform: platform),
          ),
@@ -75,10 +125,13 @@ class EngineLanSyncUiController implements LanSyncUiController {
     _ready = _boot(createService);
   }
 
+  final LanSyncPlatformBridge _platformBridge;
   final ValueNotifier<LanSyncViewState> _state;
   final ValueNotifier<LanSyncQrTicket?> _qr = ValueNotifier<LanSyncQrTicket?>(
     null,
   );
+  final ValueNotifier<bool?> _ignoringBatteryOptimizations =
+      ValueNotifier<bool?>(null);
   final StreamController<LanSyncUiEvent> _events =
       StreamController<LanSyncUiEvent>.broadcast();
 
@@ -90,7 +143,7 @@ class EngineLanSyncUiController implements LanSyncUiController {
   StreamSubscription<LanSyncEngineEvent>? _engineEvents;
   bool _disposed = false;
   Future<void>? _disposing;
-  bool _foreground;
+  LanSyncAppLifecycle _lifecycle;
   int _attachments = 0;
 
   /// 二维码面板开着、要一张码（[issueQrTicket] 之后、[revokeQrTicket] 之前）。
@@ -131,10 +184,22 @@ class EngineLanSyncUiController implements LanSyncUiController {
     _qr.value = lanSyncQrTicketOf(issued);
   }
 
-  /// 应用前后台（由装配处的生命周期监听转来，见 [lanSyncForegroundOf]）。
-  void setForeground(bool foreground) {
-    _foreground = foreground;
-    _engineOrNull?.setForeground(foreground);
+  /// 应用前后台（向后兼容入口）。
+  void setForeground(bool foreground) => setLifecycle(
+    foreground
+        ? LanSyncAppLifecycle.foreground
+        : LanSyncAppLifecycle.background,
+  );
+
+  /// 应用生命周期（由装配处的生命周期监听转来，见 [lanSyncLifecycleOf]）。
+  void setLifecycle(LanSyncAppLifecycle lifecycle) {
+    _lifecycle = lifecycle;
+    _engineOrNull?.setLifecycle(lifecycle);
+  }
+
+  /// 界面语言切换后刷新 Android 后台同步前台服务的通知文案。
+  void refreshServiceNotice() {
+    _engineOrNull?.refreshServiceNotice();
   }
 
   @override
@@ -161,6 +226,10 @@ class EngineLanSyncUiController implements LanSyncUiController {
   @override
   Future<void> setAutoSync(bool enabled) =>
       _run('setAutoSync', (s) => s.setAutoSync(enabled));
+
+  @override
+  Future<void> setBackgroundSync(bool enabled) =>
+      _run('setBackgroundSync', (s) => s.setBackgroundSync(enabled));
 
   @override
   Future<void> setSyncSettings(bool enabled) =>
@@ -295,6 +364,47 @@ class EngineLanSyncUiController implements LanSyncUiController {
   Future<void> forgetPeer(String peerId) =>
       _run('forgetPeer', (s) => s.forgetPeer(peerId));
 
+  @override
+  ValueListenable<bool?> get ignoringBatteryOptimizations =>
+      _ignoringBatteryOptimizations;
+
+  @override
+  Future<void> refreshBatteryOptimizationStatus() async {
+    if (_disposed) return;
+    try {
+      final ignoring = await _platformBridge.isIgnoringBatteryOptimizations();
+      if (_disposed || ignoring == _ignoringBatteryOptimizations.value) return;
+      _ignoringBatteryOptimizations.value = ignoring;
+    } on Object catch (error, stack) {
+      debugPrint(
+        'LAN sync refreshBatteryOptimizationStatus failed: $error\n$stack',
+      );
+    }
+  }
+
+  @override
+  Future<void> requestIgnoreBatteryOptimizations() async {
+    if (_disposed) return;
+    try {
+      await _platformBridge.requestIgnoreBatteryOptimizations();
+    } on Object catch (error, stack) {
+      debugPrint(
+        'LAN sync requestIgnoreBatteryOptimizations failed: $error\n$stack',
+      );
+    }
+    await refreshBatteryOptimizationStatus();
+  }
+
+  @override
+  Future<void> openAutoStartSettings() async {
+    if (_disposed) return;
+    try {
+      await _platformBridge.openAutoStartSettings();
+    } on Object catch (error, stack) {
+      debugPrint('LAN sync openAutoStartSettings failed: $error\n$stack');
+    }
+  }
+
   /// 关闭引擎、释放通知器与事件流（provider 销毁时）。
   ///
   /// 幂等且可重复 await：启动途中被释放时等待 [_ready] 结束（[_boot] 看到
@@ -312,6 +422,7 @@ class EngineLanSyncUiController implements LanSyncUiController {
     }
     _state.dispose();
     _qr.dispose();
+    _ignoringBatteryOptimizations.dispose();
     await _events.close();
   }
 }

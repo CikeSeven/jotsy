@@ -25,7 +25,7 @@ extension _EngineLink on EngineLanSyncUiController {
     _engineEvents = service.events.listen(
       (LanSyncEngineEvent event) => _onEngineEvent(event, service),
     );
-    service.setForeground(_foreground);
+    service.setLifecycle(_lifecycle);
     try {
       await service.start();
     } on Object catch (error, stack) {
@@ -38,9 +38,9 @@ extension _EngineLink on EngineLanSyncUiController {
       return null;
     }
     _service = service;
-    // 启动期间前后台可能又变了（start 里 `_started` 一置位，之前那次就
+    // 启动期间生命周期可能又变了（start 里 `_started` 一置位，之前那次就
     // 不再是“启动前的设置”）：按现在的值再交一次，相同时引擎不做事。
-    service.setForeground(_foreground);
+    service.setLifecycle(_lifecycle);
     for (var i = 0; i < _attachments; i++) {
       service.attachPage();
     }

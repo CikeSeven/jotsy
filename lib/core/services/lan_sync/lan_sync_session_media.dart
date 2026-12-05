@@ -87,9 +87,10 @@ extension _Media on LanSyncSession {
   }
 
   /// 发一个本机文件；协商之后文件没了就跳过（对方的记录会引用一个缺失的
-  /// 文件，与发送方本来就缺这个文件相同）。
+  /// 文件，与发送方本来就缺这个文件相同）。打开前算大文件 sha256 期间保持
+  /// ping，防止对方误判超时。
   Future<void> _sendFile(String key) async {
-    final outgoing = await _context.media.open(key);
+    final outgoing = await _keepAlive(() => _context.media.open(key));
     _checkpoint();
     if (outgoing == null) return;
     final id = _nextBlobId++;

@@ -45,6 +45,8 @@
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
         android:maxSdkVersion="32" />
+    <!-- 长按确认（如专注页长按结束）的原生渐强连续触觉反馈：普通权限，安装即授予。 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 引导用户关闭电池优化（忽略省电限制），确保应用划掉后台后仍能按时唤醒推送待办提醒。 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- 保存图片到相册：API <= 29 需要写外部存储权限（gal 插件要求）。 -->

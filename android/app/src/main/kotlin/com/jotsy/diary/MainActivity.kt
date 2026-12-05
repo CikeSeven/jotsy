@@ -51,6 +51,7 @@ class MainActivity : FlutterFragmentActivity() {
   private var widgetPreviewFactory: WidgetPreviewFactory? = null
   private var launchSplashThemeChannel: LaunchSplashThemeChannel? = null
   private var localBackupFolderChannel: LocalBackupFolderChannel? = null
+  private var holdHapticChannel: HoldHapticChannel? = null
   // Must match launchBrandMarkEntrypointArg in lib/app/launch_brand_mark.dart.
   private val launchBrandMarkArg = "--launch-brand-mark"
   // Must match launchSplashThemeArgPrefix in lib/app/launch_splash_theme.dart.
@@ -178,6 +179,10 @@ class MainActivity : FlutterFragmentActivity() {
     localBackupFolderChannel?.dispose()
     localBackupFolderChannel =
       LocalBackupFolderChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+    // 长按确认时的持续渐强触觉反馈通道（HoldHapticChannel.kt）。
+    holdHapticChannel?.dispose()
+    holdHapticChannel =
+      HoldHapticChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     // 桌面小组件的应用内预览：用桌面上同一份 Glance 代码画出来（widgets/WidgetPreviewView.kt）。
     widgetPreviewFactory?.dispose()
     widgetPreviewFactory =
@@ -381,6 +386,11 @@ class MainActivity : FlutterFragmentActivity() {
     super.startActivityForResult(intent, requestCode, options)
   }
 
+  override fun onPause() {
+    holdHapticChannel?.cancel()
+    super.onPause()
+  }
+
   override fun onResume() {
     super.onResume()
     appLockChannel?.onResumed()
@@ -490,6 +500,8 @@ class MainActivity : FlutterFragmentActivity() {
     recordingServiceChannel = null
     localBackupFolderChannel?.dispose()
     localBackupFolderChannel = null
+    holdHapticChannel?.dispose()
+    holdHapticChannel = null
     todoNotificationsChannel?.dispose()
     todoNotificationsChannel = null
     widgetPreviewFactory?.dispose()

@@ -162,6 +162,11 @@ abstract final class AppPlatform {
   /// iOS `isIdleTimerDisabled`），桌面端不需要此开关。
   static bool get supportsKeepScreenOn => isMobile;
 
+  /// 长按确认（如专注页长按结束）时的持续渐强触觉反馈：只在手机端生效
+  /// （Android 原生 `Vibrator` 波形 / iOS `CoreHaptics`，不支持时退回递进式
+  /// `HapticFeedback`），桌面端没有震动马达，静默跳过。
+  static bool get supportsHoldHaptics => isMobile;
+
   /// 桌面端无边框 / 原生全屏（专注纯净模式等）：经 `com.jotsy.diary/desktop_window`
   /// 原生通道在 Windows / Linux / macOS 切换全屏，手机端仍经 `SystemChrome`
   /// 切换 `immersiveSticky`。

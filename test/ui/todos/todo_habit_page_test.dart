@@ -470,7 +470,73 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('同一秒多条打卡记录点叉时精准原地删掉所点那一条且位置与高度不闪烁', (tester) async {
+  testWidgets('详情页打卡记录按时间倒序展示，最新在最上面且撤销上一笔仍撤掉最上面一条', (tester) async {
+    final db = await pumpTodosPage(
+      tester,
+      height: 1200,
+      seed: (db) async {
+        final id = await _seedHabit(
+          db,
+          '喝水',
+          TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 2000,
+            unit: 'ml',
+            presets: const <double>[250, 500],
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(
+            todoId: id,
+            day: todoToday,
+            value: 250,
+            at: DateTime(2026, 12, 5, 8, 15),
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(
+            todoId: id,
+            day: todoToday,
+            value: 500,
+            at: DateTime(2026, 12, 5, 12, 30),
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(
+            todoId: id,
+            day: todoToday,
+            value: 100,
+            at: DateTime(2026, 12, 5, 19, 45),
+          ),
+        );
+      },
+    );
+
+    await tester.tap(find.text('喝水'));
+    await settleTodos(tester);
+
+    final latestY = tester.getCenter(find.text('19:45')).dy;
+    final middleY = tester.getCenter(find.text('12:30')).dy;
+    final earliestY = tester.getCenter(find.text('08:15')).dy;
+    expect(latestY, lessThan(middleY), reason: '最新的记录应排在最上面');
+    expect(middleY, lessThan(earliestY), reason: '更早的记录应排在更下面');
+
+    final firstDeleteY = tester.getCenter(find.byTooltip('删除').first).dy;
+    // 点撤销上一笔：应撤掉最新（最上面）那一条 +100 ml，且原地变成“恢复”。
+    await tester.tap(find.byTooltip('撤销上一笔'));
+    await settleTodos(tester);
+    expect((await _checkins(tester, db)).map((r) => r.value), <double>[
+      250,
+      500,
+    ]);
+    expect(
+      tester.getCenter(find.byTooltip('恢复')).dy,
+      moreOrLessEquals(firstDeleteY, epsilon: 0.5),
+    );
+    await unmountTodos(tester);
+  });
+
+  testWidgets('同一秒多条打卡记录按倒序展示，点叉时精准原地删掉所点那一条且位置与高度不闪烁', (tester) async {
     final sameSecond = DateTime(2026, 12, 5, 18, 0, 10);
     final db = await pumpTodosPage(
       tester,
@@ -522,7 +588,7 @@ void main() {
     final secondDeleteY = tester.getCenter(deleteButtons.at(1)).dy;
     final thirdDeleteY = tester.getCenter(deleteButtons.at(2)).dy;
 
-    // 点第一条（+250 ml）的叉：第一帧就应原地变为“恢复”且其余两行位置不变。
+    // 倒序展示：最上面一条是最后写入的 +100 ml；点叉后第一帧就原地变为“恢复”且其余两行位置不变。
     await tester.tap(deleteButtons.first);
     await tester.pump();
     expect(find.byTooltip('恢复'), findsOneWidget);
@@ -543,7 +609,7 @@ void main() {
 
     await settleTodos(tester);
     final remaining = await _checkins(tester, db);
-    expect(remaining.map((r) => r.value), <double>[500, 100]);
+    expect(remaining.map((r) => r.value), <double>[250, 500]);
     expect(
       tester.getCenter(find.byTooltip('恢复')).dy,
       moreOrLessEquals(firstDeleteY, epsilon: 0.5),

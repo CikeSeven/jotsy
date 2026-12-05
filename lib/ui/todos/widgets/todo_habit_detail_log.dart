@@ -30,11 +30,11 @@ import 'todo_habit_tile.dart';
 
 /// 打卡详情上半区（对齐设计稿《打卡详情》）：
 ///
-/// 1. 216dp 波浪大进度环（达成时弹出十二瓣容器色饼干 + 冲击环，环内是 52px
-///    Roboto Flex 滚动数字、`/ 目标` 与状态胶囊）；
+/// 1. 216dp 波浪大进度环（达成时外圈淡出，仅留放大的十二瓣容器色实体饼干与
+///    一次性冲击环，环内是 52px Roboto Flex 滚动数字、`/ 目标` 与状态胶囊）；
 /// 2. 56dp 连接动作按钮组（[HabitConnectedBar]：`撤销上一笔 | 主加量/专注/打卡 |
 ///    次加量 | 自定义`）+ 下方平滑折叠的内联自定义输入条（[HabitFold]）；
-/// 3. `今天的记录` 圆角卡（条数胶囊、共 X、时刻 + 强调点 + 量 + 专注标签 + 删除）。
+/// 3. `今天的记录` 圆角卡（最新记录置顶，条数胶囊、共 X、时刻 + 强调点 + 量 + 专注标签 + 删除）。
 class TodoHabitDetailLog extends ConsumerStatefulWidget {
   const TodoHabitDetailLog({
     super.key,
@@ -200,12 +200,14 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
       for (final item in _restoringLogs.entries) item.key: item.value,
     };
     final sortedLogs = activeById.values.toList()..sort(_compareCheckins);
+    // 展示列表按时间倒序（最新记录置顶），与“撤销上一笔”取 sortedLogs.last 保持一致；
+    // 已删占位行沿用原记录时刻与 id 参与倒序，确保原地切换“恢复”时不窜位。
     final displayLogs = <_DisplayLog>[
       for (final log in sortedLogs) _DisplayLog(row: log, deleted: false),
       for (final log in _deletedLogs.values)
         if (!activeById.containsKey(log.checkinId))
           _DisplayLog(row: log, deleted: true),
-    ]..sort((a, b) => _compareCheckins(a.row, b.row));
+    ]..sort((a, b) => _compareCheckins(b.row, a.row));
 
     final canLog = !entry.ended && TodoHabitRules.canLogOn(day, entry.today);
     final canFocus =

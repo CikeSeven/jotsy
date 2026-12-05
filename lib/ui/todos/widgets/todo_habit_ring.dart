@@ -12,11 +12,12 @@ import 'todo_habit_motion.dart';
 /// - **进度弹簧**：弧长以物理弹簧（刚度 190 / 阻尼比 0.74）补到新进度，途中波纹
 ///   相位轻微流动；轨道与波浪两端留出圆头空隙；
 /// - **卡片模式（[center] 为 null，如 52dp 今日打卡卡）**：未达成时波浪外环内放
-///   强调色图标（无底圆）；达成（[settled]）时外环合拢，环心弹出九瓣强调色饼干形
-///   （刚度 320 / 阻尼比 0.48，过冲约 1.12），图标淡出，同时对勾沿笔画从左下描到
-///   右上；
-/// - **详情模式（[center] 非空，如 216dp 详情大环）**：达成时环心弹出十二瓣容器色
-///   饼干形（不遮挡大号数字），且开启 [burstOnSettle] 时向外绽放一圈冲击环。
+///   强调色图标（无底圆）；达成（[settled]）时轨道与波浪外环淡出消失，只保留放大
+///   后的九瓣强调色实体饼干徽章（刚度 320 / 阻尼比 0.48），图标淡出，同时对勾沿
+///   笔画从左下描到右上；
+/// - **详情模式（[center] 非空，如 216dp 详情大环）**：达成时轨道与波浪外环淡出
+///   消失，只保留放大后的十二瓣容器色实体饼干徽章（不遮挡大号数字），且开启
+///   [burstOnSettle] 时向外绽放一圈冲击环。
 ///
 /// 减少动画时直接到位，不播放相位流动与冲击环。
 class TodoHabitRing extends StatefulWidget {
@@ -272,10 +273,12 @@ class _HabitRingPainter extends CustomPainter {
     final cy = size.height / 2;
     final side = size.shortestSide;
     final ringRadius = isHero ? side * (94 / 216) : side * (21 / 52);
+    // 达成形变推进时让轨道与波浪外环同步淡出，落稳后仅保留实体饼干徽章。
+    final ringOpacity = (1.0 - morph * 1.6).clamp(0.0, 1.0);
 
-    // 1) 详情模式先画底层容器色十二瓣饼干；卡片模式先画轨道，再画九瓣饼干与波浪。
+    // 1) 详情模式达成后：弹出放大的十二瓣容器色实体饼干（与未达成波浪环外径衔接）。
     if (isHero && morph > 0.01) {
-      final cookieR = side * (80 / 216) * math.min(morph, 1.08);
+      final cookieR = side * (96 / 216) * math.min(morph, 1.06);
       canvas.drawPath(
         buildHabitCookiePath(
           cx: cx,
@@ -290,28 +293,56 @@ class _HabitRingPainter extends CustomPainter {
       );
     }
 
-    // 2) 首尾留白轨道（使用打卡容器色，暗色与亮色下都与波浪形成清晰层次）。
-    final trackPath = buildHabitGappedTrackPath(
-      cx: cx,
-      cy: cy,
-      radius: ringRadius,
-      progress: progress,
-      gap: trackGap,
-    );
-    if (!trackPath.getBounds().isEmpty) {
-      canvas.drawPath(
-        trackPath,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.round
-          ..color = colors.container,
+    // 2) 未达成或形变过渡期：画首尾留白轨道与波浪进度弧；达成立即淡出消失。
+    if (ringOpacity > 0.01) {
+      final trackPath = buildHabitGappedTrackPath(
+        cx: cx,
+        cy: cy,
+        radius: ringRadius,
+        progress: progress,
+        gap: trackGap,
       );
+      if (!trackPath.getBounds().isEmpty) {
+        canvas.drawPath(
+          trackPath,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeWidth
+            ..strokeCap = StrokeCap.round
+            ..color = colors.container.withValues(
+              alpha: colors.container.a * ringOpacity,
+            ),
+        );
+      }
+
+      final wavePath = buildHabitWavyArcPath(
+        cx: cx,
+        cy: cy,
+        radius: ringRadius,
+        amplitude: amplitude,
+        waves: waves,
+        progress: progress,
+        phase: phase,
+        maxSamples: isHero ? 240 : 150,
+      );
+      if (!wavePath.getBounds().isEmpty) {
+        canvas.drawPath(
+          wavePath,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = strokeWidth
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = colors.accent.withValues(
+              alpha: colors.accent.a * ringOpacity,
+            ),
+        );
+      }
     }
 
-    // 3) 卡片模式达成后：环心弹出九瓣强调色饼干。
+    // 3) 卡片模式达成后：环心弹出放大的九瓣强调色实体饼干。
     if (!isHero && morph > 0.01) {
-      final cookieR = side * (17 / 52) * math.min(morph, 1.12);
+      final cookieR = side * (22.5 / 52) * math.min(morph, 1.06);
       canvas.drawPath(
         buildHabitCookiePath(
           cx: cx,
@@ -326,44 +357,21 @@ class _HabitRingPainter extends CustomPainter {
       );
     }
 
-    // 4) 波浪进度弧。
-    final wavePath = buildHabitWavyArcPath(
-      cx: cx,
-      cy: cy,
-      radius: ringRadius,
-      amplitude: amplitude,
-      waves: waves,
-      progress: progress,
-      phase: phase,
-      maxSamples: isHero ? 240 : 150,
-    );
-    if (!wavePath.getBounds().isEmpty) {
-      canvas.drawPath(
-        wavePath,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round
-          ..color = colors.accent,
-      );
-    }
-
-    // 5) 卡片模式达成后：对勾沿笔画描出（morph 0.35 → 0.90）。
+    // 4) 卡片模式达成后：对勾随徽章等比放大并沿笔画描出（morph 0.35 → 0.90）。
     if (!isHero && morph > 0.35) {
       final checkProgress = ((morph - 0.35) / 0.55).clamp(0.0, 1.0);
       final s = side / 52;
       final checkPath = buildHabitCheckmarkPath(
-        start: Offset(19 * s, 26.5 * s),
-        mid: Offset(23.6 * s, 31.1 * s),
-        end: Offset(32.2 * s, 21.9 * s),
+        start: Offset(17.5 * s, 26.6 * s),
+        mid: Offset(23.1 * s, 32.2 * s),
+        end: Offset(33.6 * s, 21.0 * s),
         progress: checkProgress,
       );
       canvas.drawPath(
         checkPath,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.2 * s
+          ..strokeWidth = 3.6 * s
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
           ..color = colors.onAccent,

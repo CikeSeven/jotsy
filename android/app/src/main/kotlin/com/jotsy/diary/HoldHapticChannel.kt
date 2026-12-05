@@ -16,18 +16,19 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
- * 长按确认按钮时的持续渐强触觉反馈通道（`com.jotsy.diary/hold_haptics`，Dart 侧为
+ * 长按确认按钮时的“连续递进小震动”触觉通道（`com.jotsy.diary/hold_haptics`，Dart 侧为
  * `HoldHapticService`）。
  *
- * 体验设计：
- * - 起点从 0% 开始时留出 45ms 静默缓冲，避免手指偶发轻碰或误触立刻响起突兀震动；
- * - 支持振幅控制的马达（现代线性马达，API 26+）使用连续分段波形，在剩余长按时间内沿
- *   缓入曲线（`p^1.55`）从轻柔底震（28/255）平滑攀升至紧绷高位（210/255），既与外圈
- *   进度环同步传递蓄力感，又在临近结束前给予明确提醒；
- * - 无振幅控制的老旧 / 转子马达退化为频率渐密、脉宽渐增的短促脉冲序列，避免 700ms 持续
- *   满载蜂鸣带来的廉价报警感；
- * - 结尾预留约 20ms 极短收口空隙，满额一刻由 `completeHold` 触发干脆的确认落点震动
- *   （API 29+ `EFFECT_HEAVY_CLICK`），形成清晰的“蓄力 → 释放落定”边界；
+ * 体验设计（避免长按期间整段发闷的长震，改为干脆的颗粒感微震序列）：
+ * - 从 0% 起按时预留 45ms 静默缓冲，轻碰误触不打扰；
+ * - Android 11+ 支持 `PRIMITIVE_TICK` 的线性马达优先用 `VibrationEffect.Composition`
+ *   编排一串由轻到清晰（scale `0.24 → 0.84`）、间隔由疏到密（`62ms → 30ms`）的原生
+ *   微震颗粒，每颗之间都有干净的停顿，呈精密棘轮蓄力手感；
+ * - API 26–29 或未声明 `PRIMITIVE_TICK` 但支持振幅控制的马达，退回 `10–14ms` 短脉宽 +
+ *   零振幅停顿间隙的分段波形（振幅 `55 → 185`），保持同样的颗粒感节奏；
+ * - 无振幅控制的老旧 / 转子马达使用短促脉宽（`10–16ms`）+ 渐密间隙的脉冲序列；
+ * - 结尾预留约 40ms 收口空隙，满额一刻由 `completeHold` 触发干脆的确认落点震动
+ *   （API 29+ `EFFECT_HEAVY_CLICK`），形成清晰的“连续微震蓄力 → 干脆落定”边界；
  * - 提前松手、取消或 Activity 进入后台时立即 `vibrator.cancel()` 瞬停，绝不拖尾；
  * - 尊重系统触摸反馈开关（`HAPTIC_FEEDBACK_ENABLED`）与 Android 13+ `USAGE_TOUCH` 属性。
  */
@@ -37,6 +38,11 @@ class HoldHapticChannel(
   private val vibratorProvider: () -> Vibrator? = { resolveVibrator(context) },
   private val hapticEnabledProvider: () -> Boolean = { isSystemHapticEnabled(context) },
 ) {
+  data class TickStep(
+    val delayMs: Int,
+    val scale: Float,
+  )
+
   data class AmplitudeWaveform(
     val timings: LongArray,
     val amplitudes: IntArray,
@@ -79,13 +85,30 @@ class HoldHapticChannel(
     if (!vibrator.hasVibrator() || !hapticEnabledProvider()) {
       return true
     }
-    if (durationMs <= MIN_RAMP_DURATION_MS) {
+    if (durationMs <= MIN_SEQUENCE_DURATION_MS) {
       return true
     }
     try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK)
+      ) {
+        val tickDurationMs = resolveTickDurationMs(vibrator)
+        val steps = buildTickCompositionSteps(durationMs, startProgress, tickDurationMs)
+          ?: return true
+        val composition = VibrationEffect.startComposition()
+        for (step in steps) {
+          composition.addPrimitive(
+            VibrationEffect.Composition.PRIMITIVE_TICK,
+            step.scale,
+            step.delayMs,
+          )
+        }
+        vibrateEffect(vibrator, composition.compose())
+        return true
+      }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         if (vibrator.hasAmplitudeControl()) {
-          val waveform = buildAmplitudeWaveform(durationMs, startProgress) ?: return true
+          val waveform = buildAmplitudePulseWaveform(durationMs, startProgress) ?: return true
           vibrateEffect(
             vibrator,
             VibrationEffect.createWaveform(waveform.timings, waveform.amplitudes, -1),
@@ -150,6 +173,17 @@ class HoldHapticChannel(
     channel.setMethodCallHandler(null)
   }
 
+  private fun resolveTickDurationMs(vibrator: Vibrator): Long {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val durations = vibrator.getPrimitiveDurations(VibrationEffect.Composition.PRIMITIVE_TICK)
+      val reported = durations.firstOrNull() ?: 0
+      if (reported > 0) {
+        return reported.toLong().coerceIn(8L, 25L)
+      }
+    }
+    return DEFAULT_TICK_DURATION_MS
+  }
+
   private fun vibrateEffect(vibrator: Vibrator, effect: VibrationEffect) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       val attrs = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
@@ -172,92 +206,151 @@ class HoldHapticChannel(
     private const val MAX_DURATION_MS = 10_000L
     private const val LEAD_IN_MS = 45L
     private const val LEAD_IN_MIN_DURATION_MS = 120L
-    private const val END_BREATH_MS = 20L
-    private const val MIN_RAMP_DURATION_MS = 35L
-    private const val STEP_TARGET_MS = 28L
-    private const val MAX_STEPS = 36
-    private const val MIN_AMPLITUDE = 28
-    private const val MAX_AMPLITUDE = 210
-    private const val AMPLITUDE_EXPONENT = 1.55
+    private const val END_BREATH_MS = 40L
+    private const val MIN_SEQUENCE_DURATION_MS = 55L
+    private const val DEFAULT_TICK_DURATION_MS = 12L
+
+    private const val MIN_TICK_SCALE = 0.24
+    private const val MAX_TICK_SCALE = 0.84
+    private const val TICK_SCALE_EXPONENT = 1.35
+
+    private const val MIN_PULSE_AMPLITUDE = 55
+    private const val MAX_PULSE_AMPLITUDE = 185
+    private const val PULSE_AMPLITUDE_EXPONENT = 1.35
+
+    private const val START_GAP_MS = 62.0
+    private const val END_GAP_MS = 30.0
+    private const val GAP_EXPONENT = 1.1
+
     private const val COMPLETE_ONESHOT_MS = 26L
-    private const val COMPLETE_ERM_MS = 36L
+    private const val COMPLETE_ERM_MS = 34L
 
     /**
-     * 为支持振幅控制的线性马达生成连续渐强波形。
+     * 为支持 `PRIMITIVE_TICK` 的线性马达生成一串“间隔渐密、力度渐强”的微震颗粒步骤。
      *
-     * 返回 `null` 表示剩余时间过短，直接等待满额确认震动即可。
+     * 返回 `null` 表示剩余时间过短，直接等待满额落定震动即可。
      */
-    fun buildAmplitudeWaveform(durationMs: Long, startProgress: Double): AmplitudeWaveform? {
+    fun buildTickCompositionSteps(
+      durationMs: Long,
+      startProgress: Double,
+      tickDurationMs: Long = DEFAULT_TICK_DURATION_MS,
+    ): List<TickStep>? {
       val clampedProgress = startProgress.coerceIn(0.0, 1.0)
-      val leadIn = if (clampedProgress <= 0.01 && durationMs > LEAD_IN_MIN_DURATION_MS) {
-        LEAD_IN_MS
-      } else {
-        0L
-      }
-      val activeMs = durationMs - leadIn - END_BREATH_MS
-      if (activeMs < 16L) {
+      val leadIn = resolveLeadIn(durationMs, clampedProgress)
+      val activeBudget = durationMs - leadIn - END_BREATH_MS
+      val safeTickMs = tickDurationMs.coerceIn(8L, 25L)
+      if (activeBudget < safeTickMs) {
         return null
       }
-      val stepCount = (activeMs / STEP_TARGET_MS).toInt().coerceIn(1, MAX_STEPS)
-      val baseStepMs = activeMs / stepCount
-      val remainderMs = activeMs % stepCount
 
-      val size = stepCount + if (leadIn > 0L) 1 else 0
-      val timings = LongArray(size)
-      val amplitudes = IntArray(size)
-      var offset = 0
-      if (leadIn > 0L) {
-        timings[0] = leadIn
-        amplitudes[0] = 0
-        offset = 1
-      }
-      for (i in 0 until stepCount) {
-        timings[offset + i] = baseStepMs + if (i < remainderMs) 1L else 0L
-        val frac = if (stepCount == 1) 1.0 else i.toDouble() / (stepCount - 1)
+      val steps = ArrayList<TickStep>(16)
+      var elapsed = 0L
+      var nextDelayMs = leadIn
+      while (elapsed + safeTickMs <= activeBudget) {
+        val frac = (elapsed.toDouble() / activeBudget.toDouble()).coerceIn(0.0, 1.0)
         val p = clampedProgress + (1.0 - clampedProgress) * frac
-        val amp = (MIN_AMPLITUDE + (MAX_AMPLITUDE - MIN_AMPLITUDE) * p.pow(AMPLITUDE_EXPONENT))
-          .roundToInt()
-          .coerceIn(1, 255)
-        amplitudes[offset + i] = amp
+        val scale = (MIN_TICK_SCALE + (MAX_TICK_SCALE - MIN_TICK_SCALE) * p.pow(TICK_SCALE_EXPONENT))
+          .toFloat()
+          .coerceIn(0.05f, 1.0f)
+        steps.add(TickStep(delayMs = nextDelayMs.toInt(), scale = scale))
+        elapsed += safeTickMs
+
+        val gapMs = gapForProgress(p)
+        if (elapsed + gapMs + safeTickMs <= activeBudget) {
+          nextDelayMs = gapMs
+          elapsed += gapMs
+        } else {
+          break
+        }
       }
-      return AmplitudeWaveform(timings = timings, amplitudes = amplitudes)
+      return steps.takeIf { it.isNotEmpty() }
     }
 
     /**
-     * 为不支持振幅控制的马达（或 API < 26）生成“间隔渐密、脉宽渐增”的节奏脉冲序列。
+     * 为支持振幅控制但未使用 `PRIMITIVE_TICK` 的马达生成离散微震脉冲波形：
+     * 每次 `10–14ms` 短促微震（振幅 `55 → 185`）+ `62 → 30ms` 零振幅停顿，绝不粘连成长震。
+     */
+    fun buildAmplitudePulseWaveform(durationMs: Long, startProgress: Double): AmplitudeWaveform? {
+      val clampedProgress = startProgress.coerceIn(0.0, 1.0)
+      val leadIn = resolveLeadIn(durationMs, clampedProgress)
+      val activeBudget = durationMs - leadIn - END_BREATH_MS
+      if (activeBudget < 10L) {
+        return null
+      }
+
+      val timings = ArrayList<Long>(28)
+      val amplitudes = ArrayList<Int>(28)
+      if (leadIn > 0L) {
+        timings.add(leadIn)
+        amplitudes.add(0)
+      }
+
+      var elapsed = 0L
+      while (elapsed < activeBudget) {
+        val frac = (elapsed.toDouble() / activeBudget.toDouble()).coerceIn(0.0, 1.0)
+        val p = clampedProgress + (1.0 - clampedProgress) * frac
+        val onMs = minOf((10.0 + 4.0 * p).roundToLong(), activeBudget - elapsed)
+        if (onMs < 8L) {
+          break
+        }
+        val amp = (
+          MIN_PULSE_AMPLITUDE +
+            (MAX_PULSE_AMPLITUDE - MIN_PULSE_AMPLITUDE) * p.pow(PULSE_AMPLITUDE_EXPONENT)
+          )
+          .roundToInt()
+          .coerceIn(1, 255)
+        timings.add(onMs)
+        amplitudes.add(amp)
+        elapsed += onMs
+
+        val gapMs = gapForProgress(p)
+        if (elapsed + gapMs + 10L <= activeBudget) {
+          timings.add(gapMs)
+          amplitudes.add(0)
+          elapsed += gapMs
+        } else {
+          break
+        }
+      }
+
+      if (amplitudes.none { it > 0 }) {
+        return null
+      }
+      return AmplitudeWaveform(
+        timings = timings.toLongArray(),
+        amplitudes = amplitudes.toIntArray(),
+      )
+    }
+
+    /**
+     * 为不支持振幅控制的马达（或 API < 26）生成“短促脉宽 + 渐密间隔”的小震动脉冲序列。
      *
      * 格式遵循 Android `vibrate(pattern, -1)` 约定：`[off, on, off, on, ...]`。
      */
     fun buildPulsePattern(durationMs: Long, startProgress: Double): LongArray? {
       val clampedProgress = startProgress.coerceIn(0.0, 1.0)
-      val leadIn = if (clampedProgress <= 0.01 && durationMs > LEAD_IN_MIN_DURATION_MS) {
-        LEAD_IN_MS
-      } else {
-        0L
-      }
+      val leadIn = resolveLeadIn(durationMs, clampedProgress)
       val activeBudget = durationMs - leadIn - END_BREATH_MS
-      if (activeBudget < 16L) {
+      if (activeBudget < 10L) {
         return null
       }
-      val entries = ArrayList<Long>(24)
+      val entries = ArrayList<Long>(28)
       entries.add(leadIn)
       var elapsed = 0L
       while (elapsed < activeBudget) {
         val frac = (elapsed.toDouble() / activeBudget.toDouble()).coerceIn(0.0, 1.0)
         val p = clampedProgress + (1.0 - clampedProgress) * frac
-        val rawOn = (10.0 + 22.0 * p.pow(1.3)).roundToLong()
-        val remaining = activeBudget - elapsed
-        val onMs = minOf(rawOn, remaining)
+        val onMs = minOf((10.0 + 6.0 * p).roundToLong(), activeBudget - elapsed)
         if (onMs < 8L) {
           break
         }
         entries.add(onMs)
         elapsed += onMs
 
-        val offMs = max(18L, (74.0 - 56.0 * p.pow(0.9)).roundToLong())
-        if (elapsed + offMs + 10L <= activeBudget) {
-          entries.add(offMs)
-          elapsed += offMs
+        val gapMs = max(34L, (66.0 - 32.0 * p.pow(GAP_EXPONENT)).roundToLong())
+        if (elapsed + gapMs + 10L <= activeBudget) {
+          entries.add(gapMs)
+          elapsed += gapMs
         } else {
           break
         }
@@ -267,6 +360,15 @@ class HoldHapticChannel(
       }
       return entries.toLongArray()
     }
+
+    private fun resolveLeadIn(durationMs: Long, clampedProgress: Double): Long =
+      if (clampedProgress <= 0.01 && durationMs > LEAD_IN_MIN_DURATION_MS) LEAD_IN_MS else 0L
+
+    private fun gapForProgress(progress: Double): Long =
+      max(
+        END_GAP_MS.toLong(),
+        (START_GAP_MS - (START_GAP_MS - END_GAP_MS) * progress.pow(GAP_EXPONENT)).roundToLong(),
+      )
 
     private fun resolveVibrator(context: Context): Vibrator? {
       return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

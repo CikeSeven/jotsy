@@ -289,10 +289,10 @@ import flutter_local_notifications
 }
 
 #if canImport(CoreHaptics)
-/// 基于 CoreHaptics 的长按持续渐强震动播放器（iOS 13+）。
+/// 基于 CoreHaptics 的长按“连续递进小震动”播放器（iOS 13+）。
 ///
-/// 强度（0.20 → 0.88）与锐度（0.18 → 0.78）同步随长按进度爬升，结尾留出
-/// 20ms 空隙后由瞬态冲击落定，松手或退后台立即停止。
+/// 由多颗瞬态微震颗粒组成（间隔由 74ms 渐密至 42ms，强度 0.26 → 0.84、锐度
+/// 0.52 → 0.86），结尾留出 40ms 收口空隙后由干脆的瞬态冲击落定，松手或退后台即停。
 @available(iOS 13.0, *)
 private final class HoldHapticPlayer {
   private var engine: CHHapticEngine?
@@ -334,62 +334,42 @@ private final class HoldHapticPlayer {
     let clampedMs = min(max(durationMs, 0), 10_000)
     let clampedProgress = min(max(startProgress, 0.0), 1.0)
     let leadIn: TimeInterval = (clampedProgress <= 0.01 && clampedMs > 120) ? 0.045 : 0.0
-    let activeSec = Double(clampedMs) / 1000.0 - leadIn - 0.020
-    if activeSec < 0.020 {
+    let activeSec = Double(clampedMs) / 1000.0 - leadIn - 0.040
+    if activeSec < 0.015 {
       return true
     }
     guard let engine = ensureEngine() else {
       return false
     }
 
-    // CoreHaptics 中 hapticIntensityControl 为乘法调制（事件基准取 1.0），
-    // hapticSharpnessControl 为加法偏移（事件基准取 0.0）。
-    let continuous = CHHapticEvent(
-      eventType: .hapticContinuous,
-      parameters: [
-        CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
-        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.0),
-      ],
-      relativeTime: leadIn,
-      duration: activeSec
-    )
-
-    let sampleCount = 8
-    var intensityPoints: [CHHapticParameterCurve.ControlPoint] = []
-    var sharpnessPoints: [CHHapticParameterCurve.ControlPoint] = []
-    intensityPoints.reserveCapacity(sampleCount)
-    sharpnessPoints.reserveCapacity(sampleCount)
-
-    for i in 0..<sampleCount {
-      let frac = Double(i) / Double(sampleCount - 1)
+    var events: [CHHapticEvent] = []
+    events.reserveCapacity(14)
+    var elapsed: TimeInterval = 0.0
+    while elapsed <= activeSec {
+      let frac = min(max(elapsed / activeSec, 0.0), 1.0)
       let p = clampedProgress + (1.0 - clampedProgress) * frac
-      let relTime = activeSec * frac
-      let intensity = Float(0.20 + (0.88 - 0.20) * pow(p, 1.55))
-      let sharpness = Float(0.18 + (0.78 - 0.18) * pow(p, 1.35))
-      intensityPoints.append(
-        CHHapticParameterCurve.ControlPoint(relativeTime: relTime, value: intensity)
+      let intensity = Float(0.26 + (0.84 - 0.26) * pow(p, 1.35))
+      let sharpness = Float(0.52 + (0.86 - 0.52) * pow(p, 1.1))
+      events.append(
+        CHHapticEvent(
+          eventType: .hapticTransient,
+          parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+          ],
+          relativeTime: leadIn + elapsed
+        )
       )
-      sharpnessPoints.append(
-        CHHapticParameterCurve.ControlPoint(relativeTime: relTime, value: sharpness)
-      )
+      let stepInterval = 0.074 - 0.032 * pow(p, 1.1)
+      elapsed += max(0.042, stepInterval)
     }
 
-    let intensityCurve = CHHapticParameterCurve(
-      parameterID: .hapticIntensityControl,
-      controlPoints: intensityPoints,
-      relativeTime: leadIn
-    )
-    let sharpnessCurve = CHHapticParameterCurve(
-      parameterID: .hapticSharpnessControl,
-      controlPoints: sharpnessPoints,
-      relativeTime: leadIn
-    )
+    guard !events.isEmpty else {
+      return true
+    }
 
     do {
-      let pattern = try CHHapticPattern(
-        events: [continuous],
-        parameterCurves: [intensityCurve, sharpnessCurve]
-      )
+      let pattern = try CHHapticPattern(events: events, parameters: [])
       let player = try engine.makePlayer(with: pattern)
       try player.start(atTime: CHHapticTimeImmediate)
       activePlayer = player

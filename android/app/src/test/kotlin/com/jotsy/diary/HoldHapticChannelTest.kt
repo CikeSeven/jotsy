@@ -86,58 +86,112 @@ class HoldHapticChannelTest {
   }
 
   @Test
-  fun amplitudeWaveformRampsMonotonicallyWithLeadInAndEndBreath() {
-    val waveform = HoldHapticChannel.buildAmplitudeWaveform(durationMs = 700L, startProgress = 0.0)
+  fun tickCompositionStepsEscalateScaleAndTightenGaps() {
+    val steps = HoldHapticChannel.buildTickCompositionSteps(
+      durationMs = 700L,
+      startProgress = 0.0,
+      tickDurationMs = 12L,
+    )
+    assertNotNull(steps)
+    steps!!
+
+    // 首颗带 45ms 起手缓冲，整体在 660ms 前收口，为 700ms 确认落点留出空隙。
+    assertEquals(45, steps.first().delayMs)
+    assertTrue("Expected at least 8 crisp ticks, got ${steps.size}", steps.size >= 8)
+    val totalMs = steps.sumOf { it.delayMs.toLong() + 12L }
+    assertTrue("Total $totalMs should leave end breath <= 660ms", totalMs <= 660L)
+
+    // 力度逐颗递增，颗粒间隔由疏到密。
+    for (i in 1 until steps.size) {
+      assertTrue(
+        "Scale should rise: ${steps[i - 1].scale} -> ${steps[i].scale}",
+        steps[i].scale >= steps[i - 1].scale,
+      )
+    }
+    assertTrue(steps.last().scale > steps.first().scale + 0.4f)
+    val interTickGaps = steps.drop(1).map { it.delayMs }
+    assertTrue(interTickGaps.first() > interTickGaps.last())
+    assertTrue(interTickGaps.last() >= 30)
+  }
+
+  @Test
+  fun tickCompositionStepsResumeWithoutLeadIn() {
+    val steps = HoldHapticChannel.buildTickCompositionSteps(
+      durationMs = 455L,
+      startProgress = 0.35,
+      tickDurationMs = 12L,
+    )
+    assertNotNull(steps)
+    steps!!
+
+    assertEquals(0, steps.first().delayMs)
+    assertTrue(steps.first().scale > 0.35f)
+  }
+
+  @Test
+  fun amplitudePulseWaveformUsesShortCrispPulsesWithSilentGaps() {
+    val waveform = HoldHapticChannel.buildAmplitudePulseWaveform(
+      durationMs = 700L,
+      startProgress = 0.0,
+    )
     assertNotNull(waveform)
     waveform!!
 
-    // 起点 45ms 静默缓冲，总时长精确落到 680ms（为 700ms 确认落点留 20ms 空隙）。
+    // 起点 45ms 零振幅缓冲，总时长留出 >= 40ms 收口空隙。
     assertEquals(45L, waveform.timings.first())
     assertEquals(0, waveform.amplitudes.first())
-    assertEquals(680L, waveform.timings.sum())
+    assertTrue(waveform.timings.sum() <= 660L)
     assertEquals(waveform.timings.size, waveform.amplitudes.size)
 
-    val activeAmps = waveform.amplitudes.drop(1)
-    assertTrue(activeAmps.size >= 15)
-    assertEquals(28, activeAmps.first())
-    assertEquals(210, activeAmps.last())
-    for (i in 1 until activeAmps.size) {
-      assertTrue(
-        "Amplitude must not decrease: ${activeAmps[i - 1]} -> ${activeAmps[i]}",
-        activeAmps[i] >= activeAmps[i - 1],
-      )
+    val pulseAmps = mutableListOf<Int>()
+    val pulseDurations = mutableListOf<Long>()
+    val gapDurations = mutableListOf<Long>()
+    for (i in 1 until waveform.timings.size) {
+      val amp = waveform.amplitudes[i]
+      val ms = waveform.timings[i]
+      if (i % 2 == 1) {
+        assertTrue("Pulse segment must be active", amp > 0)
+        assertTrue("Pulse duration $ms must stay short (<= 16ms)", ms in 8L..16L)
+        pulseAmps.add(amp)
+        pulseDurations.add(ms)
+      } else {
+        assertEquals("Gap segment must be silent (0 amplitude)", 0, amp)
+        assertTrue("Gap $ms must stay distinct (>= 30ms)", ms >= 30L)
+        gapDurations.add(ms)
+      }
+    }
+
+    assertTrue(pulseAmps.size >= 8)
+    assertTrue(pulseAmps.last() > pulseAmps.first())
+    assertTrue(gapDurations.first() > gapDurations.last())
+    for (i in 1 until pulseAmps.size) {
+      assertTrue(pulseAmps[i] >= pulseAmps[i - 1])
     }
   }
 
   @Test
-  fun amplitudeWaveformResumesWithoutLeadInWhenStartProgressPositive() {
-    val waveform = HoldHapticChannel.buildAmplitudeWaveform(durationMs = 455L, startProgress = 0.35)
-    assertNotNull(waveform)
-    waveform!!
-
-    assertEquals(435L, waveform.timings.sum())
-    assertTrue(waveform.amplitudes.first() > 40)
-    assertEquals(210, waveform.amplitudes.last())
+  fun amplitudePulseWaveformReturnsNullWhenRemainingDurationTooShort() {
+    assertNull(
+      HoldHapticChannel.buildAmplitudePulseWaveform(durationMs = 45L, startProgress = 0.94),
+    )
+    assertNull(
+      HoldHapticChannel.buildTickCompositionSteps(durationMs = 45L, startProgress = 0.94),
+    )
   }
 
   @Test
-  fun amplitudeWaveformReturnsNullWhenRemainingDurationTooShort() {
-    assertNull(HoldHapticChannel.buildAmplitudeWaveform(durationMs = 30L, startProgress = 0.96))
-  }
-
-  @Test
-  fun pulsePatternEscalatesOnDurationsAndShrinksGaps() {
+  fun pulsePatternKeepsShortOnDurationsAndShrinksGaps() {
     val pattern = HoldHapticChannel.buildPulsePattern(durationMs = 700L, startProgress = 0.0)
     assertNotNull(pattern)
     pattern!!
 
     // 偶数位为 OFF，奇数位为 ON。
     assertEquals(45L, pattern[0])
-    assertTrue(pattern.sum() <= 680L)
+    assertTrue(pattern.sum() <= 660L)
     val onDurations = pattern.filterIndexed { index, _ -> index % 2 == 1 }
     val offGaps = pattern.filterIndexed { index, _ -> index >= 2 && index % 2 == 0 }
-    assertTrue(onDurations.size >= 6)
-    assertTrue(onDurations.last() > onDurations.first())
+    assertTrue(onDurations.size >= 7)
+    assertTrue(onDurations.all { it in 8L..18L })
     assertTrue(offGaps.last() < offGaps.first())
   }
 

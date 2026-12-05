@@ -6,12 +6,13 @@ import 'package:flutter/services.dart';
 
 import 'app_platform.dart';
 
-/// 长按确认按钮时的持续渐强触觉反馈原生通道封装。
+/// 长按确认按钮时的“连续递进小震动”触觉反馈原生通道封装。
 ///
 /// 输入：剩余长按时长与当前起始进度（0–1）；输出：原生是否已接管本次反馈；
-/// 副作用：经 [channel] 通知 Android（`HoldHapticChannel`）或 iOS
-/// （`CoreHaptics`）播放平滑渐强连续震动，在松手 / 取消时立即刹停，并在
-/// 长按满额一刻触发干脆的确认落点震动。
+/// 副作用：经 [channel] 通知 Android（`HoldHapticChannel`，优先 `PRIMITIVE_TICK`
+/// 微震颗粒组合，否则短脉宽 + 零振幅停顿波形）或 iOS（`CoreHaptics` 多段瞬态微震）
+/// 播放由轻到清晰、由疏到密的连续小震动，在松手 / 取消时立即刹停，并在长按满额
+/// 一刻触发干脆的确认落点震动。
 ///
 /// 桌面端、Web 静默跳过；当宿主平台未提供原生连续马达能力（如旧版 iOS 或
 /// 未注册通道的环境）时返回 `false`，交由 [HoldHapticSession] 退回递进式

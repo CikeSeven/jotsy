@@ -9,6 +9,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_fonts.dart';
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/services/hold_haptic_service.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
 import '../viewmodels/todo_focus_motion.dart';
@@ -538,7 +539,8 @@ class _PlayPauseMorphPainter extends CustomPainter {
   bool shouldRepaint(_PlayPauseMorphPainter old) => old.color != color;
 }
 
-/// 左侧结束按钮：支持长按 700ms 填满外圈圆环防误触，或关闭长按保护时单击直接结束。
+/// 左侧结束按钮：支持长按 700ms 填满外圈圆环防误触（伴随渐强持续触觉与满额落定
+/// 反馈），或关闭长按保护时单击直接结束。
 class _StopHoldButton extends StatefulWidget {
   const _StopHoldButton({
     required this.enabled,
@@ -566,24 +568,30 @@ class _StopHoldButton extends StatefulWidget {
 
 class _StopHoldButtonState extends State<_StopHoldButton>
     with SingleTickerProviderStateMixin {
+  static const double _dragCancelSlop = 24;
+
   late final AnimationController _hold = AnimationController(
     vsync: this,
     duration: ExpressiveMotion.focusHoldStop,
   );
+  final HoldHapticSession _haptics = HoldHapticSession();
   DateTime? _downAt;
+  int? _activePointer;
   bool _holding = false;
   bool _triggered = false;
 
   @override
   void initState() {
     super.initState();
+    _hold.addListener(_onHoldProgress);
     _hold.addStatusListener((AnimationStatus status) {
       if (status == AnimationStatus.completed && _holding && !_triggered) {
         _triggered = true;
         _holding = false;
+        _activePointer = null;
         _downAt = null;
         setState(() {});
-        unawaited(HapticFeedback.mediumImpact());
+        _haptics.complete();
         _hold.value = 0;
         widget.onStop();
       }
@@ -591,21 +599,62 @@ class _StopHoldButtonState extends State<_StopHoldButton>
   }
 
   @override
+  void didUpdateWidget(covariant _StopHoldButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 计时自然结束或长按保护被关闭时，立即中止进行中的按住与震动。
+    if (_holding && (!widget.enabled || !widget.holdToStop)) {
+      _holding = false;
+      _activePointer = null;
+      _downAt = null;
+      _haptics.cancel();
+      _hold.stop();
+      _hold.value = 0;
+    }
+  }
+
+  @override
   void dispose() {
+    _haptics.cancel();
+    _hold.removeListener(_onHoldProgress);
     _hold.dispose();
     super.dispose();
   }
 
-  void _onDown() {
-    if (!widget.enabled) return;
-    if (!widget.holdToStop) return;
+  void _onHoldProgress() {
+    // 满额那一帧交由状态监听触发完成落点震动，避免同一帧叠出两拍。
+    if (_holding && !_triggered && _hold.value < 1.0) {
+      _haptics.updateProgress(_hold.value);
+    }
+  }
+
+  void _onDown(PointerDownEvent event) {
+    if (!widget.enabled || !widget.holdToStop) return;
+    if (_activePointer != null) return;
+    _activePointer = event.pointer;
     _triggered = false;
     _downAt = DateTime.now();
     setState(() => _holding = true);
-    unawaited(_hold.forward(from: _hold.value));
+    final startProgress = _hold.value;
+    _haptics.start(
+      totalDuration: ExpressiveMotion.focusHoldStop,
+      startProgress: startProgress,
+    );
+    unawaited(_hold.forward(from: startProgress));
   }
 
-  void _onUp({required bool cancelled}) {
+  void _onMove(PointerMoveEvent event) {
+    if (!_holding || _activePointer != event.pointer) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final bounds = (Offset.zero & box.size).inflate(_dragCancelSlop);
+    if (!bounds.contains(event.localPosition)) {
+      _onUp(event.pointer, cancelled: true);
+    }
+  }
+
+  void _onUp(int pointer, {required bool cancelled}) {
+    if (_activePointer != pointer) return;
+    _activePointer = null;
     if (!widget.holdToStop) return;
     if (!_holding) return;
     final held = _downAt == null
@@ -613,6 +662,7 @@ class _StopHoldButtonState extends State<_StopHoldButton>
         : DateTime.now().difference(_downAt!);
     _downAt = null;
     setState(() => _holding = false);
+    _haptics.cancel();
     if (!_triggered) {
       unawaited(
         _hold.animateBack(
@@ -632,14 +682,21 @@ class _StopHoldButtonState extends State<_StopHoldButton>
     final radius = _holding ? 22.0 : 32.0;
     return Tooltip(
       message: widget.tooltip,
+      // 长按结束模式下关闭 Tooltip 的默认长按触发与系统长按震动，避免按到 500ms 时
+      // 弹出气泡并插入突兀的系统 vibrate 打断持续渐强震动；桌面悬停提示照常生效。
+      triggerMode: widget.holdToStop ? TooltipTriggerMode.manual : null,
+      enableFeedback: !widget.holdToStop,
       child: Semantics(
         button: true,
         label: widget.tooltip,
         excludeSemantics: true,
         child: Listener(
-          onPointerDown: (_) => _onDown(),
-          onPointerUp: (_) => _onUp(cancelled: false),
-          onPointerCancel: (_) => _onUp(cancelled: true),
+          onPointerDown: _onDown,
+          onPointerMove: _onMove,
+          onPointerUp: (PointerUpEvent event) =>
+              _onUp(event.pointer, cancelled: false),
+          onPointerCancel: (PointerCancelEvent event) =>
+              _onUp(event.pointer, cancelled: true),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.holdToStop

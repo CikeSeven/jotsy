@@ -1,3 +1,6 @@
+#if canImport(CoreHaptics)
+import CoreHaptics
+#endif
 import Darwin
 import Flutter
 import UIKit
@@ -10,6 +13,8 @@ import flutter_local_notifications
 @objc class AppDelegate: FlutterAppDelegate {
   private var memoryChannel: FlutterMethodChannel?
   private var memoryObservers: [NSObjectProtocol] = []
+  // 部署目标为 iOS 12，不能直接把 @available(iOS 13.0, *) 类型作为存储属性。
+  private var holdHapticPlayerStorage: AnyObject?
 
   deinit {
     let center = NotificationCenter.default
@@ -50,6 +55,9 @@ import flutter_local_notifications
     if let registrar = registrar(forPlugin: "JotsyScreenWake") {
       registerScreenWake(with: registrar)
     }
+    if let registrar = registrar(forPlugin: "JotsyHoldHaptics") {
+      registerHoldHaptics(with: registrar)
+    }
     if let registrar = registrar(forPlugin: "JotsyMemory") {
       registerMemory(with: registrar)
     }
@@ -70,10 +78,18 @@ import flutter_local_notifications
         self.memoryChannel?.invokeMethod("onMemoryPressure", arguments: ["level": "pressure"])
       },
       center.addObserver(
+        forName: UIApplication.willResignActiveNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.cancelHoldHaptics()
+      },
+      center.addObserver(
         forName: UIApplication.didEnterBackgroundNotification,
         object: nil,
         queue: .main
       ) { [weak self] _ in
+        self?.cancelHoldHaptics()
         self?.purgeNativeMemory(includeWebKit: true)
       },
     ]
@@ -131,6 +147,68 @@ import flutter_local_notifications
       }
     }
   }
+
+  /// 长按确认按钮时的持续渐强触觉反馈（CoreHaptics，iOS 13+）。
+  private func registerHoldHaptics(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/hold_haptics",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(false)
+        return
+      }
+      #if canImport(CoreHaptics)
+      if #available(iOS 13.0, *) {
+        let player = self.resolveHoldHapticPlayer()
+        switch call.method {
+        case "startHold":
+          let args = call.arguments as? [String: Any]
+          let durationMs = (args?["durationMs"] as? NSNumber)?.intValue ?? 0
+          let startProgress = (args?["startProgress"] as? NSNumber)?.doubleValue ?? 0.0
+          result(player.startHold(durationMs: durationMs, startProgress: startProgress))
+        case "cancelHold":
+          player.cancel()
+          result(nil)
+        case "completeHold":
+          result(player.complete())
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+        return
+      }
+      #endif
+      switch call.method {
+      case "startHold", "completeHold":
+        result(false)
+      case "cancelHold":
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func cancelHoldHaptics() {
+    #if canImport(CoreHaptics)
+    if #available(iOS 13.0, *) {
+      (holdHapticPlayerStorage as? HoldHapticPlayer)?.cancel()
+    }
+    #endif
+  }
+
+  #if canImport(CoreHaptics)
+  @available(iOS 13.0, *)
+  private func resolveHoldHapticPlayer() -> HoldHapticPlayer {
+    if let existing = holdHapticPlayerStorage as? HoldHapticPlayer {
+      return existing
+    }
+    let created = HoldHapticPlayer()
+    holdHapticPlayerStorage = created
+    return created
+  }
+  #endif
 
   /// 待办提醒：打开本应用的系统设置页。
   private func registerNotifications(with registrar: FlutterPluginRegistrar) {
@@ -209,3 +287,130 @@ import flutter_local_notifications
     }
   }
 }
+
+#if canImport(CoreHaptics)
+/// 基于 CoreHaptics 的长按“连续递进小震动”播放器（iOS 13+）。
+///
+/// 由多颗瞬态微震颗粒组成（间隔由 74ms 渐密至 42ms，强度 0.26 → 0.84、锐度
+/// 0.52 → 0.86），结尾留出 40ms 收口空隙后由干脆的瞬态冲击落定，松手或退后台即停。
+@available(iOS 13.0, *)
+private final class HoldHapticPlayer {
+  private var engine: CHHapticEngine?
+  private var activePlayer: CHHapticPatternPlayer?
+
+  private func ensureEngine() -> CHHapticEngine? {
+    guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
+      return nil
+    }
+    if engine == nil {
+      do {
+        let created = try CHHapticEngine()
+        created.isAutoShutdownEnabled = true
+        created.resetHandler = { [weak self] in
+          self?.activePlayer = nil
+          try? self?.engine?.start()
+        }
+        created.stoppedHandler = { [weak self] _ in
+          self?.activePlayer = nil
+        }
+        engine = created
+      } catch {
+        return nil
+      }
+    }
+    do {
+      try engine?.start()
+      return engine
+    } catch {
+      return nil
+    }
+  }
+
+  func startHold(durationMs: Int, startProgress: Double) -> Bool {
+    guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
+      return false
+    }
+    cancel()
+    let clampedMs = min(max(durationMs, 0), 10_000)
+    let clampedProgress = min(max(startProgress, 0.0), 1.0)
+    let leadIn: TimeInterval = (clampedProgress <= 0.01 && clampedMs > 120) ? 0.045 : 0.0
+    let activeSec = Double(clampedMs) / 1000.0 - leadIn - 0.040
+    if activeSec < 0.015 {
+      return true
+    }
+    guard let engine = ensureEngine() else {
+      return false
+    }
+
+    var events: [CHHapticEvent] = []
+    events.reserveCapacity(14)
+    var elapsed: TimeInterval = 0.0
+    while elapsed <= activeSec {
+      let frac = min(max(elapsed / activeSec, 0.0), 1.0)
+      let p = clampedProgress + (1.0 - clampedProgress) * frac
+      let intensity = Float(0.26 + (0.84 - 0.26) * pow(p, 1.35))
+      let sharpness = Float(0.52 + (0.86 - 0.52) * pow(p, 1.1))
+      events.append(
+        CHHapticEvent(
+          eventType: .hapticTransient,
+          parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+          ],
+          relativeTime: leadIn + elapsed
+        )
+      )
+      let stepInterval = 0.074 - 0.032 * pow(p, 1.1)
+      elapsed += max(0.042, stepInterval)
+    }
+
+    guard !events.isEmpty else {
+      return true
+    }
+
+    do {
+      let pattern = try CHHapticPattern(events: events, parameters: [])
+      let player = try engine.makePlayer(with: pattern)
+      try player.start(atTime: CHHapticTimeImmediate)
+      activePlayer = player
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  func cancel() {
+    if let player = activePlayer {
+      try? player.stop(atTime: CHHapticTimeImmediate)
+      activePlayer = nil
+    }
+  }
+
+  func complete() -> Bool {
+    guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
+      return false
+    }
+    cancel()
+    guard let engine = ensureEngine() else {
+      return false
+    }
+    let snap = CHHapticEvent(
+      eventType: .hapticTransient,
+      parameters: [
+        CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
+        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.75),
+      ],
+      relativeTime: 0
+    )
+    do {
+      let pattern = try CHHapticPattern(events: [snap], parameters: [])
+      let player = try engine.makePlayer(with: pattern)
+      try player.start(atTime: CHHapticTimeImmediate)
+      activePlayer = player
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+#endif

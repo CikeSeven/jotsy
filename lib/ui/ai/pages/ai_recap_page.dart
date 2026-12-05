@@ -49,10 +49,12 @@ class AiRecapPage extends ConsumerStatefulWidget {
   const AiRecapPage({
     super.key,
     this.initialPreset = AiRecapPreset.thisWeek,
+    this.initialCustomRange,
     this.autoStart = false,
   });
 
   final AiRecapPreset initialPreset;
+  final AiRecapRange? initialCustomRange;
   final bool autoStart;
 
   @override
@@ -61,8 +63,10 @@ class AiRecapPage extends ConsumerStatefulWidget {
 
 class _AiRecapPageState extends ConsumerState<AiRecapPage> {
   final AiRecapController _controller = AiRecapController();
-  late AiRecapPreset _preset = widget.initialPreset;
-  AiRecapRange? _custom;
+  late AiRecapPreset _preset = widget.initialCustomRange != null
+      ? AiRecapPreset.custom
+      : widget.initialPreset;
+  late AiRecapRange? _custom = widget.initialCustomRange;
   AiRecapScope _scope = const AiRecapScope.all();
   late Set<AiRecapSection> _sections;
   String? _personaId;

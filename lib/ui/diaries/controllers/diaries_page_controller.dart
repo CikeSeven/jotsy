@@ -334,6 +334,7 @@ class DiariesPageController {
   /// 整页落进列表时其余卡片从这里让位（[MakeRoomController]）。
   Future<void> openCreateEditorWithDraftPrompt({
     bool fromCreateButton = false,
+    DiaryCreateInitialAction? initialAction,
   }) async {
     final target = _state._scopeController.createTarget();
     if (fromCreateButton) _state._makeRoom.captureBaseline();
@@ -342,12 +343,49 @@ class DiariesPageController {
       _state.ref,
       notebookId: target.notebookId,
       chapterId: target.chapterId,
+      initialAction: initialAction,
       fromCreateButton: fromCreateButton,
     );
     if (!_state.mounted || !result.opened) {
       return;
     }
     refreshAfterEditorReturn(createdDiaryId: result.createdDiaryId);
+  }
+
+  /// 直接续写指定草稿（时间线“此刻”下方的“继续写”胶囊）。
+  Future<void> openDraftById(String draftId) async {
+    final createdId = await Navigator.of(_state.context).push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (BuildContext _) => EditDiaryPage(
+          entryMode: EditDiaryEntryMode.create,
+          createDraftId: draftId,
+        ),
+      ),
+    );
+    if (!_state.mounted) return;
+    refreshAfterEditorReturn(
+      createdDiaryId: createdId is String ? createdId : null,
+    );
+  }
+
+  /// 多选态下长按某天日期锚：选中当前可见列表中属于该天的全部日记。
+  void selectDayEntries(DateTime day) {
+    final target = DateUtils.dateOnly(day);
+    final ids = <String>[
+      for (final item in _state._lastDisplayedItems)
+        if (DateUtils.dateOnly(item.diary.createdAt.toLocal()) == target)
+          item.diary.diaryId,
+    ];
+    if (ids.isEmpty) return;
+    _state.setState(() {
+      final allSelected = ids.every(_state._selectedDiaryIds.contains);
+      if (allSelected) {
+        _state._selectedDiaryIds.removeAll(ids);
+      } else {
+        _state._selectedDiaryIds.addAll(ids);
+        _state._selectionKeptOpen = false;
+      }
+    });
   }
 
   /// 批量置顶所选日记。
@@ -749,9 +787,11 @@ class DiariesPageController {
       MaterialPageRoute<void>(
         builder: (BuildContext context) => DiaryCardStylePage(
           settingsService: settingsService,
-          initialMode: _state._layoutMode == DiaryLayoutMode.waterfall
-              ? DiaryCardMode.waterfall
-              : DiaryCardMode.list,
+          initialMode: switch (_state._layoutMode) {
+            DiaryLayoutMode.list => DiaryCardMode.list,
+            DiaryLayoutMode.waterfall => DiaryCardMode.waterfall,
+            DiaryLayoutMode.timeline => DiaryCardMode.timeline,
+          },
         ),
       ),
     );

@@ -58,7 +58,7 @@ class DiarySelectionSurface extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final isLight = colorScheme.brightness == Brightness.light;
     final highlightAlpha = isLight ? 0.14 : 0.22;
-    final borderRadius = BorderRadius.circular(spec.radius);
+    final borderRadius = spec.resolvedBorderRadius(Directionality.of(context));
     final glass = spec.glass;
     // 只有玻璃才依赖显现作用域：实色卡片仍由外层 Opacity 淡入，不建立依赖。
     final reveal = glass ? GlassReveal.of(context) : 1.0;

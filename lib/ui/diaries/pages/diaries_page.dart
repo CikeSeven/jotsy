@@ -15,6 +15,7 @@ import 'package:node_diary/ui/app_surface/widgets/app_page_backdrop.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_export_flow.dart';
 import 'package:node_diary/ui/diaries/pages/archived_diaries_page.dart';
 import 'package:node_diary/ui/diaries/pages/diary_drafts_page.dart';
+import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/providers/diary_draft_providers.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
 import 'package:node_diary/ui/diaries/pages/diary_search_page.dart';
@@ -99,6 +100,18 @@ import '../controllers/diary_create_morph.dart';
 import 'package:node_diary/ui/widgets/launch_reveal.dart';
 import '../../ai/controllers/ai_chat_return_flow.dart';
 import '../../ai/providers/ai_chat_return_provider.dart';
+import '../../calendar/providers/calendar_focus_request_provider.dart';
+import '../../home/models/home_tab.dart';
+import '../../home/providers/home_tab_request_provider.dart';
+import '../../notebooks/providers/notebook_insights_providers.dart';
+import '../controllers/diary_timeline_controller.dart';
+import '../providers/diary_timeline_data_providers.dart';
+import '../sections/diary_timeline_section.dart';
+import '../viewmodels/diary_draft_list_item.dart';
+import '../viewmodels/diary_timeline_stats.dart';
+import '../widgets/diary_timeline/timeline_floating_pills.dart';
+import '../widgets/diary_timeline/timeline_jump_sheet.dart';
+import '../widgets/diary_timeline/timeline_sticky_anchor.dart';
 
 part '../controllers/diaries_page_feedback.dart';
 part '../controllers/diary_list_transition_coordinator.dart';
@@ -291,6 +304,9 @@ class _DiariesPage extends ConsumerState<DiariesPage>
   late final DiariesTagBatchController _tagBatchController;
   late final DiariesReadingSelectionController _readingSelection;
   late final DiariesSelectAllController _selectAll;
+  final DiaryTimelineController _timelineController = DiaryTimelineController();
+  double _lastTopBarBottomY = 120;
+  int _firstWeekday = DateTime.monday;
 
   // ==================== 日记本卡组 ====================
   /// 右滑 / 点切换胶囊拉出的日记本卡组（见 [NotebookSwitcherController]）。
@@ -416,6 +432,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     _pullHint.dispose();
     _listSwitchMotion.dispose();
     _makeRoom.dispose();
+    _timelineController.dispose();
     super.dispose();
   }
 
@@ -484,6 +501,21 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         _scopeController.handleScopeIdChanged(next);
       },
     );
+    ref.listen<TimelineJumpRequest?>(timelineJumpRequestProvider, (
+      _,
+      TimelineJumpRequest? req,
+    ) {
+      if (req == null) return;
+      ref.read(timelineJumpRequestProvider.notifier).clear(req.token);
+      if (_layoutMode != DiaryLayoutMode.timeline) {
+        setState(() => _layoutMode = DiaryLayoutMode.timeline);
+        _controller._persistViewPreferences();
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_jumpTimelineToDate(req.targetDay, recordReturn: false));
+      });
+    });
     // 日记本里只列本子里用到的标签（已选的保留，好让用户取消）。
     final scopeTagIds = scopeResolution.isAll
         ? null
@@ -511,13 +543,22 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         _controller.loadViewPreferencesIfNeeded(settingsService);
         // 日记本里按本子自己的排序，不用全局排序偏好。
         final notebookSort = scopeResolution.sort;
-        final sortMode = notebookSort == null
+        final rawSortMode = notebookSort == null
             ? _sortMode
             : diarySortModeForNotebook(notebookSort);
+        final isTimeline = _layoutMode == DiaryLayoutMode.timeline;
+        final isBookOrder =
+            scopeResolution.scope is DiaryNotebookScope &&
+            (scopeResolution.scope as DiaryNotebookScope).bookOrder;
+        final sortMode = isTimeline && !isBookOrder
+            ? timelineEffectiveSortMode(rawSortMode)
+            : rawSortMode;
+        final ignorePinned = isTimeline && !isBookOrder;
         final currentPagingSignature = _buildPagingSignature(
           filterState,
           sortMode: sortMode,
           scope: scopeResolution.scope,
+          ignorePinned: ignorePinned,
         );
         _syncPagingStateWithFilterSignature(currentPagingSignature);
         final diaryPageQuery = DiaryPageQuery(
@@ -526,6 +567,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
           limit: _visibleDiaryLimit,
           sortMode: sortMode,
           scope: scopeResolution.scope,
+          ignorePinned: ignorePinned,
         );
         final diariesAsync = ref.watch(pagedDiariesProvider(diaryPageQuery));
         final latestPage = diariesAsync.asData?.value;
@@ -723,6 +765,10 @@ class _DiariesPage extends ConsumerState<DiariesPage>
             _tagSectionTopGap +
             _tagBarHeight +
             _tagSectionBottomGap;
+        _lastTopBarBottomY = fastScrollPinnedExtent;
+        if (isTimeline) {
+          _firstWeekday = watchGoalFirstWeekday(context, ref);
+        }
         final fastScrollPadding = EdgeInsets.only(
           top:
               (glassTopBars ? viewPadding.top : 0) +
@@ -764,334 +810,492 @@ class _DiariesPage extends ConsumerState<DiariesPage>
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _handlePrimaryScrollNotification,
                   // 快速滚动条叠在列表右缘，替代桌面上默认的滚动条。
-                  child: DiariesFastScroller(
-                    query: diaryPageQuery,
-                    items: displayedItems,
-                    hasMore: hasMoreDiaries,
-                    listKey: _listSliverKey,
-                    chapterTitles: DiariesFastScroller.chapterTitlesFor(
-                      scopeResolution.scope,
-                      currentNotebook,
-                    ),
-                    onNeedItems: _ensureDiaryLimit,
-                    pinnedExtent: fastScrollPinnedExtent,
-                    padding: fastScrollPadding,
-                    enabled: !_tagFiltersExpanded,
-                    child: CustomScrollView(
-                      key: PageStorageKey<String>(
-                        'diaries_scroll_${_layoutMode.name}',
-                      ),
-                      scrollBehavior: ScrollConfiguration.of(
-                        context,
-                      ).copyWith(scrollbars: false),
-                      slivers: <Widget>[
-                        DiariesHeaderSliver(
-                          pinned: _isSelectionMode,
-                          height: _headerCollapsibleHeight,
-                          glass: glassTopBars,
-                          topInset: viewPadding.top,
-                          link: _topBarLink,
-                          backgroundColor: solidBarColor,
-                          // 刊头不收进内容列：首页各 Tab 的页头标题在任何
-                          // 宽度下都距左缘 16，切换 Tab 时停在同一位置
-                          // （#308）。
-                          child: SizedBox(
-                            key: _switcherHeaderKey,
-                            height: _headerCollapsibleHeight,
-                            child: LaunchReveal(
-                              slot: LaunchRevealSlot.masthead,
-                              // 只让顶栏随草稿份数与（多选时）列表的完整
-                              // 时间轴重建，不牵动整页。
-                              child: Consumer(
-                                builder: (context, ref, _) {
-                                  // 多选且列表还有没加载的部分时才订阅时间轴
-                                  // （只带键、不带正文），用来判断是否已全选
-                                  // 与所选是否全部已置顶；平时不多一条查询。
-                                  final timeline =
-                                      _isSelectionMode && hasMoreDiaries
-                                      ? ref
-                                            .watch(
-                                              diaryTimelineProvider(
-                                                diaryPageQuery.timelineKey,
-                                              ),
-                                            )
-                                            .value
-                                      : null;
-                                  final summary = _isSelectionMode
-                                      ? _selectAll.summaryOf(
-                                          loadedItems: displayedItems,
-                                          timeline: timeline,
-                                          hasMore: hasMoreDiaries,
-                                        )
-                                      : DiarySelectionSummary.none;
-                                  return DiaryHeadSection(
-                                    isSelectionMode: _isSelectionMode,
-                                    selectedCount: _selectedDiaryIds.length,
-                                    onCancelSelection:
-                                        _controller.clearSelection,
-                                    allSelected: summary.allSelected,
-                                    onToggleSelectAll: () => unawaited(
-                                      _selectAll.toggle(
-                                        allSelected: summary.allSelected,
-                                      ),
-                                    ),
-                                    isPinActionUnpin: summary.allPinned,
-                                    onPinSelected: () => unawaited(
-                                      _controller.pinSelectedDiaries(
-                                        unpin: summary.allPinned,
-                                      ),
-                                    ),
-                                    onArchiveSelected: () => unawaited(
-                                      _controller.archiveSelectedDiaries(),
-                                    ),
-                                    onSetTagsSelected: () => unawaited(
-                                      _tagBatchController.editSelectedTags(),
-                                    ),
-                                    onExportSelected: () => unawaited(
-                                      _controller.exportSelectedDiaries(),
-                                    ),
-                                    onDeleteSelected: () => unawaited(
-                                      _controller.deleteSelectedDiaries(),
-                                    ),
-                                    // 日记本功能关闭时多选栏不给收录 / 移出 / 移动。
-                                    onAddToNotebookSelected: !notebooksEnabled
-                                        ? null
-                                        : () => unawaited(
-                                            _membershipController
-                                                .addSelectedToNotebooks(),
-                                          ),
-                                    onRemoveFromNotebookSelected:
-                                        manualNotebook == null
-                                        ? null
-                                        : () => unawaited(
-                                            _membershipController
-                                                .removeSelectedFromCurrent(),
-                                          ),
-                                    onMoveToNotebookSelected:
-                                        manualNotebook == null
-                                        ? null
-                                        : () => unawaited(
-                                            _membershipController
-                                                .moveSelectedToNotebook(),
-                                          ),
-                                    onOpenDrafts: _controller.openDraftsPage,
-                                    draftCount:
-                                        ref
-                                            .watch(diaryDraftCountProvider)
-                                            .value ??
-                                        0,
-                                    viewOptions: _controller.viewMenuOptions(
-                                      notebooksEnabled: notebooksEnabled,
-                                    ),
-                                    onOpenSearchPage:
-                                        _controller.openSearchPage,
-                                    onOpenAi: ref.watch(aiHubAvailableProvider)
-                                        ? () => unawaited(
-                                            openAiAssistant(context, ref),
-                                          )
-                                        : null,
-                                    searchHint: scopeResolution.isAll
-                                        ? null
-                                        : context.l10n.notebookSearchIn(
-                                            NotebookSwitcherChip.labelFor(
-                                              context,
-                                              currentNotebook,
-                                              unfiled:
-                                                  scopeResolution.isUnfiled,
-                                            ),
-                                          ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
+                  child: Stack(
+                    children: <Widget>[
+                      DiariesFastScroller(
+                        query: diaryPageQuery,
+                        items: displayedItems,
+                        hasMore: hasMoreDiaries,
+                        listKey: _listSliverKey,
+                        chapterTitles: DiariesFastScroller.chapterTitlesFor(
+                          scopeResolution.scope,
+                          currentNotebook,
                         ),
-                        tagHeader(contentInset),
-                        // 顶栏下缘看得见时（玻璃顶栏，或日记区域有背景、实色
-                        // 栏与透明页面底分开），第一张卡片（或日记本头部卡片）
-                        // 贴着它显得挤：留出四个 Tab 统一的顶部间距
-                        // kHomeTopContentGap，与日历、探索、设置的第一块内容
-                        // 离顶栏一样远。放成随内容滚走的普通 sliver，而不是
-                        // 加高固定的标签栏：滚动后不多占顶栏。经典且无背景时
-                        // 栏与页面同色、下缘看不出来，不插入，布局与改版前
-                        // 逐像素一致。
-                        if (topContentGap > 0)
-                          SliverToBoxAdapter(
-                            key: const ValueKey<String>(
-                              'diaries_top_content_gap',
-                            ),
-                            child: SizedBox(height: topContentGap),
+                        onNeedItems: _ensureDiaryLimit,
+                        pinnedExtent: fastScrollPinnedExtent,
+                        padding: fastScrollPadding,
+                        enabled: !_tagFiltersExpanded,
+                        child: CustomScrollView(
+                          key: PageStorageKey<String>(
+                            'diaries_scroll_${_layoutMode.name}',
                           ),
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: contentInset,
-                          ),
-                          sliver: NotebookHeaderSliver(
-                            notebook: currentNotebook,
-                            horizontalMargin: cardSideMargin,
-                            onAction: (NotebookAction action) => unawaited(
-                              _scopeController.handleHeaderAction(action),
-                            ),
-                            onExportBook: () =>
-                                unawaited(_scopeController.exportBook()),
-                            onAddDiaries: manualNotebook == null
-                                ? null
-                                : () => unawaited(
-                                    _scopeController.openAddDiaries(),
-                                  ),
-                            onOpenContents: manualNotebook == null
-                                ? null
-                                : () => unawaited(
-                                    _scopeController.openContents(),
-                                  ),
-                            onOpenInsights: () =>
-                                unawaited(_scopeController.openInsights()),
-                            selectedChapterId: scopeResolution.state.chapterId,
-                            unassignedChapterOnly:
-                                scopeResolution.state.unassignedChapterOnly,
-                            onSelectChapter: _scopeController.selectChapter,
-                            onOpenNotebook: (String id) =>
-                                unawaited(_scopeController.enter(id)),
-                            onCreateChild: () =>
-                                unawaited(_scopeController.createChild()),
-                          ),
-                        ),
-                        KeyedSubtree(
-                          key: _listSliverKey,
-                          child: SliverPadding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: contentInset,
-                            ),
-                            sliver:
-                                // 数据状态优先级：
-                                // 1) 首屏加载且无缓存；
-                                // 2) 首屏错误且无缓存；
-                                // 3) 渲染列表/空态内容。
-                                diariesAsync.isLoading && displayedItems.isEmpty
-                                ? SliverFillRemaining(
-                                    hasScrollBody: false,
-                                    child: switchReveal(
-                                      const DelayedLoadingIndicator(size: 22),
-                                    ),
-                                  )
-                                : diariesAsync.hasError &&
-                                      displayedItems.isEmpty
-                                ? SliverFillRemaining(
-                                    hasScrollBody: false,
-                                    child: switchReveal(
-                                      Center(
-                                        child: Text(
-                                          context.l10n.autoT0127(
-                                            diariesAsync.asError?.error
-                                                    .toString() ??
-                                                '',
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : DiariesListSection(
-                                    key: ValueKey<String>(
-                                      'diaries_list_${_layoutMode.name}',
-                                    ),
-                                    diaries: displayedItems,
-                                    commentCounts:
-                                        ref
-                                            .watch(diaryCommentCountsProvider)
-                                            .value ??
-                                        const <String, int>{},
-                                    layoutMode: _layoutMode,
-                                    availableWidth: listWidth,
-                                    minWaterfallColumns:
-                                        layout.minWaterfallColumns,
-                                    isSelectionMode: _isSelectionMode,
-                                    selectedDiaryIds: _selectedDiaryIds,
-                                    // 双栏：卡片带阅读环，点按在右栏阅读（未
-                                    // 解封胶囊也在右栏显示封存页），不抓取
-                                    // 封面做共享元素。
-                                    readingRing: twoPane,
-                                    readingDiaryId: readingId,
-                                    readingCardLocator: _readingCardLocator,
-                                    enableCoverHero: !twoPane,
-                                    opensLockedCapsulePage: !twoPane,
-                                    maxVisibleTags: diaryCardTagLimit,
-                                    cardStyle: cardStyle,
-                                    switchMotion: _listSwitchMotion,
-                                    moodPalette: ref.watch(
-                                      diaryMoodPaletteProvider,
-                                    ),
-                                    pendingHideDiaryIds: _pendingHideDiaryIds,
-                                    appearingDiaryIds: _appearingDiaryIds,
-                                    hiddenDiaryIds: _optimisticHiddenDiaryIds,
-                                    animateChanges: true,
-                                    makeRoom: _makeRoom,
-                                    onOpenEditor: _controller.openDiary,
-                                    onToggleSelection: (noteId, forceSelect) =>
-                                        _controller.toggleSelection(
-                                          noteId,
-                                          forceSelect: forceSelect,
-                                        ),
-                                    onArchiveDiary: swipeArchiveEnabled
-                                        ? (diaryId) => unawaited(
-                                            _controller.archiveDiaryBySwipe(
-                                              diaryId,
-                                            ),
-                                          )
-                                        : null,
-                                    isSearchResultEmpty: false,
-                                    selectionAnchor: _selectionAnchor,
-                                    menuActions: _controller.menuActions(
-                                      notebooksEnabled: notebooksEnabled,
-                                    ),
-                                    sectionHeaderBuilder: _bookSectionHeaders(
-                                      scopeResolution,
-                                      displayedItems,
-                                    ),
-                                    // 日记本里没筛选时的空列表：“这本还空着”。
-                                    emptyState:
-                                        currentNotebook != null &&
-                                            filterState.selectedTagIds.isEmpty
-                                        ? NotebookEmptyState(
-                                            onWriteFirst: manualNotebook == null
-                                                ? null
-                                                : () => unawaited(
-                                                    _controller
-                                                        .openCreateEditorWithDraftPrompt(),
-                                                  ),
-                                            onPickExisting:
-                                                manualNotebook == null
-                                                ? null
-                                                : () => unawaited(
-                                                    _scopeController
-                                                        .openAddDiaries(),
-                                                  ),
-                                          )
-                                        : null,
-                                  ),
-                          ),
-                        ),
-                        // 还有下一页时常驻一个固定高度的槽位（加载前后
-                        // 列表底部不跳），指示器只在下一页真正加载且超过
-                        // 300ms 时出现：常驻的循环指示器即使滚出屏幕、
-                        // 切到其他 Tab 也会逐帧出帧耗电。
-                        if (hasMoreDiaries)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 6),
+                          scrollBehavior: ScrollConfiguration.of(
+                            context,
+                          ).copyWith(scrollbars: false),
+                          slivers: <Widget>[
+                            DiariesHeaderSliver(
+                              pinned: _isSelectionMode,
+                              height: _headerCollapsibleHeight,
+                              glass: glassTopBars,
+                              topInset: viewPadding.top,
+                              link: _topBarLink,
+                              backgroundColor: solidBarColor,
+                              // 刊头不收进内容列：首页各 Tab 的页头标题在任何
+                              // 宽度下都距左缘 16，切换 Tab 时停在同一位置
+                              // （#308）。
                               child: SizedBox(
-                                height: 18,
-                                child: diariesAsync.isLoading
-                                    ? const DelayedLoadingIndicator(size: 18)
-                                    : null,
+                                key: _switcherHeaderKey,
+                                height: _headerCollapsibleHeight,
+                                child: LaunchReveal(
+                                  slot: LaunchRevealSlot.masthead,
+                                  // 只让顶栏随草稿份数与（多选时）列表的完整
+                                  // 时间轴重建，不牵动整页。
+                                  child: Consumer(
+                                    builder: (context, ref, _) {
+                                      // 多选且列表还有没加载的部分时才订阅时间轴
+                                      // （只带键、不带正文），用来判断是否已全选
+                                      // 与所选是否全部已置顶；平时不多一条查询。
+                                      final timeline =
+                                          _isSelectionMode && hasMoreDiaries
+                                          ? ref
+                                                .watch(
+                                                  diaryTimelineProvider(
+                                                    diaryPageQuery.timelineKey,
+                                                  ),
+                                                )
+                                                .value
+                                          : null;
+                                      final summary = _isSelectionMode
+                                          ? _selectAll.summaryOf(
+                                              loadedItems: displayedItems,
+                                              timeline: timeline,
+                                              hasMore: hasMoreDiaries,
+                                            )
+                                          : DiarySelectionSummary.none;
+                                      return DiaryHeadSection(
+                                        isSelectionMode: _isSelectionMode,
+                                        selectedCount: _selectedDiaryIds.length,
+                                        onCancelSelection:
+                                            _controller.clearSelection,
+                                        allSelected: summary.allSelected,
+                                        onToggleSelectAll: () => unawaited(
+                                          _selectAll.toggle(
+                                            allSelected: summary.allSelected,
+                                          ),
+                                        ),
+                                        isPinActionUnpin: summary.allPinned,
+                                        onPinSelected: () => unawaited(
+                                          _controller.pinSelectedDiaries(
+                                            unpin: summary.allPinned,
+                                          ),
+                                        ),
+                                        onArchiveSelected: () => unawaited(
+                                          _controller.archiveSelectedDiaries(),
+                                        ),
+                                        onSetTagsSelected: () => unawaited(
+                                          _tagBatchController
+                                              .editSelectedTags(),
+                                        ),
+                                        onExportSelected: () => unawaited(
+                                          _controller.exportSelectedDiaries(),
+                                        ),
+                                        onDeleteSelected: () => unawaited(
+                                          _controller.deleteSelectedDiaries(),
+                                        ),
+                                        // 日记本功能关闭时多选栏不给收录 / 移出 / 移动。
+                                        onAddToNotebookSelected:
+                                            !notebooksEnabled
+                                            ? null
+                                            : () => unawaited(
+                                                _membershipController
+                                                    .addSelectedToNotebooks(),
+                                              ),
+                                        onRemoveFromNotebookSelected:
+                                            manualNotebook == null
+                                            ? null
+                                            : () => unawaited(
+                                                _membershipController
+                                                    .removeSelectedFromCurrent(),
+                                              ),
+                                        onMoveToNotebookSelected:
+                                            manualNotebook == null
+                                            ? null
+                                            : () => unawaited(
+                                                _membershipController
+                                                    .moveSelectedToNotebook(),
+                                              ),
+                                        onOpenDrafts:
+                                            _controller.openDraftsPage,
+                                        draftCount:
+                                            ref
+                                                .watch(diaryDraftCountProvider)
+                                                .value ??
+                                            0,
+                                        viewOptions: _controller
+                                            .viewMenuOptions(
+                                              notebooksEnabled:
+                                                  notebooksEnabled,
+                                            ),
+                                        onOpenSearchPage:
+                                            _controller.openSearchPage,
+                                        onOpenAi:
+                                            ref.watch(aiHubAvailableProvider)
+                                            ? () => unawaited(
+                                                openAiAssistant(context, ref),
+                                              )
+                                            : null,
+                                        searchHint: scopeResolution.isAll
+                                            ? null
+                                            : context.l10n.notebookSearchIn(
+                                                NotebookSwitcherChip.labelFor(
+                                                  context,
+                                                  currentNotebook,
+                                                  unfiled:
+                                                      scopeResolution.isUnfiled,
+                                                ),
+                                              ),
+                                      );
+                                    },
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        SliverToBoxAdapter(
-                          // 底部留白用于避让 Home 底部导航和 FAB。
-                          child: SizedBox(height: listBottomOffset),
+                            tagHeader(contentInset),
+                            // 顶栏下缘看得见时（玻璃顶栏，或日记区域有背景、实色
+                            // 栏与透明页面底分开），第一张卡片（或日记本头部卡片）
+                            // 贴着它显得挤：留出四个 Tab 统一的顶部间距
+                            // kHomeTopContentGap，与日历、探索、设置的第一块内容
+                            // 离顶栏一样远。放成随内容滚走的普通 sliver，而不是
+                            // 加高固定的标签栏：滚动后不多占顶栏。经典且无背景时
+                            // 栏与页面同色、下缘看不出来，不插入，布局与改版前
+                            // 逐像素一致。
+                            if (topContentGap > 0)
+                              SliverToBoxAdapter(
+                                key: const ValueKey<String>(
+                                  'diaries_top_content_gap',
+                                ),
+                                child: SizedBox(height: topContentGap),
+                              ),
+                            SliverPadding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: contentInset,
+                              ),
+                              sliver: NotebookHeaderSliver(
+                                notebook: currentNotebook,
+                                horizontalMargin: cardSideMargin,
+                                onAction: (NotebookAction action) => unawaited(
+                                  _scopeController.handleHeaderAction(action),
+                                ),
+                                onExportBook: () =>
+                                    unawaited(_scopeController.exportBook()),
+                                onAddDiaries: manualNotebook == null
+                                    ? null
+                                    : () => unawaited(
+                                        _scopeController.openAddDiaries(),
+                                      ),
+                                onOpenContents: manualNotebook == null
+                                    ? null
+                                    : () => unawaited(
+                                        _scopeController.openContents(),
+                                      ),
+                                onOpenInsights: () =>
+                                    unawaited(_scopeController.openInsights()),
+                                selectedChapterId:
+                                    scopeResolution.state.chapterId,
+                                unassignedChapterOnly:
+                                    scopeResolution.state.unassignedChapterOnly,
+                                onSelectChapter: _scopeController.selectChapter,
+                                onOpenNotebook: (String id) =>
+                                    unawaited(_scopeController.enter(id)),
+                                onCreateChild: () =>
+                                    unawaited(_scopeController.createChild()),
+                              ),
+                            ),
+                            KeyedSubtree(
+                              key: _listSliverKey,
+                              child: SliverPadding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: contentInset,
+                                ),
+                                sliver:
+                                    // 数据状态优先级：
+                                    // 1) 首屏加载且无缓存；
+                                    // 2) 首屏错误且无缓存；
+                                    // 3) 渲染列表/空态内容。
+                                    diariesAsync.isLoading &&
+                                        displayedItems.isEmpty
+                                    ? SliverFillRemaining(
+                                        hasScrollBody: false,
+                                        child: switchReveal(
+                                          const DelayedLoadingIndicator(
+                                            size: 22,
+                                          ),
+                                        ),
+                                      )
+                                    : diariesAsync.hasError &&
+                                          displayedItems.isEmpty
+                                    ? SliverFillRemaining(
+                                        hasScrollBody: false,
+                                        child: switchReveal(
+                                          Center(
+                                            child: Text(
+                                              context.l10n.autoT0127(
+                                                diariesAsync.asError?.error
+                                                        .toString() ??
+                                                    '',
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : isTimeline
+                                    ? DiaryTimelineSection(
+                                        key: const ValueKey<String>(
+                                          'diaries_list_timeline',
+                                        ),
+                                        diaries: displayedItems,
+                                        query: diaryPageQuery,
+                                        cardStyle: cardStyle,
+                                        moodPalette: ref.watch(
+                                          diaryMoodPaletteProvider,
+                                        ),
+                                        availableWidth: listWidth,
+                                        selectedDiaryIds: _selectedDiaryIds,
+                                        isSelectionMode: _isSelectionMode,
+                                        readingDiaryId: readingId,
+                                        swipeArchiveEnabled:
+                                            swipeArchiveEnabled,
+                                        commentCounts:
+                                            ref
+                                                .watch(
+                                                  diaryCommentCountsProvider,
+                                                )
+                                                .value ??
+                                            const <String, int>{},
+                                        timelineController: _timelineController,
+                                        onOpenDiary: _controller.openDiary,
+                                        onOpenDiaryId: (String id) =>
+                                            _controller.openPreview(id),
+                                        onToggleSelection:
+                                            (noteId, forceSelect) =>
+                                                _controller.toggleSelection(
+                                                  noteId,
+                                                  forceSelect: forceSelect,
+                                                ),
+                                        onSelectDayEntries:
+                                            _controller.selectDayEntries,
+                                        onCreateDiary: () => unawaited(
+                                          _controller
+                                              .openCreateEditorWithDraftPrompt(),
+                                        ),
+                                        onCreatePhotoDiary:
+                                            AppPlatform.supportsCameraCapture
+                                            ? () => unawaited(
+                                                _controller
+                                                    .openCreateEditorWithDraftPrompt(
+                                                      initialAction:
+                                                          DiaryCreateInitialAction
+                                                              .camera,
+                                                    ),
+                                              )
+                                            : null,
+                                        onCreateVoiceDiary:
+                                            AppPlatform.supportsAudioRecording
+                                            ? () => unawaited(
+                                                _controller
+                                                    .openCreateEditorWithDraftPrompt(
+                                                      initialAction:
+                                                          DiaryCreateInitialAction
+                                                              .voice,
+                                                    ),
+                                              )
+                                            : null,
+                                        onResumeDraft:
+                                            (DiaryDraftListItem draft) =>
+                                                unawaited(
+                                                  _controller.openDraftById(
+                                                    draft.draftId,
+                                                  ),
+                                                ),
+                                        onJumpToDate: (DateTime day) =>
+                                            unawaited(_jumpTimelineToDate(day)),
+                                        onOpenJumpSheet: () =>
+                                            unawaited(_openTimelineJumpSheet()),
+                                        onOpenChapterDirectory: () => unawaited(
+                                          _openTimelineChapterDirectory(
+                                            currentNotebook,
+                                          ),
+                                        ),
+                                        onArchiveDiary: swipeArchiveEnabled
+                                            ? (diaryId) => unawaited(
+                                                _controller.archiveDiaryBySwipe(
+                                                  diaryId,
+                                                ),
+                                              )
+                                            : null,
+                                        menuActions: _controller.menuActions(
+                                          notebooksEnabled: notebooksEnabled,
+                                        ),
+                                        readingCardLocator: _readingCardLocator,
+                                        switchMotion: _listSwitchMotion,
+                                        isBookOrder: isBookOrder,
+                                        notebookId: currentNotebook?.id,
+                                        bookChapters:
+                                            currentNotebook?.payload.chapters ??
+                                            const <NotebookChapter>[],
+                                        releaseStartSwipe:
+                                            notebooksEnabled &&
+                                            !_isSelectionMode &&
+                                            !_tagFiltersExpanded,
+                                        emptyState:
+                                            currentNotebook != null &&
+                                                filterState
+                                                    .selectedTagIds
+                                                    .isEmpty
+                                            ? NotebookEmptyState(
+                                                onWriteFirst:
+                                                    manualNotebook == null
+                                                    ? null
+                                                    : () => unawaited(
+                                                        _controller
+                                                            .openCreateEditorWithDraftPrompt(),
+                                                      ),
+                                                onPickExisting:
+                                                    manualNotebook == null
+                                                    ? null
+                                                    : () => unawaited(
+                                                        _scopeController
+                                                            .openAddDiaries(),
+                                                      ),
+                                              )
+                                            : null,
+                                      )
+                                    : DiariesListSection(
+                                        key: ValueKey<String>(
+                                          'diaries_list_${_layoutMode.name}',
+                                        ),
+                                        diaries: displayedItems,
+                                        commentCounts:
+                                            ref
+                                                .watch(
+                                                  diaryCommentCountsProvider,
+                                                )
+                                                .value ??
+                                            const <String, int>{},
+                                        layoutMode: _layoutMode,
+                                        availableWidth: listWidth,
+                                        minWaterfallColumns:
+                                            layout.minWaterfallColumns,
+                                        isSelectionMode: _isSelectionMode,
+                                        selectedDiaryIds: _selectedDiaryIds,
+                                        // 双栏：卡片带阅读环，点按在右栏阅读（未
+                                        // 解封胶囊也在右栏显示封存页），不抓取
+                                        // 封面做共享元素。
+                                        readingRing: twoPane,
+                                        readingDiaryId: readingId,
+                                        readingCardLocator: _readingCardLocator,
+                                        enableCoverHero: !twoPane,
+                                        opensLockedCapsulePage: !twoPane,
+                                        maxVisibleTags: diaryCardTagLimit,
+                                        cardStyle: cardStyle,
+                                        switchMotion: _listSwitchMotion,
+                                        moodPalette: ref.watch(
+                                          diaryMoodPaletteProvider,
+                                        ),
+                                        pendingHideDiaryIds:
+                                            _pendingHideDiaryIds,
+                                        appearingDiaryIds: _appearingDiaryIds,
+                                        hiddenDiaryIds:
+                                            _optimisticHiddenDiaryIds,
+                                        animateChanges: true,
+                                        makeRoom: _makeRoom,
+                                        onOpenEditor: _controller.openDiary,
+                                        onToggleSelection:
+                                            (noteId, forceSelect) =>
+                                                _controller.toggleSelection(
+                                                  noteId,
+                                                  forceSelect: forceSelect,
+                                                ),
+                                        onArchiveDiary: swipeArchiveEnabled
+                                            ? (diaryId) => unawaited(
+                                                _controller.archiveDiaryBySwipe(
+                                                  diaryId,
+                                                ),
+                                              )
+                                            : null,
+                                        isSearchResultEmpty: false,
+                                        selectionAnchor: _selectionAnchor,
+                                        menuActions: _controller.menuActions(
+                                          notebooksEnabled: notebooksEnabled,
+                                        ),
+                                        sectionHeaderBuilder:
+                                            _bookSectionHeaders(
+                                              scopeResolution,
+                                              displayedItems,
+                                            ),
+                                        // 日记本里没筛选时的空列表：“这本还空着”。
+                                        emptyState:
+                                            currentNotebook != null &&
+                                                filterState
+                                                    .selectedTagIds
+                                                    .isEmpty
+                                            ? NotebookEmptyState(
+                                                onWriteFirst:
+                                                    manualNotebook == null
+                                                    ? null
+                                                    : () => unawaited(
+                                                        _controller
+                                                            .openCreateEditorWithDraftPrompt(),
+                                                      ),
+                                                onPickExisting:
+                                                    manualNotebook == null
+                                                    ? null
+                                                    : () => unawaited(
+                                                        _scopeController
+                                                            .openAddDiaries(),
+                                                      ),
+                                              )
+                                            : null,
+                                      ),
+                              ),
+                            ),
+                            // 还有下一页时常驻一个固定高度的槽位（加载前后
+                            // 列表底部不跳），指示器只在下一页真正加载且超过
+                            // 300ms 时出现：常驻的循环指示器即使滚出屏幕、
+                            // 切到其他 Tab 也会逐帧出帧耗电。
+                            if (hasMoreDiaries)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: SizedBox(
+                                    height: 18,
+                                    child: diariesAsync.isLoading
+                                        ? const DelayedLoadingIndicator(
+                                            size: 18,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            SliverToBoxAdapter(
+                              // 底部留白用于避让 Home 底部导航和 FAB。
+                              child: SizedBox(height: listBottomOffset),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      if (isTimeline)
+                        _buildTimelineOverlays(
+                          context: context,
+                          isBookOrder: isBookOrder,
+                          cardStyle: cardStyle,
+                          contentInset: contentInset,
+                          cardSideMargin: cardSideMargin,
+                          stickyTopOffset: fastScrollPinnedExtent + 8,
+                          bottomClearance:
+                              viewPadding.bottom + (cornerFab ? 72 : 18),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -1191,6 +1395,9 @@ class _DiariesPage extends ConsumerState<DiariesPage>
                                     child: DiaryDetailPane(
                                       diary: readingItem,
                                       host: _readingSelection.host,
+                                      showTimelineShortcutsHint:
+                                          _layoutMode ==
+                                          DiaryLayoutMode.timeline,
                                       paging: readingItem == null
                                           ? null
                                           : _readingSelection.pagingFor(
@@ -1253,13 +1460,48 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     );
   }
 
-  /// 日记页的按键：卡组开着时 Esc 先收起它，其余交给双栏阅读的方向键处理。
+  /// 日记页的按键：卡组开着时 Esc 先收起它，时间线模式下接管桌面跳转快捷键，
+  /// 其余交给双栏阅读的方向键处理。
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (_switcherVisible &&
         event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       if (!_switcher.closeDeckMenu()) _switcher.close();
       return KeyEventResult.handled;
+    }
+    if (AppPlatform.isDesktop &&
+        _layoutMode == DiaryLayoutMode.timeline &&
+        event is KeyDownEvent &&
+        !_isSelectionMode) {
+      final hw = HardwareKeyboard.instance;
+      final primaryMod = AppPlatform.isMacOS
+          ? hw.isMetaPressed
+          : hw.isControlPressed;
+      if (primaryMod &&
+          !hw.isAltPressed &&
+          event.logicalKey == LogicalKeyboardKey.keyG) {
+        unawaited(_openTimelineJumpSheet());
+        return KeyEventResult.handled;
+      }
+      if (hw.isAltPressed &&
+          !primaryMod &&
+          (event.logicalKey == LogicalKeyboardKey.arrowUp ||
+              event.logicalKey == LogicalKeyboardKey.arrowDown)) {
+        final delta = event.logicalKey == LogicalKeyboardKey.arrowDown ? 1 : -1;
+        unawaited(_stepTimelineDay(delta));
+        return KeyEventResult.handled;
+      }
+      if (!primaryMod &&
+          !hw.isAltPressed &&
+          event.logicalKey == LogicalKeyboardKey.home) {
+        unawaited(
+          _timelineController.scrollToTop(
+            context,
+            _resolveListScrollController(),
+          ),
+        );
+        return KeyEventResult.handled;
+      }
     }
     return _readingSelection.handleKeyEvent(node, event);
   }
@@ -1415,6 +1657,16 @@ class _DiariesPage extends ConsumerState<DiariesPage>
       _requestLoadMoreDiaries();
     }
 
+    if (_layoutMode == DiaryLayoutMode.timeline &&
+        (notification is ScrollUpdateNotification ||
+            notification is ScrollEndNotification)) {
+      _timelineController.handleScroll(
+        metrics: notification.metrics,
+        topBarBottomY: _lastTopBarBottomY,
+        trackReturnDismiss: notification is ScrollUpdateNotification,
+      );
+    }
+
     if (notification is ScrollEndNotification) {
       _fabScrollDeltaAccumulator = 0;
       return false;
@@ -1565,11 +1817,12 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     DiaryFilterState filterState, {
     required DiarySortMode sortMode,
     required DiaryListScope scope,
+    bool ignorePinned = false,
   }) {
     final normalizedKeyword = filterState.keyword.trim();
     final sortedTagIds = filterState.selectedTagIds.toList()..sort();
     return '$normalizedKeyword|${sortedTagIds.join(",")}|${sortMode.name}'
-        '|$scope';
+        '|$scope|$ignorePinned';
   }
 
   /// 同步分页状态与筛选条件。
@@ -1623,5 +1876,245 @@ class _DiariesPage extends ConsumerState<DiariesPage>
     }
     _fabVisibleByScroll = visible;
     widget.onFabVisibilityChanged?.call(visible);
+  }
+
+  ScrollController? _resolveListScrollController() {
+    final ctx = _listScrollContext;
+    if (ctx != null && ctx.mounted) {
+      final primary = PrimaryScrollController.maybeOf(ctx);
+      if (primary != null) return primary;
+    }
+    return PrimaryScrollController.maybeOf(context);
+  }
+
+  TimelineJumpIndex _currentTimelineJumpIndex() {
+    final query = _currentDiaryPageQuery;
+    if (query == null) return TimelineJumpIndex.empty;
+    final overviews =
+        ref.read(timelineOverviewsProvider(query.scope)).value ??
+        const <ExploreDiaryOverview>[];
+    if (overviews.isNotEmpty) {
+      return TimelineJumpIndex.fromOverviews(
+        overviews,
+        requiredTagIds: query.requiredTagIds.toSet(),
+        keyword: query.keyword,
+      );
+    }
+    // 概览流尚未到达时用当前已加载列表兜底，确保跳转和拨盘即刻可用。
+    final fallback = <ExploreDiaryOverview>[
+      for (final item in _lastDisplayedItems)
+        ExploreDiaryOverview(
+          diaryId: item.diary.diaryId,
+          title: item.diary.title,
+          contentText: item.diary.contentText,
+          metadata: item.diary.metadata,
+          createdAt: item.diary.createdAt,
+          updatedAt: item.diary.updatedAt,
+          tags: item.tags,
+          cover: item.diary.cover,
+        ),
+    ];
+    return TimelineJumpIndex.fromOverviews(fallback);
+  }
+
+  Future<void> _jumpTimelineToDate(
+    DateTime day, {
+    bool recordReturn = true,
+  }) async {
+    final behavior = ref.read(diaryTimelineBehaviorProvider);
+    final index = _currentTimelineJumpIndex();
+    await _timelineController.jumpToDate(
+      context: context,
+      targetDate: day,
+      index: index,
+      scrollController: _resolveListScrollController(),
+      recordReturnTicket: recordReturn && behavior.jumpBack,
+      onEnsureLoaded: (int count) async {
+        _ensureDiaryLimit(count);
+      },
+    );
+  }
+
+  Future<void> _stepTimelineDay(int delta) async {
+    final index = _currentTimelineJumpIndex();
+    await _timelineController.stepDay(
+      context: context,
+      delta: delta,
+      index: index,
+      scrollController: _resolveListScrollController(),
+      onEnsureLoaded: (int count) async {
+        _ensureDiaryLimit(count);
+      },
+    );
+  }
+
+  Future<void> _openTimelineJumpSheet() async {
+    final resolution = ref.read(homeNotebookScopeResolutionProvider);
+    final isBookOrder =
+        resolution.scope is DiaryNotebookScope &&
+        (resolution.scope as DiaryNotebookScope).bookOrder;
+    if (isBookOrder) {
+      await _openTimelineChapterDirectory(resolution.notebook);
+      return;
+    }
+    final index = _currentTimelineJumpIndex();
+    final features = ref.read(appFeaturesProvider);
+    final firstWeekday = _firstWeekday;
+    if (!mounted) return;
+    await showTimelineJumpSheet(
+      context,
+      index: index,
+      currentDate: _timelineController.currentAnchorDate,
+      firstWeekday: firstWeekday,
+      showOpenInCalendar: features.calendar,
+      onSelectDate: (DateTime day) => unawaited(_jumpTimelineToDate(day)),
+      onOpenInCalendar: features.calendar
+          ? (DateTime day) {
+              ref.read(calendarFocusRequestProvider.notifier).request(day);
+              ref
+                  .read(homeTabRequestProvider.notifier)
+                  .request(HomeTab.calendar);
+            }
+          : null,
+    );
+  }
+
+  Future<void> _openTimelineChapterDirectory(NotebookView? notebook) async {
+    if (notebook == null) return;
+    final chapters = notebook.payload.chapters;
+    final entryChapters =
+        ref.read(notebookEntryChaptersProvider(notebook.id)).value ??
+        const <String, String?>{};
+    final counts = <String?, int>{};
+    for (final cid in entryChapters.values) {
+      counts[cid] = (counts[cid] ?? 0) + 1;
+    }
+    await showTimelineChapterDirectorySheet(
+      context,
+      chapters: chapters,
+      countsByChapterId: counts,
+      onSelectChapterId: (String? cid) {
+        _timelineController.jumpToChapter(
+          context: context,
+          chapterKey: cid ?? '__unassigned__',
+        );
+      },
+    );
+  }
+
+  Widget _buildTimelineOverlays({
+    required BuildContext context,
+    required bool isBookOrder,
+    required DiaryCardStyle cardStyle,
+    required double contentInset,
+    required double cardSideMargin,
+    required double stickyTopOffset,
+    required double bottomClearance,
+  }) {
+    final behavior = ref.watch(diaryTimelineBehaviorProvider);
+    final calendarEnabled = ref.watch(
+      appFeaturesProvider.select((f) => f.calendar),
+    );
+    return ListenableBuilder(
+      listenable: _timelineController,
+      builder: (BuildContext context, Widget? _) {
+        final stickyDate = _timelineController.currentAnchorDate;
+        final showSticky =
+            !isBookOrder &&
+            behavior.sticky &&
+            cardStyle.timeline.anchor != TimelineAnchorStyle.none &&
+            _timelineController.showStickyAnchor &&
+            stickyDate != null;
+        final showReturn =
+            behavior.jumpBack && _timelineController.hasReturnTicket;
+        final showBackToday =
+            !isBookOrder &&
+            behavior.backToday &&
+            _timelineController.farFromToday;
+        if (!showSticky && !showReturn && !showBackToday) {
+          return const SizedBox.shrink();
+        }
+        final today = DateUtils.dateOnly(DateTime.now());
+        return Stack(
+          children: <Widget>[
+            if (showSticky)
+              PositionedDirectional(
+                top: stickyTopOffset,
+                start: contentInset + cardSideMargin,
+                child: TimelineStickyAnchor(
+                  date: stickyDate,
+                  movingDown: _timelineController.anchorMovingDown,
+                  isToday: stickyDate == today,
+                  dialEnabled: behavior.anchorDial,
+                  onTap: () {
+                    switch (behavior.anchorTap) {
+                      case TimelineAnchorTap.start:
+                        if (_timelineController.isAtStartOfDate(
+                          stickyDate,
+                          topBarBottomY: _lastTopBarBottomY,
+                        )) {
+                          unawaited(_openTimelineJumpSheet());
+                        } else {
+                          unawaited(
+                            _jumpTimelineToDate(
+                              stickyDate,
+                              recordReturn: false,
+                            ),
+                          );
+                        }
+                      case TimelineAnchorTap.jump:
+                        unawaited(_openTimelineJumpSheet());
+                      case TimelineAnchorTap.calendar:
+                        if (calendarEnabled) {
+                          ref
+                              .read(calendarFocusRequestProvider.notifier)
+                              .request(stickyDate);
+                          ref
+                              .read(homeTabRequestProvider.notifier)
+                              .request(HomeTab.calendar);
+                        } else {
+                          unawaited(_openTimelineJumpSheet());
+                        }
+                    }
+                  },
+                  onLongPress: () {
+                    if (_isSelectionMode) {
+                      _controller.selectDayEntries(stickyDate);
+                    } else {
+                      unawaited(_openTimelineJumpSheet());
+                    }
+                  },
+                  onDialStep: (int delta) => unawaited(_stepTimelineDay(delta)),
+                ),
+              ),
+            if (showReturn || showBackToday)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: bottomClearance,
+                child: Center(
+                  child: TimelineFloatingPills(
+                    showReturnTicket: showReturn,
+                    returnOriginDate: _timelineController.returnOriginDate,
+                    showBackToToday: showBackToday,
+                    onReturnToOrigin: () => unawaited(
+                      _timelineController.returnToOrigin(
+                        context,
+                        _resolveListScrollController(),
+                      ),
+                    ),
+                    onBackToToday: () => unawaited(
+                      _timelineController.scrollToTop(
+                        context,
+                        _resolveListScrollController(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }

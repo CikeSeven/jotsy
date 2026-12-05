@@ -14,7 +14,7 @@ import 'diary_view_options_menu.dart';
 import '../widgets/draft_count_badge.dart';
 
 /// 日记列表布局模式。
-enum DiaryLayoutMode { list, waterfall }
+enum DiaryLayoutMode { list, waterfall, timeline }
 
 /// 日记页顶部头部区块。
 ///

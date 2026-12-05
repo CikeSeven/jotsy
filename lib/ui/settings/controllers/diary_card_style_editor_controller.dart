@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/services/settings_service.dart';
 import '../../diaries/models/diary_card_style/diary_card_style.dart';
 import '../../diaries/models/diary_card_style/diary_card_style_code.dart';
 import '../../diaries/models/diary_card_style/diary_card_style_presets.dart';
 import '../../diaries/models/diary_card_style/diary_card_style_settings.dart';
+import '../../diaries/models/diary_card_style/diary_timeline_behavior.dart';
 import '../../diaries/providers/diary_card_style_provider.dart';
 import 'style_editor_controller.dart';
 
@@ -38,6 +41,13 @@ class DiaryCardStyleEditorController
   /// 正在编辑（也正在预览）的布局模式；“专属”分组改的就是它。
   DiaryCardMode get mode => _mode;
   DiaryCardModeStyle get modeStyle => style.mode(_mode);
+  DiaryTimelineStyle get timelineStyle => style.timeline;
+  DiaryTimelineBehavior get timelineBehavior => settings.timelineBehavior;
+
+  /// 时间线实时预览自动定位的锚点（`'top'` / `'postA'`）。
+  final ValueNotifier<String> timelinePreviewAnchor = ValueNotifier<String>(
+    'top',
+  );
 
   /// 卡片标签显示上限（独立的旧设置，预览同步使用）。
   int get tagLimit => _tagLimit;
@@ -62,6 +72,28 @@ class DiaryCardStyleEditorController
     DiaryCardModeStyle Function(DiaryCardModeStyle current) update,
   ) => preview(style.withMode(_mode, update(modeStyle)));
 
+  /// 便捷写法：改时间线专属外观样式。
+  Future<void> commitTimeline(
+    DiaryTimelineStyle Function(DiaryTimelineStyle current) update,
+  ) => commit(style.copyWith(timeline: update(timelineStyle)));
+
+  void previewTimeline(
+    DiaryTimelineStyle Function(DiaryTimelineStyle current) update,
+  ) => preview(style.copyWith(timeline: update(timelineStyle)));
+
+  /// 改时间线行为设置（与样式同存单键，但不进预设或样式码）。
+  Future<void> setTimelineBehavior(DiaryTimelineBehavior next) =>
+      save(settings.withTimelineBehavior(next));
+
+  Future<void> commitTimelineBehavior(
+    DiaryTimelineBehavior Function(DiaryTimelineBehavior current) update,
+  ) => setTimelineBehavior(update(timelineBehavior));
+
+  void scrollTimelinePreviewTo(String anchor) {
+    if (timelinePreviewAnchor.value == anchor) return;
+    timelinePreviewAnchor.value = anchor;
+  }
+
   /// 套用内置预设；返回此前的样式供撤销。
   Future<DiaryCardStyle> applyPreset(DiaryCardPresetId id) =>
       applyStyle(DiaryCardPresets.styleOf(id));
@@ -84,6 +116,7 @@ class DiaryCardStyleEditorController
   @override
   void dispose() {
     settingsService.diaryCardTagLimitNotifier.removeListener(_syncTagLimit);
+    timelinePreviewAnchor.dispose();
     super.dispose();
   }
 }

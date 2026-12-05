@@ -10,6 +10,7 @@ class DiaryCardSurfaceSpec {
   const DiaryCardSurfaceSpec({
     required this.color,
     required this.radius,
+    this.borderRadius,
     required this.borderColor,
     required this.borderWidth,
     required this.shadows,
@@ -23,6 +24,13 @@ class DiaryCardSurfaceSpec {
   /// 表面底色（已含置顶着色与不透明度）；有渐变时作为渐变起点。
   final Color color;
   final double radius;
+
+  /// 可选自定义四角圆角（如时间线气泡卡片朝节点收出 6dp 尖角）；
+  /// 为 null 时使用四角均匀的 [radius]。
+  final BorderRadiusGeometry? borderRadius;
+
+  BorderRadius resolvedBorderRadius(TextDirection textDirection) =>
+      borderRadius?.resolve(textDirection) ?? BorderRadius.circular(radius);
 
   /// 静止态描边；宽度为 0 时不画描边（选中时仍会加粗显示）。
   final Color borderColor;
@@ -47,6 +55,7 @@ class DiaryCardSurfaceSpec {
     return other is DiaryCardSurfaceSpec &&
         other.color == color &&
         other.radius == radius &&
+        other.borderRadius == borderRadius &&
         other.borderColor == borderColor &&
         other.borderWidth == borderWidth &&
         listEquals(other.shadows, shadows) &&
@@ -61,6 +70,7 @@ class DiaryCardSurfaceSpec {
   int get hashCode => Object.hash(
     color,
     radius,
+    borderRadius,
     borderColor,
     borderWidth,
     Object.hashAll(shadows),

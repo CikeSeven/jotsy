@@ -15,6 +15,7 @@ import '../../../widgets/expressive_button_group.dart';
 import '../../controllers/diary_card_style_editor_controller.dart';
 import '../../widgets/style_editor/style_editor_common.dart';
 import '../../widgets/style_editor/style_preview_background.dart';
+import 'timeline_style_preview.dart';
 
 /// 卡片样式的实时预览：顶部工具条（[DiaryCardStylePreviewToolbar]）切换列表/
 /// 瀑布流与预览明暗，下方用真实的 [DiariesListSection] 渲染示例日记，与日记
@@ -111,39 +112,53 @@ class _DiaryCardStylePreviewState extends ConsumerState<DiaryCardStylePreview> {
                     // 日记页区域画了背景时透明、露出背景；否则即预览主题的
                     // 页面底色（与原来相同）。
                     color: AppPageBackdrop.pageColorOf(context),
-                    child: CustomScrollView(
-                      primary: false,
-                      slivers: <Widget>[
-                        const SliverToBoxAdapter(child: SizedBox(height: 10)),
-                        DiariesListSection(
-                          diaries: widget.samples,
-                          // 开启留言功能时第一张示例带两条留言，调“留言数”
-                          // 开关看得出效果。
-                          commentCounts: ref.watch(diaryCommentsEnabledProvider)
-                              ? <String, int>{
-                                  if (widget.samples.isNotEmpty)
-                                    widget.samples.first.diary.diaryId: 2,
-                                }
-                              : const <String, int>{},
-                          layoutMode: controller.mode == DiaryCardMode.list
-                              ? DiaryLayoutMode.list
-                              : DiaryLayoutMode.waterfall,
-                          selectedDiaryIds: _selected,
-                          isSelectionMode: _selected.isNotEmpty,
-                          maxVisibleTags: controller.tagLimit,
-                          onOpenEditor: (diary, _, _) =>
-                              _toggle(diary.diary.diaryId),
-                          onToggleSelection: (diaryId, _) => _toggle(diaryId),
-                          cardStyle: controller.style,
-                          moodPalette: ref.watch(diaryMoodPaletteProvider),
-                          enableCoverHero: false,
-                          opensLockedCapsulePage: false,
-                        ),
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: 12 + widget.bottomPadding),
-                        ),
-                      ],
-                    ),
+                    child: controller.mode == DiaryCardMode.timeline
+                        ? TimelineStylePreview(
+                            controller: controller,
+                            bottomPadding: widget.bottomPadding,
+                          )
+                        : CustomScrollView(
+                            primary: false,
+                            slivers: <Widget>[
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 10),
+                              ),
+                              DiariesListSection(
+                                diaries: widget.samples,
+                                // 开启留言功能时第一张示例带两条留言，调“留言数”
+                                // 开关看得出效果。
+                                commentCounts:
+                                    ref.watch(diaryCommentsEnabledProvider)
+                                    ? <String, int>{
+                                        if (widget.samples.isNotEmpty)
+                                          widget.samples.first.diary.diaryId: 2,
+                                      }
+                                    : const <String, int>{},
+                                layoutMode:
+                                    controller.mode == DiaryCardMode.list
+                                    ? DiaryLayoutMode.list
+                                    : DiaryLayoutMode.waterfall,
+                                selectedDiaryIds: _selected,
+                                isSelectionMode: _selected.isNotEmpty,
+                                maxVisibleTags: controller.tagLimit,
+                                onOpenEditor: (diary, _, _) =>
+                                    _toggle(diary.diary.diaryId),
+                                onToggleSelection: (diaryId, _) =>
+                                    _toggle(diaryId),
+                                cardStyle: controller.style,
+                                moodPalette: ref.watch(
+                                  diaryMoodPaletteProvider,
+                                ),
+                                enableCoverHero: false,
+                                opensLockedCapsulePage: false,
+                              ),
+                              SliverToBoxAdapter(
+                                child: SizedBox(
+                                  height: 12 + widget.bottomPadding,
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ),
@@ -170,7 +185,7 @@ class DiaryCardStylePreviewToolbar extends StatelessWidget {
         children: <Widget>[
           Expanded(
             child: ExpressiveButtonGroup<DiaryCardMode>(
-              minSegmentWidth: 96,
+              minSegmentWidth: 72,
               segments: <ButtonSegment<DiaryCardMode>>[
                 // 只放文字：预览顶栏与明暗按钮同行，窄屏大字号下带图标
                 // 的“Waterfall”会折行。
@@ -181,6 +196,10 @@ class DiaryCardStylePreviewToolbar extends StatelessWidget {
                 ButtonSegment<DiaryCardMode>(
                   value: DiaryCardMode.waterfall,
                   label: Text(l10n.autoT0147),
+                ),
+                ButtonSegment<DiaryCardMode>(
+                  value: DiaryCardMode.timeline,
+                  label: Text(l10n.diaryLayoutTimeline),
                 ),
               ],
               selected: <DiaryCardMode>{controller.mode},

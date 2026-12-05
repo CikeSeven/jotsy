@@ -131,7 +131,9 @@ class _SortMenuPageState extends State<_SortMenuPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     final notebookSort = _notebookSort;
+    final isTimeline = widget.options.layoutMode == DiaryLayoutMode.timeline;
     return ListBody(
       children: notebookSort != null
           ? <Widget>[
@@ -145,14 +147,28 @@ class _SortMenuPageState extends State<_SortMenuPage> {
                   ),
             ]
           : <Widget>[
-              for (final field in DiarySortField.values)
-                ExpressiveMenuItem(
-                  closeOnActivate: false,
-                  selected: _sortMode.field == field,
-                  // 换排序依据时保留当前方向。
-                  onPressed: () => _selectSortMode(_sortMode.withField(field)),
-                  child: Text(_sortFieldLabel(l10n, field)),
+              if (isTimeline) ...<Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: Text(
+                    l10n.diaryTimelineSortNotice,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
+                const ExpressiveMenuDivider(),
+              ],
+              for (final field in DiarySortField.values)
+                if (!isTimeline || field != DiarySortField.title)
+                  ExpressiveMenuItem(
+                    closeOnActivate: false,
+                    selected: _sortMode.field == field,
+                    // 换排序依据时保留当前方向。
+                    onPressed: () =>
+                        _selectSortMode(_sortMode.withField(field)),
+                    child: Text(_sortFieldLabel(l10n, field)),
+                  ),
               const ExpressiveMenuDivider(),
               for (final direction in const <DiarySortDirection>[
                 DiarySortDirection.descending,
@@ -164,7 +180,13 @@ class _SortMenuPageState extends State<_SortMenuPage> {
                   onPressed: () =>
                       _selectSortMode(_sortMode.withDirection(direction)),
                   child: Text(
-                    _sortEffectLabel(l10n, _sortMode.withDirection(direction)),
+                    _sortEffectLabel(
+                      l10n,
+                      (isTimeline && _sortMode.field == DiarySortField.title
+                              ? DiarySortMode.createdDesc
+                              : _sortMode)
+                          .withDirection(direction),
+                    ),
                   ),
                 ),
             ],
@@ -209,6 +231,34 @@ class _LayoutMenuPageState extends State<_LayoutMenuPage> {
           selected: _layoutMode == DiaryLayoutMode.waterfall,
           onPressed: () => _select(DiaryLayoutMode.waterfall),
           child: Text(l10n.autoT0147),
+        ),
+        ExpressiveMenuItem(
+          closeOnActivate: false,
+          leadingIcon: const FaIcon(FontAwesomeIcons.timeline),
+          selected: _layoutMode == DiaryLayoutMode.timeline,
+          onPressed: () => _select(DiaryLayoutMode.timeline),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(child: Text(l10n.diaryLayoutTimeline)),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  l10n.diaryLayoutTimelineNewBadge,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const ExpressiveMenuDivider(),
         ExpressiveMenuItem(

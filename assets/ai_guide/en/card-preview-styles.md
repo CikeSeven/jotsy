@@ -15,7 +15,7 @@ Diary cards (the cards on the home page, in search, archive and the calendar), t
 - The end of the Per component group on the Glass tab of Background & Material also links to Navigation bar style and Diary card style.
 
 ## How the style pages work
-- Above the preview you can switch between light and dark preview; the card style page can also switch between list and waterfall, so you can tune each layout.
+- Above the preview you can switch between light and dark preview; the card style page can also switch between list, waterfall and timeline, so you can tune each layout.
 - **Presets** tab: tap a built-in style to apply it; **Save current style** keeps it in "My styles" (up to 12); **Copy style code** to send it to a friend or keep it as a backup; **Import from clipboard** to apply a style code someone shared.
 - **Reset** in the top-right corner restores the default style, and you can undo it.
 - When picking a custom color you can turn on "Pick the dark color automatically" to derive a readable dark-mode color from the light one.
@@ -26,6 +26,7 @@ Diary cards (the cards on the home page, in search, archive and the calendar), t
 - **Color**: material Solid or Glass (glass only blurs on pages with a background image); **Card color** can be Default, Primary, Secondary, Tertiary, Mood, First tag or Custom; Card opacity; **Gradient** (blend from the card color into a second color, off by default).
 - **Content**: Show title; **Use the first line as the title when there is none** (on by default; when off, the title line is left out); Show excerpt; title and excerpt line limits; tag style and how many tags to show (or none); pinned badge and "Tint pinned cards"; show mood and weather; and **Footer details**: Location, Energy, Word count, Photo and attachment badges, Comment count (Comment count only appears when Comments is turned on).
 - Other tabs: cover position, size, shape and photo collage; date format, weekday, time and which date is shown; drag to reorder a card's parts; text size, weight and color, plus **Keep text readable**; corners, spacing and waterfall columns; border, accent strip and shadow.
+- **Timeline layout style**: switch the preview toolbar to **Timeline** to get its 7 dedicated tabs — Presets, Appearance, Rail & Dates, Content, Comments, Inserts (behavior) and Interaction (behavior). Behavior settings stay untouched when you apply a preset or style code.
 
 ## Diary preview page style
 - Built-in presets: Classic (default), Paper book, Magazine, Minimal, Night, Journal, Mood color, Immersive.

@@ -339,6 +339,7 @@ class _GatedDatabase extends AppDatabase {
     DiaryListScope scope = DiaryListScope.all,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) async {
     await gate?.future;
@@ -349,6 +350,7 @@ class _GatedDatabase extends AppDatabase {
       scope: scope,
       matchComments: matchComments,
       includeArchived: includeArchived,
+      ignorePinned: ignorePinned,
       filter: filter,
     );
   }

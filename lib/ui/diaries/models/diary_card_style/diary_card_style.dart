@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import '../style_library/style_json.dart';
 import 'diary_card_style_enums.dart';
 import 'diary_card_style_limits.dart';
+import 'diary_timeline_style_enums.dart';
 
 export 'diary_card_style_enums.dart';
 export 'diary_card_style_limits.dart';
+export 'diary_timeline_style_enums.dart';
 
 part 'diary_card_color_spec.dart';
 part 'diary_card_content_style.dart';
@@ -17,6 +19,8 @@ part 'diary_card_mode_style_json.dart';
 part 'diary_card_style_json.dart';
 part 'diary_card_surface_style.dart';
 part 'diary_card_typography.dart';
+part 'diary_timeline_style.dart';
+part 'diary_timeline_style_json.dart';
 
 /// 日记列表卡片的完整样式。
 ///
@@ -43,6 +47,7 @@ class DiaryCardStyle {
     this.meta = const DiaryCardMetaStyle(),
     this.list = DiaryCardModeStyle.listDefaults,
     this.waterfall = DiaryCardModeStyle.waterfallDefaults,
+    this.timeline = DiaryTimelineStyle.defaults,
   });
 
   static const DiaryCardStyle defaults = DiaryCardStyle();
@@ -73,6 +78,7 @@ class DiaryCardStyle {
       meta: DiaryCardMetaStyle._fromJson(json['meta']),
       list: _modeFromJson(json['list'], DiaryCardMode.list),
       waterfall: _modeFromJson(json['waterfall'], DiaryCardMode.waterfall),
+      timeline: _timelineFromJson(json['timeline']),
     );
   }
 
@@ -82,12 +88,14 @@ class DiaryCardStyle {
   final DiaryCardMetaStyle meta;
   final DiaryCardModeStyle list;
   final DiaryCardModeStyle waterfall;
+  final DiaryTimelineStyle timeline;
 
   bool get isDefault => this == defaults;
 
   DiaryCardModeStyle mode(DiaryCardMode mode) => switch (mode) {
     DiaryCardMode.list => list,
     DiaryCardMode.waterfall => waterfall,
+    DiaryCardMode.timeline => list,
   };
 
   /// 替换某一模式的专属样式。
@@ -95,6 +103,7 @@ class DiaryCardStyle {
       switch (mode) {
         DiaryCardMode.list => copyWith(list: style),
         DiaryCardMode.waterfall => copyWith(waterfall: style),
+        DiaryCardMode.timeline => copyWith(list: style),
       };
 
   /// 稀疏 JSON：默认样式编码为空对象。
@@ -110,6 +119,7 @@ class DiaryCardStyle {
       'waterfall',
       _modeToJson(waterfall, DiaryCardMode.waterfall),
     );
+    _putObject(json, 'timeline', _timelineToJson(timeline));
     return json;
   }
 
@@ -122,6 +132,7 @@ class DiaryCardStyle {
     DiaryCardMetaStyle? meta,
     DiaryCardModeStyle? list,
     DiaryCardModeStyle? waterfall,
+    DiaryTimelineStyle? timeline,
   }) {
     return DiaryCardStyle(
       surface: surface ?? this.surface,
@@ -130,6 +141,7 @@ class DiaryCardStyle {
       meta: meta ?? this.meta,
       list: list ?? this.list,
       waterfall: waterfall ?? this.waterfall,
+      timeline: timeline ?? this.timeline,
     );
   }
 
@@ -141,10 +153,18 @@ class DiaryCardStyle {
         other.content == content &&
         other.meta == meta &&
         other.list == list &&
-        other.waterfall == waterfall;
+        other.waterfall == waterfall &&
+        other.timeline == timeline;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(surface, typography, content, meta, list, waterfall);
+  int get hashCode => Object.hash(
+    surface,
+    typography,
+    content,
+    meta,
+    list,
+    waterfall,
+    timeline,
+  );
 }

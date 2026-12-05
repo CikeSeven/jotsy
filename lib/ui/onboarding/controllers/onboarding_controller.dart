@@ -32,6 +32,7 @@ import '../../diaries/models/diary_create_prefs.dart';
 import '../../diaries/providers/diary_card_style_provider.dart';
 import '../../diaries/providers/diary_create_prefs_provider.dart';
 import '../../diaries/sections/diary_head_section.dart';
+import '../../diaries/viewmodels/diary_view_preferences.dart';
 import '../../home/models/home_bar_style/home_bar_presets.dart';
 import '../../home/models/home_bar_style/home_bar_settings.dart';
 import '../../home/providers/home_bar_settings_provider.dart';
@@ -57,9 +58,10 @@ class OnboardingController extends ChangeNotifier {
                ).current,
              ) ??
              DiaryCardPresetId.classic,
-         layoutMode: settings.diaryLayoutModeRaw == DiaryLayoutMode.list.name
-             ? DiaryLayoutMode.list
-             : DiaryLayoutMode.waterfall,
+         layoutMode: DiaryViewPreferences.fromRaw(
+           sortRaw: settings.diarySortModeRaw,
+           layoutRaw: settings.diaryLayoutModeRaw,
+         ).layoutMode,
          navPreset:
              HomeBarPreset.matching(
                HomeBarSettings.decode(settings.homeBarStyleRaw).current,

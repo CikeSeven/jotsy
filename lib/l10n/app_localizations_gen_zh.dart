@@ -21309,4 +21309,980 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diaryQuotePickerAdd => '为这段文字追加评论';
+
+  @override
+  String get diaryLayoutTimeline => '时间线';
+
+  @override
+  String get diaryLayoutTimelineNewBadge => '新';
+
+  @override
+  String get diaryTimelineSortNotice => '时间线按时间或书序排列';
+
+  @override
+  String get onboardingLayoutTimelineTitle => '时间线';
+
+  @override
+  String get onboardingLayoutTimelineDesc => '按时间串联日期、心情与动态';
+
+  @override
+  String timelinePinnedHeader(int count) {
+    return '置顶 · $count';
+  }
+
+  @override
+  String get timelineComposerPrompt => '此刻在想什么…';
+
+  @override
+  String get timelineComposerPhotoTooltip => '拍张照片记录';
+
+  @override
+  String get timelineComposerVoiceTooltip => '录一段语音';
+
+  @override
+  String timelineDraftResumeTitle(String title) {
+    return '继续写《$title》';
+  }
+
+  @override
+  String get timelineDraftResumeUntitled => '继续写未命名草稿';
+
+  @override
+  String timelineDraftUpdatedMeta(String time) {
+    return '草稿 · $time';
+  }
+
+  @override
+  String get timelineOnThisDayTitle => '那年今日';
+
+  @override
+  String get timelineOnThisWeekTitle => '那年这周';
+
+  @override
+  String timelineOtdYearsAgo(int years) {
+    return '$years 年前';
+  }
+
+  @override
+  String get timelineOtdDismissToday => '今天不再显示';
+
+  @override
+  String timelineDayStats(int entries, String words) {
+    return '$entries 篇 · $words 字';
+  }
+
+  @override
+  String timelineStreakBadge(int days) {
+    return '连续记录 $days 天';
+  }
+
+  @override
+  String timelineWeekLabel(int week) {
+    return '第 $week 周';
+  }
+
+  @override
+  String timelineChapterAnchorBadge(String number) {
+    return '第 $number 章';
+  }
+
+  @override
+  String get timelineDayMoodPrefix => '这天的心情';
+
+  @override
+  String get timelineMonthMoodCaption => '这个月的心情 · 低落 → 开心';
+
+  @override
+  String timelineMonthMoodCaptionFiltered(int count) {
+    return '筛选后 $count 篇';
+  }
+
+  @override
+  String timelineMonthStatsSummary(int entries, String words, int photos) {
+    return '$entries 篇 · $words 字 · $photos 张照片';
+  }
+
+  @override
+  String timelineMonthStatsNoPhotos(int entries, String words) {
+    return '$entries 篇 · $words 字';
+  }
+
+  @override
+  String timelineMonthRibbonDayTooltip(String date, int count) {
+    return '$date · $count 篇';
+  }
+
+  @override
+  String timelineTodosCompletedSummary(int count) {
+    return '完成了 $count 件待办';
+  }
+
+  @override
+  String timelineHabitsCheckInSummary(int done, int total) {
+    return '打卡 $done/$total';
+  }
+
+  @override
+  String get timelineHabitCompletedLabel => '打卡';
+
+  @override
+  String get timelineWeeklyRecapTitle => '本周回顾';
+
+  @override
+  String timelineWeeklyRecapPastTitle(int week) {
+    return '第 $week 周回顾';
+  }
+
+  @override
+  String get timelineWeeklyRecapAction => '让 AI 回顾这一周';
+
+  @override
+  String timelineWeeklyRecapSubtitle(int entries, String words) {
+    return '$entries 篇日记 · $words 字';
+  }
+
+  @override
+  String get timelineCapsuleSealedTitle => '时间胶囊';
+
+  @override
+  String timelineCapsuleUnlockDate(String date) {
+    return '$date 解封';
+  }
+
+  @override
+  String timelineCapsuleDaysLeft(int days) {
+    return '还有 $days 天';
+  }
+
+  @override
+  String timelineCapsuleLockedOnlyHint(String date) {
+    return '封存中 · $date 解封';
+  }
+
+  @override
+  String get timelineCapsuleUnlockedTodayBadge => '今天解封';
+
+  @override
+  String timelineCapsuleSealedMeta(String date, int days) {
+    return '封存于 $date · 等了 $days 天';
+  }
+
+  @override
+  String get timelineCapsuleOpenLetter => '拆开这封信';
+
+  @override
+  String get timelinePeriodDawn => '清晨';
+
+  @override
+  String get timelinePeriodMorning => '上午';
+
+  @override
+  String get timelinePeriodNoon => '中午';
+
+  @override
+  String get timelinePeriodAfternoon => '下午';
+
+  @override
+  String get timelinePeriodEvening => '傍晚';
+
+  @override
+  String get timelinePeriodNight => '晚上';
+
+  @override
+  String get timelinePeriodLateNight => '深夜';
+
+  @override
+  String get timelineExpandInline => '展开全文';
+
+  @override
+  String get timelineCollapseInline => '收起';
+
+  @override
+  String get timelineReadFullEntry => '阅读全文';
+
+  @override
+  String get timelineLongArticleBadge => '长文';
+
+  @override
+  String timelineLongArticleMeta(String words, int minutes) {
+    return '$words 字 · 约 $minutes 分钟';
+  }
+
+  @override
+  String timelineChecklistRemaining(int count) {
+    return '还有 $count 项';
+  }
+
+  @override
+  String get timelineLongImageBadge => '长图';
+
+  @override
+  String timelinePhotoCountBadge(int count) {
+    return '共 $count 张';
+  }
+
+  @override
+  String timelineMultiAudioSummary(int count, String duration) {
+    return '$count 段 · 共 $duration';
+  }
+
+  @override
+  String timelineMindMapNodeCount(int count) {
+    return '$count 个节点';
+  }
+
+  @override
+  String timelineBacklinksChip(int count) {
+    return '被提到 $count';
+  }
+
+  @override
+  String timelineWordCountChip(String words) {
+    return '$words 字';
+  }
+
+  @override
+  String get timelineCommentsAction => '留言';
+
+  @override
+  String timelineCommentsViewAll(int count) {
+    return '全部 $count 条留言';
+  }
+
+  @override
+  String timelineCommentsExpandMore(int count) {
+    return '展开其余 $count 条';
+  }
+
+  @override
+  String get timelineCommentsCollapse => '收起留言';
+
+  @override
+  String get timelineCommentWrittenSameDay => '当天写下';
+
+  @override
+  String timelineCommentWrittenDaysAfter(int days) {
+    return '写下后 $days 天';
+  }
+
+  @override
+  String timelineCommentWrittenWeeksAfter(int weeks) {
+    return '写下后 $weeks 周';
+  }
+
+  @override
+  String timelineCommentWrittenMonthsAfter(int months) {
+    return '写下后 $months 个月';
+  }
+
+  @override
+  String timelineCommentWrittenYearsAfter(int years) {
+    return '写下后 $years 年';
+  }
+
+  @override
+  String timelineCommentQuotePrefix(String quote) {
+    return '引用 “$quote”';
+  }
+
+  @override
+  String get timelineJumpTitle => '跳到…';
+
+  @override
+  String timelineJumpSummary(int count, String date) {
+    return '共 $count 篇 · 最早 $date';
+  }
+
+  @override
+  String get timelineJumpOpenInCalendar => '在日历中打开';
+
+  @override
+  String get calendarActionViewInTimeline => '在时间线中查看';
+
+  @override
+  String get timelineJumpQuickToday => '今天';
+
+  @override
+  String get timelineJumpQuickYesterday => '昨天';
+
+  @override
+  String get timelineJumpQuickWeekAgo => '一周前';
+
+  @override
+  String get timelineJumpQuickMonthAgo => '一个月前';
+
+  @override
+  String get timelineJumpQuickYearAgo => '一年前';
+
+  @override
+  String get timelineJumpQuickEarliest => '最早一篇';
+
+  @override
+  String timelineJumpMonthCount(int count) {
+    return '$count 篇';
+  }
+
+  @override
+  String get timelineJumpLegendEmpty => '无日记';
+
+  @override
+  String get timelineJumpLegendHasEntries => '有日记';
+
+  @override
+  String get timelineJumpLegendSelected => '当前所在';
+
+  @override
+  String timelineJumpNearestNotice(String date, String target) {
+    return '$date 没有日记，已跳到 $target';
+  }
+
+  @override
+  String timelineJumpBackTo(String date) {
+    return '回到 $date';
+  }
+
+  @override
+  String get timelineJumpBackToOrigin => '回到原处';
+
+  @override
+  String get timelineBackToToday => '回到今天';
+
+  @override
+  String get timelineChapterDirectoryTitle => '章节目录';
+
+  @override
+  String timelineChapterEntryCount(int count) {
+    return '$count 篇';
+  }
+
+  @override
+  String get timelineWideHintNavigate => '换篇';
+
+  @override
+  String get timelineWideHintEdit => '编辑';
+
+  @override
+  String get timelineWideHintClear => '取消选中';
+
+  @override
+  String timelineAnchorSemantics(String date) {
+    return '日期锚 $date';
+  }
+
+  @override
+  String get timelineStyleTabPresets => '预设';
+
+  @override
+  String get timelineStyleTabLook => '外观';
+
+  @override
+  String get timelineStyleTabRail => '轨道与日期';
+
+  @override
+  String get timelineStyleTabContent => '内容';
+
+  @override
+  String get timelineStyleTabComments => '留言';
+
+  @override
+  String get timelineStyleTabInsert => '插入';
+
+  @override
+  String get timelineStyleTabInteraction => '交互';
+
+  @override
+  String get timelineStyleBehaviorBadge => '行为';
+
+  @override
+  String get timelinePresetClassicDesc => '默认：气泡卡片、心情脸、按天、正文 6 行、留言 1 条';
+
+  @override
+  String get timelinePresetCompactDesc => '一屏看更多：紧凑、圆点小节点、正文 3 行、不显示留言';
+
+  @override
+  String get timelinePresetMagazineDesc => '舒展的圆角卡片、首图大图、正文 8 行';
+
+  @override
+  String get timelinePresetMinimalDesc => '平铺、虚线轨道、只留时间与正文';
+
+  @override
+  String get timelinePresetGalleryDesc => '照片优先：首图节点、首图大图、正文 2 行';
+
+  @override
+  String get timelinePresetStickyDesc => '小圆角卡片、心情色淡底、心情符号';
+
+  @override
+  String get timelinePresetJournalDesc => '日期标签、虚线轨道、小时间线留言 3 条';
+
+  @override
+  String get timelinePresetMoodDesc => '大号心情节点、心情色淡底';
+
+  @override
+  String get timelinePresetGlassDesc => '卡片为玻璃（需要日记区域有背景图）';
+
+  @override
+  String get timelineStyleSectionCard => '卡片';
+
+  @override
+  String get timelineStyleCardInheritNote =>
+      '实色 / 玻璃、描边、阴影与字体缩放沿用卡片样式的“表面”“文字”';
+
+  @override
+  String get timelineStyleMaterial => '卡片形态';
+
+  @override
+  String get timelineStyleMaterialSub => '气泡卡片朝节点收出一个小尖角';
+
+  @override
+  String get timelineStyleMaterialBubble => '气泡卡片';
+
+  @override
+  String get timelineStyleMaterialCard => '圆角卡片';
+
+  @override
+  String get timelineStyleMaterialFlat => '平铺';
+
+  @override
+  String get timelineStyleRadius => '圆角';
+
+  @override
+  String get timelineStyleTint => '卡片底色';
+
+  @override
+  String get timelineStyleTintTheme => '跟随表面';
+
+  @override
+  String get timelineStyleTintMood => '心情色淡底';
+
+  @override
+  String get timelineStyleDensity => '疏密';
+
+  @override
+  String get timelineStyleDensitySub => '卡片内边距与条目间距一起变';
+
+  @override
+  String get timelineStyleDensityCompact => '紧凑';
+
+  @override
+  String get timelineStyleDensityStandard => '标准';
+
+  @override
+  String get timelineStyleDensityRelaxed => '舒展';
+
+  @override
+  String get timelineStyleSectionRailNode => '轨道与节点';
+
+  @override
+  String get timelineStyleRail => '轨道';
+
+  @override
+  String get timelineStyleRailSolid => '实线';
+
+  @override
+  String get timelineStyleRailDashed => '虚线';
+
+  @override
+  String get timelineStyleRailNone => '隐藏';
+
+  @override
+  String get timelineStyleTodayRail => '今天这段用主题色';
+
+  @override
+  String get timelineStyleTodayRailSub => '标出“你在这里”';
+
+  @override
+  String get timelineStyleNode => '节点';
+
+  @override
+  String get timelineStyleNodeSub => '“心情符号”显示你在心情符号页设的符号；“首图”没有图时退回圆点';
+
+  @override
+  String get timelineStyleNodeFace => '心情脸';
+
+  @override
+  String get timelineStyleNodeEmoji => '心情符号';
+
+  @override
+  String get timelineStyleNodeDot => '圆点';
+
+  @override
+  String get timelineStyleNodeTime => '时刻';
+
+  @override
+  String get timelineStyleNodeThumb => '首图';
+
+  @override
+  String get timelineStyleNodeSize => '节点大小';
+
+  @override
+  String get timelineStyleSizeS => '小';
+
+  @override
+  String get timelineStyleSizeM => '中';
+
+  @override
+  String get timelineStyleSizeL => '大';
+
+  @override
+  String get timelineStyleHalo => '最新一篇的呼吸光晕';
+
+  @override
+  String get timelineStyleHaloSub => '减少动画时不播放';
+
+  @override
+  String get timelineStyleSectionDates => '日期';
+
+  @override
+  String get timelineStyleAnchor => '日期锚';
+
+  @override
+  String get timelineStyleAnchorSub => '不显示时日期并进每条的时刻';
+
+  @override
+  String get timelineStyleAnchorBig => '大号日期';
+
+  @override
+  String get timelineStyleAnchorLabel => '日期标签';
+
+  @override
+  String get timelineStyleAnchorNone => '不显示';
+
+  @override
+  String get timelineStyleGroup => '分组';
+
+  @override
+  String get timelineStyleGroupSub => '一周起始日跟随日历';
+
+  @override
+  String get timelineStyleGroupDay => '按天';
+
+  @override
+  String get timelineStyleGroupWeek => '按周';
+
+  @override
+  String get timelineStyleGroupMonth => '按月';
+
+  @override
+  String get timelineStyleWeekday => '显示星期';
+
+  @override
+  String get timelineStyleLunar => '显示农历';
+
+  @override
+  String get timelineStyleLunarSub => '只在大号日期下显示';
+
+  @override
+  String get timelineStyleDayStats => '显示当天篇数与字数';
+
+  @override
+  String get timelineStyleMonthCard => '月份分隔';
+
+  @override
+  String get timelineStyleMonthCardMood => '心情条';
+
+  @override
+  String get timelineStyleMonthCardStats => '只有统计';
+
+  @override
+  String get timelineStyleMonthCardNone => '不显示';
+
+  @override
+  String get timelineStyleTimeFmt => '时间写法';
+
+  @override
+  String get timelineStyleTimeFmtClock => '21:40';
+
+  @override
+  String get timelineStyleTimeFmtRelative => '3 小时前';
+
+  @override
+  String get timelineStyleTimeFmtPeriod => '晚上';
+
+  @override
+  String get timelineStyleSectionTitleBody => '标题与正文';
+
+  @override
+  String get timelineStyleUntitled => '没写标题时';
+
+  @override
+  String get timelineStyleUntitledBody => '直接显示正文';
+
+  @override
+  String get timelineStyleUntitledFirst => '首行作标题';
+
+  @override
+  String get timelineStyleLines => '正文最多显示';
+
+  @override
+  String get timelineStyleLinesSub => '超过 1,500 字的长文始终收起';
+
+  @override
+  String timelineStyleLinesValue(int count) {
+    return '$count 行';
+  }
+
+  @override
+  String get timelineStyleFullText => '全文';
+
+  @override
+  String get timelineStyleExpand => '“展开全文”';
+
+  @override
+  String get timelineStyleExpandInline => '原地展开';
+
+  @override
+  String get timelineStyleExpandOpen => '打开预览页';
+
+  @override
+  String get timelineStyleSectionMedia => '媒体';
+
+  @override
+  String get timelineStyleImgLayout => '图片';
+
+  @override
+  String get timelineStyleImgLayoutGrid => '九宫格';
+
+  @override
+  String get timelineStyleImgLayoutHero => '首图大图';
+
+  @override
+  String get timelineStyleImgLayoutStrip => '横向滑动';
+
+  @override
+  String get timelineStyleImgLayoutNone => '不显示';
+
+  @override
+  String get timelineStyleImgMax => '最多显示';
+
+  @override
+  String get timelineStyleImgMaxSub => '超出的在最后一格叠“+N”';
+
+  @override
+  String get timelineStyleMediaPlay => '录音与视频可直接播放';
+
+  @override
+  String get timelineStyleMediaPlaySub => '关闭后只显示时长角标';
+
+  @override
+  String get timelineStyleSectionInfo => '信息';
+
+  @override
+  String get timelineStyleInfoNote => '点选要显示的项';
+
+  @override
+  String get timelineStyleInfoShow => '显示';
+
+  @override
+  String get timelineStyleChipWeather => '天气';
+
+  @override
+  String get timelineStyleChipLocation => '地点';
+
+  @override
+  String get timelineStyleChipNotebook => '所属日记本';
+
+  @override
+  String get timelineStyleChipTags => '标签';
+
+  @override
+  String get timelineStyleChipEnergy => '精力';
+
+  @override
+  String get timelineStyleChipWords => '字数';
+
+  @override
+  String get timelineStyleChipLinks => '被提到';
+
+  @override
+  String get timelineStyleTagMax => '标签最多';
+
+  @override
+  String get timelineStyleTagMaxSub => '超出折为 +N';
+
+  @override
+  String get timelineStyleSectionCommentQty => '显示多少';
+
+  @override
+  String get timelineStyleCommentDisabledNote => '留言功能关闭时整组隐藏';
+
+  @override
+  String get timelineStyleCommentCount => '每篇显示';
+
+  @override
+  String get timelineStyleCommentCountSub => '0 条时只在底栏显示留言数';
+
+  @override
+  String timelineStyleCommentCountValue(int count) {
+    return '$count 条';
+  }
+
+  @override
+  String get timelineStyleAllItems => '全部';
+
+  @override
+  String get timelineStyleCommentPick => '显示哪几条';
+
+  @override
+  String get timelineStyleCommentPickLatest => '最近的';
+
+  @override
+  String get timelineStyleCommentPickEarliest => '最早的';
+
+  @override
+  String get timelineStyleCommentPickEnds => '最早 1 条 + 最近的';
+
+  @override
+  String get timelineStyleCommentOrder => '排列顺序';
+
+  @override
+  String get timelineStyleCommentOrderAsc => '从旧到新';
+
+  @override
+  String get timelineStyleCommentOrderDesc => '从新到旧';
+
+  @override
+  String get timelineStyleCommentMore => '还有更多时';
+
+  @override
+  String get timelineStyleCommentMoreLink => '“全部 N 条留言 ›”';
+
+  @override
+  String get timelineStyleCommentMoreExpand => '就地展开其余';
+
+  @override
+  String get timelineStyleSectionCommentLook => '每条怎么显示';
+
+  @override
+  String get timelineStyleCommentStyle => '样式';
+
+  @override
+  String get timelineStyleCommentStyleBlock => '摘录块';
+
+  @override
+  String get timelineStyleCommentStyleThread => '小时间线';
+
+  @override
+  String get timelineStyleCommentStyleBubble => '对话气泡';
+
+  @override
+  String get timelineStyleCommentLines => '每条最多';
+
+  @override
+  String get timelineStyleCommentTime => '时间写法';
+
+  @override
+  String get timelineStyleCommentTimeAfter => '写下后 N 天';
+
+  @override
+  String get timelineStyleCommentTimeDate => '具体日期';
+
+  @override
+  String get timelineStyleCommentMood => '显示留言的心情';
+
+  @override
+  String get timelineStyleCommentImages => '显示留言里的图片';
+
+  @override
+  String get timelineStyleCommentQuote => '显示引用的原文';
+
+  @override
+  String get timelineStyleCommentQuoteSub => '“引用评论”时带上被引用的那句';
+
+  @override
+  String get timelineStyleSectionTop => '顶部';
+
+  @override
+  String get timelineStyleComposer => '“此刻”新建入口';
+
+  @override
+  String get timelineStyleDrafts => '有草稿时显示“继续写”';
+
+  @override
+  String get timelineStylePinned => '置顶横条';
+
+  @override
+  String get timelineStylePinnedSub => '置顶不插队，原位置照常出现并带徽章';
+
+  @override
+  String get timelineStylePinnedMax => '横条最多';
+
+  @override
+  String get timelineStyleSectionRecap => '回顾';
+
+  @override
+  String get timelineStyleOtd => '那年今日';
+
+  @override
+  String get timelineStyleOtdRange => '范围';
+
+  @override
+  String get timelineStyleOtdRangeDay => '同月同日';
+
+  @override
+  String get timelineStyleOtdRangeWeek => '同一周';
+
+  @override
+  String get timelineStyleWeekly => '每周回顾';
+
+  @override
+  String get timelineStyleWeeklySub => '默认关；需要 AI 助手，在每周第一天的分界处出现';
+
+  @override
+  String get timelineStyleSectionDay => '当天';
+
+  @override
+  String get timelineStyleTodos => '完成的待办与打卡';
+
+  @override
+  String get timelineStyleTodosSub => '待办关闭时不出现';
+
+  @override
+  String get timelineStyleTodosFold => '折成一行';
+
+  @override
+  String get timelineStyleTodosList => '逐条列出';
+
+  @override
+  String get timelineStyleTodosNone => '不显示';
+
+  @override
+  String get timelineStyleDayChips => '纪念日与节假日胶囊';
+
+  @override
+  String get timelineStyleCapsule => '未解封的时间胶囊';
+
+  @override
+  String get timelineStyleCapsuleCountdown => '倒计时与进度';
+
+  @override
+  String get timelineStyleCapsuleLock => '只显示锁';
+
+  @override
+  String get timelineStyleSectionAnchorAct => '日期锚';
+
+  @override
+  String get timelineStyleAnchorTap => '点日期锚';
+
+  @override
+  String get timelineStyleAnchorTapSub => '选“回到这天开头”时，在开头再点一次打开“跳到…”';
+
+  @override
+  String get timelineStyleAnchorTapStart => '回到这天开头';
+
+  @override
+  String get timelineStyleAnchorTapJump => '打开“跳到…”';
+
+  @override
+  String get timelineStyleAnchorTapCalendar => '打开日历';
+
+  @override
+  String get timelineStyleAnchorDial => '纵向拨动日期锚换天';
+
+  @override
+  String get timelineStyleSticky => '日期锚吸顶';
+
+  @override
+  String get timelineStyleSectionListAct => '列表';
+
+  @override
+  String get timelineStyleSwipe => '左滑';
+
+  @override
+  String get timelineStyleSwipeSub => '右滑仍拉出日记本卡组';
+
+  @override
+  String get timelineStyleSwipeArchive => '归档';
+
+  @override
+  String get timelineStyleSwipeNone => '无';
+
+  @override
+  String get timelineStyleEntrance => '入场动效';
+
+  @override
+  String get timelineStyleEntranceSub => '系统“减少动画”开启时一律无';
+
+  @override
+  String get timelineStyleEntranceGrow => '轨道生长';
+
+  @override
+  String get timelineStyleEntranceFade => '淡入';
+
+  @override
+  String get timelineStyleEntranceNone => '无';
+
+  @override
+  String get timelineStyleBackToday => '远离今天时显示“回到今天”';
+
+  @override
+  String get timelineStyleJumpBack => '跳转后显示“回到原处”';
+
+  @override
+  String get timelinePreviewPinnedTitle => '今年秋天的书单';
+
+  @override
+  String get timelinePreviewDraftTitle => '湖边咖啡馆随记';
+
+  @override
+  String get timelinePreviewAnniversary => '小猫三岁';
+
+  @override
+  String get timelinePreviewOtdTitle => '冬天的第一场雪';
+
+  @override
+  String get timelinePreviewPostBTitle => '公园晨跑 5 公里';
+
+  @override
+  String get timelinePreviewPostBBody =>
+      '昨夜下过一场细雨，清晨空气格外清冽。荷花池边遇到三只金毛追着跑，跑完顺路买了杯热拿铁。';
+
+  @override
+  String get timelinePreviewPostBLocation => '西湖公园';
+
+  @override
+  String get timelinePreviewPostATitle => '湖边的风与糖炒栗子';
+
+  @override
+  String get timelinePreviewPostABody =>
+      '傍晚沿着长堤慢慢走了一个小时，柳叶已经开始发黄，风吹在脸上刚刚好。\n回家路上买了一袋糖炒栗子，捧在手里暖乎乎的，一天的疲惫好像都散了。';
+
+  @override
+  String get timelinePreviewPostALocation => '湖边长堤';
+
+  @override
+  String get timelinePreviewPostANotebook => '日常';
+
+  @override
+  String get timelinePreviewTagWalk => '散步';
+
+  @override
+  String get timelinePreviewTagWinter => '冬天';
+
+  @override
+  String get timelinePreviewTagRun => '运动';
+
+  @override
+  String get timelinePreviewCommentA1 => '那袋栗子后来分了一半给楼下的猫，它居然吃了。';
+
+  @override
+  String get timelinePreviewCommentA2 => '又路过那家店，栗子涨价了，但还是买了一袋。';
+
+  @override
+  String get timelinePreviewCommentA2Quote => '回家路上买了一袋糖炒栗子';
+
+  @override
+  String get timelinePreviewCommentA3 => '今天又去了一次湖边，柳树叶子已经掉光了。';
+
+  @override
+  String get timelinePreviewCommentA4 =>
+      '三周后重读这篇，还是能想起那天湖边的风，还有手心里栗子的温度。那段时间真的很累，还好有湖。';
+
+  @override
+  String get timelinePreviewCommentB1 => '晚上腿还是酸的，但心情很好。';
+
+  @override
+  String get timelinePreviewTodo1 => '整理 11 月照片';
+
+  @override
+  String get timelinePreviewTodo2 => '回复工作室邮件';
 }

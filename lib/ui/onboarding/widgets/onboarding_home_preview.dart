@@ -91,9 +91,23 @@ class OnboardingHomePreview extends StatelessWidget {
                       ),
                       switchInCurve: ExpressiveMotion.effects,
                       switchOutCurve: ExpressiveMotion.exit,
-                      child: layoutMode == DiaryLayoutMode.list
-                          ? _buildSingleList(context, cardBg, border)
-                          : _buildWaterfall(context, cardBg, border),
+                      child: switch (layoutMode) {
+                        DiaryLayoutMode.list => _buildSingleList(
+                          context,
+                          cardBg,
+                          border,
+                        ),
+                        DiaryLayoutMode.waterfall => _buildWaterfall(
+                          context,
+                          cardBg,
+                          border,
+                        ),
+                        DiaryLayoutMode.timeline => _buildTimeline(
+                          context,
+                          cardBg,
+                          border,
+                        ),
+                      },
                     ),
                   ),
                 ),
@@ -133,6 +147,129 @@ class OnboardingHomePreview extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildTimeline(BuildContext context, Color cardBg, Color border) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      key: const ValueKey<DiaryLayoutMode>(DiaryLayoutMode.timeline),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: 22,
+              child: Column(
+                children: <Widget>[
+                  Text(
+                    '05',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  Container(
+                    width: 1.5,
+                    height: 46,
+                    color: scheme.primary.withValues(alpha: 0.45),
+                  ),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: scheme.tertiary,
+                    ),
+                  ),
+                  Container(
+                    width: 1.5,
+                    height: 36,
+                    color: scheme.outlineVariant,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _PreviewCardBox(
+                    color: cardBg,
+                    border: border,
+                    padding: const EdgeInsets.all(9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          l10n.timelinePreviewPostBTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          l10n.timelinePreviewPostBBody,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 10,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _PreviewCardBox(
+                    color: cardBg,
+                    border: border,
+                    padding: const EdgeInsets.all(9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          l10n.timelinePreviewPostATitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          l10n.timelinePreviewPostABody,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 10,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

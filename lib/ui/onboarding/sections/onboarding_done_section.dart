@@ -41,9 +41,11 @@ OnboardingDoneSummary buildOnboardingDoneSummary({
     ThemeMode.light => l10n.autoT0047,
     ThemeMode.dark => l10n.autoT0048,
   };
-  final layoutName = state.layoutMode == DiaryLayoutMode.list
-      ? l10n.onboardingLayoutSingle
-      : l10n.onboardingLayoutWaterfall;
+  final layoutName = switch (state.layoutMode) {
+    DiaryLayoutMode.list => l10n.onboardingLayoutSingle,
+    DiaryLayoutMode.waterfall => l10n.onboardingLayoutWaterfall,
+    DiaryLayoutMode.timeline => l10n.onboardingLayoutTimelineTitle,
+  };
   final cardName = diaryCardPresetName(l10n, state.cardPreset);
   final enabledCount = countOnboardingEnabledFeatures(
     features,

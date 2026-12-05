@@ -30,7 +30,9 @@ class StyleEditorScaffold extends StatefulWidget {
     required this.isDefault,
     required this.onReset,
     required this.tabs,
+    this.tabWidgets,
     required this.tabViews,
+    this.onTabChanged,
     this.toolbarBuilder,
     this.actionsBuilder,
     this.previewArea,
@@ -45,7 +47,14 @@ class StyleEditorScaffold extends StatefulWidget {
   final bool Function() isDefault;
   final VoidCallback onReset;
   final List<String> tabs;
+
+  /// 可选自定义标签项（如为“插入”“交互”附带“行为”徽标）；省略时按 [tabs]
+  /// 生成普通文字 Tab。长度须与 [tabs] 一致。
+  final List<Widget>? tabWidgets;
   final List<Widget> Function() tabViews;
+
+  /// 当前标签页切换完成后的回调（供时间线预览自动滚到对应区块）。
+  final ValueChanged<int>? onTabChanged;
 
   /// 窄屏时固定在预览上方的工具条（宽屏时由预览自己显示）；为 null 时
   /// 不占这一行。必须在监听回调内重新创建；复用同一个 Widget 会跳过重建，
@@ -93,25 +102,52 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
     _panel = SnapPanelController(vsync: this);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // 切页动画时长取 ExpressiveMotion token（减少动画时为 0），需要读取
-    // MediaQuery，因此在首次 didChangeDependencies 而不是 initState 里创建。
-    _tabController ??= TabController(
+  int _lastNotifiedTabIndex = -1;
+
+  TabController _createTabController(int initialIndex) {
+    final maxIndex = math.max(0, widget.tabs.length - 1);
+    final safeIndex = initialIndex.clamp(0, maxIndex).toInt();
+    _lastNotifiedTabIndex = safeIndex;
+    return TabController(
       length: widget.tabs.length,
-      initialIndex: widget.initialIndex,
+      initialIndex: safeIndex,
       vsync: this,
       animationDuration: ExpressiveMotion.duration(
         context,
         ExpressiveMotion.medium,
       ),
-    );
+    )..addListener(_handleTabIndexChanged);
+  }
+
+  void _handleTabIndexChanged() {
+    final ctrl = _tabController;
+    if (ctrl == null || ctrl.index == _lastNotifiedTabIndex) return;
+    _lastNotifiedTabIndex = ctrl.index;
+    widget.onTabChanged?.call(ctrl.index);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 切页动画时长取 ExpressiveMotion token（减少动画时为 0），需要读取
+    // MediaQuery，因此在首次 didChangeDependencies 而不是 initState 里创建。
+    _tabController ??= _createTabController(widget.initialIndex);
+  }
+
+  @override
+  void didUpdateWidget(StyleEditorScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tabs.length != widget.tabs.length && _tabController != null) {
+      _tabController!.removeListener(_handleTabIndexChanged);
+      _tabController!.dispose();
+      _tabController = _createTabController(0);
+    }
   }
 
   @override
   void dispose() {
     _panel.dispose();
+    _tabController?.removeListener(_handleTabIndexChanged);
     _tabController?.dispose();
     super.dispose();
   }
@@ -159,7 +195,9 @@ class _StyleEditorScaffoldState extends State<StyleEditorScaffold>
       unselectedLabelStyle: unselected,
       labelColor: selected?.color,
       unselectedLabelColor: unselected?.color,
-      tabs: <Tab>[for (final tab in widget.tabs) Tab(text: tab)],
+      tabs:
+          widget.tabWidgets ??
+          <Tab>[for (final tab in widget.tabs) Tab(text: tab)],
     );
   }
 

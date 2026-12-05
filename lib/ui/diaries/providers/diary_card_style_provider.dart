@@ -5,6 +5,7 @@ import '../../../core/services/settings_service.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../models/diary_card_style/diary_card_style.dart';
 import '../models/diary_card_style/diary_card_style_settings.dart';
+import '../models/diary_card_style/diary_timeline_behavior.dart';
 
 /// 日记卡片样式设置（当前样式 + 我的样式）provider。
 ///
@@ -53,10 +54,27 @@ final diaryCardStyleProvider = Provider<DiaryCardStyle>((Ref ref) {
   final notebooksEnabled = ref.watch(
     appFeaturesProvider.select((features) => features.notebooks),
   );
-  if (notebooksEnabled || !style.content.showNotebooks) {
+  if (notebooksEnabled) {
     return style;
   }
-  return style.copyWith(content: style.content.copyWith(showNotebooks: false));
+  if (!style.content.showNotebooks && !style.timeline.showNotebook) {
+    return style;
+  }
+  return style.copyWith(
+    content: style.content.copyWith(showNotebooks: false),
+    timeline: style.timeline.copyWith(showNotebook: false),
+  );
+});
+
+/// 时间线布局的行为设置（插入块与交互偏好），不随预设或样式码变化。
+final diaryTimelineBehaviorProvider = Provider<DiaryTimelineBehavior>((
+  Ref ref,
+) {
+  return ref.watch(
+    diaryCardStyleSettingsProvider.select(
+      (settings) => settings.timelineBehavior,
+    ),
+  );
 });
 
 /// 当前的心情符号配置；与心情颜色合成心情色板（`diaryMoodPaletteProvider`），

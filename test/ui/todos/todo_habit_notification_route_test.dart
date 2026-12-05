@@ -1,5 +1,4 @@
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +22,6 @@ void main() {
   testWidgets(
     'a habit notification selects the todos tab and opens its habit sheet',
     (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.view.physicalSize = const Size(400, 860);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -105,5 +102,6 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 }

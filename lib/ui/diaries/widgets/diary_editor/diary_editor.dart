@@ -555,6 +555,8 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
           : DiaryQuotePaintPalette.of(
               Theme.of(context).colorScheme,
               subtle: !widget.controller.readOnly,
+              labelStyle:
+                  Theme.of(context).textTheme.labelSmall ?? const TextStyle(),
             ),
     );
     // 键盘动画只改变约束，保持上游编辑器 widget 实例以复用其服务子树；

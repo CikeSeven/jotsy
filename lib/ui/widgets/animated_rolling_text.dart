@@ -160,7 +160,8 @@ class _AnimatedRollingTextState extends State<AnimatedRollingText>
           children: <InlineSpan>[
             if (at > 0) TextSpan(text: widget.text.substring(0, at)),
             WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
               child: rolling(digits),
             ),
             if (at + digits.length < widget.text.length)

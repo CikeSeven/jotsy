@@ -75,6 +75,32 @@ abstract final class ExpressiveMotion {
   static const focusResetArm = Duration(milliseconds: 3000);
   static const focusAmbiencePreview = Duration(milliseconds: 5000);
 
+  /// 每日打卡与成就动效 token（与设计稿《关键动效分镜》逐项对应）：
+  /// - [habitStagger]：卡片 / 详情各块错峰入场间隔（40ms）；
+  /// - [habitBurst]：详情页达成目标时放出的冲击环时长（800ms）；
+  /// - [habitPulseLoop]：计时打卡进行中状态点呼吸周期（1200ms）；
+  /// - [habitWaveFlowLoop]：进度环波纹相位流动周期；
+  /// - [achieveHeroSpinLoop]：成就大卡右上角装饰饼干慢转周期（60s）；
+  /// - [milestoneRingBurst]：里程碑弹窗冲击环时长（1100ms）；
+  /// - [habitPressCurve]：按钮 / 胶囊按压形变回弹曲线 `(.42, 1.67, .21, .9)`；
+  /// - [habitSpatialCurve]：空间入场与滚动曲线 `(.38, 1.21, .22, 1)`；
+  /// - [habitEffectsCurve]：颜色与透明度过渡曲线 `(.34, .8, .34, 1)`；
+  /// - [habitSpringProgress]：进度环补间弹簧（刚度 190 / 阻尼比 0.74）；
+  /// - [habitSpringMorph]：完成态饼干形弹出弹簧（刚度 320 / 阻尼比 0.48）。
+  static const habitStagger = Duration(milliseconds: 40);
+  static const habitBurst = Duration(milliseconds: 800);
+  static const habitPulseLoop = Duration(milliseconds: 1200);
+  static const habitWaveFlowLoop = Duration(milliseconds: 2400);
+  static const achieveHeroSpinLoop = Duration(milliseconds: 60000);
+  static const milestoneRingBurst = Duration(milliseconds: 1100);
+  static const habitPressCurve = Cubic(0.42, 1.67, 0.21, 0.9);
+  static const habitSpatialCurve = Cubic(0.38, 1.21, 0.22, 1.0);
+  static const habitEffectsCurve = Cubic(0.34, 0.8, 0.34, 1.0);
+  static final SpringDescription habitSpringProgress =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 190, ratio: 0.74);
+  static final SpringDescription habitSpringMorph =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 320, ratio: 0.48);
+
   /// 首次启动欢迎页动效时长 token（集中定义，避免 UI 层散写毫秒数）：
   /// - [onboardingSplashTimeline]：开场品牌图形拼接 + 标题浮现的完整编排时长；
   /// - [onboardingSplashAutoAdvance]：开场动画结束后自动切到欢迎页前的停顿；

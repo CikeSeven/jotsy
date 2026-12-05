@@ -104,6 +104,11 @@ void main() {
       expect(progress.activeDays, 7);
       expect(progress.bestDay!.value, 2500);
       expect(progress.totalValue, 12600);
+      // 成就的“连续 N 天”：第一次数到 N 的那天。
+      expect(progress.dayStreakReachedOn(1), daysAgo(6));
+      expect(progress.dayStreakReachedOn(4), daysAgo(1));
+      expect(progress.dayStreakReachedOn(5), isNull, reason: '还没数到');
+      expect(progress.dayStreakReachedOn(0), isNull);
     });
 
     test('rest days and unscheduled days are skipped', () {
@@ -133,6 +138,11 @@ void main() {
         1,
         reason: '休息日不进分母',
       );
+      expect(
+        progress.dayStreakReachedOn(7),
+        DateTime(2026, 12, 2),
+        reason: '周末与休息日跳过、不打断',
+      );
     });
 
     test('at most: staying under counts, going over breaks', () {
@@ -154,6 +164,95 @@ void main() {
       expect(progress.current.over, isFalse);
       expect(progress.completionRate(daysAgo(4), today), 4 / 5);
     });
+
+    test(
+      'ended habits stop counting after their end day while keeping history',
+      () {
+        final coffee = TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 1,
+          unit: 'cup',
+          mode: TodoHabitGoalMode.atMost,
+        );
+        final shortEnded = TodoHabitProgress.build(
+          habit: coffee,
+          start: DateTime(2026, 12, 1),
+          logs: const <TodoHabitLog>[],
+          today: DateTime(2026, 12, 10),
+          end: DateTime(2026, 12, 3),
+        );
+        expect(shortEnded.metOn(DateTime(2026, 12, 3)), isTrue);
+        expect(shortEnded.metOn(DateTime(2026, 12, 4)), isFalse);
+        expect(shortEnded.currentStreak, 3);
+        expect(shortEnded.bestStreak, 3);
+        expect(shortEnded.dayStreakReachedOn(7), isNull);
+
+        final longEnded = TodoHabitProgress.build(
+          habit: coffee,
+          start: DateTime(2026, 11, 1),
+          logs: const <TodoHabitLog>[],
+          today: DateTime(2026, 12, 10),
+          end: DateTime(2026, 11, 10),
+        );
+        expect(longEnded.bestStreak, 10);
+        expect(longEnded.dayStreakReachedOn(7), DateTime(2026, 11, 7));
+        expect(longEnded.dayStreakReachedOn(30), isNull);
+
+        // 时钟回拨导致结束日晚于今天时，统计终点仍被夹到今天。
+        final futureEnd = TodoHabitProgress.build(
+          habit: coffee,
+          start: DateTime(2026, 12, 1),
+          logs: const <TodoHabitLog>[],
+          today: DateTime(2026, 12, 3),
+          end: DateTime(2026, 12, 20),
+        );
+        expect(futureEnd.until, DateTime(2026, 12, 3));
+        expect(futureEnd.bestStreak, 3);
+      },
+    );
+
+    test(
+      'a rest day never counts as met even if logs reach the goal or at-most is 0',
+      () {
+        final atLeastProgress = TodoHabitProgress.build(
+          habit: water,
+          start: DateTime(2026, 12, 1),
+          logs: <TodoHabitLog>[
+            log(DateTime(2026, 12, 1), 2000),
+            rest(DateTime(2026, 12, 2)),
+            log(DateTime(2026, 12, 2), 2000),
+            log(DateTime(2026, 12, 3), 2000),
+          ],
+          today: DateTime(2026, 12, 3),
+        );
+        expect(atLeastProgress.metOn(DateTime(2026, 12, 2)), isFalse);
+        expect(atLeastProgress.currentStreak, 2, reason: '休息日跳过，不计入连续');
+        expect(atLeastProgress.bestStreak, 2);
+        expect(
+          atLeastProgress.completionRate(
+            DateTime(2026, 12, 1),
+            DateTime(2026, 12, 3),
+          ),
+          1,
+        );
+
+        final coffee = TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 1,
+          unit: 'cup',
+          mode: TodoHabitGoalMode.atMost,
+        );
+        final atMostProgress = TodoHabitProgress.build(
+          habit: coffee,
+          start: DateTime(2026, 12, 1),
+          logs: <TodoHabitLog>[rest(DateTime(2026, 12, 2))],
+          today: DateTime(2026, 12, 3),
+        );
+        expect(atMostProgress.metOn(DateTime(2026, 12, 2)), isFalse);
+        expect(atMostProgress.currentStreak, 2);
+        expect(atMostProgress.bestStreak, 2);
+      },
+    );
 
     test('backfill window and monthly rest limit', () {
       expect(TodoHabitRules.canLogOn(today, today), isTrue);
@@ -231,6 +330,11 @@ void main() {
       expect(progress.streakUnit, TodoHabitStreakUnit.week);
       expect(progress.currentStreak, 2);
       expect(progress.bestStreak, 2);
+      expect(
+        progress.dayStreakReachedOn(1),
+        isNull,
+        reason: '按周数连续的不算“连续 N 天”',
+      );
       expect(progress.weekMet(today), isFalse);
       expect(
         progress.completionRate(DateTime(2026, 11, 12), today),
@@ -262,5 +366,29 @@ void main() {
       expect(progress.currentStreak, 1);
       expect(progress.metOn(today), isTrue, reason: '按周累计时那天记过就算');
     });
+
+    test(
+      'ended weekly at-most habits stop accumulating after their end week',
+      () {
+        final coffee = TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 5,
+          unit: 'cup',
+          mode: TodoHabitGoalMode.atMost,
+          period: TodoHabitPeriod.week,
+        );
+        final progress = TodoHabitProgress.build(
+          habit: coffee,
+          start: DateTime(2026, 11, 23),
+          logs: const <TodoHabitLog>[],
+          today: DateTime(2026, 12, 20),
+          end: DateTime(2026, 12, 3),
+        );
+        expect(progress.weekMet(DateTime(2026, 11, 30)), isTrue);
+        expect(progress.weekMet(DateTime(2026, 12, 7)), isFalse);
+        expect(progress.currentStreak, 2);
+        expect(progress.bestStreak, 2);
+      },
+    );
   });
 }

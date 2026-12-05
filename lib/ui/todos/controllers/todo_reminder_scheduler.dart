@@ -6,11 +6,9 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
-import '../../../core/services/todo_reminders/todo_digest_planner.dart';
 import '../../../core/services/todo_reminders/todo_notification_actions.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway.dart';
-import '../../../core/services/todo_reminders/todo_reminder_format.dart';
-import '../../../core/services/todo_reminders/todo_reminder_planner.dart';
+import '../../../core/services/todo_reminders/todo_reminder_requests.dart';
 import '../models/todo_settings.dart';
 
 // 应用运行时补排进入 30 天窗口的提醒。手机退到后台后仍由系统负责投递。
@@ -21,6 +19,11 @@ const _retryIntervals = <Duration>[
   Duration(minutes: 1),
 ];
 
+typedef TodoHabitReminderData = ({
+  List<TodoRow> habits,
+  List<TodoCheckinRow> checkins,
+});
+
 /// 对账数据库规划和系统队列。输入和生命周期变化会触发串行排程。
 /// 通知按钮写入数据库，点按详情通过 [onOpen] 交由应用处理。
 class TodoReminderScheduler {
@@ -28,12 +31,14 @@ class TodoReminderScheduler {
     required this.gateway,
     required this.database,
     required this.onOpen,
+    this.onOpenHabit,
     this.now = DateTime.now,
   });
 
   final TodoNotificationGateway gateway;
   final AppDatabase database;
   final void Function(String todoId) onOpen;
+  final void Function(String todoId)? onOpenHabit;
 
   /// 只供测试注入的时钟。
   final DateTime Function() now;
@@ -41,6 +46,7 @@ class TodoReminderScheduler {
   bool? _enabled;
   TodoSettings _settings = TodoSettings.defaults;
   List<TodoRow>? _todos;
+  TodoHabitReminderData? _habitData = (habits: const [], checkins: const []);
   Locale _locale = const Locale('en');
   bool _initialized = false;
   Set<int>? _restoringAndroidAlarms = AppPlatform.isAndroid ? <int>{} : null;
@@ -77,6 +83,11 @@ class TodoReminderScheduler {
 
   set todos(List<TodoRow> value) {
     _todos = value;
+    _scheduleReplan();
+  }
+
+  set habitData(TodoHabitReminderData? value) {
+    _habitData = value;
     _scheduleReplan();
   }
 
@@ -144,7 +155,10 @@ class TodoReminderScheduler {
   Future<bool> _reconcilePending({required bool enabled}) async {
     if (enabled && !_initialized) await _initialize();
     final todos = _todos;
-    if (_disposed || _enabled != enabled || (enabled && todos == null)) {
+    final habitData = _habitData;
+    if (_disposed ||
+        _enabled != enabled ||
+        (enabled && (todos == null || habitData == null))) {
       return true;
     }
 
@@ -152,7 +166,13 @@ class TodoReminderScheduler {
     final clock = now();
     final limit = AppPlatform.isIOS ? 60 : 200;
     final requests = enabled
-        ? await _planRequests(todos!, clock, limit, pending.keys.toSet())
+        ? await _planRequests(
+            todos!,
+            habitData!,
+            clock,
+            limit,
+            pending.keys.toSet(),
+          )
         : const <int, TodoNotificationRequest>{};
 
     // Android 插件的 pending 来自持久化缓存，系统强停后缓存仍在。每次冷启动
@@ -206,6 +226,7 @@ class TodoReminderScheduler {
 
   Future<Map<int, TodoNotificationRequest>> _planRequests(
     List<TodoRow> todos,
+    TodoHabitReminderData habitData,
     DateTime clock,
     int limit,
     Set<int> pendingIds,
@@ -219,49 +240,30 @@ class TodoReminderScheduler {
     final kept = AppPlatform.supportsBackgroundReminders
         ? pendingIds
         : const <int>{};
-    final digestMinute = settings.digestMinute;
-    // 摘要最多一周 7 条，先从上限里留出来，提醒排在剩下的名额里。
-    final digests = digestMinute == null
-        ? const <PlannedTodoDigest>[]
-        : planTodoDigests(
-            todos: todos,
-            now: clock,
-            minute: digestMinute,
-            pendingIds: kept,
-          );
-    TodoNotificationRequest request(PlannedReminder reminder, String body) =>
-        TodoNotificationRequest(
-          reminder: reminder,
-          body: body,
-          languageCode: l10n.localeName,
-          snoozeMinutes: settings.snoozeMinutes,
-          hideOnLockScreen: settings.hideContentOnLockScreen,
-          androidExact: exact,
-        );
-    final requests = <int, TodoNotificationRequest>{
-      for (final reminder in planTodoReminders(
-        todos: todos,
-        now: clock,
-        limit: limit - digests.length,
-        pendingIds: kept,
-      ))
-        reminder.id: request(
-          reminder,
-          formatTodoReminderNotificationBody(l10n, reminder),
-        ),
-    };
-    for (final digest in digests) {
-      final text = formatTodoDigestNotification(l10n, digest);
-      requests[digest.id] = request(digest.toReminder(text.title), text.body);
-    }
-    return requests;
+    return planTodoNotificationRequests(
+      todos: todos,
+      habits: habitData.habits,
+      checkins: habitData.checkins,
+      now: clock,
+      limit: limit,
+      pendingIds: kept,
+      digestMinute: settings.digestMinute,
+      snoozeMinutes: settings.snoozeMinutes,
+      hideOnLockScreen: settings.hideContentOnLockScreen,
+      androidExact: exact,
+      l10n: l10n,
+    );
   }
 
   Future<void> _handleAction(TodoNotificationEvent event) async {
-    if (_disposed) return;
+    if (_disposed || _enabled != true) return;
     if (event.action == TodoNotificationAction.open) {
       // 每日摘要的 todoId 为空：首页据此切到待办 Tab 的“今天”。
-      onOpen(event.todoId);
+      if (event.habit) {
+        onOpenHabit?.call(event.todoId);
+      } else {
+        onOpen(event.todoId);
+      }
       return;
     }
     if (event.todoId.isEmpty) return;

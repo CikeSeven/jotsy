@@ -57,11 +57,13 @@ class TodoUncompletion {
 /// 3. 若是有限次数 / 截止日重复待办的最后一次（直接完成在原行上）：清掉完
 ///    成时间并把已完成次数减一。
 mixin _AppDatabaseTodoCompleteOps on _$AppDatabase, _AppDatabaseTodoQueries {
-  /// 完成一条待办；不存在或已完成时为 null。[now] 只供测试注入。
+  /// 完成一条待办；不存在、已完成或是打卡行时为 null。[now] 只供测试注入。
   Future<TodoCompletion?> completeTodo(String todoId, {DateTime? now}) {
     return transaction(() async {
       final row = await getTodo(todoId);
-      if (row == null || row.completedAt != null) return null;
+      if (row == null || row.completedAt != null || row.habit != null) {
+        return null;
+      }
       return _completeTodoRow(row, now ?? DateTime.now());
     });
   }
@@ -82,11 +84,13 @@ mixin _AppDatabaseTodoCompleteOps on _$AppDatabase, _AppDatabaseTodoQueries {
     });
   }
 
-  /// 取消完成；不存在或本来就未完成时为 null。规则见本 mixin 说明。
+  /// 取消完成；不存在、本来就未完成或是打卡行时为 null。规则见本 mixin 说明。
   Future<TodoUncompletion?> uncompleteTodo(String todoId, {DateTime? now}) {
     return transaction(() async {
       final row = await getTodo(todoId);
-      if (row == null || row.completedAt == null) return null;
+      if (row == null || row.completedAt == null || row.habit != null) {
+        return null;
+      }
       final at = now ?? DateTime.now();
       final meta = decodeTodoMetadata(row.metadata);
       final seriesId = meta[TodoMetadataKeys.repeatOf];

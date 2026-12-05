@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +167,92 @@ void main() {
     },
   );
 
+  group('focusing on a duration habit', () {
+    Future<String> habit(TodoHabitKind kind) => db.createTodoHabit(
+      TodoHabitInput(
+        title: '冥想',
+        habit: TodoHabit(kind: kind, goal: 15),
+      ),
+    );
+
+    Future<List<TodoCheckinRow>> checkins() => db.select(db.todoCheckins).get();
+
+    test('a finished or stopped session logs its minutes', () async {
+      final id = await habit(TodoHabitKind.duration);
+      final c = await container();
+      final focus = c.read(todoFocusProvider.notifier);
+      await focus.start(todoId: id, title: '冥想');
+      clock = start.add(const Duration(minutes: 26));
+      await focus.check();
+      await focus.dismiss();
+      await focus.start(todoId: id, title: '冥想');
+      clock = clock.add(const Duration(minutes: 7, seconds: 40));
+      await focus.stop();
+
+      final rows = await checkins();
+      expect(rows.map((TodoCheckinRow r) => r.value), <double>[25, 8]);
+      expect(rows.first.day, '2026-11-28');
+      expect(rows.first.createdAt, start.add(const Duration(minutes: 25)));
+      final sessionIds = (await sessions()).map((r) => r.sessionId).toSet();
+      for (final row in rows) {
+        final meta = jsonDecode(row.metadata) as Map<String, Object?>;
+        expect(sessionIds, contains(meta['focusSessionId']));
+      }
+      c.dispose();
+    });
+
+    test('other habits, ended habits and short sessions log nothing', () async {
+      final check = await habit(TodoHabitKind.check);
+      final ended = await habit(TodoHabitKind.duration);
+      await db.setTodoHabitEnded(ended, ended: true);
+      final short = await habit(TodoHabitKind.duration);
+      final c = await container();
+      final focus = c.read(todoFocusProvider.notifier);
+      for (final id in <String>[check, ended]) {
+        await focus.start(todoId: id, title: '');
+        clock = clock.add(const Duration(minutes: 5));
+        await focus.stop();
+      }
+      await focus.start(todoId: short, title: '');
+      clock = clock.add(const Duration(seconds: 50));
+      await focus.stop();
+
+      expect(await sessions(), hasLength(2));
+      expect(await checkins(), isEmpty);
+      c.dispose();
+    });
+
+    test(
+      'rolls back the focus session if the habit check-in write fails',
+      () async {
+        final id = await habit(TodoHabitKind.duration);
+        final c = await container();
+        final focus = c.read(todoFocusProvider.notifier);
+        await db.customStatement('''
+        CREATE TRIGGER fail_habit_checkin
+        BEFORE INSERT ON todo_checkins
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated checkin write failure');
+        END;
+      ''');
+
+        await focus.start(todoId: id, title: '冥想');
+        clock = start.add(const Duration(minutes: 10));
+        await expectLater(focus.stop(), throwsA(anything));
+        expect(await sessions(), isEmpty, reason: '打卡写入失败时专注记录必须一同回滚');
+        expect(await checkins(), isEmpty);
+
+        await db.customStatement('DROP TRIGGER fail_habit_checkin');
+        await focus.start(todoId: id, title: '冥想');
+        clock = clock.add(const Duration(minutes: 10));
+        await focus.stop();
+        expect(await sessions(), hasLength(1));
+        expect(await checkins(), hasLength(1));
+        c.dispose();
+      },
+    );
+  });
+
   test('turning the timer off stops it without recording', () async {
     final c = await container();
     await c.read(todoFocusProvider.notifier).start(todoId: null, title: '');
@@ -178,6 +266,51 @@ void main() {
     expect(await sessions(), isEmpty);
     await c.read(todoFocusProvider.notifier).start(todoId: null, title: '');
     expect(c.read(todoFocusProvider).idle, isTrue, reason: '关着时不能开始');
+    c.dispose();
+  });
+
+  test('todoFocusTodayProvider reports streaks beyond 401 days', () async {
+    await db.transaction(() async {
+      // 从昨天往前连续 410 天都有专注（先不记今天，覆盖 400 天边界）。
+      for (var offset = 1; offset <= 410; offset++) {
+        final day = DateTime(start.year, start.month, start.day - offset, 9);
+        await db.addTodoFocusSession(
+          TodoFocusInput(
+            todoId: null,
+            startedAt: day,
+            endedAt: day.add(const Duration(minutes: 25)),
+            plannedSeconds: 1500,
+            focusedSeconds: 1500,
+            outcome: TodoFocusOutcome.completed,
+          ),
+        );
+      }
+    });
+    final c = await container();
+    final sub = c.listen(todoFocusTodayProvider, (_, _) {});
+    Future<void> waitStreak(int expected) async {
+      for (var i = 0; i < 100; i++) {
+        if (c.read(todoFocusTodayProvider).streakDays == expected) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(c.read(todoFocusTodayProvider).streakDays, expected);
+    }
+
+    await waitStreak(410);
+
+    // 再记今天一段，应显示 411 天而非卡在 401。
+    await db.addTodoFocusSession(
+      TodoFocusInput(
+        todoId: null,
+        startedAt: start,
+        endedAt: start.add(const Duration(minutes: 25)),
+        plannedSeconds: 1500,
+        focusedSeconds: 1500,
+        outcome: TodoFocusOutcome.completed,
+      ),
+    );
+    await waitStreak(411);
+    sub.close();
     c.dispose();
   });
 }

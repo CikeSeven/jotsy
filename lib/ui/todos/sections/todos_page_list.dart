@@ -23,14 +23,20 @@ import '../widgets/todo_quick_add_sheet.dart';
 import '../widgets/todo_review_summary.dart';
 import '../widgets/todo_row_drag.dart';
 import '../widgets/todo_focus_banner.dart';
+import '../widgets/todo_focus_today_card.dart';
 import '../widgets/todo_view_hero.dart';
 import '../widgets/todo_week_strip.dart';
+import 'todo_habit_today_section.dart';
+import 'todo_habit_view_slivers.dart';
 import 'todo_list_callbacks.dart';
 import 'todo_list_slivers.dart';
 
-/// 待办页的列表列：页头留白 → 概览卡（[TodoViewHero]）→ 各组
-/// （[TodoListSlivers]，内联新建插在未完成与已完成之间）→ 末尾给 FAB 与
-/// 玻璃底栏的空位。还在加载时为延迟出现的加载指示；没有任何一组时，内联
+/// 待办页的列表列：页头留白 →（今天以外的视图）专注胶囊
+/// （[TodoFocusBanner]）→ 概览卡（[TodoViewHero]）→（今天视图）专注卡
+/// （[TodoFocusTodayCard]，代替专注胶囊）与今日打卡
+/// （[TodoHabitTodaySection]）→ 各组（[TodoListSlivers]，内联新建插在
+/// 未完成与已完成之间；打卡视图换成 [TodoHabitViewSlivers]）→ 末尾给 FAB
+/// 与玻璃底栏的空位。还在加载时为延迟出现的加载指示；没有任何一组时，内联
 /// 新建之后是空状态。
 ///
 /// 每个视图有自己的滚动位置（按视图键存进 PageStorage，切回来时停在原
@@ -68,6 +74,9 @@ Widget buildTodosPageList({
   required MakeRoomController makeRoom,
   required DiaryListSwitchMotion switchMotion,
   required VoidCallback onPlanToday,
+  required VoidCallback onOpenHabits,
+  required VoidCallback onOpenAchievements,
+  ({int done, int total})? habitCount,
   required ValueChanged<DateTime> onPickDay,
   required void Function(DateTime day, TodoDragPayload payload)? onDropOnDay,
 }) {
@@ -96,6 +105,15 @@ Widget buildTodosPageList({
           preset: inlinePreset,
           onEditingChanged: onInlineEditingChanged,
         );
+  final isToday = view.smart == TodoSmartView.today;
+  final isHabits = view.smart == TodoSmartView.habits;
+  // 今天视图多了“专注卡”与“今日打卡”两项，后面的错峰次序顺延两位；
+  // 打卡视图自绘本周概览卡（TodoHabitWeekHero），不再叠 TodoViewHero。
+  final listRevealIndex = isToday
+      ? 3
+      : isHabits
+      ? 0
+      : 1;
   Widget reveal(int index, Widget child, {bool glass = false}) =>
       DiaryListSwitchReveal(
         motion: switchMotion,
@@ -106,49 +124,82 @@ Widget buildTodosPageList({
 
   final slivers = <Widget>[
     SliverToBoxAdapter(child: SizedBox(height: topInset)),
-    SliverPadding(
-      padding: padding.copyWith(top: 0, bottom: 0),
-      sliver: const SliverToBoxAdapter(child: TodoFocusBanner()),
-    ),
-    SliverPadding(
-      padding: padding.copyWith(bottom: AppSpacing.xs),
-      sliver: SliverToBoxAdapter(
-        child: reveal(
-          0,
-          glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
-          TodoViewHero(
-            view: view,
-            today: today,
-            summary: summary,
-            count: heroCount,
-            list: listId == null ? null : listsById[listId],
-            progress: view.isSingleList ? progress[listId] : null,
-            onEditList: onEditList,
-            onPlanToday:
-                view.smart == TodoSmartView.today &&
-                    open != null &&
-                    !TodoDayPlan.build(open, today).isEmpty
-                ? onPlanToday
-                : null,
-            footer: switch (view.smart) {
-              TodoSmartView.planned => TodoWeekStrip(
-                today: today,
-                counts: TodoWeekStrip.countsOf(open ?? const <TodoRow>[]),
-                onPickDay: onPickDay,
-                onDrop: onDropOnDay,
-              ),
-              TodoSmartView.completed when completed != null =>
-                TodoReviewSummary(
-                  stats: TodoReviewStats.build(completed, today),
+    // 今天视图由专注卡显示计时状态，不再叠一个胶囊。
+    if (!isToday)
+      SliverPadding(
+        padding: padding.copyWith(top: 0, bottom: 0),
+        sliver: const SliverToBoxAdapter(child: TodoFocusBanner()),
+      ),
+    if (!isHabits)
+      SliverPadding(
+        padding: padding.copyWith(bottom: AppSpacing.xs),
+        sliver: SliverToBoxAdapter(
+          child: reveal(
+            0,
+            glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
+            TodoViewHero(
+              view: view,
+              today: today,
+              summary: summary,
+              count: heroCount,
+              habitCount: habitCount,
+              onOpenAchievements: onOpenAchievements,
+              list: listId == null ? null : listsById[listId],
+              progress: view.isSingleList ? progress[listId] : null,
+              onEditList: onEditList,
+              onPlanToday:
+                  view.smart == TodoSmartView.today &&
+                      open != null &&
+                      !TodoDayPlan.build(open, today).isEmpty
+                  ? onPlanToday
+                  : null,
+              footer: switch (view.smart) {
+                TodoSmartView.planned => TodoWeekStrip(
                   today: today,
+                  counts: TodoWeekStrip.countsOf(open ?? const <TodoRow>[]),
+                  onPickDay: onPickDay,
+                  onDrop: onDropOnDay,
                 ),
-              _ => null,
-            },
+                TodoSmartView.completed when completed != null =>
+                  TodoReviewSummary(
+                    stats: TodoReviewStats.build(completed, today),
+                    today: today,
+                  ),
+                _ => null,
+              },
+            ),
           ),
         ),
       ),
-    ),
-    if (groups == null || entries == null)
+    if (isToday) ...<Widget>[
+      SliverPadding(
+        padding: padding.copyWith(top: 0, bottom: 0),
+        sliver: SliverToBoxAdapter(
+          child: reveal(
+            1,
+            glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
+            const TodoFocusTodayCard(),
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: padding.copyWith(top: 0, bottom: 0),
+        sliver: SliverToBoxAdapter(
+          child: reveal(
+            2,
+            glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
+            TodoHabitTodaySection(onOpenAll: onOpenHabits),
+          ),
+        ),
+      ),
+    ],
+    if (view.smart == TodoSmartView.habits)
+      TodoHabitViewSlivers(
+        horizontalPadding: gutter,
+        switchMotion: switchMotion,
+        firstRevealIndex: listRevealIndex,
+      )
+    else if (groups == null || entries == null)
       const SliverFillRemaining(
         hasScrollBody: false,
         child: DelayedLoadingIndicator(),
@@ -173,7 +224,7 @@ Widget buildTodosPageList({
         makeRoom: makeRoom,
         switchMotion: switchMotion,
         horizontalPadding: gutter,
-        firstRevealIndex: 1,
+        firstRevealIndex: listRevealIndex,
         inlineAdd: inlineAdd,
       ),
       if (groups.isEmpty)
@@ -182,7 +233,7 @@ Widget buildTodosPageList({
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
             child: reveal(
-              2,
+              listRevealIndex + 1,
               // 最后一条完成 / 移走后淡入上移，而不是硬切出现。
               ExpressiveEntrance(child: _emptyHint(l10n, view)),
             ),
@@ -218,6 +269,8 @@ Widget _emptyHint(AppLocalizations l10n, TodoView view) {
       l10n.todoEmptyCompleted,
       l10n.todoEmptyCompletedHint,
     ),
+    // 打卡视图不走这里（见 TodoHabitViewSlivers 自己的空状态）。
+    TodoSmartView.habits => (l10n.todoHabitEmpty, l10n.todoHabitEmptyHint),
     null when view.tag != null => (l10n.todoEmptyTag, l10n.todoEmptyTagHint),
     null => (l10n.todoEmptyList, l10n.todoEmptyListHint),
   };

@@ -30,10 +30,15 @@ extension _TodosPageViews on _TodosPageState {
     );
   }
 
-  Future<void> _create() => showTodoQuickAddSheet(
-    context,
-    preset: _presetFor(_effectiveView(ref.read(todoListsProvider).value)),
-  );
+  /// 新建：打卡视图里建打卡，其余视图按视图预填建待办。
+  Future<void> _create() async {
+    final view = _effectiveView(ref.read(todoListsProvider).value);
+    if (view.smart == TodoSmartView.habits) {
+      await createTodoHabitFlow(context, ref);
+      return;
+    }
+    await showTodoQuickAddSheet(context, preset: _presetFor(view));
+  }
 
   /// 选了视图 [next]：旧列表退场、换成新视图、新列表错峰入场（左栏与视图
   /// 面板立即标出新的选中）。

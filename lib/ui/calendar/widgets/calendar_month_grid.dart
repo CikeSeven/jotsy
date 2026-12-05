@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../utils/date_picker_range.dart';
 import '../../anniversaries/viewmodels/anniversary_calendar_index.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
+import '../../todos/viewmodels/todo_habit_calendar.dart';
 import '../models/calendar_display_options.dart';
 import '../models/calendar_range_selection.dart';
 import '../viewmodels/calendar_day_summary.dart';
@@ -40,6 +41,7 @@ class CalendarMonthGrid extends StatefulWidget {
     this.range,
     this.anniversaryIndex,
     this.todoIndex,
+    this.habitIndex,
     this.dayMoods = const <DateTime, DayMood>{},
     this.scaleRowsWithWidth = false,
   });
@@ -97,6 +99,9 @@ class CalendarMonthGrid extends StatefulWidget {
   /// 待办按日索引；不显示待办时为 null。与纪念日一样不受筛选与范围选择
   /// 影响。
   final TodoCalendarIndex? todoIndex;
+
+  /// 打卡达成的按日索引；不显示待办时为 null（打卡是待办的一种）。
+  final TodoHabitCalendarIndex? habitIndex;
 
   /// 这天的心情（按本地零点日期）；不显示时为空。与纪念日一样是日期本身的
   /// 属性，不受心情/标签筛选与范围选择影响。
@@ -225,6 +230,7 @@ class CalendarMonthGrid extends StatefulWidget {
                     holiday: holidays ? CalendarHolidayDay.of(day) : null,
                     anniversary: anniversaryIndex?.titleOn(day),
                     hasOpenTodo: todoIndex?.hasOpenOn(day) ?? false,
+                    habitReached: habitIndex?.hasReachedOn(day) ?? false,
                     dayMood: dayMoods[dayKey],
                     highlightMaxWidth: gridWidth == null
                         ? null

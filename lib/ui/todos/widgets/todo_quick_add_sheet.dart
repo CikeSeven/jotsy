@@ -11,10 +11,12 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../../ai/models/ai_preference_parts.dart';
 import '../../ai/providers/ai_providers.dart';
+import '../../app_surface/widgets/app_glass_field.dart';
 import '../../widgets/list_item_presence.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../controllers/todo_ai_drafts.dart';
 import '../controllers/todo_ai_flow.dart';
+import '../controllers/todo_habit_actions.dart';
 import '../controllers/todo_navigation.dart';
 import '../controllers/todo_reminder_permission.dart';
 import '../providers/todo_providers.dart';
@@ -56,17 +58,25 @@ part 'todo_quick_add_submit.dart';
 Future<void> showTodoQuickAddSheet(
   BuildContext context, {
   TodoQuickAddPreset preset = const TodoQuickAddPreset(),
-}) {
-  return showTodoSheet<void>(
+  bool allowCreateHabit = true,
+}) async {
+  final habitTitle = await showTodoSheet<String>(
     context: context,
-    builder: (BuildContext sheetContext) => _QuickAddSheet(preset: preset),
+    builder: (BuildContext sheetContext) =>
+        _QuickAddSheet(preset: preset, allowCreateHabit: allowCreateHabit),
+  );
+  if (habitTitle == null || !context.mounted) return;
+  await createTodoHabitFlowWithContext(
+    context,
+    initialTitle: habitTitle.isEmpty ? null : habitTitle,
   );
 }
 
 class _QuickAddSheet extends ConsumerStatefulWidget {
-  const _QuickAddSheet({required this.preset});
+  const _QuickAddSheet({required this.preset, required this.allowCreateHabit});
 
   final TodoQuickAddPreset preset;
+  final bool allowCreateHabit;
 
   @override
   ConsumerState<_QuickAddSheet> createState() => _QuickAddSheetState();
@@ -217,8 +227,28 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet>
       ExpressiveMotion.medium,
     );
 
+    final habitSwitchStyle = FilledButton.styleFrom(
+      minimumSize: const Size(0, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      textStyle: theme.textTheme.labelMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+      ),
+    );
     return TodoSheetBody(
       title: l10n.todoNew,
+      trailing: widget.allowCreateHabit && widget.preset.linkedDiaryId == null
+          ? FilledButton.tonalIcon(
+              style:
+                  AppGlassField.tonalButtonStyle(
+                    context,
+                  )?.merge(habitSwitchStyle) ??
+                  habitSwitchStyle,
+              onPressed: () => Navigator.of(context).pop(_title.text.trim()),
+              icon: const FaIcon(FontAwesomeIcons.solidCalendarCheck, size: 13),
+              label: Text(l10n.todoHabitNew),
+            )
+          : null,
       children: <Widget>[
         AnimatedSize(
           duration: ExpressiveMotion.durationNonZero(

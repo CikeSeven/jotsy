@@ -8,14 +8,20 @@ import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_swipe_action_item.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
+import 'package:node_diary/ui/todos/controllers/todo_focus_controller.dart';
+import 'package:node_diary/ui/todos/controllers/todo_focus_sound.dart';
+import 'package:node_diary/ui/todos/pages/todo_focus_page.dart';
 import 'package:node_diary/ui/todos/pages/todos_page.dart';
+import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/expressive_test_theme.dart';
+import '../../support/fake_todo_focus_sound.dart';
+import '../../support/fake_todo_notifications.dart';
 import 'todos_page_harness.dart';
 
-/// 待办页自定义左右侧滑动作：完成 / 恢复、改期、移到清单、更改优先级、删除、
-/// 无操作（含释放给外层 PageView 与双侧无操作不挂侧滑包装）。
+/// 待办页自定义左右侧滑动作：完成 / 恢复、改期、移到清单、更改优先级、开始
+/// 专注（专注计时关着时不生效）、删除、无操作（含释放给外层 PageView 与双侧无操作不挂侧滑包装）。
 void main() {
   Future<void> settleMotion(WidgetTester tester) async {
     await settleTodos(tester);
@@ -223,4 +229,71 @@ void main() {
       await unmountTodos(tester);
     },
   );
+
+  group('swipe to focus', () {
+    Future<AppDatabase> pumpFocus(WidgetTester tester, {required bool on}) =>
+        pumpTodosPage(
+          tester,
+          todoSettings: const TodoSettings(swipeLeft: TodoSwipeAction.focus),
+          prepare: (SettingsService settings) => settings.setAppFeaturesRaw(
+            on ? '{"todos":true}' : '{"todos":true,"todoFocus":false}',
+          ),
+          seed: (db) async {
+            await db.createTodo(TodoInput(title: '体检', dueDate: todoToday));
+          },
+          overrides: [
+            todoNotificationGatewayProvider.overrideWithValue(
+              FakeTodoNotificationGateway(),
+            ),
+            todoFocusSoundEngineProvider.overrideWithValue(
+              FakeTodoFocusSoundEngine(),
+            ),
+          ],
+        );
+
+    testWidgets('starts focus on that todo and keeps the row', (tester) async {
+      await pumpFocus(tester, on: true);
+      // 专注页盖住待办页后就找不到待办页了：先取好文案。
+      final l10n = todoL10n(tester);
+      await tester.drag(find.text('体检'), const Offset(-300, 0));
+      await settleMotion(tester);
+      expect(find.byType(TodoFocusPage), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TodoFocusPage)),
+      );
+      expect(container.read(todoFocusProvider).run?.title, '体检');
+      await tester.tap(find.byTooltip(l10n.commonBack).last);
+      await settleMotion(tester);
+      expect(openTodoTitles(tester), <String>['体检']);
+      await unmountTodos(tester);
+    });
+
+    testWidgets('does nothing while the focus timer is off', (tester) async {
+      await pumpFocus(tester, on: false);
+      await tester.drag(find.text('体检'), const Offset(-300, 0));
+      await settleMotion(tester);
+      expect(find.byType(TodoFocusPage), findsNothing);
+      expect(openTodoTitles(tester), <String>['体检']);
+      await unmountTodos(tester);
+    });
+
+    test('the setting falls back to none while the timer is off', () {
+      expect(
+        TodoSwipeAction.focus.effective(focusEnabled: false),
+        TodoSwipeAction.none,
+      );
+      expect(
+        TodoSwipeAction.focus.effective(focusEnabled: true),
+        TodoSwipeAction.focus,
+      );
+      expect(
+        TodoSwipeAction.delete.effective(focusEnabled: false),
+        TodoSwipeAction.delete,
+      );
+      final decoded = TodoSettings.decode(
+        const TodoSettings(swipeLeft: TodoSwipeAction.focus).encode(),
+      );
+      expect(decoded.swipeLeft, TodoSwipeAction.focus);
+    });
+  });
 }

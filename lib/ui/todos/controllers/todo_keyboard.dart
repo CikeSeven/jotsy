@@ -12,7 +12,7 @@ import '../models/todo_view.dart';
 ///   上）；
 /// - 空格：勾选 / 取消；回车：打开详情；Delete / Backspace：删除（可撤销）；
 ///   Ctrl / ⌘ + D：改期；F：为焦点行开始专注（专注计时开着时）；
-/// - Alt + 1…6：切到第 n 个智能视图（Ctrl / ⌘ + 数字留给首页切 Tab）；
+/// - Alt + 1…7：切到第 n 个智能视图（Ctrl / ⌘ + 数字留给首页切 Tab）；
 /// - Esc：先退出多选，再关详情栏，最后放下焦点行。
 ///
 /// 焦点行被勾走（离开视图）后，下一次移动从它原来的位置接着走（[_index]）。
@@ -116,6 +116,7 @@ class TodoKeyboardActions {
     LogicalKeyboardKey.digit4,
     LogicalKeyboardKey.digit5,
     LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
   ];
 
   /// 处理一次按下（含长按连发）；认得的键返回 handled。

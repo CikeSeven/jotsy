@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
-import '../../app_surface/widgets/app_glass_field.dart';
 import '../../widgets/expressive_button_group.dart';
+import 'todo_count_stepper.dart';
 import 'todo_labels.dart';
 import 'todo_sheet.dart';
 
@@ -135,7 +134,7 @@ class _CustomRepeatSheetState extends State<_CustomRepeatSheet> {
                     _update(_rule.copyWith(frequency: value.single)),
               ),
               const SizedBox(height: AppSpacing.s),
-              _CountStepper(
+              TodoCountStepper(
                 value: _rule.interval,
                 max: TodoRepeatRule.maxInterval,
                 onChanged: (int value) =>
@@ -260,54 +259,12 @@ class _CustomRepeatSheetState extends State<_CustomRepeatSheet> {
               AppSpacing.l,
               0,
             ),
-            child: _CountStepper(
+            child: TodoCountStepper(
               value: _rule.count!,
               max: TodoRepeatRule.maxCount,
               onChanged: (int value) => _update(_rule.copyWith(count: value)),
             ),
           ),
-      ],
-    );
-  }
-}
-
-/// 减 / 数值 / 加 的步进器（间隔与重复次数共用），最小为 1。
-class _CountStepper extends StatelessWidget {
-  const _CountStepper({
-    required this.value,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final int value;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = AppGlassField.tonalButtonStyle(context);
-    return Row(
-      children: <Widget>[
-        IconButton.filledTonal(
-          style: style,
-          tooltip: '−',
-          onPressed: value > 1 ? () => onChanged(value - 1) : null,
-          icon: const FaIcon(FontAwesomeIcons.minus, size: 14),
-        ),
-        SizedBox(
-          width: 56,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-        IconButton.filledTonal(
-          style: style,
-          tooltip: '+',
-          onPressed: value < max ? () => onChanged(value + 1) : null,
-          icon: const FaIcon(FontAwesomeIcons.plus, size: 14),
-        ),
       ],
     );
   }

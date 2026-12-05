@@ -33,6 +33,7 @@ Future<void> toggleTodoDone(
   TodoCompletionUndo? undo,
   ValueChanged<String>? onSwitchedTodoId,
 }) async {
+  if (row.habit != null) return;
   if (row.completedAt != null) {
     final uncompletion = await database.uncompleteTodo(row.todoId);
     onWritten?.call();

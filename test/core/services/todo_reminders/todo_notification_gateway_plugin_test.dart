@@ -215,10 +215,41 @@ void main() {
       // Darwin returns false when no permission was requested.
       return false;
     });
+    final categories = <Map>[];
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(_nativeChannel, (
+      call,
+    ) async {
+      expect(call.method, 'registerTodoCategory');
+      categories.add(call.arguments as Map);
+      return null;
+    });
 
-    await PluginTodoNotificationGateway().initialize(
-      texts: _texts,
-      onEvent: (_) {},
+    final gateway = PluginTodoNotificationGateway();
+    await gateway.initialize(texts: _texts, onEvent: (_) {});
+    final fireAt = DateTime(2026, 12, 9, 21);
+    final request = TodoNotificationRequest(
+      reminder: PlannedReminder(
+        id: 45,
+        todoId: 'habit',
+        title: 'Water',
+        occurrence: fireAt,
+        dueMinute: null,
+        fireAt: fireAt,
+        habit: true,
+      ),
+      body: 'No check-ins today',
+      languageCode: 'en',
+      snoozeMinutes: 10,
+      hideOnLockScreen: false,
+      habitAction: (label: '+250 ml', value: 250),
     );
+    final details = await gateway.notificationDetailsFor(request);
+    await gateway.notificationDetailsFor(request);
+    expect(categories, hasLength(2));
+    expect(categories.first['id'], kTodoDarwinCategoryId);
+    expect(categories.last['id'], details.iOS?.categoryIdentifier);
+    expect(categories.last['actions'], [
+      {'id': kTodoHabitCheckInActionId, 'title': '+250 ml'},
+    ]);
   });
 }

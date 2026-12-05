@@ -7,31 +7,42 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
+import '../../app_surface/widgets/app_glass_field.dart';
 import '../../widgets/animated_rolling_text.dart';
 import '../../widgets/expressive_icon_swap.dart';
 import '../viewmodels/todo_groups.dart';
+import 'todo_habit_motion.dart';
+import 'todo_habit_ring.dart';
 import 'todo_labels.dart';
-import 'todo_progress_ring.dart';
 
-/// 今天视图的概览卡内容：眉线“周六 · 11月8日”（`labelLarge` w600 `primary`）、
-/// 主句“还有 3 件”（`headlineSmall` w800；做完了 / 没有安排各有说法）、副句
-/// 逾期与已完成的胶囊，右侧 56dp 进度环（今天完成 / 今天全部）。
+/// 今天视图的概览卡内容（对齐设计稿《今天 · 打卡区》）：
+/// - 眉线：`13px w600 onSurfaceVariant`（日期与星期）；
+/// - 主句：`22px w700`（“还有 N 件” / 做完了 / 没有安排），数字逐位滚动；
+/// - 胶囊行：逾期（有则显示）、`打卡 done/total`（有今日打卡时，`secondaryContainer`）、
+///   `待办 done/total`（有今日待办时，`surfaceContainerLow`）与可点的 `成就 ›`
+///   （`tertiaryContainer`）；
+/// - 右侧：56dp 首尾留白波浪总进度环（合并今日待办与打卡进度，Roboto Flex 数字）。
 ///
-/// “今天清零”：正看着的时候完成了今天的最后一件（还剩的从有变成 0、今天
-/// 完成的变多），进度环先合拢（`medium`），再轻弹一下（[_pop]），环心的
-/// “3/3”换成对勾，主句交叉淡入“今天的事都做完了”，配一次中等触觉。只在
-/// 这次变化时演一次：打开页面时已经做完、或把最后一件改到明天，都不演。
-/// 减少动画时直接到位（触觉照旧）。
+/// “今天清零”：正看着的时候完成了今天的最后一件待办，进度环合拢后轻弹到 1.08、
+/// 主句交叉淡入、配一次中等触觉；减少动画时直接到位。
 class TodoTodayHero extends StatefulWidget {
   const TodoTodayHero({
     super.key,
     required this.today,
     required this.summary,
+    this.habitCount,
+    this.onOpenAchievements,
     this.onPlan,
   });
 
   final DateTime today;
   final TodoTodaySummary summary;
+
+  /// 今日打卡计数（`done / total`）；无今日打卡或 null 时不显示打卡胶囊。
+  final ({int done, int total})? habitCount;
+
+  /// 点击“成就 ›”胶囊进入成就页；null 时不显示该胶囊。
+  final VoidCallback? onOpenAchievements;
 
   /// “规划今天”（有可规划的待办时由页面给出）。
   final VoidCallback? onPlan;
@@ -99,14 +110,25 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final glassField = AppGlassField.of(context);
     final summary = widget.summary;
     final today = widget.today;
-    final allDone = summary.remaining == 0 && summary.doneToday > 0;
+    final habits = widget.habitCount;
+    final hasHabits = habits != null && habits.total > 0;
+    final allTodosDone = summary.remaining == 0 && summary.doneToday > 0;
+    final combinedDone = summary.doneToday + (hasHabits ? habits.done : 0);
+    final combinedTotal = summary.total + (hasHabits ? habits.total : 0);
+    final combinedFraction = combinedTotal == 0
+        ? 0.0
+        : (combinedDone / combinedTotal).clamp(0.0, 1.0);
+    final allCombinedDone = combinedTotal > 0 && combinedDone >= combinedTotal;
+
     final headline = summary.remaining > 0
         ? l10n.todoHeroRemaining(summary.remaining)
-        : allDone
+        : allTodosDone
         ? l10n.todoHeroAllDone
         : l10n.todoHeroNothing;
+
     final chips = <Widget>[
       if (summary.overdue > 0)
         _HeroChip(
@@ -116,19 +138,35 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
         ),
-      if (summary.doneToday > 0)
+      if (hasHabits)
         _HeroChip(
-          key: const ValueKey<String>('done'),
-          text: l10n.todoHeroDone(summary.doneToday),
-          count: summary.doneToday,
+          key: const ValueKey<String>('habits'),
+          text: l10n.todoHeroHabitProgress(habits.done, habits.total),
+          count: habits.done,
           background: scheme.secondaryContainer,
           foreground: scheme.onSecondaryContainer,
         ),
+      if (summary.total > 0)
+        _HeroChip(
+          key: const ValueKey<String>('todos'),
+          text: l10n.todoHeroTodoProgress(summary.doneToday, summary.total),
+          count: summary.doneToday,
+          background: glassField?.fill ?? scheme.surfaceContainerLow,
+          foreground: scheme.onSurfaceVariant,
+        ),
+      if (widget.onOpenAchievements case final openAchievements?)
+        _AchievementPill(
+          label: l10n.todoAchievementsTitle,
+          onTap: openAchievements,
+        ),
     ];
+
     final headlineStyle = theme.textTheme.headlineSmall?.copyWith(
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.3,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      height: 1.25,
     );
+
     return Row(
       children: <Widget>[
         Expanded(
@@ -137,17 +175,18 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
             children: <Widget>[
               Text(
                 l10n.todoHeroDate(
-                  TodoLabels.weekdayName(l10n, today.weekday, short: false),
                   l10n.formatMonthDay(today),
+                  TodoLabels.weekdayName(l10n, today.weekday, short: true),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.primary,
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: 6),
               // 还剩几件之间逐位滚动；换成别的说法（做完了 / 没有安排）时
               // 交叉淡入。
               AnimatedSwitcher(
@@ -162,7 +201,7 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
                   key: ValueKey<int>(
                     summary.remaining > 0
                         ? 0
-                        : allDone
+                        : allTodosDone
                         ? 1
                         : 2,
                   ),
@@ -174,8 +213,8 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
                 ),
               ),
               if (chips.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.s),
-                Wrap(spacing: 6, runSpacing: 4, children: chips),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 6, children: chips),
               ],
               if (widget.onPlan case final onPlan?) ...<Widget>[
                 const SizedBox(height: AppSpacing.xs),
@@ -197,29 +236,34 @@ class _TodoTodayHeroState extends State<TodoTodayHero>
             ],
           ),
         ),
-        const SizedBox(width: AppSpacing.m),
+        const SizedBox(width: AppSpacing.l),
         ScaleTransition(
           scale: _pop.drive(_popScale),
-          child: TodoProgressRing(
-            fraction: summary.fraction,
+          child: TodoWavyProgressRing(
+            fraction: combinedFraction,
             color: scheme.primary,
-            track: scheme.surfaceContainerHighest,
+            track: scheme.secondaryContainer,
+            size: 56,
+            strokeWidth: 5,
+            waves: 9,
+            amplitude: 1.6,
+            trackGap: 0.05,
             center: ExpressiveIconSwap(
-              switchKey: allDone,
-              child: allDone
+              switchKey: allCombinedDone,
+              child: allCombinedDone
                   ? FaIcon(
                       FontAwesomeIcons.check,
-                      size: 20,
+                      size: 18,
                       color: scheme.primary,
                       semanticLabel: l10n.todoHeroAllDone,
                     )
                   : AnimatedRollingText(
-                      '${summary.doneToday}/${summary.total}',
-                      style: theme.textTheme.labelLarge?.copyWith(
+                      '$combinedDone/$combinedTotal',
+                      style: habitDigitsStyle(
+                        theme.textTheme.labelMedium,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
+                        color: scheme.onSurface,
                       ),
                     ),
             ),
@@ -245,8 +289,6 @@ class _HeroChip extends StatelessWidget {
   });
 
   final String text;
-
-  /// 胶囊里的数字（变化时逐位滚动）。
   final int count;
   final Color background;
   final Color foreground;
@@ -254,20 +296,65 @@ class _HeroChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s,
-        vertical: 3,
-      ),
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: AnimatedRollingText.sentence(
         text,
         number: count,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontSize: 12,
           color: foreground,
           fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+/// 成就快捷入口胶囊（对齐设计稿 `tertiaryContainer` 24dp 胶囊 + 右箭头）。
+class _AchievementPill extends StatelessWidget {
+  const _AchievementPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: scheme.tertiaryContainer,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 24,
+          padding: const EdgeInsetsDirectional.fromSTEB(9, 0, 6, 0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onTertiaryContainer,
+                ),
+              ),
+              const SizedBox(width: 2),
+              FaIcon(
+                FontAwesomeIcons.angleRight,
+                size: 10,
+                color: scheme.onTertiaryContainer,
+              ),
+            ],
+          ),
         ),
       ),
     );

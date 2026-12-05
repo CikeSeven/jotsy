@@ -9,7 +9,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
-import '../viewmodels/todo_focus_format.dart';
+import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import '../viewmodels/todo_focus_motion.dart';
 import '../viewmodels/todo_focus_palette.dart';
 import 'todo_focus_journey.dart';

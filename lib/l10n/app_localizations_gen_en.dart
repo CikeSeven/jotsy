@@ -23259,6 +23259,945 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localBackupErrorUnknown => 'Unexpected error';
 
   @override
+  String get todoViewHabits => 'Habits';
+
+  @override
+  String todoHabitHeroRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count left today',
+      one: '1 left today',
+      zero: 'All done today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitTodayTitle => 'Today\'s habits';
+
+  @override
+  String get todoHabitTodayAllDone => 'All habits done';
+
+  @override
+  String get todoHabitSeeAll => 'All';
+
+  @override
+  String get todoHabitNew => 'New habit';
+
+  @override
+  String get todoHabitEdit => 'Edit habit';
+
+  @override
+  String get todoHabitNameHint => 'Name, e.g. Drink water';
+
+  @override
+  String get todoHabitTemplateWater => 'Drink water';
+
+  @override
+  String get todoHabitTemplateRun => 'Run';
+
+  @override
+  String get todoHabitTemplateWords => 'Vocabulary';
+
+  @override
+  String get todoHabitTemplateRead => 'Read';
+
+  @override
+  String get todoHabitKindLabel => 'Type';
+
+  @override
+  String get todoHabitKindCheck => 'Check';
+
+  @override
+  String get todoHabitKindAmount => 'Amount';
+
+  @override
+  String get todoHabitKindDuration => 'Time';
+
+  @override
+  String get todoHabitGoalLabel => 'Goal';
+
+  @override
+  String get todoHabitPeriodDayShort => 'Per day';
+
+  @override
+  String get todoHabitPeriodWeekShort => 'Per week';
+
+  @override
+  String get todoHabitModeAtLeast => 'At least';
+
+  @override
+  String get todoHabitModeAtMost => 'At most';
+
+  @override
+  String get todoHabitModeAtMostHint =>
+      'Done as long as you stay within it, e.g. less coffee or screen time.';
+
+  @override
+  String get todoHabitPeriodWeekHint =>
+      'Reach the total any time during the week (Mon–Sun).';
+
+  @override
+  String get todoHabitGoalHint => 'Amount';
+
+  @override
+  String get todoHabitUnitHint => 'Unit';
+
+  @override
+  String get todoHabitMinutesUnit => 'min';
+
+  @override
+  String todoHabitTimesUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'times',
+      one: 'time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitDaysPerWeekUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days a week',
+      one: 'day a week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitScheduleLabel => 'Days';
+
+  @override
+  String get todoHabitScheduleDaily => 'Every day';
+
+  @override
+  String get todoHabitScheduleWeekdays => 'Set days';
+
+  @override
+  String get todoHabitScheduleTimes => 'Days a week';
+
+  @override
+  String todoHabitTimesPerWeek(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days a week',
+      one: 'Once a week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitPeriodWeek => 'Weekly total';
+
+  @override
+  String get todoHabitWeekdaySeparator => ', ';
+
+  @override
+  String get todoHabitPresetsLabel => 'Quick add';
+
+  @override
+  String get todoHabitPresetsHint => 'e.g. 250 500 (up to 4)';
+
+  @override
+  String todoHabitTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count times',
+      one: '1 time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitProgressTimes(String current, String goal) {
+    return '$current / $goal times';
+  }
+
+  @override
+  String todoHabitProgressMinutes(String current, String goal) {
+    return '$current / $goal min';
+  }
+
+  @override
+  String todoHabitGoalAtLeast(String amount) {
+    return 'At least $amount';
+  }
+
+  @override
+  String todoHabitGoalAtMost(String amount) {
+    return 'At most $amount';
+  }
+
+  @override
+  String get todoHabitChecked => 'Checked in';
+
+  @override
+  String todoHabitLogged(String amount) {
+    return 'Logged $amount';
+  }
+
+  @override
+  String get todoHabitRestNotice => 'Rest day set; your streak is safe';
+
+  @override
+  String get todoHabitLogDeleted => 'Entry deleted';
+
+  @override
+  String get todoHabitEndedNotice => 'Habit ended; its history is kept';
+
+  @override
+  String get todoHabitDeleteTitle => 'Delete this habit?';
+
+  @override
+  String todoHabitDeleteBody(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days of check-ins will be deleted too.',
+      one: '1 day of check-ins will be deleted too.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitDeletedNotice => 'Habit deleted';
+
+  @override
+  String get todoHabitLogCustom => 'Custom';
+
+  @override
+  String get todoHabitLogCustomTitle => 'Log an amount';
+
+  @override
+  String get todoHabitLogAction => 'Log';
+
+  @override
+  String get todoHabitCheckIn => 'Check in';
+
+  @override
+  String get todoHabitRestAction => 'Rest day';
+
+  @override
+  String get todoHabitRestLabel => 'Rest';
+
+  @override
+  String get todoHabitReached => 'Goal reached';
+
+  @override
+  String todoHabitRemaining(String amount) {
+    return '$amount to go';
+  }
+
+  @override
+  String todoHabitOver(String amount) {
+    return '$amount over';
+  }
+
+  @override
+  String todoHabitAllowance(String amount) {
+    return '$amount left';
+  }
+
+  @override
+  String get todoHabitEnd => 'End habit';
+
+  @override
+  String get todoHabitResume => 'Resume';
+
+  @override
+  String get todoHabitEndedLabel => 'Ended';
+
+  @override
+  String todoHabitEndedSection(int count) {
+    return 'Ended · $count';
+  }
+
+  @override
+  String get todoHabitStatCurrentStreak => 'Current streak';
+
+  @override
+  String get todoHabitStatBestStreak => 'Best streak';
+
+  @override
+  String get todoHabitStatTotal => 'Total';
+
+  @override
+  String get todoHabitStatRate30 => 'Last 30 days';
+
+  @override
+  String todoHabitStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitStreakWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks',
+      one: '1 week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitEmpty => 'No habits yet';
+
+  @override
+  String get todoHabitEmptyHint =>
+      'Tap + to start one: drink water, run, learn words…';
+
+  @override
+  String get todoHabitBackfilled => 'Backfilled';
+
+  @override
+  String get todoFocusTodayCardTitle => 'Focus today';
+
+  @override
+  String get todoFocusTodayCardSetup => 'Choose length and to-do';
+
+  @override
+  String get todoFocusBackToPage => 'Back to focus';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days in a row',
+      one: '1 day in a row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return 'Habit · $progress · logged when it ends';
+  }
+
+  @override
+  String get todoAchievementsTitle => 'Achievements';
+
+  @override
+  String get todoAchieveRangeWeek => 'This week';
+
+  @override
+  String get todoAchieveRangeMonth => 'This month';
+
+  @override
+  String get todoAchieveRangeYear => 'This year';
+
+  @override
+  String get todoAchieveRangeAll => 'All time';
+
+  @override
+  String get todoAchieveRangeLabel => 'Range';
+
+  @override
+  String todoAchieveSince(String date) {
+    return 'Since $date';
+  }
+
+  @override
+  String todoAchieveDayUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveHeroCaption =>
+      'Days you finished a to-do, focused or checked in';
+
+  @override
+  String get todoAchieveHeroCaptionNoFocus =>
+      'Days you finished a to-do or checked in';
+
+  @override
+  String todoAchieveHeroStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days in a row so far',
+      one: '1 day in a row so far',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveHeroStart => 'Do one thing today to start a streak';
+
+  @override
+  String get todoAchieveTileTodos => 'To-dos done';
+
+  @override
+  String get todoAchieveTileFocus => 'Focus';
+
+  @override
+  String get todoAchieveTileCheckins => 'Check-ins';
+
+  @override
+  String get todoAchieveTileGoals => 'Goals met';
+
+  @override
+  String todoAchieveUnitItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'items',
+      one: 'item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveUnitHours => 'h';
+
+  @override
+  String todoAchieveUnitTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'times',
+      one: 'time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDelta(String period, String delta) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '$delta vs last week',
+      'month': '$delta vs last month',
+      'other': '$delta vs last year',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDeltaSame(String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': 'Same as last week',
+      'month': 'Same as last month',
+      'other': 'Same as last year',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDailyAverage(String value) {
+    return '$value a day';
+  }
+
+  @override
+  String get todoAchieveJourneyTitle => 'The journey so far';
+
+  @override
+  String todoAchieveJourneyMeta(int days, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0 · since $date';
+  }
+
+  @override
+  String todoAchieveHours(String value) {
+    return '$value h';
+  }
+
+  @override
+  String todoAchieveFocusWeek(String hours) {
+    return 'Last 7 days · $hours h';
+  }
+
+  @override
+  String get todoAchievePeakTitle => 'Most focused hours';
+
+  @override
+  String get todoAchieveFocusStreakTitle => 'Focus streak';
+
+  @override
+  String get todoAchieveHeatmapTitle => 'Last 6 months';
+
+  @override
+  String todoAchieveHeatmapActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active days',
+      one: '1 active day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveLess => 'Less';
+
+  @override
+  String get todoAchieveMore => 'More';
+
+  @override
+  String get todoMilestonesTitle => 'Milestones';
+
+  @override
+  String todoMilestonesUnlocked(int done, int total) {
+    return '$done / $total unlocked';
+  }
+
+  @override
+  String get todoMilestoneFirstGoal => 'First goal met';
+
+  @override
+  String todoMilestoneStreak(int count) {
+    return '$count-day streak';
+  }
+
+  @override
+  String todoMilestoneTodos(int count) {
+    return '$count to-dos done';
+  }
+
+  @override
+  String todoMilestoneFocus(int count) {
+    return '$count hours of focus';
+  }
+
+  @override
+  String todoMilestoneCheckins(int count) {
+    return '$count check-ins';
+  }
+
+  @override
+  String todoMilestoneProgress(int current, int target) {
+    return '$current / $target';
+  }
+
+  @override
+  String get todoMilestoneLocked => 'Not yet';
+
+  @override
+  String todoMilestoneFirstGoalDesc(String habit) {
+    return '$habit hit its goal for the first time';
+  }
+
+  @override
+  String todoMilestoneStreakDesc(String habit, int count) {
+    return '$habit hit its goal $count days in a row';
+  }
+
+  @override
+  String todoMilestoneTodosDesc(int count) {
+    return 'You\'ve finished $count to-dos in all';
+  }
+
+  @override
+  String todoMilestoneFocusDesc(int count) {
+    return '$count hours of focus in total';
+  }
+
+  @override
+  String todoMilestoneCheckinsDesc(int count) {
+    return '$count check-ins in total';
+  }
+
+  @override
+  String get todoAchieveBestsTitle => 'Personal bests';
+
+  @override
+  String get todoAchieveBestStreak => 'Longest streak';
+
+  @override
+  String get todoAchieveBestFocusDay => 'Most focus in a day';
+
+  @override
+  String get todoAchieveBestTodoDay => 'Most productive day';
+
+  @override
+  String todoAchieveBestHabitDay(String habit) {
+    return '$habit: best day';
+  }
+
+  @override
+  String get todoAchieveEmpty =>
+      'Finish a to-do, focus or check in, and your progress shows up here';
+
+  @override
+  String get todoMilestoneUnlocked => 'Milestone unlocked';
+
+  @override
+  String todoMilestoneNext(String name) {
+    return 'Next: $name';
+  }
+
+  @override
+  String get todoMilestoneView => 'See achievements';
+
+  @override
+  String get todoMilestoneDismiss => 'Nice';
+
+  @override
+  String get todoMilestonePopupTitle => 'Celebrate milestones';
+
+  @override
+  String get todoMilestonePopupSubtitle =>
+      'Show it once when you reach a streak, a focus total and more';
+
+  @override
+  String get exploreModuleAchievements => 'Achievements';
+
+  @override
+  String get exploreModuleAchievementsDesc =>
+      'Active days, focus and milestones from to-dos';
+
+  @override
+  String get todoAchieveExploreWeek => 'Active days this week';
+
+  @override
+  String get todoHabitRemindersLabel => 'Reminders';
+
+  @override
+  String get todoHabitReminderFixed => 'Fixed times';
+
+  @override
+  String get todoHabitReminderAddTime => 'Add time';
+
+  @override
+  String get todoHabitReminderInterval => 'Interval reminders';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return 'Start $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return 'End $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow =>
+      'Choose a start time earlier than the end time.';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '$count hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1.5 hours';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return 'Every $interval';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return 'Every $interval · $start–$end · Only when behind';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return 'Reminders $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => 'No check-ins today';
+
+  @override
+  String get todoHabitReminderEmptyWeek => 'No check-ins this week';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return 'Today $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return 'This week $progress';
+  }
+
+  @override
+  String todoHeroHabitProgress(int done, int total) {
+    return 'Habits $done/$total';
+  }
+
+  @override
+  String todoHeroTodoProgress(int done, int total) {
+    return 'To-dos $done/$total';
+  }
+
+  @override
+  String todoFocusTomatoProgress(int done, int total) {
+    return 'Pomodoro $done / $total';
+  }
+
+  @override
+  String get todoHabitStartTimer => 'Start';
+
+  @override
+  String get todoHabitFocusing => 'Focusing';
+
+  @override
+  String todoHabitCheckedStreak(int streak) {
+    return 'Done · ${streak}d streak';
+  }
+
+  @override
+  String todoHabitCheckedWeekStreak(int streak) {
+    return 'Done · ${streak}w streak';
+  }
+
+  @override
+  String todoHabitWeekHeader(String range) {
+    return 'This week · $range';
+  }
+
+  @override
+  String get todoHabitCompletionRateLabel => 'Completion';
+
+  @override
+  String todoHabitWeekCheckedCount(int done, int total) {
+    return 'Checked in $done / $total';
+  }
+
+  @override
+  String todoHabitWeekDeltaUp(int percent) {
+    return 'vs last week +$percent%';
+  }
+
+  @override
+  String todoHabitWeekDeltaDown(int percent) {
+    return 'vs last week −$percent%';
+  }
+
+  @override
+  String get todoHabitWeekDeltaSame => 'Same as last week';
+
+  @override
+  String todoHabitFilterActive(int count) {
+    return 'Active $count';
+  }
+
+  @override
+  String todoHabitFilterEnded(int count) {
+    return 'Ended $count';
+  }
+
+  @override
+  String get todoHabitDetailReachedToday => 'Reached today';
+
+  @override
+  String todoHabitDetailReachedExtra(String extra) {
+    return 'Reached · +$extra';
+  }
+
+  @override
+  String get todoHabitUndoLastLog => 'Undo last entry';
+
+  @override
+  String get todoHabitCustomEntryPrefix => 'This entry';
+
+  @override
+  String get todoHabitLogOne => 'Log';
+
+  @override
+  String get todoHabitTodayLogsTitle => 'Today\'s logs';
+
+  @override
+  String todoHabitDayLogsTitle(String day) {
+    return '$day logs';
+  }
+
+  @override
+  String todoHabitTotalPrefix(String amount) {
+    return 'Total $amount';
+  }
+
+  @override
+  String get todoHabitLogsEmpty =>
+      'No entries yet. Tap a button above to log one.';
+
+  @override
+  String get todoHabitStatRate30Short => '30-day rate';
+
+  @override
+  String get todoHabitLast7DaysTitle => 'Last 7 days';
+
+  @override
+  String todoHabitLast7DaysSummary(String avg) {
+    return 'Avg $avg · Dashed line is goal';
+  }
+
+  @override
+  String todoHabitHeatmapTotalReached(int count) {
+    return 'Reached $count days';
+  }
+
+  @override
+  String get todoHabitRestDayLegend => 'Rest day';
+
+  @override
+  String get todoHabitDetailRemindersOff => 'Off';
+
+  @override
+  String get todoHabitDetailGoalAndFreq => 'Goal & schedule';
+
+  @override
+  String get todoHabitDetailCalendarLink => 'Calendar & diary';
+
+  @override
+  String get todoHabitDetailCalendarLinkSub =>
+      'Reached goals appear on that day\'s timeline';
+
+  @override
+  String get todoHabitBackfillAction => 'Backfill';
+
+  @override
+  String get todoHabitRestTodayAction => 'Rest today';
+
+  @override
+  String get todoHabitDetailFooterNote =>
+      'Rest days keep your streak intact (up to 4/month). You can backfill up to 7 days.';
+
+  @override
+  String get todoHabitPreviewCaption => 'How it looks in Today\'s Habits';
+
+  @override
+  String get todoHabitUntitledPreview => 'Untitled habit';
+
+  @override
+  String get todoHabitNameLabel => 'Name';
+
+  @override
+  String get todoHabitNamePlaceholder => 'e.g. Water, Running, Vocabulary';
+
+  @override
+  String get todoHabitTemplateMeditate => 'Meditate';
+
+  @override
+  String get todoHabitTemplateSleep => 'Sleep early';
+
+  @override
+  String get todoHabitTemplateVitamin => 'Vitamins';
+
+  @override
+  String get todoHabitKindDescCheck =>
+      'Tap once to mark done. Great for vitamins, early sleep, or tidying up.';
+
+  @override
+  String get todoHabitKindDescAmount =>
+      'Track a number across multiple logs per day until you hit your goal.';
+
+  @override
+  String get todoHabitKindDescDuration =>
+      'Accumulate minutes with the focus timer; auto-completes when reached.';
+
+  @override
+  String get todoHabitDailyGoalLabel => 'Daily goal';
+
+  @override
+  String get todoHabitWeeklyGoalLabel => 'Weekly goal';
+
+  @override
+  String get todoHabitDailyFocusLabel => 'Daily focus';
+
+  @override
+  String get todoHabitWeeklyFocusLabel => 'Weekly focus';
+
+  @override
+  String get todoHabitTimerGoalHint =>
+      'Tap Start to enter the focus timer and auto-log when done, or log time manually.';
+
+  @override
+  String todoHabitModeAtLeastDesc(String goal) {
+    return 'At least: reach $goal to complete; logging more is still recorded.';
+  }
+
+  @override
+  String todoHabitModeAtMostDesc(String goal) {
+    return 'At most: stay within $goal to complete. Great for coffee or screen time.';
+  }
+
+  @override
+  String get todoHabitPresetAdd => '+ Add';
+
+  @override
+  String get todoHabitBasisLabel => 'How completion counts';
+
+  @override
+  String get todoHabitBasisDaily => 'Each day separately';
+
+  @override
+  String get todoHabitBasisWeekly => 'Weekly total';
+
+  @override
+  String get todoHabitBasisDailyDesc =>
+      'Counted per day; today\'s amount does not carry over to tomorrow.';
+
+  @override
+  String todoHabitBasisWeeklyDesc(String goal) {
+    return 'Only the weekly total counts: reach $goal this week on any days.';
+  }
+
+  @override
+  String get todoHabitScheduleWeeklyPrefix => 'Weekly';
+
+  @override
+  String get todoHabitScheduleAnyDays => 'days, any day works';
+
+  @override
+  String todoHabitReminderFixedSub(String times) {
+    return '$times · Skips once reached';
+  }
+
+  @override
+  String get todoHabitNoOverdueNote =>
+      'Habits never become overdue: missed days stay uncompleted and never pile up in Today. Habits live in their own section and don\'t add to your to-do count.';
+
+  @override
+  String get todoHabitMoreIcons => 'More icons';
+
+  @override
+  String get todoHabitMoreColors => 'More colors';
+
+  @override
+  String get todoHabitRestoreLog => 'Restore';
+
+  @override
+  String get calendarHabitAllDay => 'All day';
+
+  @override
   String get diaryCommentQuoteAction => 'Quote comment';
 
   @override

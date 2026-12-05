@@ -17,45 +17,9 @@ import 'package:node_diary/ui/todos/widgets/todo_focus_dial.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_dial_painter.dart';
 import 'package:node_diary/ui/todos/widgets/todo_focus_task_card.dart';
 
+import '../../support/fake_todo_focus_sound.dart';
 import '../../support/fake_todo_notifications.dart';
 import 'todos_page_harness.dart';
-
-class _FakeFocusSoundEngine implements TodoFocusSoundEngine {
-  String ambience = 'none';
-  double ambienceVolume = 0.6;
-  double chimeVolume = 0.7;
-  double tickVolume = 0.5;
-  int chimeCount = 0;
-  int tickCount = 0;
-  int clickCount = 0;
-
-  @override
-  Future<void> setAmbienceVolume(double v) async => ambienceVolume = v;
-
-  @override
-  Future<void> setChimeVolume(double v) async => chimeVolume = v;
-
-  @override
-  Future<void> setTickVolume(double v) async => tickVolume = v;
-
-  @override
-  Future<void> setAmbience(String id) async => ambience = id;
-
-  @override
-  Future<void> stopAmbience() async => ambience = 'none';
-
-  @override
-  Future<void> playChime({required bool isBreak}) async => chimeCount++;
-
-  @override
-  Future<void> playTick({required bool high}) async => tickCount++;
-
-  @override
-  Future<void> playClick({required bool major}) async => clickCount++;
-
-  @override
-  Future<void> dispose() async {}
-}
 
 /// 专注计时页：
 /// - 从详情“更多”开始专注，暂停 / 继续，加 5 分钟，走完后完成这条待办；
@@ -68,7 +32,7 @@ class _FakeFocusSoundEngine implements TodoFocusSoundEngine {
 void main() {
   final start = DateTime(2026, 11, 28, 9);
   late DateTime clock;
-  late _FakeFocusSoundEngine soundEngine;
+  late FakeTodoFocusSoundEngine soundEngine;
 
   Future<void> settle(WidgetTester tester) async {
     await settleTodos(tester);
@@ -86,7 +50,7 @@ void main() {
     Future<void> Function(AppDatabase db)? seed,
   }) {
     clock = start;
-    soundEngine = _FakeFocusSoundEngine();
+    soundEngine = FakeTodoFocusSoundEngine();
     return pumpTodosPage(
       tester,
       width: width,

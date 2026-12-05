@@ -29,7 +29,7 @@ int countCompletedInView(TodoView view, List<TodoRow> completed) {
 /// - 排序方式 ›（“已完成”视图没有，那里按完成日期排）、显示 / 隐藏已完成
 ///   （清单视图）、清除已完成（当前视图有已完成的才出现）；
 /// - 编辑清单、删除清单（清单视图）；
-/// - 管理清单。
+/// - 成就、管理清单。
 ///
 /// 排序在二级菜单里：点了即生效、菜单保持打开、对勾随之移动（选中态由二级
 /// 菜单页自己维护，初值取展开时的设置，二级菜单的内容在展开时取定）。其余
@@ -60,7 +60,9 @@ class TodosPageMenu extends ConsumerWidget {
     final l10n = context.l10n;
     final list = this.list;
     final first = <Widget>[
-      if (view.smart != TodoSmartView.completed)
+      // 已完成按完成日期排、打卡没有待办行，都没有排序。
+      if (view.smart != TodoSmartView.completed &&
+          view.smart != TodoSmartView.habits)
         ExpressiveSubmenuItem(
           leadingIcon: const FaIcon(FontAwesomeIcons.arrowDownWideShort),
           menuChildren: <Widget>[
@@ -131,10 +133,15 @@ class TodosPageMenu extends ConsumerWidget {
       onPressed: () => unawaited(openTodoListsManage(context)),
       child: Text(l10n.todoListManage),
     );
+    final achievements = ExpressiveMenuItem(
+      leadingIcon: const FaIcon(FontAwesomeIcons.trophy),
+      onPressed: () => unawaited(openTodoAchievementsPage(context)),
+      child: Text(l10n.todoAchievementsTitle),
+    );
     final groups = <List<Widget>>[
       first,
       listItems,
-      <Widget>[manage],
+      <Widget>[achievements, manage],
     ].where((List<Widget> group) => group.isNotEmpty).toList();
     return ExpressiveMenuButton(
       tooltip: l10n.todoMore,

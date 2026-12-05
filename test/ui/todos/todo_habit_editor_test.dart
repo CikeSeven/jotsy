@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_editor_preview.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_editor_sheet.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_motion.dart';
+import 'package:node_diary/ui/widgets/color_palette_picker.dart';
 
 import '../../support/expressive_test_theme.dart';
 
@@ -63,7 +64,7 @@ void main() {
       expect(find.text('更多图标'), findsOneWidget);
       expect(find.text('更多颜色'), findsOneWidget);
       expect(find.bySemanticsLabel('code'), findsNothing);
-      expect(find.bySemanticsLabel('灰'), findsNothing);
+      expect(find.byType(ColorPalettePicker), findsNothing);
 
       await tester.tap(find.text('喝水 2000 ml'));
       await tester.pumpAndSettle();
@@ -104,5 +105,63 @@ void main() {
     await tester.tap(find.widgetWithText(HabitPressable, '保存'));
     await tester.pumpAndSettle();
     expect((await result)!.habit.goal, 8);
+  });
+
+  testWidgets('展开“更多颜色”使用两级调色板选择任意色系深浅，再次编辑自动展开', (tester) async {
+    final createResult = await _open(tester);
+    await tester.enterText(find.byType(TextField).first, '练琴');
+    await tester.pump();
+    expect(find.byType(ColorPalettePicker), findsNothing);
+
+    await tester.tap(find.text('更多颜色'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ColorPalettePicker), findsOneWidget);
+
+    // 切到第 1 个色系（红）并选择深红色 #B71C1C。
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(ColorPalettePicker)),
+    );
+    await tester.tap(
+      find.bySemanticsLabel(l10n.colorFamilySwatchLabel(1, '#E57373')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(l10n.colorSwatchLabel('#B71C1C')));
+    await tester.pumpAndSettle();
+
+    // 展开态下改点首行快捷色（绿），调色板同步切到对应色系并高亮。
+    await tester.tap(find.bySemanticsLabel('绿'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(l10n.colorSwatchLabel('#43A047')),
+      findsOneWidget,
+    );
+
+    // 再切回红系深红色 #B71C1C 并保存。
+    await tester.tap(
+      find.bySemanticsLabel(l10n.colorFamilySwatchLabel(1, '#E57373')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(l10n.colorSwatchLabel('#B71C1C')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(HabitPressable, '保存'));
+    await tester.pumpAndSettle();
+    final saved = await createResult;
+    expect(saved!.habit.colorKey, 'ffb71c1c');
+
+    // 编辑已选调色板深浅色的打卡时，自动展开完整调色板并高亮对应色块。
+    final editResult = await _open(
+      tester,
+      title: saved.title,
+      initial: saved.habit,
+    );
+    expect(find.byType(ColorPalettePicker), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(l10n.colorSwatchLabel('#B71C1C')),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(find.text('编辑打卡'))).pop();
+    await tester.pumpAndSettle();
+    expect(await editResult, isNull);
   });
 }

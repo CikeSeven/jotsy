@@ -8,6 +8,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../../widgets/color_palette_families.dart';
+import '../../widgets/color_palette_picker.dart';
 import '../viewmodels/todo_habit_draft.dart';
 import '../viewmodels/todo_habit_style.dart';
 import '../viewmodels/todo_list_style.dart';
@@ -75,9 +76,9 @@ class _TodoHabitIconColorCardState extends State<TodoHabitIconColorCard> {
   ];
 
   /// 首行展示的 6 个设计稿主色（蓝、橙、紫、绿、青、粉，连同首位“跟随主题”共 7 个），
-  /// 覆盖所有起手模板配色；其余色系收进“更多颜色”折叠区，避免窄屏横向裁切半圆。
+  /// 覆盖所有起手模板配色；点“更多颜色”展开完整的 [ColorPalettePicker] 两级调色板
+  /// （10 个色系 × 8 档深浅，共 80 色）。
   static const List<int> _primaryColorIndices = <int>[6, 2, 7, 4, 5, 1];
-  static const List<int> _extraColorIndices = <int>[0, 3, 8, 9];
 
   bool _iconsExpanded = false;
   bool _colorsExpanded = false;
@@ -86,12 +87,13 @@ class _TodoHabitIconColorCardState extends State<TodoHabitIconColorCard> {
     kColorPaletteFamilies[index].colors[5].toARGB32(),
   );
 
+  /// 选中了非首行 7 色的任意调色板颜色时自动展开完整调色板。
   static bool _isExtraColor(String colorKey) {
     if (colorKey.isEmpty) return false;
-    for (final index in _extraColorIndices) {
-      if (_keyOfFamily(index) == colorKey) return true;
+    for (final index in _primaryColorIndices) {
+      if (_keyOfFamily(index) == colorKey) return false;
     }
-    return false;
+    return true;
   }
 
   @override
@@ -267,13 +269,15 @@ class _TodoHabitIconColorCardState extends State<TodoHabitIconColorCard> {
           HabitFold(
             open: _colorsExpanded,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final index in _extraColorIndices) familySwatch(index),
-                ],
+              padding: const EdgeInsets.only(top: 10),
+              child: ColorPalettePicker(
+                selectedColor: TodoListStyle.seedOf(widget.draft.colorKey),
+                fallbackFamilyIndex: 6,
+                onSelected: (int color) => widget.onChanged(
+                  widget.draft.copyWith(
+                    colorKey: TodoListStyle.keyOfSeed(color),
+                  ),
+                ),
               ),
             ),
           ),

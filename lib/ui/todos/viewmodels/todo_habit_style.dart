@@ -99,15 +99,22 @@ abstract final class TodoHabitStyle {
         track: scheme.onSurfaceVariant.withValues(alpha: 0.16),
       );
     }
-    final source = seed == null
-        ? scheme
-        : _schemes.putIfAbsent(
-            (seed, scheme.brightness),
-            () => ColorScheme.fromSeed(
-              seedColor: Color(seed),
-              brightness: scheme.brightness,
-            ),
-          );
+    final ColorScheme source;
+    if (seed == null) {
+      source = scheme;
+    } else {
+      final cacheKey = (seed, scheme.brightness);
+      final cached = _schemes[cacheKey];
+      if (cached != null) {
+        source = cached;
+      } else {
+        if (_schemes.length >= 64) _schemes.clear();
+        source = _schemes[cacheKey] = ColorScheme.fromSeed(
+          seedColor: Color(seed),
+          brightness: scheme.brightness,
+        );
+      }
+    }
     return TodoHabitColors(
       accent: source.primary,
       onAccent: source.onPrimary,

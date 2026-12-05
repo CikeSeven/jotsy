@@ -30,6 +30,7 @@ class LanSyncForegroundService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent == null) {
+      isRunning = false
       stopSelf()
       return START_NOT_STICKY
     }
@@ -45,9 +46,11 @@ class LanSyncForegroundService : Service() {
       } else {
         startForeground(NOTIFICATION_ID, notification)
       }
+      isRunning = true
     } catch (_: Exception) {
       // Android 12+ / 14+ may reject starting a foreground service under restricted states;
       // fail safely without crashing so foreground sync still works normally.
+      isRunning = false
       stopSelf()
     }
     return START_NOT_STICKY
@@ -55,10 +58,12 @@ class LanSyncForegroundService : Service() {
 
   // Swiping the app away from recents destroys the Flutter engine: remove the notification too.
   override fun onTaskRemoved(rootIntent: Intent?) {
+    isRunning = false
     stopSelf()
   }
 
   override fun onDestroy() {
+    isRunning = false
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
       stopForeground(STOP_FOREGROUND_REMOVE)
     } else {
@@ -71,6 +76,11 @@ class LanSyncForegroundService : Service() {
   companion object {
     const val NOTIFICATION_ID = 7252
     const val CHANNEL_ID = "lan_sync_background"
+
+    /** Reflects whether [startForeground] actually succeeded and the service has not stopped. */
+    @Volatile
+    var isRunning: Boolean = false
+      internal set
   }
 }
 

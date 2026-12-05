@@ -919,10 +919,11 @@ class LanSyncDiscovery {
       beacon.deviceId,
       () => <String, DateTime>{},
     );
-    seenAddrs[datagram.address.address] = now;
     seenAddrs.removeWhere(
       (_, seenAt) => now.difference(seenAt) > presenceTimeout,
     );
+    final isNewAddress = !seenAddrs.containsKey(datagram.address.address);
+    seenAddrs[datagram.address.address] = now;
     final alternateEntries =
         seenAddrs.entries
             .where((entry) => entry.key != datagram.address.address)
@@ -933,9 +934,7 @@ class LanSyncDiscovery {
         ?InternetAddress.tryParse(entry.key),
     ];
     final shouldReply =
-        previous == null ||
-        previous.beacon.port != beacon.port ||
-        previous.address != datagram.address;
+        previous == null || previous.beacon.port != beacon.port || isNewAddress;
     _peers.value = <String, LanSyncPresence>{
       ...current,
       beacon.deviceId: LanSyncPresence(

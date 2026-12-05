@@ -432,4 +432,53 @@ void main() {
     expect(await diaryIds(a.data), {'rebound'});
     expect(originalPort, greaterThan(0));
   });
+
+  test('并行连接验证目标身份：旧 IP 已分给另一台已配对设备时不误连，等待真目标胜出', () async {
+    final a = await device('alpha');
+    final b = await device('beta');
+    final c = await device('gamma');
+    await pairDevices(a, b);
+    await pairDevices(a, c);
+    await seedDiary(b.data.db, 'from-b', title: '真目标 B');
+    await seedDiary(c.data.db, 'from-c', title: '干扰设备 C');
+
+    // 模拟 B 的新地址（192.0.2.10）稍慢，而 B 的旧/备用地址（192.0.2.20）已分给 C。
+    a.discovery.see(
+      b.discovery.beacon!(),
+      address: InternetAddress('192.0.2.10'),
+      alternateAddresses: [InternetAddress('192.0.2.20')],
+    );
+    final releaseB = Completer<void>();
+    a.customConnect = (host, port, timeout) async {
+      if (host == '192.0.2.10') {
+        await releaseB.future;
+        return Socket.connect(
+          InternetAddress.loopbackIPv4,
+          b.port!,
+          timeout: timeout,
+        );
+      }
+      if (host == '192.0.2.20') {
+        // 立刻连上另一台也已配对的设备 C。
+        return Socket.connect(
+          InternetAddress.loopbackIPv4,
+          c.port!,
+          timeout: timeout,
+        );
+      }
+      throw const SocketException('unreachable');
+    };
+
+    final syncing = sync(a, b);
+    // 推过 300ms 错峰：192.0.2.20 立刻连上 C 并在目标身份校验时被拒绝；
+    // 随后放行真正的 B，A 必须与 B 完成同步且绝不碰到 C。
+    timers.advance(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    releaseB.complete();
+    final result = await syncing;
+    expect(result.failure, isNull);
+    expect(await diaryIds(a.data), {'from-b'});
+    expect(await diaryIds(c.data), {'from-c'});
+    expect(a.peerState(b)!.device.lastHost, '192.0.2.10');
+  });
 }

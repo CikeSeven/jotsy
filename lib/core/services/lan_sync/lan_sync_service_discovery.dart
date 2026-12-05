@@ -135,12 +135,18 @@ extension _Discovery on LanSyncService {
   }
 
   /// 签发一张二维码（2 分钟一次性令牌），到期自动换发；被扫用掉时由
-  /// `_consumeQrToken` 立即换发。没有地址或服务端没起来时为 null。
+  /// `_consumeQrToken` 立即换发。只在前台且同步页打开、有局域网地址且服务端
+  /// 运行时签发，否则为 null。
   LanSyncIssuedQr? _issueQrTicket() {
     _cancelQrTimer();
     final port = _server?.port;
     final hosts = _addresses.take(LanSyncQrPayload.maxHosts).toList();
-    if (!_started || _disposed || port == null || hosts.isEmpty) {
+    if (!_started ||
+        _disposed ||
+        _lifecycle != LanSyncAppLifecycle.foreground ||
+        _attachments == 0 ||
+        port == null ||
+        hosts.isEmpty) {
       _token = null;
       _qr.value = null;
       return null;

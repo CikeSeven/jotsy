@@ -340,4 +340,76 @@ void main() {
       '172.16.0.8',
     ]);
   });
+
+  test('多网卡已知源地址交替发信标时不触发重复单播回复', () async {
+    RawDatagramSocket? altSender;
+    try {
+      altSender = await RawDatagramSocket.bind(InternetAddress('127.0.0.2'), 0);
+    } on SocketException {
+      return;
+    }
+    addTearDown(altSender.close);
+    final primarySender = await RawDatagramSocket.bind(
+      InternetAddress.loopbackIPv4,
+      0,
+    );
+    addTearDown(primarySender.close);
+
+    var replies = 0;
+    void watchReplies(RawDatagramSocket sock) {
+      sock.listen((event) {
+        if (event == RawSocketEvent.read) {
+          while (sock.receive() != null) {
+            replies++;
+          }
+        }
+      });
+    }
+
+    watchReplies(primarySender);
+    watchReplies(altSender);
+
+    final b = _loopback();
+    addTearDown(b.dispose);
+    await b.start(beacon: () => _beacon('b'), interval: _longInterval);
+    final bPort = b.status.value.boundPort!;
+    var handledCount = 0;
+    final sub = b.onDatagramHandled.listen((_) => handledCount++);
+    addTearDown(sub.cancel);
+
+    Future<void> sendAndWait(
+      RawDatagramSocket sock,
+      int expectedHandled,
+    ) async {
+      sock.send(
+        _beacon('dual', port: 24562).encode(),
+        InternetAddress.loopbackIPv4,
+        bPort,
+      );
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (handledCount < expectedHandled) {
+        if (DateTime.now().isAfter(deadline)) {
+          throw TimeoutException('datagram $expectedHandled not handled');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    // 1. 首次从 127.0.0.1 到达 → 回复 1 次。
+    await sendAndWait(primarySender, 1);
+    // 2. 首次从 127.0.0.2 到达（新地址）→ 回复第 2 次。
+    await sendAndWait(altSender, 2);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(replies, 2);
+    expect(b.peers.value['dual']!.allAddresses.map((a) => a.address).toSet(), {
+      '127.0.0.1',
+      '127.0.0.2',
+    });
+
+    // 3 & 4. 两个已知地址交替再发，不应再触发额外单播回复。
+    await sendAndWait(primarySender, 3);
+    await sendAndWait(altSender, 4);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(replies, 2);
+  });
 }

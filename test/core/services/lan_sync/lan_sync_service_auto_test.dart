@@ -392,4 +392,55 @@ void main() {
         .get();
     expect(remoteCheckins.map((r) => r.checkinId), [checkinId]);
   });
+
+  test('出站握手成功后对端持续 busy：保留重试计数按 15s→30s→60s→120s 退避并达 4 次上限停止', () async {
+    large.editing = true;
+    comesOnline(small, large);
+    // 初次尝试：握手成功但响应方返回 busy。
+    expect((await nthSession(small, 1)).result.failure, LanSyncFailure.busy);
+
+    // 第 1 次退避（15s）
+    timers.advance(const Duration(seconds: 14));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(small.endedSessions, hasLength(1));
+    timers.advance(const Duration(seconds: 1));
+    expect((await nthSession(small, 2)).result.failure, LanSyncFailure.busy);
+
+    // 第 2 次退避（30s）
+    timers.advance(const Duration(seconds: 29));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(small.endedSessions, hasLength(2));
+    timers.advance(const Duration(seconds: 1));
+    expect((await nthSession(small, 3)).result.failure, LanSyncFailure.busy);
+
+    // 第 3 次退避（60s）
+    timers.advance(const Duration(seconds: 59));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(small.endedSessions, hasLength(3));
+    timers.advance(const Duration(seconds: 1));
+    expect((await nthSession(small, 4)).result.failure, LanSyncFailure.busy);
+
+    // 第 4 次退避（120s）
+    timers.advance(const Duration(seconds: 119));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(small.endedSessions, hasLength(4));
+    timers.advance(const Duration(seconds: 1));
+    expect((await nthSession(small, 5)).result.failure, LanSyncFailure.busy);
+
+    // 达到上限后不再重试。
+    timers.advance(const Duration(minutes: 10));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(small.endedSessions, hasLength(5));
+  });
+
+  test('UDP 发现停在 stopped 状态时，网络恢复事件仍触发 refreshNetwork 重绑', () async {
+    await small.discovery.stop();
+    expect(small.discovery.running, isFalse);
+    expect(small.port, isNotNull);
+
+    small.systemEvents.add(LanSyncSystemEvent.networkChanged);
+    await Future<void>.delayed(Duration.zero);
+    timers.advance(const Duration(milliseconds: 800));
+    await waitUntil(() => small.discovery.refreshNetworkCalls == 1);
+  });
 }

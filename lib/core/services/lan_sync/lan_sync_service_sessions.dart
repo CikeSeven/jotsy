@@ -227,6 +227,8 @@ extension _Sessions on LanSyncService {
         succeeded: result.succeeded,
         retryable: failure != null && _kRetryableAutoFailures.contains(failure),
       );
+    } else if (result.succeeded) {
+      _auto.clearRetry(result.peerId);
     }
     if (result.succeeded &&
         !result.received.isEmpty &&

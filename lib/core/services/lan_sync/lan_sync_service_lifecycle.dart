@@ -159,6 +159,8 @@ extension _Lifecycle on LanSyncService {
       case LanSyncAppLifecycle.foreground:
         unawaited(_resume());
       case LanSyncAppLifecycle.background:
+        // 切到后台立即作废任何二维码令牌：后台不接受传入配对。
+        _revokeQrTicket();
         if (!_networkWanted) {
           _auto.pause();
         }
@@ -169,6 +171,7 @@ extension _Lifecycle on LanSyncService {
           unawaited(_mediaIndex.unload());
         }
       case LanSyncAppLifecycle.detached:
+        _revokeQrTicket();
         _auto.pause();
         _updateNetwork();
         if (_active == null) {
@@ -183,9 +186,15 @@ extension _Lifecycle on LanSyncService {
     _updateNetwork();
     await _networkOp;
     if (_disposed) return;
-    // 若在后台一直保持着网络，回到前台时顺带补发一拍并刷新接口（防切网遗漏）。
-    if (_discovery != null && _discovery!.status.value.running) {
-      unawaited(_discovery!.refreshNetwork(sendImmediately: true));
+    // 回到前台时若需要网络，无论发现当前处于 running 还是因之前绑定失败停在 stopped，
+    // 都尝试刷新接口 / 重绑套接字并补发一拍。
+    if (_networkWanted && _server != null) {
+      final discovery = _discovery;
+      if (discovery != null) {
+        unawaited(discovery.refreshNetwork(sendImmediately: true));
+      } else {
+        _updateDiscovery();
+      }
     }
     _auto.resumed();
   }
@@ -212,8 +221,10 @@ extension _Lifecycle on LanSyncService {
     }
     if (_disposed || !_networkWanted) return;
     final discovery = _discovery;
-    if (discovery != null && discovery.status.value.running) {
+    if (discovery != null) {
       await discovery.refreshNetwork(sendImmediately: true);
+    } else if (_server != null) {
+      _updateDiscovery();
     }
     if (_disposed || !_networkWanted) return;
     _auto.networkRecovered();
@@ -309,6 +320,7 @@ extension _Lifecycle on LanSyncService {
     if (_attachments == 0) {
       _addressTimer?.cancel();
       _addressTimer = null;
+      _revokeQrTicket();
     }
     _updateNetwork();
     _publish();

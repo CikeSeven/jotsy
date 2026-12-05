@@ -83,6 +83,7 @@ class LanSyncChannelTest {
 
   @Before
   fun setUp() {
+    LanSyncForegroundService.isRunning = false
     activity = Robolectric.buildActivity(LanSyncTestActivity::class.java).setup().get()
     messenger = LanSyncTestMessenger()
     channel = LanSyncChannel(activity, messenger)
@@ -91,6 +92,7 @@ class LanSyncChannelTest {
   @After
   fun tearDown() {
     channel.dispose()
+    LanSyncForegroundService.isRunning = false
   }
 
   @Test
@@ -111,6 +113,28 @@ class LanSyncChannelTest {
     assertNotNull(startedIntent)
     assertEquals(LanSyncForegroundService::class.java.name, startedIntent.component?.className)
     assertEquals("后台同步运行中", startedIntent.getStringExtra("title"))
+
+    // Simulate service having entered foreground: repeated keep-alive updates notice without restarting.
+    LanSyncForegroundService.isRunning = true
+    assertEquals(
+      true,
+      messenger.invoke(
+        "setBackgroundKeepAlive",
+        mapOf("enabled" to true, "channelName" to "局域网同步", "title" to "同步中", "text" to "…"),
+      ).value,
+    )
+    assertEquals(null, shadowOf(activity).nextStartedService)
+
+    // If the service subsequently stopped/crashed, keep-alive must restart it on next attempt.
+    LanSyncForegroundService.isRunning = false
+    assertEquals(
+      true,
+      messenger.invoke(
+        "setBackgroundKeepAlive",
+        mapOf("enabled" to true, "channelName" to "局域网同步", "title" to "恢复", "text" to "…"),
+      ).value,
+    )
+    assertNotNull(shadowOf(activity).nextStartedService)
 
     val stopReply = messenger.invoke("setBackgroundKeepAlive", mapOf("enabled" to false))
     assertTrue(stopReply.completed)
@@ -153,6 +177,7 @@ class LanSyncChannelTest {
 
     val nullResult = service.onStartCommand(null, 0, 1)
     assertEquals(Service.START_NOT_STICKY, nullResult)
+    assertFalse(LanSyncForegroundService.isRunning)
     assertTrue(shadowOf(service).isStoppedBySelf)
 
     val freshController = Robolectric.buildService(LanSyncForegroundService::class.java).create()
@@ -165,6 +190,7 @@ class LanSyncChannelTest {
 
     val startResult = fresh.onStartCommand(intent, 0, 2)
     assertEquals(Service.START_NOT_STICKY, startResult)
+    assertTrue(LanSyncForegroundService.isRunning)
     assertEquals(
       LanSyncForegroundService.NOTIFICATION_ID,
       shadowOf(fresh).lastForegroundNotificationId,
@@ -177,7 +203,9 @@ class LanSyncChannelTest {
     }
 
     fresh.onTaskRemoved(Intent())
+    assertFalse(LanSyncForegroundService.isRunning)
     assertTrue(shadowOf(fresh).isStoppedBySelf)
     freshController.destroy()
+    assertFalse(LanSyncForegroundService.isRunning)
   }
 }

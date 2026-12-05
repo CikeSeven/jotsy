@@ -3,6 +3,11 @@
 part of 'lan_sync_service.dart';
 
 typedef _Connected = ({Socket socket, String host, int port});
+typedef _SyncedHandshake = ({
+  LanSyncHandshakeResult handshake,
+  String host,
+  int port,
+});
 
 extension _Outgoing on LanSyncService {
   /// 作为发起方与 [peerId] 同步。不是已配对设备、或已有会话在进行时返回
@@ -85,34 +90,25 @@ extension _Outgoing on LanSyncService {
     );
     var handshake = established;
     if (handshake == null) {
-      final connected = await _connectAny(
-        _targetsOf(device),
-        () => active.cancelRequested,
-      );
-      if (connected == null) return failed(LanSyncFailure.unreachable);
-      if (active.cancelRequested) {
-        connected.socket.destroy();
-        return failed(LanSyncFailure.cancelled);
+      final outcome = await _connectAndHandshakeTarget(device, active);
+      if (outcome.handshake == null) {
+        return failed(outcome.failure ?? LanSyncFailure.unreachable);
       }
-      active.abortConnect = connected.socket.destroy;
-      try {
-        handshake = await _handshake().initiate(
-          connected.socket,
-          LanSyncSyncInitiation(isTrusted: _isTrusted),
-        );
-      } on LanSyncHandshakeException catch (error) {
-        return failed(_pairingFailure(error, false));
+      handshake = outcome.handshake!;
+      if (active.cancelRequested) {
+        handshake.channel.destroy();
+        return failed(LanSyncFailure.cancelled);
       }
       await _store.updatePeer(
         device.deviceId,
         (d) => d.copyWith(
-          lastHost: () => connected.host,
-          lastPort: () => connected.port,
+          lastHost: () => outcome.host,
+          lastPort: () => outcome.port,
         ),
       );
     }
     await _notePeerHello(handshake.peer);
-    _auto.sessionArrived(device.deviceId);
+    _auto.sessionArrived(device.deviceId, incoming: false);
     final session = LanSyncSession.initiator(
       channel: handshake.channel,
       context: _sessionContext(),
@@ -158,6 +154,156 @@ extension _Outgoing on LanSyncService {
       }
     }
     return targets;
+  }
+
+  /// 面向已配对目标设备 [device] 的错峰并行连接 + 目标身份验证握手：
+  /// 只有完成握手且对端 deviceId 与公钥精确匹配 [device] 时才算胜出，避免
+  /// 旧 IP 被 DHCP 分给另一台同样已配对的设备时提前胜出并错把会话记到目标名下。
+  Future<
+    ({
+      LanSyncHandshakeResult? handshake,
+      String? host,
+      int? port,
+      LanSyncFailure? failure,
+    })
+  >
+  _connectAndHandshakeTarget(
+    LanSyncPairedDevice device,
+    _ActiveSession active,
+  ) async {
+    final targets = _targetsOf(device);
+    if (targets.isEmpty || active.cancelRequested) {
+      return (
+        handshake: null,
+        host: null,
+        port: null,
+        failure: LanSyncFailure.unreachable,
+      );
+    }
+    bool isTargetTrusted(String id, List<int> publicKey) =>
+        device.matches(id, publicKey);
+
+    final winner = Completer<_SyncedHandshake?>();
+    final sockets = <Socket>{};
+    Timer? stagger;
+    var nextIndex = 0;
+    var inFlight = 0;
+    LanSyncFailure? targetFailure;
+
+    void abortAllSockets() {
+      for (final socket in sockets.toList()) {
+        socket.destroy();
+      }
+      sockets.clear();
+    }
+
+    active.abortConnect = () {
+      stagger?.cancel();
+      stagger = null;
+      abortAllSockets();
+      if (!winner.isCompleted) winner.complete(null);
+    };
+
+    void finish(_SyncedHandshake? result) {
+      stagger?.cancel();
+      stagger = null;
+      if (!winner.isCompleted) {
+        winner.complete(result);
+        abortAllSockets();
+      }
+    }
+
+    late void Function() launchNext;
+    launchNext = () {
+      stagger?.cancel();
+      stagger = null;
+      if (winner.isCompleted) return;
+      if (active.cancelRequested) {
+        finish(null);
+        return;
+      }
+      if (nextIndex >= targets.length) {
+        if (inFlight == 0) finish(null);
+        return;
+      }
+      final (host, port) = targets[nextIndex++];
+      inFlight++;
+      if (nextIndex < targets.length) {
+        stagger = hooks.timer(timings.connectStagger, launchNext);
+      }
+
+      Future<void> attempt() async {
+        Socket? socket;
+        try {
+          socket = await hooks.connect(host, port, timings.connectTimeout);
+          if (winner.isCompleted || active.cancelRequested) {
+            socket.destroy();
+            return;
+          }
+          hooks.configureSocket(socket);
+          sockets.add(socket);
+          final result = await _handshake().initiate(
+            socket,
+            LanSyncSyncInitiation(isTrusted: isTargetTrusted),
+          );
+          sockets.remove(socket);
+          if (winner.isCompleted || active.cancelRequested) {
+            result.channel.destroy();
+            return;
+          }
+          finish((handshake: result, host: host, port: port));
+        } on LanSyncHandshakeException catch (error) {
+          if (socket != null) sockets.remove(socket);
+          final wrongPeer =
+              error.peer != null && error.peer!.deviceId != device.deviceId;
+          if (!wrongPeer) {
+            final mapped = _pairingFailure(error, active.cancelRequested);
+            if (mapped != LanSyncFailure.unreachable) {
+              targetFailure ??= mapped;
+            }
+          } else {
+            debugPrint(
+              'LAN sync $host:$port answered as ${error.peer!.deviceId}, '
+              'expected ${device.deviceId}; continuing race.',
+            );
+          }
+        } on Object catch (error) {
+          if (socket != null) sockets.remove(socket);
+          debugPrint('LAN sync connect $host:$port failed: $error');
+        } finally {
+          inFlight--;
+          if (!winner.isCompleted) {
+            if (active.cancelRequested) {
+              finish(null);
+            } else if (nextIndex < targets.length) {
+              launchNext();
+            } else if (inFlight == 0) {
+              finish(null);
+            }
+          }
+        }
+      }
+
+      unawaited(attempt());
+    };
+
+    launchNext();
+    final matched = await winner.future;
+    active.abortConnect = null;
+    if (matched == null) {
+      return (
+        handshake: null,
+        host: null,
+        port: null,
+        failure: targetFailure ?? LanSyncFailure.unreachable,
+      );
+    }
+    return (
+      handshake: matched.handshake,
+      host: matched.host,
+      port: matched.port,
+      failure: null,
+    );
   }
 
   /// 并发错峰探测候选地址（Happy Eyeballs）：首选地址立刻连接；若在

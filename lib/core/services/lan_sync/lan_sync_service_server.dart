@@ -153,8 +153,14 @@ extension _Server on LanSyncService {
     return decision;
   }
 
-  /// 核销扫码令牌（同步完成检查与作废）；用掉即换发新的一张。
+  /// 核销扫码令牌（同步完成检查与作废）；只在同步页打开且位于前台时接受，
+  /// 用掉即换发新的一张。
   bool _consumeQrToken(String token) {
+    if (_disposed ||
+        _lifecycle != LanSyncAppLifecycle.foreground ||
+        _attachments == 0) {
+      return false;
+    }
     final current = _token;
     if (current == null || !current.consume(token, now: _now())) return false;
     _issueQrTicket();
@@ -214,7 +220,7 @@ extension _Server on LanSyncService {
     }
     // 忙不忙的判断与占位之间不能有 await：否则一次出站同步可能插进来，两个
     // 会话并发使用同一个 SyncLocalState。
-    _auto.sessionArrived(peerId);
+    _auto.sessionArrived(peerId, incoming: true);
     final busy = _active != null;
     final prefs = _store.prefs;
     final session = LanSyncSession.responder(

@@ -49,7 +49,7 @@ class LanSyncChannel(
   private var multicastLock: WifiManager.MulticastLock? = null
   private var wifiLock: WifiManager.WifiLock? = null
   private var wakeLock: PowerManager.WakeLock? = null
-  private var serviceRunning = false
+  private var serviceRequested = false
   private var disposed = false
 
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -117,25 +117,26 @@ class LanSyncChannel(
 
   private fun startOrUpdateBackgroundService(notice: LanSyncServiceNoticeData): Boolean {
     if (disposed) return false
-    if (serviceRunning) {
+    if (LanSyncForegroundService.isRunning) {
+      serviceRequested = true
       updateBackgroundNotice(notice)
       return true
     }
     val intent = notice.putInto(Intent(activity, LanSyncForegroundService::class.java))
     return try {
       ContextCompat.startForegroundService(activity, intent)
-      serviceRunning = true
+      serviceRequested = true
       true
     } catch (_: Exception) {
       // ForegroundServiceStartNotAllowedException on Android 12+ when already backgrounded;
       // Dart retries on next foreground resume.
-      serviceRunning = false
+      serviceRequested = false
       false
     }
   }
 
   private fun updateBackgroundNotice(notice: LanSyncServiceNoticeData) {
-    if (!serviceRunning || disposed) return
+    if (!LanSyncForegroundService.isRunning || disposed) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
       ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
       PackageManager.PERMISSION_GRANTED
@@ -151,8 +152,8 @@ class LanSyncChannel(
   }
 
   private fun stopBackgroundService() {
-    if (!serviceRunning) return
-    serviceRunning = false
+    if (!serviceRequested && !LanSyncForegroundService.isRunning) return
+    serviceRequested = false
     try {
       context.stopService(Intent(context, LanSyncForegroundService::class.java))
     } catch (_: RuntimeException) {
@@ -204,7 +205,11 @@ class LanSyncChannel(
       val lock = wifiLock ?: run {
         val wifi = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager
           ?: return
-        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // WIFI_MODE_FULL_LOW_LATENCY (API 29+) only keeps Wi-Fi active while screen-on and
+        // foreground. WIFI_MODE_FULL_HIGH_PERF still prevents Wi-Fi sleep while screen-off on
+        // API 24–33; on API 34+ the platform no longer honors HIGH_PERF for screen-off, so fall
+        // back to LOW_LATENCY and rely on connectedDevice FGS + battery exemption + TCP keepalive.
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
           WifiManager.WIFI_MODE_FULL_LOW_LATENCY
         } else {
           WifiManager.WIFI_MODE_FULL_HIGH_PERF

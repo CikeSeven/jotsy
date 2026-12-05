@@ -227,6 +227,34 @@ void main() {
     expect(b.events.whereType<LanSyncPairingStarted>(), isEmpty);
   });
 
+  test('退至后台或离开同步页时立即作废二维码令牌并拒绝扫码配对', () async {
+    final a = await device('alpha');
+    final b = await device('beta');
+    final c = await device('gamma');
+    await pairDevices(c, b);
+
+    final ticket = b.service.issueQrTicket()!;
+    expect(b.service.qrTicket.value, isNotNull);
+
+    // B 切到后台（服务端因已与 C 配对仍继续监听）：令牌必须立刻作废且不可再签发。
+    b.service.setLifecycle(LanSyncAppLifecycle.background);
+    expect(b.service.qrTicket.value, isNull);
+    expect(b.service.issueQrTicket(), isNull);
+    expect(b.port, isNotNull);
+
+    // A 扫旧码连到仍在监听的 B，必须被拒绝。
+    expect(a.service.connectQr(ticket.payload), isTrue);
+    final failed = (await a.event<LanSyncPairingStarted>()).pairing;
+    expect((await failed.finished).failure, LanSyncFailure.ticketExpired);
+    expect(b.peerState(a), isNull);
+
+    // 回到前台但同步页已关（detachPage）：同样不能签发二维码。
+    b.service.setLifecycle(LanSyncAppLifecycle.foreground);
+    await waitUntil(() => b.port != null);
+    b.service.detachPage();
+    expect(b.service.issueQrTicket(), isNull);
+  });
+
   test('身份损坏重建：已配对设备与同步状态清空，偏好保留', () async {
     final a = await device('alpha');
     final b = await device('beta');

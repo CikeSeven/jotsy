@@ -102,9 +102,19 @@ class LanSyncAutoScheduler {
   }
 
   /// 与 [peerId] 的一次会话开始（任一方向，含被拒绝的）：较大一方的等待据此
-  /// 判断对方已经发起过，同时取消该设备排队的瞬时重试。
-  void sessionArrived(String peerId) {
+  /// 判断对方已经发起过。仅对方主动连入（[incoming] 为 true）时清掉本机针对
+  /// 它的瞬时重试计数；出站握手成功但后续在会话层失败（如对端 busy / 断线）
+  /// 时须保留重试计数以正常递增退避并遵守最大重试上限。
+  void sessionArrived(String peerId, {bool incoming = true}) {
     _lastArrival[peerId] = _clock();
+    if (incoming) {
+      _retryAttempts.remove(peerId);
+    }
+    _peerTimers.remove(peerId)?.cancel();
+  }
+
+  /// 清除指定设备的排队重试与退避计数（例如手动同步成功后）。
+  void clearRetry(String peerId) {
     _retryAttempts.remove(peerId);
     _peerTimers.remove(peerId)?.cancel();
   }

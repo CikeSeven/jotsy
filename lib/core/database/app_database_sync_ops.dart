@@ -38,7 +38,7 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
       ).get();
       final commentRows = await customSelect(
         'SELECT id, comment_id, diary_id, content, mood, created_at, edited_at, '
-        'images, delta FROM diary_comments',
+        'images, delta, quote FROM diary_comments',
       ).get();
       final templateRows = await customSelect(
         'SELECT id, template_id, name, payload, sort_order, created_at, '
@@ -172,6 +172,7 @@ mixin _AppDatabaseSyncOps on _$AppDatabase {
               editedAt: _syncIntOrNull(row.data['edited_at']),
               images: row.data['images'] as String?,
               delta: row.data['delta'] as String?,
+              quote: row.data['quote'] as String?,
             ),
         ],
         templates: <SyncRawTemplate>[

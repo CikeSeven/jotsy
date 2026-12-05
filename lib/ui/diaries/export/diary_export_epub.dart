@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
+import '../../../core/database/app_database.dart'
+    show DiaryCommentRow, DiaryCommentRowImages;
 import '../../../core/services/diary_typography.dart';
 import 'diary_export_blocks.dart';
 import 'diary_export_book.dart';
@@ -72,6 +74,11 @@ class DiaryEpubWriter {
             )
         ? code
         : null;
+    // 仅在本次导出实际包含引用评论时追加 .comment-quote 样式，保持无引用或关闭留言时逐字节不变。
+    final hasCommentQuotes = entries.any(
+      (DiaryExportEntry entry) =>
+          entry.comments.any((DiaryCommentRow comment) => comment.hasQuote),
+    );
 
     final images = _EpubImages(media, stagingDirectory: stagingDirectory);
     if (options.includeMedia) {
@@ -247,6 +254,7 @@ class DiaryEpubWriter {
               code: codeTheme,
               fontFamilies: fontFamilies,
               panguSpacing: typography.panguSpacing,
+              hasCommentQuotes: hasCommentQuotes,
             ),
           ),
         ),

@@ -25953,5 +25953,42 @@
   "todoHabitRestoreLog": "Restore",
   "@todoHabitRestoreLog": {"description": "Tooltip on the restore button for a deleted habit log entry in the detail sheet."},
   "calendarHabitAllDay": "All day",
-  "@calendarHabitAllDay": {"description": "Calendar timeline habit summary card right-side all-day label."}
+  "@calendarHabitAllDay": {"description": "Calendar timeline habit summary card right-side all-day label."},
+  "diaryCommentQuoteAction": "Quote comment",
+  "@diaryCommentQuoteAction": {
+    "description": "Text selection menu action to write a comment quoting the selected diary passage"
+  },
+  "diaryCommentQuoteJumpHint": "Jump to quoted text",
+  "@diaryCommentQuoteJumpHint": {
+    "description": "Tooltip and semantic hint on a comment quote card to jump back to the diary passage"
+  },
+  "diaryCommentQuoteMissing": "The quoted passage has changed and can no longer be located",
+  "@diaryCommentQuoteMissing": {
+    "description": "SnackBar message when tapping a comment quote whose original passage is no longer found"
+  },
+  "diaryCommentQuoteMissingShort": "Original changed",
+  "@diaryCommentQuoteMissingShort": {
+    "description": "Compact muted badge on a comment quote card when the quoted text was edited or removed"
+  },
+  "diaryCommentQuoteRemove": "Remove quote",
+  "@diaryCommentQuoteRemove": {
+    "description": "Tooltip on the remove button of the quote preview inside the comment composer sheet"
+  },
+  "diaryCommentQuoteEmpty": "Select text to quote first",
+  "@diaryCommentQuoteEmpty": {
+    "description": "Hint shown when attempting to quote comment a selection containing only whitespace"
+  },
+  "diaryQuotePickerTitle": "{count, plural, =1{1 quote comment here} other{{count} quote comments here}}",
+  "@diaryQuotePickerTitle": {
+    "description": "Title of the bottom sheet shown when tapping a passage with multiple overlapping quote comments",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryQuotePickerAdd": "Add comment on this passage",
+  "@diaryQuotePickerAdd": {
+    "description": "Button at the bottom of the overlapping quote comments sheet to add another comment"
+  }
 }

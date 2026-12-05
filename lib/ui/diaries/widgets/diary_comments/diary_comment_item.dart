@@ -10,6 +10,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/expressive_menu/expressive_menu.dart';
 import '../../viewmodels/diary_comment_timeline.dart';
 import 'diary_comment_images.dart';
+import 'diary_comment_quote_card.dart';
 import 'diary_comment_text.dart';
 import 'diary_comments_section.dart';
 
@@ -31,6 +32,8 @@ class DiaryCommentItem extends StatefulWidget {
     this.textColor,
     this.appearing = false,
     this.notebookLinks = true,
+    this.isQuoteAnchored,
+    this.quoteAnchorListenable,
   });
 
   /// 左侧节点列的宽度；时间线下方各行的图标与它居中对齐。
@@ -47,6 +50,12 @@ class DiaryCommentItem extends StatefulWidget {
 
   /// 日记本功能是否开着（见 [DiaryCommentText.notebookLinks]）。
   final bool notebookLinks;
+
+  /// 判定引用原文此刻在正文中是否仍能定位到；null 时默认视为已定位。
+  final bool Function(String commentId)? isQuoteAnchored;
+
+  /// 正文编辑引起锚点变化时局部刷新引用卡片状态。
+  final Listenable? quoteAnchorListenable;
 
   @override
   State<DiaryCommentItem> createState() => _DiaryCommentItemState();
@@ -87,6 +96,7 @@ class _DiaryCommentItemState extends State<DiaryCommentItem>
     final scheme = theme.colorScheme;
     final comment = widget.comment;
     final images = comment.imagePaths;
+    final quote = comment.parsedQuote;
     final meta = <String>[
       diaryCommentRelativeLabel(l10n, widget.diaryCreatedAt, comment.createdAt),
       l10n.formatPreciseDateTime(comment.createdAt, DateTime.now()),
@@ -132,8 +142,39 @@ class _DiaryCommentItemState extends State<DiaryCommentItem>
                         ),
                       ),
                     ),
+                    if (quote != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      if (widget.quoteAnchorListenable case final listenable?)
+                        ListenableBuilder(
+                          listenable: listenable,
+                          builder: (BuildContext context, _) =>
+                              DiaryCommentQuoteCard(
+                                quote: quote,
+                                anchored:
+                                    widget.isQuoteAnchored?.call(
+                                      comment.commentId,
+                                    ) ??
+                                    true,
+                                onTap: widget.actions?.onJumpToQuote == null
+                                    ? null
+                                    : () => widget.actions!.onJumpToQuote!(
+                                        comment,
+                                      ),
+                              ),
+                        )
+                      else
+                        DiaryCommentQuoteCard(
+                          quote: quote,
+                          anchored:
+                              widget.isQuoteAnchored?.call(comment.commentId) ??
+                              true,
+                          onTap: widget.actions?.onJumpToQuote == null
+                              ? null
+                              : () => widget.actions!.onJumpToQuote!(comment),
+                        ),
+                    ],
                     if (comment.hasText) ...<Widget>[
-                      const SizedBox(height: 4),
+                      SizedBox(height: quote != null ? 6 : 4),
                       DiaryCommentText(
                         runs: comment.textRuns,
                         style: theme.textTheme.bodyMedium?.copyWith(

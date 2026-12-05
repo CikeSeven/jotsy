@@ -24196,4 +24196,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarHabitAllDay => 'All day';
+
+  @override
+  String get diaryCommentQuoteAction => 'Quote comment';
+
+  @override
+  String get diaryCommentQuoteJumpHint => 'Jump to quoted text';
+
+  @override
+  String get diaryCommentQuoteMissing =>
+      'The quoted passage has changed and can no longer be located';
+
+  @override
+  String get diaryCommentQuoteMissingShort => 'Original changed';
+
+  @override
+  String get diaryCommentQuoteRemove => 'Remove quote';
+
+  @override
+  String get diaryCommentQuoteEmpty => 'Select text to quote first';
+
+  @override
+  String diaryQuotePickerTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count quote comments here',
+      one: '1 quote comment here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get diaryQuotePickerAdd => 'Add comment on this passage';
 }

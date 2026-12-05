@@ -140,6 +140,11 @@ class DiaryHtmlBody {
         '<div class="comment">'
         '<p class="meta">${_text(labels.commentMetaLine(entry, comment))}</p>',
       );
+      if (comment.parsedQuote case final quote?) {
+        out.write(
+          '<blockquote class="comment-quote">${_text(quote.text)}</blockquote>',
+        );
+      }
       if (labels.commentHasFormats(comment)) {
         final lines = labels.commentLines(
           comment,

@@ -500,6 +500,18 @@ class DiaryDocxWriter {
         style: 'DiaryMeta',
         runs: <String>[b.run(labels.commentMetaLine(entry, comment))],
       );
+      if (comment.parsedQuote case final quote?) {
+        b.paragraph(
+          style: 'Quote',
+          runs: <String>[
+            for (final (index, line)
+                in quote.text.split('\n').indexed) ...<String>[
+              if (index > 0) '<w:r><w:br/></w:r>',
+              b.run(line),
+            ],
+          ],
+        );
+      }
       // 先数清写得进去的图片：写不进去的在文字里写成占位，文字段落排在
       // 图片前面。
       final images = <(DiaryExportMediaFile, ExportImageInfo)>[];

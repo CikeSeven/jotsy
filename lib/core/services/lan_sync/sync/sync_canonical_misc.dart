@@ -69,6 +69,7 @@ SyncRecord syncCommentRecord(SyncRawComment row) {
   // 格式按与文字对得上的那份规整（坏数据与对不上的旧格式不同步），两端
   // 编码同一口径、规范值才相同。
   final delta = normalizeDiaryCommentDelta(row.delta, row.content);
+  final quote = decodeDiaryCommentQuote(row.quote);
   return SyncRecord(
     SyncKey(SyncEntity.comment, row.commentId),
     <String, Object?>{
@@ -80,6 +81,7 @@ SyncRecord syncCommentRecord(SyncRawComment row) {
         'editedAt': syncMillisOfSecondsOrNull(row.editedAt),
         if (images.isNotEmpty) 'images': images,
         if (delta != null) 'delta': jsonDecode(delta),
+        if (quote != null) 'quote': quote.toJson(),
       },
     },
   );
@@ -95,6 +97,7 @@ class SyncCommentColumns {
     required this.editedAt,
     this.images,
     this.delta,
+    this.quote,
   });
 
   /// [dataRoot] 为本机数据根目录：图片的 `jotsy-media:<键>` 在这里换回本机
@@ -119,6 +122,10 @@ class SyncCommentColumns {
     if (rawDelta != null && rawDelta is! List) {
       throw FormatException('同步记录字段 delta 不是数组', rawDelta);
     }
+    final rawQuote = value['quote'];
+    if (rawQuote != null && rawQuote is! Map) {
+      throw FormatException('同步记录字段 quote 不是对象', rawQuote);
+    }
     final content = syncStringOf(value['content'], 'content');
     return SyncCommentColumns(
       commentId: record.key.id,
@@ -131,6 +138,9 @@ class SyncCommentColumns {
       delta: rawDelta == null
           ? null
           : normalizeDiaryCommentDelta(jsonEncode(rawDelta), content),
+      quote: rawQuote == null
+          ? null
+          : encodeDiaryCommentQuote(DiaryCommentQuote.fromJson(rawQuote)),
     );
   }
 
@@ -147,6 +157,9 @@ class SyncCommentColumns {
   /// 格式列的值（[normalizeDiaryCommentDelta]），没有格式为 null。
   final String? delta;
 
+  /// 引用列的值（[encodeDiaryCommentQuote]），无引用为 null。
+  final String? quote;
+
   DiaryCommentsCompanion toCompanion() => DiaryCommentsCompanion(
     commentId: Value<String>(commentId),
     diaryId: Value<String>(diaryId),
@@ -156,6 +169,7 @@ class SyncCommentColumns {
     editedAt: Value<DateTime?>(editedAt),
     images: Value<String?>(images),
     delta: Value<String?>(delta),
+    quote: Value<String?>(quote),
   );
 }
 

@@ -39,6 +39,7 @@ List<AppTextMenuAction> diaryEditorSelectionMenuItems(
   final ranged = selection != null && !selection.isCollapsed;
   final editable = !controller.readOnly;
   final ai = controller.aiSelectionHandler;
+  final quoteComment = controller.quoteCommentSelectionHandler;
   return <AppTextMenuAction>[
     ...appTextMenuActionsFromButtonItems(context, <ContextMenuButtonItem>[
       if (ranged && editable)
@@ -102,6 +103,17 @@ List<AppTextMenuAction> diaryEditorSelectionMenuItems(
         onPressed: () {
           dismiss();
           ai();
+        },
+      ),
+    // 引用评论：选中日记正文后写一条附带原文定位的留言（预览页与阅读式编辑页）。
+    if (ranged && quoteComment != null)
+      AppTextMenuAction(
+        slot: AppTextMenuSlot.lead,
+        label: context.l10n.diaryCommentQuoteAction,
+        icon: FontAwesomeIcons.commentDots,
+        onPressed: () {
+          dismiss();
+          quoteComment();
         },
       ),
     // 分享与文字处理只看“有选中文字”就出现，要用的纯文本点按时才取（与复制

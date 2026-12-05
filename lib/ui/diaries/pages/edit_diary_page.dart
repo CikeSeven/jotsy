@@ -156,7 +156,11 @@ import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.d
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_reading_snapshot.dart';
 import 'package:node_diary/ui/todos/viewmodels/diary_todo_items.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_quote_annotation_controller.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_quote_navigation.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_focus_controller.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comments_section.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_quote_tap_layer.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_link/diary_backlinks_section.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_trailing_region.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_more_menu.dart';
@@ -441,6 +445,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   bool _metaPanelOpen = false;
   bool _metaPanelRaised = false;
   final GlobalKey _readingCommentsKey = GlobalKey();
+  final DiaryQuoteAnnotationController _readingQuoteAnnotations =
+      DiaryQuoteAnnotationController();
+  final DiaryCommentsFocusController _readingCommentsFocus =
+      DiaryCommentsFocusController();
 
   /// 阅读式页头的末尾：浮岛的标题胶囊在它滚过之后浮出。
   final GlobalKey _readingTitleAnchor = GlobalKey();
@@ -565,6 +573,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       selection: editor.Selection.single(path: [0], startOffset: 0),
       linkSource: _linkSource,
     );
+    _readingQuoteAnnotations.attachEditor(_contentController);
     _readingToc = DiaryTocController(
       editorController: _contentController,
       scrollTarget: DiaryEditorTocScrollTarget(
@@ -716,6 +725,8 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     _toolbarMaxPanelExtent.dispose();
     // 先于正文与滚动句柄释放：销毁前捕获并刷盘最后的编辑滚动位置。
     _readingScrollMemory?.dispose();
+    _readingQuoteAnnotations.dispose();
+    _readingCommentsFocus.dispose();
     _readingToc.dispose();
     _readingScroll.dispose();
     _contentController.dispose();
@@ -1195,6 +1206,32 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
             ),
           );
     final aiPrompts = ref.watch(aiModuleAvailableProvider(AiModule.prompts));
+    final readingComments = reading?.comments;
+    final hasReadingComments =
+        _isEditEntry && reading != null && readingComments != null;
+    final quoteEnabled = hasReadingComments && !_sourceMode;
+    // 源码模式下仅停用正文标注与选区入口，保留上一次锚定索引，避免未改动的有效引用
+    // 在页尾留言卡片上被误标为「原文已变动」。
+    if (!_sourceMode) {
+      _readingQuoteAnnotations.updateComments(
+        hasReadingComments
+            ? readingComments.comments
+            : const <DiaryCommentRow>[],
+      );
+    } else if (!hasReadingComments) {
+      _readingQuoteAnnotations.updateComments(const <DiaryCommentRow>[]);
+    }
+    _contentController.quoteCommentSelectionHandler = quoteEnabled
+        ? () => unawaited(
+            writeDiaryQuoteCommentFromSelection(
+              context,
+              ref,
+              diary: reading.snapshot.detail.diary,
+              editorController: _contentController,
+              quoteAnnotations: _readingQuoteAnnotations,
+            ),
+          )
+        : null;
     final foldLongImages = ref.watch(
       diaryPreviewBehaviorProvider.select(
         (b) => b.longImageMode == DiaryPreviewLongImageMode.fold,
@@ -1274,6 +1311,23 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                     autoScrollEdgeOffset: _editorBottomCover(),
                     foldLongImages: foldLongImages,
                     footer: footer,
+                    quoteAnnotations: quoteEnabled
+                        ? _readingQuoteAnnotations
+                        : null,
+                    onTapQuote: quoteEnabled
+                        ? (List<String> ids) => unawaited(
+                            handleTapDiaryBodyQuote(
+                              context,
+                              ref,
+                              diary: reading.snapshot.detail.diary,
+                              allComments: readingComments.comments,
+                              hitCommentIds: ids,
+                              commentsFocus: _readingCommentsFocus,
+                              quoteAnnotations: _readingQuoteAnnotations,
+                              scrollHandle: _readingScroll,
+                            ),
+                          )
+                        : null,
                   ),
                 ),
         ),

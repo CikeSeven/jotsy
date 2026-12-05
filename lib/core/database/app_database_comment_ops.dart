@@ -39,9 +39,11 @@ mixin _AppDatabaseCommentOps
     List<InlineTextRun>? runs,
     String? mood,
     List<String> images = const <String>[],
+    DiaryCommentQuote? quote,
   }) async {
     final commentId = _newBusinessUuid();
     final encodedImages = encodeDiaryCommentImages(images);
+    final encodedQuote = encodeDiaryCommentQuote(quote);
     final text = _normalizeDiaryComment(
       content,
       runs: runs,
@@ -56,12 +58,13 @@ mixin _AppDatabaseCommentOps
         createdAt: DateTime.now(),
         images: Value(encodedImages),
         delta: Value(text.delta),
+        quote: Value(encodedQuote),
       ),
     );
     return commentId;
   }
 
-  /// 改写一条留言的文字、格式、心情与图片；有变化时记下编辑时间（显示
+  /// 改写一条留言的文字、格式、心情、图片与引用；有变化时记下编辑时间（显示
   /// “已编辑”），原样保存不算编辑。返回是否真的改动了。
   ///
   /// [runs] 为 null 时原有格式按公共前缀 / 后缀挪到新文字上
@@ -69,13 +72,16 @@ mixin _AppDatabaseCommentOps
   /// （口径同 [addDiaryComment]）。[images] 为 null 时保留原有图片（只改
   /// 文字与心情的调用方不会误删图片）；给出列表（可为空）即整份替换。去掉的
   /// 图片不在这里删文件：撤销与其他引用由媒体回收按引用处理（与日记正文删图
-  /// 同一做法）。文字为空且改写后没有图片时抛 [FormatException]。
+  /// 同一做法）。[quote] 为 null 且 [clearQuote] 为 false 时保留原有引用；
+  /// [clearQuote] 为 true 时清除引用。文字为空且改写后没有图片时抛 [FormatException]。
   Future<bool> updateDiaryComment(
     String commentId, {
     required String content,
     List<InlineTextRun>? runs,
     String? mood,
     List<String>? images,
+    DiaryCommentQuote? quote,
+    bool clearQuote = false,
   }) {
     final normalizedMood = _normalizeCommentMood(mood);
     return transaction(() async {
@@ -89,6 +95,12 @@ mixin _AppDatabaseCommentOps
       final encodedImages = images == null
           ? currentImages
           : encodeDiaryCommentImages(images);
+      final currentQuote = row == null
+          ? null
+          : normalizeDiaryCommentQuote(row.quote);
+      final encodedQuote = clearQuote
+          ? null
+          : (quote == null ? currentQuote : encodeDiaryCommentQuote(quote));
       final text = _normalizeDiaryComment(
         content,
         runs:
@@ -103,7 +115,8 @@ mixin _AppDatabaseCommentOps
           (row.content == text.content &&
               currentDelta == text.delta &&
               row.mood == normalizedMood &&
-              currentImages == encodedImages)) {
+              currentImages == encodedImages &&
+              currentQuote == encodedQuote)) {
         return false;
       }
       await (update(diaryComments)..where((t) => t.id.equals(row.id))).write(
@@ -112,6 +125,7 @@ mixin _AppDatabaseCommentOps
           delta: Value(text.delta),
           mood: Value(normalizedMood),
           images: Value(encodedImages),
+          quote: Value(encodedQuote),
           editedAt: Value(DateTime.now()),
         ),
       );
@@ -196,6 +210,7 @@ SELECT
   c.created_at,
   c.edited_at,
   c.images,
+  c.quote,
   d.title AS diary_title,
   d.created_at AS diary_created_at
 FROM diary_comments c
@@ -224,6 +239,7 @@ JOIN diaries d ON d.diary_id = c.diary_id
             images: decodeDiaryCommentImages(
               row.readNullable<String>('images'),
             ),
+            quote: decodeDiaryCommentQuote(row.readNullable<String>('quote')),
             diaryTitle: row.read<String>('diary_title'),
             diaryCreatedAt: _readDateTime(row, 'diary_created_at'),
           ),
@@ -352,6 +368,7 @@ class DiaryCommentSummary {
     this.mood,
     this.editedAt,
     this.images = const <String>[],
+    this.quote,
   });
 
   final String commentId;
@@ -365,6 +382,9 @@ class DiaryCommentSummary {
 
   /// 附带的图片路径（已解码），按添加顺序。
   final List<String> images;
+
+  /// 引用的正文片段与锚点（非引用留言为 null）。
+  final DiaryCommentQuote? quote;
   final String diaryTitle;
   final DateTime diaryCreatedAt;
 }

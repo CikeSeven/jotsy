@@ -21283,4 +21283,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get calendarHabitAllDay => '全天';
+
+  @override
+  String get diaryCommentQuoteAction => '引用评论';
+
+  @override
+  String get diaryCommentQuoteJumpHint => '定位到正文引用处';
+
+  @override
+  String get diaryCommentQuoteMissing => '原文已变动，无法定位到对应位置';
+
+  @override
+  String get diaryCommentQuoteMissingShort => '原文已变动';
+
+  @override
+  String get diaryCommentQuoteRemove => '移除引用';
+
+  @override
+  String get diaryCommentQuoteEmpty => '请先选中包含文字的内容';
+
+  @override
+  String diaryQuotePickerTitle(int count) {
+    return '此处有 $count 条引用评论';
+  }
+
+  @override
+  String get diaryQuotePickerAdd => '为这段文字追加评论';
 }

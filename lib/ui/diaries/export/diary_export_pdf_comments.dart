@@ -33,6 +33,11 @@ List<pw.Widget> buildDiaryPdfComments(
     return const <pw.Widget>[];
   }
   const muted = pw.TextStyle(fontSize: 9.5, color: PdfColors.grey600);
+  const quoteStyle = pw.TextStyle(
+    fontSize: 10,
+    color: PdfColors.grey700,
+    lineSpacing: 2,
+  );
   const text = pw.TextStyle(fontSize: 11, lineSpacing: 2);
   final widgets = <pw.Widget>[
     pw.SizedBox(height: 18),
@@ -68,6 +73,40 @@ List<pw.Widget> buildDiaryPdfComments(
         ),
       )
       ..add(pw.SizedBox(height: 2));
+    if (comment.parsedQuote case final quote?) {
+      // 逐行产出可跨页的引用块：配合 diaryPdfTextSpan + diaryPdfLineSplitter +
+      // TextOverflow.span，既按中日韩规则逐字断行并渲染 emoji，也让旧备份恢复
+      // 的超长无换行引用自动跨页，不触发 MultiPage PdfException。
+      final quoteLines = quote.text.split('\n');
+      for (final (lineIndex, line) in quoteLines.indexed) {
+        widgets.add(
+          pw.Container(
+            width: double.infinity,
+            decoration: const pw.BoxDecoration(
+              color: PdfColors.grey100,
+              border: pw.Border(
+                left: pw.BorderSide(color: PdfColors.grey500, width: 2),
+              ),
+            ),
+            padding: pw.EdgeInsets.fromLTRB(
+              8,
+              lineIndex == 0 ? 4 : 1,
+              8,
+              lineIndex == quoteLines.length - 1 ? 4 : 1,
+            ),
+            child: pw.RichText(
+              text: line.isEmpty
+                  ? const pw.TextSpan(text: ' ', style: quoteStyle)
+                  : diaryPdfTextSpan(line, style: quoteStyle, emoji: emoji),
+              softWrap: true,
+              overflow: pw.TextOverflow.span,
+              lineSplitter: diaryPdfLineSplitter,
+            ),
+          ),
+        );
+      }
+      widgets.add(pw.SizedBox(height: 4));
+    }
     if (labels.commentHasFormats(comment)) {
       // 有格式的留言：每行一段，片段经正文同一套行内样式
       // （[buildDiaryPdfInline]：网址链接可点，emoji 经 [effects] 画成图片）。

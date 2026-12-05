@@ -26514,5 +26514,42 @@
   "todoHabitRestoreLog": "Восстановить",
   "@todoHabitRestoreLog": {"description": "Tooltip on the restore button for a deleted habit log entry in the detail sheet."},
   "calendarHabitAllDay": "Весь день",
-  "@calendarHabitAllDay": {"description": "Calendar timeline habit summary card right-side all-day label."}
+  "@calendarHabitAllDay": {"description": "Calendar timeline habit summary card right-side all-day label."},
+  "diaryCommentQuoteAction": "Комментировать цитату",
+  "@diaryCommentQuoteAction": {
+    "description": "Text selection menu action to write a comment quoting the selected diary passage"
+  },
+  "diaryCommentQuoteJumpHint": "Перейти к цитате",
+  "@diaryCommentQuoteJumpHint": {
+    "description": "Tooltip and semantic hint on a comment quote card to jump back to the diary passage"
+  },
+  "diaryCommentQuoteMissing": "Исходный фрагмент изменился, перейти к нему невозможно",
+  "@diaryCommentQuoteMissing": {
+    "description": "SnackBar message when tapping a comment quote whose original passage is no longer found"
+  },
+  "diaryCommentQuoteMissingShort": "Текст изменён",
+  "@diaryCommentQuoteMissingShort": {
+    "description": "Compact muted badge on a comment quote card when the quoted text was edited or removed"
+  },
+  "diaryCommentQuoteRemove": "Убрать цитату",
+  "@diaryCommentQuoteRemove": {
+    "description": "Tooltip on the remove button of the quote preview inside the comment composer sheet"
+  },
+  "diaryCommentQuoteEmpty": "Сначала выделите текст для цитаты",
+  "@diaryCommentQuoteEmpty": {
+    "description": "Hint shown when attempting to quote comment a selection containing only whitespace"
+  },
+  "diaryQuotePickerTitle": "{count, plural, one{{count} комментарий к цитате} few{{count} комментария к цитате} many{{count} комментариев к цитате} other{{count} комментария к цитате}}",
+  "@diaryQuotePickerTitle": {
+    "description": "Title of the bottom sheet shown when tapping a passage with multiple overlapping quote comments",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryQuotePickerAdd": "Добавить комментарий к фрагменту",
+  "@diaryQuotePickerAdd": {
+    "description": "Button at the bottom of the overlapping quote comments sheet to add another comment"
+  }
 }

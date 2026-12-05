@@ -326,6 +326,22 @@ ADD COLUMN capsule_locked_at INTEGER NULL
     }
   }
 
+  /// v27 留言表加 `quote`（可空，引用正文片段与锚点 JSON，见
+  /// `diary_comment_quote.dart`）。
+  ///
+  /// 与 [_migrateDiaryCommentsAddDelta] 同理，列已存在时跳过（从 v16 之前
+  /// 升级时按最新定义建表已带上它，降级后再升级时旧构建不会删列）；可空、
+  /// 没有默认值，旧行读成“普通留言（无引用）”。
+  Future<void> _migrateDiaryCommentsAddQuote(Migrator migrator) async {
+    final columns = await customSelect(
+      'PRAGMA table_info(diary_comments)',
+    ).get();
+    final present = columns.any((row) => row.read<String>('name') == 'quote');
+    if (!present) {
+      await migrator.addColumn(diaryComments, diaryComments.quote);
+    }
+  }
+
   /// v20 AI 消息加 `steps`（智能体的工具步骤 JSON，默认 `[]`）。
   ///
   /// 与 [_migrateDiaryCommentsAddImages] 同理，列已存在时跳过：从 v17 之前

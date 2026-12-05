@@ -22,10 +22,11 @@ import '../../models/diary_link_candidate.dart';
 import '../diary_link/diary_link_candidate_list.dart';
 import 'diary_comment_format_bar.dart';
 import 'diary_comment_image_strip.dart';
+import 'diary_comment_quote_card.dart';
 import 'diary_comment_sheet_parts.dart';
 import 'diary_comment_text.dart';
 
-/// 写留言面板的结果：去掉首尾空白的文字与格式、可选心情与图片。
+/// 写留言面板的结果：去掉首尾空白的文字与格式、可选心情、图片与引用。
 @immutable
 class DiaryCommentDraft {
   const DiaryCommentDraft({
@@ -34,6 +35,7 @@ class DiaryCommentDraft {
     this.mood,
     this.images = const <String>[],
     this.freshImages = const <String>[],
+    this.quote,
   });
 
   final String content;
@@ -48,14 +50,18 @@ class DiaryCommentDraft {
   /// 其中本次面板里新复制进来的：写库失败时由调用方删掉（见
   /// [DiaryCommentImagesController.handOff]）。
   final List<String> freshImages;
+
+  /// 附带的正文引用片段与锚点；非引用留言（或在面板中移除引用）为 null。
+  final DiaryCommentQuote? quote;
 }
 
 /// 打开写留言 / 编辑留言面板；取消返回 null。
 ///
 /// [title] 由调用方给出（新写时带“写下后 N 天”，编辑时为“编辑留言”）；
 /// [moodOptions] 是用户的日记心情选项（与写日记时同一组）；[initial] 为要
-/// 编辑的留言，内容、格式、心情与图片原样带入，没有改动时“保存”不可点。
+/// 编辑的留言，内容、格式、心情、图片与引用原样带入，没有改动时“保存”不可点。
 /// [initialDraft] 为新留言预填完整内容，仍须用户确认，不受“没有改动”限制。
+/// [initialQuote] 为新建引用评论时预填的正文引用。
 /// [diaryId] 为留言所属的日记：日记链接的候选里不列出它。
 /// [imagesController] 只供测试注入（替换选图与复制），由注入方释放。
 Future<DiaryCommentDraft?> showDiaryCommentSheet(
@@ -65,6 +71,7 @@ Future<DiaryCommentDraft?> showDiaryCommentSheet(
   String? diaryId,
   DiaryCommentRow? initial,
   DiaryCommentDraft? initialDraft,
+  DiaryCommentQuote? initialQuote,
   @visibleForTesting DiaryCommentImagesController? imagesController,
 }) {
   return showAppModalBottomSheet<DiaryCommentDraft>(
@@ -84,6 +91,7 @@ Future<DiaryCommentDraft?> showDiaryCommentSheet(
       diaryId: diaryId,
       initial: initial,
       initialDraft: initialDraft,
+      initialQuote: initialQuote,
       imagesController: imagesController,
     ),
   );
@@ -115,6 +123,7 @@ class DiaryCommentSheet extends ConsumerStatefulWidget {
     this.diaryId,
     this.initial,
     this.initialDraft,
+    this.initialQuote,
     this.imagesController,
   });
 
@@ -132,6 +141,9 @@ class DiaryCommentSheet extends ConsumerStatefulWidget {
   /// 超出上限时由用户缩短后保存，不在打开面板时静默截断。
   final DiaryCommentDraft? initialDraft;
 
+  /// 新建引用评论时预填的正文引用片段；用户可在面板顶部一键移除。
+  final DiaryCommentQuote? initialQuote;
+
   @override
   ConsumerState<DiaryCommentSheet> createState() => _DiaryCommentSheetState();
 }
@@ -148,6 +160,10 @@ class _DiaryCommentSheetState extends ConsumerState<DiaryCommentSheet> {
     onOpenLinkDialog: () => _editing.editLink(context),
   );
   late String? _mood = widget.initial?.mood ?? widget.initialDraft?.mood;
+  late DiaryCommentQuote? _quote =
+      widget.initialQuote ??
+      widget.initial?.parsedQuote ??
+      widget.initialDraft?.quote;
   late final DiaryCommentImagesController _images =
       (widget.imagesController ??
             DiaryCommentImagesController(
@@ -235,6 +251,7 @@ class _DiaryCommentSheetState extends ConsumerState<DiaryCommentSheet> {
     return trimmed.content != initial.content ||
         delta != normalizeDiaryCommentDelta(initial.delta, initial.content) ||
         _mood != initial.mood ||
+        _quote != initial.parsedQuote ||
         !listEquals(images, initial.imagePaths);
   }
 
@@ -249,6 +266,7 @@ class _DiaryCommentSheetState extends ConsumerState<DiaryCommentSheet> {
         mood: _mood,
         images: _images.images,
         freshImages: fresh,
+        quote: _quote,
       ),
     );
   }
@@ -308,6 +326,21 @@ class _DiaryCommentSheetState extends ConsumerState<DiaryCommentSheet> {
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w700,
           ),
+        ),
+        // 引用原文预览条：新建引用评论或编辑已有引用评论时展示，可移除引用。
+        AnimatedSize(
+          duration: expand,
+          curve: ExpressiveMotion.effects,
+          alignment: Alignment.topCenter,
+          child: _quote == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.m),
+                  child: DiaryCommentQuoteComposerBanner(
+                    quote: _quote!,
+                    onRemove: () => setState(() => _quote = null),
+                  ),
+                ),
         ),
         const SizedBox(height: AppSpacing.m),
         Text.rich(

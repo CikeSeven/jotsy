@@ -10,10 +10,10 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../viewmodels/todo_milestones.dart';
-import 'todo_achievement_card.dart';
 import 'todo_achievement_labels.dart';
 import 'todo_focus_fx.dart';
 import 'todo_focus_shapes.dart';
+import 'todo_habit_motion.dart';
 import 'todo_milestone_badge.dart';
 
 /// 解锁里程碑的弹窗（只经 `TodoMilestoneCelebrationHost` 弹出，每个里程碑
@@ -56,7 +56,7 @@ class TodoMilestoneDialog extends StatefulWidget {
 
 class _TodoMilestoneDialogState extends State<TodoMilestoneDialog>
     with TickerProviderStateMixin {
-  static const double _badge = 168;
+  static const double _badge = 176;
 
   late final AnimationController _intro = AnimationController(vsync: this);
   final TodoFocusFxController _fx = TodoFocusFxController();
@@ -153,7 +153,7 @@ class _TodoMilestoneDialogState extends State<TodoMilestoneDialog>
                     ),
                     child: FaIcon(
                       TodoMilestoneStyle.iconOf(milestone.id.metric),
-                      size: 40,
+                      size: 44,
                       color: colors.onAccent,
                     ),
                   ),
@@ -165,6 +165,7 @@ class _TodoMilestoneDialogState extends State<TodoMilestoneDialog>
           Text(
             l10n.todoMilestoneUnlocked,
             style: theme.textTheme.labelLarge?.copyWith(
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: colors.accent,
             ),
@@ -173,8 +174,12 @@ class _TodoMilestoneDialogState extends State<TodoMilestoneDialog>
           Text(
             name,
             textAlign: TextAlign.center,
-            style: theme.textTheme.headlineMedium?.copyWith(
+            style: habitDigitsStyle(
+              theme.textTheme.headlineLarge,
+              fontSize: 34,
               fontWeight: FontWeight.w800,
+              height: 1.15,
+              color: scheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -182,6 +187,8 @@ class _TodoMilestoneDialogState extends State<TodoMilestoneDialog>
             TodoAchievementLabels.milestoneDescription(l10n, milestone),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 14,
+              height: 1.45,
               color: scheme.onSurfaceVariant,
             ),
           ),
@@ -278,7 +285,7 @@ class _NextCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -294,6 +301,7 @@ class _NextCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -301,10 +309,10 @@ class _NextCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 l10n.todoMilestoneProgress(next.current, next.target),
-                style: todoAchievementDigits(
-                  theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                style: habitDigitsStyle(
+                  theme.textTheme.labelLarge,
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -316,7 +324,7 @@ class _NextCard extends StatelessWidget {
               painter: _WavyProgressPainter(
                 fraction: next.fraction,
                 active: colors.accent,
-                track: colors.track,
+                track: colors.container,
               ),
             ),
           ),

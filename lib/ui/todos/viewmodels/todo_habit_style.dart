@@ -8,7 +8,7 @@ import 'todo_list_style.dart';
 /// 打卡的图标集合。枚举名即持久化值（`TodoHabit.iconKey`）。
 enum TodoHabitIcon {
   check(FontAwesomeIcons.check),
-  water(FontAwesomeIcons.glassWater),
+  water(FontAwesomeIcons.droplet),
   run(FontAwesomeIcons.personRunning),
   bike(FontAwesomeIcons.personBiking),
   dumbbell(FontAwesomeIcons.dumbbell),

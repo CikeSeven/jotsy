@@ -126,6 +126,12 @@ class CalendarTimelineSection extends StatelessWidget {
   ) {
     final todos = this.todos;
     final entries = <CalendarRailEntry>[
+      if (todos != null && todos.dueTodayHabits.isNotEmpty)
+        calendarHabitSummaryRailEntry(
+          context,
+          todos.dueTodayHabits,
+          onOpen: _openHabit,
+        ),
       if (todos != null) ...<CalendarRailEntry>[
         for (final entry in agenda.allDay) todos.railEntry(context, entry),
         for (final moment in agenda.allDayHabits)

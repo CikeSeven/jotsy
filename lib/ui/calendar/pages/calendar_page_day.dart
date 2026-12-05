@@ -148,6 +148,7 @@ extension _CalendarPageDay on _CalendarPageState {
   CalendarTimelineTodos? _buildTimelineTodos(
     TodoCalendarIndex? index, {
     required TodoHabitCalendarIndex habitIndex,
+    required TodoHabitBoard? habitBoard,
     required DateTime day,
     required DateTime now,
   }) {
@@ -178,6 +179,9 @@ extension _CalendarPageDay on _CalendarPageState {
       onMoveOverdueToToday: (List<TodoRow> rows) =>
           unawaited(todoMoveRowsToDay(context, ref, rows, today)),
       habits: habitIndex.momentsOn(dayOnly),
+      dueTodayHabits: dayOnly == today && habitBoard != null
+          ? habitBoard.dueToday
+          : const <TodoHabitEntry>[],
       onOpenHabit: (String todoId) =>
           unawaited(showTodoHabitDetailSheet(context, todoId)),
     );

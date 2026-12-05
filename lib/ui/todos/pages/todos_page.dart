@@ -247,6 +247,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
     final listsById = <String, TodoListRow>{
       for (final list in lists) list.listId: list,
     };
+    final habitBoard = ref.watch(todoHabitBoardProvider);
     final habitsRemaining = ref.watch(todoHabitRemainingTodayProvider);
     final counts = <TodoSmartView, int>{
       if (open != null) ...todoSmartViewCounts(open, today),
@@ -363,6 +364,8 @@ class _TodosPageState extends ConsumerState<TodosPage>
       switchMotion: _viewSwitch.motion,
       onPlanToday: () => unawaited(showTodoDayPlanSheet(context)),
       onOpenHabits: () => _select(const TodoView.smart(TodoSmartView.habits)),
+      onOpenAchievements: () => unawaited(openTodoAchievementsPage(context)),
+      habitCount: habitBoard?.todayCount,
       onPickDay: (DateTime day) => unawaited(
         showTodoQuickAddSheet(
           context,

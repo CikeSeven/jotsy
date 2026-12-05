@@ -34,6 +34,8 @@ class TodoViewHero extends StatelessWidget {
     required this.today,
     required this.summary,
     required this.count,
+    this.habitCount,
+    this.onOpenAchievements,
     this.list,
     this.progress,
     this.onEditList,
@@ -49,6 +51,12 @@ class TodoViewHero extends StatelessWidget {
 
   /// 其他智能视图的条数。
   final int count;
+
+  /// 今日打卡完成计数（只在今天视图用）。
+  final ({int done, int total})? habitCount;
+
+  /// 今天概览卡上的“成就 ›”入口。
+  final VoidCallback? onOpenAchievements;
 
   /// 清单视图的清单（收集箱为 null）。
   final TodoListRow? list;
@@ -71,6 +79,8 @@ class TodoViewHero extends StatelessWidget {
       child = TodoTodayHero(
         today: today,
         summary: summary,
+        habitCount: habitCount,
+        onOpenAchievements: onOpenAchievements,
         onPlan: onPlanToday,
       );
     } else if (view.isSingleList) {

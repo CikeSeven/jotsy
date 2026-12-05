@@ -38,6 +38,7 @@ import '../../todos/providers/todo_habit_providers.dart';
 import '../../todos/providers/todo_providers.dart';
 import '../../todos/sections/todo_habit_detail_sheet.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
+import '../../todos/viewmodels/todo_habit_board.dart';
 import '../../todos/viewmodels/todo_habit_calendar.dart';
 import '../../todos/widgets/todo_quick_add_sheet.dart';
 import '../../diaries/providers/diary_card_style_provider.dart';
@@ -336,6 +337,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     final habitIndex = todosShown
         ? ref.watch(todoHabitCalendarIndexProvider)
         : TodoHabitCalendarIndex.empty;
+    final habitBoard = todosShown ? ref.watch(todoHabitBoardProvider) : null;
     // 这天的心情与纪念日一样是日期本身的属性：整表订阅，不受筛选与范围选择
     // 影响；显示选项关掉时不订阅，网格与年视图都按没有心情绘制。
     final dayMoods = options.showDayMoods
@@ -422,6 +424,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         todos: _buildTimelineTodos(
           todosShown ? todoIndex : null,
           habitIndex: habitIndex,
+          habitBoard: habitBoard,
           day: day.day,
           now: now,
         ),

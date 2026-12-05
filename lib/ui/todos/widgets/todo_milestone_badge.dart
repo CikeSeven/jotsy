@@ -60,7 +60,7 @@ class TodoMilestoneBadge extends StatelessWidget {
   const TodoMilestoneBadge({
     super.key,
     required this.milestone,
-    this.size = 64,
+    this.size = 72,
   });
 
   final TodoMilestone milestone;
@@ -82,20 +82,19 @@ class TodoMilestoneBadge extends StatelessWidget {
         ? colors.accent
         : scheme.outline;
     return Opacity(
-      opacity: unlocked || started ? 1 : 0.72,
+      opacity: unlocked || started ? 1 : 0.7,
       child: SizedBox.square(
         dimension: size,
         child: CustomPaint(
           painter: _BadgePainter(
             shape: TodoMilestoneStyle.shapeOf(metric),
-            fill: unlocked ? colors.container : scheme.surfaceContainerHigh,
-            scale: unlocked ? 0.92 : 0.76,
+            fill: unlocked ? colors.container : scheme.surfaceContainerLow,
+            scale: unlocked ? 30 / 36 : 25 / 36,
             progress: started ? milestone.fraction : null,
             arc: colors.accent,
-            track: colors.track,
           ),
           child: Center(
-            child: FaIcon(icon, size: size * 0.3, color: iconColor),
+            child: FaIcon(icon, size: size * 0.28, color: iconColor),
           ),
         ),
       ),
@@ -110,7 +109,6 @@ class _BadgePainter extends CustomPainter {
     required this.scale,
     required this.progress,
     required this.arc,
-    required this.track,
   });
 
   final TodoFocusShape shape;
@@ -118,7 +116,6 @@ class _BadgePainter extends CustomPainter {
   final double scale;
   final double? progress;
   final Color arc;
-  final Color track;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -135,19 +132,19 @@ class _BadgePainter extends CustomPainter {
     );
     final value = progress;
     if (value == null) return;
-    final stroke = math.max(2.5, size.shortestSide * 0.05);
-    final rect = Rect.fromCircle(center: center, radius: radius - stroke / 2);
+    final stroke = math.max(2.5, size.shortestSide * (3.5 / 72));
+    final rect = Rect.fromCircle(center: center, radius: radius * (33 / 36));
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(rect, 0, math.pi * 2, false, paint..color = track);
+      ..strokeCap = StrokeCap.round
+      ..color = arc;
     canvas.drawArc(
       rect,
       -math.pi / 2,
-      math.pi * 2 * value.clamp(0.02, 1.0),
+      math.pi * 2 * value.clamp(0.02, 0.999),
       false,
-      paint..color = arc,
+      paint,
     );
   }
 
@@ -157,6 +154,5 @@ class _BadgePainter extends CustomPainter {
       old.fill != fill ||
       old.scale != scale ||
       old.progress != progress ||
-      old.arc != arc ||
-      old.track != track;
+      old.arc != arc;
 }

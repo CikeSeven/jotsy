@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../app/theme/expressive_motion.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../../widgets/animated_rolling_text.dart';
+import '../../widgets/width_layout_builder.dart';
 import '../models/todo_focus_settings.dart';
 import '../viewmodels/todo_achievements.dart';
 import '../viewmodels/todo_habit_style.dart';
@@ -11,12 +15,15 @@ import '../viewmodels/todo_milestones.dart';
 import 'todo_achievement_card.dart';
 import 'todo_achievement_labels.dart';
 import 'todo_focus_shapes.dart';
+import 'todo_habit_motion.dart';
 import 'todo_milestone_badge.dart';
 
-/// 成就页顶上的大卡：这个范围里有几天有动静（逐位滚动），下面一句连续
-/// 天数。主色容器底，右上角一枚淡淡的十二瓣饼干形作装饰（静止，不转）。
+/// 成就页顶上的大卡（对齐设计稿《成就》）：
+///
+/// 这个范围里有几天有动静（72px Roboto Flex 逐位滚动），下面一句连续天数。
+/// 主色容器底，右上角一枚 250dp 十二瓣饼干形缓慢旋转（60s 一周；减少动画时静止）。
 /// 玻璃材质下底色由玻璃决定，字改用普通前景色。
-class TodoAchievementHero extends StatelessWidget {
+class TodoAchievementHero extends StatefulWidget {
   const TodoAchievementHero({
     super.key,
     required this.period,
@@ -33,13 +40,44 @@ class TodoAchievementHero extends StatelessWidget {
   final bool revealed;
 
   @override
+  State<TodoAchievementHero> createState() => _TodoAchievementHeroState();
+}
+
+class _TodoAchievementHeroState extends State<TodoAchievementHero>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: ExpressiveMotion.achieveHeroSpinLoop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ExpressiveMotion.reduceMotion(context)) {
+      _spin.stop();
+    } else if (!_spin.isAnimating) {
+      _spin.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final glass = AppCardSurface.isGlass(context);
     final fg = glass ? scheme.onSurface : scheme.onPrimaryContainer;
-    final days = revealed ? period.totals.activeDays : 0;
+    final decorColor = glass
+        ? fg.withValues(alpha: 0.08)
+        : scheme.primary.withValues(alpha: 0.12);
+    final days = widget.revealed ? widget.period.totals.activeDays : 0;
+
     return AppCardSurface(
       shadow: false,
       color: scheme.primaryContainer,
@@ -48,12 +86,20 @@ class TodoAchievementHero extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           PositionedDirectional(
-            end: -64,
-            top: -40,
+            end: -70,
+            top: -36,
             child: IgnorePointer(
-              child: CustomPaint(
-                size: const Size.square(240),
-                painter: _DecorPainter(color: fg.withValues(alpha: 0.08)),
+              child: AnimatedBuilder(
+                animation: _spin,
+                builder: (BuildContext context, Widget? child) =>
+                    Transform.rotate(
+                      angle: _spin.value * math.pi * 2,
+                      child: child,
+                    ),
+                child: CustomPaint(
+                  size: const Size.square(250),
+                  painter: _DecorPainter(color: decorColor),
+                ),
               ),
             ),
           ),
@@ -63,32 +109,35 @@ class TodoAchievementHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  TodoAchievementLabels.eyebrow(l10n, period),
+                  TodoAchievementLabels.eyebrow(l10n, widget.period),
                   style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: fg,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: <Widget>[
                     AnimatedRollingText(
                       TodoAchievementLabels.integer(l10n, days),
-                      style: todoAchievementDigits(
-                        theme.textTheme.displayLarge?.copyWith(
-                          fontSize: 64,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                          color: fg,
-                        ),
+                      style: habitDigitsStyle(
+                        theme.textTheme.displayLarge,
+                        fontSize: 72,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                        width: 120,
+                        opticalSize: 96,
+                        color: fg,
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text(
                       l10n.todoAchieveDayUnit(days),
                       style: theme.textTheme.titleLarge?.copyWith(
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: fg,
                       ),
@@ -96,20 +145,22 @@ class TodoAchievementHero extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  focusEnabled
+                  widget.focusEnabled
                       ? l10n.todoAchieveHeroCaption
                       : l10n.todoAchieveHeroCaptionNoFocus,
                   style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: fg,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  streak > 0
-                      ? l10n.todoAchieveHeroStreak(streak)
+                  widget.streak > 0
+                      ? l10n.todoAchieveHeroStreak(widget.streak)
                       : l10n.todoAchieveHeroStart,
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 13,
                     color: fg.withValues(alpha: 0.85),
                   ),
                 ),
@@ -134,7 +185,7 @@ class _DecorPainter extends CustomPainter {
         TodoFocusShapes.radiiOf(TodoFocusShape.cookie12),
         cx: size.width / 2,
         cy: size.height / 2,
-        radius: size.shortestSide / 2,
+        radius: size.shortestSide * (110 / 250),
       ),
       Paint()..color = color,
     );
@@ -221,10 +272,10 @@ class TodoAchievementTiles extends StatelessWidget {
         ),
       ),
     ];
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
+    return WidthLayoutBuilder(
+      builder: (BuildContext context, double width) {
         const gap = 12.0;
-        final half = (constraints.maxWidth - gap) / 2;
+        final half = (width - gap) / 2;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -232,7 +283,7 @@ class TodoAchievementTiles extends StatelessWidget {
             for (final (index, tile) in tiles.indexed)
               SizedBox(
                 width: tiles.length.isOdd && index == tiles.length - 1
-                    ? constraints.maxWidth
+                    ? width
                     : half,
                 child: _Tile(data: tile, revealed: revealed),
               ),
@@ -288,6 +339,8 @@ class _Tile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
@@ -302,10 +355,12 @@ class _Tile extends StatelessWidget {
               Flexible(
                 child: AnimatedRollingText(
                   revealed ? data.value : '0',
-                  style: todoAchievementDigits(
-                    theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                  style: habitDigitsStyle(
+                    theme.textTheme.headlineMedium,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
@@ -313,6 +368,7 @@ class _Tile extends StatelessWidget {
               Text(
                 data.unit,
                 style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -324,6 +380,7 @@ class _Tile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: up ? scheme.primary : scheme.onSurfaceVariant,
             ),
@@ -334,7 +391,7 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// 28dp 圆角小块上的图标（数字格与“一路走来”的行首）。
+/// 28dp 圆角小块上的图标（数字格的行首）。
 class _IconChip extends StatelessWidget {
   const _IconChip({required this.icon, required this.colors});
 

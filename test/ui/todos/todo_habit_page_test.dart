@@ -5,13 +5,15 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_habit_board.dart';
+import 'package:node_diary/ui/todos/widgets/todo_habit_motion.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_ring.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_row.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_tile.dart';
+import 'package:node_diary/ui/todos/widgets/todo_habit_week_hero.dart';
 
 import 'todos_page_harness.dart';
 
-/// 打卡在待办页里的样子：今天视图的“今日打卡”与“打卡”视图。
+/// 打卡在待办页里的样子：今天视图的“今日打卡”与“打卡”视图（含明暗主题）。
 
 Future<String> _seedHabit(AppDatabase db, String title, TodoHabit habit) =>
     db.createTodoHabit(TodoHabitInput(title: title, habit: habit));
@@ -20,9 +22,10 @@ Future<List<TodoCheckinRow>> _checkins(WidgetTester tester, AppDatabase db) =>
     tester.runAsync(() => db.watchAllTodoCheckins().first).then((r) => r!);
 
 void main() {
-  testWidgets('今天视图列出今日打卡，点小圆钮记一笔快捷加量并可撤销', (tester) async {
+  testWidgets('今天视图列出今日打卡，点快捷按钮静默记一笔，详情里删除/撤销原地变恢复且关闭后清理', (tester) async {
     final db = await pumpTodosPage(
       tester,
+      height: 1200,
       seed: (db) => _seedHabit(
         db,
         '喝水',
@@ -36,27 +39,92 @@ void main() {
     );
     expect(find.text('今日打卡'), findsOneWidget);
     expect(find.text('0/1'), findsOneWidget);
-    expect(find.text('0 / 2000 ml'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(TodoHabitTile), matching: find.text('0')),
+      findsOneWidget,
+    );
+    expect(find.text('/ 2000 ml'), findsOneWidget);
 
     await tester.tap(find.byType(TodoHabitQuickButton));
     await settleTodos(tester);
     var rows = await _checkins(tester, db);
     expect(rows.map((row) => row.value), <double>[250]);
-    expect(find.text('250 / 2000 ml'), findsOneWidget);
-    expect(find.text('已记录 250 ml'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing, reason: '点打卡快捷按钮不弹提示');
+    expect(find.text('已记录 250 ml'), findsNothing);
+    // 卡片数字逐位滚动，停稳后为完整文字。
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(
+      find.descendant(
+        of: find.byType(TodoHabitTile),
+        matching: find.text('250'),
+      ),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('撤销'));
+    // 打开详情：叉掉记录不弹提示，叉变为“恢复”并可原地还原。
+    await tester.tap(find.text('喝水'));
+    await settleTodos(tester);
+    await tester.tap(find.byTooltip('删除'));
+    await settleTodos(tester);
+    expect(find.byType(SnackBar), findsNothing, reason: '删记录不弹提示');
+    expect(await _checkins(tester, db), isEmpty);
+    expect(find.byTooltip('恢复'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('恢复'));
     await settleTodos(tester);
     rows = await _checkins(tester, db);
-    expect(rows, isEmpty, reason: '撤销删掉刚记的那一笔');
+    expect(rows.map((row) => row.value), <double>[250]);
+    expect(find.byTooltip('删除'), findsOneWidget);
+
+    // 点撤销上一笔：同样不弹提示且原地变成“恢复”，关闭再打开详情后清理掉。
+    await tester.tap(find.byTooltip('撤销上一笔'));
+    await settleTodos(tester);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(await _checkins(tester, db), isEmpty);
+    expect(find.byTooltip('恢复'), findsOneWidget);
+
+    Navigator.of(tester.element(find.byTooltip('恢复'))).pop();
+    await settleTodos(tester);
+    await tester.tap(find.text('喝水'));
+    await settleTodos(tester);
+    expect(find.byTooltip('恢复'), findsNothing, reason: '关闭详情后已清理被删记录');
+    expect(find.text('今天还没有记录，点上面的按钮记一笔。'), findsOneWidget);
     await unmountTodos(tester);
   });
 
-  testWidgets('打勾的打卡记满目标后进度环变成完成态，标题换成已完成', (tester) async {
+  testWidgets('单次打勾打卡以胶囊呈现，点按切换完成态且计数滚动', (tester) async {
     final db = await pumpTodosPage(
       tester,
       seed: (db) =>
           _seedHabit(db, '吃维生素', TodoHabit(kind: TodoHabitKind.check, goal: 1)),
+    );
+    TodoHabitCheckMorph morph() =>
+        tester.widget<TodoHabitCheckMorph>(find.byType(TodoHabitCheckMorph));
+    expect(morph().checked, isFalse);
+
+    await tester.tap(find.byType(TodoHabitCheckPill));
+    await settleTodos(tester);
+    expect((await _checkins(tester, db)), hasLength(1));
+    expect(morph().checked, isTrue);
+    expect(find.text('今日打卡已完成'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1/1'), findsOneWidget);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('计量打卡记满目标后进度环变成完成态，标题换成已完成', (tester) async {
+    final db = await pumpTodosPage(
+      tester,
+      seed: (db) => _seedHabit(
+        db,
+        '喝水',
+        TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 500,
+          unit: 'ml',
+          presets: const <double>[500],
+        ),
+      ),
     );
     TodoHabitRing ring() =>
         tester.widget<TodoHabitRing>(find.byType(TodoHabitRing));
@@ -67,9 +135,6 @@ void main() {
     expect((await _checkins(tester, db)), hasLength(1));
     expect(ring().settled, isTrue);
     expect(find.text('今日打卡已完成'), findsOneWidget);
-    // 计数逐位滚动，停稳后才是普通文字。
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('1/1'), findsOneWidget);
     await unmountTodos(tester);
   });
 
@@ -100,34 +165,43 @@ void main() {
     );
     expect(find.text('今日打卡'), findsNothing);
     expect(find.byType(TodoHabitTile), findsNothing);
+    expect(find.byType(TodoHabitCheckPill), findsNothing);
     await unmountTodos(tester);
   });
 
-  testWidgets('打卡视图列出进行中的打卡，已结束的另起一组', (tester) async {
-    await pumpTodosPage(
-      tester,
-      todoSettings: const TodoSettings(defaultViewKey: 'habits'),
-      seed: (db) async {
-        await _seedHabit(
-          db,
-          '阅读',
-          TodoHabit(kind: TodoHabitKind.duration, goal: 30),
-        );
-        final id = await _seedHabit(
-          db,
-          '早起',
-          TodoHabit(kind: TodoHabitKind.check, goal: 1),
-        );
-        await db.setTodoHabitEnded(id, ended: true);
-      },
-    );
-    expect(find.byType(TodoHabitRow), findsNWidgets(2));
-    expect(find.text('已结束 · 1'), findsOneWidget);
-    expect(find.text('今天还有 1 个'), findsOneWidget);
-    // 已结束的没有记一次的圆钮。
-    expect(find.byType(TodoHabitQuickButton), findsOneWidget);
-    await unmountTodos(tester);
-  });
+  for (final brightness in Brightness.values) {
+    testWidgets('打卡视图展示本周概览卡、分段筛选与周进度行（${brightness.name}）', (tester) async {
+      await pumpTodosPage(
+        tester,
+        brightness: brightness,
+        todoSettings: const TodoSettings(defaultViewKey: 'habits'),
+        seed: (db) async {
+          await _seedHabit(
+            db,
+            '阅读',
+            TodoHabit(kind: TodoHabitKind.duration, goal: 30),
+          );
+          final id = await _seedHabit(
+            db,
+            '早起',
+            TodoHabit(kind: TodoHabitKind.check, goal: 1),
+          );
+          await db.setTodoHabitEnded(id, ended: true);
+        },
+      );
+      expect(find.byType(TodoHabitWeekHero), findsOneWidget);
+      expect(find.text('进行中 1'), findsOneWidget);
+      expect(find.text('已结束 1'), findsOneWidget);
+      expect(find.byType(TodoHabitRow), findsOneWidget);
+      expect(find.text('阅读'), findsOneWidget);
+
+      await tester.tap(find.text('已结束 1'));
+      await settleTodos(tester);
+      expect(find.byType(TodoHabitRow), findsOneWidget);
+      expect(find.text('早起'), findsOneWidget);
+      await unmountTodos(tester);
+    });
+  }
 
   testWidgets('打卡视图没有打卡时是空状态', (tester) async {
     await pumpTodosPage(
@@ -139,7 +213,7 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('点今日打卡的格子打开详情，详情里可补记前一天', (tester) async {
+  testWidgets('点今日打卡的卡片打开详情，详情里展开补打卡可补记前一天', (tester) async {
     final db = await pumpTodosPage(
       tester,
       height: 1200,
@@ -158,13 +232,31 @@ void main() {
     await settleTodos(tester);
     expect(find.text('还差 5 km'), findsOneWidget);
 
-    // 切到昨天再记 3 km：记在昨天，今天的进度不变。
+    // 滚动到面板底部的“补打卡”并展开 7 天日期条，切到昨天再记 3 km。
+    final backfill = find.text('补打卡');
+    await tester.scrollUntilVisible(
+      backfill,
+      300,
+      scrollable: find.byType(Scrollable).last,
+      maxScrolls: 12,
+    );
+    await settleTodos(tester);
+    await tester.tap(backfill);
+    await settleTodos(tester);
+
     final today = todoToday;
     final yesterday = DateTime(today.year, today.month, today.day - 1);
     final label = '${DateFormat.E('zh').format(yesterday)} ${yesterday.day}';
-    await tester.tap(find.widgetWithText(ChoiceChip, label));
+    final chip = find.widgetWithText(ChoiceChip, label);
+    await tester.ensureVisible(chip);
     await settleTodos(tester);
-    await tester.tap(find.text('+3'));
+    await tester.tap(chip);
+    await settleTodos(tester);
+
+    final add3 = find.text('+3');
+    await tester.ensureVisible(add3);
+    await settleTodos(tester);
+    await tester.tap(add3);
     await settleTodos(tester);
     final rows = await _checkins(tester, db);
     expect(rows, hasLength(1));
@@ -277,7 +369,7 @@ void main() {
     addTearDown(EditingSessionRegistry.instance.debugReset);
     final db = await pumpTodosPage(
       tester,
-      height: 1200,
+      height: 1400,
       seed: (db) => _seedHabit(
         db,
         '喝水',
@@ -294,9 +386,7 @@ void main() {
     // 打开详情 -> 编辑打卡：编辑期间必须阻止局域网同步。
     await tester.tap(find.text('喝水'));
     await settleTodos(tester);
-    await tester.tap(find.byTooltip('更多').last);
-    await settleTodos(tester);
-    await tester.tap(find.text('编辑'));
+    await tester.tap(find.byTooltip('编辑打卡'));
     await settleTodos(tester);
     expect(find.text('编辑打卡'), findsOneWidget);
     expect(EditingSessionRegistry.instance.isEditing, isTrue);
@@ -308,16 +398,14 @@ void main() {
     // 保存完成后释放阻塞，并写入新目标。
     await tester.enterText(find.widgetWithText(TextField, '2000'), '2500');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await tester.tap(find.text('保存'));
     await settleTodos(tester);
     expect(EditingSessionRegistry.instance.isEditing, isFalse);
     final updated = (await tester.runAsync(() => db.getTodoHabits()))!.single;
     expect(TodoHabit.decode(updated.habit)!.goal, 2500);
 
     // 再次打开编辑后取消（关闭面板）：同样释放阻塞。
-    await tester.tap(find.byTooltip('更多').last);
-    await settleTodos(tester);
-    await tester.tap(find.text('编辑'));
+    await tester.tap(find.byTooltip('编辑打卡'));
     await settleTodos(tester);
     expect(EditingSessionRegistry.instance.isEditing, isTrue);
     Navigator.of(tester.element(find.text('编辑打卡'))).pop();
@@ -326,7 +414,7 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('打卡详情内记一笔后立即关闭面板，撤销窗口计数立刻归零', (tester) async {
+  testWidgets('打卡详情内记一笔静默不占撤销窗口；结束打卡后立即关闭面板，撤销窗口计数立刻归零', (tester) async {
     addTearDown(EditingSessionRegistry.instance.debugReset);
     await pumpTodosPage(
       tester,
@@ -346,18 +434,31 @@ void main() {
 
     await tester.tap(find.text('喝水'));
     await settleTodos(tester);
-    await tester.tap(find.text('+250'));
+    final add250 = find.descendant(
+      of: find.byType(HabitConnectedBar),
+      matching: find.text('+250 ml'),
+    );
+    await tester.tap(add250);
+    await settleTodos(tester);
+    expect(
+      EditingSessionRegistry.instance.openUndoWindowCount,
+      0,
+      reason: '静默记一笔不弹撤销提示，不占撤销窗口',
+    );
+
+    // 结束打卡仍弹面板内撤销提示，立即关闭面板后必须立刻释放撤销窗口。
+    await tester.tap(find.byTooltip('更多').last);
+    await settleTodos(tester);
+    await tester.tap(find.text('结束打卡'));
     await tester.pump();
-    await tester.tap(find.text('+250'));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(
       EditingSessionRegistry.instance.openUndoWindowCount,
       greaterThan(0),
-      reason: '面板内撤销提示显示期间应登记撤销窗口',
+      reason: '面板内结束打卡的撤销提示显示期间应登记撤销窗口',
     );
 
-    // 趁撤销提示仍在显示时立即关闭详情面板。
-    Navigator.of(tester.element(find.text('+250'))).pop();
+    Navigator.of(tester.element(find.byTooltip('更多').last)).pop();
     await settleTodos(tester);
     expect(
       EditingSessionRegistry.instance.openUndoWindowCount,

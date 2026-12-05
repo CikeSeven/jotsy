@@ -73,10 +73,14 @@ void main() {
 
       await tap(find.text('测试入口'));
       expect(find.text('间隔提醒'), findsNothing, reason: '打勾型');
-      await tap(find.widgetWithText(ActionChip, '喝水'));
+      await tap(find.text('喝水 2000 ml'));
+
+      // 开启定时提醒（默认 21:00），再加 8:00 与 12:00 满 3 个后隐藏“添加时间”。
+      await tap(find.text('定时提醒'));
       final add = find.text('添加时间');
       Finder chip(String time) => find.widgetWithText(InputChip, time);
-      await pick(add, 20);
+      expect(chip('21:00'), findsOneWidget);
+      await pick(chip('21:00'), 20);
       await pick(chip('20:00'), 21);
       await pick(add, 8);
       await pick(add, 12);

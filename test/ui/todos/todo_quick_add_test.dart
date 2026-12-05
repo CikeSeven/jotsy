@@ -4,6 +4,7 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/ui/todos/pages/todos_page.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_quick_add_draft.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_quick_parse.dart';
+import 'package:node_diary/ui/todos/widgets/todo_habit_editor_preview.dart';
 import 'package:node_diary/ui/todos/widgets/todo_labels.dart';
 import 'package:node_diary/ui/todos/widgets/todo_quick_add_sheet.dart';
 
@@ -90,6 +91,25 @@ void main() {
     await tester.tap(find.text(l10n.todoQuickKeepOne));
     await settle(tester);
     expect(tester.widget<TextField>(sheetField()).controller!.text, '一 二');
+    await unmountTodos(tester);
+  });
+
+  testWidgets('quick-add sheet can switch directly to creating a habit', (
+    tester,
+  ) async {
+    final db = await openSheet(tester);
+    final l10n = todoL10n(tester);
+    await tester.enterText(sheetField(), '早起喝水');
+    await settle(tester);
+    await tester.tap(find.text(l10n.todoHabitNew));
+    await settle(tester);
+    expect(find.byType(TodoHabitEditorPreview), findsOneWidget);
+    expect(find.widgetWithText(TextField, '早起喝水'), findsOneWidget);
+
+    await tester.tap(find.text(l10n.commonSave));
+    await settle(tester);
+    final habits = await tester.runAsync(db.getTodoHabits);
+    expect(habits!.map((TodoRow r) => r.title), <String>['早起喝水']);
     await unmountTodos(tester);
   });
 

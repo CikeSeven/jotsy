@@ -109,7 +109,7 @@ void main() {
     final l10n = todoL10n(tester);
     await tester.tap(find.text('冥想'));
     await settle(tester);
-    final button = find.widgetWithText(FilledButton, l10n.todoFocusAction);
+    final button = find.text(l10n.todoFocusAction);
     expect(button, findsOneWidget);
     await tester.tap(button);
     await settle(tester);
@@ -120,6 +120,16 @@ void main() {
     expect(container.read(todoFocusProvider).run?.todoId, id);
     // 关联卡上写“打卡 · 累计专注 …”，不写“收集箱”。
     expect(find.textContaining('${l10n.todoViewHabits} · '), findsOneWidget);
+
+    // 返回待办页再次打开该打卡详情：专注进行中时按钮显示“专注中”而非“开始专注”，
+    // 且点按直接回到专注页不打断会话。
+    Navigator.of(tester.element(find.byType(TodoFocusPage))).pop();
+    await settle(tester);
+    expect(find.text(l10n.todoHabitFocusing), findsAtLeastNWidgets(1));
+    expect(find.text(l10n.todoFocusAction), findsNothing);
+    await tester.tap(find.text(l10n.todoHabitFocusing).last);
+    await settle(tester);
+    expect(find.byType(TodoFocusPage), findsOneWidget);
     await unmountTodos(tester);
   });
 
@@ -152,7 +162,7 @@ void main() {
       final l10n = todoL10n(tester);
       await tester.tap(find.text('冥想'));
       await settle(tester);
-      await tester.tap(find.widgetWithText(FilledButton, l10n.todoFocusAction));
+      await tester.tap(find.text(l10n.todoFocusAction));
       await settle(tester);
       expect(find.byType(TodoFocusPage), findsOneWidget);
 

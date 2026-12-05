@@ -24874,4 +24874,255 @@ class AppLocalizationsRu extends AppLocalizations {
   String todoHabitReminderProgressWeek(String progress) {
     return 'На этой неделе $progress';
   }
+
+  @override
+  String todoHeroHabitProgress(int done, int total) {
+    return 'Привычки $done/$total';
+  }
+
+  @override
+  String todoHeroTodoProgress(int done, int total) {
+    return 'Дела $done/$total';
+  }
+
+  @override
+  String todoFocusTomatoProgress(int done, int total) {
+    return 'Помодоро $done / $total';
+  }
+
+  @override
+  String get todoHabitStartTimer => 'Начать';
+
+  @override
+  String get todoHabitFocusing => 'Фокус';
+
+  @override
+  String todoHabitCheckedStreak(int streak) {
+    return 'Выполнено · $streak дн.';
+  }
+
+  @override
+  String todoHabitCheckedWeekStreak(int streak) {
+    return 'Выполнено · $streak нед.';
+  }
+
+  @override
+  String todoHabitWeekHeader(String range) {
+    return 'Эта неделя · $range';
+  }
+
+  @override
+  String get todoHabitCompletionRateLabel => 'Выполнение';
+
+  @override
+  String todoHabitWeekCheckedCount(int done, int total) {
+    return 'Отметок $done / $total';
+  }
+
+  @override
+  String todoHabitWeekDeltaUp(int percent) {
+    return 'к прошлой неделе +$percent%';
+  }
+
+  @override
+  String todoHabitWeekDeltaDown(int percent) {
+    return 'к прошлой неделе −$percent%';
+  }
+
+  @override
+  String get todoHabitWeekDeltaSame => 'Как на прошлой неделе';
+
+  @override
+  String todoHabitFilterActive(int count) {
+    return 'Активные $count';
+  }
+
+  @override
+  String todoHabitFilterEnded(int count) {
+    return 'Завершённые $count';
+  }
+
+  @override
+  String get todoHabitDetailReachedToday => 'Цель на сегодня выполнена';
+
+  @override
+  String todoHabitDetailReachedExtra(String extra) {
+    return 'Выполнено · +$extra';
+  }
+
+  @override
+  String get todoHabitUndoLastLog => 'Отменить последнюю запись';
+
+  @override
+  String get todoHabitCustomEntryPrefix => 'Эта запись';
+
+  @override
+  String get todoHabitLogOne => 'Записать';
+
+  @override
+  String get todoHabitTodayLogsTitle => 'Записи за сегодня';
+
+  @override
+  String todoHabitDayLogsTitle(String day) {
+    return 'Записи за $day';
+  }
+
+  @override
+  String todoHabitTotalPrefix(String amount) {
+    return 'Всего $amount';
+  }
+
+  @override
+  String get todoHabitLogsEmpty =>
+      'Пока нет записей. Нажмите кнопку выше, чтобы добавить.';
+
+  @override
+  String get todoHabitStatRate30Short => 'За 30 дней';
+
+  @override
+  String get todoHabitLast7DaysTitle => 'За 7 дней';
+
+  @override
+  String todoHabitLast7DaysSummary(String avg) {
+    return 'В среднем $avg · Пунктир — цель';
+  }
+
+  @override
+  String todoHabitHeatmapTotalReached(int count) {
+    return 'Достигнуто $count дн.';
+  }
+
+  @override
+  String get todoHabitRestDayLegend => 'День отдыха';
+
+  @override
+  String get todoHabitDetailRemindersOff => 'Выкл.';
+
+  @override
+  String get todoHabitDetailGoalAndFreq => 'Цель и расписание';
+
+  @override
+  String get todoHabitDetailCalendarLink => 'Календарь и дневник';
+
+  @override
+  String get todoHabitDetailCalendarLinkSub =>
+      'Достижения отображаются в ленте этого дня';
+
+  @override
+  String get todoHabitBackfillAction => 'Дописать';
+
+  @override
+  String get todoHabitRestTodayAction => 'Отдохнуть сегодня';
+
+  @override
+  String get todoHabitDetailFooterNote =>
+      'Дни отдыха не прерывают серию (до 4 в месяц). Дописать можно за последние 7 дней.';
+
+  @override
+  String get todoHabitPreviewCaption =>
+      'Так карточка будет выглядеть в «Сегодня»';
+
+  @override
+  String get todoHabitUntitledPreview => 'Без названия';
+
+  @override
+  String get todoHabitNameLabel => 'Название';
+
+  @override
+  String get todoHabitNamePlaceholder => 'Например: вода, бег, слова';
+
+  @override
+  String get todoHabitTemplateMeditate => 'Медитация';
+
+  @override
+  String get todoHabitTemplateSleep => 'Лечь пораньше';
+
+  @override
+  String get todoHabitTemplateVitamin => 'Витамины';
+
+  @override
+  String get todoHabitKindDescCheck =>
+      'Одно нажатие — и готово. Подходит для витаминов, раннего сна и порядка.';
+
+  @override
+  String get todoHabitKindDescAmount =>
+      'Записывайте количество за несколько подходов в день до достижения цели.';
+
+  @override
+  String get todoHabitKindDescDuration =>
+      'Копите минуты с таймером фокуса — цель зачтётся автоматически.';
+
+  @override
+  String get todoHabitDailyGoalLabel => 'Цель на день';
+
+  @override
+  String get todoHabitWeeklyGoalLabel => 'Цель на неделю';
+
+  @override
+  String get todoHabitDailyFocusLabel => 'Фокус в день';
+
+  @override
+  String get todoHabitWeeklyFocusLabel => 'Фокус в неделю';
+
+  @override
+  String get todoHabitTimerGoalHint =>
+      'Нажмите «Начать», чтобы запустить фокус с автозаписью, или добавьте минуты вручную.';
+
+  @override
+  String todoHabitModeAtLeastDesc(String goal) {
+    return 'Не менее: достигните $goal для выполнения; сверх цели тоже записывается.';
+  }
+
+  @override
+  String todoHabitModeAtMostDesc(String goal) {
+    return 'Не более: уложитесь в $goal. Удобно для кофе или экранного времени.';
+  }
+
+  @override
+  String get todoHabitPresetAdd => '+ Добавить';
+
+  @override
+  String get todoHabitBasisLabel => 'Как засчитывать цель';
+
+  @override
+  String get todoHabitBasisDaily => 'Каждый день отдельно';
+
+  @override
+  String get todoHabitBasisWeekly => 'Сумма за неделю';
+
+  @override
+  String get todoHabitBasisDailyDesc =>
+      'Считается за каждый день отдельно, остаток на завтра не переносится.';
+
+  @override
+  String todoHabitBasisWeeklyDesc(String goal) {
+    return 'Учитывается сумма за неделю: достигните $goal в любые дни.';
+  }
+
+  @override
+  String get todoHabitScheduleWeeklyPrefix => 'В неделю';
+
+  @override
+  String get todoHabitScheduleAnyDays => 'дн., любые дни';
+
+  @override
+  String todoHabitReminderFixedSub(String times) {
+    return '$times · Без уведомлений после достижения';
+  }
+
+  @override
+  String get todoHabitNoOverdueNote =>
+      'Привычки не бывают просроченными: пропущенные дни не накапливаются в «Сегодня» и не входят в счётчик дел.';
+
+  @override
+  String get todoHabitMoreIcons => 'Другие значки';
+
+  @override
+  String get todoHabitMoreColors => 'Другие цвета';
+
+  @override
+  String get todoHabitRestoreLog => 'Восстановить';
+
+  @override
+  String get calendarHabitAllDay => 'Весь день';
 }

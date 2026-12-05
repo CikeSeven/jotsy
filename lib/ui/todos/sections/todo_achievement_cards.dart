@@ -1,17 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
-import '../viewmodels/todo_achievement_bests.dart';
-import '../viewmodels/todo_achievements.dart';
 import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import '../../../core/services/todo_reminders/todo_habit_format.dart';
+import '../../widgets/width_layout_builder.dart';
+import '../viewmodels/todo_achievement_bests.dart';
+import '../viewmodels/todo_achievements.dart';
 import '../viewmodels/todo_habit_style.dart';
 import '../viewmodels/todo_milestones.dart';
 import '../widgets/todo_achievement_card.dart';
 import '../widgets/todo_achievement_labels.dart';
+import '../widgets/todo_habit_motion.dart';
 import '../widgets/todo_milestone_badge.dart';
+import '../widgets/todo_milestone_dialog.dart';
 
 /// “一路走来”：每个记过的打卡的累计量（记了几天、从哪天开始），再是累计
 /// 专注（开着时）与完成的待办。都没有时不出现。
@@ -113,15 +118,12 @@ class _JourneyRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.container,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            alignment: Alignment.center,
-            child: FaIcon(icon, size: 16, color: colors.onContainer),
+          HabitCookieBadge(
+            size: 40,
+            iconSize: 16,
+            background: colors.container,
+            foreground: colors.onContainer,
+            icon: icon,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -135,13 +137,20 @@ class _JourneyRow extends StatelessWidget {
                       children: <InlineSpan>[
                         TextSpan(
                           text: value,
-                          style: todoAchievementDigits(
+                          style: habitDigitsStyle(
                             theme.textTheme.titleSmall,
-                          )?.copyWith(fontWeight: FontWeight.w700),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
                         ),
                         TextSpan(
                           text: ' · $title',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -155,6 +164,7 @@ class _JourneyRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
@@ -193,10 +203,10 @@ class TodoAchievementMilestonesCard extends StatelessWidget {
         board.unlockedCount,
         board.milestones.length,
       ),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final width = constraints.maxWidth / 3;
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+      child: WidthLayoutBuilder(
+        builder: (BuildContext context, double maxWidth) {
+          final width = maxWidth / 3;
           return Wrap(
             children: <Widget>[
               for (final (index, milestone) in ordered.indexed)
@@ -204,71 +214,86 @@ class TodoAchievementMilestonesCard extends StatelessWidget {
                   width: width,
                   child: Semantics(
                     container: true,
+                    button: milestone.unlocked,
                     label:
                         '${TodoAchievementLabels.milestoneName(l10n, milestone.id)}, '
                         '${TodoAchievementLabels.milestoneMeta(l10n, milestone, board.today)}',
                     child: ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
-                        child: Column(
-                          children: <Widget>[
-                            TweenAnimationBuilder<double>(
-                              tween: Tween<double>(
-                                begin: 0,
-                                end: revealed ? 1 : 0,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: milestone.unlocked
+                            ? () => unawaited(
+                                showTodoMilestoneDialog(
+                                  context,
+                                  milestone: milestone,
+                                  next: board.nextAfter(milestone.id),
+                                ),
+                              )
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+                          child: Column(
+                            children: <Widget>[
+                              TweenAnimationBuilder<double>(
+                                tween: Tween<double>(
+                                  begin: 0,
+                                  end: revealed ? 1 : 0,
+                                ),
+                                duration: duration,
+                                curve: Interval(
+                                  duration == Duration.zero
+                                      ? 0
+                                      : (index * 0.05).clamp(0.0, 0.45),
+                                  1,
+                                  curve: ExpressiveMotion.spatial,
+                                ),
+                                builder:
+                                    (
+                                      BuildContext context,
+                                      double t,
+                                      Widget? child,
+                                    ) => Transform.scale(
+                                      scale: t.clamp(0.0, 1.2),
+                                      child: child,
+                                    ),
+                                child: TodoMilestoneBadge(milestone: milestone),
                               ),
-                              duration: duration,
-                              curve: Interval(
-                                duration == Duration.zero
-                                    ? 0
-                                    : (index * 0.05).clamp(0.0, 0.45),
-                                1,
-                                curve: ExpressiveMotion.spatial,
+                              const SizedBox(height: 6),
+                              Text(
+                                TodoAchievementLabels.milestoneName(
+                                  l10n,
+                                  milestone.id,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color:
+                                      milestone.unlocked ||
+                                          milestone.current > 0
+                                      ? scheme.onSurface
+                                      : scheme.onSurfaceVariant,
+                                ),
                               ),
-                              builder:
-                                  (
-                                    BuildContext context,
-                                    double t,
-                                    Widget? child,
-                                  ) => Transform.scale(
-                                    scale: t.clamp(0.0, 1.2),
-                                    child: child,
-                                  ),
-                              child: TodoMilestoneBadge(milestone: milestone),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              TodoAchievementLabels.milestoneName(
-                                l10n,
-                                milestone.id,
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color:
-                                    milestone.unlocked || milestone.current > 0
-                                    ? scheme.onSurface
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              TodoAchievementLabels.milestoneMeta(
-                                l10n,
-                                milestone,
-                                board.today,
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: todoAchievementDigits(
-                                theme.textTheme.labelSmall?.copyWith(
+                              const SizedBox(height: 2),
+                              Text(
+                                TodoAchievementLabels.milestoneMeta(
+                                  l10n,
+                                  milestone,
+                                  board.today,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: habitDigitsStyle(
+                                  theme.textTheme.labelSmall,
+                                  fontSize: 11.5,
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -386,14 +411,18 @@ class TodoAchievementBestsCard extends StatelessWidget {
                         children: <InlineSpan>[
                           TextSpan(
                             text: value,
-                            style: todoAchievementDigits(
+                            style: habitDigitsStyle(
                               theme.textTheme.titleMedium,
-                            )?.copyWith(fontWeight: FontWeight.w700),
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
                           ),
                           if (unit.isNotEmpty)
                             TextSpan(
                               text: ' $unit',
                               style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
                                 color: scheme.onSurfaceVariant,
                               ),
                             ),

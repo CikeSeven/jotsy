@@ -37472,6 +37472,408 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This week {progress}'**
   String todoHabitReminderProgressWeek(String progress);
+
+  /// Today hero chip: habits completed out of due today.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits {done}/{total}'**
+  String todoHeroHabitProgress(int done, int total);
+
+  /// Today hero chip: to-dos completed out of today's total.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos {done}/{total}'**
+  String todoHeroTodoProgress(int done, int total);
+
+  /// Today focus card footer: completed pomodoros out of cycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pomodoro {done} / {total}'**
+  String todoFocusTomatoProgress(int done, int total);
+
+  /// Today habit card action button for timer habit when idle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get todoHabitStartTimer;
+
+  /// Today habit card action button when this timer habit is actively focusing.
+  ///
+  /// In en, this message translates to:
+  /// **'Focusing'**
+  String get todoHabitFocusing;
+
+  /// Today check habit pill subtitle when done with a daily streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {streak}d streak'**
+  String todoHabitCheckedStreak(int streak);
+
+  /// Today check habit pill subtitle when done with a weekly streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {streak}w streak'**
+  String todoHabitCheckedWeekStreak(int streak);
+
+  /// Habits view weekly overview card eyebrow with Monday-Sunday range.
+  ///
+  /// In en, this message translates to:
+  /// **'This week · {range}'**
+  String todoHabitWeekHeader(String range);
+
+  /// Habits view weekly overview card label next to big percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion'**
+  String get todoHabitCompletionRateLabel;
+
+  /// Habits view weekly overview card right summary of completed check-ins.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked in {done} / {total}'**
+  String todoHabitWeekCheckedCount(int done, int total);
+
+  /// Habits view weekly overview card positive delta against last week.
+  ///
+  /// In en, this message translates to:
+  /// **'vs last week +{percent}%'**
+  String todoHabitWeekDeltaUp(int percent);
+
+  /// Habits view weekly overview card negative delta against last week.
+  ///
+  /// In en, this message translates to:
+  /// **'vs last week −{percent}%'**
+  String todoHabitWeekDeltaDown(int percent);
+
+  /// Habits view weekly overview card zero delta against last week.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as last week'**
+  String get todoHabitWeekDeltaSame;
+
+  /// Habits view segmented filter chip for active habits.
+  ///
+  /// In en, this message translates to:
+  /// **'Active {count}'**
+  String todoHabitFilterActive(int count);
+
+  /// Habits view segmented filter chip for ended habits.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended {count}'**
+  String todoHabitFilterEnded(int count);
+
+  /// Habit detail hero chip when today's goal is reached exactly.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached today'**
+  String get todoHabitDetailReachedToday;
+
+  /// Habit detail hero chip when today's at-least goal is exceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached · +{extra}'**
+  String todoHabitDetailReachedExtra(String extra);
+
+  /// Habit detail connected bar tooltip for undoing the latest entry on the selected day.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo last entry'**
+  String get todoHabitUndoLastLog;
+
+  /// Habit detail inline custom entry input leading label.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry'**
+  String get todoHabitCustomEntryPrefix;
+
+  /// Habit detail inline custom entry submit button.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get todoHabitLogOne;
+
+  /// Habit detail records card heading when viewing today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s logs'**
+  String get todoHabitTodayLogsTitle;
+
+  /// Habit detail records card heading when viewing a past backfill day.
+  ///
+  /// In en, this message translates to:
+  /// **'{day} logs'**
+  String todoHabitDayLogsTitle(String day);
+
+  /// Habit detail records card right-side total label.
+  ///
+  /// In en, this message translates to:
+  /// **'Total {amount}'**
+  String todoHabitTotalPrefix(String amount);
+
+  /// Habit detail records card empty hint.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet. Tap a button above to log one.'**
+  String get todoHabitLogsEmpty;
+
+  /// Habit detail 3-column stat card label for 30-day completion rate.
+  ///
+  /// In en, this message translates to:
+  /// **'30-day rate'**
+  String get todoHabitStatRate30Short;
+
+  /// Habit detail 7-day bar chart card heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get todoHabitLast7DaysTitle;
+
+  /// Habit detail 7-day bar chart card right-side summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg {avg} · Dashed line is goal'**
+  String todoHabitLast7DaysSummary(String avg);
+
+  /// Habit detail heatmap card right-side total reached days.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached {count} days'**
+  String todoHabitHeatmapTotalReached(int count);
+
+  /// Habit detail heatmap legend label for dashed rest day cell.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest day'**
+  String get todoHabitRestDayLegend;
+
+  /// Habit detail settings summary row subtitle when reminders are disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get todoHabitDetailRemindersOff;
+
+  /// Habit detail settings summary row title for goal and schedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal & schedule'**
+  String get todoHabitDetailGoalAndFreq;
+
+  /// Habit detail settings summary row title for calendar integration.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar & diary'**
+  String get todoHabitDetailCalendarLink;
+
+  /// Habit detail settings summary row subtitle for calendar integration.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached goals appear on that day\'s timeline'**
+  String get todoHabitDetailCalendarLinkSub;
+
+  /// Habit detail bottom action button to toggle 7-day backfill date picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Backfill'**
+  String get todoHabitBackfillAction;
+
+  /// Habit detail bottom action button to mark today as a rest day.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest today'**
+  String get todoHabitRestTodayAction;
+
+  /// Habit detail bottom footnote explaining rest days and backfill limits.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest days keep your streak intact (up to 4/month). You can backfill up to 7 days.'**
+  String get todoHabitDetailFooterNote;
+
+  /// Habit editor live preview stage caption.
+  ///
+  /// In en, this message translates to:
+  /// **'How it looks in Today\'s Habits'**
+  String get todoHabitPreviewCaption;
+
+  /// Habit editor live preview placeholder name when title is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled habit'**
+  String get todoHabitUntitledPreview;
+
+  /// Habit editor section label for habit name.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get todoHabitNameLabel;
+
+  /// Habit editor name input placeholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Water, Running, Vocabulary'**
+  String get todoHabitNamePlaceholder;
+
+  /// Habit editor starter template chip and default name: meditate.
+  ///
+  /// In en, this message translates to:
+  /// **'Meditate'**
+  String get todoHabitTemplateMeditate;
+
+  /// Habit editor starter template chip and default name: sleep early.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep early'**
+  String get todoHabitTemplateSleep;
+
+  /// Habit editor starter template chip and default name: take vitamins.
+  ///
+  /// In en, this message translates to:
+  /// **'Vitamins'**
+  String get todoHabitTemplateVitamin;
+
+  /// Habit editor helper description when Check kind is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap once to mark done. Great for vitamins, early sleep, or tidying up.'**
+  String get todoHabitKindDescCheck;
+
+  /// Habit editor helper description when Amount kind is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Track a number across multiple logs per day until you hit your goal.'**
+  String get todoHabitKindDescAmount;
+
+  /// Habit editor helper description when Duration kind is selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Accumulate minutes with the focus timer; auto-completes when reached.'**
+  String get todoHabitKindDescDuration;
+
+  /// Habit editor value card heading when counted daily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily goal'**
+  String get todoHabitDailyGoalLabel;
+
+  /// Habit editor value card heading when counted weekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly goal'**
+  String get todoHabitWeeklyGoalLabel;
+
+  /// Habit editor timer card heading when counted daily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily focus'**
+  String get todoHabitDailyFocusLabel;
+
+  /// Habit editor timer card heading when counted weekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly focus'**
+  String get todoHabitWeeklyFocusLabel;
+
+  /// Habit editor timer goal card explanatory text.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Start to enter the focus timer and auto-log when done, or log time manually.'**
+  String get todoHabitTimerGoalHint;
+
+  /// Habit editor explanation for at-least goal direction.
+  ///
+  /// In en, this message translates to:
+  /// **'At least: reach {goal} to complete; logging more is still recorded.'**
+  String todoHabitModeAtLeastDesc(String goal);
+
+  /// Habit editor explanation for at-most goal direction.
+  ///
+  /// In en, this message translates to:
+  /// **'At most: stay within {goal} to complete. Great for coffee or screen time.'**
+  String todoHabitModeAtMostDesc(String goal);
+
+  /// Habit editor dashed pill button to add a quick-log preset amount.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Add'**
+  String get todoHabitPresetAdd;
+
+  /// Habit editor section label for daily vs weekly accumulation basis.
+  ///
+  /// In en, this message translates to:
+  /// **'How completion counts'**
+  String get todoHabitBasisLabel;
+
+  /// Habit editor segment label for daily accumulation.
+  ///
+  /// In en, this message translates to:
+  /// **'Each day separately'**
+  String get todoHabitBasisDaily;
+
+  /// Habit editor segment label for weekly accumulation.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly total'**
+  String get todoHabitBasisWeekly;
+
+  /// Habit editor description for daily accumulation basis.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted per day; today\'s amount does not carry over to tomorrow.'**
+  String get todoHabitBasisDailyDesc;
+
+  /// Habit editor description for weekly accumulation basis.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the weekly total counts: reach {goal} this week on any days.'**
+  String todoHabitBasisWeeklyDesc(String goal);
+
+  /// Habit editor weekly quota stepper prefix label.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get todoHabitScheduleWeeklyPrefix;
+
+  /// Habit editor weekly quota stepper suffix label.
+  ///
+  /// In en, this message translates to:
+  /// **'days, any day works'**
+  String get todoHabitScheduleAnyDays;
+
+  /// Habit editor fixed reminder switch subtitle showing configured times.
+  ///
+  /// In en, this message translates to:
+  /// **'{times} · Skips once reached'**
+  String todoHabitReminderFixedSub(String times);
+
+  /// Habit editor footer callout explaining how habits differ from to-dos.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits never become overdue: missed days stay uncompleted and never pile up in Today. Habits live in their own section and don\'t add to your to-do count.'**
+  String get todoHabitNoOverdueNote;
+
+  /// Habit editor icon picker toggle button to expand all icons.
+  ///
+  /// In en, this message translates to:
+  /// **'More icons'**
+  String get todoHabitMoreIcons;
+
+  /// Habit editor color picker toggle button to expand all colors.
+  ///
+  /// In en, this message translates to:
+  /// **'More colors'**
+  String get todoHabitMoreColors;
+
+  /// Tooltip on the restore button for a deleted habit log entry in the detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get todoHabitRestoreLog;
+
+  /// Calendar timeline habit summary card right-side all-day label.
+  ///
+  /// In en, this message translates to:
+  /// **'All day'**
+  String get calendarHabitAllDay;
 }
 
 class _AppLocalizationsDelegate

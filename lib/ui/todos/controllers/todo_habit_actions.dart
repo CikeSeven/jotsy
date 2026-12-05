@@ -11,22 +11,23 @@ import '../../../core/services/editing_session_registry.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../widgets/todo_habit_amount_dialog.dart';
 import '../widgets/todo_habit_editor_sheet.dart';
 import 'todo_actions.dart';
 import 'todo_reminder_permission.dart';
 
-/// 打卡的写入流程：记一次、请休息、删记录、新建 / 编辑、结束 / 恢复与删除。
+/// 打卡的写入流程：记一次、请休息、删/恢复记录、新建 / 编辑、结束 / 恢复与删除。
 ///
-/// 输入：界面上的打卡与操作；输出：写库，并弹出带“撤销”的提示（与待办同一
-/// 个 [showTodoUndoHint]）。“今天”只经 [todoTodayProvider]；能不能补记、能
-/// 不能休息只经 [TodoHabitRules] / [TodoHabitProgress] 判断，界面不自己算。
+/// 输入：界面上的打卡与操作；输出：写库。记一笔、请休息与删/恢复单条记录静默落库
+/// 并给触觉反馈（不弹提示条，详情里删掉的记录原地变成“恢复”按钮直至关闭详情）；
+/// 结束或删除整个打卡保留带“撤销”的提示（[showTodoUndoHint]）。“今天”只经
+/// [todoTodayProvider]；能不能补记、能不能休息只经 [TodoHabitRules] /
+/// [TodoHabitProgress] 判断，界面不自己算。
 
 /// 记一次 [value]（打勾为 1，数值为量，计时为分钟），算在 [day]（null 为
-/// 今天）。这次让今天（或本周）达到目标时给一次中等触觉，其余轻触觉。
+/// 今天）。静默写库不弹提示；这次让今天（或本周）达到目标时给一次中等触觉，
+/// 其余轻触觉。
 Future<void> logTodoHabit(
-  BuildContext context,
   WidgetRef ref,
   TodoHabitEntry entry,
   double value, {
@@ -57,14 +58,6 @@ Future<void> logTodoHabit(
   unawaited(
     reaching ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick(),
   );
-  if (!context.mounted) return;
-  final l10n = context.l10n;
-  final message = entry.habit.kind == TodoHabitKind.check
-      ? l10n.todoHabitChecked
-      : l10n.todoHabitLogged(TodoHabitFormat.value(l10n, entry.habit, value));
-  if (await showTodoUndoHint(context, message)) {
-    await database.deleteTodoCheckin(id);
-  }
 }
 
 /// 卡片上的“＋”：打勾记一次，有快捷加量的记第一个，都没有时弹框输入。
@@ -76,8 +69,27 @@ Future<void> quickLogTodoHabit(
   final value =
       entry.habit.quickLogValue ??
       await showTodoHabitAmountDialog(context, entry.habit);
-  if (value == null || !context.mounted) return;
-  await logTodoHabit(context, ref, entry, value);
+  if (value == null) return;
+  await logTodoHabit(ref, entry, value);
+}
+
+/// 今日打卡的打勾胶囊点按切换：未打卡时记一次，已打卡时撤销今天最后一笔普通
+/// 记录（均静默落库不弹提示）；请了休息日时不做破坏性改动。
+Future<void> toggleCheckTodoHabit(WidgetRef ref, TodoHabitEntry entry) async {
+  if (entry.restToday) return;
+  if (!entry.settledToday) {
+    await logTodoHabit(ref, entry, 1);
+    return;
+  }
+  TodoCheckinRow? latestLog;
+  for (final log in entry.todayLogs.reversed) {
+    if (TodoCheckinKind.of(log.kind) == TodoCheckinKind.log) {
+      latestLog = log;
+      break;
+    }
+  }
+  if (latestLog == null) return;
+  await deleteTodoHabitLog(ref, latestLog.checkinId);
 }
 
 /// 弹框输入一个量再记（详情里的“自定义”），算在 [day]。
@@ -88,13 +100,12 @@ Future<void> logTodoHabitCustom(
   DateTime? day,
 }) async {
   final value = await showTodoHabitAmountDialog(context, entry.habit);
-  if (value == null || !context.mounted) return;
-  await logTodoHabit(context, ref, entry, value, day: day);
+  if (value == null) return;
+  await logTodoHabit(ref, entry, value, day: day);
 }
 
-/// [day] 请休息（不打断连续、每月有名额）；不能请时什么都不做。
+/// [day] 请休息（不打断连续、每月有名额）；静默落库，不能请时什么都不做。
 Future<void> restTodoHabit(
-  BuildContext context,
   WidgetRef ref,
   TodoHabitEntry entry,
   DateTime day,
@@ -104,33 +115,48 @@ Future<void> restTodoHabit(
   final id = await database.addTodoCheckin(
     TodoCheckinInput(todoId: entry.id, day: day, kind: TodoCheckinKind.rest),
   );
-  if (id == null || !context.mounted) return;
-  if (await showTodoUndoHint(context, context.l10n.todoHabitRestNotice)) {
-    await database.deleteTodoCheckin(id);
-  }
+  if (id == null) return;
+  unawaited(HapticFeedback.selectionClick());
 }
 
-/// 删一条记录（记错了），可撤销。
-Future<void> deleteTodoHabitLog(
-  BuildContext context,
+/// 静默删一条记录并返回被删行（供详情面板原地转为“恢复”按钮）。
+Future<TodoCheckinRow?> deleteTodoHabitLog(
   WidgetRef ref,
   String checkinId,
 ) async {
   final database = ref.read(appDatabaseProvider);
   final row = await database.deleteTodoCheckin(checkinId);
-  if (row == null || !context.mounted) return;
-  if (await showTodoUndoHint(context, context.l10n.todoHabitLogDeleted)) {
-    await database.restoreTodoCheckins(<TodoCheckinRow>[row]);
-  }
+  if (row == null) return null;
+  unawaited(HapticFeedback.selectionClick());
+  return row;
+}
+
+/// 静默恢复刚才在详情里删掉的一条记录。
+Future<void> restoreTodoHabitLog(WidgetRef ref, TodoCheckinRow row) async {
+  final database = ref.read(appDatabaseProvider);
+  await database.restoreTodoCheckins(<TodoCheckinRow>[row]);
+  unawaited(HapticFeedback.selectionClick());
 }
 
 /// 新建打卡：弹出编辑面板，保存后写库，返回新打卡的业务 id。
-Future<String?> createTodoHabitFlow(BuildContext context, WidgetRef ref) async {
-  final database = ref.read(appDatabaseProvider);
+Future<String?> createTodoHabitFlow(
+  BuildContext context,
+  WidgetRef ref, {
+  String? initialTitle,
+}) => createTodoHabitFlowWithContext(context, initialTitle: initialTitle);
+
+/// 同 [createTodoHabitFlow]，供不持有 [WidgetRef] 的快速新建面板切入打卡编辑时使用。
+Future<String?> createTodoHabitFlowWithContext(
+  BuildContext context, {
+  String? initialTitle,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final database = container.read(appDatabaseProvider);
   final result = await showTodoHabitEditorSheet(
     context,
-    onReminderAdded: (sheet) =>
-        unawaited(ensureTodoReminderPermission(sheet, ref)),
+    initialTitle: initialTitle,
+    onReminderAdded: (BuildContext sheet) =>
+        unawaited(ensureTodoReminderPermissionWithContainer(sheet, container)),
   );
   if (result == null) return null;
   return database.createTodoHabit(

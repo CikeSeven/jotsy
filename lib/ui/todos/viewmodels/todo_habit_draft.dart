@@ -2,13 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../../widgets/color_palette_families.dart';
 import 'todo_habit_style.dart';
 import 'todo_list_style.dart';
 
 /// 新建打卡时的几个起手模板：点一下把名字、方式、目标、快捷加量、颜色与
 /// 图标一次填好，之后照常改。
-enum TodoHabitTemplate { water, run, words, read }
+enum TodoHabitTemplate { water, run, words, meditate, sleep, vitamin, read }
 
 /// 打卡编辑面板的草稿（不可变，面板每次改动换一份）。
 ///
@@ -104,6 +105,17 @@ class TodoHabitDraft {
   TodoHabitIcon get effectiveIcon =>
       icon ?? TodoHabitStyle.defaultIconFor(kind);
 
+  List<double> get parsedPresets => parsePresets(presetsText);
+
+  /// 按当前单位推断加减目标的步进值（对齐设计稿《新建打卡》）。
+  static double stepForUnit(String unit) => switch (unit.trim()) {
+    'L' || 'km' => 0.5,
+    'ml' => 250,
+    '个' => 10,
+    '页' => 5,
+    _ => 1,
+  };
+
   TodoHabitDraft copyWith({
     TodoHabitKind? kind,
     int? checkGoal,
@@ -146,6 +158,37 @@ class TodoHabitDraft {
     );
   }
 
+  /// 增减一次计量目标（步进由单位决定）。
+  TodoHabitDraft stepAmountGoal(int direction) {
+    final step = stepForUnit(unitText);
+    final current = parseNumber(goalText) ?? 0;
+    final next = TodoHabitRules.roundValue(current + step * direction);
+    final clamped = next < step
+        ? step
+        : next.clamp(0.01, TodoHabitRules.maxValue);
+    return copyWith(goalText: _text(clamped));
+  }
+
+  /// 添加一个快捷加量胶囊。
+  TodoHabitDraft withPresetAdded(double value) {
+    final rounded = TodoHabitRules.roundValue(value);
+    if (rounded <= 0) return this;
+    final list = <double>[...parsedPresets];
+    if (list.length >= TodoHabit.maxPresets || list.contains(rounded)) {
+      return this;
+    }
+    list.add(rounded);
+    return copyWith(presetsText: list.map(_text).join(' '));
+  }
+
+  /// 移除指定位置的快捷加量胶囊。
+  TodoHabitDraft withPresetRemoved(int index) {
+    final list = <double>[...parsedPresets];
+    if (index < 0 || index >= list.length) return this;
+    list.removeAt(index);
+    return copyWith(presetsText: list.map(_text).join(' '));
+  }
+
   /// 套用模板（名字由调用方填进标题框）。
   static TodoHabitDraft template(TodoHabitTemplate template) {
     String color(int family) => TodoListStyle.keyOfSeed(
@@ -177,6 +220,24 @@ class TodoHabitDraft {
         colorKey: color(_purple),
         icon: TodoHabitIcon.language,
       ),
+      TodoHabitTemplate.meditate => blank.copyWith(
+        kind: TodoHabitKind.duration,
+        goalText: '15',
+        presetsText: '10 15',
+        colorKey: color(_green),
+        icon: TodoHabitIcon.leaf,
+      ),
+      TodoHabitTemplate.sleep => blank.copyWith(
+        kind: TodoHabitKind.check,
+        scheduleKind: TodoHabitScheduleKind.weekdays,
+        colorKey: color(_purple),
+        icon: TodoHabitIcon.sleep,
+      ),
+      TodoHabitTemplate.vitamin => blank.copyWith(
+        kind: TodoHabitKind.check,
+        colorKey: color(_teal),
+        icon: TodoHabitIcon.pill,
+      ),
       TodoHabitTemplate.read => blank.copyWith(
         kind: TodoHabitKind.duration,
         goalText: '30',
@@ -194,8 +255,22 @@ class TodoHabitDraft {
     TodoHabitTemplate.water => l10n.todoHabitTemplateWater,
     TodoHabitTemplate.run => l10n.todoHabitTemplateRun,
     TodoHabitTemplate.words => l10n.todoHabitTemplateWords,
+    TodoHabitTemplate.meditate => l10n.todoHabitTemplateMeditate,
+    TodoHabitTemplate.sleep => l10n.todoHabitTemplateSleep,
+    TodoHabitTemplate.vitamin => l10n.todoHabitTemplateVitamin,
     TodoHabitTemplate.read => l10n.todoHabitTemplateRead,
   };
+
+  /// 模板胶囊上显示的“名称 目标”短文（如“喝水 2000 ml”、“冥想 15 分钟”、“早睡”）。
+  static String templateChipLabel(
+    AppLocalizations l10n,
+    TodoHabitTemplate tpl,
+  ) {
+    final name = templateTitle(l10n, tpl);
+    final habit = template(tpl).build();
+    if (habit == null || habit.kind == TodoHabitKind.check) return name;
+    return '$name ${TodoHabitFormat.value(l10n, habit, habit.goal)}';
+  }
 
   /// 换成配置；目标不是正数、固定日子一天都没选时为 null。编辑时传入原配
   /// 置 [base]，新版本写进去的未知字段原样保留。
@@ -271,6 +346,7 @@ class TodoHabitDraft {
   // kColorPaletteFamilies 的下标。
   static const int _orange = 2;
   static const int _green = 4;
+  static const int _teal = 5;
   static const int _blue = 6;
   static const int _purple = 7;
 }

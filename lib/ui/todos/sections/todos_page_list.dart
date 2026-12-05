@@ -75,6 +75,8 @@ Widget buildTodosPageList({
   required DiaryListSwitchMotion switchMotion,
   required VoidCallback onPlanToday,
   required VoidCallback onOpenHabits,
+  required VoidCallback onOpenAchievements,
+  ({int done, int total})? habitCount,
   required ValueChanged<DateTime> onPickDay,
   required void Function(DateTime day, TodoDragPayload payload)? onDropOnDay,
 }) {
@@ -104,8 +106,14 @@ Widget buildTodosPageList({
           onEditingChanged: onInlineEditingChanged,
         );
   final isToday = view.smart == TodoSmartView.today;
-  // 今天视图多了“专注卡”与“今日打卡”两项，后面的错峰次序顺延两位。
-  final listRevealIndex = isToday ? 3 : 1;
+  final isHabits = view.smart == TodoSmartView.habits;
+  // 今天视图多了“专注卡”与“今日打卡”两项，后面的错峰次序顺延两位；
+  // 打卡视图自绘本周概览卡（TodoHabitWeekHero），不再叠 TodoViewHero。
+  final listRevealIndex = isToday
+      ? 3
+      : isHabits
+      ? 0
+      : 1;
   Widget reveal(int index, Widget child, {bool glass = false}) =>
       DiaryListSwitchReveal(
         motion: switchMotion,
@@ -122,44 +130,47 @@ Widget buildTodosPageList({
         padding: padding.copyWith(top: 0, bottom: 0),
         sliver: const SliverToBoxAdapter(child: TodoFocusBanner()),
       ),
-    SliverPadding(
-      padding: padding.copyWith(bottom: AppSpacing.xs),
-      sliver: SliverToBoxAdapter(
-        child: reveal(
-          0,
-          glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
-          TodoViewHero(
-            view: view,
-            today: today,
-            summary: summary,
-            count: heroCount,
-            list: listId == null ? null : listsById[listId],
-            progress: view.isSingleList ? progress[listId] : null,
-            onEditList: onEditList,
-            onPlanToday:
-                view.smart == TodoSmartView.today &&
-                    open != null &&
-                    !TodoDayPlan.build(open, today).isEmpty
-                ? onPlanToday
-                : null,
-            footer: switch (view.smart) {
-              TodoSmartView.planned => TodoWeekStrip(
-                today: today,
-                counts: TodoWeekStrip.countsOf(open ?? const <TodoRow>[]),
-                onPickDay: onPickDay,
-                onDrop: onDropOnDay,
-              ),
-              TodoSmartView.completed when completed != null =>
-                TodoReviewSummary(
-                  stats: TodoReviewStats.build(completed, today),
+    if (!isHabits)
+      SliverPadding(
+        padding: padding.copyWith(bottom: AppSpacing.xs),
+        sliver: SliverToBoxAdapter(
+          child: reveal(
+            0,
+            glass: AppGlass.of(context).isGlass(AppGlassComponent.cards),
+            TodoViewHero(
+              view: view,
+              today: today,
+              summary: summary,
+              count: heroCount,
+              habitCount: habitCount,
+              onOpenAchievements: onOpenAchievements,
+              list: listId == null ? null : listsById[listId],
+              progress: view.isSingleList ? progress[listId] : null,
+              onEditList: onEditList,
+              onPlanToday:
+                  view.smart == TodoSmartView.today &&
+                      open != null &&
+                      !TodoDayPlan.build(open, today).isEmpty
+                  ? onPlanToday
+                  : null,
+              footer: switch (view.smart) {
+                TodoSmartView.planned => TodoWeekStrip(
                   today: today,
+                  counts: TodoWeekStrip.countsOf(open ?? const <TodoRow>[]),
+                  onPickDay: onPickDay,
+                  onDrop: onDropOnDay,
                 ),
-              _ => null,
-            },
+                TodoSmartView.completed when completed != null =>
+                  TodoReviewSummary(
+                    stats: TodoReviewStats.build(completed, today),
+                    today: today,
+                  ),
+                _ => null,
+              },
+            ),
           ),
         ),
       ),
-    ),
     if (isToday) ...<Widget>[
       SliverPadding(
         padding: padding.copyWith(top: 0, bottom: 0),

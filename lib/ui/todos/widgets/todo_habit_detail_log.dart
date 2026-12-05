@@ -7,43 +7,121 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
-import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/expressive_motion.dart';
+import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
-import '../../widgets/animated_rolling_text.dart';
-import '../../widgets/desktop_horizontal_scroll.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../widgets/animated_rolling_text.dart';
+import '../../widgets/text_selection_menu/app_text_context_menu.dart';
+import '../controllers/todo_focus_controller.dart';
 import '../controllers/todo_focus_flow.dart';
 import '../controllers/todo_habit_actions.dart';
+import '../controllers/todo_navigation.dart';
+import '../models/todo_focus_run.dart';
 import '../providers/todo_habit_providers.dart';
 import '../viewmodels/todo_habit_board.dart';
-import '../../../core/services/todo_reminders/todo_habit_format.dart';
+import '../viewmodels/todo_habit_draft.dart';
 import '../viewmodels/todo_habit_style.dart';
+import 'todo_habit_motion.dart';
 import 'todo_habit_ring.dart';
 import 'todo_habit_tile.dart';
-import 'todo_labels.dart';
 
-/// 打卡详情的记录区：大进度环（中间是那天 / 那周的量）、一句状态、可补记
-/// 的日子（今天与之前 [TodoHabitRules.backfillDays] 天）、记一次的按钮与那
-/// 天的每条记录（可删）。切到别的日子时按钮与记录都算在那天。
-class TodoHabitDetailLog extends ConsumerWidget {
+/// 打卡详情上半区（对齐设计稿《打卡详情》）：
+///
+/// 1. 216dp 波浪大进度环（达成时弹出十二瓣容器色饼干 + 冲击环，环内是 52px
+///    Roboto Flex 滚动数字、`/ 目标` 与状态胶囊）；
+/// 2. 56dp 连接动作按钮组（[HabitConnectedBar]：`撤销上一笔 | 主加量/专注/打卡 |
+///    次加量 | 自定义`）+ 下方平滑折叠的内联自定义输入条（[HabitFold]）；
+/// 3. `今天的记录` 圆角卡（条数胶囊、共 X、时刻 + 强调点 + 量 + 专注标签 + 删除）。
+class TodoHabitDetailLog extends ConsumerStatefulWidget {
   const TodoHabitDetailLog({
     super.key,
     required this.entry,
     required this.day,
-    required this.onDayChanged,
+    required this.onResetToday,
   });
 
   final TodoHabitEntry entry;
   final DateTime day;
-  final ValueChanged<DateTime> onDayChanged;
+  final VoidCallback onResetToday;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodoHabitDetailLog> createState() => _TodoHabitDetailLogState();
+}
+
+class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
+  bool _customOpen = false;
+  late final TextEditingController _customController = TextEditingController();
+
+  /// 本次打开详情（且停留在同一天）期间被撤销 / 叉掉的记录：原地保留为“恢复”
+  /// 占位行，切日期或关闭详情面板后自动清理。
+  final Map<String, TodoCheckinRow> _deletedLogs = <String, TodoCheckinRow>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _customController.addListener(_onCustomChanged);
+  }
+
+  @override
+  void didUpdateWidget(TodoHabitDetailLog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.id != widget.entry.id ||
+        TodoHabitRules.dayIndex(oldWidget.day) !=
+            TodoHabitRules.dayIndex(widget.day)) {
+      _deletedLogs.clear();
+    }
+  }
+
+  void _onCustomChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _customController
+      ..removeListener(_onCustomChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  double? get _customValue {
+    final v = TodoHabitDraft.parseNumber(_customController.text);
+    if (v == null || v <= 0 || v > TodoHabitRules.maxValue) return null;
+    return v;
+  }
+
+  void _submitCustom() {
+    final value = _customValue;
+    if (value == null) return;
+    _customController.clear();
+    FocusScope.of(context).unfocus();
+    unawaited(logTodoHabit(ref, widget.entry, value, day: widget.day));
+  }
+
+  Future<void> _deleteLog(String checkinId) async {
+    final deleted = await deleteTodoHabitLog(ref, checkinId);
+    if (deleted == null || !mounted) return;
+    setState(() => _deletedLogs[deleted.checkinId] = deleted);
+  }
+
+  Future<void> _restoreLog(TodoCheckinRow row) async {
+    setState(() => _deletedLogs.remove(row.checkinId));
+    await restoreTodoHabitLog(ref, row);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final entry = widget.entry;
     final habit = entry.habit;
+    final day = widget.day;
+    final isToday =
+        TodoHabitRules.dayIndex(day) == TodoHabitRules.dayIndex(entry.today);
     final span = entry.spanOn(day);
     final colors = todoHabitColors(habit, scheme, over: span.over);
     final reached = span.reached && !span.rest;
@@ -54,16 +132,26 @@ class TodoHabitDetailLog extends ConsumerWidget {
         const <TodoCheckinRow>[];
     final sortedLogs = <TodoCheckinRow>[...logs]
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final activeIds = <String>{for (final log in sortedLogs) log.checkinId};
+    final displayLogs = <_DisplayLog>[
+      for (final log in sortedLogs) _DisplayLog(row: log, deleted: false),
+      for (final log in _deletedLogs.values)
+        if (!activeIds.contains(log.checkinId))
+          _DisplayLog(row: log, deleted: true),
+    ]..sort((a, b) => a.row.createdAt.compareTo(b.row.createdAt));
+
     final canLog = !entry.ended && TodoHabitRules.canLogOn(day, entry.today);
-    final canRest = !entry.ended && entry.progress.canRestOn(day);
-    // 计时打卡今天可以直接开始专注，结束时自动记一笔（补记别的日子时不出）。
     final canFocus =
         canLog &&
         habit.kind == TodoHabitKind.duration &&
-        TodoHabitRules.dayIndex(day) == TodoHabitRules.dayIndex(entry.today) &&
+        isToday &&
         ref.watch(
           appFeaturesProvider.select((features) => features.todoFocusEnabled),
         );
+    final focusRun = canFocus
+        ? ref.watch(todoFocusProvider.select((TodoFocusState s) => s.run))
+        : null;
+    final quickCount = canFocus ? 1 : 2;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,116 +162,374 @@ class TodoHabitDetailLog extends ConsumerWidget {
             settled: reached,
             colors: colors,
             icon: TodoHabitStyle.iconOf(habit).data,
-            size: 168,
+            size: 216,
             strokeWidth: 10,
-            center: _RingCenter(
+            burstOnSettle: true,
+            center: _HeroRingCenter(
               entry: entry,
-              value: span.value,
-              foreground: reached ? colors.onAccent : scheme.onSurface,
-              secondary: reached
-                  ? colors.onAccent.withValues(alpha: 0.8)
-                  : scheme.onSurfaceVariant,
+              span: span,
+              reached: reached,
+              isToday: isToday,
+              colors: colors,
             ),
           ),
         ),
-        const SizedBox(height: AppSpacing.m),
-        Text(
-          _status(l10n, span),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: span.over
-                ? scheme.error
-                : reached
-                ? colors.accent
-                : scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
+        if (!isToday) ...<Widget>[
+          const SizedBox(height: 12),
+          Center(
+            child: HabitPressable(
+              onTap: widget.onResetToday,
+              borderRadius: 14,
+              pressedRadius: 10,
+              backgroundColor: scheme.secondaryContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  FaIcon(
+                    FontAwesomeIcons.calendarDay,
+                    size: 12,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${DateFormat.MMMd(l10n.localeName).format(day)} · ${l10n.todoViewToday}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSecondaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.l),
-        _DayStrip(today: entry.today, day: day, onChanged: onDayChanged),
-        const SizedBox(height: AppSpacing.m),
-        if (canLog)
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.s,
-            runSpacing: AppSpacing.s,
-            children: <Widget>[
-              if (habit.kind == TodoHabitKind.check)
-                FilledButton.icon(
-                  onPressed: () =>
-                      unawaited(logTodoHabit(context, ref, entry, 1, day: day)),
-                  icon: const FaIcon(FontAwesomeIcons.check, size: 16),
-                  label: Text(l10n.todoHabitCheckIn),
-                )
-              else ...<Widget>[
-                if (canFocus)
-                  FilledButton.icon(
-                    onPressed: () =>
-                        unawaited(startTodoFocus(context, ref, entry.row)),
-                    icon: const FaIcon(FontAwesomeIcons.stopwatch, size: 15),
-                    label: Text(l10n.todoFocusAction),
-                  ),
-                for (final preset in habit.presets)
-                  FilledButton.tonal(
-                    style: AppGlassField.tonalButtonStyle(context),
-                    onPressed: () => unawaited(
-                      logTodoHabit(context, ref, entry, preset, day: day),
-                    ),
-                    child: Text(TodoHabitFormat.increment(l10n, habit, preset)),
-                  ),
-                // 有“开始专注”时它是主按钮，自定义退为色调按钮。
-                if (canFocus)
-                  FilledButton.tonalIcon(
-                    style: AppGlassField.tonalButtonStyle(context),
-                    onPressed: () => unawaited(
-                      logTodoHabitCustom(context, ref, entry, day: day),
-                    ),
-                    icon: const FaIcon(FontAwesomeIcons.plus, size: 14),
-                    label: Text(l10n.todoHabitLogCustom),
-                  )
-                else
-                  FilledButton.icon(
-                    onPressed: () => unawaited(
-                      logTodoHabitCustom(context, ref, entry, day: day),
-                    ),
-                    icon: const FaIcon(FontAwesomeIcons.plus, size: 14),
-                    label: Text(l10n.todoHabitLogCustom),
-                  ),
-              ],
-              if (canRest)
-                TextButton.icon(
-                  onPressed: () =>
-                      unawaited(restTodoHabit(context, ref, entry, day)),
-                  icon: const FaIcon(FontAwesomeIcons.solidMoon, size: 14),
-                  label: Text(l10n.todoHabitRestAction),
-                ),
-            ],
+        ],
+        if (canLog) ...<Widget>[
+          const SizedBox(height: 24),
+          _buildConnectedBar(
+            context,
+            l10n: l10n,
+            colors: colors,
+            sortedLogs: sortedLogs,
+            canFocus: canFocus,
+            focusRun: focusRun,
+            quickCount: quickCount,
           ),
-        if (sortedLogs.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpacing.m),
-          for (final log in sortedLogs)
-            _LogRow(
-              log: log,
-              habit: habit,
-              onDelete: () =>
-                  unawaited(deleteTodoHabitLog(context, ref, log.checkinId)),
+          if (habit.kind != TodoHabitKind.check)
+            HabitFold(
+              open: _customOpen,
+              child: _InlineCustomInput(
+                habit: habit,
+                colors: colors,
+                controller: _customController,
+                valid: _customValue != null,
+                onSubmit: _submitCustom,
+                extraPresets: habit.presets.length > quickCount
+                    ? habit.presets.sublist(quickCount)
+                    : const <double>[],
+                onLogPreset: (double preset) =>
+                    unawaited(logTodoHabit(ref, entry, preset, day: day)),
+              ),
             ),
         ],
+        const SizedBox(height: 20),
+        _DayLogsCard(
+          entry: entry,
+          day: day,
+          isToday: isToday,
+          activeCount: sortedLogs.length,
+          logs: displayLogs,
+          colors: colors,
+          onDeleteLog: (String checkinId) => unawaited(_deleteLog(checkinId)),
+          onRestoreLog: (TodoCheckinRow row) => unawaited(_restoreLog(row)),
+        ),
       ],
     );
   }
 
-  String _status(
-    AppLocalizations l10n,
-    ({double value, double fraction, bool reached, bool over, bool rest}) span,
-  ) {
+  Widget _buildConnectedBar(
+    BuildContext context, {
+    required AppLocalizations l10n,
+    required TodoHabitColors colors,
+    required List<TodoCheckinRow> sortedLogs,
+    required bool canFocus,
+    required TodoFocusRun? focusRun,
+    required int quickCount,
+  }) {
+    final theme = Theme.of(context);
+    final entry = widget.entry;
+    final habit = entry.habit;
+    final day = widget.day;
+    TextStyle? segStyle(Color color) => theme.textTheme.labelLarge?.copyWith(
+      fontSize: 14.5,
+      fontWeight: FontWeight.w700,
+      color: color,
+    );
+
+    final items = <HabitConnectedBarItem>[
+      HabitConnectedBarItem(
+        flex: 0.78,
+        background: colors.container,
+        foreground: colors.onContainer,
+        tooltip: l10n.todoHabitUndoLastLog,
+        onTap: sortedLogs.isEmpty
+            ? null
+            : () => unawaited(_deleteLog(sortedLogs.last.checkinId)),
+        child: const FaIcon(FontAwesomeIcons.rotateLeft, size: 17),
+      ),
+    ];
+
+    if (habit.kind == TodoHabitKind.check) {
+      items.add(
+        HabitConnectedBarItem(
+          flex: 2.2,
+          background: colors.accent,
+          foreground: colors.onAccent,
+          onTap: () => unawaited(logTodoHabit(ref, entry, 1, day: day)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              FaIcon(FontAwesomeIcons.check, size: 15, color: colors.onAccent),
+              const SizedBox(width: 6),
+              Text(l10n.todoHabitCheckIn, style: segStyle(colors.onAccent)),
+            ],
+          ),
+        ),
+      );
+    } else {
+      if (canFocus) {
+        final focusing = focusRun != null;
+        final focusingThis = focusRun?.todoId == entry.id;
+        final focusLabel = focusingThis
+            ? l10n.todoHabitFocusing
+            : focusing
+            ? l10n.todoFocusBackToPage
+            : l10n.todoFocusAction;
+        items.add(
+          HabitConnectedBarItem(
+            flex: 1.55,
+            background: colors.accent,
+            foreground: colors.onAccent,
+            onTap: focusing
+                ? () => unawaited(openTodoFocusPage(context))
+                : () => unawaited(startTodoFocus(context, ref, entry.row)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (focusing)
+                  HabitPulseDot(
+                    color: colors.onAccent,
+                    size: 7,
+                    animate: !focusRun.paused,
+                  )
+                else
+                  FaIcon(
+                    FontAwesomeIcons.play,
+                    size: 12,
+                    color: colors.onAccent,
+                  ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    focusLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: segStyle(colors.onAccent),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      final quickPresets = habit.presets
+          .take(quickCount)
+          .toList(growable: false);
+      for (var i = 0; i < quickPresets.length; i++) {
+        final preset = quickPresets[i];
+        final isPrimary = !canFocus && i == 0;
+        final bg = isPrimary ? colors.accent : colors.container;
+        final fg = isPrimary ? colors.onAccent : colors.onContainer;
+        final text = canFocus
+            ? '+${TodoHabitFormat.number(preset)}'
+            : i == 0 && habit.kind == TodoHabitKind.amount
+            ? '+${TodoHabitFormat.value(l10n, habit, preset)}'
+            : i == 0
+            ? TodoHabitFormat.increment(l10n, habit, preset)
+            : '+${TodoHabitFormat.number(preset)}';
+        items.add(
+          HabitConnectedBarItem(
+            flex: canFocus
+                ? 0.85
+                : isPrimary
+                ? 1.35
+                : 0.95,
+            background: bg,
+            foreground: fg,
+            tooltip: canFocus || i > 0
+                ? TodoHabitFormat.increment(l10n, habit, preset)
+                : null,
+            onTap: () => unawaited(logTodoHabit(ref, entry, preset, day: day)),
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: segStyle(fg),
+            ),
+          ),
+        );
+      }
+      final customFg = _customOpen ? colors.onAccent : colors.onContainer;
+      items.add(
+        HabitConnectedBarItem(
+          flex: 1.0,
+          selected: _customOpen,
+          background: _customOpen ? colors.accent : colors.container,
+          foreground: customFg,
+          onTap: () => setState(() => _customOpen = !_customOpen),
+          child: Text(
+            l10n.todoHabitLogCustom,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: segStyle(customFg),
+          ),
+        ),
+      );
+    }
+
+    return HabitConnectedBar(items: items);
+  }
+}
+
+class _HeroRingCenter extends StatelessWidget {
+  const _HeroRingCenter({
+    required this.entry,
+    required this.span,
+    required this.reached,
+    required this.isToday,
+    required this.colors,
+  });
+
+  final TodoHabitEntry entry;
+  final ({double value, double fraction, bool reached, bool over, bool rest})
+  span;
+  final bool reached;
+  final bool isToday;
+  final TodoHabitColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final glassField = AppGlassField.of(context);
+    final habit = entry.habit;
+    final goal = TodoHabitFormat.value(l10n, habit, habit.goal);
+
+    final Color chipBg;
+    final Color chipFg;
+    if (span.over) {
+      chipBg = scheme.error;
+      chipFg = scheme.onError;
+    } else if (reached) {
+      chipBg = colors.accent;
+      chipFg = colors.onAccent;
+    } else {
+      chipBg = glassField?.fill ?? scheme.surfaceContainerLow;
+      chipFg = scheme.onSurfaceVariant;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AnimatedRollingText(
+              TodoHabitFormat.number(span.value),
+              style: habitDigitsStyle(
+                theme.textTheme.displayMedium,
+                fontSize: 52,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+                width: 110,
+                opticalSize: 32,
+                color: reached ? colors.onContainer : scheme.onSurface,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '/ $goal',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 15,
+              color: reached
+                  ? colors.onContainer.withValues(alpha: 0.78)
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 164),
+            child: AnimatedContainer(
+              duration: ExpressiveMotion.duration(
+                context,
+                ExpressiveMotion.standard,
+              ),
+              curve: ExpressiveMotion.habitEffectsCurve,
+              height: 26,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: chipBg,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (reached) ...<Widget>[
+                    FaIcon(FontAwesomeIcons.check, size: 11, color: chipFg),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: Text(
+                      _statusText(l10n),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: chipFg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _statusText(AppLocalizations l10n) {
     final habit = entry.habit;
     if (span.rest) return l10n.todoHabitRestLabel;
-    final gap = (habit.goal - span.value).abs();
+    final gap = TodoHabitRules.roundValue((habit.goal - span.value).abs());
     if (habit.atLeast) {
-      return span.reached
-          ? l10n.todoHabitReached
-          : l10n.todoHabitRemaining(TodoHabitFormat.value(l10n, habit, gap));
+      if (span.reached) {
+        if (gap > 0) {
+          return l10n.todoHabitDetailReachedExtra(
+            TodoHabitFormat.value(l10n, habit, gap),
+          );
+        }
+        return isToday
+            ? l10n.todoHabitDetailReachedToday
+            : l10n.todoHabitReached;
+      }
+      return l10n.todoHabitRemaining(TodoHabitFormat.value(l10n, habit, gap));
     }
     return span.over
         ? l10n.todoHabitOver(TodoHabitFormat.value(l10n, habit, gap))
@@ -191,108 +537,347 @@ class TodoHabitDetailLog extends ConsumerWidget {
   }
 }
 
-/// 环中间：大数字（逐位滚动）与“/ 目标”。
-class _RingCenter extends StatelessWidget {
-  const _RingCenter({
-    required this.entry,
-    required this.value,
-    required this.foreground,
-    required this.secondary,
+class _InlineCustomInput extends StatelessWidget {
+  const _InlineCustomInput({
+    required this.habit,
+    required this.colors,
+    required this.controller,
+    required this.valid,
+    required this.onSubmit,
+    required this.extraPresets,
+    required this.onLogPreset,
   });
 
-  final TodoHabitEntry entry;
-  final double value;
-  final Color foreground;
-  final Color secondary;
+  final TodoHabit habit;
+  final TodoHabitColors colors;
+  final TextEditingController controller;
+  final bool valid;
+  final VoidCallback onSubmit;
+  final List<double> extraPresets;
+  final ValueChanged<double> onLogPreset;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final habit = entry.habit;
-    final goal = TodoHabitFormat.value(l10n, habit, habit.goal);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        AnimatedRollingText(
-          TodoHabitFormat.number(value),
-          style: theme.textTheme.displaySmall?.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-          ),
-        ),
-        Text(
-          '/ $goal',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.labelMedium?.copyWith(color: secondary),
-        ),
-      ],
-    );
-  }
-}
+    final scheme = theme.colorScheme;
+    final glassField = AppGlassField.of(context);
+    final unit = habit.kind == TodoHabitKind.duration
+        ? l10n.todoHabitMinutesUnit
+        : habit.unit;
 
-/// 可补记的日子：今天在最右，往左是之前几天；选中的那天实心。
-class _DayStrip extends StatelessWidget {
-  const _DayStrip({
-    required this.today,
-    required this.day,
-    required this.onChanged,
-  });
-
-  final DateTime today;
-  final DateTime day;
-  final ValueChanged<DateTime> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final days = <DateTime>[
-      for (var i = TodoHabitRules.backfillDays; i >= 0; i--)
-        DateTime(today.year, today.month, today.day - i),
-    ];
-    return DesktopHorizontalScroll(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        reverse: true,
-        child: Row(
-          children: <Widget>[
-            for (final date in days)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
-                child: ChoiceChip(
-                  label: Text(
-                    TodoHabitRules.dayIndex(date) ==
-                            TodoHabitRules.dayIndex(today)
-                        ? l10n.todoViewToday
-                        : '${TodoLabels.weekdayName(l10n, date.weekday)} '
-                              '${date.day}',
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Container(
+                  height: 52,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: glassField?.fill ?? scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                    border: switch (glassField?.border) {
+                      final BorderSide side => Border.fromBorderSide(side),
+                      null => null,
+                    },
                   ),
-                  selected:
-                      TodoHabitRules.dayIndex(date) ==
-                      TodoHabitRules.dayIndex(day),
-                  onSelected: (_) => onChanged(date),
+                  child: Row(
+                    children: <Widget>[
+                      Text(
+                        l10n.todoHabitCustomEntryPrefix,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textInputAction: TextInputAction.done,
+                          textAlign: TextAlign.right,
+                          onSubmitted: (_) => onSubmit(),
+                          contextMenuBuilder: appTextContextMenuBuilder,
+                          style: habitDigitsStyle(
+                            theme.textTheme.titleLarge,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                          decoration: habitBareInputDecoration(
+                            hintText: l10n.todoHabitGoalHint,
+                            hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (unit.isNotEmpty) ...<Widget>[
+                        const SizedBox(width: 8),
+                        Text(
+                          unit,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 10),
+              HabitPressable(
+                onTap: valid ? onSubmit : null,
+                minHeight: 52,
+                borderRadius: 26,
+                pressedRadius: 12,
+                backgroundColor: valid
+                    ? colors.accent
+                    : colors.accent.withValues(alpha: 0.45),
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Center(
+                  child: Text(
+                    l10n.todoHabitLogOne,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: colors.onAccent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (extraPresets.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final preset in extraPresets)
+                  HabitPressable(
+                    onTap: () => onLogPreset(preset),
+                    minHeight: 36,
+                    borderRadius: 18,
+                    pressedRadius: 10,
+                    backgroundColor: colors.container,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      child: Text(
+                        TodoHabitFormat.increment(l10n, habit, preset),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.onContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// 一条记录：时刻、量（休息为“休息”；由专注记下的注明“专注”）与删除。
+@immutable
+class _DisplayLog {
+  const _DisplayLog({required this.row, required this.deleted});
+
+  final TodoCheckinRow row;
+  final bool deleted;
+}
+
+class _DayLogsCard extends StatelessWidget {
+  const _DayLogsCard({
+    required this.entry,
+    required this.day,
+    required this.isToday,
+    required this.activeCount,
+    required this.logs,
+    required this.colors,
+    required this.onDeleteLog,
+    required this.onRestoreLog,
+  });
+
+  final TodoHabitEntry entry;
+  final DateTime day;
+  final bool isToday;
+  final int activeCount;
+  final List<_DisplayLog> logs;
+  final TodoHabitColors colors;
+  final ValueChanged<String> onDeleteLog;
+  final ValueChanged<TodoCheckinRow> onRestoreLog;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final glassField = AppGlassField.of(context);
+    final cardBg = ExpressiveSurfaces.cardColor(scheme);
+    final habit = entry.habit;
+    final dayVal = entry.progress.valueOn(day);
+    final totalText = TodoHabitFormat.value(l10n, habit, dayVal);
+    final title = isToday
+        ? l10n.todoHabitTodayLogsTitle
+        : l10n.todoHabitDayLogsTitle(
+            DateFormat.MMMd(l10n.localeName).format(day),
+          );
+    final totalTemplate = l10n.todoHabitTotalPrefix('\u0000');
+    final markerIdx = totalTemplate.indexOf('\u0000');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: glassField?.fill ?? scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        border: switch (glassField?.border) {
+          final BorderSide side => Border.fromBorderSide(side),
+          null => null,
+        },
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Row(
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        height: 22,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '$activeCount',
+                          style: habitDigitsStyle(
+                            theme.textTheme.labelSmall,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (markerIdx >= 0) ...<Widget>[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text.rich(
+                      TextSpan(
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        children: <InlineSpan>[
+                          if (markerIdx > 0)
+                            TextSpan(
+                              text: totalTemplate.substring(0, markerIdx),
+                            ),
+                          TextSpan(
+                            text: totalText,
+                            style: habitDigitsStyle(
+                              theme.textTheme.bodySmall,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          if (markerIdx + 1 < totalTemplate.length)
+                            TextSpan(
+                              text: totalTemplate.substring(markerIdx + 1),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (logs.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+              child: Text(
+                l10n.todoHabitLogsEmpty,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            for (final item in logs)
+              _LogRow(
+                key: ValueKey<String>(item.row.checkinId),
+                log: item.row,
+                deleted: item.deleted,
+                habit: habit,
+                accentColor: colors.accent,
+                badgeBackground: cardBg,
+                onDelete: () => onDeleteLog(item.row.checkinId),
+                onRestore: () => onRestoreLog(item.row),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LogRow extends StatelessWidget {
   const _LogRow({
+    super.key,
     required this.log,
+    required this.deleted,
     required this.habit,
+    required this.accentColor,
+    required this.badgeBackground,
     required this.onDelete,
+    required this.onRestore,
   });
 
   final TodoCheckinRow log;
+  final bool deleted;
   final TodoHabit habit;
+  final Color accentColor;
+  final Color badgeBackground;
   final VoidCallback onDelete;
+  final VoidCallback onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -305,40 +890,108 @@ class _LogRow extends StatelessWidget {
         : habit.kind == TodoHabitKind.check
         ? l10n.todoHabitCheckIn
         : '+${TodoHabitFormat.value(l10n, habit, log.value)}';
-    return Padding(
-      padding: const EdgeInsets.only(left: AppSpacing.s),
-      child: Row(
-        children: <Widget>[
-          Text(
-            DateFormat.Hm(l10n.localeName).format(log.createdAt),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.5);
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 0, 10, 0),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 44,
+              child: Text(
+                DateFormat.Hm(l10n.localeName).format(log.createdAt),
+                style: habitDigitsStyle(
+                  theme.textTheme.bodySmall,
+                  fontSize: 13,
+                  color: deleted ? muted : scheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.m),
-          Expanded(
-            child: Text(
-              _fromFocus(log) ? '$amount · ${l10n.todoFocusTitle}' : amount,
-              style: theme.textTheme.bodyLarge,
+            const SizedBox(width: 8),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: deleted
+                    ? scheme.outline.withValues(alpha: 0.4)
+                    : rest
+                    ? scheme.outline
+                    : accentColor,
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: l10n.commonDelete,
-            onPressed: onDelete,
-            icon: FaIcon(
-              FontAwesomeIcons.xmark,
-              size: 16,
-              color: scheme.onSurfaceVariant,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      amount,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          habitDigitsStyle(
+                            theme.textTheme.bodyLarge,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: deleted ? muted : scheme.onSurface,
+                          )?.copyWith(
+                            decoration: deleted
+                                ? TextDecoration.lineThrough
+                                : null,
+                            decorationColor: muted,
+                          ),
+                    ),
+                  ),
+                  if (_fromFocus(log)) ...<Widget>[
+                    const SizedBox(width: 8),
+                    Container(
+                      height: 20,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: badgeBackground.withValues(
+                          alpha: deleted ? 0.5 : 1.0,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        l10n.todoFocusTitle,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: deleted ? muted : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: deleted ? l10n.todoHabitRestoreLog : l10n.commonDelete,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: deleted ? onRestore : onDelete,
+              icon: FaIcon(
+                deleted ? FontAwesomeIcons.rotateLeft : FontAwesomeIcons.xmark,
+                size: 14,
+                color: deleted ? accentColor : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 这条记录是不是专注结束时自动记下的（`metadata` 里有来源的专注）。
 bool _fromFocus(TodoCheckinRow log) {
   try {
     final meta = jsonDecode(log.metadata);

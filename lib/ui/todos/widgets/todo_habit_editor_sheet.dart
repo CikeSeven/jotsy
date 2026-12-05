@@ -3,17 +3,19 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
+import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
-import '../../widgets/accent_icon_grid.dart';
-import '../../widgets/color_palette_families.dart';
-import '../../widgets/color_swatch_button.dart';
+import '../../app_surface/widgets/app_glass_field.dart';
+import '../../widgets/desktop_horizontal_scroll.dart';
+import '../../widgets/keyboard_visibility.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../viewmodels/todo_habit_draft.dart';
-import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../viewmodels/todo_habit_style.dart';
-import '../viewmodels/todo_list_style.dart';
 import 'todo_habit_editor_fields.dart';
+import 'todo_habit_editor_goal.dart';
+import 'todo_habit_editor_preview.dart';
+import 'todo_habit_motion.dart';
 import 'todo_habit_reminder_fields.dart';
 import 'todo_sheet.dart';
 
@@ -26,8 +28,12 @@ class TodoHabitEditResult {
   final TodoHabit habit;
 }
 
-/// 新建 / 编辑打卡：名字、方式（打勾 / 计量 / 计时）、目标（按天 / 按周、
-/// 至少 / 至多）、打卡日、提醒、快捷加量、颜色与图标。新建时顶上有几个起手模板。
+/// 新建 / 编辑打卡底部面板（对齐设计稿《新建打卡》）：
+///
+/// 顶部栏（关闭 `×`、标题、主色实心胶囊“保存”）→ 188dp 实时预览台 → 名称输入与
+/// 横向模板胶囊 → 图标与颜色分组卡 → 56dp 打卡方式连接条 → 按方式折叠的目标卡 →
+/// 频率与统计口径 → 提醒分组卡 → 底部说明框。
+///
 /// 点“保存”返回结果，关闭为 null；草稿只在面板内存里。
 Future<TodoHabitEditResult?> showTodoHabitEditorSheet(
   BuildContext context, {
@@ -73,48 +79,50 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
   late final TextEditingController _unit = TextEditingController(
     text: _draft.unitText,
   );
-  late final TextEditingController _presets = TextEditingController(
-    text: _draft.presetsText,
-  );
 
   bool get _creating => widget.initial == null;
 
   @override
   void initState() {
     super.initState();
-    _title.addListener(() => setState(() {}));
-    _goal.addListener(
-      () => setState(() => _draft = _draft.copyWith(goalText: _goal.text)),
-    );
-    _unit.addListener(
-      () => setState(() => _draft = _draft.copyWith(unitText: _unit.text)),
-    );
-    _presets.addListener(
-      () =>
-          setState(() => _draft = _draft.copyWith(presetsText: _presets.text)),
-    );
+    _title.addListener(_onTitleChanged);
+    _goal.addListener(_onGoalChanged);
+    _unit.addListener(_onUnitChanged);
+  }
+
+  void _onTitleChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onGoalChanged() {
+    if (!mounted || _goal.text == _draft.goalText) return;
+    setState(() => _draft = _draft.copyWith(goalText: _goal.text));
+  }
+
+  void _onUnitChanged() {
+    if (!mounted || _unit.text == _draft.unitText) return;
+    setState(() => _draft = _draft.copyWith(unitText: _unit.text));
   }
 
   @override
   void dispose() {
-    _title.dispose();
-    _goal.dispose();
-    _unit.dispose();
-    _presets.dispose();
+    _title
+      ..removeListener(_onTitleChanged)
+      ..dispose();
+    _goal
+      ..removeListener(_onGoalChanged)
+      ..dispose();
+    _unit
+      ..removeListener(_onUnitChanged)
+      ..dispose();
     super.dispose();
   }
 
-  /// 换草稿；方式或模板改了输入框原文时同步回输入框（监听器再写一次同样
-  /// 的值，无副作用）。
+  /// 换草稿；方式或模板改了输入框原文时同步回输入框。
   void _set(TodoHabitDraft next) {
     setState(() => _draft = next);
-    void sync(TextEditingController controller, String text) {
-      if (controller.text != text) controller.text = text;
-    }
-
-    sync(_goal, next.goalText);
-    sync(_unit, next.unitText);
-    sync(_presets, next.presetsText);
+    if (_goal.text != next.goalText) _goal.text = next.goalText;
+    if (_unit.text != next.unitText) _unit.text = next.unitText;
   }
 
   void _applyTemplate(TodoHabitTemplate template) {
@@ -138,160 +146,290 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final glassField = AppGlassField.of(context);
     final habit = _built;
     final canSave = _title.text.trim().isNotEmpty && habit != null;
     final colors = TodoHabitStyle.colorsOf(_draft.colorKey, scheme);
-    return TodoSheetBody(
-      title: _creating ? l10n.todoHabitNew : l10n.todoHabitEdit,
-      trailing: TextButton(
-        onPressed: canSave ? _save : null,
-        child: Text(l10n.commonSave),
-      ),
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
-          child: TextField(
-            controller: _title,
-            maxLength: 50,
-            textInputAction: TextInputAction.done,
-            contextMenuBuilder: appTextContextMenuBuilder,
-            decoration: InputDecoration(
-              hintText: l10n.todoHabitNameHint,
-              counterText: '',
-              prefixIcon: Padding(
-                padding: const EdgeInsets.all(14),
-                child: FaIcon(
-                  _draft.effectiveIcon.data,
-                  size: 18,
-                  color: colors.accent,
+    final showBasis =
+        _draft.kind != TodoHabitKind.check ||
+        _draft.period == TodoHabitPeriod.week;
+
+    return KeyboardInsetPadding(
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
+                child: Row(
+                  children: <Widget>[
+                    IconButton(
+                      tooltip: l10n.commonCancel,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: FaIcon(
+                        FontAwesomeIcons.xmark,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          _creating ? l10n.todoHabitNew : l10n.todoHabitEdit,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    HabitPressable(
+                      onTap: canSave ? _save : null,
+                      minHeight: 40,
+                      borderRadius: 20,
+                      pressedRadius: 12,
+                      backgroundColor: canSave
+                          ? scheme.primary
+                          : scheme.primary.withValues(alpha: 0.38),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Center(
+                        child: Text(
+                          l10n.commonSave,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ),
-        ),
-        if (_creating)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.l,
-              AppSpacing.s,
-              AppSpacing.l,
-              0,
-            ),
-            child: Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: <Widget>[
-                for (final template in TodoHabitTemplate.values)
-                  ActionChip(
-                    avatar: FaIcon(
-                      TodoHabitDraft.template(template).effectiveIcon.data,
-                      size: 14,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const SizedBox(height: 12),
+                    TodoHabitEditorPreview(title: _title.text, draft: _draft),
+                    const SizedBox(height: 20),
+                    TodoHabitEditorLabel(l10n.todoHabitNameLabel),
+                    Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: glassField?.fill ?? scheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                        border: switch (glassField?.border) {
+                          final BorderSide side => Border.fromBorderSide(side),
+                          null => null,
+                        },
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: TextField(
+                        controller: _title,
+                        maxLength: 50,
+                        textInputAction: TextInputAction.done,
+                        contextMenuBuilder: appTextContextMenuBuilder,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: habitBareInputDecoration(
+                          hintText: l10n.todoHabitNamePlaceholder,
+                          hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.6,
+                            ),
+                          ),
+                          counterText: '',
+                        ),
+                      ),
                     ),
-                    label: Text(TodoHabitDraft.templateTitle(l10n, template)),
-                    onPressed: () => _applyTemplate(template),
-                  ),
-              ],
-            ),
-          ),
-        if (habit != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.l,
-              AppSpacing.m,
-              AppSpacing.l,
-              0,
-            ),
-            child: Text(
-              TodoHabitFormat.summary(l10n, habit),
-              style: theme.textTheme.bodyMedium?.copyWith(color: colors.accent),
-            ),
-          ),
-        TodoHabitEditorSection(
-          label: l10n.todoHabitKindLabel,
-          child: TodoHabitKindPicker(
-            kind: _draft.kind,
-            onChanged: (TodoHabitKind kind) => _set(_draft.withKind(kind)),
-          ),
-        ),
-        TodoHabitEditorSection(
-          label: l10n.todoHabitGoalLabel,
-          child: TodoHabitGoalFields(
-            draft: _draft,
-            goal: _goal,
-            unit: _unit,
-            onChanged: _set,
-          ),
-        ),
-        if (_draft.period == TodoHabitPeriod.day)
-          TodoHabitEditorSection(
-            label: l10n.todoHabitScheduleLabel,
-            child: TodoHabitScheduleFields(draft: _draft, onChanged: _set),
-          ),
-        if (AppPlatform.supportsReminders)
-          TodoHabitEditorSection(
-            label: l10n.todoHabitRemindersLabel,
-            child: TodoHabitReminderFields(
-              reminders: _draft.reminders,
-              allowsInterval: _draft.allowsInterval,
-              onChanged: (value) => _set(_draft.copyWith(reminders: value)),
-              onReminderAdded: () => widget.onReminderAdded?.call(context),
-            ),
-          ),
-        if (_draft.kind != TodoHabitKind.check)
-          TodoHabitEditorSection(
-            label: l10n.todoHabitPresetsLabel,
-            child: TextField(
-              controller: _presets,
-              keyboardType: TextInputType.text,
-              contextMenuBuilder: appTextContextMenuBuilder,
-              decoration: InputDecoration(
-                hintText: l10n.todoHabitPresetsHint,
-                prefixText: '+ ',
+                    if (_creating) ...<Widget>[
+                      const SizedBox(height: 10),
+                      DesktopHorizontalScroll(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Row(
+                            children: <Widget>[
+                              for (final (i, tpl)
+                                  in TodoHabitTemplate
+                                      .values
+                                      .indexed) ...<Widget>[
+                                if (i > 0) const SizedBox(width: 8),
+                                HabitPressable(
+                                  onTap: () => _applyTemplate(tpl),
+                                  minHeight: 36,
+                                  borderRadius: 18,
+                                  pressedRadius: 12,
+                                  backgroundColor:
+                                      glassField?.fill ??
+                                      ExpressiveSurfaces.cardColor(scheme),
+                                  border: Border.all(
+                                    color: glassField != null
+                                        ? scheme.outline.withValues(alpha: 0.28)
+                                        : scheme.outlineVariant,
+                                    width: 0.9,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      TodoHabitDraft.templateChipLabel(
+                                        l10n,
+                                        tpl,
+                                      ),
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    TodoHabitIconColorCard(
+                      draft: _draft,
+                      colors: colors,
+                      onChanged: _set,
+                    ),
+                    const SizedBox(height: 20),
+                    TodoHabitKindField(
+                      kind: _draft.kind,
+                      onChanged: (TodoHabitKind kind) =>
+                          _set(_draft.withKind(kind)),
+                    ),
+                    HabitFold(
+                      open: _draft.kind == TodoHabitKind.amount,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: TodoHabitAmountGoalCard(
+                          draft: _draft,
+                          colors: colors,
+                          goalController: _goal,
+                          unitController: _unit,
+                          onChanged: _set,
+                        ),
+                      ),
+                    ),
+                    HabitFold(
+                      open: _draft.kind == TodoHabitKind.duration,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: TodoHabitDurationGoalCard(
+                          draft: _draft,
+                          colors: colors,
+                          goalController: _goal,
+                          onChanged: _set,
+                        ),
+                      ),
+                    ),
+                    HabitFold(
+                      open: _draft.kind == TodoHabitKind.check,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: TodoHabitCheckGoalCard(
+                          draft: _draft,
+                          colors: colors,
+                          onChanged: _set,
+                        ),
+                      ),
+                    ),
+                    HabitFold(
+                      open: _draft.period == TodoHabitPeriod.day,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: TodoHabitScheduleField(
+                          draft: _draft,
+                          colors: colors,
+                          onChanged: _set,
+                        ),
+                      ),
+                    ),
+                    HabitFold(
+                      open: showBasis,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: TodoHabitBasisField(
+                          draft: _draft,
+                          onChanged: _set,
+                        ),
+                      ),
+                    ),
+                    if (AppPlatform.supportsReminders) ...<Widget>[
+                      const SizedBox(height: 20),
+                      TodoHabitReminderFields(
+                        reminders: _draft.reminders,
+                        allowsInterval: _draft.allowsInterval,
+                        onChanged: (TodoHabitReminders value) =>
+                            _set(_draft.copyWith(reminders: value)),
+                        onReminderAdded: () =>
+                            widget.onReminderAdded?.call(context),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: scheme.outlineVariant,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: FaIcon(
+                              FontAwesomeIcons.circleInfo,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              l10n.todoHabitNoOverdueNote,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12.5,
+                                height: 1.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-        TodoHabitEditorSection(
-          label: l10n.todoListColor,
-          child: Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              ColorSwatchButton(
-                color: scheme.primary,
-                selected: _draft.colorKey.isEmpty,
-                semanticLabel: l10n.diaryTemplateEditorAccentTheme,
-                onTap: () => _set(_draft.copyWith(colorKey: '')),
-              ),
-              for (final family in kColorPaletteFamilies)
-                () {
-                  final key = TodoListStyle.keyOfSeed(
-                    family.colors[5].toARGB32(),
-                  );
-                  return ColorSwatchButton(
-                    color: TodoHabitStyle.colorsOf(key, scheme).accent,
-                    selected: _draft.colorKey == key,
-                    semanticLabel: family.label,
-                    onTap: () => _set(_draft.copyWith(colorKey: key)),
-                  );
-                }(),
             ],
           ),
         ),
-        TodoHabitEditorSection(
-          label: l10n.todoListIcon,
-          child: AccentIconGrid<TodoHabitIcon>(
-            items: TodoHabitIcon.values,
-            iconOf: (TodoHabitIcon icon) => icon.data,
-            labelOf: (TodoHabitIcon icon) => icon.name,
-            selected: _draft.effectiveIcon,
-            selectedFill: colors.container,
-            selectedForeground: colors.onContainer,
-            onSelected: (TodoHabitIcon icon) =>
-                _set(_draft.copyWith(icon: icon)),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

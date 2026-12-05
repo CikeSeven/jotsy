@@ -5,6 +5,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
 import '../../todos/viewmodels/todo_groups.dart';
+import '../../todos/viewmodels/todo_habit_board.dart';
 import '../../todos/viewmodels/todo_habit_calendar.dart';
 import '../../todos/widgets/todo_group_header.dart';
 import '../../todos/widgets/todo_tile.dart';
@@ -23,6 +24,7 @@ class CalendarTimelineTodos {
     required this.onMoveOverdueToToday,
     this.overdue = const <TodoCalendarEntry>[],
     this.habits = const <TodoHabitMoment>[],
+    this.dueTodayHabits = const <TodoHabitEntry>[],
     this.onOpenHabit,
   });
 
@@ -50,6 +52,9 @@ class CalendarTimelineTodos {
   /// 选中日达到目标的打卡（[TodoHabitCalendarIndex.momentsOn]）。
   final List<TodoHabitMoment> habits;
 
+  /// 选中今天且时间线非空时顶部“今日打卡”总览卡的应打列表；其他日子为空。
+  final List<TodoHabitEntry> dueTodayHabits;
+
   /// 点打卡打开它的详情（参数为打卡的业务 id）。
   final ValueChanged<String>? onOpenHabit;
 
@@ -65,6 +70,8 @@ class CalendarTimelineTodos {
           '${entry.done}:${entry.row.updatedAt.millisecondsSinceEpoch}',
     for (final moment in habits)
       '${moment.key}:${moment.minute}:${moment.value}:${moment.title}',
+    for (final item in dueTodayHabits)
+      'due:${item.id}:${item.progress.current.value}:${item.settledToday}',
   ].join('|');
 
   /// 时间线上的一条待办：与待办页同一种行（[TodoTile]），线从方框左侧经过、

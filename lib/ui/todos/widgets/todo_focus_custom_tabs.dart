@@ -1363,67 +1363,110 @@ class FocusTodoPickerList extends StatelessWidget {
       required String title,
       required String subtitle,
       required VoidCallback onTap,
+      ({String label, Color background, Color foreground})? badge,
     }) {
-      return Material(
-        color: selected ? colors.phC : Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: <Widget>[
-                  leading,
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            color: selected ? colors.onPhC : colors.onSurface,
+      final radius = BorderRadius.circular(selected ? 20 : 16);
+      return AnimatedContainer(
+        duration: ExpressiveMotion.duration(context, ExpressiveMotion.standard),
+        curve: ExpressiveMotion.habitPressCurve,
+        decoration: BoxDecoration(
+          color: selected ? colors.phC : Colors.transparent,
+          borderRadius: radius,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    leading,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: selected
+                                        ? colors.onPhC
+                                        : colors.onSurface,
+                                  ),
+                                ),
+                              ),
+                              if (badge != null) ...<Widget>[
+                                const SizedBox(width: 6),
+                                Container(
+                                  height: 20,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: badge.background,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    badge.label,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: badge.foreground,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
-                        if (subtitle.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 12.5,
-                              color: selected
-                                  ? colors.onPhC.withValues(alpha: 0.8)
-                                  : colors.onSurfaceV,
+                          if (subtitle.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12.5,
+                                color: selected
+                                    ? colors.onPhC.withValues(alpha: 0.8)
+                                    : colors.onSurfaceV,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  AnimatedOpacity(
-                    opacity: selected ? 1 : 0,
-                    duration: ExpressiveMotion.duration(
-                      context,
-                      ExpressiveMotion.fast,
+                    const SizedBox(width: 8),
+                    AnimatedOpacity(
+                      opacity: selected ? 1 : 0,
+                      duration: ExpressiveMotion.duration(
+                        context,
+                        ExpressiveMotion.fast,
+                      ),
+                      child: FaIcon(
+                        FontAwesomeIcons.check,
+                        size: 14,
+                        color: colors.onPhC,
+                      ),
                     ),
-                    child: FaIcon(
-                      FontAwesomeIcons.check,
-                      size: 14,
-                      color: colors.onPhC,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1480,6 +1523,11 @@ class FocusTodoPickerList extends StatelessWidget {
                   ),
                 ),
                 title: entry.row.title,
+                badge: (
+                  label: l10n.todoViewHabits,
+                  background: style.container,
+                  foreground: style.onContainer,
+                ),
                 subtitle: l10n.todoFocusHabitPickerMeta(
                   TodoHabitFormat.progress(l10n, habit, span.value, habit.goal),
                 ),
@@ -1504,9 +1552,11 @@ class FocusTodoPickerList extends StatelessWidget {
             Builder(
               builder: (BuildContext context) {
                 final priority = TodoPriority.of(todo.priority);
-                final prioColor =
-                    TodoPriorityColors.of(colors.scheme, priority)?.accent ??
-                    colors.scheme.outline;
+                final prioColors = TodoPriorityColors.of(
+                  colors.scheme,
+                  priority,
+                );
+                final prioColor = prioColors?.accent ?? colors.scheme.outline;
                 final listName = todo.listId == null
                     ? l10n.todoViewInbox
                     : (listNamesById[todo.listId!] ?? l10n.todoViewInbox);
@@ -1526,6 +1576,13 @@ class FocusTodoPickerList extends StatelessWidget {
                     ),
                   ),
                   title: todo.title,
+                  badge: priority == TodoPriority.high
+                      ? (
+                          label: l10n.todoPriorityHigh,
+                          background: colors.scheme.errorContainer,
+                          foreground: colors.scheme.onErrorContainer,
+                        )
+                      : null,
                   subtitle: subtitle,
                   onTap: () => onSelect(todo),
                 );

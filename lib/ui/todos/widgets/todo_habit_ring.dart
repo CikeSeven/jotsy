@@ -1,22 +1,24 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../app/theme/expressive_motion.dart';
-import '../models/todo_focus_settings.dart';
 import '../viewmodels/todo_habit_style.dart';
-import 'todo_focus_shapes.dart';
+import 'todo_habit_motion.dart';
 
-/// 打卡的进度环：没打完时是轨道上的波浪弧（M3 Expressive 的波浪进度），
-/// 中间是容器色圆底上的图标；打完（[settled]）时圆底按弹簧长成铺满整个环
-/// 的九瓣饼干形、换成强调色，弧线淡出——不另弹勾，形状本身就是完成态。
+/// 打卡的波浪进度环（与设计稿《今天 · 打卡区》《打卡详情》《关键动效分镜》逐项对应）：
 ///
-/// - 弧长：进度变化以 `medium` + effects 从当前值补间；
-/// - 形变：`springSpatialFast`，从没打完变成打完时带一点初速度，饼干形会
-///   稍稍胀过头再收回；首次出现与减少动画时直接到位；
-/// - 纯色描边与填充，不画渐变。
+/// - **进度弹簧**：弧长以物理弹簧（刚度 190 / 阻尼比 0.74）补到新进度，途中波纹
+///   相位轻微流动；轨道与波浪两端留出圆头空隙；
+/// - **卡片模式（[center] 为 null，如 52dp 今日打卡卡）**：未达成时波浪外环内放
+///   强调色图标（无底圆）；达成（[settled]）时外环合拢，环心弹出九瓣强调色饼干形
+///   （刚度 320 / 阻尼比 0.48，过冲约 1.12），图标淡出，同时对勾沿笔画从左下描到
+///   右上；
+/// - **详情模式（[center] 非空，如 216dp 详情大环）**：达成时环心弹出十二瓣容器色
+///   饼干形（不遮挡大号数字），且开启 [burstOnSettle] 时向外绽放一圈冲击环。
+///
+/// 减少动画时直接到位，不播放相位流动与冲击环。
 class TodoHabitRing extends StatefulWidget {
   const TodoHabitRing({
     super.key,
@@ -24,9 +26,14 @@ class TodoHabitRing extends StatefulWidget {
     required this.settled,
     required this.colors,
     required this.icon,
-    this.size = 56,
-    this.strokeWidth = 5,
+    this.size = 52,
+    this.strokeWidth = 4.5,
     this.center,
+    this.waves,
+    this.waveAmplitude,
+    this.trackGap,
+    this.burstOnSettle = false,
+    this.showIcon = true,
   });
 
   /// 0~1。
@@ -37,8 +44,19 @@ class TodoHabitRing extends StatefulWidget {
   final double size;
   final double strokeWidth;
 
-  /// 不为 null 时代替图标放在中间（详情里的大环放数字）。
+  /// 不为 null 时代替图标放在中间（详情大环放数字与状态胶囊）。
   final Widget? center;
+
+  /// 自定义波数、波幅与轨道空隙；为 null 时按尺寸在卡片环与详情环两档间选取。
+  final int? waves;
+  final double? waveAmplitude;
+  final double? trackGap;
+
+  /// 由未达成跨到达成时向外放一圈冲击环（详情页大环使用）。
+  final bool burstOnSettle;
+
+  /// 卡片模式下未达成时是否在环心画图标（日历 34dp 迷你环传 false）。
+  final bool showIcon;
 
   @override
   State<TodoHabitRing> createState() => _TodoHabitRingState();
@@ -46,46 +64,376 @@ class TodoHabitRing extends StatefulWidget {
 
 class _TodoHabitRingState extends State<TodoHabitRing>
     with TickerProviderStateMixin {
-  /// 形变进度 0（圆底 + 弧线）→ 1（铺满的饼干形），弹簧会略过 1。
+  /// 进度弧（0~1），按物理弹簧驱动。
+  late final AnimationController _arc = AnimationController.unbounded(
+    vsync: this,
+    value: widget.fraction.clamp(0.0, 1.0),
+  );
+
+  /// 达成态形变（0 → 1，欠阻尼弹簧略过 1）。
   late final AnimationController _morph = AnimationController.unbounded(
     vsync: this,
-    value: widget.settled ? 1 : 0,
+    value: widget.settled ? 1.0 : 0.0,
   );
 
-  /// 弧长（0~1）。
-  late final AnimationController _arc = AnimationController(
+  /// 达成瞬间的冲击环（0 → 1）。
+  late final AnimationController _burst = AnimationController(
     vsync: this,
-    value: widget.fraction,
+    duration: ExpressiveMotion.habitBurst,
   );
 
-  static const Tolerance _tolerance = Tolerance(distance: 1e-3, velocity: 1e-2);
+  double _phase = 0;
+  double _lastArc = 0;
+  double _lastMorph = 0;
+
+  static const Tolerance _tolerance = Tolerance(distance: 8e-4, velocity: 3e-3);
+
+  @override
+  void initState() {
+    super.initState();
+    _lastArc = _arc.value;
+    _lastMorph = _morph.value;
+    _arc.addListener(_advancePhase);
+    _morph.addListener(_advancePhase);
+  }
+
+  void _advancePhase() {
+    final da = (_arc.value - _lastArc).abs();
+    final dm = (_morph.value - _lastMorph).abs();
+    _lastArc = _arc.value;
+    _lastMorph = _morph.value;
+    if (da > 0 || dm > 0) {
+      // 仅在弹簧推进期间微调相位，停稳后静止不耗电。
+      _phase += (da + dm) * 3.2;
+    }
+  }
 
   @override
   void didUpdateWidget(TodoHabitRing oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.fraction != widget.fraction) {
-      final duration = ExpressiveMotion.duration(
+    final nextFraction = widget.fraction.clamp(0.0, 1.0);
+    if ((oldWidget.fraction - nextFraction).abs() > 1e-4) {
+      ExpressiveMotion.springTo(
         context,
-        ExpressiveMotion.medium,
+        _arc,
+        nextFraction,
+        spring: ExpressiveMotion.habitSpringProgress,
+        tolerance: _tolerance,
       );
-      if (duration == Duration.zero) {
-        _arc.value = widget.fraction;
-      } else {
-        _arc.animateTo(
-          widget.fraction,
-          duration: duration,
-          curve: ExpressiveMotion.effects,
-        );
-      }
     }
     if (oldWidget.settled != widget.settled) {
       ExpressiveMotion.springTo(
         context,
         _morph,
-        widget.settled ? 1 : 0,
-        spring: ExpressiveMotion.springSpatialFast,
+        widget.settled ? 1.0 : 0.0,
+        spring: ExpressiveMotion.habitSpringMorph,
         tolerance: _tolerance,
-        kick: widget.settled ? 2.5 : 0,
+      );
+      if (!oldWidget.settled && widget.settled && widget.burstOnSettle) {
+        final duration = ExpressiveMotion.duration(
+          context,
+          ExpressiveMotion.habitBurst,
+        );
+        if (duration > Duration.zero) {
+          _burst
+            ..duration = duration
+            ..forward(from: 0);
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _arc.dispose();
+    _morph.dispose();
+    _burst.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isHero = widget.center != null;
+    final waves = widget.waves ?? (isHero ? 14 : 8);
+    final amplitude =
+        widget.waveAmplitude ??
+        (isHero ? widget.size * (3.2 / 216) : widget.size * (1.5 / 52));
+    final trackGap = widget.trackGap ?? (isHero ? 0.035 : 0.06);
+
+    return SizedBox.square(
+      dimension: widget.size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: <Widget>[
+          if (widget.burstOnSettle)
+            AnimatedBuilder(
+              animation: _burst,
+              builder: (BuildContext context, Widget? child) {
+                if (!_burst.isAnimating && _burst.value == 0) {
+                  return const SizedBox.shrink();
+                }
+                final t = const Cubic(
+                  0.2,
+                  0.7,
+                  0.2,
+                  1.0,
+                ).transform(_burst.value);
+                final scale = 0.8 + 0.62 * t;
+                final opacity = (0.9 * (1.0 - t)).clamp(0.0, 1.0);
+                return IgnorePointer(
+                  child: Transform.scale(
+                    scale: scale,
+                    child: Container(
+                      width: widget.size,
+                      height: widget.size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: widget.colors.accent.withValues(
+                            alpha: opacity,
+                          ),
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          AnimatedBuilder(
+            animation: Listenable.merge(<Listenable>[_arc, _morph]),
+            builder: (BuildContext context, Widget? child) {
+              final p = _arc.value.clamp(0.0, 1.0);
+              final m = math.max(0.0, _morph.value);
+              final iconOpacity = (1.0 - m * 2.2).clamp(0.0, 1.0);
+              return CustomPaint(
+                size: Size.square(widget.size),
+                painter: _HabitRingPainter(
+                  progress: p,
+                  morph: m,
+                  phase: _phase,
+                  colors: widget.colors,
+                  strokeWidth: widget.strokeWidth,
+                  waves: waves,
+                  amplitude: amplitude,
+                  trackGap: trackGap,
+                  isHero: isHero,
+                ),
+                child: Center(
+                  child:
+                      widget.center ??
+                      (widget.showIcon && iconOpacity > 0.01
+                          ? Opacity(
+                              opacity: iconOpacity,
+                              child: FaIcon(
+                                widget.icon,
+                                size: widget.size * 0.34,
+                                color: widget.colors.accent,
+                              ),
+                            )
+                          : const SizedBox.shrink()),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HabitRingPainter extends CustomPainter {
+  const _HabitRingPainter({
+    required this.progress,
+    required this.morph,
+    required this.phase,
+    required this.colors,
+    required this.strokeWidth,
+    required this.waves,
+    required this.amplitude,
+    required this.trackGap,
+    required this.isHero,
+  });
+
+  final double progress;
+  final double morph;
+  final double phase;
+  final TodoHabitColors colors;
+  final double strokeWidth;
+  final int waves;
+  final double amplitude;
+  final double trackGap;
+  final bool isHero;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final side = size.shortestSide;
+    final ringRadius = isHero ? side * (94 / 216) : side * (21 / 52);
+
+    // 1) 详情模式先画底层容器色十二瓣饼干；卡片模式先画轨道，再画九瓣饼干与波浪。
+    if (isHero && morph > 0.01) {
+      final cookieR = side * (80 / 216) * math.min(morph, 1.08);
+      canvas.drawPath(
+        buildHabitCookiePath(
+          cx: cx,
+          cy: cy,
+          radius: cookieR,
+          amplitude: 0.06,
+          lobes: 12,
+          rotation: phase * 0.12,
+          samples: 120,
+        ),
+        Paint()..color = colors.container,
+      );
+    }
+
+    // 2) 首尾留白轨道（使用打卡容器色，暗色与亮色下都与波浪形成清晰层次）。
+    final trackPath = buildHabitGappedTrackPath(
+      cx: cx,
+      cy: cy,
+      radius: ringRadius,
+      progress: progress,
+      gap: trackGap,
+    );
+    if (!trackPath.getBounds().isEmpty) {
+      canvas.drawPath(
+        trackPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round
+          ..color = colors.container,
+      );
+    }
+
+    // 3) 卡片模式达成后：环心弹出九瓣强调色饼干。
+    if (!isHero && morph > 0.01) {
+      final cookieR = side * (17 / 52) * math.min(morph, 1.12);
+      canvas.drawPath(
+        buildHabitCookiePath(
+          cx: cx,
+          cy: cy,
+          radius: cookieR,
+          amplitude: 0.09,
+          lobes: 9,
+          rotation: phase * 0.15,
+          samples: 90,
+        ),
+        Paint()..color = colors.accent,
+      );
+    }
+
+    // 4) 波浪进度弧。
+    final wavePath = buildHabitWavyArcPath(
+      cx: cx,
+      cy: cy,
+      radius: ringRadius,
+      amplitude: amplitude,
+      waves: waves,
+      progress: progress,
+      phase: phase,
+      maxSamples: isHero ? 240 : 150,
+    );
+    if (!wavePath.getBounds().isEmpty) {
+      canvas.drawPath(
+        wavePath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = colors.accent,
+      );
+    }
+
+    // 5) 卡片模式达成后：对勾沿笔画描出（morph 0.35 → 0.90）。
+    if (!isHero && morph > 0.35) {
+      final checkProgress = ((morph - 0.35) / 0.55).clamp(0.0, 1.0);
+      final s = side / 52;
+      final checkPath = buildHabitCheckmarkPath(
+        start: Offset(19 * s, 26.5 * s),
+        mid: Offset(23.6 * s, 31.1 * s),
+        end: Offset(32.2 * s, 21.9 * s),
+        progress: checkProgress,
+      );
+      canvas.drawPath(
+        checkPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2 * s
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = colors.onAccent,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HabitRingPainter old) =>
+      old.progress != progress ||
+      old.morph != morph ||
+      old.phase != phase ||
+      old.colors != colors ||
+      old.strokeWidth != strokeWidth ||
+      old.waves != waves ||
+      old.amplitude != amplitude ||
+      old.trackGap != trackGap ||
+      old.isHero != isHero;
+}
+
+/// 打勾型打卡胶囊里的 30dp 形变勾（对齐设计稿《关键动效分镜》第 3 栏）：
+/// 未打卡为强调色空心圆环；打卡后外圈淡出、八瓣饼干以弹簧长满并沿笔画描出对勾。
+class TodoHabitCheckMorph extends StatefulWidget {
+  const TodoHabitCheckMorph({
+    super.key,
+    required this.checked,
+    required this.colors,
+    this.size = 30,
+  });
+
+  final bool checked;
+  final TodoHabitColors colors;
+  final double size;
+
+  @override
+  State<TodoHabitCheckMorph> createState() => _TodoHabitCheckMorphState();
+}
+
+class _TodoHabitCheckMorphState extends State<TodoHabitCheckMorph>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _morph = AnimationController.unbounded(
+    vsync: this,
+    value: widget.checked ? 1.0 : 0.0,
+  );
+  double _phase = 0;
+  double _last = 0;
+
+  static const Tolerance _tolerance = Tolerance(distance: 8e-4, velocity: 3e-3);
+
+  @override
+  void initState() {
+    super.initState();
+    _last = _morph.value;
+    _morph.addListener(() {
+      final dm = (_morph.value - _last).abs();
+      _last = _morph.value;
+      if (dm > 0) _phase += dm * 2.4;
+    });
+  }
+
+  @override
+  void didUpdateWidget(TodoHabitCheckMorph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.checked != widget.checked) {
+      ExpressiveMotion.springTo(
+        context,
+        _morph,
+        widget.checked ? 1.0 : 0.0,
+        spring: ExpressiveMotion.habitSpringMorph,
+        tolerance: _tolerance,
       );
     }
   }
@@ -93,135 +441,266 @@ class _TodoHabitRingState extends State<TodoHabitRing>
   @override
   void dispose() {
     _morph.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: widget.size,
+      child: AnimatedBuilder(
+        animation: _morph,
+        builder: (BuildContext context, Widget? child) => CustomPaint(
+          painter: _CheckMorphPainter(
+            morph: math.max(0.0, _morph.value),
+            phase: _phase,
+            colors: widget.colors,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckMorphPainter extends CustomPainter {
+  const _CheckMorphPainter({
+    required this.morph,
+    required this.phase,
+    required this.colors,
+  });
+
+  final double morph;
+  final double phase;
+  final TodoHabitColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide / 30;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    final ringOpacity = (1.0 - morph * 1.6).clamp(0.0, 1.0);
+    if (ringOpacity > 0.01) {
+      canvas.drawCircle(
+        Offset(cx, cy),
+        11 * s,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2 * s
+          ..color = colors.accent.withValues(alpha: ringOpacity),
+      );
+    }
+
+    if (morph > 0.01) {
+      canvas.drawPath(
+        buildHabitCookiePath(
+          cx: cx,
+          cy: cy,
+          radius: 12.5 * s * math.min(morph, 1.12),
+          amplitude: 0.1,
+          lobes: 8,
+          rotation: phase * 0.15,
+          samples: 72,
+        ),
+        Paint()..color = colors.accent,
+      );
+    }
+
+    if (morph > 0.35) {
+      final checkProgress = ((morph - 0.35) / 0.55).clamp(0.0, 1.0);
+      canvas.drawPath(
+        buildHabitCheckmarkPath(
+          start: Offset(10 * s, 15.4 * s),
+          mid: Offset(13.3 * s, 18.7 * s),
+          end: Offset(20 * s, 11.7 * s),
+          progress: checkProgress,
+        ),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6 * s
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..color = colors.onAccent,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckMorphPainter old) =>
+      old.morph != morph || old.phase != phase || old.colors != colors;
+}
+
+/// 今天概览卡右侧的 56dp 波浪总进度环（对齐设计稿《今天 · 打卡区》）：
+/// 首尾留白轨道（`secondaryContainer`）+ 9 波主色波浪弧（弹簧补间）。
+class TodoWavyProgressRing extends StatefulWidget {
+  const TodoWavyProgressRing({
+    super.key,
+    required this.fraction,
+    required this.color,
+    required this.track,
+    this.size = 56,
+    this.strokeWidth = 5,
+    this.waves = 9,
+    this.amplitude = 1.6,
+    this.trackGap = 0.05,
+    this.center,
+  });
+
+  final double fraction;
+  final Color color;
+  final Color track;
+  final double size;
+  final double strokeWidth;
+  final int waves;
+  final double amplitude;
+  final double trackGap;
+  final Widget? center;
+
+  @override
+  State<TodoWavyProgressRing> createState() => _TodoWavyProgressRingState();
+}
+
+class _TodoWavyProgressRingState extends State<TodoWavyProgressRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _arc = AnimationController.unbounded(
+    vsync: this,
+    value: widget.fraction.clamp(0.0, 1.0),
+  );
+  double _phase = 0;
+  double _last = 0;
+
+  static const Tolerance _tolerance = Tolerance(distance: 8e-4, velocity: 3e-3);
+
+  @override
+  void initState() {
+    super.initState();
+    _last = _arc.value;
+    _arc.addListener(() {
+      final da = (_arc.value - _last).abs();
+      _last = _arc.value;
+      if (da > 0) _phase += da * 3.0;
+    });
+  }
+
+  @override
+  void didUpdateWidget(TodoWavyProgressRing oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.fraction.clamp(0.0, 1.0);
+    if ((oldWidget.fraction - next).abs() > 1e-4) {
+      ExpressiveMotion.springTo(
+        context,
+        _arc,
+        next,
+        spring: ExpressiveMotion.habitSpringProgress,
+        tolerance: _tolerance,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
     _arc.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = widget.colors;
     return SizedBox.square(
       dimension: widget.size,
       child: AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[_morph, _arc]),
-        builder: (BuildContext context, Widget? child) {
-          final t = _morph.value;
-          final solid = t.clamp(0.0, 1.0);
-          return CustomPaint(
-            painter: _RingPainter(
-              arc: _arc.value,
-              morph: t,
-              colors: colors,
-              strokeWidth: widget.strokeWidth,
-            ),
-            child: Center(
-              child:
-                  widget.center ??
-                  FaIcon(
-                    widget.icon,
-                    size: widget.size * 0.32,
-                    color: Color.lerp(
-                      colors.onContainer,
-                      colors.onAccent,
-                      solid,
-                    ),
-                  ),
-            ),
-          );
-        },
+        animation: _arc,
+        builder: (BuildContext context, Widget? child) => CustomPaint(
+          painter: _WavyRingPainter(
+            progress: _arc.value.clamp(0.0, 1.0),
+            phase: _phase,
+            color: widget.color,
+            track: widget.track,
+            strokeWidth: widget.strokeWidth,
+            waves: widget.waves,
+            amplitude: widget.amplitude,
+            trackGap: widget.trackGap,
+          ),
+          child: child,
+        ),
+        child: Center(child: widget.center),
       ),
     );
   }
 }
 
-class _RingPainter extends CustomPainter {
-  _RingPainter({
-    required this.arc,
-    required this.morph,
-    required this.colors,
+class _WavyRingPainter extends CustomPainter {
+  const _WavyRingPainter({
+    required this.progress,
+    required this.phase,
+    required this.color,
+    required this.track,
     required this.strokeWidth,
+    required this.waves,
+    required this.amplitude,
+    required this.trackGap,
   });
 
-  final double arc;
-  final double morph;
-  final TodoHabitColors colors;
+  final double progress;
+  final double phase;
+  final Color color;
+  final Color track;
   final double strokeWidth;
-
-  static final Float32List _cookie = TodoFocusShapes.radiiOf(
-    TodoFocusShape.cookie9,
-  );
-  static final Float32List _blend = Float32List(kFocusShapeSamples);
+  final int waves;
+  final double amplitude;
+  final double trackGap;
 
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final cy = size.height / 2;
-    final outer = size.shortestSide / 2;
-    final ringRadius = outer - strokeWidth / 2 - 1;
-    final inner = ringRadius - strokeWidth / 2 - strokeWidth * 0.6;
-    final solid = morph.clamp(0.0, 1.0);
-
-    final ringAlpha = 1 - solid;
-    if (ringAlpha > 0) {
-      final track = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..color = colors.track.withValues(alpha: colors.track.a * ringAlpha);
-      canvas.drawCircle(Offset(cx, cy), ringRadius, track);
-      if (arc > 0) {
-        final paint = Paint()
+    final r = size.shortestSide / 2 - strokeWidth / 2 - amplitude * 1.1;
+    final trackPath = buildHabitGappedTrackPath(
+      cx: cx,
+      cy: cy,
+      radius: r,
+      progress: progress,
+      gap: trackGap,
+    );
+    if (!trackPath.getBounds().isEmpty) {
+      canvas.drawPath(
+        trackPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round
+          ..color = track,
+      );
+    }
+    final wavePath = buildHabitWavyArcPath(
+      cx: cx,
+      cy: cy,
+      radius: r,
+      amplitude: amplitude,
+      waves: waves,
+      progress: progress,
+      phase: phase,
+    );
+    if (!wavePath.getBounds().isEmpty) {
+      canvas.drawPath(
+        wavePath,
+        Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = strokeWidth
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..color = colors.accent.withValues(alpha: ringAlpha);
-        canvas.drawPath(_wavyArc(cx, cy, ringRadius, arc), paint);
-      }
+          ..color = color,
+      );
     }
-
-    // 圆底 → 饼干形：半径从圆底长到整个环，形状逐点从圆插值到饼干，同时
-    // 转过一点角度，像被“盖章”按下去。
-    for (var i = 0; i < kFocusShapeSamples; i++) {
-      _blend[i] = 1 + (_cookie[i] - 1) * solid;
-    }
-    final radius = inner + (outer - inner) * morph.clamp(0.0, 1.15);
-    final fill = Paint()
-      ..color = Color.lerp(colors.container, colors.accent, solid)!;
-    canvas.drawPath(
-      TodoFocusShapes.buildPath(
-        _blend,
-        cx: cx,
-        cy: cy,
-        radius: radius,
-        rotation: solid * math.pi / 9,
-        step: 2,
-      ),
-      fill,
-    );
-  }
-
-  /// 从 12 点顺时针的波浪弧：半径随角度做正弦起伏，波峰数随周长定（大约
-  /// 每 9dp 一个波）。弧很短时波幅跟着收小，起步不会是个歪钩。
-  Path _wavyArc(double cx, double cy, double radius, double fraction) {
-    final sweep = fraction.clamp(0.0, 1.0) * math.pi * 2;
-    final waves = (math.pi * 2 * radius / 9).roundToDouble();
-    final amplitude = strokeWidth * 0.28 * (fraction * 8).clamp(0.0, 1.0);
-    final steps = math.max(8, (sweep / (math.pi * 2) * 160).ceil());
-    final path = Path();
-    for (var i = 0; i <= steps; i++) {
-      final a = sweep * i / steps;
-      final r = radius + amplitude * math.sin(a * waves);
-      final x = cx + r * math.cos(a - math.pi / 2);
-      final y = cy + r * math.sin(a - math.pi / 2);
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
-    }
-    return path;
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.arc != arc ||
-      old.morph != morph ||
-      old.colors != colors ||
-      old.strokeWidth != strokeWidth;
+  bool shouldRepaint(_WavyRingPainter old) =>
+      old.progress != progress ||
+      old.phase != phase ||
+      old.color != color ||
+      old.track != track ||
+      old.strokeWidth != strokeWidth ||
+      old.waves != waves ||
+      old.amplitude != amplitude ||
+      old.trackGap != trackGap;
 }

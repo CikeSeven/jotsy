@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../app_surface/widgets/app_glass_field.dart';
 import '../viewmodels/todo_achievements.dart';
 import 'todo_achievement_card.dart';
 import 'todo_achievement_labels.dart';
+import 'todo_habit_motion.dart';
 
 /// 成就页的“专注”卡：最近 7 天每天专注几小时的柱子（今天用第三色实心，
 /// 其余同色淡一些），下面两格为所选范围里最专注的两小时与连续专注天数。
@@ -182,11 +184,16 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final glassField = AppGlassField.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
+        color: glassField?.fill ?? scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
+        border: switch (glassField?.border) {
+          final BorderSide side => Border.fromBorderSide(side),
+          null => null,
+        },
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,6 +203,7 @@ class _MiniStat extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelMedium?.copyWith(
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: scheme.onSurfaceVariant,
             ),
@@ -205,10 +213,11 @@ class _MiniStat extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: todoAchievementDigits(
-              theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            style: habitDigitsStyle(
+              theme.textTheme.titleMedium,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
             ),
           ),
         ],

@@ -10,6 +10,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_radii.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
+import '../../../app/theme/expressive_surfaces.dart';
+import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../widgets/animated_rolling_text.dart';
@@ -20,22 +22,19 @@ import '../controllers/todo_navigation.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
 import '../providers/todo_providers.dart';
-import '../../../core/services/todo_reminders/todo_focus_format.dart';
 import 'todo_focus_shape_box.dart';
 import 'todo_focus_today_parts.dart';
+import 'todo_habit_motion.dart';
 
-/// “今天”视图里的专注卡：把专注从详情“更多”里拿到外面来。
+/// “今天”视图里的专注卡（对齐设计稿《今天 · 打卡区》浅色与深色，并遵循
+/// `todos.md:63`“待办页不走秒、从卡片容器展开进专注页”）：
 ///
-/// - 没在计时：今天专注了多久（逐位滚动）、调节键与开始键；开始键按设置的
-///   时长、不关联待办开始一段；调节键与点卡片打开专注页的准备状态（选时长、
-///   关联待办或计时打卡）；
-/// - 计时中 / 暂停 / 休息 / 走完：写此刻的状态、专注的是什么与预计结束的
-///   时刻，**不在待办页走秒**（计时只在专注页里看），开始键原地形变成
-///   “回到专注”；
-/// - 底部一行是本组番茄的进度豆（满一组长休）与“今天几段 · 连续几天”。
-///
-/// 打开专注页都从这张卡片展开成整页（[ContainerTransformSource]，标签
-/// [transitionTag]），返回时缩回来。专注计时关着时整块不占位。
+/// - 没在计时：经典卡片表面，左 44dp 暖阳底秒表、中“今天专注”+ 22px Roboto Flex
+///   逐位滚动时长、右 44dp 调节键与 56dp 四角饼干播放键（按下旋转缩放），底部一行
+///   为 `24×8` 番茄进度豆与“今天几段 · 连续几天”；
+/// - 计时中 / 暂停 / 休息 / 走完：经典模式下底色平滑补间到 `primaryContainer`、
+///   字色换 `onPrimaryContainer`，顶部脉冲状态圆点 + 状态与关联项，中栏写预计结束
+///   时刻（不走秒）与快捷暂停/继续 + 展开回到专注页按钮，底部为波浪进度条。
 class TodoFocusTodayCard extends ConsumerWidget {
   const TodoFocusTodayCard({super.key});
 
@@ -48,13 +47,46 @@ class TodoFocusTodayCard extends ConsumerWidget {
       appFeaturesProvider.select((features) => features.todoFocusEnabled),
     );
     if (!enabled) return const SizedBox.shrink();
+    final idle = ref.watch(todoFocusProvider.select((s) => s.idle));
+    final scheme = Theme.of(context).colorScheme;
+    final glass = AppCardSurface.isGlass(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.only(top: AppSpacing.s, bottom: AppSpacing.xs),
       child: ContainerTransformSource(
         tag: transitionTag,
         borderRadius: AppRadii.card,
         // 卡片内容的 context 在来源之内，点按时才量得到这张卡片。
-        child: const AppCardSurface(shadow: false, child: _Body()),
+        child: glass
+            ? const AppCardSurface(shadow: false, child: _Body())
+            : AnimatedContainer(
+                duration: ExpressiveMotion.duration(
+                  context,
+                  ExpressiveMotion.long,
+                ),
+                curve: ExpressiveMotion.habitEffectsCurve,
+                decoration: BoxDecoration(
+                  color: idle
+                      ? ExpressiveSurfaces.cardColor(scheme)
+                      : scheme.primaryContainer,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(AppRadii.card),
+                  ),
+                  border: Border.all(
+                    color: idle
+                        ? ExpressiveSurfaces.cardBorderColor(scheme)
+                        : scheme.primaryContainer,
+                    width: 0.8,
+                  ),
+                ),
+                child: const Material(
+                  type: MaterialType.transparency,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(AppRadii.card),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _Body(),
+                ),
+              ),
       ),
     );
   }
@@ -68,6 +100,7 @@ class _Body extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final glass = AppCardSurface.isGlass(context);
     final state = ref.watch(todoFocusProvider);
     final settings = ref.watch(todoSettingsProvider.select((s) => s.focus));
     final today = ref.watch(todoFocusTodayProvider);
@@ -96,131 +129,250 @@ class _Body extends ConsumerWidget {
       );
     }
 
-    final (FaIconData badgeIcon, TodoFocusShape badgeShape) = switch (run) {
-      null when idle => (FontAwesomeIcons.stopwatch, TodoFocusShape.sunny),
-      null => (FontAwesomeIcons.solidBell, TodoFocusShape.burst),
-      final run when run.paused => (
-        FontAwesomeIcons.pause,
-        TodoFocusShape.squircle,
-      ),
-      final run when run.phase.isBreak => (
-        FontAwesomeIcons.mugHot,
-        TodoFocusShape.flower,
-      ),
-      _ => (FontAwesomeIcons.stopwatch, TodoFocusShape.cookie9),
-    };
-
-    final Widget text = idle
-        ? _Lines(
-            key: const ValueKey<String>('idle'),
-            label: l10n.todoFocusTodayCardTitle,
-            labelColor: scheme.onSurfaceVariant,
-            value: AnimatedRollingText(
-              TodoFocusFormat.durationSmart(l10n, today.seconds),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
-            ),
-          )
-        : _Lines(
-            key: const ValueKey<String>('active'),
-            label: _statusOf(l10n, state),
-            labelColor: scheme.primary,
-            value: Text(
-              _titleOf(l10n, state),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            meta: run == null || run.paused
-                ? null
-                : l10n.todoFocusEndsAt(
-                    DateFormat.Hm(l10n.localeName).format(run.endsAt),
-                  ),
-          );
+    Future<void> togglePause() async {
+      unawaited(HapticFeedback.selectionClick());
+      final notifier = ref.read(todoFocusProvider.notifier);
+      if (run != null && run.paused) {
+        await notifier.resume();
+      } else {
+        await notifier.pause();
+      }
+    }
 
     final switchDuration = ExpressiveMotion.duration(
       context,
       ExpressiveMotion.medium,
     );
-    return InkWell(
-      onTap: open,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.l,
-          AppSpacing.m,
-          AppSpacing.m,
-          AppSpacing.m,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                TodoFocusShapeBox(
-                  shape: badgeShape,
-                  color: idle
-                      ? scheme.tertiaryContainer
-                      : scheme.primaryContainer,
-                  size: 44,
-                  child: AnimatedSwitcher(
-                    duration: switchDuration,
-                    switchInCurve: ExpressiveMotion.effects,
-                    switchOutCurve: ExpressiveMotion.exit,
-                    child: FaIcon(
-                      badgeIcon,
-                      key: ValueKey<FaIconData>(badgeIcon),
-                      size: 17,
-                      color: idle
-                          ? scheme.onTertiaryContainer
-                          : scheme.onPrimaryContainer,
+
+    final Widget content;
+    if (idle) {
+      content = Column(
+        key: const ValueKey<String>('idle'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              TodoFocusShapeBox(
+                shape: TodoFocusShape.sunny,
+                color: scheme.tertiaryContainer,
+                size: 44,
+                child: FaIcon(
+                  FontAwesomeIcons.stopwatch,
+                  size: 17,
+                  color: scheme.onTertiaryContainer,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      l10n.todoFocusTodayCardTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    AnimatedRollingText(
+                      TodoFocusFormat.durationSmart(l10n, today.seconds),
+                      style: habitDigitsStyle(
+                        theme.textTheme.headlineSmall,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.todoFocusTodayCardSetup,
+                onPressed: open,
+                icon: FaIcon(
+                  FontAwesomeIcons.sliders,
+                  size: 17,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 2),
+              TodoFocusTodayMainButton(
+                idle: true,
+                tooltip: l10n.todoFocusStart(settings.focusMinutes),
+                onPressed: start,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TodoFocusTodayFooter(
+            done: state.completedInCycle.clamp(0, settings.longBreakEvery),
+            every: settings.longBreakEvery,
+            today: today,
+          ),
+        ],
+      );
+    } else {
+      final fg = glass ? scheme.onSurface : scheme.onPrimaryContainer;
+      final sub = fg.withValues(alpha: 0.82);
+      final paused = run != null && run.paused;
+      final status = _statusOf(l10n, state);
+      final title = _titleOf(l10n, state);
+      final endMeta = run == null || run.paused
+          ? null
+          : l10n.todoFocusEndsAt(
+              DateFormat.Hm(l10n.localeName).format(run.endsAt),
+            );
+      final fraction = run == null
+          ? 1.0
+          : run.plannedSeconds <= 0
+          ? 0.0
+          : (run.elapsed(ref.read(todoNowProvider)()) / run.plannedSeconds)
+                .clamp(0.0, 1.0);
+      content = Column(
+        key: const ValueKey<String>('active'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              HabitPulseDot(
+                color: fg,
+                size: 8,
+                animate: run != null && !paused,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  status,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: fg,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.m),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: switchDuration,
-                    switchInCurve: ExpressiveMotion.effects,
-                    switchOutCurve: ExpressiveMotion.exit,
-                    layoutBuilder: (Widget? current, List<Widget> previous) =>
-                        Stack(
-                          alignment: AlignmentDirectional.centerStart,
-                          children: <Widget>[...previous, ?current],
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                    if (endMeta != null) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        endMeta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: habitDigitsStyle(
+                          theme.textTheme.bodySmall,
+                          fontSize: 13,
+                          color: sub,
                         ),
-                    child: text,
-                  ),
+                      ),
+                    ],
+                  ],
                 ),
-                if (idle)
-                  IconButton(
-                    tooltip: l10n.todoFocusTodayCardSetup,
-                    onPressed: open,
-                    icon: FaIcon(
-                      FontAwesomeIcons.sliders,
-                      size: 17,
-                      color: scheme.onSurfaceVariant,
+              ),
+              if (run != null) ...<Widget>[
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: paused ? l10n.todoFocusResume : l10n.todoFocusPause,
+                  child: HabitPressable(
+                    onTap: () => unawaited(togglePause()),
+                    borderRadius: 24,
+                    pressedRadius: 12,
+                    backgroundColor: ExpressiveSurfaces.cardColor(scheme),
+                    minHeight: 48,
+                    minWidth: 48,
+                    semanticLabel: paused
+                        ? l10n.todoFocusResume
+                        : l10n.todoFocusPause,
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: Center(
+                        child: FaIcon(
+                          paused
+                              ? FontAwesomeIcons.play
+                              : FontAwesomeIcons.pause,
+                          size: 16,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
                     ),
                   ),
-                const SizedBox(width: AppSpacing.xs),
-                TodoFocusTodayMainButton(
-                  idle: idle,
-                  tooltip: idle
-                      ? l10n.todoFocusStart(settings.focusMinutes)
-                      : l10n.todoFocusBackToPage,
-                  onPressed: idle ? start : open,
                 ),
               ],
-            ),
-            const SizedBox(height: AppSpacing.s),
-            TodoFocusTodayFooter(
-              done: state.completedInCycle.clamp(0, settings.longBreakEvery),
-              every: settings.longBreakEvery,
-              today: today,
-            ),
-          ],
+              const SizedBox(width: 8),
+              Tooltip(
+                message: l10n.todoFocusBackToPage,
+                child: HabitPressable(
+                  onTap: open,
+                  borderRadius: 16,
+                  pressedRadius: 12,
+                  backgroundColor: scheme.primary,
+                  minHeight: 48,
+                  minWidth: 48,
+                  semanticLabel: l10n.todoFocusBackToPage,
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: Center(
+                      child: FaIcon(
+                        FontAwesomeIcons.upRightAndDownLeftFromCenter,
+                        size: 15,
+                        color: scheme.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TodoFocusStaticWaveBar(
+            fraction: fraction,
+            activeColor: scheme.primary,
+            trackColor: glass
+                ? scheme.surfaceContainerHighest
+                : ExpressiveSurfaces.cardColor(scheme),
+          ),
+        ],
+      );
+    }
+
+    return InkWell(
+      onTap: open,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 118),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: AnimatedSwitcher(
+            duration: switchDuration,
+            switchInCurve: ExpressiveMotion.habitEffectsCurve,
+            switchOutCurve: ExpressiveMotion.exit,
+            child: content,
+          ),
         ),
       ),
     );
@@ -239,52 +391,5 @@ class _Body extends ConsumerWidget {
   static String _titleOf(AppLocalizations l10n, TodoFocusState state) {
     final title = (state.run?.title ?? state.ended?.title ?? '').trim();
     return title.isEmpty ? l10n.todoFocusFreeSession : title;
-  }
-}
-
-/// 卡片中间的两三行字：小标签、主值与一行说明。
-class _Lines extends StatelessWidget {
-  const _Lines({
-    super.key,
-    required this.label,
-    required this.labelColor,
-    required this.value,
-    this.meta,
-  });
-
-  final String label;
-  final Color labelColor;
-  final Widget value;
-  final String? meta;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: labelColor,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        value,
-        if (meta != null)
-          Text(
-            meta!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            ),
-          ),
-      ],
-    );
   }
 }

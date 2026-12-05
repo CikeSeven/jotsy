@@ -97,7 +97,7 @@ List<PlannedTodoDigest> planTodoDigests({
 }) {
   final dated = <({TodoRow row, String due})>[
     for (final row in todos)
-      if (row.completedAt == null && row.dueDate != null)
+      if (row.completedAt == null && row.habit == null && row.dueDate != null)
         (row: row, due: row.dueDate!),
   ];
   if (dated.isEmpty) return const <PlannedTodoDigest>[];

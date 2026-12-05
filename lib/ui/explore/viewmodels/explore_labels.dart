@@ -32,6 +32,7 @@ abstract final class ExploreLabels {
         ExploreModuleId.todos => l10n.exploreModuleTodos,
         ExploreModuleId.comments => l10n.exploreModuleComments,
         ExploreModuleId.aiInsight => l10n.exploreModuleAi,
+        ExploreModuleId.achievements => l10n.exploreModuleAchievements,
       };
 
   static String moduleDescription(AppLocalizations l10n, ExploreModuleId id) =>
@@ -59,6 +60,7 @@ abstract final class ExploreLabels {
         ExploreModuleId.todos => l10n.exploreModuleTodosDesc,
         ExploreModuleId.comments => l10n.exploreModuleCommentsDesc,
         ExploreModuleId.aiInsight => l10n.exploreModuleAiDesc,
+        ExploreModuleId.achievements => l10n.exploreModuleAchievementsDesc,
       };
 
   static String period(AppLocalizations l10n, ExplorePeriod period) =>

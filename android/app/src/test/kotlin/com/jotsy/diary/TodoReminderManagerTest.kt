@@ -197,6 +197,75 @@ class TodoReminderManagerTest {
   }
 
   @Test
+  fun `watchdog preserves same-day overdue habit alarm while recovery skips it`() {
+    val zone = ZoneId.of("UTC")
+    val todayNine = LocalDateTime.of(2026, 12, 9, 9, 0).atZone(zone).toInstant().toEpochMilli()
+    val yesterdayNine = LocalDateTime.of(2026, 12, 8, 9, 0).atZone(zone).toInstant().toEpochMilli()
+    val now = LocalDateTime.of(2026, 12, 9, 9, 10).atZone(zone).toInstant().toEpochMilli()
+
+    val sameDayHabit = sampleRecord(
+      id = 201,
+      todoId = "habit-1",
+      occurrence = "2026-12-09",
+      fireAtMillis = todayNine,
+      localYear = 2026,
+      localMonth = 12,
+      localDay = 9,
+      localHour = 9,
+      localMinute = 0,
+    ).copy(
+      payload = "todo-habit:{\"t\":\"habit-1\",\"o\":\"2026-12-09\"}|{\"l\":\"en\",\"q\":1}",
+      habitActionLabel = "Check in",
+    )
+    val previousDayHabit = sampleRecord(
+      id = 202,
+      todoId = "habit-1",
+      occurrence = "2026-12-08",
+      fireAtMillis = yesterdayNine,
+      localYear = 2026,
+      localMonth = 12,
+      localDay = 8,
+      localHour = 9,
+      localMinute = 0,
+    ).copy(
+      payload = "todo-habit:{\"t\":\"habit-1\",\"o\":\"2026-12-08\"}|{\"l\":\"en\",\"q\":1}",
+      habitActionLabel = "Check in",
+    )
+    TodoReminderStore.save(context, sameDayHabit)
+    TodoReminderStore.save(context, previousDayHabit)
+
+    // 周期巡检：保留今日尚未投递的打卡记录，清掉前一天的陈旧记录。
+    TodoReminderManager.recoverAndRearm(
+      context,
+      recalculateTimezone = false,
+      nowMillis = now,
+      zoneId = zone,
+      skipOverdueHabits = false,
+    )
+    assertNotNull(TodoReminderStore.get(context, 201))
+    assertNull(TodoReminderStore.get(context, 202))
+    assertNull(shadowOf(notificationManager).getNotification(201))
+
+    // 非精确闹钟随后触发时，仍能从持久化记录正常投递通知。
+    TodoReminderManager.handleAlarmFired(context, 201, fallbackJson = null, nowMillis = now)
+    assertNotNull(shadowOf(notificationManager).getNotification(201))
+    assertNull(TodoReminderStore.get(context, 201))
+
+    // 重启等恢复排程：跳过今日已过点的打卡提醒，不投递并从持久化队列移除。
+    val recoveryHabit = sameDayHabit.copy(id = 203)
+    TodoReminderStore.save(context, recoveryHabit)
+    TodoReminderManager.recoverAndRearm(
+      context,
+      recalculateTimezone = false,
+      nowMillis = now,
+      zoneId = zone,
+      skipOverdueHabits = true,
+    )
+    assertNull(TodoReminderStore.get(context, 203))
+    assertNull(shadowOf(notificationManager).getNotification(203))
+  }
+
+  @Test
   fun `timezone change recovery recalculates wall-clock trigger timestamp`() {
     val tokyo = ZoneId.of("Asia/Tokyo")
     val utc = ZoneId.of("UTC")

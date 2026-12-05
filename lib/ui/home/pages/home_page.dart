@@ -21,6 +21,7 @@ import 'package:node_diary/ui/todos/controllers/todo_navigation.dart';
 import 'package:node_diary/ui/todos/models/todo_view.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/todos/pages/todos_page.dart';
+import 'package:node_diary/ui/todos/widgets/todo_milestone_host.dart';
 import 'package:node_diary/ui/widgets/scroll_chrome_hider.dart';
 import 'package:node_diary/ui/home/controllers/page_position_listenable.dart';
 import 'package:node_diary/ui/home/controllers/page_spring_driver.dart';
@@ -356,9 +357,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
     // 点待办提醒通知打开应用：切到待办 Tab 再打开那条待办的详情（冷启动时
     // 请求先于首页到达，fireImmediately 接住）。待办功能关闭时只消费掉。
-    ref.listenManual<String?>(
+    ref.listenManual<TodoNotificationTarget?>(
       todoNotificationOpenRequestProvider,
-      (_, String? todoId) => _openTodoFromNotification(todoId),
+      (_, target) => _openTodoFromNotification(target),
       fireImmediately: true,
     );
     // 点桌面小组件打开应用：同样在首页接住（冷启动时请求先到，
@@ -429,20 +430,22 @@ class _HomePageState extends ConsumerState<HomePage> {
     });
   }
 
-  void _openTodoFromNotification(String? todoId) {
-    if (todoId == null) return;
+  void _openTodoFromNotification(TodoNotificationTarget? target) {
+    if (target == null) return;
     ref.read(todoNotificationOpenRequestProvider.notifier).consume();
     final index = _tabs.indexOf(HomeTab.todos);
     if (index < 0) return;
     // 每日摘要（todoId 为空）：切到待办 Tab 的“今天”，不打开详情。
-    final digest = todoId.isEmpty;
+    final digest = target.todoId.isEmpty;
     if (digest) {
       ref.read(todoViewRequestProvider.notifier).request(TodoView.today);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await _controller.switchToIndex(index);
-      if (mounted && !digest) await openTodoDetail(context, todoId);
+      if (mounted && !digest) {
+        await openTodoNotificationDetail(context, target);
+      }
     });
   }
 
@@ -691,6 +694,8 @@ class _HomePageState extends ConsumerState<HomePage> {
             onNotification: _handleScrollForBar,
             child: _buildPageView(),
           ),
+          // 里程碑庆祝：不占位置，首页是当前页时弹窗（待办关着时不订阅）。
+          const TodoMilestoneCelebrationHost(),
           if (!wide && !inlineCreate) _buildGlobalCreateFab(barStyle),
         ],
       ),

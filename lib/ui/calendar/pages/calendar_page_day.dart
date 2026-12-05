@@ -35,8 +35,7 @@ extension _CalendarPageDay on _CalendarPageState {
     final writeLabel = isFutureDay
         ? l10n.calendarFutureCapsuleAction
         : l10n.autoT0181;
-    final hasTodos =
-        todos != null && (todos.entries.isNotEmpty || todos.overdue.isNotEmpty);
+    final hasTodos = todos != null && todos.isNotEmpty;
 
     if (day.diaries.isEmpty && !hasTodos) {
       return <Widget>[
@@ -148,6 +147,8 @@ extension _CalendarPageDay on _CalendarPageState {
   /// 截止日、落在默认清单。
   CalendarTimelineTodos? _buildTimelineTodos(
     TodoCalendarIndex? index, {
+    required TodoHabitCalendarIndex habitIndex,
+    required TodoHabitBoard? habitBoard,
     required DateTime day,
     required DateTime now,
   }) {
@@ -177,6 +178,12 @@ extension _CalendarPageDay on _CalendarPageState {
       ),
       onMoveOverdueToToday: (List<TodoRow> rows) =>
           unawaited(todoMoveRowsToDay(context, ref, rows, today)),
+      habits: habitIndex.momentsOn(dayOnly),
+      dueTodayHabits: dayOnly == today && habitBoard != null
+          ? habitBoard.dueToday
+          : const <TodoHabitEntry>[],
+      onOpenHabit: (String todoId) =>
+          unawaited(showTodoHabitDetailSheet(context, todoId)),
     );
   }
 

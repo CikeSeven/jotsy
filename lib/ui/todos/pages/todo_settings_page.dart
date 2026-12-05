@@ -230,7 +230,10 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                         SettingsNavTile(
                           icon: FontAwesomeIcons.leftLong,
                           title: l10n.todoSettingsSwipeLeft,
-                          value: todoSwipeActionLabel(l10n, settings.swipeLeft),
+                          value: todoSwipeActionLabel(
+                            l10n,
+                            settings.swipeLeft.effective(focusEnabled: focusOn),
+                          ),
                           onTap: service == null
                               ? null
                               : () => unawaited(() async {
@@ -238,6 +241,7 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                                     context,
                                     title: l10n.todoSettingsSwipeLeft,
                                     current: settings.swipeLeft,
+                                    focusEnabled: focusOn,
                                   );
                                   if (action != null) {
                                     await save(
@@ -251,7 +255,9 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                           title: l10n.todoSettingsSwipeRight,
                           value: todoSwipeActionLabel(
                             l10n,
-                            settings.swipeRight,
+                            settings.swipeRight.effective(
+                              focusEnabled: focusOn,
+                            ),
                           ),
                           onTap: service == null
                               ? null
@@ -260,6 +266,7 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                                     context,
                                     title: l10n.todoSettingsSwipeRight,
                                     current: settings.swipeRight,
+                                    focusEnabled: focusOn,
                                   );
                                   if (action != null) {
                                     await save(
@@ -299,6 +306,34 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                       onSave: service == null ? null : save,
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  SettingsCardGroup(
+                    title: l10n.todoAchievementsTitle,
+                    children: <Widget>[
+                      SettingsNavTile(
+                        icon: FontAwesomeIcons.trophy,
+                        title: l10n.todoMilestoneView,
+                        onTap: () =>
+                            unawaited(openTodoAchievementsPage(context)),
+                      ),
+                      SettingsSwitchTile(
+                        title: l10n.todoMilestonePopupTitle,
+                        subtitle: l10n.todoMilestonePopupSubtitle,
+                        value: settings.milestones.popup,
+                        onChanged: service == null
+                            ? null
+                            : (bool value) => unawaited(
+                                save(
+                                  settings.copyWith(
+                                    milestones: settings.milestones.copyWith(
+                                      popup: value,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 16),
                   SettingsCardGroup(
                     title: l10n.todoListsSection,

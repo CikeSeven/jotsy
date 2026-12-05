@@ -310,5 +310,15 @@ class ExploreModuleSpec {
       halfByDefault: true,
       feature: ExploreModuleFeature.ai,
     ),
+    // 成就：待办的打卡、专注与里程碑（成就页的入口）。比 AI 洞察更晚加入，
+    // 同样登记在最后、按默认显示补到末尾；待办默认关闭，开启前不会出现。
+    ExploreModuleSpec(
+      ExploreModuleId.achievements,
+      group: ExploreModuleGroup.linked,
+      icon: FontAwesomeIcons.trophy,
+      visibleByDefault: true,
+      halfByDefault: true,
+      feature: ExploreModuleFeature.todos,
+    ),
   ];
 }

@@ -20501,6 +20501,838 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localBackupErrorUnknown => '发生未知错误';
 
   @override
+  String get todoViewHabits => '打卡';
+
+  @override
+  String todoHabitHeroRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '今天还有 $count 个',
+      zero: '今天都打完了',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitTodayTitle => '今日打卡';
+
+  @override
+  String get todoHabitTodayAllDone => '今日打卡已完成';
+
+  @override
+  String get todoHabitSeeAll => '全部';
+
+  @override
+  String get todoHabitNew => '新建打卡';
+
+  @override
+  String get todoHabitEdit => '编辑打卡';
+
+  @override
+  String get todoHabitNameHint => '名称，如：喝水';
+
+  @override
+  String get todoHabitTemplateWater => '喝水';
+
+  @override
+  String get todoHabitTemplateRun => '跑步';
+
+  @override
+  String get todoHabitTemplateWords => '背单词';
+
+  @override
+  String get todoHabitTemplateRead => '阅读';
+
+  @override
+  String get todoHabitKindLabel => '方式';
+
+  @override
+  String get todoHabitKindCheck => '打勾';
+
+  @override
+  String get todoHabitKindAmount => '计量';
+
+  @override
+  String get todoHabitKindDuration => '计时';
+
+  @override
+  String get todoHabitGoalLabel => '目标';
+
+  @override
+  String get todoHabitPeriodDayShort => '按天';
+
+  @override
+  String get todoHabitPeriodWeekShort => '按周';
+
+  @override
+  String get todoHabitModeAtLeast => '至少';
+
+  @override
+  String get todoHabitModeAtMost => '至多';
+
+  @override
+  String get todoHabitModeAtMostHint => '不超过目标就算完成，适合少喝咖啡、少看手机这类';
+
+  @override
+  String get todoHabitPeriodWeekHint => '一周（周一到周日）内累计达到目标即可，不限哪天';
+
+  @override
+  String get todoHabitGoalHint => '数值';
+
+  @override
+  String get todoHabitUnitHint => '单位';
+
+  @override
+  String get todoHabitMinutesUnit => '分钟';
+
+  @override
+  String todoHabitTimesUnit(int count) {
+    return '次';
+  }
+
+  @override
+  String todoHabitDaysPerWeekUnit(int count) {
+    return '天 / 周';
+  }
+
+  @override
+  String get todoHabitScheduleLabel => '打卡日';
+
+  @override
+  String get todoHabitScheduleDaily => '每天';
+
+  @override
+  String get todoHabitScheduleWeekdays => '固定几天';
+
+  @override
+  String get todoHabitScheduleTimes => '每周几天';
+
+  @override
+  String todoHabitTimesPerWeek(int count) {
+    return '每周 $count 天';
+  }
+
+  @override
+  String get todoHabitPeriodWeek => '每周累计';
+
+  @override
+  String get todoHabitWeekdaySeparator => '、';
+
+  @override
+  String get todoHabitPresetsLabel => '快捷加量';
+
+  @override
+  String get todoHabitPresetsHint => '如 250 500，最多 4 个';
+
+  @override
+  String todoHabitTimes(int count) {
+    return '$count 次';
+  }
+
+  @override
+  String todoHabitProgressTimes(String current, String goal) {
+    return '$current / $goal 次';
+  }
+
+  @override
+  String todoHabitProgressMinutes(String current, String goal) {
+    return '$current / $goal 分钟';
+  }
+
+  @override
+  String todoHabitGoalAtLeast(String amount) {
+    return '至少 $amount';
+  }
+
+  @override
+  String todoHabitGoalAtMost(String amount) {
+    return '至多 $amount';
+  }
+
+  @override
+  String get todoHabitChecked => '已打卡';
+
+  @override
+  String todoHabitLogged(String amount) {
+    return '已记录 $amount';
+  }
+
+  @override
+  String get todoHabitRestNotice => '已设为休息日，不打断连续';
+
+  @override
+  String get todoHabitLogDeleted => '已删除这条记录';
+
+  @override
+  String get todoHabitEndedNotice => '已结束打卡，记录都保留';
+
+  @override
+  String get todoHabitDeleteTitle => '删除这个打卡？';
+
+  @override
+  String todoHabitDeleteBody(int days) {
+    return '$days 天的打卡记录会一起删除。';
+  }
+
+  @override
+  String get todoHabitDeletedNotice => '已删除打卡';
+
+  @override
+  String get todoHabitLogCustom => '自定义';
+
+  @override
+  String get todoHabitLogCustomTitle => '记录数值';
+
+  @override
+  String get todoHabitLogAction => '记录';
+
+  @override
+  String get todoHabitCheckIn => '打卡';
+
+  @override
+  String get todoHabitRestAction => '这天休息';
+
+  @override
+  String get todoHabitRestLabel => '休息';
+
+  @override
+  String get todoHabitReached => '已达成';
+
+  @override
+  String todoHabitRemaining(String amount) {
+    return '还差 $amount';
+  }
+
+  @override
+  String todoHabitOver(String amount) {
+    return '超出 $amount';
+  }
+
+  @override
+  String todoHabitAllowance(String amount) {
+    return '还可以 $amount';
+  }
+
+  @override
+  String get todoHabitEnd => '结束打卡';
+
+  @override
+  String get todoHabitResume => '恢复打卡';
+
+  @override
+  String get todoHabitEndedLabel => '已结束';
+
+  @override
+  String todoHabitEndedSection(int count) {
+    return '已结束 · $count';
+  }
+
+  @override
+  String get todoHabitStatCurrentStreak => '当前连续';
+
+  @override
+  String get todoHabitStatBestStreak => '最长连续';
+
+  @override
+  String get todoHabitStatTotal => '累计';
+
+  @override
+  String get todoHabitStatRate30 => '近 30 天完成率';
+
+  @override
+  String todoHabitStreakDays(int count) {
+    return '$count 天';
+  }
+
+  @override
+  String todoHabitStreakWeeks(int count) {
+    return '$count 周';
+  }
+
+  @override
+  String get todoHabitEmpty => '还没有打卡';
+
+  @override
+  String get todoHabitEmptyHint => '点 ＋ 建一个：喝水、跑步、背单词……';
+
+  @override
+  String get todoHabitBackfilled => '补记';
+
+  @override
+  String get todoFocusTodayCardTitle => '今天专注';
+
+  @override
+  String get todoFocusTodayCardSetup => '选时长与待办';
+
+  @override
+  String get todoFocusBackToPage => '回到专注';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    return '连续 $count 天';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return '打卡 · $progress · 结束后自动记入';
+  }
+
+  @override
+  String get todoAchievementsTitle => '成就';
+
+  @override
+  String get todoAchieveRangeWeek => '本周';
+
+  @override
+  String get todoAchieveRangeMonth => '本月';
+
+  @override
+  String get todoAchieveRangeYear => '今年';
+
+  @override
+  String get todoAchieveRangeAll => '全部';
+
+  @override
+  String get todoAchieveRangeLabel => '统计范围';
+
+  @override
+  String todoAchieveSince(String date) {
+    return '从 $date 起';
+  }
+
+  @override
+  String todoAchieveDayUnit(int count) {
+    return '天';
+  }
+
+  @override
+  String get todoAchieveHeroCaption => '做完待办、专注或打卡的日子';
+
+  @override
+  String get todoAchieveHeroCaptionNoFocus => '做完待办或打卡的日子';
+
+  @override
+  String todoAchieveHeroStreak(int count) {
+    return '已经连续 $count 天';
+  }
+
+  @override
+  String get todoAchieveHeroStart => '今天做一件，就能连起来';
+
+  @override
+  String get todoAchieveTileTodos => '完成待办';
+
+  @override
+  String get todoAchieveTileFocus => '专注';
+
+  @override
+  String get todoAchieveTileCheckins => '打卡';
+
+  @override
+  String get todoAchieveTileGoals => '达成目标';
+
+  @override
+  String todoAchieveUnitItems(int count) {
+    return '件';
+  }
+
+  @override
+  String get todoAchieveUnitHours => '小时';
+
+  @override
+  String todoAchieveUnitTimes(int count) {
+    return '次';
+  }
+
+  @override
+  String todoAchieveDelta(String period, String delta) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '比上周 $delta',
+      'month': '比上月同期 $delta',
+      'other': '比去年同期 $delta',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDeltaSame(String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '与上周持平',
+      'month': '与上月同期持平',
+      'other': '与去年同期持平',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDailyAverage(String value) {
+    return '日均 $value';
+  }
+
+  @override
+  String get todoAchieveJourneyTitle => '一路走来';
+
+  @override
+  String todoAchieveJourneyMeta(int days, String date) {
+    return '$days 天 · 从 $date 开始';
+  }
+
+  @override
+  String todoAchieveHours(String value) {
+    return '$value 小时';
+  }
+
+  @override
+  String todoAchieveFocusWeek(String hours) {
+    return '近 7 天 · 共 $hours 小时';
+  }
+
+  @override
+  String get todoAchievePeakTitle => '最专注的时段';
+
+  @override
+  String get todoAchieveFocusStreakTitle => '连续专注';
+
+  @override
+  String get todoAchieveHeatmapTitle => '近半年';
+
+  @override
+  String todoAchieveHeatmapActive(int count) {
+    return '有动静的日子 $count 天';
+  }
+
+  @override
+  String get todoAchieveLess => '少';
+
+  @override
+  String get todoAchieveMore => '多';
+
+  @override
+  String get todoMilestonesTitle => '里程碑';
+
+  @override
+  String todoMilestonesUnlocked(int done, int total) {
+    return '已解锁 $done / $total';
+  }
+
+  @override
+  String get todoMilestoneFirstGoal => '第一次达成';
+
+  @override
+  String todoMilestoneStreak(int count) {
+    return '连续 $count 天';
+  }
+
+  @override
+  String todoMilestoneTodos(int count) {
+    return '完成 $count 件';
+  }
+
+  @override
+  String todoMilestoneFocus(int count) {
+    return '专注 $count 小时';
+  }
+
+  @override
+  String todoMilestoneCheckins(int count) {
+    return '打卡 $count 次';
+  }
+
+  @override
+  String todoMilestoneProgress(int current, int target) {
+    return '$current / $target';
+  }
+
+  @override
+  String get todoMilestoneLocked => '还没解锁';
+
+  @override
+  String todoMilestoneFirstGoalDesc(String habit) {
+    return '$habit 第一次达成目标';
+  }
+
+  @override
+  String todoMilestoneStreakDesc(String habit, int count) {
+    return '$habit 连续 $count 天达成目标';
+  }
+
+  @override
+  String todoMilestoneTodosDesc(int count) {
+    return '一共完成了 $count 件待办';
+  }
+
+  @override
+  String todoMilestoneFocusDesc(int count) {
+    return '累计专注满 $count 小时';
+  }
+
+  @override
+  String todoMilestoneCheckinsDesc(int count) {
+    return '一共打卡 $count 次';
+  }
+
+  @override
+  String get todoAchieveBestsTitle => '个人最佳';
+
+  @override
+  String get todoAchieveBestStreak => '最长连续打卡';
+
+  @override
+  String get todoAchieveBestFocusDay => '单日专注最长';
+
+  @override
+  String get todoAchieveBestTodoDay => '最高产的一天';
+
+  @override
+  String todoAchieveBestHabitDay(String habit) {
+    return '$habit 单日最多';
+  }
+
+  @override
+  String get todoAchieveEmpty => '做完待办、专注或打卡后，这里会记下你走过的每一步';
+
+  @override
+  String get todoMilestoneUnlocked => '解锁里程碑';
+
+  @override
+  String todoMilestoneNext(String name) {
+    return '下一个：$name';
+  }
+
+  @override
+  String get todoMilestoneView => '查看成就';
+
+  @override
+  String get todoMilestoneDismiss => '好的';
+
+  @override
+  String get todoMilestonePopupTitle => '解锁里程碑时庆祝';
+
+  @override
+  String get todoMilestonePopupSubtitle => '连续打卡、累计专注等达成时弹一次';
+
+  @override
+  String get exploreModuleAchievements => '成就';
+
+  @override
+  String get exploreModuleAchievementsDesc => '待办里坚持的天数、专注与里程碑';
+
+  @override
+  String get todoAchieveExploreWeek => '这一周有动静的日子';
+
+  @override
+  String get todoHabitRemindersLabel => '提醒';
+
+  @override
+  String get todoHabitReminderFixed => '定时提醒';
+
+  @override
+  String get todoHabitReminderAddTime => '添加时间';
+
+  @override
+  String get todoHabitReminderInterval => '间隔提醒';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return '开始 $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return '结束 $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow => '开始时间必须早于结束时间。';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    return '$count 小时';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1.5 小时';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return '每 $interval';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return '每 $interval · $start–$end · 进度落后才提醒';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return '提醒 $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => '今天还没打卡';
+
+  @override
+  String get todoHabitReminderEmptyWeek => '本周还没打卡';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return '今天 $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return '本周 $progress';
+  }
+
+  @override
+  String todoHeroHabitProgress(int done, int total) {
+    return '打卡 $done/$total';
+  }
+
+  @override
+  String todoHeroTodoProgress(int done, int total) {
+    return '待办 $done/$total';
+  }
+
+  @override
+  String todoFocusTomatoProgress(int done, int total) {
+    return '番茄 $done / $total';
+  }
+
+  @override
+  String get todoHabitStartTimer => '开始';
+
+  @override
+  String get todoHabitFocusing => '专注中';
+
+  @override
+  String todoHabitCheckedStreak(int streak) {
+    return '已打卡 · 连续 $streak天';
+  }
+
+  @override
+  String todoHabitCheckedWeekStreak(int streak) {
+    return '已打卡 · 连续 $streak周';
+  }
+
+  @override
+  String todoHabitWeekHeader(String range) {
+    return '本周 · $range';
+  }
+
+  @override
+  String get todoHabitCompletionRateLabel => '完成率';
+
+  @override
+  String todoHabitWeekCheckedCount(int done, int total) {
+    return '已打卡 $done / $total 次';
+  }
+
+  @override
+  String todoHabitWeekDeltaUp(int percent) {
+    return '比上周 +$percent%';
+  }
+
+  @override
+  String todoHabitWeekDeltaDown(int percent) {
+    return '比上周 −$percent%';
+  }
+
+  @override
+  String get todoHabitWeekDeltaSame => '与上周持平';
+
+  @override
+  String todoHabitFilterActive(int count) {
+    return '进行中 $count';
+  }
+
+  @override
+  String todoHabitFilterEnded(int count) {
+    return '已结束 $count';
+  }
+
+  @override
+  String get todoHabitDetailReachedToday => '今天已达成';
+
+  @override
+  String todoHabitDetailReachedExtra(String extra) {
+    return '已达成 · 多了 $extra';
+  }
+
+  @override
+  String get todoHabitUndoLastLog => '撤销上一笔';
+
+  @override
+  String get todoHabitCustomEntryPrefix => '这一笔';
+
+  @override
+  String get todoHabitLogOne => '记一笔';
+
+  @override
+  String get todoHabitTodayLogsTitle => '今天的记录';
+
+  @override
+  String todoHabitDayLogsTitle(String day) {
+    return '$day 的记录';
+  }
+
+  @override
+  String todoHabitTotalPrefix(String amount) {
+    return '共 $amount';
+  }
+
+  @override
+  String get todoHabitLogsEmpty => '今天还没有记录，点上面的按钮记一笔。';
+
+  @override
+  String get todoHabitStatRate30Short => '近 30 天达成';
+
+  @override
+  String get todoHabitLast7DaysTitle => '近 7 天';
+
+  @override
+  String todoHabitLast7DaysSummary(String avg) {
+    return '日均 $avg · 虚线为目标';
+  }
+
+  @override
+  String todoHabitHeatmapTotalReached(int count) {
+    return '累计达成 $count 天';
+  }
+
+  @override
+  String get todoHabitRestDayLegend => '休息日';
+
+  @override
+  String get todoHabitDetailRemindersOff => '未开启';
+
+  @override
+  String get todoHabitDetailGoalAndFreq => '目标与频率';
+
+  @override
+  String get todoHabitDetailCalendarLink => '日历与日记';
+
+  @override
+  String get todoHabitDetailCalendarLinkSub => '达成情况显示在当天时间线上';
+
+  @override
+  String get todoHabitBackfillAction => '补打卡';
+
+  @override
+  String get todoHabitRestTodayAction => '今天休息';
+
+  @override
+  String get todoHabitDetailFooterNote =>
+      '休息日不算中断，连续天数照算；每月最多 4 天。补打卡只能补最近 7 天。';
+
+  @override
+  String get todoHabitPreviewCaption => '今日打卡里会这样显示';
+
+  @override
+  String get todoHabitUntitledPreview => '未命名打卡';
+
+  @override
+  String get todoHabitNameLabel => '名称';
+
+  @override
+  String get todoHabitNamePlaceholder => '比如：喝水、跑步、背单词';
+
+  @override
+  String get todoHabitTemplateMeditate => '冥想';
+
+  @override
+  String get todoHabitTemplateSleep => '早睡';
+
+  @override
+  String get todoHabitTemplateVitamin => '吃维生素';
+
+  @override
+  String get todoHabitKindDescCheck => '做了就算：点一下完成，适合早睡、吃药、整理房间。';
+
+  @override
+  String get todoHabitKindDescAmount => '记录数量，一天里可以记很多笔，累计到目标就算达成。';
+
+  @override
+  String get todoHabitKindDescDuration => '用专注计时累计时长，到点自动算达成。';
+
+  @override
+  String get todoHabitDailyGoalLabel => '每天目标';
+
+  @override
+  String get todoHabitWeeklyGoalLabel => '每周目标';
+
+  @override
+  String get todoHabitDailyFocusLabel => '每天专注';
+
+  @override
+  String get todoHabitWeeklyFocusLabel => '每周专注';
+
+  @override
+  String get todoHabitTimerGoalHint => '点“开始”进入专注计时，结束后自动记入；也可以手动补记时长。';
+
+  @override
+  String todoHabitModeAtLeastDesc(String goal) {
+    return '至少：累计到 $goal 就算达成，超出也记着。';
+  }
+
+  @override
+  String todoHabitModeAtMostDesc(String goal) {
+    return '至多：不超过 $goal 就算达成，适合控制咖啡、屏幕时间。';
+  }
+
+  @override
+  String get todoHabitPresetAdd => '+ 添加';
+
+  @override
+  String get todoHabitBasisLabel => '怎么算达成';
+
+  @override
+  String get todoHabitBasisDaily => '每天各自达成';
+
+  @override
+  String get todoHabitBasisWeekly => '按周累计';
+
+  @override
+  String get todoHabitBasisDailyDesc => '每天单独算，今天的量不会带到明天。';
+
+  @override
+  String todoHabitBasisWeeklyDesc(String goal) {
+    return '只看本周总量：本周累计到 $goal 就算达成，哪天多做都行。';
+  }
+
+  @override
+  String get todoHabitScheduleWeeklyPrefix => '每周';
+
+  @override
+  String get todoHabitScheduleAnyDays => '天，哪天都行';
+
+  @override
+  String todoHabitReminderFixedSub(String times) {
+    return '$times · 已达成就不提醒';
+  }
+
+  @override
+  String get todoHabitNoOverdueNote =>
+      '打卡不会逾期：错过的日子只记为没完成，不会堆进“今天”。打卡项单独显示在今天视图的打卡区，不占待办条数。';
+
+  @override
+  String get todoHabitMoreIcons => '更多图标';
+
+  @override
+  String get todoHabitMoreColors => '更多颜色';
+
+  @override
+  String get todoHabitRestoreLog => '恢复';
+
+  @override
+  String get calendarHabitAllDay => '全天';
+
+  @override
   String get diaryCommentQuoteAction => '引用评论';
 
   @override

@@ -58,6 +58,7 @@ class CalendarDayCell extends StatelessWidget {
     this.holiday,
     this.anniversary,
     this.hasOpenTodo = false,
+    this.habitReached = false,
     this.dayMood,
     this.highlightMaxWidth,
   });
@@ -103,6 +104,10 @@ class CalendarDayCell extends StatelessWidget {
 
   /// 这天有未完成的待办（不显示待办时为 false）：数字左上画方框勾角标。
   final bool hasOpenTodo;
+
+  /// 这天有打卡达到了目标（不显示待办时为 false）：没有更要紧的角标时
+  /// 数字左上画打卡的实心圆勾。
+  final bool habitReached;
 
   /// 这天的心情；没有记或不显示时为 null。
   final DayMood? dayMood;
@@ -517,6 +522,7 @@ class CalendarDayCell extends StatelessWidget {
       anniversaryHeart:
           (lunar == null || !subtitleShown) && anniversary != null,
       todoMark: hasOpenTodo,
+      habitMark: habitReached,
       onFill: onFill,
       onPhoto: onPhoto,
     );

@@ -24,6 +24,7 @@ import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../notebooks/controllers/notebook_navigation.dart';
 import '../../notebooks/pages/notebooks_page.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
+import '../../todos/controllers/todo_navigation.dart';
 import '../../widgets/image_viewer_hero.dart';
 import '../../widgets/image_viewer_page.dart';
 import '../models/explore_module_id.dart';
@@ -94,6 +95,9 @@ abstract class ExploreModuleActions {
 
   /// 切到待办 Tab。默认什么都不做（预览与测试）。
   void openTodos() {}
+
+  /// 打开成就页。默认什么都不做（预览与测试）。
+  void openTodoAchievements() {}
 }
 
 /// 把 [ExploreModuleActions] 交给探索页里的卡片。
@@ -264,6 +268,9 @@ class ExplorePageActions extends ExploreModuleActions {
   @override
   void openTodos() =>
       ref.read(homeTabRequestProvider.notifier).request(HomeTab.todos);
+
+  @override
+  void openTodoAchievements() => unawaited(openTodoAchievementsPage(context));
 
   @override
   void openDrafts() {

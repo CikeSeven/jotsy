@@ -16,8 +16,17 @@ import '../providers/todo_reminder_providers.dart';
 Future<void> ensureTodoReminderPermission(
   BuildContext context,
   WidgetRef ref,
+) => ensureTodoReminderPermissionWithContainer(
+  context,
+  ProviderScope.containerOf(context, listen: false),
+);
+
+/// 同 [ensureTodoReminderPermission]，供不持有 [WidgetRef] 的弹窗编排调用。
+Future<void> ensureTodoReminderPermissionWithContainer(
+  BuildContext context,
+  ProviderContainer container,
 ) async {
-  final scheduler = ref.read(todoReminderSchedulerProvider);
+  final scheduler = container.read(todoReminderSchedulerProvider);
   if (scheduler == null) return;
   final allowed = await scheduler.ensurePermission();
   if (allowed || !context.mounted) return;

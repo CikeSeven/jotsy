@@ -1,6 +1,7 @@
 import Darwin
 import Flutter
 import UIKit
+import UserNotifications
 import WebKit
 // 待办提醒：通知按钮在后台 isolate 里处理，要给它注册插件。
 import flutter_local_notifications
@@ -145,6 +146,26 @@ import flutter_local_notifications
           return
         }
         UIApplication.shared.open(url) { opened in result(opened) }
+      case "registerTodoCategory":
+        guard let args = call.arguments as? [String: Any],
+          let id = args["id"] as? String,
+          let rows = args["actions"] as? [[String: String]] else {
+          result(FlutterError(code: "invalid_category", message: nil, details: nil))
+          return
+        }
+        let actions = rows.compactMap { row -> UNNotificationAction? in
+          guard let id = row["id"], let title = row["title"] else { return nil }
+          return UNNotificationAction(identifier: id, title: title, options: [])
+        }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationCategories { current in
+          var categories = Set(current.filter { $0.identifier != id })
+          categories.insert(UNNotificationCategory(
+            identifier: id, actions: actions, intentIdentifiers: [], options: []
+          ))
+          center.setNotificationCategories(categories)
+          DispatchQueue.main.async { result(nil) }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }

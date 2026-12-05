@@ -31,9 +31,12 @@ data class TodoReminderRecord(
   val channelDescription: String,
   val completeLabel: String,
   val snoozeLabel: String,
-  /** False for the daily digest: it is not tied to one to-do, so no complete / snooze buttons. */
+  /** False for the digest and habits without a quick check-in. */
   val actions: Boolean = true,
+  val habitActionLabel: String? = null,
 ) {
+  val isHabit: Boolean get() = payload.startsWith("todo-habit:")
+
   fun toJson(): JSONObject = JSONObject().apply {
     put("id", id)
     put("todoId", todoId)
@@ -54,6 +57,7 @@ data class TodoReminderRecord(
     put("completeLabel", completeLabel)
     put("snoozeLabel", snoozeLabel)
     put("actions", actions)
+    if (habitActionLabel != null) put("habitActionLabel", habitActionLabel)
   }
 
   fun toPendingMap(): Map<String, Any> = mapOf(
@@ -101,6 +105,7 @@ data class TodoReminderRecord(
           completeLabel = obj.optString("completeLabel", "Complete"),
           snoozeLabel = obj.optString("snoozeLabel", "Snooze"),
           actions = obj.optBoolean("actions", true),
+          habitActionLabel = obj.optString("habitActionLabel", "").takeIf { it.isNotBlank() },
         )
       }.getOrNull()
     }
@@ -133,6 +138,7 @@ data class TodoReminderRecord(
         snoozeLabel = (args["snoozeLabel"] as? String)?.takeIf { it.isNotBlank() }
           ?: "Snooze",
         actions = args["actions"] as? Boolean ?: true,
+        habitActionLabel = (args["habitActionLabel"] as? String)?.takeIf { it.isNotBlank() },
       )
     }
   }

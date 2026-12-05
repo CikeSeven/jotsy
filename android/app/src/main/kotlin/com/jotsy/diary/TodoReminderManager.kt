@@ -21,6 +21,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import org.json.JSONObject
+import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -154,7 +155,10 @@ object TodoReminderManager {
   ) {
     val appContext = context.applicationContext
     val stored = if (id >= 0) TodoReminderStore.get(appContext, id) else null
-    val record = stored ?: TodoReminderRecord.fromJsonString(fallbackJson) ?: return
+    // 打卡可能刚在后台达成，已派发的旧广播不能用副本恢复撤销掉的提醒。
+    val record = stored
+      ?: TodoReminderRecord.fromJsonString(fallbackJson)?.takeUnless { it.isHabit }
+      ?: return
     TodoReminderStore.remove(appContext, record.id)
     deliverNotification(appContext, record)
     rearmAllFuture(appContext, nowMillis = nowMillis)
@@ -165,14 +169,18 @@ object TodoReminderManager {
    * Recovers alarms after reboot, app upgrade, clock/timezone shifts, or periodic watchdog runs.
    *
    * Never drops future reminders if exact-alarm permission is absent; falls back to inexact and
-   * re-upgrades once permission returns. Overdue reminders within 24h that have never fired are
-   * delivered immediately once, and older expired entries are pruned.
+   * re-upgrades once permission returns. Overdue regular reminders within 24h that have never
+   * fired are delivered immediately once, and older expired entries are pruned. Overdue habit
+   * reminders are skipped during recovery ([skipOverdueHabits] = true), while periodic watchdog
+   * runs ([skipOverdueHabits] = false) keep still-pending same-day habit records so delayed
+   * inexact alarms can still deliver.
    */
   fun recoverAndRearm(
     context: Context,
     recalculateTimezone: Boolean,
     nowMillis: Long = System.currentTimeMillis(),
     zoneId: ZoneId = ZoneId.systemDefault(),
+    skipOverdueHabits: Boolean = true,
   ) {
     val appContext = context.applicationContext
     val records = TodoReminderStore.loadAll(appContext)
@@ -193,9 +201,17 @@ object TodoReminderManager {
       }
 
       if (record.fireAtMillis <= nowMillis) {
-        TodoReminderStore.remove(appContext, record.id)
-        if (nowMillis - record.fireAtMillis <= OVERDUE_CATCH_UP_WINDOW_MS) {
-          deliverNotification(appContext, record)
+        if (record.isHabit) {
+          val withinWindow = nowMillis - record.fireAtMillis <= OVERDUE_CATCH_UP_WINDOW_MS
+          if (!skipOverdueHabits && withinWindow && isSameLocalDay(record, nowMillis, zoneId)) {
+            continue
+          }
+          TodoReminderStore.remove(appContext, record.id)
+        } else {
+          TodoReminderStore.remove(appContext, record.id)
+          if (nowMillis - record.fireAtMillis <= OVERDUE_CATCH_UP_WINDOW_MS) {
+            deliverNotification(appContext, record)
+          }
         }
       } else {
         armAlarm(
@@ -208,6 +224,21 @@ object TodoReminderManager {
       }
     }
     syncWatchdog(appContext)
+  }
+
+  private fun isSameLocalDay(
+    record: TodoReminderRecord,
+    nowMillis: Long,
+    zoneId: ZoneId,
+  ): Boolean {
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+    if (record.localYear > 0 && record.localMonth in 1..12 && record.localDay in 1..31) {
+      return record.localYear == today.year &&
+        record.localMonth == today.monthValue &&
+        record.localDay == today.dayOfMonth
+    }
+    val fireDay = Instant.ofEpochMilli(record.fireAtMillis).atZone(zoneId).toLocalDate()
+    return fireDay == today
   }
 
   private fun rearmAllFuture(context: Context, nowMillis: Long) {
@@ -314,7 +345,7 @@ object TodoReminderManager {
       requestCode = record.id xor 0x30000000,
       intentAction = ACTION_COMPLETE,
       notificationId = record.id,
-      actionId = "todo.complete",
+      actionId = if (record.habitActionLabel == null) "todo.complete" else "todo.habit.check_in",
       payload = record.payload,
     )
     val snoozeIntent = buildActionPendingIntent(
@@ -344,9 +375,10 @@ object TodoReminderManager {
       )
       .setContentIntent(contentIntent)
     if (record.actions) {
-      builder
-        .addAction(0, record.completeLabel, completeIntent)
-        .addAction(0, record.snoozeLabel, snoozeIntent)
+      builder.addAction(0, record.habitActionLabel ?: record.completeLabel, completeIntent)
+      if (record.habitActionLabel == null) {
+        builder.addAction(0, record.snoozeLabel, snoozeIntent)
+      }
     }
     if (record.body.isNotEmpty()) {
       builder.setStyle(NotificationCompat.BigTextStyle().bigText(record.body))

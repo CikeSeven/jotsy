@@ -23,6 +23,7 @@ import 'explore_random_card.dart';
 import 'explore_recap_card.dart';
 import 'explore_rhythm_card.dart';
 import 'explore_todos_card.dart';
+import 'explore_achievements_card.dart';
 
 /// 按卡片设置与聚合数据建出一张卡片（探索页与自定义页的预览共用）。
 ///
@@ -151,5 +152,7 @@ Widget? buildExploreModule(
       return ExploreCommentsCard(config: config);
     case ExploreModuleId.aiInsight:
       return const ExploreAiInsightCard();
+    case ExploreModuleId.achievements:
+      return const ExploreAchievementsCard();
   }
 }

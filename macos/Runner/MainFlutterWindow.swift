@@ -2,6 +2,7 @@ import Cocoa
 import Darwin
 import FlutterMacOS
 import Network
+import UserNotifications
 
 class MainFlutterWindow: NSWindow {
   private static let frameAutosaveKey = "MainFlutterWindow"
@@ -79,6 +80,7 @@ class MainFlutterWindow: NSWindow {
     registerDesktopWindowChannel(with: flutterViewController)
     registerMemoryChannel(with: flutterViewController)
     registerLanSyncChannel(with: flutterViewController)
+    registerTodoNotificationCategories(with: flutterViewController)
     observeFullScreenNotifications()
     observeMemoryLifecycle()
     observeLanSyncSystemEvents()
@@ -177,6 +179,38 @@ class MainFlutterWindow: NSWindow {
     }
     monitor.start(queue: DispatchQueue(label: "com.jotsy.diary.lan_sync.network_monitor"))
     self.lanSyncPathMonitor = monitor
+  }
+
+  private func registerTodoNotificationCategories(with controller: FlutterViewController) {
+    let channel = FlutterMethodChannel(
+      name: "com.jotsy.diary/notifications",
+      binaryMessenger: controller.engine.binaryMessenger
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "registerTodoCategory" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let args = call.arguments as? [String: Any],
+        let id = args["id"] as? String,
+        let rows = args["actions"] as? [[String: String]] else {
+        result(FlutterError(code: "invalid_category", message: nil, details: nil))
+        return
+      }
+      let actions = rows.compactMap { row -> UNNotificationAction? in
+        guard let id = row["id"], let title = row["title"] else { return nil }
+        return UNNotificationAction(identifier: id, title: title, options: [])
+      }
+      let center = UNUserNotificationCenter.current()
+      center.getNotificationCategories { current in
+        var categories = Set(current.filter { $0.identifier != id })
+        categories.insert(UNNotificationCategory(
+          identifier: id, actions: actions, intentIdentifiers: [], options: []
+        ))
+        center.setNotificationCategories(categories)
+        DispatchQueue.main.async { result(nil) }
+      }
+    }
   }
 
   private func registerMemoryChannel(with controller: FlutterViewController) {

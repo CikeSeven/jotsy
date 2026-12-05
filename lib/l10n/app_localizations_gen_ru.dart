@@ -24168,6 +24168,1018 @@ class AppLocalizationsRu extends AppLocalizations {
   String get localBackupErrorUnknown => 'Непредвиденная ошибка';
 
   @override
+  String get todoViewHabits => 'Привычки';
+
+  @override
+  String todoHabitHeroRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Осталось $count на сегодня',
+      many: 'Осталось $count на сегодня',
+      few: 'Осталось $count на сегодня',
+      one: 'Осталась $count на сегодня',
+      zero: 'На сегодня всё',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitTodayTitle => 'Привычки на сегодня';
+
+  @override
+  String get todoHabitTodayAllDone => 'Все привычки выполнены';
+
+  @override
+  String get todoHabitSeeAll => 'Все';
+
+  @override
+  String get todoHabitNew => 'Новая привычка';
+
+  @override
+  String get todoHabitEdit => 'Изменить привычку';
+
+  @override
+  String get todoHabitNameHint => 'Название, например «Пить воду»';
+
+  @override
+  String get todoHabitTemplateWater => 'Пить воду';
+
+  @override
+  String get todoHabitTemplateRun => 'Бег';
+
+  @override
+  String get todoHabitTemplateWords => 'Учить слова';
+
+  @override
+  String get todoHabitTemplateRead => 'Чтение';
+
+  @override
+  String get todoHabitKindLabel => 'Тип';
+
+  @override
+  String get todoHabitKindCheck => 'Отметка';
+
+  @override
+  String get todoHabitKindAmount => 'Количество';
+
+  @override
+  String get todoHabitKindDuration => 'Время';
+
+  @override
+  String get todoHabitGoalLabel => 'Цель';
+
+  @override
+  String get todoHabitPeriodDayShort => 'В день';
+
+  @override
+  String get todoHabitPeriodWeekShort => 'В неделю';
+
+  @override
+  String get todoHabitModeAtLeast => 'Не менее';
+
+  @override
+  String get todoHabitModeAtMost => 'Не более';
+
+  @override
+  String get todoHabitModeAtMostHint =>
+      'Засчитывается, пока вы не превысили цель: например, меньше кофе или экранного времени.';
+
+  @override
+  String get todoHabitPeriodWeekHint =>
+      'Достаточно набрать цель за неделю (пн–вс), в любые дни.';
+
+  @override
+  String get todoHabitGoalHint => 'Значение';
+
+  @override
+  String get todoHabitUnitHint => 'Ед.';
+
+  @override
+  String get todoHabitMinutesUnit => 'мин';
+
+  @override
+  String todoHabitTimesUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'раза',
+      many: 'раз',
+      few: 'раза',
+      one: 'раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitDaysPerWeekUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'дня в неделю',
+      many: 'дней в неделю',
+      few: 'дня в неделю',
+      one: 'день в неделю',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitScheduleLabel => 'Дни';
+
+  @override
+  String get todoHabitScheduleDaily => 'Каждый день';
+
+  @override
+  String get todoHabitScheduleWeekdays => 'По дням';
+
+  @override
+  String get todoHabitScheduleTimes => 'Дней в неделю';
+
+  @override
+  String todoHabitTimesPerWeek(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня в неделю',
+      many: '$count дней в неделю',
+      few: '$count дня в неделю',
+      one: '$count день в неделю',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitPeriodWeek => 'За неделю';
+
+  @override
+  String get todoHabitWeekdaySeparator => ', ';
+
+  @override
+  String get todoHabitPresetsLabel => 'Быстрое добавление';
+
+  @override
+  String get todoHabitPresetsHint => 'Например, 250 500 (до 4)';
+
+  @override
+  String todoHabitTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count раза',
+      many: '$count раз',
+      few: '$count раза',
+      one: '$count раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitProgressTimes(String current, String goal) {
+    return '$current / $goal раз';
+  }
+
+  @override
+  String todoHabitProgressMinutes(String current, String goal) {
+    return '$current / $goal мин';
+  }
+
+  @override
+  String todoHabitGoalAtLeast(String amount) {
+    return 'Не менее $amount';
+  }
+
+  @override
+  String todoHabitGoalAtMost(String amount) {
+    return 'Не более $amount';
+  }
+
+  @override
+  String get todoHabitChecked => 'Отмечено';
+
+  @override
+  String todoHabitLogged(String amount) {
+    return 'Записано: $amount';
+  }
+
+  @override
+  String get todoHabitRestNotice => 'День отдыха отмечен, серия не прервётся';
+
+  @override
+  String get todoHabitLogDeleted => 'Запись удалена';
+
+  @override
+  String get todoHabitEndedNotice => 'Привычка завершена, история сохранена';
+
+  @override
+  String get todoHabitDeleteTitle => 'Удалить привычку?';
+
+  @override
+  String todoHabitDeleteBody(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Записи за $days дня тоже будут удалены.',
+      many: 'Записи за $days дней тоже будут удалены.',
+      few: 'Записи за $days дня тоже будут удалены.',
+      one: 'Записи за $days день тоже будут удалены.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitDeletedNotice => 'Привычка удалена';
+
+  @override
+  String get todoHabitLogCustom => 'Своё';
+
+  @override
+  String get todoHabitLogCustomTitle => 'Записать значение';
+
+  @override
+  String get todoHabitLogAction => 'Записать';
+
+  @override
+  String get todoHabitCheckIn => 'Отметить';
+
+  @override
+  String get todoHabitRestAction => 'День отдыха';
+
+  @override
+  String get todoHabitRestLabel => 'Отдых';
+
+  @override
+  String get todoHabitReached => 'Цель достигнута';
+
+  @override
+  String todoHabitRemaining(String amount) {
+    return 'Осталось $amount';
+  }
+
+  @override
+  String todoHabitOver(String amount) {
+    return 'Превышено на $amount';
+  }
+
+  @override
+  String todoHabitAllowance(String amount) {
+    return 'Ещё можно $amount';
+  }
+
+  @override
+  String get todoHabitEnd => 'Завершить';
+
+  @override
+  String get todoHabitResume => 'Возобновить';
+
+  @override
+  String get todoHabitEndedLabel => 'Завершена';
+
+  @override
+  String todoHabitEndedSection(int count) {
+    return 'Завершённые · $count';
+  }
+
+  @override
+  String get todoHabitStatCurrentStreak => 'Текущая серия';
+
+  @override
+  String get todoHabitStatBestStreak => 'Лучшая серия';
+
+  @override
+  String get todoHabitStatTotal => 'Всего';
+
+  @override
+  String get todoHabitStatRate30 => 'За 30 дней';
+
+  @override
+  String todoHabitStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoHabitStreakWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count недели',
+      many: '$count недель',
+      few: '$count недели',
+      one: '$count неделя',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitEmpty => 'Привычек пока нет';
+
+  @override
+  String get todoHabitEmptyHint => 'Нажмите +, чтобы начать: вода, бег, слова…';
+
+  @override
+  String get todoHabitBackfilled => 'Задним числом';
+
+  @override
+  String get todoFocusTodayCardTitle => 'Фокус сегодня';
+
+  @override
+  String get todoFocusTodayCardSetup => 'Выбрать длительность и задачу';
+
+  @override
+  String get todoFocusBackToPage => 'Вернуться к фокусу';
+
+  @override
+  String todoFocusStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня подряд',
+      many: '$count дней подряд',
+      few: '$count дня подряд',
+      one: '$count день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoFocusHabitPickerMeta(String progress) {
+    return 'Привычка · $progress · запишется по окончании';
+  }
+
+  @override
+  String get todoAchievementsTitle => 'Достижения';
+
+  @override
+  String get todoAchieveRangeWeek => 'Неделя';
+
+  @override
+  String get todoAchieveRangeMonth => 'Месяц';
+
+  @override
+  String get todoAchieveRangeYear => 'Год';
+
+  @override
+  String get todoAchieveRangeAll => 'Всё время';
+
+  @override
+  String get todoAchieveRangeLabel => 'Период';
+
+  @override
+  String todoAchieveSince(String date) {
+    return 'С $date';
+  }
+
+  @override
+  String todoAchieveDayUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'дня',
+      many: 'дней',
+      few: 'дня',
+      one: 'день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveHeroCaption =>
+      'Дни, когда вы закрыли дело, сфокусировались или отметились';
+
+  @override
+  String get todoAchieveHeroCaptionNoFocus =>
+      'Дни, когда вы закрыли дело или отметились';
+
+  @override
+  String todoAchieveHeroStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня подряд',
+      many: '$count дней подряд',
+      few: '$count дня подряд',
+      one: '$count день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveHeroStart =>
+      'Сделайте сегодня одно дело — и серия начнётся';
+
+  @override
+  String get todoAchieveTileTodos => 'Сделано дел';
+
+  @override
+  String get todoAchieveTileFocus => 'Фокус';
+
+  @override
+  String get todoAchieveTileCheckins => 'Отметки';
+
+  @override
+  String get todoAchieveTileGoals => 'Цели достигнуты';
+
+  @override
+  String todoAchieveUnitItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'дела',
+      many: 'дел',
+      few: 'дела',
+      one: 'дело',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveUnitHours => 'ч';
+
+  @override
+  String todoAchieveUnitTimes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'раза',
+      many: 'раз',
+      few: 'раза',
+      one: 'раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDelta(String period, String delta) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': '$delta к прошлой неделе',
+      'month': '$delta к прошлому месяцу',
+      'other': '$delta к прошлому году',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDeltaSame(String period) {
+    String _temp0 = intl.Intl.selectLogic(period, {
+      'week': 'Как на прошлой неделе',
+      'month': 'Как в прошлом месяце',
+      'other': 'Как в прошлом году',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String todoAchieveDailyAverage(String value) {
+    return '$value в день';
+  }
+
+  @override
+  String get todoAchieveJourneyTitle => 'Пройденный путь';
+
+  @override
+  String todoAchieveJourneyMeta(int days, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days дня',
+      many: '$days дней',
+      few: '$days дня',
+      one: '$days день',
+    );
+    return '$_temp0 · с $date';
+  }
+
+  @override
+  String todoAchieveHours(String value) {
+    return '$value ч';
+  }
+
+  @override
+  String todoAchieveFocusWeek(String hours) {
+    return 'За 7 дней · $hours ч';
+  }
+
+  @override
+  String get todoAchievePeakTitle => 'Пик фокуса';
+
+  @override
+  String get todoAchieveFocusStreakTitle => 'Фокус подряд';
+
+  @override
+  String get todoAchieveHeatmapTitle => 'Последние полгода';
+
+  @override
+  String todoAchieveHeatmapActive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count активных дня',
+      many: '$count активных дней',
+      few: '$count активных дня',
+      one: '$count активный день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoAchieveLess => 'Меньше';
+
+  @override
+  String get todoAchieveMore => 'Больше';
+
+  @override
+  String get todoMilestonesTitle => 'Вехи';
+
+  @override
+  String todoMilestonesUnlocked(int done, int total) {
+    return 'Открыто $done из $total';
+  }
+
+  @override
+  String get todoMilestoneFirstGoal => 'Первая цель';
+
+  @override
+  String todoMilestoneStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня подряд',
+      many: '$count дней подряд',
+      few: '$count дня подряд',
+      one: '$count день подряд',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneTodos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дела сделано',
+      many: '$count дел сделано',
+      few: '$count дела сделано',
+      one: '$count дело сделано',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneFocus(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count часа фокуса',
+      many: '$count часов фокуса',
+      few: '$count часа фокуса',
+      one: '$count час фокуса',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneCheckins(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count отметки',
+      many: '$count отметок',
+      few: '$count отметки',
+      one: '$count отметка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoMilestoneProgress(int current, int target) {
+    return '$current / $target';
+  }
+
+  @override
+  String get todoMilestoneLocked => 'Ещё не открыто';
+
+  @override
+  String todoMilestoneFirstGoalDesc(String habit) {
+    return '$habit: цель достигнута впервые';
+  }
+
+  @override
+  String todoMilestoneStreakDesc(String habit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$habit: цель достигнута $_temp0 подряд';
+  }
+
+  @override
+  String todoMilestoneTodosDesc(int count) {
+    return 'Всего сделано дел: $count';
+  }
+
+  @override
+  String todoMilestoneFocusDesc(int count) {
+    return 'Всего часов фокуса: $count';
+  }
+
+  @override
+  String todoMilestoneCheckinsDesc(int count) {
+    return 'Всего отметок: $count';
+  }
+
+  @override
+  String get todoAchieveBestsTitle => 'Личные рекорды';
+
+  @override
+  String get todoAchieveBestStreak => 'Самая длинная серия';
+
+  @override
+  String get todoAchieveBestFocusDay => 'Больше всего фокуса за день';
+
+  @override
+  String get todoAchieveBestTodoDay => 'Самый продуктивный день';
+
+  @override
+  String todoAchieveBestHabitDay(String habit) {
+    return '$habit: лучший день';
+  }
+
+  @override
+  String get todoAchieveEmpty =>
+      'Закройте дело, сфокусируйтесь или отметьтесь — и здесь появится ваш путь';
+
+  @override
+  String get todoMilestoneUnlocked => 'Новая веха';
+
+  @override
+  String todoMilestoneNext(String name) {
+    return 'Далее: $name';
+  }
+
+  @override
+  String get todoMilestoneView => 'К достижениям';
+
+  @override
+  String get todoMilestoneDismiss => 'Отлично';
+
+  @override
+  String get todoMilestonePopupTitle => 'Праздновать вехи';
+
+  @override
+  String get todoMilestonePopupSubtitle =>
+      'Показывать один раз при серии, сумме фокуса и т. п.';
+
+  @override
+  String get exploreModuleAchievements => 'Достижения';
+
+  @override
+  String get exploreModuleAchievementsDesc =>
+      'Активные дни, фокус и вехи из дел';
+
+  @override
+  String get todoAchieveExploreWeek => 'Активные дни на этой неделе';
+
+  @override
+  String get todoHabitRemindersLabel => 'Напоминания';
+
+  @override
+  String get todoHabitReminderFixed => 'По времени';
+
+  @override
+  String get todoHabitReminderAddTime => 'Добавить время';
+
+  @override
+  String get todoHabitReminderInterval => 'Через интервалы';
+
+  @override
+  String todoHabitReminderStart(String time) {
+    return 'Начало $time';
+  }
+
+  @override
+  String todoHabitReminderEnd(String time) {
+    return 'Конец $time';
+  }
+
+  @override
+  String get todoHabitReminderInvalidWindow =>
+      'Время начала должно быть раньше времени окончания.';
+
+  @override
+  String todoHabitReminderHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count часа',
+      many: '$count часов',
+      few: '$count часа',
+      one: '$count час',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoHabitReminderHourAndHalf => '1,5 часа';
+
+  @override
+  String todoHabitReminderEvery(String interval) {
+    return 'Интервал $interval';
+  }
+
+  @override
+  String todoHabitReminderWindowSummary(
+    String interval,
+    String start,
+    String end,
+  ) {
+    return 'Интервал $interval · $start–$end · Только при отставании';
+  }
+
+  @override
+  String todoHabitReminderSummary(String times) {
+    return 'Напоминания $times';
+  }
+
+  @override
+  String get todoHabitReminderEmptyDay => 'Сегодня ещё нет отметок';
+
+  @override
+  String get todoHabitReminderEmptyWeek => 'На этой неделе ещё нет отметок';
+
+  @override
+  String todoHabitReminderProgressDay(String progress) {
+    return 'Сегодня $progress';
+  }
+
+  @override
+  String todoHabitReminderProgressWeek(String progress) {
+    return 'На этой неделе $progress';
+  }
+
+  @override
+  String todoHeroHabitProgress(int done, int total) {
+    return 'Привычки $done/$total';
+  }
+
+  @override
+  String todoHeroTodoProgress(int done, int total) {
+    return 'Дела $done/$total';
+  }
+
+  @override
+  String todoFocusTomatoProgress(int done, int total) {
+    return 'Помодоро $done / $total';
+  }
+
+  @override
+  String get todoHabitStartTimer => 'Начать';
+
+  @override
+  String get todoHabitFocusing => 'Фокус';
+
+  @override
+  String todoHabitCheckedStreak(int streak) {
+    return 'Выполнено · $streak дн.';
+  }
+
+  @override
+  String todoHabitCheckedWeekStreak(int streak) {
+    return 'Выполнено · $streak нед.';
+  }
+
+  @override
+  String todoHabitWeekHeader(String range) {
+    return 'Эта неделя · $range';
+  }
+
+  @override
+  String get todoHabitCompletionRateLabel => 'Выполнение';
+
+  @override
+  String todoHabitWeekCheckedCount(int done, int total) {
+    return 'Отметок $done / $total';
+  }
+
+  @override
+  String todoHabitWeekDeltaUp(int percent) {
+    return 'к прошлой неделе +$percent%';
+  }
+
+  @override
+  String todoHabitWeekDeltaDown(int percent) {
+    return 'к прошлой неделе −$percent%';
+  }
+
+  @override
+  String get todoHabitWeekDeltaSame => 'Как на прошлой неделе';
+
+  @override
+  String todoHabitFilterActive(int count) {
+    return 'Активные $count';
+  }
+
+  @override
+  String todoHabitFilterEnded(int count) {
+    return 'Завершённые $count';
+  }
+
+  @override
+  String get todoHabitDetailReachedToday => 'Цель на сегодня выполнена';
+
+  @override
+  String todoHabitDetailReachedExtra(String extra) {
+    return 'Выполнено · +$extra';
+  }
+
+  @override
+  String get todoHabitUndoLastLog => 'Отменить последнюю запись';
+
+  @override
+  String get todoHabitCustomEntryPrefix => 'Эта запись';
+
+  @override
+  String get todoHabitLogOne => 'Записать';
+
+  @override
+  String get todoHabitTodayLogsTitle => 'Записи за сегодня';
+
+  @override
+  String todoHabitDayLogsTitle(String day) {
+    return 'Записи за $day';
+  }
+
+  @override
+  String todoHabitTotalPrefix(String amount) {
+    return 'Всего $amount';
+  }
+
+  @override
+  String get todoHabitLogsEmpty =>
+      'Пока нет записей. Нажмите кнопку выше, чтобы добавить.';
+
+  @override
+  String get todoHabitStatRate30Short => 'За 30 дней';
+
+  @override
+  String get todoHabitLast7DaysTitle => 'За 7 дней';
+
+  @override
+  String todoHabitLast7DaysSummary(String avg) {
+    return 'В среднем $avg · Пунктир — цель';
+  }
+
+  @override
+  String todoHabitHeatmapTotalReached(int count) {
+    return 'Достигнуто $count дн.';
+  }
+
+  @override
+  String get todoHabitRestDayLegend => 'День отдыха';
+
+  @override
+  String get todoHabitDetailRemindersOff => 'Выкл.';
+
+  @override
+  String get todoHabitDetailGoalAndFreq => 'Цель и расписание';
+
+  @override
+  String get todoHabitDetailCalendarLink => 'Календарь и дневник';
+
+  @override
+  String get todoHabitDetailCalendarLinkSub =>
+      'Достижения отображаются в ленте этого дня';
+
+  @override
+  String get todoHabitBackfillAction => 'Дописать';
+
+  @override
+  String get todoHabitRestTodayAction => 'Отдохнуть сегодня';
+
+  @override
+  String get todoHabitDetailFooterNote =>
+      'Дни отдыха не прерывают серию (до 4 в месяц). Дописать можно за последние 7 дней.';
+
+  @override
+  String get todoHabitPreviewCaption =>
+      'Так карточка будет выглядеть в «Сегодня»';
+
+  @override
+  String get todoHabitUntitledPreview => 'Без названия';
+
+  @override
+  String get todoHabitNameLabel => 'Название';
+
+  @override
+  String get todoHabitNamePlaceholder => 'Например: вода, бег, слова';
+
+  @override
+  String get todoHabitTemplateMeditate => 'Медитация';
+
+  @override
+  String get todoHabitTemplateSleep => 'Лечь пораньше';
+
+  @override
+  String get todoHabitTemplateVitamin => 'Витамины';
+
+  @override
+  String get todoHabitKindDescCheck =>
+      'Одно нажатие — и готово. Подходит для витаминов, раннего сна и порядка.';
+
+  @override
+  String get todoHabitKindDescAmount =>
+      'Записывайте количество за несколько подходов в день до достижения цели.';
+
+  @override
+  String get todoHabitKindDescDuration =>
+      'Копите минуты с таймером фокуса — цель зачтётся автоматически.';
+
+  @override
+  String get todoHabitDailyGoalLabel => 'Цель на день';
+
+  @override
+  String get todoHabitWeeklyGoalLabel => 'Цель на неделю';
+
+  @override
+  String get todoHabitDailyFocusLabel => 'Фокус в день';
+
+  @override
+  String get todoHabitWeeklyFocusLabel => 'Фокус в неделю';
+
+  @override
+  String get todoHabitTimerGoalHint =>
+      'Нажмите «Начать», чтобы запустить фокус с автозаписью, или добавьте минуты вручную.';
+
+  @override
+  String todoHabitModeAtLeastDesc(String goal) {
+    return 'Не менее: достигните $goal для выполнения; сверх цели тоже записывается.';
+  }
+
+  @override
+  String todoHabitModeAtMostDesc(String goal) {
+    return 'Не более: уложитесь в $goal. Удобно для кофе или экранного времени.';
+  }
+
+  @override
+  String get todoHabitPresetAdd => '+ Добавить';
+
+  @override
+  String get todoHabitBasisLabel => 'Как засчитывать цель';
+
+  @override
+  String get todoHabitBasisDaily => 'Каждый день отдельно';
+
+  @override
+  String get todoHabitBasisWeekly => 'Сумма за неделю';
+
+  @override
+  String get todoHabitBasisDailyDesc =>
+      'Считается за каждый день отдельно, остаток на завтра не переносится.';
+
+  @override
+  String todoHabitBasisWeeklyDesc(String goal) {
+    return 'Учитывается сумма за неделю: достигните $goal в любые дни.';
+  }
+
+  @override
+  String get todoHabitScheduleWeeklyPrefix => 'В неделю';
+
+  @override
+  String get todoHabitScheduleAnyDays => 'дн., любые дни';
+
+  @override
+  String todoHabitReminderFixedSub(String times) {
+    return '$times · Без уведомлений после достижения';
+  }
+
+  @override
+  String get todoHabitNoOverdueNote =>
+      'Привычки не бывают просроченными: пропущенные дни не накапливаются в «Сегодня» и не входят в счётчик дел.';
+
+  @override
+  String get todoHabitMoreIcons => 'Другие значки';
+
+  @override
+  String get todoHabitMoreColors => 'Другие цвета';
+
+  @override
+  String get todoHabitRestoreLog => 'Восстановить';
+
+  @override
+  String get calendarHabitAllDay => 'Весь день';
+
+  @override
   String get diaryCommentQuoteAction => 'Комментировать цитату';
 
   @override

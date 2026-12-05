@@ -64,7 +64,11 @@ class TodoReminderWatchdogWorker(
   params: WorkerParameters,
 ) : Worker(context, params) {
   override fun doWork(): Result {
-    TodoReminderManager.recoverAndRearm(applicationContext, recalculateTimezone = false)
+    TodoReminderManager.recoverAndRearm(
+      applicationContext,
+      recalculateTimezone = false,
+      skipOverdueHabits = false,
+    )
     return Result.success()
   }
 }

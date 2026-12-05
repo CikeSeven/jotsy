@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'todo_focus_notifications.dart';
 import 'todo_notification_gateway.dart';
@@ -41,28 +42,27 @@ class DesktopTodoNotificationGateway extends PluginTodoNotificationGateway {
 
   @override
   Future<void> schedule(TodoNotificationRequest request) async {
+    final details = await notificationDetailsFor(request);
     _timers.remove(request.id)?.timer.cancel();
     final delay = request.reminder.fireAt.difference(now());
     if (delay.isNegative) return;
     final timer = Timer(delay, () {
       _timers.remove(request.id);
-      unawaited(_show(request));
+      unawaited(_show(request, details));
     });
     _timers[request.id] = (timer: timer, payload: request.payload);
   }
 
-  Future<void> _show(TodoNotificationRequest request) async {
+  Future<void> _show(
+    TodoNotificationRequest request,
+    NotificationDetails details,
+  ) async {
     try {
       await plugin.show(
         id: request.id,
         title: request.reminder.title,
         body: request.body,
-        notificationDetails: todoNotificationDetails(
-          texts: texts,
-          snoozeMinutes: request.snoozeMinutes,
-          hideOnLockScreen: request.hideOnLockScreen,
-          actions: !request.reminder.digest,
-        ),
+        notificationDetails: details,
         payload: request.payload,
       );
     } catch (error) {

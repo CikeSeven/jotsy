@@ -212,6 +212,9 @@ List<TodoGroup> buildTodoGroups({
             rows: entry.value,
           ),
       ];
+    case TodoSmartView.habits:
+      // 打卡视图不列待办行（打卡自己的列表见 todo_habit_view_slivers）。
+      return const <TodoGroup>[];
     case TodoSmartView.inbox:
     case null:
       final listId = view.listId;

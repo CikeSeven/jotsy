@@ -148,6 +148,45 @@ mixin _AppDatabaseTodoHabitOps on _$AppDatabase {
     });
   }
 
+  /// 一段专注记下后，若它专注的是一个进行中的“计时”打卡，把专注的分钟数
+  /// （四舍五入、至少 1）记成一笔，算在结束那天、时刻为结束时刻，并在
+  /// `metadata` 里写明来自哪段专注。返回记录的业务 id；不是计时打卡（普通
+  /// 待办、打勾 / 数值打卡、已结束或已删除的打卡）时为 null。
+  ///
+  /// 只在本机记下专注的那一刻调用：同步与恢复写入的专注记录不经这里，对应
+  /// 的打卡记录随打卡记录本身同步过来，不会重复。
+  Future<String?> addTodoFocusCheckin({
+    required String todoId,
+    required String sessionId,
+    required int focusedSeconds,
+    required DateTime endedAt,
+  }) {
+    return transaction(() async {
+      final row =
+          await (select(todos)..where(
+                (t) =>
+                    t.todoId.equals(todoId) &
+                    t.habit.isNotNull() &
+                    t.completedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (row == null) return null;
+      if (TodoHabit.decode(row.habit)?.kind != TodoHabitKind.duration) {
+        return null;
+      }
+      final minutes = max(1, (focusedSeconds / 60).round());
+      return addTodoCheckin(
+        TodoCheckinInput(
+          todoId: todoId,
+          day: endedAt,
+          value: minutes.toDouble(),
+          focusSessionId: sessionId,
+          at: endedAt,
+        ),
+      );
+    });
+  }
+
   /// 记一次打卡，返回业务 id；打卡不存在（已被删）时为 null。同一天已请过
   /// 休息时再请返回原来那条，不重复写。
   Future<String?> addTodoCheckin(TodoCheckinInput input) {
@@ -225,6 +264,18 @@ mixin _AppDatabaseTodoHabitOps on _$AppDatabase {
           ..orderBy(_checkinOrder()))
         .watch();
   }
+
+  /// 通知动作仅需要这一个打卡的本周记录。
+  Future<List<TodoCheckinRow>> getTodoCheckinsSince(
+    String todoId,
+    DateTime from,
+  ) =>
+      (select(todoCheckins)..where(
+            (t) =>
+                t.todoId.equals(todoId) &
+                t.day.isBiggerOrEqualValue(formatAnniversaryDate(from)),
+          ))
+          .get();
 
   /// 算在 [from]–[to]（都含当天）的记录，不分打卡（今天、日历与成就用）。
   Stream<List<TodoCheckinRow>> watchTodoCheckinsBetween(

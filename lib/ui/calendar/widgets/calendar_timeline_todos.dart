@@ -5,6 +5,8 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
 import '../../todos/viewmodels/todo_groups.dart';
+import '../../todos/viewmodels/todo_habit_board.dart';
+import '../../todos/viewmodels/todo_habit_calendar.dart';
 import '../../todos/widgets/todo_group_header.dart';
 import '../../todos/widgets/todo_tile.dart';
 import 'calendar_timeline_rail.dart';
@@ -21,6 +23,9 @@ class CalendarTimelineTodos {
     required this.onAdd,
     required this.onMoveOverdueToToday,
     this.overdue = const <TodoCalendarEntry>[],
+    this.habits = const <TodoHabitMoment>[],
+    this.dueTodayHabits = const <TodoHabitEntry>[],
+    this.onOpenHabit,
   });
 
   /// 选中日的待办（[TodoCalendarIndex.entriesOn]）。
@@ -44,14 +49,30 @@ class CalendarTimelineTodos {
   /// 逾期组的“全部改到今天”。
   final ValueChanged<List<TodoRow>> onMoveOverdueToToday;
 
+  /// 选中日达到目标的打卡（[TodoHabitCalendarIndex.momentsOn]）。
+  final List<TodoHabitMoment> habits;
+
+  /// 选中今天且时间线非空时顶部“今日打卡”总览卡的应打列表；其他日子为空。
+  final List<TodoHabitEntry> dueTodayHabits;
+
+  /// 点打卡打开它的详情（参数为打卡的业务 id）。
+  final ValueChanged<String>? onOpenHabit;
+
+  /// 这天时间线上有没有待办方面的内容（待办、逾期或打卡达成）。只有打卡
+  /// 达成的日子也排时间线，不显示空状态。
+  bool get isNotEmpty =>
+      entries.isNotEmpty || overdue.isNotEmpty || habits.isNotEmpty;
+
   /// 内容签名：勾选、改动、换日后时间线交叉淡入。
-  String get signature => <TodoCalendarEntry>[...overdue, ...entries]
-      .map(
-        (TodoCalendarEntry entry) =>
-            '${entry.row.todoId}:${entry.occurrence.millisecondsSinceEpoch}:'
-            '${entry.done}:${entry.row.updatedAt.millisecondsSinceEpoch}',
-      )
-      .join('|');
+  String get signature => <String>[
+    for (final entry in <TodoCalendarEntry>[...overdue, ...entries])
+      '${entry.row.todoId}:${entry.occurrence.millisecondsSinceEpoch}:'
+          '${entry.done}:${entry.row.updatedAt.millisecondsSinceEpoch}',
+    for (final moment in habits)
+      '${moment.key}:${moment.minute}:${moment.value}:${moment.title}',
+    for (final item in dueTodayHabits)
+      'due:${item.id}:${item.progress.current.value}:${item.settledToday}',
+  ].join('|');
 
   /// 时间线上的一条待办：与待办页同一种行（[TodoTile]），线从方框左侧经过、
   /// 锚点对着方框中心。重复待办以后的某一次方框淡化、不能勾选。

@@ -18,14 +18,16 @@ import 'todo_list_callbacks.dart';
 ///
 /// - 手机：左右滑各自按设置（[TodoListRowState.swipeLeft] /
 ///   [TodoListRowState.swipeRight]）执行完成 / 恢复、改期、移到清单、更改
-///   优先级、删除或无操作；会移走行或重置状态的动作（完成 / 恢复、删除）
-///   滑出收起，弹出面板的动作（改期、移到清单、更改优先级）松手即回调、
-///   这一行弹回原位；设为无操作的方向不拦截拖动，留给首页 PageView 切页；
+///   优先级、开始专注、删除或无操作；会移走行或重置状态的动作（完成 /
+///   恢复、删除）滑出收起，弹出面板或打开页面的动作（改期、移到清单、更改
+///   优先级、开始专注）松手即回调、这一行弹回原位；设为无操作的方向（以及
+///   专注计时关着、已完成的行上的“开始专注”）不拦截拖动，留给首页
+///   PageView 切页；
 /// - 桌面：右键菜单；鼠标悬停时行尾浮出改期与删除（[TodoHoverActions]）；
 ///   按住拖动可把这一行（多选时是全部选中的）拖到左栏的今天、收集箱或清单
 ///   上（[TodoRowDraggable]）；键盘焦点行挂上 [TodoListRowState.cursorKey]；
-/// - 读屏：整行挂着完成 / 恢复、改期、移到清单、更改优先级、删除动作，与
-///   滑动和右键菜单等价。
+/// - 读屏：整行挂着完成 / 恢复、改期、移到清单、更改优先级、删除动作（专注
+///   计时开着时还有开始专注），与滑动和右键菜单等价。
 ///
 /// 多选时不挂滑动、右键与读屏动作（点行只切换选中），桌面仍可拖动选中的。
 class TodoListTile extends StatelessWidget {
@@ -82,6 +84,15 @@ class TodoListTile extends StatelessWidget {
       collapseOnSwipe: false,
       onSwiped: () => callbacks.onSetPriority(row),
     ),
+    // 已完成的不专注：这一侧不拦截拖动。
+    TodoSwipeAction.focus when done || !state.focusEnabled => null,
+    TodoSwipeAction.focus => SwipeActionSpec(
+      icon: FontAwesomeIcons.stopwatch,
+      actionColor: scheme.primary,
+      actionIconColor: scheme.onPrimary,
+      collapseOnSwipe: false,
+      onSwiped: () => callbacks.onFocus(row),
+    ),
     TodoSwipeAction.delete => SwipeActionSpec(
       icon: FontAwesomeIcons.trashCan,
       actionColor: scheme.errorContainer,
@@ -124,6 +135,9 @@ class TodoListTile extends StatelessWidget {
             callbacks.onMoveToList(row),
         CustomSemanticsAction(label: l10n.todoSwipeActionPriority): () =>
             callbacks.onSetPriority(row),
+        if (state.focusEnabled && !done)
+          CustomSemanticsAction(label: l10n.todoFocusAction): () =>
+              callbacks.onFocus(row),
         CustomSemanticsAction(label: l10n.commonDelete): () =>
             callbacks.onDelete(row),
       },

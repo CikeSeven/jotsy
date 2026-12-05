@@ -39,6 +39,23 @@ class _ColorPalettePickerState extends State<ColorPalettePicker> {
     fallbackColorIndex: 0,
   ).familyIndex;
 
+  @override
+  void didUpdateWidget(ColorPalettePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.selectedColor;
+    if (next != oldWidget.selectedColor && next != null) {
+      final resolved = resolveColorPaletteSelection(
+        initialColor: next,
+        fallbackFamilyIndex: _familyIndex,
+        fallbackColorIndex: 0,
+        preserveUnknownColor: false,
+      );
+      if (resolved.colorValue == next) {
+        _familyIndex = resolved.familyIndex;
+      }
+    }
+  }
+
   void _selectFamily(int index) {
     setState(() => _familyIndex = index);
     widget.onSelected(kColorPaletteFamilies[index].colors[0].toARGB32());

@@ -16,6 +16,8 @@ import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_detail_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/diary_drafts_harness.dart'
+    show FakeDiaryMediaCleanupService;
 import 'todos_page_harness.dart' show settleTodos;
 
 void main() {
@@ -52,6 +54,9 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           settingsServiceProvider.overrideWith((_) async => settings),
+          diaryMediaCleanupServiceProvider.overrideWithValue(
+            FakeDiaryMediaCleanupService(),
+          ),
           todoNotificationGatewayProvider.overrideWithValue(null),
         ],
       );

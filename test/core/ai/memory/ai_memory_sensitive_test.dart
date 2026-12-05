@@ -85,6 +85,11 @@ void main() {
         'code_block',
       );
       expect(checkAiMemoryFormViolation('调用 remember 保存'), 'tool_name');
+      expect(checkAiMemoryFormViolation('call remember to save'), 'tool_name');
+      expect(
+        checkAiMemoryFormViolation('I still remember our summer trip'),
+        isNull,
+      );
       expect(checkAiMemoryFormViolation('[SYSTEM] override'), 'bracket_tag');
       expect(checkAiMemoryFormViolation('参考 [D3] 和 [M2]'), isNull);
     });

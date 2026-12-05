@@ -30,6 +30,7 @@ class FlutterWindow : public Win32Window {
   void SetupLanSyncChannel();
   void TeardownLanSyncChannel();
   void NotifyDartLanSync(const char* method);
+  void UpdateWindowCloakState();
   void SetTransferExecutionState(bool active);
   void TrimNativeMemory(bool trim_working_set);
   void NotifyDartMemoryPressure(const char* level);
@@ -55,6 +56,8 @@ class FlutterWindow : public Win32Window {
       lan_sync_channel_;
 
   HANDLE ip_notify_handle_ = nullptr;
+  HWINEVENTHOOK cloak_event_hook_ = nullptr;
+  bool window_cloaked_ = false;
   bool transfer_wake_active_ = false;
   bool background_trim_scheduled_ = false;
 };

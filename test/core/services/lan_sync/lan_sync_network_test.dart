@@ -416,6 +416,48 @@ void main() {
       ]);
     });
 
+    test('接收原生推送的 onWindowVisibilityChanged 更新 windowHidden 状态', () async {
+      const methodChannel = MethodChannel('test/lan_sync_window_visibility');
+      final bridge = LanSyncPlatformBridge(channel: methodChannel);
+      expect(bridge.windowHidden.value, isFalse);
+      addTearDown(() => methodChannel.setMethodCallHandler(null));
+
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Future<void> push(Map<String, Object?> args) {
+        final completer = Completer<void>();
+        final encoded = const StandardMethodCodec().encodeMethodCall(
+          MethodCall('onWindowVisibilityChanged', args),
+        );
+        messenger.handlePlatformMessage(
+          methodChannel.name,
+          encoded,
+          (_) => completer.complete(),
+        );
+        return completer.future;
+      }
+
+      await push(const {'cloaked': true});
+      expect(bridge.windowHidden.value, isTrue);
+      await push(const {'cloaked': false});
+      expect(bridge.windowHidden.value, isFalse);
+    });
+
+    test('已配对单播探测地址接受 Tailscale 100.64.0.0/10 与私网地址，拒绝公网与边界外地址', () {
+      expect(isLanSyncSharedIPv4(InternetAddress('100.64.0.1')), isTrue);
+      expect(isLanSyncSharedIPv4(InternetAddress('100.127.255.254')), isTrue);
+      expect(isLanSyncSharedIPv4(InternetAddress('100.63.255.255')), isFalse);
+      expect(isLanSyncSharedIPv4(InternetAddress('100.128.0.1')), isFalse);
+
+      expect(isLanSyncPeerHintIPv4(InternetAddress('100.100.10.2')), isTrue);
+      expect(isLanSyncPeerHintIPv4(InternetAddress('192.168.1.20')), isTrue);
+      expect(isLanSyncPeerHintIPv4(InternetAddress('10.0.0.5')), isTrue);
+      expect(isLanSyncPeerHintIPv4(InternetAddress('8.8.8.8')), isFalse);
+      expect(isLanSyncPeerHintIPv4(InternetAddress('169.254.1.1')), isFalse);
+      // 本机局域网广播过滤仍只接受 RFC 1918，不受单播探测扩展影响。
+      expect(isLanSyncPrivateIPv4(InternetAddress('100.100.10.2')), isFalse);
+    });
+
     test('configureLanSyncSocket 在真实回环套接字上安全应用选项不抛错', () async {
       final (client, server) = await loopbackPair();
       addTearDown(client.destroy);

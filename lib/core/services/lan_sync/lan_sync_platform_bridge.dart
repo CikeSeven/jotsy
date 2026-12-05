@@ -91,12 +91,20 @@ class LanSyncPlatformBridge {
   final bool _isAndroid;
   final StreamController<LanSyncSystemEvent> _events =
       StreamController<LanSyncSystemEvent>.broadcast();
+  final ValueNotifier<bool> _windowHidden = ValueNotifier<bool>(false);
   bool _handlerAttached = false;
 
   /// 原生端推送的网络变化 / 休眠唤醒事件流。首次读取时幂等挂载通道回调。
   Stream<LanSyncSystemEvent> get systemEvents {
     ensureAttached();
     return _events.stream;
+  }
+
+  /// 原生窗口是否因系统外壳遮蔽而不可见（例如 Windows 切换虚拟桌面触发
+  /// `DWMWA_CLOAKED`；普通同桌面失焦为 false）。首次读取时幂等挂载通道回调。
+  ValueListenable<bool> get windowHidden {
+    ensureAttached();
+    return _windowHidden;
   }
 
   /// 幂等挂载原生 → Dart 反向回调（未初始化绑定或测试环境下静默跳过）。
@@ -119,6 +127,12 @@ class LanSyncPlatformBridge {
       case 'onSystemWake':
         if (!_events.isClosed) {
           _events.add(LanSyncSystemEvent.systemWake);
+        }
+      case 'onWindowVisibilityChanged':
+        final args = call.arguments;
+        if (args is Map) {
+          _windowHidden.value =
+              args['hidden'] == true || args['cloaked'] == true;
         }
     }
     return null;

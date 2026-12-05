@@ -265,6 +265,9 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
   Duration get interval => _interval;
 
   @override
+  List<String> get debugPeerHintHosts => peerHints;
+
+  @override
   void setPeerHints(Iterable<String> hosts, {int? targetPort}) {
     peerHints = hosts.toList();
   }

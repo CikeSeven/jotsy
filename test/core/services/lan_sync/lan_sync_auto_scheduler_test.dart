@@ -269,6 +269,42 @@ void main() {
     expect(initiated, 2);
   });
 
+  test('编辑期间遇到瞬态失败或退避到期不丢弃重试，编辑结束后立即补试且仍遵守上限', () {
+    final auto = scheduler('peer-a')..peerOnline('peer-b');
+    expect(started, hasLength(1));
+
+    // 场景 1：瞬态失败回调到达时本机正在编辑，退出编辑后立即续跑（不丢弃）。
+    editing = true;
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(minutes: 2));
+    expect(started, hasLength(1));
+    editing = false;
+    auto.editingChanged();
+    expect(started, hasLength(2));
+
+    // 场景 2：退避定时器排队后进入编辑，定时器在编辑期间到期，退出编辑后立刻续跑。
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    editing = true;
+    timers.advance(const Duration(seconds: 30));
+    expect(started, hasLength(2));
+    editing = false;
+    auto.editingChanged();
+    expect(started, hasLength(3));
+
+    // 达到最大重试次数（4 次）后，即使在编辑期间也不再无限排队。
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true); // #3
+    timers.advance(const Duration(seconds: 60));
+    expect(started, hasLength(4));
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true); // #4
+    timers.advance(const Duration(seconds: 120));
+    expect(started, hasLength(5));
+    editing = true;
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true); // 超限
+    editing = false;
+    auto.editingChanged();
+    expect(started, hasLength(5));
+  });
+
   test('多设备接力：excludePeerId 排除来源设备、触发其余在线设备', () {
     online = {'peer-b', 'peer-c'};
     eligible = {'peer-b', 'peer-c'};

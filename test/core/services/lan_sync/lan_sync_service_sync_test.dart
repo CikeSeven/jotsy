@@ -9,6 +9,11 @@ import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_handshake.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_session.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_apply.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_local_state.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_media.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_media_index.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_model.dart';
 import 'package:node_diary/core/services/lan_sync/sync/sync_plan.dart';
 import 'package:node_diary/core/services/settings_service.dart';
@@ -517,5 +522,122 @@ void main() {
     expect(result.failure, isNull);
     expect(await diaryIds(a.data), {'dual-nic'});
     await idleHandshake.channel.close();
+  });
+
+  test('握手后尚未发 sync.hello 期间发生覆盖恢复：取消旧连接且后续同步带上最新 restoredPending', () async {
+    final (a, b) = await pairedPair();
+    await seedDiary(a.data.db, 'x', title: 'A');
+    await sync(a, b);
+
+    // A 建立一条已完成握手但未发 sync.hello 的连接。
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, b.port!);
+    final handshake =
+        await LanSyncHandshake(
+          identity: a.service.identity,
+          local: const LanSyncLocalInfo(
+            name: 'alpha',
+            platform: 'linux',
+            formatVersion: kSyncFormatVersion,
+          ),
+        ).initiate(
+          socket,
+          LanSyncSyncInitiation(
+            isTrusted: (id, pk) => b.service.identity.deviceId == id,
+          ),
+        );
+    addTearDown(() => handshake.channel.close());
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+
+    // B 执行覆盖恢复：必须取消尚未占位的旧连接并把 restoredPending 置为 true。
+    await b.service.noteDataReplacedByRestore();
+    expect(b.peerState(a)!.device.restoredPending, isTrue);
+
+    // 在旧连接上发送 sync.hello，无法以旧的 restoredPending=false 继续会话。
+    await handshake.channel.close();
+
+    // 之后两边各自修改并重新同步：B 必须向 A 发送最新的 restoredPending=true 触发“以哪边为准”确认。
+    await setTitle(a.data.db, 'x', 'from A', updated: 1800000100);
+    await setTitle(b.data.db, 'x', 'restored on B', updated: 1800000200);
+    a.answerWith(side: SyncSideChoice.preferRemote);
+    final result = await sync(a, b);
+    expect(result.failure, isNull);
+    await a.event<LanSyncConfirmationRequested>(
+      (e) => e.request is LanSyncSideChoiceRequest,
+    );
+    final row = await a.data.db.select(a.data.db.diaries).getSingle();
+    expect(row.title, 'restored on B');
+  });
+
+  test('关闭后台同步后退至后台：已握手但未发 sync.hello 的手动会话同样被拒绝且不写入', () async {
+    final (a, b) = await pairedPair();
+    await seedDiary(a.data.db, 'after-bg-off', title: '不应写入');
+    await b.service.setBackgroundSync(false);
+
+    // 先在前台完成握手但暂不发 sync.hello。
+    final socket = await Socket.connect(InternetAddress.loopbackIPv4, b.port!);
+    final handshake =
+        await LanSyncHandshake(
+          identity: a.service.identity,
+          local: const LanSyncLocalInfo(
+            name: 'alpha',
+            platform: 'linux',
+            formatVersion: kSyncFormatVersion,
+          ),
+        ).initiate(
+          socket,
+          LanSyncSyncInitiation(
+            isTrusted: (id, pk) => b.service.identity.deviceId == id,
+          ),
+        );
+    addTearDown(() => handshake.channel.close());
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+
+    // B 退到后台（后台同步关闭）：服务端停止，且已建立的待占位连接不能继续同步。
+    b.service.detachPage();
+    b.service.setLifecycle(LanSyncAppLifecycle.background);
+    await waitUntil(() => b.port == null);
+
+    final session = LanSyncSession.initiator(
+      channel: handshake.channel,
+      context: LanSyncSessionContext(
+        deviceId: a.id,
+        state: SyncLocalState(database: a.data.db, stateDir: a.data.stateDir),
+        applier: SyncApplier(
+          database: a.data.db,
+          dataRoot: a.data.dataRoot,
+          state: SyncLocalState(database: a.data.db, stateDir: a.data.stateDir),
+          media: SyncMediaLibrary(
+            dataRoot: a.data.dataRoot,
+            index: SyncMediaIndex(
+              stateDir: a.data.stateDir,
+              dataRoot: a.data.dataRoot,
+            ),
+          ),
+        ),
+        media: SyncMediaLibrary(
+          dataRoot: a.data.dataRoot,
+          index: SyncMediaIndex(
+            stateDir: a.data.stateDir,
+            dataRoot: a.data.dataRoot,
+          ),
+        ),
+        mediaIndex: SyncMediaIndex(
+          stateDir: a.data.stateDir,
+          dataRoot: a.data.dataRoot,
+        ),
+        dataRoot: a.data.dataRoot,
+        flushAll: () async {},
+        isEditing: () => false,
+      ),
+      peer: LanSyncSessionPeer(deviceId: b.id),
+      automatic: false,
+      syncSettings: false,
+      localLoserTitleSuffix: '',
+      remoteLoserTitleSuffix: '',
+      onConfirmation: (_) {},
+    );
+    final result = await session.run();
+    expect(result.succeeded, isFalse);
+    expect(await diaryIds(b.data), isEmpty);
   });
 }

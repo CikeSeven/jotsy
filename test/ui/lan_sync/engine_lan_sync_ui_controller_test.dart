@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/data_archive_service.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_platform_bridge.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
 import 'package:node_diary/ui/lan_sync/controllers/engine_lan_sync_ui_controller.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_platform.dart';
@@ -348,5 +350,102 @@ void main() {
       DataArchiveService.replacedAllListeners,
       isNot(contains(a.service.noteDataReplacedByRestore)),
     );
+  });
+
+  test('resolveLanSyncLifecycle 区分同桌面失焦与 Windows 虚拟桌面遮蔽', () {
+    // 普通同桌面失焦：保持原前台状态（返回 null）。
+    expect(
+      resolveLanSyncLifecycle(
+        AppLifecycleState.inactive,
+        windowHidden: false,
+        wasWindowHidden: false,
+      ),
+      isNull,
+    );
+    // 切换虚拟桌面（DWMWA_CLOAKED=true）：即使 Flutter 只给 inactive，也进入后台。
+    expect(
+      resolveLanSyncLifecycle(
+        AppLifecycleState.inactive,
+        windowHidden: true,
+        wasWindowHidden: false,
+      ),
+      LanSyncAppLifecycle.background,
+    );
+    // 切回原虚拟桌面且尚未点击窗口（仍为 inactive，但取消遮蔽）：恢复前台。
+    expect(
+      resolveLanSyncLifecycle(
+        AppLifecycleState.inactive,
+        windowHidden: false,
+        wasWindowHidden: true,
+      ),
+      LanSyncAppLifecycle.foreground,
+    );
+    // 最小化（hidden）或退出（detached）优先级高于窗口遮蔽恢复。
+    expect(
+      resolveLanSyncLifecycle(
+        AppLifecycleState.hidden,
+        windowHidden: false,
+        wasWindowHidden: true,
+      ),
+      LanSyncAppLifecycle.background,
+    );
+    expect(
+      resolveLanSyncLifecycle(
+        AppLifecycleState.detached,
+        windowHidden: false,
+        wasWindowHidden: true,
+      ),
+      LanSyncAppLifecycle.detached,
+    );
+  });
+
+  test('控制器经注入的 platformBridge 查询与触发 Android 后台系统设置', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('test/engine_controller_android_settings');
+    var ignoring = false;
+    final recorded = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          recorded.add(call.method);
+          switch (call.method) {
+            case 'isIgnoringBatteryOptimizations':
+              return ignoring;
+            case 'requestIgnoreBatteryOptimizations':
+              ignoring = true;
+              return true;
+            case 'openAutoStartSettings':
+              return true;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+    final bridge = LanSyncPlatformBridge(
+      channel: channel,
+      enabled: true,
+      isAndroid: true,
+    );
+    final controller = EngineLanSyncUiController(
+      createService: () async => throw StateError('unused'),
+      platform: LanSyncPlatform.android,
+      platformBridge: bridge,
+    );
+    controllers.add(controller);
+
+    await controller.refreshBatteryOptimizationStatus();
+    expect(controller.ignoringBatteryOptimizations.value, isFalse);
+
+    await controller.requestIgnoreBatteryOptimizations();
+    expect(controller.ignoringBatteryOptimizations.value, isTrue);
+
+    await controller.openAutoStartSettings();
+    expect(recorded, const [
+      'isIgnoringBatteryOptimizations',
+      'requestIgnoreBatteryOptimizations',
+      'isIgnoringBatteryOptimizations',
+      'openAutoStartSettings',
+    ]);
   });
 }

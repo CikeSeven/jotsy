@@ -412,4 +412,27 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(replies, 2);
   });
+
+  test('setPeerHints 保留 Tailscale 100.64.0.0/10 与私网地址，过滤公网地址', () async {
+    final discovery = LanSyncDiscovery(
+      port: 24562,
+      joinMulticast: false,
+      nativeChannel: LanSyncNativeChannel(isAndroid: false),
+      sweepInterval: _longInterval,
+    );
+    addTearDown(discovery.dispose);
+    discovery.setPeerHints(const [
+      '100.64.12.34',
+      '100.127.0.1',
+      '192.168.1.50',
+      '100.63.255.255',
+      '100.128.0.1',
+      '8.8.8.8',
+    ]);
+    expect(discovery.debugPeerHintHosts, const [
+      '100.64.12.34',
+      '100.127.0.1',
+      '192.168.1.50',
+    ]);
+  });
 }

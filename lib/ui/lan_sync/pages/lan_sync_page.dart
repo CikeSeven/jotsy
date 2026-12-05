@@ -19,7 +19,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/services/app_platform.dart';
-import '../../../core/services/lan_sync/lan_sync_platform_bridge.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../widgets/action_loading_overlay.dart';
@@ -81,40 +80,21 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
   @override
   LanSyncUiController get lanSyncController => _controller;
 
-  bool? _ignoringBatteryOptimizations;
-
   @override
   void initState() {
     super.initState();
     // 立即订阅事件：配对与同步事件不重放，晚订阅会漏掉。
     _pairing;
     _session;
-    unawaited(_refreshBatteryOptimizationStatus());
+    unawaited(_controller.refreshBatteryOptimizationStatus());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
-      unawaited(_refreshBatteryOptimizationStatus());
+      unawaited(_controller.refreshBatteryOptimizationStatus());
     }
-  }
-
-  Future<void> _refreshBatteryOptimizationStatus() async {
-    if (!AppPlatform.isAndroid) return;
-    final ignoring = await LanSyncPlatformBridge.instance
-        .isIgnoringBatteryOptimizations();
-    if (!mounted || ignoring == _ignoringBatteryOptimizations) return;
-    setState(() => _ignoringBatteryOptimizations = ignoring);
-  }
-
-  Future<void> _requestBatteryOptimization() async {
-    await LanSyncPlatformBridge.instance.requestIgnoreBatteryOptimizations();
-    await _refreshBatteryOptimizationStatus();
-  }
-
-  Future<void> _openAutoStartSettings() async {
-    await LanSyncPlatformBridge.instance.openAutoStartSettings();
   }
 
   @override
@@ -229,18 +209,23 @@ class _LanSyncPageState extends ConsumerState<LanSyncPage>
               onPair: controller.pairWith,
             ),
             const SizedBox(height: 24),
-            LanSyncOptionsSection(
-              autoSync: state.autoSyncEnabled,
-              backgroundSync: state.backgroundSyncEnabled,
-              syncSettings: state.syncSettingsEnabled,
-              onAutoSyncChanged: controller.setAutoSync,
-              onBackgroundSyncChanged: controller.setBackgroundSync,
-              onSyncSettingsChanged: controller.setSyncSettings,
-              ignoringBatteryOptimizations: _ignoringBatteryOptimizations,
-              onRequestBatteryOptimization: () =>
-                  unawaited(_requestBatteryOptimization()),
-              onOpenAutoStartSettings: () =>
-                  unawaited(_openAutoStartSettings()),
+            ValueListenableBuilder<bool?>(
+              valueListenable: controller.ignoringBatteryOptimizations,
+              builder: (BuildContext context, bool? ignoringBattery, _) =>
+                  LanSyncOptionsSection(
+                    autoSync: state.autoSyncEnabled,
+                    backgroundSync: state.backgroundSyncEnabled,
+                    syncSettings: state.syncSettingsEnabled,
+                    onAutoSyncChanged: controller.setAutoSync,
+                    onBackgroundSyncChanged: controller.setBackgroundSync,
+                    onSyncSettingsChanged: controller.setSyncSettings,
+                    ignoringBatteryOptimizations: ignoringBattery,
+                    onRequestBatteryOptimization: () => unawaited(
+                      controller.requestIgnoreBatteryOptimizations(),
+                    ),
+                    onOpenAutoStartSettings: () =>
+                        unawaited(controller.openAutoStartSettings()),
+                  ),
             ),
             const SizedBox(height: 16),
             LanSyncFooterLinks(

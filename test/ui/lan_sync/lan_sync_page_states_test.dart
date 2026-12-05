@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:node_diary/core/services/lan_sync/lan_sync_network.dart';
-import 'package:node_diary/core/services/lan_sync/lan_sync_platform_bridge.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_session_view.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_view_state.dart';
 import 'package:node_diary/ui/lan_sync/sections/lan_sync_hero_card.dart';
@@ -254,38 +251,23 @@ void main() {
   for (final brightness in Brightness.values) {
     testWidgets(
       'Android shows battery optimization and auto-start rows under background '
-      'sync and collapses them when turned off (${brightness.name})',
+      'sync, refreshes on resume, and collapses when turned off (${brightness.name})',
       variant: TargetPlatformVariant.only(TargetPlatform.android),
       (tester) async {
-        const channel = MethodChannel(LanSyncNativeChannel.channelName);
-        final recorded = <String>[];
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          channel,
-          (call) async {
-            recorded.add(call.method);
-            return switch (call.method) {
-              'isIgnoringBatteryOptimizations' => false,
-              'requestIgnoreBatteryOptimizations' => true,
-              'openAutoStartSettings' => true,
-              _ => null,
-            };
-          },
-        );
+        final controller = FakeLanSyncController()
+          ..ignoringBatteryOptimizationsNotifier.value = false;
+        var grantedAfterReturn = false;
+        controller.onRefreshBatteryOptimization = () {
+          if (grantedAfterReturn) {
+            controller.ignoringBatteryOptimizationsNotifier.value = true;
+          }
+        };
         addTearDown(
-          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            channel,
-            null,
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
           ),
         );
-        final savedBridge = LanSyncPlatformBridge.instance;
-        LanSyncPlatformBridge.instance = LanSyncPlatformBridge(
-          channel: channel,
-          enabled: true,
-          isAndroid: true,
-        );
-        addTearDown(() => LanSyncPlatformBridge.instance = savedBridge);
 
-        final controller = FakeLanSyncController();
         await pumpLanSyncPage(tester, controller, brightness: brightness);
         await tester.scrollUntilVisible(find.text('找不到设备？'), 200);
 
@@ -301,13 +283,31 @@ void main() {
         await tester.tap(find.text('后台运行与自启动管理'));
         await tester.pumpAndSettle();
         expect(
-          recorded,
+          controller.calls,
           containsAll(<String>[
-            'isIgnoringBatteryOptimizations',
-            'requestIgnoreBatteryOptimizations',
+            'refreshBatteryOptimization',
+            'requestBatteryOptimization',
             'openAutoStartSettings',
           ]),
         );
+
+        // 模拟用户从系统设置页切回应用：页面经控制器刷新电池优化状态并更新为“不受限”。
+        grantedAfterReturn = true;
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('不受限'), findsOneWidget);
+        expect(find.text('已受限'), findsNothing);
 
         // 关掉后台同步后，电池优化与自启动子项收起隐藏。
         controller.stateNotifier.value = controller.stateNotifier.value

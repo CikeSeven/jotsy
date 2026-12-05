@@ -7,19 +7,17 @@ extension _Responder on LanSyncSession {
     final theirs = LanSyncSessionHello.parse(
       await _expect(const {LanSyncSessionMessages.hello}),
     );
+    _helloReceived = true;
     _automatic = theirs.automatic;
     _peerServerPort = theirs.serverPort;
-    final mine = LanSyncSessionHello(
-      formatVersion: kSyncFormatVersion,
-      appVersion: _context.appVersion,
-      entities: lanSyncEntityNames(),
-      syncSettings: _syncSettings,
-      restoredPending: peer.restoredPending,
-      serverPort: _context.serverPort,
-    );
+    final entities = lanSyncEntityNames();
+    final compatible =
+        kSyncFormatVersion == theirs.formatVersion &&
+        entities.length == theirs.entities.length &&
+        entities.containsAll(theirs.entities);
     // 版本先于忙碌：版本不同时对方需要升级，这比“稍后再试”更有用。
     final LanSyncRejectReason? reject;
-    if (!mine.compatibleWith(theirs)) {
+    if (!compatible) {
       reject = LanSyncRejectReason.version;
     } else if (_claimOnHello != null) {
       reject = _claimOnHello(theirs);
@@ -36,6 +34,16 @@ extension _Responder on LanSyncSession {
       );
       throw _HelloRejected(reject.failure);
     }
+    // 占位后重新读取最新的覆盖恢复标记，避免握手后等待 sync.hello 期间发生覆盖恢复
+    // 时向发起方发出过期的 restoredPending: false。
+    final mine = LanSyncSessionHello(
+      formatVersion: kSyncFormatVersion,
+      appVersion: _context.appVersion,
+      entities: entities,
+      syncSettings: _syncSettings,
+      restoredPending: _readRestoredPending?.call() ?? peer.restoredPending,
+      serverPort: _context.serverPort,
+    );
     await _write(() => _channel.send(mine.toMessage()));
     _helloDone = true;
     _settingsIncluded = _syncSettings && theirs.syncSettings;

@@ -213,6 +213,7 @@ class LanSyncService {
   StreamSubscription<Socket>? _serverSubscription;
   int? _port;
   int _handshakesInFlight = 0;
+  int _restoresInFlight = 0;
   Future<void> _networkOp = Future<void>.value();
   LanSyncDiscovery? _discovery;
   Map<String, LanSyncPresence> _presence = const <String, LanSyncPresence>{};
@@ -387,10 +388,18 @@ class LanSyncService {
   /// 保留到下一次成功同步。
   Future<void> noteDataReplacedByRestore() {
     if (!_started || _disposed) return Future<void>.value();
+    _restoresInFlight++;
     _active?.cancel();
+    for (final session in _rejecting.toList()) {
+      session.cancel();
+    }
     return _track(() async {
-      await _syncState.resetAfterRestore();
-      await _store.markRestoredPending();
+      try {
+        await _syncState.resetAfterRestore();
+        await _store.markRestoredPending();
+      } finally {
+        _restoresInFlight--;
+      }
     }());
   }
 

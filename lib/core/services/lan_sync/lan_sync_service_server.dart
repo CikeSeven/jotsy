@@ -62,6 +62,9 @@ extension _Server on LanSyncService {
   Future<void> _stopServer() async {
     _serverRecoverTimer?.cancel();
     _serverRecoverTimer = null;
+    for (final session in _rejecting.toList()) {
+      session.cancel();
+    }
     final server = _server;
     _server = null;
     await _serverSubscription?.cancel();
@@ -215,12 +218,11 @@ extension _Server on LanSyncService {
     final device = _store.peer(peerId);
     // 握手刚好在关闭期间完成：关闭已经取消过 `_active`，这里再占位就会有一个
     // 没人取消的会话，关闭得等它跑完。
-    if (device == null || _disposed) {
+    if (device == null || _disposed || !_networkWanted || !_syncActive) {
       await result.channel.close();
       return;
     }
     _ActiveSession? claimed;
-    var helloReceived = false;
     late final LanSyncSession session;
     session = LanSyncSession.responder(
       channel: result.channel,
@@ -231,10 +233,17 @@ extension _Server on LanSyncService {
       ),
       syncSettings: _syncSettings,
       acceptAutomatic: true,
+      readRestoredPending: () =>
+          _store.peer(peerId)?.restoredPending ?? device.restoredPending,
       claimOnHello: (LanSyncSessionHello hello) {
-        helloReceived = true;
         final currentDevice = _store.peer(peerId);
-        if (_disposed || currentDevice == null) {
+        // 后台同步已关闭、本机不在允许联网的生命周期，或正在覆盖恢复重置同步状态时，
+        // 无论对方发起的是手动还是自动同步，一律拒绝占位。
+        if (_disposed ||
+            !_networkWanted ||
+            !_syncActive ||
+            _restoresInFlight > 0 ||
+            currentDevice == null) {
           return LanSyncRejectReason.busy;
         }
         _auto.sessionArrived(peerId, incoming: true);
@@ -289,7 +298,7 @@ extension _Server on LanSyncService {
         _publish();
       }
     }
-    if (helloReceived) {
+    if (session.helloReceived) {
       await noteAddress();
     }
     if (claimed == null) return;

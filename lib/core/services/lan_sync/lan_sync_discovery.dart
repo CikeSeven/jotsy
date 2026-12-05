@@ -382,6 +382,12 @@ class LanSyncDiscovery {
     if (value && _socket != null) _sendBeacon();
   }
 
+  /// 已登记的已配对设备单播探测目标（仅测试检查过滤结果）。
+  @visibleForTesting
+  List<String> get debugPeerHintHosts => [
+    for (final target in _peerHints) target.address.address,
+  ];
+
   /// 更新已知已配对设备的 IP 列表（单播探测目标）。
   ///
   /// 路由器丢弃广播 / 组播、Wi-Fi 省电（DTIM）丢包或跨子网 VPN（Tailscale /
@@ -403,7 +409,8 @@ class LanSyncDiscovery {
     for (final raw in hosts) {
       final addr = InternetAddress.tryParse(raw.trim());
       if (addr == null || addr.type != InternetAddressType.IPv4) continue;
-      if (!isLanSyncPrivateIPv4(addr) && !(_customTargets && addr.isLoopback)) {
+      if (!isLanSyncPeerHintIPv4(addr) &&
+          !(_customTargets && addr.isLoopback)) {
         continue;
       }
       final key = '${addr.address}:$dstPort';

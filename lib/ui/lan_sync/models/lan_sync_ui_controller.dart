@@ -91,4 +91,16 @@ abstract interface class LanSyncUiController {
 
   /// 取消配对：忘掉对方的公钥与同步记录，不删除任何日记。
   Future<void> forgetPeer(String peerId);
+
+  /// Android 电池优化状态（true = 已忽略 / 不受限，false = 已受限，null = 非 Android 或尚未查询）。
+  ValueListenable<bool?> get ignoringBatteryOptimizations;
+
+  /// 刷新 Android 电池优化状态（进入同步页或从系统设置返回前台时调用）。
+  Future<void> refreshBatteryOptimizationStatus();
+
+  /// Android：引导用户关闭电池优化，返回后刷新状态。
+  Future<void> requestIgnoreBatteryOptimizations();
+
+  /// Android：打开厂商自启动 / 后台运行权限设置页。
+  Future<void> openAutoStartSettings();
 }

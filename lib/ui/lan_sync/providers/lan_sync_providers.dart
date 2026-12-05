@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/lan_sync/lan_sync_platform_bridge.dart';
 import '../../../core/services/lan_sync/lan_sync_service_config.dart';
 import '../../../core/services/settings_service.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
@@ -40,6 +41,8 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
   // 与界面导入 / 删除字体用同一个实例：补写指纹与导入经它的同一个队列串行。
   final fonts = ref.watch(diaryFontStorageServiceProvider);
   final binding = WidgetsBinding.instance;
+  final platformBridge = LanSyncPlatformBridge.instance;
+  var wasWindowHidden = platformBridge.windowHidden.value;
   final controller = EngineLanSyncUiController(
     createService: () async => createAppLanSyncService(
       database: database,
@@ -47,17 +50,32 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
       fonts: fonts,
     ),
     platform: currentLanSyncPlatform(),
+    platformBridge: platformBridge,
     lifecycle:
-        lanSyncLifecycleOf(binding.lifecycleState) ??
+        resolveLanSyncLifecycle(
+          binding.lifecycleState,
+          windowHidden: wasWindowHidden,
+          wasWindowHidden: false,
+        ) ??
         LanSyncAppLifecycle.foreground,
   );
+  void syncLifecycle(AppLifecycleState? state) {
+    final hidden = platformBridge.windowHidden.value;
+    final next = resolveLanSyncLifecycle(
+      state,
+      windowHidden: hidden,
+      wasWindowHidden: wasWindowHidden,
+    );
+    wasWindowHidden = hidden;
+    if (next != null) controller.setLifecycle(next);
+  }
+
   final lifecycle = AppLifecycleListener(
     binding: binding,
-    onStateChange: (AppLifecycleState state) {
-      final next = lanSyncLifecycleOf(state);
-      if (next != null) controller.setLifecycle(next);
-    },
+    onStateChange: syncLifecycle,
   );
+  void onWindowHiddenChanged() => syncLifecycle(binding.lifecycleState);
+  platformBridge.windowHidden.addListener(onWindowHiddenChanged);
   var disposed = false;
   SettingsService? resolvedSettings;
   void onLocaleChanged() => controller.refreshServiceNotice();
@@ -76,6 +94,7 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
   ref.onDispose(() {
     disposed = true;
     resolvedSettings?.localeNotifier.removeListener(onLocaleChanged);
+    platformBridge.windowHidden.removeListener(onWindowHiddenChanged);
     lifecycle.dispose();
     unawaited(controller.dispose());
   });

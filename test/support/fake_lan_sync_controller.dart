@@ -26,9 +26,14 @@ class FakeLanSyncController implements LanSyncUiController {
   final ValueNotifier<LanSyncViewState> stateNotifier;
   final ValueNotifier<LanSyncQrTicket?> qrTicketNotifier =
       ValueNotifier<LanSyncQrTicket?>(null);
+  final ValueNotifier<bool?> ignoringBatteryOptimizationsNotifier =
+      ValueNotifier<bool?>(null);
   final StreamController<LanSyncUiEvent> _events =
       StreamController<LanSyncUiEvent>.broadcast(sync: true);
   final List<String> calls = <String>[];
+
+  /// 可选钩子：测试模拟从系统设置返回后刷新电池优化状态的结果。
+  void Function()? onRefreshBatteryOptimization;
 
   /// 当前 attach 计数（attachPage +1、detachPage -1）。
   int attachCount = 0;
@@ -150,6 +155,26 @@ class FakeLanSyncController implements LanSyncUiController {
 
   @override
   Future<void> forgetPeer(String peerId) async => calls.add('forget:$peerId');
+
+  @override
+  ValueListenable<bool?> get ignoringBatteryOptimizations =>
+      ignoringBatteryOptimizationsNotifier;
+
+  @override
+  Future<void> refreshBatteryOptimizationStatus() async {
+    calls.add('refreshBatteryOptimization');
+    onRefreshBatteryOptimization?.call();
+  }
+
+  @override
+  Future<void> requestIgnoreBatteryOptimizations() async {
+    calls.add('requestBatteryOptimization');
+  }
+
+  @override
+  Future<void> openAutoStartSettings() async {
+    calls.add('openAutoStartSettings');
+  }
 }
 
 /// 由测试驱动的一次配对：改 [phase] 推进阶段，[responses] 记下面板给出的

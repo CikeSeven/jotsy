@@ -94,7 +94,8 @@ class LanSyncSession {
        _channel = channel,
        _acceptAutomatic = false,
        _busy = false,
-       _claimOnHello = null {
+       _claimOnHello = null,
+       _readRestoredPending = null {
     _inbox = _SessionInbox(channel);
   }
 
@@ -106,6 +107,8 @@ class LanSyncSession {
   /// 版本校验之后才同步调用它进行原子占位：返回 null 表示占位成功并继续会话，
   /// 返回非空拒绝原因时直接回 `sync.reject`。这样发起方多网卡并行握手淘汰的
   /// 连接不会在发送 `sync.hello` 前就占住响应方会话。
+  /// 提供 [readRestoredPending] 时，在占位后重新读取最新的覆盖恢复标记，避免
+  /// 等待 `sync.hello` 期间发生覆盖恢复时发送过期的 `restoredPending: false`。
   LanSyncSession.responder({
     required LanSyncChannel channel,
     required this._context,
@@ -114,6 +117,7 @@ class LanSyncSession {
     required this._acceptAutomatic,
     this._busy = false,
     this._claimOnHello,
+    this._readRestoredPending,
     this._timeouts = const LanSyncSessionTimeouts(),
   }) : role = LanSyncRole.responder,
        _channel = channel,
@@ -136,6 +140,7 @@ class LanSyncSession {
   final bool _acceptAutomatic;
   final bool _busy;
   final LanSyncRejectReason? Function(LanSyncSessionHello hello)? _claimOnHello;
+  final bool Function()? _readRestoredPending;
   late final _SessionInbox _inbox;
 
   final ValueNotifier<LanSyncProgress> _progress =
@@ -144,6 +149,7 @@ class LanSyncSession {
   bool _automatic;
   bool _cancelled = false;
   bool _abortSent = false;
+  bool _helloReceived = false;
   bool _helloDone = false;
   int? _peerServerPort;
   bool _settingsIncluded = false;
@@ -165,6 +171,10 @@ class LanSyncSession {
 
   /// 是否为自动同步（响应方在收到 hello 之后才知道）。
   bool get automatic => _automatic;
+
+  /// 响应方：是否已收到发起方的有效 `sync.hello`（即使随即因版本不兼容 / busy /
+  /// declined 拒绝也为 true，供服务层更新已认证设备的最新地址与端口）。
+  bool get helloReceived => _helloReceived;
 
   /// 响应方：发起方在 hello 里宣告的服务端口（还没收到 hello、或对方是不带
   /// 这个字段的旧版本时为 null）。收到 hello 之后、即使随即拒绝，也已经有值。

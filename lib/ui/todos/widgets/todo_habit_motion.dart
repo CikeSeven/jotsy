@@ -46,9 +46,11 @@ InputDecoration habitBareInputDecoration({
   String? hintText,
   TextStyle? hintStyle,
   String? counterText,
+  Duration? hintFadeDuration,
 }) => InputDecoration(
   hintText: hintText,
   hintStyle: hintStyle,
+  hintFadeDuration: hintFadeDuration,
   counterText: counterText,
   border: InputBorder.none,
   enabledBorder: InputBorder.none,

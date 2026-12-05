@@ -631,4 +631,74 @@ void main() {
     ]);
     await unmountTodos(tester);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('打卡详情自定义数值为空时“数值”提示在编辑框垂直居中，输入并提交后清空仍对齐 (${brightness.name})', (
+      tester,
+    ) async {
+      final db = await pumpTodosPage(
+        tester,
+        height: 1200,
+        brightness: brightness,
+        seed: (db) => _seedHabit(
+          db,
+          '喝水',
+          TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 2000,
+            unit: 'ml',
+            presets: const <double>[250, 500],
+          ),
+        ),
+      );
+      await tester.tap(find.text('喝水'));
+      await settleTodos(tester);
+
+      // 点连接按钮组里的“自定义”展开内联输入条。
+      await tester.tap(find.text('自定义'));
+      await settleTodos(tester);
+
+      final field = find.widgetWithText(TextField, '数值');
+      expect(field, findsOneWidget);
+      final hint = find.descendant(of: field, matching: find.text('数值'));
+      expect(hint, findsOneWidget);
+
+      final container = find
+          .ancestor(of: field, matching: find.byType(Container))
+          .first;
+      expect(tester.getSize(container).height, 52);
+      final prefix = find.descendant(of: container, matching: find.text('这一笔'));
+      final unit = find.descendant(of: container, matching: find.text('ml'));
+
+      final boxCenterY = tester.getCenter(container).dy;
+      final hintCenterY = tester.getCenter(hint).dy;
+      expect(
+        hintCenterY,
+        moreOrLessEquals(boxCenterY, epsilon: 0.5),
+        reason: '“数值”提示必须垂直居中于自定义编辑框内，不能靠下',
+      );
+      expect(
+        hintCenterY,
+        moreOrLessEquals(tester.getCenter(prefix).dy, epsilon: 0.5),
+      );
+      expect(
+        hintCenterY,
+        moreOrLessEquals(tester.getCenter(unit).dy, epsilon: 0.5),
+      );
+
+      // 输入有效数值提交后，记录落库且输入框清空，提示仍居中对齐。
+      await tester.enterText(field, '350');
+      await tester.pump();
+      await tester.tap(find.text('记一笔'));
+      await settleTodos(tester);
+
+      final rows = await _checkins(tester, db);
+      expect(rows.map((r) => r.value), <double>[350]);
+      expect(
+        tester.getCenter(hint).dy,
+        moreOrLessEquals(tester.getCenter(container).dy, epsilon: 0.5),
+      );
+      await unmountTodos(tester);
+    });
+  }
 }

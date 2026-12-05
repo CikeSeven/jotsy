@@ -99,7 +99,17 @@ void main() {
     await tester.pump();
     expect(_saveButton(tester).onTap, isNull);
 
-    await tester.enterText(find.widgetWithText(TextField, '数值'), '8');
+    final emptyGoalField = find.widgetWithText(TextField, '数值');
+    final emptyGoalHint = find.descendant(
+      of: emptyGoalField,
+      matching: find.text('数值'),
+    );
+    expect(
+      tester.getCenter(emptyGoalHint).dy,
+      moreOrLessEquals(tester.getCenter(emptyGoalField).dy, epsilon: 0.5),
+      reason: '目标留空时“数值”提示应与输入框垂直居中，不被 44px 数字基线向下拉偏',
+    );
+    await tester.enterText(emptyGoalField, '8');
     await tester.pump();
     expect(_saveButton(tester).onTap, isNotNull);
     await tester.tap(find.widgetWithText(HabitPressable, '保存'));

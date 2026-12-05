@@ -54,6 +54,7 @@ class TodoHabitDetailLog extends ConsumerStatefulWidget {
 class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
   bool _customOpen = false;
   late final TextEditingController _customController = TextEditingController();
+  late final FocusNode _customFocusNode = FocusNode();
 
   /// 本次打开详情（且停留在同一天）期间被撤销 / 叉掉的记录：原地保留为“恢复”
   /// 占位行，切日期或关闭详情面板后自动清理。
@@ -93,6 +94,7 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
 
   @override
   void dispose() {
+    _customFocusNode.dispose();
     _customController
       ..removeListener(_onCustomChanged)
       ..dispose();
@@ -291,6 +293,7 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
                 habit: habit,
                 colors: colors,
                 controller: _customController,
+                focusNode: _customFocusNode,
                 valid: _customValue != null,
                 onSubmit: _submitCustom,
                 extraPresets: habit.presets.length > quickCount
@@ -611,6 +614,7 @@ class _InlineCustomInput extends StatelessWidget {
     required this.habit,
     required this.colors,
     required this.controller,
+    required this.focusNode,
     required this.valid,
     required this.onSubmit,
     required this.extraPresets,
@@ -620,6 +624,7 @@ class _InlineCustomInput extends StatelessWidget {
   final TodoHabit habit;
   final TodoHabitColors colors;
   final TextEditingController controller;
+  final FocusNode focusNode;
   final bool valid;
   final VoidCallback onSubmit;
   final List<double> extraPresets;
@@ -643,64 +648,92 @@ class _InlineCustomInput extends StatelessWidget {
           Row(
             children: <Widget>[
               Expanded(
-                child: Container(
-                  height: 52,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: glassField?.fill ?? scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                    border: switch (glassField?.border) {
-                      final BorderSide side => Border.fromBorderSide(side),
-                      null => null,
-                    },
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Text(
-                        l10n.todoHabitCustomEntryPrefix,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: controller,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          textInputAction: TextInputAction.done,
-                          textAlign: TextAlign.right,
-                          onSubmitted: (_) => onSubmit(),
-                          contextMenuBuilder: appTextContextMenuBuilder,
-                          style: habitDigitsStyle(
-                            theme.textTheme.titleLarge,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                          ),
-                          decoration: habitBareInputDecoration(
-                            hintText: l10n.todoHabitGoalHint,
-                            hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant.withValues(
-                                alpha: 0.6,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (unit.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 8),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: focusNode.requestFocus,
+                  child: Container(
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: glassField?.fill ?? scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(16),
+                      border: switch (glassField?.border) {
+                        final BorderSide side => Border.fromBorderSide(side),
+                        null => null,
+                      },
+                    ),
+                    child: Row(
+                      children: <Widget>[
                         Text(
-                          unit,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontSize: 14,
+                          l10n.todoHabitCustomEntryPrefix,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 13,
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: controller,
+                            builder:
+                                (
+                                  BuildContext context,
+                                  TextEditingValue value,
+                                  Widget? child,
+                                ) {
+                                  // InputDecorator 固定按输入样式的基线定位 hint；留空时
+                                  // 暂用与 hint 相同的 14px 字阶，避免 20px 数字基线把
+                                  // “数值”往下拽出编辑框中线。
+                                  final empty = value.text.isEmpty;
+                                  return TextField(
+                                    controller: controller,
+                                    focusNode: focusNode,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    textInputAction: TextInputAction.done,
+                                    textAlign: TextAlign.right,
+                                    onSubmitted: (_) => onSubmit(),
+                                    contextMenuBuilder:
+                                        appTextContextMenuBuilder,
+                                    style: empty
+                                        ? theme.textTheme.bodyMedium?.copyWith(
+                                            fontSize: 14,
+                                            color: scheme.onSurface,
+                                          )
+                                        : habitDigitsStyle(
+                                            theme.textTheme.titleLarge,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w700,
+                                            color: scheme.onSurface,
+                                          ),
+                                    decoration: habitBareInputDecoration(
+                                      hintText: l10n.todoHabitGoalHint,
+                                      hintStyle: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontSize: 14,
+                                            color: scheme.onSurfaceVariant
+                                                .withValues(alpha: 0.6),
+                                          ),
+                                      hintFadeDuration: Duration.zero,
+                                    ),
+                                  );
+                                },
+                          ),
+                        ),
+                        if (unit.isNotEmpty) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Text(
+                            unit,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),

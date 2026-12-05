@@ -151,29 +151,49 @@ class _TodoHabitAmountGoalCardState extends State<TodoHabitAmountGoalCard> {
                       children: <Widget>[
                         Flexible(
                           child: IntrinsicWidth(
-                            child: TextField(
-                              controller: widget.goalController,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              textAlign: TextAlign.center,
-                              contextMenuBuilder: appTextContextMenuBuilder,
-                              style: habitDigitsStyle(
-                                theme.textTheme.displayMedium,
-                                fontSize: 44,
-                                fontWeight: FontWeight.w700,
-                                height: 1.1,
-                                color: scheme.onSurface,
-                              ),
-                              decoration: habitBareInputDecoration(
-                                hintText: l10n.todoHabitGoalHint,
-                                hintStyle: theme.textTheme.titleLarge?.copyWith(
-                                  color: scheme.onSurfaceVariant.withValues(
-                                    alpha: 0.45,
-                                  ),
-                                ),
-                              ),
+                            child: ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: widget.goalController,
+                              builder:
+                                  (
+                                    BuildContext context,
+                                    TextEditingValue value,
+                                    Widget? child,
+                                  ) {
+                                    // 留空时与 22px 提示字阶保持一致，避免 44px 数字基线
+                                    // 把“数值”往下拽出步进器中线。
+                                    final empty = value.text.isEmpty;
+                                    return TextField(
+                                      controller: widget.goalController,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                      contextMenuBuilder:
+                                          appTextContextMenuBuilder,
+                                      style: empty
+                                          ? theme.textTheme.titleLarge
+                                                ?.copyWith(
+                                                  color: scheme.onSurface,
+                                                )
+                                          : habitDigitsStyle(
+                                              theme.textTheme.displayMedium,
+                                              fontSize: 44,
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.1,
+                                              color: scheme.onSurface,
+                                            ),
+                                      decoration: habitBareInputDecoration(
+                                        hintText: l10n.todoHabitGoalHint,
+                                        hintStyle: theme.textTheme.titleLarge
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant
+                                                  .withValues(alpha: 0.45),
+                                            ),
+                                        hintFadeDuration: Duration.zero,
+                                      ),
+                                    );
+                                  },
                             ),
                           ),
                         ),

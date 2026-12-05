@@ -4,9 +4,7 @@
 /// - 文字下方：极轻的主题色底纹微晕（重叠评论适度加深一档），跳转定位时平滑
 ///   浮现 `primaryContainer` 呼吸微光；
 /// - 基线下方：圆头虚线下划线（重叠区间先并集再画，不叠画、不错位）；
-/// - 句尾角标：自适应排版——行尾/段尾有余白时画成紧邻句尾的精致圆角批注胶囊
-///   （单条为矢量气泡标，多条显示数字），行中紧挨下文时自动收敛为带表面光环的
-///   右上角标，绝不遮挡正文阅读。
+/// - 句尾角标：收尖一角的评论图钉，几何与绘制见 `diary_quote_badge.dart`。
 ///
 /// 不修改文档文本与 UTF-16 偏移，也不触发任何编辑器重建。
 library;
@@ -19,6 +17,7 @@ import 'package:flutter/rendering.dart';
 
 import '../../controllers/diary_comment_quote_anchor.dart';
 import '../../controllers/diary_quote_annotation_controller.dart';
+import 'diary_quote_badge.dart';
 
 /// 引用标注在不同主题与编辑态下的语义配色快照（全部取自 `ColorScheme`）。
 @immutable
@@ -31,14 +30,20 @@ class DiaryQuotePaintPalette {
     required this.underlineColor,
     required this.underlineActiveColor,
     required this.badgeFill,
-    required this.badgeBorder,
     required this.badgeForeground,
     required this.badgeActiveFill,
     required this.badgeActiveForeground,
-    required this.badgeHalo,
+    required this.badgeRing,
+    required this.badgeShadow,
+    required this.badgeLabelStyle,
   });
 
-  factory DiaryQuotePaintPalette.of(ColorScheme scheme, {bool subtle = false}) {
+  /// [labelStyle] 传主题文字样式（带应用字体），角标数字不落到平台默认字体。
+  factory DiaryQuotePaintPalette.of(
+    ColorScheme scheme, {
+    bool subtle = false,
+    TextStyle labelStyle = const TextStyle(),
+  }) {
     final dark = scheme.brightness == Brightness.dark;
     return DiaryQuotePaintPalette(
       tintColor: scheme.primary.withValues(
@@ -57,12 +62,15 @@ class DiaryQuotePaintPalette {
         alpha: dark ? (subtle ? 0.48 : 0.72) : (subtle ? 0.42 : 0.64),
       ),
       underlineActiveColor: scheme.primary,
-      badgeFill: scheme.primaryContainer,
-      badgeBorder: scheme.primary.withValues(alpha: dark ? 0.54 : 0.44),
-      badgeForeground: scheme.onPrimaryContainer,
+      // 阅读态图钉用实心主色，是正文里唯一明确的“可点”把手；编辑态降为
+      // 容器色，不抢写作注意力。
+      badgeFill: subtle ? scheme.primaryContainer : scheme.primary,
+      badgeForeground: subtle ? scheme.onPrimaryContainer : scheme.onPrimary,
       badgeActiveFill: scheme.primary,
       badgeActiveForeground: scheme.onPrimary,
-      badgeHalo: scheme.surface,
+      badgeRing: scheme.primary.withValues(alpha: dark ? 0.30 : 0.20),
+      badgeShadow: scheme.shadow.withValues(alpha: dark ? 0.55 : 0.35),
+      badgeLabelStyle: labelStyle,
     );
   }
 
@@ -73,11 +81,12 @@ class DiaryQuotePaintPalette {
   final Color underlineColor;
   final Color underlineActiveColor;
   final Color badgeFill;
-  final Color badgeBorder;
   final Color badgeForeground;
   final Color badgeActiveFill;
   final Color badgeActiveForeground;
-  final Color badgeHalo;
+  final Color badgeRing;
+  final Color badgeShadow;
+  final TextStyle badgeLabelStyle;
 
   @override
   bool operator ==(Object other) =>
@@ -89,11 +98,12 @@ class DiaryQuotePaintPalette {
       other.underlineColor == underlineColor &&
       other.underlineActiveColor == underlineActiveColor &&
       other.badgeFill == badgeFill &&
-      other.badgeBorder == badgeBorder &&
       other.badgeForeground == badgeForeground &&
       other.badgeActiveFill == badgeActiveFill &&
       other.badgeActiveForeground == badgeActiveForeground &&
-      other.badgeHalo == badgeHalo;
+      other.badgeRing == badgeRing &&
+      other.badgeShadow == badgeShadow &&
+      other.badgeLabelStyle == badgeLabelStyle;
 
   @override
   int get hashCode => Object.hash(
@@ -104,11 +114,12 @@ class DiaryQuotePaintPalette {
     underlineColor,
     underlineActiveColor,
     badgeFill,
-    badgeBorder,
     badgeForeground,
     badgeActiveFill,
     badgeActiveForeground,
-    badgeHalo,
+    badgeRing,
+    badgeShadow,
+    badgeLabelStyle,
   );
 }
 
@@ -129,24 +140,6 @@ class DiaryQuoteNodeLayout {
   final List<Rect> glowRects;
   final List<DiaryQuoteBadgeSpec> badges;
   final List<DiaryQuoteHitRegion> hitRegions;
-}
-
-/// 单个聚类后的句尾批注角标绘制规格（段落局部坐标）。
-@immutable
-class DiaryQuoteBadgeSpec {
-  const DiaryQuoteBadgeSpec({
-    required this.rect,
-    required this.count,
-    required this.inline,
-    required this.active,
-    required this.glowBoost,
-  });
-
-  final Rect rect;
-  final int count;
-  final bool inline;
-  final bool active;
-  final double glowBoost;
 }
 
 /// 计算单块全部引用标注的绘制几何与点击热区（段落局部坐标）。
@@ -311,29 +304,17 @@ DiaryQuoteNodeLayout computeDiaryQuoteNodeLayout({
     final hasHover = ids.any(hoveredCommentIds.contains);
     final active = (hasGlow && glowOpacity > 0.05) || hasHover;
 
-    final inlineFits = _hasInlineTrailingRoom(
+    final badge = layoutDiaryQuoteBadge(
       paragraph: paragraph,
       plainText: plainText,
       endOffset: anchor.end,
       lastBox: lastBox,
       count: count,
-      maxWidth: maxW,
+      active: active,
+      glowBoost: hasGlow ? glowOpacity : 0.0,
     );
-    final badgeRect = _computeBadgeRect(
-      lastBox: lastBox,
-      count: count,
-      inline: inlineFits,
-      maxWidth: maxW,
-    );
-    badges.add(
-      DiaryQuoteBadgeSpec(
-        rect: badgeRect,
-        count: count,
-        inline: inlineFits,
-        active: active,
-        glowBoost: hasGlow ? glowOpacity : 0.0,
-      ),
-    );
+    final badgeRect = badge.rect;
+    badges.add(badge);
     for (final id in ids) {
       badgeRectByCommentId[id] = badgeRect;
     }
@@ -462,7 +443,18 @@ void paintDiaryQuoteOverlay(
   }
 
   for (final badge in layout.badges) {
-    _paintBadge(canvas, origin, badge, palette);
+    paintDiaryQuoteBadge(
+      canvas,
+      origin,
+      badge,
+      fill: badge.active ? palette.badgeActiveFill : palette.badgeFill,
+      foreground: badge.active
+          ? palette.badgeActiveForeground
+          : palette.badgeForeground,
+      ring: palette.badgeRing,
+      shadow: palette.badgeShadow,
+      labelStyle: palette.badgeLabelStyle,
+    );
   }
 }
 
@@ -482,158 +474,6 @@ void _drawDashedLine(
     canvas.drawLine(Offset(x, y), Offset(next, y), paint);
     x += dash + gap;
   }
-}
-
-void _paintBadge(
-  Canvas canvas,
-  Offset origin,
-  DiaryQuoteBadgeSpec spec,
-  DiaryQuotePaintPalette palette,
-) {
-  var rect = spec.rect.shift(origin);
-  if (spec.glowBoost > 0.01) {
-    final expand = 0.8 * spec.glowBoost;
-    rect = rect.inflate(expand);
-  }
-  final radius = Radius.circular(rect.height / 2);
-  final rrect = RRect.fromRectAndRadius(rect, radius);
-
-  // 行中右上角标描一圈极细表面光环，干净脱离邻字笔画。
-  if (!spec.inline) {
-    final haloPaint = Paint()
-      ..color = palette.badgeHalo
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..isAntiAlias = true;
-    canvas.drawRRect(rrect.inflate(0.5), haloPaint);
-  }
-
-  final fillPaint = Paint()
-    ..color = spec.active ? palette.badgeActiveFill : palette.badgeFill
-    ..style = PaintingStyle.fill
-    ..isAntiAlias = true;
-  canvas.drawRRect(rrect, fillPaint);
-
-  if (!spec.active) {
-    final borderPaint = Paint()
-      ..color = palette.badgeBorder
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85
-      ..isAntiAlias = true;
-    canvas.drawRRect(rrect, borderPaint);
-  }
-
-  final fg = spec.active
-      ? palette.badgeActiveForeground
-      : palette.badgeForeground;
-
-  if (spec.count <= 1) {
-    _paintMicroBubbleIcon(canvas, rect.center, rect.height, fg);
-  } else {
-    final label = spec.count > 9 ? '9+' : '${spec.count}';
-    final tp = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: fg,
-          fontSize: spec.inline ? 9.5 : 8.5,
-          fontWeight: FontWeight.w700,
-          height: 1.0,
-          fontFeatures: const <ui.FontFeature>[ui.FontFeature.tabularFigures()],
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(
-      canvas,
-      Offset(rect.center.dx - tp.width / 2, rect.center.dy - tp.height / 2),
-    );
-  }
-}
-
-/// 在角标中心手绘一枚极简圆润对话气泡矢量标（零字体依赖，全平台像素锐利）。
-void _paintMicroBubbleIcon(
-  Canvas canvas,
-  Offset center,
-  double badgeHeight,
-  Color color,
-) {
-  final s = badgeHeight * 0.44;
-  final w = s * 1.15;
-  final h = s * 0.84;
-  final body = RRect.fromRectAndRadius(
-    Rect.fromCenter(
-      center: Offset(center.dx, center.dy - h * 0.08),
-      width: w,
-      height: h,
-    ),
-    Radius.circular(h * 0.38),
-  );
-  final paint = Paint()
-    ..color = color
-    ..style = PaintingStyle.fill
-    ..isAntiAlias = true;
-  canvas.drawRRect(body, paint);
-
-  // 左下角精致小尖尾。
-  final tail = Path()
-    ..moveTo(body.left + w * 0.24, body.bottom - 0.5)
-    ..lineTo(body.left + w * 0.14, body.bottom + h * 0.30)
-    ..lineTo(body.left + w * 0.52, body.bottom - 0.5)
-    ..close();
-  canvas.drawPath(tail, paint);
-}
-
-bool _hasInlineTrailingRoom({
-  required RenderParagraph paragraph,
-  required String plainText,
-  required int endOffset,
-  required Rect lastBox,
-  required int count,
-  required double maxWidth,
-}) {
-  final neededWidth = _badgeWidth(count: count, inline: true);
-  if (lastBox.right + 4.0 + neededWidth > maxWidth + 6.0) {
-    return false;
-  }
-  if (endOffset >= plainText.length) return true;
-  if (plainText.codeUnitAt(endOffset) == 0x0A) return true;
-
-  // 若紧跟在引用后面的下一个字符已经折到下一行，说明当前行尾是空白，可放行内角标。
-  final nextBoxes = paragraph.getBoxesForSelection(
-    TextSelection(baseOffset: endOffset, extentOffset: endOffset + 1),
-    boxHeightStyle: ui.BoxHeightStyle.tight,
-  );
-  if (nextBoxes.isEmpty) return true;
-  final nextRect = nextBoxes.first.toRect();
-  return nextRect.top >= lastBox.bottom - 2.0;
-}
-
-double _badgeWidth({required int count, required bool inline}) {
-  final h = inline ? 15.0 : 12.5;
-  if (count <= 1) return h;
-  if (count <= 9) return inline ? 16.5 : 14.0;
-  return inline ? 21.0 : 18.0;
-}
-
-Rect _computeBadgeRect({
-  required Rect lastBox,
-  required int count,
-  required bool inline,
-  required double maxWidth,
-}) {
-  final h = inline ? 15.0 : 12.5;
-  final w = _badgeWidth(count: count, inline: inline);
-  if (inline) {
-    final left = lastBox.right + 4.0;
-    final top = lastBox.center.dy - h / 2;
-    return Rect.fromLTWH(left, top, w, h);
-  }
-  // 行中紧挨后字时作为右上角标悬置，避免覆盖右侧字形。
-  final maxLeft = math.max(0.0, maxWidth - w);
-  final left = (lastBox.right - w * 0.42).clamp(0.0, maxLeft);
-  final top = lastBox.top - h * 0.38;
-  return Rect.fromLTWH(left, top, w, h);
 }
 
 /// 合并同一视觉行内相邻或轻微相交的字框，避免虚线在字形簇或 BiDi 切分处

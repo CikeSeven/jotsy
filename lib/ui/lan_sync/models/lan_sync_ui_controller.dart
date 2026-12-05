@@ -40,8 +40,11 @@ abstract interface class LanSyncUiController {
   /// 手动输入地址与扫码。
   Future<void> setDiscoverable(bool discoverable);
 
-  /// 全局“自动同步”开关：应用在前台时与已配对设备自动同步。
+  /// 全局“自动同步”开关：已配对设备在线或数据变化时自动同步。
   Future<void> setAutoSync(bool enabled);
+
+  /// “后台同步”开关：有已配对设备时切到后台 / 最小化仍保持在线并同步。
+  Future<void> setBackgroundSync(bool enabled);
 
   /// “同步设置”开关：两台设备都开启时才同步设置（docs §0）。
   Future<void> setSyncSettings(bool enabled);
@@ -88,4 +91,16 @@ abstract interface class LanSyncUiController {
 
   /// 取消配对：忘掉对方的公钥与同步记录，不删除任何日记。
   Future<void> forgetPeer(String peerId);
+
+  /// Android 电池优化状态（true = 已忽略 / 不受限，false = 已受限，null = 非 Android 或尚未查询）。
+  ValueListenable<bool?> get ignoringBatteryOptimizations;
+
+  /// 刷新 Android 电池优化状态（进入同步页或从系统设置返回前台时调用）。
+  Future<void> refreshBatteryOptimizationStatus();
+
+  /// Android：引导用户关闭电池优化，返回后刷新状态。
+  Future<void> requestIgnoreBatteryOptimizations();
+
+  /// Android：打开厂商自启动 / 后台运行权限设置页。
+  Future<void> openAutoStartSettings();
 }

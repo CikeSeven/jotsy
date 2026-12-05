@@ -59,11 +59,20 @@ final class LanSyncSasPairing extends LanSyncInitiation {
 
 /// 扫码配对：对方身份公钥的指纹必须等于二维码里的 [fingerprint]，并在加密信道里
 /// 出示一次性 [token]；不需要核对码。
+///
+/// 多地址并发探测时可传入 [claimToken]：在校验完对方指纹与 Ed25519 签名之后、
+/// 发送一次性令牌之前同步调用；只有返回 true 的连接才会出示令牌，其余迟到连接
+/// 主动中止，避免重复核销一次性令牌。
 final class LanSyncQrPairing extends LanSyncInitiation {
-  const LanSyncQrPairing({required this.fingerprint, required this.token});
+  const LanSyncQrPairing({
+    required this.fingerprint,
+    required this.token,
+    this.claimToken,
+  });
 
   final String fingerprint;
   final String token;
+  final bool Function()? claimToken;
 }
 
 /// 响应方的决策回调。

@@ -9973,7 +9973,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanSyncAutoSync => '自动同步';
 
   @override
-  String get lanSyncAutoSyncSubtitle => '打开应用时自动同步';
+  String get lanSyncAutoSyncSubtitle => '已配对设备在线或数据变化时自动同步';
+
+  @override
+  String get lanSyncBackgroundSync => '后台同步';
+
+  @override
+  String get lanSyncBackgroundSyncDesktopSubtitle => '最小化或切到其他窗口时保持在线并同步';
+
+  @override
+  String get lanSyncBackgroundSyncAndroidSubtitle => '切到后台时通过常驻通知保持在线并同步';
+
+  @override
+  String get lanSyncBatteryTitle => '忽略电池优化';
+
+  @override
+  String get lanSyncBatteryUnrestricted => '不受限';
+
+  @override
+  String get lanSyncBatteryRestricted => '已受限';
+
+  @override
+  String get lanSyncBatterySubtitle => '允许后台无限制运行，避免系统冻结导致断连或离线';
+
+  @override
+  String get lanSyncAutoStartTitle => '后台运行与自启动管理';
+
+  @override
+  String get lanSyncAutoStartSubtitle => '避免系统在后台清理进程导致设备离线';
+
+  @override
+  String get lanSyncServiceChannelName => '局域网同步';
+
+  @override
+  String get lanSyncServiceTitle => '局域网同步运行中';
+
+  @override
+  String get lanSyncServiceIdleText => '后台保持在线，随时可同步';
+
+  @override
+  String lanSyncServiceSyncingText(String name) {
+    return '正在与「$name」同步…';
+  }
+
+  @override
+  String get lanSyncTipBackgroundTitle => '后台保活与系统权限';
+
+  @override
+  String get lanSyncTipBackgroundBody =>
+      '保持开启「后台同步」，电脑最小化或手机切到后台时也会持续在线。Android 设备建议关闭电池优化并允许后台运行；macOS 请在系统设置中允许 Jotsy 访问「本地网络」。';
 
   @override
   String get lanSyncSyncSettings => '同步设置';

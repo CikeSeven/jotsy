@@ -14395,9 +14395,74 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "打开应用时自动同步",
+  "lanSyncAutoSyncSubtitle": "已配对设备在线或数据变化时自动同步",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
+  },
+  "lanSyncBackgroundSync": "后台同步",
+  "@lanSyncBackgroundSync": {
+    "description": "Switch: keep LAN sync online and active while the app is in the background or minimized."
+  },
+  "lanSyncBackgroundSyncDesktopSubtitle": "最小化或切到其他窗口时保持在线并同步",
+  "@lanSyncBackgroundSyncDesktopSubtitle": {
+    "description": "Desktop subtitle of the background sync switch."
+  },
+  "lanSyncBackgroundSyncAndroidSubtitle": "切到后台时通过常驻通知保持在线并同步",
+  "@lanSyncBackgroundSyncAndroidSubtitle": {
+    "description": "Android subtitle of the background sync switch."
+  },
+  "lanSyncBatteryTitle": "忽略电池优化",
+  "@lanSyncBatteryTitle": {
+    "description": "Android settings row: battery optimization status for background LAN sync."
+  },
+  "lanSyncBatteryUnrestricted": "不受限",
+  "@lanSyncBatteryUnrestricted": {
+    "description": "Trailing status when battery optimization is already disabled for Jotsy."
+  },
+  "lanSyncBatteryRestricted": "已受限",
+  "@lanSyncBatteryRestricted": {
+    "description": "Trailing status when Android battery optimization may freeze background LAN sync."
+  },
+  "lanSyncBatterySubtitle": "允许后台无限制运行，避免系统冻结导致断连或离线",
+  "@lanSyncBatterySubtitle": {
+    "description": "Warning subtitle shown when Android battery optimization is still enabled."
+  },
+  "lanSyncAutoStartTitle": "后台运行与自启动管理",
+  "@lanSyncAutoStartTitle": {
+    "description": "Android settings row: opens OEM background/auto-start permissions."
+  },
+  "lanSyncAutoStartSubtitle": "避免系统在后台清理进程导致设备离线",
+  "@lanSyncAutoStartSubtitle": {
+    "description": "Subtitle explaining OEM background/auto-start permissions on Android."
+  },
+  "lanSyncServiceChannelName": "局域网同步",
+  "@lanSyncServiceChannelName": {
+    "description": "Android notification channel name for the LAN sync background service."
+  },
+  "lanSyncServiceTitle": "局域网同步运行中",
+  "@lanSyncServiceTitle": {
+    "description": "Android ongoing notification title while background LAN sync is active."
+  },
+  "lanSyncServiceIdleText": "后台保持在线，随时可同步",
+  "@lanSyncServiceIdleText": {
+    "description": "Android ongoing notification body while waiting for sync in the background."
+  },
+  "lanSyncServiceSyncingText": "正在与「{name}」同步…",
+  "@lanSyncServiceSyncingText": {
+    "description": "Android ongoing notification body while syncing with a paired device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSyncTipBackgroundTitle": "后台保活与系统权限",
+  "@lanSyncTipBackgroundTitle": {
+    "description": "Troubleshooting tip heading for background sync and OS permissions."
+  },
+  "lanSyncTipBackgroundBody": "保持开启「后台同步」，电脑最小化或手机切到后台时也会持续在线。Android 设备建议关闭电池优化并允许后台运行；macOS 请在系统设置中允许 Jotsy 访问「本地网络」。",
+  "@lanSyncTipBackgroundBody": {
+    "description": "Troubleshooting tip body for background sync and OS permissions."
   },
   "lanSyncSyncSettings": "同步设置",
   "@lanSyncSyncSettings": {

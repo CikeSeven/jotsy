@@ -42,6 +42,8 @@ class FakeLanSyncChannel implements LanSyncChannel {
   bool Function(LanSyncMessage message)? killBefore;
   bool Function(LanSyncMessage message)? killAfter;
   int? killAfterBlobBytes;
+  Completer<void>? stallBlobSend;
+  void Function()? onBlobSendStarted;
 
   /// 发出的消息类型（按顺序）与数据块个数。
   final List<String> sentTypes = <String>[];
@@ -52,6 +54,12 @@ class FakeLanSyncChannel implements LanSyncChannel {
 
   @override
   Duration get lingerTimeout => Duration.zero;
+
+  @override
+  Duration get writeTimeout => const Duration(seconds: 30);
+
+  @override
+  int get writeCount => sentTypes.length + blobsSent;
 
   @override
   Stream<LanSyncMessage> get messages => _messages.stream;
@@ -94,6 +102,17 @@ class FakeLanSyncChannel implements LanSyncChannel {
     _peer._openBlobs.add(controller);
     if (!_peer._terminated) {
       _peer._blobs.add(LanSyncBlob(blobId, length, controller.stream));
+    }
+    onBlobSendStarted?.call();
+    final stall = stallBlobSend;
+    if (stall != null && !stall.isCompleted) {
+      await Future.any<void>([
+        stall.future,
+        _done.future.catchError((Object _) {}),
+      ]);
+      if (_terminated) {
+        throw const LanSyncChannelException(LanSyncChannelError.connectionLost);
+      }
     }
     await for (final chunk in data) {
       final limit = killAfterBlobBytes;

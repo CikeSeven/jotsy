@@ -26,19 +26,45 @@ extension _Server on LanSyncService {
       }
     }
     if (bound == null) return;
+    final server = bound;
     if (_disposed || !_networkWanted || _server != null) {
-      await bound.close();
+      await server.close();
       return;
     }
-    _server = bound;
-    _port = bound.port;
-    _serverSubscription = bound.listen(
+    _server = server;
+    _port = server.port;
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = null;
+    _serverSubscription = server.listen(
       _accept,
       onError: (Object error) => debugPrint('LAN sync server error: $error'),
+      onDone: () => _onServerClosed(server),
     );
   }
 
+  /// 监听套接字被系统意外关闭（网络栈重置、休眠恢复等）时自动重绑。
+  void _onServerClosed(ServerSocket closed) {
+    if (_disposed || !identical(_server, closed)) return;
+    debugPrint('LAN sync server closed unexpectedly, scheduling rebind.');
+    _server = null;
+    _serverSubscription = null;
+    _publish();
+    if (!_networkWanted) return;
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = hooks.timer(timings.serverRecoverDelay, () {
+      _serverRecoverTimer = null;
+      if (!_disposed && _networkWanted && _server == null) {
+        _updateNetwork();
+      }
+    });
+  }
+
   Future<void> _stopServer() async {
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = null;
+    for (final session in _rejecting.toList()) {
+      session.cancel();
+    }
     final server = _server;
     _server = null;
     await _serverSubscription?.cancel();
@@ -51,6 +77,7 @@ extension _Server on LanSyncService {
       socket.destroy();
       return;
     }
+    hooks.configureSocket(socket);
     _handshakesInFlight++;
     // 登记为后台任务：握手之后的配对存档、响应方会话与它结束后的记账都在
     // 里面，[LanSyncService.dispose] 等它写完。
@@ -111,7 +138,10 @@ extension _Server on LanSyncService {
     LanSyncPeerHello peer,
     _IncomingPairing slot,
   ) {
-    if (_disposed || _attachments == 0 || !_foreground || _pairing != null) {
+    if (_disposed ||
+        _attachments == 0 ||
+        _lifecycle != LanSyncAppLifecycle.foreground ||
+        _pairing != null) {
       return Future<bool>.value(false);
     }
     final pairing = LanSyncPairing._(
@@ -126,8 +156,14 @@ extension _Server on LanSyncService {
     return decision;
   }
 
-  /// 核销扫码令牌（同步完成检查与作废）；用掉即换发新的一张。
+  /// 核销扫码令牌（同步完成检查与作废）；只在同步页打开且位于前台时接受，
+  /// 用掉即换发新的一张。
   bool _consumeQrToken(String token) {
+    if (_disposed ||
+        _lifecycle != LanSyncAppLifecycle.foreground ||
+        _attachments == 0) {
+      return false;
+    }
     final current = _token;
     if (current == null || !current.consume(token, now: _now())) return false;
     _issueQrTicket();
@@ -167,11 +203,12 @@ extension _Server on LanSyncService {
     );
   }
 
-  /// 已配对设备发来的同步：正有会话时以 busy 拒绝（会话层回 `sync.reject`），
-  /// 否则作为响应方运行。是否接受自动同步取本机全局与这台设备的开关；这台
-  /// 设备还有没处理的“需要确认”时也拒绝自动同步，等用户手动处理。
+  /// 已配对设备发来的同步：握手完成后先不占 `_active`，直到真正收到发起方的
+  /// `sync.hello` 再在 `claimOnHello` 里同步检查并原子占位（正有会话或正在编辑
+  /// 时回 `busy`，不接受自动同步时回 `declined`）。这样发起方多网卡并行探测淘汰
+  /// 的连接在被销毁前不会抢占 `_active` 而误拒胜出的那条连接。
   ///
-  /// 会话结束后（含以 busy / declined 拒绝的）按这条连接更新对方的地址：
+  /// 收到 hello 后（含以 busy / declined 拒绝的）按这条连接更新对方的地址：
   /// 握手已认证对方身份，拒绝发生在 hello 之后、对方的服务端口已经拿到。
   Future<void> _serveSession(
     LanSyncHandshakeResult result,
@@ -181,16 +218,13 @@ extension _Server on LanSyncService {
     final device = _store.peer(peerId);
     // 握手刚好在关闭期间完成：关闭已经取消过 `_active`，这里再占位就会有一个
     // 没人取消的会话，关闭得等它跑完。
-    if (device == null || _disposed) {
+    if (device == null || _disposed || !_networkWanted || !_syncActive) {
       await result.channel.close();
       return;
     }
-    // 忙不忙的判断与占位之间不能有 await：否则一次出站同步可能插进来，两个
-    // 会话并发使用同一个 SyncLocalState。
-    _auto.sessionArrived(peerId);
-    final busy = _active != null;
-    final prefs = _store.prefs;
-    final session = LanSyncSession.responder(
+    _ActiveSession? claimed;
+    late final LanSyncSession session;
+    session = LanSyncSession.responder(
       channel: result.channel,
       context: _sessionContext(),
       peer: LanSyncSessionPeer(
@@ -198,12 +232,48 @@ extension _Server on LanSyncService {
         restoredPending: device.restoredPending,
       ),
       syncSettings: _syncSettings,
-      acceptAutomatic:
-          _foreground &&
-          prefs.autoSync &&
-          device.autoSync &&
-          !device.needsAttention,
-      busy: busy,
+      acceptAutomatic: true,
+      readRestoredPending: () =>
+          _store.peer(peerId)?.restoredPending ?? device.restoredPending,
+      claimOnHello: (LanSyncSessionHello hello) {
+        final currentDevice = _store.peer(peerId);
+        // 后台同步已关闭、本机不在允许联网的生命周期，或正在覆盖恢复重置同步状态时，
+        // 无论对方发起的是手动还是自动同步，一律拒绝占位。
+        if (_disposed ||
+            !_networkWanted ||
+            !_syncActive ||
+            _restoresInFlight > 0 ||
+            currentDevice == null) {
+          return LanSyncRejectReason.busy;
+        }
+        _auto.sessionArrived(peerId, incoming: true);
+        // 忙不忙的判断与占位之间不能有 await：否则一次出站同步可能插进来，两个
+        // 会话并发使用同一个 SyncLocalState。
+        if (_active != null || editing.isEditing()) {
+          return LanSyncRejectReason.busy;
+        }
+        final prefs = _store.prefs;
+        final acceptAutomatic =
+            _syncActive &&
+            prefs.autoSync &&
+            currentDevice.autoSync &&
+            !currentDevice.needsAttention;
+        if (hello.automatic && !acceptAutomatic) {
+          return LanSyncRejectReason.declined;
+        }
+        final active = _active = _ActiveSession(
+          peerId,
+          role: LanSyncRole.responder,
+          automatic: hello.automatic,
+        );
+        claimed = active;
+        _rejecting.remove(session);
+        active.attach(session, _publish);
+        _refreshBackgroundNotice();
+        unawaited(_setTransferLock(true));
+        _publish();
+        return null;
+      },
       timeouts: timings.session,
     );
     Future<void> noteAddress() => _notePeerAddress(
@@ -211,33 +281,33 @@ extension _Server on LanSyncService {
       host: remoteHost,
       port: session.peerServerPort ?? _presence[peerId]?.beacon.port,
     );
-    if (busy) {
-      _rejecting.add(session);
-      try {
-        await session.run();
-      } finally {
-        _rejecting.remove(session);
-      }
-      await noteAddress();
-      return;
-    }
-    final active = _active = _ActiveSession(
-      peerId,
-      role: LanSyncRole.responder,
-      automatic: false,
-    );
-    active.attach(session, _publish);
+    _rejecting.add(session);
     final LanSyncSessionResult outcome;
     try {
-      await _notePeerHello(result.peer);
       outcome = await session.run();
     } finally {
-      _active = null;
-      active.finish();
-      _publish();
+      _rejecting.remove(session);
+      final active = claimed;
+      if (active != null) {
+        if (identical(_active, active)) {
+          _active = null;
+        }
+        active.finish();
+        unawaited(_setTransferLock(false));
+        _refreshBackgroundNotice();
+        _publish();
+      }
     }
-    await noteAddress();
-    await _finishSession(outcome, firstSync: device.lastSyncAt == null);
+    if (session.helloReceived) {
+      await noteAddress();
+    }
+    if (claimed == null) return;
+    await _notePeerHello(result.peer);
+    await _finishSession(
+      outcome,
+      firstSync: (_store.peer(peerId)?.lastSyncAt ?? device.lastSyncAt) == null,
+    );
+    if (!_disposed) _auto.sessionIdle();
   }
 }
 

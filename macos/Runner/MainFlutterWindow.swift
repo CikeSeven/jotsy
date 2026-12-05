@@ -1,6 +1,7 @@
 import Cocoa
 import Darwin
 import FlutterMacOS
+import Network
 import UserNotifications
 
 class MainFlutterWindow: NSWindow {
@@ -9,9 +10,16 @@ class MainFlutterWindow: NSWindow {
   private static let minContentSize = NSSize(width: 400, height: 600)
   private static let desktopWindowChannelName = "com.jotsy.diary/desktop_window"
   private static let memoryChannelName = "com.jotsy.diary/memory"
+  private static let lanSyncChannelName = "com.jotsy.diary/lan_sync"
 
   private var desktopWindowChannel: FlutterMethodChannel?
   private var memoryChannel: FlutterMethodChannel?
+  private var lanSyncChannel: FlutterMethodChannel?
+  private var lanSyncKeepAliveActivity: NSObjectProtocol?
+  private var lanSyncTransferActivity: NSObjectProtocol?
+  private var lanSyncWakeObserver: NSObjectProtocol?
+  private var lanSyncPathMonitor: NWPathMonitor?
+  private var hasSeenInitialLanSyncPath = false
   private var memoryPressureSource: DispatchSourceMemoryPressure?
   private var backgroundTrimWorkItem: DispatchWorkItem?
   private var desiredFullScreen: Bool?
@@ -23,6 +31,14 @@ class MainFlutterWindow: NSWindow {
   deinit {
     backgroundTrimWorkItem?.cancel()
     memoryPressureSource?.cancel()
+    lanSyncPathMonitor?.cancel()
+    lanSyncPathMonitor = nil
+    setLanSyncKeepAlive(false)
+    setLanSyncTransferActive(false)
+    if let wakeObserver = lanSyncWakeObserver {
+      NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+      lanSyncWakeObserver = nil
+    }
     let center = NotificationCenter.default
     for observer in fullScreenObservers {
       center.removeObserver(observer)
@@ -63,11 +79,98 @@ class MainFlutterWindow: NSWindow {
     )
     registerDesktopWindowChannel(with: flutterViewController)
     registerMemoryChannel(with: flutterViewController)
+    registerLanSyncChannel(with: flutterViewController)
     registerTodoNotificationCategories(with: flutterViewController)
     observeFullScreenNotifications()
     observeMemoryLifecycle()
+    observeLanSyncSystemEvents()
 
     super.awakeFromNib()
+  }
+
+  private func registerLanSyncChannel(with controller: FlutterViewController) {
+    let registrar = controller.registrar(forPlugin: "JotsyLanSync")
+    let channel = FlutterMethodChannel(
+      name: Self.lanSyncChannelName,
+      binaryMessenger: registrar.messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      switch call.method {
+      case "setBackgroundKeepAlive":
+        let args = call.arguments as? [String: Any]
+        let enabled = args?["enabled"] as? Bool ?? false
+        self.setLanSyncKeepAlive(enabled)
+        result(true)
+      case "updateBackgroundNotice":
+        result(nil)
+      case "setTransferActive":
+        let args = call.arguments as? [String: Any]
+        let active = args?["active"] as? Bool ?? false
+        self.setLanSyncTransferActive(active)
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.lanSyncChannel = channel
+  }
+
+  /// Disables macOS App Nap throttling while LAN sync background mode is enabled so
+  /// minimized / hidden windows keep sending UDP beacons and answering TCP connections,
+  /// while still allowing the Mac to sleep normally when idle.
+  private func setLanSyncKeepAlive(_ enabled: Bool) {
+    if enabled {
+      guard lanSyncKeepAliveActivity == nil else { return }
+      lanSyncKeepAliveActivity = ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiatedAllowingIdleSystemSleep, .suddenTerminationDisabled],
+        reason: "Jotsy LAN Sync background service"
+      )
+    } else if let activity = lanSyncKeepAliveActivity {
+      ProcessInfo.processInfo.endActivity(activity)
+      lanSyncKeepAliveActivity = nil
+    }
+  }
+
+  /// Prevents idle system sleep strictly during an active LAN sync session transfer.
+  private func setLanSyncTransferActive(_ active: Bool) {
+    if active {
+      guard lanSyncTransferActivity == nil else { return }
+      lanSyncTransferActivity = ProcessInfo.processInfo.beginActivity(
+        options: [.userInitiated, .idleSystemSleepDisabled],
+        reason: "Jotsy LAN Sync active transfer"
+      )
+    } else if let activity = lanSyncTransferActivity {
+      ProcessInfo.processInfo.endActivity(activity)
+      lanSyncTransferActivity = nil
+    }
+  }
+
+  private func observeLanSyncSystemEvents() {
+    lanSyncWakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didWakeNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.lanSyncChannel?.invokeMethod("onSystemWake", arguments: nil)
+    }
+
+    let monitor = NWPathMonitor()
+    monitor.pathUpdateHandler = { [weak self] _ in
+      DispatchQueue.main.async {
+        guard let self = self else { return }
+        if !self.hasSeenInitialLanSyncPath {
+          self.hasSeenInitialLanSyncPath = true
+          return
+        }
+        self.lanSyncChannel?.invokeMethod("onNetworkChanged", arguments: nil)
+      }
+    }
+    monitor.start(queue: DispatchQueue(label: "com.jotsy.diary.lan_sync.network_monitor"))
+    self.lanSyncPathMonitor = monitor
   }
 
   private func registerTodoNotificationCategories(with controller: FlutterViewController) {

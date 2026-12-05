@@ -5,6 +5,7 @@
 // 会话当作协议错误中止。消息信封沿用 [LanSyncMessage]（`{"type": …}`）。
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'lan_sync_failure.dart';
 import 'lan_sync_messages.dart';
@@ -210,6 +211,22 @@ LanSyncRemoteManifest lanSyncDecodeManifest(List<int> bytes) {
     ],
     renames: syncDecodeRenames(json['renames']),
   );
+}
+
+/// 在工作 isolate 里把清单、墓碑键与改名编码为 gzip JSON，不阻塞主 isolate 的
+/// 心跳定时器（`sync.ping`）。放在顶层函数里构造闭包，避免捕获会话对象。
+Future<List<int>> lanSyncEncodeManifestAsync(
+  SyncManifest manifest,
+  Iterable<SyncKey> tombstoneKeys,
+  Map<String, SyncTagRename> renames,
+) {
+  final keys = List<SyncKey>.of(tombstoneKeys, growable: false);
+  return Isolate.run(() => lanSyncEncodeManifest(manifest, keys, renames));
+}
+
+/// 在工作 isolate 里解压缩并解析对端清单，不阻塞主 isolate 的心跳定时器。
+Future<LanSyncRemoteManifest> lanSyncDecodeManifestAsync(List<int> bytes) {
+  return Isolate.run(() => lanSyncDecodeManifest(bytes));
 }
 
 // -----------------------------------------------------------------------------

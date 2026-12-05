@@ -2,6 +2,16 @@
 // 确认请求的转交，以及覆盖恢复的钩子（lan_sync_service.dart 的一部分）。
 part of 'lan_sync_service.dart';
 
+/// 自动同步遇到这些瞬时失败时不消耗成功节流并按指数退避重试。
+const Set<LanSyncFailure> _kRetryableAutoFailures = <LanSyncFailure>{
+  LanSyncFailure.unreachable,
+  LanSyncFailure.connectionLost,
+  LanSyncFailure.timedOut,
+  LanSyncFailure.transferFailed,
+  LanSyncFailure.busy,
+  LanSyncFailure.deferred,
+};
+
 /// 正在进行（或正在连接）的一次会话。服务同一时刻最多一个，它在的时候
 /// 新的出站同步不开始、传入的同步回 busy。
 class _ActiveSession {
@@ -74,6 +84,7 @@ extension _Sessions on LanSyncService {
     stepTimeout: timings.handshakeStep,
     sasTimeout: timings.sasTimeout,
     lingerTimeout: timings.handshakeLinger,
+    writeTimeout: timings.writeTimeout,
   );
 
   bool _isTrusted(String deviceId, List<int> publicKey) =>
@@ -208,7 +219,29 @@ extension _Sessions on LanSyncService {
       }
     }
     if (result.automatic && result.role == LanSyncRole.responder) {
-      _auto.autoSessionRan(result.peerId, result.startedAt);
+      if (result.succeeded) {
+        _auto.autoSessionRan(result.peerId, result.startedAt);
+      }
+    } else if (result.automatic && result.role == LanSyncRole.initiator) {
+      final failure = result.failure;
+      _auto.autoSessionFinished(
+        result.peerId,
+        succeeded: result.succeeded,
+        retryable: failure != null && _kRetryableAutoFailures.contains(failure),
+      );
+    } else if (result.succeeded) {
+      _auto.clearRetry(result.peerId);
+    }
+    if (!result.received.isEmpty && _store.data.value.peers.length > 1) {
+      // 多设备同步（3 台及以上）：只要本机已提交来自某台的新变化（即使后续在
+      // applied / finish 阶段断线），就接力触发其余在线设备，避免重试时因已落库
+      // 无接收计数而漏传。
+      _auto.localDataChanged(excludePeerId: result.peerId);
+    }
+    if (_lifecycle != LanSyncAppLifecycle.foreground && _active == null) {
+      // 后台同步完成后立刻卸载内存里的检查点 / 媒体索引，保持后台低内存占用。
+      unawaited(_syncState.unload());
+      unawaited(_mediaIndex.unload());
     }
     _emit(LanSyncSessionEnded(result, firstSync: firstSync));
     if (result.automatic && result.succeeded && result.received.diaries > 0) {

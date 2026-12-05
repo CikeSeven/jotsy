@@ -45,6 +45,8 @@ class InertLanSyncUiController implements LanSyncUiController {
   final ValueNotifier<LanSyncViewState> _state;
   final ValueNotifier<LanSyncQrTicket?> _qrTicket =
       ValueNotifier<LanSyncQrTicket?>(null);
+  final ValueNotifier<bool?> _ignoringBatteryOptimizations =
+      ValueNotifier<bool?>(null);
   final StreamController<LanSyncUiEvent> _events =
       StreamController<LanSyncUiEvent>.broadcast();
 
@@ -80,6 +82,11 @@ class InertLanSyncUiController implements LanSyncUiController {
   @override
   Future<void> setAutoSync(bool enabled) async {
     _state.value = _state.value.copyWith(autoSyncEnabled: enabled);
+  }
+
+  @override
+  Future<void> setBackgroundSync(bool enabled) async {
+    _state.value = _state.value.copyWith(backgroundSyncEnabled: enabled);
   }
 
   @override
@@ -131,10 +138,24 @@ class InertLanSyncUiController implements LanSyncUiController {
   @override
   Future<void> forgetPeer(String peerId) async {}
 
+  @override
+  ValueListenable<bool?> get ignoringBatteryOptimizations =>
+      _ignoringBatteryOptimizations;
+
+  @override
+  Future<void> refreshBatteryOptimizationStatus() async {}
+
+  @override
+  Future<void> requestIgnoreBatteryOptimizations() async {}
+
+  @override
+  Future<void> openAutoStartSettings() async {}
+
   /// 释放通知器与事件流（provider 销毁时）。
   void dispose() {
     _state.dispose();
     _qrTicket.dispose();
+    _ignoringBatteryOptimizations.dispose();
     unawaited(_events.close());
   }
 }

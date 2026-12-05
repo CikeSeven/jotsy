@@ -200,10 +200,15 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
       final paragraph = entry.value.paragraph;
       if (!paragraph.attached || !paragraph.hasSize) continue;
       final local = paragraph.globalToLocal(global);
-      // 快速包络剔除。
+      // 快速包络剔除。短段落会收缩到文字宽度，句尾图钉可能画在收缩宽度之外，
+      // 横向按布局约束宽度放行。
+      final constraints = paragraph.constraints;
+      final lineWidth = constraints.hasBoundedWidth
+          ? constraints.maxWidth
+          : paragraph.size.width;
       if (local.dx < -16 ||
           local.dy < -16 ||
-          local.dx > paragraph.size.width + 24 ||
+          local.dx > lineWidth + 24 ||
           local.dy > paragraph.size.height + 16) {
         continue;
       }

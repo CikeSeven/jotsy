@@ -310,6 +310,24 @@ bool isLanSyncPrivateIPv4(InternetAddress address) {
   return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
 }
 
+/// 是否为 RFC 6598 共享地址空间（CGNAT `100.64.0.0/10`，Tailscale 等覆盖网络常用）。
+bool isLanSyncSharedIPv4(InternetAddress address) {
+  if (address.type != InternetAddressType.IPv4) {
+    return false;
+  }
+  final bytes = address.rawAddress;
+  return bytes.length == 4 &&
+      bytes[0] == 100 &&
+      bytes[1] >= 64 &&
+      bytes[1] <= 127;
+}
+
+/// 是否允许作为已配对设备的单播发现探测地址：含 RFC 1918 私有网段与 RFC 6598
+/// 覆盖网段（Tailscale `100.64.0.0/10`），与本机局域网广播过滤
+/// （[isLanSyncPrivateIPv4]）分开。
+bool isLanSyncPeerHintIPv4(InternetAddress address) =>
+    isLanSyncPrivateIPv4(address) || isLanSyncSharedIPv4(address);
+
 const List<String> _excludedInterfacePrefixes = [
   'docker',
   'veth',

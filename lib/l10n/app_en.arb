@@ -14395,9 +14395,74 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "Auto-sync while Jotsy is open",
+  "lanSyncAutoSyncSubtitle": "Auto-sync when paired devices are online or data changes",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
+  },
+  "lanSyncBackgroundSync": "Background sync",
+  "@lanSyncBackgroundSync": {
+    "description": "Switch: keep LAN sync online and active while the app is in the background or minimized."
+  },
+  "lanSyncBackgroundSyncDesktopSubtitle": "Stay online and sync while minimized or in another window",
+  "@lanSyncBackgroundSyncDesktopSubtitle": {
+    "description": "Desktop subtitle of the background sync switch."
+  },
+  "lanSyncBackgroundSyncAndroidSubtitle": "Stay online and sync in the background with a quiet notification",
+  "@lanSyncBackgroundSyncAndroidSubtitle": {
+    "description": "Android subtitle of the background sync switch."
+  },
+  "lanSyncBatteryTitle": "Battery optimization",
+  "@lanSyncBatteryTitle": {
+    "description": "Android settings row: battery optimization status for background LAN sync."
+  },
+  "lanSyncBatteryUnrestricted": "Unrestricted",
+  "@lanSyncBatteryUnrestricted": {
+    "description": "Trailing status when battery optimization is already disabled for Jotsy."
+  },
+  "lanSyncBatteryRestricted": "Restricted",
+  "@lanSyncBatteryRestricted": {
+    "description": "Trailing status when Android battery optimization may freeze background LAN sync."
+  },
+  "lanSyncBatterySubtitle": "Allow unrestricted background running so the system does not freeze sync",
+  "@lanSyncBatterySubtitle": {
+    "description": "Warning subtitle shown when Android battery optimization is still enabled."
+  },
+  "lanSyncAutoStartTitle": "Background & auto-start permissions",
+  "@lanSyncAutoStartTitle": {
+    "description": "Android settings row: opens OEM background/auto-start permissions."
+  },
+  "lanSyncAutoStartSubtitle": "Prevent the system from stopping Jotsy in the background",
+  "@lanSyncAutoStartSubtitle": {
+    "description": "Subtitle explaining OEM background/auto-start permissions on Android."
+  },
+  "lanSyncServiceChannelName": "LAN sync",
+  "@lanSyncServiceChannelName": {
+    "description": "Android notification channel name for the LAN sync background service."
+  },
+  "lanSyncServiceTitle": "LAN sync running",
+  "@lanSyncServiceTitle": {
+    "description": "Android ongoing notification title while background LAN sync is active."
+  },
+  "lanSyncServiceIdleText": "Staying online in the background",
+  "@lanSyncServiceIdleText": {
+    "description": "Android ongoing notification body while waiting for sync in the background."
+  },
+  "lanSyncServiceSyncingText": "Syncing with “{name}”…",
+  "@lanSyncServiceSyncingText": {
+    "description": "Android ongoing notification body while syncing with a paired device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSyncTipBackgroundTitle": "Keep running in the background",
+  "@lanSyncTipBackgroundTitle": {
+    "description": "Troubleshooting tip heading for background sync and OS permissions."
+  },
+  "lanSyncTipBackgroundBody": "Keep “Background sync” enabled so minimized desktop windows or backgrounded Android phones stay online. On Android, turn off battery optimization for Jotsy; on macOS, allow Local Network access in System Settings.",
+  "@lanSyncTipBackgroundBody": {
+    "description": "Troubleshooting tip body for background sync and OS permissions."
   },
   "lanSyncSyncSettings": "Sync settings",
   "@lanSyncSyncSettings": {

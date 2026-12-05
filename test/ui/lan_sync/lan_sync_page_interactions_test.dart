@@ -88,10 +88,15 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('找不到设备？'), 200);
     await tester.tap(find.text('自动同步'));
+    await tester.tap(find.text('后台同步'));
     await tester.tap(find.text('同步设置'));
     expect(
       controller.calls,
-      containsAll(<String>['autoSync:false', 'syncSettings:true']),
+      containsAll(<String>[
+        'autoSync:false',
+        'backgroundSync:false',
+        'syncSettings:true',
+      ]),
     );
   });
 
@@ -201,15 +206,13 @@ void main() {
     await _openFooter(tester, '找不到设备？');
 
     expect(find.textContaining('发现端口 24561 被其他程序占用'), findsOneWidget);
+    expect(find.text('后台保活与系统权限'), findsOneWidget);
     expect(find.text('如果开着防火墙，请放行 UDP 24561 与 TCP 24562。'), findsOneWidget);
     expect(find.text('VPN / 代理'), findsOneWidget);
 
     final manual = find.widgetWithText(FilledButton, '手动输入地址');
-    await tester.scrollUntilVisible(
-      manual,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(manual);
+    await tester.pumpAndSettle();
     await tester.tap(manual);
     await tester.pumpAndSettle();
     expect(

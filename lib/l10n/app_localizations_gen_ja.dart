@@ -10100,7 +10100,57 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lanSyncAutoSync => '自動同期';
 
   @override
-  String get lanSyncAutoSyncSubtitle => 'アプリ起動中に自動で同期';
+  String get lanSyncAutoSyncSubtitle => 'ペアリング済み端末がオンラインまたはデータ更新時に自動同期';
+
+  @override
+  String get lanSyncBackgroundSync => 'バックグラウンド同期';
+
+  @override
+  String get lanSyncBackgroundSyncDesktopSubtitle =>
+      '最小化や他ウィンドウ操作中もオンラインと同期を維持';
+
+  @override
+  String get lanSyncBackgroundSyncAndroidSubtitle =>
+      'バックグラウンド中も静かな通知でオンラインと同期を維持';
+
+  @override
+  String get lanSyncBatteryTitle => 'バッテリー最適化の除外';
+
+  @override
+  String get lanSyncBatteryUnrestricted => '制限なし';
+
+  @override
+  String get lanSyncBatteryRestricted => '制限あり';
+
+  @override
+  String get lanSyncBatterySubtitle => 'システムによる同期の停止を防ぐため制限なしに設定';
+
+  @override
+  String get lanSyncAutoStartTitle => 'バックグラウンドと自動起動の管理';
+
+  @override
+  String get lanSyncAutoStartSubtitle => 'バックグラウンドでアプリが終了されるのを防ぎます';
+
+  @override
+  String get lanSyncServiceChannelName => 'LAN 同期';
+
+  @override
+  String get lanSyncServiceTitle => 'LAN 同期が実行中';
+
+  @override
+  String get lanSyncServiceIdleText => 'バックグラウンドでオンラインを維持中';
+
+  @override
+  String lanSyncServiceSyncingText(String name) {
+    return '「$name」と同期中…';
+  }
+
+  @override
+  String get lanSyncTipBackgroundTitle => 'バックグラウンド維持と権限';
+
+  @override
+  String get lanSyncTipBackgroundBody =>
+      '「バックグラウンド同期」をオンにすると、最小化したPCやバックグラウンドのAndroid端末もオンラインを維持します。Androidはバッテリー最適化を除外し、macOSはシステム設定でローカルネットワークを許可してください。';
 
   @override
   String get lanSyncSyncSettings => '設定を同期';

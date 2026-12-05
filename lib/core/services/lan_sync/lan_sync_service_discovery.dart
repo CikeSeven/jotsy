@@ -3,16 +3,39 @@
 part of 'lan_sync_service.dart';
 
 extension _Discovery on LanSyncService {
-  /// 服务端与发现该不该运行（docs §9）：前台，且同步页打开或至少有一台
-  /// 已配对设备。从没配对过的用户不该在应用启动时就开 TCP 端口、向局域网
-  /// 广播带设备名的信标（隐私，也费电）；有已配对设备时即使关了自动同步也
-  /// 保持运行——对方的手动同步要连得上本机。后台一律停止。
-  bool get _networkWanted =>
-      _foreground && (_attachments > 0 || _store.data.value.peers.isNotEmpty);
+  /// 后台保活是否激活：处于后台、用户开启“后台同步”且至少有一台已配对设备。
+  /// 从没配对过的用户即使开启该选项也绝不碰网络或启动后台保活服务。
+  bool get _backgroundActive =>
+      _lifecycle == LanSyncAppLifecycle.background &&
+      _store.prefs.backgroundSync &&
+      _store.data.value.peers.isNotEmpty;
 
-  /// 按 [_networkWanted] 起停服务端与发现。串行执行：页面进出、配对变化、
-  /// 前后台切换可能接连发生，而绑定是异步的，交错执行可能起两个服务端或
-  /// 停掉刚起来的那个。每一步都按执行那一刻的状态判断。
+  /// 是否需要开启原生后台保活（Android 前台服务 / macOS App Nap 豁免）：
+  /// 只要有已配对设备且开启“后台同步”（且未分离）即在前台期间就位，避免
+  /// Android 12+ 退到后台后再启动前台服务被系统拒绝。
+  bool get _keepAliveWanted =>
+      !_disposed &&
+      _lifecycle != LanSyncAppLifecycle.detached &&
+      _store.prefs.backgroundSync &&
+      _store.data.value.peers.isNotEmpty;
+
+  /// 当前是否允许自动同步与接受对方发起的自动同步（前台，或已激活后台保活）。
+  bool get _syncActive =>
+      _lifecycle == LanSyncAppLifecycle.foreground || _backgroundActive;
+
+  /// 服务端与发现该不该运行（docs §9）：
+  /// - 前台：同步页打开或至少有一台已配对设备；
+  /// - 后台：开启“后台同步”且至少有一台已配对设备；
+  /// - 分离（应用退出）：一律停止。
+  bool get _networkWanted =>
+      _lifecycle != LanSyncAppLifecycle.detached &&
+      ((_lifecycle == LanSyncAppLifecycle.foreground &&
+              (_attachments > 0 || _store.data.value.peers.isNotEmpty)) ||
+          _backgroundActive);
+
+  /// 按 [_networkWanted] 起停服务端、发现与原生后台保活。串行执行：页面进出、
+  /// 配对变化、前后台切换可能接连发生，而绑定是异步的，交错执行可能起两个
+  /// 服务端或停掉刚起来的那个。每一步都按执行那一刻的状态判断。
   void _updateNetwork() {
     if (!_started || _disposed) return;
     _networkOp = _networkOp.then((_) => _applyNetwork()).catchError((
@@ -33,32 +56,42 @@ extension _Discovery on LanSyncService {
       _revokeQrTicket();
     }
     _updateDiscovery();
+    await _syncBackgroundKeepAlive();
     _publish();
   }
 
   /// 发现跟随服务端：需要网络且服务端已起来时运行，同步页打开时 2 秒一拍，
-  /// 否则 5 秒。“可被发现”关闭时只听不发（[LanSyncDiscovery.advertise]）：
-  /// 照常收信标、维护在线表，已配对设备照样显示在线、上线照样触发自动同步，
-  /// 只是别人看不到本机——对方若是先发起的一方，10 秒的双向重试让本机发起。
+  /// 前台自动模式 5 秒一拍，后台保活模式 6 秒一拍。“可被发现”关闭时只听不发
+  /// （[LanSyncDiscovery.advertise]）：照常收信标、维护在线表，已配对设备
+  /// 照样显示在线、上线照样触发自动同步，只是别人看不到本机——对方若是先发起
+  /// 的一方，10 秒的双向重试让本机发起。
   void _updateDiscovery() {
     if (!_started || _disposed) return;
     if (!_networkWanted || _server == null) {
       final discovery = _discovery;
-      if (discovery != null && discovery.status.value.running) {
+      if (discovery != null) {
         unawaited(discovery.stop());
       }
       return;
     }
     final discovery = _discovery ??= _createDiscovery();
     discovery.advertise = _store.prefs.discoverable;
-    unawaited(
-      discovery.start(
-        beacon: _beacon,
-        interval: _attachments > 0
-            ? timings.pageBeaconInterval
-            : timings.autoBeaconInterval,
-      ),
-    );
+    _syncDiscoveryPeerHints(discovery);
+    final interval = _attachments > 0
+        ? timings.pageBeaconInterval
+        : _lifecycle == LanSyncAppLifecycle.foreground
+        ? timings.autoBeaconInterval
+        : timings.backgroundBeaconInterval;
+    unawaited(discovery.start(beacon: _beacon, interval: interval));
+  }
+
+  /// 把所有已配对设备的最近地址同步给发现层作为单播探测目标。
+  void _syncDiscoveryPeerHints(LanSyncDiscovery discovery) {
+    final hosts = <String>[
+      for (final peer in _store.data.value.peers)
+        if (peer.lastHost case final host?) host,
+    ];
+    discovery.setPeerHints(hosts);
   }
 
   LanSyncDiscovery _createDiscovery() {
@@ -102,12 +135,18 @@ extension _Discovery on LanSyncService {
   }
 
   /// 签发一张二维码（2 分钟一次性令牌），到期自动换发；被扫用掉时由
-  /// `_consumeQrToken` 立即换发。没有地址或服务端没起来时为 null。
+  /// `_consumeQrToken` 立即换发。只在前台且同步页打开、有局域网地址且服务端
+  /// 运行时签发，否则为 null。
   LanSyncIssuedQr? _issueQrTicket() {
     _cancelQrTimer();
     final port = _server?.port;
     final hosts = _addresses.take(LanSyncQrPayload.maxHosts).toList();
-    if (!_started || _disposed || port == null || hosts.isEmpty) {
+    if (!_started ||
+        _disposed ||
+        _lifecycle != LanSyncAppLifecycle.foreground ||
+        _attachments == 0 ||
+        port == null ||
+        hosts.isEmpty) {
       _token = null;
       _qr.value = null;
       return null;
@@ -168,12 +207,12 @@ extension _Discovery on LanSyncService {
     timer: hooks.timer,
   );
 
-  /// 能否与 [peerId] 自动同步：前台、全局与单设备开关、在线、没有待处理的
-  /// “需要确认”（那要用户手动处理）、不在编辑。
+  /// 能否与 [peerId] 自动同步：前台或后台保活激活、全局与单设备开关、在线、
+  /// 没有待处理的“需要确认”（那要用户手动处理）、不在编辑。
   bool _canAutoSync(String peerId) {
     final device = _store.peer(peerId);
     return !_disposed &&
-        _foreground &&
+        _syncActive &&
         _store.prefs.autoSync &&
         device != null &&
         device.autoSync &&
@@ -227,6 +266,7 @@ extension _Discovery on LanSyncService {
                   ),
             ],
       autoSync: data.prefs.autoSync,
+      backgroundSync: data.prefs.backgroundSync,
       syncSettings: data.prefs.syncSettings,
       searching: _attachments > 0 && running,
     );

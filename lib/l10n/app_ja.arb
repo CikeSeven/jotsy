@@ -14395,9 +14395,74 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "アプリ起動中に自動で同期",
+  "lanSyncAutoSyncSubtitle": "ペアリング済み端末がオンラインまたはデータ更新時に自動同期",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
+  },
+  "lanSyncBackgroundSync": "バックグラウンド同期",
+  "@lanSyncBackgroundSync": {
+    "description": "Switch: keep LAN sync online and active while the app is in the background or minimized."
+  },
+  "lanSyncBackgroundSyncDesktopSubtitle": "最小化や他ウィンドウ操作中もオンラインと同期を維持",
+  "@lanSyncBackgroundSyncDesktopSubtitle": {
+    "description": "Desktop subtitle of the background sync switch."
+  },
+  "lanSyncBackgroundSyncAndroidSubtitle": "バックグラウンド中も静かな通知でオンラインと同期を維持",
+  "@lanSyncBackgroundSyncAndroidSubtitle": {
+    "description": "Android subtitle of the background sync switch."
+  },
+  "lanSyncBatteryTitle": "バッテリー最適化の除外",
+  "@lanSyncBatteryTitle": {
+    "description": "Android settings row: battery optimization status for background LAN sync."
+  },
+  "lanSyncBatteryUnrestricted": "制限なし",
+  "@lanSyncBatteryUnrestricted": {
+    "description": "Trailing status when battery optimization is already disabled for Jotsy."
+  },
+  "lanSyncBatteryRestricted": "制限あり",
+  "@lanSyncBatteryRestricted": {
+    "description": "Trailing status when Android battery optimization may freeze background LAN sync."
+  },
+  "lanSyncBatterySubtitle": "システムによる同期の停止を防ぐため制限なしに設定",
+  "@lanSyncBatterySubtitle": {
+    "description": "Warning subtitle shown when Android battery optimization is still enabled."
+  },
+  "lanSyncAutoStartTitle": "バックグラウンドと自動起動の管理",
+  "@lanSyncAutoStartTitle": {
+    "description": "Android settings row: opens OEM background/auto-start permissions."
+  },
+  "lanSyncAutoStartSubtitle": "バックグラウンドでアプリが終了されるのを防ぎます",
+  "@lanSyncAutoStartSubtitle": {
+    "description": "Subtitle explaining OEM background/auto-start permissions on Android."
+  },
+  "lanSyncServiceChannelName": "LAN 同期",
+  "@lanSyncServiceChannelName": {
+    "description": "Android notification channel name for the LAN sync background service."
+  },
+  "lanSyncServiceTitle": "LAN 同期が実行中",
+  "@lanSyncServiceTitle": {
+    "description": "Android ongoing notification title while background LAN sync is active."
+  },
+  "lanSyncServiceIdleText": "バックグラウンドでオンラインを維持中",
+  "@lanSyncServiceIdleText": {
+    "description": "Android ongoing notification body while waiting for sync in the background."
+  },
+  "lanSyncServiceSyncingText": "「{name}」と同期中…",
+  "@lanSyncServiceSyncingText": {
+    "description": "Android ongoing notification body while syncing with a paired device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSyncTipBackgroundTitle": "バックグラウンド維持と権限",
+  "@lanSyncTipBackgroundTitle": {
+    "description": "Troubleshooting tip heading for background sync and OS permissions."
+  },
+  "lanSyncTipBackgroundBody": "「バックグラウンド同期」をオンにすると、最小化したPCやバックグラウンドのAndroid端末もオンラインを維持します。Androidはバッテリー最適化を除外し、macOSはシステム設定でローカルネットワークを許可してください。",
+  "@lanSyncTipBackgroundBody": {
+    "description": "Troubleshooting tip body for background sync and OS permissions."
   },
   "lanSyncSyncSettings": "設定を同期",
   "@lanSyncSyncSettings": {

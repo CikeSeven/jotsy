@@ -34,6 +34,24 @@ String lanSyncConflictTitleSuffix(Locale locale, String deviceName) {
   ).lanSyncConflictCopySuffix(deviceName);
 }
 
+/// Android 后台同步前台服务的本地化通知文案（随应用内语言动态切换）。
+LanSyncServiceNotice lanSyncServiceNoticeOf(
+  Locale locale, {
+  String? syncingPeerName,
+}) {
+  final supported = AppLocalizations.delegate.isSupported(locale)
+      ? locale
+      : const Locale('en');
+  final l10n = lookupAppLocalizations(supported);
+  return LanSyncServiceNotice(
+    channelName: l10n.lanSyncServiceChannelName,
+    title: l10n.lanSyncServiceTitle,
+    text: syncingPeerName == null || syncingPeerName.trim().isEmpty
+        ? l10n.lanSyncServiceIdleText
+        : l10n.lanSyncServiceSyncingText(syncingPeerName.trim()),
+  );
+}
+
 /// 建一份生产用的同步引擎（不启动）。
 ///
 /// 冲突副本后缀在每次规划时现取 [SettingsService.localeNotifier] 的当前值：
@@ -55,6 +73,10 @@ Future<LanSyncService> createAppLanSyncService({
     appVersion: await _appVersion(),
     conflictTitleSuffix: (String deviceName) =>
         lanSyncConflictTitleSuffix(settings.localeNotifier.value, deviceName),
+    serviceNotice: ({String? syncingPeerName}) => lanSyncServiceNoticeOf(
+      settings.localeNotifier.value,
+      syncingPeerName: syncingPeerName,
+    ),
   );
 }
 

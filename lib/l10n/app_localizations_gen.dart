@@ -18207,8 +18207,98 @@ abstract class AppLocalizations {
   /// Subtitle of the auto sync switch.
   ///
   /// In en, this message translates to:
-  /// **'Auto-sync while Jotsy is open'**
+  /// **'Auto-sync when paired devices are online or data changes'**
   String get lanSyncAutoSyncSubtitle;
+
+  /// Switch: keep LAN sync online and active while the app is in the background or minimized.
+  ///
+  /// In en, this message translates to:
+  /// **'Background sync'**
+  String get lanSyncBackgroundSync;
+
+  /// Desktop subtitle of the background sync switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay online and sync while minimized or in another window'**
+  String get lanSyncBackgroundSyncDesktopSubtitle;
+
+  /// Android subtitle of the background sync switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay online and sync in the background with a quiet notification'**
+  String get lanSyncBackgroundSyncAndroidSubtitle;
+
+  /// Android settings row: battery optimization status for background LAN sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery optimization'**
+  String get lanSyncBatteryTitle;
+
+  /// Trailing status when battery optimization is already disabled for Jotsy.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrestricted'**
+  String get lanSyncBatteryUnrestricted;
+
+  /// Trailing status when Android battery optimization may freeze background LAN sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted'**
+  String get lanSyncBatteryRestricted;
+
+  /// Warning subtitle shown when Android battery optimization is still enabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow unrestricted background running so the system does not freeze sync'**
+  String get lanSyncBatterySubtitle;
+
+  /// Android settings row: opens OEM background/auto-start permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Background & auto-start permissions'**
+  String get lanSyncAutoStartTitle;
+
+  /// Subtitle explaining OEM background/auto-start permissions on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent the system from stopping Jotsy in the background'**
+  String get lanSyncAutoStartSubtitle;
+
+  /// Android notification channel name for the LAN sync background service.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN sync'**
+  String get lanSyncServiceChannelName;
+
+  /// Android ongoing notification title while background LAN sync is active.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN sync running'**
+  String get lanSyncServiceTitle;
+
+  /// Android ongoing notification body while waiting for sync in the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Staying online in the background'**
+  String get lanSyncServiceIdleText;
+
+  /// Android ongoing notification body while syncing with a paired device.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing with “{name}”…'**
+  String lanSyncServiceSyncingText(String name);
+
+  /// Troubleshooting tip heading for background sync and OS permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep running in the background'**
+  String get lanSyncTipBackgroundTitle;
+
+  /// Troubleshooting tip body for background sync and OS permissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep “Background sync” enabled so minimized desktop windows or backgrounded Android phones stay online. On Android, turn off battery optimization for Jotsy; on macOS, allow Local Network access in System Settings.'**
+  String get lanSyncTipBackgroundBody;
 
   /// Switch: also sync app settings.
   ///

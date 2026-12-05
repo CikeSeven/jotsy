@@ -146,10 +146,10 @@ class TodoHabitWeekDots extends StatelessWidget {
             final scheduled =
                 habit.period == TodoHabitPeriod.week ||
                 habit.schedule.isScheduledOn(day);
-            final before =
-                TodoHabitRules.dayIndex(day) <
-                TodoHabitRules.dayIndex(progress.start);
-            final met = !before && progress.metOn(day);
+            final dayKey = TodoHabitRules.dayIndex(day);
+            final before = dayKey < TodoHabitRules.dayIndex(progress.start);
+            final after = dayKey > TodoHabitRules.dayIndex(progress.until);
+            final met = !before && !after && progress.metOn(day);
             final isToday = i == 0;
             final Color fill;
             final Color? stroke;
@@ -158,7 +158,7 @@ class TodoHabitWeekDots extends StatelessWidget {
               (fill, stroke, size) = (colors.accent, null, _dot);
             } else if (total.rest) {
               (fill, stroke, size) = (Colors.transparent, colors.accent, _dot);
-            } else if (!scheduled || before) {
+            } else if (!scheduled || before || after) {
               (fill, stroke, size) = (colors.track, null, 5);
             } else {
               (fill, stroke, size) = (colors.track, null, _dot);

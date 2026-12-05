@@ -43,13 +43,15 @@ class TodoHabitEntry {
     );
   }
 
-  /// 今天是否“该打”：固定日子的看今天是不是要求日；每周 N 天与按周累计的
-  /// 看本周是否还没达成（达成了、但今天也记了的照样列着，不让刚打完的卡
-  /// 消失）。
+  /// 今天是否“该打”：固定日子的看今天是不是要求日；“至少”类的每周 N 天与
+  /// 按周累计看本周是否还没达成（达成了、但今天也记了的照样列着，不让刚打完
+  /// 的卡消失）；“至多”类只要没结束就需要保留今日记录入口，不能因尚未超量
+  /// 而隐藏。
   bool get dueToday {
     if (ended) return false;
-    if (habit.period == TodoHabitPeriod.week ||
-        habit.schedule.kind == TodoHabitScheduleKind.timesPerWeek) {
+    if (habit.atLeast &&
+        (habit.period == TodoHabitPeriod.week ||
+            habit.schedule.kind == TodoHabitScheduleKind.timesPerWeek)) {
       return !progress.weekMet(today) || progress.dayTotal(today).count > 0;
     }
     return habit.schedule.isScheduledOn(today);
@@ -120,7 +122,8 @@ class TodoHabitBoard {
       final habit = TodoHabit.decode(row.habit);
       if (habit == null) continue;
       final rows = byHabit[row.todoId] ?? const <TodoCheckinRow>[];
-      final created = row.createdAt;
+      final created = row.createdAt.toLocal();
+      final completed = row.completedAt?.toLocal();
       final entry = TodoHabitEntry(
         row: row,
         habit: habit,
@@ -129,6 +132,9 @@ class TodoHabitBoard {
           start: DateTime(created.year, created.month, created.day),
           logs: rows.map(todoHabitLogOf).whereType<TodoHabitLog>(),
           today: today,
+          end: completed == null
+              ? null
+              : DateTime(completed.year, completed.month, completed.day),
         ),
         todayLogs: <TodoCheckinRow>[
           for (final log in rows)

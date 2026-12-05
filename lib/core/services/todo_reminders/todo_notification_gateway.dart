@@ -51,7 +51,10 @@ class TodoNotificationEvent {
     final decoded = decodeTodoReminderPayload(payload, includeHabits: true);
     if (decoded == null) return null;
     if (decoded.habit) {
-      final opening = actionId == null || actionId.isEmpty;
+      // flutter_local_notifications_windows 3.1.1 点通知正文时会把启动参数同时
+      // 填进 payload 与 actionId，此时 actionId == payload 属于点开正文。
+      final opening =
+          actionId == null || actionId.isEmpty || actionId == payload;
       final value = decodeTodoNotificationExtras(payload)?.habitValue;
       if (!opening &&
           (actionId != kTodoHabitCheckInActionId || value == null)) {

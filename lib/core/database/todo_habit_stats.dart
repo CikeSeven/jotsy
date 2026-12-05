@@ -51,13 +51,20 @@ class TodoHabitDayTotal {
 enum TodoHabitStreakUnit { day, week }
 
 class TodoHabitProgress {
-  TodoHabitProgress._(this.habit, this.start, this.today, this._days);
+  TodoHabitProgress._(
+    this.habit,
+    this.start,
+    this.today,
+    this.until,
+    this._days,
+  );
 
   factory TodoHabitProgress.build({
     required TodoHabit habit,
     required DateTime start,
     required Iterable<TodoHabitLog> logs,
     required DateTime today,
+    DateTime? end,
   }) {
     final sums = <int, ({double value, int count, bool rest})>{};
     var first = TodoHabitRules.dayIndex(start);
@@ -73,10 +80,16 @@ class TodoHabitProgress {
               rest: prev.rest,
             );
     }
+    final todayDay = DateTime(today.year, today.month, today.day);
+    final endDay = end == null ? null : DateTime(end.year, end.month, end.day);
+    final until = endDay != null && !_after(endDay, todayDay)
+        ? endDay
+        : todayDay;
     return TodoHabitProgress._(
       habit,
       _dayOfIndex(first),
-      DateTime(today.year, today.month, today.day),
+      todayDay,
+      until,
       <int, TodoHabitDayTotal>{
         for (final entry in sums.entries)
           entry.key: TodoHabitDayTotal(
@@ -93,6 +106,10 @@ class TodoHabitProgress {
   /// 统计的第一天（本地零点）。
   final DateTime start;
   final DateTime today;
+
+  /// 统计的最后一天（本地零点）：进行中时等于 [today]，已结束时截断到结束日，
+  /// 避免已结束的“至多”打卡在结束后的空白日继续累计达成与连续天数。
+  final DateTime until;
   final Map<int, TodoHabitDayTotal> _days;
 
   TodoHabitStreakUnit get streakUnit =>
@@ -116,13 +133,14 @@ class TodoHabitProgress {
     return TodoHabitRules.roundValue(sum);
   }
 
-  /// 按天的目标在 [day] 是否达成（按周累计的打卡：那天记过就算）。
+  /// 按天的目标在 [day] 是否达成（按周累计的打卡：那天记过就算；休息日不算达成）。
   bool metOn(DateTime day) {
     final index = TodoHabitRules.dayIndex(day);
-    if (index < TodoHabitRules.dayIndex(start) || _after(day, today)) {
+    if (index < TodoHabitRules.dayIndex(start) || _after(day, until)) {
       return false;
     }
     final total = _days[index] ?? TodoHabitDayTotal.empty;
+    if (total.rest) return false;
     final goal = habit.dailyGoal;
     if (goal == null) return total.count > 0;
     return habit.atLeast ? total.value >= goal : total.value <= goal;
@@ -132,7 +150,9 @@ class TodoHabitProgress {
   /// 要求日是否都达成或休息。
   bool weekMet(DateTime day) {
     final monday = TodoHabitRules.weekStart(day);
+    if (_after(monday, until)) return false;
     if (habit.period == TodoHabitPeriod.week) {
+      if (_after(TodoHabitRules.weekStart(start), monday)) return false;
       final value = weekValue(monday);
       return habit.atLeast ? value >= habit.goal : value <= habit.goal;
     }
@@ -177,7 +197,7 @@ class TodoHabitProgress {
   DateTime? dayStreakReachedOn(int days) {
     if (streakUnit != TodoHabitStreakUnit.day || days <= 0) return null;
     var run = 0;
-    for (var day = start; !_after(day, today); day = _plusDays(day, 1)) {
+    for (var day = start; !_after(day, until); day = _plusDays(day, 1)) {
       final step = _dayStep(day);
       if (step == null) continue;
       if (step) {
@@ -239,7 +259,7 @@ class TodoHabitProgress {
   /// [from]–[to]（含）的完成率（0–1）；范围里还没有要求的日子 / 周时为 null。
   double? completionRate(DateTime from, DateTime to) {
     final first = _later(from, start);
-    final last = _after(to, today) ? today : to;
+    final last = _after(to, until) ? until : to;
     if (_after(first, last)) return null;
     var done = 0;
     var due = 0;
@@ -251,7 +271,7 @@ class TodoHabitProgress {
       ) {
         final met = weekMet(monday);
         // 本周还没过完、起始那一周可能只剩几天：没达成都不算没完成。
-        if (!met && (_sameWeek(monday, today) || _sameWeek(monday, start))) {
+        if (!met && (_sameWeek(monday, until) || _sameWeek(monday, start))) {
           continue;
         }
         due++;
@@ -261,7 +281,7 @@ class TodoHabitProgress {
       for (var day = first; !_after(day, last); day = _plusDays(day, 1)) {
         if (!habit.schedule.isScheduledOn(day) || dayTotal(day).rest) continue;
         final met = metOn(day);
-        if (!met && _sameDay(day, today)) continue;
+        if (!met && _sameDay(day, until)) continue;
         due++;
         if (met) done++;
       }
@@ -271,11 +291,11 @@ class TodoHabitProgress {
 
   int _currentDayStreak() {
     var count = 0;
-    for (var day = today; !_after(start, day); day = _plusDays(day, -1)) {
+    for (var day = until; !_after(start, day); day = _plusDays(day, -1)) {
       final step = _dayStep(day);
       if (step == null) continue;
       if (!step) {
-        if (_sameDay(day, today)) continue;
+        if (_sameDay(day, until)) continue;
         break;
       }
       count++;
@@ -286,13 +306,13 @@ class TodoHabitProgress {
   int _bestDayStreak() {
     var best = 0;
     var run = 0;
-    for (var day = start; !_after(day, today); day = _plusDays(day, 1)) {
+    for (var day = start; !_after(day, until); day = _plusDays(day, 1)) {
       final step = _dayStep(day);
       if (step == null) continue;
       if (step) {
         run++;
         if (run > best) best = run;
-      } else if (!_sameDay(day, today)) {
+      } else if (!_sameDay(day, until)) {
         run = 0;
       }
     }
@@ -302,9 +322,8 @@ class TodoHabitProgress {
   /// 按天连续的一步：达成为 true，没达成为 false，不要求或休息为 null
   /// （跳过，不计数也不打断）。
   bool? _dayStep(DateTime day) {
-    if (!habit.schedule.isScheduledOn(day)) return null;
+    if (!habit.schedule.isScheduledOn(day) || dayTotal(day).rest) return null;
     if (metOn(day)) return true;
-    if (dayTotal(day).rest) return null;
     return false;
   }
 
@@ -312,13 +331,13 @@ class TodoHabitProgress {
     var count = 0;
     final firstWeek = TodoHabitRules.weekStart(start);
     for (
-      var monday = TodoHabitRules.weekStart(today);
+      var monday = TodoHabitRules.weekStart(until);
       !_after(firstWeek, monday);
       monday = _plusDays(monday, -7)
     ) {
       if (weekMet(monday)) {
         count++;
-      } else if (!_sameWeek(monday, today) && !_sameDay(monday, firstWeek)) {
+      } else if (!_sameWeek(monday, until) && !_sameDay(monday, firstWeek)) {
         break;
       }
     }
@@ -331,13 +350,13 @@ class TodoHabitProgress {
     final firstWeek = TodoHabitRules.weekStart(start);
     for (
       var monday = firstWeek;
-      !_after(monday, today);
+      !_after(monday, until);
       monday = _plusDays(monday, 7)
     ) {
       if (weekMet(monday)) {
         run++;
         if (run > best) best = run;
-      } else if (!_sameWeek(monday, today) && !_sameDay(monday, firstWeek)) {
+      } else if (!_sameWeek(monday, until) && !_sameDay(monday, firstWeek)) {
         run = 0;
       }
     }

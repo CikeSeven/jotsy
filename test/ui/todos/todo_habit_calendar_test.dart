@@ -125,4 +125,21 @@ void main() {
       isTrue,
     );
   });
+
+  test('请了休息的日子即使同时补记到目标也不计为日历达成', () {
+    final index = TodoHabitCalendarIndex.build(
+      habits: <TodoRow>[
+        _row('water', TodoHabit(kind: TodoHabitKind.amount, goal: 1000)),
+        _row('read', TodoHabit(kind: TodoHabitKind.check, goal: 1)),
+      ],
+      checkins: <TodoCheckinRow>[
+        // 先请休息，再补记到目标。
+        _log('water', day, 0, at: DateTime(2026, 12, 2, 8), kind: 'rest'),
+        _log('water', day, 1000, at: DateTime(2026, 12, 2, 14)),
+        // 另一项打卡同一天未请休息，照常达成。
+        _log('read', day, 1, at: DateTime(2026, 12, 2, 18)),
+      ],
+    );
+    expect(index.momentsOn(day).map((m) => m.todoId), <String>['read']);
+  });
 }

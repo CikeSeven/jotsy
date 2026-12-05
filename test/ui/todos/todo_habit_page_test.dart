@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/editing_session_registry.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
+import 'package:node_diary/ui/todos/viewmodels/todo_habit_board.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_ring.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_row.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_tile.dart';
@@ -168,6 +170,159 @@ void main() {
     expect(rows, hasLength(1));
     expect(rows.single.day, formatAnniversaryDate(yesterday));
     expect(rows.single.value, 3);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('按周“至多”打卡未超量时仍保留在今日打卡，按周“至少”达成后隐藏', (tester) async {
+    final today = DateTime(2026, 12, 3); // 周四
+    final earlierThisWeek = DateTime(2026, 12, 1); // 周二
+    await pumpTodosPage(
+      tester,
+      now: () => DateTime(2026, 12, 3, 10),
+      seed: (db) async {
+        await _seedHabit(
+          db,
+          '少喝咖啡',
+          TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 5,
+            unit: '杯',
+            mode: TodoHabitGoalMode.atMost,
+            period: TodoHabitPeriod.week,
+            presets: const <double>[1],
+          ),
+        );
+        final runId = await _seedHabit(
+          db,
+          '每周跑步',
+          TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 10,
+            unit: 'km',
+            mode: TodoHabitGoalMode.atLeast,
+            period: TodoHabitPeriod.week,
+            presets: const <double>[5],
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(todoId: runId, day: earlierThisWeek, value: 10),
+        );
+      },
+    );
+    expect(find.text('今日打卡已完成'), findsOneWidget);
+    expect(find.text('少喝咖啡'), findsOneWidget);
+    expect(find.text('每周跑步'), findsNothing, reason: '本周目标已达成且今天未记录');
+
+    // 验证每周任意 N 天的“至多”同样保留在今日打卡，而“至少”达标后隐藏。
+    final board = TodoHabitBoard.build(
+      habits: <TodoRow>[
+        TodoRow(
+          id: 1,
+          todoId: 'atMostQuota',
+          title: '控糖',
+          note: '',
+          priority: 0,
+          reminders: '[]',
+          steps: '[]',
+          sortOrder: 0,
+          metadata: '{}',
+          habit: TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 2,
+            mode: TodoHabitGoalMode.atMost,
+            schedule: TodoHabitSchedule.timesPerWeek(2),
+          ).encode(),
+          createdAt: DateTime(2026, 11, 30),
+          updatedAt: DateTime(2026, 11, 30),
+        ),
+        TodoRow(
+          id: 2,
+          todoId: 'atLeastQuota',
+          title: '健身',
+          note: '',
+          priority: 0,
+          reminders: '[]',
+          steps: '[]',
+          sortOrder: 1,
+          metadata: '{}',
+          habit: TodoHabit(
+            kind: TodoHabitKind.check,
+            goal: 1,
+            schedule: TodoHabitSchedule.timesPerWeek(1),
+          ).encode(),
+          createdAt: DateTime(2026, 11, 30),
+          updatedAt: DateTime(2026, 11, 30),
+        ),
+      ],
+      checkins: <TodoCheckinRow>[
+        TodoCheckinRow(
+          id: 1,
+          checkinId: 'c1',
+          todoId: 'atLeastQuota',
+          day: formatAnniversaryDate(earlierThisWeek),
+          value: 1,
+          kind: 'log',
+          metadata: '{}',
+          createdAt: earlierThisWeek,
+        ),
+      ],
+      today: today,
+    );
+    expect(board.byId('atMostQuota')!.dueToday, isTrue);
+    expect(board.byId('atLeastQuota')!.dueToday, isFalse);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('编辑现有打卡期间登记 EditingSessionRegistry，保存与取消后均释放', (tester) async {
+    addTearDown(EditingSessionRegistry.instance.debugReset);
+    final db = await pumpTodosPage(
+      tester,
+      height: 1200,
+      seed: (db) => _seedHabit(
+        db,
+        '喝水',
+        TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 2000,
+          unit: 'ml',
+          presets: const <double>[250],
+        ),
+      ),
+    );
+    expect(EditingSessionRegistry.instance.isEditing, isFalse);
+
+    // 打开详情 -> 编辑打卡：编辑期间必须阻止局域网同步。
+    await tester.tap(find.text('喝水'));
+    await settleTodos(tester);
+    await tester.tap(find.byTooltip('更多').last);
+    await settleTodos(tester);
+    await tester.tap(find.text('编辑'));
+    await settleTodos(tester);
+    expect(find.text('编辑打卡'), findsOneWidget);
+    expect(EditingSessionRegistry.instance.isEditing, isTrue);
+    expect(
+      EditingSessionRegistry.instance.activeEditorLabels,
+      contains('todo-habit-edit'),
+    );
+
+    // 保存完成后释放阻塞，并写入新目标。
+    await tester.enterText(find.widgetWithText(TextField, '2000'), '2500');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await settleTodos(tester);
+    expect(EditingSessionRegistry.instance.isEditing, isFalse);
+    final updated = (await tester.runAsync(() => db.getTodoHabits()))!.single;
+    expect(TodoHabit.decode(updated.habit)!.goal, 2500);
+
+    // 再次打开编辑后取消（关闭面板）：同样释放阻塞。
+    await tester.tap(find.byTooltip('更多').last);
+    await settleTodos(tester);
+    await tester.tap(find.text('编辑'));
+    await settleTodos(tester);
+    expect(EditingSessionRegistry.instance.isEditing, isTrue);
+    Navigator.of(tester.element(find.text('编辑打卡'))).pop();
+    await settleTodos(tester);
+    expect(EditingSessionRegistry.instance.isEditing, isFalse);
     await unmountTodos(tester);
   });
 }

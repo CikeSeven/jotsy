@@ -60,6 +60,7 @@ Map<int, TodoNotificationRequest> planTodoNotificationRequests({
     habits: habits,
     checkins: checkins,
     now: now,
+    pendingIds: pendingIds,
   )) {
     requests.putIfAbsent(
       plan.reminder.id,

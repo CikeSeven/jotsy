@@ -109,44 +109,99 @@ class TodoMilestoneCelebration extends Notifier<TodoMilestone?> {
   }
 
   void _update(TodoMilestoneBoard? board) {
-    if (board == null) return;
+    final known = _known;
+    if (board == null) {
+      if (known == null) return;
+      if (_pending.isNotEmpty) {
+        known.removeAll(_pending);
+        _pending = <TodoMilestoneId>{};
+      }
+      if (state != null) state = null;
+      return;
+    }
     final unlocked = <TodoMilestoneId>{
       for (final milestone in board.milestones)
         if (milestone.unlocked) milestone.id,
     };
-    final known = _known;
-    if (known == null || _knownDay != board.today) {
-      _known = <TodoMilestoneId>{...?known, ...unlocked};
+    if (known == null) {
+      _known = unlocked;
       _knownDay = board.today;
       return;
     }
+    if (_knownDay != board.today) {
+      _known = <TodoMilestoneId>{...known.difference(_pending), ...unlocked};
+      _knownDay = board.today;
+      _pending = <TodoMilestoneId>{};
+      if (state != null) state = null;
+      return;
+    }
+    // 尚未弹窗的待弹项若已被撤销（不再解锁），同时从待弹与已认知里移走，
+    // 这样回到首页不会误庆祝，以后真正达成时仍会正常弹出。
+    final revoked = _pending.difference(unlocked);
+    if (revoked.isNotEmpty) {
+      known.removeAll(revoked);
+      _pending.removeAll(revoked);
+    }
     final fresh = unlocked.difference(known);
     known.addAll(unlocked);
-    if (fresh.isEmpty) return;
     final celebrated = ref.read(todoSettingsProvider).milestones.celebrated;
-    final eligible = <TodoMilestone>[
-      for (final id in fresh)
+    for (final id in fresh) {
+      final milestone = board[id];
+      if (milestone != null &&
+          milestone.unlockedOn == board.today &&
+          !celebrated.contains(id.name)) {
+        _pending.add(id);
+      }
+    }
+    final valid = _validPending(board, celebrated);
+    _pending = <TodoMilestoneId>{for (final m in valid) m.id};
+    if (valid.isEmpty) {
+      if (state != null) state = null;
+      return;
+    }
+    valid.sort((a, b) => a.id.index.compareTo(b.id.index));
+    state = valid.last;
+  }
+
+  List<TodoMilestone> _validPending(
+    TodoMilestoneBoard? board,
+    Set<String> celebrated,
+  ) {
+    if (board == null || _pending.isEmpty) return const <TodoMilestone>[];
+    return <TodoMilestone>[
+      for (final id in _pending)
         if (board[id] case final TodoMilestone milestone
             when milestone.unlockedOn == board.today &&
                 !celebrated.contains(id.name))
           milestone,
     ];
-    if (eligible.isEmpty) return;
-    eligible.sort((a, b) => a.id.index.compareTo(b.id.index));
-    _pending = <TodoMilestoneId>{..._pending, for (final m in eligible) m.id};
-    state = eligible.last;
   }
 
-  /// 取走要庆祝的里程碑（弹窗时调用）：清空状态，把它与同时解锁的一并记作
-  /// 庆祝过（写进设置）。没有时为 null。
+  /// 取走要庆祝的里程碑（弹窗时调用）：按最新看板与已庆祝记录复核后再清空
+  /// 状态，并把它与同时解锁且仍有效的项一并记作庆祝过（写进设置）。没有时
+  /// 为 null。
   TodoMilestone? take() {
-    final milestone = state;
-    if (milestone == null) return null;
+    if (state == null && _pending.isEmpty) return null;
+    final board = ref.read(todoMilestoneBoardProvider);
+    final celebrated = ref.read(todoSettingsProvider).milestones.celebrated;
+    final valid = _validPending(board, celebrated);
+    final validIds = <TodoMilestoneId>{for (final m in valid) m.id};
+    final stale = _pending.difference(validIds);
+    if (stale.isNotEmpty) {
+      final unlocked = board == null
+          ? const <TodoMilestoneId>{}
+          : <TodoMilestoneId>{
+              for (final m in board.milestones)
+                if (m.unlocked) m.id,
+            };
+      _known?.removeAll(stale.difference(unlocked));
+    }
     state = null;
-    final ids = _pending;
     _pending = <TodoMilestoneId>{};
-    unawaited(_remember(ids));
-    return milestone;
+    if (valid.isEmpty) return null;
+    valid.sort((a, b) => a.id.index.compareTo(b.id.index));
+    unawaited(_remember(validIds));
+    return valid.last;
   }
 
   Future<void> _remember(Set<TodoMilestoneId> ids) async {

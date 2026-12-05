@@ -237,4 +237,109 @@ void main() {
       expect(offered, [TodoMilestoneId.firstGoal]);
     },
   );
+
+  test(
+    'undoing a pending milestone drops it without remembering celebrated and allows celebrating later',
+    () async {
+      final habit = await createHabit();
+      await start();
+      await expectUnlocked(TodoMilestoneId.firstGoal, false);
+
+      final checkin = await log(habit);
+      await expectUnlocked(TodoMilestoneId.firstGoal, true);
+      expect(pending()?.id, TodoMilestoneId.firstGoal);
+
+      // 未弹窗前即撤销：待弹项清空、不写进 celebrated。
+      await db.deleteTodoCheckin(checkin!);
+      await expectUnlocked(TodoMilestoneId.firstGoal, false);
+      expect(pending(), isNull);
+      expect(take(), isNull);
+      expect(
+        TodoSettings.decode(settings.todoSettingsRaw).milestones.celebrated,
+        isEmpty,
+      );
+
+      // 以后真正达成时仍应弹出并记录。
+      await log(habit);
+      await expectUnlocked(TodoMilestoneId.firstGoal, true);
+      expect(pending()?.id, TodoMilestoneId.firstGoal);
+      expect(take()?.id, TodoMilestoneId.firstGoal);
+      expect(
+        TodoSettings.decode(settings.todoSettingsRaw).milestones.celebrated,
+        {'firstGoal'},
+      );
+    },
+  );
+
+  test(
+    'undoing one of two pending milestones keeps only the remaining unlocked one',
+    () async {
+      final habit = await createHabit(goal: 2);
+      await db.transaction(() async {
+        for (var offset = 0; offset < 363; offset++) {
+          await log(
+            habit,
+            day: DateTime(
+              createdDay.year,
+              createdDay.month,
+              createdDay.day + offset,
+            ),
+          );
+        }
+      });
+      now = DateTime(
+        createdDay.year,
+        createdDay.month,
+        createdDay.day + 362,
+        12,
+      );
+      await start();
+      await expectUnlocked(TodoMilestoneId.firstGoal, false);
+      expect(board()![TodoMilestoneId.checkins365]?.current, 363);
+
+      // 第 364 笔先达成 firstGoal，第 365 笔再解锁 checkins365。
+      await log(habit);
+      await expectUnlocked(TodoMilestoneId.firstGoal, true);
+      final extra = await log(habit);
+      await expectUnlocked(TodoMilestoneId.checkins365, true);
+      expect(pending()?.id, TodoMilestoneId.checkins365);
+
+      // 撤销第 365 笔后，只保留仍解锁的 firstGoal。
+      await db.deleteTodoCheckin(extra!);
+      await expectUnlocked(TodoMilestoneId.checkins365, false);
+      expect(pending()?.id, TodoMilestoneId.firstGoal);
+      expect(take()?.id, TodoMilestoneId.firstGoal);
+      expect(
+        TodoSettings.decode(settings.todoSettingsRaw).milestones.celebrated,
+        {'firstGoal'},
+      );
+
+      // 再次补足第 365 笔时，checkins365 仍会弹出。
+      await log(habit);
+      await expectUnlocked(TodoMilestoneId.checkins365, true);
+      expect(pending()?.id, TodoMilestoneId.checkins365);
+    },
+  );
+
+  test(
+    'take rechecks celebrated settings before returning a pending milestone',
+    () async {
+      final habit = await createHabit();
+      await start();
+      await expectUnlocked(TodoMilestoneId.firstGoal, false);
+
+      await log(habit);
+      await expectUnlocked(TodoMilestoneId.firstGoal, true);
+      expect(pending()?.id, TodoMilestoneId.firstGoal);
+
+      // 同步把 firstGoal 写进 celebrated 后，take 不应再弹出。
+      await saveTodoSettings(
+        settings,
+        const TodoSettings(
+          milestones: TodoMilestoneSettings(celebrated: {'firstGoal'}),
+        ),
+      );
+      expect(take(), isNull);
+    },
+  );
 }

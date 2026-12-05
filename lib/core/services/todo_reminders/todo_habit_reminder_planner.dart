@@ -3,6 +3,9 @@ import 'todo_reminder_planner.dart';
 
 /// 输入打卡、记录和本地时钟，输出从今天起七天内的候选通知。统计沿用
 /// TodoHabitProgress，名额由统一对账按时间分配。
+///
+/// 只新排 [now] 之后的提醒；今天仍在系统队列中（[pendingIds]）且依然有效
+/// 的提醒会保留在规划结果里，避免 Android 非精确闹钟延迟投递期间被对账取消。
 typedef PlannedTodoHabitReminder = ({
   PlannedReminder reminder,
   TodoHabit habit,
@@ -13,6 +16,7 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
   required Iterable<TodoRow> habits,
   required Iterable<TodoCheckinRow> checkins,
   required DateTime now,
+  Set<int> pendingIds = const <int>{},
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final todayText = formatAnniversaryDate(today);
@@ -77,16 +81,21 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
           minute % 60,
         );
         // 夏令时跳过的本地时刻不会被挪到用户没选的另一个时刻。
-        if (!fireAt.isAfter(now) ||
-            fireAt.hour * 60 + fireAt.minute != minute) {
+        if (fireAt.hour * 60 + fireAt.minute != minute) {
+          continue;
+        }
+        final id = todoReminderNotificationId(
+          '$kTodoHabitPayloadPrefix${row.todoId}',
+          fireAt,
+        );
+        // 正常对账保留仍在系统队列里的有效提醒（如 Android 非精确闹钟延迟
+        // 投递），调度器不会重排已过点提醒，设备重启恢复仍会跳过它们。
+        if (!fireAt.isAfter(now) && !pendingIds.contains(id)) {
           continue;
         }
         planned.add((
           reminder: PlannedReminder(
-            id: todoReminderNotificationId(
-              '$kTodoHabitPayloadPrefix${row.todoId}',
-              fireAt,
-            ),
+            id: id,
             todoId: row.todoId,
             title: row.title,
             occurrence: day,

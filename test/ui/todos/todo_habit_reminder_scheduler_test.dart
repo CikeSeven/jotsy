@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:node_diary/core/services/app_features.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/core/services/todo_reminders/todo_notification_gateway.dart';
+import 'package:node_diary/ui/todos/controllers/todo_reminder_scheduler.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -101,6 +104,65 @@ void main() {
       await settings.setAppFeaturesRaw(AppFeatures.defaults.encode());
       await waitFor('关闭待办', () => gateway.scheduled.isEmpty);
       expect(gateway.permissionRequests, 0);
+    },
+  );
+
+  test(
+    'an undelivered inexact Android habit alarm survives foreground reconcile until met',
+    () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final gateway = FakeTodoNotificationGateway()..exact = false;
+      var clock = DateTime(2026, 12, 9, 8, 50);
+      final scheduler = TodoReminderScheduler(
+        gateway: gateway,
+        database: db,
+        onOpen: (_) {},
+        now: () => clock,
+      )..locale = const Locale('zh');
+      addTearDown(scheduler.dispose);
+
+      final id = await db.createTodoHabit(
+        TodoHabitInput(
+          title: '喝水',
+          habit: TodoHabit(
+            kind: TodoHabitKind.check,
+            goal: 1,
+            reminders: TodoHabitReminders(fixedMinutes: [9 * 60]),
+          ),
+        ),
+      );
+      Future<void> sync() async {
+        scheduler
+          ..todos = const <TodoRow>[]
+          ..habitData = (
+            habits: await db.getTodoHabits(),
+            checkins: await db.watchAllTodoCheckins().first,
+          );
+        await scheduler.replanNow();
+      }
+
+      scheduler.enabled = true;
+      await sync();
+      final todayAlarm = gateway.scheduled.values.firstWhere(
+        (r) => r.reminder.fireAt == DateTime(2026, 12, 9, 9),
+      );
+      final callsAfterInitial = gateway.scheduleCalls;
+
+      // 超过计划时刻但系统尚未投递（非精确闹钟延迟），对账必须保留而不取消。
+      clock = DateTime(2026, 12, 9, 9, 10);
+      await sync();
+      expect(gateway.scheduled[todayAlarm.id], todayAlarm);
+      expect(gateway.cancelled, isNot(contains(todayAlarm.id)));
+      expect(gateway.scheduleCalls, callsAfterInitial);
+
+      // 达成后，已过点但仍在队列里的今日提醒会被立即取消。
+      await db.addTodoCheckin(
+        TodoCheckinInput(todoId: id, day: clock, value: 1),
+      );
+      await sync();
+      expect(gateway.scheduled.containsKey(todayAlarm.id), isFalse);
+      expect(gateway.cancelled, contains(todayAlarm.id));
     },
   );
 }

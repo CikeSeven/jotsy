@@ -45,15 +45,16 @@ Future<void> reconcileBackgroundTodoHabitReminders({
     todoId,
     TodoHabitRules.weekStart(now),
   );
+  final pending = await gateway.pending();
   final planned = <int, PlannedTodoHabitReminder>{
     for (final plan in planTodoHabitReminders(
       habits: [?row],
       checkins: checkins,
       now: now,
+      pendingIds: pending.keys.toSet(),
     ))
       plan.reminder.id: plan,
   };
-  final pending = await gateway.pending();
   for (final entry in pending.entries) {
     final decoded = decodeTodoReminderPayload(entry.value, includeHabits: true);
     if (decoded == null || !decoded.habit || decoded.todoId != todoId) continue;
@@ -62,6 +63,7 @@ Future<void> reconcileBackgroundTodoHabitReminders({
       await gateway.cancel(entry.key);
       continue;
     }
+    if (!plan.reminder.fireAt.isAfter(now)) continue;
     final request = todoHabitNotificationRequest(
       l10n: l10n,
       plan: plan,

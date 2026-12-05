@@ -221,6 +221,36 @@ void main() {
       expect(await checkins(), isEmpty);
       c.dispose();
     });
+
+    test(
+      'rolls back the focus session if the habit check-in write fails',
+      () async {
+        final id = await habit(TodoHabitKind.duration);
+        final c = await container();
+        final focus = c.read(todoFocusProvider.notifier);
+        await db.customStatement('''
+        CREATE TRIGGER fail_habit_checkin
+        BEFORE INSERT ON todo_checkins
+        BEGIN
+          SELECT RAISE(ABORT, 'simulated checkin write failure');
+        END;
+      ''');
+
+        await focus.start(todoId: id, title: '冥想');
+        clock = start.add(const Duration(minutes: 10));
+        await expectLater(focus.stop(), throwsA(anything));
+        expect(await sessions(), isEmpty, reason: '打卡写入失败时专注记录必须一同回滚');
+        expect(await checkins(), isEmpty);
+
+        await db.customStatement('DROP TRIGGER fail_habit_checkin');
+        await focus.start(todoId: id, title: '冥想');
+        clock = clock.add(const Duration(minutes: 10));
+        await focus.stop();
+        expect(await sessions(), hasLength(1));
+        expect(await checkins(), hasLength(1));
+        c.dispose();
+      },
+    );
   });
 
   test('turning the timer off stops it without recording', () async {

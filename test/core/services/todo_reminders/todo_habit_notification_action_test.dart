@@ -148,6 +148,21 @@ void main() {
         )?.habit,
         isTrue,
       );
+      // Windows 3.1.1 点通知正文时会把 launch payload 同时填进 actionId。
+      final windowsOpen = TodoNotificationEvent.fromResponse(
+        actionId: request.payload,
+        payload: request.payload,
+      );
+      expect(windowsOpen?.action, TodoNotificationAction.open);
+      expect(windowsOpen?.habit, isTrue);
+      expect(windowsOpen?.todoId, request.reminder.todoId);
+      expect(
+        TodoNotificationEvent.fromResponse(
+          actionId: 'unknown.action',
+          payload: request.payload,
+        ),
+        isNull,
+      );
       final regular = encodeTodoReminderPayload(
         todoId: 'todo',
         occurrence: '2026-12-09',
@@ -198,6 +213,72 @@ void main() {
       expect(gateway.cancelled, [last.id]);
       expect(gateway.scheduled, hasLength(limit));
       expect(gateway.scheduled[request.id], request);
+    },
+  );
+
+  test(
+    'Windows body tap opens a habit that also has a check-in button',
+    () async {
+      final id = await seed(habit);
+      final request = gateway.scheduled.values.first;
+      final open = TodoNotificationEvent.fromResponse(
+        actionId: request.payload,
+        payload: request.payload,
+      );
+      expect(open?.action, TodoNotificationAction.open);
+      expect(open?.habit, isTrue);
+      expect(open?.todoId, id);
+    },
+  );
+
+  test(
+    'background habit reconcile keeps a still-valid overdue alarm without rescheduling',
+    () async {
+      final id = await seed(
+        habit.copyWith(
+          reminders: TodoHabitReminders(fixedMinutes: [540, 1260]),
+        ),
+      );
+      final overdue = todoHabitNotificationRequest(
+        l10n: l10n,
+        plan: (
+          reminder: PlannedReminder(
+            id: todoReminderNotificationId(
+              '$kTodoHabitPayloadPrefix$id',
+              DateTime(2026, 12, 9, 9),
+            ),
+            todoId: id,
+            title: '喝水',
+            occurrence: DateTime(2026, 12, 9),
+            dueMinute: null,
+            fireAt: DateTime(2026, 12, 9, 9),
+            habit: true,
+          ),
+          habit: habit.copyWith(
+            reminders: TodoHabitReminders(fixedMinutes: [540, 1260]),
+          ),
+          value: 0,
+        ),
+        hideOnLockScreen: false,
+        androidExact: false,
+      );
+      await gateway.schedule(overdue);
+      final callsBefore = gateway.scheduleCalls;
+
+      await db.addTodoCheckin(
+        TodoCheckinInput(todoId: id, day: now, value: 250, at: now),
+      );
+      await reconcile(id);
+      expect(gateway.scheduled.containsKey(overdue.id), isTrue);
+      expect(gateway.cancelled, isNot(contains(overdue.id)));
+      // 只更新了未来的 21:00 通知，没有重排已过点的 9:00 通知。
+      expect(gateway.scheduleCalls, callsBefore + 1);
+
+      await db.addTodoCheckin(
+        TodoCheckinInput(todoId: id, day: now, value: 400, at: now),
+      );
+      await reconcile(id);
+      expect(gateway.cancelled, contains(overdue.id));
     },
   );
 }

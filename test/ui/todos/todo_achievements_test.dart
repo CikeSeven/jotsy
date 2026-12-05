@@ -12,7 +12,12 @@ import 'package:node_diary/ui/todos/viewmodels/todo_milestones.dart';
 // 2026-12-04 是周五；本周从 11-30 周一起。
 final _today = DateTime(2026, 12, 4);
 
-TodoRow _habitRow(String id, TodoHabit habit, {DateTime? created}) => TodoRow(
+TodoRow _habitRow(
+  String id,
+  TodoHabit habit, {
+  DateTime? created,
+  DateTime? completedAt,
+}) => TodoRow(
   id: 0,
   todoId: id,
   title: id,
@@ -23,23 +28,29 @@ TodoRow _habitRow(String id, TodoHabit habit, {DateTime? created}) => TodoRow(
   sortOrder: 0,
   metadata: '{}',
   habit: habit.encode(),
+  completedAt: completedAt,
   createdAt: created ?? DateTime(2026, 11, 1),
   updatedAt: DateTime(2026, 11, 1),
 );
 
 var _seq = 0;
 
-TodoCheckinRow _log(String id, DateTime day, double value, {DateTime? at}) =>
-    TodoCheckinRow(
-      id: 0,
-      checkinId: 'c${_seq++}',
-      todoId: id,
-      day: formatAnniversaryDate(day),
-      value: value,
-      kind: 'log',
-      metadata: '{}',
-      createdAt: at ?? DateTime(day.year, day.month, day.day, 12),
-    );
+TodoCheckinRow _log(
+  String id,
+  DateTime day,
+  double value, {
+  DateTime? at,
+  String kind = 'log',
+}) => TodoCheckinRow(
+  id: 0,
+  checkinId: 'c${_seq++}',
+  todoId: id,
+  day: formatAnniversaryDate(day),
+  value: value,
+  kind: kind,
+  metadata: '{}',
+  createdAt: at ?? DateTime(day.year, day.month, day.day, 12),
+);
 
 TodoFocusRow _focus(DateTime start, int seconds) => TodoFocusRow(
   id: 0,
@@ -266,6 +277,69 @@ void main() {
       expect(off[TodoMilestoneId.focus100], isNull);
       expect(off.milestones.length, TodoMilestoneId.values.length - 2);
       expect(off.unlockedCount, 0);
+    });
+
+    test(
+      'ended at-most habits keep pre-end milestones but do not earn new ones',
+      () {
+        final coffee = TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 1,
+          unit: 'cup',
+          mode: TodoHabitGoalMode.atMost,
+        );
+        final shortData = _build(
+          habits: <TodoRow>[
+            _habitRow(
+              'short',
+              coffee,
+              created: DateTime(2026, 11, 20),
+              completedAt: DateTime(2026, 11, 22, 18),
+            ),
+          ],
+          today: _today,
+        );
+        final shortBoard = TodoMilestoneBoard.build(
+          shortData,
+          focusEnabled: true,
+        );
+        expect(shortBoard[TodoMilestoneId.streak7]!.unlocked, isFalse);
+
+        final longData = _build(
+          habits: <TodoRow>[
+            _habitRow(
+              'long',
+              coffee,
+              created: DateTime(2026, 11, 1),
+              completedAt: DateTime(2026, 11, 10, 18),
+            ),
+          ],
+          today: _today,
+        );
+        final longBoard = TodoMilestoneBoard.build(
+          longData,
+          focusEnabled: true,
+        );
+        expect(
+          longBoard[TodoMilestoneId.streak7]!.unlockedOn,
+          DateTime(2026, 11, 7),
+        );
+        expect(longBoard[TodoMilestoneId.streak30]!.unlocked, isFalse);
+      },
+    );
+
+    test('rest days with logs do not count as goals or unlock firstGoal', () {
+      final data = _build(
+        habits: <TodoRow>[_habitRow('water', water)],
+        checkins: <TodoCheckinRow>[
+          _log('water', _today, 0, kind: 'rest'),
+          _log('water', _today, 2000),
+        ],
+        today: _today,
+      );
+      expect(data.period(TodoAchievementRange.week).totals.goals, 0);
+      final board = TodoMilestoneBoard.build(data, focusEnabled: true);
+      expect(board[TodoMilestoneId.firstGoal]!.unlocked, isFalse);
     });
   });
 }

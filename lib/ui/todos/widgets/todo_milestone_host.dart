@@ -37,7 +37,7 @@ class _TodoMilestoneCelebrationHostState
   }
 
   Future<void> _show() async {
-    if (!mounted) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
       _showing = false;
       return;
     }

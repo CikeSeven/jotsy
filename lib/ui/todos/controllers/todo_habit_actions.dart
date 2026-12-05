@@ -7,6 +7,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/editing_session_registry.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_habit_board.dart';
@@ -46,6 +47,7 @@ Future<void> logTodoHabit(
   final reaching =
       entry.habit.atLeast &&
       sameSpan &&
+      !entry.progress.dayTotal(target).rest &&
       !current.reached &&
       current.value + value >= current.goal;
   final id = await database.addTodoCheckin(
@@ -137,25 +139,33 @@ Future<String?> createTodoHabitFlow(BuildContext context, WidgetRef ref) async {
 }
 
 /// 编辑打卡：标题与配置各写各的列，没变的不写。
+///
+/// 面板握着打开时的配置副本并在保存时整份写回 `todos.habit`，期间登记为
+/// 局域网同步阻塞者直到保存完成或取消，避免覆盖同步进来的改动。
 Future<void> editTodoHabitFlow(
   BuildContext context,
   WidgetRef ref,
   TodoHabitEntry entry,
 ) async {
   final database = ref.read(appDatabaseProvider);
-  final result = await showTodoHabitEditorSheet(
-    context,
-    initialTitle: entry.row.title,
-    initial: entry.habit,
-    onReminderAdded: (sheet) =>
-        unawaited(ensureTodoReminderPermission(sheet, ref)),
-  );
-  if (result == null) return;
-  if (result.title != entry.row.title) {
-    await database.setTodoTitle(entry.id, result.title);
-  }
-  if (result.habit != entry.habit) {
-    await database.setTodoHabit(entry.id, result.habit);
+  final lease = EditingSessionRegistry.instance.beginEditing('todo-habit-edit');
+  try {
+    final result = await showTodoHabitEditorSheet(
+      context,
+      initialTitle: entry.row.title,
+      initial: entry.habit,
+      onReminderAdded: (sheet) =>
+          unawaited(ensureTodoReminderPermission(sheet, ref)),
+    );
+    if (result == null) return;
+    if (result.title != entry.row.title) {
+      await database.setTodoTitle(entry.id, result.title);
+    }
+    if (result.habit != entry.habit) {
+      await database.setTodoHabit(entry.id, result.habit);
+    }
+  } finally {
+    lease.end();
   }
 }
 

@@ -35,15 +35,18 @@ void main() {
         ),
       );
 
-  Future<List<PlannedTodoHabitReminder>> plan({DateTime? clock}) async =>
-      planTodoHabitReminders(
-        habits: [
-          for (final row in await db.getTodoHabits())
-            row.copyWith(createdAt: DateTime(2026, 12, 1)),
-        ],
-        checkins: await db.watchAllTodoCheckins().first,
-        now: clock ?? now,
-      );
+  Future<List<PlannedTodoHabitReminder>> plan({
+    DateTime? clock,
+    Set<int> pendingIds = const <int>{},
+  }) async => planTodoHabitReminders(
+    habits: [
+      for (final row in await db.getTodoHabits())
+        row.copyWith(createdAt: DateTime(2026, 12, 1)),
+    ],
+    checkins: await db.watchAllTodoCheckins().first,
+    now: clock ?? now,
+    pendingIds: pendingIds,
+  );
 
   test(
     'fixed reminders respect weekdays, rest, completion and at-most goals',
@@ -182,6 +185,42 @@ void main() {
       expect(
         requests.where((item) => item.habit).map((item) => item.fireAt.hour),
         [11, 12],
+      );
+    },
+  );
+
+  test(
+    'overdue habit reminders today stay only while pending and still valid',
+    () async {
+      final id = await create(check);
+      final morning = (await plan(
+        clock: DateTime(2026, 12, 9, 8),
+      )).first.reminder;
+      expect(morning.fireAt, DateTime(2026, 12, 9, 9));
+
+      // 恢复排程（无 pendingIds）跳过已过点提醒。
+      expect(
+        (await plan(
+          clock: DateTime(2026, 12, 9, 9, 15),
+        )).map((item) => item.reminder.id),
+        isNot(contains(morning.id)),
+      );
+      // 正常对账时（仍在系统队列中）保留尚未投递的有效提醒。
+      expect(
+        (await plan(
+          clock: DateTime(2026, 12, 9, 9, 15),
+          pendingIds: {morning.id},
+        )).first.reminder.id,
+        morning.id,
+      );
+      // 当天已达成后，即使仍在队列中也会被移除。
+      await log(id, 9);
+      expect(
+        (await plan(
+          clock: DateTime(2026, 12, 9, 9, 15),
+          pendingIds: {morning.id},
+        )).map((item) => item.reminder.id),
+        isNot(contains(morning.id)),
       );
     },
   );

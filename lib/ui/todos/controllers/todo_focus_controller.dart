@@ -286,19 +286,22 @@ class TodoFocusController extends Notifier<TodoFocusState> {
     }
   }
 
-  /// 记下一段专注；专注的是“计时”打卡时，同时把专注的分钟数记成这个打卡
-  /// 的一笔（不到 60 秒、没记下专注的不记）。
+  /// 记下一段专注；专注的是“计时”打卡时，在同一事务里把专注的分钟数记成
+  /// 这个打卡的一笔（不到 60 秒、没记下专注的不记），避免只写入专注记录而
+  /// 丢失对应打卡分钟数。
   Future<void> _record(TodoFocusInput input) async {
     final database = ref.read(appDatabaseProvider);
-    final sessionId = await database.addTodoFocusSession(input);
-    final todoId = input.todoId;
-    if (sessionId == null || todoId == null) return;
-    await database.addTodoFocusCheckin(
-      todoId: todoId,
-      sessionId: sessionId,
-      focusedSeconds: input.focusedSeconds,
-      endedAt: input.endedAt,
-    );
+    await database.transaction(() async {
+      final sessionId = await database.addTodoFocusSession(input);
+      final todoId = input.todoId;
+      if (sessionId == null || todoId == null) return;
+      await database.addTodoFocusCheckin(
+        todoId: todoId,
+        sessionId: sessionId,
+        focusedSeconds: input.focusedSeconds,
+        endedAt: input.endedAt,
+      );
+    });
   }
 
   Future<void> _begin(TodoFocusRun run, {required int completedInCycle}) async {

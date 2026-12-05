@@ -67,8 +67,19 @@ class TodoHabitCalendarIndex {
   }) {
     if (habits.isEmpty || checkins.isEmpty) return empty;
     final logsByHabit = <String, List<TodoCheckinRow>>{};
+    final restDaysByHabit = <String, Set<int>>{};
     for (final row in checkins) {
-      if (TodoCheckinKind.of(row.kind) != TodoCheckinKind.log) continue;
+      final kind = TodoCheckinKind.of(row.kind);
+      if (kind == TodoCheckinKind.rest) {
+        final day = parseAnniversaryDate(row.day);
+        if (day != null) {
+          (restDaysByHabit[row.todoId] ??= <int>{}).add(
+            TodoHabitRules.dayIndex(day),
+          );
+        }
+        continue;
+      }
+      if (kind != TodoCheckinKind.log) continue;
       (logsByHabit[row.todoId] ??= <TodoCheckinRow>[]).add(row);
     }
     final byDay = <String, List<TodoHabitMoment>>{};
@@ -76,7 +87,8 @@ class TodoHabitCalendarIndex {
       final habit = TodoHabit.decode(row.habit);
       final logs = logsByHabit[row.todoId];
       if (habit == null || !habit.atLeast || logs == null) continue;
-      for (final moment in _momentsOf(row, habit, logs)) {
+      final restDays = restDaysByHabit[row.todoId] ?? const <int>{};
+      for (final moment in _momentsOf(row, habit, logs, restDays)) {
         (byDay[formatAnniversaryDate(moment.day)] ??= <TodoHabitMoment>[]).add(
           moment,
         );
@@ -92,12 +104,15 @@ class TodoHabitCalendarIndex {
     TodoRow row,
     TodoHabit habit,
     List<TodoCheckinRow> logs,
+    Set<int> restDays,
   ) sync* {
-    // 一段（按天为一天，按周为一周）里按先后累加。
+    // 一段（按天为一天，按周为一周）里按先后累加；请了休息的日子与详情保持
+    // 同一口径，不算达成。
     final spans = <int, List<(DateTime, TodoCheckinRow)>>{};
     for (final log in logs) {
       final day = parseAnniversaryDate(log.day);
       if (day == null) continue;
+      if (restDays.contains(TodoHabitRules.dayIndex(day))) continue;
       final span = habit.period == TodoHabitPeriod.week
           ? TodoHabitRules.weekStart(day)
           : day;

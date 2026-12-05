@@ -4,7 +4,7 @@ title: Diary templates
 summary: Start entries from a template, manage and edit templates, use template variables, apply templates by time of day
 features: [templates]
 platforms: []
-destinations: [settings_templates, new_diary]
+destinations: [settings_templates, settings_template_auto_apply, new_diary]
 keywords: [template, diary templates, start from a template, choose a template, switch template, built-in templates, my templates, save as template, template variables, insert a variable, question of the day, lunar date, solar term, apply automatically, time range, default template, template code, import a template code, AI templates, ask AI to make a template]
 ---
 Diary templates are ready-made formats you can apply to a blank new entry with one tap. A template can also set tags, mood and a time capsule. There are 8 built-in templates (Daily journal, Morning pages, Evening review, Gratitude journal, Question of the day, Weekly review, Untangle a feeling, Reading notes), and you can make your own.

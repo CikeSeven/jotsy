@@ -2,10 +2,10 @@
 id: feature-toggles
 title: Turning features on or off
 summary: Which pages and features can be turned off in Features, which are on by default, and whether turning them off loses data
-features: [calendar, todos, explore, notebooks, anniversaries, templates, timeCapsules, swipeArchive, comments, ai, mindMaps]
+features: [calendar, todos, todoFocus, explore, notebooks, anniversaries, templates, timeCapsules, swipeArchive, comments, ai, mindMaps]
 platforms: []
 destinations: [settings_features]
-keywords: [features, feature switches, turn off, turn on, hide, simplify, calendar, to-dos, explore, notebooks, anniversaries, diary templates, time capsules, comments, AI assistant, mind maps, swipe to archive, off by default, missing feature]
+keywords: [features, feature switches, turn off, turn on, hide, simplify, calendar, to-dos, focus timer, explore, notebooks, anniversaries, diary templates, time capsules, comments, AI assistant, mind maps, swipe to archive, off by default, missing feature]
 ---
 The Features page lets you choose which pages and features you use. Turning a feature off only hides all of its entries, options and automatic behavior in the app; your data is always kept, and turning it back on brings everything back as it was.
 
@@ -16,7 +16,8 @@ The Features page lets you choose which pages and features you use. Turning a fe
 Controls which tabs appear in the bottom navigation. Diaries and Settings always stay and can't be turned off (Settings can move to the More menu on the Diaries page under Navigation bar style → Behavior).
 - **Calendar** (on by default): view diaries by month, with lunar dates, holidays and anniversaries.
 - **Anniversaries** (off by default): anniversaries and countdowns, marked on the calendar. It depends on the calendar: its switch sits under Calendar and only shows while Calendar is on, and turning Calendar off hides anniversaries too.
-- **To-dos** (off by default): to-dos, lists and reminders separate from your diary. Turning it off hides the To-dos tab, the To-dos row in Settings, to-dos on the calendar and the to-do entries on the preview page, and stops all reminders.
+- **To-dos** (off by default): to-dos, lists, habits and reminders separate from your diary. Turning it off hides the To-dos tab, the To-dos row in Settings, to-dos on the calendar and the to-do entries on the preview page, and stops all reminders.
+- **Focus timer** (on by default while To-dos is on): Pomodoro timer and focus stats, shown under To-dos; turning it off hides focus entries and stats while keeping existing records.
 - **Explore** (on by default): stats, on this day, mood trends and photo wall. Turning it off also hides the Explore style entry on the Appearance page.
 
 ## Diary features group

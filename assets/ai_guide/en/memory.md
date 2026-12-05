@@ -17,7 +17,7 @@ AI Memory is off by default. When enabled, it lets AI carry your preferences, im
 ## How memories are created
 - **Written by you**: tap "New memory" on the Memory page, or tap "Remember this" beside one of your messages in chat to save locally without sending a network request.
 - **Saved in chat**: with "Let AI save memories in chat" enabled, AI saves preferences or useful facts with an undoable card, and always asks for confirmation before forgetting anything. You can turn on "Don't use memory in this chat" per conversation from the title menu or the composer `+` menu.
-- **Consolidation**: tap "Consolidate" on the Memory page (or "Consolidate memories from this recap" on a finished recap) to review new entries and chats incrementally using your fast model, with a report and full-run undo. Diary inferences go to "Pending review" by default. An off-by-default "Automatic consolidation" toggle is also available in Memory options for already-acknowledged providers.
+- **Consolidation**: tap "Consolidate" on the Memory page (or "Consolidate memories from this recap" on a finished recap) to review new entries and chats incrementally using your fast model, with a report supporting per-item undo as well as full-run undo. Diary inferences go to "Pending review" by default. An off-by-default "Automatic consolidation" toggle is also available in Memory options for already-acknowledged providers.
 - **Patterns & import/export**: optional local-stats pattern detection (non-diagnostic, always pending review) lives in Memory options. The Memory page `⋮` menu lets you export JSON or Markdown, or paste memories exported from ChatGPT or Claude into Pending review.
 
 ## Privacy and sync

@@ -34,7 +34,8 @@ When editing an existing entry, the comments section is at the end of the page t
 - Search also matches comment text; entries found only through a comment show that comment underneath.
 - Explore has a "Recent comments" card.
 - When exporting, you can tick "Include comments".
-- With the AI assistant on, an AI reflection can be saved with "Save as comment", and you can ask the AI assistant to add a comment to an entry.
+- Selecting text in an entry also lets you quote it in a comment, showing the quoted excerpt above your note.
+- With the AI assistant on, an AI reflection can be saved with "Save as comment", and in chat the AI can list, add (with mood, quoted text and chat photos), edit and delete comments (all undoable; deletions ask for confirmation first).
 
 ## Good to know
 

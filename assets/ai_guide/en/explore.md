@@ -4,8 +4,8 @@ title: Explore page
 summary: Which cards the Explore page has, how to switch the stats range, and how to customize cards and the layout.
 features: [explore]
 platforms: []
-destinations: [tab_explore, settings_explore_layout]
-keywords: [explore, stats, dashboard, on this day, random memory, recap, heatmap, mood trend, media gallery, photo wall, places, weather, AI insights, customize explore, explore layout, cards]
+destinations: [tab_explore, explore_media_gallery, settings_explore_layout]
+keywords: [explore, stats, dashboard, on this day, random memory, recap, heatmap, mood trend, media gallery, photo wall, places, weather, achievements, AI insights, customize explore, explore layout, cards]
 ---
 The Explore tab gathers stats, memories and life logs. It's on by default and can be turned off in Settings → Features.
 
@@ -14,7 +14,7 @@ The Explore page is made of cards in four groups:
 - Memories & ideas: Today, On this day, Random memory, Recap, Milestones, and AI insights when the AI assistant is on.
 - Charts: Dashboard, Writing heatmap, Writing rhythm, Writing habits, Mood trend, Mood breakdown, Energy trend.
 - Life log: Tags, Media gallery (a photo wall of all your images that you can zoom, save, share or open the diary from), Places, Weather.
-- Linked features: Drafts (shown when you have drafts), Anniversaries, Time capsules, Notebooks, Recent comments. These cards disappear when their feature is turned off.
+- Linked features: Drafts (shown when you have drafts), To-dos & achievements, Anniversaries, Time capsules, Notebooks, Recent comments. These cards disappear when their feature is turned off.
 
 Only some cards are shown by default; turn on the others in the customize page.
 

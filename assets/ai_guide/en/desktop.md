@@ -35,6 +35,7 @@ Jotsy has desktop versions for Windows and Linux. They use the same interface as
 - No sharing straight to specific apps such as WeChat or QQ, and on Linux the share panel offers copying the text and saving the image instead. Cloud notes from phone makers and WPS can't be imported.
 - Linux can't record audio yet (playback works), and its app lock only works with an app password. Computers have no fingerprint or face quick unlock, no "Lock when the screen locks" and no "Block screenshots"; there's an optional "Lock when idle" instead.
 - When pairing for LAN sync, the computer only shows a QR code for the phone to scan. Storage management has no image or video compression.
+- Desktop doesn't have Android home screen widgets or Focus "Keep screen on"; Focus Zen mode uses borderless/native fullscreen, and "Local backup" can save directly to any local folder or external drive.
 
 ## Installing, data and uninstalling
 - Download from the website (jotsy.sisct.xyz) or the GitHub releases page. Windows 10 or later (x64) has an installer (setup.exe) and a portable version (.zip; unzip and run); Linux (x64, GTK 3) has a .tar.gz archive.

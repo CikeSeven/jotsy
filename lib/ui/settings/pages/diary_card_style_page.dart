@@ -7,6 +7,7 @@ import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../diaries/models/diary_card_style/diary_card_style.dart';
+import '../../diaries/models/diary_card_style/diary_timeline_behavior.dart';
 import '../../diaries/sections/diary_head_section.dart';
 import '../../diaries/viewmodels/diary_view_preferences.dart';
 import '../controllers/diary_card_style_editor_controller.dart';
@@ -21,6 +22,10 @@ import '../sections/diary_card_style/diary_card_style_preview.dart';
 import '../sections/diary_card_style/diary_card_style_samples.dart';
 import '../sections/diary_card_style/diary_card_style_text_tab.dart';
 import '../sections/diary_card_style/diary_card_style_texture_tab.dart';
+import '../sections/diary_card_style/timeline_style_behavior_tabs.dart';
+import '../sections/diary_card_style/timeline_style_content_and_comment_tabs.dart';
+import '../sections/diary_card_style/timeline_style_look_and_rail_tabs.dart';
+import '../sections/diary_card_style/timeline_style_presets_tab.dart';
 import '../widgets/style_editor/style_editor_common.dart';
 import '../widgets/style_editor/style_editor_scaffold.dart';
 
@@ -54,6 +59,10 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
         settingsService: widget.settingsService,
         initialMode: widget.initialMode ?? _savedHomeMode(),
       );
+  late final Listenable _editorListenable = Listenable.merge(<Listenable>[
+    _controller,
+    _controller.timeline,
+  ]);
 
   DiaryCardMode _savedHomeMode() {
     final layout = DiaryViewPreferences.fromRaw(
@@ -63,10 +72,25 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
     return switch (layout) {
       DiaryLayoutMode.list => DiaryCardMode.list,
       DiaryLayoutMode.waterfall => DiaryCardMode.waterfall,
+      DiaryLayoutMode.timeline => DiaryCardMode.timeline,
     };
   }
 
   List<DiaryWithTags>? _samples;
+  DiaryCardMode? _lastMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastMode = _controller.mode;
+    _controller.addListener(_handleModeChange);
+  }
+
+  void _handleModeChange() {
+    if (_controller.mode != _lastMode && mounted) {
+      setState(() => _lastMode = _controller.mode);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -76,12 +100,37 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
 
   @override
   void dispose() {
+    _controller.removeListener(_handleModeChange);
     _controller.dispose();
     super.dispose();
   }
 
   Future<void> _reset() async {
     final message = context.l10n.styleEditorResetDone;
+    if (_controller.mode == DiaryCardMode.timeline) {
+      final previousBehavior = _controller.timeline.behavior;
+      final previousTimeline = await _controller.timeline.reset();
+      if (!previousBehavior.isDefault) {
+        await _controller.timeline.setBehavior(DiaryTimelineBehavior.defaults);
+      }
+      if (!mounted) {
+        return;
+      }
+      unawaited(
+        showStyleEditorUndoSnackBar(
+          context,
+          message: message,
+          onUndo: () async {
+            await _controller.timeline.applyStyle(previousTimeline);
+            if (!previousBehavior.isDefault) {
+              await _controller.timeline.setBehavior(previousBehavior);
+            }
+          },
+        ),
+      );
+      return;
+    }
+
     final previous = await _controller.reset();
     if (!mounted) {
       return;
@@ -95,36 +144,110 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
     );
   }
 
+  Widget _behaviorTab(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Tab(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(label),
+          const SizedBox(width: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: colorScheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              context.l10n.timelineStyleBehaviorBadge,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.onTertiaryContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isTimeline = _controller.mode == DiaryCardMode.timeline;
+
+    final tabs = isTimeline
+        ? <String>[
+            l10n.timelineStyleTabPresets,
+            l10n.timelineStyleTabLook,
+            l10n.timelineStyleTabRail,
+            l10n.timelineStyleTabContent,
+            l10n.timelineStyleTabComments,
+            l10n.timelineStyleTabInsert,
+            l10n.timelineStyleTabInteraction,
+          ]
+        : <String>[
+            l10n.diaryCardStyleTabPresets,
+            l10n.diaryCardStyleTabLayout,
+            l10n.diaryCardStyleTabCover,
+            l10n.diaryCardStyleTabContent,
+            l10n.diaryCardStyleTabDate,
+            l10n.diaryCardStyleTabOrder,
+            l10n.diaryCardStyleTabText,
+            l10n.diaryCardStyleTabColor,
+            l10n.diaryCardStyleTabTexture,
+          ];
+
+    final tabWidgets = isTimeline
+        ? <Widget>[
+            Tab(text: l10n.timelineStyleTabPresets),
+            Tab(text: l10n.timelineStyleTabLook),
+            Tab(text: l10n.timelineStyleTabRail),
+            Tab(text: l10n.timelineStyleTabContent),
+            Tab(text: l10n.timelineStyleTabComments),
+            _behaviorTab(context, l10n.timelineStyleTabInsert),
+            _behaviorTab(context, l10n.timelineStyleTabInteraction),
+          ]
+        : null;
+
     return StyleEditorScaffold(
       title: l10n.diaryCardStyleTitle,
-      listenable: _controller,
-      isDefault: () => _controller.style.isDefault,
+      listenable: _editorListenable,
+      isDefault: () => isTimeline
+          ? _controller.timeline.style.isDefault &&
+                _controller.timeline.behavior.isDefault
+          : _controller.style.isDefault,
       onReset: _reset,
-      tabs: <String>[
-        l10n.diaryCardStyleTabPresets,
-        l10n.diaryCardStyleTabLayout,
-        l10n.diaryCardStyleTabCover,
-        l10n.diaryCardStyleTabContent,
-        l10n.diaryCardStyleTabDate,
-        l10n.diaryCardStyleTabOrder,
-        l10n.diaryCardStyleTabText,
-        l10n.diaryCardStyleTabColor,
-        l10n.diaryCardStyleTabTexture,
-      ],
-      tabViews: () => <Widget>[
-        DiaryCardStylePresetsTab(controller: _controller),
-        DiaryCardStyleLayoutTab(controller: _controller),
-        DiaryCardStyleCoverTab(controller: _controller),
-        DiaryCardStyleContentTab(controller: _controller),
-        DiaryCardStyleDateTab(controller: _controller),
-        DiaryCardStyleOrderTab(controller: _controller),
-        DiaryCardStyleTextTab(controller: _controller),
-        DiaryCardStyleColorTab(controller: _controller),
-        DiaryCardStyleTextureTab(controller: _controller),
-      ],
+      tabs: tabs,
+      tabWidgets: tabWidgets,
+      onTabChanged: isTimeline
+          ? (int index) => _controller.scrollTimelinePreviewTo(
+              index == 3 || index == 4 ? 'postA' : 'top',
+            )
+          : null,
+      tabViews: () => isTimeline
+          ? <Widget>[
+              TimelineStylePresetsTab(controller: _controller),
+              TimelineStyleLookTab(controller: _controller),
+              TimelineStyleRailTab(controller: _controller),
+              TimelineStyleContentTab(controller: _controller),
+              TimelineStyleCommentTab(controller: _controller),
+              TimelineStyleInsertTab(controller: _controller),
+              TimelineStyleInteractionTab(controller: _controller),
+            ]
+          : <Widget>[
+              DiaryCardStylePresetsTab(controller: _controller),
+              DiaryCardStyleLayoutTab(controller: _controller),
+              DiaryCardStyleCoverTab(controller: _controller),
+              DiaryCardStyleContentTab(controller: _controller),
+              DiaryCardStyleDateTab(controller: _controller),
+              DiaryCardStyleOrderTab(controller: _controller),
+              DiaryCardStyleTextTab(controller: _controller),
+              DiaryCardStyleColorTab(controller: _controller),
+              DiaryCardStyleTextureTab(controller: _controller),
+            ],
       toolbarBuilder: (_) =>
           DiaryCardStylePreviewToolbar(controller: _controller),
       previewArea: AppBackgroundArea.diaries,

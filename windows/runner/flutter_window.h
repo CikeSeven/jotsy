@@ -27,11 +27,6 @@ class FlutterWindow : public Win32Window {
  private:
   void SetupDesktopWindowChannel();
   void SetupMemoryChannel();
-  void SetupLanSyncChannel();
-  void TeardownLanSyncChannel();
-  void NotifyDartLanSync(const char* method);
-  void UpdateWindowCloakState();
-  void SetTransferExecutionState(bool active);
   void TrimNativeMemory(bool trim_working_set);
   void NotifyDartMemoryPressure(const char* level);
   void ScheduleBackgroundTrim();
@@ -51,14 +46,6 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       memory_channel_;
 
-  // Channel for LAN sync transfer wake-lock and network/resume notifications.
-  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
-      lan_sync_channel_;
-
-  HANDLE ip_notify_handle_ = nullptr;
-  HWINEVENTHOOK cloak_event_hook_ = nullptr;
-  bool window_cloaked_ = false;
-  bool transfer_wake_active_ = false;
   bool background_trim_scheduled_ = false;
 };
 

@@ -171,6 +171,31 @@ abstract final class ExpressiveMotion {
   static final SpringDescription tocHighlightSpring =
       SpringDescription.withDampingRatio(mass: 1, stiffness: 700, ratio: 0.85);
 
+  /// 时间线布局动效 token（对应设计稿《动效》与《跳到…》）：
+  /// - [timelineHaloLoop]：最新一篇心情节点的呼吸光晕周期（2.4s）；
+  /// - [timelineSelectStagger]：多选波浪入场相邻节点错峰间隔（20ms）；
+  /// - [timelineAnchorGlow]：跳到目标日期后锚点两次柔光提示总时长（1.6s）；
+  /// - [timelineAnchorBump]：锚点到达落点的轻弹时长（450ms）；
+  /// - [timelineRailGrow] / [timelineNodePop] / [timelineNodePopDelay]：切入
+  ///   时间线时轨道生长与节点弹出；
+  /// - [timelineRowStagger] / [timelineCardSlideIn]：卡片逐行错峰滑入；
+  /// - [timelineReturnTicketTimeout]：跳转后“回到原处”返回票自动收起等待；
+  /// - [timelineNodePopCurve] / [timelineOdometerCurve] / [timelineExpandCurve]：
+  ///   节点弹出、吸顶日期滚轮翻动与原地展开弹簧曲线。
+  static const timelineHaloLoop = Duration(milliseconds: 2400);
+  static const timelineSelectStagger = Duration(milliseconds: 20);
+  static const timelineAnchorGlow = Duration(milliseconds: 1600);
+  static const timelineAnchorBump = Duration(milliseconds: 450);
+  static const timelineRailGrow = long;
+  static const timelineNodePop = long;
+  static const timelineNodePopDelay = Duration(milliseconds: 180);
+  static const timelineRowStagger = Duration(milliseconds: 30);
+  static const timelineCardSlideIn = medium;
+  static const timelineReturnTicketTimeout = Duration(milliseconds: 8000);
+  static const timelineNodePopCurve = Cubic(0.34, 1.56, 0.64, 1.0);
+  static const timelineOdometerCurve = Cubic(0.34, 1.4, 0.64, 1.0);
+  static const timelineExpandCurve = Cubic(0.34, 1.2, 0.64, 1.0);
+
   /// 容器展开（列表卡片 ↔ 整页，见 `ContainerTransformPageRoute`）：
   /// - [containerOpen]：展开（M3 long1，450ms）；
   /// - [containerClose]：收回卡片（M3 medium4，400ms），返回比进入略快；

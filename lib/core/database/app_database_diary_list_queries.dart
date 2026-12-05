@@ -35,6 +35,7 @@ mixin _AppDatabaseDiaryListQueries
     DiaryListScope scope = DiaryListScope.all,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) {
     final normalizedKeyword = keyword.trim();
@@ -61,7 +62,9 @@ mixin _AppDatabaseDiaryListQueries
       filter: filter,
     );
     sql.writeln(
-      bookScope != null ? _bookOrderBySql() : _diaryOrderBySql(sortMode),
+      bookScope != null
+          ? _bookOrderBySql()
+          : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned),
     );
     if (limit != null) {
       sql.write('LIMIT ? OFFSET ?\n');
@@ -102,7 +105,93 @@ JOIN diaries d ON d.id = page.id
 LEFT JOIN diary_tags dt ON dt.diary_id = d.id
 LEFT JOIN tags t ON t.id = dt.tag_id
 GROUP BY d.id
-${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMode)}
+${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned)}
+''');
+
+    return customSelect(
+      sql.toString(),
+      variables: variables,
+      readsFrom: _diaryScopeReadsFrom(scope, <TableInfo>[
+        diaries,
+        diaryTags,
+        tags,
+        ..._activeFilterReadsFrom(
+          keyword: normalizedKeyword,
+          matchComments: matchComments,
+          filter: filter,
+        ),
+      ]),
+    ).watch().map(_mapDiaryWithTagsRows);
+  }
+
+  /// 监听当前筛选与范围内的置顶日记（时间线顶部置顶横条用）。
+  ///
+  /// 走与 [watchDiaries] 相同的范围、关键词、标签与私密排除口径，只额外限定
+  /// `d.is_pinned = 1` 并按时间顺序排序。
+  Stream<List<DiaryWithTags>> watchPinnedDiaries({
+    String keyword = '',
+    List<int> requiredTagIds = const <int>[],
+    int limit = 8,
+    DiarySortMode sortMode = DiarySortMode.createdDesc,
+    DiaryListScope scope = DiaryListScope.all,
+    bool matchComments = false,
+    bool includeArchived = false,
+    DiaryScopePredicate? filter,
+  }) {
+    final normalizedKeyword = keyword.trim();
+    final normalizedTagIds = requiredTagIds.toSet().toList()..sort();
+    final variables = <Variable<Object>>[];
+    final sql = StringBuffer(
+      'WITH diary_page AS (\n  SELECT d.id\n  FROM diaries d\n${_diaryScopeJoinSql(scope)}',
+    );
+    _writeActiveDiaryFilter(
+      sql,
+      variables,
+      normalizedKeyword: normalizedKeyword,
+      normalizedTagIds: normalizedTagIds,
+      scope: scope,
+      matchComments: matchComments,
+      includeArchived: includeArchived,
+      filter: filter,
+    );
+    sql.writeln('  AND d.is_pinned = 1');
+    sql.writeln(_diaryOrderBySql(sortMode, ignorePinned: true));
+    sql.write('LIMIT ?\n');
+    variables.add(Variable<int>(limit < 0 ? 0 : limit));
+    sql.write('''
+)
+SELECT
+  d.id,
+  d.diary_id,
+  d.title,
+  d.content,
+  d.content_text,
+  d.cover,
+  d.metadata,
+  d.created_at,
+  d.updated_at,
+  d.is_archived,
+  d.archived_at,
+  d.is_pinned,
+  d.capsule_unlock_at,
+  d.capsule_locked_at,
+  d.is_deleted,
+  d.deleted_at,
+  COALESCE(
+    json_group_array(
+      CASE
+        WHEN t.id IS NOT NULL THEN json_object('id', t.id, 'name', t.name, 'color', t.color)
+      END
+    ),
+    '[]'
+  ) AS tags_json,
+  ${_diaryNotebooksJsonColumn('d.id')}
+FROM diary_page page
+JOIN diaries d ON d.id = page.id
+LEFT JOIN diary_tags dt ON dt.diary_id = d.id
+LEFT JOIN tags t ON t.id = dt.tag_id
+GROUP BY d.id
+${_diaryOrderBySql(sortMode, ignorePinned: true)}
 ''');
 
     return customSelect(
@@ -133,6 +222,7 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
     DiaryListScope scope = DiaryListScope.all,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) async {
     final query = _activeDiaryKeysQuery(
@@ -143,6 +233,7 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
       scope: scope,
       matchComments: matchComments,
       includeArchived: includeArchived,
+      ignorePinned: ignorePinned,
       filter: filter,
     );
     final rows = await query.get();
@@ -164,6 +255,7 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
     DiaryListScope scope = DiaryListScope.all,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) {
     final bookOrder = _bookOrderScope(scope) != null;
@@ -175,6 +267,7 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
       scope: scope,
       matchComments: matchComments,
       includeArchived: includeArchived,
+      ignorePinned: ignorePinned,
       filter: filter,
     ).watch().map(
       (rows) => rows
@@ -203,6 +296,7 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
     required DiaryListScope scope,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) {
     final normalizedTagIds = requiredTagIds.toSet().toList()..sort();
@@ -227,7 +321,9 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
       filter: filter,
     );
     sql.writeln(
-      bookScope != null ? _bookOrderBySql() : _diaryOrderBySql(sortMode),
+      bookScope != null
+          ? _bookOrderBySql()
+          : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned),
     );
     return customSelect(
       sql.toString(),
@@ -395,18 +491,19 @@ ORDER BY uses DESC, dt.tag_id ASC
   /// - 标题排序先按“是否无标题”分组：无标题（含纯空格）的日记在卡片上统一
   ///   显示为“无标题”，按空串排进 A→Z 最前没有意义，所以正/倒序都排在最后；
   ///   同名时最近更新的在前。
-  String _diaryOrderBySql(DiarySortMode sortMode) {
+  String _diaryOrderBySql(DiarySortMode sortMode, {bool ignorePinned = false}) {
+    final pinnedPrefix = ignorePinned ? '' : 'd.is_pinned DESC, ';
     final direction = switch (sortMode.direction) {
       DiarySortDirection.descending => 'DESC',
       DiarySortDirection.ascending => 'ASC',
     };
     return switch (sortMode.field) {
       DiarySortField.updatedAt =>
-        'ORDER BY d.is_pinned DESC, d.updated_at $direction, d.id $direction',
+        'ORDER BY ${pinnedPrefix}d.updated_at $direction, d.id $direction',
       DiarySortField.createdAt =>
-        'ORDER BY d.is_pinned DESC, d.created_at $direction, d.id $direction',
+        'ORDER BY ${pinnedPrefix}d.created_at $direction, d.id $direction',
       DiarySortField.title =>
-        "ORDER BY d.is_pinned DESC, TRIM(d.title) = '' ASC, "
+        "ORDER BY ${pinnedPrefix}TRIM(d.title) = '' ASC, "
             'LOWER(TRIM(d.title)) $direction, d.updated_at DESC, d.id DESC',
     };
   }

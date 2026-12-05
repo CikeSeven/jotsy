@@ -196,11 +196,18 @@ class DiariesPageController {
 
   /// 阅读顺序：当前显示的列表，去掉正在归档、删除而暂时隐藏的条目。预览页
   /// 左右滑动与宽窗口右栏的上一篇 / 下一篇共用这一口径。
+  ///
+  /// 反向时间线（最早的在前）底层按 DESC 分页以把今天锚在底端，对外暴露的
+  /// 阅读顺序仍还原为从早到晚，与视觉顺序一致。
   List<DiaryWithTags> readingOrder() {
     final hidden = _readingHiddenIds();
-    return _state._lastDisplayedItems
-        .where((DiaryWithTags item) => !hidden.contains(item.diary.diaryId))
-        .toList(growable: false);
+    final visible = _state._lastDisplayedItems.where(
+      (DiaryWithTags item) => !hidden.contains(item.diary.diaryId),
+    );
+    if (_state._isTimelineAscending) {
+      return visible.toList(growable: false).reversed.toList(growable: false);
+    }
+    return visible.toList(growable: false);
   }
 
   Set<String> _readingHiddenIds() => <String>{
@@ -219,7 +226,9 @@ class DiariesPageController {
           ? DiaryPreviewListQuery(
               keyword: query.keyword,
               requiredTagIds: query.requiredTagIds,
-              sortMode: query.sortMode,
+              sortMode: _state._isTimelineAscending
+                  ? _state._currentVisualSortMode
+                  : query.sortMode,
               scope: query.scope,
               excludedIds: hidden,
             )
@@ -334,6 +343,7 @@ class DiariesPageController {
   /// 整页落进列表时其余卡片从这里让位（[MakeRoomController]）。
   Future<void> openCreateEditorWithDraftPrompt({
     bool fromCreateButton = false,
+    DiaryCreateInitialAction? initialAction,
   }) async {
     final target = _state._scopeController.createTarget();
     if (fromCreateButton) _state._makeRoom.captureBaseline();
@@ -342,12 +352,49 @@ class DiariesPageController {
       _state.ref,
       notebookId: target.notebookId,
       chapterId: target.chapterId,
+      initialAction: initialAction,
       fromCreateButton: fromCreateButton,
     );
     if (!_state.mounted || !result.opened) {
       return;
     }
     refreshAfterEditorReturn(createdDiaryId: result.createdDiaryId);
+  }
+
+  /// 直接续写指定草稿（时间线“此刻”下方的“继续写”胶囊）。
+  Future<void> openDraftById(String draftId) async {
+    final createdId = await Navigator.of(_state.context).push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (BuildContext _) => EditDiaryPage(
+          entryMode: EditDiaryEntryMode.create,
+          createDraftId: draftId,
+        ),
+      ),
+    );
+    if (!_state.mounted) return;
+    refreshAfterEditorReturn(
+      createdDiaryId: createdId is String ? createdId : null,
+    );
+  }
+
+  /// 多选态下长按某天日期锚：选中当前可见列表中属于该天的全部日记。
+  void selectDayEntries(DateTime day) {
+    final target = DateUtils.dateOnly(day);
+    final ids = <String>[
+      for (final item in _state._lastDisplayedItems)
+        if (DateUtils.dateOnly(item.diary.createdAt.toLocal()) == target)
+          item.diary.diaryId,
+    ];
+    if (ids.isEmpty) return;
+    _state.setState(() {
+      final allSelected = ids.every(_state._selectedDiaryIds.contains);
+      if (allSelected) {
+        _state._selectedDiaryIds.removeAll(ids);
+      } else {
+        _state._selectedDiaryIds.addAll(ids);
+        _state._selectionKeptOpen = false;
+      }
+    });
   }
 
   /// 批量置顶所选日记。
@@ -749,9 +796,11 @@ class DiariesPageController {
       MaterialPageRoute<void>(
         builder: (BuildContext context) => DiaryCardStylePage(
           settingsService: settingsService,
-          initialMode: _state._layoutMode == DiaryLayoutMode.waterfall
-              ? DiaryCardMode.waterfall
-              : DiaryCardMode.list,
+          initialMode: switch (_state._layoutMode) {
+            DiaryLayoutMode.list => DiaryCardMode.list,
+            DiaryLayoutMode.waterfall => DiaryCardMode.waterfall,
+            DiaryLayoutMode.timeline => DiaryCardMode.timeline,
+          },
         ),
       ),
     );

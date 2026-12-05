@@ -28,6 +28,9 @@ enum CalendarDayAction {
 
   /// 以这一天为截止日添加待办。
   todo,
+
+  /// 切到日记时间线并跳到这一天。
+  viewInTimeline,
 }
 
 /// 长按面板里的一次选择：执行某个快捷操作，或设定 / 清除这天的心情。
@@ -153,6 +156,11 @@ Future<CalendarDayChoice?> showCalendarDayActionsSheet(
                   FontAwesomeIcons.eye,
                   l10n.calendarDayActionView,
                 ),
+              action(
+                CalendarDayAction.viewInTimeline,
+                FontAwesomeIcons.timeline,
+                l10n.calendarActionViewInTimeline,
+              ),
               action(
                 CalendarDayAction.write,
                 FontAwesomeIcons.penToSquare,

@@ -234,4 +234,43 @@ void main() {
     expect(index.labelAt(1), const FastScrollLabel('1月', caption: '2024年'));
     expect(index.sections, isEmpty);
   });
+
+  test(
+    'reversed timeline places unloaded older entries at head and keeps pinned chronological',
+    () {
+      final index = DiaryTimelineIndex(
+        loaded: <DiaryWithTags>[
+          loaded('c', created: DateTime(2025, 6, 1), pinned: true),
+          loaded('d', created: DateTime(2026, 3, 1)),
+        ],
+        timeline: <DiaryTimelineEntry>[
+          entry('a', created: DateTime(2023, 1, 1)),
+          entry('b', created: DateTime(2024, 7, 1), pinned: true),
+          entry('c', created: DateTime(2025, 6, 1), pinned: true),
+          entry('d', created: DateTime(2026, 3, 1)),
+        ],
+        hasMore: true,
+        sortMode: DiarySortMode.createdAsc,
+        bookOrder: false,
+        chapterTitles: const <String>[],
+        l10n: zh,
+        loadedAtTail: true,
+        ignorePinned: true,
+      );
+
+      expect(index.length, 4);
+      // 轨道顶端（下标 0）为最早的 2023，底端（下标 3）为最新的 2026。
+      expect(index.labelAt(0), const FastScrollLabel('1月', caption: '2023年'));
+      // ignorePinned 时置顶日记保留其日期标签，不标“置顶”。
+      expect(index.labelAt(1), const FastScrollLabel('7月', caption: '2024年'));
+      expect(index.labelAt(2), const FastScrollLabel('6月', caption: '2025年'));
+      expect(index.labelAt(3), const FastScrollLabel('3月', caption: '2026年'));
+      expect(sectionsOf(index), <(int, String)>[
+        (0, '2023'),
+        (1, '2024'),
+        (2, '2025'),
+        (3, '2026'),
+      ]);
+    },
+  );
 }

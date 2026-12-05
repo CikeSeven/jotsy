@@ -26,6 +26,7 @@ class DiaryDetailPane extends StatelessWidget {
     required this.diary,
     required this.host,
     this.paging,
+    this.showTimelineShortcutsHint = false,
   });
 
   /// 面板外边距：左侧为 0，与左栏之间靠左栏自己的边距隔开。
@@ -35,6 +36,9 @@ class DiaryDetailPane extends StatelessWidget {
   final DiaryWithTags? diary;
   final DiaryPreviewHost host;
   final DiaryPreviewPaging? paging;
+
+  /// 桌面时间线双栏阅读时在面板底部显示一行快捷键提示（对齐设计稿《宽屏》）。
+  final bool showTimelineShortcutsHint;
 
   @override
   Widget build(BuildContext context) {
@@ -64,13 +68,22 @@ class DiaryDetailPane extends StatelessWidget {
                       ).copyWith(size: constraints.biggest),
                       child: DiaryPreviewTocShortcuts(
                         currentDiaryId: () => diary.diary.diaryId,
-                        child: DiaryPreviewView(
-                          // 换选即换一篇：控制器、滚动位置与导出状态都从头开始。
-                          key: ValueKey<String>(diary.diary.diaryId),
-                          diaryId: diary.diary.diaryId,
-                          initialDetail: diary,
-                          paging: paging,
-                          host: host,
+                        child: Column(
+                          children: <Widget>[
+                            Expanded(
+                              child: DiaryPreviewView(
+                                // 换选即换一篇：控制器、滚动位置与导出状态都从头开始。
+                                key: ValueKey<String>(diary.diary.diaryId),
+                                diaryId: diary.diary.diaryId,
+                                initialDetail: diary,
+                                paging: paging,
+                                host: host,
+                              ),
+                            ),
+                            if (AppPlatform.isDesktop &&
+                                showTimelineShortcutsHint)
+                              const _TimelineWideShortcutsFooter(),
+                          ],
                         ),
                       ),
                     );
@@ -94,5 +107,81 @@ class _DiaryDetailPaneEmpty extends StatelessWidget {
               '${l10n.diaryDetailPaneCreateHint(AppPlatform.isMacOS ? '⌘N' : 'Ctrl+N')}'
         : l10n.diaryDetailPaneEmpty;
     return EmptyHint(icon: FontAwesomeIcons.bookOpen, message: message);
+  }
+}
+
+/// 桌面宽窗口双栏时间线底部的快捷键提示条（`↑ ↓ 换篇 · Enter 编辑 · Esc 取消选中`）。
+class _TimelineWideShortcutsFooter extends StatelessWidget {
+  const _TimelineWideShortcutsFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = context.l10n;
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        border: Border(
+          top: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            width: 0.8,
+          ),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          _ShortcutChip(keys: '↑ ↓', label: l10n.timelineWideHintNavigate),
+          const SizedBox(width: 14),
+          _ShortcutChip(keys: 'Enter', label: l10n.timelineWideHintEdit),
+          const SizedBox(width: 14),
+          _ShortcutChip(keys: 'Esc', label: l10n.timelineWideHintClear),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutChip extends StatelessWidget {
+  const _ShortcutChip({required this.keys, required this.label});
+
+  final String keys;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            keys,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: colorScheme.onSurface,
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: 11,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
   }
 }

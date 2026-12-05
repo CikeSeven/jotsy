@@ -21608,4 +21608,977 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diaryQuotePickerAdd => 'この箇所にコメントを追加';
+
+  @override
+  String get diaryLayoutTimeline => 'タイムライン';
+
+  @override
+  String get diaryTimelineSortNotice => 'タイムラインは時系列または章順で表示されます';
+
+  @override
+  String get onboardingLayoutTimelineTitle => 'タイムライン';
+
+  @override
+  String get onboardingLayoutTimelineDesc => '日付と気分でたどる時系列ストリーム';
+
+  @override
+  String timelinePinnedHeader(int count) {
+    return 'ピン留め · $count';
+  }
+
+  @override
+  String get timelineComposerPrompt => 'いま何を考えていますか…';
+
+  @override
+  String get timelineComposerPhotoTooltip => '写真付きで書く';
+
+  @override
+  String get timelineComposerVoiceTooltip => '音声付きで書く';
+
+  @override
+  String timelineDraftResumeTitle(String title) {
+    return '「$title」の続きを書く';
+  }
+
+  @override
+  String get timelineDraftResumeUntitled => '下書きの続きを書く';
+
+  @override
+  String timelineDraftUpdatedMeta(String time) {
+    return '下書き · $time';
+  }
+
+  @override
+  String get timelineOnThisDayTitle => '去年の今日';
+
+  @override
+  String get timelineOnThisWeekTitle => 'あの年の今週';
+
+  @override
+  String timelineOtdYearsAgo(int years) {
+    return '$years 年前';
+  }
+
+  @override
+  String get timelineOtdDismissToday => '今日は表示しない';
+
+  @override
+  String timelineDayStats(int entries, String words) {
+    return '$entries 件 · $words 文字';
+  }
+
+  @override
+  String timelineStreakBadge(int days) {
+    return '$days 日連続';
+  }
+
+  @override
+  String timelineWeekLabel(int week) {
+    return '第 $week 週';
+  }
+
+  @override
+  String timelineChapterAnchorBadge(String number) {
+    return '第 $number 章';
+  }
+
+  @override
+  String get timelineDayMoodPrefix => 'この日の気分';
+
+  @override
+  String get timelineMonthMoodCaption => '今月の気分 · 低 → 高';
+
+  @override
+  String timelineMonthMoodCaptionFiltered(int count) {
+    return '絞り込み後 $count 件';
+  }
+
+  @override
+  String timelineMonthStatsSummary(int entries, String words, int photos) {
+    return '$entries 件 · $words 文字 · 写真 $photos 枚';
+  }
+
+  @override
+  String timelineMonthStatsNoPhotos(int entries, String words) {
+    return '$entries 件 · $words 文字';
+  }
+
+  @override
+  String timelineMonthRibbonDayTooltip(String date, int count) {
+    return '$date · $count 件';
+  }
+
+  @override
+  String timelineTodosCompletedSummary(int count) {
+    return 'タスクを $count 件完了';
+  }
+
+  @override
+  String timelineHabitsCheckInSummary(int done, int total) {
+    return '習慣 $done/$total';
+  }
+
+  @override
+  String get timelineHabitCompletedLabel => '習慣';
+
+  @override
+  String get timelineWeeklyRecapTitle => '今週の振り返り';
+
+  @override
+  String timelineWeeklyRecapPastTitle(int week) {
+    return '第 $week 週の振り返り';
+  }
+
+  @override
+  String get timelineWeeklyRecapAction => 'AI でこの週を振り返る';
+
+  @override
+  String timelineWeeklyRecapSubtitle(int entries, String words) {
+    return '日記 $entries 件 · $words 文字';
+  }
+
+  @override
+  String get timelineCapsuleSealedTitle => 'タイムカプセル';
+
+  @override
+  String timelineCapsuleUnlockDate(String date) {
+    return '$date に開封';
+  }
+
+  @override
+  String timelineCapsuleDaysLeft(int days) {
+    return 'あと $days 日';
+  }
+
+  @override
+  String timelineCapsuleLockedOnlyHint(String date) {
+    return '封印中 · $date に開封';
+  }
+
+  @override
+  String get timelineCapsuleUnlockedTodayBadge => '本日開封';
+
+  @override
+  String timelineCapsuleSealedMeta(String date, int days) {
+    return '$date に封印 · $days 日待ちました';
+  }
+
+  @override
+  String get timelineCapsuleOpenLetter => 'この手紙を開く';
+
+  @override
+  String get timelinePeriodDawn => '早朝';
+
+  @override
+  String get timelinePeriodMorning => '午前';
+
+  @override
+  String get timelinePeriodNoon => '昼';
+
+  @override
+  String get timelinePeriodAfternoon => '午後';
+
+  @override
+  String get timelinePeriodEvening => '夕方';
+
+  @override
+  String get timelinePeriodNight => '夜';
+
+  @override
+  String get timelinePeriodLateNight => '深夜';
+
+  @override
+  String get timelineExpandInline => '全文を表示';
+
+  @override
+  String get timelineCollapseInline => '折りたたむ';
+
+  @override
+  String get timelineReadFullEntry => '全文を読む';
+
+  @override
+  String get timelineLongArticleBadge => '長文';
+
+  @override
+  String timelineLongArticleMeta(String words, int minutes) {
+    return '$words 文字 · 約 $minutes 分';
+  }
+
+  @override
+  String timelineChecklistRemaining(int count) {
+    return 'ほか $count 件';
+  }
+
+  @override
+  String get timelineLongImageBadge => '縦長';
+
+  @override
+  String timelinePhotoCountBadge(int count) {
+    return '全 $count 枚';
+  }
+
+  @override
+  String timelineMultiAudioSummary(int count, String duration) {
+    return '$count 件 · 計 $duration';
+  }
+
+  @override
+  String timelineMindMapNodeCount(int count) {
+    return '$count ノード';
+  }
+
+  @override
+  String timelineBacklinksChip(int count) {
+    return '被リンク $count';
+  }
+
+  @override
+  String timelineWordCountChip(String words) {
+    return '$words 文字';
+  }
+
+  @override
+  String get timelineCommentsAction => 'コメント';
+
+  @override
+  String timelineCommentsViewAll(int count) {
+    return '全 $count 件のコメント';
+  }
+
+  @override
+  String timelineCommentsExpandMore(int count) {
+    return '残り $count 件を表示';
+  }
+
+  @override
+  String get timelineCommentsCollapse => 'コメントを閉じる';
+
+  @override
+  String get timelineCommentWrittenSameDay => '当日に追記';
+
+  @override
+  String timelineCommentWrittenDaysAfter(int days) {
+    return '$days 日後に追記';
+  }
+
+  @override
+  String timelineCommentWrittenWeeksAfter(int weeks) {
+    return '$weeks 週間後に追記';
+  }
+
+  @override
+  String timelineCommentWrittenMonthsAfter(int months) {
+    return '$months か月後に追記';
+  }
+
+  @override
+  String timelineCommentWrittenYearsAfter(int years) {
+    return '$years 年後に追記';
+  }
+
+  @override
+  String timelineCommentQuotePrefix(String quote) {
+    return '引用「$quote」';
+  }
+
+  @override
+  String get timelineJumpTitle => '日付へ移動…';
+
+  @override
+  String timelineJumpSummary(int count, String date) {
+    return '全 $count 件 · 最古 $date';
+  }
+
+  @override
+  String get timelineJumpOpenInCalendar => 'カレンダーで開く';
+
+  @override
+  String get calendarActionViewInTimeline => 'タイムラインで見る';
+
+  @override
+  String get timelineJumpQuickToday => '今日';
+
+  @override
+  String get timelineJumpQuickYesterday => '昨日';
+
+  @override
+  String get timelineJumpQuickWeekAgo => '1週間前';
+
+  @override
+  String get timelineJumpQuickMonthAgo => '1か月前';
+
+  @override
+  String get timelineJumpQuickYearAgo => '1年前';
+
+  @override
+  String get timelineJumpQuickEarliest => '最初の日記';
+
+  @override
+  String timelineJumpMonthCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get timelineJumpLegendEmpty => '記録なし';
+
+  @override
+  String get timelineJumpLegendHasEntries => '記録あり';
+
+  @override
+  String get timelineJumpLegendSelected => '現在地';
+
+  @override
+  String timelineJumpNearestNotice(String date, String target) {
+    return '$date の日記はないため $target へ移動しました';
+  }
+
+  @override
+  String timelineJumpBackTo(String date) {
+    return '$date へ戻る';
+  }
+
+  @override
+  String get timelineJumpBackToOrigin => '元の位置へ';
+
+  @override
+  String get timelineBackToToday => '今日へ戻る';
+
+  @override
+  String get timelineChapterDirectoryTitle => '章の目次';
+
+  @override
+  String timelineChapterEntryCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get timelineWideHintNavigate => '切替';
+
+  @override
+  String get timelineWideHintEdit => '編集';
+
+  @override
+  String get timelineWideHintClear => '選択解除';
+
+  @override
+  String timelineAnchorSemantics(String date) {
+    return '日付アンカー $date';
+  }
+
+  @override
+  String get timelineStyleTabPresets => 'プリセット';
+
+  @override
+  String get timelineStyleTabLook => '外観';
+
+  @override
+  String get timelineStyleTabRail => 'レールと日付';
+
+  @override
+  String get timelineStyleTabContent => 'コンテンツ';
+
+  @override
+  String get timelineStyleTabComments => 'コメント';
+
+  @override
+  String get timelineStyleTabInsert => '挿入';
+
+  @override
+  String get timelineStyleTabInteraction => '操作';
+
+  @override
+  String get timelineStyleBehaviorBadge => '動作';
+
+  @override
+  String get timelinePresetClassicDesc => 'デフォルト：吹き出しカード、気分フェイス、日別、本文6行、コメント1件';
+
+  @override
+  String get timelinePresetCompactDesc => '一覧性重視：コンパクト、小ドットノード、本文3行、コメント非表示';
+
+  @override
+  String get timelinePresetMagazineDesc => 'ゆったり角丸カード、メイン写真大きく、本文8行';
+
+  @override
+  String get timelinePresetMinimalDesc => 'フラット、破線レール、時刻と本文のみ';
+
+  @override
+  String get timelinePresetGalleryDesc => '写真優先：サムネノード、メイン写真、本文2行';
+
+  @override
+  String get timelinePresetStickyDesc => '小角丸カード、気分の淡い背景、気分絵文字';
+
+  @override
+  String get timelinePresetJournalDesc => '日付ラベル、破線レール、スレッドコメント3件、旧暦';
+
+  @override
+  String get timelinePresetMoodDesc => '大きめの気分ノード、気分の淡い背景';
+
+  @override
+  String get timelinePresetGlassDesc => 'ガラスカード（日記エリアに背景画像が必要）';
+
+  @override
+  String get timelineStyleSectionCard => 'カード';
+
+  @override
+  String get timelineStyleCardInheritNote =>
+      'タイムラインのスタイル・プリセット・マイスタイルは独立して保存され、リストやウォーターフォールに影響しません';
+
+  @override
+  String get timelineStyleMaterial => 'カード形状';
+
+  @override
+  String get timelineStyleMaterialSub => '吹き出しカードはノード側に小さな角を作ります';
+
+  @override
+  String get timelineStyleMaterialBubble => '吹き出し';
+
+  @override
+  String get timelineStyleMaterialCard => '角丸カード';
+
+  @override
+  String get timelineStyleMaterialFlat => 'フラット';
+
+  @override
+  String get timelineStyleRadius => '角丸';
+
+  @override
+  String get timelineStyleTint => 'カード背景色';
+
+  @override
+  String get timelineStyleTintTheme => '表面に従う';
+
+  @override
+  String get timelineStyleTintMood => '気分の淡色';
+
+  @override
+  String get timelineStyleDensity => '余白';
+
+  @override
+  String get timelineStyleDensitySub => 'カードの余白と項目間隔をまとめて調整します';
+
+  @override
+  String get timelineStyleDensityCompact => 'コンパクト';
+
+  @override
+  String get timelineStyleDensityStandard => '標準';
+
+  @override
+  String get timelineStyleDensityRelaxed => 'ゆったり';
+
+  @override
+  String get timelineStyleSectionRailNode => 'レールとノード';
+
+  @override
+  String get timelineStyleRail => 'レール';
+
+  @override
+  String get timelineStyleRailSolid => '実線';
+
+  @override
+  String get timelineStyleRailDashed => '破線';
+
+  @override
+  String get timelineStyleRailNone => '非表示';
+
+  @override
+  String get timelineStyleTodayRail => '今日の区間をテーマ色で強調';
+
+  @override
+  String get timelineStyleTodayRailSub => '「今ここ」を示します';
+
+  @override
+  String get timelineStyleNode => 'ノード';
+
+  @override
+  String get timelineStyleNodeSub => '「記号」は設定した気分記号を表示；「写真」は写真がないとドットに戻ります';
+
+  @override
+  String get timelineStyleNodeFace => 'フェイス';
+
+  @override
+  String get timelineStyleNodeEmoji => '気分記号';
+
+  @override
+  String get timelineStyleNodeDot => 'ドット';
+
+  @override
+  String get timelineStyleNodeTime => '時刻';
+
+  @override
+  String get timelineStyleNodeThumb => '写真';
+
+  @override
+  String get timelineStyleNodeSize => 'ノードサイズ';
+
+  @override
+  String get timelineStyleSizeS => '小';
+
+  @override
+  String get timelineStyleSizeM => '中';
+
+  @override
+  String get timelineStyleSizeL => '大';
+
+  @override
+  String get timelineStyleHalo => '最新記事の呼吸ハロー';
+
+  @override
+  String get timelineStyleHaloSub => '視差効果を減らす時は再生しません';
+
+  @override
+  String get timelineStyleSectionDates => '日付';
+
+  @override
+  String get timelineStyleAnchor => '日付アンカー';
+
+  @override
+  String get timelineStyleAnchorSub => '非表示時は各記事の時刻に日付を併記します';
+
+  @override
+  String get timelineStyleAnchorBig => '大きな日付';
+
+  @override
+  String get timelineStyleAnchorLabel => '日付ラベル';
+
+  @override
+  String get timelineStyleAnchorNone => '非表示';
+
+  @override
+  String get timelineStyleGroup => 'グループ化';
+
+  @override
+  String get timelineStyleGroupSub => '週の開始曜日はカレンダー設定に従います';
+
+  @override
+  String get timelineStyleGroupDay => '日別';
+
+  @override
+  String get timelineStyleGroupWeek => '週別';
+
+  @override
+  String get timelineStyleGroupMonth => '月別';
+
+  @override
+  String get timelineStyleWeekday => '曜日を表示';
+
+  @override
+  String get timelineStyleLunar => '旧暦を表示';
+
+  @override
+  String get timelineStyleLunarSub => '大きな日付アンカー時のみ表示';
+
+  @override
+  String get timelineStyleDayStats => '当日の件数と文字数を表示';
+
+  @override
+  String get timelineStyleMonthCard => '月区切り';
+
+  @override
+  String get timelineStyleMonthCardMood => '気分バー';
+
+  @override
+  String get timelineStyleMonthCardStats => '統計のみ';
+
+  @override
+  String get timelineStyleMonthCardNone => '非表示';
+
+  @override
+  String get timelineStyleTimeFmt => '時刻表記';
+
+  @override
+  String get timelineStyleTimeFmtClock => '21:40';
+
+  @override
+  String get timelineStyleTimeFmtRelative => '3時間前';
+
+  @override
+  String get timelineStyleTimeFmtPeriod => '夜';
+
+  @override
+  String get timelineStyleSectionTitleBody => 'タイトルと本文';
+
+  @override
+  String get timelineStyleUntitled => '無題のとき';
+
+  @override
+  String get timelineStyleUntitledBody => '本文をそのまま表示';
+
+  @override
+  String get timelineStyleUntitledFirst => '1行目をタイトルに';
+
+  @override
+  String get timelineStyleLines => '本文の最大行数';
+
+  @override
+  String get timelineStyleLinesSub => '1,500文字超の長文は常に折りたたみます';
+
+  @override
+  String timelineStyleLinesValue(int count) {
+    return '$count 行';
+  }
+
+  @override
+  String get timelineStyleFullText => '全文';
+
+  @override
+  String get timelineStyleExpand => '「全文を表示」の動作';
+
+  @override
+  String get timelineStyleExpandInline => 'その場で展開';
+
+  @override
+  String get timelineStyleExpandOpen => 'プレビューを開く';
+
+  @override
+  String get timelineStyleSectionMedia => 'メディア';
+
+  @override
+  String get timelineStyleImgLayout => '写真';
+
+  @override
+  String get timelineStyleImgLayoutGrid => 'グリッド';
+
+  @override
+  String get timelineStyleImgLayoutHero => 'メイン大';
+
+  @override
+  String get timelineStyleImgLayoutStrip => '横スクロール';
+
+  @override
+  String get timelineStyleImgLayoutNone => '非表示';
+
+  @override
+  String get timelineStyleImgMax => '最大表示枚数';
+
+  @override
+  String get timelineStyleImgMaxSub => '超過分は最後の枠に「+N」を重ねます';
+
+  @override
+  String get timelineStyleMediaPlay => '音声と動画を直接再生';
+
+  @override
+  String get timelineStyleMediaPlaySub => 'オフ時は長さバッジのみ表示';
+
+  @override
+  String get timelineStyleSectionInfo => '情報';
+
+  @override
+  String get timelineStyleInfoNote => '表示する項目を選択';
+
+  @override
+  String get timelineStyleInfoShow => '表示';
+
+  @override
+  String get timelineStyleChipWeather => '天気';
+
+  @override
+  String get timelineStyleChipLocation => '場所';
+
+  @override
+  String get timelineStyleChipNotebook => 'ノートブック';
+
+  @override
+  String get timelineStyleChipTags => 'タグ';
+
+  @override
+  String get timelineStyleChipEnergy => 'エネルギー';
+
+  @override
+  String get timelineStyleChipWords => '文字数';
+
+  @override
+  String get timelineStyleChipLinks => '被リンク';
+
+  @override
+  String get timelineStyleTagMax => 'タグ最大数';
+
+  @override
+  String get timelineStyleTagMaxSub => '超過分は +N にまとめます';
+
+  @override
+  String get timelineStyleSectionCommentQty => '表示件数';
+
+  @override
+  String get timelineStyleCommentDisabledNote => 'コメント機能オフ時は非表示';
+
+  @override
+  String get timelineStyleCommentCount => '記事ごとの件数';
+
+  @override
+  String get timelineStyleCommentCountSub => '0件時はフッターに件数のみ表示';
+
+  @override
+  String timelineStyleCommentCountValue(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String get timelineStyleAllItems => 'すべて';
+
+  @override
+  String get timelineStyleCommentPick => '対象の選び方';
+
+  @override
+  String get timelineStyleCommentPickLatest => '最新';
+
+  @override
+  String get timelineStyleCommentPickEarliest => '最初';
+
+  @override
+  String get timelineStyleCommentPickEnds => '最初1件＋最新';
+
+  @override
+  String get timelineStyleCommentOrder => '並び順';
+
+  @override
+  String get timelineStyleCommentOrderAsc => '古い順';
+
+  @override
+  String get timelineStyleCommentOrderDesc => '新しい順';
+
+  @override
+  String get timelineStyleCommentMore => '残りの表示';
+
+  @override
+  String get timelineStyleCommentMoreLink => '「全N件のコメント ›」';
+
+  @override
+  String get timelineStyleCommentMoreExpand => 'その場で展開';
+
+  @override
+  String get timelineStyleSectionCommentLook => '各コメントの表示';
+
+  @override
+  String get timelineStyleCommentStyle => 'スタイル';
+
+  @override
+  String get timelineStyleCommentStyleBlock => '引用ブロック';
+
+  @override
+  String get timelineStyleCommentStyleThread => 'ミニタイムライン';
+
+  @override
+  String get timelineStyleCommentStyleBubble => '吹き出し';
+
+  @override
+  String get timelineStyleCommentLines => '各コメント最大';
+
+  @override
+  String get timelineStyleCommentTime => '時刻表記';
+
+  @override
+  String get timelineStyleCommentTimeAfter => 'N日後';
+
+  @override
+  String get timelineStyleCommentTimeDate => '日付';
+
+  @override
+  String get timelineStyleCommentMood => 'コメントの気分を表示';
+
+  @override
+  String get timelineStyleCommentImages => 'コメントの画像を表示';
+
+  @override
+  String get timelineStyleCommentQuote => '引用元の文章を表示';
+
+  @override
+  String get timelineStyleCommentQuoteSub => '引用コメント時に元の文章を添えます';
+
+  @override
+  String get timelineStyleSectionTop => '上部';
+
+  @override
+  String get timelineStyleComposer => '「いま」クイック作成';
+
+  @override
+  String get timelineStyleDrafts => '下書きがあれば「続きを書く」を表示';
+
+  @override
+  String get timelineStylePinned => 'ピン留めバー';
+
+  @override
+  String get timelineStylePinnedSub => 'ピン留めは時系列を崩さず元の位置にもバッジ付きで残ります';
+
+  @override
+  String get timelineStylePinnedMax => '最大表示件数';
+
+  @override
+  String get timelineStyleSectionRecap => '振り返り';
+
+  @override
+  String get timelineStyleOtd => '去年の今日';
+
+  @override
+  String get timelineStyleOtdRange => '対象範囲';
+
+  @override
+  String get timelineStyleOtdRangeDay => '同じ月日';
+
+  @override
+  String get timelineStyleOtdRangeWeek => '同じ週';
+
+  @override
+  String get timelineStyleWeekly => '週間振り返り';
+
+  @override
+  String get timelineStyleWeeklySub => '初期オフ；AIアシスタントが必要で週の境目に表示されます';
+
+  @override
+  String get timelineStyleSectionDay => '当日';
+
+  @override
+  String get timelineStyleTodos => '完了したタスクと習慣';
+
+  @override
+  String get timelineStyleTodosSub => 'タスク機能オフ時は表示されません';
+
+  @override
+  String get timelineStyleTodosFold => '1行に折りたたむ';
+
+  @override
+  String get timelineStyleTodosList => '1件ずつ表示';
+
+  @override
+  String get timelineStyleTodosNone => '非表示';
+
+  @override
+  String get timelineStyleDayChips => '記念日と祝日のチップ';
+
+  @override
+  String get timelineStyleCapsule => '未開封のタイムカプセル';
+
+  @override
+  String get timelineStyleCapsuleCountdown => 'カウントダウンと進捗';
+
+  @override
+  String get timelineStyleCapsuleLock => 'ロックのみ';
+
+  @override
+  String get timelineStyleSectionAnchorAct => '日付アンカー';
+
+  @override
+  String get timelineStyleAnchorTap => '日付アンカーをタップ';
+
+  @override
+  String get timelineStyleAnchorTapSub => '「その日の先頭」選択時、先頭でもう一度押すと「移動…」が開きます';
+
+  @override
+  String get timelineStyleAnchorTapStart => 'その日の先頭';
+
+  @override
+  String get timelineStyleAnchorTapJump => '「移動…」を開く';
+
+  @override
+  String get timelineStyleAnchorTapCalendar => 'カレンダーを開く';
+
+  @override
+  String get timelineStyleAnchorDial => '日付アンカーを上下ドラッグで日移動';
+
+  @override
+  String get timelineStyleSticky => '日付アンカーを固定';
+
+  @override
+  String get timelineStyleSectionListAct => 'リスト';
+
+  @override
+  String get timelineStyleSwipe => '左スワイプ';
+
+  @override
+  String get timelineStyleSwipeSub => '右スワイプはノートブックデッキのままです';
+
+  @override
+  String get timelineStyleSwipeArchive => 'アーカイブ';
+
+  @override
+  String get timelineStyleSwipeNone => 'なし';
+
+  @override
+  String get timelineStyleEntrance => '表示モーション';
+
+  @override
+  String get timelineStyleEntranceSub => 'システムの「視差効果を減らす」がオンなら常にオフ';
+
+  @override
+  String get timelineStyleEntranceGrow => 'レール伸長';
+
+  @override
+  String get timelineStyleEntranceFade => 'フェード';
+
+  @override
+  String get timelineStyleEntranceNone => 'なし';
+
+  @override
+  String get timelineStyleBackToday => '今日から離れたら「今日へ戻る」を表示';
+
+  @override
+  String get timelineStyleJumpBack => 'ジャンプ後に「元の位置へ」を表示';
+
+  @override
+  String get timelinePreviewPinnedTitle => '今年の秋の読書リスト';
+
+  @override
+  String get timelinePreviewDraftTitle => '湖畔カフェのメモ';
+
+  @override
+  String get timelinePreviewAnniversary => '愛猫3歳';
+
+  @override
+  String get timelinePreviewOtdTitle => 'この冬いちばんの雪';
+
+  @override
+  String get timelinePreviewPostBTitle => '公園で5km朝ラン';
+
+  @override
+  String get timelinePreviewPostBBody =>
+      '昨夜の雨上がりで空気が澄んでいた。蓮池のそばで3匹のゴールデンが駆け回っていて、帰りに熱いラテを買った。';
+
+  @override
+  String get timelinePreviewPostBLocation => '西湖公園';
+
+  @override
+  String get timelinePreviewPostATitle => '湖畔の風と焼き栗';
+
+  @override
+  String get timelinePreviewPostABody =>
+      '夕暮れ前に堤防沿いを1時間ほど歩いた。柳の葉が黄色く色づき始めていた。\n帰り道に焼き栗を一袋買って、手のひらで温めながら帰った。';
+
+  @override
+  String get timelinePreviewPostALocation => '湖畔の堤防';
+
+  @override
+  String get timelinePreviewPostANotebook => '日常';
+
+  @override
+  String get timelinePreviewTagWalk => '散歩';
+
+  @override
+  String get timelinePreviewTagWinter => '冬';
+
+  @override
+  String get timelinePreviewTagRun => '運動';
+
+  @override
+  String get timelinePreviewCommentA1 => 'あの栗の半分を階下の猫にあげたら、本当に食べてくれた。';
+
+  @override
+  String get timelinePreviewCommentA2 => 'またあの店の前を通った。値上がりしていたけれどやっぱり一袋買った。';
+
+  @override
+  String get timelinePreviewCommentA2Quote => '帰り道に焼き栗を一袋買って';
+
+  @override
+  String get timelinePreviewCommentA3 => '今日も湖畔へ行った。柳の葉はもうすっかり落ちていた。';
+
+  @override
+  String get timelinePreviewCommentA4 =>
+      '3週間後に読み返しても、あの日の湖畔の風と手のひらの栗の温もりを思い出す。';
+
+  @override
+  String get timelinePreviewCommentB1 => '夜になっても脚は少し痛いけれど、気分はとてもいい。';
+
+  @override
+  String get timelinePreviewTodo1 => '11月の写真を整理';
+
+  @override
+  String get timelinePreviewTodo2 => 'スタジオのメールに返信';
 }

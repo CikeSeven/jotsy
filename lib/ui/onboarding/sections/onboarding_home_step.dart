@@ -140,18 +140,30 @@ class OnboardingHomeStep extends StatelessWidget {
                   selected: layoutMode == DiaryLayoutMode.list,
                   title: l10n.onboardingLayoutSingle,
                   previewHeight: 72,
-                  preview: const _LayoutPreview(waterfall: false),
+                  preview: const _LayoutPreview(mode: DiaryLayoutMode.list),
                   onTap: () => onLayoutModeChanged(DiaryLayoutMode.list),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: _OptionCard(
                   selected: layoutMode == DiaryLayoutMode.waterfall,
                   title: l10n.onboardingLayoutWaterfall,
                   previewHeight: 72,
-                  preview: const _LayoutPreview(waterfall: true),
+                  preview: const _LayoutPreview(
+                    mode: DiaryLayoutMode.waterfall,
+                  ),
                   onTap: () => onLayoutModeChanged(DiaryLayoutMode.waterfall),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _OptionCard(
+                  selected: layoutMode == DiaryLayoutMode.timeline,
+                  title: l10n.onboardingLayoutTimelineTitle,
+                  previewHeight: 72,
+                  preview: const _LayoutPreview(mode: DiaryLayoutMode.timeline),
+                  onTap: () => onLayoutModeChanged(DiaryLayoutMode.timeline),
                 ),
               ),
             ],
@@ -304,9 +316,9 @@ class _OptionCard extends StatelessWidget {
 }
 
 class _LayoutPreview extends StatelessWidget {
-  const _LayoutPreview({required this.waterfall});
+  const _LayoutPreview({required this.mode});
 
-  final bool waterfall;
+  final DiaryLayoutMode mode;
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +338,62 @@ class _LayoutPreview extends StatelessWidget {
       ),
     );
 
-    if (!waterfall) {
+    if (mode == DiaryLayoutMode.timeline) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 12,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Container(
+                    width: 1.5,
+                    height: 14,
+                    color: scheme.primary.withValues(alpha: 0.45),
+                  ),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: scheme.tertiary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  Container(
+                    width: 1.5,
+                    height: 12,
+                    color: scheme.outlineVariant,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  block(18),
+                  const SizedBox(height: 5),
+                  block(16),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (mode == DiaryLayoutMode.list) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Column(

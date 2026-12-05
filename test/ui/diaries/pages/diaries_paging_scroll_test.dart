@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,8 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
 import 'package:node_diary/ui/diaries/providers/diary_draft_providers.dart';
 import 'package:node_diary/ui/diaries/providers/diary_filters.dart';
@@ -37,12 +40,22 @@ void main() {
           final position = _position(tester);
 
           // 先快速滑到第一页末尾附近，让下一页在惯性滚动期间返回。
+          // 时间线首屏开头含较矮的写日记行与日期锚，SliverList 初始估算的
+          // maxScrollExtent 偏小，按实际滑距补一次短滑即可抵达分页触发带。
           await tester.fling(
             find.byType(CustomScrollView),
             Offset(0, -(position.maxScrollExtent - 200)),
             6000,
           );
           await tester.pump();
+          if (queriedLimits.last == diaryFirstPageSize) {
+            await tester.fling(
+              find.byType(CustomScrollView),
+              Offset(0, -(position.extentAfter + 200)),
+              6000,
+            );
+            await tester.pump();
+          }
           expect(queriedLimits.last, greaterThan(diaryFirstPageSize));
           var previousOffset = position.pixels;
           expect(previousOffset, greaterThan(500));
@@ -59,6 +72,8 @@ void main() {
           }
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(Duration.zero);
         },
       );
     }
@@ -135,6 +150,16 @@ Future<void> _pumpPage(
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final settings = await SettingsService.create();
   await settings.setDiaryLayoutModeRaw(layout.name);
+  if (layout == DiaryLayoutMode.timeline) {
+    // 关闭时间线最新节点的常驻呼吸环循环，避免 pumpAndSettle 无穷等待，同时保留滚动与分页动效。
+    await settings.setDiaryCardStyleRaw(
+      const DiaryCardStyleSettings(
+        timelineStyle: DiaryTimelineStyle(halo: false),
+      ).encode(),
+    );
+  }
+  final db = AppDatabase.forTesting(NativeDatabase.memory());
+  addTearDown(db.close);
   final all = List<DiaryWithTags>.generate(diaryCount, _diary);
   final theme = expressiveTestTheme(
     brightness,
@@ -143,6 +168,7 @@ Future<void> _pumpPage(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        appDatabaseProvider.overrideWithValue(db),
         diaryDraftCountProvider.overrideWith((ref) => Stream.value(0)),
         notebooksProvider.overrideWith(
           (ref) => Stream.value(const <NotebookView>[]),

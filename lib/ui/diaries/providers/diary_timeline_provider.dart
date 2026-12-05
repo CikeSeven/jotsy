@@ -23,5 +23,6 @@ final diaryTimelineProvider = StreamProvider.autoDispose
         sortMode: query.sortMode,
         scope: query.scope,
         matchComments: query.matchComments,
+        ignorePinned: query.ignorePinned,
       );
     });

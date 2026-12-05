@@ -5,6 +5,7 @@ import '../../../core/services/settings_service.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../models/diary_card_style/diary_card_style.dart';
 import '../models/diary_card_style/diary_card_style_settings.dart';
+import '../models/diary_card_style/diary_timeline_behavior.dart';
 
 /// 日记卡片样式设置（当前样式 + 我的样式）provider。
 ///
@@ -42,8 +43,8 @@ class DiaryCardStyleSettingsNotifier extends Notifier<DiaryCardStyleSettings> {
   }
 }
 
-/// 列表实际使用的当前卡片样式；只在当前样式变化时通知（保存/删除“我的
-/// 样式”不会让日记列表重建）。
+/// 列表 / 瀑布流实际使用的当前卡片样式；只在列表/瀑布流样式变化时通知
+/// （保存/删除“我的样式”或修改时间线样式都不会让列表/瀑布流重建）。
 ///
 /// 功能管理关闭日记本时不显示所属日记本（存下的开关保留，重新开启后照旧）。
 final diaryCardStyleProvider = Provider<DiaryCardStyle>((Ref ref) {
@@ -57,6 +58,33 @@ final diaryCardStyleProvider = Provider<DiaryCardStyle>((Ref ref) {
     return style;
   }
   return style.copyWith(content: style.content.copyWith(showNotebooks: false));
+});
+
+/// 时间线布局独立使用的当前外观样式；修改列表 / 瀑布流样式不会触发时间线重建。
+///
+/// 功能管理关闭日记本时不显示所属日记本（存下的开关保留，重新开启后照旧）。
+final diaryTimelineStyleProvider = Provider<DiaryTimelineStyle>((Ref ref) {
+  final style = ref.watch(
+    diaryCardStyleSettingsProvider.select((settings) => settings.timelineStyle),
+  );
+  final notebooksEnabled = ref.watch(
+    appFeaturesProvider.select((features) => features.notebooks),
+  );
+  if (notebooksEnabled || !style.showNotebook) {
+    return style;
+  }
+  return style.copyWith(showNotebook: false);
+});
+
+/// 时间线布局的行为设置（插入块与交互偏好），不随预设或样式码变化。
+final diaryTimelineBehaviorProvider = Provider<DiaryTimelineBehavior>((
+  Ref ref,
+) {
+  return ref.watch(
+    diaryCardStyleSettingsProvider.select(
+      (settings) => settings.timelineBehavior,
+    ),
+  );
 });
 
 /// 当前的心情符号配置；与心情颜色合成心情色板（`diaryMoodPaletteProvider`），

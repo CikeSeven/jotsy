@@ -9,7 +9,7 @@ library;
 ///
 /// 与页面层的 `DiaryLayoutMode` 一一对应；模型层不依赖页面枚举，由渲染层
 /// 负责映射。
-enum DiaryCardMode { list, waterfall }
+enum DiaryCardMode { list, waterfall, timeline }
 
 /// 颜色来源。
 ///

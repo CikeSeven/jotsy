@@ -12,7 +12,8 @@ import 'fast_scroller_overlay.dart';
 import 'fast_scroller_parts.dart';
 import 'fast_scroller_seek.dart';
 
-export 'fast_scroller_geometry.dart' show FastScrollLabel, FastScrollSection;
+export 'fast_scroller_geometry.dart'
+    show FastScrollItemMap, FastScrollLabel, FastScrollSection;
 
 /// 长列表右侧的快速滚动条：按住拖动即在整份列表里跳转，左侧气泡显示所到
 /// 位置的标签（日期、首字母、章节），轨道上标出分段刻度。
@@ -48,6 +49,8 @@ class FastScroller extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.enabled = true,
     this.maxSeekItemsPerFrame = FastScrollSeek.defaultMaxItemsPerFrame,
+    this.itemMapOf,
+    this.reverse = false,
   });
 
   final Widget child;
@@ -76,6 +79,14 @@ class FastScroller extends StatefulWidget {
   /// （媒体画廊）可传 `double.infinity` 一步到位。
   final double maxSeekItemsPerFrame;
 
+  /// 可选的逻辑项序 ↔ sliver 子项序映射（时间线含非日记行时传入）。
+  final FastScrollItemMap? Function()? itemMapOf;
+
+  /// 滚动视图是否反向（`CustomScrollView(reverse: true)`）：true 时
+  /// `pixels = 0` 位于视觉底端（滑块在轨道底端 `fraction = 1`），滑块拖到
+  /// 顶端（`fraction = 0`）对应滚向最大偏移。
+  final bool reverse;
+
   @override
   State<FastScroller> createState() => _FastScrollerState();
 }
@@ -90,7 +101,9 @@ class _FastScrollerState extends State<FastScroller>
   static const double _touchSlop = 2;
 
   final GlobalKey _trackKey = GlobalKey();
-  final ValueNotifier<double> _thumbFraction = ValueNotifier<double>(0);
+  late final ValueNotifier<double> _thumbFraction = ValueNotifier<double>(
+    widget.reverse ? 1 : 0,
+  );
   late final AnimationController _visibility = AnimationController(vsync: this);
   late final AnimationController _bubble = AnimationController(vsync: this);
   late final Animation<double> _bubbleOpacity = CurvedAnimation(
@@ -146,6 +159,7 @@ class _FastScrollerState extends State<FastScroller>
     widget.listKey.currentContext,
     widget.loadedCount,
     pinnedExtent: widget.pinnedExtent,
+    itemMap: widget.itemMapOf?.call(),
   );
 
   @override
@@ -155,12 +169,33 @@ class _FastScrollerState extends State<FastScroller>
       _seek.cancel();
       _hide(force: true);
     }
-    if (widget.listIdentity != oldWidget.listIdentity && !_grabbed) {
+    if ((widget.listIdentity != oldWidget.listIdentity ||
+            widget.reverse != oldWidget.reverse) &&
+        !_grabbed) {
       _seek.cancel();
     }
     if (widget.itemCount != oldWidget.itemCount ||
-        widget.loadedCount != oldWidget.loadedCount) {
-      _seek.resume();
+        widget.loadedCount != oldWidget.loadedCount ||
+        widget.reverse != oldWidget.reverse) {
+      if (_grabbed &&
+          widget.itemCount != oldWidget.itemCount &&
+          widget.itemCount > 0) {
+        // 完整时间轴在拖动中途到达：按当前滑块位置重新对准总篇数，避免继续
+        // 停留在仅含首屏篇数的旧目标上。
+        final fraction = _thumbFraction.value;
+        final seekFraction = widget.reverse
+            ? (1 - fraction).clamp(0.0, 1.0)
+            : fraction;
+        _seek.seekTo(seekFraction * widget.itemCount, holding: true);
+        final nextLabel = math.min(
+          (fraction * widget.itemCount).floor(),
+          widget.itemCount - 1,
+        );
+        _labelIndex = nextLabel;
+        _section = _sectionOf(nextLabel);
+      } else {
+        _seek.resume();
+      }
       if (!_grabbed) {
         _syncThumb();
       }
@@ -218,13 +253,14 @@ class _FastScrollerState extends State<FastScroller>
   double _currentFraction() {
     final position = _position;
     if (position == null || !position.hasContentDimensions) {
-      return 0;
+      return widget.reverse ? 1 : 0;
     }
-    return FastScrollListGeometry.fractionFor(
+    final raw = FastScrollListGeometry.fractionFor(
       position,
       _geometry(),
       widget.itemCount,
     );
+    return widget.reverse ? (1 - raw).clamp(0.0, 1.0) : raw;
   }
 
   void _syncThumb() {
@@ -380,9 +416,13 @@ class _FastScrollerState extends State<FastScroller>
       return;
     }
     _thumbFraction.value = fraction;
-    final index = fraction * total;
-    _seek.seekTo(index, holding: holding);
-    _updateLabel(math.min(index.floor(), total - 1));
+    final seekFraction = widget.reverse
+        ? (1 - fraction).clamp(0.0, 1.0)
+        : fraction;
+    final seekIndex = seekFraction * total;
+    _seek.seekTo(seekIndex, holding: holding);
+    final labelIndex = math.min((fraction * total).floor(), total - 1);
+    _updateLabel(labelIndex);
   }
 
   void _updateLabel(int index) {

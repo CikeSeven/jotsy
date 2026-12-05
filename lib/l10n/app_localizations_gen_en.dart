@@ -24282,4 +24282,1155 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diaryQuotePickerAdd => 'Add comment on this passage';
+
+  @override
+  String get diaryLayoutTimeline => 'Timeline';
+
+  @override
+  String get diaryTimelineSortNotice => 'Timeline follows time or book order';
+
+  @override
+  String get onboardingLayoutTimelineTitle => 'Timeline';
+
+  @override
+  String get onboardingLayoutTimelineDesc =>
+      'Chronological stream with dates & moods';
+
+  @override
+  String timelinePinnedHeader(int count) {
+    return 'Pinned · $count';
+  }
+
+  @override
+  String get timelineComposerPrompt => 'What\'s on your mind right now…';
+
+  @override
+  String get timelineComposerPhotoTooltip => 'New with photo';
+
+  @override
+  String get timelineComposerVoiceTooltip => 'New with voice';
+
+  @override
+  String timelineDraftResumeTitle(String title) {
+    return 'Continue “$title”';
+  }
+
+  @override
+  String get timelineDraftResumeUntitled => 'Continue draft';
+
+  @override
+  String timelineDraftUpdatedMeta(String time) {
+    return 'Draft · $time';
+  }
+
+  @override
+  String get timelineOnThisDayTitle => 'On This Day';
+
+  @override
+  String get timelineOnThisWeekTitle => 'On This Week';
+
+  @override
+  String timelineOtdYearsAgo(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years years ago',
+      one: '1 year ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timelineOtdDismissToday => 'Hide for today';
+
+  @override
+  String timelineDayStats(int entries, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries entries',
+      one: '1 entry',
+    );
+    return '$_temp0 · $words words';
+  }
+
+  @override
+  String timelineStreakBadge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days-day streak',
+      one: '1-day streak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineWeekLabel(int week) {
+    return 'Week $week';
+  }
+
+  @override
+  String timelineChapterAnchorBadge(String number) {
+    return 'Ch. $number';
+  }
+
+  @override
+  String get timelineDayMoodPrefix => 'Day mood';
+
+  @override
+  String get timelineMonthMoodCaption => 'Mood this month · Low → High';
+
+  @override
+  String timelineMonthMoodCaptionFiltered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return 'Filtered · $_temp0';
+  }
+
+  @override
+  String timelineMonthStatsSummary(int entries, String words, int photos) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries entries',
+      one: '1 entry',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      photos,
+      locale: localeName,
+      other: '$photos photos',
+      one: '1 photo',
+    );
+    return '$_temp0 · $words words · $_temp1';
+  }
+
+  @override
+  String timelineMonthStatsNoPhotos(int entries, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries entries',
+      one: '1 entry',
+    );
+    return '$_temp0 · $words words';
+  }
+
+  @override
+  String timelineMonthRibbonDayTooltip(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+      zero: 'No entries',
+    );
+    return '$date · $_temp0';
+  }
+
+  @override
+  String timelineTodosCompletedSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Completed $count to-dos',
+      one: 'Completed 1 to-do',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineHabitsCheckInSummary(int done, int total) {
+    return 'Habits $done/$total';
+  }
+
+  @override
+  String get timelineHabitCompletedLabel => 'Check-in';
+
+  @override
+  String get timelineWeeklyRecapTitle => 'Weekly Recap';
+
+  @override
+  String timelineWeeklyRecapPastTitle(int week) {
+    return 'Week $week Recap';
+  }
+
+  @override
+  String get timelineWeeklyRecapAction => 'Recap with AI';
+
+  @override
+  String timelineWeeklyRecapSubtitle(int entries, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries entries',
+      one: '1 entry',
+    );
+    return '$_temp0 · $words words';
+  }
+
+  @override
+  String get timelineCapsuleSealedTitle => 'Time Capsule';
+
+  @override
+  String timelineCapsuleUnlockDate(String date) {
+    return 'Unlocks $date';
+  }
+
+  @override
+  String timelineCapsuleDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCapsuleLockedOnlyHint(String date) {
+    return 'Sealed until $date';
+  }
+
+  @override
+  String get timelineCapsuleUnlockedTodayBadge => 'Unlocked today';
+
+  @override
+  String timelineCapsuleSealedMeta(String date, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return 'Sealed on $date · Waited $_temp0';
+  }
+
+  @override
+  String get timelineCapsuleOpenLetter => 'Open this letter';
+
+  @override
+  String get timelinePeriodDawn => 'Early morning';
+
+  @override
+  String get timelinePeriodMorning => 'Morning';
+
+  @override
+  String get timelinePeriodNoon => 'Noon';
+
+  @override
+  String get timelinePeriodAfternoon => 'Afternoon';
+
+  @override
+  String get timelinePeriodEvening => 'Evening';
+
+  @override
+  String get timelinePeriodNight => 'Night';
+
+  @override
+  String get timelinePeriodLateNight => 'Late night';
+
+  @override
+  String get timelineExpandInline => 'Show more';
+
+  @override
+  String get timelineCollapseInline => 'Show less';
+
+  @override
+  String get timelineReadFullEntry => 'Read full entry';
+
+  @override
+  String get timelineLongArticleBadge => 'Long';
+
+  @override
+  String timelineLongArticleMeta(String words, int minutes) {
+    return '$words words · ~$minutes min read';
+  }
+
+  @override
+  String timelineChecklistRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more items',
+      one: '1 more item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timelineLongImageBadge => 'Long';
+
+  @override
+  String timelinePhotoCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineMultiAudioSummary(int count, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recordings',
+      one: '1 recording',
+    );
+    return '$_temp0 · $duration';
+  }
+
+  @override
+  String timelineMindMapNodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nodes',
+      one: '1 node',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineBacklinksChip(int count) {
+    return 'Mentioned $count';
+  }
+
+  @override
+  String timelineWordCountChip(String words) {
+    return '$words words';
+  }
+
+  @override
+  String get timelineCommentsAction => 'Comment';
+
+  @override
+  String timelineCommentsViewAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count comments',
+      one: '1 comment',
+    );
+    return 'All $_temp0';
+  }
+
+  @override
+  String timelineCommentsExpandMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more comments',
+      one: '1 more comment',
+    );
+    return 'Show $_temp0';
+  }
+
+  @override
+  String get timelineCommentsCollapse => 'Collapse comments';
+
+  @override
+  String get timelineCommentWrittenSameDay => 'Written same day';
+
+  @override
+  String timelineCommentWrittenDaysAfter(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days later',
+      one: '1 day later',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentWrittenWeeksAfter(int weeks) {
+    String _temp0 = intl.Intl.pluralLogic(
+      weeks,
+      locale: localeName,
+      other: '$weeks weeks later',
+      one: '1 week later',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentWrittenMonthsAfter(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months months later',
+      one: '1 month later',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentWrittenYearsAfter(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years years later',
+      one: '1 year later',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentQuotePrefix(String quote) {
+    return 'Quote “$quote”';
+  }
+
+  @override
+  String get timelineJumpTitle => 'Jump to…';
+
+  @override
+  String timelineJumpSummary(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0 · Earliest $date';
+  }
+
+  @override
+  String get timelineJumpOpenInCalendar => 'Open in Calendar';
+
+  @override
+  String get calendarActionViewInTimeline => 'View in Timeline';
+
+  @override
+  String get timelineJumpQuickToday => 'Today';
+
+  @override
+  String get timelineJumpQuickYesterday => 'Yesterday';
+
+  @override
+  String get timelineJumpQuickWeekAgo => '1 week ago';
+
+  @override
+  String get timelineJumpQuickMonthAgo => '1 month ago';
+
+  @override
+  String get timelineJumpQuickYearAgo => '1 year ago';
+
+  @override
+  String get timelineJumpQuickEarliest => 'Earliest';
+
+  @override
+  String timelineJumpMonthCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get timelineJumpLegendEmpty => 'No entries';
+
+  @override
+  String get timelineJumpLegendHasEntries => 'Has entries';
+
+  @override
+  String get timelineJumpLegendSelected => 'Current';
+
+  @override
+  String timelineJumpNearestNotice(String date, String target) {
+    return 'No entries on $date; jumped to $target';
+  }
+
+  @override
+  String timelineJumpBackTo(String date) {
+    return 'Back to $date';
+  }
+
+  @override
+  String get timelineJumpBackToOrigin => 'Back to previous';
+
+  @override
+  String get timelineBackToToday => 'Back to today';
+
+  @override
+  String get timelineChapterDirectoryTitle => 'Chapters';
+
+  @override
+  String timelineChapterEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timelineWideHintNavigate => 'Switch';
+
+  @override
+  String get timelineWideHintEdit => 'Edit';
+
+  @override
+  String get timelineWideHintClear => 'Deselect';
+
+  @override
+  String timelineAnchorSemantics(String date) {
+    return 'Date anchor $date';
+  }
+
+  @override
+  String get timelineStyleTabPresets => 'Presets';
+
+  @override
+  String get timelineStyleTabLook => 'Appearance';
+
+  @override
+  String get timelineStyleTabRail => 'Rail & Dates';
+
+  @override
+  String get timelineStyleTabContent => 'Content';
+
+  @override
+  String get timelineStyleTabComments => 'Comments';
+
+  @override
+  String get timelineStyleTabInsert => 'Inserts';
+
+  @override
+  String get timelineStyleTabInteraction => 'Interaction';
+
+  @override
+  String get timelineStyleBehaviorBadge => 'Behavior';
+
+  @override
+  String get timelinePresetClassicDesc =>
+      'Default: bubble cards, mood faces, daily grouping, 6 lines, 1 comment';
+
+  @override
+  String get timelinePresetCompactDesc =>
+      'See more at once: compact, small dot nodes, 3 lines, no comments';
+
+  @override
+  String get timelinePresetMagazineDesc =>
+      'Relaxed rounded cards, hero cover photo, 8 body lines';
+
+  @override
+  String get timelinePresetMinimalDesc =>
+      'Flat rows, dashed rail, time and body text only';
+
+  @override
+  String get timelinePresetGalleryDesc =>
+      'Photo-first: thumbnail nodes, hero photos, 2 body lines';
+
+  @override
+  String get timelinePresetStickyDesc =>
+      'Small-radius cards, soft mood tint, mood emoji nodes';
+
+  @override
+  String get timelinePresetJournalDesc =>
+      'Date labels, dashed rail, 3 thread comments, lunar calendar';
+
+  @override
+  String get timelinePresetMoodDesc =>
+      'Large mood nodes and soft mood-tinted card surfaces';
+
+  @override
+  String get timelinePresetGlassDesc =>
+      'Frosted glass cards (requires a background image on Diaries)';
+
+  @override
+  String get timelineStyleSectionCard => 'Card';
+
+  @override
+  String get timelineStyleCardInheritNote =>
+      'Timeline style, presets, and saved styles are stored independently and never affect List or Waterfall.';
+
+  @override
+  String get timelineStyleMaterial => 'Card shape';
+
+  @override
+  String get timelineStyleMaterialSub =>
+      'Bubble cards taper a small corner toward the timeline node';
+
+  @override
+  String get timelineStyleMaterialBubble => 'Bubble';
+
+  @override
+  String get timelineStyleMaterialCard => 'Rounded';
+
+  @override
+  String get timelineStyleMaterialFlat => 'Flat';
+
+  @override
+  String get timelineStyleRadius => 'Corner radius';
+
+  @override
+  String get timelineStyleTint => 'Card tint';
+
+  @override
+  String get timelineStyleTintTheme => 'Surface';
+
+  @override
+  String get timelineStyleTintMood => 'Mood tint';
+
+  @override
+  String get timelineStyleDensity => 'Density';
+
+  @override
+  String get timelineStyleDensitySub =>
+      'Adjusts card padding and vertical item spacing together';
+
+  @override
+  String get timelineStyleDensityCompact => 'Compact';
+
+  @override
+  String get timelineStyleDensityStandard => 'Standard';
+
+  @override
+  String get timelineStyleDensityRelaxed => 'Relaxed';
+
+  @override
+  String get timelineStyleSectionRailNode => 'Rail & Nodes';
+
+  @override
+  String get timelineStyleRail => 'Rail line';
+
+  @override
+  String get timelineStyleRailSolid => 'Solid';
+
+  @override
+  String get timelineStyleRailDashed => 'Dashed';
+
+  @override
+  String get timelineStyleRailNone => 'Hidden';
+
+  @override
+  String get timelineStyleTodayRail => 'Tint today\'s rail with primary color';
+
+  @override
+  String get timelineStyleTodayRailSub => 'Marks “you are here”';
+
+  @override
+  String get timelineStyleNode => 'Node style';
+
+  @override
+  String get timelineStyleNodeSub =>
+      '“Symbol” shows your custom mood symbol; “Photo” falls back to a dot when there are no photos';
+
+  @override
+  String get timelineStyleNodeFace => 'Face';
+
+  @override
+  String get timelineStyleNodeEmoji => 'Symbol';
+
+  @override
+  String get timelineStyleNodeDot => 'Dot';
+
+  @override
+  String get timelineStyleNodeTime => 'Time';
+
+  @override
+  String get timelineStyleNodeThumb => 'Photo';
+
+  @override
+  String get timelineStyleNodeSize => 'Node size';
+
+  @override
+  String get timelineStyleSizeS => 'S';
+
+  @override
+  String get timelineStyleSizeM => 'M';
+
+  @override
+  String get timelineStyleSizeL => 'L';
+
+  @override
+  String get timelineStyleHalo => 'Breathing halo on latest entry';
+
+  @override
+  String get timelineStyleHaloSub =>
+      'Automatically disabled with Reduce Motion';
+
+  @override
+  String get timelineStyleSectionDates => 'Dates';
+
+  @override
+  String get timelineStyleAnchor => 'Date anchor';
+
+  @override
+  String get timelineStyleAnchorSub =>
+      'When hidden, dates fold into each entry\'s timestamp';
+
+  @override
+  String get timelineStyleAnchorBig => 'Large date';
+
+  @override
+  String get timelineStyleAnchorLabel => 'Date pill';
+
+  @override
+  String get timelineStyleAnchorNone => 'Hidden';
+
+  @override
+  String get timelineStyleGroup => 'Grouping';
+
+  @override
+  String get timelineStyleGroupSub =>
+      'First day of week follows Calendar settings';
+
+  @override
+  String get timelineStyleGroupDay => 'Daily';
+
+  @override
+  String get timelineStyleGroupWeek => 'Weekly';
+
+  @override
+  String get timelineStyleGroupMonth => 'Monthly';
+
+  @override
+  String get timelineStyleWeekday => 'Show weekday';
+
+  @override
+  String get timelineStyleLunar => 'Show lunar date';
+
+  @override
+  String get timelineStyleLunarSub => 'Shown only under Large date anchor';
+
+  @override
+  String get timelineStyleDayStats => 'Show daily entries & word count';
+
+  @override
+  String get timelineStyleMonthCard => 'Month separator';
+
+  @override
+  String get timelineStyleMonthCardMood => 'Mood ribbon';
+
+  @override
+  String get timelineStyleMonthCardStats => 'Stats only';
+
+  @override
+  String get timelineStyleMonthCardNone => 'Hidden';
+
+  @override
+  String get timelineStyleTimeFmt => 'Time format';
+
+  @override
+  String get timelineStyleTimeFmtClock => '21:40';
+
+  @override
+  String get timelineStyleTimeFmtRelative => '3h ago';
+
+  @override
+  String get timelineStyleTimeFmtPeriod => 'Evening';
+
+  @override
+  String get timelineStyleSectionTitleBody => 'Title & Body';
+
+  @override
+  String get timelineStyleUntitled => 'When untitled';
+
+  @override
+  String get timelineStyleUntitledBody => 'Body directly';
+
+  @override
+  String get timelineStyleUntitledFirst => 'First line as title';
+
+  @override
+  String get timelineStyleLines => 'Body max lines';
+
+  @override
+  String get timelineStyleLinesSub =>
+      'Entries over 1,500 words always collapse to a long-article capsule';
+
+  @override
+  String timelineStyleLinesValue(int count) {
+    return '$count lines';
+  }
+
+  @override
+  String get timelineStyleFullText => 'Full';
+
+  @override
+  String get timelineStyleExpand => '“Show more” action';
+
+  @override
+  String get timelineStyleExpandInline => 'Expand inline';
+
+  @override
+  String get timelineStyleExpandOpen => 'Open preview';
+
+  @override
+  String get timelineStyleSectionMedia => 'Media';
+
+  @override
+  String get timelineStyleImgLayout => 'Photos';
+
+  @override
+  String get timelineStyleImgLayoutGrid => 'Grid';
+
+  @override
+  String get timelineStyleImgLayoutHero => 'Hero';
+
+  @override
+  String get timelineStyleImgLayoutStrip => 'Strip';
+
+  @override
+  String get timelineStyleImgLayoutNone => 'Hidden';
+
+  @override
+  String get timelineStyleImgMax => 'Max photos';
+
+  @override
+  String get timelineStyleImgMaxSub =>
+      'Overflow count shows as “+N” on the last tile';
+
+  @override
+  String get timelineStyleMediaPlay => 'Play audio & video inline';
+
+  @override
+  String get timelineStyleMediaPlaySub =>
+      'When off, only duration badges are shown';
+
+  @override
+  String get timelineStyleSectionInfo => 'Details';
+
+  @override
+  String get timelineStyleInfoNote => 'Tap to choose what to display';
+
+  @override
+  String get timelineStyleInfoShow => 'Show';
+
+  @override
+  String get timelineStyleChipWeather => 'Weather';
+
+  @override
+  String get timelineStyleChipLocation => 'Location';
+
+  @override
+  String get timelineStyleChipNotebook => 'Notebook';
+
+  @override
+  String get timelineStyleChipTags => 'Tags';
+
+  @override
+  String get timelineStyleChipEnergy => 'Energy';
+
+  @override
+  String get timelineStyleChipWords => 'Word count';
+
+  @override
+  String get timelineStyleChipLinks => 'Backlinks';
+
+  @override
+  String get timelineStyleTagMax => 'Max tags';
+
+  @override
+  String get timelineStyleTagMaxSub => 'Overflow folds into +N';
+
+  @override
+  String get timelineStyleSectionCommentQty => 'How many';
+
+  @override
+  String get timelineStyleCommentDisabledNote =>
+      'Hidden when Comments feature is disabled';
+
+  @override
+  String get timelineStyleCommentCount => 'Per entry';
+
+  @override
+  String get timelineStyleCommentCountSub =>
+      'At 0, only the comment count appears in the footer';
+
+  @override
+  String timelineStyleCommentCountValue(int count) {
+    return '$count';
+  }
+
+  @override
+  String get timelineStyleAllItems => 'All';
+
+  @override
+  String get timelineStyleCommentPick => 'Which comments';
+
+  @override
+  String get timelineStyleCommentPickLatest => 'Latest';
+
+  @override
+  String get timelineStyleCommentPickEarliest => 'Earliest';
+
+  @override
+  String get timelineStyleCommentPickEnds => 'First + latest';
+
+  @override
+  String get timelineStyleCommentOrder => 'Order';
+
+  @override
+  String get timelineStyleCommentOrderAsc => 'Oldest first';
+
+  @override
+  String get timelineStyleCommentOrderDesc => 'Newest first';
+
+  @override
+  String get timelineStyleCommentMore => 'When more exist';
+
+  @override
+  String get timelineStyleCommentMoreLink => '“All N comments ›”';
+
+  @override
+  String get timelineStyleCommentMoreExpand => 'Expand inline';
+
+  @override
+  String get timelineStyleSectionCommentLook => 'Display';
+
+  @override
+  String get timelineStyleCommentStyle => 'Style';
+
+  @override
+  String get timelineStyleCommentStyleBlock => 'Excerpt';
+
+  @override
+  String get timelineStyleCommentStyleThread => 'Mini thread';
+
+  @override
+  String get timelineStyleCommentStyleBubble => 'Bubble';
+
+  @override
+  String get timelineStyleCommentLines => 'Max lines each';
+
+  @override
+  String get timelineStyleCommentTime => 'Timestamp';
+
+  @override
+  String get timelineStyleCommentTimeAfter => 'N days later';
+
+  @override
+  String get timelineStyleCommentTimeDate => 'Exact date';
+
+  @override
+  String get timelineStyleCommentMood => 'Show comment mood';
+
+  @override
+  String get timelineStyleCommentImages => 'Show comment images';
+
+  @override
+  String get timelineStyleCommentQuote => 'Show quoted passage';
+
+  @override
+  String get timelineStyleCommentQuoteSub =>
+      'Includes the quoted snippet for quote comments';
+
+  @override
+  String get timelineStyleSectionTop => 'Top';
+
+  @override
+  String get timelineStyleComposer => '“Right now” quick composer';
+
+  @override
+  String get timelineStyleDrafts => 'Show “Continue writing” for drafts';
+
+  @override
+  String get timelineStylePinned => 'Pinned strip';
+
+  @override
+  String get timelineStylePinnedSub =>
+      'Pinned entries never jump out of chronological order; they keep a badge in place';
+
+  @override
+  String get timelineStylePinnedMax => 'Max in strip';
+
+  @override
+  String get timelineStyleSectionRecap => 'Recap';
+
+  @override
+  String get timelineStyleOtd => 'On This Day';
+
+  @override
+  String get timelineStyleOtdRange => 'Range';
+
+  @override
+  String get timelineStyleOtdRangeDay => 'Same day';
+
+  @override
+  String get timelineStyleOtdRangeWeek => 'Same week';
+
+  @override
+  String get timelineStyleWeekly => 'Weekly recap';
+
+  @override
+  String get timelineStyleWeeklySub =>
+      'Off by default; requires AI Assistant and appears at week boundaries';
+
+  @override
+  String get timelineStyleSectionDay => 'Same day';
+
+  @override
+  String get timelineStyleTodos => 'Completed to-dos & habits';
+
+  @override
+  String get timelineStyleTodosSub => 'Hidden when To-dos feature is disabled';
+
+  @override
+  String get timelineStyleTodosFold => 'Folded row';
+
+  @override
+  String get timelineStyleTodosList => 'List each';
+
+  @override
+  String get timelineStyleTodosNone => 'Hidden';
+
+  @override
+  String get timelineStyleDayChips => 'Anniversary & holiday chips';
+
+  @override
+  String get timelineStyleCapsule => 'Sealed time capsules';
+
+  @override
+  String get timelineStyleCapsuleCountdown => 'Countdown & progress';
+
+  @override
+  String get timelineStyleCapsuleLock => 'Lock only';
+
+  @override
+  String get timelineStyleSectionAnchorAct => 'Date anchor';
+
+  @override
+  String get timelineStyleAnchorTap => 'Tap date anchor';
+
+  @override
+  String get timelineStyleAnchorTapSub =>
+      'With “Start of day”, tapping again at the top opens “Jump to…”';
+
+  @override
+  String get timelineStyleAnchorTapStart => 'Start of day';
+
+  @override
+  String get timelineStyleAnchorTapJump => 'Open “Jump to…”';
+
+  @override
+  String get timelineStyleAnchorTapCalendar => 'Open Calendar';
+
+  @override
+  String get timelineStyleAnchorDial =>
+      'Drag date anchor vertically to switch days';
+
+  @override
+  String get timelineStyleSticky => 'Sticky date anchor';
+
+  @override
+  String get timelineStyleSectionListAct => 'List';
+
+  @override
+  String get timelineStyleSwipe => 'Swipe left';
+
+  @override
+  String get timelineStyleSwipeSub =>
+      'Swiping right still reveals the notebook deck';
+
+  @override
+  String get timelineStyleSwipeArchive => 'Archive';
+
+  @override
+  String get timelineStyleSwipeNone => 'None';
+
+  @override
+  String get timelineStyleEntrance => 'Entrance motion';
+
+  @override
+  String get timelineStyleEntranceSub =>
+      'Always off when system Reduce Motion is enabled';
+
+  @override
+  String get timelineStyleEntranceGrow => 'Rail grow';
+
+  @override
+  String get timelineStyleEntranceFade => 'Fade';
+
+  @override
+  String get timelineStyleEntranceNone => 'None';
+
+  @override
+  String get timelineStyleBackToday => 'Show “Back to today” when far away';
+
+  @override
+  String get timelineStyleJumpBack => 'Show “Back to previous” after jumping';
+
+  @override
+  String get timelinePreviewPinnedTitle => 'Autumn reading list';
+
+  @override
+  String get timelinePreviewDraftTitle => 'Notes from the café by the lake';
+
+  @override
+  String get timelinePreviewAnniversary => 'Cat\'s 3rd birthday';
+
+  @override
+  String get timelinePreviewOtdTitle => 'First snowfall of winter';
+
+  @override
+  String get timelinePreviewPostBTitle => 'Morning run at the park';
+
+  @override
+  String get timelinePreviewPostBBody =>
+      'Crisp air after yesterday\'s rain. Saw three golden retrievers chasing each other by the lotus pond.';
+
+  @override
+  String get timelinePreviewPostBLocation => 'West Lake Park';
+
+  @override
+  String get timelinePreviewPostATitle => 'Chestnuts by the lakeside';
+
+  @override
+  String get timelinePreviewPostABody =>
+      'Walked along the embankment for an hour before sunset. The willow leaves are turning gold.\nPicked up a warm paper bag of roasted chestnuts on the way home.';
+
+  @override
+  String get timelinePreviewPostALocation => 'Lakeside';
+
+  @override
+  String get timelinePreviewPostANotebook => 'Daily';
+
+  @override
+  String get timelinePreviewTagWalk => 'Walk';
+
+  @override
+  String get timelinePreviewTagWinter => 'Winter';
+
+  @override
+  String get timelinePreviewTagRun => 'Run';
+
+  @override
+  String get timelinePreviewCommentA1 =>
+      'Shared half the chestnuts with the cat downstairs — it actually ate them.';
+
+  @override
+  String get timelinePreviewCommentA2 =>
+      'Passed that stall again; prices went up, still bought a bag.';
+
+  @override
+  String get timelinePreviewCommentA2Quote =>
+      'Picked up a warm paper bag of roasted chestnuts on the way home';
+
+  @override
+  String get timelinePreviewCommentA3 =>
+      'Went back to the lake today; the willows have shed all their leaves.';
+
+  @override
+  String get timelinePreviewCommentA4 =>
+      'Rereading three weeks later, I still remember the lakeside wind and warm chestnuts.';
+
+  @override
+  String get timelinePreviewCommentB1 =>
+      'Legs are still sore tonight, but in a great mood.';
+
+  @override
+  String get timelinePreviewTodo1 => 'Organize November photos';
+
+  @override
+  String get timelinePreviewTodo2 => 'Reply to studio email';
 }

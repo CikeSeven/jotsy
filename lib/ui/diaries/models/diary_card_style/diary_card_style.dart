@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import '../style_library/style_json.dart';
 import 'diary_card_style_enums.dart';
 import 'diary_card_style_limits.dart';
+import 'diary_timeline_style_enums.dart';
 
 export 'diary_card_style_enums.dart';
 export 'diary_card_style_limits.dart';
+export 'diary_timeline_style_enums.dart';
 
 part 'diary_card_color_spec.dart';
 part 'diary_card_content_style.dart';
@@ -17,6 +19,8 @@ part 'diary_card_mode_style_json.dart';
 part 'diary_card_style_json.dart';
 part 'diary_card_surface_style.dart';
 part 'diary_card_typography.dart';
+part 'diary_timeline_style.dart';
+part 'diary_timeline_style_json.dart';
 
 /// 日记列表卡片的完整样式。
 ///
@@ -88,6 +92,7 @@ class DiaryCardStyle {
   DiaryCardModeStyle mode(DiaryCardMode mode) => switch (mode) {
     DiaryCardMode.list => list,
     DiaryCardMode.waterfall => waterfall,
+    DiaryCardMode.timeline => list,
   };
 
   /// 替换某一模式的专属样式。
@@ -95,6 +100,7 @@ class DiaryCardStyle {
       switch (mode) {
         DiaryCardMode.list => copyWith(list: style),
         DiaryCardMode.waterfall => copyWith(waterfall: style),
+        DiaryCardMode.timeline => copyWith(list: style),
       };
 
   /// 稀疏 JSON：默认样式编码为空对象。

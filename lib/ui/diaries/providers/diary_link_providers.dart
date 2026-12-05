@@ -29,3 +29,10 @@ final diaryPreviewBacklinksProvider = FutureProvider.autoDispose
       (Ref ref, DiaryLinkTarget target) =>
           ref.watch(appDatabaseProvider).getDiaryBacklinks(target),
     );
+
+/// 批量统计每篇日记被其他日记提及的篇数（时间线列表卡片共用一条订阅，
+/// 避免每张卡片各自触发一次全表 LIKE 扫描）。
+final diaryBacklinkCountsProvider =
+    StreamProvider.autoDispose<Map<String, int>>(
+      (Ref ref) => ref.watch(appDatabaseProvider).watchDiaryBacklinkCounts(),
+    );

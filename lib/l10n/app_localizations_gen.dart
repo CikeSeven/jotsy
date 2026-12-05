@@ -38012,6 +38012,1776 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add comment on this passage'**
   String get diaryQuotePickerAdd;
+
+  /// Layout mode label for Timeline view
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get diaryLayoutTimeline;
+
+  /// Notice in sort submenu explaining Timeline ignores title sort
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline follows time or book order'**
+  String get diaryTimelineSortNotice;
+
+  /// Onboarding layout option title for Timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get onboardingLayoutTimelineTitle;
+
+  /// Onboarding layout option subtitle for Timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Chronological stream with dates & moods'**
+  String get onboardingLayoutTimelineDesc;
+
+  /// Header label above the pinned diaries horizontal strip in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned · {count}'**
+  String timelinePinnedHeader(int count);
+
+  /// Placeholder text on the timeline quick composer pill
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s on your mind right now…'**
+  String get timelineComposerPrompt;
+
+  /// Tooltip for the photo shortcut inside the timeline quick composer
+  ///
+  /// In en, this message translates to:
+  /// **'New with photo'**
+  String get timelineComposerPhotoTooltip;
+
+  /// Tooltip for the voice shortcut inside the timeline quick composer
+  ///
+  /// In en, this message translates to:
+  /// **'New with voice'**
+  String get timelineComposerVoiceTooltip;
+
+  /// Label on the timeline draft resume pill when the draft has a title
+  ///
+  /// In en, this message translates to:
+  /// **'Continue “{title}”'**
+  String timelineDraftResumeTitle(String title);
+
+  /// Label on the timeline draft resume pill when the draft has no title
+  ///
+  /// In en, this message translates to:
+  /// **'Continue draft'**
+  String get timelineDraftResumeUntitled;
+
+  /// Subtitle showing draft status and update time on timeline draft pill
+  ///
+  /// In en, this message translates to:
+  /// **'Draft · {time}'**
+  String timelineDraftUpdatedMeta(String time);
+
+  /// Header label for On This Day timeline memory strip
+  ///
+  /// In en, this message translates to:
+  /// **'On This Day'**
+  String get timelineOnThisDayTitle;
+
+  /// Header label for On This Week timeline memory strip
+  ///
+  /// In en, this message translates to:
+  /// **'On This Week'**
+  String get timelineOnThisWeekTitle;
+
+  /// Badge showing how many years ago an On This Day diary was written
+  ///
+  /// In en, this message translates to:
+  /// **'{years, plural, =1{1 year ago} other{{years} years ago}}'**
+  String timelineOtdYearsAgo(int years);
+
+  /// Tooltip to hide On This Day strip for the rest of today
+  ///
+  /// In en, this message translates to:
+  /// **'Hide for today'**
+  String get timelineOtdDismissToday;
+
+  /// Summary of diary count and word count shown on a timeline day anchor
+  ///
+  /// In en, this message translates to:
+  /// **'{entries, plural, =1{1 entry} other{{entries} entries}} · {words} words'**
+  String timelineDayStats(int entries, String words);
+
+  /// Consecutive writing streak chip shown on today's timeline anchor
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1-day streak} other{{days}-day streak}}'**
+  String timelineStreakBadge(int days);
+
+  /// Week number label used when timeline groups by week
+  ///
+  /// In en, this message translates to:
+  /// **'Week {week}'**
+  String timelineWeekLabel(int week);
+
+  /// Chapter number badge on book-order timeline chapter anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Ch. {number}'**
+  String timelineChapterAnchorBadge(String number);
+
+  /// Prefix for day mood chip on a timeline date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Day mood'**
+  String get timelineDayMoodPrefix;
+
+  /// Caption under the interactive monthly mood ribbon
+  ///
+  /// In en, this message translates to:
+  /// **'Mood this month · Low → High'**
+  String get timelineMonthMoodCaption;
+
+  /// Filtered entry count shown on a timeline month card
+  ///
+  /// In en, this message translates to:
+  /// **'Filtered · {count, plural, =1{1 entry} other{{count} entries}}'**
+  String timelineMonthMoodCaptionFiltered(int count);
+
+  /// Monthly stats summary with entry, word, and photo counts
+  ///
+  /// In en, this message translates to:
+  /// **'{entries, plural, =1{1 entry} other{{entries} entries}} · {words} words · {photos, plural, =1{1 photo} other{{photos} photos}}'**
+  String timelineMonthStatsSummary(int entries, String words, int photos);
+
+  /// Monthly stats summary with entry and word counts
+  ///
+  /// In en, this message translates to:
+  /// **'{entries, plural, =1{1 entry} other{{entries} entries}} · {words} words'**
+  String timelineMonthStatsNoPhotos(int entries, String words);
+
+  /// Floating scrub tooltip above the monthly mood ribbon
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {count, plural, =0{No entries} =1{1 entry} other{{count} entries}}'**
+  String timelineMonthRibbonDayTooltip(String date, int count);
+
+  /// Summary text on folded completed to-dos timeline row
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Completed 1 to-do} other{Completed {count} to-dos}}'**
+  String timelineTodosCompletedSummary(int count);
+
+  /// Habit check-in progress shown alongside completed to-dos on timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Habits {done}/{total}'**
+  String timelineHabitsCheckInSummary(int done, int total);
+
+  /// Short tag identifying a habit check-in sub-item on timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get timelineHabitCompletedLabel;
+
+  /// Title for current week AI recap banner in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly Recap'**
+  String get timelineWeeklyRecapTitle;
+
+  /// Title for a past week AI recap banner in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Week {week} Recap'**
+  String timelineWeeklyRecapPastTitle(int week);
+
+  /// Action label on timeline weekly AI recap row
+  ///
+  /// In en, this message translates to:
+  /// **'Recap with AI'**
+  String get timelineWeeklyRecapAction;
+
+  /// Entry and word stats shown on timeline weekly AI recap row
+  ///
+  /// In en, this message translates to:
+  /// **'{entries, plural, =1{1 entry} other{{entries} entries}} · {words} words'**
+  String timelineWeeklyRecapSubtitle(int entries, String words);
+
+  /// Title on a sealed time capsule timeline row
+  ///
+  /// In en, this message translates to:
+  /// **'Time Capsule'**
+  String get timelineCapsuleSealedTitle;
+
+  /// Unlock date text on a sealed time capsule timeline row
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks {date}'**
+  String timelineCapsuleUnlockDate(String date);
+
+  /// Remaining days badge on a sealed time capsule timeline row
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day left} other{{days} days left}}'**
+  String timelineCapsuleDaysLeft(int days);
+
+  /// Minimal subtitle when sealed capsule is in lock-only display mode
+  ///
+  /// In en, this message translates to:
+  /// **'Sealed until {date}'**
+  String timelineCapsuleLockedOnlyHint(String date);
+
+  /// Badge shown on a time capsule unlocked today
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked today'**
+  String get timelineCapsuleUnlockedTodayBadge;
+
+  /// Meta text showing when an unlocked-today capsule was sealed and how long it waited
+  ///
+  /// In en, this message translates to:
+  /// **'Sealed on {date} · Waited {days, plural, =1{1 day} other{{days} days}}'**
+  String timelineCapsuleSealedMeta(String date, int days);
+
+  /// Primary action button on a time capsule unlocked today
+  ///
+  /// In en, this message translates to:
+  /// **'Open this letter'**
+  String get timelineCapsuleOpenLetter;
+
+  /// Time-of-day label for 05:00-07:59
+  ///
+  /// In en, this message translates to:
+  /// **'Early morning'**
+  String get timelinePeriodDawn;
+
+  /// Time-of-day label for 08:00-11:59
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get timelinePeriodMorning;
+
+  /// Time-of-day label for 12:00-13:59
+  ///
+  /// In en, this message translates to:
+  /// **'Noon'**
+  String get timelinePeriodNoon;
+
+  /// Time-of-day label for 14:00-16:59
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon'**
+  String get timelinePeriodAfternoon;
+
+  /// Time-of-day label for 17:00-19:59
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get timelinePeriodEvening;
+
+  /// Time-of-day label for 20:00-22:59
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get timelinePeriodNight;
+
+  /// Time-of-day label for 23:00-04:59
+  ///
+  /// In en, this message translates to:
+  /// **'Late night'**
+  String get timelinePeriodLateNight;
+
+  /// Button to expand truncated body text inline on a timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get timelineExpandInline;
+
+  /// Button to collapse inline-expanded body text on a timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get timelineCollapseInline;
+
+  /// Button to open the full diary preview page from a truncated timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'Read full entry'**
+  String get timelineReadFullEntry;
+
+  /// Badge indicating a long diary article over 1500 words
+  ///
+  /// In en, this message translates to:
+  /// **'Long'**
+  String get timelineLongArticleBadge;
+
+  /// Word count and estimated reading time shown on long-article capsule
+  ///
+  /// In en, this message translates to:
+  /// **'{words} words · ~{minutes} min read'**
+  String timelineLongArticleMeta(String words, int minutes);
+
+  /// Overflow label after 3 inline checklist items on a timeline card
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more item} other{{count} more items}}'**
+  String timelineChecklistRemaining(int count);
+
+  /// Badge overlaid on a tall/long single image in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Long'**
+  String get timelineLongImageBadge;
+
+  /// Badge showing total photo count in hero photo mode
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String timelinePhotoCountBadge(int count);
+
+  /// Summary label on a stacked multi-audio pill in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 recording} other{{count} recordings}} · {duration}'**
+  String timelineMultiAudioSummary(int count, String duration);
+
+  /// Badge showing total node count on a timeline mind map thumbnail
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 node} other{{count} nodes}}'**
+  String timelineMindMapNodeCount(int count);
+
+  /// Footer pill showing how many other diaries mention this entry
+  ///
+  /// In en, this message translates to:
+  /// **'Mentioned {count}'**
+  String timelineBacklinksChip(int count);
+
+  /// Footer word count label on a timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'{words} words'**
+  String timelineWordCountChip(String words);
+
+  /// Footer button label to add or view comments on a timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get timelineCommentsAction;
+
+  /// Link to open all comments when hidden comments exist
+  ///
+  /// In en, this message translates to:
+  /// **'All {count, plural, =1{1 comment} other{{count} comments}}'**
+  String timelineCommentsViewAll(int count);
+
+  /// Button to expand remaining comments inline on a timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count, plural, =1{1 more comment} other{{count} more comments}}'**
+  String timelineCommentsExpandMore(int count);
+
+  /// Button to collapse inline-expanded comments on a timeline post
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse comments'**
+  String get timelineCommentsCollapse;
+
+  /// Relative comment timestamp when written on the same day as the diary
+  ///
+  /// In en, this message translates to:
+  /// **'Written same day'**
+  String get timelineCommentWrittenSameDay;
+
+  /// Relative comment timestamp in days after the diary was created
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 day later} other{{days} days later}}'**
+  String timelineCommentWrittenDaysAfter(int days);
+
+  /// Relative comment timestamp in weeks after the diary was created
+  ///
+  /// In en, this message translates to:
+  /// **'{weeks, plural, =1{1 week later} other{{weeks} weeks later}}'**
+  String timelineCommentWrittenWeeksAfter(int weeks);
+
+  /// Relative comment timestamp in months after the diary was created
+  ///
+  /// In en, this message translates to:
+  /// **'{months, plural, =1{1 month later} other{{months} months later}}'**
+  String timelineCommentWrittenMonthsAfter(int months);
+
+  /// Relative comment timestamp in years after the diary was created
+  ///
+  /// In en, this message translates to:
+  /// **'{years, plural, =1{1 year later} other{{years} years later}}'**
+  String timelineCommentWrittenYearsAfter(int years);
+
+  /// Quoted passage label inside a timeline comment item
+  ///
+  /// In en, this message translates to:
+  /// **'Quote “{quote}”'**
+  String timelineCommentQuotePrefix(String quote);
+
+  /// Title of the timeline Jump To bottom sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to…'**
+  String get timelineJumpTitle;
+
+  /// Subtitle inside the Jump To sheet showing total count and earliest date
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}} · Earliest {date}'**
+  String timelineJumpSummary(int count, String date);
+
+  /// Action button inside Jump To sheet to switch to Calendar on that date
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Calendar'**
+  String get timelineJumpOpenInCalendar;
+
+  /// Calendar day action sheet item to jump to that date in Timeline
+  ///
+  /// In en, this message translates to:
+  /// **'View in Timeline'**
+  String get calendarActionViewInTimeline;
+
+  /// Quick jump chip for Today
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get timelineJumpQuickToday;
+
+  /// Quick jump chip for Yesterday
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get timelineJumpQuickYesterday;
+
+  /// Quick jump chip for one week ago
+  ///
+  /// In en, this message translates to:
+  /// **'1 week ago'**
+  String get timelineJumpQuickWeekAgo;
+
+  /// Quick jump chip for one month ago
+  ///
+  /// In en, this message translates to:
+  /// **'1 month ago'**
+  String get timelineJumpQuickMonthAgo;
+
+  /// Quick jump chip for one year ago
+  ///
+  /// In en, this message translates to:
+  /// **'1 year ago'**
+  String get timelineJumpQuickYearAgo;
+
+  /// Quick jump chip for the earliest diary entry
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest'**
+  String get timelineJumpQuickEarliest;
+
+  /// Entry count label inside a Jump To sheet month cell
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String timelineJumpMonthCount(int count);
+
+  /// Legend label for empty days in Jump To mini calendar
+  ///
+  /// In en, this message translates to:
+  /// **'No entries'**
+  String get timelineJumpLegendEmpty;
+
+  /// Legend label for days with entries in Jump To mini calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Has entries'**
+  String get timelineJumpLegendHasEntries;
+
+  /// Legend label for currently visible day in Jump To mini calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get timelineJumpLegendSelected;
+
+  /// SnackBar notice when jumping to a date without entries lands on nearest date
+  ///
+  /// In en, this message translates to:
+  /// **'No entries on {date}; jumped to {target}'**
+  String timelineJumpNearestNotice(String date, String target);
+
+  /// Floating return-ticket pill label after jumping in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Back to {date}'**
+  String timelineJumpBackTo(String date);
+
+  /// Fallback return-ticket label when origin date is unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'Back to previous'**
+  String get timelineJumpBackToOrigin;
+
+  /// Floating pill label to jump back to today when scrolled far away
+  ///
+  /// In en, this message translates to:
+  /// **'Back to today'**
+  String get timelineBackToToday;
+
+  /// Title of chapter directory sheet in book-order timeline notebooks
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get timelineChapterDirectoryTitle;
+
+  /// Entry count shown for each chapter in book-order chapter directory
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}}'**
+  String timelineChapterEntryCount(int count);
+
+  /// Keyboard hint label for arrow navigation in wide two-pane timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get timelineWideHintNavigate;
+
+  /// Keyboard hint label for Enter to edit in wide two-pane timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get timelineWideHintEdit;
+
+  /// Keyboard hint label for Esc to deselect in wide two-pane timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect'**
+  String get timelineWideHintClear;
+
+  /// Accessibility label for timeline sticky date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Date anchor {date}'**
+  String timelineAnchorSemantics(String date);
+
+  /// Timeline style editor tab: Presets
+  ///
+  /// In en, this message translates to:
+  /// **'Presets'**
+  String get timelineStyleTabPresets;
+
+  /// Timeline style editor tab: Appearance
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get timelineStyleTabLook;
+
+  /// Timeline style editor tab: Rail & Dates
+  ///
+  /// In en, this message translates to:
+  /// **'Rail & Dates'**
+  String get timelineStyleTabRail;
+
+  /// Timeline style editor tab: Content
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get timelineStyleTabContent;
+
+  /// Timeline style editor tab: Comments
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get timelineStyleTabComments;
+
+  /// Timeline style editor tab: Inserts
+  ///
+  /// In en, this message translates to:
+  /// **'Inserts'**
+  String get timelineStyleTabInsert;
+
+  /// Timeline style editor tab: Interaction
+  ///
+  /// In en, this message translates to:
+  /// **'Interaction'**
+  String get timelineStyleTabInteraction;
+
+  /// Badge on behavior tabs inside timeline style editor
+  ///
+  /// In en, this message translates to:
+  /// **'Behavior'**
+  String get timelineStyleBehaviorBadge;
+
+  /// Timeline preset description: Classic
+  ///
+  /// In en, this message translates to:
+  /// **'Default: bubble cards, mood faces, daily grouping, 6 lines, 1 comment'**
+  String get timelinePresetClassicDesc;
+
+  /// Timeline preset description: Compact
+  ///
+  /// In en, this message translates to:
+  /// **'See more at once: compact, small dot nodes, 3 lines, no comments'**
+  String get timelinePresetCompactDesc;
+
+  /// Timeline preset description: Magazine
+  ///
+  /// In en, this message translates to:
+  /// **'Relaxed rounded cards, hero cover photo, 8 body lines'**
+  String get timelinePresetMagazineDesc;
+
+  /// Timeline preset description: Minimal
+  ///
+  /// In en, this message translates to:
+  /// **'Flat rows, dashed rail, time and body text only'**
+  String get timelinePresetMinimalDesc;
+
+  /// Timeline preset description: Gallery
+  ///
+  /// In en, this message translates to:
+  /// **'Photo-first: thumbnail nodes, hero photos, 2 body lines'**
+  String get timelinePresetGalleryDesc;
+
+  /// Timeline preset description: Sticky note
+  ///
+  /// In en, this message translates to:
+  /// **'Small-radius cards, soft mood tint, mood emoji nodes'**
+  String get timelinePresetStickyDesc;
+
+  /// Timeline preset description: Journal
+  ///
+  /// In en, this message translates to:
+  /// **'Date labels, dashed rail, 3 thread comments, lunar calendar'**
+  String get timelinePresetJournalDesc;
+
+  /// Timeline preset description: Mood color
+  ///
+  /// In en, this message translates to:
+  /// **'Large mood nodes and soft mood-tinted card surfaces'**
+  String get timelinePresetMoodDesc;
+
+  /// Timeline preset description: Glass
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted glass cards (requires a background image on Diaries)'**
+  String get timelinePresetGlassDesc;
+
+  /// Timeline style editor section: Card
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get timelineStyleSectionCard;
+
+  /// Note explaining surface and typography inheritance in timeline style
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline style, presets, and saved styles are stored independently and never affect List or Waterfall.'**
+  String get timelineStyleCardInheritNote;
+
+  /// Setting label for timeline card shape
+  ///
+  /// In en, this message translates to:
+  /// **'Card shape'**
+  String get timelineStyleMaterial;
+
+  /// Setting subtitle for timeline card shape
+  ///
+  /// In en, this message translates to:
+  /// **'Bubble cards taper a small corner toward the timeline node'**
+  String get timelineStyleMaterialSub;
+
+  /// Card shape option: Bubble
+  ///
+  /// In en, this message translates to:
+  /// **'Bubble'**
+  String get timelineStyleMaterialBubble;
+
+  /// Card shape option: Rounded card
+  ///
+  /// In en, this message translates to:
+  /// **'Rounded'**
+  String get timelineStyleMaterialCard;
+
+  /// Card shape option: Flat
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get timelineStyleMaterialFlat;
+
+  /// Setting label for timeline card corner radius
+  ///
+  /// In en, this message translates to:
+  /// **'Corner radius'**
+  String get timelineStyleRadius;
+
+  /// Setting label for timeline card background tint
+  ///
+  /// In en, this message translates to:
+  /// **'Card tint'**
+  String get timelineStyleTint;
+
+  /// Card tint option: Follow surface
+  ///
+  /// In en, this message translates to:
+  /// **'Surface'**
+  String get timelineStyleTintTheme;
+
+  /// Card tint option: Mood tint
+  ///
+  /// In en, this message translates to:
+  /// **'Mood tint'**
+  String get timelineStyleTintMood;
+
+  /// Setting label for timeline density
+  ///
+  /// In en, this message translates to:
+  /// **'Density'**
+  String get timelineStyleDensity;
+
+  /// Setting subtitle for timeline density
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusts card padding and vertical item spacing together'**
+  String get timelineStyleDensitySub;
+
+  /// Density option: Compact
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get timelineStyleDensityCompact;
+
+  /// Density option: Standard
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get timelineStyleDensityStandard;
+
+  /// Density option: Relaxed
+  ///
+  /// In en, this message translates to:
+  /// **'Relaxed'**
+  String get timelineStyleDensityRelaxed;
+
+  /// Timeline style editor section: Rail & Nodes
+  ///
+  /// In en, this message translates to:
+  /// **'Rail & Nodes'**
+  String get timelineStyleSectionRailNode;
+
+  /// Setting label for timeline rail line
+  ///
+  /// In en, this message translates to:
+  /// **'Rail line'**
+  String get timelineStyleRail;
+
+  /// Rail line option: Solid
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get timelineStyleRailSolid;
+
+  /// Rail line option: Dashed
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed'**
+  String get timelineStyleRailDashed;
+
+  /// Rail line option: Hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get timelineStyleRailNone;
+
+  /// Setting label to highlight today's rail segment with primary color
+  ///
+  /// In en, this message translates to:
+  /// **'Tint today\'s rail with primary color'**
+  String get timelineStyleTodayRail;
+
+  /// Setting subtitle for today's rail color
+  ///
+  /// In en, this message translates to:
+  /// **'Marks “you are here”'**
+  String get timelineStyleTodayRailSub;
+
+  /// Setting label for timeline node style
+  ///
+  /// In en, this message translates to:
+  /// **'Node style'**
+  String get timelineStyleNode;
+
+  /// Setting subtitle for timeline node style
+  ///
+  /// In en, this message translates to:
+  /// **'“Symbol” shows your custom mood symbol; “Photo” falls back to a dot when there are no photos'**
+  String get timelineStyleNodeSub;
+
+  /// Node option: Mood face
+  ///
+  /// In en, this message translates to:
+  /// **'Face'**
+  String get timelineStyleNodeFace;
+
+  /// Node option: Mood symbol
+  ///
+  /// In en, this message translates to:
+  /// **'Symbol'**
+  String get timelineStyleNodeEmoji;
+
+  /// Node option: Dot
+  ///
+  /// In en, this message translates to:
+  /// **'Dot'**
+  String get timelineStyleNodeDot;
+
+  /// Node option: Time pill
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timelineStyleNodeTime;
+
+  /// Node option: Cover photo thumbnail
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get timelineStyleNodeThumb;
+
+  /// Setting label for timeline node size
+  ///
+  /// In en, this message translates to:
+  /// **'Node size'**
+  String get timelineStyleNodeSize;
+
+  /// Size option: Small
+  ///
+  /// In en, this message translates to:
+  /// **'S'**
+  String get timelineStyleSizeS;
+
+  /// Size option: Medium
+  ///
+  /// In en, this message translates to:
+  /// **'M'**
+  String get timelineStyleSizeM;
+
+  /// Size option: Large
+  ///
+  /// In en, this message translates to:
+  /// **'L'**
+  String get timelineStyleSizeL;
+
+  /// Setting label for latest entry breathing halo
+  ///
+  /// In en, this message translates to:
+  /// **'Breathing halo on latest entry'**
+  String get timelineStyleHalo;
+
+  /// Setting subtitle for breathing halo
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically disabled with Reduce Motion'**
+  String get timelineStyleHaloSub;
+
+  /// Timeline style editor section: Dates
+  ///
+  /// In en, this message translates to:
+  /// **'Dates'**
+  String get timelineStyleSectionDates;
+
+  /// Setting label for date anchor style
+  ///
+  /// In en, this message translates to:
+  /// **'Date anchor'**
+  String get timelineStyleAnchor;
+
+  /// Setting subtitle for date anchor style
+  ///
+  /// In en, this message translates to:
+  /// **'When hidden, dates fold into each entry\'s timestamp'**
+  String get timelineStyleAnchorSub;
+
+  /// Date anchor option: Large date
+  ///
+  /// In en, this message translates to:
+  /// **'Large date'**
+  String get timelineStyleAnchorBig;
+
+  /// Date anchor option: Date pill
+  ///
+  /// In en, this message translates to:
+  /// **'Date pill'**
+  String get timelineStyleAnchorLabel;
+
+  /// Date anchor option: Hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get timelineStyleAnchorNone;
+
+  /// Setting label for timeline grouping
+  ///
+  /// In en, this message translates to:
+  /// **'Grouping'**
+  String get timelineStyleGroup;
+
+  /// Setting subtitle for timeline grouping
+  ///
+  /// In en, this message translates to:
+  /// **'First day of week follows Calendar settings'**
+  String get timelineStyleGroupSub;
+
+  /// Grouping option: Daily
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get timelineStyleGroupDay;
+
+  /// Grouping option: Weekly
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get timelineStyleGroupWeek;
+
+  /// Grouping option: Monthly
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get timelineStyleGroupMonth;
+
+  /// Setting label to show weekday on date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Show weekday'**
+  String get timelineStyleWeekday;
+
+  /// Setting label to show Chinese lunar date on date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Show lunar date'**
+  String get timelineStyleLunar;
+
+  /// Setting subtitle for lunar date option
+  ///
+  /// In en, this message translates to:
+  /// **'Shown only under Large date anchor'**
+  String get timelineStyleLunarSub;
+
+  /// Setting label to show daily count and words
+  ///
+  /// In en, this message translates to:
+  /// **'Show daily entries & word count'**
+  String get timelineStyleDayStats;
+
+  /// Setting label for month separator card
+  ///
+  /// In en, this message translates to:
+  /// **'Month separator'**
+  String get timelineStyleMonthCard;
+
+  /// Month separator option: Mood ribbon
+  ///
+  /// In en, this message translates to:
+  /// **'Mood ribbon'**
+  String get timelineStyleMonthCardMood;
+
+  /// Month separator option: Stats only
+  ///
+  /// In en, this message translates to:
+  /// **'Stats only'**
+  String get timelineStyleMonthCardStats;
+
+  /// Month separator option: Hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get timelineStyleMonthCardNone;
+
+  /// Setting label for post time format
+  ///
+  /// In en, this message translates to:
+  /// **'Time format'**
+  String get timelineStyleTimeFmt;
+
+  /// Time format option: Clock
+  ///
+  /// In en, this message translates to:
+  /// **'21:40'**
+  String get timelineStyleTimeFmtClock;
+
+  /// Time format option: Relative
+  ///
+  /// In en, this message translates to:
+  /// **'3h ago'**
+  String get timelineStyleTimeFmtRelative;
+
+  /// Time format option: Period of day
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get timelineStyleTimeFmtPeriod;
+
+  /// Timeline style editor section: Title & Body
+  ///
+  /// In en, this message translates to:
+  /// **'Title & Body'**
+  String get timelineStyleSectionTitleBody;
+
+  /// Setting label for untitled diary handling
+  ///
+  /// In en, this message translates to:
+  /// **'When untitled'**
+  String get timelineStyleUntitled;
+
+  /// Untitled option: Show body directly
+  ///
+  /// In en, this message translates to:
+  /// **'Body directly'**
+  String get timelineStyleUntitledBody;
+
+  /// Untitled option: Use first line as title
+  ///
+  /// In en, this message translates to:
+  /// **'First line as title'**
+  String get timelineStyleUntitledFirst;
+
+  /// Setting label for max body lines in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Body max lines'**
+  String get timelineStyleLines;
+
+  /// Setting subtitle for max body lines
+  ///
+  /// In en, this message translates to:
+  /// **'Entries over 1,500 words always collapse to a long-article capsule'**
+  String get timelineStyleLinesSub;
+
+  /// Formatted line count value in timeline style stepper
+  ///
+  /// In en, this message translates to:
+  /// **'{count} lines'**
+  String timelineStyleLinesValue(int count);
+
+  /// Stepper chip label for Full text
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get timelineStyleFullText;
+
+  /// Setting label for Show more button action
+  ///
+  /// In en, this message translates to:
+  /// **'“Show more” action'**
+  String get timelineStyleExpand;
+
+  /// Expand action option: Expand inline
+  ///
+  /// In en, this message translates to:
+  /// **'Expand inline'**
+  String get timelineStyleExpandInline;
+
+  /// Expand action option: Open preview page
+  ///
+  /// In en, this message translates to:
+  /// **'Open preview'**
+  String get timelineStyleExpandOpen;
+
+  /// Timeline style editor section: Media
+  ///
+  /// In en, this message translates to:
+  /// **'Media'**
+  String get timelineStyleSectionMedia;
+
+  /// Setting label for photo layout in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get timelineStyleImgLayout;
+
+  /// Photo layout option: Grid
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get timelineStyleImgLayoutGrid;
+
+  /// Photo layout option: Hero cover
+  ///
+  /// In en, this message translates to:
+  /// **'Hero'**
+  String get timelineStyleImgLayoutHero;
+
+  /// Photo layout option: Horizontal strip
+  ///
+  /// In en, this message translates to:
+  /// **'Strip'**
+  String get timelineStyleImgLayoutStrip;
+
+  /// Photo layout option: Hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get timelineStyleImgLayoutNone;
+
+  /// Setting label for max photos in grid
+  ///
+  /// In en, this message translates to:
+  /// **'Max photos'**
+  String get timelineStyleImgMax;
+
+  /// Setting subtitle for max photos
+  ///
+  /// In en, this message translates to:
+  /// **'Overflow count shows as “+N” on the last tile'**
+  String get timelineStyleImgMaxSub;
+
+  /// Setting label for inline audio and video playback
+  ///
+  /// In en, this message translates to:
+  /// **'Play audio & video inline'**
+  String get timelineStyleMediaPlay;
+
+  /// Setting subtitle for inline audio and video playback
+  ///
+  /// In en, this message translates to:
+  /// **'When off, only duration badges are shown'**
+  String get timelineStyleMediaPlaySub;
+
+  /// Timeline style editor section: Details
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get timelineStyleSectionInfo;
+
+  /// Section note for detail toggle chips
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to choose what to display'**
+  String get timelineStyleInfoNote;
+
+  /// Row label for detail toggle chips
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get timelineStyleInfoShow;
+
+  /// Detail toggle chip: Weather
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get timelineStyleChipWeather;
+
+  /// Detail toggle chip: Location
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get timelineStyleChipLocation;
+
+  /// Detail toggle chip: Notebook
+  ///
+  /// In en, this message translates to:
+  /// **'Notebook'**
+  String get timelineStyleChipNotebook;
+
+  /// Detail toggle chip: Tags
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get timelineStyleChipTags;
+
+  /// Detail toggle chip: Energy
+  ///
+  /// In en, this message translates to:
+  /// **'Energy'**
+  String get timelineStyleChipEnergy;
+
+  /// Detail toggle chip: Word count
+  ///
+  /// In en, this message translates to:
+  /// **'Word count'**
+  String get timelineStyleChipWords;
+
+  /// Detail toggle chip: Backlinks
+  ///
+  /// In en, this message translates to:
+  /// **'Backlinks'**
+  String get timelineStyleChipLinks;
+
+  /// Setting label for max visible tags
+  ///
+  /// In en, this message translates to:
+  /// **'Max tags'**
+  String get timelineStyleTagMax;
+
+  /// Setting subtitle for max visible tags
+  ///
+  /// In en, this message translates to:
+  /// **'Overflow folds into +N'**
+  String get timelineStyleTagMaxSub;
+
+  /// Timeline style editor section: Comment quantity
+  ///
+  /// In en, this message translates to:
+  /// **'How many'**
+  String get timelineStyleSectionCommentQty;
+
+  /// Note explaining comments section hides when comments feature is off
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden when Comments feature is disabled'**
+  String get timelineStyleCommentDisabledNote;
+
+  /// Setting label for comments shown per post
+  ///
+  /// In en, this message translates to:
+  /// **'Per entry'**
+  String get timelineStyleCommentCount;
+
+  /// Setting subtitle for comments per post
+  ///
+  /// In en, this message translates to:
+  /// **'At 0, only the comment count appears in the footer'**
+  String get timelineStyleCommentCountSub;
+
+  /// Formatted comment count value in stepper
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String timelineStyleCommentCountValue(int count);
+
+  /// Stepper chip label for All items
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get timelineStyleAllItems;
+
+  /// Setting label for which comments to pick
+  ///
+  /// In en, this message translates to:
+  /// **'Which comments'**
+  String get timelineStyleCommentPick;
+
+  /// Comment pick option: Latest
+  ///
+  /// In en, this message translates to:
+  /// **'Latest'**
+  String get timelineStyleCommentPickLatest;
+
+  /// Comment pick option: Earliest
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest'**
+  String get timelineStyleCommentPickEarliest;
+
+  /// Comment pick option: Earliest 1 + Latest
+  ///
+  /// In en, this message translates to:
+  /// **'First + latest'**
+  String get timelineStyleCommentPickEnds;
+
+  /// Setting label for comment ordering
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get timelineStyleCommentOrder;
+
+  /// Comment order option: Oldest first
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get timelineStyleCommentOrderAsc;
+
+  /// Comment order option: Newest first
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get timelineStyleCommentOrderDesc;
+
+  /// Setting label for handling remaining comments
+  ///
+  /// In en, this message translates to:
+  /// **'When more exist'**
+  String get timelineStyleCommentMore;
+
+  /// Comment overflow option: Link to comments
+  ///
+  /// In en, this message translates to:
+  /// **'“All N comments ›”'**
+  String get timelineStyleCommentMoreLink;
+
+  /// Comment overflow option: Expand inline
+  ///
+  /// In en, this message translates to:
+  /// **'Expand inline'**
+  String get timelineStyleCommentMoreExpand;
+
+  /// Timeline style editor section: Comment display
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get timelineStyleSectionCommentLook;
+
+  /// Setting label for comment visual style
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get timelineStyleCommentStyle;
+
+  /// Comment style option: Excerpt block
+  ///
+  /// In en, this message translates to:
+  /// **'Excerpt'**
+  String get timelineStyleCommentStyleBlock;
+
+  /// Comment style option: Mini thread
+  ///
+  /// In en, this message translates to:
+  /// **'Mini thread'**
+  String get timelineStyleCommentStyleThread;
+
+  /// Comment style option: Speech bubble
+  ///
+  /// In en, this message translates to:
+  /// **'Bubble'**
+  String get timelineStyleCommentStyleBubble;
+
+  /// Setting label for max lines per comment
+  ///
+  /// In en, this message translates to:
+  /// **'Max lines each'**
+  String get timelineStyleCommentLines;
+
+  /// Setting label for comment time display
+  ///
+  /// In en, this message translates to:
+  /// **'Timestamp'**
+  String get timelineStyleCommentTime;
+
+  /// Comment time option: N days after
+  ///
+  /// In en, this message translates to:
+  /// **'N days later'**
+  String get timelineStyleCommentTimeAfter;
+
+  /// Comment time option: Exact date
+  ///
+  /// In en, this message translates to:
+  /// **'Exact date'**
+  String get timelineStyleCommentTimeDate;
+
+  /// Setting label to show comment mood
+  ///
+  /// In en, this message translates to:
+  /// **'Show comment mood'**
+  String get timelineStyleCommentMood;
+
+  /// Setting label to show comment images
+  ///
+  /// In en, this message translates to:
+  /// **'Show comment images'**
+  String get timelineStyleCommentImages;
+
+  /// Setting label to show quoted passage in comments
+  ///
+  /// In en, this message translates to:
+  /// **'Show quoted passage'**
+  String get timelineStyleCommentQuote;
+
+  /// Setting subtitle for quoted passage in comments
+  ///
+  /// In en, this message translates to:
+  /// **'Includes the quoted snippet for quote comments'**
+  String get timelineStyleCommentQuoteSub;
+
+  /// Timeline style editor behavior section: Top
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get timelineStyleSectionTop;
+
+  /// Behavior toggle for Right Now quick composer
+  ///
+  /// In en, this message translates to:
+  /// **'“Right now” quick composer'**
+  String get timelineStyleComposer;
+
+  /// Behavior toggle for Continue writing draft pill
+  ///
+  /// In en, this message translates to:
+  /// **'Show “Continue writing” for drafts'**
+  String get timelineStyleDrafts;
+
+  /// Behavior toggle for pinned strip
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned strip'**
+  String get timelineStylePinned;
+
+  /// Behavior subtitle for pinned strip
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned entries never jump out of chronological order; they keep a badge in place'**
+  String get timelineStylePinnedSub;
+
+  /// Behavior setting for max items in pinned strip
+  ///
+  /// In en, this message translates to:
+  /// **'Max in strip'**
+  String get timelineStylePinnedMax;
+
+  /// Timeline style editor behavior section: Recap
+  ///
+  /// In en, this message translates to:
+  /// **'Recap'**
+  String get timelineStyleSectionRecap;
+
+  /// Behavior toggle for On This Day strip
+  ///
+  /// In en, this message translates to:
+  /// **'On This Day'**
+  String get timelineStyleOtd;
+
+  /// Behavior setting for On This Day range
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get timelineStyleOtdRange;
+
+  /// On This Day range option: Same day
+  ///
+  /// In en, this message translates to:
+  /// **'Same day'**
+  String get timelineStyleOtdRangeDay;
+
+  /// On This Day range option: Same week
+  ///
+  /// In en, this message translates to:
+  /// **'Same week'**
+  String get timelineStyleOtdRangeWeek;
+
+  /// Behavior toggle for Weekly AI Recap
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly recap'**
+  String get timelineStyleWeekly;
+
+  /// Behavior subtitle for Weekly AI Recap
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default; requires AI Assistant and appears at week boundaries'**
+  String get timelineStyleWeeklySub;
+
+  /// Timeline style editor behavior section: Same day
+  ///
+  /// In en, this message translates to:
+  /// **'Same day'**
+  String get timelineStyleSectionDay;
+
+  /// Behavior setting for completed to-dos & habits
+  ///
+  /// In en, this message translates to:
+  /// **'Completed to-dos & habits'**
+  String get timelineStyleTodos;
+
+  /// Behavior subtitle for completed to-dos & habits
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden when To-dos feature is disabled'**
+  String get timelineStyleTodosSub;
+
+  /// Completed to-dos option: Folded row
+  ///
+  /// In en, this message translates to:
+  /// **'Folded row'**
+  String get timelineStyleTodosFold;
+
+  /// Completed to-dos option: List each
+  ///
+  /// In en, this message translates to:
+  /// **'List each'**
+  String get timelineStyleTodosList;
+
+  /// Completed to-dos option: Hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get timelineStyleTodosNone;
+
+  /// Behavior toggle for anniversary and holiday chips
+  ///
+  /// In en, this message translates to:
+  /// **'Anniversary & holiday chips'**
+  String get timelineStyleDayChips;
+
+  /// Behavior setting for sealed time capsules
+  ///
+  /// In en, this message translates to:
+  /// **'Sealed time capsules'**
+  String get timelineStyleCapsule;
+
+  /// Sealed capsule option: Countdown & progress
+  ///
+  /// In en, this message translates to:
+  /// **'Countdown & progress'**
+  String get timelineStyleCapsuleCountdown;
+
+  /// Sealed capsule option: Lock only
+  ///
+  /// In en, this message translates to:
+  /// **'Lock only'**
+  String get timelineStyleCapsuleLock;
+
+  /// Timeline style editor interaction section: Date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Date anchor'**
+  String get timelineStyleSectionAnchorAct;
+
+  /// Behavior setting for tapping the date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Tap date anchor'**
+  String get timelineStyleAnchorTap;
+
+  /// Behavior subtitle for tapping the date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'With “Start of day”, tapping again at the top opens “Jump to…”'**
+  String get timelineStyleAnchorTapSub;
+
+  /// Anchor tap option: Scroll to start of day
+  ///
+  /// In en, this message translates to:
+  /// **'Start of day'**
+  String get timelineStyleAnchorTapStart;
+
+  /// Anchor tap option: Open Jump To sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Open “Jump to…”'**
+  String get timelineStyleAnchorTapJump;
+
+  /// Anchor tap option: Open Calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Open Calendar'**
+  String get timelineStyleAnchorTapCalendar;
+
+  /// Behavior toggle for dragging date anchor vertically
+  ///
+  /// In en, this message translates to:
+  /// **'Drag date anchor vertically to switch days'**
+  String get timelineStyleAnchorDial;
+
+  /// Behavior toggle for sticky date anchor
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky date anchor'**
+  String get timelineStyleSticky;
+
+  /// Timeline style editor interaction section: List
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get timelineStyleSectionListAct;
+
+  /// Behavior setting for swiping left on timeline rows
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get timelineStyleSwipe;
+
+  /// Behavior subtitle for swiping left
+  ///
+  /// In en, this message translates to:
+  /// **'Swiping right still reveals the notebook deck'**
+  String get timelineStyleSwipeSub;
+
+  /// Swipe left option: Archive
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get timelineStyleSwipeArchive;
+
+  /// Swipe left option: None
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get timelineStyleSwipeNone;
+
+  /// Behavior setting for timeline entrance animation
+  ///
+  /// In en, this message translates to:
+  /// **'Entrance motion'**
+  String get timelineStyleEntrance;
+
+  /// Behavior subtitle for entrance motion
+  ///
+  /// In en, this message translates to:
+  /// **'Always off when system Reduce Motion is enabled'**
+  String get timelineStyleEntranceSub;
+
+  /// Entrance motion option: Rail grow
+  ///
+  /// In en, this message translates to:
+  /// **'Rail grow'**
+  String get timelineStyleEntranceGrow;
+
+  /// Entrance motion option: Fade
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get timelineStyleEntranceFade;
+
+  /// Entrance motion option: None
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get timelineStyleEntranceNone;
+
+  /// Behavior toggle for Back to today floating pill
+  ///
+  /// In en, this message translates to:
+  /// **'Show “Back to today” when far away'**
+  String get timelineStyleBackToday;
+
+  /// Behavior toggle for Back to previous return ticket
+  ///
+  /// In en, this message translates to:
+  /// **'Show “Back to previous” after jumping'**
+  String get timelineStyleJumpBack;
+
+  /// Sample pinned diary title in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Autumn reading list'**
+  String get timelinePreviewPinnedTitle;
+
+  /// Sample draft title in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Notes from the café by the lake'**
+  String get timelinePreviewDraftTitle;
+
+  /// Sample anniversary chip in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Cat\'s 3rd birthday'**
+  String get timelinePreviewAnniversary;
+
+  /// Sample On This Day diary title in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'First snowfall of winter'**
+  String get timelinePreviewOtdTitle;
+
+  /// Sample today post title in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Morning run at the park'**
+  String get timelinePreviewPostBTitle;
+
+  /// Sample today post body in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Crisp air after yesterday\'s rain. Saw three golden retrievers chasing each other by the lotus pond.'**
+  String get timelinePreviewPostBBody;
+
+  /// Sample today post location in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'West Lake Park'**
+  String get timelinePreviewPostBLocation;
+
+  /// Sample rich post title in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Chestnuts by the lakeside'**
+  String get timelinePreviewPostATitle;
+
+  /// Sample rich post body in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Walked along the embankment for an hour before sunset. The willow leaves are turning gold.\nPicked up a warm paper bag of roasted chestnuts on the way home.'**
+  String get timelinePreviewPostABody;
+
+  /// Sample rich post location in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Lakeside'**
+  String get timelinePreviewPostALocation;
+
+  /// Sample notebook name in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get timelinePreviewPostANotebook;
+
+  /// Sample tag Walk in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Walk'**
+  String get timelinePreviewTagWalk;
+
+  /// Sample tag Winter in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Winter'**
+  String get timelinePreviewTagWinter;
+
+  /// Sample tag Run in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get timelinePreviewTagRun;
+
+  /// Sample comment 1 in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Shared half the chestnuts with the cat downstairs — it actually ate them.'**
+  String get timelinePreviewCommentA1;
+
+  /// Sample comment 2 in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Passed that stall again; prices went up, still bought a bag.'**
+  String get timelinePreviewCommentA2;
+
+  /// Sample quoted snippet in comment 2 of timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Picked up a warm paper bag of roasted chestnuts on the way home'**
+  String get timelinePreviewCommentA2Quote;
+
+  /// Sample comment 3 in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Went back to the lake today; the willows have shed all their leaves.'**
+  String get timelinePreviewCommentA3;
+
+  /// Sample comment 4 in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Rereading three weeks later, I still remember the lakeside wind and warm chestnuts.'**
+  String get timelinePreviewCommentA4;
+
+  /// Sample comment on today post in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Legs are still sore tonight, but in a great mood.'**
+  String get timelinePreviewCommentB1;
+
+  /// Sample completed todo 1 in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Organize November photos'**
+  String get timelinePreviewTodo1;
+
+  /// Sample completed todo 2 in timeline style preview
+  ///
+  /// In en, this message translates to:
+  /// **'Reply to studio email'**
+  String get timelinePreviewTodo2;
 }
 
 class _AppLocalizationsDelegate

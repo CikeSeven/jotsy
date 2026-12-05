@@ -53,6 +53,7 @@ class DiaryCardModeStyle {
   static DiaryCardModeStyle defaultsFor(DiaryCardMode mode) => switch (mode) {
     DiaryCardMode.list => listDefaults,
     DiaryCardMode.waterfall => waterfallDefaults,
+    DiaryCardMode.timeline => listDefaults,
   };
 
   /// 该模式可选的封面位置。
@@ -64,6 +65,7 @@ class DiaryCardModeStyle {
           DiaryCardCoverPosition.background,
           DiaryCardCoverPosition.hidden,
         ],
+        DiaryCardMode.timeline => DiaryCardCoverPosition.values,
       };
 
   final DiaryCardCoverPosition coverPosition;

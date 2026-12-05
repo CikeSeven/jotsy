@@ -161,4 +161,68 @@ void main() {
     );
     expect(await updates.first, ['后来']);
   });
+
+  test(
+    'watchDiaryBacklinkCounts aggregates counts with the same exclusions',
+    () async {
+      final targetA = await diary('目标 A');
+      final targetB = await diary('目标 B');
+      final linkA = DiaryLinkTarget.diary(targetA);
+      final linkB = DiaryLinkTarget.diary(targetB);
+
+      // 同一篇里重复引用目标 A 两次仍计为 1 篇，同时引用目标 B 计入 B。
+      final multiDoc = encodeDiaryBlocks({
+        'document': {
+          'type': 'page',
+          'children': [
+            {
+              'type': 'paragraph',
+              'data': {
+                'delta': [
+                  {
+                    'insert': '一',
+                    'attributes': {'href': linkA.toHref()},
+                  },
+                  {
+                    'insert': '二',
+                    'attributes': {'href': linkA.toHref()},
+                  },
+                ],
+              },
+            },
+            {'type': 'link_card', 'data': diaryLinkCardData(linkB, 'B')},
+          ],
+        },
+      });
+      await diary('合集', content: multiDoc);
+      await diary('单引', content: linking(linkA, card: true));
+      // 自身引用、纯文本字面量、未解封胶囊与回收站均不计入。
+      await db.updateDiaryContent(
+        diaryId: targetA,
+        contentDocJson: linking(linkA),
+        contentText: '目标 A',
+      );
+      await diary(
+        '纯文本',
+        content: encodeDiaryBlocks(
+          diaryBlocksFromPlainText('提及 "${linkA.toHref()}" 只是文本'),
+        ),
+      );
+      await diary(
+        '未解封',
+        content: linking(linkA),
+        unlockAt: DateTime.now().add(const Duration(days: 3)),
+      );
+      final hidden = await db.createNotebook(
+        name: '私密',
+        visibility: NotebookVisibility.hidden,
+      );
+      await diary('私密', content: linking(linkA), notebookIds: [hidden]);
+      final deletedId = await diary('已删', content: linking(linkA));
+      await db.softDeleteDiary(deletedId);
+
+      final counts = await db.watchDiaryBacklinkCounts().first;
+      expect(counts, <String, int>{targetA: 2, targetB: 1});
+    },
+  );
 }

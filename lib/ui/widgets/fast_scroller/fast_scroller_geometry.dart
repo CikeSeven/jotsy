@@ -53,16 +53,98 @@ class FastScrollSection {
 ///   附近布局出来后再由调用方校正。
 /// - 读数来自上一次布局：滚动位置刚变、还没重新布局时，用新位置配旧布局，
 ///   结果仍连续，下一帧即准确。
+/// 逻辑项序（如第 i 篇日记）与 sliver 子项序（如第 r 行）之间的单调映射。
+///
+/// 普通列表 / 瀑布流中 1 个 sliver 子项 = 1 篇日记，不需要传入；时间线布局中
+/// sliver 同时包含日期锚、月份卡、待办行等非日记行，传入本映射后快速滚动条按
+/// 真实行序换算，避免把多行总高摊成单行估算导致拖动抖动或半途停住。
+@immutable
+class FastScrollItemMap {
+  const FastScrollItemMap({
+    required this.sliverChildCount,
+    required this.rowIndicesOfItems,
+  });
+
+  /// sliver 当前的总子项数（含非日记行）。
+  final int sliverChildCount;
+
+  /// 第 `i` 篇已加载项在 sliver 中的子项下标（严格递增，长度 = loadedCount）。
+  final List<int> rowIndicesOfItems;
+
+  int get loadedItemCount => rowIndicesOfItems.length;
+
+  /// 连续项序 `itemIndex` ∈ [0, loadedItemCount] → 连续 sliver 行序 ∈ [0, sliverChildCount]。
+  double sliverIndexForItem(double itemIndex) {
+    final n = rowIndicesOfItems.length;
+    if (n == 0 || sliverChildCount <= 0) {
+      return 0;
+    }
+    if (itemIndex <= 0) {
+      return rowIndicesOfItems.first.toDouble();
+    }
+    if (itemIndex >= n) {
+      return sliverChildCount.toDouble();
+    }
+    final i = itemIndex.floor();
+    final t = itemIndex - i;
+    final startRow = rowIndicesOfItems[i].toDouble();
+    final endRow = i + 1 < n
+        ? rowIndicesOfItems[i + 1].toDouble()
+        : sliverChildCount.toDouble();
+    return startRow + t * (endRow - startRow);
+  }
+
+  /// 连续 sliver 行序 `rowIndex` ∈ [0, sliverChildCount] → 连续项序 ∈ [0, loadedItemCount]。
+  double itemIndexForSliver(double rowIndex) {
+    final n = rowIndicesOfItems.length;
+    if (n == 0 || sliverChildCount <= 0) {
+      return 0;
+    }
+    if (rowIndex <= rowIndicesOfItems.first) {
+      return 0;
+    }
+    if (rowIndex >= sliverChildCount) {
+      return n.toDouble();
+    }
+    var low = 0;
+    var high = n - 1;
+    while (low < high) {
+      final mid = (low + high + 1) >> 1;
+      if (rowIndicesOfItems[mid] <= rowIndex) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    final startRow = rowIndicesOfItems[low].toDouble();
+    final endRow = low + 1 < n
+        ? rowIndicesOfItems[low + 1].toDouble()
+        : sliverChildCount.toDouble();
+    final span = endRow - startRow;
+    if (span <= 0) {
+      return low.toDouble();
+    }
+    return low + ((rowIndex - startRow) / span).clamp(0.0, 1.0);
+  }
+}
+
 class FastScrollListGeometry {
-  FastScrollListGeometry._(this._sliver, this.loadedCount, this.pinnedExtent);
+  FastScrollListGeometry._(
+    this._sliver,
+    this.loadedCount,
+    this.pinnedExtent,
+    this.itemMap,
+  );
 
   /// 在 [context] 下（只沿 sliver 往下找，不进入卡片内部）找第一个多子
   /// sliver；列表还没布局（加载中、空态）或是横向的时为 null。
-  /// [loadedCount] 为交给列表的项数（渲染对象不公开子项总数）。
+  /// [loadedCount] 为交给列表的逻辑项数（渲染对象不公开子项总数）；
+  /// 当 sliver 含非逻辑项的行时同时传入 [itemMap]。
   static FastScrollListGeometry? of(
     BuildContext? context,
     int loadedCount, {
     double pinnedExtent = 0,
+    FastScrollItemMap? itemMap,
   }) {
     final root = context?.findRenderObject();
     final sliver = root == null ? null : _findList(root);
@@ -72,7 +154,18 @@ class FastScrollListGeometry {
         sliver.constraints.axis != Axis.vertical) {
       return null;
     }
-    return FastScrollListGeometry._(sliver, loadedCount, pinnedExtent);
+    final validMap =
+        itemMap != null &&
+            itemMap.loadedItemCount == loadedCount &&
+            itemMap.sliverChildCount > 0
+        ? itemMap
+        : null;
+    return FastScrollListGeometry._(
+      sliver,
+      loadedCount,
+      pinnedExtent,
+      validMap,
+    );
   }
 
   static RenderSliverMultiBoxAdaptor? _findList(RenderObject node) {
@@ -91,8 +184,21 @@ class FastScrollListGeometry {
 
   final RenderSliverMultiBoxAdaptor _sliver;
 
-  /// 已交给列表的项数（已加载的篇数）。
+  /// 已交给列表的逻辑项数（已加载的篇数）。
   final int loadedCount;
+
+  /// 逻辑项与 sliver 行序的映射；普通列表与瀑布流为 null（1:1 对应）。
+  final FastScrollItemMap? itemMap;
+
+  /// sliver 实际子项数（含非日记行）。
+  int get sliverCount => itemMap?.sliverChildCount ?? loadedCount;
+
+  /// sliver 是否已经真正布局到最后一行（用于拖到底时避免停在估算边界前）。
+  bool get hasReachedEnd {
+    if (sliverCount <= 0) return true;
+    final last = _sliver.lastChild;
+    return last != null && _sliver.indexOf(last) >= sliverCount - 1;
+  }
 
   /// 列表在整个滚动视图里的起点：前面各 sliver 的滚动范围之和。
   double get start => _sliver.constraints.precedingScrollExtent;
@@ -103,9 +209,15 @@ class FastScrollListGeometry {
   /// 顶线以上始终固定的栏（标签栏等）的高度，见类注释。
   final double pinnedExtent;
 
-  /// 每项平均占的滚动距离（瀑布流为每项摊到的距离）。
+  /// 每篇逻辑项平均占的滚动距离（用于估算未加载篇目的剩余范围）。
   double get averageExtent {
     final count = loadedCount;
+    return count == 0 ? 0 : extent / count;
+  }
+
+  /// 每个 sliver 子项平均占的滚动距离（用于估算未布局 sliver 行的偏移与限步）。
+  double get averageRowExtent {
+    final count = sliverCount;
     return count == 0 ? 0 : extent / count;
   }
 
@@ -172,47 +284,67 @@ class FastScrollListGeometry {
     return current.height;
   }
 
-  /// 滚动位置为 [pixels] 时顶线所在的连续项序。列表还没滚到顶线（上面还有
-  /// 顶栏、日记本头部）时为 0。顶线在已布局范围之外时按平均高度推算。
+  /// 滚动位置为 [pixels] 时顶线所在的连续逻辑项序。列表还没滚到顶线（上面还有
+  /// 顶栏、日记本头部）时为 0。顶线在已布局范围之外时按 sliver 行均高推算，再
+  /// 经 [itemMap] 折算回逻辑项序。
   double indexAt(double pixels) {
     final line = pixels - start + pinnedExtent;
     if (line <= 0 || loadedCount == 0) {
       return 0;
     }
-    final average = averageExtent;
+    final averageRow = averageRowExtent;
     final placed = _placed();
+    final double rowIndex;
     if (placed.isEmpty) {
-      return average > 0 ? line / average : 0;
+      rowIndex = averageRow > 0 ? line / averageRow : 0;
+    } else if (line < placed.first.top) {
+      final back = averageRow > 0
+          ? (placed.first.top - line) / averageRow
+          : 0.0;
+      rowIndex = math.max(0.0, placed.first.index - back);
+    } else {
+      // 最后一个上缘不低于顶线的项。
+      var k = 0;
+      while (k + 1 < placed.length && placed[k + 1].top <= line) {
+        k++;
+      }
+      final current = placed[k];
+      final step = _stepAfter(placed, k);
+      final into = line - current.top;
+      if (into <= step) {
+        rowIndex = current.index + (step > 0 ? into / step : 0.0);
+      } else {
+        // 顶线越过了已布局的最后一项。
+        final ahead = averageRow > 0 ? (into - step) / averageRow : 0.0;
+        rowIndex = current.index + 1 + ahead;
+      }
     }
-    if (line < placed.first.top) {
-      final back = average > 0 ? (placed.first.top - line) / average : 0.0;
-      return math.max(0.0, placed.first.index - back);
+    final map = itemMap;
+    if (map == null) {
+      return rowIndex;
     }
-    // 最后一个上缘不低于顶线的项。
-    var k = 0;
-    while (k + 1 < placed.length && placed[k + 1].top <= line) {
-      k++;
+    if (rowIndex <= map.sliverChildCount) {
+      return map.itemIndexForSliver(rowIndex);
     }
-    final current = placed[k];
-    final step = _stepAfter(placed, k);
-    final into = line - current.top;
-    if (into <= step) {
-      return current.index + (step > 0 ? into / step : 0.0);
-    }
-    // 顶线越过了已布局的最后一项。
-    final ahead = average > 0 ? (into - step) / average : 0.0;
-    return current.index + 1 + ahead;
+    final ratio = loadedCount / map.sliverChildCount;
+    return loadedCount + (rowIndex - map.sliverChildCount) * ratio;
   }
 
-  /// 第 [index] 项（连续值）落到顶线时的滚动位置，与 [indexAt] 互逆。
-  /// [exact] 为 true 表示这一项已布局、位置是精确的；否则是估算，项还可能
+  /// 第 [index] 项（连续逻辑项序）落到顶线时的滚动位置，与 [indexAt] 互逆。
+  /// [exact] 为 true 表示目标行已布局、位置是精确的；否则是估算，项还可能
   /// 在已加载的范围之外（超出时位置也超过当前最大滚动范围）。
   ({double pixels, bool exact}) pixelsFor(double index) {
     if (index <= 0) {
       return (pixels: 0, exact: true);
     }
-    final whole = index.floor();
-    final fraction = index - whole;
+    final map = itemMap;
+    if (map != null && index >= loadedCount) {
+      final extra = (index - loadedCount) * averageExtent;
+      return (pixels: start + extent + extra - pinnedExtent, exact: false);
+    }
+    final rowIndex = map == null ? index : map.sliverIndexForItem(index);
+    final whole = rowIndex.floor();
+    final fraction = rowIndex - whole;
     final placed = _placed();
     _Placed? nearest;
     for (var k = 0; k < placed.length; k++) {
@@ -226,10 +358,10 @@ class FastScrollListGeometry {
         nearest = entry;
       }
     }
-    final average = averageExtent;
+    final averageRow = averageRowExtent;
     final offset = nearest == null
-        ? index * average
-        : nearest.top + (index - nearest.index) * average;
+        ? rowIndex * averageRow
+        : nearest.top + (rowIndex - nearest.index) * averageRow;
     return (pixels: start + offset - pinnedExtent, exact: false);
   }
 }

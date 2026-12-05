@@ -114,6 +114,18 @@ class _CalendarPageController {
             listId: _state.ref.read(todoSettingsProvider).defaultListId,
           ),
         );
+      case CalendarDayAction.viewInTimeline:
+        final settings = _state.ref.read(settingsServiceProvider).asData?.value;
+        if (settings != null &&
+            settings.diaryLayoutModeRaw != DiaryLayoutMode.timeline.name) {
+          await settings.setDiaryLayoutModeRaw(DiaryLayoutMode.timeline.name);
+        }
+        _state.ref
+            .read(timelineJumpRequestProvider.notifier)
+            .jumpToDay(normalizedDay);
+        _state.ref
+            .read(homeTabRequestProvider.notifier)
+            .request(HomeTab.diaries);
     }
   }
 

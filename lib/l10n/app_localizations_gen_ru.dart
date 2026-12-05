@@ -25213,4 +25213,1179 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get diaryQuotePickerAdd => 'Добавить комментарий к фрагменту';
+
+  @override
+  String get diaryLayoutTimeline => 'Хронология';
+
+  @override
+  String get diaryTimelineSortNotice =>
+      'Хронология идёт по времени или порядку книги';
+
+  @override
+  String get onboardingLayoutTimelineTitle => 'Хронология';
+
+  @override
+  String get onboardingLayoutTimelineDesc =>
+      'Лента записей с датами и настроением';
+
+  @override
+  String timelinePinnedHeader(int count) {
+    return 'Закреплено · $count';
+  }
+
+  @override
+  String get timelineComposerPrompt => 'О чём вы думаете сейчас…';
+
+  @override
+  String get timelineComposerPhotoTooltip => 'Запись с фото';
+
+  @override
+  String get timelineComposerVoiceTooltip => 'Голосовая запись';
+
+  @override
+  String timelineDraftResumeTitle(String title) {
+    return 'Продолжить «$title»';
+  }
+
+  @override
+  String get timelineDraftResumeUntitled => 'Продолжить черновик';
+
+  @override
+  String timelineDraftUpdatedMeta(String time) {
+    return 'Черновик · $time';
+  }
+
+  @override
+  String get timelineOnThisDayTitle => 'В этот день';
+
+  @override
+  String get timelineOnThisWeekTitle => 'В эту неделю';
+
+  @override
+  String timelineOtdYearsAgo(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years года назад',
+      many: '$years лет назад',
+      few: '$years года назад',
+      one: '$years год назад',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timelineOtdDismissToday => 'Скрыть на сегодня';
+
+  @override
+  String timelineDayStats(int entries, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries записи',
+      many: '$entries записей',
+      few: '$entries записи',
+      one: '$entries запись',
+    );
+    return '$_temp0 · $words сл.';
+  }
+
+  @override
+  String timelineStreakBadge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Серия $days дня',
+      many: 'Серия $days дней',
+      few: 'Серия $days дня',
+      one: 'Серия $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineWeekLabel(int week) {
+    return 'Неделя $week';
+  }
+
+  @override
+  String timelineChapterAnchorBadge(String number) {
+    return 'Гл. $number';
+  }
+
+  @override
+  String get timelineDayMoodPrefix => 'Настроение дня';
+
+  @override
+  String get timelineMonthMoodCaption => 'Настроение за месяц · Ниже → Выше';
+
+  @override
+  String timelineMonthMoodCaptionFiltered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Найдено $count записи',
+      many: 'Найдено $count записей',
+      few: 'Найдены $count записи',
+      one: 'Найдена $count запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineMonthStatsSummary(int entries, String words, int photos) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries записи',
+      many: '$entries записей',
+      few: '$entries записи',
+      one: '$entries запись',
+    );
+    return '$_temp0 · $words сл. · $photos фото';
+  }
+
+  @override
+  String timelineMonthStatsNoPhotos(int entries, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries записи',
+      many: '$entries записей',
+      few: '$entries записи',
+      one: '$entries запись',
+    );
+    return '$_temp0 · $words сл.';
+  }
+
+  @override
+  String timelineMonthRibbonDayTooltip(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи',
+      many: '$count записей',
+      few: '$count записи',
+      one: '$count запись',
+    );
+    return '$date · $_temp0';
+  }
+
+  @override
+  String timelineTodosCompletedSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Выполнено $count задачи',
+      many: 'Выполнено $count задач',
+      few: 'Выполнены $count задачи',
+      one: 'Выполнена $count задача',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineHabitsCheckInSummary(int done, int total) {
+    return 'Привычки $done/$total';
+  }
+
+  @override
+  String get timelineHabitCompletedLabel => 'Привычка';
+
+  @override
+  String get timelineWeeklyRecapTitle => 'Итоги недели';
+
+  @override
+  String timelineWeeklyRecapPastTitle(int week) {
+    return 'Итоги недели $week';
+  }
+
+  @override
+  String get timelineWeeklyRecapAction => 'Подвести итоги с ИИ';
+
+  @override
+  String timelineWeeklyRecapSubtitle(int entries, String words) {
+    String _temp0 = intl.Intl.pluralLogic(
+      entries,
+      locale: localeName,
+      other: '$entries записи',
+      many: '$entries записей',
+      few: '$entries записи',
+      one: '$entries запись',
+    );
+    return '$_temp0 · $words сл.';
+  }
+
+  @override
+  String get timelineCapsuleSealedTitle => 'Капсула времени';
+
+  @override
+  String timelineCapsuleUnlockDate(String date) {
+    return 'Откроется $date';
+  }
+
+  @override
+  String timelineCapsuleDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Осталось $days дня',
+      many: 'Осталось $days дней',
+      few: 'Осталось $days дня',
+      one: 'Остался $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCapsuleLockedOnlyHint(String date) {
+    return 'Запечатана до $date';
+  }
+
+  @override
+  String get timelineCapsuleUnlockedTodayBadge => 'Открылась сегодня';
+
+  @override
+  String timelineCapsuleSealedMeta(String date, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'ждали $days дня',
+      many: 'ждали $days дней',
+      few: 'ждали $days дня',
+      one: 'ждали $days день',
+    );
+    return 'Запечатана $date · $_temp0';
+  }
+
+  @override
+  String get timelineCapsuleOpenLetter => 'Открыть письмо';
+
+  @override
+  String get timelinePeriodDawn => 'Раннее утро';
+
+  @override
+  String get timelinePeriodMorning => 'Утро';
+
+  @override
+  String get timelinePeriodNoon => 'Полдень';
+
+  @override
+  String get timelinePeriodAfternoon => 'День';
+
+  @override
+  String get timelinePeriodEvening => 'Вечер';
+
+  @override
+  String get timelinePeriodNight => 'Поздний вечер';
+
+  @override
+  String get timelinePeriodLateNight => 'Глубокая ночь';
+
+  @override
+  String get timelineExpandInline => 'Развернуть';
+
+  @override
+  String get timelineCollapseInline => 'Свернуть';
+
+  @override
+  String get timelineReadFullEntry => 'Читать полностью';
+
+  @override
+  String get timelineLongArticleBadge => 'Лонгрид';
+
+  @override
+  String timelineLongArticleMeta(String words, int minutes) {
+    return '$words сл. · ~$minutes мин';
+  }
+
+  @override
+  String timelineChecklistRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ещё $count пункта',
+      many: 'Ещё $count пунктов',
+      few: 'Ещё $count пункта',
+      one: 'Ещё $count пункт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timelineLongImageBadge => 'Длинное';
+
+  @override
+  String timelinePhotoCountBadge(int count) {
+    return '$count фото';
+  }
+
+  @override
+  String timelineMultiAudioSummary(int count, String duration) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи',
+      many: '$count записей',
+      few: '$count записи',
+      one: '$count запись',
+    );
+    return '$_temp0 · $duration';
+  }
+
+  @override
+  String timelineMindMapNodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count узла',
+      many: '$count узлов',
+      few: '$count узла',
+      one: '$count узел',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineBacklinksChip(int count) {
+    return 'Упомянута $count';
+  }
+
+  @override
+  String timelineWordCountChip(String words) {
+    return '$words сл.';
+  }
+
+  @override
+  String get timelineCommentsAction => 'Коммент.';
+
+  @override
+  String timelineCommentsViewAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count комментария',
+      many: '$count комментариев',
+      few: '$count комментария',
+      one: '$count комментарий',
+    );
+    return 'Все $_temp0';
+  }
+
+  @override
+  String timelineCommentsExpandMore(int count) {
+    return 'Показать ещё $count';
+  }
+
+  @override
+  String get timelineCommentsCollapse => 'Свернуть комментарии';
+
+  @override
+  String get timelineCommentWrittenSameDay => 'В тот же день';
+
+  @override
+  String timelineCommentWrittenDaysAfter(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Через $days дня',
+      many: 'Через $days дней',
+      few: 'Через $days дня',
+      one: 'Через $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentWrittenWeeksAfter(int weeks) {
+    String _temp0 = intl.Intl.pluralLogic(
+      weeks,
+      locale: localeName,
+      other: 'Через $weeks недели',
+      many: 'Через $weeks недель',
+      few: 'Через $weeks недели',
+      one: 'Через $weeks неделю',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentWrittenMonthsAfter(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'Через $months месяца',
+      many: 'Через $months месяцев',
+      few: 'Через $months месяца',
+      one: 'Через $months месяц',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentWrittenYearsAfter(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: 'Через $years года',
+      many: 'Через $years лет',
+      few: 'Через $years года',
+      one: 'Через $years год',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineCommentQuotePrefix(String quote) {
+    return 'Цитата «$quote»';
+  }
+
+  @override
+  String get timelineJumpTitle => 'Перейти к…';
+
+  @override
+  String timelineJumpSummary(int count, String date) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи',
+      many: '$count записей',
+      few: '$count записи',
+      one: '$count запись',
+    );
+    return '$_temp0 · с $date';
+  }
+
+  @override
+  String get timelineJumpOpenInCalendar => 'Открыть в календаре';
+
+  @override
+  String get calendarActionViewInTimeline => 'Открыть в хронологии';
+
+  @override
+  String get timelineJumpQuickToday => 'Сегодня';
+
+  @override
+  String get timelineJumpQuickYesterday => 'Вчера';
+
+  @override
+  String get timelineJumpQuickWeekAgo => 'Неделю назад';
+
+  @override
+  String get timelineJumpQuickMonthAgo => 'Месяц назад';
+
+  @override
+  String get timelineJumpQuickYearAgo => 'Год назад';
+
+  @override
+  String get timelineJumpQuickEarliest => 'Самая ранняя';
+
+  @override
+  String timelineJumpMonthCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get timelineJumpLegendEmpty => 'Нет записей';
+
+  @override
+  String get timelineJumpLegendHasEntries => 'Есть записи';
+
+  @override
+  String get timelineJumpLegendSelected => 'Текущий';
+
+  @override
+  String timelineJumpNearestNotice(String date, String target) {
+    return 'За $date записей нет, переход к $target';
+  }
+
+  @override
+  String timelineJumpBackTo(String date) {
+    return 'Назад к $date';
+  }
+
+  @override
+  String get timelineJumpBackToOrigin => 'Вернуться';
+
+  @override
+  String get timelineBackToToday => 'К сегодняшнему дню';
+
+  @override
+  String get timelineChapterDirectoryTitle => 'Оглавление';
+
+  @override
+  String timelineChapterEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записи',
+      many: '$count записей',
+      few: '$count записи',
+      one: '$count запись',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get timelineWideHintNavigate => 'Выбор';
+
+  @override
+  String get timelineWideHintEdit => 'Ред.';
+
+  @override
+  String get timelineWideHintClear => 'Снять';
+
+  @override
+  String timelineAnchorSemantics(String date) {
+    return 'Якорь даты $date';
+  }
+
+  @override
+  String get timelineStyleTabPresets => 'Пресеты';
+
+  @override
+  String get timelineStyleTabLook => 'Вид';
+
+  @override
+  String get timelineStyleTabRail => 'Линия и даты';
+
+  @override
+  String get timelineStyleTabContent => 'Контент';
+
+  @override
+  String get timelineStyleTabComments => 'Комментарии';
+
+  @override
+  String get timelineStyleTabInsert => 'Вставки';
+
+  @override
+  String get timelineStyleTabInteraction => 'Действия';
+
+  @override
+  String get timelineStyleBehaviorBadge => 'Поведение';
+
+  @override
+  String get timelinePresetClassicDesc =>
+      'По умолчанию: облачка, лица настроения, по дням, 6 строк, 1 комм.';
+
+  @override
+  String get timelinePresetCompactDesc =>
+      'Компактнее: малые точки, 3 строки текста, без комментариев';
+
+  @override
+  String get timelinePresetMagazineDesc =>
+      'Просторные карточки, крупное фото, 8 строк текста';
+
+  @override
+  String get timelinePresetMinimalDesc =>
+      'Без рамок, пунктирная линия, только время и текст';
+
+  @override
+  String get timelinePresetGalleryDesc =>
+      'Фото на первом плане: превью в узле, крупное фото, 2 строки';
+
+  @override
+  String get timelinePresetStickyDesc =>
+      'Малое скругление, оттенок настроения, эмодзи-узлы';
+
+  @override
+  String get timelinePresetJournalDesc =>
+      'Метки дат, пунктир, 3 комментария веткой';
+
+  @override
+  String get timelinePresetMoodDesc =>
+      'Крупные узлы настроения и мягкий фон в тон';
+
+  @override
+  String get timelinePresetGlassDesc =>
+      'Стеклянные карточки (нужен фон в разделе дневника)';
+
+  @override
+  String get timelineStyleSectionCard => 'Карточка';
+
+  @override
+  String get timelineStyleCardInheritNote =>
+      'Стиль, пресеты и сохранённые стили ленты хранятся отдельно и не влияют на список и каскад.';
+
+  @override
+  String get timelineStyleMaterial => 'Форма карточки';
+
+  @override
+  String get timelineStyleMaterialSub =>
+      'Облачко сужает уголок в сторону узла линии';
+
+  @override
+  String get timelineStyleMaterialBubble => 'Облачко';
+
+  @override
+  String get timelineStyleMaterialCard => 'Карточка';
+
+  @override
+  String get timelineStyleMaterialFlat => 'Плоская';
+
+  @override
+  String get timelineStyleRadius => 'Скругление';
+
+  @override
+  String get timelineStyleTint => 'Оттенок фона';
+
+  @override
+  String get timelineStyleTintTheme => 'По теме';
+
+  @override
+  String get timelineStyleTintMood => 'Тон настроения';
+
+  @override
+  String get timelineStyleDensity => 'Плотность';
+
+  @override
+  String get timelineStyleDensitySub =>
+      'Меняет отступы внутри карточек и между записями';
+
+  @override
+  String get timelineStyleDensityCompact => 'Плотно';
+
+  @override
+  String get timelineStyleDensityStandard => 'Обычно';
+
+  @override
+  String get timelineStyleDensityRelaxed => 'Свободно';
+
+  @override
+  String get timelineStyleSectionRailNode => 'Линия и узлы';
+
+  @override
+  String get timelineStyleRail => 'Линия';
+
+  @override
+  String get timelineStyleRailSolid => 'Сплошная';
+
+  @override
+  String get timelineStyleRailDashed => 'Пунктир';
+
+  @override
+  String get timelineStyleRailNone => 'Скрыть';
+
+  @override
+  String get timelineStyleTodayRail => 'Подсветить сегодняшний участок';
+
+  @override
+  String get timelineStyleTodayRailSub => 'Отмечает текущую позицию';
+
+  @override
+  String get timelineStyleNode => 'Узел';
+
+  @override
+  String get timelineStyleNodeSub =>
+      '«Символ» показывает ваш знак настроения; «Фото» при отсутствии фото становится точкой';
+
+  @override
+  String get timelineStyleNodeFace => 'Лицо';
+
+  @override
+  String get timelineStyleNodeEmoji => 'Символ';
+
+  @override
+  String get timelineStyleNodeDot => 'Точка';
+
+  @override
+  String get timelineStyleNodeTime => 'Время';
+
+  @override
+  String get timelineStyleNodeThumb => 'Фото';
+
+  @override
+  String get timelineStyleNodeSize => 'Размер узла';
+
+  @override
+  String get timelineStyleSizeS => 'Мал.';
+
+  @override
+  String get timelineStyleSizeM => 'Сред.';
+
+  @override
+  String get timelineStyleSizeL => 'Круп.';
+
+  @override
+  String get timelineStyleHalo => 'Пульсирующий ореол у последней записи';
+
+  @override
+  String get timelineStyleHaloSub => 'Отключается при уменьшении анимации';
+
+  @override
+  String get timelineStyleSectionDates => 'Даты';
+
+  @override
+  String get timelineStyleAnchor => 'Якорь даты';
+
+  @override
+  String get timelineStyleAnchorSub =>
+      'При скрытии дата переносится к времени каждой записи';
+
+  @override
+  String get timelineStyleAnchorBig => 'Крупная дата';
+
+  @override
+  String get timelineStyleAnchorLabel => 'Метка даты';
+
+  @override
+  String get timelineStyleAnchorNone => 'Скрыть';
+
+  @override
+  String get timelineStyleGroup => 'Группировка';
+
+  @override
+  String get timelineStyleGroupSub =>
+      'Начало недели совпадает с настройкой календаря';
+
+  @override
+  String get timelineStyleGroupDay => 'По дням';
+
+  @override
+  String get timelineStyleGroupWeek => 'По неделям';
+
+  @override
+  String get timelineStyleGroupMonth => 'По месяцам';
+
+  @override
+  String get timelineStyleWeekday => 'Показывать день недели';
+
+  @override
+  String get timelineStyleLunar => 'Показывать лунный календарь';
+
+  @override
+  String get timelineStyleLunarSub => 'Показывается только с крупной датой';
+
+  @override
+  String get timelineStyleDayStats => 'Показывать число записей и слов за день';
+
+  @override
+  String get timelineStyleMonthCard => 'Разделитель месяцев';
+
+  @override
+  String get timelineStyleMonthCardMood => 'Лента настроения';
+
+  @override
+  String get timelineStyleMonthCardStats => 'Только статистика';
+
+  @override
+  String get timelineStyleMonthCardNone => 'Скрыть';
+
+  @override
+  String get timelineStyleTimeFmt => 'Формат времени';
+
+  @override
+  String get timelineStyleTimeFmtClock => '21:40';
+
+  @override
+  String get timelineStyleTimeFmtRelative => '3 ч назад';
+
+  @override
+  String get timelineStyleTimeFmtPeriod => 'Вечер';
+
+  @override
+  String get timelineStyleSectionTitleBody => 'Заголовок и текст';
+
+  @override
+  String get timelineStyleUntitled => 'Без заголовка';
+
+  @override
+  String get timelineStyleUntitledBody => 'Сразу текст';
+
+  @override
+  String get timelineStyleUntitledFirst => 'Первая строка — заголовок';
+
+  @override
+  String get timelineStyleLines => 'Макс. строк текста';
+
+  @override
+  String get timelineStyleLinesSub =>
+      'Записи длиннее 1 500 слов всегда сворачиваются';
+
+  @override
+  String timelineStyleLinesValue(int count) {
+    return '$count стр.';
+  }
+
+  @override
+  String get timelineStyleFullText => 'Весь';
+
+  @override
+  String get timelineStyleExpand => 'Кнопка «Развернуть»';
+
+  @override
+  String get timelineStyleExpandInline => 'На месте';
+
+  @override
+  String get timelineStyleExpandOpen => 'Открыть запись';
+
+  @override
+  String get timelineStyleSectionMedia => 'Медиа';
+
+  @override
+  String get timelineStyleImgLayout => 'Фотографии';
+
+  @override
+  String get timelineStyleImgLayoutGrid => 'Сетка';
+
+  @override
+  String get timelineStyleImgLayoutHero => 'Крупное';
+
+  @override
+  String get timelineStyleImgLayoutStrip => 'Лента';
+
+  @override
+  String get timelineStyleImgLayoutNone => 'Скрыть';
+
+  @override
+  String get timelineStyleImgMax => 'Максимум фото';
+
+  @override
+  String get timelineStyleImgMaxSub =>
+      'Остальные отмечаются как «+N» на последней ячейке';
+
+  @override
+  String get timelineStyleMediaPlay => 'Воспроизводить аудио и видео здесь';
+
+  @override
+  String get timelineStyleMediaPlaySub =>
+      'Если выключено, показывается только длительность';
+
+  @override
+  String get timelineStyleSectionInfo => 'Сведения';
+
+  @override
+  String get timelineStyleInfoNote => 'Выберите отображаемые поля';
+
+  @override
+  String get timelineStyleInfoShow => 'Показать';
+
+  @override
+  String get timelineStyleChipWeather => 'Погода';
+
+  @override
+  String get timelineStyleChipLocation => 'Место';
+
+  @override
+  String get timelineStyleChipNotebook => 'Тетрадь';
+
+  @override
+  String get timelineStyleChipTags => 'Теги';
+
+  @override
+  String get timelineStyleChipEnergy => 'Энергия';
+
+  @override
+  String get timelineStyleChipWords => 'Слова';
+
+  @override
+  String get timelineStyleChipLinks => 'Упоминания';
+
+  @override
+  String get timelineStyleTagMax => 'Макс. тегов';
+
+  @override
+  String get timelineStyleTagMaxSub => 'Лишние сворачиваются в +N';
+
+  @override
+  String get timelineStyleSectionCommentQty => 'Количество';
+
+  @override
+  String get timelineStyleCommentDisabledNote =>
+      'Скрыто, если функция комментариев отключена';
+
+  @override
+  String get timelineStyleCommentCount => 'На запись';
+
+  @override
+  String get timelineStyleCommentCountSub =>
+      'При 0 внизу показывается только счётчик';
+
+  @override
+  String timelineStyleCommentCountValue(int count) {
+    return '$count';
+  }
+
+  @override
+  String get timelineStyleAllItems => 'Все';
+
+  @override
+  String get timelineStyleCommentPick => 'Какие показывать';
+
+  @override
+  String get timelineStyleCommentPickLatest => 'Последние';
+
+  @override
+  String get timelineStyleCommentPickEarliest => 'Ранние';
+
+  @override
+  String get timelineStyleCommentPickEnds => 'Первый + новые';
+
+  @override
+  String get timelineStyleCommentOrder => 'Порядок';
+
+  @override
+  String get timelineStyleCommentOrderAsc => 'Сначала старые';
+
+  @override
+  String get timelineStyleCommentOrderDesc => 'Сначала новые';
+
+  @override
+  String get timelineStyleCommentMore => 'Если есть ещё';
+
+  @override
+  String get timelineStyleCommentMoreLink => '«Все N комм. ›»';
+
+  @override
+  String get timelineStyleCommentMoreExpand => 'Развернуть здесь';
+
+  @override
+  String get timelineStyleSectionCommentLook => 'Оформление';
+
+  @override
+  String get timelineStyleCommentStyle => 'Стиль';
+
+  @override
+  String get timelineStyleCommentStyleBlock => 'Блок';
+
+  @override
+  String get timelineStyleCommentStyleThread => 'Ветка';
+
+  @override
+  String get timelineStyleCommentStyleBubble => 'Облачко';
+
+  @override
+  String get timelineStyleCommentLines => 'Макс. строк';
+
+  @override
+  String get timelineStyleCommentTime => 'Время';
+
+  @override
+  String get timelineStyleCommentTimeAfter => 'Через N дн.';
+
+  @override
+  String get timelineStyleCommentTimeDate => 'Точная дата';
+
+  @override
+  String get timelineStyleCommentMood => 'Настроение комментария';
+
+  @override
+  String get timelineStyleCommentImages => 'Изображения в комментариях';
+
+  @override
+  String get timelineStyleCommentQuote => 'Показывать цитату';
+
+  @override
+  String get timelineStyleCommentQuoteSub =>
+      'Добавляет процитированный фрагмент записи';
+
+  @override
+  String get timelineStyleSectionTop => 'Сверху';
+
+  @override
+  String get timelineStyleComposer => 'Быстрая запись «Сейчас»';
+
+  @override
+  String get timelineStyleDrafts => 'Показывать «Продолжить» для черновиков';
+
+  @override
+  String get timelineStylePinned => 'Лента закреплённых';
+
+  @override
+  String get timelineStylePinnedSub =>
+      'Закреплённые не нарушают хронологию и остаются на своём месте с меткой';
+
+  @override
+  String get timelineStylePinnedMax => 'Макс. в ленте';
+
+  @override
+  String get timelineStyleSectionRecap => 'Воспоминания';
+
+  @override
+  String get timelineStyleOtd => 'В этот день';
+
+  @override
+  String get timelineStyleOtdRange => 'Период';
+
+  @override
+  String get timelineStyleOtdRangeDay => 'Тот же день';
+
+  @override
+  String get timelineStyleOtdRangeWeek => 'Та же неделя';
+
+  @override
+  String get timelineStyleWeekly => 'Итоги недели';
+
+  @override
+  String get timelineStyleWeeklySub =>
+      'По умолчанию выкл.; нужен ИИ-помощник, появляется на границе недель';
+
+  @override
+  String get timelineStyleSectionDay => 'За день';
+
+  @override
+  String get timelineStyleTodos => 'Выполненные задачи и привычки';
+
+  @override
+  String get timelineStyleTodosSub => 'Скрыто, если функция задач отключена';
+
+  @override
+  String get timelineStyleTodosFold => 'Свернуть в строку';
+
+  @override
+  String get timelineStyleTodosList => 'Показать списком';
+
+  @override
+  String get timelineStyleTodosNone => 'Скрыть';
+
+  @override
+  String get timelineStyleDayChips => 'Чипы годовщин и праздников';
+
+  @override
+  String get timelineStyleCapsule => 'Запечатанные капсулы';
+
+  @override
+  String get timelineStyleCapsuleCountdown => 'Отсчёт и прогресс';
+
+  @override
+  String get timelineStyleCapsuleLock => 'Только замок';
+
+  @override
+  String get timelineStyleSectionAnchorAct => 'Якорь даты';
+
+  @override
+  String get timelineStyleAnchorTap => 'Нажатие на якорь даты';
+
+  @override
+  String get timelineStyleAnchorTapSub =>
+      'При выборе «Начало дня» повторное нажатие открывает «Перейти к…»';
+
+  @override
+  String get timelineStyleAnchorTapStart => 'Начало дня';
+
+  @override
+  String get timelineStyleAnchorTapJump => '«Перейти к…»';
+
+  @override
+  String get timelineStyleAnchorTapCalendar => 'Календарь';
+
+  @override
+  String get timelineStyleAnchorDial =>
+      'Смена дней вертикальным перетаскиванием якоря';
+
+  @override
+  String get timelineStyleSticky => 'Закреплять якорь даты сверху';
+
+  @override
+  String get timelineStyleSectionListAct => 'Список';
+
+  @override
+  String get timelineStyleSwipe => 'Свайп влево';
+
+  @override
+  String get timelineStyleSwipeSub =>
+      'Свайп вправо по-прежнему открывает тетради';
+
+  @override
+  String get timelineStyleSwipeArchive => 'В архив';
+
+  @override
+  String get timelineStyleSwipeNone => 'Нет';
+
+  @override
+  String get timelineStyleEntrance => 'Анимация входа';
+
+  @override
+  String get timelineStyleEntranceSub =>
+      'Всегда выключено при включённом уменьшении анимации';
+
+  @override
+  String get timelineStyleEntranceGrow => 'Рост линии';
+
+  @override
+  String get timelineStyleEntranceFade => 'Плавное';
+
+  @override
+  String get timelineStyleEntranceNone => 'Нет';
+
+  @override
+  String get timelineStyleBackToday =>
+      'Показывать «К сегодняшнему дню» вдали от сегодня';
+
+  @override
+  String get timelineStyleJumpBack => 'Показывать «Вернуться» после перехода';
+
+  @override
+  String get timelinePreviewPinnedTitle => 'Осенний список книг';
+
+  @override
+  String get timelinePreviewDraftTitle => 'Заметки из кафе у озера';
+
+  @override
+  String get timelinePreviewAnniversary => 'Коту 3 года';
+
+  @override
+  String get timelinePreviewOtdTitle => 'Первый снег этой зимой';
+
+  @override
+  String get timelinePreviewPostBTitle => 'Утренняя пробежка 5 км';
+
+  @override
+  String get timelinePreviewPostBBody =>
+      'После вчерашнего дождя воздух свежий. У пруда встретил трёх золотистых ретриверов, а по пути домой взял горячий латте.';
+
+  @override
+  String get timelinePreviewPostBLocation => 'Парк у озера';
+
+  @override
+  String get timelinePreviewPostATitle => 'Ветер у озера и жареные каштаны';
+
+  @override
+  String get timelinePreviewPostABody =>
+      'Час гулял по набережной перед закатом — листья ив уже золотятся.\nПо дороге домой купил тёплый пакет жареных каштанов.';
+
+  @override
+  String get timelinePreviewPostALocation => 'Набережная';
+
+  @override
+  String get timelinePreviewPostANotebook => 'Дневник';
+
+  @override
+  String get timelinePreviewTagWalk => 'Прогулка';
+
+  @override
+  String get timelinePreviewTagWinter => 'Зима';
+
+  @override
+  String get timelinePreviewTagRun => 'Бег';
+
+  @override
+  String get timelinePreviewCommentA1 =>
+      'Половину каштанов отдал коту во дворе — и он их съел.';
+
+  @override
+  String get timelinePreviewCommentA2 =>
+      'Снова проходил мимо той лавки — подорожали, но всё равно взял.';
+
+  @override
+  String get timelinePreviewCommentA2Quote =>
+      'По дороге домой купил тёплый пакет жареных каштанов';
+
+  @override
+  String get timelinePreviewCommentA3 =>
+      'Сегодня снова был у озера — листья ив уже совсем облетели.';
+
+  @override
+  String get timelinePreviewCommentA4 =>
+      'Перечитывая спустя три недели, всё ещё помню ветер у озера и тепло каштанов.';
+
+  @override
+  String get timelinePreviewCommentB1 =>
+      'К вечеру ноги ещё гудят, но настроение отличное.';
+
+  @override
+  String get timelinePreviewTodo1 => 'Разобрать ноябрьские фото';
+
+  @override
+  String get timelinePreviewTodo2 => 'Ответить на письмо студии';
 }

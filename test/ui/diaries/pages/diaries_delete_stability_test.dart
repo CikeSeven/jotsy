@@ -8,6 +8,8 @@ import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
 import 'package:node_diary/ui/diaries/providers/diary_comments_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_draft_providers.dart';
@@ -15,16 +17,20 @@ import 'package:node_diary/ui/diaries/providers/diary_filters.dart';
 import 'package:node_diary/ui/diaries/providers/diary_timeline_provider.dart';
 import 'package:node_diary/ui/diaries/sections/diary_head_section.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_card/diary_card.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_post_card.dart';
 import 'package:node_diary/ui/notebooks/providers/notebook_providers.dart';
 import 'package:node_diary/ui/notebooks/viewmodels/notebook_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
-/// 日记首页删除与位置稳定性端到端回归测试：覆盖瀑布流与列表布局、明暗主题。
+/// 日记首页删除与位置稳定性端到端回归测试：覆盖瀑布流、列表与时间线布局、明暗主题。
 void main() {
   for (final brightness in Brightness.values) {
-    for (final layout in DiaryLayoutMode.values) {
+    for (final layout in const <DiaryLayoutMode>[
+      DiaryLayoutMode.list,
+      DiaryLayoutMode.waterfall,
+    ]) {
       testWidgets(
         '${layout.name} multi-select delete deep in the list keeps scroll '
         'position and does not remount surviving cards (${brightness.name})',
@@ -244,6 +250,84 @@ void main() {
     expect(_cardFinder('diary-0'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'timeline multi-select delete deep in the list keeps scroll position and '
+      'does not remount surviving cards (${brightness.name})',
+      (WidgetTester tester) async {
+        final store = _ReactiveDiaryStore(List.generate(40, _diary));
+        final db = _FakeDeleteDatabase(store);
+        addTearDown(() async {
+          await store.close();
+          await db.close();
+        });
+
+        await _pumpDiariesPage(
+          tester,
+          store: store,
+          db: db,
+          brightness: brightness,
+          layout: DiaryLayoutMode.timeline,
+          viewportSize: const Size(390, 1080),
+        );
+
+        final position = _scrollPosition(tester);
+        for (final step in <double>[600, 1200, 1800]) {
+          position.jumpTo(step.clamp(0.0, position.maxScrollExtent));
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        position.jumpTo(
+          (position.maxScrollExtent - 350).clamp(0.0, position.maxScrollExtent),
+        );
+        await tester.pumpAndSettle();
+
+        final offsetBefore = position.pixels;
+        expect(offsetBefore, greaterThan(600));
+
+        final visibleIds = _visibleTimelineDiaryIds(tester);
+        expect(visibleIds.length, greaterThanOrEqualTo(3));
+        final keepBeforeId = visibleIds.first;
+        final deleteId = visibleIds[visibleIds.length ~/ 2];
+        final keepAfterId = visibleIds.last;
+        final keepBeforeEl = tester.element(_timelineCardFinder(keepBeforeId));
+        final keepAfterEl = tester.element(_timelineCardFinder(keepAfterId));
+        final keepBeforeTop = tester
+            .getTopLeft(_timelineCardFinder(keepBeforeId))
+            .dy;
+
+        await tester.longPress(_timelineCardFinder(deleteId));
+        await tester.pumpAndSettle();
+        final l10n = tester.element(find.byType(DiariesPage)).l10n;
+        await tester.tap(find.byTooltip(l10n.commonDelete));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.commonDelete).last);
+        await tester.pumpAndSettle();
+
+        expect(_timelineCardFinder(deleteId), findsNothing);
+        expect(position.pixels, closeTo(offsetBefore, 40));
+        expect(
+          tester.getTopLeft(_timelineCardFinder(keepBeforeId)).dy,
+          closeTo(keepBeforeTop, 2.0),
+        );
+        expect(
+          tester.element(_timelineCardFinder(keepBeforeId)),
+          same(keepBeforeEl),
+        );
+        expect(
+          tester.element(_timelineCardFinder(keepAfterId)),
+          same(keepAfterEl),
+        );
+        // 等 4 秒撤销提示与 Drift 流订阅释放完成后再关闭内存库。
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      },
+    );
+  }
 }
 
 class _ReactiveDiaryStore {
@@ -318,13 +402,22 @@ Future<void> _pumpDiariesPage(
   required Brightness brightness,
   required DiaryLayoutMode layout,
   ValueNotifier<Brightness>? brightnessListenable,
+  Size viewportSize = const Size(390, 800),
 }) async {
-  tester.view.physicalSize = const Size(390, 800);
+  tester.view.physicalSize = viewportSize;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final settings = await SettingsService.create();
   await settings.setDiaryLayoutModeRaw(layout.name);
+  if (layout == DiaryLayoutMode.timeline) {
+    // 关闭时间线常驻呼吸环循环，避免 pumpAndSettle 无穷等待。
+    await settings.setDiaryCardStyleRaw(
+      const DiaryCardStyleSettings(
+        timelineStyle: DiaryTimelineStyle(halo: false),
+      ).encode(),
+    );
+  }
 
   Widget buildApp(Brightness activeBrightness) {
     final theme = expressiveTestTheme(
@@ -386,6 +479,28 @@ Finder _cardFinder(String diaryId) => find.byWidgetPredicate(
   (Widget widget) =>
       widget is DiaryCard && widget.diary.diary.diaryId == diaryId,
 );
+
+Finder _timelineCardFinder(String diaryId) => find.byWidgetPredicate(
+  (Widget widget) =>
+      widget is TimelinePostCard && widget.row.item.diary.diaryId == diaryId,
+);
+
+List<String> _visibleTimelineDiaryIds(WidgetTester tester) {
+  final result = <String>[];
+  final maxY =
+      tester.view.physicalSize.height / tester.view.devicePixelRatio - 40;
+  for (final element in find.byType(TimelinePostCard).evaluate()) {
+    final card = element.widget as TimelinePostCard;
+    final box = element.renderObject as RenderBox?;
+    if (box == null || !box.hasSize) continue;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    if (top >= 120 && bottom <= maxY) {
+      result.add(card.row.item.diary.diaryId);
+    }
+  }
+  return result;
+}
 
 Element _cardElement(WidgetTester tester, String diaryId) =>
     tester.element(_cardFinder(diaryId));

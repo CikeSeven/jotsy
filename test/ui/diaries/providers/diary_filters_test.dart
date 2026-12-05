@@ -20,6 +20,7 @@ class _EmptyDatabase extends AppDatabase {
     DiaryListScope scope = DiaryListScope.all,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) => Stream<List<DiaryWithTags>>.value(const <DiaryWithTags>[]);
 }
@@ -237,6 +238,7 @@ class _StreamDatabase extends AppDatabase {
     DiaryListScope scope = DiaryListScope.all,
     bool matchComments = false,
     bool includeArchived = false,
+    bool ignorePinned = false,
     DiaryScopePredicate? filter,
   }) => _stream;
 }

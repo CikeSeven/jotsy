@@ -31,11 +31,23 @@ class DiaryTimelineIndex {
     required bool bookOrder,
     required List<String> chapterTitles,
     required AppLocalizations l10n,
+    bool loadedAtTail = false,
+    this.ignorePinned = false,
   }) : _loaded = loaded,
-       // 还有没加载的部分时，后段取完整时间轴里同一位置之后的篇目（两者
-       // 同一筛选与排序；归档、删除的乐观隐藏期间可能错开一两篇，只影响
-       // 标签，不影响跳转）。
-       _tail = hasMore && timeline != null && timeline.length > loaded.length
+       // 正向分页时已加载的是前段，后段补 timeline 尾部；反向时间线（最早在前、
+       // 从今天端往上分页）时已加载的是视觉尾部，未加载的更早篇目补在头部。
+       _head =
+           loadedAtTail &&
+               hasMore &&
+               timeline != null &&
+               timeline.length > loaded.length
+           ? timeline.sublist(0, timeline.length - loaded.length)
+           : const <DiaryTimelineEntry>[],
+       _tail =
+           !loadedAtTail &&
+               hasMore &&
+               timeline != null &&
+               timeline.length > loaded.length
            ? timeline.sublist(loaded.length)
            : const <DiaryTimelineEntry>[],
        _chapterRanks = bookOrder && timeline != null
@@ -58,8 +70,10 @@ class DiaryTimelineIndex {
     _sections = _buildSections();
   }
 
+  final List<DiaryTimelineEntry> _head;
   final List<DiaryWithTags> _loaded;
   final List<DiaryTimelineEntry> _tail;
+  final bool ignorePinned;
   final Map<String, int?> _chapterRanks;
   final _Mode _mode;
   final List<String> _chapterTitles;
@@ -69,13 +83,16 @@ class DiaryTimelineIndex {
   final DateFormat _yearMonth;
   late final List<FastScrollSection> _sections;
 
-  int get length => _loaded.length + _tail.length;
+  int get length => _head.length + _loaded.length + _tail.length;
 
   List<FastScrollSection> get sections => _sections;
 
   FastScrollLabel labelAt(int index) {
     final entry = _entryAt(index);
-    if (entry.pinned && _mode != _Mode.chapters && _mode != _Mode.bookDates) {
+    if (!ignorePinned &&
+        entry.pinned &&
+        _mode != _Mode.chapters &&
+        _mode != _Mode.bookDates) {
       return FastScrollLabel(_l10n.diaryFastScrollPinned);
     }
     switch (_mode) {
@@ -110,8 +127,19 @@ class DiaryTimelineIndex {
       : NameIndexKey.of(title).letter;
 
   _Entry _entryAt(int index) {
-    if (index < _loaded.length) {
-      final diary = _loaded[index].diary;
+    if (index < _head.length) {
+      final entry = _head[index];
+      return _Entry(
+        pinned: entry.isPinned,
+        created: entry.createdAt.toLocal(),
+        updated: entry.updatedAt.toLocal(),
+        title: entry.title,
+        chapterRank: entry.chapterRank,
+      );
+    }
+    final loadedIdx = index - _head.length;
+    if (loadedIdx < _loaded.length) {
+      final diary = _loaded[loadedIdx].diary;
       return _Entry(
         pinned: diary.isPinned,
         created: diary.createdAt.toLocal(),
@@ -120,7 +148,7 @@ class DiaryTimelineIndex {
         chapterRank: _chapterRanks[diary.diaryId],
       );
     }
-    final entry = _tail[index - _loaded.length];
+    final entry = _tail[loadedIdx - _loaded.length];
     return _Entry(
       pinned: entry.isPinned,
       created: entry.createdAt.toLocal(),
@@ -139,7 +167,7 @@ class DiaryTimelineIndex {
     final entries = <_Entry>[for (var i = 0; i < count; i++) _entryAt(i)];
     final sections = <FastScrollSection>[];
     var start = 0;
-    if (_mode != _Mode.chapters) {
+    if (!ignorePinned && _mode != _Mode.chapters) {
       while (start < count && entries[start].pinned) {
         start++;
       }

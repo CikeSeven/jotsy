@@ -10,6 +10,8 @@
 
 ## 日记卡片与预览页
 - 必须：卡片只经 `DiaryCard` + `DiaryCardResolvedStyle` 渲染，禁止各页另拼；默认值逐项等于 DESIGN.md §5.1。
+- 必须：时间线布局的外观样式独立存 `DiaryCardStyleSettings.timelineStyle`（`DiaryTimelineStyle`，41 项含独立玻璃开关，稀疏 JSON）、时间线我的样式存 `savedTimeline`、行为设置存 `timelineBehavior`（`DiaryTimelineBehavior`，17 项，不随预设与样式码覆盖），均随单键 `diaryCardStyleRaw` 备份导出且向后兼容旧 `current.timeline`；时间线预设（`DiaryTimelinePresets`）、我的样式、样式码（`jotsy-timeline:v1:`）、重置与全部外观项均与列表 / 瀑布流完全隔离、互不影响；气泡卡片尖角经 `DiaryCardSurfaceSpec.borderRadius` 交给 `DiarySelectionSurface` 绘制。
+- 必须：卡片样式页预览工具栏支持 `列表 / 瀑布流 / 时间线` 三态切换；选到时间线时底部切为 7 个专属标签（预设、外观、轨道与日期、内容、留言、插入 [行为]、交互 [行为]），复用 `StyleEditorScaffold` 与 `StyleLibraryTab`，并由独立的 `DiaryTimelineStyleEditorController` 编排读写。
 - 必须：未解封的时间胶囊只套用表面样式，正文仍封存，心情色与标签色回退主题色。
 - 必须：卡片“显示所属日记本”只取列表查询带出的日记本，禁止卡片自查；日记本功能关闭时视为关、值保留。
 - 必须：预览页只经 `DiaryPreviewContent` + `DiaryPreviewResolvedStyle` 渲染，默认值等于 DESIGN.md §5.8。

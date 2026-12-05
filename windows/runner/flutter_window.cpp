@@ -1,8 +1,3 @@
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#include <iphlpapi.h>
-#include <dwmapi.h>
-
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
@@ -13,60 +8,12 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
-#ifndef EVENT_OBJECT_CLOAKED
-#define EVENT_OBJECT_CLOAKED 0x8017
-#endif
-#ifndef EVENT_OBJECT_UNCLOAKED
-#define EVENT_OBJECT_UNCLOAKED 0x8018
-#endif
-#ifndef DWMWA_CLOAKED
-#define DWMWA_CLOAKED 14
-#endif
-
 namespace {
 
 constexpr char kDesktopWindowChannelName[] = "com.jotsy.diary/desktop_window";
 constexpr char kMemoryChannelName[] = "com.jotsy.diary/memory";
-constexpr char kLanSyncChannelName[] = "com.jotsy.diary/lan_sync";
 constexpr UINT_PTR kBackgroundTrimTimerId = 0x4A54;
 constexpr UINT kBackgroundTrimDelayMs = 3000;
-constexpr UINT kLanSyncNetworkChangedMessage = WM_APP + 0x4A;
-constexpr UINT kLanSyncWindowCloakedChangedMessage = WM_APP + 0x4B;
-
-HWND g_lan_sync_hwnd = nullptr;
-
-VOID CALLBACK OnUnicastIpAddressChange(
-    PVOID caller_context,
-    PMIB_UNICASTIPADDRESS_ROW row,
-    MIB_NOTIFICATION_TYPE notification_type) {
-  (void)row;
-  if (notification_type == MibInitialNotification) {
-    return;
-  }
-  HWND hwnd = reinterpret_cast<HWND>(caller_context);
-  if (hwnd != nullptr) {
-    PostMessage(hwnd, kLanSyncNetworkChangedMessage, 0, 0);
-  }
-}
-
-VOID CALLBACK OnWindowCloakEvent(HWINEVENTHOOK hook,
-                                 DWORD event,
-                                 HWND hwnd,
-                                 LONG id_object,
-                                 LONG id_child,
-                                 DWORD event_thread,
-                                 DWORD event_time) {
-  (void)hook;
-  (void)event;
-  (void)id_child;
-  (void)event_thread;
-  (void)event_time;
-  if (id_object != OBJID_WINDOW || hwnd == nullptr ||
-      hwnd != g_lan_sync_hwnd) {
-    return;
-  }
-  PostMessage(hwnd, kLanSyncWindowCloakedChangedMessage, 0, 0);
-}
 
 }  // namespace
 
@@ -93,7 +40,6 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetupDesktopWindowChannel();
   SetupMemoryChannel();
-  SetupLanSyncChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -215,124 +161,8 @@ void FlutterWindow::CancelBackgroundTrim() {
   background_trim_scheduled_ = false;
 }
 
-void FlutterWindow::SetupLanSyncChannel() {
-  lan_sync_channel_ =
-      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          flutter_controller_->engine()->messenger(), kLanSyncChannelName,
-          &flutter::StandardMethodCodec::GetInstance());
-  lan_sync_channel_->SetMethodCallHandler(
-      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
-             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-                 result) {
-        if (call.method_name() == "setBackgroundKeepAlive") {
-          result->Success(flutter::EncodableValue(true));
-          return;
-        }
-        if (call.method_name() == "updateBackgroundNotice") {
-          result->Success();
-          return;
-        }
-        if (call.method_name() == "setTransferActive") {
-          bool active = false;
-          if (const auto* args =
-                  call.arguments() != nullptr
-                      ? std::get_if<flutter::EncodableMap>(call.arguments())
-                      : nullptr) {
-            const auto it = args->find(flutter::EncodableValue("active"));
-            if (it != args->end()) {
-              if (const bool* value = std::get_if<bool>(&it->second)) {
-                active = *value;
-              }
-            }
-          }
-          SetTransferExecutionState(active);
-          result->Success();
-          return;
-        }
-        result->NotImplemented();
-      });
-
-  HWND hwnd = GetHandle();
-  if (hwnd != nullptr && ip_notify_handle_ == nullptr) {
-    NotifyUnicastIpAddressChange(AF_INET, OnUnicastIpAddressChange,
-                                 reinterpret_cast<PVOID>(hwnd), FALSE,
-                                 &ip_notify_handle_);
-  }
-  if (hwnd != nullptr && cloak_event_hook_ == nullptr) {
-    g_lan_sync_hwnd = hwnd;
-    cloak_event_hook_ = SetWinEventHook(
-        EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr,
-        OnWindowCloakEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
-    UpdateWindowCloakState();
-  }
-}
-
-void FlutterWindow::TeardownLanSyncChannel() {
-  if (cloak_event_hook_ != nullptr) {
-    UnhookWinEvent(cloak_event_hook_);
-    cloak_event_hook_ = nullptr;
-  }
-  if (g_lan_sync_hwnd == GetHandle()) {
-    g_lan_sync_hwnd = nullptr;
-  }
-  window_cloaked_ = false;
-  if (ip_notify_handle_ != nullptr) {
-    CancelMibChangeNotify2(ip_notify_handle_);
-    ip_notify_handle_ = nullptr;
-  }
-  SetTransferExecutionState(false);
-  if (lan_sync_channel_) {
-    lan_sync_channel_->SetMethodCallHandler(nullptr);
-    lan_sync_channel_.reset();
-  }
-}
-
-void FlutterWindow::NotifyDartLanSync(const char* method) {
-  if (!lan_sync_channel_) {
-    return;
-  }
-  lan_sync_channel_->InvokeMethod(method, nullptr);
-}
-
-void FlutterWindow::UpdateWindowCloakState() {
-  HWND hwnd = GetHandle();
-  if (hwnd == nullptr) {
-    return;
-  }
-  DWORD cloaked = 0;
-  const HRESULT hr =
-      DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-  const bool next_cloaked = SUCCEEDED(hr) && (cloaked != 0);
-  if (next_cloaked == window_cloaked_) {
-    return;
-  }
-  window_cloaked_ = next_cloaked;
-  if (!lan_sync_channel_) {
-    return;
-  }
-  flutter::EncodableMap args;
-  args[flutter::EncodableValue("cloaked")] =
-      flutter::EncodableValue(window_cloaked_);
-  lan_sync_channel_->InvokeMethod(
-      "onWindowVisibilityChanged",
-      std::make_unique<flutter::EncodableValue>(std::move(args)));
-}
-
-void FlutterWindow::SetTransferExecutionState(bool active) {
-  if (active == transfer_wake_active_) {
-    return;
-  }
-  transfer_wake_active_ = active;
-  if (active) {
-    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-  } else {
-    SetThreadExecutionState(ES_CONTINUOUS);
-  }
-}
-
 void FlutterWindow::OnDestroy() {
   CancelBackgroundTrim();
-  TeardownLanSyncChannel();
   if (memory_channel_) {
     memory_channel_->SetMethodCallHandler(nullptr);
     memory_channel_.reset();
@@ -375,18 +205,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   } else if (message == WM_COMPACTING) {
     NotifyDartMemoryPressure("pressure");
     TrimNativeMemory(true);
-  } else if (message == kLanSyncNetworkChangedMessage) {
-    NotifyDartLanSync("onNetworkChanged");
-    return 0;
-  } else if (message == kLanSyncWindowCloakedChangedMessage) {
-    UpdateWindowCloakState();
-    return 0;
-  } else if (message == WM_ACTIVATEAPP || message == WM_SHOWWINDOW) {
-    UpdateWindowCloakState();
-  } else if (message == WM_POWERBROADCAST &&
-             (wparam == PBT_APMRESUMEAUTOMATIC ||
-              wparam == PBT_APMRESUMESUSPEND)) {
-    NotifyDartLanSync("onSystemWake");
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

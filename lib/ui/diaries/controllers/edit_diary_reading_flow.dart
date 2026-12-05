@@ -228,20 +228,22 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
         onWrite: () => unawaited(writeDiaryComment(context, ref, diary: diary)),
         fromEditor: true,
         focusController: _readingCommentsFocus,
+        // 源码模式下仅停用回跳，不把未改动原文的引用误标为「原文已变动」。
         isQuoteAnchored: (String commentId) =>
-            !_sourceMode &&
             _readingQuoteAnnotations.index.isResolved(commentId),
         quoteAnchorListenable: _readingQuoteAnnotations.anchorListenable,
-        onJumpToQuote: (DiaryCommentRow comment) => unawaited(
-          jumpToDiaryQuoteInBody(
-            context,
-            comment: comment,
-            editorController: _sourceMode ? null : _contentController,
-            quoteAnnotations: _readingQuoteAnnotations,
-            scrollHandle: _sourceMode ? null : _readingScroll,
-            coveredHeight: _editorBottomCover(),
-          ),
-        ),
+        onJumpToQuote: _sourceMode
+            ? null
+            : (DiaryCommentRow comment) => unawaited(
+                jumpToDiaryQuoteInBody(
+                  context,
+                  comment: comment,
+                  editorController: _contentController,
+                  quoteAnnotations: _readingQuoteAnnotations,
+                  scrollHandle: _readingScroll,
+                  coveredHeight: _editorBottomCover(),
+                ),
+              ),
       );
 
   /// 信息栏（已包好点按，点开信息面板）；这篇在当前样式下没有可显示的信息

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_docx.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_entry.dart';
@@ -83,10 +84,55 @@ void main() {
       labels: testExportLabels,
       media: DiaryExportMediaLibrary(),
     );
-    final md = utf8.decode(output.bytes!);
-    expect(md, contains('  > 晚风吹过海面\n  > 远方灯塔亮了'));
-    expect(md, contains('  这一幕记了好久'));
+    final mdText = utf8.decode(output.bytes!);
+    expect(mdText, contains('  > 晚风吹过海面\n  > 远方灯塔亮了'));
+    expect(mdText, contains('  这一幕记了好久'));
   });
+
+  test(
+    'Markdown escapes block-syntax line starts inside comment quotes so parsed result stays plain text',
+    () async {
+      final syntaxComment = DiaryCommentRow(
+        id: 3,
+        commentId: 'cq-md-syntax',
+        diaryId: 'd-quote',
+        content: '原文就是这些字符',
+        createdAt: DateTime(2026, 4, 5, 22, 10),
+        quote: encodeDiaryCommentQuote(
+          const DiaryCommentQuote(text: '# 标题\n1. 条目\n- 项目\n---\n> 嵌套'),
+        ),
+      );
+      final output = await DiaryMarkdownWriter.write(
+        <DiaryExportEntry>[
+          buildEntry(<DiaryCommentRow>[syntaxComment]),
+        ],
+        options: DiaryExportOptions.defaults,
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+      );
+      final exported = utf8.decode(output.bytes!);
+      final html = md.markdownToHtml(
+        exported,
+        extensionSet: md.ExtensionSet.gitHubFlavored,
+      );
+      final blockquoteMatch = RegExp(
+        r'<blockquote>([\s\S]*?)</blockquote>',
+      ).firstMatch(html);
+      expect(blockquoteMatch, isNotNull);
+      final insideQuote = blockquoteMatch!.group(1)!;
+      expect(insideQuote, isNot(contains('<h1')));
+      expect(insideQuote, isNot(contains('<ol')));
+      expect(insideQuote, isNot(contains('<ul')));
+      expect(insideQuote, isNot(contains('<hr')));
+      expect(insideQuote, isNot(contains('<blockquote>')));
+      expect(insideQuote, contains('# 标题'));
+      expect(insideQuote, contains('1. 条目'));
+      expect(insideQuote, isNot(contains(r'\1.')));
+      expect(insideQuote, contains('- 项目'));
+      expect(insideQuote, contains('---'));
+      expect(insideQuote, contains('&gt; 嵌套'));
+    },
+  );
 
   test(
     'HTML emits comment-quote element and CSS only when quotes exist',
@@ -125,27 +171,65 @@ void main() {
     },
   );
 
-  test('EPUB includes comment-quote markup and stylesheet rule', () async {
-    final epubOut = await DiaryEpubWriter.write(
-      <DiaryExportEntry>[
-        buildEntry(<DiaryCommentRow>[quotedComment]),
-      ],
-      options: DiaryExportOptions.defaults,
-      labels: testExportLabels,
-      media: DiaryExportMediaLibrary(),
-      documentTitle: '海边夜游',
-      languageTag: 'zh',
-      now: DateTime(2026, 4, 6),
-    );
-    final files = {for (final f in epubOut.files!) f.path: f};
-    final xhtml = utf8.decode(files['OEBPS/text/0001.xhtml']!.bytes!);
-    final css = utf8.decode(files['OEBPS/style.css']!.bytes!);
-    expect(
-      xhtml,
-      contains('<blockquote class="comment-quote">晚风吹过海面\n远方灯塔亮了</blockquote>'),
-    );
-    expect(css, contains('.comment-quote{'));
-  });
+  test(
+    'EPUB emits comment-quote CSS only when exported entries contain quote comments',
+    () async {
+      final noCommentsOut = await DiaryEpubWriter.write(
+        <DiaryExportEntry>[buildEntry(const <DiaryCommentRow>[])],
+        options: DiaryExportOptions.defaults,
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        documentTitle: '海边夜游',
+        languageTag: 'zh',
+        now: DateTime(2026, 4, 6),
+      );
+      final noCommentsCss = utf8.decode(
+        noCommentsOut.files!
+            .firstWhere((f) => f.path == 'OEBPS/style.css')
+            .bytes!,
+      );
+      expect(noCommentsCss, isNot(contains('.comment-quote')));
+
+      final plainOut = await DiaryEpubWriter.write(
+        <DiaryExportEntry>[
+          buildEntry(<DiaryCommentRow>[plainComment]),
+        ],
+        options: DiaryExportOptions.defaults,
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        documentTitle: '海边夜游',
+        languageTag: 'zh',
+        now: DateTime(2026, 4, 6),
+      );
+      final plainCss = utf8.decode(
+        plainOut.files!.firstWhere((f) => f.path == 'OEBPS/style.css').bytes!,
+      );
+      expect(plainCss, isNot(contains('.comment-quote')));
+      expect(plainCss, noCommentsCss);
+
+      final epubOut = await DiaryEpubWriter.write(
+        <DiaryExportEntry>[
+          buildEntry(<DiaryCommentRow>[quotedComment]),
+        ],
+        options: DiaryExportOptions.defaults,
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        documentTitle: '海边夜游',
+        languageTag: 'zh',
+        now: DateTime(2026, 4, 6),
+      );
+      final files = {for (final f in epubOut.files!) f.path: f};
+      final xhtml = utf8.decode(files['OEBPS/text/0001.xhtml']!.bytes!);
+      final css = utf8.decode(files['OEBPS/style.css']!.bytes!);
+      expect(
+        xhtml,
+        contains(
+          '<blockquote class="comment-quote">晚风吹过海面\n远方灯塔亮了</blockquote>',
+        ),
+      );
+      expect(css, contains('.comment-quote{'));
+    },
+  );
 
   test(
     'DOCX writes Quote paragraph and PDF generates valid document',

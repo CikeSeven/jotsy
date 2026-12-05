@@ -338,7 +338,7 @@ class DiaryMarkdownWriter {
     final quoteBlock = comment.parsedQuote?.text
         .split('\n')
         .map((String line) {
-          final escaped = _escape(line.trimRight());
+          final escaped = _escapeQuoteLineStart(_escape(line.trimRight()));
           return escaped.isEmpty ? '  >' : '  > $escaped';
         })
         .join('\n');
@@ -583,6 +583,19 @@ class DiaryMarkdownWriter {
     RegExp(r'^(\s*)(#|[-+](?=\s)|\d+(?=[.)]\s))'),
     (m) => '${m[1]}\\${m[2]}',
   );
+
+  /// 引用摘录内避免行首 `#`、`-`、`+`、`---`、`===`、`~~~` 及 `1. ` / `1) `
+  /// 被解析为标题、列表、分隔线或围栏块（有序列表转义标点而非数字，解析后不残留反斜杠）。
+  static String _escapeQuoteLineStart(String text) {
+    final escapedList = text.replaceFirstMapped(
+      RegExp(r'^(\s*\d+)([.)])(?=\s|$)'),
+      (Match m) => '${m[1]}\\${m[2]}',
+    );
+    return escapedList.replaceFirstMapped(
+      RegExp(r'^(\s*)(#|[-+](?=\s|$)|-(?=-+\s*$)|=(?==*\s*$)|~(?=~~))'),
+      (Match m) => '${m[1]}\\${m[2]}',
+    );
+  }
 
   /// 链接与图片地址：空格与括号会截断地址，统一编码。
   static String _destination(String path) =>

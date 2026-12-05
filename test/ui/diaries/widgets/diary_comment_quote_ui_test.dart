@@ -1,13 +1,17 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_quote_annotation_controller.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_quote_navigation.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_focus_controller.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_item.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_quote_card.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_sheet.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comments_section.dart';
@@ -389,6 +393,423 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tappedIds, <String>['c-hit']);
+      },
+    );
+
+    testWidgets(
+      'jumpToDiaryQuoteInBody scrolls preview back to off-screen passage even from outer context',
+      (WidgetTester tester) async {
+        final paragraphs = <af.Node>[
+          af.paragraphNode(text: '傍晚时分，海风很轻，浪花拍在脚背上。'),
+          for (var i = 0; i < 36; i++)
+            af.paragraphNode(text: '占位段落 $i：记录当天的风声、光影与步行路线。'),
+        ];
+        final doc = af.Document(root: af.pageNode(children: paragraphs));
+        final editorController = DiaryEditorController(
+          document: doc,
+          readOnly: true,
+        );
+        final scrollController = ScrollController();
+        final focus = DiaryCommentsFocusController();
+        final comment = DiaryCommentRow(
+          id: 1,
+          commentId: 'c-top',
+          diaryId: 'd-1',
+          content: '回跳第一段',
+          createdAt: DateTime(2026, 4, 5),
+          quote: encodeDiaryCommentQuote(sampleQuote),
+        );
+        final quoteAnnotations = DiaryQuoteAnnotationController()
+          ..attachEditor(editorController)
+          ..updateComments(<DiaryCommentRow>[comment]);
+        addTearDown(() {
+          quoteAnnotations.dispose();
+          focus.dispose();
+          scrollController.dispose();
+          editorController.dispose();
+        });
+
+        await tester.pumpWidget(
+          wrapApp(
+            Builder(
+              builder: (BuildContext outerContext) {
+                return DiaryQuoteGlowHost(
+                  controller: quoteAnnotations,
+                  child: CustomScrollView(
+                    controller: scrollController,
+                    slivers: <Widget>[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              DiaryEditor(
+                                controller: editorController,
+                                appearance: const DiaryTextAppearance(
+                                  typography: DiaryTypography(),
+                                ),
+                                shrinkWrap: true,
+                                quoteAnnotations: quoteAnnotations,
+                              ),
+                              const SizedBox(height: 24),
+                              DiaryCommentsSection(
+                                data: DiaryPreviewComments(
+                                  diaryCreatedAt: DateTime(2026, 4, 3),
+                                  comments: <DiaryCommentRow>[comment],
+                                  sectionKey: GlobalKey(),
+                                  focusController: focus,
+                                  isQuoteAnchored: (String id) =>
+                                      quoteAnnotations.index.isResolved(id),
+                                  actions: DiaryCommentActions(
+                                    onWrite: () {},
+                                    onEdit: (_) {},
+                                    onCopy: (_) {},
+                                    onDelete: (_) {},
+                                    onOpenLink: (_) {},
+                                    // 刻意传入位于 CustomScrollView 之上的外层 context，
+                                    // 复现独立预览页的调用层级。
+                                    onJumpToQuote: (DiaryCommentRow row) {
+                                      jumpToDiaryQuoteInBody(
+                                        outerContext,
+                                        comment: row,
+                                        editorController: editorController,
+                                        quoteAnnotations: quoteAnnotations,
+                                        pageScrollController: scrollController,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 滚到页尾留言区，确保首段原文完全离开视口上方。
+        scrollController.jumpTo(scrollController.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        final bottomOffset = scrollController.offset;
+        expect(bottomOffset, greaterThan(300));
+
+        await tester.tap(find.byType(DiaryCommentQuoteCard));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(scrollController.offset, lessThan(bottomOffset - 200));
+        expect(quoteAnnotations.glowingCommentId, 'c-top');
+
+        // 让呼吸微光走完以免留下未结束定时器/动画。
+        await tester.pump(const Duration(seconds: 2));
+      },
+    );
+
+    testWidgets(
+      'jumpToDiaryComment mounts unmounted footer via single-list jump without Duplicate GlobalKey',
+      (WidgetTester tester) async {
+        // 构造跨越数屏的长段落，模拟普通动效下页尾尚未挂载的阅读式编辑页。
+        final tallText = List<String>.filled(
+          90,
+          '这是一段跨越多个屏幕的长正文，用于验证跳到未挂载页尾时不产生第二份列表。',
+        ).join('\n');
+        final doc = af.Document(
+          root: af.pageNode(
+            children: <af.Node>[
+              af.paragraphNode(text: '傍晚时分，海风很轻，浪花拍在脚背上。'),
+              af.paragraphNode(text: tallText),
+            ],
+          ),
+        );
+        final editorController = DiaryEditorController(
+          document: doc,
+          readOnly: false,
+        );
+        final scrollHandle = DiaryEditorScrollHandle();
+        final focus = DiaryCommentsFocusController();
+        final comment = DiaryCommentRow(
+          id: 1,
+          commentId: 'c-footer',
+          diaryId: 'd-1',
+          content: '页尾里的引用评论',
+          createdAt: DateTime(2026, 4, 5),
+          quote: encodeDiaryCommentQuote(sampleQuote),
+        );
+        addTearDown(() {
+          scrollHandle.dispose();
+          focus.dispose();
+          editorController.dispose();
+        });
+
+        late BuildContext ctx;
+        await tester.pumpWidget(
+          wrapApp(
+            Builder(
+              builder: (BuildContext context) {
+                ctx = context;
+                return DiaryEditor(
+                  controller: editorController,
+                  appearance: const DiaryTextAppearance(
+                    typography: DiaryTypography(),
+                  ),
+                  scrollHandle: scrollHandle,
+                  footer: DiaryCommentsSection(
+                    data: DiaryPreviewComments(
+                      diaryCreatedAt: DateTime(2026, 4, 3),
+                      comments: <DiaryCommentRow>[comment],
+                      sectionKey: GlobalKey(),
+                      focusController: focus,
+                      actions: null,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(focus.isSectionAttached, isFalse);
+
+        final future = jumpToDiaryComment(
+          ctx,
+          commentId: 'c-footer',
+          commentsFocus: focus,
+          scrollHandle: scrollHandle,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await future;
+
+        expect(tester.takeException(), isNull);
+        expect(focus.isSectionAttached, isTrue);
+        expect(focus.isMounted('c-footer'), isTrue);
+        expect(focus.glowingCommentId, 'c-footer');
+
+        await tester.pump(const Duration(seconds: 2));
+      },
+    );
+
+    testWidgets(
+      'edit-mode badge tap claims arena without firing inner tap, while preserving long press and drag scroll',
+      (WidgetTester tester) async {
+        final doc = af.Document(
+          root: af.pageNode(
+            children: <af.Node>[af.paragraphNode(text: '傍晚时分，海风很轻，浪花拍在脚背上。')],
+          ),
+        );
+        final editorController = DiaryEditorController(
+          document: doc,
+          readOnly: false,
+        );
+        final quoteAnnotations = DiaryQuoteAnnotationController()
+          ..attachEditor(editorController)
+          ..updateComments(<DiaryCommentRow>[
+            DiaryCommentRow(
+              id: 1,
+              commentId: 'c-badge',
+              diaryId: 'd-1',
+              content: '编辑态点按角标',
+              createdAt: DateTime(2026, 4, 5),
+              quote: encodeDiaryCommentQuote(sampleQuote),
+            ),
+          ]);
+        final scrollController = ScrollController();
+        addTearDown(() {
+          quoteAnnotations.dispose();
+          scrollController.dispose();
+          editorController.dispose();
+        });
+
+        List<String>? tappedIds;
+        var innerTapUpCount = 0;
+        var innerLongPressCount = 0;
+
+        await tester.pumpWidget(
+          wrapApp(
+            SingleChildScrollView(
+              controller: scrollController,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  DiaryQuoteTapLayer(
+                    editorController: editorController,
+                    quoteAnnotations: quoteAnnotations,
+                    onTapQuote: (List<String> ids) => tappedIds = ids,
+                    child: RawGestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      gestures: <Type, GestureRecognizerFactory>{
+                        TapGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              TapGestureRecognizer
+                            >(
+                              TapGestureRecognizer.new,
+                              (TapGestureRecognizer r) =>
+                                  r.onTapUp = (_) => innerTapUpCount++,
+                            ),
+                        LongPressGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              LongPressGestureRecognizer
+                            >(
+                              LongPressGestureRecognizer.new,
+                              (LongPressGestureRecognizer r) =>
+                                  r.onLongPressStart = (_) =>
+                                      innerLongPressCount++,
+                            ),
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: DiaryEditor(
+                          controller: editorController,
+                          appearance: const DiaryTextAppearance(
+                            typography: DiaryTypography(),
+                          ),
+                          shrinkWrap: true,
+                          quoteAnnotations: quoteAnnotations,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 1600),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final badgeRect = quoteAnnotations.debugBadgeGlobalRectFor('c-badge');
+        expect(badgeRect, isNotNull);
+        final badgeCenter = badgeRect!.center;
+
+        // 1. 轻点角标：只触发引用跳转，不穿透给内层 TapGestureRecognizer（防止弹键盘/移光标）。
+        await tester.tapAt(badgeCenter);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tappedIds, <String>['c-badge']);
+        expect(innerTapUpCount, 0);
+
+        // 2. 长按角标：让位给内层 LongPressGestureRecognizer，保留长按选字。
+        tappedIds = null;
+        await tester.longPressAt(badgeCenter);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tappedIds, isNull);
+        expect(innerLongPressCount, 1);
+
+        // 3. 从角标处竖向拖动：让位给外层滚动容器，保留拖动滚动。
+        tappedIds = null;
+        final initialOffset = scrollController.offset;
+        await tester.dragFrom(badgeCenter, const Offset(0, -180));
+        await tester.pumpAndSettle();
+        expect(tappedIds, isNull);
+        expect(scrollController.offset, greaterThan(initialOffset + 80));
+      },
+    );
+
+    testWidgets(
+      'non-jumpable anchored quote card in source mode hides jump button without showing Original changed',
+      (WidgetTester tester) async {
+        final comment = DiaryCommentRow(
+          id: 1,
+          commentId: 'c-source',
+          diaryId: 'd-1',
+          content: '源码模式下的留言',
+          createdAt: DateTime(2026, 4, 5),
+          quote: encodeDiaryCommentQuote(sampleQuote),
+        );
+        await tester.pumpWidget(
+          wrapApp(
+            DiaryCommentItem(
+              comment: comment,
+              diaryCreatedAt: DateTime(2026, 4, 3),
+              isQuoteAnchored: (_) => true,
+              actions: DiaryCommentActions(
+                onWrite: () {},
+                onEdit: (_) {},
+                onCopy: (_) {},
+                onDelete: (_) {},
+                onOpenLink: (_) {},
+                onJumpToQuote: null,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text(sampleQuote.text), findsOneWidget);
+        expect(find.text('原文已变动'), findsNothing);
+        expect(find.byIcon(FontAwesomeIcons.arrowTurnUp.data), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'unmounting DiaryCommentsSection mid-glow clears focus controller glow state',
+      (WidgetTester tester) async {
+        final focus = DiaryCommentsFocusController();
+        addTearDown(focus.dispose);
+        final comment = DiaryCommentRow(
+          id: 1,
+          commentId: 'c-glow',
+          diaryId: 'd-1',
+          content: '发光测试',
+          createdAt: DateTime(2026, 4, 5),
+        );
+        final showSection = ValueNotifier<bool>(true);
+        addTearDown(showSection.dispose);
+
+        late BuildContext ctx;
+        await tester.pumpWidget(
+          wrapApp(
+            Builder(
+              builder: (BuildContext context) {
+                ctx = context;
+                return ValueListenableBuilder<bool>(
+                  valueListenable: showSection,
+                  builder: (_, bool visible, _) => visible
+                      ? SingleChildScrollView(
+                          child: DiaryCommentsSection(
+                            data: DiaryPreviewComments(
+                              diaryCreatedAt: DateTime(2026, 4, 3),
+                              comments: <DiaryCommentRow>[comment],
+                              sectionKey: GlobalKey(),
+                              focusController: focus,
+                              actions: null,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final future = focus.focusComment(ctx, 'c-glow');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await future;
+        // 推进到微光亮起中段。
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(focus.glowingCommentId, 'c-glow');
+        expect(focus.glowOpacity.value, greaterThan(0));
+
+        // 模拟虚拟列表卸载页尾：立即清零残留微光。
+        showSection.value = false;
+        await tester.pump();
+        expect(focus.glowingCommentId, isNull);
+        expect(focus.glowOpacity.value, 0.0);
+
+        // 再次滚回页尾重新挂载，条目不常亮。
+        showSection.value = true;
+        await tester.pump();
+        expect(focus.glowingCommentId, isNull);
+        expect(focus.glowOpacity.value, 0.0);
       },
     );
   });

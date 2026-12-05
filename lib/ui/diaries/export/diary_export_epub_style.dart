@@ -29,8 +29,12 @@ class DiaryEpubStyle {
     DiaryExportCodeTheme? code,
     List<String> fontFamilies = const <String>[],
     bool panguSpacing = false,
+    bool hasCommentQuotes = false,
   }) {
     final out = StringBuffer(_base);
+    if (hasCommentQuotes) {
+      out.write(_commentQuoteCss);
+    }
     if (fontFamilies.isNotEmpty) {
       out.write(
         'body{font-family:'
@@ -138,7 +142,6 @@ th{background:rgba(128,128,128,.12);font-weight:600}
 .comments{margin-top:1.25em;padding-top:.75em;border-top:1px solid rgba(128,128,128,.4)}
 .comments>h2,.comments>h3{margin:0 0 .5em;font-size:1em;line-height:1.4;opacity:.7}
 .comment{margin:0 0 .75em}
-.comment-quote{margin:.35em 0 .45em;padding:.25em .75em;border-left:3px solid rgba(128,128,128,.55);background:rgba(128,128,128,.08);border-radius:0 .4em .4em 0;font-size:.9em;opacity:.85;white-space:pre-wrap}
 .comment-text{white-space:pre-wrap}
 .comment-images{margin-top:.4em}
 .comment-images img{display:inline-block;width:112px;height:112px;object-fit:cover;border-radius:10px;margin:0 4px 4px 0}
@@ -157,4 +160,10 @@ nav.toc a{text-decoration:none;color:inherit}
 .toc-date{font-size:.875em;opacity:.7;margin-right:.3em}
 .chapter-title{margin:0 0 1.25em;font-size:1.8em;line-height:1.3}
 ''';
+
+  static const String _commentQuoteCss =
+      '.comment-quote{margin:.35em 0 .45em;padding:.25em .75em;'
+      'border-left:3px solid rgba(128,128,128,.55);'
+      'background:rgba(128,128,128,.08);border-radius:0 .4em .4em 0;'
+      'font-size:.9em;opacity:.85;white-space:pre-wrap}\n';
 }

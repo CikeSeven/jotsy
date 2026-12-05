@@ -627,7 +627,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       quoteAnchorListenable: _quoteAnnotations.anchorListenable,
       onJumpToQuote: (DiaryCommentRow comment) => unawaited(
         jumpToDiaryQuoteInBody(
-          context,
+          _commentsKey.currentContext ?? context,
           comment: comment,
           editorController: _controller,
           quoteAnnotations: _quoteAnnotations,

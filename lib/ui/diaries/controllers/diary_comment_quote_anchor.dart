@@ -410,6 +410,8 @@ class _NormalizedFlatText {
   }
 }
 
+const int _kExactMatchBonus = 18;
+
 (int, int)? _resolveRange(
   _FlatTextDocument flat,
   DiaryCommentQuote quote, {
@@ -434,28 +436,58 @@ class _NormalizedFlatText {
     searchFrom = hit + 1;
   }
 
-  if (exactMatches.length == 1) {
-    final start = exactMatches.first;
-    return (start, start + needle.length);
-  }
-  if (exactMatches.length > 1) {
-    var bestStart = exactMatches.first;
-    var bestScore = -1;
+  if (exactMatches.isNotEmpty) {
+    var bestExactStart = exactMatches.first;
+    var bestExactScore = -1;
+    final candidates = <(int, int), int>{};
     for (final start in exactMatches) {
+      final end = start + needle.length;
       final score = _scoreCandidate(
         fullText,
         start: start,
-        end: start + needle.length,
+        end: end,
         prefix: quote.prefix,
         suffix: quote.suffix,
         hintFlatStart: hintFlatStart,
       );
-      if (score > bestScore) {
-        bestScore = score;
-        bestStart = start;
+      candidates[(start, end)] = score + _kExactMatchBonus;
+      if (score > bestExactScore) {
+        bestExactScore = score;
+        bestExactStart = start;
       }
     }
-    return (bestStart, bestStart + needle.length);
+    // 只有前后文（无前后文时为精确位置提示）充分佐证精确命中时才走快路径；
+    // 否则把空白折叠候选一并纳入比较，避免原段仅改空白而另一段成为唯一精确匹配时误锚。
+    if (_isExactMatchVerified(
+      fullText,
+      start: bestExactStart,
+      end: bestExactStart + needle.length,
+      quote: quote,
+      hintFlatStart: hintFlatStart,
+    )) {
+      return (bestExactStart, bestExactStart + needle.length);
+    }
+
+    final exactSet = candidates.keys.toSet();
+    final norm = readNormalized();
+    for (final candidate in _normalizedCandidates(flat, quote, norm)) {
+      final range = (candidate.origStart, candidate.origEnd);
+      final score =
+          candidate.score + (exactSet.contains(range) ? _kExactMatchBonus : 0);
+      final prev = candidates[range];
+      if (prev == null || score > prev) {
+        candidates[range] = score;
+      }
+    }
+    var bestRange = (bestExactStart, bestExactStart + needle.length);
+    var bestScore = -1;
+    for (final entry in candidates.entries) {
+      if (entry.value > bestScore) {
+        bestScore = entry.value;
+        bestRange = entry.key;
+      }
+    }
+    return bestRange;
   }
 
   // 2. 空白折叠兜底（容忍拆合段落或调整空格）。
@@ -467,27 +499,36 @@ class _NormalizedFlatText {
   DiaryCommentQuote quote,
   _NormalizedFlatText norm,
 ) {
+  final candidates = _normalizedCandidates(flat, quote, norm);
+  if (candidates.isEmpty) return null;
+  var best = candidates.first;
+  for (var i = 1; i < candidates.length; i++) {
+    if (candidates[i].score > best.score) {
+      best = candidates[i];
+    }
+  }
+  return best.origEnd > best.origStart ? (best.origStart, best.origEnd) : null;
+}
+
+List<({int origStart, int origEnd, int score})> _normalizedCandidates(
+  _FlatTextDocument flat,
+  DiaryCommentQuote quote,
+  _NormalizedFlatText norm,
+) {
   final needle = _collapseWhitespace(quote.text);
-  if (needle.isEmpty || norm.text.isEmpty) return null;
+  if (needle.isEmpty || norm.text.isEmpty) return const [];
   final normPrefix = _collapseWhitespace(quote.prefix, keepTrailingSpace: true);
   final normSuffix = _collapseWhitespace(quote.suffix, keepLeadingSpace: true);
   final hintFlatStart = _hintFlatStartOf(flat, quote);
 
-  final matches = <int>[];
+  final results = <({int origStart, int origEnd, int score})>[];
   var from = 0;
   while (from <= norm.text.length - needle.length) {
     final hit = norm.text.indexOf(needle, from);
     if (hit < 0) break;
-    matches.add(hit);
-    from = hit + 1;
-  }
-  if (matches.isEmpty) return null;
-
-  var bestIdx = matches.first;
-  if (matches.length > 1) {
-    var bestScore = -1;
-    for (final hit in matches) {
-      final origStart = norm.origStart[hit];
+    final origStart = norm.origStart[hit];
+    final origEnd = norm.origEnd[hit + needle.length - 1];
+    if (origEnd > origStart) {
       final score = _scoreCandidate(
         norm.text,
         start: hit,
@@ -497,15 +538,53 @@ class _NormalizedFlatText {
         hintFlatStart: hintFlatStart,
         candidateOrigStart: origStart,
       );
-      if (score > bestScore) {
-        bestScore = score;
-        bestIdx = hit;
-      }
+      results.add((origStart: origStart, origEnd: origEnd, score: score));
     }
+    from = hit + 1;
   }
-  final origStart = norm.origStart[bestIdx];
-  final origEnd = norm.origEnd[bestIdx + needle.length - 1];
-  return origEnd > origStart ? (origStart, origEnd) : null;
+  return results;
+}
+
+bool _isExactMatchVerified(
+  String fullText, {
+  required int start,
+  required int end,
+  required DiaryCommentQuote quote,
+  required int? hintFlatStart,
+}) {
+  final hasPrefix = quote.prefix.isNotEmpty;
+  final hasSuffix = quote.suffix.isNotEmpty;
+  if (!hasPrefix && !hasSuffix) {
+    return hintFlatStart == null || start == hintFlatStart;
+  }
+  final prefixOk =
+      !hasPrefix ||
+      _prefixMatchLength(fullText, start, quote.prefix) == quote.prefix.length;
+  final suffixOk =
+      !hasSuffix ||
+      _suffixMatchLength(fullText, end, quote.suffix) == quote.suffix.length;
+  return prefixOk && suffixOk;
+}
+
+int _prefixMatchLength(String haystack, int start, String prefix) {
+  final maxLen = math.min(prefix.length, start);
+  var matched = 0;
+  while (matched < maxLen &&
+      haystack.codeUnitAt(start - 1 - matched) ==
+          prefix.codeUnitAt(prefix.length - 1 - matched)) {
+    matched++;
+  }
+  return matched;
+}
+
+int _suffixMatchLength(String haystack, int end, String suffix) {
+  final maxLen = math.min(suffix.length, haystack.length - end);
+  var matched = 0;
+  while (matched < maxLen &&
+      haystack.codeUnitAt(end + matched) == suffix.codeUnitAt(matched)) {
+    matched++;
+  }
+  return matched;
 }
 
 int? _hintFlatStartOf(_FlatTextDocument flat, DiaryCommentQuote quote) {
@@ -532,23 +611,12 @@ int _scoreCandidate(
 }) {
   var score = 0;
   if (prefix.isNotEmpty) {
-    final maxLen = math.min(prefix.length, start);
-    var matched = 0;
-    while (matched < maxLen &&
-        haystack.codeUnitAt(start - 1 - matched) ==
-            prefix.codeUnitAt(prefix.length - 1 - matched)) {
-      matched++;
-    }
+    final matched = _prefixMatchLength(haystack, start, prefix);
     score += matched * 12;
     if (matched == prefix.length) score += 30;
   }
   if (suffix.isNotEmpty) {
-    final maxLen = math.min(suffix.length, haystack.length - end);
-    var matched = 0;
-    while (matched < maxLen &&
-        haystack.codeUnitAt(end + matched) == suffix.codeUnitAt(matched)) {
-      matched++;
-    }
+    final matched = _suffixMatchLength(haystack, end, suffix);
     score += matched * 12;
     if (matched == suffix.length) score += 30;
   }

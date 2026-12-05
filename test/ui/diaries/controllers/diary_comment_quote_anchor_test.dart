@@ -211,5 +211,65 @@ void main() {
         expect(index.isResolved('c-gone'), isFalse);
       },
     );
+
+    test(
+      'verifies sole exact match against context so whitespace edit stays on original paragraph',
+      () {
+        // 原来两段都含双空格「海  风」；引用第一段后只把第一段改成单空格，
+        // 第二段成了唯一精确匹配，但上下文与位置仍明确指向第一段。
+        final controller = makeController(<String>['清晨海 风吹过窗户', '傍晚海  风吹过山坡']);
+        addTearDown(controller.dispose);
+
+        final comment = makeComment(
+          'c-ws-edited',
+          const DiaryCommentQuote(
+            text: '海  风',
+            prefix: '清晨',
+            suffix: '吹过窗户',
+            blockIndex: 0,
+            startOffset: 2,
+            endOffset: 6,
+          ),
+        );
+
+        final index = DiaryQuoteAnchorIndex.resolve(
+          controller.document,
+          <DiaryCommentRow>[comment],
+        );
+        final resolved = index['c-ws-edited'];
+        expect(resolved, isNotNull);
+        expect(resolved!.firstSpan.node.path, <int>[0]);
+        expect(resolved.firstSpan.start, 2);
+        expect(resolved.firstSpan.end, 5);
+      },
+    );
+
+    test(
+      'verifies sole exact match by position hint when prefix and suffix are empty',
+      () {
+        final controller = makeController(<String>['海 风', '海  风']);
+        addTearDown(controller.dispose);
+
+        final comment = makeComment(
+          'c-ws-hint',
+          const DiaryCommentQuote(
+            text: '海  风',
+            blockIndex: 0,
+            startOffset: 0,
+            endOffset: 4,
+          ),
+        );
+
+        final index = DiaryQuoteAnchorIndex.resolve(
+          controller.document,
+          <DiaryCommentRow>[comment],
+        );
+        final resolved = index['c-ws-hint'];
+        expect(resolved, isNotNull);
+        expect(resolved!.firstSpan.node.path, <int>[0]);
+        expect(resolved.firstSpan.start, 0);
+        expect(resolved.firstSpan.end, 3);
+      },
+    );
   });
 }

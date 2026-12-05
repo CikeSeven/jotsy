@@ -72,6 +72,7 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
 
   /// 正在播放落点微光的正文引用（由 [DiaryQuoteGlowHost] 驱动）。
   String? _glowingCommentId;
+  final Set<int> _claimedTapPointers = <int>{};
   final ValueNotifier<double> _glowOpacity = ValueNotifier<double>(0);
   final ValueNotifier<int> _anchorVersion = ValueNotifier<int>(0);
 
@@ -139,6 +140,36 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
   /// 渲染对象卸载时清理对应节点的热区缓存。
   void clearHitRegions(af.Node node) {
     _hitEntries.remove(node);
+  }
+
+  /// 记录已被编辑态引用角标消费的指针 id，通知 `DiaryEditorKeyboardReopen`
+  /// 不为同一次点按重弹软键盘。
+  void claimTapPointer(int pointer) {
+    if (_claimedTapPointers.length > 16) {
+      _claimedTapPointers.clear();
+    }
+    _claimedTapPointers.add(pointer);
+  }
+
+  /// 查询并消费已被引用角标接管的指针标记。
+  bool consumeClaimedTapPointer(int pointer) =>
+      _claimedTapPointers.remove(pointer);
+
+  /// 测试用：返回指定留言对应的句尾角标全局矩形，便于精确模拟角标轻点与长按。
+  @visibleForTesting
+  Rect? debugBadgeGlobalRectFor(String commentId) {
+    for (final entry in _hitEntries.values) {
+      final paragraph = entry.paragraph;
+      if (!paragraph.attached || !paragraph.hasSize) continue;
+      for (final region in entry.regions) {
+        final badge = region.badgeRect;
+        if (badge == null || !region.commentIds.contains(commentId)) continue;
+        final topLeft = paragraph.localToGlobal(badge.topLeft);
+        final bottomRight = paragraph.localToGlobal(badge.bottomRight);
+        return Rect.fromPoints(topLeft, bottomRight);
+      }
+    }
+    return null;
   }
 
   /// 更新桌面鼠标悬停中的引用集合；仅变化时通知重绘。
@@ -321,6 +352,7 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
     _editorController?.removeListener(_onEditorChanged);
     _editorController = null;
     _hitEntries.clear();
+    _claimedTapPointers.clear();
     _glowOpacity.dispose();
     _anchorVersion.dispose();
     super.dispose();

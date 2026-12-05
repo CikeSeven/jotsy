@@ -3,9 +3,10 @@
 /// 职责边界：
 /// - [DiaryQuoteGlowHost]：挂在预览页 / 编辑页正文外侧，按 [ExpressiveMotion]
 ///   节拍驱动定位到达后的呼吸微光（不重建正文块，仅通知对应节点重绘）；
-/// - [DiaryQuoteTapLayer]：不参与手势竞争的 [Listener]（预览态单击引用文字或
-///   角标即跳转，编辑态单击角标或桌面 Ctrl/⌘+点击才跳转，绝不打断打字、选字、
-///   翻页与链接打开）；桌面端附加 [MouseRegion] 提供手型指针与悬停高亮。
+/// - [DiaryQuoteTapLayer]：只读预览态用不竞争的 [Listener] 响应正文与角标轻点；
+///   编辑态仅在命中角标（或桌面 Ctrl/⌘+点击）时由 [_QuoteEditTapRecognizer] 参与
+///   竞技场并在确认轻点时独占胜出，防止同时移动光标或弹起键盘，同时保留长按选字与
+///   拖动滚动；桌面端附加 [MouseRegion] 提供手型指针与悬停高亮。
 library;
 
 import 'dart:async';
@@ -174,7 +175,8 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    if (!_active) return;
+    // 编辑态由 [_QuoteEditTapRecognizer] 经手势竞技场独占轻点，只读态才走观察者路径。
+    if (!_active || !widget.editorController.readOnly) return;
     // 仅响应主键轻点，右键留给上下文菜单。
     if (event.kind == PointerDeviceKind.mouse &&
         event.buttons != kPrimaryMouseButton) {
@@ -211,7 +213,7 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
       return;
     }
     _resetTap();
-    if (!_active || wasRanged) return;
+    if (!_active || !widget.editorController.readOnly || wasRanged) return;
     if (event.timeStamp - downTime > kLongPressTimeout) return;
 
     final quotes = widget.quoteAnnotations!;
@@ -221,8 +223,7 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
     // 段落选择模式里不抢点按。
     if (editor.blockSelection.isActive) return;
 
-    final badgeOnly = !editor.readOnly && !_modifierHeld;
-    final hit = quotes.hitTestGlobal(event.position, badgeOnly: badgeOnly);
+    final hit = quotes.hitTestGlobal(event.position, badgeOnly: false);
     if (hit == null || hit.commentIds.isEmpty) return;
 
     // 只读态点在文字本身而非角标时，若该处是链接，优先让链接自己打开。
@@ -239,6 +240,46 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
       if (liveSel != null && !liveSel.isCollapsed) return;
       widget.onTapQuote?.call(ids);
     });
+  }
+
+  List<String>? _hitEditTapDown(PointerDownEvent event) {
+    if (!_active) return null;
+    final quotes = widget.quoteAnnotations!;
+    final editor = widget.editorController;
+    if (editor.readOnly || editor.isDisposed || !quotes.hasResolvedQuotes) {
+      return null;
+    }
+    if (editor.blockSelection.isActive) return null;
+    final sel = editor.state.selection;
+    if (sel != null && !sel.isCollapsed) return null;
+    final badgeOnly = !_modifierHeld;
+    final hit = quotes.hitTestGlobal(event.position, badgeOnly: badgeOnly);
+    if (hit == null || hit.commentIds.isEmpty) return null;
+    return hit.commentIds;
+  }
+
+  List<String>? _hitEditTapUp(PointerUpEvent event) {
+    if (!_active) return null;
+    final quotes = widget.quoteAnnotations!;
+    final editor = widget.editorController;
+    if (editor.readOnly || editor.isDisposed || !quotes.hasResolvedQuotes) {
+      return null;
+    }
+    if (editor.blockSelection.isActive) return null;
+    final badgeOnly = !_modifierHeld;
+    final hit = quotes.hitTestGlobal(event.position, badgeOnly: badgeOnly);
+    if (hit == null || hit.commentIds.isEmpty) return null;
+    return hit.commentIds;
+  }
+
+  void _claimEditTapPointer(int pointer) {
+    widget.quoteAnnotations?.claimTapPointer(pointer);
+  }
+
+  void _dispatchConfirmedEditTap(List<String> ids) {
+    if (!mounted || widget.editorController.isDisposed) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    widget.onTapQuote?.call(ids);
   }
 
   void _onPointerCancel(PointerCancelEvent event) {
@@ -299,12 +340,33 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
 
   @override
   Widget build(BuildContext context) {
-    Widget child = Listener(
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerCancel,
-      child: widget.child,
+    Widget child = RawGestureDetector(
+      behavior: HitTestBehavior.translucent,
+      gestures: <Type, GestureRecognizerFactory>{
+        _QuoteEditTapRecognizer:
+            GestureRecognizerFactoryWithHandlers<_QuoteEditTapRecognizer>(
+              () => _QuoteEditTapRecognizer(
+                hitTestDown: _hitEditTapDown,
+                hitTestUp: _hitEditTapUp,
+                onClaimPointer: _claimEditTapPointer,
+                onConfirmedTap: _dispatchConfirmedEditTap,
+              ),
+              (_QuoteEditTapRecognizer instance) {
+                instance
+                  ..hitTestDown = _hitEditTapDown
+                  ..hitTestUp = _hitEditTapUp
+                  ..onClaimPointer = _claimEditTapPointer
+                  ..onConfirmedTap = _dispatchConfirmedEditTap;
+              },
+            ),
+      },
+      child: Listener(
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
+        child: widget.child,
+      ),
     );
     if (AppPlatform.isDesktop && _active) {
       child = MouseRegion(
@@ -317,4 +379,141 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
     }
     return child;
   }
+}
+
+/// 编辑态引用角标 / 桌面修饰键点按识别器：
+/// - 按下时未命中角标不入场竞争，普通点按与光标放置零开销；
+/// - 移动超过触摸容差时自动退出，保持外层列表拖动滚动；
+/// - 达到长按时长时主动退场，让位给 AppFlowy 长按选字；
+/// - 确认为轻点抬起时在竞技场清场前主动宣告胜出，淘汰内层 AppFlowy 的
+///   `TapGestureRecognizer`，阻止移动光标、弹起软键盘及视口回滚正文。
+class _QuoteEditTapRecognizer extends PrimaryPointerGestureRecognizer {
+  _QuoteEditTapRecognizer({
+    required this.hitTestDown,
+    required this.hitTestUp,
+    required this.onClaimPointer,
+    required this.onConfirmedTap,
+  }) : super(deadline: kLongPressTimeout);
+
+  List<String>? Function(PointerDownEvent event) hitTestDown;
+  List<String>? Function(PointerUpEvent event) hitTestUp;
+  ValueChanged<int> onClaimPointer;
+  ValueChanged<List<String>> onConfirmedTap;
+
+  Duration? _downTime;
+  List<String>? _pendingIds;
+  bool _wonArena = false;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.mouse &&
+        event.buttons != kPrimaryMouseButton) {
+      return false;
+    }
+    if (state != GestureRecognizerState.ready) {
+      return false;
+    }
+    final ids = hitTestDown(event);
+    if (ids == null || ids.isEmpty) {
+      return false;
+    }
+    return super.isPointerAllowed(event);
+  }
+
+  @override
+  void addPointer(PointerDownEvent event) {
+    // 第二根手指按下时放弃当前轻点，避免双指缩放/滚动误触跳转。
+    if (state != GestureRecognizerState.ready && primaryPointer != null) {
+      resolve(GestureDisposition.rejected);
+      _resetState();
+      return;
+    }
+    super.addPointer(event);
+  }
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _wonArena = false;
+    _downTime = event.timeStamp;
+    _pendingIds = null;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handlePrimaryPointer(PointerEvent event) {
+    if (event is PointerUpEvent) {
+      final downTime = _downTime;
+      if (downTime == null || event.timeStamp - downTime > kLongPressTimeout) {
+        resolve(GestureDisposition.rejected);
+        _resetState();
+        return;
+      }
+      final ids = hitTestUp(event);
+      if (ids == null || ids.isEmpty) {
+        resolve(GestureDisposition.rejected);
+        _resetState();
+        return;
+      }
+      onClaimPointer(event.pointer);
+      if (_wonArena) {
+        _resetState();
+        onConfirmedTap(ids);
+      } else {
+        _pendingIds = ids;
+        resolve(GestureDisposition.accepted);
+      }
+    } else if (event is PointerCancelEvent) {
+      resolve(GestureDisposition.rejected);
+      _resetState();
+    } else if (event is PointerMoveEvent &&
+        event.kind == PointerDeviceKind.mouse &&
+        event.buttons != kPrimaryMouseButton) {
+      resolve(GestureDisposition.rejected);
+      _resetState();
+    }
+  }
+
+  @override
+  void resolve(GestureDisposition disposition) {
+    if (_wonArena && disposition == GestureDisposition.rejected) {
+      _resetState();
+    }
+    super.resolve(disposition);
+  }
+
+  @override
+  void didExceedDeadline() {
+    resolve(GestureDisposition.rejected);
+    _resetState();
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    super.acceptGesture(pointer);
+    if (pointer == primaryPointer) {
+      _wonArena = true;
+      final ids = _pendingIds;
+      if (ids != null && ids.isNotEmpty) {
+        _resetState();
+        onConfirmedTap(ids);
+      }
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    super.rejectGesture(pointer);
+    if (pointer == primaryPointer) {
+      _resetState();
+    }
+  }
+
+  void _resetState() {
+    _wonArena = false;
+    _downTime = null;
+    _pendingIds = null;
+  }
+
+  @override
+  String get debugDescription => 'quote edit tap';
 }

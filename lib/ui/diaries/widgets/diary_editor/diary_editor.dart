@@ -117,6 +117,11 @@ class DiaryEditorScrollHandle {
   void jumpToItem(int index, {double alignment = 0}) =>
       _editor?._jumpToItem(index, alignment: alignment);
 
+  /// 单列表瞬移到页尾（footer）：与 [jumpToItem] 一致，只使用主列表，不挂载
+  /// 第二份 `PositionedList`，避免长段落跨屏时与 AppFlowy 的 `node.key` 冲突。
+  void jumpToFooter({double alignment = 0}) =>
+      _editor?._jumpToFooter(alignment: alignment);
+
   /// 把页尾（footer）的顶边滚到视口顶部，动画时长与曲线取 [ExpressiveMotion]
   /// （减少动画时直接跳过去）。阅读式编辑页点信息栏里的“N 条留言”时先经它
   /// 让页尾构建出来，再对齐到留言区。
@@ -1018,11 +1023,18 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     );
   }
 
+  /// 页尾在虚拟列表里的下标：页头（有时）+ 顶层块数。
+  int get _footerItemIndex =>
+      widget.controller.document.root.children.length +
+      (widget.header == null ? 0 : 1);
+
+  void _jumpToFooter({double alignment = 0}) {
+    if (widget.footer == null) return;
+    _jumpToItem(_footerItemIndex, alignment: alignment);
+  }
+
   /// 页尾在虚拟列表里是最后一项：下标 = 页头（有时）+ 顶层块数。
-  Future<void> _revealFooter() => _scrollToItem(
-    widget.controller.document.root.children.length +
-        (widget.header == null ? 0 : 1),
-  );
+  Future<void> _revealFooter() => _scrollToItem(_footerItemIndex);
 
   /// 把页面列表的第 [index] 项滚到视口顶部。
   Future<void> _scrollToItem(int index) async {

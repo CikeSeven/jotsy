@@ -22,6 +22,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/floating_top_bar/floating_top_bar_host.dart';
 import '../widgets/diary_comments/diary_comment_focus_controller.dart';
 import '../widgets/diary_comments/diary_quote_picker_sheet.dart';
 import '../widgets/diary_editor/diary_editor.dart';
@@ -133,16 +134,17 @@ Future<void> handleTapDiaryBodyQuote(
   }
 }
 
-/// 滚到指定留言条目并触发落点微光（编辑页虚拟列表先展开页尾再精确对齐）。
+/// 滚到指定留言条目并触发落点微光（编辑页虚拟列表先经主列表单列表挂载页尾再精确对齐）。
 Future<void> jumpToDiaryComment(
   BuildContext context, {
   required String commentId,
   required DiaryCommentsFocusController commentsFocus,
   DiaryEditorScrollHandle? scrollHandle,
 }) async {
-  if (!commentsFocus.isMounted(commentId) && scrollHandle != null) {
-    await scrollHandle.revealFooter();
-    if (!context.mounted) return;
+  // 虚拟列表页尾尚未挂载时只走单列表 jumpToFooter，禁止走 ItemScrollController.scrollTo
+  // （目标不在主列表已排布范围时会挂载第二份列表，长段落跨屏时与 AppFlowy node.key 冲突）。
+  if (!commentsFocus.isSectionAttached && scrollHandle != null) {
+    scrollHandle.jumpToFooter(alignment: 0);
     await WidgetsBinding.instance.endOfFrame;
     if (!context.mounted) return;
   }
@@ -240,19 +242,56 @@ Future<void> _scrollSpanIntoView(
 }) async {
   final rect = _quoteSpanGlobalRect(span);
   if (rect == null) return;
-  final range = diaryEditorVisibleRange(
-    context,
-    editorController,
-    pageScroll: pageScroll,
-    coveredHeight: coveredHeight,
-  );
-  final position =
-      diaryEditorScrollable(
-        context,
-        editorController,
-        pageScroll: pageScroll,
-      )?.position ??
-      fallbackPosition;
+  // 页面级滚动（预览页 CustomScrollView）中，DiaryEditor(shrinkWrap: true)
+  // 内部自带 _InlineScrollProxy 不可滚动壳；若经正文节点 context 查最近
+  // Scrollable 会误命中内部壳，故优先直接认准外层 pageScrollController 的
+  // ScrollPosition，并在 context 位于滚动区外时直接从该 position 读取视口几何。
+  final ScrollPosition? position;
+  final DiaryEditorVisibleRange? range;
+  if (pageScroll && fallbackPosition != null) {
+    position = fallbackPosition;
+    final contextMatchesPage =
+        context.mounted &&
+        Scrollable.maybeOf(context, axis: Axis.vertical)?.position ==
+            fallbackPosition;
+    final coverContext = (span.node.context?.mounted == true)
+        ? span.node.context!
+        : context;
+    range = contextMatchesPage
+        ? diaryEditorVisibleRange(
+            context,
+            editorController,
+            pageScroll: true,
+            coveredHeight: coveredHeight,
+          )
+        : _fallbackVisibleRange(
+            coverContext,
+            position: fallbackPosition,
+            pageScroll: true,
+            coveredHeight: coveredHeight,
+          );
+  } else {
+    position =
+        diaryEditorScrollable(
+          context,
+          editorController,
+          pageScroll: pageScroll,
+        )?.position ??
+        fallbackPosition;
+    range =
+        diaryEditorVisibleRange(
+          context,
+          editorController,
+          pageScroll: pageScroll,
+          coveredHeight: coveredHeight,
+        ) ??
+        _fallbackVisibleRange(
+          context,
+          position: position,
+          pageScroll: pageScroll,
+          coveredHeight: coveredHeight,
+        );
+  }
   if (range == null || position == null || !position.hasContentDimensions) {
     return;
   }
@@ -272,6 +311,42 @@ Future<void> _scrollSpanIntoView(
       curve: ExpressiveMotion.spatial,
     );
   }
+}
+
+DiaryEditorVisibleRange? _fallbackVisibleRange(
+  BuildContext context, {
+  required ScrollPosition? position,
+  required bool pageScroll,
+  required double coveredHeight,
+}) {
+  if (position == null) return null;
+  final render = position.context.storageContext.findRenderObject();
+  if (render is! RenderBox || !render.hasSize || !render.attached) return null;
+  final viewportTop = render.localToGlobal(Offset.zero).dy;
+  final viewportBottom = viewportTop + render.size.height;
+  final view = View.maybeOf(context);
+  var top = viewportTop;
+  var bottom = viewportBottom - coveredHeight;
+  if (view != null) {
+    final ratio = view.devicePixelRatio;
+    final screen = view.physicalSize.height / ratio;
+    bottom =
+        math.min(viewportBottom, screen - view.viewInsets.bottom / ratio) -
+        coveredHeight;
+    if (pageScroll) {
+      top = math.max(viewportTop, view.viewPadding.top / ratio);
+      bottom = math.min(bottom, screen - view.viewPadding.bottom / ratio);
+    }
+  }
+  final islands = FloatingTopBarCover.coveredBottomOf(context);
+  if (islands != null) top = math.max(top, islands);
+  if (bottom <= top) return null;
+  return (
+    top: top,
+    bottom: bottom,
+    viewportTop: viewportTop,
+    viewportBottom: viewportBottom,
+  );
 }
 
 Rect? _quoteSpanGlobalRect(DiaryQuoteNodeSpan span) {

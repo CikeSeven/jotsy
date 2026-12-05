@@ -50,10 +50,14 @@ class DiaryEditorKeyboardReopen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.child,
+    this.consumeClaimedPointer,
   });
 
   final DiaryEditorController controller;
   final Widget child;
+
+  /// 若某次点按的指针已被引用角标等上层导航接管，返回 true 以跳过补行与重弹键盘。
+  final bool Function(int pointer)? consumeClaimedPointer;
 
   @override
   State<DiaryEditorKeyboardReopen> createState() =>
@@ -150,6 +154,7 @@ class _DiaryEditorKeyboardReopenState extends State<DiaryEditorKeyboardReopen> {
   void _onUp(PointerUpEvent event) {
     _pointersDown = (_pointersDown - 1).clamp(0, 1 << 20);
     if (event.pointer != _pointer) return;
+    final pointer = event.pointer;
     final before = _downSelection;
     final beforeValue = _downValue;
     final position = event.position;
@@ -157,6 +162,7 @@ class _DiaryEditorKeyboardReopenState extends State<DiaryEditorKeyboardReopen> {
     _tapPending = true;
     scheduleMicrotask(() {
       _tapPending = false;
+      if (widget.consumeClaimedPointer?.call(pointer) == true) return;
       _afterTap(before, beforeValue, position);
     });
   }

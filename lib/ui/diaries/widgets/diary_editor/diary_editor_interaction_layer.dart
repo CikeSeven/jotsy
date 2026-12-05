@@ -80,6 +80,7 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
     // 始终挂着（只读时自行跳过），只读切换时不改变外层结构、不重建编辑器。
     final reopen = DiaryEditorKeyboardReopen(
       controller: controller,
+      consumeClaimedPointer: quoteAnnotations?.consumeClaimedTapPointer,
       child: editor,
     );
     // 编辑与只读正文共用放大的把手触控区（#190）；同样始终挂着，不在手机或

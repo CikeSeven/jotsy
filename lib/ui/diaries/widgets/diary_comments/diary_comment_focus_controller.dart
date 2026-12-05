@@ -34,6 +34,9 @@ class DiaryCommentsFocusController extends ChangeNotifier {
     _itemKeys.removeWhere((String id, _) => !aliveIds.contains(id));
   }
 
+  /// 留言区此刻是否已挂载并完成回调绑定。
+  bool get isSectionAttached => _onRequestExpand != null;
+
   /// 指定留言此刻是否已挂载在树中。
   bool isMounted(String commentId) =>
       _itemKeys[commentId]?.currentContext != null;
@@ -47,12 +50,24 @@ class DiaryCommentsFocusController extends ChangeNotifier {
     _onRequestExpand = onRequestExpand;
     _onFlash = onFlash;
     _onClearGlow = onClearGlow;
+    // 虚拟列表重新挂载页尾时，清除上次卸载前可能残留的微光状态。
+    _resetGlowSilently();
   }
 
   void detachSection() {
     _onRequestExpand = null;
     _onFlash = null;
     _onClearGlow = null;
+    // 留言区被虚拟列表卸载时清零微光目标与透明度，避免再次滚回页尾时原条目常亮；
+    // 卸载期不触发 ChangeNotifier.notifyListeners，避免在树锁定阶段触发重建。
+    _resetGlowSilently();
+  }
+
+  void _resetGlowSilently() {
+    _glowingCommentId = null;
+    if (_glowOpacity.value != 0.0) {
+      _glowOpacity.value = 0.0;
+    }
   }
 
   /// 更新当前微光目标与不透明度（仅目标切换时通知监听者）。

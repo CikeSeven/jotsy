@@ -414,7 +414,7 @@ Future<void> _pumpDiariesPage(
     // 关闭时间线常驻呼吸环循环，避免 pumpAndSettle 无穷等待。
     await settings.setDiaryCardStyleRaw(
       const DiaryCardStyleSettings(
-        current: DiaryCardStyle(timeline: DiaryTimelineStyle(halo: false)),
+        timelineStyle: DiaryTimelineStyle(halo: false),
       ).encode(),
     );
   }

@@ -12,7 +12,6 @@ import '../../../app_surface/widgets/app_card_surface.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../widgets/mood_band_palette.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
-import '../../models/diary_card_style/diary_timeline_behavior.dart';
 import '../../models/time_capsule.dart';
 import '../../viewmodels/diary_timeline_rows.dart';
 import '../../viewmodels/diary_timeline_stats.dart';

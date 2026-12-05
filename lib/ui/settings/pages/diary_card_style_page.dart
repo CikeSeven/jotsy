@@ -59,6 +59,10 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
         settingsService: widget.settingsService,
         initialMode: widget.initialMode ?? _savedHomeMode(),
       );
+  late final Listenable _editorListenable = Listenable.merge(<Listenable>[
+    _controller,
+    _controller.timeline,
+  ]);
 
   DiaryCardMode _savedHomeMode() {
     final layout = DiaryViewPreferences.fromRaw(
@@ -103,12 +107,31 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
 
   Future<void> _reset() async {
     final message = context.l10n.styleEditorResetDone;
-    final previousBehavior = _controller.timelineBehavior;
-    final previous = await _controller.reset();
-    if (_controller.mode == DiaryCardMode.timeline &&
-        !previousBehavior.isDefault) {
-      await _controller.setTimelineBehavior(DiaryTimelineBehavior.defaults);
+    if (_controller.mode == DiaryCardMode.timeline) {
+      final previousBehavior = _controller.timeline.behavior;
+      final previousTimeline = await _controller.timeline.reset();
+      if (!previousBehavior.isDefault) {
+        await _controller.timeline.setBehavior(DiaryTimelineBehavior.defaults);
+      }
+      if (!mounted) {
+        return;
+      }
+      unawaited(
+        showStyleEditorUndoSnackBar(
+          context,
+          message: message,
+          onUndo: () async {
+            await _controller.timeline.applyStyle(previousTimeline);
+            if (!previousBehavior.isDefault) {
+              await _controller.timeline.setBehavior(previousBehavior);
+            }
+          },
+        ),
+      );
+      return;
     }
+
+    final previous = await _controller.reset();
     if (!mounted) {
       return;
     }
@@ -116,12 +139,7 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
       showStyleEditorUndoSnackBar(
         context,
         message: message,
-        onUndo: () async {
-          await _controller.applyStyle(previous);
-          if (!previousBehavior.isDefault) {
-            await _controller.setTimelineBehavior(previousBehavior);
-          }
-        },
+        onUndo: () => _controller.applyStyle(previous),
       ),
     );
   }
@@ -196,10 +214,10 @@ class _DiaryCardStylePageState extends State<DiaryCardStylePage> {
 
     return StyleEditorScaffold(
       title: l10n.diaryCardStyleTitle,
-      listenable: _controller,
+      listenable: _editorListenable,
       isDefault: () => isTimeline
-          ? _controller.style.isDefault &&
-                _controller.timelineBehavior.isDefault
+          ? _controller.timeline.style.isDefault &&
+                _controller.timeline.behavior.isDefault
           : _controller.style.isDefault,
       onReset: _reset,
       tabs: tabs,

@@ -47,7 +47,6 @@ class DiaryCardStyle {
     this.meta = const DiaryCardMetaStyle(),
     this.list = DiaryCardModeStyle.listDefaults,
     this.waterfall = DiaryCardModeStyle.waterfallDefaults,
-    this.timeline = DiaryTimelineStyle.defaults,
   });
 
   static const DiaryCardStyle defaults = DiaryCardStyle();
@@ -78,7 +77,6 @@ class DiaryCardStyle {
       meta: DiaryCardMetaStyle._fromJson(json['meta']),
       list: _modeFromJson(json['list'], DiaryCardMode.list),
       waterfall: _modeFromJson(json['waterfall'], DiaryCardMode.waterfall),
-      timeline: _timelineFromJson(json['timeline']),
     );
   }
 
@@ -88,7 +86,6 @@ class DiaryCardStyle {
   final DiaryCardMetaStyle meta;
   final DiaryCardModeStyle list;
   final DiaryCardModeStyle waterfall;
-  final DiaryTimelineStyle timeline;
 
   bool get isDefault => this == defaults;
 
@@ -119,7 +116,6 @@ class DiaryCardStyle {
       'waterfall',
       _modeToJson(waterfall, DiaryCardMode.waterfall),
     );
-    _putObject(json, 'timeline', _timelineToJson(timeline));
     return json;
   }
 
@@ -132,7 +128,6 @@ class DiaryCardStyle {
     DiaryCardMetaStyle? meta,
     DiaryCardModeStyle? list,
     DiaryCardModeStyle? waterfall,
-    DiaryTimelineStyle? timeline,
   }) {
     return DiaryCardStyle(
       surface: surface ?? this.surface,
@@ -141,7 +136,6 @@ class DiaryCardStyle {
       meta: meta ?? this.meta,
       list: list ?? this.list,
       waterfall: waterfall ?? this.waterfall,
-      timeline: timeline ?? this.timeline,
     );
   }
 
@@ -153,18 +147,10 @@ class DiaryCardStyle {
         other.content == content &&
         other.meta == meta &&
         other.list == list &&
-        other.waterfall == waterfall &&
-        other.timeline == timeline;
+        other.waterfall == waterfall;
   }
 
   @override
-  int get hashCode => Object.hash(
-    surface,
-    typography,
-    content,
-    meta,
-    list,
-    waterfall,
-    timeline,
-  );
+  int get hashCode =>
+      Object.hash(surface, typography, content, meta, list, waterfall);
 }

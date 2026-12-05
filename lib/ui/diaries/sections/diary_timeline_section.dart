@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../app_surface/widgets/app_card_surface.dart';
 import '../../widgets/container_transform/container_transform_source.dart';
+import '../../widgets/fast_scroller/fast_scroller.dart';
 import '../../ai/models/ai_preference_parts.dart';
 import '../../ai/models/ai_recap_range.dart';
 import '../../ai/pages/ai_recap_page.dart';
@@ -32,8 +34,8 @@ import '../providers/diary_card_style_provider.dart';
 import '../providers/diary_comments_provider.dart';
 import '../providers/diary_draft_providers.dart';
 import '../providers/diary_filters.dart';
+import '../providers/diary_link_providers.dart';
 import '../providers/diary_timeline_data_providers.dart';
-import '../viewmodels/diary_card_resolved_style.dart';
 import '../viewmodels/diary_draft_list_item.dart';
 import '../viewmodels/diary_timeline_rows.dart';
 import '../viewmodels/diary_timeline_stats.dart';
@@ -45,22 +47,25 @@ import '../widgets/diary_list_switch_reveal.dart';
 import '../widgets/diary_timeline/timeline_date_anchor.dart';
 import '../widgets/diary_timeline/timeline_inline_rows.dart';
 import '../widgets/diary_timeline/timeline_post_card.dart';
+import '../widgets/diary_timeline/timeline_rail.dart';
 import '../widgets/diary_timeline/timeline_top_rows.dart';
 
 /// 日记页主时间线 Sliver 区块。
 ///
 /// 职责边界：
 /// - 仅在首页日记 Tab 处于 `DiaryLayoutMode.timeline` 时挂载；
-/// - 按需订阅置顶横条、草稿、轻量概览、纪念日、心情、待办/打卡与 AI 回顾可用性
-///   （对应开关或功能关闭时不建立多余订阅）；
+/// - 完全读取独立的时间线样式 [timelineStyle]（不依赖列表 / 瀑布流卡片样式）；
+/// - 按需订阅草稿、轻量概览、纪念日、心情、待办/打卡与 AI 回顾可用性；
 /// - 经 `buildTimelineRows` 生成行序列并以 `SliverList` 渲染，把日期锚 / 章节锚的
-///   `GlobalKey` 注册给 [timelineController] 供吸顶锚点与“跳到…”使用。
-class DiaryTimelineSection extends ConsumerWidget {
+///   `GlobalKey` 注册给 [timelineController]，并回报逻辑日记下标 ↔ sliver 行下标
+///   映射 [onItemMapChanged] 供快速滚动条精确换算；
+/// - 每行只在其首次出现时播一次入场动效，滚回顶部时不重播抖动。
+class DiaryTimelineSection extends ConsumerStatefulWidget {
   const DiaryTimelineSection({
     super.key,
     required this.diaries,
     required this.query,
-    required this.cardStyle,
+    required this.timelineStyle,
     required this.moodPalette,
     required this.availableWidth,
     required this.selectedDiaryIds,
@@ -87,13 +92,17 @@ class DiaryTimelineSection extends ConsumerWidget {
     this.bookChapters = const <NotebookChapter>[],
     this.notebookId,
     this.isBookOrder = false,
+    this.reversed = false,
+    this.hasMore = false,
+    this.includePinnedStrip = true,
+    this.onItemMapChanged,
     this.emptyState,
     this.releaseStartSwipe = false,
   });
 
   final List<DiaryWithTags> diaries;
   final DiaryPageQuery query;
-  final DiaryCardStyle cardStyle;
+  final DiaryTimelineStyle timelineStyle;
   final DiaryMoodPalette moodPalette;
   final double availableWidth;
   final Set<String> selectedDiaryIds;
@@ -120,11 +129,43 @@ class DiaryTimelineSection extends ConsumerWidget {
   final List<NotebookChapter> bookChapters;
   final String? notebookId;
   final bool isBookOrder;
+
+  /// 是否处于“最早的在前”反向模式（由外层 `CustomScrollView(reverse: true)` 渲染）。
+  final bool reversed;
+
+  /// 是否还有未加载的更早日记（决定视觉顶端轨道是否继续延伸）。
+  final bool hasMore;
+
+  /// 是否在 SliverList 内包含置顶横条；首页由独立 `SliverToBoxAdapter` 绘制时传 false，
+  /// 避免长列表滚回顶部时受 `SliverList` 高度估算修正影响而闪现。
+  final bool includePinnedStrip;
+
+  /// 回报日记下标 ↔ sliver 行下标映射，供快速滚动条精准定位与防卡顿。
+  final ValueChanged<FastScrollItemMap>? onItemMapChanged;
   final Widget? emptyState;
   final bool releaseStartSwipe;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DiaryTimelineSection> createState() =>
+      _DiaryTimelineSectionState();
+}
+
+class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
+  /// 已播放过首屏入场动效的行键：滚走再滚回时不再重播入场位移动画。
+  final Set<String> _enteredRowKeys = <String>{};
+
+  @override
+  void didUpdateWidget(covariant DiaryTimelineSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reversed != widget.reversed ||
+        oldWidget.query.scope != widget.query.scope) {
+      _enteredRowKeys.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tl = widget.timelineStyle;
     final behavior = ref.watch(diaryTimelineBehaviorProvider);
     final features = ref.watch(appFeaturesProvider);
     final commentsEnabled = ref.watch(diaryCommentsEnabledProvider);
@@ -132,18 +173,20 @@ class DiaryTimelineSection extends ConsumerWidget {
     final today = DateUtils.dateOnly(now);
     final firstWeekday = watchGoalFirstWeekday(context, ref);
     final isFiltered =
-        query.requiredTagIds.isNotEmpty || query.keyword.trim().isNotEmpty;
+        widget.query.requiredTagIds.isNotEmpty ||
+        widget.query.keyword.trim().isNotEmpty;
 
-    final pinnedDiaries = !isBookOrder && behavior.pinned
+    final pinnedDiaries =
+        widget.includePinnedStrip && !widget.isBookOrder && behavior.pinned
         ? ref
                   .watch(
                     pinnedDiariesProvider(
                       DiaryPageQuery(
-                        keyword: query.keyword,
-                        requiredTagIds: query.requiredTagIds,
+                        keyword: widget.query.keyword,
+                        requiredTagIds: widget.query.requiredTagIds,
                         limit: behavior.pinnedMax,
-                        sortMode: query.sortMode,
-                        scope: query.scope,
+                        sortMode: widget.query.sortMode,
+                        scope: widget.query.scope,
                         ignorePinned: true,
                       ),
                     ),
@@ -157,12 +200,12 @@ class DiaryTimelineSection extends ConsumerWidget {
         : null;
 
     final needsOverviews =
-        !isBookOrder &&
+        !widget.isBookOrder &&
         (behavior.onThisDay ||
-            cardStyle.timeline.monthCard != TimelineMonthCardStyle.none ||
+            tl.monthCard != TimelineMonthCardStyle.none ||
             behavior.dayChips);
     final overviews = needsOverviews
-        ? ref.watch(timelineOverviewsProvider(query.scope)).value ??
+        ? ref.watch(timelineOverviewsProvider(widget.query.scope)).value ??
               const <ExploreDiaryOverview>[]
         : const <ExploreDiaryOverview>[];
 
@@ -173,45 +216,48 @@ class DiaryTimelineSection extends ConsumerWidget {
     ref.watch(timelineOtdDismissedDayProvider);
 
     final otdItems =
-        !isBookOrder && !isFiltered && behavior.onThisDay && !otdDismissedToday
+        !widget.isBookOrder &&
+            !isFiltered &&
+            behavior.onThisDay &&
+            !otdDismissedToday
         ? computeTimelineOnThisDay(
             overviews: overviews,
             today: today,
             range: behavior.onThisDayRange,
-            moodPalette: moodPalette,
+            moodPalette: widget.moodPalette,
           )
         : const <TimelineOtdItem>[];
 
     final dayMoods =
-        !isBookOrder &&
-            (behavior.dayChips ||
-                cardStyle.timeline.monthCard == TimelineMonthCardStyle.mood)
+        !widget.isBookOrder &&
+            (behavior.dayChips || tl.monthCard == TimelineMonthCardStyle.mood)
         ? ref.watch(dayMoodsProvider).value ?? const <DateTime, DayMood>{}
         : const <DateTime, DayMood>{};
 
     final monthSummaries =
-        !isBookOrder &&
-            cardStyle.timeline.monthCard != TimelineMonthCardStyle.none
+        !widget.isBookOrder && tl.monthCard != TimelineMonthCardStyle.none
         ? computeTimelineMonthSummaries(
             overviews: overviews,
             dayMoods: dayMoods,
-            moodPalette: moodPalette,
-            requiredTagIds: query.requiredTagIds.toSet(),
-            keyword: query.keyword,
+            moodPalette: widget.moodPalette,
+            requiredTagIds: widget.query.requiredTagIds.toSet(),
+            keyword: widget.query.keyword,
           )
         : const <(int, int), TimelineMonthSummary>{};
 
-    final streakDays = !isBookOrder
+    final streakDays = !widget.isBookOrder
         ? computeTimelineStreak(overviews, today)
         : 0;
 
     final anniversaryIndex =
-        !isBookOrder && behavior.dayChips && features.anniversariesEnabled
+        !widget.isBookOrder &&
+            behavior.dayChips &&
+            features.anniversariesEnabled
         ? ref.watch(anniversaryCalendarIndexProvider)
         : null;
 
     final todosActive =
-        !isBookOrder &&
+        !widget.isBookOrder &&
         features.todos &&
         behavior.todos != TimelineTodosMode.none;
     final todoIndex = todosActive ? ref.watch(todoCalendarIndexProvider) : null;
@@ -223,24 +269,29 @@ class DiaryTimelineSection extends ConsumerWidget {
         : 0;
 
     final aiRecapAvailable =
-        !isBookOrder &&
+        !widget.isBookOrder &&
         behavior.weeklyRecap &&
         ref.watch(aiModuleAvailableProvider(AiModule.recap));
 
-    final entryChapters = isBookOrder && notebookId != null
-        ? ref.watch(notebookEntryChaptersProvider(notebookId!)).value ??
+    final entryChapters = widget.isBookOrder && widget.notebookId != null
+        ? ref.watch(notebookEntryChaptersProvider(widget.notebookId!)).value ??
               const <String, String?>{}
         : const <String, String?>{};
+    final backlinkCounts = tl.showLinks
+        ? ref.watch(diaryBacklinkCountsProvider).value ?? const <String, int>{}
+        : const <String, int>{};
 
     final rows = buildTimelineRows(
-      diaries: diaries,
-      style: cardStyle.timeline,
+      diaries: widget.diaries,
+      style: tl,
       behavior: behavior,
-      sortMode: query.sortMode,
+      sortMode: widget.query.sortMode,
       now: now,
       firstWeekday: firstWeekday,
-      isBookOrder: isBookOrder,
+      isBookOrder: widget.isBookOrder,
       isFiltered: isFiltered,
+      reversed: widget.reversed,
+      hasMore: widget.hasMore,
       pinnedDiaries: pinnedDiaries,
       latestDraft: latestDraft,
       otdItems: otdItems,
@@ -254,45 +305,54 @@ class DiaryTimelineSection extends ConsumerWidget {
       todayHabitsDueCount: todayHabitsDueCount,
       todosEnabled: features.todos,
       aiRecapAvailable: aiRecapAvailable,
-      bookChapters: bookChapters,
+      bookChapters: widget.bookChapters,
       entryChapters: entryChapters,
     );
 
-    if (diaries.isEmpty && rows.isEmpty) {
+    final itemRowIndices = <int>[
+      for (var i = 0; i < rows.length; i += 1)
+        if (rows[i] is TimelinePostRow || rows[i] is TimelineCapsuleRow) i,
+    ];
+    widget.onItemMapChanged?.call(
+      FastScrollItemMap(
+        sliverChildCount: rows.length,
+        rowIndicesOfItems: itemRowIndices,
+      ),
+    );
+
+    if (widget.diaries.isEmpty && rows.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
-        child: emptyState ?? const DiariesEmptyState(),
+        child: widget.emptyState ?? const DiariesEmptyState(),
       );
     }
 
-    final activeDates = <DateTime>{
+    final anchorDatesInRowOrder = <DateTime>[
       for (final row in rows)
         if (row is TimelineDateAnchorRow) DateUtils.dateOnly(row.date),
-    };
+    ];
+    final activeDates = anchorDatesInRowOrder.toSet();
+    final visualDatesTopToBottom = widget.reversed
+        ? anchorDatesInRowOrder.reversed.toList(growable: false)
+        : anchorDatesInRowOrder;
     final activeChapters = <String>{
       for (final row in rows)
         if (row is TimelineChapterAnchorRow) row.chapterId ?? '__unassigned__',
     };
-    timelineController.pruneKeys(
+    widget.timelineController.pruneKeys(
       activeDates: activeDates,
       activeChapters: activeChapters,
+      visualDatesTopToBottom: visualDatesTopToBottom,
     );
 
-    final theme = Theme.of(context);
-    final resolvedStyle = DiaryCardResolvedStyle.resolve(
-      style: cardStyle,
-      mode: DiaryCardMode.timeline,
-      theme: theme,
-      screenWidth: availableWidth,
-      textScale: MediaQuery.textScalerOf(context).scale(1),
-      moodPalette: moodPalette,
-    );
-    final horizontalPad = cardStyle.list.sideMargin;
+    final useGlassReveal = tl.glass || AppCardSurface.isGlass(context);
 
     return SliverPadding(
-      padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kTimelineHorizontalPadding,
+      ),
       sliver: SliverList.builder(
-        itemCount: diaries.isEmpty ? rows.length + 1 : rows.length,
+        itemCount: widget.diaries.isEmpty ? rows.length + 1 : rows.length,
         findChildIndexCallback: (Key key) {
           if (key is! ValueKey<String>) return null;
           for (var i = 0; i < rows.length; i += 1) {
@@ -304,7 +364,7 @@ class DiaryTimelineSection extends ConsumerWidget {
           if (index >= rows.length) {
             return Padding(
               padding: const EdgeInsets.only(top: 32),
-              child: emptyState ?? const DiariesEmptyState(),
+              child: widget.emptyState ?? const DiariesEmptyState(),
             );
           }
           final row = rows[index];
@@ -313,24 +373,33 @@ class DiaryTimelineSection extends ConsumerWidget {
             ref: ref,
             row: row,
             behavior: behavior,
-            resolvedStyle: resolvedStyle,
             commentsEnabled: commentsEnabled,
             calendarEnabled: features.calendar,
+            backlinkCounts: backlinkCounts,
             now: now,
           );
           final itemKey = ValueKey<String>(row.rowKey);
-          final wrapped = _TimelineEntranceWrapper(
-            key: switchMotion == null ? itemKey : null,
-            entrance: behavior.entrance,
-            index: index,
-            child: child,
-          );
-          if (switchMotion case final motion?) {
+          final isStaticEdgeRow =
+              row is TimelinePinnedStripRow || row is TimelineComposerRow;
+          final playEntrance =
+              !isStaticEdgeRow &&
+              index <= 10 &&
+              _enteredRowKeys.add(row.rowKey);
+          final wrapped = playEntrance
+              ? _TimelineEntranceWrapper(
+                  key: widget.switchMotion == null ? itemKey : null,
+                  entrance: behavior.entrance,
+                  child: child,
+                )
+              : (widget.switchMotion == null
+                    ? KeyedSubtree(key: itemKey, child: child)
+                    : child);
+          if (widget.switchMotion case final motion?) {
             return DiaryListSwitchReveal(
               key: itemKey,
               motion: motion,
               index: index,
-              glass: cardStyle.surface.isGlass,
+              glass: useGlassReveal,
               child: wrapped,
             );
           }
@@ -345,59 +414,63 @@ class DiaryTimelineSection extends ConsumerWidget {
     required WidgetRef ref,
     required TimelineRow row,
     required DiaryTimelineBehavior behavior,
-    required DiaryCardResolvedStyle resolvedStyle,
     required bool commentsEnabled,
     required bool calendarEnabled,
+    required Map<String, int> backlinkCounts,
     required DateTime now,
   }) {
-    final tl = cardStyle.timeline;
+    final tl = widget.timelineStyle;
 
     return switch (row) {
       TimelinePinnedStripRow() => TimelinePinnedStrip(
         diaries: row.diaries,
-        onOpenDiary: (DiaryWithTags item) => onOpenDiary(item, null, null),
+        onOpenDiary: (DiaryWithTags item) =>
+            widget.onOpenDiary(item, null, null),
       ),
       TimelineComposerRow() => TimelineComposerRowWidget(
         railStyle: tl.rail,
         todayRail: tl.todayRail,
+        connectTop: row.connectTop,
         connectBottom: row.connectBottom,
         latestDraft: row.latestDraft,
-        onCreateDiary: onCreateDiary,
-        onCreatePhotoDiary: onCreatePhotoDiary,
-        onCreateVoiceDiary: onCreateVoiceDiary,
-        onResumeDraft: onResumeDraft,
+        onCreateDiary: widget.onCreateDiary,
+        onCreatePhotoDiary: widget.onCreatePhotoDiary,
+        onCreateVoiceDiary: widget.onCreateVoiceDiary,
+        onResumeDraft: widget.onResumeDraft,
       ),
       TimelineOtdRow() => TimelineOtdStrip(
         railStyle: tl.rail,
         todayRail: tl.todayRail,
         items: row.items,
         range: row.range,
-        onOpenDiaryId: onOpenDiaryId,
+        connectTop: row.connectTop,
+        connectBottom: row.connectBottom,
+        onOpenDiaryId: widget.onOpenDiaryId,
         onDismissToday: () =>
             ref.read(timelineOtdDismissedDayProvider.notifier).dismissFor(now),
       ),
       TimelineMonthCardRow() => TimelineMonthCard(
         row: row,
         cardStyle: tl.monthCard,
-        onJumpToDate: onJumpToDate,
+        onJumpToDate: widget.onJumpToDate,
       ),
       TimelineChapterAnchorRow() => KeyedSubtree(
-        key: timelineController.keyForChapter(
+        key: widget.timelineController.keyForChapter(
           row.chapterId ?? '__unassigned__',
         ),
         child: TimelineChapterAnchorWidget(
           row: row,
-          onTapChapter: onOpenChapterDirectory,
+          onTapChapter: widget.onOpenChapterDirectory,
         ),
       ),
       TimelineDateAnchorRow() => ListenableBuilder(
-        listenable: timelineController,
+        listenable: widget.timelineController,
         builder: (BuildContext context, Widget? _) {
           final highlighted =
-              timelineController.highlightedDate ==
+              widget.timelineController.highlightedDate ==
               DateUtils.dateOnly(row.date);
           return KeyedSubtree(
-            key: timelineController.keyForDate(row.date),
+            key: widget.timelineController.keyForDate(row.date),
             child: TimelineDateAnchorWidget(
               row: row,
               style: tl,
@@ -411,10 +484,10 @@ class DiaryTimelineSection extends ConsumerWidget {
                 calendarEnabled,
               ),
               onLongPressAnchor: () {
-                if (isSelectionMode) {
-                  onSelectDayEntries(row.date);
+                if (widget.isSelectionMode) {
+                  widget.onSelectDayEntries(row.date);
                 } else {
-                  onOpenJumpSheet();
+                  widget.onOpenJumpSheet();
                 }
               },
               onTapDayMood: calendarEnabled
@@ -429,33 +502,38 @@ class DiaryTimelineSection extends ConsumerWidget {
       ),
       TimelinePostRow() => TimelinePostCard(
         row: row,
-        cardStyle: cardStyle,
+        timelineStyle: tl,
         behavior: behavior,
-        resolvedStyle: resolvedStyle,
-        moodPalette: moodPalette,
+        moodPalette: widget.moodPalette,
         now: now,
-        isSelectionMode: isSelectionMode,
-        isSelected: selectedDiaryIds.contains(row.item.diary.diaryId),
-        isReadingActive: readingDiaryId == row.item.diary.diaryId,
-        swipeArchiveEnabled: swipeArchiveEnabled,
+        isSelectionMode: widget.isSelectionMode,
+        isSelected: widget.selectedDiaryIds.contains(row.item.diary.diaryId),
+        isReadingActive: widget.readingDiaryId == row.item.diary.diaryId,
+        swipeArchiveEnabled: widget.swipeArchiveEnabled,
         commentsEnabled: commentsEnabled,
-        commentCount: commentCounts[row.item.diary.diaryId] ?? 0,
-        menuActions: menuActions,
-        readingLocator: readingCardLocator,
-        releaseStartSwipe: releaseStartSwipe,
+        commentCount: widget.commentCounts[row.item.diary.diaryId] ?? 0,
+        backlinkCount: backlinkCounts[row.item.diary.diaryId] ?? 0,
+        menuActions: widget.menuActions,
+        readingLocator: widget.readingCardLocator,
+        releaseStartSwipe: widget.releaseStartSwipe,
         onTap: (BuildContext cardCtx, DiaryWithTags item) {
-          if (isSelectionMode) {
-            onToggleSelection(item.diary.diaryId, false);
+          if (widget.isSelectionMode) {
+            widget.onToggleSelection(item.diary.diaryId, false);
           } else {
-            onOpenDiary(item, null, ContainerTransformSource.capture(cardCtx));
+            widget.onOpenDiary(
+              item,
+              null,
+              ContainerTransformSource.capture(cardCtx),
+            );
           }
         },
         onLongPress: (DiaryWithTags item) =>
-            onToggleSelection(item.diary.diaryId, true),
+            widget.onToggleSelection(item.diary.diaryId, true),
         onTapTag: (Tag tag) => unawaited(openDiaryTagSearch(context, tag.id)),
-        onSwipeArchive: onArchiveDiary == null
+        onSwipeArchive: widget.onArchiveDiary == null
             ? null
-            : (DiaryWithTags item) => onArchiveDiary!(item.diary.diaryId),
+            : (DiaryWithTags item) =>
+                  widget.onArchiveDiary!(item.diary.diaryId),
       ),
       TimelineCapsuleRow() => TimelineCapsuleCard(
         row: row,
@@ -463,10 +541,10 @@ class DiaryTimelineSection extends ConsumerWidget {
         capsuleMode: behavior.capsule,
         now: now,
         onTap: () {
-          if (isSelectionMode) {
-            onToggleSelection(row.item.diary.diaryId, false);
+          if (widget.isSelectionMode) {
+            widget.onToggleSelection(row.item.diary.diaryId, false);
           } else {
-            onOpenDiary(row.item, null, null);
+            widget.onOpenDiary(row.item, null, null);
           }
         },
       ),
@@ -509,14 +587,14 @@ class DiaryTimelineSection extends ConsumerWidget {
   ) {
     switch (action) {
       case TimelineAnchorTap.start:
-        onJumpToDate(date);
+        widget.onJumpToDate(date);
       case TimelineAnchorTap.jump:
-        onOpenJumpSheet();
+        widget.onOpenJumpSheet();
       case TimelineAnchorTap.calendar:
         if (calendarEnabled) {
           _openInCalendar(ref, date);
         } else {
-          onOpenJumpSheet();
+          widget.onOpenJumpSheet();
         }
     }
   }
@@ -527,23 +605,20 @@ class DiaryTimelineSection extends ConsumerWidget {
   }
 }
 
-/// 时间线入场动效（`轨道生长` / `淡入` / `无`，系统减少动画时一律无）。
+/// 时间线首次入场动效（`轨道生长` / `淡入` / `无`，系统减少动画时一律无）。
 class _TimelineEntranceWrapper extends StatelessWidget {
   const _TimelineEntranceWrapper({
     super.key,
     required this.entrance,
-    required this.index,
     required this.child,
   });
 
   final TimelineEntranceStyle entrance;
-  final int index;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (entrance == TimelineEntranceStyle.none ||
-        index > 10 ||
         ExpressiveMotion.reduceMotion(context)) {
       return child;
     }

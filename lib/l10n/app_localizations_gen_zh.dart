@@ -21362,9 +21362,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryLayoutTimeline => '时间线';
 
   @override
-  String get diaryLayoutTimelineNewBadge => '新';
-
-  @override
   String get diaryTimelineSortNotice => '时间线按时间或书序排列';
 
   @override
@@ -21772,8 +21769,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleSectionCard => '卡片';
 
   @override
-  String get timelineStyleCardInheritNote =>
-      '实色 / 玻璃、描边、阴影与字体缩放沿用卡片样式的“表面”“文字”';
+  String get timelineStyleCardInheritNote => '时间线的样式、预设与我的样式独立保存，与列表、瀑布流互不影响';
 
   @override
   String get timelineStyleMaterial => '卡片形态';

@@ -152,8 +152,12 @@ class FastScrollSeek {
     final goal = target.pixels.clamp(position.minScrollExtent, max);
     final distance = goal - position.pixels;
     if (distance.abs() < 0.5) {
-      // 估算位置到了、那一项还没布局：下一帧它已在顶线附近布局，再校正。
-      if (!target.exact && goal == target.pixels && _refines < _maxRefines) {
+      // 估算位置到了、目标行还没布局，或拖到底时 sliver 仍停在估算范围上、尚未
+      // 真正布局到最后一行：再等下一帧布局更新范围后继续校正。
+      final needsEndRefine =
+          !target.exact && target.pixels > max - 0.5 && !geometry.hasReachedEnd;
+      if (((!target.exact && goal == target.pixels) || needsEndRefine) &&
+          _refines < _maxRefines) {
         _refines++;
         return;
       }
@@ -202,7 +206,7 @@ class FastScrollSeek {
     }
     final cap = math.max(
       viewport * _minStepViewports,
-      geometry.averageExtent * items,
+      geometry.averageRowExtent * items,
     );
     return distance.abs() <= cap ? distance : cap * distance.sign;
   }

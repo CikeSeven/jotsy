@@ -38019,12 +38019,6 @@ abstract class AppLocalizations {
   /// **'Timeline'**
   String get diaryLayoutTimeline;
 
-  /// Short badge marking Timeline as a new layout option
-  ///
-  /// In en, this message translates to:
-  /// **'New'**
-  String get diaryLayoutTimelineNewBadge;
-
   /// Notice in sort submenu explaining Timeline ignores title sort
   ///
   /// In en, this message translates to:
@@ -38682,7 +38676,7 @@ abstract class AppLocalizations {
   /// Note explaining surface and typography inheritance in timeline style
   ///
   /// In en, this message translates to:
-  /// **'Solid/glass, borders, shadows, and font scale follow the Card Style “Surface” and “Text” tabs.'**
+  /// **'Timeline style, presets, and saved styles are stored independently and never affect List or Waterfall.'**
   String get timelineStyleCardInheritNote;
 
   /// Setting label for timeline card shape

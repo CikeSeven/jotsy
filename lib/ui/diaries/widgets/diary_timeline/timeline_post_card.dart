@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../../app/theme/app_effects.dart';
 import '../../../../app/theme/app_fonts.dart';
 import '../../../../app/theme/expressive_motion.dart';
+import '../../../../app/theme/expressive_surfaces.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../../core/services/app_platform.dart';
@@ -20,8 +24,7 @@ import '../../controllers/diary_link_open_flow.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../../models/diary_card_style/diary_timeline_behavior.dart';
 import '../../models/diary_mood_palette.dart';
-import '../../providers/diary_link_providers.dart';
-import '../../viewmodels/diary_card_resolved_style.dart';
+import '../../viewmodels/diary_card_shadows.dart';
 import '../../viewmodels/diary_card_surface_spec.dart';
 import '../../viewmodels/diary_card_view_data.dart';
 import '../../viewmodels/diary_timeline_post_content.dart';
@@ -48,9 +51,8 @@ class TimelinePostCard extends ConsumerStatefulWidget {
   const TimelinePostCard({
     super.key,
     required this.row,
-    required this.cardStyle,
+    required this.timelineStyle,
     required this.behavior,
-    required this.resolvedStyle,
     required this.moodPalette,
     required this.now,
     required this.isSelectionMode,
@@ -59,6 +61,7 @@ class TimelinePostCard extends ConsumerStatefulWidget {
     required this.swipeArchiveEnabled,
     required this.commentsEnabled,
     required this.commentCount,
+    this.backlinkCount = 0,
     required this.onTap,
     required this.onLongPress,
     this.onTapTag,
@@ -70,9 +73,8 @@ class TimelinePostCard extends ConsumerStatefulWidget {
   });
 
   final TimelinePostRow row;
-  final DiaryCardStyle cardStyle;
+  final DiaryTimelineStyle timelineStyle;
   final DiaryTimelineBehavior behavior;
-  final DiaryCardResolvedStyle resolvedStyle;
   final DiaryMoodPalette moodPalette;
   final DateTime now;
   final bool isSelectionMode;
@@ -81,6 +83,9 @@ class TimelinePostCard extends ConsumerStatefulWidget {
   final bool swipeArchiveEnabled;
   final bool commentsEnabled;
   final int commentCount;
+
+  /// 该日记被其他日记提及的篇数（由列表层批量查询传入，避免卡片逐篇全表扫描）。
+  final int backlinkCount;
   final void Function(BuildContext cardContext, DiaryWithTags item) onTap;
   final ValueChanged<DiaryWithTags> onLongPress;
   final ValueChanged<Tag>? onTapTag;
@@ -98,6 +103,98 @@ class TimelinePostCard extends ConsumerStatefulWidget {
 
 class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
   bool _bodyExpanded = false;
+
+  /// 就地勾选待办时的即时乐观状态（键为块路径 `'0.1'`）与在途写入计数，
+  /// 保证快速连点立刻响应且不因中间流回推而反复闪烁。
+  final Map<String, bool> _optimisticChecks = <String, bool>{};
+  final Map<String, int> _pendingCheckWrites = <String, int>{};
+
+  static String _pathKey(List<int> path) => path.join('.');
+
+  @override
+  void didUpdateWidget(covariant TimelinePostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldDiary = oldWidget.row.item.diary;
+    final newDiary = widget.row.item.diary;
+    if (oldDiary.diaryId != newDiary.diaryId) {
+      _optimisticChecks.clear();
+      _pendingCheckWrites.clear();
+      return;
+    }
+    if (oldDiary.content != newDiary.content && _optimisticChecks.isNotEmpty) {
+      final parsed = DiaryTimelinePostContent.of(newDiary);
+      for (final item in parsed.checklistItems) {
+        final key = _pathKey(item.path);
+        if ((_pendingCheckWrites[key] ?? 0) == 0 &&
+            _optimisticChecks[key] == item.checked) {
+          _optimisticChecks.remove(key);
+        }
+      }
+    }
+  }
+
+  List<TimelineChecklistItem> _effectiveChecklistItems(
+    List<TimelineChecklistItem> items,
+  ) {
+    if (_optimisticChecks.isEmpty) return items;
+    return <TimelineChecklistItem>[
+      for (final item in items)
+        if (_optimisticChecks.containsKey(_pathKey(item.path)))
+          TimelineChecklistItem(
+            path: item.path,
+            text: item.text,
+            checked: _optimisticChecks[_pathKey(item.path)]!,
+          )
+        else
+          item,
+    ];
+  }
+
+  Future<void> _handleChecklistToggle(
+    Diary diary,
+    List<int> path,
+    bool checked,
+  ) async {
+    final key = _pathKey(path);
+    setState(() {
+      _optimisticChecks[key] = checked;
+      _pendingCheckWrites[key] = (_pendingCheckWrites[key] ?? 0) + 1;
+    });
+    var succeeded = false;
+    try {
+      await toggleTimelineChecklistItem(
+        database: ref.read(appDatabaseProvider),
+        diary: diary,
+        path: path,
+        checked: checked,
+      );
+      succeeded = true;
+    } catch (_) {
+      // 落库异常时交由 finally 撤销乐观状态，回到数据库真实值。
+    } finally {
+      if (mounted) {
+        final remaining = (_pendingCheckWrites[key] ?? 1) - 1;
+        if (remaining <= 0) {
+          _pendingCheckWrites.remove(key);
+          if (!succeeded) {
+            setState(() => _optimisticChecks.remove(key));
+          } else {
+            // 若数据库流已先一步更新到匹配状态，顺手清理乐观覆盖。
+            final parsed = DiaryTimelinePostContent.of(widget.row.item.diary);
+            for (final item in parsed.checklistItems) {
+              if (_pathKey(item.path) == key &&
+                  item.checked == _optimisticChecks[key]) {
+                _optimisticChecks.remove(key);
+                break;
+              }
+            }
+          }
+        } else {
+          _pendingCheckWrites[key] = remaining;
+        }
+      }
+    }
+  }
 
   void _toggleBodyExpanded() {
     final collapsing = _bodyExpanded;
@@ -120,7 +217,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final tl = widget.cardStyle.timeline;
+    final tl = widget.timelineStyle;
     final item = widget.row.item;
     final diary = item.diary;
     final view = DiaryCardViewData.of(diary);
@@ -151,15 +248,8 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     final cardRadius = tl.material == TimelineCardMaterial.flat
         ? 0.0
         : tl.radius;
-    final baseAppearance = widget.resolvedStyle.appearanceFor(
-      pinned: false,
-      locked: false,
-      moodEmoji: view.moodEmoji,
-      tags: item.tags,
-    );
     final surfaceSpec = _buildSurfaceSpec(
       colorScheme: colorScheme,
-      base: baseAppearance.surface,
       tl: tl,
       moodColor: moodColor,
     );
@@ -266,7 +356,6 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
 
   DiaryCardSurfaceSpec _buildSurfaceSpec({
     required ColorScheme colorScheme,
-    required DiaryCardSurfaceSpec base,
     required DiaryTimelineStyle tl,
     required Color? moodColor,
   }) {
@@ -281,23 +370,50 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
           )
         : null;
 
-    var color = base.color;
+    var baseColor = ExpressiveSurfaces.cardColor(colorScheme);
     if (tl.tint == TimelineCardTint.mood && moodColor != null) {
-      color = Color.alphaBlend(moodColor.withValues(alpha: 0.09), base.color);
+      baseColor = Color.alphaBlend(
+        moodColor.withValues(alpha: 0.09),
+        baseColor,
+      );
+    }
+
+    if (tl.glass) {
+      final isLight = colorScheme.brightness == Brightness.light;
+      return DiaryCardSurfaceSpec(
+        color: baseColor.withValues(alpha: 0.55),
+        radius: r,
+        borderRadius: customRadius,
+        borderColor: isLight
+            ? colorScheme.surface.withValues(alpha: 0.65)
+            : colorScheme.outlineVariant.withValues(alpha: 0.45),
+        borderWidth: 0.8,
+        shadows: diaryCardShadows(
+          surface: const DiaryCardSurfaceStyle(
+            opacity: 0.55,
+            material: DiaryCardMaterial.glass,
+            blurSigma: 18,
+            shadow: DiaryCardShadowStyle.soft,
+          ),
+          scheme: colorScheme,
+          pinnedTinted: false,
+          color: null,
+          translucent: true,
+        ),
+        glass: true,
+        blurSigma: 18,
+      );
     }
 
     return DiaryCardSurfaceSpec(
-      color: color,
+      color: baseColor,
       radius: r,
       borderRadius: customRadius,
-      borderColor: base.borderColor,
-      borderWidth: base.borderWidth,
-      shadows: base.shadows,
-      gradientColors: base.gradientColors,
-      gradientBegin: base.gradientBegin,
-      gradientEnd: base.gradientEnd,
-      glass: base.glass,
-      blurSigma: base.blurSigma,
+      borderColor: ExpressiveSurfaces.cardBorderColor(colorScheme),
+      borderWidth: 0.8,
+      shadows: AppEffects.restingCardShadow(colorScheme) ?? const <BoxShadow>[],
+      glass: false,
+      blurSigma: 0,
     );
   }
 
@@ -311,12 +427,12 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
-    final tl = widget.cardStyle.timeline;
+    final tl = widget.timelineStyle;
     final item = widget.row.item;
     final diary = item.diary;
-    final typography = widget.cardStyle.typography;
-    final diaryFont = AppFonts.of(theme).diary;
-    final pangu = widget.resolvedStyle.panguSpacing;
+    final appFonts = AppFonts.of(theme);
+    final diaryFont = appFonts.diary;
+    final pangu = appFonts.diaryPanguSpacing;
 
     final rawTitle = diary.title.trim();
     final promoteFirstLine =
@@ -332,15 +448,11 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
 
     final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
       fontFamily: diaryFont,
-      fontSize: 15 * typography.previewScale,
+      fontSize: 15,
       height: 1.62,
       color: colorScheme.onSurface,
     );
-    final titleWeight = switch (typography.titleWeight) {
-      DiaryCardTitleWeight.regular => FontWeight.w500,
-      DiaryCardTitleWeight.medium => FontWeight.w600,
-      DiaryCardTitleWeight.bold => FontWeight.w700,
-    };
+    const titleWeight = FontWeight.w700;
 
     return Builder(
       builder: (BuildContext cardCtx) {
@@ -366,7 +478,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontFamily: diaryFont,
-                        fontSize: 16.5 * typography.titleScale,
+                        fontSize: 16.5,
                         fontWeight: titleWeight,
                         height: 1.32,
                         color: colorScheme.onSurface,
@@ -387,15 +499,12 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
                   if (content.checklistItems.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 8),
                     TimelineChecklistSection(
-                      items: content.checklistItems,
+                      items: _effectiveChecklistItems(content.checklistItems),
                       onToggle: widget.isSelectionMode
                           ? null
                           : (List<int> path, bool checked) {
-                              toggleTimelineChecklistItem(
-                                database: ref.read(appDatabaseProvider),
-                                diary: diary,
-                                path: path,
-                                checked: checked,
+                              unawaited(
+                                _handleChecklistToggle(diary, path, checked),
                               );
                             },
                     ),
@@ -444,14 +553,18 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
                   ],
                   const SizedBox(height: 8),
                   _buildFooterRow(context, cardCtx, view, content, l10n),
-                  TimelineCommentsBlock(
-                    diaryId: diary.diaryId,
-                    diaryCreatedAt: diary.createdAt,
-                    style: tl,
-                    moodPalette: widget.moodPalette,
-                    overrideComments: widget.overrideComments,
-                    onOpenAllComments: () => widget.onTap(cardCtx, item),
-                  ),
+                  if (widget.overrideComments != null ||
+                      (widget.commentsEnabled &&
+                          tl.commentCount != 0 &&
+                          widget.commentCount > 0))
+                    TimelineCommentsBlock(
+                      diaryId: diary.diaryId,
+                      diaryCreatedAt: diary.createdAt,
+                      style: tl,
+                      moodPalette: widget.moodPalette,
+                      overrideComments: widget.overrideComments,
+                      onOpenAllComments: () => widget.onTap(cardCtx, item),
+                    ),
                 ],
               ),
             ),
@@ -464,7 +577,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
   Widget _buildMetaRow(BuildContext context, DiaryCardViewData view) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final tl = widget.cardStyle.timeline;
+    final tl = widget.timelineStyle;
     final item = widget.row.item;
     final diary = item.diary;
     final timeLabel = formatTimelinePostTime(
@@ -553,7 +666,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final tl = widget.cardStyle.timeline;
+    final tl = widget.timelineStyle;
 
     // 超过 1,500 字的长文始终收起为长文胶囊，不原地展开以免挤占时间流。
     if (content.isLongArticle) {
@@ -779,20 +892,13 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final tl = widget.cardStyle.timeline;
+    final tl = widget.timelineStyle;
     final item = widget.row.item;
     final diary = item.diary;
 
-    final backlinks = tl.showLinks && widget.overrideComments == null
-        ? ref
-              .watch(
-                diaryPreviewBacklinksProvider(
-                  DiaryLinkTarget.diary(diary.diaryId),
-                ),
-              )
-              .value
-        : null;
-    final backlinkCount = backlinks?.length ?? 0;
+    final backlinkCount = widget.overrideComments == null
+        ? widget.backlinkCount
+        : 0;
 
     return Row(
       children: <Widget>[

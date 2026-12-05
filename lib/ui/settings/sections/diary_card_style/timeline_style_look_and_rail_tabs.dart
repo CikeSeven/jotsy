@@ -18,7 +18,6 @@ class TimelineStyleLookTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final tl = controller.timelineStyle;
-    final surface = controller.style.surface;
 
     return StyleEditorTabList(
       children: <Widget>[
@@ -75,21 +74,9 @@ class TimelineStyleLookTab extends StatelessWidget {
             ),
             SettingsSwitchTile(
               title: l10n.diaryCardStyleMaterialGlass,
-              value: surface.isGlass,
-              onChanged: (bool glass) => controller.commit(
-                controller.style.copyWith(
-                  surface: surface.copyWith(
-                    material: glass
-                        ? DiaryCardMaterial.glass
-                        : DiaryCardMaterial.solid,
-                    opacity: glass && surface.opacity >= 0.95
-                        ? 0.55
-                        : (!glass && surface.opacity <= 0.6
-                              ? 1.0
-                              : surface.opacity),
-                  ),
-                ),
-              ),
+              value: tl.glass,
+              onChanged: (bool glass) =>
+                  controller.commitTimeline((s) => s.copyWith(glass: glass)),
             ),
           ],
         ),

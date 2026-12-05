@@ -11,7 +11,6 @@ import '../../../diaries/models/diary_card_style/diary_card_style.dart';
 import '../../../diaries/models/diary_card_style/diary_timeline_behavior.dart';
 import '../../../diaries/models/diary_mood_palette.dart';
 import '../../../diaries/providers/diary_mood_palette_provider.dart';
-import '../../../diaries/viewmodels/diary_card_resolved_style.dart';
 import '../../../diaries/viewmodels/diary_draft_list_item.dart';
 import '../../../diaries/viewmodels/diary_timeline_rows.dart';
 import '../../../diaries/viewmodels/diary_timeline_stats.dart';
@@ -99,9 +98,7 @@ class _TimelineStylePreviewState extends ConsumerState<TimelineStylePreview> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final cardStyle = widget.controller.style;
-    final tl = cardStyle.timeline;
+    final tl = widget.controller.timelineStyle;
     final beh = widget.controller.timelineBehavior;
     final moodPalette = ref.watch(diaryMoodPaletteProvider);
     final now = DateTime(2026, 12, 5, 21, 40);
@@ -109,120 +106,101 @@ class _TimelineStylePreviewState extends ConsumerState<TimelineStylePreview> {
     final nov14 = DateTime(2026, 11, 14, 18, 25);
 
     final samples = _buildSampleData(l10n, moodPalette, now, today, nov14);
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
 
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final availableWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : 400.0;
-        final resolvedStyle = DiaryCardResolvedStyle.resolve(
-          style: cardStyle,
-          mode: DiaryCardMode.timeline,
-          theme: theme,
-          screenWidth: availableWidth,
-          textScale: textScale,
-          moodPalette: moodPalette,
-        );
-
-        return SingleChildScrollView(
-          primary: false,
-          padding: EdgeInsets.fromLTRB(12, 10, 12, 20 + widget.bottomPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              SizedBox(key: _topAnchorKey, height: 0),
-              if (beh.pinned)
-                TimelinePinnedStrip(
-                  diaries: samples.pinned.take(beh.pinnedMax).toList(),
-                  onOpenDiary: (_) {},
-                ),
-              if (beh.composer)
-                TimelineComposerRowWidget(
-                  railStyle: tl.rail,
-                  todayRail: tl.todayRail,
-                  connectBottom: true,
-                  latestDraft: beh.drafts ? samples.draft : null,
-                  onCreateDiary: () {},
-                  onCreatePhotoDiary: () {},
-                  onCreateVoiceDiary: () {},
-                ),
-              if (tl.anchor != TimelineAnchorStyle.none)
-                TimelineDateAnchorWidget(
-                  row: samples.todayAnchor,
-                  style: tl,
-                  showDayChips: beh.dayChips,
-                ),
-              if (beh.onThisDay)
-                TimelineOtdStrip(
-                  railStyle: tl.rail,
-                  todayRail: tl.todayRail,
-                  items: samples.otdItems,
-                  range: beh.onThisDayRange,
-                  onOpenDiaryId: (_) {},
-                  onDismissToday: () {},
-                ),
-              _PreviewPostWrapper(
-                row: samples.postB,
-                cardStyle: cardStyle,
-                behavior: beh,
-                resolvedStyle: resolvedStyle,
-                moodPalette: moodPalette,
-                now: now,
-                selected: _selected.contains(samples.postB.item.diary.diaryId),
-                isSelectionMode: _selected.isNotEmpty,
-                sampleComments: samples.commentsB,
-                onToggleSelect: () =>
-                    _toggleSelect(samples.postB.item.diary.diaryId),
-              ),
-              if (beh.todos != TimelineTodosMode.none)
-                TimelineTodoSummaryRowWidget(
-                  row: samples.todoRow,
-                  railStyle: tl.rail,
-                  todayRail: tl.todayRail,
-                  mode: beh.todos,
-                ),
-              if (beh.weeklyRecap)
-                TimelineWeeklyRecapBanner(
-                  row: samples.weeklyRecapRow,
-                  onOpenRecap: () {},
-                ),
-              if (tl.monthCard != TimelineMonthCardStyle.none)
-                TimelineMonthCard(
-                  row: samples.novMonthRow,
-                  cardStyle: tl.monthCard,
-                ),
-              SizedBox(key: _postAAnchorKey, height: 0),
-              if (tl.anchor != TimelineAnchorStyle.none)
-                TimelineDateAnchorWidget(
-                  row: samples.nov14Anchor,
-                  style: tl,
-                  showDayChips: beh.dayChips,
-                ),
-              _PreviewPostWrapper(
-                row: samples.postA,
-                cardStyle: cardStyle,
-                behavior: beh,
-                resolvedStyle: resolvedStyle,
-                moodPalette: moodPalette,
-                now: now,
-                selected: _selected.contains(samples.postA.item.diary.diaryId),
-                isSelectionMode: _selected.isNotEmpty,
-                sampleComments: samples.commentsA,
-                onToggleSelect: () =>
-                    _toggleSelect(samples.postA.item.diary.diaryId),
-              ),
-              TimelineCapsuleCard(
-                row: samples.capsuleRow,
-                style: tl,
-                capsuleMode: beh.capsule,
-                now: now,
-                onTap: () {},
-              ),
-            ],
+    return SingleChildScrollView(
+      primary: false,
+      padding: EdgeInsets.fromLTRB(12, 10, 12, 20 + widget.bottomPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(key: _topAnchorKey, height: 0),
+          if (beh.pinned)
+            TimelinePinnedStrip(
+              diaries: samples.pinned.take(beh.pinnedMax).toList(),
+              onOpenDiary: (_) {},
+            ),
+          if (beh.composer)
+            TimelineComposerRowWidget(
+              railStyle: tl.rail,
+              todayRail: tl.todayRail,
+              connectBottom: true,
+              latestDraft: beh.drafts ? samples.draft : null,
+              onCreateDiary: () {},
+              onCreatePhotoDiary: () {},
+              onCreateVoiceDiary: () {},
+            ),
+          if (tl.anchor != TimelineAnchorStyle.none)
+            TimelineDateAnchorWidget(
+              row: samples.todayAnchor,
+              style: tl,
+              showDayChips: beh.dayChips,
+            ),
+          if (beh.onThisDay)
+            TimelineOtdStrip(
+              railStyle: tl.rail,
+              todayRail: tl.todayRail,
+              items: samples.otdItems,
+              range: beh.onThisDayRange,
+              onOpenDiaryId: (_) {},
+              onDismissToday: () {},
+            ),
+          _PreviewPostWrapper(
+            row: samples.postB,
+            timelineStyle: tl,
+            behavior: beh,
+            moodPalette: moodPalette,
+            now: now,
+            selected: _selected.contains(samples.postB.item.diary.diaryId),
+            isSelectionMode: _selected.isNotEmpty,
+            sampleComments: samples.commentsB,
+            onToggleSelect: () =>
+                _toggleSelect(samples.postB.item.diary.diaryId),
           ),
-        );
-      },
+          if (beh.todos != TimelineTodosMode.none)
+            TimelineTodoSummaryRowWidget(
+              row: samples.todoRow,
+              railStyle: tl.rail,
+              todayRail: tl.todayRail,
+              mode: beh.todos,
+            ),
+          if (beh.weeklyRecap)
+            TimelineWeeklyRecapBanner(
+              row: samples.weeklyRecapRow,
+              onOpenRecap: () {},
+            ),
+          if (tl.monthCard != TimelineMonthCardStyle.none)
+            TimelineMonthCard(
+              row: samples.novMonthRow,
+              cardStyle: tl.monthCard,
+            ),
+          SizedBox(key: _postAAnchorKey, height: 0),
+          if (tl.anchor != TimelineAnchorStyle.none)
+            TimelineDateAnchorWidget(
+              row: samples.nov14Anchor,
+              style: tl,
+              showDayChips: beh.dayChips,
+            ),
+          _PreviewPostWrapper(
+            row: samples.postA,
+            timelineStyle: tl,
+            behavior: beh,
+            moodPalette: moodPalette,
+            now: now,
+            selected: _selected.contains(samples.postA.item.diary.diaryId),
+            isSelectionMode: _selected.isNotEmpty,
+            sampleComments: samples.commentsA,
+            onToggleSelect: () =>
+                _toggleSelect(samples.postA.item.diary.diaryId),
+          ),
+          TimelineCapsuleCard(
+            row: samples.capsuleRow,
+            style: tl,
+            capsuleMode: beh.capsule,
+            now: now,
+            onTap: () {},
+          ),
+        ],
+      ),
     );
   }
 }
@@ -231,9 +209,8 @@ class _TimelineStylePreviewState extends ConsumerState<TimelineStylePreview> {
 class _PreviewPostWrapper extends StatelessWidget {
   const _PreviewPostWrapper({
     required this.row,
-    required this.cardStyle,
+    required this.timelineStyle,
     required this.behavior,
-    required this.resolvedStyle,
     required this.moodPalette,
     required this.now,
     required this.selected,
@@ -243,9 +220,8 @@ class _PreviewPostWrapper extends StatelessWidget {
   });
 
   final TimelinePostRow row;
-  final DiaryCardStyle cardStyle;
+  final DiaryTimelineStyle timelineStyle;
   final DiaryTimelineBehavior behavior;
-  final DiaryCardResolvedStyle resolvedStyle;
   final DiaryMoodPalette moodPalette;
   final DateTime now;
   final bool selected;
@@ -257,9 +233,8 @@ class _PreviewPostWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     return TimelinePostCard(
       row: row,
-      cardStyle: cardStyle,
+      timelineStyle: timelineStyle,
       behavior: behavior.copyWith(swipe: TimelineSwipeAction.none),
-      resolvedStyle: resolvedStyle,
       moodPalette: moodPalette,
       now: now,
       isSelectionMode: isSelectionMode,

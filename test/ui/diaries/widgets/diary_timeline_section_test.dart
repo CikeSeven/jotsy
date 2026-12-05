@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
 import 'package:node_diary/core/services/app_service.dart';
@@ -12,7 +13,7 @@ import 'package:node_diary/ui/diaries/controllers/diary_timeline_controller.dart
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_timeline_behavior.dart';
 import 'package:node_diary/ui/diaries/models/diary_mood_palette.dart';
-import 'package:node_diary/ui/diaries/viewmodels/diary_card_resolved_style.dart';
+import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_post_content.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_rows.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_stats.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_comments_block.dart';
@@ -119,63 +120,48 @@ void main() {
 
         for (final material in TimelineCardMaterial.values) {
           for (final commentStyle in TimelineCommentStyle.values) {
-            final cardStyle = DiaryCardStyle(
-              timeline: DiaryTimelineStyle(
-                material: material,
-                commentCount: 2,
-                commentStyle: commentStyle,
-              ),
+            final timelineStyle = DiaryTimelineStyle(
+              material: material,
+              commentCount: 2,
+              commentStyle: commentStyle,
             );
             await tester.pumpWidget(
               _wrapApp(
                 brightness: brightness,
                 disableAnimations: true,
-                child: Builder(
-                  builder: (BuildContext context) {
-                    final resolved = DiaryCardResolvedStyle.resolve(
-                      style: cardStyle,
-                      mode: DiaryCardMode.timeline,
-                      theme: Theme.of(context),
-                      screenWidth: 400,
-                      textScale: 1,
-                      moodPalette: palette,
-                    );
-                    return SingleChildScrollView(
-                      child: Column(
-                        children: <Widget>[
-                          TimelineDateAnchorWidget(
-                            row: TimelineDateAnchorRow(
-                              date: DateTime(2026, 12, 5),
-                              isToday: true,
-                              entryCount: 1,
-                              wordCount: 10,
-                              streakDays: 4,
-                              isFirstAnchor: true,
-                            ),
-                            style: cardStyle.timeline,
-                            showDayChips: true,
-                          ),
-                          TimelinePostCard(
-                            row: row,
-                            cardStyle: cardStyle,
-                            behavior: const DiaryTimelineBehavior(),
-                            resolvedStyle: resolved,
-                            moodPalette: palette,
-                            now: now,
-                            isSelectionMode: false,
-                            isSelected: false,
-                            isReadingActive: false,
-                            swipeArchiveEnabled: false,
-                            commentsEnabled: true,
-                            commentCount: comments.length,
-                            overrideComments: comments,
-                            onTap: (_, _) {},
-                            onLongPress: (_) {},
-                          ),
-                        ],
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: <Widget>[
+                      TimelineDateAnchorWidget(
+                        row: TimelineDateAnchorRow(
+                          date: DateTime(2026, 12, 5),
+                          isToday: true,
+                          entryCount: 1,
+                          wordCount: 10,
+                          streakDays: 4,
+                          isFirstAnchor: true,
+                        ),
+                        style: timelineStyle,
+                        showDayChips: true,
                       ),
-                    );
-                  },
+                      TimelinePostCard(
+                        row: row,
+                        timelineStyle: timelineStyle,
+                        behavior: const DiaryTimelineBehavior(),
+                        moodPalette: palette,
+                        now: now,
+                        isSelectionMode: false,
+                        isSelected: false,
+                        isReadingActive: false,
+                        swipeArchiveEnabled: false,
+                        commentsEnabled: true,
+                        commentCount: comments.length,
+                        overrideComments: comments,
+                        onTap: (_, _) {},
+                        onLongPress: (_) {},
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -225,48 +211,34 @@ void main() {
 
       final item = created!;
       final palette = DiaryMoodPalette.defaults;
-      const cardStyle = DiaryCardStyle();
 
       await tester.pumpWidget(
         _wrapApp(
           database: db,
           disableAnimations: true,
-          child: Builder(
-            builder: (BuildContext context) {
-              final resolved = DiaryCardResolvedStyle.resolve(
-                style: cardStyle,
-                mode: DiaryCardMode.timeline,
-                theme: Theme.of(context),
-                screenWidth: 400,
-                textScale: 1,
-                moodPalette: palette,
-              );
-              return TimelinePostCard(
-                row: TimelinePostRow(
-                  item: item,
-                  groupDate: DateTime(2026, 12, 5),
-                  isToday: true,
-                  isLatestPost: true,
-                  connectTop: true,
-                  connectBottom: false,
-                  postIndex: 0,
-                ),
-                cardStyle: cardStyle,
-                behavior: const DiaryTimelineBehavior(),
-                resolvedStyle: resolved,
-                moodPalette: palette,
-                now: DateTime(2026, 12, 5, 12, 0),
-                isSelectionMode: false,
-                isSelected: false,
-                isReadingActive: false,
-                swipeArchiveEnabled: false,
-                commentsEnabled: false,
-                commentCount: 0,
-                overrideComments: const <TimelineCommentPreviewData>[],
-                onTap: (_, _) {},
-                onLongPress: (_) {},
-              );
-            },
+          child: TimelinePostCard(
+            row: TimelinePostRow(
+              item: item,
+              groupDate: DateTime(2026, 12, 5),
+              isToday: true,
+              isLatestPost: true,
+              connectTop: true,
+              connectBottom: false,
+              postIndex: 0,
+            ),
+            timelineStyle: DiaryTimelineStyle.defaults,
+            behavior: const DiaryTimelineBehavior(),
+            moodPalette: palette,
+            now: DateTime(2026, 12, 5, 12, 0),
+            isSelectionMode: false,
+            isSelected: false,
+            isReadingActive: false,
+            swipeArchiveEnabled: false,
+            commentsEnabled: false,
+            commentCount: 0,
+            overrideComments: const <TimelineCommentPreviewData>[],
+            onTap: (_, _) {},
+            onLongPress: (_) {},
           ),
         ),
       );
@@ -288,6 +260,126 @@ void main() {
       );
       expect(reloaded, isNotNull);
       expect(reloaded!.diary.content, contains('"checked":true'));
+    },
+  );
+
+  testWidgets(
+    'rapidly toggling multiple checklist items in the same second updates UI and persists every change',
+    (WidgetTester tester) async {
+      DiaryTimelinePostContent.clearCache();
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      final docJson = encodeDiaryBlocks(<String, Object?>{
+        'document': <String, Object?>{
+          'type': 'page',
+          'children': <Object?>[
+            <String, Object?>{
+              'type': 'todo_list',
+              'data': <String, Object?>{
+                'checked': false,
+                'delta': <Object?>[
+                  <String, Object?>{'insert': 'Buy milk'},
+                ],
+              },
+            },
+            <String, Object?>{
+              'type': 'todo_list',
+              'data': <String, Object?>{
+                'checked': false,
+                'delta': <Object?>[
+                  <String, Object?>{'insert': 'Walk dog'},
+                ],
+              },
+            },
+          ],
+        },
+      });
+      final created = await tester.runAsync(() async {
+        final diaryId = await db.createDiary(
+          title: 'Rapid checklist',
+          contentDocJson: docJson,
+          contentText: 'Buy milk\nWalk dog',
+          metadataJson: '{}',
+          createdAtOverride: DateTime(2026, 12, 5, 9, 0),
+        );
+        return db.getDiaryWithTagsByDiaryId(diaryId);
+      });
+      final item = created!;
+      final palette = DiaryMoodPalette.defaults;
+
+      await tester.pumpWidget(
+        _wrapApp(
+          database: db,
+          disableAnimations: true,
+          child: TimelinePostCard(
+            row: TimelinePostRow(
+              item: item,
+              groupDate: DateTime(2026, 12, 5),
+              isToday: true,
+              isLatestPost: true,
+              connectTop: true,
+              connectBottom: false,
+              postIndex: 0,
+            ),
+            timelineStyle: DiaryTimelineStyle.defaults,
+            behavior: const DiaryTimelineBehavior(),
+            moodPalette: palette,
+            now: DateTime(2026, 12, 5, 12, 0),
+            isSelectionMode: false,
+            isSelected: false,
+            isReadingActive: false,
+            swipeArchiveEnabled: false,
+            commentsEnabled: false,
+            commentCount: 0,
+            overrideComments: const <TimelineCommentPreviewData>[],
+            onTap: (_, _) {},
+            onLongPress: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final milk = find.descendant(
+        of: find.byType(TimelineChecklistSection),
+        matching: find.text('Buy milk'),
+      );
+      final dog = find.descendant(
+        of: find.byType(TimelineChecklistSection),
+        matching: find.text('Walk dog'),
+      );
+
+      // 同一秒内快速连点：勾选第 1 项 → 勾选第 2 项 → 取消第 1 项。
+      await tester.tap(milk);
+      await tester.pump();
+      await tester.tap(dog);
+      await tester.pump();
+      await tester.tap(milk);
+      await tester.pump();
+
+      // 乐观状态应立即反映最终勾选（只剩 Walk dog 勾选）。
+      final section = tester.widget<TimelineChecklistSection>(
+        find.byType(TimelineChecklistSection),
+      );
+      expect(section.items[0].checked, isFalse);
+      expect(section.items[1].checked, isTrue);
+
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      final reloaded = await tester.runAsync(
+        () => db.getDiaryWithTagsByDiaryId(item.diary.diaryId),
+      );
+      expect(reloaded, isNotNull);
+
+      // 即使 updatedAt 仍停在同一秒，DiaryTimelinePostContent.of 也必须解析出最新正文。
+      final sameSecondDiary = reloaded!.diary.copyWith(
+        updatedAt: item.diary.updatedAt,
+      );
+      final parsed = DiaryTimelinePostContent.of(sameSecondDiary);
+      expect(parsed.checklistItems, hasLength(2));
+      expect(parsed.checklistItems[0].checked, isFalse);
+      expect(parsed.checklistItems[1].checked, isTrue);
     },
   );
 
@@ -422,6 +514,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.hasReturnTicket, isTrue);
       expect(find.byType(SnackBar), findsOneWidget);
+
+      // 8 秒后返回票自动收起，并再推进 1 秒让提示条关闭后的 260ms 恢复计时器
+      // 全部结算，不留下任何挂起定时器。
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.hasReturnTicket, isFalse);
+    },
+  );
+
+  testWidgets(
+    'TimelineFloatingPills flips Back-to-Today arrow downward when reversed',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        _wrapApp(
+          disableAnimations: true,
+          child: TimelineFloatingPills(
+            showReturnTicket: false,
+            returnOriginDate: null,
+            showBackToToday: true,
+            backToTodayPointsDown: true,
+            onReturnToOrigin: () {},
+            onBackToToday: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      final icon = tester.widget<FaIcon>(find.byType(FaIcon).first);
+      expect(icon.icon, FontAwesomeIcons.arrowDown.data);
     },
   );
 }

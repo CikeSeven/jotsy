@@ -1,11 +1,8 @@
 part of 'diary_card_style.dart';
 
-/// 时间线布局专属外观样式（存放在 `DiaryCardStyle.timeline` 下，随预设、
-/// “我的样式”与 `jotsy-card:v1:` 样式码一起流转）。
-///
-/// 实色 / 玻璃、描边、阴影与字号缩放沿用 [DiaryCardStyle.surface] 与
-/// [DiaryCardStyle.typography]；这里只保存时间线独有的卡片形态、轨道与
-/// 日期、内容媒体、信息与留言呈现参数。
+/// 时间线布局专属外观样式（独立存放于 `DiaryCardStyleSettings.timelineStyle`，
+/// 拥有独立的预设、我的样式与 `jotsy-timeline:v1:` 样式码，与列表 / 瀑布流
+/// 卡片样式完全隔离、互不影响）。
 @immutable
 class DiaryTimelineStyle {
   const DiaryTimelineStyle({
@@ -13,6 +10,7 @@ class DiaryTimelineStyle {
     this.radius = 22,
     this.tint = TimelineCardTint.theme,
     this.density = TimelineDensity.standard,
+    this.glass = false,
     this.rail = TimelineRailStyle.solid,
     this.todayRail = true,
     this.node = TimelineNodeStyle.face,
@@ -53,6 +51,9 @@ class DiaryTimelineStyle {
 
   static const DiaryTimelineStyle defaults = DiaryTimelineStyle();
 
+  /// 从已解码的 JSON 构造；无效字段逐项回退到默认值。
+  factory DiaryTimelineStyle.fromJson(Object? raw) => _timelineFromJson(raw);
+
   /// 表示“全文 / 全部”的哨兵值（适用于 [lines]、[commentCount]、[commentLines]）。
   static const int allValue = -1;
 
@@ -60,6 +61,7 @@ class DiaryTimelineStyle {
   final double radius;
   final TimelineCardTint tint;
   final TimelineDensity density;
+  final bool glass;
 
   final TimelineRailStyle rail;
   final bool todayRail;
@@ -103,11 +105,15 @@ class DiaryTimelineStyle {
 
   bool get isDefault => this == defaults;
 
+  /// 稀疏 JSON：默认样式编码为空对象。
+  Map<String, Object> toJson() => _timelineToJson(this);
+
   DiaryTimelineStyle copyWith({
     TimelineCardMaterial? material,
     double? radius,
     TimelineCardTint? tint,
     TimelineDensity? density,
+    bool? glass,
     TimelineRailStyle? rail,
     bool? todayRail,
     TimelineNodeStyle? node,
@@ -150,6 +156,7 @@ class DiaryTimelineStyle {
       radius: radius ?? this.radius,
       tint: tint ?? this.tint,
       density: density ?? this.density,
+      glass: glass ?? this.glass,
       rail: rail ?? this.rail,
       todayRail: todayRail ?? this.todayRail,
       node: node ?? this.node,
@@ -196,6 +203,7 @@ class DiaryTimelineStyle {
         other.radius == radius &&
         other.tint == tint &&
         other.density == density &&
+        other.glass == glass &&
         other.rail == rail &&
         other.todayRail == todayRail &&
         other.node == node &&
@@ -240,6 +248,7 @@ class DiaryTimelineStyle {
     radius,
     tint,
     density,
+    glass,
     rail,
     todayRail,
     node,

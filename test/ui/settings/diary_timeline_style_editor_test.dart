@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_presets.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/settings/pages/diary_card_style_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,9 +89,18 @@ void main() {
   });
 
   testWidgets(
-    'editing behavior persists and preset switch never overwrites behavior',
+    'editing behavior persists and preset switch never overwrites behavior or list style',
     (WidgetTester tester) async {
       final (settings, l10n) = await _pumpTimelineEditor(tester);
+
+      // 预先修改列表 / 瀑布流为“极简”样式，确认后续全部时间线操作都不影响它。
+      final listMinimal = DiaryCardPresets.styleOf(DiaryCardPresetId.minimal);
+      await tester.runAsync(
+        () => settings.setDiaryCardStyleRaw(
+          DiaryCardStyleSettings(current: listMinimal).encode(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       // 1. 进入“插入”标签关闭顶部写日记行
       await _openTab(tester, l10n.timelineStyleTabInsert);
@@ -104,7 +114,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_stored(settings).timelineBehavior.composer, isFalse);
 
-      // 2. 回到“预设”标签切换为“杂志”预设：外观应变为杂志，但行为仍保持 composer == false
+      // 2. 回到“预设”标签切换为“杂志”预设：时间线外观变杂志，但行为与列表样式保持不变
       await _openTab(tester, l10n.timelineStyleTabPresets);
       final magazine = find.text(l10n.diaryCardStylePresetMagazine);
       await tester.ensureVisible(magazine);
@@ -113,9 +123,26 @@ void main() {
       await tester.pumpAndSettle();
 
       final afterPreset = _stored(settings);
-      expect(afterPreset.current.timeline.material, TimelineCardMaterial.card);
-      expect(afterPreset.current.timeline.imgLayout, TimelineImageLayout.hero);
+      expect(afterPreset.timelineStyle.material, TimelineCardMaterial.card);
+      expect(afterPreset.timelineStyle.imgLayout, TimelineImageLayout.hero);
       expect(afterPreset.timelineBehavior.composer, isFalse);
+      expect(afterPreset.current, listMinimal);
+
+      // 3. 在外观标签开启时间线玻璃卡片：列表/瀑布流的 surface 仍保持实色不受影响
+      await _openTab(tester, l10n.timelineStyleTabLook);
+      final glassSwitch = find.widgetWithText(
+        SwitchListTile,
+        l10n.diaryCardStyleMaterialGlass,
+      );
+      await tester.ensureVisible(glassSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(glassSwitch);
+      await tester.pumpAndSettle();
+
+      final afterGlass = _stored(settings);
+      expect(afterGlass.timelineStyle.glass, isTrue);
+      expect(afterGlass.current.surface.isGlass, isFalse);
+      expect(afterGlass.current, listMinimal);
     },
   );
 

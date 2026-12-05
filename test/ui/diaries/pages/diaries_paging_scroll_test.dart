@@ -154,7 +154,7 @@ Future<void> _pumpPage(
     // 关闭时间线最新节点的常驻呼吸环循环，避免 pumpAndSettle 无穷等待，同时保留滚动与分页动效。
     await settings.setDiaryCardStyleRaw(
       const DiaryCardStyleSettings(
-        current: DiaryCardStyle(timeline: DiaryTimelineStyle(halo: false)),
+        timelineStyle: DiaryTimelineStyle(halo: false),
       ).encode(),
     );
   }

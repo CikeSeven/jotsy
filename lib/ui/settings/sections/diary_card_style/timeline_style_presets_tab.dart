@@ -9,8 +9,8 @@ import '../../widgets/style_editor/style_library_tab.dart';
 import '../../widgets/style_editor/style_preset_grid.dart';
 import 'diary_card_style_labels.dart';
 
-/// 时间线样式的“预设”标签页：展示 9 套预设在时间线下的专属说明，并复用
-/// “我的样式”与 `jotsy-card:v1:` 样式码（套用预设与导入样式码不改动行为设置）。
+/// 时间线样式的“预设”标签页：独立管理时间线的 9 套预设、“我的样式”与
+/// `jotsy-timeline:v1:` 样式码（与列表 / 瀑布流配置完全隔离，也不改动行为设置）。
 class TimelineStylePresetsTab extends StatelessWidget {
   const TimelineStylePresetsTab({super.key, required this.controller});
 
@@ -19,12 +19,13 @@ class TimelineStylePresetsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final timeline = controller.timeline;
     return StyleLibraryTab<
-      DiaryCardStyle,
-      DiaryCardStyleSettings,
+      DiaryTimelineStyle,
+      DiaryTimelineStyleLibrary,
       DiaryCardPresetId
     >(
-      controller: controller,
+      controller: timeline,
       presets: <StylePresetOption<DiaryCardPresetId>>[
         for (final id in DiaryCardPresetId.values)
           StylePresetOption<DiaryCardPresetId>(
@@ -34,8 +35,8 @@ class TimelineStylePresetsTab extends StatelessWidget {
             description: _timelinePresetDesc(l10n, id),
           ),
       ],
-      matchingPreset: controller.matchingPreset,
-      applyPreset: controller.applyPreset,
+      matchingPreset: timeline.matchingPreset,
+      applyPreset: timeline.applyPreset,
     );
   }
 

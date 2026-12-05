@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_timeline_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_timeline_behavior.dart';
 import 'package:node_diary/ui/diaries/models/diary_mood_palette.dart';
@@ -11,6 +13,7 @@ import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_post_content.dar
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_rows.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_stats.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_comments_block.dart';
+import 'package:node_diary/ui/widgets/fast_scroller/fast_scroller.dart';
 
 DiaryWithTags _makeDiary({
   required int id,
@@ -433,5 +436,173 @@ void main() {
       );
       expect(all.length, 5);
     });
+  });
+
+  group('buildTimelineRows reversed (oldest-first)', () {
+    test(
+      'places pinned, composer, OTD and latest halo at bottom while keeping anchors above days',
+      () {
+        final now = DateTime(2026, 12, 5, 22, 0);
+        // 反向模式底层仍按 DESC 提供最新窗口，由 buildTimelineRows 输出自底向上行序列。
+        final dTodayEvening = _makeDiary(
+          id: 1,
+          title: 'Evening',
+          body: 'Tonight',
+          createdAt: DateTime(2026, 12, 5, 21, 0),
+        );
+        final dTodayMorning = _makeDiary(
+          id: 2,
+          title: 'Morning',
+          body: 'Breakfast',
+          createdAt: DateTime(2026, 12, 5, 8, 0),
+        );
+        final dNov = _makeDiary(
+          id: 3,
+          title: 'Nov',
+          body: 'Autumn',
+          createdAt: DateTime(2026, 11, 14, 18, 0),
+        );
+        final otd = <TimelineOtdItem>[
+          TimelineOtdItem(
+            diaryId: 'last_year',
+            title: 'Last year',
+            preview: 'memory',
+            createdAt: DateTime(2025, 12, 5, 20, 0),
+            yearsAgo: 1,
+          ),
+        ];
+
+        final rows = buildTimelineRows(
+          diaries: <DiaryWithTags>[dTodayEvening, dTodayMorning, dNov],
+          style: const DiaryTimelineStyle(),
+          behavior: const DiaryTimelineBehavior(),
+          sortMode: DiarySortMode.createdDesc,
+          now: now,
+          firstWeekday: DateTime.monday,
+          reversed: true,
+          pinnedDiaries: <DiaryWithTags>[dNov],
+          otdItems: otd,
+        );
+
+        // 下标 0 在视觉最底，递增向上：
+        // 0: Pinned -> 1: Composer(往上连) -> 2: OTD -> 3: TodayEvening(latest halo)
+        // -> 4: TodayMorning -> 5: TodayAnchor -> 6: NovMonthCard -> 7: NovPost -> 8: NovAnchor
+        expect(rows[0], isA<TimelinePinnedStripRow>());
+        final composer = rows[1] as TimelineComposerRow;
+        expect(composer.connectTop, isTrue);
+        expect(composer.connectBottom, isFalse);
+        expect(rows[2], isA<TimelineOtdRow>());
+        final eveningRow = rows[3] as TimelinePostRow;
+        expect(eveningRow.item.diary.title, 'Evening');
+        expect(eveningRow.isLatestPost, isTrue);
+        final morningRow = rows[4] as TimelinePostRow;
+        expect(morningRow.item.diary.title, 'Morning');
+        expect(morningRow.isLatestPost, isFalse);
+        expect((rows[5] as TimelineDateAnchorRow).date, DateTime(2026, 12, 5));
+        expect(rows[6], isA<TimelineMonthCardRow>());
+        final novRow = rows[7] as TimelinePostRow;
+        expect(novRow.connectTop, isFalse);
+        expect(novRow.connectBottom, isTrue);
+        final novAnchor = rows[8] as TimelineDateAnchorRow;
+        expect(novAnchor.date, DateTime(2026, 11, 14));
+        expect(novAnchor.isFirstAnchor, isTrue);
+      },
+    );
+  });
+
+  group('FastScrollItemMap', () {
+    test(
+      'maps diary indices and timeline sliver row indices monotonically',
+      () {
+        const map = FastScrollItemMap(
+          sliverChildCount: 10,
+          rowIndicesOfItems: <int>[2, 4, 5, 8],
+        );
+        expect(map.sliverIndexForItem(0), 2);
+        expect(map.sliverIndexForItem(1), 4);
+        expect(map.sliverIndexForItem(1.5), 4.5);
+        expect(map.sliverIndexForItem(3), 8);
+        expect(map.sliverIndexForItem(4), 10);
+
+        expect(map.itemIndexForSliver(0), 0);
+        expect(map.itemIndexForSliver(2), 0);
+        expect(map.itemIndexForSliver(3), 0.5);
+        expect(map.itemIndexForSliver(4), 1);
+        expect(map.itemIndexForSliver(8), 3);
+        expect(map.itemIndexForSliver(10), 4);
+      },
+    );
+  });
+
+  group('DiaryTimelineController back-to-today gating', () {
+    ScrollMetrics metricsAt(double pixels, {double viewport = 800}) =>
+        FixedScrollMetrics(
+          minScrollExtent: 0,
+          maxScrollExtent: 5000,
+          pixels: pixels,
+          viewportDimension: viewport,
+          axisDirection: AxisDirection.down,
+          devicePixelRatio: 1,
+        );
+
+    test(
+      'stays hidden while scrolling away and appears only after scrolling toward today past threshold',
+      () {
+        final ctrl = DiaryTimelineController();
+        addTearDown(ctrl.dispose);
+
+        // 远离今天一路往下滚：即使超过 3 屏也不常驻显示“回到今天”。
+        ctrl.handleScroll(
+          metrics: metricsAt(2600),
+          topBarBottomY: 100,
+          trackReturnDismiss: true,
+          scrollDelta: 400,
+        );
+        expect(ctrl.showBackToToday, isFalse);
+
+        // 轻微回滑 60dp（未满阈值 120dp）：仍不显示。
+        ctrl.handleScroll(
+          metrics: metricsAt(2540),
+          topBarBottomY: 100,
+          trackReturnDismiss: true,
+          scrollDelta: -60,
+        );
+        expect(ctrl.showBackToToday, isFalse);
+
+        // 继续朝今天回滑 70dp（累计 130dp ≥ 120dp 且距今天 > 1.2 屏）：显示！
+        ctrl.handleScroll(
+          metrics: metricsAt(2470),
+          topBarBottomY: 100,
+          trackReturnDismiss: true,
+          scrollDelta: -70,
+        );
+        expect(ctrl.showBackToToday, isTrue);
+
+        // 又朝历史方向滚动超过 40dp：立即收起，避免长期遮挡。
+        ctrl.handleScroll(
+          metrics: metricsAt(2520),
+          topBarBottomY: 100,
+          trackReturnDismiss: true,
+          scrollDelta: 50,
+        );
+        expect(ctrl.showBackToToday, isFalse);
+
+        // 再次朝今天滚超过阈值后出现，接近今天（≤ 0.5 屏）自动收起。
+        ctrl.handleScroll(
+          metrics: metricsAt(2380),
+          topBarBottomY: 100,
+          trackReturnDismiss: true,
+          scrollDelta: -140,
+        );
+        expect(ctrl.showBackToToday, isTrue);
+        ctrl.handleScroll(
+          metrics: metricsAt(300),
+          topBarBottomY: 100,
+          trackReturnDismiss: true,
+          scrollDelta: -200,
+        );
+        expect(ctrl.showBackToToday, isFalse);
+      },
+    );
   });
 }

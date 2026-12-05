@@ -141,6 +141,10 @@ class DiaryListTransitionCoordinator {
     if (!toStart) {
       return;
     }
+    if (_state._isTimelineAscending) {
+      _jumpListToTop();
+      return;
+    }
     final tagBarContext = _state._listScrollContext;
     final listSliver = _state._listSliverKey.currentContext?.findRenderObject();
     if (tagBarContext == null ||
@@ -165,22 +169,45 @@ class DiaryListTransitionCoordinator {
     if (query == null) {
       return;
     }
+    final pinnedQuery = _state._currentPinnedQuery;
     final waiter = Completer<void>();
     _state._filterQueryWaiter = waiter;
+    var pageReady = false;
+    var pinnedReady = pinnedQuery == null;
+    void maybeComplete() {
+      if (pageReady && pinnedReady && !waiter.isCompleted) {
+        waiter.complete();
+      }
+    }
+
     final subscription = _state.ref
         .listenManual<AsyncValue<PagedDiariesResult>>(
           pagedDiariesProvider(query),
           (previous, next) {
-            if ((next.hasValue || next.hasError) && !waiter.isCompleted) {
-              waiter.complete();
+            if (next.hasValue || next.hasError) {
+              pageReady = true;
+              maybeComplete();
             }
           },
           fireImmediately: true,
         );
+    final pinnedSubscription = pinnedQuery == null
+        ? null
+        : _state.ref.listenManual<AsyncValue<List<DiaryWithTags>>>(
+            pinnedDiariesProvider(pinnedQuery),
+            (previous, next) {
+              if (next.hasValue || next.hasError) {
+                pinnedReady = true;
+                maybeComplete();
+              }
+            },
+            fireImmediately: true,
+          );
     try {
       await waiter.future.timeout(_maxFreshPageWait, onTimeout: () {});
     } finally {
       subscription.close();
+      pinnedSubscription?.close();
       if (identical(_state._filterQueryWaiter, waiter)) {
         _state._filterQueryWaiter = null;
       }

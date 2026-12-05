@@ -38,6 +38,7 @@ DiaryTimelineStyle _timelineFromJson(Object? raw) {
     radius: _double(json['radius'], d.radius, _timelineRadiusRange),
     tint: _enumByName(TimelineCardTint.values, json['tint'], d.tint),
     density: _enumByName(TimelineDensity.values, json['density'], d.density),
+    glass: _bool(json['glass'], d.glass),
     rail: _enumByName(TimelineRailStyle.values, json['rail'], d.rail),
     todayRail: _bool(json['todayRail'], d.todayRail),
     node: _enumByName(TimelineNodeStyle.values, json['node'], d.node),
@@ -130,6 +131,7 @@ Map<String, Object> _timelineToJson(DiaryTimelineStyle s) {
   _put(json, 'radius', s.radius, d.radius);
   _putEnum(json, 'tint', s.tint, d.tint);
   _putEnum(json, 'density', s.density, d.density);
+  _put(json, 'glass', s.glass, d.glass);
   _putEnum(json, 'rail', s.rail, d.rail);
   _put(json, 'todayRail', s.todayRail, d.todayRail);
   _putEnum(json, 'node', s.node, d.node);

@@ -237,28 +237,7 @@ class _LayoutMenuPageState extends State<_LayoutMenuPage> {
           leadingIcon: const FaIcon(FontAwesomeIcons.timeline),
           selected: _layoutMode == DiaryLayoutMode.timeline,
           onPressed: () => _select(DiaryLayoutMode.timeline),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Flexible(child: Text(l10n.diaryLayoutTimeline)),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  l10n.diaryLayoutTimelineNewBadge,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          child: Text(l10n.diaryLayoutTimeline),
         ),
         const ExpressiveMenuDivider(),
         ExpressiveMenuItem(

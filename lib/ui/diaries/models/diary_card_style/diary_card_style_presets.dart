@@ -71,15 +71,6 @@ abstract final class DiaryCardPresets {
       previewMaxLines: 2,
       metaPosition: DiaryCardMetaPosition.footer,
     ),
-    timeline: DiaryTimelineStyle(
-      density: TimelineDensity.compact,
-      nodeSize: TimelineNodeSize.s,
-      node: TimelineNodeStyle.dot,
-      lines: 3,
-      imgMax: 3,
-      commentCount: 0,
-      tagMax: 2,
-    ),
   );
 
   /// 杂志：通栏大图、放大的标题与宽松行距，完整日期。
@@ -115,13 +106,6 @@ abstract final class DiaryCardPresets {
       elementGap: 6,
       previewMaxLines: 4,
       metaPosition: DiaryCardMetaPosition.footer,
-    ),
-    timeline: DiaryTimelineStyle(
-      material: TimelineCardMaterial.card,
-      radius: 28,
-      density: TimelineDensity.relaxed,
-      imgLayout: TimelineImageLayout.hero,
-      lines: 8,
     ),
   );
 
@@ -162,17 +146,6 @@ abstract final class DiaryCardPresets {
       previewMaxLines: 4,
       metaPosition: DiaryCardMetaPosition.footer,
     ),
-    timeline: DiaryTimelineStyle(
-      material: TimelineCardMaterial.flat,
-      rail: TimelineRailStyle.dashed,
-      node: TimelineNodeStyle.dot,
-      showWeather: false,
-      showNotebook: false,
-      showTags: false,
-      showLocation: false,
-      commentCount: 0,
-      monthCard: TimelineMonthCardStyle.stats,
-    ),
   );
 
   /// 画廊：照片优先。列表为多图拼贴的通栏封面，瀑布流以封面作卡片背景。
@@ -203,12 +176,6 @@ abstract final class DiaryCardPresets {
       elementGap: 4,
       previewMaxLines: 2,
       metaPosition: DiaryCardMetaPosition.cover,
-    ),
-    timeline: DiaryTimelineStyle(
-      imgLayout: TimelineImageLayout.hero,
-      lines: 2,
-      node: TimelineNodeStyle.thumb,
-      nodeSize: TimelineNodeSize.l,
     ),
   );
 
@@ -257,12 +224,6 @@ abstract final class DiaryCardPresets {
       previewMaxLines: 4,
       metaPosition: DiaryCardMetaPosition.footer,
     ),
-    timeline: DiaryTimelineStyle(
-      material: TimelineCardMaterial.card,
-      radius: 12,
-      tint: TimelineCardTint.mood,
-      node: TimelineNodeStyle.emoji,
-    ),
   );
 
   /// 手账：起始边主色条，没有封面时用大号日期块占位。
@@ -287,15 +248,6 @@ abstract final class DiaryCardPresets {
       previewMaxLines: 2,
       metaPosition: DiaryCardMetaPosition.eyebrow,
     ),
-    timeline: DiaryTimelineStyle(
-      rail: TimelineRailStyle.dashed,
-      anchor: TimelineAnchorStyle.label,
-      node: TimelineNodeStyle.emoji,
-      tint: TimelineCardTint.mood,
-      commentStyle: TimelineCommentStyle.thread,
-      commentCount: 3,
-      lunar: true,
-    ),
   );
 
   /// 心情色：卡片底色、描边随当天心情变化，没有封面时显示心情块。
@@ -315,10 +267,6 @@ abstract final class DiaryCardPresets {
       coverFallback: DiaryCardCoverFallback.moodTile,
     ),
     meta: DiaryCardMetaStyle(indicatorStyle: DiaryCardIndicatorStyle.plain),
-    timeline: DiaryTimelineStyle(
-      tint: TimelineCardTint.mood,
-      nodeSize: TimelineNodeSize.l,
-    ),
   );
 
   /// 玻璃：中性的主题卡片底色降到 55% 不透明并模糊页面背景图，白色细描边

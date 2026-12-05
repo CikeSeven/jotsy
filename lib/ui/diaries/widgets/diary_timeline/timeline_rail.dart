@@ -7,9 +7,10 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../diary_card/diary_card_cover.dart';
 
-/// 左侧时间轨道固定列宽与轨道到卡片的水平间距（对应设计稿 `48dp + 10dp`）。
+/// 左侧时间轨道固定列宽、轨道到卡片的水平间距及时间线页左右边距。
 const double kTimelineRailWidth = 48;
 const double kTimelineRailGap = 10;
+const double kTimelineHorizontalPadding = 12;
 
 /// 根据节点尺寸枚举返回对应直径（`小 20 / 中 28 / 大 36`）。
 double timelineNodeExtent(TimelineNodeSize size) => switch (size) {

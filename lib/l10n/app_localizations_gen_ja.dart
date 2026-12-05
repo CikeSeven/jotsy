@@ -21613,9 +21613,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryLayoutTimeline => 'タイムライン';
 
   @override
-  String get diaryLayoutTimelineNewBadge => '新';
-
-  @override
   String get diaryTimelineSortNotice => 'タイムラインは時系列または章順で表示されます';
 
   @override
@@ -22024,7 +22021,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get timelineStyleCardInheritNote =>
-      '質感・枠線・影・文字サイズはカードスタイルの「表面」「文字」を引き継ぎます';
+      'タイムラインのスタイル・プリセット・マイスタイルは独立して保存され、リストやウォーターフォールに影響しません';
 
   @override
   String get timelineStyleMaterial => 'カード形状';

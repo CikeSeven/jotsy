@@ -25218,9 +25218,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryLayoutTimeline => 'Хронология';
 
   @override
-  String get diaryLayoutTimelineNewBadge => 'Новое';
-
-  @override
   String get diaryTimelineSortNotice =>
       'Хронология идёт по времени или порядку книги';
 
@@ -25808,7 +25805,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get timelineStyleCardInheritNote =>
-      'Материал, рамки, тени и масштаб шрифта берутся из «Поверхности» и «Текста»';
+      'Стиль, пресеты и сохранённые стили ленты хранятся отдельно и не влияют на список и каскад.';
 
   @override
   String get timelineStyleMaterial => 'Форма карточки';

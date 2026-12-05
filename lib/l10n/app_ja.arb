@@ -31063,10 +31063,6 @@
   "@diaryLayoutTimeline": {
     "description": "Layout mode label for Timeline view"
   },
-  "diaryLayoutTimelineNewBadge": "新",
-  "@diaryLayoutTimelineNewBadge": {
-    "description": "Short badge marking Timeline as a new layout option"
-  },
   "diaryTimelineSortNotice": "タイムラインは時系列または章順で表示されます",
   "@diaryTimelineSortNotice": {
     "description": "Notice in sort submenu explaining Timeline ignores title sort"
@@ -31739,7 +31735,7 @@
   "@timelineStyleSectionCard": {
     "description": "Timeline style editor section: Card"
   },
-  "timelineStyleCardInheritNote": "質感・枠線・影・文字サイズはカードスタイルの「表面」「文字」を引き継ぎます",
+  "timelineStyleCardInheritNote": "タイムラインのスタイル・プリセット・マイスタイルは独立して保存され、リストやウォーターフォールに影響しません",
   "@timelineStyleCardInheritNote": {
     "description": "Note explaining surface and typography inheritance in timeline style"
   },

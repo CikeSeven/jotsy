@@ -31063,10 +31063,6 @@
   "@diaryLayoutTimeline": {
     "description": "Layout mode label for Timeline view"
   },
-  "diaryLayoutTimelineNewBadge": "新",
-  "@diaryLayoutTimelineNewBadge": {
-    "description": "Short badge marking Timeline as a new layout option"
-  },
   "diaryTimelineSortNotice": "时间线按时间或书序排列",
   "@diaryTimelineSortNotice": {
     "description": "Notice in sort submenu explaining Timeline ignores title sort"
@@ -31739,7 +31735,7 @@
   "@timelineStyleSectionCard": {
     "description": "Timeline style editor section: Card"
   },
-  "timelineStyleCardInheritNote": "实色 / 玻璃、描边、阴影与字体缩放沿用卡片样式的“表面”“文字”",
+  "timelineStyleCardInheritNote": "时间线的样式、预设与我的样式独立保存，与列表、瀑布流互不影响",
   "@timelineStyleCardInheritNote": {
     "description": "Note explaining surface and typography inheritance in timeline style"
   },

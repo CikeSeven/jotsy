@@ -31,12 +31,16 @@ final class TimelinePinnedStripRow extends TimelineRow {
   final List<DiaryWithTags> diaries;
 }
 
-/// 顶部“此刻”快速新建入口 + 有草稿时的“继续写”胶囊。
+/// “此刻”快速新建入口 + 有草稿时的“继续写”胶囊。
 final class TimelineComposerRow extends TimelineRow {
-  const TimelineComposerRow({this.latestDraft, this.connectBottom = true})
-    : super(rowKey: 'timeline_composer');
+  const TimelineComposerRow({
+    this.latestDraft,
+    this.connectTop = false,
+    this.connectBottom = true,
+  }) : super(rowKey: 'timeline_composer');
 
   final DiaryDraftListItem? latestDraft;
+  final bool connectTop;
   final bool connectBottom;
 }
 
@@ -45,11 +49,15 @@ final class TimelineOtdRow extends TimelineRow {
   const TimelineOtdRow({
     required this.items,
     required this.range,
+    this.connectTop = true,
+    this.connectBottom = true,
     super.groupDate,
   }) : super(rowKey: 'timeline_otd');
 
   final List<TimelineOtdItem> items;
   final TimelineOtdRange range;
+  final bool connectTop;
+  final bool connectBottom;
 }
 
 /// 月份分隔卡（心情色带 / 纯统计）。
@@ -216,6 +224,13 @@ final class TimelineWeeklyRecapRow extends TimelineRow {
 }
 
 /// 将已加载的日记与联动数据编排成时间线的线性行序列（纯函数，易于单测）。
+///
+/// 当 [reversed] 为 true（“最早的在前”，由 `CustomScrollView(reverse: true)`
+/// 自底向上渲染）时，输入 [diaries] 仍为从最新到最旧（DESC），本函数返回自底
+/// 向上（下标 0 在视觉最底、下标递增向上延伸至最早）的行序列：
+/// - 置顶横条、“此刻”快速新建与“那年今日”落在视觉底端（靠近今天）；
+/// - 每一天内部按时间从早到晚自上而下排布，日期锚保持在该天上方；
+/// - 月份卡与每周回顾落在跨月 / 跨周边界处，轨道上下衔接自动反转。
 List<TimelineRow> buildTimelineRows({
   required List<DiaryWithTags> diaries,
   required DiaryTimelineStyle style,
@@ -225,6 +240,8 @@ List<TimelineRow> buildTimelineRows({
   required int firstWeekday,
   bool isBookOrder = false,
   bool isFiltered = false,
+  bool reversed = false,
+  bool hasMore = false,
   List<DiaryWithTags> pinnedDiaries = const <DiaryWithTags>[],
   DiaryDraftListItem? latestDraft,
   List<TimelineOtdItem> otdItems = const <TimelineOtdItem>[],
@@ -246,7 +263,14 @@ List<TimelineRow> buildTimelineRows({
   final rows = <TimelineRow>[];
   final today = DateUtils.dateOnly(now.toLocal());
 
-  // 1. 顶部置顶横条（成书顺序下不显示）
+  final showOtd =
+      !isBookOrder &&
+      !isFiltered &&
+      behavior.onThisDay &&
+      !otdDismissedToday &&
+      otdItems.isNotEmpty;
+
+  // 1. 置顶横条（成书顺序下不显示；反向模式下位于视觉底端）
   if (!isBookOrder && behavior.pinned && pinnedDiaries.isNotEmpty) {
     rows.add(
       TimelinePinnedStripRow(
@@ -255,12 +279,13 @@ List<TimelineRow> buildTimelineRows({
     );
   }
 
-  // 2. “此刻”快速新建 + 草稿续写胶囊
+  // 2. “此刻”快速新建 + 草稿续写胶囊（正向在顶往下连，反向在底往上连）
   if (behavior.composer) {
     rows.add(
       TimelineComposerRow(
         latestDraft: behavior.drafts ? latestDraft : null,
-        connectBottom: diaries.isNotEmpty,
+        connectTop: reversed && (diaries.isNotEmpty || showOtd),
+        connectBottom: !reversed && (diaries.isNotEmpty || showOtd),
       ),
     );
   }
@@ -278,30 +303,42 @@ List<TimelineRow> buildTimelineRows({
     return rows;
   }
 
-  final showOtd =
-      !isFiltered &&
-      behavior.onThisDay &&
-      !otdDismissedToday &&
-      otdItems.isNotEmpty;
-  var otdInserted = false;
-
-  // 若今天还没有日记，但有“那年今日”，放在“此刻”正下方
   final useUpdated = sortMode.field == DiarySortField.updatedAt;
   DateTime timestampOf(DiaryWithTags item) =>
       (useUpdated ? item.diary.updatedAt : item.diary.createdAt).toLocal();
 
-  final hasTodayDiary = diaries.any(
-    (d) => DateUtils.dateOnly(timestampOf(d)) == today,
-  );
-  if (showOtd && !hasTodayDiary) {
-    rows.add(
-      TimelineOtdRow(
-        items: otdItems,
-        range: behavior.onThisDayRange,
-        groupDate: today,
-      ),
+  var otdInserted = false;
+  if (reversed) {
+    // 反向模式下“那年今日”贴在视觉底端的“此刻”上方（紧邻今天），进入底端即可见。
+    if (showOtd) {
+      rows.add(
+        TimelineOtdRow(
+          items: otdItems,
+          range: behavior.onThisDayRange,
+          connectTop: diaries.isNotEmpty,
+          connectBottom: behavior.composer,
+          groupDate: today,
+        ),
+      );
+      otdInserted = true;
+    }
+  } else {
+    // 正向模式下：若今天还没有日记，但有“那年今日”，放在“此刻”正下方。
+    final hasTodayDiary = diaries.any(
+      (d) => DateUtils.dateOnly(timestampOf(d)) == today,
     );
-    otdInserted = true;
+    if (showOtd && !hasTodayDiary) {
+      rows.add(
+        TimelineOtdRow(
+          items: otdItems,
+          range: behavior.onThisDayRange,
+          connectTop: behavior.composer,
+          connectBottom: diaries.isNotEmpty,
+          groupDate: today,
+        ),
+      );
+      otdInserted = true;
+    }
   }
 
   if (diaries.isEmpty) {
@@ -351,7 +388,7 @@ List<TimelineRow> buildTimelineRows({
     final anchorDate = group.anchorDate;
     final monthKey = (anchorDate.year, anchorDate.month);
 
-    // 月份分隔卡：首月之后每次换月时出现（如果用户选了按月分组且隐藏锚点，也仍展示）
+    // 月份分隔卡：首月之后每次换月时出现（反向模式位于旧月与新月交界处）
     if (style.monthCard != TimelineMonthCardStyle.none &&
         lastMonthKey != null &&
         lastMonthKey != monthKey) {
@@ -398,8 +435,8 @@ List<TimelineRow> buildTimelineRows({
       groupWords += TextStats.countWords(item.diary.contentText);
     }
 
-    // 日期锚点
-    if (style.anchor != TimelineAnchorStyle.none) {
+    TimelineDateAnchorRow? buildAnchorRow() {
+      if (style.anchor == TimelineAnchorStyle.none) return null;
       final anniversaries =
           behavior.dayChips &&
               style.group == TimelineGroupBy.day &&
@@ -415,36 +452,21 @@ List<TimelineRow> buildTimelineRows({
       final dayMood = behavior.dayChips && style.group == TimelineGroupBy.day
           ? dayMoods[anchorDate]
           : null;
-      rows.add(
-        TimelineDateAnchorRow(
-          date: anchorDate,
-          groupEndDate: group.endDate,
-          isToday: isTodayGroup,
-          weekNumber: group.weekNumber,
-          entryCount: group.items.length,
-          wordCount: groupWords,
-          streakDays: isTodayGroup ? streakDays : 0,
-          anniversaries: anniversaries,
-          holiday: holiday,
-          dayMood: dayMood,
-          isFirstAnchor: gIdx == 0,
-        ),
+      return TimelineDateAnchorRow(
+        date: anchorDate,
+        groupEndDate: group.endDate,
+        isToday: isTodayGroup,
+        weekNumber: group.weekNumber,
+        entryCount: group.items.length,
+        wordCount: groupWords,
+        streakDays: isTodayGroup ? streakDays : 0,
+        anniversaries: anniversaries,
+        holiday: holiday,
+        dayMood: dayMood,
+        isFirstAnchor: reversed ? gIdx == groups.length - 1 : gIdx == 0,
       );
     }
 
-    // “那年今日”贴在今天日期锚之后、今天第一篇日记之前
-    if (showOtd && !otdInserted && isTodayGroup) {
-      rows.add(
-        TimelineOtdRow(
-          items: otdItems,
-          range: behavior.onThisDayRange,
-          groupDate: anchorDate,
-        ),
-      );
-      otdInserted = true;
-    }
-
-    // 该分组下的日记与时间胶囊
     final completedTodos =
         todosEnabled &&
             behavior.todos != TimelineTodosMode.none &&
@@ -464,6 +486,104 @@ List<TimelineRow> buildTimelineRows({
         : const <TodoHabitMoment>[];
     final hasTodoRow = completedTodos.isNotEmpty || completedHabits.isNotEmpty;
 
+    if (reversed) {
+      // 反向模式（自底向上输出）：当天先出待办，再出由晚到早的日记（屏幕上
+      // 自上而下为从早到晚），最后出日期锚（屏幕上显示在该天所有日记上方）。
+      if (hasTodoRow) {
+        rows.add(
+          TimelineTodoSummaryRow(
+            date: anchorDate,
+            isToday: isTodayGroup,
+            completedTodos: completedTodos,
+            completedHabits: completedHabits,
+            totalHabitsDue: isTodayGroup
+                ? todayHabitsDueCount
+                : completedHabits.length,
+            connectTop: true,
+            connectBottom: gIdx > 0 || behavior.composer || showOtd,
+          ),
+        );
+      }
+
+      for (var i = 0; i < group.items.length; i += 1) {
+        final item = group.items[i];
+        final capsule = TimeCapsuleState.fromFields(
+          lockedAt: item.diary.capsuleLockedAt,
+          unlockAt: item.diary.capsuleUnlockAt,
+          now: now,
+        );
+        final isVisualTopMost =
+            !hasMore &&
+            gIdx == groups.length - 1 &&
+            i == group.items.length - 1;
+        final isVisualBottomMost =
+            gIdx == 0 &&
+            i == 0 &&
+            !hasTodoRow &&
+            !behavior.composer &&
+            !showOtd;
+        final connectTop = !isVisualTopMost;
+        final connectBottom = !isVisualBottomMost;
+        final unlockedToday =
+            capsule.isCapsule &&
+            !capsule.isLocked &&
+            capsule.unlockAt != null &&
+            DateUtils.dateOnly(capsule.unlockAt!.toLocal()) == today;
+
+        if (capsule.isLocked || unlockedToday) {
+          rows.add(
+            TimelineCapsuleRow(
+              item: item,
+              groupDate: anchorDate,
+              isToday: isTodayGroup,
+              isSealed: capsule.isLocked,
+              isUnlockedToday: unlockedToday,
+              connectTop: connectTop,
+              connectBottom: connectBottom,
+              postIndex: postIndex,
+            ),
+          );
+        } else {
+          rows.add(
+            TimelinePostRow(
+              item: item,
+              groupDate: anchorDate,
+              isToday: isTodayGroup,
+              isLatestPost: postIndex == 0,
+              connectTop: connectTop,
+              connectBottom: connectBottom,
+              postIndex: postIndex,
+            ),
+          );
+        }
+        postIndex += 1;
+      }
+
+      final anchor = buildAnchorRow();
+      if (anchor != null) {
+        rows.add(anchor);
+      }
+      continue;
+    }
+
+    // 正向模式（自顶向下输出）
+    final anchor = buildAnchorRow();
+    if (anchor != null) {
+      rows.add(anchor);
+    }
+
+    // “那年今日”贴在今天日期锚之后、今天第一篇日记之前
+    if (showOtd && !otdInserted && isTodayGroup) {
+      rows.add(
+        TimelineOtdRow(
+          items: otdItems,
+          range: behavior.onThisDayRange,
+          groupDate: anchorDate,
+        ),
+      );
+      otdInserted = true;
+    }
+
     for (var i = 0; i < group.items.length; i += 1) {
       final item = group.items[i];
       final capsule = TimeCapsuleState.fromFields(
@@ -472,6 +592,7 @@ List<TimelineRow> buildTimelineRows({
         now: now,
       );
       final isLastInTimeline =
+          !hasMore &&
           gIdx == groups.length - 1 &&
           i == group.items.length - 1 &&
           !hasTodoRow;
@@ -526,7 +647,7 @@ List<TimelineRow> buildTimelineRows({
               ? todayHabitsDueCount
               : completedHabits.length,
           connectTop: true,
-          connectBottom: gIdx < groups.length - 1,
+          connectBottom: hasMore || gIdx < groups.length - 1,
         ),
       );
     }

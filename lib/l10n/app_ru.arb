@@ -31063,10 +31063,6 @@
   "@diaryLayoutTimeline": {
     "description": "Layout mode label for Timeline view"
   },
-  "diaryLayoutTimelineNewBadge": "Новое",
-  "@diaryLayoutTimelineNewBadge": {
-    "description": "Short badge marking Timeline as a new layout option"
-  },
   "diaryTimelineSortNotice": "Хронология идёт по времени или порядку книги",
   "@diaryTimelineSortNotice": {
     "description": "Notice in sort submenu explaining Timeline ignores title sort"
@@ -31739,7 +31735,7 @@
   "@timelineStyleSectionCard": {
     "description": "Timeline style editor section: Card"
   },
-  "timelineStyleCardInheritNote": "Материал, рамки, тени и масштаб шрифта берутся из «Поверхности» и «Текста»",
+  "timelineStyleCardInheritNote": "Стиль, пресеты и сохранённые стили ленты хранятся отдельно и не влияют на список и каскад.",
   "@timelineStyleCardInheritNote": {
     "description": "Note explaining surface and typography inheritance in timeline style"
   },

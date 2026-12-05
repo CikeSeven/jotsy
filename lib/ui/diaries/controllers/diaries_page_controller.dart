@@ -196,11 +196,18 @@ class DiariesPageController {
 
   /// 阅读顺序：当前显示的列表，去掉正在归档、删除而暂时隐藏的条目。预览页
   /// 左右滑动与宽窗口右栏的上一篇 / 下一篇共用这一口径。
+  ///
+  /// 反向时间线（最早的在前）底层按 DESC 分页以把今天锚在底端，对外暴露的
+  /// 阅读顺序仍还原为从早到晚，与视觉顺序一致。
   List<DiaryWithTags> readingOrder() {
     final hidden = _readingHiddenIds();
-    return _state._lastDisplayedItems
-        .where((DiaryWithTags item) => !hidden.contains(item.diary.diaryId))
-        .toList(growable: false);
+    final visible = _state._lastDisplayedItems.where(
+      (DiaryWithTags item) => !hidden.contains(item.diary.diaryId),
+    );
+    if (_state._isTimelineAscending) {
+      return visible.toList(growable: false).reversed.toList(growable: false);
+    }
+    return visible.toList(growable: false);
   }
 
   Set<String> _readingHiddenIds() => <String>{
@@ -219,7 +226,9 @@ class DiariesPageController {
           ? DiaryPreviewListQuery(
               keyword: query.keyword,
               requiredTagIds: query.requiredTagIds,
-              sortMode: query.sortMode,
+              sortMode: _state._isTimelineAscending
+                  ? _state._currentVisualSortMode
+                  : query.sortMode,
               scope: query.scope,
               excludedIds: hidden,
             )

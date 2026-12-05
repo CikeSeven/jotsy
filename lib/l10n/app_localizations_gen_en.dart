@@ -24287,9 +24287,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryLayoutTimeline => 'Timeline';
 
   @override
-  String get diaryLayoutTimelineNewBadge => 'New';
-
-  @override
   String get diaryTimelineSortNotice => 'Timeline follows time or book order';
 
   @override
@@ -24853,7 +24850,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timelineStyleCardInheritNote =>
-      'Solid/glass, borders, shadows, and font scale follow the Card Style “Surface” and “Text” tabs.';
+      'Timeline style, presets, and saved styles are stored independently and never affect List or Waterfall.';
 
   @override
   String get timelineStyleMaterial => 'Card shape';

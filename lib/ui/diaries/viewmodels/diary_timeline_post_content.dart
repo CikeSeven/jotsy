@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
@@ -83,8 +84,8 @@ class DiaryTimelinePostContent {
   static const int _maxImages = 24;
   static const int _maxCacheEntries = 300;
 
-  static final LinkedHashMap<String, DiaryTimelinePostContent> _cache =
-      LinkedHashMap<String, DiaryTimelinePostContent>();
+  static final LinkedHashMap<String, _CachedTimelinePostContent> _cache =
+      LinkedHashMap<String, _CachedTimelinePostContent>();
 
   final String bodyText;
   final String bodyWithoutLeadingLine;
@@ -107,14 +108,22 @@ class DiaryTimelinePostContent {
       linkCard != null;
 
   static DiaryTimelinePostContent of(Diary diary) {
-    final key = '${diary.diaryId}_${diary.updatedAt.microsecondsSinceEpoch}';
+    // 不能仅以 updatedAt 做缓存键：SQLite/Drift 以整秒存储时间戳，同一秒内
+    // 连续勾选多条待办时 updatedAt 不变，会导致命中旧缓存、界面无反应。
+    // 这里按 diaryId 索引并精确比对正文/纯文本/封面，确保同一秒内修改立即可见。
+    final key = diary.diaryId;
     final cached = _cache.remove(key);
-    if (cached != null) {
+    if (cached != null && cached.matches(diary)) {
       _cache[key] = cached;
-      return cached;
+      return cached.parsed;
     }
     final parsed = _parse(diary);
-    _cache[key] = parsed;
+    _cache[key] = _CachedTimelinePostContent(
+      content: diary.content,
+      contentText: diary.contentText,
+      cover: diary.cover,
+      parsed: parsed,
+    );
     while (_cache.length > _maxCacheEntries) {
       _cache.remove(_cache.keys.first);
     }
@@ -309,18 +318,82 @@ class DiaryTimelinePostContent {
   }
 }
 
+class _CachedTimelinePostContent {
+  const _CachedTimelinePostContent({
+    required this.content,
+    required this.contentText,
+    required this.cover,
+    required this.parsed,
+  });
+
+  final String content;
+  final String contentText;
+  final String? cover;
+  final DiaryTimelinePostContent parsed;
+
+  bool matches(Diary diary) =>
+      diary.content == content &&
+      diary.contentText == contentText &&
+      diary.cover == cover;
+}
+
+/// 按 `diaryId` 串行化时间线卡片的就地待办写回，避免快速连点多条待办时
+/// 后一次写入读取到旧快照而覆盖前一次的勾选结果。
+final Map<String, Future<void>> _checklistWriteQueues =
+    <String, Future<void>>{};
+
 /// 在时间线卡片中直接勾选/取消勾选正文里的 `todo_list` 块。
 ///
 /// 走 `AppDatabase.updateDiaryContent`（只改正文与纯文本镜像，不动置顶、归档、
-/// 标签、日记本或元数据），与预览页勾选待办保持同一持久化口径。
+/// 标签、日记本或元数据），与预览页勾选待办保持同一持久化口径。同篇日记的
+/// 多次连续点击会按顺序排队并在写前读取数据库最新正文，避免并发互相覆盖。
 Future<bool> toggleTimelineChecklistItem({
   required AppDatabase database,
   required Diary diary,
   required List<int> path,
   required bool checked,
+}) {
+  if (path.isEmpty) return Future<bool>.value(false);
+  final diaryId = diary.diaryId;
+  final previous = _checklistWriteQueues[diaryId] ?? Future<void>.value();
+  final completer = Completer<bool>();
+  final next = previous
+      .catchError((Object _) {})
+      .then((_) async {
+        final result = await _applyChecklistToggle(
+          database: database,
+          fallbackDiary: diary,
+          path: path,
+          checked: checked,
+        );
+        completer.complete(result);
+      })
+      .catchError((Object error, StackTrace stackTrace) {
+        if (!completer.isCompleted) {
+          completer.completeError(error, stackTrace);
+        }
+      });
+  _checklistWriteQueues[diaryId] = next;
+  next.whenComplete(() {
+    if (identical(_checklistWriteQueues[diaryId], next)) {
+      _checklistWriteQueues.remove(diaryId);
+    }
+  });
+  return completer.future;
+}
+
+Future<bool> _applyChecklistToggle({
+  required AppDatabase database,
+  required Diary fallbackDiary,
+  required List<int> path,
+  required bool checked,
 }) async {
-  if (path.isEmpty) return false;
-  final document = decodeStoredDiaryBlocks(diary.content);
+  // 每次落库前读取最新正文，确保快速连点多条待办时逐次叠加生效而不丢改动。
+  final latest = await database.getDiaryWithTagsByDiaryId(
+    fallbackDiary.diaryId,
+  );
+  final rawContent = latest?.diary.content ?? fallbackDiary.content;
+  final document = decodeStoredDiaryBlocks(rawContent);
   final root = diaryBlocksRoot(document);
   if (root == null) return false;
 
@@ -347,7 +420,7 @@ Future<bool> toggleTimelineChecklistItem({
   final nextJson = encodeDiaryBlocks(document);
   final nextText = diaryBlocksPlainText(document);
   await database.updateDiaryContent(
-    diaryId: diary.diaryId,
+    diaryId: fallbackDiary.diaryId,
     contentDocJson: nextJson,
     contentText: nextText,
   );

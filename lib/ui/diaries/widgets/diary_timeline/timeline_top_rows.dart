@@ -135,12 +135,13 @@ class TimelinePinnedStrip extends StatelessWidget {
   }
 }
 
-/// 顶部“此刻”快速新建入口 + 有草稿时的“继续写”胶囊。
+/// “此刻”快速新建入口 + 有草稿时的“继续写”胶囊。
 class TimelineComposerRowWidget extends StatelessWidget {
   const TimelineComposerRowWidget({
     super.key,
     required this.railStyle,
     required this.todayRail,
+    this.connectTop = false,
     required this.connectBottom,
     this.latestDraft,
     required this.onCreateDiary,
@@ -151,6 +152,7 @@ class TimelineComposerRowWidget extends StatelessWidget {
 
   final TimelineRailStyle railStyle;
   final bool todayRail;
+  final bool connectTop;
   final bool connectBottom;
   final DiaryDraftListItem? latestDraft;
   final VoidCallback onCreateDiary;
@@ -168,7 +170,7 @@ class TimelineComposerRowWidget extends StatelessWidget {
     return TimelineRailRow(
       railStyle: railStyle,
       isTodayRail: todayRail,
-      connectTop: false,
+      connectTop: connectTop,
       connectBottom: connectBottom,
       nodeTopOffset: 11,
       nodeExtent: 26,
@@ -314,6 +316,8 @@ class TimelineOtdStrip extends StatelessWidget {
     required this.todayRail,
     required this.items,
     required this.range,
+    this.connectTop = true,
+    this.connectBottom = true,
     required this.onOpenDiaryId,
     required this.onDismissToday,
   });
@@ -322,6 +326,8 @@ class TimelineOtdStrip extends StatelessWidget {
   final bool todayRail;
   final List<TimelineOtdItem> items;
   final TimelineOtdRange range;
+  final bool connectTop;
+  final bool connectBottom;
   final ValueChanged<String> onOpenDiaryId;
   final VoidCallback onDismissToday;
 
@@ -337,8 +343,8 @@ class TimelineOtdStrip extends StatelessWidget {
     return TimelineRailRow(
       railStyle: railStyle,
       isTodayRail: todayRail,
-      connectTop: true,
-      connectBottom: true,
+      connectTop: connectTop,
+      connectBottom: connectBottom,
       nodeTopOffset: 4,
       nodeExtent: 26,
       bottomGap: 12,

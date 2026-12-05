@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/diaries/sections/diary_head_section.dart'
     show DiaryLayoutMode;
 import 'package:node_diary/ui/diaries/viewmodels/diary_view_preferences.dart';
@@ -287,14 +288,16 @@ final pinnedDiariesProvider = StreamProvider.autoDispose
     ) {
       retainQueryWhileRecentlyUsed(ref);
       final db = ref.watch(appDatabaseProvider);
-      return db.watchPinnedDiaries(
-        keyword: query.keyword,
-        requiredTagIds: query.requiredTagIds,
-        limit: query.limit,
-        sortMode: query.sortMode,
-        scope: query.scope,
-        matchComments: query.matchComments,
-      );
+      return db
+          .watchPinnedDiaries(
+            keyword: query.keyword,
+            requiredTagIds: query.requiredTagIds,
+            limit: query.limit,
+            sortMode: query.sortMode,
+            scope: query.scope,
+            matchComments: query.matchComments,
+          )
+          .distinct(_sameDiaryWithTagsList);
     });
 
 /// 时间线不按标题排序：当用户全局排序选的是标题时，时间线回落到同方向的
@@ -307,6 +310,26 @@ DiarySortMode timelineEffectiveSortMode(DiarySortMode sortMode) {
       ? DiarySortMode.createdAsc
       : DiarySortMode.createdDesc;
 }
+
+/// 时间线是否处于“最早的在前”反向模式：视图以 `reverse: true` 默认落底在今天，
+/// 向上滚动按需分页加载更早的历史日记。
+bool isTimelineReversedSort({
+  required DiaryLayoutMode layoutMode,
+  required bool isBookOrder,
+  required DiarySortMode sortMode,
+}) =>
+    layoutMode == DiaryLayoutMode.timeline &&
+    !isBookOrder &&
+    sortMode.direction == DiarySortDirection.ascending;
+
+/// 时间线分页查询在 SQL 中使用的排序：反向模式从最新端（DESC）取窗口，
+/// 避免首屏落底时需要拉取全库。
+DiarySortMode timelineStorageSortMode(
+  DiarySortMode effectiveSortMode, {
+  required bool reversed,
+}) => reversed
+    ? effectiveSortMode.withDirection(DiarySortDirection.descending)
+    : effectiveSortMode;
 
 /// 日记页首屏窗口大小：日记页的初始窗口与启动预热共用，保证命中同一个查询。
 const int diaryFirstPageSize = 20;
@@ -352,16 +375,45 @@ final startupDiariesProvider =
       final isBookOrder =
           restored.scope is DiaryNotebookScope &&
           (restored.scope as DiaryNotebookScope).bookOrder;
-      final sortMode = isTimeline && !isBookOrder
+      final visualSortMode = isTimeline && !isBookOrder
           ? timelineEffectiveSortMode(baseSortMode)
           : baseSortMode;
+      final reversedTimeline = isTimelineReversedSort(
+        layoutMode: viewPrefs.layoutMode,
+        isBookOrder: isBookOrder,
+        sortMode: visualSortMode,
+      );
+      final querySortMode = timelineStorageSortMode(
+        visualSortMode,
+        reversed: reversedTimeline,
+      );
+      if (isTimeline && !isBookOrder) {
+        final behavior = DiaryCardStyleSettings.decode(
+          settings.diaryCardStyleRaw,
+        ).timelineBehavior;
+        if (behavior.pinned) {
+          // 同步预热时间线置顶横条，避免首帧为空后突然闪现。
+          ref.watch(
+            pinnedDiariesProvider(
+              DiaryPageQuery(
+                keyword: '',
+                requiredTagIds: const <int>[],
+                limit: behavior.pinnedMax,
+                sortMode: querySortMode,
+                scope: restored.scope,
+                ignorePinned: true,
+              ),
+            ),
+          );
+        }
+      }
       return ref.watch(
         pagedDiariesProvider(
           DiaryPageQuery(
             keyword: '',
             requiredTagIds: const <int>[],
             limit: diaryFirstPageSize,
-            sortMode: sortMode,
+            sortMode: querySortMode,
             scope: restored.scope,
             ignorePinned: isTimeline && !isBookOrder,
           ),
@@ -433,14 +485,18 @@ final searchDiaryCountProvider = StreamProvider.autoDispose
 /// 归档或其它日记本内的修改）引起当前可见列表反复重建与让位重绘。
 bool _samePagedDiariesResult(PagedDiariesResult a, PagedDiariesResult b) {
   if (identical(a, b)) return true;
-  if (a.hasMore != b.hasMore ||
-      a.limit != b.limit ||
-      a.items.length != b.items.length) {
+  if (a.hasMore != b.hasMore || a.limit != b.limit) {
     return false;
   }
-  for (var i = 0; i < a.items.length; i++) {
-    final left = a.items[i];
-    final right = b.items[i];
+  return _sameDiaryWithTagsList(a.items, b.items);
+}
+
+bool _sameDiaryWithTagsList(List<DiaryWithTags> a, List<DiaryWithTags> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final left = a[i];
+    final right = b[i];
     if (identical(left, right)) continue;
     if (left.diary != right.diary ||
         !listEquals(left.tags, right.tags) ||

@@ -20,6 +20,7 @@ class TimelineFloatingPills extends StatelessWidget {
     required this.showBackToToday,
     required this.onReturnToOrigin,
     required this.onBackToToday,
+    this.backToTodayPointsDown = false,
   });
 
   final bool showReturnTicket;
@@ -27,6 +28,9 @@ class TimelineFloatingPills extends StatelessWidget {
   final bool showBackToToday;
   final VoidCallback onReturnToOrigin;
   final VoidCallback onBackToToday;
+
+  /// 最早的在前（今天在列表底端）时箭头朝下指向底端。
+  final bool backToTodayPointsDown;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +59,9 @@ class TimelineFloatingPills extends StatelessWidget {
         if (showBackToToday)
           _TimelinePillButton(
             key: const ValueKey<String>('timeline_back_to_today'),
-            icon: FontAwesomeIcons.arrowUp,
+            icon: backToTodayPointsDown
+                ? FontAwesomeIcons.arrowDown
+                : FontAwesomeIcons.arrowUp,
             label: l10n.timelineBackToToday,
             primaryTint: false,
             onTap: onBackToToday,

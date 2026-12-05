@@ -60,7 +60,14 @@ void main() {
           todoNotificationGatewayProvider.overrideWithValue(null),
         ],
       );
-      addTearDown(container.dispose);
+      var containerDisposed = false;
+      void disposeContainer() {
+        if (containerDisposed) return;
+        containerDisposed = true;
+        container.dispose();
+      }
+
+      addTearDown(disposeContainer);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -106,6 +113,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+      // 容器里有跨零点等常驻定时器，需在测试体结束前于真实异步中销毁：
+      // 既满足 Flutter 3.47 在 addTearDown 前的不变式校验，又避免在假时钟里
+      // 取消 drift 流导致随后的 db.close() 阻塞。
+      await tester.runAsync(() async => disposeContainer());
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );

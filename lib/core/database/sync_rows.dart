@@ -131,6 +131,7 @@ class SyncRawComment {
     required this.editedAt,
     this.images,
     this.delta,
+    this.quote,
   });
 
   final int localId;
@@ -144,6 +145,9 @@ class SyncRawComment {
 
   /// 文字格式列原文（`diary_comment_rich_text.dart`）。
   final String? delta;
+
+  /// 正文引用与锚点列原文（`diary_comment_quote.dart`）。
+  final String? quote;
 }
 
 /// `diary_templates` 表的一行。时间为 Unix 秒。

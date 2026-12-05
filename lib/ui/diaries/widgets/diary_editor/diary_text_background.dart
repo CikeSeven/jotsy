@@ -24,7 +24,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
+import '../../controllers/diary_quote_annotation_controller.dart';
 import 'diary_first_line_indent.dart';
+import 'diary_quote_annotation_painter.dart';
 import 'diary_script_spans.dart';
 import 'diary_text_background_layout.dart';
 
@@ -56,6 +58,75 @@ class DiaryTextBackgroundStore {
       Expando<RenderDiaryTextBackground>('diaryTextBackgroundHost');
   final Expando<RenderDiaryTextBackground> _fallbacks =
       Expando<RenderDiaryTextBackground>('diaryTextBackgroundFallback');
+  final Set<RenderDiaryTextBackground> _mountedLayers =
+      <RenderDiaryTextBackground>{};
+
+  DiaryQuoteAnnotationController? _quoteAnnotations;
+  DiaryQuotePaintPalette? _quotePalette;
+
+  DiaryQuoteAnnotationController? get quoteAnnotations => _quoteAnnotations;
+  DiaryQuotePaintPalette? get quotePalette => _quotePalette;
+
+  /// 配置正文引用评论标注的控制器与主题配色；切换或数据变化时仅通知受影响的
+  /// 已挂载渲染层重绘，不触发 `AppFlowyEditor` 重建。
+  void configureQuoteAnnotations({
+    required DiaryQuoteAnnotationController? controller,
+    required DiaryQuotePaintPalette? palette,
+  }) {
+    final controllerChanged = !identical(_quoteAnnotations, controller);
+    final paletteChanged = _quotePalette != palette;
+    if (!controllerChanged && !paletteChanged) return;
+    if (controllerChanged) {
+      _quoteAnnotations?.removeListener(_onQuoteAnnotationsChanged);
+      _quoteAnnotations?.glowOpacity.removeListener(_onQuoteGlowTick);
+      _quoteAnnotations = controller;
+      controller?.addListener(_onQuoteAnnotationsChanged);
+      controller?.glowOpacity.addListener(_onQuoteGlowTick);
+    }
+    _quotePalette = palette;
+    _invalidateQuoteLayers(all: true);
+  }
+
+  void clearQuoteHits(af.Node node) {
+    _quoteAnnotations?.clearHitRegions(node);
+  }
+
+  void _onQuoteAnnotationsChanged() => _invalidateQuoteLayers(all: true);
+
+  void _onQuoteGlowTick() {
+    final glowingId = _quoteAnnotations?.glowingCommentId;
+    if (glowingId == null) {
+      _invalidateQuoteLayers(all: false);
+      return;
+    }
+    for (final layer in _mountedLayers) {
+      if (!layer.attached) continue;
+      final spans = _quoteAnnotations?.spansForNode(layer._node);
+      if (spans != null && spans.any((s) => s.commentId == glowingId)) {
+        layer.invalidateQuotes();
+      }
+    }
+  }
+
+  void _invalidateQuoteLayers({required bool all}) {
+    final controller = _quoteAnnotations;
+    for (final layer in _mountedLayers) {
+      if (!layer.attached) continue;
+      final hasNow =
+          controller != null && controller.spansForNode(layer._node).isNotEmpty;
+      if (all ? (hasNow || layer._hadQuotes) : layer._hadQuotes) {
+        layer.invalidateQuotes();
+      }
+    }
+  }
+
+  void dispose() {
+    _quoteAnnotations?.removeListener(_onQuoteAnnotationsChanged);
+    _quoteAnnotations?.glowOpacity.removeListener(_onQuoteGlowTick);
+    _quoteAnnotations = null;
+    _quotePalette = null;
+    _mountedLayers.clear();
+  }
 
   /// 开始本节点的新一次构建，清空暂存区（空段落由此自然得到空列表）。
   void beginBuild(af.Node node) {
@@ -110,6 +181,7 @@ class DiaryTextBackgroundStore {
   /// 登记首帧宿主模式挂载的背景渲染对象。
   void attachHost(af.Node node, RenderDiaryTextBackground host) {
     _hosts[node] = host;
+    _mountedLayers.add(host);
   }
 
   /// 注销已卸载或切换节点的宿主渲染对象。
@@ -117,11 +189,13 @@ class DiaryTextBackgroundStore {
     if (identical(_hosts[node], host)) {
       _hosts[node] = null;
     }
+    _mountedLayers.remove(host);
   }
 
   /// 登记兜底模式挂载的背景渲染对象，确保清空背景时同样能立即重绘。
   void attachFallback(af.Node node, RenderDiaryTextBackground layer) {
     _fallbacks[node] = layer;
+    _mountedLayers.add(layer);
   }
 
   /// 注销兜底模式渲染对象。
@@ -129,6 +203,7 @@ class DiaryTextBackgroundStore {
     if (identical(_fallbacks[node], layer)) {
       _fallbacks[node] = null;
     }
+    _mountedLayers.remove(layer);
   }
 
   /// 该节点是否已由块内/块外壳的宿主模式 [DiaryTextBackgroundLayer] 接管绘制。
@@ -472,6 +547,7 @@ class RenderDiaryTextBackground extends RenderProxyBox {
 
   int _storeRevision = 0;
   bool _hadRuns = false;
+  bool _hadQuotes = false;
   ViewportOffset? _observedViewportOffset;
 
   // 几何缓存状态。
@@ -525,6 +601,7 @@ class RenderDiaryTextBackground extends RenderProxyBox {
   }
 
   void _unregisterFromStore() {
+    _store.clearQuoteHits(_node);
     if (_isHost) {
       _store.detachHost(_node, this);
     } else {
@@ -570,6 +647,13 @@ class RenderDiaryTextBackground extends RenderProxyBox {
   /// 安排当帧重绘。
   void invalidateFromStore() {
     _storeRevision++;
+    if (attached) {
+      markNeedsPaint();
+    }
+  }
+
+  /// 仅当引用评论标注或其微光动画变化时调用：不动文字背景几何缓存，直接重绘。
+  void invalidateQuotes() {
     if (attached) {
       markNeedsPaint();
     }
@@ -623,13 +707,105 @@ class RenderDiaryTextBackground extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    _paintBackgrounds(context, offset);
+    final resolvedParagraph = _resolveParagraph();
+    _paintBackgrounds(context, offset, resolvedParagraph);
+
+    final quoteController = _store.quoteAnnotations;
+    final quotePalette = _store.quotePalette;
+    DiaryQuoteNodeLayout? quoteLayout;
+    RenderParagraph? quoteParagraph;
+    Offset quoteOrigin = offset;
+
+    if (resolvedParagraph != null &&
+        quoteController != null &&
+        quotePalette != null) {
+      final (paragraph, paragraphOffset) = resolvedParagraph;
+      final spans = quoteController.spansForNode(_node);
+      if (spans.isNotEmpty) {
+        final plainText = paragraph.text.toPlainText(
+          includeSemanticsLabels: false,
+        );
+        if (plainText.isNotEmpty) {
+          final scale = paragraph.textScaler.scale(1);
+          final leadIndent = _findIndentedFirstGlyph(paragraph.text);
+          final scaledIndent = leadIndent == null
+              ? 0.0
+              : leadIndent.indent * scale;
+          final leadDirection =
+              leadIndent?.direction ?? paragraph.textDirection;
+          quoteLayout = computeDiaryQuoteNodeLayout(
+            paragraph: paragraph,
+            plainText: plainText,
+            spans: spans,
+            palette: quotePalette,
+            scaledFirstLineIndent: scaledIndent,
+            indentDirection: leadDirection,
+            hoveredCommentIds: quoteController.hoveredCommentIds,
+            glowingCommentId: quoteController.glowingCommentId,
+            glowOpacity: quoteController.glowOpacity.value,
+          );
+          quoteParagraph = paragraph;
+          quoteOrigin = offset + paragraphOffset;
+        }
+      }
+    }
+
+    _hadQuotes = quoteLayout != null;
+    if (quoteLayout != null && quotePalette != null) {
+      paintDiaryQuoteUnderlay(
+        context.canvas,
+        quoteOrigin,
+        quoteLayout,
+        quotePalette,
+        glowOpacity: quoteController!.glowOpacity.value,
+      );
+    } else {
+      quoteController?.clearHitRegions(_node);
+    }
+
     if (child != null) {
       super.paint(context, offset);
     }
+
+    if (quoteLayout != null && quotePalette != null && quoteParagraph != null) {
+      paintDiaryQuoteOverlay(
+        context.canvas,
+        quoteOrigin,
+        quoteParagraph.size,
+        quoteLayout,
+        quotePalette,
+      );
+      quoteController!.recordHitRegions(
+        _node,
+        quoteParagraph,
+        quoteLayout.hitRegions,
+      );
+    }
   }
 
-  void _paintBackgrounds(PaintingContext context, Offset offset) {
+  (RenderParagraph, Offset)? _resolveParagraph() {
+    if (child != null) {
+      final paragraph = _store.findParagraphOf(_node, within: this);
+      if (paragraph == null || !paragraph.hasSize) return null;
+      final paragraphOffset = MatrixUtils.transformPoint(
+        paragraph.getTransformTo(this),
+        Offset.zero,
+      );
+      return (paragraph, paragraphOffset);
+    }
+    final paragraph = _findSiblingParagraph();
+    if (paragraph == null || !paragraph.hasSize) return null;
+    final paragraphOffset = (paragraph.parentData is BoxParentData)
+        ? (paragraph.parentData! as BoxParentData).offset
+        : Offset.zero;
+    return (paragraph, paragraphOffset);
+  }
+
+  void _paintBackgrounds(
+    PaintingContext context,
+    Offset offset,
+    (RenderParagraph, Offset)? resolvedParagraph,
+  ) {
     final runs = _store.runsOf(_node);
     _hadRuns = runs.isNotEmpty;
     if (runs.isEmpty) {
@@ -637,22 +813,8 @@ class RenderDiaryTextBackground extends RenderProxyBox {
       return;
     }
 
-    final RenderParagraph? paragraph;
-    final Offset paragraphOffset;
-    if (child != null) {
-      paragraph = _store.findParagraphOf(_node, within: this);
-      if (paragraph == null || !paragraph.hasSize) return;
-      paragraphOffset = MatrixUtils.transformPoint(
-        paragraph.getTransformTo(this),
-        Offset.zero,
-      );
-    } else {
-      paragraph = _findSiblingParagraph();
-      if (paragraph == null || !paragraph.hasSize) return;
-      paragraphOffset = (paragraph.parentData is BoxParentData)
-          ? (paragraph.parentData! as BoxParentData).offset
-          : Offset.zero;
-    }
+    if (resolvedParagraph == null) return;
+    final (paragraph, paragraphOffset) = resolvedParagraph;
 
     final plainText = paragraph.text.toPlainText(includeSemanticsLabels: false);
     if (plainText.isEmpty) return;

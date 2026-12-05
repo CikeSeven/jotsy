@@ -50,12 +50,16 @@ Future<T> _whileEditing<T>(Future<T> Function() body) async {
 
 /// 给 [diary] 写一条留言：打开面板，保存后写库并轻震（动作生效，DESIGN
 /// §4.3）。返回是否写下了；取消或失败为 false（失败时提示）。
-/// [initialContent] 完整预填进面板，过长时由用户编辑，流程不截断文字。
+/// [initialContent] 完整预填进面板，过长时由用户编辑，流程不截断文字；
+/// [quote] 为从正文选区带入的引用片段与锚点；[onSaved] 在写库成功后回调新
+/// 留言的业务 id。
 Future<bool> writeDiaryComment(
   BuildContext context,
   WidgetRef ref, {
   required Diary diary,
   String initialContent = '',
+  DiaryCommentQuote? quote,
+  ValueChanged<String>? onSaved,
 }) async {
   final l10n = context.l10n;
   final db = ref.read(appDatabaseProvider);
@@ -65,36 +69,41 @@ Future<bool> writeDiaryComment(
     DateTime.now(),
   );
   final moodOptions = ref.read(diaryCardMoodOptionsProvider);
-  final bool? saved = await _whileEditing(() async {
+  final ({bool ok, String? commentId})? result = await _whileEditing(() async {
     final draft = await showDiaryCommentSheet(
       context,
       title: '${l10n.diaryCommentSheetNew} · $relative',
       moodOptions: moodOptions,
       diaryId: diary.diaryId,
       initialDraft: DiaryCommentDraft(content: initialContent),
+      initialQuote: quote,
     );
     if (draft == null) return null;
     try {
-      await db.addDiaryComment(
+      final commentId = await db.addDiaryComment(
         diaryId: diary.diaryId,
         content: draft.content,
         runs: draft.runs,
         mood: draft.mood,
         images: draft.images,
+        quote: draft.quote,
       );
-      return true;
+      return (ok: true, commentId: commentId);
     } catch (_) {
       // 本次新复制的图片没有写进库，不留到媒体回收。
       await DiaryCommentImagesController.discardImages(draft.freshImages);
-      return false;
+      return (ok: false, commentId: null);
     }
   });
-  if (saved == null) return false;
-  if (!saved) {
+  if (result == null) return false;
+  if (!result.ok) {
     if (context.mounted) await _showHint(context, l10n.diaryCommentSaveFailed);
     return false;
   }
   unawaited(HapticFeedback.lightImpact());
+  if (result.commentId case final id?) {
+    onSaved?.call(id);
+  }
   return true;
 }
 
@@ -125,6 +134,8 @@ Future<void> editDiaryComment(
         runs: draft.runs ?? const <InlineTextRun>[],
         mood: draft.mood,
         images: draft.images,
+        quote: draft.quote,
+        clearQuote: draft.quote == null,
       );
       if (changed) unawaited(HapticFeedback.lightImpact());
       return true;

@@ -1,6 +1,7 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import '../../controllers/diary_editor_controller.dart';
+import '../../controllers/diary_quote_annotation_controller.dart';
 import '../diary_editor/diary_editor.dart';
 import 'diary_preview_double_tap.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -32,6 +33,8 @@ class DiaryPreviewBody extends StatelessWidget {
     this.textColor,
     this.onDoubleTapText,
     this.videoPosters,
+    this.quoteAnnotations,
+    this.onTapQuote,
   });
 
   final DiaryEditorController controller;
@@ -60,6 +63,10 @@ class DiaryPreviewBody extends StatelessWidget {
   /// 可选视频封面缓存；省略时使用 `VideoPosterCache.shared`。
   final VideoPosterCache? videoPosters;
 
+  /// 正文引用评论标注控制器与点按回调；截取分享长图或关闭留言功能时为 null。
+  final DiaryQuoteAnnotationController? quoteAnnotations;
+  final ValueChanged<List<String>>? onTapQuote;
+
   @override
   Widget build(BuildContext context) {
     final hasVisibleContent = controller.hasContent;
@@ -74,12 +81,18 @@ class DiaryPreviewBody extends StatelessWidget {
         onImageOpen: onOpenImage,
         foldLongImages: longImageMode == DiaryPreviewLongImageMode.fold,
         videoPosters: videoPosters,
+        quoteAnnotations: quoteAnnotations,
+        onTapQuote: onTapQuote,
       );
       final onDoubleTap = onDoubleTapText;
       if (onDoubleTap != null) {
+        final quotes = quoteAnnotations;
         body = DiaryPreviewDoubleTap(
           controller: controller,
           onDoubleTap: onDoubleTap,
+          shouldIgnoreTap: quotes == null || onTapQuote == null
+              ? null
+              : (Offset global) => quotes.hitTestGlobal(global) != null,
           child: body,
         );
       }

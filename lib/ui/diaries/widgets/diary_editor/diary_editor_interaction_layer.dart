@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import '../../../widgets/soft_keyboard_selection_keys.dart';
 import '../../controllers/diary_editor_controller.dart';
+import '../../controllers/diary_quote_annotation_controller.dart';
 import 'diary_block_handle_layer.dart';
 import 'diary_block_select_target.dart';
 import 'diary_editor_keyboard_reopen.dart';
@@ -11,6 +12,7 @@ import 'diary_editor_selection_toolbar.dart';
 import 'diary_editor_viewport.dart';
 import 'diary_embed_keys.dart';
 import 'diary_find_revealer.dart';
+import 'diary_quote_tap_layer.dart';
 import 'diary_read_only_shortcuts.dart';
 import 'diary_thumbnail_reorder_layer.dart';
 
@@ -35,6 +37,8 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
     this.contentLeft = 0,
     this.childIndent = 28,
     this.focusNode,
+    this.quoteAnnotations,
+    this.onTapQuote,
   });
   final DiaryEditorController controller;
   final af.AppFlowyEditor editor;
@@ -59,6 +63,10 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
 
   /// 子块相对父块的缩进（行首标记列宽），子块的把手画在这段缩进里。
   final double childIndent;
+
+  /// 正文引用评论标注控制器与点按回调；为空时不接管引用点按与悬停。
+  final DiaryQuoteAnnotationController? quoteAnnotations;
+  final ValueChanged<List<String>>? onTapQuote;
   @override
   Widget build(BuildContext context) {
     // 手机选区把手手势只在移动端可选字时启用；收缩嵌入阅读页时，末行向下
@@ -72,17 +80,23 @@ class DiaryEditorInteractionLayer extends StatelessWidget {
     // 始终挂着（只读时自行跳过），只读切换时不改变外层结构、不重建编辑器。
     final reopen = DiaryEditorKeyboardReopen(
       controller: controller,
+      consumeClaimedPointer: quoteAnnotations?.consumeClaimedTapPointer,
       child: editor,
     );
     // 编辑与只读正文共用放大的把手触控区（#190）；同样始终挂着，不在手机或
     // 不可选字时不接管触点。
-    final native = DiaryEditorSelectionGestures(
-      controller: controller,
-      enabled: mobileSelection,
-      pageScroll: shrinkWrap,
-      coveredHeight: shrinkWrap ? 0 : coveredHeight,
-      floatingCursorRelay: floatingCursorRelay,
-      child: reopen,
+    final native = DiaryQuoteTapLayer(
+      editorController: controller,
+      quoteAnnotations: quoteAnnotations,
+      onTapQuote: onTapQuote,
+      child: DiaryEditorSelectionGestures(
+        controller: controller,
+        enabled: mobileSelection,
+        pageScroll: shrinkWrap,
+        coveredHeight: shrinkWrap ? 0 : coveredHeight,
+        floatingCursorRelay: floatingCursorRelay,
+        child: reopen,
+      ),
     );
     final content = SoftKeyboardSelectionKeys(
       onExtendSelection: (key) {

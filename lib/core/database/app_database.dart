@@ -12,6 +12,7 @@ import '../../utils/text_truncate.dart';
 import 'content_codec.dart';
 import 'diary_blocks/diary_link_target.dart';
 import 'diary_comment_images.dart';
+import 'diary_comment_quote.dart';
 import 'diary_comment_rich_text.dart';
 import 'rich_text/inline_rich_text.dart';
 import 'diary_list_scope.dart';
@@ -32,6 +33,7 @@ import '../services/app_data_directory.dart';
 
 export 'ai_message_images.dart';
 export 'diary_comment_images.dart';
+export 'diary_comment_quote.dart';
 export 'diary_comment_rich_text.dart';
 export 'diary_list_scope.dart';
 export 'diary_search_terms.dart';
@@ -234,7 +236,7 @@ class AppDatabase extends _$AppDatabase
   static String newBusinessId() => _newBusinessUuid();
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -327,6 +329,12 @@ class AppDatabase extends _$AppDatabase
       // 最新定义建表、自带此列。
       if (from < 26) {
         await _migrateAddTodoHabits(m);
+      }
+      // v27 引用评论：留言表加可空 `quote` 列，只动留言表，同样排在 v1 分支
+      // 之前；必须在 v16 分支之后（从 v16 之前升级时那里已按最新定义建表、
+      // 自带此列）。
+      if (from < 27) {
+        await _migrateDiaryCommentsAddQuote(m);
       }
       if (from < 2) {
         await _migrateDiariesAddBusinessId();

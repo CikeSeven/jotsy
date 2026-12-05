@@ -27,11 +27,15 @@ class DiaryPreviewDoubleTap extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onDoubleTap,
+    this.shouldIgnoreTap,
     required this.child,
   });
 
   final DiaryEditorController controller;
   final ValueChanged<af.Position> onDoubleTap;
+
+  /// 某次落点已由单点交互（如正文引用评论标记）接管时返回 true，不计入双击。
+  final bool Function(Offset global)? shouldIgnoreTap;
   final Widget child;
 
   @override
@@ -81,6 +85,10 @@ class _DiaryPreviewDoubleTapState extends State<DiaryPreviewDoubleTap> {
     }
     _cancelPending();
     if (event.timeStamp - downTime > kLongPressTimeout) {
+      _forgetLastTap();
+      return;
+    }
+    if (widget.shouldIgnoreTap?.call(event.position) == true) {
       _forgetLastTap();
       return;
     }

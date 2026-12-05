@@ -112,6 +112,10 @@ class DiaryEditorController extends ChangeNotifier {
   /// AI 写作可用时设置，菜单项只在有选中文字、可编辑且它不为 null 时出现。
   VoidCallback? aiSelectionHandler;
 
+  /// 选区菜单（手机选中后浮出的菜单、桌面右键菜单）里的“引用评论”：预览页与
+  /// 阅读式编辑页在留言功能开启且非回收站时设置，菜单项只在有选中文字时出现。
+  VoidCallback? quoteCommentSelectionHandler;
+
   /// 图片菜单里的“AI 描述图片”：编辑页在图片理解可用时设置，返回描述文字
   /// （取消或失败为 null）；为 null 时菜单里没有这一项。[nodeId] 给出时由
   /// 宿主同步更新 [describingImageNodeIds] 与顶部活动胶囊，未给定时兼容直接调用。

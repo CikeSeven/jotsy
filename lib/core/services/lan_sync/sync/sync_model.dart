@@ -48,7 +48,10 @@ import 'package:meta/meta.dart';
 /// - 10：新增打卡记录 `todoCheckin` 实体；待办多出打卡配置 `habit`（只在打卡
 ///   上出现）。普通待办与已有记录的规范值不变，历史哈希仍有效；提升版本让
 ///   旧版设备以“版本不同”拒绝——它认不出 `habit`，写入时会把打卡变成普通待办。
-const int kSyncFormatVersion = 10;
+/// - 11：留言记录多出 `quote`（正文引用片段与锚点，只在引用评论上出现）。
+///   没有引用的普通留言与版本 10 的规范值逐字节相同，升级后历史哈希仍有效；
+///   提升版本让认不出 `quote` 的旧版设备拒绝同步，避免写入时丢掉引用。
+const int kSyncFormatVersion = 11;
 
 /// 规范值里托管媒体引用的前缀：`jotsy-media:diary_images/media_x/a.jpg`。
 const String kSyncMediaRefPrefix = 'jotsy-media:';

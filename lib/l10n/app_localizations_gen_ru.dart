@@ -24113,4 +24113,39 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get localBackupErrorUnknown => 'Непредвиденная ошибка';
+
+  @override
+  String get diaryCommentQuoteAction => 'Комментировать цитату';
+
+  @override
+  String get diaryCommentQuoteJumpHint => 'Перейти к цитате';
+
+  @override
+  String get diaryCommentQuoteMissing =>
+      'Исходный фрагмент изменился, перейти к нему невозможно';
+
+  @override
+  String get diaryCommentQuoteMissingShort => 'Текст изменён';
+
+  @override
+  String get diaryCommentQuoteRemove => 'Убрать цитату';
+
+  @override
+  String get diaryCommentQuoteEmpty => 'Сначала выделите текст для цитаты';
+
+  @override
+  String diaryQuotePickerTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count комментария к цитате',
+      many: '$count комментариев к цитате',
+      few: '$count комментария к цитате',
+      one: '$count комментарий к цитате',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get diaryQuotePickerAdd => 'Добавить комментарий к фрагменту';
 }

@@ -36538,6 +36538,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unexpected error'**
   String get localBackupErrorUnknown;
+
+  /// Text selection menu action to write a comment quoting the selected diary passage
+  ///
+  /// In en, this message translates to:
+  /// **'Quote comment'**
+  String get diaryCommentQuoteAction;
+
+  /// Tooltip and semantic hint on a comment quote card to jump back to the diary passage
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to quoted text'**
+  String get diaryCommentQuoteJumpHint;
+
+  /// SnackBar message when tapping a comment quote whose original passage is no longer found
+  ///
+  /// In en, this message translates to:
+  /// **'The quoted passage has changed and can no longer be located'**
+  String get diaryCommentQuoteMissing;
+
+  /// Compact muted badge on a comment quote card when the quoted text was edited or removed
+  ///
+  /// In en, this message translates to:
+  /// **'Original changed'**
+  String get diaryCommentQuoteMissingShort;
+
+  /// Tooltip on the remove button of the quote preview inside the comment composer sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Remove quote'**
+  String get diaryCommentQuoteRemove;
+
+  /// Hint shown when attempting to quote comment a selection containing only whitespace
+  ///
+  /// In en, this message translates to:
+  /// **'Select text to quote first'**
+  String get diaryCommentQuoteEmpty;
+
+  /// Title of the bottom sheet shown when tapping a passage with multiple overlapping quote comments
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 quote comment here} other{{count} quote comments here}}'**
+  String diaryQuotePickerTitle(int count);
+
+  /// Button at the bottom of the overlapping quote comments sheet to add another comment
+  ///
+  /// In en, this message translates to:
+  /// **'Add comment on this passage'**
+  String get diaryQuotePickerAdd;
 }
 
 class _AppLocalizationsDelegate

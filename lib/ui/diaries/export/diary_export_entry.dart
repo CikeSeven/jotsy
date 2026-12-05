@@ -334,15 +334,27 @@ class DiaryExportLabels {
   String commentImagesNote(int count) =>
       count == 1 ? '[$image]' : '[$image ×$count]';
 
-  /// 一篇的全部留言写成纯文本：每条为说明行（含心情）+ 文字（带图片时再加
-  /// 一行占位；没有文字时只有说明行），条与条之间空一行。纯文本导出的留言区
-  /// 与表格的留言一格共用；没有留言时为空串。
+  /// 一篇的全部留言写成纯文本：每条为说明行（含心情）+ 可选引用原文（每行以
+  /// `> ` 开头）+ 文字（带图片时再加一行占位；没有文字时只有说明行），条与条
+  /// 之间空一行。纯文本导出的留言区与表格的留言一格共用；没有留言时为空串；
+  /// 没有引用的留言产物与改版前逐字节相同。
   String commentsPlainText(DiaryExportEntry entry) {
     return entry.comments
         .map((DiaryCommentRow comment) {
           final meta = commentMetaLine(entry, comment);
+          final quote = comment.parsedQuote;
+          final quoteBlock = quote == null
+              ? ''
+              : quote.text
+                    .split('\n')
+                    .map((String line) => '> ${line.trimRight()}')
+                    .join('\n');
           final text = commentText(comment);
-          return text.isEmpty ? meta : '$meta\n$text';
+          return <String>[
+            meta,
+            if (quoteBlock.isNotEmpty) quoteBlock,
+            if (text.isNotEmpty) text,
+          ].join('\n');
         })
         .join('\n\n');
   }

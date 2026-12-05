@@ -4522,6 +4522,15 @@ class $DiaryCommentsTable extends DiaryComments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _quoteMeta = const VerificationMeta('quote');
+  @override
+  late final GeneratedColumn<String> quote = GeneratedColumn<String>(
+    'quote',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4533,6 +4542,7 @@ class $DiaryCommentsTable extends DiaryComments
     editedAt,
     images,
     delta,
+    quote,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4605,6 +4615,12 @@ class $DiaryCommentsTable extends DiaryComments
         delta.isAcceptableOrUnknown(data['delta']!, _deltaMeta),
       );
     }
+    if (data.containsKey('quote')) {
+      context.handle(
+        _quoteMeta,
+        quote.isAcceptableOrUnknown(data['quote']!, _quoteMeta),
+      );
+    }
     return context;
   }
 
@@ -4650,6 +4666,10 @@ class $DiaryCommentsTable extends DiaryComments
         DriftSqlType.string,
         data['${effectivePrefix}delta'],
       ),
+      quote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}quote'],
+      ),
     );
   }
 
@@ -4669,6 +4689,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
   final DateTime? editedAt;
   final String? images;
   final String? delta;
+  final String? quote;
   const DiaryCommentRow({
     required this.id,
     required this.commentId,
@@ -4679,6 +4700,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
     this.editedAt,
     this.images,
     this.delta,
+    this.quote,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4700,6 +4722,9 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
     if (!nullToAbsent || delta != null) {
       map['delta'] = Variable<String>(delta);
     }
+    if (!nullToAbsent || quote != null) {
+      map['quote'] = Variable<String>(quote);
+    }
     return map;
   }
 
@@ -4720,6 +4745,9 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
       delta: delta == null && nullToAbsent
           ? const Value.absent()
           : Value(delta),
+      quote: quote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quote),
     );
   }
 
@@ -4738,6 +4766,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
       editedAt: serializer.fromJson<DateTime?>(json['editedAt']),
       images: serializer.fromJson<String?>(json['images']),
       delta: serializer.fromJson<String?>(json['delta']),
+      quote: serializer.fromJson<String?>(json['quote']),
     );
   }
   @override
@@ -4753,6 +4782,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
       'editedAt': serializer.toJson<DateTime?>(editedAt),
       'images': serializer.toJson<String?>(images),
       'delta': serializer.toJson<String?>(delta),
+      'quote': serializer.toJson<String?>(quote),
     };
   }
 
@@ -4766,6 +4796,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
     Value<DateTime?> editedAt = const Value.absent(),
     Value<String?> images = const Value.absent(),
     Value<String?> delta = const Value.absent(),
+    Value<String?> quote = const Value.absent(),
   }) => DiaryCommentRow(
     id: id ?? this.id,
     commentId: commentId ?? this.commentId,
@@ -4776,6 +4807,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
     editedAt: editedAt.present ? editedAt.value : this.editedAt,
     images: images.present ? images.value : this.images,
     delta: delta.present ? delta.value : this.delta,
+    quote: quote.present ? quote.value : this.quote,
   );
   DiaryCommentRow copyWithCompanion(DiaryCommentsCompanion data) {
     return DiaryCommentRow(
@@ -4788,6 +4820,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
       editedAt: data.editedAt.present ? data.editedAt.value : this.editedAt,
       images: data.images.present ? data.images.value : this.images,
       delta: data.delta.present ? data.delta.value : this.delta,
+      quote: data.quote.present ? data.quote.value : this.quote,
     );
   }
 
@@ -4802,7 +4835,8 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
           ..write('createdAt: $createdAt, ')
           ..write('editedAt: $editedAt, ')
           ..write('images: $images, ')
-          ..write('delta: $delta')
+          ..write('delta: $delta, ')
+          ..write('quote: $quote')
           ..write(')'))
         .toString();
   }
@@ -4818,6 +4852,7 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
     editedAt,
     images,
     delta,
+    quote,
   );
   @override
   bool operator ==(Object other) =>
@@ -4831,7 +4866,8 @@ class DiaryCommentRow extends DataClass implements Insertable<DiaryCommentRow> {
           other.createdAt == this.createdAt &&
           other.editedAt == this.editedAt &&
           other.images == this.images &&
-          other.delta == this.delta);
+          other.delta == this.delta &&
+          other.quote == this.quote);
 }
 
 class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
@@ -4844,6 +4880,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
   final Value<DateTime?> editedAt;
   final Value<String?> images;
   final Value<String?> delta;
+  final Value<String?> quote;
   const DiaryCommentsCompanion({
     this.id = const Value.absent(),
     this.commentId = const Value.absent(),
@@ -4854,6 +4891,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
     this.editedAt = const Value.absent(),
     this.images = const Value.absent(),
     this.delta = const Value.absent(),
+    this.quote = const Value.absent(),
   });
   DiaryCommentsCompanion.insert({
     this.id = const Value.absent(),
@@ -4865,6 +4903,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
     this.editedAt = const Value.absent(),
     this.images = const Value.absent(),
     this.delta = const Value.absent(),
+    this.quote = const Value.absent(),
   }) : commentId = Value(commentId),
        diaryId = Value(diaryId),
        content = Value(content),
@@ -4879,6 +4918,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
     Expression<DateTime>? editedAt,
     Expression<String>? images,
     Expression<String>? delta,
+    Expression<String>? quote,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4890,6 +4930,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
       if (editedAt != null) 'edited_at': editedAt,
       if (images != null) 'images': images,
       if (delta != null) 'delta': delta,
+      if (quote != null) 'quote': quote,
     });
   }
 
@@ -4903,6 +4944,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
     Value<DateTime?>? editedAt,
     Value<String?>? images,
     Value<String?>? delta,
+    Value<String?>? quote,
   }) {
     return DiaryCommentsCompanion(
       id: id ?? this.id,
@@ -4914,6 +4956,7 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
       editedAt: editedAt ?? this.editedAt,
       images: images ?? this.images,
       delta: delta ?? this.delta,
+      quote: quote ?? this.quote,
     );
   }
 
@@ -4947,6 +4990,9 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
     if (delta.present) {
       map['delta'] = Variable<String>(delta.value);
     }
+    if (quote.present) {
+      map['quote'] = Variable<String>(quote.value);
+    }
     return map;
   }
 
@@ -4961,7 +5007,8 @@ class DiaryCommentsCompanion extends UpdateCompanion<DiaryCommentRow> {
           ..write('createdAt: $createdAt, ')
           ..write('editedAt: $editedAt, ')
           ..write('images: $images, ')
-          ..write('delta: $delta')
+          ..write('delta: $delta, ')
+          ..write('quote: $quote')
           ..write(')'))
         .toString();
   }
@@ -16380,6 +16427,7 @@ typedef $$DiaryCommentsTableCreateCompanionBuilder =
       Value<DateTime?> editedAt,
       Value<String?> images,
       Value<String?> delta,
+      Value<String?> quote,
     });
 typedef $$DiaryCommentsTableUpdateCompanionBuilder =
     DiaryCommentsCompanion Function({
@@ -16392,6 +16440,7 @@ typedef $$DiaryCommentsTableUpdateCompanionBuilder =
       Value<DateTime?> editedAt,
       Value<String?> images,
       Value<String?> delta,
+      Value<String?> quote,
     });
 
 class $$DiaryCommentsTableFilterComposer
@@ -16445,6 +16494,11 @@ class $$DiaryCommentsTableFilterComposer
 
   ColumnFilters<String> get delta => $composableBuilder(
     column: $table.delta,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get quote => $composableBuilder(
+    column: $table.quote,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -16502,6 +16556,11 @@ class $$DiaryCommentsTableOrderingComposer
     column: $table.delta,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get quote => $composableBuilder(
+    column: $table.quote,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DiaryCommentsTableAnnotationComposer
@@ -16539,6 +16598,9 @@ class $$DiaryCommentsTableAnnotationComposer
 
   GeneratedColumn<String> get delta =>
       $composableBuilder(column: $table.delta, builder: (column) => column);
+
+  GeneratedColumn<String> get quote =>
+      $composableBuilder(column: $table.quote, builder: (column) => column);
 }
 
 class $$DiaryCommentsTableTableManager
@@ -16581,6 +16643,7 @@ class $$DiaryCommentsTableTableManager
                 Value<DateTime?> editedAt = const Value.absent(),
                 Value<String?> images = const Value.absent(),
                 Value<String?> delta = const Value.absent(),
+                Value<String?> quote = const Value.absent(),
               }) => DiaryCommentsCompanion(
                 id: id,
                 commentId: commentId,
@@ -16591,6 +16654,7 @@ class $$DiaryCommentsTableTableManager
                 editedAt: editedAt,
                 images: images,
                 delta: delta,
+                quote: quote,
               ),
           createCompanionCallback:
               ({
@@ -16603,6 +16667,7 @@ class $$DiaryCommentsTableTableManager
                 Value<DateTime?> editedAt = const Value.absent(),
                 Value<String?> images = const Value.absent(),
                 Value<String?> delta = const Value.absent(),
+                Value<String?> quote = const Value.absent(),
               }) => DiaryCommentsCompanion.insert(
                 id: id,
                 commentId: commentId,
@@ -16613,6 +16678,7 @@ class $$DiaryCommentsTableTableManager
                 editedAt: editedAt,
                 images: images,
                 delta: delta,
+                quote: quote,
               ),
           withReferenceMapper: (p0) => p0
               .map(

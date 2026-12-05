@@ -25509,4 +25509,41 @@
   "localBackupErrorUnknown": "发生未知错误",
   "@localBackupErrorUnknown": {
     "description": "Fallback error reason for local backup"
+  },
+  "diaryCommentQuoteAction": "引用评论",
+  "@diaryCommentQuoteAction": {
+    "description": "Text selection menu action to write a comment quoting the selected diary passage"
+  },
+  "diaryCommentQuoteJumpHint": "定位到正文引用处",
+  "@diaryCommentQuoteJumpHint": {
+    "description": "Tooltip and semantic hint on a comment quote card to jump back to the diary passage"
+  },
+  "diaryCommentQuoteMissing": "原文已变动，无法定位到对应位置",
+  "@diaryCommentQuoteMissing": {
+    "description": "SnackBar message when tapping a comment quote whose original passage is no longer found"
+  },
+  "diaryCommentQuoteMissingShort": "原文已变动",
+  "@diaryCommentQuoteMissingShort": {
+    "description": "Compact muted badge on a comment quote card when the quoted text was edited or removed"
+  },
+  "diaryCommentQuoteRemove": "移除引用",
+  "@diaryCommentQuoteRemove": {
+    "description": "Tooltip on the remove button of the quote preview inside the comment composer sheet"
+  },
+  "diaryCommentQuoteEmpty": "请先选中包含文字的内容",
+  "@diaryCommentQuoteEmpty": {
+    "description": "Hint shown when attempting to quote comment a selection containing only whitespace"
+  },
+  "diaryQuotePickerTitle": "此处有 {count} 条引用评论",
+  "@diaryQuotePickerTitle": {
+    "description": "Title of the bottom sheet shown when tapping a passage with multiple overlapping quote comments",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryQuotePickerAdd": "为这段文字追加评论",
+  "@diaryQuotePickerAdd": {
+    "description": "Button at the bottom of the overlapping quote comments sheet to add another comment"
   }}

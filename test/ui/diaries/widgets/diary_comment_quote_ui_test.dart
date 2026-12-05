@@ -1,15 +1,20 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/core/database/app_database.dart';
-import 'package:node_diary/core/services/diary_typography.dart';
+import 'package:node_diary/core/services/app_features.dart';
+import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_quote_annotation_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_quote_navigation.dart';
+import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_focus_controller.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_item.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_quote_card.dart';
@@ -20,6 +25,10 @@ import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_selection_menu_items.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_quote_tap_layer.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
+import 'package:node_diary/ui/widgets/keyboard_visibility.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/expressive_test_theme.dart';
 
 /// 引用评论的 UI 组件测试：卡片、写留言引用预览、重叠选择面板、自动展开聚焦、
 /// 选区菜单入口及明暗主题兼容性。
@@ -810,6 +819,196 @@ void main() {
         await tester.pump();
         expect(focus.glowingCommentId, isNull);
         expect(focus.glowOpacity.value, 0.0);
+      },
+    );
+
+    testWidgets(
+      'desktop Ctrl+click and badge click on editable DiaryEditor held 150ms keep selection unchanged',
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+      (WidgetTester tester) async {
+        final doc = af.Document(
+          root: af.pageNode(
+            children: <af.Node>[af.paragraphNode(text: '傍晚时分，海风很轻，浪花拍在脚背上。')],
+          ),
+        );
+        final editorController = DiaryEditorController(
+          document: doc,
+          readOnly: false,
+        );
+        final quoteAnnotations = DiaryQuoteAnnotationController()
+          ..attachEditor(editorController)
+          ..updateComments(<DiaryCommentRow>[
+            DiaryCommentRow(
+              id: 1,
+              commentId: 'c-desk',
+              diaryId: 'd-1',
+              content: '桌面 Ctrl 点击测试',
+              createdAt: DateTime(2026, 4, 5),
+              quote: encodeDiaryCommentQuote(sampleQuote),
+            ),
+          ]);
+        addTearDown(() {
+          quoteAnnotations.dispose();
+          editorController.dispose();
+        });
+
+        List<String>? tappedIds;
+        await tester.pumpWidget(
+          wrapApp(
+            SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: DiaryEditor(
+                  controller: editorController,
+                  appearance: const DiaryTextAppearance(
+                    typography: DiaryTypography(),
+                  ),
+                  shrinkWrap: true,
+                  quoteAnnotations: quoteAnnotations,
+                  onTapQuote: (List<String> ids) => tappedIds = ids,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 先把光标明确放在句首偏移 0。
+        final initialSelection = af.Selection.collapsed(
+          af.Position(path: <int>[0], offset: 0),
+        );
+        editorController.state.selection = initialSelection;
+        await tester.pump();
+
+        final node = editorController.document.root.children.first;
+        final selectable = node.selectable!;
+        final quotedRects = selectable.getRectsInSelection(
+          af.Selection.single(path: node.path, startOffset: 5, endOffset: 17),
+          shiftWithBaseOffset: true,
+        );
+        final quotedCenter = selectable
+            .transformRectToGlobal(quotedRects.first, shiftWithBaseOffset: true)
+            .center;
+
+        // 1. 按住 Ctrl 点击引用文字并等待 150ms（超过 Flutter 100ms kPressTimeout），
+        // 附带 2px 轻微抖动后抬起：应触发跳转且绝不移动正文光标。
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        try {
+          final gesture = await tester.startGesture(
+            quotedCenter,
+            kind: PointerDeviceKind.mouse,
+            buttons: kPrimaryMouseButton,
+          );
+          await tester.pump(const Duration(milliseconds: 120));
+          expect(editorController.state.selection, initialSelection);
+          await gesture.moveBy(const Offset(2, 0));
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(editorController.state.selection, initialSelection);
+          await gesture.up();
+          await tester.pump(const Duration(milliseconds: 50));
+        } finally {
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        }
+
+        expect(tappedIds, <String>['c-desk']);
+        expect(editorController.state.selection, initialSelection);
+
+        // 2. 不按修饰键，直接鼠标点按角标并按住 150ms 后松开：同样不移动光标并触发跳转。
+        tappedIds = null;
+        final badgeCenter = quoteAnnotations
+            .debugBadgeGlobalRectFor('c-desk')!
+            .center;
+        final badgeGesture = await tester.startGesture(
+          badgeCenter,
+          kind: PointerDeviceKind.mouse,
+          buttons: kPrimaryMouseButton,
+        );
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(editorController.state.selection, initialSelection);
+        await badgeGesture.up();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tappedIds, <String>['c-desk']);
+        expect(editorController.state.selection, initialSelection);
+      },
+    );
+
+    testWidgets(
+      'EditDiaryPage switching to Markdown source mode keeps valid quote cards anchored without Original changed',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'app.settings.app_features': const AppFeatures(
+            comments: true,
+          ).encode(),
+        });
+        final database = AppDatabase.forTesting(NativeDatabase.memory());
+        final settings = (await tester.runAsync(SettingsService.create))!;
+        addTearDown(database.close);
+
+        final diaryId = (await tester.runAsync(() async {
+          final id = await database.createDiary(
+            title: '海边黄昏',
+            contentDocJson: '[{"insert":"傍晚时分，海风很轻，浪花拍在脚背上。\\n"}]',
+            contentText: '傍晚时分，海风很轻，浪花拍在脚背上。',
+            metadataJson: '{}',
+          );
+          await database.addDiaryComment(
+            diaryId: id,
+            content: '源码切换不误标失效',
+            quote: sampleQuote,
+          );
+          return id;
+        }))!;
+
+        Future<void> settle() async {
+          for (var i = 0; i < 6; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)),
+            );
+            await tester.pumpAndSettle();
+          }
+        }
+
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(database),
+              settingsServiceProvider.overrideWith((ref) async => settings),
+            ],
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (BuildContext context, Widget? child) =>
+                  KeyboardVisibility(child: child!),
+              home: EditDiaryPage(diaryId: diaryId),
+            ),
+          ),
+        );
+        await settle();
+
+        // 富文本阅读态下：有效引用显示回跳图标、不显示「原文已变动」。
+        expect(find.text(sampleQuote.text), findsOneWidget);
+        expect(find.text('原文已变动'), findsNothing);
+        expect(find.byIcon(FontAwesomeIcons.arrowTurnUp.data), findsOneWidget);
+
+        // 切到 Markdown 源码模式：仅停用回跳按钮，不误把有效引用标为「原文已变动」。
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(EditDiaryPage)),
+        );
+        await tester.tap(find.byTooltip(l10n.diaryEditorSourceMode));
+        await settle();
+
+        expect(find.text(sampleQuote.text), findsOneWidget);
+        expect(find.text('原文已变动'), findsNothing);
+        expect(find.byIcon(FontAwesomeIcons.arrowTurnUp.data), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       },
     );
   });

@@ -11,6 +11,7 @@ library;
 
 import 'dart:async';
 
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -158,12 +159,21 @@ class DiaryQuoteTapLayer extends StatefulWidget {
 }
 
 class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
+  static const String _panInterceptorKey = 'diary_quote_edit_tap_pan_guard';
+
   int _pointers = 0;
   int? _pointer;
   Offset? _downPosition;
   Duration? _downTime;
   bool _selectionRangedAtDown = false;
   bool _hoverPointer = false;
+  DiaryEditorController? _registeredController;
+  af.AppFlowySelectionService? _registeredSelectionService;
+  late final af.SelectionGestureInterceptor _panInterceptor =
+      af.SelectionGestureInterceptor(
+        key: _panInterceptorKey,
+        canPanStart: _canEditorPanStart,
+      );
 
   bool get _active =>
       widget.quoteAnnotations != null && widget.onTapQuote != null;
@@ -172,6 +182,103 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
     if (!AppPlatform.isDesktop) return false;
     final kb = HardwareKeyboard.instance;
     return kb.isControlPressed || kb.isMetaPressed;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleSyncPanInterceptor();
+  }
+
+  @override
+  void didUpdateWidget(DiaryQuoteTapLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.editorController, widget.editorController) ||
+        !identical(oldWidget.quoteAnnotations, widget.quoteAnnotations) ||
+        (oldWidget.onTapQuote == null) != (widget.onTapQuote == null)) {
+      _unregisterPanInterceptor();
+      _scheduleSyncPanInterceptor();
+    }
+  }
+
+  void _scheduleSyncPanInterceptor() {
+    if (!AppPlatform.isDesktop ||
+        !_active ||
+        widget.editorController.readOnly) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncPanInterceptor();
+    });
+  }
+
+  void _syncPanInterceptor() {
+    if (!AppPlatform.isDesktop ||
+        !_active ||
+        widget.editorController.readOnly ||
+        widget.editorController.isDisposed) {
+      _unregisterPanInterceptor();
+      return;
+    }
+    final state =
+        widget.editorController.state.service.selectionServiceKey.currentState;
+    if (state is! af.AppFlowySelectionService) return;
+    final service = state as af.AppFlowySelectionService;
+    if (identical(_registeredSelectionService, service) &&
+        identical(_registeredController, widget.editorController)) {
+      return;
+    }
+    _unregisterPanInterceptor();
+    try {
+      service.registerGestureInterceptor(_panInterceptor);
+    } on TypeError {
+      // 上游 SelectionServiceWidget 的内部 forwardKey 尚未挂好时安全跳过。
+      return;
+    }
+    _registeredController = widget.editorController;
+    _registeredSelectionService = service;
+  }
+
+  void _unregisterPanInterceptor() {
+    final service = _registeredSelectionService;
+    final controller = _registeredController;
+    _registeredSelectionService = null;
+    _registeredController = null;
+    if (service == null || controller == null || controller.isDisposed) return;
+    if (!identical(
+      controller.state.service.selectionServiceKey.currentState,
+      service,
+    )) {
+      return;
+    }
+    if (service is State && !(service as State).mounted) return;
+    try {
+      service.unregisterGestureInterceptor(_panInterceptorKey);
+    } on TypeError {
+      // 整棵编辑器卸载时 SelectionServiceWidget.forwardKey 可能已先置空，
+      // 对应 DesktopSelectionServiceWidget 随之销毁，无需反注册。
+    }
+  }
+
+  /// 桌面端编辑态点击引用角标或 Ctrl/⌘+点击引用文字时，阻止
+  /// `DesktopSelectionService` 的 `ImmediateMultiDragGestureRecognizer` 在轻微
+  /// 鼠标抖动时开始框选并改动选区。
+  bool _canEditorPanStart(DragStartDetails details) {
+    if (!AppPlatform.isDesktop || !_active) return true;
+    final quotes = widget.quoteAnnotations!;
+    final editor = widget.editorController;
+    if (editor.readOnly || editor.isDisposed || !quotes.hasResolvedQuotes) {
+      return true;
+    }
+    if (editor.blockSelection.isActive) return true;
+    final sel = editor.state.selection;
+    if (sel != null && !sel.isCollapsed) return true;
+    final hit = quotes.hitTestGlobal(
+      details.globalPosition,
+      badgeOnly: !_modifierHeld,
+    );
+    return hit == null || hit.commentIds.isEmpty;
   }
 
   void _onPointerDown(PointerDownEvent event) {
@@ -272,6 +379,10 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
     return hit.commentIds;
   }
 
+  bool _shouldClaimEagerlyOnDown(PointerDownEvent event) =>
+      AppPlatform.isDesktop &&
+      (event.kind != PointerDeviceKind.touch || _modifierHeld);
+
   void _claimEditTapPointer(int pointer) {
     widget.quoteAnnotations?.claimTapPointer(pointer);
   }
@@ -334,6 +445,7 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
 
   @override
   void dispose() {
+    _unregisterPanInterceptor();
     widget.quoteAnnotations?.setHoveredCommentIds(const <String>{});
     super.dispose();
   }
@@ -348,6 +460,7 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
               () => _QuoteEditTapRecognizer(
                 hitTestDown: _hitEditTapDown,
                 hitTestUp: _hitEditTapUp,
+                shouldClaimEagerly: _shouldClaimEagerlyOnDown,
                 onClaimPointer: _claimEditTapPointer,
                 onConfirmedTap: _dispatchConfirmedEditTap,
               ),
@@ -355,6 +468,7 @@ class _DiaryQuoteTapLayerState extends State<DiaryQuoteTapLayer> {
                 instance
                   ..hitTestDown = _hitEditTapDown
                   ..hitTestUp = _hitEditTapUp
+                  ..shouldClaimEagerly = _shouldClaimEagerlyOnDown
                   ..onClaimPointer = _claimEditTapPointer
                   ..onConfirmedTap = _dispatchConfirmedEditTap;
               },
@@ -391,12 +505,14 @@ class _QuoteEditTapRecognizer extends PrimaryPointerGestureRecognizer {
   _QuoteEditTapRecognizer({
     required this.hitTestDown,
     required this.hitTestUp,
+    required this.shouldClaimEagerly,
     required this.onClaimPointer,
     required this.onConfirmedTap,
   }) : super(deadline: kLongPressTimeout);
 
   List<String>? Function(PointerDownEvent event) hitTestDown;
   List<String>? Function(PointerUpEvent event) hitTestUp;
+  bool Function(PointerDownEvent event) shouldClaimEagerly;
   ValueChanged<int> onClaimPointer;
   ValueChanged<List<String>> onConfirmedTap;
 
@@ -437,6 +553,12 @@ class _QuoteEditTapRecognizer extends PrimaryPointerGestureRecognizer {
     _downTime = event.timeStamp;
     _pendingIds = null;
     super.addAllowedPointer(event);
+    // 桌面鼠标（或按住 Ctrl/⌘）在按下瞬间宣告 eagerWinner，在 AppFlowy
+    // DesktopSelectionService 的 100ms kPressTimeout 触发 _onTapDown 移光标
+    // 前就淘汰其 TapGestureRecognizer；触摸长按/滚动仍推迟至抬起时再判定。
+    if (shouldClaimEagerly(event)) {
+      resolve(GestureDisposition.accepted);
+    }
   }
 
   @override

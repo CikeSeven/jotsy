@@ -1207,14 +1207,20 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
           );
     final aiPrompts = ref.watch(aiModuleAvailableProvider(AiModule.prompts));
     final readingComments = reading?.comments;
-    final quoteEnabled =
-        _isEditEntry &&
-        reading != null &&
-        readingComments != null &&
-        !_sourceMode;
-    _readingQuoteAnnotations.updateComments(
-      quoteEnabled ? readingComments.comments : const <DiaryCommentRow>[],
-    );
+    final hasReadingComments =
+        _isEditEntry && reading != null && readingComments != null;
+    final quoteEnabled = hasReadingComments && !_sourceMode;
+    // 源码模式下仅停用正文标注与选区入口，保留上一次锚定索引，避免未改动的有效引用
+    // 在页尾留言卡片上被误标为「原文已变动」。
+    if (!_sourceMode) {
+      _readingQuoteAnnotations.updateComments(
+        hasReadingComments
+            ? readingComments.comments
+            : const <DiaryCommentRow>[],
+      );
+    } else if (!hasReadingComments) {
+      _readingQuoteAnnotations.updateComments(const <DiaryCommentRow>[]);
+    }
     _contentController.quoteCommentSelectionHandler = quoteEnabled
         ? () => unawaited(
             writeDiaryQuoteCommentFromSelection(

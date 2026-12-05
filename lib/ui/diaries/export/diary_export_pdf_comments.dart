@@ -74,7 +74,9 @@ List<pw.Widget> buildDiaryPdfComments(
       )
       ..add(pw.SizedBox(height: 2));
     if (comment.parsedQuote case final quote?) {
-      // 逐行产出带左边框的引用块，很长的引用也能随 MultiPage 正常分页。
+      // 逐行产出可跨页的引用块：配合 diaryPdfTextSpan + diaryPdfLineSplitter +
+      // TextOverflow.span，既按中日韩规则逐字断行并渲染 emoji，也让旧备份恢复
+      // 的超长无换行引用自动跨页，不触发 MultiPage PdfException。
       final quoteLines = quote.text.split('\n');
       for (final (lineIndex, line) in quoteLines.indexed) {
         widgets.add(
@@ -92,10 +94,13 @@ List<pw.Widget> buildDiaryPdfComments(
               8,
               lineIndex == quoteLines.length - 1 ? 4 : 1,
             ),
-            child: buildDiaryPdfText(
-              line.isEmpty ? ' ' : line,
-              emoji: emoji,
-              style: quoteStyle,
+            child: pw.RichText(
+              text: line.isEmpty
+                  ? const pw.TextSpan(text: ' ', style: quoteStyle)
+                  : diaryPdfTextSpan(line, style: quoteStyle, emoji: emoji),
+              softWrap: true,
+              overflow: pw.TextOverflow.span,
+              lineSplitter: diaryPdfLineSplitter,
             ),
           ),
         );

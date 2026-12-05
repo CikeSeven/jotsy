@@ -268,4 +268,42 @@ void main() {
       expect(ascii.decode(pdfOut.bytes!.sublist(0, 5)), '%PDF-');
     },
   );
+
+  test(
+    'PDF paginates an unbounded single-line quote restored from backup without PdfException',
+    () async {
+      // 模拟旧备份导入的超长无换行引用（远超一页高度，且混排中文与西文/emoji）。
+      final hugeSingleLine = List<String>.filled(
+        400,
+        '这是一段没有换行的超长备份引用摘录，测试MultiPage自动跨页与中文逐字断行🌙',
+      ).join();
+      final hugeQuoteComment = DiaryCommentRow(
+        id: 9,
+        commentId: 'cq-huge-pdf',
+        diaryId: 'd-quote',
+        content: '超长引用对应的留言',
+        createdAt: DateTime(2026, 4, 5, 22, 30),
+        quote: encodeDiaryCommentQuote(DiaryCommentQuote(text: hugeSingleLine)),
+      );
+      final fonts = await DiaryPdfFonts.load();
+      final pdfOut = await DiaryPdfWriter.write(
+        <DiaryExportEntry>[
+          buildEntry(<DiaryCommentRow>[hugeQuoteComment]),
+        ],
+        options: DiaryExportOptions.defaults,
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        fonts: fonts,
+        documentTitle: '超长引用导出测试',
+      );
+      expect(pdfOut.bytes, isNotEmpty);
+      expect(ascii.decode(pdfOut.bytes!.sublist(0, 5)), '%PDF-');
+      // 确认跨越多页（PDF 页对象数量 > 1，排除 /Type /Pages）。
+      final pdfLatin = latin1.decode(pdfOut.bytes!);
+      expect(
+        RegExp(r'/Type\s*/Page\b(?!s)').allMatches(pdfLatin).length,
+        greaterThan(1),
+      );
+    },
+  );
 }

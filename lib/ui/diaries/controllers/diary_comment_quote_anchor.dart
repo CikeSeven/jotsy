@@ -92,10 +92,14 @@ class DiaryQuoteAnchorIndex {
       byNode[node] ?? const <DiaryQuoteNodeSpan>[];
 
   /// 一次性遍历 [document] 并将 [comments] 中所有带引用的留言锚定回节点。
+  ///
+  /// 传入上次锚定索引 [previous] 时，对位置顺延但原文与前后文未变的引用也能
+  /// 在原位 O(1) 校验命中，避免编辑长日记时每键触发全文扫描。
   static DiaryQuoteAnchorIndex resolve(
     af.Document document,
-    List<DiaryCommentRow> comments,
-  ) {
+    List<DiaryCommentRow> comments, {
+    DiaryQuoteAnchorIndex? previous,
+  }) {
     final quoted = <({String commentId, DiaryCommentQuote quote})>[];
     for (final comment in comments) {
       final quote = comment.parsedQuote;
@@ -116,6 +120,7 @@ class DiaryQuoteAnchorIndex {
       final range = _resolveRange(
         flat,
         item.quote,
+        previousFlatStart: previous?[item.commentId]?.flatStart,
         readNormalized: () =>
             normalizedCache ??= _NormalizedFlatText.from(flat.fullText),
       );
@@ -411,10 +416,12 @@ class _NormalizedFlatText {
 }
 
 const int _kExactMatchBonus = 18;
+const int _kLongDistinctiveQuoteMinNonWs = 16;
 
 (int, int)? _resolveRange(
   _FlatTextDocument flat,
   DiaryCommentQuote quote, {
+  int? previousFlatStart,
   required _NormalizedFlatText Function() readNormalized,
 }) {
   final fullText = flat.fullText;
@@ -426,7 +433,33 @@ const int _kExactMatchBonus = 18;
 
   final hintFlatStart = _hintFlatStartOf(flat, quote);
 
-  // 1. 精确全文匹配 + 前后上下文与位置提示打分。
+  // 0. 原位 O(1) 快速校验：全文搜索前先核对原始提示位置（及上次锚定位置），
+  // 常见编辑文末场景无需执行任何全文 indexOf 扫描。
+  if (hintFlatStart != null &&
+      _matchesVerifiedAt(
+        fullText,
+        start: hintFlatStart,
+        needle: needle,
+        quote: quote,
+        hintFlatStart: hintFlatStart,
+      )) {
+    return (hintFlatStart, hintFlatStart + needle.length);
+  }
+  if (previousFlatStart != null &&
+      previousFlatStart != hintFlatStart &&
+      (quote.prefix.isNotEmpty || quote.suffix.isNotEmpty) &&
+      _matchesVerifiedAt(
+        fullText,
+        start: previousFlatStart,
+        needle: needle,
+        quote: quote,
+        hintFlatStart: hintFlatStart,
+      )) {
+    return (previousFlatStart, previousFlatStart + needle.length);
+  }
+
+  // 1. 精确全文匹配 + 前后上下文与位置提示打分（带充分佐证门槛，防止已删除引用
+  // 误锚到无关短词或单词子串）。
   final exactMatches = <int>[];
   var searchFrom = 0;
   while (searchFrom <= fullText.length - needle.length) {
@@ -437,11 +470,28 @@ const int _kExactMatchBonus = 18;
   }
 
   if (exactMatches.isNotEmpty) {
-    var bestExactStart = exactMatches.first;
-    var bestExactScore = -1;
+    int? bestVerifiedStart;
+    var bestVerifiedScore = -1;
     final candidates = <(int, int), int>{};
+    final exactSet = <(int, int)>{};
     for (final start in exactMatches) {
       final end = start + needle.length;
+      final range = (start, end);
+      exactSet.add(range);
+      if (!_hasSufficientEvidence(
+        fullText,
+        start: start,
+        end: end,
+        prefix: quote.prefix,
+        suffix: quote.suffix,
+        quote: quote,
+        hintFlatStart: hintFlatStart,
+        fullText: fullText,
+        origStart: start,
+        origEnd: end,
+      )) {
+        continue;
+      }
       final score = _scoreCandidate(
         fullText,
         start: start,
@@ -450,25 +500,25 @@ const int _kExactMatchBonus = 18;
         suffix: quote.suffix,
         hintFlatStart: hintFlatStart,
       );
-      candidates[(start, end)] = score + _kExactMatchBonus;
-      if (score > bestExactScore) {
-        bestExactScore = score;
-        bestExactStart = start;
+      candidates[range] = score + _kExactMatchBonus;
+      if (_isExactMatchVerified(
+            fullText,
+            start: start,
+            end: end,
+            quote: quote,
+            hintFlatStart: hintFlatStart,
+          ) &&
+          score > bestVerifiedScore) {
+        bestVerifiedScore = score;
+        bestVerifiedStart = start;
       }
     }
-    // 只有前后文（无前后文时为精确位置提示）充分佐证精确命中时才走快路径；
+    // 只有前后文（无前后文时为精确位置提示）充分佐证精确命中时才直接返回；
     // 否则把空白折叠候选一并纳入比较，避免原段仅改空白而另一段成为唯一精确匹配时误锚。
-    if (_isExactMatchVerified(
-      fullText,
-      start: bestExactStart,
-      end: bestExactStart + needle.length,
-      quote: quote,
-      hintFlatStart: hintFlatStart,
-    )) {
-      return (bestExactStart, bestExactStart + needle.length);
+    if (bestVerifiedStart != null) {
+      return (bestVerifiedStart, bestVerifiedStart + needle.length);
     }
 
-    final exactSet = candidates.keys.toSet();
     final norm = readNormalized();
     for (final candidate in _normalizedCandidates(flat, quote, norm)) {
       final range = (candidate.origStart, candidate.origEnd);
@@ -479,7 +529,8 @@ const int _kExactMatchBonus = 18;
         candidates[range] = score;
       }
     }
-    var bestRange = (bestExactStart, bestExactStart + needle.length);
+    if (candidates.isEmpty) return null;
+    (int, int)? bestRange;
     var bestScore = -1;
     for (final entry in candidates.entries) {
       if (entry.value > bestScore) {
@@ -492,6 +543,24 @@ const int _kExactMatchBonus = 18;
 
   // 2. 空白折叠兜底（容忍拆合段落或调整空格）。
   return _resolveNormalizedRange(flat, quote, readNormalized());
+}
+
+bool _matchesVerifiedAt(
+  String fullText, {
+  required int start,
+  required String needle,
+  required DiaryCommentQuote quote,
+  required int? hintFlatStart,
+}) {
+  if (start < 0 || start + needle.length > fullText.length) return false;
+  if (!fullText.startsWith(needle, start)) return false;
+  return _isExactMatchVerified(
+    fullText,
+    start: start,
+    end: start + needle.length,
+    quote: quote,
+    hintFlatStart: hintFlatStart,
+  );
 }
 
 (int, int)? _resolveNormalizedRange(
@@ -528,7 +597,19 @@ List<({int origStart, int origEnd, int score})> _normalizedCandidates(
     if (hit < 0) break;
     final origStart = norm.origStart[hit];
     final origEnd = norm.origEnd[hit + needle.length - 1];
-    if (origEnd > origStart) {
+    if (origEnd > origStart &&
+        _hasSufficientEvidence(
+          norm.text,
+          start: hit,
+          end: hit + needle.length,
+          prefix: normPrefix,
+          suffix: normSuffix,
+          quote: quote,
+          hintFlatStart: hintFlatStart,
+          fullText: flat.fullText,
+          origStart: origStart,
+          origEnd: origEnd,
+        )) {
       final score = _scoreCandidate(
         norm.text,
         start: hit,
@@ -543,6 +624,118 @@ List<({int origStart, int origEnd, int score})> _normalizedCandidates(
     from = hit + 1;
   }
   return results;
+}
+
+/// 判定候选命中是否具备足够上下文或位置佐证：防止原句删除后，短词被误锚到
+/// 另一段无关句子或某个单词的内部子串（如把已删的 `red!` 误锚进 `hundred`）。
+bool _hasSufficientEvidence(
+  String haystack, {
+  required int start,
+  required int end,
+  required String prefix,
+  required String suffix,
+  required DiaryCommentQuote quote,
+  required int? hintFlatStart,
+  required String fullText,
+  required int origStart,
+  required int origEnd,
+}) {
+  final hasContext = quote.prefix.isNotEmpty || quote.suffix.isNotEmpty;
+  final hasHintMeta = quote.blockIndex != null && quote.startOffset != null;
+  if (!hasContext && !hasHintMeta) return true;
+
+  if (_breaksAsciiWordBoundary(
+    fullText,
+    origStart: origStart,
+    origEnd: origEnd,
+    quote: quote,
+  )) {
+    return false;
+  }
+
+  final prefixMatched = prefix.isEmpty
+      ? 0
+      : _prefixMatchLength(haystack, start, prefix);
+  final suffixMatched = suffix.isEmpty
+      ? 0
+      : _suffixMatchLength(haystack, end, suffix);
+  if (_hasNonWhitespaceInTail(prefix, prefixMatched) ||
+      _hasNonWhitespaceInHead(suffix, suffixMatched)) {
+    return true;
+  }
+
+  if (hintFlatStart != null && origStart == hintFlatStart) {
+    return true;
+  }
+
+  if (_nonWhitespaceLength(quote.text) >= _kLongDistinctiveQuoteMinNonWs) {
+    return true;
+  }
+
+  return false;
+}
+
+bool _breaksAsciiWordBoundary(
+  String fullText, {
+  required int origStart,
+  required int origEnd,
+  required DiaryCommentQuote quote,
+}) {
+  if (quote.text.isEmpty) return false;
+  final startsWord = _isAsciiWordCodeUnit(quote.text.codeUnitAt(0));
+  final endsWord = _isAsciiWordCodeUnit(
+    quote.text.codeUnitAt(quote.text.length - 1),
+  );
+  final hadLeftWord =
+      quote.prefix.isNotEmpty &&
+      _isAsciiWordCodeUnit(quote.prefix.codeUnitAt(quote.prefix.length - 1));
+  final hadRightWord =
+      quote.suffix.isNotEmpty &&
+      _isAsciiWordCodeUnit(quote.suffix.codeUnitAt(0));
+  if (startsWord &&
+      !hadLeftWord &&
+      origStart > 0 &&
+      _isAsciiWordCodeUnit(fullText.codeUnitAt(origStart - 1))) {
+    return true;
+  }
+  if (endsWord &&
+      !hadRightWord &&
+      origEnd < fullText.length &&
+      _isAsciiWordCodeUnit(fullText.codeUnitAt(origEnd))) {
+    return true;
+  }
+  return false;
+}
+
+bool _isAsciiWordCodeUnit(int codeUnit) =>
+    (codeUnit >= 0x30 && codeUnit <= 0x39) ||
+    (codeUnit >= 0x41 && codeUnit <= 0x5A) ||
+    (codeUnit >= 0x61 && codeUnit <= 0x7A);
+
+bool _hasNonWhitespaceInTail(String text, int matchedLength) {
+  for (var i = 0; i < matchedLength; i++) {
+    if (!_isWhitespaceCodeUnit(text.codeUnitAt(text.length - 1 - i))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool _hasNonWhitespaceInHead(String text, int matchedLength) {
+  for (var i = 0; i < matchedLength; i++) {
+    if (!_isWhitespaceCodeUnit(text.codeUnitAt(i))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int _nonWhitespaceLength(String text) {
+  var count = 0;
+  for (var i = 0; i < text.length; i++) {
+    if (!_isWhitespaceCodeUnit(text.codeUnitAt(i))) count++;
+  }
+  return count;
 }
 
 bool _isExactMatchVerified(

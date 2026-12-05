@@ -295,7 +295,11 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
     final editor = _editorController;
     final next = (editor == null || editor.isDisposed || _comments.isEmpty)
         ? DiaryQuoteAnchorIndex.empty
-        : DiaryQuoteAnchorIndex.resolve(editor.document, _comments);
+        : DiaryQuoteAnchorIndex.resolve(
+            editor.document,
+            _comments,
+            previous: _index,
+          );
     _index = next;
     // 清理已不存在引用的节点热区缓存。
     _hitEntries.removeWhere(

@@ -271,5 +271,104 @@ void main() {
         expect(resolved.firstSpan.end, 3);
       },
     );
+
+    test(
+      'does not mis-anchor deleted quote onto unrelated word substring or distant uncorroborated match',
+      () {
+        // 原文为两段 "red!" 与 "A hundred apples."，引用第一段的 "red" 后删掉第一段：
+        // 不应误锚到 "hundred" 里的 "red"，应优雅脱锚。
+        final afterDeleteSubstr = makeController(<String>['A hundred apples.']);
+        addTearDown(afterDeleteSubstr.dispose);
+        final quoteRed = makeComment(
+          'c-red',
+          const DiaryCommentQuote(
+            text: 'red',
+            prefix: '',
+            suffix: '!',
+            blockIndex: 0,
+            startOffset: 0,
+            endOffset: 3,
+          ),
+        );
+        final substrIndex = DiaryQuoteAnchorIndex.resolve(
+          afterDeleteSubstr.document,
+          <DiaryCommentRow>[quoteRed],
+        );
+        expect(substrIndex.isResolved('c-red'), isFalse);
+
+        // 即使另一句有独立词 "red"，但前后文与起始位置均不吻合时也应脱锚。
+        final afterDeleteWord = makeController(<String>['A red apple.']);
+        addTearDown(afterDeleteWord.dispose);
+        final wordIndex = DiaryQuoteAnchorIndex.resolve(
+          afterDeleteWord.document,
+          <DiaryCommentRow>[quoteRed],
+        );
+        expect(wordIndex.isResolved('c-red'), isFalse);
+
+        // 但在原位置仅删掉感叹号（"red!" -> "red"）仍留在原偏移 0，可继续锚定。
+        final inPlaceEdit = makeController(<String>['red']);
+        addTearDown(inPlaceEdit.dispose);
+        final inPlaceIndex = DiaryQuoteAnchorIndex.resolve(
+          inPlaceEdit.document,
+          <DiaryCommentRow>[quoteRed],
+        );
+        expect(inPlaceIndex.isResolved('c-red'), isTrue);
+        expect(inPlaceIndex['c-red']!.firstSpan.start, 0);
+        expect(inPlaceIndex['c-red']!.firstSpan.end, 3);
+      },
+    );
+
+    test(
+      'verifies quotes in-place without full-text scan on large documents with common single characters',
+      () {
+        // 约 16 万字且充满高频单字「的」的长文档，编辑文末时 20 条单字引用应通过
+        // 原位 O(1) 校验精准定位，并可在传入 previous 索引时复用顺延位置。
+        final filler = List<String>.filled(400, '的的风和日丽').join();
+        final paragraphs = <String>[
+          for (var i = 0; i < 60; i++) '段$i：前缀$i的后缀$i，$filler',
+        ];
+        final controller = makeController(paragraphs);
+        addTearDown(controller.dispose);
+
+        final comments = <DiaryCommentRow>[
+          for (var i = 0; i < 20; i++)
+            makeComment(
+              'c-fast-$i',
+              DiaryCommentQuote(
+                text: '的',
+                prefix: '段$i：前缀$i',
+                suffix: '后缀$i，',
+                blockIndex: i,
+                startOffset: '段$i：前缀$i'.length,
+                endOffset: '段$i：前缀$i'.length + 1,
+              ),
+            ),
+        ];
+
+        final first = DiaryQuoteAnchorIndex.resolve(
+          controller.document,
+          comments,
+        );
+        expect(first.byCommentId, hasLength(20));
+        for (var i = 0; i < 20; i++) {
+          final r = first['c-fast-$i']!;
+          expect(r.firstSpan.node.path, <int>[i]);
+          expect(r.firstSpan.start, '段$i：前缀$i'.length);
+        }
+
+        // 在文末追加文字并传入上次索引，所有引用继续命中且位置准确。
+        final edited = makeController(<String>[...paragraphs, '新写的末尾一句']);
+        addTearDown(edited.dispose);
+        final second = DiaryQuoteAnchorIndex.resolve(
+          edited.document,
+          comments,
+          previous: first,
+        );
+        expect(second.byCommentId, hasLength(20));
+        for (var i = 0; i < 20; i++) {
+          expect(second['c-fast-$i']!.firstSpan.node.path, <int>[i]);
+        }
+      },
+    );
   });
 }

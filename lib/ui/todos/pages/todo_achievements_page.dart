@@ -163,7 +163,7 @@ class _TodoAchievementsPageState extends ConsumerState<TodoAchievementsPage> {
                     return ListView.separated(
                       // 0 预加载区：屏外区块直到首次下滑进入视口才挂载并播一次入场，
                       // 配合 _AchievementOnceBlock 保活，上下反复滚动不再重播或闪隐。
-                      cacheExtent: 0,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                       padding: EdgeInsets.fromLTRB(side, 8, side, 32),
                       itemCount: blocks.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),

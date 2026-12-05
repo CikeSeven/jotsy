@@ -177,8 +177,10 @@ class _TodoHabitIconColorCardState extends State<TodoHabitIconColorCard> {
     Widget familySwatch(int index) {
       final family = kColorPaletteFamilies[index];
       final key = _keyOfFamily(index);
+      final habitColors = TodoHabitStyle.colorsOf(key, scheme);
       return _ColorSwatch(
-        color: TodoHabitStyle.colorsOf(key, scheme).accent,
+        color: habitColors.accent,
+        onColor: habitColors.onAccent,
         selected: widget.draft.colorKey == key,
         label: family.label,
         onTap: () => widget.onChanged(widget.draft.copyWith(colorKey: key)),
@@ -255,6 +257,7 @@ class _TodoHabitIconColorCardState extends State<TodoHabitIconColorCard> {
                 child: Center(
                   child: _ColorSwatch(
                     color: scheme.primary,
+                    onColor: scheme.onPrimary,
                     selected: widget.draft.colorKey.isEmpty,
                     label: l10n.diaryTemplateEditorAccentTheme,
                     onTap: () =>
@@ -330,12 +333,14 @@ class _IconButton extends StatelessWidget {
 class _ColorSwatch extends StatelessWidget {
   const _ColorSwatch({
     required this.color,
+    required this.onColor,
     required this.selected,
     required this.label,
     required this.onTap,
   });
 
   final Color color;
+  final Color onColor;
   final bool selected;
   final String label;
   final VoidCallback onTap;
@@ -350,11 +355,6 @@ class _ColorSwatch extends StatelessWidget {
       context,
       ExpressiveMotion.medium,
     );
-    final scheme = Theme.of(context).colorScheme;
-    final checkColor =
-        ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-        ? Colors.white
-        : scheme.onPrimary;
 
     return Semantics(
       button: true,
@@ -386,11 +386,7 @@ class _ColorSwatch extends StatelessWidget {
             child: AnimatedOpacity(
               opacity: selected ? 1 : 0,
               duration: ringDuration,
-              child: FaIcon(
-                FontAwesomeIcons.check,
-                size: 13,
-                color: checkColor,
-              ),
+              child: FaIcon(FontAwesomeIcons.check, size: 13, color: onColor),
             ),
           ),
         ),

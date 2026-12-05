@@ -57,6 +57,8 @@ extension _Lifecycle on LanSyncService {
             database.dayMoods,
             database.todoLists,
             database.todos,
+            database.todoFocusSessions,
+            database.todoCheckins,
             database.aiMemories,
             database.aiMemoryEntities,
             database.aiResults,
@@ -64,6 +66,7 @@ extension _Lifecycle on LanSyncService {
           ]),
         )
         .listen(_onTablesChanged);
+    _systemEventsSub = hooks.systemEvents().listen(_onSystemEvent);
     DataArchiveService.replacedAllListeners.add(noteDataReplacedByRestore);
     await _refreshAddresses();
     _updateNetwork();
@@ -100,6 +103,12 @@ extension _Lifecycle on LanSyncService {
     _auto.pause();
     editing.changes?.removeListener(_auto.editingChanged);
     await _tableUpdates?.cancel();
+    await _systemEventsSub?.cancel();
+    _systemEventsSub = null;
+    _networkEventTimer?.cancel();
+    _networkEventTimer = null;
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = null;
     _active?.cancel();
     for (final session in _rejecting.toList()) {
       session.cancel();
@@ -119,6 +128,8 @@ extension _Lifecycle on LanSyncService {
     await _networkOp;
     await _stopServer();
     await _discovery?.dispose();
+    await _setTransferLock(false);
+    await _syncBackgroundKeepAlive(forceDisable: true);
     await _store.flush();
     _store.dispose();
     await _syncState.unload();
@@ -140,20 +151,33 @@ extension _Lifecycle on LanSyncService {
     return work;
   }
 
-  void _setForeground(bool foreground) {
-    if (_foreground == foreground) return;
-    _foreground = foreground;
+  void _setLifecycle(LanSyncAppLifecycle lifecycle) {
+    if (_lifecycle == lifecycle) return;
+    _lifecycle = lifecycle;
     if (!_started || _disposed) return;
-    if (foreground) {
-      unawaited(_resume());
-    } else {
-      _auto.pause();
-      _updateNetwork();
-      // 退到后台且无进行中会话时卸载内存中的检查点/历史与媒体索引，下次同步按需重读。
-      if (_active == null) {
-        unawaited(_syncState.unload());
-        unawaited(_mediaIndex.unload());
-      }
+    switch (lifecycle) {
+      case LanSyncAppLifecycle.foreground:
+        unawaited(_resume());
+      case LanSyncAppLifecycle.background:
+        // 切到后台立即作废任何二维码令牌：后台不接受传入配对。
+        _revokeQrTicket();
+        if (!_networkWanted) {
+          _auto.pause();
+        }
+        _updateNetwork();
+        // 退到后台且无进行中会话时卸载内存中的检查点/历史与媒体索引，下次同步按需重读。
+        if (_active == null) {
+          unawaited(_syncState.unload());
+          unawaited(_mediaIndex.unload());
+        }
+      case LanSyncAppLifecycle.detached:
+        _revokeQrTicket();
+        _auto.pause();
+        _updateNetwork();
+        if (_active == null) {
+          unawaited(_syncState.unload());
+          unawaited(_mediaIndex.unload());
+        }
     }
   }
 
@@ -161,7 +185,121 @@ extension _Lifecycle on LanSyncService {
     await _refreshAddresses();
     _updateNetwork();
     await _networkOp;
+    if (_disposed) return;
+    // 回到前台时若需要网络，无论发现当前处于 running 还是因之前绑定失败停在 stopped，
+    // 都尝试刷新接口 / 重绑套接字并补发一拍。
+    if (_networkWanted && _server != null) {
+      final discovery = _discovery;
+      if (discovery != null) {
+        unawaited(discovery.refreshNetwork(sendImmediately: true));
+      } else {
+        _updateDiscovery();
+      }
+    }
     _auto.resumed();
+  }
+
+  /// 操作系统发来网络变化或休眠唤醒事件：短去抖后刷新地址、重加组播组、
+  /// 校验监听套接字并重触发自动同步。
+  void _onSystemEvent(LanSyncSystemEvent _) {
+    if (!_started || _disposed || !_networkWanted) return;
+    _networkEventTimer?.cancel();
+    _networkEventTimer = hooks.timer(timings.networkEventDebounce, () {
+      _networkEventTimer = null;
+      if (!_started || _disposed || !_networkWanted) return;
+      unawaited(_track(_handleSystemNetworkRecovery()));
+    });
+  }
+
+  Future<void> _handleSystemNetworkRecovery() async {
+    if (!_started || _disposed || !_networkWanted) return;
+    await _refreshAddresses();
+    if (_disposed || !_networkWanted) return;
+    if (_server == null) {
+      _updateNetwork();
+      await _networkOp;
+    }
+    if (_disposed || !_networkWanted) return;
+    final discovery = _discovery;
+    if (discovery != null) {
+      await discovery.refreshNetwork(sendImmediately: true);
+    } else if (_server != null) {
+      _updateDiscovery();
+    }
+    if (_disposed || !_networkWanted) return;
+    _auto.networkRecovered();
+    _publish();
+  }
+
+  /// 同步原生后台保活状态（Android 前台服务 / macOS App Nap 豁免）。
+  Future<void> _syncBackgroundKeepAlive({bool forceDisable = false}) async {
+    final wanted = !forceDisable && _keepAliveWanted;
+    if (!wanted) {
+      if (!_keepAliveActive) return;
+      _keepAliveActive = false;
+      _lastPushedNotice = null;
+      try {
+        await hooks.setBackgroundKeepAlive(false, null);
+      } on Object catch (error) {
+        debugPrint('LAN sync disable background keep-alive failed: $error');
+      }
+      return;
+    }
+    final notice = _buildServiceNotice();
+    // 回到前台时总是再确保一次启动：如果之前应用在后台时启动被 Android 12+ 拒绝，
+    // 回到前台立刻补起前台服务。
+    final shouldStart =
+        !_keepAliveActive || _lifecycle == LanSyncAppLifecycle.foreground;
+    if (shouldStart) {
+      _keepAliveActive = true;
+      _lastPushedNotice = notice;
+      try {
+        await hooks.setBackgroundKeepAlive(true, notice);
+      } on Object catch (error) {
+        debugPrint('LAN sync enable background keep-alive failed: $error');
+      }
+    } else if (notice != null && notice != _lastPushedNotice) {
+      _lastPushedNotice = notice;
+      try {
+        await hooks.updateBackgroundNotice(notice);
+      } on Object catch (error) {
+        debugPrint('LAN sync update background notice failed: $error');
+      }
+    }
+  }
+
+  void _refreshBackgroundNotice() {
+    if (!_started || _disposed || !_keepAliveActive) return;
+    final notice = _buildServiceNotice();
+    if (notice == null || notice == _lastPushedNotice) return;
+    _lastPushedNotice = notice;
+    unawaited(
+      hooks.updateBackgroundNotice(notice).catchError((Object error) {
+        debugPrint('LAN sync update background notice failed: $error');
+      }),
+    );
+  }
+
+  LanSyncServiceNotice? _buildServiceNotice() {
+    final builder = serviceNotice;
+    if (builder == null) return null;
+    final active = _active;
+    String? peerName;
+    if (active != null) {
+      final device = _store.peer(active.peerId);
+      peerName = device?.alias ?? device?.name;
+    }
+    return builder(syncingPeerName: peerName);
+  }
+
+  Future<void> _setTransferLock(bool active) async {
+    if (_transferLockActive == active) return;
+    _transferLockActive = active;
+    try {
+      await hooks.setTransferActive(active);
+    } on Object catch (error) {
+      debugPrint('LAN sync setTransferActive($active) failed: $error');
+    }
   }
 
   void _attachPage() {
@@ -182,6 +320,7 @@ extension _Lifecycle on LanSyncService {
     if (_attachments == 0) {
       _addressTimer?.cancel();
       _addressTimer = null;
+      _revokeQrTicket();
     }
     _updateNetwork();
     _publish();

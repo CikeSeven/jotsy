@@ -17,12 +17,18 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   FlMethodChannel* desktop_window_channel;
   FlMethodChannel* memory_channel;
+  FlMethodChannel* lan_sync_channel;
   GtkWindow* main_window;
   GtkWidget* header_bar;
   gboolean is_fullscreen;
   gboolean entered_fullscreen_by_app;
   gboolean is_iconified;
   guint background_trim_timer_id;
+  GNetworkMonitor* network_monitor;
+  gulong network_monitor_handler_id;
+  GDBusConnection* system_bus;
+  guint login1_sleep_sub_id;
+  GCancellable* system_bus_cancellable;
 #if GLIB_CHECK_VERSION(2, 64, 0)
   GMemoryMonitor* memory_monitor;
   gulong memory_monitor_handler_id;
@@ -40,7 +46,121 @@ static const gint kMinWindowHeight = 600;
 static const gchar kDesktopWindowChannelName[] =
     "com.jotsy.diary/desktop_window";
 static const gchar kMemoryChannelName[] = "com.jotsy.diary/memory";
+static const gchar kLanSyncChannelName[] = "com.jotsy.diary/lan_sync";
 static const guint kBackgroundTrimDelaySeconds = 3;
+
+static void notify_dart_lan_sync(MyApplication* self, const gchar* method) {
+  if (self->lan_sync_channel == nullptr) {
+    return;
+  }
+  fl_method_channel_invoke_method(self->lan_sync_channel, method, nullptr,
+                                  nullptr, nullptr, nullptr);
+}
+
+static void on_network_changed(GNetworkMonitor* monitor,
+                               gboolean network_available,
+                               gpointer user_data) {
+  (void)monitor;
+  (void)network_available;
+  MyApplication* self = MY_APPLICATION(user_data);
+  notify_dart_lan_sync(self, "onNetworkChanged");
+}
+
+static void on_login1_prepare_for_sleep(GDBusConnection* connection,
+                                        const gchar* sender_name,
+                                        const gchar* object_path,
+                                        const gchar* interface_name,
+                                        const gchar* signal_name,
+                                        GVariant* parameters,
+                                        gpointer user_data) {
+  (void)connection;
+  (void)sender_name;
+  (void)object_path;
+  (void)interface_name;
+  (void)signal_name;
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (parameters != nullptr &&
+      g_variant_is_of_type(parameters, G_VARIANT_TYPE("(b)"))) {
+    gboolean going_to_sleep = FALSE;
+    g_variant_get(parameters, "(b)", &going_to_sleep);
+    if (!going_to_sleep) {
+      notify_dart_lan_sync(self, "onSystemWake");
+    }
+  }
+}
+
+static void on_system_bus_ready(GObject* source_object,
+                                GAsyncResult* res,
+                                gpointer user_data) {
+  (void)source_object;
+  g_autoptr(MyApplication) self = MY_APPLICATION(user_data);
+  g_autoptr(GError) error = nullptr;
+  GDBusConnection* bus = g_bus_get_finish(res, &error);
+  if (bus == nullptr) {
+    return;
+  }
+  if (self->lan_sync_channel == nullptr) {
+    g_object_unref(bus);
+    return;
+  }
+  self->system_bus = bus;
+  self->login1_sleep_sub_id = g_dbus_connection_signal_subscribe(
+      self->system_bus, "org.freedesktop.login1",
+      "org.freedesktop.login1.Manager", "PrepareForSleep",
+      "/org/freedesktop/login1", nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
+      on_login1_prepare_for_sleep, self, nullptr);
+}
+
+static void lan_sync_method_call_cb(FlMethodChannel* channel,
+                                    FlMethodCall* method_call,
+                                    gpointer user_data) {
+  (void)channel;
+  (void)user_data;
+  g_autoptr(FlMethodResponse) response = nullptr;
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (std::strcmp(method, "setBackgroundKeepAlive") == 0) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(ok));
+  } else if (std::strcmp(method, "updateBackgroundNotice") == 0 ||
+             std::strcmp(method, "setTransferActive") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to lan_sync method call: %s", error->message);
+  }
+}
+
+static void teardown_lan_sync(MyApplication* self) {
+  if (self->system_bus_cancellable != nullptr) {
+    g_cancellable_cancel(self->system_bus_cancellable);
+    g_clear_object(&self->system_bus_cancellable);
+  }
+  if (self->system_bus != nullptr) {
+    if (self->login1_sleep_sub_id != 0) {
+      g_dbus_connection_signal_unsubscribe(self->system_bus,
+                                           self->login1_sleep_sub_id);
+      self->login1_sleep_sub_id = 0;
+    }
+    g_clear_object(&self->system_bus);
+  }
+  if (self->network_monitor != nullptr) {
+    if (self->network_monitor_handler_id != 0) {
+      g_signal_handler_disconnect(self->network_monitor,
+                                  self->network_monitor_handler_id);
+      self->network_monitor_handler_id = 0;
+    }
+    // g_network_monitor_get_default() returns a borrowed singleton (transfer none).
+    self->network_monitor = nullptr;
+  }
+  if (self->lan_sync_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->lan_sync_channel, nullptr,
+                                              nullptr, nullptr);
+    g_clear_object(&self->lan_sync_channel);
+  }
+}
 
 static void trim_native_heap() {
 #if defined(__GLIBC__)
@@ -160,6 +280,7 @@ static void on_main_window_destroy(GtkWidget* widget, gpointer user_data) {
   (void)widget;
   MyApplication* self = MY_APPLICATION(user_data);
   cancel_background_trim_timer(self);
+  teardown_lan_sync(self);
   if (self->desktop_window_channel != nullptr) {
     fl_method_channel_set_method_call_handler(self->desktop_window_channel,
                                               nullptr, nullptr, nullptr);
@@ -338,6 +459,24 @@ static void my_application_activate(GApplication* application) {
                                                FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
       self->memory_channel, memory_method_call_cb, self, nullptr);
+  self->lan_sync_channel = fl_method_channel_new(
+      messenger, kLanSyncChannelName, FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->lan_sync_channel, lan_sync_method_call_cb, self, nullptr);
+
+  if (self->network_monitor == nullptr) {
+    self->network_monitor = g_network_monitor_get_default();
+    if (self->network_monitor != nullptr) {
+      self->network_monitor_handler_id = g_signal_connect(
+          self->network_monitor, "network-changed",
+          G_CALLBACK(on_network_changed), self);
+    }
+  }
+  if (self->system_bus == nullptr && self->system_bus_cancellable == nullptr) {
+    self->system_bus_cancellable = g_cancellable_new();
+    g_bus_get(G_BUS_TYPE_SYSTEM, self->system_bus_cancellable,
+              on_system_bus_ready, g_object_ref(self));
+  }
 
 #if GLIB_CHECK_VERSION(2, 64, 0)
   if (self->memory_monitor == nullptr) {
@@ -394,6 +533,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   cancel_background_trim_timer(self);
+  teardown_lan_sync(self);
 #if GLIB_CHECK_VERSION(2, 64, 0)
   if (self->memory_monitor != nullptr) {
     if (self->memory_monitor_handler_id != 0) {

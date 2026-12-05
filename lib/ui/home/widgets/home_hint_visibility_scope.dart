@@ -119,11 +119,13 @@ class HomeHintVisibilityScope extends InheritedWidget {
   /// （[EditingSessionRegistry.beginUndoWindow]）：撤销按删除前的整行恢复，
   /// 局域网同步要等它关闭再写库，否则撤销会盖掉同步写入。窗口随 `closed`
   /// 结束——到时、点按钮、被下一条提示替换、移除或经
-  /// [dismissTrackedSnackBars] 清理都会完成这个 future。
+  /// [dismissTrackedSnackBars] 清理都会完成这个 future。纯导航型按钮（不写库，
+  /// 如局域网同步完成后的“查看”）可传 `blocksSyncWrite: false` 避免登记撤销窗口。
   static Future<SnackBarClosedReason> showTrackedSnackBar({
     required BuildContext context,
     required SnackBar snackBar,
     bool hideCurrent = true,
+    bool blocksSyncWrite = true,
   }) async {
     assert(
       !snackBar.persist,
@@ -155,7 +157,7 @@ class HomeHintVisibilityScope extends InheritedWidget {
     void forceClose() => finish(SnackBarClosedReason.remove);
     disposers.add(forceClose);
 
-    final undoWindow = snackBar.action == null
+    final undoWindow = (!blocksSyncWrite || snackBar.action == null)
         ? null
         : EditingSessionRegistry.instance.beginUndoWindow();
     final featureController = messenger.showSnackBar(snackBar);

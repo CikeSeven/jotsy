@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/lan_sync/lan_sync_platform_bridge.dart';
+import '../../../core/services/lan_sync/lan_sync_service_config.dart';
+import '../../../core/services/settings_service.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
 import '../../diaries/pages/edit_diary_page.dart';
 import '../controllers/engine_lan_sync_ui_controller.dart';
@@ -38,6 +41,8 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
   // 与界面导入 / 删除字体用同一个实例：补写指纹与导入经它的同一个队列串行。
   final fonts = ref.watch(diaryFontStorageServiceProvider);
   final binding = WidgetsBinding.instance;
+  final platformBridge = LanSyncPlatformBridge.instance;
+  var wasWindowHidden = platformBridge.windowHidden.value;
   final controller = EngineLanSyncUiController(
     createService: () async => createAppLanSyncService(
       database: database,
@@ -45,16 +50,51 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
       fonts: fonts,
     ),
     platform: currentLanSyncPlatform(),
-    foreground: lanSyncForegroundOf(binding.lifecycleState) ?? true,
+    platformBridge: platformBridge,
+    lifecycle:
+        resolveLanSyncLifecycle(
+          binding.lifecycleState,
+          windowHidden: wasWindowHidden,
+          wasWindowHidden: false,
+        ) ??
+        LanSyncAppLifecycle.foreground,
   );
+  void syncLifecycle(AppLifecycleState? state) {
+    final hidden = platformBridge.windowHidden.value;
+    final next = resolveLanSyncLifecycle(
+      state,
+      windowHidden: hidden,
+      wasWindowHidden: wasWindowHidden,
+    );
+    wasWindowHidden = hidden;
+    if (next != null) controller.setLifecycle(next);
+  }
+
   final lifecycle = AppLifecycleListener(
     binding: binding,
-    onStateChange: (AppLifecycleState state) {
-      final foreground = lanSyncForegroundOf(state);
-      if (foreground != null) controller.setForeground(foreground);
-    },
+    onStateChange: syncLifecycle,
+  );
+  void onWindowHiddenChanged() => syncLifecycle(binding.lifecycleState);
+  platformBridge.windowHidden.addListener(onWindowHiddenChanged);
+  var disposed = false;
+  SettingsService? resolvedSettings;
+  void onLocaleChanged() => controller.refreshServiceNotice();
+  unawaited(
+    settings.then(
+      (SettingsService service) {
+        if (disposed) return;
+        resolvedSettings = service;
+        service.localeNotifier.addListener(onLocaleChanged);
+      },
+      onError: (Object _, StackTrace _) {
+        // 设置初始化失败由控制器自身的 _boot 兜底记录，避免从 settings Future 派生未处理异常。
+      },
+    ),
   );
   ref.onDispose(() {
+    disposed = true;
+    resolvedSettings?.localeNotifier.removeListener(onLocaleChanged);
+    platformBridge.windowHidden.removeListener(onWindowHiddenChanged);
     lifecycle.dispose();
     unawaited(controller.dispose());
   });

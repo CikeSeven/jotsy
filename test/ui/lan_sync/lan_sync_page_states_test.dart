@@ -38,6 +38,7 @@ void main() {
         expect(find.textContaining('附近还没有发现其他 Jotsy'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('找不到设备？'), 200);
         expect(find.text('自动同步'), findsOneWidget);
+        expect(find.text('后台同步'), findsOneWidget);
         expect(find.text('同步设置'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -246,4 +247,76 @@ void main() {
     expect(find.text('Office PC'), findsNothing);
     expect(find.textContaining('附近还没有发现其他 Jotsy'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'Android shows battery optimization and auto-start rows under background '
+      'sync, refreshes on resume, and collapses when turned off (${brightness.name})',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        final controller = FakeLanSyncController()
+          ..ignoringBatteryOptimizationsNotifier.value = false;
+        var grantedAfterReturn = false;
+        controller.onRefreshBatteryOptimization = () {
+          if (grantedAfterReturn) {
+            controller.ignoringBatteryOptimizationsNotifier.value = true;
+          }
+        };
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+
+        await pumpLanSyncPage(tester, controller, brightness: brightness);
+        await tester.scrollUntilVisible(find.text('找不到设备？'), 200);
+
+        expect(find.text('后台同步'), findsOneWidget);
+        expect(find.text('忽略电池优化'), findsOneWidget);
+        expect(find.text('已受限'), findsOneWidget);
+        expect(find.text('后台运行与自启动管理'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('忽略电池优化'));
+        await tester.tap(find.text('忽略电池优化'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('后台运行与自启动管理'));
+        await tester.tap(find.text('后台运行与自启动管理'));
+        await tester.pumpAndSettle();
+        expect(
+          controller.calls,
+          containsAll(<String>[
+            'refreshBatteryOptimization',
+            'requestBatteryOptimization',
+            'openAutoStartSettings',
+          ]),
+        );
+
+        // 模拟用户从系统设置页切回应用：页面经控制器刷新电池优化状态并更新为“不受限”。
+        grantedAfterReturn = true;
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('不受限'), findsOneWidget);
+        expect(find.text('已受限'), findsNothing);
+
+        // 关掉后台同步后，电池优化与自启动子项收起隐藏。
+        controller.stateNotifier.value = controller.stateNotifier.value
+            .copyWith(backgroundSyncEnabled: false);
+        await tester.pumpAndSettle();
+        expect(find.text('忽略电池优化'), findsNothing);
+        expect(find.text('后台运行与自启动管理'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

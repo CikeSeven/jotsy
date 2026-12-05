@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_handshake.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_messages.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_service.dart';
 import 'package:node_diary/core/services/lan_sync/lan_sync_session_protocol.dart';
+import 'package:node_diary/core/services/lan_sync/sync/sync_model.dart';
 
 import 'lan_sync_e2e_harness.dart';
 import 'lan_sync_fake_timers.dart';
@@ -122,6 +126,46 @@ void main() {
       phone.editing = false;
       final outbound = await phone.service.syncNow(pc.id);
       expect(outbound!.failure, isNull);
+    });
+
+    test('版本不兼容以 version 拒绝时，同样记下已认证设备的新地址与端口', () async {
+      final (phone, pc) = await staleAddress();
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        phone.port!,
+      );
+      final handshake =
+          await LanSyncHandshake(
+            identity: pc.service.identity,
+            local: const LanSyncLocalInfo(
+              name: 'pc',
+              platform: 'linux',
+              formatVersion: kSyncFormatVersion + 99,
+            ),
+          ).initiate(
+            socket,
+            LanSyncSyncInitiation(
+              isTrusted: (id, pk) => phone.service.identity.deviceId == id,
+            ),
+          );
+      addTearDown(() => handshake.channel.close());
+
+      await handshake.channel.send(
+        LanSyncSessionHello(
+          formatVersion: kSyncFormatVersion + 99,
+          appVersion: 'future',
+          entities: lanSyncEntityNames(),
+          syncSettings: false,
+          restoredPending: false,
+          serverPort: pc.port,
+        ).toMessage(),
+      );
+      final reject = await handshake.channel.messages.first;
+      expect(reject.type, LanSyncSessionMessages.reject);
+      expect(reject.fields['reason'], LanSyncRejectReason.version.name);
+      await handshake.channel.close();
+
+      await expectPhoneKnowsPc(phone, pc);
     });
   });
 }

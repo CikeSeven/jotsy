@@ -157,7 +157,7 @@
             </table>
           </div>
           <p>检查更新默认在打开或回到应用时自动进行，每 2 小时最多一次，只读取版本信息，可以在 <strong>设置 › 关于 › 检查更新</strong> 中关闭；局域网同步见下一段；AI 助手见“AI 助手”一节；其余几项只在你使用对应功能时才会联网。</p>
-          <p>局域网同步只在你打开 <strong>设置 › 局域网同步</strong> 时，或配对之后应用在前台时联网，切到后台即停止，不在后台运行；从没配对过设备时，不打开同步页就不会监听端口或在局域网广播。只有你在两台设备上都确认核对码、或用一次性二维码配对过的设备才能同步，连接全程端到端加密。「可被发现」开启时，Jotsy 会在局域网内广播你设置的设备名，让附近的 Jotsy 找到你；可以在同步页关闭，关闭后不再广播，已配对的设备仍可同步。</p>
+          <p>局域网同步只在你打开 <strong>设置 › 局域网同步</strong> 时，或配对之后应用在前台、以及开启“后台同步”时的后台运行期间联网；从没配对过设备时，不打开同步页就不会监听端口、广播或启动后台保活。开启“后台同步”后（默认开启，可随时在同步页关闭），桌面端在窗口退至后台或最小化时继续保持本地局域网连接，Android 会通过一条静音低打扰通知维持后台同步并在退出应用或关闭开关时停止。只有你在两台设备上都确认核对码、或用一次性二维码配对过的设备才能同步，连接全程端到端加密。「可被发现」开启时，Jotsy 会在局域网内广播你设置的设备名，让附近的 Jotsy 找到你；可以在同步页关闭，关闭后不再广播，已配对的设备仍可同步。</p>
 
           <h2 id="zh-backup">网盘备份</h2>
           <p>网盘备份把你的数据上传到你自己的网盘或服务器上：可以是一个完整备份 ZIP，也可以是增量备份（只上传新增与变化的内容，照片等媒体按内容去重，只传一次）。两种都可以加密。</p>
@@ -196,7 +196,7 @@
             <li>安装应用：仅用于应用内更新，把通过大小、校验值与签名核对的安装包交给系统安装器。</li>
             <li>相机（可选，仅 Android）：只在你扫描局域网同步的配对二维码时使用；画面只在设备上识别，不会保存或发送。</li>
             <li>Wi-Fi 状态与组播（局域网）：仅用于局域网同步时发现同一网络里的 Jotsy 设备。</li>
-            <li>通知、闹钟与忽略电池优化（可选）：仅用于按时推送你设置的待办提醒、每日摘要与专注计时结束提醒，并在设备重启或系统省电限制下维持提醒准时送达；全部在设备本机调度，不涉及联网。</li>
+            <li>通知、闹钟与忽略电池优化（可选）：用于按时推送你设置的待办提醒、每日摘要与专注计时结束提醒，以及在你配对设备并开启“后台同步”时维持局域网后台同步连接；所有调度与连接均仅限本机或局域网，不经外部服务器。</li>
           </ul>
 
           <h2 id="zh-third">第三方服务</h2>
@@ -235,7 +235,7 @@
             </table>
           </div>
           <p>Update checks run automatically when you open or return to the app, at most once every 2 hours, read only version information, and can be turned off in <strong>Settings › About › Check for updates</strong>. LAN sync is described in the next paragraph and the AI assistant in its own section. Everything else goes online only when you use that feature.</p>
-          <p>LAN sync goes online only while <strong>Settings › Data &amp; Privacy › LAN sync</strong> is open or, once you have paired a device, while the app is in the foreground. It stops when the app goes to the background and never runs in the background; until you pair a device, Jotsy opens no port and broadcasts nothing unless the sync page is open. Only devices you paired by confirming the matching code on both devices, or by scanning a one-time QR code, can sync, and the connection is end-to-end encrypted. While "Discoverable" is on, Jotsy broadcasts the device name you set on the local network so nearby Jotsy apps can find you; you can turn it off on the sync page, after which nothing is broadcast and paired devices can still sync.</p>
+          <p>LAN sync goes online only while <strong>Settings › Data &amp; Privacy › LAN sync</strong> is open or, once you have paired a device, while the app is in the foreground—or in the background when "Background sync" is turned on (enabled by default and can be turned off anytime on the sync page). Until you pair a device, Jotsy opens no port, broadcasts nothing, and never starts background keep-alive unless the sync page is open. When "Background sync" is on, desktop apps stay reachable while minimized or in another workspace, and Android keeps a quiet low-priority notification that stops as soon as you turn off the option or exit the app. Only devices you paired by confirming the matching code on both devices, or by scanning a one-time QR code, can sync, and the connection is end-to-end encrypted. While "Discoverable" is on, Jotsy broadcasts the device name you set on the local network so nearby Jotsy apps can find you; you can turn it off on the sync page, after which nothing is broadcast and paired devices can still sync.</p>
 
           <h2 id="en-backup">Cloud backup</h2>
           <p>Cloud backup uploads your data to your own drive or server, either as a full backup ZIP or as incremental backups. Incremental backups upload only what is new or changed; photos and other media are deduplicated by content and uploaded once. Both can be encrypted.</p>
@@ -273,7 +273,7 @@
             <li>Install apps: only for in-app updates, to hand a package that passed the size, checksum and signature checks to the system installer.</li>
             <li>Camera (optional, Android only): only while you scan a LAN sync pairing QR code. Frames are processed on the device and never stored or sent.</li>
             <li>Wi-Fi state and multicast (local network): only for LAN sync, to find Jotsy devices on the same network.</li>
-            <li>Notifications, alarms and battery optimization exemption (optional): only used to deliver to-do reminders, daily digests and focus timer alerts on time—including after device restarts or under battery restrictions. All scheduling stays on the device and does not go online.</li>
+            <li>Notifications, alarms and battery optimization exemption (optional): used to deliver to-do reminders, daily digests and focus timer alerts on time, and—when paired with "Background sync" enabled—to keep local LAN sync active in the background. Everything stays on your device or local network and never contacts external servers.</li>
           </ul>
 
           <h2 id="en-third">Third-party services</h2>

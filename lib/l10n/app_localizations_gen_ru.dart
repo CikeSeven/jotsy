@@ -11603,7 +11603,60 @@ class AppLocalizationsRu extends AppLocalizations {
   String get lanSyncAutoSync => 'Автосинхронизация';
 
   @override
-  String get lanSyncAutoSyncSubtitle => 'Автосинхронизация при открытом Jotsy';
+  String get lanSyncAutoSyncSubtitle =>
+      'Автосинхронизация, когда связанные устройства в сети или данные изменены';
+
+  @override
+  String get lanSyncBackgroundSync => 'Фоновая синхронизация';
+
+  @override
+  String get lanSyncBackgroundSyncDesktopSubtitle =>
+      'Оставаться в сети и синхронизироваться в свёрнутом окне';
+
+  @override
+  String get lanSyncBackgroundSyncAndroidSubtitle =>
+      'Оставаться в сети и синхронизироваться в фоне с тихим уведомлением';
+
+  @override
+  String get lanSyncBatteryTitle => 'Оптимизация батареи';
+
+  @override
+  String get lanSyncBatteryUnrestricted => 'Без ограничений';
+
+  @override
+  String get lanSyncBatteryRestricted => 'Ограничено';
+
+  @override
+  String get lanSyncBatterySubtitle =>
+      'Разрешите работу в фоне без ограничений, чтобы система не останавливала синхронизацию';
+
+  @override
+  String get lanSyncAutoStartTitle => 'Работа в фоне и автозапуск';
+
+  @override
+  String get lanSyncAutoStartSubtitle =>
+      'Защита от остановки Jotsy системой в фоновом режиме';
+
+  @override
+  String get lanSyncServiceChannelName => 'Синхронизация по локальной сети';
+
+  @override
+  String get lanSyncServiceTitle => 'Синхронизация по сети активна';
+
+  @override
+  String get lanSyncServiceIdleText => 'Устройство в сети в фоновом режиме';
+
+  @override
+  String lanSyncServiceSyncingText(String name) {
+    return 'Синхронизация с «$name»…';
+  }
+
+  @override
+  String get lanSyncTipBackgroundTitle => 'Фоновая работа и разрешения';
+
+  @override
+  String get lanSyncTipBackgroundBody =>
+      'Включите «Фоновую синхронизацию», чтобы свёрнутое окно на ПК или приложение в фоне на Android оставались в сети. На Android отключите оптимизацию батареи для Jotsy; на macOS разрешите доступ к локальной сети в системных настройках.';
 
   @override
   String get lanSyncSyncSettings => 'Синхронизировать настройки';

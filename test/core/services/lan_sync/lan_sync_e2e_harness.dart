@@ -55,11 +55,20 @@ class E2eDevice {
       hooks: LanSyncServiceHooks(
         clock: timers.now,
         preferredPort: 0,
-        bindServer: (port) {
+        bindServer: (port) async {
           device.binds++;
-          return ServerSocket.bind(InternetAddress.loopbackIPv4, port);
+          final server = await ServerSocket.bind(
+            InternetAddress.loopbackIPv4,
+            port,
+          );
+          device.lastServerSocket = server;
+          return server;
         },
         connect: (host, port, timeout) async {
+          final custom = device.customConnect;
+          if (custom != null) {
+            return custom(host, port, timeout);
+          }
           if (device.blockOutgoing) {
             throw const SocketException('blocked by the test firewall');
           }
@@ -77,6 +86,14 @@ class E2eDevice {
         defaultDeviceName: () async => name,
         platformId: () => 'linux',
         timer: timers.create,
+        systemEvents: () => device.systemEvents.stream,
+        setBackgroundKeepAlive: (enabled, notice) async {
+          device.keepAliveCalls.add(enabled);
+        },
+        updateBackgroundNotice: (_) async {},
+        setTransferActive: (active) async {
+          device.transferLockCalls.add(active);
+        },
       ),
       timings: LanSyncServiceTimings(
         connectTimeout: const Duration(seconds: 2),
@@ -104,11 +121,18 @@ class E2eDevice {
   final FakeLanSyncDiscovery discovery;
   final ValueNotifier<int> editors;
   final List<LanSyncEngineEvent> events = [];
+  final StreamController<LanSyncSystemEvent> systemEvents =
+      StreamController<LanSyncSystemEvent>.broadcast();
+  final List<bool> keepAliveCalls = <bool>[];
+  final List<bool> transferLockCalls = <bool>[];
   bool blockOutgoing = false;
 
   /// 出站连接一律连到这里（模拟本机 VPN 先接下连接）。
   (String, int)? redirectOutgoing;
+  Future<Socket> Function(String host, int port, Duration timeout)?
+  customConnect;
   Socket? lastSocket;
+  ServerSocket? lastServerSocket;
 
   /// 服务端绑定过几次（证明没配对、没打开同步页时不碰网络）。
   int binds = 0;
@@ -165,6 +189,7 @@ class E2eDevice {
 
   Future<void> dispose() async {
     await service.dispose();
+    await systemEvents.close();
     await data.dispose();
   }
 }
@@ -223,6 +248,11 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
   @override
   bool advertise = true;
 
+  List<String> peerHints = const <String>[];
+  int refreshNetworkCalls = 0;
+  int pokeCalls = 0;
+  int stopCalls = 0;
+
   bool get running => _status.value.running;
 
   @override
@@ -233,6 +263,24 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
 
   @override
   Duration get interval => _interval;
+
+  @override
+  List<String> get debugPeerHintHosts => peerHints;
+
+  @override
+  void setPeerHints(Iterable<String> hosts, {int? targetPort}) {
+    peerHints = hosts.toList();
+  }
+
+  @override
+  void poke() {
+    pokeCalls++;
+  }
+
+  @override
+  Future<void> refreshNetwork({bool sendImmediately = true}) async {
+    refreshNetworkCalls++;
+  }
 
   @override
   Future<void> start({
@@ -252,6 +300,7 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
 
   @override
   Future<void> stop() async {
+    stopCalls++;
     _status.value = LanSyncDiscoveryStatus.stopped;
     _peers.value = const {};
   }
@@ -260,13 +309,18 @@ class FakeLanSyncDiscovery implements LanSyncDiscovery {
   Future<void> dispose() async {}
 
   /// 收到 [other] 的信标（发现没在运行时收不到）。
-  void see(LanSyncBeacon other) {
+  void see(
+    LanSyncBeacon other, {
+    InternetAddress? address,
+    List<InternetAddress> alternateAddresses = const <InternetAddress>[],
+  }) {
     if (!running) return;
     _peers.value = {
       ..._peers.value,
       other.deviceId: LanSyncPresence(
         beacon: other,
-        address: InternetAddress.loopbackIPv4,
+        address: address ?? InternetAddress.loopbackIPv4,
+        alternateAddresses: alternateAddresses,
         lastSeen: DateTime.now(),
       ),
     };

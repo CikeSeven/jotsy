@@ -11223,7 +11223,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lanSyncAutoSync => 'Auto sync';
 
   @override
-  String get lanSyncAutoSyncSubtitle => 'Auto-sync while Jotsy is open';
+  String get lanSyncAutoSyncSubtitle =>
+      'Auto-sync when paired devices are online or data changes';
+
+  @override
+  String get lanSyncBackgroundSync => 'Background sync';
+
+  @override
+  String get lanSyncBackgroundSyncDesktopSubtitle =>
+      'Stay online and sync while minimized or in another window';
+
+  @override
+  String get lanSyncBackgroundSyncAndroidSubtitle =>
+      'Stay online and sync in the background with a quiet notification';
+
+  @override
+  String get lanSyncBatteryTitle => 'Battery optimization';
+
+  @override
+  String get lanSyncBatteryUnrestricted => 'Unrestricted';
+
+  @override
+  String get lanSyncBatteryRestricted => 'Restricted';
+
+  @override
+  String get lanSyncBatterySubtitle =>
+      'Allow unrestricted background running so the system does not freeze sync';
+
+  @override
+  String get lanSyncAutoStartTitle => 'Background & auto-start permissions';
+
+  @override
+  String get lanSyncAutoStartSubtitle =>
+      'Prevent the system from stopping Jotsy in the background';
+
+  @override
+  String get lanSyncServiceChannelName => 'LAN sync';
+
+  @override
+  String get lanSyncServiceTitle => 'LAN sync running';
+
+  @override
+  String get lanSyncServiceIdleText => 'Staying online in the background';
+
+  @override
+  String lanSyncServiceSyncingText(String name) {
+    return 'Syncing with “$name”…';
+  }
+
+  @override
+  String get lanSyncTipBackgroundTitle => 'Keep running in the background';
+
+  @override
+  String get lanSyncTipBackgroundBody =>
+      'Keep “Background sync” enabled so minimized desktop windows or backgrounded Android phones stay online. On Android, turn off battery optimization for Jotsy; on macOS, allow Local Network access in System Settings.';
 
   @override
   String get lanSyncSyncSettings => 'Sync settings';

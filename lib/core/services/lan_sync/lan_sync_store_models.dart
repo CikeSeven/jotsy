@@ -17,6 +17,7 @@ class LanSyncPrefs {
     this.deviceName,
     this.discoverable = true,
     this.autoSync = true,
+    this.backgroundSync = true,
     this.syncSettings = false,
   });
 
@@ -27,6 +28,7 @@ class LanSyncPrefs {
       deviceName: name is String && name.trim().isNotEmpty ? name : null,
       discoverable: _bool(map['discoverable'], true),
       autoSync: _bool(map['autoSync'], true),
+      backgroundSync: _bool(map['backgroundSync'], true),
       syncSettings: _bool(map['syncSettings'], false),
     );
   }
@@ -37,8 +39,13 @@ class LanSyncPrefs {
   /// 是否广播信标、允许附近的设备发现本机。
   final bool discoverable;
 
-  /// 全局“自动同步”开关（前台时与已配对设备自动同步）。
+  /// 全局“自动同步”开关（已配对设备在线或数据变化时自动同步）。
   final bool autoSync;
+
+  /// “后台同步”开关：有已配对设备时，切到后台 / 最小化 / 切换窗口后继续保持
+  /// 在线并允许自动与手动同步（桌面端免受失焦/最小化离线影响，Android 经
+  /// `connectedDevice` 前台服务保活）。
+  final bool backgroundSync;
 
   /// “同步设置”：两端都开启时设置才参与同步。
   final bool syncSettings;
@@ -47,11 +54,13 @@ class LanSyncPrefs {
     String? Function()? deviceName,
     bool? discoverable,
     bool? autoSync,
+    bool? backgroundSync,
     bool? syncSettings,
   }) => LanSyncPrefs(
     deviceName: deviceName == null ? this.deviceName : deviceName(),
     discoverable: discoverable ?? this.discoverable,
     autoSync: autoSync ?? this.autoSync,
+    backgroundSync: backgroundSync ?? this.backgroundSync,
     syncSettings: syncSettings ?? this.syncSettings,
   );
 
@@ -59,6 +68,7 @@ class LanSyncPrefs {
     'deviceName': deviceName,
     'discoverable': discoverable,
     'autoSync': autoSync,
+    'backgroundSync': backgroundSync,
     'syncSettings': syncSettings,
   };
 
@@ -68,11 +78,17 @@ class LanSyncPrefs {
       other.deviceName == deviceName &&
       other.discoverable == discoverable &&
       other.autoSync == autoSync &&
+      other.backgroundSync == backgroundSync &&
       other.syncSettings == syncSettings;
 
   @override
-  int get hashCode =>
-      Object.hash(deviceName, discoverable, autoSync, syncSettings);
+  int get hashCode => Object.hash(
+    deviceName,
+    discoverable,
+    autoSync,
+    backgroundSync,
+    syncSettings,
+  );
 }
 
 /// 一台已配对的设备。

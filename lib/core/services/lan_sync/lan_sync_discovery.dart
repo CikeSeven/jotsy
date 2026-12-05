@@ -28,8 +28,21 @@ const Duration kLanSyncBeaconIntervalPage = Duration(seconds: 2);
 /// 应用在前台、自动同步模式下的信标间隔。
 const Duration kLanSyncBeaconIntervalAuto = Duration(seconds: 5);
 
-/// 多久没收到信标即视为离线。比自动模式间隔的 1.5 倍略长，丢一个包不掉线。
-const Duration kLanSyncPresenceTimeout = Duration(seconds: 8);
+/// 应用在后台保活模式下的信标间隔（兼顾省电与快速感知）。
+const Duration kLanSyncBeaconIntervalBackground = Duration(seconds: 6);
+
+/// 多久没收到信标即视为离线。宽限到后台间隔的 3 倍，允许 Wi-Fi 广播 / 组播
+/// 连续丢 2–3 个包或系统计时器抖动而不误判离线。
+const Duration kLanSyncPresenceTimeout = Duration(seconds: 18);
+
+/// 同一台设备保留的备用 IP 数量上限（多网卡 / 虚拟局域网回落连接用）。
+const int kLanSyncMaxAlternateAddresses = 4;
+
+/// 周期单播探测的已知已配对设备地址上限。
+const int kLanSyncMaxPeerHints = 16;
+
+/// 墙钟跳变判定为“刚从系统休眠唤醒”的最小阈值。
+const Duration kLanSyncClockJumpThreshold = Duration(seconds: 20);
 
 /// 多久重读一次网卡（换了 Wi-Fi、插拔网线后按网卡发送的套接字跟着换）。
 const Duration kLanSyncInterfaceRefreshInterval = Duration(seconds: 30);
@@ -158,21 +171,31 @@ class LanSyncBeacon {
   String toString() => 'LanSyncBeacon(${jsonEncode(toJson())})';
 }
 
-/// 在线表里的一台设备：最近一次信标、发出它的地址与收到的时间。
+/// 在线表里的一台设备：最近一次信标、发出它的主地址、最近见过的备用地址与收到时间。
 @immutable
 class LanSyncPresence {
   const LanSyncPresence({
     required this.beacon,
     required this.address,
     required this.lastSeen,
+    this.alternateAddresses = const <InternetAddress>[],
   });
 
   final LanSyncBeacon beacon;
 
-  /// 信标包的源地址；连接时用它 + `beacon.port`。
+  /// 最近一次信标包的源地址；连接时首选它 + `beacon.port`。
   final InternetAddress address;
 
+  /// 同一台设备在宽限期内从其他网卡发来的备用地址（多网卡 / 虚拟局域网并发回落用）。
+  final List<InternetAddress> alternateAddresses;
+
   final DateTime lastSeen;
+
+  /// 主地址在前、其余备用地址在后（不含重复）。
+  List<InternetAddress> get allAddresses => <InternetAddress>[
+    address,
+    ...alternateAddresses,
+  ];
 }
 
 /// 发现的运行状态。
@@ -258,6 +281,7 @@ class LanSyncDiscovery {
              (address: _limitedBroadcast, port: port),
              (address: kLanSyncMulticastGroup, port: port),
            ],
+       _customTargets = targets != null,
        _interfaces =
            interfaces ??
            (targets == null ? lanSyncInterfaceBroadcasts : _noInterfaces),
@@ -276,6 +300,9 @@ class LanSyncDiscovery {
 
   /// 信标的发送目标；默认为受限广播与组播组（端口同 [port]）。
   final List<LanSyncDiscoveryTarget> targets;
+
+  /// 调用方是否显式注入了测试目标（用于判断单播提示是否允许回环地址）。
+  final bool _customTargets;
 
   /// 是否加入组播组接收组播信标（测试关闭）。
   final bool joinMulticast;
@@ -302,16 +329,32 @@ class LanSyncDiscovery {
 
   /// 按网卡发送的套接字（本机地址字面量 → 发送器）。
   final Map<String, _InterfaceSender> _senders = <String, _InterfaceSender>{};
+
+  /// 已配对设备的已知 IP（单播探测目标）：绕过路由器丢弃广播 / 组播与
+  /// Wi-Fi DTIM 丢包，也支持 Tailscale / ZeroTier / 跨子网直连。
+  List<LanSyncDiscoveryTarget> _peerHints = const <LanSyncDiscoveryTarget>[];
+
+  /// 每台在线设备最近见过的全部源地址（deviceId → ip → lastSeen）。
+  final Map<String, Map<String, DateTime>> _peerAddresses =
+      <String, Map<String, DateTime>>{};
+
+  /// 上次读到的网卡 IP 集合：集合变化时重新加入组播组，防止切网后组播失效。
+  Set<String> _lastInterfaceKeys = const <String>{};
   DateTime? _interfacesReadAt;
   Future<void>? _refreshingInterfaces;
+  bool _pendingMulticastRejoin = false;
   Timer? _beaconTimer;
   Timer? _sweepTimer;
+  Timer? _burstTimer;
+  Timer? _recoverTimer;
+  DateTime? _lastTimerTick;
   LanSyncBeacon Function()? _beacon;
   Duration _interval = kLanSyncBeaconIntervalAuto;
   String? _selfId;
   bool _lockHeld = false;
   bool _disposed = false;
   bool _advertise;
+  bool _wantRunning = false;
 
   /// 每次 [stop] 递增；[start] 的异步步骤之间据此判断是否已被停止，
   /// 避免“启动到一半被停止”后又把套接字挂上去。
@@ -339,6 +382,88 @@ class LanSyncDiscovery {
     if (value && _socket != null) _sendBeacon();
   }
 
+  /// 已登记的已配对设备单播探测目标（仅测试检查过滤结果）。
+  @visibleForTesting
+  List<String> get debugPeerHintHosts => [
+    for (final target in _peerHints) target.address.address,
+  ];
+
+  /// 更新已知已配对设备的 IP 列表（单播探测目标）。
+  ///
+  /// 路由器丢弃广播 / 组播、Wi-Fi 省电（DTIM）丢包或跨子网 VPN（Tailscale /
+  /// ZeroTier）场景下，直接向已知 IP 的发现端口发单播 UDP 信标可获得 802.11
+  /// 硬件重传并绕过组播过滤；新增地址时若正在运行且允许被发现则立即补发一次。
+  void setPeerHints(Iterable<String> hosts, {int? targetPort}) {
+    final dstPort = targetPort ?? port;
+    if (dstPort <= 0 || dstPort > 65535) {
+      _peerHints = const <LanSyncDiscoveryTarget>[];
+      return;
+    }
+    final previous = <String>{
+      for (final target in _peerHints)
+        '${target.address.address}:${target.port}',
+    };
+    final next = <LanSyncDiscoveryTarget>[];
+    final added = <LanSyncDiscoveryTarget>[];
+    final seen = <String>{};
+    for (final raw in hosts) {
+      final addr = InternetAddress.tryParse(raw.trim());
+      if (addr == null || addr.type != InternetAddressType.IPv4) continue;
+      if (!isLanSyncPeerHintIPv4(addr) &&
+          !(_customTargets && addr.isLoopback)) {
+        continue;
+      }
+      final key = '${addr.address}:$dstPort';
+      if (!seen.add(key)) continue;
+      final target = (address: addr, port: dstPort);
+      next.add(target);
+      if (!previous.contains(key)) added.add(target);
+      if (next.length >= kLanSyncMaxPeerHints) break;
+    }
+    _peerHints = List<LanSyncDiscoveryTarget>.unmodifiable(next);
+    if (added.isNotEmpty && _advertise && _socket != null && !_disposed) {
+      final bytes = _currentBeaconBytes();
+      if (bytes != null) {
+        for (final target in added) {
+          _sendUnicastTarget(bytes, target);
+        }
+      }
+    }
+  }
+
+  /// 立即发出一次信标（不打乱周期计时器）；停止中或只听不发时无效果。
+  void poke() {
+    if (_disposed || _socket == null || !_advertise) return;
+    _sendBeacon();
+  }
+
+  /// 网络切换或系统休眠唤醒后的主动恢复：重读网卡、重新加入组播组、清除历史
+  /// 发送错误标记，并在 [sendImmediately] 时立刻发一拍 + 1.5 秒后补发一拍
+  /// （等待 Wi-Fi / ARP 稳定）。主套接字已失效时重新绑定。
+  Future<void> refreshNetwork({bool sendImmediately = true}) async {
+    if (_disposed || !_wantRunning || _beacon == null) return;
+    _loggedSendFailures.clear();
+    if (_socket == null) {
+      _recoverTimer?.cancel();
+      _recoverTimer = null;
+      await _ensureStarting();
+      return;
+    }
+    await _refreshInterfaces(forceMulticastRejoin: true);
+    if (_disposed || !_wantRunning || _socket == null) return;
+    if (sendImmediately && _advertise) {
+      _sendBeacon();
+      _burstTimer?.cancel();
+      final generation = _generation;
+      _burstTimer = Timer(const Duration(milliseconds: 1500), () {
+        _burstTimer = null;
+        if (generation == _generation && !_disposed && _socket != null) {
+          _sendBeacon();
+        }
+      });
+    }
+  }
+
   /// 每处理完一个收到的数据包（无论是否接受）触发一次，供测试确定性地等待。
   @visibleForTesting
   Stream<void> get onDatagramHandled => _handled.stream;
@@ -355,20 +480,40 @@ class LanSyncDiscovery {
     assert(!_disposed, 'LanSyncDiscovery used after dispose');
     assert(interval > Duration.zero);
     _beacon = beacon;
+    _wantRunning = true;
+    _recoverTimer?.cancel();
+    _recoverTimer = null;
     if (_socket != null) {
       setInterval(interval);
       return Future<void>.value();
     }
     _interval = interval;
-    return _starting ??= _start().whenComplete(() => _starting = null);
+    return _ensureStarting();
+  }
+
+  Future<void> _ensureStarting() {
+    final existing = _starting;
+    if (existing != null) return existing;
+    late final Future<void> run;
+    run = _start().whenComplete(() {
+      if (identical(_starting, run)) {
+        _starting = null;
+      }
+    });
+    _starting = run;
+    return run;
   }
 
   Future<void> _start() async {
     final generation = _generation;
-    _lockHeld = await _nativeChannel.acquireMulticastLock() || _lockHeld;
+    final acquired = await _nativeChannel.acquireMulticastLock();
     if (generation != _generation || _disposed) {
+      if (acquired && !_wantRunning && !_lockHeld) {
+        await _nativeChannel.releaseMulticastLock();
+      }
       return;
     }
+    _lockHeld = acquired || _lockHeld;
     final bound = await _bind();
     if (bound == null) {
       // 套接字都建不起来就不必占着组播锁（耗电）；状态保持 stopped。
@@ -389,6 +534,8 @@ class LanSyncDiscovery {
       (event) {
         if (event == RawSocketEvent.read) {
           _drain(socket);
+        } else if (event == RawSocketEvent.closed) {
+          _onMainSocketClosed(socket, generation);
         }
       },
       onError: (Object error) {
@@ -410,9 +557,37 @@ class LanSyncDiscovery {
       listening: listening,
       boundPort: socket.port,
     );
+    _lastTimerTick = DateTime.now();
     _sendBeacon();
     _restartBeaconTimer();
-    _sweepTimer = Timer.periodic(sweepInterval, (_) => sweepNow());
+    _sweepTimer?.cancel();
+    _sweepTimer = Timer.periodic(sweepInterval, (_) => _onSweepTick());
+  }
+
+  /// 主套接字被操作系统意外关闭（休眠唤醒、网络栈重置等）时自动重建。
+  void _onMainSocketClosed(RawDatagramSocket socket, int generation) {
+    if (generation != _generation || _disposed || !identical(_socket, socket)) {
+      return;
+    }
+    debugPrint(
+      'LanSyncDiscovery: main socket closed unexpectedly, recovering.',
+    );
+    _socket = null;
+    _socketSubscription = null;
+    _beaconTimer?.cancel();
+    _beaconTimer = null;
+    _sweepTimer?.cancel();
+    _sweepTimer = null;
+    _burstTimer?.cancel();
+    _burstTimer = null;
+    _status.value = LanSyncDiscoveryStatus.stopped;
+    _recoverTimer?.cancel();
+    _recoverTimer = Timer(const Duration(seconds: 1), () {
+      _recoverTimer = null;
+      if (generation == _generation && !_disposed && _wantRunning) {
+        unawaited(_ensureStarting());
+      }
+    });
   }
 
   /// 依次尝试：发现端口 + reusePort（同一台机器上多开时也能都收到广播）、
@@ -497,22 +672,62 @@ class LanSyncDiscovery {
 
   void _restartBeaconTimer() {
     _beaconTimer?.cancel();
-    _beaconTimer = Timer.periodic(_interval, (_) => _sendBeacon());
+    _beaconTimer = Timer.periodic(_interval, (_) => _onBeaconTick());
+  }
+
+  void _onBeaconTick() {
+    if (_checkClockJump()) {
+      unawaited(refreshNetwork(sendImmediately: true));
+      return;
+    }
+    _sendBeacon();
+  }
+
+  void _onSweepTick() {
+    if (_checkClockJump()) {
+      sweepNow();
+      unawaited(refreshNetwork(sendImmediately: true));
+      return;
+    }
+    sweepNow();
+  }
+
+  /// 检测系统休眠恢复引起的墙钟跳变：即使操作系统未发送唤醒通知，也能在唤醒
+  /// 后首拍立刻重建网卡套接字、重加组播组并补发信标。
+  bool _checkClockJump() {
+    final now = DateTime.now();
+    final previous = _lastTimerTick;
+    _lastTimerTick = now;
+    if (previous == null) return false;
+    final elapsed = now.difference(previous);
+    final threshold = _interval * 3 > kLanSyncClockJumpThreshold
+        ? _interval * 3
+        : kLanSyncClockJumpThreshold;
+    return elapsed > threshold;
   }
 
   /// 停止发现：关闭套接字与计时器、清空在线表、释放组播锁。
   Future<void> stop() async {
+    _wantRunning = false;
     _generation++;
+    _starting = null;
     _beaconTimer?.cancel();
     _beaconTimer = null;
     _sweepTimer?.cancel();
     _sweepTimer = null;
+    _burstTimer?.cancel();
+    _burstTimer = null;
+    _recoverTimer?.cancel();
+    _recoverTimer = null;
+    _lastTimerTick = null;
     final subscription = _socketSubscription;
     _socketSubscription = null;
     _socket?.close();
     _socket = null;
     final senders = _senders.values.toList();
     _senders.clear();
+    _peerAddresses.clear();
+    _lastInterfaceKeys = const <String>{};
     _interfacesReadAt = null;
     _loggedSendFailures.clear();
     if (!_disposed) {
@@ -560,6 +775,9 @@ class LanSyncDiscovery {
         _send(bytes, address, port, via: sender);
       }
     }
+    for (final hint in _peerHints) {
+      _sendUnicastTarget(bytes, hint);
+    }
     final readAt = _interfacesReadAt;
     if (readAt == null ||
         _now().difference(readAt) >= kLanSyncInterfaceRefreshInterval) {
@@ -567,12 +785,36 @@ class LanSyncDiscovery {
     }
   }
 
-  /// 重读网卡，按结果增删按网卡发送的套接字。并发调用合并为一次；期间被
-  /// 停止（[_generation] 变了）时关掉刚绑定的套接字。读失败保留现有的。
-  Future<void> _refreshInterfaces() => _refreshingInterfaces ??=
-      _doRefreshInterfaces().whenComplete(() => _refreshingInterfaces = null);
+  void _sendUnicastTarget(Uint8List bytes, LanSyncDiscoveryTarget target) {
+    _send(bytes, target.address, target.port);
+    for (final sender in _senders.values) {
+      _send(bytes, target.address, target.port, via: sender);
+    }
+  }
 
-  Future<void> _doRefreshInterfaces() async {
+  /// 重读网卡，按结果增删按网卡发送的套接字；网卡集合变化或 [forceMulticastRejoin]
+  /// 时重新加入组播组（换 Wi-Fi、休眠唤醒后旧的组播成员关系会被内核清除）。
+  /// 并发调用合并为一次；期间被停止（[_generation] 变了）时关掉刚绑定的套接字。
+  Future<void> _refreshInterfaces({bool forceMulticastRejoin = false}) {
+    if (forceMulticastRejoin) _pendingMulticastRejoin = true;
+    return _refreshingInterfaces ??= _drainRefreshInterfaces().whenComplete(
+      () => _refreshingInterfaces = null,
+    );
+  }
+
+  Future<void> _drainRefreshInterfaces() async {
+    final generation = _generation;
+    while (true) {
+      final force = _pendingMulticastRejoin;
+      _pendingMulticastRejoin = false;
+      await _doRefreshInterfaces(forceMulticastRejoin: force);
+      if (!_pendingMulticastRejoin || generation != _generation || _disposed) {
+        return;
+      }
+    }
+  }
+
+  Future<void> _doRefreshInterfaces({bool forceMulticastRejoin = false}) async {
     final generation = _generation;
     _interfacesReadAt = _now();
     final List<LanSyncInterfaceBroadcast> found;
@@ -586,6 +828,11 @@ class LanSyncDiscovery {
     final wanted = <String, LanSyncInterfaceBroadcast>{
       for (final item in found) item.local.address: item,
     };
+    final nextKeys = wanted.keys.toSet();
+    final interfacesChanged =
+        nextKeys.length != _lastInterfaceKeys.length ||
+        !nextKeys.containsAll(_lastInterfaceKeys);
+    _lastInterfaceKeys = nextKeys;
     for (final key in _senders.keys.toList()) {
       final current = _senders[key]!;
       if (wanted[key]?.broadcast.address != current.broadcast.address) {
@@ -609,18 +856,33 @@ class LanSyncDiscovery {
         return;
       }
       socket.broadcastEnabled = true;
-      _senders[entry.key] = _InterfaceSender(
+      late final _InterfaceSender sender;
+      sender = _InterfaceSender(
         broadcast: entry.value.broadcast,
         socket: socket,
         subscription: socket.listen(
           (event) {
-            if (event == RawSocketEvent.read) _drain(socket);
+            if (event == RawSocketEvent.read) {
+              _drain(socket, via: sender);
+            } else if (event == RawSocketEvent.closed) {
+              if (identical(_senders[entry.key], sender)) {
+                _senders.remove(entry.key);
+              }
+            }
           },
           onError: (Object error) {
             debugPrint('LanSyncDiscovery sender ${entry.key} error: $error');
           },
         ),
       );
+      _senders[entry.key] = sender;
+    }
+    if ((interfacesChanged || forceMulticastRejoin) &&
+        joinMulticast &&
+        _status.value.listening &&
+        _socket != null) {
+      _loggedSendFailures.clear();
+      await _joinMulticastGroup(_socket!);
     }
   }
 
@@ -660,20 +922,20 @@ class LanSyncDiscovery {
     }
   }
 
-  void _drain(RawDatagramSocket socket) {
+  void _drain(RawDatagramSocket socket, {_InterfaceSender? via}) {
     for (
       var datagram = socket.receive();
       datagram != null;
       datagram = socket.receive()
     ) {
-      _handleDatagram(datagram);
+      _handleDatagram(datagram, via: via);
       if (!_handled.isClosed) {
         _handled.add(null);
       }
     }
   }
 
-  void _handleDatagram(Datagram datagram) {
+  void _handleDatagram(Datagram datagram, {_InterfaceSender? via}) {
     if (_disposed || _socket == null) {
       return;
     }
@@ -685,20 +947,42 @@ class LanSyncDiscovery {
     if (beacon.deviceId == selfId) {
       return;
     }
+    final now = _now();
     final current = _peers.value;
-    final isNew = !current.containsKey(beacon.deviceId);
+    final previous = current[beacon.deviceId];
+    final seenAddrs = _peerAddresses.putIfAbsent(
+      beacon.deviceId,
+      () => <String, DateTime>{},
+    );
+    seenAddrs.removeWhere(
+      (_, seenAt) => now.difference(seenAt) > presenceTimeout,
+    );
+    final isNewAddress = !seenAddrs.containsKey(datagram.address.address);
+    seenAddrs[datagram.address.address] = now;
+    final alternateEntries =
+        seenAddrs.entries
+            .where((entry) => entry.key != datagram.address.address)
+            .toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+    final alternates = <InternetAddress>[
+      for (final entry in alternateEntries.take(kLanSyncMaxAlternateAddresses))
+        ?InternetAddress.tryParse(entry.key),
+    ];
+    final shouldReply =
+        previous == null || previous.beacon.port != beacon.port || isNewAddress;
     _peers.value = <String, LanSyncPresence>{
       ...current,
       beacon.deviceId: LanSyncPresence(
         beacon: beacon,
         address: datagram.address,
-        lastSeen: _now(),
+        alternateAddresses: List<InternetAddress>.unmodifiable(alternates),
+        lastSeen: now,
       ),
     };
-    if (isNew && _advertise) {
+    if (shouldReply && _advertise) {
       final bytes = _currentBeaconBytes();
       if (bytes != null) {
-        _send(bytes, datagram.address, datagram.port);
+        _send(bytes, datagram.address, datagram.port, via: via);
       }
     }
   }
@@ -712,11 +996,14 @@ class LanSyncDiscovery {
     }
     final now = _now();
     final current = _peers.value;
-    final kept = <String, LanSyncPresence>{
-      for (final entry in current.entries)
-        if (now.difference(entry.value.lastSeen) <= presenceTimeout)
-          entry.key: entry.value,
-    };
+    final kept = <String, LanSyncPresence>{};
+    for (final entry in current.entries) {
+      if (now.difference(entry.value.lastSeen) <= presenceTimeout) {
+        kept[entry.key] = entry.value;
+      } else {
+        _peerAddresses.remove(entry.key);
+      }
+    }
     if (kept.length != current.length) {
       _peers.value = kept;
     }

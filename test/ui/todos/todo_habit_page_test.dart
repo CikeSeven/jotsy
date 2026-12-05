@@ -325,4 +325,45 @@ void main() {
     expect(EditingSessionRegistry.instance.isEditing, isFalse);
     await unmountTodos(tester);
   });
+
+  testWidgets('打卡详情内记一笔后立即关闭面板，撤销窗口计数立刻归零', (tester) async {
+    addTearDown(EditingSessionRegistry.instance.debugReset);
+    await pumpTodosPage(
+      tester,
+      height: 1200,
+      seed: (db) => _seedHabit(
+        db,
+        '喝水',
+        TodoHabit(
+          kind: TodoHabitKind.amount,
+          goal: 2000,
+          unit: 'ml',
+          presets: const <double>[250],
+        ),
+      ),
+    );
+    expect(EditingSessionRegistry.instance.openUndoWindowCount, 0);
+
+    await tester.tap(find.text('喝水'));
+    await settleTodos(tester);
+    await tester.tap(find.text('+250'));
+    await tester.pump();
+    await tester.tap(find.text('+250'));
+    await tester.pump();
+    expect(
+      EditingSessionRegistry.instance.openUndoWindowCount,
+      greaterThan(0),
+      reason: '面板内撤销提示显示期间应登记撤销窗口',
+    );
+
+    // 趁撤销提示仍在显示时立即关闭详情面板。
+    Navigator.of(tester.element(find.text('+250'))).pop();
+    await settleTodos(tester);
+    expect(
+      EditingSessionRegistry.instance.openUndoWindowCount,
+      0,
+      reason: '关闭面板后必须释放所有未结束的撤销窗口，不能阻塞同步',
+    );
+    await unmountTodos(tester);
+  });
 }

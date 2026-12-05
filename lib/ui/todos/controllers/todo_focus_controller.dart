@@ -442,16 +442,26 @@ final todoFocusRowsSinceProvider = StreamProvider.autoDispose
           ref.watch(appDatabaseProvider).watchTodoFocusSince(since),
     );
 
+/// 全部专注记录（仅在连续专注天数触及 [TodoFocusToday.lookbackDays] 边界时订阅）。
+final _todoFocusAllRowsProvider =
+    StreamProvider.autoDispose<List<TodoFocusRow>>(
+      (Ref ref) => ref.watch(appDatabaseProvider).watchAllTodoFocus(),
+    );
+
 /// 今天视图专注卡上的数字：今天专注了多久、几段与连续专注的天数；还在
 /// 加载时为 [TodoFocusToday.empty]。跨零点随 [todoTodayProvider] 换天。
+/// 常规只查最近 [TodoFocusToday.lookbackDays] 天；若连续天数一路连到查询
+/// 边界，再继续读取全部专注记录算出实际连续天数，与成就页保持一致。
 final todoFocusTodayProvider = Provider.autoDispose<TodoFocusToday>((Ref ref) {
   final today = ref.watch(todoTodayProvider);
   final rows = ref
       .watch(todoFocusRowsSinceProvider(TodoFocusToday.since(today)))
       .value;
-  return rows == null
-      ? TodoFocusToday.empty
-      : TodoFocusToday.build(rows, today);
+  if (rows == null) return TodoFocusToday.empty;
+  final summary = TodoFocusToday.build(rows, today);
+  if (!summary.hitLookback) return summary;
+  final all = ref.watch(_todoFocusAllRowsProvider).value;
+  return all == null ? summary : TodoFocusToday.build(all, today);
 });
 
 /// 从 [since]（本周一零点）起一共专注了多少秒（回顾卡的“本周专注”）。

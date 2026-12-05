@@ -9,6 +9,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/expressive_entrance.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
@@ -39,6 +40,7 @@ Future<void> showTodoHabitDetailSheet(BuildContext context, String todoId) {
     context,
     listen: false,
   ).read(appDatabaseProvider);
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
   return showAppModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
@@ -49,6 +51,7 @@ Future<void> showTodoHabitDetailSheet(BuildContext context, String todoId) {
         : null,
     builder: (BuildContext sheetContext) => _HabitDetailSheet(
       todoId: todoId,
+      messengerKey: messengerKey,
       onDelete: () {
         Navigator.of(sheetContext).pop();
         if (navigatorContext.mounted) {
@@ -58,13 +61,21 @@ Future<void> showTodoHabitDetailSheet(BuildContext context, String todoId) {
         }
       },
     ),
-  );
+  ).whenComplete(() {
+    // 面板关闭时显式结束内部 ScaffoldMessenger 上的撤销提示，释放撤销窗口。
+    HomeHintVisibilityScope.dismissTrackedSnackBars(messengerKey.currentState);
+  });
 }
 
 class _HabitDetailSheet extends ConsumerStatefulWidget {
-  const _HabitDetailSheet({required this.todoId, required this.onDelete});
+  const _HabitDetailSheet({
+    required this.todoId,
+    required this.messengerKey,
+    required this.onDelete,
+  });
 
   final String todoId;
+  final GlobalKey<ScaffoldMessengerState> messengerKey;
   final VoidCallback onDelete;
 
   @override
@@ -76,6 +87,21 @@ class _HabitDetailSheetState extends ConsumerState<_HabitDetailSheet> {
 
   /// 补记的日子；null 为今天（跨零点时跟着换天）。
   DateTime? _day;
+  ScaffoldMessengerState? _messenger;
+
+  @override
+  void deactivate() {
+    _messenger ??= widget.messengerKey.currentState;
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    HomeHintVisibilityScope.dismissTrackedSnackBars(
+      widget.messengerKey.currentState ?? _messenger,
+    );
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +117,7 @@ class _HabitDetailSheetState extends ConsumerState<_HabitDetailSheet> {
       snapSizes: const <double>[_initialSize],
       builder: (BuildContext context, ScrollController scrollController) =>
           ScaffoldMessenger(
+            key: widget.messengerKey,
             child: Scaffold(
               backgroundColor: Colors.transparent,
               body: entry == null

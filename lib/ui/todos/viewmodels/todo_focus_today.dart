@@ -22,12 +22,16 @@ class TodoFocusToday {
     streakDays: 0,
   );
 
-  /// 往前看多少天（查询的起点）：连续天数最多数到这里。
+  /// 常规查询往前看多少天；连续天数触及此边界时由 provider 继续读取更早记录。
   static const int lookbackDays = 400;
 
   final int seconds;
   final int sessions;
   final int streakDays;
+
+  /// 本次统计的连续天数是否已连到 [since] 边界（可能还有更早的连续日未查入）。
+  bool get hitLookback =>
+      streakDays >= (sessions > 0 ? lookbackDays + 1 : lookbackDays);
 
   /// 查询起点：[today] 往前 [lookbackDays] 天的零点。
   static DateTime since(DateTime today) =>

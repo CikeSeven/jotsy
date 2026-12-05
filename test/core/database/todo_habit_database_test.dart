@@ -44,7 +44,10 @@ void main() {
     expect(TodoHabit.decode(habits.single.habit), water);
 
     // 结束的打卡也有 completed_at，但它不是已完成的待办，清空已完成不删它。
+    expect(await db.completeTodo(id), isNull, reason: '普通待办完成接口不得结束打卡');
+    expect((await db.getTodo(id))!.completedAt, isNull);
     await db.setTodoHabitEnded(id, ended: true);
+    expect(await db.uncompleteTodo(id), isNull, reason: '普通待办取消完成接口不得恢复打卡');
     expect(await db.watchCompletedTodos().first, isEmpty);
     expect(await db.deleteCompletedTodos(allLists: true), isEmpty);
     expect((await db.getTodoHabits()).single.completedAt, isNotNull);

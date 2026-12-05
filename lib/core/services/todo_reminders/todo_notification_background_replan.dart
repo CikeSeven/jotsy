@@ -1,32 +1,86 @@
 part of 'todo_notification_actions.dart';
 
-/// 普通待办在后台补排也受同一个系统上限约束。没有空位时，优先释放
-/// 最远的打卡通知，免得系统自行挤掉下一条即将投递的提醒。
+/// 普通待办在后台补排也受同一个系统上限约束。没有空位时，优先释放最远的
+/// 打卡通知；若队列全被普通待办与摘要占满，再释放比本次请求更远的提醒，
+/// 并在用户主动请求“稍后提醒”时兜底腾出最远名额，免得延后提醒悄悄丢失。
 Future<void> scheduleBackgroundOrdinaryTodo({
   required TodoNotificationGateway gateway,
   required TodoNotificationRequest request,
   required Map<int, String> pending,
   required int limit,
 }) async {
+  if (limit <= 0) return;
   if (pending[request.id] == request.payload) return;
   final replacing = isScheduledTodoPayload(pending[request.id] ?? '');
   if (!replacing && pending.length >= limit) {
-    MapEntry<int, String>? latest;
-    var latestTime = -1;
-    for (final entry in pending.entries) {
-      if (!entry.value.startsWith(kTodoHabitPayloadPrefix)) continue;
-      final time = decodeTodoNotificationExtras(entry.value)?.habitFireAt ?? 0;
-      if (time > latestTime) {
-        latest = entry;
-        latestTime = time;
-      }
-    }
-    if (latest == null) return;
-    await gateway.cancel(latest.key);
-    pending.remove(latest.key);
+    final victim = _pickBackgroundEvictionId(
+      pending: pending,
+      request: request,
+    );
+    if (victim == null) return;
+    await gateway.cancel(victim);
+    pending.remove(victim);
   }
   await gateway.schedule(request);
   pending[request.id] = request.payload;
+}
+
+int? _pickBackgroundEvictionId({
+  required Map<int, String> pending,
+  required TodoNotificationRequest request,
+}) {
+  final requestTime = request.reminder.fireAt.millisecondsSinceEpoch;
+  int? pickLatest(bool Function(MapEntry<int, String> entry, int time) accept) {
+    int? bestId;
+    var bestTime = -1;
+    for (final entry in pending.entries) {
+      final time = _pendingFireAtMillis(entry.value);
+      if (!accept(entry, time)) continue;
+      if (bestId == null ||
+          time > bestTime ||
+          (time == bestTime && entry.key > bestId)) {
+        bestId = entry.key;
+        bestTime = time;
+      }
+    }
+    return bestId;
+  }
+
+  bool isHabit(MapEntry<int, String> entry) =>
+      entry.value.startsWith(kTodoHabitPayloadPrefix);
+  bool isDigest(MapEntry<int, String> entry) {
+    final decoded = decodeTodoReminderPayload(entry.value, includeHabits: true);
+    return decoded != null && !decoded.habit && decoded.todoId.isEmpty;
+  }
+
+  // 1. 优先让出最远的打卡通知（打卡本来只占余量）。
+  final habitVictim = pickLatest((entry, _) => isHabit(entry));
+  if (habitVictim != null) return habitVictim;
+
+  // 2. 其次让出比本次请求更远的非摘要普通提醒。
+  final laterOrdinary = pickLatest(
+    (entry, time) => !isDigest(entry) && time > requestTime,
+  );
+  if (laterOrdinary != null) return laterOrdinary;
+
+  if (!request.reminder.snooze) return null;
+
+  // 3. 用户主动请求的稍后提醒：若无更远的普通提醒，再让出更远的摘要或最远条目。
+  final laterDigest = pickLatest(
+    (entry, time) => isDigest(entry) && time > requestTime,
+  );
+  if (laterDigest != null) return laterDigest;
+
+  return pickLatest((entry, _) => !isDigest(entry)) ??
+      pickLatest((_, _) => true);
+}
+
+int _pendingFireAtMillis(String payload) {
+  final exact = decodeTodoNotificationExtras(payload)?.fireAt;
+  if (exact != null) return exact;
+  final decoded = decodeTodoReminderPayload(payload, includeHabits: true);
+  final day = decoded == null ? null : parseAnniversaryDate(decoded.occurrence);
+  return day?.millisecondsSinceEpoch ?? 0;
 }
 
 /// 后台排“稍后提醒”：主 isolate 不在，没人按库里的 `snoozed_until` 重排。

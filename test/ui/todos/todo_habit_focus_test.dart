@@ -144,4 +144,33 @@ void main() {
     await pump(tester, focusOn: false);
     await expectNoFocusButton(tester);
   });
+
+  testWidgets(
+    'finished focus on a duration habit does not offer complete-todo button',
+    (tester) async {
+      final (db, id) = await pump(tester);
+      final l10n = todoL10n(tester);
+      await tester.tap(find.text('冥想'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, l10n.todoFocusAction));
+      await settle(tester);
+      expect(find.byType(TodoFocusPage), findsOneWidget);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TodoFocusPage)),
+      );
+      clock = start.add(const Duration(minutes: 26));
+      await container.read(todoFocusProvider.notifier).check();
+      await settle(tester);
+
+      expect(find.text(l10n.todoFocusDoneTitle), findsOneWidget);
+      expect(find.text('冥想'), findsOneWidget);
+      expect(find.text(l10n.todoFocusCompleteTodo), findsNothing);
+      expect(find.text(l10n.todoFocusTodoCompleted), findsNothing);
+      final row = await tester.runAsync(() => db.getTodo(id));
+      expect(row?.completedAt, isNull, reason: '计时打卡专注走完不会结束打卡');
+      expect((await checkins(tester, db)).single.value, 25);
+      await unmountTodos(tester);
+    },
+  );
 }

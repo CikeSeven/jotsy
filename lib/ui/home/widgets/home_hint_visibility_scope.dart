@@ -86,6 +86,26 @@ class HomeHintVisibilityScope extends InheritedWidget {
     return widget.controller;
   }
 
+  static final Map<ScaffoldMessengerState, Set<VoidCallback>> _activeDisposers =
+      <ScaffoldMessengerState, Set<VoidCallback>>{};
+
+  /// 显式结束挂在 [messenger] 上仍未完成的提示（局部面板关闭或销毁时调用），
+  /// 避免 `ScaffoldMessenger.dispose` 未完成 `closed` Future 导致撤销窗口永久
+  /// 阻塞局域网同步与存储迁移。
+  static void dismissTrackedSnackBars(ScaffoldMessengerState? messenger) {
+    if (messenger == null) return;
+    final disposers = _activeDisposers.remove(messenger);
+    if (messenger.mounted) {
+      messenger
+        ..clearSnackBars()
+        ..removeCurrentSnackBar();
+    }
+    if (disposers == null) return;
+    for (final dispose in disposers.toList(growable: false)) {
+      dispose();
+    }
+  }
+
   /// 展示提示并等到它关闭，返回关闭原因（撤销型提示据此判断是否撤销）。
   ///
   /// 提示必须会到时自动关闭：调用方 await 关闭结果来结束撤销窗口（之后才真正
@@ -98,7 +118,8 @@ class HomeHintVisibilityScope extends InheritedWidget {
   /// 带按钮（撤销）的提示显示期间登记一个撤销窗口
   /// （[EditingSessionRegistry.beginUndoWindow]）：撤销按删除前的整行恢复，
   /// 局域网同步要等它关闭再写库，否则撤销会盖掉同步写入。窗口随 `closed`
-  /// 结束——到时、点按钮、被下一条提示替换或移除都会完成这个 future。
+  /// 结束——到时、点按钮、被下一条提示替换、移除或经
+  /// [dismissTrackedSnackBars] 清理都会完成这个 future。
   static Future<SnackBarClosedReason> showTrackedSnackBar({
     required BuildContext context,
     required SnackBar snackBar,
@@ -120,10 +141,31 @@ class HomeHintVisibilityScope extends InheritedWidget {
     }
 
     controller?.onHintShown();
+    final completer = Completer<SnackBarClosedReason>();
+    void finish(SnackBarClosedReason reason) {
+      if (!completer.isCompleted) {
+        completer.complete(reason);
+      }
+    }
+
+    final disposers = _activeDisposers.putIfAbsent(
+      messenger,
+      () => <VoidCallback>{},
+    );
+    void forceClose() => finish(SnackBarClosedReason.remove);
+    disposers.add(forceClose);
+
     final undoWindow = snackBar.action == null
         ? null
         : EditingSessionRegistry.instance.beginUndoWindow();
     final featureController = messenger.showSnackBar(snackBar);
+    unawaited(
+      featureController.closed.then(
+        finish,
+        onError: (Object _, StackTrace _) =>
+            finish(SnackBarClosedReason.remove),
+      ),
+    );
     var closed = false;
     if (controller != null) {
       unawaited(
@@ -138,8 +180,13 @@ class HomeHintVisibilityScope extends InheritedWidget {
 
     final SnackBarClosedReason reason;
     try {
-      reason = await featureController.closed;
+      reason = await completer.future;
     } finally {
+      disposers.remove(forceClose);
+      if (disposers.isEmpty &&
+          identical(_activeDisposers[messenger], disposers)) {
+        _activeDisposers.remove(messenger);
+      }
       undoWindow?.end();
     }
     closed = true;

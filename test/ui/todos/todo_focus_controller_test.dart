@@ -268,4 +268,49 @@ void main() {
     expect(c.read(todoFocusProvider).idle, isTrue, reason: '关着时不能开始');
     c.dispose();
   });
+
+  test('todoFocusTodayProvider reports streaks beyond 401 days', () async {
+    await db.transaction(() async {
+      // 从昨天往前连续 410 天都有专注（先不记今天，覆盖 400 天边界）。
+      for (var offset = 1; offset <= 410; offset++) {
+        final day = DateTime(start.year, start.month, start.day - offset, 9);
+        await db.addTodoFocusSession(
+          TodoFocusInput(
+            todoId: null,
+            startedAt: day,
+            endedAt: day.add(const Duration(minutes: 25)),
+            plannedSeconds: 1500,
+            focusedSeconds: 1500,
+            outcome: TodoFocusOutcome.completed,
+          ),
+        );
+      }
+    });
+    final c = await container();
+    final sub = c.listen(todoFocusTodayProvider, (_, _) {});
+    Future<void> waitStreak(int expected) async {
+      for (var i = 0; i < 100; i++) {
+        if (c.read(todoFocusTodayProvider).streakDays == expected) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(c.read(todoFocusTodayProvider).streakDays, expected);
+    }
+
+    await waitStreak(410);
+
+    // 再记今天一段，应显示 411 天而非卡在 401。
+    await db.addTodoFocusSession(
+      TodoFocusInput(
+        todoId: null,
+        startedAt: start,
+        endedAt: start.add(const Duration(minutes: 25)),
+        plannedSeconds: 1500,
+        focusedSeconds: 1500,
+        outcome: TodoFocusOutcome.completed,
+      ),
+    );
+    await waitStreak(411);
+    sub.close();
+    c.dispose();
+  });
 }

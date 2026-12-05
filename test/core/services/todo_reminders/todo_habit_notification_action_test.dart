@@ -6,6 +6,7 @@ import 'package:node_diary/core/services/todo_reminders/todo_habit_reminder_form
 import 'package:node_diary/core/services/todo_reminders/todo_habit_reminder_planner.dart';
 import 'package:node_diary/core/services/todo_reminders/todo_notification_actions.dart';
 import 'package:node_diary/core/services/todo_reminders/todo_notification_gateway.dart';
+import 'package:node_diary/core/services/todo_reminders/todo_notification_gateway_plugin.dart';
 import 'package:node_diary/core/services/todo_reminders/todo_reminder_planner.dart';
 import 'package:node_diary/l10n/app_localizations_gen_zh.dart';
 
@@ -228,6 +229,186 @@ void main() {
       expect(open?.action, TodoNotificationAction.open);
       expect(open?.habit, isTrue);
       expect(open?.todoId, id);
+    },
+  );
+
+  test(
+    'Windows action arguments carry habit and todo payloads through fromResponse',
+    () async {
+      final id = await seed(habit);
+      final request = gateway.scheduled.values.first;
+      final habitDetails = todoNotificationDetails(
+        texts: todoNotificationTextsOf(l10n),
+        snoozeMinutes: 10,
+        hideOnLockScreen: false,
+        actions: false,
+        habitActionLabel: request.habitAction!.label,
+        payload: request.payload,
+      );
+      final habitArgs = habitDetails.windows!.actions.single.arguments;
+      final habitEvent = TodoNotificationEvent.fromResponse(
+        actionId: habitArgs,
+        payload: habitArgs,
+      );
+      expect(habitEvent?.action, TodoNotificationAction.checkInHabit);
+      expect(habitEvent?.habit, isTrue);
+      expect(habitEvent?.todoId, id);
+      expect(habitEvent?.habitValue, 250);
+
+      final todoRequest = TodoNotificationRequest(
+        reminder: PlannedReminder(
+          id: 99,
+          todoId: 'todo-win',
+          title: '交报告',
+          occurrence: now,
+          dueMinute: null,
+          fireAt: now.add(const Duration(hours: 1)),
+        ),
+        body: '',
+        languageCode: 'zh',
+        snoozeMinutes: 15,
+        hideOnLockScreen: false,
+      );
+      final todoDetails = todoNotificationDetails(
+        texts: todoNotificationTextsOf(l10n),
+        snoozeMinutes: 15,
+        hideOnLockScreen: false,
+        actions: true,
+        payload: todoRequest.payload,
+      );
+      final completeArgs = todoDetails.windows!.actions[0].arguments;
+      final snoozeArgs = todoDetails.windows!.actions[1].arguments;
+      final completeEvent = TodoNotificationEvent.fromResponse(
+        actionId: completeArgs,
+        payload: completeArgs,
+      );
+      expect(completeEvent?.action, TodoNotificationAction.complete);
+      expect(completeEvent?.todoId, 'todo-win');
+      final snoozeEvent = TodoNotificationEvent.fromResponse(
+        actionId: snoozeArgs,
+        payload: snoozeArgs,
+      );
+      expect(snoozeEvent?.action, TodoNotificationAction.snooze);
+      expect(snoozeEvent?.todoId, 'todo-win');
+      expect(snoozeEvent?.snoozeMinutes, 15);
+      expect(
+        TodoNotificationEvent.fromResponse(
+          actionId: '${kTodoWindowsActionPrefix}broken',
+          payload: '${kTodoWindowsActionPrefix}broken',
+        ),
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'a full ordinary/digest queue still makes room for a user-requested snooze',
+    () async {
+      TodoNotificationRequest ordinary(int id, String todoId, DateTime fireAt) {
+        return TodoNotificationRequest(
+          reminder: PlannedReminder(
+            id: id,
+            todoId: todoId,
+            title: todoId,
+            occurrence: fireAt,
+            dueMinute: null,
+            fireAt: fireAt,
+          ),
+          body: '',
+          languageCode: 'zh',
+          snoozeMinutes: 10,
+          hideOnLockScreen: false,
+        );
+      }
+
+      TodoNotificationRequest digest(int id, DateTime fireAt) {
+        return TodoNotificationRequest(
+          reminder: PlannedReminder(
+            id: id,
+            todoId: '',
+            title: '摘要',
+            occurrence: fireAt,
+            dueMinute: null,
+            fireAt: fireAt,
+            digest: true,
+          ),
+          body: '',
+          languageCode: 'zh',
+          snoozeMinutes: 10,
+          hideOnLockScreen: false,
+        );
+      }
+
+      final near = ordinary(1, 't-near', now.add(const Duration(minutes: 5)));
+      final far = ordinary(2, 't-far', now.add(const Duration(days: 5)));
+      final d = digest(3, now.add(const Duration(days: 3)));
+      for (final req in [near, far, d]) {
+        await gateway.schedule(req);
+      }
+
+      // 队列已被普通待办和摘要占满：稍后提醒应让出最远的普通待办。
+      final snooze = TodoNotificationRequest(
+        reminder: PlannedReminder(
+          id: 4,
+          todoId: 't-snooze',
+          title: '稍后',
+          occurrence: now,
+          dueMinute: null,
+          fireAt: now.add(const Duration(minutes: 10)),
+          snooze: true,
+        ),
+        body: '',
+        languageCode: 'zh',
+        snoozeMinutes: 10,
+        hideOnLockScreen: false,
+      );
+      await scheduleBackgroundOrdinaryTodo(
+        gateway: gateway,
+        request: snooze,
+        pending: await gateway.pending(),
+        limit: 3,
+      );
+      expect(gateway.cancelled, [far.id]);
+      expect(gateway.scheduled.keys.toSet(), {near.id, d.id, snooze.id});
+
+      // 只剩更近的普通待办和远期摘要时，另一次稍后提醒应让出更远的摘要。
+      final snooze2 = TodoNotificationRequest(
+        reminder: PlannedReminder(
+          id: 5,
+          todoId: 't-snooze-2',
+          title: '稍后2',
+          occurrence: now,
+          dueMinute: null,
+          fireAt: now.add(const Duration(minutes: 15)),
+          snooze: true,
+        ),
+        body: '',
+        languageCode: 'zh',
+        snoozeMinutes: 10,
+        hideOnLockScreen: false,
+      );
+      await scheduleBackgroundOrdinaryTodo(
+        gateway: gateway,
+        request: snooze2,
+        pending: await gateway.pending(),
+        limit: 3,
+      );
+      expect(gateway.cancelled, [far.id, d.id]);
+      expect(gateway.scheduled.keys.toSet(), {near.id, snooze.id, snooze2.id});
+
+      // 非稍后提醒的更远重复待办不会挤掉更近的提醒。
+      final distantRepeat = ordinary(
+        6,
+        't-repeat',
+        now.add(const Duration(days: 10)),
+      );
+      await scheduleBackgroundOrdinaryTodo(
+        gateway: gateway,
+        request: distantRepeat,
+        pending: await gateway.pending(),
+        limit: 3,
+      );
+      expect(gateway.scheduled.containsKey(distantRepeat.id), isFalse);
     },
   );
 

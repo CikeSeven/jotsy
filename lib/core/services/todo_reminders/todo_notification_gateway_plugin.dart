@@ -151,6 +151,7 @@ class PluginTodoNotificationGateway
       hideOnLockScreen: request.hideOnLockScreen,
       actions: request.hasTodoActions,
       habitActionLabel: label,
+      payload: request.payload,
     );
   }
 

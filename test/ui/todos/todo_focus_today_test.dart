@@ -56,4 +56,39 @@ void main() {
     expect(TodoFocusToday.build(const <TodoFocusRow>[], today).streakDays, 0);
     expect(TodoFocusToday.since(today), DateTime(2025, 10, 24));
   });
+
+  test('hitLookback detects streaks that reach the lookback boundary', () {
+    expect(
+      const TodoFocusToday(
+        seconds: 1500,
+        sessions: 1,
+        streakDays: TodoFocusToday.lookbackDays,
+      ).hitLookback,
+      isFalse,
+    );
+    expect(
+      const TodoFocusToday(
+        seconds: 1500,
+        sessions: 1,
+        streakDays: TodoFocusToday.lookbackDays + 1,
+      ).hitLookback,
+      isTrue,
+    );
+    expect(
+      const TodoFocusToday(
+        seconds: 0,
+        sessions: 0,
+        streakDays: TodoFocusToday.lookbackDays - 1,
+      ).hitLookback,
+      isFalse,
+    );
+    expect(
+      const TodoFocusToday(
+        seconds: 0,
+        sessions: 0,
+        streakDays: TodoFocusToday.lookbackDays,
+      ).hitLookback,
+      isTrue,
+    );
+  });
 }

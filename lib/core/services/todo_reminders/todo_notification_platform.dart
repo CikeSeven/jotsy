@@ -54,7 +54,11 @@ NotificationDetails todoNotificationDetails({
   required bool hideOnLockScreen,
   bool actions = true,
   String? habitActionLabel,
+  String? payload,
 }) {
+  String windowsActionArgs(String actionId) => payload == null
+      ? actionId
+      : encodeTodoWindowsActionArguments(actionId: actionId, payload: payload);
   final darwin = DarwinNotificationDetails(
     categoryIdentifier: habitActionLabel != null
         ? _habitCategory(habitActionLabel)
@@ -115,16 +119,18 @@ NotificationDetails todoNotificationDetails({
         if (habitActionLabel != null)
           WindowsAction(
             content: habitActionLabel,
-            arguments: kTodoHabitCheckInActionId,
+            arguments: windowsActionArgs(kTodoHabitCheckInActionId),
           ),
         if (actions) ...<WindowsAction>[
           WindowsAction(
             content: texts.complete,
-            arguments: kTodoCompleteActionId,
+            arguments: windowsActionArgs(kTodoCompleteActionId),
           ),
           WindowsAction(
             content: texts.snooze,
-            arguments: todoNotificationActionId(snoozeMinutes),
+            arguments: windowsActionArgs(
+              todoNotificationActionId(snoozeMinutes),
+            ),
           ),
         ],
       ],

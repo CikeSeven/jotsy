@@ -898,7 +898,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
 
     Future<void> handleCompleteTodo() async {
       final row = activeTodo;
-      if (row == null || row.completedAt != null) return;
+      if (row == null || row.completedAt != null || row.habit != null) return;
       await toggleTodoDone(context, ref.read(appDatabaseProvider), row);
     }
 
@@ -1334,9 +1334,13 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
                                           doneInCycle: state.completedInCycle,
                                           todoTitle:
                                               activeTodo?.title ?? ended.title,
-                                          hasLinkedTodo: activeTodo != null,
+                                          hasLinkedTodo:
+                                              activeTodo != null &&
+                                              activeTodo.habit == null,
                                           todoCompleted:
-                                              activeTodo?.completedAt != null,
+                                              activeTodo != null &&
+                                              activeTodo.habit == null &&
+                                              activeTodo.completedAt != null,
                                           todaySeconds: todaySeconds,
                                           todaySessionCount:
                                               todaySessions.length,

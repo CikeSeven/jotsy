@@ -59,6 +59,15 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
   /// 占位行，切日期或关闭详情面板后自动清理。
   final Map<String, TodoCheckinRow> _deletedLogs = <String, TodoCheckinRow>{};
 
+  /// 正在删库中的记录 id（乐观态，避免 Drift 流先发导致卡片缩一帧再弹回的闪烁）。
+  final Set<String> _deletingIds = <String>{};
+
+  /// 正在恢复写库中的记录（乐观态，避免恢复瞬间行闪隐一帧）。
+  final Map<String, TodoCheckinRow> _restoringLogs = <String, TodoCheckinRow>{};
+
+  /// 每条记录最近一次删/恢复操作的序号，防止快速连点时旧异步结果覆盖新状态。
+  final Map<String, int> _opSeq = <String, int>{};
+
   @override
   void initState() {
     super.initState();
@@ -72,6 +81,9 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
         TodoHabitRules.dayIndex(oldWidget.day) !=
             TodoHabitRules.dayIndex(widget.day)) {
       _deletedLogs.clear();
+      _deletingIds.clear();
+      _restoringLogs.clear();
+      _opSeq.clear();
     }
   }
 
@@ -101,15 +113,67 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
     unawaited(logTodoHabit(ref, widget.entry, value, day: widget.day));
   }
 
-  Future<void> _deleteLog(String checkinId) async {
-    final deleted = await deleteTodoHabitLog(ref, checkinId);
-    if (deleted == null || !mounted) return;
-    setState(() => _deletedLogs[deleted.checkinId] = deleted);
+  Future<void> _deleteLog(TodoCheckinRow row) async {
+    final id = row.checkinId;
+    if (_deletingIds.contains(id)) return;
+    final seq = (_opSeq[id] ?? 0) + 1;
+    _opSeq[id] = seq;
+    // 同步先置入 _deletedLogs + _deletingIds：同一帧原地变“恢复”，防止删库期间
+    // Drift 流先刷少一行、随后再加回占位行造成整个卡片闪烁与跳动。
+    setState(() {
+      _restoringLogs.remove(id);
+      _deletingIds.add(id);
+      _deletedLogs[id] = row;
+    });
+    try {
+      final deleted = await deleteTodoHabitLog(ref, id);
+      if (!mounted || _opSeq[id] != seq) return;
+      setState(() {
+        _deletingIds.remove(id);
+        if (deleted != null) {
+          _deletedLogs[id] = deleted;
+        } else {
+          _deletedLogs.remove(id);
+        }
+      });
+    } catch (_) {
+      if (mounted && _opSeq[id] == seq) {
+        setState(() {
+          _deletingIds.remove(id);
+          _deletedLogs.remove(id);
+        });
+      }
+      rethrow;
+    }
   }
 
   Future<void> _restoreLog(TodoCheckinRow row) async {
-    setState(() => _deletedLogs.remove(row.checkinId));
-    await restoreTodoHabitLog(ref, row);
+    final id = row.checkinId;
+    if (_restoringLogs.containsKey(id)) return;
+    final seq = (_opSeq[id] ?? 0) + 1;
+    _opSeq[id] = seq;
+    setState(() {
+      _deletingIds.remove(id);
+      _deletedLogs.remove(id);
+      _restoringLogs[id] = row;
+    });
+    try {
+      await restoreTodoHabitLog(ref, row);
+    } finally {
+      if (mounted && _opSeq[id] == seq) {
+        setState(() => _restoringLogs.remove(id));
+      }
+    }
+  }
+
+  /// 与数据库 `_checkinOrder` 一致：按时刻、再按自增 id、再按业务 id 排序，
+  /// 保证同一秒内多条记录在删除 / 恢复原地切换时绝不窜位。
+  static int _compareCheckins(TodoCheckinRow a, TodoCheckinRow b) {
+    final byTime = a.createdAt.compareTo(b.createdAt);
+    if (byTime != 0) return byTime;
+    final byId = a.id.compareTo(b.id);
+    if (byId != 0) return byId;
+    return a.checkinId.compareTo(b.checkinId);
   }
 
   @override
@@ -130,15 +194,18 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
           day,
         )] ??
         const <TodoCheckinRow>[];
-    final sortedLogs = <TodoCheckinRow>[...logs]
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    final activeIds = <String>{for (final log in sortedLogs) log.checkinId};
+    final activeById = <String, TodoCheckinRow>{
+      for (final log in logs)
+        if (!_deletingIds.contains(log.checkinId)) log.checkinId: log,
+      for (final item in _restoringLogs.entries) item.key: item.value,
+    };
+    final sortedLogs = activeById.values.toList()..sort(_compareCheckins);
     final displayLogs = <_DisplayLog>[
       for (final log in sortedLogs) _DisplayLog(row: log, deleted: false),
       for (final log in _deletedLogs.values)
-        if (!activeIds.contains(log.checkinId))
+        if (!activeById.containsKey(log.checkinId))
           _DisplayLog(row: log, deleted: true),
-    ]..sort((a, b) => a.row.createdAt.compareTo(b.row.createdAt));
+    ]..sort((a, b) => _compareCheckins(a.row, b.row));
 
     final canLog = !entry.ended && TodoHabitRules.canLogOn(day, entry.today);
     final canFocus =
@@ -240,7 +307,7 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
           activeCount: sortedLogs.length,
           logs: displayLogs,
           colors: colors,
-          onDeleteLog: (String checkinId) => unawaited(_deleteLog(checkinId)),
+          onDeleteLog: (TodoCheckinRow row) => unawaited(_deleteLog(row)),
           onRestoreLog: (TodoCheckinRow row) => unawaited(_restoreLog(row)),
         ),
       ],
@@ -274,7 +341,7 @@ class _TodoHabitDetailLogState extends ConsumerState<TodoHabitDetailLog> {
         tooltip: l10n.todoHabitUndoLastLog,
         onTap: sortedLogs.isEmpty
             ? null
-            : () => unawaited(_deleteLog(sortedLogs.last.checkinId)),
+            : () => unawaited(_deleteLog(sortedLogs.last)),
         child: const FaIcon(FontAwesomeIcons.rotateLeft, size: 17),
       ),
     ];
@@ -718,7 +785,7 @@ class _DayLogsCard extends StatelessWidget {
   final int activeCount;
   final List<_DisplayLog> logs;
   final TodoHabitColors colors;
-  final ValueChanged<String> onDeleteLog;
+  final ValueChanged<TodoCheckinRow> onDeleteLog;
   final ValueChanged<TodoCheckinRow> onRestoreLog;
 
   @override
@@ -850,7 +917,7 @@ class _DayLogsCard extends StatelessWidget {
                 habit: habit,
                 accentColor: colors.accent,
                 badgeBackground: cardBg,
-                onDelete: () => onDeleteLog(item.row.checkinId),
+                onDelete: () => onDeleteLog(item.row),
                 onRestore: () => onRestoreLog(item.row),
               ),
         ],

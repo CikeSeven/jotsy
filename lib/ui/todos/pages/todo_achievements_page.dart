@@ -41,6 +41,14 @@ class _TodoAchievementsPageState extends ConsumerState<TodoAchievementsPage> {
   TodoAchievementRange _range = TodoAchievementRange.year;
   bool _revealed = false;
 
+  /// 记录已经完成过首见入场动画的区块 id；向下滑到新内容时仅首次播放一次，
+  /// 配合保活壳上下反复滚动不再隐藏重播。
+  final Set<String> _enteredBlocks = <String>{};
+
+  /// 首屏首帧结束后置 true：首屏内区块按顺序错峰入场，之后下滑首次出现的
+  /// 新区块立即入场（不再等 `stagger * index` 造成白屏空档）。
+  bool _initialWaveComplete = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -48,10 +56,13 @@ class _TodoAchievementsPageState extends ConsumerState<TodoAchievementsPage> {
     if (ExpressiveMotion.duration(context, ExpressiveMotion.medium) ==
         Duration.zero) {
       _revealed = true;
+      _initialWaveComplete = true;
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_revealed) setState(() => _revealed = true);
+      if (!mounted) return;
+      _initialWaveComplete = true;
+      if (!_revealed) setState(() => _revealed = true);
     });
   }
 
@@ -86,62 +97,138 @@ class _TodoAchievementsPageState extends ConsumerState<TodoAchievementsPage> {
                       AppContentWidth.form,
                     );
                     final period = data.period(_range);
-                    final blocks = <Widget>[
-                      _RangeBar(
-                        range: _range,
-                        onChanged: (TodoAchievementRange range) =>
-                            setState(() => _range = range),
-                      ),
-                      TodoAchievementHero(
-                        period: period,
-                        streak: data.activeStreak,
-                        focusEnabled: focusOn,
-                        revealed: _revealed,
-                      ),
-                      if (data.isEmpty) _EmptyHint(text: l10n.todoAchieveEmpty),
-                      TodoAchievementTiles(
-                        period: period,
-                        focusEnabled: focusOn,
-                        revealed: _revealed,
-                      ),
-                      if (!data.isEmpty)
-                        TodoAchievementJourneyCard(
-                          data: data,
-                          focusEnabled: focusOn,
+                    final blocks = <(String, Widget)>[
+                      (
+                        'range',
+                        _RangeBar(
+                          range: _range,
+                          onChanged: (TodoAchievementRange range) =>
+                              setState(() => _range = range),
                         ),
-                      if (focusOn && data.totalFocusSessions > 0)
-                        TodoAchievementFocusCard(
-                          data: data,
+                      ),
+                      (
+                        'hero',
+                        TodoAchievementHero(
                           period: period,
+                          streak: data.activeStreak,
+                          focusEnabled: focusOn,
                           revealed: _revealed,
                         ),
-                      if (!data.isEmpty) TodoAchievementHeatmap(data: data),
-                      TodoAchievementMilestonesCard(
-                        board: board,
-                        revealed: _revealed,
+                      ),
+                      if (data.isEmpty)
+                        ('empty', _EmptyHint(text: l10n.todoAchieveEmpty)),
+                      (
+                        'tiles',
+                        TodoAchievementTiles(
+                          period: period,
+                          focusEnabled: focusOn,
+                          revealed: _revealed,
+                        ),
                       ),
                       if (!data.isEmpty)
-                        TodoAchievementBestsCard(
-                          data: data,
-                          focusEnabled: focusOn,
+                        (
+                          'journey',
+                          TodoAchievementJourneyCard(
+                            data: data,
+                            focusEnabled: focusOn,
+                          ),
+                        ),
+                      if (focusOn && data.totalFocusSessions > 0)
+                        (
+                          'focus',
+                          TodoAchievementFocusCard(
+                            data: data,
+                            period: period,
+                            revealed: _revealed,
+                          ),
+                        ),
+                      if (!data.isEmpty)
+                        ('heatmap', TodoAchievementHeatmap(data: data)),
+                      (
+                        'milestones',
+                        TodoAchievementMilestonesCard(
+                          board: board,
+                          revealed: _revealed,
+                        ),
+                      ),
+                      if (!data.isEmpty)
+                        (
+                          'bests',
+                          TodoAchievementBestsCard(
+                            data: data,
+                            focusEnabled: focusOn,
+                          ),
                         ),
                     ];
                     return ListView.separated(
+                      // 0 预加载区：屏外区块直到首次下滑进入视口才挂载并播一次入场，
+                      // 配合 _AchievementOnceBlock 保活，上下反复滚动不再重播或闪隐。
+                      cacheExtent: 0,
                       padding: EdgeInsets.fromLTRB(side, 8, side, 32),
                       itemCount: blocks.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (BuildContext context, int index) =>
-                          ExpressiveEntrance(
-                            // 与待办详情各块同一个错峰间隔。
-                            delay: DiaryListSwitchMotion.stagger * index,
-                            child: blocks[index],
-                          ),
+                      itemBuilder: (BuildContext context, int index) {
+                        final (id, child) = blocks[index];
+                        final shouldAnimate = !_enteredBlocks.contains(id);
+                        final delay = _initialWaveComplete
+                            ? Duration.zero
+                            : DiaryListSwitchMotion.stagger * index;
+                        return _AchievementOnceBlock(
+                          key: ValueKey<String>(id),
+                          shouldAnimate: shouldAnimate,
+                          delay: delay,
+                          onEntered: () => _enteredBlocks.add(id),
+                          child: child,
+                        );
+                      },
                     );
                   },
                 ),
         ),
       ),
     );
+  }
+}
+
+/// 成就页单区块的一次性入场 + 保活壳：首次进入视口时播一次 [ExpressiveEntrance]，
+/// 之后保持状态不被列表回收，上下滑动不会再次隐藏或重播内部图表/徽章动画。
+class _AchievementOnceBlock extends StatefulWidget {
+  const _AchievementOnceBlock({
+    super.key,
+    required this.shouldAnimate,
+    required this.delay,
+    required this.onEntered,
+    required this.child,
+  });
+
+  final bool shouldAnimate;
+  final Duration delay;
+  final VoidCallback onEntered;
+  final Widget child;
+
+  @override
+  State<_AchievementOnceBlock> createState() => _AchievementOnceBlockState();
+}
+
+class _AchievementOnceBlockState extends State<_AchievementOnceBlock>
+    with AutomaticKeepAliveClientMixin {
+  late final bool _animate = widget.shouldAnimate;
+  late final Duration _delay = widget.delay;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onEntered();
+  }
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    if (!_animate) return widget.child;
+    return ExpressiveEntrance(delay: _delay, child: widget.child);
   }
 }
 

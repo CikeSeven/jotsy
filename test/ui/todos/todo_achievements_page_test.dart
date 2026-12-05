@@ -162,6 +162,18 @@ void main() {
           findsOneWidget,
         );
         await _scrollTo(tester, find.text(l10n.todoAchieveBestsTitle));
+
+        // 滚回顶部后，已播放过入场的大卡保持可见，不得隐藏重播。
+        final list = find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(hero, -400, scrollable: list);
+        await tester.pump();
+        final heroOpacity = tester.widget<Opacity>(
+          find.ancestor(of: hero, matching: find.byType(Opacity)).first,
+        );
+        expect(heroOpacity.opacity, 1.0, reason: '上下滑动回到已看过的区块时不应隐藏并重播入场动画');
       } finally {
         await unmountTodos(tester);
       }

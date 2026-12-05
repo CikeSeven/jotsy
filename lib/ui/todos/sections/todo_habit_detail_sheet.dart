@@ -365,11 +365,6 @@ class _Header extends StatelessWidget {
             ),
             items: <Widget>[
               ExpressiveMenuItem(
-                leadingIcon: const FaIcon(FontAwesomeIcons.pen),
-                onPressed: onEdit,
-                child: Text(l10n.commonEdit),
-              ),
-              ExpressiveMenuItem(
                 leadingIcon: FaIcon(
                   entry.ended
                       ? FontAwesomeIcons.rotateLeft

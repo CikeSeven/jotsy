@@ -446,9 +446,11 @@ void main() {
       reason: '静默记一笔不弹撤销提示，不占撤销窗口',
     );
 
-    // 结束打卡仍弹面板内撤销提示，立即关闭面板后必须立刻释放撤销窗口。
+    // 结束打卡仍弹面板内撤销提示，且“更多”菜单里不再重复出现“编辑”项；
+    // 立即关闭面板后必须立刻释放撤销窗口。
     await tester.tap(find.byTooltip('更多').last);
     await settleTodos(tester);
+    expect(find.text('编辑'), findsNothing, reason: '顶栏外部已有编辑铅笔按钮，更多菜单不重复');
     await tester.tap(find.text('结束打卡'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -465,6 +467,102 @@ void main() {
       0,
       reason: '关闭面板后必须释放所有未结束的撤销窗口，不能阻塞同步',
     );
+    await unmountTodos(tester);
+  });
+
+  testWidgets('同一秒多条打卡记录点叉时精准原地删掉所点那一条且位置与高度不闪烁', (tester) async {
+    final sameSecond = DateTime(2026, 12, 5, 18, 0, 10);
+    final db = await pumpTodosPage(
+      tester,
+      height: 1200,
+      seed: (db) async {
+        final id = await _seedHabit(
+          db,
+          '喝水',
+          TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 2000,
+            unit: 'ml',
+            presets: const <double>[250, 500],
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(
+            todoId: id,
+            day: todoToday,
+            value: 250,
+            at: sameSecond,
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(
+            todoId: id,
+            day: todoToday,
+            value: 500,
+            at: sameSecond,
+          ),
+        );
+        await db.addTodoCheckin(
+          TodoCheckinInput(
+            todoId: id,
+            day: todoToday,
+            value: 100,
+            at: sameSecond,
+          ),
+        );
+      },
+    );
+
+    await tester.tap(find.text('喝水'));
+    await settleTodos(tester);
+
+    final deleteButtons = find.byTooltip('删除');
+    expect(deleteButtons, findsNWidgets(3));
+    final firstDeleteY = tester.getCenter(deleteButtons.first).dy;
+    final secondDeleteY = tester.getCenter(deleteButtons.at(1)).dy;
+    final thirdDeleteY = tester.getCenter(deleteButtons.at(2)).dy;
+
+    // 点第一条（+250 ml）的叉：第一帧就应原地变为“恢复”且其余两行位置不变。
+    await tester.tap(deleteButtons.first);
+    await tester.pump();
+    expect(find.byTooltip('恢复'), findsOneWidget);
+    expect(find.byTooltip('删除'), findsNWidgets(2));
+    expect(
+      tester.getCenter(find.byTooltip('恢复')).dy,
+      moreOrLessEquals(firstDeleteY, epsilon: 0.5),
+      reason: '第一条被删后必须留在原位，不能窜到下一条',
+    );
+    expect(
+      tester.getCenter(find.byTooltip('删除').first).dy,
+      moreOrLessEquals(secondDeleteY, epsilon: 0.5),
+    );
+    expect(
+      tester.getCenter(find.byTooltip('删除').at(1)).dy,
+      moreOrLessEquals(thirdDeleteY, epsilon: 0.5),
+    );
+
+    await settleTodos(tester);
+    final remaining = await _checkins(tester, db);
+    expect(remaining.map((r) => r.value), <double>[500, 100]);
+    expect(
+      tester.getCenter(find.byTooltip('恢复')).dy,
+      moreOrLessEquals(firstDeleteY, epsilon: 0.5),
+    );
+
+    // 点“恢复”：仍在第一条原位还原，不跳到末尾。
+    await tester.tap(find.byTooltip('恢复'));
+    await tester.pump();
+    expect(find.byTooltip('删除'), findsNWidgets(3));
+    expect(
+      tester.getCenter(find.byTooltip('删除').first).dy,
+      moreOrLessEquals(firstDeleteY, epsilon: 0.5),
+    );
+    await settleTodos(tester);
+    expect((await _checkins(tester, db)).map((r) => r.value), <double>[
+      250,
+      500,
+      100,
+    ]);
     await unmountTodos(tester);
   });
 }

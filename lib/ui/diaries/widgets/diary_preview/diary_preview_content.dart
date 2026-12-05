@@ -10,6 +10,7 @@ import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../notebooks/viewmodels/notebook_view.dart';
 import '../../../widgets/image_viewer_hero.dart';
+import '../../controllers/diary_quote_annotation_controller.dart';
 import '../../models/diary_preview_style/diary_preview_behavior.dart';
 import '../../models/diary_preview_style/diary_preview_style.dart';
 import '../../models/time_capsule.dart';
@@ -72,6 +73,8 @@ class DiaryPreviewContent extends ConsumerWidget {
     this.aiRepliesFor,
     this.onAiContinueChat,
     this.titleAnchor,
+    this.quoteAnnotations,
+    this.onTapQuote,
   }) : assert(!scrollable || scrollController != null);
 
   /// 截取长图时代替顶部留白的上边距：加上标题自带的 14，与页尾的 28 留白
@@ -144,6 +147,10 @@ class DiaryPreviewContent extends ConsumerWidget {
 
   /// 页头末尾（正文之前）的锚点：浮岛的标题胶囊在它滚过之后浮出。
   final GlobalKey? titleAnchor;
+
+  /// 正文引用评论标注与点按回调；截取分享长图或留言关闭时为 null。
+  final DiaryQuoteAnnotationController? quoteAnnotations;
+  final ValueChanged<List<String>>? onTapQuote;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -257,6 +264,8 @@ class DiaryPreviewContent extends ConsumerWidget {
             longImageMode: behavior.longImageMode,
             textColor: resolved.bodyColor,
             videoPosters: videoPosters,
+            quoteAnnotations: capturingLongImage ? null : quoteAnnotations,
+            onTapQuote: capturingLongImage ? null : onTapQuote,
             // 桌面双击仍是选词（复制原文的习惯），进入编辑用顶栏按钮
             // 或 Enter。长图模式关闭双击识别。
             onDoubleTapText:

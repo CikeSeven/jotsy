@@ -135,6 +135,10 @@ class DiaryHtmlWriter {
         (DiaryCommentRow comment) => comment.imagePaths.any(images.containsKey),
       ),
     );
+    final hasCommentQuotes = entries.any(
+      (DiaryExportEntry entry) =>
+          entry.comments.any((DiaryCommentRow comment) => comment.hasQuote),
+    );
 
     const markup = DiaryHtmlMarkup.html;
     final body = DiaryHtmlBody(
@@ -159,6 +163,7 @@ class DiaryHtmlWriter {
         '${book == null ? '' : _bookCss}'
         '${hasRichBlocks ? _blocksCss() : ''}'
         '${hasComments ? _commentsCss : ''}'
+        '${hasCommentQuotes ? _commentQuotesCss : ''}'
         '${hasCommentImages ? _commentImagesCss : ''}</style>\n',
       )
       ..write('</head>\n<body>\n<main>\n');
@@ -267,6 +272,10 @@ class DiaryHtmlWriter {
               comment.imagePaths.any(placeholders.containsKey),
         ),
       );
+      final hasCommentQuotes = entries.any(
+        (DiaryExportEntry entry) =>
+            entry.comments.any((DiaryCommentRow comment) => comment.hasQuote),
+      );
       final template = _renderSingleHtmlTemplate(
         entries,
         options: options,
@@ -279,6 +288,7 @@ class DiaryHtmlWriter {
         codeTheme: codeTheme,
         hasRichBlocks: hasRichBlocks,
         hasComments: hasComments,
+        hasCommentQuotes: hasCommentQuotes,
         hasCommentImages: hasCommentImages,
         typography: typography,
       );
@@ -308,6 +318,7 @@ class DiaryHtmlWriter {
     required DiaryExportCodeTheme? codeTheme,
     required bool hasRichBlocks,
     required bool hasComments,
+    required bool hasCommentQuotes,
     required bool hasCommentImages,
     required DiaryTypography typography,
   }) {
@@ -334,6 +345,7 @@ class DiaryHtmlWriter {
         '${book == null ? '' : _bookCss}'
         '${hasRichBlocks ? _blocksCss() : ''}'
         '${hasComments ? _commentsCss : ''}'
+        '${hasCommentQuotes ? _commentQuotesCss : ''}'
         '${hasCommentImages ? _commentImagesCss : ''}</style>\n',
       )
       ..write('</head>\n<body>\n<main>\n');
@@ -718,6 +730,10 @@ article>header h2{margin:0 0 4px;font-size:24px;line-height:1.35}
 
   /// 留言区的样式（只在有留言时写出，没有留言的页面保持原样）：以一条
   /// 细线与正文隔开，标题与说明行用次要色，文字保留原来的换行。
+  static const String _commentQuotesCss = '''
+.comment-quote{margin:4px 0 6px;padding:6px 12px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 10px 10px 0;font-size:14px;line-height:1.55;color:var(--muted);white-space:pre-wrap}
+''';
+
   static const String _commentImagesCss = '''
 .comment-images{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .comment-images img{width:112px;height:112px;object-fit:cover;border-radius:10px;margin:0}

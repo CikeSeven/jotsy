@@ -33,6 +33,11 @@ List<pw.Widget> buildDiaryPdfComments(
     return const <pw.Widget>[];
   }
   const muted = pw.TextStyle(fontSize: 9.5, color: PdfColors.grey600);
+  const quoteStyle = pw.TextStyle(
+    fontSize: 10,
+    color: PdfColors.grey700,
+    lineSpacing: 2,
+  );
   const text = pw.TextStyle(fontSize: 11, lineSpacing: 2);
   final widgets = <pw.Widget>[
     pw.SizedBox(height: 18),
@@ -68,6 +73,35 @@ List<pw.Widget> buildDiaryPdfComments(
         ),
       )
       ..add(pw.SizedBox(height: 2));
+    if (comment.parsedQuote case final quote?) {
+      // 逐行产出带左边框的引用块，很长的引用也能随 MultiPage 正常分页。
+      final quoteLines = quote.text.split('\n');
+      for (final (lineIndex, line) in quoteLines.indexed) {
+        widgets.add(
+          pw.Container(
+            width: double.infinity,
+            decoration: const pw.BoxDecoration(
+              color: PdfColors.grey100,
+              border: pw.Border(
+                left: pw.BorderSide(color: PdfColors.grey500, width: 2),
+              ),
+            ),
+            padding: pw.EdgeInsets.fromLTRB(
+              8,
+              lineIndex == 0 ? 4 : 1,
+              8,
+              lineIndex == quoteLines.length - 1 ? 4 : 1,
+            ),
+            child: buildDiaryPdfText(
+              line.isEmpty ? ' ' : line,
+              emoji: emoji,
+              style: quoteStyle,
+            ),
+          ),
+        );
+      }
+      widgets.add(pw.SizedBox(height: 4));
+    }
     if (labels.commentHasFormats(comment)) {
       // 有格式的留言：每行一段，片段经正文同一套行内样式
       // （[buildDiaryPdfInline]：网址链接可点，emoji 经 [effects] 画成图片）。

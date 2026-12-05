@@ -12,6 +12,7 @@ import '../../ai/providers/ai_records_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../providers/diary_comments_provider.dart';
 import '../providers/diary_link_providers.dart';
+import '../widgets/diary_comments/diary_comment_focus_controller.dart';
 import '../widgets/diary_comments/diary_comments_section.dart';
 import '../widgets/diary_link/diary_backlinks_section.dart';
 import 'diary_comment_flows.dart';
@@ -35,6 +36,10 @@ abstract final class DiaryPreviewExtras {
     required GlobalKey sectionKey,
     required VoidCallback onWrite,
     bool fromEditor = false,
+    DiaryCommentsFocusController? focusController,
+    ValueChanged<DiaryCommentRow>? onJumpToQuote,
+    bool Function(String commentId)? isQuoteAnchored,
+    Listenable? quoteAnchorListenable,
   }) {
     if (!ref.watch(diaryCommentsEnabledProvider) || diary.isDeleted) {
       return null;
@@ -46,6 +51,9 @@ abstract final class DiaryPreviewExtras {
       comments: rows,
       sectionKey: sectionKey,
       notebookLinks: ref.watch(appFeaturesProvider.select((f) => f.notebooks)),
+      focusController: focusController,
+      isQuoteAnchored: isQuoteAnchored,
+      quoteAnchorListenable: quoteAnchorListenable,
       actions: DiaryCommentActions(
         onWrite: onWrite,
         onEdit: (comment) =>
@@ -56,6 +64,7 @@ abstract final class DiaryPreviewExtras {
         onOpenLink: (href) => unawaited(
           openDiaryCommentLink(context, ref, href, fromEditor: fromEditor),
         ),
+        onJumpToQuote: onJumpToQuote,
       ),
     );
   }

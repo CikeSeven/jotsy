@@ -45,9 +45,11 @@ import 'diary_table_shortcuts.dart';
 import 'diary_block_commands.dart';
 import '../../controllers/diary_editor_controller.dart';
 import '../../controllers/diary_mind_map_editing.dart';
+import '../../controllers/diary_quote_annotation_controller.dart';
 import 'diary_editor_spans.dart';
 import 'diary_link_spans.dart';
 import 'diary_pangu_spans.dart';
+import 'diary_quote_annotation_painter.dart';
 import 'diary_text_background.dart';
 import 'diary_editor_styles.dart';
 import 'diary_editor_interaction_layer.dart';
@@ -171,6 +173,8 @@ class DiaryEditor extends ConsumerStatefulWidget {
     this.scrollHandle,
     this.initialScrollIndex = 0,
     this.videoPosters,
+    this.quoteAnnotations,
+    this.onTapQuote,
   });
   final DiaryEditorController controller;
   final DiaryTextAppearance appearance;
@@ -209,6 +213,13 @@ class DiaryEditor extends ConsumerStatefulWidget {
 
   /// 可选视频封面缓存；省略时使用 `VideoPosterCache.shared`。
   final VideoPosterCache? videoPosters;
+
+  /// 正文引用评论标注控制器；为 null 时不画任何引用标记（如截取长图、模板或
+  /// 留言功能关闭）。
+  final DiaryQuoteAnnotationController? quoteAnnotations;
+
+  /// 点按正文引用标记或句尾批注角标（参数为命中的留言业务 id 列表）。
+  final ValueChanged<List<String>>? onTapQuote;
 
   @override
   ConsumerState<DiaryEditor> createState() => _DiaryEditorState();
@@ -478,6 +489,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     _unregisterInterceptor(widget.controller);
     widget.controller.detachView();
     _tracker.removeListener(_rebuild);
+    _backgroundStore.dispose();
     _headerSlot.dispose();
     _footerSlot.dispose();
     super.dispose();
@@ -528,6 +540,18 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     // 正文基础样式（颜色取所在位置的 DefaultTextStyle）：上游编辑器把它连同
     // EditorStyle 一起存进 EditorState，只在换上新的编辑器 widget 时更新。
     final body = diaryEditorBodyStyle(context, widget.appearance);
+    // 引用标注配置不放进 `_nativeInputs`：评论增删、悬停与微光只通知对应块重绘，
+    // 不重建 AppFlowyEditor，也不干扰键盘动画与选区。
+    final quoteAnnotations = widget.quoteAnnotations;
+    _backgroundStore.configureQuoteAnnotations(
+      controller: quoteAnnotations,
+      palette: quoteAnnotations == null
+          ? null
+          : DiaryQuotePaintPalette.of(
+              Theme.of(context).colorScheme,
+              subtle: !widget.controller.readOnly,
+            ),
+    );
     // 键盘动画只改变约束，保持上游编辑器 widget 实例以复用其服务子树；
     // 页头与末尾占位通过独立槽更新，避免为小片布局重建整篇正文。
     //
@@ -1038,6 +1062,8 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
         ),
         blockDragRelay: _blockDragRelay,
         floatingCursorRelay: _floatingCursorRelay,
+        quoteAnnotations: widget.quoteAnnotations,
+        onTapQuote: widget.onTapQuote,
         revealPath: (path) {
           if (path.isNotEmpty &&
               widget.controller.document.nodeAtPath(path) != null &&

@@ -28,6 +28,8 @@ import '../../controllers/diary_preview_edit_flow.dart';
 import '../../controllers/diary_preview_export_controller.dart';
 import '../../controllers/diary_preview_long_image_renderer.dart';
 import '../../controllers/diary_preview_scroll_memory.dart';
+import '../../controllers/diary_quote_annotation_controller.dart';
+import '../../controllers/diary_quote_navigation.dart';
 import '../../controllers/diary_tag_search_flow.dart';
 import '../../controllers/diary_toc_controller.dart';
 import '../../controllers/diary_toc_scroll_targets.dart';
@@ -51,6 +53,8 @@ import 'diary_preview_more_menu.dart';
 import 'diary_preview_neighbors.dart';
 import 'diary_preview_surface.dart';
 import 'diary_preview_top_bar.dart';
+import '../diary_comments/diary_comment_focus_controller.dart';
+import '../diary_editor/diary_quote_tap_layer.dart';
 import '../diary_toc/diary_toc_glow.dart';
 import '../diary_toc/diary_toc_overlay.dart';
 import '../diary_toc/diary_toc_shortcuts.dart';
@@ -129,6 +133,10 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     with DiaryPreviewFindHost<DiaryPreviewView> {
   final GlobalKey _contentBoxKey = GlobalKey();
   final GlobalKey _commentsKey = GlobalKey();
+  final DiaryQuoteAnnotationController _quoteAnnotations =
+      DiaryQuoteAnnotationController();
+  final DiaryCommentsFocusController _commentsFocus =
+      DiaryCommentsFocusController();
 
   /// 页头末尾的锚点：浮岛的标题胶囊在它滚过之后浮出。
   final GlobalKey _titleAnchor = GlobalKey();
@@ -233,6 +241,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     _todoAutoSave.dispose();
     _docChanges?.cancel();
     detachFind();
+    _quoteAnnotations.dispose();
+    _commentsFocus.dispose();
     _tocController?.dispose();
     _controller?.dispose();
     _latestLongImageSnapshot = null;
@@ -339,6 +349,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       readOnly: true,
     );
     _controller = controller;
+    _quoteAnnotations.attachEditor(controller);
     // 查找与标题目录交接到新会话（开着的查找不消失）；首次绑定时按入口带的
     // 搜索词打开。旧控制器在交接之后才释放。
     attachFind(
@@ -610,7 +621,37 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       diary: detail.diary,
       sectionKey: _commentsKey,
       onWrite: () => unawaited(_writeComment(detail.diary)),
+      focusController: _commentsFocus,
+      isQuoteAnchored: (String commentId) =>
+          _quoteAnnotations.index.isResolved(commentId),
+      quoteAnchorListenable: _quoteAnnotations.anchorListenable,
+      onJumpToQuote: (DiaryCommentRow comment) => unawaited(
+        jumpToDiaryQuoteInBody(
+          context,
+          comment: comment,
+          editorController: _controller,
+          quoteAnnotations: _quoteAnnotations,
+          pageScrollController: _scrollController,
+          coveredHeight: findBottomPadding,
+        ),
+      ),
     );
+    _quoteAnnotations.updateComments(
+      comments?.comments ?? const <DiaryCommentRow>[],
+    );
+    if (controller != null) {
+      controller.quoteCommentSelectionHandler = comments == null
+          ? null
+          : () => unawaited(
+              writeDiaryQuoteCommentFromSelection(
+                context,
+                ref,
+                diary: detail.diary,
+                editorController: controller,
+                quoteAnnotations: _quoteAnnotations,
+              ),
+            );
+    }
     final actions = DiaryPreviewActions(
       onEdit: _openEditor,
       onEditAt: (Position caret) => unawaited(_openEditor(caret: caret)),
@@ -691,45 +732,64 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
             },
             child: DiaryTocGlowHost(
               controller: toc.glow,
-              child: KeyedSubtree(
-                key: _contentBoxKey,
-                child: DiaryPreviewContent(
-                  detail: detail,
-                  viewData: viewData,
-                  controller: _controller,
-                  scrollController: _scrollController,
-                  resolved: resolved,
-                  behavior: behavior,
-                  // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
-                  coverHeroTag: widget.host != null
-                      ? null
-                      : widget.coverHeroTag ??
-                            diaryCoverHeroTag(widget.diaryId),
-                  coverPlaceholder: widget.coverHero?.placeholder,
-                  // 开着查找时最后几行也能滚到查找栏上方。
-                  extraBottomPadding: findBottomPadding,
-                  paging: widget.paging,
-                  notebooks: notebooks,
-                  comments: comments,
-                  backlinks: DiaryPreviewExtras.backlinks(ref, detail.diary),
-                  aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
-                    ref,
-                    detail.diary,
+              child: DiaryQuoteGlowHost(
+                controller: _quoteAnnotations,
+                child: KeyedSubtree(
+                  key: _contentBoxKey,
+                  child: DiaryPreviewContent(
+                    detail: detail,
+                    viewData: viewData,
+                    controller: _controller,
+                    scrollController: _scrollController,
+                    resolved: resolved,
+                    behavior: behavior,
+                    // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
+                    coverHeroTag: widget.host != null
+                        ? null
+                        : widget.coverHeroTag ??
+                              diaryCoverHeroTag(widget.diaryId),
+                    coverPlaceholder: widget.coverHero?.placeholder,
+                    // 开着查找时最后几行也能滚到查找栏上方。
+                    extraBottomPadding: findBottomPadding,
+                    paging: widget.paging,
+                    notebooks: notebooks,
+                    comments: comments,
+                    backlinks: DiaryPreviewExtras.backlinks(ref, detail.diary),
+                    aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
+                      ref,
+                      detail.diary,
+                    ),
+                    onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
+                      context,
+                      ref,
+                    ),
+                    onOpenNotebook: notebooksEnabled
+                        ? (NotebookView notebook) => unawaited(
+                            openNotebookFromAnywhere(context, ref, notebook),
+                          )
+                        : null,
+                    onOpenTag: (int tagId) =>
+                        unawaited(openDiaryTagSearch(context, tagId)),
+                    onOpenImage: _openImageViewer,
+                    actions: actions,
+                    titleAnchor: _titleAnchor,
+                    quoteAnnotations: comments == null
+                        ? null
+                        : _quoteAnnotations,
+                    onTapQuote: comments == null
+                        ? null
+                        : (List<String> ids) => unawaited(
+                            handleTapDiaryBodyQuote(
+                              context,
+                              ref,
+                              diary: detail.diary,
+                              allComments: comments.comments,
+                              hitCommentIds: ids,
+                              commentsFocus: _commentsFocus,
+                              quoteAnnotations: _quoteAnnotations,
+                            ),
+                          ),
                   ),
-                  onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
-                    context,
-                    ref,
-                  ),
-                  onOpenNotebook: notebooksEnabled
-                      ? (NotebookView notebook) => unawaited(
-                          openNotebookFromAnywhere(context, ref, notebook),
-                        )
-                      : null,
-                  onOpenTag: (int tagId) =>
-                      unawaited(openDiaryTagSearch(context, tagId)),
-                  onOpenImage: _openImageViewer,
-                  actions: actions,
-                  titleAnchor: _titleAnchor,
                 ),
               ),
             ),

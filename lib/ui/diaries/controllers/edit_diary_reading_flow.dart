@@ -227,6 +227,21 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
         sectionKey: _readingCommentsKey,
         onWrite: () => unawaited(writeDiaryComment(context, ref, diary: diary)),
         fromEditor: true,
+        focusController: _readingCommentsFocus,
+        isQuoteAnchored: (String commentId) =>
+            !_sourceMode &&
+            _readingQuoteAnnotations.index.isResolved(commentId),
+        quoteAnchorListenable: _readingQuoteAnnotations.anchorListenable,
+        onJumpToQuote: (DiaryCommentRow comment) => unawaited(
+          jumpToDiaryQuoteInBody(
+            context,
+            comment: comment,
+            editorController: _sourceMode ? null : _contentController,
+            quoteAnnotations: _readingQuoteAnnotations,
+            scrollHandle: _sourceMode ? null : _readingScroll,
+            coveredHeight: _editorBottomCover(),
+          ),
+        ),
       );
 
   /// 信息栏（已包好点按，点开信息面板）；这篇在当前样式下没有可显示的信息
@@ -478,50 +493,53 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
       ),
       child: DiaryTocGlowHost(
         controller: _readingToc.glow,
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            NotificationListener<ScrollMetricsNotification>(
-              onNotification: (_) {
-                _readingToc.invalidateLayout();
-                return false;
-              },
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (ScrollNotification notification) {
-                  if (notification is UserScrollNotification &&
-                      notification.direction != ScrollDirection.idle) {
-                    _sourceScrollSyncGeneration += 1;
-                    _readingToc.notifyUserScroll();
-                  }
-                  if (!_sourceMode) {
-                    _readingScrollMemory?.onScrollNotification(notification);
-                  }
+        child: DiaryQuoteGlowHost(
+          controller: _readingQuoteAnnotations,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  _readingToc.invalidateLayout();
                   return false;
                 },
-                child: child,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (ScrollNotification notification) {
+                    if (notification is UserScrollNotification &&
+                        notification.direction != ScrollDirection.idle) {
+                      _sourceScrollSyncGeneration += 1;
+                      _readingToc.notifyUserScroll();
+                    }
+                    if (!_sourceMode) {
+                      _readingScrollMemory?.onScrollNotification(notification);
+                    }
+                    return false;
+                  },
+                  child: child,
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: ListenableBuilder(
-                listenable: Listenable.merge(<Listenable>[
-                  _toolbarPanelExtent,
-                  _contentController.find.barHeight,
-                ]),
-                builder: (BuildContext context, _) {
-                  final bottomCover = _editorBottomCover();
-                  return DiaryTocOverlay(
-                    controller: _readingToc,
-                    enabled: tocEnabled,
-                    contentMaxWidth: resolved.maxContentWidth,
-                    contentHorizontalPadding: resolved.horizontalPadding,
-                    editing: true,
-                    bottomAvoid: math.max(72.0, bottomCover + 24.0),
-                    bottomCardMargin: math.max(16.0, bottomCover + 12.0),
-                  );
-                },
+              Positioned.fill(
+                child: ListenableBuilder(
+                  listenable: Listenable.merge(<Listenable>[
+                    _toolbarPanelExtent,
+                    _contentController.find.barHeight,
+                  ]),
+                  builder: (BuildContext context, _) {
+                    final bottomCover = _editorBottomCover();
+                    return DiaryTocOverlay(
+                      controller: _readingToc,
+                      enabled: tocEnabled,
+                      contentMaxWidth: resolved.maxContentWidth,
+                      contentHorizontalPadding: resolved.horizontalPadding,
+                      editing: true,
+                      bottomAvoid: math.max(72.0, bottomCover + 24.0),
+                      bottomCardMargin: math.max(16.0, bottomCover + 12.0),
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -15,7 +15,8 @@ part of 'app_database.dart';
 ///    编解码只经 `diary_comment_images.dart`。文字与图片至少有一样：只有图片
 ///    的留言 `content` 为空串；`delta`（v23）为文字的格式（粗体等与链接），
 ///    `content` 仍是权威的纯文字，格式与文字对不上时按没有格式读，编解码只经
-///    `diary_comment_rich_text.dart`；
+///    `diary_comment_rich_text.dart`；`quote`（v27）为可选的正文引用片段与
+///    锚点 JSON（`diary_comment_quote.dart`），独立于正文存储、不改写日记；
 /// 4. `createdAt` 是写下的时间，编辑不改它（时间线按它排序、相对时间从它
 ///    算起）；`editedAt` 非空即“已编辑”；
 /// 5. 预览页按日记读、卡片按日记计数、搜索按日记 EXISTS，都以 `diary_id`
@@ -43,13 +44,15 @@ class DiaryComments extends Table {
   TextColumn get images => text().nullable()();
 
   TextColumn get delta => text().nullable()();
+
+  TextColumn get quote => text().nullable()();
 }
 
 /// 一条留言最多的字数（输入框 `maxLength`，按字形簇计）。只在写留言的面板
 /// 限制：数据库层只拒绝既没有文字也没有图片的留言，备份里更长的留言原样恢复。
 const int kDiaryCommentMaxLength = 1000;
 
-/// 留言行的图片与文字读取（解码只经 [decodeDiaryCommentImages]）。
+/// 留言行的图片、格式与引用读取（解码只经各自编解码模块）。
 extension DiaryCommentRowImages on DiaryCommentRow {
   /// 附带的图片路径，按添加顺序；没有图片时为空列表。
   List<String> get imagePaths => decodeDiaryCommentImages(images);
@@ -60,4 +63,10 @@ extension DiaryCommentRowImages on DiaryCommentRow {
   /// 文字按格式分好的段（经 [decodeDiaryCommentRuns]）；没有格式时整段一个
   /// 无格式的段，只有图片的留言为空列表。
   List<InlineTextRun> get textRuns => decodeDiaryCommentRuns(delta, content);
+
+  /// 引用的正文片段与锚点（经 [decodeDiaryCommentQuote]）；非引用留言为 null。
+  DiaryCommentQuote? get parsedQuote => decodeDiaryCommentQuote(quote);
+
+  /// 是否为引用评论。
+  bool get hasQuote => parsedQuote != null;
 }

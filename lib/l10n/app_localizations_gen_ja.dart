@@ -20700,4 +20700,30 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get localBackupErrorUnknown => '予期しないエラーが発生しました';
+
+  @override
+  String get diaryCommentQuoteAction => '引用コメント';
+
+  @override
+  String get diaryCommentQuoteJumpHint => '引用元へ移動';
+
+  @override
+  String get diaryCommentQuoteMissing => '元の文章が変更されたため、該当箇所へ移動できません';
+
+  @override
+  String get diaryCommentQuoteMissingShort => '原文変更済み';
+
+  @override
+  String get diaryCommentQuoteRemove => '引用を削除';
+
+  @override
+  String get diaryCommentQuoteEmpty => '引用する文字を選択してください';
+
+  @override
+  String diaryQuotePickerTitle(int count) {
+    return 'ここに $count 件の引用コメント';
+  }
+
+  @override
+  String get diaryQuotePickerAdd => 'この箇所にコメントを追加';
 }

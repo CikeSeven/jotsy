@@ -335,8 +335,16 @@ class DiaryMarkdownWriter {
             for (final line in text.split('\n'))
               _escapeLineStart(_escape(line.trimRight())),
           ];
+    final quoteBlock = comment.parsedQuote?.text
+        .split('\n')
+        .map((String line) {
+          final escaped = _escape(line.trimRight());
+          return escaped.isEmpty ? '  >' : '  > $escaped';
+        })
+        .join('\n');
     return <String>[
       '- *${_escape(labels.commentMetaLine(entry, comment))}*',
+      ?quoteBlock,
       for (final line in lines)
         if (line.trim().isNotEmpty)
           // 续行缩进两格，仍属于这一项。

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -5,6 +7,7 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../viewmodels/diary_comment_timeline.dart';
+import 'diary_comment_focus_controller.dart';
 import 'diary_comment_item.dart';
 
 /// 留言的动作（预览页经 `diary_comment_flows.dart` 接线）。
@@ -16,6 +19,7 @@ class DiaryCommentActions {
     required this.onCopy,
     required this.onDelete,
     this.onOpenLink,
+    this.onJumpToQuote,
   });
 
   final VoidCallback onWrite;
@@ -25,6 +29,9 @@ class DiaryCommentActions {
 
   /// 点按留言里的链接（设了链接的字与直接写出的网址）；null 时不可点。
   final ValueChanged<String>? onOpenLink;
+
+  /// 点按引用评论的原文卡片，跳回正文对应位置；null 时卡片不可点。
+  final ValueChanged<DiaryCommentRow>? onJumpToQuote;
 }
 
 /// 预览页留言区的数据与动作（`DiaryPreviewContent.comments`）；为 null 时
@@ -37,6 +44,9 @@ class DiaryPreviewComments {
     this.actions,
     this.sectionKey,
     this.notebookLinks = true,
+    this.focusController,
+    this.isQuoteAnchored,
+    this.quoteAnchorListenable,
   });
 
   /// 日记写下的时间：每条留言的“写下后 N 天”从它算起。
@@ -54,6 +64,15 @@ class DiaryPreviewComments {
 
   /// 日记本功能是否开着：关着时留言里的日记本链接按普通文字绘制、不可点。
   final bool notebookLinks;
+
+  /// 定向跳到单条留言并播放落点微光的控制器；设置页预览为 null。
+  final DiaryCommentsFocusController? focusController;
+
+  /// 判定某条引用评论此刻在正文中是否仍能定位；null 时默认视为已定位。
+  final bool Function(String commentId)? isQuoteAnchored;
+
+  /// 正文编辑引起锚点变化时触发引用卡片局部刷新。
+  final Listenable? quoteAnchorListenable;
 }
 
 /// 预览页正文末尾的留言区：标题“留言 · N”、批注时间线与“写留言…”。
@@ -93,11 +112,132 @@ class DiaryCommentsSection extends StatefulWidget {
   State<DiaryCommentsSection> createState() => _DiaryCommentsSectionState();
 }
 
-class _DiaryCommentsSectionState extends State<DiaryCommentsSection> {
+class _DiaryCommentsSectionState extends State<DiaryCommentsSection>
+    with SingleTickerProviderStateMixin {
+  static final Duration _glowTotalDuration =
+      ExpressiveMotion.tocGlowIn +
+      ExpressiveMotion.tocGlowHold +
+      ExpressiveMotion.tocGlowOut;
+  static final double _glowInEnd =
+      ExpressiveMotion.tocGlowIn.inMilliseconds /
+      _glowTotalDuration.inMilliseconds;
+  static final double _glowHoldEnd =
+      (ExpressiveMotion.tocGlowIn.inMilliseconds +
+          ExpressiveMotion.tocGlowHold.inMilliseconds) /
+      _glowTotalDuration.inMilliseconds;
+
   bool _expanded = false;
 
   /// 已经显示过的留言 id；不在其中的是本次打开后新出现的，淡入。
   Set<String>? _seen;
+
+  late final AnimationController _glowAnim =
+      AnimationController(vsync: this, duration: _glowTotalDuration)
+        ..addListener(_syncGlowOpacity)
+        ..addStatusListener(_onGlowStatus);
+  String? _glowingCommentId;
+  Timer? _reducedGlowTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachFocus(widget.data.focusController);
+  }
+
+  @override
+  void didUpdateWidget(DiaryCommentsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(
+      oldWidget.data.focusController,
+      widget.data.focusController,
+    )) {
+      oldWidget.data.focusController?.detachSection();
+      _clearGlow(oldWidget.data.focusController);
+      _attachFocus(widget.data.focusController);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.data.focusController?.detachSection();
+    _reducedGlowTimer?.cancel();
+    _glowAnim.dispose();
+    super.dispose();
+  }
+
+  void _attachFocus(DiaryCommentsFocusController? controller) {
+    controller?.attachSection(
+      onRequestExpand: _expandForComment,
+      onFlash: _flashComment,
+      onClearGlow: () => _clearGlow(widget.data.focusController),
+    );
+  }
+
+  bool _expandForComment(String commentId) {
+    if (_expanded) return false;
+    final fold = DiaryCommentFold<DiaryCommentRow>.of(
+      widget.data.comments,
+      expanded: false,
+    );
+    if (!fold.folded) return false;
+    final visible =
+        fold.head.any((c) => c.commentId == commentId) ||
+        fold.tail.any((c) => c.commentId == commentId);
+    if (visible) return false;
+    setState(() => _expanded = true);
+    return true;
+  }
+
+  void _flashComment(String commentId, {required bool reduced}) {
+    final controller = widget.data.focusController;
+    if (controller == null) return;
+    _reducedGlowTimer?.cancel();
+    _reducedGlowTimer = null;
+    _glowAnim.stop();
+    _glowingCommentId = commentId;
+    if (reduced) {
+      controller.setGlowState(commentId: commentId, opacity: 1.0);
+      _reducedGlowTimer = Timer(ExpressiveMotion.tocGlowHold, () {
+        _reducedGlowTimer = null;
+        _clearGlow(widget.data.focusController);
+      });
+      return;
+    }
+    controller.setGlowState(commentId: commentId, opacity: 0.0);
+    _glowAnim.forward(from: 0);
+  }
+
+  void _clearGlow(DiaryCommentsFocusController? controller) {
+    _reducedGlowTimer?.cancel();
+    _reducedGlowTimer = null;
+    _glowAnim.stop();
+    _glowingCommentId = null;
+    controller?.setGlowState(commentId: null, opacity: 0.0);
+  }
+
+  void _syncGlowOpacity() {
+    final id = _glowingCommentId;
+    final controller = widget.data.focusController;
+    if (id == null || controller == null) return;
+    final t = _glowAnim.value;
+    final double opacity;
+    if (t <= _glowInEnd) {
+      final p = (t / _glowInEnd).clamp(0.0, 1.0);
+      opacity = ExpressiveMotion.effects.transform(p);
+    } else if (t <= _glowHoldEnd) {
+      opacity = 1.0;
+    } else {
+      final p = ((t - _glowHoldEnd) / (1.0 - _glowHoldEnd)).clamp(0.0, 1.0);
+      opacity = 1.0 - Curves.fastOutSlowIn.transform(p);
+    }
+    controller.setGlowState(commentId: id, opacity: opacity);
+  }
+
+  void _onGlowStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _clearGlow(widget.data.focusController);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +245,10 @@ class _DiaryCommentsSectionState extends State<DiaryCommentsSection> {
     final theme = Theme.of(context);
     final data = widget.data;
     final comments = data.comments;
+    final focus = data.focusController;
+    if (focus != null) {
+      focus.retainKeys(<String>{for (final c in comments) c.commentId});
+    }
     final seen = _seen ??= <String>{
       for (final comment in comments) comment.commentId,
     };
@@ -115,7 +259,7 @@ class _DiaryCommentsSectionState extends State<DiaryCommentsSection> {
     Widget item(DiaryCommentRow comment) {
       // 在 build 里登记：条目的入场只在它的 State 创建时读取一次。
       final appearing = seen.add(comment.commentId);
-      return DiaryCommentItem(
+      Widget child = DiaryCommentItem(
         key: ValueKey<String>(comment.commentId),
         comment: comment,
         diaryCreatedAt: data.diaryCreatedAt,
@@ -123,7 +267,20 @@ class _DiaryCommentsSectionState extends State<DiaryCommentsSection> {
         notebookLinks: data.notebookLinks,
         textColor: widget.textColor,
         appearing: appearing,
+        isQuoteAnchored: data.isQuoteAnchored,
+        quoteAnchorListenable: data.quoteAnchorListenable,
       );
+      if (focus != null) {
+        child = KeyedSubtree(
+          key: focus.keyFor(comment.commentId),
+          child: DiaryCommentGlowBackdrop(
+            commentId: comment.commentId,
+            focusController: focus,
+            child: child,
+          ),
+        );
+      }
+      return child;
     }
 
     final muted = theme.colorScheme.onSurfaceVariant;

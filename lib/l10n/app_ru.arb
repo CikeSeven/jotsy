@@ -14341,9 +14341,74 @@
   "@lanSyncAutoSync": {
     "description": "Switch: sync with paired devices automatically."
   },
-  "lanSyncAutoSyncSubtitle": "Автосинхронизация при открытом Jotsy",
+  "lanSyncAutoSyncSubtitle": "Автосинхронизация, когда связанные устройства в сети или данные изменены",
   "@lanSyncAutoSyncSubtitle": {
     "description": "Subtitle of the auto sync switch."
+  },
+  "lanSyncBackgroundSync": "Фоновая синхронизация",
+  "@lanSyncBackgroundSync": {
+    "description": "Switch: keep LAN sync online and active while the app is in the background or minimized."
+  },
+  "lanSyncBackgroundSyncDesktopSubtitle": "Оставаться в сети и синхронизироваться в свёрнутом окне",
+  "@lanSyncBackgroundSyncDesktopSubtitle": {
+    "description": "Desktop subtitle of the background sync switch."
+  },
+  "lanSyncBackgroundSyncAndroidSubtitle": "Оставаться в сети и синхронизироваться в фоне с тихим уведомлением",
+  "@lanSyncBackgroundSyncAndroidSubtitle": {
+    "description": "Android subtitle of the background sync switch."
+  },
+  "lanSyncBatteryTitle": "Оптимизация батареи",
+  "@lanSyncBatteryTitle": {
+    "description": "Android settings row: battery optimization status for background LAN sync."
+  },
+  "lanSyncBatteryUnrestricted": "Без ограничений",
+  "@lanSyncBatteryUnrestricted": {
+    "description": "Trailing status when battery optimization is already disabled for Jotsy."
+  },
+  "lanSyncBatteryRestricted": "Ограничено",
+  "@lanSyncBatteryRestricted": {
+    "description": "Trailing status when Android battery optimization may freeze background LAN sync."
+  },
+  "lanSyncBatterySubtitle": "Разрешите работу в фоне без ограничений, чтобы система не останавливала синхронизацию",
+  "@lanSyncBatterySubtitle": {
+    "description": "Warning subtitle shown when Android battery optimization is still enabled."
+  },
+  "lanSyncAutoStartTitle": "Работа в фоне и автозапуск",
+  "@lanSyncAutoStartTitle": {
+    "description": "Android settings row: opens OEM background/auto-start permissions."
+  },
+  "lanSyncAutoStartSubtitle": "Защита от остановки Jotsy системой в фоновом режиме",
+  "@lanSyncAutoStartSubtitle": {
+    "description": "Subtitle explaining OEM background/auto-start permissions on Android."
+  },
+  "lanSyncServiceChannelName": "Синхронизация по локальной сети",
+  "@lanSyncServiceChannelName": {
+    "description": "Android notification channel name for the LAN sync background service."
+  },
+  "lanSyncServiceTitle": "Синхронизация по сети активна",
+  "@lanSyncServiceTitle": {
+    "description": "Android ongoing notification title while background LAN sync is active."
+  },
+  "lanSyncServiceIdleText": "Устройство в сети в фоновом режиме",
+  "@lanSyncServiceIdleText": {
+    "description": "Android ongoing notification body while waiting for sync in the background."
+  },
+  "lanSyncServiceSyncingText": "Синхронизация с «{name}»…",
+  "@lanSyncServiceSyncingText": {
+    "description": "Android ongoing notification body while syncing with a paired device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSyncTipBackgroundTitle": "Фоновая работа и разрешения",
+  "@lanSyncTipBackgroundTitle": {
+    "description": "Troubleshooting tip heading for background sync and OS permissions."
+  },
+  "lanSyncTipBackgroundBody": "Включите «Фоновую синхронизацию», чтобы свёрнутое окно на ПК или приложение в фоне на Android оставались в сети. На Android отключите оптимизацию батареи для Jotsy; на macOS разрешите доступ к локальной сети в системных настройках.",
+  "@lanSyncTipBackgroundBody": {
+    "description": "Troubleshooting tip body for background sync and OS permissions."
   },
   "lanSyncSyncSettings": "Синхронизировать настройки",
   "@lanSyncSyncSettings": {

@@ -193,6 +193,7 @@ void main() {
         ),
       ],
       autoSync: false,
+      backgroundSync: false,
       syncSettings: true,
       searching: true,
     );
@@ -230,6 +231,7 @@ void main() {
     expect(peer.history, hasLength(1));
     expect(view.nearby.single.platform, LanSyncPlatform.windows);
     expect(view.autoSyncEnabled, isFalse);
+    expect(view.backgroundSyncEnabled, isFalse);
     expect(view.syncSettingsEnabled, isTrue);
     expect(view.searching, isTrue);
     // 自动同步留下的标记同样算“需要确认”。
@@ -543,12 +545,47 @@ void main() {
     );
   });
 
-  test('应用生命周期：resumed 为前台，paused / hidden / detached 为后台', () {
+  test('应用生命周期：三态换算与向后兼容前台判断', () {
+    expect(
+      lanSyncLifecycleOf(AppLifecycleState.resumed),
+      LanSyncAppLifecycle.foreground,
+    );
+    expect(
+      lanSyncLifecycleOf(AppLifecycleState.paused),
+      LanSyncAppLifecycle.background,
+    );
+    expect(
+      lanSyncLifecycleOf(AppLifecycleState.hidden),
+      LanSyncAppLifecycle.background,
+    );
+    expect(
+      lanSyncLifecycleOf(AppLifecycleState.detached),
+      LanSyncAppLifecycle.detached,
+    );
+    expect(lanSyncLifecycleOf(AppLifecycleState.inactive), isNull);
+    expect(lanSyncLifecycleOf(null), isNull);
+
     expect(lanSyncForegroundOf(AppLifecycleState.resumed), isTrue);
     expect(lanSyncForegroundOf(AppLifecycleState.paused), isFalse);
     expect(lanSyncForegroundOf(AppLifecycleState.hidden), isFalse);
     expect(lanSyncForegroundOf(AppLifecycleState.detached), isFalse);
     expect(lanSyncForegroundOf(AppLifecycleState.inactive), isNull);
     expect(lanSyncForegroundOf(null), isNull);
+  });
+
+  test('后台同步常驻通知文案在全部受支持语言下非空且包含同步设备名', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final idle = lanSyncServiceNoticeOf(locale);
+      expect(idle.channelName, isNotEmpty, reason: '$locale');
+      expect(idle.title, isNotEmpty, reason: '$locale');
+      expect(idle.text, isNotEmpty, reason: '$locale');
+
+      final syncing = lanSyncServiceNoticeOf(
+        locale,
+        syncingPeerName: 'ThinkPad',
+      );
+      expect(syncing.text, contains('ThinkPad'), reason: '$locale');
+      expect(syncing.text, isNot(idle.text), reason: '$locale');
+    }
   });
 }

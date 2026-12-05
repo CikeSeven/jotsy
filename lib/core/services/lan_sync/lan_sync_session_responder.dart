@@ -100,11 +100,14 @@ extension _Responder on LanSyncSession {
   }
 
   Future<void> _sendManifest(SyncLocalSnapshot snapshot) async {
-    final bytes = lanSyncEncodeManifest(
-      snapshot.manifest,
-      snapshot.tombstoneKeys,
-      snapshot.renames,
+    final bytes = await _keepAlive(
+      () async => lanSyncEncodeManifest(
+        snapshot.manifest,
+        snapshot.tombstoneKeys,
+        snapshot.renames,
+      ),
     );
+    _checkpoint();
     if (bytes.length > kLanSyncManifestMaxBytes) {
       throw StateError('manifest too large: ${bytes.length} bytes');
     }

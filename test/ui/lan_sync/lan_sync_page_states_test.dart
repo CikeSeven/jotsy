@@ -1,5 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_network.dart';
+import 'package:node_diary/core/services/lan_sync/lan_sync_platform_bridge.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_session_view.dart';
 import 'package:node_diary/ui/lan_sync/models/lan_sync_view_state.dart';
 import 'package:node_diary/ui/lan_sync/sections/lan_sync_hero_card.dart';
@@ -38,6 +42,7 @@ void main() {
         expect(find.textContaining('附近还没有发现其他 Jotsy'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('找不到设备？'), 200);
         expect(find.text('自动同步'), findsOneWidget);
+        expect(find.text('后台同步'), findsOneWidget);
         expect(find.text('同步设置'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -246,4 +251,75 @@ void main() {
     expect(find.text('Office PC'), findsNothing);
     expect(find.textContaining('附近还没有发现其他 Jotsy'), findsOneWidget);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'Android shows battery optimization and auto-start rows under background '
+      'sync and collapses them when turned off (${brightness.name})',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        const channel = MethodChannel(LanSyncNativeChannel.channelName);
+        final recorded = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            recorded.add(call.method);
+            return switch (call.method) {
+              'isIgnoringBatteryOptimizations' => false,
+              'requestIgnoreBatteryOptimizations' => true,
+              'openAutoStartSettings' => true,
+              _ => null,
+            };
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+        final savedBridge = LanSyncPlatformBridge.instance;
+        LanSyncPlatformBridge.instance = LanSyncPlatformBridge(
+          channel: channel,
+          enabled: true,
+          isAndroid: true,
+        );
+        addTearDown(() => LanSyncPlatformBridge.instance = savedBridge);
+
+        final controller = FakeLanSyncController();
+        await pumpLanSyncPage(tester, controller, brightness: brightness);
+        await tester.scrollUntilVisible(find.text('找不到设备？'), 200);
+
+        expect(find.text('后台同步'), findsOneWidget);
+        expect(find.text('忽略电池优化'), findsOneWidget);
+        expect(find.text('已受限'), findsOneWidget);
+        expect(find.text('后台运行与自启动管理'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('忽略电池优化'));
+        await tester.tap(find.text('忽略电池优化'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('后台运行与自启动管理'));
+        await tester.tap(find.text('后台运行与自启动管理'));
+        await tester.pumpAndSettle();
+        expect(
+          recorded,
+          containsAll(<String>[
+            'isIgnoringBatteryOptimizations',
+            'requestIgnoreBatteryOptimizations',
+            'openAutoStartSettings',
+          ]),
+        );
+
+        // 关掉后台同步后，电池优化与自启动子项收起隐藏。
+        controller.stateNotifier.value = controller.stateNotifier.value
+            .copyWith(backgroundSyncEnabled: false);
+        await tester.pumpAndSettle();
+        expect(find.text('忽略电池优化'), findsNothing);
+        expect(find.text('后台运行与自启动管理'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

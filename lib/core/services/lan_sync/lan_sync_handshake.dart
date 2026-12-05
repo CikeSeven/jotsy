@@ -59,6 +59,7 @@ class LanSyncHandshake {
     this.stepTimeout = const Duration(seconds: 15),
     this.sasTimeout = const Duration(seconds: 60),
     this.lingerTimeout = const Duration(seconds: 2),
+    this.writeTimeout = const Duration(seconds: 30),
   });
 
   final LanSyncIdentity identity;
@@ -72,6 +73,9 @@ class LanSyncHandshake {
 
   /// 发出拒绝或关闭帧后等对方收尾的上限。
   final Duration lingerTimeout;
+
+  /// 建立后的加密信道单帧 flush 超时上限。
+  final Duration writeTimeout;
 
   /// 作为发起方握手。
   Future<LanSyncHandshakeResult> initiate(
@@ -212,6 +216,7 @@ class _Run {
         sender: _isInitiator ? LanSyncRole.responder : LanSyncRole.initiator,
       ),
       lingerTimeout: config.lingerTimeout,
+      writeTimeout: config.writeTimeout,
     );
     return (transcript: hash, sasCode: keys.sasCode);
   }

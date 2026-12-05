@@ -40,8 +40,11 @@ abstract interface class LanSyncUiController {
   /// 手动输入地址与扫码。
   Future<void> setDiscoverable(bool discoverable);
 
-  /// 全局“自动同步”开关：应用在前台时与已配对设备自动同步。
+  /// 全局“自动同步”开关：已配对设备在线或数据变化时自动同步。
   Future<void> setAutoSync(bool enabled);
+
+  /// “后台同步”开关：有已配对设备时切到后台 / 最小化仍保持在线并同步。
+  Future<void> setBackgroundSync(bool enabled);
 
   /// “同步设置”开关：两台设备都开启时才同步设置（docs §0）。
   Future<void> setSyncSettings(bool enabled);

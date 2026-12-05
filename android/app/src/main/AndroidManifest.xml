@@ -7,6 +7,11 @@
          还要单独声明该类型的权限。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- 后台局域网同步：connectedDevice 前台服务（由已声明的 CHANGE_WIFI_MULTICAST_STATE
+         满足 Android 14+ 前置权限校验，不受 Android 15+ dataSync 6 小时配额限制），
+         以及同步传输期间短时持有的部分唤醒锁。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- 局域网同步的设备发现（组播锁）与扫码配对 -->
@@ -326,6 +331,11 @@
             android:name=".RecordingForegroundService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <!-- 局域网同步后台保活前台服务：保持进程不被系统冻结、维持局域网发现与监听。 -->
+        <service
+            android:name=".LanSyncForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <!-- 分享日记到指定应用：只暴露 cacheDir/diary_share/ 下的暂存图片。 -->
         <provider
             android:name=".DiaryShareFileProvider"

@@ -83,6 +83,11 @@ class InertLanSyncUiController implements LanSyncUiController {
   }
 
   @override
+  Future<void> setBackgroundSync(bool enabled) async {
+    _state.value = _state.value.copyWith(backgroundSyncEnabled: enabled);
+  }
+
+  @override
   Future<void> setSyncSettings(bool enabled) async {
     _state.value = _state.value.copyWith(syncSettingsEnabled: enabled);
   }

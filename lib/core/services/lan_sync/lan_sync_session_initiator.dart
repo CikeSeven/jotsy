@@ -101,7 +101,9 @@ extension _Initiator on LanSyncSession {
     await for (final chunk in blob.data.timeout(_timeouts.silence)) {
       bytes.add(chunk);
     }
-    final decoded = lanSyncDecodeManifest(bytes.takeBytes());
+    final decoded = await _keepAlive(
+      () async => lanSyncDecodeManifest(bytes.takeBytes()),
+    );
     return SyncPlanSideData(
       deviceId: peer.deviceId,
       manifest: decoded.manifest,

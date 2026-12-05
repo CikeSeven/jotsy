@@ -148,4 +148,80 @@ void main() {
     timers.advance(const Duration(minutes: 5));
     expect(started, isEmpty);
   });
+
+  test('瞬态失败按指数退避自动重试且不消耗 60 秒成功冷却，达上限后停止', () {
+    final auto = scheduler('peer-a')..peerOnline('peer-b');
+    expect(started, ['peer-b']);
+
+    // 第 1 次失败 → 15s 后重试
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(seconds: 14));
+    expect(started, hasLength(1));
+    timers.advance(const Duration(seconds: 1));
+    expect(started, hasLength(2));
+
+    // 第 2 次失败 → 30s 后重试
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(seconds: 29));
+    expect(started, hasLength(2));
+    timers.advance(const Duration(seconds: 1));
+    expect(started, hasLength(3));
+
+    // 第 3 次失败 → 60s 后重试
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(seconds: 59));
+    expect(started, hasLength(3));
+    timers.advance(const Duration(seconds: 1));
+    expect(started, hasLength(4));
+
+    // 第 4 次失败 → 120s 后重试
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(seconds: 119));
+    expect(started, hasLength(4));
+    timers.advance(const Duration(seconds: 1));
+    expect(started, hasLength(5));
+
+    // 超过最大重试次数（4 次）不再自动重试。
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(minutes: 10));
+    expect(started, hasLength(5));
+
+    // 网络恢复清零退避计数并立刻重新触发。
+    auto.networkRecovered();
+    expect(started, hasLength(6));
+  });
+
+  test('非瞬态失败不重试；收到对端来连取消排队中的重试', () {
+    final auto = scheduler('peer-a')..peerOnline('peer-b');
+    expect(started, hasLength(1));
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: false);
+    timers.advance(const Duration(minutes: 5));
+    expect(started, hasLength(1));
+
+    // 再次触发并瞬态失败，排队 15s 重试；途中对端连入则取消重试。
+    auto.peerOnline('peer-b');
+    expect(started, hasLength(2));
+    auto.autoSessionFinished('peer-b', succeeded: false, retryable: true);
+    timers.advance(const Duration(seconds: 5));
+    auto.sessionArrived('peer-b');
+    timers.advance(const Duration(minutes: 2));
+    expect(started, hasLength(2));
+  });
+
+  test('多设备接力：excludePeerId 排除来源设备、触发其余在线设备', () {
+    online = {'peer-b', 'peer-c'};
+    eligible = {'peer-b', 'peer-c'};
+    final auto = scheduler('peer-a')..localDataChanged(excludePeerId: 'peer-b');
+    timers.advance(const Duration(seconds: 20));
+    expect(started, ['peer-c']);
+
+    // 去抖期内又收到来自另一台设备的接力 → 合并为不排除任何人。
+    started.clear();
+    timers.advance(const Duration(seconds: 60));
+    auto
+      ..localDataChanged(excludePeerId: 'peer-b')
+      ..localDataChanged(excludePeerId: 'peer-c');
+    timers.advance(const Duration(seconds: 20));
+    expect(started, ['peer-b', 'peer-c']);
+  });
 }

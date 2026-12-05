@@ -81,6 +81,10 @@ class FakeLanSyncController implements LanSyncUiController {
       calls.add('autoSync:$enabled');
 
   @override
+  Future<void> setBackgroundSync(bool enabled) async =>
+      calls.add('backgroundSync:$enabled');
+
+  @override
   Future<void> setSyncSettings(bool enabled) async =>
       calls.add('syncSettings:$enabled');
 

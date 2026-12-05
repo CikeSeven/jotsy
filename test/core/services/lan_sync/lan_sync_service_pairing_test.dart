@@ -165,10 +165,14 @@ void main() {
       throwsA(isA<SocketException>()),
     );
 
+    // 没配对时即使默认开启后台同步，也绝不启动原生保活。
+    expect(a.keepAliveCalls, isEmpty);
+
     a.service.attachPage();
     b.service.attachPage();
     await waitUntil(() => a.port != null && b.port != null);
     await pairDevices(a, b);
+    await waitUntil(() => b.keepAliveCalls.contains(true));
     a.service.detachPage();
     b.service.detachPage();
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -177,14 +181,50 @@ void main() {
     expect(a.discovery.running && b.discovery.running, isTrue);
     expect((await a.service.syncNow(b.id))!.failure, isNull);
 
-    // 取消配对、又没有页面：再次全部停掉。
+    // 取消配对、又没有页面：再次全部停掉并关闭后台保活。
     await a.service.forgetPeer(b.id);
     await waitUntil(() => a.port == null && !a.discovery.running);
-    // 后台一律停掉。
-    b.service.setForeground(false);
+    expect(a.keepAliveCalls.last, isFalse);
+
+    // B 仍有已配对设备且默认开启“后台同步”：退至后台继续监听，信标切为后台 6 秒节拍，
+    // 仍能响应对方同步，但绝不接受传入配对请求。
+    b.service.setLifecycle(LanSyncAppLifecycle.background);
+    await waitUntil(
+      () =>
+          b.discovery.interval ==
+          const LanSyncServiceTimings().backgroundBeaconInterval,
+    );
+    expect(b.port, isNotNull);
+    expect(b.discovery.running, isTrue);
+
+    // 关闭“后台同步”：后台立刻停止监听、发现与原生保活；回到前台恢复。
+    await b.service.setBackgroundSync(false);
     await waitUntil(() => b.port == null && !b.discovery.running);
-    b.service.setForeground(true);
+    expect(b.keepAliveCalls.last, isFalse);
+    b.service.setLifecycle(LanSyncAppLifecycle.foreground);
     await waitUntil(() => b.port != null && b.discovery.running);
+
+    // 重新开启“后台同步”，但应用进入 detached（退出进程）时一律停止。
+    await b.service.setBackgroundSync(true);
+    await waitUntil(() => b.keepAliveCalls.last == true);
+    b.service.setLifecycle(LanSyncAppLifecycle.detached);
+    await waitUntil(() => b.port == null && !b.discovery.running);
+    expect(b.keepAliveCalls.last, isFalse);
+  });
+
+  test('后台保活运行期间仍拒绝传入的核对码配对请求', () async {
+    final a = await device('alpha');
+    final b = await device('beta');
+    final c = await device('gamma');
+    await pairDevices(c, b);
+    // 即使页面引用尚未释放，一旦进入后台就拒绝传入配对。
+    b.service.setLifecycle(LanSyncAppLifecycle.background);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(b.port, isNotNull);
+    a.see(b);
+    final outgoing = a.service.pairWith(b.id)!;
+    expect((await outgoing.finished).failure, LanSyncFailure.declined);
+    expect(b.events.whereType<LanSyncPairingStarted>(), isEmpty);
   });
 
   test('身份损坏重建：已配对设备与同步状态清空，偏好保留', () async {

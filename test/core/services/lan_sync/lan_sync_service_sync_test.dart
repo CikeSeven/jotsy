@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -347,5 +348,88 @@ void main() {
     final row = await b.data.db.select(b.data.db.diaries).getSingle();
     expect(row.title, 'restored');
     expect(a.peerState(b)!.device.restoredPending, isFalse);
+  });
+
+  test('Happy Eyeballs 错峰并行连接：首选地址挂起时，次选地址快速胜出且迟到套接字被销毁', () async {
+    final (a, b) = await pairedPair();
+    await seedDiary(b.data.db, 'he-1', title: '并行连上');
+    // 给 A 塞入主地址（黑洞）+ 备用地址（真实回环）。
+    a.discovery.see(
+      b.discovery.beacon!(),
+      address: InternetAddress('192.0.2.1'),
+      alternateAddresses: [InternetAddress.loopbackIPv4],
+    );
+    final primaryStall = Completer<Socket>();
+    final attempted = <String>[];
+    a.customConnect = (host, port, timeout) async {
+      attempted.add(host);
+      if (host == '192.0.2.1') return primaryStall.future;
+      return Socket.connect(host, port, timeout: timeout);
+    };
+
+    final syncing = sync(a, b);
+    // 等待首选发起，然后推进 300ms 错峰时间发起备用地址。
+    await waitUntil(() => attempted.contains('192.0.2.1'));
+    timers.advance(const Duration(milliseconds: 300));
+    final result = await syncing;
+    expect(result.failure, isNull);
+    expect(attempted, ['192.0.2.1', '127.0.0.1']);
+    expect(await diaryIds(a.data), {'he-1'});
+
+    // 迟到的首选连接完成时必须被自动销毁，不泄漏套接字。
+    final lateServer = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(lateServer.close);
+    final latePeerClosed = Completer<void>();
+    lateServer.listen((sock) {
+      sock.listen(
+        (_) {},
+        onDone: () {
+          if (!latePeerClosed.isCompleted) latePeerClosed.complete();
+        },
+      );
+    });
+    final lateClient = await Socket.connect(
+      InternetAddress.loopbackIPv4,
+      lateServer.port,
+    );
+    primaryStall.complete(lateClient);
+    await latePeerClosed.future.timeout(const Duration(seconds: 3));
+  });
+
+  test('传输防休眠锁在会话起止时成对开关（含失败路径）', () async {
+    final (a, b) = await pairedPair();
+    a.transferLockCalls.clear();
+    b.transferLockCalls.clear();
+    final ok = await sync(a, b);
+    expect(ok.failure, isNull);
+    await waitUntil(() => b.transferLockCalls.length >= 2);
+    expect(a.transferLockCalls, [true, false]);
+    expect(b.transferLockCalls, [true, false]);
+
+    a.transferLockCalls.clear();
+    a.blockOutgoing = true;
+    final failed = await sync(a, b);
+    expect(failed.failure, LanSyncFailure.unreachable);
+    expect(a.transferLockCalls, [true, false]);
+  });
+
+  test('服务端套接字意外关闭后自动重绑，之后同步照常成功', () async {
+    final (a, b) = await pairedPair();
+    final originalPort = b.port!;
+    final originalBinds = b.binds;
+    // 模拟系统切网 / 休眠导致监听套接字意外断开。
+    await b.lastServerSocket!.close();
+    await waitUntil(() => b.port == null);
+    // 推进 serverRecoverDelay（1s）自动重绑。
+    timers.advance(const Duration(seconds: 1));
+    await waitUntil(() => b.port != null && b.binds > originalBinds);
+    expect(b.port, isNotNull);
+    // 用新信标通知 A 后同步成功。
+    a.see(b);
+    await seedDiary(b.data.db, 'rebound', title: '重绑成功');
+    final result = await sync(a, b);
+    expect(result.failure, isNull);
+    expect(await diaryIds(a.data), {'rebound'});
+    expect(originalPort, greaterThan(0));
   });
 }

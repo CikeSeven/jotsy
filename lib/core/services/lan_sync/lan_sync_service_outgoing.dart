@@ -54,6 +54,8 @@ extension _Outgoing on LanSyncService {
       role: LanSyncRole.initiator,
       automatic: automatic,
     );
+    _refreshBackgroundNotice();
+    unawaited(_setTransferLock(true));
     _publish();
     final LanSyncSessionResult result;
     try {
@@ -61,6 +63,8 @@ extension _Outgoing on LanSyncService {
     } finally {
       _active = null;
       active.finish();
+      unawaited(_setTransferLock(false));
+      _refreshBackgroundNotice();
       _publish();
     }
     await _finishSession(result, firstSync: firstSync);
@@ -130,35 +134,117 @@ extension _Outgoing on LanSyncService {
     return session.run();
   }
 
-  /// 连接候选：在线时信标的地址与端口在前，其次上次连上的地址。
+  /// 连接候选：在线时信标的主地址与同设备备用网卡地址在前，其次上次连上的地址，
+  /// 以及默认端口兜底（对方上次因端口冲突退到随机端口、重启后恢复默认端口时可直接连上）。
   List<(String, int)> _targetsOf(LanSyncPairedDevice device) {
     final presence = _presence[device.deviceId];
-    final targets = <(String, int)>[
-      if (presence != null) (presence.address.address, presence.beacon.port),
-    ];
+    final targets = <(String, int)>[];
+    void addTarget(String host, int port) {
+      final candidate = (host, port);
+      if (!targets.contains(candidate)) targets.add(candidate);
+    }
+
+    if (presence != null) {
+      for (final addr in presence.allAddresses) {
+        addTarget(addr.address, presence.beacon.port);
+      }
+    }
     final host = device.lastHost;
     final port = device.lastPort;
-    if (host != null && port != null && !targets.contains((host, port))) {
-      targets.add((host, port));
+    if (host != null && port != null) {
+      addTarget(host, port);
+      if (hooks.preferredPort > 0 && port != hooks.preferredPort) {
+        addTarget(host, hooks.preferredPort);
+      }
     }
     return targets;
   }
 
-  /// 依次尝试候选地址，返回第一个连上的；都连不上（或期间取消）为 null。
+  /// 并发错峰探测候选地址（Happy Eyeballs）：首选地址立刻连接；若在
+  /// [LanSyncServiceTimings.connectStagger] 内未连通（如防火墙静默丢包）
+  /// 则并行发起下一个候选；当前候选快速失败时不等错峰直接起下一个；首个连上
+  /// 的胜出并立刻销毁其余迟到连接。
   Future<_Connected?> _connectAny(
     List<(String, int)> targets,
     bool Function() cancelled,
   ) async {
-    for (final (host, port) in targets) {
-      if (cancelled()) return null;
+    if (targets.isEmpty || cancelled()) return null;
+    if (targets.length == 1) {
+      final (host, port) = targets.first;
       try {
         final socket = await hooks.connect(host, port, timings.connectTimeout);
+        if (cancelled()) {
+          socket.destroy();
+          return null;
+        }
+        hooks.configureSocket(socket);
         return (socket: socket, host: host, port: port);
       } on Object catch (error) {
         debugPrint('LAN sync connect $host:$port failed: $error');
+        return null;
       }
     }
-    return null;
+    final winner = Completer<_Connected?>();
+    Timer? stagger;
+    var nextIndex = 0;
+    var inFlight = 0;
+
+    void finish(_Connected? result) {
+      stagger?.cancel();
+      stagger = null;
+      if (!winner.isCompleted) winner.complete(result);
+    }
+
+    late void Function() launchNext;
+    launchNext = () {
+      stagger?.cancel();
+      stagger = null;
+      if (winner.isCompleted) return;
+      if (cancelled()) {
+        finish(null);
+        return;
+      }
+      if (nextIndex >= targets.length) {
+        if (inFlight == 0) finish(null);
+        return;
+      }
+      final (host, port) = targets[nextIndex++];
+      inFlight++;
+      if (nextIndex < targets.length) {
+        stagger = hooks.timer(timings.connectStagger, launchNext);
+      }
+      hooks
+          .connect(host, port, timings.connectTimeout)
+          .then(
+            (Socket socket) {
+              inFlight--;
+              if (winner.isCompleted || cancelled()) {
+                socket.destroy();
+                if (!winner.isCompleted) finish(null);
+                return;
+              }
+              hooks.configureSocket(socket);
+              finish((socket: socket, host: host, port: port));
+            },
+            onError: (Object error) {
+              inFlight--;
+              debugPrint('LAN sync connect $host:$port failed: $error');
+              if (winner.isCompleted) return;
+              if (cancelled()) {
+                finish(null);
+                return;
+              }
+              if (nextIndex < targets.length) {
+                launchNext();
+              } else if (inFlight == 0) {
+                finish(null);
+              }
+            },
+          );
+    };
+
+    launchNext();
+    return winner.future;
   }
 
   /// 按地址连接：先当作已配对设备握手——对方认得本机且本机认得对方就直接

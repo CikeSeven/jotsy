@@ -361,4 +361,66 @@ void main() {
     final right = LanSyncFrameCipher(key: _i2r, sender: LanSyncRole.initiator);
     expect(utf8.decode(right.open(body)), 'payload');
   });
+
+  test('writeTimeout aborts a stalled socket flush promptly', () async {
+    final (client, server) = await loopbackPair();
+    addTearDown(server.destroy);
+    final stalling = _StallingFlushSocket(client);
+    final channel = LanSyncChannel.establish(
+      socket: stalling,
+      reader: LanSyncFrameReader(stalling),
+      sendCipher: LanSyncFrameCipher(key: _i2r, sender: LanSyncRole.initiator),
+      receiveCipher: LanSyncFrameCipher(
+        key: _r2i,
+        sender: LanSyncRole.responder,
+      ),
+      lingerTimeout: const Duration(milliseconds: 100),
+      writeTimeout: const Duration(milliseconds: 80),
+    )..start();
+    await expectLater(
+      channel.send(LanSyncMessage('stuck')),
+      throwsA(_channelError(LanSyncChannelError.connectionLost)),
+    );
+    expect(stalling.destroyed, isTrue);
+    expect(channel.isClosed, isTrue);
+  });
+}
+
+/// 包装真实套接字，但让 [flush] 永不完成，模拟 Wi-Fi 半开黑洞下写缓冲塞满挂死。
+class _StallingFlushSocket implements Socket {
+  _StallingFlushSocket(this._inner);
+
+  final Socket _inner;
+  bool destroyed = false;
+
+  @override
+  Future<void> flush() => Completer<void>().future;
+
+  @override
+  void destroy() {
+    destroyed = true;
+    _inner.destroy();
+  }
+
+  @override
+  void add(List<int> data) => _inner.add(data);
+
+  @override
+  Future<void> get done => _inner.done;
+
+  @override
+  StreamSubscription<Uint8List> listen(
+    void Function(Uint8List event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _inner.listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -264,11 +264,23 @@ class LanSyncSession {
     return _write(() => _channel.send(LanSyncMessage(type, fields)));
   }
 
-  /// 信道写入。套接字在本机被销毁、信道还没察觉时，底层 IOSink 会抛
-  /// StateError——那就是连接断了，按断线处理而不是协议错误。
+  /// 信道写入。
+  ///
+  /// - 套接字在本机被销毁、信道还没察觉时，底层 IOSink 会抛 StateError——按断线处理；
+  /// - 写入大文件或慢链路上阻塞期间若收到对方发来的 `sync.abort`，立刻销毁信道打断
+  ///   挂起的 flush，避免对方已经中止、本机却继续把剩余几十 MB 塞进死套接字。
   Future<void> _write(Future<void> Function() write) async {
+    if (_inbox.peerStop != null) throw _inbox.peerStop!;
+    final work = write();
+    work.ignore();
     try {
-      await write();
+      await Future.any<void>(<Future<void>>[
+        work,
+        _inbox.whenPeerAborted.then((_) {
+          _channel.destroy();
+          throw _inbox.peerStop!;
+        }),
+      ]);
     } on StateError catch (error) {
       throw LanSyncChannelException(
         LanSyncChannelError.connectionLost,

@@ -26,19 +26,42 @@ extension _Server on LanSyncService {
       }
     }
     if (bound == null) return;
+    final server = bound;
     if (_disposed || !_networkWanted || _server != null) {
-      await bound.close();
+      await server.close();
       return;
     }
-    _server = bound;
-    _port = bound.port;
-    _serverSubscription = bound.listen(
+    _server = server;
+    _port = server.port;
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = null;
+    _serverSubscription = server.listen(
       _accept,
       onError: (Object error) => debugPrint('LAN sync server error: $error'),
+      onDone: () => _onServerClosed(server),
     );
   }
 
+  /// 监听套接字被系统意外关闭（网络栈重置、休眠恢复等）时自动重绑。
+  void _onServerClosed(ServerSocket closed) {
+    if (_disposed || !identical(_server, closed)) return;
+    debugPrint('LAN sync server closed unexpectedly, scheduling rebind.');
+    _server = null;
+    _serverSubscription = null;
+    _publish();
+    if (!_networkWanted) return;
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = hooks.timer(timings.serverRecoverDelay, () {
+      _serverRecoverTimer = null;
+      if (!_disposed && _networkWanted && _server == null) {
+        _updateNetwork();
+      }
+    });
+  }
+
   Future<void> _stopServer() async {
+    _serverRecoverTimer?.cancel();
+    _serverRecoverTimer = null;
     final server = _server;
     _server = null;
     await _serverSubscription?.cancel();
@@ -51,6 +74,7 @@ extension _Server on LanSyncService {
       socket.destroy();
       return;
     }
+    hooks.configureSocket(socket);
     _handshakesInFlight++;
     // 登记为后台任务：握手之后的配对存档、响应方会话与它结束后的记账都在
     // 里面，[LanSyncService.dispose] 等它写完。
@@ -111,7 +135,10 @@ extension _Server on LanSyncService {
     LanSyncPeerHello peer,
     _IncomingPairing slot,
   ) {
-    if (_disposed || _attachments == 0 || !_foreground || _pairing != null) {
+    if (_disposed ||
+        _attachments == 0 ||
+        _lifecycle != LanSyncAppLifecycle.foreground ||
+        _pairing != null) {
       return Future<bool>.value(false);
     }
     final pairing = LanSyncPairing._(
@@ -199,7 +226,7 @@ extension _Server on LanSyncService {
       ),
       syncSettings: _syncSettings,
       acceptAutomatic:
-          _foreground &&
+          _syncActive &&
           prefs.autoSync &&
           device.autoSync &&
           !device.needsAttention,
@@ -227,6 +254,8 @@ extension _Server on LanSyncService {
       automatic: false,
     );
     active.attach(session, _publish);
+    _refreshBackgroundNotice();
+    unawaited(_setTransferLock(true));
     final LanSyncSessionResult outcome;
     try {
       await _notePeerHello(result.peer);
@@ -234,6 +263,8 @@ extension _Server on LanSyncService {
     } finally {
       _active = null;
       active.finish();
+      unawaited(_setTransferLock(false));
+      _refreshBackgroundNotice();
       _publish();
     }
     await noteAddress();

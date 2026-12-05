@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/lan_sync/lan_sync_service_config.dart';
+import '../../../core/services/settings_service.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
 import '../../diaries/pages/edit_diary_page.dart';
 import '../controllers/engine_lan_sync_ui_controller.dart';
@@ -45,16 +47,30 @@ final lanSyncControllerProvider = Provider<LanSyncUiController>((Ref ref) {
       fonts: fonts,
     ),
     platform: currentLanSyncPlatform(),
-    foreground: lanSyncForegroundOf(binding.lifecycleState) ?? true,
+    lifecycle:
+        lanSyncLifecycleOf(binding.lifecycleState) ??
+        LanSyncAppLifecycle.foreground,
   );
   final lifecycle = AppLifecycleListener(
     binding: binding,
     onStateChange: (AppLifecycleState state) {
-      final foreground = lanSyncForegroundOf(state);
-      if (foreground != null) controller.setForeground(foreground);
+      final next = lanSyncLifecycleOf(state);
+      if (next != null) controller.setLifecycle(next);
     },
   );
+  var disposed = false;
+  SettingsService? resolvedSettings;
+  void onLocaleChanged() => controller.refreshServiceNotice();
+  unawaited(
+    settings.then((SettingsService service) {
+      if (disposed) return;
+      resolvedSettings = service;
+      service.localeNotifier.addListener(onLocaleChanged);
+    }),
+  );
   ref.onDispose(() {
+    disposed = true;
+    resolvedSettings?.localeNotifier.removeListener(onLocaleChanged);
     lifecycle.dispose();
     unawaited(controller.dispose());
   });

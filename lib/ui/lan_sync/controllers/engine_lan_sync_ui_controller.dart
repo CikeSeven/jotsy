@@ -49,8 +49,8 @@ import '../models/lan_sync_view_state.dart';
 
 part 'engine_lan_sync_ui_controller_link.dart';
 
-/// 应用生命周期 → 引擎的前后台：resumed 为前台；paused / hidden / detached
-/// 为后台；inactive（桌面窗口失焦、来电浮层）界面仍看得见，不改变。
+/// 应用生命周期 → 引擎的前后台（旧接口兼容）：resumed 为前台；paused / hidden /
+/// detached 为后台；inactive（桌面窗口失焦、来电浮层）不改变。
 bool? lanSyncForegroundOf(AppLifecycleState? state) {
   return switch (state) {
     AppLifecycleState.resumed => true,
@@ -61,13 +61,34 @@ bool? lanSyncForegroundOf(AppLifecycleState? state) {
   };
 }
 
+/// 应用生命周期 → 引擎的三态生命周期：
+/// - `resumed` → 前台；
+/// - `paused` / `hidden` → 后台（开启“后台同步”且有已配对设备时保持在线与同步）；
+/// - `detached` → 分离（应用退出，一律停止网络与保活）；
+/// - `inactive` / null → 不改变。
+LanSyncAppLifecycle? lanSyncLifecycleOf(AppLifecycleState? state) {
+  return switch (state) {
+    AppLifecycleState.resumed => LanSyncAppLifecycle.foreground,
+    AppLifecycleState.paused ||
+    AppLifecycleState.hidden => LanSyncAppLifecycle.background,
+    AppLifecycleState.detached => LanSyncAppLifecycle.detached,
+    AppLifecycleState.inactive || null => null,
+  };
+}
+
 /// 见文件头注释。
 class EngineLanSyncUiController implements LanSyncUiController {
   EngineLanSyncUiController({
     required Future<LanSyncService> Function() createService,
     required LanSyncPlatform platform,
-    this._foreground = true,
-  }) : _state = ValueNotifier<LanSyncViewState>(
+    bool? foreground,
+    LanSyncAppLifecycle? lifecycle,
+  }) : _lifecycle =
+           lifecycle ??
+           (foreground == false
+               ? LanSyncAppLifecycle.background
+               : LanSyncAppLifecycle.foreground),
+       _state = ValueNotifier<LanSyncViewState>(
          LanSyncViewState(
            local: LanSyncLocalDeviceView(name: '', platform: platform),
          ),
@@ -90,7 +111,7 @@ class EngineLanSyncUiController implements LanSyncUiController {
   StreamSubscription<LanSyncEngineEvent>? _engineEvents;
   bool _disposed = false;
   Future<void>? _disposing;
-  bool _foreground;
+  LanSyncAppLifecycle _lifecycle;
   int _attachments = 0;
 
   /// 二维码面板开着、要一张码（[issueQrTicket] 之后、[revokeQrTicket] 之前）。
@@ -131,10 +152,22 @@ class EngineLanSyncUiController implements LanSyncUiController {
     _qr.value = lanSyncQrTicketOf(issued);
   }
 
-  /// 应用前后台（由装配处的生命周期监听转来，见 [lanSyncForegroundOf]）。
-  void setForeground(bool foreground) {
-    _foreground = foreground;
-    _engineOrNull?.setForeground(foreground);
+  /// 应用前后台（向后兼容入口）。
+  void setForeground(bool foreground) => setLifecycle(
+    foreground
+        ? LanSyncAppLifecycle.foreground
+        : LanSyncAppLifecycle.background,
+  );
+
+  /// 应用生命周期（由装配处的生命周期监听转来，见 [lanSyncLifecycleOf]）。
+  void setLifecycle(LanSyncAppLifecycle lifecycle) {
+    _lifecycle = lifecycle;
+    _engineOrNull?.setLifecycle(lifecycle);
+  }
+
+  /// 界面语言切换后刷新 Android 后台同步前台服务的通知文案。
+  void refreshServiceNotice() {
+    _engineOrNull?.refreshServiceNotice();
   }
 
   @override
@@ -161,6 +194,10 @@ class EngineLanSyncUiController implements LanSyncUiController {
   @override
   Future<void> setAutoSync(bool enabled) =>
       _run('setAutoSync', (s) => s.setAutoSync(enabled));
+
+  @override
+  Future<void> setBackgroundSync(bool enabled) =>
+      _run('setBackgroundSync', (s) => s.setBackgroundSync(enabled));
 
   @override
   Future<void> setSyncSettings(bool enabled) =>

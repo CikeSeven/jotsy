@@ -25,10 +25,12 @@ void main() {
 
   test('往返：偏好、已配对设备、同步记录写进文件再读出相同', () async {
     final store = await LanSyncStore.open(dir);
+    expect(store.prefs.backgroundSync, isTrue);
     await store.updatePrefs(
       (prefs) => prefs.copyWith(
         deviceName: () => 'ThinkPad',
         discoverable: false,
+        backgroundSync: false,
         syncSettings: true,
       ),
     );
@@ -73,6 +75,7 @@ void main() {
     expect(first.receivedOthers, 3);
     expect(first.sentOthers, 4);
     expect(reopened.prefs.deviceName, 'ThinkPad');
+    expect(reopened.prefs.backgroundSync, isFalse);
     expect(reopened.peer('a')!.alias, '客厅');
     expect(reopened.peer('a')!.needsAttention, isTrue);
     expect(
@@ -111,6 +114,7 @@ void main() {
     expect(store.prefs.deviceName, isNull);
     expect(store.prefs.discoverable, isTrue);
     expect(store.prefs.autoSync, isFalse);
+    expect(store.prefs.backgroundSync, isTrue);
     expect(store.data.value.peers.map((d) => d.deviceId), ['ok']);
     final ok = store.peer('ok')!;
     expect(ok.name, 'ok');

@@ -124,6 +124,11 @@ class _TroubleshootSheet extends StatelessWidget {
           body: l10n.lanSyncTipOpenPageBody,
         ),
         _Tip(
+          icon: FontAwesomeIcons.bolt,
+          title: l10n.lanSyncTipBackgroundTitle,
+          body: l10n.lanSyncTipBackgroundBody,
+        ),
+        _Tip(
           icon: FontAwesomeIcons.windows,
           title: l10n.lanSyncTipWindowsTitle,
           body: l10n.lanSyncTipWindowsBody,

@@ -136,6 +136,7 @@ LanSyncViewState lanSyncViewStateOf(LanSyncEngineState state) {
         ),
     ],
     autoSyncEnabled: state.autoSync,
+    backgroundSyncEnabled: state.backgroundSync,
     syncSettingsEnabled: state.syncSettings,
     searching: state.searching,
   );

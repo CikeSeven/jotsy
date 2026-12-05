@@ -249,4 +249,147 @@ void main() {
     expect(conflictLarge.result.conflictCopies, hasLength(1));
     expect(conflictLarge.result.conflictCopies.single.entity, SyncEntity.draft);
   });
+
+  test('开启后台同步时退至后台仍保持在线并自动同步，关闭后后台停止', () async {
+    await small.service.syncNow(large.id);
+    await nthSession(small, 1);
+    await nthSession(large, 1);
+
+    // 模拟桌面窗口最小化 / 切换工作区（hidden → background）。
+    small.service.detachPage();
+    large.service.detachPage();
+    small.service.setLifecycle(LanSyncAppLifecycle.background);
+    large.service.setLifecycle(LanSyncAppLifecycle.background);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(small.port, isNotNull);
+    expect(large.port, isNotNull);
+
+    final before = timers.pendingCount;
+    await seedDiary(small.data.db, 'bg-entry', title: '后台写日记');
+    await waitUntil(() => timers.pendingCount > before);
+    timers.advance(const Duration(seconds: 20));
+    final auto = await nthSession(small, 2);
+    expect(auto.result.automatic, isTrue);
+    expect(auto.result.failure, isNull);
+    await nthSession(large, 2);
+    expect(await diaryIds(large.data), {'bg-entry'});
+
+    // 关闭后台同步后退到后台立刻停网，不再同步。
+    await large.service.setBackgroundSync(false);
+    await waitUntil(() => large.port == null && !large.discovery.running);
+  });
+
+  test('自动同步遇到瞬态断网失败：不消耗 60 秒冷却，15 秒后指数退避自动重试成功', () async {
+    await seedDiary(large.data.db, 'retry-diary', title: '稍后连上');
+    small.blockOutgoing = true;
+    comesOnline(small, large);
+    final first = await nthSession(small, 1);
+    expect(first.result.automatic, isTrue);
+    expect(first.result.failure, LanSyncFailure.unreachable);
+
+    // 恢复网络，等待 15 秒退避重试（远小于 60 秒成功冷却）。
+    small.blockOutgoing = false;
+    timers.advance(const Duration(seconds: 15));
+    final second = await nthSession(small, 2);
+    expect(second.result.automatic, isTrue);
+    expect(second.result.failure, isNull);
+    expect(await diaryIds(small.data), {'retry-diary'});
+  });
+
+  test('三台设备自动接力：A 同步到 B 后，B 自动接力同步到在线的 C', () async {
+    final c = await E2eDevice.create('gamma', timers);
+    addTearDown(c.dispose);
+    await pairDevices(large, c);
+    await c.service.setAutoSync(true);
+    // 先把 A-B 与 B-C 同步对齐一次，清除首次同步状态。
+    await small.service.syncNow(large.id);
+    await nthSession(small, 1);
+    await nthSession(large, 1);
+    await large.service.syncNow(c.id);
+    await nthSession(large, 2);
+    await nthSession(c, 1);
+
+    await seedDiary(small.data.db, 'relay-1', title: '从 A 经 B 到 C');
+    // 手动把 A 同步到 B（写入 1 篇日记），B 收到变化后应自动触发接力给 C（排除 A）。
+    final before = timers.pendingCount;
+    final res = await small.service.syncNow(large.id);
+    expect(res!.failure, isNull);
+    await nthSession(large, 3);
+    await waitUntil(() => timers.pendingCount > before);
+
+    // 推过 20s 去抖 + 10s（若 B 的 deviceId 大于 C，需等 mutualRetry）。
+    timers.advance(const Duration(seconds: 20));
+    timers.advance(const Duration(seconds: 10));
+    await waitUntil(() => c.endedSessions.length >= 2);
+    expect(await diaryIds(c.data), {'relay-1'});
+  });
+
+  test('系统网络切换与休眠唤醒事件：防抖后刷新发现并重新触发自动同步', () async {
+    await seedDiary(large.data.db, 'after-wake', title: '唤醒同步');
+    // 连续推送多个系统事件，应防抖合并成一次刷新。
+    small.systemEvents.add(LanSyncSystemEvent.networkChanged);
+    small.systemEvents.add(LanSyncSystemEvent.systemWake);
+    await Future<void>.delayed(Duration.zero);
+    expect(small.discovery.refreshNetworkCalls, 0);
+    timers.advance(const Duration(milliseconds: 800));
+    await waitUntil(() => small.discovery.refreshNetworkCalls == 1);
+    final auto = await nthSession(small, 1);
+    expect(auto.result.automatic, isTrue);
+    expect(auto.result.failure, isNull);
+    expect(await diaryIds(small.data), {'after-wake'});
+  });
+
+  test('新增专注记录与打卡记录会触发自动同步并同步到对方', () async {
+    // 先准备一个打卡待办并同步到双方，再清掉建表产生的去抖计时器。
+    await small.service.setAutoSync(false);
+    final habitId = await small.data.db.createTodoHabit(
+      TodoHabitInput(
+        title: '喝水',
+        habit: TodoHabit(kind: TodoHabitKind.check, goal: 1),
+      ),
+    );
+    await small.service.syncNow(large.id);
+    await nthSession(small, 1);
+    await nthSession(large, 1);
+    timers.advance(const Duration(seconds: 20));
+    await small.service.setAutoSync(true);
+
+    // 1. 新增专注记录触发自动同步。
+    final beforeFocus = timers.pendingCount;
+    final focusId = await small.data.db.addTodoFocusSession(
+      TodoFocusInput(
+        todoId: null,
+        startedAt: DateTime.utc(2026, 12, 4, 9),
+        endedAt: DateTime.utc(2026, 12, 4, 9, 25),
+        plannedSeconds: 1500,
+        focusedSeconds: 1500,
+        outcome: TodoFocusOutcome.completed,
+      ),
+    );
+    expect(focusId, isNotNull);
+    await waitUntil(() => timers.pendingCount > beforeFocus);
+    timers.advance(const Duration(seconds: 20));
+    await nthSession(small, 2);
+    await nthSession(large, 2);
+    final remoteFocus = await large.data.db
+        .select(large.data.db.todoFocusSessions)
+        .get();
+    expect(remoteFocus.map((r) => r.sessionId), [focusId]);
+
+    // 2. 过 60 秒节流期后仅新增一条打卡记录（todoCheckins），验证触发自动同步。
+    timers.advance(const Duration(seconds: 60));
+    final beforeCheckin = timers.pendingCount;
+    final checkinId = await small.data.db.addTodoCheckin(
+      TodoCheckinInput(todoId: habitId, day: DateTime.utc(2026, 12, 4)),
+    );
+    expect(checkinId, isNotNull);
+    await waitUntil(() => timers.pendingCount > beforeCheckin);
+    timers.advance(const Duration(seconds: 20));
+    await nthSession(small, 3);
+    await nthSession(large, 3);
+    final remoteCheckins = await large.data.db
+        .select(large.data.db.todoCheckins)
+        .get();
+    expect(remoteCheckins.map((r) => r.checkinId), [checkinId]);
+  });
 }

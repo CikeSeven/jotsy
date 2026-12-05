@@ -57,23 +57,41 @@ class LanSyncAutoScheduler {
   final LanSyncTimerFactory _timer;
 
   final Map<String, DateTime> _lastAutoSession = <String, DateTime>{};
+  final Map<String, DateTime?> _previousAutoSession = <String, DateTime?>{};
   final Map<String, DateTime> _lastArrival = <String, DateTime>{};
+  final Map<String, int> _retryAttempts = <String, int>{};
   final Map<String, Timer> _peerTimers = <String, Timer>{};
   Timer? _dataTimer;
   bool _dataPending = false;
+  String? _excludedPeerId;
 
-  /// 一台已配对设备上线。
-  void peerOnline(String peerId) => _trigger(peerId);
+  /// 一台已配对设备上线：清掉之前的失败计数并触发自动同步。
+  void peerOnline(String peerId) {
+    _retryAttempts.remove(peerId);
+    _trigger(peerId);
+  }
 
-  /// 应用回到前台。
+  /// 应用回到前台或网络 / 休眠恢复：清掉失败计数，为所有在线设备重新触发。
   void resumed() {
+    _retryAttempts.clear();
     for (final peer in onlinePeers()) {
       _trigger(peer);
     }
   }
 
-  /// 本机同步范围内的数据变了（不含同步自己写入的）。
-  void localDataChanged() {
+  /// 网络切换或休眠唤醒恢复（语义同 [resumed]，供系统事件调用）。
+  void networkRecovered() => resumed();
+
+  /// 本机同步范围内的数据变了（不含同步自己写入的，或由同步收到新变化后
+  /// 接力扩散给除 [excludePeerId] 外的其余在线设备）。
+  void localDataChanged({String? excludePeerId}) {
+    if (excludePeerId == null) {
+      _excludedPeerId = null;
+    } else if (!_dataPending) {
+      _excludedPeerId = excludePeerId;
+    } else if (_excludedPeerId != excludePeerId) {
+      _excludedPeerId = null;
+    }
     _dataPending = true;
     _restartDataTimer();
   }
@@ -84,20 +102,68 @@ class LanSyncAutoScheduler {
   }
 
   /// 与 [peerId] 的一次会话开始（任一方向，含被拒绝的）：较大一方的等待据此
-  /// 判断对方已经发起过。
-  void sessionArrived(String peerId) => _lastArrival[peerId] = _clock();
+  /// 判断对方已经发起过，同时取消该设备排队的瞬时重试。
+  void sessionArrived(String peerId) {
+    _lastArrival[peerId] = _clock();
+    _retryAttempts.remove(peerId);
+    _peerTimers.remove(peerId)?.cancel();
+  }
 
-  /// 对方发起的一次自动同步跑过了：计入节流。
+  /// 对方发起的一次自动同步跑过了：计入节流并清掉本机针对它的重试计数。
   void autoSessionRan(String peerId, DateTime at) {
+    _retryAttempts.remove(peerId);
+    _peerTimers.remove(peerId)?.cancel();
     final last = _lastAutoSession[peerId];
     if (last == null || at.isAfter(last)) _lastAutoSession[peerId] = at;
   }
 
-  /// 切到后台或关闭自动同步：取消全部计时器与待同步的变化。
+  /// 本机发起的一次自动同步结束：
+  /// - 成功：清零退避计数并保留 60 秒节流；
+  /// - 瞬时可重试失败（断线、超时、连不上、忙碌、撤销窗口推迟）：不占用成功
+  ///   节流窗口，按指数退避（15s → 30s → 60s → 120s）自动补试；
+  /// - 永久 / 需人工处理的失败：清零退避计数，避免反复打扰。
+  void autoSessionFinished(
+    String peerId, {
+    required bool succeeded,
+    required bool retryable,
+  }) {
+    final hadPrevious = _previousAutoSession.containsKey(peerId);
+    final previous = _previousAutoSession.remove(peerId);
+    if (succeeded) {
+      _retryAttempts.remove(peerId);
+      _peerTimers.remove(peerId)?.cancel();
+      return;
+    }
+    if (!retryable) {
+      _retryAttempts.remove(peerId);
+      return;
+    }
+    // 瞬时失败不消耗成功节流时间：恢复之前的成功时间（没有就清掉）。
+    if (hadPrevious) {
+      if (previous == null) {
+        _lastAutoSession.remove(peerId);
+      } else {
+        _lastAutoSession[peerId] = previous;
+      }
+    }
+    if (timings.maxRetries <= 0 || !canSync(peerId)) return;
+    final attempt = (_retryAttempts[peerId] ?? 0) + 1;
+    if (attempt > timings.maxRetries) return;
+    _retryAttempts[peerId] = attempt;
+    final rawMs = timings.retryInitial.inMilliseconds * (1 << (attempt - 1));
+    final maxMs = timings.retryMax.inMilliseconds;
+    final delay = Duration(milliseconds: rawMs > maxMs ? maxMs : rawMs);
+    _schedule(peerId, delay, () => _attempt(peerId));
+  }
+
+  /// 停用网络或关闭自动同步：取消全部计时器与待同步的变化。
   void pause() {
     _dataTimer?.cancel();
     _dataTimer = null;
     _dataPending = false;
+    _excludedPeerId = null;
+    _retryAttempts.clear();
+    _previousAutoSession.clear();
     for (final timer in _peerTimers.values) {
       timer.cancel();
     }
@@ -110,8 +176,11 @@ class LanSyncAutoScheduler {
       _dataTimer = null;
       // 还在编辑：等 editingChanged 在编辑结束时重新计时。
       if (isEditing()) return;
+      final excluded = _excludedPeerId;
+      _excludedPeerId = null;
       _dataPending = false;
       for (final peer in onlinePeers()) {
+        if (peer == excluded) continue;
         _trigger(peer);
       }
     });
@@ -161,6 +230,7 @@ class LanSyncAutoScheduler {
       }
       return;
     }
+    _previousAutoSession[peerId] = last;
     _lastAutoSession[peerId] = now;
     start(peerId);
   }

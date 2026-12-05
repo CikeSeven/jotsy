@@ -23,10 +23,20 @@ import 'ai_tool_writes.dart';
 import 'ai_tools_notebook_chapters.dart';
 import '../models/ai_tool_subject.dart';
 
-/// 按名称找标签（不区分大小写）；没有时抛 [AiToolFailure]。
-Future<Tag> _tagNamed(AppDatabase database, String name) async {
+bool _isTagExcluded(AiToolContext context, String name) {
   final wanted = name.trim().toLowerCase();
-  final tags = await database.watchAllTags().first;
+  return context.prefs.privacy.excludedTagNames.any(
+    (excluded) => excluded.trim().toLowerCase() == wanted,
+  );
+}
+
+/// 按名称找标签（不区分大小写，排除 AI 隐私里排除的标签）；没有时抛 [AiToolFailure]。
+Future<Tag> _tagNamed(AiToolContext context, String name) async {
+  final wanted = name.trim().toLowerCase();
+  if (_isTagExcluded(context, name)) {
+    throw AiToolFailure('No tag named "$name". Call list_tags.');
+  }
+  final tags = await context.database.watchAllTags().first;
   for (final tag in tags) {
     if (tag.name.toLowerCase() == wanted) return tag;
   }
@@ -77,6 +87,9 @@ class CreateTagTool extends AiTool {
     Map<String, Object?> args,
   ) async {
     final name = (args['name']! as String).trim();
+    if (_isTagExcluded(context, name)) {
+      throw AiToolFailure('Tag "$name" is excluded from AI.');
+    }
     final result = await context.database.ensureTagsByName([
       (name: name, color: _color(args['color']) ?? aiDefaultTagColor),
     ]);
@@ -142,8 +155,11 @@ class RenameTagTool extends AiTool {
     Map<String, Object?> args,
   ) async {
     final database = context.database;
-    final tag = await _tagNamed(database, args['name']! as String);
+    final tag = await _tagNamed(context, args['name']! as String);
     final newName = (args['new_name'] as String?)?.trim() ?? tag.name;
+    if (_isTagExcluded(context, newName)) {
+      throw AiToolFailure('Tag "$newName" is excluded from AI.');
+    }
     final color = _color(args['color']) ?? tag.color;
     try {
       await database.updateTag(tagId: tag.id, name: newName, color: color);
@@ -216,13 +232,13 @@ class MergeTagsTool extends AiTool {
   }
 
   Future<({List<Tag> from, Tag into})> _resolve(
-    AppDatabase database,
+    AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    final into = await _tagNamed(database, args['into']! as String);
+    final into = await _tagNamed(context, args['into']! as String);
     final from = <Tag>[
       for (final name in (args['from']! as List).cast<String>())
-        await _tagNamed(database, name),
+        await _tagNamed(context, name),
     ]..removeWhere((tag) => tag.id == into.id);
     if (from.isEmpty) throw const AiToolFailure('Nothing to merge.');
     return (from: from, into: into);
@@ -233,7 +249,7 @@ class MergeTagsTool extends AiTool {
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    await _resolve(context.database, args);
+    await _resolve(context, args);
     return AiToolPreview(title: label(context.l10n, args));
   }
 
@@ -243,7 +259,7 @@ class MergeTagsTool extends AiTool {
     Map<String, Object?> args,
   ) async {
     final database = context.database;
-    final tags = await _resolve(database, args);
+    final tags = await _resolve(context, args);
     final merge = await database.mergeTags([
       for (final tag in tags.from) tag.id,
     ], tags.into.id);
@@ -314,7 +330,7 @@ class DeleteTagTool extends AiTool {
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    await _tagNamed(context.database, args['name']! as String);
+    await _tagNamed(context, args['name']! as String);
     return AiToolPreview(title: label(context.l10n, args));
   }
 
@@ -324,7 +340,7 @@ class DeleteTagTool extends AiTool {
     Map<String, Object?> args,
   ) async {
     final database = context.database;
-    final tag = await _tagNamed(database, args['name']! as String);
+    final tag = await _tagNamed(context, args['name']! as String);
     final deletion = await database.deleteTagWithSnapshot(tag.id);
     if (deletion == null) throw AiToolFailure('No tag named "${tag.name}".');
     await forgetDeletedTags(context.container, {tag.id});
@@ -499,13 +515,7 @@ class RenameNotebookTool extends AiTool {
     Map<String, Object?> args,
   ) async {
     final id = args['notebook_id']! as String;
-    if (!context.env.features.notebooks) {
-      throw const AiToolFailure('Notebooks are turned off.');
-    }
-    final notebook = (await context.notebookTree())[id];
-    if (notebook == null || notebook.isPrivate) {
-      throw const AiToolFailure('No such notebook. Call list_notebooks.');
-    }
+    final notebook = await aiOpenManualNotebook(context, id);
     try {
       await context.database.updateNotebook(
         id,

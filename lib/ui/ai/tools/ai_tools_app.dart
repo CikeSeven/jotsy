@@ -2,6 +2,7 @@
 
 import 'package:intl/intl.dart';
 
+import '../../../core/database/local_date_text.dart';
 import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../core/services/app_features.dart';
 import '../../../core/services/app_platform.dart';
@@ -9,12 +10,12 @@ import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/viewmodels/calendar_holiday_day.dart';
 import '../../calendar/viewmodels/calendar_lunar_day.dart';
-import '../controllers/ai_privacy_gate.dart';
 import '../models/ai_tool_subject.dart';
 import '../viewmodels/ai_tool_facts.dart';
 import 'ai_destinations.dart';
 import 'ai_tool.dart';
 import 'ai_tool_template_parts.dart';
+import 'ai_tools_images.dart';
 
 /// 今天的日期（含农历、节气、法定节假日）、平台、界面语言、开启的功能与
 /// 用户的心情选项。模型安排日期、判断某功能能不能用之前调用。
@@ -80,9 +81,16 @@ class GetAppContextTool extends AiTool {
           'anniversaries': features.anniversariesEnabled,
           'templates': features.templates,
           'time_capsules': features.timeCapsules,
+          'swipe_archive': features.swipeArchive && !AppPlatform.isDesktop,
           'comments': features.comments,
           'mind_maps': features.mindMaps,
           'todo_focus': features.todoFocusEnabled,
+        },
+        'capabilities': <String, bool>{
+          'reminders': AppPlatform.supportsReminders,
+          'home_widgets': AppPlatform.supportsHomeWidgets,
+          'lan_sync': AppPlatform.supportsLanSync,
+          'auto_location': AppPlatform.supportsAutoLocation,
         },
         'mood_options': settings.moodOptions,
         'diary_words_left_this_turn': context.allowance.remaining,
@@ -125,7 +133,8 @@ class OpenPageTool extends AiTool {
       'somewhere. Set `now` only when the user explicitly asked to open the '
       'page: it then opens after your reply. Destinations: '
       'tab_* = main tabs; diary (needs diary_id); notebook (needs '
-      'notebook_id); todo (needs todo_id); template (a diary template\'s '
+      'notebook_id); todo (needs todo_id); habit (needs habit_id); '
+      'anniversary (needs anniversary_id); template (a diary template\'s '
       'editor, needs template_id); new_diary (the new-entry editor, with the '
       'template template_id applied if given, for the user to write); search '
       '(optional query); settings_* = settings pages; the rest are named '
@@ -143,6 +152,8 @@ class OpenPageTool extends AiTool {
       'diary_id': const AiStringSchema(),
       'notebook_id': const AiStringSchema(),
       'todo_id': const AiStringSchema(),
+      'habit_id': const AiStringSchema(),
+      'anniversary_id': const AiStringSchema(),
       'template_id': const AiStringSchema(),
       'query': const AiStringSchema(description: 'Keywords for `search`.'),
       'now': const AiBooleanSchema(),
@@ -191,6 +202,8 @@ class OpenPageTool extends AiTool {
         'diary_id',
         'notebook_id',
         'todo_id',
+        'habit_id',
+        'anniversary_id',
         'template_id',
         'query',
       ])
@@ -233,16 +246,26 @@ class OpenPageTool extends AiTool {
     switch (destination.kind) {
       case AiDestinationKind.diary:
         final id = params['diary_id']! as String;
-        final found = await database.getDiaryWithTagsByDiaryId(id);
-        if (found == null ||
-            found.diary.isDeleted ||
-            !(await aiDiaryAllowedIn(context.container, id))) {
-          throw const AiToolFailure(
-            'No entry with this id (or it is private). Use an id from '
-            'search_diaries.',
+        final access = await aiAgentReadDiary(
+          context.container,
+          prefs: context.prefs,
+          id: id,
+          now: context.now,
+        );
+        final diary = access.diary;
+        if (diary == null) {
+          throw AiToolFailure(
+            access.refusal ??
+                'No entry with this id (or it is private). Use an id from '
+                    'search_diaries.',
           );
         }
-        return aiDiarySubject(found.diary, input: true);
+        return AiToolSubject.diary(
+          diary.diaryId,
+          title: diary.title.trim(),
+          date: diary.createdAt,
+          input: true,
+        );
       case AiDestinationKind.notebook:
         final id = params['notebook_id']! as String;
         final notebook = (await context.notebookTree())[id];
@@ -257,7 +280,7 @@ class OpenPageTool extends AiTool {
       case AiDestinationKind.todo:
         final id = params['todo_id']! as String;
         final row = await database.getTodo(id);
-        if (row == null) {
+        if (row == null || row.habit != null) {
           throw const AiToolFailure(
             'No to-do with this id. Call list_todos to see the to-dos.',
           );
@@ -266,6 +289,29 @@ class OpenPageTool extends AiTool {
           id,
           row.title,
           due: row.dueDate == null ? null : DateTime.tryParse(row.dueDate!),
+        );
+      case AiDestinationKind.habit:
+        final id = params['habit_id']! as String;
+        final row = await database.getTodo(id);
+        if (row == null || row.habit == null) {
+          throw const AiToolFailure(
+            'No habit with this id. Call list_habits to see the habits.',
+          );
+        }
+        return AiToolSubject.habit(id, row.title, input: true);
+      case AiDestinationKind.anniversary:
+        final id = params['anniversary_id']! as String;
+        final row = await database.watchAnniversary(id).first;
+        if (row == null) {
+          throw const AiToolFailure(
+            'No anniversary with this id. Call list_anniversaries to see '
+            'the anniversaries.',
+          );
+        }
+        return AiToolSubject.anniversary(
+          id,
+          row.title,
+          date: parseAnniversaryDate(row.baseDate),
         );
       case AiDestinationKind.template || AiDestinationKind.newDiary:
         final id = params['template_id'] as String?;

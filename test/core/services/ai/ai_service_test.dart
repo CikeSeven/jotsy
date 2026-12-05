@@ -532,6 +532,56 @@ void main() {
     expect(ai.acceptsImages(target), isTrue);
     expect(ai.supportsTools(target), isTrue);
   });
+
+  test(
+    'rejecting thinking=off does not poison medium/high reasoning effort',
+    () async {
+      final bodies = <Map<String, Object?>>[];
+      server.handler = (request, response) async {
+        final body = request.json;
+        bodies.add(body);
+        if (body['reasoning_effort'] == 'none') {
+          await writeJson(response, {
+            'error': {'message': 'reasoning_effort=none unsupported'},
+          }, status: 400);
+          return;
+        }
+        await writeSse(response, [
+          (null, '{"choices":[{"delta":{"content":"ok"}}]}'),
+        ]);
+      };
+      final config = provider(retries: 0);
+      final target = AiResolvedModel(config, config.models.single);
+      final ai = service();
+
+      // thinking=off 被拒后自动去掉 reasoning_effort 重试成功。
+      final r1 = await ai.complete(
+        target,
+        AiRequest(
+          model: 'm1',
+          thinking: AiThinkingLevel.off,
+          messages: [AiMessage.text(AiRole.user, 'title')],
+        ),
+      );
+      expect(r1.text, 'ok');
+      expect(bodies, hasLength(2));
+      expect(bodies[0]['reasoning_effort'], 'none');
+      expect(bodies[1].containsKey('reasoning_effort'), isFalse);
+
+      // 之后的 medium 请求仍正常发送 reasoning_effort=medium。
+      bodies.clear();
+      final r2 = await ai.complete(
+        target,
+        AiRequest(
+          model: 'm1',
+          thinking: AiThinkingLevel.medium,
+          messages: [AiMessage.text(AiRole.user, 'think')],
+        ),
+      );
+      expect(r2.text, 'ok');
+      expect(bodies.single['reasoning_effort'], 'medium');
+    },
+  );
 }
 
 class _ThrowingAiClient extends AiChatClient {

@@ -67,11 +67,13 @@ class CreateDiaryTool extends AiTool {
       'paragraph; see edit_diary). Without `date` it is dated now; a date '
       'alone keeps the current time of day; future dates fall back to now. '
       'Tags that do not exist are created. `mood` must be one of the mood '
-      'options from get_app_context. Only manual, non-private notebooks can '
-      'be chosen (with an optional `chapter_id`, by id or unique title). To '
-      'add photos the user sent in this chat, put ![](P1) on its own line '
-      'where a photo belongs, or list references (P1…) in `images` to add '
-      'them after the body.';
+      'options from get_app_context. `energy` is 1–5. `capsule_unlock_at` '
+      '(future date YYYY-MM-DD, when time capsules are enabled) seals the entry '
+      'until that date. Only manual, non-private notebooks can be chosen '
+      '(with an optional `chapter_id`, by id or unique title). To add photos '
+      'the user sent in this chat, put ![](P1) on its own line where a photo '
+      'belongs, or list references (P1…) in `images` to add them after the '
+      'body.';
 
   @override
   AiObjectSchema get schema => const AiObjectSchema(
@@ -90,8 +92,17 @@ class CreateDiaryTool extends AiTool {
       'time': AiTimeSchema(),
       'tags': AiArraySchema(items: AiStringSchema(maxLength: 40), maxItems: 20),
       'mood': AiStringSchema(),
+      'energy': AiIntegerSchema(
+        minimum: 1,
+        maximum: 5,
+        description: 'Energy level from 1 (low) to 5 (high).',
+      ),
       'weather': AiStringSchema(maxLength: 40),
       'location': AiStringSchema(maxLength: 100),
+      'capsule_unlock_at': AiDateSchema(
+        description:
+            'Future date YYYY-MM-DD to seal the entry as a time capsule.',
+      ),
       'notebook_id': AiStringSchema(),
       'chapter_id': AiStringSchema(
         description:
@@ -120,6 +131,8 @@ class CreateDiaryTool extends AiTool {
       if (args['images'] case final List images when images.isNotEmpty)
         context.l10n.aiToolWithImages(images.length),
       if (args['date'] case final DateTime date) aiToolDate(date),
+      if (args['capsule_unlock_at'] case final DateTime unlockAt)
+        aiToolDate(unlockAt),
       if (args['tags'] case final List tags when tags.isNotEmpty)
         tags.map((tag) => '#$tag').join(' '),
     ],
@@ -157,6 +170,18 @@ class CreateDiaryTool extends AiTool {
     }
     if (!diaryBlocksHaveVisibleContent(document)) throw empty;
     final mood = await _checkedMood(context, args['mood']);
+    final energy = args['energy'] as int?;
+    final capsuleUnlockAt = args['capsule_unlock_at'] as DateTime?;
+    if (capsuleUnlockAt != null) {
+      if (!features.timeCapsules) {
+        throw const AiToolFailure('Time capsules are turned off.');
+      }
+      if (!capsuleUnlockAt.isAfter(context.now)) {
+        throw const AiToolFailure(
+          '`capsule_unlock_at` must be a future date (after today).',
+        );
+      }
+    }
     final notebookId = args['notebook_id'] as String?;
     final chapterRef = args['chapter_id'] as String?;
     if (chapterRef != null && notebookId == null) {
@@ -197,8 +222,11 @@ class CreateDiaryTool extends AiTool {
             ? const <String, String>{}
             : <String, String>{notebookId!: chapter.id},
         moodEmoji: mood,
+        energyLevel: energy?.toDouble(),
         weather: (args['weather'] as String?)?.trim(),
         location: (args['location'] as String?)?.trim(),
+        capsuleUnlockAt: capsuleUnlockAt,
+        capsulePrecision: capsuleUnlockAt == null ? null : 'date',
       ),
       timeCapsulesEnabled: features.timeCapsules,
       notebooksEnabled: features.notebooks,
@@ -217,6 +245,8 @@ class CreateDiaryTool extends AiTool {
         'ref': ref,
         'date': aiToolDateTime(created.createdAt),
         'chapter_id': ?chapter?.id,
+        if (capsuleUnlockAt != null)
+          'capsule_unlock_at': aiToolDate(capsuleUnlockAt),
         if (requested != null && requested.isAfter(context.now))
           'note': 'The date was in the future, so it is dated now.',
       },
@@ -269,9 +299,10 @@ class UpdateDiaryTool extends AiTool {
 
   @override
   String get description =>
-      "Change an entry's title, date, time, mood, weather or location (by "
-      'id). Pass only what changes; an empty string clears mood, weather or '
-      'location. The body is not touched (use edit_diary for it).';
+      "Change an entry's title, date, time, mood, energy (1–5; 0 clears), "
+      'weather or location (by id). Pass only what changes; an empty string '
+      'clears mood, weather or location. The body is not touched (use '
+      'edit_diary for it).';
 
   @override
   Set<String> get diaryIdArgs => const <String>{'id'};
@@ -284,6 +315,11 @@ class UpdateDiaryTool extends AiTool {
       'date': AiDateSchema(),
       'time': AiTimeSchema(),
       'mood': AiStringSchema(allowEmpty: true),
+      'energy': AiIntegerSchema(
+        minimum: 0,
+        maximum: 5,
+        description: 'Energy level 1–5; 0 clears it.',
+      ),
       'weather': AiStringSchema(maxLength: 40, allowEmpty: true),
       'location': AiStringSchema(maxLength: 100, allowEmpty: true),
     },
@@ -305,6 +341,7 @@ class UpdateDiaryTool extends AiTool {
         raw is String && raw.trim().isNotEmpty ? raw.trim() : null;
     String? metadataJson;
     if (args.containsKey('mood') ||
+        args.containsKey('energy') ||
         args.containsKey('weather') ||
         args.containsKey('location')) {
       final mood = args.containsKey('mood')
@@ -314,6 +351,12 @@ class UpdateDiaryTool extends AiTool {
         diary.metadata,
       ).copyWith(tagIds: {for (final tag in found.tags) tag.id});
       if (args.containsKey('mood')) meta = meta.copyWith(moodEmoji: mood);
+      if (args.containsKey('energy')) {
+        final energy = args['energy']! as int;
+        meta = meta.copyWith(
+          energyLevel: energy == 0 ? null : energy.toDouble(),
+        );
+      }
       if (args.containsKey('weather')) {
         meta = meta.copyWith(
           weather: clean(args['weather']),
@@ -449,10 +492,20 @@ class TagDiariesTool extends AiTool {
     if (addNames.isEmpty && removeNames.isEmpty) {
       throw const AiToolFailure('Give tags to add or remove.');
     }
+    final excluded = <String>{
+      for (final name in context.prefs.privacy.excludedTagNames)
+        name.trim().toLowerCase(),
+    };
+    for (final name in [...addNames, ...removeNames]) {
+      if (excluded.contains(name.trim().toLowerCase())) {
+        throw AiToolFailure('Tag "$name" is excluded from AI.');
+      }
+    }
     final all = await database.watchAllTags().first;
     final remove = <int>{};
     for (final name in removeNames) {
-      final match = all.where((tag) => tag.name == name.trim());
+      final wanted = name.trim().toLowerCase();
+      final match = all.where((tag) => tag.name.toLowerCase() == wanted);
       if (match.isEmpty) throw AiToolFailure('No tag named "$name".');
       remove.add(match.first.id);
     }

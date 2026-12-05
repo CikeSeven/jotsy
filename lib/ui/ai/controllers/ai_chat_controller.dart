@@ -128,6 +128,7 @@ class AiChatController extends ChangeNotifier {
   AiAgentTurn? _agentTurn;
   AiToolNavigation? _autoOpen;
   int _generation = 0;
+  bool _sending = false;
   bool _disposed = false;
 
   AiChatPhase get phase => _phase;
@@ -186,9 +187,34 @@ class AiChatController extends ChangeNotifier {
     required VoidCallback onStored,
   }) async {
     final text = question.trim();
-    if (busy || (!resend && text.isEmpty && images.isEmpty)) return;
+    if (_sending || busy || (!resend && text.isEmpty && images.isEmpty)) return;
     final generation = ++_generation;
     bool current() => !_disposed && generation == _generation;
+    _sending = true;
+    try {
+      await _runSendQuestion(
+        context,
+        ref,
+        text,
+        resend: resend,
+        images: images,
+        onStored: onStored,
+        current: current,
+      );
+    } finally {
+      if (current()) _sending = false;
+    }
+  }
+
+  Future<void> _runSendQuestion(
+    BuildContext context,
+    WidgetRef ref,
+    String text, {
+    required bool resend,
+    required List<String> images,
+    required VoidCallback onStored,
+    required bool Function() current,
+  }) async {
     final locale = Localizations.localeOf(context);
     // 先等设置读出来：页面带着问题一打开就发送时，偏好可能还是默认值
     // （AI 隐私里排除的日记本、是否使用工具都会被忽略）。
@@ -420,7 +446,7 @@ class AiChatController extends ChangeNotifier {
           ?images.parts[slot.key],
       ],
       memoryContext: memorySnapshot.isEmpty ? null : memorySnapshot.text,
-      withMemoryGuide: !memorySnapshot.isEmpty,
+      withMemoryGuide: false,
     ).withThinking(options.thinking);
     await run.start(
       (token) => service.stream(model, request, cancelToken: token),
@@ -451,7 +477,7 @@ class AiChatController extends ChangeNotifier {
   /// 重新生成最后一个回答：删掉它（与之后的消息），按最后一个问题再问。
   Future<void> regenerate(BuildContext context, WidgetRef ref) async {
     final id = conversationId;
-    if (id == null || busy) return;
+    if (id == null || _sending || busy) return;
     final messages = await database.getAiMessages(id);
     final lastUser = messages.lastIndexWhere(
       (m) => m.role == AiMessageRole.user,
@@ -473,7 +499,7 @@ class AiChatController extends ChangeNotifier {
     String question,
   ) async {
     final id = conversationId;
-    if (id == null || busy) return;
+    if (id == null || _sending || busy) return;
     final messages = await database.getAiMessages(id);
     final lastUser = messages.lastIndexWhere(
       (m) => m.role == AiMessageRole.user,
@@ -609,6 +635,7 @@ class AiChatController extends ChangeNotifier {
   void _abandonTurn() {
     _savePartialAsStopped();
     _generation++;
+    _sending = false;
     _planToken?.cancel();
     _planToken = null;
     _titleToken?.cancel();

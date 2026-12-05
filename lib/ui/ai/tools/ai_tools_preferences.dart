@@ -174,6 +174,14 @@ class ChangeSettingsTool extends AiTool {
       if (spec.check?.call(value) case final String problem) {
         throw AiToolFailure(problem);
       }
+      if ((key == 'todo_swipe_left' || key == 'todo_swipe_right') &&
+          value == 'focus' &&
+          !features.todoFocusEnabled) {
+        throw const AiToolFailure(
+          'Focus timer is turned off; turn it on with set_feature_enabled '
+          'before assigning Focus to a swipe action.',
+        );
+      }
       if (key == aiDefaultTodoListKey) {
         final listId = await aiTodoListId(context.database, value! as String);
         planned[spec] = listId;
@@ -201,6 +209,11 @@ class ChangeSettingsTool extends AiTool {
       }
       await spec.write(settings, value);
       previous[spec.key] = before;
+    }
+    if ((previous.containsKey('todo_daily_digest') &&
+            args['todo_daily_digest'] == true) ||
+        previous.containsKey('todo_daily_digest_time')) {
+      await context.ui?.requestReminderPermission();
     }
     return AiToolOutcome(
       data: <String, Object?>{

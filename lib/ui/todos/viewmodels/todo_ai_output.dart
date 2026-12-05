@@ -163,6 +163,7 @@ List<TodoAiItem> parseTodoAiItems(
     final list = switch (whole) {
       final List<Object?> list => list,
       {'todos': final List<Object?> list} => list,
+      final Map<Object?, Object?> single => <Object?>[single],
       _ => const <Object?>[],
     };
     list.forEach(add);
@@ -240,8 +241,13 @@ TodoPriority _priorityOf(Object? raw) {
     return TodoPriority.values[raw];
   }
   if (raw is String) {
+    final trimmed = raw.trim().toLowerCase();
+    final parsed = int.tryParse(trimmed);
+    if (parsed != null && parsed >= 0 && parsed < TodoPriority.values.length) {
+      return TodoPriority.values[parsed];
+    }
     for (final value in TodoPriority.values) {
-      if (value.name == raw.trim().toLowerCase()) return value;
+      if (value.name == trimmed) return value;
     }
   }
   return TodoPriority.none;

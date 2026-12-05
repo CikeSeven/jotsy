@@ -415,15 +415,24 @@ Future<void> showAiMemoryDetailSheet(
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (BuildContext sheetContext) =>
-        _AiMemoryDetailSheet(memoryId: memoryId),
+    builder: (BuildContext sheetContext) => _AiMemoryDetailSheet(
+      memoryId: memoryId,
+      hostContext: context,
+      hostRef: ref,
+    ),
   );
 }
 
 class _AiMemoryDetailSheet extends ConsumerWidget {
-  const _AiMemoryDetailSheet({required this.memoryId});
+  const _AiMemoryDetailSheet({
+    required this.memoryId,
+    required this.hostContext,
+    required this.hostRef,
+  });
 
   final String memoryId;
+  final BuildContext hostContext;
+  final WidgetRef hostRef;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -475,7 +484,12 @@ class _AiMemoryDetailSheet extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              for (final src in sources) _SourceTile(source: src),
+              for (final src in sources)
+                _SourceTile(
+                  source: src,
+                  hostContext: hostContext,
+                  hostRef: hostRef,
+                ),
             ],
             const SizedBox(height: 14),
             Row(
@@ -509,7 +523,12 @@ class _AiMemoryDetailSheet extends ConsumerWidget {
                   style: AppGlassField.tonalButtonStyle(context),
                   onPressed: () async {
                     Navigator.of(context).pop();
-                    await showAiMemoryEditorSheet(context, ref, existing: row);
+                    if (!hostContext.mounted) return;
+                    await showAiMemoryEditorSheet(
+                      hostContext,
+                      hostRef,
+                      existing: row,
+                    );
                   },
                   child: Text(l10n.commonEdit),
                 ),
@@ -535,16 +554,27 @@ Future<void> showAiMemorySourcesSheet(
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (BuildContext sheetContext) =>
-        _AiMemorySourcesSheet(targetId: targetId, title: title),
+    builder: (BuildContext sheetContext) => _AiMemorySourcesSheet(
+      targetId: targetId,
+      title: title,
+      hostContext: context,
+      hostRef: ref,
+    ),
   );
 }
 
 class _AiMemorySourcesSheet extends ConsumerWidget {
-  const _AiMemorySourcesSheet({required this.targetId, required this.title});
+  const _AiMemorySourcesSheet({
+    required this.targetId,
+    required this.title,
+    required this.hostContext,
+    required this.hostRef,
+  });
 
   final String targetId;
   final String title;
+  final BuildContext hostContext;
+  final WidgetRef hostRef;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -590,7 +620,12 @@ class _AiMemorySourcesSheet extends ConsumerWidget {
                 ),
               )
             else
-              for (final src in sources) _SourceTile(source: src),
+              for (final src in sources)
+                _SourceTile(
+                  source: src,
+                  hostContext: hostContext,
+                  hostRef: hostRef,
+                ),
           ],
         ),
       ),
@@ -599,9 +634,15 @@ class _AiMemorySourcesSheet extends ConsumerWidget {
 }
 
 class _SourceTile extends ConsumerWidget {
-  const _SourceTile({required this.source});
+  const _SourceTile({
+    required this.source,
+    required this.hostContext,
+    required this.hostRef,
+  });
 
   final AiMemorySourceRow source;
+  final BuildContext hostContext;
+  final WidgetRef hostRef;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -638,10 +679,11 @@ class _SourceTile extends ConsumerWidget {
       onTap: isDiary && source.sourceId.isNotEmpty
           ? () {
               Navigator.of(context).pop();
+              if (!hostContext.mounted) return;
               unawaited(
                 openDiaryLinkTarget(
-                  context,
-                  ref,
+                  hostContext,
+                  hostRef,
                   DiaryLinkTarget.diary(source.sourceId),
                 ),
               );

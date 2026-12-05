@@ -10,7 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../core/services/app_features.dart';
+import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_languages.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../settings/providers/app_features_provider.dart';
@@ -181,12 +183,16 @@ class SetFontScaleTool extends AiTool {
 
   @override
   String get description =>
-      'Change the interface text size (1.0 = default; 0.85 to 1.3).';
+      'Change the interface text size (1.0 = default; '
+      '${SettingsService.minFontScale} to ${SettingsService.maxFontScale}).';
 
   @override
   AiObjectSchema get schema => const AiObjectSchema(
     properties: <String, AiSchema>{
-      'scale': AiNumberSchema(minimum: 0.85, maximum: 1.3),
+      'scale': AiNumberSchema(
+        minimum: SettingsService.minFontScale,
+        maximum: SettingsService.maxFontScale,
+      ),
     },
     required: <String>['scale'],
   );
@@ -253,7 +259,8 @@ class SetFeatureEnabledTool extends AiTool {
   String get description =>
       'Turn an app feature on or off (Settings → Features). Turning a '
       'feature off only hides it; its data is kept. Anniversaries also need '
-      'the calendar; the to-do focus timer also needs to-dos.';
+      'the calendar; the to-do focus timer also needs to-dos; swipe_archive '
+      'is mobile-only.';
 
   @override
   AiObjectSchema get schema => const AiObjectSchema(
@@ -303,6 +310,11 @@ class SetFeatureEnabledTool extends AiTool {
     final current = container.read(appFeaturesProvider);
     final on = args['enabled']! as bool;
     final feature = args['feature']! as String;
+    if (feature == 'swipe_archive' && AppPlatform.isDesktop) {
+      throw const AiToolFailure(
+        'Swipe to archive is only available on mobile devices.',
+      );
+    }
     if (feature == 'notebooks' && !on) {
       final tree = await context.notebookTree();
       if (tree.notebooks.any((notebook) => notebook.isPrivate)) {

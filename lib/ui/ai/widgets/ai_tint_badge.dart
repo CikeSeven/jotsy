@@ -67,6 +67,7 @@ AiTint aiSubjectTint(AiSubjectKind kind) => switch (kind) {
   AiSubjectKind.template => AiTint.tertiary,
   AiSubjectKind.todo ||
   AiSubjectKind.todoList ||
+  AiSubjectKind.habit ||
   AiSubjectKind.anniversary ||
   AiSubjectKind.day => AiTint.secondary,
 };
@@ -77,6 +78,7 @@ FaIconData aiSubjectIcon(AiSubjectKind kind) => switch (kind) {
   AiSubjectKind.tag => FontAwesomeIcons.hashtag,
   AiSubjectKind.todo => FontAwesomeIcons.squareCheck,
   AiSubjectKind.todoList => FontAwesomeIcons.listCheck,
+  AiSubjectKind.habit => FontAwesomeIcons.solidCalendarCheck,
   AiSubjectKind.anniversary => FontAwesomeIcons.cakeCandles,
   AiSubjectKind.day => FontAwesomeIcons.calendarDay,
   AiSubjectKind.template => FontAwesomeIcons.layerGroup,

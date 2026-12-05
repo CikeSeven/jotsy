@@ -43,6 +43,7 @@ Future<List<String>?> requestAiPrompts(
   WidgetRef ref, {
   required DateTime date,
   String? weather,
+  bool isPrivate = false,
   HttpCancelToken? cancelToken,
   VoidCallback? onRequestStarted,
 }) async => (await requestAiPromptsWithCues(
@@ -50,6 +51,7 @@ Future<List<String>?> requestAiPrompts(
   ref,
   date: date,
   weather: weather,
+  isPrivate: isPrivate,
   cancelToken: cancelToken,
   onRequestStarted: onRequestStarted,
 ))?.prompts;
@@ -60,6 +62,7 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
   WidgetRef ref, {
   required DateTime date,
   String? weather,
+  bool isPrivate = false,
   HttpCancelToken? cancelToken,
   VoidCallback? onRequestStarted,
 }) async {
@@ -84,11 +87,9 @@ Future<AiPromptsResult?> requestAiPromptsWithCues(
     );
     if (!context.mounted || (cancelToken?.isCancelled ?? false)) return null;
   }
-  final cues = await loadPromptsMemoryCues(
-    database: db,
-    prefs: prefs,
-    now: date,
-  );
+  final cues = isPrivate
+      ? const <AiPromptsMemoryCue>[]
+      : await loadPromptsMemoryCues(database: db, prefs: prefs, now: date);
   if (!context.mounted || (cancelToken?.isCancelled ?? false)) return null;
   final cueWords = cues.fold<int>(
     0,

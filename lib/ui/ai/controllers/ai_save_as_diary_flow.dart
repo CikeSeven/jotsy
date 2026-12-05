@@ -48,10 +48,11 @@ Future<void> saveAiTextAsDiary(
   required String markdown,
   String? notebookId,
 }) async {
-  final database = ref.read(appDatabaseProvider);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final database = container.read(appDatabaseProvider);
   final document = aiMarkdownDiaryDocument(markdown);
   String? notebook;
-  if (notebookId != null && ref.read(appFeaturesProvider).notebooks) {
+  if (notebookId != null && container.read(appFeaturesProvider).notebooks) {
     final row = await database.getNotebook(notebookId);
     if (row != null && row.acceptsManualEntries) notebook = notebookId;
   }

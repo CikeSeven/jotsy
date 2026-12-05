@@ -64,7 +64,9 @@ mixin _AppDatabaseTodoBatchOps
       final results = <TodoCompletion>[];
       for (final id in ids) {
         final row = await getTodo(id);
-        if (row == null || row.completedAt != null) continue;
+        if (row == null || row.completedAt != null || row.habit != null) {
+          continue;
+        }
         results.add(await _completeTodoRow(row, at));
       }
       return results;

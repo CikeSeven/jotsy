@@ -56,7 +56,8 @@ class CreateTodoTool extends AiTool {
       'shortcut for one reminder before the due time; `reminders` and '
       '`repeat` set them fully (a to-do without `date` then gets today). '
       '`steps` are sub-tasks. `list` is a list name ("" = inbox; omitted = '
-      'the default list). `tags` are to-do tags, not diary tags.';
+      'the default list). `section` is a section id or name inside that list. '
+      '`tags` are to-do tags, not diary tags.';
 
   @override
   Set<String> get diaryIdArgs => const <String>{'diary_id'};
@@ -79,6 +80,9 @@ class CreateTodoTool extends AiTool {
         maxItems: TodoStep.maxSteps,
       ),
       'list': AiStringSchema(allowEmpty: true),
+      'section': AiStringSchema(
+        description: 'Optional section id or name inside the target list.',
+      ),
       'priority': AiStringSchema(enumValues: aiTodoPriorities),
       'tags': aiTodoTagsSchema,
       'diary_id': AiStringSchema(description: 'Link the to-do to an entry.'),
@@ -135,15 +139,29 @@ class CreateTodoTool extends AiTool {
         : aiTodoRepeatRule(repeatArg, date);
     final diaryId = args['diary_id'] as String?;
     if (diaryId != null) await aiWritableDiary(context, diaryId);
+    final listId = switch (args['list']) {
+      final String list => await aiTodoListId(database, list),
+      _ => await _defaultListId(context),
+    };
+    TodoSection? section;
+    if (args['section'] case final String rawSection) {
+      if (listId == null) {
+        throw const AiToolFailure(
+          '`section` requires a named list (the inbox has no sections).',
+        );
+      }
+      final listRow = await database.getTodoList(listId);
+      if (listRow == null) {
+        throw const AiToolFailure('Target to-do list no longer exists.');
+      }
+      section = aiResolveTodoSection(listRow, rawSection);
+    }
     final title = (args['title']! as String).trim();
     final id = await database.createTodo(
       TodoInput(
         title: title,
         note: (args['note'] as String?)?.trim() ?? '',
-        listId: switch (args['list']) {
-          final String list => await aiTodoListId(database, list),
-          _ => await _defaultListId(context),
-        },
+        listId: listId,
         priority: TodoPriority.values.byName(
           args['priority'] as String? ?? 'none',
         ),
@@ -160,6 +178,9 @@ class CreateTodoTool extends AiTool {
         ],
       ),
     );
+    if (section != null) {
+      await database.setTodoSection(id, section.id);
+    }
     // 与待办页同一口径：先保存提醒，再确认系统允许发通知。
     if (reminders.isNotEmpty) await context.ui?.requestReminderPermission();
     return AiToolOutcome(
@@ -167,6 +188,7 @@ class CreateTodoTool extends AiTool {
         'ok': true,
         'id': id,
         if (datedToday) 'due_date': aiToolDate(date!),
+        if (section != null) 'section': section.name,
         if (dropped) 'note': _noReminderNote,
       },
       summary: context.l10n.aiToolDone,
@@ -206,9 +228,10 @@ class UpdateTodosTool extends AiTool {
       '`time` alone keeps each date; `all_day` removes the time; '
       '`clear_due` removes the date (and repeat). `reminders` replaces all '
       'reminders ([] removes them); `repeat` replaces the repeat rule. '
-      '`list` ("" = inbox), `priority`, `tags` (to-do tags, not diary tags; '
-      'replaces all, [] removes) and `diary_id` ("" unlinks). `title` and '
-      '`note` only for one to-do at a time. Steps: edit_todo_steps.';
+      '`list` ("" = inbox), `section` (id or name in the list; "" clears), '
+      '`priority`, `tags` (to-do tags, not diary tags; replaces all, [] '
+      'removes) and `diary_id` ("" unlinks). `title` and `note` only for one '
+      'to-do at a time. Steps: edit_todo_steps.';
 
   @override
   Set<String> get diaryIdArgs => const <String>{'diary_id'};
@@ -224,6 +247,10 @@ class UpdateTodosTool extends AiTool {
       'reminders': aiTodoRemindersSchema,
       'repeat': aiTodoRepeatSchema,
       'list': AiStringSchema(allowEmpty: true),
+      'section': AiStringSchema(
+        allowEmpty: true,
+        description: 'Section id or name inside the list ("" = unsectioned).',
+      ),
       'priority': AiStringSchema(enumValues: aiTodoPriorities),
       'diary_id': AiStringSchema(allowEmpty: true),
       'tags': aiTodoTagsSchema,
@@ -316,10 +343,32 @@ class UpdateTodosTool extends AiTool {
               ? null
               : aiTodoRepeatRule(repeatArg, planned[row.todoId]!.date!),
     };
+    final hasListArg = args.containsKey('list');
     final listId = switch (args['list']) {
       final String list => await aiTodoListId(database, list),
       _ => null,
     };
+    final hasSectionArg = args.containsKey('section');
+    String? targetSectionId;
+    if (hasSectionArg) {
+      final rawSection = (args['section']! as String).trim();
+      if (rawSection.isNotEmpty) {
+        final effectiveListIds = <String?>{
+          for (final row in rows) hasListArg ? listId : row.listId,
+        };
+        if (effectiveListIds.length != 1 || effectiveListIds.single == null) {
+          throw const AiToolFailure(
+            'Setting a section requires all target to-dos to be in the same '
+            'named list (not the inbox).',
+          );
+        }
+        final listRow = await database.getTodoList(effectiveListIds.single!);
+        if (listRow == null) {
+          throw const AiToolFailure('Target to-do list no longer exists.');
+        }
+        targetSectionId = aiResolveTodoSection(listRow, rawSection)?.id;
+      }
+    }
     final diaryId = args['diary_id'] as String?;
     final linked = diaryId != null && diaryId.isNotEmpty
         ? await aiWritableDiary(context, diaryId)
@@ -330,7 +379,8 @@ class UpdateTodosTool extends AiTool {
         datedToday ||
         (reminderArgs != null && !dropped) ||
         repeatArg != null ||
-        args.containsKey('list') ||
+        hasListArg ||
+        hasSectionArg ||
         args.containsKey('priority') ||
         args.containsKey('tags') ||
         diaryId != null ||
@@ -383,9 +433,25 @@ class UpdateTodosTool extends AiTool {
     if (dueBefore.isNotEmpty) {
       undo['due'] = [for (final row in dueBefore) row.toJson()];
     }
-    if (args.containsKey('list')) {
+    if (hasListArg) {
       final before = await database.setTodosListId(ids, listId);
       undo['list'] = [for (final row in before) row.toJson()];
+    }
+    if (hasSectionArg) {
+      final before = await database.setTodosSection(ids, targetSectionId);
+      // 若同一次也改了清单，setTodosListId 已清掉原分区；用最初的 rows 留底以保完整撤销。
+      final snapshot = hasListArg ? rows : before;
+      if (snapshot.isNotEmpty) {
+        undo['section'] = [for (final row in snapshot) row.toJson()];
+      }
+    } else if (hasListArg) {
+      // 跨清单移动会清空原分区；一并记录原分区以便撤销时回到原清单原分区。
+      final hadSection = rows
+          .where((row) => TodoSections.idOfTodo(row.metadata) != null)
+          .toList();
+      if (hadSection.isNotEmpty) {
+        undo['section'] = [for (final row in hadSection) row.toJson()];
+      }
     }
     if (args['priority'] case final String priority) {
       final before = await database.setTodosPriority(
@@ -449,6 +515,7 @@ class UpdateTodosTool extends AiTool {
     for (final (key, field) in const [
       ('due', TodoBatchField.due),
       ('list', TodoBatchField.list),
+      ('section', TodoBatchField.section),
       ('priority', TodoBatchField.priority),
       ('tags', TodoBatchField.tags),
     ]) {

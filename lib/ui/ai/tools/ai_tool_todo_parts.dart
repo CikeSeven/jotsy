@@ -37,6 +37,64 @@ Future<String?> aiTodoListId(AppDatabase database, String name) async {
   );
 }
 
+/// 清单名称与分区名称查询表（`listId → 清单名` 与 `listId → (sectionId → 分区名)`）。
+({Map<String, String> names, Map<String, Map<String, String>> sections})
+aiTodoListLookup(List<TodoListRow> lists) => (
+  names: <String, String>{for (final list in lists) list.listId: list.name},
+  sections: <String, Map<String, String>>{
+    for (final list in lists)
+      list.listId: <String, String>{
+        for (final s in TodoSections.ofList(list.metadata)) s.id: s.name,
+      },
+  },
+);
+
+/// 在清单的分区里按 id 或名称（不分大小写）找分区；空串为未分区（null）。
+/// 找不到或同名不唯一时抛 [AiToolFailure]。
+TodoSection? aiResolveTodoSection(TodoListRow list, String raw) {
+  final wanted = raw.trim();
+  if (wanted.isEmpty) return null;
+  final sections = TodoSections.ofList(list.metadata);
+  for (final section in sections) {
+    if (section.id == wanted) return section;
+  }
+  final lower = wanted.toLowerCase();
+  final matches = [
+    for (final section in sections)
+      if (section.name.toLowerCase() == lower) section,
+  ];
+  if (matches.length == 1) return matches.single;
+  if (matches.length > 1) {
+    throw AiToolFailure(
+      'More than one section in "${list.name}" is named "$wanted"; pass its '
+      'section id from list_todo_lists.',
+    );
+  }
+  throw AiToolFailure(
+    'No section "$wanted" in list "${list.name}". Sections: '
+    '${sections.isEmpty ? '(none)' : sections.map((s) => s.name).join(', ')}.',
+  );
+}
+
+/// 待办关联的日记 id 中，AI 隐私规则允许可见的子集（绝不泄露私密或排除的日记 id）。
+Future<Set<String>> aiAllowedLinkedDiaryIds(
+  AiToolContext context,
+  Iterable<TodoRow> rows,
+) async {
+  final linkedIds = <String>{
+    for (final row in rows)
+      if (row.linkedDiaryId case final String id when id.isNotEmpty) id,
+  };
+  if (linkedIds.isEmpty) return const <String>{};
+  final privacy = context.prefs.privacy;
+  return context.database.filterAvailableAiDiaryIds(
+    linkedIds,
+    excludedNotebookIds: privacy.excludedNotebookIds,
+    excludedTagNames: privacy.excludedTagNames,
+    now: context.now,
+  );
+}
+
 /// 撤销数据里的整行待办。
 List<TodoRow> aiTodoRows(Object? raw) => [
   for (final row in raw as List? ?? const [])
@@ -50,7 +108,7 @@ AiToolSubject aiTodoSubject(TodoRow row, {String? title}) => AiToolSubject.todo(
   due: row.dueDate == null ? null : parseAnniversaryDate(row.dueDate!),
 );
 
-/// 按 id 取一批待办；有一个不存在就整批不做。
+/// 按 id 取一批待办；有一个不存在或是习惯就整批不做。
 Future<List<TodoRow>> aiTodosByIds(
   AppDatabase database,
   Iterable<String> ids,
@@ -59,6 +117,11 @@ Future<List<TodoRow>> aiTodosByIds(
   for (final id in ids.toSet()) {
     final row = await database.getTodo(id);
     if (row == null) throw AiToolFailure('No to-do with id $id.');
+    if (row.habit != null) {
+      throw AiToolFailure(
+        'Id $id is a habit, not a to-do. Use the habit tools instead.',
+      );
+    }
     rows.add(row);
   }
   return rows;
@@ -69,7 +132,14 @@ String _hhmm(int minute) =>
     '${(minute % 60).toString().padLeft(2, '0')}';
 
 /// 一项待办在工具结果里的写法。[lists] 为清单 id → 名称（null 时不写清单）。
-Map<String, Object?> aiTodoItem(TodoRow row, Map<String, String>? lists) {
+/// [listSections] 为 `listId → (sectionId → 分区名)`；[allowedDiaryIds] 为经过
+/// 隐私过滤后可暴露的关联日记 id。
+Map<String, Object?> aiTodoItem(
+  TodoRow row,
+  Map<String, String>? lists, {
+  Map<String, Map<String, String>>? listSections,
+  Set<String>? allowedDiaryIds,
+}) {
   final minute = row.dueMinute;
   final note = row.note.trim();
   final steps = decodeTodoSteps(row.steps);
@@ -77,14 +147,23 @@ Map<String, Object?> aiTodoItem(TodoRow row, Map<String, String>? lists) {
   final repeat = decodeTodoRepeat(row.repeat);
   final completedAt = row.completedAt;
   final tags = TodoTags.ofMetadataText(row.metadata);
+  final sectionId = TodoSections.idOfTodo(row.metadata);
+  final sectionName = row.listId != null && sectionId != null
+      ? listSections?[row.listId!]?[sectionId]
+      : null;
+  final linkedDiaryId = row.linkedDiaryId;
   return <String, Object?>{
     'id': row.todoId,
     'title': row.title,
     if (lists != null) 'list': lists[row.listId] ?? aiTodoInboxName,
+    if (sectionName != null) 'section': sectionName,
     'due_date': ?row.dueDate,
     if (row.dueDate != null && minute != null) 'due_time': _hhmm(minute),
     if (row.priority > 0) 'priority': TodoPriority.of(row.priority).name,
     if (tags.isNotEmpty) 'tags': tags,
+    if (linkedDiaryId != null &&
+        (allowedDiaryIds?.contains(linkedDiaryId) ?? false))
+      'linked_diary_id': linkedDiaryId,
     'done': completedAt != null,
     if (completedAt != null) 'completed_at': aiToolDateTime(completedAt),
     if (note.isNotEmpty) 'note': truncateCodeUnitsWithEllipsis(note, 200),

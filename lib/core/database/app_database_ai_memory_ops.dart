@@ -943,7 +943,79 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
           }
         }
       }
+      await (update(aiMemoryRuns)..where((t) => t.runId.equals(runId))).write(
+        const AiMemoryRunsCompanion(status: Value<String>('undone')),
+      );
       return AiMemoryUndoRunResult(reverted: reverted, skipped: skipped);
+    });
+  }
+
+  /// 撤销单条由某次整理产出（新增或替代）的记忆：若它替代了旧记忆，一并把
+  /// 被替代的旧记忆按该次整理前的快照恢复为活跃状态。
+  Future<void> undoAiMemoryConsolidationItem(String runId, String memoryId) {
+    return transaction(() async {
+      final logs =
+          await (select(aiMemoryLogs)
+                ..where(
+                  (t) =>
+                      t.actorKind.equals(AiMemoryActorKind.consolidation.wire) &
+                      t.actorId.equals(runId) &
+                      t.targetKind.equals(AiMemoryTargetKind.memory.wire),
+                )
+                ..orderBy(<OrderClauseGenerator<$AiMemoryLogsTable>>[
+                  (t) => OrderingTerm.desc(t.id),
+                ]))
+              .get();
+      var restoredSuperseded = false;
+      for (final log in logs) {
+        if (log.targetId == memoryId || log.before == null) continue;
+        final after = log.after;
+        if (after == null || !after.contains('"$memoryId"')) continue;
+        try {
+          final decoded = jsonDecode(after);
+          if (decoded is! Map || decoded['supersededBy'] != memoryId) continue;
+        } on FormatException {
+          continue;
+        }
+        final restored = _restoreMemoryFromSnapshot(log.before!);
+        if (restored != null) {
+          await into(aiMemories).insert(
+            restored,
+            onConflict: DoUpdate(
+              (_) => restored,
+              target: <Column<Object>>[aiMemories.memoryId],
+            ),
+          );
+          restoredSuperseded = true;
+        }
+      }
+      final row = await getAiMemory(memoryId);
+      if (row != null) {
+        await updateAiMemory(
+          memoryId,
+          status: AiMemoryStatus.deleted.wire,
+          logOp: AiMemoryLogOp.delete.wire,
+          actorKind: AiMemoryActorKind.user.wire,
+        );
+      }
+      if (!restoredSuperseded) {
+        final supersededRows =
+            await (select(aiMemories)..where(
+                  (t) =>
+                      t.supersededBy.equals(memoryId) &
+                      t.status.equals(AiMemoryStatus.superseded.wire),
+                ))
+                .get();
+        for (final old in supersededRows) {
+          await updateAiMemory(
+            old.memoryId,
+            status: AiMemoryStatus.active.wire,
+            supersededBy: null,
+            logOp: AiMemoryLogOp.restore.wire,
+            actorKind: AiMemoryActorKind.user.wire,
+          );
+        }
+      }
     });
   }
 
@@ -1161,7 +1233,11 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
   getLatestAiMemoryWatermarks() async {
     final latestDiary =
         await (select(aiMemoryRuns)
-              ..where((t) => t.diaryWatermarkTo.isNotNull())
+              ..where(
+                (t) =>
+                    t.diaryWatermarkTo.isNotNull() &
+                    t.status.equals('undone').not(),
+              )
               ..orderBy(<OrderClauseGenerator<$AiMemoryRunsTable>>[
                 (t) => OrderingTerm.desc(t.createdAt),
                 (t) => OrderingTerm.desc(t.id),
@@ -1170,7 +1246,11 @@ mixin _AppDatabaseAiMemoryOps on _$AppDatabase {
             .getSingleOrNull();
     final latestMsg =
         await (select(aiMemoryRuns)
-              ..where((t) => t.messageWatermarkTo.isNotNull())
+              ..where(
+                (t) =>
+                    t.messageWatermarkTo.isNotNull() &
+                    t.status.equals('undone').not(),
+              )
               ..orderBy(<OrderClauseGenerator<$AiMemoryRunsTable>>[
                 (t) => OrderingTerm.desc(t.createdAt),
                 (t) => OrderingTerm.desc(t.id),

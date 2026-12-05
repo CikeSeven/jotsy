@@ -45,8 +45,8 @@ class AiHttp {
     final client = _clientFactory();
     client.connectionTimeout = connectTimeout;
     client.idleTimeout = const Duration(seconds: 5);
-    final proxyAddress = proxy?.trim();
-    if (proxyAddress != null && proxyAddress.isNotEmpty) {
+    final proxyAddress = _normalizeProxyAddress(proxy);
+    if (proxyAddress != null) {
       client.findProxy = (_) => 'PROXY $proxyAddress';
     }
     cancelToken?.attach(client);
@@ -268,3 +268,19 @@ Future<Uint8List> _encodeAiJsonBody(Object jsonBody) => Isolate.run(
   () => utf8.encode(jsonEncode(jsonBody)),
   debugName: 'ai.encodeJsonBody',
 );
+
+/// 规整用户粘贴的代理地址：去掉可选的 `http://` / `https://` 前缀与末尾斜杠，
+/// 满足 `HttpClient.findProxy` 的 `PROXY host:port` 语法。
+String? _normalizeProxyAddress(String? raw) {
+  var value = raw?.trim() ?? '';
+  if (value.isEmpty) return null;
+  if (value.contains('://')) {
+    final uri = Uri.tryParse(value);
+    if (uri != null && uri.host.isNotEmpty) {
+      return uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+    }
+    value = value.replaceFirst(RegExp(r'^https?://', caseSensitive: false), '');
+  }
+  value = value.replaceAll(RegExp(r'/+$'), '').trim();
+  return value.isEmpty ? null : value;
+}

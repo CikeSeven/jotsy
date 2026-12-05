@@ -60,12 +60,7 @@ class _AiMemoryReportPageState extends ConsumerState<AiMemoryReportPage> {
       return;
     }
     final db = ref.read(appDatabaseProvider);
-    await db.updateAiMemory(
-      item.memoryId,
-      status: AiMemoryStatus.deleted.wire,
-      logOp: AiMemoryLogOp.delete.wire,
-      actorKind: AiMemoryActorKind.user.wire,
-    );
+    await db.undoAiMemoryConsolidationItem(widget.runId, item.memoryId);
     if (!mounted) return;
     setState(() => _undoneMemoryIds.add(item.memoryId));
   }

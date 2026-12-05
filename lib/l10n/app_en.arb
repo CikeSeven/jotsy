@@ -22725,7 +22725,7 @@
       }
     }
   },
-  "aiToolArgName": "{key, select, arg_date_range{Dates} arg_due_range{Due} arg_merge_from{Tags merged} arg_query{Keywords} arg_tags{Tags} arg_mood{Mood} arg_include_archived{Include archived} arg_sort{Order} arg_limit{At most} arg_group_by{Group by} arg_date{Date} arg_time{Time} arg_title{Title} arg_name{Name} arg_note{Note} arg_color{Color} arg_weather{Weather} arg_location{Place} arg_text{Text} arg_edits{Changes} arg_body{Body} arg_priority{Priority} arg_list{List} arg_status{Status} arg_scale{Text size} arg_repeat{Repeat} arg_remove{Tags removed} arg_add{Tags added} arg_remind_before_minutes{Remind before} arg_parent_id{Parent notebook} arg_offset{Start at character} arg_new_name{New name} arg_mode{Appearance} arg_language{Language} arg_into{Merge into} arg_feature{Feature} arg_enabled{On} arg_clear_due{Clear due date} arg_kind_diary{Entry} arg_kind_notebook{Notebook} arg_kind_tag{Tag} arg_kind_todo{To-do} arg_kind_anniversary{Anniversary} arg_kind_day{Day} arg_steps{Steps} arg_reminders{Reminders} arg_add_steps{Steps added} arg_check_steps{Steps checked} arg_uncheck_steps{Steps unchecked} arg_remove_steps{Steps removed} arg_all_day{All day} arg_kind_todoList{To-do list} arg_images{Photos} arg_attachments{Chat photos} arg_kind_template{Template} arg_add_rules{Add time ranges} arg_remove_rules{Remove time ranges} arg_clear_rules{Remove all time ranges} arg_default_template_id{Default template} arg_chapter_id{Chapter} other{}}",
+  "aiToolArgName": "{key, select, arg_date_range{Dates} arg_due_range{Due} arg_merge_from{Tags merged} arg_query{Keywords} arg_tags{Tags} arg_mood{Mood} arg_include_archived{Include archived} arg_sort{Order} arg_limit{At most} arg_group_by{Group by} arg_date{Date} arg_time{Time} arg_title{Title} arg_name{Name} arg_note{Note} arg_color{Color} arg_weather{Weather} arg_location{Place} arg_text{Text} arg_edits{Changes} arg_body{Body} arg_priority{Priority} arg_list{List} arg_status{Status} arg_scale{Text size} arg_repeat{Repeat} arg_remove{Tags removed} arg_add{Tags added} arg_remind_before_minutes{Remind before} arg_parent_id{Parent notebook} arg_offset{Start at character} arg_new_name{New name} arg_mode{Appearance} arg_language{Language} arg_into{Merge into} arg_feature{Feature} arg_enabled{On} arg_clear_due{Clear due date} arg_kind_diary{Entry} arg_kind_notebook{Notebook} arg_kind_tag{Tag} arg_kind_todo{To-do} arg_kind_anniversary{Anniversary} arg_kind_day{Day} arg_steps{Steps} arg_reminders{Reminders} arg_add_steps{Steps added} arg_check_steps{Steps checked} arg_uncheck_steps{Steps unchecked} arg_remove_steps{Steps removed} arg_all_day{All day} arg_kind_todoList{To-do list} arg_images{Photos} arg_attachments{Chat photos} arg_kind_template{Template} arg_add_rules{Add time ranges} arg_remove_rules{Remove time ranges} arg_clear_rules{Remove all time ranges} arg_default_template_id{Default template} arg_chapter_id{Chapter} arg_kind_habit{Habit} arg_habit_id{Habit} arg_anniversary_id{Anniversary} arg_kind{Type} arg_goal{Goal} arg_unit{Unit} arg_period{Period} arg_schedule{Schedule} arg_weekdays{Days of week} arg_times_per_week{Days per week} arg_presets{Quick amounts} arg_rest{Rest day} arg_ended{Ended} arg_value{Value} arg_section{Section} arg_energy{Energy} arg_capsule_unlock_at{Unlock date} arg_quote{Quote} arg_clear_quote{Clear quote} arg_delete_todos{Also delete to-dos} arg_range{Range} arg_include_ended{Include ended} arg_order{Order} arg_rename{Rename} arg_pinned{Pinned} other{}}",
   "@aiToolArgName": {
     "description": "Name of a tool parameter in the readable details (arg_ + parameter name); empty means no translation and the raw name is shown.",
     "placeholders": {
@@ -22734,7 +22734,7 @@
       }
     }
   },
-  "aiToolArgValue": "{value, select, sort_relevant{Most relevant} sort_newest{Newest first} sort_oldest{Oldest first} group_by_none{No grouping} group_by_day{By day} group_by_week{By week} group_by_month{By month} group_by_year{By year} status_open{Open} status_completed{Completed} status_all{All} priority_none{None} priority_low{Low} priority_medium{Medium} priority_high{High} repeat_once{Once} repeat_yearly{Every year} repeat_lunar_yearly{Every year (lunar)} mood_awful{Awful} mood_bad{Bad} mood_meh{Meh} mood_good{Good} mood_great{Great} mood_clear{Clear} mode_light{Light} mode_dark{Dark} mode_system{Follow system} other{}}",
+  "aiToolArgValue": "{value, select, sort_relevant{Most relevant} sort_newest{Newest first} sort_oldest{Oldest first} group_by_none{No grouping} group_by_day{By day} group_by_week{By week} group_by_month{By month} group_by_year{By year} status_open{Open} status_completed{Completed} status_all{All} priority_none{None} priority_low{Low} priority_medium{Medium} priority_high{High} repeat_once{Once} repeat_yearly{Every year} repeat_lunar_yearly{Every year (lunar)} mood_awful{Awful} mood_bad{Bad} mood_meh{Meh} mood_good{Good} mood_great{Great} mood_clear{Clear} mode_light{Light} mode_dark{Dark} mode_system{Follow system} kind_check{Check-in} kind_amount{Amount} kind_duration{Duration} mode_at_least{At least} mode_at_most{At most} period_day{Daily} period_week{Weekly} schedule_daily{Every day} schedule_weekdays{Selected days} schedule_times_per_week{Times per week} range_week{This week} range_month{This month} range_year{This year} range_all{All time} other{}}",
   "@aiToolArgValue": {
     "description": "Value of an enum tool parameter (parameter_value); empty means no translation and the raw value is shown.",
     "placeholders": {
@@ -32484,5 +32484,183 @@
   "timelinePreviewTodo2": "Reply to studio email",
   "@timelinePreviewTodo2": {
     "description": "Sample completed todo 2 in timeline style preview"
+  },
+  "aiDestinationTimelineStyle": "Timeline style",
+  "@aiDestinationTimelineStyle": {
+    "description": "AI destination card title for opening timeline layout style settings."
+  },
+  "aiSettingCalendarMoodAggregation": "Multiple entries mood",
+  "@aiSettingCalendarMoodAggregation": {
+    "description": "Setting name for how calendar mood cells aggregate multiple entries on the same day."
+  },
+  "aiSettingCalendarHeatBasis": "Heatmap basis",
+  "@aiSettingCalendarHeatBasis": {
+    "description": "Setting name for whether calendar heatmap shades days by entry count or word count."
+  },
+  "aiPromptSuggestEntities": "Known people, places or pets from memory (prefer reusing their exact names if mentioned):\n{names}",
+  "@aiPromptSuggestEntities": {
+    "description": "Prompt hint listing known memory entity names when suggesting diary title and tags.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "aiMemoryLogOpConfirm": "Confirmed",
+  "@aiMemoryLogOpConfirm": {
+    "description": "Log operation label for confirming a pending memory."
+  },
+  "aiMemoryLogOpReject": "Rejected",
+  "@aiMemoryLogOpReject": {
+    "description": "Log operation label for rejecting a pending memory."
+  },
+  "aiMemoryLogOpSuspend": "Paused",
+  "@aiMemoryLogOpSuspend": {
+    "description": "Log operation label for suspending an active memory."
+  },
+  "aiMemoryLogOpResume": "Resumed",
+  "@aiMemoryLogOpResume": {
+    "description": "Log operation label for resuming a suspended memory."
+  },
+  "aiToolGetDiaryLinks": "View entry links",
+  "@aiToolGetDiaryLinks": {
+    "description": "AI tool step label for reading outgoing links and backlinks of a diary entry."
+  },
+  "aiToolLinkCount": "{count, plural, =1{1 link} other{{count} links}}",
+  "@aiToolLinkCount": {
+    "description": "AI tool summary count of diary links and backlinks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolListComments": "List comments",
+  "@aiToolListComments": {
+    "description": "AI tool step label for listing diary comments."
+  },
+  "aiToolCommentCount": "{count, plural, =1{1 comment} other{{count} comments}}",
+  "@aiToolCommentCount": {
+    "description": "AI tool summary count of diary comments.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolUpdateComment": "Edit comment",
+  "@aiToolUpdateComment": {
+    "description": "AI tool step label for editing a diary comment."
+  },
+  "aiToolDeleteComment": "Delete comment",
+  "@aiToolDeleteComment": {
+    "description": "AI tool step label for deleting a diary comment."
+  },
+  "aiToolListHabits": "List habits",
+  "@aiToolListHabits": {
+    "description": "AI tool step label for listing habits."
+  },
+  "aiToolHabitCount": "{count, plural, =1{1 habit} other{{count} habits}}",
+  "@aiToolHabitCount": {
+    "description": "AI tool summary count of habits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolCreateHabit": "Create habit \"{title}\"",
+  "@aiToolCreateHabit": {
+    "description": "AI tool step label for creating a habit.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolUpdateHabit": "Edit habit",
+  "@aiToolUpdateHabit": {
+    "description": "AI tool step label for editing a habit."
+  },
+  "aiToolLogHabitCheckin": "Log habit check-in",
+  "@aiToolLogHabitCheckin": {
+    "description": "AI tool step label for logging a habit check-in or rest day."
+  },
+  "aiToolDeleteHabit": "Delete habit",
+  "@aiToolDeleteHabit": {
+    "description": "AI tool step label for deleting a habit."
+  },
+  "aiToolHabitCheckinsCount": "{count, plural, =1{1 check-in record} other{{count} check-in records}}",
+  "@aiToolHabitCheckinsCount": {
+    "description": "Confirmation preview line showing how many check-in records belong to a habit being deleted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolTodoStats": "View to-do stats",
+  "@aiToolTodoStats": {
+    "description": "AI tool step label for reading to-do, habit and focus statistics and milestones."
+  },
+  "aiToolListFocusSessions": "List focus sessions",
+  "@aiToolListFocusSessions": {
+    "description": "AI tool step label for listing focus timer sessions."
+  },
+  "aiToolFocusSessionCount": "{count, plural, =1{1 focus session} other{{count} focus sessions}}",
+  "@aiToolFocusSessionCount": {
+    "description": "AI tool summary count of focus timer sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolListTodoTags": "List to-do tags",
+  "@aiToolListTodoTags": {
+    "description": "AI tool step label for listing to-do tags."
+  },
+  "aiToolRenameTodoTag": "Rename to-do tag \"{from}\" to \"{to}\"",
+  "@aiToolRenameTodoTag": {
+    "description": "AI tool step label for renaming or merging a to-do tag.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolDeleteTodoTag": "Delete to-do tag \"{name}\"",
+  "@aiToolDeleteTodoTag": {
+    "description": "AI tool step label for deleting a to-do tag.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolEditTodoSections": "Edit sections in \"{list}\"",
+  "@aiToolEditTodoSections": {
+    "description": "AI tool step label for adding, renaming or reordering to-do list sections.",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolDeleteTodoSection": "Delete section \"{section}\"",
+  "@aiToolDeleteTodoSection": {
+    "description": "AI tool step label for deleting a to-do list section.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolUpdateAnniversary": "Edit anniversary",
+  "@aiToolUpdateAnniversary": {
+    "description": "AI tool step label for editing an anniversary."
   }
 }

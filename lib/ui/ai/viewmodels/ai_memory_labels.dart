@@ -98,8 +98,12 @@ AiMemoryAttrs decodeAiMemoryRowAttrs(String raw) {
 
 /// 修改日志操作类型的本地化名称。
 String aiMemoryLogOpLabel(AppLocalizations l10n, String op) => switch (op) {
-  'create' => l10n.aiMemoryLogOpCreate,
-  'edit' => l10n.aiMemoryLogOpEdit,
+  'add' || 'create' => l10n.aiMemoryLogOpCreate,
+  'update' || 'edit' => l10n.aiMemoryLogOpEdit,
+  'confirm' => l10n.aiMemoryLogOpConfirm,
+  'reject' => l10n.aiMemoryLogOpReject,
+  'suspend' => l10n.aiMemoryLogOpSuspend,
+  'resume' => l10n.aiMemoryLogOpResume,
   'supersede' => l10n.aiMemoryLogOpSupersede,
   'archive' => l10n.aiMemoryLogOpArchive,
   'delete' => l10n.aiMemoryLogOpDelete,

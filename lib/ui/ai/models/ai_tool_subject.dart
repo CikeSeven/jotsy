@@ -18,6 +18,7 @@ enum AiSubjectKind {
   tag,
   todo,
   todoList,
+  habit,
   anniversary,
   day,
   template,
@@ -61,6 +62,10 @@ class AiToolSubject {
   /// 待办清单（id 为 `list_id`）。
   const AiToolSubject.todoList(String id, String name, {bool input = false})
     : this(kind: AiSubjectKind.todoList, id: id, title: name, input: input);
+
+  /// 打卡习惯（id 为 `todo_id`）。
+  const AiToolSubject.habit(String id, String title, {bool input = false})
+    : this(kind: AiSubjectKind.habit, id: id, title: title, input: input);
 
   const AiToolSubject.anniversary(String id, String title, {DateTime? date})
     : this(kind: AiSubjectKind.anniversary, id: id, title: title, date: date);

@@ -62,14 +62,13 @@ class AiToolCallAssembler {
   List<AiToolCall> finish() {
     final calls = <AiToolCall>[];
     final usedIds = <String>{};
-    var local = 0;
     for (final pending in _pending.values) {
       if (pending.name.isEmpty) continue;
       var id = pending.id;
       var fromProvider = true;
       if (id.isEmpty || usedIds.contains(id)) {
         do {
-          id = 'call_${_localPrefix}_${local++}';
+          id = 'call_${_localPrefix}_${_nextLocal++}';
         } while (usedIds.contains(id));
         fromProvider = false;
       }
@@ -87,9 +86,11 @@ class AiToolCallAssembler {
     return calls;
   }
 
-  /// 每次运行不同的前缀，免得本地 id 与以前各步的撞上。
+  /// 每次运行不同的前缀，配合进程内单调递增序号，免得同轮多步的本地 id
+  /// 彼此撞上（如 Gemini 不返回调用 id 时）。
   static final String _localPrefix = DateTime.now().microsecondsSinceEpoch
       .toRadixString(36);
+  static int _nextLocal = 0;
 }
 
 class _PendingCall {

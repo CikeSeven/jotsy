@@ -150,7 +150,11 @@ class AiModulesGroup extends ConsumerWidget {
                       selected: prefs.recapSections.contains(section),
                       onSelected: (bool selected) => update((p) {
                         final next = {...p.recapSections};
-                        selected ? next.add(section) : next.remove(section);
+                        if (selected) {
+                          next.add(section);
+                        } else if (next.length > 1) {
+                          next.remove(section);
+                        }
                         return p.copyWith(recapSections: next);
                       }),
                     ),

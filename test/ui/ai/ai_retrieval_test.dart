@@ -59,6 +59,25 @@ void main() {
       expect(keywords, isNot(contains('what')));
       expect(keywords, isNot(contains('the')));
     });
+
+    test('Russian Cyrillic and Japanese Kana are tokenized properly', () {
+      final ru = aiQueryKeywords('Что я делал на пляже в отпуске?');
+      expect(ru, containsAll(<String>['пляже', 'отпуске']));
+      expect(ru, isNot(contains('что')));
+
+      final ja = aiQueryKeywords('先週のカフェで飲んだコーヒー');
+      expect(ja, containsAll(<String>['カフェ', 'コーヒー']));
+    });
+
+    test(
+      'aiTextLooksChinese distinguishes Japanese and Korean from Chinese',
+      () {
+        expect(aiTextLooksChinese('今天去了海边散步'), isTrue);
+        expect(aiTextLooksChinese('今日は海辺を散歩しました'), isFalse);
+        expect(aiTextLooksChinese('오늘 바닷가를 산책했어요'), isFalse);
+        expect(aiTextLooksChinese('Walked by the beach today'), isFalse);
+      },
+    );
   });
 
   test('ranking prefers title and tag hits, then newer entries', () {

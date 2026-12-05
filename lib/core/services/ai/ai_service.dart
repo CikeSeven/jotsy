@@ -51,8 +51,9 @@ class AiService {
   final AiClientFactory _clientFactory;
   final Duration Function(int attempt, AiFailureKind kind) _backoff;
 
-  /// 拒收过图片 / 思考强度 / 思考参数的模型（`服务商 id + 模型 id`）。
+  /// 拒收过图片 / 关闭思考 / 思考强度 / 思考参数的模型（`服务商 id + 模型 id`）。
   final Set<String> _rejectsImages = <String>{};
+  final Set<String> _rejectsThinkingOff = <String>{};
   final Set<String> _rejectsEffort = <String>{};
   final Set<String> _rejectsReasoning = <String>{};
   final Set<String> _rejectsTools = <String>{};
@@ -118,7 +119,14 @@ class AiService {
     final key = _modelKey(target);
     var effective = prepareRequest(target, request);
     if (_rejectsImages.contains(key)) effective = _withoutImages(effective);
-    if (_rejectsEffort.contains(key)) effective = effective.withThinking(null);
+    if (effective.thinking == AiThinkingLevel.off &&
+        _rejectsThinkingOff.contains(key)) {
+      effective = effective.withThinking(null);
+    } else if (effective.thinking != null &&
+        effective.thinking != AiThinkingLevel.off &&
+        _rejectsEffort.contains(key)) {
+      effective = effective.withThinking(null);
+    }
     if (_rejectsReasoning.contains(key)) {
       effective = effective.copyWith(reasoning: false);
     }
@@ -126,9 +134,12 @@ class AiService {
     var started = false;
     var failed = false;
     var attempt = 0;
-    // 这次请求因 400 去掉了图片、还不知道是不是图片的错：去图后的那次真的
-    // 开始返回才记住“不认图片”，去图后仍被拒就不记（见类注释）。
+    // 只有降级后的那次请求真的开始返回才把对应能力记为不支持；若去掉某项
+    // 之后仍然 400，说明问题在后面的参数，不能让先去掉的那项背锅。
     var imagesOnTrial = false;
+    var thinkingOffOnTrial = false;
+    var effortOnTrial = false;
+    var reasoningOnTrial = false;
     try {
       while (true) {
         try {
@@ -136,7 +147,12 @@ class AiService {
             effective,
             cancelToken: cancelToken,
           )) {
-            if (!started && imagesOnTrial) _rejectsImages.add(key);
+            if (!started) {
+              if (imagesOnTrial) _rejectsImages.add(key);
+              if (thinkingOffOnTrial) _rejectsThinkingOff.add(key);
+              if (effortOnTrial) _rejectsEffort.add(key);
+              if (reasoningOnTrial) _rejectsReasoning.add(key);
+            }
             started = true;
             if (chunk.usage case final chunkUsage?) {
               usage = usage.merge(chunkUsage);
@@ -165,17 +181,26 @@ class AiService {
             imagesOnTrial = false;
             // 四种协议都会为强度多带参数（关掉思考也是显式参数）：先只去掉
             // 强度、保留思考本身（模型照常按自己的默认思考）。
-            if (effective.thinking != null) {
-              _rejectsEffort.add(key);
+            // “关闭思考”与“低/中/高强度”分开记录：部分推理模型（如 o3 /
+            // Gemini 2.5 Pro）不允许关掉思考，但支持低/中/高强度。
+            if (effective.thinking case final level?) {
+              if (level == AiThinkingLevel.off) {
+                thinkingOffOnTrial = true;
+              } else {
+                effortOnTrial = true;
+              }
               effective = effective.withThinking(null);
               continue;
             }
+            thinkingOffOnTrial = false;
+            effortOnTrial = false;
             if (effective.reasoning &&
                 _sendsReasoningParams(target.provider.protocol)) {
-              _rejectsReasoning.add(key);
+              reasoningOnTrial = true;
               effective = effective.copyWith(reasoning: false);
               continue;
             }
+            reasoningOnTrial = false;
             if (effective.hasTools) _rejectsTools.add(key);
           }
           if (!started &&

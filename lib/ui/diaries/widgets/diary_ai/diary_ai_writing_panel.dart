@@ -193,7 +193,7 @@ class _DiaryAiWritingPanelState extends State<DiaryAiWritingPanel> {
                     itemBuilder: (BuildContext context, int index) {
                       final action = widget.actions[index];
                       final selected =
-                          identical(session.action?.id, action.id) &&
+                          session.action?.id == action.id &&
                           run.status != AiRunStatus.idle;
                       return ActionChip(
                         avatar: Text(action.emoji),

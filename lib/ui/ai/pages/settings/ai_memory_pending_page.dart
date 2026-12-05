@@ -153,6 +153,17 @@ class AiMemoryPendingPage extends ConsumerWidget {
       actorKind: AiMemoryActorKind.user.wire,
       now: now,
     );
+    if (row.entityId case final entityId?) {
+      final entity = await db.getAiMemoryEntity(entityId);
+      if (entity != null && entity.status == AiMemoryStatus.pending.wire) {
+        await db.updateAiMemoryEntity(
+          entityId,
+          status: AiMemoryStatus.active.wire,
+          actorKind: AiMemoryActorKind.user.wire,
+          now: now,
+        );
+      }
+    }
   }
 
   Future<void> _reject(WidgetRef ref, AiMemoryRow row) async {
@@ -360,8 +371,12 @@ class _PendingItemCard extends StatelessWidget {
     final attrs = decodeAiMemoryRowAttrs(row.attrs);
     final isProposal =
         attrs.proposedForget ||
-        (row.status == AiMemoryStatus.active.wire &&
-            (attrs.proposedContent != null || attrs.proposedValidTo != null));
+        attrs.proposedContent != null ||
+        attrs.proposedValidTo != null;
+    final originalContent =
+        row.status == AiMemoryStatus.pending.wire && conflictPeer != null
+        ? conflictPeer!.content
+        : row.content;
     final timeLabel = aiMemoryTimeLabel(l10n, row);
 
     return SettingsCardGroup(
@@ -381,7 +396,7 @@ class _PendingItemCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  row.content,
+                  originalContent,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                     decoration: TextDecoration.lineThrough,
@@ -391,7 +406,7 @@ class _PendingItemCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     attrs.proposedContent ??
-                        '${row.content} (${attrs.proposedValidTo})',
+                        '$originalContent (${attrs.proposedValidTo})',
                     style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
                   ),
                 ],

@@ -241,7 +241,9 @@ int countSimpleMemoryWords(String text) {
     final isAlnum =
         (rune >= 0x30 && rune <= 0x39) ||
         (rune >= 0x41 && rune <= 0x5A) ||
-        (rune >= 0x61 && rune <= 0x7A);
+        (rune >= 0x61 && rune <= 0x7A) ||
+        (rune >= 0x00C0 && rune <= 0x024F) ||
+        (rune >= 0x0400 && rune <= 0x052F);
     if (isAlnum) {
       inLatin = true;
     } else {

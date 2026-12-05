@@ -27743,13 +27743,13 @@ abstract class AppLocalizations {
   /// Name of a tool parameter in the readable details (arg_ + parameter name); empty means no translation and the raw name is shown.
   ///
   /// In en, this message translates to:
-  /// **'{key, select, arg_date_range{Dates} arg_due_range{Due} arg_merge_from{Tags merged} arg_query{Keywords} arg_tags{Tags} arg_mood{Mood} arg_include_archived{Include archived} arg_sort{Order} arg_limit{At most} arg_group_by{Group by} arg_date{Date} arg_time{Time} arg_title{Title} arg_name{Name} arg_note{Note} arg_color{Color} arg_weather{Weather} arg_location{Place} arg_text{Text} arg_edits{Changes} arg_body{Body} arg_priority{Priority} arg_list{List} arg_status{Status} arg_scale{Text size} arg_repeat{Repeat} arg_remove{Tags removed} arg_add{Tags added} arg_remind_before_minutes{Remind before} arg_parent_id{Parent notebook} arg_offset{Start at character} arg_new_name{New name} arg_mode{Appearance} arg_language{Language} arg_into{Merge into} arg_feature{Feature} arg_enabled{On} arg_clear_due{Clear due date} arg_kind_diary{Entry} arg_kind_notebook{Notebook} arg_kind_tag{Tag} arg_kind_todo{To-do} arg_kind_anniversary{Anniversary} arg_kind_day{Day} arg_steps{Steps} arg_reminders{Reminders} arg_add_steps{Steps added} arg_check_steps{Steps checked} arg_uncheck_steps{Steps unchecked} arg_remove_steps{Steps removed} arg_all_day{All day} arg_kind_todoList{To-do list} arg_images{Photos} arg_attachments{Chat photos} arg_kind_template{Template} arg_add_rules{Add time ranges} arg_remove_rules{Remove time ranges} arg_clear_rules{Remove all time ranges} arg_default_template_id{Default template} arg_chapter_id{Chapter} other{}}'**
+  /// **'{key, select, arg_date_range{Dates} arg_due_range{Due} arg_merge_from{Tags merged} arg_query{Keywords} arg_tags{Tags} arg_mood{Mood} arg_include_archived{Include archived} arg_sort{Order} arg_limit{At most} arg_group_by{Group by} arg_date{Date} arg_time{Time} arg_title{Title} arg_name{Name} arg_note{Note} arg_color{Color} arg_weather{Weather} arg_location{Place} arg_text{Text} arg_edits{Changes} arg_body{Body} arg_priority{Priority} arg_list{List} arg_status{Status} arg_scale{Text size} arg_repeat{Repeat} arg_remove{Tags removed} arg_add{Tags added} arg_remind_before_minutes{Remind before} arg_parent_id{Parent notebook} arg_offset{Start at character} arg_new_name{New name} arg_mode{Appearance} arg_language{Language} arg_into{Merge into} arg_feature{Feature} arg_enabled{On} arg_clear_due{Clear due date} arg_kind_diary{Entry} arg_kind_notebook{Notebook} arg_kind_tag{Tag} arg_kind_todo{To-do} arg_kind_anniversary{Anniversary} arg_kind_day{Day} arg_steps{Steps} arg_reminders{Reminders} arg_add_steps{Steps added} arg_check_steps{Steps checked} arg_uncheck_steps{Steps unchecked} arg_remove_steps{Steps removed} arg_all_day{All day} arg_kind_todoList{To-do list} arg_images{Photos} arg_attachments{Chat photos} arg_kind_template{Template} arg_add_rules{Add time ranges} arg_remove_rules{Remove time ranges} arg_clear_rules{Remove all time ranges} arg_default_template_id{Default template} arg_chapter_id{Chapter} arg_kind_habit{Habit} arg_habit_id{Habit} arg_anniversary_id{Anniversary} arg_kind{Type} arg_goal{Goal} arg_unit{Unit} arg_period{Period} arg_schedule{Schedule} arg_weekdays{Days of week} arg_times_per_week{Days per week} arg_presets{Quick amounts} arg_rest{Rest day} arg_ended{Ended} arg_value{Value} arg_section{Section} arg_energy{Energy} arg_capsule_unlock_at{Unlock date} arg_quote{Quote} arg_clear_quote{Clear quote} arg_delete_todos{Also delete to-dos} arg_range{Range} arg_include_ended{Include ended} arg_order{Order} arg_rename{Rename} arg_pinned{Pinned} other{}}'**
   String aiToolArgName(String key);
 
   /// Value of an enum tool parameter (parameter_value); empty means no translation and the raw value is shown.
   ///
   /// In en, this message translates to:
-  /// **'{value, select, sort_relevant{Most relevant} sort_newest{Newest first} sort_oldest{Oldest first} group_by_none{No grouping} group_by_day{By day} group_by_week{By week} group_by_month{By month} group_by_year{By year} status_open{Open} status_completed{Completed} status_all{All} priority_none{None} priority_low{Low} priority_medium{Medium} priority_high{High} repeat_once{Once} repeat_yearly{Every year} repeat_lunar_yearly{Every year (lunar)} mood_awful{Awful} mood_bad{Bad} mood_meh{Meh} mood_good{Good} mood_great{Great} mood_clear{Clear} mode_light{Light} mode_dark{Dark} mode_system{Follow system} other{}}'**
+  /// **'{value, select, sort_relevant{Most relevant} sort_newest{Newest first} sort_oldest{Oldest first} group_by_none{No grouping} group_by_day{By day} group_by_week{By week} group_by_month{By month} group_by_year{By year} status_open{Open} status_completed{Completed} status_all{All} priority_none{None} priority_low{Low} priority_medium{Medium} priority_high{High} repeat_once{Once} repeat_yearly{Every year} repeat_lunar_yearly{Every year (lunar)} mood_awful{Awful} mood_bad{Bad} mood_meh{Meh} mood_good{Good} mood_great{Great} mood_clear{Clear} mode_light{Light} mode_dark{Dark} mode_system{Follow system} kind_check{Check-in} kind_amount{Amount} kind_duration{Duration} mode_at_least{At least} mode_at_most{At most} period_day{Daily} period_week{Weekly} schedule_daily{Every day} schedule_weekdays{Selected days} schedule_times_per_week{Times per week} range_week{This week} range_month{This month} range_year{This year} range_all{All time} other{}}'**
   String aiToolArgValue(String value);
 
   /// The agent puts entries in a named notebook.
@@ -39782,6 +39782,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reply to studio email'**
   String get timelinePreviewTodo2;
+
+  /// AI destination card title for opening timeline layout style settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline style'**
+  String get aiDestinationTimelineStyle;
+
+  /// Setting name for how calendar mood cells aggregate multiple entries on the same day.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple entries mood'**
+  String get aiSettingCalendarMoodAggregation;
+
+  /// Setting name for whether calendar heatmap shades days by entry count or word count.
+  ///
+  /// In en, this message translates to:
+  /// **'Heatmap basis'**
+  String get aiSettingCalendarHeatBasis;
+
+  /// Prompt hint listing known memory entity names when suggesting diary title and tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Known people, places or pets from memory (prefer reusing their exact names if mentioned):\n{names}'**
+  String aiPromptSuggestEntities(String names);
+
+  /// Log operation label for confirming a pending memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get aiMemoryLogOpConfirm;
+
+  /// Log operation label for rejecting a pending memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get aiMemoryLogOpReject;
+
+  /// Log operation label for suspending an active memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get aiMemoryLogOpSuspend;
+
+  /// Log operation label for resuming a suspended memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Resumed'**
+  String get aiMemoryLogOpResume;
+
+  /// AI tool step label for reading outgoing links and backlinks of a diary entry.
+  ///
+  /// In en, this message translates to:
+  /// **'View entry links'**
+  String get aiToolGetDiaryLinks;
+
+  /// AI tool summary count of diary links and backlinks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 link} other{{count} links}}'**
+  String aiToolLinkCount(int count);
+
+  /// AI tool step label for listing diary comments.
+  ///
+  /// In en, this message translates to:
+  /// **'List comments'**
+  String get aiToolListComments;
+
+  /// AI tool summary count of diary comments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 comment} other{{count} comments}}'**
+  String aiToolCommentCount(int count);
+
+  /// AI tool step label for editing a diary comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit comment'**
+  String get aiToolUpdateComment;
+
+  /// AI tool step label for deleting a diary comment.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete comment'**
+  String get aiToolDeleteComment;
+
+  /// AI tool step label for listing habits.
+  ///
+  /// In en, this message translates to:
+  /// **'List habits'**
+  String get aiToolListHabits;
+
+  /// AI tool summary count of habits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 habit} other{{count} habits}}'**
+  String aiToolHabitCount(int count);
+
+  /// AI tool step label for creating a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create habit \"{title}\"'**
+  String aiToolCreateHabit(String title);
+
+  /// AI tool step label for editing a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit habit'**
+  String get aiToolUpdateHabit;
+
+  /// AI tool step label for logging a habit check-in or rest day.
+  ///
+  /// In en, this message translates to:
+  /// **'Log habit check-in'**
+  String get aiToolLogHabitCheckin;
+
+  /// AI tool step label for deleting a habit.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete habit'**
+  String get aiToolDeleteHabit;
+
+  /// Confirmation preview line showing how many check-in records belong to a habit being deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 check-in record} other{{count} check-in records}}'**
+  String aiToolHabitCheckinsCount(int count);
+
+  /// AI tool step label for reading to-do, habit and focus statistics and milestones.
+  ///
+  /// In en, this message translates to:
+  /// **'View to-do stats'**
+  String get aiToolTodoStats;
+
+  /// AI tool step label for listing focus timer sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'List focus sessions'**
+  String get aiToolListFocusSessions;
+
+  /// AI tool summary count of focus timer sessions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 focus session} other{{count} focus sessions}}'**
+  String aiToolFocusSessionCount(int count);
+
+  /// AI tool step label for listing to-do tags.
+  ///
+  /// In en, this message translates to:
+  /// **'List to-do tags'**
+  String get aiToolListTodoTags;
+
+  /// AI tool step label for renaming or merging a to-do tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename to-do tag \"{from}\" to \"{to}\"'**
+  String aiToolRenameTodoTag(String from, String to);
+
+  /// AI tool step label for deleting a to-do tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete to-do tag \"{name}\"'**
+  String aiToolDeleteTodoTag(String name);
+
+  /// AI tool step label for adding, renaming or reordering to-do list sections.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit sections in \"{list}\"'**
+  String aiToolEditTodoSections(String list);
+
+  /// AI tool step label for deleting a to-do list section.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete section \"{section}\"'**
+  String aiToolDeleteTodoSection(String section);
+
+  /// AI tool step label for editing an anniversary.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit anniversary'**
+  String get aiToolUpdateAnniversary;
 }
 
 class _AppLocalizationsDelegate

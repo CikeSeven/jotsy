@@ -206,7 +206,10 @@ abstract final class AiVisionImages {
           if (_hasTransparency(rgba)) {
             final png = await image.toByteData(format: ui.ImageByteFormat.png);
             if (png == null) return null;
-            return AiImagePart(png.buffer.asUint8List(), 'image/png');
+            return AiImagePart(
+              png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+              'image/png',
+            );
           }
           final jpeg = await encodeJpeg(
             rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes),

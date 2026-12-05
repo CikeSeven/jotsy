@@ -126,7 +126,6 @@ import 'package:node_diary/ui/widgets/route_entrance_waiter.dart';
 import 'package:node_diary/ui/widgets/container_transform/morph_landing.dart';
 import 'package:node_diary/ui/widgets/container_transform/morph_page_route.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_create_morph.dart';
-import 'package:node_diary/ui/ai/controllers/ai_privacy_gate.dart';
 import 'package:node_diary/ui/ai/controllers/ai_writing_flow.dart';
 import 'package:node_diary/ui/ai/controllers/ai_writing_session.dart';
 import 'package:node_diary/ui/ai/models/ai_built_ins.dart';
@@ -2267,27 +2266,39 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   }
 
   /// 为这篇（新建时按所选日期）生成写作灵感。
-  Future<List<String>?> _generateAiPrompts(HttpCancelToken token) =>
-      requestAiPrompts(
-        context,
-        ref,
-        date: _isCreateEntry
-            ? _templateDiaryDate
-            : _draftPublishAt ?? DateTime.now(),
-        weather: _meta.value.weather,
-        cancelToken: token,
-      );
+  Future<List<String>?> _generateAiPrompts(HttpCancelToken token) async {
+    if (!await _controller.aiAllowedForPrompts() || !mounted) return null;
+    final isPrivate = await _controller.isCurrentDiaryPrivate();
+    if (!mounted) return null;
+    return requestAiPrompts(
+      context,
+      ref,
+      date: _isCreateEntry
+          ? _templateDiaryDate
+          : _draftPublishAt ?? DateTime.now(),
+      weather: _meta.value.weather,
+      isPrivate: isPrivate,
+      cancelToken: token,
+    );
+  }
 
-  Future<AiPromptsResult?> _generateAiPromptsWithCues(HttpCancelToken token) =>
-      requestAiPromptsWithCues(
-        context,
-        ref,
-        date: _isCreateEntry
-            ? _templateDiaryDate
-            : _draftPublishAt ?? DateTime.now(),
-        weather: _meta.value.weather,
-        cancelToken: token,
-      );
+  Future<AiPromptsResult?> _generateAiPromptsWithCues(
+    HttpCancelToken token,
+  ) async {
+    if (!await _controller.aiAllowedForPrompts() || !mounted) return null;
+    final isPrivate = await _controller.isCurrentDiaryPrivate();
+    if (!mounted) return null;
+    return requestAiPromptsWithCues(
+      context,
+      ref,
+      date: _isCreateEntry
+          ? _templateDiaryDate
+          : _draftPublishAt ?? DateTime.now(),
+      weather: _meta.value.weather,
+      isPrivate: isPrivate,
+      cancelToken: token,
+    );
+  }
 
   /// 把选中的问题按设置的样式插进正文（一步撤销）。
   void _insertAiPrompt(String question) {
@@ -2307,6 +2318,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
 
   /// 写作灵感面板（`/` 菜单与 ⋮ 菜单）：挑一个问题插在光标处。
   Future<void> _openAiPrompts() async {
+    if (!await _controller.aiAllowedForPrompts() || !mounted) return;
     final question = await showDiaryAiPromptsSheet(
       context,
       generate: _generateAiPrompts,

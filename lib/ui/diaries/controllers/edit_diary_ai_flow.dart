@@ -39,32 +39,40 @@ extension EditDiaryAiFlow on EditDiaryController {
     );
   }
 
+  /// 当前编辑中的日记（含尚未落库的新建草稿）是否属于私密日记本。
+  Future<bool> isCurrentDiaryPrivate() async {
+    final ref = _state.ref;
+    final diaryId = _state.widget.diaryId;
+    if (diaryId != null &&
+        await ref.read(appDatabaseProvider).isDiaryPrivate(diaryId)) {
+      return true;
+    }
+    final notebookIds = _state._meta.value.notebookIds;
+    if (notebookIds.isEmpty) return false;
+    final hierarchy = NotebookHierarchy(
+      await ref.read(appDatabaseProvider).getNotebooks(),
+    );
+    return notebookIds.any(
+      (id) => hierarchy.effectiveVisibilityOf(id) != NotebookVisibility.normal,
+    );
+  }
+
   /// 这篇日记能不能用单篇 AI 功能：已有日记看它是否私密；新建日记看要
   /// 收进的日记本里有没有私密的。不能用时提示原因。
   Future<bool> _aiAllowed() async {
     final ref = _state.ref;
     if (ref.read(aiPreferencesProvider).privacy.allowPrivate) return true;
-    var allowed = await aiDiaryAllowed(ref, _state.widget.diaryId);
+    final isPrivate = await isCurrentDiaryPrivate();
     if (!_state.mounted) return false;
-    if (allowed && _state.widget.diaryId == null) {
-      final notebookIds = _state._meta.value.notebookIds;
-      if (notebookIds.isNotEmpty) {
-        // 日记本功能关闭时书架流无人监听，Riverpod 会暂停它；权限判断直接
-        // 查一次数据库，同时按层级计算继承的私密性，不能等待流的 future。
-        final hierarchy = NotebookHierarchy(
-          await ref.read(appDatabaseProvider).getNotebooks(),
-        );
-        allowed = notebookIds.every(
-          (id) =>
-              hierarchy.effectiveVisibilityOf(id) == NotebookVisibility.normal,
-        );
-      }
-    }
-    if (!allowed && _state.mounted) {
+    if (isPrivate) {
       _showHint(_state.context.l10n.aiPanelPrivateBlocked);
+      return false;
     }
-    return allowed;
+    return true;
   }
+
+  /// 写作灵感权限判断（复用单篇 AI 隐私边界）。
+  Future<bool> aiAllowedForPrompts() => _aiAllowed();
 
   void _upsertAiActivity(AiActivityItem item) {
     if (!_state.mounted) return;
@@ -345,24 +353,30 @@ extension EditDiaryAiFlow on EditDiaryController {
   Future<void> runAiAction(AiActionInfo action) async {
     final session = _state._aiSession;
     if (session == null || !_state.mounted) return;
+    final isPrivate = await isCurrentDiaryPrivate();
+    if (!_state.mounted || !identical(_state._aiSession, session)) return;
     await runAiWriting(
       _state.context,
       _state.ref,
       session,
       action: action,
       diary: aiDiarySnapshot(),
+      isPrivate: isPrivate,
     );
   }
 
   Future<void> runAiInstruction(String instruction) async {
     final session = _state._aiSession;
     if (session == null || !_state.mounted) return;
+    final isPrivate = await isCurrentDiaryPrivate();
+    if (!_state.mounted || !identical(_state._aiSession, session)) return;
     await runAiWriting(
       _state.context,
       _state.ref,
       session,
       instruction: instruction,
       diary: aiDiarySnapshot(),
+      isPrivate: isPrivate,
     );
   }
 
@@ -427,12 +441,15 @@ extension EditDiaryAiFlow on EditDiaryController {
     _state.setState(() => _state._aiBusy = true);
     AiSuggestion? suggestion;
     try {
+      final isPrivate = await isCurrentDiaryPrivate();
+      if (!_state.mounted || token.isCancelled) return;
       suggestion = await requestAiSuggestion(
         _state.context,
         _state.ref,
         diary: aiDiarySnapshot(),
         tags: tagNames,
         moods: moods,
+        isPrivate: isPrivate,
         cancelToken: token,
         onRequestStarted: () {
           if (!_state.mounted ||
@@ -490,12 +507,15 @@ extension EditDiaryAiFlow on EditDiaryController {
     _state.setState(() => _state._aiBusy = true);
     AiSuggestionPrepared? prepared;
     try {
+      final isPrivate = await isCurrentDiaryPrivate();
+      if (!_state.mounted) return;
       prepared = await prepareAiSuggestion(
         _state.context,
         _state.ref,
         diary: aiDiarySnapshot(),
         tags: tagNames,
         moods: moods,
+        isPrivate: isPrivate,
       );
     } finally {
       if (_state.mounted) _state.setState(() => _state._aiBusy = false);
@@ -523,12 +543,17 @@ extension EditDiaryAiFlow on EditDiaryController {
               final latestMoods =
                   _state.ref.read(moodOptionsProvider).value ??
                   const <String>[];
+              final isPrivate = await isCurrentDiaryPrivate();
+              if (!sheetContext.mounted || token.isCancelled) {
+                throw const AiException(AiFailureKind.cancelled);
+              }
               final refreshed = await prepareAiSuggestion(
                 sheetContext,
                 _state.ref,
                 diary: aiDiarySnapshot(),
                 tags: <String>[for (final tag in latestTags) tag.name],
                 moods: latestMoods,
+                isPrivate: isPrivate,
               );
               if (refreshed == null || token.isCancelled) {
                 throw const AiException(AiFailureKind.cancelled);

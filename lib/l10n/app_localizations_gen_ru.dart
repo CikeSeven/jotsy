@@ -18660,6 +18660,31 @@ class AppLocalizationsRu extends AppLocalizations {
       'arg_clear_rules': 'Удалить все интервалы',
       'arg_default_template_id': 'Шаблон по умолчанию',
       'arg_chapter_id': 'Глава',
+      'arg_kind_habit': 'Привычка',
+      'arg_habit_id': 'Привычка',
+      'arg_anniversary_id': 'Памятная дата',
+      'arg_kind': 'Тип',
+      'arg_goal': 'Цель',
+      'arg_unit': 'Единица',
+      'arg_period': 'Период',
+      'arg_schedule': 'Расписание',
+      'arg_weekdays': 'Дни недели',
+      'arg_times_per_week': 'Дней в неделю',
+      'arg_presets': 'Быстрые значения',
+      'arg_rest': 'День отдыха',
+      'arg_ended': 'Завершена',
+      'arg_value': 'Значение',
+      'arg_section': 'Раздел',
+      'arg_energy': 'Энергия',
+      'arg_capsule_unlock_at': 'Дата открытия',
+      'arg_quote': 'Цитата',
+      'arg_clear_quote': 'Убрать цитату',
+      'arg_delete_todos': 'Удалить задачи',
+      'arg_range': 'Период',
+      'arg_include_ended': 'Включая завершённые',
+      'arg_order': 'Порядок',
+      'arg_rename': 'Переименовать',
+      'arg_pinned': 'Закреплено',
       'other': '',
     });
     return '$_temp0';
@@ -18695,6 +18720,20 @@ class AppLocalizationsRu extends AppLocalizations {
       'mode_light': 'Светлая',
       'mode_dark': 'Тёмная',
       'mode_system': 'Как в системе',
+      'kind_check': 'Отметка',
+      'kind_amount': 'Количество',
+      'kind_duration': 'Длительность',
+      'mode_at_least': 'Не менее',
+      'mode_at_most': 'Не более',
+      'period_day': 'В день',
+      'period_week': 'В неделю',
+      'schedule_daily': 'Каждый день',
+      'schedule_weekdays': 'По дням недели',
+      'schedule_times_per_week': 'Раз в неделю',
+      'range_week': 'Эта неделя',
+      'range_month': 'Этот месяц',
+      'range_year': 'Этот год',
+      'range_all': 'За всё время',
       'other': '',
     });
     return '$_temp0';
@@ -26388,4 +26427,157 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get timelinePreviewTodo2 => 'Ответить на письмо студии';
+
+  @override
+  String get aiDestinationTimelineStyle => 'Стиль хронологии';
+
+  @override
+  String get aiSettingCalendarMoodAggregation =>
+      'Настроение при нескольких записях';
+
+  @override
+  String get aiSettingCalendarHeatBasis => 'Основа тепловой карты';
+
+  @override
+  String aiPromptSuggestEntities(String names) {
+    return 'Известные из памяти люди, места и питомцы (если упомянуты в тексте, используйте эти имена):\n$names';
+  }
+
+  @override
+  String get aiMemoryLogOpConfirm => 'Подтверждено';
+
+  @override
+  String get aiMemoryLogOpReject => 'Отклонено';
+
+  @override
+  String get aiMemoryLogOpSuspend => 'Приостановлено';
+
+  @override
+  String get aiMemoryLogOpResume => 'Возобновлено';
+
+  @override
+  String get aiToolGetDiaryLinks => 'Посмотреть ссылки записи';
+
+  @override
+  String aiToolLinkCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ссылок',
+      many: '$count ссылок',
+      few: '$count ссылки',
+      one: '$count ссылка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolListComments => 'Показать комментарии';
+
+  @override
+  String aiToolCommentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count комментариев',
+      many: '$count комментариев',
+      few: '$count комментария',
+      one: '$count комментарий',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolUpdateComment => 'Изменить комментарий';
+
+  @override
+  String get aiToolDeleteComment => 'Удалить комментарий';
+
+  @override
+  String get aiToolListHabits => 'Показать привычки';
+
+  @override
+  String aiToolHabitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count привычек',
+      many: '$count привычек',
+      few: '$count привычки',
+      one: '$count привычка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiToolCreateHabit(String title) {
+    return 'Создать привычку «$title»';
+  }
+
+  @override
+  String get aiToolUpdateHabit => 'Изменить привычку';
+
+  @override
+  String get aiToolLogHabitCheckin => 'Отметить привычку';
+
+  @override
+  String get aiToolDeleteHabit => 'Удалить привычку';
+
+  @override
+  String aiToolHabitCheckinsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count отметок',
+      many: '$count отметок',
+      few: '$count отметки',
+      one: '$count отметка',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolTodoStats => 'Статистика и достижения задач';
+
+  @override
+  String get aiToolListFocusSessions => 'Показать сессии фокуса';
+
+  @override
+  String aiToolFocusSessionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сессий фокуса',
+      many: '$count сессий фокуса',
+      few: '$count сессии фокуса',
+      one: '$count сессия фокуса',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolListTodoTags => 'Показать теги задач';
+
+  @override
+  String aiToolRenameTodoTag(String from, String to) {
+    return 'Переименовать тег задач «$from» в «$to»';
+  }
+
+  @override
+  String aiToolDeleteTodoTag(String name) {
+    return 'Удалить тег задач «$name»';
+  }
+
+  @override
+  String aiToolEditTodoSections(String list) {
+    return 'Изменить разделы в «$list»';
+  }
+
+  @override
+  String aiToolDeleteTodoSection(String section) {
+    return 'Удалить раздел «$section»';
+  }
+
+  @override
+  String get aiToolUpdateAnniversary => 'Изменить памятную дату';
 }

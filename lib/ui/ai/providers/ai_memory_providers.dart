@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -131,7 +132,6 @@ class AiMemoryConsolidationNotifier
     if (state.running) return null;
     final token = _token = HttpCancelToken();
     final prefs = ref.read(aiPreferencesProvider);
-    final service = await ref.read(aiServiceProvider.future);
     final database = ref.read(appDatabaseProvider);
     final startedAt = DateTime.now();
     state = AiMemoryConsolidationState(
@@ -142,6 +142,7 @@ class AiMemoryConsolidationNotifier
       lastOutcome: state.lastOutcome,
     );
     try {
+      final service = await ref.read(aiServiceProvider.future);
       final outcome = await executeAiMemoryConsolidation(
         database: database,
         service: service,
@@ -211,10 +212,14 @@ final aiMemoryLifecycleProvider = Provider<void>((Ref ref) {
       );
     }
     if (previous != null &&
-        (previous.privacy.excludedNotebookIds !=
-                next.privacy.excludedNotebookIds ||
-            previous.privacy.excludedTagNames !=
-                next.privacy.excludedTagNames)) {
+        (!setEquals(
+              previous.privacy.excludedNotebookIds,
+              next.privacy.excludedNotebookIds,
+            ) ||
+            !setEquals(
+              previous.privacy.excludedTagNames,
+              next.privacy.excludedTagNames,
+            ))) {
       unawaited(
         db.revalidateAiMemorySources(
           excludedNotebookIds: next.privacy.excludedNotebookIds,

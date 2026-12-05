@@ -154,11 +154,28 @@ class AiPromptKit {
   }
 }
 
-/// 粗判一段文字是不是以中文为主（中文字数不少于非中文单词数）。
+/// 粗判一段文字是不是以中文为主（汉字多于非汉字词，且非日文假名 / 韩文主导）。
 bool aiTextLooksChinese(String text) {
   final sample = truncateCodeUnits(text, 2000);
+  var hanzi = 0;
+  var kanaOrHangul = 0;
+  for (final rune in sample.runes) {
+    if ((rune >= 0x3400 && rune <= 0x4DBF) ||
+        (rune >= 0x4E00 && rune <= 0x9FFF) ||
+        (rune >= 0xF900 && rune <= 0xFAFF) ||
+        (rune >= 0x20000 && rune <= 0x2CEAF)) {
+      hanzi++;
+    } else if ((rune >= 0x3040 && rune <= 0x30FF) ||
+        (rune >= 0x31F0 && rune <= 0x31FF) ||
+        (rune >= 0x1100 && rune <= 0x11FF) ||
+        (rune >= 0xAC00 && rune <= 0xD7AF)) {
+      kanaOrHangul++;
+    }
+  }
+  if (hanzi == 0) return false;
+  if (kanaOrHangul > 0 && kanaOrHangul * 4 >= hanzi) return false;
   final stats = TextStats.of(sample);
-  return stats.cjk > 0 && stats.cjk >= stats.latinWords;
+  return hanzi >= stats.latinWords;
 }
 
 /// 界面语言 [appLocale] 在提示词 [l10n]（中文或英文）里的名字，用于“跟随

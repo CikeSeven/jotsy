@@ -18,6 +18,7 @@ import '../../diaries/controllers/diary_tag_search_flow.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../settings/providers/app_features_provider.dart';
 import '../../todos/controllers/todo_navigation.dart';
+import '../../todos/sections/todo_habit_detail_sheet.dart';
 import '../models/ai_tool_subject.dart';
 import '../pages/settings/ai_memory_entity_page.dart';
 import '../providers/ai_chat_return_provider.dart';
@@ -63,8 +64,8 @@ Future<void> openAiNavigation(
 }
 
 /// 打开一个对象胶囊：日记打开预览，日记本与前往卡片同一开法，标签按标签
-/// 搜索，待办打开详情，待办清单打开清单管理，纪念日打开列表，模板打开编辑
-/// 页；某一天不可点。
+/// 搜索，待办打开详情，待办清单打开清单管理，打卡打开打卡详情，纪念日打开
+/// 详情，模板打开编辑页；某一天不可点。
 Future<void> openAiSubject(
   BuildContext context,
   WidgetRef ref,
@@ -90,15 +91,28 @@ Future<void> openAiSubject(
       );
     case AiSubjectKind.tag:
       final tags = await ref.read(appDatabaseProvider).watchAllTags().first;
-      final tag = tags.where((tag) => tag.name == subject.id).firstOrNull;
+      final wanted = subject.id.trim().toLowerCase();
+      final tag = tags
+          .where((tag) => tag.name.trim().toLowerCase() == wanted)
+          .firstOrNull;
       if (tag == null || !context.mounted) return;
       await openDiaryTagSearch(context, tag.id);
     case AiSubjectKind.todo:
+      if (!ref.read(appFeaturesProvider).todos) return;
       await openTodoDetail(context, subject.id);
     case AiSubjectKind.todoList:
+      if (!ref.read(appFeaturesProvider).todos) return;
       await openTodoListsManage(context);
+    case AiSubjectKind.habit:
+      if (!ref.read(appFeaturesProvider).todos) return;
+      await showTodoHabitDetailSheet(context, subject.id);
     case AiSubjectKind.anniversary:
-      await openAnniversaryList(context);
+      if (!ref.read(appFeaturesProvider).anniversariesEnabled) return;
+      if (subject.id.trim().isNotEmpty) {
+        await openAnniversaryDetail(context, anniversaryId: subject.id);
+      } else {
+        await openAnniversaryList(context);
+      }
     case AiSubjectKind.template:
       await openAiTemplate(context, ref, subject.id);
     case AiSubjectKind.memory:

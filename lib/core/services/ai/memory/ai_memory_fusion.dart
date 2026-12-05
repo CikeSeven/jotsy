@@ -169,7 +169,9 @@ Set<String> _charBigrams(String text) {
   return result;
 }
 
-final RegExp _latinWordPattern = RegExp(r'[a-z0-9][a-z0-9_\-]*');
+final RegExp _latinWordPattern = RegExp(
+  r'[a-z0-9\u0400-\u04ff][a-z0-9\u0400-\u04ff_\-]*',
+);
 final RegExp _cjkRunPattern = RegExp(
   r'[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+',
 );

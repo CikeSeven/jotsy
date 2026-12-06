@@ -17925,6 +17925,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'arg_clear_rules': 'Remove all time ranges',
       'arg_default_template_id': 'Default template',
       'arg_chapter_id': 'Chapter',
+      'arg_kind_habit': 'Habit',
+      'arg_habit_id': 'Habit',
+      'arg_anniversary_id': 'Anniversary',
+      'arg_kind': 'Type',
+      'arg_goal': 'Goal',
+      'arg_unit': 'Unit',
+      'arg_period': 'Period',
+      'arg_schedule': 'Schedule',
+      'arg_weekdays': 'Days of week',
+      'arg_times_per_week': 'Days per week',
+      'arg_presets': 'Quick amounts',
+      'arg_rest': 'Rest day',
+      'arg_ended': 'Ended',
+      'arg_value': 'Value',
+      'arg_section': 'Section',
+      'arg_energy': 'Energy',
+      'arg_capsule_unlock_at': 'Unlock date',
+      'arg_quote': 'Quote',
+      'arg_clear_quote': 'Clear quote',
+      'arg_delete_todos': 'Also delete to-dos',
+      'arg_range': 'Range',
+      'arg_include_ended': 'Include ended',
+      'arg_order': 'Order',
+      'arg_rename': 'Rename',
+      'arg_pinned': 'Pinned',
       'other': '',
     });
     return '$_temp0';
@@ -17960,6 +17985,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'mode_light': 'Light',
       'mode_dark': 'Dark',
       'mode_system': 'Follow system',
+      'kind_check': 'Check-in',
+      'kind_amount': 'Amount',
+      'kind_duration': 'Duration',
+      'mode_at_least': 'At least',
+      'mode_at_most': 'At most',
+      'period_day': 'Daily',
+      'period_week': 'Weekly',
+      'schedule_daily': 'Every day',
+      'schedule_weekdays': 'Selected days',
+      'schedule_times_per_week': 'Times per week',
+      'range_week': 'This week',
+      'range_month': 'This month',
+      'range_year': 'This year',
+      'range_all': 'All time',
       'other': '',
     });
     return '$_temp0';
@@ -25433,4 +25472,146 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timelinePreviewTodo2 => 'Reply to studio email';
+
+  @override
+  String get aiDestinationTimelineStyle => 'Timeline style';
+
+  @override
+  String get aiSettingCalendarMoodAggregation => 'Multiple entries mood';
+
+  @override
+  String get aiSettingCalendarHeatBasis => 'Heatmap basis';
+
+  @override
+  String aiPromptSuggestEntities(String names) {
+    return 'Known people, places or pets from memory (prefer reusing their exact names if mentioned):\n$names';
+  }
+
+  @override
+  String get aiMemoryLogOpConfirm => 'Confirmed';
+
+  @override
+  String get aiMemoryLogOpReject => 'Rejected';
+
+  @override
+  String get aiMemoryLogOpSuspend => 'Paused';
+
+  @override
+  String get aiMemoryLogOpResume => 'Resumed';
+
+  @override
+  String get aiToolGetDiaryLinks => 'View entry links';
+
+  @override
+  String aiToolLinkCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count links',
+      one: '1 link',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolListComments => 'List comments';
+
+  @override
+  String aiToolCommentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count comments',
+      one: '1 comment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolUpdateComment => 'Edit comment';
+
+  @override
+  String get aiToolDeleteComment => 'Delete comment';
+
+  @override
+  String get aiToolListHabits => 'List habits';
+
+  @override
+  String aiToolHabitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count habits',
+      one: '1 habit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiToolCreateHabit(String title) {
+    return 'Create habit \"$title\"';
+  }
+
+  @override
+  String get aiToolUpdateHabit => 'Edit habit';
+
+  @override
+  String get aiToolLogHabitCheckin => 'Log habit check-in';
+
+  @override
+  String get aiToolDeleteHabit => 'Delete habit';
+
+  @override
+  String aiToolHabitCheckinsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count check-in records',
+      one: '1 check-in record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolTodoStats => 'View to-do stats';
+
+  @override
+  String get aiToolListFocusSessions => 'List focus sessions';
+
+  @override
+  String aiToolFocusSessionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count focus sessions',
+      one: '1 focus session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiToolListTodoTags => 'List to-do tags';
+
+  @override
+  String aiToolRenameTodoTag(String from, String to) {
+    return 'Rename to-do tag \"$from\" to \"$to\"';
+  }
+
+  @override
+  String aiToolDeleteTodoTag(String name) {
+    return 'Delete to-do tag \"$name\"';
+  }
+
+  @override
+  String aiToolEditTodoSections(String list) {
+    return 'Edit sections in \"$list\"';
+  }
+
+  @override
+  String aiToolDeleteTodoSection(String section) {
+    return 'Delete section \"$section\"';
+  }
+
+  @override
+  String get aiToolUpdateAnniversary => 'Edit anniversary';
 }

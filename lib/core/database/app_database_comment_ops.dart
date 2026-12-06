@@ -26,6 +26,13 @@ mixin _AppDatabaseCommentOps
         .watch();
   }
 
+  /// 按业务 id 读取单条留言；不存在时为 null。
+  Future<DiaryCommentRow?> getDiaryComment(String commentId) {
+    return (select(
+      diaryComments,
+    )..where((t) => t.commentId.equals(commentId))).getSingleOrNull();
+  }
+
   /// 给 [diaryId] 写一条留言，返回新留言的业务 id。
   ///
   /// [content] 去掉首尾空白；[runs] 为输入框里的文字与格式（拼起来须等于

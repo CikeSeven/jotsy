@@ -36,3 +36,4 @@ Choose "Diary card" or "Notebook card" in the slash menu, then pick the target. 
 - Linking notebooks needs notebooks turned on; when they're off, notebook links show as plain text.
 - Exports and shares keep only the link text, and cards export as a single title line.
 - Links in the template editor can only be web addresses.
+- With the AI assistant on, you can ask it in chat which entries or notebooks an entry links to and which entries link back to it (private and excluded items are never exposed).

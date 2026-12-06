@@ -89,8 +89,12 @@ class _MonthGroup extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final parts = month.split('-');
-    final date = DateTime(int.parse(parts[0]), int.parse(parts[1]));
-    final title = DateFormat.yMMMM(l10n.localeName).format(date);
+    final year = parts.length >= 2 ? int.tryParse(parts[0]) : null;
+    final monthNum = parts.length >= 2 ? int.tryParse(parts[1]) : null;
+    final title =
+        year != null && monthNum != null && monthNum >= 1 && monthNum <= 12
+        ? DateFormat.yMMMM(l10n.localeName).format(DateTime(year, monthNum))
+        : month;
     final total = entries.fold<int>(0, (sum, e) => sum + e.totalTokens);
     final maxTokens = entries.fold<int>(
       1,

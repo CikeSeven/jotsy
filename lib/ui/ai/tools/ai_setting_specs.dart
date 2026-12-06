@@ -14,6 +14,7 @@
 // 工具（`ai_tools_settings.dart`）。新增一项须在 `ai_tools_test` 的设置往返
 // 测试里覆盖，并同步使用指南里“AI 能改的设置”。
 
+import '../../../core/database/app_database.dart';
 import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../core/services/app_features.dart';
 import '../../../core/services/app_platform.dart';
@@ -25,18 +26,37 @@ import '../../diaries/models/diary_create_prefs.dart';
 import '../../diaries/models/diary_edit_prefs.dart';
 import '../../diaries/models/diary_preview_style/diary_preview_behavior.dart';
 import '../../diaries/models/diary_preview_style/diary_preview_settings.dart';
+import '../../diaries/models/diary_preview_style/diary_preview_style_enums.dart';
+import '../../diaries/models/diary_toolbar_size.dart';
 import '../../diaries/providers/diary_create_prefs_provider.dart';
 import '../../diaries/providers/diary_edit_prefs_provider.dart';
 import '../../diaries/providers/diary_preview_style_provider.dart';
+import '../../diaries/sections/diary_head_section.dart';
+import '../../diaries/viewmodels/diary_view_preferences.dart';
 import '../../diary_templates/models/diary_template_prefs.dart';
 import '../../diary_templates/providers/diary_template_providers.dart';
+import '../../home/models/home_bar_style/home_bar_behavior.dart';
+import '../../home/models/home_bar_style/home_bar_settings.dart';
+import '../../home/models/home_bar_style/home_bar_style_enums.dart';
+import '../../home/providers/home_bar_settings_provider.dart';
 import '../../todos/models/todo_settings.dart';
 import '../../todos/models/todo_view.dart';
 import '../../todos/providers/todo_providers.dart';
 import '../../todos/widgets/todo_labels.dart';
+import '../../todos/widgets/todo_swipe_action_sheet.dart';
+
+part 'ai_setting_specs_extra.dart';
 
 /// 设置所在的页面（卡片上写作“页面 · 设置名”）。
-enum AiSettingPage { editor, templates, preview, calendar, todos }
+enum AiSettingPage {
+  editor,
+  diaries,
+  homeBar,
+  templates,
+  preview,
+  calendar,
+  todos,
+}
 
 /// 一项 AI 能改的设置。
 class AiSettingSpec {
@@ -88,6 +108,8 @@ class AiSettingSpec {
   /// 卡片上的全名：“待办 · 显示已完成”。
   String label(AppLocalizations l10n) => l10n.aiToolSettingName(switch (page) {
     AiSettingPage.editor => l10n.settingsEditor,
+    AiSettingPage.diaries => l10n.navDiaries,
+    AiSettingPage.homeBar => l10n.homeBarStyleTitle,
     AiSettingPage.templates => l10n.diaryTemplatesTitle,
     AiSettingPage.preview => l10n.diaryPreviewStyleTitle,
     AiSettingPage.calendar => l10n.navCalendar,
@@ -612,7 +634,9 @@ final List<AiSettingSpec> aiSettingSpecs = <AiSettingSpec>[
     ),
     name: (l10n) => l10n.todoSettingsDigestTime,
     get: (settings) => settings.digestMinute,
-    set: (settings, value) => settings.copyWith(digestMinute: value! as int),
+    set: (settings, value) => value == null
+        ? settings.copyWith(clearDigest: true)
+        : settings.copyWith(digestMinute: value as int),
     onPlatform: () => AppPlatform.supportsReminders,
   ),
   _todo(
@@ -626,6 +650,7 @@ final List<AiSettingSpec> aiSettingSpecs = <AiSettingSpec>[
         settings.copyWith(hideContentOnLockScreen: value! as bool),
     onPlatform: () => AppPlatform.supportsNotificationVisibility,
   ),
+  ..._extraSettingSpecs,
 ];
 
 /// 默认清单这一项的键（名称与 id 要换算）。

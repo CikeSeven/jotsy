@@ -16,6 +16,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../notebooks/models/notebook_scope_resolver.dart';
+import '../../notebooks/providers/notebook_providers.dart';
 import '../controllers/ai_memory_ui_actions.dart';
 import '../controllers/ai_recap_controller.dart';
 import '../controllers/ai_save_as_diary_flow.dart';
@@ -33,6 +35,15 @@ class AiRecapViewPage extends ConsumerWidget {
   const AiRecapViewPage({super.key, required this.resultId});
 
   final String resultId;
+
+  DiaryListScope _diaryScopeFor(WidgetRef ref, AiRecapScope? scope) {
+    final notebookId = scope?.notebookId;
+    if (notebookId == null) return DiaryListScope.all;
+    final tree = ref.read(notebookTreeProvider);
+    final view = tree?[notebookId];
+    if (view == null || view.isPrivate) return DiaryListScope.all;
+    return notebookStatsScope(view, tree: tree);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,6 +145,7 @@ class AiRecapViewPage extends ConsumerWidget {
                       ref,
                       rangeStart: row.periodStart,
                       rangeEnd: row.periodEnd,
+                      diaryScope: _diaryScopeFor(ref, decoded?.scope),
                       updateWatermark: false,
                     ),
                   ),

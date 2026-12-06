@@ -130,6 +130,8 @@ void main() {
       // 漏登记的工具收到 `D3` 会原样查库，每篇都“找不到”。
       const expected = <String, Set<String>>{
         'read_diaries': {'ids'},
+        'get_diary_links': {'diary_id'},
+        'list_comments': {'diary_id'},
         'view_images': {'diary_id'},
         'open_page': {'diary_id'},
         'edit_diary': {'id'},
@@ -733,15 +735,331 @@ void main() {
           {},
           with_: context(features: todosOn),
         );
+        final life = (await db.getTodoLists())
+            .firstWhere((l) => l.name == '生活')
+            .listId;
         expect(outcome.data, {
           'lists': [
-            {'name': '工作', 'open': 1, 'done': 1},
-            {'name': '生活', 'open': 0, 'done': 0},
+            {'id': work, 'name': '工作', 'open': 1, 'done': 1},
+            {'id': life, 'name': '生活', 'open': 0, 'done': 0},
           ],
           'inbox': {'open': 1, 'done': 0},
           'default_list': '工作',
         });
         expect(outcome.summary, zh.aiToolTodoListCount(2));
+      },
+    );
+
+    test(
+      'open_page supports habit and anniversary, and rejects habits as todo',
+      () async {
+        final habitId = await db.createTodoHabit(
+          TodoHabitInput(
+            title: '喝水',
+            habit: TodoHabit(kind: TodoHabitKind.check, goal: 1),
+          ),
+        );
+        final openedHabit = await run('open_page', {
+          'destination': 'habit',
+          'habit_id': habitId,
+        }, with_: context(features: todosOn));
+        expect(openedHabit.navigation?.destination, 'habit');
+        expect(openedHabit.subjects.single.title, '喝水');
+
+        // 打卡不能经 todo 目标打开。
+        await expectLater(
+          () => run('open_page', {
+            'destination': 'todo',
+            'todo_id': habitId,
+          }, with_: context(features: todosOn)),
+          throwsA(isA<AiToolFailure>()),
+        );
+
+        final annId = await db.createAnniversary(
+          title: '结婚纪念日',
+          baseDate: DateTime(2020, 5, 20),
+          recurrence: AnniversaryRecurrence.solarYearly,
+        );
+        final openedAnn = await run(
+          'open_page',
+          {'destination': 'anniversary', 'anniversary_id': annId},
+          with_: context(
+            features: const AppFeatures(anniversaries: true, ai: true),
+          ),
+        );
+        expect(openedAnn.navigation?.destination, 'anniversary');
+        expect(openedAnn.subjects.single.title, '结婚纪念日');
+      },
+    );
+
+    test('list_habits, todo_stats, list_focus_sessions, list_todo_tags and '
+        'get_calendar_day report integrated data safely', () async {
+      final work = await db.createTodoList(name: '工作');
+      final sec = await db.addTodoSection(work, '设计');
+      final linkedPublic = await diary('公开日记', '正文');
+      final linkedPrivate = await diary('私密日记', '秘密');
+      await makePrivate(linkedPrivate);
+
+      await db.createTodo(
+        TodoInput(
+          title: '公开待办',
+          listId: work,
+          sectionId: sec,
+          dueDate: DateTime(2026, 11, 8),
+          tags: const ['前端'],
+          linkedDiaryId: linkedPublic,
+        ),
+      );
+      await db.createTodo(
+        TodoInput(
+          title: '关联私密待办',
+          listId: work,
+          dueDate: DateTime(2026, 11, 8),
+          linkedDiaryId: linkedPrivate,
+        ),
+      );
+
+      // list_todos 过滤分区并隐藏私密关联日记 id。
+      final listed = await run('list_todos', {
+        'list': '工作',
+        'section': '设计',
+      }, with_: context(features: todosOn));
+      final items = ((listed.data! as Map)['todos'] as List).cast<Map>();
+      expect(items, hasLength(1));
+      expect(items.single['section'], '设计');
+      expect(items.single['linked_diary_id'], linkedPublic);
+
+      final allWork = await run('list_todos', {
+        'list': '工作',
+      }, with_: context(features: todosOn));
+      final privateItem = ((allWork.data! as Map)['todos'] as List)
+          .cast<Map>()
+          .firstWhere((t) => t['title'] == '关联私密待办');
+      expect(privateItem.containsKey('linked_diary_id'), isFalse);
+
+      // list_todo_tags 列出待办标签。
+      final tagsOut = await run(
+        'list_todo_tags',
+        {},
+        with_: context(features: todosOn),
+      );
+      expect((tagsOut.data! as Map)['tags'], [
+        {'name': '前端', 'open': 1, 'total': 1},
+      ]);
+
+      // 打卡与专注记录。
+      final habitId = await db.createTodoHabit(
+        TodoHabitInput(
+          title: '冥想',
+          habit: TodoHabit(kind: TodoHabitKind.duration, goal: 15),
+        ),
+      );
+      await db.addTodoCheckin(
+        TodoCheckinInput(
+          todoId: habitId,
+          day: DateTime(2026, 11, 8),
+          value: 15,
+          at: DateTime(2026, 11, 8, 9),
+        ),
+      );
+      await db.addTodoFocusSession(
+        TodoFocusInput(
+          todoId: habitId,
+          startedAt: DateTime(2026, 11, 8, 8, 45),
+          endedAt: DateTime(2026, 11, 8, 9),
+          plannedSeconds: 1500,
+          focusedSeconds: 900,
+          outcome: TodoFocusOutcome.stopped,
+        ),
+      );
+
+      final habitsOut = await run(
+        'list_habits',
+        {},
+        with_: context(features: todosOn),
+      );
+      final habitsData = habitsOut.data! as Map<String, Object?>;
+      expect(habitsData['today_done'], 1);
+      final habits = (habitsData['habits']! as List).cast<Map>();
+      expect(habits.single['title'], '冥想');
+      expect(habits.single['current_reached'], isTrue);
+      expect(habits.single['settled_today'], isTrue);
+
+      final focusOut = await run('list_focus_sessions', {
+        'from': '2026-11-08',
+        'to': '2026-11-08',
+      }, with_: context(features: todosOn));
+      expect((focusOut.data! as Map)['total_minutes'], 15);
+      expect(((focusOut.data! as Map)['sessions'] as List), hasLength(1));
+
+      // todo_stats 随 todoFocus 开关显隐专注字段。
+      final statsWithFocus = await run('todo_stats', {
+        'range': 'all',
+      }, with_: context(features: todosOn));
+      expect(
+        ((statsWithFocus.data! as Map)['totals']! as Map).containsKey(
+          'focus_minutes',
+        ),
+        isTrue,
+      );
+
+      final statsNoFocus = await run(
+        'todo_stats',
+        {'range': 'all'},
+        with_: context(
+          features: const AppFeatures(todos: true, todoFocus: false, ai: true),
+        ),
+      );
+      expect(
+        ((statsNoFocus.data! as Map)['totals']! as Map).containsKey(
+          'focus_minutes',
+        ),
+        isFalse,
+      );
+
+      // get_calendar_day 带出打卡达成与专注摘要。
+      final dayOut = await run('get_calendar_day', {
+        'date': '2026-11-08',
+      }, with_: context(features: todosOn));
+      final dayData = dayOut.data! as Map<String, Object?>;
+      expect((dayData['habits_achieved'] as List), isNotEmpty);
+      expect((dayData['focus'] as Map)['minutes'], 15);
+    });
+  });
+
+  group('diary links and comments read tools', () {
+    test(
+      'get_diary_links filters private and excluded entries/notebooks',
+      () async {
+        final target = await diary('目标', '正文');
+        final open = await diary('公开引用', '提到了目标');
+        final secret = await diary('私密引用', '私密提到目标');
+        await makePrivate(secret);
+        final openNb = await db.createNotebook(name: '公开本');
+        final secretNb = await db.createNotebook(
+          name: '隐藏本',
+          visibility: NotebookVisibility.hidden,
+        );
+
+        // 给 target 写入行内链接 + link_card，给 open 与 secret 写入反链。
+        final targetBodyJson = jsonEncode({
+          'document': {
+            'type': 'page',
+            'children': [
+              {
+                'type': 'paragraph',
+                'data': {
+                  'delta': [
+                    {
+                      'insert': '公开',
+                      'attributes': {'href': 'jotsy://diary/$open'},
+                    },
+                    {
+                      'insert': '私密',
+                      'attributes': {'href': 'jotsy://diary/$secret'},
+                    },
+                    {
+                      'insert': '隐藏本',
+                      'attributes': {'href': 'jotsy://notebook/$secretNb'},
+                    },
+                  ],
+                },
+              },
+              {
+                'type': 'link_card',
+                'data': {'target': 'jotsy://notebook/$openNb', 'title': '公开本'},
+              },
+            ],
+          },
+        });
+        await db.updateDiaryContent(
+          diaryId: target,
+          contentDocJson: targetBodyJson,
+          contentText: '公开私密隐藏本',
+        );
+        String backlinkDoc() => jsonEncode({
+          'document': {
+            'type': 'page',
+            'children': [
+              {
+                'type': 'paragraph',
+                'data': {
+                  'delta': [
+                    {
+                      'insert': '目标',
+                      'attributes': {'href': 'jotsy://diary/$target'},
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        });
+        await db.updateDiaryContent(
+          diaryId: open,
+          contentDocJson: backlinkDoc(),
+          contentText: '目标',
+        );
+        await db.updateDiaryContent(
+          diaryId: secret,
+          contentDocJson: backlinkDoc(),
+          contentText: '目标',
+        );
+
+        final outcome = await run('get_diary_links', {'diary_id': target});
+        final data = outcome.data! as Map<String, Object?>;
+        expect(
+          (data['outgoing_diaries'] as List).cast<Map>().map((e) => e['id']),
+          [open],
+        );
+        expect(
+          (data['outgoing_notebooks'] as List).cast<Map>().map((e) => e['id']),
+          [openNb],
+        );
+        expect((data['backlinks'] as List).cast<Map>().map((e) => e['id']), [
+          open,
+        ]);
+
+        // 拒绝私密目标日记。
+        await expectLater(
+          () => run('get_diary_links', {'diary_id': secret}),
+          throwsA(isA<AiToolFailure>()),
+        );
+      },
+    );
+
+    test(
+      'list_comments respects privacy for single and recent queries',
+      () async {
+        const commentsOn = AppFeatures(comments: true, ai: true);
+        final open = await diary('公开', '正文');
+        final secret = await diary('私密', '秘密');
+        await makePrivate(secret);
+        await db.addDiaryComment(diaryId: open, content: '公开留言', mood: '😊');
+        await db.addDiaryComment(diaryId: secret, content: '私密留言');
+
+        final single = await run('list_comments', {
+          'diary_id': open,
+        }, with_: context(features: commentsOn));
+        expect(
+          ((single.data! as Map)['comments'] as List).single['text'],
+          '公开留言',
+        );
+
+        final recent = await run(
+          'list_comments',
+          {},
+          with_: context(features: commentsOn),
+        );
+        final list = ((recent.data! as Map)['comments'] as List).cast<Map>();
+        expect(list.map((c) => c['text']), ['公开留言']);
+
+        await expectLater(
+          () => run('list_comments', {
+            'diary_id': secret,
+          }, with_: context(features: commentsOn)),
+          throwsA(isA<AiToolFailure>()),
+        );
       },
     );
   });

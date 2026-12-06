@@ -88,7 +88,7 @@ AiRequest aiSuggestRequest(
     if (tags.isNotEmpty)
       l10n.aiPromptSuggestTagsList(tags.take(200).join(', ')),
     if (entityNames.isNotEmpty)
-      '${l10n.aiPromptMemoryCues}\n${entityNames.take(20).join(', ')}',
+      l10n.aiPromptSuggestEntities(entityNames.take(20).join(', ')),
     if (moods.isNotEmpty) l10n.aiPromptSuggestMoodList(moods.join(' ')),
     kit.diary(diary, maxWords: _budget(kit)),
   ].join('\n\n');
@@ -97,6 +97,7 @@ AiRequest aiSuggestRequest(
     system: kit.system(),
     temperature: kit.temperature(AiTaskKind.suggest),
     maxOutputTokens: 400,
+    thinking: AiThinkingLevel.off,
     messages: [AiMessage.text(AiRole.user, user)],
   );
 }
@@ -108,6 +109,7 @@ AiRequest aiDescribeImageRequest(AiPromptKit kit, AiImagePart image) {
     system: kit.system(),
     temperature: kit.temperature(AiTaskKind.vision),
     maxOutputTokens: 300,
+    thinking: AiThinkingLevel.off,
     messages: [
       AiMessage(AiRole.user, <AiPart>[
         image,
@@ -168,6 +170,7 @@ AiRequest aiPromptsRequest(
     system: kit.system(),
     temperature: kit.temperature(AiTaskKind.prompts),
     maxOutputTokens: 400,
+    thinking: AiThinkingLevel.off,
     messages: [AiMessage.text(AiRole.user, parts.join('\n\n'))],
   );
 }

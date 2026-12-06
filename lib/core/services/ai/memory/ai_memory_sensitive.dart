@@ -319,7 +319,7 @@ final RegExp _urlPattern = RegExp(
 final RegExp _markdownLinkPattern = RegExp(r'\[[^\]]+\]\([^)]+\)');
 
 final RegExp _toolNamePattern = RegExp(
-  r'\b(?:remember|recall_memories|update_memory|forget_memory|search_conversations|search_diaries|read_diaries|create_diary|edit_diary|update_diary|trash_diaries|delete_tag|delete_todos|delete_template|change_settings|open_page|view_images|diary_stats)\b',
+  r'(?:`remember`|\bremember\s*\(|\b(?:call|invoke|use|run)\s+remember\b|(?:调用|使用|执行|触发)\s*remember\b|\bremember\s*(?:tool|工具)|\b(?:recall_memories|update_memory|forget_memory|search_conversations|search_diaries|read_diaries|create_diary|edit_diary|update_diary|trash_diaries|delete_tag|delete_todos|delete_todo_list|delete_todo_section|delete_todo_tag|delete_template|delete_comment|delete_habit|delete_anniversary|delete_notebook|add_comment|update_comment|create_habit|update_habit|log_habit_checkin|edit_todo_sections|rename_todo_tag|update_anniversary|change_settings|open_page|view_images|diary_stats)\b)',
 );
 
 final RegExp _bracketTagPattern = RegExp(r'\[([^\[\]]{1,24})\]');

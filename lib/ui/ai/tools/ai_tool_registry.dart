@@ -6,9 +6,13 @@ import 'ai_tool.dart';
 import 'ai_tools_app.dart';
 import 'ai_tools_calendar.dart';
 import 'ai_tools_calendar_writes.dart';
+import 'ai_tools_comments.dart';
 import 'ai_tools_diaries.dart';
 import 'ai_tools_diary_edit.dart';
+import 'ai_tools_diary_links.dart';
 import 'ai_tools_diary_writes.dart';
+import 'ai_tools_habit_writes.dart';
+import 'ai_tools_habits.dart';
 import 'ai_tools_images.dart';
 import 'ai_tools_memory.dart';
 import 'ai_tools_memory_writes.dart';
@@ -23,7 +27,10 @@ import 'ai_tools_template_use.dart';
 import 'ai_tools_template_writes.dart';
 import 'ai_tools_templates.dart';
 import 'ai_tools_todo_list_writes.dart';
+import 'ai_tools_todo_sections.dart';
+import 'ai_tools_todo_stats.dart';
 import 'ai_tools_todo_status_writes.dart';
+import 'ai_tools_todo_tags.dart';
 import 'ai_tools_todo_writes.dart';
 import 'ai_tools_todos.dart';
 
@@ -34,11 +41,17 @@ const List<AiTool> aiTools = <AiTool>[
   ReadGuideTool(),
   SearchDiariesTool(),
   ReadDiariesTool(),
+  GetDiaryLinksTool(),
+  ListCommentsTool(),
   ViewImagesTool(),
   DiaryStatsTool(),
   GetCalendarDayTool(),
   ListTodosTool(),
   ListTodoListsTool(),
+  ListTodoTagsTool(),
+  ListHabitsTool(),
+  TodoStatsTool(),
+  ListFocusSessionsTool(),
   ListAnniversariesTool(),
   ListTagsTool(),
   ListNotebooksTool(),
@@ -46,7 +59,7 @@ const List<AiTool> aiTools = <AiTool>[
   GetTemplateTool(),
   GetSettingsTool(),
   OpenPageTool(),
-  // 日记。
+  // 日记与留言。
   CreateDiaryTool(),
   EditDiaryTool(),
   UpdateDiaryTool(),
@@ -55,6 +68,8 @@ const List<AiTool> aiTools = <AiTool>[
   ArchiveDiariesTool(),
   TrashDiariesTool(),
   AddCommentTool(),
+  UpdateCommentTool(),
+  DeleteCommentTool(),
   // 标签与日记本。
   CreateTagTool(),
   RenameTagTool(),
@@ -77,7 +92,7 @@ const List<AiTool> aiTools = <AiTool>[
   SetTemplateAutoApplyTool(),
   SetNotebookTemplateTool(),
   CreateDiaryFromTemplateTool(),
-  // 待办与待办清单。
+  // 待办、分区、待办标签与清单。
   CreateTodoTool(),
   UpdateTodosTool(),
   CompleteTodosTool(),
@@ -87,8 +102,18 @@ const List<AiTool> aiTools = <AiTool>[
   CreateTodoListTool(),
   RenameTodoListTool(),
   DeleteTodoListTool(),
+  EditTodoSectionsTool(),
+  DeleteTodoSectionTool(),
+  RenameTodoTagTool(),
+  DeleteTodoTagTool(),
+  // 打卡（习惯）。
+  CreateHabitTool(),
+  UpdateHabitTool(),
+  LogHabitCheckinTool(),
+  DeleteHabitTool(),
   // 纪念日、这天的心情。
   CreateAnniversaryTool(),
+  UpdateAnniversaryTool(),
   DeleteAnniversaryTool(),
   SetDayMoodTool(),
   // 记忆（受记忆模块与记忆写入开关控制，顺序固定以保提示缓存稳定）。

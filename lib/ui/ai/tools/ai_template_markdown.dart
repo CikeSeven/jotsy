@@ -188,7 +188,10 @@ String aiTemplateEscapeParagraphStart(String text) {
 void _writeCode(Map<String, Object?> node, String indent, List<String> lines) {
   final code = diaryBlockText(node);
   final language = diaryBlockData(node)[kDiaryBlockLanguageKey];
-  final codeLines = code.split('\n');
+  final codeLines = code
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .split('\n');
   var fence = '```';
   while (codeLines.any((line) => line.trimLeft().startsWith(fence))) {
     fence += '`';

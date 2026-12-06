@@ -41,10 +41,11 @@ class ListTodosTool extends AiTool {
 
   @override
   String get description =>
-      'List to-dos with their steps, reminders and repeat rule: open '
-      '(default), completed or all. Optional filters: due date range '
+      'List to-dos with their steps, reminders, repeat rule and section: '
+      'open (default), completed or all. Optional filters: due date range '
       '(inclusive), keywords (title, note, steps), list name ("" = inbox), '
-      'priority, to-do tag (to-do tags are separate from diary tags).';
+      'section (id or name inside `list`; "" = unsectioned), priority, to-do '
+      'tag (to-do tags are separate from diary tags).';
 
   @override
   AiObjectSchema get schema => const AiObjectSchema(
@@ -56,6 +57,12 @@ class ListTodosTool extends AiTool {
       'due_to': AiDateSchema(),
       'query': AiStringSchema(),
       'list': AiStringSchema(allowEmpty: true),
+      'section': AiStringSchema(
+        allowEmpty: true,
+        description:
+            'Section id or name inside `list` ("" = unsectioned). Requires a '
+            'named list.',
+      ),
       'priority': AiStringSchema(enumValues: aiTodoPriorities),
       'tag': AiStringSchema(),
       'limit': AiIntegerSchema(minimum: 1, maximum: 200),
@@ -84,6 +91,19 @@ class ListTodosTool extends AiTool {
     final to = args['due_to'] as DateTime?;
     final query = (args['query'] as String?)?.trim();
     final (byList, listId) = await _listFilter(database, args['list']);
+    final allLists = await database.getTodoLists();
+    final listMeta = aiTodoListLookup(allLists);
+    final hasSectionArg = args.containsKey('section');
+    String? sectionId;
+    if (hasSectionArg) {
+      if (!byList || listId == null) {
+        throw const AiToolFailure(
+          '`section` requires a named `list` (the inbox has no sections).',
+        );
+      }
+      final listRow = allLists.firstWhere((l) => l.listId == listId);
+      sectionId = aiResolveTodoSection(listRow, args['section']! as String)?.id;
+    }
     final priority = switch (args['priority']) {
       final String name => TodoPriority.values.byName(name),
       _ => null,
@@ -127,27 +147,38 @@ class ListTodosTool extends AiTool {
                 (status == 'open') == (row.completedAt == null)) &&
             dueInRange(row) &&
             (!byList || row.listId == listId) &&
+            (!hasSectionArg ||
+                TodoSections.idOfTodo(row.metadata) == sectionId) &&
             (priority == null || TodoPriority.of(row.priority) == priority) &&
             (tag == null ||
                 TodoTags.contains(TodoTags.ofMetadataText(row.metadata), tag)))
           row,
     ];
-    final lists = <String, String>{
-      for (final list in await database.getTodoLists()) list.listId: list.name,
-    };
     final limit = args['limit'] as int? ?? 50;
+    final page = filtered.take(limit).toList();
+    final allowedDiaryIds = await aiAllowedLinkedDiaryIds(context, page);
     return AiToolOutcome(
       data: <String, Object?>{
         'total': filtered.length,
         'todos': [
-          for (final row in filtered.take(limit)) aiTodoItem(row, lists),
+          for (final row in page)
+            aiTodoItem(
+              row,
+              listMeta.names,
+              listSections: listMeta.sections,
+              allowedDiaryIds: allowedDiaryIds,
+            ),
         ],
       },
       summary: context.l10n.aiToolTodoCount(filtered.length),
       subjects: [
         if (byList && listId != null)
-          AiToolSubject.todoList(listId, lists[listId] ?? '', input: true),
-        for (final row in filtered.take(limit)) aiTodoSubject(row),
+          AiToolSubject.todoList(
+            listId,
+            listMeta.names[listId] ?? '',
+            input: true,
+          ),
+        for (final row in page) aiTodoSubject(row),
       ],
     );
   }
@@ -167,8 +198,9 @@ class ListTodoListsTool extends AiTool {
 
   @override
   String get description =>
-      'To-do lists with how many open and completed to-dos each has, the '
-      'inbox (to-dos in no list), and the default list for new to-dos.';
+      'To-do lists with their sections and how many open and completed to-dos '
+      'each has, the inbox (to-dos in no list), and the default list for new '
+      'to-dos.';
 
   @override
   AiObjectSchema get schema =>
@@ -207,7 +239,19 @@ class ListTodoListsTool extends AiTool {
       data: <String, Object?>{
         'lists': [
           for (final list in lists)
-            <String, Object?>{'name': list.name, ...counts(list.listId)},
+            () {
+              final sections = TodoSections.ofList(list.metadata);
+              return <String, Object?>{
+                'id': list.listId,
+                'name': list.name,
+                ...counts(list.listId),
+                if (sections.isNotEmpty)
+                  'sections': [
+                    for (final s in sections)
+                      <String, Object?>{'id': s.id, 'name': s.name},
+                  ],
+              };
+            }(),
         ],
         'inbox': counts(null),
         // 默认清单被删掉后按收集箱处理（与待办页同一口径）。

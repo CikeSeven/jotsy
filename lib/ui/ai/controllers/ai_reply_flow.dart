@@ -93,6 +93,11 @@ class AiReplyJobs extends Notifier<Map<String, AiReplyJob>> {
     final run = job.run;
     if (run.status != AiRunStatus.done || !run.hasText) return;
     final db = ref.read(appDatabaseProvider);
+    // 生成途中日记可能已被移入回收站或彻底删除，避免落入孤儿回应行。
+    if (await db.getAiDiary(job.diaryId) == null) {
+      if (identical(state[job.diaryId], job)) dismiss(job.diaryId);
+      return;
+    }
     await db.addAiResult(
       kind: AiResultKind.reply,
       diaryId: job.diaryId,
@@ -149,6 +154,7 @@ Future<
 >
 _buildReplyRequest({
   required AppDatabase database,
+  required AiService service,
   required AiContextDiary diary,
   required AiPersonaInfo persona,
   required AiResolvedModel model,
@@ -157,7 +163,7 @@ _buildReplyRequest({
 }) async {
   final images =
       prefs.isModuleEnabled(AiModule.vision) &&
-          model.model.supportsVision &&
+          service.acceptsImages(model) &&
           diary.contentJson != null
       ? await AiVisionImages.fromDiaryContent(
           diary.contentJson!,
@@ -234,6 +240,7 @@ Future<void> requestAiReply(
   );
   final material = await _buildReplyRequest(
     database: ref.read(appDatabaseProvider),
+    service: service,
     diary: diary,
     persona: promptPersona,
     model: model,
@@ -306,6 +313,7 @@ Future<void> startAutoAiReply(
   final promptPersona = aiPersonaFor(kit.l10n, prefs, AiPersonaUse.reply);
   final material = await _buildReplyRequest(
     database: container.read(appDatabaseProvider),
+    service: service,
     diary: diary,
     persona: promptPersona,
     model: model,

@@ -250,6 +250,8 @@ class DeleteTodoListTool extends AiTool {
       undo: <String, Object?>{
         'list': deletion.list.toJson(),
         'todos': [for (final row in deletion.todos) row.toJson()],
+        if (deletion.checkins.isNotEmpty)
+          'checkins': [for (final row in deletion.checkins) row.toJson()],
       },
     );
   }
@@ -268,6 +270,10 @@ class DeleteTodoListTool extends AiTool {
               (data['list']! as Map).cast<String, dynamic>(),
             ),
             todos: aiTodoRows(data['todos']),
+            checkins: [
+              for (final raw in data['checkins'] as List? ?? const [])
+                TodoCheckinRow.fromJson((raw as Map).cast<String, dynamic>()),
+            ],
           ),
         );
   }

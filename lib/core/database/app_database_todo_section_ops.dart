@@ -72,6 +72,10 @@ mixin _AppDatabaseTodoSectionOps
     });
   }
 
+  /// 整份写回清单 [listId] 的分区（供编辑与撤销原子恢复分区顺序与名称）。
+  Future<void> setTodoSections(String listId, List<TodoSection> sections) =>
+      _editSections(listId, (_) => sections);
+
   /// 清单 [listId] 里分区 [sectionId] 下的待办数（含已完成的）。
   Future<int> countTodosInSection(String listId, String sectionId) async =>
       (await _todosInSection(listId, sectionId)).length;

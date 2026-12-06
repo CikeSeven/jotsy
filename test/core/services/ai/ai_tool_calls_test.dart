@@ -980,5 +980,17 @@ void main() {
       expect(call.hasValidArguments, isFalse);
       expect(call.argumentsError, contains('object'));
     });
+
+    test('generates unique local ids across separate assemblers', () {
+      final first = (AiToolCallAssembler()..add(0, name: 'a', arguments: '{}'))
+          .finish()
+          .single;
+      final second = (AiToolCallAssembler()..add(0, name: 'a', arguments: '{}'))
+          .finish()
+          .single;
+      expect(first.id, isNot(second.id));
+      expect(first.idFromProvider, isFalse);
+      expect(second.idFromProvider, isFalse);
+    });
   });
 }

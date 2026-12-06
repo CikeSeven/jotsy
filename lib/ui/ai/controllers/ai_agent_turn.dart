@@ -424,17 +424,19 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
     final stepsJson = AiAgentStepRecord.encodeList(steps);
     final metaJson = _meta(extra: extra);
     final reasoningText = reasoning;
-    _writes = _writes.then(
-      (_) => database.updateAiMessage(
-        id,
-        content: content,
-        reasoning: reasoningText,
-        citationsJson: AiCitation.encodeList(citations),
-        metaJson: metaJson,
-        status: status,
-        stepsJson: stepsJson,
-      ),
-    );
+    _writes = _writes
+        .catchError((Object _) {})
+        .then(
+          (_) => database.updateAiMessage(
+            id,
+            content: content,
+            reasoning: reasoningText,
+            citationsJson: AiCitation.encodeList(citations),
+            metaJson: metaJson,
+            status: status,
+            stepsJson: stepsJson,
+          ),
+        );
     await _writes;
     _notifyNow();
   }
@@ -469,13 +471,15 @@ class AiAgentTurn extends ChangeNotifier implements AiAgentHost {
     if (id == null) return Future<void>.value();
     final stepsJson = AiAgentStepRecord.encodeList(steps);
     final metaJson = _meta();
-    _writes = _writes.then(
-      (_) => database.updateAiMessage(
-        id,
-        stepsJson: stepsJson,
-        metaJson: metaJson,
-      ),
-    );
+    _writes = _writes
+        .catchError((Object _) {})
+        .then(
+          (_) => database.updateAiMessage(
+            id,
+            stepsJson: stepsJson,
+            metaJson: metaJson,
+          ),
+        );
     return _writes;
   }
 

@@ -27,9 +27,9 @@ If this device uses app lock or has locked notebooks, you verify your identity b
 - After pairing, tap "Sync now"; later, tap "Sync" on the device's row under "My devices".
 - Tap a device's row to open "Device details": set a "Nickname" (only shown on this device) and see what each sync sent and received in "Sync history".
 - "Auto sync" is on by default: while Jotsy is open it syncs with paired devices that are online; it doesn't sync in the background. You can turn off auto sync for one device in "Device details".
-- What syncs: diaries (including the recycle bin), drafts, tags, notebooks (with members, order and nesting), comments, diary templates, anniversaries, day moods, to-dos and lists, AI memories, AI recaps, plus images, recordings, videos and attachments.
+- What syncs: diaries (including the recycle bin), drafts, tags, notebooks (with members, order and nesting), comments, diary templates, anniversaries, day moods, to-dos and lists (including sections, habits & check-ins, and focus sessions), AI memories, AI recaps, plus images, recordings, videos and attachments.
 - Appearance, editor and other settings sync only when both devices turn on "Sync settings" (off by default). Tag order, mood symbols and colors, and turning on features such as comments or notebooks always sync.
-- Not synced: imported font files, cloud backup settings, app lock and the app passcode, AI providers and keys, AI usage, and AI chats and reflections.
+- Not synced: imported font files, local and cloud backup settings, home widget settings, app lock and the app passcode, AI providers and keys, AI usage, and AI chats and reflections.
 
 ## Conflicts and deletions
 - If both devices changed the text of the same diary, both versions are kept: the newer one stays in the diary and the other is saved as a conflict copy.

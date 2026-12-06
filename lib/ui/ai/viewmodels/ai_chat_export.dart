@@ -19,6 +19,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/diary_blocks/diary_blocks_codec.dart';
@@ -291,8 +292,7 @@ String aiChatExportJson({
               if (image.removed)
                 'removed': true
               else
-                'file':
-                    diaryMediaKeyOf(image.path) ?? image.path.split('/').last,
+                'file': diaryMediaKeyOf(image.path) ?? p.basename(image.path),
             },
         ],
       if (!user && options.reasoning && row.reasoning.trim().isNotEmpty)

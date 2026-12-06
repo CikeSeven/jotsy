@@ -46,7 +46,7 @@ Stream<AiSseEvent> decodeAiSse(Stream<List<int>> bytes) async* {
 
   final lines = bytes
       .cast<List<int>>()
-      .transform(utf8.decoder)
+      .transform(const Utf8Decoder(allowMalformed: true))
       .transform(const LineSplitter());
   await for (final line in lines) {
     if (line.isEmpty) {

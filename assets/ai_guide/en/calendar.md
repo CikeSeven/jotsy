@@ -46,4 +46,5 @@ One small square per day, colored by mood, entries or words. You can share it as
 ## Notes
 - Sealed time capsules only show a lock badge on the calendar and reveal nothing else.
 - Entries in hidden or locked notebooks don't appear on the calendar, and the filter doesn't list those notebooks or smart notebooks.
-- The AI assistant can look up a day on the calendar, for example "What did I write on October 1?".
+- With To-dos and "Show to-dos" on, the moment an "At least" habit reaches its goal also appears on that day's timeline.
+- The AI assistant can look up any calendar day (entries, to-dos, habits achieved, focus summary and anniversaries) and change calendar display options such as cell style, badges, default view, lunar dates and holidays.

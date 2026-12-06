@@ -4,22 +4,22 @@ title: Backup and restore
 summary: Export a full backup ZIP with an optional password, import it by merging or overwriting, and use diary files.
 features: []
 platforms: []
-destinations: [data_management, cloud_backup]
-keywords: [backup, restore, export data, import data, ZIP, backup password, encryption, merge, overwrite, diary file, new phone, migrate, uninstall]
+destinations: [data_management, local_backup, cloud_backup]
+keywords: [backup, restore, export data, import data, ZIP, backup password, encryption, merge, overwrite, diary file, local backup, new phone, migrate, uninstall]
 ---
 Jotsy keeps your data only on this device. A full backup packs everything into one ZIP file. Keep it somewhere else and you can restore from it after switching phones, reinstalling or losing data.
 
 ## Where
-Settings → Data Management, the "Backup & restore" group: "Export Data" and "Import Data". The same group has "Cloud backup", see "Cloud backup".
+Settings → Data Management, the "Backup & restore" group: "Export Data" and "Import Data". The same group has "Local backup" (manual or automatic backup to local folders, SD cards, external drives or sync folders; see "Local backup") and "Cloud backup" (see "Cloud backup").
 
 ## Export a full backup
 1. Tap "Export Data".
 2. In "Set export password (optional)", enter a password, or leave it empty to skip encryption. Password-protected backups use AES-256 encryption.
 3. Choose where to save it.
 
-The backup contains all diaries (including archived ones, the recycle bin and time capsules), tags, notebooks, anniversaries, day moods, to-dos, diary templates, comments, drafts, AI chats, reflections and recaps, images, recordings, videos, attachments, covers and background images, plus app settings.
+The backup contains all diaries (including archived ones, the recycle bin and time capsules), tags, notebooks, anniversaries, day moods, to-dos (including lists, sections, habits & check-ins and focus sessions), diary templates, comments, drafts, AI chats, reflections, recaps and AI memories, images, recordings, videos, attachments, covers and background images, plus app settings.
 
-It does not contain the app passcode, cloud backup locations and sign-ins, AI providers and API keys, LAN sync pairings, imported font files, or preferences that belong to this device only, such as mood emojis and mood colors, app lock timing and "Block screenshots", toolbar size and "Always show toolbar", "Show that day's photos automatically", and the Storage page's sorting and compression levels. Set these up again on a new device.
+It does not contain the app passcode, local or cloud backup locations and sign-ins, home widget configs, AI providers and API keys, LAN sync pairings, imported font files, or preferences that belong to this device only, such as mood emojis and mood colors, app lock timing and "Block screenshots", toolbar size and "Always show toolbar", "Show that day's photos automatically", and the Storage page's sorting and compression levels. Set these up again on a new device.
 
 The app lock switch itself is in the backup: if app lock was on when you backed up, it is on again after "Overwrite all data", but the app passcode isn't in the backup, so system verification is used until you set a passcode again.
 

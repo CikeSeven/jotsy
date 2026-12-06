@@ -181,9 +181,16 @@ class AiStreamRun extends ChangeNotifier {
 /// 模型不听“只输出结果”），其余原样。
 String aiCleanOutput(String raw) {
   var text = raw.trim();
-  final fence = RegExp(r'^```[\w-]*\n([\s\S]*?)\n?```$');
+  // 只去掉包住整段的无语言或 markdown/text 外壳围栏，避免把正经的代码块回答
+  // （如 ```dart）或前后各有一段代码的回答剥坏。
+  final fence = RegExp(
+    r'^```(?:markdown|md|text|txt)?\n([\s\S]*?)\n?```$',
+    caseSensitive: false,
+  );
   final fenced = fence.firstMatch(text);
-  if (fenced != null) text = fenced.group(1)!.trim();
+  if (fenced != null && !fenced.group(1)!.contains('```')) {
+    text = fenced.group(1)!.trim();
+  }
   final tagged = RegExp(r'^<text>\s*([\s\S]*?)\s*</text>$').firstMatch(text);
   if (tagged != null) text = tagged.group(1)!.trim();
   const pairs = <(String, String)>[('"', '"'), ('“', '”'), ('「', '」')];

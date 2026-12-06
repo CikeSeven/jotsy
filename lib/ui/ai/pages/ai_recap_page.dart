@@ -257,75 +257,87 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
             : const <AiActivityItem>[],
       ),
       children: <Widget>[
-        SettingsCardGroup(
-          title: l10n.aiRecapRange,
-          footer: aiRecapRangeText(l10n, range),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final preset in AiRecapPreset.values)
-                    ChoiceChip(
-                      label: Text(aiRecapPresetLabel(l10n, preset)),
-                      selected: _preset == preset,
-                      onSelected: _controller.busy
-                          ? null
-                          : (_) => unawaited(_pickPreset(preset)),
+        ListenableBuilder(
+          listenable: _controller,
+          builder: (BuildContext context, Widget? _) {
+            final busy = _controller.busy;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                SettingsCardGroup(
+                  title: l10n.aiRecapRange,
+                  footer: aiRecapRangeText(l10n, range),
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          for (final preset in AiRecapPreset.values)
+                            ChoiceChip(
+                              label: Text(aiRecapPresetLabel(l10n, preset)),
+                              selected: _preset == preset,
+                              onSelected: busy
+                                  ? null
+                                  : (_) => unawaited(_pickPreset(preset)),
+                            ),
+                        ],
+                      ),
                     ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SettingsCardGroup(
-          children: <Widget>[
-            if (notebooksOn)
-              AiNavTile(
-                icon: FontAwesomeIcons.book,
-                title: l10n.aiRecapNotebook,
-                subtitle: _scope.notebookName ?? l10n.aiRecapAllNotebooks,
-                onTap: _controller.busy ? null : _pickNotebook,
-              ),
-            AiNavTile(
-              icon: FontAwesomeIcons.masksTheater,
-              title: l10n.aiRecapPersona,
-              subtitle: '${persona.emoji} ${persona.name}',
-              onTap: _controller.busy ? null : _pickPersona,
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        SettingsCardGroup(
-          title: l10n.aiRecapSections,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  for (final section in AiRecapSection.values)
-                    FilterChip(
-                      label: Text(aiRecapSectionLabel(l10n, section)),
-                      selected: _sections.contains(section),
-                      onSelected: _controller.busy
-                          ? null
-                          : (bool on) => setState(() {
-                              if (on) {
-                                _sections.add(section);
-                              } else if (_sections.length > 1) {
-                                _sections.remove(section);
-                              }
-                            }),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SettingsCardGroup(
+                  children: <Widget>[
+                    if (notebooksOn)
+                      AiNavTile(
+                        icon: FontAwesomeIcons.book,
+                        title: l10n.aiRecapNotebook,
+                        subtitle:
+                            _scope.notebookName ?? l10n.aiRecapAllNotebooks,
+                        onTap: busy ? null : _pickNotebook,
+                      ),
+                    AiNavTile(
+                      icon: FontAwesomeIcons.masksTheater,
+                      title: l10n.aiRecapPersona,
+                      subtitle: '${persona.emoji} ${persona.name}',
+                      onTap: busy ? null : _pickPersona,
                     ),
-                ],
-              ),
-            ),
-          ],
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SettingsCardGroup(
+                  title: l10n.aiRecapSections,
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          for (final section in AiRecapSection.values)
+                            FilterChip(
+                              label: Text(aiRecapSectionLabel(l10n, section)),
+                              selected: _sections.contains(section),
+                              onSelected: busy
+                                  ? null
+                                  : (bool on) => setState(() {
+                                      if (on) {
+                                        _sections.add(section);
+                                      } else if (_sections.length > 1) {
+                                        _sections.remove(section);
+                                      }
+                                    }),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 16),
         ListenableBuilder(
@@ -395,6 +407,7 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
             controller.phase == AiRecapPhase.done);
     final done = controller.phase == AiRecapPhase.done;
     final text = run.text;
+    final generatedRange = controller.spec?.range ?? _range();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -464,7 +477,7 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
                           context,
                           ref,
                           title: l10n.aiRecapDiaryTitle(
-                            aiRecapRangeText(l10n, _range()),
+                            aiRecapRangeText(l10n, generatedRange),
                           ),
                           markdown: text,
                           notebookId: ref
@@ -483,14 +496,15 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
                           ),
                         ),
                         onPressed: () {
-                          final r = _range();
+                          final spec = controller.spec;
+                          final r = spec?.range ?? _range();
                           unawaited(
                             runManualAiMemoryConsolidation(
                               context,
                               ref,
                               rangeStart: r.start,
                               rangeEnd: r.end,
-                              diaryScope: _listScope(),
+                              diaryScope: spec?.listScope ?? _listScope(),
                               updateWatermark: false,
                             ),
                           );

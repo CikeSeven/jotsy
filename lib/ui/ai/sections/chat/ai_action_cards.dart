@@ -21,6 +21,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../anniversaries/providers/anniversary_providers.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../diaries/providers/diary_link_providers.dart';
 import '../../../diary_templates/providers/diary_template_providers.dart';
@@ -238,6 +239,32 @@ class AiDestinationCard extends ConsumerWidget {
               l10n.aiCardTodoDue(dateFormat.format(due)),
           ].join(' · '),
           missing: live.hasValue && todo == null,
+        );
+      case AiDestinationKind.habit:
+        final live = ref.watch(todoProvider(param('habit_id')));
+        final habit = live.value;
+        final missing = live.hasValue && (habit == null || habit.habit == null);
+        return _Target(
+          title: habit?.title ?? snapshot?.title ?? page,
+          subtitle: [
+            kind('kind_habit'),
+            if (habit?.completedAt != null) l10n.todoHabitEndedLabel,
+          ].join(' · '),
+          missing: missing,
+        );
+      case AiDestinationKind.anniversary:
+        final live = ref.watch(anniversaryProvider(param('anniversary_id')));
+        final row = live.value;
+        final date = row == null
+            ? snapshot?.date
+            : DateTime.tryParse(row.baseDate);
+        return _Target(
+          title: row?.title ?? snapshot?.title ?? page,
+          subtitle: [
+            kind('kind_anniversary'),
+            if (date != null) dateFormat.format(date),
+          ].join(' · '),
+          missing: live.hasValue && row == null,
         );
       case AiDestinationKind.search:
         final query = param('query').trim();

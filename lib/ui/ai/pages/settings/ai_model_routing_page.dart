@@ -97,7 +97,9 @@ class AiModelRoutingPage extends ConsumerWidget {
                     : null,
                 value: describe(
                   config.taskModels[task],
-                  fallback: task.prefersFastModel && config.fastModel != null
+                  fallback:
+                      task.prefersFastModel &&
+                          config.resolveRef(config.fastModel) != null
                       ? l10n.aiRoutingFollowFast
                       : l10n.aiRoutingFollowDefault,
                 ),

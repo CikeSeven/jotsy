@@ -62,4 +62,14 @@ void main() {
       expect(run.hasResult, isTrue);
     },
   );
+
+  test(
+    'aiCleanOutput unwraps a single outer fence but keeps multiple code blocks',
+    () {
+      expect(aiCleanOutput('```markdown\n正文第一段\n```'), '正文第一段');
+      const multi =
+          '```dart\nfinal a = 1;\n```\n\n中间说明\n\n```dart\nfinal b = 2;\n```';
+      expect(aiCleanOutput(multi), multi);
+    },
+  );
 }

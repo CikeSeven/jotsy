@@ -198,16 +198,14 @@ class RecallMemoriesTool extends AiTool {
       measureWords: (c) => TextStats.countWords(c.content) + 12,
     );
 
-    final diaryRows = availableDiaryIds.isEmpty
-        ? const <String, AiContextDiary>{}
-        : <String, AiContextDiary>{
-            for (final d in await db.getAiContextDiaries(
-              excludedNotebookIds: privacy.excludedNotebookIds,
-              excludedTagNames: privacy.excludedTagNames,
-              now: context.now,
-            ))
-              if (availableDiaryIds.contains(d.diaryId)) d.diaryId: d,
-          };
+    final diaryHeaders = availableDiaryIds.isEmpty
+        ? const <String, ({String title, DateTime createdAt})>{}
+        : await db.getAvailableAiDiaryHeadersByIds(
+            availableDiaryIds,
+            excludedNotebookIds: privacy.excludedNotebookIds,
+            excludedTagNames: privacy.excludedTagNames,
+            now: context.now,
+          );
 
     final items = <Map<String, Object?>>[];
     final subjects = <AiToolSubject>[];
@@ -220,12 +218,12 @@ class RecallMemoriesTool extends AiTool {
       final dRefs = <String>[];
       for (final s in srcs) {
         if (s.sourceKind != AiMemorySourceKind.diary.wire) continue;
-        final diary = diaryRows[s.sourceId];
-        if (diary == null) continue;
+        final header = diaryHeaders[s.sourceId];
+        if (header == null) continue;
         final dRef = context.citations.refFor(
-          diary.diaryId,
-          title: diary.title,
-          date: diary.createdAt,
+          s.sourceId,
+          title: header.title,
+          date: header.createdAt,
         );
         if (!dRefs.contains(dRef)) dRefs.add(dRef);
       }
@@ -311,7 +309,7 @@ class SearchConversationsTool extends AiTool {
       query: query,
       excludeConversationId: context.conversationId,
       from: from,
-      to: to?.add(const Duration(days: 1)),
+      to: to == null ? null : DateTime(to.year, to.month, to.day + 1),
       recent: recent,
       limit: 8,
       excludedNotebookIds: privacy.excludedNotebookIds,

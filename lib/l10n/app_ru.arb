@@ -22725,7 +22725,7 @@
       }
     }
   },
-  "aiToolArgName": "{key, select, arg_date_range{Даты} arg_due_range{Срок} arg_merge_from{Объединяемые теги} arg_query{Ключевые слова} arg_tags{Теги} arg_mood{Настроение} arg_include_archived{Включая архив} arg_sort{Порядок} arg_limit{Не больше} arg_group_by{Группировка} arg_date{Дата} arg_time{Время} arg_title{Заголовок} arg_name{Название} arg_note{Заметка} arg_color{Цвет} arg_weather{Погода} arg_location{Место} arg_text{Текст} arg_edits{Изменения} arg_body{Текст записи} arg_priority{Приоритет} arg_list{Список} arg_status{Статус} arg_scale{Размер шрифта} arg_repeat{Повтор} arg_remove{Убрать теги} arg_add{Добавить теги} arg_remind_before_minutes{Напомнить заранее} arg_parent_id{Родительский блокнот} arg_offset{Начиная с символа} arg_new_name{Новое название} arg_mode{Оформление} arg_language{Язык} arg_into{Объединить в} arg_feature{Функция} arg_enabled{Включено} arg_clear_due{Убрать срок} arg_kind_diary{Запись} arg_kind_notebook{Блокнот} arg_kind_tag{Тег} arg_kind_todo{Задача} arg_kind_anniversary{Памятная дата} arg_kind_day{День} arg_steps{Шаги} arg_reminders{Напоминания} arg_add_steps{Добавить шаги} arg_check_steps{Отметить шаги} arg_uncheck_steps{Снять отметку} arg_remove_steps{Удалить шаги} arg_all_day{Весь день} arg_kind_todoList{Список задач} arg_images{Фото} arg_attachments{Фото из чата} arg_kind_template{Шаблон} arg_add_rules{Добавить интервалы} arg_remove_rules{Удалить интервалы} arg_clear_rules{Удалить все интервалы} arg_default_template_id{Шаблон по умолчанию} arg_chapter_id{Глава} other{}}",
+  "aiToolArgName": "{key, select, arg_date_range{Даты} arg_due_range{Срок} arg_merge_from{Объединяемые теги} arg_query{Ключевые слова} arg_tags{Теги} arg_mood{Настроение} arg_include_archived{Включая архив} arg_sort{Порядок} arg_limit{Не больше} arg_group_by{Группировка} arg_date{Дата} arg_time{Время} arg_title{Заголовок} arg_name{Название} arg_note{Заметка} arg_color{Цвет} arg_weather{Погода} arg_location{Место} arg_text{Текст} arg_edits{Изменения} arg_body{Текст записи} arg_priority{Приоритет} arg_list{Список} arg_status{Статус} arg_scale{Размер шрифта} arg_repeat{Повтор} arg_remove{Убрать теги} arg_add{Добавить теги} arg_remind_before_minutes{Напомнить заранее} arg_parent_id{Родительский блокнот} arg_offset{Начиная с символа} arg_new_name{Новое название} arg_mode{Оформление} arg_language{Язык} arg_into{Объединить в} arg_feature{Функция} arg_enabled{Включено} arg_clear_due{Убрать срок} arg_kind_diary{Запись} arg_kind_notebook{Блокнот} arg_kind_tag{Тег} arg_kind_todo{Задача} arg_kind_anniversary{Памятная дата} arg_kind_day{День} arg_steps{Шаги} arg_reminders{Напоминания} arg_add_steps{Добавить шаги} arg_check_steps{Отметить шаги} arg_uncheck_steps{Снять отметку} arg_remove_steps{Удалить шаги} arg_all_day{Весь день} arg_kind_todoList{Список задач} arg_images{Фото} arg_attachments{Фото из чата} arg_kind_template{Шаблон} arg_add_rules{Добавить интервалы} arg_remove_rules{Удалить интервалы} arg_clear_rules{Удалить все интервалы} arg_default_template_id{Шаблон по умолчанию} arg_chapter_id{Глава} arg_kind_habit{Привычка} arg_habit_id{Привычка} arg_anniversary_id{Памятная дата} arg_kind{Тип} arg_goal{Цель} arg_unit{Единица} arg_period{Период} arg_schedule{Расписание} arg_weekdays{Дни недели} arg_times_per_week{Дней в неделю} arg_presets{Быстрые значения} arg_rest{День отдыха} arg_ended{Завершена} arg_value{Значение} arg_section{Раздел} arg_energy{Энергия} arg_capsule_unlock_at{Дата открытия} arg_quote{Цитата} arg_clear_quote{Убрать цитату} arg_delete_todos{Удалить задачи} arg_range{Период} arg_include_ended{Включая завершённые} arg_order{Порядок} arg_rename{Переименовать} arg_pinned{Закреплено} other{}}",
   "@aiToolArgName": {
     "description": "Name of a tool parameter in the readable details (arg_ + parameter name); empty means no translation and the raw name is shown.",
     "placeholders": {
@@ -22734,7 +22734,7 @@
       }
     }
   },
-  "aiToolArgValue": "{value, select, sort_relevant{По релевантности} sort_newest{Сначала новые} sort_oldest{Сначала старые} group_by_none{Без группировки} group_by_day{По дням} group_by_week{По неделям} group_by_month{По месяцам} group_by_year{По годам} status_open{Открытые} status_completed{Выполненные} status_all{Все} priority_none{Нет} priority_low{Низкий} priority_medium{Средний} priority_high{Высокий} repeat_once{Однократно} repeat_yearly{Каждый год} repeat_lunar_yearly{Каждый год (лунный)} mood_awful{Ужасно} mood_bad{Плохо} mood_meh{Так себе} mood_good{Хорошо} mood_great{Отлично} mood_clear{Очистить} mode_light{Светлая} mode_dark{Тёмная} mode_system{Как в системе} other{}}",
+  "aiToolArgValue": "{value, select, sort_relevant{По релевантности} sort_newest{Сначала новые} sort_oldest{Сначала старые} group_by_none{Без группировки} group_by_day{По дням} group_by_week{По неделям} group_by_month{По месяцам} group_by_year{По годам} status_open{Открытые} status_completed{Выполненные} status_all{Все} priority_none{Нет} priority_low{Низкий} priority_medium{Средний} priority_high{Высокий} repeat_once{Однократно} repeat_yearly{Каждый год} repeat_lunar_yearly{Каждый год (лунный)} mood_awful{Ужасно} mood_bad{Плохо} mood_meh{Так себе} mood_good{Хорошо} mood_great{Отлично} mood_clear{Очистить} mode_light{Светлая} mode_dark{Тёмная} mode_system{Как в системе} kind_check{Отметка} kind_amount{Количество} kind_duration{Длительность} mode_at_least{Не менее} mode_at_most{Не более} period_day{В день} period_week{В неделю} schedule_daily{Каждый день} schedule_weekdays{По дням недели} schedule_times_per_week{Раз в неделю} range_week{Эта неделя} range_month{Этот месяц} range_year{Этот год} range_all{За всё время} other{}}",
   "@aiToolArgValue": {
     "description": "Value of an enum tool parameter (parameter_value); empty means no translation and the raw value is shown.",
     "placeholders": {
@@ -32484,5 +32484,183 @@
   "timelinePreviewTodo2": "Ответить на письмо студии",
   "@timelinePreviewTodo2": {
     "description": "Sample completed todo 2 in timeline style preview"
+  },
+  "aiDestinationTimelineStyle": "Стиль хронологии",
+  "@aiDestinationTimelineStyle": {
+    "description": "AI destination card title for opening timeline layout style settings."
+  },
+  "aiSettingCalendarMoodAggregation": "Настроение при нескольких записях",
+  "@aiSettingCalendarMoodAggregation": {
+    "description": "Setting name for how calendar mood cells aggregate multiple entries on the same day."
+  },
+  "aiSettingCalendarHeatBasis": "Основа тепловой карты",
+  "@aiSettingCalendarHeatBasis": {
+    "description": "Setting name for whether calendar heatmap shades days by entry count or word count."
+  },
+  "aiPromptSuggestEntities": "Известные из памяти люди, места и питомцы (если упомянуты в тексте, используйте эти имена):\n{names}",
+  "@aiPromptSuggestEntities": {
+    "description": "Prompt hint listing known memory entity names when suggesting diary title and tags.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "aiMemoryLogOpConfirm": "Подтверждено",
+  "@aiMemoryLogOpConfirm": {
+    "description": "Log operation label for confirming a pending memory."
+  },
+  "aiMemoryLogOpReject": "Отклонено",
+  "@aiMemoryLogOpReject": {
+    "description": "Log operation label for rejecting a pending memory."
+  },
+  "aiMemoryLogOpSuspend": "Приостановлено",
+  "@aiMemoryLogOpSuspend": {
+    "description": "Log operation label for suspending an active memory."
+  },
+  "aiMemoryLogOpResume": "Возобновлено",
+  "@aiMemoryLogOpResume": {
+    "description": "Log operation label for resuming a suspended memory."
+  },
+  "aiToolGetDiaryLinks": "Посмотреть ссылки записи",
+  "@aiToolGetDiaryLinks": {
+    "description": "AI tool step label for reading outgoing links and backlinks of a diary entry."
+  },
+  "aiToolLinkCount": "{count, plural, one{{count} ссылка} few{{count} ссылки} many{{count} ссылок} other{{count} ссылок}}",
+  "@aiToolLinkCount": {
+    "description": "AI tool summary count of diary links and backlinks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolListComments": "Показать комментарии",
+  "@aiToolListComments": {
+    "description": "AI tool step label for listing diary comments."
+  },
+  "aiToolCommentCount": "{count, plural, one{{count} комментарий} few{{count} комментария} many{{count} комментариев} other{{count} комментариев}}",
+  "@aiToolCommentCount": {
+    "description": "AI tool summary count of diary comments.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolUpdateComment": "Изменить комментарий",
+  "@aiToolUpdateComment": {
+    "description": "AI tool step label for editing a diary comment."
+  },
+  "aiToolDeleteComment": "Удалить комментарий",
+  "@aiToolDeleteComment": {
+    "description": "AI tool step label for deleting a diary comment."
+  },
+  "aiToolListHabits": "Показать привычки",
+  "@aiToolListHabits": {
+    "description": "AI tool step label for listing habits."
+  },
+  "aiToolHabitCount": "{count, plural, one{{count} привычка} few{{count} привычки} many{{count} привычек} other{{count} привычек}}",
+  "@aiToolHabitCount": {
+    "description": "AI tool summary count of habits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolCreateHabit": "Создать привычку «{title}»",
+  "@aiToolCreateHabit": {
+    "description": "AI tool step label for creating a habit.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolUpdateHabit": "Изменить привычку",
+  "@aiToolUpdateHabit": {
+    "description": "AI tool step label for editing a habit."
+  },
+  "aiToolLogHabitCheckin": "Отметить привычку",
+  "@aiToolLogHabitCheckin": {
+    "description": "AI tool step label for logging a habit check-in or rest day."
+  },
+  "aiToolDeleteHabit": "Удалить привычку",
+  "@aiToolDeleteHabit": {
+    "description": "AI tool step label for deleting a habit."
+  },
+  "aiToolHabitCheckinsCount": "{count, plural, one{{count} отметка} few{{count} отметки} many{{count} отметок} other{{count} отметок}}",
+  "@aiToolHabitCheckinsCount": {
+    "description": "Confirmation preview line showing how many check-in records belong to a habit being deleted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolTodoStats": "Статистика и достижения задач",
+  "@aiToolTodoStats": {
+    "description": "AI tool step label for reading to-do, habit and focus statistics and milestones."
+  },
+  "aiToolListFocusSessions": "Показать сессии фокуса",
+  "@aiToolListFocusSessions": {
+    "description": "AI tool step label for listing focus timer sessions."
+  },
+  "aiToolFocusSessionCount": "{count, plural, one{{count} сессия фокуса} few{{count} сессии фокуса} many{{count} сессий фокуса} other{{count} сессий фокуса}}",
+  "@aiToolFocusSessionCount": {
+    "description": "AI tool summary count of focus timer sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolListTodoTags": "Показать теги задач",
+  "@aiToolListTodoTags": {
+    "description": "AI tool step label for listing to-do tags."
+  },
+  "aiToolRenameTodoTag": "Переименовать тег задач «{from}» в «{to}»",
+  "@aiToolRenameTodoTag": {
+    "description": "AI tool step label for renaming or merging a to-do tag.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolDeleteTodoTag": "Удалить тег задач «{name}»",
+  "@aiToolDeleteTodoTag": {
+    "description": "AI tool step label for deleting a to-do tag.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolEditTodoSections": "Изменить разделы в «{list}»",
+  "@aiToolEditTodoSections": {
+    "description": "AI tool step label for adding, renaming or reordering to-do list sections.",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolDeleteTodoSection": "Удалить раздел «{section}»",
+  "@aiToolDeleteTodoSection": {
+    "description": "AI tool step label for deleting a to-do list section.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolUpdateAnniversary": "Изменить памятную дату",
+  "@aiToolUpdateAnniversary": {
+    "description": "AI tool step label for editing an anniversary."
   }
 }

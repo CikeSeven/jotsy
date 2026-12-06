@@ -79,9 +79,9 @@ class AiChatPhotoRefs {
   /// 这次放进正文的图片张数。
   int get placed => _placed.length;
 
-  /// 编号 [raw] 对应的图片块；编号不对、图片已删或这次已经放过时为 null
+  /// 编号 [raw] 对应的托管图片路径；编号不对、图片已删或这次已经放过时为 null
   /// （前两种记进问题，由 [check] 统一报错）。
-  Map<String, Object?>? imageBlock(String raw) {
+  String? imagePath(String raw) {
     final ref = aiNormalizeImageRef(raw);
     final image = ref == null ? null : aiChatImageByRef(chatImages, ref);
     if (image == null) {
@@ -93,9 +93,17 @@ class AiChatPhotoRefs {
       return null;
     }
     if (!_placed.add(image.path)) return null;
+    return image.path;
+  }
+
+  /// 编号 [raw] 对应的图片块；编号不对、图片已删或这次已经放过时为 null
+  /// （前两种记进问题，由 [check] 统一报错）。
+  Map<String, Object?>? imageBlock(String raw) {
+    final path = imagePath(raw);
+    if (path == null) return null;
     return <String, Object?>{
       kDiaryBlockTypeKey: kDiaryBlockImage,
-      kDiaryBlockDataKey: <String, Object?>{kDiaryBlockUrlKey: image.path},
+      kDiaryBlockDataKey: <String, Object?>{kDiaryBlockUrlKey: path},
     };
   }
 

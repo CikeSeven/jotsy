@@ -156,7 +156,8 @@ class AiIntegerSchema extends AiSchema {
   Object? coerce(Object? value, String path) {
     final number = switch (value) {
       final int number => number,
-      final double number when number == number.roundToDouble() =>
+      final double number
+          when number.isFinite && number == number.roundToDouble() =>
         number.toInt(),
       final String text => int.tryParse(text.trim()),
       _ => null,

@@ -76,6 +76,7 @@ class AiRecapController extends ChangeNotifier {
   final AiStreamRun run = AiStreamRun();
 
   AiRecapPhase _phase = AiRecapPhase.idle;
+  AiRecapSpec? _spec;
   int _chunkIndex = 0;
   int _chunkTotal = 0;
   AiRecapStats? _stats;
@@ -87,6 +88,7 @@ class AiRecapController extends ChangeNotifier {
   bool _disposed = false;
 
   AiRecapPhase get phase => _phase;
+  AiRecapSpec? get spec => _spec;
   int get chunkIndex => _chunkIndex;
   int get chunkTotal => _chunkTotal;
   AiRecapStats? get stats => _stats;
@@ -108,6 +110,7 @@ class AiRecapController extends ChangeNotifier {
     AiRecapSpec spec,
   ) async {
     stop();
+    _spec = spec;
     final generation = ++_generation;
     bool current() => !_disposed && generation == _generation;
     final l10n = context.l10n;

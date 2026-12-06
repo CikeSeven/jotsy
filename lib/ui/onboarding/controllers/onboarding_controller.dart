@@ -403,7 +403,7 @@ class OnboardingController extends ChangeNotifier {
       if (isStale()) return false;
       final remote = await service.listModels(draft, cancelToken: token);
       if (isStale()) return false;
-      final models = <AiModelConfig>[
+      final fetched = <AiModelConfig>[
         for (final m in remote)
           AiModelConfig(
             id: m.id,
@@ -413,6 +413,20 @@ class OnboardingController extends ChangeNotifier {
             maxOutputTokens: m.maxOutputTokens,
           ),
       ];
+      // 把明显的非对话端点（embedding/whisper/tts/dall-e/moderation/rerank）排到后面，
+      // 避免默认路由落到不能聊天的模型上；接口返回空表时保留预设默认模型。
+      final chatLike = <AiModelConfig>[];
+      final otherLike = <AiModelConfig>[];
+      for (final m in fetched) {
+        if (_looksNonChatModelId(m.id)) {
+          otherLike.add(m);
+        } else {
+          chatLike.add(m);
+        }
+      }
+      final models = fetched.isEmpty
+          ? draft.models
+          : <AiModelConfig>[...chatLike, ...otherLike];
       _testedAiConfig = draft.copyWith(models: models);
       _emit(
         _state.copyWith(
@@ -588,3 +602,11 @@ class OnboardingController extends ChangeNotifier {
     return OnboardingCompletionResult(postAction: action);
   }
 }
+
+final RegExp _kNonChatModelPattern = RegExp(
+  r'(?:^|[-_/.])(?:embed|embedding|whisper|tts|dall-?e|moderation|rerank|'
+  r'transcribe|speech|audio|realtime|imagen|sora|veo|babbage|davinci)(?:$|[-_/.])',
+  caseSensitive: false,
+);
+
+bool _looksNonChatModelId(String id) => _kNonChatModelPattern.hasMatch(id);

@@ -493,6 +493,7 @@ Future<AiMemoryConsolidationOutcome> executeAiMemoryConsolidation({
         if (item.entity != null && item.entity!.isNotEmpty) {
           final matched = await database.findAiMemoryEntitiesByNameOrAlias(
             item.entity!,
+            activeOnly: false,
           );
           if (matched.length == 1) {
             entityId = matched.first.entityId;

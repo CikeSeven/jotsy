@@ -13,7 +13,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../../diaries/models/time_capsule.dart';
 import '../../diaries/providers/diary_detail_provider.dart';
+import '../../diaries/providers/diary_link_providers.dart';
 import '../../notebooks/providers/notebook_providers.dart';
+import '../../storage/providers/storage_providers.dart';
 import '../../widgets/color_palette_families.dart';
 import 'ai_tool.dart';
 
@@ -75,6 +77,10 @@ void aiRefreshDiaries(ProviderContainer container, Iterable<String> diaryIds) {
       ..invalidate(diaryDetailProvider(id))
       ..invalidate(diaryNotebooksProvider(id));
   }
+  container
+    ..invalidate(diaryPreviewBacklinksProvider)
+    ..invalidate(storageReportProvider)
+    ..invalidate(storageQuickTotalProvider);
 }
 
 /// 标签表变了：标签列表（自定义排序）重新读。

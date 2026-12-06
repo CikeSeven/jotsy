@@ -1,5 +1,5 @@
-// 日历类的写工具：纪念日、这天的心情，以及留言（待办见
-// `ai_tools_todo_writes.dart`）。
+// 日历类的写工具：纪念日与这天的心情（待办见 `ai_tools_todo_writes.dart`，
+// 打卡见 `ai_tools_habit_writes.dart`，留言见 `ai_tools_comments.dart`）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,9 +9,20 @@ import '../../../core/services/app_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../anniversaries/controllers/anniversary_edit_controller.dart';
 import '../../anniversaries/models/anniversary_draft.dart';
-import 'ai_tool.dart';
-import 'ai_tool_writes.dart';
 import '../models/ai_tool_subject.dart';
+import 'ai_tool.dart';
+
+AnniversaryRecurrence _parseRecurrence(String raw) => switch (raw) {
+  'yearly' => AnniversaryRecurrence.solarYearly,
+  'lunar_yearly' => AnniversaryRecurrence.lunarYearly,
+  _ => AnniversaryRecurrence.once,
+};
+
+Future<Anniversary> _findAnniversary(AiToolContext context, String id) async {
+  final row = await context.database.watchAnniversary(id).first;
+  if (row == null) throw AiToolFailure('No anniversary with id $id.');
+  return row;
+}
 
 class CreateAnniversaryTool extends AiTool {
   const CreateAnniversaryTool();
@@ -61,11 +72,7 @@ class CreateAnniversaryTool extends AiTool {
       AnniversaryDraft(
         title: (args['title']! as String).trim(),
         date: args['date']! as DateTime,
-        recurrence: switch (args['repeat']) {
-          'yearly' => AnniversaryRecurrence.solarYearly,
-          'lunar_yearly' => AnniversaryRecurrence.lunarYearly,
-          _ => AnniversaryRecurrence.once,
-        },
+        recurrence: _parseRecurrence(args['repeat']! as String),
         note: (args['note'] as String?)?.trim() ?? '',
       ),
     );
@@ -94,6 +101,103 @@ class CreateAnniversaryTool extends AiTool {
         .read(appDatabaseProvider)
         .deleteAnniversary(data['id']! as String);
   }
+}
+
+class UpdateAnniversaryTool extends AiTool {
+  const UpdateAnniversaryTool();
+
+  @override
+  String get name => 'update_anniversary';
+
+  @override
+  AiToolGroup get group => AiToolGroup.calendar;
+
+  @override
+  AiToolEffect get effect => AiToolEffect.write;
+
+  @override
+  String get description =>
+      'Edit an existing anniversary (by id): change its title, date, repeat '
+      'rule (once, yearly, lunar_yearly), note ("" clears it) or pinned '
+      'state. Pass only fields that change.';
+
+  @override
+  AiObjectSchema get schema => const AiObjectSchema(
+    properties: <String, AiSchema>{
+      'id': AiStringSchema(),
+      'title': AiStringSchema(maxLength: 100),
+      'date': AiDateSchema(),
+      'repeat': AiStringSchema(
+        enumValues: <String>['once', 'yearly', 'lunar_yearly'],
+      ),
+      'note': AiStringSchema(allowEmpty: true),
+      'pinned': AiBooleanSchema(),
+    },
+    required: <String>['id'],
+  );
+
+  @override
+  bool isAvailable(AiToolEnv env) => env.features.anniversariesEnabled;
+
+  @override
+  String label(AppLocalizations l10n, Map<String, Object?> args) =>
+      l10n.aiToolUpdateAnniversary;
+
+  @override
+  Future<AiToolOutcome> run(
+    AiToolContext context,
+    Map<String, Object?> args,
+  ) async {
+    final row = await _findAnniversary(context, args['id']! as String);
+    final hasChange =
+        args.containsKey('title') ||
+        args.containsKey('date') ||
+        args.containsKey('repeat') ||
+        args.containsKey('note') ||
+        args.containsKey('pinned');
+    if (!hasChange) throw const AiToolFailure('Nothing to change.');
+    final baseDate = parseAnniversaryDate(row.baseDate) ?? context.today;
+    final currentRecurrence = AnniversaryRecurrence.parse(row.recurrence);
+    final nextTitle = (args['title'] as String?)?.trim() ?? row.title;
+    final nextDate = args['date'] as DateTime? ?? baseDate;
+    final nextRecurrence = args['repeat'] is String
+        ? _parseRecurrence(args['repeat']! as String)
+        : currentRecurrence;
+    final nextNote = args.containsKey('note')
+        ? (args['note']! as String).trim()
+        : row.note;
+    final nextPinned = args['pinned'] as bool? ?? row.isPinned;
+    await AnniversaryEditController(context.database).save(
+      AnniversaryDraft(
+        title: nextTitle,
+        date: nextDate,
+        recurrence: nextRecurrence,
+        note: nextNote,
+        linkedDiaryId: row.linkedDiaryId,
+        isPinned: nextPinned,
+      ),
+      editing: row,
+    );
+    return AiToolOutcome(
+      data: const <String, Object?>{'ok': true},
+      summary: context.l10n.aiToolDone,
+      subjects: [
+        AiToolSubject.anniversary(row.anniversaryId, nextTitle, date: nextDate),
+      ],
+      undo: <String, Object?>{'row': row.toJson()},
+    );
+  }
+
+  @override
+  Future<void> undo(
+    ProviderContainer container,
+    Map<String, Object?> data, {
+    bool force = false,
+  }) => container
+      .read(appDatabaseProvider)
+      .restoreAnniversary(
+        Anniversary.fromJson((data['row']! as Map).cast<String, dynamic>()),
+      );
 }
 
 class DeleteAnniversaryTool extends AiTool {
@@ -125,20 +229,12 @@ class DeleteAnniversaryTool extends AiTool {
   String label(AppLocalizations l10n, Map<String, Object?> args) =>
       l10n.aiToolDeleteAnniversary;
 
-  Future<Anniversary> _find(AiToolContext context, String id) async {
-    final rows = await context.database.watchAnniversaries().first;
-    for (final row in rows) {
-      if (row.anniversaryId == id) return row;
-    }
-    throw AiToolFailure('No anniversary with id $id.');
-  }
-
   @override
   Future<AiToolPreview?> preview(
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    final row = await _find(context, args['id']! as String);
+    final row = await _findAnniversary(context, args['id']! as String);
     return AiToolPreview(
       title: label(context.l10n, args),
       lines: ['${row.title}  ${row.baseDate}'],
@@ -150,7 +246,7 @@ class DeleteAnniversaryTool extends AiTool {
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    final row = await _find(context, args['id']! as String);
+    final row = await _findAnniversary(context, args['id']! as String);
     await context.database.deleteAnniversary(row.anniversaryId);
     return AiToolOutcome(
       data: const <String, Object?>{'ok': true},
@@ -258,71 +354,5 @@ class SetDayMoodTool extends AiTool {
         parseAnniversaryDate(data['day']! as String)!,
       );
     }
-  }
-}
-
-class AddCommentTool extends AiTool {
-  const AddCommentTool();
-
-  @override
-  String get name => 'add_comment';
-
-  @override
-  AiToolGroup get group => AiToolGroup.diaries;
-
-  @override
-  AiToolEffect get effect => AiToolEffect.write;
-
-  @override
-  String get description =>
-      'Add a comment (a short note shown under the entry, written as the '
-      'user) to an entry by id. Only when the user asks for it.';
-
-  @override
-  Set<String> get diaryIdArgs => const <String>{'id'};
-
-  @override
-  AiObjectSchema get schema => const AiObjectSchema(
-    properties: <String, AiSchema>{
-      'id': AiStringSchema(),
-      'text': AiStringSchema(maxLength: 1000),
-    },
-    required: <String>['id', 'text'],
-  );
-
-  @override
-  bool isAvailable(AiToolEnv env) => env.features.comments;
-
-  @override
-  String label(AppLocalizations l10n, Map<String, Object?> args) =>
-      l10n.aiToolAddComment;
-
-  @override
-  Future<AiToolOutcome> run(
-    AiToolContext context,
-    Map<String, Object?> args,
-  ) async {
-    final found = await aiWritableDiary(context, args['id']! as String);
-    final id = await context.database.addDiaryComment(
-      diaryId: found.diary.diaryId,
-      content: (args['text']! as String).trim(),
-    );
-    return AiToolOutcome(
-      data: const <String, Object?>{'ok': true},
-      summary: context.l10n.aiToolDone,
-      subjects: [aiDiarySubject(found.diary)],
-      undo: <String, Object?>{'id': id},
-    );
-  }
-
-  @override
-  Future<void> undo(
-    ProviderContainer container,
-    Map<String, Object?> data, {
-    bool force = false,
-  }) async {
-    await container
-        .read(appDatabaseProvider)
-        .deleteDiaryComment(data['id']! as String);
   }
 }

@@ -4,8 +4,8 @@ title: Diary card, preview page and navigation bar styles
 summary: Customize diary cards, the reading page and the home navigation bar, with presets, My styles and style codes
 features: []
 platforms: []
-destinations: [settings_card_style, settings_preview_style, settings_nav_bar_style, settings_appearance]
-keywords: [card style, diary card, card color, gradient, untitled, first line as title, tag count, preview page, reading page, paper, color basis, cover, paging, swipe sensitivity, accidental page turns, navigation bar, bottom bar, glass bar, floating bar, my styles, style code, presets]
+destinations: [settings_card_style, settings_timeline_style, settings_preview_style, settings_nav_bar_style, settings_appearance]
+keywords: [card style, diary card, timeline style, card color, gradient, untitled, first line as title, tag count, preview page, reading page, table of contents, paper, color basis, cover, paging, swipe sensitivity, accidental page turns, navigation bar, bottom bar, glass bar, floating bar, my styles, style code, presets]
 ---
 Diary cards (the cards on the home page, in search, archive and the calendar), the diary preview page (where you read an entry) and the home navigation bar can all be restyled. The three style pages work the same way: a live preview at the top, options in tabs below, and every change applies right away.
 
@@ -33,9 +33,9 @@ Diary cards (the cards on the home page, in search, archive and the calendar), t
 - **Page**: Color basis (App theme / Mood / First tag / Custom) with intensity (Soft / True color / Vivid), and "When there's no color" set to App theme or Neutral gray; when the basis isn't App theme and Paper is Theme, also "Tint the paper" and "Tint the background veil" (only matters with a background image); Paper (Theme, Warm, Sepia, Mint, Gray, Ink, Custom), custom text color, side margins, limit text width, top bar (Hide on scroll / Always shown, and which buttons it has), reading progress line, back-to-top button.
 - **Cover**: Full width / Inset / Hidden, height, corners, and whether to use the first photo when there's no cover.
 - **Title** and **Details**: title size, weight, alignment and color, and whether to show "Untitled"; put the details above the title, below it or after the text, as Stacked, Inline or Card, and choose which items to show: date, word count, reading time, location, weather, mood, energy, tags and more.
-- **Text**: Font and layout (shared with the editor) and the "last edited" format; reading behavior: Tick to-dos while reading, Select text by long-press, Double-tap to edit (phones only), and long images Fold or Full.
+- **Text**: Font and layout (shared with the editor) and the "last edited" format; reading behavior: Tick to-dos while reading, Select text by long-press, Double-tap to edit (phones only), Heading table of contents, and long images Fold or Full.
 - **Paging**: the "Reading behavior" group has Swipe between diaries (in the order of the list you opened it from, on by default) and, while it's on, **Sensitivity** (Sensitive / Standard / Strict, Standard by default; further right needs a flatter swipe, and Strict also needs a half-screen drag or a firm flick) and Vibrate when turning pages; below are Transition (Slide / Stack / Fade), Previous and next at the end, and Hint at either end.
-- Presets and style codes don't change reading behavior: Tick to-dos while reading, Select text by long-press, Double-tap to edit and long images on the Text tab, and Swipe between diaries, Sensitivity and Vibrate when turning pages on the Paging tab. Transition, Previous and next at the end, and Hint at either end are part of the style: applying a preset resets them to the defaults, and style codes carry them.
+- Presets and style codes don't change reading behavior: Tick to-dos while reading, Select text by long-press, Double-tap to edit, Heading table of contents and long images on the Text tab, and Swipe between diaries, Sensitivity and Vibrate when turning pages on the Paging tab. Transition, Previous and next at the end, and Hint at either end are part of the style: applying a preset resets them to the defaults, and style codes carry them.
 
 ## Navigation bar style
 - Covers the home bottom bar and the top bars of Diaries, To-dos, Calendar, Explore and Settings. Built-in styles: Classic (default), Glass, Clear, Misty, Tinted, Compact.
@@ -47,4 +47,4 @@ Diary cards (the cards on the home page, in search, archive and the calendar), t
 ## Notes
 - In wide windows (such as on a computer) the home bottom bar becomes a navigation rail on the left.
 - All three styles are included in full backups.
-- The AI assistant can't change these styles for you, but it can open the right page.
+- The AI assistant can't change visual styles (colors, paper, presets and so on), but it can change preview reading behavior and navigation bar behavior settings, and open any style page (including Timeline style).

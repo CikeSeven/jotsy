@@ -30,6 +30,7 @@ void main() {
   const featureNames = <String>{
     'calendar',
     'todos',
+    'todoFocus',
     'explore',
     'notebooks',
     'anniversaries',
@@ -42,20 +43,31 @@ void main() {
   };
   const platformNames = <String>{'android', 'ios', 'windows', 'linux', 'macos'};
   // 需要具体 id 的目标不能写进文章。
-  const idDestinations = <String>{'diary', 'notebook', 'todo', 'template'};
+  const idDestinations = <String>{
+    'diary',
+    'notebook',
+    'todo',
+    'habit',
+    'anniversary',
+    'template',
+  };
   // 设置首页能进的各页：每个都要有文章讲到。
   const settingsDestinations = <String>{
     'settings_appearance',
     'settings_background',
     'settings_card_style',
+    'settings_timeline_style',
     'settings_preview_style',
     'settings_nav_bar_style',
     'settings_explore_layout',
+    'settings_home_widgets',
     'settings_features',
     'settings_editor',
     'settings_typography',
     'settings_code_block_style',
+    'settings_toolbar_order',
     'settings_templates',
+    'settings_template_auto_apply',
     'settings_drafts',
     'settings_tags',
     'settings_moods',
@@ -63,12 +75,16 @@ void main() {
     'settings_todos',
     'recycle_bin',
     'data_management',
+    'local_backup',
     'cloud_backup',
     'export_diaries',
     'storage',
+    'storage_media',
+    'storage_duplicates',
     'lan_sync',
     'app_lock',
     'ai_settings',
+    'ai_memory',
     'about',
     'changelog',
     'app_update',

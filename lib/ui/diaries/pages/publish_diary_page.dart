@@ -209,8 +209,8 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
         ProviderScope.containerOf(context, listen: false),
         locale: locale,
       );
+      unawaited(_suggestWithAi(diaryId));
     }
-    unawaited(_suggestWithAi(diaryId));
   }
 
   /// 进入发布页时的 AI 建议（AI 设置里“进入发布页时自动建议”）：发一次

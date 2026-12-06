@@ -22725,7 +22725,7 @@
       }
     }
   },
-  "aiToolArgName": "{key, select, arg_date_range{日付} arg_due_range{期限} arg_merge_from{統合するタグ} arg_query{キーワード} arg_tags{タグ} arg_mood{気分} arg_include_archived{アーカイブを含む} arg_sort{並び順} arg_limit{最大} arg_group_by{まとめ方} arg_date{日付} arg_time{時刻} arg_title{タイトル} arg_name{名前} arg_note{メモ} arg_color{色} arg_weather{天気} arg_location{場所} arg_text{内容} arg_edits{変更} arg_body{本文} arg_priority{優先度} arg_list{リスト} arg_status{状態} arg_scale{文字サイズ} arg_repeat{繰り返し} arg_remove{外すタグ} arg_add{付けるタグ} arg_remind_before_minutes{事前通知} arg_parent_id{親の日記帳} arg_offset{読み始め位置} arg_new_name{新しい名前} arg_mode{外観} arg_language{言語} arg_into{統合先} arg_feature{機能} arg_enabled{オン} arg_clear_due{期限を消す} arg_kind_diary{日記} arg_kind_notebook{日記帳} arg_kind_tag{タグ} arg_kind_todo{ToDo} arg_kind_anniversary{記念日} arg_kind_day{日} arg_steps{ステップ} arg_reminders{リマインダー} arg_add_steps{追加するステップ} arg_check_steps{完了にするステップ} arg_uncheck_steps{未完了に戻すステップ} arg_remove_steps{削除するステップ} arg_all_day{終日} arg_kind_todoList{リスト} arg_images{画像} arg_attachments{チャットの画像} arg_kind_template{テンプレート} arg_add_rules{時間帯を追加} arg_remove_rules{時間帯を削除} arg_clear_rules{時間帯をすべて削除} arg_default_template_id{既定のテンプレート} arg_chapter_id{章} other{}}",
+  "aiToolArgName": "{key, select, arg_date_range{日付} arg_due_range{期限} arg_merge_from{統合するタグ} arg_query{キーワード} arg_tags{タグ} arg_mood{気分} arg_include_archived{アーカイブを含む} arg_sort{並び順} arg_limit{最大} arg_group_by{まとめ方} arg_date{日付} arg_time{時刻} arg_title{タイトル} arg_name{名前} arg_note{メモ} arg_color{色} arg_weather{天気} arg_location{場所} arg_text{内容} arg_edits{変更} arg_body{本文} arg_priority{優先度} arg_list{リスト} arg_status{状態} arg_scale{文字サイズ} arg_repeat{繰り返し} arg_remove{外すタグ} arg_add{付けるタグ} arg_remind_before_minutes{事前通知} arg_parent_id{親の日記帳} arg_offset{読み始め位置} arg_new_name{新しい名前} arg_mode{外観} arg_language{言語} arg_into{統合先} arg_feature{機能} arg_enabled{オン} arg_clear_due{期限を消す} arg_kind_diary{日記} arg_kind_notebook{日記帳} arg_kind_tag{タグ} arg_kind_todo{ToDo} arg_kind_anniversary{記念日} arg_kind_day{日} arg_steps{ステップ} arg_reminders{リマインダー} arg_add_steps{追加するステップ} arg_check_steps{完了にするステップ} arg_uncheck_steps{未完了に戻すステップ} arg_remove_steps{削除するステップ} arg_all_day{終日} arg_kind_todoList{リスト} arg_images{画像} arg_attachments{チャットの画像} arg_kind_template{テンプレート} arg_add_rules{時間帯を追加} arg_remove_rules{時間帯を削除} arg_clear_rules{時間帯をすべて削除} arg_default_template_id{既定のテンプレート} arg_chapter_id{章} arg_kind_habit{習慣} arg_habit_id{習慣} arg_anniversary_id{記念日} arg_kind{種類} arg_goal{目標} arg_unit{単位} arg_period{期間} arg_schedule{頻度} arg_weekdays{曜日} arg_times_per_week{週の日数} arg_presets{クイック量} arg_rest{休息日} arg_ended{終了} arg_value{値} arg_section{セクション} arg_energy{エネルギー} arg_capsule_unlock_at{開封日} arg_quote{引用} arg_clear_quote{引用を解除} arg_delete_todos{ToDoも削除} arg_range{範囲} arg_include_ended{終了済みを含む} arg_order{順序} arg_rename{名前を変更} arg_pinned{ピン留め} other{}}",
   "@aiToolArgName": {
     "description": "Name of a tool parameter in the readable details (arg_ + parameter name); empty means no translation and the raw name is shown.",
     "placeholders": {
@@ -22734,7 +22734,7 @@
       }
     }
   },
-  "aiToolArgValue": "{value, select, sort_relevant{関連度順} sort_newest{新しい順} sort_oldest{古い順} group_by_none{まとめない} group_by_day{日ごと} group_by_week{週ごと} group_by_month{月ごと} group_by_year{年ごと} status_open{未完了} status_completed{完了} status_all{すべて} priority_none{なし} priority_low{低} priority_medium{中} priority_high{高} repeat_once{繰り返さない} repeat_yearly{毎年} repeat_lunar_yearly{毎年（旧暦）} mood_awful{最悪} mood_bad{よくない} mood_meh{ふつう} mood_good{よい} mood_great{最高} mood_clear{クリア} mode_light{ライト} mode_dark{ダーク} mode_system{システムに合わせる} other{}}",
+  "aiToolArgValue": "{value, select, sort_relevant{関連度順} sort_newest{新しい順} sort_oldest{古い順} group_by_none{まとめない} group_by_day{日ごと} group_by_week{週ごと} group_by_month{月ごと} group_by_year{年ごと} status_open{未完了} status_completed{完了} status_all{すべて} priority_none{なし} priority_low{低} priority_medium{中} priority_high{高} repeat_once{繰り返さない} repeat_yearly{毎年} repeat_lunar_yearly{毎年（旧暦）} mood_awful{最悪} mood_bad{よくない} mood_meh{ふつう} mood_good{よい} mood_great{最高} mood_clear{クリア} mode_light{ライト} mode_dark{ダーク} mode_system{システムに合わせる} kind_check{チェック} kind_amount{数値} kind_duration{時間} mode_at_least{以上} mode_at_most{以下} period_day{1日ごと} period_week{1週間ごと} schedule_daily{毎日} schedule_weekdays{指定した曜日} schedule_times_per_week{週に数日} range_week{今週} range_month{今月} range_year{今年} range_all{全期間} other{}}",
   "@aiToolArgValue": {
     "description": "Value of an enum tool parameter (parameter_value); empty means no translation and the raw value is shown.",
     "placeholders": {
@@ -32484,5 +32484,183 @@
   "timelinePreviewTodo2": "スタジオのメールに返信",
   "@timelinePreviewTodo2": {
     "description": "Sample completed todo 2 in timeline style preview"
+  },
+  "aiDestinationTimelineStyle": "タイムラインスタイル",
+  "@aiDestinationTimelineStyle": {
+    "description": "AI destination card title for opening timeline layout style settings."
+  },
+  "aiSettingCalendarMoodAggregation": "複数日記の気分",
+  "@aiSettingCalendarMoodAggregation": {
+    "description": "Setting name for how calendar mood cells aggregate multiple entries on the same day."
+  },
+  "aiSettingCalendarHeatBasis": "ヒートマップ基準",
+  "@aiSettingCalendarHeatBasis": {
+    "description": "Setting name for whether calendar heatmap shades days by entry count or word count."
+  },
+  "aiPromptSuggestEntities": "記憶にある人物・場所・ペット（本文に言及があれば、これらの名前を優先して使ってください）：\n{names}",
+  "@aiPromptSuggestEntities": {
+    "description": "Prompt hint listing known memory entity names when suggesting diary title and tags.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "aiMemoryLogOpConfirm": "承認",
+  "@aiMemoryLogOpConfirm": {
+    "description": "Log operation label for confirming a pending memory."
+  },
+  "aiMemoryLogOpReject": "却下",
+  "@aiMemoryLogOpReject": {
+    "description": "Log operation label for rejecting a pending memory."
+  },
+  "aiMemoryLogOpSuspend": "一時停止",
+  "@aiMemoryLogOpSuspend": {
+    "description": "Log operation label for suspending an active memory."
+  },
+  "aiMemoryLogOpResume": "再開",
+  "@aiMemoryLogOpResume": {
+    "description": "Log operation label for resuming a suspended memory."
+  },
+  "aiToolGetDiaryLinks": "日記リンクを確認",
+  "@aiToolGetDiaryLinks": {
+    "description": "AI tool step label for reading outgoing links and backlinks of a diary entry."
+  },
+  "aiToolLinkCount": "{count} 件のリンク",
+  "@aiToolLinkCount": {
+    "description": "AI tool summary count of diary links and backlinks.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolListComments": "コメントを表示",
+  "@aiToolListComments": {
+    "description": "AI tool step label for listing diary comments."
+  },
+  "aiToolCommentCount": "{count} 件のコメント",
+  "@aiToolCommentCount": {
+    "description": "AI tool summary count of diary comments.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolUpdateComment": "コメントを編集",
+  "@aiToolUpdateComment": {
+    "description": "AI tool step label for editing a diary comment."
+  },
+  "aiToolDeleteComment": "コメントを削除",
+  "@aiToolDeleteComment": {
+    "description": "AI tool step label for deleting a diary comment."
+  },
+  "aiToolListHabits": "習慣を表示",
+  "@aiToolListHabits": {
+    "description": "AI tool step label for listing habits."
+  },
+  "aiToolHabitCount": "{count} 件の習慣",
+  "@aiToolHabitCount": {
+    "description": "AI tool summary count of habits.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolCreateHabit": "習慣「{title}」を作成",
+  "@aiToolCreateHabit": {
+    "description": "AI tool step label for creating a habit.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolUpdateHabit": "習慣を編集",
+  "@aiToolUpdateHabit": {
+    "description": "AI tool step label for editing a habit."
+  },
+  "aiToolLogHabitCheckin": "習慣を記録",
+  "@aiToolLogHabitCheckin": {
+    "description": "AI tool step label for logging a habit check-in or rest day."
+  },
+  "aiToolDeleteHabit": "習慣を削除",
+  "@aiToolDeleteHabit": {
+    "description": "AI tool step label for deleting a habit."
+  },
+  "aiToolHabitCheckinsCount": "{count} 件の記録",
+  "@aiToolHabitCheckinsCount": {
+    "description": "Confirmation preview line showing how many check-in records belong to a habit being deleted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolTodoStats": "ToDo統計と実績を確認",
+  "@aiToolTodoStats": {
+    "description": "AI tool step label for reading to-do, habit and focus statistics and milestones."
+  },
+  "aiToolListFocusSessions": "フォーカス記録を表示",
+  "@aiToolListFocusSessions": {
+    "description": "AI tool step label for listing focus timer sessions."
+  },
+  "aiToolFocusSessionCount": "{count} 件のフォーカス",
+  "@aiToolFocusSessionCount": {
+    "description": "AI tool summary count of focus timer sessions.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiToolListTodoTags": "ToDoタグを表示",
+  "@aiToolListTodoTags": {
+    "description": "AI tool step label for listing to-do tags."
+  },
+  "aiToolRenameTodoTag": "ToDoタグ「{from}」を「{to}」に変更",
+  "@aiToolRenameTodoTag": {
+    "description": "AI tool step label for renaming or merging a to-do tag.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolDeleteTodoTag": "ToDoタグ「{name}」を削除",
+  "@aiToolDeleteTodoTag": {
+    "description": "AI tool step label for deleting a to-do tag.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolEditTodoSections": "「{list}」のセクションを編集",
+  "@aiToolEditTodoSections": {
+    "description": "AI tool step label for adding, renaming or reordering to-do list sections.",
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolDeleteTodoSection": "セクション「{section}」を削除",
+  "@aiToolDeleteTodoSection": {
+    "description": "AI tool step label for deleting a to-do list section.",
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "aiToolUpdateAnniversary": "記念日を編集",
+  "@aiToolUpdateAnniversary": {
+    "description": "AI tool step label for editing an anniversary."
   }
 }

@@ -4,19 +4,19 @@
 
 ## 1. 原则
 
-- **只在用户操作时联网**：每个请求都由一次点按触发。唯一的自动行为“发表后自动回应”默认关闭，开启后也只发给已经确认过的服务（自动流程弹不了确认面板）。
+- **只在用户操作时联网**：每个请求都由一次点按触发；三项默认关闭的自动行为（“进入发布页时自动建议”“发表后自动回应”与“后台自动整理记忆”）中，后台自动流程只发往已经确认过的服务，且未解封时间胶囊不触发自动建议。
 - **私密内容不外流**：多篇上下文只经 `getAiContextDiaries`，它在范围过滤之外**总是**再排除私密日记（私密本自己的范围会把成员放进来），并排除回收站与未解封的时间胶囊；单篇功能（写作、回应、智能填写、图片描述）对私密日记默认不出现入口，用户在 AI 隐私里打开“允许对私密日记使用 AI”后才可以。
 - **密钥只在本机**：服务商配置（含密钥）与用量只存于 `AiProviderStore`，不进备份、不同步。
-- **生成的内容是用户的数据**：回应、回顾与对话存在 Drift 表里，随完整备份导出 / 恢复 / 合并；其中回顾（`ai_results` 中 `kind = 'recap'`）纳入局域网同步，对话与读后回应不参与同步（与草稿箱同一口径）。
+- **生成的内容是用户的数据**：回应、回顾、对话与记忆存在 Drift 表里，随完整备份导出 / 恢复 / 合并；其中回顾（`ai_results` 中 `kind = 'recap'`）与记忆（`ai_memories` / `ai_memory_entities`）纳入局域网同步，对话与读后回应不参与同步（与草稿箱同一口径）。
 
 ## 2. 代码结构
 
 | 位置 | 职责 |
 |---|---|
 | `lib/core/services/ai/` | 纯 Dart 引擎：消息模型 `ai_models.dart`、错误分类 `ai_failure.dart`、HTTP 与取消 `ai_http.dart`（`HttpCancelToken`）、SSE 解码 `ai_sse.dart`、四种协议客户端 `ai_client_*.dart`、服务商与任务路由 `ai_provider_config.dart`、预设 `ai_provider_presets.dart`、存储 `ai_provider_store.dart`、用量 `ai_usage_ledger.dart`、图片 `ai_vision.dart`、编排 `ai_service.dart` |
-| `lib/core/database/app_database_ai_*.dart` | 三张表（schema v17）、增删查与撤销、上下文查询 |
+| `lib/core/database/app_database_ai_*.dart` | 八张表（对话 / 消息 / 结果 3 张 schema v17 + 记忆 5 张 schema v25）、增删查与撤销、上下文查询 |
 | `lib/core/services/ai/agent/` | 智能体循环 `AiAgentLoop`（只管顺序，经 `AiAgentHost` 落库与执行）、工具参数 schema 与集中校验、结果限长 |
-| `lib/ui/ai/` | 偏好、提示词、检索、各流程与页面（设置、回顾、主页、对话） |
+| `lib/ui/ai/` | 偏好、提示词、检索、记忆、各流程与页面（设置、回顾、主页、对话） |
 | `lib/ui/ai/tools/` | 智能体的工具接口 `AiTool`、唯一的工具清单 `ai_tool_registry.dart`、可前往的页面 `ai_destinations.dart`、各领域工具 |
 | `lib/ui/diaries/widgets/diary_ai/` 与 `controllers/diary_ai_editing.dart` | 编辑页的写作面板、灵感条与写回编辑器 |
 | `lib/ui/todos/controllers/todo_ai_*.dart` 与 `viewmodels/todo_ai_output.dart` | 待办助手：拆解步骤与整理待办的流程、预览状态与输出解析（请求在 `ui/ai/viewmodels/ai_todo_prompts.dart`） |
@@ -48,7 +48,7 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 | Anthropic | `thinking: adaptive` + `output_config.effort`（强度不能写进 `thinking`） | `thinking: {type: disabled}`（新模型不写时默认就会思考） |
 | Gemini | `thinkingConfig.thinkingLevel`（与 `includeThoughts` 同在） | `thinkingConfig.thinkingBudget: 0`（两者不能同时写） |
 
-`prepareRequest`：模型设置里关了“请求思考”时强度一律不发；“关”时不请求思考过程（以前 `request || model` 使模型开着思考时无法关掉）。首个块之前的 400 降级顺序为：去图片 → **去强度**（保留思考本身，记在 `_rejectsEffort`）→ 去思考 → 带工具则记为不支持工具。对话标题与检索计划这两个短小的辅助请求固定为“关”。思考时长由 `AiThinkingClock` 按墙钟计（首个思考增量到首个正文 / 工具增量），检索问答记在消息 meta 的 `thinkingMs`，智能体按步骤记在步骤里、最后一段记在 meta。
+`prepareRequest`：模型设置里关了“请求思考”时强度一律不发；“关”时不请求思考过程（以前 `request || model` 使模型开着思考时无法关掉）。首个块之前的 400 降级顺序为：去图片 → **去强度**（保留思考本身，`off` 单独记在 `_rejectsThinkingOff`、低中高记在 `_rejectsEffort`）→ 去思考 → 带工具则记为不支持工具（仅当去能力重试成功后才记住该降级，避免普通 400 污染能力缓存）。对话标题、检索计划、智能填写、图片描述、写作灵感与待办助手等短小辅助请求固定为“关”。思考时长由 `AiThinkingClock` 按墙钟计（首个思考增量到首个正文 / 工具增量），检索问答记在消息 meta 的 `thinkingMs`，智能体按步骤记在步骤里、最后一段记在 meta。
 
 **工具调用**（AI 助手直接操作应用用）：`AiRequest.tools` 为 `AiToolSpec`（名称、说明、JSON Schema 参数，只用四家都认的子集 type / properties / required / enum / items / description / minimum / maximum）。一步工具调用在消息里是：助手消息（可选的 `AiReplayPart` + 正文 + 若干 `AiToolCallPart`）后接一条用户消息（与每个调用对应的 `AiToolResultPart`）。
 
@@ -59,7 +59,7 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 | Anthropic | `tools[].input_schema` | `tool_use` 块 + `input_json_delta` | 同一条用户消息里的 `tool_result`（`is_error`） | 带签名的 `thinking` / `redacted_thinking` 块，放在最前；没签名的丢掉 |
 | Gemini | `functionDeclarations` | `functionCall` 部分（整块到达） | 同一条消息里的 `functionResponse`（结果不是 JSON 对象时包成 `{result}` / `{error}`） | 调用上的 `thoughtSignature`；只在服务端给过 id 时回带 id |
 
-参数片段由共用的 `AiToolCallAssembler` 拼接，流结束后才整体解析：不是 JSON 对象的调用带着 `argumentsError` 返回（由调用方把错误回传模型，不执行）；服务商没给 id 或 id 重复时生成本地 id。完整的调用只在流的最后一块里给出，中途只有 `toolCallStarted` 供界面提示。**只有 `AiFinishReason.isComplete`（正常收尾：`stop` / `toolCalls`）时才能执行调用**：截断（`length`）、服务端标为未完成、或流中断没有结束原因时，参数可能是半截的。一轮之内模型固定，回放数据总是同一模型产生的。
+参数片段由共用的 `AiToolCallAssembler` 拼接，流结束后才整体解析：不是 JSON 对象的调用带着 `argumentsError` 返回（由调用方把错误回传模型，不执行）；服务商没给 id 或 id 重复时生成单调递增的本地 id。完整的调用只在流的最后一块里给出，中途只有 `toolCallStarted` 供界面提示。**只有 `AiFinishReason.isComplete`（正常收尾：`stop` / `toolCalls`）时才能执行调用**：截断（`length`）、服务端标为未完成、或流中断没有结束原因时，参数可能是半截的。一轮之内模型固定，回放数据总是同一模型产生的。
 
 模型设置里“支持工具调用”默认开启（只记关掉的）。首个块之前收到 400 时依次去掉图片、思考，仍被拒且带着工具时把该模型记为不支持工具并照常报错——`AiService` 不悄悄去掉工具重发，由调用方据 `supportsTools` 改用不带工具的问答。
 
@@ -74,7 +74,7 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 - 本地：Ollama（`http://localhost:11434/v1`）、LM Studio（`http://localhost:1234/v1`）
 - 自定义：OpenAI 兼容 / OpenAI Responses / Anthropic 格式 / Gemini 格式
 
-任务（`AiTaskKind`）：writing、suggest、reply、prompts、recap、chat、vision、todos、utility。每个任务可以单独指定模型；没指定时，suggest / prompts / todos / utility 这类“快速”任务先用“快速模型”，其余用“默认模型”，都没设时用第一个可用的模型。
+任务（`AiTaskKind`）：writing、suggest、reply、prompts、recap、chat、vision、todos、memory、utility。每个任务可以单独指定模型；没指定时，suggest / prompts / todos / memory / utility 这类“快速”任务先用“快速模型”，其余用“默认模型”，都没设时用第一个可用的模型。
 
 ## 5. 存储
 
@@ -82,17 +82,18 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 |---|---|---|---|
 | 服务商、密钥、任务路由、已确认的主机 | SharedPreferences `app.ai.providers`（`AiProviderStore`，写入串行化） | 否 | 否 |
 | 用量（按月 × 服务商 × 模型的请求数与 token，保留 24 个月） | `app.ai.usage` | 否 | 否 |
-| 偏好（模块开关、人设、写作指令、关于我、输出、隐私、图片、回应、灵感、回顾、对话） | `app.settings.ai_prefs`（`AiPreferences`，稀疏写入、逐字段容错，与默认相同时删除键） | 是（`aiPrefsRaw`） | 随“同步设置” |
+| 偏好（模块开关、人设、写作指令、关于我、输出、隐私、图片、回应、灵感、回顾、对话、记忆） | `app.settings.ai_prefs`（`AiPreferences`，稀疏写入、逐字段容错，与默认相同时删除键） | 是（`aiPrefsRaw`） | 随“同步设置” |
 | 功能开关 | `AppFeatures.ai` | 是 | 界面类开关，随“同步设置” |
 | 对话、消息与读后回应 | Drift `ai_conversations` / `ai_messages` / `ai_results`（`kind = 'reply'`） | 完整备份（日记包不带） | 否 |
 | AI 回顾 | Drift `ai_results`（`kind = 'recap'`） | 完整备份（日记包不带） | 是（格式版本 8） |
+| AI 记忆与实体 | Drift `ai_memories` / `ai_memory_entities` / `ai_memory_sources` / `ai_memory_log` / `ai_memory_runs` | 完整备份（日记包不带） | 记忆与实体（格式版本 7） |
 | 对话里用户发的图片 | 托管目录 `diary_images/`（与正文、留言图片同一处），路径记在 `ai_messages.images` | 完整备份（整目录） | 否 |
 
 偏好里用户自建的人设与自定义写作指令各最多 50 个；用户自己写的提示词文字（人设提示词、写作指令提示词与内置指令的改写、关于我、文风偏好）共用上限 `kAiPromptTextMaxLength`（10 万字），输入框按它限字，读取时超出部分截掉。
 
-三张表都存业务 id、不建外键：
+对话、消息与结果三张表（记忆五张表见 §12）都存业务 id、不建外键：
 
-- `ai_conversations`：conversationId、title、personaId、scope（JSON：自动 / 最近 N 天 / 全部 / 时间范围 / 固定一篇）、options（v21，`AiConversationOptions`：换用的模型与思考强度，`{}` 为跟随默认；新对话沿用最近活动的那段对话的选项）、pinned、createdAt、updatedAt；
+- `ai_conversations`：conversationId、title、personaId、scope（JSON：自动 / 最近 N 天 / 全部 / 时间范围 / 固定一篇）、options（v21，`AiConversationOptions`：换用的模型、思考强度与单段关闭记忆 `memoryOff`，`{}` 为跟随默认；新对话沿用最近活动的那段对话的选项）、pinned、createdAt、updatedAt；
 - `ai_messages`：messageId、conversationId、role（user / assistant）、content（Markdown）、reasoning、citations（被引用日记的编号、业务 id、标题、日期）、meta（服务商、模型、token（`inputTokens` / `outputTokens`，命中提示缓存的输入另记 `cachedTokens`）、放进上下文的篇数、出错原因、所用思考强度 `thinking` 与思考时长 `thinkingMs`；智能体另有 `agent: true`、服务商 id `providerId`、这一轮新分配的引用编号 `refs` 与没有正常作答的原因 `agentEnd`；用户消息为发出时的全文 `prompt` 与固定日记 `scopeDiary`）、status（done / stopped / error）、steps（v20，智能体的工具步骤，见 §9；普通回答为 `[]`）、images（v22，用户附图：托管图片绝对路径的 JSON 数组，按位置；存储管理删掉的位置写空串墓碑，编解码见 `ai_message_images.dart`；编号 `P1…` 发送时记在用户消息的 `meta.imageRefs`）、createdAt；
 - `ai_results`：resultId、kind（reply / recap）、diaryId（回应）、periodStart / periodEnd、scope（回顾的预设与日记本快照）、title、content、personaId、meta（人设快照、模型、统计、引用、思考过程、token）、createdAt。
 
@@ -110,7 +111,7 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 
 - **写作助手**：工具栏、`/` 菜单、选区菜单 / 桌面右键菜单与图片菜单进入。面板是编辑页自己的浮层（与录音面板同位），会话由编辑页持有，键盘收起、工具栏卸载时生成不中断。作用范围为选中文字、当前段落、全文，续写为光标前的内容。15 个内置指令（续写、润色、扩写、精简、纠错、五种语气、翻译、总结、列成要点、提取待办、改成诗）可排序、隐藏、改提示词；自定义指令的提示词可用变量 `{{文字}}` `{{全文}}` `{{标题}}` `{{日期}}` `{{心情}}`（英文别名 `{{text}}` `{{diary}}` `{{title}}` `{{date}}` `{{mood}}` 同样认，认不出的原样保留），输出方式为替换 / 插在下方 / 只复制。写回只经 `diary_ai_editing.dart`：AI 输出的 Markdown 经 `diaryMarkdownPasteNodes` 转成块，一次事务替换或插入，一步撤销；代码块与表格格子里只写原文；生成期间目标被改动时退回到末尾插入。
 - **智能填写**：一次请求拿到标题、标签与心情（JSON 输出，`aiExtractJsonObject` 稳健提取），优先用快速模型。标签按名称匹配已有的，新标签经就地新建流程；心情只能从用户自己的心情选项里选。
-- **待办助手**（`AiModule.todos`，任务 `todos`，优先用快速模型、不请求思考）：详情步骤卡的“AI 拆解”发送标题、备注（按“最多发送”截断）与已有步骤，要求一行一步；快速新建的“AI 整理”发送那段话、今天的日期（含星期，用来推算“明天”“下周三”）、清单名与待办标签名（不是日记标签），要求一行一个 JSON 对象（JSON Lines，行格式 `aiTodoOrganizeFormat`）。都经 `TodoAiDrafts` 流式生成、边收边解析成预览（只认收完的整行，结束时才认最后一行；整理结束时一条都没认出就把全文当数组再试一次），逐字段校验（标题必填；日期只认合法的 `YYYY-MM-DD` 且在今年前后 1–10 年内；时刻只在有日期时认；优先级 0–3；清单只认已有的名字；标签经 `TodoTags` 规整），坏条目、坏字段丢掉。用户确认后才写库：步骤经 `setTodoSteps` 一次接上，待办经 `createTodos` 一次建好；不存进 AI 记录表。智能体已能经 `create_todo` / `update_todos` 写步骤与待办，没有另加工具；分区暂不接入智能体工具。
+- **待办助手**（`AiModule.todos`，任务 `todos`，优先用快速模型、不请求思考）：详情步骤卡的“AI 拆解”发送标题、备注（按“最多发送”截断）与已有步骤，要求一行一步；快速新建的“AI 整理”发送那段话、今天的日期（含星期，用来推算“明天”“下周三”）、清单名与待办标签名（不是日记标签），要求一行一个 JSON 对象（JSON Lines，行格式 `aiTodoOrganizeFormat`）。都经 `TodoAiDrafts` 流式生成、边收边解析成预览（只认收完的整行，结束时才认最后一行；整理结束时一条都没认出就把全文当数组再试一次），逐字段校验（标题必填；日期只认合法的 `YYYY-MM-DD` 且在今年前后 1–10 年内；时刻只在有日期时认；优先级 0–3；清单只认已有的名字；标签经 `TodoTags` 规整），坏条目、坏字段丢掉。用户确认后才写库：步骤经 `setTodoSteps` 一次接上，待办经 `createTodos` 一次建好；不存进 AI 记录表。智能体已支持待办、清单、分区、待办标签、打卡、专注与成就工具（见 §9）。
 - **图片理解**（默认开）：开启且模型没被标为不支持图片时，回应与“AI 描述图片”附带正文里的图片，对话里附带用户发的图片、智能体可查看日记里的图片（§9）；模型实际不认图片时按上文自动只发文字，图片位置换成说明。`AiVisionImages`：原图够小（JPEG / PNG / WebP / GIF、长边与大小都不超）原样发送，否则按长边（默认 1024）缩小，不透明的编成 JPEG（q85，后台 isolate）、带透明的编 PNG；结果按（来源、大小、修改时间、尺寸）缓存在内存里，同一张图每次逐字节相同。回应最多 N 张（“每次最多发送”，默认 3，可在 1–20 之间调）；智能体每次 `view_images` 也按它。
 - **读后回应**：预览页回应区末行的“让 AI 回应…”（“打开日记时直接编辑”开着时阅读式编辑页“更多”另有“AI 回应”）；进行中的任务在常驻的 `aiReplyJobsProvider` 里（离开预览页再回来进度还在），完成即保存。“继续聊聊”以那篇日记为固定范围、那条回应开头开一段对话。
 - **思维导图**（属于写作模块，任务模型同写作）：生成整张导图（主题、层数、风格）、给选中的主题添加子主题（带上从中心主题到它的路径与整张导图大纲）、由文字日记生成一篇新的导图日记、总结导图。回复要求写成 Markdown 大纲，边收边解析成预览，用户确认后才写入（一步撤销）；细则见 `docs/rules/mind_maps.md`。
@@ -166,41 +167,50 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 | `get_app_context` | 今天（含农历、节气、法定节假日）、平台、界面语言、开启的功能、心情选项、本轮剩余字数 | `CalendarLunarDay`、`AppPlatform`、`AppFeatures`、`SettingsService.moodOptions` |
 | `search_diaries` | 按关键词（任一命中）/ 日期（含两端）/ 标签（全部命中）/ 心情 / 日记本（手动本可按 `chapter_id` 筛章节，`""` 为未分章）找日记，返回编号、id、日期、标题、摘录、手动有章本里的章节与图片张数（`photos`，没有图片的不写，说明里写明“没写就是没有”） | `getAiContextDiaries`、`aiRankDiaries`、`aiDiaryPhotoCounts`、`getNotebookEntryChapters` |
 | `read_diaries` | 按 id 读全文（一次最多 10 篇），正文为正文 Markdown（`edit_diary` 照这份改），图片写“[图片 n]”并给出张数 | `aiAgentReadDiary`（`getAiDiary`；私密日记、排除的本子与标签一律不给） |
+| `get_diary_links` | 查一篇日记的出链（提到的日记与非私密 / 非排除日记本）与反向链接（提到它的日记），均经 AI 隐私过滤 | `decodeStoredDiaryBlocks`、`getDiaryBacklinks`、`filterAvailableAiDiaryIds` |
+| `list_comments` | 按 `diary_id` 列出单篇留言（旧→新）或不传时列出近期允许范围内的留言（新→旧），遵守 `sendMood` 与隐私排除 | `aiAgentReadDiary`、`watchDiaryComments`、`watchRecentDiaryComments`、`filterAvailableAiDiaryIds` |
 | `view_images` | 看日记里的图片（按序号）或对话里用户发的图片（按 P 编号），能发图的一轮才有 | `aiAgentReadDiary`、`AiVisionImages`、`AiImageBudget` |
 | `diary_stats` | 篇数、字数、记录天数、最长 / 当前连续天数、常用心情与标签，可按日 / 周 / 月 / 年分组（手动本可按 `chapter_id` 筛章节） | `getAiContextDiaries`、`AiRecapStats`、`ExploreStatsBuilder` |
-| `get_calendar_day` | 某天的农历、节假日、这天的心情、写的日记（只给标题与图片张数）、到期待办、纪念日 | 日记、待办、纪念日、这天的心情各自的查询 |
-| `list_todos` | 未完成 / 已完成 / 全部，可按到期日、关键词（与日期可同时用）、清单（`""` 为收集箱）、优先级筛选；每项带步骤、提醒、重复（与改动类工具的参数同一写法，见 `aiTodoItem`）与完成时间（待办功能开启时） | 待办查询 |
-| `list_todo_lists` | 各清单与收集箱的未完成 / 已完成数，以及新待办默认进哪个清单 | `watchTodoListProgress`、`TodoSettings` |
+| `get_calendar_day` | 某天的农历、节假日、这天的心情、写的日记（只给标题与图片张数）、到期待办（含分区与隐私过滤后的关联日记）、打卡达成时刻、专注摘要、纪念日 | 日记、待办、打卡日历索引、专注记录、纪念日、这天的心情各自的查询 |
+| `list_todos` | 未完成 / 已完成 / 全部，可按到期日、关键词（与日期可同时用）、清单（`""` 为收集箱）、分区（`section`）、待办标签、优先级筛选；每项带步骤、提醒、重复、分区、隐私过滤后的 `linked_diary_id` 与完成时间（待办功能开启时；不含打卡行） | 待办查询 |
+| `list_todo_lists` | 各清单（含 id 与分区列表）与收集箱的未完成 / 已完成数，以及新待办默认进哪个清单 | `watchTodoListProgress`、`TodoSettings` |
+| `list_todo_tags` | 待办标签与未完成 / 总数（与日记标签分开） | `watchTodoTags` |
+| `list_habits` | 进行中或已结束的打卡与今日 / 本周进度、连续天数、完成率与本月剩余休息名额 | `TodoHabitProgress`、`watchTodoHabits` |
+| `todo_stats` | 待办与打卡的成就统计与 9 项里程碑（可按周 / 月 / 年 / 全部；专注计时关着时隐藏专注指标） | `TodoAchievements`、`TodoMilestoneBoard` |
+| `list_focus_sessions` | 按日期范围列出历史专注记录与累计时长（专注计时开启时） | `watchTodoFocusSessions` |
 | `list_anniversaries` | 纪念日与下一次日期、还有几天（纪念日功能开启时） | `AnniversaryCountdown` |
 | `list_tags` | 标签与使用篇数（排除的标签不列） | `watchAllTags`、`watchTagUsageCounts` |
 | `list_notebooks` | 日记本树（私密 / 上锁本与排除的本子不列）；有章节的手动本带章节列表（id、标题，按顺序） | `notebookTreeProvider` |
 | `list_templates` | 日记模板（我的在前、内置在后，不含正文）、已删除的内置模板、自动套用（默认模板与时间段规则）、建议条开关、日记本的默认模板、各变量在界面语言里的写法（模板功能开启时） | `DiaryTemplateLibrary`（与管理页同一口径）、`DiaryTemplatePrefs` |
 | `get_template` | 模板的全部设置与正文（模板 Markdown，见下），原样交回 `update_template` 不算改动 | `aiTemplateMarkdownOf` |
 | `get_settings` | `change_settings` 能改的各项设置的当前值（与参数同一写法；功能关着的不列），以及主题、主题色、字号、界面语言 | `aiSettingSpecs` |
-| `open_page` | 给用户一个“前往”按钮；用户明确说“打开”时（`now`）本轮结束后自动打开 | `AiDestination` |
+| `open_page` | 给用户一个“前往”按钮；用户明确说“打开”时（`now`）本轮结束后自动打开；支持 diary / notebook / todo / habit / anniversary / template 与各功能 / 设置页 | `AiDestination` |
 
 **改动类工具**（“允许 AI 改动数据”默认开，关掉后只有查询与前往；“每次改动前确认”默认关）：
 
 | 工具 | 作用 | 写库 | 撤销 |
 |---|---|---|---|
-| `create_diary` | 新建日记（正文 Markdown、日期与时刻、标签（没有的就建）、心情（只能取心情选项）、天气、地点、手动日记本与可选章节）；正文里单独一行的 `![](P1)` 与 `images`（P 编号，接在正文后）把对话里的图片放进正文（与 `edit_diary` 同一套读法：对空正文整段替换，写之前全部校验，有一个不对就整次不写） | `publishNewDiaryDirectly` | 摘掉顺带新建的标签、移入回收站、删掉没人用的新标签 |
+| `create_diary` | 新建日记（正文 Markdown、日期与时刻、标签（没有的就建）、心情（只能取心情选项）、精力 1–5、未来时间胶囊解封日期 `capsule_unlock_at`、天气、地点、手动日记本与可选章节）；正文里单独一行的 `![](P1)` 与 `images`（P 编号，接在正文后）把对话里的图片放进正文 | `publishNewDiaryDirectly` | 摘掉顺带新建的标签、移入回收站、删掉没人用的新标签 |
 | `edit_diary` | 改正文：`edits[]`（old_text → new_text，按正文 Markdown 精确替换）或 `body`（整段替换），见下“正文 Markdown 与改正文”；导图日记不改 | `updateDiaryContent`（不碰标题、元数据、归档与删除） | 写回原正文 |
-| `update_diary` | 改标题、日期、时刻、心情、天气、地点（空字符串清空） | `patchDiaryFields`（不碰归档、删除、标签与正文） | 写回原值 |
-| `tag_diaries` | 批量加减标签 | `applyDiaryTagBatch` | `restoreDiaryTagBatch` |
+| `update_diary` | 改标题、日期、时刻、心情、精力（1–5，0 清空）、天气、地点（空字符串清空） | `patchDiaryFields`（不碰归档、删除、标签与正文） | 写回原值 |
+| `tag_diaries` | 批量加减标签（不分大小写移除，过滤排除标签） | `applyDiaryTagBatch` | `restoreDiaryTagBatch` |
 | `pin_diaries` / `archive_diaries` | 置顶 / 归档（或取消） | batch writes | 按每篇原来的状态写回 |
 | `trash_diaries` | 移入回收站（**确认**） | `softDeleteDiaries` | `restoreDiaries` |
-| `add_comment` | 留言（留言功能开启时） | `addDiaryComment` | 删掉这条 |
+| `add_comment` / `update_comment` / `delete_comment`（**确认**） | 留言（留言功能开启时）：支持心情、引用正文原文 `quote`、对话附图 `images`（P 编号），以及编辑和删除单条留言 | `addDiaryComment` / `updateDiaryComment` / `deleteDiaryComment` | 删掉 / 写回原内容、心情与时间 / 恢复原留言 |
 | `create_tag` / `rename_tag` | 新建、改名或改色 | `ensureTagsByName` / `updateTag` | 删掉没人用的新标签 / 改回 |
 | `merge_tags` / `delete_tag` | 合并 / 删除标签（**确认**，覆盖私密与回收站里的日记） | `mergeTags` / `deleteTagWithSnapshot` + `forgetDeletedTags` | 按快照原样放回（期间建了同名标签时报冲突） |
-| `create_notebook` / `rename_notebook` | 新建手动本（可选上级）/ 改名 | `createNotebook` / `updateNotebook` | 删掉（已收了日记时先报冲突）/ 改回 |
+| `create_notebook` / `rename_notebook` | 新建手动本（可选上级）/ 改名（只动手动、非私密、非排除本） | `createNotebook` / `updateNotebook` | 删掉（已收了日记时先报冲突）/ 改回 |
 | `add_to_notebook` / `remove_from_notebook` | 收录（可选指定章节，已在本子里的也会移入该章）/ 移出（只动手动、非私密的本子） | 日记本成员 ops | 移出新收的并恢复原本已在本子里日记的原章节 / 放回原成员行 |
 | `edit_notebook_chapters` | 编辑手动日记本的章节：新增、重命名、调整顺序（只动手动、非私密的本子，支持按 id 或唯一标题匹配，顺序按 rename → add → order） | `updateNotebook`（只改 payload 的 `chapters`） | 写回原章节列表（之后章节被改过或新建章节里已放进日记时先报冲突） |
 | `delete_notebook_chapters` | 删除手动日记本的一个或多个章节（**确认**；其中的日记回到“未分章”，日记本身不动） | `deleteNotebookChaptersWithSnapshot` | `restoreNotebookChaptersDeletion`（写回原章节并恢复原属日记的章节归属，期间章节列表变过时报冲突） |
 | `move_to_notebook_chapter` | 把手动日记本里已有的日记移到指定章节，或传 `""` 移回“未分章”（不改成书顺序） | `setNotebookEntriesChapter` | `restoreNotebookEntryChapters`（按每篇原来的章节写回） |
-| `create_todo` / `update_todos` / `complete_todos` / `delete_todos`（**确认**） | 待办：清单按名称（`""` 为收集箱，新建时不给为设置里的默认清单）；提醒（截止前若干分钟，或截止日当天 / 之前某天的某个时刻）、重复（每天 / 每周几 / 每月 / 每年 / 法定工作日，间隔、从完成起算、截止日期或次数）与步骤；设提醒或重复时没有截止日按详情页口径定为今天；批量只给日期时各自保留时刻（与多选改日期同一口径），`all_day` 才改为全天；关联 / 解除关联日记（只经 `aiWritableDiary`）；带提醒时按待办页口径申请通知权限，本平台没有提醒时其余照做并告诉模型；全部校验在写库之前 | 待办 ops | 删掉 / 截止日一组（日期、时刻、提醒、重复、稍后提醒）经 `restoreTodoFields`、清单与优先级同样、改回关联日记与标题备注 / 倒序 `undoTodoCompletion` / `restoreTodos` |
-| `reopen_todos` / `edit_todo_steps` | 把已完成的改回未完成 / 一项待办的步骤：新增、勾选、取消勾选、删除（按步骤 id 或标题） | `uncompleteTodo` / `setTodoSteps` | `restoreTodoCompletedAt` / 写回原步骤 |
-| `create_todo_list` / `rename_todo_list` / `delete_todo_list`（**确认**，连同其中的待办） | 待办清单（按名称，不重名、不叫 Inbox；颜色与图标不动） | 清单 ops | 删掉（已放进待办时先报冲突，强制时把待办移回收集箱再删）/ 改回 / `restoreTodoList` |
-| `create_anniversary` / `delete_anniversary`（**确认**） | 纪念日（不重复 / 每年 / 农历每年） | `AnniversaryEditController.save` / `deleteAnniversary` | 删掉 / `restoreAnniversary` |
+| `create_todo` / `update_todos` / `complete_todos` / `delete_todos`（**确认**） | 待办（拒绝操作打卡行）：清单按名称（`""` 为收集箱，新建时不给为设置里的默认清单）、可选清单分区 `section`（`""` 清除）、提醒、重复、步骤、待办标签与关联日记；带提醒时按待办页口径申请通知权限 | 待办 ops | 删掉 / 按字段经 `restoreTodoFields`（含清单与分区）/ 倒序 `undoTodoCompletion` / `restoreTodos` |
+| `reopen_todos` / `edit_todo_steps` | 把已完成的改回未完成 / 一项待办的步骤：新增、勾选、取消勾选、删除（按步骤 id 或标题；拒绝打卡行） | `uncompleteTodo` / `setTodoSteps` | `restoreTodoCompletedAt` / 写回原步骤 |
+| `create_todo_list` / `rename_todo_list` / `delete_todo_list`（**确认**，连同其中的待办与打卡记录） | 待办清单（按名称，不重名、不叫 Inbox；颜色与图标不动） | 清单 ops | 删掉（已放进待办时先报冲突，强制时把待办移回收集箱再删）/ 改回 / `restoreTodoList` + 恢复打卡记录 |
+| `edit_todo_sections` / `delete_todo_section`（**确认**） | 编辑清单分区（新增、重命名、排序）/ 删除分区（可选连同删除待办） | `setTodoSections` / `deleteTodoSection` | 写回原分区列表 / `restoreTodoSection` |
+| `rename_todo_tag` / `delete_todo_tag`（**确认**） | 待办标签改名 / 合并或从所有待办中移除（与日记标签完全隔离） | `renameTodoTag` / `deleteTodoTag` | `restoreTodoFields(..., TodoBatchField.tags)` |
+| `create_habit` / `update_habit` / `log_habit_checkin` / `delete_habit`（**确认**） | 打卡管理：新建（打勾 / 计量 / 计时、至少 / 至多、周期、单位与快捷加量）、编辑或结束 / 重开、记一笔或设休息日（7 天补记与每月 4 次休息校验）、删除（连同记录） | 打卡 ops（`app_database_todo_habit_ops.dart`） | 删除 / 写回原行 / 删除该笔记录 / `restoreTodoHabit`（一并恢复记录） |
+| `create_anniversary` / `update_anniversary` / `delete_anniversary`（**确认**） | 纪念日（不重复 / 每年 / 农历每年）的新建、编辑与删除 | `AnniversaryEditController.save` / `deleteAnniversary` | 删掉 / 写回原值 / `restoreAnniversary` |
 | `set_day_mood` | 这天的心情（或清空） | `setDayMood` / `clearDayMood` | 恢复原来的心情或清空 |
 | `create_template` | 新建模板：从零、复制模板（`from_template_id`）或从日记（`from_diary_id`，只经 `aiWritableDiary`，媒体去掉），给出的字段覆盖复制来的；正文为模板 Markdown | `DiaryTemplatesController.save` | 删掉（之后被改过时先报冲突） |
 | `update_template` | 改模板的任意字段（内置模板改后存为改过的版本；`body` 整段替换，与现在的写法逐字相同时不动） | `DiaryTemplatesController.save` | 写回原 payload（内置模板原为默认内容时删掉那一行）；之后被改过时先报冲突 |
@@ -209,8 +219,8 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 | `set_template_auto_apply` | 默认模板（`""` 关掉）与按时间段的规则：添加、按原样删除、清空，最多 12 条 | `DiaryTemplatePrefs`（在最新的偏好上只改这两项） | 写回原来的默认模板与规则 |
 | `set_notebook_template` | 日记本的默认模板（`""` 清除；私密与排除的本子不碰） | `updateNotebook`（payload 的 `templateId`） | 写回原值 |
 | `create_diary_from_template` | 按模板写一篇：变量按日记日期替换，带上模板的标签、心情（只认心情选项）、精力与时间胶囊（功能开着时），正文为填好的模板 Markdown；记一次“最近使用” | `DiaryTemplateVariableValues` + `publishNewDiaryDirectly` | 同 `create_diary` |
-| `set_theme` / `set_app_language` / `set_font_scale` / `set_feature_enabled` | 明暗与主题色 / 界面语言 / 字体大小 / 功能开关（不含 AI 本身；有私密本时不关日记本） | `SettingsService` / `saveAppFeatures` | 写回原值 |
-| `change_settings` | 一次改一项或几项设置，每个参数是一项（清单只在 `ai_setting_specs.dart` 的 `aiSettingSpecs`）：编辑器（打开日记时直接编辑、返回时直接发表新日记、发布时自动展开详细信息、手动保存修改、插入图片和视频时默认小图、自动显示当天照片、始终显示工具栏）、日记模板（新建时提示选择模板）、日记预览页（左右滑动切换、允许勾选待办、长按选字、双击编辑）、日历（一周起始日、周末着色、周数、农历与节气、法定节假日、月度概览、那年今日、这天的心情、显示待办、纪念日）、待办（显示已完成、排序、打开时显示、默认清单（按名称）、智能识别、全天待办的提醒时刻、稍后提醒时长、锁屏隐藏内容）；本平台没有的项不进 schema，所属功能关着的整次拒绝；全部校验通过才写，值相同的不写 | 各设置自己的模型与保存函数（在最新的存储值上只改这一项） | 逐项写回改动前的值（同一页里之后改的别的设置不受影响） |
+| `set_theme` / `set_app_language` / `set_font_scale` / `set_feature_enabled` | 明暗与主题色 / 界面语言 / 字体大小（0.85–1.25） / 功能开关（不含 AI 本身；有私密本时不关日记本；桌面不开放 `swipe_archive`） | `SettingsService` / `saveAppFeatures` | 写回原值 |
+| `change_settings` | 一次改一项或几项安全设置（清单只在 `ai_setting_specs.dart` + `ai_setting_specs_extra.dart` 的 `aiSettingSpecs`）：编辑器（含记住阅读位置、自动定位、工具栏大小、中英文空格、字体用于全应用）、日记列表（布局、排序、记住标签筛选）、首页导航栏（设置入口位置、下滑隐藏、指示器跟随滑动）、日记模板建议条、日记预览页阅读行为（含标题目录、长图模式、翻页灵敏度与轻震）、日历显示（含日期格样式、心情聚合、热力依据、角标、默认视图、当天内容样式、固定六周）、待办与专注（含每日摘要时间、左右滑动手势、里程碑弹窗、专注时长 / 休息 / 自动开始 / 长按结束 / 屏幕常亮）；本平台没有的项不进 schema，所属功能关着的整次拒绝；全部校验通过才写，值相同的不写 | 各设置自己的模型与保存函数（在最新的存储值上只改这一项） | 逐项写回改动前的值（同一页里之后改的别的设置不受影响） |
 
 **正文 Markdown 与改正文**（`ai_diary_markdown.dart` / `ai_diary_markdown_edit.dart`，`ai_diary_markdown_edit_test.dart` 兜底）：智能体读写日记正文的唯一写法，读到的就是改的。写法与下面的模板 Markdown 逐字相同（同一个渲染与逐行读法），另加日记才有的内容：图片单独一行写“[图片 n]”，视频、录音、附件、链接卡片、思维导图与认不出的块写“[视频 1]”“[附件 1: 名称]”这样的标记（按种类编号，冒号后是说明），软换行（异常数据）写成空格。改法借鉴编码智能体 pi 的文件编辑：`edits[]` 每段 old_text 都对改动前的正文匹配、必须恰好一次、互不重叠；先精确匹配，找不到再宽松匹配一次（弯引号、破折号、各种空格、全角字母与标点按半角比，匹配到的那段里模型没改的字换回原文写法）；整行换成空文字时连同换行删掉；`body` 为整段替换。写回时只重读改到的行（一个块一行，代码块、表格占几行），其余块原样保留；改到的几行里一字不差的仍用原来的块（按行做最长公共子序列，`sequence_lcs.dart`），一对一改写且类型没变的带过写法表达不了的块属性（如编号列表的起始号、格子的其他属性）。标记行按标记取回原来的块：留着、删掉、挪动都照做，改字或写出不存在的编号整次拒绝；对话图片只认单独一行或行内的 `![](P1)`，别的 `![…](…)` 整次拒绝。新写的链接只认网址、邮件、电话与原文里已有的日记链接，其余只留文字并告诉模型。只改了编号列表的序号这类“文字变了、块没变”的算没有改动。结果告诉模型删掉了哪些标记、加了几张图片。
 
@@ -222,11 +232,11 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 
 **确认与撤销**：删除类（以及打开“每次改动前确认”时的写操作）执行前，步骤行下展开确认卡（工具的 `preview` 列出要删 / 要改的内容），用户点“删除 / 执行”才继续，点“取消”回传“用户拒绝了，不要换别的方式达成同样效果”；等待期间可停止。成功的改动在保存后的回答里有“撤销”，可撤销的有两个以上时另有“撤销本轮全部改动”（`undoAiAgentCalls`，从后往前撤）。改日记的撤销前按内容指纹（`aiDiaryFingerprint`：标题、正文、元数据、发表与更新时间的 FNV-1a，库里的时间只到秒）核对之后有没有被改过，改过就问用户要不要覆盖。撤过的在步骤记录里标为已撤销。
 
-**只给前往、不提供工具的**：彻底删除与清空回收站、备份 / 恢复 / 导入 / 导出 / 分享、网盘、局域网同步配对、应用锁与密码、私密与上锁日记本的设置、AI 服务商与密钥以及 AI 助手自己的其他设置、存储清理，以及关闭 AI 助手本身；各样式页（背景、导航栏、日记卡片、预览页样式、探索页布局、代码块样式）也只给前往。
+**只给前往、不提供工具的**：彻底删除与清空回收站、备份 / 恢复（含本地备份）/ 导入 / 导出 / 分享、网盘、局域网同步配对、应用锁与密码、私密与上锁日记本的设置、AI 服务商与密钥以及 AI 助手自己的其他设置、存储清理与重复合并，以及关闭 AI 助手本身；各视觉样式页（背景、导航栏样式、日记卡片与时间线外观、预览页样式、探索页布局、代码块样式、桌面小组件样式）也只给前往。
 
-工具的名称、说明与参数 schema 是接口定义，用英文写在工具类里（不进 ARB，说明只写作用、参数含义与必要限制）；卡片标题与结果说明走 l10n。schema 只用四家都认的子集（type / properties / required / enum / items / description / minimum / maximum）。工具不持有 BuildContext：要打开页面时返回 `AiToolNavigation`，由对话页显示前往卡片、经 `AiDestination` 的统一入口打开（日记经 `openDiaryLinkTarget`、日记本经 `openNotebookFromAnywhere`、各 Tab 经 `homeTabRequestProvider`、模板经 `openAiTemplate` 打开编辑页、`new_diary` 经 `runDiaryCreateEntryFlow`（可带模板））。`AiDestination` 写明类别、位置（首页 / 设置）、图标与色调；会关掉对话页的目标（首页各 Tab 与日记本，`leavesChat`）打开前登记 `aiChatReturnProvider`，首页与日记页的返回键、以及落地后的提示条据此重新打开那段对话（打开后对话页仍在栈里就撤销登记）。`open_page` 打开具体的一篇 / 一本 / 一项前核对存在且 AI 可以碰（私密与 AI 隐私排除的按找不到），名称只给界面。
+工具的名称、说明与参数 schema 是接口定义，用英文写在工具类里（不进 ARB，说明只写作用、参数含义与必要限制）；卡片标题与结果说明走 l10n。schema 只用四家都认的子集（type / properties / required / enum / items / description / minimum / maximum）。工具不持有 BuildContext：要打开页面时返回 `AiToolNavigation`，由对话页显示前往卡片、经 `AiDestination` 的统一入口打开（日记经 `openDiaryLinkTarget`、日记本经 `openNotebookFromAnywhere`、各 Tab 经 `homeTabRequestProvider`、打卡经 `showTodoHabitDetailSheet`、纪念日经 `openAnniversaryDetail`、模板经 `openAiTemplate` 打开编辑页、`new_diary` 经 `runDiaryCreateEntryFlow`（可带模板））。`AiDestination` 写明类别、位置（首页 / 设置）、图标与色调；会关掉对话页的目标（首页各 Tab 与日记本，`leavesChat`）打开前登记 `aiChatReturnProvider`，首页与日记页的返回键、以及落地后的提示条据此重新打开那段对话（打开后对话页仍在栈里就撤销登记）。`open_page` 打开具体的一篇 / 一本 / 一项前核对存在且 AI 可以碰（私密与 AI 隐私排除的按找不到），名称只给界面。
 
-**涉及对象与可读详情**：工具执行时顺手记下涉及的对象（`AiToolOutcome.subjects`：日记、日记本、标签、待办、待办清单、纪念日、日记模板、某一天；参数指向的标 `input`），存进调用记录（单个调用最多 12 个，其余计数），改动类工具成功时必须给。界面据此写出具体标题（`AiTool.labelWith`）、列出可点的对象胶囊；详情经 `aiToolFacts` 把原始参数写成“标签 — 值”（日期范围合并、枚举译名、id 换成对象名，绝不显示 UUID），个别参数由工具的 `describeArg` 给读法。回答的分段只经 `buildAiAnswerSegments`：思考、过渡句、只读与失败的调用折进“思考过程”，前往、改动、确认卡片与正文露在外面；只调了 `open_page` 的那一步之前说的话不算过渡句（模型常先写完回答再附卡片），作为正文露在外面。
+**涉及对象与可读详情**：工具执行时顺手记下涉及的对象（`AiToolOutcome.subjects`：日记、日记本、标签、待办、待办清单、打卡、纪念日、日记模板、某一天；参数指向的标 `input`），存进调用记录（单个调用最多 12 个，其余计数），改动类工具成功时必须给。界面据此写出具体标题（`AiTool.labelWith`）、列出可点的对象胶囊；详情经 `aiToolFacts` 把原始参数写成“标签 — 值”（日期范围合并、枚举译名、id 换成对象名，绝不显示 UUID），个别参数由工具的 `describeArg` 给读法。回答的分段只经 `buildAiAnswerSegments`：思考、过渡句、只读与失败的调用折进“思考过程”，前往、改动、确认卡片与正文露在外面；只调了 `open_page` 的那一步之前说的话不算过渡句（模型常先写完回答再附卡片），作为正文露在外面。
 
 **导出对话**（`aiChatExportText`，对话页 ⋮ 或历史抽屉进入）：标题与“导出于 … · 共 N 条消息”，然后逐条写选中的消息——问题为“你 · 时间”、附图张数（“[N 张图片]”）与原文；回答为“人设名 · 时间”，可选的思考过程（各步与最后一段）、可选的过程与操作（调用前说的话，每个调用的具体标题 `labelWith`、结果说明与涉及的对象；撤销过、取消、失败、中断照实写）、正文、参考的日记（编号、标题、日期）、出错原因或“已停止”。Markdown 保留正文原样与 `[Dn]`；纯文本把正文经块文档转成纯文字并去掉引用编号。JSON（`aiChatExportJson`，`format: jotsy-ai-chat`、`version: 1`）为对话信息（id、标题、署名、创建与更新时间）与逐条消息：id、角色、署名、时间、状态、正文（Markdown 原文）、附图（编号与托管目录里的定位键，被删的标 removed，不写本机绝对路径）、引用（编号、日记 id、标题、日期）、模型与思考强度、出错原因，按选项带思考与步骤（调用前说的话、思考时长，每个调用的工具名、界面标题、状态、是否撤销、参数、结果说明、错误与涉及的对象）；撤销用的内部数据不导出。文件名为“标题 日期.md / .txt / .json”（去掉文件名不能用的字符）。
 
@@ -238,7 +248,7 @@ SSE 解码处理跨块的 UTF-8、CRLF、多行 `data:`、`event:`、注释行�
 
 借鉴 Skill 的做法：**目录常驻、正文按需读取**。文章在 `assets/ai_guide/zh/<id>.md` 与 `assets/ai_guide/en/<id>.md`（pubspec 登记这两个目录，加载经资源清单枚举，新文章随构建出现），中英两份 id 一致；日文、俄文界面读英文版、按界面语言回答（与 `aiPrompt*` 同口径：取提示词语言 `kit.l10n.localeName`）。
 
-- 头信息：`id`（与文件名相同）、`title`、`summary`（目录里的一行）、`features`（相关的 `AppFeatures` 字段名）、`platforms`（只在部分平台有的整篇功能，空为全平台）、`destinations`（相关的 `AiDestination` id，不含需要具体 id 的 diary / notebook / todo）、`keywords`；列表写成 `[a, b]`。正文只用 `##` 小标题、段落、列表与粗体，写入口路径（“设置 → 数据管理 → 网盘备份”）、步骤与注意事项，界面文字以 ARB 为准。
+- 头信息：`id`（与文件名相同）、`title`、`summary`（目录里的一行）、`features`（相关的 `AppFeatures` 字段名）、`platforms`（只在部分平台有的整篇功能，空为全平台）、`destinations`（相关的 `AiDestination` id，不含需要具体 id 的 diary / notebook / todo / habit / anniversary / template）、`keywords`；列表写成 `[a, b]`。正文只用 `##` 小标题、段落、列表与粗体，写入口路径（“设置 → 数据管理 → 网盘备份”）、步骤与注意事项，界面文字以 ARB 为准。
 - 智能体每轮把目录（每篇一行“id: 标题 — 摘要”）接在系统提示词里（`aiPromptAgentGuide`，属于稳定前缀），模型回答“怎么用 / 在哪里 / 能不能”前先调 `read_guide` 读正文（一次最多 3 篇，每篇一次最多 8000 字，长文用 `offset` 接着读）；结果按当前功能开关与平台注明“这个功能现在关着 / 本设备没有”，并列出现在能打开的相关页面，模型据此给“前往”按钮。
 - 一致性测试 `test/ui/ai/ai_guide_test.dart`：中英 id 一致且与文件名相同、头信息合法、引用的页面都在登记表里、每个功能开关与设置首页能进的每个页面至少被一篇文章覆盖、目录长度有上限。
 

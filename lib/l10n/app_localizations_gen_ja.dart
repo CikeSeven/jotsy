@@ -15796,6 +15796,31 @@ class AppLocalizationsJa extends AppLocalizations {
       'arg_clear_rules': '時間帯をすべて削除',
       'arg_default_template_id': '既定のテンプレート',
       'arg_chapter_id': '章',
+      'arg_kind_habit': '習慣',
+      'arg_habit_id': '習慣',
+      'arg_anniversary_id': '記念日',
+      'arg_kind': '種類',
+      'arg_goal': '目標',
+      'arg_unit': '単位',
+      'arg_period': '期間',
+      'arg_schedule': '頻度',
+      'arg_weekdays': '曜日',
+      'arg_times_per_week': '週の日数',
+      'arg_presets': 'クイック量',
+      'arg_rest': '休息日',
+      'arg_ended': '終了',
+      'arg_value': '値',
+      'arg_section': 'セクション',
+      'arg_energy': 'エネルギー',
+      'arg_capsule_unlock_at': '開封日',
+      'arg_quote': '引用',
+      'arg_clear_quote': '引用を解除',
+      'arg_delete_todos': 'ToDoも削除',
+      'arg_range': '範囲',
+      'arg_include_ended': '終了済みを含む',
+      'arg_order': '順序',
+      'arg_rename': '名前を変更',
+      'arg_pinned': 'ピン留め',
       'other': '',
     });
     return '$_temp0';
@@ -15831,6 +15856,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'mode_light': 'ライト',
       'mode_dark': 'ダーク',
       'mode_system': 'システムに合わせる',
+      'kind_check': 'チェック',
+      'kind_amount': '数値',
+      'kind_duration': '時間',
+      'mode_at_least': '以上',
+      'mode_at_most': '以下',
+      'period_day': '1日ごと',
+      'period_week': '1週間ごと',
+      'schedule_daily': '毎日',
+      'schedule_weekdays': '指定した曜日',
+      'schedule_times_per_week': '週に数日',
+      'range_week': '今週',
+      'range_month': '今月',
+      'range_year': '今年',
+      'range_all': '全期間',
       'other': '',
     });
     return '$_temp0';
@@ -22581,4 +22620,116 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get timelinePreviewTodo2 => 'スタジオのメールに返信';
+
+  @override
+  String get aiDestinationTimelineStyle => 'タイムラインスタイル';
+
+  @override
+  String get aiSettingCalendarMoodAggregation => '複数日記の気分';
+
+  @override
+  String get aiSettingCalendarHeatBasis => 'ヒートマップ基準';
+
+  @override
+  String aiPromptSuggestEntities(String names) {
+    return '記憶にある人物・場所・ペット（本文に言及があれば、これらの名前を優先して使ってください）：\n$names';
+  }
+
+  @override
+  String get aiMemoryLogOpConfirm => '承認';
+
+  @override
+  String get aiMemoryLogOpReject => '却下';
+
+  @override
+  String get aiMemoryLogOpSuspend => '一時停止';
+
+  @override
+  String get aiMemoryLogOpResume => '再開';
+
+  @override
+  String get aiToolGetDiaryLinks => '日記リンクを確認';
+
+  @override
+  String aiToolLinkCount(int count) {
+    return '$count 件のリンク';
+  }
+
+  @override
+  String get aiToolListComments => 'コメントを表示';
+
+  @override
+  String aiToolCommentCount(int count) {
+    return '$count 件のコメント';
+  }
+
+  @override
+  String get aiToolUpdateComment => 'コメントを編集';
+
+  @override
+  String get aiToolDeleteComment => 'コメントを削除';
+
+  @override
+  String get aiToolListHabits => '習慣を表示';
+
+  @override
+  String aiToolHabitCount(int count) {
+    return '$count 件の習慣';
+  }
+
+  @override
+  String aiToolCreateHabit(String title) {
+    return '習慣「$title」を作成';
+  }
+
+  @override
+  String get aiToolUpdateHabit => '習慣を編集';
+
+  @override
+  String get aiToolLogHabitCheckin => '習慣を記録';
+
+  @override
+  String get aiToolDeleteHabit => '習慣を削除';
+
+  @override
+  String aiToolHabitCheckinsCount(int count) {
+    return '$count 件の記録';
+  }
+
+  @override
+  String get aiToolTodoStats => 'ToDo統計と実績を確認';
+
+  @override
+  String get aiToolListFocusSessions => 'フォーカス記録を表示';
+
+  @override
+  String aiToolFocusSessionCount(int count) {
+    return '$count 件のフォーカス';
+  }
+
+  @override
+  String get aiToolListTodoTags => 'ToDoタグを表示';
+
+  @override
+  String aiToolRenameTodoTag(String from, String to) {
+    return 'ToDoタグ「$from」を「$to」に変更';
+  }
+
+  @override
+  String aiToolDeleteTodoTag(String name) {
+    return 'ToDoタグ「$name」を削除';
+  }
+
+  @override
+  String aiToolEditTodoSections(String list) {
+    return '「$list」のセクションを編集';
+  }
+
+  @override
+  String aiToolDeleteTodoSection(String section) {
+    return 'セクション「$section」を削除';
+  }
+
+  @override
+  String get aiToolUpdateAnniversary => '記念日を編集';
 }

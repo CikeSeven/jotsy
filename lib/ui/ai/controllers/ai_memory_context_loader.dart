@@ -259,15 +259,18 @@ Future<AiMemorySnapshot> loadRecapMemorySnapshot({
   );
 }
 
-/// 写作助手取用记忆（仅偏好；私密日记不读记忆）。
+/// 写作助手取用记忆（仅偏好；私密日记含未保存私密草稿不读记忆）。
 Future<AiMemorySnapshot> loadWritingMemorySnapshot({
   required AppDatabase database,
   required AiPreferences prefs,
   required String? diaryId,
   required bool chinese,
+  bool isPrivate = false,
   DateTime? now,
 }) async {
-  if (!prefs.isModuleEnabled(AiModule.memory) || !prefs.memory.useInFeatures) {
+  if (isPrivate ||
+      !prefs.isModuleEnabled(AiModule.memory) ||
+      !prefs.memory.useInFeatures) {
     return AiMemorySnapshot.empty;
   }
   if (diaryId != null && await database.isDiaryPrivate(diaryId)) {
@@ -287,14 +290,17 @@ Future<AiMemorySnapshot> loadWritingMemorySnapshot({
   );
 }
 
-/// 智能填写取用实体名（最小化，不发正文；私密日记不读，且按当前隐私设置复核来源）。
+/// 智能填写取用实体名（最小化，不发正文；私密日记含未保存私密草稿不读，且按当前隐私设置复核来源）。
 Future<List<String>> loadSuggestEntityNames({
   required AppDatabase database,
   required AiPreferences prefs,
   required String? diaryId,
+  bool isPrivate = false,
   DateTime? now,
 }) async {
-  if (!prefs.isModuleEnabled(AiModule.memory) || !prefs.memory.useInFeatures) {
+  if (isPrivate ||
+      !prefs.isModuleEnabled(AiModule.memory) ||
+      !prefs.memory.useInFeatures) {
     return const <String>[];
   }
   if (diaryId != null && await database.isDiaryPrivate(diaryId)) {

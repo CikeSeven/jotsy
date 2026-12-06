@@ -71,7 +71,6 @@ class AiRepliesSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final rows = ref.watch(aiRepliesProvider(diaryId)).value ?? const [];
     final job = ref.watch(aiReplyJobsProvider.select((jobs) => jobs[diaryId]));
     final count = rows.length;
@@ -110,32 +109,50 @@ class AiRepliesSection extends ConsumerWidget {
               onContinueChat: onContinueChat,
             ),
           if (job != null) _JobCard(job: job, textColor: textColor),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: job?.run.running ?? false ? null : () => _ask(context, ref),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-                children: <Widget>[
-                  SizedBox(
-                    width: 36,
-                    child: FaIcon(
-                      FontAwesomeIcons.wandMagicSparkles,
-                      size: 14,
-                      color: colors.primary,
-                    ),
-                  ),
-                  Text(
-                    l10n.aiReplyAsk,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.primary,
-                    ),
-                  ),
-                ],
+          if (job != null)
+            ListenableBuilder(
+              listenable: job.run,
+              builder: (BuildContext context, Widget? _) =>
+                  _buildAskButton(context, ref, disabled: job.run.running),
+            )
+          else
+            _buildAskButton(context, ref, disabled: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAskButton(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool disabled,
+  }) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: disabled ? null : () => _ask(context, ref),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: <Widget>[
+            SizedBox(
+              width: 36,
+              child: FaIcon(
+                FontAwesomeIcons.wandMagicSparkles,
+                size: 14,
+                color: colors.primary,
               ),
             ),
-          ),
-        ],
+            Text(
+              l10n.aiReplyAsk,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.primary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

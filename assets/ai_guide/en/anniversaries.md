@@ -38,4 +38,4 @@ With lunar dates shown, the anniversary's name takes the lunar line of the day c
 - Anniversaries don't send reminder notifications.
 - Deleting an anniversary doesn't affect the linked diary. If the linked diary is deleted, the detail page says so and lets you unlink it.
 - Anniversaries are included in full backups.
-- The AI assistant can create or delete anniversaries, for example "Add an anniversary: Mom's birthday, lunar 8/15, every year".
+- The AI assistant can list, create, edit (title, date, repeat, note or pinned), delete or open a specific anniversary, for example "Add a note to Mom's birthday to order a cake".

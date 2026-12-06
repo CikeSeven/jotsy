@@ -101,15 +101,24 @@ class AnthropicChatClient extends AiChatClient {
       final content = message['content'];
       final blocks = content is String
           ? <Map<String, Object?>>[
-              <String, Object?>{'type': 'text', 'text': content},
+              if (content.isNotEmpty)
+                <String, Object?>{'type': 'text', 'text': content},
             ]
           : [
               for (final block in content! as List)
                 <String, Object?>{...block as Map<String, Object?>},
             ];
-      if (blocks.isEmpty) return;
-      blocks.last['cache_control'] = _ephemeral;
-      messages[i] = <String, Object?>{...message, 'content': blocks};
+      // Anthropic 拒绝给空文字块加 cache_control：找最后一个非空块。
+      for (var j = blocks.length - 1; j >= 0; j--) {
+        final block = blocks[j];
+        if (block['type'] == 'text' &&
+            ((block['text'] as String?)?.isEmpty ?? true)) {
+          continue;
+        }
+        block['cache_control'] = _ephemeral;
+        messages[i] = <String, Object?>{...message, 'content': blocks};
+        return;
+      }
       return;
     }
   }
@@ -312,9 +321,11 @@ class AnthropicStreamState {
         final block = jsonMap(data['content_block']);
         final index = jsonInt(data['index']);
         if (block == null) break;
+        final blockType = jsonString(block['type']);
         return AiChunk(
-          text: jsonString(block['type']) == 'text'
-              ? jsonString(block['text']) ?? ''
+          text: blockType == 'text' ? jsonString(block['text']) ?? '' : '',
+          reasoning: blockType == 'thinking'
+              ? jsonString(block['thinking']) ?? ''
               : '',
           toolCallStarted: addBlock(index, block),
         );

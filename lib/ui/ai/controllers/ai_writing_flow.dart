@@ -40,6 +40,7 @@ Future<void> runAiWriting(
   AiActionInfo? action,
   String? instruction,
   required AiContextDiary diary,
+  bool isPrivate = false,
 }) async {
   final l10n = context.l10n;
   final target = session.targetFor(action);
@@ -65,6 +66,7 @@ Future<void> runAiWriting(
     prefs: prefs,
     diaryId: diary.diaryId.isEmpty ? null : diary.diaryId,
     chinese: kit.l10n.localeName == 'zh',
+    isPrivate: isPrivate,
   );
   if (!context.mounted) return;
   final ok = await confirmAiSend(
@@ -128,6 +130,7 @@ Future<AiSuggestionPrepared?> prepareAiSuggestion(
   required AiContextDiary diary,
   required List<String> tags,
   required List<String> moods,
+  bool isPrivate = false,
   bool showHints = true,
 }) async {
   final l10n = context.l10n;
@@ -147,6 +150,7 @@ Future<AiSuggestionPrepared?> prepareAiSuggestion(
     database: ref.read(appDatabaseProvider),
     prefs: prefs,
     diaryId: diary.diaryId.isEmpty ? null : diary.diaryId,
+    isPrivate: isPrivate,
   );
   if (!context.mounted) return null;
   final entityWords = entityNames.isEmpty
@@ -211,6 +215,7 @@ Future<AiSuggestion?> requestAiSuggestion(
   required AiContextDiary diary,
   required List<String> tags,
   required List<String> moods,
+  bool isPrivate = false,
   HttpCancelToken? cancelToken,
   VoidCallback? onRequestStarted,
   bool showHints = true,
@@ -223,6 +228,7 @@ Future<AiSuggestion?> requestAiSuggestion(
     diary: diary,
     tags: tags,
     moods: moods,
+    isPrivate: isPrivate,
     showHints: showHints,
   );
   if (prepared == null ||
@@ -272,7 +278,7 @@ Future<String?> describeAiImage(
     if (context.mounted) _hint(context, l10n.aiErrorNotConfigured);
     return null;
   }
-  if (!model.model.supportsVision) {
+  if (!service.acceptsImages(model)) {
     if (context.mounted) _hint(context, l10n.aiImageNoVision);
     return null;
   }

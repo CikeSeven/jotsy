@@ -47,4 +47,4 @@ Tap the word count there to open "Word count": the total in large type, then Chi
 ## Other
 - Tap the "Diaries" tab again to scroll back to the top.
 - In a wide window (computer or tablet in landscape) the page becomes a list plus reading pane; tap a card to read it on the right. Keys: ↑ / ↓ switch entries, Enter edits, Delete deletes, Esc clears the selection. On a computer, right-click a card to edit, pin, add to a notebook, archive or delete. For more mouse and keyboard tips see "Desktop on Windows and Linux".
-- The AI assistant can pin or unpin diaries for you, for example "Pin yesterday's entry".
+- The AI assistant can pin or unpin entries, and change the home diary list's layout (waterfall / list / timeline), sort order and tag-filter memory.

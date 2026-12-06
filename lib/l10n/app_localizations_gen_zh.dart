@@ -15580,6 +15580,31 @@ class AppLocalizationsZh extends AppLocalizations {
       'arg_clear_rules': '清除全部时间段',
       'arg_default_template_id': '默认模板',
       'arg_chapter_id': '章节',
+      'arg_kind_habit': '打卡',
+      'arg_habit_id': '打卡',
+      'arg_anniversary_id': '纪念日',
+      'arg_kind': '类型',
+      'arg_goal': '目标',
+      'arg_unit': '单位',
+      'arg_period': '周期',
+      'arg_schedule': '频率',
+      'arg_weekdays': '星期',
+      'arg_times_per_week': '每周天数',
+      'arg_presets': '快捷加量',
+      'arg_rest': '休息日',
+      'arg_ended': '已结束',
+      'arg_value': '数值',
+      'arg_section': '分区',
+      'arg_energy': '精力',
+      'arg_capsule_unlock_at': '解封日期',
+      'arg_quote': '引用原文',
+      'arg_clear_quote': '清除引用',
+      'arg_delete_todos': '同时删除待办',
+      'arg_range': '范围',
+      'arg_include_ended': '包括已结束',
+      'arg_order': '顺序',
+      'arg_rename': '重命名',
+      'arg_pinned': '置顶',
       'other': '',
     });
     return '$_temp0';
@@ -15615,6 +15640,20 @@ class AppLocalizationsZh extends AppLocalizations {
       'mode_light': '浅色',
       'mode_dark': '深色',
       'mode_system': '跟随系统',
+      'kind_check': '打勾',
+      'kind_amount': '数值',
+      'kind_duration': '计时',
+      'mode_at_least': '至少',
+      'mode_at_most': '至多',
+      'period_day': '按天',
+      'period_week': '按周',
+      'schedule_daily': '每天',
+      'schedule_weekdays': '每周固定几天',
+      'schedule_times_per_week': '每周任意几天',
+      'range_week': '本周',
+      'range_month': '本月',
+      'range_year': '今年',
+      'range_all': '全部',
       'other': '',
     });
     return '$_temp0';
@@ -22329,4 +22368,116 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get timelinePreviewTodo2 => '回复工作室邮件';
+
+  @override
+  String get aiDestinationTimelineStyle => '时间线样式';
+
+  @override
+  String get aiSettingCalendarMoodAggregation => '多篇日记心情';
+
+  @override
+  String get aiSettingCalendarHeatBasis => '热力着色依据';
+
+  @override
+  String aiPromptSuggestEntities(String names) {
+    return '记忆中已知的人物、地点或宠物（正文提到时优先沿用其规范名称）：\n$names';
+  }
+
+  @override
+  String get aiMemoryLogOpConfirm => '已确认';
+
+  @override
+  String get aiMemoryLogOpReject => '已忽略';
+
+  @override
+  String get aiMemoryLogOpSuspend => '已暂停';
+
+  @override
+  String get aiMemoryLogOpResume => '已恢复';
+
+  @override
+  String get aiToolGetDiaryLinks => '查看日记链接';
+
+  @override
+  String aiToolLinkCount(int count) {
+    return '$count 条链接';
+  }
+
+  @override
+  String get aiToolListComments => '查看留言';
+
+  @override
+  String aiToolCommentCount(int count) {
+    return '$count 条留言';
+  }
+
+  @override
+  String get aiToolUpdateComment => '编辑留言';
+
+  @override
+  String get aiToolDeleteComment => '删除留言';
+
+  @override
+  String get aiToolListHabits => '查看打卡';
+
+  @override
+  String aiToolHabitCount(int count) {
+    return '$count 个打卡';
+  }
+
+  @override
+  String aiToolCreateHabit(String title) {
+    return '新建打卡「$title」';
+  }
+
+  @override
+  String get aiToolUpdateHabit => '修改打卡';
+
+  @override
+  String get aiToolLogHabitCheckin => '记录打卡';
+
+  @override
+  String get aiToolDeleteHabit => '删除打卡';
+
+  @override
+  String aiToolHabitCheckinsCount(int count) {
+    return '$count 条打卡记录';
+  }
+
+  @override
+  String get aiToolTodoStats => '查看待办统计与成就';
+
+  @override
+  String get aiToolListFocusSessions => '查看专注记录';
+
+  @override
+  String aiToolFocusSessionCount(int count) {
+    return '$count 段专注';
+  }
+
+  @override
+  String get aiToolListTodoTags => '查看待办标签';
+
+  @override
+  String aiToolRenameTodoTag(String from, String to) {
+    return '将待办标签「$from」改名为「$to」';
+  }
+
+  @override
+  String aiToolDeleteTodoTag(String name) {
+    return '删除待办标签「$name」';
+  }
+
+  @override
+  String aiToolEditTodoSections(String list) {
+    return '编辑「$list」的分区';
+  }
+
+  @override
+  String aiToolDeleteTodoSection(String section) {
+    return '删除分区「$section」';
+  }
+
+  @override
+  String get aiToolUpdateAnniversary => '编辑纪念日';
 }

@@ -21,6 +21,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../anniversaries/controllers/anniversary_navigation.dart';
 import '../../app_lock/pages/app_lock_settings_page.dart';
 import '../../diaries/controllers/diary_link_open_flow.dart';
+import '../../diaries/models/diary_card_style/diary_card_style_enums.dart';
 import '../../diaries/pages/archived_diaries_page.dart';
 import '../../diaries/pages/diary_drafts_page.dart';
 import '../../diaries/pages/diary_export_page.dart';
@@ -28,12 +29,15 @@ import '../../diaries/pages/diary_search_page.dart';
 import '../../diaries/controllers/diary_create_entry_flow.dart';
 import '../../diary_templates/models/diary_template.dart';
 import '../../diary_templates/models/diary_template_selection.dart';
+import '../../diary_templates/pages/diary_template_auto_apply_page.dart';
 import '../../diary_templates/pages/diary_template_editor_page.dart';
 import '../../diary_templates/pages/diary_templates_page.dart';
 import '../../diary_templates/providers/diary_template_providers.dart';
+import '../../explore/pages/explore_media_gallery_page.dart';
 import '../../home/models/home_tab.dart';
 import '../../home/providers/home_tab_request_provider.dart';
 import '../../home/providers/home_bar_settings_provider.dart';
+import '../../home_widgets/pages/home_widgets_page.dart';
 import '../../lan_sync/pages/lan_sync_page.dart';
 import '../../notebooks/controllers/notebook_navigation.dart';
 import '../../notebooks/pages/notebooks_page.dart';
@@ -50,20 +54,29 @@ import '../../settings/pages/data_management_page.dart';
 import '../../settings/pages/diary_card_style_page.dart';
 import '../../settings/pages/diary_code_block_style_page.dart';
 import '../../settings/pages/diary_preview_style_page.dart';
+import '../../settings/pages/diary_toolbar_order_page.dart';
 import '../../settings/pages/diary_typography_page.dart';
 import '../../settings/pages/editor_settings_page.dart';
 import '../../settings/pages/explore_layout_page.dart';
 import '../../settings/pages/home_bar_style_page.dart';
+import '../../settings/pages/local_backup_page.dart';
 import '../../settings/pages/mood_options_page.dart';
 import '../../settings/pages/recycle_bin_page.dart';
 import '../../settings/pages/settings_page.dart';
 import '../../settings/pages/tag_management_page.dart';
+import '../../storage/pages/storage_duplicates_page.dart';
+import '../../storage/pages/storage_media_page.dart';
 import '../../storage/pages/storage_page.dart';
 import '../../todos/controllers/todo_navigation.dart';
+import '../../todos/models/todo_view.dart';
 import '../../todos/pages/todo_settings_page.dart';
+import '../../todos/providers/todo_reminder_providers.dart';
+import '../../todos/sections/todo_habit_detail_sheet.dart';
+import '../models/ai_preference_parts.dart';
 import '../pages/ai_recap_page.dart';
 import '../pages/settings/ai_memory_page.dart';
 import '../pages/settings/ai_settings_page.dart';
+import '../providers/ai_providers.dart';
 import 'ai_tool.dart';
 
 typedef AiDestinationOpener =
@@ -80,6 +93,8 @@ enum AiDestinationKind {
   diary,
   notebook,
   todo,
+  habit,
+  anniversary,
   search,
   page,
 
@@ -283,9 +298,14 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     requires: const <String>{'notebook_id'},
     available: (env) => env.features.notebooks,
     open: (context, ref, params) async {
-      final notebook = ref.read(
-        notebookTreeProvider,
-      )?[_param(params, 'notebook_id')!];
+      final id = _param(params, 'notebook_id')!;
+      var tree = ref.read(notebookTreeProvider);
+      if (tree == null) {
+        await ref.read(notebooksProvider.future);
+        if (!context.mounted) return;
+        tree = ref.read(notebookTreeProvider);
+      }
+      final notebook = tree?[id];
       if (notebook == null) return;
       await openNotebookFromAnywhere(context, ref, notebook);
     },
@@ -300,6 +320,30 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     available: (env) => env.features.todos,
     open: (context, ref, params) =>
         openTodoDetail(context, _param(params, 'todo_id')!),
+  ),
+  AiDestination(
+    'habit',
+    kind: AiDestinationKind.habit,
+    icon: FontAwesomeIcons.solidCalendarCheck,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.todoViewHabits,
+    requires: const <String>{'habit_id'},
+    available: (env) => env.features.todos,
+    open: (context, ref, params) =>
+        showTodoHabitDetailSheet(context, _param(params, 'habit_id')!),
+  ),
+  AiDestination(
+    'anniversary',
+    kind: AiDestinationKind.anniversary,
+    icon: FontAwesomeIcons.cakeCandles,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.anniversaryListTitle,
+    requires: const <String>{'anniversary_id'},
+    available: (env) => env.features.anniversariesEnabled,
+    open: (context, ref, params) => openAnniversaryDetail(
+      context,
+      anniversaryId: _param(params, 'anniversary_id')!,
+    ),
   ),
   AiDestination(
     'template',
@@ -351,6 +395,77 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     open: _page(() => const ArchivedDiariesPage()),
   ),
   AiDestination(
+    'explore_media_gallery',
+    kind: AiDestinationKind.page,
+    icon: FontAwesomeIcons.images,
+    tint: AiTint.primary,
+    title: (l10n) => l10n.autoT0054,
+    available: (env) => env.features.explore,
+    open: _page(() => const ExploreMediaGalleryPage()),
+  ),
+  AiDestination(
+    'todo_habits',
+    kind: AiDestinationKind.tab,
+    section: AiDestinationSection.home,
+    icon: FontAwesomeIcons.solidCalendarCheck,
+    tint: AiTint.secondary,
+    leavesChat: true,
+    title: (l10n) => l10n.todoViewHabits,
+    available: (env) => env.features.todos,
+    open: (context, ref, params) async {
+      final tabs = ref.read(homeTabRequestProvider.notifier);
+      final views = ref.read(todoViewRequestProvider.notifier);
+      Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
+      tabs.request(HomeTab.todos);
+      views.request(const TodoView.smart(TodoSmartView.habits));
+    },
+  ),
+  AiDestination(
+    'todo_focus',
+    kind: AiDestinationKind.page,
+    icon: FontAwesomeIcons.stopwatch,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.todoFocusTitle,
+    available: (env) => env.features.todoFocusEnabled,
+    open: (context, ref, params) => openTodoFocusPage(context),
+  ),
+  AiDestination(
+    'todo_lists',
+    kind: AiDestinationKind.page,
+    icon: FontAwesomeIcons.listCheck,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.todoListsSection,
+    available: (env) => env.features.todos,
+    open: (context, ref, params) => openTodoListsManage(context),
+  ),
+  AiDestination(
+    'todo_tags',
+    kind: AiDestinationKind.page,
+    icon: FontAwesomeIcons.tags,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.todoTagsManageTitle,
+    available: (env) => env.features.todos,
+    open: (context, ref, params) => openTodoTagsManage(context),
+  ),
+  AiDestination(
+    'todo_achievements',
+    kind: AiDestinationKind.page,
+    icon: FontAwesomeIcons.trophy,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.todoAchievementsTitle,
+    available: (env) => env.features.todos,
+    open: (context, ref, params) => openTodoAchievementsPage(context),
+  ),
+  AiDestination(
+    'todo_search',
+    kind: AiDestinationKind.page,
+    icon: FontAwesomeIcons.magnifyingGlass,
+    tint: AiTint.secondary,
+    title: (l10n) => l10n.todoSearchHint,
+    available: (env) => env.features.todos,
+    open: (context, ref, params) => openTodoSearch(context),
+  ),
+  AiDestination(
     'anniversaries',
     kind: AiDestinationKind.page,
     icon: FontAwesomeIcons.cakeCandles,
@@ -365,6 +480,8 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     icon: FontAwesomeIcons.wandMagicSparkles,
     tint: AiTint.tertiary,
     title: (l10n) => l10n.aiRecapTitle,
+    available: (env) =>
+        env.features.ai && env.prefs.isModuleEnabled(AiModule.recap),
     open: _page(() => const AiRecapPage()),
   ),
   // ---- 设置 ----
@@ -396,6 +513,20 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     open: _settingsPage((s) => DiaryCardStylePage(settingsService: s)),
   ),
   AiDestination(
+    'settings_timeline_style',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.timeline,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.aiDestinationTimelineStyle,
+    open: _settingsPage(
+      (s) => DiaryCardStylePage(
+        settingsService: s,
+        initialMode: DiaryCardMode.timeline,
+      ),
+    ),
+  ),
+  AiDestination(
     'settings_preview_style',
     kind: AiDestinationKind.page,
     section: AiDestinationSection.settings,
@@ -412,6 +543,16 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     tint: AiTint.neutral,
     title: (l10n) => l10n.homeBarStyleTitle,
     open: _settingsPage((s) => HomeBarStylePage(settingsService: s)),
+  ),
+  AiDestination(
+    'settings_home_widgets',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.tableCellsLarge,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.homeWidgetsTitle,
+    available: (env) => AppPlatform.supportsHomeWidgets,
+    open: _settingsPage((s) => HomeWidgetsPage(settingsService: s)),
   ),
   AiDestination(
     'settings_explore_layout',
@@ -448,6 +589,26 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     open: _page(() => const EditorSettingsPage()),
   ),
   AiDestination(
+    'settings_toolbar_order',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.barsStaggered,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.autoT0043,
+    open: (context, ref, params) async {
+      final settings = await ref.read(settingsServiceProvider.future);
+      if (!context.mounted) return;
+      final aiWriting = ref.read(aiModuleAvailableProvider(AiModule.writing));
+      await _push(
+        context,
+        DiaryToolbarOrderPage(
+          settingsService: settings,
+          aiAvailable: aiWriting,
+        ),
+      );
+    },
+  ),
+  AiDestination(
     'settings_typography',
     kind: AiDestinationKind.page,
     section: AiDestinationSection.settings,
@@ -474,6 +635,16 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     title: (l10n) => l10n.diaryTemplatesTitle,
     available: (env) => env.features.templates,
     open: _page(() => const DiaryTemplatesPage()),
+  ),
+  AiDestination(
+    'settings_template_auto_apply',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.clock,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.diaryTemplatesAutoApply,
+    available: (env) => env.features.templates,
+    open: _page(() => const DiaryTemplateAutoApplyPage()),
   ),
   AiDestination(
     'settings_drafts',
@@ -541,6 +712,15 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     open: _page(() => const DataManagementPage()),
   ),
   AiDestination(
+    'local_backup',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.folderOpen,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.localBackupTitle,
+    open: _page(() => const LocalBackupPage()),
+  ),
+  AiDestination(
     'cloud_backup',
     kind: AiDestinationKind.page,
     section: AiDestinationSection.settings,
@@ -568,6 +748,24 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     open: _page(() => const StoragePage()),
   ),
   AiDestination(
+    'storage_media',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.photoFilm,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.storageMgmtMediaTitle,
+    open: _page(() => const StorageMediaPage()),
+  ),
+  AiDestination(
+    'storage_duplicates',
+    kind: AiDestinationKind.page,
+    section: AiDestinationSection.settings,
+    icon: FontAwesomeIcons.clone,
+    tint: AiTint.neutral,
+    title: (l10n) => l10n.storageMgmtSuggestDuplicates,
+    open: _page(() => const StorageDuplicatesPage()),
+  ),
+  AiDestination(
     'lan_sync',
     kind: AiDestinationKind.page,
     section: AiDestinationSection.settings,
@@ -593,6 +791,7 @@ final List<AiDestination> aiDestinations = <AiDestination>[
     icon: FontAwesomeIcons.wandMagicSparkles,
     tint: AiTint.neutral,
     title: (l10n) => l10n.aiSettingsTitle,
+    available: (env) => env.features.ai,
     open: _page(() => const AiSettingsPage()),
   ),
   AiDestination(

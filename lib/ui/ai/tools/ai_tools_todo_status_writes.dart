@@ -52,8 +52,10 @@ class CompleteTodosTool extends AiTool {
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
+    final ids = (args['ids']! as List).cast<String>();
+    await aiTodosByIds(context.database, ids);
     final completions = await context.database.completeTodos(
-      (args['ids']! as List).cast<String>(),
+      ids,
       now: context.now,
     );
     return AiToolOutcome(
@@ -276,6 +278,11 @@ class EditTodoStepsTool extends AiTool {
     final id = args['id']! as String;
     final row = await database.getTodo(id);
     if (row == null) throw AiToolFailure('No to-do with id $id.');
+    if (row.habit != null) {
+      throw AiToolFailure(
+        'Id $id is a habit, not a to-do. Habits do not have steps.',
+      );
+    }
     final before = decodeTodoSteps(row.steps);
     var steps = [...before];
 
@@ -406,9 +413,9 @@ class DeleteTodosTool extends AiTool {
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    final rows = await context.database.deleteTodos(
-      (args['ids']! as List).cast<String>(),
-    );
+    final ids = (args['ids']! as List).cast<String>();
+    await aiTodosByIds(context.database, ids);
+    final rows = await context.database.deleteTodos(ids);
     return AiToolOutcome(
       data: <String, Object?>{'ok': true, 'deleted': rows.length},
       summary: context.l10n.aiToolDone,

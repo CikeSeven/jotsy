@@ -142,7 +142,65 @@ const Set<String> _enStopWords = <String>{
 };
 
 final RegExp _cjkRun = RegExp(r'[㐀-䶿一-鿿豈-﫿]+');
-final RegExp _latinWord = RegExp(r"[A-Za-z][A-Za-z0-9'\-]*|\d{2,}");
+final RegExp _kanaRun = RegExp(
+  r'[\u30A0-\u30FF\u31F0-\u31FFー]+|[\u3040-\u309Fー]+',
+);
+final RegExp _wordRun = RegExp(
+  r"[A-Za-z\u0400-\u04FF][A-Za-z0-9\u0400-\u04FF'\-]*|\d{2,}",
+);
+
+const Set<String> _ruStopWords = <String>{
+  'и',
+  'в',
+  'во',
+  'не',
+  'что',
+  'он',
+  'на',
+  'я',
+  'с',
+  'со',
+  'как',
+  'а',
+  'то',
+  'все',
+  'она',
+  'так',
+  'его',
+  'но',
+  'да',
+  'ты',
+  'к',
+  'у',
+  'же',
+  'вы',
+  'за',
+  'бы',
+  'по',
+  'только',
+  'ее',
+  'мне',
+  'было',
+  'вот',
+  'от',
+  'меня',
+  'еще',
+  'нет',
+  'о',
+  'из',
+  'ему',
+  'теперь',
+  'когда',
+  'для',
+  'или',
+  'это',
+  'мой',
+  'моя',
+  'мои',
+  'про',
+  'где',
+  'какие',
+};
 
 /// 从问题里抽关键词，最多 [max] 个，长的在前。
 List<String> aiQueryKeywords(String question, {int max = 12}) {
@@ -162,9 +220,17 @@ List<String> aiQueryKeywords(String question, {int max = 12}) {
       }
     }
   }
-  for (final match in _latinWord.allMatches(question)) {
+  for (final match in _kanaRun.allMatches(question)) {
+    final kana = match.group(0)!;
+    if (kana.length >= 2) result.add(kana);
+  }
+  for (final match in _wordRun.allMatches(question)) {
     final word = match.group(0)!.toLowerCase();
-    if (word.length < 2 || _enStopWords.contains(word)) continue;
+    if (word.length < 2 ||
+        _enStopWords.contains(word) ||
+        _ruStopWords.contains(word)) {
+      continue;
+    }
     result.add(word);
   }
   final sorted = result.toList()..sort((a, b) => b.length.compareTo(a.length));

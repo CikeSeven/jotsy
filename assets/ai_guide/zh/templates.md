@@ -4,7 +4,7 @@ title: 日记模板
 summary: 用模板新建日记、管理与编辑模板、模板变量和按时间段自动套用
 features: [templates]
 platforms: []
-destinations: [settings_templates, new_diary]
+destinations: [settings_templates, settings_template_auto_apply, new_diary]
 keywords: [模板, 日记模板, 从模板开始, 选择模板, 换模板, 从模板新建, 内置模板, 我的模板, 存为模板, 模板变量, 插入变量, 今日一问, 农历, 节气, 自动套用, 时间段, 默认模板, 模板码, 导入模板码, AI 做模板, 让 AI 写模板, template]
 ---
 日记模板是写好的格式，新建空白日记时点一下就能套用，还能顺带设好标签、心情和时间胶囊。内置 8 个模板：每日记录、晨间日记、晚间复盘、感恩日记、每日一问、周回顾、情绪梳理、读书笔记，也可以自己做。

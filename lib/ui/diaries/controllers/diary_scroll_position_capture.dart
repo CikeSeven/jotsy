@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import '../models/diary_scroll_position.dart';
 import '../models/diary_thumbnail_rows.dart';
 import '../widgets/diary_editor/diary_editor.dart';
+import '../widgets/diary_editor/diary_sliver_page.dart';
 
 /// 捕获结果：区分“尚未布局不可测”（不覆盖旧记录）与“停在最顶端”（清除旧记录）。
 typedef DiaryScrollCaptureResult = ({
@@ -21,10 +22,12 @@ typedef DiaryScrollCaptureResult = ({
 });
 
 /// 预览页恢复换算结果：[waitingForInlineLayout] 为真表示内联正文首帧尚未展开
-/// 到真实高度，应等布局高度回填后再落位。
+/// 到真实高度，应等布局高度回填后再落位；[needsRefinement] 为真表示虚拟化列表
+/// 尚未挂载目标块，需先跳至估算位置让 `SliverList.builder` 挂载邻近块，再于下帧校正。
 typedef DiaryPreviewScrollResolve = ({
   double? targetPixels,
   bool waitingForInlineLayout,
+  bool needsRefinement,
 });
 
 /// 编辑页虚拟列表单步恢复结果。
@@ -53,11 +56,20 @@ DiaryScrollCaptureResult capturePreviewScrollPosition(
   if (viewportBox == null) {
     return (measurable: false, position: null);
   }
-  final children = document.root.children.toList(growable: false);
+  final children = document.root.children;
   if (children.isEmpty) {
     return (
       measurable: true,
       position: DiaryScrollPosition.header(offset: pos.pixels),
+    );
+  }
+  final bridge = diarySliverPageBridgeOf(scrollController);
+  if (bridge != null && bridge.isAttached) {
+    return _captureVirtualizedPreviewScrollPosition(
+      pos,
+      viewportBox,
+      children,
+      bridge,
     );
   }
   final leaders = _leaderBlockIndices(children);
@@ -148,6 +160,74 @@ DiaryScrollCaptureResult capturePreviewScrollPosition(
   );
 }
 
+/// 虚拟化预览页（`DiarySliverPageBuilder`）的 O(可见块数) 锚点捕获：
+/// 只检查 `SliverList.builder` 当前挂载的 ~15–25 块，不在超长日记里拷贝或扫描全表。
+DiaryScrollCaptureResult _captureVirtualizedPreviewScrollPosition(
+  ScrollPosition pos,
+  RenderBox viewportBox,
+  List<af.Node> children,
+  DiarySliverPageBridge bridge,
+) {
+  final firstBox = _nodeRenderBox(children.first);
+  if (firstBox != null) {
+    final firstTop = _topInViewport(firstBox, viewportBox);
+    if (firstTop > 0.5) {
+      return (
+        measurable: true,
+        position: DiaryScrollPosition.header(offset: pos.pixels),
+      );
+    }
+  }
+
+  RenderBox? lastMountedBox;
+  for (final blockIndex in bridge.mountedLeaderIndices) {
+    if (blockIndex < 0 || blockIndex >= children.length) continue;
+    final box = _nodeRenderBox(children[blockIndex]);
+    if (box == null) continue;
+    lastMountedBox = box;
+    final top = _topInViewport(box, viewportBox);
+    final height = box.size.height;
+    if (top + height > 0.5) {
+      final offset = -top;
+      final fraction = height > 1.0 && offset > 0
+          ? (offset / height).clamp(0.0, 1.0)
+          : null;
+      return (
+        measurable: true,
+        position: DiaryScrollPosition.block(
+          blockIndex: blockIndex,
+          offset: offset,
+          blockFraction: fraction,
+        ),
+      );
+    }
+  }
+
+  if (lastMountedBox != null) {
+    final lastBottom =
+        _topInViewport(lastMountedBox, viewportBox) +
+        lastMountedBox.size.height;
+    return (
+      measurable: true,
+      position: DiaryScrollPosition.footer(offset: math.max(0.0, -lastBottom)),
+    );
+  }
+
+  // 所有正文块都滚出缓存区：接近底部记为页尾，否则记为页头偏移。
+  if (pos.maxScrollExtent > 0 && pos.pixels > pos.maxScrollExtent * 0.5) {
+    return (
+      measurable: true,
+      position: DiaryScrollPosition.footer(
+        offset: math.max(0.0, pos.pixels - pos.maxScrollExtent),
+      ),
+    );
+  }
+  return (
+    measurable: true,
+    position: DiaryScrollPosition.header(offset: pos.pixels),
+  );
+}
+
 /// 将语义锚点 [target] 换算为预览页 `CustomScrollView` 的目标像素位置。
 DiaryPreviewScrollResolve resolvePreviewScrollPixels(
   ScrollController scrollController,
@@ -155,20 +235,47 @@ DiaryPreviewScrollResolve resolvePreviewScrollPixels(
   DiaryScrollPosition target,
 ) {
   if (!scrollController.hasClients || scrollController.positions.length != 1) {
-    return (targetPixels: null, waitingForInlineLayout: true);
+    return (
+      targetPixels: null,
+      waitingForInlineLayout: true,
+      needsRefinement: false,
+    );
   }
   final pos = scrollController.position;
   if (!pos.hasPixels || !pos.hasContentDimensions) {
-    return (targetPixels: null, waitingForInlineLayout: true);
+    return (
+      targetPixels: null,
+      waitingForInlineLayout: true,
+      needsRefinement: false,
+    );
   }
   if (target.isAtTop) {
-    return (targetPixels: pos.minScrollExtent, waitingForInlineLayout: false);
+    return (
+      targetPixels: pos.minScrollExtent,
+      waitingForInlineLayout: false,
+      needsRefinement: false,
+    );
   }
   final viewportBox = _viewportRenderBox(pos);
   if (viewportBox == null) {
-    return (targetPixels: null, waitingForInlineLayout: true);
+    return (
+      targetPixels: null,
+      waitingForInlineLayout: true,
+      needsRefinement: false,
+    );
   }
-  final children = document.root.children.toList(growable: false);
+  final children = document.root.children;
+  final bridge = diarySliverPageBridgeOf(scrollController);
+  if (bridge != null && bridge.isAttached) {
+    return _resolveVirtualizedPreviewScrollPixels(
+      pos,
+      viewportBox,
+      document,
+      children,
+      bridge,
+      target,
+    );
+  }
   final leaders = _leaderBlockIndices(children);
 
   // 内联正文首帧高度暂为 1px，其内部块实际底缘会远大于外层滚动视图已上报的总高。
@@ -206,6 +313,7 @@ DiaryPreviewScrollResolve resolvePreviewScrollPixels(
               pos.maxScrollExtent,
             ),
             waitingForInlineLayout: false,
+            needsRefinement: false,
           );
         }
         final docTop = _topInViewport(box, viewportBox) + pos.pixels;
@@ -220,7 +328,101 @@ DiaryPreviewScrollResolve resolvePreviewScrollPixels(
   }
 
   final clamped = rawTarget.clamp(pos.minScrollExtent, pos.maxScrollExtent);
-  return (targetPixels: clamped, waitingForInlineLayout: inlineStillExpanding);
+  return (
+    targetPixels: clamped,
+    waitingForInlineLayout: inlineStillExpanding,
+    needsRefinement: false,
+  );
+}
+
+DiaryPreviewScrollResolve _resolveVirtualizedPreviewScrollPixels(
+  ScrollPosition pos,
+  RenderBox viewportBox,
+  af.Document document,
+  List<af.Node> children,
+  DiarySliverPageBridge bridge,
+  DiaryScrollPosition target,
+) {
+  switch (target.kind) {
+    case DiaryScrollAnchorKind.header:
+      return (
+        targetPixels: target.offset.clamp(
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
+        ),
+        waitingForInlineLayout: false,
+        needsRefinement: false,
+      );
+    case DiaryScrollAnchorKind.block:
+      if (children.isEmpty) {
+        return (
+          targetPixels: pos.minScrollExtent,
+          waitingForInlineLayout: false,
+          needsRefinement: false,
+        );
+      }
+      final clampedIndex = target.blockIndex.clamp(0, children.length - 1);
+      final leader = diaryThumbnailRowLeader(document.root, clampedIndex);
+      final box = _nodeRenderBox(children[leader]);
+      if (box != null) {
+        final docTop = _topInViewport(box, viewportBox) + pos.pixels;
+        final rawTarget = docTop + target.resolveBlockOffset(box.size.height);
+        return (
+          targetPixels: rawTarget.clamp(
+            pos.minScrollExtent,
+            pos.maxScrollExtent,
+          ),
+          waitingForInlineLayout: false,
+          needsRefinement: false,
+        );
+      }
+      final estimated = bridge.estimateDocTopForBlock(leader);
+      if (estimated == null) {
+        return (
+          targetPixels: null,
+          waitingForInlineLayout: true,
+          needsRefinement: false,
+        );
+      }
+      return (
+        targetPixels: estimated.clamp(pos.minScrollExtent, pos.maxScrollExtent),
+        waitingForInlineLayout: false,
+        needsRefinement: true,
+      );
+    case DiaryScrollAnchorKind.footer:
+      if (children.isEmpty) {
+        return (
+          targetPixels: pos.maxScrollExtent,
+          waitingForInlineLayout: false,
+          needsRefinement: false,
+        );
+      }
+      final lastLeader = diaryThumbnailRowLeader(
+        document.root,
+        children.length - 1,
+      );
+      final lastBox = _nodeRenderBox(children[lastLeader]);
+      if (lastBox != null) {
+        final lastBottom =
+            _topInViewport(lastBox, viewportBox) +
+            lastBox.size.height +
+            pos.pixels;
+        return (
+          targetPixels: (lastBottom + target.offset).clamp(
+            pos.minScrollExtent,
+            pos.maxScrollExtent,
+          ),
+          waitingForInlineLayout: false,
+          needsRefinement: false,
+        );
+      }
+      // 末块尚未挂载：先跳至末尾，下一帧按实测末块底缘校正。
+      return (
+        targetPixels: pos.maxScrollExtent,
+        waitingForInlineLayout: false,
+        needsRefinement: true,
+      );
+  }
 }
 
 /// 从编辑页的 `ScrollablePositionedList` 捕获当前视口顶缘的语义锚点。

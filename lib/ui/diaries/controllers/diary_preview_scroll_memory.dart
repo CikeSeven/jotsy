@@ -306,8 +306,12 @@ class DiaryPreviewScrollMemory {
       }
     }
 
-    if (resolved.waitingForInlineLayout || jumped || _requireLayoutConfirm) {
-      // 刚完成一次跳转或新版正文刚刚绑定：下一帧复核最终高度是否收敛。
+    if (resolved.waitingForInlineLayout ||
+        resolved.needsRefinement ||
+        jumped ||
+        _requireLayoutConfirm) {
+      // 刚完成一次跳转、目标块仍需虚拟列表挂载校正，或新版正文刚刚绑定：
+      // 下一帧复核最终高度是否收敛。
       _requireLayoutConfirm = false;
       _retryOrSettle();
       return;

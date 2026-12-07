@@ -5,6 +5,8 @@ import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../controllers/diary_callout_editing.dart';
 import '../../models/diary_callout_tone.dart';
 import 'diary_block_marker_metrics.dart';
+import 'diary_block_selection_container.dart';
+import 'diary_rich_text.dart';
 import 'diary_text_background.dart';
 
 /// 提示块（`callout`）：圆角 12 的底色框（底色只取 [DiaryCalloutTone]），框内
@@ -114,7 +116,7 @@ class _DiaryCalloutBlockState extends State<DiaryCalloutBlock>
       layoutDirection: Directionality.maybeOf(context),
     );
     final tone = DiaryCalloutTone.fromId(node.attributes[kDiaryCalloutToneKey]);
-    Widget richText = af.AppFlowyRichText(
+    Widget richText = DiaryRichText(
       key: forwardKey,
       delegate: this,
       node: widget.node,
@@ -163,11 +165,11 @@ class _DiaryCalloutBlockState extends State<DiaryCalloutBlock>
       child: child,
     );
 
-    child = af.BlockSelectionContainer(
+    child = DiaryBlockSelectionContainer(
       node: node,
+      editorState: editorState,
       delegate: this,
       listenable: editorState.selectionNotifier,
-      remoteSelection: editorState.remoteSelections,
       blockColor: editorState.editorStyle.selectionColor,
       supportTypes: const [af.BlockSelectionType.block],
       child: child,

@@ -12,6 +12,8 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_block_handle.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_block_markers.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_rich_text.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_style.dart';
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
@@ -139,7 +141,7 @@ void main() {
       readOnly: true,
     );
     double gap() {
-      final blocks = find.byType(af.ParagraphBlockComponentWidget);
+      final blocks = find.byType(DiaryParagraphBlock);
       return tester.getTopLeft(blocks.at(1)).dy -
           tester.getTopLeft(blocks.at(0)).dy;
     }
@@ -273,7 +275,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(handle, findsOneWidget);
-      final blocks = find.byType(af.ParagraphBlockComponentWidget);
+      final blocks = find.byType(DiaryParagraphBlock);
       // 把手在第一段左侧、与它的首行同高，不占正文的宽度。
       expect(
         tester.getCenter(handle).dx,
@@ -337,7 +339,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     final handle = find.byType(DiaryBlockHandle);
-    final blocks = find.byType(af.ParagraphBlockComponentWidget);
+    final blocks = find.byType(DiaryParagraphBlock);
     final gesture = await tester.startGesture(tester.getCenter(handle));
     await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
     await gesture.moveTo(
@@ -479,10 +481,10 @@ void main() {
       final next = tester.getRect(
         find.ancestor(
           of: find.descendant(
-            of: find.byType(af.AppFlowyRichText),
+            of: find.byType(DiaryRichText),
             matching: find.text('next', findRichText: true),
           ),
-          matching: find.byType(af.ParagraphBlockComponentWidget),
+          matching: find.byType(DiaryParagraphBlock),
         ),
       );
       final start = tester.getCenter(find.byType(DiaryBlockHandle));
@@ -534,7 +536,7 @@ void main() {
       }
       final handle = find.byType(DiaryBlockHandle);
       final block = find.descendant(
-        of: find.byType(af.AppFlowyRichText),
+        of: find.byType(DiaryRichText),
         matching: find.text('line 1', findRichText: true),
       );
       final finger = tester.getCenter(handle);
@@ -561,10 +563,7 @@ void main() {
           await tester.pump();
         }
         final rect = tester.getRect(
-          find.ancestor(
-            of: block,
-            matching: find.byType(af.ParagraphBlockComponentWidget),
-          ),
+          find.ancestor(of: block, matching: find.byType(DiaryParagraphBlock)),
         );
         // 块落在离手指最近的位置：手指在它身上，或在相邻块靠它的半边。
         expect(

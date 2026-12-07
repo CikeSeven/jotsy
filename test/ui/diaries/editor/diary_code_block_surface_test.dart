@@ -15,6 +15,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_code_block_surf
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_code_line_numbers.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor_styles.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_rich_text.dart';
 
 Future<DiaryEditorController> _pumpCodeBlock(
   WidgetTester tester,
@@ -91,17 +92,17 @@ Future<DiaryEditorController> _pumpCodeBlock(
   return controller;
 }
 
-/// 找出代码块内部实际渲染代码正文的 RenderParagraph（AppFlowyRichText 的第二个）。
+/// 找出代码块内部实际渲染代码正文的 RenderParagraph。
 RenderParagraph _codeParagraph(WidgetTester tester) {
   final richTexts = tester
       .renderObjectList<RenderParagraph>(
         find.descendant(
-          of: find.byType(af.AppFlowyRichText),
+          of: find.byType(DiaryRichText),
           matching: find.byType(RichText),
         ),
       )
       .toList();
-  expect(richTexts.length, greaterThanOrEqualTo(2));
+  expect(richTexts.length, greaterThanOrEqualTo(1));
   return richTexts.last;
 }
 

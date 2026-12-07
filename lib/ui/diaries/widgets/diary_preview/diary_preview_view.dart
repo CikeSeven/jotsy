@@ -576,6 +576,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final viewData = DiaryPreviewViewData.resolve(
       detail.diary,
       previous: _viewData,
+      document: _controller?.document,
     );
     _viewData = viewData;
     final resolved = DiaryPreviewResolvedStyle.resolve(
@@ -787,6 +788,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
                               hitCommentIds: ids,
                               commentsFocus: _commentsFocus,
                               quoteAnnotations: _quoteAnnotations,
+                              pageScrollController: _scrollController,
                             ),
                           ),
                   ),

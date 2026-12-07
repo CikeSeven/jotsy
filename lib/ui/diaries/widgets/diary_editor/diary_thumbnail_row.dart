@@ -114,10 +114,14 @@ class _DiaryThumbnailRowsBuilderState extends State<DiaryThumbnailRowsBuilder> {
   /// 上一次构建时的分排。在 initState 里算好：不能是惰性初值，否则第一次
   /// 读取已在改动之后，比较不出变化。
   late List<DiaryThumbnailRow> _rows;
+  List<af.Node>? _lastChildren;
   StreamSubscription<af.EditorTransactionValue>? _edits;
 
-  List<DiaryThumbnailRow> _compute() =>
-      diaryThumbnailRows(widget.root.children.toList(growable: false));
+  List<DiaryThumbnailRow> _compute() {
+    final children = widget.root.children;
+    _lastChildren = children;
+    return diaryThumbnailRows(children);
+  }
 
   @override
   void initState() {
@@ -183,7 +187,11 @@ class _DiaryThumbnailRowsBuilderState extends State<DiaryThumbnailRowsBuilder> {
       unawaited(_edits?.cancel());
       _listen();
     }
-    _rows = _compute();
+    if (!identical(widget.root.children, _lastChildren) ||
+        oldWidget.state != widget.state ||
+        oldWidget.root != widget.root) {
+      _rows = _compute();
+    }
   }
 
   @override

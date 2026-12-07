@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../controllers/diary_editor_controller.dart';
 import '../../controllers/diary_quote_annotation_controller.dart';
 import '../diary_editor/diary_editor.dart';
+import '../diary_editor/diary_sliver_page.dart';
 import 'diary_preview_double_tap.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
@@ -35,6 +36,8 @@ class DiaryPreviewBody extends StatelessWidget {
     this.videoPosters,
     this.quoteAnnotations,
     this.onTapQuote,
+    this.scrollController,
+    this.sliverPage,
   });
 
   final DiaryEditorController controller;
@@ -67,15 +70,52 @@ class DiaryPreviewBody extends StatelessWidget {
   final DiaryQuoteAnnotationController? quoteAnnotations;
   final ValueChanged<List<String>>? onTapQuote;
 
+  /// 非空时配合 [sliverPage] 启用 `CustomScrollView` + `SliverList.builder` 真虚拟化。
+  final ScrollController? scrollController;
+  final DiarySliverPageConfig? sliverPage;
+
   @override
   Widget build(BuildContext context) {
+    final sliverPage = this.sliverPage;
+    final scrollController = this.scrollController;
     final hasVisibleContent = controller.hasContent;
+    if (sliverPage != null && scrollController != null && hasVisibleContent) {
+      Widget body = DiaryEditor(
+        controller: controller,
+        appearance: appearance,
+        shrinkWrap: false,
+        scrollController: scrollController,
+        sliverPage: sliverPage,
+        textColor: textColor,
+        todoToggle: todoToggle,
+        textSelection: textSelection,
+        onImageOpen: onOpenImage,
+        foldLongImages: longImageMode == DiaryPreviewLongImageMode.fold,
+        videoPosters: videoPosters,
+        quoteAnnotations: quoteAnnotations,
+        onTapQuote: onTapQuote,
+      );
+      final onDoubleTap = onDoubleTapText;
+      if (onDoubleTap != null) {
+        final quotes = quoteAnnotations;
+        body = DiaryPreviewDoubleTap(
+          controller: controller,
+          onDoubleTap: onDoubleTap,
+          shouldIgnoreTap: quotes == null || onTapQuote == null
+              ? null
+              : (Offset global) => quotes.hitTestGlobal(global) != null,
+          child: body,
+        );
+      }
+      return body;
+    }
     Widget body;
     if (hasVisibleContent) {
       body = DiaryEditor(
         controller: controller,
         appearance: appearance,
         shrinkWrap: true,
+        textColor: textColor,
         todoToggle: todoToggle,
         textSelection: textSelection,
         onImageOpen: onOpenImage,

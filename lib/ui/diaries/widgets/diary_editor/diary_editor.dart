@@ -56,7 +56,9 @@ import 'diary_editor_interaction_layer.dart';
 import 'diary_editor_selection_gestures.dart';
 import 'diary_editor_selection_toolbar.dart';
 import 'diary_inline_page.dart';
+import 'diary_node_path_cache.dart';
 import 'diary_scroll_page.dart';
+import 'diary_sliver_page.dart';
 import '../diary_link_dialog.dart';
 
 /// 虚拟列表里某一项此刻在视口中的相对上下缘（0 = 视口顶，1 = 视口底）。
@@ -106,9 +108,9 @@ class DiaryEditorScrollHandle {
   int itemIndexOfNode(af.Node node) {
     final editor = _editor;
     if (editor == null) return -1;
-    final path = node.path;
-    if (path.isEmpty) return -1;
-    return editor._itemIndexOf(path.first);
+    final topIndex = fastTopLevelIndex(node);
+    if (topIndex < 0) return -1;
+    return editor._itemIndexOf(topIndex);
   }
 
   /// 单列表瞬移到第 [index] 项（[alignment] 须在 0..1，0 为顶、1 为底）：
@@ -158,6 +160,8 @@ class DiaryEditor extends ConsumerStatefulWidget {
     this.focusNode,
     this.scrollController,
     this.shrinkWrap = false,
+    this.sliverPage,
+    this.textColor,
     this.header,
     this.footer,
     this.placeholder,
@@ -186,6 +190,15 @@ class DiaryEditor extends ConsumerStatefulWidget {
   final FocusNode? focusNode;
   final ScrollController? scrollController;
   final bool shrinkWrap;
+
+  /// 当传入非空配置时，正文通过单层 [CustomScrollView] + `SliverList.builder`
+  /// 真虚拟化渲染（用于预览页与发布页），与 [shrinkWrap] 互斥；必须同时提供
+  /// 外部 [scrollController]。
+  final DiarySliverPageConfig? sliverPage;
+
+  /// 覆盖正文默认文字色（预览页自定义纸张/墨色时传入，避免用外层
+  /// `DefaultTextStyle` 污染 `sliverPage` 的页头与页尾）。
+  final Color? textColor;
   final Widget? header;
   final Widget? footer;
   final String? placeholder;
@@ -236,6 +249,8 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
   Object? _nativeInputs;
   late final ValueNotifier<Widget?> _headerSlot = ValueNotifier(widget.header);
   final ValueNotifier<Widget?> _footerSlot = ValueNotifier(null);
+  late final ValueNotifier<DiarySliverPageConfig> _sliverConfigSlot =
+      ValueNotifier(widget.sliverPage ?? const DiarySliverPageConfig());
   late final Widget _headerHost = ValueListenableBuilder<Widget?>(
     valueListenable: _headerSlot,
     builder: (_, child, _) => child ?? const SizedBox.shrink(),
@@ -284,6 +299,11 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     _bind();
   }
 
+  bool get _useSliverPage =>
+      !widget.shrinkWrap &&
+      widget.sliverPage != null &&
+      widget.scrollController != null;
+
   void _bind() {
     widget.controller.attachView();
     _multilineInterceptor = DiaryMultilineInputInterceptor(widget.controller);
@@ -305,7 +325,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       shrinkWrap: widget.shrinkWrap,
       scrollController: widget.scrollController,
     );
-    if (!widget.shrinkWrap) {
+    if (!widget.shrinkWrap && !_useSliverPage) {
       _scroll.itemPositionsListener.itemPositions.addListener(
         _onItemPositionsChanged,
       );
@@ -461,9 +481,10 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     }
     if (old.controller != widget.controller ||
         old.shrinkWrap != widget.shrinkWrap ||
+        (old.sliverPage != null) != (widget.sliverPage != null) ||
         old.scrollController != widget.scrollController ||
         old.focusNode != widget.focusNode) {
-      if (!old.shrinkWrap) {
+      if (!old.shrinkWrap && old.sliverPage == null) {
         _scroll.itemPositionsListener.itemPositions.removeListener(
           _onItemPositionsChanged,
         );
@@ -497,6 +518,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
     _backgroundStore.dispose();
     _headerSlot.dispose();
     _footerSlot.dispose();
+    _sliverConfigSlot.dispose();
     super.dispose();
   }
 
@@ -542,9 +564,18 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
               ],
             ),
     );
-    // 正文基础样式（颜色取所在位置的 DefaultTextStyle）：上游编辑器把它连同
-    // EditorStyle 一起存进 EditorState，只在换上新的编辑器 widget 时更新。
-    final body = diaryEditorBodyStyle(context, widget.appearance);
+    // 正文基础样式（颜色优先取显式 textColor，否则取所在位置的 DefaultTextStyle）：
+    // 上游编辑器把它连同 EditorStyle 一起存进 EditorState，只在换上新的编辑器 widget 时更新。
+    final body = diaryEditorBodyStyle(
+      context,
+      widget.appearance,
+      textColor: widget.textColor,
+    );
+    final sliverPage = widget.sliverPage;
+    final useSliverPage = _useSliverPage;
+    if (sliverPage != null) {
+      _sliverConfigSlot.value = sliverPage;
+    }
     // 引用标注配置不放进 `_nativeInputs`：评论增删、悬停与微光只通知对应块重绘，
     // 不重建 AppFlowyEditor，也不干扰键盘动画与选区。
     final quoteAnnotations = widget.quoteAnnotations;
@@ -582,6 +613,8 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       MediaQuery.textScalerOf(context),
       widget.focusNode,
       widget.shrinkWrap,
+      useSliverPage,
+      widget.scrollController,
       widget.padding,
       widget.placeholder,
       widget.controller.readOnly,
@@ -612,6 +645,14 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
                 );
               }
             },
+          )
+        : useSliverPage
+        ? DiarySliverPageBuilder(
+            state: controller.state,
+            scroll: _scroll,
+            scrollController: widget.scrollController!,
+            configListenable: _sliverConfigSlot,
+            onScrollable: (scrollable) => _primaryScrollable = scrollable,
           )
         // 键盘升降逐帧改变视口高度时不重建可见的段落块（见该类）。
         : DiaryScrollPageBuilder(
@@ -693,6 +734,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
         widget.appearance,
         code,
         padding: widget.padding,
+        textColor: widget.textColor,
         // 统一文字背景装饰器在最外层提取全部背景色并剥离原生 backgroundColor，
         // 交由 backgroundBuilder 按紧密字框统一绘制；内层依次叠加引用默认次要色、
         // 查找高亮、盘古之白与行内装饰，避免覆盖用户文字色、链接色与查找高亮。
@@ -1060,47 +1102,53 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       diaryThumbnailRowLeader(widget.controller.document.root, block) +
       (widget.header == null ? 0 : 1);
 
-  Widget _interactionLayer(af.AppFlowyEditor editor) =>
-      DiaryEditorInteractionLayer(
-        controller: widget.controller,
-        editor: editor,
-        shrinkWrap: widget.shrinkWrap,
-        textSelection: widget.textSelection,
-        inlineHeight: _inlineHeight,
-        focusNode: widget.focusNode,
-        coveredHeight: widget.autoScrollEdgeOffset,
-        contentLeft: widget.padding.left,
-        childIndent: DiaryMarkerMetrics.columnWidth(
-          widget.appearance.typography.fontSize,
-          diaryEditorTextScaler(context),
-        ),
-        blockDragRelay: _blockDragRelay,
-        floatingCursorRelay: _floatingCursorRelay,
-        quoteAnnotations: widget.quoteAnnotations,
-        onTapQuote: widget.onTapQuote,
-        revealPath: (path) {
-          if (path.isNotEmpty &&
-              widget.controller.document.nodeAtPath(path) != null &&
-              _scroll.itemScrollController.isAttached) {
-            _scroll.itemScrollController.jumpTo(
-              index: _itemIndexOf(path.first),
-              alignment: 0.2,
-            );
-          }
-        },
-        // 拖动段落的预览移动后改以不受影响的块为锚点、停在原处，见
-        // `diaryBlockDragAnchor`。同一帧内生效：jumpTo 只改锚点与偏移，
-        // 随后的布局就按新锚点排。
-        pinPath: (path, alignment) {
-          if (path.isNotEmpty &&
-              alignment >= 0 &&
-              alignment <= 1 &&
-              _scroll.itemScrollController.isAttached) {
-            _scroll.itemScrollController.jumpTo(
-              index: _itemIndexOf(path.first),
-              alignment: alignment,
-            );
-          }
-        },
-      );
+  Widget _interactionLayer(
+    af.AppFlowyEditor editor,
+  ) => DiaryEditorInteractionLayer(
+    controller: widget.controller,
+    editor: editor,
+    shrinkWrap: widget.shrinkWrap,
+    textSelection: widget.textSelection,
+    inlineHeight: _inlineHeight,
+    focusNode: widget.focusNode,
+    coveredHeight: widget.autoScrollEdgeOffset,
+    contentLeft: widget.padding.left,
+    childIndent: DiaryMarkerMetrics.columnWidth(
+      widget.appearance.typography.fontSize,
+      diaryEditorTextScaler(context),
+    ),
+    blockDragRelay: _blockDragRelay,
+    floatingCursorRelay: _floatingCursorRelay,
+    quoteAnnotations: widget.quoteAnnotations,
+    onTapQuote: widget.onTapQuote,
+    revealPath: (path) {
+      if (path.isEmpty || widget.controller.document.nodeAtPath(path) == null) {
+        return;
+      }
+      if (_useSliverPage && widget.scrollController != null) {
+        diarySliverPageBridgeOf(widget.scrollController!)?.revealPathSync(path);
+        return;
+      }
+      if (_scroll.itemScrollController.isAttached) {
+        _scroll.itemScrollController.jumpTo(
+          index: _itemIndexOf(path.first),
+          alignment: 0.2,
+        );
+      }
+    },
+    // 拖动段落的预览移动后改以不受影响的块为锚点、停在原处，见
+    // `diaryBlockDragAnchor`。同一帧内生效：jumpTo 只改锚点与偏移，
+    // 随后的布局就按新锚点排。
+    pinPath: (path, alignment) {
+      if (path.isNotEmpty &&
+          alignment >= 0 &&
+          alignment <= 1 &&
+          _scroll.itemScrollController.isAttached) {
+        _scroll.itemScrollController.jumpTo(
+          index: _itemIndexOf(path.first),
+          alignment: alignment,
+        );
+      }
+    },
+  );
 }

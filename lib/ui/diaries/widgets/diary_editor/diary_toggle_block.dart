@@ -9,6 +9,8 @@ import '../../controllers/diary_editor_controller.dart';
 import '../../controllers/diary_toggle_editing.dart';
 import '../../controllers/diary_toggle_state.dart';
 import 'diary_block_marker_metrics.dart';
+import 'diary_block_selection_container.dart';
+import 'diary_rich_text.dart';
 import 'diary_text_background.dart';
 
 /// 折叠块（`toggle_list`）：标题行 = 行首的展开 / 收起标记 + 标题文字，展开
@@ -144,7 +146,7 @@ class _DiaryToggleBlockState extends State<DiaryToggleBlock>
     // 块的上下间距分别放进标记与标题里，而不是包在整行外面：标记的点按区
     // 连同上下间距一起算（标记格本身只有首行高），点按标记行的上下边缘
     // 也能展开 / 收起；排出来的位置与整行外包间距完全相同。
-    Widget richText = af.AppFlowyRichText(
+    Widget richText = DiaryRichText(
       key: forwardKey,
       delegate: this,
       node: widget.node,
@@ -193,11 +195,11 @@ class _DiaryToggleBlockState extends State<DiaryToggleBlock>
       child: child,
     );
 
-    return af.BlockSelectionContainer(
+    return DiaryBlockSelectionContainer(
       node: node,
+      editorState: editorState,
       delegate: this,
       listenable: editorState.selectionNotifier,
-      remoteSelection: editorState.remoteSelections,
       blockColor: editorState.editorStyle.selectionColor,
       supportTypes: const [af.BlockSelectionType.block],
       child: child,

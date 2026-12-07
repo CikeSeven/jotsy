@@ -386,7 +386,7 @@ void main() {
           tester.getTopLeft(blocks.at(0)).dy;
     }
 
-    final flushGap = gap(af.ParagraphBlockComponentWidget);
+    final flushGap = gap(DiaryParagraphBlock);
     expect(firstGlyph('今'), findsNothing);
 
     // 上游只在挂载时装入块组件；排版变化要换上新的渲染器才看得到。
@@ -402,12 +402,12 @@ void main() {
 
     await pump(tester, controller, appearance: flush);
     expect(firstGlyph('今'), findsNothing);
-    expect(gap(af.ParagraphBlockComponentWidget), closeTo(flushGap, 0.5));
+    expect(gap(DiaryParagraphBlock), closeTo(flushGap, 0.5));
     expect(tester.takeException(), isNull);
     await tearDownEditor(tester, controller);
   });
 
-  testWidgets('without an indent paragraphs use the upstream block', (
+  testWidgets('without an indent paragraphs skip first-glyph placeholders', (
     tester,
   ) async {
     final controller = controllerOf([block('paragraph', '今天')]);
@@ -417,8 +417,7 @@ void main() {
       appearance: const DiaryTextAppearance(typography: DiaryTypography()),
     );
 
-    expect(find.byType(af.ParagraphBlockComponentWidget), findsOneWidget);
-    expect(find.byType(DiaryParagraphBlock), findsNothing);
+    expect(find.byType(DiaryParagraphBlock), findsOneWidget);
     expect(firstGlyph('今'), findsNothing);
     await tearDownEditor(tester, controller);
   });

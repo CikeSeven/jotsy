@@ -10,9 +10,11 @@ import '../../../home/widgets/home_hint_visibility_scope.dart';
 import '../../controllers/diary_block_language_tracker.dart';
 import '../../models/diary_code_block/diary_code_language.dart';
 import '../../viewmodels/diary_code_block_look.dart';
+import 'diary_block_selection_container.dart';
 import 'diary_code_line_numbers.dart';
 import 'diary_editor_spans.dart';
 import 'diary_editor_styles.dart';
+import 'diary_rich_text.dart';
 import 'diary_text_background.dart';
 
 // 正文代码块（`code`）：原生可编辑/只读块组件，含可选标题栏、动态宽行号列与
@@ -113,9 +115,12 @@ class _DiaryCodeBlockSurfaceState extends State<DiaryCodeBlockSurface>
     return _cachedLineStarts = diaryCodeLineStarts(text);
   }
 
-  /// 取出内部 [af.AppFlowyRichText] 实际绘制代码正文的 [RenderParagraph]：
-  /// 上游在它的 Stack 中先放占位 RichText、最后放正文 RichText。
+  /// 取出内部 [DiaryRichText] 实际绘制代码正文的 [RenderParagraph]。
   RenderParagraph? _codeParagraph() {
+    final state = forwardKey.currentState;
+    if (state is DiaryRichTextState) {
+      return state.mainRenderParagraph;
+    }
     final root = forwardKey.currentContext;
     if (root is! Element) return null;
     RenderParagraph? result;
@@ -166,7 +171,7 @@ class _DiaryCodeBlockSurfaceState extends State<DiaryCodeBlockSurface>
           )
         : null;
 
-    Widget codeRichText = af.AppFlowyRichText(
+    Widget codeRichText = DiaryRichText(
       key: forwardKey,
       delegate: this,
       node: widget.node,
@@ -265,11 +270,11 @@ class _DiaryCodeBlockSurfaceState extends State<DiaryCodeBlockSurface>
       ),
     );
 
-    surface = af.BlockSelectionContainer(
+    surface = DiaryBlockSelectionContainer(
       node: node,
+      editorState: editorState,
       delegate: this,
       listenable: editorState.selectionNotifier,
-      remoteSelection: editorState.remoteSelections,
       blockColor: editorState.editorStyle.selectionColor,
       supportTypes: const [af.BlockSelectionType.block],
       child: surface,

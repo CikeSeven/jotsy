@@ -18,7 +18,9 @@ import '../../providers/diary_typography_provider.dart';
 import '../../viewmodels/diary_preview_resolved_style.dart';
 import '../../viewmodels/diary_preview_view_data.dart';
 import '../diary_comments/diary_comments_section.dart';
+import '../diary_editor/diary_sliver_page.dart';
 import '../diary_link/diary_backlinks_section.dart';
+import 'diary_pager_effects.dart';
 import 'diary_preview_body.dart';
 import 'diary_preview_header.dart';
 import 'diary_preview_meta.dart';
@@ -202,7 +204,11 @@ class DiaryPreviewContent extends ConsumerWidget {
             commentCount: commentCount,
             onOpenComments: commentsKey == null || comments?.actions == null
                 ? null
-                : () => DiaryCommentsSection.reveal(context, commentsKey),
+                : () => DiaryCommentsSection.reveal(
+                    context,
+                    commentsKey,
+                    scrollController: scrollController,
+                  ),
           )
         : null;
     final controller = this.controller;
@@ -241,69 +247,74 @@ class DiaryPreviewContent extends ConsumerWidget {
         ? style.title.bodyGap
         : DiaryPreviewTitleStyle.defaultBodyGap;
 
-    final bodyColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        if (showInsight) ...<Widget>[
-          DiaryPreviewCapsuleInsight(
-            capsuleState: capsuleState,
-            moodEmoji: viewData.moodEmoji,
-          ),
-          if (capsuleState.isCapsule) const SizedBox(height: 14),
-        ],
-        if (controller == null)
-          const SizedBox.shrink()
-        else ...<Widget>[
-          DiaryPreviewBody(
-            controller: controller,
-            appearance: appearance,
-            onOpenImage: (source, hero) => onOpenImage(images, source, hero),
-            showEmptyHint: style.body.showEmptyHint,
-            todoToggle: !capturingLongImage && behavior.todoToggle,
-            textSelection: !capturingLongImage && behavior.textSelection,
-            longImageMode: behavior.longImageMode,
-            textColor: resolved.bodyColor,
-            videoPosters: videoPosters,
-            quoteAnnotations: capturingLongImage ? null : quoteAnnotations,
-            onTapQuote: capturingLongImage ? null : onTapQuote,
-            // 桌面双击仍是选词（复制原文的习惯），进入编辑用顶栏按钮
-            // 或 Enter。长图模式关闭双击识别。
-            onDoubleTapText:
-                !capturingLongImage &&
-                    behavior.doubleTapToEdit &&
-                    !AppPlatform.isDesktop
-                ? actions.onEditAt
-                : null,
-          ),
-          if (metaAtEnd) ...<Widget>[const SizedBox(height: 20), metaWidget],
-          ...diaryPreviewTrailing(
-            context,
-            diaryId: detail.diary.diaryId,
-            resolved: resolved,
-            editedLabel: editedLabel,
-            backlinks: backlinks,
-            comments: comments,
-            aiRepliesFor: aiRepliesFor,
-            onAiContinueChat: onAiContinueChat,
-            includeLinkedTodos: !capturingLongImage,
-          ),
-          if (neighbors != null) ...<Widget>[
-            const SizedBox(height: 24),
-            DiaryPreviewNeighborCards(
-              paging: neighbors,
-              textColor: resolved.bodyColor,
-            ),
-          ],
-        ],
-      ],
-    );
-
     final topGap = capturingLongImage
         ? (bannerOnTop ? 0.0 : _longImageTopGap)
         : MediaQuery.viewPaddingOf(context).top +
               diaryPreviewIslandClearance(bannerOnTop: bannerOnTop);
 
+    // 桌面双击仍是选词（复制原文的习惯），进入编辑用顶栏按钮
+    // 或 Enter。长图模式关闭双击识别。
+    final onDoubleTapText =
+        !capturingLongImage &&
+            behavior.doubleTapToEdit &&
+            !AppPlatform.isDesktop
+        ? actions.onEditAt
+        : null;
+
+    final footerWidgets = <Widget>[
+      if (metaAtEnd) ...<Widget>[const SizedBox(height: 20), metaWidget],
+      ...diaryPreviewTrailing(
+        context,
+        diaryId: detail.diary.diaryId,
+        resolved: resolved,
+        editedLabel: editedLabel,
+        backlinks: backlinks,
+        comments: comments,
+        aiRepliesFor: aiRepliesFor,
+        onAiContinueChat: onAiContinueChat,
+        includeLinkedTodos: !capturingLongImage,
+      ),
+      if (neighbors != null) ...<Widget>[
+        const SizedBox(height: 24),
+        DiaryPreviewNeighborCards(
+          paging: neighbors,
+          textColor: resolved.bodyColor,
+        ),
+      ],
+    ];
+
     if (!scrollable) {
+      final bodyColumn = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (showInsight) ...<Widget>[
+            DiaryPreviewCapsuleInsight(
+              capsuleState: capsuleState,
+              moodEmoji: viewData.moodEmoji,
+            ),
+            if (capsuleState.isCapsule) const SizedBox(height: 14),
+          ],
+          if (controller == null)
+            const SizedBox.shrink()
+          else ...<Widget>[
+            DiaryPreviewBody(
+              controller: controller,
+              appearance: appearance,
+              onOpenImage: (source, hero) => onOpenImage(images, source, hero),
+              showEmptyHint: style.body.showEmptyHint,
+              todoToggle: !capturingLongImage && behavior.todoToggle,
+              textSelection: !capturingLongImage && behavior.textSelection,
+              longImageMode: behavior.longImageMode,
+              textColor: resolved.bodyColor,
+              videoPosters: videoPosters,
+              quoteAnnotations: capturingLongImage ? null : quoteAnnotations,
+              onTapQuote: capturingLongImage ? null : onTapQuote,
+              onDoubleTapText: onDoubleTapText,
+            ),
+            ...footerWidgets,
+          ],
+        ],
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,45 +360,118 @@ class DiaryPreviewContent extends ConsumerWidget {
       );
     }
 
-    return CustomScrollView(
-      controller: scrollController,
-      physics: paging == null ? null : const AlwaysScrollableScrollPhysics(),
-      slivers: <Widget>[
-        SliverToBoxAdapter(child: SizedBox(height: topGap)),
-        if (coverSource != null)
-          DiaryPreviewCover(
-            heroTag: coverHeroTag,
-            source: coverSource,
-            resolved: resolved,
-            staticCover: capturingLongImage,
-            staticBackground: staticBackground,
-            placeholder: coverPlaceholder,
-            onTap: (hero) => onOpenImage(images, coverSource, hero),
-          ),
-        if (metaAbove)
-          DiaryPreviewSection(resolved: resolved, top: 14, child: metaWidget),
-        if (title != null)
-          DiaryPreviewTitle(
-            title: title,
-            appearance: appearance,
-            resolved: resolved,
-            topPadding: metaAbove ? 10 : 14,
-          ),
-        if (metaBelow)
-          DiaryPreviewSection(
-            resolved: resolved,
-            top: title == null ? 14 : 10,
-            child: metaWidget,
-          ),
-        if (hasTitleRegion && style.title.divider)
-          DiaryPreviewTitleDivider(resolved: resolved, top: bodyTop),
-        SliverToBoxAdapter(child: SizedBox(key: titleAnchor)),
+    final showCapsuleBanner =
+        showInsight && capsuleState.isCapsule && !capsuleState.isLocked;
+    final headerSlivers = <Widget>[
+      SliverToBoxAdapter(child: SizedBox(height: topGap)),
+      if (coverSource != null)
+        DiaryPreviewCover(
+          heroTag: coverHeroTag,
+          source: coverSource,
+          resolved: resolved,
+          staticCover: capturingLongImage,
+          staticBackground: staticBackground,
+          placeholder: coverPlaceholder,
+          onTap: (hero) => onOpenImage(images, coverSource, hero),
+        ),
+      if (metaAbove)
+        DiaryPreviewSection(resolved: resolved, top: 14, child: metaWidget),
+      if (title != null)
+        DiaryPreviewTitle(
+          title: title,
+          appearance: appearance,
+          resolved: resolved,
+          topPadding: metaAbove ? 10 : 14,
+        ),
+      if (metaBelow)
+        DiaryPreviewSection(
+          resolved: resolved,
+          top: title == null ? 14 : 10,
+          child: metaWidget,
+        ),
+      if (hasTitleRegion && style.title.divider)
+        DiaryPreviewTitleDivider(resolved: resolved, top: bodyTop),
+      SliverToBoxAdapter(child: SizedBox(key: titleAnchor)),
+      if (showCapsuleBanner)
         DiaryPreviewSection(
           resolved: resolved,
           top: bodyTop,
-          bottom: 28 + extraBottomPadding,
-          child: bodyColumn,
+          bottom: 14,
+          child: DiaryPreviewCapsuleInsight(
+            capsuleState: capsuleState,
+            moodEmoji: viewData.moodEmoji,
+          ),
         ),
+    ];
+
+    final effectiveBodyTop = showCapsuleBanner ? 0.0 : bodyTop;
+    final footerSlivers = <Widget>[
+      if (controller != null)
+        DiaryPreviewSection(
+          resolved: resolved,
+          bottom: 28 + extraBottomPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: footerWidgets,
+          ),
+        )
+      else
+        SliverToBoxAdapter(child: SizedBox(height: 28 + extraBottomPadding)),
+    ];
+
+    final physics = paging == null
+        ? null
+        : const AlwaysScrollableScrollPhysics();
+
+    if (controller != null && controller.hasContent) {
+      return DiaryPreviewBody(
+        controller: controller,
+        appearance: appearance,
+        onOpenImage: (source, hero) => onOpenImage(images, source, hero),
+        showEmptyHint: style.body.showEmptyHint,
+        todoToggle: !capturingLongImage && behavior.todoToggle,
+        textSelection: !capturingLongImage && behavior.textSelection,
+        longImageMode: behavior.longImageMode,
+        textColor: resolved.bodyColor,
+        videoPosters: videoPosters,
+        quoteAnnotations: capturingLongImage ? null : quoteAnnotations,
+        onTapQuote: capturingLongImage ? null : onTapQuote,
+        onDoubleTapText: onDoubleTapText,
+        scrollController: scrollController,
+        sliverPage: DiarySliverPageConfig(
+          headerSlivers: headerSlivers,
+          footerSlivers: footerSlivers,
+          physics: physics,
+          bodyHorizontalPadding: resolved.horizontalPadding,
+          bodyMaxWidth: resolved.maxContentWidth,
+          bodyTopPadding: effectiveBodyTop,
+          horizontalSwipeSlopRatio:
+              paging != null && behavior.swipeBetweenDiaries
+              ? behavior.swipeSensitivity.touchSlopRatio
+              : null,
+        ),
+      );
+    }
+
+    return CustomScrollView(
+      controller: scrollController,
+      physics: physics,
+      slivers: <Widget>[
+        ...headerSlivers,
+        if (controller != null && style.body.showEmptyHint)
+          DiaryPreviewSection(
+            resolved: resolved,
+            top: effectiveBodyTop,
+            child: Text(
+              context.l10n.autoT0119,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: resolved.bodyColor),
+            ),
+          )
+        else if (effectiveBodyTop > 0)
+          SliverToBoxAdapter(child: SizedBox(height: effectiveBodyTop)),
+        ...footerSlivers,
       ],
     );
   }

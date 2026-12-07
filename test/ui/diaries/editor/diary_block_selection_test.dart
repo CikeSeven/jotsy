@@ -16,6 +16,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_block_actions/diary_block_ac
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_block_handle.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_block_selection_painter.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_panel_action_cell.dart';
 
@@ -94,7 +95,7 @@ Future<void> _enterAt(
   await _frames(tester);
 }
 
-Finder get _blocks => find.byType(af.ParagraphBlockComponentWidget);
+Finder get _blocks => find.byType(DiaryParagraphBlock);
 
 String _order(DiaryEditorController controller) => [
   for (final node in controller.document.root.children)

@@ -1,9 +1,13 @@
 import 'dart:convert';
 
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/diary_blocks/diary_blocks_media.dart';
+import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
+import '../../../core/database/mind_map/mind_map_blocks.dart';
+import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../utils/text_stats.dart';
 import '../../todos/viewmodels/diary_todo_items.dart';
 import 'diary_card_media_summary.dart';
@@ -26,7 +30,11 @@ class DiaryPreviewViewData {
     this._contentText,
     this._cover,
     this._metadata,
-    this._precomputedTodoItems, {
+    this._bodyImages,
+    this._precomputedTodoItems,
+    this._precomputedMedia,
+    this._hasPrecomputedMindMap,
+    this._precomputedMindMap, {
     required this.images,
     this.moodEmoji,
     this.energyLevel,
@@ -37,11 +45,13 @@ class DiaryPreviewViewData {
 
   /// 解析 [diary]；与 [previous] 的来源相同时直接返回 [previous]。
   ///
-  /// 编辑页刚自动保存时已持有内存中的活文档，传入 [bodyImages] / [todoItems]
-  /// 可避免每次自动保存在 UI 线程重复对整篇长文执行 `jsonDecode`。
+  /// 预览页与编辑页已持有内存中的活文档 [document]（或已提取的 [bodyImages] /
+  /// [todoItems]）时，单遍遍历活文档即可同时得到图片、待办、媒体计数与导图页，
+  /// 彻底免去打开长日记与预构建翻页邻页时 3–4 次重复的全篇 `jsonDecode`。
   static DiaryPreviewViewData resolve(
     Diary diary, {
     DiaryPreviewViewData? previous,
+    af.Document? document,
     List<String>? bodyImages,
     List<DiaryTodoItem>? todoItems,
   }) {
@@ -54,15 +64,46 @@ class DiaryPreviewViewData {
     }
     final context = _decodeContext(diary.metadata);
     final energyRaw = context?['energyLevel'];
+    final sameContent = previous != null && previous._content == diary.content;
+    final extracted = sameContent || document == null
+        ? null
+        : _extractFromDocument(document);
+    final resolvedBodyImages =
+        bodyImages ??
+        (sameContent ? previous._bodyImages : null) ??
+        extracted?.bodyImages ??
+        extractDiaryImageSources(diary.content);
+    final resolvedTodos =
+        todoItems ??
+        (sameContent ? previous._precomputedTodoItems : null) ??
+        extracted?.todoItems;
+    final resolvedMedia = sameContent
+        ? previous._precomputedMedia
+        : extracted?.media;
+    final hasPrecomputedMindMap = sameContent
+        ? previous._hasPrecomputedMindMap
+        : extracted != null;
+    final resolvedMindMap = sameContent
+        ? previous._precomputedMindMap
+        : extracted?.mindMapPage;
+    final unmodifiableBodyImages = List<String>.unmodifiable(
+      resolvedBodyImages,
+    );
     return DiaryPreviewViewData._(
       diary.content,
       diary.contentText,
       diary.cover,
       diary.metadata,
-      todoItems == null ? null : List<DiaryTodoItem>.unmodifiable(todoItems),
+      unmodifiableBodyImages,
+      resolvedTodos == null
+          ? null
+          : List<DiaryTodoItem>.unmodifiable(resolvedTodos),
+      resolvedMedia,
+      hasPrecomputedMindMap,
+      resolvedMindMap,
       images: List<String>.unmodifiable(<String>[
         if (diary.cover?.trim() case final cover? when cover.isNotEmpty) cover,
-        ...(bodyImages ?? extractDiaryImageSources(diary.content)),
+        ...unmodifiableBodyImages,
       ]),
       moodEmoji: _nonEmpty(context?['moodEmoji']),
       energyLevel: switch (energyRaw) {
@@ -80,18 +121,28 @@ class DiaryPreviewViewData {
   final String _contentText;
   final String? _cover;
   final String _metadata;
+  final List<String> _bodyImages;
   final List<DiaryTodoItem>? _precomputedTodoItems;
+  final DiaryCardMediaSummary? _precomputedMedia;
+  final bool _hasPrecomputedMindMap;
+  final MindMapDocument? _precomputedMindMap;
 
   /// 正文字数统计（口径见 [TextStats]）；只在显示字数或打开明细时计算。
   late final TextStats textStats = TextStats.of(_contentText);
 
   /// 正文媒体数量（字数明细面板用）。
-  late final DiaryCardMediaSummary media = DiaryCardMediaSummary.scan(_content);
+  late final DiaryCardMediaSummary media =
+      _precomputedMedia ?? DiaryCardMediaSummary.scan(_content);
 
   /// 正文里的待办列表项（“更多 → 转为独立待办”的候选）：预览页每次构建都
   /// 要决定这一项出不出现，按正文记忆化，只在待办功能开启时才解析。
   late final List<DiaryTodoItem> todoItems =
       _precomputedTodoItems ?? diaryTodoItems(_content);
+
+  /// 正文为整篇思维导图时的导图文档（普通日记为 null）；记忆化避免每次构建重扫原文。
+  late final MindMapDocument? mindMapPage = _hasPrecomputedMindMap
+      ? _precomputedMindMap
+      : storedDiaryMindMapPage(_content);
 
   /// 看图页的图片来源（显式封面在前，其后是正文图片）。
   final List<String> images;
@@ -117,13 +168,131 @@ class DiaryPreviewViewData {
       _contentText,
       _cover,
       _metadata,
+      _bodyImages,
       _precomputedTodoItems,
+      _precomputedMedia,
+      _hasPrecomputedMindMap,
+      _precomputedMindMap,
       images: images,
       moodEmoji: moodEmoji,
       energyLevel: energyLevel,
       location: location,
       weather: weather,
       weatherIconCode: weatherIconCode,
+    );
+  }
+
+  /// 单遍扫描已解码的 [af.Document]，一次性提取图片列表、待办列表、媒体计数与
+  /// 整篇导图状态，避免在打开长日记时再执行多次 `jsonDecode`。
+  static ({
+    List<String> bodyImages,
+    List<DiaryTodoItem> todoItems,
+    DiaryCardMediaSummary media,
+    MindMapDocument? mindMapPage,
+  })
+  _extractFromDocument(af.Document document) {
+    final bodyImages = <String>[];
+    final collageImages = <String>[];
+    final todoItems = <DiaryTodoItem>[];
+    var imageCount = 0;
+    var audioCount = 0;
+    var videoCount = 0;
+    var attachmentCount = 0;
+
+    void recordMedia(DiaryBlockMedia? media) {
+      if (media == null) return;
+      switch (media.kind) {
+        case DiaryBlockMediaKind.image:
+          final path = media.path;
+          if (path != null) {
+            bodyImages.add(path);
+            imageCount++;
+            if (collageImages.length < DiaryCardMediaSummary.maxImages &&
+                !collageImages.contains(path)) {
+              collageImages.add(path);
+            }
+          }
+        case DiaryBlockMediaKind.audio:
+          audioCount++;
+        case DiaryBlockMediaKind.video:
+          videoCount++;
+        case DiaryBlockMediaKind.attachment:
+          attachmentCount++;
+      }
+    }
+
+    void visit(af.Node node) {
+      final type = node.type;
+      if (type == kDiaryBlockUnknownEmbed) {
+        final value = node.attributes[kDiaryBlockValueKey];
+        if (value is Map) {
+          for (final entry in value.entries) {
+            recordMedia(diaryBlockMediaOf(entry.key, entry.value));
+          }
+        }
+      } else if (type == kDiaryBlockImage ||
+          type == kDiaryBlockVideo ||
+          type == kDiaryBlockAudio ||
+          type == kDiaryBlockAttachment ||
+          type == 'file') {
+        recordMedia(diaryBlockMediaOf(type, node.attributes));
+      } else if (type == kDiaryBlockTodoList) {
+        final text = node.delta?.toPlainText().trim() ?? '';
+        if (text.isNotEmpty) {
+          todoItems.add(
+            DiaryTodoItem(
+              text: text,
+              checked: node.attributes[kDiaryBlockCheckedKey] == true,
+            ),
+          );
+        }
+      }
+      for (final child in node.children) {
+        visit(child);
+      }
+    }
+
+    final topChildren = document.root.children;
+    for (final child in topChildren) {
+      visit(child);
+    }
+
+    MindMapDocument? mindMapPage;
+    if (topChildren.isNotEmpty) {
+      final first = topChildren.first;
+      if (first.type == kDiaryBlockMindMap &&
+          isMindMapPageData(first.attributes)) {
+        var onlyEmptyTrailing = true;
+        for (var i = 1; i < topChildren.length; i++) {
+          final rest = topChildren[i];
+          if (rest.type != kDiaryBlockParagraph ||
+              (rest.delta?.toPlainText().trim().isNotEmpty ?? false) ||
+              rest.children.isNotEmpty) {
+            onlyEmptyTrailing = false;
+            break;
+          }
+        }
+        if (onlyEmptyTrailing) {
+          mindMapPage = mindMapOfBlockData(first.attributes);
+        }
+      }
+    }
+
+    final media = imageCount + audioCount + videoCount + attachmentCount == 0
+        ? DiaryCardMediaSummary.empty
+        : DiaryCardMediaSummary(
+            images: List<String>.unmodifiable(collageImages),
+            imageCount: imageCount,
+            audioCount: audioCount,
+            videoCount: videoCount,
+            attachmentCount: attachmentCount,
+          );
+
+    return (
+      bodyImages: bodyImages,
+      todoItems: todoItems,
+      media: media,
+      mindMapPage: mindMapPage,
     );
   }
 

@@ -69,11 +69,15 @@ DiaryEditorVisibleRange? diaryEditorVisibleRange(
   var bottom =
       math.min(viewportBottom, screen - view.viewInsets.bottom / ratio) -
       coveredHeight;
-  if (pageScroll) {
-    top = math.max(
-      viewportTop + _headerOverlap(context),
-      view.viewPadding.top / ratio,
-    );
+  if (pageScroll || controller.readOnly) {
+    if (pageScroll) {
+      top = math.max(
+        viewportTop + _headerOverlap(context),
+        view.viewPadding.top / ratio,
+      );
+    } else {
+      top = math.max(top, view.viewPadding.top / ratio);
+    }
     bottom = math.min(bottom, screen - view.viewPadding.bottom / ratio);
   }
   // 叠在正文上方的浮岛顶栏（连同状态栏底条）盖住的部分也看不见。

@@ -83,6 +83,7 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
   // ==================== 面板与预览 ====================
   final PublishDiaryPanelController _panelController =
       PublishDiaryPanelController();
+  final ScrollController _scrollController = ScrollController();
   // 面板展开进度只驱动正文底部占位：用 ValueNotifier 局部刷新占位条，
   // 避免拖拽时每帧 setState 重建整页（含只读 块文档 预览）。
   final ValueNotifier<double> _panelExpandProgress = ValueNotifier<double>(0);
@@ -145,6 +146,7 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
     _metaActions.dispose();
     _meta.dispose();
     _panelExpandProgress.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -434,17 +436,18 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
                       builder:
                           (BuildContext context, BoxConstraints constraints) {
                             final extra = FormWidth.extra(constraints.maxWidth);
-                            return CustomScrollView(
+                            return PublishDiaryPreview(
+                              draft: widget.initialDraft,
+                              scrollController: _scrollController,
+                              horizontalExtra: extra,
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
-                              slivers: <Widget>[
+                              leadingSlivers: <Widget>[
                                 SliverPadding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: extra,
                                   ),
-                                  sliver: SliverMainAxisGroup(
-                                    slivers: <Widget>[
-                                      // 只随封面重建：面板上打字、选心情不触碰封面头图。
+                                  sliver:
                                       ValueListenableSelector<
                                         DiaryMetaDraft,
                                         String?
@@ -456,14 +459,9 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
                                               cover: cover,
                                             ),
                                       ),
-                                      SliverToBoxAdapter(
-                                        child: PublishDiaryPreview(
-                                          draft: widget.initialDraft,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
+                              ],
+                              trailingSlivers: <Widget>[
                                 // 根据面板展开进度动态预留底部空间，避免正文被面板遮挡。
                                 SliverToBoxAdapter(
                                   child: ValueListenableBuilder<double>(

@@ -154,6 +154,40 @@ Map<String, Object?> diaryBlocksFromPlainText(String text) {
   };
 }
 
+/// 单个顶层块（含其嵌套子块或表格）的纯文本镜像片段（每行自带末尾 `\n`，
+/// 已剔除嵌入占位符并规范化 CRLF，未裁剪末尾空白），供增量快照按块缓存拼装。
+String diaryBlockNodePlainText(Map<String, Object?> blockNode) {
+  final buffer = StringBuffer();
+  _writeBlockSubtreePlainText(blockNode, buffer);
+  return buffer.toString().replaceAll('￼', '').replaceAll('\r\n', '\n');
+}
+
+void _writeBlockSubtreePlainText(
+  Map<String, Object?> node,
+  StringBuffer buffer,
+) {
+  final grid = DiaryTableGrid.of(node);
+  if (grid != null) {
+    for (final row in grid.rowTexts()) {
+      buffer
+        ..write(row)
+        ..write('\n');
+    }
+    return;
+  }
+  buffer
+    ..write(_mirrorText(node))
+    ..write('\n');
+  final children = node[kDiaryBlockChildrenKey];
+  if (children is List) {
+    for (final child in children) {
+      if (child is Map) {
+        _writeBlockSubtreePlainText(child.cast<String, Object?>(), buffer);
+      }
+    }
+  }
+}
+
 /// 块文档的纯文本镜像（列表摘要、搜索与字数统计的来源）。
 ///
 /// 每个块一行，媒体与分隔线只占一个空行；与 Quill `Document.toPlainText`
@@ -161,26 +195,11 @@ Map<String, Object?> diaryBlocksFromPlainText(String text) {
 /// 格与格之间 ` | `（[DiaryTableGrid.rowTexts]），不再逐格逐段各占一行。
 String diaryBlocksPlainText(Map<String, Object?> document) {
   final buffer = StringBuffer();
-  // 正在跳过的表格所在深度：它的格子与格内段落已经按行写过。
-  int? tableDepth;
-  for (final (node, depth) in walkDiaryBlocks(document)) {
-    if (tableDepth != null) {
-      if (depth > tableDepth) continue;
-      tableDepth = null;
+  final root = diaryBlocksRoot(document);
+  if (root != null) {
+    for (final child in diaryBlockChildren(root)) {
+      _writeBlockSubtreePlainText(child, buffer);
     }
-    final grid = DiaryTableGrid.of(node);
-    if (grid != null) {
-      tableDepth = depth;
-      for (final row in grid.rowTexts()) {
-        buffer
-          ..write(row)
-          ..write('\n');
-      }
-      continue;
-    }
-    buffer
-      ..write(_mirrorText(node))
-      ..write('\n');
   }
   return buffer
       .toString()

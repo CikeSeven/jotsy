@@ -16,7 +16,7 @@ import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_s
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_card_colors.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
-import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_body.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_header.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_meta.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
@@ -135,7 +135,7 @@ Rect _metaRect(WidgetTester tester) =>
     tester.getRect(find.byType(DiaryPreviewMeta));
 
 double _bodyTop(WidgetTester tester) =>
-    tester.getTopLeft(find.byType(DiaryPreviewBody)).dy;
+    tester.getTopLeft(find.byType(DiaryParagraphBlock).first).dy;
 
 /// 正文、列表项与待办各一行：检查正文颜色时覆盖不同的文字块。
 const _mixedBody =
@@ -656,7 +656,7 @@ void main() {
         page: DiaryPreviewPageStyle(limitWidth: true, contentWidth: 600),
       ),
     );
-    final editor = tester.getRect(find.byType(DiaryEditor));
+    final editor = tester.getRect(find.byType(DiaryParagraphBlock).first);
     expect(editor.width, closeTo(600 - 32, 0.5));
     expect(editor.center.dx, closeTo(500, 0.5));
   });

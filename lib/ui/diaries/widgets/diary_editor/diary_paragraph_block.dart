@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../controllers/diary_table_editing.dart';
+import 'diary_block_selection_container.dart';
 import 'diary_first_line_indent.dart';
+import 'diary_node_path_cache.dart';
+import 'diary_rich_text.dart';
 import 'diary_text_background.dart';
 
 /// 首行缩进的正文段落块：与上游段落块同样的结构与行为，另把首行缩进
@@ -49,26 +52,9 @@ class DiaryParagraphBlockBuilder extends af.BlockComponentBuilder {
     af.BlockComponentContext blockComponentContext,
   ) {
     final node = blockComponentContext.node;
-    if (diaryParagraphIndentFor(
-              node.attributes[kDiaryParagraphIndentKey],
-              regular: firstLineIndent,
-              marked: markedFirstLineIndent,
-            ) <=
-            0 &&
-        !diaryNodeHasBlockBackground(node)) {
-      final built = af.ParagraphBlockComponentBuilder(
-        configuration: configuration,
-      ).build(blockComponentContext);
-      final store = backgroundStore;
-      return store == null
-          ? built
-          : DiaryTextBackgroundBlock(
-              node: node,
-              configuration: configuration,
-              store: store,
-              child: built,
-            );
-    }
+    // 统一经 DiaryParagraphBlock 渲染：不缩进时走零缩进快路径（不包裹首字占位），
+    // 与上游段落逐像素一致，但使用事件驱动的 DiaryRichText / DiaryBlockSelectionContainer，
+    // 彻底消除上游 BlockSelectionArea 的每帧 O(N) 轮询。
     return DiaryParagraphBlock(
       key: node.key,
       node: node,
@@ -138,24 +124,29 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
   @override
   void initState() {
     super.initState();
-    editorState.selectionNotifier.addListener(_onSelectionChange);
-    _onSelectionChange();
+    if (editorState.editable) {
+      editorState.selectionNotifier.addListener(_onSelectionChange);
+      _onSelectionChange();
+    }
   }
 
   @override
   void dispose() {
-    editorState.selectionNotifier.removeListener(_onSelectionChange);
+    if (editorState.editable) {
+      editorState.selectionNotifier.removeListener(_onSelectionChange);
+    }
     _wordPainter?.dispose();
     super.dispose();
   }
 
-  /// 与上游一致：光标停在本段时才显示占位提示。
+  /// 与上游一致：光标停在本段时才显示占位提示；有文字的段落无需响应选区切换。
   void _onSelectionChange() {
+    if (_hasText && !_showPlaceholder) return;
     final selection = editorState.selection;
     final show =
         selection != null &&
         selection.isSingle &&
-        selection.start.path.equals(node.path);
+        selection.start.path.equals(fastNodePath(node));
     if (show != _showPlaceholder) {
       setState(() => _showPlaceholder = show);
     }
@@ -213,23 +204,30 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
       layoutDirection: Directionality.maybeOf(context),
     );
     final indent = _indent;
-    Widget richText = af.AppFlowyRichText(
+    Widget richText = DiaryRichText(
       key: forwardKey,
       delegate: this,
       node: widget.node,
       editorState: editorState,
       textAlign: alignment?.toTextAlign ?? textAlign,
       placeholderText: _showPlaceholder ? placeholderText : ' ',
-      textSpanDecorator: (textSpan) => diaryIndentFirstGlyph(
-        textSpan.updateTextStyle(textStyleWithTextSpan(textSpan: textSpan)),
-        indent: indent,
-        direction: textDirection,
-      ),
+      textSpanDecorator: (textSpan) {
+        final styled = textSpan.updateTextStyle(
+          textStyleWithTextSpan(textSpan: textSpan),
+        );
+        return indent <= 0
+            ? styled
+            : diaryIndentFirstGlyph(
+                styled,
+                indent: indent,
+                direction: textDirection,
+              );
+      },
       placeholderTextSpanDecorator: (textSpan) {
         final styled = textSpan.updateTextStyle(
           placeholderTextStyleWithTextSpan(textSpan: textSpan),
         );
-        // 有文字时上游把占位清空（只清 text），不能留下子片段。
+        // 有文字时不需要占位缩进。
         return _hasText || indent == 0
             ? styled
             : diaryIndentPlaceholder(
@@ -262,16 +260,23 @@ class _DiaryParagraphBlockState extends State<DiaryParagraphBlock>
       ),
     );
 
-    child = af.BlockSelectionContainer(
-      key: blockComponentKey,
-      node: node,
-      delegate: this,
-      listenable: editorState.selectionNotifier,
-      remoteSelection: editorState.remoteSelections,
-      blockColor: editorState.editorStyle.selectionColor,
-      supportTypes: const [af.BlockSelectionType.block],
-      child: Padding(padding: padding, child: child),
+    child = Padding(
+      key: editorState.editable ? null : blockComponentKey,
+      padding: padding,
+      child: child,
     );
+    if (editorState.editable) {
+      child = DiaryBlockSelectionContainer(
+        key: blockComponentKey,
+        node: node,
+        editorState: editorState,
+        delegate: this,
+        listenable: editorState.selectionNotifier,
+        blockColor: editorState.editorStyle.selectionColor,
+        supportTypes: const [af.BlockSelectionType.block],
+        child: child,
+      );
+    }
 
     final decoration = this.decoration;
     if (withBackgroundColor && decoration != null) {

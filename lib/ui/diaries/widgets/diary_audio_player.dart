@@ -39,6 +39,8 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
     with WidgetsBindingObserver {
   late DiaryAudioPlayerController _controller;
   late List<double> _displayWaveform;
+  bool _observingLifecycle = false;
+  bool _everPlayed = false;
 
   @override
   void initState() {
@@ -46,9 +48,20 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
     _controller = DiaryAudioPlayerController(
       recording: widget.recording,
       player: widget.player,
-    );
+    )..addListener(_syncPlaybackLifecycle);
     _displayWaveform = _buildWaveform();
-    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _syncPlaybackLifecycle() {
+    final playing = _controller.isPlaying;
+    if (playing) _everPlayed = true;
+    if (playing == _observingLifecycle) return;
+    _observingLifecycle = playing;
+    if (playing) {
+      WidgetsBinding.instance.addObserver(this);
+    } else {
+      WidgetsBinding.instance.removeObserver(this);
+    }
   }
 
   List<double> _buildWaveform() => generateEffectiveWaveform(
@@ -62,11 +75,13 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
     super.didUpdateWidget(oldWidget);
     if (widget.recording.path != oldWidget.recording.path ||
         widget.player != oldWidget.player) {
+      _controller.removeListener(_syncPlaybackLifecycle);
       _controller.dispose();
       _controller = DiaryAudioPlayerController(
         recording: widget.recording,
         player: widget.player,
-      );
+      )..addListener(_syncPlaybackLifecycle);
+      _syncPlaybackLifecycle();
       _displayWaveform = _buildWaveform();
     } else if (widget.recording.waveform != oldWidget.recording.waveform ||
         widget.recording.duration != oldWidget.recording.duration) {
@@ -81,7 +96,11 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    if (_observingLifecycle) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observingLifecycle = false;
+    }
+    _controller.removeListener(_syncPlaybackLifecycle);
     _controller.dispose();
     super.dispose();
   }
@@ -116,79 +135,108 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
             borderRadius: BorderRadius.circular(AppRadii.card),
             boxShadow: AppEffects.restingCardShadow(colors),
           ),
-          // 正在播放的卡片染上一层淡淡的主色容器色，多段录音并列时一眼能看出
-          // 哪一段在响。Material 的隐式动画只补间形状与阴影，颜色会硬切，染色
-          // 经 ExpressiveStateBlend 补间。
-          child: ExpressiveStateBlend(
-            active: playing,
-            duration: ExpressiveMotion.medium,
-            builder: (context, t, child) => Material(
-              color: Color.lerp(
-                cardColor,
-                Color.lerp(cardColor, colors.primaryContainer, 0.28),
-                t,
-              ),
-              shape: ExpressiveSurfaces.cardShape(colors),
-              clipBehavior: Clip.antiAlias,
-              child: child,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DiaryAudioPlayerHeader(
-                    title: failed
-                        ? l10n.recordingPlaybackFailed
-                        : widget.recording.name ?? l10n.recordingAttachment,
+          // 未播放过的静止录音卡直接渲染静态 Material，不预先分配动画 Ticker；
+          // 一旦播放过再经 ExpressiveStateBlend 平滑染色。
+          child: _everPlayed || playing
+              ? ExpressiveStateBlend(
+                  active: playing,
+                  duration: ExpressiveMotion.medium,
+                  builder: (context, t, child) => Material(
+                    color: Color.lerp(
+                      cardColor,
+                      Color.lerp(cardColor, colors.primaryContainer, 0.28),
+                      t,
+                    ),
+                    shape: ExpressiveSurfaces.cardShape(colors),
+                    clipBehavior: Clip.antiAlias,
+                    child: child,
+                  ),
+                  child: _buildCardContent(
+                    context: context,
+                    colors: colors,
+                    l10n: l10n,
                     failed: failed,
-                    position: _controller.position,
-                    duration: _controller.duration,
-                    onRename: widget.onRename != null && !failed
-                        ? _rename
-                        : null,
+                    playing: playing,
+                    progress: progress,
+                    totalMs: totalMs,
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      DiaryAudioPlayButton(
-                        playing: playing,
-                        loading: _controller.isLoading,
-                        failed: failed,
-                        onPressed: () => unawaited(_controller.toggle()),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: failed
-                            ? Text(
-                                l10n.recordingPlaybackFailed,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(color: colors.error),
-                              )
-                            : DiaryWaveformBarVisualizer(
-                                waveform: _displayWaveform,
-                                progress: progress,
-                                height: 36,
-                                onSeek: totalMs <= 0
-                                    ? null
-                                    : (p) => unawaited(
-                                        _controller.seek(
-                                          Duration(
-                                            milliseconds: (p * totalMs).toInt(),
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                      ),
-                    ],
+                )
+              : Material(
+                  color: cardColor,
+                  shape: ExpressiveSurfaces.cardShape(colors),
+                  clipBehavior: Clip.antiAlias,
+                  child: _buildCardContent(
+                    context: context,
+                    colors: colors,
+                    l10n: l10n,
+                    failed: failed,
+                    playing: playing,
+                    progress: progress,
+                    totalMs: totalMs,
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
         ),
       );
     },
+  );
+
+  Widget _buildCardContent({
+    required BuildContext context,
+    required ColorScheme colors,
+    required AppLocalizations l10n,
+    required bool failed,
+    required bool playing,
+    required double progress,
+    required double totalMs,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DiaryAudioPlayerHeader(
+          title: failed
+              ? l10n.recordingPlaybackFailed
+              : widget.recording.name ?? l10n.recordingAttachment,
+          failed: failed,
+          position: _controller.position,
+          duration: _controller.duration,
+          onRename: widget.onRename != null && !failed ? _rename : null,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            DiaryAudioPlayButton(
+              playing: playing,
+              loading: _controller.isLoading,
+              failed: failed,
+              onPressed: () => unawaited(_controller.toggle()),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: failed
+                  ? Text(
+                      l10n.recordingPlaybackFailed,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: colors.error),
+                    )
+                  : DiaryWaveformBarVisualizer(
+                      waveform: _displayWaveform,
+                      progress: progress,
+                      height: 36,
+                      onSeek: totalMs <= 0
+                          ? null
+                          : (p) => unawaited(
+                              _controller.seek(
+                                Duration(milliseconds: (p * totalMs).toInt()),
+                              ),
+                            ),
+                    ),
+            ),
+          ],
+        ),
+      ],
+    ),
   );
 }

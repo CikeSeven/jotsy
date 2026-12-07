@@ -30,6 +30,7 @@ af.EditorStyle buildDiaryEditorStyle(
   DiaryTextAppearance appearance,
   DiaryCodeBlockLook code, {
   required EdgeInsets padding,
+  Color? textColor,
   af.TextSpanDecoratorForAttribute? decorator,
   af.AppFlowyTextSpanBackgroundBuilder? backgroundBuilder,
 }) {
@@ -42,7 +43,7 @@ af.EditorStyle buildDiaryEditorStyle(
     enableHapticFeedbackOnAndroid: false,
     textScaleFactor: diaryEditorTextScaler(context).scale(1),
     textStyleConfiguration: af.TextStyleConfiguration(
-      text: diaryEditorBodyStyle(context, appearance),
+      text: diaryEditorBodyStyle(context, appearance, textColor: textColor),
       lineHeight: appearance.typography.lineHeight,
       applyHeightToFirstAscent:
           kDiaryTextHeightBehavior.applyHeightToFirstAscent,
@@ -67,12 +68,14 @@ af.EditorStyle buildDiaryEditorStyle(
 /// 正文基础样式：用户的字体、字号、行距与字间距，颜色取所在页面的墨色。
 TextStyle diaryEditorBodyStyle(
   BuildContext context,
-  DiaryTextAppearance appearance,
-) {
+  DiaryTextAppearance appearance, {
+  Color? textColor,
+}) {
   final typography = appearance.typography;
   final inherited = DefaultTextStyle.of(context).style;
   return inherited.copyWith(
-    color: inherited.color ?? Theme.of(context).colorScheme.onSurface,
+    color:
+        textColor ?? inherited.color ?? Theme.of(context).colorScheme.onSurface,
     fontFamily: appearance.fontFamily,
     fontSize: typography.fontSize,
     height: typography.lineHeight,
@@ -101,7 +104,7 @@ int _headingLevel(af.Node node) {
 }
 
 bool _isFirstBlock(af.Node node) =>
-    node.parent?.type == 'page' && node.path.length == 1 && node.path[0] == 0;
+    node.parent?.type == 'page' && node.previous == null;
 
 /// 文字块的间距与字形：
 /// - 段落：上下 3dp，段后再加用户的段间距；

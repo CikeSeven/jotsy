@@ -100,8 +100,10 @@ class _DiaryEditorViewportState extends State<DiaryEditorViewport>
             op is af.InsertOperation ||
             op is af.DeleteOperation ||
             (op is af.UpdateOperation &&
-                _text(op.attributes['delta']) !=
-                    _text(op.oldAttributes['delta'])),
+                !_sameDeltaText(
+                  op.attributes['delta'],
+                  op.oldAttributes['delta'],
+                )),
       )) {
         _resume.cancel();
         _requestReveal();
@@ -109,12 +111,58 @@ class _DiaryEditorViewportState extends State<DiaryEditorViewport>
     });
   }
 
-  String? _text(Object? delta) => delta is List
-      ? delta
-            .whereType<Map>()
-            .map((op) => op['insert'] is String ? op['insert'] : '')
-            .join()
-      : null;
+  /// 零拷贝比对两份 delta 列表的插入文本是否完全一致，避免超长单段每次按键
+  /// 为新旧两份 delta 各自 `.join()` 分配整段大字符串。
+  static bool _sameDeltaText(Object? a, Object? b) {
+    if (identical(a, b)) return true;
+    if (a is! List || b is! List) return a == b;
+    var i = 0;
+    var j = 0;
+    var offA = 0;
+    var offB = 0;
+    String? curA;
+    String? curB;
+
+    String? nextText(List list, int index, void Function(int) setIndex) {
+      var k = index;
+      while (k < list.length) {
+        final item = list[k++];
+        if (item is Map) {
+          final insert = item['insert'];
+          if (insert is String && insert.isNotEmpty) {
+            setIndex(k);
+            return insert;
+          }
+        }
+      }
+      setIndex(k);
+      return null;
+    }
+
+    while (true) {
+      if (curA == null || offA >= curA.length) {
+        curA = nextText(a, i, (k) => i = k);
+        offA = 0;
+      }
+      if (curB == null || offB >= curB.length) {
+        curB = nextText(b, j, (k) => j = k);
+        offB = 0;
+      }
+      if (curA == null && curB == null) return true;
+      if (curA == null || curB == null) return false;
+      final remA = curA.length - offA;
+      final remB = curB.length - offB;
+      final step = remA < remB ? remA : remB;
+      for (var k = 0; k < step; k++) {
+        if (curA.codeUnitAt(offA + k) != curB.codeUnitAt(offB + k)) {
+          return false;
+        }
+      }
+      offA += step;
+      offB += step;
+    }
+  }
+
   void _unbind(DiaryEditorViewport old) {
     old.controller.state.selectionNotifier.removeListener(_selectionChanged);
     old.focusNode?.removeListener(_focusChanged);

@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../models/diary_toc.dart';
 import '../widgets/diary_editor/diary_editor.dart';
+import '../widgets/diary_editor/diary_node_path_cache.dart';
+import '../widgets/diary_editor/diary_sliver_page.dart';
 import 'diary_editor_controller.dart';
 import 'diary_toggle_state.dart';
 
@@ -66,6 +68,7 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
   final ScrollController scrollController;
 
   List<DiaryTocHeading> _headings = const <DiaryTocHeading>[];
+  List<int> _headingBlockIndices = const <int>[];
   List<double> _visibleDocTops = const <double>[];
   List<int> _visibleHeadingIndices = const <int>[];
   double _measuredMaxExtent = double.nan;
@@ -83,6 +86,9 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
   @override
   void onHeadingsChanged(List<DiaryTocHeading> headings) {
     _headings = headings;
+    _headingBlockIndices = <int>[
+      for (final h in headings) fastTopLevelIndex(h.node),
+    ];
     _cacheDirty = true;
   }
 
@@ -109,6 +115,14 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
 
     final maxExtent = pos.maxScrollExtent;
     final viewport = pos.viewportDimension;
+    final bridge = diarySliverPageBridgeOf(scrollController);
+    if (bridge != null && bridge.isAttached) {
+      return _computeVirtualizedMetrics(
+        pos,
+        bridge,
+        topCoverInViewport: topCoverInViewport,
+      );
+    }
     final extentChanged =
         !_measuredMaxExtent.isFinite ||
         !_measuredViewport.isFinite ||
@@ -151,6 +165,118 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
         atBottom: atBottom,
       );
       activeIndex = visIdx < 0 ? -1 : _visibleHeadingIndices[visIdx];
+    }
+
+    return (
+      activeIndex: activeIndex,
+      progressPercent: percent,
+      longEnoughForRail: longEnough,
+    );
+  }
+
+  /// 虚拟化预览页（`DiarySliverPageBuilder`）的 O(log H + 可见标题数) 指标计算：
+  /// 未挂载标题按其顶层块下标与当前已挂载块区间直接判定在视口上方/下方，仅对
+  /// 落在已挂载区间内的少量标题做几何测量，零全量扫描、零未挂载重测循环。
+  DiaryTocMetrics? _computeVirtualizedMetrics(
+    ScrollPosition pos,
+    DiarySliverPageBridge bridge, {
+    required double topCoverInViewport,
+  }) {
+    final maxExtent = pos.maxScrollExtent;
+    final viewport = pos.viewportDimension;
+    final pixels = pos.pixels;
+    final longEnough = viewport > 0 && maxExtent > viewport * 0.5;
+    final progress = maxExtent <= 0
+        ? (pixels > 0 ? 1.0 : 0.0)
+        : (pixels / maxExtent).clamp(0.0, 1.0);
+    final percent = (progress * 100).round().clamp(0, 100);
+    final atBottom = maxExtent > 0 && pixels >= maxExtent - 2.0;
+
+    if (_headings.isEmpty) {
+      return (
+        activeIndex: -1,
+        progressPercent: percent,
+        longEnoughForRail: longEnough,
+      );
+    }
+
+    if (atBottom) {
+      var lastVisible = -1;
+      for (var i = _headings.length - 1; i >= 0; i--) {
+        if (!_isHiddenByReadOnlyToggle(_headings[i].node)) {
+          lastVisible = i;
+          break;
+        }
+      }
+      return (
+        activeIndex: lastVisible,
+        progressPercent: percent,
+        longEnoughForRail: longEnough,
+      );
+    }
+
+    final minMounted = bridge.minMountedBlock;
+    final maxMounted = bridge.maxMountedBlock;
+    final viewportBox = _viewportRenderBox(pos);
+    if (minMounted == null || maxMounted == null || viewportBox == null) {
+      // 正文块尚未挂载（在页头顶部或长页尾评论区）：高于中点视为页头，否则取末条可见标题。
+      var fallbackActive = -1;
+      if (maxExtent > 0 && pixels > maxExtent * 0.5) {
+        for (var i = _headings.length - 1; i >= 0; i--) {
+          if (!_isHiddenByReadOnlyToggle(_headings[i].node)) {
+            fallbackActive = i;
+            break;
+          }
+        }
+      }
+      return (
+        activeIndex: fallbackActive,
+        progressPercent: percent,
+        longEnoughForRail: longEnough,
+      );
+    }
+
+    // 二分查找第一个顶层下标 >= minMounted 的标题。
+    var lo = 0;
+    var hi = _headingBlockIndices.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_headingBlockIndices[mid] < minMounted) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    final firstInWindow = lo;
+
+    // 落在视口上方已回收区间的标题：从 firstInWindow - 1 往前找首个未折叠者作为下界候选。
+    var activeIndex = -1;
+    for (var i = firstInWindow - 1; i >= 0; i--) {
+      if (!_isHiddenByReadOnlyToggle(_headings[i].node)) {
+        activeIndex = i;
+        break;
+      }
+    }
+
+    // 仅检测落在 [minMounted, maxMounted] 内的已挂载标题（通常 0–5 个）。
+    final thresholdY = topCoverInViewport + _thresholdOffset;
+    for (var i = firstInWindow; i < _headings.length; i++) {
+      final blockIdx = _headingBlockIndices[i];
+      if (blockIdx > maxMounted) break;
+      final node = _headings[i].node;
+      if (_isHiddenByReadOnlyToggle(node)) continue;
+      final render = node.key.currentContext?.findRenderObject();
+      if (render is! RenderBox || !render.attached || !render.hasSize) {
+        continue;
+      }
+      final topInViewport = render
+          .localToGlobal(Offset.zero, ancestor: viewportBox)
+          .dy;
+      if (topInViewport <= thresholdY + 0.5) {
+        activeIndex = i;
+      } else {
+        break;
+      }
     }
 
     return (
@@ -260,8 +386,38 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
     final pos = scrollController.position;
     if (!pos.hasPixels || !pos.hasContentDimensions) return false;
 
-    final viewportBox = _viewportRenderBox(pos);
-    final nodeRender = heading.node.key.currentContext?.findRenderObject();
+    final landingY = topCoverInViewport + (isDesktop ? 16.0 : 12.0);
+    final vh = math.max(1.0, pos.viewportDimension);
+
+    // 虚拟化预览页中，目标标题在远端时可能尚未挂载：若距目标超过 3 屏，直接按块下标
+    // 迭代挂载（保留最后一段供弹簧动画），或减少动画时直接落位。
+    var nodeRender = heading.node.key.currentContext?.findRenderObject();
+    final bridge = diarySliverPageBridgeOf(scrollController);
+    if ((nodeRender is! RenderBox ||
+            !nodeRender.attached ||
+            !nodeRender.hasSize) &&
+        bridge != null &&
+        bridge.isAttached) {
+      final topBlockIndex = fastTopLevelIndex(heading.node);
+      if (topBlockIndex < 0) return false;
+      final alignment = (landingY / vh).clamp(0.0, 0.8);
+      final mounted = await bridge.revealBlockIndex(
+        topBlockIndex,
+        alignment: alignment,
+        isCancelled: () => _disposed || isCancelled() || _userInterrupted,
+      );
+      if (!mounted || _disposed || isCancelled() || _userInterrupted) {
+        return false;
+      }
+      if (!scrollController.hasClients ||
+          scrollController.positions.length != 1) {
+        return false;
+      }
+      nodeRender = heading.node.key.currentContext?.findRenderObject();
+    }
+
+    final livePos = scrollController.position;
+    final viewportBox = _viewportRenderBox(livePos);
     if (viewportBox == null ||
         nodeRender is! RenderBox ||
         !nodeRender.attached ||
@@ -269,44 +425,42 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
       return false;
     }
 
-    final landingY = topCoverInViewport + (isDesktop ? 16.0 : 12.0);
     final docTop =
         nodeRender.localToGlobal(Offset.zero, ancestor: viewportBox).dy +
-        pos.pixels;
+        livePos.pixels;
     final targetPixels = (docTop - landingY).clamp(
-      pos.minScrollExtent,
-      pos.maxScrollExtent,
+      livePos.minScrollExtent,
+      livePos.maxScrollExtent,
     );
-    final distance = (targetPixels - pos.pixels).abs();
-    final vh = math.max(1.0, pos.viewportDimension);
+    final distance = (targetPixels - livePos.pixels).abs();
 
     if (reduced || distance < 1.0) {
-      pos.jumpTo(targetPixels);
+      livePos.jumpTo(targetPixels);
       _cacheDirty = true;
       return !isCancelled() && !_userInterrupted;
     }
 
     // 远距离（> 3 屏）：先瞬移到目标前一屏，再用临界阻尼弹簧滚完最后一屏（#406 §4）。
     if (distance > vh * 3.0) {
-      final dir = (targetPixels - pos.pixels).sign;
+      final dir = (targetPixels - livePos.pixels).sign;
       final prePixels = (targetPixels - dir * vh).clamp(
-        pos.minScrollExtent,
-        pos.maxScrollExtent,
+        livePos.minScrollExtent,
+        livePos.maxScrollExtent,
       );
-      pos.jumpTo(prePixels);
+      livePos.jumpTo(prePixels);
       if (isCancelled() || _userInterrupted) return false;
     }
 
     final duration = distance > vh * 1.5
         ? ExpressiveMotion.long
         : ExpressiveMotion.standard;
-    await pos.animateTo(
+    await livePos.animateTo(
       targetPixels,
       duration: duration,
       curve: ExpressiveMotion.containerSpring,
     );
     if (_disposed || isCancelled() || _userInterrupted) return false;
-    return (pos.pixels - targetPixels).abs() <= 4.0;
+    return (livePos.pixels - targetPixels).abs() <= 4.0;
   }
 
   @override

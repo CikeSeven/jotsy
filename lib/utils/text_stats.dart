@@ -36,25 +36,9 @@ class TextStats {
     if (text.isEmpty) {
       return empty;
     }
-    final (cjk, latinWords) = _countWords(text);
-    var characters = 0;
-    var withSpaces = 0;
-    for (final grapheme in text.characters) {
-      final rune = grapheme.runes.first;
-      if (rune == _lineFeed || rune == _carriageReturn || rune == _embed) {
-        continue;
-      }
-      withSpaces += 1;
-      if (!_isSpace(rune)) {
-        characters += 1;
-      }
-    }
-    var paragraphs = 0;
-    for (final line in text.split('\n')) {
-      if (line.runes.any((int rune) => !_isSpace(rune) && rune != _embed)) {
-        paragraphs += 1;
-      }
-    }
+    final (cjk, latinWords, characters, withSpaces, paragraphs) = _analyzeAll(
+      text,
+    );
     return TextStats(
       cjk: cjk,
       latinWords: latinWords,
@@ -104,6 +88,151 @@ class TextStats {
   static const int _carriageReturn = 0x0D;
   static const int _embed = 0xFFFC;
   static final RegExp _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+  /// 单遍零拷贝统计全部指标：对纯 BMP 非组合字符（绝大多数中日英俄日记正文）直接按
+  /// UTF-16 码元累计，跳过 `text.characters`（避免几万个单字符 String 分配）与
+  /// `text.split('\n')`；仅在遇到代理对、组合变音符、ZWJ、变体选择符或谚文字母时
+  /// 回落至 `text.characters` 精确按字素计数，确保与 UAX #29 结果逐字一致。
+  static (int, int, int, int, int) _analyzeAll(String text) {
+    var cjk = 0;
+    var latin = 0;
+    var inWord = false;
+    var wordHasAlnum = false;
+    var previousCjk = false;
+    var pendingPunctuation = 0;
+
+    var characters = 0;
+    var withSpaces = 0;
+    var paragraphs = 0;
+    var lineHasContent = false;
+    var needsGraphemePass = false;
+
+    void endWord() {
+      if (inWord && wordHasAlnum) {
+        latin += 1;
+      }
+      inWord = false;
+      wordHasAlnum = false;
+    }
+
+    final length = text.length;
+    for (var i = 0; i < length; i++) {
+      var rune = text.codeUnitAt(i);
+      if (rune >= 0xD800 && rune <= 0xDBFF && i + 1 < length) {
+        final next = text.codeUnitAt(i + 1);
+        if (next >= 0xDC00 && next <= 0xDFFF) {
+          rune = 0x10000 + ((rune - 0xD800) << 10) + (next - 0xDC00);
+          i += 1;
+        }
+        needsGraphemePass = true;
+      } else if (!needsGraphemePass && _mayFormComplexGrapheme(rune)) {
+        needsGraphemePass = true;
+      }
+
+      // 段落统计与字符统计（单遍内顺带完成，零 split 分配）。
+      if (rune == _lineFeed) {
+        if (lineHasContent) {
+          paragraphs += 1;
+          lineHasContent = false;
+        }
+      } else if (rune != _carriageReturn && rune != _embed) {
+        withSpaces += 1;
+        if (!_isSpace(rune)) {
+          characters += 1;
+          lineHasContent = true;
+        }
+      }
+
+      if (_isSharedPunctuation(rune)) {
+        if (previousCjk) {
+          cjk += 1;
+        } else {
+          pendingPunctuation += 1;
+        }
+        continue;
+      }
+      final cjkHere = _isCjk(rune);
+      if (pendingPunctuation > 0) {
+        if (cjkHere) {
+          endWord();
+          cjk += pendingPunctuation;
+        } else {
+          inWord = true;
+        }
+        pendingPunctuation = 0;
+      }
+      if (_isSpace(rune) || rune == _embed) {
+        endWord();
+        previousCjk = false;
+        continue;
+      }
+      if (cjkHere) {
+        endWord();
+        cjk += 1;
+        previousCjk = true;
+        continue;
+      }
+      previousCjk = false;
+      inWord = true;
+      if (!wordHasAlnum && _isLetterOrDigit(rune)) {
+        wordHasAlnum = true;
+      }
+    }
+    endWord();
+    if (lineHasContent) {
+      paragraphs += 1;
+    }
+
+    if (needsGraphemePass) {
+      characters = 0;
+      withSpaces = 0;
+      for (final grapheme in text.characters) {
+        final rune = grapheme.runes.first;
+        if (rune == _lineFeed || rune == _carriageReturn || rune == _embed) {
+          continue;
+        }
+        withSpaces += 1;
+        if (!_isSpace(rune)) {
+          characters += 1;
+        }
+      }
+    }
+
+    return (cjk, latin, characters, withSpaces, paragraphs);
+  }
+
+  /// 是否可能与相邻码元组成多码元字形簇（组合记号、ZWJ、变体选择符、谚文字母、
+  /// 键帽符号等）；命中时对字符数回落到 `text.characters` 精确计算。
+  static bool _mayFormComplexGrapheme(int unit) {
+    if (unit < 0x0300) {
+      // 控制字符与基础 ASCII/Latin-1 只有 \r\n（已被单字符跳过）与可能跟键帽组合的 #*0-9，
+      // 键帽符号由后续 U+FE0F / U+20E3 触发，故此处可直接放行。
+      return false;
+    }
+    return (unit >= 0x0300 && unit <= 0x036F) || // Combining Diacritical Marks
+        (unit >= 0x0483 && unit <= 0x0489) || // Cyrillic combining marks
+        (unit >= 0x0591 && unit <= 0x06FF) || // Hebrew / Arabic combining
+        (unit >= 0x0700 &&
+            unit <= 0x109F) || // Indic / Thai / Tibetan / Myanmar
+        (unit >= 0x1100 && unit <= 0x11FF) || // Hangul Jamo
+        (unit >= 0x1700 && unit <= 0x1FFF) || // Combining & extended marks
+        unit == 0x200C ||
+        unit == 0x200D || // ZWNJ / ZWJ
+        (unit >= 0x20D0 &&
+            unit <= 0x20FF) || // Combining Marks for Symbols (20E3)
+        (unit >= 0x2600 && unit <= 0x27BF) || // Misc symbols / Dingbats (emoji)
+        (unit >= 0x2DE0 && unit <= 0x2DFF) || // Cyrillic extended-A combining
+        unit == 0x3099 ||
+        unit == 0x309A || // Katakana-Hiragana voiced sound marks
+        (unit >= 0xA66F && unit <= 0xA67F) ||
+        (unit >= 0xA800 && unit <= 0xABFF) ||
+        (unit >= 0xD7B0 && unit <= 0xD7FF) || // Hangul Jamo Extended-B
+        (unit >= 0xD800 && unit <= 0xDFFF) || // Surrogates
+        (unit >= 0xFE00 && unit <= 0xFE0F) || // Variation Selectors
+        (unit >= 0xFE20 && unit <= 0xFE2F) || // Combining Half Marks
+        unit == 0xFF9E ||
+        unit == 0xFF9F;
+  }
 
   static (int, int) _countWords(String text) {
     var cjk = 0;

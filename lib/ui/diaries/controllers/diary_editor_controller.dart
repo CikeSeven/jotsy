@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 // 上游的自动滚动器类型未导出，EditorState.autoScroller 的覆盖要用到它。
@@ -55,6 +56,7 @@ class DiaryEditorController extends ChangeNotifier {
           event.$2.operations.isNotEmpty) {
         revision++;
         _contentSnapshot = null;
+        _invalidateNodeSnapshotsFor(event.$2);
         _invalidateSelectionCaches();
         notifyListeners();
       }
@@ -161,6 +163,63 @@ class DiaryEditorController extends ChangeNotifier {
   /// 原生输入、撤销/重做、拖动预览与失败恢复均经同步 transactionStream
   /// 的 after 事件失效；必须先失效再通知，保存监听者才不会读到上一版。
   ({String json, String text})? _contentSnapshot;
+
+  /// 按顶层节点身份缓存单个块的 JSON 片段与纯文本片段：
+  /// 在几万字长日记里修改某一段再保存时，只需重编码被改动的 1 个顶层块，
+  /// 其余千余块直接复用缓存字符串拼装，避免每次保存反复整树 `toJson` + `jsonEncode`。
+  final Map<af.Node, ({String json, String text})> _nodeSnapshots =
+      Map<af.Node, ({String json, String text})>.identity();
+  int _hasContentRevision = -1;
+  bool _cachedHasContent = false;
+
+  void _invalidateNodeSnapshotsFor(af.Transaction tx) {
+    if (_nodeSnapshots.isEmpty) return;
+    final children = document.root.children;
+    var hasTopStructural = false;
+    var hasOtherOp = false;
+    for (final op in tx.operations) {
+      if (op.path.isEmpty) {
+        _nodeSnapshots.clear();
+        return;
+      }
+      if ((op is af.InsertOperation || op is af.DeleteOperation) &&
+          op.path.length == 1) {
+        hasTopStructural = true;
+      } else {
+        hasOtherOp = true;
+      }
+    }
+    // 同一个事务里既增删了顶层块又更新了其他块时，后序操作的路径可能是变更前的下标：
+    // 直接清空缓存兜底；常规打字、格式化、回车、删块等单一路径全部走 O(1) 精准失效。
+    if (hasTopStructural && hasOtherOp) {
+      _nodeSnapshots.clear();
+      return;
+    }
+    var pruneNeeded = false;
+    for (final op in tx.operations) {
+      if (op is af.InsertOperation && op.path.length == 1) {
+        for (final n in op.nodes) {
+          _nodeSnapshots.remove(n);
+        }
+      } else if (op is af.DeleteOperation && op.path.length == 1) {
+        for (final n in op.nodes) {
+          _nodeSnapshots.remove(n);
+        }
+        pruneNeeded = true;
+      } else {
+        final topIdx = op.path.first;
+        if (topIdx >= 0 && topIdx < children.length) {
+          _nodeSnapshots.remove(children[topIdx]);
+        } else {
+          pruneNeeded = true;
+        }
+      }
+    }
+    if (pruneNeeded || _nodeSnapshots.length > children.length + 64) {
+      final root = document.root;
+      _nodeSnapshots.removeWhere((af.Node node, _) => node.parent != root);
+    }
+  }
 
   /// 在 [action] 里发生的选区更新不接上输入法，也就不会把收起的软键盘拉起
   /// 来（上游每次选区变化都重新接上输入法，编辑值一变就 `show()`）。只用于
@@ -297,10 +356,39 @@ class DiaryEditorController extends ChangeNotifier {
   ({String json, String text}) get _snapshot {
     final cached = _contentSnapshot;
     if (cached != null) return cached;
-    final tree = document.toJson();
+    final root = document.root;
+    if (root.attributes.isNotEmpty) {
+      final tree = document.toJson();
+      return _contentSnapshot = (
+        json: encodeDiaryBlocks(tree),
+        text: diaryBlocksPlainText(tree),
+      );
+    }
+    final children = root.children;
+    if (children.isEmpty) {
+      return _contentSnapshot = (
+        json: '{"document":{"type":"page"}}',
+        text: '',
+      );
+    }
+    final jsonBuffer = StringBuffer('{"document":{"type":"page","children":[');
+    final textBuffer = StringBuffer();
+    for (var i = 0; i < children.length; i++) {
+      final child = children[i];
+      var frag = _nodeSnapshots[child];
+      if (frag == null) {
+        final map = child.toJson();
+        frag = (json: jsonEncode(map), text: diaryBlockNodePlainText(map));
+        _nodeSnapshots[child] = frag;
+      }
+      if (i > 0) jsonBuffer.write(',');
+      jsonBuffer.write(frag.json);
+      textBuffer.write(frag.text);
+    }
+    jsonBuffer.write(']}}');
     return _contentSnapshot = (
-      json: encodeDiaryBlocks(tree),
-      text: diaryBlocksPlainText(tree),
+      json: jsonBuffer.toString(),
+      text: textBuffer.toString().trimRight(),
     );
   }
 
@@ -308,12 +396,9 @@ class DiaryEditorController extends ChangeNotifier {
   String get plainText => _snapshot.text;
 
   /// 正文是否有看得见的内容（有字的块或媒体等嵌入块），与
-  /// `diaryBlocksHaveVisibleContent` 同一口径。
-  ///
-  /// 直接按先序遍历节点、遇到第一处内容就返回，不把整篇文档转成 JSON：
-  /// 编辑页标题旁的 AI 按钮、写作灵感条等在每次输入时都会问它，长日记里
-  /// 整篇序列化会让打字发卡；有字的日记通常在第一块就能返回。
+  /// `diaryBlocksHaveVisibleContent` 同一口径；按 [revision] 缓存。
   bool get hasContent {
+    if (_hasContentRevision == revision) return _cachedHasContent;
     bool visit(af.Node node) {
       // 空导图（只有一个没写字的根节点）不算内容：新建页转成导图后什么都
       // 没写就离开，不留草稿。
@@ -329,15 +414,21 @@ class DiaryEditorController extends ChangeNotifier {
       return false;
     }
 
+    var found = false;
     for (final node in document.root.children) {
-      if (visit(node)) return true;
+      if (visit(node)) {
+        found = true;
+        break;
+      }
     }
-    return false;
+    _hasContentRevision = revision;
+    return _cachedHasContent = found;
   }
 
   /// 媒体导入失败时恢复提交前快照；恢复不进入撤销，避免失败的半次插入留下
   /// 无效历史路径。正常编辑、拖动、格式化都必须使用细粒度事务。
   void restoreContent(String content, {af.Selection? selection}) {
+    _nodeSnapshots.clear();
     final restored = diaryEditorDocument(content);
     final transaction = state.transaction
       ..insertNodes([0], restored.root.children.toList())
@@ -361,6 +452,7 @@ class DiaryEditorController extends ChangeNotifier {
     af.Selection? afterSelection,
   }) {
     if (readOnly) return;
+    _nodeSnapshots.clear();
     final replacement = af.Document.fromJson(nextDocument);
     final nextNodes = <af.Node>[
       for (final node in replacement.root.children) node.deepCopy(),

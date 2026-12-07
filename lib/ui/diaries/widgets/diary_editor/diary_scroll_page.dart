@@ -230,9 +230,9 @@ class _DiaryScrollPageState extends State<_DiaryScrollPage> {
       final node = items[position];
       // 并排的小图都画在这一排第一张那一项里（DiaryThumbnailRowView），其余
       // 的项是空的：列表的下标仍与顶层块一一对应，上游按下标算可见范围、
-      // 跳转都不受影响。
-      final row = diaryThumbnailRowOf(node);
-      if (row != null && row.start != position) return const SizedBox.shrink();
+      // 跳转都不受影响。已知顶层下标直接 O(1) 分排，避免 `node.path` 扫描。
+      final row = diaryThumbnailRowAt(items, position);
+      if (row.start != position) return const SizedBox.shrink();
 
       // 有序 / 无序列表与引用块依赖相邻同级块（连续序号、继承样式或相接的引用竖条），
       // 顶层增删或块类型变化时照常重建。
@@ -240,7 +240,7 @@ class _DiaryScrollPageState extends State<_DiaryScrollPage> {
           node.type == af.NumberedListBlockKeys.type ||
           node.type == af.BulletedListBlockKeys.type ||
           node.type == af.QuoteBlockKeys.type;
-      final inGrid = row != null && diaryThumbnailRowInGrid(items, row);
+      final inGrid = diaryThumbnailRowInGrid(items, row);
       final List<af.Node> rowNodes;
       final Object? align;
       final int offsetInRun;
@@ -250,7 +250,7 @@ class _DiaryScrollPageState extends State<_DiaryScrollPage> {
           for (var i = row.start; i < row.end; i++) items[i],
         ];
         align = node.attributes['align'];
-        final run = diaryThumbnailRunOf(node);
+        final run = diaryThumbnailRunAt(items, position);
         offsetInRun = run == null ? -1 : row.start - run.start;
         runLength = run == null ? -1 : run.end - run.start;
       } else {
@@ -311,8 +311,9 @@ class _DiaryScrollPageState extends State<_DiaryScrollPage> {
     final clampedInitialIndex = itemCount <= 0
         ? 0
         : widget.initialScrollIndex.clamp(0, itemCount - 1);
+    // 协调器直接监听主 Scrollable 的 ScrollPosition（48dp 步进节流 + 滚停必查），
+    // 不再把每帧触发的 itemPositions 作为 layoutChanges 传入，避免绕过节流。
     return DiaryMediaViewportScope(
-      layoutChanges: scroll.itemPositionsListener.itemPositions,
       child: ScrollablePositionedList.builder(
         shrinkWrap: scroll.shrinkWrap,
         itemCount: itemCount,

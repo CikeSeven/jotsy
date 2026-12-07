@@ -21,7 +21,6 @@ import '../../viewmodels/diary_preview_view_data.dart';
 import '../diary_comments/diary_comments_section.dart';
 import '../diary_editor/diary_sliver_page.dart';
 import '../diary_link/diary_backlinks_section.dart';
-import 'diary_pager_effects.dart';
 import 'diary_preview_body.dart';
 import 'diary_preview_header.dart';
 import 'diary_preview_meta.dart';
@@ -450,10 +449,6 @@ class DiaryPreviewContent extends ConsumerWidget {
           bodyHorizontalPadding: resolved.horizontalPadding,
           bodyMaxWidth: resolved.maxContentWidth,
           bodyTopPadding: effectiveBodyTop,
-          horizontalSwipeSlopRatio:
-              paging != null && behavior.swipeBetweenDiaries
-              ? behavior.swipeSensitivity.touchSlopRatio
-              : null,
         ),
       );
     }

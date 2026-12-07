@@ -205,6 +205,26 @@ DiaryScrollCaptureResult _captureVirtualizedPreviewScrollPosition(
     }
   }
 
+  // 所有已挂载正文块都已滚出视口上方，或正文末排（如末尾并排小图行）已卸载：
+  // 直接以不依赖末块挂载的正文结束锚点计算页尾偏移，避免回退为 0 导致恢复时跳底。
+  final bodyEndDocY = bridge.bodyEndDocOffset();
+  if (bodyEndDocY != null) {
+    if (pos.pixels >= bodyEndDocY - 0.5) {
+      return (
+        measurable: true,
+        position: DiaryScrollPosition.footer(
+          offset: math.max(0.0, pos.pixels - bodyEndDocY),
+        ),
+      );
+    }
+    return (
+      measurable: true,
+      position: DiaryScrollPosition.header(
+        offset: math.max(0.0, pos.pixels - pos.minScrollExtent),
+      ),
+    );
+  }
+
   if (lastMountedBox != null) {
     final lastBottom =
         _topInViewport(lastMountedBox, viewportBox) +
@@ -215,20 +235,11 @@ DiaryScrollCaptureResult _captureVirtualizedPreviewScrollPosition(
     );
   }
 
-  // 所有正文块都滚出缓存区：接近底部记为页尾，否则记为页头偏移。
-  final span = pos.maxScrollExtent - pos.minScrollExtent;
-  final scrolled = pos.pixels - pos.minScrollExtent;
-  if (span > 0 && scrolled > span * 0.5) {
-    return (
-      measurable: true,
-      position: DiaryScrollPosition.footer(
-        offset: math.max(0.0, pos.pixels - pos.maxScrollExtent),
-      ),
-    );
-  }
   return (
     measurable: true,
-    position: DiaryScrollPosition.header(offset: math.max(0.0, scrolled)),
+    position: DiaryScrollPosition.header(
+      offset: math.max(0.0, pos.pixels - pos.minScrollExtent),
+    ),
   );
 }
 
@@ -401,6 +412,23 @@ DiaryPreviewScrollResolve _resolveVirtualizedPreviewScrollPixels(
           needsRefinement: false,
         );
       }
+      final bodyEndDocY = bridge.bodyEndDocOffset();
+      if (bodyEndDocY != null) {
+        final targetPixels = (bodyEndDocY + target.offset).clamp(
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
+        );
+        // 视口尚未接近正文末尾时，SliverList.builder 的累计高度仍含估算成分；
+        // 先跳至目标位置让正文布局实测，下一帧再以实测正文结束锚点复核。
+        final nearEnd =
+            bridge.isNearBodyEnd() &&
+            pos.pixels >= bodyEndDocY - pos.viewportDimension - 1.0;
+        return (
+          targetPixels: targetPixels,
+          waitingForInlineLayout: false,
+          needsRefinement: !nearEnd,
+        );
+      }
       final lastLeader = diaryThumbnailRowLeader(
         document.root,
         children.length - 1,
@@ -420,7 +448,7 @@ DiaryPreviewScrollResolve _resolveVirtualizedPreviewScrollPixels(
           needsRefinement: false,
         );
       }
-      // 末块尚未挂载：先跳至末尾，下一帧按实测末块底缘校正。
+      // 末块尚未挂载：先跳至末尾，下一帧再校正。
       return (
         targetPixels: pos.maxScrollExtent,
         waitingForInlineLayout: false,

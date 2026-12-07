@@ -341,11 +341,12 @@ class DiaryPreviewScrollMemory {
       } else if (target.kind == DiaryScrollAnchorKind.footer) {
         if (bridge.totalBlocks >
                 DiarySliverPageBridge.reanchorThresholdBlocks &&
-            (bridge.maxMountedBlock ?? -1) <
-                bridge.totalBlocks -
-                    DiarySliverPageBridge.reanchorThresholdBlocks) {
+            !bridge.isNearBodyEnd()) {
           _runBridgeRestore(
-            () => bridge.revealFooter(isCancelled: isCancelled),
+            () => bridge.reanchorTo(
+              bridge.totalBlocks - 1,
+              isCancelled: isCancelled,
+            ),
           );
           return;
         }

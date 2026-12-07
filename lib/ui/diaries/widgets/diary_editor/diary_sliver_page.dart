@@ -31,6 +31,7 @@ class DiarySliverPageBridge {
   DiarySliverPageBridge({
     required this.scrollController,
     required af.Node initialRoot,
+    required this._bodyEndSliverKey,
     required void Function(int anchorIndex, double desiredPixels) onReanchor,
   }) : _rootNode = initialRoot,
        _reanchor = onReanchor;
@@ -45,6 +46,7 @@ class DiarySliverPageBridge {
   static const int _tailAnchorBuffer = 24;
 
   final ScrollController scrollController;
+  final GlobalKey _bodyEndSliverKey;
   final void Function(int anchorIndex, double desiredPixels) _reanchor;
   af.Node _rootNode;
 
@@ -335,6 +337,26 @@ class DiarySliverPageBridge {
     return false;
   }
 
+  /// 正文末尾（紧接在最后一块正文之后、页尾之前）在当前滚动坐标系下的文档纵坐标。
+  /// 该锚点为直接挂载在视口中的 `SliverToBoxAdapter`，不依赖末尾正文块是否仍在缓存区。
+  double? bodyEndDocOffset() {
+    final render = _bodyEndSliverKey.currentContext?.findRenderObject();
+    if (render is! RenderSliver ||
+        !render.attached ||
+        render.geometry == null) {
+      return null;
+    }
+    return render.constraints.precedingScrollExtent;
+  }
+
+  /// 当前是否已经接近或位于正文末尾（含中心已重锚至尾部窗口、或近尾块仍挂载）。
+  bool isNearBodyEnd() {
+    final total = _rootNode.children.length;
+    if (total <= reanchorThresholdBlocks) return true;
+    return _anchorIndex >= total - reanchorThresholdBlocks ||
+        (maxMountedBlock ?? -1) >= total - reanchorThresholdBlocks;
+  }
+
   /// O(1) 瞬移挂载页尾（供留言区、滚动记忆恢复页尾与引用跳留言使用）。
   Future<bool> revealFooter({bool Function()? isCancelled}) async {
     if (!_attached ||
@@ -344,8 +366,7 @@ class DiarySliverPageBridge {
       return false;
     }
     final total = _rootNode.children.length;
-    if (total > reanchorThresholdBlocks &&
-        (maxMountedBlock ?? -1) < total - reanchorThresholdBlocks) {
+    if (total > reanchorThresholdBlocks && !isNearBodyEnd()) {
       final ok = await reanchorTo(total - 1, isCancelled: isCancelled);
       if (!ok || !_attached || isCancelled?.call() == true) return false;
     }
@@ -534,7 +555,6 @@ class DiarySliverPageConfig {
     this.bodyMaxWidth,
     this.bodyTopPadding = 0,
     this.bodyBottomPadding = 0,
-    this.horizontalSwipeSlopRatio,
   });
 
   final List<Widget> headerSlivers;
@@ -546,12 +566,6 @@ class DiarySliverPageConfig {
   final double? bodyMaxWidth;
   final double bodyTopPadding;
   final double bodyBottomPadding;
-
-  /// 当本虚拟正文嵌在水平翻页器（`DiaryPagerView`）中且允许滑动翻页时，
-  /// 传入翻页灵敏度倍数（见 `DiaryPagerSensitivity.touchSlopRatio`）：在
-  /// `MobileSelectionGestureDetector` 内部代为接管足够水平的滑动并转发给外层
-  /// `PageView`，防止 Android 上游泛方向 `PanGestureRecognizer` 抢走翻页手势。
-  final double? horizontalSwipeSlopRatio;
 }
 
 /// 基于单层 [CustomScrollView] + [SliverList.builder] 的真虚拟化页面块。
@@ -658,6 +672,7 @@ class _CachedSliverItem {
 class _DiarySliverPageState extends State<_DiarySliverPage> {
   final Map<af.Node, _CachedSliverItem> _itemCache =
       <af.Node, _CachedSliverItem>{};
+  final GlobalKey _bodyEndSliverKey = GlobalKey();
   late DiarySliverPageBridge _bridge;
   Object? _lastGlobalSignature;
   int _lastItemsLength = 0;
@@ -671,6 +686,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
     _bridge = DiarySliverPageBridge(
       scrollController: widget.scrollController,
       initialRoot: widget.node,
+      bodyEndSliverKey: _bodyEndSliverKey,
       onReanchor: _handleReanchor,
     );
     _bridgeByScrollController[widget.scrollController] = _bridge;
@@ -692,6 +708,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
       _bridge = DiarySliverPageBridge(
         scrollController: widget.scrollController,
         initialRoot: widget.node,
+        bodyEndSliverKey: _bodyEndSliverKey,
         onReanchor: _handleReanchor,
       );
       _bridgeByScrollController[widget.scrollController] = _bridge;
@@ -903,28 +920,31 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
             'diary-sliver-center-$_listGeneration-$effectiveAnchor',
           )
         : null;
+    final bodyEndAnchor = SliverToBoxAdapter(
+      key: _bodyEndSliverKey,
+      child: const SizedBox.shrink(),
+    );
     final List<Widget> slivers;
     if (effectiveAnchor == 0) {
       slivers = <Widget>[
         ...config.headerSlivers,
-        SliverPadding(
-          padding: EdgeInsets.only(
-            top: config.bodyTopPadding,
-            bottom: config.bodyBottomPadding,
-          ),
-          sliver: SliverList.builder(
-            key: ValueKey<String>('diary-sliver-body-$_listGeneration'),
-            itemCount: items.length,
-            addAutomaticKeepAlives: false,
-            addRepaintBoundaries: true,
-            itemBuilder: buildItem,
-          ),
+        if (config.bodyTopPadding > 0)
+          SliverToBoxAdapter(child: SizedBox(height: config.bodyTopPadding)),
+        SliverList.builder(
+          key: ValueKey<String>('diary-sliver-body-$_listGeneration'),
+          itemCount: items.length,
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: true,
+          itemBuilder: buildItem,
         ),
+        bodyEndAnchor,
+        if (config.bodyBottomPadding > 0)
+          SliverToBoxAdapter(child: SizedBox(height: config.bodyBottomPadding)),
         ...config.footerSlivers,
       ];
     } else {
       // 中心锚定模式：center 之前为反向增长区（页头 + 上方块倒序展开），
-      // center 为从 effectiveAnchor 起的正向正文列表，之后为底部留白与页尾。
+      // center 为从 effectiveAnchor 起的正向正文列表，之后为正文结束锚点、底部留白与页尾。
       // 百万字日记远距离跳转只需单帧挂载视口附近 ~15 块，零中间块排版开销。
       slivers = <Widget>[
         ...config.headerSlivers,
@@ -948,6 +968,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
           itemBuilder: (BuildContext context, int pos) =>
               buildItem(context, effectiveAnchor + pos),
         ),
+        bodyEndAnchor,
         if (config.bodyBottomPadding > 0)
           SliverToBoxAdapter(child: SizedBox(height: config.bodyBottomPadding)),
         ...config.footerSlivers,
@@ -967,17 +988,11 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
       slivers: slivers,
     );
 
-    final slopRatio = config.horizontalSwipeSlopRatio;
-    if (slopRatio != null && !widget.state.editable) {
-      final horizontal = Scrollable.maybeOf(context, axis: Axis.horizontal);
-      if (horizontal != null &&
-          !_isNeverScrollable(horizontal.widget.physics)) {
-        scrollView = _PagerHorizontalSwipeProxy(
-          position: horizontal.position,
-          slopRatio: slopRatio,
-          child: scrollView,
-        );
-      }
+    if (!widget.state.editable) {
+      scrollView = _YieldReadOnlySelectionPan(
+        selectionServiceKey: widget.state.service.selectionServiceKey,
+        child: scrollView,
+      );
     }
 
     return DiaryMediaViewportScope(child: scrollView);
@@ -1054,275 +1069,133 @@ class _SliverBlockMountTrackerState extends State<_SliverBlockMountTracker> {
   Widget build(BuildContext context) => widget.child;
 }
 
-bool _isNeverScrollable(ScrollPhysics? physics) {
-  for (var current = physics; current != null; current = current.parent) {
-    if (current is NeverScrollableScrollPhysics) return true;
-  }
-  return false;
-}
-
-/// 在只读虚拟化预览页内把足够水平的滑动转交外层水平翻页器（`PageView`）。
-///
-/// 为什么：Android 上游 `MobileSelectionGestureDetector` 注册了不读
-/// `MediaQuery.gestureSettings` 的 `PanGestureRecognizer`，会先于外层 `PageView`
-/// 赢下水平滑动并吞掉翻页。本代理处于其子树内，只对满足 [slopRatio] 倾角阈值的
-/// 水平滑动抢先胜出并直连外层 `ScrollPosition.drag`，同时严格放行竖向滚动、斜向
-/// 拖动、点击/长按选词与页内横向滑块（音频/视频进度条）。
-class _PagerHorizontalSwipeProxy extends StatefulWidget {
-  const _PagerHorizontalSwipeProxy({
-    required this.position,
-    required this.slopRatio,
-    required this.child,
+/// 在只读虚拟化页面的布局阶段，从上游 `AppFlowyEditor` 的 `SelectionServiceWidget`
+/// 内置 `RawGestureDetector` 中摘除会抢占原生翻页的泛方向触控拖动识别器，让外层
+/// 原生 `PageView` 继续完整裁定翻页（含灵敏度倍率与「防误触」800 px/s 甩动阈值）：
+/// - Android `MobileSelectionGestureDetector` 的 `PanGestureRecognizer` 仅用于编辑态
+///   单指横滑移动光标，却会以 36px 抢走「防误触」45px 的原生翻页手势；
+/// - 桌面 `SelectionGestureDetector` 的 `ImmediateMultiDragGestureRecognizer` 默认接收
+///   触控设备并以 18px 抢走翻页；此处仅保留鼠标用于桌面拖选文字。
+/// 点按、长按选词、选区把手与桌面鼠标拖选均原样保留。
+class _YieldReadOnlySelectionPan extends SingleChildRenderObjectWidget {
+  const _YieldReadOnlySelectionPan({
+    required this.selectionServiceKey,
+    required super.child,
   });
 
-  final ScrollPosition position;
-  final double slopRatio;
-  final Widget child;
+  final GlobalKey selectionServiceKey;
 
   @override
-  State<_PagerHorizontalSwipeProxy> createState() =>
-      _PagerHorizontalSwipeProxyState();
+  RenderObject createRenderObject(BuildContext context) =>
+      _YieldReadOnlySelectionPanRender(
+        element: context as Element,
+        selectionServiceKey: selectionServiceKey,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _YieldReadOnlySelectionPanRender renderObject,
+  ) {
+    renderObject
+      ..element = context as Element
+      ..selectionServiceKey = selectionServiceKey;
+    if (renderObject.needsReapply) {
+      renderObject.markNeedsLayout();
+    }
+  }
 }
 
-class _PagerHorizontalSwipeProxyState
-    extends State<_PagerHorizontalSwipeProxy> {
-  Drag? _drag;
+class _YieldReadOnlySelectionPanRender extends RenderProxyBox {
+  _YieldReadOnlySelectionPanRender({
+    required this.element,
+    required this.selectionServiceKey,
+  });
 
-  void _start(DragStartDetails details) {
-    _drag?.cancel();
-    _drag = widget.position.drag(details, () => _drag = null);
-  }
+  Element element;
+  GlobalKey selectionServiceKey;
+  RawGestureDetectorState? _lastDetector;
+  Map<Type, GestureRecognizerFactory>? _lastSourceGestures;
 
-  void _update(DragUpdateDetails details) => _drag?.update(details);
-
-  void _end(DragEndDetails details) {
-    final drag = _drag;
-    _drag = null;
-    drag?.end(details);
-  }
-
-  void _cancel() {
-    final drag = _drag;
-    _drag = null;
-    drag?.cancel();
+  bool get needsReapply {
+    final detector = _lastDetector;
+    if (detector == null || !detector.mounted) return true;
+    return !identical(detector.widget.gestures, _lastSourceGestures);
   }
 
   @override
-  void dispose() {
-    _drag?.cancel();
-    super.dispose();
+  void performLayout() {
+    _pruneUpstreamSelectionPan();
+    super.performLayout();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final baseSlop =
-        MediaQuery.gestureSettingsOf(context).touchSlop ?? kTouchSlop;
-    return RawGestureDetector(
-      behavior: HitTestBehavior.translucent,
-      gestures: <Type, GestureRecognizerFactory>{
-        _SlopedHorizontalDragRecognizer:
-            GestureRecognizerFactoryWithHandlers<
-              _SlopedHorizontalDragRecognizer
-            >(
-              () => _SlopedHorizontalDragRecognizer(
-                baseSlop: baseSlop,
-                slopRatio: widget.slopRatio,
-              ),
-              (_SlopedHorizontalDragRecognizer instance) {
-                instance
-                  ..baseSlop = baseSlop
-                  ..slopRatio = widget.slopRatio
-                  ..onStart = _start
-                  ..onUpdate = _update
-                  ..onEnd = _end
-                  ..onCancel = _cancel;
-              },
-            ),
-      },
-      child: widget.child,
+  void _pruneUpstreamSelectionPan() {
+    if (!element.mounted) return;
+    RawGestureDetectorState? detector;
+    var reachedSelectionService = false;
+    element.visitAncestorElements((Element ancestor) {
+      if (ancestor.widget.key == selectionServiceKey) {
+        reachedSelectionService = true;
+        return false;
+      }
+      if (ancestor.widget is af.AppFlowyEditor) {
+        return false;
+      }
+      if (detector == null &&
+          ancestor is StatefulElement &&
+          ancestor.state is RawGestureDetectorState) {
+        detector = ancestor.state as RawGestureDetectorState;
+      }
+      return true;
+    });
+    if (!reachedSelectionService || detector == null) return;
+    final target = detector!;
+    final source = target.widget.gestures;
+    if (identical(target, _lastDetector) &&
+        identical(source, _lastSourceGestures)) {
+      return;
+    }
+    final hasPan = source.containsKey(PanGestureRecognizer);
+    final hasImmediate = source.containsKey(
+      ImmediateMultiDragGestureRecognizer,
     );
-  }
-}
-
-class _SlopedHorizontalDragRecognizer extends OneSequenceGestureRecognizer {
-  _SlopedHorizontalDragRecognizer({
-    required this.baseSlop,
-    required this.slopRatio,
-  });
-
-  double baseSlop;
-  double slopRatio;
-  GestureDragStartCallback? onStart;
-  GestureDragUpdateCallback? onUpdate;
-  GestureDragEndCallback? onEnd;
-  GestureDragCancelCallback? onCancel;
-
-  int? _pointer;
-  Offset? _origin;
-  Offset? _lastGlobal;
-  PointerDeviceKind? _kind;
-  VelocityTracker? _velocityTracker;
-  bool _accepted = false;
-  bool _dragStarted = false;
-
-  @override
-  String get debugDescription => 'diary sloped horizontal pager drag';
-
-  @override
-  bool isPointerAllowed(PointerDownEvent event) {
-    // 桌面鼠标拖动留给正文拖选文字，与 DiaryPagerView 规则一致（只接管触屏/触控笔）。
-    if (event.kind == PointerDeviceKind.mouse) return false;
-    return super.isPointerAllowed(event);
-  }
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    if (_pointer != null) return;
-    startTrackingPointer(event.pointer, event.transform);
-    _pointer = event.pointer;
-    _origin = event.position;
-    _lastGlobal = event.position;
-    _kind = event.kind;
-    _velocityTracker = VelocityTracker.withKind(event.kind)
-      ..addPosition(event.timeStamp, event.position);
-    _accepted = false;
-    _dragStarted = false;
-  }
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (event.pointer != _pointer) return;
-    if (event is PointerMoveEvent) {
-      _velocityTracker?.addPosition(event.timeStamp, event.position);
-      final origin = _origin!;
-      final dx = event.position.dx - origin.dx;
-      final dy = event.position.dy - origin.dy;
-      final absDx = dx.abs();
-      final absDy = dy.abs();
-      final requiredSlop = baseSlop * slopRatio;
-      final guardSlop = math.min(requiredSlop, baseSlop - 0.5);
-
-      if (!_accepted) {
-        if (absDy >= baseSlop) {
-          resolve(GestureDisposition.rejected);
-          _reset();
-          return;
-        }
-        if (absDx >= guardSlop) {
-          if (absDx >= absDy * slopRatio) {
-            _accepted = true;
-            resolve(GestureDisposition.accepted);
-          } else {
-            resolve(GestureDisposition.rejected);
-            _reset();
-            return;
-          }
-        }
+    if (!hasPan && !hasImmediate) {
+      _lastDetector = target;
+      _lastSourceGestures = source;
+      return;
+    }
+    final filtered = <Type, GestureRecognizerFactory>{};
+    source.forEach((Type type, GestureRecognizerFactory factory) {
+      if (type == PanGestureRecognizer) {
+        return;
       }
-
-      if (_accepted && !_dragStarted) {
-        if (absDy >= baseSlop && absDx < absDy * slopRatio) {
-          _reset();
-          return;
-        }
-        if (absDx >= requiredSlop && absDx >= absDy * slopRatio) {
-          _dragStarted = true;
-          onStart?.call(
-            DragStartDetails(
-              sourceTimeStamp: event.timeStamp,
-              globalPosition: event.position,
-              localPosition: event.localPosition,
-              kind: _kind,
-            ),
-          );
-          final deltaX = event.position.dx - (_lastGlobal?.dx ?? origin.dx);
-          if (deltaX != 0) {
-            onUpdate?.call(
-              DragUpdateDetails(
-                sourceTimeStamp: event.timeStamp,
-                delta: Offset(deltaX, 0),
-                primaryDelta: deltaX,
-                globalPosition: event.position,
-                localPosition: event.localPosition,
+      if (type == ImmediateMultiDragGestureRecognizer &&
+          factory
+              is GestureRecognizerFactory<
+                ImmediateMultiDragGestureRecognizer
+              >) {
+        filtered[type] =
+            GestureRecognizerFactoryWithHandlers<
+              ImmediateMultiDragGestureRecognizer
+            >(
+              () => ImmediateMultiDragGestureRecognizer(
+                supportedDevices: const <PointerDeviceKind>{
+                  PointerDeviceKind.mouse,
+                },
               ),
+              (ImmediateMultiDragGestureRecognizer instance) {
+                factory.initializer(instance);
+                instance.supportedDevices = const <PointerDeviceKind>{
+                  PointerDeviceKind.mouse,
+                };
+              },
             );
-          }
-        }
-      } else if (_dragStarted) {
-        final deltaX = event.delta.dx;
-        if (deltaX != 0) {
-          onUpdate?.call(
-            DragUpdateDetails(
-              sourceTimeStamp: event.timeStamp,
-              delta: Offset(deltaX, 0),
-              primaryDelta: deltaX,
-              globalPosition: event.position,
-              localPosition: event.localPosition,
-            ),
-          );
-        }
+        return;
       }
-
-      _lastGlobal = event.position;
-    } else if (event is PointerUpEvent) {
-      if (_dragStarted) {
-        final velocity = _velocityTracker?.getVelocity() ?? Velocity.zero;
-        final horizontalVelocity = Velocity(
-          pixelsPerSecond: Offset(velocity.pixelsPerSecond.dx, 0),
-        );
-        onEnd?.call(
-          DragEndDetails(
-            velocity: horizontalVelocity,
-            primaryVelocity: horizontalVelocity.pixelsPerSecond.dx,
-            globalPosition: event.position,
-            localPosition: event.localPosition,
-          ),
-        );
-      } else if (!_accepted) {
-        resolve(GestureDisposition.rejected);
-      }
-      _reset();
-    } else if (event is PointerCancelEvent) {
-      if (_dragStarted) {
-        onCancel?.call();
-      } else if (!_accepted) {
-        resolve(GestureDisposition.rejected);
-      }
-      _reset();
-    }
-  }
-
-  @override
-  void acceptGesture(int pointer) {
-    if (pointer == _pointer) {
-      _accepted = true;
-    }
-  }
-
-  @override
-  void rejectGesture(int pointer) {
-    if (pointer == _pointer) {
-      if (_dragStarted) {
-        onCancel?.call();
-      }
-      _reset();
-    }
-  }
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {}
-
-  void _reset() {
-    final pointer = _pointer;
-    if (pointer != null) {
-      stopTrackingPointer(pointer);
-    }
-    _pointer = null;
-    _origin = null;
-    _lastGlobal = null;
-    _kind = null;
-    _velocityTracker = null;
-    _accepted = false;
-    _dragStarted = false;
+      filtered[type] = factory;
+    });
+    _lastDetector = target;
+    _lastSourceGestures = source;
+    target.replaceGestureRecognizers(filtered);
   }
 }

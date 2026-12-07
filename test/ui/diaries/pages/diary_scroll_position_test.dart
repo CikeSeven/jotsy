@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_scroll_position_capture.dart';
 import 'package:node_diary/ui/diaries/models/diary_find_query.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_behavior.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_settings.dart';
@@ -20,6 +22,8 @@ import 'package:node_diary/ui/diaries/providers/diary_detail_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_preview_style_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_sliver_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_thumbnail_row.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_content.dart';
 import 'package:node_diary/ui/settings/controllers/diary_preview_style_editor_controller.dart';
 import 'package:node_diary/ui/settings/sections/diary_preview_style/diary_preview_style_body_tab.dart';
@@ -735,6 +739,230 @@ void main() {
         (previewScrollController(tester).offset - offsetAfterUserDrag).abs(),
         lessThan(20.0),
       );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    },
+  );
+
+  testWidgets(
+    'preserves and syncs mid-footer scroll offset when body ends with a thumbnail row and unmounts into long comments',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'app.settings.app_features': '{"comments":true}',
+      });
+      final commentsSettings = await SettingsService.create();
+
+      // 构造“正文段落 + 结尾一排 3 张并排小图 + 较长留言区”的日记。
+      final blocks = <Map<String, Object?>>[
+        for (var i = 0; i < 12; i++)
+          <String, Object?>{
+            'type': kDiaryBlockParagraph,
+            'data': <String, Object?>{
+              'delta': <Map<String, Object?>>[
+                <String, Object?>{'insert': '正文第 $i 段：用于撑开首屏高度，让结尾并排小图排位于下方。'},
+              ],
+            },
+          },
+        for (var i = 0; i < 3; i++)
+          <String, Object?>{
+            'type': kDiaryBlockImage,
+            'data': <String, Object?>{
+              'url': '/nonexistent/tail_thumb_$i.png',
+              'thumbnail': true,
+            },
+          },
+      ];
+      final docJson = jsonEncode(<String, Object?>{
+        'document': <String, Object?>{'type': 'page', 'children': blocks},
+      });
+      final diaryId = await database.createDiary(
+        title: '结尾小图与长留言测试',
+        contentDocJson: docJson,
+        contentText: '正文内容',
+        metadataJson: '{}',
+      );
+      // 写入多条超长多行留言（在默认未折叠条数内就远超两屏高度），使滚进留言区中部时
+      // 末尾小图排彻底滚出 Sliver 缓存区而卸载，只留零高占位。
+      final longCommentBody = List<String>.filled(
+        18,
+        '这是一行足够长的留言正文，用来撑起页尾留言区的真实垂直高度。',
+      ).join('\n');
+      for (var i = 0; i < 4; i++) {
+        await database.addDiaryComment(
+          diaryId: diaryId,
+          content: '留言 #$i\n$longCommentBody',
+        );
+      }
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((_) async => commentsSettings),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await pumpHost(
+        tester,
+        container: container,
+        pageBuilder: () => DiaryPreviewPage(diaryId: diaryId),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final scroll = previewScrollController(tester);
+      final maxExtent = scroll.position.maxScrollExtent;
+      // 滚进留言区中部（显著低于 maxScrollExtent，同时把末尾小图排推出 480px 缓存区）。
+      final midFooterPixels = maxExtent - 650.0;
+      expect(midFooterPixels, greaterThan(1200.0));
+      await scrollPreviewAndRevealTopBar(tester, midFooterPixels);
+
+      // 确认复现条件成立：真实小图排已经滚出缓存区卸载。
+      expect(find.byType(DiaryThumbnailRowView), findsNothing);
+
+      // 返回列表触发捕获并落盘。
+      final l10n = tester.element(find.byType(DiaryPreviewPage)).l10n;
+      await tester.tap(find.byTooltip(l10n.commonBack));
+      await tester.pumpAndSettle();
+
+      final saved = container
+          .read(diaryScrollMemoryProvider)
+          .positionOf(diaryId);
+      expect(saved, isNotNull);
+      expect(saved!.kind, DiaryScrollAnchorKind.footer);
+      // 必须记录真实的非零页尾偏移，而非被归零。
+      expect(saved.offset, greaterThan(400.0));
+
+      // 重新打开预览页：必须恢复到原先的留言区中部，而非跳到页尾最底端。
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final reopenedOffset = previewScrollController(tester).offset;
+      expect(reopenedOffset, closeTo(midFooterPixels, 12.0));
+      expect(maxExtent - reopenedOffset, greaterThan(400.0));
+
+      // 从预览页切到阅读式编辑页，再在编辑页滚到留言区另一处返回预览页：双向保持一致。
+      await tester.tap(find.byTooltip(l10n.commonEdit));
+      await tester.pumpAndSettle();
+      final editPos = editScrollHandle(tester).scrollPosition!;
+      final targetEditPixels = (editPos.pixels + 240.0).clamp(
+        editPos.minScrollExtent,
+        editPos.maxScrollExtent - 150.0,
+      );
+      editPos.jumpTo(targetEditPixels);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(l10n.commonBack));
+      await tester.pumpAndSettle();
+      final syncedPreviewOffset = previewScrollController(tester).offset;
+      expect(syncedPreviewOffset, greaterThan(reopenedOffset + 150.0));
+      expect(
+        previewScrollController(tester).position.maxScrollExtent -
+            syncedPreviewOffset,
+        greaterThan(80.0),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    },
+  );
+
+  testWidgets(
+    'restores mid-footer offset accurately for >120-block anchored diary ending with a thumbnail row',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'app.settings.app_features': '{"comments":true}',
+      });
+      final commentsSettings = await SettingsService.create();
+
+      final blocks = <Map<String, Object?>>[
+        for (var i = 0; i < 150; i++)
+          <String, Object?>{
+            'type': kDiaryBlockParagraph,
+            'data': <String, Object?>{
+              'delta': <Map<String, Object?>>[
+                <String, Object?>{'insert': '超长正文第 $i 段：跨过重锚阈值并延伸到页尾留言区。'},
+              ],
+            },
+          },
+        for (var i = 0; i < 3; i++)
+          <String, Object?>{
+            'type': kDiaryBlockImage,
+            'data': <String, Object?>{
+              'url': '/nonexistent/long_tail_thumb_$i.png',
+              'thumbnail': true,
+            },
+          },
+      ];
+      final docJson = jsonEncode(<String, Object?>{
+        'document': <String, Object?>{'type': 'page', 'children': blocks},
+      });
+      final diaryId = await database.createDiary(
+        title: '超长结尾小图与长留言测试',
+        contentDocJson: docJson,
+        contentText: '超长正文',
+        metadataJson: '{}',
+      );
+      final longCommentBody = List<String>.filled(
+        18,
+        '超长日记页尾留言正文，用于验证重锚模式下也能准确恢复到留言区中部。',
+      ).join('\n');
+      for (var i = 0; i < 4; i++) {
+        await database.addDiaryComment(
+          diaryId: diaryId,
+          content: '长日记留言 #$i\n$longCommentBody',
+        );
+      }
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          settingsServiceProvider.overrideWith((_) async => commentsSettings),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // 预先写入“正文末尾下移 550px（留言区中部）”的阅读位置，直接打开超长日记触发中心重锚恢复。
+      container
+          .read(diaryScrollMemoryProvider)
+          .record(
+            diaryId,
+            DiaryScrollPosition.footer(offset: 550.0),
+            writer: 'seed',
+            flush: true,
+          );
+
+      await pumpHost(
+        tester,
+        container: container,
+        pageBuilder: () => DiaryPreviewPage(diaryId: diaryId),
+      );
+
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final scroll = previewScrollController(tester);
+      final bridge = diarySliverPageBridgeOf(scroll)!;
+      expect(bridge.isAnchored, isTrue);
+      final bodyEndDocY = bridge.bodyEndDocOffset();
+      expect(bodyEndDocY, isNotNull);
+      // 必须准确停在 bodyEndDocY + 550 处，既非跳底也非卡在正文末。
+      expect(scroll.position.pixels - bodyEndDocY!, closeTo(550.0, 12.0));
+      expect(
+        scroll.position.maxScrollExtent - scroll.position.pixels,
+        greaterThan(300.0),
+      );
+
+      // 再次捕获也应得到相同的非零页尾偏移。
+      final editor = tester.widget<DiaryEditor>(find.byType(DiaryEditor));
+      final recaptured = capturePreviewScrollPosition(
+        scroll,
+        editor.controller.document,
+      );
+      expect(recaptured.measurable, isTrue);
+      expect(recaptured.position!.kind, DiaryScrollAnchorKind.footer);
+      expect(recaptured.position!.offset, closeTo(550.0, 12.0));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(Duration.zero);

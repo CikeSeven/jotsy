@@ -31,6 +31,7 @@ import '../../viewmodels/diary_timeline_post_content.dart';
 import '../../viewmodels/diary_timeline_rows.dart';
 import '../diary_card/diary_card_context_menu.dart';
 import '../diary_card/diary_card_reading_ring.dart';
+import '../diary_item_tag_row.dart';
 import '../diary_link/diary_backlinks_section.dart';
 import '../diary_pangu_text.dart';
 import '../diary_selection_surface.dart';
@@ -588,42 +589,62 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
       tl.timeFmt,
       includeDate: tl.anchor == TimelineAnchorStyle.none,
     );
+    final hasWeather =
+        tl.showWeather &&
+        (view.weather != null || view.weatherIconCode != null);
+    final showNotebook = tl.showNotebook && item.notebooks.isNotEmpty;
 
-    return Row(
+    // 外层 Expanded 占满左侧剩余宽度让日记本胶囊贴右；内层把时间与天气收进
+    // 单条 Text.rich，空间不足时先省略天气、极端窄屏再省略时间，避免
+    // Flexible + Spacer 平分空间或极窄宽度下 RenderFlex 溢出。
+    final leading = Row(
       children: <Widget>[
-        Text(
-          timeLabel,
-          style: theme.textTheme.labelSmall?.copyWith(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurfaceVariant,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        Flexible(
+          child: Text.rich(
+            TextSpan(
+              children: <InlineSpan>[
+                TextSpan(
+                  text: timeLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurfaceVariant,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+                if (hasWeather) ...<InlineSpan>[
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: 8,
+                        end: view.weather != null ? 3 : 0,
+                      ),
+                      child: QWeatherIcon(
+                        iconCode: view.weatherIconCode,
+                        weatherText: view.weather,
+                        size: 13,
+                        fallbackColor: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (view.weather != null)
+                    TextSpan(
+                      text: view.weather!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11.5,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (tl.showWeather &&
-            (view.weather != null || view.weatherIconCode != null)) ...<Widget>[
-          const SizedBox(width: 8),
-          QWeatherIcon(
-            iconCode: view.weatherIconCode,
-            weatherText: view.weather,
-            size: 13,
-            fallbackColor: colorScheme.onSurfaceVariant,
-          ),
-          if (view.weather != null) ...<Widget>[
-            const SizedBox(width: 3),
-            Flexible(
-              child: Text(
-                view.weather!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11.5,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ],
         if (diary.isPinned) ...<Widget>[
           const SizedBox(width: 7),
           FaIcon(
@@ -632,25 +653,34 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
             color: colorScheme.primary,
           ),
         ],
-        const Spacer(),
-        if (tl.showNotebook && item.notebooks.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              item.notebooks.first.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10.5,
-                color: colorScheme.onSurfaceVariant,
+      ],
+    );
+
+    if (!showNotebook) {
+      return leading;
+    }
+
+    // 日记本胶囊内部用 Flexible 省略超长名称，需要有界最大宽度；按可用宽度
+    // 收窄上限，避免极窄卡片上把左侧时间与天气挤溢出。
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final maxNotebookWidth = constraints.maxWidth.isFinite
+            ? (constraints.maxWidth * 0.45).clamp(0.0, 160.0)
+            : 160.0;
+        return Row(
+          children: <Widget>[
+            Expanded(child: leading),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxNotebookWidth),
+              child: DiaryNotebookChip(
+                notebook: item.notebooks.first,
+                borderRadius: 8,
               ),
             ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 

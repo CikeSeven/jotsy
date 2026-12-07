@@ -5,6 +5,7 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../models/diary_thumbnail_rows.dart';
 import '../diary_media_viewport_gate.dart';

@@ -946,6 +946,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
           : DiaryTocOverlay(
               controller: toc,
               enabled: tocEnabled,
+              findOverviewEnabled: true,
               contentMaxWidth: resolved.maxContentWidth,
               contentHorizontalPadding: resolved.horizontalPadding,
               embedded: widget.host != null,

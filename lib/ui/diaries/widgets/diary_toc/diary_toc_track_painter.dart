@@ -3,8 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// 目录浮动卡片与宽窗口常驻侧栏共用的背景画笔（#406 §3）：
+import '../../models/diary_toc_find_highlights.dart';
+
+/// 目录浮动卡片与宽窗口常驻侧栏共用的背景画笔（#406 §3 / #504）：
 /// - 左侧 2dp 纵向轨道（`outlineVariant`）；
+/// - 查找激活时在轨道上点出含关键词章节的定位标记（`tertiary` 圆点 / 当前 `primary` 胶囊）；
 /// - 随滚动同步滑动的 3×18 `primary` 当前段短条；
 /// - 悬停 / 滑选 / 键盘聚焦时的高亮胶囊（零水波纹，与弹出菜单同款）。
 ///
@@ -27,6 +30,8 @@ class DiaryTocTrackPainter extends CustomPainter {
     required this.trackColor,
     required this.markerColor,
     required this.pillColor,
+    this.findSummary,
+    this.findMatchColor,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -45,6 +50,8 @@ class DiaryTocTrackPainter extends CustomPainter {
   final Color trackColor;
   final Color markerColor;
   final Color pillColor;
+  final ValueListenable<DiaryTocFindSummary>? findSummary;
+  final Color? findMatchColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -110,6 +117,39 @@ class DiaryTocTrackPainter extends CustomPainter {
         );
       }
     }
+
+    // 4. 查找命中轨道点（仅遍历可视区内的行，O(可见行数)）：其余命中画 5×5 `tertiary` 圆点，
+    // 当前匹配所在章节画 5×10 `primary` 短胶囊，使长目录里无需逐行扫读即可定位命中分布。
+    final summary = findSummary?.value;
+    if (summary != null && summary.active && rowHeight > 0) {
+      final firstRow = math.max(0, (scroll / rowHeight).floor() - 1);
+      final lastRow = math.min(
+        itemCount - 1,
+        ((scroll + size.height) / rowHeight).ceil() + 1,
+      );
+      final centerX = trackX + 1.0;
+      final matchPaint = Paint()..style = PaintingStyle.fill;
+      final otherColor = findMatchColor ?? markerColor;
+      for (var i = firstRow; i <= lastRow; i += 1) {
+        if (summary.matchCountForHeading(i) <= 0) continue;
+        final cy = (i + 0.5) * rowHeight - scroll;
+        if (summary.isCurrentHeading(i)) {
+          matchPaint.color = markerColor;
+          final rect = Rect.fromCenter(
+            center: Offset(centerX, cy),
+            width: 5.0,
+            height: 10.0,
+          );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(rect, const Radius.circular(2.5)),
+            matchPaint,
+          );
+        } else {
+          matchPaint.color = otherColor;
+          canvas.drawCircle(Offset(centerX, cy), 2.5, matchPaint);
+        }
+      }
+    }
   }
 
   @override
@@ -123,5 +163,7 @@ class DiaryTocTrackPainter extends CustomPainter {
       oldDelegate.pillRadius != pillRadius ||
       oldDelegate.trackColor != trackColor ||
       oldDelegate.markerColor != markerColor ||
-      oldDelegate.pillColor != pillColor;
+      oldDelegate.pillColor != pillColor ||
+      oldDelegate.findSummary != findSummary ||
+      oldDelegate.findMatchColor != findMatchColor;
 }

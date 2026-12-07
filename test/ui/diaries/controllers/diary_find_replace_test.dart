@@ -261,4 +261,63 @@ void main() {
     expect(_texts(controller), ['  ']);
     expect(controller.selection!.end.offset, 2);
   });
+
+  test(
+    'jumpToMatch moves directly to target, expands collapsed toggles, keeps selection and ignores out-of-range indices',
+    () {
+      final initialSelection = af.Selection.collapsed(
+        af.Position(path: [0], offset: 2),
+      );
+      final controller = _controller([
+        _p('first cat'),
+        {
+          'type': 'toggle_list',
+          'data': {
+            'collapsed': true,
+            'delta': [
+              {'insert': 'fold'},
+            ],
+          },
+          'children': [_p('hidden cat inside toggle')],
+        },
+        _p('last cat'),
+      ], selection: initialSelection);
+      final find = controller.find..open(text: 'cat');
+      expect(find.matches, hasLength(3));
+      expect(find.currentIndex, 0);
+
+      var notifications = 0;
+      find.addListener(() => notifications += 1);
+      final initialReveals = find.revealRequests.value;
+
+      // 越界下标被忽略，既不通知也不请求滚动。
+      find.jumpToMatch(-1);
+      find.jumpToMatch(99);
+      expect(find.currentIndex, 0);
+      expect(notifications, 0);
+      expect(find.revealRequests.value, initialReveals);
+
+      // 跳进收起的折叠块：自动展开且不进撤销栈、不动选区。
+      find.jumpToMatch(1);
+      expect(find.currentIndex, 1);
+      expect(notifications, 1);
+      expect(find.revealRequests.value, initialReveals + 1);
+      expect(
+        isDiaryToggleCollapsed(controller.document.root.children[1]),
+        isFalse,
+      );
+      expect(controller.selection, initialSelection);
+      expect(controller.hasUndo, isFalse);
+
+      // 再次跳到同一处：仍触发一次揭示（便于滚开后回到原处），但不重复触发全量监听。
+      find.jumpToMatch(1);
+      expect(find.currentIndex, 1);
+      expect(notifications, 1);
+      expect(find.revealRequests.value, initialReveals + 2);
+
+      // 之后点击“下一个”应从跳转后的位置顺延到第 2 处。
+      find.next();
+      expect(find.currentIndex, 2);
+    },
+  );
 }

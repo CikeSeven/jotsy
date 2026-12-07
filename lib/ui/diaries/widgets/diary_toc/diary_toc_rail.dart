@@ -10,6 +10,7 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../models/diary_toc.dart';
+import '../../models/diary_toc_find_highlights.dart';
 
 /// 标题目录的侧边刻度细条（#406 §2）：
 /// - 长度表示层级（一级 9 / 二级 6 / 三级 4，当前 13×2.5 primary）；
@@ -33,11 +34,13 @@ class DiaryTocRail extends StatefulWidget {
     required this.onScrubCancel,
     required this.onHoverEnter,
     required this.onHoverExit,
+    this.findSummary,
   });
 
   final DiaryTocLayout layout;
   final List<DiaryTocHeading> headings;
   final ValueListenable<int> activeIndex;
+  final ValueListenable<DiaryTocFindSummary>? findSummary;
   final Animation<double> railOpacity;
   final bool entranceAllowed;
   final Object? entranceKey;
@@ -216,6 +219,13 @@ class _DiaryTocRailState extends State<DiaryTocRail>
   String _semanticsLabel(BuildContext context) {
     final l10n = context.l10n;
     final count = widget.headings.length;
+    final summary = widget.findSummary?.value;
+    if (summary != null && summary.active) {
+      final total = summary.truncated
+          ? '${summary.totalMatches}+'
+          : '${summary.totalMatches}';
+      return l10n.diaryTocRailSemanticsMatches(count, total);
+    }
     final active = widget.activeIndex.value;
     if (active >= 0 && active < count) {
       return l10n.diaryTocRailSemanticsCurrent(
@@ -241,6 +251,10 @@ class _DiaryTocRailState extends State<DiaryTocRail>
     final unreadColor = colors.onSurfaceVariant.withValues(
       alpha: highContrast ? 0.45 : (isDark ? 0.24 : 0.26),
     );
+    final findMatchColor = colors.tertiary.withValues(
+      alpha: highContrast ? 1.0 : (isDark ? 0.90 : 0.88),
+    );
+    final findListenable = widget.findSummary;
 
     final painter = _DiaryTocRailPainter(
       layout: layout,
@@ -254,21 +268,29 @@ class _DiaryTocRailState extends State<DiaryTocRail>
       primaryColor: colors.primary,
       readColor: readColor,
       unreadColor: unreadColor,
+      findSummary: findListenable,
+      findMatchColor: findMatchColor,
       repaint: Listenable.merge(<Listenable>[
         _entrance,
         _activeTransition,
         widget.railOpacity,
+        if (findListenable != null) findListenable,
       ]),
     );
+
+    final semanticsListenable = findListenable == null
+        ? widget.activeIndex
+        : Listenable.merge(<Listenable>[widget.activeIndex, findListenable]);
 
     return Positioned(
       left: hit.left,
       top: hit.top,
       width: hit.width,
       height: hit.height,
-      child: ValueListenableBuilder<int>(
-        valueListenable: widget.activeIndex,
-        builder: (BuildContext context, int active, Widget? child) {
+      child: ListenableBuilder(
+        listenable: semanticsListenable,
+        builder: (BuildContext context, Widget? child) {
+          final active = widget.activeIndex.value;
           return Semantics(
             container: true,
             button: true,
@@ -385,6 +407,8 @@ class _DiaryTocRailPainter extends CustomPainter {
     required this.primaryColor,
     required this.readColor,
     required this.unreadColor,
+    required this.findSummary,
+    required this.findMatchColor,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -399,6 +423,8 @@ class _DiaryTocRailPainter extends CustomPainter {
   final Color primaryColor;
   final Color readColor;
   final Color unreadColor;
+  final ValueListenable<DiaryTocFindSummary>? findSummary;
+  final Color findMatchColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -425,6 +451,40 @@ class _DiaryTocRailPainter extends CustomPainter {
     final elapsedMs = entrance.value * totalEntranceMs;
     final rightEdgeX = layout.railRightEdge - hitLeft;
     final paint = Paint()..style = PaintingStyle.fill;
+    final summary = findSummary?.value;
+    final findActive = summary != null && summary.active;
+
+    // 首个标题之前（文首）存在查找命中时，在首根刻度上方补一颗前置提示点 + 短横线，
+    // 兼顾彩色与黑白/色弱辨识（全部落在 hitRect 顶部 18dp 留白内，绝不裁切）。
+    if (findActive && summary.hasLeadingMatches) {
+      final leadingCy = math.max(
+        3.0,
+        ticks.first.centerY - layout.pitch - hitTop,
+      );
+      final isLeadingCurrent = summary.isCurrentLeading;
+      final color = isLeadingCurrent ? primaryColor : findMatchColor;
+      paint.color = color.withValues(
+        alpha: (color.a * globalAlpha).clamp(0.0, 1.0),
+      );
+      final barW = isLeadingCurrent ? 10.5 : 7.5;
+      final barH = isLeadingCurrent ? 3.0 : 2.5;
+      final rect = Rect.fromLTWH(
+        rightEdgeX - barW,
+        leadingCy - barH / 2,
+        barW,
+        barH,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          rect,
+          const Radius.circular(DiaryTocLayout.tickRadius),
+        ),
+        paint,
+      );
+      final dotRadius = isLeadingCurrent ? 1.5 : 1.25;
+      final dotCx = rightEdgeX - barW - 1.75 - dotRadius;
+      canvas.drawCircle(Offset(dotCx, leadingCy), dotRadius, paint);
+    }
 
     for (var i = 0; i < ticks.length; i += 1) {
       final tick = ticks[i];
@@ -440,14 +500,33 @@ class _DiaryTocRailPainter extends CustomPainter {
         entryAlpha = ExpressiveMotion.effects.transform(localT).clamp(0.0, 1.0);
       }
 
+      // 细条按层级过滤或抽样后，每根刻度覆盖 [startHeading, endHeading) 全部标题章节；
+      // 首根刻度从 0 起算，确保排在首根 H1/H2 之前的深层标题命中也不会遗漏。
+      var hasMatch = false;
+      var isCurrentMatch = false;
+      if (findActive) {
+        final startHeading = i == 0 ? 0 : tick.headingIndex;
+        final endHeading = i + 1 < ticks.length
+            ? ticks[i + 1].headingIndex
+            : layout.headingCount;
+        final hit = summary.tickHighlightForRange(startHeading, endHeading);
+        hasMatch = hit.hasMatch;
+        isCurrentMatch = hit.isCurrent;
+      }
+
       final prevWidth = i == prev
           ? DiaryTocLayout.activeTickWidth
           : tick.restWidth;
       final currWidth = i == curr
           ? DiaryTocLayout.activeTickWidth
           : tick.restWidth;
-      final width =
+      var width =
           (lerpDouble(prevWidth, currWidth, spatialT) ?? currWidth) * scaleX;
+      if (isCurrentMatch) {
+        width = 10.5 * scaleX;
+      } else if (hasMatch) {
+        width = math.max(width, 9.0 * scaleX);
+      }
       if (width <= 0.2) continue;
 
       final prevHeight = i == prev
@@ -456,11 +535,23 @@ class _DiaryTocRailPainter extends CustomPainter {
       final currHeight = i == curr
           ? DiaryTocLayout.activeTickHeight
           : DiaryTocLayout.restTickHeight;
-      final height = lerpDouble(prevHeight, currHeight, effectsT) ?? currHeight;
+      var height = lerpDouble(prevHeight, currHeight, effectsT) ?? currHeight;
+      if (isCurrentMatch) {
+        height = 3.0;
+      } else if (hasMatch) {
+        height = math.max(height, 2.5);
+      }
 
-      final prevColor = _colorFor(i, prev);
-      final currColor = _colorFor(i, curr);
-      final color = Color.lerp(prevColor, currColor, effectsT) ?? currColor;
+      final Color color;
+      if (isCurrentMatch) {
+        color = primaryColor;
+      } else if (hasMatch) {
+        color = findMatchColor;
+      } else {
+        final prevColor = _colorFor(i, prev);
+        final currColor = _colorFor(i, curr);
+        color = Color.lerp(prevColor, currColor, effectsT) ?? currColor;
+      }
 
       paint.color = color.withValues(
         alpha: (color.a * globalAlpha * entryAlpha).clamp(0.0, 1.0),
@@ -479,6 +570,14 @@ class _DiaryTocRailPainter extends CustomPainter {
         ),
         paint,
       );
+
+      // 含关键词命中的刻度左侧追加圆点（总宽 <= 15.25dp，严格落在 16dp 视觉盒内；
+      // 形态 + 色彩双区分，黑白主题与色弱用户同样一目了然）。
+      if (hasMatch || isCurrentMatch) {
+        final dotRadius = isCurrentMatch ? 1.5 : 1.25;
+        final dotCx = rightEdgeX - width - 1.75 - dotRadius;
+        canvas.drawCircle(Offset(dotCx, cy), dotRadius, paint);
+      }
     }
   }
 
@@ -495,5 +594,7 @@ class _DiaryTocRailPainter extends CustomPainter {
       oldDelegate.hitLeft != hitLeft ||
       oldDelegate.primaryColor != primaryColor ||
       oldDelegate.readColor != readColor ||
-      oldDelegate.unreadColor != unreadColor;
+      oldDelegate.unreadColor != unreadColor ||
+      oldDelegate.findSummary != findSummary ||
+      oldDelegate.findMatchColor != findMatchColor;
 }

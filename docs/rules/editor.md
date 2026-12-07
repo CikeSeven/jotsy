@@ -59,7 +59,7 @@
 - 必须：嵌入块（含并排小图）的方向键 / Home / End 导航与扩选经 `diary_embed_navigation.dart`（文字块跨入方向按 `textDirection()` 换算），跨嵌入块选区的间隙裁切与范围删除经 `diary_embed_selection.dart`（保证扩选、复制、剪切与删除对间隙端点口径一致）；拖动光标落点、浮动光标边缘滚动与并排小图可见范围同步经 `DiaryEmbedSelectable`、`DiaryFloatingCursorRelay` 与 `diaryVisibleBlockRange`。
 
 ## 查找与替换
-- 必须：正文查找与替换（#231）只经 `DiaryFindReplace`；逐块匹配、不跨块，只读正文能查不能换。
+- 必须：正文查找与替换（#231）只经 `DiaryFindReplace`；逐块匹配、不跨块，只读正文能查不能换；按位置直达匹配只经 `DiaryFindReplace.jumpToMatch`（#504），同步锚点与当前项且不动正文选区、不弹键盘。
 - 必须：一次替换、一次全部替换各一步撤销，不动正文选区。
 - 禁止：改用上游 `SearchServiceV3`（全部替换会拆成多步撤销）；把高亮写进文档或借正文选区表示当前匹配。
 - 必须：从搜索结果打开经 `openDiaryPage(findQuery:)`，正文里没有命中时不打开、不弹键盘。

@@ -27216,6 +27216,49 @@
   "@diaryTocPinToSidebar": {
     "description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."
   },
+  "diaryTocFindLeading": "Beginning",
+  "@diaryTocFindLeading": {
+    "description": "Table of contents entry for search matches located before the first heading."
+  },
+  "diaryTocSectionMatches": "{title}, {count, plural, =1{1 match} other{{count} matches}}",
+  "@diaryTocSectionMatches": {
+    "description": "Screen-reader label for a table of contents section row that contains search matches.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryTocRailSemanticsMatches": "{count, plural, =1{Contents, 1 heading, {matches} search matches} other{Contents, {count} headings, {matches} search matches}}",
+  "@diaryTocRailSemanticsMatches": {
+    "description": "Screen-reader label for the diary heading table of contents rail when in-diary search has matches.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "matches": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "diaryFindRailSemantics": "Search match positions, {current} of {total}",
+  "@diaryFindRailSemantics": {
+    "description": "Screen-reader label for the right-edge proportional search match overview rail.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
   "diaryPreviewStyleHeadingToc": "Heading contents",
   "@diaryPreviewStyleHeadingToc": {
     "description": "Preview style reading behavior toggle title for the diary heading table of contents."

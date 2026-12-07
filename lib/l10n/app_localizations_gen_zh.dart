@@ -18732,6 +18732,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryTocPinToSidebar => '固定在侧边';
 
   @override
+  String get diaryTocFindLeading => '开头';
+
+  @override
+  String diaryTocSectionMatches(String title, int count) {
+    return '$title，$count 处匹配';
+  }
+
+  @override
+  String diaryTocRailSemanticsMatches(int count, String matches) {
+    return '目录，$count 个标题，共 $matches 处搜索匹配';
+  }
+
+  @override
+  String diaryFindRailSemantics(String current, String total) {
+    return '关键词位置，第 $current/$total 处';
+  }
+
+  @override
   String get diaryPreviewStyleHeadingToc => '标题目录';
 
   @override

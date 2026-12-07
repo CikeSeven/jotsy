@@ -33287,6 +33287,30 @@ abstract class AppLocalizations {
   /// **'Pin to side'**
   String get diaryTocPinToSidebar;
 
+  /// Table of contents entry for search matches located before the first heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginning'**
+  String get diaryTocFindLeading;
+
+  /// Screen-reader label for a table of contents section row that contains search matches.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {count, plural, =1{1 match} other{{count} matches}}'**
+  String diaryTocSectionMatches(String title, int count);
+
+  /// Screen-reader label for the diary heading table of contents rail when in-diary search has matches.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Contents, 1 heading, {matches} search matches} other{Contents, {count} headings, {matches} search matches}}'**
+  String diaryTocRailSemanticsMatches(int count, String matches);
+
+  /// Screen-reader label for the right-edge proportional search match overview rail.
+  ///
+  /// In en, this message translates to:
+  /// **'Search match positions, {current} of {total}'**
+  String diaryFindRailSemantics(String current, String total);
+
   /// Preview style reading behavior toggle title for the diary heading table of contents.
   ///
   /// In en, this message translates to:

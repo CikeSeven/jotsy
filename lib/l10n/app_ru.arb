@@ -27216,6 +27216,49 @@
   "@diaryTocPinToSidebar": {
     "description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."
   },
+  "diaryTocFindLeading": "Начало",
+  "@diaryTocFindLeading": {
+    "description": "Table of contents entry for search matches located before the first heading."
+  },
+  "diaryTocSectionMatches": "{title}, {count, plural, one{{count} совпадение} few{{count} совпадения} many{{count} совпадений} other{{count} совпадения}}",
+  "@diaryTocSectionMatches": {
+    "description": "Screen-reader label for a table of contents section row that contains search matches.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryTocRailSemanticsMatches": "{count, plural, one{Оглавление, {count} заголовок, совпадений: {matches}} few{Оглавление, {count} заголовка, совпадений: {matches}} many{Оглавление, {count} заголовков, совпадений: {matches}} other{Оглавление, {count} заголовка, совпадений: {matches}}}",
+  "@diaryTocRailSemanticsMatches": {
+    "description": "Screen-reader label for the diary heading table of contents rail when in-diary search has matches.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "matches": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "diaryFindRailSemantics": "Позиции совпадений, {current} из {total}",
+  "@diaryFindRailSemantics": {
+    "description": "Screen-reader label for the right-edge proportional search match overview rail.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
   "diaryPreviewStyleHeadingToc": "Оглавление по заголовкам",
   "@diaryPreviewStyleHeadingToc": {
     "description": "Preview style reading behavior toggle title for the diary heading table of contents."

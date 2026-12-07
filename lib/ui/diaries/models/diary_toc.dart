@@ -147,6 +147,7 @@ class DiaryTocLayout {
     required this.cardWidth,
     required this.cardLeft,
     required this.cardHeaderHeight,
+    required this.cardExtraTopHeight,
     required this.cardRowHeight,
     required this.cardHeight,
     required this.cardMinTop,
@@ -157,6 +158,7 @@ class DiaryTocLayout {
     required this.sidebarWidth,
     required this.sidebarMaxHeight,
     required this.sidebarHeaderHeight,
+    required this.sidebarExtraTopHeight,
     required this.sidebarRowHeight,
     required this.headingCount,
   });
@@ -197,6 +199,7 @@ class DiaryTocLayout {
   final double cardWidth;
   final double cardLeft;
   final double cardHeaderHeight;
+  final double cardExtraTopHeight;
   final double cardRowHeight;
   final double cardHeight;
   final double cardMinTop;
@@ -207,6 +210,7 @@ class DiaryTocLayout {
   final double sidebarWidth;
   final double sidebarMaxHeight;
   final double sidebarHeaderHeight;
+  final double sidebarExtraTopHeight;
   final double sidebarRowHeight;
   final int headingCount;
 
@@ -225,6 +229,7 @@ class DiaryTocLayout {
     required bool editing,
     required double textScale,
     required bool isDesktop,
+    bool hasLeadingFindMatches = false,
   }) {
     final w = viewportSize.width;
     final h = viewportSize.height;
@@ -320,12 +325,22 @@ class DiaryTocLayout {
     final maxAllowedWidth = math.max(180.0, w - 72.0);
     final cardWidth = math.min(scaledWidth, maxAllowedWidth);
     final cardHeaderHeight = (48.0 * scale).roundToDouble().clamp(48.0, 72.0);
+    final cardExtraTopHeight = hasLeadingFindMatches
+        ? (36.0 * scale).roundToDouble().clamp(36.0, 52.0)
+        : 0.0;
     final cardRowHeight = (40.0 * scale).roundToDouble().clamp(40.0, 68.0);
     final cardContentHeight =
-        cardHeaderHeight + headings.length * cardRowHeight + cardBottomPadding;
+        cardHeaderHeight +
+        cardExtraTopHeight +
+        headings.length * cardRowHeight +
+        cardBottomPadding;
     final cardMinTop = topCover + (isDesktop ? 12.0 : 8.0);
     final cardMaxBottom = h - math.max(16.0, bottomCardMargin);
-    final minCardHeight = cardHeaderHeight + cardRowHeight + cardBottomPadding;
+    final minCardHeight =
+        cardHeaderHeight +
+        cardExtraTopHeight +
+        cardRowHeight +
+        cardBottomPadding;
     final maxCardHeight = math.max(minCardHeight, cardMaxBottom - cardMinTop);
     final cardHeight = math.min(cardContentHeight, maxCardHeight);
     final cardScrollable = cardContentHeight > maxCardHeight + 0.5;
@@ -347,6 +362,9 @@ class DiaryTocLayout {
       36.0,
       56.0,
     );
+    final sidebarExtraTopHeight = hasLeadingFindMatches
+        ? (34.0 * scale).roundToDouble().clamp(34.0, 50.0)
+        : 0.0;
     final sidebarRowHeight = (36.0 * scale).roundToDouble().clamp(36.0, 60.0);
 
     return DiaryTocLayout(
@@ -369,6 +387,7 @@ class DiaryTocLayout {
       cardWidth: cardWidth,
       cardLeft: cardLeft,
       cardHeaderHeight: cardHeaderHeight,
+      cardExtraTopHeight: cardExtraTopHeight,
       cardRowHeight: cardRowHeight,
       cardHeight: cardHeight,
       cardMinTop: cardMinTop,
@@ -379,6 +398,7 @@ class DiaryTocLayout {
       sidebarWidth: sidebarFixedWidth,
       sidebarMaxHeight: sidebarMaxHeight,
       sidebarHeaderHeight: sidebarHeaderHeight,
+      sidebarExtraTopHeight: sidebarExtraTopHeight,
       sidebarRowHeight: sidebarRowHeight,
       headingCount: headings.length,
     );
@@ -423,9 +443,11 @@ class DiaryTocLayout {
     return ticks[index].headingIndex;
   }
 
-  /// 列表可视区高度（卡片总高减去表头与底部留白）。
-  double get cardListViewportHeight =>
-      math.max(0.0, cardHeight - cardHeaderHeight - cardBottomPadding);
+  /// 列表可视区高度（卡片总高减去表头、文首命中条与底部留白）。
+  double get cardListViewportHeight => math.max(
+    0.0,
+    cardHeight - cardHeaderHeight - cardExtraTopHeight - cardBottomPadding,
+  );
 
   /// 打开卡片时，非超高卡片把 [anchorHeadingIndex]（被按刻度）对准手指；
   /// 超高可滚动卡片优先把 [scrollToHeadingIndex]（常驻/悬停时为当前阅读行，
@@ -446,7 +468,10 @@ class DiaryTocLayout {
     final double initialScrollOffset;
     if (!cardScrollable) {
       final ideal =
-          tickY - (cardHeaderHeight + (safeAnchor + 0.5) * cardRowHeight);
+          tickY -
+          (cardHeaderHeight +
+              cardExtraTopHeight +
+              (safeAnchor + 0.5) * cardRowHeight);
       final maxTop = math.max(cardMinTop, cardMaxBottom - cardHeight);
       top = ideal.clamp(cardMinTop, maxTop);
       initialScrollOffset = 0;

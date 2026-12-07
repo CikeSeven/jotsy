@@ -27216,6 +27216,49 @@
   "@diaryTocPinToSidebar": {
     "description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."
   },
+  "diaryTocFindLeading": "开头",
+  "@diaryTocFindLeading": {
+    "description": "Table of contents entry for search matches located before the first heading."
+  },
+  "diaryTocSectionMatches": "{title}，{count} 处匹配",
+  "@diaryTocSectionMatches": {
+    "description": "Screen-reader label for a table of contents section row that contains search matches.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryTocRailSemanticsMatches": "目录，{count} 个标题，共 {matches} 处搜索匹配",
+  "@diaryTocRailSemanticsMatches": {
+    "description": "Screen-reader label for the diary heading table of contents rail when in-diary search has matches.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "matches": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "diaryFindRailSemantics": "关键词位置，第 {current}/{total} 处",
+  "@diaryFindRailSemantics": {
+    "description": "Screen-reader label for the right-edge proportional search match overview rail.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
   "diaryPreviewStyleHeadingToc": "标题目录",
   "@diaryPreviewStyleHeadingToc": {
     "description": "Preview style reading behavior toggle title for the diary heading table of contents."

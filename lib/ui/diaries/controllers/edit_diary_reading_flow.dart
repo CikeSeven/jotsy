@@ -426,6 +426,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
     BuildContext context, {
     required _ReadingFrame frame,
     required bool tocEnabled,
+    required bool findOverviewEnabled,
     required Widget child,
   }) {
     final resolved = frame.resolved;
@@ -489,6 +490,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
                     return DiaryTocOverlay(
                       controller: _readingToc,
                       enabled: tocEnabled,
+                      findOverviewEnabled: findOverviewEnabled,
                       contentMaxWidth: resolved.maxContentWidth,
                       contentHorizontalPadding: resolved.horizontalPadding,
                       editing: true,

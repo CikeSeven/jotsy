@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../app/theme/expressive_motion.dart';
 import '../models/diary_toc.dart';
+import '../models/diary_toc_find_highlights.dart';
 import '../widgets/diary_toc/diary_toc_glow.dart';
 import 'diary_editor_controller.dart';
+import 'diary_find_replace.dart';
 import 'diary_toc_scroll_targets.dart';
 
 /// 标题目录的状态与业务编排控制器（#406）。
@@ -44,6 +47,10 @@ class DiaryTocController {
   /// 浮动目录卡片是否正在打开（预览页据此隐藏回到顶部按钮并锁定浮岛不收起）。
   final ValueNotifier<bool> cardOpen = ValueNotifier<bool>(false);
 
+  /// 正文查找结果在标题目录与全文比例条上的聚合快照（#504）。
+  final ValueNotifier<DiaryTocFindSummary> findSummary =
+      ValueNotifier<DiaryTocFindSummary>(DiaryTocFindSummary.empty);
+
   /// 覆盖层注入的顶部遮挡高度查询（相对滚动视口顶部，经 `FloatingTopBarCover`）。
   double Function()? topCoverInViewportProvider;
 
@@ -51,11 +58,14 @@ class DiaryTocController {
   VoidCallback? _onToggleOverlay;
   VoidCallback? _onCloseOverlay;
 
+  final DiaryTocFindTracker _findTracker = DiaryTocFindTracker();
+  DiaryFindReplace? _boundFind;
   StreamSubscription<af.EditorTransactionValue>? _docSub;
   Timer? _debounceTimer;
   int _jumpSeq = 0;
   int? _lockedActiveDuringJump;
   bool _postFrameSyncScheduled = false;
+  bool _postFrameFindSyncScheduled = false;
   bool _postFrameCardOpenScheduled = false;
   bool? _queuedCardOpen;
   bool _disposed = false;
@@ -63,7 +73,10 @@ class DiaryTocController {
   void _bindEditor(DiaryEditorController controller) {
     _docSub?.cancel();
     _docSub = null;
+    _boundFind?.removeListener(_onFindChanged);
     _editorController = controller;
+    _boundFind = controller.find..addListener(_onFindChanged);
+    _findTracker.reset();
     if (editing) {
       _docSub = controller.state.transactionStream.listen(_onTransaction);
     }
@@ -160,7 +173,38 @@ class DiaryTocController {
     } else {
       scrollTarget.onHeadingsChanged(headings.value);
     }
+    _syncFindSummary(deferIfBuilding: true);
     scheduleMetricsSync();
+  }
+
+  void _onFindChanged() {
+    if (_disposed) return;
+    _syncFindSummary(deferIfBuilding: true);
+  }
+
+  void _syncFindSummary({required bool deferIfBuilding}) {
+    if (_disposed) return;
+    if (deferIfBuilding &&
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
+      if (_postFrameFindSyncScheduled) return;
+      _postFrameFindSyncScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _postFrameFindSyncScheduled = false;
+        if (!_disposed) {
+          _syncFindSummary(deferIfBuilding: false);
+        }
+      });
+      return;
+    }
+    final next = _findTracker.update(
+      root: _editorController.document.root,
+      headings: headings.value,
+      find: _editorController.find,
+    );
+    if (!identical(findSummary.value, next)) {
+      findSummary.value = next;
+    }
   }
 
   /// 视口尺寸变化或折叠状态变化时标记测量失效并在帧尾刷新。
@@ -243,6 +287,45 @@ class DiaryTocController {
     }
   }
 
+  /// 直接跳转到第 [matchIndex] 处查找匹配，同步更新查找栏计数与当前高亮
+  /// （不动正文选区、不弹键盘），并取消进行中的章节跳转锁。
+  void jumpToFindMatch(int matchIndex) {
+    if (_disposed) return;
+    _jumpSeq += 1;
+    _lockedActiveDuringJump = null;
+    glow.clear();
+    _editorController.find.jumpToMatch(matchIndex);
+    scheduleMetricsSync();
+  }
+
+  /// 点击目录某节：查找开启且该节存在匹配时直达该节首处匹配并同步查找栏；
+  /// 否则沿用原本跳到章节标题的行为。
+  Future<void> selectHeadingOrMatch(
+    int index, {
+    required bool isDesktop,
+    required bool reduced,
+  }) async {
+    if (_disposed) return;
+    final summary = findSummary.value;
+    if (summary.active) {
+      final matchIndex = summary.firstMatchForHeading(index);
+      if (matchIndex >= 0) {
+        jumpToFindMatch(matchIndex);
+        return;
+      }
+    }
+    await jumpToIndex(index, isDesktop: isDesktop, reduced: reduced);
+  }
+
+  /// 点击文首（首个标题之前）命中入口：跳到第一处文首匹配。
+  void selectLeadingFindMatch() {
+    if (_disposed) return;
+    final matchIndex = findSummary.value.leadingFirstMatchIndex;
+    if (matchIndex >= 0) {
+      jumpToFindMatch(matchIndex);
+    }
+  }
+
   /// 桌面快捷键 `Alt + ↑ / ↓`：跳到上一节 / 下一节标题。
   Future<void> jumpStep(
     int delta, {
@@ -293,6 +376,8 @@ class DiaryTocController {
     _disposed = true;
     _debounceTimer?.cancel();
     _docSub?.cancel();
+    _boundFind?.removeListener(_onFindChanged);
+    _boundFind = null;
     scrollTarget.scrollListenable.removeListener(_onScrollChanged);
     scrollTarget.dispose();
     glow.clear();
@@ -301,5 +386,6 @@ class DiaryTocController {
     progressPercent.dispose();
     longEnoughForRail.dispose();
     cardOpen.dispose();
+    findSummary.dispose();
   }
 }

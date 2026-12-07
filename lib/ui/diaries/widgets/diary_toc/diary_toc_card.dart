@@ -13,6 +13,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../widgets/expressive_menu/expressive_menu_surface.dart';
 import '../../../widgets/glass/glass_surface.dart';
 import '../../models/diary_toc.dart';
+import '../../models/diary_toc_find_highlights.dart';
+import 'diary_toc_find_widgets.dart';
 import 'diary_toc_track_painter.dart';
 
 /// 标题目录的浮动毛玻璃卡片（#406 §3）：
@@ -40,16 +42,20 @@ class DiaryTocCard extends StatefulWidget {
     required this.onHoverEnter,
     required this.onHoverExit,
     this.onPinToSidebar,
+    this.findSummary,
+    this.onSelectLeadingMatch,
   });
 
   final DiaryTocLayout layout;
   final List<DiaryTocHeading> headings;
   final ValueListenable<int> activeIndex;
   final ValueListenable<int> progressPercent;
+  final ValueListenable<DiaryTocFindSummary>? findSummary;
   final DiaryTocCardPlacement placement;
   final bool focusOnOpen;
   final int? initialHighlightIndex;
   final ValueChanged<int> onSelectHeading;
+  final VoidCallback? onSelectLeadingMatch;
   final VoidCallback onRequestClose;
   final VoidCallback onEscapeClose;
   final VoidCallback onHoverEnter;
@@ -297,11 +303,12 @@ class DiaryTocCardState extends State<DiaryTocCard>
     if (cardBox is! RenderBox || !cardBox.attached || !cardBox.hasSize) {
       return null;
     }
-    final headerH = widget.layout.cardHeaderHeight;
-    final viewH = cardBox.size.height - headerH;
+    final topOffset =
+        widget.layout.cardHeaderHeight + widget.layout.cardExtraTopHeight;
+    final viewH = cardBox.size.height - topOffset;
     if (viewH <= 0) return null;
     final cardLocalY = cardBox.globalToLocal(Offset(0, globalY)).dy;
-    return (localY: cardLocalY - headerH, viewHeight: viewH);
+    return (localY: cardLocalY - topOffset, viewHeight: viewH);
   }
 
   /// 细条滑选时由覆盖层逐帧送入全局纵坐标：更新高亮胶囊、触发轻触感、
@@ -561,6 +568,10 @@ class DiaryTocCardState extends State<DiaryTocCard>
       alpha: isDark ? 1.0 : 0.85,
     );
     final pillColor = colors.onSurface.withValues(alpha: isDark ? 0.09 : 0.07);
+    final findListenable = widget.findSummary;
+    final rowListenable = findListenable == null
+        ? widget.activeIndex
+        : Listenable.merge(<Listenable>[widget.activeIndex, findListenable]);
 
     final listContent = NotificationListener<ScrollNotification>(
       // 吞掉目录内部的滚动通知，防止传给外层 FloatingTopBarHost 或翻页器。
@@ -584,17 +595,22 @@ class DiaryTocCardState extends State<DiaryTocCard>
             trackColor: trackColor,
             markerColor: colors.primary,
             pillColor: pillColor,
+            findSummary: findListenable,
+            findMatchColor: colors.tertiary,
             repaint: Listenable.merge(<Listenable>[
               _scrollController,
               _markerY,
               _hasActiveMarker,
               _pillTop,
               _pillAlpha,
+              if (findListenable != null) findListenable,
             ]),
           ),
-          child: ValueListenableBuilder<int>(
-            valueListenable: widget.activeIndex,
-            builder: (BuildContext context, int active, _) {
+          child: ListenableBuilder(
+            listenable: rowListenable,
+            builder: (BuildContext context, _) {
+              final active = widget.activeIndex.value;
+              final summary = findListenable?.value;
               return ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.only(
@@ -608,6 +624,9 @@ class DiaryTocCardState extends State<DiaryTocCard>
                 itemBuilder: (BuildContext context, int index) {
                   final heading = widget.headings[index];
                   final isActive = index == active;
+                  final matchCount = summary?.matchCountForHeading(index) ?? 0;
+                  final isCurrentMatch =
+                      summary?.isCurrentHeading(index) ?? false;
                   final relIndex = (index - _initialFirstVisibleRow).clamp(
                     0,
                     15,
@@ -615,6 +634,8 @@ class DiaryTocCardState extends State<DiaryTocCard>
                   return _TocCardRow(
                     heading: heading,
                     isActive: isActive,
+                    matchCount: matchCount,
+                    isCurrentMatch: isCurrentMatch,
                     relIndex: relIndex,
                     entrance: _rowEntrance,
                     exit: _rowExit,
@@ -652,6 +673,28 @@ class DiaryTocCardState extends State<DiaryTocCard>
                 progressPercent: widget.progressPercent,
                 onPinToSidebar: widget.onPinToSidebar,
               ),
+              if (layout.cardExtraTopHeight > 0 &&
+                  findListenable != null &&
+                  widget.onSelectLeadingMatch != null)
+                ValueListenableBuilder<DiaryTocFindSummary>(
+                  valueListenable: findListenable,
+                  builder:
+                      (BuildContext context, DiaryTocFindSummary summary, _) {
+                        if (!summary.hasLeadingMatches) {
+                          return SizedBox(height: layout.cardExtraTopHeight);
+                        }
+                        return DiaryTocFindLeadingRow(
+                          height: layout.cardExtraTopHeight,
+                          count: summary.leadingMatchCount,
+                          isCurrent: summary.isCurrentLeading,
+                          horizontalPadding: const EdgeInsetsDirectional.only(
+                            start: 12.0,
+                            end: 10.0,
+                          ),
+                          onTap: widget.onSelectLeadingMatch!,
+                        );
+                      },
+                ),
               Expanded(child: listContent),
             ],
           ),
@@ -811,6 +854,8 @@ class _TocCardRow extends StatelessWidget {
   const _TocCardRow({
     required this.heading,
     required this.isActive,
+    required this.matchCount,
+    required this.isCurrentMatch,
     required this.relIndex,
     required this.entrance,
     required this.exit,
@@ -822,6 +867,8 @@ class _TocCardRow extends StatelessWidget {
 
   final DiaryTocHeading heading;
   final bool isActive;
+  final int matchCount;
+  final bool isCurrentMatch;
   final int relIndex;
   final AnimationController entrance;
   final AnimationController exit;
@@ -834,11 +881,14 @@ class _TocCardRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final l10n = context.l10n;
     final isTopLevel = heading.level == 0;
     final style = (textTheme.bodyMedium ?? const TextStyle()).copyWith(
       fontSize: isTopLevel ? 14.5 : 13.5,
-      fontWeight: isTopLevel ? FontWeight.w600 : FontWeight.w500,
-      color: isActive
+      fontWeight: isTopLevel || isCurrentMatch
+          ? FontWeight.w600
+          : FontWeight.w500,
+      color: isActive || isCurrentMatch
           ? colors.primary
           : (isTopLevel ? colors.onSurface : colors.onSurfaceVariant),
       height: 1.25,
@@ -846,8 +896,10 @@ class _TocCardRow extends StatelessWidget {
 
     final row = Semantics(
       button: true,
-      selected: isActive,
-      label: heading.title,
+      selected: isActive || isCurrentMatch,
+      label: matchCount > 0
+          ? l10n.diaryTocSectionMatches(heading.title, matchCount)
+          : heading.title,
       onTap: onTap,
       excludeSemantics: true,
       child: MouseRegion(
@@ -862,14 +914,27 @@ class _TocCardRow extends StatelessWidget {
               start: 32.0 + heading.level * 14.0,
               end: 16.0,
             ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                heading.title,
-                style: style,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      heading.title,
+                      style: style,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                if (matchCount > 0) ...<Widget>[
+                  const SizedBox(width: 6),
+                  DiaryTocFindCountBadge(
+                    count: matchCount,
+                    isCurrent: isCurrentMatch,
+                  ),
+                ],
+              ],
             ),
           ),
         ),

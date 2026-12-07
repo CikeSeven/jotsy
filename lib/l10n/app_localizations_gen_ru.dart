@@ -22274,6 +22274,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryTocPinToSidebar => 'Закрепить сбоку';
 
   @override
+  String get diaryTocFindLeading => 'Начало';
+
+  @override
+  String diaryTocSectionMatches(String title, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count совпадения',
+      many: '$count совпадений',
+      few: '$count совпадения',
+      one: '$count совпадение',
+    );
+    return '$title, $_temp0';
+  }
+
+  @override
+  String diaryTocRailSemanticsMatches(int count, String matches) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Оглавление, $count заголовка, совпадений: $matches',
+      many: 'Оглавление, $count заголовков, совпадений: $matches',
+      few: 'Оглавление, $count заголовка, совпадений: $matches',
+      one: 'Оглавление, $count заголовок, совпадений: $matches',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String diaryFindRailSemantics(String current, String total) {
+    return 'Позиции совпадений, $current из $total';
+  }
+
+  @override
   String get diaryPreviewStyleHeadingToc => 'Оглавление по заголовкам';
 
   @override

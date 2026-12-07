@@ -18964,6 +18964,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryTocPinToSidebar => 'サイドに固定';
 
   @override
+  String get diaryTocFindLeading => '冒頭';
+
+  @override
+  String diaryTocSectionMatches(String title, int count) {
+    return '$title、$count 件一致';
+  }
+
+  @override
+  String diaryTocRailSemanticsMatches(int count, String matches) {
+    return '目次、見出し $count 件、検索一致 $matches 件';
+  }
+
+  @override
+  String diaryFindRailSemantics(String current, String total) {
+    return '検索一致の位置、$current/$total';
+  }
+
+  @override
   String get diaryPreviewStyleHeadingToc => '見出し目次';
 
   @override

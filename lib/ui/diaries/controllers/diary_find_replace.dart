@@ -174,6 +174,22 @@ class DiaryFindReplace extends ChangeNotifier {
   void next() => _step(1);
   void previous() => _step(-1);
 
+  /// 直接跳到第 [index] 处匹配，同步更新当前项与锚点并请求滚动到视野（不动正文选区、
+  /// 不弹键盘）；[index] 越界时忽略。即使本来就停在同一处也会再次触发揭示，方便
+  /// 用户手动滚开后点回原匹配。
+  void jumpToMatch(int index) {
+    _flushPending();
+    if (_matches.isEmpty || index < 0 || index >= _matches.length) return;
+    final changed = _current != index;
+    _current = index;
+    final match = _matches[_current];
+    _anchor = af.Position(path: match.path, offset: match.start);
+    _revealCurrent();
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
   void _step(int delta) {
     _flushPending();
     if (_matches.isEmpty) return;

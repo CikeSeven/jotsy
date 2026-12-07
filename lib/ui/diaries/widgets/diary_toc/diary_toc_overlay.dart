@@ -11,8 +11,10 @@ import '../../../widgets/floating_top_bar/floating_top_bar.dart';
 import '../../../widgets/floating_top_bar/floating_top_bar_host.dart';
 import '../../../widgets/route_entrance_waiter.dart';
 import '../../controllers/diary_toc_controller.dart';
+import '../../models/diary_find_rail_layout.dart';
 import '../../models/diary_toc.dart';
 import '../../providers/diary_preview_style_provider.dart';
+import 'diary_find_rail.dart';
 import 'diary_toc_card.dart';
 import 'diary_toc_rail.dart';
 import 'diary_toc_sidebar.dart';
@@ -34,6 +36,7 @@ class DiaryTocOverlay extends ConsumerStatefulWidget {
     required this.controller,
     required this.enabled,
     required this.contentMaxWidth,
+    this.findOverviewEnabled = false,
     this.contentHorizontalPadding = 16,
     this.embedded = false,
     this.editing = false,
@@ -47,6 +50,9 @@ class DiaryTocOverlay extends ConsumerStatefulWidget {
 
   /// 功能开关与场景门控（设置关闭、长图截图、软键盘升起、非正文视图时为 false）。
   final bool enabled;
+
+  /// 无标题目录或目录未显示时，查找命中是否兜底展示右侧全文比例关键词定位条（#504）。
+  final bool findOverviewEnabled;
   final double? contentMaxWidth;
   final double contentHorizontalPadding;
   final bool embedded;
@@ -100,6 +106,8 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
   double? _measuredTopCover;
   Size? _lastViewportSize;
   bool _topCoverSyncScheduled = false;
+  bool _lastFindActive = false;
+  bool _lastHasLeadingMatches = false;
 
   @override
   void initState() {
@@ -122,6 +130,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
   void didUpdateWidget(DiaryTocOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.findSummary.removeListener(_onFindSummaryChanged);
       oldWidget.controller.detachOverlayActions();
       oldWidget.controller.topCoverInViewportProvider = null;
       _forceResetCard(controller: oldWidget.controller, deferCardOpen: true);
@@ -135,6 +144,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
   @override
   void dispose() {
     final hadCard = _cardMounted || _cardClosing;
+    widget.controller.findSummary.removeListener(_onFindSummaryChanged);
     widget.controller.detachOverlayActions(resetCardOpen: hadCard);
     widget.controller.topCoverInViewportProvider = null;
     _setTopBarLocked(false);
@@ -152,6 +162,26 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
       onToggle: _handleShortcutToggle,
       onClose: () => _closeCard(restoreFocusToRail: false),
     );
+    final summary = widget.controller.findSummary.value;
+    _lastFindActive = summary.active;
+    _lastHasLeadingMatches = summary.hasLeadingMatches;
+    widget.controller.findSummary.addListener(_onFindSummaryChanged);
+  }
+
+  /// 仅在“是否激活查找 / 是否有文首命中行”切换时重建覆盖层；单纯切换当前匹配
+  /// （上/下一个或拖动定位条）由细条与列表局部重绘，零覆盖层重建。
+  void _onFindSummaryChanged() {
+    final summary = widget.controller.findSummary.value;
+    final active = summary.active;
+    final hasLeading = summary.hasLeadingMatches;
+    if (active == _lastFindActive && hasLeading == _lastHasLeadingMatches) {
+      return;
+    }
+    _lastFindActive = active;
+    _lastHasLeadingMatches = hasLeading;
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   /// 查询浮岛盖住本覆盖层顶部的高度（局部像素）：只在布局完成之后调用
@@ -350,12 +380,19 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
       _closeCard(targetHeadingIndex: index, restoreFocusToRail: false);
     }
     unawaited(
-      widget.controller.jumpToIndex(
+      widget.controller.selectHeadingOrMatch(
         index,
         isDesktop: AppPlatform.isDesktop,
         reduced: reduced,
       ),
     );
+  }
+
+  void _selectLeadingFindMatch({required bool closeCard}) {
+    if (closeCard) {
+      _closeCard(targetHeadingIndex: 0, restoreFocusToRail: false);
+    }
+    widget.controller.selectLeadingFindMatch();
   }
 
   void _onRailHoverEnter() {
@@ -417,9 +454,30 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
     }
   }
 
+  Widget _buildFindOverviewFallback(Size viewportSize, double topCover) {
+    final railLayout = DiaryFindRailLayout.compute(
+      viewportSize: viewportSize,
+      topCover: topCover,
+      bottomAvoid: widget.bottomAvoid,
+      contentMaxWidth: widget.contentMaxWidth,
+      contentHorizontalPadding: widget.contentHorizontalPadding,
+      editing: widget.editing,
+    );
+    if (!railLayout.visible) return const SizedBox.shrink();
+    return DiaryFindOverviewRail(
+      layout: railLayout,
+      findSummary: widget.controller.findSummary,
+      onJumpToMatch: widget.controller.jumpToFindMatch,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) {
+    final findSummary = widget.controller.findSummary.value;
+    final showFindFallbackCandidate =
+        widget.findOverviewEnabled && findSummary.active;
+
+    if (!widget.enabled && !showFindFallbackCandidate) {
       if (_cardMounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && !widget.enabled) {
@@ -448,6 +506,19 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
           _scheduleTopCoverSync();
         }
 
+        final topCover = _measuredTopCover ?? fallbackTopCover;
+        if (!widget.enabled) {
+          _latestLayout = null;
+          if (_cardMounted) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && !widget.enabled) {
+                setState(() => _forceResetCard());
+              }
+            });
+          }
+          return _buildFindOverviewFallback(viewportSize, topCover);
+        }
+
         return ListenableBuilder(
           listenable: Listenable.merge(<Listenable>[
             widget.controller.headings,
@@ -455,7 +526,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
           ]),
           builder: (BuildContext context, _) {
             final headings = widget.controller.headings.value;
-            final topCover = _measuredTopCover ?? fallbackTopCover;
+            final currentFindSummary = widget.controller.findSummary.value;
             final layout = DiaryTocLayout.compute(
               headings: headings,
               viewportSize: viewportSize,
@@ -470,6 +541,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
               editing: widget.editing,
               textScale: textScale,
               isDesktop: AppPlatform.isDesktop,
+              hasLeadingFindMatches: currentFindSummary.hasLeadingMatches,
             );
             _latestLayout = layout;
 
@@ -480,6 +552,9 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
                     setState(() => _forceResetCard());
                   }
                 });
+              }
+              if (widget.findOverviewEnabled && currentFindSummary.active) {
+                return _buildFindOverviewFallback(viewportSize, topCover);
               }
               return const SizedBox.shrink();
             }
@@ -500,9 +575,12 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
                     headings: headings,
                     activeIndex: widget.controller.activeIndex,
                     progressPercent: widget.controller.progressPercent,
+                    findSummary: widget.controller.findSummary,
                     focusNode: _sidebarFocusNode,
                     onSelectHeading: (index) =>
                         _selectAndJump(index, closeCard: false),
+                    onSelectLeadingMatch: () =>
+                        _selectLeadingFindMatch(closeCard: false),
                     onCollapseToRail: () => _setSidebarPinned(false),
                   ),
                 ],
@@ -533,6 +611,7 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
                   layout: layout,
                   headings: headings,
                   activeIndex: widget.controller.activeIndex,
+                  findSummary: widget.controller.findSummary,
                   railOpacity: _railOpacity,
                   entranceAllowed: _routeEntered,
                   entranceKey: widget.entranceKey,
@@ -590,11 +669,14 @@ class _DiaryTocOverlayState extends ConsumerState<DiaryTocOverlay>
                     headings: headings,
                     activeIndex: widget.controller.activeIndex,
                     progressPercent: widget.controller.progressPercent,
+                    findSummary: widget.controller.findSummary,
                     placement: placement,
                     focusOnOpen: _focusCardOnOpen,
                     initialHighlightIndex: _cardInitialHighlight,
                     onSelectHeading: (index) =>
                         _selectAndJump(index, closeCard: true),
+                    onSelectLeadingMatch: () =>
+                        _selectLeadingFindMatch(closeCard: true),
                     onRequestClose: () => _closeCard(restoreFocusToRail: false),
                     onEscapeClose: () => _closeCard(restoreFocusToRail: true),
                     onHoverEnter: _onCardHoverEnter,

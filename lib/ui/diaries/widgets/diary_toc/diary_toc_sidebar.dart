@@ -8,6 +8,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../models/diary_toc.dart';
+import '../../models/diary_toc_find_highlights.dart';
+import 'diary_toc_find_widgets.dart';
 import 'diary_toc_track_painter.dart';
 
 /// 宽窗口（expanded ≥ 1024 且右侧留白 ≥ 232dp）右侧常驻透明目录栏（#406 §1）：
@@ -25,14 +27,18 @@ class DiaryTocSidebar extends StatefulWidget {
     required this.focusNode,
     required this.onSelectHeading,
     required this.onCollapseToRail,
+    this.findSummary,
+    this.onSelectLeadingMatch,
   });
 
   final DiaryTocLayout layout;
   final List<DiaryTocHeading> headings;
   final ValueListenable<int> activeIndex;
   final ValueListenable<int> progressPercent;
+  final ValueListenable<DiaryTocFindSummary>? findSummary;
   final FocusNode focusNode;
   final ValueChanged<int> onSelectHeading;
+  final VoidCallback? onSelectLeadingMatch;
   final VoidCallback onCollapseToRail;
 
   @override
@@ -84,7 +90,9 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
       count * rowH,
       math.max(
         0.0,
-        widget.layout.sidebarMaxHeight - widget.layout.sidebarHeaderHeight,
+        widget.layout.sidebarMaxHeight -
+            widget.layout.sidebarHeaderHeight -
+            widget.layout.sidebarExtraTopHeight,
       ),
     );
     final maxScroll = math.max(0.0, count * rowH - viewport);
@@ -297,16 +305,28 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
 
     final listHeight = math.min(
       widget.headings.length * layout.sidebarRowHeight,
-      math.max(0.0, layout.sidebarMaxHeight - layout.sidebarHeaderHeight),
+      math.max(
+        0.0,
+        layout.sidebarMaxHeight -
+            layout.sidebarHeaderHeight -
+            layout.sidebarExtraTopHeight,
+      ),
     );
     final scrollable =
         widget.headings.length * layout.sidebarRowHeight > listHeight + 0.5;
+    final findListenable = widget.findSummary;
+    final rowListenable = findListenable == null
+        ? widget.activeIndex
+        : Listenable.merge(<Listenable>[widget.activeIndex, findListenable]);
 
     return Positioned(
       left: layout.sidebarLeft,
       top: layout.sidebarTop,
       width: layout.sidebarWidth,
-      height: layout.sidebarHeaderHeight + listHeight,
+      height:
+          layout.sidebarHeaderHeight +
+          layout.sidebarExtraTopHeight +
+          listHeight,
       child: Focus(
         focusNode: widget.focusNode,
         onFocusChange: (focused) {
@@ -371,6 +391,28 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
                 ],
               ),
             ),
+            if (layout.sidebarExtraTopHeight > 0 &&
+                findListenable != null &&
+                widget.onSelectLeadingMatch != null)
+              ValueListenableBuilder<DiaryTocFindSummary>(
+                valueListenable: findListenable,
+                builder:
+                    (BuildContext context, DiaryTocFindSummary summary, _) {
+                      if (!summary.hasLeadingMatches) {
+                        return SizedBox(height: layout.sidebarExtraTopHeight);
+                      }
+                      return DiaryTocFindLeadingRow(
+                        height: layout.sidebarExtraTopHeight,
+                        count: summary.leadingMatchCount,
+                        isCurrent: summary.isCurrentLeading,
+                        horizontalPadding: const EdgeInsetsDirectional.only(
+                          start: 12.0,
+                          end: 4.0,
+                        ),
+                        onTap: widget.onSelectLeadingMatch!,
+                      );
+                    },
+              ),
             Expanded(
               child: MouseRegion(
                 onEnter: (_) => _hoveringList = true,
@@ -403,17 +445,22 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
                         trackColor: trackColor,
                         markerColor: colors.primary,
                         pillColor: pillColor,
+                        findSummary: findListenable,
+                        findMatchColor: colors.tertiary,
                         repaint: Listenable.merge(<Listenable>[
                           _scrollController,
                           _markerY,
                           _hasActiveMarker,
                           _pillTop,
                           _pillAlpha,
+                          if (findListenable != null) findListenable,
                         ]),
                       ),
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: widget.activeIndex,
-                        builder: (BuildContext context, int active, _) {
+                      child: ListenableBuilder(
+                        listenable: rowListenable,
+                        builder: (BuildContext context, _) {
+                          final active = widget.activeIndex.value;
+                          final summary = findListenable?.value;
                           return ListView.builder(
                             controller: _scrollController,
                             padding: EdgeInsets.zero,
@@ -426,14 +473,18 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
                               final heading = widget.headings[index];
                               final isActive = index == active;
                               final isTopLevel = heading.level == 0;
+                              final matchCount =
+                                  summary?.matchCountForHeading(index) ?? 0;
+                              final isCurrentMatch =
+                                  summary?.isCurrentHeading(index) ?? false;
                               final style =
                                   (textTheme.bodyMedium ?? const TextStyle())
                                       .copyWith(
                                         fontSize: isTopLevel ? 14.0 : 13.0,
-                                        fontWeight: isTopLevel
+                                        fontWeight: isTopLevel || isCurrentMatch
                                             ? FontWeight.w600
                                             : FontWeight.w500,
-                                        color: isActive
+                                        color: isActive || isCurrentMatch
                                             ? colors.primary
                                             : (isTopLevel
                                                   ? colors.onSurface
@@ -442,8 +493,13 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
                                       );
                               return Semantics(
                                 button: true,
-                                selected: isActive,
-                                label: heading.title,
+                                selected: isActive || isCurrentMatch,
+                                label: matchCount > 0
+                                    ? l10n.diaryTocSectionMatches(
+                                        heading.title,
+                                        matchCount,
+                                      )
+                                    : heading.title,
                                 onTap: () => widget.onSelectHeading(index),
                                 excludeSemantics: true,
                                 child: MouseRegion(
@@ -457,15 +513,28 @@ class _DiaryTocSidebarState extends State<DiaryTocSidebar>
                                         start: 18.0 + heading.level * 14.0,
                                         end: 10.0,
                                       ),
-                                      child: Align(
-                                        alignment:
-                                            AlignmentDirectional.centerStart,
-                                        child: Text(
-                                          heading.title,
-                                          style: style,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                      child: Row(
+                                        children: <Widget>[
+                                          Expanded(
+                                            child: Align(
+                                              alignment: AlignmentDirectional
+                                                  .centerStart,
+                                              child: Text(
+                                                heading.title,
+                                                style: style,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ),
+                                          if (matchCount > 0) ...<Widget>[
+                                            const SizedBox(width: 6),
+                                            DiaryTocFindCountBadge(
+                                              count: matchCount,
+                                              isCurrent: isCurrentMatch,
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
                                   ),

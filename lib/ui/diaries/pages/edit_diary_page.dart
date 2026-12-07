@@ -25,6 +25,7 @@ import '../models/diary_thumbnail_rows.dart';
 import '../widgets/diary_editor/diary_editor.dart';
 import '../widgets/diary_markdown_source/diary_markdown_source_controller.dart';
 import '../widgets/diary_markdown_source/diary_markdown_source_editor.dart';
+import '../widgets/diary_toc/diary_find_overlay.dart';
 import '../widgets/diary_toc/diary_toc_glow.dart';
 import '../widgets/diary_toc/diary_toc_overlay.dart';
 import '../widgets/diary_toc/diary_toc_shortcuts.dart';
@@ -1626,6 +1627,11 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
         !_metaPanelOpen &&
         _mindMapSession == null &&
         !_contentController.blockSelection.isActive;
+    final findOverviewEnabled =
+        !_sourceMode &&
+        !_metaPanelOpen &&
+        _mindMapSession == null &&
+        !_contentController.blockSelection.isActive;
     return AppPageBackground(
       // 阅读式版式与预览页同一背景区域：页面与预览页看起来一样。
       area: _isEditEntry ? AppBackgroundArea.preview : AppBackgroundArea.editor,
@@ -1687,6 +1693,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
                         showDayPhotosMenu: showDayPhotosMenu,
                         aiSuggest: aiSuggest,
                         readingTocEnabled: readingTocEnabled,
+                        findOverviewEnabled: findOverviewEnabled,
                         DiaryEditorDropTarget(
                           enabled:
                               !_saving &&
@@ -2149,12 +2156,14 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
     required bool showDayPhotosMenu,
     required bool aiSuggest,
     required bool readingTocEnabled,
+    required bool findOverviewEnabled,
   }) {
     if (reading != null) {
       return _wrapReadingIslands(
         context,
         frame: reading,
         tocEnabled: readingTocEnabled,
+        findOverviewEnabled: findOverviewEnabled,
         child: editor,
       );
     }
@@ -2185,7 +2194,30 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
           ),
         ],
       ),
-      child: editor,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          editor,
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: Listenable.merge(<Listenable>[
+                _toolbarPanelExtent,
+                _contentController.find.barHeight,
+              ]),
+              builder: (BuildContext context, _) {
+                final bottomCover = _editorBottomCover();
+                return DiaryFindOverviewOverlay(
+                  editorController: _contentController,
+                  enabled: findOverviewEnabled,
+                  contentMaxWidth: AppContentWidth.editor,
+                  editing: true,
+                  bottomAvoid: math.max(72.0, bottomCover + 24.0),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 

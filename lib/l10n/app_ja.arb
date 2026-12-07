@@ -27216,6 +27216,49 @@
   "@diaryTocPinToSidebar": {
     "description": "Tooltip and semantics label for pinning the floating diary contents card back to the wide-window permanent sidebar."
   },
+  "diaryTocFindLeading": "冒頭",
+  "@diaryTocFindLeading": {
+    "description": "Table of contents entry for search matches located before the first heading."
+  },
+  "diaryTocSectionMatches": "{title}、{count} 件一致",
+  "@diaryTocSectionMatches": {
+    "description": "Screen-reader label for a table of contents section row that contains search matches.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "diaryTocRailSemanticsMatches": "目次、見出し {count} 件、検索一致 {matches} 件",
+  "@diaryTocRailSemanticsMatches": {
+    "description": "Screen-reader label for the diary heading table of contents rail when in-diary search has matches.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "matches": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
+  "diaryFindRailSemantics": "検索一致の位置、{current}/{total}",
+  "@diaryFindRailSemantics": {
+    "description": "Screen-reader label for the right-edge proportional search match overview rail.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "12"
+      }
+    }
+  },
   "diaryPreviewStyleHeadingToc": "見出し目次",
   "@diaryPreviewStyleHeadingToc": {
     "description": "Preview style reading behavior toggle title for the diary heading table of contents."

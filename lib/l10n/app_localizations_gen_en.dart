@@ -21434,6 +21434,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryTocPinToSidebar => 'Pin to side';
 
   @override
+  String get diaryTocFindLeading => 'Beginning';
+
+  @override
+  String diaryTocSectionMatches(String title, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches',
+      one: '1 match',
+    );
+    return '$title, $_temp0';
+  }
+
+  @override
+  String diaryTocRailSemanticsMatches(int count, String matches) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Contents, $count headings, $matches search matches',
+      one: 'Contents, 1 heading, $matches search matches',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String diaryFindRailSemantics(String current, String total) {
+    return 'Search match positions, $current of $total';
+  }
+
+  @override
   String get diaryPreviewStyleHeadingToc => 'Heading contents';
 
   @override

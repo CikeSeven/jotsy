@@ -40,6 +40,7 @@ import 'timeline_comments_block.dart';
 import 'timeline_media_widgets.dart';
 import 'timeline_photo_grid.dart';
 import 'timeline_rail.dart';
+import 'timeline_tags_row.dart';
 
 /// 时间线单条日记卡片（对齐设计稿《解剖》《媒体》《动效》《宽屏》）。
 ///
@@ -547,9 +548,15 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
                     const SizedBox(height: 10),
                     TimelineLinkCardEmbed(item: link),
                   ],
-                  if (tl.showTags && item.tags.isNotEmpty) ...<Widget>[
+                  if (tl.showTags &&
+                      tl.tagMax > 0 &&
+                      item.tags.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 10),
-                    _buildTagsRow(context, item.tags, tl.tagMax),
+                    TimelineTagsRow(
+                      tags: item.tags,
+                      maxTags: tl.tagMax,
+                      onTapTag: widget.isSelectionMode ? null : widget.onTapTag,
+                    ),
                   ],
                   const SizedBox(height: 8),
                   _buildFooterRow(context, cardCtx, view, content, l10n),
@@ -824,61 +831,6 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildTagsRow(BuildContext context, List<Tag> tags, int maxTags) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final shown = tags.take(maxTags).toList(growable: false);
-    final rest = tags.length - shown.length;
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 5,
-      children: <Widget>[
-        for (final tag in shown)
-          InkWell(
-            onTap: widget.onTapTag == null ? null : () => widget.onTapTag!(tag),
-            borderRadius: BorderRadius.circular(11),
-            child: Container(
-              height: 22,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colorScheme.secondaryContainer.withValues(alpha: 0.65),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Text(
-                '#${tag.name}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSecondaryContainer,
-                ),
-              ),
-            ),
-          ),
-        if (rest > 0)
-          Container(
-            height: 22,
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Text(
-              '+$rest',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-      ],
     );
   }
 

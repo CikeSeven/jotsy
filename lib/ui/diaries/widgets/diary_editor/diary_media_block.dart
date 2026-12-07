@@ -257,10 +257,13 @@ class _DiaryMediaBlockState extends State<_DiaryMediaBlock>
       case 'audio':
         final audio = DiaryAudioAttachment.tryDecode(data);
         if (audio == null) return Text(context.l10n.recordingPlaybackFailed);
+        final sessionKey = '${node.id}:${audio.path}';
         child = DiaryAudioPlayer(
-          key: ValueKey(audio.path),
+          key: ValueKey(sessionKey),
           recording: audio,
           player: widget.audioPlayer,
+          session: widget.controller.audioPlaybackSession,
+          sessionKey: sessionKey,
           onRename: widget.controller.readOnly
               ? null
               : (name) {

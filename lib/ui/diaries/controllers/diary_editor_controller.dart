@@ -13,6 +13,7 @@ import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../../core/database/content_codec.dart';
 import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../models/diary_link_candidate.dart';
+import 'diary_audio_playback_session.dart';
 import 'diary_block_convert.dart';
 import 'diary_block_selection.dart';
 import 'diary_find_replace.dart';
@@ -105,6 +106,13 @@ class DiaryEditorController extends ChangeNotifier {
 
   /// 正文的查找与替换（编辑页的查找栏，见 [DiaryFindReplace]）。
   late final DiaryFindReplace find = DiaryFindReplace(this);
+
+  DiaryAudioPlaybackSession? _audioPlaybackSession;
+
+  /// 页面会话级录音播放器注册表（懒创建）：允许正在播放的录音块滚出虚拟
+  /// 列表缓存区或重锚后继续播放，并在滚回时无缝衔接进度。
+  DiaryAudioPlaybackSession get audioPlaybackSession =>
+      _audioPlaybackSession ??= DiaryAudioPlaybackSession();
 
   /// 能否插入日记链接（`@`、卡片命令、链接对话框的日记 / 日记本页）；
   /// null 即不能（模板编辑页、只读正文）。见 [DiaryLinkSource]。
@@ -710,12 +718,15 @@ class DiaryEditorController extends ChangeNotifier {
   }
 
   void _releaseStateIfUnused() {
-    if (!_disposeRequested || _views != 0 || state.isDisposed) return;
+    if (!_disposeRequested || _views != 0) return;
     // Flutter 先释放父 State 再卸载子 Element。等本轮同步卸载结束后再释放
-    // 上游 notifier，键盘、选区与块组件才能正常注销各自的监听。更换模板、
-    // 预览翻页和正常返回共用此生命周期，不依赖“还会不会再来一帧”。
+    // 上游 notifier 与录音会话，键盘、选区与录音块组件才能正常注销各自监听。
     scheduleMicrotask(() {
-      if (_views == 0 && !state.isDisposed) state.dispose();
+      if (_views == 0) {
+        _audioPlaybackSession?.dispose();
+        _audioPlaybackSession = null;
+        if (!state.isDisposed) state.dispose();
+      }
     });
   }
 
@@ -723,6 +734,7 @@ class DiaryEditorController extends ChangeNotifier {
   void dispose() {
     if (_disposeRequested) return;
     _disposeRequested = true;
+    _audioPlaybackSession?.pauseAll();
     linkTyping.end();
     blockSelection.dispose();
     find.dispose();

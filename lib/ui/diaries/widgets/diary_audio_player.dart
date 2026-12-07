@@ -8,6 +8,7 @@ import 'package:node_diary/app/theme/expressive_surfaces.dart';
 import 'package:node_diary/core/database/audio_embed_codec.dart';
 import 'package:node_diary/core/services/audio_playback_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_audio_playback_session.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_audio_player_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_audio_waveform.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_audio_player_controls.dart';
@@ -25,11 +26,20 @@ class DiaryAudioPlayer extends StatefulWidget {
     required this.recording,
     this.onRename,
     this.player,
+    this.session,
+    this.sessionKey,
   });
 
   final DiaryAudioAttachment recording;
   final ValueChanged<String>? onRename;
   final AudioPlaybackService? player;
+
+  /// 页面级录音播放会话：传入时正在播放的控制器由会话托管，滚出虚拟列表缓存区
+  /// 后不销毁；未传入时（如独立测试渲染）由组件自身管理生命周期。
+  final DiaryAudioPlaybackSession? session;
+
+  /// 在 [session] 内的唯一键（通常为 `nodeId:path`）；省略时回落到文件路径。
+  final String? sessionKey;
 
   @override
   State<DiaryAudioPlayer> createState() => _DiaryAudioPlayerState();
@@ -39,22 +49,67 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
     with WidgetsBindingObserver {
   late DiaryAudioPlayerController _controller;
   late List<double> _displayWaveform;
+  bool _ownsController = true;
+  String? _boundSessionKey;
   bool _observingLifecycle = false;
   bool _everPlayed = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = DiaryAudioPlayerController(
-      recording: widget.recording,
-      player: widget.player,
-    )..addListener(_syncPlaybackLifecycle);
+    _bindController();
     _displayWaveform = _buildWaveform();
+  }
+
+  void _bindController() {
+    final session = widget.session;
+    if (session != null) {
+      _ownsController = false;
+      _boundSessionKey = widget.sessionKey ?? widget.recording.path;
+      _controller = session.acquire(
+        key: _boundSessionKey!,
+        recording: widget.recording,
+        player: widget.player,
+      );
+    } else {
+      _ownsController = true;
+      _boundSessionKey = null;
+      _controller = DiaryAudioPlayerController(
+        recording: widget.recording,
+        player: widget.player,
+      );
+    }
+    _controller.addListener(_syncPlaybackLifecycle);
+    _everPlayed =
+        _controller.isPlaying ||
+        _controller.isLoading ||
+        _controller.position > Duration.zero;
+    _syncPlaybackLifecycle();
+  }
+
+  void _unbindController(DiaryAudioPlaybackSession? oldSession) {
+    if (_observingLifecycle) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observingLifecycle = false;
+    }
+    if (!_controller.isDisposed) {
+      _controller.removeListener(_syncPlaybackLifecycle);
+    }
+    if (_ownsController) {
+      if (!_controller.isDisposed) {
+        _controller.dispose();
+      }
+    } else if (_boundSessionKey != null) {
+      oldSession?.release(_boundSessionKey!, _controller);
+    }
   }
 
   void _syncPlaybackLifecycle() {
     final playing = _controller.isPlaying;
     if (playing) _everPlayed = true;
+    // 会话托管模式下由 DiaryAudioPlaybackSession 统一监听应用切后台，
+    // 保证录音块滚出缓存区卸载后切后台仍能暂停。
+    if (!_ownsController) return;
     if (playing == _observingLifecycle) return;
     _observingLifecycle = playing;
     if (playing) {
@@ -74,14 +129,11 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
   void didUpdateWidget(DiaryAudioPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.recording.path != oldWidget.recording.path ||
-        widget.player != oldWidget.player) {
-      _controller.removeListener(_syncPlaybackLifecycle);
-      _controller.dispose();
-      _controller = DiaryAudioPlayerController(
-        recording: widget.recording,
-        player: widget.player,
-      )..addListener(_syncPlaybackLifecycle);
-      _syncPlaybackLifecycle();
+        widget.player != oldWidget.player ||
+        !identical(widget.session, oldWidget.session) ||
+        widget.sessionKey != oldWidget.sessionKey) {
+      _unbindController(oldWidget.session);
+      _bindController();
       _displayWaveform = _buildWaveform();
     } else if (widget.recording.waveform != oldWidget.recording.waveform ||
         widget.recording.duration != oldWidget.recording.duration) {
@@ -96,12 +148,7 @@ class _DiaryAudioPlayerState extends State<DiaryAudioPlayer>
 
   @override
   void dispose() {
-    if (_observingLifecycle) {
-      WidgetsBinding.instance.removeObserver(this);
-      _observingLifecycle = false;
-    }
-    _controller.removeListener(_syncPlaybackLifecycle);
-    _controller.dispose();
+    _unbindController(widget.session);
     super.dispose();
   }
 

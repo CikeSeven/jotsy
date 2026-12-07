@@ -108,21 +108,30 @@ class DiaryItemTagRow extends StatelessWidget {
             ),
           ),
         for (final notebook in notebooks)
-          _DiaryNotebookChip(notebook: notebook, scale: scale),
+          DiaryNotebookChip(notebook: notebook, scale: scale),
       ],
     );
   }
 }
 
 /// 卡片里的日记本胶囊：日记本图标 + 名称，尺寸与标签微胶囊一致（随
-/// [scale] 缩放）。颜色与 `NotebookCapsule` 同一套（[notebookAccentColors]：
-/// 设了强调色用它换算的容器色，跟随主题时用主题容器色），胶囊自带底色，
-/// 卡片底色与主题相反时同样可读。只展示，不可点。
-class _DiaryNotebookChip extends StatelessWidget {
-  const _DiaryNotebookChip({required this.notebook, required this.scale});
+/// [scale] 缩放）。列表 / 瀑布流卡片（[DiaryItemTagRow]）与时间线卡片
+/// （`TimelinePostCard`）共用同一套实现。
+///
+/// 颜色与 `NotebookCapsule` 同一套（[notebookAccentColors]：设了强调色用它
+/// 换算的容器色，跟随主题时用主题容器色），胶囊自带底色，卡片底色与主题
+/// 相反或开启玻璃材质时同样可读。只展示，不可点。
+class DiaryNotebookChip extends StatelessWidget {
+  const DiaryNotebookChip({
+    super.key,
+    required this.notebook,
+    this.scale = 1,
+    this.borderRadius = 6,
+  });
 
   final DiaryNotebookRef notebook;
   final double scale;
+  final double borderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +141,7 @@ class _DiaryNotebookChip extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 7 * scale, vertical: 2 * scale),
       decoration: BoxDecoration(
         color: accent.container,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(borderRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -143,7 +152,7 @@ class _DiaryNotebookChip extends StatelessWidget {
             color: accent.onContainer,
           ),
           SizedBox(width: 4 * scale),
-          // 名称最长 60 字：Wrap 给出的最大宽度内省略，不撑破卡片。
+          // 名称最长 60 字：在父级给出的最大宽度内省略，不撑破卡片。
           Flexible(
             child: Text(
               notebook.name,

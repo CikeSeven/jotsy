@@ -16,6 +16,7 @@ import 'package:node_diary/ui/diaries/models/diary_mood_palette.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_post_content.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_rows.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_timeline_stats.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_item_tag_row.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_comments_block.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_date_anchor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_floating_pills.dart';
@@ -23,6 +24,8 @@ import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_jump_sheet
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_media_widgets.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_post_card.dart';
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
+import 'package:node_diary/ui/notebooks/models/notebook_icon.dart';
+import 'package:node_diary/ui/notebooks/widgets/notebook_cover_parts.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
@@ -33,6 +36,10 @@ DiaryWithTags _buildDiary({
   required DateTime at,
   String? contentJson,
   String? mood,
+  String? weather,
+  String? weatherIconCode,
+  bool isPinned = false,
+  List<DiaryNotebookRef> notebooks = const <DiaryNotebookRef>[],
 }) {
   return DiaryWithTags(
     diary: Diary(
@@ -46,10 +53,18 @@ DiaryWithTags _buildDiary({
       updatedAt: at,
       isArchived: false,
       isDeleted: false,
-      isPinned: false,
-      metadata: jsonEncode(<String, Object?>{'mood': ?mood}),
+      isPinned: isPinned,
+      metadata: jsonEncode(<String, Object?>{
+        'mood': ?mood,
+        if (weather != null || weatherIconCode != null)
+          'context': <String, Object?>{
+            'weather': ?weather,
+            'weatherIconCode': ?weatherIconCode,
+          },
+      }),
     ),
     tags: const <Tag>[Tag(id: 1, name: 'Morning', color: 0xFF2E9488)],
+    notebooks: notebooks,
   );
 }
 
@@ -543,6 +558,262 @@ void main() {
       await tester.pump();
       final icon = tester.widget<FaIcon>(find.byType(FaIcon).first);
       expect(icon.icon, FontAwesomeIcons.arrowDown.data);
+    },
+  );
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'TimelinePostCard notebook badge follows notebook accent color and icon in $brightness',
+      (WidgetTester tester) async {
+        const seedColor = 0xFFE53935;
+        final now = DateTime(2026, 12, 5, 22, 54);
+        final item = _buildDiary(
+          id: 101,
+          title: 'Reading notes',
+          body: 'Notes from today.',
+          at: now,
+          weather: 'Fog 4°C',
+          weatherIconCode: '501',
+          notebooks: const <DiaryNotebookRef>[
+            DiaryNotebookRef(
+              id: 'nb_red',
+              name: 'Reading',
+              icon: 'plane',
+              color: seedColor,
+            ),
+          ],
+        );
+        final row = TimelinePostRow(
+          item: item,
+          groupDate: DateTime(2026, 12, 5),
+          isToday: true,
+          isLatestPost: true,
+          connectTop: false,
+          connectBottom: false,
+          postIndex: 0,
+        );
+
+        await tester.pumpWidget(
+          _wrapApp(
+            brightness: brightness,
+            disableAnimations: true,
+            child: SizedBox(
+              width: 380,
+              child: TimelinePostCard(
+                row: row,
+                timelineStyle: DiaryTimelineStyle.defaults,
+                behavior: const DiaryTimelineBehavior(),
+                moodPalette: DiaryMoodPalette.defaults,
+                now: now,
+                isSelectionMode: false,
+                isSelected: false,
+                isReadingActive: false,
+                swipeArchiveEnabled: false,
+                commentsEnabled: false,
+                commentCount: 0,
+                overrideComments: const <TimelineCommentPreviewData>[],
+                onTap: (_, _) {},
+                onLongPress: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final chipFinder = find.byType(DiaryNotebookChip);
+        expect(chipFinder, findsOneWidget);
+
+        final scheme = Theme.of(tester.element(chipFinder)).colorScheme;
+        final expectedAccent = notebookAccentColors(seedColor, scheme);
+
+        final container = tester.widget<Container>(
+          find.descendant(of: chipFinder, matching: find.byType(Container)),
+        );
+        final decoration = container.decoration! as BoxDecoration;
+        expect(decoration.color, expectedAccent.container);
+
+        final icon = tester.widget<FaIcon>(
+          find.descendant(of: chipFinder, matching: find.byType(FaIcon)),
+        );
+        expect(icon.icon, NotebookIcon.plane.data.data);
+        expect(icon.color, expectedAccent.onContainer);
+
+        final label = tester.widget<Text>(
+          find.descendant(of: chipFinder, matching: find.text('Reading')),
+        );
+        expect(label.style?.color, expectedAccent.onContainer);
+
+        // 带天气时日记本胶囊仍应紧贴卡片内容右缘，不再被 Flexible + Spacer 推离右缘。
+        final cardRight = tester.getRect(find.byType(TimelinePostCard)).right;
+        final chipRight = tester.getRect(chipFinder).right;
+        expect(cardRight - chipRight, lessThan(24));
+      },
+    );
+
+    testWidgets(
+      'TimelinePostCard notebook badge falls back to theme accent and default icon when unset in $brightness',
+      (WidgetTester tester) async {
+        final now = DateTime(2026, 12, 5, 22, 54);
+        final item = _buildDiary(
+          id: 102,
+          title: 'Daily log',
+          body: 'Simple day.',
+          at: now,
+          notebooks: const <DiaryNotebookRef>[
+            DiaryNotebookRef(
+              id: 'nb_default',
+              name: 'Daily',
+              icon: 'nonexistent_icon',
+            ),
+          ],
+        );
+        final row = TimelinePostRow(
+          item: item,
+          groupDate: DateTime(2026, 12, 5),
+          isToday: true,
+          isLatestPost: true,
+          connectTop: false,
+          connectBottom: false,
+          postIndex: 0,
+        );
+
+        await tester.pumpWidget(
+          _wrapApp(
+            brightness: brightness,
+            disableAnimations: true,
+            child: TimelinePostCard(
+              row: row,
+              timelineStyle: DiaryTimelineStyle.defaults,
+              behavior: const DiaryTimelineBehavior(),
+              moodPalette: DiaryMoodPalette.defaults,
+              now: now,
+              isSelectionMode: false,
+              isSelected: false,
+              isReadingActive: false,
+              swipeArchiveEnabled: false,
+              commentsEnabled: false,
+              commentCount: 0,
+              overrideComments: const <TimelineCommentPreviewData>[],
+              onTap: (_, _) {},
+              onLongPress: (_) {},
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final chipFinder = find.byType(DiaryNotebookChip);
+        expect(chipFinder, findsOneWidget);
+
+        final scheme = Theme.of(tester.element(chipFinder)).colorScheme;
+        final container = tester.widget<Container>(
+          find.descendant(of: chipFinder, matching: find.byType(Container)),
+        );
+        final decoration = container.decoration! as BoxDecoration;
+        expect(decoration.color, scheme.primaryContainer);
+
+        final icon = tester.widget<FaIcon>(
+          find.descendant(of: chipFinder, matching: find.byType(FaIcon)),
+        );
+        expect(icon.icon, NotebookIcon.fallback.data.data);
+        expect(icon.color, scheme.onPrimaryContainer);
+      },
+    );
+  }
+
+  testWidgets(
+    'TimelinePostCard hides notebook badge when showNotebook is false and ellipsizes long names without overflow',
+    (WidgetTester tester) async {
+      final now = DateTime(2026, 12, 5, 22, 54);
+      final item = _buildDiary(
+        id: 103,
+        title: 'Narrow card boundary test',
+        body: 'Body text.',
+        at: now,
+        weather: 'Partly cloudy with heavy afternoon rain 18°C',
+        weatherIconCode: '305',
+        isPinned: true,
+        notebooks: const <DiaryNotebookRef>[
+          DiaryNotebookRef(
+            id: 'nb_long',
+            name: 'A very long notebook name that must ellipsize cleanly',
+            icon: 'bookOpen',
+            color: 0xFF2E7D32,
+          ),
+        ],
+      );
+      final row = TimelinePostRow(
+        item: item,
+        groupDate: DateTime(2026, 12, 5),
+        isToday: true,
+        isLatestPost: true,
+        connectTop: false,
+        connectBottom: false,
+        postIndex: 0,
+      );
+
+      // 极窄卡片 + 带日期时间戳 + 长天气 + 置顶 + 超长日记本名：无溢出且不超出卡片右缘。
+      await tester.pumpWidget(
+        _wrapApp(
+          disableAnimations: true,
+          child: SizedBox(
+            width: 260,
+            child: TimelinePostCard(
+              row: row,
+              timelineStyle: const DiaryTimelineStyle(
+                anchor: TimelineAnchorStyle.none,
+              ),
+              behavior: const DiaryTimelineBehavior(),
+              moodPalette: DiaryMoodPalette.defaults,
+              now: now,
+              isSelectionMode: false,
+              isSelected: false,
+              isReadingActive: false,
+              swipeArchiveEnabled: false,
+              commentsEnabled: false,
+              commentCount: 0,
+              overrideComments: const <TimelineCommentPreviewData>[],
+              onTap: (_, _) {},
+              onLongPress: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      final chipFinder = find.byType(DiaryNotebookChip);
+      expect(chipFinder, findsOneWidget);
+      final cardRect = tester.getRect(find.byType(TimelinePostCard));
+      final chipRect = tester.getRect(chipFinder);
+      expect(chipRect.right, lessThanOrEqualTo(cardRect.right + 0.01));
+
+      // 关闭 showNotebook 时隐藏胶囊。
+      await tester.pumpWidget(
+        _wrapApp(
+          disableAnimations: true,
+          child: SizedBox(
+            width: 260,
+            child: TimelinePostCard(
+              row: row,
+              timelineStyle: const DiaryTimelineStyle(showNotebook: false),
+              behavior: const DiaryTimelineBehavior(),
+              moodPalette: DiaryMoodPalette.defaults,
+              now: now,
+              isSelectionMode: false,
+              isSelected: false,
+              isReadingActive: false,
+              swipeArchiveEnabled: false,
+              commentsEnabled: false,
+              commentCount: 0,
+              overrideComments: const <TimelineCommentPreviewData>[],
+              onTap: (_, _) {},
+              onLongPress: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(DiaryNotebookChip), findsNothing);
     },
   );
 }

@@ -49,7 +49,7 @@ DiaryScrollCaptureResult capturePreviewScrollPosition(
   if (!pos.hasPixels || !pos.hasContentDimensions) {
     return (measurable: false, position: null);
   }
-  if (pos.pixels <= 1.0) {
+  if (pos.pixels - pos.minScrollExtent <= 1.0) {
     return (measurable: true, position: null);
   }
   final viewportBox = _viewportRenderBox(pos);
@@ -174,7 +174,9 @@ DiaryScrollCaptureResult _captureVirtualizedPreviewScrollPosition(
     if (firstTop > 0.5) {
       return (
         measurable: true,
-        position: DiaryScrollPosition.header(offset: pos.pixels),
+        position: DiaryScrollPosition.header(
+          offset: math.max(0.0, pos.pixels - pos.minScrollExtent),
+        ),
       );
     }
   }
@@ -214,7 +216,9 @@ DiaryScrollCaptureResult _captureVirtualizedPreviewScrollPosition(
   }
 
   // 所有正文块都滚出缓存区：接近底部记为页尾，否则记为页头偏移。
-  if (pos.maxScrollExtent > 0 && pos.pixels > pos.maxScrollExtent * 0.5) {
+  final span = pos.maxScrollExtent - pos.minScrollExtent;
+  final scrolled = pos.pixels - pos.minScrollExtent;
+  if (span > 0 && scrolled > span * 0.5) {
     return (
       measurable: true,
       position: DiaryScrollPosition.footer(
@@ -224,7 +228,7 @@ DiaryScrollCaptureResult _captureVirtualizedPreviewScrollPosition(
   }
   return (
     measurable: true,
-    position: DiaryScrollPosition.header(offset: pos.pixels),
+    position: DiaryScrollPosition.header(offset: math.max(0.0, scrolled)),
   );
 }
 
@@ -346,7 +350,7 @@ DiaryPreviewScrollResolve _resolveVirtualizedPreviewScrollPixels(
   switch (target.kind) {
     case DiaryScrollAnchorKind.header:
       return (
-        targetPixels: target.offset.clamp(
+        targetPixels: (pos.minScrollExtent + target.offset).clamp(
           pos.minScrollExtent,
           pos.maxScrollExtent,
         ),

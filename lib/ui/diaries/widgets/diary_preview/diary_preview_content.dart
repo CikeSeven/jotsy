@@ -9,6 +9,7 @@ import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../notebooks/viewmodels/notebook_view.dart';
+import '../../../widgets/delayed_loading_indicator.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../controllers/diary_quote_annotation_controller.dart';
 import '../../models/diary_preview_style/diary_preview_behavior.dart';
@@ -77,6 +78,7 @@ class DiaryPreviewContent extends ConsumerWidget {
     this.titleAnchor,
     this.quoteAnnotations,
     this.onTapQuote,
+    this.bodyLoading = false,
   }) : assert(!scrollable || scrollController != null);
 
   /// 截取长图时代替顶部留白的上边距：加上标题自带的 14，与页尾的 28 留白
@@ -88,6 +90,9 @@ class DiaryPreviewContent extends ConsumerWidget {
 
   /// 正文控制器；尚未绑定时为 null（正文区不占位）。
   final DiaryEditorController? controller;
+
+  /// 仅当前页正在后台 Isolate 解码超大正文时为 true，超 300ms 才淡入 M3E 加载指示器。
+  final bool bodyLoading;
   final ScrollController? scrollController;
   final DiaryPreviewResolvedStyle resolved;
   final DiaryPreviewBehavior behavior;
@@ -468,6 +473,13 @@ class DiaryPreviewContent extends ConsumerWidget {
                 context,
               ).textTheme.bodyLarge?.copyWith(color: resolved.bodyColor),
             ),
+          )
+        else if (controller == null && bodyLoading)
+          DiaryPreviewSection(
+            resolved: resolved,
+            top: effectiveBodyTop + 32,
+            bottom: 32,
+            child: const DelayedLoadingIndicator(),
           )
         else if (effectiveBodyTop > 0)
           SliverToBoxAdapter(child: SizedBox(height: effectiveBodyTop)),

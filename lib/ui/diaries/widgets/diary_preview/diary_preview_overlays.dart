@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -8,6 +10,7 @@ import '../../../app_surface/widgets/app_glass_scope.dart';
 import '../../../widgets/glass/glass_reveal.dart';
 import '../../../widgets/snack_bar_clearance.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../diary_editor/diary_sliver_page.dart';
 
 /// 页面顶端的阅读进度细线：宽度 = 已滚动 / 可滚动总长（不可滚动时为满）。
 ///
@@ -28,11 +31,13 @@ class DiaryPreviewProgressLine extends StatelessWidget {
     if (!position.hasContentDimensions) {
       return 0;
     }
+    final min = position.minScrollExtent;
     final max = position.maxScrollExtent;
-    if (max <= 0) {
+    final span = max - min;
+    if (span <= 0) {
       return 1;
     }
-    return (position.pixels / max).clamp(0.0, 1.0).toDouble();
+    return ((position.pixels - min) / span).clamp(0.0, 1.0).toDouble();
   }
 
   @override
@@ -123,8 +128,9 @@ class _DiaryPreviewBackToTopState extends State<DiaryPreviewBackToTop> {
       return;
     }
     final position = controller.position;
+    final scrolledFromTop = position.pixels - position.minScrollExtent;
     _visible.value =
-        position.pixels >
+        scrolledFromTop >
         position.viewportDimension * DiaryPreviewBackToTop.revealScreens;
   }
 
@@ -213,9 +219,25 @@ void scrollDiaryPreviewToTop(
     context,
     ExpressiveMotion.standard,
   );
-  if (duration == Duration.zero) {
-    controller.jumpTo(0);
+  final bridge = diarySliverPageBridgeOf(controller);
+  if (bridge != null &&
+      bridge.isAttached &&
+      (bridge.isAnchored ||
+          (bridge.minMountedBlock ?? 0) >
+              DiarySliverPageBridge.reanchorThresholdBlocks)) {
+    unawaited(
+      bridge.revealTop(duration: duration, curve: ExpressiveMotion.spatial),
+    );
     return;
   }
-  controller.animateTo(0, duration: duration, curve: ExpressiveMotion.spatial);
+  final target = controller.position.minScrollExtent;
+  if (duration == Duration.zero) {
+    controller.jumpTo(target);
+    return;
+  }
+  controller.animateTo(
+    target,
+    duration: duration,
+    curve: ExpressiveMotion.spatial,
+  );
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
@@ -30,13 +31,31 @@ class DiarySliverPageBridge {
   DiarySliverPageBridge({
     required this.scrollController,
     required af.Node initialRoot,
-  }) : _rootNode = initialRoot;
+    required void Function(int anchorIndex, double desiredPixels) onReanchor,
+  }) : _rootNode = initialRoot,
+       _reanchor = onReanchor;
+
+  /// 距离当前已挂载块区间超过此块数时改走 `CustomScrollView(center:)` O(1) 重锚，
+  /// 避免 Flutter 标准 `SliverList.builder` 线性构建并丢弃中间数千上万个块；
+  /// 中短日记（<= 120 块）继续保持标准正向坐标与顺滑动画。
+  static const int reanchorThresholdBlocks = 120;
+
+  /// 重锚到文档末尾附近时向前保留的块数，确保正向 sliver 高度大于一屏、
+  /// 页尾紧贴视口底缘不留空白。
+  static const int _tailAnchorBuffer = 24;
 
   final ScrollController scrollController;
+  final void Function(int anchorIndex, double desiredPixels) _reanchor;
   af.Node _rootNode;
+
+  /// 当前 `CustomScrollView` 中心锚定块下标；0 表示标准从顶到底布局（`center: null`）。
+  int _anchorIndex = 0;
 
   /// 当前仍挂载在 `SliverList.builder` 内的顶层块（或小图排首块）下标，按升序维护。
   final SplayTreeSet<int> _mountedLeaders = SplayTreeSet<int>();
+
+  /// 每个已挂载下标的引用计数，防止重锚切换列表 key 时新旧同下标卸载顺序错位。
+  final Map<int, int> _mountedCounts = <int, int>{};
 
   /// 若某项代表一排小图，记录该排末块下标（含），用于把可见范围补齐到行尾小图。
   final Map<int, int> _leaderRowEnd = <int, int>{};
@@ -50,6 +69,8 @@ class DiarySliverPageBridge {
   af.Node get rootNode => _rootNode;
   bool get isAttached => _attached;
   int get totalBlocks => _rootNode.children.length;
+  int get anchorIndex => _anchorIndex;
+  bool get isAnchored => _anchorIndex > 0;
 
   /// 已挂载顶层块首下标；无已挂载块时返回 null。
   int? get minMountedBlock =>
@@ -65,11 +86,31 @@ class DiarySliverPageBridge {
   /// 当前所有已挂载的顶层块 / 小图排首块下标（升序，通常仅 ~15–25 项）。
   Iterable<int> get mountedLeaderIndices => _mountedLeaders;
 
+  /// 目标顶层块是否远离当前已挂载区间（适合直接 O(1) 中心重锚）。
+  bool shouldReanchorFor(int blockIndex) {
+    final children = _rootNode.children;
+    if (children.isEmpty) return false;
+    final leader = diaryThumbnailRowLeader(
+      _rootNode,
+      blockIndex.clamp(0, children.length - 1),
+    );
+    if (_nodeRenderBox(children[leader]) != null) return false;
+    final minM = minMountedBlock;
+    final maxM = maxMountedBlock;
+    if (minM == null || maxM == null) {
+      return leader >= reanchorThresholdBlocks;
+    }
+    return leader < minM - reanchorThresholdBlocks ||
+        leader > maxM + reanchorThresholdBlocks;
+  }
+
   void _updateRoot(af.Node root) {
     _rootNode = root;
   }
 
   void _markMounted(int leaderIndex, int endInclusive) {
+    final count = (_mountedCounts[leaderIndex] ?? 0) + 1;
+    _mountedCounts[leaderIndex] = count;
     _mountedLeaders.add(leaderIndex);
     if (endInclusive > leaderIndex) {
       _leaderRowEnd[leaderIndex] = endInclusive;
@@ -79,12 +120,19 @@ class DiarySliverPageBridge {
   }
 
   void _markUnmounted(int leaderIndex) {
+    final count = (_mountedCounts[leaderIndex] ?? 0) - 1;
+    if (count > 0) {
+      _mountedCounts[leaderIndex] = count;
+      return;
+    }
+    _mountedCounts.remove(leaderIndex);
     _mountedLeaders.remove(leaderIndex);
     _leaderRowEnd.remove(leaderIndex);
   }
 
   void _detach() {
     _attached = false;
+    _mountedCounts.clear();
     _mountedLeaders.clear();
     _leaderRowEnd.clear();
   }
@@ -150,7 +198,9 @@ class DiarySliverPageBridge {
     }
 
     final totalExtent = pos.maxScrollExtent + pos.viewportDimension;
-    final bodyStart = _measuredBodyStart ?? 0.0;
+    final bodyStart = _anchorIndex > 0
+        ? pos.minScrollExtent
+        : (_measuredBodyStart ?? pos.minScrollExtent);
 
     if (firstIdx != null && lastIdx != null) {
       if (leader < firstIdx) {
@@ -175,6 +225,199 @@ class DiarySliverPageBridge {
         fraction * math.max(0.0, pos.maxScrollExtent - bodyStart);
   }
 
+  /// 经 `CustomScrollView(center:)` 在 O(1) 时间内直接重锚至目标顶层块 [blockIndex]，
+  /// 跳过中间全部未挂载块的构建与排版；[leadingOffset] 为期望目标块顶缘在视口内
+  /// 的纵坐标（例如顶栏下方 12dp；负数表示该块向上滚过视口顶缘的偏移）。
+  Future<bool> reanchorTo(
+    int blockIndex, {
+    double leadingOffset = 0.0,
+    bool Function()? isCancelled,
+  }) async {
+    if (!_attached ||
+        isCancelled?.call() == true ||
+        !scrollController.hasClients ||
+        scrollController.positions.length != 1) {
+      return false;
+    }
+    final children = _rootNode.children;
+    if (children.isEmpty) {
+      _anchorIndex = 0;
+      _reanchor(0, 0.0);
+      await WidgetsBinding.instance.endOfFrame;
+      return _attached && isCancelled?.call() != true;
+    }
+    final clamped = blockIndex.clamp(0, children.length - 1);
+    final leader = diaryThumbnailRowLeader(_rootNode, clamped);
+    final int nextAnchor;
+    if (leader < reanchorThresholdBlocks) {
+      nextAnchor = 0;
+    } else if (children.length - leader < _tailAnchorBuffer) {
+      nextAnchor = diaryThumbnailRowLeader(
+        _rootNode,
+        math.max(0, children.length - _tailAnchorBuffer),
+      );
+    } else {
+      nextAnchor = leader;
+    }
+
+    // 直接锚定到目标块时把初始 pixels 设为 -leadingOffset，使目标块首帧即落在
+    // y = +leadingOffset；若目标位于首部/尾部缓冲内，首帧落在锚点后下一拍精调。
+    final desiredPixels = nextAnchor == 0
+        ? 0.0
+        : (nextAnchor == leader ? -leadingOffset : 0.0);
+    _anchorIndex = nextAnchor;
+    _reanchor(nextAnchor, desiredPixels);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!_attached ||
+        isCancelled?.call() == true ||
+        !scrollController.hasClients ||
+        scrollController.positions.length != 1) {
+      return false;
+    }
+
+    final liveChildren = _rootNode.children;
+    if (leader >= liveChildren.length) return false;
+    var box = _nodeRenderBox(liveChildren[leader]);
+    var pos = scrollController.position;
+
+    // 若目标落在尾部缓冲或首部阈值内，首帧从 nextAnchor 排版时目标块可能刚好在
+    // 首屏缓存区之外：按估算坐标（尾部直接跳至 maxScrollExtent）最多步进 3 帧挂载。
+    for (var step = 0; box == null && step < 3; step++) {
+      if (!pos.hasPixels || !pos.hasContentDimensions) break;
+      final double target;
+      if (nextAnchor > 0 && leader > nextAnchor) {
+        target = pos.maxScrollExtent;
+      } else {
+        final estimated = estimateDocTopForBlock(leader);
+        if (estimated == null) break;
+        target = (estimated - leadingOffset).clamp(
+          pos.minScrollExtent,
+          pos.maxScrollExtent,
+        );
+      }
+      if ((target - pos.pixels).abs() <= 1.0) break;
+      pos.jumpTo(target);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_attached ||
+          isCancelled?.call() == true ||
+          !scrollController.hasClients ||
+          scrollController.positions.length != 1 ||
+          leader >= _rootNode.children.length) {
+        return false;
+      }
+      pos = scrollController.position;
+      box = _nodeRenderBox(_rootNode.children[leader]);
+    }
+
+    if (box != null && pos.hasPixels && pos.hasContentDimensions) {
+      final viewportBox = _viewportRenderBox(pos);
+      if (viewportBox != null) {
+        final topInViewport = box
+            .localToGlobal(Offset.zero, ancestor: viewportBox)
+            .dy;
+        final delta = topInViewport - leadingOffset;
+        if (delta.abs() > 1.0) {
+          final target = (pos.pixels + delta).clamp(
+            pos.minScrollExtent,
+            pos.maxScrollExtent,
+          );
+          if ((target - pos.pixels).abs() > 1.0) {
+            pos.jumpTo(target);
+            await WidgetsBinding.instance.endOfFrame;
+          }
+        }
+      }
+      return _attached &&
+          isCancelled?.call() != true &&
+          leader < _rootNode.children.length &&
+          _nodeRenderBox(_rootNode.children[leader]) != null;
+    }
+    return false;
+  }
+
+  /// O(1) 瞬移挂载页尾（供留言区、滚动记忆恢复页尾与引用跳留言使用）。
+  Future<bool> revealFooter({bool Function()? isCancelled}) async {
+    if (!_attached ||
+        isCancelled?.call() == true ||
+        !scrollController.hasClients ||
+        scrollController.positions.length != 1) {
+      return false;
+    }
+    final total = _rootNode.children.length;
+    if (total > reanchorThresholdBlocks &&
+        (maxMountedBlock ?? -1) < total - reanchorThresholdBlocks) {
+      final ok = await reanchorTo(total - 1, isCancelled: isCancelled);
+      if (!ok || !_attached || isCancelled?.call() == true) return false;
+    }
+    if (!scrollController.hasClients ||
+        scrollController.positions.length != 1) {
+      return false;
+    }
+    final pos = scrollController.position;
+    if (pos.hasPixels && pos.hasContentDimensions) {
+      pos.jumpTo(pos.maxScrollExtent);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return _attached && isCancelled?.call() != true;
+  }
+
+  /// O(1) 回到页面顶端：若当前已重锚或远离文首，先单帧重锚回第 0 块，
+  /// 避免在百万字长文里倒序遍历上万个块卡顿；保留非零时长下的最后一段顺滑收尾动画。
+  Future<void> revealTop({
+    Duration duration = Duration.zero,
+    Curve curve = Curves.linear,
+  }) async {
+    if (!_attached ||
+        !scrollController.hasClients ||
+        scrollController.positions.length != 1) {
+      return;
+    }
+    final needsReset =
+        _anchorIndex > 0 || (minMountedBlock ?? 0) > reanchorThresholdBlocks;
+    if (!needsReset) {
+      final pos = scrollController.position;
+      if (!pos.hasPixels || !pos.hasContentDimensions) return;
+      if (duration == Duration.zero) {
+        pos.jumpTo(pos.minScrollExtent);
+      } else {
+        await pos.animateTo(
+          pos.minScrollExtent,
+          duration: duration,
+          curve: curve,
+        );
+      }
+      return;
+    }
+    _anchorIndex = 0;
+    _reanchor(0, 0.0);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!_attached ||
+        !scrollController.hasClients ||
+        scrollController.positions.length != 1) {
+      return;
+    }
+    final pos = scrollController.position;
+    if (!pos.hasPixels || !pos.hasContentDimensions) return;
+    if (duration == Duration.zero || pos.maxScrollExtent <= 1.0) {
+      pos.jumpTo(pos.minScrollExtent);
+      return;
+    }
+    final glideFrom = math.min(
+      pos.maxScrollExtent,
+      pos.viewportDimension * 0.85,
+    );
+    if (glideFrom > 1.0) {
+      pos.jumpTo(glideFrom);
+      await pos.animateTo(
+        pos.minScrollExtent,
+        duration: duration,
+        curve: curve,
+      );
+    } else {
+      pos.jumpTo(pos.minScrollExtent);
+    }
+  }
+
   /// 同步跳向 [path] 所在顶层块（供 `DiaryFindRevealer` 逐帧校正用）。
   void revealPathSync(af.Path path) {
     if (path.isEmpty ||
@@ -184,6 +427,12 @@ class DiarySliverPageBridge {
     }
     final pos = scrollController.position;
     if (!pos.hasPixels || !pos.hasContentDimensions) return;
+    if (shouldReanchorFor(path.first)) {
+      unawaited(
+        reanchorTo(path.first, leadingOffset: pos.viewportDimension * 0.25),
+      );
+      return;
+    }
     final estimated = estimateDocTopForBlock(path.first);
     if (estimated == null) return;
     final target = (estimated - pos.viewportDimension * 0.25).clamp(
@@ -195,7 +444,7 @@ class DiarySliverPageBridge {
     }
   }
 
-  /// 迭代滚至顶层第 [blockIndex] 块使其在 `SliverList.builder` 中挂载；
+  /// 滚动或 O(1) 重锚至顶层第 [blockIndex] 块使其在 `SliverList.builder` 中挂载；
   /// 返回 true 表示目标块（或其小图排首块）已经完成布局并可读取几何。
   Future<bool> revealBlockIndex(
     int blockIndex, {
@@ -210,6 +459,22 @@ class DiarySliverPageBridge {
       blockIndex.clamp(0, children.length - 1),
     );
     if (_nodeRenderBox(children[leader]) != null) return true;
+
+    if (shouldReanchorFor(leader) &&
+        scrollController.hasClients &&
+        scrollController.positions.length == 1 &&
+        scrollController.position.hasViewportDimension) {
+      final leadingOffset =
+          scrollController.position.viewportDimension * alignment;
+      final anchored = await reanchorTo(
+        leader,
+        leadingOffset: leadingOffset,
+        isCancelled: isCancelled,
+      );
+      if (anchored || !_attached || isCancelled?.call() == true) {
+        return anchored;
+      }
+    }
 
     for (var step = 0; step < maxSteps; step++) {
       if (!_attached ||
@@ -397,6 +662,8 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
   Object? _lastGlobalSignature;
   int _lastItemsLength = 0;
   bool _visibleRangeSyncScheduled = false;
+  int _anchorIndex = 0;
+  int _listGeneration = 0;
 
   @override
   void initState() {
@@ -404,6 +671,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
     _bridge = DiarySliverPageBridge(
       scrollController: widget.scrollController,
       initialRoot: widget.node,
+      onReanchor: _handleReanchor,
     );
     _bridgeByScrollController[widget.scrollController] = _bridge;
   }
@@ -419,14 +687,35 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
         _bridgeByScrollController[oldWidget.scrollController] = null;
       }
       _bridge._detach();
+      _anchorIndex = 0;
+      _listGeneration = 0;
       _bridge = DiarySliverPageBridge(
         scrollController: widget.scrollController,
         initialRoot: widget.node,
+        onReanchor: _handleReanchor,
       );
       _bridgeByScrollController[widget.scrollController] = _bridge;
     } else {
       _bridge._updateRoot(widget.node);
     }
+  }
+
+  void _handleReanchor(int anchorIndex, double desiredPixels) {
+    if (!mounted) return;
+    final controller = widget.scrollController;
+    if (controller.hasClients && controller.positions.length == 1) {
+      final pos = controller.position;
+      // 先终止可能正在进行的惯性/动画活动，再在布局前静默修正像素，使新 center
+      // 首帧即精准落在 desiredPixels、零多余块排版。
+      pos.hold(() {}).cancel();
+      if (pos.hasPixels) {
+        pos.correctPixels(desiredPixels);
+      }
+    }
+    setState(() {
+      _anchorIndex = anchorIndex;
+      _listGeneration += 1;
+    });
   }
 
   @override
@@ -590,6 +879,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
       }
 
       return _SliverBlockMountTracker(
+        key: ValueKey<int>(position),
         leaderIndex: position,
         endInclusive: row.end - 1,
         onMount: _onBlockMounted,
@@ -599,16 +889,23 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
     }
 
     final tickerEnabled = TickerMode.valuesOf(context).enabled;
-    Widget scrollView = CustomScrollView(
-      controller: widget.scrollController,
-      physics: config.physics,
-      keyboardDismissBehavior: config.keyboardDismissBehavior,
-      // 离屏翻页邻页与被上层路由遮挡的页面关闭预取缓存区，只保留首屏可见块，
-      // 避免长日记作为邻页或底层路由时在后台额外挂载几十个离屏文本/媒体块。
-      scrollCacheExtent: ScrollCacheExtent.pixels(
-        tickerEnabled ? (config.cacheExtent ?? 480.0) : 0.0,
-      ),
-      slivers: <Widget>[
+    final effectiveAnchor = _anchorIndex.clamp(
+      0,
+      items.isEmpty ? 0 : items.length - 1,
+    );
+    if (effectiveAnchor != _anchorIndex) {
+      _anchorIndex = effectiveAnchor;
+      _bridge._anchorIndex = effectiveAnchor;
+    }
+
+    final Key? centerKey = effectiveAnchor > 0
+        ? ValueKey<String>(
+            'diary-sliver-center-$_listGeneration-$effectiveAnchor',
+          )
+        : null;
+    final List<Widget> slivers;
+    if (effectiveAnchor == 0) {
+      slivers = <Widget>[
         ...config.headerSlivers,
         SliverPadding(
           padding: EdgeInsets.only(
@@ -616,6 +913,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
             bottom: config.bodyBottomPadding,
           ),
           sliver: SliverList.builder(
+            key: ValueKey<String>('diary-sliver-body-$_listGeneration'),
             itemCount: items.length,
             addAutomaticKeepAlives: false,
             addRepaintBoundaries: true,
@@ -623,7 +921,50 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
           ),
         ),
         ...config.footerSlivers,
-      ],
+      ];
+    } else {
+      // 中心锚定模式：center 之前为反向增长区（页头 + 上方块倒序展开），
+      // center 为从 effectiveAnchor 起的正向正文列表，之后为底部留白与页尾。
+      // 百万字日记远距离跳转只需单帧挂载视口附近 ~15 块，零中间块排版开销。
+      slivers = <Widget>[
+        ...config.headerSlivers,
+        if (config.bodyTopPadding > 0)
+          SliverToBoxAdapter(child: SizedBox(height: config.bodyTopPadding)),
+        SliverList.builder(
+          key: ValueKey<String>(
+            'diary-sliver-before-$_listGeneration-$effectiveAnchor',
+          ),
+          itemCount: effectiveAnchor,
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: true,
+          itemBuilder: (BuildContext context, int pos) =>
+              buildItem(context, effectiveAnchor - 1 - pos),
+        ),
+        SliverList.builder(
+          key: centerKey,
+          itemCount: items.length - effectiveAnchor,
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: true,
+          itemBuilder: (BuildContext context, int pos) =>
+              buildItem(context, effectiveAnchor + pos),
+        ),
+        if (config.bodyBottomPadding > 0)
+          SliverToBoxAdapter(child: SizedBox(height: config.bodyBottomPadding)),
+        ...config.footerSlivers,
+      ];
+    }
+
+    Widget scrollView = CustomScrollView(
+      controller: widget.scrollController,
+      center: centerKey,
+      physics: config.physics,
+      keyboardDismissBehavior: config.keyboardDismissBehavior,
+      // 离屏翻页邻页与被上层路由遮挡的页面关闭预取缓存区，只保留首屏可见块，
+      // 避免长日记作为邻页或底层路由时在后台额外挂载几十个离屏文本/媒体块。
+      scrollCacheExtent: ScrollCacheExtent.pixels(
+        tickerEnabled ? (config.cacheExtent ?? 480.0) : 0.0,
+      ),
+      slivers: slivers,
     );
 
     final slopRatio = config.horizontalSwipeSlopRatio;
@@ -665,6 +1006,7 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
 /// 轻量生命周期探针：在 `SliverList.builder` 挂载/回收顶层块时零轮询汇报下标。
 class _SliverBlockMountTracker extends StatefulWidget {
   const _SliverBlockMountTracker({
+    super.key,
     required this.leaderIndex,
     required this.endInclusive,
     required this.onMount,

@@ -182,15 +182,18 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
     DiarySliverPageBridge bridge, {
     required double topCoverInViewport,
   }) {
+    final minExtent = pos.minScrollExtent;
     final maxExtent = pos.maxScrollExtent;
+    final span = maxExtent - minExtent;
     final viewport = pos.viewportDimension;
     final pixels = pos.pixels;
-    final longEnough = viewport > 0 && maxExtent > viewport * 0.5;
-    final progress = maxExtent <= 0
-        ? (pixels > 0 ? 1.0 : 0.0)
-        : (pixels / maxExtent).clamp(0.0, 1.0);
+    final scrolled = pixels - minExtent;
+    final longEnough = viewport > 0 && span > viewport * 0.5;
+    final progress = span <= 0
+        ? (scrolled > 0 ? 1.0 : 0.0)
+        : (scrolled / span).clamp(0.0, 1.0);
     final percent = (progress * 100).round().clamp(0, 100);
-    final atBottom = maxExtent > 0 && pixels >= maxExtent - 2.0;
+    final atBottom = span > 0 && pixels >= maxExtent - 2.0;
 
     if (_headings.isEmpty) {
       return (
@@ -221,7 +224,7 @@ class DiaryPreviewTocScrollTarget extends DiaryTocScrollTarget {
     if (minMounted == null || maxMounted == null || viewportBox == null) {
       // 正文块尚未挂载（在页头顶部或长页尾评论区）：高于中点视为页头，否则取末条可见标题。
       var fallbackActive = -1;
-      if (maxExtent > 0 && pixels > maxExtent * 0.5) {
+      if (span > 0 && scrolled > span * 0.5) {
         for (var i = _headings.length - 1; i >= 0; i--) {
           if (!_isHiddenByReadOnlyToggle(_headings[i].node)) {
             fallbackActive = i;

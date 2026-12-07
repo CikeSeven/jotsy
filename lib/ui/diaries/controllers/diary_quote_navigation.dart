@@ -158,10 +158,15 @@ Future<void> jumpToDiaryComment(
         pageScrollController.hasClients &&
         pageScrollController.positions.length == 1 &&
         pageScrollController.position.hasContentDimensions) {
-      pageScrollController.jumpTo(
-        pageScrollController.position.maxScrollExtent,
-      );
-      await WidgetsBinding.instance.endOfFrame;
+      final bridge = diarySliverPageBridgeOf(pageScrollController);
+      if (bridge != null && bridge.isAttached) {
+        await bridge.revealFooter(isCancelled: () => !context.mounted);
+      } else {
+        pageScrollController.jumpTo(
+          pageScrollController.position.maxScrollExtent,
+        );
+        await WidgetsBinding.instance.endOfFrame;
+      }
       if (!context.mounted) return;
     }
   }

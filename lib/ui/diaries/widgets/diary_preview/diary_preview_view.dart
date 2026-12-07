@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
+import '../../../../core/database/content_codec.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/app_service.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -125,6 +126,16 @@ class DiaryPreviewView extends ConsumerStatefulWidget {
   /// 键盘；正文里没有匹配时不打开。
   final DiaryFindQuery? initialFind;
 
+  /// 翻页器离屏缓存页的延迟解码阈值：正文 JSON 达到此大小时，在尚未滑入视口
+  /// （`TickerMode` 关闭）前跳过正文解析与编辑器构建，避免浏览相邻短日记时
+  /// 被百万字邻页拖慢；一旦开始滑动露出该页立即绑定。
+  static const int kOffscreenDeferContentBytes = 128 * 1024;
+
+  /// 仅测试用：覆盖后台 Isolate 解码开关（默认仅在真实 [WidgetsFlutterBinding]
+  /// 下自动启用，避免 `TestWidgetsFlutterBinding` 的 FakeAsync 与真实线程竞态）。
+  @visibleForTesting
+  static bool? debugForceBackgroundDecode;
+
   @override
   ConsumerState<DiaryPreviewView> createState() => _DiaryPreviewViewState();
 }
@@ -166,6 +177,10 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   bool _tocEnabled = false;
   String? _lastActiveDiaryId;
   String? _boundContentRaw;
+  String? _deferredContentRaw;
+  String? _pendingDecodeContentRaw;
+  int _decodeEpoch = 0;
+  bool _tickerEnabled = true;
   StreamSubscription<af.EditorTransactionValue>? _docChanges;
   DiaryWithTags? _currentDetail;
   DiaryPreviewViewData? _viewData;
@@ -212,9 +227,20 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    final becameActive = tickerEnabled && !_tickerEnabled;
+    _tickerEnabled = tickerEnabled;
+    _scrollMemory.onActiveChanged(tickerEnabled);
     _scrollMemory.onRouteCurrentChanged(
       ModalRoute.isCurrentOf(context) ?? true,
     );
+    if (becameActive) {
+      final deferred = _deferredContentRaw;
+      if (deferred != null) {
+        _deferredContentRaw = null;
+        _bindController(deferred);
+      }
+    }
     final requests = DiaryPreviewTocRequests.maybeOf(context);
     if (!identical(_tocRequests, requests)) {
       _tocRequests?.removeListener(_onTocRequest);
@@ -229,6 +255,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
 
   @override
   void dispose() {
+    _decodeEpoch += 1;
+    _pendingDecodeContentRaw = null;
+    _deferredContentRaw = null;
     _tocRequests?.removeListener(_onTocRequest);
     _tocRequests?.activeDiaryId.removeListener(_onActiveDiaryChanged);
     _chromeBoard?.retract(widget.diaryId);
@@ -334,17 +363,67 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     );
   }
 
+  static bool _shouldDecodeInBackground(String contentRaw) {
+    if (contentRaw.length < kBackgroundDecodeContentBytes) return false;
+    final override = DiaryPreviewView.debugForceBackgroundDecode;
+    if (override != null) return override;
+    return WidgetsBinding.instance.runtimeType == WidgetsFlutterBinding;
+  }
+
   /// 根据正文 JSON 绑定只读控制器；仅在内容变化时重建，避免 build 阶段重复
   /// 构造 controller。
+  ///
+  /// - 翻页器离屏超长邻页（`!_tickerEnabled` 且体积 >= 128 KB）延迟到露出时再解析；
+  /// - 活跃页超长正文（>= 256 KB）在后台 Isolate 完成 JSON 解析与结构规范化，
+  ///   主线程首帧先画出页头与共享元素，解析就绪后再装配正文块。
   void _bindController(String contentRaw) {
     if (_boundContentRaw == contentRaw && _controller != null) {
+      _deferredContentRaw = null;
+      _pendingDecodeContentRaw = null;
       return;
     }
+    if (!_tickerEnabled &&
+        widget.paging != null &&
+        _controller == null &&
+        contentRaw.length >= DiaryPreviewView.kOffscreenDeferContentBytes) {
+      _deferredContentRaw = contentRaw;
+      return;
+    }
+    _deferredContentRaw = null;
+    if (_pendingDecodeContentRaw == contentRaw) {
+      return;
+    }
+    if (_shouldDecodeInBackground(contentRaw)) {
+      _pendingDecodeContentRaw = contentRaw;
+      final epoch = ++_decodeEpoch;
+      unawaited(_decodeInBackground(contentRaw, epoch));
+      return;
+    }
+    _decodeEpoch += 1;
+    _pendingDecodeContentRaw = null;
+    _attachDocument(contentRaw, diaryEditorDocument(contentRaw));
+  }
+
+  Future<void> _decodeInBackground(String contentRaw, int epoch) async {
+    final prepared = await decodeDiaryBlocksForDocumentInBackground(contentRaw);
+    if (!mounted || _decodeEpoch != epoch) return;
+    final document = diaryDocumentFromPreparedBlocks(prepared);
+    if (!mounted || _decodeEpoch != epoch) {
+      document.dispose();
+      return;
+    }
+    setState(() {
+      _pendingDecodeContentRaw = null;
+      _attachDocument(contentRaw, document);
+    });
+  }
+
+  void _attachDocument(String contentRaw, af.Document document) {
     _docChanges?.cancel();
     final previous = _controller;
     _boundContentRaw = contentRaw;
     final controller = DiaryEditorController(
-      document: diaryEditorDocument(contentRaw),
+      document: document,
       selection: af.Selection.single(path: [0], startOffset: 0),
       readOnly: true,
     );
@@ -572,11 +651,19 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final behavior = ref.watch(diaryPreviewBehaviorProvider);
     _rememberScrollPosition = behavior.rememberScrollPosition;
     _bindController(detail.diary.content);
-    _scrollMemory.onDetailBuild(isLoading: isLoading, hasDetail: true);
+    final awaitingBody =
+        _controller == null &&
+        (_deferredContentRaw != null || _pendingDecodeContentRaw != null);
+    _scrollMemory.onDetailBuild(
+      isLoading: isLoading || _pendingDecodeContentRaw != null,
+      hasDetail: true,
+    );
     final viewData = DiaryPreviewViewData.resolve(
       detail.diary,
       previous: _viewData,
       document: _controller?.document,
+      scanBody: !awaitingBody,
+      deferStats: _controller == null && _deferredContentRaw != null,
     );
     _viewData = viewData;
     final resolved = DiaryPreviewResolvedStyle.resolve(
@@ -688,8 +775,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         scrollController: _scrollController,
       ),
     );
-    final toc = _tocController!;
-    final tocEnabled = behavior.headingToc;
+    final toc = _tocController;
+    final tocEnabled = behavior.headingToc && toc != null;
     _tocEnabled = tocEnabled;
     final tocBottomAvoid = findBottomPadding > 0
         ? math.max(72.0, findBottomPadding + 24.0)
@@ -697,28 +784,82 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final tocBottomMargin = findBottomPadding > 0
         ? math.max(16.0, findBottomPadding + 12.0)
         : 16.0;
+    final bodyContent = DiaryQuoteGlowHost(
+      controller: _quoteAnnotations,
+      child: KeyedSubtree(
+        key: _contentBoxKey,
+        child: DiaryPreviewContent(
+          detail: detail,
+          viewData: viewData,
+          controller: _controller,
+          bodyLoading: _controller == null && _pendingDecodeContentRaw != null,
+          scrollController: _scrollController,
+          resolved: resolved,
+          behavior: behavior,
+          // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
+          coverHeroTag: widget.host != null
+              ? null
+              : widget.coverHeroTag ?? diaryCoverHeroTag(widget.diaryId),
+          coverPlaceholder: widget.coverHero?.placeholder,
+          // 开着查找时最后几行也能滚到查找栏上方。
+          extraBottomPadding: findBottomPadding,
+          paging: widget.paging,
+          notebooks: notebooks,
+          comments: comments,
+          backlinks: DiaryPreviewExtras.backlinks(ref, detail.diary),
+          aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(ref, detail.diary),
+          onAiContinueChat: DiaryPreviewExtras.aiContinueChat(context, ref),
+          onOpenNotebook: notebooksEnabled
+              ? (NotebookView notebook) =>
+                    unawaited(openNotebookFromAnywhere(context, ref, notebook))
+              : null,
+          onOpenTag: (int tagId) =>
+              unawaited(openDiaryTagSearch(context, tagId)),
+          onOpenImage: _openImageViewer,
+          actions: actions,
+          titleAnchor: _titleAnchor,
+          quoteAnnotations: comments == null ? null : _quoteAnnotations,
+          onTapQuote: comments == null
+              ? null
+              : (List<String> ids) => unawaited(
+                  handleTapDiaryBodyQuote(
+                    context,
+                    ref,
+                    diary: detail.diary,
+                    allComments: comments.comments,
+                    hitCommentIds: ids,
+                    commentsFocus: _commentsFocus,
+                    quoteAnnotations: _quoteAnnotations,
+                    pageScrollController: _scrollController,
+                  ),
+                ),
+        ),
+      ),
+    );
     final surface = DiaryPreviewSurface(
       resolved: resolved,
       scrollController: _scrollController,
       chrome: board == null ? chrome : null,
       // 正文查找的悬浮卡片（见 DiaryPreviewFindHost）。
       bottomBar: buildFindBar(context),
-      tocCardOpen: toc.cardOpen,
-      tocOverlay: DiaryTocOverlay(
-        controller: toc,
-        enabled: tocEnabled,
-        contentMaxWidth: resolved.maxContentWidth,
-        contentHorizontalPadding: resolved.horizontalPadding,
-        embedded: widget.host != null,
-        bottomAvoid: tocBottomAvoid,
-        bottomCardMargin: tocBottomMargin,
-        entranceKey: _tocEntranceSeq,
-      ),
+      tocCardOpen: toc?.cardOpen,
+      tocOverlay: toc == null
+          ? null
+          : DiaryTocOverlay(
+              controller: toc,
+              enabled: tocEnabled,
+              contentMaxWidth: resolved.maxContentWidth,
+              contentHorizontalPadding: resolved.horizontalPadding,
+              embedded: widget.host != null,
+              bottomAvoid: tocBottomAvoid,
+              bottomCardMargin: tocBottomMargin,
+              entranceKey: _tocEntranceSeq,
+            ),
       content: KeyedSubtree(
         key: _scrollSurfaceKey,
         child: NotificationListener<ScrollMetricsNotification>(
           onNotification: (_) {
-            toc.invalidateLayout();
+            toc?.invalidateLayout();
             _scrollMemory.onScrollMetricsChanged();
             return false;
           },
@@ -726,75 +867,14 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
             onNotification: (ScrollNotification notification) {
               if (notification is UserScrollNotification &&
                   notification.direction != ScrollDirection.idle) {
-                toc.notifyUserScroll();
+                toc?.notifyUserScroll();
               }
               _scrollMemory.onScrollNotification(notification);
               return false;
             },
-            child: DiaryTocGlowHost(
-              controller: toc.glow,
-              child: DiaryQuoteGlowHost(
-                controller: _quoteAnnotations,
-                child: KeyedSubtree(
-                  key: _contentBoxKey,
-                  child: DiaryPreviewContent(
-                    detail: detail,
-                    viewData: viewData,
-                    controller: _controller,
-                    scrollController: _scrollController,
-                    resolved: resolved,
-                    behavior: behavior,
-                    // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
-                    coverHeroTag: widget.host != null
-                        ? null
-                        : widget.coverHeroTag ??
-                              diaryCoverHeroTag(widget.diaryId),
-                    coverPlaceholder: widget.coverHero?.placeholder,
-                    // 开着查找时最后几行也能滚到查找栏上方。
-                    extraBottomPadding: findBottomPadding,
-                    paging: widget.paging,
-                    notebooks: notebooks,
-                    comments: comments,
-                    backlinks: DiaryPreviewExtras.backlinks(ref, detail.diary),
-                    aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
-                      ref,
-                      detail.diary,
-                    ),
-                    onAiContinueChat: DiaryPreviewExtras.aiContinueChat(
-                      context,
-                      ref,
-                    ),
-                    onOpenNotebook: notebooksEnabled
-                        ? (NotebookView notebook) => unawaited(
-                            openNotebookFromAnywhere(context, ref, notebook),
-                          )
-                        : null,
-                    onOpenTag: (int tagId) =>
-                        unawaited(openDiaryTagSearch(context, tagId)),
-                    onOpenImage: _openImageViewer,
-                    actions: actions,
-                    titleAnchor: _titleAnchor,
-                    quoteAnnotations: comments == null
-                        ? null
-                        : _quoteAnnotations,
-                    onTapQuote: comments == null
-                        ? null
-                        : (List<String> ids) => unawaited(
-                            handleTapDiaryBodyQuote(
-                              context,
-                              ref,
-                              diary: detail.diary,
-                              allComments: comments.comments,
-                              hitCommentIds: ids,
-                              commentsFocus: _commentsFocus,
-                              quoteAnnotations: _quoteAnnotations,
-                              pageScrollController: _scrollController,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
+            child: toc == null
+                ? bodyContent
+                : DiaryTocGlowHost(controller: toc.glow, child: bodyContent),
           ),
         ),
       ),
@@ -803,6 +883,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         label: _export.loadingLabel,
       ),
     );
+    if (toc == null) {
+      return wrapFindPopScope(surface);
+    }
     return ValueListenableBuilder<bool>(
       valueListenable: toc.cardOpen,
       child: surface,

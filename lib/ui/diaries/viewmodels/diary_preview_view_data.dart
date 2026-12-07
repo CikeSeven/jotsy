@@ -31,6 +31,8 @@ class DiaryPreviewViewData {
     this._cover,
     this._metadata,
     this._bodyImages,
+    this._bodyScanned,
+    this._statsDeferred,
     this._precomputedTodoItems,
     this._precomputedMedia,
     this._hasPrecomputedMindMap,
@@ -48,42 +50,56 @@ class DiaryPreviewViewData {
   /// 预览页与编辑页已持有内存中的活文档 [document]（或已提取的 [bodyImages] /
   /// [todoItems]）时，单遍遍历活文档即可同时得到图片、待办、媒体计数与导图页，
   /// 彻底免去打开长日记与预构建翻页邻页时 3–4 次重复的全篇 `jsonDecode`。
+  ///
+  /// [scanBody] 为 false 且尚未传入 [document]（例如离屏翻页邻页延迟解码或
+  /// 超大正文后台 Isolate 解码中）时跳过正文 JSON 扫描，待正文就绪后再次调用
+  /// 会自动补全真实结果；[deferStats] 为 true 时连带延迟计算 [textStats]。
   static DiaryPreviewViewData resolve(
     Diary diary, {
     DiaryPreviewViewData? previous,
     af.Document? document,
     List<String>? bodyImages,
     List<DiaryTodoItem>? todoItems,
+    bool scanBody = true,
+    bool deferStats = false,
   }) {
     if (previous != null &&
         previous._content == diary.content &&
         previous._contentText == diary.contentText &&
         previous._cover == diary.cover &&
-        previous._metadata == diary.metadata) {
+        previous._metadata == diary.metadata &&
+        (previous._bodyScanned || !scanBody) &&
+        (!previous._statsDeferred || deferStats) &&
+        (document == null || previous._bodyScanned)) {
       return previous;
     }
     final context = _decodeContext(diary.metadata);
     final energyRaw = context?['energyLevel'];
     final sameContent = previous != null && previous._content == diary.content;
-    final extracted = sameContent || document == null
+    final reuseBody = sameContent && previous._bodyScanned;
+    final extracted = reuseBody || document == null
         ? null
         : _extractFromDocument(document);
+    final bodyScanned =
+        bodyImages != null || reuseBody || extracted != null || scanBody;
     final resolvedBodyImages =
         bodyImages ??
-        (sameContent ? previous._bodyImages : null) ??
+        (reuseBody ? previous._bodyImages : null) ??
         extracted?.bodyImages ??
-        extractDiaryImageSources(diary.content);
+        (scanBody ? extractDiaryImageSources(diary.content) : const <String>[]);
     final resolvedTodos =
         todoItems ??
-        (sameContent ? previous._precomputedTodoItems : null) ??
-        extracted?.todoItems;
-    final resolvedMedia = sameContent
+        (reuseBody ? previous._precomputedTodoItems : null) ??
+        extracted?.todoItems ??
+        (bodyScanned ? null : const <DiaryTodoItem>[]);
+    final resolvedMedia = reuseBody
         ? previous._precomputedMedia
-        : extracted?.media;
-    final hasPrecomputedMindMap = sameContent
+        : (extracted?.media ??
+              (bodyScanned ? null : DiaryCardMediaSummary.empty));
+    final hasPrecomputedMindMap = reuseBody
         ? previous._hasPrecomputedMindMap
-        : extracted != null;
-    final resolvedMindMap = sameContent
+        : (extracted != null || !bodyScanned);
+    final resolvedMindMap = reuseBody
         ? previous._precomputedMindMap
         : extracted?.mindMapPage;
     final unmodifiableBodyImages = List<String>.unmodifiable(
@@ -95,6 +111,8 @@ class DiaryPreviewViewData {
       diary.cover,
       diary.metadata,
       unmodifiableBodyImages,
+      bodyScanned,
+      deferStats,
       resolvedTodos == null
           ? null
           : List<DiaryTodoItem>.unmodifiable(resolvedTodos),
@@ -122,13 +140,17 @@ class DiaryPreviewViewData {
   final String? _cover;
   final String _metadata;
   final List<String> _bodyImages;
+  final bool _bodyScanned;
+  final bool _statsDeferred;
   final List<DiaryTodoItem>? _precomputedTodoItems;
   final DiaryCardMediaSummary? _precomputedMedia;
   final bool _hasPrecomputedMindMap;
   final MindMapDocument? _precomputedMindMap;
 
   /// 正文字数统计（口径见 [TextStats]）；只在显示字数或打开明细时计算。
-  late final TextStats textStats = TextStats.of(_contentText);
+  late final TextStats textStats = _statsDeferred
+      ? TextStats.empty
+      : TextStats.of(_contentText);
 
   /// 正文媒体数量（字数明细面板用）。
   late final DiaryCardMediaSummary media =
@@ -169,6 +191,8 @@ class DiaryPreviewViewData {
       _cover,
       _metadata,
       _bodyImages,
+      _bodyScanned,
+      _statsDeferred,
       _precomputedTodoItems,
       _precomputedMedia,
       _hasPrecomputedMindMap,

@@ -1,9 +1,14 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 
 import 'diary_blocks/diary_blocks_codec.dart';
 import 'diary_blocks/diary_blocks_from_delta.dart';
+
+/// 正文 JSON 超过此长度时，预览页在真实 UI 绑定下将 JSON 解码与结构整理
+/// 卸载到后台 Isolate，避免主线程在转场或翻页途中卡顿。
+const int kBackgroundDecodeContentBytes = 256 * 1024;
 
 /// 正文与原生编辑文档之间的编解码；历史数据只在读取时转换，写入一律为树。
 String plainTextToContentJson(String text) =>
@@ -12,10 +17,23 @@ String plainTextToContentJson(String text) =>
 String diaryContentToPlainText(String content) =>
     diaryBlocksPlainText(decodeStoredDiaryBlocks(content));
 
-af.Document decodeDiaryContentToDocument(String content) {
-  final document = decodeStoredDiaryBlocks(content);
+/// 纯 Dart 解码与块结构整理（可直接放入后台 Isolate 执行）。
+Map<String, dynamic> decodeDiaryBlocksForDocument(String content) =>
+    decodeStoredDiaryBlocksDynamic(content);
+
+/// 在后台 Isolate 中完成 JSON 解析与旧块结构归一化，通过 `Isolate.exit`
+/// 零拷贝移交结果树，主线程仅执行轻量节点装配。
+Future<Map<String, dynamic>> decodeDiaryBlocksForDocumentInBackground(
+  String content,
+) => Isolate.run(
+  () => decodeStoredDiaryBlocksDynamic(content),
+  debugName: 'diary.decodeBlocks',
+);
+
+/// 由已规范化的块文档树直接装配 [af.Document]，不再经历 `jsonDecode(jsonEncode)`。
+af.Document diaryDocumentFromPreparedBlocks(Map<String, dynamic> document) {
   try {
-    final decoded = af.Document.fromJson(jsonDecode(jsonEncode(document)));
+    final decoded = af.Document.fromJson(document);
     if (decoded.root.children.isEmpty) decoded.root.insert(af.paragraphNode());
     return decoded;
   } catch (_) {
@@ -23,6 +41,9 @@ af.Document decodeDiaryContentToDocument(String content) {
     return documentFromPlainText(diaryBlocksPlainText(document));
   }
 }
+
+af.Document decodeDiaryContentToDocument(String content) =>
+    diaryDocumentFromPreparedBlocks(decodeStoredDiaryBlocksDynamic(content));
 
 String encodeDiaryDocumentToJson(af.Document document) =>
     encodeDiaryBlocks(document.toJson());
@@ -33,12 +54,12 @@ bool diaryDocumentHasVisibleContent(af.Document document) =>
 bool diaryContentHasEmbeddedContent(String content) =>
     diaryBlocksHaveEmbeds(decodeStoredDiaryBlocks(content));
 af.Document documentFromPlainText(String text) => af.Document.fromJson(
-  jsonDecode(encodeDiaryBlocks(diaryBlocksFromPlainText(text))),
+  coerceDiaryBlocksDynamic(diaryBlocksFromPlainText(text)),
 );
 
 /// 历史导入与模板 v1 的操作列表转换入口，不依赖旧编辑器。
 af.Document documentFromLegacyDelta(List<Object?> ops) => af.Document.fromJson(
-  jsonDecode(encodeDiaryBlocks(diaryBlocksFromQuillOps(ops))),
+  coerceDiaryBlocksDynamic(diaryBlocksFromQuillOps(ops)),
 );
 
 /// 规范化 metadata 字段，保证最终存储为 JSON 对象字符串。

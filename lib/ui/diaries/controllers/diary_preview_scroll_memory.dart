@@ -20,6 +20,7 @@ import 'package:flutter/widgets.dart';
 import '../../widgets/floating_top_bar/floating_top_bar_host.dart';
 import '../models/diary_scroll_position.dart';
 import '../providers/diary_scroll_position_provider.dart';
+import '../widgets/diary_editor/diary_sliver_page.dart';
 import 'diary_editor_controller.dart';
 import 'diary_scroll_position_capture.dart';
 
@@ -66,11 +67,31 @@ class DiaryPreviewScrollMemory {
   bool _requireLayoutConfirm = false;
   int _restoreAttempts = 0;
   bool _restoreScheduled = false;
+  bool _reanchoring = false;
+  int _restoreGeneration = 0;
+  bool _active = true;
   bool _hasSettledInitial = false;
   bool _routeWasCurrent = true;
   bool _disposed = false;
   Timer? _throttleTimer;
   bool _postFrameCaptureScheduled = false;
+
+  /// 页面可见性变化（例如翻页器离屏缓存页的 `TickerMode` 启停）：
+  /// 离屏邻页暂停恢复滚动位置，避免预构建超长邻页时在后台强行布局目标位置；
+  /// 一旦滑入可见立即续行恢复。
+  void onActiveChanged(bool active) {
+    if (_disposed || active == _active) return;
+    _active = active;
+    if (!active) {
+      if (_reanchoring) {
+        _restoreGeneration += 1;
+      }
+      return;
+    }
+    if (_pendingRestore != null) {
+      _scheduleRestoreAttempt();
+    }
+  }
 
   /// 正文控制器首次绑定或因外部编辑重建时调用。
   void onControllerBound({
@@ -249,6 +270,7 @@ class DiaryPreviewScrollMemory {
     DiaryScrollPosition target, {
     bool requireLayoutConfirm = false,
   }) {
+    _restoreGeneration += 1;
     _pendingRestore = target;
     _requireLayoutConfirm = requireLayoutConfirm;
     _restoreAttempts = 0;
@@ -256,13 +278,20 @@ class DiaryPreviewScrollMemory {
   }
 
   void _cancelRestore() {
+    _restoreGeneration += 1;
     _pendingRestore = null;
     _requireLayoutConfirm = false;
     _clearReturnState();
   }
 
   void _scheduleRestoreAttempt() {
-    if (_restoreScheduled || _disposed || _pendingRestore == null) return;
+    if (_restoreScheduled ||
+        _reanchoring ||
+        !_active ||
+        _disposed ||
+        _pendingRestore == null) {
+      return;
+    }
     _restoreScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _restoreScheduled = false;
@@ -275,7 +304,7 @@ class DiaryPreviewScrollMemory {
 
   void _attemptRestore() {
     final target = _pendingRestore;
-    if (target == null) return;
+    if (target == null || !_active || _reanchoring) return;
     if (!readEnabled() || readSuppressed()) {
       _cancelRestore();
       _hasSettledInitial = true;
@@ -283,6 +312,45 @@ class DiaryPreviewScrollMemory {
     }
     final editor = readEditorController();
     if (editor == null || editor.isDisposed) return;
+
+    final bridge = diarySliverPageBridgeOf(scrollController);
+    if (bridge != null &&
+        bridge.isAttached &&
+        scrollController.hasClients &&
+        scrollController.positions.length == 1) {
+      final gen = _restoreGeneration;
+      bool isCancelled() => _disposed || !_active || _restoreGeneration != gen;
+      if (target.isAtTop || target.kind == DiaryScrollAnchorKind.header) {
+        if (bridge.isAnchored ||
+            (bridge.minMountedBlock ?? 0) >
+                DiarySliverPageBridge.reanchorThresholdBlocks) {
+          _runBridgeRestore(() => bridge.revealTop(duration: Duration.zero));
+          return;
+        }
+      } else if (target.kind == DiaryScrollAnchorKind.block) {
+        if (bridge.shouldReanchorFor(target.blockIndex)) {
+          _runBridgeRestore(
+            () => bridge.reanchorTo(
+              target.blockIndex,
+              leadingOffset: -target.offset,
+              isCancelled: isCancelled,
+            ),
+          );
+          return;
+        }
+      } else if (target.kind == DiaryScrollAnchorKind.footer) {
+        if (bridge.totalBlocks >
+                DiarySliverPageBridge.reanchorThresholdBlocks &&
+            (bridge.maxMountedBlock ?? -1) <
+                bridge.totalBlocks -
+                    DiarySliverPageBridge.reanchorThresholdBlocks) {
+          _runBridgeRestore(
+            () => bridge.revealFooter(isCancelled: isCancelled),
+          );
+          return;
+        }
+      }
+    }
 
     final resolved = resolvePreviewScrollPixels(
       scrollController,
@@ -332,6 +400,26 @@ class DiaryPreviewScrollMemory {
     _scheduleRestoreAttempt();
   }
 
+  /// 持有浮岛顶栏隐藏锁执行 O(1) 中心重锚，跳过中间数千块排版；结束后若仍
+  /// 需像素级微调或新目标到达，立即排下一帧复核收敛。
+  void _runBridgeRestore(Future<void> Function() action) {
+    _reanchoring = true;
+    final topBarContext = readTopBarContext();
+    final release = topBarContext == null
+        ? null
+        : FloatingTopBarCover.acquireHideLockOf(topBarContext);
+    unawaited(
+      action().whenComplete(() {
+        release?.call();
+        _reanchoring = false;
+        if (_disposed || !isMounted()) return;
+        if (_pendingRestore != null && _active) {
+          _scheduleRestoreAttempt();
+        }
+      }),
+    );
+  }
+
   /// 同步持有浮岛顶栏隐藏锁执行 jumpTo，避免恢复滚动触发顶栏误收起（含翻页器
   /// 预构建的相邻页）。
   void _jumpKeepingTopBar(ScrollPosition pos, double targetPixels) {
@@ -350,6 +438,7 @@ class DiaryPreviewScrollMemory {
     if (_disposed) return;
     captureNow(flush: true);
     _disposed = true;
+    _restoreGeneration += 1;
     _throttleTimer?.cancel();
     _pendingRestore = null;
     _clearReturnState();

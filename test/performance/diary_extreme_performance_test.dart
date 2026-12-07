@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/content_codec.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/app_service.dart';
@@ -13,15 +14,22 @@ import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_editor_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_quote_annotation_controller.dart';
+import 'package:node_diary/ui/diaries/controllers/diary_scroll_position_capture.dart';
+import 'package:node_diary/ui/diaries/models/diary_scroll_position.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
+import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.dart';
+import 'package:node_diary/ui/diaries/viewmodels/diary_card_media_summary.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_view_data.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_audio_player.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_sliver_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_image_thumbnail.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_content.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_overlays.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_preview_view.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_video_player.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_preview.dart';
 import 'package:node_diary/utils/text_stats.dart';
@@ -838,6 +846,455 @@ void main() {
         expect(second.moodEmoji, '🌤️');
         expect(second.images, first.images);
         expect(identical(second.media, first.media), isTrue);
+
+        // 离屏延迟扫描（scanBody: false）应跳过正文扫描，待正文就绪后自动补全。
+        final deferred = DiaryPreviewViewData.resolve(
+          base,
+          scanBody: false,
+          deferStats: true,
+        );
+        expect(deferred.images, isEmpty);
+        expect(deferred.media, DiaryCardMediaSummary.empty);
+        expect(deferred.textStats.words, 0);
+
+        final hydrated = DiaryPreviewViewData.resolve(
+          base,
+          previous: deferred,
+          document: liveDoc,
+        );
+        expect(hydrated.images, first.images);
+        expect(hydrated.media.imageCount, first.media.imageCount);
+        expect(hydrated.textStats.words, greaterThan(0));
+      },
+    );
+
+    testWidgets(
+      'O(1) center-anchored far jumps, footer/top reveal, anchored capture, and scroll-up to cover work cleanly',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final settings = await SettingsService.create();
+        final database = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(database.close);
+
+        final longDoc = _buildLongDiary(blocks: 2000);
+        late final DiaryWithTags detail;
+        await tester.runAsync(() async {
+          final id = await database.createDiary(
+            title: '双向锚定远距瞬跳测试',
+            contentDocJson: longDoc.json,
+            contentText: longDoc.plainText,
+            metadataJson: '{}',
+            cover: '/missing/anchored_cover.jpg',
+          );
+          detail = (await database.getDiaryWithTagsByDiaryId(id))!;
+        });
+
+        await tester.pumpWidget(
+          _wrapApp(
+            database: database,
+            settings: settings,
+            home: DiaryPreviewPage(
+              diaryId: detail.diary.diaryId,
+              initialDetail: detail,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final content = tester.widget<DiaryPreviewContent>(
+          find.byType(DiaryPreviewContent),
+        );
+        final scroll = content.scrollController!;
+        final doc = content.controller!.document;
+        final bridge = diarySliverPageBridgeOf(scroll)!;
+        expect(bridge.isAnchored, isFalse);
+
+        // 1. O(1) 远距瞬跳到第 1000 块：启用 center 双向锚定、块挂载受控、
+        //    捕获锚点不误判为文首、返回顶部按钮显现。
+        final okMidFuture = bridge.revealBlockIndex(1000);
+        await tester.pumpAndSettle();
+        expect(await okMidFuture, isTrue);
+        expect(bridge.isAnchored, isTrue);
+        expect(scroll.position.minScrollExtent, lessThan(0));
+        expect(doc.root.children[1000].key.currentContext, isNotNull);
+        expect(
+          find
+              .byType(DiaryParagraphBlock, skipOffstage: false)
+              .evaluate()
+              .length,
+          lessThan(60),
+        );
+        final captured = capturePreviewScrollPosition(scroll, doc);
+        expect(captured.measurable, isTrue);
+        expect(captured.position, isNotNull);
+        expect(captured.position!.kind, DiaryScrollAnchorKind.block);
+        expect((captured.position!.blockIndex - 1000).abs(), lessThan(20));
+
+        // 2. O(1) 跳到文末页尾。
+        final okFooterFuture = bridge.revealFooter();
+        await tester.pumpAndSettle();
+        expect(await okFooterFuture, isTrue);
+        expect(doc.root.children.last.key.currentContext, isNotNull);
+        expect(
+          find
+              .byType(DiaryParagraphBlock, skipOffstage: false)
+              .evaluate()
+              .length,
+          lessThan(60),
+        );
+
+        // 3. 回到顶部重置回标准正向布局（anchorIndex == 0，minScrollExtent == 0）。
+        final topFuture = bridge.revealTop(duration: Duration.zero);
+        await tester.pumpAndSettle();
+        await topFuture;
+        expect(bridge.isAnchored, isFalse);
+        expect(scroll.position.minScrollExtent, 0.0);
+        expect(scroll.offset, 0.0);
+        expect(find.text('双向锚定远距瞬跳测试'), findsWidgets);
+
+        // 4. 边界路径：锚定在第 150 块后向上滚回带封面的页头，不应触发反向 sliver 异常；
+        //    再从深处（block #1200）跨回首部阈值内但超首屏的第 80 块也应精准命中。
+        final okNearFuture = bridge.reanchorTo(150);
+        await tester.pumpAndSettle();
+        expect(await okNearFuture, isTrue);
+        expect(bridge.isAnchored, isTrue);
+        scroll.jumpTo(scroll.position.minScrollExtent);
+        await tester.pumpAndSettle();
+        expect(find.text('双向锚定远距瞬跳测试'), findsWidgets);
+        expect(tester.takeException(), isNull);
+
+        final okDeepFuture = bridge.reanchorTo(1200);
+        await tester.pumpAndSettle();
+        expect(await okDeepFuture, isTrue);
+        final okHeadBufferFuture = bridge.reanchorTo(80);
+        await tester.pumpAndSettle();
+        expect(await okHeadBufferFuture, isTrue);
+        expect(bridge.isAnchored, isFalse);
+        expect(doc.root.children[80].key.currentContext, isNotNull);
+
+        // 回到顶部入口函数（带动画收尾）也能从重锚态正确复位。
+        final okBackFuture = bridge.reanchorTo(1200);
+        await tester.pumpAndSettle();
+        expect(await okBackFuture, isTrue);
+        scrollDiaryPreviewToTop(
+          tester.element(find.byType(DiaryPreviewContent)),
+          scroll,
+        );
+        await tester.pumpAndSettle();
+        expect(bridge.isAnchored, isFalse);
+        expect(scroll.offset, closeTo(0.0, 1.0));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'offscreen huge pager neighbor (>128KB) with saved bottom scroll memory defers decode & restore until swiped into view',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final settings = await SettingsService.create();
+        final database = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(database.close);
+
+        final shortDoc = _buildShortDiary();
+        final hugeDoc = _buildLongDiary(blocks: 1600);
+        expect(
+          hugeDoc.json.length,
+          greaterThan(DiaryPreviewView.kOffscreenDeferContentBytes),
+        );
+
+        late final DiaryWithTags shortDetail;
+        late final DiaryWithTags hugeDetail;
+        await tester.runAsync(() async {
+          final shortId = await database.createDiary(
+            title: '短日记主视角',
+            contentDocJson: shortDoc.json,
+            contentText: shortDoc.plainText,
+            metadataJson: '{}',
+            createdAtOverride: DateTime(2026, 10, 2, 9),
+          );
+          final hugeId = await database.createDiary(
+            title: '超长邻页含底端记忆',
+            contentDocJson: hugeDoc.json,
+            contentText: hugeDoc.plainText,
+            metadataJson: '{}',
+            createdAtOverride: DateTime(2026, 10, 1, 9),
+          );
+          shortDetail = (await database.getDiaryWithTagsByDiaryId(shortId))!;
+          hugeDetail = (await database.getDiaryWithTagsByDiaryId(hugeId))!;
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        // 预先为超长邻页写入文末第 1550 块的阅读记忆。
+        final store = container.read(diaryScrollMemoryProvider);
+        store.record(
+          hugeDetail.diary.diaryId,
+          DiaryScrollPosition.block(blockIndex: 1550, offset: 8),
+          writer: Object(),
+        );
+
+        final sequence = DiaryPreviewSequence(
+          ids: <String>[shortDetail.diary.diaryId, hugeDetail.diary.diaryId],
+          seeds: <String, DiaryWithTags>{
+            shortDetail.diary.diaryId: shortDetail,
+            hugeDetail.diary.diaryId: hugeDetail,
+          },
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Builder(
+                builder: (BuildContext context) => Scaffold(
+                  body: Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DiaryPreviewPage(
+                            diaryId: shortDetail.diary.diaryId,
+                            initialDetail: shortDetail,
+                            sequence: sequence,
+                          ),
+                        ),
+                      ),
+                      child: const Text('进入翻页器'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('进入翻页器'));
+        await tester.pumpAndSettle();
+
+        // 还在读短日记时：离屏的超长邻页必须延迟解码（controller == null），且不破坏原记忆。
+        final contentsBeforeSwipe = tester
+            .widgetList<DiaryPreviewContent>(
+              find.byType(DiaryPreviewContent, skipOffstage: false),
+            )
+            .toList();
+        final hugeBefore = contentsBeforeSwipe.firstWhere(
+          (c) => c.detail.diary.diaryId == hugeDetail.diary.diaryId,
+        );
+        expect(hugeBefore.controller, isNull);
+        expect(store.positionOf(hugeDetail.diary.diaryId)?.blockIndex, 1550);
+
+        // 滑到超长邻页：立即绑定控制器并以 O(1) 中心锚定恢复到第 1550 块附近。
+        await tester.fling(find.byType(PageView), const Offset(-350, 0), 1200);
+        await tester.pumpAndSettle();
+
+        final contentsAfterSwipe = tester
+            .widgetList<DiaryPreviewContent>(
+              find.byType(DiaryPreviewContent, skipOffstage: false),
+            )
+            .toList();
+        final hugeAfter = contentsAfterSwipe.firstWhere(
+          (c) => c.detail.diary.diaryId == hugeDetail.diary.diaryId,
+        );
+        expect(hugeAfter.controller, isNotNull);
+        final bridge = diarySliverPageBridgeOf(hugeAfter.scrollController!)!;
+        expect(bridge.isAnchored, isTrue);
+        expect(
+          hugeAfter.controller!.document.root.children[1550].key.currentContext,
+          isNotNull,
+        );
+        expect(
+          find
+              .byType(DiaryParagraphBlock, skipOffstage: false)
+              .evaluate()
+              .length,
+          lessThan(70),
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'zero-copy decodeDiaryContentToDocument parity & background Isolate decode pipeline end-to-end',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        // 1. 零拷贝解码对全部历史格式与隐藏子块提升保持完全一致。
+        final rich = _buildRichMixedDiary();
+        final richDoc = decodeDiaryContentToDocument(rich.json);
+        expect(
+          jsonDecode(encodeDiaryDocumentToJson(richDoc)),
+          jsonDecode(rich.json),
+        );
+        expect(extractPlainTextFromDiaryDocument(richDoc), rich.plainText);
+
+        final hiddenQuoteJson = jsonEncode(<String, Object?>{
+          'document': <String, Object?>{
+            'type': 'page',
+            'children': <Map<String, Object?>>[
+              <String, Object?>{
+                'type': kDiaryBlockQuote,
+                'data': <String, Object?>{
+                  'delta': <Map<String, Object?>>[
+                    <String, Object?>{'insert': '外层引用'},
+                  ],
+                },
+                'children': <Map<String, Object?>>[
+                  <String, Object?>{
+                    'type': kDiaryBlockParagraph,
+                    'data': <String, Object?>{
+                      'delta': <Map<String, Object?>>[
+                        <String, Object?>{'insert': '被提升的子段'},
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        });
+        final liftedDoc = decodeDiaryContentToDocument(hiddenQuoteJson);
+        expect(liftedDoc.root.children.length, 2);
+        expect(extractPlainTextFromDiaryDocument(liftedDoc), '外层引用\n被提升的子段');
+
+        final legacyQuillJson = jsonEncode(<Map<String, Object?>>[
+          <String, Object?>{'insert': '旧版 Quill 正文\n'},
+        ]);
+        expect(
+          extractPlainTextFromDiaryDocument(
+            decodeDiaryContentToDocument(legacyQuillJson),
+          ),
+          '旧版 Quill 正文',
+        );
+        expect(
+          extractPlainTextFromDiaryDocument(
+            decodeDiaryContentToDocument('纯文本第一行\n第二行'),
+          ),
+          '纯文本第一行\n第二行',
+        );
+        expect(decodeDiaryContentToDocument('').root.children.length, 1);
+
+        // 2. 真实 Isolate.run 后台解码与预览页异步装配 + O(1) 滚动恢复端到端验证。
+        final bigDoc = _buildLongDiary(blocks: 2600);
+        expect(bigDoc.json.length, greaterThan(kBackgroundDecodeContentBytes));
+        late final Map<String, dynamic> bgPrepared;
+        await tester.runAsync(() async {
+          bgPrepared = await decodeDiaryBlocksForDocumentInBackground(
+            bigDoc.json,
+          );
+        });
+        final bgDoc = diaryDocumentFromPreparedBlocks(bgPrepared);
+        expect(bgDoc.root.children.length, 2600);
+        bgDoc.dispose();
+
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final settings = await SettingsService.create();
+        final database = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(database.close);
+
+        late final DiaryWithTags detail;
+        await tester.runAsync(() async {
+          final id = await database.createDiary(
+            title: '后台 Isolate 解码测试',
+            contentDocJson: bigDoc.json,
+            contentText: bigDoc.plainText,
+            metadataJson: '{}',
+          );
+          detail = (await database.getDiaryWithTagsByDiaryId(id))!;
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(diaryScrollMemoryProvider)
+            .record(
+              detail.diary.diaryId,
+              DiaryScrollPosition.block(blockIndex: 1800, offset: 0),
+              writer: Object(),
+            );
+
+        DiaryPreviewView.debugForceBackgroundDecode = true;
+        addTearDown(() => DiaryPreviewView.debugForceBackgroundDecode = null);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: DiaryPreviewPage(
+                diaryId: detail.diary.diaryId,
+                initialDetail: detail,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        // 首帧即画出标题，尚未阻塞等待 Isolate 返回。
+        expect(find.text('后台 Isolate 解码测试'), findsWidgets);
+
+        // 等待后台 Isolate 解码完成并排帧收敛。
+        for (var i = 0; i < 200; i++) {
+          final preview = tester.widget<DiaryPreviewContent>(
+            find.byType(DiaryPreviewContent),
+          );
+          if (preview.controller != null) break;
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+
+        final loaded = tester.widget<DiaryPreviewContent>(
+          find.byType(DiaryPreviewContent),
+        );
+        expect(loaded.controller, isNotNull);
+        final bridge = diarySliverPageBridgeOf(loaded.scrollController!)!;
+        expect(bridge.isAnchored, isTrue);
+        expect(
+          loaded.controller!.document.root.children[1800].key.currentContext,
+          isNotNull,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
       },
     );
   });
@@ -1132,6 +1589,260 @@ void main() {
           '20x typing w/ quote=${(typingWatch.elapsedMicroseconds / 1000).toStringAsFixed(2)}ms '
           '(${(typingWatch.elapsedMicroseconds / 20000).toStringAsFixed(2)}ms/key)',
         );
+      },
+      skip: !_kRunBenchmarks,
+    );
+
+    testWidgets(
+      '1,000,000-char (16,000 blocks) preview O(1) far jumps, decode, and cross-diary pager w/ bottom memory benchmark',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final settings = await SettingsService.create();
+        final database = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(database.close);
+
+        // 构造真实 100 万字以上日记（16,000 块，约 1.16M 字符 / 1.93 MiB JSON）。
+        final children = <Map<String, Object?>>[];
+        final plain = StringBuffer();
+        for (var i = 0; i < 16000; i++) {
+          if (i % 40 == 0) {
+            final heading = '第 ${i ~/ 40 + 1} 章 百万字长文章节标题';
+            children.add(<String, Object?>{
+              'type': kDiaryBlockHeading,
+              'data': <String, Object?>{
+                'level': 2,
+                'delta': <Map<String, Object?>>[
+                  <String, Object?>{'insert': heading},
+                ],
+              },
+            });
+            plain.writeln(heading);
+          } else {
+            final line =
+                '第 $i 段百万字压测正文内容，记录日常观察、读书摘录、思考推演与旅行见闻，用于评估一百万文字体量下的真实解码、首屏打开、远距瞬跳与邻页隔离性能。';
+            children.add(<String, Object?>{
+              'type': kDiaryBlockParagraph,
+              'data': <String, Object?>{
+                'delta': <Map<String, Object?>>[
+                  <String, Object?>{'insert': line},
+                ],
+              },
+            });
+            plain.writeln(line);
+          }
+        }
+        final millionJson = jsonEncode(<String, Object?>{
+          'document': <String, Object?>{'type': 'page', 'children': children},
+        });
+        final millionPlain = plain.toString().trimRight();
+        final shortDoc = _buildShortDiary();
+
+        // 1. 测量同步零拷贝解码 vs 后台 Isolate 解码 + 主线程装配。
+        final syncDecodeWatch = Stopwatch()..start();
+        final syncDoc = decodeDiaryContentToDocument(millionJson);
+        syncDecodeWatch.stop();
+        syncDoc.dispose();
+
+        late Map<String, dynamic> bgPrepared;
+        final bgIsolateWatch = Stopwatch()..start();
+        await tester.runAsync(() async {
+          bgPrepared = await decodeDiaryBlocksForDocumentInBackground(
+            millionJson,
+          );
+        });
+        bgIsolateWatch.stop();
+        final mainAssembleWatch = Stopwatch()..start();
+        final assembledDoc = diaryDocumentFromPreparedBlocks(bgPrepared);
+        mainAssembleWatch.stop();
+        assembledDoc.dispose();
+
+        late final DiaryWithTags millionDetail;
+        late final DiaryWithTags shortDetail;
+        await tester.runAsync(() async {
+          final mId = await database.createDiary(
+            title: '百万字日记',
+            contentDocJson: millionJson,
+            contentText: millionPlain,
+            metadataJson: '{}',
+            createdAtOverride: DateTime(2026, 10, 1, 9),
+          );
+          final sId = await database.createDiary(
+            title: '短日记',
+            contentDocJson: shortDoc.json,
+            contentText: shortDoc.plainText,
+            metadataJson: '{}',
+            createdAtOverride: DateTime(2026, 10, 2, 9),
+          );
+          millionDetail = (await database.getDiaryWithTagsByDiaryId(mId))!;
+          shortDetail = (await database.getDiaryWithTagsByDiaryId(sId))!;
+        });
+
+        // 2. 100 万字预览页打开 + O(1) 远距瞬跳 + 稳态滚动。
+        final openWatch = Stopwatch()..start();
+        await tester.pumpWidget(
+          _wrapApp(
+            database: database,
+            settings: settings,
+            home: DiaryPreviewPage(
+              diaryId: millionDetail.diary.diaryId,
+              initialDetail: millionDetail,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        openWatch.stop();
+
+        final content = tester.widget<DiaryPreviewContent>(
+          find.byType(DiaryPreviewContent),
+        );
+        final scroll = content.scrollController!;
+        final bridge = diarySliverPageBridgeOf(scroll)!;
+
+        final jumpMidWatch = Stopwatch()..start();
+        final jumpMidFuture = bridge.revealBlockIndex(8000);
+        await tester.pumpAndSettle();
+        expect(await jumpMidFuture, isTrue);
+        jumpMidWatch.stop();
+
+        final midScrollWatch = Stopwatch()..start();
+        for (var i = 0; i < 40; i++) {
+          scroll.jumpTo(
+            (scroll.offset + 120).clamp(
+              scroll.position.minScrollExtent,
+              scroll.position.maxScrollExtent,
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        midScrollWatch.stop();
+
+        final jumpEndWatch = Stopwatch()..start();
+        final jumpEndFuture = bridge.revealBlockIndex(15980);
+        await tester.pumpAndSettle();
+        expect(await jumpEndFuture, isTrue);
+        jumpEndWatch.stop();
+
+        final footerWatch = Stopwatch()..start();
+        final footerFuture = bridge.revealFooter();
+        await tester.pumpAndSettle();
+        expect(await footerFuture, isTrue);
+        footerWatch.stop();
+
+        final topWatch = Stopwatch()..start();
+        final topFuture = bridge.revealTop(duration: Duration.zero);
+        await tester.pumpAndSettle();
+        await topFuture;
+        topWatch.stop();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+
+        // 3. 跨日记最坏场景：短日记紧邻带文末记忆（block 15981）的百万字邻页。
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(database),
+            settingsServiceProvider.overrideWith((ref) async => settings),
+          ],
+        );
+        addTearDown(container.dispose);
+        container
+            .read(diaryScrollMemoryProvider)
+            .record(
+              millionDetail.diary.diaryId,
+              DiaryScrollPosition.block(blockIndex: 15981, offset: 0),
+              writer: Object(),
+            );
+        final sequence = DiaryPreviewSequence(
+          ids: <String>[shortDetail.diary.diaryId, millionDetail.diary.diaryId],
+          seeds: <String, DiaryWithTags>{
+            shortDetail.diary.diaryId: shortDetail,
+            millionDetail.diary.diaryId: millionDetail,
+          },
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: expressiveTestTheme(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                ...AppLocalizations.localizationsDelegates,
+                af.AppFlowyEditorLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Builder(
+                builder: (BuildContext context) => Scaffold(
+                  body: Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DiaryPreviewPage(
+                            diaryId: shortDetail.diary.diaryId,
+                            initialDetail: shortDetail,
+                            sequence: sequence,
+                          ),
+                        ),
+                      ),
+                      child: const Text('打开'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final pagerOpenWatch = Stopwatch()..start();
+        await tester.tap(find.text('打开'));
+        await tester.pumpAndSettle();
+        pagerOpenWatch.stop();
+
+        final shortContent = tester
+            .widgetList<DiaryPreviewContent>(
+              find.byType(DiaryPreviewContent, skipOffstage: false),
+            )
+            .firstWhere(
+              (c) => c.detail.diary.diaryId == shortDetail.diary.diaryId,
+            );
+        final shortScroll = shortContent.scrollController!;
+        final shortScrollWatch = Stopwatch()..start();
+        for (var i = 1; i <= 40; i++) {
+          shortScroll.jumpTo(
+            (i % 2 == 0 ? 0.8 : 0.2) * shortScroll.position.maxScrollExtent,
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        shortScrollWatch.stop();
+
+        // 滑入百万字邻页并完成 O(1) 恢复到 block #15981。
+        final swipeWatch = Stopwatch()..start();
+        await tester.fling(find.byType(PageView), const Offset(-350, 0), 1200);
+        await tester.pumpAndSettle();
+        swipeWatch.stop();
+
+        debugPrint(
+          '[1M perf] chars=${millionPlain.length}, jsonMiB=${(millionJson.length / (1024 * 1024)).toStringAsFixed(2)}: '
+          'syncDecode=${syncDecodeWatch.elapsedMilliseconds}ms, '
+          'bgIsolate=${bgIsolateWatch.elapsedMilliseconds}ms + mainAssemble=${mainAssembleWatch.elapsedMilliseconds}ms | '
+          '1M open=${openWatch.elapsedMilliseconds}ms, '
+          'jump(0->8000)=${jumpMidWatch.elapsedMilliseconds}ms, '
+          'mid40Scroll=${(midScrollWatch.elapsedMicroseconds / 40000).toStringAsFixed(2)}ms/frame, '
+          'jump(8000->15980)=${jumpEndWatch.elapsedMilliseconds}ms, '
+          'footer=${footerWatch.elapsedMilliseconds}ms, '
+          'top=${topWatch.elapsedMilliseconds}ms | '
+          'shortNextTo1M(w/bottomMemory) open=${pagerOpenWatch.elapsedMilliseconds}ms, '
+          'short40Scroll=${(shortScrollWatch.elapsedMicroseconds / 40000).toStringAsFixed(2)}ms/frame, '
+          'swipeTo1M+restore(15981)=${swipeWatch.elapsedMilliseconds}ms',
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
       },
       skip: !_kRunBenchmarks,
     );

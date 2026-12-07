@@ -63,6 +63,21 @@ class DiaryTodoAutoSaveController {
   bool _dirty = false;
   bool _disposed = false;
 
+  /// 指定内容是否正对应本控制器最近一次已落盘的待办写入。
+  bool matchesLastSaved(String diaryId, String contentDocJson) {
+    final saved = _lastSaved;
+    return saved != null &&
+        saved.diaryId == diaryId &&
+        saved.contentDocJson == contentDocJson;
+  }
+
+  /// 丢弃尚未落盘的旧正文待办变更（例如外部刷新到了新版正文，禁止旧正文写回覆盖）。
+  void discardPending() {
+    _timer?.cancel();
+    _timer = null;
+    _dirty = false;
+  }
+
   void schedule() {
     if (_disposed) {
       return;

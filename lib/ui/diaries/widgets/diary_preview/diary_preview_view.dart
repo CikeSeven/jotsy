@@ -136,6 +136,11 @@ class DiaryPreviewView extends ConsumerStatefulWidget {
   @visibleForTesting
   static bool? debugForceBackgroundDecode;
 
+  /// 仅测试用：替换后台解码执行器（例如用 Completer 精确暂停在解码交接窗口）。
+  @visibleForTesting
+  static Future<Map<String, dynamic>> Function(String contentRaw)?
+  debugBackgroundDecoder;
+
   @override
   ConsumerState<DiaryPreviewView> createState() => _DiaryPreviewViewState();
 }
@@ -179,13 +184,24 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   String? _boundContentRaw;
   String? _deferredContentRaw;
   String? _pendingDecodeContentRaw;
+  DiaryWithTags? _pendingDecodeDetail;
   int _decodeEpoch = 0;
   bool _tickerEnabled = true;
   StreamSubscription<af.EditorTransactionValue>? _docChanges;
+  DiaryWithTags? _latestDetail;
   DiaryWithTags? _currentDetail;
   DiaryPreviewViewData? _viewData;
   bool _hadLoadedData = false;
   bool _reportedBusy = false;
+
+  /// 已有旧正文控制器，但最新详情正文不同（例如新版长文仍在后台 Isolate 解码中）。
+  /// 交接完成前禁止旧控制器触发任何待办写回，避免旧正文覆写数据库里的新版。
+  bool get _hasPendingBodyHandoff {
+    final latest = _latestDetail;
+    return _controller != null &&
+        latest != null &&
+        _boundContentRaw != latest.diary.content;
+  }
 
   @override
   void initState() {
@@ -198,8 +214,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final container = ProviderScope.containerOf(context, listen: false);
     final diaryId = widget.diaryId;
     _todoAutoSave = DiaryTodoAutoSaveController(
-      readDetail: () => _currentDetail,
-      readDocument: () => _controller?.document,
+      readDetail: () => _hasPendingBodyHandoff ? null : _currentDetail,
+      readDocument: () => _hasPendingBodyHandoff ? null : _controller?.document,
       readDatabase: () => container.read(appDatabaseProvider),
       onSaved: () => container.invalidate(diaryDetailProvider(diaryId)),
       onSaveError: (error) =>
@@ -236,9 +252,10 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     );
     if (becameActive) {
       final deferred = _deferredContentRaw;
-      if (deferred != null) {
+      final latest = _latestDetail ?? _currentDetail;
+      if (deferred != null && latest != null) {
         _deferredContentRaw = null;
-        _bindController(deferred);
+        _bindController(latest);
       }
     }
     final requests = DiaryPreviewTocRequests.maybeOf(context);
@@ -257,6 +274,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   void dispose() {
     _decodeEpoch += 1;
     _pendingDecodeContentRaw = null;
+    _pendingDecodeDetail = null;
     _deferredContentRaw = null;
     _tocRequests?.removeListener(_onTocRequest);
     _tocRequests?.activeDiaryId.removeListener(_onActiveDiaryChanged);
@@ -375,37 +393,72 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
   ///
   /// - 翻页器离屏超长邻页（`!_tickerEnabled` 且体积 >= 128 KB）延迟到露出时再解析；
   /// - 活跃页超长正文（>= 256 KB）在后台 Isolate 完成 JSON 解析与结构规范化，
-  ///   主线程首帧先画出页头与共享元素，解析就绪后再装配正文块。
-  void _bindController(String contentRaw) {
+  ///   主线程首帧先画出页头与共享元素，解析就绪后再与新版详情原子交接。
+  void _bindController(DiaryWithTags detail) {
+    final contentRaw = detail.diary.content;
+    // 若刷新回来的正文正是本页待办自动保存刚写出的版本，直接推进已绑定版本：
+    // 既避免超长正文勾选待办后重复后台解码，也保留继续勾选中的内存文档与录音播放。
+    if (_controller != null &&
+        _boundContentRaw != contentRaw &&
+        _todoAutoSave.matchesLastSaved(widget.diaryId, contentRaw)) {
+      _boundContentRaw = contentRaw;
+      _deferredContentRaw = null;
+      _pendingDecodeContentRaw = null;
+      _pendingDecodeDetail = null;
+      _currentDetail = detail;
+      return;
+    }
     if (_boundContentRaw == contentRaw && _controller != null) {
       _deferredContentRaw = null;
       _pendingDecodeContentRaw = null;
+      _pendingDecodeDetail = null;
+      _currentDetail = detail;
       return;
+    }
+    // 外部刷新到了不同正文版本：立即丢弃旧正文的待办待存，禁止旧正文写回覆盖新版。
+    if (_controller != null) {
+      _todoAutoSave.discardPending();
     }
     if (!_tickerEnabled &&
         widget.paging != null &&
         _controller == null &&
         contentRaw.length >= DiaryPreviewView.kOffscreenDeferContentBytes) {
       _deferredContentRaw = contentRaw;
+      _pendingDecodeContentRaw = null;
+      _pendingDecodeDetail = null;
+      _currentDetail = detail;
       return;
     }
     _deferredContentRaw = null;
     if (_pendingDecodeContentRaw == contentRaw) {
+      _pendingDecodeDetail = detail;
+      if (_controller == null) {
+        _currentDetail = detail;
+      }
       return;
     }
     if (_shouldDecodeInBackground(contentRaw)) {
       _pendingDecodeContentRaw = contentRaw;
+      _pendingDecodeDetail = detail;
+      if (_controller == null) {
+        _currentDetail = detail;
+      }
       final epoch = ++_decodeEpoch;
       unawaited(_decodeInBackground(contentRaw, epoch));
       return;
     }
     _decodeEpoch += 1;
     _pendingDecodeContentRaw = null;
+    _pendingDecodeDetail = null;
+    _currentDetail = detail;
     _attachDocument(contentRaw, diaryEditorDocument(contentRaw));
   }
 
   Future<void> _decodeInBackground(String contentRaw, int epoch) async {
-    final prepared = await decodeDiaryBlocksForDocumentInBackground(contentRaw);
+    final decoder =
+        DiaryPreviewView.debugBackgroundDecoder ??
+        decodeDiaryBlocksForDocumentInBackground;
+    final prepared = await decoder(contentRaw);
     if (!mounted || _decodeEpoch != epoch) return;
     final document = diaryDocumentFromPreparedBlocks(prepared);
     if (!mounted || _decodeEpoch != epoch) {
@@ -414,6 +467,11 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     }
     setState(() {
       _pendingDecodeContentRaw = null;
+      final handoff = _pendingDecodeDetail;
+      _pendingDecodeDetail = null;
+      if (handoff != null && handoff.diary.content == contentRaw) {
+        _currentDetail = handoff;
+      }
       _attachDocument(contentRaw, document);
     });
   }
@@ -454,9 +512,11 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     _docChanges = controller.state.transactionStream.listen((
       af.EditorTransactionValue change,
     ) {
-      // 预览页是只读模式，唯一允许的本地变更是待办勾选状态。
+      // 预览页是只读模式，唯一允许的本地变更是待办勾选状态；新版正文仍在后台
+      // 解码交接期间禁止旧控制器写回。
       if (change.$1 != af.TransactionTime.after ||
-          change.$2.operations.isEmpty) {
+          change.$2.operations.isEmpty ||
+          _hasPendingBodyHandoff) {
         return;
       }
       _todoAutoSave.schedule();
@@ -498,8 +558,8 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       ref,
       widget.diaryId,
       caret: caret,
-      // 编辑页与预览页同一版式：直接用手上的数据渲染首帧，不先出加载页。
-      initialDetail: _currentDetail,
+      // 编辑页与预览页同一版式：直接用手上的最新数据渲染首帧，不先出加载页。
+      initialDetail: _latestDetail ?? _currentDetail,
     );
     if (!mounted) {
       return;
@@ -598,6 +658,11 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       },
       data: (DiaryWithTags? detail) {
         if (detail == null) {
+          _latestDetail = null;
+          _decodeEpoch += 1;
+          _pendingDecodeContentRaw = null;
+          _pendingDecodeDetail = null;
+          _todoAutoSave.discardPending();
           _latestLongImageSnapshot = null;
           _scrollMemory.onDetailBuild(
             isLoading: detailAsync.isLoading,
@@ -636,6 +701,11 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       now: DateTime.now(),
     );
     if (capsuleState.isLocked) {
+      _latestDetail = detail;
+      _decodeEpoch += 1;
+      _pendingDecodeContentRaw = null;
+      _pendingDecodeDetail = null;
+      _todoAutoSave.discardPending();
       _latestLongImageSnapshot = null;
       _scrollMemory.onDetailBuild(isLoading: isLoading, hasDetail: false);
       // 封存页自己画返回岛，翻页器不再替这一篇画浮岛。
@@ -646,24 +716,44 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
         host: widget.host,
       );
     }
-    _currentDetail = detail;
+    _latestDetail = detail;
     final style = ref.watch(diaryPreviewStyleProvider);
     final behavior = ref.watch(diaryPreviewBehaviorProvider);
     _rememberScrollPosition = behavior.rememberScrollPosition;
-    _bindController(detail.diary.content);
+    _bindController(detail);
+    final controller = _controller;
+    final pendingBodyHandoff =
+        controller != null && _boundContentRaw != detail.diary.content;
+    // 详情与控制器按同一正文版本交接：已有旧控制器而新版正文仍在后台解码时，
+    // 展示数据与派生缓存仍绑定旧版详情，等新控制器解码完成后在同一帧一并切换，
+    // 并于交接窗口关闭旧正文的待办勾选，禁止旧正文写回覆盖新版。
+    final presentedDetail =
+        pendingBodyHandoff &&
+            _currentDetail != null &&
+            _currentDetail!.diary.content == _boundContentRaw
+        ? _currentDetail!
+        : detail;
+    if (!pendingBodyHandoff) {
+      _currentDetail = detail;
+    }
+    final controllerMatchesPresented =
+        controller != null && _boundContentRaw == presentedDetail.diary.content;
     final awaitingBody =
-        _controller == null &&
+        !controllerMatchesPresented &&
         (_deferredContentRaw != null || _pendingDecodeContentRaw != null);
+    final effectiveBehavior = pendingBodyHandoff
+        ? behavior.copyWith(todoToggle: false)
+        : behavior;
     _scrollMemory.onDetailBuild(
       isLoading: isLoading || _pendingDecodeContentRaw != null,
       hasDetail: true,
     );
     final viewData = DiaryPreviewViewData.resolve(
-      detail.diary,
+      presentedDetail.diary,
       previous: _viewData,
-      document: _controller?.document,
+      document: controllerMatchesPresented ? controller.document : null,
       scanBody: !awaitingBody,
-      deferStats: _controller == null && _deferredContentRaw != null,
+      deferStats: controller == null && _deferredContentRaw != null,
     );
     _viewData = viewData;
     final resolved = DiaryPreviewResolvedStyle.resolve(
@@ -674,7 +764,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       moodPalette: ref.watch(diaryMoodPaletteProvider),
       moodEmoji: viewData.moodEmoji,
-      firstTagColor: detail.tags.isEmpty ? null : detail.tags.first.color,
+      firstTagColor: presentedDetail.tags.isEmpty
+          ? null
+          : presentedDetail.tags.first.color,
     );
     // 日记本功能关闭时隐藏入口，数据保留：不订阅这篇所在的本子，信息栏
     // 没有日记本胶囊（也不因它显示信息栏）。
@@ -690,14 +782,13 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       resolved,
       embedded: widget.host != null,
     );
-    final controller = _controller;
-    if (controller != null) {
+    if (controller != null && controllerMatchesPresented) {
       _latestLongImageSnapshot = DiaryLongImageSnapshot(
-        detail: detail,
+        detail: presentedDetail,
         viewData: viewData,
         document: controller.document,
         resolved: resolved,
-        behavior: behavior,
+        behavior: effectiveBehavior,
         notebooks: notebooks,
         background: longImageBackground,
         logicalWidth: MediaQuery.sizeOf(context).width,
@@ -706,9 +797,9 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final comments = DiaryPreviewExtras.comments(
       context,
       ref,
-      diary: detail.diary,
+      diary: presentedDetail.diary,
       sectionKey: _commentsKey,
-      onWrite: () => unawaited(_writeComment(detail.diary)),
+      onWrite: () => unawaited(_writeComment(presentedDetail.diary)),
       focusController: _commentsFocus,
       isQuoteAnchored: (String commentId) =>
           _quoteAnnotations.index.isResolved(commentId),
@@ -734,7 +825,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
               writeDiaryQuoteCommentFromSelection(
                 context,
                 ref,
-                diary: detail.diary,
+                diary: presentedDetail.diary,
                 editorController: controller,
                 quoteAnnotations: _quoteAnnotations,
               ),
@@ -743,13 +834,17 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     final actions = DiaryPreviewActions(
       onEdit: _openEditor,
       onEditAt: (Position caret) => unawaited(_openEditor(caret: caret)),
-      onShare: () =>
-          openDiaryPreviewShare(context, ref, export: _export, detail: detail),
+      onShare: () => openDiaryPreviewShare(
+        context,
+        ref,
+        export: _export,
+        detail: presentedDetail,
+      ),
       moreItems: diaryPreviewMoreItems(
         context,
         ref,
         export: _export,
-        detail: detail,
+        detail: presentedDetail,
         viewData: viewData,
         onDelete: _deleteDiary,
         notebooks: notebooks,
@@ -758,7 +853,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
     );
     final chrome = DiaryPreviewChrome.of(
       context.l10n,
-      diary: detail.diary,
+      diary: presentedDetail.diary,
       style: style.page,
       actions: actions,
       paging: widget.paging,
@@ -789,13 +884,13 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
       child: KeyedSubtree(
         key: _contentBoxKey,
         child: DiaryPreviewContent(
-          detail: detail,
+          detail: presentedDetail,
           viewData: viewData,
           controller: _controller,
           bodyLoading: _controller == null && _pendingDecodeContentRaw != null,
           scrollController: _scrollController,
           resolved: resolved,
-          behavior: behavior,
+          behavior: effectiveBehavior,
           // 嵌入时不建立共享元素：列表卡片与右栏同在一个路由。
           coverHeroTag: widget.host != null
               ? null
@@ -806,8 +901,11 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
           paging: widget.paging,
           notebooks: notebooks,
           comments: comments,
-          backlinks: DiaryPreviewExtras.backlinks(ref, detail.diary),
-          aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(ref, detail.diary),
+          backlinks: DiaryPreviewExtras.backlinks(ref, presentedDetail.diary),
+          aiRepliesFor: DiaryPreviewExtras.aiRepliesFor(
+            ref,
+            presentedDetail.diary,
+          ),
           onAiContinueChat: DiaryPreviewExtras.aiContinueChat(context, ref),
           onOpenNotebook: notebooksEnabled
               ? (NotebookView notebook) =>
@@ -825,7 +923,7 @@ class _DiaryPreviewViewState extends ConsumerState<DiaryPreviewView>
                   handleTapDiaryBodyQuote(
                     context,
                     ref,
-                    diary: detail.diary,
+                    diary: presentedDetail.diary,
                     allComments: comments.comments,
                     hitCommentIds: ids,
                     commentsFocus: _commentsFocus,

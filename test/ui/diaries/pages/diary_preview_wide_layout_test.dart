@@ -12,7 +12,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_settings.dart';
 import 'package:node_diary/ui/diaries/models/diary_preview_style/diary_preview_style.dart';
 import 'package:node_diary/ui/diaries/pages/diary_preview_page.dart';
-import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_cover_sliver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,7 +114,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, size: const Size(1280, 900));
-    final body = tester.getRect(find.byType(DiaryEditor));
+    final body = tester.getRect(find.byType(DiaryParagraphBlock).first);
     // 列宽 720 含左右各 16 的边距。
     expect(body.width, closeTo(720 - 32, 0.5));
     expect(body.center.dx, closeTo(640, 0.5));
@@ -130,7 +130,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, size: const Size(400, 800), cover: '/missing/a.png');
-    final body = tester.getRect(find.byType(DiaryEditor));
+    final body = tester.getRect(find.byType(DiaryParagraphBlock).first);
     expect(body.left, closeTo(16, 0.5));
     expect(body.width, closeTo(400 - 32, 0.5));
     final sliver = tester.widget<PublishDiaryCoverSliver>(
@@ -150,7 +150,7 @@ void main() {
         page: DiaryPreviewPageStyle(limitWidth: true, contentWidth: 880),
       ),
     );
-    final body = tester.getRect(find.byType(DiaryEditor));
+    final body = tester.getRect(find.byType(DiaryParagraphBlock).first);
     expect(body.width, closeTo(880 - 32, 0.5));
     expect(body.center.dx, closeTo(640, 0.5));
   });
@@ -167,7 +167,7 @@ void main() {
     // 画面高 min(420, 688 × 0.6)，再加 16 的上边距。
     expect(sliver.maxExtentHeight, closeTo(688 * 0.6 + 16, 0.01));
     final cover = _coverRect(tester);
-    final body = tester.getRect(find.byType(DiaryEditor));
+    final body = tester.getRect(find.byType(DiaryParagraphBlock).first);
     expect(cover.left, closeTo(body.left, 0.5));
     expect(cover.width, closeTo(body.width, 0.5));
     expect(cover.height, closeTo(688 * 0.6, 0.5));
@@ -184,7 +184,7 @@ void main() {
       cover: '/missing/a.png',
       leading: 580,
     );
-    final body = tester.getRect(find.byType(DiaryEditor));
+    final body = tester.getRect(find.byType(DiaryParagraphBlock).first);
     expect(body.left, closeTo(580 + 16, 0.5));
     expect(body.width, closeTo(700 - 32, 0.5));
     final cover = _coverRect(tester);

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 
 import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
+import '../widgets/diary_editor/diary_node_path_cache.dart';
 import 'diary_image_embed_data.dart';
 
 /// 小图并排：正文顶层连续的小图（图片或视频块且 `data.thumbnail == true`，
@@ -88,14 +89,10 @@ List<DiaryThumbnailRow> diaryThumbnailRowsBy<T>(
   return rows;
 }
 
-/// 正文顶层块 [node] 所在那排；不是顶层块时为 null（子块不并排）。
-DiaryThumbnailRow? diaryThumbnailRowOf(af.Node node) {
-  final parent = node.parent;
-  if (parent == null || parent.parent != null) return null;
-  final index = node.path.last;
-  // 只往前后看同一串小图，不必把整篇正文分一遍。
+/// 已知顶层下标 [index] 时 O(1) 求出所在小图排（避免调用方再做 `node.path`）。
+DiaryThumbnailRow diaryThumbnailRowAt(List<af.Node> siblings, int index) {
+  final node = siblings[index];
   if (!isDiaryThumbnailMedia(node)) return (start: index, end: index + 1);
-  final siblings = parent.children;
   var runStart = index;
   while (runStart > 0 && isDiaryThumbnailMedia(siblings[runStart - 1])) {
     runStart--;
@@ -114,15 +111,9 @@ DiaryThumbnailRow? diaryThumbnailRowOf(af.Node node) {
   return (start: start, end: end);
 }
 
-/// 正文顶层的小图 [node] 所在的那一串连续小图（可能跨几排）；不是顶层小图
-/// 时为 null。长按拖动排序只在这一串里挪（见 `DiaryThumbnailReorderLayer`）。
-DiaryThumbnailRow? diaryThumbnailRunOf(af.Node node) {
-  final parent = node.parent;
-  if (parent == null || parent.parent != null || !isDiaryThumbnailMedia(node)) {
-    return null;
-  }
-  final siblings = parent.children;
-  final index = node.path.last;
+/// 已知顶层下标 [index] 时求出所在连续小图串；非小图时返回 null。
+DiaryThumbnailRow? diaryThumbnailRunAt(List<af.Node> siblings, int index) {
+  if (!isDiaryThumbnailMedia(siblings[index])) return null;
   var start = index;
   while (start > 0 && isDiaryThumbnailMedia(siblings[start - 1])) {
     start--;
@@ -132,6 +123,27 @@ DiaryThumbnailRow? diaryThumbnailRunOf(af.Node node) {
     end++;
   }
   return (start: start, end: end);
+}
+
+/// 正文顶层块 [node] 所在那排；不是顶层块时为 null（子块不并排）。
+DiaryThumbnailRow? diaryThumbnailRowOf(af.Node node) {
+  final parent = node.parent;
+  if (parent == null || parent.parent != null) return null;
+  final index = fastIndexInParent(node);
+  if (index < 0) return null;
+  return diaryThumbnailRowAt(parent.children, index);
+}
+
+/// 正文顶层的小图 [node] 所在的那一串连续小图（可能跨几排）；不是顶层小图
+/// 时为 null。长按拖动排序只在这一串里挪（见 `DiaryThumbnailReorderLayer`）。
+DiaryThumbnailRow? diaryThumbnailRunOf(af.Node node) {
+  final parent = node.parent;
+  if (parent == null || parent.parent != null || !isDiaryThumbnailMedia(node)) {
+    return null;
+  }
+  final index = fastIndexInParent(node);
+  if (index < 0) return null;
+  return diaryThumbnailRunAt(parent.children, index);
 }
 
 /// 页面块是否把 [row] 画成并排的一排（`DiaryThumbnailRowView`）：多张的
@@ -149,7 +161,7 @@ bool diaryThumbnailRowInGrid(List<af.Node> siblings, DiaryThumbnailRow row) =>
 int diaryThumbnailRowLeader(af.Node root, int index) {
   final children = root.children;
   if (index < 0 || index >= children.length) return index;
-  return diaryThumbnailRowOf(children[index])?.start ?? index;
+  return diaryThumbnailRowAt(children, index).start;
 }
 
 /// 根据虚拟列表此刻的项位置，计算与视口相交的顶层块下标范围，并把起止两端

@@ -102,7 +102,6 @@ import 'package:node_diary/ui/settings/widgets/style_editor/style_editor_common.
 import 'package:node_diary/ui/widgets/expressive_menu/expressive_menu.dart';
 import 'package:node_diary/ui/widgets/soft_keyboard_selection_keys.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_codec.dart';
-import 'package:node_diary/core/database/diary_blocks/diary_blocks_media.dart';
 import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_document.dart';
@@ -154,7 +153,6 @@ import 'package:node_diary/ui/diaries/providers/diary_preview_style_provider.dar
 import 'package:node_diary/ui/diaries/providers/diary_scroll_position_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_preview_resolved_style.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_reading_snapshot.dart';
-import 'package:node_diary/ui/todos/viewmodels/diary_todo_items.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_quote_annotation_controller.dart';
 import 'package:node_diary/ui/diaries/controllers/diary_quote_navigation.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_comments/diary_comment_focus_controller.dart';
@@ -435,8 +433,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   // 按它们显示，见 [_EditDiaryReadingFlow._onReadingSaved]。
   String _readingContentJson = '';
   String _readingContentText = '';
-  List<String>? _readingBodyImages;
-  List<DiaryTodoItem>? _readingTodoItems;
+  int _readingContentRevision = -1;
   DateTime? _readingUpdatedAt;
   final DiaryReadingSnapshotBuilder _readingSnapshots =
       DiaryReadingSnapshotBuilder();

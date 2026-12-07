@@ -160,7 +160,11 @@ void main() {
     );
     final l10n = tester.element(find.byType(DiaryTypographyPage)).l10n;
     expect(find.text(l10n.diaryTypographyFirstLineIndentOff), findsOneWidget);
-    expect(find.byType(DiaryParagraphBlock), findsNothing);
+    final initialBlocks = tester
+        .widgetList<DiaryParagraphBlock>(find.byType(DiaryParagraphBlock))
+        .toList();
+    expect(initialBlocks, isNotEmpty);
+    expect(initialBlocks.every((block) => block.firstLineIndent == 0), isTrue);
 
     final increase = find.byTooltip(
       l10n.diaryTypographyIncrease(l10n.diaryTypographyFirstLineIndent),
@@ -177,13 +181,21 @@ void main() {
       find.text(l10n.diaryTypographyFirstLineIndentValue(2, '2')),
       findsOneWidget,
     );
-    expect(find.byType(DiaryParagraphBlock), findsWidgets);
+    final indentedBlocks = tester
+        .widgetList<DiaryParagraphBlock>(find.byType(DiaryParagraphBlock))
+        .toList();
+    expect(indentedBlocks, isNotEmpty);
+    expect(indentedBlocks.every((block) => block.firstLineIndent > 0), isTrue);
 
     // 恢复默认排版一并取消缩进。
     await tester.tap(find.text(l10n.diaryTypographyReset));
     await tester.pumpAndSettle();
     expect(settings.diaryTypography.firstLineIndent, 0);
-    expect(find.byType(DiaryParagraphBlock), findsNothing);
+    final resetBlocks = tester
+        .widgetList<DiaryParagraphBlock>(find.byType(DiaryParagraphBlock))
+        .toList();
+    expect(resetBlocks, isNotEmpty);
+    expect(resetBlocks.every((block) => block.firstLineIndent == 0), isTrue);
   });
 
   for (final brightness in Brightness.values) {

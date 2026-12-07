@@ -392,7 +392,13 @@ void main() {
         await tester.tap(find.text('超长章节 #140'));
         await tester.pumpAndSettle();
         expect(find.byType(DiaryTocCard), findsNothing);
-        expect(scrollState.position.pixels, greaterThan(maxExtent * 0.75));
+        // 远距离跳转会触发中心重锚，pixels 相对新锚点计量；改为断言目标标题实际落入视口。
+        final viewportRect = tester.getRect(find.byType(Scrollable).first);
+        final heading140 = find.text('超长章节 #140', findRichText: true);
+        expect(heading140, findsOneWidget);
+        final heading140Rect = tester.getRect(heading140);
+        expect(heading140Rect.top, greaterThanOrEqualTo(viewportRect.top));
+        expect(heading140Rect.bottom, lessThanOrEqualTo(viewportRect.bottom));
         expect(tester.takeException(), isNull);
 
         // 再从第 140 节远距离跳回第 120 节折叠块内部标题，验证就地展开 + 精准落位。
@@ -409,6 +415,11 @@ void main() {
         );
         await tester.tap(find.text('超长章节 #120（折叠内）'));
         await tester.pumpAndSettle();
+        final heading120 = find.text('超长章节 #120（折叠内）', findRichText: true);
+        expect(heading120, findsOneWidget);
+        final heading120Rect = tester.getRect(heading120);
+        expect(heading120Rect.top, greaterThanOrEqualTo(viewportRect.top));
+        expect(heading120Rect.bottom, lessThanOrEqualTo(viewportRect.bottom));
         expect(
           find.textContaining('第 120 节折叠块内部', findRichText: true),
           findsOneWidget,

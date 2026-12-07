@@ -7,6 +7,7 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../viewmodels/diary_comment_timeline.dart';
+import '../diary_editor/diary_sliver_page.dart';
 import 'diary_comment_focus_controller.dart';
 import 'diary_comment_item.dart';
 
@@ -92,13 +93,34 @@ class DiaryCommentsSection extends StatefulWidget {
   final Color? textColor;
 
   /// 滚到留言区：[end] 为 true 时让留言区末尾（最新一条与“写留言…”）
-  /// 进入视口，否则让留言区开头对齐视口顶部。留言区还没构建时什么也不做。
+  /// 进入视口，否则让留言区开头对齐视口顶部。虚拟化预览页中若留言区尚未挂载，
+  /// 先借 [scrollController] 跳至底部挂载页尾，再平滑对齐。
   static Future<void> reveal(
     BuildContext context,
     GlobalKey sectionKey, {
     bool end = false,
+    ScrollController? scrollController,
   }) async {
-    final target = sectionKey.currentContext;
+    var target = sectionKey.currentContext;
+    if (target == null &&
+        scrollController != null &&
+        scrollController.hasClients &&
+        scrollController.positions.length == 1) {
+      final bridge = diarySliverPageBridgeOf(scrollController);
+      if (bridge != null && bridge.isAttached) {
+        await bridge.revealFooter(isCancelled: () => !context.mounted);
+        if (!context.mounted) return;
+        target = sectionKey.currentContext;
+      } else {
+        final pos = scrollController.position;
+        if (pos.hasContentDimensions) {
+          pos.jumpTo(pos.maxScrollExtent);
+          await WidgetsBinding.instance.endOfFrame;
+          if (!context.mounted) return;
+          target = sectionKey.currentContext;
+        }
+      }
+    }
     if (target == null) return;
     await Scrollable.ensureVisible(
       target,

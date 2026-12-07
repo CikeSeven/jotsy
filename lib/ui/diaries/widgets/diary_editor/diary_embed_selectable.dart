@@ -2,6 +2,9 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import 'diary_block_selection_container.dart';
+import 'diary_node_path_cache.dart';
+
 /// 嵌入块里自己处理点按的内容（图片、播放器、附件条、日记卡片）。块里这层
 /// 以外的地方——图片右侧的空白、上下留白、整条分隔线——算块旁的空白：
 /// 点在那里，插入点停到块的左侧或右侧、键盘弹出（DiaryEditorKeyboardReopen
@@ -67,13 +70,13 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
   /// 竖线与内容之间的空隙。
   static const double _caretGap = 2;
 
-  /// 包住块内容：上游据此绘制选区与光标。
+  /// 包住块内容：事件驱动的块选区容器据此绘制选区与光标。
   Widget buildEmbedSelection(af.EditorState state, Widget child) {
-    return af.BlockSelectionContainer(
+    return DiaryBlockSelectionContainer(
       node: node,
+      editorState: state,
       delegate: this,
       listenable: state.selectionNotifier,
-      remoteSelection: state.remoteSelections,
       blockColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
       cursorColor: state.editorStyle.cursorColor,
       supportTypes: const [
@@ -92,9 +95,9 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
   }
 
   @override
-  af.Position start() => af.Position(path: node.path);
+  af.Position start() => af.Position(path: fastNodePath(node));
   @override
-  af.Position end() => af.Position(path: node.path, offset: 1);
+  af.Position end() => af.Position(path: fastNodePath(node), offset: 1);
 
   /// 点在块上方为左侧，下方为右侧（点在最后一块下面的空白处，插入点停在
   /// 它右侧）；落在块自身高度内（含上下留白）时按内容中线分左右半边，
@@ -150,8 +153,8 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
     bool shiftWithBaseOffset = false,
   }) {
     final normalized = selection.normalized;
-    if (normalized.start.path.equals(node.path) &&
-        normalized.start.offset > 0) {
+    final path = fastNodePath(node);
+    if (normalized.start.path.equals(path) && normalized.start.offset > 0) {
       final content = _content;
       return [
         Rect.fromLTWH(
@@ -162,7 +165,7 @@ mixin DiaryEmbedSelectable<T extends af.BlockComponentStatefulWidget>
         ),
       ];
     }
-    if (normalized.end.path.equals(node.path) && normalized.end.offset == 0) {
+    if (normalized.end.path.equals(path) && normalized.end.offset == 0) {
       final content = _content;
       return [
         Rect.fromLTWH(content.left - _caretGap, content.top, 0, content.height),

@@ -29,6 +29,7 @@ class DiaryAudioPlayerController extends ChangeNotifier {
   bool get isPlaying => _playing;
   bool get isLoading => _loading;
   bool get hasFailed => _failed;
+  bool get isDisposed => _disposed;
   Duration get position => _position;
   Duration get duration => _duration;
 

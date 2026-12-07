@@ -8,6 +8,7 @@ import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
 import 'package:node_diary/ui/widgets/keyboard_visibility.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -92,7 +93,7 @@ void main() {
     debugOnRebuildDirtyWidget = (Element element, bool builtOnce) {
       final widget = element.widget;
       if (widget is EditDiaryPage) pageBuilds++;
-      if (widget is af.ParagraphBlockComponentWidget) blockBuilds++;
+      if (widget is DiaryParagraphBlock) blockBuilds++;
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
 

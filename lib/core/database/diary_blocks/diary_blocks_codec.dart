@@ -17,6 +17,29 @@ import 'diary_blocks_walk.dart';
 /// 解析失败或不是 JSON 的内容按纯文本处理，保证任何历史数据都能打开。
 /// 写入一律经 [encodeDiaryBlocks]。
 
+Map<String, Object?> _asStringObjectMap(Map<Object?, Object?> map) =>
+    map is Map<String, Object?> ? map : map.cast<String, Object?>();
+
+/// 将块文档树递归规范化为纯 `Map<String, dynamic>` / `List<dynamic>`，
+/// 使 `appflowy_editor` 的 `Document.fromJson` / `Delta.fromJson` 无需再经历
+/// 整篇 `jsonDecode(jsonEncode(...))` 往返即可直接消费。
+Map<String, dynamic> coerceDiaryBlocksDynamic(Map<String, Object?> document) =>
+    _coerceDynamicMap(document);
+
+Map<String, dynamic> _coerceDynamicMap(Map<Object?, Object?> map) =>
+    <String, dynamic>{
+      for (final entry in map.entries)
+        entry.key.toString(): _coerceDynamicValue(entry.value),
+    };
+
+Object? _coerceDynamicValue(Object? value) {
+  if (value is Map) return _coerceDynamicMap(value);
+  if (value is List) {
+    return <dynamic>[for (final item in value) _coerceDynamicValue(item)];
+  }
+  return value;
+}
+
 /// 解码正文存储内容为块文档；空内容为只有一个空段落的文档。
 Map<String, Object?> decodeStoredDiaryBlocks(String raw) {
   final trimmed = raw.trim();
@@ -28,9 +51,7 @@ Map<String, Object?> decodeStoredDiaryBlocks(String raw) {
     return diaryBlocksFromPlainText(raw);
   }
   if (isDiaryBlocksDocument(decoded)) {
-    return liftHiddenDiaryBlockChildren(
-      (decoded as Map).cast<String, Object?>(),
-    );
+    return liftHiddenDiaryBlockChildren(_asStringObjectMap(decoded as Map));
   }
   if (decoded is List) return diaryBlocksFromQuillOps(decoded);
   if (decoded is Map<String, dynamic>) {
@@ -38,6 +59,40 @@ Map<String, Object?> decodeStoredDiaryBlocks(String raw) {
   }
   // 数字、字符串等合法但不是文档的 JSON：原文就是用户写的字。
   return diaryBlocksFromPlainText(raw);
+}
+
+/// 与 [decodeStoredDiaryBlocks] 语义一致，但保证整棵树均为
+/// `Map<String, dynamic>` / `List<dynamic>`。
+///
+/// 标准块文档经 `jsonDecode` 解析且无需提升隐藏子块时零拷贝直接返回原对象，
+/// 彻底省去百万字日记打开时多余的 `jsonEncode` + 二次 `jsonDecode`。
+Map<String, dynamic> decodeStoredDiaryBlocksDynamic(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) {
+    return _coerceDynamicMap(diaryBlocksFromPlainText(''));
+  }
+  Object? decoded;
+  try {
+    decoded = jsonDecode(trimmed);
+  } on FormatException {
+    return _coerceDynamicMap(diaryBlocksFromPlainText(raw));
+  }
+  if (isDiaryBlocksDocument(decoded) && decoded is Map<String, dynamic>) {
+    final lifted = liftHiddenDiaryBlockChildren(decoded);
+    if (identical(lifted, decoded)) {
+      return decoded;
+    }
+    return _coerceDynamicMap(lifted);
+  }
+  if (decoded is List) {
+    return _coerceDynamicMap(diaryBlocksFromQuillOps(decoded));
+  }
+  if (decoded is Map<String, dynamic>) {
+    return _coerceDynamicMap(
+      diaryBlocksFromQuillOps(legacyDocumentToQuillDelta(decoded)),
+    );
+  }
+  return _coerceDynamicMap(diaryBlocksFromPlainText(raw));
 }
 
 /// 不画子块的块（不在 [kDiaryContainerBlockTypes] 里，如引用、标题）带着
@@ -61,7 +116,7 @@ Map<String, Object?> liftHiddenDiaryBlockChildren(
   return {
     ...document,
     kDiaryBlocksDocumentKey: {
-      ...page.cast<String, Object?>(),
+      ..._asStringObjectMap(page),
       kDiaryBlockChildrenKey: lifted,
     },
   };
@@ -75,13 +130,11 @@ List<Object?>? _liftHiddenChildren(List<Object?> nodes) {
     final replacement = node is! Map
         ? null
         : switch (node[kDiaryBlockTypeKey]) {
-            kDiaryBlockTable => _normalizedTable(node.cast<String, Object?>()),
+            kDiaryBlockTable => _normalizedTable(_asStringObjectMap(node)),
             // 表格外的格子没有意义（编辑器的格子组件依赖所在的表格）：
             // 换成它里面的块。
-            kDiaryBlockTableCell => _unwrappedCell(
-              node.cast<String, Object?>(),
-            ),
-            _ => _liftedNode(node.cast<String, Object?>()),
+            kDiaryBlockTableCell => _unwrappedCell(_asStringObjectMap(node)),
+            _ => _liftedNode(_asStringObjectMap(node)),
           };
     if (replacement != null) out ??= nodes.sublist(0, i);
     if (out == null) continue;
@@ -154,6 +207,40 @@ Map<String, Object?> diaryBlocksFromPlainText(String text) {
   };
 }
 
+/// 单个顶层块（含其嵌套子块或表格）的纯文本镜像片段（每行自带末尾 `\n`，
+/// 已剔除嵌入占位符并规范化 CRLF，未裁剪末尾空白），供增量快照按块缓存拼装。
+String diaryBlockNodePlainText(Map<String, Object?> blockNode) {
+  final buffer = StringBuffer();
+  _writeBlockSubtreePlainText(blockNode, buffer);
+  return buffer.toString().replaceAll('￼', '').replaceAll('\r\n', '\n');
+}
+
+void _writeBlockSubtreePlainText(
+  Map<String, Object?> node,
+  StringBuffer buffer,
+) {
+  final grid = DiaryTableGrid.of(node);
+  if (grid != null) {
+    for (final row in grid.rowTexts()) {
+      buffer
+        ..write(row)
+        ..write('\n');
+    }
+    return;
+  }
+  buffer
+    ..write(_mirrorText(node))
+    ..write('\n');
+  final children = node[kDiaryBlockChildrenKey];
+  if (children is List) {
+    for (final child in children) {
+      if (child is Map) {
+        _writeBlockSubtreePlainText(_asStringObjectMap(child), buffer);
+      }
+    }
+  }
+}
+
 /// 块文档的纯文本镜像（列表摘要、搜索与字数统计的来源）。
 ///
 /// 每个块一行，媒体与分隔线只占一个空行；与 Quill `Document.toPlainText`
@@ -161,26 +248,11 @@ Map<String, Object?> diaryBlocksFromPlainText(String text) {
 /// 格与格之间 ` | `（[DiaryTableGrid.rowTexts]），不再逐格逐段各占一行。
 String diaryBlocksPlainText(Map<String, Object?> document) {
   final buffer = StringBuffer();
-  // 正在跳过的表格所在深度：它的格子与格内段落已经按行写过。
-  int? tableDepth;
-  for (final (node, depth) in walkDiaryBlocks(document)) {
-    if (tableDepth != null) {
-      if (depth > tableDepth) continue;
-      tableDepth = null;
+  final root = diaryBlocksRoot(document);
+  if (root != null) {
+    for (final child in diaryBlockChildren(root)) {
+      _writeBlockSubtreePlainText(child, buffer);
     }
-    final grid = DiaryTableGrid.of(node);
-    if (grid != null) {
-      tableDepth = depth;
-      for (final row in grid.rowTexts()) {
-        buffer
-          ..write(row)
-          ..write('\n');
-      }
-      continue;
-    }
-    buffer
-      ..write(_mirrorText(node))
-      ..write('\n');
   }
   return buffer
       .toString()

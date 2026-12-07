@@ -1,7 +1,10 @@
 import 'package:node_diary/ui/widgets/floating_top_bar/floating_island.dart';
 import 'package:node_diary/ui/widgets/floating_top_bar/floating_action_island.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_sliver_page.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_preview/diary_pager_effects.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -652,4 +655,298 @@ void main() {
     expect(harness.results, <Object?>[null]);
     await _unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+    'strict swipe sensitivity preserves native 800 px/s fling threshold on body drags',
+    (tester) async {
+      final body = List<String>.filled(
+        18,
+        '这是一段用于铺满预览页正文的测试文字，确保手势起点直接落在正文块内部。',
+      ).join('\n');
+      final diaries = await _seed(
+        tester,
+        database,
+        <String>['甲', '乙', '丙'],
+        contents: <String, String>{
+          '甲': _textContent(body),
+          '乙': _textContent(body),
+          '丙': _textContent(body),
+        },
+      );
+
+      // 95 dp / 220 ms（约 432 px/s < 800 px/s）的短横向滑动：
+      // 防误触模式下由原生 PageView 裁定并停在当前篇；标准模式下正常翻到下一篇。
+      for (final sensitivity in <DiaryPreviewSwipeSensitivity>[
+        DiaryPreviewSwipeSensitivity.strict,
+        DiaryPreviewSwipeSensitivity.standard,
+      ]) {
+        await _open(
+          tester,
+          database,
+          diaryId: diaries[0].diary.diaryId,
+          initialDetail: diaries[0],
+          sequence: DiaryPreviewSequence.fromItems(diaries),
+          style: _positionTitle,
+          behavior: DiaryPreviewBehavior(swipeSensitivity: sensitivity),
+        );
+        expect(find.text('1 / 3'), findsOneWidget);
+
+        await tester.timedDragFrom(
+          const Offset(300, 420),
+          const Offset(-95, 0),
+          const Duration(milliseconds: 220),
+        );
+        await tester.pumpAndSettle();
+
+        if (sensitivity == DiaryPreviewSwipeSensitivity.strict) {
+          expect(find.text('1 / 3'), findsOneWidget);
+          expect(find.text('2 / 3'), findsNothing);
+        } else {
+          expect(find.text('2 / 3'), findsOneWidget);
+        }
+        await _unmount(tester);
+      }
+
+      // 防误触模式下高速甩动（> 800 px/s）或拖过半屏仍正常翻页。
+      await _open(
+        tester,
+        database,
+        diaryId: diaries[0].diary.diaryId,
+        initialDetail: diaries[0],
+        sequence: DiaryPreviewSequence.fromItems(diaries),
+        style: _positionTitle,
+        behavior: const DiaryPreviewBehavior(
+          swipeSensitivity: DiaryPreviewSwipeSensitivity.strict,
+        ),
+      );
+      await tester.flingFrom(
+        const Offset(300, 420),
+        const Offset(-95, 0),
+        1100,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 3'), findsOneWidget);
+      await _swipe(tester);
+      expect(find.text('3 / 3'), findsOneWidget);
+      await _unmount(tester);
+    },
+  );
+
+  testWidgets('desktop mouse drag in paged preview still selects body text', (
+    tester,
+  ) async {
+    final diaries = await _seed(
+      tester,
+      database,
+      <String>['甲', '乙'],
+      contents: <String, String>{
+        '甲': _textContent('可由桌面鼠标拖选的完整测试正文内容'),
+        '乙': _textContent('第二篇日记正文'),
+      },
+    );
+    await _open(
+      tester,
+      database,
+      diaryId: diaries[0].diary.diaryId,
+      initialDetail: diaries[0],
+      sequence: DiaryPreviewSequence.fromItems(diaries),
+      style: _positionTitle,
+    );
+
+    final textFinder = find.textContaining(
+      '可由桌面鼠标拖选的完整测试正文内容',
+      findRichText: true,
+    );
+    final rect = tester.getRect(textFinder);
+    final start = Offset(rect.left + 8, rect.center.dy);
+    final editor = tester.widget<DiaryEditor>(find.byType(DiaryEditor));
+    // 用 TestPointer 连续派发鼠标拖选事件（同帧连发越过 MultiDragPointerState._startDrag
+    // 的 initialPosition 首包），验证 _YieldReadOnlySelectionPan 保留了桌面鼠标
+    // ImmediateMultiDragGestureRecognizer，可拖选正文且不误触发翻页。
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    tester.binding.handlePointerEvent(pointer.down(start));
+    tester.binding.handlePointerEvent(
+      pointer.move(start + const Offset(10, 0)),
+    );
+    tester.binding.handlePointerEvent(
+      pointer.move(start + const Offset(120, 0)),
+    );
+    tester.binding.handlePointerEvent(pointer.up());
+    await tester.pumpAndSettle();
+    expect(editor.controller.selection, isNotNull);
+    expect(editor.controller.selection!.isCollapsed, isFalse);
+    // 鼠标拖选不得触发翻页。
+    expect(find.text('1 / 2'), findsOneWidget);
+    await _unmount(tester);
+  });
+
+  testWidgets(
+    'prunes Android MobileSelectionGestureDetector PanGestureRecognizer so strict PageView adjudicates natively',
+    (tester) async {
+      final stubBuilders = <String, quill.BlockComponentBuilder>{
+        quill.ParagraphBlockKeys.type: _StubBlockComponentBuilder(),
+      };
+      final states = <quill.EditorState>[
+        quill.EditorState(document: quill.Document.blank(withInitialText: true))
+          ..editable = false
+          ..renderer = quill.BlockComponentRenderer(builders: stubBuilders),
+        quill.EditorState(document: quill.Document.blank(withInitialText: true))
+          ..editable = false
+          ..renderer = quill.BlockComponentRenderer(builders: stubBuilders),
+      ];
+      final editorScrolls = <quill.EditorScrollController>[
+        for (final s in states) quill.EditorScrollController(editorState: s),
+      ];
+      final pageScrolls = <ScrollController>[
+        ScrollController(),
+        ScrollController(),
+      ];
+      final configs = <ValueNotifier<DiarySliverPageConfig>>[
+        ValueNotifier(const DiarySliverPageConfig()),
+        ValueNotifier(const DiarySliverPageConfig()),
+      ];
+      final pageController = PageController();
+      var panUpdates = 0;
+      var longPresses = 0;
+      var taps = 0;
+      addTearDown(() {
+        pageController.dispose();
+        for (final c in configs) {
+          c.dispose();
+        }
+        for (final c in pageScrolls) {
+          c.dispose();
+        }
+        for (final s in editorScrolls) {
+          s.dispose();
+        }
+        for (final s in states) {
+          s.dispose();
+        }
+      });
+
+      const sensitivity = DiaryPreviewSwipeSensitivity.strict;
+      final pageSettings = DeviceGestureSettings(
+        touchSlop: kTouchSlop * sensitivity.touchSlopRatio,
+      );
+      final pagerPhysics = PageScrollPhysics(
+        parent: DiaryPagerFlingPhysics(
+          flingVelocity: sensitivity.minFlingVelocity!,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(
+                size: const Size(400, 800),
+                gestureSettings: pageSettings,
+              ),
+              child: PageView.builder(
+                controller: pageController,
+                physics: pagerPhysics,
+                itemCount: 2,
+                itemBuilder: (BuildContext context, int index) {
+                  final state = states[index];
+                  final builder = DiarySliverPageBuilder(
+                    state: state,
+                    scroll: editorScrolls[index],
+                    scrollController: pageScrolls[index],
+                    configListenable: configs[index],
+                  );
+                  return MediaQuery(
+                    data: const MediaQueryData(size: Size(400, 800)),
+                    child: KeyedSubtree(
+                      key: state.service.selectionServiceKey,
+                      child: RawGestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        gestures: <Type, GestureRecognizerFactory>{
+                          PanGestureRecognizer:
+                              GestureRecognizerFactoryWithHandlers<
+                                PanGestureRecognizer
+                              >(() => PanGestureRecognizer(), (
+                                PanGestureRecognizer instance,
+                              ) {
+                                instance.onUpdate = (_) => panUpdates += 1;
+                              }),
+                          LongPressGestureRecognizer:
+                              GestureRecognizerFactoryWithHandlers<
+                                LongPressGestureRecognizer
+                              >(() => LongPressGestureRecognizer(), (
+                                LongPressGestureRecognizer instance,
+                              ) {
+                                instance.onLongPressStart = (_) =>
+                                    longPresses += 1;
+                              }),
+                          TapGestureRecognizer:
+                              GestureRecognizerFactoryWithHandlers<
+                                TapGestureRecognizer
+                              >(() => TapGestureRecognizer(), (
+                                TapGestureRecognizer instance,
+                              ) {
+                                instance.onTapUp = (_) => taps += 1;
+                              }),
+                        },
+                        child: builder.build(
+                          quill.BlockComponentContext(
+                            context,
+                            state.document.root,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. 95 dp / 220 ms 短滑：Android PanGestureRecognizer 已被摘除，由原生
+      //    防误触 PageView 裁定（低于 800 px/s 甩动阈值 -> 留在第 0 页）。
+      await tester.timedDragFrom(
+        const Offset(300, 400),
+        const Offset(-95, 0),
+        const Duration(milliseconds: 220),
+      );
+      await tester.pumpAndSettle();
+      expect(panUpdates, 0);
+      expect(pageController.page?.round(), 0);
+
+      // 2. 点按与长按识别器均完整保留。
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pump();
+      expect(taps, 1);
+      await tester.longPressAt(const Offset(200, 400));
+      await tester.pumpAndSettle();
+      expect(longPresses, 1);
+
+      // 3. 高速甩动（1100 px/s > 800 px/s）由原生 PageView 顺利翻到第 1 页，
+      //    证明 36px PanGestureRecognizer 确实未再抢占 45px 防误触拖动手势。
+      await tester.flingFrom(
+        const Offset(300, 400),
+        const Offset(-95, 0),
+        1100,
+      );
+      await tester.pumpAndSettle();
+      expect(panUpdates, 0);
+      expect(pageController.page?.round(), 1);
+    },
+  );
+}
+
+class _StubBlockComponentBuilder extends quill.BlockComponentBuilder {
+  @override
+  quill.BlockComponentWidget build(quill.BlockComponentContext context) =>
+      _StubBlockWidget(node: context.node);
+}
+
+class _StubBlockWidget extends quill.BlockComponentStatelessWidget {
+  const _StubBlockWidget({required super.node})
+    : super(configuration: const quill.BlockComponentConfiguration());
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 600);
 }

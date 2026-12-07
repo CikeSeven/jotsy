@@ -1,3 +1,4 @@
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:drift/drift.dart' show Value;
 
 import '../../../core/database/app_database.dart';
@@ -41,6 +42,7 @@ class DiaryReadingSnapshotBuilder {
     required DateTime createdAt,
     required DateTime updatedAt,
     required List<Tag> allTags,
+    af.Document? document,
     List<String>? bodyImages,
     List<DiaryTodoItem>? todoItems,
   }) {
@@ -68,6 +70,7 @@ class DiaryReadingSnapshotBuilder {
     final viewData = DiaryPreviewViewData.resolve(
       diary,
       previous: _viewData,
+      document: document,
       bodyImages: bodyImages,
       todoItems: todoItems,
     );

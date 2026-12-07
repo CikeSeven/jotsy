@@ -11,6 +11,7 @@ import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_s
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_paragraph_block.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
@@ -80,7 +81,7 @@ void main() {
 
       var blockBuilds = 0;
       debugOnRebuildDirtyWidget = (Element element, bool builtOnce) {
-        if (element.widget is af.ParagraphBlockComponentWidget) blockBuilds++;
+        if (element.widget is DiaryParagraphBlock) blockBuilds++;
       };
       addTearDown(() => debugOnRebuildDirtyWidget = null);
       // 键盘逐帧升起：视口逐帧变矮，上游列表的 LayoutBuilder 每帧都重建。

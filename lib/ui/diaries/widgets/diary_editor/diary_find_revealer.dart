@@ -50,7 +50,7 @@ class DiaryFindRevealer extends StatefulWidget {
 }
 
 const double _margin = 24;
-const int _maxAttempts = 3;
+const int _maxAttempts = 6;
 
 class _DiaryFindRevealerState extends State<DiaryFindRevealer> {
   /// 每次请求一个新编号：上一轮还在等帧回调时来了新请求，旧的那轮作废。
@@ -100,13 +100,14 @@ class _DiaryFindRevealerState extends State<DiaryFindRevealer> {
       return;
     }
     final pageScroll = widget.pageScroll;
+    final covered = pageScroll || controller.readOnly
+        ? math.max(widget.coveredHeight, controller.find.barHeight.value)
+        : widget.coveredHeight;
     final range = diaryEditorVisibleRange(
       context,
       controller,
       pageScroll: pageScroll,
-      coveredHeight: pageScroll
-          ? controller.find.barHeight.value
-          : widget.coveredHeight,
+      coveredHeight: covered,
     );
     final position = diaryEditorScrollable(
       context,

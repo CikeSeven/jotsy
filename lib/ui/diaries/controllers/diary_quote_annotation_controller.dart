@@ -80,6 +80,11 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
   VoidCallback? _onClearGlow;
   bool _disposed = false;
   bool _deferredNotifyScheduled = false;
+  Timer? _recomputeDebounce;
+  bool _recomputePending = false;
+
+  /// 编辑态连续打字时合并整篇引用重新锚定的防抖窗口（不是动画时长）。
+  static const Duration _editRecomputeDebounce = Duration(milliseconds: 220);
 
   /// 正文引用微光的不透明度（0..1），渲染对象可直接订阅以零重建重绘。
   ValueListenable<double> get glowOpacity => _glowOpacity;
@@ -102,6 +107,7 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
   /// 绑定或切换正文控制器：正文编辑事务会自动触发重新锚定。
   void attachEditor(DiaryEditorController? controller) {
     if (identical(_editorController, controller)) return;
+    _cancelPendingRecompute();
     _editorController?.removeListener(_onEditorChanged);
     _editorController = controller;
     _lastEditorRevision = controller?.revision ?? -1;
@@ -113,6 +119,7 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
   /// 更新当前日记的全部留言列表。
   void updateComments(List<DiaryCommentRow> comments) {
     if (_sameQuotedComments(_comments, comments)) return;
+    _cancelPendingRecompute();
     _comments = List<DiaryCommentRow>.unmodifiable(comments);
     _recomputeIndex();
   }
@@ -121,8 +128,14 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
   List<DiaryQuoteNodeSpan> spansForNode(af.Node node) =>
       _index.spansForNode(node);
 
-  /// 查询某条留言当前是否能锚定回正文及其定位结果。
-  ResolvedDiaryQuote? resolveComment(String commentId) => _index[commentId];
+  /// 查询某条留言当前是否能锚定回正文及其定位结果；若有待防抖重算则立刻落定。
+  ResolvedDiaryQuote? resolveComment(String commentId) {
+    if (_recomputePending) {
+      _cancelPendingRecompute();
+      _recomputeIndex();
+    }
+    return _index[commentId];
+  }
 
   /// 渲染对象在绘制某节点引用标注后登记其命中热区。
   void recordHitRegions(
@@ -287,12 +300,35 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
     }
   }
 
+  void _cancelPendingRecompute() {
+    _recomputeDebounce?.cancel();
+    _recomputeDebounce = null;
+    _recomputePending = false;
+  }
+
   void _onEditorChanged() {
     final editor = _editorController;
     if (editor == null || editor.isDisposed) return;
     // 只在文档内容版本变化时重算锚点，选区/焦点移动零开销。
     if (editor.revision == _lastEditorRevision) return;
     _lastEditorRevision = editor.revision;
+    if (_comments.isEmpty) {
+      _cancelPendingRecompute();
+      return;
+    }
+    // 编辑态连续打字时防抖合并，避免几万字长日记每次按键都扫描全篇拼平文本；
+    // 只读预览（如勾选待办）或首轮无已解析引用时照常同步刷新。
+    if (!editor.readOnly) {
+      _recomputePending = true;
+      _recomputeDebounce?.cancel();
+      _recomputeDebounce = Timer(_editRecomputeDebounce, () {
+        _recomputeDebounce = null;
+        if (_disposed || !_recomputePending) return;
+        _recomputePending = false;
+        _recomputeIndex();
+      });
+      return;
+    }
     _recomputeIndex();
   }
 
@@ -358,6 +394,7 @@ class DiaryQuoteAnnotationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancelPendingRecompute();
     _editorController?.removeListener(_onEditorChanged);
     _editorController = null;
     _hitEntries.clear();

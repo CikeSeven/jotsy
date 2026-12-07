@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 
 import 'diary_block_marker_metrics.dart';
+import 'diary_rich_text.dart';
 
 /// 块的几何：段落把手画在块首行的字形中线上、水平固定在页面左边距里；
 /// 段落选择的色块按块的矩形与首行文字顶端画。只读上一帧的布局，不改文档。
@@ -16,6 +17,7 @@ class DiaryBlockLineGeometry {
   af.Node? _cachedNode;
   Element? _cachedRoot;
   RenderParagraph? _cachedParagraph;
+  DiaryRichTextState? _cachedRichTextState;
 
   /// 把手中线的全局纵坐标：文字块为首行字形中心，媒体等没有文字
   /// 的块为块顶下方 20dp（矮于 40dp 时取块的中线）。
@@ -35,7 +37,8 @@ class DiaryBlockLineGeometry {
   double? _firstLineCenter(af.Node node) {
     if (node.delta == null) return null;
     final paragraph = _placeholderParagraph(node);
-    final style = paragraph?.text.style;
+    final style =
+        _cachedRichTextState?.firstLineBaseStyle ?? paragraph?.text.style;
     if (paragraph == null || style == null || !paragraph.hasSize) return null;
     final scaler = paragraph.textScaler;
     final center = _glyphCenters.putIfAbsent((style, scaler), () {
@@ -71,32 +74,41 @@ class DiaryBlockLineGeometry {
       return cached;
     }
     Element? richText;
+    DiaryRichTextState? richTextState;
     void findRichText(Element element) {
       if (richText != null) return;
-      if (element.widget is af.AppFlowyRichText) {
+      if (element.widget is DiaryRichText) {
+        richText = element;
+        if (element is StatefulElement && element.state is DiaryRichTextState) {
+          richTextState = element.state as DiaryRichTextState;
+        }
+      } else if (element.widget is af.AppFlowyRichText) {
         richText = element;
       } else {
         element.visitChildElements(findRichText);
       }
     }
 
-    RenderParagraph? paragraph;
-    void findParagraph(Element element) {
-      if (paragraph != null) return;
-      final object = element.renderObject;
-      if (element.widget is RichText && object is RenderParagraph) {
-        paragraph = object;
-      } else {
-        element.visitChildElements(findParagraph);
-      }
-    }
-
     findRichText(root);
-    richText?.visitChildElements(findParagraph);
+    RenderParagraph? paragraph = richTextState?.firstLineRenderParagraph;
+    if (paragraph == null) {
+      void findParagraph(Element element) {
+        if (paragraph != null) return;
+        final object = element.renderObject;
+        if (element.widget is RichText && object is RenderParagraph) {
+          paragraph = object;
+        } else {
+          element.visitChildElements(findParagraph);
+        }
+      }
+
+      richText?.visitChildElements(findParagraph);
+    }
     if (paragraph != null) {
       _cachedNode = node;
       _cachedRoot = root;
       _cachedParagraph = paragraph;
+      _cachedRichTextState = richTextState;
     }
     return paragraph;
   }

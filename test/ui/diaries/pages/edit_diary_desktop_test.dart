@@ -14,6 +14,7 @@ import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/pages/publish_diary_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_floating_toolbar_surface.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_mobile_toolbar.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_pangu_text.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_panel.dart';
 import 'package:node_diary/ui/diaries/widgets/publish_diary_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -240,10 +241,15 @@ void main() {
       await settle(tester);
       expect(find.byType(PublishDiaryPage), findsOneWidget);
 
-      // 正文预览自带 16 的边距：外框 752、可见内容 720，居中。
-      final preview = tester.getRect(find.byType(PublishDiaryPreview));
-      expect(preview.width, closeTo(720 + 32, 0.5));
-      expect(preview.center.dx, closeTo(640, 0.5));
+      // 虚拟化发布预览将滚条贴在窗口右缘，可见标题与正文列宽 720、居中。
+      final previewTitle = tester.getRect(
+        find.descendant(
+          of: find.byType(PublishDiaryPreview),
+          matching: find.byType(DiaryPanguText),
+        ),
+      );
+      expect(previewTitle.width, closeTo(720, 0.5));
+      expect(previewTitle.center.dx, closeTo(640, 0.5));
       final sheet = tester.getRect(find.byType(PublishDiaryPanel));
       expect(sheet.width, closeTo(760, 0.5));
       expect(sheet.center.dx, closeTo(640, 0.5));

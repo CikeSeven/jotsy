@@ -1,6 +1,8 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 
+import 'diary_block_selection_container.dart';
+
 import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../controllers/diary_table_editing.dart';
 
@@ -157,11 +159,11 @@ class _DiaryTableBlockState extends State<DiaryTableBlock>
       ),
       child: body,
     );
-    child = af.BlockSelectionContainer(
+    child = DiaryBlockSelectionContainer(
       node: node,
+      editorState: editorState,
       delegate: this,
       listenable: editorState.selectionNotifier,
-      remoteSelection: editorState.remoteSelections,
       blockColor: editorState.editorStyle.selectionColor,
       supportTypes: const [af.BlockSelectionType.block],
       child: child,

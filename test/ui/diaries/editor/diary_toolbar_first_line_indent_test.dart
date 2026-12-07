@@ -135,8 +135,11 @@ void main() {
       af.Position(path: [1], offset: 3),
     );
     await tester.pumpAndSettle();
-    // 默认排版：不缩进的段落仍是上游段落块。
-    expect(find.byType(DiaryParagraphBlock), findsNothing);
+    // 默认排版：不缩进的段落统一走 DiaryParagraphBlock 的零缩进快路径，首行无缩进。
+    final initialLeft = tester
+        .getTopLeft(find.byType(DiaryParagraphBlock).at(1))
+        .dx;
+    expect(caret(controller, [1], 0).left - initialLeft, closeTo(0, 1.5));
 
     await tap(tester, '增加缩进');
 
@@ -145,10 +148,12 @@ void main() {
     expect(node.type, kDiaryBlockParagraph);
     expect(node.attributes[kDiaryParagraphIndentKey], isTrue);
     expect(controller.state.getNodeAtPath([0])!.children, isEmpty);
-    expect(find.byType(DiaryParagraphBlock), findsOneWidget);
+    expect(find.byType(DiaryParagraphBlock), findsNWidgets(2));
 
     // 首行从缩进之后开始，折到第二行的字回到行首。
-    final blockLeft = tester.getTopLeft(find.byType(DiaryParagraphBlock)).dx;
+    final blockLeft = tester
+        .getTopLeft(find.byType(DiaryParagraphBlock).at(1))
+        .dx;
     final first = caret(controller, [1], 0);
     expect(first.left - blockLeft, closeTo(indent, 1.5));
     final wrapped = [
@@ -164,7 +169,7 @@ void main() {
       controller.state.getNodeAtPath([1])!.attributes[kDiaryParagraphIndentKey],
       isNull,
     );
-    expect(find.byType(DiaryParagraphBlock), findsNothing);
+    expect(caret(controller, [1], 0).left - blockLeft, closeTo(0, 1.5));
     controller.undo();
     await tester.pumpAndSettle();
     expect(
@@ -242,7 +247,7 @@ void main() {
     // 删掉 true 会回到全局的一个字，仍缩进着：直接写成不缩进。
     await tap(tester, '减少缩进');
     expect(mark(controller, [0]), isFalse);
-    expect(find.byType(DiaryParagraphBlock), findsNothing);
+    expect(caret(controller, [0], 0).left - blockLeft, closeTo(0, 1.5));
     expect(enabled(tester, '减少缩进'), isFalse);
     await tearDownEditor(tester, controller);
   });

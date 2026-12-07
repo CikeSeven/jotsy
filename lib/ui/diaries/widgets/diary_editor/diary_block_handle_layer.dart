@@ -210,32 +210,49 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
         widget.controller.state;
   }
 
+  /// 连续多少帧位置完全未变后停止帧尾追随，交由滚动/选区/事务/度量事件再唤醒。
+  static const int _stableFramesBeforeIdle = 3;
+  int _stableFrames = 0;
+
   /// 布局（滚动、键盘、文字变化、页头里建议条的收起动画）之后才有准确
-  /// 几何：统一在帧尾计算。把手可见期间每帧结束都重新核对一次——帧尾回调
-  /// 本身不请求新帧，界面静止时不产生任何开销，动画进行中则逐帧跟随。
-  void _schedule() {
+  /// 几何：统一在帧尾计算。位置在动（如动画/滚动期间）则逐帧追随，连续
+  /// 静止 [_stableFramesBeforeIdle] 帧后自动休眠，避免光标闪烁与空闲期每帧空跑。
+  void _schedule({bool resetIdle = true}) {
+    if (resetIdle) _stableFrames = 0;
     if (_scheduled || !mounted) return;
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       if (!mounted) return;
-      _place();
-      if (_placement.value != null) _schedule();
+      final moved = _place();
+      if (_placement.value == null) {
+        _stableFrames = 0;
+        return;
+      }
+      if (moved) {
+        _stableFrames = 0;
+        _schedule(resetIdle: false);
+      } else if (_stableFrames < _stableFramesBeforeIdle) {
+        _stableFrames++;
+        _schedule(resetIdle: false);
+      }
     });
   }
 
-  void _place() {
+  bool _place() {
     // 拖动中把手由 [_trackDrag] 逐帧摆放（跟着手指），不随选区换块。
-    if (_session != null) return;
-    _setPlacement(_computePlacement());
+    if (_session != null) return false;
+    return _setPlacement(_computePlacement());
   }
 
-  void _setPlacement(_HandlePlacement? next) {
+  bool _setPlacement(_HandlePlacement? next) {
     final current = _placement.value;
     if (next?.node != current?.node ||
         (next?.center ?? Offset.zero) != (current?.center ?? Offset.zero)) {
       _placement.value = next;
+      return true;
     }
+    return false;
   }
 
   _HandlePlacement? _computePlacement() {
@@ -492,52 +509,60 @@ class _DiaryBlockHandleLayerState extends State<DiaryBlockHandleLayer>
               ),
         // 子层都带 key：把手出现或消失时不按位置复用元素，编辑器不会被
         // 重建。
-        child: Stack(
-          children: [
-            KeyedSubtree(
-              key: const ValueKey('editor'),
-              child: DiaryBlockSelectionLayer(
-                controller: widget.controller,
-                relay: widget.relay,
-                geometry: _geometry,
-                focusNode: widget.focusNode,
-                contentLeft: widget.contentLeft,
-                childIndent: widget.childIndent,
-                coveredHeight: widget.coveredHeight,
-                pinPath: widget.pinPath,
-                revealPath: widget.revealPath,
-                child: widget.child,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (ScrollNotification notification) {
+            if (_placement.value != null || _focused) {
+              _schedule();
+            }
+            return false;
+          },
+          child: Stack(
+            children: [
+              KeyedSubtree(
+                key: const ValueKey('editor'),
+                child: DiaryBlockSelectionLayer(
+                  controller: widget.controller,
+                  relay: widget.relay,
+                  geometry: _geometry,
+                  focusNode: widget.focusNode,
+                  contentLeft: widget.contentLeft,
+                  childIndent: widget.childIndent,
+                  coveredHeight: widget.coveredHeight,
+                  pinPath: widget.pinPath,
+                  revealPath: widget.revealPath,
+                  child: widget.child,
+                ),
               ),
-            ),
-            ValueListenableBuilder<_HandlePlacement?>(
-              key: const ValueKey('handle'),
-              valueListenable: _placement,
-              builder: (context, placement, _) {
-                if (placement == null) return const SizedBox.shrink();
-                return Positioned(
-                  left:
-                      placement.center.dx -
-                      diaryBlockHandleWidth / 2 -
-                      diaryBlockHandleHitSlop.left,
-                  top:
-                      placement.center.dy -
-                      diaryBlockHandleHeight / 2 -
-                      diaryBlockHandleHitSlop.top,
-                  child: DiaryBlockHandle(
-                    key: ObjectKey(placement.node),
-                    dragging: session != null,
-                    onTap: () => _select(placement.node),
-                    onDragStart: (pointer, position) => _startDrag(
-                      [placement.node],
-                      pointer,
-                      position,
-                      fromHandle: true,
+              ValueListenableBuilder<_HandlePlacement?>(
+                key: const ValueKey('handle'),
+                valueListenable: _placement,
+                builder: (context, placement, _) {
+                  if (placement == null) return const SizedBox.shrink();
+                  return Positioned(
+                    left:
+                        placement.center.dx -
+                        diaryBlockHandleWidth / 2 -
+                        diaryBlockHandleHitSlop.left,
+                    top:
+                        placement.center.dy -
+                        diaryBlockHandleHeight / 2 -
+                        diaryBlockHandleHitSlop.top,
+                    child: DiaryBlockHandle(
+                      key: ObjectKey(placement.node),
+                      dragging: session != null,
+                      onTap: () => _select(placement.node),
+                      onDragStart: (pointer, position) => _startDrag(
+                        [placement.node],
+                        pointer,
+                        position,
+                        fromHandle: true,
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-          ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

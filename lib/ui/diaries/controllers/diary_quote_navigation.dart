@@ -27,6 +27,8 @@ import '../widgets/diary_comments/diary_comment_focus_controller.dart';
 import '../widgets/diary_comments/diary_quote_picker_sheet.dart';
 import '../widgets/diary_editor/diary_editor.dart';
 import '../widgets/diary_editor/diary_editor_visible_range.dart';
+import '../widgets/diary_editor/diary_node_path_cache.dart';
+import '../widgets/diary_editor/diary_sliver_page.dart';
 import 'diary_comment_flows.dart';
 import 'diary_comment_quote_anchor.dart';
 import 'diary_editor_controller.dart';
@@ -80,6 +82,7 @@ Future<void> handleTapDiaryBodyQuote(
   required DiaryCommentsFocusController commentsFocus,
   required DiaryQuoteAnnotationController quoteAnnotations,
   DiaryEditorScrollHandle? scrollHandle,
+  ScrollController? pageScrollController,
 }) async {
   if (hitCommentIds.isEmpty) return;
   final hitSet = hitCommentIds.toSet();
@@ -95,6 +98,7 @@ Future<void> handleTapDiaryBodyQuote(
       commentId: matched.first.commentId,
       commentsFocus: commentsFocus,
       scrollHandle: scrollHandle,
+      pageScrollController: pageScrollController,
     );
     return;
   }
@@ -113,6 +117,7 @@ Future<void> handleTapDiaryBodyQuote(
         commentId: commentId,
         commentsFocus: commentsFocus,
         scrollHandle: scrollHandle,
+        pageScrollController: pageScrollController,
       );
     case DiaryQuotePickerAdd(:final quote):
       String? savedId;
@@ -134,19 +139,36 @@ Future<void> handleTapDiaryBodyQuote(
   }
 }
 
-/// 滚到指定留言条目并触发落点微光（编辑页虚拟列表先经主列表单列表挂载页尾再精确对齐）。
+/// 滚到指定留言条目并触发落点微光（编辑页与虚拟化预览页先挂载页尾再精确对齐）。
 Future<void> jumpToDiaryComment(
   BuildContext context, {
   required String commentId,
   required DiaryCommentsFocusController commentsFocus,
   DiaryEditorScrollHandle? scrollHandle,
+  ScrollController? pageScrollController,
 }) async {
   // 虚拟列表页尾尚未挂载时只走单列表 jumpToFooter，禁止走 ItemScrollController.scrollTo
   // （目标不在主列表已排布范围时会挂载第二份列表，长段落跨屏时与 AppFlowy node.key 冲突）。
-  if (!commentsFocus.isSectionAttached && scrollHandle != null) {
-    scrollHandle.jumpToFooter(alignment: 0);
-    await WidgetsBinding.instance.endOfFrame;
-    if (!context.mounted) return;
+  if (!commentsFocus.isSectionAttached) {
+    if (scrollHandle != null) {
+      scrollHandle.jumpToFooter(alignment: 0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!context.mounted) return;
+    } else if (pageScrollController != null &&
+        pageScrollController.hasClients &&
+        pageScrollController.positions.length == 1 &&
+        pageScrollController.position.hasContentDimensions) {
+      final bridge = diarySliverPageBridgeOf(pageScrollController);
+      if (bridge != null && bridge.isAttached) {
+        await bridge.revealFooter(isCancelled: () => !context.mounted);
+      } else {
+        pageScrollController.jumpTo(
+          pageScrollController.position.maxScrollExtent,
+        );
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!context.mounted) return;
+    }
   }
   await commentsFocus.focusComment(context, commentId);
 }
@@ -215,6 +237,16 @@ Future<bool> jumpToDiaryQuoteInBody(
       duration: duration,
     );
   } else if (pageScrollController != null && pageScrollController.hasClients) {
+    final bridge = diarySliverPageBridgeOf(pageScrollController);
+    if (_quoteSpanGlobalRect(firstSpan) == null &&
+        bridge != null &&
+        bridge.isAttached) {
+      final topIndex = fastTopLevelIndex(node);
+      if (topIndex >= 0) {
+        await bridge.revealBlockIndex(topIndex, alignment: 0.28);
+        if (!context.mounted || editorController.isDisposed) return false;
+      }
+    }
     await _scrollSpanIntoView(
       context,
       editorController: editorController,

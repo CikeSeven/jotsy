@@ -23,7 +23,7 @@ import 'package:node_diary/ui/widgets/long_image/long_image_policy.dart';
 ///
 /// 解码器从编码头取得原图尺寸后按短边铺满方格，不再先额外读取文件头。
 /// 横图与竖图都只解码一次，长图仍受统一的边长与像素预算限制。
-class DiaryImageThumbnail extends StatelessWidget {
+class DiaryImageThumbnail extends StatefulWidget {
   const DiaryImageThumbnail({
     super.key,
     required this.source,
@@ -45,7 +45,40 @@ class DiaryImageThumbnail extends StatelessWidget {
   final Object? heroTag;
 
   @override
+  State<DiaryImageThumbnail> createState() => _DiaryImageThumbnailState();
+}
+
+class _DiaryImageThumbnailState extends State<DiaryImageThumbnail> {
+  ImageProvider? _cachedProvider;
+  ImageProvider? _cachedSourceProvider;
+  int _cachedPixels = -1;
+  String? _cachedSource;
+
+  ImageProvider _resolveBoundedProvider(int pixels) {
+    if (_cachedProvider != null &&
+        identical(_cachedSourceProvider, widget.provider) &&
+        _cachedPixels == pixels &&
+        _cachedSource == widget.source) {
+      return _cachedProvider!;
+    }
+    _cachedSourceProvider = widget.provider;
+    _cachedPixels = pixels;
+    _cachedSource = widget.source;
+    final source = widget.source;
+    return _cachedProvider = boundedImageProvider(
+      widget.provider,
+      width: pixels,
+      height: pixels,
+      cover: true,
+      onIntrinsicSize: (size) => ImageDimensions.remember(source, size),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final source = widget.source;
+    final extent = widget.extent;
+    final heroTag = widget.heroTag;
     final colors = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(kDiaryImageThumbnailRadius);
     final pixels = (extent * MediaQuery.devicePixelRatioOf(context)).ceil();
@@ -77,17 +110,12 @@ class DiaryImageThumbnail extends StatelessWidget {
             ),
           );
         }
+        final bounded = _resolveBoundedProvider(pixels);
         Widget buildThumbnail({required bool isLive}) => ImageViewerHeroSource(
           tag: heroTag,
           borderRadius: radius,
           child: CoverCroppedImage(
-            image: boundedImageProvider(
-              provider,
-              width: pixels,
-              height: pixels,
-              cover: true,
-              onIntrinsicSize: (size) => ImageDimensions.remember(source, size),
-            ),
+            image: bounded,
             width: extent,
             height: extent,
             // 原图在小格子里缩得很多，low 档的采样会出锯齿。

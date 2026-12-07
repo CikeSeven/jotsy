@@ -13,6 +13,7 @@ import 'package:node_diary/ui/diaries/models/diary_code_block/diary_code_block_s
 import 'package:node_diary/ui/diaries/providers/diary_code_block_style_provider.dart';
 import 'package:node_diary/ui/diaries/viewmodels/diary_text_appearance.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_editor.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_list_item_block.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_editor/diary_quote_bar.dart';
 
 import '../../../support/expressive_test_theme.dart';
@@ -133,8 +134,7 @@ DiaryQuoteBarPainter _painterOf(WidgetTester tester, String text) =>
 Rect _blockRect(WidgetTester tester, String text) => tester.getRect(
   find.byWidgetPredicate(
     (widget) =>
-        widget is af.QuoteBlockComponentWidget &&
-        widget.node.delta?.toPlainText() == text,
+        widget is DiaryQuoteBlock && widget.node.delta?.toPlainText() == text,
   ),
 );
 

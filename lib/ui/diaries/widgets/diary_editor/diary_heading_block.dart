@@ -2,6 +2,8 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 
 import '../diary_toc/diary_toc_glow.dart';
+import 'diary_block_selection_container.dart';
+import 'diary_rich_text.dart';
 import 'diary_text_background.dart';
 
 /// 标题块组件：与上游 `HeadingBlockComponentBuilder` 逐像素一致，仅在文字背后
@@ -100,7 +102,7 @@ class _DiaryHeadingBlockState extends State<DiaryHeadingBlock>
       layoutDirection: Directionality.maybeOf(context),
     );
 
-    Widget richText = af.AppFlowyRichText(
+    Widget richText = DiaryRichText(
       key: forwardKey,
       delegate: this,
       node: widget.node,
@@ -151,16 +153,23 @@ class _DiaryHeadingBlockState extends State<DiaryHeadingBlock>
       ),
     );
 
-    child = af.BlockSelectionContainer(
-      node: node,
-      key: blockComponentKey,
-      delegate: this,
-      listenable: editorState.selectionNotifier,
-      remoteSelection: editorState.remoteSelections,
-      blockColor: editorState.editorStyle.selectionColor,
-      supportTypes: const [af.BlockSelectionType.block],
-      child: Padding(padding: padding, child: child),
+    child = Padding(
+      key: editorState.editable ? null : blockComponentKey,
+      padding: padding,
+      child: child,
     );
+    if (editorState.editable) {
+      child = DiaryBlockSelectionContainer(
+        node: node,
+        editorState: editorState,
+        key: blockComponentKey,
+        delegate: this,
+        listenable: editorState.selectionNotifier,
+        blockColor: editorState.editorStyle.selectionColor,
+        supportTypes: const [af.BlockSelectionType.block],
+        child: child,
+      );
+    }
 
     final decoration = this.decoration;
     if (decoration != null) {

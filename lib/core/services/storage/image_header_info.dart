@@ -33,8 +33,8 @@ class ImageHeaderInfo {
   final int? width;
   final int? height;
 
-  /// 带透明通道（PNG 的 RGBA / 灰度透明 / tRNS、WebP 的 alpha、32 位 BMP）：
-  /// 转成 JPEG 会丢透明，存储管理不压缩这类图。
+  /// 带透明通道（PNG 的 RGBA / 灰度透明 / tRNS、WebP 的 alpha、声明了非零
+  /// alpha 掩码的 32 位 BMP）：转成 JPEG 会丢透明，存储管理不压缩这类图。
   final bool hasAlpha;
 
   /// 动图（GIF 一律按动图、APNG、动态 WebP）：压缩会只剩一帧。
@@ -98,14 +98,8 @@ ImageHeaderInfo parseImageHeader(Uint8List bytes) {
         String.fromCharCodes(bytes, 8, 12) == 'WEBP') {
       return _webp(bytes);
     }
-    if (_startsWith(bytes, const [0x42, 0x4D]) && bytes.length >= 30) {
-      final height = _i32le(bytes, 22);
-      return ImageHeaderInfo(
-        format: StorageImageFormat.bmp,
-        width: _i32le(bytes, 18).abs(),
-        height: height.abs(),
-        hasAlpha: _u16le(bytes, 28) == 32,
-      );
+    if (_startsWith(bytes, const [0x42, 0x4D]) && bytes.length >= 26) {
+      return _bmp(bytes);
     }
     if (HeifImageConverter.isHeifHeader(bytes)) {
       return const ImageHeaderInfo(format: StorageImageFormat.heif);
@@ -227,6 +221,48 @@ ImageHeaderInfo _webp(Uint8List bytes) {
       );
   }
   return const ImageHeaderInfo(format: StorageImageFormat.webp);
+}
+
+ImageHeaderInfo _bmp(Uint8List bytes) {
+  final dibSize = _u32le(bytes, 14);
+  // OS/2 BITMAPCOREHEADER（12 字节）：无符号 16 位宽高，不含透明通道。
+  if (dibSize == 12) {
+    return ImageHeaderInfo(
+      format: StorageImageFormat.bmp,
+      width: _u16le(bytes, 18),
+      height: _u16le(bytes, 20),
+    );
+  }
+  if (dibSize < 40 || bytes.length < 30) {
+    return const ImageHeaderInfo(format: StorageImageFormat.bmp);
+  }
+  final width = _i32le(bytes, 18).abs();
+  final height = _i32le(bytes, 22).abs();
+  final bpp = _u16le(bytes, 28);
+  return ImageHeaderInfo(
+    format: StorageImageFormat.bmp,
+    width: width,
+    height: height,
+    hasAlpha: _bmpHasAlpha(bytes, dibSize: dibSize, bpp: bpp),
+  );
+}
+
+/// 仅当 32 位 BMP 的文件头显式声明非零 alpha 掩码（V3 / V4 / V5 头，或
+/// `BI_ALPHABITFIELDS` = 6）时按带透明处理。
+///
+/// 标准的 40 字节 `BITMAPINFOHEADER`（含 Windows `pasteboard` 经
+/// `CreateHBitmapXRGB8888` 写出的 32 位 `BI_RGB` BMP）第 4 字节只是保留位 X，
+/// 不承载透明通道；按不透明判定后，既有存量文件也能被存储管理压缩。
+bool _bmpHasAlpha(Uint8List bytes, {required int dibSize, required int bpp}) {
+  if (bpp != 32) return false;
+  if (bytes.length < 34) return true;
+  final compression = _u32le(bytes, 30);
+  const biAlphaBitfields = 6;
+  if (dibSize <= 40 && compression != biAlphaBitfields) return false;
+  if (dibSize == 52 && compression != biAlphaBitfields) return false;
+  // V3（56）/ V4（108）/ V5（124）及 BI_ALPHABITFIELDS 的 alpha 掩码均在偏移 66。
+  if (bytes.length < 70) return true;
+  return _u32le(bytes, 66) != 0;
 }
 
 bool _startsWith(Uint8List bytes, List<int> prefix) {

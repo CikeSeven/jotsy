@@ -3,9 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/device_auth_service.dart';
+import 'package:node_diary/l10n/app_localizations.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.dart';
+import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/diaries/pages/diaries_page.dart';
 import 'package:node_diary/ui/diaries/pages/edit_diary_page.dart';
 import 'package:node_diary/ui/diaries/widgets/diary_selection_surface.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_post_card.dart';
+import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_top_rows.dart';
 import 'package:node_diary/ui/notebooks/pages/notebook_contents_page.dart';
 import 'package:node_diary/ui/notebooks/providers/home_notebook_scope_provider.dart';
 import 'package:node_diary/ui/notebooks/widgets/notebook_chapter_chips.dart';
@@ -317,4 +322,153 @@ void main() {
     expect(find.byType(NotebookChapterDivider), findsNothing);
     await h.unmount();
   });
+
+  testWidgets(
+    'book order in list layout floats pinned entries into a dedicated top section without splitting chapters',
+    (tester) async {
+      late String travel;
+      final h = await pumpHome(tester, (h) async {
+        await h.settings.setDiaryLayoutModeRaw('list');
+        travel = await chaptered(h, sort: NotebookSort.book);
+        final a = await h.diary('甲', notebookIds: <String>[travel]);
+        final b = await h.diary('乙', notebookIds: <String>[travel]);
+        await h.diary('丙', notebookIds: <String>[travel]);
+        final d = await h.diary('丁', notebookIds: <String>[travel]);
+        // c1: 乙(置顶)、丁；c2: 甲(置顶)；未分章: 丙。
+        await place(h, travel, a, 'c2');
+        await place(h, travel, b, 'c1');
+        await place(h, travel, d, 'c1');
+        await h.database.pinDiary(a);
+        await h.database.pinDiary(b);
+      });
+      await enter(h, travel);
+      double top(Finder f) => tester.getTopLeft(f).dy;
+      final pinnedDivider = find.byKey(
+        const ValueKey<String>('notebook_chapter_divider_pinned'),
+      );
+      final tokyoDivider = find.byKey(
+        const ValueKey<String>('notebook_chapter_divider_c1'),
+      );
+      final kyotoDivider = find.byKey(
+        const ValueKey<String>('notebook_chapter_divider_c2'),
+      );
+      final unassignedDivider = find.byKey(
+        const ValueKey<String>('notebook_chapter_divider_unassigned'),
+      );
+
+      // c2 的甲全部被置顶，所以底部只剩 置顶 / 东京 / 未分章 三个分隔行，不重复拆章。
+      expect(pinnedDivider, findsOneWidget);
+      expect(tokyoDivider, findsOneWidget);
+      expect(kyotoDivider, findsNothing);
+      expect(unassignedDivider, findsOneWidget);
+
+      // 置顶区内按书序：乙（c1）在甲（c2）前；之后东京（丁）→ 未分章（丙）。
+      expect(top(pinnedDivider), lessThan(top(card('乙'))));
+      expect(top(card('乙')), lessThan(top(card('甲'))));
+      expect(top(card('甲')), lessThan(top(tokyoDivider)));
+      expect(top(tokyoDivider), lessThan(top(card('丁'))));
+      expect(top(card('丁')), lessThan(top(unassignedDivider)));
+      expect(top(unassignedDivider), lessThan(top(card('丙'))));
+
+      // 切到 c1 章节：只看本章且无分隔行，本章置顶的乙仍在最前。
+      await tapChip(h, 'c1');
+      expect(find.byType(NotebookChapterDivider), findsNothing);
+      expect(top(card('乙')), lessThan(top(card('丁'))));
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'book order in timeline layout shows pinned strip at top while keeping chapters intact',
+    (tester) async {
+      late String travel;
+      final h = await pumpHome(tester, (h) async {
+        await h.settings.setDiaryLayoutModeRaw('timeline');
+        // 关闭循环呼吸光晕动画，避免 pumpAndSettle 超时。
+        await h.settings.setDiaryCardStyleRaw(
+          const DiaryCardStyleSettings(
+            timelineStyle: DiaryTimelineStyle(halo: false),
+          ).encode(),
+        );
+        travel = await chaptered(h, sort: NotebookSort.book);
+        final a = await h.diary('甲', notebookIds: <String>[travel]);
+        final b = await h.diary('乙', notebookIds: <String>[travel]);
+        // c1: 乙；c2: 甲（置顶）。
+        await place(h, travel, a, 'c2');
+        await place(h, travel, b, 'c1');
+        await h.database.pinDiary(a);
+      });
+      await enter(h, travel);
+
+      final strip = find.byType(TimelinePinnedStrip);
+      expect(strip, findsOneWidget);
+      expect(
+        find.descendant(of: strip, matching: find.text('甲')),
+        findsOneWidget,
+      );
+      // 主时间轴仍按章节顺序排列：乙（c1）在甲（c2）上方，不跨章插队。
+      final postB = find.ancestor(
+        of: find.descendant(
+          of: find.byType(TimelinePostCard),
+          matching: find.text('乙'),
+        ),
+        matching: find.byType(TimelinePostCard),
+      );
+      final postA = find.ancestor(
+        of: find.descendant(
+          of: find.byType(TimelinePostCard),
+          matching: find.text('甲'),
+        ),
+        matching: find.byType(TimelinePostCard),
+      );
+      expect(
+        tester.getTopLeft(postB).dy,
+        lessThan(tester.getTopLeft(postA).dy),
+      );
+      await h.unmount();
+    },
+  );
+
+  testWidgets(
+    'notebookBookSectionHeaders omits pinned count when hasMore and all loaded entries are pinned',
+    (tester) async {
+      final d1 = DiaryWithTags(
+        diary: Diary(
+          id: 1,
+          diaryId: 'd1',
+          title: '甲',
+          content: '[]',
+          contentText: '',
+          metadata: '{}',
+          createdAt: DateTime(2026, 3, 1),
+          updatedAt: DateTime(2026, 3, 1),
+          isArchived: false,
+          isPinned: true,
+          isDeleted: false,
+        ),
+        tags: const <Tag>[],
+      );
+      final builder = notebookBookSectionHeaders(
+        diaries: <DiaryWithTags>[d1],
+        chapters: <NotebookChapter>[tokyo],
+        entryChapters: const <String, String?>{'d1': 'c1'},
+        hasMore: true,
+      );
+      late NotebookChapterDivider divider;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (BuildContext context) {
+              divider = builder(context, 0)! as NotebookChapterDivider;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(divider.count, isNull);
+    },
+  );
 }

@@ -14,6 +14,7 @@ class DiaryPreviewListQuery {
     this.excludedIds = const <String>{},
     this.matchComments = false,
     this.includeArchived = false,
+    this.ignorePinned = false,
     this.filter,
   });
 
@@ -32,6 +33,9 @@ class DiaryPreviewListQuery {
 
   /// 搜索页勾选“含归档”时为 true，与结果列表同一口径。
   final bool includeArchived;
+
+  /// 时间线主轴不让置顶插队，翻页接续时同样忽略置顶排序。
+  final bool ignorePinned;
 
   /// 搜索页的筛选谓词（见 `DiaryPageQuery.filter`），null 即不筛选。
   final DiaryScopePredicate? filter;

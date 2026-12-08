@@ -31,7 +31,7 @@ Tap "＋ New notebook" on the shelf, or "+" at the top right of the management p
 ## Inside a notebook
 The header card above the list shows entries, words and time span, followed by a few buttons:
 - Add entries (regular only): pick existing diaries to add.
-- Contents (regular only): create chapters, drag entries and chapters to reorder, and select entries to "Move to chapter…". With "Book order" as the sort, the home list follows the contents, and pinning has no effect.
+- Contents (regular only): create chapters, drag entries and chapters to reorder, and select entries to "Move to chapter…". With "Book order" as the sort, the home list follows the contents, while pinned entries still appear at the top (or in the pinned strip at the top in timeline layout).
 - Stats: entries, words, mood breakdown, frequent tags, writing rhythm and more, plus "Open a random entry".
 - New (sub-notebook): shown while the notebook can hold sub-notebooks but has none yet; once it has some, the header shows a "Sub-notebooks" section for switching and adding more.
 

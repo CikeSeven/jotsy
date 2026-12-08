@@ -231,6 +231,7 @@ class DiariesPageController {
                   : query.sortMode,
               scope: query.scope,
               excludedIds: hidden,
+              ignorePinned: query.ignorePinned,
             )
           : null,
     );

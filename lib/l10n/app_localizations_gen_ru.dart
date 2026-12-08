@@ -26048,6 +26048,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get timelineStyleTimeFmt => 'Формат времени';
 
   @override
+  String get timelineStyleTimeFmtSub =>
+      'Можно скрыть, если время уже есть на узле; при скрытом якоре дата на карточке останется';
+
+  @override
   String get timelineStyleTimeFmtClock => '21:40';
 
   @override
@@ -26055,6 +26059,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get timelineStyleTimeFmtPeriod => 'Вечер';
+
+  @override
+  String get timelineStyleTimeFmtNone => 'Скрыть';
 
   @override
   String get timelineStyleSectionTitleBody => 'Заголовок и текст';

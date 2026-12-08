@@ -39027,6 +39027,12 @@ abstract class AppLocalizations {
   /// **'Time format'**
   String get timelineStyleTimeFmt;
 
+  /// Setting subtitle for post time format
+  ///
+  /// In en, this message translates to:
+  /// **'Hide when the rail node already shows time; dates still appear if date anchors are hidden'**
+  String get timelineStyleTimeFmtSub;
+
   /// Time format option: Clock
   ///
   /// In en, this message translates to:
@@ -39044,6 +39050,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Evening'**
   String get timelineStyleTimeFmtPeriod;
+
+  /// Time format option: Hidden
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get timelineStyleTimeFmtNone;
 
   /// Timeline style editor section: Title & Body
   ///

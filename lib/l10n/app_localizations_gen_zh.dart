@@ -21991,6 +21991,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleTimeFmt => '时间写法';
 
   @override
+  String get timelineStyleTimeFmtSub => '轨道节点显示时刻时可关闭；日期锚隐藏时卡片仍显示日期';
+
+  @override
   String get timelineStyleTimeFmtClock => '21:40';
 
   @override
@@ -21998,6 +22001,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get timelineStyleTimeFmtPeriod => '晚上';
+
+  @override
+  String get timelineStyleTimeFmtNone => '不显示';
 
   @override
   String get timelineStyleSectionTitleBody => '标题与正文';

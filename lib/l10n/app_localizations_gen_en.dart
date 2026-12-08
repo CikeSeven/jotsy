@@ -25090,6 +25090,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineStyleTimeFmt => 'Time format';
 
   @override
+  String get timelineStyleTimeFmtSub =>
+      'Hide when the rail node already shows time; dates still appear if date anchors are hidden';
+
+  @override
   String get timelineStyleTimeFmtClock => '21:40';
 
   @override
@@ -25097,6 +25101,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timelineStyleTimeFmtPeriod => 'Evening';
+
+  @override
+  String get timelineStyleTimeFmtNone => 'Hidden';
 
   @override
   String get timelineStyleSectionTitleBody => 'Title & Body';

@@ -131,6 +131,28 @@ void main() {
       expect(outOfRange.glass, isFalse);
     });
 
+    test(
+      'TimelineTimeFormat.none round-trips via json and style code while unknown value falls back to clock',
+      () {
+        const style = DiaryTimelineStyle(
+          node: TimelineNodeStyle.time,
+          anchor: TimelineAnchorStyle.none,
+          timeFmt: TimelineTimeFormat.none,
+        );
+        final json = style.toJson();
+        expect(json['timeFmt'], 'none');
+        expect(DiaryTimelineStyle.fromJson(json), style);
+
+        final code = DiaryTimelineStyleCode.encode(style);
+        expect(DiaryTimelineStyleCode.decode(code).style, style);
+
+        final fallback = DiaryTimelineStyle.fromJson(<String, Object?>{
+          'timeFmt': 'legacy_or_unknown',
+        });
+        expect(fallback.timeFmt, TimelineTimeFormat.clock);
+      },
+    );
+
     test('all 9 independent timeline presets are distinct and matchable', () {
       expect(DiaryTimelinePresets.styles.length, 9);
       for (final id in DiaryCardPresetId.values) {

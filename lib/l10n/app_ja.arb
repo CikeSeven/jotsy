@@ -31998,6 +31998,10 @@
   "@timelineStyleTimeFmt": {
     "description": "Setting label for post time format"
   },
+  "timelineStyleTimeFmtSub": "ノードに時刻を表示する場合は非表示にできます。日付アンカー非表示時も日付は表示されます",
+  "@timelineStyleTimeFmtSub": {
+    "description": "Setting subtitle for post time format"
+  },
   "timelineStyleTimeFmtClock": "21:40",
   "@timelineStyleTimeFmtClock": {
     "description": "Time format option: Clock"
@@ -32009,6 +32013,10 @@
   "timelineStyleTimeFmtPeriod": "夜",
   "@timelineStyleTimeFmtPeriod": {
     "description": "Time format option: Period of day"
+  },
+  "timelineStyleTimeFmtNone": "非表示",
+  "@timelineStyleTimeFmtNone": {
+    "description": "Time format option: Hidden"
   },
   "timelineStyleSectionTitleBody": "タイトルと本文",
   "@timelineStyleSectionTitleBody": {

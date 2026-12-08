@@ -31998,6 +31998,10 @@
   "@timelineStyleTimeFmt": {
     "description": "Setting label for post time format"
   },
+  "timelineStyleTimeFmtSub": "轨道节点显示时刻时可关闭；日期锚隐藏时卡片仍显示日期",
+  "@timelineStyleTimeFmtSub": {
+    "description": "Setting subtitle for post time format"
+  },
   "timelineStyleTimeFmtClock": "21:40",
   "@timelineStyleTimeFmtClock": {
     "description": "Time format option: Clock"
@@ -32009,6 +32013,10 @@
   "timelineStyleTimeFmtPeriod": "晚上",
   "@timelineStyleTimeFmtPeriod": {
     "description": "Time format option: Period of day"
+  },
+  "timelineStyleTimeFmtNone": "不显示",
+  "@timelineStyleTimeFmtNone": {
+    "description": "Time format option: Hidden"
   },
   "timelineStyleSectionTitleBody": "标题与正文",
   "@timelineStyleSectionTitleBody": {

@@ -26,6 +26,7 @@ import 'package:node_diary/ui/diaries/widgets/diary_timeline/timeline_post_card.
 import 'package:node_diary/ui/home/widgets/home_hint_visibility_scope.dart';
 import 'package:node_diary/ui/notebooks/models/notebook_icon.dart';
 import 'package:node_diary/ui/notebooks/widgets/notebook_cover_parts.dart';
+import 'package:node_diary/ui/widgets/qweather_icon.dart';
 
 import '../../../support/expressive_test_theme.dart';
 
@@ -814,6 +815,222 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(DiaryNotebookChip), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'formatTimelinePostTime returns empty or date-only without separator for TimelineTimeFormat.none',
+    (WidgetTester tester) async {
+      late AppLocalizations l10n;
+      await tester.pumpWidget(
+        _wrapApp(
+          child: Builder(
+            builder: (BuildContext context) {
+              l10n = context.l10n;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      final at = DateTime(2026, 12, 5, 21, 40);
+      final now = DateTime(2026, 12, 5, 22, 0);
+
+      expect(
+        formatTimelinePostTime(
+          l10n,
+          'en',
+          at,
+          now,
+          TimelineTimeFormat.none,
+          includeDate: false,
+        ),
+        isEmpty,
+      );
+
+      final dateOnlyEn = formatTimelinePostTime(
+        l10n,
+        'en',
+        at,
+        now,
+        TimelineTimeFormat.none,
+        includeDate: true,
+      );
+      expect(dateOnlyEn, 'Dec 5');
+      expect(dateOnlyEn, isNot(contains('·')));
+
+      final withClockEn = formatTimelinePostTime(
+        l10n,
+        'en',
+        at,
+        now,
+        TimelineTimeFormat.clock,
+        includeDate: true,
+      );
+      expect(withClockEn, contains('Dec 5 · '));
+    },
+  );
+
+  testWidgets(
+    'TimelinePostCard collapses empty meta row and avoids leading indentation when timeFmt is none',
+    (WidgetTester tester) async {
+      final at = DateTime(2026, 12, 5, 21, 40);
+      final now = DateTime(2026, 12, 5, 22, 0);
+
+      TimelinePostRow makeRow(DiaryWithTags item) => TimelinePostRow(
+        item: item,
+        groupDate: DateTime(2026, 12, 5),
+        isToday: true,
+        isLatestPost: true,
+        connectTop: false,
+        connectBottom: false,
+        postIndex: 0,
+      );
+
+      Widget buildCard({
+        required DiaryWithTags item,
+        required DiaryTimelineStyle style,
+      }) {
+        return _wrapApp(
+          disableAnimations: true,
+          child: SizedBox(
+            width: 340,
+            child: TimelinePostCard(
+              row: makeRow(item),
+              timelineStyle: style,
+              behavior: const DiaryTimelineBehavior(),
+              moodPalette: DiaryMoodPalette.defaults,
+              now: now,
+              isSelectionMode: false,
+              isSelected: false,
+              isReadingActive: false,
+              swipeArchiveEnabled: false,
+              commentsEnabled: false,
+              commentCount: 0,
+              overrideComments: const <TimelineCommentPreviewData>[],
+              onTap: (_, _) {},
+              onLongPress: (_) {},
+            ),
+          ),
+        );
+      }
+
+      // 1. 仅标题正文、无天气/置顶/日记本：关闭卡片时间时整行元信息省略，标题位置上移。
+      final plainItem = _buildDiary(
+        id: 201,
+        title: 'Quiet evening',
+        body: 'Just reading.',
+        at: at,
+      );
+      await tester.pumpWidget(
+        buildCard(
+          item: plainItem,
+          style: const DiaryTimelineStyle(
+            node: TimelineNodeStyle.time,
+            timeFmt: TimelineTimeFormat.clock,
+          ),
+        ),
+      );
+      await tester.pump();
+      // 左侧时刻节点与卡片元信息行各显示一次 21:40。
+      expect(find.text('21:40'), findsNWidgets(2));
+      final titleTopWithMeta = tester.getTopLeft(find.text('Quiet evening')).dy;
+
+      await tester.pumpWidget(
+        buildCard(
+          item: plainItem,
+          style: const DiaryTimelineStyle(
+            node: TimelineNodeStyle.time,
+            timeFmt: TimelineTimeFormat.none,
+          ),
+        ),
+      );
+      await tester.pump();
+      // 仅保留左侧时刻节点，卡片不再重复显示时间，标题向上消除元信息行与 5dp 间距。
+      expect(find.text('21:40'), findsOneWidget);
+      final titleTopWithoutMeta = tester
+          .getTopLeft(find.text('Quiet evening'))
+          .dy;
+      expect(titleTopWithoutMeta, lessThan(titleTopWithMeta - 10));
+
+      // 2. 日期锚关闭 + 时间写法关闭：卡片只保留日期，无多余分隔符。
+      await tester.pumpWidget(
+        buildCard(
+          item: plainItem,
+          style: const DiaryTimelineStyle(
+            node: TimelineNodeStyle.time,
+            anchor: TimelineAnchorStyle.none,
+            timeFmt: TimelineTimeFormat.none,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Dec 5'), findsOneWidget);
+      expect(find.textContaining('·'), findsNothing);
+
+      // 3. 时间隐藏 + 有天气：天气图标与标题左对齐，不留 8dp 缩进。
+      final weatherItem = _buildDiary(
+        id: 202,
+        title: 'Breezy walk',
+        body: 'Clear sky.',
+        at: at,
+        weather: '14°C',
+        weatherIconCode: '100',
+      );
+      await tester.pumpWidget(
+        buildCard(
+          item: weatherItem,
+          style: const DiaryTimelineStyle(timeFmt: TimelineTimeFormat.none),
+        ),
+      );
+      await tester.pump();
+      final titleLeftWeather = tester.getTopLeft(find.text('Breezy walk')).dx;
+      final weatherLeft = tester.getTopLeft(find.byType(QWeatherIcon)).dx;
+      expect(weatherLeft, moreOrLessEquals(titleLeftWeather, epsilon: 0.5));
+
+      // 4. 时间隐藏 + 无天气 + 置顶：图钉图标与标题左对齐，不留 7dp 缩进。
+      final pinnedItem = _buildDiary(
+        id: 203,
+        title: 'Pinned note',
+        body: 'Remember this.',
+        at: at,
+        isPinned: true,
+      );
+      await tester.pumpWidget(
+        buildCard(
+          item: pinnedItem,
+          style: const DiaryTimelineStyle(timeFmt: TimelineTimeFormat.none),
+        ),
+      );
+      await tester.pump();
+      final titleLeftPinned = tester.getTopLeft(find.text('Pinned note')).dx;
+      final pinLeft = tester
+          .getTopLeft(find.byIcon(FontAwesomeIcons.thumbtack.data))
+          .dx;
+      expect(pinLeft, moreOrLessEquals(titleLeftPinned, epsilon: 0.5));
+
+      // 5. 时间隐藏 + 仅日记本胶囊：胶囊仍紧贴卡片右缘且无溢出。
+      final notebookOnlyItem = _buildDiary(
+        id: 204,
+        title: 'Journal entry',
+        body: 'Notebook aligned right.',
+        at: at,
+        notebooks: const <DiaryNotebookRef>[
+          DiaryNotebookRef(id: 'nb_1', name: 'Daily', color: 0xFF3E8AA8),
+        ],
+      );
+      await tester.pumpWidget(
+        buildCard(
+          item: notebookOnlyItem,
+          style: const DiaryTimelineStyle(timeFmt: TimelineTimeFormat.none),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final chipFinder = find.byType(DiaryNotebookChip);
+      expect(chipFinder, findsOneWidget);
+      final titleRect = tester.getRect(find.text('Journal entry'));
+      final chipRect = tester.getRect(chipFinder);
+      expect(chipRect.right, moreOrLessEquals(titleRect.right, epsilon: 0.5));
     },
   );
 }

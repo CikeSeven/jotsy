@@ -456,8 +456,140 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     );
     const titleWeight = FontWeight.w700;
 
+    final metaRow = _buildMetaRow(context, view);
+
     return Builder(
       builder: (BuildContext cardCtx) {
+        final sections = <Widget>[];
+        void addSection(Widget child, {double topGap = 0}) {
+          if (sections.isNotEmpty && topGap > 0) {
+            sections.add(SizedBox(height: topGap));
+          }
+          sections.add(child);
+        }
+
+        if (metaRow != null) {
+          addSection(metaRow);
+        }
+        if (shownTitle.isNotEmpty) {
+          addSection(
+            DiaryPanguText(
+              shownTitle,
+              panguSpacing: pangu,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontFamily: diaryFont,
+                fontSize: 16.5,
+                fontWeight: titleWeight,
+                height: 1.32,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            topGap: 5,
+          );
+        }
+        if (shownBody.isNotEmpty) {
+          addSection(
+            _buildBodySection(
+              context: context,
+              cardCtx: cardCtx,
+              body: shownBody,
+              style: bodyStyle,
+              pangu: pangu,
+              content: content,
+            ),
+            topGap: 5,
+          );
+        }
+        if (content.checklistItems.isNotEmpty) {
+          addSection(
+            TimelineChecklistSection(
+              items: _effectiveChecklistItems(content.checklistItems),
+              onToggle: widget.isSelectionMode
+                  ? null
+                  : (List<int> path, bool checked) {
+                      unawaited(_handleChecklistToggle(diary, path, checked));
+                    },
+            ),
+            topGap: 8,
+          );
+        }
+        if (content.images.isNotEmpty &&
+            tl.imgLayout != TimelineImageLayout.none) {
+          addSection(
+            TimelinePhotoGrid(
+              images: content.images,
+              layout: tl.imgLayout,
+              maxImages: tl.imgMax,
+              diaryId: diary.diaryId,
+              interactive: !widget.isSelectionMode,
+            ),
+            topGap: 10,
+          );
+        }
+        if (content.videos.isNotEmpty) {
+          addSection(
+            TimelineVideoCard(
+              videoPath: content.videos.first,
+              mediaPlay: tl.mediaPlay && !widget.isSelectionMode,
+              onFallbackOpenDiary: () => widget.onTap(cardCtx, item),
+            ),
+            topGap: 10,
+          );
+        }
+        if (content.audios.isNotEmpty) {
+          addSection(
+            TimelineAudioSection(
+              audios: content.audios,
+              mediaPlay: tl.mediaPlay && !widget.isSelectionMode,
+              onFallbackOpenDiary: () => widget.onTap(cardCtx, item),
+            ),
+            topGap: 10,
+          );
+        }
+        if (content.mindMap case final map?) {
+          addSection(
+            TimelineMindMapCard(
+              summary: map,
+              onTap: () => widget.onTap(cardCtx, item),
+            ),
+            topGap: 10,
+          );
+        }
+        if (content.linkCard case final link?) {
+          addSection(TimelineLinkCardEmbed(item: link), topGap: 10);
+        }
+        if (tl.showTags && tl.tagMax > 0 && item.tags.isNotEmpty) {
+          addSection(
+            TimelineTagsRow(
+              tags: item.tags,
+              maxTags: tl.tagMax,
+              onTapTag: widget.isSelectionMode ? null : widget.onTapTag,
+            ),
+            topGap: 10,
+          );
+        }
+        addSection(
+          _buildFooterRow(context, cardCtx, view, content, l10n),
+          topGap: 8,
+        );
+        if (widget.overrideComments != null ||
+            (widget.commentsEnabled &&
+                tl.commentCount != 0 &&
+                widget.commentCount > 0)) {
+          addSection(
+            TimelineCommentsBlock(
+              diaryId: diary.diaryId,
+              diaryCreatedAt: diary.createdAt,
+              style: tl,
+              moodPalette: widget.moodPalette,
+              overrideComments: widget.overrideComments,
+              onOpenAllComments: () => widget.onTap(cardCtx, item),
+            ),
+          );
+        }
+
         return Material(
           color: Colors.transparent,
           borderRadius: borderRadius,
@@ -469,111 +601,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
               padding: padding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _buildMetaRow(context, view),
-                  if (shownTitle.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 5),
-                    DiaryPanguText(
-                      shownTitle,
-                      panguSpacing: pangu,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontFamily: diaryFont,
-                        fontSize: 16.5,
-                        fontWeight: titleWeight,
-                        height: 1.32,
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                  if (shownBody.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 5),
-                    _buildBodySection(
-                      context: context,
-                      cardCtx: cardCtx,
-                      body: shownBody,
-                      style: bodyStyle,
-                      pangu: pangu,
-                      content: content,
-                    ),
-                  ],
-                  if (content.checklistItems.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 8),
-                    TimelineChecklistSection(
-                      items: _effectiveChecklistItems(content.checklistItems),
-                      onToggle: widget.isSelectionMode
-                          ? null
-                          : (List<int> path, bool checked) {
-                              unawaited(
-                                _handleChecklistToggle(diary, path, checked),
-                              );
-                            },
-                    ),
-                  ],
-                  if (content.images.isNotEmpty &&
-                      tl.imgLayout != TimelineImageLayout.none) ...<Widget>[
-                    const SizedBox(height: 10),
-                    TimelinePhotoGrid(
-                      images: content.images,
-                      layout: tl.imgLayout,
-                      maxImages: tl.imgMax,
-                      diaryId: diary.diaryId,
-                      interactive: !widget.isSelectionMode,
-                    ),
-                  ],
-                  if (content.videos.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 10),
-                    TimelineVideoCard(
-                      videoPath: content.videos.first,
-                      mediaPlay: tl.mediaPlay && !widget.isSelectionMode,
-                      onFallbackOpenDiary: () => widget.onTap(cardCtx, item),
-                    ),
-                  ],
-                  if (content.audios.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 10),
-                    TimelineAudioSection(
-                      audios: content.audios,
-                      mediaPlay: tl.mediaPlay && !widget.isSelectionMode,
-                      onFallbackOpenDiary: () => widget.onTap(cardCtx, item),
-                    ),
-                  ],
-                  if (content.mindMap case final map?) ...<Widget>[
-                    const SizedBox(height: 10),
-                    TimelineMindMapCard(
-                      summary: map,
-                      onTap: () => widget.onTap(cardCtx, item),
-                    ),
-                  ],
-                  if (content.linkCard case final link?) ...<Widget>[
-                    const SizedBox(height: 10),
-                    TimelineLinkCardEmbed(item: link),
-                  ],
-                  if (tl.showTags &&
-                      tl.tagMax > 0 &&
-                      item.tags.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 10),
-                    TimelineTagsRow(
-                      tags: item.tags,
-                      maxTags: tl.tagMax,
-                      onTapTag: widget.isSelectionMode ? null : widget.onTapTag,
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  _buildFooterRow(context, cardCtx, view, content, l10n),
-                  if (widget.overrideComments != null ||
-                      (widget.commentsEnabled &&
-                          tl.commentCount != 0 &&
-                          widget.commentCount > 0))
-                    TimelineCommentsBlock(
-                      diaryId: diary.diaryId,
-                      diaryCreatedAt: diary.createdAt,
-                      style: tl,
-                      moodPalette: widget.moodPalette,
-                      overrideComments: widget.overrideComments,
-                      onOpenAllComments: () => widget.onTap(cardCtx, item),
-                    ),
-                ],
+                children: sections,
               ),
             ),
           ),
@@ -582,7 +610,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     );
   }
 
-  Widget _buildMetaRow(BuildContext context, DiaryCardViewData view) {
+  Widget? _buildMetaRow(BuildContext context, DiaryCardViewData view) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final tl = widget.timelineStyle;
@@ -596,64 +624,95 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
       tl.timeFmt,
       includeDate: tl.anchor == TimelineAnchorStyle.none,
     );
+    final hasTime = timeLabel.isNotEmpty;
     final hasWeather =
         tl.showWeather &&
         (view.weather != null || view.weatherIconCode != null);
     final showNotebook = tl.showNotebook && item.notebooks.isNotEmpty;
+    final hasLeadingText = hasTime || hasWeather;
+    final hasLeading = hasLeadingText || diary.isPinned;
+
+    // 卡片时间隐藏且无天气、置顶与所属日记本时省略整行，避免留出空白行高。
+    if (!hasLeading && !showNotebook) {
+      return null;
+    }
+
+    // 仅有右侧日记本胶囊时直接贴尾端对齐，不渲染空的 Text.rich 撑起文字基线高度。
+    if (!hasLeading) {
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final maxNotebookWidth = constraints.maxWidth.isFinite
+              ? constraints.maxWidth.clamp(0.0, 160.0)
+              : 160.0;
+          return Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxNotebookWidth),
+              child: DiaryNotebookChip(
+                notebook: item.notebooks.first,
+                borderRadius: 8,
+              ),
+            ),
+          );
+        },
+      );
+    }
 
     // 外层 Expanded 占满左侧剩余宽度让日记本胶囊贴右；内层把时间与天气收进
     // 单条 Text.rich，空间不足时先省略天气、极端窄屏再省略时间，避免
     // Flexible + Spacer 平分空间或极窄宽度下 RenderFlex 溢出。
     final leading = Row(
       children: <Widget>[
-        Flexible(
-          child: Text.rich(
-            TextSpan(
-              children: <InlineSpan>[
-                TextSpan(
-                  text: timeLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurfaceVariant,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                ),
-                if (hasWeather) ...<InlineSpan>[
-                  WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: 8,
-                        end: view.weather != null ? 3 : 0,
-                      ),
-                      child: QWeatherIcon(
-                        iconCode: view.weatherIconCode,
-                        weatherText: view.weather,
-                        size: 13,
-                        fallbackColor: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  if (view.weather != null)
+        if (hasLeadingText)
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  if (hasTime)
                     TextSpan(
-                      text: view.weather!,
+                      text: timeLabel,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 11.5,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                         color: colorScheme.onSurfaceVariant,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                     ),
+                  if (hasWeather) ...<InlineSpan>[
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: hasTime ? 8 : 0,
+                          end: view.weather != null ? 3 : 0,
+                        ),
+                        child: QWeatherIcon(
+                          iconCode: view.weatherIconCode,
+                          weatherText: view.weather,
+                          size: 13,
+                          fallbackColor: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    if (view.weather != null)
+                      TextSpan(
+                        text: view.weather!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 11.5,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ],
-              ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
-        ),
         if (diary.isPinned) ...<Widget>[
-          const SizedBox(width: 7),
+          if (hasLeadingText) const SizedBox(width: 7),
           FaIcon(
             FontAwesomeIcons.thumbtack,
             size: 10.5,
@@ -1074,7 +1133,7 @@ class _TimelinePostMoreMenu extends StatelessWidget {
   }
 }
 
-/// 格式化时间线条目的时间戳（支持 21:40 / 3 小时前 / 晚上，无日期锚时并入日期）。
+/// 格式化时间线条目的时间戳（支持 21:40 / 3 小时前 / 晚上 / 不显示，无日期锚时并入日期）。
 String formatTimelinePostTime(
   AppLocalizations l10n,
   String locale,
@@ -1092,9 +1151,11 @@ String formatTimelinePostTime(
       now,
     ),
     TimelineTimeFormat.period => _formatDayPeriod(l10n, timestamp.hour),
+    TimelineTimeFormat.none => '',
   };
   if (!includeDate) return timePart;
   final datePart = DateFormat.MMMd(locale).format(timestamp);
+  if (timePart.isEmpty) return datePart;
   return '$datePart · $timePart';
 }
 

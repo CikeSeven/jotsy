@@ -41,7 +41,7 @@ Type / in the body to open the "Insert block" menu next to the cursor: paragraph
 
 ## Selecting text
 
-On a phone, long-press to select and a menu appears by the selection: Cut, Copy, Paste and Select all (plus AI when the AI assistant is on). More has Share and, on Android, text actions from other apps such as translation. On desktop, right-click for a menu with shortcut hints.
+On a phone, long-press to select and a menu appears by the selection: Cut, Copy, Paste and Select all (plus AI writing when the AI assistant is on). More has Share and, on Android, text actions from other apps such as translation. On desktop, right-click for a menu with shortcut hints.
 
 ## Editing an existing entry
 

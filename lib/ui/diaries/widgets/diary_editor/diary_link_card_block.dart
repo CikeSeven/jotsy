@@ -19,10 +19,15 @@ import 'diary_embed_selectable.dart';
 ///   （只有日记——打开日记本会回到首页，关掉正在写的这一篇）、转为行内
 ///   链接、删除。点按不打开，免得想选中、拖动卡片时跳走。
 class DiaryLinkCardBlockBuilder extends af.BlockComponentBuilder {
-  DiaryLinkCardBlockBuilder({required this.controller, required this.onOpen});
+  DiaryLinkCardBlockBuilder({
+    required this.controller,
+    required this.onOpen,
+    this.notebooksEnabled = true,
+  });
 
   final DiaryEditorController controller;
   final ValueChanged<DiaryLinkTarget> onOpen;
+  final bool notebooksEnabled;
 
   @override
   af.BlockComponentValidate get validate =>
@@ -35,6 +40,7 @@ class DiaryLinkCardBlockBuilder extends af.BlockComponentBuilder {
         node: context.node,
         controller: controller,
         onOpen: onOpen,
+        notebooksEnabled: notebooksEnabled,
       );
 }
 
@@ -44,10 +50,12 @@ class _DiaryLinkCardBlock extends af.BlockComponentStatefulWidget {
     required super.node,
     required this.controller,
     required this.onOpen,
+    required this.notebooksEnabled,
   }) : super(configuration: const af.BlockComponentConfiguration());
 
   final DiaryEditorController controller;
   final ValueChanged<DiaryLinkTarget> onOpen;
+  final bool notebooksEnabled;
 
   @override
   State<_DiaryLinkCardBlock> createState() => _DiaryLinkCardBlockState();
@@ -69,6 +77,9 @@ class _DiaryLinkCardBlockState extends State<_DiaryLinkCardBlock>
         onTap: target == null ? null : () => widget.onOpen(target),
       );
     } else {
+      final canConvertToInline =
+          target != null &&
+          (target.kind != DiaryLinkKind.notebook || widget.notebooksEnabled);
       card = ExpressiveMenuAnchor(
         menuChildren: [
           if (target?.kind == DiaryLinkKind.diary)
@@ -79,7 +90,7 @@ class _DiaryLinkCardBlockState extends State<_DiaryLinkCardBlock>
               onPressed: () => widget.onOpen(target!),
               child: Text(l10n.diaryLinkOpen),
             ),
-          if (target != null)
+          if (canConvertToInline)
             ExpressiveMenuItem(
               leadingIcon: const FaIcon(FontAwesomeIcons.link),
               onPressed: () => convertDiaryLinkCardToInline(

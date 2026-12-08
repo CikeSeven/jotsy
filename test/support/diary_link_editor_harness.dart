@@ -44,6 +44,7 @@ Future<void> pumpLinkEditor(
   DiaryEditorController controller, {
   FocusNode? focusNode,
   AppFeatures features = AppFeatures.defaults,
+  Brightness brightness = Brightness.light,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -53,7 +54,7 @@ Future<void> pumpLinkEditor(
         appFeaturesProvider.overrideWith(() => _FixedFeatures(features)),
       ],
       child: MaterialApp(
-        theme: expressiveTestTheme(Brightness.light),
+        theme: expressiveTestTheme(brightness),
         locale: const Locale('zh'),
         localizationsDelegates: const [
           ...AppLocalizations.localizationsDelegates,

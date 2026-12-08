@@ -9967,6 +9967,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diaryLinkCardToInline => 'インラインリンクに変換';
 
   @override
+  String get diaryLinkInlineToCard => 'カードに変換';
+
+  @override
   String get diaryLinkCardMenu => 'カードのオプション';
 
   @override
@@ -12940,7 +12943,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiSlashPrompts => '執筆のヒント';
 
   @override
-  String get aiSelectionMenu => 'AI…';
+  String get aiSelectionMenu => 'AI 執筆';
 
   @override
   String get aiImageDescribe => 'AI で画像を説明';

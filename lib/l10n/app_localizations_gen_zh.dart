@@ -9842,6 +9842,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diaryLinkCardToInline => '转为行内链接';
 
   @override
+  String get diaryLinkInlineToCard => '转为卡片';
+
+  @override
   String get diaryLinkCardMenu => '卡片选项';
 
   @override
@@ -12740,7 +12743,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiSlashPrompts => '写作灵感';
 
   @override
-  String get aiSelectionMenu => 'AI…';
+  String get aiSelectionMenu => 'AI 写作';
 
   @override
   String get aiImageDescribe => 'AI 描述图片';

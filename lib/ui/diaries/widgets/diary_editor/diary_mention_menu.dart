@@ -11,14 +11,14 @@ import '../../models/diary_link_candidate.dart';
 import '../diary_link/diary_link_candidate_list.dart';
 import 'diary_caret_menu.dart';
 
-/// `@` 会话插入的是什么：行内链接（打字触发）或卡片（`/` 菜单的
-/// “日记卡片 / 日记本卡片”）。
+/// `@` 会话插入的是什么：卡片（`@` 与 `/` 菜单的“日记卡片 / 日记本卡片”）或
+/// 行内链接（`[[` / `【【`）。
 enum DiaryMentionMode { inline, card }
 
 /// `@` 日记链接会话：`@` 写进正文后，接着输入的文字就是检索词，候选浮在
 /// 光标旁（会话边界与浮层见 [DiaryCaretMenuSession] / [DiaryCaretMenuHost]）。
-/// Obsidian 式的 `[[`（及 `【【`）开启的是同一个会话，只是触发字不同（见
-/// [diaryWikiLinkCommands]）。
+/// `@` 默认以卡片模式开启；Obsidian 式的 `[[`（及 `【【`）开启同一个会话的
+/// 行内链接模式，触发字不同（见 [diaryWikiLinkCommands]）。
 ///
 /// 候选经 [DiaryLinkSearchController] 防抖查询；[highlighted] 是键盘选中的
 /// 一项（桌面 ↑ / ↓，Enter / Tab 与软键盘回车确认），候选变化时回到第一项。
@@ -142,7 +142,7 @@ class DiaryMentionMenuController extends DiaryCaretMenuSession
 }
 
 /// 打字触发 `@`：规则同 `/`（前一个字是空白或行首、不在代码块里），先把
-/// `@` 写进正文再开启会话；[kinds] 在触发时读取（随日记本功能开关）。
+/// `@` 写进正文再以卡片模式开启会话；[kinds] 在触发时读取（随日记本功能开关）。
 af.CharacterShortcutEvent diaryMentionCommand({
   required DiaryEditorController controller,
   required DiaryMentionMenuController menu,
@@ -162,7 +162,7 @@ af.CharacterShortcutEvent diaryMentionCommand({
       if (offset > 0 && text[offset - 1].trim().isNotEmpty) return false;
       await state.insertTextAtPosition('@');
       if (state.isDisposed) return true;
-      menu.open(node, offset, kinds: kinds());
+      menu.open(node, offset, kinds: kinds(), mode: DiaryMentionMode.card);
       return true;
     },
   );
@@ -272,7 +272,9 @@ class DiaryMentionMenuHost extends StatelessWidget {
     coveredHeight: coveredHeight,
     menu: (context) => DiaryLinkCandidateList(
       menu: menu,
-      cardCaption: menu.mode != DiaryMentionMode.card
+      // 卡片模式且只限定单一类型（`/` 卡片命令，或日记本功能关闭时的 `@`）
+      // 时显示对应的单类卡片标题；同时列出日记本与日记时保持按种类分组。
+      cardCaption: menu.mode != DiaryMentionMode.card || menu.kinds.length != 1
           ? null
           : menu.kinds.contains(DiaryLinkKind.notebook)
           ? context.l10n.diaryEditorNotebookCard

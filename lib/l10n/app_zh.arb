@@ -14201,6 +14201,10 @@
   "@diaryLinkCardToInline": {
     "description": "日记卡片菜单：把卡片换成一段链接文字。"
   },
+  "diaryLinkInlineToCard": "转为卡片",
+  "@diaryLinkInlineToCard": {
+    "description": "选区菜单：把行内日记或日记本链接换成卡片。"
+  },
   "diaryLinkCardMenu": "卡片选项",
   "@diaryLinkCardMenu": {
     "description": "日记卡片在编辑态点按后弹出菜单的无障碍标签。"
@@ -18441,7 +18445,7 @@
   "@aiSlashPrompts": {
     "description": "显示写作灵感的斜杠命令。"
   },
-  "aiSelectionMenu": "AI…",
+  "aiSelectionMenu": "AI 写作",
   "@aiSelectionMenu": {
     "description": "选区菜单里对选中文字使用 AI 的一项。"
   },

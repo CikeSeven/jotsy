@@ -17970,6 +17970,12 @@ abstract class AppLocalizations {
   /// **'Convert to inline link'**
   String get diaryLinkCardToInline;
 
+  /// Selection menu item converting an inline diary or notebook link into a card.
+  ///
+  /// In en, this message translates to:
+  /// **'To card'**
+  String get diaryLinkInlineToCard;
+
   /// 日记卡片在编辑态点按后弹出菜单的无障碍标签。
   ///
   /// In en, this message translates to:
@@ -22995,7 +23001,7 @@ abstract class AppLocalizations {
   /// Selection menu item opening AI writing for the selected text.
   ///
   /// In en, this message translates to:
-  /// **'AI…'**
+  /// **'AI writing'**
   String get aiSelectionMenu;
 
   /// Image menu item asking AI to caption the image.

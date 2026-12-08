@@ -4,6 +4,7 @@ import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import 'diary_editor_controller.dart';
 import 'diary_editor_insert.dart';
+import 'diary_table_editing.dart';
 
 /// 日记链接在正文里的写入：行内链接（`href` 为内部地址）与卡片块
 /// （[kDiaryBlockLinkCard]）。每个函数一次事务、一步撤销；只读正文不改。
@@ -73,6 +74,14 @@ void applyDiaryLinkToSelection(
   }
 }
 
+/// 选区或光标命中的整段行内日记链接。
+typedef DiaryInlineLinkMatch = ({
+  af.Node node,
+  af.Selection range,
+  DiaryLinkTarget target,
+  String text,
+});
+
 /// 把卡片换成一段只有链接文字的段落（文字取标题快照，没有时用 [fallback]）。
 void convertDiaryLinkCardToInline(
   DiaryEditorController controller,
@@ -98,6 +107,143 @@ void convertDiaryLinkCardToInline(
       af.Position(path: path, offset: text.length),
     );
   controller.apply(transaction);
+}
+
+/// 选区或光标命中的行内日记链接（不含普通网址）；跨块选区或选区里混有
+/// 普通文字 / 不同链接时为 null。非折叠选区也会扩成整段连续链接，避免
+/// 长按只选中链接里一个词时转换后留下残缺片段。
+DiaryInlineLinkMatch? diaryInlineLinkAtSelection(
+  DiaryEditorController controller,
+) {
+  final selection = controller.selection?.normalized;
+  if (selection == null || !selection.isSingle) return null;
+  final node = controller.document.nodeAtPath(selection.end.path);
+  final delta = node?.delta;
+  if (node == null || delta == null) return null;
+  final ({af.Selection range, String href})? hit;
+  if (selection.isCollapsed) {
+    hit = diaryLinkRangeAt(node, selection.end.offset);
+  } else {
+    final href = controller.selectionAttributes[kDiaryInlineHref];
+    if (href is! String || href.isEmpty) return null;
+    final candidate = diaryLinkRangeAt(node, selection.end.offset);
+    hit = candidate != null && candidate.href == href ? candidate : null;
+  }
+  if (hit == null) return null;
+  final target = DiaryLinkTarget.tryParse(hit.href);
+  if (target == null) return null;
+  final start = hit.range.start.offset.clamp(0, delta.length);
+  final end = hit.range.end.offset.clamp(start, delta.length);
+  if (start >= end) return null;
+  return (
+    node: node,
+    range: af.Selection.single(
+      path: node.path,
+      startOffset: start,
+      endOffset: end,
+    ),
+    target: target,
+    text: delta.toPlainText().substring(start, end),
+  );
+}
+
+/// 当前选区或光标处是否有一段可转为卡片的行内日记链接（须为写日记编辑态、
+/// 不在表格格子里；日记本功能关闭时跳过日记本链接）。
+DiaryInlineLinkMatch? convertibleDiaryInlineLinkAtSelection(
+  DiaryEditorController controller, {
+  required bool notebooksEnabled,
+}) {
+  if (controller.readOnly ||
+      controller.isDisposed ||
+      controller.linkSource == null) {
+    return null;
+  }
+  final match = diaryInlineLinkAtSelection(controller);
+  if (match == null || diaryTableOf(match.node) != null) return null;
+  if (match.target.kind == DiaryLinkKind.notebook && !notebooksEnabled) {
+    return null;
+  }
+  return match;
+}
+
+/// 把行内日记链接整段换成日记链接卡片（一次事务、一步撤销）：
+/// - 链接独占整块时用卡片取代该块，原有子块提到卡片后面；只在同级没有
+///   后续块时补一个空段落，避免在链接与卡片间来回转换时越转越多空行；
+/// - 链接在块开头时原块保留后半段，卡片插在它前面；
+/// - 链接在块末尾或中间时原块保留前半段，卡片插在后面，有后半段则续接
+///   同类型块（同 [insertDiaryEditorNodes]）。
+/// 表格格子里不转换，返回 false。
+bool convertDiaryInlineLinkToCard(
+  DiaryEditorController controller, {
+  DiaryInlineLinkMatch? match,
+  required String fallback,
+}) {
+  if (controller.readOnly || controller.isDisposed) return false;
+  final resolved = match ?? diaryInlineLinkAtSelection(controller);
+  if (resolved == null) return false;
+  final node = resolved.node;
+  final delta = node.delta;
+  if (node.parent == null || delta == null || diaryTableOf(node) != null) {
+    return false;
+  }
+  final start = resolved.range.start.offset.clamp(0, delta.length);
+  final end = resolved.range.end.offset.clamp(start, delta.length);
+  if (start >= end) return false;
+  final text = diaryLinkSingleLine(resolved.text);
+  final title = text.isNotEmpty ? text : diaryLinkSingleLine(fallback);
+  final card = af.Node(
+    type: kDiaryBlockLinkCard,
+    attributes: diaryLinkCardData(resolved.target, title),
+  );
+  final before = delta.slice(0, start);
+  final after = delta.slice(end);
+  final path = node.path;
+  final transaction = controller.state.transaction;
+  if (before.isEmpty && after.isEmpty) {
+    // 卡片是不挂子块的嵌入块：原块若有子块，依次提到卡片后面。
+    final children = [for (final child in node.children) child.deepCopy()];
+    final needsTrailing = node.next == null && children.isEmpty;
+    transaction
+      ..insertNodes(path, [
+        card,
+        ...children,
+        if (needsTrailing) af.paragraphNode(),
+      ], deepCopy: false)
+      ..deleteNode(node)
+      ..afterSelection = af.Selection.collapsed(
+        needsTrailing
+            ? af.Position(path: path.next)
+            : af.Position(path: path, offset: 1),
+      );
+  } else if (before.isEmpty) {
+    transaction
+      ..updateNode(node, {kDiaryBlockDeltaKey: after.toJson()})
+      ..insertNode(path, card)
+      ..afterSelection = af.Selection.collapsed(af.Position(path: path.next));
+  } else if (after.isEmpty) {
+    final needsTrailing = node.next == null;
+    transaction
+      ..updateNode(node, {kDiaryBlockDeltaKey: before.toJson()})
+      ..insertNodes(path.next, [card, if (needsTrailing) af.paragraphNode()])
+      ..afterSelection = af.Selection.collapsed(
+        needsTrailing
+            ? af.Position(path: path.next.next)
+            : af.Position(path: path.next, offset: 1),
+      );
+  } else {
+    final afterNode = node.copyWith(
+      attributes: {...node.attributes, kDiaryBlockDeltaKey: after.toJson()},
+      children: const [],
+    );
+    transaction
+      ..updateNode(node, {kDiaryBlockDeltaKey: before.toJson()})
+      ..insertNodes(path.next, [card, afterNode])
+      ..afterSelection = af.Selection.collapsed(
+        af.Position(path: path.next.next),
+      );
+  }
+  controller.apply(transaction);
+  return true;
 }
 
 /// 删除卡片，光标落到前一个文字块末尾或后一个文字块开头（都不是文字块时

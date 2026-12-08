@@ -11054,6 +11054,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diaryLinkCardToInline => 'Convert to inline link';
 
   @override
+  String get diaryLinkInlineToCard => 'To card';
+
+  @override
   String get diaryLinkCardMenu => 'Card options';
 
   @override
@@ -14444,7 +14447,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSlashPrompts => 'Writing prompts';
 
   @override
-  String get aiSelectionMenu => 'AI…';
+  String get aiSelectionMenu => 'AI writing';
 
   @override
   String get aiImageDescribe => 'Describe with AI';

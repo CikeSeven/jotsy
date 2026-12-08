@@ -64,7 +64,7 @@ void main() {
   List<Map<String, Object?>> delta(DiaryEditorController controller) =>
       linkTestDelta(controller);
 
-  testWidgets('typing @ searches and inserts an inline diary link', (
+  testWidgets('typing @ searches with groups and inserts a diary card', (
     tester,
   ) async {
     final node = FocusNode();
@@ -80,6 +80,10 @@ void main() {
     // 字符快捷键只在一次只输入一个字时触发（同 `/`）。
     await type(tester, prefix, '想起 ');
     await type(tester, prefix, '想起 @');
+    // 同时列出日记本与日记时保持按种类分组，不误显示单类卡片标题。
+    expect(find.text('日记本'), findsOneWidget);
+    expect(find.text('日记'), findsOneWidget);
+    expect(find.text('日记本卡片'), findsNothing);
     expect(find.text('旅行手账'), findsOneWidget);
     expect(find.text('旅行的第一天'), findsOneWidget);
     expect(node.hasFocus, isTrue);
@@ -90,19 +94,28 @@ void main() {
     await tester.tap(find.text('旅行的第一天'));
     await settleLinkEditor(tester);
 
+    final children = controller.document.root.children;
+    expect(children.map((node) => node.type), [
+      'paragraph',
+      'link_card',
+      'paragraph',
+    ]);
     expect(delta(controller), [
       {'insert': '想起 '},
-      {
-        'insert': '旅行的第一天',
-        'attributes': {'href': 'jotsy://diary/$diaryId'},
-      },
     ]);
-    expect(controller.selection!.end.offset, '想起 旅行的第一天'.length);
+    expect(children[1].attributes, {
+      'target': 'jotsy://diary/$diaryId',
+      'title': '旅行的第一天',
+    });
+    expect(children[2].delta!.toPlainText(), isEmpty);
+    expect(controller.selection!.end, af.Position(path: [2], offset: 0));
     expect(find.text('旅行手账'), findsNothing);
     await unmountLinkEditor(tester);
   });
 
-  testWidgets('enter picks the highlighted candidate', (tester) async {
+  testWidgets('enter picks the highlighted candidate as a notebook card', (
+    tester,
+  ) async {
     final node = FocusNode();
     addTearDown(node.dispose);
     final controller = DiaryEditorController.fromContent(
@@ -118,13 +131,13 @@ void main() {
     // 日记本排在前面，第一项高亮。
     // 软键盘的回车以插入换行送达，经字符事件处理。
     await type(tester, prefix, '@旅行\n');
-    expect(delta(controller), [
-      {
-        'insert': '旅行手账',
-        'attributes': {'href': 'jotsy://notebook/$notebookId'},
-      },
-    ]);
-    expect(controller.document.root.children, hasLength(1));
+    final children = controller.document.root.children;
+    expect(children.map((node) => node.type), ['link_card', 'paragraph']);
+    expect(children.first.attributes, {
+      'target': 'jotsy://notebook/$notebookId',
+      'title': '旅行手账',
+    });
+    expect(children.last.delta!.toPlainText(), isEmpty);
     await unmountLinkEditor(tester);
   });
 

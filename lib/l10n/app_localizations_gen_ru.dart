@@ -11420,6 +11420,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get diaryLinkCardToInline => 'Преобразовать в ссылку в тексте';
 
   @override
+  String get diaryLinkInlineToCard => 'В карточку';
+
+  @override
   String get diaryLinkCardMenu => 'Параметры карточки';
 
   @override
@@ -14970,7 +14973,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get aiSlashPrompts => 'Идеи для записи';
 
   @override
-  String get aiSelectionMenu => 'ИИ…';
+  String get aiSelectionMenu => 'Текст с ИИ';
 
   @override
   String get aiImageDescribe => 'Описать с ИИ';

@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../../core/database/diary_blocks/diary_link_target.dart';
+import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/text_process_actions_service.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../settings/providers/app_features_provider.dart';
 import '../../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../../controllers/diary_block_group_move.dart';
 import '../../controllers/diary_editor_clipboard.dart';
 import '../../controllers/diary_editor_controller.dart';
+import '../../controllers/diary_link_editing.dart';
 import '../../controllers/diary_text_process_flow.dart';
 import 'diary_editor_keyboard_hold.dart';
 
@@ -18,6 +23,9 @@ import 'diary_editor_keyboard_hold.dart';
 /// - 输入：正文控制器、收起菜单的 [dismiss] 与复制写完剪贴板后的 [afterCopy]
 ///   （手机收成光标、桌面保留选区，由调用方决定）。
 /// - 输出：[AppTextMenuAction] 列表，归属决定它在哪一组 / 哪一行：
+///   - 日记链接转换：编辑态选区或长按 / 右键落点位于可转换的行内日记或
+///     日记本链接上（不在表格内）时提供「转为卡片」；手机放主行首位确保
+///     窄屏立即可见，桌面放进顶组（lead）。
 ///   - 主行（primary）：剪切、复制、粘贴、全选。经
 ///     [appTextMenuActionsFromButtonItems] 映射，文字、图标与桌面快捷键提示
 ///     与输入框同源。有选中文字才有复制 / 剪切，可编辑才有剪切 / 粘贴（桌面
@@ -35,12 +43,46 @@ List<AppTextMenuAction> diaryEditorSelectionMenuItems(
   required VoidCallback dismiss,
   required VoidCallback afterCopy,
 }) {
+  final l10n = context.l10n;
   final selection = controller.selection;
   final ranged = selection != null && !selection.isCollapsed;
   final editable = !controller.readOnly;
   final ai = controller.aiSelectionHandler;
   final quoteComment = controller.quoteCommentSelectionHandler;
+  final notebooksEnabled = editable && controller.linkSource != null
+      ? ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(appFeaturesProvider).notebooks
+      : false;
+  final diaryLink = editable
+      ? convertibleDiaryInlineLinkAtSelection(
+          controller,
+          notebooksEnabled: notebooksEnabled,
+        )
+      : null;
+  final linkFallback = diaryLink == null
+      ? ''
+      : diaryLink.target.kind == DiaryLinkKind.notebook
+      ? l10n.diaryLinkGroupNotebooks
+      : l10n.diaryLinkGroupDiaries;
   return <AppTextMenuAction>[
+    if (diaryLink != null)
+      AppTextMenuAction(
+        slot: AppPlatform.isDesktop
+            ? AppTextMenuSlot.lead
+            : AppTextMenuSlot.primary,
+        label: l10n.diaryLinkInlineToCard,
+        icon: FontAwesomeIcons.idCard,
+        onPressed: () {
+          dismiss();
+          convertDiaryInlineLinkToCard(
+            controller,
+            match: diaryLink,
+            fallback: linkFallback,
+          );
+        },
+      ),
     ...appTextMenuActionsFromButtonItems(context, <ContextMenuButtonItem>[
       if (ranged && editable)
         ContextMenuButtonItem(

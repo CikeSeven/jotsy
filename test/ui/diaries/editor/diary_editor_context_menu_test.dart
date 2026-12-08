@@ -453,6 +453,8 @@ void main() {
       );
       final l10n = labels(tester);
       final app = AppLocalizations.of(tester.element(find.byType(DiaryEditor)));
+      // AI 写作在选区菜单里显示完整文案，不用“AI…”省略。
+      expect(app.aiSelectionMenu, 'AI 写作');
       final row = [
         l10n.cutButtonLabel,
         l10n.copyButtonLabel,
@@ -470,6 +472,31 @@ void main() {
 
       await toggleMore(tester);
       expect(find.text(l10n.shareButtonLabel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester, controller);
+    },
+  );
+
+  testWidgets(
+    'phone narrow menu shows full AI writing label under more without truncation',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final controller = DiaryEditorController.fromContent('alpha bravo')
+        ..aiSelectionHandler = () {};
+      await pump(tester, controller);
+      await select(
+        tester,
+        controller,
+        af.Selection.single(path: [0], startOffset: 0, endOffset: 5),
+      );
+      await toggleMore(tester);
+      expect(find.text('AI 写作'), findsOneWidget);
+      expect(find.text('AI…'), findsNothing);
       expect(tester.takeException(), isNull);
       await unmount(tester, controller);
     },

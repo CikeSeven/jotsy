@@ -14201,6 +14201,10 @@
   "@diaryLinkCardToInline": {
     "description": "日记卡片菜单：把卡片换成一段链接文字。"
   },
+  "diaryLinkInlineToCard": "В карточку",
+  "@diaryLinkInlineToCard": {
+    "description": "Selection menu item converting an inline diary or notebook link into a card."
+  },
   "diaryLinkCardMenu": "Параметры карточки",
   "@diaryLinkCardMenu": {
     "description": "日记卡片在编辑态点按后弹出菜单的无障碍标签。"
@@ -18441,7 +18445,7 @@
   "@aiSlashPrompts": {
     "description": "Slash command showing AI writing prompts."
   },
-  "aiSelectionMenu": "ИИ…",
+  "aiSelectionMenu": "Текст с ИИ",
   "@aiSelectionMenu": {
     "description": "Selection menu item opening AI writing for the selected text."
   },

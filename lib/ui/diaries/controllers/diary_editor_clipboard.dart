@@ -7,9 +7,10 @@ import 'package:pasteboard/pasteboard.dart';
 
 import '../../../core/database/diary_blocks/diary_blocks_codec.dart';
 import '../../../core/database/diary_blocks/diary_blocks_schema.dart';
-import '../../../core/services/diary_media_storage_service.dart';
+import '../../../core/services/app_platform.dart';
 import '../../../core/services/journal_import_block_writer.dart';
 import '../../../core/services/journal_import_html.dart';
+import 'diary_editor_clipboard_images.dart';
 import 'diary_editor_controller.dart';
 import 'diary_editor_insert.dart';
 import 'diary_embed_editing.dart';
@@ -138,8 +139,8 @@ abstract final class DiaryEditorClipboard {
     }
   }
 
-  /// 粘贴的优先级：图片 → 本应用复制的格式快照 → 剪贴板的文字与 HTML
-  /// （Markdown、HTML 与纯文字之间怎么取舍见 [pasteText]）。
+  /// 粘贴的优先级：桌面端图片文件列表 → 图片字节 → 本应用复制的格式快照 →
+  /// 剪贴板的文字与 HTML（Markdown、HTML 与纯文字之间怎么取舍见 [pasteText]）。
   ///
   /// [plainText] 为 true（桌面 Ctrl / ⌘ + Shift + V）时跳过前面所有转换，
   /// 只按每行一段粘贴原文。光标在代码块或表格格子里时同样不转换 Markdown：
@@ -155,6 +156,25 @@ abstract final class DiaryEditorClipboard {
       final text = data?.text;
       if (text != null && text.isNotEmpty) await _pastePlain(controller, text);
       return;
+    }
+    // 桌面端优先读剪贴板里的原图文件列表（如资源管理器、微信 / QQ 同时写入
+    // CF_HDROP 与 CF_DIB），直接拷贝原文件，避免经位图转码失真或膨胀（#522）。
+    // 仅在桌面端调用：pasteboard 在 Android 上 primaryClip 为空时会悬空不回调。
+    if (AppPlatform.isDesktop) {
+      List<String> files = const <String>[];
+      try {
+        files = await Pasteboard.files();
+      } on MissingPluginException {
+        // Widget 测试和不提供文件剪贴板的系统忽略。
+      } on PlatformException {
+        /* 剪贴板不含文件列表。 */
+      }
+      if (controller.state.isDisposed) return;
+      final imagePaths = clipboardImageFilePaths(files);
+      if (imagePaths.isNotEmpty) {
+        await insertClipboardImageFiles(controller, imagePaths);
+        return;
+      }
     }
     Uint8List? bytes;
     try {
@@ -415,33 +435,11 @@ abstract final class DiaryEditorClipboard {
     Uint8List bytes,
   ) async {
     final sameImage = _imageDigest == sha256.convert(bytes).toString();
-    final file = await DiaryMediaStorageService.importFile(
-      kind: DiaryMediaKind.image,
-      fileName: 'clipboard.png',
-      bytes: bytes,
+    await insertClipboardImageBytes(
+      controller,
+      bytes,
+      sameImage: sameImage,
+      copiedData: _imageData,
     );
-    if (controller.state.isDisposed) {
-      await DiaryMediaStorageService.deleteManagedDiaryFile(file.path);
-      return;
-    }
-    try {
-      insertDiaryEditorNodes(
-        controller: controller,
-        replaceSelection: true,
-        followDefaultThumbnail: !(sameImage && _imageData != null),
-        nodes: [
-          af.Node(
-            type: 'image',
-            attributes: {
-              if (sameImage && _imageData != null) ..._imageData!,
-              'url': file.path,
-            },
-          ),
-        ],
-      );
-    } catch (_) {
-      await DiaryMediaStorageService.deleteManagedDiaryFile(file.path);
-      rethrow;
-    }
   }
 }

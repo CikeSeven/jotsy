@@ -42,6 +42,7 @@
 
 ## HEIF 与托管文件
 - 必须：托管图片入库经 `HeifImageConverter.convertImported`；新增图片入库路径须经 `DiaryMediaStorageService` / `DiaryCoverStorageService` / `AppBackgroundStorageService` 之一。
+- 必须：剪贴板与输入法传入的图片字节落盘前经 `prepareClipboardImage` 规范化格式与扩展名（压缩 Windows `pasteboard` 产出的未压缩 BMP 与巨型不透明照片 PNG，动图与真透明图原样保留）；桌面粘贴剪贴板含本地图片文件时优先原文件导入（仅限 `AppPlatform.isDesktop`，禁止在 Android 调用 `Pasteboard.files()`）。
 - 必须：HEIF 只按文件头判断；转码只在 `AppPlatform.supportsHeifToJpeg`，失败时保留原文件，禁止因此丢图。
 - 必须：旧 HEIF 图只经 `HeifMediaRepairService` 修复（等编辑会话全部关闭），引用一次事务改写，原 HEIC 交给媒体回收。
 - 必须：桌面 HEIF 图解码失败时，占位说明原因与补救（在手机上打开后再同步）。

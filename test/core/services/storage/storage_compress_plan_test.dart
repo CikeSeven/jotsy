@@ -60,6 +60,102 @@ void main() {
         isNull,
       );
     });
+
+    test(
+      'treats 32-bit BITMAPINFOHEADER BMP as opaque and V4 alpha-mask BMP as '
+      'transparent',
+      () {
+        Uint8List bmpHeader({
+          required int dibSize,
+          required int width,
+          required int height,
+          required int bpp,
+          int compression = 0,
+          int alphaMask = 0,
+        }) {
+          final data = ByteData(14 + dibSize);
+          final out = data.buffer.asUint8List();
+          out[0] = 0x42;
+          out[1] = 0x4D;
+          data.setUint32(14, dibSize, Endian.little);
+          if (dibSize == 12) {
+            data.setUint16(18, width, Endian.little);
+            data.setUint16(20, height, Endian.little);
+            data.setUint16(22, 1, Endian.little);
+            data.setUint16(24, bpp, Endian.little);
+          } else {
+            data.setInt32(18, width, Endian.little);
+            data.setInt32(22, height, Endian.little);
+            data.setUint16(26, 1, Endian.little);
+            data.setUint16(28, bpp, Endian.little);
+            data.setUint32(30, compression, Endian.little);
+            if (dibSize >= 56) {
+              data.setUint32(66, alphaMask, Endian.little);
+            }
+          }
+          return out;
+        }
+
+        // Windows pasteboard 生成的 32 位 XRGB8888 BITMAPINFOHEADER BMP 不带透明通道。
+        final xrgb = parseImageHeader(
+          bmpHeader(dibSize: 40, width: 4608, height: 3456, bpp: 32),
+        );
+        expect(xrgb.format, StorageImageFormat.bmp);
+        expect(xrgb.width, 4608);
+        expect(xrgb.height, 3456);
+        expect(xrgb.hasAlpha, isFalse);
+        expect(
+          estimateImageCompression(
+            imageEntry(xrgb, 60 * 1024 * 1024),
+            StorageImagePreset.balanced,
+          ),
+          isNotNull,
+        );
+
+        // 带非零 alphaMask 的 V4 BMP 判定为带透明通道，不被存储管理压成 JPEG。
+        final v4Alpha = parseImageHeader(
+          bmpHeader(
+            dibSize: 108,
+            width: 4000,
+            height: 3000,
+            bpp: 32,
+            compression: 3,
+            alphaMask: 0xFF000000,
+          ),
+        );
+        expect(v4Alpha.format, StorageImageFormat.bmp);
+        expect(v4Alpha.hasAlpha, isTrue);
+        expect(
+          estimateImageCompression(
+            imageEntry(v4Alpha, 48 * 1024 * 1024),
+            StorageImagePreset.balanced,
+          ),
+          isNull,
+        );
+
+        // V4 BMP 但 alphaMask 为 0 时仍为不透明。
+        final v4Opaque = parseImageHeader(
+          bmpHeader(
+            dibSize: 108,
+            width: 2000,
+            height: 1500,
+            bpp: 32,
+            compression: 3,
+            alphaMask: 0,
+          ),
+        );
+        expect(v4Opaque.hasAlpha, isFalse);
+
+        // OS/2 BITMAPCOREHEADER（12 字节）正确读出 16 位尺寸且无透明通道。
+        final core = parseImageHeader(
+          bmpHeader(dibSize: 12, width: 800, height: 600, bpp: 24),
+        );
+        expect(core.format, StorageImageFormat.bmp);
+        expect(core.width, 800);
+        expect(core.height, 600);
+        expect(core.hasAlpha, isFalse);
+      },
+    );
   });
 
   group('estimates', () {

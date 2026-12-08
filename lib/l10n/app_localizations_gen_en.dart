@@ -25141,6 +25141,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineStyleImgLayout => 'Photos';
 
   @override
+  String get timelineStyleImgLayoutSub =>
+      '“Hero” shows the first photo large; “Strip” scrolls photos horizontally';
+
+  @override
   String get timelineStyleImgLayoutGrid => 'Grid';
 
   @override
@@ -25228,13 +25232,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineStyleCommentPick => 'Which comments';
 
   @override
+  String get timelineStyleCommentPickSub =>
+      '“Both ends” keeps the earliest comment plus the latest ones';
+
+  @override
   String get timelineStyleCommentPickLatest => 'Latest';
 
   @override
   String get timelineStyleCommentPickEarliest => 'Earliest';
 
   @override
-  String get timelineStyleCommentPickEnds => 'First + latest';
+  String get timelineStyleCommentPickEnds => 'Both ends';
 
   @override
   String get timelineStyleCommentOrder => 'Order';
@@ -25249,7 +25257,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelineStyleCommentMore => 'When more exist';
 
   @override
-  String get timelineStyleCommentMoreLink => '“All N comments ›”';
+  String get timelineStyleCommentMoreSub =>
+      '“View all” shows the “All N comments ›” link';
+
+  @override
+  String get timelineStyleCommentMoreLink => 'View all';
 
   @override
   String get timelineStyleCommentMoreExpand => 'Expand inline';
@@ -25373,16 +25385,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timelineStyleAnchorTapSub =>
-      'With “Start of day”, tapping again at the top opens “Jump to…”';
+      '“Day start” scrolls to the start of the day; tapping again at the top opens “Jump to…”';
 
   @override
-  String get timelineStyleAnchorTapStart => 'Start of day';
+  String get timelineStyleAnchorTapStart => 'Day start';
 
   @override
-  String get timelineStyleAnchorTapJump => 'Open “Jump to…”';
+  String get timelineStyleAnchorTapJump => 'Jump to…';
 
   @override
-  String get timelineStyleAnchorTapCalendar => 'Open Calendar';
+  String get timelineStyleAnchorTapCalendar => 'Calendar';
 
   @override
   String get timelineStyleAnchorDial =>

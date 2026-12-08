@@ -26099,10 +26099,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get timelineStyleImgLayout => 'Фотографии';
 
   @override
+  String get timelineStyleImgLayoutSub =>
+      '«Крупно» показывает первое фото во всю ширину; «Лента» прокручивает фото горизонтально';
+
+  @override
   String get timelineStyleImgLayoutGrid => 'Сетка';
 
   @override
-  String get timelineStyleImgLayoutHero => 'Крупное';
+  String get timelineStyleImgLayoutHero => 'Крупно';
 
   @override
   String get timelineStyleImgLayoutStrip => 'Лента';
@@ -26186,13 +26190,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get timelineStyleCommentPick => 'Какие показывать';
 
   @override
-  String get timelineStyleCommentPickLatest => 'Последние';
+  String get timelineStyleCommentPickSub =>
+      '«Оба края» оставляет первый комментарий и несколько последних';
+
+  @override
+  String get timelineStyleCommentPickLatest => 'Новые';
 
   @override
   String get timelineStyleCommentPickEarliest => 'Ранние';
 
   @override
-  String get timelineStyleCommentPickEnds => 'Первый + новые';
+  String get timelineStyleCommentPickEnds => 'Оба края';
 
   @override
   String get timelineStyleCommentOrder => 'Порядок';
@@ -26207,10 +26215,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get timelineStyleCommentMore => 'Если есть ещё';
 
   @override
-  String get timelineStyleCommentMoreLink => '«Все N комм. ›»';
+  String get timelineStyleCommentMoreSub =>
+      '«Показать все» выводит ссылку «Все N комм. ›»';
 
   @override
-  String get timelineStyleCommentMoreExpand => 'Развернуть здесь';
+  String get timelineStyleCommentMoreLink => 'Показать все';
+
+  @override
+  String get timelineStyleCommentMoreExpand => 'Развернуть';
 
   @override
   String get timelineStyleSectionCommentLook => 'Оформление';
@@ -26331,13 +26343,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get timelineStyleAnchorTapSub =>
-      'При выборе «Начало дня» повторное нажатие открывает «Перейти к…»';
+      '«К началу» прокручивает к началу дня; повторное нажатие сверху открывает «Перейти к…»';
 
   @override
-  String get timelineStyleAnchorTapStart => 'Начало дня';
+  String get timelineStyleAnchorTapStart => 'К началу';
 
   @override
-  String get timelineStyleAnchorTapJump => '«Перейти к…»';
+  String get timelineStyleAnchorTapJump => 'Перейти…';
 
   @override
   String get timelineStyleAnchorTapCalendar => 'Календарь';

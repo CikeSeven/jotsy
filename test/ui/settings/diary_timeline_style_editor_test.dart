@@ -7,6 +7,7 @@ import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style.d
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_presets.dart';
 import 'package:node_diary/ui/diaries/models/diary_card_style/diary_card_style_settings.dart';
 import 'package:node_diary/ui/settings/pages/diary_card_style_page.dart';
+import 'package:node_diary/ui/widgets/expressive_button_group.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/expressive_test_theme.dart';
@@ -14,6 +15,7 @@ import '../../support/expressive_test_theme.dart';
 Future<(SettingsService, AppLocalizations)> _pumpTimelineEditor(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
+  Locale locale = const Locale('en'),
   Size size = const Size(400, 860),
 }) async {
   tester.view.physicalSize = size;
@@ -25,7 +27,7 @@ Future<(SettingsService, AppLocalizations)> _pumpTimelineEditor(
     ProviderScope(
       child: MaterialApp(
         theme: expressiveTestTheme(brightness),
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (BuildContext context, Widget? child) => MediaQuery(
@@ -169,5 +171,135 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+  }
+
+  for (final (locale, brightness) in const <(Locale, Brightness)>[
+    (Locale('zh'), Brightness.light),
+    (Locale('zh'), Brightness.dark),
+    (Locale('en'), Brightness.light),
+  ]) {
+    testWidgets(
+      'timeline choice button groups keep uniform height with subtitles at 360dp ($locale, $brightness)',
+      (WidgetTester tester) async {
+        final (settings, l10n) = await _pumpTimelineEditor(
+          tester,
+          brightness: brightness,
+          locale: locale,
+          size: const Size(360, 860),
+        );
+
+        Future<void> scrollTo(Finder target) async {
+          final tabScrollable = find
+              .descendant(
+                of: find.byType(TabBarView),
+                matching: find.byWidgetPredicate(
+                  (Widget w) =>
+                      w is Scrollable && w.axisDirection == AxisDirection.down,
+                ),
+              )
+              .first;
+          await tester.scrollUntilVisible(
+            target,
+            150,
+            scrollable: tabScrollable,
+          );
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> expectUniformHorizontalRow(
+          Finder group, {
+          required int count,
+          bool requireSingleLine = false,
+        }) async {
+          await scrollTo(group);
+          final buttons = find.descendant(
+            of: group,
+            matching: find.byType(FilledButton),
+          );
+          expect(buttons, findsNWidgets(count));
+          final rects = <Rect>[
+            for (var i = 0; i < count; i++) tester.getRect(buttons.at(i)),
+          ];
+          for (final rect in rects) {
+            expect(rect.top, moreOrLessEquals(rects.first.top));
+            expect(rect.height, moreOrLessEquals(rects.first.height));
+            if (requireSingleLine) {
+              expect(rect.height, moreOrLessEquals(48));
+            }
+          }
+        }
+
+        final isZh = locale.languageCode == 'zh';
+
+        // 留言：显示哪几条、还有更多时均有说明且胶囊等高（中文不换行）
+        await _openTab(tester, l10n.timelineStyleTabComments);
+        await scrollTo(find.text(l10n.timelineStyleCommentPickSub));
+        expect(find.text(l10n.timelineStyleCommentPickSub), findsOneWidget);
+        await expectUniformHorizontalRow(
+          find.byType(ExpressiveButtonGroup<TimelineCommentPick>),
+          count: 3,
+          requireSingleLine: isZh,
+        );
+        await tester.tap(find.text(l10n.timelineStyleCommentPickEnds));
+        await tester.pumpAndSettle();
+        expect(
+          _stored(settings).timelineStyle.commentPick,
+          TimelineCommentPick.ends,
+        );
+        await scrollTo(find.text(l10n.timelineStyleCommentMoreSub));
+        expect(find.text(l10n.timelineStyleCommentMoreSub), findsOneWidget);
+        await expectUniformHorizontalRow(
+          find.byType(ExpressiveButtonGroup<TimelineCommentMore>),
+          count: 2,
+          requireSingleLine: isZh,
+        );
+        if (isZh) {
+          await tester.tap(find.text(l10n.timelineStyleCommentMoreExpand));
+          await tester.pumpAndSettle();
+          expect(
+            _stored(settings).timelineStyle.commentMore,
+            TimelineCommentMore.expand,
+          );
+        }
+
+        // 交互：点日期锚有说明且三段等高（中文不换行）
+        await _openTab(tester, l10n.timelineStyleTabInteraction);
+        await scrollTo(find.text(l10n.timelineStyleAnchorTapSub));
+        expect(find.text(l10n.timelineStyleAnchorTapSub), findsOneWidget);
+        await expectUniformHorizontalRow(
+          find.byType(ExpressiveButtonGroup<TimelineAnchorTap>),
+          count: 3,
+          requireSingleLine: isZh,
+        );
+        await tester.tap(find.text(l10n.timelineStyleAnchorTapJump));
+        await tester.pumpAndSettle();
+        expect(
+          _stored(settings).timelineBehavior.anchorTap,
+          TimelineAnchorTap.jump,
+        );
+
+        // 轨道与日期：节点 5 段等高（中文不换行）
+        await _openTab(tester, l10n.timelineStyleTabRail);
+        await scrollTo(find.text(l10n.timelineStyleNodeSub));
+        expect(find.text(l10n.timelineStyleNodeSub), findsOneWidget);
+        await expectUniformHorizontalRow(
+          find.byType(ExpressiveButtonGroup<TimelineNodeStyle>),
+          count: 5,
+          requireSingleLine: isZh,
+        );
+
+        // 内容：图片 4 段有说明且等高（中文不换行）
+        await _openTab(tester, l10n.timelineStyleTabContent);
+        await scrollTo(find.text(l10n.timelineStyleImgLayoutSub));
+        expect(find.text(l10n.timelineStyleImgLayoutSub), findsOneWidget);
+        await expectUniformHorizontalRow(
+          find.byType(ExpressiveButtonGroup<TimelineImageLayout>),
+          count: 4,
+          requireSingleLine: isZh,
+        );
+
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

@@ -16,6 +16,7 @@ class TimelineChoiceTile<T> extends StatelessWidget {
     required this.choices,
     required this.onChanged,
     this.minSegmentWidth = 64,
+    this.segmentPadding,
   });
 
   final String title;
@@ -25,6 +26,7 @@ class TimelineChoiceTile<T> extends StatelessWidget {
   final List<(T, String)> choices;
   final ValueChanged<T> onChanged;
   final double minSegmentWidth;
+  final EdgeInsetsGeometry? segmentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +36,7 @@ class TimelineChoiceTile<T> extends StatelessWidget {
       nested: nested,
       child: ExpressiveButtonGroup<T>(
         minSegmentWidth: minSegmentWidth,
+        segmentPadding: segmentPadding,
         segments: <ButtonSegment<T>>[
           for (final (v, label) in choices)
             ButtonSegment<T>(value: v, label: Text(label)),

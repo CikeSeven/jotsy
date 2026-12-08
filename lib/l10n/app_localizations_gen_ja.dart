@@ -22147,13 +22147,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineStyleNode => 'ノード';
 
   @override
-  String get timelineStyleNodeSub => '「記号」は設定した気分記号を表示；「写真」は写真がないとドットに戻ります';
+  String get timelineStyleNodeSub =>
+      '「表情」は気分フェイス、「記号」は設定した気分記号を表示；「写真」は写真がないとドットに戻ります';
 
   @override
-  String get timelineStyleNodeFace => 'フェイス';
+  String get timelineStyleNodeFace => '表情';
 
   @override
-  String get timelineStyleNodeEmoji => '気分記号';
+  String get timelineStyleNodeEmoji => '記号';
 
   @override
   String get timelineStyleNodeDot => 'ドット';
@@ -22293,13 +22294,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineStyleImgLayout => '写真';
 
   @override
+  String get timelineStyleImgLayoutSub => '「メイン」は1枚目を大きく表示；「横並び」は横スクロールで一覧します';
+
+  @override
   String get timelineStyleImgLayoutGrid => 'グリッド';
 
   @override
-  String get timelineStyleImgLayoutHero => 'メイン大';
+  String get timelineStyleImgLayoutHero => 'メイン';
 
   @override
-  String get timelineStyleImgLayoutStrip => '横スクロール';
+  String get timelineStyleImgLayoutStrip => '横並び';
 
   @override
   String get timelineStyleImgLayoutNone => '非表示';
@@ -22376,13 +22380,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineStyleCommentPick => '対象の選び方';
 
   @override
+  String get timelineStyleCommentPickSub => '「前後」は最初の1件と最新の数件を残します';
+
+  @override
   String get timelineStyleCommentPickLatest => '最新';
 
   @override
   String get timelineStyleCommentPickEarliest => '最初';
 
   @override
-  String get timelineStyleCommentPickEnds => '最初1件＋最新';
+  String get timelineStyleCommentPickEnds => '前後';
 
   @override
   String get timelineStyleCommentOrder => '並び順';
@@ -22397,7 +22404,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineStyleCommentMore => '残りの表示';
 
   @override
-  String get timelineStyleCommentMoreLink => '「全N件のコメント ›」';
+  String get timelineStyleCommentMoreSub => '「すべて見る」は「全N件のコメント ›」リンクを表示します';
+
+  @override
+  String get timelineStyleCommentMoreLink => 'すべて見る';
 
   @override
   String get timelineStyleCommentMoreExpand => 'その場で展開';
@@ -22517,16 +22527,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineStyleAnchorTap => '日付アンカーをタップ';
 
   @override
-  String get timelineStyleAnchorTapSub => '「その日の先頭」選択時、先頭でもう一度押すと「移動…」が開きます';
+  String get timelineStyleAnchorTapSub =>
+      '「日の先頭」はその日の先頭へ戻り、先頭でもう一度押すと「移動…」が開きます';
 
   @override
-  String get timelineStyleAnchorTapStart => 'その日の先頭';
+  String get timelineStyleAnchorTapStart => '日の先頭';
 
   @override
-  String get timelineStyleAnchorTapJump => '「移動…」を開く';
+  String get timelineStyleAnchorTapJump => '移動…';
 
   @override
-  String get timelineStyleAnchorTapCalendar => 'カレンダーを開く';
+  String get timelineStyleAnchorTapCalendar => 'カレンダー';
 
   @override
   String get timelineStyleAnchorDial => '日付アンカーを上下ドラッグで日移動';

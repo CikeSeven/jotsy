@@ -39123,6 +39123,12 @@ abstract class AppLocalizations {
   /// **'Photos'**
   String get timelineStyleImgLayout;
 
+  /// Setting subtitle for photo layout in timeline
+  ///
+  /// In en, this message translates to:
+  /// **'“Hero” shows the first photo large; “Strip” scrolls photos horizontally'**
+  String get timelineStyleImgLayoutSub;
+
   /// Photo layout option: Grid
   ///
   /// In en, this message translates to:
@@ -39285,6 +39291,12 @@ abstract class AppLocalizations {
   /// **'Which comments'**
   String get timelineStyleCommentPick;
 
+  /// Setting subtitle for which comments to pick
+  ///
+  /// In en, this message translates to:
+  /// **'“Both ends” keeps the earliest comment plus the latest ones'**
+  String get timelineStyleCommentPickSub;
+
   /// Comment pick option: Latest
   ///
   /// In en, this message translates to:
@@ -39300,7 +39312,7 @@ abstract class AppLocalizations {
   /// Comment pick option: Earliest 1 + Latest
   ///
   /// In en, this message translates to:
-  /// **'First + latest'**
+  /// **'Both ends'**
   String get timelineStyleCommentPickEnds;
 
   /// Setting label for comment ordering
@@ -39327,10 +39339,16 @@ abstract class AppLocalizations {
   /// **'When more exist'**
   String get timelineStyleCommentMore;
 
+  /// Setting subtitle for handling remaining comments
+  ///
+  /// In en, this message translates to:
+  /// **'“View all” shows the “All N comments ›” link'**
+  String get timelineStyleCommentMoreSub;
+
   /// Comment overflow option: Link to comments
   ///
   /// In en, this message translates to:
-  /// **'“All N comments ›”'**
+  /// **'View all'**
   String get timelineStyleCommentMoreLink;
 
   /// Comment overflow option: Expand inline
@@ -39570,25 +39588,25 @@ abstract class AppLocalizations {
   /// Behavior subtitle for tapping the date anchor
   ///
   /// In en, this message translates to:
-  /// **'With “Start of day”, tapping again at the top opens “Jump to…”'**
+  /// **'“Day start” scrolls to the start of the day; tapping again at the top opens “Jump to…”'**
   String get timelineStyleAnchorTapSub;
 
   /// Anchor tap option: Scroll to start of day
   ///
   /// In en, this message translates to:
-  /// **'Start of day'**
+  /// **'Day start'**
   String get timelineStyleAnchorTapStart;
 
   /// Anchor tap option: Open Jump To sheet
   ///
   /// In en, this message translates to:
-  /// **'Open “Jump to…”'**
+  /// **'Jump to…'**
   String get timelineStyleAnchorTapJump;
 
   /// Anchor tap option: Open Calendar
   ///
   /// In en, this message translates to:
-  /// **'Open Calendar'**
+  /// **'Calendar'**
   String get timelineStyleAnchorTapCalendar;
 
   /// Behavior toggle for dragging date anchor vertically

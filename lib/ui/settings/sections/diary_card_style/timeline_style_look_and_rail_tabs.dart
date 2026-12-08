@@ -138,6 +138,10 @@ class TimelineStyleRailTab extends StatelessWidget {
               subtitle: l10n.timelineStyleNodeSub,
               value: tl.node,
               minSegmentWidth: 52,
+              segmentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 12,
+              ),
               choices: <(TimelineNodeStyle, String)>[
                 (TimelineNodeStyle.face, l10n.timelineStyleNodeFace),
                 (TimelineNodeStyle.emoji, l10n.timelineStyleNodeEmoji),

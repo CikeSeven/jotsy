@@ -372,8 +372,8 @@ class LogHabitCheckinTool extends AiTool {
       );
     }
     final habit = TodoHabit.decode(row.habit)!;
-    final day = args['date'] as DateTime? ?? context.today;
-    if (!TodoHabitRules.canLogOn(day, context.today)) {
+    final day = args['date'] as DateTime? ?? context.todoToday;
+    if (!TodoHabitRules.canLogOn(day, context.todoToday)) {
       throw const AiToolFailure(
         'Check-ins can only be logged for today or up to '
         '${TodoHabitRules.backfillDays} days back (not future dates).',
@@ -382,12 +382,11 @@ class LogHabitCheckinTool extends AiTool {
     final isRest = args['rest'] == true;
     if (isRest) {
       final existing = await database.watchTodoCheckins(row.todoId).first;
-      final created = row.createdAt.toLocal();
       final progress = TodoHabitProgress.build(
         habit: habit,
-        start: DateTime(created.year, created.month, created.day),
+        start: context.todoBoundary.dayOf(row.createdAt),
         logs: existing.map(todoHabitLogOf).whereType<TodoHabitLog>(),
-        today: context.today,
+        today: context.todoToday,
       );
       if (!progress.canRestOn(day)) {
         throw const AiToolFailure(

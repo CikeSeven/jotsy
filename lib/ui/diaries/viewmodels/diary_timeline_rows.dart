@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../utils/text_stats.dart';
 import '../../anniversaries/viewmodels/anniversary_calendar_index.dart';
 import '../../calendar/viewmodels/calendar_holiday_day.dart';
@@ -259,9 +260,10 @@ List<TimelineRow> buildTimelineRows({
   bool aiRecapAvailable = false,
   List<NotebookChapter> bookChapters = const <NotebookChapter>[],
   Map<String, String?> entryChapters = const <String, String?>{},
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final rows = <TimelineRow>[];
-  final today = DateUtils.dateOnly(now.toLocal());
+  final today = boundary.dayOf(now);
 
   final showOtd =
       !isBookOrder &&
@@ -299,6 +301,7 @@ List<TimelineRow> buildTimelineRows({
       today: today,
       chapters: bookChapters,
       entryChapters: entryChapters,
+      boundary: boundary,
     );
     return rows;
   }
@@ -325,7 +328,7 @@ List<TimelineRow> buildTimelineRows({
   } else {
     // 正向模式下：若今天还没有日记，但有“那年今日”，放在“此刻”正下方。
     final hasTodayDiary = diaries.any(
-      (d) => DateUtils.dateOnly(timestampOf(d)) == today,
+      (d) => boundary.dayOf(timestampOf(d)) == today,
     );
     if (showOtd && !hasTodayDiary) {
       rows.add(
@@ -349,7 +352,7 @@ List<TimelineRow> buildTimelineRows({
   final groups = <_TimelineGroup>[];
   for (final item in diaries) {
     final ts = timestampOf(item);
-    final key = _groupKeyFor(ts, style.group, firstWeekday);
+    final key = _groupKeyFor(ts, style.group, firstWeekday, boundary);
     if (groups.isEmpty || groups.last.key != key) {
       groups.add(
         _TimelineGroup(
@@ -369,7 +372,7 @@ List<TimelineRow> buildTimelineRows({
   final weekStats = <DateTime, ({int entries, int words})>{};
   if (behavior.weeklyRecap && aiRecapAvailable) {
     for (final item in diaries) {
-      final d = DateUtils.dateOnly(timestampOf(item));
+      final d = boundary.dayOf(timestampOf(item));
       final ws = _startOfWeek(d, firstWeekday);
       final prev = weekStats[ws] ?? (entries: 0, words: 0);
       weekStats[ws] = (
@@ -394,7 +397,12 @@ List<TimelineRow> buildTimelineRows({
         lastMonthKey != monthKey) {
       final summary =
           monthSummaries[monthKey] ??
-          _fallbackMonthSummary(monthKey.$1, monthKey.$2, group.items);
+          _fallbackMonthSummary(
+            monthKey.$1,
+            monthKey.$2,
+            group.items,
+            boundary,
+          );
       rows.add(
         TimelineMonthCardRow(
           year: monthKey.$1,
@@ -528,7 +536,7 @@ List<TimelineRow> buildTimelineRows({
             capsule.isCapsule &&
             !capsule.isLocked &&
             capsule.unlockAt != null &&
-            DateUtils.dateOnly(capsule.unlockAt!.toLocal()) == today;
+            boundary.dayOf(capsule.unlockAt!) == today;
 
         if (capsule.isLocked || unlockedToday) {
           rows.add(
@@ -602,7 +610,7 @@ List<TimelineRow> buildTimelineRows({
           capsule.isCapsule &&
           !capsule.isLocked &&
           capsule.unlockAt != null &&
-          DateUtils.dateOnly(capsule.unlockAt!.toLocal()) == today;
+          boundary.dayOf(capsule.unlockAt!) == today;
 
       if (capsule.isLocked || unlockedToday) {
         rows.add(
@@ -663,6 +671,7 @@ void _appendBookOrderRows({
   required DateTime today,
   required List<NotebookChapter> chapters,
   required Map<String, String?> entryChapters,
+  required DayBoundary boundary,
 }) {
   if (diaries.isEmpty) return;
   final chapterOrder = <String, int>{
@@ -694,7 +703,7 @@ void _appendBookOrderRows({
       DateTime? start;
       DateTime? end;
       for (final d in bucket) {
-        final day = DateUtils.dateOnly(d.diary.createdAt.toLocal());
+        final day = boundary.dayOf(d.diary.createdAt);
         if (start == null || day.isBefore(start)) start = day;
         if (end == null || day.isAfter(end)) end = day;
       }
@@ -711,7 +720,7 @@ void _appendBookOrderRows({
       lastChapterId = cid;
     }
 
-    final day = DateUtils.dateOnly(item.diary.createdAt.toLocal());
+    final day = boundary.dayOf(item.diary.createdAt);
     final capsule = TimeCapsuleState.fromFields(
       lockedAt: item.diary.capsuleLockedAt,
       unlockAt: item.diary.capsuleUnlockAt,
@@ -721,7 +730,7 @@ void _appendBookOrderRows({
         capsule.isCapsule &&
         !capsule.isLocked &&
         capsule.unlockAt != null &&
-        DateUtils.dateOnly(capsule.unlockAt!.toLocal()) == today;
+        boundary.dayOf(capsule.unlockAt!) == today;
 
     if (capsule.isLocked || unlockedToday) {
       rows.add(
@@ -756,15 +765,16 @@ TimelineMonthSummary _fallbackMonthSummary(
   int year,
   int month,
   List<DiaryWithTags> items,
+  DayBoundary boundary,
 ) {
   final daysInMonth = DateUtils.getDaysInMonth(year, month);
   var words = 0;
   var photos = 0;
   final counts = List<int>.filled(daysInMonth + 1, 0);
   for (final item in items) {
-    final local = item.diary.createdAt.toLocal();
-    if (local.year == year && local.month == month) {
-      counts[local.day.clamp(1, daysInMonth)] += 1;
+    final day = boundary.dayOf(item.diary.createdAt);
+    if (day.year == year && day.month == month) {
+      counts[day.day.clamp(1, daysInMonth)] += 1;
       words += TextStats.countWords(item.diary.contentText);
       if (item.diary.cover != null && item.diary.cover!.trim().isNotEmpty) {
         photos += 1;
@@ -823,8 +833,13 @@ class _TimelineGroup {
   final List<DiaryWithTags> items;
 }
 
-_GroupKey _groupKeyFor(DateTime ts, TimelineGroupBy group, int firstWeekday) {
-  final day = DateUtils.dateOnly(ts);
+_GroupKey _groupKeyFor(
+  DateTime ts,
+  TimelineGroupBy group,
+  int firstWeekday,
+  DayBoundary boundary,
+) {
+  final day = boundary.dayOf(ts);
   return switch (group) {
     TimelineGroupBy.day => _GroupKey(startDate: day),
     TimelineGroupBy.week => () {

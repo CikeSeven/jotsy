@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../models/diary_search_filters.dart';
 import '../providers/diary_filters.dart';
 
@@ -190,6 +191,7 @@ class DiarySearchController extends ChangeNotifier {
   DiaryPageQuery pageQuery({
     required DiarySortMode sortMode,
     required bool matchComments,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     // 先按窗口 0 得到不随翻页变化的 key，比较后再定窗口大小。
     final key = DiaryPageQuery(
@@ -200,7 +202,7 @@ class DiarySearchController extends ChangeNotifier {
       scope: _scope,
       matchComments: matchComments,
       includeArchived: _filters.includeArchived,
-      filter: _filters.predicate(),
+      filter: _filters.predicate(boundary: boundary),
     );
     if (_pagingKey != key) {
       _pagingKey = key;

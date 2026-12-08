@@ -8,6 +8,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_fonts.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../models/todo_focus_settings.dart';
 import '../../../core/services/todo_reminders/todo_focus_format.dart';
@@ -30,6 +31,7 @@ class TodoFocusIdleCards extends StatelessWidget {
     required this.now,
     required this.onPickTodo,
     required this.onOpenRhythm,
+    this.boundary = DayBoundary.midnight,
   });
 
   final TodoFocusSettings settings;
@@ -42,6 +44,7 @@ class TodoFocusIdleCards extends StatelessWidget {
   final DateTime now;
   final VoidCallback onPickTodo;
   final VoidCallback onOpenRhythm;
+  final DayBoundary boundary;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +104,7 @@ class TodoFocusIdleCards extends StatelessWidget {
           sessions: todaySessions,
           now: now,
           theme: theme,
+          boundary: boundary,
         ),
       ],
     );
@@ -227,12 +231,14 @@ class _FocusTodayTimelineCard extends StatelessWidget {
     required this.sessions,
     required this.now,
     required this.theme,
+    required this.boundary,
   });
 
   final TodoFocusColors colors;
   final List<TodoFocusRow> sessions;
   final DateTime now;
   final ThemeData theme;
+  final DayBoundary boundary;
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +350,7 @@ class _FocusTodayTimelineCard extends StatelessWidget {
               painter: _TodayTimelinePainter(
                 sessions: sessions,
                 now: now,
+                boundary: boundary,
                 trackColor: colors.scheme.surfaceContainerHighest,
                 segColor: colors.ph,
                 nowColor: colors.onSurface.withValues(alpha: 0.55),
@@ -361,13 +368,13 @@ class _FocusTodayTimelineCard extends StatelessWidget {
                   ],
                 ) ??
                 TextStyle(fontSize: 11, color: colors.onSurfaceV),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                Text('6:00'),
-                Text('12:00'),
-                Text('18:00'),
-                Text('24:00'),
+                const Text('6:00'),
+                const Text('12:00'),
+                const Text('18:00'),
+                Text('${24 + boundary.startHour}:00'),
               ],
             ),
           ),
@@ -381,6 +388,7 @@ class _TodayTimelinePainter extends CustomPainter {
   const _TodayTimelinePainter({
     required this.sessions,
     required this.now,
+    required this.boundary,
     required this.trackColor,
     required this.segColor,
     required this.nowColor,
@@ -388,12 +396,15 @@ class _TodayTimelinePainter extends CustomPainter {
 
   final List<TodoFocusRow> sessions;
   final DateTime now;
+  final DayBoundary boundary;
   final Color trackColor;
   final Color segColor;
   final Color nowColor;
 
-  static double _ratio(double minuteOfDay) =>
-      ((minuteOfDay - 360) / (1440 - 360)).clamp(0.0, 1.0);
+  double _ratio(double minuteOfDay) {
+    final endMinute = (24 + boundary.startHour) * 60.0;
+    return ((minuteOfDay - 360) / (endMinute - 360)).clamp(0.0, 1.0);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -408,8 +419,9 @@ class _TodayTimelinePainter extends CustomPainter {
 
     final segPaint = Paint()..color = segColor;
     for (final s in sessions) {
+      final startLocal = s.startedAt.toLocal();
       final startMin =
-          s.startedAt.hour * 60 + s.startedAt.minute + s.startedAt.second / 60;
+          boundary.minuteOfDay(startLocal) + startLocal.second / 60;
       final durMin = s.focusedSeconds / 60.0;
       final left = _ratio(startMin) * w;
       final right = _ratio(startMin + durMin) * w;
@@ -423,7 +435,8 @@ class _TodayTimelinePainter extends CustomPainter {
       );
     }
 
-    final nowMin = now.hour * 60 + now.minute + now.second / 60;
+    final nowLocal = now.toLocal();
+    final nowMin = boundary.minuteOfDay(nowLocal) + nowLocal.second / 60;
     final nowX = (_ratio(nowMin) * w).clamp(0.0, w - 2);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -438,6 +451,7 @@ class _TodayTimelinePainter extends CustomPainter {
   bool shouldRepaint(_TodayTimelinePainter old) =>
       old.sessions != sessions ||
       old.now.minute != now.minute ||
+      old.boundary != boundary ||
       old.trackColor != trackColor ||
       old.segColor != segColor ||
       old.nowColor != nowColor;

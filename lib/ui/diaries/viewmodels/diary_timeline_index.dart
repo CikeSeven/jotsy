@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/pinyin/name_index.dart';
 import '../../widgets/fast_scroller/fast_scroller.dart';
@@ -35,6 +36,7 @@ class DiaryTimelineIndex {
     required AppLocalizations l10n,
     bool loadedAtTail = false,
     this.ignorePinned = false,
+    this.boundary = DayBoundary.midnight,
   }) : _loaded = loaded,
        // 正向分页时已加载的是前段，后段补 timeline 尾部；反向时间线（最早在前、
        // 从今天端往上分页）时已加载的是视觉尾部，未加载的更早篇目补在头部。
@@ -76,6 +78,7 @@ class DiaryTimelineIndex {
   final List<DiaryWithTags> _loaded;
   final List<DiaryTimelineEntry> _tail;
   final bool ignorePinned;
+  final DayBoundary boundary;
   final Map<String, int?> _chapterRanks;
   final _Mode _mode;
   final List<String> _chapterTitles;
@@ -130,8 +133,8 @@ class DiaryTimelineIndex {
       final entry = _head[index];
       return _Entry(
         pinned: entry.isPinned,
-        created: entry.createdAt.toLocal(),
-        updated: entry.updatedAt.toLocal(),
+        created: boundary.dayOf(entry.createdAt),
+        updated: boundary.dayOf(entry.updatedAt),
         title: entry.title,
         chapterRank: entry.chapterRank,
       );
@@ -141,8 +144,8 @@ class DiaryTimelineIndex {
       final diary = _loaded[loadedIdx].diary;
       return _Entry(
         pinned: diary.isPinned,
-        created: diary.createdAt.toLocal(),
-        updated: diary.updatedAt.toLocal(),
+        created: boundary.dayOf(diary.createdAt),
+        updated: boundary.dayOf(diary.updatedAt),
         title: diary.title,
         chapterRank: _chapterRanks[diary.diaryId],
       );
@@ -150,8 +153,8 @@ class DiaryTimelineIndex {
     final entry = _tail[loadedIdx - _loaded.length];
     return _Entry(
       pinned: entry.isPinned,
-      created: entry.createdAt.toLocal(),
-      updated: entry.updatedAt.toLocal(),
+      created: boundary.dayOf(entry.createdAt),
+      updated: boundary.dayOf(entry.updatedAt),
       title: entry.title,
       chapterRank: entry.chapterRank,
     );

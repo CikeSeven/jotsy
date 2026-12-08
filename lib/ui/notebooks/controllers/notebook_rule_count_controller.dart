@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 编辑页“符合条件：N 篇”的实时篇数：按草稿规则现算。
 ///
@@ -18,7 +19,12 @@ import '../../../core/database/app_database.dart';
 /// - 口径与智能日记本本身一致：同一个编译器 + 智能范围的私密排除，只算
 ///   未删除、未归档的日记。
 class NotebookRuleCountController extends ChangeNotifier {
-  NotebookRuleCountController(this.database);
+  NotebookRuleCountController(
+    this.database, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    _boundary = boundary;
+  }
 
   /// 改规则后的计数防抖（非动画计时，AGENTS.md §6 允许）。
   static const Duration debounce = Duration(milliseconds: 300);
@@ -32,6 +38,7 @@ class NotebookRuleCountController extends ChangeNotifier {
   Timer? _timer;
   StreamSubscription<int>? _subscription;
   NotebookRuleSet? _rules;
+  DayBoundary _boundary = DayBoundary.midnight;
   bool _disposed = false;
 
   int? _count;
@@ -41,9 +48,11 @@ class NotebookRuleCountController extends ChangeNotifier {
   bool get loading => _loading;
 
   /// 规则变了：防抖后重新订阅。与上次相同的规则不重复查询。
-  void update(NotebookRuleSet rules) {
-    if (rules == _rules) return;
+  void update(NotebookRuleSet rules, {DayBoundary? boundary}) {
+    final nextBoundary = boundary ?? _boundary;
+    if (rules == _rules && nextBoundary == _boundary) return;
     _rules = rules;
+    _boundary = nextBoundary;
     _timer?.cancel();
     if (rules.isEmpty) {
       unawaited(_subscription?.cancel());
@@ -52,16 +61,16 @@ class NotebookRuleCountController extends ChangeNotifier {
       return;
     }
     _set(count: _count, loading: true);
-    _timer = Timer(debounce, () => _subscribe(rules));
+    _timer = Timer(debounce, () => _subscribe(rules, nextBoundary));
   }
 
-  void _subscribe(NotebookRuleSet rules) {
+  void _subscribe(NotebookRuleSet rules, DayBoundary boundary) {
     unawaited(_subscription?.cancel());
     _subscription = database
         .watchScopedDiaryCount(
           DiarySmartScope(
             notebookId: _draftNotebookId,
-            predicate: compileNotebookRules(rules),
+            predicate: compileNotebookRules(rules, boundary: boundary),
           ),
         )
         .listen(

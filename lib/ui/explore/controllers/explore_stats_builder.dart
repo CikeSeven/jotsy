@@ -20,7 +20,7 @@ abstract final class ExploreStatsBuilder {
     if (range == null) return entries;
     return <ExploreEntry>[
       for (final entry in entries)
-        if (range.contains(entry.created)) entry,
+        if (range.contains(entry.day)) entry,
     ];
   }
 

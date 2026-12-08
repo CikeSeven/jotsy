@@ -14,6 +14,7 @@ import 'dart:ui' show Color;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_features.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../../../core/services/home_widgets/home_widget_settings.dart';
@@ -174,6 +175,7 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
     String? tagName,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   }) async => source == RecentDiariesSource.all
       ? _diaries.take(limit).toList()
       : const <DiaryWithTags>[];
@@ -183,6 +185,7 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
     String? notebookId,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   }) async => <DiaryWithTags>[
     if (notebookId == null)
       for (final row in _diaries)
@@ -225,7 +228,10 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
   ];
 
   @override
-  Future<int> wordsOn(DateTime day) async => 860;
+  Future<int> wordsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async => 860;
 
   @override
   Future<Map<String, DayMood>> dayMoods() async {
@@ -342,24 +348,26 @@ class HomeWidgetSampleData implements HomeWidgetDataSource {
   Future<List<TodoListRow>> todoLists() async => const <TodoListRow>[];
 
   @override
-  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async =>
-      <HomeWidgetFocusSession>[
-        HomeWidgetFocusSession(
-          title: l10n.homeWidgetSampleFocus1,
-          focusedSeconds: 25 * 60,
-          endedAt: _day(0, 14, 30),
-        ),
-        HomeWidgetFocusSession(
-          title: l10n.homeWidgetSampleFocus2,
-          focusedSeconds: 30 * 60,
-          endedAt: _day(0, 11, 0),
-        ),
-        HomeWidgetFocusSession(
-          title: '',
-          focusedSeconds: 30 * 60,
-          endedAt: _day(0, 9, 30),
-        ),
-      ];
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async => <HomeWidgetFocusSession>[
+    HomeWidgetFocusSession(
+      title: l10n.homeWidgetSampleFocus1,
+      focusedSeconds: 25 * 60,
+      endedAt: _day(0, 14, 30),
+    ),
+    HomeWidgetFocusSession(
+      title: l10n.homeWidgetSampleFocus2,
+      focusedSeconds: 30 * 60,
+      endedAt: _day(0, 11, 0),
+    ),
+    HomeWidgetFocusSession(
+      title: '',
+      focusedSeconds: 30 * 60,
+      endedAt: _day(0, 9, 30),
+    ),
+  ];
 
   @override
   Future<Map<String, Set<String>>> writableNotebookChapters() async =>

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/models/calendar_display_options.dart';
 import '../../calendar/viewmodels/calendar_day_summary.dart';
@@ -15,9 +16,11 @@ import '../../widgets/mood_band_palette.dart';
 import 'home_widget_month_section.dart';
 import 'home_widget_today_section.dart';
 
-/// 今年全年打点的查询范围：`[YYYY-01-01, (YYYY+1)-01-01)`。
-(DateTime, DateTime) homeWidgetYearRange(DateTime now) =>
-    (DateTime(now.year), DateTime(now.year + 1));
+/// 今年全年打点的查询范围：`[YYYY-01-01, (YYYY+1)-01-01)`（含跨日偏移）。
+(DateTime, DateTime) homeWidgetYearRange(
+  DateTime now, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) => boundary.yearRange(boundary.dayOf(now).year);
 
 Map<String, Object?> buildHomeWidgetYearMoodsSection({
   required DateTime now,
@@ -26,14 +29,16 @@ Map<String, Object?> buildHomeWidgetYearMoodsSection({
   required Map<String, DayMood> dayMoods,
   required List<String> moodOptions,
   required CalendarWeekStart weekStart,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final summaries = CalendarDaySummary.groupByDay(
     markers,
     now: now,
     moodOptions: moodOptions,
+    boundary: boundary,
   );
-  final year = now.year;
-  final today = DateUtils.dateOnly(now);
+  final today = boundary.dayOf(now);
+  final year = today.year;
   final buffer = StringBuffer();
   var logged = 0;
   var happy = 0;

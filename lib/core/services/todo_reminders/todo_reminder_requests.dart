@@ -1,5 +1,6 @@
 import '../../../l10n/app_localizations.dart';
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 import 'todo_digest_planner.dart';
 import 'todo_habit_reminder_format.dart';
 import 'todo_habit_reminder_planner.dart';
@@ -20,6 +21,7 @@ Map<int, TodoNotificationRequest> planTodoNotificationRequests({
   required bool hideOnLockScreen,
   required bool? androidExact,
   required AppLocalizations l10n,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   // 摘要沿用已有的预留名额。打卡只能用普通提醒和摘要排完后的余量。
   final digests = digestMinute == null
@@ -29,6 +31,7 @@ Map<int, TodoNotificationRequest> planTodoNotificationRequests({
           now: now,
           minute: digestMinute,
           pendingIds: pendingIds,
+          boundary: boundary,
         ).take(limit).toList();
   TodoNotificationRequest request(PlannedReminder reminder, String body) =>
       TodoNotificationRequest(
@@ -61,6 +64,7 @@ Map<int, TodoNotificationRequest> planTodoNotificationRequests({
     checkins: checkins,
     now: now,
     pendingIds: pendingIds,
+    boundary: boundary,
   )) {
     requests.putIfAbsent(
       plan.reminder.id,

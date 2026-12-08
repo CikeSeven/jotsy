@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/app_features.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../controllers/notebook_lock_flow.dart';
 import '../models/home_notebook_scope_memory.dart';
 import '../viewmodels/notebook_tree.dart';
@@ -55,6 +56,9 @@ final homeNotebookScopeRestoreProvider =
         final chapterId = chapters.any((c) => c.id == memory.chapterId)
             ? memory.chapterId
             : null;
+        final boundary = DayStartSettings.decode(
+          settings.dayStartSettingsRaw,
+        ).diaryBoundary;
         return resolveHomeNotebookScope(
           HomeNotebookScope(
             notebookId: notebook.id,
@@ -66,6 +70,7 @@ final homeNotebookScopeRestoreProvider =
             relocked: notebookRequiresAuth(notebook),
           ),
           tree,
+          boundary: boundary,
         );
       } catch (error) {
         debugPrint('Restoring the home notebook scope failed: $error');

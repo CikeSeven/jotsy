@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../widgets/fast_scroller/fast_scroller.dart';
 import '../providers/diary_filters.dart';
 import '../providers/diary_timeline_provider.dart';
@@ -96,6 +98,7 @@ class _DiariesFastScrollerState extends ConsumerState<DiariesFastScroller> {
   bool? _indexBookOrder;
   List<String> _indexChapters = const <String>[];
   String? _indexLocale;
+  DayBoundary? _indexBoundary;
 
   /// 用户滚动过列表：此后才订阅完整时间轴（见类注释）。
   bool _scrolled = false;
@@ -138,6 +141,7 @@ class _DiariesFastScrollerState extends ConsumerState<DiariesFastScroller> {
       ignorePinned: query.ignorePinned,
       bookOrder: bookOrder,
       l10n: context.l10n,
+      boundary: DiaryDayBoundaryScope.of(context),
     );
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: _handleScroll,
@@ -165,6 +169,7 @@ class _DiariesFastScrollerState extends ConsumerState<DiariesFastScroller> {
     required bool ignorePinned,
     required bool bookOrder,
     required AppLocalizations l10n,
+    required DayBoundary boundary,
   }) {
     final cached = _index;
     if (cached != null &&
@@ -176,7 +181,8 @@ class _DiariesFastScrollerState extends ConsumerState<DiariesFastScroller> {
         _indexIgnorePinned == ignorePinned &&
         _indexBookOrder == bookOrder &&
         listEquals(_indexChapters, widget.chapterTitles) &&
-        _indexLocale == l10n.localeName) {
+        _indexLocale == l10n.localeName &&
+        _indexBoundary == boundary) {
       return cached;
     }
     _indexItems = widget.items;
@@ -188,6 +194,7 @@ class _DiariesFastScrollerState extends ConsumerState<DiariesFastScroller> {
     _indexBookOrder = bookOrder;
     _indexChapters = widget.chapterTitles;
     _indexLocale = l10n.localeName;
+    _indexBoundary = boundary;
     final loadedVisual = widget.reverse
         ? widget.items.reversed.toList(growable: false)
         : widget.items;
@@ -201,6 +208,7 @@ class _DiariesFastScrollerState extends ConsumerState<DiariesFastScroller> {
       l10n: l10n,
       loadedAtTail: widget.reverse,
       ignorePinned: ignorePinned,
+      boundary: boundary,
     );
   }
 }

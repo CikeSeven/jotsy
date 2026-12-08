@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../notebooks/models/notebook_scope_resolver.dart';
 import '../../notebooks/viewmodels/notebook_tree.dart';
@@ -49,7 +50,10 @@ class HomeWidgetNotebookSummary {
 
 abstract class HomeWidgetDataSource {
   /// [day] 当天写下的字数（按 `TextStats` 口径，不含私密日记）。
-  Future<int> wordsOn(DateTime day);
+  Future<int> wordsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  });
 
   /// 未完成待办的截止日（`YYYY-MM-DD`；没有截止日为 null）。
   Future<List<String?>> openTodoDueDates();
@@ -98,6 +102,7 @@ abstract class HomeWidgetDataSource {
     String? tagName,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   });
 
   /// 照片回忆的候选：全部（[notebookId] 为 null）或某个日记本里可能带图的日记
@@ -107,6 +112,7 @@ abstract class HomeWidgetDataSource {
     String? notebookId,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   });
 
   /// 能看的日记本：非私密（含继承）的普通与智能日记本，id → 名字。最近日记的
@@ -121,8 +127,10 @@ abstract class HomeWidgetDataSource {
   String? localImage(String source);
 
   /// [day] 当天开始的专注记录（按结束时间倒序）。
-  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async =>
-      const <HomeWidgetFocusSession>[];
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async => const <HomeWidgetFocusSession>[];
 
   /// 可写（普通、非私密含继承、未合上）的日记本详情，按书架顺序。
   Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async =>
@@ -135,12 +143,12 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
   final AppDatabase _db;
 
   @override
-  Future<int> wordsOn(DateTime day) async {
-    final start = DateTime(day.year, day.month, day.day);
-    final markers = await markersBetween(
-      start,
-      DateTime(start.year, start.month, start.day + 1),
-    );
+  Future<int> wordsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async {
+    final (start, end) = boundary.dayRange(day);
+    final markers = await markersBetween(start, end);
     var words = 0;
     for (final marker in markers) {
       words += marker.wordCount;
@@ -194,11 +202,15 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
     String? tagName,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   }) async {
     var scope = DiaryListScope.all;
     var tagIds = const <int>[];
     if (source == RecentDiariesSource.notebook) {
-      final notebookScope = await _readableNotebookScope(notebookId);
+      final notebookScope = await _readableNotebookScope(
+        notebookId,
+        boundary: boundary,
+      );
       if (notebookScope == null) return const [];
       scope = notebookScope;
     } else if (source == RecentDiariesSource.tag) {
@@ -231,10 +243,14 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
     String? notebookId,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   }) async {
     var scope = DiaryListScope.all;
     if (notebookId != null) {
-      final notebookScope = await _readableNotebookScope(notebookId);
+      final notebookScope = await _readableNotebookScope(
+        notebookId,
+        boundary: boundary,
+      );
       if (notebookScope == null) return const [];
       scope = notebookScope;
     }
@@ -260,7 +276,10 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
 
   /// 能看的（非私密）日记本的查询范围：按发表时间而不是本子自己的排序（书序），
   /// 小组件上是“最近”。本子不存在或是私密的为 null。
-  Future<DiaryListScope?> _readableNotebookScope(String? notebookId) async {
+  Future<DiaryListScope?> _readableNotebookScope(
+    String? notebookId, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async {
     final tree = NotebookTree(await _db.watchNotebooks().first);
     final notebook = notebookId == null ? null : tree[notebookId];
     if (notebook == null || notebook.isPrivate) return null;
@@ -268,6 +287,7 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
       notebook,
       tree: tree,
       sort: NotebookSort.createdDesc,
+      boundary: boundary,
     );
   }
 
@@ -324,9 +344,11 @@ class DatabaseHomeWidgetDataSource implements HomeWidgetDataSource {
   }
 
   @override
-  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async {
-    final start = DateTime(day.year, day.month, day.day);
-    final end = DateTime(start.year, start.month, start.day + 1);
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async {
+    final (start, end) = boundary.dayRange(day);
     final rows = await _db.watchTodoFocusSince(start).first;
     final todayRows = <TodoFocusRow>[
       for (final row in rows)

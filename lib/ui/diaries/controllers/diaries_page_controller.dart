@@ -381,10 +381,10 @@ class DiariesPageController {
   /// 多选态下长按某天日期锚：选中当前可见列表中属于该天的全部日记。
   void selectDayEntries(DateTime day) {
     final target = DateUtils.dateOnly(day);
+    final boundary = _state.ref.read(diaryDayBoundaryProvider);
     final ids = <String>[
       for (final item in _state._lastDisplayedItems)
-        if (DateUtils.dateOnly(item.diary.createdAt.toLocal()) == target)
-          item.diary.diaryId,
+        if (boundary.dayOf(item.diary.createdAt) == target) item.diary.diaryId,
     ];
     if (ids.isEmpty) return;
     _state.setState(() {

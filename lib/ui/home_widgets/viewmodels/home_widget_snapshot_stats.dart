@@ -11,16 +11,18 @@ Future<Map<String, Object?>> buildHomeWidgetStats(
   HomeWidgetSnapshotInput input,
 ) async {
   final now = input.now;
+  final boundary = input.diaryDayBoundary;
+  final logicalToday = boundary.dayOf(now);
   final firstWeekday = homeWidgetFirstWeekday(
     input.weekStart,
     input.l10n.localeName,
   );
   final allMarkers = await data.markersBetween(
     DateTime(1970),
-    DateTime(now.year, now.month, now.day + 1),
+    boundary.dayEndExclusive(logicalToday),
   );
-  final written = homeWidgetWrittenDays(allMarkers, now);
-  final streak = homeWidgetStreak(written, now);
+  final written = homeWidgetWrittenDays(allMarkers, now, boundary: boundary);
+  final streak = homeWidgetStreak(written, logicalToday);
   final longest = homeWidgetLongestStreak(written);
   return buildHomeWidgetStatsSection(
     now: now,
@@ -29,5 +31,6 @@ Future<Map<String, Object?>> buildHomeWidgetStats(
     firstWeekday: firstWeekday,
     streak: streak,
     longestStreak: longest,
+    boundary: boundary,
   );
 }

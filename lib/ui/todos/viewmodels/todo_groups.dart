@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
 
@@ -88,6 +89,7 @@ List<TodoGroup> buildTodoGroups({
   required bool showCompleted,
   List<TodoSection> sections = const <TodoSection>[],
   String? Function(TodoRow row)? sectionOf,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final todayText = formatAnniversaryDate(today);
   final tomorrowText = formatAnniversaryDate(
@@ -159,7 +161,7 @@ List<TodoGroup> buildTodoGroups({
       final doneToday = <TodoRow>[
         if (showCompleted)
           for (final row in completed)
-            if (_completedOn(row, today)) row,
+            if (_completedOn(row, today, boundary)) row,
       ];
       return <TodoGroup>[
         ...dated(open, future: false),
@@ -199,7 +201,7 @@ List<TodoGroup> buildTodoGroups({
       final days = <String, DateTime>{};
       for (final row in completed) {
         final at = row.completedAt!;
-        final day = DateTime(at.year, at.month, at.day);
+        final day = boundary.dayOf(at);
         final key = formatAnniversaryDate(day);
         days[key] = day;
         byDay.putIfAbsent(key, () => <TodoRow>[]).add(row);
@@ -272,12 +274,13 @@ List<TodoGroup> buildTodoGroups({
   }
 }
 
-bool _completedOn(TodoRow row, DateTime day) {
+bool _completedOn(TodoRow row, DateTime day, DayBoundary boundary) {
   final at = row.completedAt;
-  return at != null &&
-      at.year == day.year &&
-      at.month == day.month &&
-      at.day == day.day;
+  if (at == null) return false;
+  final completedDay = boundary.dayOf(at);
+  return completedDay.year == day.year &&
+      completedDay.month == day.month &&
+      completedDay.day == day.day;
 }
 
 /// “今天”概览卡的数字。
@@ -309,8 +312,9 @@ class TodoTodaySummary {
 TodoTodaySummary todoTodaySummary(
   List<TodoRow> open,
   List<TodoRow> completed,
-  DateTime today,
-) {
+  DateTime today, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   final todayText = formatAnniversaryDate(today);
   var remaining = 0;
   var overdue = 0;
@@ -322,7 +326,7 @@ TodoTodaySummary todoTodaySummary(
   }
   var doneToday = 0;
   for (final row in completed) {
-    if (_completedOn(row, today)) doneToday++;
+    if (_completedOn(row, today, boundary)) doneToday++;
   }
   return TodoTodaySummary(
     remaining: remaining,

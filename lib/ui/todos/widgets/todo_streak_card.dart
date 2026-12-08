@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/animated_rolling_text.dart';
 import '../providers/todo_providers.dart';
 import '../sections/todo_detail_parts.dart';
@@ -38,10 +39,12 @@ class TodoStreakCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final occurrences = ref.watch(todoOccurrencesProvider(todoId)).value;
     if (occurrences == null) return const SizedBox.shrink();
+    final boundary = ref.watch(todoDayBoundaryProvider);
     final summaryStreak = TodoStreak.build(
       occurrences,
       today,
       masterRow: masterRow,
+      boundary: boundary,
     );
     return TodoDetailSectionCard(
       title: l10n.todoStreakTitle,
@@ -83,6 +86,7 @@ class TodoStreakCard extends ConsumerWidget {
                         today,
                         weeks: weeks,
                         masterRow: masterRow,
+                        boundary: boundary,
                       );
                 return TodoStreakGrid(
                   streak: streak,

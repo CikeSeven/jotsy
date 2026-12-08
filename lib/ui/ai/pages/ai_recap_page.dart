@@ -22,6 +22,7 @@ import '../../diaries/controllers/diary_link_open_flow.dart';
 import '../../notebooks/models/notebook_scope_resolver.dart';
 import '../../notebooks/providers/notebook_insights_providers.dart';
 import '../../notebooks/providers/notebook_providers.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../notebooks/sections/notebook_choice_sheet.dart';
 import '../../notebooks/viewmodels/notebook_tree_rows.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
@@ -100,6 +101,7 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
       _preset,
       now: DateTime.now(),
       firstWeekday: _firstWeekday,
+      boundary: ref.read(diaryDayBoundaryProvider),
     );
   }
 
@@ -113,7 +115,11 @@ class _AiRecapPageState extends ConsumerState<AiRecapPage> {
       setState(() => _scope = const AiRecapScope.all());
       return DiaryListScope.all;
     }
-    return notebookStatsScope(view, tree: tree);
+    return notebookStatsScope(
+      view,
+      tree: tree,
+      boundary: ref.read(diaryDayBoundaryProvider),
+    );
   }
 
   Future<void> _generate() async {

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
 import 'todo_groups.dart';
@@ -36,6 +37,7 @@ class TodoListModelCache {
     required TodoSortMode sort,
     required bool showCompleted,
     required DateTime today,
+    DayBoundary boundary = DayBoundary.midnight,
     List<String>? localOrder,
     List<TodoRow> Function(List<TodoRow> open)? applyLocalOrder,
     Map<String, String?> localSections = const <String, String?>{},
@@ -50,6 +52,7 @@ class TodoListModelCache {
       sort,
       showCompleted,
       today,
+      boundary,
       localOrder,
       localSections,
       collapsedKey,
@@ -81,6 +84,7 @@ class TodoListModelCache {
           : (TodoRow row) => localSections.containsKey(row.todoId)
                 ? localSections[row.todoId]
                 : TodoSections.idOfTodo(row.metadata),
+      boundary: boundary,
     );
     _inputs = inputs;
     return _model = TodoListModel(

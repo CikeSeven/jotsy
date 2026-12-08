@@ -4,6 +4,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../settings/widgets/style_editor/style_editor_common.dart';
 import '../pages/notebook_editor_page.dart';
 import 'notebook_editor_controller.dart';
@@ -32,6 +33,7 @@ Future<String?> runSaveDateRangeAsNotebook(
 }) async {
   final l10n = context.l10n;
   final database = ref.read(appDatabaseProvider);
+  final boundary = ref.read(diaryDayBoundaryProvider);
   final rule = NotebookDateRule.between(first, last);
   final rules = NotebookRuleSet(rules: <NotebookRule>[rule]);
   final List<String> diaryIds;
@@ -39,7 +41,7 @@ Future<String?> runSaveDateRangeAsNotebook(
     diaryIds = await database.getActiveDiaryIds(
       scope: DiarySmartScope(
         notebookId: '_range_',
-        predicate: compileNotebookRules(rules, now: now),
+        predicate: compileNotebookRules(rules, now: now, boundary: boundary),
       ),
       sortMode: DiarySortMode.createdAsc,
     );

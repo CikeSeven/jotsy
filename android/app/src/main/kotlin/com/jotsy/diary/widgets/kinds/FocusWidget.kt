@@ -47,12 +47,12 @@ class FocusWidget : JotsyGlanceWidget(KIND, setOf(ROW_WIDE, SQUARE, SQUARE_ROOMY
   @Composable
   override fun Content(scope: WidgetScope) {
     val section = scope.snapshot.section("focus")
-    val isToday = section?.optString("date") == WidgetDates.key(scope.today)
-    val minutes = if (isToday) section?.optInt("minutes", 0) ?: 0 else 0
-    val rounds = if (isToday) section?.optInt("rounds", 0) ?: 0 else 0
+    val isToday = section?.optString("date") == WidgetDates.key(scope.todoToday)
+    val minutes = if (isToday) section.optInt("minutes", 0) else 0
+    val rounds = if (isToday) section.optInt("rounds", 0) else 0
     val sessions =
       if (isToday) {
-        val raw = section?.optJSONArray("sessions")
+        val raw = section.optJSONArray("sessions")
         (0 until (raw?.length() ?: 0)).mapNotNull { i ->
           val node = raw!!.optJSONObject(i) ?: return@mapNotNull null
           FocusItem(node.optString("title"), node.optInt("minutes", 1))

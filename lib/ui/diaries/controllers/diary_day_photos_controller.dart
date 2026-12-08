@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 
 /// 补写日记时“这天拍的照片”（含视频）提示条的状态。
 enum DiaryDayPhotosPhase {
@@ -181,21 +182,40 @@ class DiaryDayPhotosController extends ChangeNotifier {
       library.previewOf(photo, maxExtent: maxExtent);
 
   /// 补写的日子：日期严格早于今天才算补写；今天与未来（时间胶囊）都不算。
-  static DateTime? backfillDay(DateTime? date, {DateTime? now}) {
-    final day = diaryDay(date, now: now);
+  /// [date] 可以是日历入口带来的 date-only 日期（已是逻辑日）或真实发表时间戳。
+  static DateTime? backfillDay(
+    DateTime? date, {
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final day = diaryDay(date, now: now, boundary: boundary);
     if (day == null) return null;
-    final current = now ?? DateTime.now();
-    final today = DateTime(current.year, current.month, current.day);
+    final today = boundary.dayOf(now ?? DateTime.now());
     return day.isBefore(today) ? day : null;
   }
 
   /// 可以查看照片的日记那天：今天及以前的日子；未来（时间胶囊还没到的
   /// 日子）没有照片可看，返回 null。
-  static DateTime? diaryDay(DateTime? date, {DateTime? now}) {
+  ///
+  /// 纯日期（00:00:00.000000，例如从日历新建带进来的逻辑日）直接按该日期；
+  /// 含具体时刻的时间戳按 [boundary] 换算为逻辑日。
+  static DateTime? diaryDay(
+    DateTime? date, {
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     if (date == null) return null;
-    final day = DateTime(date.year, date.month, date.day);
-    final current = now ?? DateTime.now();
-    final today = DateTime(current.year, current.month, current.day);
+    final local = date.toLocal();
+    final isDateOnly =
+        local.hour == 0 &&
+        local.minute == 0 &&
+        local.second == 0 &&
+        local.millisecond == 0 &&
+        local.microsecond == 0;
+    final day = isDateOnly
+        ? DateTime(local.year, local.month, local.day)
+        : boundary.dayOf(local);
+    final today = boundary.dayOf(now ?? DateTime.now());
     return day.isAfter(today) ? null : day;
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../controllers/explore_data_builder.dart';
 import '../viewmodels/explore_entry.dart';
@@ -24,6 +25,7 @@ class ExploreComputationInput {
     this.orderedTagIds = const [],
     this.dayMoods,
     this.photoCounts,
+    this.boundary = DayBoundary.midnight,
   });
 
   final List<ExploreDiaryOverview> diaries;
@@ -37,6 +39,7 @@ class ExploreComputationInput {
   final List<int> orderedTagIds;
   final Map<DateTime, DayMood>? dayMoods;
   final Map<String, int>? photoCounts;
+  final DayBoundary boundary;
 
   /// 外观、卡片顺序与宽度不改变统计值，调整它们时沿用已算好的结果。
   /// 可见模块集合或统计选项变化仍重算，不能把隐藏前/新范围的值误用回来。
@@ -47,7 +50,8 @@ class ExploreComputationInput {
         (id) => layout.module(id).hasSameOptionsAs(other.layout.module(id)),
       ) &&
       period == other.period &&
-      exploreDayKey(now) == exploreDayKey(other.now) &&
+      boundary == other.boundary &&
+      boundary.dayKeyOf(now) == other.boundary.dayKeyOf(other.now) &&
       firstWeekday == other.firstWeekday &&
       listEquals(moodOptions, other.moodOptions) &&
       l10n.localeName == other.l10n.localeName &&
@@ -69,7 +73,7 @@ class ExploreComputationInput {
 
   ExploreData build(ExploreEntryCache cache) => ExploreDataBuilder.build(
     ExploreDataRequest(
-      index: cache.index(diaries),
+      index: cache.index(diaries, boundary: boundary),
       layout: layout,
       modules: modules,
       period: period,
@@ -80,6 +84,7 @@ class ExploreComputationInput {
       orderedTagIds: orderedTagIds,
       dayMoods: dayMoods,
       photoCounts: photoCounts,
+      boundary: boundary,
     ),
   );
 }

@@ -83,8 +83,10 @@ private fun computePeriods(scope: WidgetScope, firstWeekday: Int): List<TimePeri
   val today = scope.today
   val snap = scope.snapshot
 
-  val dayFrac = (now.hour * 60 + now.minute) / 1440f
-  val hoursLeft = (24 - now.hour).coerceAtLeast(1)
+  val startHour = snap.diaryDayStartHour
+  val logicalHour = (now.hour - startHour + 24) % 24
+  val dayFrac = (logicalHour * 60 + now.minute) / 1440f
+  val hoursLeft = (24 - logicalHour).coerceAtLeast(1)
 
   val daysIntoWeek = (today.dayOfWeek.value - firstWeekday + 7) % 7
   val weekFrac = (daysIntoWeek + dayFrac) / 7f

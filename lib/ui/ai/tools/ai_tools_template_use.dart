@@ -489,6 +489,7 @@ class CreateDiaryFromTemplateTool extends AiTool {
       ),
       timeCapsulesEnabled: features.timeCapsules,
       notebooksEnabled: features.notebooks,
+      dayBoundary: context.diaryBoundary,
     );
     await recordDiaryTemplateUse(settings, template.id);
     final created = (await database.getDiaryWithTagsByDiaryId(id))!.diary;

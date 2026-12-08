@@ -25663,4 +25663,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiToolUpdateAnniversary => 'Edit anniversary';
+
+  @override
+  String dayStartNextDayTime(String time) {
+    return 'Next day $time';
+  }
+
+  @override
+  String get settingsDayStartTitle => 'Start of day';
+
+  @override
+  String get settingsDayStartMidnightValue => '00:00 (Default)';
+
+  @override
+  String get settingsDayStartHourGroup => 'Day boundary';
+
+  @override
+  String get settingsDayStartHourFooter =>
+      'Entries written after midnight and before this time stay on the previous day. Stored timestamps are never modified.';
+
+  @override
+  String settingsDayStartExtendedHint(int hours) {
+    return '$hours-hour clock';
+  }
+
+  @override
+  String get settingsDayStartScopeGroup => 'Apply to';
+
+  @override
+  String get settingsDayStartScopeFooter =>
+      'Choose which parts of the app follow this boundary. Scheduled reminder alarms still fire at real clock time.';
+
+  @override
+  String get settingsDayStartScopeDiaries => 'Diaries';
+
+  @override
+  String get settingsDayStartScopeDiariesSubtitle =>
+      'Entries, timeline, calendar, day moods, stats and templates';
+
+  @override
+  String get settingsDayStartScopeTodos => 'To-dos, habits & focus';
+
+  @override
+  String get settingsDayStartScopeTodosSubtitle =>
+      'Today view, overdue dates, habit streaks and focus logs';
+
+  @override
+  String get settingsDayStartTimeDisplayGroup => 'Overnight time display';
+
+  @override
+  String get settingsDayStartTimeDisplayExtended => '24+ hour (25:30)';
+
+  @override
+  String get settingsDayStartTimeDisplayNextDay => 'Next day (Next day 01:30)';
+
+  @override
+  String get settingsDayStartPreviewTitle => 'Preview';
+
+  @override
+  String get settingsDayStartPreviewMidnight =>
+      '01:30 on Dec 9 belongs to Dec 9 as usual.';
+
+  @override
+  String settingsDayStartPreviewShifted(String time, String example) {
+    return '$time on Dec 9 belongs to Dec 8, shown as $example.';
+  }
+
+  @override
+  String get settingsDayStartScopeNoneActive =>
+      'Enable at least one scope below for this boundary to take effect.';
+
+  @override
+  String get settingsDayStartTileSubtitleDiariesOnly => 'Diaries only';
+
+  @override
+  String get settingsDayStartTileSubtitleTodosOnly =>
+      'To-dos, habits & focus only';
+
+  @override
+  String publishTimeBelongsToDayHint(String cutoff, String day) {
+    return 'With day start at $cutoff, this counts as $day.';
+  }
 }

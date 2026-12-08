@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/settings_service.dart';
 import '../models/calendar_display_options.dart';
 
@@ -95,15 +96,16 @@ class CalendarDaySummary {
     };
   }
 
-  /// 把一个月（或任意区间）的打点按本地日期分桶并聚合。
+  /// 把一个月（或任意区间）的打点按逻辑日期分桶并聚合。
   static Map<DateTime, CalendarDaySummary> groupByDay(
     List<DiaryCalendarMarker> markers, {
     required DateTime now,
     required List<String> moodOptions,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final buckets = <DateTime, List<DiaryCalendarMarker>>{};
     for (final marker in markers) {
-      final day = DateUtils.dateOnly(marker.createdAt.toLocal());
+      final day = boundary.dayOf(marker.createdAt);
       buckets.putIfAbsent(day, () => <DiaryCalendarMarker>[]).add(marker);
     }
     final weights = SettingsService.buildMoodWeightMap(moodOptions);

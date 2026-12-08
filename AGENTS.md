@@ -90,6 +90,7 @@
 | 待办、提醒与日历 / 日记联动 | `todos.md` |
 | 思维导图 | `mind_maps.md` |
 | 日历、纪念日、这天的心情、法定节假日 | `calendar.md` |
+| 跨日作息（新的一天开始时间、24–30 小时制） | `day_start.md` |
 | 探索页 | `explore.md` |
 | 留言 | `comments.md` |
 | 日记链接与反向链接 | `diary_links.md` |

@@ -1,4 +1,5 @@
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../models/notebook_scope_resolver.dart';
 import '../viewmodels/notebook_view.dart';
 
@@ -34,11 +35,13 @@ class NotebooksController {
 
   /// 智能日记本 [notebook] 现在符合规则的日记（未删除、未归档、非私密），
   /// 按发表时间旧→新：转为普通日记本时按这个顺序收进去。
-  Future<List<String>> smartMatches(NotebookView notebook) =>
-      database.getActiveDiaryIds(
-        scope: notebookStatsScope(notebook),
-        sortMode: DiarySortMode.createdAsc,
-      );
+  Future<List<String>> smartMatches(
+    NotebookView notebook, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) => database.getActiveDiaryIds(
+    scope: notebookStatsScope(notebook, boundary: boundary),
+    sortMode: DiarySortMode.createdAsc,
+  );
 
   /// 把智能日记本转为普通日记本并收进 [diaryIds]（见
   /// `AppDatabase.convertSmartNotebookToManual`）。不可撤销，调用前须确认。

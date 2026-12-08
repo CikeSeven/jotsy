@@ -10,6 +10,7 @@ import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
 import '../../home/widgets/home_bar/home_chrome_scope.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../home/widgets/home_bar/home_top_bar_surface.dart';
 import '../../widgets/list_make_room.dart';
 import '../../widgets/page_header.dart';
@@ -248,6 +249,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
       for (final list in lists) list.listId: list,
     };
     final habitBoard = ref.watch(todoHabitBoardProvider);
+    final todoBoundary = ref.watch(todoDayBoundaryProvider);
     final habitsRemaining = ref.watch(todoHabitRemainingTodayProvider);
     final counts = <TodoSmartView, int>{
       if (open != null) ...todoSmartViewCounts(open, today),
@@ -263,6 +265,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
             sort: settings.sort,
             showCompleted: settings.showCompleted,
             today: today,
+            boundary: todoBoundary,
             localOrder: manualOrder ? _reorder.order : null,
             applyLocalOrder: _reorder.apply,
             localSections: manualOrder
@@ -281,6 +284,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
       context: context,
       view: view,
       today: today,
+      boundary: todoBoundary,
       groups: groups,
       entries: model?.entries,
       open: open,

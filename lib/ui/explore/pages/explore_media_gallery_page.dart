@@ -15,6 +15,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
@@ -24,6 +25,7 @@ import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../notebooks/viewmodels/notebook_tree_rows.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../controllers/explore_media_gallery_controller.dart';
 import '../models/explore_media_gallery_filter.dart';
@@ -77,6 +79,7 @@ class _ExploreMediaGalleryPageState
     super.initState();
     _controller = ExploreMediaGalleryController(
       database: ref.read(appDatabaseProvider),
+      boundary: ref.read(diaryDayBoundaryProvider),
     )..addListener(_handleGalleryChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -97,6 +100,11 @@ class _ExploreMediaGalleryPageState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    ref.listen(diaryDayBoundaryProvider, (_, next) {
+      if (_controller.filter.range != null && next != _controller.boundary) {
+        _controller.configure(_controller.filter, boundary: next);
+      }
+    });
     return AppPageBackground(
       area: AppBackgroundArea.other,
       child: Builder(
@@ -198,8 +206,11 @@ class _ExploreMediaGalleryPageState
   }
 
   void _configure(ExploreMediaGalleryFilter filter) {
-    if (filter == _controller.filter) return;
-    _controller.configure(filter);
+    final boundary = ref.read(diaryDayBoundaryProvider);
+    if (filter == _controller.filter && boundary == _controller.boundary) {
+      return;
+    }
+    _controller.configure(filter, boundary: boundary);
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
     }
@@ -211,6 +222,7 @@ class _ExploreMediaGalleryPageState
       choice,
       ref.read(notebooksProvider).value ?? const <NotebookView>[],
       ref.read(notebookTreeProvider),
+      ref.read(diaryDayBoundaryProvider),
     );
     _configure(_controller.filter.copyWith(scope: scope));
   }
@@ -220,12 +232,13 @@ class _ExploreMediaGalleryPageState
     GalleryNotebookChoice choice,
     List<NotebookView> notebooks,
     NotebookTree? tree,
+    DayBoundary boundary,
   ) {
     if (choice == GalleryNotebookChoice.unfiled) return DiaryListScope.unfiled;
     if (choice is! GalleryNotebookOf) return DiaryListScope.all;
     for (final notebook in notebooks) {
       if (notebook.id == choice.notebookId) {
-        return resolveNotebookScope(notebook, tree: tree);
+        return resolveNotebookScope(notebook, tree: tree, boundary: boundary);
       }
     }
     return DiaryListScope.all;

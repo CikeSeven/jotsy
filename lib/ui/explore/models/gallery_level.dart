@@ -1,3 +1,4 @@
+import '../../../core/services/day_start_settings.dart';
 import 'explore_view_data.dart';
 
 /// 媒体画廊的分组层级：按天 / 按月 / 按年聚合。
@@ -7,12 +8,15 @@ enum GalleryLevel {
   year;
 
   /// 聚合成组用的时间桶键（这一天 / 这个月 / 这一年的零点，本地时间）。
-  DateTime bucket(DateTime date) {
-    final local = date.toLocal();
+  DateTime bucket(
+    DateTime date, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final day = boundary.dayOf(date);
     return switch (this) {
-      GalleryLevel.day => DateTime(local.year, local.month, local.day),
-      GalleryLevel.month => DateTime(local.year, local.month),
-      GalleryLevel.year => DateTime(local.year),
+      GalleryLevel.day => day,
+      GalleryLevel.month => DateTime(day.year, day.month),
+      GalleryLevel.year => DateTime(day.year),
     };
   }
 }
@@ -98,13 +102,17 @@ class GalleryGroups {
   /// 把 [items] 按 [level] 聚合。[items] 已按发表时间排好（新→旧或旧→新），
   /// 同一桶的媒体相邻，分组沿用原顺序，组内也保持原顺序；没有日期的项
   /// （不该出现，防御）归到 1970 年那一组。
-  factory GalleryGroups.of(List<ExploreMediaItem> items, GalleryLevel level) {
+  factory GalleryGroups.of(
+    List<ExploreMediaItem> items,
+    GalleryLevel level, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     final groups = <GalleryGroup>[];
     var current = <ExploreMediaItem>[];
     DateTime? currentKey;
     var start = 0;
     for (final item in items) {
-      final key = level.bucket(item.date ?? DateTime(1970));
+      final key = level.bucket(item.date ?? DateTime(1970), boundary: boundary);
       if (key != currentKey) {
         if (currentKey != null) {
           groups.add(

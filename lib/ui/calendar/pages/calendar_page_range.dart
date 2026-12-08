@@ -20,24 +20,27 @@ extension _CalendarPageRangeSection on _CalendarPageState {
     if (markers != null) {
       _cachedRangeMarkers = markers;
     }
+    final boundary = ref.watch(diaryDayBoundaryProvider);
+    final today = ref.watch(diaryTodayProvider);
     final stats = CalendarMonthStats.computeRange(
       CalendarDaySummary.groupByDay(
         filter.apply(_cachedRangeMarkers, now: now),
         now: now,
         moodOptions: moodOptions,
+        boundary: boundary,
       ),
       start: range.first,
       end: range.endExclusive,
-      now: now,
+      now: today,
       moodOptions: moodOptions,
     );
     return CalendarMonthSummary(
       stats: stats,
-      isFuture: range.first.isAfter(DateUtils.dateOnly(now)),
+      isFuture: range.first.isAfter(today),
       period: CalendarSummaryPeriod.range,
       header: CalendarRangeHeader(
         range: range,
-        now: now,
+        now: today,
         onExit: _controller.exitRange,
         // 日记本功能关闭时隐藏入口，数据保留：没有“存为日记本”。
         onSaveAsNotebook:

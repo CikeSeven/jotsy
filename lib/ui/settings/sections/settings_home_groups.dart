@@ -41,6 +41,7 @@ import '../widgets/app_update_badge.dart';
 import '../widgets/settings_card_group.dart';
 import '../widgets/settings_nav_tile.dart';
 import 'settings_app_lock_tile.dart';
+import 'settings_day_start_tile.dart';
 import 'settings_home_widgets_tile.dart';
 import 'settings_language_tile.dart';
 import 'settings_lan_sync_tile.dart';
@@ -68,6 +69,7 @@ class SettingsGeneralGroup extends StatelessWidget {
           onTap: () => _push(context, const AppearancePage()),
         ),
         const SettingsLanguageTile(),
+        const SettingsDayStartTile(),
         SettingsNavTile(
           icon: FontAwesomeIcons.toggleOn,
           title: l10n.settingsFeaturesTitle,

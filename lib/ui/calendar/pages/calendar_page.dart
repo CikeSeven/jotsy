@@ -21,6 +21,7 @@ import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/desktop_save_service.dart';
 import '../../../core/services/settings_service.dart';
 import '../../anniversaries/controllers/anniversary_navigation.dart';
@@ -60,6 +61,7 @@ import '../../notebooks/providers/notebook_providers.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/calendar_display_options.dart';
 import '../models/calendar_marker_filter.dart';
 import '../models/calendar_range_selection.dart';
@@ -145,6 +147,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   List<DiaryCalendarMarker>? _summarizedMarkersSource;
   List<String>? _summarizedMoodOptions;
   CalendarMarkerFilter? _summarizedFilter;
+  DayBoundary? _summarizedBoundary;
   Map<String, String> _cachedInlineImages = const <String, String>{};
   List<DiaryWithTags> _cachedDayDiaries = const <DiaryWithTags>[];
   DateTime? _cachedDayDiariesSelectedDay;
@@ -180,8 +183,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   void initState() {
     super.initState();
     _controller = _CalendarPageController(this);
-    final now = DateTime.now();
-    _selectedDay = DateUtils.dateOnly(now);
+    _selectedDay = ref.read(diaryTodayProvider);
     _focusedMonth = _selectedDay;
     final settings = ref.read(settingsServiceProvider).asData?.value;
     _fallbackOptions = CalendarDisplayOptions.decode(
@@ -241,6 +243,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     // 完整滚到胶囊上方。没有底栏（宽窗口、只剩一个 Tab）时为 0。
     final floatingBarInset = MediaQuery.paddingOf(context).bottom;
     final now = DateTime.now();
+    final boundary = ref.watch(diaryDayBoundaryProvider);
+    final today = ref.watch(diaryTodayProvider);
     final focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month);
     final options =
         ref.watch(calendarDisplayOptionsProvider).asData?.value ??
@@ -309,6 +313,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       moodOptions: moodOptions,
       filter: filter,
       now: now,
+      boundary: boundary,
     );
     // 照片样式才订阅正文首图；翻月加载期间沿用上一份，照片不会先消失再出现。
     if (!_yearMode && options.cellStyle == CalendarCellStyle.photo) {
@@ -404,7 +409,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           ),
           child: CalendarDayHeading(
             day: _selectedDay,
-            now: now,
+            now: today,
             lunar:
                 CalendarMonthGrid.showsLunar(options.lunarMode, l10n.localeName)
                 ? CalendarLunarDay.of(_selectedDay)
@@ -421,7 +426,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           ),
         ),
       ),
-      _buildAnniversarySliver(anniversaryIndex, now),
+      _buildAnniversarySliver(anniversaryIndex, today),
       ..._buildDayDiaryContentSlivers(
         day,
         options,
@@ -482,22 +487,26 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     required List<String> moodOptions,
     required CalendarMarkerFilter filter,
     required DateTime now,
+    required DayBoundary boundary,
   }) {
     if (markers == null) {
       return _cachedDaySummaries;
     }
     if (identical(markers, _summarizedMarkersSource) &&
         identical(moodOptions, _summarizedMoodOptions) &&
-        filter == _summarizedFilter) {
+        filter == _summarizedFilter &&
+        boundary == _summarizedBoundary) {
       return _cachedDaySummaries;
     }
     _summarizedMarkersSource = markers;
     _summarizedMoodOptions = moodOptions;
     _summarizedFilter = filter;
+    _summarizedBoundary = boundary;
     _cachedDaySummaries = CalendarDaySummary.groupByDay(
       filter.apply(markers, now: now),
       now: now,
       moodOptions: moodOptions,
+      boundary: boundary,
     );
     return _cachedDaySummaries;
   }

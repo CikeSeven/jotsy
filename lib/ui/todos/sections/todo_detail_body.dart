@@ -12,6 +12,7 @@ import '../../../core/services/app_service.dart';
 import '../../diaries/controllers/diary_list_switch_motion.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/editing_session_blocker.dart';
 import '../../widgets/empty_hint.dart';
@@ -332,6 +333,7 @@ class _TodoDetailBodyState extends ConsumerState<TodoDetailBody>
             focusTotal: focusSeconds >= 60
                 ? TodoFocusFormat.duration(l10n, focusSeconds)
                 : null,
+            boundary: ref.watch(todoDayBoundaryProvider),
           ),
         ),
       ],

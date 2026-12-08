@@ -53,6 +53,7 @@ extension EditDiaryCreateLeaveFlow on EditDiaryController {
           draft: draft,
           timeCapsulesEnabled: features.timeCapsules,
           notebooksEnabled: features.notebooks,
+          dayBoundary: _state.ref.read(diaryDayBoundaryProvider),
         );
       } catch (error) {
         debugPrint('Publish on leave failed: $error');

@@ -29,7 +29,7 @@ class TodoEntry private constructor(
     val snapshot = scope.snapshot
     val date = due
     if (date == null) return time?.let { it to false }
-    val days = ChronoUnit.DAYS.between(scope.today, date)
+    val days = ChronoUnit.DAYS.between(scope.todoToday, date)
     val day =
       when {
         days == 0L && todayView -> null

@@ -432,10 +432,12 @@ WHERE d.is_deleted = 0
 
   /// 监听“某天创建的日记列表”（含归档，不含已删除）。
   ///
-  /// 日期按本地时区边界切分，使用 `[dayStart, nextDayStart)` 范围查询。
-  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(DateTime day) {
-    final dayStart = _dateOnly(day);
-    final nextDayStart = dayStart.add(const Duration(days: 1));
+  /// 日期按本地时区与 [boundary] 边界切分，使用 `[dayStart, nextDayStart)` 范围查询。
+  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final (dayStart, nextDayStart) = boundary.dayRange(_dateOnly(day));
     return customSelect(
       '''
 $_calendarDiaryWithTagsSelect
@@ -507,11 +509,12 @@ ORDER BY d.created_at DESC, d.id DESC
   /// 监听“某月的日历打点元数据”（含归档，不含已删除）。
   ///
   /// 返回轻量结构 `DiaryCalendarMarker`，只用于月历标记渲染。
-  Stream<List<DiaryCalendarMarker>> watchDiaryMarkersByMonth(DateTime month) {
-    return watchDiaryMarkersInRange(
-      DateTime(month.year, month.month),
-      DateTime(month.year, month.month + 1),
-    );
+  Stream<List<DiaryCalendarMarker>> watchDiaryMarkersByMonth(
+    DateTime month, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final (start, end) = boundary.monthRange(month.year, month.month);
+    return watchDiaryMarkersInRange(start, end);
   }
 
   /// 监听 `[start, end)` 内的日历打点元数据（含归档，不含已删除）。

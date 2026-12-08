@@ -10,6 +10,7 @@ import '../../diary_templates/sections/diary_template_picker_sheet.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/container_transform/morph_anchor.dart';
 import '../../widgets/container_transform/morph_page_route.dart';
 import '../pages/diary_drafts_page.dart';
@@ -136,7 +137,8 @@ Future<DiaryCreateEntryResult> runDiaryCreateEntryFlow(
     case DiaryDraftPickTemplate():
       final template = await showDiaryTemplatePickerSheet(
         context,
-        diaryDate: day ?? DateTime.now(),
+        diaryDate:
+            day ?? ref.read(diaryDayBoundaryProvider).dayOf(DateTime.now()),
       );
       if (!context.mounted || template == null) return dismissed;
       return openEditor(null, template: template);

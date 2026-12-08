@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../controllers/notebooks_controller.dart';
 import '../models/notebook_scope_resolver.dart';
 import '../viewmodels/notebook_tree.dart';
@@ -39,13 +40,15 @@ final notebookEntryCountsProvider = StreamProvider<Map<String, int>>((Ref ref) {
 /// 保持加载中（调用方只对这两种读取）。
 final computedNotebookCountProvider = StreamProvider.autoDispose
     .family<int, String>((Ref ref, String notebookId) {
+      final boundary = ref.watch(diaryDayBoundaryProvider);
+      ref.watch(diaryTodayProvider);
       final scope = ref.watch(
         notebookTreeProvider.select((NotebookTree? tree) {
           final notebook = tree?[notebookId];
           if (notebook == null || !(notebook.isSmart || notebook.hasChildren)) {
             return null;
           }
-          return notebookStatsScope(notebook, tree: tree);
+          return notebookStatsScope(notebook, tree: tree, boundary: boundary);
         }),
       );
       if (scope == null) return const Stream<int>.empty();

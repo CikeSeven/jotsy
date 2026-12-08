@@ -6,6 +6,7 @@ import '../../../core/services/app_service.dart';
 import '../../calendar/models/calendar_display_enums.dart';
 import '../../calendar/providers/calendar_display_options_provider.dart';
 import '../../explore/controllers/explore_content_extractor.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../viewmodels/notebook_goal_progress.dart';
 import '../viewmodels/notebook_view.dart';
 import 'notebook_providers.dart';
@@ -76,10 +77,13 @@ NotebookGoalProgress? watchNotebookGoalProgress(
   if (goal == null || !notebook.isManual) return null;
   final entries = ref.watch(notebookContentsProvider(notebook.id)).value;
   if (entries == null) return null;
+  final boundary = ref.watch(diaryDayBoundaryProvider);
+  ref.watch(diaryTodayProvider);
   return NotebookGoalProgress.compute(
     goal,
     entries.map((NotebookContentsEntry entry) => entry.createdAt),
     now: now ?? DateTime.now(),
     firstWeekday: watchGoalFirstWeekday(context, ref),
+    boundary: boundary,
   );
 }

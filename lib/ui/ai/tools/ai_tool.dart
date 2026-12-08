@@ -23,10 +23,12 @@ import '../../../core/services/ai/agent/ai_tool_schema.dart';
 import '../../../core/services/ai/ai_models.dart';
 import '../../../core/services/app_features.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/http_cancel_token.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../notebooks/viewmodels/notebook_tree.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/ai_guide.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_preferences.dart';
@@ -492,7 +494,15 @@ class AiToolContext {
 
   AiPreferences get prefs => env.prefs;
 
-  DateTime get today => DateTime(now.year, now.month, now.day);
+  DayBoundary get diaryBoundary => container.read(diaryDayBoundaryProvider);
+
+  DayBoundary get todoBoundary => container.read(todoDayBoundaryProvider);
+
+  DateTime get diaryToday => diaryBoundary.dayOf(now);
+
+  DateTime get todoToday => todoBoundary.dayOf(now);
+
+  DateTime get today => diaryToday;
 }
 
 /// 一篇日记作为涉及对象（标题为空时界面改用日期）。

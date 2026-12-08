@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../diaries/providers/diary_filters.dart';
 import '../models/home_notebook_scope_memory.dart';
 import '../models/notebook_scope_resolver.dart';
@@ -320,10 +322,14 @@ DiaryListScope _matchNothingScope(String notebookId) => DiarySmartScope(
 final homeNotebookScopeResolutionProvider =
     Provider<HomeNotebookScopeResolution>((Ref ref) {
       final state = ref.watch(homeNotebookScopeProvider);
-      return resolveHomeNotebookScope(
-        state,
-        state.notebookId == null ? null : ref.watch(notebookTreeProvider),
-      );
+      if (state.notebookId == null) {
+        return resolveHomeNotebookScope(state, null);
+      }
+      final tree = ref.watch(notebookTreeProvider);
+      final boundary = ref.watch(diaryDayBoundaryProvider);
+      // 智能日记本的相对日期规则需要随日记逻辑“今天”刷新。
+      ref.watch(diaryTodayProvider);
+      return resolveHomeNotebookScope(state, tree, boundary: boundary);
     });
 
 /// 把范围 [state] 解析成查询范围与本子的生效排序。[tree] 为书架（还没加载
@@ -334,8 +340,9 @@ final homeNotebookScopeResolutionProvider =
 /// 命中预热好的列表。
 HomeNotebookScopeResolution resolveHomeNotebookScope(
   HomeNotebookScope state,
-  NotebookTree? tree,
-) {
+  NotebookTree? tree, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   if (state.unfiled) {
     return HomeNotebookScopeResolution(
       state: state,
@@ -368,6 +375,7 @@ HomeNotebookScopeResolution resolveHomeNotebookScope(
       sort: sort,
       chapterId: state.chapterId,
       unassignedChapterOnly: state.unassignedChapterOnly,
+      boundary: boundary,
     ),
   );
 }

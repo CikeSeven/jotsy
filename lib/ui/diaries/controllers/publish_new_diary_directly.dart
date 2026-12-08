@@ -1,4 +1,5 @@
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/ui/diaries/controllers/publish_diary_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_meta_draft.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
@@ -19,6 +20,7 @@ Future<String> publishNewDiaryDirectly({
   required NewDiaryDraft draft,
   required bool timeCapsulesEnabled,
   required bool notebooksEnabled,
+  DayBoundary dayBoundary = DayBoundary.midnight,
 }) async {
   final meta = DiaryMetaDraftController(
     DiaryMetaDraft.fromNewDiaryDraft(draft),
@@ -28,6 +30,7 @@ Future<String> publishNewDiaryDirectly({
     meta: meta,
     timeCapsulesEnabled: () => timeCapsulesEnabled,
     notebooksEnabled: () => notebooksEnabled,
+    dayBoundary: dayBoundary,
   );
   try {
     if (publisher.validate() == PublishValidation.capsuleUnlockPassed) {

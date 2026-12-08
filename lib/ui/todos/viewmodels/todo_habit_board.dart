@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 一个打卡在“今天”的样子：配置、按全部记录现算的进度与今天的记录。
 @immutable
@@ -110,6 +111,7 @@ class TodoHabitBoard {
     required List<TodoRow> habits,
     required List<TodoCheckinRow> checkins,
     required DateTime today,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final byHabit = <String, List<TodoCheckinRow>>{};
     for (final row in checkins) {
@@ -122,19 +124,16 @@ class TodoHabitBoard {
       final habit = TodoHabit.decode(row.habit);
       if (habit == null) continue;
       final rows = byHabit[row.todoId] ?? const <TodoCheckinRow>[];
-      final created = row.createdAt.toLocal();
-      final completed = row.completedAt?.toLocal();
+      final completed = row.completedAt;
       final entry = TodoHabitEntry(
         row: row,
         habit: habit,
         progress: TodoHabitProgress.build(
           habit: habit,
-          start: DateTime(created.year, created.month, created.day),
+          start: boundary.dayOf(row.createdAt),
           logs: rows.map(todoHabitLogOf).whereType<TodoHabitLog>(),
           today: today,
-          end: completed == null
-              ? null
-              : DateTime(completed.year, completed.month, completed.day),
+          end: completed == null ? null : boundary.dayOf(completed),
         ),
         todayLogs: <TodoCheckinRow>[
           for (final log in rows)

@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../utils/relative_time_formatter.dart';
 import '../models/diary_card_style/diary_card_style.dart';
@@ -16,6 +17,7 @@ abstract final class DiaryCardDateFormatter {
     required DateTime createdAt,
     required DateTime updatedAt,
     required DateTime now,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     return format(
       l10n: l10n,
@@ -26,6 +28,7 @@ abstract final class DiaryCardDateFormatter {
           ? createdAt
           : updatedAt,
       now: now,
+      boundary: boundary,
     );
   }
 
@@ -37,6 +40,7 @@ abstract final class DiaryCardDateFormatter {
     required bool showTime,
     required DateTime date,
     required DateTime now,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final local = date.toLocal();
     final localNow = now.toLocal();
@@ -48,28 +52,32 @@ abstract final class DiaryCardDateFormatter {
         l10n: l10n,
       );
     }
+    final logicalDay = boundary.dayOf(local);
+    final nowDay = boundary.dayOf(localNow);
     var text = switch (format) {
       DiaryCardDateFormat.eyebrow when showWeekday => l10n.formatEyebrowDate(
         local,
+        now: localNow,
+        boundary: boundary,
       ),
       DiaryCardDateFormat.eyebrow =>
-        local.year == localNow.year
-            ? l10n.formatMonthDay(local)
-            : l10n.formatFullDate(local),
-      DiaryCardDateFormat.full => l10n.formatFullDate(local),
-      _ => DateFormat.yMd(l10n.localeName).format(local),
+        logicalDay.year == nowDay.year
+            ? l10n.formatMonthDay(logicalDay)
+            : l10n.formatFullDate(logicalDay),
+      DiaryCardDateFormat.full => l10n.formatFullDate(logicalDay),
+      _ => DateFormat.yMd(l10n.localeName).format(logicalDay),
     };
     if (showWeekday && format != DiaryCardDateFormat.eyebrow) {
       text = l10n.diaryCardDateWithWeekday(
         text,
-        DateFormat.E(l10n.localeName).format(local),
+        DateFormat.E(l10n.localeName).format(logicalDay),
       );
     }
     if (showTime) {
-      text = l10n.diaryCardDateWithTime(
-        text,
-        DateFormat.Hm(l10n.localeName).format(local),
-      );
+      final timeText = boundary.isOvernight(local)
+          ? l10n.formatClockTime(local, boundary: boundary)
+          : DateFormat.Hm(l10n.localeName).format(local);
+      text = l10n.diaryCardDateWithTime(text, timeText);
     }
     return text;
   }
@@ -81,6 +89,7 @@ abstract final class DiaryCardDateFormatter {
     required DateTime createdAt,
     required DateTime updatedAt,
     required DateTime now,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     return switch (mode) {
       DiaryCardFooterTime.relativeUpdated =>
@@ -90,10 +99,10 @@ abstract final class DiaryCardDateFormatter {
           l10n: l10n,
         ),
       DiaryCardFooterTime.absoluteUpdated => l10n.diaryCardFooterUpdated(
-        l10n.formatPreciseDateTime(updatedAt, now),
+        l10n.formatPreciseDateTime(updatedAt, now, boundary: boundary),
       ),
       DiaryCardFooterTime.created => l10n.diaryCardFooterCreated(
-        l10n.formatPreciseDateTime(createdAt, now),
+        l10n.formatPreciseDateTime(createdAt, now, boundary: boundary),
       ),
       DiaryCardFooterTime.hidden => null,
     };

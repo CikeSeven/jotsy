@@ -42,7 +42,10 @@ import 'package:node_diary/ui/onboarding/models/onboarding_state.dart';
 import 'package:node_diary/ui/onboarding/pages/onboarding_page.dart';
 import 'package:node_diary/ui/home_widgets/controllers/home_widget_launch_inbox.dart';
 import 'package:node_diary/ui/home_widgets/controllers/home_widget_sync_controller.dart';
+import 'package:node_diary/ui/settings/providers/day_start_settings_provider.dart';
+import 'package:node_diary/ui/todos/providers/todo_providers.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
+import 'package:node_diary/ui/widgets/day_boundary_scope.dart';
 import 'package:node_diary/ui/widgets/keyboard_visibility.dart';
 
 import '../core/services/settings_service.dart';
@@ -100,6 +103,7 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   /// 减少动画时去掉动效的主题，按 MaterialApp 给的基础主题记住。
   final DerivedThemeCache<bool> _noMotionThemes = DerivedThemeCache<bool>();
   late final HomeHintVisibilityController _homeHintVisibilityController;
+  late final AppLifecycleListener _lifecycleListener;
   Timer? _loaderShowTimer;
   Timer? _loaderMinVisibleTimer;
   bool _loaderShown = false;
@@ -129,6 +133,12 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
   void initState() {
     super.initState();
     _homeHintVisibilityController = HomeHintVisibilityController();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        ref.read(diaryTodayProvider.notifier).refresh();
+        ref.read(todoTodayProvider.notifier).refresh();
+      },
+    );
     _loaderShowTimer = Timer(_loaderShowDelay, _handleLoaderShowDelayElapsed);
     _startupDiariesSub = ref.listenManual<AsyncValue<PagedDiariesResult>>(
       startupDiariesProvider,
@@ -218,6 +228,7 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _startupDiariesSub?.close();
     _startupDiariesSub = null;
     _loaderShowTimer?.cancel();
@@ -535,9 +546,12 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
             child: AppGlassControlsTheme(child: region),
           ),
           builder: (BuildContext context, WidgetRef ref, Widget? child) =>
-              AppGlassScope(
-                style: ref.watch(appGlassStyleProvider),
-                child: child!,
+              DiaryDayBoundaryScope(
+                boundary: ref.watch(diaryDayBoundaryProvider),
+                child: AppGlassScope(
+                  style: ref.watch(appGlassStyleProvider),
+                  child: child!,
+                ),
               ),
         );
       },

@@ -8,10 +8,12 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../diaries/controllers/diary_open_flow.dart';
 import '../../diaries/controllers/diary_tag_search_flow.dart';
 import '../../diaries/pages/diary_preview_page.dart';
 import '../../explore/sections/explore_memory_card.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/empty_hint.dart';
@@ -71,9 +73,12 @@ class _NotebookInsightsPageState extends ConsumerState<NotebookInsightsPage> {
   NotebookInsightsData _resolve(
     List<ExploreDiaryOverview> diaries,
     AppLocalizations l10n,
+    DayBoundary boundary,
   ) {
     final now = DateTime.now();
-    final key = '${l10n.localeName}|${now.year}-${now.month}-${now.day}';
+    final logicalToday = boundary.dayOf(now);
+    final key =
+        '${l10n.localeName}|${logicalToday.year}-${logicalToday.month}-${logicalToday.day}|${boundary.startHour}';
     final cached = _cached;
     if (cached != null &&
         identical(diaries, _cachedSource) &&
@@ -82,7 +87,12 @@ class _NotebookInsightsPageState extends ConsumerState<NotebookInsightsPage> {
     }
     _cachedSource = diaries;
     _cachedKey = key;
-    return _cached = NotebookInsightsData.build(diaries, now: now, l10n: l10n);
+    return _cached = NotebookInsightsData.build(
+      diaries,
+      now: now,
+      l10n: l10n,
+      boundary: boundary,
+    );
   }
 
   @override
@@ -127,7 +137,9 @@ class _NotebookInsightsPageState extends ConsumerState<NotebookInsightsPage> {
   Widget _buildBody(BuildContext context, NotebookView notebook) {
     final l10n = context.l10n;
     final tree = ref.watch(notebookTreeProvider);
-    final scope = notebookStatsScope(notebook, tree: tree);
+    final boundary = ref.watch(diaryDayBoundaryProvider);
+    ref.watch(diaryTodayProvider);
+    final scope = notebookStatsScope(notebook, tree: tree, boundary: boundary);
     final diaries = ref.watch(notebookInsightsOverviewsProvider(scope)).value;
     final photoCount = ref.watch(notebookPhotoCountProvider(scope)).value ?? 0;
     final goal = watchNotebookGoalProgress(context, ref, notebook);
@@ -137,7 +149,7 @@ class _NotebookInsightsPageState extends ConsumerState<NotebookInsightsPage> {
         ? _watchBookOrder(notebook, tree)
         : null;
     if (diaries == null) return const DelayedLoadingIndicator();
-    final data = _resolve(diaries, l10n);
+    final data = _resolve(diaries, l10n, boundary);
     if (data.isEmpty && goal == null) {
       return EmptyHint(
         icon: FontAwesomeIcons.chartSimple,

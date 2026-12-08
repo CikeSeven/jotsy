@@ -133,11 +133,19 @@ class HomeWidgetSnapshotBuilder {
     final diarySections = input.appLocked
         ? const <String, Object?>{}
         : await buildHomeWidgetDiarySections(data, input, nativeContext);
+    final diaryBoundary = input.diaryDayBoundary;
+    final todoBoundary = input.todoDayBoundary;
+    final diaryToday = diaryBoundary.dayOf(input.now);
+    final todoToday = todoBoundary.dayOf(input.now);
     return <String, Object?>{
       'v': kHomeWidgetSnapshotVersion,
       'locale': l10n.localeName,
       'redacted': input.appLocked,
       'displayFont': kHomeWidgetDisplayFont,
+      if (diaryBoundary.startHour > 0)
+        'diaryDayStartHour': diaryBoundary.startHour,
+      if (todoBoundary.startHour > 0)
+        'todoDayStartHour': todoBoundary.startHour,
       'palettes': homeWidgetPalettesFor(input.appSeed, styles),
       'strings': homeWidgetStringsOf(l10n),
       'plurals': homeWidgetPluralsOf(l10n),
@@ -153,18 +161,18 @@ class HomeWidgetSnapshotBuilder {
       // 快速记录、今日速览、本周、时光进度也取这一节（逐日预算的日期文字）。
       if (needsToday)
         'today': buildHomeWidgetTodaySection(
-          now: input.now,
+          now: diaryToday,
           l10n: l10n,
           todoDueDates: input.features.todos
               ? await data.openTodoDueDates()
               : const <String?>[],
-          todayWords: await data.wordsOn(input.now),
+          todayWords: await data.wordsOn(diaryToday, boundary: diaryBoundary),
           dayMoods: dayMoods,
           firstWeekday: firstWeekday,
         ),
       if (needsAnniversaries)
         'anniversaries': buildHomeWidgetAnniversaries(
-          now: input.now,
+          now: diaryToday,
           l10n: l10n,
           rows: await data.anniversaries(),
         ),
@@ -175,37 +183,43 @@ class HomeWidgetSnapshotBuilder {
           open: await data.openTodos(),
           completed: await data.completedTodos(),
           lists: await data.todoLists(),
+          boundary: todoBoundary,
         ),
       if (needsCalendar)
         'calendar': buildHomeWidgetMonthSection(
           now: input.now,
           l10n: l10n,
           markers: await data.markersBetween(
-            homeWidgetMonthRange(input.now).$1,
-            homeWidgetMonthRange(input.now).$2,
+            homeWidgetMonthRange(input.now, boundary: diaryBoundary).$1,
+            homeWidgetMonthRange(input.now, boundary: diaryBoundary).$2,
           ),
           dayMoods: dayMoods,
           moodOptions: input.moodOptions,
           weekStart: input.weekStart,
+          boundary: diaryBoundary,
         ),
       if (needsYearMoods)
         'yearMoods': buildHomeWidgetYearMoodsSection(
           now: input.now,
           l10n: l10n,
           markers: await data.markersBetween(
-            homeWidgetYearRange(input.now).$1,
-            homeWidgetYearRange(input.now).$2,
+            homeWidgetYearRange(input.now, boundary: diaryBoundary).$1,
+            homeWidgetYearRange(input.now, boundary: diaryBoundary).$2,
           ),
           dayMoods: dayMoods,
           moodOptions: input.moodOptions,
           weekStart: input.weekStart,
+          boundary: diaryBoundary,
         ),
       if (needsStats) 'stats': await buildHomeWidgetStats(data, input),
       if (needsFocus)
         'focus': buildHomeWidgetFocusSection(
-          now: input.now,
+          now: todoToday,
           l10n: l10n,
-          sessions: await data.focusSessionsOn(input.now),
+          sessions: await data.focusSessionsOn(
+            todoToday,
+            boundary: todoBoundary,
+          ),
         ),
       if (needsNotebooks)
         'notebooks': buildHomeWidgetNotebooksSection(
@@ -214,6 +228,7 @@ class HomeWidgetSnapshotBuilder {
           notebooks: await data.writableNotebookDetails(),
           firstWeekday: firstWeekday,
           localImage: data.localImage,
+          boundary: diaryBoundary,
         ),
       ...diarySections,
     };

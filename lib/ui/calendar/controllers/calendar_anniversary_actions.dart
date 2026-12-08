@@ -8,7 +8,10 @@ extension _CalendarAnniversaryActions on _CalendarPageController {
     await openAnniversaryEditor(
       _state.context,
       database: _state.ref.read(appDatabaseProvider),
-      draft: AnniversaryDraft.forDay(day, today: DateTime.now()),
+      draft: AnniversaryDraft.forDay(
+        day,
+        today: _state.ref.read(diaryTodayProvider),
+      ),
     );
   }
 

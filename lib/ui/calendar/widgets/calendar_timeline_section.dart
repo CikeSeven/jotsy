@@ -7,6 +7,7 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../diaries/sections/diaries_list_section.dart'
     show DiaryOpenCallback;
+import '../../widgets/day_boundary_scope.dart';
 import '../viewmodels/calendar_day_agenda.dart';
 import 'calendar_day_content_switcher.dart';
 import 'calendar_timeline_diary_card.dart';
@@ -69,6 +70,7 @@ class CalendarTimelineSection extends StatelessWidget {
       todos: todos?.entries ?? const [],
       overdue: todos?.overdue ?? const [],
       habits: todos?.habits ?? const [],
+      diaryBoundary: DiaryDayBoundaryScope.of(context),
     );
     final entries = _buildRailEntries(context, agenda);
     final hasOverdue = todos != null && agenda.overdue.isNotEmpty;
@@ -135,7 +137,12 @@ class CalendarTimelineSection extends StatelessWidget {
       if (todos != null) ...<CalendarRailEntry>[
         for (final entry in agenda.allDay) todos.railEntry(context, entry),
         for (final moment in agenda.allDayHabits)
-          calendarHabitRailEntry(context, moment, onOpen: _openHabit),
+          calendarHabitRailEntry(
+            context,
+            moment,
+            onOpen: _openHabit,
+            boundary: todos.boundary,
+          ),
       ],
       for (final item in agenda.timed)
         switch (item) {
@@ -152,6 +159,7 @@ class CalendarTimelineSection extends StatelessWidget {
             context,
             moment,
             onOpen: _openHabit,
+            boundary: todos!.boundary,
           ),
         },
     ];

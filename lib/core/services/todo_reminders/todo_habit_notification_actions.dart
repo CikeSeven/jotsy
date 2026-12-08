@@ -1,5 +1,6 @@
 import '../../../l10n/app_localizations.dart';
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 import 'todo_habit_reminder_format.dart';
 import 'todo_habit_reminder_planner.dart';
 import 'todo_notification_gateway.dart';
@@ -11,6 +12,7 @@ Future<bool> applyTodoHabitNotificationAction(
   AppDatabase database,
   TodoNotificationEvent event, {
   required DateTime now,
+  DayBoundary boundary = DayBoundary.midnight,
 }) => database.transaction(() async {
   final row = await database.getTodo(event.todoId);
   final habit = TodoHabit.decode(row?.habit);
@@ -24,7 +26,12 @@ Future<bool> applyTodoHabitNotificationAction(
     return false;
   }
   return await database.addTodoCheckin(
-        TodoCheckinInput(todoId: event.todoId, day: now, value: value, at: now),
+        TodoCheckinInput(
+          todoId: event.todoId,
+          day: boundary.dayOf(now),
+          value: value,
+          at: now,
+        ),
       ) !=
       null;
 });
@@ -39,11 +46,12 @@ Future<void> reconcileBackgroundTodoHabitReminders({
   required AppLocalizations l10n,
   required bool hideOnLockScreen,
   required bool? androidExact,
+  DayBoundary boundary = DayBoundary.midnight,
 }) async {
   final row = await database.getTodo(todoId);
   final checkins = await database.getTodoCheckinsSince(
     todoId,
-    TodoHabitRules.weekStart(now),
+    TodoHabitRules.weekStart(boundary.dayOf(now)),
   );
   final pending = await gateway.pending();
   final planned = <int, PlannedTodoHabitReminder>{
@@ -52,6 +60,7 @@ Future<void> reconcileBackgroundTodoHabitReminders({
       checkins: checkins,
       now: now,
       pendingIds: pending.keys.toSet(),
+      boundary: boundary,
     ))
       plan.reminder.id: plan,
   };

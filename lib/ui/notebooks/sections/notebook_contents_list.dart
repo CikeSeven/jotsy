@@ -10,6 +10,7 @@ import '../../../utils/tri_state_pick.dart';
 import '../../diaries/models/diary_card_style/diary_card_style.dart';
 import '../../diaries/models/time_capsule.dart';
 import '../../diaries/viewmodels/diary_card_date_formatter.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../widgets/list_item_presence.dart';
 import '../../widgets/reorder_handle.dart';
 import '../viewmodels/notebook_book_layout.dart';
@@ -178,6 +179,7 @@ class NotebookContentsListSliver extends StatelessWidget {
                     createdAt: entry.createdAt,
                     updatedAt: entry.updatedAt,
                     now: now,
+                    boundary: DiaryDayBoundaryScope.of(context),
                   ),
                   title: title.text,
                   titleFromContent: title.fromContent,

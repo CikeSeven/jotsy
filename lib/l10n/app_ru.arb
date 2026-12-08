@@ -32725,5 +32725,119 @@
   "aiToolUpdateAnniversary": "Изменить памятную дату",
   "@aiToolUpdateAnniversary": {
     "description": "AI tool step label for editing an anniversary."
+  },
+  "dayStartNextDayTime": "+1д {time}",
+  "@dayStartNextDayTime": {
+    "description": "Overnight clock time formatted with a next-day prefix when a custom day start hour is active.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartTitle": "Начало нового дня",
+  "@settingsDayStartTitle": {
+    "description": "Settings row and page title for configuring the custom start-of-day boundary."
+  },
+  "settingsDayStartMidnightValue": "00:00 (по умолчанию)",
+  "@settingsDayStartMidnightValue": {
+    "description": "Value label when the start-of-day boundary is at midnight (default)."
+  },
+  "settingsDayStartHourGroup": "Граница смены дня",
+  "@settingsDayStartHourGroup": {
+    "description": "Group title for choosing the start-of-day cutoff hour."
+  },
+  "settingsDayStartHourFooter": "Записи, сделанные после полуночи до этого времени, относятся к предыдущему дню. Исходные метки времени не меняются.",
+  "@settingsDayStartHourFooter": {
+    "description": "Explanatory footer for the start-of-day hour selector."
+  },
+  "settingsDayStartExtendedHint": "{hours}-часовой формат",
+  "@settingsDayStartExtendedHint": {
+    "description": "Badge showing the equivalent extended clock length such as 28-hour clock.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDayStartScopeGroup": "Область действия",
+  "@settingsDayStartScopeGroup": {
+    "description": "Group title for choosing which modules follow the custom day boundary."
+  },
+  "settingsDayStartScopeFooter": "Выберите, на какие разделы действует граница дня. Запланированные напоминания по-прежнему срабатывают по обычному времени.",
+  "@settingsDayStartScopeFooter": {
+    "description": "Footer explaining module scope and reminder alarm behavior."
+  },
+  "settingsDayStartScopeDiaries": "Дневники",
+  "@settingsDayStartScopeDiaries": {
+    "description": "Scope toggle title for applying the day boundary to diaries."
+  },
+  "settingsDayStartScopeDiariesSubtitle": "Записи, лента, календарь, настроение дня, статистика и шаблоны",
+  "@settingsDayStartScopeDiariesSubtitle": {
+    "description": "Scope toggle subtitle listing diary features affected by the day boundary."
+  },
+  "settingsDayStartScopeTodos": "Задачи, привычки и фокус",
+  "@settingsDayStartScopeTodos": {
+    "description": "Scope toggle title for applying the day boundary to to-dos, habits and focus."
+  },
+  "settingsDayStartScopeTodosSubtitle": "Раздел «Сегодня», просрочки, серии привычек и статистика фокуса",
+  "@settingsDayStartScopeTodosSubtitle": {
+    "description": "Scope toggle subtitle listing to-do features affected by the day boundary."
+  },
+  "settingsDayStartTimeDisplayGroup": "Отображение ночного времени",
+  "@settingsDayStartTimeDisplayGroup": {
+    "description": "Group title for choosing how post-midnight times in the previous logical day are displayed."
+  },
+  "settingsDayStartTimeDisplayExtended": "24+ часа (25:30)",
+  "@settingsDayStartTimeDisplayExtended": {
+    "description": "Option label for 24+ extended hour notation."
+  },
+  "settingsDayStartTimeDisplayNextDay": "С пометкой (+1д 01:30)",
+  "@settingsDayStartTimeDisplayNextDay": {
+    "description": "Option label for next-day prefixed clock notation."
+  },
+  "settingsDayStartPreviewTitle": "Пример",
+  "@settingsDayStartPreviewTitle": {
+    "description": "Header label for the live start-of-day preview card."
+  },
+  "settingsDayStartPreviewMidnight": "01:30 9 декабря относится к 9 декабря как обычно.",
+  "@settingsDayStartPreviewMidnight": {
+    "description": "Preview text when the day boundary is midnight."
+  },
+  "settingsDayStartPreviewShifted": "{time} 9 декабря относится к 8 декабря и отображается как {example}.",
+  "@settingsDayStartPreviewShifted": {
+    "description": "Preview text showing how an overnight entry is grouped and formatted.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartScopeNoneActive": "Включите хотя бы одну область ниже, чтобы граница начала действовать.",
+  "@settingsDayStartScopeNoneActive": {
+    "description": "Preview notice when a custom hour is picked but all scopes are turned off."
+  },
+  "settingsDayStartTileSubtitleDiariesOnly": "Только дневники",
+  "@settingsDayStartTileSubtitleDiariesOnly": {
+    "description": "Settings home subtitle when custom day start applies only to diaries."
+  },
+  "settingsDayStartTileSubtitleTodosOnly": "Только задачи, привычки и фокус",
+  "@settingsDayStartTileSubtitleTodosOnly": {
+    "description": "Settings home subtitle when custom day start applies only to to-dos, habits and focus."
+  },
+  "publishTimeBelongsToDayHint": "При начале дня в {cutoff} запись относится к {day}.",
+  "@publishTimeBelongsToDayHint": {
+    "description": "Informational hint shown when a chosen publish time falls in the overnight spillover window.",
+    "placeholders": {
+      "cutoff": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
   }
 }

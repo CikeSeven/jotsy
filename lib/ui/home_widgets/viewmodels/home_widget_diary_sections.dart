@@ -15,6 +15,7 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../l10n/app_localizations.dart';
@@ -47,12 +48,18 @@ const ExploreContentExtractor _extractor = ExploreContentExtractor();
 /// 是否匹配由 [buildHomeWidgetOnThisDaySection] 按探索页的规则逐篇判断）。
 List<(DateTime, DateTime)> homeWidgetOnThisDayRanges(
   DateTime now,
-  Set<OnThisDayMatch> matches,
-) {
+  Set<OnThisDayMatch> matches, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   if (matches.isEmpty) return const <(DateTime, DateTime)>[];
+  final startToday = boundary.dayOf(now);
   final ranges = <(DateTime, DateTime)>[];
   for (var offset = 0; offset < kHomeWidgetDayHorizon; offset++) {
-    final day = DateTime(now.year, now.month, now.day + offset);
+    final day = DateTime(
+      startToday.year,
+      startToday.month,
+      startToday.day + offset,
+    );
     for (
       var year = day.year - calendarOnThisDayYearSpan;
       year < day.year;
@@ -61,16 +68,16 @@ List<(DateTime, DateTime)> homeWidgetOnThisDayRanges(
       for (final match in matches) {
         ranges.add(switch (match) {
           OnThisDayMatch.sameDay => (
-            DateTime(year, day.month, day.day),
-            DateTime(year, day.month, day.day + 1),
+            boundary.dayStart(DateTime(year, day.month, day.day)),
+            boundary.dayEndExclusive(DateTime(year, day.month, day.day)),
           ),
           OnThisDayMatch.nearby => (
-            DateTime(year, day.month, day.day - 3),
-            DateTime(year, day.month, day.day + 4),
+            boundary.dayStart(DateTime(year, day.month, day.day - 3)),
+            boundary.dayEndExclusive(DateTime(year, day.month, day.day + 3)),
           ),
           OnThisDayMatch.sameMonth => (
-            DateTime(year, day.month),
-            DateTime(year, day.month + 1),
+            boundary.dayStart(DateTime(year, day.month)),
+            boundary.dayStart(DateTime(year, day.month + 1)),
           ),
         });
       }
@@ -96,10 +103,12 @@ class HomeWidgetDiaryCollector {
     required this.now,
     required this.localImage,
     List<String> moodOptions = const <String>[],
+    this.boundary = DayBoundary.midnight,
   }) : _moodWeights = SettingsService.buildMoodWeightMap(moodOptions);
 
   final AppLocalizations l10n;
   final DateTime now;
+  final DayBoundary boundary;
 
   /// 图片来源 → 本机文件（见 `HomeWidgetDataSource.localImage`）。
   final String? Function(String source) localImage;
@@ -132,6 +141,7 @@ class HomeWidgetDiaryCollector {
 
   Map<String, Object?> _entry(Diary diary) {
     final created = diary.createdAt.toLocal();
+    final day = boundary.dayOf(created);
     final excerpt = _extractor
         .summaryFromText(diary.contentText, emptyFallback: '')
         .characters
@@ -153,14 +163,16 @@ class HomeWidgetDiaryCollector {
     return <String, Object?>{
       'title': diary.title.trim(),
       if (excerpt.isNotEmpty) 'excerpt': excerpt,
-      'created': homeWidgetDayKey(created),
+      'created': homeWidgetDayKey(day),
       // 行首日期块：日与月（“15” / “11月”），以及时刻、短星期与完整日期。
-      'day': created.day,
-      'month': DateFormat.MMM(l10n.localeName).format(created),
-      'monthDay': l10n.formatMonthDay(created),
-      'date': l10n.formatFullDate(created),
-      'time': DateFormat.Hm(l10n.localeName).format(created),
-      'weekdayShort': TodoLabels.weekdayName(l10n, created.weekday),
+      'day': day.day,
+      'month': DateFormat.MMM(l10n.localeName).format(day),
+      'monthDay': l10n.formatMonthDay(day),
+      'date': l10n.formatFullDate(day),
+      'time': boundary.isOvernight(created)
+          ? l10n.formatClockTime(created, boundary: boundary)
+          : DateFormat.Hm(l10n.localeName).format(created),
+      'weekdayShort': TodoLabels.weekdayName(l10n, day.weekday),
       'mood': ?mood,
       'moodBand': ?moodBand,
       'photo': ?photo,
@@ -177,6 +189,7 @@ Map<String, Object?> buildHomeWidgetOnThisDaySection({
   required List<DiaryWithTags> rows,
   required Set<OnThisDayMatch> matches,
   required HomeWidgetDiaryCollector diaries,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final visible = <String, Diary>{
     for (final row in rows)
@@ -197,24 +210,31 @@ Map<String, Object?> buildHomeWidgetOnThisDaySection({
         ),
   ];
   const picker = ExplorePageController();
+  final baseToday = boundary.dayOf(now);
   final days = <String, Object?>{};
   for (var offset = 0; offset < kHomeWidgetDayHorizon; offset++) {
-    final day = DateTime(now.year, now.month, now.day + offset);
+    final day = DateTime(
+      baseToday.year,
+      baseToday.month,
+      baseToday.day + offset,
+    );
     days[homeWidgetDayKey(day)] = <String, Object?>{
       for (final match in matches)
         match.name: <Object?>[
           for (final item in picker.pickOnThisDayList(
             overviews,
-            now: day,
+            now: boundary.dayStart(day),
             l10n: l10n,
             match: _exploreMatch(match),
             limit: kHomeWidgetOnThisDayLimit,
+            boundary: boundary,
           ))
             <String, Object?>{
               'id': diaries.add(visible[item.diaryId]!),
               'label': item.timeLabel,
               'shortLabel': l10n.homeWidgetYearsAgoShort(
-                (day.year - visible[item.diaryId]!.createdAt.toLocal().year)
+                (day.year -
+                        boundary.dayOf(visible[item.diaryId]!.createdAt).year)
                     .clamp(1, 99),
               ),
             },

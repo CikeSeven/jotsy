@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../widgets/day_boundary_scope.dart';
 import '../controllers/explore_content_extractor.dart';
 import '../controllers/explore_life_builder.dart';
 import '../controllers/explore_module_actions.dart';
@@ -35,9 +36,9 @@ class _ExploreRandomCardState extends State<ExploreRandomCard> {
   final int _sessionSeed = DateTime.now().microsecondsSinceEpoch;
   int _shuffle = 0;
 
-  int get _seed {
+  int _seedFor(DateTime logicalDay) {
     final base = widget.config.toggle(ExploreOptions.randomDaily)
-        ? exploreDayKey(widget.now)
+        ? exploreDayKey(logicalDay)
         : _sessionSeed;
     return base + _shuffle * 7919;
   }
@@ -48,7 +49,8 @@ class _ExploreRandomCardState extends State<ExploreRandomCard> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final actions = ExploreActionsScope.of(context);
-    final entry = ExploreLifeBuilder.pick(widget.pool, _seed);
+    final logicalToday = DiaryDayBoundaryScope.of(context).dayOf(widget.now);
+    final entry = ExploreLifeBuilder.pick(widget.pool, _seedFor(logicalToday));
     final title = entry?.title.trim() ?? '';
     final cover = entry?.cover;
     return ExploreCard(
@@ -78,7 +80,7 @@ class _ExploreRandomCardState extends State<ExploreRandomCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        l10n.formatFullDate(entry.created),
+                        l10n.formatFullDate(entry.day),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: scheme.primary,
                           fontWeight: FontWeight.w700,

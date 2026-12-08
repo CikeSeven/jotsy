@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../app_surface/widgets/app_glass_field.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../todos/providers/todo_providers.dart';
 import '../../todos/viewmodels/todo_groups.dart';
 import '../../todos/viewmodels/todo_review_stats.dart';
@@ -24,11 +25,12 @@ class ExploreTodosCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final actions = ExploreActionsScope.of(context);
     final today = ref.watch(todoTodayProvider);
+    final boundary = ref.watch(todoDayBoundaryProvider);
     final open = ref.watch(openTodosProvider).value;
     final completed = ref.watch(completedTodosProvider).value;
     final summary = open == null || completed == null
         ? null
-        : todoTodaySummary(open, completed, today);
+        : todoTodaySummary(open, completed, today, boundary: boundary);
     return ExploreCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,7 +53,11 @@ class ExploreTodosCard extends ConsumerWidget {
           if (completed != null) ...<Widget>[
             const SizedBox(height: 12),
             TodoReviewSummary(
-              stats: TodoReviewStats.build(completed, today),
+              stats: TodoReviewStats.build(
+                completed,
+                today,
+                boundary: boundary,
+              ),
               today: today,
             ),
           ],

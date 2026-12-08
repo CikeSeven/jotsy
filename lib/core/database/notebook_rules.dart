@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
+import '../services/day_start_settings.dart';
 import 'diary_list_scope.dart';
 import 'diary_search_terms.dart';
 
@@ -447,13 +448,18 @@ final class NotebookUnknownRule extends NotebookRule {
 ///   的当前时刻判断，不进参数，理由同上。
 ///
 /// 私密排除不在这里：智能范围的查询总会再加上私密排除。
-DiaryScopePredicate compileNotebookRules(NotebookRuleSet set, {DateTime? now}) {
+DiaryScopePredicate compileNotebookRules(
+  NotebookRuleSet set, {
+  DateTime? now,
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   if (set.isEmpty) return const DiaryScopePredicate(sql: '0');
   final current = now ?? DateTime.now();
-  final today = DateTime(current.year, current.month, current.day);
+  final today = boundary.dayOf(current);
   final variables = <Variable<Object>>[];
   final parts = <String>[
-    for (final rule in set.rules) '(${_compileRule(rule, today, variables)})',
+    for (final rule in set.rules)
+      '(${_compileRule(rule, today, variables, boundary)})',
   ];
   final joiner = set.match == NotebookRuleMatch.all ? ' AND ' : ' OR ';
   return DiaryScopePredicate(sql: parts.join(joiner), variables: variables);
@@ -471,6 +477,7 @@ String _compileRule(
   NotebookRule rule,
   DateTime today,
   List<Variable<Object>> variables,
+  DayBoundary boundary,
 ) {
   switch (rule) {
     case NotebookTagsRule(:final mode, :final names):
@@ -519,7 +526,7 @@ String _compileRule(
               "($_unsealedSql AND d.content_text LIKE ? ESCAPE '\\')";
       }
     case NotebookDateRule():
-      return _compileDate(rule, today, variables);
+      return _compileDate(rule, today, variables, boundary);
     case NotebookMediaRule(:final kind):
       return _unsealed(
         '(${[for (final pattern in _mediaPatterns(kind)) "d.content LIKE '$pattern'"].join(' OR ')})',
@@ -540,6 +547,7 @@ String _compileDate(
   NotebookDateRule rule,
   DateTime today,
   List<Variable<Object>> variables,
+  DayBoundary boundary,
 ) {
   String range(DateTime start, DateTime endExclusive) {
     variables
@@ -551,29 +559,37 @@ String _compileDate(
   DateTime addDays(DateTime day, int days) =>
       DateTime(day.year, day.month, day.day + days);
 
+  final localShift = boundary.isDefault
+      ? "'unixepoch', 'localtime'"
+      : "'unixepoch', 'localtime', '-${boundary.startHour} hours'";
+
   switch (rule.kind) {
     case NotebookDateKind.between:
       final from = rule.from;
       final to = rule.to;
       if (from == null || to == null) return '0';
-      return range(from, addDays(to, 1));
+      return range(boundary.dayStart(from), boundary.dayEndExclusive(to));
     case NotebookDateKind.lastDays:
       final days = rule.days ?? NotebookDateRule.minDays;
       // 含今天往前数 days 天；明天及以后（未来日期的胶囊）不算“最近”。
-      return range(addDays(today, 1 - days), addDays(today, 1));
+      return range(
+        boundary.dayStart(addDays(today, 1 - days)),
+        boundary.dayEndExclusive(today),
+      );
     case NotebookDateKind.thisYear:
-      return range(DateTime(today.year), DateTime(today.year + 1));
+      final (yearStart, yearEnd) = boundary.yearRange(today.year);
+      return range(yearStart, yearEnd);
     case NotebookDateKind.monthEveryYear:
       final month = rule.month;
       if (month == null) return '0';
       variables.add(Variable<int>(month));
-      return "CAST(strftime('%m', d.created_at, 'unixepoch', 'localtime') "
+      return "CAST(strftime('%m', d.created_at, $localShift) "
           'AS INTEGER) = ?';
     case NotebookDateKind.dayEveryYear:
       variables.add(
         Variable<String>('${_twoDigits(today.month)}-${_twoDigits(today.day)}'),
       );
-      return "strftime('%m-%d', d.created_at, 'unixepoch', 'localtime') = ?";
+      return "strftime('%m-%d', d.created_at, $localShift) = ?";
   }
 }
 

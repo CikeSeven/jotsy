@@ -8,6 +8,7 @@ import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/notebook_payload.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../widgets/app_modal/app_modal_bottom_sheet.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/desktop_horizontal_scroll.dart';
 import '../../viewmodels/diary_timeline_stats.dart';
 
@@ -91,7 +92,7 @@ class _TimelineJumpSheetBodyState extends State<_TimelineJumpSheetBody> {
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DiaryDayBoundaryScope.of(context).dayOf(DateTime.now());
     final index = widget.index;
     final earliest = index.earliestDate;
     final years = index.years.isEmpty ? <int>[today.year] : index.years;

@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/animated_rolling_text.dart';
 import '../controllers/todo_focus_controller.dart';
 import '../../../core/services/todo_reminders/todo_focus_format.dart';
@@ -78,8 +79,10 @@ class _TodoReviewSummaryState extends ConsumerState<TodoReviewSummary>
     final focusOn = ref.watch(
       appFeaturesProvider.select((features) => features.todoFocusEnabled),
     );
+    final boundary = ref.watch(todoDayBoundaryProvider);
     final focusSeconds = focusOn
-        ? ref.watch(todoFocusSinceProvider(monday)).value ?? 0
+        ? ref.watch(todoFocusSinceProvider(boundary.dayStart(monday))).value ??
+              0
         : 0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,

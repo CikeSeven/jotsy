@@ -8,6 +8,8 @@ import '../../../app/theme/expressive_motion.dart';
 import '../../calendar/models/calendar_display_options.dart';
 import '../../calendar/providers/calendar_display_options_provider.dart';
 import '../../calendar/widgets/calendar_month_grid.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../models/gallery_time_selection.dart';
 import 'gallery_time_range_cells.dart';
@@ -76,7 +78,7 @@ class _GalleryTimeRangePickerState extends ConsumerState<GalleryTimeRangePicker>
     with SingleTickerProviderStateMixin {
   late final GalleryTimeSelection _selection = GalleryTimeSelection(
     initial: widget.initialRange,
-    now: DateTime.now(),
+    now: ref.read(diaryTodayProvider),
   );
 
   /// 松手后的整页滑动 / 回弹：value 0→1 映射成 [_slideFrom]→[_slideTo]。
@@ -517,8 +519,7 @@ class _DayPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final narrow = MaterialLocalizations.of(context).narrowWeekdays;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DiaryDayBoundaryScope.of(context).dayOf(DateTime.now());
     final cellHeight = galleryDayCellHeight(lunar: lunar);
     final first = DateTime(month.year, month.month);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;

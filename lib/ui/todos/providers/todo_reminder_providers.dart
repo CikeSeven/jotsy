@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/services/todo_reminders/todo_notification_actions.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway_desktop.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway_plugin.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../controllers/todo_reminder_scheduler.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
@@ -163,6 +165,11 @@ final todoReminderSchedulerProvider = Provider<TodoReminderScheduler?>((
   ref.listen<TodoSettings>(
     todoSettingsProvider,
     (_, TodoSettings settings) => scheduler.settings = settings,
+    fireImmediately: true,
+  );
+  ref.listen<DayBoundary>(
+    todoDayBoundaryProvider,
+    (_, DayBoundary boundary) => scheduler.dayBoundary = boundary,
     fireImmediately: true,
   );
   VoidCallback? removeLocaleListener;

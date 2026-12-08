@@ -6,6 +6,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/todo_reminders/todo_notification_actions.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway.dart';
 import '../../../core/services/todo_reminders/todo_reminder_requests.dart';
@@ -48,6 +49,7 @@ class TodoReminderScheduler {
   List<TodoRow>? _todos;
   TodoHabitReminderData? _habitData = (habits: const [], checkins: const []);
   Locale _locale = const Locale('en');
+  DayBoundary _dayBoundary = DayBoundary.midnight;
   bool _initialized = false;
   Set<int>? _restoringAndroidAlarms = AppPlatform.isAndroid ? <int>{} : null;
   bool _disposed = false;
@@ -94,6 +96,12 @@ class TodoReminderScheduler {
   set locale(Locale value) {
     if (_locale == value) return;
     _locale = value;
+    _scheduleReplan();
+  }
+
+  set dayBoundary(DayBoundary value) {
+    if (_dayBoundary == value) return;
+    _dayBoundary = value;
     _scheduleReplan();
   }
 
@@ -252,6 +260,7 @@ class TodoReminderScheduler {
       hideOnLockScreen: settings.hideContentOnLockScreen,
       androidExact: exact,
       l10n: l10n,
+      boundary: _dayBoundary,
     );
   }
 
@@ -267,7 +276,12 @@ class TodoReminderScheduler {
       return;
     }
     if (event.todoId.isEmpty) return;
-    await applyTodoNotificationAction(database, event, now: now());
+    await applyTodoNotificationAction(
+      database,
+      event,
+      now: now(),
+      boundary: _dayBoundary,
+    );
   }
 
   /// 第一次给待办加提醒时请求发通知的权限（每次运行只问一次）；返回系统

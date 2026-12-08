@@ -1,4 +1,5 @@
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 import 'todo_reminder_planner.dart';
 
 /// 输入打卡、记录和本地时钟，输出从今天起七天内的候选通知。统计沿用
@@ -17,8 +18,9 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
   required Iterable<TodoCheckinRow> checkins,
   required DateTime now,
   Set<int> pendingIds = const <int>{},
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
-  final today = DateTime(now.year, now.month, now.day);
+  final today = boundary.dayOf(now);
   final todayText = formatAnniversaryDate(today);
   final monday = formatAnniversaryDate(TodoHabitRules.weekStart(today));
   final logs = <String, List<TodoHabitLog>>{};
@@ -38,7 +40,7 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
     if (habit == null || !habit.hasReminders) continue;
     final progress = TodoHabitProgress.build(
       habit: habit,
-      start: row.createdAt.toLocal(),
+      start: boundary.dayOf(row.createdAt),
       logs: logs[row.todoId] ?? const <TodoHabitLog>[],
       today: today,
     );

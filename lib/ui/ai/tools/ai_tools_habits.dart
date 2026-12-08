@@ -107,7 +107,8 @@ class ListHabitsTool extends AiTool {
     final board = TodoHabitBoard.build(
       habits: await database.getTodoHabits(),
       checkins: await database.watchAllTodoCheckins().first,
-      today: context.today,
+      today: context.todoToday,
+      boundary: context.todoBoundary,
     );
     final entries = <TodoHabitEntry>[
       ...board.active,
@@ -121,7 +122,7 @@ class ListHabitsTool extends AiTool {
         'active_count': board.active.length,
         'ended_count': board.ended.length,
         'habits': [
-          for (final entry in entries) aiHabitItem(entry, context.today),
+          for (final entry in entries) aiHabitItem(entry, context.todoToday),
         ],
       },
       summary: context.l10n.aiToolHabitCount(entries.length),

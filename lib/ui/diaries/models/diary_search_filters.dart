@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../notebooks/viewmodels/notebook_rule_labels.dart';
 
 /// 搜索页的一个筛选槽位，对应一种智能日记本规则（选择器直接打开那种规则
@@ -65,12 +66,19 @@ class DiarySearchFilters {
 
   /// 筛选谓词：没有规则时为 null（不筛选）。相对日期按 [now] 所在的那一天
   /// 编译，同一天里重复调用得到相等的谓词（见 [compileNotebookRules]）。
-  DiaryScopePredicate? predicate({DateTime? now}) {
+  DiaryScopePredicate? predicate({
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     final list = rules;
     if (list.isEmpty) {
       return null;
     }
-    return compileNotebookRules(NotebookRuleSet(rules: list), now: now);
+    return compileNotebookRules(
+      NotebookRuleSet(rules: list),
+      now: now,
+      boundary: boundary,
+    );
   }
 
   /// 某一槽位当前的规则；没有设置时为 null。

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/day_start_settings.dart';
+
 /// 模板推荐规则与打分。
 ///
 /// 一个模板可以声明三类条件：时段、星期、月初/月末。**类别之间取“且”、
@@ -138,12 +140,14 @@ int? scoreDiaryTemplate(
   DiaryTemplateRecommendRules rules, {
   required DateTime now,
   required DateTime diaryDate,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   if (rules.isEmpty) return null;
+  final logicalToday = boundary.dayOf(now);
   final writingToday =
-      now.year == diaryDate.year &&
-      now.month == diaryDate.month &&
-      now.day == diaryDate.day;
+      logicalToday.year == diaryDate.year &&
+      logicalToday.month == diaryDate.month &&
+      logicalToday.day == diaryDate.day;
   var score = 0;
   if (rules.slots.isNotEmpty && writingToday) {
     if (!rules.slots.contains(DiaryTemplateTimeSlot.of(now))) return null;

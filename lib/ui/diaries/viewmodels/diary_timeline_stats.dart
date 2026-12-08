@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../utils/text_stats.dart';
 import '../../widgets/mood_band_palette.dart';
 import '../models/diary_card_style/diary_timeline_style_enums.dart';
@@ -139,6 +140,7 @@ class TimelineJumpIndex {
     List<ExploreDiaryOverview> overviews, {
     Set<int> requiredTagIds = const <int>{},
     String keyword = '',
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final filtered = filterTimelineOverviews(
       overviews,
@@ -152,8 +154,7 @@ class TimelineJumpIndex {
     DateTime? earliest;
     DateTime? latest;
     for (final item in filtered) {
-      final local = item.createdAt.toLocal();
-      final day = DateUtils.dateOnly(local);
+      final day = boundary.dayOf(item.createdAt);
       yearSet.add(day.year);
       monthCounts[(day.year, day.month)] =
           (monthCounts[(day.year, day.month)] ?? 0) + 1;
@@ -217,11 +218,12 @@ bool _overviewMatches(
 /// 计算截至 [today] 的连续记录天数（用于今天日期锚的“连续记录 N 天”徽章）。
 int computeTimelineStreak(
   List<ExploreDiaryOverview> overviews,
-  DateTime today,
-) {
+  DateTime today, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   if (overviews.isEmpty) return 0;
   final days = <DateTime>{
-    for (final item in overviews) DateUtils.dateOnly(item.createdAt.toLocal()),
+    for (final item in overviews) boundary.dayOf(item.createdAt),
   };
   final normalizedToday = DateUtils.dateOnly(today);
   var cursor = days.contains(normalizedToday)
@@ -242,17 +244,20 @@ List<TimelineOtdItem> computeTimelineOnThisDay({
   required DateTime today,
   required TimelineOtdRange range,
   required DiaryMoodPalette moodPalette,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final localToday = DateUtils.dateOnly(today);
   final result = <TimelineOtdItem>[];
   for (final item in overviews) {
     final local = item.createdAt.toLocal();
-    final yearsAgo = localToday.year - local.year;
+    final logicalDay = boundary.dayOf(local);
+    final yearsAgo = localToday.year - logicalDay.year;
     if (yearsAgo <= 0) continue;
     final matched = switch (range) {
       TimelineOtdRange.day =>
-        local.month == localToday.month && local.day == localToday.day,
-      TimelineOtdRange.week => _isWithinSameWeekWindow(local, localToday),
+        logicalDay.month == localToday.month &&
+            logicalDay.day == localToday.day,
+      TimelineOtdRange.week => _isWithinSameWeekWindow(logicalDay, localToday),
     };
     if (!matched) continue;
     final moodEmoji = _extractMoodEmoji(item.metadata);
@@ -293,6 +298,7 @@ Map<(int, int), TimelineMonthSummary> computeTimelineMonthSummaries({
   required DiaryMoodPalette moodPalette,
   Set<int> requiredTagIds = const <int>{},
   String keyword = '',
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final isFiltered = requiredTagIds.isNotEmpty || keyword.trim().isNotEmpty;
   final filtered = filterTimelineOverviews(
@@ -302,8 +308,8 @@ Map<(int, int), TimelineMonthSummary> computeTimelineMonthSummaries({
   );
   final byMonth = <(int, int), List<ExploreDiaryOverview>>{};
   for (final item in filtered) {
-    final local = item.createdAt.toLocal();
-    (byMonth[(local.year, local.month)] ??= <ExploreDiaryOverview>[]).add(item);
+    final day = boundary.dayOf(item.createdAt);
+    (byMonth[(day.year, day.month)] ??= <ExploreDiaryOverview>[]).add(item);
   }
 
   final summaries = <(int, int), TimelineMonthSummary>{};
@@ -318,8 +324,8 @@ Map<(int, int), TimelineMonthSummary> computeTimelineMonthSummaries({
     var photoCount = 0;
 
     for (final item in items) {
-      final local = item.createdAt.toLocal();
-      final d = local.day.clamp(1, daysInMonth);
+      final day = boundary.dayOf(item.createdAt);
+      final d = day.day.clamp(1, daysInMonth);
       countByDay[d] += 1;
       totalWords += TextStats.countWords(item.contentText);
       if (item.cover != null && item.cover!.trim().isNotEmpty) {

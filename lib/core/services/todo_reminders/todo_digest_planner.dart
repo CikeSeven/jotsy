@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 import 'todo_reminder_planner.dart';
 
 /// 每日摘要（默认关）：每天在设置的时刻弹一条“今天有 N 件待办，其中 M 件
@@ -94,6 +95,7 @@ List<PlannedTodoDigest> planTodoDigests({
   required int minute,
   int days = kTodoDigestDays,
   Set<int> pendingIds = const <int>{},
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final dated = <({TodoRow row, String due})>[
     for (final row in todos)
@@ -111,9 +113,10 @@ List<PlannedTodoDigest> planTodoDigests({
     return b.row.priority.compareTo(a.row.priority);
   });
 
+  final today = boundary.dayOf(now);
   final planned = <PlannedTodoDigest>[];
   for (var offset = 0; offset < days; offset++) {
-    final day = DateTime(now.year, now.month, now.day + offset);
+    final day = DateTime(today.year, today.month, today.day + offset);
     final fireAt = DateTime(
       day.year,
       day.month,

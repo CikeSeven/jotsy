@@ -1,6 +1,7 @@
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import 'explore_content_extractor.dart';
 import '../models/explore_module_options.dart';
 import '../models/explore_view_data.dart';
@@ -26,24 +27,27 @@ class ExplorePageController {
     required AppLocalizations l10n,
     ExploreOnThisDayMatch match = ExploreOnThisDayMatch.sameDay,
     int limit = _onThisDayMaxEntries,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final nowDay = boundary.dayOf(now);
+    final today = DateTime.utc(nowDay.year, nowDay.month, nowDay.day);
     bool matches(DateTime created) {
-      if (created.year >= now.year) return false;
+      final day = boundary.dayOf(created);
+      if (day.year >= nowDay.year) return false;
       return switch (match) {
         ExploreOnThisDayMatch.sameDay =>
-          created.month == now.month && created.day == now.day,
-        ExploreOnThisDayMatch.sameMonth => created.month == now.month,
+          day.month == nowDay.month && day.day == nowDay.day,
+        ExploreOnThisDayMatch.sameMonth => day.month == nowDay.month,
         // 把那天挪到今年再比：跨年（12/30 与 1/2）按相邻处理，2 月 29 日在
         // 平年落到 3 月 1 日。
         ExploreOnThisDayMatch.nearby => () {
-          var shifted = DateTime.utc(now.year, created.month, created.day);
+          var shifted = DateTime.utc(nowDay.year, day.month, day.day);
           var diff = shifted.difference(today).inDays;
           if (diff > 182) {
-            shifted = DateTime.utc(now.year - 1, created.month, created.day);
+            shifted = DateTime.utc(nowDay.year - 1, day.month, day.day);
             diff = shifted.difference(today).inDays;
           } else if (diff < -182) {
-            shifted = DateTime.utc(now.year + 1, created.month, created.day);
+            shifted = DateTime.utc(nowDay.year + 1, day.month, day.day);
             diff = shifted.difference(today).inDays;
           }
           return diff.abs() <= 3;
@@ -68,7 +72,8 @@ class ExplorePageController {
             mediaSource: contentExtractor.resolveOverviewMediaSource(item),
             timeLabel: _buildOnThisDayLabel(
               item.createdAt,
-              now: now,
+              nowDay: nowDay,
+              boundary: boundary,
               l10n: l10n,
             ),
           ),
@@ -81,17 +86,18 @@ class ExplorePageController {
   /// 同月同日写“X年前的今天”；其余（前后几天、同月）写具体日期。
   String _buildOnThisDayLabel(
     DateTime createdAt, {
-    required DateTime now,
+    required DateTime nowDay,
+    required DayBoundary boundary,
     required AppLocalizations l10n,
   }) {
-    final localCreated = createdAt.toLocal();
-    final yearDiff = now.year - localCreated.year;
+    final createdDay = boundary.dayOf(createdAt);
+    final yearDiff = nowDay.year - createdDay.year;
     if (yearDiff > 0 &&
-        localCreated.month == now.month &&
-        localCreated.day == now.day) {
+        createdDay.month == nowDay.month &&
+        createdDay.day == nowDay.day) {
       return l10n.exploreOnThisDayYearsAgo(yearDiff);
     }
-    return l10n.formatFullDate(localCreated);
+    return l10n.formatFullDate(createdDay);
   }
 
   /// 标签频次统计 + 最近关联日记定位（日记本统计页复用后再按次数取前几个）。

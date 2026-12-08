@@ -397,20 +397,16 @@ class DiaryStatsTool extends AiTool {
     final diaries = queried.diaries;
     final privacy = context.prefs.privacy;
     final stats = AiRecapStats.of(diaries);
+    final boundary = context.diaryBoundary;
     final days = <DateTime>{
-      for (final diary in diaries)
-        DateTime(
-          diary.createdAt.year,
-          diary.createdAt.month,
-          diary.createdAt.day,
-        ),
+      for (final diary in diaries) boundary.dayOf(diary.createdAt),
     };
     final to = args['to'] as DateTime?;
     final groupBy = args['group_by'] as String? ?? 'none';
     final groups = <String, ({int entries, int words})>{};
     if (groupBy != 'none') {
       for (final diary in diaries) {
-        final key = _periodKey(diary.createdAt, groupBy);
+        final key = _periodKey(boundary.dayOf(diary.createdAt), groupBy);
         final previous = groups[key] ?? (entries: 0, words: 0);
         groups[key] = (
           entries: previous.entries + 1,
@@ -426,10 +422,10 @@ class DiaryStatsTool extends AiTool {
         'words': stats.words,
         'days_written': days.length,
         'longest_streak_days': ExploreStatsBuilder.longestStreak(days),
-        if (to == null || !to.isBefore(context.today))
+        if (to == null || !to.isBefore(context.diaryToday))
           'current_streak_days': ExploreStatsBuilder.currentStreak({
             for (final day in days) exploreDayKey(day),
-          }, context.now),
+          }, context.diaryToday),
         if (privacy.sendMood)
           'top_moods': [
             for (final (mood, count) in stats.moods)
@@ -565,6 +561,7 @@ Future<({List<AiContextDiary> diaries, NotebookView? notebook})> _query(
           notebook,
           tree: tree,
           unassignedChapterOnly: true,
+          boundary: context.diaryBoundary,
         );
       } else {
         final chapter = aiResolveNotebookChapter(
@@ -575,15 +572,21 @@ Future<({List<AiContextDiary> diaries, NotebookView? notebook})> _query(
           notebook,
           tree: tree,
           chapterId: chapter.id,
+          boundary: context.diaryBoundary,
         );
       }
     } else {
-      scope = notebookStatsScope(notebook, tree: tree);
+      scope = notebookStatsScope(
+        notebook,
+        tree: tree,
+        boundary: context.diaryBoundary,
+      );
     }
   }
+  final boundary = context.diaryBoundary;
   final diaries = await database.getAiContextDiaries(
-    start: from,
-    end: to == null ? null : DateTime(to.year, to.month, to.day + 1),
+    start: from == null ? null : boundary.dayStart(from),
+    end: to == null ? null : boundary.dayEndExclusive(to),
     scope: scope,
     requiredTagIds: tagIds,
     keywords: keywords,

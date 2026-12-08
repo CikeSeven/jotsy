@@ -40016,6 +40016,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit anniversary'**
   String get aiToolUpdateAnniversary;
+
+  /// Overnight clock time formatted with a next-day prefix when a custom day start hour is active.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day {time}'**
+  String dayStartNextDayTime(String time);
+
+  /// Settings row and page title for configuring the custom start-of-day boundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Start of day'**
+  String get settingsDayStartTitle;
+
+  /// Value label when the start-of-day boundary is at midnight (default).
+  ///
+  /// In en, this message translates to:
+  /// **'00:00 (Default)'**
+  String get settingsDayStartMidnightValue;
+
+  /// Group title for choosing the start-of-day cutoff hour.
+  ///
+  /// In en, this message translates to:
+  /// **'Day boundary'**
+  String get settingsDayStartHourGroup;
+
+  /// Explanatory footer for the start-of-day hour selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries written after midnight and before this time stay on the previous day. Stored timestamps are never modified.'**
+  String get settingsDayStartHourFooter;
+
+  /// Badge showing the equivalent extended clock length such as 28-hour clock.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}-hour clock'**
+  String settingsDayStartExtendedHint(int hours);
+
+  /// Group title for choosing which modules follow the custom day boundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to'**
+  String get settingsDayStartScopeGroup;
+
+  /// Footer explaining module scope and reminder alarm behavior.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which parts of the app follow this boundary. Scheduled reminder alarms still fire at real clock time.'**
+  String get settingsDayStartScopeFooter;
+
+  /// Scope toggle title for applying the day boundary to diaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Diaries'**
+  String get settingsDayStartScopeDiaries;
+
+  /// Scope toggle subtitle listing diary features affected by the day boundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries, timeline, calendar, day moods, stats and templates'**
+  String get settingsDayStartScopeDiariesSubtitle;
+
+  /// Scope toggle title for applying the day boundary to to-dos, habits and focus.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos, habits & focus'**
+  String get settingsDayStartScopeTodos;
+
+  /// Scope toggle subtitle listing to-do features affected by the day boundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Today view, overdue dates, habit streaks and focus logs'**
+  String get settingsDayStartScopeTodosSubtitle;
+
+  /// Group title for choosing how post-midnight times in the previous logical day are displayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Overnight time display'**
+  String get settingsDayStartTimeDisplayGroup;
+
+  /// Option label for 24+ extended hour notation.
+  ///
+  /// In en, this message translates to:
+  /// **'24+ hour (25:30)'**
+  String get settingsDayStartTimeDisplayExtended;
+
+  /// Option label for next-day prefixed clock notation.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day (Next day 01:30)'**
+  String get settingsDayStartTimeDisplayNextDay;
+
+  /// Header label for the live start-of-day preview card.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get settingsDayStartPreviewTitle;
+
+  /// Preview text when the day boundary is midnight.
+  ///
+  /// In en, this message translates to:
+  /// **'01:30 on Dec 9 belongs to Dec 9 as usual.'**
+  String get settingsDayStartPreviewMidnight;
+
+  /// Preview text showing how an overnight entry is grouped and formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} on Dec 9 belongs to Dec 8, shown as {example}.'**
+  String settingsDayStartPreviewShifted(String time, String example);
+
+  /// Preview notice when a custom hour is picked but all scopes are turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable at least one scope below for this boundary to take effect.'**
+  String get settingsDayStartScopeNoneActive;
+
+  /// Settings home subtitle when custom day start applies only to diaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Diaries only'**
+  String get settingsDayStartTileSubtitleDiariesOnly;
+
+  /// Settings home subtitle when custom day start applies only to to-dos, habits and focus.
+  ///
+  /// In en, this message translates to:
+  /// **'To-dos, habits & focus only'**
+  String get settingsDayStartTileSubtitleTodosOnly;
+
+  /// Informational hint shown when a chosen publish time falls in the overnight spillover window.
+  ///
+  /// In en, this message translates to:
+  /// **'With day start at {cutoff}, this counts as {day}.'**
+  String publishTimeBelongsToDayHint(String cutoff, String day);
 }
 
 class _AppLocalizationsDelegate

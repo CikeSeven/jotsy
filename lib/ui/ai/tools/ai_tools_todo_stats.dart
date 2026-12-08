@@ -76,14 +76,18 @@ class TodoStatsTool extends AiTool {
     final checkins = habits.isEmpty
         ? const <TodoCheckinRow>[]
         : await database.watchAllTodoCheckins().first;
+    final todoBoundary = context.todoBoundary;
+    final todoToday = context.todoToday;
     final board = TodoHabitBoard.build(
       habits: habits,
       checkins: checkins,
-      today: context.today,
+      today: todoToday,
+      boundary: todoBoundary,
     );
     final moments = TodoHabitCalendarIndex.build(
       habits: habits,
       checkins: checkins,
+      boundary: todoBoundary,
     ).allMoments;
     final completions = await database.watchTodoCompletionTimes().first;
     final focus = focusOn
@@ -95,7 +99,8 @@ class TodoStatsTool extends AiTool {
       moments: moments,
       completions: completions,
       focus: focus,
-      today: context.today,
+      today: todoToday,
+      boundary: todoBoundary,
     );
     final period = achievements.period(range);
     final milestones = TodoMilestoneBoard.build(

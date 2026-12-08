@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/settings_service.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/todo_settings.dart';
 import '../viewmodels/todo_calendar_index.dart';
 
@@ -60,24 +62,26 @@ class TodoTodayNotifier extends Notifier<DateTime> {
   @override
   DateTime build() {
     final now = ref.watch(todoNowProvider)();
+    final boundary = ref.watch(todoDayBoundaryProvider);
     ref.onDispose(() => _midnight?.cancel());
-    _scheduleAfter(now);
-    return DateTime(now.year, now.month, now.day);
+    _scheduleAfter(now, boundary);
+    return boundary.dayOf(now);
   }
 
-  /// 按此刻的时间重算“今天”（日期没变时不通知），并重排下一次零点。
+  /// 按此刻的时间重算“今天”（日期没变时不通知），并重排下一次切日计时。
   void refresh() {
     final now = ref.read(todoNowProvider)();
-    final today = DateTime(now.year, now.month, now.day);
+    final boundary = ref.read(todoDayBoundaryProvider);
+    final today = boundary.dayOf(now);
     if (today != state) state = today;
-    _scheduleAfter(now);
+    _scheduleAfter(now, boundary);
   }
 
-  void _scheduleAfter(DateTime now) {
+  void _scheduleAfter(DateTime now, DayBoundary boundary) {
     _midnight?.cancel();
-    final next = DateTime(now.year, now.month, now.day + 1);
-    // 多等一秒：计时器可能比墙钟早几毫秒触发，落在零点之前就白跑一次。
-    // 用日历分量算下一个零点，跨夏令时切换的那天也落在当地零点。
+    final next = boundary.nextRolloverAfter(now);
+    // 多等一秒：计时器可能比墙钟早几毫秒触发，落在切日点之前就白跑一次。
+    // 用日历分量算下一个切日点，跨夏令时切换的那天也落在当地分界时刻。
     _midnight = Timer(
       next.difference(now) + const Duration(seconds: 1),
       refresh,

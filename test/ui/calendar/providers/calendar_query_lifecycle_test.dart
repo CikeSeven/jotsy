@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/ui/calendar/providers/calendar_diary_providers.dart';
 import 'package:node_diary/utils/provider_retention.dart';
@@ -108,8 +109,10 @@ class _EmptyDatabase extends AppDatabase {
   ) => Stream.value([]);
 
   @override
-  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(DateTime day) =>
-      Stream.value([]);
+  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) => Stream.value([]);
 
   @override
   Stream<List<DiaryWithTags>> watchDiariesCreatedInRanges(

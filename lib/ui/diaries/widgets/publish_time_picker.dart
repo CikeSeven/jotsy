@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/day_start_settings.dart';
 import '../../../utils/date_picker_range.dart';
+import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../widgets/day_boundary_scope.dart';
 
 /// 依次弹出日期、时间选择器，返回新的发表时间（精确到分钟）。
 ///
@@ -15,10 +20,15 @@ import '../../../utils/date_picker_range.dart';
 /// 任一步取消或 [context] 已卸载时返回 null。选回 [current] 所在的那一分钟
 /// 时原样返回 [current]：选择器只到分钟，若换成整分值会抹掉原有秒数，让
 /// 调用方把"打开后直接确认"误判为修改。
+///
+/// 当跨日分界启用且用户改选的时刻落在跨日延续时段（`00:00 <= t < startHour`）
+/// 时，弹出轻提示说明该篇实际归入的逻辑日期。
 Future<DateTime?> showPublishTimePicker(
   BuildContext context, {
   required DateTime current,
+  DayBoundary? boundary,
 }) async {
+  final effectiveBoundary = boundary ?? DiaryDayBoundaryScope.read(context);
   final local = current.toLocal();
   final currentDate = DateUtils.dateOnly(local);
   final lastDate = DateUtils.dateOnly(DateTime.now());
@@ -66,5 +76,22 @@ Future<DateTime?> showPublishTimePicker(
     local.hour,
     local.minute,
   );
-  return picked == currentMinute ? current : picked;
+  if (picked == currentMinute) {
+    return current;
+  }
+  if (effectiveBoundary.isOvernight(picked)) {
+    final l10n = context.l10n;
+    final cutoff =
+        '${effectiveBoundary.startHour.toString().padLeft(2, '0')}:00';
+    final dayLabel = l10n.formatMonthDay(effectiveBoundary.dayOf(picked));
+    unawaited(
+      HomeHintVisibilityScope.showTrackedSnackBar(
+        context: context,
+        snackBar: SnackBar(
+          content: Text(l10n.publishTimeBelongsToDayHint(cutoff, dayLabel)),
+        ),
+      ),
+    );
+  }
+  return picked;
 }

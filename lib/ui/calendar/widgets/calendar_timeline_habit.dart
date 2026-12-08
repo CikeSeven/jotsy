@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/expressive_surfaces.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/todo_reminders/todo_habit_format.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../../todos/viewmodels/todo_habit_board.dart';
@@ -22,6 +22,7 @@ CalendarRailEntry calendarHabitRailEntry(
   BuildContext context,
   TodoHabitMoment moment, {
   required ValueChanged<String> onOpen,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   return CalendarRailEntry(
     id: 'habit_${moment.key}',
@@ -30,6 +31,7 @@ CalendarRailEntry calendarHabitRailEntry(
     child: CalendarTimelineHabitTile(
       moment: moment,
       onTap: () => onOpen(moment.todoId),
+      boundary: boundary,
     ),
   );
 }
@@ -209,10 +211,12 @@ class CalendarTimelineHabitTile extends StatelessWidget {
     super.key,
     required this.moment,
     required this.onTap,
+    this.boundary = DayBoundary.midnight,
   });
 
   final TodoHabitMoment moment;
   final VoidCallback onTap;
+  final DayBoundary boundary;
 
   @override
   Widget build(BuildContext context) {
@@ -223,9 +227,7 @@ class CalendarTimelineHabitTile extends StatelessWidget {
     final minute = moment.minute;
     final trailing = minute == null
         ? l10n.todoHabitBackfilled
-        : DateFormat.Hm(
-            l10n.localeName,
-          ).format(DateTime(2000, 1, 1, minute ~/ 60, minute % 60));
+        : l10n.formatLogicalMinuteOfDay(minute, boundary: boundary);
 
     return InkWell(
       onTap: onTap,

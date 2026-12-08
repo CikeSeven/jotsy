@@ -6,6 +6,7 @@ import '../../../app/theme/app_radii.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../diaries/models/time_capsule.dart';
 import '../../diaries/widgets/tag_filter_chip.dart';
 import '../../widgets/expressive_icon_swap.dart';
@@ -132,7 +133,9 @@ class NotebookAddDiaryRow extends StatelessWidget {
         ? ''
         : diary.contentText.replaceAll(RegExp(r'\s+'), ' ').trim();
     final checked = selected || alreadyIn;
-    final eyebrow = l10n.formatFullDate(diary.createdAt.toLocal());
+    final eyebrow = l10n.formatFullDate(
+      DiaryDayBoundaryScope.of(context).dayOf(diary.createdAt),
+    );
     final muted = scheme.onSurfaceVariant;
     // 玻璃时未勾选的行为玻璃底色 + 玻璃描边（随勾选淡出），勾选色不变；
     // 经典时原样。

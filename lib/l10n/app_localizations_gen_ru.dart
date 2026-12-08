@@ -26633,4 +26633,85 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get aiToolUpdateAnniversary => 'Изменить памятную дату';
+
+  @override
+  String dayStartNextDayTime(String time) {
+    return '+1д $time';
+  }
+
+  @override
+  String get settingsDayStartTitle => 'Начало нового дня';
+
+  @override
+  String get settingsDayStartMidnightValue => '00:00 (по умолчанию)';
+
+  @override
+  String get settingsDayStartHourGroup => 'Граница смены дня';
+
+  @override
+  String get settingsDayStartHourFooter =>
+      'Записи, сделанные после полуночи до этого времени, относятся к предыдущему дню. Исходные метки времени не меняются.';
+
+  @override
+  String settingsDayStartExtendedHint(int hours) {
+    return '$hours-часовой формат';
+  }
+
+  @override
+  String get settingsDayStartScopeGroup => 'Область действия';
+
+  @override
+  String get settingsDayStartScopeFooter =>
+      'Выберите, на какие разделы действует граница дня. Запланированные напоминания по-прежнему срабатывают по обычному времени.';
+
+  @override
+  String get settingsDayStartScopeDiaries => 'Дневники';
+
+  @override
+  String get settingsDayStartScopeDiariesSubtitle =>
+      'Записи, лента, календарь, настроение дня, статистика и шаблоны';
+
+  @override
+  String get settingsDayStartScopeTodos => 'Задачи, привычки и фокус';
+
+  @override
+  String get settingsDayStartScopeTodosSubtitle =>
+      'Раздел «Сегодня», просрочки, серии привычек и статистика фокуса';
+
+  @override
+  String get settingsDayStartTimeDisplayGroup => 'Отображение ночного времени';
+
+  @override
+  String get settingsDayStartTimeDisplayExtended => '24+ часа (25:30)';
+
+  @override
+  String get settingsDayStartTimeDisplayNextDay => 'С пометкой (+1д 01:30)';
+
+  @override
+  String get settingsDayStartPreviewTitle => 'Пример';
+
+  @override
+  String get settingsDayStartPreviewMidnight =>
+      '01:30 9 декабря относится к 9 декабря как обычно.';
+
+  @override
+  String settingsDayStartPreviewShifted(String time, String example) {
+    return '$time 9 декабря относится к 8 декабря и отображается как $example.';
+  }
+
+  @override
+  String get settingsDayStartScopeNoneActive =>
+      'Включите хотя бы одну область ниже, чтобы граница начала действовать.';
+
+  @override
+  String get settingsDayStartTileSubtitleDiariesOnly => 'Только дневники';
+
+  @override
+  String get settingsDayStartTileSubtitleTodosOnly =>
+      'Только задачи, привычки и фокус';
+
+  @override
+  String publishTimeBelongsToDayHint(String cutoff, String day) {
+    return 'При начале дня в $cutoff запись относится к $day.';
+  }
 }

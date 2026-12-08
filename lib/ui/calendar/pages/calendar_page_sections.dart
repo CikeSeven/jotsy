@@ -91,7 +91,7 @@ extension _CalendarPageSections on _CalendarPageState {
     bool headerArrows = true,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final today = DateUtils.dateOnly(now);
+    final today = ref.watch(diaryTodayProvider);
     final focusedMonth = DateTime(_focusedMonth.year, _focusedMonth.month);
     final year = _focusedMonth.year;
     final range = _yearMode ? null : _range;
@@ -103,13 +103,13 @@ extension _CalendarPageSections on _CalendarPageState {
             summaries,
             start: DateTime(year),
             end: DateTime(year + 1),
-            now: now,
+            now: today,
             moodOptions: moodOptions,
           )
         : CalendarMonthStats.compute(
             summaries,
             month: focusedMonth,
-            now: now,
+            now: today,
             moodOptions: moodOptions,
           );
     // 卡片内左右只留 4（加上卡片距页面的 8，日期格与下方区块的 12 对齐），

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/widgets/app_page_background.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../models/gallery_level.dart';
 
 /// 媒体画廊一组的日期标题：随网格一起滚动（不吸顶），画在页面背景上。
@@ -46,13 +48,14 @@ class GalleryGroupHeader extends StatelessWidget {
     DateTime date,
     GalleryLevel level, {
     DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final locale = l10n.localeName;
-    final today = now ?? DateTime.now();
+    final today = boundary.dayOf(now ?? DateTime.now());
     switch (level) {
       case GalleryLevel.day:
         final day = DateTime(date.year, date.month, date.day);
-        final todayKey = DateTime(today.year, today.month, today.day);
+        final todayKey = today;
         final relative = day == todayKey
             ? l10n.calendarRelativeToday
             : day == DateTime(today.year, today.month, today.day - 1)
@@ -89,7 +92,12 @@ class GalleryGroupHeader extends StatelessWidget {
     final textTheme = theme.textTheme;
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
-    final labels = labelsFor(l10n, date, level);
+    final labels = labelsFor(
+      l10n,
+      date,
+      level,
+      boundary: DiaryDayBoundaryScope.of(context),
+    );
     final titleStyle = switch (level) {
       GalleryLevel.day => textTheme.titleSmall,
       GalleryLevel.month => textTheme.titleMedium,

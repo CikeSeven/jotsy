@@ -20,6 +20,7 @@ import '../../mind_maps/controllers/mind_map_ai_session.dart';
 import '../../mind_maps/sections/mind_map_ai_sheet.dart';
 import '../../mind_maps/pages/mind_map_editor_page.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/new_diary_draft.dart';
 import 'diary_card_menu_flows.dart';
 import 'diary_editor_controller.dart';
@@ -189,6 +190,7 @@ Future<void> saveMindMapAsDiary(
       ),
       timeCapsulesEnabled: features.timeCapsules,
       notebooksEnabled: features.notebooks,
+      dayBoundary: ref.read(diaryDayBoundaryProvider),
     );
   } catch (error) {
     debugPrint('Saving mind map as diary failed: $error');

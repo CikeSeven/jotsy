@@ -20,6 +20,7 @@ import '../../home/widgets/home_bar/home_top_bar_surface.dart';
 import '../../notebooks/providers/notebook_insights_providers.dart';
 import '../../settings/pages/explore_layout_page.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/delayed_loading_gate.dart';
 import '../../widgets/expressive_entrance.dart';
 import '../../widgets/page_header.dart';
@@ -97,6 +98,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     final layout = ref.watch(exploreLayoutProvider);
     final period = ref.watch(explorePeriodProvider);
     final features = ref.watch(appFeaturesProvider);
+    // 跨过日记分界点时触发重建，确保探索页的“今日 / 本周 / 那年今日”实时切换。
+    ref.watch(diaryTodayProvider);
     final firstWeekday = watchGoalFirstWeekday(context, ref);
     bool visible(ExploreModuleId id) {
       final config = layout.module(id);

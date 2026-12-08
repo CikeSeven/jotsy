@@ -123,7 +123,7 @@ class CreateTodoTool extends AiTool {
     // 与详情页同一口径：设提醒或重复时没有截止日就定为今天。
     var datedToday = false;
     if (date == null && (wantsRepeat || reminderArgs.isNotEmpty)) {
-      date = context.today;
+      date = context.todoToday;
       datedToday = true;
     }
     var reminders = aiTodoReminders(reminderArgs, hasDueTime: minute != null);
@@ -320,7 +320,7 @@ class UpdateTodosTool extends AiTool {
         );
       }
       if (newDate == null && (wantsRepeat || wantsReminders)) {
-        newDate = context.today;
+        newDate = context.todoToday;
         datedToday = true;
       }
       planned[row.todoId] = (

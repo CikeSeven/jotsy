@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../app_surface/widgets/app_card_surface.dart';
 import '../../../app_surface/widgets/app_glass_field.dart';
 import '../../../widgets/app_modal/app_modal_bottom_sheet.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../viewmodels/diary_comment_timeline.dart';
 
 /// 重叠引用选择面板的返回动作：跳到某条评论，或为这段文字追加一条新评论。
@@ -205,7 +206,11 @@ class _QuotePickerTile extends StatelessWidget {
     final bodyText = comment.content.replaceAll(RegExp(r'\s+'), ' ').trim();
     final meta = <String>[
       diaryCommentRelativeLabel(l10n, diaryCreatedAt, comment.createdAt),
-      l10n.formatPreciseDateTime(comment.createdAt, DateTime.now()),
+      l10n.formatPreciseDateTime(
+        comment.createdAt,
+        DateTime.now(),
+        boundary: DiaryDayBoundaryScope.of(context),
+      ),
     ].join(' · ');
 
     return AppCardSurface(

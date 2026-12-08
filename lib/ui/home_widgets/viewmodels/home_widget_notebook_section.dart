@@ -8,6 +8,7 @@ import 'dart:ui' show Brightness, Color;
 
 import '../../../app/theme/app_color_scheme.dart';
 import '../../../core/database/app_database.dart' show NotebookGoalPeriod;
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../notebooks/viewmodels/notebook_goal_progress.dart';
 import 'home_widget_data_source.dart';
@@ -19,6 +20,7 @@ List<Map<String, Object?>> buildHomeWidgetNotebooksSection({
   required List<HomeWidgetNotebookSummary> notebooks,
   required int firstWeekday,
   required String? Function(String source) localImage,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   return <Map<String, Object?>>[
     for (final summary in notebooks)
@@ -28,6 +30,7 @@ List<Map<String, Object?>> buildHomeWidgetNotebooksSection({
         l10n: l10n,
         firstWeekday: firstWeekday,
         localImage: localImage,
+        boundary: boundary,
       ),
   ];
 }
@@ -38,6 +41,7 @@ Map<String, Object?> _notebook(
   required AppLocalizations l10n,
   required int firstWeekday,
   required String? Function(String source) localImage,
+  required DayBoundary boundary,
 }) {
   final nb = summary.notebook;
   final coverPath = nb.coverPath == null ? null : localImage(nb.coverPath!);
@@ -62,6 +66,7 @@ Map<String, Object?> _notebook(
       summary.entryCreatedAts,
       now: now,
       firstWeekday: firstWeekday,
+      boundary: boundary,
     );
     goalJson = <String, Object?>{
       'period': goal.period.name,
@@ -88,7 +93,9 @@ Map<String, Object?> _notebook(
       'target': progress.target,
     };
   }
-  final last = summary.lastEntryAt?.toLocal();
+  final last = summary.lastEntryAt == null
+      ? null
+      : boundary.dayOf(summary.lastEntryAt!);
   return <String, Object?>{
     'id': nb.id,
     'name': nb.name,

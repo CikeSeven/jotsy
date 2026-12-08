@@ -15,6 +15,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../explore/models/explore_module_data.dart';
 import '../../explore/models/explore_module_options.dart';
@@ -87,25 +88,26 @@ Map<String, Object?> buildHomeWidgetStatsSection({
   required int firstWeekday,
   required (int, DateTime?) streak,
   int? longestStreak,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
-  final today = DateTime(now.year, now.month, now.day);
-  final heatStart = homeWidgetHeatStart(now, firstWeekday);
+  final today = boundary.dayOf(now);
+  final heatStart = homeWidgetHeatStart(today, firstWeekday);
   final days = <String, ({int entries, int words})>{};
   var monthEntries = 0;
   var monthWords = 0;
   var yearEntries = 0;
   for (final marker in markers) {
     if (_sealed(marker, now)) continue;
-    final created = marker.createdAt.toLocal();
+    final created = boundary.dayOf(marker.createdAt);
     final key = homeWidgetDayKey(created);
     final day = days[key];
     days[key] = (
       entries: (day?.entries ?? 0) + 1,
       words: (day?.words ?? 0) + marker.wordCount,
     );
-    if (created.year == now.year) {
+    if (created.year == today.year) {
       yearEntries += 1;
-      if (created.month == now.month) {
+      if (created.month == today.month) {
         monthEntries += 1;
         monthWords += marker.wordCount;
       }
@@ -138,7 +140,7 @@ Map<String, Object?> buildHomeWidgetStatsSection({
       .clamp(streakDays, 100000);
   final monthEntriesText = decimal.format(monthEntries);
   final monthWordsText = _words(monthWords, l10n.localeName);
-  final halfYearStart = DateTime(now.year, now.month - 5);
+  final halfYearStart = DateTime(today.year, today.month - 5);
   String shortMonth(DateTime date) => l10n.isZh
       ? '${date.month}月'
       : DateFormat.MMM(l10n.localeName).format(date);
@@ -146,7 +148,7 @@ Map<String, Object?> buildHomeWidgetStatsSection({
     'streak': streakDays,
     'longestStreak': best,
     if (streakEnd != null) 'streakEnd': homeWidgetDayKey(streakEnd),
-    'month': '${now.year}-${now.month.toString().padLeft(2, '0')}',
+    'month': '${today.year}-${today.month.toString().padLeft(2, '0')}',
     'monthEntries': monthEntriesText,
     'monthEntriesCount': monthEntries,
     'monthWords': monthWordsText,
@@ -154,9 +156,9 @@ Map<String, Object?> buildHomeWidgetStatsSection({
       monthEntriesText,
       monthWordsText,
     ),
-    'year': now.year,
+    'year': today.year,
     'yearEntries': decimal.format(yearEntries),
-    'halfYearRange': '${shortMonth(halfYearStart)} — ${shortMonth(now)}',
+    'halfYearRange': '${shortMonth(halfYearStart)} — ${shortMonth(today)}',
     'heat': <String, Object?>{
       'start': homeWidgetDayKey(heatStart),
       'entries': entryLevels.toString(),
@@ -168,10 +170,12 @@ Map<String, Object?> buildHomeWidgetStatsSection({
 /// 写下这些日记的日子（连续记录的输入），未到期的胶囊不算。
 Set<String> homeWidgetWrittenDays(
   Iterable<DiaryCalendarMarker> markers,
-  DateTime now,
-) => <String>{
+  DateTime now, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) => <String>{
   for (final marker in markers)
-    if (!_sealed(marker, now)) homeWidgetDayKey(marker.createdAt.toLocal()),
+    if (!_sealed(marker, now))
+      homeWidgetDayKey(boundary.dayOf(marker.createdAt)),
 };
 
 bool _sealed(DiaryCalendarMarker marker, DateTime now) {

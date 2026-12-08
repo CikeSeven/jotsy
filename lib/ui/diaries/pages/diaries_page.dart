@@ -585,7 +585,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         }
         _currentVisualSortMode = visualSortMode;
         _timelineController.syncReversed(isTimelineAscending, notify: false);
-        final ignorePinned = isTimeline && !isBookOrder;
+        final ignorePinned = isTimeline;
         final currentPagingSignature = _buildPagingSignature(
           filterState,
           sortMode: querySortMode,
@@ -646,8 +646,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         // 时间线置顶横条在页面层订阅并拆成独立 SliverToBoxAdapter：
         // 1) 同范围切换排序时不丢旧缓存，避免首帧闪空；
         // 2) 不进 SliverList，滚回最顶/最底时不受长列表估算修正影响而闪现。
-        final pinnedQuery =
-            isTimeline && !isBookOrder && timelineBehavior.pinned
+        final pinnedQuery = isTimeline && timelineBehavior.pinned
             ? DiaryPageQuery(
                 keyword: filterState.keyword.trim(),
                 requiredTagIds: filterState.selectedTagIds.toList()..sort(),
@@ -1168,6 +1167,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
                       sectionHeaderBuilder: _bookSectionHeaders(
                         scopeResolution,
                         displayedItems,
+                        hasMore: hasMoreDiaries,
                       ),
                       // 日记本里没筛选时的空列表：“这本还空着”。
                       emptyState:
@@ -1641,8 +1641,9 @@ class _DiariesPage extends ConsumerState<DiariesPage>
   /// 其他情况不多一条查询。
   Widget? Function(BuildContext, int)? _bookSectionHeaders(
     HomeNotebookScopeResolution resolution,
-    List<DiaryWithTags> displayedItems,
-  ) {
+    List<DiaryWithTags> displayedItems, {
+    required bool hasMore,
+  }) {
     final notebook = resolution.notebook;
     if (notebook == null ||
         !notebook.isManual ||
@@ -1663,6 +1664,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
       diaries: displayedItems,
       chapters: notebook.payload.chapters,
       entryChapters: entryChapters,
+      hasMore: hasMore,
     );
   }
 

@@ -63,7 +63,7 @@ mixin _AppDatabaseDiaryListQueries
     );
     sql.writeln(
       bookScope != null
-          ? _bookOrderBySql()
+          ? _bookOrderBySql(ignorePinned: ignorePinned)
           : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned),
     );
     if (limit != null) {
@@ -105,7 +105,7 @@ JOIN diaries d ON d.id = page.id
 LEFT JOIN diary_tags dt ON dt.diary_id = d.id
 LEFT JOIN tags t ON t.id = dt.tag_id
 GROUP BY d.id
-${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned)}
+${bookScope != null ? _bookOrderBySql(prefix: 'page.', ignorePinned: ignorePinned) : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned)}
 ''');
 
     return customSelect(
@@ -127,7 +127,7 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
   /// 监听当前筛选与范围内的置顶日记（时间线顶部置顶横条用）。
   ///
   /// 走与 [watchDiaries] 相同的范围、关键词、标签与私密排除口径，只额外限定
-  /// `d.is_pinned = 1` 并按时间顺序排序。
+  /// `d.is_pinned = 1`；成书顺序时按书序排列，其余按时间顺序排列。
   Stream<List<DiaryWithTags>> watchPinnedDiaries({
     String keyword = '',
     List<int> requiredTagIds = const <int>[],
@@ -141,9 +141,15 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
     final normalizedKeyword = keyword.trim();
     final normalizedTagIds = requiredTagIds.toSet().toList()..sort();
     final variables = <Variable<Object>>[];
-    final sql = StringBuffer(
-      'WITH diary_page AS (\n  SELECT d.id\n  FROM diaries d\n${_diaryScopeJoinSql(scope)}',
-    );
+    final bookScope = _bookOrderScope(scope);
+    final sql = StringBuffer('WITH diary_page AS (\n  SELECT d.id');
+    if (bookScope != null) {
+      sql.write(
+        ', ${_bookChapterRankSql(bookScope, variables)} AS chapter_rank, '
+        '${_bookPositionSql(bookScope, variables)} AS book_pos',
+      );
+    }
+    sql.write('\n  FROM diaries d\n${_diaryScopeJoinSql(scope)}');
     _writeActiveDiaryFilter(
       sql,
       variables,
@@ -155,7 +161,11 @@ ${bookScope != null ? _bookOrderBySql(prefix: 'page.') : _diaryOrderBySql(sortMo
       filter: filter,
     );
     sql.writeln('  AND d.is_pinned = 1');
-    sql.writeln(_diaryOrderBySql(sortMode, ignorePinned: true));
+    sql.writeln(
+      bookScope != null
+          ? _bookOrderBySql(ignorePinned: true)
+          : _diaryOrderBySql(sortMode, ignorePinned: true),
+    );
     sql.write('LIMIT ?\n');
     variables.add(Variable<int>(limit < 0 ? 0 : limit));
     sql.write('''
@@ -191,7 +201,7 @@ JOIN diaries d ON d.id = page.id
 LEFT JOIN diary_tags dt ON dt.diary_id = d.id
 LEFT JOIN tags t ON t.id = dt.tag_id
 GROUP BY d.id
-${_diaryOrderBySql(sortMode, ignorePinned: true)}
+${bookScope != null ? _bookOrderBySql(prefix: 'page.', ignorePinned: true) : _diaryOrderBySql(sortMode, ignorePinned: true)}
 ''');
 
     return customSelect(
@@ -322,7 +332,7 @@ ${_diaryOrderBySql(sortMode, ignorePinned: true)}
     );
     sql.writeln(
       bookScope != null
-          ? _bookOrderBySql()
+          ? _bookOrderBySql(ignorePinned: ignorePinned)
           : _diaryOrderBySql(sortMode, ignorePinned: ignorePinned),
     );
     return customSelect(
@@ -473,15 +483,16 @@ ORDER BY uses DESC, dt.tag_id ASC
   DiaryNotebookScope? _bookOrderScope(DiaryListScope scope) =>
       scope is DiaryNotebookScope && scope.bookOrder ? scope : null;
 
-  /// 成书顺序：章节序号 → 本内位置 → 创建时间 → 本地 id（全序，分页稳定）。
-  ///
-  /// 置顶不浮到最前：一本书的目录顺序是固定的，置顶是全局时间线上的概念，
-  /// 在这里插队会打乱章节。[prefix] 为空时引用同一层 SELECT 的列别名
-  /// （`chapter_rank` / `book_pos`，见 [_bookChapterRankSql] 与
-  /// [_bookPositionSql]）；外层查询传 `page.`，按 id 窗口带出的同一组键排序。
-  String _bookOrderBySql({String prefix = ''}) {
-    return 'ORDER BY ${prefix}chapter_rank ASC, ${prefix}book_pos ASC, '
-        'd.created_at ASC, d.id ASC';
+  /// 成书顺序：默认置顶在前，再按章节序号 → 本内位置 → 创建时间 → 本地 id
+  /// （全序，分页稳定）；[ignorePinned] 为 true 时（时间线主轴与置顶横条
+  /// 自身查询）跳过置顶前缀，保留原始章节与目录顺序。[prefix] 为空时引用
+  /// 同一层 SELECT 的列别名（`chapter_rank` / `book_pos`，见
+  /// [_bookChapterRankSql] 与 [_bookPositionSql]）；外层查询传 `page.`，
+  /// 按 id 窗口带出的同一组键排序。
+  String _bookOrderBySql({String prefix = '', bool ignorePinned = false}) {
+    final pinnedPrefix = ignorePinned ? '' : 'd.is_pinned DESC, ';
+    return 'ORDER BY $pinnedPrefix${prefix}chapter_rank ASC, '
+        '${prefix}book_pos ASC, d.created_at ASC, d.id ASC';
   }
 
   /// 生成列表排序子句：置顶在前，再按 [sortMode] 的依据与方向排序。

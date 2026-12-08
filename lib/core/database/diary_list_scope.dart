@@ -89,11 +89,12 @@ final class DiaryUnfiledScope extends DiaryListScope {
 /// - [chapterId] 只看这一章；[unassignedChapterOnly] 只看“未分章”：章节为
 ///   空，或指向已不在 [chapterOrder] 里的章节（与 `updateNotebook` 清理
 ///   悬空章节前的口径一致）。两者互斥；
-/// - [bookOrder] 为 true 时按成书顺序排：章节在 [chapterOrder] 里的先后
-///   （未分章与认不出的章节排最后），再按本子内的 `position`，最后按创建时间；
+/// - [bookOrder] 为 true 时按成书顺序排：默认置顶优先（除非查询传
+///   `ignorePinned: true`，如时间线主轴），再按章节在 [chapterOrder] 里的先后
+///   （未分章与认不出的章节排最后）、本子内的 `position` 与创建时间；
 ///   汇总子本时本子自己的日记在前，再按 [subNotebookIds] 的先后接上各子本
 ///   （子本内按它自己的位置），只因智能子本规则而在的排最后；此时列表的
-///   排序方式与置顶都不生效；
+///   排序方式不生效；
 /// - [chapterOrder] 来自日记本 payload 的章节列表（`NotebookPayload.chapterIds`）。
 ///
 /// 章节筛选只看本子自己的日记：选了章节时调用方不传子本（即使传了，章节

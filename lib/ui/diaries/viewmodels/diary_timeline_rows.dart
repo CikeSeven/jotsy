@@ -270,8 +270,8 @@ List<TimelineRow> buildTimelineRows({
       !otdDismissedToday &&
       otdItems.isNotEmpty;
 
-  // 1. 置顶横条（成书顺序下不显示；反向模式下位于视觉底端）
-  if (!isBookOrder && behavior.pinned && pinnedDiaries.isNotEmpty) {
+  // 1. 置顶横条（反向模式下位于视觉底端；成书顺序下同样在顶部独立展示）
+  if (behavior.pinned && pinnedDiaries.isNotEmpty) {
     rows.add(
       TimelinePinnedStripRow(
         diaries: pinnedDiaries.take(behavior.pinnedMax).toList(growable: false),

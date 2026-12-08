@@ -250,47 +250,75 @@ void main() {
       },
     );
 
-    test('book order emits chapter anchors and suppresses time inserts', () {
-      final now = DateTime(2026, 12, 5, 20, 0);
-      final d1 = _makeDiary(id: 1, createdAt: DateTime(2026, 12, 5, 9, 0));
-      final d2 = _makeDiary(id: 2, createdAt: DateTime(2026, 11, 14, 18, 0));
+    test(
+      'book order emits chapter anchors with pinned strip and suppresses time inserts',
+      () {
+        final now = DateTime(2026, 12, 5, 20, 0);
+        final d1 = _makeDiary(
+          id: 1,
+          createdAt: DateTime(2026, 12, 5, 9, 0),
+          pinned: true,
+        );
+        final d2 = _makeDiary(id: 2, createdAt: DateTime(2026, 11, 14, 18, 0));
 
-      final rows = buildTimelineRows(
-        diaries: <DiaryWithTags>[d1, d2],
-        style: const DiaryTimelineStyle(),
-        behavior: const DiaryTimelineBehavior(),
-        sortMode: DiarySortMode.createdDesc,
-        now: now,
-        firstWeekday: DateTime.monday,
-        isBookOrder: true,
-        isFiltered: false,
-        pinnedDiaries: <DiaryWithTags>[d1],
-        latestDraft: null,
-        otdItems: const <TimelineOtdItem>[],
-        otdDismissedToday: false,
-        monthSummaries: const <(int, int), TimelineMonthSummary>{},
-        streakDays: 5,
-        anniversaryIndex: null,
-        dayMoods: const <DateTime, DayMood>{},
-        todoIndex: null,
-        habitIndex: null,
-        todayHabitsDueCount: 0,
-        todosEnabled: true,
-        aiRecapAvailable: true,
-        bookChapters: <NotebookChapter>[
-          NotebookChapter(id: 'ch_1', title: 'Chapter One'),
-        ],
-        entryChapters: const <String, String?>{'d_1': 'ch_1', 'd_2': null},
-      );
+        final rows = buildTimelineRows(
+          diaries: <DiaryWithTags>[d1, d2],
+          style: const DiaryTimelineStyle(),
+          behavior: const DiaryTimelineBehavior(),
+          sortMode: DiarySortMode.createdDesc,
+          now: now,
+          firstWeekday: DateTime.monday,
+          isBookOrder: true,
+          isFiltered: false,
+          pinnedDiaries: <DiaryWithTags>[d1],
+          latestDraft: null,
+          otdItems: const <TimelineOtdItem>[],
+          otdDismissedToday: false,
+          monthSummaries: const <(int, int), TimelineMonthSummary>{},
+          streakDays: 5,
+          anniversaryIndex: null,
+          dayMoods: const <DateTime, DayMood>{},
+          todoIndex: null,
+          habitIndex: null,
+          todayHabitsDueCount: 0,
+          todosEnabled: true,
+          aiRecapAvailable: true,
+          bookChapters: <NotebookChapter>[
+            NotebookChapter(id: 'ch_1', title: 'Chapter One'),
+          ],
+          entryChapters: const <String, String?>{'d_1': 'ch_1', 'd_2': null},
+        );
 
-      expect(rows.whereType<TimelinePinnedStripRow>(), isEmpty);
-      expect(rows.whereType<TimelineMonthCardRow>(), isEmpty);
-      expect(rows.whereType<TimelineDateAnchorRow>(), isEmpty);
-      final chapters = rows.whereType<TimelineChapterAnchorRow>().toList();
-      expect(chapters.length, 2);
-      expect(chapters.first.chapterId, 'ch_1');
-      expect(chapters.last.chapterId, isNull);
-    });
+        final strips = rows.whereType<TimelinePinnedStripRow>().toList();
+        expect(strips.length, 1);
+        expect(strips.single.diaries.map((d) => d.diary.diaryId), <String>[
+          'd_1',
+        ]);
+        expect(rows.whereType<TimelineMonthCardRow>(), isEmpty);
+        expect(rows.whereType<TimelineDateAnchorRow>(), isEmpty);
+        final chapters = rows.whereType<TimelineChapterAnchorRow>().toList();
+        expect(chapters.length, 2);
+        expect(chapters.first.chapterId, 'ch_1');
+        expect(chapters.last.chapterId, isNull);
+
+        final rowsWithPinnedOff = buildTimelineRows(
+          diaries: <DiaryWithTags>[d1, d2],
+          style: const DiaryTimelineStyle(),
+          behavior: const DiaryTimelineBehavior(pinned: false),
+          sortMode: DiarySortMode.createdDesc,
+          now: now,
+          firstWeekday: DateTime.monday,
+          isBookOrder: true,
+          isFiltered: false,
+          pinnedDiaries: <DiaryWithTags>[d1],
+          bookChapters: <NotebookChapter>[
+            NotebookChapter(id: 'ch_1', title: 'Chapter One'),
+          ],
+          entryChapters: const <String, String?>{'d_1': 'ch_1', 'd_2': null},
+        );
+        expect(rowsWithPinnedOff.whereType<TimelinePinnedStripRow>(), isEmpty);
+      },
+    );
   });
 
   group('DiaryTimelinePostContent.of', () {

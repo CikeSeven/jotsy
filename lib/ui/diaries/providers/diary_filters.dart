@@ -387,7 +387,7 @@ final startupDiariesProvider =
         visualSortMode,
         reversed: reversedTimeline,
       );
-      if (isTimeline && !isBookOrder) {
+      if (isTimeline) {
         final behavior = DiaryCardStyleSettings.decode(
           settings.diaryCardStyleRaw,
         ).timelineBehavior;
@@ -415,7 +415,7 @@ final startupDiariesProvider =
             limit: diaryFirstPageSize,
             sortMode: querySortMode,
             scope: restored.scope,
-            ignorePinned: isTimeline && !isBookOrder,
+            ignorePinned: isTimeline,
           ),
         ),
       );

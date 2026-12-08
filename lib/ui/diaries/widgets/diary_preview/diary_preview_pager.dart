@@ -144,6 +144,7 @@ class _DiaryPreviewPagerState extends ConsumerState<DiaryPreviewPager> {
             scope: query.scope,
             matchComments: query.matchComments,
             includeArchived: query.includeArchived,
+            ignorePinned: query.ignorePinned,
             filter: query.filter,
           );
       if (!mounted) {

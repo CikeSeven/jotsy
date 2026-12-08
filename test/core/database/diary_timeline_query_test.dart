@@ -33,6 +33,7 @@ void main() {
     List<int> tagIds = const <int>[],
     DiarySortMode sortMode = DiarySortMode.updatedDesc,
     DiaryListScope scope = DiaryListScope.all,
+    bool ignorePinned = false,
   }) async {
     final items = await db
         .watchDiaries(
@@ -40,6 +41,7 @@ void main() {
           requiredTagIds: tagIds,
           sortMode: sortMode,
           scope: scope,
+          ignorePinned: ignorePinned,
         )
         .first;
     return items.map((item) => item.diary.diaryId).toList();
@@ -50,6 +52,7 @@ void main() {
     List<int> tagIds = const <int>[],
     DiarySortMode sortMode = DiarySortMode.updatedDesc,
     DiaryListScope scope = DiaryListScope.all,
+    bool ignorePinned = false,
   }) {
     return db
         .watchDiaryTimeline(
@@ -57,6 +60,7 @@ void main() {
           requiredTagIds: tagIds,
           sortMode: sortMode,
           scope: scope,
+          ignorePinned: ignorePinned,
         )
         .first;
   }
@@ -140,6 +144,29 @@ void main() {
       },
       <String, int>{ids['C']!: 0, ids['A']!: 1, ids['B']!: 2},
       reason: '未分章的序号等于章节数',
+    );
+
+    // 置顶未分章日记后：默认置顶排最前，ignorePinned 时仍停在原章节位置。
+    await db.pinDiary(ids['B']!);
+    final withPinned = await timeline(scope: scope);
+    expect(withPinned.map((entry) => entry.diaryId), <String>[
+      ids['B']!,
+      ids['C']!,
+      ids['A']!,
+    ]);
+    expect(
+      withPinned.map((entry) => entry.diaryId),
+      await listed(scope: scope),
+    );
+    final ignoringPinned = await timeline(scope: scope, ignorePinned: true);
+    expect(ignoringPinned.map((entry) => entry.diaryId), <String>[
+      ids['C']!,
+      ids['A']!,
+      ids['B']!,
+    ]);
+    expect(
+      ignoringPinned.map((entry) => entry.diaryId),
+      await listed(scope: scope, ignorePinned: true),
     );
   });
 

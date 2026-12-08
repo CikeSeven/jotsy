@@ -53,8 +53,13 @@ void main() {
     );
   }
 
-  Future<List<String>> titlesOf(DiaryListScope scope) async {
-    final rows = await db.watchDiaries(scope: scope).first;
+  Future<List<String>> titlesOf(
+    DiaryListScope scope, {
+    bool ignorePinned = false,
+  }) async {
+    final rows = await db
+        .watchDiaries(scope: scope, ignorePinned: ignorePinned)
+        .first;
     return rows.map((row) => row.diary.title).toList();
   }
 
@@ -150,21 +155,57 @@ void main() {
     });
 
     test(
-      'book order follows chapters then position, pinned not floated',
+      'book order floats pinned entries first unless ignorePinned is true',
       () async {
+        // 默认置顶优先（D 在最前），其余按章节与本内位置。
         expect(await titlesOf(scopeOf(bookOrder: true)), <String>[
-          'C',
           'D',
+          'C',
           'A',
           'B',
           'E',
         ]);
+        // 多篇置顶之间同样按书序排列：D（c1）在 A（c2）前，E（未分章）在最后。
+        await db.pinDiary(ids['E']!);
+        await db.pinDiary(ids['A']!);
+        expect(await titlesOf(scopeOf(bookOrder: true)), <String>[
+          'D',
+          'A',
+          'E',
+          'C',
+          'B',
+        ]);
+        // 时间线主轴传 ignorePinned 时保持原始书序，不跨章节插队。
+        expect(
+          await titlesOf(scopeOf(bookOrder: true), ignorePinned: true),
+          <String>['C', 'D', 'A', 'B', 'E'],
+        );
+        // 时间线置顶横条在书序范围内按书序返回置顶日记。
+        final pinnedStrip = await db
+            .watchPinnedDiaries(scope: scopeOf(bookOrder: true))
+            .first;
+        expect(pinnedStrip.map((row) => row.diary.title).toList(), <String>[
+          'D',
+          'A',
+          'E',
+        ]);
         // 普通排序下置顶仍然在前。
-        expect((await titlesOf(scopeOf())).first, 'D');
+        expect(
+          (await titlesOf(scopeOf())).take(3),
+          unorderedEquals(<String>['A', 'D', 'E']),
+        );
         expect(
           await titlesOf(DiaryNotebookScope(notebookId: book, bookOrder: true)),
+          <String>['A', 'D', 'E', 'B', 'C'],
+          reason: '没有章节顺序时置顶优先，组内按本内位置',
+        );
+        expect(
+          await titlesOf(
+            DiaryNotebookScope(notebookId: book, bookOrder: true),
+            ignorePinned: true,
+          ),
           <String>['A', 'B', 'C', 'D', 'E'],
-          reason: '没有章节顺序时按本内位置',
+          reason: '没有章节顺序且忽略置顶时按本内位置',
         );
       },
     );
@@ -176,26 +217,40 @@ void main() {
         scopeOf(bookOrder: true, unassigned: true),
         scopeOf(chapterId: 'c1', bookOrder: true),
       ]) {
-        for (final mode in DiarySortMode.values) {
-          final all = await db.watchDiaries(scope: scope, sortMode: mode).first;
-          final idsInOrder = await db.getActiveDiaryIds(
-            scope: scope,
-            sortMode: mode,
-          );
-          expect(idsInOrder, all.map((row) => row.diary.diaryId));
-          final paged = <String>[];
-          for (var offset = 0; offset < all.length + 2; offset += 2) {
-            final page = await db
+        for (final ignorePinned in const <bool>[false, true]) {
+          for (final mode in DiarySortMode.values) {
+            final all = await db
                 .watchDiaries(
                   scope: scope,
                   sortMode: mode,
-                  limit: 2,
-                  offset: offset,
+                  ignorePinned: ignorePinned,
                 )
                 .first;
-            paged.addAll(page.map((row) => row.diary.diaryId));
+            final idsInOrder = await db.getActiveDiaryIds(
+              scope: scope,
+              sortMode: mode,
+              ignorePinned: ignorePinned,
+            );
+            expect(idsInOrder, all.map((row) => row.diary.diaryId));
+            final paged = <String>[];
+            for (var offset = 0; offset < all.length + 2; offset += 2) {
+              final page = await db
+                  .watchDiaries(
+                    scope: scope,
+                    sortMode: mode,
+                    ignorePinned: ignorePinned,
+                    limit: 2,
+                    offset: offset,
+                  )
+                  .first;
+              paged.addAll(page.map((row) => row.diary.diaryId));
+            }
+            expect(
+              paged,
+              idsInOrder,
+              reason: '$scope $mode ignorePinned=$ignorePinned',
+            );
           }
-          expect(paged, idsInOrder, reason: '$scope $mode');
         }
       }
     });

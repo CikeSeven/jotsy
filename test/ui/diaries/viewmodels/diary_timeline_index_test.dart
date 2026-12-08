@@ -188,52 +188,103 @@ void main() {
     ]);
   });
 
-  test('book order labels chapters with the month as caption', () {
-    final index = DiaryTimelineIndex(
-      loaded: <DiaryWithTags>[
-        // 成书顺序不让置顶插队，也不标“置顶”。
-        loaded('a', created: DateTime(2026, 3, 1), pinned: true),
-        loaded('b', created: DateTime(2025, 1, 1)),
-      ],
-      timeline: <DiaryTimelineEntry>[
-        entry('a', created: DateTime(2026, 3, 1), chapterRank: 0),
-        entry('b', created: DateTime(2025, 1, 1), chapterRank: 0),
-        entry('c', created: DateTime(2024, 1, 1), chapterRank: 1),
-        entry('d', created: DateTime(2024, 2, 1), chapterRank: 2),
-      ],
-      hasMore: true,
-      sortMode: DiarySortMode.createdDesc,
-      bookOrder: true,
-      chapterTitles: const <String>['序章', '远行'],
-      l10n: zh,
-    );
+  test(
+    'book order labels pinned entries first and skips them in chapter sections',
+    () {
+      final index = DiaryTimelineIndex(
+        loaded: <DiaryWithTags>[
+          // 第 2 章的日记被置顶到最前：气泡标“置顶”，章节分段从非置顶开始。
+          loaded('p', created: DateTime(2026, 3, 1), pinned: true),
+          loaded('a', created: DateTime(2025, 1, 1)),
+        ],
+        timeline: <DiaryTimelineEntry>[
+          entry(
+            'p',
+            created: DateTime(2026, 3, 1),
+            pinned: true,
+            chapterRank: 1,
+          ),
+          entry('a', created: DateTime(2025, 1, 1), chapterRank: 0),
+          entry('c', created: DateTime(2024, 1, 1), chapterRank: 1),
+          entry('d', created: DateTime(2024, 2, 1), chapterRank: 2),
+        ],
+        hasMore: true,
+        sortMode: DiarySortMode.createdDesc,
+        bookOrder: true,
+        chapterTitles: const <String>['序章', '远行'],
+        l10n: zh,
+      );
 
-    expect(index.labelAt(0), const FastScrollLabel('序章', caption: '2026年3月'));
-    expect(index.labelAt(3).primary, zh.notebookChapterUnassigned);
-    expect(sectionsOf(index), <(int, String)>[
-      (0, '序章'),
-      (2, '远行'),
-      (3, zh.notebookChapterUnassigned),
-    ]);
-  });
+      expect(index.labelAt(0), FastScrollLabel(zh.diaryFastScrollPinned));
+      expect(index.labelAt(1), const FastScrollLabel('序章', caption: '2025年1月'));
+      expect(index.labelAt(3).primary, zh.notebookChapterUnassigned);
+      expect(sectionsOf(index), <(int, String)>[
+        (1, '序章'),
+        (2, '远行'),
+        (3, zh.notebookChapterUnassigned),
+      ]);
+    },
+  );
 
-  test('book order without chapters shows dates and no sections', () {
-    final index = DiaryTimelineIndex(
-      loaded: <DiaryWithTags>[
-        loaded('a', created: DateTime(2026, 3, 1)),
-        loaded('b', created: DateTime(2024, 1, 1)),
-      ],
-      timeline: null,
-      hasMore: false,
-      sortMode: DiarySortMode.createdDesc,
-      bookOrder: true,
-      chapterTitles: const <String>[],
-      l10n: zh,
-    );
+  test(
+    'book order with ignorePinned keeps chapter labels and sections for pinned entries',
+    () {
+      final index = DiaryTimelineIndex(
+        loaded: <DiaryWithTags>[
+          // 时间线主轴传 ignorePinned：置顶留在原章节位置并按章节标注。
+          loaded('a', created: DateTime(2026, 3, 1), pinned: true),
+          loaded('b', created: DateTime(2025, 1, 1)),
+        ],
+        timeline: <DiaryTimelineEntry>[
+          entry(
+            'a',
+            created: DateTime(2026, 3, 1),
+            pinned: true,
+            chapterRank: 0,
+          ),
+          entry('b', created: DateTime(2025, 1, 1), chapterRank: 0),
+          entry('c', created: DateTime(2024, 1, 1), chapterRank: 1),
+          entry('d', created: DateTime(2024, 2, 1), chapterRank: 2),
+        ],
+        hasMore: true,
+        sortMode: DiarySortMode.createdDesc,
+        bookOrder: true,
+        ignorePinned: true,
+        chapterTitles: const <String>['序章', '远行'],
+        l10n: zh,
+      );
 
-    expect(index.labelAt(1), const FastScrollLabel('1月', caption: '2024年'));
-    expect(index.sections, isEmpty);
-  });
+      expect(index.labelAt(0), const FastScrollLabel('序章', caption: '2026年3月'));
+      expect(index.labelAt(3).primary, zh.notebookChapterUnassigned);
+      expect(sectionsOf(index), <(int, String)>[
+        (0, '序章'),
+        (2, '远行'),
+        (3, zh.notebookChapterUnassigned),
+      ]);
+    },
+  );
+
+  test(
+    'book order without chapters labels pinned entries first and has no sections',
+    () {
+      final index = DiaryTimelineIndex(
+        loaded: <DiaryWithTags>[
+          loaded('a', created: DateTime(2026, 3, 1), pinned: true),
+          loaded('b', created: DateTime(2024, 1, 1)),
+        ],
+        timeline: null,
+        hasMore: false,
+        sortMode: DiarySortMode.createdDesc,
+        bookOrder: true,
+        chapterTitles: const <String>[],
+        l10n: zh,
+      );
+
+      expect(index.labelAt(0), FastScrollLabel(zh.diaryFastScrollPinned));
+      expect(index.labelAt(1), const FastScrollLabel('1月', caption: '2024年'));
+      expect(index.sections, isEmpty);
+    },
+  );
 
   test(
     'reversed timeline places unloaded older entries at head and keeps pinned chronological',

@@ -176,8 +176,7 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
         widget.query.requiredTagIds.isNotEmpty ||
         widget.query.keyword.trim().isNotEmpty;
 
-    final pinnedDiaries =
-        widget.includePinnedStrip && !widget.isBookOrder && behavior.pinned
+    final pinnedDiaries = widget.includePinnedStrip && behavior.pinned
         ? ref
                   .watch(
                     pinnedDiariesProvider(

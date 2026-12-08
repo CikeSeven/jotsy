@@ -20,8 +20,10 @@ import '../../widgets/fast_scroller/fast_scroller.dart';
 /// - 日记本成书顺序且有章节：大字为章节名（未分章的为“未分章”），小字为
 ///   这篇的年月，分段为各章；没有章节时按创建时间显示，不分段（书序不按
 ///   时间排列，年份刻度会来回跳）。
-/// 置顶日记（成书顺序没有置顶）排在最前，气泡标为“置顶”，但不单独成段：
-/// 它总在轨道最上端，刻度会挤掉紧挨着的第一个年份。
+/// 置顶日记（未忽略置顶时，含列表 / 瀑布流的成书顺序）排在最前，气泡标为
+/// “置顶”，但不单独成段：它总在轨道最上端，刻度会挤掉紧挨着的第一个年份或
+/// 章节；[ignorePinned] 为 true 时（时间线主轴）置顶留在原日期 / 原章节位，
+/// 按该位置正常标标签与分段。
 class DiaryTimelineIndex {
   DiaryTimelineIndex({
     required List<DiaryWithTags> loaded,
@@ -89,10 +91,7 @@ class DiaryTimelineIndex {
 
   FastScrollLabel labelAt(int index) {
     final entry = _entryAt(index);
-    if (!ignorePinned &&
-        entry.pinned &&
-        _mode != _Mode.chapters &&
-        _mode != _Mode.bookDates) {
+    if (!ignorePinned && entry.pinned) {
       return FastScrollLabel(_l10n.diaryFastScrollPinned);
     }
     switch (_mode) {
@@ -167,7 +166,7 @@ class DiaryTimelineIndex {
     final entries = <_Entry>[for (var i = 0; i < count; i++) _entryAt(i)];
     final sections = <FastScrollSection>[];
     var start = 0;
-    if (!ignorePinned && _mode != _Mode.chapters) {
+    if (!ignorePinned) {
       while (start < count && entries[start].pinned) {
         start++;
       }

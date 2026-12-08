@@ -32,7 +32,7 @@ enum TimelineGroupBy { day, week, month }
 enum TimelineMonthCardStyle { mood, stats, none }
 
 /// 每条日记的时间写法。
-enum TimelineTimeFormat { clock, relative, period }
+enum TimelineTimeFormat { clock, relative, period, none }
 
 /// 没写标题时的展示方式。
 enum TimelineUntitledMode { body, first }

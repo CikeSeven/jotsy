@@ -278,7 +278,7 @@ void main() {
           TimelineAnchorTap.jump,
         );
 
-        // 轨道与日期：节点 5 段等高（中文不换行）
+        // 轨道与日期：节点 5 段等高（中文不换行），时间写法 4 段横排等高且可独立选择“不显示”
         await _openTab(tester, l10n.timelineStyleTabRail);
         await scrollTo(find.text(l10n.timelineStyleNodeSub));
         expect(find.text(l10n.timelineStyleNodeSub), findsOneWidget);
@@ -286,6 +286,48 @@ void main() {
           find.byType(ExpressiveButtonGroup<TimelineNodeStyle>),
           count: 5,
           requireSingleLine: isZh,
+        );
+        await scrollTo(find.text(l10n.timelineStyleTimeFmtSub));
+        expect(find.text(l10n.timelineStyleTimeFmtSub), findsOneWidget);
+        final timeFmtGroup = find.byType(
+          ExpressiveButtonGroup<TimelineTimeFormat>,
+        );
+        // Ahem 等宽测试字体下 “3 小时前” 按空格折行，仍须保证 4 段横排且严格等高。
+        await expectUniformHorizontalRow(
+          timeFmtGroup,
+          count: 4,
+          requireSingleLine: false,
+        );
+        await tester.tap(
+          find.descendant(
+            of: timeFmtGroup,
+            matching: find.text(l10n.timelineStyleTimeFmtNone),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          _stored(settings).timelineStyle.timeFmt,
+          TimelineTimeFormat.none,
+        );
+        // 切换日期锚为不显示或切换节点后，已选的时间写法“不显示”应保持不被覆盖。
+        final anchorGroup = find.byType(
+          ExpressiveButtonGroup<TimelineAnchorStyle>,
+        );
+        await scrollTo(anchorGroup);
+        await tester.tap(
+          find.descendant(
+            of: anchorGroup,
+            matching: find.text(l10n.timelineStyleAnchorNone),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          _stored(settings).timelineStyle.anchor,
+          TimelineAnchorStyle.none,
+        );
+        expect(
+          _stored(settings).timelineStyle.timeFmt,
+          TimelineTimeFormat.none,
         );
 
         // 内容：图片 4 段有说明且等高（中文不换行）

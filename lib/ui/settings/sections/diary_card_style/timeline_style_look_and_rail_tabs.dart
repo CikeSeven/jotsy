@@ -235,7 +235,13 @@ class TimelineStyleRailTab extends StatelessWidget {
             ),
             TimelineChoiceTile<TimelineTimeFormat>(
               title: l10n.timelineStyleTimeFmt,
+              subtitle: l10n.timelineStyleTimeFmtSub,
               value: tl.timeFmt,
+              minSegmentWidth: 56,
+              segmentPadding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 12,
+              ),
               choices: <(TimelineTimeFormat, String)>[
                 (TimelineTimeFormat.clock, l10n.timelineStyleTimeFmtClock),
                 (
@@ -243,6 +249,7 @@ class TimelineStyleRailTab extends StatelessWidget {
                   l10n.timelineStyleTimeFmtRelative,
                 ),
                 (TimelineTimeFormat.period, l10n.timelineStyleTimeFmtPeriod),
+                (TimelineTimeFormat.none, l10n.timelineStyleTimeFmtNone),
               ],
               onChanged: (TimelineTimeFormat v) =>
                   controller.commitTimeline((s) => s.copyWith(timeFmt: v)),

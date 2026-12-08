@@ -22244,6 +22244,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timelineStyleTimeFmt => '時刻表記';
 
   @override
+  String get timelineStyleTimeFmtSub =>
+      'ノードに時刻を表示する場合は非表示にできます。日付アンカー非表示時も日付は表示されます';
+
+  @override
   String get timelineStyleTimeFmtClock => '21:40';
 
   @override
@@ -22251,6 +22255,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get timelineStyleTimeFmtPeriod => '夜';
+
+  @override
+  String get timelineStyleTimeFmtNone => '非表示';
 
   @override
   String get timelineStyleSectionTitleBody => 'タイトルと本文';

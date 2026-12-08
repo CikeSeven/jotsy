@@ -31998,6 +31998,10 @@
   "@timelineStyleTimeFmt": {
     "description": "Setting label for post time format"
   },
+  "timelineStyleTimeFmtSub": "Hide when the rail node already shows time; dates still appear if date anchors are hidden",
+  "@timelineStyleTimeFmtSub": {
+    "description": "Setting subtitle for post time format"
+  },
   "timelineStyleTimeFmtClock": "21:40",
   "@timelineStyleTimeFmtClock": {
     "description": "Time format option: Clock"
@@ -32009,6 +32013,10 @@
   "timelineStyleTimeFmtPeriod": "Evening",
   "@timelineStyleTimeFmtPeriod": {
     "description": "Time format option: Period of day"
+  },
+  "timelineStyleTimeFmtNone": "Hidden",
+  "@timelineStyleTimeFmtNone": {
+    "description": "Time format option: Hidden"
   },
   "timelineStyleSectionTitleBody": "Title & Body",
   "@timelineStyleSectionTitleBody": {

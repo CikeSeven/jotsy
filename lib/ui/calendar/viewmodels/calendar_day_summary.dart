@@ -105,7 +105,7 @@ class CalendarDaySummary {
   }) {
     final buckets = <DateTime, List<DiaryCalendarMarker>>{};
     for (final marker in markers) {
-      final day = boundary.dayOf(marker.createdAt);
+      final day = marker.calendarDay(boundary: boundary);
       buckets.putIfAbsent(day, () => <DiaryCalendarMarker>[]).add(marker);
     }
     final weights = SettingsService.buildMoodWeightMap(moodOptions);

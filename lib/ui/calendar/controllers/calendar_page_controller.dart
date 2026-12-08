@@ -67,6 +67,13 @@ class _CalendarPageController {
         ? _state.ref.read(dayMoodsProvider).value
         : null;
     final dayMood = dayMoods?[normalizedDay];
+    final realNow = _state.ref.read(diaryNowProvider)();
+    final canCreateCapsule =
+        features.timeCapsules &&
+        TimeCapsuleSchedule(
+          unlockAt: normalizedDay,
+          precision: TimeCapsulePrecision.date,
+        ).isUnlockInFuture(realNow);
     final choice = await showCalendarDayActionsSheet(
       _state.context,
       day: normalizedDay,
@@ -74,7 +81,7 @@ class _CalendarPageController {
       isSelected: isSameDay(normalizedDay, _state._selectedDay),
       dayMood: dayMood,
       showDayMood: showDayMood,
-      showCapsule: features.timeCapsules,
+      showCapsule: canCreateCapsule,
       showAnniversary: features.anniversariesEnabled,
       showTodo: features.todos,
     );

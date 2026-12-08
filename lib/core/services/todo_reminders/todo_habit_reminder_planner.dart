@@ -75,15 +75,22 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
         }
       }
       for (final minute in minutes) {
+        final hour = minute ~/ 60;
+        // 跨日分界开启且提醒时刻早于分界整点：该逻辑日对应的凌晨触发点在
+        // 次日，保证计划、达标判断与通知“记一笔”写库落入同一个逻辑日。
+        final dayOffset = boundary.isShifted && hour < boundary.startHour
+            ? 1
+            : 0;
         final fireAt = DateTime(
           day.year,
           day.month,
-          day.day,
-          minute ~/ 60,
+          day.day + dayOffset,
+          hour,
           minute % 60,
         );
-        // 夏令时跳过的本地时刻不会被挪到用户没选的另一个时刻。
-        if (fireAt.hour * 60 + fireAt.minute != minute) {
+        // 夏令时跳过的本地时刻不会被挪到用户没选的另一个时刻，也不会跨出逻辑日。
+        if (fireAt.hour * 60 + fireAt.minute != minute ||
+            boundary.dayOf(fireAt) != day) {
           continue;
         }
         final id = todoReminderNotificationId(

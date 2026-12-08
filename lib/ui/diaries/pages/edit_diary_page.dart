@@ -827,8 +827,16 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   /// 顶栏菜单在 build 时直接据此决定是否显示入口，不依赖照片控制器的通知。
   DateTime? get _dayPhotosDay {
     final boundary = ref.read(diaryDayBoundaryProvider);
+    if (_isCreateEntry) {
+      final override = _createDateOverride;
+      return DiaryDayPhotosController.diaryDay(
+        override ?? DateTime.now(),
+        boundary: boundary,
+        isLogicalDay: override != null,
+      );
+    }
     return DiaryDayPhotosController.diaryDay(
-      _isCreateEntry ? _createDateOverride ?? DateTime.now() : _draftPublishAt,
+      _draftPublishAt,
       boundary: boundary,
     );
   }
@@ -844,6 +852,7 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
           DiaryDayPhotosController.backfillDay(
                 _createDateOverride,
                 boundary: boundary,
+                isLogicalDay: true,
               ) !=
               null &&
           (_dayPhotoSettings?.isDayPhotoSuggestionsEnabled ?? false),

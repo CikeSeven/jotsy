@@ -182,13 +182,22 @@ class DiaryDayPhotosController extends ChangeNotifier {
       library.previewOf(photo, maxExtent: maxExtent);
 
   /// 补写的日子：日期严格早于今天才算补写；今天与未来（时间胶囊）都不算。
-  /// [date] 可以是日历入口带来的 date-only 日期（已是逻辑日）或真实发表时间戳。
+  ///
+  /// [isLogicalDay] 为 true 时表示 [date] 已是日历入口传入的逻辑日，不再按
+  /// [boundary] 平移；为 false（默认）时按真实墙钟时间戳经 [boundary] 归日，
+  /// 避免把显式设在 `00:00` 的真实发表时间误判成纯日期。
   static DateTime? backfillDay(
     DateTime? date, {
     DateTime? now,
     DayBoundary boundary = DayBoundary.midnight,
+    bool isLogicalDay = false,
   }) {
-    final day = diaryDay(date, now: now, boundary: boundary);
+    final day = diaryDay(
+      date,
+      now: now,
+      boundary: boundary,
+      isLogicalDay: isLogicalDay,
+    );
     if (day == null) return null;
     final today = boundary.dayOf(now ?? DateTime.now());
     return day.isBefore(today) ? day : null;
@@ -197,22 +206,18 @@ class DiaryDayPhotosController extends ChangeNotifier {
   /// 可以查看照片的日记那天：今天及以前的日子；未来（时间胶囊还没到的
   /// 日子）没有照片可看，返回 null。
   ///
-  /// 纯日期（00:00:00.000000，例如从日历新建带进来的逻辑日）直接按该日期；
-  /// 含具体时刻的时间戳按 [boundary] 换算为逻辑日。
+  /// [isLogicalDay] 为 true 时表示 [date] 已是日历等入口传入的逻辑日期，直接取
+  /// 其日历分量；为 false（默认）时表示真实发表时间戳（含恰好 `00:00` 的时刻），
+  /// 统一经 [boundary] 换算为逻辑日。
   static DateTime? diaryDay(
     DateTime? date, {
     DateTime? now,
     DayBoundary boundary = DayBoundary.midnight,
+    bool isLogicalDay = false,
   }) {
     if (date == null) return null;
     final local = date.toLocal();
-    final isDateOnly =
-        local.hour == 0 &&
-        local.minute == 0 &&
-        local.second == 0 &&
-        local.millisecond == 0 &&
-        local.microsecond == 0;
-    final day = isDateOnly
+    final day = isLogicalDay
         ? DateTime(local.year, local.month, local.day)
         : boundary.dayOf(local);
     final today = boundary.dayOf(now ?? DateTime.now());

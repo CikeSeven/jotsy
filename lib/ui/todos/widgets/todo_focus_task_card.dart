@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -368,14 +369,46 @@ class _FocusTodayTimelineCard extends StatelessWidget {
                   ],
                 ) ??
                 TextStyle(fontSize: 11, color: colors.onSurfaceV),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                const Text('6:00'),
-                const Text('12:00'),
-                const Text('18:00'),
-                Text('${24 + boundary.startHour}:00'),
-              ],
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final w = constraints.maxWidth;
+                // 与 _TodayTimelinePainter 使用同一时间比例定位中间刻度，避免
+                // 开启跨日扩展后 12:00 / 18:00 仍等距摆放导致刻度与记录错位。
+                final noonX =
+                    _TodayTimelinePainter.ratioOf(12 * 60, boundary) * w;
+                final duskX =
+                    _TodayTimelinePainter.ratioOf(18 * 60, boundary) * w;
+                return SizedBox(
+                  width: w,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      const Text('6:00'),
+                      Positioned(
+                        left: noonX,
+                        top: 0,
+                        child: const FractionalTranslation(
+                          translation: Offset(-0.5, 0),
+                          child: Text('12:00'),
+                        ),
+                      ),
+                      Positioned(
+                        left: duskX,
+                        top: 0,
+                        child: const FractionalTranslation(
+                          translation: Offset(-0.5, 0),
+                          child: Text('18:00'),
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Text('${24 + boundary.startHour}:00'),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -401,7 +434,7 @@ class _TodayTimelinePainter extends CustomPainter {
   final Color segColor;
   final Color nowColor;
 
-  double _ratio(double minuteOfDay) {
+  static double ratioOf(double minuteOfDay, DayBoundary boundary) {
     final endMinute = (24 + boundary.startHour) * 60.0;
     return ((minuteOfDay - 360) / (endMinute - 360)).clamp(0.0, 1.0);
   }
@@ -409,6 +442,7 @@ class _TodayTimelinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
+    if (w <= 0) return;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(0, 9, w, 4),
@@ -423,9 +457,13 @@ class _TodayTimelinePainter extends CustomPainter {
       final startMin =
           boundary.minuteOfDay(startLocal) + startLocal.second / 60;
       final durMin = s.focusedSeconds / 60.0;
-      final left = _ratio(startMin) * w;
-      final right = _ratio(startMin + durMin) * w;
-      final segW = (right - left).clamp(6.0, w - left);
+      final left = ratioOf(startMin, boundary) * w;
+      final right = ratioOf(startMin + durMin, boundary) * w;
+      // 接近轨道右端时剩余宽度可能小于 6px，最小条宽受剩余空间约束以免 clamp 抛异常。
+      final maxSegW = (w - left).clamp(0.0, w);
+      if (maxSegW <= 0) continue;
+      final minSegW = math.min(6.0, maxSegW);
+      final segW = (right - left).clamp(minSegW, maxSegW);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(left, 6, segW, 10),
@@ -437,7 +475,8 @@ class _TodayTimelinePainter extends CustomPainter {
 
     final nowLocal = now.toLocal();
     final nowMin = boundary.minuteOfDay(nowLocal) + nowLocal.second / 60;
-    final nowX = (_ratio(nowMin) * w).clamp(0.0, w - 2);
+    final maxNowX = math.max(0.0, w - 2);
+    final nowX = (ratioOf(nowMin, boundary) * w).clamp(0.0, maxNowX);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(nowX, 2, 2, 18),

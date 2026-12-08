@@ -114,18 +114,23 @@ List<PlannedTodoDigest> planTodoDigests({
   });
 
   final today = boundary.dayOf(now);
+  final hour = minute ~/ 60;
+  // 跨日分界开启且摘要时刻早于分界整点：该逻辑日对应的凌晨触发点在次日，
+  // 且最终按 fireAt 所属逻辑日统计件数，保证通知与点开后的“今天”视图一致。
+  final dayOffset = boundary.isShifted && hour < boundary.startHour ? 1 : 0;
   final planned = <PlannedTodoDigest>[];
   for (var offset = 0; offset < days; offset++) {
-    final day = DateTime(today.year, today.month, today.day + offset);
+    final targetDay = DateTime(today.year, today.month, today.day + offset);
     final fireAt = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      minute ~/ 60,
+      targetDay.year,
+      targetDay.month,
+      targetDay.day + dayOffset,
+      hour,
       minute % 60,
     );
     final id = todoReminderNotificationId(kTodoDigestIdKey, fireAt);
     if (!fireAt.isAfter(now) && !pendingIds.contains(id)) continue;
+    final day = boundary.dayOf(fireAt);
     final dayText = formatAnniversaryDate(day);
     var count = 0;
     var overdue = 0;

@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../../diaries/models/time_capsule.dart';
 import '../../diaries/sections/diaries_list_section.dart'
@@ -122,7 +123,9 @@ class CalendarTimelineDiaryCard extends StatelessWidget {
                         Text(
                           context.l10n.formatClockTime(
                             diary.diary.createdAt,
-                            boundary: DiaryDayBoundaryScope.of(context),
+                            boundary: isDateOnlyCapsuleDiary(diary.diary)
+                                ? DayBoundary.midnight
+                                : DiaryDayBoundaryScope.of(context),
                           ),
                           style: textTheme.labelLarge?.copyWith(
                             color: colorScheme.primary,

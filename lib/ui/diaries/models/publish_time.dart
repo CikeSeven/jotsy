@@ -33,11 +33,12 @@ DateTime resolvePublishAt(
   }
   final nowLocal = now.toLocal();
   final targetDay = DateTime(local.year, local.month, local.day);
-  if (targetDay == boundary.dayOf(nowLocal)) {
+  final nowDay = boundary.dayOf(nowLocal);
+  if (!targetDay.isBefore(nowDay)) {
     return now;
   }
   final dayOffset = boundary.isOvernight(nowLocal) ? 1 : 0;
-  final resolved = DateTime(
+  var resolved = DateTime(
     targetDay.year,
     targetDay.month,
     targetDay.day + dayOffset,
@@ -47,5 +48,15 @@ DateTime resolvePublishAt(
     nowLocal.millisecond,
     nowLocal.microsecond,
   );
+  // 夏令时跳时（如 02:30 归一为 03:30）可能让跨日补写的时刻越过分界整点落到
+  // 下一逻辑日；校验归属日并在越界时回退到目标逻辑日区间内的有效时刻。
+  if (boundary.dayOf(resolved) != targetDay) {
+    final fallback = boundary
+        .dayEndExclusive(targetDay)
+        .subtract(const Duration(minutes: 1));
+    resolved = boundary.dayOf(fallback) == targetDay
+        ? fallback
+        : DateTime(targetDay.year, targetDay.month, targetDay.day, 12);
+  }
   return resolved.isAfter(now) ? now : resolved;
 }

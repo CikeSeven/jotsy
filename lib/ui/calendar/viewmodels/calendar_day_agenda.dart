@@ -73,11 +73,10 @@ class CalendarDayAgenda {
       }
     }
     for (final diary in diaries) {
-      timed.add((
-        diaryBoundary.minuteOfDay(diary.diary.createdAt),
-        0,
-        CalendarAgendaDiary(diary),
-      ));
+      final minute = isDateOnlyCapsuleDiary(diary.diary)
+          ? 0
+          : diaryBoundary.minuteOfDay(diary.diary.createdAt);
+      timed.add((minute, 0, CalendarAgendaDiary(diary)));
     }
     final allDayHabits = <TodoHabitMoment>[];
     for (final moment in habits) {

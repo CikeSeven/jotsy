@@ -50,8 +50,11 @@ final calendarYearMarkersProvider = StreamProvider.autoDispose
       retainQueryWhileRecentlyUsed(ref);
       final db = ref.watch(appDatabaseProvider);
       final boundary = ref.watch(diaryDayBoundaryProvider);
-      final (start, end) = boundary.yearRange(year);
-      return db.watchDiaryMarkersInRange(start, end);
+      return db.watchDiaryMarkersForDaySpan(
+        DateTime(year, 1, 1),
+        DateTime(year + 1, 1, 1),
+        boundary: boundary,
+      );
     });
 
 /// 日期范围 `[start, end)` 的打点流（选一段日期做统计用，可跨月、跨年）。
@@ -62,9 +65,10 @@ final calendarRangeMarkersProvider = StreamProvider.autoDispose
     .family<List<DiaryCalendarMarker>, (DateTime, DateTime)>((ref, range) {
       final db = ref.watch(appDatabaseProvider);
       final boundary = ref.watch(diaryDayBoundaryProvider);
-      return db.watchDiaryMarkersInRange(
-        boundary.dayStart(range.$1),
-        boundary.dayStart(range.$2),
+      return db.watchDiaryMarkersForDaySpan(
+        range.$1,
+        range.$2,
+        boundary: boundary,
       );
     });
 
@@ -85,7 +89,11 @@ final calendarOnThisDayProvider = StreamProvider.autoDispose
       final today = ref.watch(diaryTodayProvider);
       return db
           .watchDiariesCreatedInRanges(
-            calendarOnThisDayRanges(day, now: today, boundary: boundary),
+            calendarOnThisDayRanges(
+              day,
+              logicalToday: today,
+              boundary: boundary,
+            ),
           )
           .map((items) {
             retainedBytes = estimateDiaryWithTagsListBytes(items);
@@ -98,13 +106,19 @@ final calendarOnThisDayProvider = StreamProvider.autoDispose
 const int calendarOnThisDayYearSpan = 30;
 
 /// 计算 [day] 在其他年份的同月同日区间（按本地日期与 [boundary] 边界）。
+///
+/// 传入 [logicalToday]（如 `diaryTodayProvider` 的本地零点）时直接取其年份，
+/// 避免对已经换算过的逻辑日再做一次 `boundary.dayOf` 偏移；传入真实时钟 [now]
+/// 时则经 [boundary] 换算后取年份上限。
 List<(DateTime, DateTime)> calendarOnThisDayRanges(
   DateTime day, {
-  required DateTime now,
+  DateTime? now,
+  DateTime? logicalToday,
   DayBoundary boundary = DayBoundary.midnight,
 }) {
+  assert(now != null || logicalToday != null);
   final ranges = <(DateTime, DateTime)>[];
-  final lastYear = boundary.dayOf(now).year;
+  final lastYear = (logicalToday ?? boundary.dayOf(now!)).year;
   for (
     var year = day.year - calendarOnThisDayYearSpan;
     year <= lastYear;

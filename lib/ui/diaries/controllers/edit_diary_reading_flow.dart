@@ -397,6 +397,7 @@ extension _EditDiaryReadingFlow on _EditDiaryPageState {
                 context.l10n,
                 diary,
                 style.body.editedFormat,
+                boundary: DiaryDayBoundaryScope.of(context),
               )
             : null,
         backlinks: frame.backlinks,

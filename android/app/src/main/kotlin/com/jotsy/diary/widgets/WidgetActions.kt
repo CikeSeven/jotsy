@@ -135,7 +135,8 @@ object WidgetActions {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
       val delta = parameters[DeltaKey] ?: return
       val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
-      val today = WidgetDates.key(java.time.LocalDate.now())
+      val snapshot = WidgetSnapshot.read(WidgetState.homeWidgetPreferences(context))
+      val today = WidgetDates.key(snapshot.diaryToday(java.time.LocalDateTime.now()))
       WidgetState.setEntryIndex(context, appWidgetId, today, WidgetState.entryIndex(context, appWidgetId, today) + delta)
       WidgetState.redraw(context, OnThisDayWidget(), glanceId)
     }

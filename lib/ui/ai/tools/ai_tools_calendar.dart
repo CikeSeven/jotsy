@@ -56,16 +56,16 @@ class GetCalendarDayTool extends AiTool {
     AiToolContext context,
     Map<String, Object?> args,
   ) async {
-    final day = args['date'] as DateTime? ?? context.today;
-    final next = DateTime(day.year, day.month, day.day + 1);
+    final day = args['date'] as DateTime? ?? context.diaryToday;
+    final (diaryStart, diaryEnd) = context.diaryBoundary.dayRange(day);
     final database = context.database;
     final features = context.env.features;
     final privacy = context.prefs.privacy;
     final lunar = CalendarLunarDay.of(day);
     final holiday = CalendarHolidayDay.of(day);
     final diaries = await database.getAiContextDiaries(
-      start: day,
-      end: next,
+      start: diaryStart,
+      end: diaryEnd,
       excludedNotebookIds: privacy.excludedNotebookIds,
       excludedTagNames: privacy.excludedTagNames,
       now: context.now,
@@ -89,15 +89,17 @@ class GetCalendarDayTool extends AiTool {
         ? TodoHabitCalendarIndex.build(
             habits: await database.getTodoHabits(),
             checkins: await database.watchAllTodoCheckins().first,
+            boundary: context.todoBoundary,
           ).momentsOn(day)
         : const <TodoHabitMoment>[];
     int focusSessions = 0;
     int focusSeconds = 0;
     if (features.todoFocusEnabled) {
-      final allFocus = await database.watchTodoFocusSince(day).first;
+      final (focusStart, focusEnd) = context.todoBoundary.dayRange(day);
+      final allFocus = await database.watchTodoFocusSince(focusStart).first;
       for (final row in allFocus) {
         final start = row.startedAt.toLocal();
-        if (!start.isBefore(day) && start.isBefore(next)) {
+        if (!start.isBefore(focusStart) && start.isBefore(focusEnd)) {
           focusSessions++;
           focusSeconds += row.focusedSeconds;
         }

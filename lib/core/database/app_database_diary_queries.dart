@@ -432,10 +432,18 @@ WHERE d.is_deleted = 0
 
   /// 监听“某天创建的日记列表”（含归档，不含已删除）。
   ///
-  /// 日期按本地时区边界切分，使用 `[dayStart, nextDayStart)` 范围查询。
-  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(DateTime day) {
-    final dayStart = _dateOnly(day);
-    final nextDayStart = dayStart.add(const Duration(days: 1));
+  /// 日期按本地时区与 [boundary] 边界切分；开启跨日分界时，纯日期时间胶囊
+  /// 仍保留在其解封日（`00:00` 哨兵不做跨日平移），查询窗口覆盖两者的并集后
+  /// 在 Dart 侧按 [calendarDayOfDiary] 精确归日。
+  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final targetDay = _dateOnly(day);
+    final queryStart = boundary.isShifted
+        ? targetDay
+        : boundary.dayStart(targetDay);
+    final queryEnd = boundary.dayEndExclusive(targetDay);
     return customSelect(
       '''
 $_calendarDiaryWithTagsSelect
@@ -445,11 +453,20 @@ GROUP BY d.id
 ORDER BY d.created_at ASC, d.updated_at ASC, d.id ASC
 ''',
       variables: <Variable<Object>>[
-        Variable<DateTime>(dayStart),
-        Variable<DateTime>(nextDayStart),
+        Variable<DateTime>(queryStart),
+        Variable<DateTime>(queryEnd),
       ],
       readsFrom: _calendarReadsFrom,
-    ).watch().map(_mapDiaryWithTagsRows);
+    ).watch().map((List<QueryRow> rows) {
+      final mapped = _mapDiaryWithTagsRows(rows);
+      if (!boundary.isShifted) return mapped;
+      return mapped
+          .where(
+            (DiaryWithTags item) =>
+                calendarDayOfDiary(item.diary, boundary: boundary) == targetDay,
+          )
+          .toList(growable: false);
+    });
   }
 
   /// 监听单篇日记及其标签（含归档，不含回收站中的）；不存在或已删除时推送
@@ -507,10 +524,39 @@ ORDER BY d.created_at DESC, d.id DESC
   /// 监听“某月的日历打点元数据”（含归档，不含已删除）。
   ///
   /// 返回轻量结构 `DiaryCalendarMarker`，只用于月历标记渲染。
-  Stream<List<DiaryCalendarMarker>> watchDiaryMarkersByMonth(DateTime month) {
-    return watchDiaryMarkersInRange(
+  Stream<List<DiaryCalendarMarker>> watchDiaryMarkersByMonth(
+    DateTime month, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    return watchDiaryMarkersForDaySpan(
       DateTime(month.year, month.month),
       DateTime(month.year, month.month + 1),
+      boundary: boundary,
+    );
+  }
+
+  /// 监听逻辑日期区间 `[startDay, endDayExclusive)` 内的日历打点元数据。
+  ///
+  /// 开启跨日分界时，普通日记按 `[boundary.dayStart(startDay), boundary.dayStart(endDayExclusive))`
+  /// 归日，纯日期时间胶囊按解封日 `[startDay, endDayExclusive)` 保留，查询窗口覆盖
+  /// 两者并集 `[startDay, boundary.dayStart(endDayExclusive))` 后在 Dart 侧精确过滤。
+  Stream<List<DiaryCalendarMarker>> watchDiaryMarkersForDaySpan(
+    DateTime startDay,
+    DateTime endDayExclusive, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final start = _dateOnly(startDay);
+    final end = _dateOnly(endDayExclusive);
+    if (!boundary.isShifted) {
+      return watchDiaryMarkersInRange(start, end);
+    }
+    return watchDiaryMarkersInRange(start, boundary.dayStart(end)).map(
+      (List<DiaryCalendarMarker> markers) => markers
+          .where((DiaryCalendarMarker marker) {
+            final day = marker.calendarDay(boundary: boundary);
+            return !day.isBefore(start) && day.isBefore(end);
+          })
+          .toList(growable: false),
     );
   }
 
@@ -546,6 +592,7 @@ SELECT
   d.created_at,
   d.cover,
   d.capsule_unlock_at,
+  json_extract(d.metadata, '\$.capsule.precision') AS capsule_precision,
   d.updated_at,
   d.content_text,
   json_extract(d.metadata, '\$.context.moodEmoji') AS mood_emoji,
@@ -610,6 +657,7 @@ ORDER BY d.created_at ASC, d.id ASC
               weather: _readTrimmedText(row, 'weather'),
               weatherIconCode: _readTrimmedText(row, 'weather_icon_code'),
               capsuleUnlockAt: _readNullableDateTime(row, 'capsule_unlock_at'),
+              capsulePrecision: _readTrimmedText(row, 'capsule_precision'),
               tagColors: _parseIntList(row.data['tag_colors']),
               tagIds: _parseIntList(row.data['tag_ids']),
               notebookIds: _parseStringArray(row.data['notebook_ids']),

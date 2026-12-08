@@ -8,6 +8,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../../widgets/text_selection_menu/app_text_context_menu.dart';
 import '../viewmodels/todo_priority_colors.dart';
@@ -389,12 +390,18 @@ class TodoDetailSectionCard extends StatelessWidget {
 
 /// 创建 / 完成时间，截止日往后推过时再写推迟了几次，专注过时写累计专注。
 class TodoDetailFooter extends StatelessWidget {
-  const TodoDetailFooter({super.key, required this.row, this.focusTotal});
+  const TodoDetailFooter({
+    super.key,
+    required this.row,
+    this.focusTotal,
+    this.boundary = DayBoundary.midnight,
+  });
 
   final TodoRow row;
 
   /// 写好的累计专注时长；null 时不写（没专注过，或专注计时关着）。
   final String? focusTotal;
+  final DayBoundary boundary;
 
   @override
   Widget build(BuildContext context) {
@@ -408,13 +415,17 @@ class TodoDetailFooter extends StatelessWidget {
     return Column(
       children: <Widget>[
         Text(
-          l10n.todoCreatedAt(l10n.formatDateTimeMinute(row.createdAt)),
+          l10n.todoCreatedAt(
+            l10n.formatDateTimeMinute(row.createdAt, boundary: boundary),
+          ),
           style: style,
           textAlign: TextAlign.center,
         ),
         if (completedAt != null)
           Text(
-            l10n.todoCompletedAt(l10n.formatDateTimeMinute(completedAt)),
+            l10n.todoCompletedAt(
+              l10n.formatDateTimeMinute(completedAt, boundary: boundary),
+            ),
             style: style,
             textAlign: TextAlign.center,
           ),

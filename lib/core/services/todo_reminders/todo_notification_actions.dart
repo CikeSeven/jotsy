@@ -11,6 +11,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../database/app_database.dart';
 import '../app_features.dart';
 import '../app_platform.dart';
+import '../day_start_settings.dart';
 import '../settings_service.dart';
 import 'todo_habit_notification_actions.dart';
 import 'todo_notification_gateway.dart';
@@ -46,12 +47,14 @@ Future<bool> applyTodoNotificationAction(
   AppDatabase database,
   TodoNotificationEvent event, {
   DateTime? now,
+  DayBoundary boundary = DayBoundary.midnight,
 }) async {
   if (event.action == TodoNotificationAction.checkInHabit) {
     return applyTodoHabitNotificationAction(
       database,
       event,
       now: (now ?? DateTime.now()).toLocal(),
+      boundary: boundary,
     );
   }
   final row = await database.getTodo(event.todoId);
@@ -210,14 +213,23 @@ Future<void> _handleBackgroundAction({
   DartPluginRegistrant.ensureInitialized();
   final database = AppDatabase();
   try {
+    DayBoundary todoBoundary = DayBoundary.midnight;
     if (event.habit) {
       final settings = await SettingsService.create();
       if (!AppFeatures.decode(settings.appFeaturesRawNotifier.value).todos) {
         return;
       }
+      todoBoundary = DayStartSettings.decode(
+        settings.dayStartSettingsRaw,
+      ).todoBoundary;
     }
     final now = DateTime.now();
-    final wrote = await applyTodoNotificationAction(database, event, now: now);
+    final wrote = await applyTodoNotificationAction(
+      database,
+      event,
+      now: now,
+      boundary: todoBoundary,
+    );
     if (!wrote) return;
     final extras = decodeTodoNotificationExtras(payload);
     final l10n = lookupAppLocalizations(
@@ -246,6 +258,7 @@ Future<void> _handleBackgroundAction({
         androidExact: AppPlatform.isAndroid
             ? await gateway.exactAlarmsAllowed()
             : null,
+        boundary: todoBoundary,
       );
     }
   } catch (error) {

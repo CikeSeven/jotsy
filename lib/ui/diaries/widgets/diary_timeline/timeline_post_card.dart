@@ -14,9 +14,11 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/app_service.dart';
+import '../../../../core/services/day_start_settings.dart';
 import '../../../../utils/relative_time_formatter.dart';
 import '../../../widgets/container_transform/container_transform_source.dart';
 import '../../../widgets/container_transform/morph_live_target.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/expressive_menu/expressive_menu.dart';
 import '../../../widgets/qweather_icon.dart';
 import '../../controllers/diary_comment_flows.dart';
@@ -230,7 +232,12 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
     final moodColor = moodSlot != null
         ? widget.moodPalette.accentForSlot(moodSlot, colorScheme.brightness)
         : null;
-    final clockLabel = DateFormat.Hm().format(diary.createdAt.toLocal());
+    final boundary = DiaryDayBoundaryScope.of(context);
+    final clockLabel = context.l10n.formatClockTime(
+      diary.createdAt,
+      boundary: boundary,
+      compact: true,
+    );
 
     final node = TimelinePostNode(
       nodeStyle: tl.node,
@@ -623,6 +630,7 @@ class _TimelinePostCardState extends ConsumerState<TimelinePostCard> {
       widget.now,
       tl.timeFmt,
       includeDate: tl.anchor == TimelineAnchorStyle.none,
+      boundary: DiaryDayBoundaryScope.of(context),
     );
     final hasTime = timeLabel.isNotEmpty;
     final hasWeather =
@@ -1141,9 +1149,13 @@ String formatTimelinePostTime(
   DateTime now,
   TimelineTimeFormat fmt, {
   bool includeDate = false,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final timePart = switch (fmt) {
-    TimelineTimeFormat.clock => DateFormat.Hm(locale).format(timestamp),
+    TimelineTimeFormat.clock =>
+      boundary.isOvernight(timestamp)
+          ? l10n.formatClockTime(timestamp, boundary: boundary)
+          : DateFormat.Hm(locale).format(timestamp),
     TimelineTimeFormat.relative => _formatRelativeTime(
       l10n,
       locale,
@@ -1154,7 +1166,7 @@ String formatTimelinePostTime(
     TimelineTimeFormat.none => '',
   };
   if (!includeDate) return timePart;
-  final datePart = DateFormat.MMMd(locale).format(timestamp);
+  final datePart = DateFormat.MMMd(locale).format(boundary.dayOf(timestamp));
   if (timePart.isEmpty) return datePart;
   return '$datePart · $timePart';
 }

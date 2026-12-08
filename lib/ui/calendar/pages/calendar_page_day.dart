@@ -16,16 +16,24 @@ extension _CalendarPageDay on _CalendarPageState {
     CalendarTimelineTodos? todos,
   }) {
     final l10n = context.l10n;
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = ref.watch(diaryTodayProvider);
+    final realNow = ref.watch(diaryNowProvider)();
     final isFutureDay = day.day.isAfter(today);
-    // 时间胶囊功能关闭时隐藏入口，数据保留：未来日期只留文案、不放按钮。
+    // 时间胶囊功能关闭时隐藏入口，数据保留；跨日分界下物理日期当天 00:00 已过时，
+    // 预设的纯日期胶囊会在发表前校验失败，因此用真实时间判断是否可创建胶囊。
     final capsulesEnabled = ref.watch(
       appFeaturesProvider.select((features) => features.timeCapsules),
     );
+    final canCreateDateCapsule =
+        capsulesEnabled &&
+        TimeCapsuleSchedule(
+          unlockAt: day.day,
+          precision: TimeCapsulePrecision.date,
+        ).isUnlockInFuture(realNow);
     // 未来日期：写一封在这天解封的时间胶囊；回到今天在页头。
     final VoidCallback? onWrite = !isFutureDay
         ? _openCreateForSelectedDay
-        : capsulesEnabled
+        : canCreateDateCapsule
         ? () => unawaited(
             _controller.openCreateEditorWithDraftPrompt(
               capsuleUnlockAt: _selectedDay,
@@ -155,7 +163,7 @@ extension _CalendarPageDay on _CalendarPageState {
     if (index == null) {
       return null;
     }
-    final today = DateUtils.dateOnly(now);
+    final today = ref.watch(todoTodayProvider);
     final dayOnly = DateUtils.dateOnly(day);
     final database = ref.read(appDatabaseProvider);
     return CalendarTimelineTodos(
@@ -184,6 +192,7 @@ extension _CalendarPageDay on _CalendarPageState {
           : const <TodoHabitEntry>[],
       onOpenHabit: (String todoId) =>
           unawaited(showTodoHabitDetailSheet(context, todoId)),
+      boundary: ref.watch(todoDayBoundaryProvider),
     );
   }
 

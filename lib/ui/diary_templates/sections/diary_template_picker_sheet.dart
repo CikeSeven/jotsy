@@ -7,6 +7,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/empty_hint.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../models/diary_template.dart';
 import '../models/diary_template_selection.dart';
 import '../providers/diary_template_providers.dart';
@@ -126,7 +127,11 @@ class _DiaryTemplatePickerState extends ConsumerState<DiaryTemplatePicker> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final library = watchDiaryTemplateLibrary(ref, l10n).library;
-    final ranked = library.ranked(now: _now, diaryDate: widget.diaryDate);
+    final ranked = library.ranked(
+      now: _now,
+      diaryDate: widget.diaryDate,
+      boundary: DiaryDayBoundaryScope.of(context),
+    );
     final previewing = _previewing;
     return AnimatedSwitcher(
       duration: ExpressiveMotion.duration(context, ExpressiveMotion.medium),

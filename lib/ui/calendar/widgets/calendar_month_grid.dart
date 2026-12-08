@@ -8,6 +8,7 @@ import '../../../utils/date_picker_range.dart';
 import '../../anniversaries/viewmodels/anniversary_calendar_index.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
 import '../../todos/viewmodels/todo_habit_calendar.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../models/calendar_display_options.dart';
 import '../models/calendar_range_selection.dart';
 import '../viewmodels/calendar_day_summary.dart';
@@ -120,7 +121,7 @@ class CalendarMonthGrid extends StatefulWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DiaryDayBoundaryScope.of(context).dayOf(DateTime.now());
     final photoStyle = options.cellStyle == CalendarCellStyle.photo;
     final lunar = showsLunar(options.lunarMode, l10n.localeName);
     final holidays = showsHolidays(options.holidayMode, l10n.localeName);

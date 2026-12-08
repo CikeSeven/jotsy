@@ -32725,5 +32725,119 @@
   "aiToolUpdateAnniversary": "Edit anniversary",
   "@aiToolUpdateAnniversary": {
     "description": "AI tool step label for editing an anniversary."
+  },
+  "dayStartNextDayTime": "Next day {time}",
+  "@dayStartNextDayTime": {
+    "description": "Overnight clock time formatted with a next-day prefix when a custom day start hour is active.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartTitle": "Start of day",
+  "@settingsDayStartTitle": {
+    "description": "Settings row and page title for configuring the custom start-of-day boundary."
+  },
+  "settingsDayStartMidnightValue": "00:00 (Default)",
+  "@settingsDayStartMidnightValue": {
+    "description": "Value label when the start-of-day boundary is at midnight (default)."
+  },
+  "settingsDayStartHourGroup": "Day boundary",
+  "@settingsDayStartHourGroup": {
+    "description": "Group title for choosing the start-of-day cutoff hour."
+  },
+  "settingsDayStartHourFooter": "Entries written after midnight and before this time stay on the previous day. Stored timestamps are never modified.",
+  "@settingsDayStartHourFooter": {
+    "description": "Explanatory footer for the start-of-day hour selector."
+  },
+  "settingsDayStartExtendedHint": "{hours}-hour clock",
+  "@settingsDayStartExtendedHint": {
+    "description": "Badge showing the equivalent extended clock length such as 28-hour clock.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDayStartScopeGroup": "Apply to",
+  "@settingsDayStartScopeGroup": {
+    "description": "Group title for choosing which modules follow the custom day boundary."
+  },
+  "settingsDayStartScopeFooter": "Choose which parts of the app follow this boundary. Scheduled reminder alarms still fire at real clock time.",
+  "@settingsDayStartScopeFooter": {
+    "description": "Footer explaining module scope and reminder alarm behavior."
+  },
+  "settingsDayStartScopeDiaries": "Diaries",
+  "@settingsDayStartScopeDiaries": {
+    "description": "Scope toggle title for applying the day boundary to diaries."
+  },
+  "settingsDayStartScopeDiariesSubtitle": "Entries, timeline, calendar, day moods, stats and templates",
+  "@settingsDayStartScopeDiariesSubtitle": {
+    "description": "Scope toggle subtitle listing diary features affected by the day boundary."
+  },
+  "settingsDayStartScopeTodos": "To-dos, habits & focus",
+  "@settingsDayStartScopeTodos": {
+    "description": "Scope toggle title for applying the day boundary to to-dos, habits and focus."
+  },
+  "settingsDayStartScopeTodosSubtitle": "Today view, overdue dates, habit streaks and focus logs",
+  "@settingsDayStartScopeTodosSubtitle": {
+    "description": "Scope toggle subtitle listing to-do features affected by the day boundary."
+  },
+  "settingsDayStartTimeDisplayGroup": "Overnight time display",
+  "@settingsDayStartTimeDisplayGroup": {
+    "description": "Group title for choosing how post-midnight times in the previous logical day are displayed."
+  },
+  "settingsDayStartTimeDisplayExtended": "24+ hour (25:30)",
+  "@settingsDayStartTimeDisplayExtended": {
+    "description": "Option label for 24+ extended hour notation."
+  },
+  "settingsDayStartTimeDisplayNextDay": "Next day (Next day 01:30)",
+  "@settingsDayStartTimeDisplayNextDay": {
+    "description": "Option label for next-day prefixed clock notation."
+  },
+  "settingsDayStartPreviewTitle": "Preview",
+  "@settingsDayStartPreviewTitle": {
+    "description": "Header label for the live start-of-day preview card."
+  },
+  "settingsDayStartPreviewMidnight": "01:30 on Dec 9 belongs to Dec 9 as usual.",
+  "@settingsDayStartPreviewMidnight": {
+    "description": "Preview text when the day boundary is midnight."
+  },
+  "settingsDayStartPreviewShifted": "{time} on Dec 9 belongs to Dec 8, shown as {example}.",
+  "@settingsDayStartPreviewShifted": {
+    "description": "Preview text showing how an overnight entry is grouped and formatted.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartScopeNoneActive": "Enable at least one scope below for this boundary to take effect.",
+  "@settingsDayStartScopeNoneActive": {
+    "description": "Preview notice when a custom hour is picked but all scopes are turned off."
+  },
+  "settingsDayStartTileSubtitleDiariesOnly": "Diaries only",
+  "@settingsDayStartTileSubtitleDiariesOnly": {
+    "description": "Settings home subtitle when custom day start applies only to diaries."
+  },
+  "settingsDayStartTileSubtitleTodosOnly": "To-dos, habits & focus only",
+  "@settingsDayStartTileSubtitleTodosOnly": {
+    "description": "Settings home subtitle when custom day start applies only to to-dos, habits and focus."
+  },
+  "publishTimeBelongsToDayHint": "With day start at {cutoff}, this counts as {day}.",
+  "@publishTimeBelongsToDayHint": {
+    "description": "Informational hint shown when a chosen publish time falls in the overnight spillover window.",
+    "placeholders": {
+      "cutoff": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
   }
 }

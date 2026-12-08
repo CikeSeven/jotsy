@@ -22513,4 +22513,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiToolUpdateAnniversary => '编辑纪念日';
+
+  @override
+  String dayStartNextDayTime(String time) {
+    return '次日 $time';
+  }
+
+  @override
+  String get settingsDayStartTitle => '新的一天开始时间';
+
+  @override
+  String get settingsDayStartMidnightValue => '00:00（默认）';
+
+  @override
+  String get settingsDayStartHourGroup => '跨日分界时间';
+
+  @override
+  String get settingsDayStartHourFooter =>
+      '过 0 点后、在此时间之前写下的内容仍归入前一天。真实记录时间不会被修改，随时可改回 00:00。';
+
+  @override
+  String settingsDayStartExtendedHint(int hours) {
+    return '$hours 小时制';
+  }
+
+  @override
+  String get settingsDayStartScopeGroup => '生效范围';
+
+  @override
+  String get settingsDayStartScopeFooter => '可分别选择生效范围。已设定的待办与打卡闹钟仍按真实时间提醒。';
+
+  @override
+  String get settingsDayStartScopeDiaries => '日记';
+
+  @override
+  String get settingsDayStartScopeDiariesSubtitle => '新建、时间线、日历、这天的心情、探索统计与模板';
+
+  @override
+  String get settingsDayStartScopeTodos => '待办、打卡与专注';
+
+  @override
+  String get settingsDayStartScopeTodosSubtitle => '今天视图、逾期判定、打卡连续天数与专注统计';
+
+  @override
+  String get settingsDayStartTimeDisplayGroup => '跨日时间显示方式';
+
+  @override
+  String get settingsDayStartTimeDisplayExtended => '24+ 小时制（25:30）';
+
+  @override
+  String get settingsDayStartTimeDisplayNextDay => '次日标注（次日 01:30）';
+
+  @override
+  String get settingsDayStartPreviewTitle => '示例';
+
+  @override
+  String get settingsDayStartPreviewMidnight => '12月9日 01:30 照常归入 12月9日。';
+
+  @override
+  String settingsDayStartPreviewShifted(String time, String example) {
+    return '12月9日 $time 将归入 12月8日，显示为 $example。';
+  }
+
+  @override
+  String get settingsDayStartScopeNoneActive => '请至少开启下方一项生效范围，分界时间才会生效。';
+
+  @override
+  String get settingsDayStartTileSubtitleDiariesOnly => '仅日记';
+
+  @override
+  String get settingsDayStartTileSubtitleTodosOnly => '仅待办、打卡与专注';
+
+  @override
+  String publishTimeBelongsToDayHint(String cutoff, String day) {
+    return '按新的一天从 $cutoff 开始，将归入 $day。';
+  }
 }

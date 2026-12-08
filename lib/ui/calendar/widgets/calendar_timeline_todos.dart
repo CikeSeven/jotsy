@@ -3,6 +3,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
 import '../../todos/viewmodels/todo_groups.dart';
 import '../../todos/viewmodels/todo_habit_board.dart';
@@ -26,6 +27,7 @@ class CalendarTimelineTodos {
     this.habits = const <TodoHabitMoment>[],
     this.dueTodayHabits = const <TodoHabitEntry>[],
     this.onOpenHabit,
+    this.boundary = DayBoundary.midnight,
   });
 
   /// 选中日的待办（[TodoCalendarIndex.entriesOn]）。
@@ -57,6 +59,9 @@ class CalendarTimelineTodos {
 
   /// 点打卡打开它的详情（参数为打卡的业务 id）。
   final ValueChanged<String>? onOpenHabit;
+
+  /// 待办 / 打卡的日分界点（用于格式化跨日打卡达成时刻）。
+  final DayBoundary boundary;
 
   /// 这天时间线上有没有待办方面的内容（待办、逾期或打卡达成）。只有打卡
   /// 达成的日子也排时间线，不显示空状态。

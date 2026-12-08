@@ -14,6 +14,7 @@ import '../../diaries/providers/diary_draft_providers.dart';
 import '../../notebooks/providers/notebook_providers.dart';
 import '../../notebooks/viewmodels/notebook_view.dart';
 import '../../notebooks/widgets/notebook_cover_tile.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../widgets/desktop_horizontal_scroll.dart';
 import '../controllers/explore_module_actions.dart';
 import '../controllers/explore_stats_builder.dart';
@@ -47,7 +48,7 @@ class ExploreAnniversariesCard extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final actions = ExploreActionsScope.of(context);
     final rows = ref.watch(anniversaryListProvider).value;
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DiaryDayBoundaryScope.of(context).dayOf(now);
     final upcoming = <(Anniversary, AnniversaryCountdown)>[
       for (final row in rows ?? const <Anniversary>[])
         if (AnniversaryRule.fromRow(row) case final rule?)
@@ -171,7 +172,7 @@ class ExploreCapsulesCard extends ConsumerWidget {
     final locked = ref.watch(exploreLockedCapsulesProvider).value;
     final showRecent =
         config.toggle(ExploreOptions.capsulesRecent) && recent.isNotEmpty;
-    final today = DateTime(now.year, now.month, now.day);
+    final today = DiaryDayBoundaryScope.of(context).dayOf(now);
     final metaStyle = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
     );
@@ -255,7 +256,7 @@ class ExploreCapsulesCard extends ConsumerWidget {
                 row(
                   icon: FontAwesomeIcons.envelopeOpen,
                   title: entry.title,
-                  meta: l10n.formatMonthDay(entry.created),
+                  meta: l10n.formatMonthDay(entry.day),
                   onTap: () => actions.openDiary(entry.diaryId),
                 ),
             ],

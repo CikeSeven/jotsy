@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../todos/viewmodels/todo_calendar_index.dart';
 import '../../todos/viewmodels/todo_habit_calendar.dart';
 
@@ -57,6 +58,7 @@ class CalendarDayAgenda {
     List<TodoCalendarEntry> todos = const <TodoCalendarEntry>[],
     List<TodoCalendarEntry> overdue = const <TodoCalendarEntry>[],
     List<TodoHabitMoment> habits = const <TodoHabitMoment>[],
+    DayBoundary diaryBoundary = DayBoundary.midnight,
   }) {
     final overdueIds = <String>{for (final entry in overdue) entry.row.todoId};
     final allDay = <TodoCalendarEntry>[];
@@ -71,8 +73,10 @@ class CalendarDayAgenda {
       }
     }
     for (final diary in diaries) {
-      final at = diary.diary.createdAt.toLocal();
-      timed.add((at.hour * 60 + at.minute, 0, CalendarAgendaDiary(diary)));
+      final minute = isDateOnlyCapsuleDiary(diary.diary)
+          ? 0
+          : diaryBoundary.minuteOfDay(diary.diary.createdAt);
+      timed.add((minute, 0, CalendarAgendaDiary(diary)));
     }
     final allDayHabits = <TodoHabitMoment>[];
     for (final moment in habits) {

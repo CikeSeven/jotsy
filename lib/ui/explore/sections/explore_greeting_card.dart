@@ -3,10 +3,12 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/widgets/app_glass_field.dart';
 import '../../app_surface/widgets/on_glass.dart';
 import '../../calendar/viewmodels/calendar_lunar_day.dart';
 import '../../calendar/widgets/calendar_month_grid.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../controllers/explore_module_actions.dart';
 import '../models/explore_module_config.dart';
 import '../models/explore_module_data.dart';
@@ -38,25 +40,19 @@ class ExploreGreetingCard extends StatefulWidget {
 
 class _ExploreGreetingCardState extends State<ExploreGreetingCard> {
   int _promptShift = 0;
+  DateTime? _lastDay;
 
-  int get _dayOfYear => DateTime.utc(
-    widget.now.year,
-    widget.now.month,
-    widget.now.day,
-  ).difference(DateTime.utc(widget.now.year)).inDays;
+  int _dayOfYear(DateTime day) => DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+  ).difference(DateTime.utc(day.year)).inDays;
 
-  @override
-  void didUpdateWidget(ExploreGreetingCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!DateUtils.isSameDay(oldWidget.now, widget.now)) _promptShift = 0;
-  }
-
-  String _dateLine(AppLocalizations l10n) {
-    final now = widget.now;
-    final parts = <String>[DateFormat.MMMEd(l10n.localeName).format(now)];
+  String _dateLine(AppLocalizations l10n, DateTime day) {
+    final parts = <String>[DateFormat.MMMEd(l10n.localeName).format(day)];
     final lunarMode = widget.config.choice(ExploreOptions.greetingLunar);
     if (CalendarMonthGrid.showsLunar(lunarMode, l10n.localeName)) {
-      final lunar = CalendarLunarDay.of(now);
+      final lunar = CalendarLunarDay.of(day);
       parts.add(lunar.date);
       final special = lunar.festivals.isNotEmpty
           ? lunar.festivals.first
@@ -73,10 +69,16 @@ class _ExploreGreetingCardState extends State<ExploreGreetingCard> {
     final scheme = theme.colorScheme;
     final look = ExploreAppearanceScope.of(context);
     final actions = ExploreActionsScope.of(context);
+    final DayBoundary boundary = DiaryDayBoundaryScope.of(context);
+    final today = boundary.dayOf(widget.now);
+    if (_lastDay != null && _lastDay != today) {
+      _promptShift = 0;
+    }
+    _lastDay = today;
     final data = widget.data;
     final hour = widget.now.hour;
     final prompts = ExploreLabels.prompts(l10n);
-    final prompt = prompts[(_dayOfYear + _promptShift) % prompts.length];
+    final prompt = prompts[(_dayOfYear(today) + _promptShift) % prompts.length];
     final showPrompt = widget.config.toggle(ExploreOptions.greetingPrompt);
     final showWrite = widget.config.toggle(ExploreOptions.greetingWrite);
     final icon = switch (hour) {
@@ -105,7 +107,7 @@ class _ExploreGreetingCardState extends State<ExploreGreetingCard> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _dateLine(l10n),
+                      _dateLine(l10n, today),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

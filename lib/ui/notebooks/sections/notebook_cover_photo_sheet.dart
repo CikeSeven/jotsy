@@ -14,6 +14,7 @@ import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/empty_hint.dart';
 import '../../widgets/long_image/long_image_cover_alignment.dart';
 import '../../widgets/long_image/long_image_policy.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/notebook_scope_resolver.dart';
 import '../providers/notebook_cover_photos_provider.dart';
 import '../providers/notebook_providers.dart';
@@ -82,7 +83,11 @@ class NotebookCoverPhotoPicker extends ConsumerWidget {
       photos = ref
           .watch(
             notebookCoverPhotosProvider(
-              notebookStatsScope(notebook, tree: tree),
+              notebookStatsScope(
+                notebook,
+                tree: tree,
+                boundary: ref.watch(diaryDayBoundaryProvider),
+              ),
             ),
           )
           .value;

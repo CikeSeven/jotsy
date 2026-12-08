@@ -160,6 +160,7 @@ mixin _AppDatabaseTodoHabitOps on _$AppDatabase {
     required String sessionId,
     required int focusedSeconds,
     required DateTime endedAt,
+    DateTime? day,
   }) {
     return transaction(() async {
       final row =
@@ -178,7 +179,7 @@ mixin _AppDatabaseTodoHabitOps on _$AppDatabase {
       return addTodoCheckin(
         TodoCheckinInput(
           todoId: todoId,
-          day: endedAt,
+          day: day ?? endedAt,
           value: minutes.toDouble(),
           focusSessionId: sessionId,
           at: endedAt,

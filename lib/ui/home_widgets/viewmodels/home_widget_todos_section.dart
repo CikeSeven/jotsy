@@ -15,6 +15,7 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 
 const int kHomeWidgetTodoLimit = 80;
@@ -26,13 +27,14 @@ Map<String, Object?> buildHomeWidgetTodosSection({
   required List<TodoRow> open,
   required List<TodoRow> completed,
   required List<TodoListRow> lists,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final sorted = List<TodoRow>.of(open)..sort(_compare);
-  final today = DateUtils.dateOnly(now);
+  final today = boundary.dayOf(now);
   final done = <TodoRow>[
     for (final row in completed)
       if (row.completedAt case final DateTime at
-          when DateUtils.isSameDay(at.toLocal(), today))
+          when DateUtils.isSameDay(boundary.dayOf(at), today))
         row,
   ]..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
   final time = DateFormat.Hm(l10n.localeName);

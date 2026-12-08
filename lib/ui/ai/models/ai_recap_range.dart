@@ -10,6 +10,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/day_start_settings.dart';
+
 /// 回顾的预设范围。
 enum AiRecapPreset {
   thisWeek,
@@ -35,8 +37,9 @@ class AiRecapRange {
     AiRecapPreset preset, {
     required DateTime now,
     int firstWeekday = DateTime.monday,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
-    final today = DateTime(now.year, now.month, now.day);
+    final today = boundary.dayOf(now);
     final offset = (today.weekday - firstWeekday + 7) % 7;
     final weekStart = DateTime(today.year, today.month, today.day - offset);
     DateTime days(DateTime from, int count) =>

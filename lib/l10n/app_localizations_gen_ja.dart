@@ -22768,4 +22768,82 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiToolUpdateAnniversary => '記念日を編集';
+
+  @override
+  String dayStartNextDayTime(String time) {
+    return '翌 $time';
+  }
+
+  @override
+  String get settingsDayStartTitle => '1日の開始時刻';
+
+  @override
+  String get settingsDayStartMidnightValue => '00:00（デフォルト）';
+
+  @override
+  String get settingsDayStartHourGroup => '日付の切り替え時刻';
+
+  @override
+  String get settingsDayStartHourFooter =>
+      '0時を過ぎてからこの時刻までの記録は前日として扱われます。実際の記録時刻は変更されず、いつでも 00:00 に戻せます。';
+
+  @override
+  String settingsDayStartExtendedHint(int hours) {
+    return '$hours時間制';
+  }
+
+  @override
+  String get settingsDayStartScopeGroup => '適用範囲';
+
+  @override
+  String get settingsDayStartScopeFooter =>
+      '適用する機能を選べます。設定済みのリマインダー通知は実際の時刻通りに鳴ります。';
+
+  @override
+  String get settingsDayStartScopeDiaries => '日記';
+
+  @override
+  String get settingsDayStartScopeDiariesSubtitle =>
+      '新規作成、タイムライン、カレンダー、今日の気分、統計、テンプレート';
+
+  @override
+  String get settingsDayStartScopeTodos => 'タスク・習慣・集中';
+
+  @override
+  String get settingsDayStartScopeTodosSubtitle => '今日ビュー、期限切れ判定、習慣の連続記録、集中統計';
+
+  @override
+  String get settingsDayStartTimeDisplayGroup => '深夜時刻の表示形式';
+
+  @override
+  String get settingsDayStartTimeDisplayExtended => '24時間超（25:30）';
+
+  @override
+  String get settingsDayStartTimeDisplayNextDay => '翌日表記（翌 01:30）';
+
+  @override
+  String get settingsDayStartPreviewTitle => 'プレビュー';
+
+  @override
+  String get settingsDayStartPreviewMidnight =>
+      '12月9日 01:30 は通常通り 12月9日 として記録されます。';
+
+  @override
+  String settingsDayStartPreviewShifted(String time, String example) {
+    return '12月9日 $time は 12月8日 に分類され、$example と表示されます。';
+  }
+
+  @override
+  String get settingsDayStartScopeNoneActive => '有効にするには、下の適用範囲を1つ以上オンにしてください。';
+
+  @override
+  String get settingsDayStartTileSubtitleDiariesOnly => '日記のみ';
+
+  @override
+  String get settingsDayStartTileSubtitleTodosOnly => 'タスク・習慣・集中のみ';
+
+  @override
+  String publishTimeBelongsToDayHint(String cutoff, String day) {
+    return '1日の開始が $cutoff のため、$day の記録になります。';
+  }
 }

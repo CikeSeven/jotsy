@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../settings/widgets/style_editor/style_editor_common.dart';
 import '../controllers/notebook_lock_flow.dart';
 import '../pages/notebook_editor_page.dart';
@@ -259,7 +260,10 @@ Future<void> _convert(
   final controller = ref.read(notebooksControllerProvider);
   final List<String> diaryIds;
   try {
-    diaryIds = await controller.smartMatches(notebook);
+    diaryIds = await controller.smartMatches(
+      notebook,
+      boundary: ref.read(diaryDayBoundaryProvider),
+    );
   } catch (error) {
     debugPrint('Reading smart notebook matches failed: $error');
     if (context.mounted) {

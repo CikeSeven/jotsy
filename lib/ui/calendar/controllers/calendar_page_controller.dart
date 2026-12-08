@@ -67,14 +67,21 @@ class _CalendarPageController {
         ? _state.ref.read(dayMoodsProvider).value
         : null;
     final dayMood = dayMoods?[normalizedDay];
+    final realNow = _state.ref.read(diaryNowProvider)();
+    final canCreateCapsule =
+        features.timeCapsules &&
+        TimeCapsuleSchedule(
+          unlockAt: normalizedDay,
+          precision: TimeCapsulePrecision.date,
+        ).isUnlockInFuture(realNow);
     final choice = await showCalendarDayActionsSheet(
       _state.context,
       day: normalizedDay,
-      now: DateTime.now(),
+      now: _state.ref.read(diaryTodayProvider),
       isSelected: isSameDay(normalizedDay, _state._selectedDay),
       dayMood: dayMood,
       showDayMood: showDayMood,
-      showCapsule: features.timeCapsules,
+      showCapsule: canCreateCapsule,
       showAnniversary: features.anniversariesEnabled,
       showTodo: features.todos,
     );
@@ -164,7 +171,7 @@ class _CalendarPageController {
   }
 
   /// 一键回到今天：重置选中日、焦点月份和格式状态（年视图回到月视图）。
-  void jumpToToday() => jumpToDay(DateTime.now());
+  void jumpToToday() => jumpToDay(_state.ref.read(diaryTodayProvider));
 
   /// 选中 [day] 并翻到所在月份，同样回到月视图（“回到今天”与点桌面小组件
   /// 的日期共用）。

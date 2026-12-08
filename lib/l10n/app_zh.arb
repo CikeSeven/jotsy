@@ -32725,5 +32725,119 @@
   "aiToolUpdateAnniversary": "编辑纪念日",
   "@aiToolUpdateAnniversary": {
     "description": "AI tool step label for editing an anniversary."
+  },
+  "dayStartNextDayTime": "次日 {time}",
+  "@dayStartNextDayTime": {
+    "description": "Overnight clock time formatted with a next-day prefix when a custom day start hour is active.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartTitle": "新的一天开始时间",
+  "@settingsDayStartTitle": {
+    "description": "Settings row and page title for configuring the custom start-of-day boundary."
+  },
+  "settingsDayStartMidnightValue": "00:00（默认）",
+  "@settingsDayStartMidnightValue": {
+    "description": "Value label when the start-of-day boundary is at midnight (default)."
+  },
+  "settingsDayStartHourGroup": "跨日分界时间",
+  "@settingsDayStartHourGroup": {
+    "description": "Group title for choosing the start-of-day cutoff hour."
+  },
+  "settingsDayStartHourFooter": "过 0 点后、在此时间之前写下的内容仍归入前一天。真实记录时间不会被修改，随时可改回 00:00。",
+  "@settingsDayStartHourFooter": {
+    "description": "Explanatory footer for the start-of-day hour selector."
+  },
+  "settingsDayStartExtendedHint": "{hours} 小时制",
+  "@settingsDayStartExtendedHint": {
+    "description": "Badge showing the equivalent extended clock length such as 28-hour clock.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDayStartScopeGroup": "生效范围",
+  "@settingsDayStartScopeGroup": {
+    "description": "Group title for choosing which modules follow the custom day boundary."
+  },
+  "settingsDayStartScopeFooter": "可分别选择生效范围。已设定的待办与打卡闹钟仍按真实时间提醒。",
+  "@settingsDayStartScopeFooter": {
+    "description": "Footer explaining module scope and reminder alarm behavior."
+  },
+  "settingsDayStartScopeDiaries": "日记",
+  "@settingsDayStartScopeDiaries": {
+    "description": "Scope toggle title for applying the day boundary to diaries."
+  },
+  "settingsDayStartScopeDiariesSubtitle": "新建、时间线、日历、这天的心情、探索统计与模板",
+  "@settingsDayStartScopeDiariesSubtitle": {
+    "description": "Scope toggle subtitle listing diary features affected by the day boundary."
+  },
+  "settingsDayStartScopeTodos": "待办、打卡与专注",
+  "@settingsDayStartScopeTodos": {
+    "description": "Scope toggle title for applying the day boundary to to-dos, habits and focus."
+  },
+  "settingsDayStartScopeTodosSubtitle": "今天视图、逾期判定、打卡连续天数与专注统计",
+  "@settingsDayStartScopeTodosSubtitle": {
+    "description": "Scope toggle subtitle listing to-do features affected by the day boundary."
+  },
+  "settingsDayStartTimeDisplayGroup": "跨日时间显示方式",
+  "@settingsDayStartTimeDisplayGroup": {
+    "description": "Group title for choosing how post-midnight times in the previous logical day are displayed."
+  },
+  "settingsDayStartTimeDisplayExtended": "24+ 小时制（25:30）",
+  "@settingsDayStartTimeDisplayExtended": {
+    "description": "Option label for 24+ extended hour notation."
+  },
+  "settingsDayStartTimeDisplayNextDay": "次日标注（次日 01:30）",
+  "@settingsDayStartTimeDisplayNextDay": {
+    "description": "Option label for next-day prefixed clock notation."
+  },
+  "settingsDayStartPreviewTitle": "示例",
+  "@settingsDayStartPreviewTitle": {
+    "description": "Header label for the live start-of-day preview card."
+  },
+  "settingsDayStartPreviewMidnight": "12月9日 01:30 照常归入 12月9日。",
+  "@settingsDayStartPreviewMidnight": {
+    "description": "Preview text when the day boundary is midnight."
+  },
+  "settingsDayStartPreviewShifted": "12月9日 {time} 将归入 12月8日，显示为 {example}。",
+  "@settingsDayStartPreviewShifted": {
+    "description": "Preview text showing how an overnight entry is grouped and formatted.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartScopeNoneActive": "请至少开启下方一项生效范围，分界时间才会生效。",
+  "@settingsDayStartScopeNoneActive": {
+    "description": "Preview notice when a custom hour is picked but all scopes are turned off."
+  },
+  "settingsDayStartTileSubtitleDiariesOnly": "仅日记",
+  "@settingsDayStartTileSubtitleDiariesOnly": {
+    "description": "Settings home subtitle when custom day start applies only to diaries."
+  },
+  "settingsDayStartTileSubtitleTodosOnly": "仅待办、打卡与专注",
+  "@settingsDayStartTileSubtitleTodosOnly": {
+    "description": "Settings home subtitle when custom day start applies only to to-dos, habits and focus."
+  },
+  "publishTimeBelongsToDayHint": "按新的一天从 {cutoff} 开始，将归入 {day}。",
+  "@publishTimeBelongsToDayHint": {
+    "description": "Informational hint shown when a chosen publish time falls in the overnight spillover window.",
+    "placeholders": {
+      "cutoff": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
   }
 }

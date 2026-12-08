@@ -38,6 +38,7 @@ class BackupSettings {
     'todoSettingsRaw': settingsService.todoSettingsRaw,
     // AI 偏好不含密钥（服务商与密钥只在本机的 AiProviderStore）。
     'aiPrefsRaw': settingsService.aiPrefsRaw,
+    'dayStartSettingsRaw': settingsService.dayStartSettingsRaw,
     'diaryToolbarOrderRaw': settingsService.diaryToolbarOrderRaw,
     'diaryToolbarHiddenItemsRaw': settingsService.diaryToolbarHiddenItemsRaw,
     'diaryToolbarCurrentTimeFormatRaw':
@@ -302,6 +303,17 @@ class BackupSettings {
     if (settingsNode.containsKey('aiPrefsRaw')) {
       final aiPrefsRaw = settingsNode['aiPrefsRaw'];
       await settingsService.setAiPrefsRaw(switch (aiPrefsRaw) {
+        null => null,
+        String value => value,
+        Map<dynamic, dynamic> value => jsonEncode(value),
+        _ => null,
+      });
+    }
+
+    // 跨日分界设置同上：旧版备份没有时保留本机设置，显式 null 时回到默认（00:00）。
+    if (settingsNode.containsKey('dayStartSettingsRaw')) {
+      final dayStartRaw = settingsNode['dayStartSettingsRaw'];
+      await settingsService.setDayStartSettingsRaw(switch (dayStartRaw) {
         null => null,
         String value => value,
         Map<dynamic, dynamic> value => jsonEncode(value),

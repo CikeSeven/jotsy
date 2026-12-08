@@ -5,6 +5,7 @@
 import 'package:flutter/painting.dart' show Color;
 
 import '../../../core/services/app_features.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_gateway.dart';
 import '../../../core/services/home_widgets/home_widget_kind.dart';
@@ -25,6 +26,8 @@ class HomeWidgetSnapshotInput {
     this.moodOptions = const <String>[],
     this.weekStart = CalendarWeekStart.locale,
     this.previewContents = const <HomeWidgetContent>[],
+    this.diaryDayBoundary = DayBoundary.midnight,
+    this.todoDayBoundary = DayBoundary.midnight,
   });
 
   final DateTime now;
@@ -51,6 +54,12 @@ class HomeWidgetSnapshotInput {
   /// 工作室里正在编辑、还没放到桌面上的内容：预览要画出它选的来源与口径
   /// （最近日记的某个日记本、那年今日的同月等），数据节一并算上。
   final List<HomeWidgetContent> previewContents;
+
+  /// 日记（含日历、探索、纪念日、日记本）生效的日分界点。
+  final DayBoundary diaryDayBoundary;
+
+  /// 待办 / 打卡 / 专注生效的日分界点。
+  final DayBoundary todoDayBoundary;
 
   /// 桌面上的实例、待领取的设计与工作室草稿的全部内容。
   Iterable<HomeWidgetContent> get usedContents sync* {

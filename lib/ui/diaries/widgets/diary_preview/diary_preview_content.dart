@@ -9,6 +9,7 @@ import '../../../../core/services/app_platform.dart';
 import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../notebooks/viewmodels/notebook_view.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/delayed_loading_indicator.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../controllers/diary_quote_annotation_controller.dart';
@@ -217,7 +218,12 @@ class DiaryPreviewContent extends ConsumerWidget {
         : null;
     final controller = this.controller;
     final editedLabel = style.body.showLastEdited
-        ? diaryPreviewEditedLabel(l10n, diary, style.body.editedFormat)
+        ? diaryPreviewEditedLabel(
+            l10n,
+            diary,
+            style.body.editedFormat,
+            boundary: DiaryDayBoundaryScope.of(context),
+          )
         : null;
     final showInsight = style.body.showCapsuleInsight;
     final paging = this.paging;

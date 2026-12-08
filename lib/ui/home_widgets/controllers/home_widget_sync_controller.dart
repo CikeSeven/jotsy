@@ -32,6 +32,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_features.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_action.dart';
 import '../../../core/services/home_widgets/home_widget_content.dart';
 import '../../../core/services/home_widgets/home_widget_gateway.dart';
@@ -186,13 +187,14 @@ class HomeWidgetSyncController {
   }
 
   /// 会改变快照内容的设置：界面语言、主题色、应用锁、心情符号（月历的平均
-  /// 心情）、日历显示选项（一周从哪天开始）。
+  /// 心情）、日历显示选项（一周从哪天开始）、新的一天开始时间。
   List<Listenable> get _inputs => <Listenable>[
     settingsService.localeNotifier,
     settingsService.themeSeedColorNotifier,
     settingsService.appLockEnabledNotifier,
     settingsService.moodOptionsRawNotifier,
     settingsService.calendarDisplayOptionsRawNotifier,
+    settingsService.dayStartSettingsRawNotifier,
   ];
 
   /// 防抖后同步。
@@ -246,6 +248,9 @@ class HomeWidgetSyncController {
     final weekStart = CalendarDisplayOptions.decode(
       settingsService.calendarDisplayOptionsRaw,
     ).weekStart;
+    final dayStart = DayStartSettings.decode(
+      settingsService.dayStartSettingsRaw,
+    );
     await _previews.publish(
       now: current,
       l10n: l10n,
@@ -273,6 +278,8 @@ class HomeWidgetSyncController {
         previewContents: preview
             ? previewContents()
             : const <HomeWidgetContent>[],
+        diaryDayBoundary: dayStart.diaryBoundary,
+        todoDayBoundary: dayStart.todoBoundary,
       ),
     );
     if (_disposed) return;
@@ -298,21 +305,36 @@ class HomeWidgetSyncController {
       // 全部重画成功后再记下本次快照；中途抛异常时下次同步会重试重画。
       _lastParts = parts;
     }
-    await _scheduleRedraws(current, installedKinds);
+    await _scheduleRedraws(
+      current,
+      installedKinds,
+      diaryBoundary: dayStart.diaryBoundary,
+      todoBoundary: dayStart.todoBoundary,
+    );
   }
 
   Future<void> _scheduleRedraws(
     DateTime current,
-    Set<HomeWidgetKind> kinds,
-  ) async {
+    Set<HomeWidgetKind> kinds, {
+    required DayBoundary diaryBoundary,
+    required DayBoundary todoBoundary,
+  }) async {
     final names = kinds.map((kind) => kind.id).toList()..sort();
-    final key = '${homeWidgetDayKey(current)}|${names.join(',')}';
+    final key =
+        '${homeWidgetDayKey(diaryBoundary.dayOf(current))}|'
+        '${diaryBoundary.startHour}|${todoBoundary.startHour}|'
+        '${names.join(',')}';
     if (key == _scheduledFor) return;
     _scheduledFor = key;
     for (final kind in kinds) {
       await gateway.scheduleRefreshes(
         kind,
-        homeWidgetRedrawTimes(kind, current),
+        homeWidgetRedrawTimes(
+          kind,
+          current,
+          diaryBoundary: diaryBoundary,
+          todoBoundary: todoBoundary,
+        ),
       );
     }
   }

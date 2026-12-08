@@ -2,7 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ui/settings/providers/day_start_settings_provider.dart';
 import 'day_photo_library_photo_manager.dart';
+import 'day_start_settings.dart';
 
 /// 补写日记时“这天拍的照片”（含视频）的相册读取接口。
 ///
@@ -146,15 +148,20 @@ class DayPhoto {
   int get hashCode => id.hashCode;
 }
 
-/// [day] 所在本地日历日的起止时间：[start, end)。
+/// [day] 所在逻辑日的起止时间：[start, end)。
 ///
 /// 按日历加一天而不是加 24 小时，夏令时切换日也只覆盖这一天。
-({DateTime start, DateTime end}) dayPhotoRange(DateTime day) {
-  final start = DateTime(day.year, day.month, day.day);
-  return (start: start, end: DateTime(day.year, day.month, day.day + 1));
+({DateTime start, DateTime end}) dayPhotoRange(
+  DateTime day, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
+  final (start, end) = boundary.dayRange(day);
+  return (start: start, end: end);
 }
 
 /// 相册读取服务；测试覆盖为假实现。
 final dayPhotoLibraryProvider = Provider<DayPhotoLibrary>(
-  (Ref ref) => PhotoManagerDayPhotoLibrary(),
+  (Ref ref) => PhotoManagerDayPhotoLibrary(
+    boundaryOf: () => ref.read(diaryDayBoundaryProvider),
+  ),
 );

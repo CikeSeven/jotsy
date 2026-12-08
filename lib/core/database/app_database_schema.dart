@@ -306,6 +306,7 @@ class DiaryCalendarMarker {
     this.weather,
     this.weatherIconCode,
     this.capsuleUnlockAt,
+    this.capsulePrecision,
     this.tagColors = const <int>[],
     this.tagIds = const <int>[],
     this.notebookIds = const <String>[],
@@ -326,6 +327,9 @@ class DiaryCalendarMarker {
   /// 时间胶囊解封时间；非胶囊为 null。
   final DateTime? capsuleUnlockAt;
 
+  /// 时间胶囊精度（`date` / `minute`）；旧数据或非胶囊为 null。
+  final String? capsulePrecision;
+
   /// 所挂标签的颜色（ARGB），按标签 id 升序。
   final List<int> tagColors;
 
@@ -342,6 +346,92 @@ class DiaryCalendarMarker {
     final unlockAt = capsuleUnlockAt;
     return unlockAt != null && now.isBefore(unlockAt);
   }
+
+  /// 是否为纯日期时间胶囊（`createdAt` 与解封时间均为本地零点哨兵，不参与跨日平移）。
+  bool get isDateOnlyCapsule => isDateOnlyCapsuleUnlock(
+    createdAt: createdAt,
+    capsuleUnlockAt: capsuleUnlockAt,
+    capsulePrecision: capsulePrecision,
+  );
+
+  /// 该打点在日历上的归属逻辑日：纯日期时间胶囊保留 `createdAt` 所在日，其余按 [boundary] 换算。
+  DateTime calendarDay({DayBoundary boundary = DayBoundary.midnight}) {
+    if (!boundary.isShifted) return boundary.dayOf(createdAt);
+    if (isDateOnlyCapsule) {
+      final local = createdAt.toLocal();
+      return DateTime(local.year, local.month, local.day);
+    }
+    return boundary.dayOf(createdAt);
+  }
+}
+
+/// 判断条目是否属于纯日期时间胶囊（`precision != 'minute'` 且 `createdAt` 与解封时间均落在本地 00:00）。
+bool isDateOnlyCapsuleUnlock({
+  required DateTime createdAt,
+  required DateTime? capsuleUnlockAt,
+  String? capsulePrecision,
+}) {
+  if (capsuleUnlockAt == null) return false;
+  if (capsulePrecision == 'minute') return false;
+  final createdLocal = createdAt.toLocal();
+  if (createdLocal.hour != 0 ||
+      createdLocal.minute != 0 ||
+      createdLocal.second != 0 ||
+      createdLocal.millisecond != 0 ||
+      createdLocal.microsecond != 0) {
+    return false;
+  }
+  final unlockLocal = capsuleUnlockAt.toLocal();
+  return unlockLocal.hour == 0 &&
+      unlockLocal.minute == 0 &&
+      unlockLocal.second == 0 &&
+      unlockLocal.millisecond == 0 &&
+      unlockLocal.microsecond == 0;
+}
+
+/// 判断一条日记是否为纯日期时间胶囊（仅当存在本地零点解封时间时才解析 metadata）。
+bool isDateOnlyCapsuleDiary(Diary diary) {
+  final unlockAt = diary.capsuleUnlockAt;
+  if (unlockAt == null) return false;
+  if (!isDateOnlyCapsuleUnlock(
+    createdAt: diary.createdAt,
+    capsuleUnlockAt: unlockAt,
+  )) {
+    return false;
+  }
+  String? precision;
+  final raw = diary.metadata.trim();
+  if (raw.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        final capsule = decoded['capsule'];
+        if (capsule is Map && capsule['precision'] is String) {
+          precision = (capsule['precision'] as String).trim();
+        }
+      }
+    } on FormatException {
+      precision = null;
+    }
+  }
+  return isDateOnlyCapsuleUnlock(
+    createdAt: diary.createdAt,
+    capsuleUnlockAt: unlockAt,
+    capsulePrecision: precision,
+  );
+}
+
+/// 计算一条日记在日历上的归属逻辑日：纯日期时间胶囊保留 `createdAt` 所在日，其余按 [boundary] 归日。
+DateTime calendarDayOfDiary(
+  Diary diary, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
+  if (!boundary.isShifted) return boundary.dayOf(diary.createdAt);
+  if (isDateOnlyCapsuleDiary(diary)) {
+    final local = diary.createdAt.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
+  return boundary.dayOf(diary.createdAt);
 }
 
 /// 日历照片样式的正文首图候选：无显式封面、正文里出现图片嵌入的日记。

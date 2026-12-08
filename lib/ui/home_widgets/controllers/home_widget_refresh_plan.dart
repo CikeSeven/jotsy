@@ -8,6 +8,7 @@
 
 import 'dart:convert';
 
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/home_widgets/home_widget_kind.dart';
 import '../viewmodels/home_widget_today_section.dart'
     show kHomeWidgetDayHorizon;
@@ -73,29 +74,46 @@ Set<HomeWidgetKind> homeWidgetKindsToRefresh(
 /// 快速记录的问候换时段的整点（早上 / 下午 / 晚上 / 深夜，原生 `greeting()` 同口径）。
 const List<int> _greetingHours = <int>[5, 11, 18, 23];
 
-/// 某种类在 [now] 之后要定时重画的时刻：之后 [kHomeWidgetDayHorizon] 天的零点；快速
-/// 记录再加上每天问候换时段的整点。都在整点后几秒，避开系统时钟与闹钟的毫秒级误差
-/// 落在前一刻。
-List<DateTime> homeWidgetRedrawTimes(HomeWidgetKind kind, DateTime now) {
-  final times = <DateTime>[
-    for (var day = 1; day <= kHomeWidgetDayHorizon; day++)
-      DateTime(now.year, now.month, now.day + day, 0, 0, 5),
-  ];
+/// 某种类在 [now] 之后要定时重画的时刻：之后 [kHomeWidgetDayHorizon] 天的日分界时刻
+/// （默认零点，开启跨日作息时按该种类归属的日分界整点）；快速记录另加每天问候
+/// 换时段的整点，时光进度另加未来 24 小时整点。都在整点后几秒，避开系统时钟与
+/// 闹钟的毫秒级误差落在前一刻。
+List<DateTime> homeWidgetRedrawTimes(
+  HomeWidgetKind kind,
+  DateTime now, {
+  DayBoundary diaryBoundary = DayBoundary.midnight,
+  DayBoundary todoBoundary = DayBoundary.midnight,
+}) {
+  final rolloverHours = switch (kind) {
+    HomeWidgetKind.todos ||
+    HomeWidgetKind.focus => <int>{todoBoundary.startHour},
+    HomeWidgetKind.glance => <int>{
+      diaryBoundary.startHour,
+      todoBoundary.startHour,
+    },
+    _ => <int>{diaryBoundary.startHour},
+  };
+  final unique = <DateTime>{};
+  for (final hour in rolloverHours) {
+    for (var day = 0; day <= kHomeWidgetDayHorizon; day++) {
+      final time = DateTime(now.year, now.month, now.day + day, hour, 0, 5);
+      if (hour == 0 && day == 0) continue;
+      if (time.isAfter(now)) unique.add(time);
+    }
+  }
   if (kind == HomeWidgetKind.quickCapture) {
     for (var day = 0; day < kHomeWidgetDayHorizon; day++) {
       for (final hour in _greetingHours) {
         final time = DateTime(now.year, now.month, now.day + day, hour, 0, 5);
-        if (time.isAfter(now)) times.add(time);
+        if (time.isAfter(now)) unique.add(time);
       }
     }
-    times.sort();
   } else if (kind == HomeWidgetKind.timeProgress) {
     // 时光进度包含“今天”的小时进度：未来 24 小时按整点重画。
     for (var h = 1; h <= 24; h++) {
-      final time = DateTime(now.year, now.month, now.day, now.hour + h, 0, 5);
-      if (!times.contains(time)) times.add(time);
+      unique.add(DateTime(now.year, now.month, now.day, now.hour + h, 0, 5));
     }
-    times.sort();
   }
+  final times = unique.toList()..sort();
   return times;
 }

@@ -9,6 +9,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/services/day_start_settings.dart';
 import '../../../../core/services/video_poster_cache.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../utils/precise_time_formatter.dart';
@@ -161,8 +162,9 @@ class DiaryPreviewBody extends StatelessWidget {
 String? diaryPreviewEditedLabel(
   AppLocalizations l10n,
   Diary diary,
-  DiaryPreviewEditedFormat format,
-) {
+  DiaryPreviewEditedFormat format, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   if (diary.updatedAt.isAtSameMomentAs(diary.createdAt)) {
     return null;
   }
@@ -173,6 +175,7 @@ String? diaryPreviewEditedLabel(
       target: updated,
       now: now,
       l10n: l10n,
+      boundary: boundary,
     ),
     DiaryPreviewEditedFormat.relative => RelativeTimeFormatter.formatUpdatedAt(
       updatedAt: updated,
@@ -180,8 +183,10 @@ String? diaryPreviewEditedLabel(
       l10n: l10n,
     ),
     DiaryPreviewEditedFormat.full => l10n.diaryCardDateWithTime(
-      l10n.formatFullDate(updated.toLocal()),
-      DateFormat.Hm(l10n.localeName).format(updated.toLocal()),
+      l10n.formatFullDate(boundary.dayOf(updated)),
+      boundary.isOvernight(updated)
+          ? l10n.formatClockTime(updated, boundary: boundary)
+          : DateFormat.Hm(l10n.localeName).format(updated.toLocal()),
     ),
   };
   return '${l10n.autoT0118} $time';

@@ -124,5 +124,6 @@ class WidgetScope(
   val content: JSONObject = instance.content
   val colors: WidgetColors = WidgetColors.resolve(context, snapshot, style)
   val metrics: WidgetMetrics = WidgetMetrics(context, style)
-  val today: LocalDate = now.toLocalDate()
+  val today: LocalDate = snapshot.diaryToday(now)
+  val todoToday: LocalDate = snapshot.todoToday(now)
 }

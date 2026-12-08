@@ -69,6 +69,8 @@ import 'package:node_diary/ui/diaries/pages/publish_diary_page.dart';
 import 'package:node_diary/ui/diaries/controllers/publish_new_diary_directly.dart';
 import 'package:node_diary/ui/diaries/providers/diary_create_prefs_provider.dart';
 import 'package:node_diary/ui/diaries/providers/diary_edit_prefs_provider.dart';
+import 'package:node_diary/ui/settings/providers/day_start_settings_provider.dart';
+import 'package:node_diary/ui/widgets/day_boundary_scope.dart';
 import 'package:node_diary/ui/widgets/text_selection_menu/app_text_context_menu.dart';
 import 'package:node_diary/utils/optional_text.dart';
 import 'package:node_diary/ui/diaries/providers/diary_detail_provider.dart';
@@ -781,8 +783,10 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
       ? _resolveSourceSnapshot().json
       : _contentController.contentJson;
 
-  /// 模板变量按哪天展开、推荐按哪天判断：补写时是那一天，否则是今天。
-  DateTime get _templateDiaryDate => _createDateOverride ?? _templateClock();
+  /// 模板变量按哪天展开、推荐按哪天判断：补写时是那一天，否则是逻辑今天。
+  DateTime get _templateDiaryDate =>
+      _createDateOverride ??
+      ref.read(diaryDayBoundaryProvider).dayOf(_templateClock());
 
   /// 正文能插入日记链接；正在编辑的这篇不出现在候选里。
   DiaryLinkSource get _linkSource => DiaryLinkSource(diaryId: widget.diaryId);
@@ -821,18 +825,36 @@ class _EditDiaryPageState extends ConsumerState<EditDiaryPage>
   /// 发表时间（详情回填前为 null）；未来的日子（时间胶囊）没有照片可看。
   ///
   /// 顶栏菜单在 build 时直接据此决定是否显示入口，不依赖照片控制器的通知。
-  DateTime? get _dayPhotosDay => DiaryDayPhotosController.diaryDay(
-    _isCreateEntry ? _createDateOverride ?? DateTime.now() : _draftPublishAt,
-  );
+  DateTime? get _dayPhotosDay {
+    final boundary = ref.read(diaryDayBoundaryProvider);
+    if (_isCreateEntry) {
+      final override = _createDateOverride;
+      return DiaryDayPhotosController.diaryDay(
+        override ?? DateTime.now(),
+        boundary: boundary,
+        isLogicalDay: override != null,
+      );
+    }
+    return DiaryDayPhotosController.diaryDay(
+      _draftPublishAt,
+      boundary: boundary,
+    );
+  }
 
   /// 把日记那天与是否自动显示提示条交给照片控制器。提示条只在新建模式、
   /// 日期早于今天且编辑器设置开着时自动出现；顶栏菜单打开面板不受这些限制。
   void _syncDayPhotos() {
+    final boundary = ref.read(diaryDayBoundaryProvider);
     _dayPhotos.configure(
       day: _dayPhotosDay,
       autoShow:
           _isCreateEntry &&
-          DiaryDayPhotosController.backfillDay(_createDateOverride) != null &&
+          DiaryDayPhotosController.backfillDay(
+                _createDateOverride,
+                boundary: boundary,
+                isLogicalDay: true,
+              ) !=
+              null &&
           (_dayPhotoSettings?.isDayPhotoSuggestionsEnabled ?? false),
     );
   }

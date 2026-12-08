@@ -12,6 +12,7 @@ import 'package:flutter/material.dart' show DateUtils;
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../calendar/models/calendar_display_options.dart';
 import '../../calendar/viewmodels/calendar_day_summary.dart';
@@ -22,11 +23,19 @@ import '../../widgets/mood_band_palette.dart';
 const int kHomeWidgetMonthsBack = 2;
 
 /// 心情月历要读的日期范围：往前 [kHomeWidgetMonthsBack] 个月的月初，到下个月
-/// 月初。
-(DateTime, DateTime) homeWidgetMonthRange(DateTime now) => (
-  DateTime(now.year, now.month - kHomeWidgetMonthsBack),
-  DateTime(now.year, now.month + 1),
-);
+/// 月初（含跨日偏移）。
+(DateTime, DateTime) homeWidgetMonthRange(
+  DateTime now, {
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
+  final logical = boundary.dayOf(now);
+  return (
+    boundary.dayStart(
+      DateTime(logical.year, logical.month - kHomeWidgetMonthsBack),
+    ),
+    boundary.dayStart(DateTime(logical.year, logical.month + 1)),
+  );
+}
 
 /// 一周的第一天（[DateTime.weekday]）：日历设置里选了周一 / 周日就照它，跟随
 /// 语言时取该语言的习惯（与 MaterialLocalizations 同一份 intl 数据）。
@@ -46,15 +55,18 @@ Map<String, Object?> buildHomeWidgetMonthSection({
   required Map<String, DayMood> dayMoods,
   required List<String> moodOptions,
   required CalendarWeekStart weekStart,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
+  final logical = boundary.dayOf(now);
   final summaries = CalendarDaySummary.groupByDay(
     markers,
     now: now,
     moodOptions: moodOptions,
+    boundary: boundary,
   );
   final months = <String, Object?>{};
   for (var back = kHomeWidgetMonthsBack; back >= 0; back--) {
-    final month = DateTime(now.year, now.month - back);
+    final month = DateTime(logical.year, logical.month - back);
     months[_monthKey(month)] = _month(month, l10n, summaries, dayMoods);
   }
   final narrow = DateFormat('ccccc', l10n.localeName);

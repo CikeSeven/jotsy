@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../../viewmodels/diary_card_appearance.dart';
 import '../../viewmodels/diary_card_date_formatter.dart';
@@ -55,6 +56,7 @@ class DiaryCardLines {
     required Widget? mark,
   }) {
     final style = resolved.style;
+    final boundary = DiaryDayBoundaryScope.of(context);
     final dateText = style.meta.showDate
         ? Text(
             DiaryCardDateFormatter.eyebrow(
@@ -63,6 +65,7 @@ class DiaryCardLines {
               createdAt: diary.diary.createdAt,
               updatedAt: diary.diary.updatedAt,
               now: DateTime.now(),
+              boundary: boundary,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -180,12 +183,14 @@ class DiaryCardLines {
     required DiaryCardMetaIndicators? indicators,
   }) {
     final meta = resolved.style.meta;
+    final boundary = DiaryDayBoundaryScope.of(context);
     final timeLabel = DiaryCardDateFormatter.footer(
       l10n: context.l10n,
       mode: meta.footerTime,
       createdAt: diary.diary.createdAt,
       updatedAt: diary.diary.updatedAt,
       now: DateTime.now(),
+      boundary: boundary,
     );
     final timeStyle = resolved.footerStyle?.copyWith(
       color: appearance.footerColor,

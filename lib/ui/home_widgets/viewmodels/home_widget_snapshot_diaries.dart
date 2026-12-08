@@ -26,11 +26,13 @@ Future<Map<String, Object?>> buildHomeWidgetDiarySections(
       photos;
   final recent = input.kinds.contains(HomeWidgetKind.recentDiaries);
   if (!onThisDay && !recent) return const <String, Object?>{};
+  final boundary = input.diaryDayBoundary;
   final diaries = HomeWidgetDiaryCollector(
     l10n: input.l10n,
     now: input.now,
     localImage: data.localImage,
     moodOptions: input.moodOptions,
+    boundary: boundary,
   );
   final result = <String, Object?>{};
   if (onThisDay) {
@@ -45,10 +47,11 @@ Future<Map<String, Object?>> buildHomeWidgetDiarySections(
       now: input.now,
       l10n: input.l10n,
       rows: await data.diariesCreatedInRanges(
-        homeWidgetOnThisDayRanges(input.now, matches),
+        homeWidgetOnThisDayRanges(input.now, matches, boundary: boundary),
       ),
       matches: matches,
       diaries: diaries,
+      boundary: boundary,
     );
   }
   if (recent) {
@@ -72,6 +75,7 @@ Future<Map<String, Object?>> buildHomeWidgetDiarySections(
           tagName: content.tagName,
           now: input.now,
           limit: kHomeWidgetRecentLimit,
+          boundary: boundary,
         ),
         diaries,
       );
@@ -94,6 +98,7 @@ Future<Map<String, Object?>> buildHomeWidgetDiarySections(
             notebookId: notebookId,
             now: input.now,
             limit: kHomeWidgetPhotoLimit,
+            boundary: boundary,
           ),
           diaries,
         ),

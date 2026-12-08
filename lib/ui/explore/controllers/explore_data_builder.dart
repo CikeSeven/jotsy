@@ -1,6 +1,7 @@
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../core/services/settings_service.dart';
 import '../models/explore_layout.dart';
 import '../models/explore_module_data.dart';
@@ -30,6 +31,7 @@ class ExploreDataRequest {
     this.orderedTagIds = const <int>[],
     this.dayMoods,
     this.photoCounts,
+    this.boundary = DayBoundary.midnight,
   });
 
   final ExploreEntryIndex index;
@@ -51,6 +53,9 @@ class ExploreDataRequest {
 
   /// 日记 id → 图片数（数据看板选了“照片数”时才读），没读到时为 null。
   final Map<String, int>? photoCounts;
+
+  /// 跨日分界（用于确定探索页统计的“逻辑今天”与“那年今日”）。
+  final DayBoundary boundary;
 }
 
 /// 探索页整页聚合：按可见的卡片调用各聚合器，未显示的卡片不计算。
@@ -63,7 +68,8 @@ abstract final class ExploreDataBuilder {
     final all = request.index.entries;
     final layout = request.layout;
     final modules = request.modules;
-    final now = request.now;
+    final boundary = request.boundary;
+    final now = boundary.dayOf(request.now);
     final range = explorePeriodRange(
       request.period,
       now,
@@ -95,10 +101,11 @@ abstract final class ExploreDataBuilder {
       onThisDay: shows(ExploreModuleId.onThisDay)
           ? const ExplorePageController().pickOnThisDayList(
               <ExploreDiaryOverview>[for (final entry in all) entry.source],
-              now: now,
+              now: request.now,
               l10n: request.l10n,
               match: onThisDay.choice(ExploreOptions.onThisDayMatch),
               limit: onThisDay.count(ExploreOptions.onThisDayCount),
+              boundary: boundary,
             )
           : null,
       randomPool: shows(ExploreModuleId.randomMemory)

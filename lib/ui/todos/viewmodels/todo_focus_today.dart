@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 今天视图专注卡上的数字（纯函数，无 IO）：今天专注了多久、几段，以及连续
 /// 专注了几天。
@@ -33,19 +34,26 @@ class TodoFocusToday {
   bool get hitLookback =>
       streakDays >= (sessions > 0 ? lookbackDays + 1 : lookbackDays);
 
-  /// 查询起点：[today] 往前 [lookbackDays] 天的零点。
-  static DateTime since(DateTime today) =>
-      DateTime(today.year, today.month, today.day - lookbackDays);
+  /// 查询起点：[today] 往前 [lookbackDays] 天的逻辑起点。
+  static DateTime since(
+    DateTime today, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) => boundary.dayStart(
+    DateTime(today.year, today.month, today.day - lookbackDays),
+  );
 
   /// [rows] 为 [since] 起的专注记录（顺序不限），[today] 为本地零点。
-  factory TodoFocusToday.build(List<TodoFocusRow> rows, DateTime today) {
+  factory TodoFocusToday.build(
+    List<TodoFocusRow> rows,
+    DateTime today, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     final day = DateTime(today.year, today.month, today.day);
     var seconds = 0;
     var sessions = 0;
     final days = <int>{};
     for (final row in rows) {
-      final start = row.startedAt.toLocal();
-      final key = _dayKey(DateTime(start.year, start.month, start.day));
+      final key = _dayKey(boundary.dayOf(row.startedAt));
       days.add(key);
       if (key == _dayKey(day)) {
         seconds += row.focusedSeconds;

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
+import '../core/services/day_start_settings.dart';
 import 'app_localizations_gen.dart';
 
 export 'app_localizations_gen.dart';
@@ -20,12 +21,48 @@ extension AppLocalizationsProjectX on AppLocalizations {
   /// 是否当前为中文语言环境。
   bool get isZh => localeName.toLowerCase().startsWith('zh');
 
+  /// 按 [boundary] 格式化时刻（24 小时制 `HH:mm`；落在跨日延续时段时按用户
+  /// 所选展示方式输出 `25:30` 或 `次日 01:30`）。
+  String formatClockTime(
+    DateTime value, {
+    DayBoundary boundary = DayBoundary.midnight,
+    bool compact = false,
+  }) => boundary.formatClock(
+    value,
+    formatNextDay: dayStartNextDayTime,
+    compact: compact,
+  );
+
+  /// 按 [boundary] 格式化逻辑日内分钟值（0..1799；>=1440 为跨日延续时段）。
+  String formatLogicalMinuteOfDay(
+    int minuteOfDay, {
+    DayBoundary boundary = DayBoundary.midnight,
+    bool compact = false,
+  }) => boundary.formatMinuteOfDay(
+    minuteOfDay,
+    formatNextDay: dayStartNextDayTime,
+    compact: compact,
+  );
+
   /// 精确到分钟的日期时间（发布时间、胶囊解封时间等）。
   ///
   /// 格式模板来自 ARB（`dateTimeMinutePattern`），新增语言只需补文案。
-  /// 中文示例：`2026年03月12日 09:05`；英文示例：`2026-03-12 09:05`
-  String formatDateTimeMinute(DateTime value) =>
-      DateFormat(dateTimeMinutePattern, localeName).format(value.toLocal());
+  /// 中文示例：`2026年03月12日 09:05`；英文示例：`2026-03-12 09:05`。
+  /// 传入非零点 [boundary] 且落在跨日延续时段时，日期显示逻辑日、时刻按
+  /// [boundary.timeDisplay] 格式化。
+  String formatDateTimeMinute(
+    DateTime value, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final local = value.toLocal();
+    if (!boundary.isOvernight(local)) {
+      return DateFormat(dateTimeMinutePattern, localeName).format(local);
+    }
+    final logicalDay = boundary.dayOf(local);
+    final datePattern = dateTimeMinutePattern.replaceAll('HH:mm', '').trim();
+    final datePart = DateFormat(datePattern, localeName).format(logicalDay);
+    return '$datePart ${formatClockTime(local, boundary: boundary)}';
+  }
 
   /// 同年日期显示（用于相对时间回退）。
   ///
@@ -55,34 +92,39 @@ extension AppLocalizationsProjectX on AppLocalizations {
   /// 精确到分钟的时间格式（用于“最后编辑于”）。
   ///
   /// 规则：
-  /// - 同一天：`HH:mm`
+  /// - 同一天：`HH:mm`（跨日延续时段按 [boundary] 输出 `25:30` 或 `次日 01:30`）
   /// - 同年不同天：中文 `M月d日 HH:mm`，其他语言 `MMMd` 骨架 + `HH:mm`
   /// - 跨年：中文 `yyyy年M月d日 HH:mm`，英文 `yMMMd HH:mm`
-  String formatPreciseDateTime(DateTime target, DateTime now) {
+  String formatPreciseDateTime(
+    DateTime target,
+    DateTime now, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     final localTarget = target.toLocal();
     final localNow = now.toLocal();
-    final timePart = DateFormat('HH:mm', localeName).format(localTarget);
+    final targetDay = boundary.dayOf(localTarget);
+    final nowDay = boundary.dayOf(localNow);
+    final timePart = boundary.isOvernight(localTarget)
+        ? formatClockTime(localTarget, boundary: boundary)
+        : DateFormat('HH:mm', localeName).format(localTarget);
 
-    final isSameDay =
-        localTarget.year == localNow.year &&
-        localTarget.month == localNow.month &&
-        localTarget.day == localNow.day;
+    final isSameDay = targetDay == nowDay;
     if (isSameDay) {
       return timePart;
     }
 
-    final isSameYear = localTarget.year == localNow.year;
+    final isSameYear = targetDay.year == nowDay.year;
     if (isSameYear) {
       if (isZh) {
-        return '${localTarget.month}月${localTarget.day}日 $timePart';
+        return '${targetDay.month}月${targetDay.day}日 $timePart';
       }
-      return '${DateFormat.MMMd(localeName).format(localTarget)} $timePart';
+      return '${DateFormat.MMMd(localeName).format(targetDay)} $timePart';
     }
 
     if (isZh) {
-      return '${localTarget.year}年${localTarget.month}月${localTarget.day}日 $timePart';
+      return '${targetDay.year}年${targetDay.month}月${targetDay.day}日 $timePart';
     }
-    return '${DateFormat.yMMMd(localeName).format(localTarget)} $timePart';
+    return '${DateFormat.yMMMd(localeName).format(targetDay)} $timePart';
   }
 
   /// 文件大小（1024 进制，最多一位小数）：`512 B`、`49 MB`、`1.5 GB`。
@@ -101,12 +143,16 @@ extension AppLocalizationsProjectX on AppLocalizations {
   ///
   /// 非中文按 intl 骨架拼：日期取 `MMMd` / `yMMMd`（英文与改版前的
   /// `MMM d` / `MMM d, yyyy` 一致），星期取缩写 `E`，中间固定 ` · `。
-  String formatEyebrowDate(DateTime value) {
-    final local = value.toLocal();
-    final now = DateTime.now();
-    final isSameYear = local.year == now.year;
+  String formatEyebrowDate(
+    DateTime value, {
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    final logicalDay = boundary.dayOf(value);
+    final currentDay = boundary.dayOf(now ?? DateTime.now());
+    final isSameYear = logicalDay.year == currentDay.year;
     if (isZh) {
-      final weekdayStr = switch (local.weekday) {
+      final weekdayStr = switch (logicalDay.weekday) {
         DateTime.monday => '周一',
         DateTime.tuesday => '周二',
         DateTime.wednesday => '周三',
@@ -117,13 +163,13 @@ extension AppLocalizationsProjectX on AppLocalizations {
         _ => '',
       };
       if (isSameYear) {
-        return '${local.month}月${local.day}日 · $weekdayStr';
+        return '${logicalDay.month}月${logicalDay.day}日 · $weekdayStr';
       }
-      return '${local.year}年${local.month}月${local.day}日 · $weekdayStr';
+      return '${logicalDay.year}年${logicalDay.month}月${logicalDay.day}日 · $weekdayStr';
     }
     final date = isSameYear
-        ? DateFormat.MMMd(localeName).format(local)
-        : DateFormat.yMMMd(localeName).format(local);
-    return '$date · ${DateFormat.E(localeName).format(local)}';
+        ? DateFormat.MMMd(localeName).format(logicalDay)
+        : DateFormat.yMMMd(localeName).format(logicalDay);
+    return '$date · ${DateFormat.E(localeName).format(logicalDay)}';
   }
 }

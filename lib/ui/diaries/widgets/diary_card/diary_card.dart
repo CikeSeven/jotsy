@@ -11,6 +11,7 @@ import '../../../app_surface/models/app_surface_enums.dart';
 import '../../../app_surface/widgets/app_page_background.dart';
 import '../../../widgets/container_transform/container_transform_route.dart';
 import '../../../widgets/container_transform/container_transform_source.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/image_viewer_hero.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../../models/time_capsule.dart';
@@ -342,9 +343,6 @@ class _DiaryCardState extends State<DiaryCard> {
   int _builtDay = 0;
   bool _builtLocked = false;
 
-  static int _dayOf(DateTime time) =>
-      time.year * 10000 + time.month * 100 + time.day;
-
   bool _lockedAt(DateTime now) => TimeCapsuleState.fromFields(
     lockedAt: widget.diary.diary.capsuleLockedAt,
     unlockAt: widget.diary.diary.capsuleUnlockAt,
@@ -368,8 +366,9 @@ class _DiaryCardState extends State<DiaryCard> {
 
   @override
   Widget build(BuildContext context) {
+    final boundary = DiaryDayBoundaryScope.of(context);
     final now = DateTime.now();
-    final day = _dayOf(now);
+    final day = boundary.dayKeyOf(now);
     final locked = _lockedAt(now);
     final built = _built;
     if (built != null && day == _builtDay && locked == _builtLocked) {

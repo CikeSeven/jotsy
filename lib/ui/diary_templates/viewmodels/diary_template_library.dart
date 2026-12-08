@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/day_start_settings.dart';
 import '../models/diary_template.dart';
 import '../models/diary_template_prefs.dart';
 import '../models/diary_template_recommend.dart';
@@ -95,6 +96,7 @@ class DiaryTemplateLibrary {
   List<DiaryTemplateSuggestion> ranked({
     required DateTime now,
     required DateTime diaryDate,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final scored = <(DiaryTemplate, int?, int)>[
       for (var i = 0; i < visible.length; i++)
@@ -104,6 +106,7 @@ class DiaryTemplateLibrary {
             visible[i].recommend,
             now: now,
             diaryDate: diaryDate,
+            boundary: boundary,
           ),
           i,
         ),
@@ -126,8 +129,9 @@ class DiaryTemplateLibrary {
     required DateTime now,
     required DateTime diaryDate,
     int limit = 5,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
-    final all = ranked(now: now, diaryDate: diaryDate);
+    final all = ranked(now: now, diaryDate: diaryDate, boundary: boundary);
     final byId = <String, DiaryTemplateSuggestion>{
       for (final item in all) item.template.id: item,
     };

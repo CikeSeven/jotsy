@@ -47,7 +47,7 @@ class GlanceWidget : JotsyGlanceWidget(KIND, setOf(WIDE, WIDE_TALL, LARGE, LARGE
     val day = TodayDay.of(scope)
     val stats = WritingStats.read(scope)
     val (openTodos, doneTodos) = TodoEntry.read(scope)
-    val todayTodosOpen = openTodos.filter { it.due != null && !it.due.isAfter(scope.today) }
+    val todayTodosOpen = openTodos.filter { it.due != null && !it.due.isAfter(scope.todoToday) }
     val todoDone = doneTodos.size
     val todoTotal = todayTodosOpen.size + todoDone
     val showStreak = scope.content.optBoolean("streak", true) && stats != null

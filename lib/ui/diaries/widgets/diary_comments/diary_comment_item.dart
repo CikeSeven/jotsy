@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../app/theme/expressive_motion.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/expressive_menu/expressive_menu.dart';
 import '../../viewmodels/diary_comment_timeline.dart';
 import 'diary_comment_images.dart';
@@ -99,7 +100,11 @@ class _DiaryCommentItemState extends State<DiaryCommentItem>
     final quote = comment.parsedQuote;
     final meta = <String>[
       diaryCommentRelativeLabel(l10n, widget.diaryCreatedAt, comment.createdAt),
-      l10n.formatPreciseDateTime(comment.createdAt, DateTime.now()),
+      l10n.formatPreciseDateTime(
+        comment.createdAt,
+        DateTime.now(),
+        boundary: DiaryDayBoundaryScope.of(context),
+      ),
       if (comment.editedAt != null) l10n.diaryCommentEdited,
     ].join(' · ');
     final body = Stack(

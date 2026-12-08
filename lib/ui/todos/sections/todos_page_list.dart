@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_breakpoints.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../diaries/controllers/diary_list_switch_motion.dart';
 import '../../diaries/widgets/diary_list_switch_reveal.dart';
@@ -79,6 +80,7 @@ Widget buildTodosPageList({
   ({int done, int total})? habitCount,
   required ValueChanged<DateTime> onPickDay,
   required void Function(DateTime day, TodoDragPayload payload)? onDropOnDay,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final l10n = context.l10n;
   final gutter = wide
@@ -88,7 +90,7 @@ Widget buildTodosPageList({
   final listId = view.listId;
   final summary = open == null || completed == null
       ? const TodoTodaySummary(remaining: 0, overdue: 0, doneToday: 0)
-      : todoTodaySummary(open, completed, today);
+      : todoTodaySummary(open, completed, today, boundary: boundary);
   final heroCount = switch (view.smart) {
     TodoSmartView.completed => completed?.length ?? 0,
     final smart? => counts[smart] ?? 0,
@@ -162,7 +164,11 @@ Widget buildTodosPageList({
                 ),
                 TodoSmartView.completed when completed != null =>
                   TodoReviewSummary(
-                    stats: TodoReviewStats.build(completed, today),
+                    stats: TodoReviewStats.build(
+                      completed,
+                      today,
+                      boundary: boundary,
+                    ),
                     today: today,
                   ),
                 _ => null,

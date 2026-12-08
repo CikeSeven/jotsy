@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 写作目标的进度：本周期写了几篇、连续达成了几个周期、最近几个周期是否
 /// 达成。纯计算，无副作用，`now` 由调用方注入（测试可固定时间）。
@@ -36,19 +37,20 @@ class NotebookGoalProgress {
     Iterable<DateTime> createdAts, {
     required DateTime now,
     int firstWeekday = DateTime.monday,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final counts = <DateTime, int>{};
     for (final createdAt in createdAts) {
       final start = periodStart(
         goal.period,
-        createdAt.toLocal(),
+        boundary.dayOf(createdAt),
         firstWeekday: firstWeekday,
       );
       counts[start] = (counts[start] ?? 0) + 1;
     }
     final currentStart = periodStart(
       goal.period,
-      now,
+      boundary.dayOf(now),
       firstWeekday: firstWeekday,
     );
     final current = counts[currentStart] ?? 0;

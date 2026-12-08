@@ -230,6 +230,7 @@ class CreateDiaryTool extends AiTool {
       ),
       timeCapsulesEnabled: features.timeCapsules,
       notebooksEnabled: features.notebooks,
+      dayBoundary: context.diaryBoundary,
     );
     final created = (await database.getDiaryWithTagsByDiaryId(id))!.diary;
     if (tags.created.isNotEmpty) aiRefreshTags(context.container);

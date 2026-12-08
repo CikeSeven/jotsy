@@ -10,6 +10,7 @@ import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 
 import 'app_platform.dart';
 import 'day_photo_library.dart';
+import 'day_start_settings.dart';
 import 'live_photo_packer.dart';
 import 'live_photo_service.dart';
 
@@ -22,7 +23,12 @@ import 'live_photo_service.dart';
 /// `createDateTime` 的规则一致，列表里显示的时间与筛选口径相同。图片与视频
 /// 都有这两列，同一条件一起查。
 class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
-  PhotoManagerDayPhotoLibrary();
+  PhotoManagerDayPhotoLibrary({DayBoundary Function()? boundaryOf})
+    : _boundaryOf = boundaryOf ?? _midnight;
+
+  static DayBoundary _midnight() => DayBoundary.midnight;
+
+  final DayBoundary Function() _boundaryOf;
 
   /// 申请图片与视频权限：Android 13+ 请求 READ_MEDIA_IMAGES 与
   /// READ_MEDIA_VIDEO（同属“照片和视频”一组，系统只弹一次）及 14+ 的部分
@@ -124,7 +130,7 @@ class PhotoManagerDayPhotoLibrary implements DayPhotoLibrary {
     DateTime day, {
     bool includeVideos = true,
   }) async {
-    final range = dayPhotoRange(day);
+    final range = dayPhotoRange(day, boundary: _boundaryOf());
     final assets = await PhotoManager.getAssetListRange(
       start: 0,
       end: maxPhotosPerDay,

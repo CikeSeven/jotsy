@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../utils/provider_retention.dart';
 import '../../diaries/viewmodels/diary_card_view_data.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 
 /// 月份、年份、日期与正文首图查询只保留最近使用的实例：family 的参数随
 /// 翻页/选日增长，永久保活会把每个访问过的日期及其正文留在内存。短暂保活
@@ -17,11 +19,12 @@ final calendarMonthMarkersProvider = StreamProvider.autoDispose
     .family<List<DiaryCalendarMarker>, DateTime>((ref, month) {
       retainQueryWhileRecentlyUsed(ref);
       final db = ref.watch(appDatabaseProvider);
+      final boundary = ref.watch(diaryDayBoundaryProvider);
       final normalizedMonth = DateTime(month.year, month.month);
-      return db.watchDiaryMarkersByMonth(normalizedMonth);
+      return db.watchDiaryMarkersByMonth(normalizedMonth, boundary: boundary);
     });
 
-/// 某个日期的日记列表流（按 createdAt 归类，未删除，含归档）。
+/// 某个日期的日记列表流（按 createdAt 与跨日分界归类，未删除，含归档）。
 final calendarDayDiariesProvider = StreamProvider.autoDispose
     .family<List<DiaryWithTags>, DateTime>((ref, day) {
       var retainedBytes = 0;
@@ -30,12 +33,15 @@ final calendarDayDiariesProvider = StreamProvider.autoDispose
         estimatedBytes: () => retainedBytes,
       );
       final db = ref.watch(appDatabaseProvider);
+      final boundary = ref.watch(diaryDayBoundaryProvider);
       final normalizedDay = DateUtils.dateOnly(day);
-      return db.watchDiariesCreatedOnDay(normalizedDay).map((items) {
-        retainedBytes = estimateDiaryWithTagsListBytes(items);
-        checkBudget();
-        return items;
-      });
+      return db.watchDiariesCreatedOnDay(normalizedDay, boundary: boundary).map(
+        (items) {
+          retainedBytes = estimateDiaryWithTagsListBytes(items);
+          checkBudget();
+          return items;
+        },
+      );
     });
 
 /// 某一年的日历打点流（年视图用；未删除，含归档）。
@@ -43,7 +49,12 @@ final calendarYearMarkersProvider = StreamProvider.autoDispose
     .family<List<DiaryCalendarMarker>, int>((ref, year) {
       retainQueryWhileRecentlyUsed(ref);
       final db = ref.watch(appDatabaseProvider);
-      return db.watchDiaryMarkersInRange(DateTime(year), DateTime(year + 1));
+      final boundary = ref.watch(diaryDayBoundaryProvider);
+      return db.watchDiaryMarkersForDaySpan(
+        DateTime(year, 1, 1),
+        DateTime(year + 1, 1, 1),
+        boundary: boundary,
+      );
     });
 
 /// 日期范围 `[start, end)` 的打点流（选一段日期做统计用，可跨月、跨年）。
@@ -53,7 +64,12 @@ final calendarYearMarkersProvider = StreamProvider.autoDispose
 final calendarRangeMarkersProvider = StreamProvider.autoDispose
     .family<List<DiaryCalendarMarker>, (DateTime, DateTime)>((ref, range) {
       final db = ref.watch(appDatabaseProvider);
-      return db.watchDiaryMarkersInRange(range.$1, range.$2);
+      final boundary = ref.watch(diaryDayBoundaryProvider);
+      return db.watchDiaryMarkersForDaySpan(
+        range.$1,
+        range.$2,
+        boundary: boundary,
+      );
     });
 
 /// 选中日期在其他年份的同月同日写下的日记（“那年今日”），按年份倒序。
@@ -69,9 +85,15 @@ final calendarOnThisDayProvider = StreamProvider.autoDispose
         estimatedBytes: () => retainedBytes,
       );
       final db = ref.watch(appDatabaseProvider);
+      final boundary = ref.watch(diaryDayBoundaryProvider);
+      final today = ref.watch(diaryTodayProvider);
       return db
           .watchDiariesCreatedInRanges(
-            calendarOnThisDayRanges(day, now: DateTime.now()),
+            calendarOnThisDayRanges(
+              day,
+              logicalToday: today,
+              boundary: boundary,
+            ),
           )
           .map((items) {
             retainedBytes = estimateDiaryWithTagsListBytes(items);
@@ -83,13 +105,20 @@ final calendarOnThisDayProvider = StreamProvider.autoDispose
 /// “那年今日”回看的年数上限。
 const int calendarOnThisDayYearSpan = 30;
 
-/// 计算 [day] 在其他年份的同月同日区间（本地日期边界）。
+/// 计算 [day] 在其他年份的同月同日区间（按本地日期与 [boundary] 边界）。
+///
+/// 传入 [logicalToday]（如 `diaryTodayProvider` 的本地零点）时直接取其年份，
+/// 避免对已经换算过的逻辑日再做一次 `boundary.dayOf` 偏移；传入真实时钟 [now]
+/// 时则经 [boundary] 换算后取年份上限。
 List<(DateTime, DateTime)> calendarOnThisDayRanges(
   DateTime day, {
-  required DateTime now,
+  DateTime? now,
+  DateTime? logicalToday,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
+  assert(now != null || logicalToday != null);
   final ranges = <(DateTime, DateTime)>[];
-  final lastYear = now.year;
+  final lastYear = (logicalToday ?? boundary.dayOf(now!)).year;
   for (
     var year = day.year - calendarOnThisDayYearSpan;
     year <= lastYear;
@@ -98,12 +127,12 @@ List<(DateTime, DateTime)> calendarOnThisDayRanges(
     if (year == day.year) {
       continue;
     }
-    final start = DateTime(year, day.month, day.day);
-    if (start.month != day.month) {
+    final startDay = DateTime(year, day.month, day.day);
+    if (startDay.month != day.month) {
       // 平年没有 2 月 29 日，DateTime 会溢出到 3 月 1 日。
       continue;
     }
-    ranges.add((start, DateTime(year, day.month, day.day + 1)));
+    ranges.add(boundary.dayRange(startDay));
   }
   return ranges;
 }
@@ -117,11 +146,10 @@ final calendarMonthInlineImagesProvider = StreamProvider.autoDispose
     .family<Map<String, String>, DateTime>((ref, month) {
       retainQueryWhileRecentlyUsed(ref);
       final db = ref.watch(appDatabaseProvider);
+      final boundary = ref.watch(diaryDayBoundaryProvider);
+      final (start, end) = boundary.monthRange(month.year, month.month);
       return db
-          .watchDiaryImageCandidatesInRange(
-            DateTime(month.year, month.month),
-            DateTime(month.year, month.month + 1),
-          )
+          .watchDiaryImageCandidatesInRange(start, end)
           .map(_resolveInlineImages);
     });
 

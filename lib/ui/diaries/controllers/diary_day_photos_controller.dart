@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:node_diary/core/services/day_photo_library.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 
 /// 补写日记时“这天拍的照片”（含视频）提示条的状态。
 enum DiaryDayPhotosPhase {
@@ -181,21 +182,45 @@ class DiaryDayPhotosController extends ChangeNotifier {
       library.previewOf(photo, maxExtent: maxExtent);
 
   /// 补写的日子：日期严格早于今天才算补写；今天与未来（时间胶囊）都不算。
-  static DateTime? backfillDay(DateTime? date, {DateTime? now}) {
-    final day = diaryDay(date, now: now);
+  ///
+  /// [isLogicalDay] 为 true 时表示 [date] 已是日历入口传入的逻辑日，不再按
+  /// [boundary] 平移；为 false（默认）时按真实墙钟时间戳经 [boundary] 归日，
+  /// 避免把显式设在 `00:00` 的真实发表时间误判成纯日期。
+  static DateTime? backfillDay(
+    DateTime? date, {
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+    bool isLogicalDay = false,
+  }) {
+    final day = diaryDay(
+      date,
+      now: now,
+      boundary: boundary,
+      isLogicalDay: isLogicalDay,
+    );
     if (day == null) return null;
-    final current = now ?? DateTime.now();
-    final today = DateTime(current.year, current.month, current.day);
+    final today = boundary.dayOf(now ?? DateTime.now());
     return day.isBefore(today) ? day : null;
   }
 
   /// 可以查看照片的日记那天：今天及以前的日子；未来（时间胶囊还没到的
   /// 日子）没有照片可看，返回 null。
-  static DateTime? diaryDay(DateTime? date, {DateTime? now}) {
+  ///
+  /// [isLogicalDay] 为 true 时表示 [date] 已是日历等入口传入的逻辑日期，直接取
+  /// 其日历分量；为 false（默认）时表示真实发表时间戳（含恰好 `00:00` 的时刻），
+  /// 统一经 [boundary] 换算为逻辑日。
+  static DateTime? diaryDay(
+    DateTime? date, {
+    DateTime? now,
+    DayBoundary boundary = DayBoundary.midnight,
+    bool isLogicalDay = false,
+  }) {
     if (date == null) return null;
-    final day = DateTime(date.year, date.month, date.day);
-    final current = now ?? DateTime.now();
-    final today = DateTime(current.year, current.month, current.day);
+    final local = date.toLocal();
+    final day = isLogicalDay
+        ? DateTime(local.year, local.month, local.day)
+        : boundary.dayOf(local);
+    final today = boundary.dayOf(now ?? DateTime.now());
     return day.isAfter(today) ? null : day;
   }
 

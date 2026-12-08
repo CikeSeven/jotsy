@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 待办的回顾数字（已完成视图的统计卡与探索页的待办卡共用），按最近完成
 /// 的待办 [completed] 与今天 [today]（本地零点）算，纯函数：
@@ -20,14 +21,18 @@ class TodoReviewStats {
   final List<int> days;
   final int streak;
 
-  static TodoReviewStats build(List<TodoRow> completed, DateTime today) {
+  static TodoReviewStats build(
+    List<TodoRow> completed,
+    DateTime today, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     final day = DateTime(today.year, today.month, today.day);
     final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
     final counts = <DateTime, int>{};
     for (final row in completed) {
       final at = row.completedAt;
       if (at == null) continue;
-      final key = DateTime(at.year, at.month, at.day);
+      final key = boundary.dayOf(at);
       counts[key] = (counts[key] ?? 0) + 1;
     }
     var weekDone = 0;

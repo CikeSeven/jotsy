@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../utils/text_stats.dart';
 import '../../explore/controllers/explore_content_extractor.dart';
 import '../../explore/controllers/explore_page_controller.dart';
@@ -44,6 +45,7 @@ class NotebookInsightsData {
     required DateTime now,
     required AppLocalizations l10n,
     ExplorePageController explore = const ExplorePageController(),
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     var words = 0;
     DateTime? first;
@@ -57,11 +59,11 @@ class NotebookInsightsData {
         updatedAt: diary.updatedAt,
         text: diary.contentText,
       );
-      final created = diary.createdAt.toLocal();
-      if (first == null || created.isBefore(first)) first = created;
-      if (last == null || created.isAfter(last)) last = created;
-      days.add(DateTime(created.year, created.month, created.day));
-      final month = DateTime(created.year, created.month);
+      final day = boundary.dayOf(diary.createdAt);
+      if (first == null || day.isBefore(first)) first = day;
+      if (last == null || day.isAfter(last)) last = day;
+      days.add(day);
+      final month = DateTime(day.year, day.month);
       monthCounts[month] = (monthCounts[month] ?? 0) + 1;
       final mood = explore.contentExtractor
           .parseContext(diary.metadata)?['moodEmoji']
@@ -88,6 +90,7 @@ class NotebookInsightsData {
         return byCount != 0 ? byCount : a.name.compareTo(b.name);
       });
 
+    final logicalNow = boundary.dayOf(now);
     return NotebookInsightsData(
       entryCount: diaries.length,
       wordCount: words,
@@ -97,8 +100,13 @@ class NotebookInsightsData {
       last: last,
       moods: List<NotebookMoodShare>.unmodifiable(moods),
       topTags: List<ExploreTagUsage>.unmodifiable(tags.take(maxTopTags)),
-      months: _monthBuckets(monthCounts, first: first, now: now),
-      onThisDay: explore.pickOnThisDayList(diaries, now: now, l10n: l10n),
+      months: _monthBuckets(monthCounts, first: first, now: logicalNow),
+      onThisDay: explore.pickOnThisDayList(
+        diaries,
+        now: now,
+        l10n: l10n,
+        boundary: boundary,
+      ),
     );
   }
 

@@ -69,6 +69,7 @@ class SettingsService {
     required String? diaryEditPrefsRaw,
     required String? todoSettingsRaw,
     required String? aiPrefsRaw,
+    required String? dayStartSettingsRaw,
     required String? appLockOptionsRaw,
     required String? homeWidgetsRaw,
     required String? onboardingRaw,
@@ -133,6 +134,9 @@ class SettingsService {
        diaryEditPrefsRawNotifier = ValueNotifier<String?>(diaryEditPrefsRaw),
        todoSettingsRawNotifier = ValueNotifier<String?>(todoSettingsRaw),
        aiPrefsRawNotifier = ValueNotifier<String?>(aiPrefsRaw),
+       dayStartSettingsRawNotifier = ValueNotifier<String?>(
+         dayStartSettingsRaw,
+       ),
        appLockOptionsRawNotifier = ValueNotifier<String?>(appLockOptionsRaw),
        homeWidgetsRawNotifier = ValueNotifier<String?>(homeWidgetsRaw),
        onboardingRawNotifier = ValueNotifier<String?>(onboardingRaw);
@@ -242,6 +246,11 @@ class SettingsService {
   /// `AiProviderStore`，所以这一项可以随备份导出与“同步设置”同步。
   final ValueNotifier<String?> aiPrefsRawNotifier;
 
+  /// 新的一天开始时间（跨日分界，单个 JSON 字符串：分界整点 0–6、日记 / 待办
+  /// 生效范围与跨日时刻展示方式）；解析与默认值由 `DayStartSettings` 负责，
+  /// 随备份导出与局域网“同步设置”同步。
+  final ValueNotifier<String?> dayStartSettingsRawNotifier;
+
   /// 应用锁的上锁时机与隐私选项（单个 JSON 字符串：离开后多久上锁、锁屏 /
   /// 闲置时上锁、自动弹出验证、防截屏）；解析与默认值由 `AppLockOptions`
   /// 负责，服务层只保存原文。本机偏好：不随备份导出、不参与同步，所以不在
@@ -338,6 +347,7 @@ class SettingsService {
   static const _keyDiaryEditPrefs = 'app.settings.diary_edit_prefs';
   static const _keyTodoSettings = 'app.settings.todos';
   static const _keyAiPrefs = 'app.settings.ai_prefs';
+  static const _keyDayStartSettings = 'app.settings.day_start';
 
   static const _keyTagOrder = 'app.settings.tag_order';
   static const _keyTagPickerSort = 'app.settings.tag_picker_sort';
@@ -414,6 +424,7 @@ class SettingsService {
     final storedDiaryEditPrefs = prefs.get(_keyDiaryEditPrefs);
     final storedTodoSettings = prefs.get(_keyTodoSettings);
     final storedAiPrefs = prefs.get(_keyAiPrefs);
+    final storedDayStartSettings = prefs.get(_keyDayStartSettings);
     final storedAppLockOptions = prefs.get(_keyAppLockOptions);
     final storedHomeWidgets = prefs.get(_keyHomeWidgets);
     return SettingsService._(
@@ -475,6 +486,9 @@ class SettingsService {
           : null,
       todoSettingsRaw: storedTodoSettings is String ? storedTodoSettings : null,
       aiPrefsRaw: storedAiPrefs is String ? storedAiPrefs : null,
+      dayStartSettingsRaw: storedDayStartSettings is String
+          ? storedDayStartSettings
+          : null,
       appLockOptionsRaw: storedAppLockOptions is String
           ? storedAppLockOptions
           : null,
@@ -543,6 +557,7 @@ class SettingsService {
   String? get diaryEditPrefsRaw => diaryEditPrefsRawNotifier.value;
   String? get todoSettingsRaw => todoSettingsRawNotifier.value;
   String? get aiPrefsRaw => aiPrefsRawNotifier.value;
+  String? get dayStartSettingsRaw => dayStartSettingsRawNotifier.value;
   List<String> get moodOptions =>
       decodeMoodOptions(moodOptionsRawNotifier.value);
   int get diaryCardTagLimit => diaryCardTagLimitNotifier.value;
@@ -868,6 +883,18 @@ class SettingsService {
     }
     aiPrefsRawNotifier.value = normalized;
     await _writePreference(_prefs.setString(_keyAiPrefs, normalized));
+  }
+
+  /// 保存跨日分界（新的一天开始时间）设置；空值移除该键，回到默认（00:00）。
+  Future<void> setDayStartSettingsRaw(String? value) async {
+    final normalized = value?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      dayStartSettingsRawNotifier.value = null;
+      await _writePreference(_prefs.remove(_keyDayStartSettings));
+      return;
+    }
+    dayStartSettingsRawNotifier.value = normalized;
+    await _writePreference(_prefs.setString(_keyDayStartSettings, normalized));
   }
 
   /// 保存颜色面板的“我的颜色”；空值移除该键（什么都没存）。

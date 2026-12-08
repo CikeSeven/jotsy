@@ -8,6 +8,7 @@ import '../../../app/theme/expressive_surfaces.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_platform.dart';
 import '../../widgets/expressive_button_group.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../models/calendar_display_options.dart';
 import '../viewmodels/calendar_day_summary.dart';
 import 'calendar_year_palette.dart';
@@ -67,7 +68,7 @@ class CalendarYearView extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DiaryDayBoundaryScope.of(context).dayOf(DateTime.now());
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

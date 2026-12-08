@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 重复待办的坚持记录（详情里的“坚持记录”卡）。
 ///
@@ -69,6 +70,7 @@ class TodoStreak {
     DateTime today, {
     int weeks = defaultWeeks,
     TodoRow? masterRow,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     final normalizedToday = DateTime(today.year, today.month, today.day);
     final seenIds = <String>{};
@@ -78,7 +80,7 @@ class TodoStreak {
       if (at == null || !seenIds.add(row.todoId)) return;
       done.add((
         at: at,
-        day: DateTime(at.year, at.month, at.day),
+        day: boundary.dayOf(at),
         due: row.dueDate == null ? null : parseAnniversaryDate(row.dueDate!),
       ));
     }

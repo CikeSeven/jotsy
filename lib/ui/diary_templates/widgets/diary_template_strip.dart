@@ -12,6 +12,7 @@ import '../../app_surface/widgets/app_glass_field.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
 import '../../widgets/glass/glass_reveal.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../controllers/diary_template_apply_controller.dart';
 import '../models/diary_template.dart';
 import '../providers/diary_template_providers.dart';
@@ -54,6 +55,7 @@ class DiaryTemplateStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final library = watchDiaryTemplateLibrary(ref, context.l10n).library;
+    final boundary = DiaryDayBoundaryScope.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (BuildContext context, Widget? child) {
@@ -62,6 +64,7 @@ class DiaryTemplateStrip extends ConsumerWidget {
                 now: DateTime.now(),
                 diaryDate: diaryDate,
                 limit: maxSuggestions,
+                boundary: boundary,
               )
             : const <DiaryTemplateSuggestion>[];
         return AnimatedSize(

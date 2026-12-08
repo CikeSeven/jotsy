@@ -6,9 +6,11 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../diaries/controllers/diary_export_flow.dart';
 import '../../diaries/export/diary_export_book.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../models/notebook_export_book.dart';
 import '../models/notebook_scope_resolver.dart';
@@ -38,11 +40,12 @@ Future<NotebookBookExportSource> loadNotebookBookExport(
   AppDatabase database,
   NotebookView notebook, {
   NotebookTree? tree,
+  DayBoundary boundary = DayBoundary.midnight,
 }) async {
   Future<DiaryExportBook> own(NotebookView target) async {
     if (target.isSmart) {
       final ids = await database.getScopedDiaryIdsOldestFirst(
-        resolveNotebookScope(target),
+        resolveNotebookScope(target, boundary: boundary),
       );
       return smartNotebookExportBook(target, ids);
     }
@@ -113,6 +116,7 @@ Future<void> exportNotebookAsBook(
         database,
         notebook,
         tree: ref.read(notebookTreeProvider),
+        boundary: ref.read(diaryDayBoundaryProvider),
       ),
     );
   } catch (error) {

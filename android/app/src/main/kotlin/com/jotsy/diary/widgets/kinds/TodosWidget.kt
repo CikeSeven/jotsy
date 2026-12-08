@@ -52,7 +52,7 @@ class TodosWidget :
     val requested = scope.content.optString("view", "today")
     val view = if (requested == "list" && (listId.isEmpty() || lists?.has(listId) != true)) "all" else requested
     val (open, done) = TodoEntry.read(scope)
-    val today = scope.today
+    val today = scope.todoToday
     fun matches(entry: TodoEntry) =
       when (view) {
         "today" -> entry.due != null && !entry.due.isAfter(today)
@@ -238,8 +238,8 @@ private fun LargeLayout(
 ) {
   val colors = scope.colors
   val day = TodayDay.of(scope)
-  val overdue = open.filter { it.due != null && it.due.isBefore(scope.today) }
-  val active = open.filter { it.due == null || !it.due.isBefore(scope.today) }
+  val overdue = open.filter { it.due != null && it.due.isBefore(scope.todoToday) }
+  val active = open.filter { it.due == null || !it.due.isBefore(scope.todoToday) }
   WidgetFrame(scope, null, padding = 14.dp) {
     Column(modifier = GlanceModifier.fillMaxSize()) {
       Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

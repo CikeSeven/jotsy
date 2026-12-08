@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../models/explore_media_gallery_filter.dart';
 import '../models/explore_view_data.dart';
 import 'explore_media_stats.dart';
@@ -21,7 +22,12 @@ import 'explore_media_stats.dart';
 ///   丢弃，不会把旧筛选的结果接到新列表后面。
 /// - dispose 后忽略在途结果，不再查询，也不通知已销毁的监听者。
 class ExploreMediaGalleryController extends ChangeNotifier {
-  ExploreMediaGalleryController({required this._database});
+  ExploreMediaGalleryController({
+    required this._database,
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    _boundary = boundary;
+  }
 
   /// 每批读取的候选日记篇数。
   @visibleForTesting
@@ -33,6 +39,7 @@ class ExploreMediaGalleryController extends ChangeNotifier {
 
   late final List<ExploreMediaItem> items = UnmodifiableListView(_mediaItems);
   ExploreMediaGalleryFilter _filter = const ExploreMediaGalleryFilter();
+  DayBoundary _boundary = DayBoundary.midnight;
   int _generation = 0;
   int _nextOffset = 0;
   bool _isLoading = false;
@@ -41,6 +48,7 @@ class ExploreMediaGalleryController extends ChangeNotifier {
   bool _disposed = false;
 
   ExploreMediaGalleryFilter get filter => _filter;
+  DayBoundary get boundary => _boundary;
 
   /// 每换一次筛选加一：页面据此丢掉按旧列表算的分组缓存。
   int get generation => _generation;
@@ -49,11 +57,13 @@ class ExploreMediaGalleryController extends ChangeNotifier {
   bool get hasError => _hasError;
 
   /// 换成 [filter] 并从头加载；与当前筛选相同时什么也不做。
-  void configure(ExploreMediaGalleryFilter filter) {
-    if (_disposed || filter == _filter) {
+  void configure(ExploreMediaGalleryFilter filter, {DayBoundary? boundary}) {
+    final nextBoundary = boundary ?? _boundary;
+    if (_disposed || (filter == _filter && nextBoundary == _boundary)) {
       return;
     }
     _filter = filter;
+    _boundary = nextBoundary;
     _generation += 1;
     _mediaItems.clear();
     _seenSources.clear();
@@ -73,6 +83,7 @@ class ExploreMediaGalleryController extends ChangeNotifier {
     }
     final generation = _generation;
     final filter = _filter;
+    final boundary = _boundary;
     bool stale() => _disposed || generation != _generation;
     _isLoading = true;
     _hasError = false;
@@ -85,8 +96,8 @@ class ExploreMediaGalleryController extends ChangeNotifier {
           offset: _nextOffset,
           scope: filter.scope,
           newestFirst: filter.newestFirst,
-          from: filter.from,
-          to: filter.to,
+          from: filter.fromFor(boundary),
+          to: filter.toFor(boundary),
         );
         if (stale()) {
           return;

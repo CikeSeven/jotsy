@@ -50,7 +50,10 @@ class EditDiaryController {
     if (publishAt == null) {
       return null;
     }
-    return _state.context.l10n.formatDateTimeMinute(publishAt);
+    return _state.context.l10n.formatDateTimeMinute(
+      publishAt,
+      boundary: _state.ref.read(diaryDayBoundaryProvider),
+    );
   }
 
   /// 替换正文控制器时同步管理监听，避免旧控制器泄漏。

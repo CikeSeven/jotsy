@@ -9,6 +9,7 @@ import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../settings/widgets/settings_card_group.dart';
 import '../../widgets/delayed_loading_gate.dart';
 import '../../widgets/expressive_button_group.dart';
@@ -44,6 +45,7 @@ class _NotebookEditorRulesSectionState
     extends ConsumerState<NotebookEditorRulesSection> {
   late final NotebookRuleCountController _count = NotebookRuleCountController(
     ref.read(appDatabaseProvider),
+    boundary: ref.read(diaryDayBoundaryProvider),
   );
 
   /// 与 `controller.rules.rules` 一一对应的行 key。

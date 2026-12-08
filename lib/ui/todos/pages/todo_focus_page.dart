@@ -19,6 +19,7 @@ import '../../../core/services/screen_wake_service.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../controllers/todo_actions.dart';
 import '../controllers/todo_focus_controller.dart';
 import '../controllers/todo_focus_sound.dart';
@@ -667,8 +668,9 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
     final nowFn = ref.watch(todoNowProvider);
     final now = nowFn();
     final today = ref.watch(todoTodayProvider);
+    final boundary = ref.watch(todoDayBoundaryProvider);
     final todaySessions =
-        ref.watch(todoFocusRowsSinceProvider(today)).value ??
+        ref.watch(todoFocusRowsSinceProvider(boundary.dayStart(today))).value ??
         const <TodoFocusRow>[];
     final todaySeconds = todaySessions.fold<int>(
       0,
@@ -1266,6 +1268,7 @@ class _TodoFocusPageState extends ConsumerState<TodoFocusPage>
                                         idleSelectedHistorySec,
                                     todaySessions: todaySessions,
                                     now: now,
+                                    boundary: boundary,
                                     onPickTodo: () =>
                                         _openSheet(TodoFocusSheetKind.picker),
                                     onOpenRhythm: () => _openSheet(

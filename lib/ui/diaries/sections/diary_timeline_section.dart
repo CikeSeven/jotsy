@@ -20,6 +20,7 @@ import '../../home/providers/home_tab_request_provider.dart';
 import '../../notebooks/providers/notebook_insights_providers.dart';
 import '../../notebooks/providers/notebook_providers.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../todos/controllers/todo_navigation.dart';
 import '../../todos/providers/todo_habit_providers.dart';
 import '../../todos/providers/todo_providers.dart';
@@ -170,7 +171,8 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
     final features = ref.watch(appFeaturesProvider);
     final commentsEnabled = ref.watch(diaryCommentsEnabledProvider);
     final now = DateTime.now();
-    final today = DateUtils.dateOnly(now);
+    final boundary = ref.watch(diaryDayBoundaryProvider);
+    final today = ref.watch(diaryTodayProvider);
     final firstWeekday = watchGoalFirstWeekday(context, ref);
     final isFiltered =
         widget.query.requiredTagIds.isNotEmpty ||
@@ -224,6 +226,7 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
             today: today,
             range: behavior.onThisDayRange,
             moodPalette: widget.moodPalette,
+            boundary: boundary,
           )
         : const <TimelineOtdItem>[];
 
@@ -241,11 +244,12 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
             moodPalette: widget.moodPalette,
             requiredTagIds: widget.query.requiredTagIds.toSet(),
             keyword: widget.query.keyword,
+            boundary: boundary,
           )
         : const <(int, int), TimelineMonthSummary>{};
 
     final streakDays = !widget.isBookOrder
-        ? computeTimelineStreak(overviews, today)
+        ? computeTimelineStreak(overviews, today, boundary: boundary)
         : 0;
 
     final anniversaryIndex =
@@ -306,6 +310,7 @@ class _DiaryTimelineSectionState extends ConsumerState<DiaryTimelineSection> {
       aiRecapAvailable: aiRecapAvailable,
       bookChapters: widget.bookChapters,
       entryChapters: entryChapters,
+      boundary: boundary,
     );
 
     final itemRowIndices = <int>[

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../../core/services/day_start_settings.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../notebooks/viewmodels/notebook_view.dart';
 import '../../../notebooks/widgets/notebook_capsule.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/qweather_icon.dart';
 import '../../models/diary_preview_style/diary_preview_style.dart';
 import '../../viewmodels/diary_card_date_formatter.dart';
@@ -115,7 +117,7 @@ class DiaryPreviewMeta extends StatelessWidget {
     return items;
   }
 
-  String _dateLabel(AppLocalizations l10n) {
+  String _dateLabel(AppLocalizations l10n, DayBoundary boundary) {
     final created = style.dateSource == DiaryCardDateSource.created;
     final date = DiaryCardDateFormatter.format(
       l10n: l10n,
@@ -124,6 +126,7 @@ class DiaryPreviewMeta extends StatelessWidget {
       showTime: style.showTime,
       date: created ? detail.diary.createdAt : detail.diary.updatedAt,
       now: DateTime.now(),
+      boundary: boundary,
     );
     if (!style.datePrefix) {
       return date;
@@ -134,13 +137,14 @@ class DiaryPreviewMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final boundary = DiaryDayBoundaryScope.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final muted = colorScheme.onSurfaceVariant;
     final timeItems = <Widget>[
       if (style.showDate)
         DiaryPreviewInlineMeta(
           icon: FontAwesomeIcons.clock,
-          label: _dateLabel(l10n),
+          label: _dateLabel(l10n, boundary),
           color: muted,
         ),
       if (style.showWordCount && viewData.textStats.words > 0)

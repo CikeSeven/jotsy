@@ -60,6 +60,7 @@ import '../../app_surface/widgets/app_card_surface.dart';
 import '../../app_surface/widgets/on_glass.dart';
 import '../../settings/pages/diary_card_style_page.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/action_loading_overlay.dart';
 import '../../widgets/app_modal/app_dialog.dart';
 import '../../widgets/fast_scroller/fast_scroller.dart' show FastScrollItemMap;
@@ -2021,6 +2022,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
   TimelineJumpIndex _currentTimelineJumpIndex() {
     final query = _currentDiaryPageQuery;
     if (query == null) return TimelineJumpIndex.empty;
+    final boundary = ref.read(diaryDayBoundaryProvider);
     final overviews =
         ref.read(timelineOverviewsProvider(query.scope)).value ??
         const <ExploreDiaryOverview>[];
@@ -2029,6 +2031,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         overviews,
         requiredTagIds: query.requiredTagIds.toSet(),
         keyword: query.keyword,
+        boundary: boundary,
       );
     }
     // 概览流尚未到达时用当前已加载列表兜底，确保跳转和拨盘即刻可用。
@@ -2045,7 +2048,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
           cover: item.diary.cover,
         ),
     ];
-    return TimelineJumpIndex.fromOverviews(fallback);
+    return TimelineJumpIndex.fromOverviews(fallback, boundary: boundary);
   }
 
   Future<void> _jumpTimelineToDate(
@@ -2196,7 +2199,7 @@ class _DiariesPage extends ConsumerState<DiariesPage>
         if (!showSticky && !showReturn && !showBackToday) {
           return const SizedBox.shrink();
         }
-        final today = DateUtils.dateOnly(DateTime.now());
+        final today = ref.watch(diaryTodayProvider);
         final stickyOffsetX = contentInset + kTimelineHorizontalPadding;
         return Stack(
           children: <Widget>[

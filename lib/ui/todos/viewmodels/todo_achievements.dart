@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import 'todo_habit_board.dart';
 import 'todo_habit_calendar.dart';
 
@@ -90,6 +91,7 @@ class TodoAchievements {
     required List<DateTime> completions,
     required List<TodoFocusRow> focus,
     required DateTime today,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     int key(DateTime at) => TodoHabitRules.dayIndex(at);
     void bump(Map<int, int> map, int day, [int by = 1]) =>
@@ -98,7 +100,7 @@ class TodoAchievements {
     final todos = <int, int>{};
     final completionDays = <int>[];
     for (final at in completions) {
-      final day = key(at.toLocal());
+      final day = key(boundary.dayOf(at));
       bump(todos, day);
       completionDays.add(day);
     }
@@ -123,14 +125,18 @@ class TodoAchievements {
 
     final seconds = <int, int>{};
     final sessions = <int, int>{};
-    final spans = <({DateTime start, int seconds})>[];
+    final spans = <({DateTime start, int day, int seconds})>[];
     final byEnd = <({int day, int seconds})>[];
     for (final row in focus) {
       final start = row.startedAt.toLocal();
-      bump(seconds, key(start), row.focusedSeconds);
-      bump(sessions, key(start));
-      spans.add((start: start, seconds: row.focusedSeconds));
-      byEnd.add((day: key(row.endedAt.toLocal()), seconds: row.focusedSeconds));
+      final startDay = key(boundary.dayOf(start));
+      bump(seconds, startDay, row.focusedSeconds);
+      bump(sessions, startDay);
+      spans.add((start: start, day: startDay, seconds: row.focusedSeconds));
+      byEnd.add((
+        day: key(boundary.dayOf(row.endedAt)),
+        seconds: row.focusedSeconds,
+      ));
     }
     byEnd.sort((a, b) => a.day.compareTo(b.day));
 
@@ -176,8 +182,8 @@ class TodoAchievements {
   final Map<int, int> focusSecondsByDay;
   final Map<int, int> focusSessionsByDay;
 
-  /// 每段专注的开始时刻（本地）与秒数。
-  final List<({DateTime start, int seconds})> focusSpans;
+  /// 每段专注的开始时刻（本地）、归属逻辑日索引与秒数。
+  final List<({DateTime start, int day, int seconds})> focusSpans;
 
   int get _todayKey => TodoHabitRules.dayIndex(today);
 
@@ -312,8 +318,7 @@ class TodoAchievements {
     final hours = List<int>.filled(24, 0);
     var any = false;
     for (final span in focusSpans) {
-      final day = TodoHabitRules.dayIndex(span.start);
-      if (day < a || day > b || span.seconds <= 0) continue;
+      if (span.day < a || span.day > b || span.seconds <= 0) continue;
       any = true;
       var at = span.start;
       var left = span.seconds;

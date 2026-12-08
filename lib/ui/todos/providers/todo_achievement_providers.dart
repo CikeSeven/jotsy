@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../viewmodels/todo_achievements.dart';
 import '../viewmodels/todo_milestones.dart';
 import 'todo_habit_providers.dart';
@@ -49,6 +50,7 @@ final todoAchievementsProvider = Provider.autoDispose<TodoAchievements?>((
     completions: completions,
     focus: focus,
     today: ref.watch(todoTodayProvider),
+    boundary: ref.watch(todoDayBoundaryProvider),
   );
 });
 

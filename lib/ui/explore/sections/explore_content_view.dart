@@ -4,6 +4,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_features.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../controllers/explore_computation_controller.dart';
 import '../models/explore_computation_input.dart';
 import '../../widgets/delayed_loading_indicator.dart';
@@ -106,6 +107,7 @@ class _ExploreContentViewState extends State<ExploreContentView> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final now = widget.now ?? DateTime.now();
+    final boundary = DiaryDayBoundaryScope.of(context);
     final layout = widget.layout;
     final shown = ExploreContentView.shownModules(
       layout,
@@ -125,6 +127,7 @@ class _ExploreContentViewState extends State<ExploreContentView> {
         orderedTagIds: widget.orderedTagIds,
         dayMoods: widget.dayMoods,
         photoCounts: widget.photoCounts,
+        boundary: boundary,
       ),
     );
     final slots = <ExploreModuleSlot>[];

@@ -1,4 +1,5 @@
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../viewmodels/notebook_tree.dart';
 import '../viewmodels/notebook_view.dart';
 
@@ -16,7 +17,12 @@ import '../viewmodels/notebook_view.dart';
 DiaryScopePredicate compileNotebookPayloadRules(
   Map<String, Object?>? rules, {
   DateTime? now,
-}) => compileNotebookRules(NotebookRuleSet.decode(rules), now: now);
+  DayBoundary boundary = DayBoundary.midnight,
+}) => compileNotebookRules(
+  NotebookRuleSet.decode(rules),
+  now: now,
+  boundary: boundary,
+);
 
 /// 日记本排序对应的列表排序。“书序”由范围的 `bookOrder` 决定，列表排序
 /// 在那时不生效，这里按发表时间新→旧占位（保证查询 key 稳定）。
@@ -51,11 +57,17 @@ DiaryListScope resolveNotebookScope(
   NotebookSort? sort,
   String? chapterId,
   bool unassignedChapterOnly = false,
+  DateTime? now,
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   if (notebook.isSmart) {
     return DiarySmartScope(
       notebookId: notebook.id,
-      predicate: compileNotebookPayloadRules(notebook.payload.rules),
+      predicate: compileNotebookPayloadRules(
+        notebook.payload.rules,
+        now: now,
+        boundary: boundary,
+      ),
     );
   }
   final effectiveSort = effectiveNotebookSort(
@@ -75,21 +87,26 @@ DiaryListScope resolveNotebookScope(
       for (final chapter in notebook.payload.chapters) chapter.id,
     ],
     subNotebookIds: _manualSubIds(subs),
-    subPredicates: _smartSubPredicates(subs),
+    subPredicates: _smartSubPredicates(subs, now: now, boundary: boundary),
   );
 }
 
 /// 统计用的范围：整本（不分章、不排序；给了 [tree] 时连同子本），排序或
 /// 章节变化时 key 不变，头部卡片的统计不会因此重新查询。
-DiaryListScope notebookStatsScope(NotebookView notebook, {NotebookTree? tree}) {
+DiaryListScope notebookStatsScope(
+  NotebookView notebook, {
+  NotebookTree? tree,
+  DateTime? now,
+  DayBoundary boundary = DayBoundary.midnight,
+}) {
   if (notebook.isSmart) {
-    return resolveNotebookScope(notebook);
+    return resolveNotebookScope(notebook, now: now, boundary: boundary);
   }
   final subs = _aggregatedSubs(notebook, tree);
   return DiaryNotebookScope(
     notebookId: notebook.id,
     subNotebookIds: _manualSubIds(subs),
-    subPredicates: _smartSubPredicates(subs),
+    subPredicates: _smartSubPredicates(subs, now: now, boundary: boundary),
   );
 }
 
@@ -103,8 +120,16 @@ List<String> _manualSubIds(List<NotebookView> subs) => <String>[
     if (sub.isManual) sub.id,
 ];
 
-List<DiaryScopePredicate> _smartSubPredicates(List<NotebookView> subs) =>
-    <DiaryScopePredicate>[
-      for (final sub in subs)
-        if (sub.isSmart) compileNotebookPayloadRules(sub.payload.rules),
-    ];
+List<DiaryScopePredicate> _smartSubPredicates(
+  List<NotebookView> subs, {
+  DateTime? now,
+  DayBoundary boundary = DayBoundary.midnight,
+}) => <DiaryScopePredicate>[
+  for (final sub in subs)
+    if (sub.isSmart)
+      compileNotebookPayloadRules(
+        sub.payload.rules,
+        now: now,
+        boundary: boundary,
+      ),
+];

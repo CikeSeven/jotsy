@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../app_surface/widgets/app_card_surface.dart';
+import '../../../widgets/day_boundary_scope.dart';
 import '../../../widgets/desktop_horizontal_scroll.dart';
 import '../../models/diary_card_style/diary_card_style.dart';
 import '../../viewmodels/diary_card_view_data.dart';
@@ -30,6 +31,7 @@ class TimelinePinnedStrip extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final boundary = DiaryDayBoundaryScope.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 10),
@@ -72,7 +74,7 @@ class TimelinePinnedStrip extends StatelessWidget {
                       : (view.leadingLine?.line ?? l10n.autoT0033);
                   final dateText = DateFormat.MMMd(
                     locale,
-                  ).format(item.diary.createdAt.toLocal());
+                  ).format(boundary.dayOf(item.diary.createdAt));
 
                   return SizedBox(
                     width: 172,
@@ -165,7 +167,7 @@ class TimelineComposerRowWidget extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).toLanguageTag();
+    final boundary = DiaryDayBoundaryScope.of(context);
 
     return TimelineRailRow(
       railStyle: railStyle,
@@ -285,9 +287,10 @@ class TimelineComposerRowWidget extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         l10n.timelineDraftUpdatedMeta(
-                          DateFormat.Hm(
-                            locale,
-                          ).format(draft.updatedAt.toLocal()),
+                          l10n.formatClockTime(
+                            draft.updatedAt,
+                            boundary: boundary,
+                          ),
                         ),
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 11,

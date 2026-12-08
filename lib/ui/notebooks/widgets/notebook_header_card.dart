@@ -16,6 +16,7 @@ import '../../diaries/widgets/diary_link/diary_backlinks_section.dart';
 import '../../app_surface/widgets/app_glass_scope.dart';
 import '../../app_surface/widgets/app_glass_surface.dart';
 import '../../diary_templates/viewmodels/diary_template_accent.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/expressive_menu/expressive_menu.dart';
 import '../models/notebook_scope_resolver.dart';
 import '../providers/notebook_providers.dart';
@@ -76,9 +77,12 @@ class NotebookHeaderCard extends ConsumerWidget {
     final accent = notebookAccentColors(notebook.color, scheme);
     final cover = notebook.coverPath;
     final showCover = cover != null && File(cover).existsSync();
+    final boundary = ref.watch(diaryDayBoundaryProvider);
+    final logicalToday = ref.watch(diaryTodayProvider);
     final statsScope = notebookStatsScope(
       notebook,
       tree: ref.watch(notebookTreeProvider),
+      boundary: boundary,
     );
     final count = ref.watch(notebookScopeCountProvider(statsScope)).value;
     final overviews = ref
@@ -88,8 +92,8 @@ class NotebookHeaderCard extends ConsumerWidget {
         ? null
         : notebookHeaderMetaLine(
             l10n,
-            NotebookHeaderStats.from(count, overviews),
-            now: DateTime.now(),
+            NotebookHeaderStats.from(count, overviews, boundary: boundary),
+            now: logicalToday,
           );
     final isPrivate = notebook.isPrivate;
     // 提到这本的日记（反向链接），有才显示胶囊。

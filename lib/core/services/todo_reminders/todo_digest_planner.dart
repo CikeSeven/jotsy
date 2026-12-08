@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 import 'todo_reminder_planner.dart';
 
 /// 每日摘要（默认关）：每天在设置的时刻弹一条“今天有 N 件待办，其中 M 件
@@ -94,6 +95,7 @@ List<PlannedTodoDigest> planTodoDigests({
   required int minute,
   int days = kTodoDigestDays,
   Set<int> pendingIds = const <int>{},
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
   final dated = <({TodoRow row, String due})>[
     for (final row in todos)
@@ -111,18 +113,24 @@ List<PlannedTodoDigest> planTodoDigests({
     return b.row.priority.compareTo(a.row.priority);
   });
 
+  final today = boundary.dayOf(now);
+  final hour = minute ~/ 60;
+  // 跨日分界开启且摘要时刻早于分界整点：该逻辑日对应的凌晨触发点在次日，
+  // 且最终按 fireAt 所属逻辑日统计件数，保证通知与点开后的“今天”视图一致。
+  final dayOffset = boundary.isShifted && hour < boundary.startHour ? 1 : 0;
   final planned = <PlannedTodoDigest>[];
   for (var offset = 0; offset < days; offset++) {
-    final day = DateTime(now.year, now.month, now.day + offset);
+    final targetDay = DateTime(today.year, today.month, today.day + offset);
     final fireAt = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      minute ~/ 60,
+      targetDay.year,
+      targetDay.month,
+      targetDay.day + dayOffset,
+      hour,
       minute % 60,
     );
     final id = todoReminderNotificationId(kTodoDigestIdKey, fireAt);
     if (!fireAt.isAfter(now) && !pendingIds.contains(id)) continue;
+    final day = boundary.dayOf(fireAt);
     final dayText = formatAnniversaryDate(day);
     var count = 0;
     var overdue = 0;

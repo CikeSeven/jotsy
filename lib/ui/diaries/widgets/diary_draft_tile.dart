@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
+import '../../widgets/day_boundary_scope.dart';
 import '../viewmodels/diary_draft_list_item.dart';
 import 'diary_list_row_card.dart';
 
@@ -44,7 +45,11 @@ class DiaryDraftTile extends StatelessWidget {
       titleMuted: item.displayTitle == null,
       snippet: item.snippet,
       footer: l10n.diaryDraftEditedAt(
-        l10n.formatPreciseDateTime(item.updatedAt, now ?? DateTime.now()),
+        l10n.formatPreciseDateTime(
+          item.updatedAt,
+          now ?? DateTime.now(),
+          boundary: DiaryDayBoundaryScope.of(context),
+        ),
         words,
       ),
       thumbnail: item.thumbnail,

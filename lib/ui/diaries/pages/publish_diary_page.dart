@@ -34,6 +34,7 @@ import 'package:node_diary/ui/ai/sections/ai_suggestion_sheet.dart';
 import 'package:node_diary/ui/ai/viewmodels/ai_json_output.dart';
 import 'package:node_diary/ui/ai/widgets/ai_activity_pill.dart';
 import 'package:node_diary/ui/settings/providers/app_features_provider.dart';
+import 'package:node_diary/ui/settings/providers/day_start_settings_provider.dart';
 import 'package:node_diary/ui/widgets/action_loading_overlay.dart';
 import 'package:node_diary/ui/widgets/app_top_bar.dart';
 import 'package:node_diary/ui/widgets/delayed_loading_gate.dart';
@@ -117,6 +118,7 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
       // 留下的胶囊不封存，留下的日记本不收进（面板已没有日记本行）。
       timeCapsulesEnabled: () => ref.read(appFeaturesProvider).timeCapsules,
       notebooksEnabled: () => ref.read(appFeaturesProvider).notebooks,
+      dayBoundary: ref.read(diaryDayBoundaryProvider),
       onSaveError: _onSaveError,
     );
     // 阶段只变化几次（idle → saving → published → sealing/done），整页重建
@@ -517,6 +519,9 @@ class _PublishDiaryPageState extends ConsumerState<PublishDiaryPage>
                                                     .formatDateTimeMinute(
                                                       _publisher
                                                           .effectivePublishAt,
+                                                      boundary: ref.watch(
+                                                        diaryDayBoundaryProvider,
+                                                      ),
                                                     ),
                                                 onPick: _pickPublishTime,
                                               ),

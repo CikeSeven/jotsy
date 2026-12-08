@@ -23,6 +23,7 @@ import '../../../core/services/ai/ai_provider_config.dart';
 import '../../../core/services/app_service.dart';
 import '../../../core/services/http_cancel_token.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/ai_built_ins.dart';
 import '../models/ai_preference_parts.dart';
 import '../models/ai_recap_range.dart';
@@ -125,11 +126,12 @@ class AiRecapController extends ChangeNotifier {
       return;
     }
     final prefs = ref.read(aiPreferencesProvider);
+    final boundary = ref.read(diaryDayBoundaryProvider);
     final diaries = await ref
         .read(appDatabaseProvider)
         .getAiContextDiaries(
-          start: spec.range.start,
-          end: spec.range.end,
+          start: boundary.dayStart(spec.range.start),
+          end: boundary.dayStart(spec.range.end),
           scope: spec.listScope,
           excludedNotebookIds: prefs.privacy.excludedNotebookIds,
           excludedTagNames: prefs.privacy.excludedTagNames,

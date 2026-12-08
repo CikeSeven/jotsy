@@ -10,6 +10,7 @@ import '../../../core/services/app_service.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../models/todo_focus_run.dart';
 import '../models/todo_focus_settings.dart';
 import '../providers/todo_providers.dart';
@@ -291,6 +292,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
   /// 丢失对应打卡分钟数。
   Future<void> _record(TodoFocusInput input) async {
     final database = ref.read(appDatabaseProvider);
+    final boundary = ref.read(todoDayBoundaryProvider);
     await database.transaction(() async {
       final sessionId = await database.addTodoFocusSession(input);
       final todoId = input.todoId;
@@ -300,6 +302,7 @@ class TodoFocusController extends Notifier<TodoFocusState> {
         sessionId: sessionId,
         focusedSeconds: input.focusedSeconds,
         endedAt: input.endedAt,
+        day: boundary.dayOf(input.endedAt),
       );
     });
   }
@@ -454,14 +457,21 @@ final _todoFocusAllRowsProvider =
 /// 边界，再继续读取全部专注记录算出实际连续天数，与成就页保持一致。
 final todoFocusTodayProvider = Provider.autoDispose<TodoFocusToday>((Ref ref) {
   final today = ref.watch(todoTodayProvider);
+  final boundary = ref.watch(todoDayBoundaryProvider);
   final rows = ref
-      .watch(todoFocusRowsSinceProvider(TodoFocusToday.since(today)))
+      .watch(
+        todoFocusRowsSinceProvider(
+          TodoFocusToday.since(today, boundary: boundary),
+        ),
+      )
       .value;
   if (rows == null) return TodoFocusToday.empty;
-  final summary = TodoFocusToday.build(rows, today);
+  final summary = TodoFocusToday.build(rows, today, boundary: boundary);
   if (!summary.hitLookback) return summary;
   final all = ref.watch(_todoFocusAllRowsProvider).value;
-  return all == null ? summary : TodoFocusToday.build(all, today);
+  return all == null
+      ? summary
+      : TodoFocusToday.build(all, today, boundary: boundary);
 });
 
 /// 从 [since]（本周一零点）起一共专注了多少秒（回顾卡的“本周专注”）。

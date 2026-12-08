@@ -6,7 +6,9 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../diaries/widgets/diary_image_source.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../widgets/fast_scroller/fast_scroller.dart';
 import '../../widgets/long_image/long_image_policy.dart';
 import '../../widgets/width_layout_builder.dart';
@@ -95,9 +97,10 @@ class _GalleryZoomableGridState extends State<GalleryZoomableGrid>
   GalleryZoom _zoom = GalleryZoom.initial;
   double _width = 0;
   double _trailingExtent = GalleryZoomableGrid.footerExtent;
+  DayBoundary _boundary = DayBoundary.midnight;
 
-  /// 缓存：媒体条数、筛选代号与宽度都没变时沿用各层级的分组与各档的布局。
-  (int, int, double)? _cacheKey;
+  /// 缓存：媒体条数、筛选代号、宽度与日分界点都没变时沿用各层级的分组与各档的布局。
+  (int, int, double, int)? _cacheKey;
   final Map<GalleryLevel, GalleryGroups> _groups =
       <GalleryLevel, GalleryGroups>{};
   final Map<GalleryZoom, GalleryGrid> _grids = <GalleryZoom, GalleryGrid>{};
@@ -115,18 +118,24 @@ class _GalleryZoomableGridState extends State<GalleryZoomableGrid>
     super.dispose();
   }
 
-  void _syncCaches(double width) {
-    final key = (widget.items.length, widget.generation, width);
+  void _syncCaches(double width, DayBoundary boundary) {
+    final key = (
+      widget.items.length,
+      widget.generation,
+      width,
+      boundary.startHour,
+    );
     if (key == _cacheKey) return;
     _cacheKey = key;
     _width = width;
+    _boundary = boundary;
     _groups.clear();
     _grids.clear();
     _scrollIndex = null;
   }
 
-  GalleryGroups _groupsFor(GalleryLevel level) =>
-      _groups[level] ??= GalleryGroups.of(widget.items, level);
+  GalleryGroups _groupsFor(GalleryLevel level) => _groups[level] ??=
+      GalleryGroups.of(widget.items, level, boundary: _boundary);
 
   GalleryGrid _gridFor(GalleryZoom zoom) => _grids[zoom] ??= GalleryGrid(
     groups: _groupsFor(zoom.level).groups,
@@ -201,9 +210,10 @@ class _GalleryZoomableGridState extends State<GalleryZoomableGrid>
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     _trailingExtent = GalleryZoomableGrid.footerExtent + bottomInset;
     final locale = context.l10n.localeName;
+    final boundary = DiaryDayBoundaryScope.of(context);
     return WidthLayoutBuilder(
       builder: (BuildContext context, double width) {
-        _syncCaches(width);
+        _syncCaches(width, boundary);
         final grid = _gridFor(_zoom);
         final index = _indexFor(grid, locale);
         final pinchable = widget.items.isNotEmpty;

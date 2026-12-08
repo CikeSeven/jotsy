@@ -3,6 +3,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../app_surface/widgets/app_card_surface.dart';
 import '../../diaries/models/time_capsule.dart';
 import '../../diaries/sections/diaries_list_section.dart'
@@ -10,6 +11,7 @@ import '../../diaries/sections/diaries_list_section.dart'
 import '../../diaries/viewmodels/diary_card_view_data.dart';
 import '../../diaries/widgets/energy_battery_indicator.dart';
 import '../../widgets/container_transform/container_transform_source.dart';
+import '../../widgets/day_boundary_scope.dart';
 import '../../widgets/desktop_horizontal_scroll.dart';
 import '../../widgets/image_viewer_hero.dart';
 import '../../widgets/qweather_icon.dart';
@@ -119,7 +121,12 @@ class CalendarTimelineDiaryCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: <Widget>[
                         Text(
-                          _formatHourMinute(diary.diary.createdAt),
+                          context.l10n.formatClockTime(
+                            diary.diary.createdAt,
+                            boundary: isDateOnlyCapsuleDiary(diary.diary)
+                                ? DayBoundary.midnight
+                                : DiaryDayBoundaryScope.of(context),
+                          ),
                           style: textTheme.labelLarge?.copyWith(
                             color: colorScheme.primary,
                             fontWeight: FontWeight.w700,
@@ -247,13 +254,5 @@ class CalendarTimelineDiaryCard extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: segments),
       ),
     );
-  }
-
-  /// 时间线时间文案固定为分钟级（HH:mm）。
-  String _formatHourMinute(DateTime value) {
-    final local = value.toLocal();
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
   }
 }

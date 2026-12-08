@@ -1,4 +1,5 @@
 import '../../database/app_database.dart';
+import '../day_start_settings.dart';
 import 'todo_reminder_planner.dart';
 
 /// 输入打卡、记录和本地时钟，输出从今天起七天内的候选通知。统计沿用
@@ -17,8 +18,9 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
   required Iterable<TodoCheckinRow> checkins,
   required DateTime now,
   Set<int> pendingIds = const <int>{},
+  DayBoundary boundary = DayBoundary.midnight,
 }) {
-  final today = DateTime(now.year, now.month, now.day);
+  final today = boundary.dayOf(now);
   final todayText = formatAnniversaryDate(today);
   final monday = formatAnniversaryDate(TodoHabitRules.weekStart(today));
   final logs = <String, List<TodoHabitLog>>{};
@@ -38,7 +40,7 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
     if (habit == null || !habit.hasReminders) continue;
     final progress = TodoHabitProgress.build(
       habit: habit,
-      start: row.createdAt.toLocal(),
+      start: boundary.dayOf(row.createdAt),
       logs: logs[row.todoId] ?? const <TodoHabitLog>[],
       today: today,
     );
@@ -73,15 +75,22 @@ List<PlannedTodoHabitReminder> planTodoHabitReminders({
         }
       }
       for (final minute in minutes) {
+        final hour = minute ~/ 60;
+        // 跨日分界开启且提醒时刻早于分界整点：该逻辑日对应的凌晨触发点在
+        // 次日，保证计划、达标判断与通知“记一笔”写库落入同一个逻辑日。
+        final dayOffset = boundary.isShifted && hour < boundary.startHour
+            ? 1
+            : 0;
         final fireAt = DateTime(
           day.year,
           day.month,
-          day.day,
-          minute ~/ 60,
+          day.day + dayOffset,
+          hour,
           minute % 60,
         );
-        // 夏令时跳过的本地时刻不会被挪到用户没选的另一个时刻。
-        if (fireAt.hour * 60 + fireAt.minute != minute) {
+        // 夏令时跳过的本地时刻不会被挪到用户没选的另一个时刻，也不会跨出逻辑日。
+        if (fireAt.hour * 60 + fireAt.minute != minute ||
+            boundary.dayOf(fireAt) != day) {
           continue;
         }
         final id = todoReminderNotificationId(

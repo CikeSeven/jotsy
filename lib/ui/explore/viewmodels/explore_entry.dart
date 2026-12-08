@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../utils/text_stats.dart';
 
 /// 探索页聚合用的一篇日记：概览里的字段先解析好，各卡片的聚合器只读这些
@@ -25,7 +26,10 @@ class ExploreEntry {
   });
 
   /// 解析概览：metadata 损坏时这些字段为空，不影响篇数与字数。
-  factory ExploreEntry.parse(ExploreDiaryOverview overview) {
+  factory ExploreEntry.parse(
+    ExploreDiaryOverview overview, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     final created = overview.createdAt.toLocal();
     Map<Object?, Object?>? root;
     try {
@@ -43,7 +47,7 @@ class ExploreEntry {
     return ExploreEntry(
       source: overview,
       created: created,
-      day: DateTime(created.year, created.month, created.day),
+      day: boundary.dayOf(created),
       words: DiaryWordCounts.of(
         diaryId: overview.diaryId,
         updatedAt: overview.updatedAt,
@@ -128,15 +132,29 @@ class ExploreEntryIndex {
 /// 既防止 Explore 页面常驻多份全库正文，也消除向后台 worker isolate 传缓存时
 /// 把整库正文双份序列化的 2× 内存峰值。每次建索引后只保留本次仍在的日记。
 class ExploreEntryCache {
-  /// 按概览对象实例弱关联其已建 [ExploreEntry]：静态字段不随缓存跨 isolate
-  /// 拷贝，且概览被回收后自动释放，既不常驻整库正文又能对同一概览复用实例。
-  static final Expando<ExploreEntry> _liveByOverview = Expando<ExploreEntry>(
-    'ExploreEntryCache.live',
-  );
+  /// 按 `(startHour, overview)` 弱关联已建 [ExploreEntry]：静态字段不随缓存
+  /// 跨 isolate 拷贝，且不同分界整点互不串用，概览被回收后自动释放。
+  static final Map<int, Expando<ExploreEntry>> _liveByOverviewForHour =
+      <int, Expando<ExploreEntry>>{};
+
+  static Expando<ExploreEntry> _liveExpando(int startHour) =>
+      _liveByOverviewForHour.putIfAbsent(
+        startHour,
+        () => Expando<ExploreEntry>('ExploreEntryCache.live.$startHour'),
+      );
 
   Map<String, _ExploreEntryMemo> _entries = <String, _ExploreEntryMemo>{};
+  int _cachedStartHour = -1;
 
-  ExploreEntryIndex index(List<ExploreDiaryOverview> overviews) {
+  ExploreEntryIndex index(
+    List<ExploreDiaryOverview> overviews, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
+    if (_cachedStartHour != boundary.startHour) {
+      _entries = <String, _ExploreEntryMemo>{};
+      _cachedStartHour = boundary.startHour;
+    }
+    final liveByOverview = _liveExpando(boundary.startHour);
     final next = <String, _ExploreEntryMemo>{};
     final list = <ExploreEntry>[];
     for (final overview in overviews) {
@@ -155,7 +173,7 @@ class ExploreEntryCache {
           cached.contentTextLength == textLen &&
           cached.contentTextHash == textHash) {
         memo = cached;
-        final existing = _liveByOverview[overview];
+        final existing = liveByOverview[overview];
         if (existing != null) {
           entry = existing;
         } else {
@@ -171,11 +189,11 @@ class ExploreEntryCache {
             location: cached.location,
             capsuleLockedAt: cached.capsuleLockedAt,
           );
-          _liveByOverview[overview] = entry;
+          liveByOverview[overview] = entry;
         }
       } else {
-        entry = ExploreEntry.parse(overview);
-        _liveByOverview[overview] = entry;
+        entry = ExploreEntry.parse(overview, boundary: boundary);
+        liveByOverview[overview] = entry;
         memo = _ExploreEntryMemo(
           updatedAt: overview.updatedAt,
           createdAt: overview.createdAt,

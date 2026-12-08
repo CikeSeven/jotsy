@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../viewmodels/todo_habit_board.dart';
 import '../viewmodels/todo_habit_calendar.dart';
 import 'todo_providers.dart';
@@ -34,6 +35,7 @@ final todoHabitBoardProvider = Provider<TodoHabitBoard?>((Ref ref) {
     habits: habits,
     checkins: checkins,
     today: ref.watch(todoTodayProvider),
+    boundary: ref.watch(todoDayBoundaryProvider),
   );
 });
 
@@ -46,7 +48,11 @@ final todoHabitCalendarIndexProvider = Provider<TodoHabitCalendarIndex>((
   if (habits == null || habits.isEmpty) return TodoHabitCalendarIndex.empty;
   final checkins = ref.watch(todoHabitCheckinsProvider).value;
   if (checkins == null) return TodoHabitCalendarIndex.empty;
-  return TodoHabitCalendarIndex.build(habits: habits, checkins: checkins);
+  return TodoHabitCalendarIndex.build(
+    habits: habits,
+    checkins: checkins,
+    boundary: ref.watch(todoDayBoundaryProvider),
+  );
 });
 
 /// 今天还没打完的打卡个数（视图面板、左栏与打卡视图概览卡上的数字）；

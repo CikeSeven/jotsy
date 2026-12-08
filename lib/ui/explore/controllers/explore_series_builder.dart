@@ -139,7 +139,7 @@ abstract final class ExploreSeriesBuilder {
     for (final entry in entries) {
       final amount = metric == ExploreCountMetric.words ? entry.words : 1;
       slots[ExploreDaySlot.ofHour(entry.created.hour).index] += amount;
-      weekdays[order.indexOf(entry.created.weekday)] += amount;
+      weekdays[order.indexOf(entry.day.weekday)] += amount;
     }
     return ExploreHabitsData(
       slots: List<int>.unmodifiable(slots),

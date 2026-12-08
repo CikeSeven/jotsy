@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../../l10n/app_localizations_gen.dart';
 import '../../../utils/text_stats.dart';
 
@@ -20,8 +21,9 @@ class NotebookHeaderStats {
   /// 由篇数与概览列表算出统计；字数经 [DiaryWordCounts]（按版本缓存）。
   factory NotebookHeaderStats.from(
     int count,
-    List<ExploreDiaryOverview> overviews,
-  ) {
+    List<ExploreDiaryOverview> overviews, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) {
     var words = 0;
     DateTime? first;
     DateTime? last;
@@ -31,9 +33,9 @@ class NotebookHeaderStats {
         updatedAt: overview.updatedAt,
         text: overview.contentText,
       );
-      final created = overview.createdAt.toLocal();
-      if (first == null || created.isBefore(first)) first = created;
-      if (last == null || created.isAfter(last)) last = created;
+      final day = boundary.dayOf(overview.createdAt);
+      if (first == null || day.isBefore(first)) first = day;
+      if (last == null || day.isAfter(last)) last = day;
     }
     return NotebookHeaderStats(
       count: count,

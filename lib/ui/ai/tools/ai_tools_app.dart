@@ -54,13 +54,23 @@ class GetAppContextTool extends AiTool {
     final settings = await context.container.read(
       settingsServiceProvider.future,
     );
-    final today = context.today;
+    final today = context.diaryToday;
+    final todoToday = context.todoToday;
+    final diaryBoundary = context.diaryBoundary;
+    final todoBoundary = context.todoBoundary;
     final lunar = CalendarLunarDay.of(today);
     final holiday = CalendarHolidayDay.of(today);
     final features = context.env.features;
     return AiToolOutcome(
       data: <String, Object?>{
         'now': aiToolDateTime(context.now),
+        if (!diaryBoundary.isDefault || !todoBoundary.isDefault)
+          'day_start': <String, Object?>{
+            'diary_start_hour': diaryBoundary.startHour,
+            'diary_today': aiToolDate(today),
+            'todo_start_hour': todoBoundary.startHour,
+            'todo_today': aiToolDate(todoToday),
+          },
         'weekday': DateFormat.EEEE('en').format(today),
         'lunar_date': lunar.date,
         'solar_term_period': lunar.termPeriod,

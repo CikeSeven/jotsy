@@ -2,6 +2,7 @@
 // 按真实实现的约定模拟（发表时间区间、来源筛选、只认本机文件）。
 
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/core/services/home_widgets/home_widget_content.dart';
 import 'package:node_diary/ui/home_widgets/viewmodels/home_widget_data_source.dart';
 
@@ -86,7 +87,10 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
   ];
 
   @override
-  Future<int> wordsOn(DateTime day) async => words;
+  Future<int> wordsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async => words;
 
   @override
   Future<List<String?>> openTodoDueDates() async => dueDates;
@@ -121,6 +125,7 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
     String? tagName,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   }) async {
     queriedSources.add(source);
     bool matches(DiaryWithTags row) => switch (source) {
@@ -145,6 +150,7 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
     String? notebookId,
     required DateTime now,
     required int limit,
+    DayBoundary boundary = DayBoundary.midnight,
   }) async {
     final rows = <DiaryWithTags>[
       for (final row in diaries)
@@ -174,8 +180,10 @@ class FakeHomeWidgetData implements HomeWidgetDataSource {
       source.startsWith(kFakeHomeWidgetImagePrefix) ? source : null;
 
   @override
-  Future<List<HomeWidgetFocusSession>> focusSessionsOn(DateTime day) async =>
-      focusSessions;
+  Future<List<HomeWidgetFocusSession>> focusSessionsOn(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) async => focusSessions;
 
   @override
   Future<List<HomeWidgetNotebookSummary>> writableNotebookDetails() async =>

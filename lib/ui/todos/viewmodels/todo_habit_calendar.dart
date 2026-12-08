@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 
 /// 打卡在日历上的一刻：某个打卡在某天达到了目标。
 @immutable
@@ -64,6 +65,7 @@ class TodoHabitCalendarIndex {
   static TodoHabitCalendarIndex build({
     required List<TodoRow> habits,
     required List<TodoCheckinRow> checkins,
+    DayBoundary boundary = DayBoundary.midnight,
   }) {
     if (habits.isEmpty || checkins.isEmpty) return empty;
     final logsByHabit = <String, List<TodoCheckinRow>>{};
@@ -88,7 +90,7 @@ class TodoHabitCalendarIndex {
       final logs = logsByHabit[row.todoId];
       if (habit == null || !habit.atLeast || logs == null) continue;
       final restDays = restDaysByHabit[row.todoId] ?? const <int>{};
-      for (final moment in _momentsOf(row, habit, logs, restDays)) {
+      for (final moment in _momentsOf(row, habit, logs, restDays, boundary)) {
         (byDay[formatAnniversaryDate(moment.day)] ??= <TodoHabitMoment>[]).add(
           moment,
         );
@@ -105,6 +107,7 @@ class TodoHabitCalendarIndex {
     TodoHabit habit,
     List<TodoCheckinRow> logs,
     Set<int> restDays,
+    DayBoundary boundary,
   ) sync* {
     // 一段（按天为一天，按周为一周）里按先后累加；请了休息的日子与详情保持
     // 同一口径，不算达成。
@@ -130,13 +133,14 @@ class TodoHabitCalendarIndex {
         if (sum < habit.goal) continue;
         final at = log.createdAt.toLocal();
         final sameDay =
-            TodoHabitRules.dayIndex(at) == TodoHabitRules.dayIndex(day);
+            TodoHabitRules.dayIndex(boundary.dayOf(at)) ==
+            TodoHabitRules.dayIndex(day);
         yield TodoHabitMoment(
           todoId: row.todoId,
           title: row.title,
           habit: habit,
           day: day,
-          minute: sameDay ? at.hour * 60 + at.minute : null,
+          minute: sameDay ? boundary.minuteOfDay(at) : null,
           value: sum,
         );
         break;

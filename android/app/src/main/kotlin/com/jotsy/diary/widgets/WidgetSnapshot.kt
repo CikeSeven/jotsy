@@ -19,6 +19,18 @@ class WidgetSnapshot private constructor(private val root: JSONObject, val isEmp
   val redacted: Boolean = root.optBoolean("redacted", false)
   val displayFont: String? = root.optString("displayFont").ifEmpty { null }
 
+  /** 日记 / 待办各自生效的“新的一天开始时间”（0–6，0 表示 00:00 自然日）。 */
+  val diaryDayStartHour: Int = root.optInt("diaryDayStartHour", 0).coerceIn(0, 6)
+  val todoDayStartHour: Int = root.optInt("todoDayStartHour", 0).coerceIn(0, 6)
+
+  fun diaryToday(now: LocalDateTime): LocalDate =
+    if (diaryDayStartHour > 0 && now.hour < diaryDayStartHour) now.toLocalDate().minusDays(1)
+    else now.toLocalDate()
+
+  fun todoToday(now: LocalDateTime): LocalDate =
+    if (todoDayStartHour > 0 && now.hour < todoDayStartHour) now.toLocalDate().minusDays(1)
+    else now.toLocalDate()
+
   /** 写入时刻（毫秒）；比它新的乐观更新（[WidgetOverlay]）才覆盖快照里的值。 */
   val builtAt: Long = root.optLong("builtAt", 0L)
 

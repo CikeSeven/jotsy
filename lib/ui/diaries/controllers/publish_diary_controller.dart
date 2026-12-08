@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/ui/diaries/controllers/debounced_auto_save_controller.dart';
 import 'package:node_diary/ui/diaries/models/diary_meta_draft.dart';
 import 'package:node_diary/ui/diaries/models/new_diary_draft.dart';
@@ -51,6 +52,7 @@ class PublishDiaryController {
     bool Function()? notebooksEnabled,
     void Function(Object error)? onSaveError,
     DateTime Function()? clock,
+    this.dayBoundary = DayBoundary.midnight,
     Duration autoSaveDebounce = const Duration(milliseconds: 500),
   }) : _timeCapsulesEnabled = timeCapsulesEnabled ?? _alwaysEnabled,
        _notebooksEnabled = notebooksEnabled ?? _alwaysEnabled,
@@ -76,6 +78,7 @@ class PublishDiaryController {
   /// 日记本功能是否开启；关闭时新日记不收进任何本子（也不带章节）。
   final bool Function() _notebooksEnabled;
   final DateTime Function() _clock;
+  final DayBoundary dayBoundary;
   late final DebouncedAutoSaveController<PublishedDiarySnapshot> _autoSave;
 
   static bool _alwaysEnabled() => true;
@@ -122,7 +125,11 @@ class PublishDiaryController {
       return explicit.isAfter(now) ? now : explicit;
     }
     return _publishedAt ??
-        resolvePublishAt(initialDraft.createdAtOverride, now: now);
+        resolvePublishAt(
+          initialDraft.createdAtOverride,
+          now: now,
+          boundary: dayBoundary,
+        );
   }
 
   /// 记录选择器返回的发表时间。原样确认（选回 [shown] 那一分钟时选择器

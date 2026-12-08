@@ -16,6 +16,7 @@ import '../../app_surface/widgets/app_page_background.dart';
 import '../../notebooks/controllers/diary_notebook_pick_flow.dart';
 import '../../notebooks/controllers/notebook_quick_create_flows.dart';
 import '../../settings/providers/app_features_provider.dart';
+import '../../settings/providers/day_start_settings_provider.dart';
 import '../../widgets/delayed_loading_indicator.dart';
 import '../../widgets/form_width.dart';
 import '../../widgets/image_viewer_hero.dart';
@@ -185,10 +186,13 @@ class _DiarySearchPageState extends ConsumerState<DiarySearchPage> {
     final notebooksEnabled = ref.watch(
       appFeaturesProvider.select((features) => features.notebooks),
     );
+    final boundary = ref.watch(diaryDayBoundaryProvider);
+    ref.watch(diaryTodayProvider);
     final pageQuery = session.pageQuery(
       sortMode: preferences.sort.mode,
       // 开启留言功能时关键词也搜留言（只在搜索页）。
       matchComments: ref.watch(diaryCommentsEnabledProvider),
+      boundary: boundary,
     );
     final hasCondition = session.hasAnyCondition;
     final diariesAsync = hasCondition

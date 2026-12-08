@@ -5,8 +5,10 @@ import 'package:node_diary/l10n/app_localizations.dart';
 
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/services/day_start_settings.dart';
 import '../../diaries/sections/diaries_list_section.dart'
     show DiaryOpenCallback;
+import '../../widgets/day_boundary_scope.dart';
 import 'calendar_diary_mini_card.dart';
 import '../../widgets/desktop_horizontal_scroll.dart';
 
@@ -23,6 +25,7 @@ class CalendarOnThisDayStrip extends StatelessWidget {
     required this.selectedDay,
     required this.diaries,
     required this.onOpenDiary,
+    this.boundary,
   });
 
   static const double _cardWidth = 236;
@@ -31,11 +34,13 @@ class CalendarOnThisDayStrip extends StatelessWidget {
   final DateTime selectedDay;
   final List<DiaryWithTags> diaries;
   final DiaryOpenCallback onOpenDiary;
+  final DayBoundary? boundary;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final activeBoundary = boundary ?? DiaryDayBoundaryScope.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -81,8 +86,8 @@ class CalendarOnThisDayStrip extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.s),
               itemBuilder: (BuildContext context, int index) {
                 final diary = diaries[index];
-                final createdAt = diary.diary.createdAt.toLocal();
-                final yearDiff = selectedDay.year - createdAt.year;
+                final logicalDay = activeBoundary.dayOf(diary.diary.createdAt);
+                final yearDiff = selectedDay.year - logicalDay.year;
                 final relative = yearDiff > 0
                     ? l10n.calendarOnThisDayYearsAgo(yearDiff)
                     : l10n.calendarOnThisDayYearsLater(-yearDiff);
@@ -90,7 +95,7 @@ class CalendarOnThisDayStrip extends StatelessWidget {
                   diary: diary,
                   eyebrow:
                       '$relative · '
-                      '${DateFormat.y(l10n.localeName).format(createdAt)}',
+                      '${DateFormat.y(l10n.localeName).format(logicalDay)}',
                   width: _cardWidth,
                   onOpenDiary: onOpenDiary,
                 );

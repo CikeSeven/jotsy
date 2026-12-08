@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/app_service.dart';
+import 'package:node_diary/core/services/day_start_settings.dart';
 import 'package:node_diary/ui/calendar/providers/calendar_diary_providers.dart';
+import 'package:node_diary/ui/settings/providers/day_start_settings_provider.dart';
 import 'package:node_diary/utils/provider_retention.dart';
 import 'package:node_diary/utils/query_retention_budget.dart';
 
 void main() {
+  DateTime fixedNow() => DateTime(2026, 10, 17, 12);
+
   List<StreamProvider<Object?>> queries(DateTime day) => [
     calendarMonthMarkersProvider(day),
     calendarYearMarkersProvider(day.year),
@@ -24,9 +28,19 @@ void main() {
     final db = _EmptyDatabase();
     addTearDown(db.close);
     final container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        diaryNowProvider.overrideWithValue(fixedNow),
+      ],
     );
-    addTearDown(container.dispose);
+    var disposed = false;
+    void disposeContainer() {
+      if (disposed) return;
+      disposed = true;
+      container.dispose();
+    }
+
+    addTearDown(disposeContainer);
     final providers = queries(DateTime(2026, 10, 17));
     var subscriptions = [
       for (final provider in providers) container.listen(provider, (_, _) {}),
@@ -55,6 +69,8 @@ void main() {
     for (final provider in providers) {
       expect(container.exists(provider), isFalse);
     }
+    // 在测试回调结束前销毁容器，取消 diaryTodayProvider 持有的翻天计时器。
+    disposeContainer();
   });
 
   testWidgets('visiting many dates releases every idle family instance', (
@@ -63,9 +79,19 @@ void main() {
     final db = _EmptyDatabase();
     addTearDown(db.close);
     final container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        diaryNowProvider.overrideWithValue(fixedNow),
+      ],
     );
-    addTearDown(container.dispose);
+    var disposed = false;
+    void disposeContainer() {
+      if (disposed) return;
+      disposed = true;
+      container.dispose();
+    }
+
+    addTearDown(disposeContainer);
     final providers = [
       for (var i = 1; i <= 60; i++) ...queries(DateTime(2026, 1, i)),
     ];
@@ -79,6 +105,7 @@ void main() {
     expect(providers.every(container.exists), isFalse);
     await tester.pump(queryIdleRetention);
     expect(providers.any(container.exists), isFalse);
+    disposeContainer();
   });
 
   testWidgets('disposing the container cancels idle release timers', (
@@ -87,7 +114,10 @@ void main() {
     final db = _EmptyDatabase();
     addTearDown(db.close);
     final container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        diaryNowProvider.overrideWithValue(fixedNow),
+      ],
     );
     for (final provider in queries(DateTime(2026, 10, 17))) {
       container.listen(provider, (_, _) {}).close();
@@ -108,8 +138,10 @@ class _EmptyDatabase extends AppDatabase {
   ) => Stream.value([]);
 
   @override
-  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(DateTime day) =>
-      Stream.value([]);
+  Stream<List<DiaryWithTags>> watchDiariesCreatedOnDay(
+    DateTime day, {
+    DayBoundary boundary = DayBoundary.midnight,
+  }) => Stream.value([]);
 
   @override
   Stream<List<DiaryWithTags>> watchDiariesCreatedInRanges(

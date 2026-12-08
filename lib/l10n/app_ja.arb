@@ -32725,5 +32725,119 @@
   "aiToolUpdateAnniversary": "記念日を編集",
   "@aiToolUpdateAnniversary": {
     "description": "AI tool step label for editing an anniversary."
+  },
+  "dayStartNextDayTime": "翌 {time}",
+  "@dayStartNextDayTime": {
+    "description": "Overnight clock time formatted with a next-day prefix when a custom day start hour is active.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartTitle": "1日の開始時刻",
+  "@settingsDayStartTitle": {
+    "description": "Settings row and page title for configuring the custom start-of-day boundary."
+  },
+  "settingsDayStartMidnightValue": "00:00（デフォルト）",
+  "@settingsDayStartMidnightValue": {
+    "description": "Value label when the start-of-day boundary is at midnight (default)."
+  },
+  "settingsDayStartHourGroup": "日付の切り替え時刻",
+  "@settingsDayStartHourGroup": {
+    "description": "Group title for choosing the start-of-day cutoff hour."
+  },
+  "settingsDayStartHourFooter": "0時を過ぎてからこの時刻までの記録は前日として扱われます。実際の記録時刻は変更されず、いつでも 00:00 に戻せます。",
+  "@settingsDayStartHourFooter": {
+    "description": "Explanatory footer for the start-of-day hour selector."
+  },
+  "settingsDayStartExtendedHint": "{hours}時間制",
+  "@settingsDayStartExtendedHint": {
+    "description": "Badge showing the equivalent extended clock length such as 28-hour clock.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsDayStartScopeGroup": "適用範囲",
+  "@settingsDayStartScopeGroup": {
+    "description": "Group title for choosing which modules follow the custom day boundary."
+  },
+  "settingsDayStartScopeFooter": "適用する機能を選べます。設定済みのリマインダー通知は実際の時刻通りに鳴ります。",
+  "@settingsDayStartScopeFooter": {
+    "description": "Footer explaining module scope and reminder alarm behavior."
+  },
+  "settingsDayStartScopeDiaries": "日記",
+  "@settingsDayStartScopeDiaries": {
+    "description": "Scope toggle title for applying the day boundary to diaries."
+  },
+  "settingsDayStartScopeDiariesSubtitle": "新規作成、タイムライン、カレンダー、今日の気分、統計、テンプレート",
+  "@settingsDayStartScopeDiariesSubtitle": {
+    "description": "Scope toggle subtitle listing diary features affected by the day boundary."
+  },
+  "settingsDayStartScopeTodos": "タスク・習慣・集中",
+  "@settingsDayStartScopeTodos": {
+    "description": "Scope toggle title for applying the day boundary to to-dos, habits and focus."
+  },
+  "settingsDayStartScopeTodosSubtitle": "今日ビュー、期限切れ判定、習慣の連続記録、集中統計",
+  "@settingsDayStartScopeTodosSubtitle": {
+    "description": "Scope toggle subtitle listing to-do features affected by the day boundary."
+  },
+  "settingsDayStartTimeDisplayGroup": "深夜時刻の表示形式",
+  "@settingsDayStartTimeDisplayGroup": {
+    "description": "Group title for choosing how post-midnight times in the previous logical day are displayed."
+  },
+  "settingsDayStartTimeDisplayExtended": "24時間超（25:30）",
+  "@settingsDayStartTimeDisplayExtended": {
+    "description": "Option label for 24+ extended hour notation."
+  },
+  "settingsDayStartTimeDisplayNextDay": "翌日表記（翌 01:30）",
+  "@settingsDayStartTimeDisplayNextDay": {
+    "description": "Option label for next-day prefixed clock notation."
+  },
+  "settingsDayStartPreviewTitle": "プレビュー",
+  "@settingsDayStartPreviewTitle": {
+    "description": "Header label for the live start-of-day preview card."
+  },
+  "settingsDayStartPreviewMidnight": "12月9日 01:30 は通常通り 12月9日 として記録されます。",
+  "@settingsDayStartPreviewMidnight": {
+    "description": "Preview text when the day boundary is midnight."
+  },
+  "settingsDayStartPreviewShifted": "12月9日 {time} は 12月8日 に分類され、{example} と表示されます。",
+  "@settingsDayStartPreviewShifted": {
+    "description": "Preview text showing how an overnight entry is grouped and formatted.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDayStartScopeNoneActive": "有効にするには、下の適用範囲を1つ以上オンにしてください。",
+  "@settingsDayStartScopeNoneActive": {
+    "description": "Preview notice when a custom hour is picked but all scopes are turned off."
+  },
+  "settingsDayStartTileSubtitleDiariesOnly": "日記のみ",
+  "@settingsDayStartTileSubtitleDiariesOnly": {
+    "description": "Settings home subtitle when custom day start applies only to diaries."
+  },
+  "settingsDayStartTileSubtitleTodosOnly": "タスク・習慣・集中のみ",
+  "@settingsDayStartTileSubtitleTodosOnly": {
+    "description": "Settings home subtitle when custom day start applies only to to-dos, habits and focus."
+  },
+  "publishTimeBelongsToDayHint": "1日の開始が {cutoff} のため、{day} の記録になります。",
+  "@publishTimeBelongsToDayHint": {
+    "description": "Informational hint shown when a chosen publish time falls in the overnight spillover window.",
+    "placeholders": {
+      "cutoff": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
   }
 }

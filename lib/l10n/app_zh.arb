@@ -31870,15 +31870,15 @@
   "@timelineStyleNode": {
     "description": "Setting label for timeline node style"
   },
-  "timelineStyleNodeSub": "“心情符号”显示你在心情符号页设的符号；“首图”没有图时退回圆点",
+  "timelineStyleNodeSub": "“表情”画心情脸；“符号”显示心情符号页设的符号；“首图”没有图时退回圆点",
   "@timelineStyleNodeSub": {
     "description": "Setting subtitle for timeline node style"
   },
-  "timelineStyleNodeFace": "心情脸",
+  "timelineStyleNodeFace": "表情",
   "@timelineStyleNodeFace": {
     "description": "Node option: Mood face"
   },
-  "timelineStyleNodeEmoji": "心情符号",
+  "timelineStyleNodeEmoji": "符号",
   "@timelineStyleNodeEmoji": {
     "description": "Node option: Mood symbol"
   },
@@ -32067,15 +32067,19 @@
   "@timelineStyleImgLayout": {
     "description": "Setting label for photo layout in timeline"
   },
+  "timelineStyleImgLayoutSub": "“首图”通栏大图展示第一张；“横滑”横向滑动浏览多图",
+  "@timelineStyleImgLayoutSub": {
+    "description": "Setting subtitle for photo layout in timeline"
+  },
   "timelineStyleImgLayoutGrid": "九宫格",
   "@timelineStyleImgLayoutGrid": {
     "description": "Photo layout option: Grid"
   },
-  "timelineStyleImgLayoutHero": "首图大图",
+  "timelineStyleImgLayoutHero": "首图",
   "@timelineStyleImgLayoutHero": {
     "description": "Photo layout option: Hero cover"
   },
-  "timelineStyleImgLayoutStrip": "横向滑动",
+  "timelineStyleImgLayoutStrip": "横滑",
   "@timelineStyleImgLayoutStrip": {
     "description": "Photo layout option: Horizontal strip"
   },
@@ -32180,15 +32184,19 @@
   "@timelineStyleCommentPick": {
     "description": "Setting label for which comments to pick"
   },
-  "timelineStyleCommentPickLatest": "最近的",
+  "timelineStyleCommentPickSub": "“首尾”保留最早 1 条与最近的几条",
+  "@timelineStyleCommentPickSub": {
+    "description": "Setting subtitle for which comments to pick"
+  },
+  "timelineStyleCommentPickLatest": "最近",
   "@timelineStyleCommentPickLatest": {
     "description": "Comment pick option: Latest"
   },
-  "timelineStyleCommentPickEarliest": "最早的",
+  "timelineStyleCommentPickEarliest": "最早",
   "@timelineStyleCommentPickEarliest": {
     "description": "Comment pick option: Earliest"
   },
-  "timelineStyleCommentPickEnds": "最早 1 条 + 最近的",
+  "timelineStyleCommentPickEnds": "首尾",
   "@timelineStyleCommentPickEnds": {
     "description": "Comment pick option: Earliest 1 + Latest"
   },
@@ -32208,11 +32216,15 @@
   "@timelineStyleCommentMore": {
     "description": "Setting label for handling remaining comments"
   },
-  "timelineStyleCommentMoreLink": "“全部 N 条留言 ›”",
+  "timelineStyleCommentMoreSub": "“查看全部”显示“全部 N 条留言 ›”入口",
+  "@timelineStyleCommentMoreSub": {
+    "description": "Setting subtitle for handling remaining comments"
+  },
+  "timelineStyleCommentMoreLink": "查看全部",
   "@timelineStyleCommentMoreLink": {
     "description": "Comment overflow option: Link to comments"
   },
-  "timelineStyleCommentMoreExpand": "就地展开其余",
+  "timelineStyleCommentMoreExpand": "就地展开",
   "@timelineStyleCommentMoreExpand": {
     "description": "Comment overflow option: Expand inline"
   },
@@ -32368,15 +32380,15 @@
   "@timelineStyleAnchorTap": {
     "description": "Behavior setting for tapping the date anchor"
   },
-  "timelineStyleAnchorTapSub": "选“回到这天开头”时，在开头再点一次打开“跳到…”",
+  "timelineStyleAnchorTapSub": "“当天开头”回到这天开头，在开头再点一次打开“跳到…”",
   "@timelineStyleAnchorTapSub": {
     "description": "Behavior subtitle for tapping the date anchor"
   },
-  "timelineStyleAnchorTapStart": "回到这天开头",
+  "timelineStyleAnchorTapStart": "当天开头",
   "@timelineStyleAnchorTapStart": {
     "description": "Anchor tap option: Scroll to start of day"
   },
-  "timelineStyleAnchorTapJump": "打开“跳到…”",
+  "timelineStyleAnchorTapJump": "跳到…",
   "@timelineStyleAnchorTapJump": {
     "description": "Anchor tap option: Open Jump To sheet"
   },

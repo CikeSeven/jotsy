@@ -31870,15 +31870,15 @@
   "@timelineStyleNode": {
     "description": "Setting label for timeline node style"
   },
-  "timelineStyleNodeSub": "「記号」は設定した気分記号を表示；「写真」は写真がないとドットに戻ります",
+  "timelineStyleNodeSub": "「表情」は気分フェイス、「記号」は設定した気分記号を表示；「写真」は写真がないとドットに戻ります",
   "@timelineStyleNodeSub": {
     "description": "Setting subtitle for timeline node style"
   },
-  "timelineStyleNodeFace": "フェイス",
+  "timelineStyleNodeFace": "表情",
   "@timelineStyleNodeFace": {
     "description": "Node option: Mood face"
   },
-  "timelineStyleNodeEmoji": "気分記号",
+  "timelineStyleNodeEmoji": "記号",
   "@timelineStyleNodeEmoji": {
     "description": "Node option: Mood symbol"
   },
@@ -32067,15 +32067,19 @@
   "@timelineStyleImgLayout": {
     "description": "Setting label for photo layout in timeline"
   },
+  "timelineStyleImgLayoutSub": "「メイン」は1枚目を大きく表示；「横並び」は横スクロールで一覧します",
+  "@timelineStyleImgLayoutSub": {
+    "description": "Setting subtitle for photo layout in timeline"
+  },
   "timelineStyleImgLayoutGrid": "グリッド",
   "@timelineStyleImgLayoutGrid": {
     "description": "Photo layout option: Grid"
   },
-  "timelineStyleImgLayoutHero": "メイン大",
+  "timelineStyleImgLayoutHero": "メイン",
   "@timelineStyleImgLayoutHero": {
     "description": "Photo layout option: Hero cover"
   },
-  "timelineStyleImgLayoutStrip": "横スクロール",
+  "timelineStyleImgLayoutStrip": "横並び",
   "@timelineStyleImgLayoutStrip": {
     "description": "Photo layout option: Horizontal strip"
   },
@@ -32180,6 +32184,10 @@
   "@timelineStyleCommentPick": {
     "description": "Setting label for which comments to pick"
   },
+  "timelineStyleCommentPickSub": "「前後」は最初の1件と最新の数件を残します",
+  "@timelineStyleCommentPickSub": {
+    "description": "Setting subtitle for which comments to pick"
+  },
   "timelineStyleCommentPickLatest": "最新",
   "@timelineStyleCommentPickLatest": {
     "description": "Comment pick option: Latest"
@@ -32188,7 +32196,7 @@
   "@timelineStyleCommentPickEarliest": {
     "description": "Comment pick option: Earliest"
   },
-  "timelineStyleCommentPickEnds": "最初1件＋最新",
+  "timelineStyleCommentPickEnds": "前後",
   "@timelineStyleCommentPickEnds": {
     "description": "Comment pick option: Earliest 1 + Latest"
   },
@@ -32208,7 +32216,11 @@
   "@timelineStyleCommentMore": {
     "description": "Setting label for handling remaining comments"
   },
-  "timelineStyleCommentMoreLink": "「全N件のコメント ›」",
+  "timelineStyleCommentMoreSub": "「すべて見る」は「全N件のコメント ›」リンクを表示します",
+  "@timelineStyleCommentMoreSub": {
+    "description": "Setting subtitle for handling remaining comments"
+  },
+  "timelineStyleCommentMoreLink": "すべて見る",
   "@timelineStyleCommentMoreLink": {
     "description": "Comment overflow option: Link to comments"
   },
@@ -32368,19 +32380,19 @@
   "@timelineStyleAnchorTap": {
     "description": "Behavior setting for tapping the date anchor"
   },
-  "timelineStyleAnchorTapSub": "「その日の先頭」選択時、先頭でもう一度押すと「移動…」が開きます",
+  "timelineStyleAnchorTapSub": "「日の先頭」はその日の先頭へ戻り、先頭でもう一度押すと「移動…」が開きます",
   "@timelineStyleAnchorTapSub": {
     "description": "Behavior subtitle for tapping the date anchor"
   },
-  "timelineStyleAnchorTapStart": "その日の先頭",
+  "timelineStyleAnchorTapStart": "日の先頭",
   "@timelineStyleAnchorTapStart": {
     "description": "Anchor tap option: Scroll to start of day"
   },
-  "timelineStyleAnchorTapJump": "「移動…」を開く",
+  "timelineStyleAnchorTapJump": "移動…",
   "@timelineStyleAnchorTapJump": {
     "description": "Anchor tap option: Open Jump To sheet"
   },
-  "timelineStyleAnchorTapCalendar": "カレンダーを開く",
+  "timelineStyleAnchorTapCalendar": "カレンダー",
   "@timelineStyleAnchorTapCalendar": {
     "description": "Anchor tap option: Open Calendar"
   },

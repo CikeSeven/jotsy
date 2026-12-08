@@ -21895,13 +21895,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleNode => '节点';
 
   @override
-  String get timelineStyleNodeSub => '“心情符号”显示你在心情符号页设的符号；“首图”没有图时退回圆点';
+  String get timelineStyleNodeSub => '“表情”画心情脸；“符号”显示心情符号页设的符号；“首图”没有图时退回圆点';
 
   @override
-  String get timelineStyleNodeFace => '心情脸';
+  String get timelineStyleNodeFace => '表情';
 
   @override
-  String get timelineStyleNodeEmoji => '心情符号';
+  String get timelineStyleNodeEmoji => '符号';
 
   @override
   String get timelineStyleNodeDot => '圆点';
@@ -22041,13 +22041,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleImgLayout => '图片';
 
   @override
+  String get timelineStyleImgLayoutSub => '“首图”通栏大图展示第一张；“横滑”横向滑动浏览多图';
+
+  @override
   String get timelineStyleImgLayoutGrid => '九宫格';
 
   @override
-  String get timelineStyleImgLayoutHero => '首图大图';
+  String get timelineStyleImgLayoutHero => '首图';
 
   @override
-  String get timelineStyleImgLayoutStrip => '横向滑动';
+  String get timelineStyleImgLayoutStrip => '横滑';
 
   @override
   String get timelineStyleImgLayoutNone => '不显示';
@@ -22124,13 +22127,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleCommentPick => '显示哪几条';
 
   @override
-  String get timelineStyleCommentPickLatest => '最近的';
+  String get timelineStyleCommentPickSub => '“首尾”保留最早 1 条与最近的几条';
 
   @override
-  String get timelineStyleCommentPickEarliest => '最早的';
+  String get timelineStyleCommentPickLatest => '最近';
 
   @override
-  String get timelineStyleCommentPickEnds => '最早 1 条 + 最近的';
+  String get timelineStyleCommentPickEarliest => '最早';
+
+  @override
+  String get timelineStyleCommentPickEnds => '首尾';
 
   @override
   String get timelineStyleCommentOrder => '排列顺序';
@@ -22145,10 +22151,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleCommentMore => '还有更多时';
 
   @override
-  String get timelineStyleCommentMoreLink => '“全部 N 条留言 ›”';
+  String get timelineStyleCommentMoreSub => '“查看全部”显示“全部 N 条留言 ›”入口';
 
   @override
-  String get timelineStyleCommentMoreExpand => '就地展开其余';
+  String get timelineStyleCommentMoreLink => '查看全部';
+
+  @override
+  String get timelineStyleCommentMoreExpand => '就地展开';
 
   @override
   String get timelineStyleSectionCommentLook => '每条怎么显示';
@@ -22265,13 +22274,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timelineStyleAnchorTap => '点日期锚';
 
   @override
-  String get timelineStyleAnchorTapSub => '选“回到这天开头”时，在开头再点一次打开“跳到…”';
+  String get timelineStyleAnchorTapSub => '“当天开头”回到这天开头，在开头再点一次打开“跳到…”';
 
   @override
-  String get timelineStyleAnchorTapStart => '回到这天开头';
+  String get timelineStyleAnchorTapStart => '当天开头';
 
   @override
-  String get timelineStyleAnchorTapJump => '打开“跳到…”';
+  String get timelineStyleAnchorTapJump => '跳到…';
 
   @override
   String get timelineStyleAnchorTapCalendar => '打开日历';

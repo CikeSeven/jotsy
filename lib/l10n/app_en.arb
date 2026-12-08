@@ -32067,6 +32067,10 @@
   "@timelineStyleImgLayout": {
     "description": "Setting label for photo layout in timeline"
   },
+  "timelineStyleImgLayoutSub": "“Hero” shows the first photo large; “Strip” scrolls photos horizontally",
+  "@timelineStyleImgLayoutSub": {
+    "description": "Setting subtitle for photo layout in timeline"
+  },
   "timelineStyleImgLayoutGrid": "Grid",
   "@timelineStyleImgLayoutGrid": {
     "description": "Photo layout option: Grid"
@@ -32180,6 +32184,10 @@
   "@timelineStyleCommentPick": {
     "description": "Setting label for which comments to pick"
   },
+  "timelineStyleCommentPickSub": "“Both ends” keeps the earliest comment plus the latest ones",
+  "@timelineStyleCommentPickSub": {
+    "description": "Setting subtitle for which comments to pick"
+  },
   "timelineStyleCommentPickLatest": "Latest",
   "@timelineStyleCommentPickLatest": {
     "description": "Comment pick option: Latest"
@@ -32188,7 +32196,7 @@
   "@timelineStyleCommentPickEarliest": {
     "description": "Comment pick option: Earliest"
   },
-  "timelineStyleCommentPickEnds": "First + latest",
+  "timelineStyleCommentPickEnds": "Both ends",
   "@timelineStyleCommentPickEnds": {
     "description": "Comment pick option: Earliest 1 + Latest"
   },
@@ -32208,7 +32216,11 @@
   "@timelineStyleCommentMore": {
     "description": "Setting label for handling remaining comments"
   },
-  "timelineStyleCommentMoreLink": "“All N comments ›”",
+  "timelineStyleCommentMoreSub": "“View all” shows the “All N comments ›” link",
+  "@timelineStyleCommentMoreSub": {
+    "description": "Setting subtitle for handling remaining comments"
+  },
+  "timelineStyleCommentMoreLink": "View all",
   "@timelineStyleCommentMoreLink": {
     "description": "Comment overflow option: Link to comments"
   },
@@ -32368,19 +32380,19 @@
   "@timelineStyleAnchorTap": {
     "description": "Behavior setting for tapping the date anchor"
   },
-  "timelineStyleAnchorTapSub": "With “Start of day”, tapping again at the top opens “Jump to…”",
+  "timelineStyleAnchorTapSub": "“Day start” scrolls to the start of the day; tapping again at the top opens “Jump to…”",
   "@timelineStyleAnchorTapSub": {
     "description": "Behavior subtitle for tapping the date anchor"
   },
-  "timelineStyleAnchorTapStart": "Start of day",
+  "timelineStyleAnchorTapStart": "Day start",
   "@timelineStyleAnchorTapStart": {
     "description": "Anchor tap option: Scroll to start of day"
   },
-  "timelineStyleAnchorTapJump": "Open “Jump to…”",
+  "timelineStyleAnchorTapJump": "Jump to…",
   "@timelineStyleAnchorTapJump": {
     "description": "Anchor tap option: Open Jump To sheet"
   },
-  "timelineStyleAnchorTapCalendar": "Open Calendar",
+  "timelineStyleAnchorTapCalendar": "Calendar",
   "@timelineStyleAnchorTapCalendar": {
     "description": "Anchor tap option: Open Calendar"
   },

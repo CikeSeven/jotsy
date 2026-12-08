@@ -133,14 +133,21 @@ class ExpressiveButtonGroup<T> extends StatelessWidget {
                   ],
                   // 紧凑横排的宽度不受限（按标签排列），不能用 Flexible。
                   if (segment.label != null)
-                    dense ? segment.label! : Flexible(child: segment.label!),
+                    dense
+                        ? segment.label!
+                        : Flexible(
+                            child: DefaultTextStyle.merge(
+                              textAlign: TextAlign.center,
+                              child: segment.label!,
+                            ),
+                          ),
                 ],
               ),
             ),
           );
           if (index > 0) {
             children.add(
-              SizedBox(width: stacked ? 0 : 4, height: stacked ? 4 : 0),
+              stacked ? const SizedBox(height: 4) : const SizedBox(width: 4),
             );
           }
           children.add(stacked || dense ? button : Expanded(child: button));
@@ -152,9 +159,14 @@ class ExpressiveButtonGroup<T> extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: children,
                 )
-              : Row(
-                  mainAxisSize: dense ? MainAxisSize.min : MainAxisSize.max,
-                  children: children,
+              // 横排时经 IntrinsicHeight + stretch 保证某段折行后全组按钮仍等高，
+              // 避免单行段与多行段高低错落。
+              : IntrinsicHeight(
+                  child: Row(
+                    mainAxisSize: dense ? MainAxisSize.min : MainAxisSize.max,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: children,
+                  ),
                 ),
         );
       },

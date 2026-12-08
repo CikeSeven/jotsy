@@ -32067,11 +32067,15 @@
   "@timelineStyleImgLayout": {
     "description": "Setting label for photo layout in timeline"
   },
+  "timelineStyleImgLayoutSub": "«Крупно» показывает первое фото во всю ширину; «Лента» прокручивает фото горизонтально",
+  "@timelineStyleImgLayoutSub": {
+    "description": "Setting subtitle for photo layout in timeline"
+  },
   "timelineStyleImgLayoutGrid": "Сетка",
   "@timelineStyleImgLayoutGrid": {
     "description": "Photo layout option: Grid"
   },
-  "timelineStyleImgLayoutHero": "Крупное",
+  "timelineStyleImgLayoutHero": "Крупно",
   "@timelineStyleImgLayoutHero": {
     "description": "Photo layout option: Hero cover"
   },
@@ -32180,7 +32184,11 @@
   "@timelineStyleCommentPick": {
     "description": "Setting label for which comments to pick"
   },
-  "timelineStyleCommentPickLatest": "Последние",
+  "timelineStyleCommentPickSub": "«Оба края» оставляет первый комментарий и несколько последних",
+  "@timelineStyleCommentPickSub": {
+    "description": "Setting subtitle for which comments to pick"
+  },
+  "timelineStyleCommentPickLatest": "Новые",
   "@timelineStyleCommentPickLatest": {
     "description": "Comment pick option: Latest"
   },
@@ -32188,7 +32196,7 @@
   "@timelineStyleCommentPickEarliest": {
     "description": "Comment pick option: Earliest"
   },
-  "timelineStyleCommentPickEnds": "Первый + новые",
+  "timelineStyleCommentPickEnds": "Оба края",
   "@timelineStyleCommentPickEnds": {
     "description": "Comment pick option: Earliest 1 + Latest"
   },
@@ -32208,11 +32216,15 @@
   "@timelineStyleCommentMore": {
     "description": "Setting label for handling remaining comments"
   },
-  "timelineStyleCommentMoreLink": "«Все N комм. ›»",
+  "timelineStyleCommentMoreSub": "«Показать все» выводит ссылку «Все N комм. ›»",
+  "@timelineStyleCommentMoreSub": {
+    "description": "Setting subtitle for handling remaining comments"
+  },
+  "timelineStyleCommentMoreLink": "Показать все",
   "@timelineStyleCommentMoreLink": {
     "description": "Comment overflow option: Link to comments"
   },
-  "timelineStyleCommentMoreExpand": "Развернуть здесь",
+  "timelineStyleCommentMoreExpand": "Развернуть",
   "@timelineStyleCommentMoreExpand": {
     "description": "Comment overflow option: Expand inline"
   },
@@ -32368,15 +32380,15 @@
   "@timelineStyleAnchorTap": {
     "description": "Behavior setting for tapping the date anchor"
   },
-  "timelineStyleAnchorTapSub": "При выборе «Начало дня» повторное нажатие открывает «Перейти к…»",
+  "timelineStyleAnchorTapSub": "«К началу» прокручивает к началу дня; повторное нажатие сверху открывает «Перейти к…»",
   "@timelineStyleAnchorTapSub": {
     "description": "Behavior subtitle for tapping the date anchor"
   },
-  "timelineStyleAnchorTapStart": "Начало дня",
+  "timelineStyleAnchorTapStart": "К началу",
   "@timelineStyleAnchorTapStart": {
     "description": "Anchor tap option: Scroll to start of day"
   },
-  "timelineStyleAnchorTapJump": "«Перейти к…»",
+  "timelineStyleAnchorTapJump": "Перейти…",
   "@timelineStyleAnchorTapJump": {
     "description": "Anchor tap option: Open Jump To sheet"
   },

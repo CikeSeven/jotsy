@@ -172,6 +172,58 @@ void main() {
     },
   );
 
+  testWidgets(
+    'horizontal connected selection stretches all segments to equal height when one wraps',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          child: SizedBox(
+            width: 260,
+            child: ExpressiveButtonGroup<int>(
+              minSegmentWidth: 64,
+              selected: const {0},
+              segments: const [
+                ButtonSegment(value: 0, label: Text('A')),
+                ButtonSegment(
+                  value: 1,
+                  label: Text('A much longer wrapping label'),
+                ),
+                ButtonSegment(value: 2, label: Text('B')),
+              ],
+              onSelectionChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      final buttons = find
+          .descendant(
+            of: find.byType(ExpressiveButtonGroup<int>),
+            matching: find.byType(FilledButton),
+          )
+          .evaluate()
+          .toList();
+      expect(buttons, hasLength(3));
+
+      final rects = <Rect>[
+        for (var i = 0; i < buttons.length; i++)
+          tester.getRect(find.byType(FilledButton).at(i)),
+      ];
+      // 确已触发折行（高于最小 48dp），且三段保持同一行、完全等高。
+      expect(rects[1].height, greaterThan(48));
+      for (final rect in rects) {
+        expect(rect.top, moreOrLessEquals(rects.first.top));
+        expect(rect.height, moreOrLessEquals(rects[1].height));
+      }
+
+      // 折行文字在按钮内居中对齐。
+      final labelContext = tester.element(
+        find.text('A much longer wrapping label'),
+      );
+      expect(DefaultTextStyle.of(labelContext).textAlign, TextAlign.center);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('loading remains visible and labelled without animation', (
     tester,
   ) async {

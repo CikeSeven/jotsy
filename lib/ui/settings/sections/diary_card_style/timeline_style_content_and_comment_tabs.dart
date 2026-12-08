@@ -69,8 +69,13 @@ class TimelineStyleContentTab extends ConsumerWidget {
           children: <Widget>[
             TimelineChoiceTile<TimelineImageLayout>(
               title: l10n.timelineStyleImgLayout,
+              subtitle: l10n.timelineStyleImgLayoutSub,
               value: tl.imgLayout,
               minSegmentWidth: 56,
+              segmentPadding: const EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: 12,
+              ),
               choices: <(TimelineImageLayout, String)>[
                 (TimelineImageLayout.grid, l10n.timelineStyleImgLayoutGrid),
                 (TimelineImageLayout.hero, l10n.timelineStyleImgLayoutHero),
@@ -224,6 +229,7 @@ class TimelineStyleCommentTab extends ConsumerWidget {
             ),
             TimelineChoiceTile<TimelineCommentPick>(
               title: l10n.timelineStyleCommentPick,
+              subtitle: l10n.timelineStyleCommentPickSub,
               value: tl.commentPick,
               choices: <(TimelineCommentPick, String)>[
                 (
@@ -251,6 +257,7 @@ class TimelineStyleCommentTab extends ConsumerWidget {
             ),
             TimelineChoiceTile<TimelineCommentMore>(
               title: l10n.timelineStyleCommentMore,
+              subtitle: l10n.timelineStyleCommentMoreSub,
               value: tl.commentMore,
               choices: <(TimelineCommentMore, String)>[
                 (TimelineCommentMore.link, l10n.timelineStyleCommentMoreLink),

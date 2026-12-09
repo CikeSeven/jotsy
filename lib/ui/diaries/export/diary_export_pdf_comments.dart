@@ -109,31 +109,35 @@ List<pw.Widget> buildDiaryPdfComments(
     }
     if (labels.commentHasFormats(comment)) {
       // 有格式的留言：每行一段，片段经正文同一套行内样式
-      // （[buildDiaryPdfInline]：网址链接可点，emoji 经 [effects] 画成图片）。
+      // （[buildDiaryPdfInline]：网址链接可点，emoji 经 [effects] 画成图片），
+      // 外层必须经 [DiaryPdfTextEffects.wrap] 接管画布，内置与导入字体的斜体
+      // 倾斜变换和单字重补粗才会在绘制时生效。
       final lines = labels.commentLines(
         comment,
         unrenderedImages: comment.imagePaths.length - shown.length,
       );
       for (final line in lines) {
         widgets.add(
-          pw.SizedBox(
-            width: double.infinity,
-            child: pw.RichText(
-              text: pw.TextSpan(
-                children: <pw.InlineSpan>[
-                  for (final run in line)
-                    buildDiaryPdfInline(
-                      run,
-                      text,
-                      effects: effects,
-                      bodyFontSize: text.fontSize!,
-                    ),
-                  if (line.isEmpty) const pw.TextSpan(text: ' ', style: text),
-                ],
+          effects.wrap(
+            pw.SizedBox(
+              width: double.infinity,
+              child: pw.RichText(
+                text: pw.TextSpan(
+                  children: <pw.InlineSpan>[
+                    for (final run in line)
+                      buildDiaryPdfInline(
+                        run,
+                        text,
+                        effects: effects,
+                        bodyFontSize: text.fontSize!,
+                      ),
+                    if (line.isEmpty) const pw.TextSpan(text: ' ', style: text),
+                  ],
+                ),
+                softWrap: true,
+                overflow: pw.TextOverflow.span,
+                lineSplitter: diaryPdfLineSplitter,
               ),
-              softWrap: true,
-              overflow: pw.TextOverflow.span,
-              lineSplitter: diaryPdfLineSplitter,
             ),
           ),
         );

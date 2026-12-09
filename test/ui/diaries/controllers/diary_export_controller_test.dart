@@ -432,6 +432,41 @@ void main() {
     );
   });
 
+  test('PDF applies paragraphSpacing from the typography snapshot through the '
+      'export controller', () async {
+    final a = await diary(
+      'Spacing',
+      createdAt: DateTime(2026, 5, 1),
+      content: '[{"insert":"First\\nSecond\\n"}]',
+    );
+    Future<double> gap(DiaryTypography typography) async {
+      final artifact =
+          await DiaryExportController(
+            database: fixture.database,
+            now: () => now,
+            loadFonts: (_) => pdfAsciiFonts(),
+          ).build(
+            [a],
+            options: const DiaryExportOptions(
+              format: DiaryExportFormat.pdf,
+              includeMeta: false,
+              includeMedia: false,
+            ),
+            labels: testExportLabels,
+            languageTag: 'en',
+            typography: typography,
+          );
+      final commands = pdfPageCommands(await artifact.file.readAsBytes());
+      return pdfPositionsOf(commands, 'First').single.y -
+          pdfPositionsOf(commands, 'Second').single.y;
+    }
+
+    final defaultGap = await gap(const DiaryTypography());
+    final spacedGap = await gap(const DiaryTypography(paragraphSpacing: 16));
+    // 16px 按 96 DPI 折成 12pt。
+    expect(spacedGap - defaultGap, closeTo(12, 0.01));
+  });
+
   test('the web page indents body paragraphs by the typography snapshot '
       'through the export controller', () async {
     final a = await diary(

@@ -90,8 +90,8 @@ class DiaryPdfFonts {
 /// 压平透明色与代码着色，再由 pdf 库直接绘制，保持标题、列表、嵌套、引用与
 /// 行内格式。所有图片先检查/载入后换成虚拟地址，避免缺图中断或泄露私有
 /// 路径；高亮与应用配色同源。中文字体的粗斜体经 DiaryPdfTextEffects 在绘制时补偿。
-/// 段落对齐与首行缩进同应用：首行缩进的字数取 `write` 的 `typography` 快照
-/// （与 Word 同一口径），写出器不自行读取设置。
+/// 段落对齐、首行缩进与段间距同应用：首行缩进字数与段间距取 `write` 的
+/// `typography` 快照（与 Word 同一口径），写出器不自行读取设置。
 ///
 /// emoji（正文、标题、信息行里的心情、标签、留言、扉页与目录）经
 /// [DiaryPdfEmoji] 画成图片：嵌入的字体没有 emoji 字形，写成文字会印成方框。
@@ -283,13 +283,14 @@ class DiaryPdfWriter {
           images: images,
           textDirection: textDirection,
           code: code,
-          // 字数与应用同一口径，宽度按 PDF 的正文字号折算（PDF 不跟随
-          // 应用的字号与字间距）。
+          // 首行缩进字数与应用同一口径，宽度按 PDF 正文字号折算；段间距按
+          // 96 DPI 折成磅（PDF 不跟随应用的字号与字间距）。
           firstLineIndent: typography.firstLineIndent,
           markedFirstLineIndent: math.max(
             typography.firstLineIndent,
             DiaryTypography.paragraphFirstLineIndent,
           ),
+          paragraphSpacing: typography.paragraphSpacing,
           panguSpacing: typography.panguSpacing,
         ),
       );

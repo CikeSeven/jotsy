@@ -29,6 +29,8 @@
 ## PDF
 - 禁止：写入内置字体没有的符号字形（画成矢量）；把可能含 emoji 的用户文字直接交给 `pw.Text`（经 `DiaryPdfEmoji` 画成图片）。
 - 必须：中日韩文字经 `diaryPdfLineSplitter` 逐字断行；表格逐行成块以便跨页。
+- 必须：正文段间距跟随 `DiaryTypography.paragraphSpacing`（按 `diaryPdfPt` 折成磅追加在非 `standIn` 正文段落末尾，其余块与段内软换行不追加，为 0 时保持既有默认段距）。
+- 必须：凡经 `buildDiaryPdfInline` / `buildDiaryPdfInlines` 生成的组件（正文、标题、表格、有格式留言）都包 `DiaryPdfTextEffects.wrap`，确保合成斜体与单字重补粗生效。
 
 ## 网页与 EPUB
 - 必须：正文只经 `DiaryHtmlBody` 与 `DiaryHtmlMarkup` 写出，新增块或行内样式只改这两处；只为 EPUB 加的写法不得改变网页产物。

@@ -34,6 +34,11 @@ import 'diary_export_pdf_text_effects.dart';
 /// 段落（媒体名称行与链接卡片标题这类 `standIn` 不算），居中、右对齐的段落不缩进，
 /// 两端对齐照常缩进。中文要能在缩进之后接着排、按字换行，文字块经
 /// `diary_export_pdf_line_break.dart` 逐字断行。
+///
+/// 段间距与应用及 Word 一致：[paragraphSpacing] 为 `DiaryTypography.paragraphSpacing`
+/// （逻辑像素），按 96 DPI（[diaryPdfPt]）折成磅后追加在正文段落（不含
+/// `standIn`）末尾；列表、待办、折叠列表、引用、标注、标题、代码块与表格不追加，
+/// 段内软换行之间也不追加。默认为 0，保持既有默认段距不变。
 List<pw.Widget> buildDiaryPdfBody(
   List<ExportBlock> blocks, {
   required pw.ThemeData theme,
@@ -44,11 +49,15 @@ List<pw.Widget> buildDiaryPdfBody(
   DiaryExportCodeTheme? code,
   double firstLineIndent = 0,
   double markedFirstLineIndent = 0,
+  double paragraphSpacing = 0,
   bool panguSpacing = false,
 }) {
   final result = <pw.Widget>[];
   final rtl = textDirection == TextDirection.rtl;
   final direction = rtl ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+  final paragraphGap = paragraphSpacing.isFinite && paragraphSpacing > 0
+      ? paragraphSpacing * diaryPdfPt
+      : 0.0;
   var codeLine = 0;
   // 图片在准备阶段换成了按下标取图的虚拟地址（`…/<下标>.png`）。
   Uint8List? bytesOf(ExportBlock block) {
@@ -187,11 +196,15 @@ List<pw.Widget> buildDiaryPdfBody(
         child: content,
       );
     }
+    final extraBottom =
+        block.kind == ExportBlockKind.paragraph && !block.standIn
+        ? paragraphGap
+        : 0.0;
     return pw.Padding(
       padding: pw.EdgeInsetsDirectional.only(
         start: block.indent * 18.0,
         top: isCode || !first ? 0 : 3.5,
-        bottom: isCode || !last ? 0 : 2.5,
+        bottom: isCode || !last ? 0 : 2.5 + extraBottom,
       ),
       child: content,
     );

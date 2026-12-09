@@ -79,6 +79,38 @@ List<double> pdfXsOf(String commands, String word) => <double>[
     double.parse(match.group(1)!),
 ];
 
+/// 页面流里文字恰为 [word] 的各个片段在页面坐标系中的位置，按绘制先后。
+/// 每个组件在各自平移后的坐标系里画字（`q` / `Q` 之间的 `1 0 0 1 x y cm`），
+/// `Td` 是相对它的偏移；PDF 原点在左下，越往下 y 越小。
+List<({double x, double y})> pdfPositionsOf(String commands, String word) {
+  final found = <({double x, double y})>[];
+  final saved = <({double x, double y})>[];
+  var origin = (x: 0.0, y: 0.0);
+  final token = RegExp(
+    r'\bq\b|\bQ\b|1 0 0 1 ([-\d.]+) ([-\d.]+) cm'
+    r'|([-\d.]+) ([-\d.]+) Td \[\((.*?)\)\]TJ',
+  );
+  for (final match in token.allMatches(commands)) {
+    switch (match.group(0)) {
+      case 'q':
+        saved.add(origin);
+      case 'Q':
+        origin = saved.removeLast();
+      case _ when match.group(1) != null:
+        origin = (
+          x: origin.x + double.parse(match.group(1)!),
+          y: origin.y + double.parse(match.group(2)!),
+        );
+      case _ when match.group(5) == word:
+        found.add((
+          x: origin.x + double.parse(match.group(3)!),
+          y: origin.y + double.parse(match.group(4)!),
+        ));
+    }
+  }
+  return found;
+}
+
 Future<Uint8List> exportPdfOps(
   List<dynamic> ops, {
   DiaryPdfFonts? fonts,
@@ -128,24 +160,27 @@ String pdfFontName(String pdf, String resource) {
 
 /// PDF 的字体与页面流都会压缩；按字节长度解压，只保留含文字绘制的页面
 /// 流，避免把嵌入字体的二进制内容误当成颜色、字号或文字命令。
-String pdfPageCommands(Uint8List bytes) {
+List<String> pdfPageStreams(Uint8List bytes) {
   final source = latin1.decode(bytes);
   final streams = RegExp(
     r'<<(.*?)>>\s*stream\r?\n',
     dotAll: true,
   ).allMatches(source);
-  return streams
-      .map((match) {
-        final dictionary = match.group(1)!;
-        final length = RegExp(r'/Length\s+(\d+)').firstMatch(dictionary);
-        if (length == null || !dictionary.contains('/FlateDecode')) {
-          return '';
-        }
-        final end = match.end + int.parse(length.group(1)!);
-        final stream = latin1.decode(
-          zlib.decode(bytes.sublist(match.end, end)),
-        );
-        return stream.contains('BT') ? stream : '';
-      })
-      .join('\n');
+  return <String>[
+    for (final match in streams)
+      if (_decodeTextStream(bytes, match) case final stream?) stream,
+  ];
 }
+
+String? _decodeTextStream(Uint8List bytes, RegExpMatch match) {
+  final dictionary = match.group(1)!;
+  final length = RegExp(r'/Length\s+(\d+)').firstMatch(dictionary);
+  if (length == null || !dictionary.contains('/FlateDecode')) {
+    return null;
+  }
+  final end = match.end + int.parse(length.group(1)!);
+  final stream = latin1.decode(zlib.decode(bytes.sublist(match.end, end)));
+  return stream.contains('BT') ? stream : null;
+}
+
+String pdfPageCommands(Uint8List bytes) => pdfPageStreams(bytes).join('\n');

@@ -1,10 +1,17 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/rich_text/inline_rich_text.dart';
+import 'package:node_diary/ui/diaries/export/diary_export_entry.dart';
+import 'package:node_diary/ui/diaries/export/diary_export_format.dart';
+import 'package:node_diary/ui/diaries/export/diary_export_media.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import 'diary_export_pdf_test_support.dart';
+import 'diary_export_test_fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -198,4 +205,154 @@ void main() {
       );
     },
   );
+
+  group('formatted comments', () {
+    Future<Uint8List> exportComments(
+      List<DiaryCommentRow> comments, {
+      DiaryPdfFonts? fonts,
+    }) async {
+      final entry = DiaryExportEntry.parse(
+        diaryId: 'comment-effects',
+        title: 'Comment effects',
+        createdAt: DateTime(2026, 4, 3, 9, 5),
+        updatedAt: DateTime(2026, 4, 3, 9, 5),
+        deltaOps: const <dynamic>[
+          <String, dynamic>{'insert': 'PlainBody\n'},
+        ],
+        comments: comments,
+      );
+      final output = await DiaryPdfWriter.write(
+        <DiaryExportEntry>[entry],
+        options: DiaryExportOptions.defaults.copyWith(
+          includeMedia: false,
+          includeMeta: false,
+        ),
+        labels: testExportLabels,
+        media: DiaryExportMediaLibrary(),
+        fonts: fonts ?? await DiaryPdfFonts.load(),
+        documentTitle: 'Comment effects',
+      );
+      return Uint8List.fromList(output.bytes!);
+    }
+
+    test('PDF draws italic, bold-italic and links in formatted comments '
+        'without leaking styles to plain runs', () async {
+      final comment = DiaryCommentRow(
+        id: 1,
+        commentId: 'c-italic',
+        diaryId: 'comment-effects',
+        content: 'Slant BoldBoth LinkSlant PlainTail',
+        createdAt: DateTime(2026, 4, 4, 8),
+        delta: encodeDiaryCommentDelta(const <InlineTextRun>[
+          InlineTextRun('Slant', InlineTextMarks(italic: true)),
+          InlineTextRun(' '),
+          InlineTextRun('BoldBoth', InlineTextMarks(bold: true, italic: true)),
+          InlineTextRun(' '),
+          InlineTextRun(
+            'LinkSlant',
+            InlineTextMarks(italic: true, href: 'https://example.com/c'),
+          ),
+          InlineTextRun(' PlainTail'),
+        ]),
+      );
+      final bytes = await exportComments(<DiaryCommentRow>[
+        comment,
+      ], fonts: await pdfAsciiFonts());
+      final commands = pdfPageCommands(bytes);
+      final pdf = latin1.decode(bytes);
+      // 三个带斜体的片段都必须写出倾斜矩阵，且补粗只在 BoldBoth 生效。
+      expect(
+        RegExp(r'1 0 0\.21256 1 [\d.\-]+ 0 cm').allMatches(commands),
+        hasLength(3),
+      );
+      expect(RegExp(r'\b2 Tr\b').allMatches(commands), hasLength(1));
+      expect(pdf, contains('https://example.com/c'));
+      final plain = pdfTextRun(commands, 'PlainTail');
+      expect(plain.size, 11);
+      expect(pdfFontName(pdf, plain.font), 'Helvetica');
+    });
+
+    test('PDF draws Chinese italic comments and single-weight fallback bold '
+        'italic', () async {
+      final chineseItalic = DiaryCommentRow(
+        id: 2,
+        commentId: 'c-zh-italic',
+        diaryId: 'comment-effects',
+        content: '中文斜体留言',
+        createdAt: DateTime(2026, 4, 4, 9),
+        delta: encodeDiaryCommentDelta(const <InlineTextRun>[
+          InlineTextRun('中文斜体', InlineTextMarks(italic: true)),
+          InlineTextRun('留言'),
+        ]),
+      );
+      final zhBytes = await exportComments(<DiaryCommentRow>[chineseItalic]);
+      expect(pdfPageCommands(zhBytes), contains('1 0 0.21256 1'));
+
+      final plainComment = DiaryCommentRow(
+        id: 3,
+        commentId: 'c-plain',
+        diaryId: 'comment-effects',
+        content: '无格式留言',
+        createdAt: DateTime(2026, 4, 4, 10),
+      );
+      final plainBytes = await exportComments(<DiaryCommentRow>[plainComment]);
+      expect(pdfPageCommands(plainBytes), isNot(contains('1 0 0.21256 1')));
+
+      final regular = pw.Font.helvetica();
+      final mixed = DiaryCommentRow(
+        id: 4,
+        commentId: 'c-mixed',
+        diaryId: 'comment-effects',
+        content: 'Mix中文 Plain',
+        createdAt: DateTime(2026, 4, 4, 11),
+        delta: encodeDiaryCommentDelta(const <InlineTextRun>[
+          InlineTextRun('Mix中文', InlineTextMarks(bold: true, italic: true)),
+          InlineTextRun(' Plain'),
+        ]),
+      );
+      final mixedBytes = await exportComments(
+        <DiaryCommentRow>[mixed],
+        fonts: DiaryPdfFonts(
+          regular,
+          regular,
+          bundled: (await DiaryPdfFonts.load()).regular,
+        ),
+      );
+      final mixedCommands = pdfPageCommands(mixedBytes);
+      // Mix 与两个回落汉字共 3 个片段都应倾斜并补粗，后面的 Plain 不带效果。
+      expect(RegExp(r'1 0 0\.21256 1').allMatches(mixedCommands), hasLength(3));
+      expect(RegExp(r'\b2 Tr\b').allMatches(mixedCommands), hasLength(3));
+      expect(
+        pdfTextRun(mixedCommands, 'Plain').font,
+        isNot(pdfTextRun(mixedCommands, 'Mix').font),
+      );
+    });
+
+    test('PDF paginates an unbounded single-line italic comment across pages '
+        'while preserving slant on every page', () async {
+      final longItalic = List<String>.filled(450, 'ItalicToken').join(' ');
+      final comment = DiaryCommentRow(
+        id: 5,
+        commentId: 'c-long-italic',
+        diaryId: 'comment-effects',
+        content: longItalic,
+        createdAt: DateTime(2026, 4, 4, 12),
+        delta: encodeDiaryCommentDelta(<InlineTextRun>[
+          InlineTextRun(longItalic, const InlineTextMarks(italic: true)),
+        ]),
+      );
+      final bytes = await exportComments(<DiaryCommentRow>[
+        comment,
+      ], fonts: await pdfAsciiFonts());
+      final pages = pdfPageStreams(bytes);
+      expect(pages.length, greaterThan(1));
+      for (final page in pages) {
+        expect(page, contains('1 0 0.21256 1'));
+      }
+      expect(
+        RegExp(r'\(ItalicToken\)').allMatches(pages.join('\n')),
+        hasLength(450),
+      );
+    });
+  });
 }

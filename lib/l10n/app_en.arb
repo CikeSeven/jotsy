@@ -21048,7 +21048,7 @@
   "@todoEmptyAll": {
     "description": "Empty state of the All view."
   },
-  "todoEmptyAllHint": "Every unfinished to-do shows up here",
+  "todoEmptyAllHint": "Every unfinished to-do and active habit shows up here",
   "@todoEmptyAllHint": {
     "description": "Second line of the empty All view."
   },

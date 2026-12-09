@@ -17215,7 +17215,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get todoEmptyAll => 'Всё сделано';
 
   @override
-  String get todoEmptyAllHint => 'Здесь появятся все невыполненные задачи';
+  String get todoEmptyAllHint =>
+      'Здесь появятся все невыполненные задачи и активные привычки';
 
   @override
   String get todoEmptyInbox => 'Входящие пусты';

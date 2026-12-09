@@ -26,7 +26,7 @@ import 'todo_focus_shape_box.dart';
 import 'todo_focus_today_parts.dart';
 import 'todo_habit_motion.dart';
 
-/// “今天”视图里的专注卡（对齐设计稿《今天 · 打卡区》浅色与深色，并遵循
+/// “今天”与“全部”视图里的专注卡（对齐设计稿《今天 · 打卡区》浅色与深色，并遵循
 /// `todos.md:63`“待办页不走秒、从卡片容器展开进专注页”）：
 ///
 /// - 没在计时：经典卡片表面，左 44dp 暖阳底秒表、中“今天专注”+ 22px Roboto Flex

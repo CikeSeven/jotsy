@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:node_diary/core/database/app_database.dart';
 import 'package:node_diary/core/services/editing_session_registry.dart';
+import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/ui/todos/models/todo_settings.dart';
+import 'package:node_diary/ui/todos/sections/todo_habit_today_section.dart';
 import 'package:node_diary/ui/todos/viewmodels/todo_habit_board.dart';
+import 'package:node_diary/ui/todos/widgets/todo_focus_banner.dart';
+import 'package:node_diary/ui/todos/widgets/todo_focus_today_card.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_motion.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_ring.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_row.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_tile.dart';
 import 'package:node_diary/ui/todos/widgets/todo_habit_week_hero.dart';
+import 'package:node_diary/ui/todos/widgets/todo_today_hero.dart';
+import 'package:node_diary/ui/todos/widgets/todo_view_switcher.dart';
 
 import 'todos_page_harness.dart';
 
@@ -701,4 +708,259 @@ void main() {
       await unmountTodos(tester);
     });
   }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      '全部视图按“今日概览 → 专注 → 打卡 → 待办”排列，并纳入所有进行中打卡 (${brightness.name})',
+      (tester) async {
+        final today = todoToday.weekday;
+        final otherDay = today == DateTime.monday
+            ? DateTime.tuesday
+            : DateTime.monday;
+        await pumpTodosPage(
+          tester,
+          height: 1600,
+          brightness: brightness,
+          todoSettings: const TodoSettings(defaultViewKey: 'all'),
+          prepare: (SettingsService settings) =>
+              settings.setAppFeaturesRaw('{"todos":true}'),
+          seed: (db) async {
+            final work = await db.createTodoList(name: '工作');
+            await db.createTodo(
+              TodoInput(
+                title: '上周的',
+                dueDate: todoToday.subtract(const Duration(days: 7)),
+              ),
+            );
+            await db.createTodo(TodoInput(title: '今天的', dueDate: todoToday));
+            await db.createTodo(const TodoInput(title: '买菜'));
+            await db.createTodo(TodoInput(title: '写周报', listId: work));
+            await _seedHabit(
+              db,
+              '喝水',
+              TodoHabit(
+                kind: TodoHabitKind.amount,
+                goal: 2000,
+                unit: 'ml',
+                presets: const <double>[250],
+              ),
+            );
+            await _seedHabit(
+              db,
+              '吃维生素',
+              TodoHabit(kind: TodoHabitKind.check, goal: 1),
+            );
+            await _seedHabit(
+              db,
+              '游泳',
+              TodoHabit(
+                kind: TodoHabitKind.check,
+                goal: 1,
+                schedule: TodoHabitSchedule.weekdays(<int>[otherDay]),
+              ),
+            );
+            final endedId = await _seedHabit(
+              db,
+              '早起',
+              TodoHabit(kind: TodoHabitKind.check, goal: 1),
+            );
+            await db.setTodoHabitEnded(endedId, ended: true);
+          },
+        );
+        final l10n = todoL10n(tester);
+
+        // 顶栏为今日完成情况概览卡（含今日打卡与今日待办胶囊）。
+        expect(find.byType(TodoTodayHero), findsOneWidget);
+        expect(find.text(l10n.todoHeroRemaining(2)), findsOneWidget);
+        expect(find.text(l10n.todoHeroOverdue(1)), findsOneWidget);
+        expect(find.text(l10n.todoHeroHabitProgress(0, 2)), findsOneWidget);
+        expect(find.text(l10n.todoHeroTodoProgress(0, 2)), findsOneWidget);
+
+        // 专注卡直接展示在概览卡下，不再叠专注胶囊。
+        expect(find.byType(TodoFocusTodayCard), findsOneWidget);
+        expect(find.byType(TodoFocusBanner), findsNothing);
+
+        // 打卡区标题为“打卡”+ 进行中总数 3，包含今日非要求日打卡、不含已结束打卡。
+        final habitSection = find.byType(TodoHabitTodaySection);
+        expect(habitSection, findsOneWidget);
+        expect(
+          find.descendant(
+            of: habitSection,
+            matching: find.text(l10n.todoViewHabits),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: habitSection, matching: find.text('3')),
+          findsOneWidget,
+        );
+        expect(find.text('喝水'), findsOneWidget);
+        expect(find.text('吃维生素'), findsOneWidget);
+        expect(find.text('游泳'), findsOneWidget);
+        expect(find.text('早起'), findsNothing, reason: '已结束打卡不出现在全部视图');
+
+        // 待办按清单分组列在打卡下方。
+        expect(openTodoTitles(tester), <String>['上周的', '今天的', '买菜', '写周报']);
+
+        // 严格按 今日概览 → 专注 → 打卡 → 待办 纵向排列。
+        final heroY = tester.getTopLeft(find.byType(TodoTodayHero)).dy;
+        final focusY = tester.getTopLeft(find.byType(TodoFocusTodayCard)).dy;
+        final habitY = tester.getTopLeft(habitSection).dy;
+        final todoY = tester.getTopLeft(find.text('上周的')).dy;
+        expect(heroY, lessThan(focusY));
+        expect(focusY, lessThan(habitY));
+        expect(habitY, lessThan(todoY));
+        expect(tester.takeException(), isNull);
+        await unmountTodos(tester);
+      },
+    );
+  }
+
+  testWidgets('全部视图中可直接快捷打卡、切换打勾胶囊并跳转打卡视图', (tester) async {
+    final db = await pumpTodosPage(
+      tester,
+      height: 1400,
+      todoSettings: const TodoSettings(defaultViewKey: 'all'),
+      seed: (db) async {
+        await db.createTodo(const TodoInput(title: '整理书桌'));
+        await _seedHabit(
+          db,
+          '喝水',
+          TodoHabit(
+            kind: TodoHabitKind.amount,
+            goal: 500,
+            unit: 'ml',
+            presets: const <double>[500],
+          ),
+        );
+        await _seedHabit(
+          db,
+          '吃维生素',
+          TodoHabit(kind: TodoHabitKind.check, goal: 1),
+        );
+      },
+    );
+    final l10n = todoL10n(tester);
+
+    // 点计量打卡快捷加量：静默落库并让进度环完成。
+    await tester.tap(find.byType(TodoHabitQuickButton));
+    await settleTodos(tester);
+    expect(await _checkins(tester, db), hasLength(1));
+    expect(
+      tester.widget<TodoHabitRing>(find.byType(TodoHabitRing)).settled,
+      isTrue,
+    );
+
+    // 点单次打勾胶囊：切换为完成态。
+    await tester.tap(find.byType(TodoHabitCheckPill));
+    await settleTodos(tester);
+    expect(
+      tester
+          .widget<TodoHabitCheckMorph>(find.byType(TodoHabitCheckMorph))
+          .checked,
+      isTrue,
+    );
+
+    // 点打卡区右侧“全部”切到打卡视图。
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TodoHabitTodaySection),
+        matching: find.text(l10n.todoHabitSeeAll),
+      ),
+    );
+    await settleTodos(tester);
+    expect(find.byType(TodoHabitWeekHero), findsOneWidget);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('全部视图仅有进行中打卡且无未完成待办时不显示空状态', (tester) async {
+    final today = todoToday.weekday;
+    final otherDay = today == DateTime.monday
+        ? DateTime.tuesday
+        : DateTime.monday;
+    await pumpTodosPage(
+      tester,
+      height: 1200,
+      todoSettings: const TodoSettings(defaultViewKey: 'all'),
+      seed: (db) => _seedHabit(
+        db,
+        '游泳',
+        TodoHabit(
+          kind: TodoHabitKind.check,
+          goal: 1,
+          schedule: TodoHabitSchedule.weekdays(<int>[otherDay]),
+        ),
+      ),
+    );
+    final l10n = todoL10n(tester);
+    expect(find.text('游泳'), findsOneWidget);
+    expect(find.text(l10n.todoInlineAddHint), findsOneWidget);
+    expect(find.text(l10n.todoEmptyAll), findsNothing);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('全部视图无未完成待办且仅有已结束打卡时隐藏打卡区并显示空状态', (tester) async {
+    await pumpTodosPage(
+      tester,
+      height: 1200,
+      todoSettings: const TodoSettings(defaultViewKey: 'all'),
+      seed: (db) async {
+        final id = await _seedHabit(
+          db,
+          '早起',
+          TodoHabit(kind: TodoHabitKind.check, goal: 1),
+        );
+        await db.setTodoHabitEnded(id, ended: true);
+      },
+    );
+    final l10n = todoL10n(tester);
+    expect(find.byType(TodoHabitTile), findsNothing);
+    expect(find.byType(TodoHabitCheckPill), findsNothing);
+    expect(find.text(l10n.todoEmptyAll), findsOneWidget);
+    expect(find.text(l10n.todoEmptyAllHint), findsOneWidget);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('专注计时关闭时全部视图隐藏专注卡并保持概览卡→打卡→待办排列', (tester) async {
+    await pumpTodosPage(
+      tester,
+      height: 1200,
+      todoSettings: const TodoSettings(defaultViewKey: 'all'),
+      prepare: (SettingsService settings) =>
+          settings.setAppFeaturesRaw('{"todos":true,"todoFocus":false}'),
+      seed: (db) async {
+        await db.createTodo(const TodoInput(title: '整理文档'));
+        await _seedHabit(
+          db,
+          '阅读',
+          TodoHabit(kind: TodoHabitKind.duration, goal: 30),
+        );
+      },
+    );
+    expect(find.byType(TodoFocusTodayCard), findsNothing);
+    expect(find.byType(TodoTodayHero), findsOneWidget);
+    expect(find.byType(TodoHabitTile), findsOneWidget);
+    expect(find.text('整理文档'), findsOneWidget);
+    final heroY = tester.getTopLeft(find.byType(TodoTodayHero)).dy;
+    final habitY = tester.getTopLeft(find.byType(TodoHabitTodaySection)).dy;
+    final todoY = tester.getTopLeft(find.text('整理文档')).dy;
+    expect(heroY, lessThan(habitY));
+    expect(habitY, lessThan(todoY));
+    await unmountTodos(tester);
+  });
+
+  testWidgets('窄屏视图面板的打卡格显示今天剩余未打完个数', (tester) async {
+    await pumpTodosPage(
+      tester,
+      height: 1200,
+      seed: (db) =>
+          _seedHabit(db, '喝水', TodoHabit(kind: TodoHabitKind.check, goal: 1)),
+    );
+    await tester.tap(find.byIcon(FontAwesomeIcons.angleDown.data).first);
+    await settleTodos(tester);
+    final grid = find.byType(TodoSmartViewGrid);
+    expect(grid, findsOneWidget);
+    expect(find.descendant(of: grid, matching: find.text('1')), findsOneWidget);
+    await unmountTodos(tester);
+  });
 }

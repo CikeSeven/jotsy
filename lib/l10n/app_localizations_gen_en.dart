@@ -16536,7 +16536,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todoEmptyAll => 'All clear';
 
   @override
-  String get todoEmptyAllHint => 'Every unfinished to-do shows up here';
+  String get todoEmptyAllHint =>
+      'Every unfinished to-do and active habit shows up here';
 
   @override
   String get todoEmptyInbox => 'Your inbox is empty';

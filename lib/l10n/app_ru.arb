@@ -21048,7 +21048,7 @@
   "@todoEmptyAll": {
     "description": "Empty state of the All view."
   },
-  "todoEmptyAllHint": "Здесь появятся все невыполненные задачи",
+  "todoEmptyAllHint": "Здесь появятся все невыполненные задачи и активные привычки",
   "@todoEmptyAllHint": {
     "description": "Second line of the empty All view."
   },

@@ -370,6 +370,7 @@ class _TodosPageState extends ConsumerState<TodosPage>
       onOpenHabits: () => _select(const TodoView.smart(TodoSmartView.habits)),
       onOpenAchievements: () => unawaited(openTodoAchievementsPage(context)),
       habitCount: habitBoard?.todayCount,
+      hasActiveHabits: habitBoard?.active.isNotEmpty ?? false,
       onPickDay: (DateTime day) => unawaited(
         showTodoQuickAddSheet(
           context,

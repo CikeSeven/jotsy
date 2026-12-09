@@ -20,32 +20,52 @@ import '../widgets/todo_habit_motion.dart';
 import '../widgets/todo_habit_tile.dart';
 import 'todo_habit_detail_sheet.dart';
 
-/// “今天”视图里专注卡下面的“今日打卡”区块（对齐设计稿《今天 · 打卡区》）：
+/// “今天”与“全部”视图里专注卡下面的打卡区块（对齐设计稿《今天 · 打卡区》）：
 ///
-/// - 无外层套壳卡，直接以分区标题行起头：“今日打卡” + `secondaryContainer` 滚动计数
-///   胶囊 + 右侧“全部”与“＋”新建入口；
+/// - 默认（[showAllActive] 为 false，“今天”视图）：列今天该打的打卡，标题行写
+///   “今日打卡”（全部完成时“今日打卡已完成”）+ `done/total` 滚动计数胶囊 +
+///   右侧“全部”与“＋”新建入口；今天没有该打的整块不占位；
+/// - [showAllActive] 为 true（“全部”视图）：列全部进行中的打卡（含今日非要求日
+///   与本周已达成的活跃打卡，不含已结束打卡），标题行写“打卡” + 活跃个数胶囊 +
+///   右侧“全部”与“＋”新建入口；没有进行中打卡时整块不占位；
 /// - 计量 / 计时（以及多目标打勾）排成 2 列（宽屏 3 列）表达力卡片网格，每卡含 52dp
 ///   波浪进度环、44dp 快捷胶囊按钮、连续火焰与 26px Roboto Flex 大号数字；
 /// - 单次打勾打卡排成下方 2 列 56dp 胶囊，点按原地变形为容器色 + 八瓣饼干对勾，
-///   长按打开详情；
-/// - 今天没有该打的整块不占位，打完原地变形、不换位。
+///   长按打开详情；打完原地变形、不换位。
 class TodoHabitTodaySection extends ConsumerWidget {
-  const TodoHabitTodaySection({super.key, required this.onOpenAll});
+  const TodoHabitTodaySection({
+    super.key,
+    required this.onOpenAll,
+    this.showAllActive = false,
+  });
 
   /// 切到“打卡”视图。
   final VoidCallback onOpenAll;
 
+  /// 为 true 时列出全部进行中的打卡（“全部”视图），否则只列今天该打的（“今天”视图）。
+  final bool showAllActive;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final board = ref.watch(todoHabitBoardProvider);
-    final due = board?.dueToday ?? const <TodoHabitEntry>[];
-    if (due.isEmpty) return const SizedBox.shrink();
+    final entries = showAllActive
+        ? (board?.active ?? const <TodoHabitEntry>[])
+        : (board?.dueToday ?? const <TodoHabitEntry>[]);
+    if (entries.isEmpty) return const SizedBox.shrink();
 
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final count = board!.todayCount;
-    final allDone = count.done == count.total;
+    final allDone = !showAllActive && count.done == count.total;
+    final title = showAllActive
+        ? l10n.todoViewHabits
+        : allDone
+        ? l10n.todoHabitTodayAllDone
+        : l10n.todoHabitTodayTitle;
+    final badgeText = showAllActive
+        ? '${entries.length}'
+        : '${count.done}/${count.total}';
     final focusEnabled = ref.watch(
       appFeaturesProvider.select((features) => features.todoFocusEnabled),
     );
@@ -55,7 +75,7 @@ class TodoHabitTodaySection extends ConsumerWidget {
 
     final cardEntries = <TodoHabitEntry>[];
     final checkEntries = <TodoHabitEntry>[];
-    for (final entry in due) {
+    for (final entry in entries) {
       if (entry.habit.kind == TodoHabitKind.check && entry.habit.goal <= 1) {
         checkEntries.add(entry);
       } else {
@@ -77,9 +97,7 @@ class TodoHabitTodaySection extends ConsumerWidget {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          allDone
-                              ? l10n.todoHabitTodayAllDone
-                              : l10n.todoHabitTodayTitle,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppPageBackdrop.onBackgroundTextStyle(
@@ -101,7 +119,7 @@ class TodoHabitTodaySection extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(11),
                         ),
                         child: AnimatedRollingText(
-                          '${count.done}/${count.total}',
+                          badgeText,
                           style: habitDigitsStyle(
                             theme.textTheme.labelMedium,
                             fontSize: 12,

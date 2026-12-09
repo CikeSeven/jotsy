@@ -16,7 +16,7 @@ import 'todo_today_hero.dart';
 
 /// 待办列表顶部的概览卡（卡片表面、24 圆角、无投影），按视图换内容：
 ///
-/// - 今天：眉线“周六 · 11月8日”（`labelLarge` w600 `primary`）、主句“还有
+/// - 今天与全部：眉线“周六 · 11月8日”（`labelLarge` w600 `primary`）、主句“还有
 ///   3 件”（`headlineSmall` w800；做完了 / 没有安排各有说法）、副句逾期与
 ///   已完成的胶囊，右侧 56dp 进度环（今天完成 / 今天全部）；
 /// - 清单与收集箱：44dp 强调色图标块 + 名称 + “已完成 4 / 9”，下方 6dp 进度
@@ -46,16 +46,16 @@ class TodoViewHero extends StatelessWidget {
   final TodoView view;
   final DateTime today;
 
-  /// “今天”的数字（只在今天视图用）。
+  /// “今天”的数字（用于今天与全部视图的顶部今日概览卡）。
   final TodoTodaySummary summary;
 
   /// 其他智能视图的条数。
   final int count;
 
-  /// 今日打卡完成计数（只在今天视图用）。
+  /// 今日打卡完成计数（用于今天与全部视图的顶部今日概览卡）。
   final ({int done, int total})? habitCount;
 
-  /// 今天概览卡上的“成就 ›”入口。
+  /// 今日概览卡上的“成就 ›”入口。
   final VoidCallback? onOpenAchievements;
 
   /// 清单视图的清单（收集箱为 null）。
@@ -65,7 +65,7 @@ class TodoViewHero extends StatelessWidget {
   final TodoListProgress? progress;
   final VoidCallback? onEditList;
 
-  /// 今天视图：有可规划的待办时“规划今天”按钮（null 时不显示）。
+  /// 今天与全部视图：有可规划的待办时“规划今天”按钮（null 时不显示）。
   final VoidCallback? onPlanToday;
 
   /// 智能视图卡片的下半部：计划视图为一周日期条，已完成视图为回顾。
@@ -75,7 +75,7 @@ class TodoViewHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final smart = view.smart;
     final Widget child;
-    if (smart == TodoSmartView.today) {
+    if (smart == TodoSmartView.today || smart == TodoSmartView.all) {
       child = TodoTodayHero(
         today: today,
         summary: summary,

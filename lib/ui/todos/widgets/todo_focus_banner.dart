@@ -15,7 +15,7 @@ import '../../widgets/list_item_presence.dart';
 import '../controllers/todo_focus_controller.dart';
 import '../controllers/todo_navigation.dart';
 
-/// “今天”以外视图顶上的专注胶囊（今天视图由 `TodoFocusTodayCard` 显示状态）：
+/// “今天”与“全部”以外视图顶上的专注胶囊（今天与全部视图由 `TodoFocusTodayCard` 显示状态）：
 /// 在计时（或走完等下一步）时出现，写“专注中 · 15:30 结束”/“休息中 · …”/
 /// “专注已暂停”/“时间到了”，点开从胶囊展开回到专注页。与专注卡一样**不走
 /// 秒**：只写预计结束的时刻，它只在暂停、继续与加时时变，跟着状态重建即可，

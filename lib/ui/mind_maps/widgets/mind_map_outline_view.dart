@@ -195,6 +195,8 @@ class _MindMapOutlineViewState extends State<MindMapOutlineView> {
               appearance: widget.appearance,
               node: node,
               depth: depth,
+              previousDepth: i == 0 ? 0 : rows[i - 1].$2,
+              nextDepth: i + 1 < rows.length ? rows[i + 1].$2 : 0,
               branchColor: depth == 0
                   ? Theme.of(context).colorScheme.primary
                   : visual.branchColor,

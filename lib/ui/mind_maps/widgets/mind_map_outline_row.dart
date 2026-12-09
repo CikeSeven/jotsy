@@ -21,12 +21,14 @@ import '../models/mind_map_themes.dart';
 import '../viewmodels/mind_map_outline_style.dart';
 import '../viewmodels/mind_map_palette.dart';
 import '../viewmodels/mind_map_visuals.dart';
+import 'mind_map_outline_guides_painter.dart';
 
 /// 大纲视图里的一行主题（见 MindMapOutlineView）。
 ///
 /// - 文字样式见 [mindMapOutlineTextStyle]（随正文排版、层级与主题字号）；
 ///   行首的折叠箭头 / 圆点、待办框、贴纸与行尾的备注 / 链接标记都对齐到
-///   文字第一行的中线，字号与行距变了也不错开；
+///   文字第一行的中线，字号与行距变了也不错开；二级及以下在左侧缩进区
+///   经 [MindMapOutlineGuidesPainter] 绘制各祖先（一级起）的层级竖线；
 /// - 点一行编辑文字（只读时展开收起）；长按（手机）或右键（桌面）弹出与
 ///   画布相同的主题菜单（[onNodeMenu]），正在编辑的这一行不弹，长按留给
 ///   输入框选字；
@@ -52,6 +54,8 @@ class MindMapOutlineRow extends StatefulWidget {
     required this.onNodePart,
     required this.onNodeMenu,
     required this.previousVisible,
+    this.previousDepth = 0,
+    this.nextDepth = 0,
     this.revealPadding = const EdgeInsets.all(20),
   });
 
@@ -69,11 +73,25 @@ class MindMapOutlineRow extends StatefulWidget {
   /// 列表里上一行的节点（空行退格后编辑它）。
   final String? previousVisible;
 
+  /// 可见列表里上一行与下一行的层级（用于决定左侧层级竖线的起止与衔接）。
+  final int previousDepth;
+  final int nextDepth;
+
   /// 编辑框露出光标时四周让开的距离（`TextField.scrollPadding`）。
   final EdgeInsets revealPadding;
 
   /// 文字上下的留白（编辑框与只读文字相同，开始编辑时行高不跳）。
   static const double textPadding = 6;
+
+  /// 每级缩进与行首标记几何常量（与 [MindMapOutlineGuidesPainter] 共用，确保
+  /// 竖线精确对齐各层祖先的折叠箭头 / 圆点中心）。
+  static const double indentStep = 22;
+  static const double rowHorizontalPadding = 4;
+  static const double rowVerticalPadding = 2;
+  static const double rowBottomGap = 2;
+  static const double leadingWidth = 28;
+  static const double leadingCenterOffset =
+      rowHorizontalPadding + leadingWidth / 2;
 
   @override
   State<MindMapOutlineRow> createState() => _MindMapOutlineRowState();
@@ -276,8 +294,8 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
         : context.l10n.mindMapNodePlaceholder;
     final hasChildren = node.children.isNotEmpty;
     final leading = SizedBox(
-      width: 28,
-      height: 28,
+      width: MindMapOutlineRow.leadingWidth,
+      height: MindMapOutlineRow.leadingWidth,
       child: hasChildren
           ? IconButton(
               padding: EdgeInsets.zero,
@@ -369,108 +387,135 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
     // 不重新挂载。
     final menuEnabled =
         widget.onNodeMenu != null && !_controller.readOnly && !_editing;
-    return Padding(
-      padding: EdgeInsets.only(left: depth * 22.0, bottom: 2),
-      child: GestureDetector(
-        onLongPressStart: menuEnabled
-            ? (details) => _openMenu(details.globalPosition)
-            : null,
-        onSecondaryTapUp: menuEnabled
-            ? (details) => _openMenu(details.globalPosition)
-            : null,
-        child: Material(
-          color: selected ? scheme.secondaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
+    // CustomPaint 始终保留在子树外层（浅层传 null painter），避免编辑时 Tab /
+    // Shift+Tab 在 depth 1 与 2 之间切换导致输入框重新挂载、焦点丢失。
+    return CustomPaint(
+      painter: depth >= 2
+          ? MindMapOutlineGuidesPainter(
+              depth: depth,
+              previousDepth: widget.previousDepth,
+              nextDepth: widget.nextDepth,
+              color: scheme.outlineVariant,
+              indentStep: MindMapOutlineRow.indentStep,
+              leadingCenterOffset: MindMapOutlineRow.leadingCenterOffset,
+              startInset: MindMapOutlineRow.rowVerticalPadding,
+              endInset:
+                  MindMapOutlineRow.rowBottomGap +
+                  MindMapOutlineRow.rowVerticalPadding,
+            )
+          : null,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: depth * MindMapOutlineRow.indentStep,
+          bottom: MindMapOutlineRow.rowBottomGap,
+        ),
+        child: GestureDetector(
+          onLongPressStart: menuEnabled
+              ? (details) => _openMenu(details.globalPosition)
+              : null,
+          onSecondaryTapUp: menuEnabled
+              ? (details) => _openMenu(details.globalPosition)
+              : null,
+          child: Material(
+            color: selected ? scheme.secondaryContainer : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              if (_controller.readOnly) {
-                if (hasChildren) widget.onToggle();
-                return;
-              }
-              _controller.startEditing(node.id);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Padding(padding: alignTo(28), child: leading),
-                  if (node.isTask)
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                if (_controller.readOnly) {
+                  if (hasChildren) widget.onToggle();
+                  return;
+                }
+                _controller.startEditing(node.id);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: MindMapOutlineRow.rowHorizontalPadding,
+                  vertical: MindMapOutlineRow.rowVerticalPadding,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
                     Padding(
-                      padding: alignTo(compactButton),
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _controller.readOnly
-                            ? null
-                            : () => _controller.toggleTask(node.id),
-                        icon: FaIcon(
-                          node.taskDone
-                              ? FontAwesomeIcons.solidSquareCheck
-                              : FontAwesomeIcons.square,
-                          size: 17,
-                          color: widget.branchColor,
+                      padding: alignTo(MindMapOutlineRow.leadingWidth),
+                      child: leading,
+                    ),
+                    if (node.isTask)
+                      Padding(
+                        padding: alignTo(compactButton),
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _controller.readOnly
+                              ? null
+                              : () => _controller.toggleTask(node.id),
+                          icon: FaIcon(
+                            node.taskDone
+                                ? FontAwesomeIcons.solidSquareCheck
+                                : FontAwesomeIcons.square,
+                            size: 17,
+                            color: widget.branchColor,
+                          ),
                         ),
                       ),
-                    ),
-                  for (final marker in markers)
-                    Padding(
-                      padding: alignTo(markerSize, right: 4),
-                      child: SizedBox(
-                        height: markerSize,
-                        child: Center(child: _OutlineMarker(marker: marker)),
-                      ),
-                    ),
-                  const SizedBox(width: 4),
-                  Expanded(child: text),
-                  if ((node.note ?? '').trim().isNotEmpty)
-                    Padding(
-                      padding: alignTo(compactButton),
-                      child: IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            widget.onNodePart?.call(node.id, 'note'),
-                        icon: FaIcon(
-                          FontAwesomeIcons.solidNoteSticky,
-                          size: 14,
-                          color: scheme.onSurfaceVariant,
+                    for (final marker in markers)
+                      Padding(
+                        padding: alignTo(markerSize, right: 4),
+                        child: SizedBox(
+                          height: markerSize,
+                          child: Center(child: _OutlineMarker(marker: marker)),
                         ),
                       ),
-                    ),
-                  if (href.isNotEmpty)
-                    Padding(
-                      padding: alignTo(compactButton),
-                      child: IconButton(
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            widget.onNodePart?.call(node.id, 'link'),
-                        icon: FaIcon(
-                          DiaryLinkTarget.isLink(href)
-                              ? FontAwesomeIcons.bookOpen
-                              : FontAwesomeIcons.link,
-                          size: 14,
-                          color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 4),
+                    Expanded(child: text),
+                    if ((node.note ?? '').trim().isNotEmpty)
+                      Padding(
+                        padding: alignTo(compactButton),
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              widget.onNodePart?.call(node.id, 'note'),
+                          icon: FaIcon(
+                            FontAwesomeIcons.solidNoteSticky,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                  if (node.collapsed && hasChildren)
-                    Padding(
-                      padding: alignTo(markerSize, left: 6),
-                      child: SizedBox(
-                        height: markerSize,
-                        child: Center(
-                          child: Text(
-                            '+${_controller.document.index.descendantCountOf(node.id)}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: widget.branchColor,
-                              fontWeight: FontWeight.w700,
+                    if (href.isNotEmpty)
+                      Padding(
+                        padding: alignTo(compactButton),
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              widget.onNodePart?.call(node.id, 'link'),
+                          icon: FaIcon(
+                            DiaryLinkTarget.isLink(href)
+                                ? FontAwesomeIcons.bookOpen
+                                : FontAwesomeIcons.link,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    if (node.collapsed && hasChildren)
+                      Padding(
+                        padding: alignTo(markerSize, left: 6),
+                        child: SizedBox(
+                          height: markerSize,
+                          child: Center(
+                            child: Text(
+                              '+${_controller.document.index.descendantCountOf(node.id)}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: widget.branchColor,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

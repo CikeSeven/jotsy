@@ -1,10 +1,12 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:flutter/gestures.dart' show Drag, PointerDeviceKind;
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/rendering.dart';
 
 import '../../models/diary_thumbnail_rows.dart';
 import '../diary_media_viewport_gate.dart';
+import 'diary_desktop_selection_guard.dart';
+import 'diary_text_hit_test.dart';
 import 'diary_thumbnail_row.dart';
 
 /// AppFlowy 的服务 Overlay 要求有限高度；阅读页的正文则在外部滚动视图中。
@@ -77,17 +79,28 @@ class _InlinePage extends af.BlockComponentStatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => _InlineScrollProxy(
-    position: Scrollable.maybeOf(context)?.position,
-    // 纵向滚动转交给外层阅读页；把手命中测试由外层 DiaryEditorSelectionGestures
-    // 经 OverlayPortal 提前接管，不与外层滚动争手势。
-    child: _InlineViewportScope(
-      onHeight: onHeight,
-      // 分排变了（某张图片设为 / 取消小图）也要重建，见该组件。
-      child: DiaryThumbnailRowsBuilder(
-        state: state,
-        root: node,
-        builder: _buildColumn,
+  Widget build(BuildContext context) => DiarySelectionGestureGuard(
+    editorState: state,
+    selectionServiceKey: state.service.selectionServiceKey,
+    isOffsetOnDoubleTapText: !state.editable
+        ? (Offset global) =>
+              diaryHasTextHitAt(state, global, requireLineHorizontal: true)
+        : null,
+    isOffsetOnTripleTapText: !state.editable
+        ? (Offset global) => diaryHasTextHitAt(state, global)
+        : null,
+    child: _InlineScrollProxy(
+      position: Scrollable.maybeOf(context)?.position,
+      // 纵向滚动转交给外层阅读页；把手命中测试由外层 DiaryEditorSelectionGestures
+      // 经 OverlayPortal 提前接管，不与外层滚动争手势。
+      child: _InlineViewportScope(
+        onHeight: onHeight,
+        // 分排变了（某张图片设为 / 取消小图）也要重建，见该组件。
+        child: DiaryThumbnailRowsBuilder(
+          state: state,
+          root: node,
+          builder: _buildColumn,
+        ),
       ),
     ),
   );
@@ -96,6 +109,8 @@ class _InlinePage extends af.BlockComponentStatelessWidget {
 /// 上游的 Android 泛方向 pan 识别器会赢过外层阅读页的纵向滚动，然后忽略
 /// 纵向位移。正文内部的纵向识别器先接管，再交给外层 ScrollPosition，保留
 /// 原有物理惯性；长按选字和选区把手不走这条链，媒体的横向拖动也不受影响。
+/// 仅接收触控设备（`PointerDeviceKind.touch`），避免桌面鼠标 / 手写笔的
+/// 垂直或斜向拖选被误劫持为滚动页面（#510）。
 /// 同时为内层不能滚的 [SingleChildScrollView] 持有 `keepScrollOffset: false`
 /// 的控制器，避免在预览翻页器中读回外层 `PageStorageKey` 的页面滚动偏移。
 class _InlineScrollProxy extends StatefulWidget {
@@ -107,6 +122,10 @@ class _InlineScrollProxy extends StatefulWidget {
 }
 
 class _InlineScrollProxyState extends State<_InlineScrollProxy> {
+  static const Set<PointerDeviceKind> _kTouchOnly = <PointerDeviceKind>{
+    PointerDeviceKind.touch,
+  };
+
   final ScrollController _controller = ScrollController(
     keepScrollOffset: false,
   );
@@ -130,6 +149,7 @@ class _InlineScrollProxyState extends State<_InlineScrollProxy> {
         ? content
         : GestureDetector(
             behavior: HitTestBehavior.translucent,
+            supportedDevices: _kTouchOnly,
             onVerticalDragStart: (details) =>
                 _drag = widget.position!.drag(details, () => _drag = null),
             onVerticalDragUpdate: (details) => _drag?.update(details),

@@ -4,12 +4,13 @@ import 'dart:math' as math;
 
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../models/diary_thumbnail_rows.dart';
 import '../diary_media_viewport_gate.dart';
+import 'diary_desktop_selection_guard.dart';
+import 'diary_text_hit_test.dart';
 import 'diary_thumbnail_row.dart';
 
 /// 按 [ScrollController] 索引已挂载的虚拟 sliver 页面桥接。
@@ -975,28 +976,77 @@ class _DiarySliverPageState extends State<_DiarySliverPage> {
       ];
     }
 
-    Widget scrollView = CustomScrollView(
-      controller: widget.scrollController,
-      center: centerKey,
-      physics: config.physics,
-      keyboardDismissBehavior: config.keyboardDismissBehavior,
-      // 离屏翻页邻页与被上层路由遮挡的页面关闭预取缓存区，只保留首屏可见块，
-      // 避免长日记作为邻页或底层路由时在后台额外挂载几十个离屏文本/媒体块。
-      scrollCacheExtent: ScrollCacheExtent.pixels(
-        tickerEnabled ? (config.cacheExtent ?? 480.0) : 0.0,
+    final readOnly = !widget.state.editable;
+    final scrollView = DiarySelectionGestureGuard(
+      editorState: widget.state,
+      selectionServiceKey: widget.state.service.selectionServiceKey,
+      pruneMobilePan: readOnly,
+      restrictDesktopDragDevices: readOnly,
+      isOffsetInBody: readOnly ? _isOffsetInBody : null,
+      isOffsetOnDoubleTapText: readOnly ? _isOffsetOnDoubleTapText : null,
+      isOffsetOnTripleTapText: readOnly ? _isOffsetOnTripleTapText : null,
+      child: CustomScrollView(
+        controller: widget.scrollController,
+        center: centerKey,
+        physics: config.physics,
+        keyboardDismissBehavior: config.keyboardDismissBehavior,
+        // 离屏翻页邻页与被上层路由遮挡的页面关闭预取缓存区，只保留首屏可见块，
+        // 避免长日记作为邻页或底层路由时在后台额外挂载几十个离屏文本/媒体块。
+        scrollCacheExtent: ScrollCacheExtent.pixels(
+          tickerEnabled ? (config.cacheExtent ?? 480.0) : 0.0,
+        ),
+        slivers: slivers,
       ),
-      slivers: slivers,
     );
-
-    if (!widget.state.editable) {
-      scrollView = _YieldReadOnlySelectionPan(
-        selectionServiceKey: widget.state.service.selectionServiceKey,
-        child: scrollView,
-      );
-    }
 
     return DiaryMediaViewportScope(child: scrollView);
   }
+
+  Iterable<af.Node> _mountedBodyNodes() sync* {
+    final children = widget.node.children;
+    for (final leader in _bridge.mountedLeaderIndices) {
+      if (leader < 0 || leader >= children.length) continue;
+      yield children[leader];
+    }
+  }
+
+  /// 判断全局坐标 [global] 是否落在已挂载正文块的纵向区间内：排除页头（头图、
+  /// 标题、元信息）与页尾（最后编辑于、反链、留言、AI 回应、上下篇卡片），
+  /// 防止在这些区域点击、双击或拖选时被上游 `getNodeInOffset` 夹取并误选正文
+  /// 首段或末段，同时把指针原样让给内层 `AppSelectionArea`（如标题）与按钮。
+  bool _isOffsetInBody(Offset global) {
+    final children = widget.node.children;
+    if (children.isEmpty || _bridge.mountedLeaderIndices.isEmpty) {
+      return false;
+    }
+    var minTop = double.infinity;
+    var maxBottom = double.negativeInfinity;
+    var measuredAny = false;
+    for (final leader in _bridge.mountedLeaderIndices) {
+      if (leader < 0 || leader >= children.length) continue;
+      final box = children[leader].key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      measuredAny = true;
+      final top = box.localToGlobal(Offset.zero).dy;
+      final bottom = top + box.size.height;
+      if (top < minTop) minTop = top;
+      if (bottom > maxBottom) maxBottom = bottom;
+    }
+    if (!measuredAny) return true;
+    // 首末块各留 4dp 贴边容差（小于标题与正文最小间距及页尾间距），贴着首行上缘
+    // 或末行下缘起手拖选仍顺手，同时绝不波及页头标题与页尾区域。
+    return global.dy >= minTop - 4 && global.dy <= maxBottom + 4;
+  }
+
+  bool _isOffsetOnDoubleTapText(Offset global) => diaryHasTextHitAt(
+    widget.state,
+    global,
+    roots: _mountedBodyNodes(),
+    requireLineHorizontal: true,
+  );
+
+  bool _isOffsetOnTripleTapText(Offset global) =>
+      diaryHasTextHitAt(widget.state, global, roots: _mountedBodyNodes());
 
   /// 与 `DiaryPreviewColumn` 逐像素对齐：开启“限制正文宽度”时用固定宽度的居中盒，
   /// 左右留白画在列内，与标题、信息栏左缘完全对齐。
@@ -1067,135 +1117,4 @@ class _SliverBlockMountTrackerState extends State<_SliverBlockMountTracker> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// 在只读虚拟化页面的布局阶段，从上游 `AppFlowyEditor` 的 `SelectionServiceWidget`
-/// 内置 `RawGestureDetector` 中摘除会抢占原生翻页的泛方向触控拖动识别器，让外层
-/// 原生 `PageView` 继续完整裁定翻页（含灵敏度倍率与「防误触」800 px/s 甩动阈值）：
-/// - Android `MobileSelectionGestureDetector` 的 `PanGestureRecognizer` 仅用于编辑态
-///   单指横滑移动光标，却会以 36px 抢走「防误触」45px 的原生翻页手势；
-/// - 桌面 `SelectionGestureDetector` 的 `ImmediateMultiDragGestureRecognizer` 默认接收
-///   触控设备并以 18px 抢走翻页；此处仅保留鼠标用于桌面拖选文字。
-/// 点按、长按选词、选区把手与桌面鼠标拖选均原样保留。
-class _YieldReadOnlySelectionPan extends SingleChildRenderObjectWidget {
-  const _YieldReadOnlySelectionPan({
-    required this.selectionServiceKey,
-    required super.child,
-  });
-
-  final GlobalKey selectionServiceKey;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _YieldReadOnlySelectionPanRender(
-        element: context as Element,
-        selectionServiceKey: selectionServiceKey,
-      );
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant _YieldReadOnlySelectionPanRender renderObject,
-  ) {
-    renderObject
-      ..element = context as Element
-      ..selectionServiceKey = selectionServiceKey;
-    if (renderObject.needsReapply) {
-      renderObject.markNeedsLayout();
-    }
-  }
-}
-
-class _YieldReadOnlySelectionPanRender extends RenderProxyBox {
-  _YieldReadOnlySelectionPanRender({
-    required this.element,
-    required this.selectionServiceKey,
-  });
-
-  Element element;
-  GlobalKey selectionServiceKey;
-  RawGestureDetectorState? _lastDetector;
-  Map<Type, GestureRecognizerFactory>? _lastSourceGestures;
-
-  bool get needsReapply {
-    final detector = _lastDetector;
-    if (detector == null || !detector.mounted) return true;
-    return !identical(detector.widget.gestures, _lastSourceGestures);
-  }
-
-  @override
-  void performLayout() {
-    _pruneUpstreamSelectionPan();
-    super.performLayout();
-  }
-
-  void _pruneUpstreamSelectionPan() {
-    if (!element.mounted) return;
-    RawGestureDetectorState? detector;
-    var reachedSelectionService = false;
-    element.visitAncestorElements((Element ancestor) {
-      if (ancestor.widget.key == selectionServiceKey) {
-        reachedSelectionService = true;
-        return false;
-      }
-      if (ancestor.widget is af.AppFlowyEditor) {
-        return false;
-      }
-      if (detector == null &&
-          ancestor is StatefulElement &&
-          ancestor.state is RawGestureDetectorState) {
-        detector = ancestor.state as RawGestureDetectorState;
-      }
-      return true;
-    });
-    if (!reachedSelectionService || detector == null) return;
-    final target = detector!;
-    final source = target.widget.gestures;
-    if (identical(target, _lastDetector) &&
-        identical(source, _lastSourceGestures)) {
-      return;
-    }
-    final hasPan = source.containsKey(PanGestureRecognizer);
-    final hasImmediate = source.containsKey(
-      ImmediateMultiDragGestureRecognizer,
-    );
-    if (!hasPan && !hasImmediate) {
-      _lastDetector = target;
-      _lastSourceGestures = source;
-      return;
-    }
-    final filtered = <Type, GestureRecognizerFactory>{};
-    source.forEach((Type type, GestureRecognizerFactory factory) {
-      if (type == PanGestureRecognizer) {
-        return;
-      }
-      if (type == ImmediateMultiDragGestureRecognizer &&
-          factory
-              is GestureRecognizerFactory<
-                ImmediateMultiDragGestureRecognizer
-              >) {
-        filtered[type] =
-            GestureRecognizerFactoryWithHandlers<
-              ImmediateMultiDragGestureRecognizer
-            >(
-              () => ImmediateMultiDragGestureRecognizer(
-                supportedDevices: const <PointerDeviceKind>{
-                  PointerDeviceKind.mouse,
-                },
-              ),
-              (ImmediateMultiDragGestureRecognizer instance) {
-                factory.initializer(instance);
-                instance.supportedDevices = const <PointerDeviceKind>{
-                  PointerDeviceKind.mouse,
-                };
-              },
-            );
-        return;
-      }
-      filtered[type] = factory;
-    });
-    _lastDetector = target;
-    _lastSourceGestures = source;
-    target.replaceGestureRecognizers(filtered);
-  }
 }

@@ -1,0 +1,605 @@
+/// 上游 `AppFlowyEditor` 选区手势加固层（桌面拖选 / 连击校验 + 只读翻页让位）。
+///
+/// 职责边界：
+/// - 输入：`editorState`、`selectionServiceKey`，以及可选的正文区域判定与只读文字命中回调；
+/// - 副作用：在布局阶段原地替换上游 `SelectionServiceWidget` 内 `RawGestureDetector`
+///   的识别器（不改组件树结构、不重建编辑器），并在指针按下/抬起时维护连击与词锚点状态；
+/// - 移动端与桌面端分治：
+///   1. 只读虚拟页在移动端摘除上游 `PanGestureRecognizer`，让原生 `PageView` 裁定翻页；
+///   2. 桌面端 `SelectionGestureDetector` 下：
+///      - 只读虚拟页将拖选限定为鼠标与手写笔，避免触屏翻页被抢；
+///      - 起点在正文外（页头标题 / 封面 / 元信息、页尾留言 / 卡片）时不参与竞技场，
+///        按下即清掉正文旧选区，防止误选正文首末段且不干扰内层 `AppSelectionArea`；
+///      - 双击松手后的新一次拖动先清空上游残留的 `_wordSelectionAnchor`，修复 100px
+///        范围内普通拖选被旧双击词锚点劫持、按整词乱跳；
+///      - 修正 Flutter `MultiDragPointerState._startDrag` 首包把 `globalPosition`
+///        写成 `initialPosition` 丢失 `pendingDelta` 的问题，使快速短划首帧即选中；
+///      - 以时间 + 距离（[kDiaryDesktopDoubleTapSlop]）双校验取代上游只看时间窗的
+///        连击判定，防止异地连续单击误触双击选词或三击选整段；拖选后立即重置连击；
+///      - 只读态双/三击进一步校验落点是否落在可见文字块内，避免宽屏外侧大留白、
+///        短行右侧大片空白或嵌入块双击误选远处词。
+library;
+
+import 'dart:async';
+
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
+// 上游桌面手势检测器未对外导出，这里仅读取其公开回调字段并替换内层识别器。
+// ignore: implementation_imports
+import 'package:appflowy_editor/src/service/selection/selection_gesture.dart'
+    show SelectionGestureDetector;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+/// 桌面端单击连击升级为双击 / 三击的最大允许位移（逻辑像素）。
+const double kDiaryDesktopDoubleTapSlop = kTouchSlop;
+
+/// 桌面端只读虚拟页允许拖选正文的指针设备：保留鼠标与手写笔，排除触控与触控板，
+/// 让触控横滑继续交给外层原生 `PageView` 翻页。
+const Set<PointerDeviceKind> kDiaryReadOnlyDesktopDragDevices =
+    <PointerDeviceKind>{
+      PointerDeviceKind.mouse,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.invertedStylus,
+    };
+
+/// 包裹在页面块外层、紧贴上游 `SelectionServiceWidget` 之下的手势加固宿主。
+class DiarySelectionGestureGuard extends StatefulWidget {
+  const DiarySelectionGestureGuard({
+    super.key,
+    required this.editorState,
+    required this.selectionServiceKey,
+    this.pruneMobilePan = false,
+    this.restrictDesktopDragDevices = false,
+    this.isOffsetInBody,
+    this.isOffsetOnDoubleTapText,
+    this.isOffsetOnTripleTapText,
+    required this.child,
+  });
+
+  final af.EditorState editorState;
+  final GlobalKey selectionServiceKey;
+
+  /// 只读虚拟页摘除上游移动端 `PanGestureRecognizer`，交还外层原生翻页。
+  final bool pruneMobilePan;
+
+  /// 只读虚拟页把桌面 `ImmediateMultiDragGestureRecognizer` 限定为鼠标与手写笔。
+  final bool restrictDesktopDragDevices;
+
+  /// 判断全局坐标是否落在正文区内；返回 false 时不让上游选区识别器入场竞争，
+  /// 并在按下时清掉正文旧选区（用于预览页隔离页头与页尾）。
+  final bool Function(Offset global)? isOffsetInBody;
+
+  /// 只读态双击落点是否命中可见文字（返回 false 时不乱选远处词，清掉旧选区）。
+  final bool Function(Offset global)? isOffsetOnDoubleTapText;
+
+  /// 只读态三击落点是否命中可见文字块（返回 false 时不乱选，清掉旧选区）。
+  final bool Function(Offset global)? isOffsetOnTripleTapText;
+
+  final Widget child;
+
+  @override
+  State<DiarySelectionGestureGuard> createState() =>
+      _DiarySelectionGestureGuardState();
+}
+
+class _DiarySelectionGestureGuardState
+    extends State<DiarySelectionGestureGuard> {
+  static const Duration _kTripleTapTimeout = Duration(milliseconds: 500);
+
+  /// 当前仍按下的主键指针集合（由内层 Listener 与全局路由共同维护，确保不漏抬起）。
+  final Set<int> _downPointers = <int>{};
+  int? _lastPrimaryDownPointer;
+
+  /// 若上一次触发了双击选词且按压尚未抬起，记录该指针 id；抬起即转为陈旧锚点。
+  int? _wordAnchorPointer;
+
+  /// 上游 `DesktopSelectionServiceWidget` 是否残留了“上次双击松手后未清”的词锚点。
+  bool _hasStaleWordAnchor = false;
+
+  int _tapCount = 0;
+  Offset? _lastTapPosition;
+  Timer? _tapResetTimer;
+
+  bool _globalRouteAttached = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachGlobalRoute();
+  }
+
+  @override
+  void didUpdateWidget(DiarySelectionGestureGuard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.editorState, widget.editorState)) {
+      _resetTapStreak();
+      _downPointers.clear();
+      _lastPrimaryDownPointer = null;
+      _wordAnchorPointer = null;
+      _hasStaleWordAnchor = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _detachGlobalRoute();
+    _tapResetTimer?.cancel();
+    _tapResetTimer = null;
+    _downPointers.clear();
+    super.dispose();
+  }
+
+  void _attachGlobalRoute() {
+    if (_globalRouteAttached) return;
+    _globalRouteAttached = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onGlobalPointerEvent);
+  }
+
+  void _detachGlobalRoute() {
+    if (!_globalRouteAttached) return;
+    _globalRouteAttached = false;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(
+      _onGlobalPointerEvent,
+    );
+  }
+
+  void _onGlobalPointerEvent(PointerEvent event) {
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _markPointerReleased(event.pointer);
+    }
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    final isPrimary =
+        event.kind != PointerDeviceKind.mouse ||
+        event.buttons == kPrimaryMouseButton;
+    if (isPrimary) {
+      _downPointers.add(event.pointer);
+      _lastPrimaryDownPointer = event.pointer;
+    }
+    final inBody = widget.isOffsetInBody;
+    if (inBody != null && !inBody(event.position)) {
+      _resetTapStreak();
+      _wordAnchorPointer = null;
+      _hasStaleWordAnchor = false;
+      final state = widget.editorState;
+      if (!state.isDisposed && state.selection != null) {
+        state.updateSelectionWithReason(null);
+      }
+    }
+  }
+
+  void _onPointerEnd(PointerEvent event) {
+    _markPointerReleased(event.pointer);
+  }
+
+  void _markPointerReleased(int pointer) {
+    _downPointers.remove(pointer);
+    if (_wordAnchorPointer == pointer) {
+      _wordAnchorPointer = null;
+      _hasStaleWordAnchor = true;
+    }
+  }
+
+  bool _allowBodyPointer(Offset global) {
+    final inBody = widget.isOffsetInBody;
+    return inBody == null || inBody(global);
+  }
+
+  void _resetTapStreak() {
+    _tapCount = 0;
+    _lastTapPosition = null;
+    _tapResetTimer?.cancel();
+    _tapResetTimer = null;
+  }
+
+  void _scheduleTapStreakReset(Duration timeout) {
+    _tapResetTimer?.cancel();
+    _tapResetTimer = Timer(timeout, () {
+      _tapCount = 0;
+      _lastTapPosition = null;
+      _tapResetTimer = null;
+    });
+  }
+
+  /// 桌面端点击连击调度：同时校验时间窗与距离容差 [kDiaryDesktopDoubleTapSlop]，
+  /// 并在只读态拦截远离文字的双/三击，防止上游 `getNodeInOffset` 误选远处段落。
+  void _handleDesktopTapDown(
+    SelectionGestureDetector detector,
+    TapDownDetails details,
+  ) {
+    final pos = details.globalPosition;
+    final lastPos = _lastTapPosition;
+    final withinSlop =
+        lastPos != null &&
+        (pos - lastPos).distance <= kDiaryDesktopDoubleTapSlop;
+
+    if (_tapCount == 2 && withinSlop) {
+      _resetTapStreak();
+      _wordAnchorPointer = null;
+      _hasStaleWordAnchor = false;
+      final hitText = widget.isOffsetOnTripleTapText;
+      if (hitText != null && !hitText(pos)) {
+        _clearSelectionSafely();
+        return;
+      }
+      detector.onTripleTapDown?.call(details);
+      return;
+    }
+
+    if (_tapCount == 1 && withinSlop) {
+      final hitText = widget.isOffsetOnDoubleTapText;
+      if (hitText != null && !hitText(pos)) {
+        _resetTapStreak();
+        _wordAnchorPointer = null;
+        _hasStaleWordAnchor = false;
+        _clearSelectionSafely();
+        return;
+      }
+      _tapCount = 2;
+      _lastTapPosition = pos;
+      _scheduleTapStreakReset(_kTripleTapTimeout);
+      // 若双击触发时对应触点已经抬起（快速双击），立刻标记陈旧词锚点；若仍按着
+      // （双击按住续拖），则保留至该触点抬起，不破坏原生的“双击按住按词扩选”。
+      final pointer = _lastPrimaryDownPointer;
+      if (pointer != null && _downPointers.contains(pointer)) {
+        _wordAnchorPointer = pointer;
+        _hasStaleWordAnchor = false;
+      } else {
+        _wordAnchorPointer = null;
+        _hasStaleWordAnchor = true;
+      }
+      detector.onDoubleTapDown?.call(details);
+      return;
+    }
+
+    // 首次点击、超时或异地点击均按普通单击处理。
+    _tapCount = 1;
+    _lastTapPosition = pos;
+    _scheduleTapStreakReset(kDoubleTapTimeout);
+    _wordAnchorPointer = null;
+    _hasStaleWordAnchor = false;
+    detector.onTapDown?.call(details);
+  }
+
+  /// 桌面拖选起手前清理陈旧的双击词锚点与点击连击，再返回修正首包坐标的 Drag。
+  Drag? _handleDesktopDragStart(
+    SelectionGestureDetector detector,
+    Offset initialPosition,
+  ) {
+    _resetTapStreak();
+    if (_hasStaleWordAnchor) {
+      _hasStaleWordAnchor = false;
+      _wordAnchorPointer = null;
+      _clearUpstreamSelectionService();
+    }
+    return _DesktopSelectionDrag(
+      initialPosition: initialPosition,
+      onStart: detector.onPanStart,
+      onUpdate: detector.onPanUpdate,
+      onEnd: (DragEndDetails details) {
+        _wordAnchorPointer = null;
+        _hasStaleWordAnchor = false;
+        detector.onPanEnd?.call(details);
+      },
+    );
+  }
+
+  void _clearSelectionSafely() {
+    final state = widget.editorState;
+    if (!state.isDisposed && state.selection != null) {
+      state.updateSelectionWithReason(null);
+    }
+  }
+
+  void _clearUpstreamSelectionService() {
+    final state = widget.editorState;
+    if (state.isDisposed) return;
+    final serviceState = state.service.selectionServiceKey.currentState;
+    if (serviceState is af.AppFlowySelectionService) {
+      (serviceState as af.AppFlowySelectionService).clearSelection();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      onPointerUp: _onPointerEnd,
+      onPointerCancel: _onPointerEnd,
+      child: _SelectionGesturePatchHost(
+        selectionServiceKey: widget.selectionServiceKey,
+        pruneMobilePan: widget.pruneMobilePan,
+        restrictDesktopDragDevices: widget.restrictDesktopDragDevices,
+        allowBodyPointer: _allowBodyPointer,
+        onDesktopTapDown: _handleDesktopTapDown,
+        onDesktopDragStart: _handleDesktopDragStart,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// 修正 Flutter `MultiDragPointerState._startDrag` 首包坐标的桌面拖选代理：
+/// `_startDrag` 会紧接着 `onStart(initialPosition)` 发出 `globalPosition: initialPosition`
+/// 且携带 `delta: pendingDelta` 的首包更新，导致快速短划只触发一帧移动时漏选。
+/// 这里在首包将 `globalPosition` 补齐为 `initialPosition + delta`。
+class _DesktopSelectionDrag extends Drag {
+  _DesktopSelectionDrag({
+    required this.initialPosition,
+    this.onStart,
+    this.onUpdate,
+    this.onEnd,
+  }) {
+    onStart?.call(DragStartDetails(globalPosition: initialPosition));
+  }
+
+  final Offset initialPosition;
+  final GestureDragStartCallback? onStart;
+  final GestureDragUpdateCallback? onUpdate;
+  final GestureDragEndCallback? onEnd;
+  bool _isFirstUpdate = true;
+
+  @override
+  void update(DragUpdateDetails details) {
+    var effective = details;
+    if (_isFirstUpdate) {
+      _isFirstUpdate = false;
+      if (details.delta != Offset.zero &&
+          (details.globalPosition - initialPosition).distanceSquared < 0.001) {
+        effective = DragUpdateDetails(
+          sourceTimeStamp: details.sourceTimeStamp,
+          delta: details.delta,
+          primaryDelta: details.primaryDelta,
+          globalPosition: details.globalPosition + details.delta,
+          localPosition: details.localPosition + details.delta,
+        );
+      }
+    }
+    onUpdate?.call(effective);
+  }
+
+  @override
+  void end(DragEndDetails details) {
+    onEnd?.call(details);
+  }
+}
+
+class _GuardedDesktopMultiDragRecognizer
+    extends ImmediateMultiDragGestureRecognizer {
+  _GuardedDesktopMultiDragRecognizer({super.supportedDevices});
+
+  bool Function(Offset global)? allowPointerAt;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) {
+    final allow = allowPointerAt;
+    if (allow != null && !allow(event.position)) {
+      return false;
+    }
+    return super.isPointerAllowed(event);
+  }
+}
+
+class _GuardedDesktopTapRecognizer extends TapGestureRecognizer {
+  bool Function(Offset global)? allowPointerAt;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) {
+    final allow = allowPointerAt;
+    if (allow != null && !allow(event.position)) {
+      return false;
+    }
+    return super.isPointerAllowed(event);
+  }
+}
+
+typedef _DesktopTapHandler =
+    void Function(SelectionGestureDetector detector, TapDownDetails details);
+typedef _DesktopDragStartHandler =
+    Drag? Function(SelectionGestureDetector detector, Offset initialPosition);
+
+class _SelectionGesturePatchHost extends SingleChildRenderObjectWidget {
+  const _SelectionGesturePatchHost({
+    required this.selectionServiceKey,
+    required this.pruneMobilePan,
+    required this.restrictDesktopDragDevices,
+    required this.allowBodyPointer,
+    required this.onDesktopTapDown,
+    required this.onDesktopDragStart,
+    required super.child,
+  });
+
+  final GlobalKey selectionServiceKey;
+  final bool pruneMobilePan;
+  final bool restrictDesktopDragDevices;
+  final bool Function(Offset global) allowBodyPointer;
+  final _DesktopTapHandler onDesktopTapDown;
+  final _DesktopDragStartHandler onDesktopDragStart;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _SelectionGesturePatchRender(
+        element: context as Element,
+        selectionServiceKey: selectionServiceKey,
+        pruneMobilePan: pruneMobilePan,
+        restrictDesktopDragDevices: restrictDesktopDragDevices,
+        allowBodyPointer: allowBodyPointer,
+        onDesktopTapDown: onDesktopTapDown,
+        onDesktopDragStart: onDesktopDragStart,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _SelectionGesturePatchRender renderObject,
+  ) {
+    final configChanged =
+        renderObject.selectionServiceKey != selectionServiceKey ||
+        renderObject.pruneMobilePan != pruneMobilePan ||
+        renderObject.restrictDesktopDragDevices != restrictDesktopDragDevices;
+    renderObject
+      ..element = context as Element
+      ..selectionServiceKey = selectionServiceKey
+      ..pruneMobilePan = pruneMobilePan
+      ..restrictDesktopDragDevices = restrictDesktopDragDevices
+      ..allowBodyPointer = allowBodyPointer
+      ..onDesktopTapDown = onDesktopTapDown
+      ..onDesktopDragStart = onDesktopDragStart;
+    if (configChanged || renderObject.needsReapply) {
+      renderObject.markNeedsLayout();
+    }
+  }
+}
+
+class _SelectionGesturePatchRender extends RenderProxyBox {
+  _SelectionGesturePatchRender({
+    required this.element,
+    required this.selectionServiceKey,
+    required this.pruneMobilePan,
+    required this.restrictDesktopDragDevices,
+    required this.allowBodyPointer,
+    required this.onDesktopTapDown,
+    required this.onDesktopDragStart,
+  });
+
+  Element element;
+  GlobalKey selectionServiceKey;
+  bool pruneMobilePan;
+  bool restrictDesktopDragDevices;
+  bool Function(Offset global) allowBodyPointer;
+  _DesktopTapHandler onDesktopTapDown;
+  _DesktopDragStartHandler onDesktopDragStart;
+
+  RawGestureDetectorState? _lastDetector;
+  SelectionGestureDetector? _lastDesktopWidget;
+  Map<Type, GestureRecognizerFactory>? _lastSourceGestures;
+  bool? _lastPruneMobilePan;
+  bool? _lastRestrictDesktopDragDevices;
+
+  bool get needsReapply {
+    final detector = _lastDetector;
+    if (detector == null || !detector.mounted) return true;
+    return !identical(detector.widget.gestures, _lastSourceGestures);
+  }
+
+  @override
+  void performLayout() {
+    _patchUpstreamSelectionGestures();
+    super.performLayout();
+  }
+
+  void _patchUpstreamSelectionGestures() {
+    if (!element.mounted) return;
+    RawGestureDetectorState? detector;
+    SelectionGestureDetector? desktopWidget;
+    var reachedSelectionService = false;
+    element.visitAncestorElements((Element ancestor) {
+      if (ancestor.widget.key == selectionServiceKey) {
+        reachedSelectionService = true;
+        return false;
+      }
+      if (ancestor.widget is af.AppFlowyEditor) {
+        return false;
+      }
+      // 持续更新以取最靠近 selectionServiceKey 的 RawGestureDetector，避免被内层
+      // 辅助识别器（如编辑态键盘或块层）提前截胡。
+      if (ancestor is StatefulElement &&
+          ancestor.state is RawGestureDetectorState) {
+        detector = ancestor.state as RawGestureDetectorState;
+      } else if (ancestor.widget is SelectionGestureDetector) {
+        desktopWidget = ancestor.widget as SelectionGestureDetector;
+      }
+      return true;
+    });
+    if (!reachedSelectionService || detector == null) return;
+    final target = detector!;
+    final source = target.widget.gestures;
+    if (identical(target, _lastDetector) &&
+        identical(desktopWidget, _lastDesktopWidget) &&
+        identical(source, _lastSourceGestures) &&
+        _lastPruneMobilePan == pruneMobilePan &&
+        _lastRestrictDesktopDragDevices == restrictDesktopDragDevices) {
+      return;
+    }
+
+    final desktop = desktopWidget;
+    final filtered = <Type, GestureRecognizerFactory>{};
+    var changed = false;
+
+    source.forEach((Type type, GestureRecognizerFactory factory) {
+      if (pruneMobilePan && type == PanGestureRecognizer) {
+        changed = true;
+        return;
+      }
+      if (desktop != null && type == ImmediateMultiDragGestureRecognizer) {
+        changed = true;
+        final devices = restrictDesktopDragDevices
+            ? kDiaryReadOnlyDesktopDragDevices
+            : null;
+        filtered[_GuardedDesktopMultiDragRecognizer] =
+            GestureRecognizerFactoryWithHandlers<
+              _GuardedDesktopMultiDragRecognizer
+            >(
+              () =>
+                  _GuardedDesktopMultiDragRecognizer(supportedDevices: devices),
+              (_GuardedDesktopMultiDragRecognizer instance) {
+                instance.supportedDevices = devices;
+                instance.allowPointerAt = (Offset pos) => allowBodyPointer(pos);
+                instance.onStart = (Offset initial) =>
+                    onDesktopDragStart(desktop, initial);
+              },
+            );
+        return;
+      }
+      if (desktop != null && type == TapGestureRecognizer) {
+        changed = true;
+        filtered[_GuardedDesktopTapRecognizer] =
+            GestureRecognizerFactoryWithHandlers<_GuardedDesktopTapRecognizer>(
+              _GuardedDesktopTapRecognizer.new,
+              (_GuardedDesktopTapRecognizer instance) {
+                instance.allowPointerAt = (Offset pos) => allowBodyPointer(pos);
+                instance.onTapDown = (TapDownDetails details) =>
+                    onDesktopTapDown(desktop, details);
+                instance.onSecondaryTapDown = desktop.onSecondaryTapDown;
+              },
+            );
+        return;
+      }
+      if (desktop == null &&
+          restrictDesktopDragDevices &&
+          type == ImmediateMultiDragGestureRecognizer &&
+          factory
+              is GestureRecognizerFactory<
+                ImmediateMultiDragGestureRecognizer
+              >) {
+        changed = true;
+        filtered[type] =
+            GestureRecognizerFactoryWithHandlers<
+              ImmediateMultiDragGestureRecognizer
+            >(
+              () => ImmediateMultiDragGestureRecognizer(
+                supportedDevices: kDiaryReadOnlyDesktopDragDevices,
+              ),
+              (ImmediateMultiDragGestureRecognizer instance) {
+                factory.initializer(instance);
+                instance.supportedDevices = kDiaryReadOnlyDesktopDragDevices;
+              },
+            );
+        return;
+      }
+      filtered[type] = factory;
+    });
+
+    _lastDetector = target;
+    _lastDesktopWidget = desktop;
+    _lastSourceGestures = source;
+    _lastPruneMobilePan = pruneMobilePan;
+    _lastRestrictDesktopDragDevices = restrictDesktopDragDevices;
+    if (changed) {
+      target.replaceGestureRecognizers(filtered);
+    }
+  }
+}

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/diary_thumbnail_rows.dart';
 import '../diary_media_viewport_gate.dart';
+import 'diary_desktop_selection_guard.dart';
 import 'diary_thumbnail_row.dart';
 
 /// 可滚动编辑器的页面块：与上游 `PageBlockComponent` 的滚动分支逐项相同，
@@ -313,22 +314,26 @@ class _DiaryScrollPageState extends State<_DiaryScrollPage> {
         : widget.initialScrollIndex.clamp(0, itemCount - 1);
     // 协调器直接监听主 Scrollable 的 ScrollPosition（48dp 步进节流 + 滚停必查），
     // 不再把每帧触发的 itemPositions 作为 layoutChanges 传入，避免绕过节流。
-    return DiaryMediaViewportScope(
-      child: ScrollablePositionedList.builder(
-        shrinkWrap: scroll.shrinkWrap,
-        itemCount: itemCount,
-        initialScrollIndex: clampedInitialIndex,
-        itemBuilder: (BuildContext context, int index) {
-          // 与上游相同，每次取项都把当前的滚动视图交给自动滚动。
-          final scrollable = Scrollable.of(context);
-          state.updateAutoScroller(scrollable);
-          widget.onScrollable?.call(scrollable);
-          return built[index] ??= buildItem(context, index);
-        },
-        itemScrollController: scroll.itemScrollController,
-        scrollOffsetController: scroll.scrollOffsetController,
-        itemPositionsListener: scroll.itemPositionsListener,
-        scrollOffsetListener: scroll.scrollOffsetListener,
+    return DiarySelectionGestureGuard(
+      editorState: state,
+      selectionServiceKey: state.service.selectionServiceKey,
+      child: DiaryMediaViewportScope(
+        child: ScrollablePositionedList.builder(
+          shrinkWrap: scroll.shrinkWrap,
+          itemCount: itemCount,
+          initialScrollIndex: clampedInitialIndex,
+          itemBuilder: (BuildContext context, int index) {
+            // 与上游相同，每次取项都把当前的滚动视图交给自动滚动。
+            final scrollable = Scrollable.of(context);
+            state.updateAutoScroller(scrollable);
+            widget.onScrollable?.call(scrollable);
+            return built[index] ??= buildItem(context, index);
+          },
+          itemScrollController: scroll.itemScrollController,
+          scrollOffsetController: scroll.scrollOffsetController,
+          itemPositionsListener: scroll.itemPositionsListener,
+          scrollOffsetListener: scroll.scrollOffsetListener,
+        ),
       ),
     );
   }

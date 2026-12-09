@@ -5,6 +5,7 @@ import 'package:node_diary/l10n/app_localizations.dart';
 import '../../../app/theme/app_spacing.dart';
 import '../../../core/database/app_database.dart';
 import '../models/todo_view.dart';
+import '../providers/todo_habit_providers.dart';
 import '../providers/todo_providers.dart';
 import '../viewmodels/todo_groups.dart';
 import '../widgets/todo_sheet.dart';
@@ -62,7 +63,11 @@ class _TodoViewSheet extends ConsumerWidget {
     final progress =
         ref.watch(todoListProgressProvider).value ??
         const <String?, TodoListProgress>{};
-    final counts = todoSmartViewCounts(open, ref.watch(todoTodayProvider));
+    final habitsRemaining = ref.watch(todoHabitRemainingTodayProvider);
+    final counts = <TodoSmartView, int>{
+      ...todoSmartViewCounts(open, ref.watch(todoTodayProvider)),
+      TodoSmartView.habits: ?habitsRemaining,
+    };
     final tags = ref.watch(todoTagsProvider).value ?? const <TodoTagUsage>[];
     void pop(TodoViewSheetResult result) => Navigator.of(context).pop(result);
     return TodoSheetBody(

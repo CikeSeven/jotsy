@@ -134,9 +134,33 @@ void main() {
     await unmountTodos(tester);
   });
 
-  testWidgets('outside Today the pill shows when it ends, without ticking, '
-      'and expands into the focus page', (tester) async {
+  testWidgets('all view also shows the focus card instead of the pill', (
+    tester,
+  ) async {
     await pump(tester, todoSettings: const TodoSettings(defaultViewKey: 'all'));
+    final l10n = todoL10n(tester);
+    expect(find.byType(TodoFocusTodayCard), findsOneWidget);
+    expect(find.byType(TodoFocusBanner), findsNothing, reason: '全部视图与今天共用专注卡');
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TodosPage)),
+    );
+    await container
+        .read(todoFocusProvider.notifier)
+        .start(todoId: null, title: '');
+    await settle(tester);
+    expect(inCard(find.text(l10n.todoFocusInProgress)), findsOneWidget);
+    expect(inCard(find.text(l10n.todoFocusEndsAt('09:25'))), findsOneWidget);
+    expect(find.byType(TodoFocusBanner), findsNothing);
+    await unmountTodos(tester);
+  });
+
+  testWidgets('outside Today and All the pill shows when it ends, without '
+      'ticking, and expands into the focus page', (tester) async {
+    await pump(
+      tester,
+      todoSettings: const TodoSettings(defaultViewKey: 'inbox'),
+    );
     final l10n = todoL10n(tester);
     expect(find.byType(TodoFocusTodayCard), findsNothing);
 

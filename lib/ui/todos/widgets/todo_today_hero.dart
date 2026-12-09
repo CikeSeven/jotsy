@@ -15,7 +15,7 @@ import 'todo_habit_motion.dart';
 import 'todo_habit_ring.dart';
 import 'todo_labels.dart';
 
-/// 今天视图的概览卡内容（对齐设计稿《今天 · 打卡区》）：
+/// 今天与全部视图共用的今日概览卡内容（对齐设计稿《今天 · 打卡区》）：
 /// - 眉线：`13px w600 onSurfaceVariant`（日期与星期）；
 /// - 主句：`22px w700`（“还有 N 件” / 做完了 / 没有安排），数字逐位滚动；
 /// - 胶囊行：逾期（有则显示）、`打卡 done/total`（有今日打卡时，`secondaryContainer`）、

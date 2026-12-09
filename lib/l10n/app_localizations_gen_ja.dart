@@ -14667,7 +14667,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get todoEmptyAll => 'すべて完了しました';
 
   @override
-  String get todoEmptyAllHint => '未完了のToDoはすべてここに表示されます';
+  String get todoEmptyAllHint => '未完了のToDoと進行中の習慣がここに表示されます';
 
   @override
   String get todoEmptyInbox => '受信箱は空です';

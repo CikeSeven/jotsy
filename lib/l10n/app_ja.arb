@@ -21044,7 +21044,7 @@
   "@todoEmptyAll": {
     "description": "Empty state of the All view."
   },
-  "todoEmptyAllHint": "未完了のToDoはすべてここに表示されます",
+  "todoEmptyAllHint": "未完了のToDoと進行中の習慣がここに表示されます",
   "@todoEmptyAllHint": {
     "description": "Second line of the empty All view."
   },

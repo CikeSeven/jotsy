@@ -59,7 +59,7 @@ void main() {
           ? Brightness.dark
           : Brightness.light,
       now: () => clock,
-      todoSettings: const TodoSettings(defaultViewKey: 'all'),
+      todoSettings: const TodoSettings(defaultViewKey: 'inbox'),
       seed: seed ?? (db) => db.createTodo(const TodoInput(title: '写报告')),
       prepare: (SettingsService settings) async {
         await settings.setAppFeaturesRaw(

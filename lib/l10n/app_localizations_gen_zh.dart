@@ -14453,7 +14453,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todoEmptyAll => '全部做完了';
 
   @override
-  String get todoEmptyAllHint => '所有没做完的待办都会出现在这里';
+  String get todoEmptyAllHint => '所有没做完的待办与进行中的打卡都会出现在这里';
 
   @override
   String get todoEmptyInbox => '收集箱是空的';
@@ -21375,7 +21375,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get todoHabitNoOverdueNote =>
-      '打卡不会逾期：错过的日子只记为没完成，不会堆进“今天”。打卡项单独显示在今天视图的打卡区，不占待办条数。';
+      '打卡不会逾期：错过的日子只记为没完成，不会堆进“今天”。打卡项单独显示在打卡区，不占待办条数。';
 
   @override
   String get todoHabitMoreIcons => '更多图标';

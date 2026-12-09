@@ -25967,7 +25967,7 @@ abstract class AppLocalizations {
   /// Second line of the empty All view.
   ///
   /// In en, this message translates to:
-  /// **'Every unfinished to-do shows up here'**
+  /// **'Every unfinished to-do and active habit shows up here'**
   String get todoEmptyAllHint;
 
   /// Empty state of the Inbox view.

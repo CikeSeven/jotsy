@@ -392,6 +392,7 @@ class DiaryPreviewContent extends ConsumerWidget {
           appearance: appearance,
           resolved: resolved,
           topPadding: metaAbove ? 10 : 14,
+          selectable: !capturingLongImage && behavior.textSelection,
         ),
       if (metaBelow)
         DiaryPreviewSection(

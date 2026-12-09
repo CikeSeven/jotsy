@@ -49,8 +49,15 @@ class _DiaryReadOnlyShortcutsState extends State<DiaryReadOnlyShortcuts> {
 
   void _onSelection() {
     if (!AppPlatform.isDesktop || !widget.enabled) return;
-    final selection = widget.controller.state.selection;
-    if (selection != null && !selection.isCollapsed) _focus.requestFocus();
+    final state = widget.controller.state;
+    final selection = state.selection;
+    if (selection == null) return;
+    // 选中文字或由用户点击正文触发选区时接管焦点：既支持 Ctrl / ⌘ + C/A，
+    // 也能让标题等外部 AppSelectionArea 失焦收起旧高亮，避免同时残留两处选区。
+    if (!selection.isCollapsed ||
+        state.selectionUpdateReason == af.SelectionUpdateReason.uiEvent) {
+      _focus.requestFocus();
+    }
   }
 
   @override

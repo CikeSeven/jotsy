@@ -286,7 +286,11 @@ class DiaryEditorController extends ChangeNotifier {
 
   af.Document get document => state.document;
   af.Selection? get selection {
-    final current = state.selection ?? _lastSelection;
+    // 只读正文没有输入法与工具栏焦点交接，取消选中（state.selection == null）后
+    // 不回落到旧的 _lastSelection，避免已取消的选区仍被 Ctrl+C 复制或误判。
+    final current = readOnly
+        ? state.selection
+        : (state.selection ?? _lastSelection);
     return current != null && document.nodeAtPath(current.end.path) != null
         ? current
         : null;
@@ -303,8 +307,10 @@ class DiaryEditorController extends ChangeNotifier {
       return;
     }
     if (state.selection != null) {
-      _lastSelection = state.selection;
-      _lastToggledStyle = Map.of(state.toggledStyle);
+      if (!readOnly) {
+        _lastSelection = state.selection;
+        _lastToggledStyle = Map.of(state.toggledStyle);
+      }
       // 段落选择模式里正文没有选区：别处把选区设成非空（撤销 / 重做、
       // 页面动作）即由它接手，退出模式、不再动选区。上游点按落下的选区已在
       // EditorState 里挡掉，到不了这里。

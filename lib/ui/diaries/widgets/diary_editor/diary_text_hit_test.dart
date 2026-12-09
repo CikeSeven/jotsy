@@ -1,7 +1,9 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../../core/database/diary_blocks/diary_blocks_schema.dart';
+import 'diary_rich_text.dart';
 
 /// 文字前面有可点的行首控件（列表标记、待办勾选框、折叠三角、提示块图标）
 /// 的块：横向只认文字本身的左缘之右。
@@ -91,6 +93,123 @@ af.Position? diaryTextPositionAt(
   final length = node.delta?.length ?? 0;
   final offset = selectable.getPositionInOffset(probe).offset;
   return af.Position(path: node.path, offset: offset.clamp(0, length));
+}
+
+/// 判断全局坐标 [global] 是否落在已挂载的非空文字块命中范围内（桌面只读态的
+/// 双击 / 三击选字防误触）。
+///
+/// - 只检查 [roots]（传入虚拟列表当前已挂载块可避免百万字日记全树扫描；缺省时
+///   遍历文档顶层块并跳过未挂载块）及其已挂载子节点；
+/// - 嵌入块（图片、视频、分割线等）、空段落与收起的折叠子块一律不算命中；
+/// - [requireLineHorizontal] 为 false 时（三击选整段），落点在文字块纵向容差
+///   与列宽范围内即命中；为 true 时（双击选词），进一步按该行实际渲染文字的
+///   左右边界校验，避免在短行右侧大片空白或宽屏外侧留白双击时误选行尾词。
+bool diaryHasTextHitAt(
+  af.EditorState state,
+  Offset global, {
+  Iterable<af.Node>? roots,
+  bool requireLineHorizontal = false,
+  double verticalTolerance = 6,
+  double horizontalTolerance = 24,
+}) {
+  bool visit(af.Node node) {
+    final blockContext = node.key.currentContext;
+    if (blockContext == null) return false;
+    final delta = node.delta;
+    final selectable = node.selectable;
+    if (delta != null &&
+        delta.isNotEmpty &&
+        selectable is af.DefaultSelectableMixin) {
+      final forwardKey = (selectable as af.DefaultSelectableMixin).forwardKey;
+      final textRect = _globalRect(forwardKey.currentContext);
+      final blockRect = _globalRect(blockContext);
+      if (textRect != null &&
+          blockRect != null &&
+          global.dy >= textRect.top - verticalTolerance &&
+          global.dy <= textRect.bottom + verticalTolerance) {
+        final columnLeft = _kLeadingControlBlockTypes.contains(node.type)
+            ? textRect.left
+            : blockRect.left;
+        final inColumn =
+            global.dx >= columnLeft - horizontalTolerance &&
+            global.dx <= blockRect.right + horizontalTolerance;
+        if (inColumn) {
+          if (!requireLineHorizontal) return true;
+          final paragraph = _renderParagraphFor(forwardKey);
+          if (paragraph == null) {
+            if (global.dx >= textRect.left - horizontalTolerance &&
+                global.dx <= textRect.right + horizontalTolerance) {
+              return true;
+            }
+          } else if (_hitsRenderedLine(
+            paragraph,
+            textRect,
+            global,
+            horizontalTolerance: horizontalTolerance,
+            verticalTolerance: verticalTolerance,
+          )) {
+            return true;
+          }
+        }
+      }
+    }
+    for (final child in node.children) {
+      if (visit(child)) return true;
+    }
+    return false;
+  }
+
+  for (final node in roots ?? state.document.root.children) {
+    if (visit(node)) return true;
+  }
+  return false;
+}
+
+RenderParagraph? _renderParagraphFor(GlobalKey forwardKey) {
+  final state = forwardKey.currentState;
+  if (state is DiaryRichTextState) {
+    return state.mainRenderParagraph;
+  }
+  final render = forwardKey.currentContext?.findRenderObject();
+  if (render is RenderParagraph) return render;
+  return null;
+}
+
+bool _hitsRenderedLine(
+  RenderParagraph paragraph,
+  Rect textRect,
+  Offset global, {
+  required double horizontalTolerance,
+  required double verticalTolerance,
+}) {
+  if (!paragraph.attached || !paragraph.hasSize) return false;
+  final clamped = Offset(
+    global.dx,
+    global.dy.clamp(textRect.top + 0.5, textRect.bottom - 0.5),
+  );
+  final local = paragraph.globalToLocal(clamped);
+  final position = paragraph.getPositionForOffset(local);
+  var wordRange = paragraph.getWordBoundary(position);
+  if ((!wordRange.isValid || wordRange.isCollapsed) && position.offset > 0) {
+    wordRange = paragraph.getWordBoundary(
+      TextPosition(offset: position.offset - 1),
+    );
+  }
+  if (!wordRange.isValid || wordRange.isCollapsed) return false;
+  final boxes = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: wordRange.start, extentOffset: wordRange.end),
+  );
+  if (boxes.isEmpty) return false;
+  for (final box in boxes) {
+    final rect = box.toRect();
+    if (local.dy >= rect.top - verticalTolerance &&
+        local.dy <= rect.bottom + verticalTolerance &&
+        local.dx >= rect.left - horizontalTolerance &&
+        local.dx <= rect.right + horizontalTolerance) {
+      return true;
+    }
+  }
+  return false;
 }
 
 Rect? _globalRect(BuildContext? context) {

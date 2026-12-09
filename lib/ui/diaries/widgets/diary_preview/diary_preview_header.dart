@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../widgets/image_viewer_hero.dart';
+import '../../../widgets/text_selection_menu/app_selection_area.dart';
 import '../../models/diary_preview_style/diary_preview_style.dart';
 import '../../viewmodels/diary_preview_resolved_style.dart';
 import '../../viewmodels/diary_text_appearance.dart';
@@ -200,12 +201,16 @@ class DiaryPreviewTitle extends StatelessWidget {
     required this.appearance,
     required this.resolved,
     required this.topPadding,
+    this.selectable = false,
   });
 
   final String title;
   final DiaryTextAppearance appearance;
   final DiaryPreviewResolvedStyle resolved;
   final double topPadding;
+
+  /// 允许选择与复制标题文字（长图导出或关闭“长按选择文字”时为 false）。
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +221,7 @@ class DiaryPreviewTitle extends StatelessWidget {
         title: title,
         appearance: appearance,
         resolved: resolved,
+        selectable: selectable,
       ),
     );
   }
@@ -228,20 +234,26 @@ class DiaryPreviewTitleBox extends StatelessWidget {
     required this.title,
     required this.appearance,
     required this.resolved,
+    this.selectable = false,
   });
 
   final String title;
   final DiaryTextAppearance appearance;
   final DiaryPreviewResolvedStyle resolved;
 
+  /// 允许选择与复制标题文字（经 [AppSelectionArea]，离屏长图始终为 false）。
+  final bool selectable;
+
   @override
   Widget build(BuildContext context) {
-    return DiaryPanguText(
+    final text = DiaryPanguText(
       title,
       panguSpacing: appearance.typography.panguSpacing,
       textAlign: diaryPreviewTitleAlign(resolved.style.title),
       style: diaryPreviewTitleTextStyle(context, resolved, appearance),
     );
+    if (!selectable) return text;
+    return AppSelectionArea(child: text);
   }
 }
 

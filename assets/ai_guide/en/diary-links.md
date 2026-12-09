@@ -11,12 +11,15 @@ Diary links let you mention another entry or notebook in the body and get there 
 
 ## Inserting an inline link
 
-- **With @**: type @ at the start of a line or after a space. Suggestions appear by the cursor in two groups, Notebooks and Diaries. Keep typing a diary title or notebook name to filter (Chinese notebook names also match pinyin), then tap one to insert the link. The link text starts as the title or notebook name; you can change it, and it doesn't change when the target is renamed.
+- **With `[[`**: type `[[` in the body. Suggestions appear by the cursor in two groups, Notebooks and Diaries. Keep typing a diary title or notebook name to filter (Chinese notebook names also match pinyin), then tap one to insert an inline link. The link text starts as the title or notebook name; you can change it, and it doesn't change when the target is renamed.
 - **With the Link button** on the toolbar (Ctrl / ⌘ + K on desktop): switch between Web, Diaries and Notebooks at the top of the dialog, then search and pick on the Diaries or Notebooks page. With text selected, the link is added to it; without a selection, the name is inserted. With the cursor inside an existing link, you can change it or tap "Remove link".
+- While editing, long-press (or right-click / select) an inline diary link and choose "To card" from the selection menu to turn it into a card.
 
 ## Inserting a card
 
-Choose "Diary card" or "Notebook card" in the slash menu, then pick the target. A diary card shows the entry's live title, date, excerpt and picture; a notebook card shows the cover and entry count. While editing, tap a card to Open it, "Convert to inline link" or delete it.
+- **With @**: type @ at the start of a line or after a space to pick a notebook or diary and insert it as a card.
+- **With the slash menu**: choose "Diary card" or "Notebook card", then pick the target.
+- A diary card shows the entry's live title, date, excerpt and picture; a notebook card shows the cover and entry count. While editing, tap a card to Open it, "Convert to inline link" or delete it.
 
 ## Opening links
 

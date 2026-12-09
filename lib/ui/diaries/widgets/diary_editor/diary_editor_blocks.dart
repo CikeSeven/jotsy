@@ -43,6 +43,7 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
   void Function(BuildContext, af.Node)? onImageMenu,
   required bool foldLongImages,
   ValueChanged<DiaryLinkTarget>? onOpenLink,
+  bool notebooksEnabled = true,
   VideoPosterCache? videoPosters,
   DiaryTextBackgroundStore? backgroundStore,
   Map<String, af.BlockComponentBuilder> overrides = const {},
@@ -166,6 +167,7 @@ Map<String, af.BlockComponentBuilder> buildDiaryEditorBlocks(
     kDiaryBlockLinkCard: DiaryLinkCardBlockBuilder(
       controller: controller,
       onOpen: onOpenLink ?? (_) {},
+      notebooksEnabled: notebooksEnabled,
     ),
     kDiaryBlockMindMap: DiaryMindMapBlockBuilder(controller: controller),
     // 表格与格子：格内段落经同一份渲染器构建（见 DiaryTableBlock）。

@@ -118,7 +118,7 @@ class DiaryEditorController extends ChangeNotifier {
   /// null 即不能（模板编辑页、只读正文）。见 [DiaryLinkSource]。
   final DiaryLinkSource? linkSource;
 
-  /// 选区菜单（手机选中后浮出的菜单、桌面右键菜单）里的“AI…”：编辑页在
+  /// 选区菜单（手机选中后浮出的菜单、桌面右键菜单）里的“AI 写作”：编辑页在
   /// AI 写作可用时设置，菜单项只在有选中文字、可编辑且它不为 null 时出现。
   VoidCallback? aiSelectionHandler;
 

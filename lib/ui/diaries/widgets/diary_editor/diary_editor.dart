@@ -674,6 +674,7 @@ class _DiaryEditorState extends ConsumerState<DiaryEditor> {
       onImageMenu: widget.onImageMenu,
       foldLongImages: widget.foldLongImages,
       onOpenLink: _openLink,
+      notebooksEnabled: notebooksEnabled,
       videoPosters: widget.videoPosters,
       backgroundStore: _backgroundStore,
       overrides: widget.blockComponentOverrides,

@@ -1,15 +1,19 @@
 package com.jotsy.diary
 
 import android.Manifest
+import android.app.AppOpsManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
+import android.os.Process
 import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
+import java.util.Locale
 import java.util.TimeZone
 
 /**
@@ -27,6 +31,9 @@ data class SystemCalendarAccountInfo(
   val isLocal: Boolean,
   val isAppOwned: Boolean,
   val preferredReminderMethod: Int,
+  internal val isOemSystem: Boolean = false,
+  internal val isThirdPartyWork: Boolean = false,
+  internal val isSpecial: Boolean = false,
 ) {
   fun toMethodMap(): Map<String, Any?> = mapOf(
     "id" to id.toString(),
@@ -94,16 +101,20 @@ data class IncomingCalendarEvent(
  *
  * OEM compatibility safeguards (Xiaomi HyperOS/MIUI, Huawei HarmonyOS/EMUI, OPPO ColorOS,
  * vivo OriginOS, Samsung One UI, AOSP/Pixel):
- * 1. Prefer existing visible primary/system calendars over creating a standalone `LOCAL` calendar
- *    because many Chinese OEM calendar apps hide third-party `LOCAL` calendars or skip alarms on
- *    them by default. Still allow explicit creation or fallback when a device has zero calendars.
- * 2. Always write timed events (`ALL_DAY = 0`) with explicit `EVENT_TIMEZONE`, `HAS_ALARM = 1`,
- *    `AVAILABILITY_FREE`, and explicit rows in `CalendarContract.Reminders`, respecting each
- *    calendar's `ALLOWED_REMINDERS` (`METHOD_ALERT` preferred, `METHOD_DEFAULT` fallback).
- * 3. Tag every created event with `CUSTOM_APP_PACKAGE` + `CUSTOM_APP_URI = jotsy://calendar-reminder/<key>`
- *    plus a local persisted map so reconciliation can update/clean cleanly and NEVER touch any
- *    non-Jotsy user event.
- * 4. Delete events through standard `Events.CONTENT_URI` (not `CALLER_IS_SYNCADAPTER`) so synced
+ * 1. Exclude virtual/non-schedule feeds (birthday, contacts, holiday) and prefer existing visible
+ *    primary / OEM system / built-in local calendars over third-party work accounts or creating a
+ *    standalone `LOCAL` calendar (many Chinese OEM calendar apps hide third-party `LOCAL` calendars
+ *    or skip alarms on them by default). Dedicated creation only uses `ACCOUNT_TYPE_LOCAL` so AOSP
+ *    stale-account cleanup never wipes synced events.
+ * 2. Check both runtime permissions and `AppOpsManager` (`OPSTR_READ_CALENDAR` /
+ *    `OPSTR_WRITE_CALENDAR`) to detect Xiaomi MIUI/HyperOS blank-pass or silent AppOps blocks.
+ * 3. Always write timed events (`ALL_DAY = 0`) with explicit `EVENT_TIMEZONE`, `STATUS_CONFIRMED`,
+ *    `HAS_ALARM = 1`, `AVAILABILITY_FREE`, and explicit rows in `CalendarContract.Reminders`,
+ *    respecting `ALLOWED_REMINDERS` (`METHOD_ALERT` -> `METHOD_DEFAULT` -> `METHOD_ALARM`).
+ * 4. Tag created events with `CUSTOM_APP_PACKAGE` + `CUSTOM_APP_URI = jotsy://calendar-reminder/<key>`
+ *    (retrying without custom columns if a customized ROM rejects them) plus a local persisted map
+ *    so reconciliation updates/cleans cleanly and NEVER touches non-Jotsy user events.
+ * 5. Delete events through standard `Events.CONTENT_URI` (not `CALLER_IS_SYNCADAPTER`) so synced
  *    cloud calendars propagate deletions properly instead of resurrecting deleted items.
  */
 object TodoSystemCalendarManager {
@@ -112,11 +123,54 @@ object TodoSystemCalendarManager {
   internal const val CUSTOM_URI_PREFIX = "jotsy://calendar-reminder/"
   private val syncLock = Any()
 
-  fun hasPermissions(context: Context): Boolean {
+  internal fun hasRuntimePermissions(context: Context): Boolean {
     val read = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR)
     val write = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR)
     return read == PackageManager.PERMISSION_GRANTED && write == PackageManager.PERMISSION_GRANTED
   }
+
+  /**
+   * Detects OEM privacy overrides (e.g. Xiaomi MIUI / HyperOS AppOps `MODE_IGNORED` or blank-pass
+   * policies, vivo / OPPO silent revocations) where runtime `checkSelfPermission` reports GRANTED
+   * while system AppOps silently blocks reading or writing the CalendarProvider.
+   */
+  internal fun isBlockedByAppOps(context: Context): Boolean {
+    if (!hasRuntimePermissions(context)) return false
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+    val uid = Process.myUid()
+    val pkg = context.packageName
+    return isAppOpBlocked(appOps, AppOpsManager.OPSTR_READ_CALENDAR, uid, pkg) ||
+      isAppOpBlocked(appOps, AppOpsManager.OPSTR_WRITE_CALENDAR, uid, pkg)
+  }
+
+  @Suppress("DEPRECATION")
+  private fun isAppOpBlocked(
+    appOps: AppOpsManager,
+    op: String,
+    uid: Int,
+    packageName: String,
+  ): Boolean {
+    val mode = try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        appOps.unsafeCheckOpNoThrow(op, uid, packageName)
+      } else {
+        appOps.checkOpNoThrow(op, uid, packageName)
+      }
+    } catch (_: Throwable) {
+      // Never falsely lock out a device if a custom ROM throws from AppOps lookup.
+      return false
+    }
+    return when (mode) {
+      AppOpsManager.MODE_ALLOWED,
+      AppOpsManager.MODE_DEFAULT -> false
+      else -> {
+        !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mode == AppOpsManager.MODE_FOREGROUND)
+      }
+    }
+  }
+
+  fun hasPermissions(context: Context): Boolean =
+    hasRuntimePermissions(context) && !isBlockedByAppOps(context)
 
   fun listWritableCalendars(context: Context): List<SystemCalendarAccountInfo> {
     if (!hasPermissions(context)) return emptyList()
@@ -127,7 +181,11 @@ object TodoSystemCalendarManager {
 
     return rows.map { row ->
       val appOwned = row.isAppOwned || (storedAppCalId > 0L && row.id == storedAppCalId)
-      if (appOwned != row.isAppOwned) row.copy(isAppOwned = true) else row
+      if (appOwned != row.isAppOwned) {
+        row.copy(isAppOwned = true, isSpecial = false, isOemSystem = false)
+      } else {
+        row
+      }
     }.sortedWith(calendarComparator)
   }
 
@@ -147,28 +205,28 @@ object TodoSystemCalendarManager {
       return listWritableCalendars(context).firstOrNull { it.id == existing.id } ?: existing
     }
 
-    // Try standard ACCOUNT_TYPE_LOCAL first; some OEM ROMs reject "LOCAL" so fall back to packageName.
-    val accountTypes = listOf(CalendarContract.ACCOUNT_TYPE_LOCAL, context.packageName)
-    for (accountType in accountTypes) {
-      val createdId = insertLocalCalendar(context, safeName, colorValue, accountType)
-      if (createdId != null && createdId > 0L) {
-        TodoSystemCalendarStore.saveAppCalendarId(context, createdId)
-        val found = listWritableCalendars(context).firstOrNull { it.id == createdId }
-        if (found != null) return found
-        return SystemCalendarAccountInfo(
-          id = createdId,
-          name = safeName,
-          accountName = APP_ACCOUNT_NAME,
-          accountType = accountType,
-          colorValue = colorValue,
-          isPrimary = false,
-          visible = true,
-          syncEvents = true,
-          isLocal = true,
-          isAppOwned = true,
-          preferredReminderMethod = CalendarContract.Reminders.METHOD_ALERT,
-        )
-      }
+    // Only use ACCOUNT_TYPE_LOCAL ("LOCAL"): AOSP CalendarProvider2's stale-account cleanup
+    // automatically deletes calendars with custom account types that have no registered
+    // AccountManager authenticator (which would wipe synced reminders after a sync or reboot).
+    val accountType = CalendarContract.ACCOUNT_TYPE_LOCAL
+    val createdId = insertLocalCalendar(context, safeName, colorValue, accountType)
+    if (createdId != null && createdId > 0L) {
+      TodoSystemCalendarStore.saveAppCalendarId(context, createdId)
+      val found = listWritableCalendars(context).firstOrNull { it.id == createdId }
+      if (found != null) return found
+      return SystemCalendarAccountInfo(
+        id = createdId,
+        name = safeName,
+        accountName = APP_ACCOUNT_NAME,
+        accountType = accountType,
+        colorValue = colorValue,
+        isPrimary = false,
+        visible = true,
+        syncEvents = true,
+        isLocal = true,
+        isAppOwned = true,
+        preferredReminderMethod = CalendarContract.Reminders.METHOD_ALERT,
+      )
     }
     return null
   }
@@ -315,6 +373,9 @@ object TodoSystemCalendarManager {
     }
 
     TodoSystemCalendarStore.saveRecords(context, nextStored)
+    if (desiredByKey.isNotEmpty() && nextStored.isEmpty()) {
+      throw IllegalStateException("calendar_write_failed")
+    }
     return mapOf(
       "syncedCount" to nextStored.size,
       "createdCount" to createdCount,
@@ -397,6 +458,7 @@ object TodoSystemCalendarManager {
   ): List<SystemCalendarAccountInfo>? {
     val projection = buildList {
       add(CalendarContract.Calendars._ID)
+      add(CalendarContract.Calendars.NAME)
       add(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
       add(CalendarContract.Calendars.ACCOUNT_NAME)
       add(CalendarContract.Calendars.ACCOUNT_TYPE)
@@ -447,6 +509,7 @@ object TodoSystemCalendarManager {
     val id = cursor.getLong(idIndex)
     if (id <= 0L) return null
 
+    val internalName = cursor.stringOrEmpty(CalendarContract.Calendars.NAME)
     val displayName = cursor.stringOrEmpty(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
     val accountName = cursor.stringOrEmpty(CalendarContract.Calendars.ACCOUNT_NAME)
     val accountType = cursor.stringOrEmpty(CalendarContract.Calendars.ACCOUNT_TYPE)
@@ -457,11 +520,27 @@ object TodoSystemCalendarManager {
     val isPrimary = cursor.intOrDefault(CalendarContract.Calendars.IS_PRIMARY, 0) != 0
     val allowedReminders = cursor.stringOrEmpty(CalendarContract.Calendars.ALLOWED_REMINDERS)
 
+    val isAppOwned = accountName == APP_ACCOUNT_NAME &&
+      (accountType == CalendarContract.ACCOUNT_TYPE_LOCAL || accountType == context.packageName)
+    if (!isAppOwned && isHardExcludedVirtualCalendar(accountName, accountType)) {
+      return null
+    }
+
     val isLocal = accountType.equals(CalendarContract.ACCOUNT_TYPE_LOCAL, ignoreCase = true) ||
       accountType == context.packageName ||
       accountType.contains("local", ignoreCase = true)
-    val isAppOwned = accountName == APP_ACCOUNT_NAME &&
-      (accountType == CalendarContract.ACCOUNT_TYPE_LOCAL || accountType == context.packageName)
+    val isSpecial = !isAppOwned && !isPrimary && isSpecialAuxiliaryCalendar(
+      internalName = internalName,
+      displayName = displayName,
+      accountName = accountName,
+      accountType = accountType,
+    )
+    val isOemSystem = !isAppOwned && !isSpecial && isOemSystemCalendar(
+      accountName = accountName,
+      accountType = accountType,
+      isLocal = isLocal,
+    )
+    val isThirdPartyWork = !isAppOwned && !isOemSystem && isThirdPartyWorkCalendar(accountType)
 
     val resolvedName = displayName.ifEmpty { accountName.ifEmpty { "Calendar #$id" } }
     return SystemCalendarAccountInfo(
@@ -476,7 +555,52 @@ object TodoSystemCalendarManager {
       isLocal = isLocal,
       isAppOwned = isAppOwned,
       preferredReminderMethod = resolveReminderMethod(allowedReminders),
+      isOemSystem = isOemSystem,
+      isThirdPartyWork = isThirdPartyWork,
+      isSpecial = isSpecial,
     )
+  }
+
+  private fun isHardExcludedVirtualCalendar(accountName: String, accountType: String): Boolean {
+    val nameLower = accountName.lowercase(Locale.ROOT)
+    val typeLower = accountType.lowercase(Locale.ROOT)
+    if (nameLower.contains("#contacts@group.v.calendar.google.com") ||
+      nameLower.contains("#holiday@group.v.calendar.google.com") ||
+      nameLower.contains("#weeknum@group.v.calendar.google.com")
+    ) {
+      return true
+    }
+    return HARD_EXCLUDED_ACCOUNT_TYPE_TOKENS.any { typeLower.contains(it) }
+  }
+
+  private fun isSpecialAuxiliaryCalendar(
+    internalName: String,
+    displayName: String,
+    accountName: String,
+    accountType: String,
+  ): Boolean {
+    val idBlob = "${internalName.lowercase(Locale.ROOT)} ${accountName.lowercase(Locale.ROOT)} ${accountType.lowercase(Locale.ROOT)}"
+    if (SPECIAL_IDENTIFIER_TOKENS.any { idBlob.contains(it) }) return true
+    val displayLower = displayName.lowercase(Locale.ROOT)
+    return SPECIAL_DISPLAY_TOKENS.any { displayLower.contains(it) }
+  }
+
+  private fun isOemSystemCalendar(
+    accountName: String,
+    accountType: String,
+    isLocal: Boolean,
+  ): Boolean {
+    val typeLower = accountType.lowercase(Locale.ROOT)
+    if (OEM_SYSTEM_ACCOUNT_TYPE_TOKENS.any { typeLower.contains(it) }) return true
+    if (!isLocal) return false
+    val nameLower = accountName.lowercase(Locale.ROOT)
+    return nameLower != APP_ACCOUNT_NAME &&
+      OEM_DEFAULT_LOCAL_ACCOUNT_NAMES.any { nameLower == it || nameLower.contains(it) }
+  }
+
+  private fun isThirdPartyWorkCalendar(accountType: String): Boolean {
+    val typeLower = accountType.lowercase(Locale.ROOT)
+    return THIRD_PARTY_WORK_ACCOUNT_TYPES.any { typeLower.contains(it) }
   }
 
   private fun resolveReminderMethod(allowedReminders: String): Int {
@@ -487,6 +611,8 @@ object TodoSystemCalendarManager {
         CalendarContract.Reminders.METHOD_ALERT
       methods.contains(CalendarContract.Reminders.METHOD_DEFAULT) ->
         CalendarContract.Reminders.METHOD_DEFAULT
+      methods.contains(CalendarContract.Reminders.METHOD_ALARM) ->
+        CalendarContract.Reminders.METHOD_ALARM
       else -> CalendarContract.Reminders.METHOD_DEFAULT
     }
   }
@@ -627,18 +753,41 @@ object TodoSystemCalendarManager {
     event: IncomingCalendarEvent,
     calendar: SystemCalendarAccountInfo,
   ): Long? {
-    val values = buildEventValues(context, event, calendar.id)
-    val eventId = try {
-      context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
-        ?.lastPathSegment
-        ?.toLongOrNull()
-    } catch (error: Exception) {
-      Log.w(TAG, "Inserting calendar event ${event.syncKey} failed.", error)
-      null
-    } ?: return null
+    val eventId = tryInsertEventValues(
+      context = context,
+      values = buildEventValues(context, event, calendar.id, includeCustomAppTags = true),
+      syncKey = event.syncKey,
+    ) ?: tryInsertEventValues(
+      context = context,
+      values = buildEventValues(context, event, calendar.id, includeCustomAppTags = false),
+      syncKey = event.syncKey,
+    ) ?: return null
 
-    replaceReminders(context, eventId, event.alarmOffsetsMinutes, calendar.preferredReminderMethod)
+    if (event.alarmOffsetsMinutes.isNotEmpty()) {
+      val remindersOk = replaceReminders(
+        context = context,
+        eventId = eventId,
+        offsetsMinutes = event.alarmOffsetsMinutes,
+        preferredMethod = calendar.preferredReminderMethod,
+      )
+      if (!remindersOk) {
+        Log.w(TAG, "Inserted event $eventId (${event.syncKey}), but all reminder rows failed.")
+      }
+    }
     return eventId
+  }
+
+  private fun tryInsertEventValues(
+    context: Context,
+    values: ContentValues,
+    syncKey: String,
+  ): Long? = try {
+    context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
+      ?.lastPathSegment
+      ?.toLongOrNull()
+  } catch (error: Exception) {
+    Log.w(TAG, "Inserting calendar event $syncKey failed.", error)
+    null
   }
 
   private fun updateEvent(
@@ -648,22 +797,47 @@ object TodoSystemCalendarManager {
     calendar: SystemCalendarAccountInfo,
   ): Boolean {
     val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
-    val values = buildEventValues(context, event, calendar.id)
-    val rows = try {
-      context.contentResolver.update(uri, values, null, null)
-    } catch (error: Exception) {
-      Log.w(TAG, "Updating calendar event $eventId failed.", error)
-      return false
-    }
+    val rows = tryUpdateEventValues(
+      context = context,
+      uri = uri,
+      values = buildEventValues(context, event, calendar.id, includeCustomAppTags = true),
+      eventId = eventId,
+    ) ?: tryUpdateEventValues(
+      context = context,
+      uri = uri,
+      values = buildEventValues(context, event, calendar.id, includeCustomAppTags = false),
+      eventId = eventId,
+    ) ?: return false
     if (rows <= 0) return false
-    replaceReminders(context, eventId, event.alarmOffsetsMinutes, calendar.preferredReminderMethod)
+    val remindersOk = replaceReminders(
+      context = context,
+      eventId = eventId,
+      offsetsMinutes = event.alarmOffsetsMinutes,
+      preferredMethod = calendar.preferredReminderMethod,
+    )
+    if (!remindersOk && event.alarmOffsetsMinutes.isNotEmpty()) {
+      Log.w(TAG, "Updated event $eventId (${event.syncKey}), but all reminder rows failed.")
+    }
     return true
+  }
+
+  private fun tryUpdateEventValues(
+    context: Context,
+    uri: Uri,
+    values: ContentValues,
+    eventId: Long,
+  ): Int? = try {
+    context.contentResolver.update(uri, values, null, null)
+  } catch (error: Exception) {
+    Log.w(TAG, "Updating calendar event $eventId failed.", error)
+    null
   }
 
   private fun buildEventValues(
     context: Context,
     event: IncomingCalendarEvent,
     calendarId: Long,
+    includeCustomAppTags: Boolean,
   ): ContentValues = ContentValues().apply {
     put(CalendarContract.Events.CALENDAR_ID, calendarId)
     put(CalendarContract.Events.TITLE, event.title)
@@ -672,10 +846,13 @@ object TodoSystemCalendarManager {
     put(CalendarContract.Events.DTEND, event.endAtMillis)
     put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
     put(CalendarContract.Events.ALL_DAY, 0)
+    put(CalendarContract.Events.STATUS, CalendarContract.Events.STATUS_CONFIRMED)
     put(CalendarContract.Events.HAS_ALARM, if (event.alarmOffsetsMinutes.isNotEmpty()) 1 else 0)
     put(CalendarContract.Events.AVAILABILITY, CalendarContract.Events.AVAILABILITY_FREE)
-    put(CalendarContract.Events.CUSTOM_APP_PACKAGE, context.packageName)
-    put(CalendarContract.Events.CUSTOM_APP_URI, "$CUSTOM_URI_PREFIX${event.syncKey}")
+    if (includeCustomAppTags) {
+      put(CalendarContract.Events.CUSTOM_APP_PACKAGE, context.packageName)
+      put(CalendarContract.Events.CUSTOM_APP_URI, "$CUSTOM_URI_PREFIX${event.syncKey}")
+    }
   }
 
   private fun replaceReminders(
@@ -683,7 +860,7 @@ object TodoSystemCalendarManager {
     eventId: Long,
     offsetsMinutes: List<Int>,
     preferredMethod: Int,
-  ) {
+  ): Boolean {
     try {
       context.contentResolver.delete(
         CalendarContract.Reminders.CONTENT_URI,
@@ -693,12 +870,27 @@ object TodoSystemCalendarManager {
     } catch (error: Exception) {
       Log.w(TAG, "Clearing reminders for event $eventId failed.", error)
     }
+    if (offsetsMinutes.isEmpty()) return true
+    val fallbackChain = listOf(
+      preferredMethod,
+      CalendarContract.Reminders.METHOD_DEFAULT,
+      CalendarContract.Reminders.METHOD_ALARM,
+    ).distinct()
+    var insertedAny = false
     for (minutes in offsetsMinutes) {
-      val inserted = insertSingleReminder(context, eventId, minutes, preferredMethod)
-      if (!inserted && preferredMethod != CalendarContract.Reminders.METHOD_DEFAULT) {
-        insertSingleReminder(context, eventId, minutes, CalendarContract.Reminders.METHOD_DEFAULT)
+      var inserted = false
+      for (method in fallbackChain) {
+        if (insertSingleReminder(context, eventId, minutes, method)) {
+          inserted = true
+          insertedAny = true
+          break
+        }
+      }
+      if (!inserted) {
+        Log.w(TAG, "All reminder methods failed for event $eventId (minutes=$minutes).")
       }
     }
+    return insertedAny
   }
 
   private fun insertSingleReminder(
@@ -744,16 +936,113 @@ object TodoSystemCalendarManager {
 
   private val calendarComparator = Comparator<SystemCalendarAccountInfo> { a, b ->
     fun rank(info: SystemCalendarAccountInfo): Int = when {
-      info.isPrimary && info.visible && !info.isAppOwned -> 0
-      info.visible && info.syncEvents && !info.isLocal && !info.isAppOwned -> 1
-      info.visible && !info.isAppOwned -> 2
-      info.visible && info.isAppOwned -> 3
-      !info.isAppOwned -> 4
-      else -> 5
+      info.visible && info.isPrimary && !info.isSpecial && !info.isAppOwned && !info.isThirdPartyWork -> 0
+      info.visible && info.isOemSystem && !info.isSpecial && !info.isAppOwned -> 1
+      info.visible && info.isLocal && !info.isSpecial && !info.isAppOwned -> 2
+      info.visible && info.syncEvents && !info.isThirdPartyWork && !info.isSpecial && !info.isAppOwned -> 3
+      info.visible && !info.isSpecial && !info.isAppOwned -> 4
+      info.visible && info.isAppOwned -> 5
+      !info.isSpecial && !info.isAppOwned -> 6
+      else -> 7
     }
     val byRank = rank(a).compareTo(rank(b))
-    if (byRank != 0) byRank else a.id.compareTo(b.id)
+    if (byRank != 0) return@Comparator byRank
+    val bySync = b.syncEvents.compareTo(a.syncEvents)
+    if (bySync != 0) return@Comparator bySync
+    val byPrimary = b.isPrimary.compareTo(a.isPrimary)
+    if (byPrimary != 0) byPrimary else a.id.compareTo(b.id)
   }
+
+  private val HARD_EXCLUDED_ACCOUNT_TYPE_TOKENS = listOf(
+    "birthday",
+    "holiday",
+    "contact",
+    "subscription",
+    "weather",
+    "almanac",
+    "constellation",
+  )
+
+  private val SPECIAL_IDENTIFIER_TOKENS = listOf(
+    "birthday",
+    "birthdays",
+    "holiday",
+    "holidays",
+    "anniversary",
+    "lunar",
+    "almanac",
+    "subscription",
+    "contacts",
+    "weather",
+    "constellation",
+    "festival",
+    "class_schedule",
+  )
+
+  private val SPECIAL_DISPLAY_TOKENS = listOf(
+    "生日",
+    "联系人",
+    "节假日",
+    "黄历",
+    "纪念日",
+    "天气",
+    "星座",
+    "订阅",
+    "birthdays",
+    "holidays",
+    "contacts",
+  )
+
+  private val OEM_SYSTEM_ACCOUNT_TYPE_TOKENS = listOf(
+    "com.xiaomi",
+    "com.miui",
+    "miui",
+    "xiaomi",
+    "com.vivo",
+    "com.bbk",
+    "vivo",
+    "com.coloros",
+    "com.oppo",
+    "com.heytap",
+    "com.oneplus",
+    "com.oplus",
+    "com.realme",
+    "com.huawei",
+    "com.android.huawei",
+    "com.hihonor",
+    "com.honor",
+    "com.osp.app.signin",
+    "com.samsung",
+    "samsung",
+    "com.meizu",
+    "com.lenovo",
+    "com.zui",
+  )
+
+  private val OEM_DEFAULT_LOCAL_ACCOUNT_NAMES = listOf(
+    "account_name_local",
+    "phone",
+    "my calendar",
+    "local calendar",
+    "pc sync",
+    "本地日历",
+    "我的手机",
+    "手机日历",
+  )
+
+  private val THIRD_PARTY_WORK_ACCOUNT_TYPES = listOf(
+    "dingtalk",
+    "alibaba.android.rimet",
+    "feishu",
+    "lark",
+    "wework",
+    "wxwork",
+    "tencent.wework",
+    "exchange",
+    "activesync",
+    "microsoft.office",
+    "microsoft.outlook",
+  )
 
   private fun Cursor.stringOrEmpty(column: String): String {
     val index = getColumnIndex(column)

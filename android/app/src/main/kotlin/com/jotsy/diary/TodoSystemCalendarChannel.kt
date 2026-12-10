@@ -55,15 +55,33 @@ class TodoSystemCalendarChannel(
     pendingPermissionResult = null
     if (result == null) return true
 
+    // Interrupted / cancelled system dialog (empty arrays per Android contract): never treat as
+    // permanently denied.
+    if (permissions.isEmpty() || grantResults.isEmpty()) {
+      result.success(currentPermissionStatus())
+      return true
+    }
+
+    val readGrantedInResult = permissions.indices.any { index ->
+      permissions[index] == Manifest.permission.READ_CALENDAR &&
+        grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+    }
+    val writeGrantedInResult = permissions.indices.any { index ->
+      permissions[index] == Manifest.permission.WRITE_CALENDAR &&
+        grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+    }
+    val blockedByAppOps = TodoSystemCalendarManager.isBlockedByAppOps(context)
     val granted = TodoSystemCalendarManager.hasPermissions(context) ||
-      (permissions.isNotEmpty() &&
-        grantResults.isNotEmpty() &&
-        grantResults.all { it == PackageManager.PERMISSION_GRANTED })
+      (readGrantedInResult && writeGrantedInResult && !blockedByAppOps)
     if (granted) {
       result.success("granted")
       return true
     }
-    result.success(deniedStatus())
+    if (blockedByAppOps) {
+      result.success("permanentlyDenied")
+      return true
+    }
+    result.success(deniedStatusAfterRequest())
     return true
   }
 
@@ -132,14 +150,18 @@ class TodoSystemCalendarChannel(
 
   private fun currentPermissionStatus(): String {
     if (TodoSystemCalendarManager.hasPermissions(context)) return "granted"
-    return if (TodoSystemCalendarStore.wasPermissionRequested(context)) {
-      deniedStatus()
-    } else {
-      "denied"
-    }
+    // Runtime permission is granted yet OEM AppOps (e.g. Xiaomi MIUI / HyperOS blank-pass or
+    // silent write revocation) blocks calendar access: re-requesting via ActivityCompat is a no-op,
+    // so guide directly to App Settings.
+    if (TodoSystemCalendarManager.isBlockedByAppOps(context)) return "permanentlyDenied"
+    // Return "denied" (not preemptively "permanentlyDenied") so Android 11+ / MIUI / vivo
+    // "Ask every time" or dismissed first-time prompts still get a real system dialog when the
+    // user taps Enable; if truly permanently denied, requestPermissions resolves in ~10ms with
+    // "permanentlyDenied" and offers/opens App Settings immediately.
+    return "denied"
   }
 
-  private fun deniedStatus(): String {
+  private fun deniedStatusAfterRequest(): String {
     val activity = activityProvider() ?: return "denied"
     val canAskAgain =
       ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CALENDAR) ||
@@ -154,6 +176,10 @@ class TodoSystemCalendarChannel(
   private fun requestCalendarPermissions(result: MethodChannel.Result) {
     if (TodoSystemCalendarManager.hasPermissions(context)) {
       result.success("granted")
+      return
+    }
+    if (TodoSystemCalendarManager.isBlockedByAppOps(context)) {
+      result.success("permanentlyDenied")
       return
     }
     val activity = activityProvider()

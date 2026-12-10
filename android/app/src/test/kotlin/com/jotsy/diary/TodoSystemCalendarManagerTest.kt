@@ -1,14 +1,18 @@
 package com.jotsy.diary
 
 import android.Manifest
+import android.app.Activity
+import android.app.AppOpsManager
 import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Process
 import android.provider.CalendarContract
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.FlutterException
@@ -18,7 +22,9 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +60,19 @@ class TodoSystemCalendarManagerTest {
 
   @After
   fun tearDown() {
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+    shadowOf(appOps).setMode(
+      AppOpsManager.OPSTR_READ_CALENDAR,
+      Process.myUid(),
+      context.packageName,
+      AppOpsManager.MODE_ALLOWED,
+    )
+    shadowOf(appOps).setMode(
+      AppOpsManager.OPSTR_WRITE_CALENDAR,
+      Process.myUid(),
+      context.packageName,
+      AppOpsManager.MODE_ALLOWED,
+    )
     context.getSharedPreferences(TodoSystemCalendarStore.PREFS_NAME, Context.MODE_PRIVATE)
       .edit()
       .clear()
@@ -321,6 +340,278 @@ class TodoSystemCalendarManagerTest {
     }
   }
 
+  @Test
+  fun `OEM ranking prefers Xiaomi and vivo built-in calendars over work or special calendars`() {
+    // Hard-excluded virtual calendars (even when ROM marks CAL_ACCESS_OWNER).
+    provider.addCalendar(
+      id = 1L,
+      name = "Xiaomi Birthdays",
+      accountName = "birthday",
+      accountType = "com.xiaomi.calendar.birthday",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+    )
+    provider.addCalendar(
+      id = 2L,
+      name = "Contacts",
+      accountName = "addressbook#contacts@group.v.calendar.google.com",
+      accountType = "com.google",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+    )
+    // Special auxiliary calendar (writable local feed that should sink to the bottom).
+    provider.addCalendar(
+      id = 3L,
+      name = "中国节假日",
+      accountName = "account_name_holiday",
+      accountType = CalendarContract.ACCOUNT_TYPE_LOCAL,
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+    )
+    // Third-party work collaboration accounts (DingTalk & Feishu).
+    provider.addCalendar(
+      id = 4L,
+      name = "钉钉日程",
+      accountName = "staff@corp.cn",
+      accountType = "com.alibaba.android.rimet",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+      syncEvents = 1,
+    )
+    provider.addCalendar(
+      id = 5L,
+      name = "飞书日历",
+      accountName = "staff@lark.cn",
+      accountType = "com.ss.android.lark",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+      syncEvents = 1,
+    )
+    // Built-in Xiaomi local calendar (no IS_PRIMARY flag, typical on MIUI / HyperOS).
+    provider.addCalendar(
+      id = 6L,
+      name = "我的日历",
+      accountName = "account_name_local",
+      accountType = CalendarContract.ACCOUNT_TYPE_LOCAL,
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+      syncEvents = 1,
+    )
+    // Built-in vivo cloud calendar (no IS_PRIMARY flag).
+    provider.addCalendar(
+      id = 7L,
+      name = "vivo 日历",
+      accountName = "vivo_user",
+      accountType = "com.vivo.account",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+      syncEvents = 1,
+    )
+
+    val writable = TodoSystemCalendarManager.listWritableCalendars(context)
+    // Hard-excluded birthday & contacts calendars are absent.
+    assertFalse(writable.any { it.id == 1L || it.id == 2L })
+    // Built-in OEM calendars come first, ahead of DingTalk/Feishu, and Holiday sinks last.
+    assertEquals(listOf(6L, 7L, 4L, 5L, 3L), writable.map { it.id })
+  }
+
+  @Test
+  fun `vivo plain local calendar still ranks ahead of third-party work calendars`() {
+    provider.addCalendar(
+      id = 11L,
+      name = "企业微信",
+      accountName = "corp@wework",
+      accountType = "com.tencent.wework",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+      syncEvents = 1,
+    )
+    provider.addCalendar(
+      id = 12L,
+      name = "本地账户",
+      accountName = "Local",
+      accountType = CalendarContract.ACCOUNT_TYPE_LOCAL,
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 0,
+      syncEvents = 1,
+    )
+
+    val writable = TodoSystemCalendarManager.listWritableCalendars(context)
+    assertEquals(listOf(12L, 11L), writable.map { it.id })
+  }
+
+  @Test
+  fun `AppOps silent block like Xiaomi blank pass reports permanentlyDenied and blocks reconcile`() {
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+    shadowOf(appOps).setMode(
+      AppOpsManager.OPSTR_WRITE_CALENDAR,
+      Process.myUid(),
+      context.packageName,
+      AppOpsManager.MODE_IGNORED,
+    )
+
+    assertTrue(TodoSystemCalendarManager.isBlockedByAppOps(context))
+    assertFalse(TodoSystemCalendarManager.hasPermissions(context))
+
+    val messenger = AsyncTestChannelMessenger()
+    val channel = TodoSystemCalendarChannel(context, messenger, activityProvider = { null })
+    try {
+      assertEquals("permanentlyDenied", messenger.call("checkPermission"))
+      assertEquals("permanentlyDenied", messenger.call("requestPermission"))
+    } finally {
+      channel.dispose()
+    }
+
+    try {
+      TodoSystemCalendarManager.reconcile(
+        context = context,
+        events = listOf(sampleEvent()),
+        preferredCalendarId = null,
+        appCalendarName = "Jotsy",
+        appCalendarColor = 0xFF1E6586.toInt(),
+        allowCreateFallbackCalendar = true,
+      )
+      fail("Expected SecurityException when AppOps blocks WRITE_CALENDAR")
+    } catch (_: SecurityException) {
+      // Expected.
+    }
+  }
+
+  @Test
+  fun `partial permission callback grant is never treated as granted`() {
+    shadowOf(context).denyPermissions(
+      Manifest.permission.READ_CALENDAR,
+      Manifest.permission.WRITE_CALENDAR,
+    )
+    val activity = Robolectric.buildActivity(Activity::class.java).create().get()
+    val messenger = AsyncTestChannelMessenger()
+    val channel = TodoSystemCalendarChannel(context, messenger, activityProvider = { activity })
+    try {
+      // Simulate OEM returning only READ_CALENDAR=GRANTED (missing WRITE_CALENDAR).
+      val partialStatus = messenger.callAsyncAndTrigger("requestPermission") {
+        channel.onRequestPermissionsResult(
+          TodoSystemCalendarChannel.PERMISSION_REQUEST_CODE,
+          arrayOf(Manifest.permission.READ_CALENDAR),
+          intArrayOf(PackageManager.PERMISSION_GRANTED),
+        )
+      }
+      assertTrue(partialStatus != "granted")
+
+      // Subsequent checkPermission remains "denied" so OEM "Ask every time" can still prompt.
+      assertEquals("denied", messenger.call("checkPermission"))
+
+      // Empty arrays (interrupted dialog) must not report permanentlyDenied.
+      val cancelledStatus = messenger.callAsyncAndTrigger("requestPermission") {
+        channel.onRequestPermissionsResult(
+          TodoSystemCalendarChannel.PERMISSION_REQUEST_CODE,
+          emptyArray(),
+          IntArray(0),
+        )
+      }
+      assertEquals("denied", cancelledStatus)
+    } finally {
+      channel.dispose()
+    }
+  }
+
+  @Test
+  fun `createAppCalendar never falls back to packageName when LOCAL calendar creation is rejected`() {
+    provider.rejectCalendarAccountTypes.add(CalendarContract.ACCOUNT_TYPE_LOCAL)
+
+    val created = TodoSystemCalendarManager.createAppCalendar(context, "Jotsy", 0xFF1E6586.toInt())
+    assertNull(created)
+    assertTrue(provider.calendars.isEmpty())
+  }
+
+  @Test
+  fun `insert and update retry without CUSTOM_APP columns and reminders fall back to METHOD_ALARM`() {
+    provider.addCalendar(
+      id = 50L,
+      name = "OEM Custom Cal",
+      accountName = "oem_local",
+      accountType = "com.xiaomi.account",
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 1,
+      allowedReminders = "0,1,4",
+    )
+    provider.rejectCustomAppColumns = true
+    provider.rejectReminderMethods.addAll(
+      listOf(
+        CalendarContract.Reminders.METHOD_ALERT,
+        CalendarContract.Reminders.METHOD_DEFAULT,
+      ),
+    )
+
+    val first = TodoSystemCalendarManager.reconcile(
+      context = context,
+      events = listOf(sampleEvent(alarmOffsetsMinutes = listOf(5))),
+      preferredCalendarId = 50L,
+      appCalendarName = "Jotsy",
+      appCalendarColor = 0xFF1E6586.toInt(),
+      allowCreateFallbackCalendar = false,
+    )
+    assertEquals(1, first["syncedCount"])
+    assertEquals(1, first["createdCount"])
+
+    val managedId = TodoSystemCalendarStore.loadRecords(context).values.single().eventId
+    val stored = provider.events[managedId]!!
+    assertNull(stored.getAsString(CalendarContract.Events.CUSTOM_APP_PACKAGE))
+    assertEquals(CalendarContract.Events.STATUS_CONFIRMED, stored.getAsInteger(CalendarContract.Events.STATUS))
+    val reminder = provider.remindersFor(managedId).single()
+    assertEquals(CalendarContract.Reminders.METHOD_ALARM, reminder.method)
+    assertEquals(5, reminder.minutes)
+
+    // In-place update also succeeds via local store + fallback without CUSTOM_APP_* columns.
+    val updated = TodoSystemCalendarManager.reconcile(
+      context = context,
+      events = listOf(sampleEvent(title = "Updated on OEM", alarmOffsetsMinutes = listOf(10), fingerprint = "fp-oem-2")),
+      preferredCalendarId = 50L,
+      appCalendarName = "Jotsy",
+      appCalendarColor = 0xFF1E6586.toInt(),
+      allowCreateFallbackCalendar = false,
+    )
+    assertEquals(1, updated["updatedCount"])
+    assertEquals("Updated on OEM", provider.events[managedId]!!.getAsString(CalendarContract.Events.TITLE))
+  }
+
+  @Test
+  fun `reconcile throws calendar_write_failed when every event insert is rejected`() {
+    provider.addCalendar(
+      id = 60L,
+      name = "Broken Cal",
+      accountName = "user",
+      accountType = CalendarContract.ACCOUNT_TYPE_LOCAL,
+      accessLevel = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+      visible = 1,
+      isPrimary = 1,
+    )
+    provider.failAllEventInserts = true
+
+    try {
+      TodoSystemCalendarManager.reconcile(
+        context = context,
+        events = listOf(sampleEvent()),
+        preferredCalendarId = 60L,
+        appCalendarName = "Jotsy",
+        appCalendarColor = 0xFF1E6586.toInt(),
+        allowCreateFallbackCalendar = false,
+      )
+      fail("Expected IllegalStateException(calendar_write_failed)")
+    } catch (error: IllegalStateException) {
+      assertEquals("calendar_write_failed", error.message)
+    }
+  }
+
   private class AsyncTestChannelMessenger : BinaryMessenger {
     private var handler: BinaryMessenger.BinaryMessageHandler? = null
 
@@ -356,6 +647,33 @@ class TodoSystemCalendarManagerTest {
       failure?.let { throw it }
       return decoded
     }
+
+    fun callAsyncAndTrigger(method: String, arguments: Any? = null, trigger: () -> Unit): Any? {
+      var decoded: Any? = null
+      var failure: FlutterException? = null
+      val latch = CountDownLatch(1)
+      val bytes = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, arguments))
+      bytes.flip()
+      handler!!.onMessage(bytes) { reply ->
+        reply!!.flip()
+        try {
+          decoded = StandardMethodCodec.INSTANCE.decodeEnvelope(reply)
+        } catch (error: FlutterException) {
+          failure = error
+        } finally {
+          latch.countDown()
+        }
+      }
+      trigger()
+      val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+      while (latch.count > 0 && System.nanoTime() < deadline) {
+        shadowOf(RuntimeEnvironment.getApplication().mainLooper).idle()
+        latch.await(20, TimeUnit.MILLISECONDS)
+      }
+      assertEquals("MethodChannel call $method timed out", 0L, latch.count)
+      failure?.let { throw it }
+      return decoded
+    }
   }
 
   class FakeCalendarContentProvider : ContentProvider() {
@@ -363,6 +681,10 @@ class TodoSystemCalendarManagerTest {
 
     val calendars = LinkedHashMap<Long, ContentValues>()
     val events = LinkedHashMap<Long, ContentValues>()
+    val rejectCalendarAccountTypes = HashSet<String>()
+    val rejectReminderMethods = HashSet<Int>()
+    var rejectCustomAppColumns = false
+    var failAllEventInserts = false
     private val reminders = ArrayList<ReminderRow>()
     private var nextCalendarId = 100L
     private var nextEventId = 1000L
@@ -372,6 +694,10 @@ class TodoSystemCalendarManagerTest {
       calendars.clear()
       events.clear()
       reminders.clear()
+      rejectCalendarAccountTypes.clear()
+      rejectReminderMethods.clear()
+      rejectCustomAppColumns = false
+      failAllEventInserts = false
       nextCalendarId = 100L
       nextEventId = 1000L
       nextReminderId = 10000L
@@ -472,6 +798,10 @@ class TodoSystemCalendarManagerTest {
       val path = uri.path.orEmpty()
       return when {
         path.startsWith("/calendars") -> {
+          val accountType = values.getAsString(CalendarContract.Calendars.ACCOUNT_TYPE)
+          if (accountType != null && rejectCalendarAccountTypes.contains(accountType)) {
+            return null
+          }
           val id = nextCalendarId++
           val copy = ContentValues(values).apply {
             put(CalendarContract.Calendars._ID, id)
@@ -482,6 +812,13 @@ class TodoSystemCalendarManagerTest {
           ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, id)
         }
         path.startsWith("/events") -> {
+          if (failAllEventInserts) return null
+          if (rejectCustomAppColumns &&
+            (values.containsKey(CalendarContract.Events.CUSTOM_APP_PACKAGE) ||
+              values.containsKey(CalendarContract.Events.CUSTOM_APP_URI))
+          ) {
+            throw IllegalArgumentException("CUSTOM_APP columns rejected by OEM provider")
+          }
           val id = nextEventId++
           val copy = ContentValues(values).apply {
             put(CalendarContract.Events._ID, id)
@@ -491,10 +828,13 @@ class TodoSystemCalendarManagerTest {
           ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
         }
         path.startsWith("/reminders") -> {
+          val method = values.getAsInteger(CalendarContract.Reminders.METHOD) ?: 0
+          if (rejectReminderMethods.contains(method)) {
+            throw IllegalArgumentException("Reminder method $method rejected")
+          }
           val id = nextReminderId++
           val eventId = values.getAsLong(CalendarContract.Reminders.EVENT_ID) ?: return null
           val minutes = values.getAsInteger(CalendarContract.Reminders.MINUTES) ?: 0
-          val method = values.getAsInteger(CalendarContract.Reminders.METHOD) ?: 0
           reminders.add(ReminderRow(id, eventId, minutes, method))
           ContentUris.withAppendedId(CalendarContract.Reminders.CONTENT_URI, id)
         }
@@ -518,6 +858,12 @@ class TodoSystemCalendarManagerTest {
           1
         }
         path.startsWith("/events/") -> {
+          if (rejectCustomAppColumns &&
+            (values.containsKey(CalendarContract.Events.CUSTOM_APP_PACKAGE) ||
+              values.containsKey(CalendarContract.Events.CUSTOM_APP_URI))
+          ) {
+            throw IllegalArgumentException("CUSTOM_APP columns rejected on update")
+          }
           val existing = events[id] ?: return 0
           existing.putAll(values)
           1

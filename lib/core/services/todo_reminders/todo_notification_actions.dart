@@ -18,6 +18,10 @@ import 'todo_notification_gateway.dart';
 import 'todo_notification_gateway_plugin.dart';
 import 'todo_reminder_format.dart';
 import 'todo_reminder_planner.dart';
+import 'todo_system_calendar_format.dart';
+import 'todo_system_calendar_gateway_plugin.dart';
+import 'todo_system_calendar_planner.dart';
+import 'todo_system_calendar_settings.dart';
 
 part 'todo_notification_background_replan.dart';
 
@@ -240,6 +244,12 @@ Future<void> _handleBackgroundAction({
     );
     if (event.action == TodoNotificationAction.snooze) {
       await _scheduleSnooze(database, gateway, l10n, event, extras);
+      await _syncBackgroundSystemCalendar(
+        database: database,
+        l10n: l10n,
+        now: now,
+        boundary: todoBoundary,
+      );
     } else if (event.action == TodoNotificationAction.complete) {
       await cancelTodoOccurrenceNotifications(
         gateway,
@@ -247,6 +257,14 @@ Future<void> _handleBackgroundAction({
         occurrence: event.occurrence,
       );
       await _rescheduleRepeatingTodo(database, gateway, event.todoId, extras);
+      await _cancelAndSyncBackgroundCalendar(
+        database: database,
+        l10n: l10n,
+        now: now,
+        boundary: todoBoundary,
+        todoId: event.todoId,
+        occurrence: event.occurrence,
+      );
     } else if (event.action == TodoNotificationAction.checkInHabit) {
       await reconcileBackgroundTodoHabitReminders(
         database: database,
@@ -258,6 +276,12 @@ Future<void> _handleBackgroundAction({
         androidExact: AppPlatform.isAndroid
             ? await gateway.exactAlarmsAllowed()
             : null,
+        boundary: todoBoundary,
+      );
+      await _syncBackgroundSystemCalendar(
+        database: database,
+        l10n: l10n,
+        now: now,
         boundary: todoBoundary,
       );
     }

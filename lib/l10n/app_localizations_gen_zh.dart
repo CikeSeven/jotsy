@@ -22591,4 +22591,120 @@ class AppLocalizationsZh extends AppLocalizations {
   String publishTimeBelongsToDayHint(String cutoff, String day) {
     return '按新的一天从 $cutoff 开始，将归入 $day。';
   }
+
+  @override
+  String get todoSettingsCalendarSync => '本地日历提醒';
+
+  @override
+  String todoSettingsCalendarSyncSubtitle(int days) {
+    return '自动将未来 $days 天内有提醒的待办写入系统日历，由系统日历发起提醒';
+  }
+
+  @override
+  String get todoSettingsCalendarPermission => '日历权限';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnly => '仅可添加，需完全访问';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnlySubtitle =>
+      '需要完全访问权限，才能在待办修改或完成后自动更新与清理日程';
+
+  @override
+  String get todoSettingsCalendarPermissionRestricted => '受系统限制';
+
+  @override
+  String get todoSettingsCalendarPermissionDeniedNotice =>
+      '请在系统设置中允许访问日历，以便同步待办提醒。';
+
+  @override
+  String get todoSettingsCalendarTarget => '写入日历';
+
+  @override
+  String get todoSettingsCalendarTargetAuto => '自动（默认日历）';
+
+  @override
+  String get todoSettingsCalendarTargetAutoSubtitle => '优先写入系统主日历，显示与提醒最稳定';
+
+  @override
+  String get todoSettingsCalendarCreateDedicated => '新建「Jotsy」专属日历';
+
+  @override
+  String get todoSettingsCalendarCreateDedicatedSubtitle =>
+      '将待办日程单独隔离；部分手机需在系统日历中勾选显示该日历';
+
+  @override
+  String get todoSettingsCalendarDedicatedName => 'Jotsy 待办';
+
+  @override
+  String get todoSettingsCalendarPrimaryTag => '默认';
+
+  @override
+  String get todoSettingsCalendarLocalTag => '本地';
+
+  @override
+  String get todoSettingsCalendarHorizon => '同步范围';
+
+  @override
+  String todoSettingsCalendarHorizonDays(int days) {
+    return '未来 $days 天';
+  }
+
+  @override
+  String get todoSettingsCalendarIncludeHabits => '包含打卡提醒';
+
+  @override
+  String get todoSettingsCalendarSyncNow => '立即同步';
+
+  @override
+  String get todoSettingsCalendarSyncing => '正在同步…';
+
+  @override
+  String get todoSettingsCalendarSyncedEmpty => '暂无近期提醒';
+
+  @override
+  String todoSettingsCalendarSyncedCount(int count) {
+    return '已同步 $count 条日程';
+  }
+
+  @override
+  String get todoSettingsCalendarNoWritableError =>
+      '未找到可写入的系统日历，请先打开系统日历应用初始化账户。';
+
+  @override
+  String get todoSettingsCalendarSyncFailed => '同步到系统日历失败';
+
+  @override
+  String get todoSettingsCalendarExportIcs => '导出提醒日程到系统日历（.ics）';
+
+  @override
+  String get todoSettingsCalendarExportIcsSubtitle =>
+      '当前系统不支持自动写入本地日历，可导出未来 30 天有提醒的待办并导入常用日历应用';
+
+  @override
+  String get todoSettingsCalendarExportIcsEmpty => '未来 30 天内没有设置了提醒的待办可导出。';
+
+  @override
+  String todoSettingsCalendarExportIcsDone(int count) {
+    return '已导出 $count 条待办提醒日程';
+  }
+
+  @override
+  String get todoSettingsCalendarExportIcsOpen => '打开';
+
+  @override
+  String get todoCalendarEventSourceFooter => '由 Jotsy 待办同步';
+
+  @override
+  String todoCalendarEventDueDate(String date) {
+    return '截止：$date';
+  }
+
+  @override
+  String get todoSettingsReliabilityCalendarSubtitle =>
+      '将近期提醒同步到系统日历，借助系统日历权限作为防漏响兜底';
+
+  @override
+  String get todoSettingsMacOsCalendarNote =>
+      '应用内通知仅在 Jotsy 打开时弹出；开启“本地日历提醒”后，即使关闭应用也可由系统日历准时提醒。';
 }

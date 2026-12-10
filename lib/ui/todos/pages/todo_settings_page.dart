@@ -9,6 +9,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/services/app_service.dart';
 import '../../../core/services/app_platform.dart';
 import '../../../core/services/todo_reminders/todo_notification_gateway_plugin.dart';
+import '../../../core/services/todo_reminders/todo_system_calendar_settings.dart';
 import '../../app_surface/models/app_surface_enums.dart';
 import '../../app_surface/widgets/app_page_background.dart';
 import '../../settings/providers/app_features_provider.dart';
@@ -18,12 +19,15 @@ import '../../settings/widgets/settings_option_tiles.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/form_width.dart';
 import '../controllers/todo_navigation.dart';
+import '../controllers/todo_system_calendar_flow.dart';
 import '../models/todo_settings.dart';
 import '../models/todo_view.dart';
 import '../providers/todo_providers.dart';
 import '../providers/todo_reminder_providers.dart';
+import '../providers/todo_system_calendar_providers.dart';
 import '../sections/todo_focus_settings_group.dart';
 import '../sections/todo_reminders_settings_group.dart';
+import '../sections/todo_system_calendar_settings_section.dart';
 import '../widgets/todo_labels.dart';
 import '../widgets/todo_list_picker_sheet.dart';
 import '../widgets/todo_reliability_sheet.dart';
@@ -49,7 +53,10 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onResume: () => ref.invalidate(todoReminderSystemStatusProvider),
+      onResume: () {
+        ref.invalidate(todoReminderSystemStatusProvider);
+        ref.invalidate(todoSystemCalendarStatusProvider);
+      },
     );
   }
 
@@ -96,9 +103,16 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
     final focusOn = ref.watch(
       appFeaturesProvider.select((features) => features.todoFocusEnabled),
     );
+    final calendarSettings = ref.watch(todoSystemCalendarSettingsProvider);
+    final calendarStatus = ref.watch(todoSystemCalendarStatusProvider).value;
+    final calendarSyncState = ref.watch(todoSystemCalendarSyncStateProvider);
 
     Future<void> save(TodoSettings next) async {
       if (service != null) await saveTodoSettings(service, next);
+    }
+
+    Future<void> saveCalendar(TodoSystemCalendarSettings next) async {
+      if (service != null) await saveTodoSystemCalendarSettings(service, next);
     }
 
     String viewName(TodoView view) => TodoLabels.viewName(
@@ -288,6 +302,31 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                       onFixPermission: () => unawaited(_fixPermission()),
                       onFixExactAlarm: () => unawaited(_fixExactAlarm()),
                       onFixBattery: () => unawaited(_fixBatteryOptimization()),
+                      systemCalendarSection:
+                          AppPlatform.supportsSystemCalendarSync ||
+                              AppPlatform.supportsCalendarIcsExport
+                          ? TodoSystemCalendarSettingsSection(
+                              settings: calendarSettings,
+                              systemStatus: calendarStatus,
+                              syncState: calendarSyncState,
+                              enabled: service != null,
+                              onToggle: (bool value) async {
+                                await toggleTodoSystemCalendar(
+                                  context,
+                                  ref,
+                                  enable: value,
+                                );
+                              },
+                              onFixPermission: () =>
+                                  fixTodoSystemCalendarPermission(context, ref),
+                              onSaveSettings: saveCalendar,
+                              onCreateDedicatedCalendar: () =>
+                                  createDedicatedTodoCalendar(context, ref),
+                              onSyncNow: () => syncTodoSystemCalendarNow(ref),
+                              onExportIcs: () =>
+                                  exportTodoCalendarIcs(context, ref),
+                            )
+                          : null,
                       onShowReliability: () => unawaited(
                         showTodoReliabilitySheet(
                           context,
@@ -295,6 +334,13 @@ class _TodoSettingsPageState extends ConsumerState<TodoSettingsPage> {
                           onFixExactAlarm: _fixExactAlarm,
                           onFixBattery: _fixBatteryOptimization,
                           onOpenAutoStart: _openAutoStart,
+                          onEnableCalendarSync: () async {
+                            await toggleTodoSystemCalendar(
+                              context,
+                              ref,
+                              enable: true,
+                            );
+                          },
                         ),
                       ),
                     ),

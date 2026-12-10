@@ -22849,4 +22849,122 @@ class AppLocalizationsJa extends AppLocalizations {
   String publishTimeBelongsToDayHint(String cutoff, String day) {
     return '1日の開始が $cutoff のため、$day の記録になります。';
   }
+
+  @override
+  String get todoSettingsCalendarSync => 'ローカルカレンダー通知';
+
+  @override
+  String todoSettingsCalendarSyncSubtitle(int days) {
+    return '今後 $days 日間のリマインダー付きタスクをシステムカレンダーへ自動同期して通知します';
+  }
+
+  @override
+  String get todoSettingsCalendarPermission => 'カレンダー権限';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnly => '追加のみ許可（フルアクセスが必要）';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnlySubtitle =>
+      'タスクの変更や完了時に予定を更新・削除するにはフルアクセスが必要です';
+
+  @override
+  String get todoSettingsCalendarPermissionRestricted => 'システムにより制限されています';
+
+  @override
+  String get todoSettingsCalendarPermissionDeniedNotice =>
+      'リマインダーを同期するには、システム設定でカレンダーへのフルアクセスを許可してください。';
+
+  @override
+  String get todoSettingsCalendarTarget => '同期先カレンダー';
+
+  @override
+  String get todoSettingsCalendarTargetAuto => '自動（デフォルト）';
+
+  @override
+  String get todoSettingsCalendarTargetAutoSubtitle =>
+      '確実に通知されるシステム標準カレンダーを優先します';
+
+  @override
+  String get todoSettingsCalendarCreateDedicated => '「Jotsy」専用カレンダーを作成';
+
+  @override
+  String get todoSettingsCalendarCreateDedicatedSubtitle =>
+      'タスク予定を分けて管理します（一部 Android 端末ではカレンダー側で表示設定が必要です）';
+
+  @override
+  String get todoSettingsCalendarDedicatedName => 'Jotsy タスク';
+
+  @override
+  String get todoSettingsCalendarPrimaryTag => '標準';
+
+  @override
+  String get todoSettingsCalendarLocalTag => 'ローカル';
+
+  @override
+  String get todoSettingsCalendarHorizon => '同期範囲';
+
+  @override
+  String todoSettingsCalendarHorizonDays(int days) {
+    return '今後 $days 日間';
+  }
+
+  @override
+  String get todoSettingsCalendarIncludeHabits => '習慣リマインダーを含める';
+
+  @override
+  String get todoSettingsCalendarSyncNow => '今すぐ同期';
+
+  @override
+  String get todoSettingsCalendarSyncing => '同期中…';
+
+  @override
+  String get todoSettingsCalendarSyncedEmpty => '予定中のリマインダーなし';
+
+  @override
+  String todoSettingsCalendarSyncedCount(int count) {
+    return '同期済み $count 件';
+  }
+
+  @override
+  String get todoSettingsCalendarNoWritableError =>
+      '書き込み可能なカレンダーが見つかりません。先にシステムカレンダーアプリを開いてください。';
+
+  @override
+  String get todoSettingsCalendarSyncFailed => 'カレンダー同期に失敗しました';
+
+  @override
+  String get todoSettingsCalendarExportIcs => 'リマインダーをカレンダー形式で書き出し (.ics)';
+
+  @override
+  String get todoSettingsCalendarExportIcsSubtitle =>
+      'この OS では自動同期に対応していないため、今後 30 日間の予定を .ics で書き出してインポートできます';
+
+  @override
+  String get todoSettingsCalendarExportIcsEmpty =>
+      '今後 30 日間に書き出せるリマインダー付きタスクがありません。';
+
+  @override
+  String todoSettingsCalendarExportIcsDone(int count) {
+    return '$count 件のリマインダー予定を書き出しました';
+  }
+
+  @override
+  String get todoSettingsCalendarExportIcsOpen => '開く';
+
+  @override
+  String get todoCalendarEventSourceFooter => 'Jotsy タスクから同期';
+
+  @override
+  String todoCalendarEventDueDate(String date) {
+    return '期限：$date';
+  }
+
+  @override
+  String get todoSettingsReliabilityCalendarSubtitle =>
+      'バックグラウンド制限への備えとして、予定をシステムカレンダーにも同期します';
+
+  @override
+  String get todoSettingsMacOsCalendarNote =>
+      'アプリ通知は Jotsy 起動中のみ表示されます。「ローカルカレンダー通知」をオンにすると、終了中でも macOS カレンダーから通知されます。';
 }

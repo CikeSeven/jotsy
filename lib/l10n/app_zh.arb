@@ -32843,5 +32843,162 @@
         "type": "String"
       }
     }
+  },
+  "todoSettingsCalendarSync": "本地日历提醒",
+  "@todoSettingsCalendarSync": {
+    "description": "Switch title in to-do reminder settings for syncing reminders to the local system calendar."
+  },
+  "todoSettingsCalendarSyncSubtitle": "自动将未来 {days} 天内有提醒的待办写入系统日历，由系统日历发起提醒",
+  "@todoSettingsCalendarSyncSubtitle": {
+    "description": "Switch subtitle explaining how local calendar reminders work.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarPermission": "日历权限",
+  "@todoSettingsCalendarPermission": {
+    "description": "Settings row title showing the system calendar permission status."
+  },
+  "todoSettingsCalendarPermissionWriteOnly": "仅可添加，需完全访问",
+  "@todoSettingsCalendarPermissionWriteOnly": {
+    "description": "Status value shown on iOS 17+/macOS 14+ when the app only has write-only calendar permission."
+  },
+  "todoSettingsCalendarPermissionWriteOnlySubtitle": "需要完全访问权限，才能在待办修改或完成后自动更新与清理日程",
+  "@todoSettingsCalendarPermissionWriteOnlySubtitle": {
+    "description": "Subtitle explaining why full calendar access is needed instead of add-only access."
+  },
+  "todoSettingsCalendarPermissionRestricted": "受系统限制",
+  "@todoSettingsCalendarPermissionRestricted": {
+    "description": "Status value shown when calendar access is restricted by device policy."
+  },
+  "todoSettingsCalendarPermissionDeniedNotice": "请在系统设置中允许访问日历，以便同步待办提醒。",
+  "@todoSettingsCalendarPermissionDeniedNotice": {
+    "description": "SnackBar message shown when calendar permission is denied while enabling calendar sync."
+  },
+  "todoSettingsCalendarTarget": "写入日历",
+  "@todoSettingsCalendarTarget": {
+    "description": "Settings row title for choosing which system calendar receives synced to-do reminders."
+  },
+  "todoSettingsCalendarTargetAuto": "自动（默认日历）",
+  "@todoSettingsCalendarTargetAuto": {
+    "description": "Option label for automatically selecting the system primary/default calendar."
+  },
+  "todoSettingsCalendarTargetAutoSubtitle": "优先写入系统主日历，显示与提醒最稳定",
+  "@todoSettingsCalendarTargetAutoSubtitle": {
+    "description": "Subtitle explaining why automatic default calendar selection is recommended."
+  },
+  "todoSettingsCalendarCreateDedicated": "新建「Jotsy」专属日历",
+  "@todoSettingsCalendarCreateDedicated": {
+    "description": "Sheet action label for creating a dedicated Jotsy calendar account."
+  },
+  "todoSettingsCalendarCreateDedicatedSubtitle": "将待办日程单独隔离；部分手机需在系统日历中勾选显示该日历",
+  "@todoSettingsCalendarCreateDedicatedSubtitle": {
+    "description": "Subtitle warning about visibility settings on some Android ROMs for dedicated calendars."
+  },
+  "todoSettingsCalendarDedicatedName": "Jotsy 待办",
+  "@todoSettingsCalendarDedicatedName": {
+    "description": "Display name used when creating a dedicated Jotsy calendar."
+  },
+  "todoSettingsCalendarPrimaryTag": "默认",
+  "@todoSettingsCalendarPrimaryTag": {
+    "description": "Short label appended to the system primary calendar in the calendar picker."
+  },
+  "todoSettingsCalendarLocalTag": "本地",
+  "@todoSettingsCalendarLocalTag": {
+    "description": "Short label indicating an offline local calendar account."
+  },
+  "todoSettingsCalendarHorizon": "同步范围",
+  "@todoSettingsCalendarHorizon": {
+    "description": "Settings row title for how many upcoming days of reminders are synced to the system calendar."
+  },
+  "todoSettingsCalendarHorizonDays": "未来 {days} 天",
+  "@todoSettingsCalendarHorizonDays": {
+    "description": "Choice label for calendar sync lookahead window in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarIncludeHabits": "包含打卡提醒",
+  "@todoSettingsCalendarIncludeHabits": {
+    "description": "Switch title for also syncing habit reminders into the local system calendar."
+  },
+  "todoSettingsCalendarSyncNow": "立即同步",
+  "@todoSettingsCalendarSyncNow": {
+    "description": "Settings row title to trigger an immediate calendar sync and show last sync status."
+  },
+  "todoSettingsCalendarSyncing": "正在同步…",
+  "@todoSettingsCalendarSyncing": {
+    "description": "Status text displayed while syncing reminders to the system calendar."
+  },
+  "todoSettingsCalendarSyncedEmpty": "暂无近期提醒",
+  "@todoSettingsCalendarSyncedEmpty": {
+    "description": "Status value shown when calendar sync succeeded with zero upcoming events."
+  },
+  "todoSettingsCalendarSyncedCount": "已同步 {count} 条日程",
+  "@todoSettingsCalendarSyncedCount": {
+    "description": "Status value showing how many events are currently synced to the system calendar.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarNoWritableError": "未找到可写入的系统日历，请先打开系统日历应用初始化账户。",
+  "@todoSettingsCalendarNoWritableError": {
+    "description": "Error message when no writable system calendar is available."
+  },
+  "todoSettingsCalendarSyncFailed": "同步到系统日历失败",
+  "@todoSettingsCalendarSyncFailed": {
+    "description": "Generic error message when syncing reminders to the system calendar fails."
+  },
+  "todoSettingsCalendarExportIcs": "导出提醒日程到系统日历（.ics）",
+  "@todoSettingsCalendarExportIcs": {
+    "description": "Desktop settings row title on Windows/Linux for exporting upcoming reminders as an iCalendar file."
+  },
+  "todoSettingsCalendarExportIcsSubtitle": "当前系统不支持自动写入本地日历，可导出未来 30 天有提醒的待办并导入常用日历应用",
+  "@todoSettingsCalendarExportIcsSubtitle": {
+    "description": "Subtitle explaining the desktop .ics export fallback on Windows and Linux."
+  },
+  "todoSettingsCalendarExportIcsEmpty": "未来 30 天内没有设置了提醒的待办可导出。",
+  "@todoSettingsCalendarExportIcsEmpty": {
+    "description": "SnackBar message when exporting .ics finds no upcoming reminders."
+  },
+  "todoSettingsCalendarExportIcsDone": "已导出 {count} 条待办提醒日程",
+  "@todoSettingsCalendarExportIcsDone": {
+    "description": "SnackBar message shown after saving an .ics file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarExportIcsOpen": "打开",
+  "@todoSettingsCalendarExportIcsOpen": {
+    "description": "SnackBar action label to open the exported .ics file with the system default calendar app."
+  },
+  "todoCalendarEventSourceFooter": "由 Jotsy 待办同步",
+  "@todoCalendarEventSourceFooter": {
+    "description": "Footer line appended to the description of calendar events created by Jotsy."
+  },
+  "todoCalendarEventDueDate": "截止：{date}",
+  "@todoCalendarEventDueDate": {
+    "description": "Due date line placed in calendar event notes for all-day to-do reminders.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todoSettingsReliabilityCalendarSubtitle": "将近期提醒同步到系统日历，借助系统日历权限作为防漏响兜底",
+  "@todoSettingsReliabilityCalendarSubtitle": {
+    "description": "Subtitle for the local calendar reminder safeguard entry in the Android reliability checklist."
+  },
+  "todoSettingsMacOsCalendarNote": "应用内通知仅在 Jotsy 打开时弹出；开启“本地日历提醒”后，即使关闭应用也可由系统日历准时提醒。",
+  "@todoSettingsMacOsCalendarNote": {
+    "description": "Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts."
   }
 }

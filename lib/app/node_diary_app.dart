@@ -45,6 +45,7 @@ import 'package:node_diary/ui/home_widgets/controllers/home_widget_sync_controll
 import 'package:node_diary/ui/settings/providers/day_start_settings_provider.dart';
 import 'package:node_diary/ui/todos/providers/todo_providers.dart';
 import 'package:node_diary/ui/todos/providers/todo_reminder_providers.dart';
+import 'package:node_diary/ui/todos/providers/todo_system_calendar_providers.dart';
 import 'package:node_diary/ui/widgets/day_boundary_scope.dart';
 import 'package:node_diary/ui/widgets/keyboard_visibility.dart';
 
@@ -178,6 +179,9 @@ class _NodeDiaryAppState extends ConsumerState<NodeDiaryApp> {
     // 待办提醒的调度器同样常驻：按库里的待办排系统通知，接住通知上的
     // 点开与按钮（待办功能关闭时只取消已排的通知）。
     ref.listenManual(todoReminderSchedulerProvider, (_, _) {});
+    // 待办本地日历提醒联动控制器常驻：用户开启并授权后差量同步系统日历，
+    // 关闭待办或开关时静默清理 Jotsy 托管日程。不支持的平台为空。
+    ref.listenManual(todoSystemCalendarControllerProvider, (_, _) {});
     // 桌面小组件：数据变了就重建快照、让桌面上的小组件重画；点小组件带来的
     // 链接交给首页打开。不支持的平台两者都是空的。
     ref.listenManual(homeWidgetSyncControllerProvider, (_, _) {});

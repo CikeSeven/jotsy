@@ -40154,6 +40154,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'With day start at {cutoff}, this counts as {day}.'**
   String publishTimeBelongsToDayHint(String cutoff, String day);
+
+  /// Switch title in to-do reminder settings for syncing reminders to the local system calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Local calendar reminders'**
+  String get todoSettingsCalendarSync;
+
+  /// Switch subtitle explaining how local calendar reminders work.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync to-dos with reminders in the next {days} days to your system calendar for system alerts'**
+  String todoSettingsCalendarSyncSubtitle(int days);
+
+  /// Settings row title showing the system calendar permission status.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar permission'**
+  String get todoSettingsCalendarPermission;
+
+  /// Status value shown on iOS 17+/macOS 14+ when the app only has write-only calendar permission.
+  ///
+  /// In en, this message translates to:
+  /// **'Add-only access'**
+  String get todoSettingsCalendarPermissionWriteOnly;
+
+  /// Subtitle explaining why full calendar access is needed instead of add-only access.
+  ///
+  /// In en, this message translates to:
+  /// **'Full calendar access is required so completed or edited to-dos can be updated and cleaned up'**
+  String get todoSettingsCalendarPermissionWriteOnlySubtitle;
+
+  /// Status value shown when calendar access is restricted by device policy.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted by system'**
+  String get todoSettingsCalendarPermissionRestricted;
+
+  /// SnackBar message shown when calendar permission is denied while enabling calendar sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow full calendar access in system settings to sync reminders.'**
+  String get todoSettingsCalendarPermissionDeniedNotice;
+
+  /// Settings row title for choosing which system calendar receives synced to-do reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Target calendar'**
+  String get todoSettingsCalendarTarget;
+
+  /// Option label for automatically selecting the system primary/default calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic (default)'**
+  String get todoSettingsCalendarTargetAuto;
+
+  /// Subtitle explaining why automatic default calendar selection is recommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your system primary calendar for the most reliable alerts'**
+  String get todoSettingsCalendarTargetAutoSubtitle;
+
+  /// Sheet action label for creating a dedicated Jotsy calendar account.
+  ///
+  /// In en, this message translates to:
+  /// **'Create \"Jotsy\" calendar'**
+  String get todoSettingsCalendarCreateDedicated;
+
+  /// Subtitle warning about visibility settings on some Android ROMs for dedicated calendars.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep to-do events separate; on some Android devices you may need to enable it in the Calendar app'**
+  String get todoSettingsCalendarCreateDedicatedSubtitle;
+
+  /// Display name used when creating a dedicated Jotsy calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Jotsy To-dos'**
+  String get todoSettingsCalendarDedicatedName;
+
+  /// Short label appended to the system primary calendar in the calendar picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get todoSettingsCalendarPrimaryTag;
+
+  /// Short label indicating an offline local calendar account.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get todoSettingsCalendarLocalTag;
+
+  /// Settings row title for how many upcoming days of reminders are synced to the system calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync range'**
+  String get todoSettingsCalendarHorizon;
+
+  /// Choice label for calendar sync lookahead window in days.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Next 1 day} other{Next {days} days}}'**
+  String todoSettingsCalendarHorizonDays(int days);
+
+  /// Switch title for also syncing habit reminders into the local system calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Include habit reminders'**
+  String get todoSettingsCalendarIncludeHabits;
+
+  /// Settings row title to trigger an immediate calendar sync and show last sync status.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get todoSettingsCalendarSyncNow;
+
+  /// Status text displayed while syncing reminders to the system calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get todoSettingsCalendarSyncing;
+
+  /// Status value shown when calendar sync succeeded with zero upcoming events.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming reminders'**
+  String get todoSettingsCalendarSyncedEmpty;
+
+  /// Status value showing how many events are currently synced to the system calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 event synced} other{{count} events synced}}'**
+  String todoSettingsCalendarSyncedCount(int count);
+
+  /// Error message when no writable system calendar is available.
+  ///
+  /// In en, this message translates to:
+  /// **'No writable calendar found on this device. Open your Calendar app to set up an account first.'**
+  String get todoSettingsCalendarNoWritableError;
+
+  /// Generic error message when syncing reminders to the system calendar fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar sync failed'**
+  String get todoSettingsCalendarSyncFailed;
+
+  /// Desktop settings row title on Windows/Linux for exporting upcoming reminders as an iCalendar file.
+  ///
+  /// In en, this message translates to:
+  /// **'Export reminders to calendar (.ics)'**
+  String get todoSettingsCalendarExportIcs;
+
+  /// Subtitle explaining the desktop .ics export fallback on Windows and Linux.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic local calendar sync is unavailable on this OS; export upcoming reminders to import into your calendar app'**
+  String get todoSettingsCalendarExportIcsSubtitle;
+
+  /// SnackBar message when exporting .ics finds no upcoming reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming reminders in the next 30 days to export.'**
+  String get todoSettingsCalendarExportIcsEmpty;
+
+  /// SnackBar message shown after saving an .ics file.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Exported 1 calendar reminder} other{Exported {count} calendar reminders}}'**
+  String todoSettingsCalendarExportIcsDone(int count);
+
+  /// SnackBar action label to open the exported .ics file with the system default calendar app.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get todoSettingsCalendarExportIcsOpen;
+
+  /// Footer line appended to the description of calendar events created by Jotsy.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced from Jotsy To-dos'**
+  String get todoCalendarEventSourceFooter;
+
+  /// Due date line placed in calendar event notes for all-day to-do reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Due: {date}'**
+  String todoCalendarEventDueDate(String date);
+
+  /// Subtitle for the local calendar reminder safeguard entry in the Android reliability checklist.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror upcoming reminders to your system calendar as an extra safeguard against background limits'**
+  String get todoSettingsReliabilityCalendarSubtitle;
+
+  /// Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts.
+  ///
+  /// In en, this message translates to:
+  /// **'App notifications fire while Jotsy is open. Enable Local calendar reminders to receive system calendar alerts even when Jotsy is closed.'**
+  String get todoSettingsMacOsCalendarNote;
 }
 
 class _AppLocalizationsDelegate

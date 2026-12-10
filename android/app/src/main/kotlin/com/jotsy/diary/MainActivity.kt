@@ -48,6 +48,7 @@ class MainActivity : FlutterFragmentActivity() {
   private var displayCornersChannel: DisplayCornersChannel? = null
   private var recordingServiceChannel: RecordingServiceChannel? = null
   private var todoNotificationsChannel: TodoNotificationsChannel? = null
+  private var todoSystemCalendarChannel: TodoSystemCalendarChannel? = null
   private var widgetPreviewFactory: WidgetPreviewFactory? = null
   private var launchSplashThemeChannel: LaunchSplashThemeChannel? = null
   private var localBackupFolderChannel: LocalBackupFolderChannel? = null
@@ -217,6 +218,13 @@ class MainActivity : FlutterFragmentActivity() {
     // 待办提醒：原生 AlarmClock 调度、电池优化与自启动跳转通道（TodoNotificationsChannel.kt）。
     todoNotificationsChannel?.dispose()
     todoNotificationsChannel = TodoNotificationsChannel(
+      applicationContext,
+      flutterEngine.dartExecutor.binaryMessenger,
+      activityProvider = { this },
+    )
+    // 待办本地日历提醒联动：CalendarContract 权限与差量日程同步通道（TodoSystemCalendarChannel.kt）。
+    todoSystemCalendarChannel?.dispose()
+    todoSystemCalendarChannel = TodoSystemCalendarChannel(
       applicationContext,
       flutterEngine.dartExecutor.binaryMessenger,
       activityProvider = { this },
@@ -447,6 +455,9 @@ class MainActivity : FlutterFragmentActivity() {
     if (cameraCapture?.onRequestPermissionsResult(requestCode, grantResults) == true) {
       return
     }
+    if (todoSystemCalendarChannel?.onRequestPermissionsResult(requestCode, permissions, grantResults) == true) {
+      return
+    }
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
   }
 
@@ -504,6 +515,8 @@ class MainActivity : FlutterFragmentActivity() {
     holdHapticChannel = null
     todoNotificationsChannel?.dispose()
     todoNotificationsChannel = null
+    todoSystemCalendarChannel?.dispose()
+    todoSystemCalendarChannel = null
     widgetPreviewFactory?.dispose()
     widgetPreviewFactory = null
     clearInlineChannels()

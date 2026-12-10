@@ -26718,4 +26718,162 @@ class AppLocalizationsRu extends AppLocalizations {
   String publishTimeBelongsToDayHint(String cutoff, String day) {
     return 'При начале дня в $cutoff запись относится к $day.';
   }
+
+  @override
+  String get todoSettingsCalendarSync => 'Напоминания в системном календаре';
+
+  @override
+  String todoSettingsCalendarSyncSubtitle(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other:
+          'Автоматически добавлять задачи с напоминаниями на ближайшие $days дней в системный календарь',
+      many:
+          'Автоматически добавлять задачи с напоминаниями на ближайшие $days дней в системный календарь',
+      few:
+          'Автоматически добавлять задачи с напоминаниями на ближайшие $days дня в системный календарь',
+      one:
+          'Автоматически добавлять задачи с напоминаниями на ближайший $days день в системный календарь',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarPermission => 'Доступ к календарю';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnly => 'Только добавление';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnlySubtitle =>
+      'Для обновления и удаления выполненных задач нужен полный доступ к календарю';
+
+  @override
+  String get todoSettingsCalendarPermissionRestricted => 'Ограничено системой';
+
+  @override
+  String get todoSettingsCalendarPermissionDeniedNotice =>
+      'Разрешите полный доступ к календарю в системных настройках, чтобы синхронизировать напоминания.';
+
+  @override
+  String get todoSettingsCalendarTarget => 'Целевой календарь';
+
+  @override
+  String get todoSettingsCalendarTargetAuto => 'Автоматически (по умолчанию)';
+
+  @override
+  String get todoSettingsCalendarTargetAutoSubtitle =>
+      'Использует основной системный календарь для надёжных уведомлений';
+
+  @override
+  String get todoSettingsCalendarCreateDedicated =>
+      'Создать отдельный календарь «Jotsy»';
+
+  @override
+  String get todoSettingsCalendarCreateDedicatedSubtitle =>
+      'Отдельный календарь для задач; на некоторых устройствах Android нужно включить его отображение в приложении «Календарь»';
+
+  @override
+  String get todoSettingsCalendarDedicatedName => 'Задачи Jotsy';
+
+  @override
+  String get todoSettingsCalendarPrimaryTag => 'Основной';
+
+  @override
+  String get todoSettingsCalendarLocalTag => 'Локальный';
+
+  @override
+  String get todoSettingsCalendarHorizon => 'Период синхронизации';
+
+  @override
+  String todoSettingsCalendarHorizonDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Ближайшие $days дней',
+      many: 'Ближайшие $days дней',
+      few: 'Ближайшие $days дня',
+      one: 'Ближайший $days день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarIncludeHabits =>
+      'Включать напоминания привычек';
+
+  @override
+  String get todoSettingsCalendarSyncNow => 'Синхронизировать сейчас';
+
+  @override
+  String get todoSettingsCalendarSyncing => 'Синхронизация…';
+
+  @override
+  String get todoSettingsCalendarSyncedEmpty => 'Нет ближайших напоминаний';
+
+  @override
+  String todoSettingsCalendarSyncedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Синхронизировано $count событий',
+      many: 'Синхронизировано $count событий',
+      few: 'Синхронизировано $count события',
+      one: 'Синхронизировано $count событие',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarNoWritableError =>
+      'Не найден доступный для записи календарь. Сначала откройте системное приложение «Календарь».';
+
+  @override
+  String get todoSettingsCalendarSyncFailed =>
+      'Не удалось синхронизировать календарь';
+
+  @override
+  String get todoSettingsCalendarExportIcs =>
+      'Экспорт напоминаний в календарь (.ics)';
+
+  @override
+  String get todoSettingsCalendarExportIcsSubtitle =>
+      'Автоматическая запись в локальный календарь недоступна в этой ОС — экспортируйте файл .ics для импорта в календарь';
+
+  @override
+  String get todoSettingsCalendarExportIcsEmpty =>
+      'Нет задач с напоминаниями на ближайшие 30 дней для экспорта.';
+
+  @override
+  String todoSettingsCalendarExportIcsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Экспортировано $count событий',
+      many: 'Экспортировано $count событий',
+      few: 'Экспортировано $count события',
+      one: 'Экспортировано $count событие',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarExportIcsOpen => 'Открыть';
+
+  @override
+  String get todoCalendarEventSourceFooter => 'Синхронизировано из задач Jotsy';
+
+  @override
+  String todoCalendarEventDueDate(String date) {
+    return 'Срок: $date';
+  }
+
+  @override
+  String get todoSettingsReliabilityCalendarSubtitle =>
+      'Дублировать ближайшие напоминания в системный календарь как дополнительную страховку от ограничений фона';
+
+  @override
+  String get todoSettingsMacOsCalendarNote =>
+      'Уведомления приложения приходят только пока Jotsy открыт. Включите напоминания в системном календаре, чтобы получать оповещения даже после закрытия.';
 }

@@ -32,6 +32,7 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
     required this.onFixExactAlarm,
     required this.onFixBattery,
     required this.onShowReliability,
+    this.systemCalendarSection,
   });
 
   final TodoSettings settings;
@@ -44,6 +45,9 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
   final VoidCallback onFixExactAlarm;
   final VoidCallback onFixBattery;
   final VoidCallback onShowReliability;
+
+  /// 本地日历提醒联动区块（Android / iOS / macOS 为自动同步，Windows / Linux 为 .ics 导出）。
+  final Widget? systemCalendarSection;
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +114,11 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
 
     return SettingsCardGroup(
       title: l10n.todoSettingsRemindersGroup,
-      footer: background ? null : l10n.todoSettingsDesktopNote,
+      footer: background
+          ? null
+          : AppPlatform.supportsSystemCalendarSync
+          ? l10n.todoSettingsMacOsCalendarNote
+          : l10n.todoSettingsDesktopNote,
       children: <Widget>[
         if (background)
           SettingsNavTile(
@@ -197,6 +205,7 @@ class TodoRemindersSettingsGroup extends StatelessWidget {
             ),
           ],
         ),
+        if (systemCalendarSection != null) systemCalendarSection!,
         if (AppPlatform.supportsNotificationVisibility)
           SettingsSwitchTile(
             title: l10n.todoSettingsHideContent,

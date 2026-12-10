@@ -1,3 +1,4 @@
+import '../../../core/services/diary_typography.dart';
 import '../models/diary_callout_tone.dart';
 import '../models/diary_code_block/diary_code_theme.dart';
 import '../models/diary_text_colors.dart';
@@ -28,10 +29,16 @@ class DiaryEpubStyle {
   static String css({
     DiaryExportCodeTheme? code,
     List<String> fontFamilies = const <String>[],
+    double lineHeight = DiaryTypography.defaultLineHeight,
     bool panguSpacing = false,
     bool hasCommentQuotes = false,
   }) {
-    final out = StringBuffer(_base);
+    final normalizedLineHeight = DiaryHtmlMarkup.number(
+      DiaryTypography.normalizeLineHeight(lineHeight),
+    );
+    final out = StringBuffer(
+      'body{line-height:$normalizedLineHeight;overflow-wrap:break-word}\n',
+    )..write(_baseAfterBody);
     if (hasCommentQuotes) {
       out.write(_commentQuoteCss);
     }
@@ -83,8 +90,7 @@ class DiaryEpubStyle {
     out.write('\n');
   }
 
-  static const String _base = '''
-body{line-height:1.6;overflow-wrap:break-word}
+  static const String _baseAfterBody = '''
 article>header{margin:0 0 1em}
 article>header h1,article>header h2{margin:0 0 .25em;font-size:1.5em;line-height:1.35}
 .meta{margin:0;font-size:.875em;opacity:.7}
@@ -165,5 +171,13 @@ nav.toc a{text-decoration:none;color:inherit}
       '.comment-quote{margin:.35em 0 .45em;padding:.25em .75em;'
       'border-left:3px solid rgba(128,128,128,.55);'
       'background:rgba(128,128,128,.08);border-radius:0 .4em .4em 0;'
-      'font-size:.9em;opacity:.85;white-space:pre-wrap}\n';
+      'font-size:.9em;opacity:.85;white-space:pre-wrap}\n'
+      '.quote-ref{border-bottom:1px dashed rgba(30,101,134,.75);'
+      'background:rgba(30,101,134,.10);border-radius:2px}\n'
+      'sup.quote-badge{font-size:.75em;line-height:0;vertical-align:super;'
+      'margin-left:1px}\n'
+      'sup.quote-badge a{text-decoration:none;font-weight:600;color:inherit;'
+      'opacity:.85}\n'
+      '.comment-quote-num{text-decoration:none;font-weight:600;color:inherit;'
+      'margin-right:.35em}\n';
 }

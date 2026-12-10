@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/services/diary_typography.dart';
 import 'diary_export_blocks.dart';
 import 'diary_export_code.dart';
 import 'diary_export_pdf_callout.dart';
@@ -35,6 +36,12 @@ import 'diary_export_pdf_text_effects.dart';
 /// 两端对齐照常缩进。中文要能在缩进之后接着排、按字换行，文字块经
 /// `diary_export_pdf_line_break.dart` 逐字断行。
 ///
+/// 行间距与应用及 Word 一致：[lineHeight] 为 `DiaryTypography.lineHeight`
+/// （倍数，默认 1.55），按 `(lineHeight - 1) * 正文字号` 换算为 PDF 的
+/// `lineSpacing`，作用于段落、列表、待办、折叠块、引用、标注与表格；软换行
+/// 拆分出的多行组件之间与块间留白同步跟随，避免段间 / 项间比行内折行更挤。
+/// 标题与代码块保持各自的紧凑行距，不跟随正文大行距。
+///
 /// 段间距与应用及 Word 一致：[paragraphSpacing] 为 `DiaryTypography.paragraphSpacing`
 /// （逻辑像素），按 96 DPI（[diaryPdfPt]）折成磅后追加在正文段落（不含
 /// `standIn`）末尾；列表、待办、折叠列表、引用、标注、标题、代码块与表格不追加，
@@ -49,12 +56,25 @@ List<pw.Widget> buildDiaryPdfBody(
   DiaryExportCodeTheme? code,
   double firstLineIndent = 0,
   double markedFirstLineIndent = 0,
+  double lineHeight = DiaryTypography.defaultLineHeight,
   double paragraphSpacing = 0,
   bool panguSpacing = false,
 }) {
   final result = <pw.Widget>[];
   final rtl = textDirection == TextDirection.rtl;
   final direction = rtl ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+  final effectiveLineHeight = lineHeight.isFinite
+      ? lineHeight.clamp(
+          DiaryTypography.minLineHeight,
+          DiaryTypography.maxLineHeight,
+        )
+      : DiaryTypography.defaultLineHeight;
+  final bodyFontSize = theme.defaultTextStyle.fontSize ?? 12;
+  final bodyLineSpacing = (effectiveLineHeight - 1.0) * bodyFontSize;
+  final halfLineSpacing = bodyLineSpacing / 2;
+  final bodyStyle = theme.defaultTextStyle.copyWith(
+    lineSpacing: bodyLineSpacing,
+  );
   final paragraphGap = paragraphSpacing.isFinite && paragraphSpacing > 0
       ? paragraphSpacing * diaryPdfPt
       : 0.0;
@@ -90,7 +110,7 @@ List<pw.Widget> buildDiaryPdfBody(
                 ? PdfColors.black
                 : PdfColor.fromInt(palette.foreground.toARGB32()),
           )
-        : theme.defaultTextStyle;
+        : bodyStyle;
     final checked = block.kind == ExportBlockKind.checked;
     // 已完成的待办与应用一样：没设颜色的文字转灰，整项划线。
     final style = checked ? base.copyWith(color: PdfColors.grey600) : base;
@@ -184,6 +204,7 @@ List<pw.Widget> buildDiaryPdfBody(
         emoji: effects.emoji,
         first: first,
         last: last,
+        lineSpacing: bodyLineSpacing,
       );
     } else if (block.kind == ExportBlockKind.quote) {
       content = pw.Container(
@@ -196,15 +217,28 @@ List<pw.Widget> buildDiaryPdfBody(
         child: content,
       );
     }
+    final isCallout = block.kind == ExportBlockKind.callout;
     final extraBottom =
         block.kind == ExportBlockKind.paragraph && !block.standIn
         ? paragraphGap
         : 0.0;
+    final topPadding = isCode || !first
+        ? 0.0
+        : isCallout
+        ? 3.5
+        : 3.5 + halfLineSpacing;
+    final bottomPadding = isCode
+        ? 0.0
+        : !last
+        ? (isCallout ? 0.0 : bodyLineSpacing)
+        : isCallout
+        ? 2.5
+        : 2.5 + halfLineSpacing + extraBottom;
     return pw.Padding(
       padding: pw.EdgeInsetsDirectional.only(
         start: block.indent * 18.0,
-        top: isCode || !first ? 0 : 3.5,
-        bottom: isCode || !last ? 0 : 2.5 + extraBottom,
+        top: topPadding,
+        bottom: bottomPadding,
       ),
       child: content,
     );
@@ -246,7 +280,7 @@ List<pw.Widget> buildDiaryPdfBody(
       // 上下留白只加在首行之上、末行之下。
       final rows = buildDiaryPdfTableRows(
         block,
-        base: theme.defaultTextStyle,
+        base: bodyStyle,
         effects: effects,
         textDirection: direction,
         panguSpacing: panguSpacing,

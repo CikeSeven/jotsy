@@ -8,11 +8,34 @@ import '../models/diary_code_block/diary_code_block_style.dart';
 import '../models/diary_code_block/diary_code_highlighter.dart';
 import '../models/diary_code_block/diary_code_theme.dart';
 import 'diary_export_blocks.dart';
+import 'diary_export_quotes.dart';
 
 /// 一段同色的代码文字；[role] 为 null 时用配色的正文字色。
 @immutable
 class DiaryExportCodeRun {
-  const DiaryExportCodeRun(this.text, [this.role, this.color, this.background]);
+  const DiaryExportCodeRun(this.text, [this.role, this.color, this.background])
+    : quoted = false,
+      quoteRef = null,
+      quoteAnchors = const <String>[];
+
+  const DiaryExportCodeRun.annotated(
+    this.text, {
+    this.role,
+    this.color,
+    this.background,
+    this.quoted = false,
+    this.quoteRef,
+    this.quoteAnchors = const <String>[],
+  });
+
+  DiaryExportCodeRun.quoteBadge(ExportQuoteRef ref)
+    : text = ref.label,
+      role = null,
+      color = null,
+      background = null,
+      quoted = false,
+      quoteRef = ref,
+      quoteAnchors = const <String>[];
 
   final String text;
   final DiaryCodeTokenRole? role;
@@ -21,6 +44,15 @@ class DiaryExportCodeRun {
   /// 透明度）；文字色优先于记号色，与应用里一致。
   final Color? color;
   final Color? background;
+
+  /// 是否被至少一条可定位的留言引用。
+  final bool quoted;
+
+  /// 非 null 时表示该片段是引用句尾的上标编号角标。
+  final ExportQuoteRef? quoteRef;
+
+  /// 挂在该片段起点的正文跳转锚点 ID。
+  final List<String> quoteAnchors;
 }
 
 /// 导出文件里的代码高亮，PDF、Word 与网页共用（Markdown 只在围栏上写语言，

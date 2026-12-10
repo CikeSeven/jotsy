@@ -2,7 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:node_diary/core/database/diary_blocks/diary_blocks_schema.dart';
 import 'package:node_diary/core/services/diary_typography.dart';
+import 'package:node_diary/ui/diaries/export/diary_export_pdf.dart'
+    show DiaryPdfFonts;
 import 'package:node_diary/ui/diaries/export/diary_export_pdf_body.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_pdf_rich_blocks.dart'
     show diaryPdfPt;
@@ -189,5 +192,175 @@ void main() {
     expect(await gapFor(-12), closeTo(baseline, 0.01));
     expect(await gapFor(double.nan), closeTo(baseline, 0.01));
     expect(await gapFor(double.infinity), closeTo(baseline, 0.01));
+  });
+
+  group('lineHeight', () {
+    test('PDF body soft breaks, wrapped lines, and single-line paragraph gaps '
+        'scale with DiaryTypography.lineHeight', () async {
+      final children = <Map<String, Object?>>[
+        pdfTextBlock('paragraph', 'LineA\nLineB'),
+        pdfTextBlock('paragraph', 'NextPara'),
+      ];
+      final tight = await exportPdfBlocks(
+        children,
+        typography: const DiaryTypography(lineHeight: 1.0),
+      );
+      final standard = await exportPdfBlocks(
+        children,
+        typography: const DiaryTypography(lineHeight: 1.55),
+      );
+      final loose = await exportPdfBlocks(
+        children,
+        typography: const DiaryTypography(lineHeight: 2.2),
+      );
+
+      final tightSoft = yOf(tight, 'LineA') - yOf(tight, 'LineB');
+      final stdSoft = yOf(standard, 'LineA') - yOf(standard, 'LineB');
+      final looseSoft = yOf(loose, 'LineA') - yOf(loose, 'LineB');
+      // PDF 正文字号 12pt：每增加 Δ 倍行距，行间基线距精确增加 Δ * 12pt。
+      expect(stdSoft - tightSoft, closeTo(0.55 * 12, 0.01));
+      expect(looseSoft - tightSoft, closeTo(1.2 * 12, 0.01));
+
+      final tightPara = yOf(tight, 'LineB') - yOf(tight, 'NextPara');
+      final stdPara = yOf(standard, 'LineB') - yOf(standard, 'NextPara');
+      final loosePara = yOf(loose, 'LineB') - yOf(loose, 'NextPara');
+      expect(stdPara - tightPara, closeTo(0.55 * 12, 0.01));
+      expect(loosePara - tightPara, closeTo(1.2 * 12, 0.01));
+      // 即使 paragraphSpacing == 0，段间基线距仍宽于段内行距。
+      expect(loosePara, greaterThan(looseSoft));
+    });
+
+    test('PDF applies lineHeight to list items, toggles, callouts, and tables, '
+        'while keeping headings and code blocks fixed', () async {
+      final asciiFonts = DiaryPdfFonts(
+        pw.Font.helvetica(),
+        pw.Font.helveticaBold(),
+        bundled: pw.Font.courier(),
+      );
+      final children = <Map<String, Object?>>[
+        pdfTextBlock('heading', 'Head1\nHead2', data: {'level': 1}),
+        pdfTextBlock('bulleted_list', 'Item1A\nItem1B'),
+        pdfTextBlock('bulleted_list', 'Item2'),
+        pdfTextBlock('callout', 'CallA\nCallB'),
+        <String, Object?>{
+          'type': kDiaryBlockTable,
+          'data': <String, Object?>{
+            kDiaryTableColsLenKey: 1,
+            kDiaryTableRowsLenKey: 1,
+            kDiaryTableHeaderRowKey: false,
+          },
+          'children': <Map<String, Object?>>[
+            <String, Object?>{
+              'type': kDiaryBlockTableCell,
+              'data': <String, Object?>{
+                kDiaryTableRowPositionKey: 0,
+                kDiaryTableColPositionKey: 0,
+              },
+              'children': <Map<String, Object?>>[
+                pdfTextBlock('paragraph', 'CellA'),
+                pdfTextBlock('paragraph', 'CellB'),
+              ],
+            },
+          ],
+        },
+        pdfTextBlock('code', 'CodeA\nCodeB'),
+      ];
+      final tight = await exportPdfBlocks(
+        children,
+        fonts: asciiFonts,
+        typography: const DiaryTypography(lineHeight: 1.0),
+      );
+      final loose = await exportPdfBlocks(
+        children,
+        fonts: asciiFonts,
+        typography: const DiaryTypography(lineHeight: 2.0),
+      );
+      expect(
+        (yOf(loose, 'Item1A') - yOf(loose, 'Item1B')) -
+            (yOf(tight, 'Item1A') - yOf(tight, 'Item1B')),
+        closeTo(12, 0.01),
+      );
+      expect(
+        (yOf(loose, 'Item1B') - yOf(loose, 'Item2')) -
+            (yOf(tight, 'Item1B') - yOf(tight, 'Item2')),
+        closeTo(12, 0.01),
+      );
+      expect(
+        (yOf(loose, 'CallA') - yOf(loose, 'CallB')) -
+            (yOf(tight, 'CallA') - yOf(tight, 'CallB')),
+        closeTo(12, 0.01),
+      );
+      expect(
+        (yOf(loose, 'CellA') - yOf(loose, 'CellB')) -
+            (yOf(tight, 'CellA') - yOf(tight, 'CellB')),
+        closeTo(12, 0.01),
+      );
+      // 标题与代码块保持紧凑固定行距，不随正文行距拉伸。
+      expect(
+        yOf(loose, 'Head1') - yOf(loose, 'Head2'),
+        closeTo(yOf(tight, 'Head1') - yOf(tight, 'Head2'), 0.01),
+      );
+      expect(
+        yOf(loose, 'CodeA') - yOf(loose, 'CodeB'),
+        closeTo(yOf(tight, 'CodeA') - yOf(tight, 'CodeB'), 0.01),
+      );
+    });
+
+    test('PDF paginates cleanly at max lineHeight and clamps invalid values '
+        'safely', () async {
+      final longParagraph = List<String>.filled(200, 'Word').join(' ');
+      final commands = await exportPdfBlocks(
+        <Map<String, Object?>>[
+          pdfTextBlock('paragraph', 'StartMax $longParagraph EndMax'),
+        ],
+        typography: const DiaryTypography(
+          lineHeight: DiaryTypography.maxLineHeight,
+        ),
+      );
+      expect(pdfPositionsOf(commands, 'StartMax'), hasLength(1));
+      expect(pdfPositionsOf(commands, 'EndMax'), hasLength(1));
+
+      final fonts = await pdfAsciiFonts();
+      final theme = pw.ThemeData.withFont(
+        base: fonts.regular,
+        bold: fonts.bold,
+        fontFallback: <pw.Font>[fonts.bundled],
+      );
+      final blocks = pdfEntryOf(<Map<String, Object?>>[
+        pdfTextBlock('paragraph', 'Row1\nRow2'),
+      ]).blocks;
+
+      Future<double> gapFor(double lineHeight) async {
+        final document = pw.Document()
+          ..addPage(
+            pw.MultiPage(
+              pageFormat: PdfPageFormat.a4,
+              theme: theme,
+              build: (_) => buildDiaryPdfBody(
+                blocks,
+                theme: theme,
+                codeFont: fonts.bundled,
+                effects: DiaryPdfTextEffects(
+                  regular: fonts.regular,
+                  bold: fonts.bold,
+                  bundled: fonts.bundled,
+                ),
+                images: const <Uint8List>[],
+                textDirection: TextDirection.ltr,
+                lineHeight: lineHeight,
+              ),
+            ),
+          );
+        final stream = pdfPageCommands(await document.save());
+        return yOf(stream, 'Row1') - yOf(stream, 'Row2');
+      }
+
+      final minGap = await gapFor(DiaryTypography.minLineHeight);
+      final defaultGap = await gapFor(DiaryTypography.defaultLineHeight);
+      expect(await gapFor(-2), closeTo(minGap, 0.01));
+      expect(await gapFor(0), closeTo(minGap, 0.01));
+      expect(await gapFor(double.nan), closeTo(defaultGap, 0.01));
+      expect(await gapFor(double.infinity), closeTo(defaultGap, 0.01));
+    });
   });
 }

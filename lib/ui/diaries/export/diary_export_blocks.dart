@@ -21,6 +21,7 @@ import '../models/diary_text_style_options.dart';
 import '../models/diary_thumbnail_rows.dart';
 import '../../mind_maps/models/mind_map_options.dart';
 import '../../mind_maps/viewmodels/mind_map_visuals.dart';
+import 'diary_export_quotes.dart';
 
 part 'diary_export_native_blocks.dart';
 
@@ -84,7 +85,27 @@ class ExportInline {
     this.background,
     this.size,
     this.script,
+    this.quoted = false,
+    this.quoteRef,
+    this.quoteAnchors = const <String>[],
   });
+
+  /// 留言引用句尾的上标编号角标（只由富排版导出叠加，不改动原文）。
+  ExportInline.quoteBadge(ExportQuoteRef ref)
+    : text = ref.label,
+      bold = false,
+      italic = false,
+      underline = false,
+      strike = false,
+      code = false,
+      link = null,
+      color = null,
+      background = null,
+      size = null,
+      script = null,
+      quoted = false,
+      quoteRef = ref,
+      quoteAnchors = const <String>[];
 
   /// 日记链接（`jotsy://…`，[DiaryLinkTarget]）只在应用里打得开：导出与
   /// 分享一律只留文字，所有写出器都不会写出内部地址。
@@ -143,6 +164,18 @@ class ExportInline {
   /// 上标 / 下标；普通文字为 null。
   final ExportScript? script;
 
+  /// 是否被至少一条可定位的留言引用（由 [DiaryExportQuotes] 按需叠加）。
+  final bool quoted;
+
+  /// 非 null 时表示该片段是引用句尾的上标编号角标，点按跳转到对应留言。
+  final ExportQuoteRef? quoteRef;
+
+  /// 挂在该片段起点的正文跳转锚点 ID（供对应留言回跳）。
+  final List<String> quoteAnchors;
+
+  /// 是否为引用句尾编号角标。
+  bool get isQuoteBadge => quoteRef != null;
+
   /// 相对正文字号的倍数（small / large / huge，与编辑器
   /// [DiaryFontSize.scale] 同一口径）；正文、没设与认不出的值（如导入保留
   /// 下来的数字字号，编辑器同样按正文显示）为 null。Word 与网页按它写字号。
@@ -152,16 +185,18 @@ class ExportInline {
   }
 
   /// 是否为块内换行（[lineBreak]）。
-  bool get isLineBreak => text == '\n';
+  bool get isLineBreak => text == '\n' && quoteRef == null;
 
   /// 改文字或颜色、补斜体或删除线后的副本（PDF 准备正文时压平颜色、给代码
-  /// 着色、给已完成的待办划线用）；没给的项保持原样。
+  /// 着色、给已完成的待办划线、叠加引用标注用）；没给的项保持原样。
   ExportInline copyWith({
     String? text,
     Color? color,
     Color? background,
     bool? italic,
     bool? strike,
+    bool? quoted,
+    List<String>? quoteAnchors,
   }) => ExportInline(
     text ?? this.text,
     bold: bold,
@@ -174,6 +209,9 @@ class ExportInline {
     background: background ?? this.background,
     size: size,
     script: script,
+    quoted: quoted ?? this.quoted,
+    quoteRef: quoteRef,
+    quoteAnchors: quoteAnchors ?? this.quoteAnchors,
   );
 }
 

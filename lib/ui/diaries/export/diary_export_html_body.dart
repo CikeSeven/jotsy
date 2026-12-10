@@ -9,6 +9,7 @@ import 'diary_export_blocks.dart';
 import 'diary_export_code.dart';
 import 'diary_export_entry.dart';
 import 'diary_export_html_markup.dart';
+import 'diary_export_quotes.dart';
 
 /// 网页与 EPUB 共用的一篇日记：抬头（标题、日期、信息行与标签）、封面、
 /// 正文各块与留言区。两种格式的正文写法只有这一份，新增块类型或行内样式
@@ -59,14 +60,17 @@ class DiaryHtmlBody {
   String _attr(String value) => markup.attr(value);
 
   /// 一篇日记；成书时带锚点 [anchor]，标题降为 h[titleLevel]，正文标题顺延。
-  /// [includeMeta] 为 false 时不写信息行与标签。
+  /// [includeMeta] 为 false 时不写信息行与标签。[entryIndex] 用于拼出跨多篇
+  /// 导出时唯一的引用跳转锚点 ID。
   void writeEntry(
     StringBuffer out,
     DiaryExportEntry entry, {
     required bool includeMeta,
     String? anchor,
     int titleLevel = 1,
+    int entryIndex = 0,
   }) {
+    final quotes = DiaryExportQuotes.resolve(entry, entryIndex: entryIndex);
     out
       ..write(anchor == null ? '<article>\n' : '<article id="$anchor">\n')
       ..write('<header>\n')
@@ -104,9 +108,10 @@ class DiaryHtmlBody {
       0,
       entry.blocks.length,
       codeRuns: code?.highlightBlocks(entry.blocks),
+      quotes: quotes,
       headingOffset: titleLevel,
     );
-    _writeComments(out, entry, level: titleLevel + 1);
+    _writeComments(out, entry, level: titleLevel + 1, quotes: quotes);
     out.write('</article>\n');
   }
 
@@ -121,6 +126,7 @@ class DiaryHtmlBody {
     StringBuffer out,
     DiaryExportEntry entry, {
     required int level,
+    required DiaryExportQuotes quotes,
   }) {
     if (entry.comments.isEmpty) {
       return;
@@ -136,9 +142,15 @@ class DiaryHtmlBody {
         comment,
         unrenderedImages: sources.length - shown.length,
       );
+      final quoteRef = quotes.refForComment(comment.commentId);
+      final metaPrefix = quoteRef == null
+          ? ''
+          : '<a id="${_attr(quoteRef.commentAnchor)}" class="comment-quote-num" '
+                'href="#${_attr(quoteRef.bodyAnchor)}">${_text(quoteRef.label)}</a> ';
       out.write(
         '<div class="comment">'
-        '<p class="meta">${_text(labels.commentMetaLine(entry, comment))}</p>',
+        '<p class="meta">$metaPrefix'
+        '${_text(labels.commentMetaLine(entry, comment))}</p>',
       );
       if (comment.parsedQuote case final quote?) {
         out.write(
@@ -184,6 +196,7 @@ class DiaryHtmlBody {
     int start,
     int end, {
     required List<List<DiaryExportCodeRun>?>? codeRuns,
+    required DiaryExportQuotes quotes,
     required int headingOffset,
     int base = 0,
   }) {
@@ -194,7 +207,13 @@ class DiaryHtmlBody {
       final nest = _nestRule(block, base);
       if (block.isListItem) {
         final next = _runEnd(blocks, i, end, (ExportBlock b) => b.isListItem);
-        _writeList(out, blocks.sublist(i, next), base: base);
+        _writeList(
+          out,
+          blocks.sublist(i, next),
+          startIndex: i,
+          quotes: quotes,
+          base: base,
+        );
         i = next;
         continue;
       }
@@ -206,8 +225,12 @@ class DiaryHtmlBody {
           (ExportBlock b) => b.kind == ExportBlockKind.quote,
         );
         out.write('<blockquote${_styleAttr(<String?>[nest])}>');
-        for (final line in blocks.sublist(i, next)) {
-          out.write('<p${_align(line)}>${markup.inlines(line.inlines)}</p>');
+        for (var j = i; j < next; j++) {
+          final line = blocks[j];
+          out.write(
+            '<p${_align(line)}>'
+            '${markup.inlines(quotes.applyToInlines(line.inlines, j))}</p>',
+          );
         }
         out.write('</blockquote>\n');
         i = next;
@@ -227,8 +250,16 @@ class DiaryHtmlBody {
         final html = <String>[
           for (var j = i; j < next; j++)
             codeRuns == null
-                ? _text(blocks[j].plainText)
-                : codeRuns[j]!.map(markup.codeRun).join(),
+                ? (quotes.hasBlock(j)
+                      ? markup.inlines(
+                          quotes.applyToInlines(blocks[j].inlines, j),
+                        )
+                      : _text(blocks[j].plainText))
+                : (quotes.hasBlock(j)
+                          ? quotes.applyToCodeRuns(codeRuns[j]!, j)
+                          : codeRuns[j]!)
+                      .map(markup.codeRun)
+                      .join(),
         ].join('\n');
         // 沿用 highlight.js / Prism 的 `language-*` 约定；纯文本写
         // `language-plaintext`，未指定不写 class（交给阅读端自动识别）。
@@ -268,7 +299,8 @@ class DiaryHtmlBody {
         out.write(
           '<details ${markup.flag('open')}${_styleAttr(<String?>[nest])}>'
           '<summary${_align(block)}>'
-          '${markup.inlines(block.inlines)}</summary>\n',
+          '${markup.inlines(quotes.applyToInlines(block.inlines, i))}'
+          '</summary>\n',
         );
         _writeRange(
           out,
@@ -276,6 +308,7 @@ class DiaryHtmlBody {
           i + 1,
           close,
           codeRuns: codeRuns,
+          quotes: quotes,
           headingOffset: headingOffset,
           base: block.indent + 1,
         );
@@ -286,7 +319,7 @@ class DiaryHtmlBody {
       switch (block.kind) {
         case ExportBlockKind.heading:
           final level = block.level + headingOffset;
-          final html = markup.inlines(block.inlines);
+          final html = markup.inlines(quotes.applyToInlines(block.inlines, i));
           final style = _styleAttr(<String?>[_alignRule(block), nest]);
           out.write(
             level <= 6
@@ -318,12 +351,13 @@ class DiaryHtmlBody {
             '<span class="callout-icon">'
             '${_text(block.calloutIcon ?? kDiaryCalloutDefaultIcon)}</span>'
             '<div class="callout-body"${_align(block)}>'
-            '${markup.inlines(block.inlines)}</div></div>\n',
+            '${markup.inlines(quotes.applyToInlines(block.inlines, i))}'
+            '</div></div>\n',
           );
         case ExportBlockKind.table:
-          _writeTable(out, block, nest: nest);
+          _writeTable(out, block, blockIndex: i, quotes: quotes, nest: nest);
         default:
-          final html = markup.inlines(block.inlines);
+          final html = markup.inlines(quotes.applyToInlines(block.inlines, i));
           final textIndent = block.firstLineIndentOf(
             regular: _indentRegular,
             marked: _indentMarked,
@@ -373,14 +407,26 @@ class DiaryHtmlBody {
 
   /// 表格铺满内容宽度（嵌套时让出左外边距 [nest]）；首行为表头时放进
   /// `<thead>`、用 `<th>`。一格里的几段以换行相连。
-  void _writeTable(StringBuffer out, ExportBlock block, {String? nest}) {
-    String cell(String tag, List<ExportInline> runs) {
-      final paragraphs = ExportBlock.splitLines(runs).map(markup.inlines);
+  void _writeTable(
+    StringBuffer out,
+    ExportBlock block, {
+    required int blockIndex,
+    required DiaryExportQuotes quotes,
+    String? nest,
+  }) {
+    String cell(String tag, List<ExportInline> runs, int rowIdx, int colIdx) {
+      final annotated = quotes.applyToInlines(
+        runs,
+        blockIndex,
+        tableRow: rowIdx,
+        tableCol: colIdx,
+      );
+      final paragraphs = ExportBlock.splitLines(annotated).map(markup.inlines);
       return '<$tag>${paragraphs.join(markup.lineBreak)}</$tag>';
     }
 
-    String row(String tag, List<List<ExportInline>> cells) =>
-        '<tr>${cells.map((List<ExportInline> runs) => cell(tag, runs)).join()}</tr>';
+    String row(String tag, List<List<ExportInline>> cells, int rowIdx) =>
+        '<tr>${<String>[for (var c = 0; c < cells.length; c++) cell(tag, cells[c], rowIdx, c)].join()}</tr>';
 
     final rows = block.tableRows;
     final header = block.tableHeaderRow && rows.isNotEmpty;
@@ -389,11 +435,11 @@ class DiaryHtmlBody {
       '<table${_styleAttr(<String?>[nest, if (margin != null) 'width:calc(100% - $margin)'])}>',
     );
     if (header) {
-      out.write('<thead>${row('th', rows.first)}</thead>');
+      out.write('<thead>${row('th', rows.first, 0)}</thead>');
     }
     out.write('<tbody>');
-    for (final cells in rows.skip(header ? 1 : 0)) {
-      out.write(row('td', cells));
+    for (var r = header ? 1 : 0; r < rows.length; r++) {
+      out.write(row('td', rows[r], r));
     }
     out.write('</tbody></table>\n');
   }
@@ -414,13 +460,21 @@ class DiaryHtmlBody {
   /// 把一段连续的列表项写成嵌套的 ul / ol：缩进加深时在上一项里开子列表，
   /// 回退时关闭；同一层级换了列表类型（有序 ↔ 无序 / 待办）时另起一个列表。
   /// [base] 同 [_writeRange]：最外层的列表比它深时整个列表带左外边距。
-  void _writeList(StringBuffer out, List<ExportBlock> items, {int base = 0}) {
+  void _writeList(
+    StringBuffer out,
+    List<ExportBlock> items, {
+    required int startIndex,
+    required DiaryExportQuotes quotes,
+    int base = 0,
+  }) {
     final stack = <({String tag, int indent})>[];
     var itemOpen = false;
     String tagOf(ExportBlock b) =>
         b.kind == ExportBlockKind.ordered ? 'ol' : 'ul';
 
-    for (final item in items) {
+    for (var offset = 0; offset < items.length; offset++) {
+      final item = items[offset];
+      final blockIndex = startIndex + offset;
       final tag = tagOf(item);
       while (stack.isNotEmpty && stack.last.indent > item.indent) {
         out.write('</li></${stack.removeLast().tag}>');
@@ -455,12 +509,14 @@ class DiaryHtmlBody {
       // 列表样式按项写类名（见样式表的 li.ls-*）：无序项与待办共用一个
       // ul，一个 ul 里可能有几段样式不同的列表。
       final styleId = item.orderedStyle?.id ?? item.bulletStyle?.id;
+      final html = markup.inlines(
+        quotes.applyToInlines(item.inlines, blockIndex),
+      );
       out.write(
         box == null
             ? '<li${styleId == null ? '' : ' class="ls-$styleId"'}'
-                  '${_align(item)}>${markup.inlines(item.inlines)}'
-            : '<li class="task"${_align(item)}>$box '
-                  '${markup.inlines(item.inlines)}',
+                  '${_align(item)}>$html'
+            : '<li class="task"${_align(item)}>$box $html',
       );
       itemOpen = true;
     }

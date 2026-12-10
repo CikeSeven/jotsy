@@ -61,6 +61,13 @@ class DiaryHtmlMarkup {
         out.write(lineBreak);
         continue;
       }
+      if (run.quoteRef case final ref?) {
+        out.write(
+          '<sup class="quote-badge">'
+          '<a href="#${attr(ref.commentAnchor)}">${text(ref.label)}</a></sup>',
+        );
+        continue;
+      }
       var html = text(run.text);
       final colors = colorStyle(run.color, run.background);
       // 颜色写在下划线 / 删除线外层，线与文字同色（与应用一致）；写在链接
@@ -94,6 +101,7 @@ class DiaryHtmlMarkup {
       if (link != null && isSafeLink(link)) {
         html = '<a href="${attr(_href(link))}">$html</a>';
       }
+      html = _wrapQuote(html, quoted: run.quoted, anchors: run.quoteAnchors);
       out.write(html);
     }
     return out.toString();
@@ -102,13 +110,43 @@ class DiaryHtmlMarkup {
   /// 记号的 class 与用户颜色写在同一个 span 上：内联样式优先于 class，
   /// 设过文字色的片段保留原色，注释的斜体照旧。
   String codeRun(DiaryExportCodeRun run) {
+    if (run.quoteRef case final ref?) {
+      return '<sup class="quote-badge">'
+          '<a href="#${attr(ref.commentAnchor)}">${text(ref.label)}</a></sup>';
+    }
     final role = run.role;
     final colors = colorStyle(run.color, run.background);
     final value = text(run.text);
     final attributes =
         '${role == null ? '' : ' class="hl-${role.name}"'}'
         '${colors == null ? '' : ' style="$colors"'}';
-    return attributes.isEmpty ? value : '<span$attributes>$value</span>';
+    final html = attributes.isEmpty ? value : '<span$attributes>$value</span>';
+    return _wrapQuote(html, quoted: run.quoted, anchors: run.quoteAnchors);
+  }
+
+  /// 为被引用片段包上 `.quote-ref` 与起点跳转锚点；无标注时原样返回。
+  String _wrapQuote(
+    String html, {
+    required bool quoted,
+    required List<String> anchors,
+  }) {
+    if (!quoted && anchors.isEmpty) return html;
+    if (!quoted) {
+      final prefix = anchors
+          .map((String id) => '<span id="${attr(id)}"></span>')
+          .join();
+      return '$prefix$html';
+    }
+    if (anchors.isEmpty) {
+      return '<span class="quote-ref">$html</span>';
+    }
+    final extra = anchors.length > 1
+        ? anchors
+              .take(anchors.length - 1)
+              .map((String id) => '<span id="${attr(id)}"></span>')
+              .join()
+        : '';
+    return '$extra<span id="${attr(anchors.last)}" class="quote-ref">$html</span>';
   }
 
   /// 链接地址：EPUB 要求是合法的 URL（epubcheck 的 RSC-020），用户粘贴的
@@ -163,9 +201,12 @@ class DiaryHtmlMarkup {
     return (out..write('"')).toString();
   }
 
+  /// 无单位数值写成紧凑小数，去掉多余的零（如 1.55、2、1.8）。
+  static String number(double value) =>
+      value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+
   /// 倍数写成 em，去掉多余的零（如 1.25em、1.5em、0.85em）。
-  static String em(double scale) =>
-      '${scale.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}em';
+  static String em(double scale) => '${number(scale)}em';
 
   static String px(double value) =>
       '${value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')}px';

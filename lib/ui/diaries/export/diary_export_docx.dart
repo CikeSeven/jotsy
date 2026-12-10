@@ -14,6 +14,7 @@ import 'diary_export_code.dart';
 import 'diary_export_entry.dart';
 import 'diary_export_format.dart';
 import 'diary_export_media.dart';
+import 'diary_export_quotes.dart';
 
 /// Word（.docx）写出器：不依赖第三方库，直接生成 WordprocessingML 包。
 ///
@@ -71,6 +72,10 @@ class DiaryDocxWriter {
   /// 纸面颜色：文档不设页面背景，即白纸。
   static const Color _paper = Color(0xFFFFFFFF);
 
+  /// 正文留言引用标识的虚线下划线与编号色（与 Hyperlink 同色系）、白纸淡底纹。
+  static const String _quoteAccentHex = '1E6586';
+  static const String _quoteTintHex = 'E9F0F3';
+
   static Future<DiaryExportOutput> write(
     List<DiaryExportEntry> entries, {
     required DiaryExportOptions options,
@@ -106,6 +111,7 @@ class DiaryDocxWriter {
         await _writeEntry(
           builder,
           entries[i],
+          entryIndex: i,
           pageBreakBefore: i > 0,
           options: options,
           labels: labels,
@@ -219,6 +225,7 @@ class DiaryDocxWriter {
       }
     }
 
+    var bookEntryIndex = 0;
     for (final section in book.sections) {
       final title = section.title;
       if (title != null) {
@@ -234,6 +241,7 @@ class DiaryDocxWriter {
         await _writeEntry(
           b,
           entry,
+          entryIndex: bookEntryIndex++,
           // 章节标题后的第一篇与标题同页；其余每篇照常另起一页。
           pageBreakBefore: title == null || i > 0,
           options: options,
@@ -285,6 +293,7 @@ class DiaryDocxWriter {
   static Future<void> _writeEntry(
     _DocxBuilder b,
     DiaryExportEntry entry, {
+    required int entryIndex,
     required bool pageBreakBefore,
     required DiaryExportOptions options,
     required DiaryExportLabels labels,
@@ -293,6 +302,7 @@ class DiaryDocxWriter {
     String titleStyle = 'Title',
     String? bookmark,
   }) async {
+    final quotes = DiaryExportQuotes.resolve(entry, entryIndex: entryIndex);
     b.paragraph(
       style: titleStyle,
       pageBreakBefore: pageBreakBefore,
@@ -383,21 +393,32 @@ class DiaryDocxWriter {
           b.paragraph(
             style: 'Heading${block.level.clamp(1, 6)}',
             align: block.align,
-            runs: b.inlines(block.inlines),
+            runs: b.inlines(quotes.applyToInlines(block.inlines, index)),
           );
         case ExportBlockKind.quote:
           b.paragraph(
             style: 'Quote',
             align: block.align,
-            runs: b.inlines(block.inlines),
+            runs: b.inlines(quotes.applyToInlines(block.inlines, index)),
           );
         case ExportBlockKind.code:
           final runs = codeRuns?[index];
           b.paragraph(
             style: 'CodeBlock',
             runs: runs == null
-                ? <String>[b.run(block.plainText)]
-                : <String>[for (final run in runs) _codeRun(b, run, code!)],
+                ? (quotes.hasBlock(index)
+                      ? b.inlines(
+                          quotes.applyToInlines(block.inlines, index),
+                          isCodeBlock: true,
+                        )
+                      : <String>[b.run(block.plainText)])
+                : <String>[
+                    for (final run
+                        in (quotes.hasBlock(index)
+                            ? quotes.applyToCodeRuns(runs, index)
+                            : runs))
+                      _codeRun(b, run, code!),
+                  ],
           );
         case ExportBlockKind.bullet ||
             ExportBlockKind.ordered ||
@@ -413,7 +434,10 @@ class DiaryDocxWriter {
             indentTwips: 420 * (block.indent + 1),
             hangingTwips: 420,
             align: block.align,
-            runs: <String>[b.run('$marker\t'), ...b.inlines(block.inlines)],
+            runs: <String>[
+              b.run('$marker\t'),
+              ...b.inlines(quotes.applyToInlines(block.inlines, index)),
+            ],
           );
         case ExportBlockKind.callout:
           final tone = DiaryCalloutTone.fromId(block.calloutTone);
@@ -434,7 +458,7 @@ class DiaryDocxWriter {
             fill: fill,
             runs: <String>[
               b.run('${block.calloutIcon ?? kDiaryCalloutDefaultIcon} '),
-              ...b.inlines(block.inlines),
+              ...b.inlines(quotes.applyToInlines(block.inlines, index)),
             ],
           );
         case ExportBlockKind.toggle:
@@ -442,10 +466,13 @@ class DiaryDocxWriter {
           b.paragraph(
             align: block.align,
             indentTwips: block.indent > 0 ? 420 * block.indent : null,
-            runs: <String>[b.run('▸ '), ...b.inlines(block.inlines)],
+            runs: <String>[
+              b.run('▸ '),
+              ...b.inlines(quotes.applyToInlines(block.inlines, index)),
+            ],
           );
         case ExportBlockKind.table:
-          b.table(block);
+          b.table(block, blockIndex: index, quotes: quotes);
         case ExportBlockKind.paragraph:
           // 口径见 ExportBlock.firstLineIndentOf（居中、右对齐与链接卡片的
           // 标题行不缩进，带工具栏缩进标记的按两字与全局取较大者）。
@@ -459,7 +486,7 @@ class DiaryDocxWriter {
             align: block.align,
             indentTwips: block.indent > 0 ? 420 * block.indent : null,
             firstLineTwips: firstLine > 0 ? firstLine : null,
-            runs: b.inlines(block.inlines),
+            runs: b.inlines(quotes.applyToInlines(block.inlines, index)),
           );
       }
     }
@@ -468,6 +495,7 @@ class DiaryDocxWriter {
       entry,
       labels,
       media: options.includeMedia ? media : null,
+      quotes: quotes,
     );
   }
 
@@ -488,6 +516,7 @@ class DiaryDocxWriter {
     DiaryExportEntry entry,
     DiaryExportLabels labels, {
     required DiaryExportMediaLibrary? media,
+    DiaryExportQuotes quotes = DiaryExportQuotes.empty,
   }) async {
     if (entry.comments.isEmpty) {
       return;
@@ -496,10 +525,25 @@ class DiaryDocxWriter {
       ..paragraph(style: 'Divider', runs: const <String>[])
       ..paragraph(runs: <String>[b.run(labels.commentsHeading, bold: true)]);
     for (final comment in entry.comments) {
-      b.paragraph(
-        style: 'DiaryMeta',
-        runs: <String>[b.run(labels.commentMetaLine(entry, comment))],
-      );
+      final quoteRef = quotes.refForComment(comment.commentId);
+      if (quoteRef == null) {
+        b.paragraph(
+          style: 'DiaryMeta',
+          runs: <String>[b.run(labels.commentMetaLine(entry, comment))],
+        );
+      } else {
+        b.paragraph(
+          style: 'DiaryMeta',
+          bookmark: quoteRef.commentAnchor,
+          runs: <String>[
+            b.internalLink(
+              quoteRef.bodyAnchor,
+              b.run(quoteRef.label, bold: true, color: _quoteAccentHex),
+            ),
+            b.run(' ${labels.commentMetaLine(entry, comment)}'),
+          ],
+        );
+      }
       if (comment.parsedQuote case final quote?) {
         b.paragraph(
           style: 'Quote',
@@ -562,16 +606,22 @@ class DiaryDocxWriter {
     DiaryExportCodeRun run,
     DiaryExportCodeTheme code,
   ) {
+    if (run.quoteRef case final ref?) {
+      return b.quoteBadgeRun(ref);
+    }
     final palette = code.paper;
     final own = _flatColors(run.color, run.background, palette.background);
-    return b.run(
+    final xml = b.run(
       run.text,
       italic: code.italicFor(run.role),
+      underlineStyle: run.quoted ? 'dash' : null,
+      underlineColor: run.quoted ? _quoteAccentHex : null,
       color:
           own.color ??
           (run.role == null ? null : _hex(palette.tokens[run.role]!)),
       background: own.fill,
     );
+    return b.wrapBookmarks(run.quoteAnchors, xml);
   }
 
   static String _coreProps(String title, DateTime now) {
@@ -769,6 +819,8 @@ class _DocxBuilder {
     bool bold = false,
     bool italic = false,
     bool underline = false,
+    String? underlineStyle,
+    String? underlineColor,
     bool strike = false,
     String? characterStyle,
     String? color,
@@ -789,7 +841,14 @@ class _DocxBuilder {
     if (halfPoints != null) {
       rPr.write('<w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/>');
     }
-    if (underline) rPr.write('<w:u w:val="single"/>');
+    if (underlineStyle != null) {
+      final colorAttr = underlineColor == null
+          ? ''
+          : ' w:color="$underlineColor"';
+      rPr.write('<w:u w:val="$underlineStyle"$colorAttr/>');
+    } else if (underline) {
+      rPr.write('<w:u w:val="single"/>');
+    }
     // 用 shd 而不是 highlight：highlight 只有 16 种固定颜色。直接格式覆盖
     // 字符样式，行内代码的浅灰底与链接色都让位于用户设的颜色。
     if (background != null) {
@@ -817,27 +876,55 @@ class _DocxBuilder {
 
   /// [bold] 把整段加粗（表头格子）。块内换行（[ExportInline.lineBreak]）
   /// 写成段内换行 `<w:br/>`，仍是同一段（列表项不会多出一个标记）。
-  List<String> inlines(List<ExportInline> runs, {bool bold = false}) {
+  List<String> inlines(
+    List<ExportInline> runs, {
+    bool bold = false,
+    bool isCodeBlock = false,
+  }) {
     return <String>[
       for (final inline in runs)
-        inline.isLineBreak
-            ? '<w:r><w:br/></w:r>'
-            : _withLink(inline.link, _inline(inline, bold: bold)),
+        if (inline.isLineBreak)
+          '<w:r><w:br/></w:r>'
+        else if (inline.quoteRef case final ref?)
+          quoteBadgeRun(ref)
+        else
+          wrapBookmarks(
+            inline.quoteAnchors,
+            _withLink(
+              inline.link,
+              _inline(inline, bold: bold, isCodeBlock: isCodeBlock),
+            ),
+          ),
     ];
   }
 
-  String _inline(ExportInline inline, {bool bold = false}) {
+  String _inline(
+    ExportInline inline, {
+    bool bold = false,
+    bool isCodeBlock = false,
+  }) {
     final scale = inline.sizeScale;
     final colors = _flatColors(
       inline.color,
       inline.background,
       DiaryDocxWriter._paper,
     );
+    final quoteDashedUnderline =
+        inline.quoted && !inline.underline && inline.link == null;
+    final fill =
+        colors.fill ??
+        (inline.quoted && !inline.code && !isCodeBlock
+            ? DiaryDocxWriter._quoteTintHex
+            : null);
     return run(
       inline.text,
       bold: bold || inline.bold,
       italic: inline.italic,
       underline: inline.underline && inline.link == null,
+      underlineStyle: quoteDashedUnderline ? 'dash' : null,
+      underlineColor: quoteDashedUnderline
+          ? DiaryDocxWriter._quoteAccentHex
+          : null,
       strike: inline.strike,
       characterStyle: inline.link != null
           ? 'Hyperlink'
@@ -845,10 +932,38 @@ class _DocxBuilder {
           ? 'InlineCode'
           : null,
       color: colors.color,
-      background: colors.fill,
+      background: fill,
       halfPoints: scale == null ? null : (bodyHalfPoints * scale).round(),
       script: inline.script,
     );
+  }
+
+  /// 正文引用句尾的上标编号（如 `[1]`），点按跳到对应留言书签。
+  String quoteBadgeRun(ExportQuoteRef ref) => internalLink(
+    ref.commentAnchor,
+    run(
+      ref.label,
+      bold: true,
+      color: DiaryDocxWriter._quoteAccentHex,
+      script: ExportScript.superscript,
+    ),
+  );
+
+  /// 用一个或多个书签包住行内片段；无书签时原样返回。
+  String wrapBookmarks(List<String> names, String content) {
+    if (names.isEmpty) return content;
+    final ids = <int>[for (var i = 0; i < names.length; i++) _bookmarkId++];
+    final out = StringBuffer();
+    for (var i = 0; i < names.length; i++) {
+      out.write(
+        '<w:bookmarkStart w:id="${ids[i]}" w:name="${_xml(names[i])}"/>',
+      );
+    }
+    out.write(content);
+    for (var i = ids.length - 1; i >= 0; i--) {
+      out.write('<w:bookmarkEnd w:id="${ids[i]}"/>');
+    }
+    return out.toString();
   }
 
   /// 文档内链接：跳到名为 [bookmark] 的书签（成书目录用）。
@@ -929,7 +1044,11 @@ class _DocxBuilder {
   ///
   /// 表格后面跟一个极矮的空段落：相邻两个表格之间没有段落时 Word 会把它们
   /// 并成一张，文末也不能以表格收尾。
-  void table(ExportBlock block) {
+  void table(
+    ExportBlock block, {
+    int blockIndex = 0,
+    DiaryExportQuotes quotes = DiaryExportQuotes.empty,
+  }) {
     final rows = block.tableRows;
     final cols = rows.isEmpty ? 0 : rows.first.length;
     if (cols == 0) return;
@@ -963,7 +1082,13 @@ class _DocxBuilder {
     for (final (index, cells) in rows.indexed) {
       final header = block.tableHeaderRow && index == 0;
       out.write(header ? '<w:tr><w:trPr><w:tblHeader/></w:trPr>' : '<w:tr>');
-      for (final cell in cells) {
+      for (var colIndex = 0; colIndex < cells.length; colIndex++) {
+        final cell = quotes.applyToInlines(
+          cells[colIndex],
+          blockIndex,
+          tableRow: index,
+          tableCol: colIndex,
+        );
         // CT_TcPr 顺序：tcW → shd。
         out.write(
           '<w:tc><w:tcPr><w:tcW w:w="$col" w:type="dxa"/>'

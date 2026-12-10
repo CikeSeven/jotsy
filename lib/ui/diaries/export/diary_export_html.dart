@@ -157,21 +157,19 @@ class DiaryHtmlWriter {
       ..write('<meta name="generator" content="Jotsy">\n')
       ..write('<title>${_text(documentTitle)}</title>\n')
       ..write(
-        '<style>$_css${codeTheme == null ? '' : _codeCss(codeTheme)}'
-        '${_fontCss(fontFamilies)}'
-        '${typography.panguSpacing ? _panguCss : ''}'
-        '${book == null ? '' : _bookCss}'
-        '${hasRichBlocks ? _blocksCss() : ''}'
-        '${hasComments ? _commentsCss : ''}'
-        '${hasCommentQuotes ? _commentQuotesCss : ''}'
-        '${hasCommentImages ? _commentImagesCss : ''}</style>\n',
+        '<style>${_styleSheet(typography: typography, fontFamilies: fontFamilies, codeTheme: codeTheme, isBook: book != null, hasRichBlocks: hasRichBlocks, hasComments: hasComments, hasCommentQuotes: hasCommentQuotes, hasCommentImages: hasCommentImages)}</style>\n',
       )
       ..write('</head>\n<body>\n<main>\n');
     if (book != null) {
       _writeBook(out, book, options: options, labels: labels, body: body);
     } else {
-      for (final entry in entries) {
-        body.writeEntry(out, entry, includeMeta: options.includeMeta);
+      for (var i = 0; i < entries.length; i++) {
+        body.writeEntry(
+          out,
+          entries[i],
+          includeMeta: options.includeMeta,
+          entryIndex: i,
+        );
       }
     }
     out
@@ -339,21 +337,19 @@ class DiaryHtmlWriter {
       ..write('<meta name="generator" content="Jotsy">\n')
       ..write('<title>${_text(documentTitle)}</title>\n')
       ..write(
-        '<style>$_css${codeTheme == null ? '' : _codeCss(codeTheme)}'
-        '${_fontCss(fontFamilies)}'
-        '${typography.panguSpacing ? _panguCss : ''}'
-        '${book == null ? '' : _bookCss}'
-        '${hasRichBlocks ? _blocksCss() : ''}'
-        '${hasComments ? _commentsCss : ''}'
-        '${hasCommentQuotes ? _commentQuotesCss : ''}'
-        '${hasCommentImages ? _commentImagesCss : ''}</style>\n',
+        '<style>${_styleSheet(typography: typography, fontFamilies: fontFamilies, codeTheme: codeTheme, isBook: book != null, hasRichBlocks: hasRichBlocks, hasComments: hasComments, hasCommentQuotes: hasCommentQuotes, hasCommentImages: hasCommentImages)}</style>\n',
       )
       ..write('</head>\n<body>\n<main>\n');
     if (book != null) {
       _writeBook(out, book, options: options, labels: labels, body: body);
     } else {
-      for (final entry in entries) {
-        body.writeEntry(out, entry, includeMeta: options.includeMeta);
+      for (var i = 0; i < entries.length; i++) {
+        body.writeEntry(
+          out,
+          entries[i],
+          includeMeta: options.includeMeta,
+          entryIndex: i,
+        );
       }
     }
     out
@@ -544,6 +540,7 @@ class DiaryHtmlWriter {
     }
     out.write('</nav>\n');
 
+    var bookEntryIndex = 0;
     for (final section in book.sections) {
       final title = section.title;
       out.write('<section class="chapter">\n');
@@ -560,6 +557,7 @@ class DiaryHtmlWriter {
           includeMeta: options.includeMeta,
           anchor: book.anchorOf(entry),
           titleLevel: 2,
+          entryIndex: bookEntryIndex++,
         );
       }
       out.write('</section>\n');
@@ -615,12 +613,39 @@ class DiaryHtmlWriter {
       '-apple-system,BlinkMacSystemFont,"HarmonyOS Sans SC","PingFang SC",'
       '"Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
-  static const String _css =
-      '''
+  static String _styleSheet({
+    required DiaryTypography typography,
+    required List<String> fontFamilies,
+    required DiaryExportCodeTheme? codeTheme,
+    required bool isBook,
+    required bool hasRichBlocks,
+    required bool hasComments,
+    required bool hasCommentQuotes,
+    required bool hasCommentImages,
+  }) =>
+      '${_baseCss(typography)}'
+      '${codeTheme == null ? '' : _codeCss(codeTheme)}'
+      '${_fontCss(fontFamilies)}'
+      '${typography.panguSpacing ? _panguCss : ''}'
+      '${isBook ? _bookCss : ''}'
+      '${hasRichBlocks ? _blocksCss() : ''}'
+      '${hasComments ? _commentsCss : ''}'
+      '${hasCommentQuotes ? _commentQuotesCss : ''}'
+      '${hasCommentImages ? _commentImagesCss : ''}';
+
+  static String _baseCss(DiaryTypography typography) {
+    final lineHeight = DiaryHtmlMarkup.number(
+      DiaryTypography.normalizeLineHeight(typography.lineHeight),
+    );
+    return '''
 :root{color-scheme:light dark;--bg:#f6fafe;--card:#ffffff;--text:#1a1c1e;--muted:#5f6368;--line:#d9dee4;--accent:#1e6586;--chip:#e3f0f7}
 @media (prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1c20;--text:#e3e2e6;--muted:#a8acb3;--line:#33373d;--accent:#8ccff1;--chip:#20323c}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 $_fontStack}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/$lineHeight $_fontStack}
+$_cssAfterBody''';
+  }
+
+  static const String _cssAfterBody = '''
 main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
 article{background:var(--card);border:0.8px solid var(--line);border-radius:24px;padding:24px;margin:0 0 24px;overflow-wrap:anywhere}
 article>header h1{margin:0 0 4px;font-size:24px;line-height:1.35}
@@ -732,6 +757,11 @@ article>header h2{margin:0 0 4px;font-size:24px;line-height:1.35}
   /// 细线与正文隔开，标题与说明行用次要色，文字保留原来的换行。
   static const String _commentQuotesCss = '''
 .comment-quote{margin:4px 0 6px;padding:6px 12px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 10px 10px 0;font-size:14px;line-height:1.55;color:var(--muted);white-space:pre-wrap}
+.quote-ref{border-bottom:1.5px dashed var(--accent);background:rgba(30,101,134,.10);border-radius:2px}
+@media (prefers-color-scheme:dark){.quote-ref{background:rgba(140,207,241,.16)}}
+sup.quote-badge{font-size:.75em;line-height:0;vertical-align:super;margin-left:1px}
+sup.quote-badge a{text-decoration:none;font-weight:600;color:var(--accent)}
+.comment-quote-num{text-decoration:none;font-weight:600;color:var(--accent);margin-right:4px}
 ''';
 
   static const String _commentImagesCss = '''

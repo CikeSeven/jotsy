@@ -32843,5 +32843,162 @@
         "type": "String"
       }
     }
+  },
+  "todoSettingsCalendarSync": "ローカルカレンダー通知",
+  "@todoSettingsCalendarSync": {
+    "description": "Switch title in to-do reminder settings for syncing reminders to the local system calendar."
+  },
+  "todoSettingsCalendarSyncSubtitle": "今後 {days} 日間のリマインダー付きタスクをシステムカレンダーへ自動同期して通知します",
+  "@todoSettingsCalendarSyncSubtitle": {
+    "description": "Switch subtitle explaining how local calendar reminders work.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarPermission": "カレンダー権限",
+  "@todoSettingsCalendarPermission": {
+    "description": "Settings row title showing the system calendar permission status."
+  },
+  "todoSettingsCalendarPermissionWriteOnly": "追加のみ許可（フルアクセスが必要）",
+  "@todoSettingsCalendarPermissionWriteOnly": {
+    "description": "Status value shown on iOS 17+/macOS 14+ when the app only has write-only calendar permission."
+  },
+  "todoSettingsCalendarPermissionWriteOnlySubtitle": "タスクの変更や完了時に予定を更新・削除するにはフルアクセスが必要です",
+  "@todoSettingsCalendarPermissionWriteOnlySubtitle": {
+    "description": "Subtitle explaining why full calendar access is needed instead of add-only access."
+  },
+  "todoSettingsCalendarPermissionRestricted": "システムにより制限されています",
+  "@todoSettingsCalendarPermissionRestricted": {
+    "description": "Status value shown when calendar access is restricted by device policy."
+  },
+  "todoSettingsCalendarPermissionDeniedNotice": "リマインダーを同期するには、システム設定でカレンダーへのフルアクセスを許可してください。",
+  "@todoSettingsCalendarPermissionDeniedNotice": {
+    "description": "SnackBar message shown when calendar permission is denied while enabling calendar sync."
+  },
+  "todoSettingsCalendarTarget": "同期先カレンダー",
+  "@todoSettingsCalendarTarget": {
+    "description": "Settings row title for choosing which system calendar receives synced to-do reminders."
+  },
+  "todoSettingsCalendarTargetAuto": "自動（デフォルト）",
+  "@todoSettingsCalendarTargetAuto": {
+    "description": "Option label for automatically selecting the system primary/default calendar."
+  },
+  "todoSettingsCalendarTargetAutoSubtitle": "確実に通知されるシステム標準カレンダーを優先します",
+  "@todoSettingsCalendarTargetAutoSubtitle": {
+    "description": "Subtitle explaining why automatic default calendar selection is recommended."
+  },
+  "todoSettingsCalendarCreateDedicated": "「Jotsy」専用カレンダーを作成",
+  "@todoSettingsCalendarCreateDedicated": {
+    "description": "Sheet action label for creating a dedicated Jotsy calendar account."
+  },
+  "todoSettingsCalendarCreateDedicatedSubtitle": "タスク予定を分けて管理します（一部 Android 端末ではカレンダー側で表示設定が必要です）",
+  "@todoSettingsCalendarCreateDedicatedSubtitle": {
+    "description": "Subtitle warning about visibility settings on some Android ROMs for dedicated calendars."
+  },
+  "todoSettingsCalendarDedicatedName": "Jotsy タスク",
+  "@todoSettingsCalendarDedicatedName": {
+    "description": "Display name used when creating a dedicated Jotsy calendar."
+  },
+  "todoSettingsCalendarPrimaryTag": "標準",
+  "@todoSettingsCalendarPrimaryTag": {
+    "description": "Short label appended to the system primary calendar in the calendar picker."
+  },
+  "todoSettingsCalendarLocalTag": "ローカル",
+  "@todoSettingsCalendarLocalTag": {
+    "description": "Short label indicating an offline local calendar account."
+  },
+  "todoSettingsCalendarHorizon": "同期範囲",
+  "@todoSettingsCalendarHorizon": {
+    "description": "Settings row title for how many upcoming days of reminders are synced to the system calendar."
+  },
+  "todoSettingsCalendarHorizonDays": "今後 {days} 日間",
+  "@todoSettingsCalendarHorizonDays": {
+    "description": "Choice label for calendar sync lookahead window in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarIncludeHabits": "習慣リマインダーを含める",
+  "@todoSettingsCalendarIncludeHabits": {
+    "description": "Switch title for also syncing habit reminders into the local system calendar."
+  },
+  "todoSettingsCalendarSyncNow": "今すぐ同期",
+  "@todoSettingsCalendarSyncNow": {
+    "description": "Settings row title to trigger an immediate calendar sync and show last sync status."
+  },
+  "todoSettingsCalendarSyncing": "同期中…",
+  "@todoSettingsCalendarSyncing": {
+    "description": "Status text displayed while syncing reminders to the system calendar."
+  },
+  "todoSettingsCalendarSyncedEmpty": "予定中のリマインダーなし",
+  "@todoSettingsCalendarSyncedEmpty": {
+    "description": "Status value shown when calendar sync succeeded with zero upcoming events."
+  },
+  "todoSettingsCalendarSyncedCount": "同期済み {count} 件",
+  "@todoSettingsCalendarSyncedCount": {
+    "description": "Status value showing how many events are currently synced to the system calendar.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarNoWritableError": "書き込み可能なカレンダーが見つかりません。先にシステムカレンダーアプリを開いてください。",
+  "@todoSettingsCalendarNoWritableError": {
+    "description": "Error message when no writable system calendar is available."
+  },
+  "todoSettingsCalendarSyncFailed": "カレンダー同期に失敗しました",
+  "@todoSettingsCalendarSyncFailed": {
+    "description": "Generic error message when syncing reminders to the system calendar fails."
+  },
+  "todoSettingsCalendarExportIcs": "リマインダーをカレンダー形式で書き出し (.ics)",
+  "@todoSettingsCalendarExportIcs": {
+    "description": "Desktop settings row title on Windows/Linux for exporting upcoming reminders as an iCalendar file."
+  },
+  "todoSettingsCalendarExportIcsSubtitle": "この OS では自動同期に対応していないため、今後 30 日間の予定を .ics で書き出してインポートできます",
+  "@todoSettingsCalendarExportIcsSubtitle": {
+    "description": "Subtitle explaining the desktop .ics export fallback on Windows and Linux."
+  },
+  "todoSettingsCalendarExportIcsEmpty": "今後 30 日間に書き出せるリマインダー付きタスクがありません。",
+  "@todoSettingsCalendarExportIcsEmpty": {
+    "description": "SnackBar message when exporting .ics finds no upcoming reminders."
+  },
+  "todoSettingsCalendarExportIcsDone": "{count} 件のリマインダー予定を書き出しました",
+  "@todoSettingsCalendarExportIcsDone": {
+    "description": "SnackBar message shown after saving an .ics file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarExportIcsOpen": "開く",
+  "@todoSettingsCalendarExportIcsOpen": {
+    "description": "SnackBar action label to open the exported .ics file with the system default calendar app."
+  },
+  "todoCalendarEventSourceFooter": "Jotsy タスクから同期",
+  "@todoCalendarEventSourceFooter": {
+    "description": "Footer line appended to the description of calendar events created by Jotsy."
+  },
+  "todoCalendarEventDueDate": "期限：{date}",
+  "@todoCalendarEventDueDate": {
+    "description": "Due date line placed in calendar event notes for all-day to-do reminders.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todoSettingsReliabilityCalendarSubtitle": "バックグラウンド制限への備えとして、予定をシステムカレンダーにも同期します",
+  "@todoSettingsReliabilityCalendarSubtitle": {
+    "description": "Subtitle for the local calendar reminder safeguard entry in the Android reliability checklist."
+  },
+  "todoSettingsMacOsCalendarNote": "アプリ通知は Jotsy 起動中のみ表示されます。「ローカルカレンダー通知」をオンにすると、終了中でも macOS カレンダーから通知されます。",
+  "@todoSettingsMacOsCalendarNote": {
+    "description": "Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts."
   }
 }

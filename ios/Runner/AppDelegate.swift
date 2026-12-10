@@ -52,6 +52,9 @@ import flutter_local_notifications
     if let registrar = registrar(forPlugin: "JotsyNotifications") {
       registerNotifications(with: registrar)
     }
+    if let registrar = registrar(forPlugin: "JotsySystemCalendar") {
+      SystemCalendarBridge.register(with: registrar)
+    }
     if let registrar = registrar(forPlugin: "JotsyScreenWake") {
       registerScreenWake(with: registrar)
     }

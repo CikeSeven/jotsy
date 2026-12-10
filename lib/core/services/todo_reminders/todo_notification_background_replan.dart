@@ -172,3 +172,99 @@ Future<void> _rescheduleRepeatingTodo(
     );
   }
 }
+
+/// 后台通知按钮完成一条待办后，立即撤下系统日历里对应那次的日程并补齐重复下一次。
+Future<void> _cancelAndSyncBackgroundCalendar({
+  required AppDatabase database,
+  required AppLocalizations l10n,
+  required DateTime now,
+  required DayBoundary boundary,
+  required String todoId,
+  required String occurrence,
+}) async {
+  if (!AppPlatform.supportsSystemCalendarSync) return;
+  try {
+    final calendarGateway = PluginTodoSystemCalendarGateway();
+    await calendarGateway.cancelOccurrence(
+      todoId: todoId,
+      occurrence: occurrence,
+    );
+    await _syncBackgroundSystemCalendar(
+      database: database,
+      l10n: l10n,
+      now: now,
+      boundary: boundary,
+      calendarGateway: calendarGateway,
+    );
+  } catch (error) {
+    debugPrint('todo system calendar: background complete sync failed: $error');
+  }
+}
+
+/// 后台完成 / 稍后提醒 / 打卡记一笔后，如已开启本地日历提醒且已授权，则同步刷新日历。
+Future<void> _syncBackgroundSystemCalendar({
+  required AppDatabase database,
+  required AppLocalizations l10n,
+  required DateTime now,
+  required DayBoundary boundary,
+  PluginTodoSystemCalendarGateway? calendarGateway,
+}) async {
+  if (!AppPlatform.supportsSystemCalendarSync) return;
+  try {
+    final settingsService = await SettingsService.create();
+    if (!AppFeatures.decode(
+      settingsService.appFeaturesRawNotifier.value,
+    ).todos) {
+      return;
+    }
+    final calendarSettings = TodoSystemCalendarSettings.decode(
+      settingsService.todoSystemCalendarRaw,
+    );
+    if (!calendarSettings.enabled) return;
+
+    final gateway = calendarGateway ?? PluginTodoSystemCalendarGateway();
+    final permission = await gateway.checkPermission();
+    if (!permission.isGranted) return;
+
+    await initializeDateFormatting(l10n.localeName);
+    final todos = await database.getOpenTodos();
+    final habits = calendarSettings.includeHabits
+        ? (await database.getTodoHabits())
+              .where(
+                (row) =>
+                    row.completedAt == null &&
+                    (TodoHabit.decode(row.habit)?.hasReminders ?? false),
+              )
+              .toList()
+        : const <TodoRow>[];
+    final checkins = <TodoCheckinRow>[];
+    if (habits.isNotEmpty) {
+      final weekStart = TodoHabitRules.weekStart(boundary.dayOf(now));
+      for (final habit in habits) {
+        checkins.addAll(
+          await database.getTodoCheckinsSince(habit.todoId, weekStart),
+        );
+      }
+    }
+    final existingKeys = await gateway.syncedKeys();
+    final planned = planTodoCalendarEvents(
+      todos: todos,
+      habits: habits,
+      checkins: checkins,
+      now: now,
+      horizonDays: calendarSettings.horizonDays,
+      includeHabits: calendarSettings.includeHabits,
+      labels: todoCalendarEventLabelsOf(l10n),
+      boundary: boundary,
+      existingKeys: existingKeys,
+    );
+    await gateway.reconcile(
+      events: planned,
+      preferredCalendarId: calendarSettings.calendarId,
+      appCalendarName: l10n.todoSettingsCalendarDedicatedName,
+      appCalendarColor: settingsService.themeSeedColorValue,
+    );
+  } catch (error) {
+    debugPrint('todo system calendar: background sync failed: $error');
+  }
+}

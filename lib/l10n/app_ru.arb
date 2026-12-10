@@ -32843,5 +32843,162 @@
         "type": "String"
       }
     }
+  },
+  "todoSettingsCalendarSync": "Напоминания в системном календаре",
+  "@todoSettingsCalendarSync": {
+    "description": "Switch title in to-do reminder settings for syncing reminders to the local system calendar."
+  },
+  "todoSettingsCalendarSyncSubtitle": "{days, plural, one{Автоматически добавлять задачи с напоминаниями на ближайший {days} день в системный календарь} few{Автоматически добавлять задачи с напоминаниями на ближайшие {days} дня в системный календарь} many{Автоматически добавлять задачи с напоминаниями на ближайшие {days} дней в системный календарь} other{Автоматически добавлять задачи с напоминаниями на ближайшие {days} дней в системный календарь}}",
+  "@todoSettingsCalendarSyncSubtitle": {
+    "description": "Switch subtitle explaining how local calendar reminders work.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarPermission": "Доступ к календарю",
+  "@todoSettingsCalendarPermission": {
+    "description": "Settings row title showing the system calendar permission status."
+  },
+  "todoSettingsCalendarPermissionWriteOnly": "Только добавление",
+  "@todoSettingsCalendarPermissionWriteOnly": {
+    "description": "Status value shown on iOS 17+/macOS 14+ when the app only has write-only calendar permission."
+  },
+  "todoSettingsCalendarPermissionWriteOnlySubtitle": "Для обновления и удаления выполненных задач нужен полный доступ к календарю",
+  "@todoSettingsCalendarPermissionWriteOnlySubtitle": {
+    "description": "Subtitle explaining why full calendar access is needed instead of add-only access."
+  },
+  "todoSettingsCalendarPermissionRestricted": "Ограничено системой",
+  "@todoSettingsCalendarPermissionRestricted": {
+    "description": "Status value shown when calendar access is restricted by device policy."
+  },
+  "todoSettingsCalendarPermissionDeniedNotice": "Разрешите полный доступ к календарю в системных настройках, чтобы синхронизировать напоминания.",
+  "@todoSettingsCalendarPermissionDeniedNotice": {
+    "description": "SnackBar message shown when calendar permission is denied while enabling calendar sync."
+  },
+  "todoSettingsCalendarTarget": "Целевой календарь",
+  "@todoSettingsCalendarTarget": {
+    "description": "Settings row title for choosing which system calendar receives synced to-do reminders."
+  },
+  "todoSettingsCalendarTargetAuto": "Автоматически (по умолчанию)",
+  "@todoSettingsCalendarTargetAuto": {
+    "description": "Option label for automatically selecting the system primary/default calendar."
+  },
+  "todoSettingsCalendarTargetAutoSubtitle": "Использует основной системный календарь для надёжных уведомлений",
+  "@todoSettingsCalendarTargetAutoSubtitle": {
+    "description": "Subtitle explaining why automatic default calendar selection is recommended."
+  },
+  "todoSettingsCalendarCreateDedicated": "Создать отдельный календарь «Jotsy»",
+  "@todoSettingsCalendarCreateDedicated": {
+    "description": "Sheet action label for creating a dedicated Jotsy calendar account."
+  },
+  "todoSettingsCalendarCreateDedicatedSubtitle": "Отдельный календарь для задач; на некоторых устройствах Android нужно включить его отображение в приложении «Календарь»",
+  "@todoSettingsCalendarCreateDedicatedSubtitle": {
+    "description": "Subtitle warning about visibility settings on some Android ROMs for dedicated calendars."
+  },
+  "todoSettingsCalendarDedicatedName": "Задачи Jotsy",
+  "@todoSettingsCalendarDedicatedName": {
+    "description": "Display name used when creating a dedicated Jotsy calendar."
+  },
+  "todoSettingsCalendarPrimaryTag": "Основной",
+  "@todoSettingsCalendarPrimaryTag": {
+    "description": "Short label appended to the system primary calendar in the calendar picker."
+  },
+  "todoSettingsCalendarLocalTag": "Локальный",
+  "@todoSettingsCalendarLocalTag": {
+    "description": "Short label indicating an offline local calendar account."
+  },
+  "todoSettingsCalendarHorizon": "Период синхронизации",
+  "@todoSettingsCalendarHorizon": {
+    "description": "Settings row title for how many upcoming days of reminders are synced to the system calendar."
+  },
+  "todoSettingsCalendarHorizonDays": "{days, plural, one{Ближайший {days} день} few{Ближайшие {days} дня} many{Ближайшие {days} дней} other{Ближайшие {days} дней}}",
+  "@todoSettingsCalendarHorizonDays": {
+    "description": "Choice label for calendar sync lookahead window in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarIncludeHabits": "Включать напоминания привычек",
+  "@todoSettingsCalendarIncludeHabits": {
+    "description": "Switch title for also syncing habit reminders into the local system calendar."
+  },
+  "todoSettingsCalendarSyncNow": "Синхронизировать сейчас",
+  "@todoSettingsCalendarSyncNow": {
+    "description": "Settings row title to trigger an immediate calendar sync and show last sync status."
+  },
+  "todoSettingsCalendarSyncing": "Синхронизация…",
+  "@todoSettingsCalendarSyncing": {
+    "description": "Status text displayed while syncing reminders to the system calendar."
+  },
+  "todoSettingsCalendarSyncedEmpty": "Нет ближайших напоминаний",
+  "@todoSettingsCalendarSyncedEmpty": {
+    "description": "Status value shown when calendar sync succeeded with zero upcoming events."
+  },
+  "todoSettingsCalendarSyncedCount": "{count, plural, one{Синхронизировано {count} событие} few{Синхронизировано {count} события} many{Синхронизировано {count} событий} other{Синхронизировано {count} событий}}",
+  "@todoSettingsCalendarSyncedCount": {
+    "description": "Status value showing how many events are currently synced to the system calendar.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarNoWritableError": "Не найден доступный для записи календарь. Сначала откройте системное приложение «Календарь».",
+  "@todoSettingsCalendarNoWritableError": {
+    "description": "Error message when no writable system calendar is available."
+  },
+  "todoSettingsCalendarSyncFailed": "Не удалось синхронизировать календарь",
+  "@todoSettingsCalendarSyncFailed": {
+    "description": "Generic error message when syncing reminders to the system calendar fails."
+  },
+  "todoSettingsCalendarExportIcs": "Экспорт напоминаний в календарь (.ics)",
+  "@todoSettingsCalendarExportIcs": {
+    "description": "Desktop settings row title on Windows/Linux for exporting upcoming reminders as an iCalendar file."
+  },
+  "todoSettingsCalendarExportIcsSubtitle": "Автоматическая запись в локальный календарь недоступна в этой ОС — экспортируйте файл .ics для импорта в календарь",
+  "@todoSettingsCalendarExportIcsSubtitle": {
+    "description": "Subtitle explaining the desktop .ics export fallback on Windows and Linux."
+  },
+  "todoSettingsCalendarExportIcsEmpty": "Нет задач с напоминаниями на ближайшие 30 дней для экспорта.",
+  "@todoSettingsCalendarExportIcsEmpty": {
+    "description": "SnackBar message when exporting .ics finds no upcoming reminders."
+  },
+  "todoSettingsCalendarExportIcsDone": "{count, plural, one{Экспортировано {count} событие} few{Экспортировано {count} события} many{Экспортировано {count} событий} other{Экспортировано {count} событий}}",
+  "@todoSettingsCalendarExportIcsDone": {
+    "description": "SnackBar message shown after saving an .ics file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoSettingsCalendarExportIcsOpen": "Открыть",
+  "@todoSettingsCalendarExportIcsOpen": {
+    "description": "SnackBar action label to open the exported .ics file with the system default calendar app."
+  },
+  "todoCalendarEventSourceFooter": "Синхронизировано из задач Jotsy",
+  "@todoCalendarEventSourceFooter": {
+    "description": "Footer line appended to the description of calendar events created by Jotsy."
+  },
+  "todoCalendarEventDueDate": "Срок: {date}",
+  "@todoCalendarEventDueDate": {
+    "description": "Due date line placed in calendar event notes for all-day to-do reminders.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "todoSettingsReliabilityCalendarSubtitle": "Дублировать ближайшие напоминания в системный календарь как дополнительную страховку от ограничений фона",
+  "@todoSettingsReliabilityCalendarSubtitle": {
+    "description": "Subtitle for the local calendar reminder safeguard entry in the Android reliability checklist."
+  },
+  "todoSettingsMacOsCalendarNote": "Уведомления приложения приходят только пока Jotsy открыт. Включите напоминания в системном календаре, чтобы получать оповещения даже после закрытия.",
+  "@todoSettingsMacOsCalendarNote": {
+    "description": "Footer note in to-do reminder settings on macOS explaining app notifications vs system calendar alerts."
   }
 }

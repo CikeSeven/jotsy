@@ -72,6 +72,7 @@ class SettingsService {
     required String? dayStartSettingsRaw,
     required String? appLockOptionsRaw,
     required String? homeWidgetsRaw,
+    required String? todoSystemCalendarRaw,
     required String? onboardingRaw,
   }) : themeModeNotifier = ValueNotifier<ThemeMode>(mode),
        themeSeedColorNotifier = ValueNotifier<Color>(themeSeedColor),
@@ -139,6 +140,9 @@ class SettingsService {
        ),
        appLockOptionsRawNotifier = ValueNotifier<String?>(appLockOptionsRaw),
        homeWidgetsRawNotifier = ValueNotifier<String?>(homeWidgetsRaw),
+       todoSystemCalendarRawNotifier = ValueNotifier<String?>(
+         todoSystemCalendarRaw,
+       ),
        onboardingRawNotifier = ValueNotifier<String?>(onboardingRaw);
 
   final SharedPreferences _prefs;
@@ -263,6 +267,12 @@ class SettingsService {
   /// 不参与同步，所以不在备份快照的键列表里。
   final ValueNotifier<String?> homeWidgetsRawNotifier;
 
+  /// 待办提醒联动本地日历的本机配置（单个 JSON 字符串：开关、目标系统日历 id、
+  /// 同步天数与是否包含打卡）；解析由 `TodoSystemCalendarSettings` 负责。
+  /// 本机专属：不同设备的系统日历 id 与授权状态独立，且避免多端同步时向同一
+  /// 云日历重复写入，因此不随备份导出、不参与局域网同步。
+  final ValueNotifier<String?> todoSystemCalendarRawNotifier;
+
   /// 首次启动欢迎页与协议同意状态（单个 JSON 字符串，格式与容错见
   /// `OnboardingPreferences`）。本机专属：不随备份导出、不参与同步，不在
   /// 备份快照（`captureBackupSnapshot`）的键列表里。
@@ -364,6 +374,7 @@ class SettingsService {
   static const _keyAppLockEnabled = 'app.settings.app_lock_enabled';
   static const _keyAppLockOptions = 'app.settings.app_lock_options';
   static const _keyHomeWidgets = 'app.settings.home_widgets';
+  static const _keyTodoSystemCalendar = 'app.settings.todo_system_calendar';
 
   static Future<SettingsService> create() async {
     final prefs = await SharedPreferences.getInstance();
@@ -427,6 +438,7 @@ class SettingsService {
     final storedDayStartSettings = prefs.get(_keyDayStartSettings);
     final storedAppLockOptions = prefs.get(_keyAppLockOptions);
     final storedHomeWidgets = prefs.get(_keyHomeWidgets);
+    final storedTodoSystemCalendar = prefs.get(_keyTodoSystemCalendar);
     return SettingsService._(
       prefs: prefs,
       mode: mode,
@@ -493,6 +505,9 @@ class SettingsService {
           ? storedAppLockOptions
           : null,
       homeWidgetsRaw: storedHomeWidgets is String ? storedHomeWidgets : null,
+      todoSystemCalendarRaw: storedTodoSystemCalendar is String
+          ? storedTodoSystemCalendar
+          : null,
       onboardingRaw: storedOnboarding is String ? storedOnboarding : null,
     );
   }
@@ -1076,6 +1091,22 @@ class SettingsService {
   Future<void> setHomeWidgetsRaw(String value) async {
     homeWidgetsRawNotifier.value = value;
     await _writePreference(_prefs.setString(_keyHomeWidgets, value));
+  }
+
+  String? get todoSystemCalendarRaw => todoSystemCalendarRawNotifier.value;
+
+  /// 保存待办本地日历联动的本机配置；空值移除该键，回到默认（关闭）。
+  Future<void> setTodoSystemCalendarRaw(String? value) async {
+    final normalized = value?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      todoSystemCalendarRawNotifier.value = null;
+      await _writePreference(_prefs.remove(_keyTodoSystemCalendar));
+      return;
+    }
+    todoSystemCalendarRawNotifier.value = normalized;
+    await _writePreference(
+      _prefs.setString(_keyTodoSystemCalendar, normalized),
+    );
   }
 
   /// 首次引导状态原文（格式与容错见 `OnboardingPreferences`）。

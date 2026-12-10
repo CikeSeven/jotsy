@@ -28,6 +28,10 @@
 	<string>MainMenu</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Jotsy uses your local network to discover and sync diaries directly with your paired devices.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Jotsy syncs to-do and habit reminders to your local calendar and cleans them up automatically when completed.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Jotsy syncs to-do and habit reminders to your local calendar and cleans them up automatically when completed.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

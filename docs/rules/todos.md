@@ -106,3 +106,6 @@
 - 禁止：启动时主动请求通知权限；只在用户加提醒、打开每日摘要时与设置页权限行请求。
 - 必须：通知按钮写库只经 `applyTodoNotificationAction`，“完成”只在那一次仍是当前截止日时生效；后台与主 isolate 不同时写库。
 - 必须：点开通知先切到待办 Tab 再打开详情（每日摘要换到“今天”），应用锁遮罩在上。
+- 必须：本地日历提醒联动受 `AppPlatform.supportsSystemCalendarSync`（Android / iOS / macOS）门控，Windows / Linux 经 `AppPlatform.supportsCalendarIcsExport` 改为导出 RFC 5545 `.ics` 文件；本机配置只存于单个不随备份导出、不参与局域网同步的设置键 `app.settings.todo_system_calendar`（逐字段容错，默认关闭、同步范围 7 天、默认包含打卡）。
+- 必须：本地日历联动绝不在启动时或后台主动弹日历权限框，只在用户手动开启或点按设置页权限行时申请；Android 经 `CalendarContract` 排除生日 / 联系人 / 节假日等虚拟流，优先写入系统主日历、国产 OEM 原生账户与本地系统日历（不让第三方办公日历抢占自动选择），并叠加 `AppOpsManager` 校验识别小米空白通行证等静默拦截、专属日历只用 `ACCOUNT_TYPE_LOCAL`（禁止用无认证器的包名账户以免被系统清理）、事件写入遵循 `ALLOWED_REMINDERS` 且对魔改 Provider 拒绝 `CUSTOM_APP_*` 列做降级重试；iOS 17+ / macOS 14+ 申请完整读写权限（`requestFullAccessToEvents`，并将 `.writeOnly` 识别为权限不足引导前往系统设置升级为完全访问），macOS 沙盒必须声明 `com.apple.security.personal-information.calendars`。
+- 必须：写入系统日历的待办与打卡日程一律以本地墙钟定时事件写出（`ALL_DAY = 0`、空闲状态 `AVAILABILITY_FREE`、明确提醒偏移），禁止写全天事件依赖负偏移提醒（规避 Android / 国产 ROM 对全天 UTC 午夜提醒的偏差）；每条托管日程均带 Jotsy 来源标记与本机映射，更新与清理绝不触碰用户的其他日程；关闭开关、关闭待办功能、或在后台通知按钮 / 桌面小组件完成待办时同步清理对应托管日程。

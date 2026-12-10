@@ -135,6 +135,16 @@ abstract final class AppPlatform {
   /// 由系统设置统一决定是否在锁屏显示预览。
   static bool get supportsNotificationVisibility => isAndroid;
 
+  /// 待办提醒联动系统本地日历：Android 经 `CalendarContract`、iOS / macOS 经
+  /// `EventKit` 自动写入日程与系统提醒；Windows（非打包 Win32 且新版 Outlook
+  /// 已取代 UWP 日历存储）与 Linux（GNOME EDS / KDE Akonadi 分裂且无统一
+  /// XDG 日历 Portal）改为提供 `.ics` 导出（[supportsCalendarIcsExport]）。
+  static bool get supportsSystemCalendarSync => isAndroid || isIOS || isMacOS;
+
+  /// 不支持自动写入系统本地日历的桌面平台（Windows / Linux），提供标准
+  /// RFC 5545 `.ics` 日程导出作为桌面替代。
+  static bool get supportsCalendarIcsExport => isWindows || isLinux;
+
   /// 点开日记时从卡片展开成整页、返回时缩回卡片（`ContainerTransformPageRoute`）。
   /// iOS / macOS 不用：那里的页面转场带系统的左缘侧滑返回（Cupertino），换成
   /// 容器展开就没有侧滑返回了，仍按主题转场推入。

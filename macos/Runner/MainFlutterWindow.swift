@@ -77,6 +77,9 @@ class MainFlutterWindow: NSWindow {
     LocalBackupFolder.register(
       with: flutterViewController.registrar(forPlugin: "JotsyLocalBackupFolder")
     )
+    SystemCalendarBridge.register(
+      with: flutterViewController.registrar(forPlugin: "JotsySystemCalendar")
+    )
     registerDesktopWindowChannel(with: flutterViewController)
     registerMemoryChannel(with: flutterViewController)
     registerLanSyncChannel(with: flutterViewController)

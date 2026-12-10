@@ -14,6 +14,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.jotsy.diary.TodoReminderManager
+import com.jotsy.diary.TodoSystemCalendarManager
 import com.jotsy.diary.widgets.kinds.GlanceWidget
 import com.jotsy.diary.widgets.kinds.MoodCalendarWidget
 import com.jotsy.diary.widgets.kinds.OnThisDayWidget
@@ -99,6 +100,7 @@ object WidgetActions {
       WidgetState.redrawAll(context, TodosWidget(), guaranteedId = glanceId)
       WidgetState.redrawAll(context, GlanceWidget())
       TodoReminderManager.cancelOccurrence(context, todoId, due.ifEmpty { null })
+      TodoSystemCalendarManager.cancelOccurrenceIfPermitted(context, todoId, due.ifEmpty { null })
       sendToDart(context, "todo-complete", mapOf("id" to todoId, "due" to due))
     }
   }

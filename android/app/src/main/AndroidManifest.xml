@@ -54,6 +54,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 引导用户关闭电池优化（忽略省电限制），确保应用划掉后台后仍能按时唤醒推送待办提醒。 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 待办本地日历提醒联动（#544）：仅在用户主动开启该开关时动态申请，用于查询可写系统
+         日历并差量写入 / 更新 / 清理本应用托管的待办提醒日程，绝不改动用户的其他日程。 -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- 保存图片到相册：API <= 29 需要写外部存储权限（gal 插件要求）。 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

@@ -117,6 +117,7 @@ object TodoBackgroundActionCoordinator {
   private val pendingResults = ArrayList<BroadcastReceiver.PendingResult>()
   private var backgroundEngine: FlutterEngine? = null
   private var backgroundChannel: TodoNotificationsChannel? = null
+  private var backgroundCalendarChannel: TodoSystemCalendarChannel? = null
   private var timeoutRunnable: Runnable? = null
 
   fun dispatch(
@@ -196,16 +197,20 @@ object TodoBackgroundActionCoordinator {
   private fun destroyBackgroundEngineIfIdle() {
     val engineToDestroy: FlutterEngine?
     val channelToDispose: TodoNotificationsChannel?
+    val calendarChannelToDispose: TodoSystemCalendarChannel?
     synchronized(lock) {
       if (queuedActions.isNotEmpty() || pendingResults.isNotEmpty()) {
         return
       }
       engineToDestroy = backgroundEngine
       channelToDispose = backgroundChannel
+      calendarChannelToDispose = backgroundCalendarChannel
       backgroundEngine = null
       backgroundChannel = null
+      backgroundCalendarChannel = null
     }
     channelToDispose?.dispose()
+    calendarChannelToDispose?.dispose()
     runCatching { engineToDestroy?.destroy() }
   }
 
@@ -237,9 +242,15 @@ object TodoBackgroundActionCoordinator {
         messenger = engine.dartExecutor.binaryMessenger,
         activityProvider = { null },
       )
+      val calendarChannel = TodoSystemCalendarChannel(
+        context = context,
+        messenger = engine.dartExecutor.binaryMessenger,
+        activityProvider = { null },
+      )
       synchronized(lock) {
         backgroundEngine = engine
         backgroundChannel = channel
+        backgroundCalendarChannel = calendarChannel
       }
       engine.dartExecutor.executeDartCallback(
         DartExecutor.DartCallback(context.assets, loader.findAppBundlePath(), callbackInfo),

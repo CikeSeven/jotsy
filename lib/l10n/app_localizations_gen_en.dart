@@ -25748,4 +25748,141 @@ class AppLocalizationsEn extends AppLocalizations {
   String publishTimeBelongsToDayHint(String cutoff, String day) {
     return 'With day start at $cutoff, this counts as $day.';
   }
+
+  @override
+  String get todoSettingsCalendarSync => 'Local calendar reminders';
+
+  @override
+  String todoSettingsCalendarSyncSubtitle(int days) {
+    return 'Sync to-dos with reminders in the next $days days to your system calendar for system alerts';
+  }
+
+  @override
+  String get todoSettingsCalendarPermission => 'Calendar permission';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnly => 'Add-only access';
+
+  @override
+  String get todoSettingsCalendarPermissionWriteOnlySubtitle =>
+      'Full calendar access is required so completed or edited to-dos can be updated and cleaned up';
+
+  @override
+  String get todoSettingsCalendarPermissionRestricted => 'Restricted by system';
+
+  @override
+  String get todoSettingsCalendarPermissionDeniedNotice =>
+      'Allow full calendar access in system settings to sync reminders.';
+
+  @override
+  String get todoSettingsCalendarTarget => 'Target calendar';
+
+  @override
+  String get todoSettingsCalendarTargetAuto => 'Automatic (default)';
+
+  @override
+  String get todoSettingsCalendarTargetAutoSubtitle =>
+      'Uses your system primary calendar for the most reliable alerts';
+
+  @override
+  String get todoSettingsCalendarCreateDedicated => 'Create \"Jotsy\" calendar';
+
+  @override
+  String get todoSettingsCalendarCreateDedicatedSubtitle =>
+      'Keep to-do events separate; on some Android devices you may need to enable it in the Calendar app';
+
+  @override
+  String get todoSettingsCalendarDedicatedName => 'Jotsy To-dos';
+
+  @override
+  String get todoSettingsCalendarPrimaryTag => 'Default';
+
+  @override
+  String get todoSettingsCalendarLocalTag => 'Local';
+
+  @override
+  String get todoSettingsCalendarHorizon => 'Sync range';
+
+  @override
+  String todoSettingsCalendarHorizonDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Next $days days',
+      one: 'Next 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarIncludeHabits => 'Include habit reminders';
+
+  @override
+  String get todoSettingsCalendarSyncNow => 'Sync now';
+
+  @override
+  String get todoSettingsCalendarSyncing => 'Syncing…';
+
+  @override
+  String get todoSettingsCalendarSyncedEmpty => 'No upcoming reminders';
+
+  @override
+  String todoSettingsCalendarSyncedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events synced',
+      one: '1 event synced',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarNoWritableError =>
+      'No writable calendar found on this device. Open your Calendar app to set up an account first.';
+
+  @override
+  String get todoSettingsCalendarSyncFailed => 'Calendar sync failed';
+
+  @override
+  String get todoSettingsCalendarExportIcs =>
+      'Export reminders to calendar (.ics)';
+
+  @override
+  String get todoSettingsCalendarExportIcsSubtitle =>
+      'Automatic local calendar sync is unavailable on this OS; export upcoming reminders to import into your calendar app';
+
+  @override
+  String get todoSettingsCalendarExportIcsEmpty =>
+      'No upcoming reminders in the next 30 days to export.';
+
+  @override
+  String todoSettingsCalendarExportIcsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Exported $count calendar reminders',
+      one: 'Exported 1 calendar reminder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoSettingsCalendarExportIcsOpen => 'Open';
+
+  @override
+  String get todoCalendarEventSourceFooter => 'Synced from Jotsy To-dos';
+
+  @override
+  String todoCalendarEventDueDate(String date) {
+    return 'Due: $date';
+  }
+
+  @override
+  String get todoSettingsReliabilityCalendarSubtitle =>
+      'Mirror upcoming reminders to your system calendar as an extra safeguard against background limits';
+
+  @override
+  String get todoSettingsMacOsCalendarNote =>
+      'App notifications fire while Jotsy is open. Enable Local calendar reminders to receive system calendar alerts even when Jotsy is closed.';
 }

@@ -10,7 +10,7 @@
 - `lib/app/theme/`：主题与 token：`theme.dart`（`MaterialTheme`）、`expressive_motion.dart`（`ExpressiveMotion`）、`app_breakpoints.dart`（`AppBreakpoints` / `AppContentWidth`）、种子色换算、字体、`derived_theme_cache.dart`。
 
 ## lib/core/database
-- `database/`：Drift 数据库 `app_database.dart`，按职责拆成 `app_database_<职责>_*.dart`（清单见 AGENTS.md §3）；私密排除与范围 SQL 在 `app_database_diary_scope_sql.dart`，迁移在 `app_database_migrations.dart`，留言引用数据模型与编解码在 `diary_comment_quote.dart`。
+- `database/`：Drift 数据库 `app_database.dart`，按职责拆成 `app_database_<职责>_*.dart`（清单见 AGENTS.md §3）；私密排除与范围 SQL 在 `app_database_diary_scope_sql.dart`，迁移在 `app_database_migrations.dart`，留言引用数据模型与编解码在 `diary_comment_quote.dart`，纯 Dart 引用平铺锚点匹配器在 `diary_comment_quote_matcher.dart`。
 - `database/diary_blocks/`：正文块文档格式：键与类型只在 `diary_blocks_schema.dart`，读取入口 `diary_blocks_codec.dart`（`decodeStoredDiaryBlocks`），媒体扫描与路径重绑 `diary_blocks_media.dart`，另有 Delta 互转、表格与列表样式。
 - `database/mind_map/`：思维导图文档：模型与编解码、纯函数编辑、正文 `mind_map` 块、文字日记转导图。
 - `database/rich_text/`：导图主题与留言共用的行内样式编解码。

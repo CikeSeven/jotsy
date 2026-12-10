@@ -32,6 +32,7 @@ pw.Widget buildDiaryPdfCallout(
   DiaryPdfEmoji? emoji,
   bool first = true,
   bool last = true,
+  double lineSpacing = 0,
 }) {
   final tone = DiaryCalloutTone.fromId(block.calloutTone);
   final icon = block.calloutIcon ?? kDiaryCalloutDefaultIcon;
@@ -52,7 +53,13 @@ pw.Widget buildDiaryPdfCallout(
           ),
         );
   if (!first || !last) {
-    return _calloutSegment(tone, content, first: first, last: last);
+    return _calloutSegment(
+      tone,
+      content,
+      first: first,
+      last: last,
+      lineSpacing: lineSpacing,
+    );
   }
   // 竖条用 Positioned 贴住左缘、上下撑满，再整体按圆角裁切：pdf 库的
   // 圆角边框只支持四边相同，不能直接画“只有左边”的粗边。
@@ -94,6 +101,7 @@ pw.Widget _calloutSegment(
   pw.Widget content, {
   required bool first,
   required bool last,
+  double lineSpacing = 0,
 }) {
   const radius = 6.0;
   return pw.Stack(
@@ -119,7 +127,12 @@ pw.Widget _calloutSegment(
       pw.SizedBox(
         width: double.infinity,
         child: pw.Padding(
-          padding: pw.EdgeInsets.fromLTRB(13, first ? 6 : 0, 10, last ? 6 : 0),
+          padding: pw.EdgeInsets.fromLTRB(
+            13,
+            first ? 6 : 0,
+            10,
+            last ? 6 : lineSpacing,
+          ),
           child: content,
         ),
       ),

@@ -24,6 +24,7 @@ import 'diary_export_pdf_body.dart';
 import 'diary_export_pdf_comments.dart';
 import 'diary_export_pdf_emoji.dart';
 import 'diary_export_pdf_text_effects.dart';
+import 'diary_export_quotes.dart';
 
 /// PDF 用的字体，生成时按实际字符做子集嵌入。字体文件各约 8MB 起，加载一次
 /// 后由调用方复用。
@@ -192,6 +193,7 @@ class DiaryPdfWriter {
       content.addAll(
         await _entryWidgets(
           entries[i],
+          entryIndex: i,
           options: options,
           labels: labels,
           media: media,
@@ -239,6 +241,7 @@ class DiaryPdfWriter {
   /// 一篇日记的抬头与正文；[wrapTitle] 给标题套上书签锚点（成书时）。
   static Future<List<pw.Widget>> _entryWidgets(
     DiaryExportEntry entry, {
+    required int entryIndex,
     required DiaryExportOptions options,
     required DiaryExportLabels labels,
     required DiaryExportMediaLibrary media,
@@ -253,6 +256,7 @@ class DiaryPdfWriter {
     required DiaryPdfEmoji emoji,
     pw.Widget Function(pw.Widget title)? wrapTitle,
   }) async {
+    final quotes = DiaryExportQuotes.resolve(entry, entryIndex: entryIndex);
     final widgets = await _header(
       entry,
       options: options,
@@ -272,6 +276,7 @@ class DiaryPdfWriter {
       images: images,
       imageCache: imageCache,
       code: code,
+      quotes: quotes,
     );
     if (body != null) {
       widgets.addAll(
@@ -283,13 +288,14 @@ class DiaryPdfWriter {
           images: images,
           textDirection: textDirection,
           code: code,
-          // 首行缩进字数与应用同一口径，宽度按 PDF 正文字号折算；段间距按
-          // 96 DPI 折成磅（PDF 不跟随应用的字号与字间距）。
+          // 首行缩进字数与应用同一口径，宽度按 PDF 正文字号折算；行距与段间距
+          // 同步跟随正文排版快照（PDF 不跟随应用的字号与字间距）。
           firstLineIndent: typography.firstLineIndent,
           markedFirstLineIndent: math.max(
             typography.firstLineIndent,
             DiaryTypography.paragraphFirstLineIndent,
           ),
+          lineHeight: typography.lineHeight,
           paragraphSpacing: typography.paragraphSpacing,
           panguSpacing: typography.panguSpacing,
         ),
@@ -315,6 +321,7 @@ class DiaryPdfWriter {
         images: commentImages,
         emoji: emoji,
         effects: textEffects,
+        quotes: quotes,
       ),
     );
     return widgets;
@@ -354,6 +361,7 @@ class DiaryPdfWriter {
 
     final content = <pw.Widget>[];
     final entryLevel = book.hasChapterHeadings ? 1 : 0;
+    var bookEntryIndex = 0;
     for (var s = 0; s < book.sections.length; s++) {
       final section = book.sections[s];
       final title = section.title;
@@ -391,6 +399,7 @@ class DiaryPdfWriter {
         content.addAll(
           await _entryWidgets(
             entry,
+            entryIndex: bookEntryIndex++,
             options: options,
             labels: labels,
             media: media,
@@ -706,16 +715,20 @@ class DiaryPdfWriter {
     required List<Uint8List> images,
     Map<String, Uint8List?>? imageCache,
     DiaryExportCodeTheme? code,
+    DiaryExportQuotes quotes = DiaryExportQuotes.empty,
   }) async {
     final cache = imageCache ?? <String, Uint8List?>{};
     final body = <ExportBlock>[];
     var hasContent = false;
-    void addText(ExportBlock block) {
-      body.add(block.copyWith(inlines: _flattenColors(block.inlines)));
+    void addText(ExportBlock block, int blockIndex) {
+      final annotated = quotes.applyToInlines(block.inlines, blockIndex);
+      body.add(block.copyWith(inlines: _flattenColors(annotated)));
       hasContent = hasContent || block.plainText.trim().isNotEmpty;
     }
 
-    for (final block in code?.colorCodeBlocks(entry.blocks) ?? entry.blocks) {
+    final sourceBlocks = code?.colorCodeBlocks(entry.blocks) ?? entry.blocks;
+    for (var blockIndex = 0; blockIndex < sourceBlocks.length; blockIndex++) {
+      final block = sourceBlocks[blockIndex];
       switch (block.kind) {
         case ExportBlockKind.image:
           final bytes = includeImages
@@ -752,16 +765,24 @@ class DiaryPdfWriter {
           body.add(
             block.copyWith(
               tableRows: <List<List<ExportInline>>>[
-                for (final row in block.tableRows)
+                for (var r = 0; r < block.tableRows.length; r++)
                   <List<ExportInline>>[
-                    for (final cell in row) _flattenColors(cell),
+                    for (var c = 0; c < block.tableRows[r].length; c++)
+                      _flattenColors(
+                        quotes.applyToInlines(
+                          block.tableRows[r][c],
+                          blockIndex,
+                          tableRow: r,
+                          tableCol: c,
+                        ),
+                      ),
                   ],
               ],
             ),
           );
           hasContent = hasContent || block.plainText.trim().isNotEmpty;
         default:
-          addText(block);
+          addText(block, blockIndex);
       }
     }
     return hasContent ? List<ExportBlock>.unmodifiable(body) : null;

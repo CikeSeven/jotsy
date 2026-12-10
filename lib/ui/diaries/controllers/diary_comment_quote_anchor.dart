@@ -17,6 +17,7 @@ import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/database/diary_comment_quote_matcher.dart';
 import '../../../utils/text_truncate.dart';
 import 'diary_editor_controller.dart';
 
@@ -109,23 +110,26 @@ class DiaryQuoteAnchorIndex {
     }
     if (quoted.isEmpty) return empty;
 
-    final flat = _FlatTextDocument.from(document);
-    if (flat.blocks.isEmpty || flat.fullText.isEmpty) return empty;
+    final flatDoc = _FlatNodeDocument.from(document);
+    if (flatDoc.flat.blocks.isEmpty || flatDoc.flat.fullText.isEmpty) {
+      return empty;
+    }
 
-    _NormalizedFlatText? normalizedCache;
+    DiaryQuoteNormalizedText? normalizedCache;
     final byCommentId = <String, ResolvedDiaryQuote>{};
     final byNodeMutable = <af.Node, List<DiaryQuoteNodeSpan>>{};
 
     for (final item in quoted) {
-      final range = _resolveRange(
-        flat,
+      final range = resolveDiaryQuoteFlatRange(
+        flatDoc.flat,
         item.quote,
         previousFlatStart: previous?[item.commentId]?.flatStart,
-        readNormalized: () =>
-            normalizedCache ??= _NormalizedFlatText.from(flat.fullText),
+        readNormalized: () => normalizedCache ??= DiaryQuoteNormalizedText.from(
+          flatDoc.flat.fullText,
+        ),
       );
       if (range == null) continue;
-      final spans = flat.spansForRange(item.commentId, range.$1, range.$2);
+      final spans = flatDoc.spansForRange(item.commentId, range.$1, range.$2);
       if (spans.isEmpty) continue;
       final resolved = ResolvedDiaryQuote(
         commentId: item.commentId,
@@ -166,21 +170,25 @@ DiaryCommentQuote? buildDiaryCommentQuoteFromSelection(
   if (rawSelection == null || rawSelection.isCollapsed) return null;
   final selection = rawSelection.normalized;
 
-  final flat = _FlatTextDocument.from(controller.document);
-  if (flat.blocks.isEmpty || flat.fullText.isEmpty) return null;
+  final flatDoc = _FlatNodeDocument.from(controller.document);
+  if (flatDoc.flat.blocks.isEmpty || flatDoc.flat.fullText.isEmpty) {
+    return null;
+  }
 
-  final bounds = flat.flatRangeForSelection(controller.document, selection);
+  final bounds = flatDoc.flatRangeForSelection(controller.document, selection);
   if (bounds == null) return null;
 
   var start = bounds.$1;
   var end = bounds.$2;
-  final text = flat.fullText;
+  final text = flatDoc.flat.fullText;
 
   // 去掉选区首尾的空白与换行，但同步移动偏移，确保 text 与正文位置严丝合缝。
-  while (start < end && _isWhitespaceCodeUnit(text.codeUnitAt(start))) {
+  while (start < end &&
+      isDiaryQuoteWhitespaceCodeUnit(text.codeUnitAt(start))) {
     start++;
   }
-  while (end > start && _isWhitespaceCodeUnit(text.codeUnitAt(end - 1))) {
+  while (end > start &&
+      isDiaryQuoteWhitespaceCodeUnit(text.codeUnitAt(end - 1))) {
     end--;
   }
   if (end <= start) return null;
@@ -190,7 +198,8 @@ DiaryCommentQuote? buildDiaryCommentQuoteFromSelection(
   if (chars.length > kDiaryCommentQuoteMaxLength) {
     selected = chars.take(kDiaryCommentQuoteMaxLength).toString();
     end = start + selected.length;
-    while (end > start && _isWhitespaceCodeUnit(text.codeUnitAt(end - 1))) {
+    while (end > start &&
+        isDiaryQuoteWhitespaceCodeUnit(text.codeUnitAt(end - 1))) {
       end--;
     }
     if (end <= start) return null;
@@ -211,8 +220,8 @@ DiaryCommentQuote? buildDiaryCommentQuoteFromSelection(
         ),
   );
 
-  final startPos = flat.blockPositionAt(start);
-  final endPos = flat.blockPositionAt(end, preferEnd: true);
+  final startPos = flatDoc.flat.blockPositionAt(start);
+  final endPos = flatDoc.flat.blockPositionAt(end, preferEnd: true);
 
   return DiaryCommentQuote(
     text: selected,
@@ -224,57 +233,26 @@ DiaryCommentQuote? buildDiaryCommentQuoteFromSelection(
   );
 }
 
-/// 单个文字块在平铺文本中的切片。
-class _FlatTextBlock {
-  const _FlatTextBlock({
-    required this.index,
-    required this.node,
-    required this.text,
-    required this.flatStart,
-    required this.flatEnd,
-  });
+/// 编辑器节点与共享 [DiaryQuoteFlatText] 的一一映射。
+class _FlatNodeDocument {
+  const _FlatNodeDocument({required this.nodes, required this.flat});
 
-  final int index;
-  final af.Node node;
-  final String text;
-  final int flatStart;
-  final int flatEnd;
-}
+  final List<af.Node> nodes;
+  final DiaryQuoteFlatText flat;
 
-/// 文档全部文字块的先序平铺视图（块间以单个 `\n` 连接）。
-class _FlatTextDocument {
-  const _FlatTextDocument({required this.blocks, required this.fullText});
-
-  final List<_FlatTextBlock> blocks;
-  final String fullText;
-
-  factory _FlatTextDocument.from(af.Document document) {
-    final blocks = <_FlatTextBlock>[];
-    final buffer = StringBuffer();
-    var offset = 0;
+  factory _FlatNodeDocument.from(af.Document document) {
+    final nodes = <af.Node>[];
+    final texts = <String>[];
     for (final node in walkDiaryEditorNodes(document)) {
       final delta = node.delta;
       if (delta == null) continue;
-      if (blocks.isNotEmpty) {
-        buffer.write('\n');
-        offset += 1;
-      }
-      final plain = delta.toPlainText();
-      final start = offset;
-      final end = start + plain.length;
-      blocks.add(
-        _FlatTextBlock(
-          index: blocks.length,
-          node: node,
-          text: plain,
-          flatStart: start,
-          flatEnd: end,
-        ),
-      );
-      buffer.write(plain);
-      offset = end;
+      nodes.add(node);
+      texts.add(delta.toPlainText());
     }
-    return _FlatTextDocument(blocks: blocks, fullText: buffer.toString());
+    return _FlatNodeDocument(
+      nodes: nodes,
+      flat: DiaryQuoteFlatText.fromTexts(texts),
+    );
   }
 
   /// 将任意选区（端点可能落在嵌入块上）映射为平铺文本内的半开区间。
@@ -295,14 +273,16 @@ class _FlatTextDocument {
 
     int? flatStart;
     int? flatEnd;
-    for (final block in blocks) {
-      final order = nodeOrder[block.node];
+    for (var i = 0; i < flat.blocks.length; i++) {
+      final block = flat.blocks[i];
+      final node = nodes[i];
+      final order = nodeOrder[node];
       if (order == null) continue;
       if (order < startOrder || order > endOrder) continue;
-      final localStart = identical(block.node, startNode)
+      final localStart = identical(node, startNode)
           ? selection.start.offset.clamp(0, block.text.length)
           : 0;
-      final localEnd = identical(block.node, endNode)
+      final localEnd = identical(node, endNode)
           ? selection.end.offset.clamp(0, block.text.length)
           : block.text.length;
       final segStart = block.flatStart + localStart;
@@ -317,30 +297,6 @@ class _FlatTextDocument {
     return (flatStart, flatEnd);
   }
 
-  ({int blockIndex, int offset})? blockPositionAt(
-    int flatOffset, {
-    bool preferEnd = false,
-  }) {
-    for (final block in blocks) {
-      if (preferEnd) {
-        if (flatOffset >= block.flatStart && flatOffset <= block.flatEnd) {
-          return (
-            blockIndex: block.index,
-            offset: flatOffset - block.flatStart,
-          );
-        }
-      } else {
-        if (flatOffset >= block.flatStart && flatOffset < block.flatEnd) {
-          return (
-            blockIndex: block.index,
-            offset: flatOffset - block.flatStart,
-          );
-        }
-      }
-    }
-    return null;
-  }
-
   /// 把 `[flatStart, flatEnd)` 拆回所触及的各个文字块片段，标记末段为
   /// `isEndOfQuote = true`。
   List<DiaryQuoteNodeSpan> spansForRange(
@@ -349,13 +305,14 @@ class _FlatTextDocument {
     int flatEnd,
   ) {
     final pieces = <({af.Node node, int start, int end})>[];
-    for (final block in blocks) {
+    for (var i = 0; i < flat.blocks.length; i++) {
+      final block = flat.blocks[i];
       if (block.flatEnd <= flatStart) continue;
       if (block.flatStart >= flatEnd) break;
       final localStart = math.max(0, flatStart - block.flatStart);
       final localEnd = math.min(block.text.length, flatEnd - block.flatStart);
       if (localEnd > localStart) {
-        pieces.add((node: block.node, start: localStart, end: localEnd));
+        pieces.add((node: nodes[i], start: localStart, end: localEnd));
       }
     }
     if (pieces.isEmpty) return const <DiaryQuoteNodeSpan>[];
@@ -371,479 +328,6 @@ class _FlatTextDocument {
     ]);
   }
 }
-
-/// 空白折叠后的平铺文本与其到原文 UTF-16 偏移的映射，用于正文中增删空格或
-/// 拆合换行后的兜底匹配。
-class _NormalizedFlatText {
-  const _NormalizedFlatText({
-    required this.text,
-    required this.origStart,
-    required this.origEnd,
-  });
-
-  final String text;
-  final List<int> origStart;
-  final List<int> origEnd;
-
-  factory _NormalizedFlatText.from(String source) {
-    final buf = StringBuffer();
-    final starts = <int>[];
-    final ends = <int>[];
-    var i = 0;
-    while (i < source.length) {
-      if (_isWhitespaceCodeUnit(source.codeUnitAt(i))) {
-        final runStart = i;
-        while (i < source.length &&
-            _isWhitespaceCodeUnit(source.codeUnitAt(i))) {
-          i++;
-        }
-        buf.write(' ');
-        starts.add(runStart);
-        ends.add(i);
-      } else {
-        buf.writeCharCode(source.codeUnitAt(i));
-        starts.add(i);
-        ends.add(i + 1);
-        i++;
-      }
-    }
-    return _NormalizedFlatText(
-      text: buf.toString(),
-      origStart: starts,
-      origEnd: ends,
-    );
-  }
-}
-
-const int _kExactMatchBonus = 18;
-const int _kLongDistinctiveQuoteMinNonWs = 16;
-
-(int, int)? _resolveRange(
-  _FlatTextDocument flat,
-  DiaryCommentQuote quote, {
-  int? previousFlatStart,
-  required _NormalizedFlatText Function() readNormalized,
-}) {
-  final fullText = flat.fullText;
-  final needle = quote.text;
-  if (needle.isEmpty || needle.length > fullText.length) {
-    // 原文长度更长时仍可能因空白折叠后匹配（如引号内多出几个连续空格）。
-    return _resolveNormalizedRange(flat, quote, readNormalized());
-  }
-
-  final hintFlatStart = _hintFlatStartOf(flat, quote);
-
-  // 0. 原位 O(1) 快速校验：全文搜索前先核对原始提示位置（及上次锚定位置），
-  // 常见编辑文末场景无需执行任何全文 indexOf 扫描。
-  if (hintFlatStart != null &&
-      _matchesVerifiedAt(
-        fullText,
-        start: hintFlatStart,
-        needle: needle,
-        quote: quote,
-        hintFlatStart: hintFlatStart,
-      )) {
-    return (hintFlatStart, hintFlatStart + needle.length);
-  }
-  if (previousFlatStart != null &&
-      previousFlatStart != hintFlatStart &&
-      (quote.prefix.isNotEmpty || quote.suffix.isNotEmpty) &&
-      _matchesVerifiedAt(
-        fullText,
-        start: previousFlatStart,
-        needle: needle,
-        quote: quote,
-        hintFlatStart: hintFlatStart,
-      )) {
-    return (previousFlatStart, previousFlatStart + needle.length);
-  }
-
-  // 1. 精确全文匹配 + 前后上下文与位置提示打分（带充分佐证门槛，防止已删除引用
-  // 误锚到无关短词或单词子串）。
-  final exactMatches = <int>[];
-  var searchFrom = 0;
-  while (searchFrom <= fullText.length - needle.length) {
-    final hit = fullText.indexOf(needle, searchFrom);
-    if (hit < 0) break;
-    exactMatches.add(hit);
-    searchFrom = hit + 1;
-  }
-
-  if (exactMatches.isNotEmpty) {
-    int? bestVerifiedStart;
-    var bestVerifiedScore = -1;
-    final candidates = <(int, int), int>{};
-    final exactSet = <(int, int)>{};
-    for (final start in exactMatches) {
-      final end = start + needle.length;
-      final range = (start, end);
-      exactSet.add(range);
-      if (!_hasSufficientEvidence(
-        fullText,
-        start: start,
-        end: end,
-        prefix: quote.prefix,
-        suffix: quote.suffix,
-        quote: quote,
-        hintFlatStart: hintFlatStart,
-        fullText: fullText,
-        origStart: start,
-        origEnd: end,
-      )) {
-        continue;
-      }
-      final score = _scoreCandidate(
-        fullText,
-        start: start,
-        end: end,
-        prefix: quote.prefix,
-        suffix: quote.suffix,
-        hintFlatStart: hintFlatStart,
-      );
-      candidates[range] = score + _kExactMatchBonus;
-      if (_isExactMatchVerified(
-            fullText,
-            start: start,
-            end: end,
-            quote: quote,
-            hintFlatStart: hintFlatStart,
-          ) &&
-          score > bestVerifiedScore) {
-        bestVerifiedScore = score;
-        bestVerifiedStart = start;
-      }
-    }
-    // 只有前后文（无前后文时为精确位置提示）充分佐证精确命中时才直接返回；
-    // 否则把空白折叠候选一并纳入比较，避免原段仅改空白而另一段成为唯一精确匹配时误锚。
-    if (bestVerifiedStart != null) {
-      return (bestVerifiedStart, bestVerifiedStart + needle.length);
-    }
-
-    final norm = readNormalized();
-    for (final candidate in _normalizedCandidates(flat, quote, norm)) {
-      final range = (candidate.origStart, candidate.origEnd);
-      final score =
-          candidate.score + (exactSet.contains(range) ? _kExactMatchBonus : 0);
-      final prev = candidates[range];
-      if (prev == null || score > prev) {
-        candidates[range] = score;
-      }
-    }
-    if (candidates.isEmpty) return null;
-    (int, int)? bestRange;
-    var bestScore = -1;
-    for (final entry in candidates.entries) {
-      if (entry.value > bestScore) {
-        bestScore = entry.value;
-        bestRange = entry.key;
-      }
-    }
-    return bestRange;
-  }
-
-  // 2. 空白折叠兜底（容忍拆合段落或调整空格）。
-  return _resolveNormalizedRange(flat, quote, readNormalized());
-}
-
-bool _matchesVerifiedAt(
-  String fullText, {
-  required int start,
-  required String needle,
-  required DiaryCommentQuote quote,
-  required int? hintFlatStart,
-}) {
-  if (start < 0 || start + needle.length > fullText.length) return false;
-  if (!fullText.startsWith(needle, start)) return false;
-  return _isExactMatchVerified(
-    fullText,
-    start: start,
-    end: start + needle.length,
-    quote: quote,
-    hintFlatStart: hintFlatStart,
-  );
-}
-
-(int, int)? _resolveNormalizedRange(
-  _FlatTextDocument flat,
-  DiaryCommentQuote quote,
-  _NormalizedFlatText norm,
-) {
-  final candidates = _normalizedCandidates(flat, quote, norm);
-  if (candidates.isEmpty) return null;
-  var best = candidates.first;
-  for (var i = 1; i < candidates.length; i++) {
-    if (candidates[i].score > best.score) {
-      best = candidates[i];
-    }
-  }
-  return best.origEnd > best.origStart ? (best.origStart, best.origEnd) : null;
-}
-
-List<({int origStart, int origEnd, int score})> _normalizedCandidates(
-  _FlatTextDocument flat,
-  DiaryCommentQuote quote,
-  _NormalizedFlatText norm,
-) {
-  final needle = _collapseWhitespace(quote.text);
-  if (needle.isEmpty || norm.text.isEmpty) return const [];
-  final normPrefix = _collapseWhitespace(quote.prefix, keepTrailingSpace: true);
-  final normSuffix = _collapseWhitespace(quote.suffix, keepLeadingSpace: true);
-  final hintFlatStart = _hintFlatStartOf(flat, quote);
-
-  final results = <({int origStart, int origEnd, int score})>[];
-  var from = 0;
-  while (from <= norm.text.length - needle.length) {
-    final hit = norm.text.indexOf(needle, from);
-    if (hit < 0) break;
-    final origStart = norm.origStart[hit];
-    final origEnd = norm.origEnd[hit + needle.length - 1];
-    if (origEnd > origStart &&
-        _hasSufficientEvidence(
-          norm.text,
-          start: hit,
-          end: hit + needle.length,
-          prefix: normPrefix,
-          suffix: normSuffix,
-          quote: quote,
-          hintFlatStart: hintFlatStart,
-          fullText: flat.fullText,
-          origStart: origStart,
-          origEnd: origEnd,
-        )) {
-      final score = _scoreCandidate(
-        norm.text,
-        start: hit,
-        end: hit + needle.length,
-        prefix: normPrefix,
-        suffix: normSuffix,
-        hintFlatStart: hintFlatStart,
-        candidateOrigStart: origStart,
-      );
-      results.add((origStart: origStart, origEnd: origEnd, score: score));
-    }
-    from = hit + 1;
-  }
-  return results;
-}
-
-/// 判定候选命中是否具备足够上下文或位置佐证：防止原句删除后，短词被误锚到
-/// 另一段无关句子或某个单词的内部子串（如把已删的 `red!` 误锚进 `hundred`）。
-bool _hasSufficientEvidence(
-  String haystack, {
-  required int start,
-  required int end,
-  required String prefix,
-  required String suffix,
-  required DiaryCommentQuote quote,
-  required int? hintFlatStart,
-  required String fullText,
-  required int origStart,
-  required int origEnd,
-}) {
-  final hasContext = quote.prefix.isNotEmpty || quote.suffix.isNotEmpty;
-  final hasHintMeta = quote.blockIndex != null && quote.startOffset != null;
-  if (!hasContext && !hasHintMeta) return true;
-
-  if (_breaksAsciiWordBoundary(
-    fullText,
-    origStart: origStart,
-    origEnd: origEnd,
-    quote: quote,
-  )) {
-    return false;
-  }
-
-  final prefixMatched = prefix.isEmpty
-      ? 0
-      : _prefixMatchLength(haystack, start, prefix);
-  final suffixMatched = suffix.isEmpty
-      ? 0
-      : _suffixMatchLength(haystack, end, suffix);
-  if (_hasNonWhitespaceInTail(prefix, prefixMatched) ||
-      _hasNonWhitespaceInHead(suffix, suffixMatched)) {
-    return true;
-  }
-
-  if (hintFlatStart != null && origStart == hintFlatStart) {
-    return true;
-  }
-
-  if (_nonWhitespaceLength(quote.text) >= _kLongDistinctiveQuoteMinNonWs) {
-    return true;
-  }
-
-  return false;
-}
-
-bool _breaksAsciiWordBoundary(
-  String fullText, {
-  required int origStart,
-  required int origEnd,
-  required DiaryCommentQuote quote,
-}) {
-  if (quote.text.isEmpty) return false;
-  final startsWord = _isAsciiWordCodeUnit(quote.text.codeUnitAt(0));
-  final endsWord = _isAsciiWordCodeUnit(
-    quote.text.codeUnitAt(quote.text.length - 1),
-  );
-  final hadLeftWord =
-      quote.prefix.isNotEmpty &&
-      _isAsciiWordCodeUnit(quote.prefix.codeUnitAt(quote.prefix.length - 1));
-  final hadRightWord =
-      quote.suffix.isNotEmpty &&
-      _isAsciiWordCodeUnit(quote.suffix.codeUnitAt(0));
-  if (startsWord &&
-      !hadLeftWord &&
-      origStart > 0 &&
-      _isAsciiWordCodeUnit(fullText.codeUnitAt(origStart - 1))) {
-    return true;
-  }
-  if (endsWord &&
-      !hadRightWord &&
-      origEnd < fullText.length &&
-      _isAsciiWordCodeUnit(fullText.codeUnitAt(origEnd))) {
-    return true;
-  }
-  return false;
-}
-
-bool _isAsciiWordCodeUnit(int codeUnit) =>
-    (codeUnit >= 0x30 && codeUnit <= 0x39) ||
-    (codeUnit >= 0x41 && codeUnit <= 0x5A) ||
-    (codeUnit >= 0x61 && codeUnit <= 0x7A);
-
-bool _hasNonWhitespaceInTail(String text, int matchedLength) {
-  for (var i = 0; i < matchedLength; i++) {
-    if (!_isWhitespaceCodeUnit(text.codeUnitAt(text.length - 1 - i))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool _hasNonWhitespaceInHead(String text, int matchedLength) {
-  for (var i = 0; i < matchedLength; i++) {
-    if (!_isWhitespaceCodeUnit(text.codeUnitAt(i))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-int _nonWhitespaceLength(String text) {
-  var count = 0;
-  for (var i = 0; i < text.length; i++) {
-    if (!_isWhitespaceCodeUnit(text.codeUnitAt(i))) count++;
-  }
-  return count;
-}
-
-bool _isExactMatchVerified(
-  String fullText, {
-  required int start,
-  required int end,
-  required DiaryCommentQuote quote,
-  required int? hintFlatStart,
-}) {
-  final hasPrefix = quote.prefix.isNotEmpty;
-  final hasSuffix = quote.suffix.isNotEmpty;
-  if (!hasPrefix && !hasSuffix) {
-    return hintFlatStart == null || start == hintFlatStart;
-  }
-  final prefixOk =
-      !hasPrefix ||
-      _prefixMatchLength(fullText, start, quote.prefix) == quote.prefix.length;
-  final suffixOk =
-      !hasSuffix ||
-      _suffixMatchLength(fullText, end, quote.suffix) == quote.suffix.length;
-  return prefixOk && suffixOk;
-}
-
-int _prefixMatchLength(String haystack, int start, String prefix) {
-  final maxLen = math.min(prefix.length, start);
-  var matched = 0;
-  while (matched < maxLen &&
-      haystack.codeUnitAt(start - 1 - matched) ==
-          prefix.codeUnitAt(prefix.length - 1 - matched)) {
-    matched++;
-  }
-  return matched;
-}
-
-int _suffixMatchLength(String haystack, int end, String suffix) {
-  final maxLen = math.min(suffix.length, haystack.length - end);
-  var matched = 0;
-  while (matched < maxLen &&
-      haystack.codeUnitAt(end + matched) == suffix.codeUnitAt(matched)) {
-    matched++;
-  }
-  return matched;
-}
-
-int? _hintFlatStartOf(_FlatTextDocument flat, DiaryCommentQuote quote) {
-  final blockIndex = quote.blockIndex;
-  final startOffset = quote.startOffset;
-  if (blockIndex == null ||
-      startOffset == null ||
-      blockIndex < 0 ||
-      blockIndex >= flat.blocks.length) {
-    return null;
-  }
-  final block = flat.blocks[blockIndex];
-  return block.flatStart + startOffset.clamp(0, block.text.length);
-}
-
-int _scoreCandidate(
-  String haystack, {
-  required int start,
-  required int end,
-  required String prefix,
-  required String suffix,
-  required int? hintFlatStart,
-  int? candidateOrigStart,
-}) {
-  var score = 0;
-  if (prefix.isNotEmpty) {
-    final matched = _prefixMatchLength(haystack, start, prefix);
-    score += matched * 12;
-    if (matched == prefix.length) score += 30;
-  }
-  if (suffix.isNotEmpty) {
-    final matched = _suffixMatchLength(haystack, end, suffix);
-    score += matched * 12;
-    if (matched == suffix.length) score += 30;
-  }
-  if (hintFlatStart != null) {
-    final pos = candidateOrigStart ?? start;
-    final distance = (pos - hintFlatStart).abs();
-    if (distance == 0) {
-      score += 80;
-    } else {
-      score += math.max(0, 50 - distance ~/ 10);
-    }
-  }
-  return score;
-}
-
-String _collapseWhitespace(
-  String raw, {
-  bool keepLeadingSpace = false,
-  bool keepTrailingSpace = false,
-}) {
-  final collapsed = raw.replaceAll(RegExp(r'\s+'), ' ');
-  var result = collapsed;
-  if (!keepLeadingSpace) result = result.trimLeft();
-  if (!keepTrailingSpace) result = result.trimRight();
-  return result;
-}
-
-bool _isWhitespaceCodeUnit(int codeUnit) =>
-    codeUnit == 0x20 ||
-    codeUnit == 0x09 ||
-    codeUnit == 0x0A ||
-    codeUnit == 0x0D ||
-    codeUnit == 0x00A0 ||
-    codeUnit == 0x3000;
 
 /// 确保 [start] 不落在 UTF-16 低代理码元中间，避免前缀出现半个代理对。
 int _safeStartBoundary(String text, int start, int limit) {

@@ -9,6 +9,7 @@ import 'diary_export_pdf_emoji.dart';
 import 'diary_export_pdf_inline.dart';
 import 'diary_export_pdf_line_break.dart';
 import 'diary_export_pdf_text_effects.dart';
+import 'diary_export_quotes.dart';
 
 /// PDF 的留言区：输入一篇日记与文案，输出接在正文之后的组件；没有留言时
 /// 为空，文档与没有留言功能时相同。普通导出与成书共用（都经
@@ -28,6 +29,7 @@ List<pw.Widget> buildDiaryPdfComments(
   required DiaryPdfEmoji emoji,
   required DiaryPdfTextEffects effects,
   Map<String, Uint8List> images = const <String, Uint8List>{},
+  DiaryExportQuotes quotes = DiaryExportQuotes.empty,
 }) {
   if (entry.comments.isEmpty) {
     return const <pw.Widget>[];
@@ -64,14 +66,44 @@ List<pw.Widget> buildDiaryPdfComments(
       comment,
       unrenderedImages: comment.imagePaths.length - shown.length,
     );
-    widgets
-      ..add(
-        buildDiaryPdfText(
-          labels.commentMetaLine(entry, comment),
-          emoji: emoji,
-          style: muted,
+    final metaText = labels.commentMetaLine(entry, comment);
+    final quoteRef = quotes.refForComment(comment.commentId);
+    final pw.Widget metaWidget;
+    if (quoteRef == null) {
+      metaWidget = buildDiaryPdfText(metaText, emoji: emoji, style: muted);
+    } else {
+      final badgeStyle = effects.apply(
+        muted.copyWith(
+          color: kDiaryPdfQuoteAccent,
+          fontWeight: pw.FontWeight.bold,
         ),
-      )
+        isBold: true,
+        isItalic: false,
+      );
+      metaWidget = pw.Anchor(
+        name: quoteRef.commentAnchor,
+        child: effects.wrap(
+          pw.RichText(
+            softWrap: true,
+            overflow: pw.TextOverflow.span,
+            lineSplitter: diaryPdfLineSplitter,
+            text: pw.TextSpan(
+              children: <pw.InlineSpan>[
+                pw.TextSpan(
+                  text: quoteRef.label,
+                  style: badgeStyle,
+                  annotation: pw.AnnotationLink(quoteRef.bodyAnchor),
+                ),
+                const pw.TextSpan(text: ' ', style: muted),
+                diaryPdfTextSpan(metaText, style: muted, emoji: emoji),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    widgets
+      ..add(metaWidget)
       ..add(pw.SizedBox(height: 2));
     if (comment.parsedQuote case final quote?) {
       // 逐行产出可跨页的引用块：配合 diaryPdfTextSpan + diaryPdfLineSplitter +

@@ -1,9 +1,17 @@
 import 'package:flutter/widgets.dart' show Matrix4;
 import 'package:pdf/pdf.dart';
 
-/// 正文绘制适配器：仅在画文字时补斜体与粗体，其余操作原样转交原画布。
-/// 使用 pdf 的公开画布接口，不改写 PDF 字节，也不拆成图片或逐字组件，
-/// 因而保留原排版、分页、背景、装饰线与链接的几何。
+/// 标记需要在 PDF 画布上以圆头虚线绘制的装饰色（用于正文留言引用下划线）。
+///
+/// `PdfColor.==` 会检查 `runtimeType`，因此连续的引用片段可自然合并成一条
+/// 完整虚线，且不会与同色的普通实线下划线误合并。
+class DiaryPdfDashedColor extends PdfColor {
+  const DiaryPdfDashedColor.fromInt(super.color) : super.fromInt();
+}
+
+/// 正文绘制适配器：在画文字时补斜体与粗体，在画引用下划线时切为圆头虚线，
+/// 其余操作原样转交原画布。使用 pdf 的公开画布接口，不改写 PDF 字节，也不
+/// 拆成图片或逐字组件，因而保留原排版、分页、背景、装饰线与链接的几何。
 class DiaryPdfTextCanvas implements PdfGraphics {
   DiaryPdfTextCanvas(this.delegate, this.effects);
 
@@ -11,6 +19,8 @@ class DiaryPdfTextCanvas implements PdfGraphics {
   final Map<PdfFont, ({bool bold, bool italic})> effects;
   PdfColor? _fillColor;
   final _fillColors = <PdfColor?>[];
+  bool _dashedStroke = false;
+  final _dashedStrokes = <bool>[];
 
   @override
   void drawString(
@@ -79,6 +89,7 @@ class DiaryPdfTextCanvas implements PdfGraphics {
   @override
   void saveContext() {
     _fillColors.add(_fillColor);
+    _dashedStrokes.add(_dashedStroke);
     delegate.saveContext();
   }
 
@@ -86,6 +97,9 @@ class DiaryPdfTextCanvas implements PdfGraphics {
   void restoreContext() {
     if (_fillColors.isNotEmpty) {
       _fillColor = _fillColors.removeLast();
+    }
+    if (_dashedStrokes.isNotEmpty) {
+      _dashedStroke = _dashedStrokes.removeLast();
     }
     delegate.restoreContext();
   }
@@ -97,7 +111,18 @@ class DiaryPdfTextCanvas implements PdfGraphics {
   @override
   void fillPath({bool evenOdd = false}) => delegate.fillPath(evenOdd: evenOdd);
   @override
-  void strokePath({bool close = false}) => delegate.strokePath(close: close);
+  void strokePath({bool close = false}) {
+    delegate.strokePath(close: close);
+    // 单次虚线下划线描边完成后立即恢复实线，确保同一片段紧接着绘制的删除线
+    // 或后续边框不会被虚线状态污染。
+    if (_dashedStroke) {
+      _dashedStroke = false;
+      delegate
+        ..setLineDashPattern(const <num>[])
+        ..setLineCap(PdfLineCap.butt);
+    }
+  }
+
   @override
   void closePath() => delegate.closePath();
   @override
@@ -163,7 +188,24 @@ class DiaryPdfTextCanvas implements PdfGraphics {
   @override
   void reset() => delegate.reset();
   @override
-  void setStrokeColor(PdfColor? color) => delegate.setStrokeColor(color);
+  void setStrokeColor(PdfColor? color) {
+    if (color is DiaryPdfDashedColor) {
+      _dashedStroke = true;
+      delegate
+        ..setStrokeColor(color)
+        ..setLineCap(PdfLineCap.round)
+        ..setLineDashPattern(const <num>[2.8, 2.2]);
+      return;
+    }
+    if (_dashedStroke) {
+      _dashedStroke = false;
+      delegate
+        ..setLineDashPattern(const <num>[])
+        ..setLineCap(PdfLineCap.butt);
+    }
+    delegate.setStrokeColor(color);
+  }
+
   @override
   void setFillPattern(PdfPattern pattern) => delegate.setFillPattern(pattern);
   @override

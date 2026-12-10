@@ -111,15 +111,22 @@ class DiaryEpubWriter {
         );
 
     if (book == null) {
-      for (final entry in entries) {
+      for (var i = 0; i < entries.length; i++) {
+        final entry = entries[i];
         final href = entryHref();
         final out = StringBuffer();
-        body.writeEntry(out, entry, includeMeta: options.includeMeta);
+        body.writeEntry(
+          out,
+          entry,
+          includeMeta: options.includeMeta,
+          entryIndex: i,
+        );
         pages.add(_EpubPage.entry(href, labels.titleOf(entry), out));
         points.add(pointOf(entry, href));
       }
     } else {
       pages.add(_titlePage(book, images.sources));
+      var bookEntryIndex = 0;
       for (final section in book.sections) {
         final chapterTitle = section.title;
         final children = <DiaryEpubNavPoint>[];
@@ -141,6 +148,7 @@ class DiaryEpubWriter {
             includeMeta: options.includeMeta,
             anchor: anchor,
             titleLevel: 2,
+            entryIndex: bookEntryIndex++,
           );
           pages.add(_EpubPage.entry(href, labels.titleOf(entry), out));
           children.add(pointOf(entry, '$href#$anchor'));
@@ -253,6 +261,7 @@ class DiaryEpubWriter {
             DiaryEpubStyle.css(
               code: codeTheme,
               fontFamilies: fontFamilies,
+              lineHeight: typography.lineHeight,
               panguSpacing: typography.panguSpacing,
               hasCommentQuotes: hasCommentQuotes,
             ),

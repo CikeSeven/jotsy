@@ -22,6 +22,8 @@
 - 必须：日记链接只留文字（见 `diary_links.md`），思维导图按大纲导出（见 `mind_maps.md`）。
 - 必须：PDF 与 Word 的半透明颜色只经 `flattenDiaryColors` 叠到纸面再写入。
 - 必须：段落对齐、首行缩进与列表标记与应用一致，口径只经 `ExportBlock`（取导出时的排版快照）。
+- 必须：正文行间距跟随 `DiaryTypography.lineHeight`（取导出时的排版快照）：Word 写 `Normal` 的 `w:line`，网页写 `body` `font` 行高，EPUB 写 `body` `line-height`，PDF 按 `(lineHeight - 1) * 正文字号` 设 `lineSpacing` 并同步到软换行与块间距；标题与代码块不跟随正文行距；纯文本、Markdown 与 CSV 保持原样。
+- 必须：正文留言引用标识只经 `DiaryExportQuotes` 锚定（复用 `diary_comment_quote_matcher.dart`），在 PDF、Word、网页与 EPUB 中为可定位的引用正文加虚线下划线、淡底纹（不盖用户自定背景与代码块底色）与句尾上标编号（按篇内正文顺序 1 起，并与留言区编号建立双向跳转）；关闭留言、无引用或原文已变动无法定位时不标出；Markdown、纯文本与 CSV 保持正文原文不插入标记。
 - 必须：盘古之白随 `DiaryTypography.panguSpacing` 导出（关闭时产物逐字节不变）：网页与 EPUB 写 `text-autospace:normal`（`pre,code` 写 `no-autospace`），Word 写 OOXML `w:autoSpaceDE` / `w:autoSpaceDN`（代码块显式置 0），PDF 经 `diaryPdfPanguGap` 插入零高微占位；纯文本、Markdown 与 CSV 保持原文不变。
 - 必须：图片尺寸只经 `ExportImageBox` 换算（从不放大）；小图分排只在解析时算出，写出器禁止自行分组。
 - 必须：导出字体跟随 `DiaryTypography`，导入字体只经 `DiaryExportFont.load`：PDF 嵌入（嵌不进整份回落内置字体），其余格式只引用字族名。
@@ -29,8 +31,8 @@
 ## PDF
 - 禁止：写入内置字体没有的符号字形（画成矢量）；把可能含 emoji 的用户文字直接交给 `pw.Text`（经 `DiaryPdfEmoji` 画成图片）。
 - 必须：中日韩文字经 `diaryPdfLineSplitter` 逐字断行；表格逐行成块以便跨页。
-- 必须：正文段间距跟随 `DiaryTypography.paragraphSpacing`（按 `diaryPdfPt` 折成磅追加在非 `standIn` 正文段落末尾，其余块与段内软换行不追加，为 0 时保持既有默认段距）。
-- 必须：凡经 `buildDiaryPdfInline` / `buildDiaryPdfInlines` 生成的组件（正文、标题、表格、有格式留言）都包 `DiaryPdfTextEffects.wrap`，确保合成斜体与单字重补粗生效。
+- 必须：正文段间距跟随 `DiaryTypography.paragraphSpacing`（按 `diaryPdfPt` 折成磅追加在非 `standIn` 正文段落末尾，其余块与段内软换行不追加，为 0 时保持既有默认段距）；正文行间距跟随 `DiaryTypography.lineHeight`（经 `lineSpacing` 与软换行 / 块间距同步，标题与代码块除外）。
+- 必须：凡经 `buildDiaryPdfInline` / `buildDiaryPdfInlines` 生成的组件（正文、标题、表格、有格式留言）都包 `DiaryPdfTextEffects.wrap`，确保合成斜体、单字重补粗与引用圆头虚线下划线生效。
 
 ## 网页与 EPUB
 - 必须：正文只经 `DiaryHtmlBody` 与 `DiaryHtmlMarkup` 写出，新增块或行内样式只改这两处；只为 EPUB 加的写法不得改变网页产物。

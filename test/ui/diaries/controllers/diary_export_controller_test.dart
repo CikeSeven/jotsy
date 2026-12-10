@@ -549,4 +549,85 @@ void main() {
       ),
     );
   });
+
+  test(
+    'export controller forwards lineHeight to PDF, HTML, and EPUB outputs',
+    () async {
+      final a = await diary(
+        'LineHeight',
+        createdAt: DateTime(2026, 5, 1),
+        content: '[{"insert":"Row1\\nRow2\\n"}]',
+      );
+      const typography = DiaryTypography(lineHeight: 2.2);
+
+      // PDF 经控制器透传 lineHeight。
+      Future<double> pdfGap(DiaryTypography t) async {
+        final artifact =
+            await DiaryExportController(
+              database: fixture.database,
+              now: () => now,
+              loadFonts: (_) => pdfAsciiFonts(),
+            ).build(
+              [a],
+              options: const DiaryExportOptions(
+                format: DiaryExportFormat.pdf,
+                includeMeta: false,
+                includeMedia: false,
+              ),
+              labels: testExportLabels,
+              languageTag: 'en',
+              typography: t,
+            );
+        final commands = pdfPageCommands(await artifact.file.readAsBytes());
+        return pdfPositionsOf(commands, 'Row1').single.y -
+            pdfPositionsOf(commands, 'Row2').single.y;
+      }
+
+      expect(
+        await pdfGap(typography) -
+            await pdfGap(const DiaryTypography(lineHeight: 1.0)),
+        closeTo(1.2 * 12, 0.01),
+      );
+
+      // HTML 与 EPUB 经控制器透传 lineHeight。
+      final htmlArtifact = await controller().build(
+        [a],
+        options: const DiaryExportOptions(
+          format: DiaryExportFormat.html,
+          includeMeta: false,
+          includeMedia: false,
+        ),
+        labels: testExportLabels,
+        languageTag: 'en',
+        typography: typography,
+      );
+      expect(
+        await htmlArtifact.file.readAsString(),
+        contains('font:16px/2.2 '),
+      );
+
+      final epubArtifact = await controller().build(
+        [a],
+        options: const DiaryExportOptions(
+          format: DiaryExportFormat.epub,
+          includeMeta: false,
+          includeMedia: false,
+        ),
+        labels: testExportLabels,
+        languageTag: 'en',
+        typography: typography,
+      );
+      final epubCss = utf8.decode(
+        ZipDecoder()
+            .decodeBytes(await epubArtifact.file.readAsBytes())
+            .files
+            .singleWhere((ArchiveFile f) => f.name == 'OEBPS/style.css')
+            .content,
+      );
+      expect(
+        epubCss,
+        contains('body{line-height:2.2;overflow-wrap:break-word}'),
+      );
+    },
+  );
 }

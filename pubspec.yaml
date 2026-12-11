@@ -143,5 +143,6 @@ flutter:
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  # Apple 平台共用由 Xcode 编译的 assets/app_icon/AppIcon.icon。
+  ios: false
   image_path: assets/app_icon/mingcute_icon.png

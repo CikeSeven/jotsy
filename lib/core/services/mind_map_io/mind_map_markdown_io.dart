@@ -14,9 +14,10 @@ import '../../database/mind_map/mind_map_rich_text.dart';
 String mindMapToMarkdown(MindMapDocument document, {String untitled = ''}) {
   final buffer = StringBuffer();
   final root = document.root;
+  final title = _formatNodeBody(root);
   buffer
     ..write('# ')
-    ..writeln(_line(root.text).isEmpty ? untitled : _line(root.text))
+    ..writeln(title.isEmpty ? untitled : title)
     ..writeln();
   void visit(MindMapNode node, int depth) {
     final indent = '  ' * depth;
@@ -42,7 +43,7 @@ String mindMapToMarkdown(MindMapDocument document, {String untitled = ''}) {
 
 String _line(String text) => text.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim();
 
-/// 把节点的文字与外部链接写出为 Markdown：行内外部链接逐段写成 `[文字](网址)`
+/// 把节点的文字与外部链接写出为 Markdown：行内外部链接逐段写成 `[文字](目标)`
 /// （内部 `jotsy://` 日记链接只留文字）；没有行内链接时沿用旧版节点级 `href`。
 String _formatNodeBody(MindMapNode node) {
   final runs = oneLineMindMapRuns(mindMapRunsOf(node));
@@ -54,7 +55,7 @@ String _formatNodeBody(MindMapNode node) {
     for (final run in runs) {
       final href = run.marks.href?.trim() ?? '';
       if (href.isNotEmpty && !DiaryLinkTarget.isLink(href)) {
-        out.write('[${run.text}]($href)');
+        out.write(_formatMarkdownLink(run.text, href));
       } else {
         out.write(run.text);
       }
@@ -64,16 +65,44 @@ String _formatNodeBody(MindMapNode node) {
   final text = _line(node.text);
   final href = node.href?.trim() ?? '';
   if (href.isNotEmpty && !DiaryLinkTarget.isLink(href)) {
-    return '[${text.isEmpty ? href : text}]($href)';
+    return _formatMarkdownLink(text.isEmpty ? href : text, href);
   }
   return text;
+}
+
+/// 写出 Markdown 链接：标签中的方括号与反斜杠转义；目标地址含括号、空白或
+/// 尖括号时包成 CommonMark `<目标>` 语法，确保回读与外部渲染器都不在括号处截断。
+String _formatMarkdownLink(String label, String href) {
+  final escapedLabel = label
+      .replaceAll(r'\', r'\\')
+      .replaceAll('[', r'\[')
+      .replaceAll(']', r'\]');
+  return '[$escapedLabel](${_formatLinkDestination(href)})';
+}
+
+String _formatLinkDestination(String href) {
+  if (!RegExp(r'[\s()<>\\]').hasMatch(href)) return href;
+  final safe = href
+      .replaceAll(r'\', r'\\')
+      .replaceAll('<', '%3C')
+      .replaceAll('>', '%3E')
+      .replaceAll(RegExp(r'[\r\n]'), '');
+  return '<$safe>';
 }
 
 final RegExp _heading = RegExp(r'^(#{1,6})\s+(.*)$');
 final RegExp _bullet = RegExp(r'^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$');
 final RegExp _task = RegExp(r'^\[( |x|X)\]\s+(.*)$');
-final RegExp _link = RegExp(r'^\[([^\]]*)\]\((\S+?)\)$');
-final RegExp _inlineLink = RegExp(r'\[([^\]]+)\]\((https?://\S+?)\)');
+final RegExp _inlineCodeOrBold = RegExp(r'\*\*|__|`');
+final RegExp _escapedBracket = RegExp(r'\\([\[\]\\])');
+
+/// 与链接对话框一致的外部链接协议白名单；跳过内部 `jotsy://` 与非链接文本。
+const Set<String> _allowedLinkSchemes = <String>{
+  'http',
+  'https',
+  'mailto',
+  'tel',
+};
 
 /// 解析 Markdown 大纲；没有任何文字时为 null。[fallbackTitle] 为没有唯一
 /// 一级标题时中心主题的文字（通常是文件名）。
@@ -112,7 +141,7 @@ MindMapNode? mindMapFromMarkdown(String markdown, {String fallbackTitle = ''}) {
       final text = heading.group(2)!.trim();
       listStack.clear();
       if (singleTop && level == topLevel && !rootFromHeading) {
-        root.text = text;
+        _withInline(root, text, allowTask: false);
         rootFromHeading = true;
         continue;
       }
@@ -120,7 +149,7 @@ MindMapNode? mindMapFromMarkdown(String markdown, {String fallbackTitle = ''}) {
       while (headingStack.length > 1 && headingStack.last.$1 >= depth) {
         headingStack.removeLast();
       }
-      final node = draft(text);
+      final node = _withInline(draft(''), text, allowTask: false);
       headingStack.last.$2.children.add(node);
       headingStack.add((depth, node));
       continue;
@@ -152,25 +181,32 @@ MindMapNode? mindMapFromMarkdown(String markdown, {String fallbackTitle = ''}) {
     listStack.clear();
     parentHeading.children.add(_withInline(draft(''), raw.trim()));
   }
-  if (root.text.trim().isEmpty && root.children.isEmpty) return null;
+  if (root.text.trim().isEmpty &&
+      root.children.isEmpty &&
+      (root.href ?? '').trim().isEmpty) {
+    return null;
+  }
   return root.build();
 }
 
-_Draft _withInline(_Draft node, String text) {
+_Draft _withInline(_Draft node, String text, {bool allowTask = true}) {
   var body = text;
-  final task = _task.firstMatch(body);
-  if (task != null) {
-    node.done = task.group(1)!.toLowerCase() == 'x';
-    body = task.group(2)!;
+  if (allowTask) {
+    final task = _task.firstMatch(body);
+    if (task != null) {
+      node.done = task.group(1)!.toLowerCase() == 'x';
+      body = task.group(2)!;
+    }
   }
-  final link = _link.firstMatch(body);
-  if (link != null) {
-    body = link.group(1)!;
-    node.href = link.group(2);
-    node.text = body.replaceAll(RegExp(r'\*\*|__|`'), '');
+  final matches = _scanMarkdownLinks(body);
+  if (matches.length == 1 &&
+      matches.single.start == 0 &&
+      matches.single.end == body.length) {
+    final only = matches.single;
+    node.href = only.href;
+    node.text = only.label.replaceAll(_inlineCodeOrBold, '');
     return node;
   }
-  final matches = _inlineLink.allMatches(body).toList();
   if (matches.isNotEmpty) {
     final runs = <InlineTextRun>[];
     var cursor = 0;
@@ -178,26 +214,189 @@ _Draft _withInline(_Draft node, String text) {
       if (match.start > cursor) {
         final plain = body
             .substring(cursor, match.start)
-            .replaceAll(RegExp(r'\*\*|__|`'), '');
+            .replaceAll(_inlineCodeOrBold, '');
         if (plain.isNotEmpty) runs.add(InlineTextRun(plain));
       }
-      final label = match.group(1)!.replaceAll(RegExp(r'\*\*|__|`'), '');
-      final href = match.group(2)!;
+      final label = match.label.replaceAll(_inlineCodeOrBold, '');
       if (label.isNotEmpty) {
-        runs.add(InlineTextRun(label, InlineTextMarks(href: href)));
+        runs.add(InlineTextRun(label, InlineTextMarks(href: match.href)));
       }
       cursor = match.end;
     }
     if (cursor < body.length) {
-      final tail = body.substring(cursor).replaceAll(RegExp(r'\*\*|__|`'), '');
+      final tail = body.substring(cursor).replaceAll(_inlineCodeOrBold, '');
       if (tail.isNotEmpty) runs.add(InlineTextRun(tail));
     }
     node.text = inlineRunsText(runs);
     node.delta = encodeInlineDelta(runs);
     return node;
   }
-  node.text = body.replaceAll(RegExp(r'\*\*|__|`'), '');
+  node.text = body.replaceAll(_inlineCodeOrBold, '');
   return node;
+}
+
+typedef _MarkdownLinkMatch = ({int start, int end, String label, String href});
+
+/// 扫描行内所有合法的 Markdown 外部链接：支持 `<目标>` 尖括号、成对括号与
+/// `\( \)` 转义，以及链接对话框接受的全部协议（http / https / mailto / tel）。
+List<_MarkdownLinkMatch> _scanMarkdownLinks(String body) {
+  final out = <_MarkdownLinkMatch>[];
+  var i = 0;
+  while (i < body.length) {
+    if (body[i] == r'\') {
+      i += 2;
+      continue;
+    }
+    if (body[i] != '[') {
+      i++;
+      continue;
+    }
+    final closeBracket = _findClosingBracket(body, i + 1);
+    if (closeBracket < 0 ||
+        closeBracket + 1 >= body.length ||
+        body[closeBracket + 1] != '(') {
+      i++;
+      continue;
+    }
+    final dest = _parseLinkDestination(body, closeBracket + 1);
+    if (dest == null || !_isAllowedLinkHref(dest.href)) {
+      i++;
+      continue;
+    }
+    final label = body
+        .substring(i + 1, closeBracket)
+        .replaceAllMapped(_escapedBracket, (m) => m.group(1)!);
+    out.add((start: i, end: dest.end, label: label, href: dest.href));
+    i = dest.end;
+  }
+  return out;
+}
+
+int _findClosingBracket(String body, int from) {
+  var depth = 0;
+  for (var i = from; i < body.length; i++) {
+    final ch = body[i];
+    if (ch == r'\') {
+      i++;
+      continue;
+    }
+    if (ch == '[') {
+      depth++;
+    } else if (ch == ']') {
+      if (depth == 0) return i;
+      depth--;
+    }
+  }
+  return -1;
+}
+
+({String href, int end})? _parseLinkDestination(String body, int openParen) {
+  var p = openParen + 1;
+  while (p < body.length && (body[p] == ' ' || body[p] == '\t')) {
+    p++;
+  }
+  if (p >= body.length) return null;
+
+  if (body[p] == '<') {
+    var gt = -1;
+    for (var i = p + 1; i < body.length; i++) {
+      final ch = body[i];
+      if (ch == r'\') {
+        i++;
+        continue;
+      }
+      if (ch == '<' || ch == '\n' || ch == '\r') return null;
+      if (ch == '>') {
+        gt = i;
+        break;
+      }
+    }
+    if (gt < 0) return null;
+    final closeParen = _findCloseParenAfterDest(body, gt + 1);
+    if (closeParen < 0) return null;
+    final href = body
+        .substring(p + 1, gt)
+        .replaceAllMapped(RegExp(r'\\([<>\\])'), (m) => m.group(1)!)
+        .trim();
+    return (href: href, end: closeParen + 1);
+  }
+
+  var destEnd = p;
+  var depth = 0;
+  var closeParen = -1;
+  while (destEnd < body.length) {
+    final ch = body[destEnd];
+    if (ch == r'\' && destEnd + 1 < body.length) {
+      destEnd += 2;
+      continue;
+    }
+    if (ch == '(') {
+      depth++;
+      destEnd++;
+      continue;
+    }
+    if (ch == ')') {
+      if (depth == 0) {
+        closeParen = destEnd;
+        break;
+      }
+      depth--;
+      destEnd++;
+      continue;
+    }
+    if (ch == ' ' || ch == '\t') {
+      if (depth != 0) return null;
+      break;
+    }
+    if (ch == '\n' || ch == '\r') return null;
+    destEnd++;
+  }
+  if (destEnd == p) return null;
+  if (closeParen < 0) {
+    closeParen = _findCloseParenAfterDest(body, destEnd);
+    if (closeParen < 0) return null;
+  }
+  final href = body
+      .substring(p, destEnd)
+      .replaceAllMapped(RegExp(r'\\([()\\])'), (m) => m.group(1)!)
+      .trim();
+  return (href: href, end: closeParen + 1);
+}
+
+int _findCloseParenAfterDest(String body, int from) {
+  var p = from;
+  while (p < body.length && (body[p] == ' ' || body[p] == '\t')) {
+    p++;
+  }
+  if (p >= body.length) return -1;
+  if (body[p] == ')') return p;
+  // 可选的 Markdown 链接标题："title" 或 'title'。
+  final quote = body[p];
+  if (quote != '"' && quote != "'") return -1;
+  p++;
+  while (p < body.length) {
+    final ch = body[p];
+    if (ch == r'\') {
+      p += 2;
+      continue;
+    }
+    if (ch == quote) {
+      p++;
+      break;
+    }
+    p++;
+  }
+  while (p < body.length && (body[p] == ' ' || body[p] == '\t')) {
+    p++;
+  }
+  return p < body.length && body[p] == ')' ? p : -1;
+}
+
+bool _isAllowedLinkHref(String href) {
+  if (href.isEmpty || DiaryLinkTarget.isLink(href)) return false;
+  final uri = Uri.tryParse(href);
+  if (uri == null || !uri.hasScheme) return false;
+  return _allowedLinkSchemes.contains(uri.scheme.toLowerCase());
 }
 
 final class _Draft {

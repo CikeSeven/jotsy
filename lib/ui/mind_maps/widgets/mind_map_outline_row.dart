@@ -61,6 +61,7 @@ class MindMapOutlineRow extends StatefulWidget {
     this.onOpenInlineLink,
     this.onLinkShortcut,
     this.notebookLinks = true,
+    this.openNotebookLinks,
     this.previousDepth = 0,
     this.nextDepth = 0,
     this.revealPadding = const EdgeInsets.all(20),
@@ -79,6 +80,9 @@ class MindMapOutlineRow extends StatefulWidget {
   final ValueChanged<String>? onOpenInlineLink;
   final VoidCallback? onLinkShortcut;
   final bool notebookLinks;
+
+  /// 当前页面是否允许点击打开日记本链接；未传时跟随 [notebookLinks]。
+  final bool? openNotebookLinks;
 
   /// 列表里上一行的节点（空行退格后编辑它）。
   final String? previousVisible;
@@ -378,13 +382,15 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
     const textPadding = EdgeInsets.symmetric(
       vertical: MindMapOutlineRow.textPadding,
     );
+    final canOpenNotebookLinks =
+        widget.openNotebookLinks ?? widget.notebookLinks;
     _disposeLinkRecognizers();
     InlineSpan buildReadOnlyRun(InlineTextRun run) {
       final href = run.marks.href?.trim();
       final active =
           href != null &&
           href.isNotEmpty &&
-          mindMapLinkActive(href, notebooksEnabled: widget.notebookLinks) &&
+          mindMapLinkActive(href, notebooksEnabled: canOpenNotebookLinks) &&
           widget.onOpenInlineLink != null;
       if (!active) {
         return TextSpan(text: run.text, style: runStyle(run.marks));
@@ -594,7 +600,7 @@ class _MindMapOutlineRowState extends State<MindMapOutlineRow> {
                     if (href.isNotEmpty &&
                         mindMapLinkActive(
                           href,
-                          notebooksEnabled: widget.notebookLinks,
+                          notebooksEnabled: canOpenNotebookLinks,
                         ))
                       Padding(
                         padding: alignTo(compactButton),

@@ -307,7 +307,9 @@ class DiaryDocxWriter {
       style: titleStyle,
       pageBreakBefore: pageBreakBefore,
       bookmark: bookmark,
-      runs: <String>[b.run(labels.titleOf(entry))],
+      runs: entry.titleInlines.isEmpty
+          ? <String>[b.run(labels.titleOf(entry))]
+          : b.inlines(entry.titleInlines),
     );
     if (entry.dated) {
       b.paragraph(

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme/expressive_motion.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../../../core/services/app_platform.dart';
 import '../controllers/mind_map_editing_controller.dart';
 import '../controllers/mind_map_viewport_controller.dart';
@@ -51,6 +52,7 @@ class MindMapCanvas extends StatefulWidget {
     this.onOpenInlineLink,
     this.onLinkShortcut,
     this.notebookLinks = true,
+    this.openNotebookLinks,
     this.onViewportGesture,
     this.onEmptyTap,
     this.interactive = true,
@@ -85,6 +87,10 @@ class MindMapCanvas extends StatefulWidget {
 
   /// 日记本功能是否开着：关着时日记本行内链接按普通文字画、不可点。
   final bool notebookLinks;
+
+  /// 当前页面是否允许点击打开日记本链接（编辑态为 false，避免消费点击却无响应）；
+  /// 未传时跟随 [notebookLinks]。
+  final bool? openNotebookLinks;
 
   /// 画布平移超过这个屏幕距离（dp）才触发 [onViewportGesture] 收起顶栏，与
   /// `FloatingTopBarHost.hideScrollThreshold` 保持同一手感。
@@ -381,6 +387,46 @@ class MindMapCanvasState extends State<MindMapCanvas>
     final touch = details.kind == PointerDeviceKind.touch;
     final hit = _hitAt(details.localPosition, touch: touch);
     final controller = widget.controller;
+    final canOpenNotebookLinks =
+        widget.openNotebookLinks ?? widget.notebookLinks;
+
+    void handleNodeTap(String id) {
+      final frameNode = _frame.byId[id];
+      final contentPoint = widget.viewport.toContent(details.localPosition);
+      final inlineHref = frameNode?.scene.inlineHrefAt(
+        contentPoint - frameNode.rect.topLeft,
+        notebookLinks: canOpenNotebookLinks,
+      );
+      if (!widget.interactive) {
+        if (inlineHref != null && !doubleTap) {
+          widget.onOpenInlineLink?.call(inlineHref);
+          return;
+        }
+        if (doubleTap) _focusNode(id);
+        return;
+      }
+      // 已选中该节点且不是双击时，点中活跃行内链接直接打开（避免未选中点
+      // 按误跳打断选中与拖动，也允许通过双击进入编辑）。
+      if (inlineHref != null &&
+          !doubleTap &&
+          controller.selectedId == id &&
+          controller.editingId == null) {
+        widget.onOpenInlineLink?.call(inlineHref);
+        return;
+      }
+      // 双击，或在触屏上再点一下已选中的节点：编辑文字。
+      final tapSelected =
+          touch && controller.selectedId == id && controller.editingId == null;
+      if (doubleTap || tapSelected) {
+        controller.startEditing(id);
+        return;
+      }
+      if (controller.editingId != null && controller.editingId != id) {
+        controller.stopEditing();
+      }
+      controller.select(id);
+    }
+
     switch (hit) {
       case MindMapPartHit(:final id, :final part):
         if (part == MindMapNodePart.checkbox) {
@@ -388,6 +434,16 @@ class MindMapCanvasState extends State<MindMapCanvas>
           unawaited(HapticFeedback.lightImpact());
           controller.toggleTask(id);
           return;
+        }
+        if (part == MindMapNodePart.link) {
+          final href = controller.document.index[id]?.href?.trim() ?? '';
+          if (!mindMapLinkActive(
+            href,
+            notebooksEnabled: canOpenNotebookLinks,
+          )) {
+            handleNodeTap(id);
+            return;
+          }
         }
         if (part == MindMapNodePart.image && widget.interactive) {
           // 交互画布上未选中节点时先选中节点（避免拖动/点选误开大图），已选中
@@ -410,42 +466,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
         controller.select(id);
         controller.toggleCollapsed(id);
       case MindMapNodeHit(:final id):
-        final frameNode = _frame.byId[id];
-        final contentPoint = widget.viewport.toContent(details.localPosition);
-        final inlineHref = frameNode?.scene.inlineHrefAt(
-          contentPoint - frameNode.rect.topLeft,
-          notebookLinks: widget.notebookLinks,
-        );
-        if (!widget.interactive) {
-          if (inlineHref != null && !doubleTap) {
-            widget.onOpenInlineLink?.call(inlineHref);
-            return;
-          }
-          if (doubleTap) _focusNode(id);
-          return;
-        }
-        // 已选中该节点且不是双击时，点中活跃行内链接直接打开（避免未选中点
-        // 按误跳打断选中与拖动，也允许通过双击进入编辑）。
-        if (inlineHref != null &&
-            !doubleTap &&
-            controller.selectedId == id &&
-            controller.editingId == null) {
-          widget.onOpenInlineLink?.call(inlineHref);
-          return;
-        }
-        // 双击，或在触屏上再点一下已选中的节点：编辑文字。
-        final tapSelected =
-            touch &&
-            controller.selectedId == id &&
-            controller.editingId == null;
-        if (doubleTap || tapSelected) {
-          controller.startEditing(id);
-          return;
-        }
-        if (controller.editingId != null && controller.editingId != id) {
-          controller.stopEditing();
-        }
-        controller.select(id);
+        handleNodeTap(id);
       case MindMapEmptyHit():
         _viewportGesture.resetWheel();
         widget.onEmptyTap?.call();
@@ -701,6 +722,8 @@ class MindMapCanvasState extends State<MindMapCanvas>
       MindMapNodeHit(:final id) || MindMapPartHit(:final id) => id,
       _ => null,
     };
+    final canOpenNotebookLinks =
+        widget.openNotebookLinks ?? widget.notebookLinks;
     var overLink = false;
     if (hit case MindMapNodeHit(:final id)) {
       final canOpen = !widget.interactive || widget.controller.selectedId == id;
@@ -713,11 +736,17 @@ class MindMapCanvasState extends State<MindMapCanvas>
           overLink =
               frameNode.scene.inlineHrefAt(
                 local,
-                notebookLinks: widget.notebookLinks,
+                notebookLinks: canOpenNotebookLinks,
               ) !=
               null;
         }
       }
+    } else if (hit case MindMapPartHit(:final id, part: MindMapNodePart.link)) {
+      final href = widget.controller.document.index[id]?.href?.trim() ?? '';
+      overLink =
+          widget.controller.editingId == null &&
+          href.isNotEmpty &&
+          mindMapLinkActive(href, notebooksEnabled: canOpenNotebookLinks);
     } else if (hit case MindMapPartHit(
       :final id,
       part: MindMapNodePart.image,
@@ -787,6 +816,7 @@ class MindMapCanvasState extends State<MindMapCanvas>
             frame: () => _frame,
             options: _paintOptions,
             transform: () => widget.viewport.transform,
+            onBeginPaint: _images.beginFrame,
             repaint: Listenable.merge(<Listenable>[
               widget.viewport,
               _transition,

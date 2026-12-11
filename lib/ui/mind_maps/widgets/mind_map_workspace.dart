@@ -302,8 +302,11 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
   }
 
   void _openLink(String href) {
-    final notebooksEnabled = ref.read(appFeaturesProvider).notebooks;
-    if (!mindMapLinkActive(href, notebooksEnabled: notebooksEnabled)) return;
+    final canOpenNotebookLinks =
+        widget.readOnly && ref.read(appFeaturesProvider).notebooks;
+    if (!mindMapLinkActive(href, notebooksEnabled: canOpenNotebookLinks)) {
+      return;
+    }
     final target = DiaryLinkTarget.tryParse(href);
     if (target != null) {
       openDiaryLinkTarget(context, ref, target, fromEditor: !widget.readOnly);
@@ -564,6 +567,8 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
     final notebookLinks = ref.watch(
       appFeaturesProvider.select((features) => features.notebooks),
     );
+    // 编辑态按日记链接规范不打开日记本，只读查看页且开启日记本功能时才可点击打开。
+    final openNotebookLinks = widget.readOnly && notebookLinks;
     final editing = controller.editingId != null;
     final keyboardUp = KeyboardVisibility.of(context);
     // 还只有中心主题时浮出模板起步卡（中心主题写了字也一样：套用模板保留它）。
@@ -647,6 +652,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                   onOpenInlineLink: _openLink,
                   onLinkShortcut: widget.readOnly ? null : _openLinkShortcut,
                   notebookLinks: notebookLinks,
+                  openNotebookLinks: openNotebookLinks,
                 ),
               ),
             )
@@ -665,6 +671,7 @@ class MindMapWorkspaceState extends ConsumerState<MindMapWorkspace> {
                 onOpenInlineLink: _openLink,
                 onLinkShortcut: widget.readOnly ? null : _openLinkShortcut,
                 notebookLinks: notebookLinks,
+                openNotebookLinks: openNotebookLinks,
                 onViewportGesture: () => _requestTopBar(revealed: false),
                 onEmptyTap: () => _requestTopBar(revealed: true),
               ),

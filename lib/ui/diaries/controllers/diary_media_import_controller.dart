@@ -188,25 +188,7 @@ class DiaryMediaImportController extends ChangeNotifier {
       }
       debugPrint('Diary media import failed: $error\n$stackTrace');
       if (!current) return DiaryMediaImportOutcome.cancelled;
-      if (error is PlatformException) {
-        if (error.code == 'permission_denied') {
-          return DiaryMediaImportOutcome.permissionDenied;
-        }
-        if (error.code == 'gallery_unavailable') {
-          return DiaryMediaImportOutcome.pickerUnavailable;
-        }
-        if (error.code == 'camera_permission_denied') {
-          return DiaryMediaImportOutcome.cameraPermissionDenied;
-        }
-        if (error.code == 'camera_unavailable') {
-          return DiaryMediaImportOutcome.cameraUnavailable;
-        }
-      }
-      if (error is FileSystemException &&
-          const {1, 13}.contains(error.osError?.errorCode)) {
-        return DiaryMediaImportOutcome.permissionDenied;
-      }
-      return DiaryMediaImportOutcome.failed;
+      return classifyError(error);
     } finally {
       await subscription.cancel();
       for (final media in imported) {
@@ -252,6 +234,30 @@ class DiaryMediaImportController extends ChangeNotifier {
       isCurrent: isCurrent,
       picker: _capturer,
     );
+  }
+
+  /// 将选文件 / 系统相机拍摄 / 导入过程中的异常归一为 [DiaryMediaImportOutcome]，
+  /// 供正文与导图等媒体导入入口共用同一套错误分类。
+  static DiaryMediaImportOutcome classifyError(Object error) {
+    if (error is PlatformException) {
+      if (error.code == 'permission_denied') {
+        return DiaryMediaImportOutcome.permissionDenied;
+      }
+      if (error.code == 'gallery_unavailable') {
+        return DiaryMediaImportOutcome.pickerUnavailable;
+      }
+      if (error.code == 'camera_permission_denied') {
+        return DiaryMediaImportOutcome.cameraPermissionDenied;
+      }
+      if (error.code == 'camera_unavailable') {
+        return DiaryMediaImportOutcome.cameraUnavailable;
+      }
+    }
+    if (error is FileSystemException &&
+        const {1, 13}.contains(error.osError?.errorCode)) {
+      return DiaryMediaImportOutcome.permissionDenied;
+    }
+    return DiaryMediaImportOutcome.failed;
   }
 
   /// 按扩展名判断一份文件插入成哪种块：图片、视频、音频（导入时还要读得

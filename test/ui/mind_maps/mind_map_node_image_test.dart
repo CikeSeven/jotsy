@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -19,6 +21,7 @@ import 'package:node_diary/ui/mind_maps/controllers/mind_map_editing_controller.
 import 'package:node_diary/ui/mind_maps/controllers/mind_map_image_flow.dart';
 import 'package:node_diary/ui/mind_maps/controllers/mind_map_io_flow.dart';
 import 'package:node_diary/ui/mind_maps/controllers/mind_map_viewport_controller.dart';
+import 'package:node_diary/ui/mind_maps/layout/mind_map_image_cache.dart';
 import 'package:node_diary/ui/mind_maps/layout/mind_map_layout.dart';
 import 'package:node_diary/ui/mind_maps/layout/mind_map_node_content.dart';
 import 'package:node_diary/ui/mind_maps/layout/mind_map_text_cache.dart';
@@ -29,6 +32,7 @@ import 'package:node_diary/ui/mind_maps/viewmodels/mind_map_look.dart';
 import 'package:node_diary/ui/mind_maps/widgets/mind_map_canvas.dart';
 import 'package:node_diary/ui/mind_maps/widgets/mind_map_outline_parts.dart';
 import 'package:node_diary/ui/mind_maps/widgets/mind_map_outline_view.dart';
+import 'package:node_diary/ui/mind_maps/widgets/mind_map_thumbnail.dart';
 import 'package:node_diary/ui/widgets/long_image/long_image_cover_alignment.dart';
 import 'package:path/path.dart' as p;
 
@@ -573,5 +577,288 @@ void main() {
     expect(png!.length, greaterThan(100));
     // PNG 魔数：\x89PNG
     expect(png.sublist(0, 4), <int>[0x89, 0x50, 0x4E, 0x47]);
+  });
+
+  testWidgets('MindMapImageCache and MindMapThumbnail stay stable without '
+      'repaint thrashing when more than maxEntries images are visible', (
+    tester,
+  ) async {
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('mind_map_25_imgs_'),
+    ))!;
+    addTearDown(() async {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final paths = <String>[];
+    await tester.runAsync(() async {
+      for (var i = 0; i < 25; i++) {
+        final file = File(p.join(dir.path, 'img_$i.png'));
+        await file.writeAsBytes(_tinyPngBytes);
+        paths.add(file.path);
+      }
+    });
+
+    final cache = MindMapImageCache(maxEntries: 24, maxExtent: 128);
+    addTearDown(cache.dispose);
+    var notifications = 0;
+    cache.addListener(() => notifications++);
+
+    // 第 1 帧请求 25 张有效图：准入前 24 张，第 25 张保留占位不挤掉前 24 张。
+    List<ui.Image?> paintFrame() {
+      cache.beginFrame();
+      return <ui.Image?>[for (final path in paths) cache.resolve(path)];
+    }
+
+    await tester.runAsync(() async {
+      paintFrame();
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        final probe = paintFrame();
+        if (probe.take(24).every((img) => img != null)) break;
+      }
+    });
+    await tester.pump();
+
+    final afterLoadNotifications = notifications;
+    final frame2 = paintFrame();
+    expect(frame2.take(24).every((img) => img != null), isTrue);
+    expect(frame2[24], isNull);
+    await tester.pump();
+    final frame3 = paintFrame();
+    expect(frame3.take(24).every((img) => img != null), isTrue);
+    expect(frame3[24], isNull);
+    await tester.pump();
+    // 连续重绘不再淘汰或触发任何额外通知。
+    expect(notifications, afterLoadNotifications);
+
+    // 即使所有 25 张图均已命中 Flutter 全局 imageCache（同步回调路径），新建缓存
+    // 同样只准入 24 张且不触发循环淘汰或重绘通知。
+    final syncCache = MindMapImageCache(maxEntries: 24, maxExtent: 128);
+    addTearDown(syncCache.dispose);
+    var syncNotifications = 0;
+    syncCache.addListener(() => syncNotifications++);
+    syncCache.beginFrame();
+    final syncFrame1 = <ui.Image?>[
+      for (final path in paths) syncCache.resolve(path),
+    ];
+    expect(syncFrame1.take(24).every((img) => img != null), isTrue);
+    expect(syncFrame1[24], isNull);
+    await tester.pump();
+    syncCache.beginFrame();
+    final syncFrame2 = <ui.Image?>[
+      for (final path in paths) syncCache.resolve(path),
+    ];
+    expect(syncFrame2.take(24).every((img) => img != null), isTrue);
+    expect(syncFrame2[24], isNull);
+    await tester.pump();
+    expect(syncNotifications, 0);
+
+    // MindMapThumbnail 带 25 张有效图时可稳定收敛，不陷入持续重绘。
+    var doc = MindMapDocument.blank(text: 'Gallery');
+    for (var i = 0; i < 25; i++) {
+      final (next, id) = MindMapOps.addChild(doc, doc.root.id, text: 'N$i');
+      doc = MindMapOps.setImage(
+        next,
+        id!,
+        MindMapNodeImage(url: paths[i], width: 100, height: 100),
+      );
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: expressiveTestTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 240,
+              child: MindMapThumbnail(document: doc),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('preloadMindMapImages skips collapsed branches and enforces '
+      'layout output sizing and total pixel budget', (tester) async {
+    final dir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('mind_map_export_budget_'),
+    ))!;
+    addTearDown(() async {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final visiblePath = p.join(dir.path, 'visible.png');
+    final hiddenPath = p.join(dir.path, 'hidden.png');
+    await tester.runAsync(() async {
+      await File(visiblePath).writeAsBytes(_tinyPngBytes);
+      await File(hiddenPath).writeAsBytes(_tinyPngBytes);
+    });
+
+    var doc = MindMapDocument.blank(text: 'Root');
+    final (d1, branchId) = MindMapOps.addChild(
+      doc,
+      doc.root.id,
+      text: 'Branch',
+    );
+    final (d2, hiddenChildId) = MindMapOps.addChild(
+      d1,
+      branchId!,
+      text: 'Hidden',
+    );
+    doc = MindMapOps.setImage(
+      d2,
+      branchId,
+      MindMapNodeImage(url: visiblePath, width: 1000, height: 1000),
+    );
+    doc = MindMapOps.setImage(
+      doc,
+      hiddenChildId!,
+      MindMapNodeImage(url: hiddenPath, width: 1000, height: 1000),
+    );
+    doc = MindMapOps.setCollapsed(doc, branchId, true);
+
+    late BuildContext captured;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: expressiveTestTheme(Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            captured = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    final texts = MindMapTextCache();
+    addTearDown(texts.dispose);
+    final scene = layoutMindMap(
+      doc,
+      MindMapLook.of(captured, doc).config(texts),
+    );
+
+    // 收起分支中的图片不出现在导出计划中，也不参与预解码。
+    final plan = planMindMapExportImages(scene, scale: 1);
+    expect(plan.map((req) => req.url), <String>[visiblePath]);
+    expect(plan.single.width, lessThan(1024));
+    expect(plan.single.height, lessThan(1024));
+
+    final preloaded = (await tester.runAsync(
+      () => preloadMindMapImages(scene, scale: 1),
+    ))!;
+    addTearDown(() => disposePreloadedMindMapImages(preloaded));
+    expect(preloaded.keys, <String>[visiblePath]);
+    expect(preloaded.containsKey(hiddenPath), isFalse);
+
+    // 100 张可见方图在严格总像素预算下自动收紧每张解码边界，总像素不超上限。
+    var huge = MindMapDocument.blank(text: 'Many');
+    for (var i = 0; i < 100; i++) {
+      final (next, id) = MindMapOps.addChild(huge, huge.root.id, text: 'T$i');
+      huge = MindMapOps.setImage(
+        next,
+        id!,
+        MindMapNodeImage(url: '/fake/img_$i.png', width: 2048, height: 2048),
+      );
+    }
+    final hugeScene = layoutMindMap(
+      huge,
+      MindMapLook.of(captured, huge).config(texts),
+    );
+    const budget = 1024 * 1024;
+    final budgeted = planMindMapExportImages(
+      hugeScene,
+      scale: 2,
+      maxTotalPixels: budget,
+    );
+    expect(budgeted, hasLength(100));
+    final totalPlannedPixels = budgeted.fold<int>(
+      0,
+      (sum, req) => sum + req.pixels,
+    );
+    expect(totalPlannedPixels, lessThanOrEqualTo(budget));
+  });
+
+  testWidgets('manageMindMapNodeImage reuses Android camera error '
+      'classification for permission denied and camera unavailable', (
+    tester,
+  ) async {
+    final doc = MindMapDocument.blank(text: 'Camera');
+    final controller = MindMapEditingController(doc);
+    addTearDown(controller.dispose);
+    late BuildContext hostContext;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: expressiveTestTheme(Brightness.light),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              hostContext = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = hostContext.l10n;
+
+    // 1. 相机权限被拒 -> 提示相机权限提示而非通用导入失败。
+    final denied = manageMindMapNodeImage(
+      hostContext,
+      controller,
+      doc.root.id,
+      capturer: () async =>
+          throw PlatformException(code: 'camera_permission_denied'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+    await denied;
+    await tester.pump();
+    expect(find.text(l10n.diaryMediaCameraPermissionDenied), findsOneWidget);
+    ScaffoldMessenger.of(hostContext).clearSnackBars();
+    await tester.pump();
+
+    // 2. 设备没有可用相机 -> 提示相机不可用。
+    final unavailable = manageMindMapNodeImage(
+      hostContext,
+      controller,
+      doc.root.id,
+      capturer: () async => throw PlatformException(code: 'camera_unavailable'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take photo'));
+    await tester.pumpAndSettle();
+    await unavailable;
+    await tester.pump();
+    expect(find.text(l10n.diaryMediaCameraUnavailable), findsOneWidget);
+    ScaffoldMessenger.of(hostContext).clearSnackBars();
+    await tester.pump();
+
+    // 3. 选择器权限被拒 -> 提示读取权限提示。
+    final galleryDenied = manageMindMapNodeImage(
+      hostContext,
+      controller,
+      doc.root.id,
+      picker: () async => throw PlatformException(code: 'permission_denied'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose from gallery'));
+    await tester.pumpAndSettle();
+    await galleryDenied;
+    await tester.pump();
+    expect(find.text(l10n.diaryMediaImportPermissionDenied), findsOneWidget);
   });
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../core/database/mind_map/mind_map_ops.dart';
 import '../../../core/database/mind_map/mind_map_text.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../settings/providers/app_features_provider.dart';
 import '../layout/mind_map_image_cache.dart';
 import '../layout/mind_map_layout.dart';
 import '../layout/mind_map_scene.dart';
@@ -28,6 +30,7 @@ class MindMapThumbnail extends StatefulWidget {
     this.alignment = Alignment.center,
     this.overrideStructure,
     this.overrideTheme,
+    this.notebookLinks,
   });
 
   final MindMapDocument document;
@@ -38,6 +41,9 @@ class MindMapThumbnail extends StatefulWidget {
   /// 样式面板的预览格：用样例图套某种结构 / 主题。
   final String? overrideStructure;
   final String? overrideTheme;
+
+  /// 是否按链接样式绘制日记本链接；未传时跟随 `appFeaturesProvider.notebooks`。
+  final bool? notebookLinks;
 
   static const int thumbnailNodeLimit = 300;
 
@@ -83,8 +89,32 @@ class _MindMapThumbnailState extends State<MindMapThumbnail> {
 
   @override
   Widget build(BuildContext context) {
+    final explicit = widget.notebookLinks;
+    if (explicit != null) {
+      return _buildWith(context, notebookLinks: explicit);
+    }
+    if (context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+            null) {
+      return Consumer(
+        builder: (BuildContext context, WidgetRef ref, Widget? _) {
+          final enabled = ref.watch(
+            appFeaturesProvider.select((features) => features.notebooks),
+          );
+          return _buildWith(context, notebookLinks: enabled);
+        },
+      );
+    }
+    return _buildWith(context, notebookLinks: true);
+  }
+
+  Widget _buildWith(BuildContext context, {required bool notebookLinks}) {
     final document = _effectiveDocument;
-    final look = MindMapLook.of(context, document);
+    final look = MindMapLook.of(
+      context,
+      document,
+      notebookLinks: notebookLinks,
+    );
     if (!identical(widget.document, _layoutDocument) ||
         look != _layoutLook ||
         _scene == null) {
@@ -112,6 +142,7 @@ class _MindMapThumbnailState extends State<MindMapThumbnail> {
             maxScale: widget.maxScale,
             alignment: widget.alignment,
             repaint: _images,
+            onBeginPaint: _images.beginFrame,
           ),
         ),
       ),
@@ -127,6 +158,7 @@ class _ThumbnailPainter extends CustomPainter {
     required this.maxScale,
     required this.alignment,
     required Listenable repaint,
+    this.onBeginPaint,
   }) : super(repaint: repaint);
 
   final MindMapFrame frame;
@@ -134,9 +166,11 @@ class _ThumbnailPainter extends CustomPainter {
   final EdgeInsets padding;
   final double maxScale;
   final Alignment alignment;
+  final VoidCallback? onBeginPaint;
 
   @override
   void paint(Canvas canvas, Size size) {
+    onBeginPaint?.call();
     final bounds = _bounds;
     final area = padding.deflateRect(Offset.zero & size);
     if (bounds.isEmpty || area.isEmpty) return;

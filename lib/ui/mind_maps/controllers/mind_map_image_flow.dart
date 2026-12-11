@@ -15,6 +15,7 @@ import '../../../core/services/diary_camera_capture_service.dart';
 import '../../../core/services/diary_media_storage_service.dart';
 import '../../../core/services/image_dimensions.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../diaries/controllers/diary_media_import_controller.dart';
 import '../../home/widgets/home_hint_visibility_scope.dart';
 import '../../widgets/app_modal/app_modal_bottom_sheet.dart';
 import '../../widgets/image_viewer_page.dart';
@@ -240,12 +241,12 @@ Future<void> _pickAndAttach(
     file = fromCamera
         ? await (capturer ?? _capturePhoto)()
         : await (picker ?? _pickGalleryImage)();
-  } catch (_) {
+  } catch (error) {
     if (context.mounted) {
       HomeHintVisibilityScope.showTrackedSnackBar(
         context: context,
         snackBar: SnackBar(
-          content: Text(context.l10n.mindMapImageImportFailed),
+          content: Text(_importErrorMessage(context.l10n, error)),
         ),
       );
     }
@@ -275,7 +276,7 @@ Future<void> _pickAndAttach(
       ),
       select: id,
     );
-  } catch (_) {
+  } catch (error) {
     if (stored != null) {
       await DiaryMediaStorageService.deleteManagedDiaryFile(stored.path);
     }
@@ -283,7 +284,7 @@ Future<void> _pickAndAttach(
       HomeHintVisibilityScope.showTrackedSnackBar(
         context: context,
         snackBar: SnackBar(
-          content: Text(context.l10n.mindMapImageImportFailed),
+          content: Text(_importErrorMessage(context.l10n, error)),
         ),
       );
     }
@@ -291,6 +292,21 @@ Future<void> _pickAndAttach(
     await DiaryMediaStorageService.discardPickerCopy(file.path);
   }
 }
+
+/// 复用正文媒体导入的错误分类，区分相机权限拒绝、无可用相机、文件权限拒绝等原因。
+String _importErrorMessage(
+  AppLocalizations l10n,
+  Object error,
+) => switch (DiaryMediaImportController.classifyError(error)) {
+  DiaryMediaImportOutcome.cameraPermissionDenied =>
+    l10n.diaryMediaCameraPermissionDenied,
+  DiaryMediaImportOutcome.cameraUnavailable => l10n.diaryMediaCameraUnavailable,
+  DiaryMediaImportOutcome.permissionDenied =>
+    l10n.diaryMediaImportPermissionDenied,
+  DiaryMediaImportOutcome.pickerUnavailable => l10n.diaryMediaPickerUnavailable,
+  DiaryMediaImportOutcome.unsupported => l10n.diaryMediaImportUnsupported,
+  _ => l10n.mindMapImageImportFailed,
+};
 
 Future<PlatformFile?> _pickGalleryImage() async {
   final result = await FilePicker.platform.pickFiles(

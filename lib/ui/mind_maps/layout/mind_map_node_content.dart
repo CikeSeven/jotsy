@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 import '../../../core/database/diary_blocks/diary_link_target.dart';
 import '../../../core/database/mind_map/mind_map_document.dart';
 import '../../../core/database/mind_map/mind_map_image.dart';
+import '../../../core/database/mind_map/mind_map_rich_text.dart';
 import '../models/mind_map_markers.dart';
 import '../models/mind_map_options.dart';
 import '../viewmodels/mind_map_visuals.dart';
@@ -79,6 +80,7 @@ MindMapNodeContent measureMindMapNodeContent({
   required double minTextWidth,
   required MindMapTextCache texts,
   ({int done, int total})? progress,
+  bool notebookLinks = true,
 }) {
   final fontSize = visual.textStyle.fontSize ?? 14;
   final iconSize = (fontSize * 1.05).roundToDouble();
@@ -125,7 +127,11 @@ MindMapNodeContent measureMindMapNodeContent({
   final hasNote = (node.note ?? '').trim().isNotEmpty;
   final noteRect = hasNote ? trailing() : null;
   final href = node.href?.trim() ?? '';
-  final linkRect = href.isEmpty ? null : trailing();
+  final linkRect =
+      href.isNotEmpty &&
+          mindMapLinkActive(href, notebooksEnabled: notebookLinks)
+      ? trailing()
+      : null;
   final rowWidth = x;
 
   // 节点图片：放在文字行正下方，按保存的宽高元数据同步算定尺寸（加载时不抖动）。

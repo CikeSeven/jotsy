@@ -33,11 +33,12 @@ Iterable<DiaryBlockMedia> diaryBlocksMedia(
   }
 }
 
-/// 一个块里的媒体：媒体块本身，或旧版多键嵌入里能认出的几项。
+/// 一个块里的媒体：媒体块本身、思维导图块内节点图片，或旧版多键嵌入里能认出的几项。
 ///
-/// 与 [diaryBlocksMedia] 同一口径（它就是逐块调用这里），按块给媒体标记
-/// （例如发给 AI 的纯文本里写“[图片 3]”）时用它，编号与
-/// [extractDiaryImageSources] 的顺序一致。
+/// 与 [diaryBlocksMedia] 同一口径（它就是逐块调用这里），供存储引用、备份
+/// 校验与图片编号（[extractDiaryImageSources]）共用。块级 Markdown 标记
+/// （如 AI 读写与源码模式）须先按块类型保留 `mind_map` 的独立身份，避免把
+/// 带节点图片的导图块误当成独立图片块。
 Iterable<DiaryBlockMedia> diaryNodeMedia(Map<String, Object?> node) sync* {
   final data = diaryBlockData(node);
   final type = node[kDiaryBlockTypeKey];

@@ -35,6 +35,7 @@ class MindMapOutlineView extends StatefulWidget {
     this.onOpenInlineLink,
     this.onLinkShortcut,
     this.notebookLinks = true,
+    this.openNotebookLinks,
     this.revealPadding = const EdgeInsets.all(20),
   });
 
@@ -59,6 +60,10 @@ class MindMapOutlineView extends StatefulWidget {
 
   /// 日记本功能是否开着：关着时日记本链接按普通文字画、不可点。
   final bool notebookLinks;
+
+  /// 当前页面是否允许点击打开日记本链接（编辑态为 false，避免消费点击却无响应）；
+  /// 未传时跟随 [notebookLinks]。
+  final bool? openNotebookLinks;
 
   /// 编辑中的光标要露在视口里哪一块之内（四周让开的距离，盖在列表上的
   /// 顶栏、视图切换与桌面的格式条），见 [MindMapOutlineRow.revealPadding]。
@@ -223,6 +228,7 @@ class _MindMapOutlineViewState extends State<MindMapOutlineView> {
               onOpenInlineLink: widget.onOpenInlineLink,
               onLinkShortcut: widget.onLinkShortcut,
               notebookLinks: widget.notebookLinks,
+              openNotebookLinks: widget.openNotebookLinks,
               revealPadding: widget.revealPadding,
               previousVisible: i == 0 ? null : rows[i - 1].$1.id,
             );

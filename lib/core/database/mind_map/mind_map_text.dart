@@ -1,4 +1,5 @@
 import 'mind_map_document.dart';
+import 'mind_map_rich_text.dart';
 import 'mind_map_schema.dart';
 
 /// 导图的文字形态（纯函数）：纯文本镜像与大纲文本。
@@ -135,7 +136,7 @@ bool mindMapIsBlank(MindMapDocument document) {
       root.image == null &&
       root.icons.isEmpty &&
       root.labels.isEmpty &&
-      (root.href ?? '').isEmpty &&
+      !mindMapHasAnyLink(root) &&
       document.summaries.isEmpty &&
       document.relations.isEmpty;
 }
@@ -149,7 +150,7 @@ bool mindMapHasOnlyRoot(MindMapDocument document) {
       root.image == null &&
       root.icons.isEmpty &&
       root.labels.isEmpty &&
-      (root.href ?? '').isEmpty &&
+      !mindMapHasAnyLink(root) &&
       document.summaries.isEmpty &&
       document.relations.isEmpty;
 }

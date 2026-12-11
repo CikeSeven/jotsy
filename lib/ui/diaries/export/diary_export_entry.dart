@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/diary_blocks/diary_blocks_codec.dart';
+import '../../../core/database/mind_map/mind_map_blocks.dart';
 import '../../../core/database/rich_text/inline_rich_text.dart';
 import '../../../utils/text_stats.dart';
 import '../models/diary_context_info.dart';
@@ -17,6 +18,7 @@ class DiaryExportEntry {
   const DiaryExportEntry({
     required this.diaryId,
     required this.title,
+    this.titleInlines = const <ExportInline>[],
     required this.createdAt,
     required this.updatedAt,
     required this.blocks,
@@ -70,10 +72,24 @@ class DiaryExportEntry {
     final blocks = blockDocument == null
         ? ExportBlockParser.parse(deltaOps)
         : ExportBlockParser.parseDocument(blockDocument);
+    final trimmedTitle = title.trim();
+    final pageMap = blockDocument == null
+        ? null
+        : diaryMindMapPage(blockDocument);
+    final titleInlines =
+        pageMap != null &&
+            pageMap.root.text.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim() ==
+                trimmedTitle
+        ? ExportBlockParser.parseMindMapTitleInlines(
+            pageMap,
+            fallbackTitle: trimmedTitle,
+          )
+        : const <ExportInline>[];
     final normalizedCover = cover?.trim();
     return DiaryExportEntry(
       diaryId: diaryId,
-      title: title.trim(),
+      title: trimmedTitle,
+      titleInlines: titleInlines,
       createdAt: createdAt,
       updatedAt: updatedAt,
       blocks: blocks,
@@ -99,6 +115,10 @@ class DiaryExportEntry {
 
   /// 去掉首尾空白的标题，可能为空（写出器回落“无标题”）。
   final String title;
+
+  /// 可选的富文本标题片段（如导图中心主题的外部链接与局部样式）；为空时各
+  /// 写出器按纯文本 [title] 写出，普通日记产物逐字节不变。
+  final List<ExportInline> titleInlines;
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<ExportBlock> blocks;

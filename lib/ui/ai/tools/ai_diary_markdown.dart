@@ -159,6 +159,17 @@ AiDiaryMarkdown aiDiaryMarkdown(
       return null;
     }
     final data = diaryBlockData(node);
+    // 思维导图块始终保留独立导图标记；节点图片编号附在导图说明里，与
+    // view_images 编号一致，且不会因删掉单个图片编号而误删整张导图。
+    if (type == kDiaryBlockMindMap) {
+      final photos = <String>{
+        for (final media in diaryNodeMedia(node))
+          if (media.kind == DiaryBlockMediaKind.image)
+            if (photoNumbers[media.path] case final number?)
+              marks.photo(number),
+      };
+      return embed('mindmap', _mindMapSummary(data, photos: photos));
+    }
     final photos = [
       for (final media in diaryNodeMedia(node))
         if (media.kind == DiaryBlockMediaKind.image)
@@ -179,7 +190,6 @@ AiDiaryMarkdown aiDiaryMarkdown(
         'link',
         data[kDiaryLinkCardTitleKey] as String?,
       ),
-      kDiaryBlockMindMap => embed('mindmap', _mindMapSummary(data)),
       _ => embed('other'),
     };
   }
@@ -247,12 +257,20 @@ Map<String, Object?> aiDiaryDocument(String content, String contentText) =>
     ? diaryBlocksFromPlainText(contentText)
     : decodeStoredDiaryBlocks(content);
 
-/// 导图标记里的说明：各主题的文字以“ / ”相连，过长时截断。
-String _mindMapSummary(Map<String, Object?> data) {
+/// 导图标记里的说明：各主题的文字以“ / ”相连，过长时截断；若节点含图片，
+/// 在末尾附上对应图片编号（与 `view_images` 同号，不因文字截断丢失）。
+String _mindMapSummary(
+  Map<String, Object?> data, {
+  Iterable<String> photos = const <String>[],
+}) {
   final text = mindMapBlockPlainText(
     data,
   ).split('\n').where((line) => line.trim().isNotEmpty).join(' / ');
-  return truncateCodeUnitsWithEllipsis(text, 400);
+  final summary = truncateCodeUnitsWithEllipsis(text, 400);
+  final photoText = photos.join(' ');
+  if (photoText.isEmpty) return summary;
+  if (summary.isEmpty) return photoText;
+  return '$summary / $photoText';
 }
 
 /// 写出前整理一个块（只用于写出，保留下来的仍是原来的块）：文字块（代码块

@@ -1,20 +1,24 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:node_diary/core/database/app_database.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_blocks.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_document.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_ops.dart';
+import 'package:node_diary/core/database/mind_map/mind_map_rich_text.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_schema.dart';
 import 'package:node_diary/core/database/mind_map/mind_map_text.dart';
 import 'package:node_diary/core/services/app_service.dart';
 import 'package:node_diary/core/services/settings_service.dart';
 import 'package:node_diary/l10n/app_localizations.dart';
 import 'package:node_diary/ui/diaries/export/diary_export_blocks.dart';
+import 'package:node_diary/ui/diaries/export/diary_export_entry.dart';
 import 'package:node_diary/ui/mind_maps/controllers/mind_map_io_flow.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,5 +129,78 @@ void main() {
       () => temporary.list(recursive: true).where((e) => e is File).toList(),
     ))!;
     expect(leftovers, isEmpty);
+
+    // 中心主题带行内外链与内部链接时：Markdown / HTML / Word / PDF 标题都保留外链并过滤内部链接。
+    var linkedRoot = MindMapDocument.blank(text: 'Center and Diary');
+    linkedRoot = MindMapOps.setRichText(
+      linkedRoot,
+      linkedRoot.root.id,
+      'Center and Diary',
+      const <InlineTextRun>[
+        InlineTextRun(
+          'Center',
+          InlineTextMarks(href: 'https://example.com/root'),
+        ),
+        InlineTextRun(' and '),
+        InlineTextRun('Diary', InlineTextMarks(href: 'jotsy://diary/abc')),
+      ],
+    );
+    Future<List<int>> buildLinked(MindMapExportKind kind) async => (await tester
+        .runAsync(() => buildMindMapExport(context, linkedRoot, kind)))!;
+
+    final linkedMd = utf8.decode(await buildLinked(MindMapExportKind.markdown));
+    expect(linkedMd, '# [Center](https://example.com/root) and Diary');
+    expect(linkedMd, isNot(contains('jotsy://')));
+
+    final linkedHtml = utf8.decode(await buildLinked(MindMapExportKind.html));
+    expect(
+      linkedHtml,
+      contains(
+        '<h1><a href="https://example.com/root">Center</a> and Diary</h1>',
+      ),
+    );
+    expect(linkedHtml, isNot(contains('jotsy://')));
+
+    final linkedWord = await buildLinked(MindMapExportKind.word);
+    final docxArchive = ZipDecoder().decodeBytes(linkedWord);
+    final docXml = utf8.decode(
+      docxArchive.files
+          .firstWhere((file) => file.name == 'word/document.xml')
+          .content,
+    );
+    final relsXml = utf8.decode(
+      docxArchive.files
+          .firstWhere((file) => file.name == 'word/_rels/document.xml.rels')
+          .content,
+    );
+    expect(docXml, contains('<w:hyperlink'));
+    expect(relsXml, contains('https://example.com/root'));
+    expect(relsXml, isNot(contains('jotsy://')));
+
+    final linkedPdf = await buildLinked(MindMapExportKind.outlinePdf);
+    final pdfLatin = latin1.decode(linkedPdf);
+    expect(pdfLatin, contains('https://example.com/root'));
+    expect(pdfLatin, isNot(contains('jotsy://')));
+
+    // 整篇导图日记经 DiaryExportEntry.parse 导出时同样保留中心主题外链。
+    final pageEntry = DiaryExportEntry.parse(
+      diaryId: 'd1',
+      title: 'Center and Diary',
+      createdAt: DateTime(2026, 12, 1),
+      updatedAt: DateTime(2026, 12, 1),
+      blockDocument: mindMapDiaryDocument(linkedRoot),
+    );
+    expect(
+      pageEntry.titleInlines.any(
+        (run) => run.text == 'Center' && run.link == 'https://example.com/root',
+      ),
+      isTrue,
+    );
+    expect(
+      pageEntry.titleInlines.any(
+        (run) => (run.link ?? '').contains('jotsy://'),
+      ),
+      isFalse,
+    );
   });
 }

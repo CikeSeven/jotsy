@@ -473,14 +473,17 @@ class MindMapCanvasPainter extends CustomPainter {
     required this.options,
     required this.transform,
     required Listenable repaint,
+    this.onBeginPaint,
   }) : super(repaint: repaint);
 
   final MindMapFrame Function() frame;
   final MindMapPaintOptions Function() options;
   final Matrix4 Function() transform;
+  final VoidCallback? onBeginPaint;
 
   @override
   void paint(Canvas canvas, Size size) {
+    onBeginPaint?.call();
     final matrix = transform();
     final inverse = Matrix4.tryInvert(matrix);
     final visible = inverse == null

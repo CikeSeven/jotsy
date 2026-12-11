@@ -44,13 +44,16 @@ Future<void> editMindMapInlineLink(
       start = inlineLink.start;
       end = inlineLink.end;
       initialHref = inlineLink.href;
+    } else if (hasLegacy) {
+      // 旧版节点级 href 作用在整条主题文字上：编辑态迁移为行内链接时绑定
+      // 原有整段文字，避免把预填 URL 插进光标处破坏原主题文字。
+      start = 0;
+      end = node.text.length;
+      initialHref = legacyHref;
+      editingLegacyWhole = true;
     } else {
       start = selection.start;
       end = selection.end;
-      if (hasLegacy) {
-        initialHref = legacyHref;
-        editingLegacyWhole = true;
-      }
     }
   } else {
     // 非编辑态：若整条文字就是单段链接（或只有一段行内链接），沿用其地址；
@@ -95,8 +98,12 @@ Future<void> editMindMapInlineLink(
 
   final latest = controller.document.index[id]!;
   final latestRuns = mindMapRunsOf(latest);
-  final clampedStart = start.clamp(0, latest.text.length);
-  final clampedEnd = end.clamp(clampedStart, latest.text.length);
+  final clampedStart = editingLegacyWhole
+      ? 0
+      : start.clamp(0, latest.text.length);
+  final clampedEnd = editingLegacyWhole
+      ? latest.text.length
+      : end.clamp(clampedStart, latest.text.length);
   int caretAfter = clampedEnd;
 
   List<InlineTextRun> nextRuns = latestRuns;

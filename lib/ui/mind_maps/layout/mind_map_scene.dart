@@ -66,33 +66,56 @@ final class MindMapSceneNode {
   bool get hasChildren => node.children.isNotEmpty;
 
   /// 检测节点本地坐标 [localNodeOffset] 是否准确落在某段活跃行内链接文字上。
-  /// 通过 `getBoxesForSelection` 校验落点在字符视觉框内，避免点击行尾空白时
-  /// 被 `getPositionForOffset` 吸附到末尾字符而误触发链接。
+  /// 用整段同地址链接的完整文字范围计算视觉框，避免对占多个 UTF-16 单元的
+  /// emoji / 组合字形做 `index + 1` 切半导致 `getBoxesForSelection` 返回空，
+  /// 也避免点击行尾空白时误触发链接。
   String? inlineHrefAt(Offset localNodeOffset, {required bool notebookLinks}) {
     if (placeholder || !mindMapHasInlineLink(node)) return null;
     if (!content.textRect.contains(localNodeOffset)) return null;
     final localText = localNodeOffset - content.textRect.topLeft;
-    final pos = text.getPositionForOffset(localText);
-    final length = node.text.length;
-    if (length == 0) return null;
-    final candidates = <int>[
-      if (pos.offset < length) pos.offset,
-      if (pos.offset > 0) pos.offset - 1,
-    ];
-    for (final index in candidates) {
-      final href = mindMapInlineHrefAt(node, index);
+    final runs = mindMapRunsOf(node);
+    if (runs.isEmpty) return null;
+
+    // 合并相邻同地址的活跃链接段，一次算出整段链接（含多行与完整字形）的视觉框。
+    final ranges = <({int start, int end, String href})>[];
+    var offset = 0;
+    for (final run in runs) {
+      final start = offset;
+      final end = offset + run.text.length;
+      offset = end;
+      final href = run.marks.href?.trim();
       if (href == null ||
+          href.isEmpty ||
           !mindMapLinkActive(href, notebooksEnabled: notebookLinks)) {
         continue;
       }
-      final boxes = text.getBoxesForSelection(
-        TextSelection(baseOffset: index, extentOffset: index + 1),
-      );
-      for (final box in boxes) {
-        if (box.toRect().inflate(2).contains(localText)) return href;
+      if (ranges.isNotEmpty &&
+          ranges.last.href == href &&
+          ranges.last.end == start) {
+        ranges[ranges.length - 1] = (
+          start: ranges.last.start,
+          end: end,
+          href: href,
+        );
+      } else {
+        ranges.add((start: start, end: end, href: href));
       }
     }
-    return null;
+
+    String? nearHit;
+    for (final range in ranges) {
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: range.start, extentOffset: range.end),
+      );
+      for (final box in boxes) {
+        final rect = box.toRect();
+        if (rect.contains(localText)) return range.href;
+        if (nearHit == null && rect.inflate(2).contains(localText)) {
+          nearHit = range.href;
+        }
+      }
+    }
+    return nearHit;
   }
 
   /// 同一个节点换到 [other] 处（转场中途再变时，以当前画面为起点）。

@@ -485,6 +485,13 @@ class ExportBlockParser {
   static List<ExportBlock> parseMindMapOutline(MindMapDocument map) =>
       _mindMapOutline(map, depth: 0, withRoot: false);
 
+  /// 导图中心主题作为文档标题时的行内片段（保留外链与局部样式，过滤内部
+  /// `jotsy://` 链接）。
+  static List<ExportInline> parseMindMapTitleInlines(
+    MindMapDocument map, {
+    String fallbackTitle = '',
+  }) => _mindMapTitleInlines(map, fallbackTitle: fallbackTitle);
+
   /// 历史 Delta 的 op 列表（没有块文档的旧调用与以平铺正文写的测试）；
   /// 没有标注、折叠列表与表格，也没有列表样式。
   static List<ExportBlock> parse(List<dynamic> rawOps) {

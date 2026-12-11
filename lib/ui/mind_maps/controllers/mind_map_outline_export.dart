@@ -84,6 +84,10 @@ DiaryExportEntry mindMapOutlineExportEntry(
 }) => DiaryExportEntry(
   diaryId: '',
   title: title,
+  titleInlines: ExportBlockParser.parseMindMapTitleInlines(
+    document,
+    fallbackTitle: title,
+  ),
   createdAt: now,
   updatedAt: now,
   blocks: ExportBlockParser.parseMindMapOutline(document),

@@ -204,6 +204,12 @@ DiarySourceEmbedMarks? formatDiarySourceEmbedMark(
     return null;
   }
   final data = diaryBlockData(node);
+  // 思维导图块保留独立的导图标记，不因节点附带图片而被改写成图片块。
+  if (type == kDiaryBlockMindMap) {
+    final number = nextEmbedNumber('mindmap');
+    final legacy = marks.embed('mindmap', number, _mindMapSummary(data));
+    return (mark: legacy, legacyMark: legacy);
+  }
   final images = <DiaryBlockMedia>[
     for (final media in diaryNodeMedia(node))
       if (media.kind == DiaryBlockMediaKind.image) media,
@@ -268,11 +274,6 @@ DiarySourceEmbedMarks? formatDiarySourceEmbedMark(
       sourcePath: data[kDiaryLinkCardTargetKey] as String?,
       preserveRawScheme: true,
     ),
-    kDiaryBlockMindMap => () {
-      final number = nextEmbedNumber('mindmap');
-      final legacy = marks.embed('mindmap', number, _mindMapSummary(data));
-      return (mark: legacy, legacyMark: legacy);
-    }(),
     _ => () {
       final number = nextEmbedNumber('other');
       final legacy = marks.embed('other', number);
